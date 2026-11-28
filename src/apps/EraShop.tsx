@@ -5,6 +5,7 @@ import { shipsWhen } from '../../store/src/words'
 import { Window } from '../kit/window'
 import { account, askLogIn, logOut } from '../os/account'
 import { type AppId } from '../os/apps'
+import { usDay } from './EraMail'
 import { dockPoint } from '../os/dom'
 import { setEra } from '../os/era'
 import { shop, useShelf, wantShop } from '../os/shop'
@@ -273,7 +274,7 @@ function Yours() {
                   {order.productName}
                   {order.option ? `, ${order.option}` : ''}
                 </td>
-                <td>{order.placed}</td>
+                <td>{usDay(order.placed)}</td>
                 <td>{order.status}</td>
               </tr>
             ))}

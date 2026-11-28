@@ -15,6 +15,13 @@ import '../styles/era-2002-web.css'
 // for working through a morning's mail (done, starred, a message to Shrug): those are today's, and the page
 // has the way there.
 
+/** A day as it is written in the United States: Nov 18, 2026. (What is not a day is left as it is.) */
+const DAY = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
+export function usDay(day: string) {
+  const at = /^\d{4}-\d{2}-\d{2}/.test(day) ? new Date(`${day.slice(0, 10)}T12:00:00Z`) : null
+  return at && !Number.isNaN(at.getTime()) ? DAY.format(at) : day
+}
+
 /** In the demo, for the checks: nothing is kept for someone logged in (as in today's Mail). */
 const ALL_OPEN = ACCOUNT_DEMO && typeof window !== 'undefined' && /[?&]mail=open\b/.test(window.location.search)
 
@@ -118,7 +125,7 @@ export function EraMail() {
                           </button>
                           {shut(x) ? <span className="es-note"> (log in to read)</span> : <span className="es-note"> - {x.first}</span>}
                         </td>
-                        <td className="es-num">{x.date}</td>
+                        <td className="es-num">{usDay(x.date)}</td>
                       </tr>
                     ))}
                   </tbody>
