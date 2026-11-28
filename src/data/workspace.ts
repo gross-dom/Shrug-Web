@@ -116,34 +116,57 @@ export interface Owner {
 /** Templated for now, as the design has them: six cards whose names and words are in [square brackets]. */
 export const OWNERS: Owner[] = ['scuderia-red', 'alexandrite', 'solar-orange', 'mantis-green', 'pearl-lavender', 'championship-green'].map((paint) => ({ name: '[Owner name]', of: '[Role, Company]', words: '[Their words about the chair.]', paint }))
 
-// ---- BTS: how a chair is made, as a wall. Photographs and films of the making, each with a line under it.
+// ---- BTS: how a chair is made, as a wall of photographs.
 // (Laid out differently from Notable Owners on purpose: that is cards of words; this is a wall of pictures.)
 
 export interface Making {
   id: string
   kind: 'photo' | 'video'
-  /** The photograph, or the film's file. Null until it is supplied. */
+  /** The photograph at its largest, or the film's file. Null until it is supplied. */
   src: string | null
+  /** A photograph's sizes, as the browser is told of them ("…-s.webp 507w, …-m.webp 1067w, ….jpg 1600w"). */
+  set?: string
   /** For a film: the still it shows before it plays. */
   poster?: string | null
-  /** One line under it. */
-  says: string
+  /** One line under it on the wall. None for a photograph that needs no words. */
+  says?: string
+  /** What it shows, for someone who cannot see it: said where the picture is named, never drawn. */
+  alt?: string
   /** How it sits on the wall. */
   shape: 'wide' | 'tall' | 'square'
+  /** How wide it is for its height, where that is known: the wall shows it whole, at its own shape. */
+  aspect?: number
   /** The tone that stands where a picture will be, until it is supplied. */
   tone?: string
 }
 
 const SHOT = '/vip/store/pictures/'
-/** The four photographs are Shrug's own, already in the store's pictures. The films have not been supplied:
- * their tiles are templated, as the design's are, and are left out of the live site until they are in. */
-export const MAKING: Making[] = [
-  { id: 'booth', kind: 'photo', src: `${SHOT}ws-catalog-2.webp`, says: 'A base in the paint booth.', shape: 'wide' },
-  { id: 'film-paint', kind: 'video', src: null, says: '[Film: the paint going on. 0:45]', shape: 'tall', tone: '#3a1d1f' },
-  { id: 'hung', kind: 'photo', src: `${SHOT}ws-catalog-4.webp`, says: 'Painted parts, hung in the booth.', shape: 'wide' },
-  { id: 'set', kind: 'photo', src: `${SHOT}workspace-ferrari-red-1.webp`, says: 'Scuderia Red, on set.', shape: 'tall' },
-  { id: 'film-build', kind: 'video', src: null, says: '[Film: a chair built up from its parts. 1:20]', shape: 'wide', tone: '#1d2a3a' },
-  { id: 'green', kind: 'photo', src: `${SHOT}ws-catalog-3.webp`, says: 'Championship Green.', shape: 'wide' },
-  { id: 'film-match', kind: 'video', src: null, says: '[Film: matching a color to a swatch. 0:30]', shape: 'square', tone: '#2a2440' },
-  { id: 'film-pack', kind: 'video', src: null, says: '[Film: packed and sent. 0:25]', shape: 'tall', tone: '#27301f' },
+/** The fourteen are Shrug's own, from the making of the chairs (Dom's folder "BTS of WS Creation", 27 Nov; the
+ * files are store/public/pictures/workspace/bts/01…14, each a .jpg of at most 2,400 with two smaller copies).
+ * They are in the order a chair is made in: the powder going on, parts hung to cure, the painted frames in a
+ * row, a chair finished, and one in use; and so set that the upright ones come two at a time, a phone's wall
+ * being two wide with a landscape across both (a few are a place out of the order of their files for that). Each is its size and what it shows, which is said to someone who
+ * cannot see it and is not written on the wall: the wall is pictures and nothing else. (Films were asked for
+ * here once, and four stand-in tiles for them were on the wall: there are none, and they are gone.) */
+const SHOTS: [file: number, w: number, h: number, shows: string][] = [
+  [1, 2120, 1414, 'A painter in a white coverall sprays a hanging frame in the booth; a cloud of blue-green powder drifts off it.'],
+  [2, 1600, 2400, 'A painter in a white coverall kneels on the booth floor, spraying frames that hang above.'],
+  [3, 1600, 2400, 'A painter in a respirator holds a yellow spray gun beside a five-star base hanging in the haze.'],
+  [4, 1600, 2400, 'Black and white: a painter in a respirator sprays a row of hanging frames.'],
+  [6, 1601, 2400, 'An orange base and frame hang in the booth as powder is sprayed on.'],
+  [5, 2120, 1414, 'A painter in a respirator sprays a red five-star base, holding a torch to it.'],
+  [7, 1414, 2120, 'Close-up of an orange five-star base with a textured coat; a hand holds a torch to it.'],
+  [9, 1601, 2400, 'A red seat frame hangs from a hook in the booth.'],
+  [8, 2176, 1378, 'A red frame hangs in the foreground; behind it a painter in a respirator holds a torch, in a green-lit booth.'],
+  [10, 1414, 2120, 'A purple-to-orange metallic frame hangs in the booth.'],
+  [12, 1414, 2121, 'A closer view of a purple-to-orange metallic frame.'],
+  [11, 2120, 1414, 'A row of painted frames in many colors stands on a shelf against a brick wall.'],
+  [13, 1600, 2400, 'A finished chair with a white frame and base stands in the booth.'],
+  [14, 1600, 2400, 'Someone sits back in the chair at night, feet up, in front of lit office windows.'],
 ]
+export const MAKING: Making[] = SHOTS.map(([n, w, h, shows]) => {
+  const file = `${SHOT}workspace/bts/${String(n).padStart(2, '0')}`
+  // (its smaller copies are 760 and 1,600 on their long side)
+  const copy = (long: number) => Math.round(w >= h ? long : (long * w) / h)
+  return { id: `bts-${n}`, kind: 'photo', src: `${file}.jpg`, set: `${file}-s.webp ${copy(760)}w, ${file}-m.webp ${copy(1600)}w, ${file}.jpg ${w}w`, alt: shows, shape: w >= h ? 'wide' : 'tall', aspect: w / h }
+})

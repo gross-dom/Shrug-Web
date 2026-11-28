@@ -15,7 +15,7 @@ import { useStore } from '../os/store'
 import { addToBar, onBar, pick, picked } from '../os/workspace'
 import { wm } from '../os/wm'
 import { addressOf, Balance, StoreFrame, type FrameHandle } from './storefront'
-import { chosenOf, ground, leadOf, MAKING_SHOWN, OWNERS_SHOWN, stockOf, Turntable, type Chosen } from './workspace/parts'
+import { chosenOf, ground, leadOf, MAKING_SHOWN, namedOf, OWNERS_SHOWN, stockOf, Turntable, type Chosen } from './workspace/parts'
 import { ChairStill } from './workspace/Still'
 import '../styles/desk/workspace.css'
 
@@ -482,18 +482,19 @@ export function WorkspaceApp() {
         <div className="bts" data-autofocus tabIndex={-1}>
           <h1 className="sr-only">BTS: how a chair is made</h1>
           <ol className="bts-wall">
-            {MAKING_SHOWN.map((piece) => (
+            {MAKING_SHOWN.map((piece, i) => (
               <li key={piece.id} className={`bts-tile ${piece.shape}`}>
-                <button type="button" aria-label={`${piece.kind === 'video' ? 'Play' : 'Open'}: ${piece.says}`} onClick={() => setLook(piece)}>
-                  <span className="bts-pic" style={piece.src && piece.kind === 'photo' ? undefined : { background: `linear-gradient(150deg, ${piece.tone ?? '#26272b'}, #0f1012)` }}>
-                    {piece.kind === 'photo' && piece.src ? <img src={piece.src} alt="" loading="lazy" draggable={false} /> : piece.poster ? <img src={piece.poster} alt="" loading="lazy" draggable={false} /> : null}
+                <button type="button" aria-label={`${piece.kind === 'video' ? 'Play' : 'Open'}: ${namedOf(piece, i + 1)}`} onClick={() => setLook(piece)}>
+                  {/* (a photograph whose shape is known is shown whole, at that shape; the wall's columns are a third of it wide) */}
+                  <span className="bts-pic" style={piece.src && piece.kind === 'photo' ? (piece.aspect ? { aspectRatio: String(piece.aspect) } : undefined) : { background: `linear-gradient(150deg, ${piece.tone ?? '#26272b'}, #0f1012)` }}>
+                    {piece.kind === 'photo' && piece.src ? <img src={piece.src} srcSet={piece.set} sizes={piece.set ? '(min-width: 1500px) 460px, 340px' : undefined} alt="" loading="lazy" draggable={false} /> : piece.poster ? <img src={piece.poster} alt="" loading="lazy" draggable={false} /> : null}
                     {piece.kind === 'video' && (
                       <span className="bts-play" aria-hidden>
                         <Play size={20} strokeWidth={0} fill="currentColor" />
                       </span>
                     )}
                   </span>
-                  <span className="bts-says">{piece.says}</span>
+                  {piece.says && <span className="bts-says">{piece.says}</span>}
                 </button>
               </li>
             ))}
@@ -572,7 +573,7 @@ function Look({ piece, onClose }: { piece: Making; onClose: () => void }) {
       className="bts-look"
       role="dialog"
       aria-modal="true"
-      aria-label={piece.says}
+      aria-label={namedOf(piece, 1)}
       onClick={(e) => e.target === e.currentTarget && onClose()}
       onKeyDown={(e) => {
         if (e.key === 'Escape') e.stopPropagation(), onClose()
@@ -582,7 +583,7 @@ function Look({ piece, onClose }: { piece: Making; onClose: () => void }) {
         {piece.kind === 'video' && piece.src ? (
           <video src={piece.src} poster={piece.poster ?? undefined} controls autoPlay playsInline />
         ) : piece.src ? (
-          <img src={piece.src} alt={piece.says} draggable={false} />
+          <img src={piece.src} srcSet={piece.set} sizes={piece.set ? '100vw' : undefined} alt={piece.alt ?? piece.says ?? ''} draggable={false} />
         ) : (
           <span className="bts-none" style={{ background: `linear-gradient(150deg, ${piece.tone ?? '#26272b'}, #0f1012)` }}>
             This film has not been supplied yet.

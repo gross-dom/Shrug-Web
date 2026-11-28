@@ -30,7 +30,9 @@ export const leadOf = (paint: Paint) => (paint.stock === 'now' ? 'Available now'
 /** A visitor never reads a note written for Shrug: what is still templated is the demo's and the editor's. */
 const real = (text: string) => !text.startsWith('[')
 export const OWNERS_SHOWN = TEMPLATED ? OWNERS : OWNERS.filter((owner) => real(owner.name))
-export const MAKING_SHOWN = TEMPLATED ? MAKING : MAKING.filter((piece) => piece.src && real(piece.says))
+export const MAKING_SHOWN = TEMPLATED ? MAKING : MAKING.filter((piece) => piece.src && real(piece.says ?? ''))
+/** What a picture of the wall is called where it is named and not seen: what is written under it, or what it shows. */
+export const namedOf = (piece: { says?: string; alt?: string }, n: number) => piece.says ?? piece.alt ?? `Photograph ${n}`
 
 /** The chair on its turntable: dragged to turn it. A drawing stands in for it until the 3D chair has been
  * drawn, and stays where it cannot be. `cls` begins the names its parts are styled by: the desk's studio has

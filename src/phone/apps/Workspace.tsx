@@ -3,7 +3,7 @@ import { Play, Rotate3d, X } from 'lucide-react'
 import { FINISH_WORDS } from '../../../store/shared/colors'
 import { fmtCents, priceCents } from '../../../store/shared/rules'
 import { catalogOf, galleryOf, type Slide } from '../../../store/src/pictures'
-import { chosenOf, ground, leadOf, MAKING_SHOWN, OWNERS_SHOWN, stockOf, Turntable, type Chosen } from '../../apps/workspace/parts'
+import { chosenOf, ground, leadOf, MAKING_SHOWN, namedOf, OWNERS_SHOWN, stockOf, Turntable, type Chosen } from '../../apps/workspace/parts'
 import { ChairStill } from '../../apps/workspace/Still'
 import { W_S } from '../../data/lettering'
 import { ALL_PAINTS, inkOn, MORE, PAINTS, PAPER, type Making } from '../../data/workspace'
@@ -426,18 +426,18 @@ function Bts() {
   return (
     <Screen title="BTS" subtitle="How a chair is made" large tone="dark" className="wsp wsp-bts">
       <ol className="wsp-wall">
-        {MAKING_SHOWN.map((piece) => (
+        {MAKING_SHOWN.map((piece, i) => (
           <li key={piece.id} className={`wsp-tile ${piece.shape}`}>
-            <button type="button" aria-label={`${piece.kind === 'video' ? 'Play' : 'Open'}: ${piece.says}`} onClick={() => setLook(piece)}>
-              <span className="wsp-tile__pic" style={piece.src && piece.kind === 'photo' ? undefined : { background: `linear-gradient(150deg, ${piece.tone ?? '#26272b'}, #0f1012)` }}>
-                {piece.kind === 'photo' && piece.src ? <img src={piece.src} alt="" loading="lazy" draggable={false} /> : piece.poster ? <img src={piece.poster} alt="" loading="lazy" draggable={false} /> : null}
+            <button type="button" aria-label={`${piece.kind === 'video' ? 'Play' : 'Open'}: ${namedOf(piece, i + 1)}`} onClick={() => setLook(piece)}>
+              <span className="wsp-tile__pic" style={piece.src && piece.kind === 'photo' ? (piece.aspect ? { aspectRatio: String(piece.aspect) } : undefined) : { background: `linear-gradient(150deg, ${piece.tone ?? '#26272b'}, #0f1012)` }}>
+                {piece.kind === 'photo' && piece.src ? <img src={piece.src} srcSet={piece.set} sizes={piece.set ? (piece.shape === 'wide' ? '100vw' : '50vw') : undefined} alt="" loading="lazy" draggable={false} /> : piece.poster ? <img src={piece.poster} alt="" loading="lazy" draggable={false} /> : null}
                 {piece.kind === 'video' && (
                   <span className="wsp-tile__play" aria-hidden>
                     <Play size={18} strokeWidth={0} fill="currentColor" />
                   </span>
                 )}
               </span>
-              <span className="wsp-tile__says">{piece.says}</span>
+              {piece.says && <span className="wsp-tile__says">{piece.says}</span>}
             </button>
           </li>
         ))}
@@ -447,7 +447,7 @@ function Bts() {
           className="wsp-look"
           role="dialog"
           aria-modal="true"
-          aria-label={look.says}
+          aria-label={namedOf(look, 1)}
           onClick={(e) => e.target === e.currentTarget && setLook(null)}
           onKeyDown={(e) => {
             if (e.key === 'Escape') e.stopPropagation(), setLook(null)
@@ -457,13 +457,13 @@ function Bts() {
             {look.kind === 'video' && look.src ? (
               <video src={look.src} poster={look.poster ?? undefined} controls autoPlay playsInline />
             ) : look.src ? (
-              <img src={look.src} alt={look.says} draggable={false} />
+              <img src={look.src} srcSet={look.set} sizes={look.set ? '100vw' : undefined} alt={look.alt ?? look.says ?? ''} draggable={false} />
             ) : (
               <span className="wsp-look__none" style={{ background: `linear-gradient(150deg, ${look.tone ?? '#26272b'}, #0f1012)` }}>
                 This film has not been supplied yet.
               </span>
             )}
-            <figcaption>{look.says}</figcaption>
+            {look.says && <figcaption>{look.says}</figcaption>}
           </figure>
           <button ref={x} type="button" className="wsp-look__x" aria-label="Close" onClick={() => setLook(null)}>
             <X size={18} strokeWidth={2.4} aria-hidden />

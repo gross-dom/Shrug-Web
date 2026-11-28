@@ -159,16 +159,23 @@ const check = (name, ok, detail = '') => {
   // ---- BTS: how it is made, as a wall
   await p.locator(`${W} .wxbar .pill`, { hasText: 'BTS' }).click()
   await p.waitForTimeout(900)
+  // (the photographs further down the wall are fetched as they are come to: the wall is gone down a screen at a
+  // time, as someone reading it goes, and then back to its head)
+  for (let y = 0; y <= 2800; y += 350) { await p.evaluate(([W, y]) => { document.querySelector(`${W} .bts`).scrollTop = y }, [W, y]); await p.waitForTimeout(300) }
+  await p.waitForTimeout(700)
+  await p.evaluate((W) => { document.querySelector(`${W} .bts`).scrollTop = 0 }, W); await p.waitForTimeout(400)
   const wall = await p.evaluate((W) => {
     const w = document.querySelector(W)
     const tiles = [...w.querySelectorAll('.bts-tile')]
     const box = w.querySelector('.bts-wall')
     const tops = new Set(tiles.map((x) => Math.round(x.getBoundingClientRect().left)))
     const heights = new Set(tiles.map((x) => Math.round(x.getBoundingClientRect().height / 20)))
-    return { seen: [...w.querySelectorAll('.bts h1, .bts h2, .bts > p, .bts header p')].filter((e) => !e.classList.contains('sr-only') && getComputedStyle(e).position !== 'absolute').map((e) => e.textContent.trim()), tiles: tiles.length, photos: tiles.filter((x) => x.querySelector('img')).length, films: tiles.filter((x) => x.querySelector('.bts-play')).length, columns: tops.size, heights: heights.size, display: getComputedStyle(box).display, loaded: [...w.querySelectorAll('.bts-tile img')].every((i) => i.complete && i.naturalWidth > 0) }
+    return { seen: [...w.querySelectorAll('.bts h1, .bts h2, .bts > p, .bts header p')].filter((e) => !e.classList.contains('sr-only') && getComputedStyle(e).position !== 'absolute').map((e) => e.textContent.trim()), tiles: tiles.length, photos: tiles.filter((x) => x.querySelector('img')).length, films: tiles.filter((x) => x.querySelector('.bts-play')).length, says: w.querySelectorAll('.bts-says').length, named: new Set(tiles.map((x) => x.querySelector('button').getAttribute('aria-label')).filter((n) => /^Open: .{20,}/.test(n ?? ''))).size, whole: tiles.filter((x) => { const i = x.querySelector('img'); const r = x.querySelector('.bts-pic').getBoundingClientRect(); return i && i.naturalWidth > 0 && Math.abs(i.naturalWidth / i.naturalHeight - r.width / r.height) < 0.02 }).length, files: new Set(tiles.map((x) => (x.querySelector('img')?.currentSrc ?? '').replace(/^.*\/bts\/(\d\d).*$/, '$1'))).size, columns: tops.size, heights: heights.size, display: getComputedStyle(box).display, loaded: [...w.querySelectorAll('.bts-tile img')].every((i) => i.complete && i.naturalWidth > 0) }
   }, W)
   s = await studio()
-  check('BTS is in the bar, and opens a wall of how a chair is made, photographs and films, with no title or line over it', s.view === 'bts' && s.pills === 'Catalog | BTS* | Notable Owners' && wall.tiles >= 6 && wall.photos === 4 && wall.films >= 1 && wall.loaded && wall.seen.length === 0, JSON.stringify({ s: s.pills, wall }))
+  // (Dom, 27 Nov: fourteen photographs of the chairs being made, and no films. Nothing is written on the wall;
+  // what each shows is said to someone who cannot see it)
+  check('BTS is in the bar, and opens a wall of how a chair is made: fourteen photographs, each its own and whole at its own shape, no films, with no title over it and no line under any; each is named by what it shows', s.view === 'bts' && s.pills === 'Catalog | BTS* | Notable Owners' && wall.tiles === 14 && wall.photos === 14 && wall.films === 0 && wall.says === 0 && wall.files === 14 && wall.whole === 14 && wall.named === 14 && wall.loaded && wall.seen.length === 0, JSON.stringify({ s: s.pills, wall }))
   check('it is laid out as a wall, not as Notable Owners’ grid of cards: columns of pictures of different heights', wall.display !== 'grid' && wall.columns >= 3 && wall.heights >= 2, JSON.stringify(wall))
   // (scrolled down first: the viewer is the window's, wherever the wall has been scrolled to)
   await p.evaluate((W) => { document.querySelector(`${W} .bts`).scrollTop = 300 }, W)

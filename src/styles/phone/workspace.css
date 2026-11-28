@@ -764,7 +764,7 @@
   outline-offset: 3px;
 }
 
-/* ---- BTS: a wall of pictures, each with a line under it */
+/* ---- BTS: a wall of pictures (each at its own shape, where that is known; a line under one that has a line) */
 
 .wsp-wall {
   display: grid;
