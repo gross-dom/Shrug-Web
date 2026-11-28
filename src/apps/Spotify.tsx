@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ArrowUpRight, ChevronLeft, ChevronRight, Clock, House, ListMusic, Mic, Search, SquarePlay, X } from 'lucide-react'
 import { embedOf, EPISODES, LISTS, PLAYLISTS, type Episode, type Playlist } from '../data/listening'
 import { Window } from '../kit/window'
+import { era } from '../os/era'
 import { askSpotify, told as spotifySays } from '../os/listening'
 import { clock, spotifyApi, uriOf, type Beat, type Controller } from '../os/spotify-player'
 import { useStore } from '../os/store'
@@ -161,6 +162,10 @@ const toneOf = (p: Playlist) => PLAYLIST_TONES[PLAYLISTS.indexOf(p) % PLAYLIST_T
 
 export function SpotifyApp() {
   const shown = useStore(wm, (s) => s.wins.spotify.open && !s.wins.spotify.minimized)
+  /** In 2002 (Change Era) it is drawn as a player of that year was: see the end of this function. */
+  const year = useStore(era, (e) => e.is)
+  const compact = useStore(wm, (s) => s.compact)
+  const tunes = year === '2002' && !compact
   // Where it is, and where it has been: the bar's two arrows go back and on through it
   const [trail, setTrail] = useState<{ past: At[]; at: At; ahead: At[] }>({ past: [], at: { is: 'home' }, ahead: [] })
   const at = trail.at
@@ -199,7 +204,7 @@ export function SpotifyApp() {
     })
     watch.observe(el)
     return () => watch.disconnect()
-  }, [])
+  }, [tunes])
   const ctl = useRef<Controller | null>(null)
   /** What the controller has loaded, and whether it is to play as soon as it can. */
   const loaded = useRef<string | null>(null)
@@ -297,7 +302,8 @@ export function SpotifyApp() {
       host.current?.replaceChildren()
       setBeat(STILL)
     }
-  }, [shown, again])
+    // (the player's place is another element in 2002's window: it is made again there)
+  }, [shown, again, tunes])
 
   // Another episode: the player is given it, and plays it if it was asked for by name
   useEffect(() => {
@@ -454,7 +460,7 @@ export function SpotifyApp() {
             onChange={(e) => (at.is !== 'home' && e.target.value && go({ is: 'home' }), setQuery(e.target.value))}
             onKeyDown={(e) => {
               // Escape empties the field, as it does Spotify's
-              if (e.key === 'Escape' && query) e.stopPropagation(), setQuery('')
+              if (e.key === 'Escape' && query) (e.stopPropagation(), setQuery(''))
             }}
           />
           {query && (
@@ -511,6 +517,155 @@ export function SpotifyApp() {
     </li>
   )
   const none = <p className="sp-none">Nothing in the room is called that.</p>
+
+  // 2002 (Change Era): the same room, the same episodes, the same player of Spotify's doing the playing, drawn
+  // as a player of that year was. Brushed metal; three round buttons and a pale display with a line to drag
+  // along the episode; a field that searches; "Source" down the left (the three lists of episodes, then the
+  // playlists); the episodes as a table on white and pale blue, one to a line; and Spotify's own player,
+  // which is what makes the sound, in a pane at the right that the foot's button puts away and brings back.
+  if (tunes) {
+    const n = at.is === 'podcasts' ? at.list : (episode?.list ?? 0)
+    const rows = playlist ? [] : inList(n).filter((e) => !q || [titleOf(e), e.show].some((text) => !!text && text.toLowerCase().includes(q)))
+    return (
+      <Window className="app spwin tunes" lightsSize="large" body={{ className: 'spwin__body tunes__body' }}>
+        <div ref={room} className="tn">
+          <header className="tn-head">
+            <div className="tn-keys" role="group" aria-label="Player controls">
+              <button type="button" aria-label="Previous episode" aria-disabled={!canPrev || undefined} onClick={prev}>
+                <Glyph is="prev" size={13} />
+              </button>
+              <button type="button" className="tn-go" aria-label={beat.paused ? 'Play' : 'Pause'} aria-disabled={!episode?.link || undefined} onClick={toggle}>
+                <Glyph is={beat.paused ? 'play' : 'pause'} size={16} />
+              </button>
+              <button type="button" aria-label="Next episode" aria-disabled={!canNext || undefined} onClick={next}>
+                <Glyph is="next" size={13} />
+              </button>
+            </div>
+            <div className="tn-lcd">
+              <b>{episode ? titleOf(episode) : 'Pick something to play'}</b>
+              <span>{episode ? (episode.show ?? 'Podcast episode') : 'An episode, or a playlist.'}</span>
+              <span className="tn-line">
+                <small>{clock(beat.at)}</small>
+                <input
+                  type="range"
+                  min={0}
+                  max={Math.max(1, Math.round(beat.of / 1000))}
+                  step={1}
+                  value={Math.round(beat.at / 1000)}
+                  disabled={!beat.of}
+                  aria-label="Where the episode is"
+                  aria-valuetext={`${clock(beat.at)} of ${beat.of ? clock(beat.of) : (episode?.length ?? 'the episode')}`}
+                  style={{ ['--at' as string]: beat.of ? `${(beat.at / beat.of) * 100}%` : '0%' }}
+                  onChange={(e) => seek(Number(e.target.value) * 1000)}
+                />
+                <small>{beat.of ? clock(beat.of) : (episode?.length ?? '-:--')}</small>
+              </span>
+            </div>
+            <label className="tn-search">
+              <input type="text" value={query} aria-label="Search the episodes" spellCheck={false} autoComplete="off" onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && query && (e.stopPropagation(), setQuery(''))} />
+              <span>Search</span>
+            </label>
+          </header>
+          <div className="tn-mid">
+            <nav className="tn-source" aria-label="Source">
+              <b className="tn-colhead" aria-hidden>
+                Source
+              </b>
+              {LISTS.map((list, i) => (
+                <button key={list.name} type="button" aria-current={!playlist && n === i ? 'true' : undefined} onClick={() => go({ is: 'podcasts', list: i })}>
+                  <Mic size={12} strokeWidth={1.8} aria-hidden />
+                  {list.name}
+                </button>
+              ))}
+              {PLAYLISTS.map((p) => (
+                <button key={p.id} type="button" aria-current={playlist?.id === p.id ? 'true' : undefined} onClick={() => go({ is: 'playlist', id: p.id })}>
+                  <ListMusic size={12} strokeWidth={1.8} aria-hidden />
+                  {nameOf(p)}
+                </button>
+              ))}
+            </nav>
+            <section ref={main} className="tn-main" aria-label={playlist ? nameOf(playlist) : listName(n)} data-autofocus tabIndex={-1}>
+              {playlist ? (
+                playlist.link && embedOf(playlist.link) && !failed ? (
+                  <Player key={`${playlist.id}-${again}`} src={embedOf(playlist.link)!} title={`${nameOf(playlist)}, in Spotify’s player`} onFailed={() => setFailed(true)} />
+                ) : (
+                  <p className="sp-lost" role="status">
+                    <b>{failed ? 'Spotify’s player didn’t load' : 'This playlist has no link to Spotify yet'}</b>
+                    <span>
+                      {failed && (
+                        <button type="button" className="sp-pill" onClick={() => (setFailed(false), setAgain((x) => x + 1))}>
+                          Try Again
+                        </button>
+                      )}
+                      {playlist.link && <Out href={playlist.link} />}
+                    </span>
+                  </p>
+                )
+              ) : (
+                <ol className="tn-rows">
+                  <li className="tn-row head" aria-hidden>
+                    <span />
+                    <span>Episode</span>
+                    <span>Show</span>
+                    <span>Released</span>
+                    <span>Time</span>
+                  </li>
+                  {rows.map((e) => (
+                    <li key={e.id}>
+                      <button type="button" className={`tn-row${playing === e.id ? ' on' : ''}`} aria-pressed={playing === e.id} onClick={(press) => press.detail < 2 && play(e)}>
+                        <span className="tn-mark">{playing === e.id && !beat.paused && <Glyph is="play" size={9} />}</span>
+                        <span>{titleOf(e)}</span>
+                        <span>{e.show ?? 'Podcast episode'}</span>
+                        <span>{e.date}</span>
+                        <span>{e.length}</span>
+                      </button>
+                    </li>
+                  ))}
+                  {!rows.length && <li className="tn-none">Nothing in the room is called that.</li>}
+                </ol>
+              )}
+            </section>
+            {/* Spotify's own player for the episode: what makes the sound. Put away, it is kept (the episode goes on playing) */}
+            <aside className="tn-side" aria-label="Now playing" data-shut={!side || undefined} {...(side ? {} : { inert: '' })}>
+              <div className="sp-player">
+                <div ref={host} className="sp-host" hidden={mode === 'frame' || mode === 'failed'} />
+                {mode === 'frame' && episode && embedOf(episode.link) && <Player key={`${episode.id}-${again}`} src={embedOf(episode.link)!} title={`${titleOf(episode)}, in Spotify’s player`} tall onFailed={() => setMode('failed')} />}
+                {(mode === 'failed' || (episode && !episode.link)) && (
+                  <p className="sp-lost" role="status">
+                    <b>{episode && !episode.link ? 'This episode has no link to Spotify yet' : 'Spotify’s player didn’t load'}</b>
+                    {episode?.link && (
+                      <span>
+                        <button type="button" className="sp-pill" onClick={() => setAgain((x) => x + 1)}>
+                          Try Again
+                        </button>
+                        <Out href={episode.link} />
+                      </span>
+                    )}
+                  </p>
+                )}
+              </div>
+            </aside>
+          </div>
+          <footer className="tn-foot">
+            <span className="tn-switches">
+              <button type="button" aria-label="Shuffle" aria-pressed={shuffle} onClick={shuffleIt}>
+                <Glyph is="shuffle" size={13} />
+              </button>
+              <button type="button" aria-label={repeat === 'one' ? 'Repeat: this episode' : repeat === 'all' ? 'Repeat: the list' : 'Repeat'} aria-pressed={repeat !== 'off'} onClick={() => setRepeat(repeat === 'off' ? 'all' : repeat === 'all' ? 'one' : 'off')}>
+                <Glyph is={repeat === 'one' ? 'repeat-one' : 'repeat'} size={13} />
+              </button>
+            </span>
+            <span className="tn-count">{playlist ? 'A playlist, played by Spotify' : `${rows.length} ${rows.length === 1 ? 'episode' : 'episodes'}`}</span>
+            <span className="tn-switches">
+              <button type="button" className="tn-wide" aria-pressed={side} onClick={() => setSide((was) => !was)}>
+                Spotify’s Player
+              </button>
+            </span>
+          </footer>
+        </div>
+      </Window>
+    )
+  }
 
   return (
     <Window className="app spwin" lightsSize="large" lead={bar} body={{ className: 'spwin__body' }}>

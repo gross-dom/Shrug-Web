@@ -13,6 +13,8 @@ import './styles/phone.css'
 import './styles/access.css'
 import './styles/theme.css'
 import './styles/era-2002.css'
+import './styles/era-2002-windows.css'
+import './styles/era-2002-apps.css'
 import './styles/era-2002-crash.css'
 import { Desktop } from './os/Desktop'
 

@@ -1,0 +1,1299 @@
+/* Change Era, 2002: the applications, each after the one it would have been in Mac OS X 10.2 (references and
+ * measures as in era-2002.css; the frame every window shares is in era-2002-windows.css).
+ *
+ *   Group Chat         iChat, which arrived with that system: a list of people on white and pale blue, and
+ *                      what is said in gel balloons, in Helvetica
+ *   FAQs               a list beside a page, as Help and Mail had them
+ *   About Shrug        About This Mac: a mark, a name in a serif, a few lines, one button
+ *   Case Studies       Terminal: black Monaco on white
+ *   Wallpapers         a pane of System Preferences: pictures in wells, a checkbox
+ *   Updates, Portal    a Finder window as a list
+ *   Preview            Preview: buttons along its head, small pages down its side, the page on grey
+ *   QuickTime Player   QuickTime Player 6: brushed metal, a pale green display, round metal buttons
+ *   Photo Booth        (there was none: it wears the system's plain window)
+ *   Accredited Investors Only   an assistant: one question to a page, gel buttons
+ */
+
+/* ---- Parts they share: buttons, a switch, a chip, a popover */
+
+/* (a push button: clear gel, 20 high; the one that answers in blue) */
+.os[data-era='2002'] .wf[data-titled='native'] :is(.v-btn, .updates__enquire, .about__link, .inv-go, .inv-back, .wx-btn) {
+  height: 20px;
+  min-height: 20px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 10px;
+  background: linear-gradient(to bottom, #fefefe 0, #ececec 45%, #dcdcdc 55%, #f8f8f8 100%);
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 0, 0, 0.45),
+    0 1px 2px rgba(0, 0, 0, 0.28);
+  color: #000;
+  font-family: var(--era-font);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 20px;
+  letter-spacing: 0;
+}
+
+.os[data-era='2002'] .wf[data-titled='native'] :is(.v-btn--pill, .v-btn--blue, .inv-go, .about__link) {
+  background: linear-gradient(to bottom, #9dcbf8 0, #5e9fea 45%, #3f86e0 55%, #b4dcfd 100%);
+  box-shadow:
+    inset 0 0 0 1px rgba(18, 48, 120, 0.62),
+    0 1px 2px rgba(0, 0, 0, 0.3);
+  color: #000;
+}
+
+.os[data-era='2002'] .wf[data-titled='native'] :is(.v-btn, .updates__enquire, .about__link, .inv-go):disabled {
+  opacity: 0.55;
+}
+
+/* (a switch was a checkbox: a small white square, a tick in it when it is on) */
+.os[data-era='2002'] .wf[data-titled='native'] .ss-toggle {
+  position: relative;
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  background: linear-gradient(to bottom, #fff, #e4e4e4);
+  box-shadow:
+    inset 0 0 0 1px #6c6c6c,
+    0 1px 0 rgba(255, 255, 255, 0.8);
+}
+
+.os[data-era='2002'] .wf[data-titled='native'] .ss-toggle[data-on='true'] {
+  background: linear-gradient(to bottom, #a9d2fb, #4d8fe6);
+  box-shadow: inset 0 0 0 1px #2f5fb5;
+}
+
+.os[data-era='2002'] .wf[data-titled='native'] .ss-toggle__knob {
+  display: none;
+}
+
+.os[data-era='2002'] .wf[data-titled='native'] .ss-toggle[data-on='true']::after {
+  content: '';
+  position: absolute;
+  top: 1px;
+  left: 4px;
+  width: 5px;
+  height: 9px;
+  border: solid #000;
+  border-width: 0 2px 2px 0;
+  transform: rotate(40deg);
+}
+
+/* (a chip is plain words) */
+.os[data-era='2002'] .wf[data-titled='native'] .v-chip {
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  color: #4a4a4a;
+  font-family: var(--era-font);
+  font-size: 11px;
+  font-weight: 400;
+}
+
+/* (what opens over a window: square, white, a line round it, no glass) */
+.os[data-era='2002'] .wf[data-titled] .ss-popover {
+  border-radius: 0 0 5px 5px;
+  background: rgba(250, 250, 250, 0.97);
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.35),
+    0 8px 22px rgba(0, 0, 0, 0.4);
+  color: #000;
+  font-family: var(--era-font);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* (a row that is chosen has all its words in white) */
+.os[data-era='2002'] .wf[data-titled='native'] .ss-row:is([aria-selected='true'], [aria-current='true']) :is(.ss-row__title, .ss-row__meta, .ss-row__preview, .ss-row__body) {
+  color: #fff;
+}
+
+/* (a toolbar's buttons: clear gel, 22 high, a name under them in the small face) */
+.os[data-era='2002'] .wf[data-titled='native'] .tool__cap {
+  height: 22px;
+  border-radius: 6px;
+  background: linear-gradient(to bottom, #ffffff 0, #f0f0f0 46%, #dedede 54%, #f6f6f6 100%);
+  box-shadow:
+    inset 0 0 0 1px #8a8a8a,
+    0 1px 1px rgba(0, 0, 0, 0.18);
+  color: #222;
+}
+
+.os[data-era='2002'] .wf[data-titled='native'] .tool__label {
+  margin-top: 2px;
+  color: #000;
+  font-family: var(--era-font);
+  font-size: 11px;
+  font-weight: 400;
+  opacity: 1;
+}
+
+/* ================= Group Chat: iChat ================= */
+
+.os[data-era='2002'] .wf[data-app='messages'] .ss-window__side {
+  background: #fff;
+}
+
+.os[data-era='2002'] .wf[data-app='messages'] .chat-side__top {
+  height: auto;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--era-line);
+  background: var(--era-stripes);
+}
+
+/* (the people: close rows, white and pale blue by turns, the one being spoken with on blue) */
+.os[data-era='2002'] .wf[data-app='messages'] .conv-list {
+  padding: 0;
+}
+
+.os[data-era='2002'] .wf[data-app='messages'] .conv {
+  width: auto;
+  min-height: 52px;
+  height: auto;
+  margin: 0;
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+
+.os[data-era='2002'] .wf[data-app='messages'] .conv:nth-child(even):not([aria-selected='true']) {
+  background: #edf3fe;
+}
+
+.os[data-era='2002'] .wf[data-app='messages'] .conv .ss-row__title {
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.os[data-era='2002'] .wf[data-app='messages'] .conv :is(.ss-row__meta, .ss-row__preview) {
+  font-size: 11px;
+  line-height: 14px;
+}
+
+/* (a person's picture was a small square) */
+.os[data-era='2002'] .wf[data-app='messages'] :is(.ss-avatar, .shrug-avatar, .chat-face) {
+  border-radius: 4px;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.3);
+}
+
+.os[data-era='2002'] .wf[data-app='messages'] .ss-window__bar {
+  min-height: 56px;
+}
+
+.os[data-era='2002'] .wf[data-app='messages'] .chat-id__name {
+  color: #000;
+  font-family: var(--era-font);
+  font-size: 11px;
+}
+
+.os[data-era='2002'] .wf[data-app='messages'] .im-pencil {
+  width: 26px;
+  height: 22px;
+  border-radius: 6px;
+  background: linear-gradient(to bottom, #ffffff 0, #f0f0f0 46%, #dedede 54%, #f6f6f6 100%);
+  box-shadow:
+    inset 0 0 0 1px #8a8a8a,
+    0 1px 1px rgba(0, 0, 0, 0.18);
+  color: #222;
+}
+
+/* (what is said: gel balloons, the visitor's in pale blue and the others' in grey, black Helvetica in both) */
+.os[data-era='2002'] .wf[data-app='messages'] .ss-thread {
+  --ss-me: #b7d2f7;
+  --ss-me-text: #000;
+  --ss-them: #e1e4ea;
+  --ss-them-text: #000;
+  font-family: Helvetica, Arial, sans-serif;
+  font-size: 12px;
+}
+
+.os[data-era='2002'] .wf[data-app='messages'] .ss-bubble::before {
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 0, 0, 0.3),
+    inset 0 9px 7px -5px rgba(255, 255, 255, 0.92),
+    inset 0 -5px 6px -4px rgba(255, 255, 255, 0.5);
+}
+
+.os[data-era='2002'] .wf[data-app='messages'] .ss-bubble__text {
+  font-family: Helvetica, Arial, sans-serif;
+  font-size: 12px;
+}
+
+/* (the service the line names is of another year: only the day and the time are kept) */
+.os[data-era='2002'] .wf[data-app='messages'] .chat-stamp > b:first-child,
+.os[data-era='2002'] .wf[data-app='messages'] .chat-stamp > br {
+  display: none;
+}
+
+.os[data-era='2002'] .wf[data-app='messages'] .ss-stamp {
+  color: #6a6a6a;
+  font-family: var(--era-font);
+  font-size: 10px;
+}
+
+/* (where it is typed: a white field sunk into the stripes at the window's foot) */
+.os[data-era='2002'] .wf[data-app='messages'] .composer {
+  padding: 6px 8px;
+  border-top: 1px solid var(--era-line);
+  background: var(--era-stripes);
+}
+
+.os[data-era='2002'] .wf[data-app='messages'] .composer__field {
+  min-height: 22px;
+  border: 0;
+  border-radius: 4px;
+  background: #fff;
+  box-shadow:
+    inset 0 0 0 1px #8f8f8f,
+    inset 0 2px 2px rgba(0, 0, 0, 0.22);
+}
+
+.os[data-era='2002'] .wf[data-app='messages'] .composer__plus {
+  width: 22px;
+  height: 22px;
+  background: linear-gradient(to bottom, #ffffff 0, #f0f0f0 46%, #dedede 54%, #f6f6f6 100%);
+  box-shadow:
+    inset 0 0 0 1px #8a8a8a,
+    0 1px 1px rgba(0, 0, 0, 0.18);
+  color: #333;
+}
+
+.os[data-era='2002'] .wf[data-app='messages'] .composer__send {
+  background: linear-gradient(to bottom, #9dcbf8 0, #5e9fea 45%, #3f86e0 55%, #b4dcfd 100%);
+  box-shadow: inset 0 0 0 1px rgba(18, 48, 120, 0.62);
+  color: #000;
+}
+
+.os[data-era='2002'] .wf[data-app='messages'] :is(.chat__all, .chat__new) {
+  border-radius: 10px;
+  background: linear-gradient(to bottom, #fefefe 0, #ececec 45%, #dcdcdc 55%, #f8f8f8 100%);
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 0, 0, 0.45),
+    0 1px 2px rgba(0, 0, 0, 0.28);
+  color: #000;
+  font-family: var(--era-font);
+  font-size: 11px;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* ================= FAQs: a list beside a page ================= */
+
+.os[data-era='2002'] .wf[data-app='notes'] .ss-window__side {
+  background: #fff;
+}
+
+.os[data-era='2002'] .wf[data-app='notes'] .side__top {
+  height: auto;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--era-line);
+  background: var(--era-stripes);
+}
+
+/* (the list's head: a narrow bar, as a column's was) */
+.os[data-era='2002'] .wf[data-app='notes'] .side-label {
+  width: auto;
+  height: 17px;
+  min-height: 17px;
+  margin: 0;
+  padding: 0 8px;
+  border-bottom: 1px solid #a8a8a8;
+  background: linear-gradient(to bottom, #ffffff 0, #f2f2f2 48%, #e3e3e3 52%, #f4f4f4 100%);
+  color: #000;
+  font-family: var(--era-font);
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 17px;
+}
+
+.os[data-era='2002'] .wf[data-app='notes'] .side-label > span {
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 17px;
+}
+
+.os[data-era='2002'] .wf[data-app='notes'] .side__list {
+  padding: 0;
+}
+
+.os[data-era='2002'] .wf[data-app='notes'] .faq-row {
+  width: auto;
+  margin: 0;
+  padding-top: 5px;
+  padding-bottom: 6px;
+}
+
+.os[data-era='2002'] .wf[data-app='notes'] .faq-row:nth-child(even):not([aria-current='true']) {
+  background: #edf3fe;
+}
+
+.os[data-era='2002'] .wf[data-app='notes'] .faq-row .ss-row__body {
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 15px;
+}
+
+.os[data-era='2002'] .wf[data-app='notes'] .faq-row .ss-row__preview {
+  font-size: 11px;
+  line-height: 14px;
+}
+
+.os[data-era='2002'] .wf[data-app='notes'] .ss-window__bar {
+  min-height: 46px;
+}
+
+/* (the page: the question in the system's bold, the answer in its plain) */
+.os[data-era='2002'] .wf[data-app='notes'] .faq__meta {
+  color: #6a6a6a;
+  font-family: var(--era-font);
+  font-size: 11px;
+}
+
+.os[data-era='2002'] .wf[data-app='notes'] .faq__title {
+  font-family: var(--era-font);
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: 0;
+  line-height: 24px;
+}
+
+.os[data-era='2002'] .wf[data-app='notes'] .faq__answer {
+  font-family: var(--era-font);
+  font-size: 13px;
+  line-height: 19px;
+}
+
+/* ================= About Shrug: About This Mac ================= */
+
+.os[data-era='2002'] .wf[data-app='about'] .ss-window__bar {
+  display: none;
+}
+
+.os[data-era='2002'] .wf[data-app='about'] .about__body {
+  justify-content: center;
+  gap: 0;
+  padding: 16px 18px 14px;
+  background: none;
+}
+
+.os[data-era='2002'] .wf[data-app='about'] .about__icon {
+  width: 96px;
+  height: 96px;
+  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.35));
+}
+
+/* (its name, large, in the serif the system's own name was set in) */
+.os[data-era='2002'] .wf[data-app='about'] .about__name {
+  margin-top: 8px;
+  font-family: 'Apple Garamond', 'ITC Garamond', 'Adobe Garamond Pro', Garamond, 'Times New Roman', Times, serif;
+  font-size: 40px;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  line-height: 44px;
+}
+
+.os[data-era='2002'] .wf[data-app='about'] .about__kind {
+  margin: 2px 0 12px;
+  color: #000;
+  font-family: var(--era-font);
+  font-size: 11px;
+  line-height: 14px;
+}
+
+/* (what is known of it: a few lines down the middle, each a name and what it is) */
+.os[data-era='2002'] .wf[data-app='about'] .about__facts {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.os[data-era='2002'] .wf[data-app='about'] .about__fact {
+  justify-content: center;
+  gap: 5px;
+  width: 100%;
+  min-height: 0;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #000;
+  font-family: var(--era-font);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.os[data-era='2002'] .wf[data-app='about'] .about__fact > :first-child::after {
+  content: ':';
+}
+
+.os[data-era='2002'] .wf[data-app='about'] .about__fact :is(dt, dd, span) {
+  flex: none;
+  margin: 0;
+  color: #000;
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.os[data-era='2002'] .wf[data-app='about'] .about__links {
+  margin-top: 14px;
+}
+
+.os[data-era='2002'] .wf[data-app='about'] .about__link {
+  background: linear-gradient(to bottom, #fefefe 0, #ececec 45%, #dcdcdc 55%, #f8f8f8 100%);
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 0, 0, 0.45),
+    0 1px 2px rgba(0, 0, 0, 0.28);
+}
+
+/* ================= Case Studies: Terminal ================= */
+
+.os[data-era='2002'] .wf[data-app='terminal'] .ss-window__bar {
+  display: none;
+}
+
+.os[data-era='2002'] .wf[data-app='terminal'] .wf__content > .ss-window,
+.os[data-era='2002'] .wf[data-app='terminal'] .term__body {
+  --ss-term-bg: #fff;
+  background: #fff;
+}
+
+.os[data-era='2002'] .wf[data-app='terminal'] .term__screen,
+.os[data-era='2002'] .wf[data-app='terminal'] .term__screen :is(div, span, label, input, a, button) {
+  color: #000;
+  font-family: Monaco, Menlo, 'DejaVu Sans Mono', monospace;
+  font-size: 11.5px;
+}
+
+.os[data-era='2002'] .wf[data-app='terminal'] .term__input {
+  caret-color: #000;
+}
+
+/* ================= Wallpapers: a pane of System Preferences ================= */
+
+.os[data-era='2002'] .wf[data-app='wallpapers'] .ss-window__title {
+  visibility: hidden;
+}
+
+.os[data-era='2002'] .wf[data-app='wallpapers'] .walls-auto {
+  flex-direction: row-reverse;
+  gap: 6px;
+  padding: 0;
+  background: none;
+  color: #000;
+  font-family: var(--era-font);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.os[data-era='2002'] .wf[data-app='wallpapers'] .vip__body {
+  background: none;
+}
+
+.os[data-era='2002'] .wf[data-app='wallpapers'] .vip__head {
+  padding-top: 12px;
+  padding-bottom: 6px;
+}
+
+.os[data-era='2002'] .wf[data-app='wallpapers'] .vip__title {
+  font-family: var(--era-font);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0;
+  line-height: 18px;
+}
+
+.os[data-era='2002'] .wf[data-app='wallpapers'] .vip__sub {
+  margin-top: 2px;
+  color: #000;
+  font-family: var(--era-font);
+  font-size: 11px;
+  line-height: 14px;
+}
+
+.os[data-era='2002'] .wf[data-app='wallpapers'] .walls__head {
+  font-family: var(--era-font);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+.os[data-era='2002'] .wf[data-app='wallpapers'] .walls__head small {
+  color: #4a4a4a;
+  font-size: 11px;
+  font-weight: 400;
+}
+
+/* (a picture: square, a dark line round it, its name on a plain label; the one on the desk ringed in blue) */
+.os[data-era='2002'] .wf[data-app='wallpapers'] .vip-tile {
+  border-radius: 0;
+  background: #fff;
+  box-shadow:
+    0 0 0 1px #6f6f6f,
+    0 1px 3px rgba(0, 0, 0, 0.3);
+}
+
+.os[data-era='2002'] .wf[data-app='wallpapers'] .vip-tile[data-on='true'] {
+  box-shadow:
+    0 0 0 1px #2f5fb5,
+    0 0 0 4px #5a96f0;
+}
+
+.os[data-era='2002'] .wf[data-app='wallpapers'] .vip-tile__cap {
+  border-radius: 0;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.3);
+  color: #000;
+  font-family: var(--era-font);
+  font-size: 11px;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.os[data-era='2002'] .wf[data-app='wallpapers'] .walls-tile__on {
+  border-radius: 0;
+  background: #2f68cf;
+  font-family: var(--era-font);
+  font-weight: 400;
+}
+
+/* ================= Updates and Investor Portal: a Finder window as a list ================= */
+
+.os[data-era='2002'] .wf:is([data-app='updates'], [data-app='portal']) .ss-window__bar {
+  min-height: 0;
+  height: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+}
+
+.os[data-era='2002'] .wf[data-app='updates'] .upd {
+  background: #fff;
+  color: #000;
+  font-family: var(--era-font);
+}
+
+/* (the head of a list: a narrow bar) */
+.os[data-era='2002'] .wf[data-app='updates'] .upd-list h2 {
+  height: 17px;
+  margin: 0;
+  padding: 0 10px;
+  border-bottom: 1px solid #a8a8a8;
+  background: linear-gradient(to bottom, #ffffff 0, #f2f2f2 48%, #e3e3e3 52%, #f4f4f4 100%);
+  color: #000;
+  font-family: var(--era-font);
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 17px;
+  text-transform: none;
+}
+
+.os[data-era='2002'] .wf[data-app='updates'] .upd-list ul {
+  margin: 0;
+  padding: 0;
+}
+
+.os[data-era='2002'] .wf[data-app='updates'] .upd-row {
+  min-height: 38px;
+  margin: 0;
+  padding-top: 4px;
+  padding-bottom: 4px;
+  border-radius: 0;
+  background: #fff;
+  color: #000;
+}
+
+.os[data-era='2002'] .wf[data-app='updates'] .upd-row:nth-child(even) {
+  background: #edf3fe;
+}
+
+.os[data-era='2002'] .wf[data-app='updates'] .upd-row :is(b, small, .d, .t) {
+  color: #000;
+  font-family: var(--era-font);
+}
+
+.os[data-era='2002'] .wf[data-app='updates'] .upd-row b {
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.os[data-era='2002'] .wf[data-app='updates'] .upd-row :is(small, .d, .t) {
+  color: #4a4a4a;
+  font-size: 11px;
+}
+
+.os[data-era='2002'] .wf[data-app='updates'] .upd-note {
+  border-top: 1px solid var(--era-line);
+  background: var(--era-stripes);
+}
+
+.os[data-era='2002'] .wf[data-app='updates'] .upd-note p {
+  color: #000;
+  font-family: var(--era-font);
+  font-size: 11px;
+  line-height: 14px;
+}
+
+/* (the line at a window's foot that counts what is in it) */
+.os[data-era='2002'] .wf[data-app='updates'] .upd-foot,
+.os[data-era='2002'] .wf[data-app='portal'] .portal__foot {
+  height: 20px;
+  min-height: 20px;
+  margin: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+  border-top: 1px solid var(--era-line);
+  background: var(--era-stripes);
+  color: #000;
+  font-family: var(--era-font);
+  font-size: 11px;
+  line-height: 20px;
+}
+
+/* ================= Preview ================= */
+
+.os[data-era='2002'] .wf[data-app='preview'] .ss-window__bar {
+  min-height: 40px;
+}
+
+.os[data-era='2002'] .wf[data-app='preview'] .pvbar,
+.os[data-era='2002'] .wf[data-app='preview'] .pvbar :is(span, button) {
+  color: #000;
+  font-family: var(--era-font);
+}
+
+/* (the buttons along its head: clear gel, joined where they belong together) */
+.os[data-era='2002'] .wf[data-app='preview'] .v-tb {
+  height: 22px;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 6px;
+  background: linear-gradient(to bottom, #ffffff 0, #f0f0f0 46%, #dedede 54%, #f6f6f6 100%);
+  box-shadow:
+    inset 0 0 0 1px #8a8a8a,
+    0 1px 1px rgba(0, 0, 0, 0.18);
+}
+
+.os[data-era='2002'] .wf[data-app='preview'] .v-tb button {
+  height: 22px;
+  border-radius: 0;
+  background: none;
+  color: #222;
+}
+
+.os[data-era='2002'] .wf[data-app='preview'] .v-tb button + button {
+  box-shadow: -1px 0 0 #a9a9a9;
+}
+
+.os[data-era='2002'] .wf[data-app='preview'] .v-tb button[aria-pressed='true'] {
+  background: linear-gradient(to bottom, #cfe1fb 0, #7fb0f0 46%, #4d8fe6 54%, #a9d6ff 100%);
+  color: #0a2a66;
+}
+
+.os[data-era='2002'] .wf[data-app='preview'] .pvbar__sub {
+  color: #4a4a4a;
+  font-size: 11px;
+  font-weight: 400;
+}
+
+/* (small pages down its side, on white, the one being looked at on blue; and the page itself on grey) */
+.os[data-era='2002'] .wf[data-app='preview'] .pv-thumbs {
+  border-right: 1px solid var(--era-line);
+  background: #fff;
+  color: #000;
+  font-family: var(--era-font);
+}
+
+.os[data-era='2002'] .wf[data-app='preview'] .pv-thumbcell {
+  border-radius: 0;
+}
+
+.os[data-era='2002'] .wf[data-app='preview'] .pv-thumbcell[aria-current='page'] {
+  background: #2f68cf;
+  color: #fff;
+}
+
+.os[data-era='2002'] .wf[data-app='preview'] .pv-main {
+  background: #8f8f8f;
+}
+
+/* ================= QuickTime Player: brushed metal ================= */
+
+.os[data-era='2002'] .wf[data-app='quicktime'] .wf__title,
+.os[data-era='2002'] .wf[data-app='quicktime'] .wf__content > .ss-window {
+  background:
+    repeating-linear-gradient(to bottom, rgba(255, 255, 255, 0.22) 0 1px, rgba(0, 0, 0, 0.05) 1px 2px, rgba(255, 255, 255, 0.08) 2px 3px),
+    linear-gradient(to right, #b9b9b9, #e4e4e4 28%, #cdcdcd 52%, #e2e2e2 78%, #b4b4b4);
+}
+
+.os[data-era='2002'] .wf[data-app='quicktime'] .wf__title {
+  border-bottom: 0;
+}
+
+.os[data-era='2002'] .wf[data-app='quicktime'] .ss-window__bar {
+  min-height: 0;
+  height: 18px;
+  padding: 0;
+  justify-content: center;
+  border: 0;
+}
+
+.os[data-era='2002'] .wf[data-app='quicktime'] .qt-name {
+  font-family: var(--era-font);
+  font-size: 11px;
+  font-weight: 400;
+  text-align: center;
+}
+
+.os[data-era='2002'] .wf[data-app='quicktime'] .qtwin__body {
+  background: none;
+}
+
+.os[data-era='2002'] .wf[data-app='quicktime'] .qt-well {
+  border-radius: 0;
+  box-shadow:
+    0 0 0 1px #4d4d4d,
+    0 1px 0 1px rgba(255, 255, 255, 0.7);
+}
+
+/* (the display: pale green, sunk) */
+.os[data-era='2002'] .wf[data-app='quicktime'] .qt-lcd {
+  border-radius: 4px;
+  background: linear-gradient(to bottom, #dfe6cb, #eef3df);
+  box-shadow:
+    inset 0 0 0 1px #6b6f5e,
+    inset 0 2px 3px rgba(0, 0, 0, 0.25),
+    0 1px 0 rgba(255, 255, 255, 0.8);
+  font-family: Monaco, Menlo, 'DejaVu Sans Mono', monospace;
+  font-weight: 400;
+}
+
+/* (its buttons: round, of the same metal, a light on their upper half) */
+.os[data-era='2002'] .wf[data-app='quicktime'] .qt-b {
+  background: radial-gradient(circle at 50% 30%, #ffffff, #dadada 55%, #a4a4a4);
+  box-shadow:
+    0 0 0 1px #6c6c6c,
+    0 1px 2px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 #fff;
+  color: #2a2a2a;
+}
+
+.os[data-era='2002'] .wf[data-app='quicktime'] .qt-list {
+  border-radius: 0;
+  box-shadow: inset 0 0 0 1px #6c6c6c;
+  font-family: var(--era-font);
+  font-size: 11px;
+}
+
+.os[data-era='2002'] .wf[data-app='quicktime'] .qt-list li:not(.on):nth-child(even) {
+  background: #edf3fe;
+}
+
+.os[data-era='2002'] .wf[data-app='quicktime'] .qt-list li.on {
+  background: #2f68cf;
+}
+
+/* ================= Photo Booth: the system's plain window ================= */
+
+.os[data-era='2002'] .wf[data-app='photobooth'] .ss-window__bar {
+  min-height: 0;
+  height: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+}
+
+.os[data-era='2002'] .wf[data-app='photobooth'] .pb,
+.os[data-era='2002'] .wf[data-app='photobooth'] .pb :is(p, span, b, h2, h3, button) {
+  font-family: var(--era-font);
+  letter-spacing: 0;
+}
+
+.os[data-era='2002'] .wf[data-app='photobooth'] .pb-view {
+  background: #fff;
+}
+
+.os[data-era='2002'] .wf[data-app='photobooth'] :is(.pb-strip, .pb-ctl) {
+  border-top: 1px solid var(--era-line);
+  background: var(--era-stripes);
+  color: #000;
+}
+
+.os[data-era='2002'] .wf[data-app='photobooth'] .pb-msg button {
+  height: 20px;
+  padding: 0 14px;
+  border-radius: 10px;
+  background: linear-gradient(to bottom, #9dcbf8 0, #5e9fea 45%, #3f86e0 55%, #b4dcfd 100%);
+  box-shadow:
+    inset 0 0 0 1px rgba(18, 48, 120, 0.62),
+    0 1px 2px rgba(0, 0, 0, 0.3);
+  color: #000;
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.os[data-era='2002'] .wf[data-app='photobooth'] .pb-msg :is(h2, h3, b, p) {
+  font-size: 13px;
+}
+
+/* ================= Accredited Investors Only: an assistant ================= */
+
+.os[data-era='2002'] .wf[data-app='investors'] .ss-window__bar {
+  display: none;
+}
+
+.os[data-era='2002'] .wf[data-app='investors'] .invwin__body {
+  background: none;
+}
+
+.os[data-era='2002'] .wf[data-app='investors'] .inv,
+.os[data-era='2002'] .wf[data-app='investors'] .inv :is(h1, h2, p, span, label, button, input, textarea) {
+  font-family: var(--era-font);
+  letter-spacing: 0;
+}
+
+.os[data-era='2002'] .wf[data-app='investors'] .inv h1 {
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 26px;
+}
+
+.os[data-era='2002'] .wf[data-app='investors'] .inv p {
+  color: #000;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.os[data-era='2002'] .wf[data-app='investors'] .inv-go {
+  width: auto;
+  min-width: 132px;
+  height: 24px;
+  border-radius: 12px;
+  font-size: 13px;
+  line-height: 24px;
+}
+
+.os[data-era='2002'] .wf[data-app='investors'] .inv-link {
+  color: #0000ee;
+  font-size: 12px;
+  font-weight: 400;
+  text-decoration: underline;
+}
+
+/* ================= Spotify: a player of the year (apps/Spotify.tsx draws it so in 2002) =================
+   Brushed metal, as the music player of that system was. Three round buttons of the same metal; a pale
+   display with what is playing and a line to drag along it; a field that searches; "Source" down the left;
+   the episodes as a table, one to a line, on white and pale blue; and Spotify's own player, which makes the
+   sound, in a pane at the right. */
+
+.os[data-era='2002'] .wf[data-app='spotify'] .wf__title,
+.os[data-era='2002'] .wf[data-app='spotify'] .wf__content > .ss-window {
+  background:
+    repeating-linear-gradient(to bottom, rgba(255, 255, 255, 0.22) 0 1px, rgba(0, 0, 0, 0.05) 1px 2px, rgba(255, 255, 255, 0.08) 2px 3px),
+    linear-gradient(to right, #b9b9b9, #e4e4e4 28%, #cdcdcd 52%, #e2e2e2 78%, #b4b4b4);
+}
+
+.os[data-era='2002'] .wf[data-app='spotify'] .wf__title {
+  border-bottom: 0;
+}
+
+.os[data-era='2002'] .wf[data-app='spotify'] .ss-window__bar {
+  display: none;
+}
+
+.os[data-era='2002'] .wf[data-app='spotify'] .tunes__body {
+  display: flex;
+  padding: 0;
+  background: none;
+}
+
+.tn {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  color: #000;
+  font-family: var(--era-font, 'Lucida Grande', sans-serif);
+  font-size: 12px;
+}
+
+.tn-head {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr) 170px;
+  align-items: center;
+  gap: 22px;
+  padding: 6px 16px 10px;
+}
+
+.tn-keys {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* (round, of the window's metal, a light on their upper half; the middle one larger) */
+.tn-keys button,
+.tn-switches button {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 30%, #ffffff, #dadada 55%, #a4a4a4);
+  box-shadow:
+    0 0 0 1px #6c6c6c,
+    0 1px 2px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 #fff;
+  color: #2a2a2a;
+}
+
+.tn-keys .tn-go {
+  width: 38px;
+  height: 38px;
+}
+
+.tn-keys button:active,
+.tn-switches button:active {
+  background: radial-gradient(circle at 50% 30%, #e6e6e6, #bdbdbd 55%, #8f8f8f);
+}
+
+.tn-keys button[aria-disabled='true'] {
+  color: #9a9a9a;
+}
+
+/* (the display: pale, long and round, sunk into the metal) */
+.tn-lcd {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  min-width: 0;
+  height: 58px;
+  padding: 3px 18px 4px;
+  box-sizing: border-box;
+  border-radius: 14px;
+  background: linear-gradient(to bottom, #d9dec6, #eef2e0);
+  box-shadow:
+    inset 0 0 0 1px #6b6f5e,
+    inset 0 2px 4px rgba(0, 0, 0, 0.28),
+    0 1px 0 rgba(255, 255, 255, 0.85);
+  color: #20261a;
+  font-size: 11px;
+  line-height: 14px;
+}
+
+.tn-lcd > b,
+.tn-lcd > span:not(.tn-line) {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tn-lcd > b {
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.tn-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin-top: 2px;
+}
+
+.tn-line small {
+  flex: none;
+  min-width: 34px;
+  font-family: Monaco, Menlo, 'DejaVu Sans Mono', monospace;
+  font-size: 10px;
+  text-align: center;
+}
+
+.tn-line input[type='range'] {
+  flex: 1;
+  min-width: 0;
+  height: 12px;
+  margin: 0;
+  background: none;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.tn-line input[type='range']::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 0;
+  background: linear-gradient(to right, #3d4433 var(--at, 0%), rgba(61, 68, 51, 0.18) var(--at, 0%));
+  box-shadow: inset 0 0 0 1px #5d6350;
+}
+
+.tn-line input[type='range']::-moz-range-track {
+  height: 6px;
+  background: linear-gradient(to right, #3d4433 var(--at, 0%), rgba(61, 68, 51, 0.18) var(--at, 0%));
+  box-shadow: inset 0 0 0 1px #5d6350;
+}
+
+.tn-line input[type='range']::-webkit-slider-thumb {
+  width: 9px;
+  height: 12px;
+  margin-top: -3px;
+  background: #20261a;
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.tn-line input[type='range']::-moz-range-thumb {
+  width: 9px;
+  height: 12px;
+  border: 0;
+  border-radius: 0;
+  background: #20261a;
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
+
+.tn-line input[type='range']:focus-visible {
+  outline: 2px solid #2f68cf;
+  outline-offset: 2px;
+}
+
+/* (the field that searches: white, long and round, its name under it) */
+.tn-search {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  font-size: 11px;
+}
+
+.tn-search input {
+  width: 100%;
+  height: 22px;
+  padding: 0 10px;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 11px;
+  background: #fff;
+  box-shadow:
+    inset 0 0 0 1px #6f6f6f,
+    inset 0 2px 3px rgba(0, 0, 0, 0.28),
+    0 1px 0 rgba(255, 255, 255, 0.85);
+  color: #000;
+  font-family: inherit;
+  font-size: 12px;
+}
+
+.tn-search input:focus-visible {
+  outline: 2px solid #2f68cf;
+  outline-offset: 1px;
+}
+
+.tn-mid {
+  display: flex;
+  flex: 1;
+  gap: 8px;
+  min-height: 0;
+  padding: 0 10px;
+}
+
+.tn-source,
+.tn-main,
+.tn-side {
+  background: #fff;
+  box-shadow:
+    inset 0 0 0 1px #6c6c6c,
+    0 1px 0 rgba(255, 255, 255, 0.8);
+}
+
+.tn-source {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: 158px;
+  padding: 1px;
+  box-sizing: border-box;
+  overflow-y: auto;
+}
+
+/* (the head of a column: a narrow bar) */
+.tn-colhead,
+.tn-row.head {
+  height: 17px;
+  border-bottom: 1px solid #a8a8a8;
+  background: linear-gradient(to bottom, #ffffff 0, #f2f2f2 48%, #e3e3e3 52%, #f4f4f4 100%);
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 17px;
+}
+
+.tn-colhead {
+  flex: none;
+  text-align: center;
+}
+
+.tn-source button {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 20px;
+  padding: 0 8px;
+  overflow: hidden;
+  color: #000;
+  font-size: 12px;
+  text-align: left;
+  white-space: nowrap;
+}
+
+/* (what is being looked at: on a grey that deepens, in white) */
+.tn-source button[aria-current='true'] {
+  background: linear-gradient(to bottom, #9a9a9a, #6f6f6f);
+  color: #fff;
+}
+
+.tn-main {
+  flex: 1;
+  min-width: 0;
+  padding: 1px;
+  overflow: auto;
+  outline: none;
+}
+
+.tn-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tn-row {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 3fr) minmax(0, 2fr) 84px 84px;
+  align-items: center;
+  width: 100%;
+  height: 18px;
+  color: #000;
+  font-size: 11.5px;
+  line-height: 18px;
+  text-align: left;
+}
+
+.tn-row > span {
+  padding: 0 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tn-row.head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+.tn-row.head > span + span {
+  box-shadow: inset 1px 0 0 #c4c4c4;
+}
+
+.tn-rows li:nth-child(odd) > .tn-row:not(.on) {
+  background: #edf3fe;
+}
+
+.tn-row.on {
+  background: #2f68cf;
+  color: #fff;
+}
+
+.tn-row:focus-visible {
+  outline: 2px solid #1d4fb0;
+  outline-offset: -2px;
+}
+
+.tn-mark {
+  display: grid;
+  place-items: center;
+}
+
+.tn-none {
+  padding: 14px;
+  color: #4a4a4a;
+  font-size: 12px;
+}
+
+.tn-main > iframe,
+.tn-main > .sp-frame {
+  width: 100%;
+  height: 100%;
+}
+
+.tn-side {
+  flex: none;
+  width: 300px;
+  padding: 6px;
+  box-sizing: border-box;
+  overflow: hidden;
+  background: #1c1c1c;
+}
+
+.tn-side[data-shut] {
+  display: none;
+}
+
+.tn-side .sp-lost,
+.tn-main .sp-lost {
+  display: grid;
+  gap: 8px;
+  padding: 16px;
+  color: inherit;
+  font-size: 12px;
+}
+
+.tn-side .sp-lost {
+  color: #fff;
+}
+
+.tn-foot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 38px;
+  padding: 0 12px;
+  font-size: 11px;
+}
+
+.tn-switches {
+  display: flex;
+  gap: 6px;
+}
+
+/* (the foot's buttons: square, of the metal, the one that is on pressed in) */
+.tn-switches button {
+  width: 30px;
+  height: 22px;
+  border-radius: 4px;
+  background: linear-gradient(to bottom, #f6f6f6, #cfcfcf);
+}
+
+.tn-switches button[aria-pressed='true'] {
+  background: linear-gradient(to bottom, #9a9a9a, #c2c2c2);
+  box-shadow:
+    0 0 0 1px #5a5a5a,
+    inset 0 2px 3px rgba(0, 0, 0, 0.4);
+  color: #0a2a66;
+}
+
+.tn-switches .tn-wide {
+  width: auto;
+  padding: 0 10px;
+  font-family: inherit;
+  font-size: 11px;
+}
+
+.tn-count {
+  color: #2a2a2a;
+}

@@ -2,6 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { Popover } from '../kit/motion/Popover'
 import { APPS, type AppId, type Size } from './apps'
 import { dockPoint } from './dom'
+import { era } from './era'
+import { BrowserBars, BrowserFoot, PAGES } from './EraBrowser'
 import { useStore } from './store'
 import { activeApp, clampRect, closeApp, focusApp, freeRect, geometry, metrics, minimizeApp, placeApp, setPreview, tileApp, toggleZoom, wm, type Rect, type Tile } from './wm'
 
@@ -63,6 +65,11 @@ export function WindowFrame({ id, children }: { id: AppId; children: ReactNode }
   const z = useStore(wm, (s) => s.order.indexOf(id))
   const active = useStore(wm, (s) => activeApp(s) === id)
   const compact = useStore(wm, (s) => s.compact)
+  const year = useStore(era, (e) => e.is)
+  /** In 2002 a window wears a bar across its head (Portfolio has its own). */
+  const titled = !compact && year === '2002' && id !== 'finder'
+  /** And those that would have been pages then are looked at in a browser (os/EraBrowser.tsx). */
+  const page = titled && id in PAGES
   const viewport = useStore(wm, (s) => s.viewport)
   const ref = useRef<HTMLElement>(null)
   const spec = APPS[id]
@@ -301,6 +308,7 @@ export function WindowFrame({ id, children }: { id: AppId; children: ReactNode }
       data-glide={win.glide || undefined}
       data-tile={(!compact && win.tile) || undefined}
       data-fixed={!spec.resizable || undefined}
+      data-titled={titled ? (page ? 'web' : 'native') : undefined}
       style={style}
       onPointerDownCapture={() => focusApp(id)}
       onFocusCapture={() => focusApp(id)}
@@ -366,7 +374,16 @@ export function WindowFrame({ id, children }: { id: AppId; children: ReactNode }
           </svg>
         </button>
       </div>
+      {/* (in 2002 a window has a bar of its own across its head, 22 high, with its name in the middle: it is
+          dragged by it, and the lights sit in it. Portfolio's is its own, since it is named for what it shows) */}
+      {titled && (
+        <div className="wf__title" data-drag aria-hidden>
+          <span>{spec.name}</span>
+        </div>
+      )}
+      {page && <BrowserBars id={id} />}
       <div className="wf__content">{children}</div>
+      {page && <BrowserFoot />}
       {!compact && spec.resizable && (
         <Popover show={tiles} origin="top left" className="tile-menu" role="group" aria-label="Move and resize" onPointerEnter={() => clearTimeout(tileTimer.current)}
           onPointerLeave={(e: ReactPointerEvent) => {

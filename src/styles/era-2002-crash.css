@@ -595,9 +595,9 @@
 .era-sticky {
   padding: 8px 10px 14px;
   border-top: 11px solid #efe069;
-  font-family: 'Marker Felt', 'Chalkboard SE', 'Comic Sans MS', 'Comic Neue', cursive;
-  font-size: 15px;
-  line-height: 21px;
+  font-family: Helvetica, Arial, sans-serif;
+  font-size: 12px;
+  line-height: 17px;
 }
 
 /* ---- Terminals that only print */

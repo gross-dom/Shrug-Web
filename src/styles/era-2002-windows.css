@@ -1,0 +1,568 @@
+/* Change Era, 2002: every window (os/WindowFrame.tsx gives each a bar across its head in that year).
+ *
+ * A window of Mac OS X 10.2: a bar 22 high with three gel lights at its left and its name in the middle, on
+ * stripes; under it the window's own ground, striped too; what it holds (a list, a page, a picture) on white,
+ * sunk a little; buttons of clear gel, the one that answers in blue; what is chosen in a list on blue with
+ * white words; blue scrollers. The measures are Apple's guidelines of June 2002, the look 512 Pixels'
+ * screenshots of that system (see era-2002.css). The parts that are a particular application's are under
+ * its own heading further down. */
+
+/* ---- The frame: a little round at its head, square at its foot, a deep soft shadow */
+
+.os[data-era='2002'] .wf[data-titled] {
+  border-radius: 6px 6px 0 0;
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.3),
+    0 14px 34px rgba(0, 0, 0, 0.5);
+}
+
+.os[data-era='2002'] .wf[data-titled]:not([data-active]) {
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.22),
+    0 8px 20px rgba(0, 0, 0, 0.32);
+}
+
+.os[data-era='2002'] .wf__title {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  height: 22px;
+  padding: 0 78px;
+  border-bottom: 1px solid #a6a6a6;
+  border-radius: 6px 6px 0 0;
+  background:
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.55), rgba(212, 212, 212, 0.55)),
+    var(--era-stripes);
+  color: #000;
+  font-family: var(--era-font);
+  font-size: 13px;
+  line-height: 22px;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.8);
+  cursor: default;
+  user-select: none;
+}
+
+.os[data-era='2002'] .wf__title span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* (a window that is not in front: its name in grey) */
+.os[data-era='2002'] .wf:not([data-active]) .wf__title {
+  color: #7a7a7a;
+}
+
+.os[data-era='2002'] .wf[data-titled] .wf__lights {
+  top: 4px;
+  left: 8px;
+}
+
+.os[data-era='2002'] .wf[data-titled] .wf__content {
+  top: 23px;
+}
+
+/* ---- A page in a browser (os/EraBrowser.tsx): under the bar, what the browser could be told to do, each a
+        picture with its name under it; then the line the address is on; and at the window's foot the line
+        that says where the page is from. The page between them is left as it is. */
+
+.os[data-era='2002'] .wf__browser {
+  position: absolute;
+  inset: 23px 0 auto;
+  z-index: 3;
+  height: 67px;
+  border-bottom: 1px solid #8e8e8e;
+  background: var(--era-stripes);
+  color: #000;
+  font-family: var(--era-font);
+  cursor: default;
+  user-select: none;
+}
+
+.os[data-era='2002'] .wf__browser-tools {
+  display: flex;
+  gap: 4px;
+  height: 43px;
+  padding: 3px 10px 0;
+  box-sizing: border-box;
+}
+
+.os[data-era='2002'] .wf__browser-tool {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  min-width: 46px;
+  color: #000;
+  font-size: 11px;
+  line-height: 13px;
+}
+
+.os[data-era='2002'] .wf__browser-tool svg {
+  fill: #2f6fd0;
+  filter: drop-shadow(0 1px 0 rgba(255, 255, 255, 0.9)) drop-shadow(0 1px 1px rgba(0, 0, 0, 0.25));
+}
+
+/* (there is nowhere to go back to, on to, or to stop: those three are pale) */
+.os[data-era='2002'] .wf__browser-tool:is([data-tool='back'], [data-tool='forward'], [data-tool='stop']) {
+  color: #9a9a9a;
+}
+
+.os[data-era='2002'] .wf__browser-tool:is([data-tool='back'], [data-tool='forward'], [data-tool='stop']) svg {
+  fill: #a9bcd8;
+}
+
+.os[data-era='2002'] .wf__browser-address {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 8px;
+  box-sizing: border-box;
+  border-top: 1px solid #b4b4b4;
+  background: linear-gradient(to bottom, #e9eef5, #d6dee9);
+  font-size: 11px;
+}
+
+.os[data-era='2002'] .wf__browser-url {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  height: 17px;
+  padding: 0 5px;
+  overflow: hidden;
+  background: #fff;
+  box-shadow:
+    inset 0 0 0 1px #7d7d7d,
+    inset 0 1px 2px rgba(0, 0, 0, 0.25);
+  font-size: 11px;
+  line-height: 17px;
+  white-space: nowrap;
+}
+
+.os[data-era='2002'] .wf__browser-url i {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px #777;
+  color: #555;
+  font-size: 8px;
+  font-style: normal;
+  line-height: 1;
+}
+
+.os[data-era='2002'] .wf__browser-address em {
+  color: #1f4f9c;
+  font-style: normal;
+  font-weight: 700;
+}
+
+.os[data-era='2002'] .wf__browser-foot {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 16px;
+  padding: 0 20px 0 6px;
+  border-top: 1px solid #8e8e8e;
+  background: var(--era-stripes);
+  color: #333;
+  font-family: var(--era-font);
+  font-size: 10px;
+  line-height: 16px;
+  pointer-events: none;
+}
+
+.os[data-era='2002'] .wf__browser-foot i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #a8d4ff, #1d5fb8);
+}
+
+/* (and at its corner the three strokes a window was pulled larger by) */
+.os[data-era='2002'] .wf__browser-foot::after {
+  content: '';
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  width: 12px;
+  height: 12px;
+  background: linear-gradient(135deg, transparent 0 30%, #8d8d8d 30% 36%, #fff 36% 42%, transparent 42% 52%, #8d8d8d 52% 58%, #fff 58% 64%, transparent 64% 74%, #8d8d8d 74% 80%, #fff 80% 86%, transparent 86%);
+}
+
+.os[data-era='2002'] .wf[data-titled='web'] .wf__content {
+  top: 91px;
+  bottom: 17px;
+}
+
+.os[data-era='2002'] .wf[data-titled='web'] .wf__content > .ss-window {
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.os[data-era='2002'] .wf[data-titled='web'] .ss-window__lights {
+  visibility: hidden;
+}
+
+/* ---- What is under the bar: stripes, black words in the system's face, no glass */
+
+.os[data-era='2002'] .wf[data-titled='native'] .wf__content > .ss-window {
+  --ss-surface: #fff;
+  --ss-chrome: transparent;
+  --ss-canvas: transparent;
+  --ss-text-strong: #000;
+  --ss-text: #2e2e2e;
+  --ss-text-faint: #6a6a6a;
+  --ss-text-muted: #6a6a6a;
+  --ss-line: #a6a6a6;
+  --ss-line-faint: #d4d4d4;
+  --ss-accent: #2f66cf;
+  --ss-accent-text: #fff;
+  border-radius: 0;
+  background: var(--era-stripes);
+  box-shadow: none;
+  color: #000;
+  font-family: var(--era-font);
+  font-size: 13px;
+  letter-spacing: 0;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.os[data-era='2002'] .wf[data-titled='native'] :is(button, input, textarea, select) {
+  font-family: var(--era-font);
+  letter-spacing: 0;
+}
+
+/* (the kit's own lights and the room left for them are not wanted: the bar has the lights) */
+.os[data-era='2002'] .wf[data-titled='native'] .ss-window__side-top,
+.os[data-era='2002'] .wf[data-titled='native'] .ss-window__lights {
+  display: none;
+}
+
+.os[data-era='2002'] .wf[data-titled='native'] .ss-window__side {
+  border-right: 1px solid var(--era-line);
+  background: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.os[data-era='2002'] .wf[data-titled='native'] .ss-window__main {
+  background: none;
+}
+
+/* (a window's toolbar: on the stripes, a line under it) */
+.os[data-era='2002'] .wf[data-titled='native'] .ss-window__bar {
+  height: auto;
+  min-height: 34px;
+  padding: 4px 12px;
+  border-bottom: 1px solid var(--era-line);
+  background: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.os[data-era='2002'] .wf[data-titled='native'] .ss-window__heading {
+  color: #000;
+  font-family: var(--era-font);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+/* (what a window holds is on white) */
+.os[data-era='2002'] .wf[data-titled='native'] .ss-window__body {
+  background: #fff;
+  color: #000;
+}
+
+/* ---- A field that searches: white, long and round, sunk a little */
+
+.os[data-era='2002'] .wf[data-titled='native'] .search {
+  height: 22px;
+  min-height: 22px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 11px;
+  background: #fff;
+  box-shadow:
+    inset 0 0 0 1px #8f8f8f,
+    inset 0 2px 2px rgba(0, 0, 0, 0.22);
+  color: #000;
+  font-family: var(--era-font);
+  font-size: 12px;
+}
+
+.os[data-era='2002'] .wf[data-titled='native'] .search:focus-within {
+  box-shadow:
+    inset 0 0 0 1px #5a8fe0,
+    inset 0 2px 2px rgba(0, 0, 0, 0.18),
+    0 0 0 3px rgba(90, 150, 240, 0.55);
+}
+
+.os[data-era='2002'] .wf[data-titled='native'] .search input {
+  color: #000;
+  font-size: 12px;
+}
+
+.os[data-era='2002'] .wf[data-titled='native'] .search input::placeholder {
+  color: #8a8a8a;
+}
+
+/* ---- A row of a list: square, close, the chosen one on blue with white words */
+
+.os[data-era='2002'] .wf[data-titled='native'] .ss-row {
+  border-radius: 0;
+  color: #000;
+}
+
+.os[data-era='2002'] .wf[data-titled='native'] .ss-row:is([aria-selected='true'], [aria-current='true'], [data-picked], [data-active]) {
+  background: #2f68cf;
+  color: #fff;
+  --ss-text-strong: #fff;
+  --ss-text: #fff;
+  --ss-text-faint: #dfe9fb;
+}
+
+/* ---- Scrollers, where the browser lets them be drawn (see era-2002.css): a blue gel bar in a sunk track */
+
+@supports selector(::-webkit-scrollbar) {
+  .os[data-era='2002'] .wf[data-titled] * {
+    scrollbar-width: auto;
+    scrollbar-color: auto;
+  }
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  .os[data-era='2002'] .wf[data-titled] * {
+    scrollbar-color: #3f7fe0 #ececec;
+  }
+}
+
+.os[data-era='2002'] .wf[data-titled] *::-webkit-scrollbar {
+  width: 15px;
+  height: 15px;
+}
+
+.os[data-era='2002'] .wf[data-titled] *::-webkit-scrollbar-track {
+  border-left: 1px solid #b0b0b0;
+  background: linear-gradient(to right, #dcdcdc 0, #f4f4f4 40%, #fbfbfb 100%);
+}
+
+.os[data-era='2002'] .wf[data-titled] *::-webkit-scrollbar-thumb {
+  border: 1px solid #2f5fb5;
+  border-radius: 8px;
+  background: linear-gradient(to right, #b5d3fb 0, #5d97ea 38%, #2f6fdb 58%, #8cc4ff 100%);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35);
+}
+
+.os[data-era='2002'] .wf[data-titled] *::-webkit-scrollbar-corner {
+  background: #ececec;
+}
+
+/* ================= What is on the desk itself ================= */
+
+/* ---- The two things left out on the desk. That system had no widgets: what was left out on a desk then was
+        a note (Stickies: yellow, square, plain Helvetica) and a picture. The clock is the note; ArtStore's
+        is the picture, with a white edge as a print has. */
+
+.os[data-era='2002'] .sf {
+  border-top: 11px solid #efe069;
+  border-radius: 0;
+  background: #fdf48c;
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.22),
+    0 5px 12px rgba(0, 0, 0, 0.4);
+  color: #000;
+  font-family: Helvetica, Arial, sans-serif;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.os[data-era='2002'] .sf::before,
+.os[data-era='2002'] .sf::after {
+  display: none;
+}
+
+.os[data-era='2002'] .sf :is(span, time, small) {
+  color: #000;
+  font-family: Helvetica, Arial, sans-serif;
+  text-shadow: none;
+}
+
+.os[data-era='2002'] .sf__city {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.os[data-era='2002'] .sf__time {
+  font-size: 30px;
+  font-weight: 400;
+}
+
+.os[data-era='2002'] .aw {
+  border-radius: 0;
+  box-shadow:
+    0 0 0 4px #fff,
+    0 0 0 5px rgba(0, 0, 0, 0.35),
+    0 6px 14px 4px rgba(0, 0, 0, 0.4);
+}
+
+.os[data-era='2002'] .aw__wall,
+.os[data-era='2002'] .aw__pic {
+  border-radius: 0;
+}
+
+.os[data-era='2002'] .aw__says :is(small, b) {
+  font-family: var(--era-font);
+  letter-spacing: 0;
+}
+
+/* ---- What comes down from the menu bar's right (the sheet to log in): square, on the stripes, a white field
+        sunk in it, a blue gel button */
+
+.os[data-era='2002'] .account {
+  border-radius: 0 0 6px 6px;
+  background: var(--era-stripes);
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.35),
+    0 10px 26px rgba(0, 0, 0, 0.45);
+  color: #000;
+  font-family: var(--era-font);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.os[data-era='2002'] .account :is(h2, p, span, label, button, input) {
+  color: #000;
+  font-family: var(--era-font);
+  letter-spacing: 0;
+}
+
+.os[data-era='2002'] .account__head {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.os[data-era='2002'] .account :is(.account__lead, .account__note) {
+  font-size: 11px;
+  line-height: 14px;
+}
+
+.os[data-era='2002'] .account__field input {
+  height: 22px;
+  border: 0;
+  border-radius: 0;
+  background: #fff;
+  box-shadow:
+    inset 0 0 0 1px #7d7d7d,
+    inset 0 2px 2px rgba(0, 0, 0, 0.22);
+  font-size: 13px;
+}
+
+.os[data-era='2002'] .account__field input:focus-visible {
+  outline: 0;
+  box-shadow:
+    inset 0 0 0 1px #5a8fe0,
+    inset 0 2px 2px rgba(0, 0, 0, 0.18),
+    0 0 0 3px rgba(90, 150, 240, 0.55);
+}
+
+.os[data-era='2002'] .account__go {
+  height: 22px;
+  border-radius: 11px;
+  background: linear-gradient(to bottom, #9dcbf8 0, #5e9fea 45%, #3f86e0 55%, #b4dcfd 100%);
+  box-shadow:
+    inset 0 0 0 1px rgba(18, 48, 120, 0.62),
+    0 1px 2px rgba(0, 0, 0, 0.3);
+  font-size: 13px;
+  font-weight: 400;
+  opacity: 1;
+}
+
+.os[data-era='2002'] .account__go:disabled {
+  background: linear-gradient(to bottom, #fefefe 0, #ececec 45%, #dcdcdc 55%, #f8f8f8 100%);
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 0, 0, 0.35),
+    0 1px 2px rgba(0, 0, 0, 0.2);
+  color: #8a8a8a;
+}
+
+/* (light and dark: two halves of one gel button, the one that is on in blue) */
+.os[data-era='2002'] .account__seg {
+  padding: 0;
+  overflow: hidden;
+  border-radius: 6px;
+  background: linear-gradient(to bottom, #ffffff 0, #f0f0f0 46%, #dedede 54%, #f6f6f6 100%);
+  box-shadow:
+    inset 0 0 0 1px #8a8a8a,
+    0 1px 1px rgba(0, 0, 0, 0.18);
+}
+
+.os[data-era='2002'] .account__seg button {
+  height: 22px;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.os[data-era='2002'] .account__seg button[aria-pressed='true'],
+.os[data-era='2002'] .account__seg button[aria-checked='true'] {
+  background: linear-gradient(to bottom, #cfe1fb 0, #7fb0f0 46%, #4d8fe6 54%, #a9d6ff 100%);
+  box-shadow: inset 0 0 0 1px #3f66b0;
+}
+
+.os[data-era='2002'] .account__era {
+  height: 20px;
+  padding: 0 10px;
+  border-radius: 10px;
+  background: linear-gradient(to bottom, #fefefe 0, #ececec 45%, #dcdcdc 55%, #f8f8f8 100%);
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 0, 0, 0.45),
+    0 1px 2px rgba(0, 0, 0, 0.28);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.os[data-era='2002'] .account__era small {
+  background: none;
+  font-size: 11px;
+  font-weight: 400;
+}
+
+/* ---- Word that someone has spoken: a small window's worth of the stripes, at the corner */
+
+.os[data-era='2002'] .notify__card {
+  border-radius: 5px;
+  background: var(--era-stripes);
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.32),
+    0 8px 20px rgba(0, 0, 0, 0.42);
+  color: #000;
+  font-family: var(--era-font);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.os[data-era='2002'] .notify__card :is(.notify__name, .notify__from, .notify__said, .notify__time) {
+  color: #000;
+  font-family: var(--era-font);
+  letter-spacing: 0;
+  text-shadow: none;
+}
+
+.os[data-era='2002'] .notify__time {
+  color: #5a5a5a;
+}

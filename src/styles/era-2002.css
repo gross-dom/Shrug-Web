@@ -18,8 +18,11 @@
  * Lucida Grande is Apple's and is not sent with the site: it is asked for by name, and a visitor who has it
  * (anyone on a Mac) sees it; anyone else sees the nearest thing their machine has.
  *
- * What wears it so far: the menu bar and its menus, the Dock, the desk's icons, every window's lights, and
- * Portfolio (the Finder's window). The other windows keep today's look until they are drawn too. */
+ * This sheet has the system's own parts (the menu bar and its menus, the Dock, the desk's icons, a window's
+ * lights) and Portfolio, which is the Finder's window. The bar every other window wears, the browser's bars
+ * round what would have been a page, and what is left out on the desk are in era-2002-windows.css; each
+ * application after the one it would have been is in era-2002-apps.css; and the script that should not be
+ * opened is in era-2002-crash.css. */
 
 .os[data-era='2002'] {
   --era-font: 'Lucida Grande', 'Lucida Sans Unicode', 'Lucida Sans', 'DejaVu Sans', Verdana, Geneva, sans-serif;
@@ -554,7 +557,7 @@
 
 .os[data-era='2002'] .pf-row[aria-selected='true'],
 .os[data-era='2002'] .pf-row[aria-selected='true']:nth-child(odd) {
-  background: #3875d7;
+  background: #2f68cf;
   color: #fff;
 }
 

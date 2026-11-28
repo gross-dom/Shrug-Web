@@ -5,7 +5,10 @@
 // that is not a button (src/os/EraReboot.tsx, src/os/EraPops.tsx): the script on that year's desk, what it plays
 // when it is opened (a Terminal, the outbreak of copies and windows, a freeze, the panel, a start-up), that it
 // ends on today's desk with the page loaded again, that it can be left, and that nothing in it moves for
-// someone who has asked for less motion.
+// someone who has asked for less motion. And the year across the rest of the desk (era-2002-windows.css,
+// era-2002-apps.css): the bar every window wears, the browser's bars round what would have been a page, each
+// application after the one it would have been, the player Spotify is drawn as, what is left out on the
+// desk, and the sheet to log in.
 //   node era.cjs http://127.0.0.1:4273/
 const path = require('path')
 const A = require('./lib.cjs')
@@ -261,6 +264,129 @@ const check = (name, ok, detail = '') => {
   await p.waitForTimeout(2500)
   const phone = await p.evaluate(() => ({ era: document.querySelector('.os')?.dataset.era ?? null, button: !!document.querySelector('.account__era') }))
   check('a phone is drawn as it always is: no era on it', phone.era === null, JSON.stringify(phone))
+  await t.ctx.close()
+
+
+  // ---- every window wears the year: a bar across its head, 22 high, its name in the middle and the lights in it.
+  //      What would have been a page then is in a browser's window; the rest are the system's own
+  const PAGES = { artstore: 'artstore', books: 'books', workspace: 'workspace', myvip: 'myvip', mail: 'mail', youtube: 'youtube', weather: 'weather' }
+  const NATIVE = ['messages', 'notes', 'about', 'terminal', 'wallpapers', 'updates', 'portal', 'preview', 'quicktime', 'photobooth', 'investors', 'spotify']
+  const frames = {}
+  const looks = {}
+  const scans = []
+  for (const app of [...NATIVE, ...Object.keys(PAGES)]) {
+    t = await A.open(browser, { device: 'desktop', base: BASE, query: `still&empty&era=2002&open=${app}` })
+    p = t.page
+    await p.waitForSelector('.wf[data-open] .wf__title', { timeout: 20000 })
+    await p.waitForTimeout(1300)
+    frames[app] = await p.evaluate(() => {
+      const w = document.querySelector('.wf[data-open]')
+      const r = w.getBoundingClientRect()
+      const title = w.querySelector('.wf__title')
+      const tr = title.getBoundingClientRect()
+      const name = title.querySelector('span').getBoundingClientRect()
+      const lights = w.querySelector('.wf__lights').getBoundingClientRect()
+      const content = w.querySelector('.wf__content').getBoundingClientRect()
+      const bars = w.querySelector('.wf__browser')
+      return {
+        titled: w.dataset.titled,
+        name: title.textContent.trim(),
+        label: w.getAttribute('aria-label'),
+        high: Math.round(tr.height),
+        across: Math.round(tr.width) === Math.round(r.width) && Math.round(tr.top) === Math.round(r.top),
+        centred: Math.abs(name.left + name.width / 2 - (r.left + r.width / 2)) < 2,
+        ground: /repeating-linear-gradient/.test(getComputedStyle(title).backgroundImage),
+        lights: [Math.round(lights.top - tr.top), Math.round(lights.left - tr.left), Math.round(lights.height)].join(),
+        under: Math.round(content.top - tr.bottom),
+        foot: Math.round(r.bottom - content.bottom),
+        kitLights: [...w.querySelectorAll('.ss-window__lights')].filter((el) => el.offsetWidth > 0 && getComputedStyle(el).visibility !== 'hidden').length,
+        tools: bars ? [...bars.querySelectorAll('.wf__browser-tool')].map((el) => el.textContent.trim()).join() : null,
+        url: bars?.querySelector('.wf__browser-url')?.textContent.trim() ?? null,
+        from: w.querySelector('.wf__browser-foot')?.textContent.trim() ?? null,
+        hidden: bars ? bars.getAttribute('aria-hidden') === 'true' && !bars.querySelector('button, a, input') : null,
+        host: location.host,
+      }
+    })
+    frames[app].errors = A.realErrors(t.errors).length
+    await p.addScriptTag({ path: require.resolve('axe-core/axe.min.js') }).catch(() => p.addScriptTag({ path: path.join(__dirname, '..', '..', 'node_modules', 'axe-core', 'axe.min.js') }))
+    const found = await p.evaluate(async () => { const r = await window.axe.run(document.querySelector('.os'), { runOnly: ['wcag2a', 'wcag2aa'] }); return r.violations.map((v) => `${v.id}: ${v.nodes.slice(0, 2).map((n) => n.target.join(' ')).join(' ; ')}`) })
+    if (found.length) scans.push(`${app}: ${found.join(' | ')}`)
+    const css = (sel, prop) => p.evaluate(([sel, prop]) => { const el = document.querySelector(`.wf[data-open] ${sel}`); return el ? getComputedStyle(el)[prop] : null }, [sel, prop])
+    if (app === 'notes') {
+      // (it is dragged by its bar)
+      const bar = await p.locator('.wf[data-open] .wf__title').boundingBox()
+      const was = await p.locator('.wf[data-open]').boundingBox()
+      await p.mouse.move(bar.x + bar.width / 2 + 90, bar.y + 10)
+      await p.mouse.down()
+      await p.mouse.move(bar.x + bar.width / 2 + 150, bar.y + 50, { steps: 6 })
+      await p.mouse.up()
+      await p.waitForTimeout(400)
+      const is = await p.locator('.wf[data-open]').boundingBox()
+      looks.dragged = [Math.round(is.x - was.x), Math.round(is.y - was.y)].join()
+      looks.notes = { head: await css('.side-label', 'height'), picked: await css('.faq-row[aria-current="true"]', 'backgroundColor'), title: await css('.faq__title', 'fontFamily') }
+    }
+    if (app === 'messages') looks.messages = await p.evaluate(() => { const w = document.querySelector('.wf[data-open]'); const text = w.querySelector('.ss-bubble__text'); const rows = [...w.querySelectorAll('.conv')]; const stamp = w.querySelector('.chat-stamp'); return { ink: getComputedStyle(text).color, face: getComputedStyle(text).fontFamily.split(',')[0].replace(/["']/g, ''), picked: getComputedStyle(rows[0]).backgroundColor, second: getComputedStyle(rows[1]).backgroundColor, corner: getComputedStyle(w.querySelector('.conv .ss-avatar, .conv .shrug-avatar')).borderRadius, service: [...stamp.querySelectorAll('b')].filter((b) => b.offsetWidth > 0).map((b) => b.textContent).join() } })
+    if (app === 'about') looks.about = { bar: await css('.ss-window__bar', 'display'), face: (await css('.about__name', 'fontFamily')).split(',')[0].replace(/["']/g, ''), serif: /serif$/.test((await css('.about__name', 'fontFamily')).trim()) && !/sans-serif$/.test((await css('.about__name', 'fontFamily')).trim()), card: await css('.about__facts', 'backgroundColor') }
+    if (app === 'terminal') looks.terminal = { ground: await css('.term__body', 'backgroundColor'), ink: await css('.ss-term__cmd', 'color'), face: (await css('.ss-term__cmd', 'fontFamily')).split(',')[0].replace(/["']/g, '') }
+    if (app === 'wallpapers') looks.wallpapers = { box: [await css('.ss-toggle', 'width'), await css('.ss-toggle', 'height'), await css('.ss-toggle__knob', 'display')].join(), tile: await css('.vip-tile', 'borderRadius') }
+    if (app === 'updates') looks.updates = { button: [await css('.v-btn--pill', 'height'), await css('.v-btn--pill', 'borderRadius')].join(), second: await css('.upd-row:nth-child(2)', 'backgroundColor') }
+    if (app === 'quicktime') looks.quicktime = { metal: /185, 185, 185/.test(await css('.wf__title', 'backgroundImage')) && /185, 185, 185/.test(await css('.wf__content > .ss-window', 'backgroundImage')), display: /223, 230, 203/.test(await css('.qt-lcd', 'backgroundImage')) }
+    if (app === 'preview') looks.preview = { page: await css('.pv-main', 'backgroundColor'), keys: await css('.v-tb', 'height') }
+    if (app === 'spotify') {
+      const read = () => p.evaluate(() => { const w = document.querySelector('.wf[data-open]'); return { player: !!w.querySelector('.tn'), todays: !!w.querySelector('.sp-now, .sp-main'), keys: [...w.querySelectorAll('.tn-keys button')].map((b) => b.getAttribute('aria-label')).join(), source: [...w.querySelectorAll('.tn-source button')].map((b) => b.textContent.trim()), rows: w.querySelectorAll('.tn-rows li .tn-row:not(.head)').length, on: w.querySelector('.tn-row.on span:nth-child(2)')?.textContent ?? null, says: w.querySelector('.tn-lcd b')?.textContent ?? null, metal: /185, 185, 185/.test(getComputedStyle(w.querySelector('.wf__title')).backgroundImage), host: !!w.querySelector('.tn-side .sp-host'), line: !!w.querySelector('.tn-line input[type="range"]') } })
+      const first = await read()
+      await p.locator('.wf[data-open] .tn-rows li:nth-child(3) .tn-row').click()
+      await p.waitForTimeout(500)
+      const picked = await read()
+      await p.locator('.wf[data-open] .tn-source button').nth(1).click()
+      await p.waitForTimeout(400)
+      const other = await read()
+      await p.locator('.wf[data-open] .tn-search input').fill('zzzz')
+      await p.waitForTimeout(300)
+      const none = await p.evaluate(() => ({ rows: document.querySelectorAll('.wf[data-open] .tn-rows li .tn-row:not(.head)').length, says: document.querySelector('.wf[data-open] .tn-none')?.textContent ?? null }))
+      looks.spotify = { first, picked: { on: picked.on, says: picked.says }, other: { rows: other.rows, current: await p.evaluate(() => document.querySelector('.wf[data-open] .tn-source button[aria-current="true"]')?.textContent.trim()) }, none }
+    }
+    if (app === 'artstore') looks.desk = await p.evaluate(() => { const note = getComputedStyle(document.querySelector('.sf')); const print = getComputedStyle(document.querySelector('.aw')); return { note: note.backgroundColor, corner: note.borderTopLeftRadius, face: note.fontFamily.split(',')[0].replace(/["']/g, ''), print: print.borderTopLeftRadius, page: getComputedStyle(document.querySelector('.wf[data-open] .wf__content > .ss-window')).fontFamily === getComputedStyle(document.querySelector('.wf[data-open] .wf__title')).fontFamily } })
+    await t.ctx.close()
+  }
+  const all = Object.entries(frames)
+  const off = (test) => all.filter(([, f]) => !test(f)).map(([app, f]) => `${app} ${JSON.stringify(f)}`).join(' ; ')
+  const framed = (f) => f.high === 22 && f.across && f.centred && f.name === f.label && f.lights === '4,8,14' && f.kitLights === 0 && f.errors === 0
+  check('in 2002 each of the nineteen other windows has a bar across its head, 22 high, with its own name in the middle and the three lights in it, 14 across; the lights the kit left room for are gone; and nothing goes wrong opening any', all.length === 19 && all.every(([, f]) => framed(f)), off(framed))
+  check('the bar is on the stripes, or on brushed metal where the application was (QuickTime Player, and the player Spotify is drawn as)', all.every(([app, f]) => f.ground) && looks.quicktime.metal && looks.spotify.first.metal, JSON.stringify({ quicktime: looks.quicktime, spotify: looks.spotify.first.metal }))
+  const native = (f) => f.titled === 'native' && f.under === 1 && f.foot === 0 && f.tools === null
+  check('twelve are the system’s own windows: what they hold starts under the bar, and they have no browser’s bars', NATIVE.every((app) => native(frames[app])), NATIVE.filter((app) => !native(frames[app])).map((app) => `${app} ${JSON.stringify(frames[app])}`).join(' ; '))
+  const paged = (app) => { const f = frames[app]; return f.titled === 'web' && f.tools === 'Back,Forward,Stop,Refresh,Home' && f.url === `@http://${f.host}/${PAGES[app]}` && f.from === 'Internet zone' && f.under === 69 && f.foot === 17 && f.hidden }
+  check('seven would have been pages, and are in a browser’s window: five things it could be told to do, the line with the address this site answers to for that window, the page, and at the foot where it is from. The bars are a picture: nothing in them can be pressed, and they are kept from assistive technology', Object.keys(PAGES).every(paged), Object.keys(PAGES).filter((app) => !paged(app)).map((app) => `${app} ${JSON.stringify(frames[app])}`).join(' ; '))
+  check('a window is dragged by its bar', looks.dragged === '60,40', looks.dragged)
+  check('axe finds nothing wrong with any of the nineteen as 2002 draws them', scans.length === 0, scans.join(' || '))
+  check('Group Chat is drawn after iChat: what is said in black Helvetica in gel balloons, the people in close rows on white and pale blue with the chosen one on blue, a person’s picture a small square, and no service of another year named over the day', looks.messages.ink === 'rgb(0, 0, 0)' && looks.messages.face === 'Helvetica' && looks.messages.picked === 'rgb(47, 104, 207)' && looks.messages.second === 'rgb(237, 243, 254)' && looks.messages.corner === '4px' && !/iMessage/.test(looks.messages.service) && looks.messages.service.length > 0, JSON.stringify(looks.messages))
+  check('FAQs is a list beside a page: a narrow bar at the list’s head, the chosen question on blue, the page in the system’s face', looks.notes.head === '17px' && looks.notes.picked === 'rgb(47, 104, 207)' && /Lucida Grande/.test(looks.notes.title), JSON.stringify(looks.notes))
+  check('About Shrug is drawn after About This Mac: no bar of its own, its name large in a serif, what is known of it as plain lines and not on a card', looks.about.bar === 'none' && looks.about.face === 'Apple Garamond' && looks.about.serif && /rgba\(0, 0, 0, 0\)|transparent/.test(looks.about.card), JSON.stringify(looks.about))
+  check('Case Studies is the Terminal of the time: black Monaco on white', looks.terminal.ground === 'rgb(255, 255, 255)' && looks.terminal.ink === 'rgb(0, 0, 0)' && looks.terminal.face === 'Monaco', JSON.stringify(looks.terminal))
+  check('Wallpapers is a pane of System Preferences: its switch a checkbox 14 square, its pictures square; Updates is a list on white and pale blue with a gel button 20 high; Preview has its page on grey and gel buttons 22 high', looks.wallpapers.box === '14px,14px,none' && looks.wallpapers.tile === '0px' && looks.updates.button === '20px,10px' && looks.updates.second === 'rgb(237, 243, 254)' && looks.preview.page === 'rgb(143, 143, 143)' && looks.preview.keys === '22px', JSON.stringify({ wallpapers: looks.wallpapers, updates: looks.updates, preview: looks.preview }))
+  check('QuickTime Player is brushed metal with a pale green display', looks.quicktime.metal && looks.quicktime.display, JSON.stringify(looks.quicktime))
+  const sp = looks.spotify
+  check('Spotify is drawn as a player of the year: three round buttons, a display with what is playing and a line to drag, Source with the three lists and the playlists, the list’s episodes one to a line, and Spotify’s own player in its pane; none of today’s window', sp.first.player && !sp.first.todays && sp.first.keys === 'Previous episode,Play,Next episode' && sp.first.source.length === 5 && sp.first.source[0] === 'Tech' && sp.first.rows === 11 && !!sp.first.says && sp.first.host && sp.first.line, JSON.stringify(sp.first))
+  check('an episode pressed there is the one in the display; another list pressed in Source is the one shown; and a search that finds nothing says so', !!sp.picked.on && sp.picked.says === sp.picked.on && sp.other.current === 'Culture' && sp.other.rows === 10 && sp.none.rows === 0 && /Nothing in the room/.test(sp.none.says ?? ''), JSON.stringify({ picked: sp.picked, other: sp.other, none: sp.none }))
+  check('what is left out on the desk is a yellow note in Helvetica (the clock) and a print with square corners (ArtStore’s picture); a page in the browser keeps its own face', looks.desk.note === 'rgb(253, 244, 140)' && looks.desk.corner === '0px' && looks.desk.face === 'Helvetica' && looks.desk.print === '0px' && !looks.desk.page, JSON.stringify(looks.desk))
+
+  // ---- today's Spotify is as it was, and the sheet to log in wears the year too
+  t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty&open=spotify' })
+  p = t.page
+  await p.waitForSelector('.wf[data-open] .sp-now', { timeout: 20000 })
+  const todays = await p.evaluate(() => ({ player: !!document.querySelector('.tn'), title: !!document.querySelector('.wf__title'), bars: !!document.querySelector('.wf__browser'), titled: document.querySelector('.wf[data-open]').dataset.titled ?? null }))
+  check('today, Spotify is today’s window, and no window has the year’s bar or a browser’s', !todays.player && !todays.title && !todays.bars && todays.titled === null, JSON.stringify(todays))
+  await t.ctx.close()
+  t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty&era=2002' })
+  p = t.page
+  await p.waitForSelector('.menubar__login', { timeout: 20000 })
+  await p.waitForTimeout(900)
+  await p.locator('.menubar__login').click()
+  await p.waitForSelector('.account__go', { timeout: 8000 })
+  await p.waitForTimeout(400)
+  const sheet = await p.evaluate(() => { const a = getComputedStyle(document.querySelector('.account')); const go = getComputedStyle(document.querySelector('.account__go')); const field = getComputedStyle(document.querySelector('.account__field input')); return { stripes: /repeating-linear-gradient/.test(a.backgroundImage), glass: a.backdropFilter, corner: a.borderTopLeftRadius, go: go.height, field: field.height } })
+  check('the sheet to log in is on the stripes, square at its head, with a field and a button 22 high and no glass', sheet.stripes && /none/.test(sheet.glass) && sheet.corner === '0px' && sheet.go === '22px' && sheet.field === '22px', JSON.stringify(sheet))
   await t.ctx.close()
 
   await browser.close()
