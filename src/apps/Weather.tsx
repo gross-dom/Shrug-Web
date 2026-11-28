@@ -7,6 +7,8 @@ import { wm } from '../os/wm'
 import { HorizonGlyph, SkyGlyph } from './weather/Glyph'
 import { Sky } from './weather/Sky'
 import '../styles/desk/weather.css'
+import { useThen } from '../os/era'
+import { EraWeather } from './EraWeather'
 
 // Weather, after the Mac's own as Dom's screenshots show it (macOS 26): a window that is the sky of the place
 // that is picked, moving, as that sky is (apps/weather/Sky.tsx); the places down a pane of glass at the
@@ -53,6 +55,11 @@ function rangeOf(told: Told, zone: string): { high: number; low: number } {
 }
 
 export function WeatherApp() {
+  // (in 2002, Change Era, it is drawn as that year would have had it)
+  return useThen() ? <EraWeather /> : <WeatherToday />
+}
+
+function WeatherToday() {
   const shown = useStore(wm, (s) => s.wins.weather.open && !s.wins.weather.minimized)
   const [at, setAt] = useState(PLACES[0]!.id)
   const [got, setGot] = useState<Record<string, Got>>({})

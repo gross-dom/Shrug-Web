@@ -6,6 +6,8 @@ import { useStore } from '../os/store'
 import { wm } from '../os/wm'
 import { YouTubeMark } from './youtube-mark'
 import '../styles/desk/youtube.css'
+import { useThen } from '../os/era'
+import { EraNotYet } from './EraNotYet'
 
 // YouTube (design/v1, "YouTube"): one playlist, the player with the list beside it, laid out as YouTube's
 // own watch page is in Dom's screenshot of it: its dark ground, its mark and one long field along the head
@@ -40,6 +42,11 @@ function kept(): Record<string, Said> {
 }
 
 export function YouTubeApp() {
+  // (in 2002, Change Era, it is drawn as that year would have had it)
+  return useThen() ? <EraNotYet name="YouTube" from={2005} /> : <YouTubeToday />
+}
+
+function YouTubeToday() {
   const shown = useStore(wm, (s) => s.wins.youtube.open && !s.wins.youtube.minimized)
   const [at, setAt] = useState(0)
   const [started, setStarted] = useState(false)

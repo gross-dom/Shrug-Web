@@ -175,6 +175,8 @@ interface Demo {
   pausedUntil: number
   /** The documents each address has asked for. */
   asked?: Record<string, string[]>
+  /** The addresses that have had the game's points. */
+  won?: Record<string, true>
 }
 
 // The demo's Updates folder (Dom, 27 Nov): four updates. Updates 1, 2 and 3 were written for the LPs of Shrug
@@ -463,6 +465,36 @@ export function demoLink() {
   s.in = row.email
   s.via = 'link'
   keep()
+}
+
+/** What getting to the end of the game on the desk of 2002 is worth to an account (apps/Arcade.tsx, os/era-game.ts). */
+export const GAME_POINTS = 300
+
+/** The game got through: its points are added to whoever is logged in, once to an account. `first` says
+ * whether this was that once (asked again, nothing more is added). The real site asks its server, which
+ * keeps the balance (POST /api/game: it answers `{ ok, first }`, or `{ error }`); the demo adds them to its
+ * own row. */
+export async function claimGame(): Promise<{ ok: true; first: boolean } | Failed> {
+  let first = false
+  if (LIVE) {
+    const answer = await call<{ ok?: true; first?: boolean }>('POST', '/api/game', {})
+    if ('error' in answer) return answer
+    first = !!answer.first
+  } else {
+    await lag(450)
+    const s = state()
+    const row = s.in ? s.rows[s.in] : null
+    if (!row) return { error: 'anon' }
+    const won = (s.won ??= {})
+    first = !won[row.email]
+    if (first) {
+      won[row.email] = true
+      row.points += GAME_POINTS
+      keep()
+    }
+  }
+  await refreshAccount()
+  return { ok: true, first }
 }
 
 export async function logOut() {

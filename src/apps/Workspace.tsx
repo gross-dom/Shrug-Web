@@ -18,6 +18,8 @@ import { addressOf, Balance, StoreFrame, type FrameHandle } from './storefront'
 import { chosenOf, ground, leadOf, MAKING_SHOWN, namedOf, OWNERS_SHOWN, stockOf, Turntable, type Chosen } from './workspace/parts'
 import { ChairStill } from './workspace/Still'
 import '../styles/desk/workspace.css'
+import { useThen } from '../os/era'
+import { EraShop } from './EraShop'
 
 // Workspace: the studio (design/v1-workspace, and Dom's notes after testing it, twice). The chair is chosen
 // here and bought here. It opens, every time, on the colors: a slab for each of the eight it is known by, and
@@ -45,6 +47,11 @@ type View = 'first' | 'studio' | 'owners' | 'bts' | 'catalog' | 'buy'
 const CATALOG = ALL_PAINTS.map((paint) => ({ paint, shot: catalogOf(paint.id) })).filter((one): one is { paint: Paint; shot: NonNullable<ReturnType<typeof catalogOf>> } => !!one.shot)
 
 export function WorkspaceApp() {
+  // (in 2002, Change Era, it is drawn as that year would have had it)
+  return useThen() ? <EraShop room="chairs" /> : <WorkspaceToday />
+}
+
+function WorkspaceToday() {
   const open = useStore(wm, (s) => s.wins.workspace.open)
   const shown = useStore(wm, (s) => s.wins.workspace.open && !s.wins.workspace.minimized)
   useEffect(() => {

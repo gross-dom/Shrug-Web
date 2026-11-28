@@ -3,6 +3,8 @@ import { Window } from '../kit/window'
 import { createStore, useStore } from '../os/store'
 import { wm } from '../os/wm'
 import { Balance, StoreFrame, type FrameHandle } from './storefront'
+import { useThen } from '../os/era'
+import { EraShop } from './EraShop'
 
 // ArtStore, as a window (it was the VIP Store: design/v1, "VIP Store").
 //
@@ -20,6 +22,11 @@ export const storeDoor = createStore<{ product: string | null; n: number }>({ pr
 export const openProduct = (product: string) => storeDoor.set((s) => ({ product, n: s.n + 1 }))
 
 export function StoreApp() {
+  // (in 2002, Change Era, it is drawn as that year would have had it)
+  return useThen() ? <EraShop room="art" /> : <StoreToday />
+}
+
+function StoreToday() {
   const open = useStore(wm, (s) => s.wins.store.open)
   // The frame is made when the window is first opened, and kept: closing the window does not lose their place
   const [made, setMade] = useState(false)

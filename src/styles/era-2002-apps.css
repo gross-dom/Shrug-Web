@@ -1297,3 +1297,65 @@
 .tn-count {
   color: #2a2a2a;
 }
+
+/* ================= What was not there yet (apps/EraNotYet.tsx): the system's box, saying so ================= */
+
+.os[data-era='2002'] .wf .notyet .ss-window__bar {
+  display: none;
+}
+
+.os[data-era='2002'] .wf[data-titled] .notyet .notyet__body {
+  display: grid;
+  place-items: center;
+  background: none;
+}
+
+.notyet__box {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  column-gap: 20px;
+  width: min(430px, 100%);
+  padding: 20px 24px;
+  box-sizing: border-box;
+  outline: none;
+}
+
+.notyet__sign {
+  grid-row: 1 / span 3;
+  width: 64px;
+  height: 64px;
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.4));
+}
+
+.notyet__sign i {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  background: radial-gradient(circle at 35% 22%, #ff7a68, #e3200f 52%, #b00c04);
+  clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%);
+  color: #fff;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 46px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.notyet__what {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 16px;
+}
+
+.notyet__small {
+  margin: 8px 0 0;
+  font-size: 11px;
+  line-height: 14px;
+}
+
+.notyet__box .v-btn {
+  justify-self: end;
+  margin-top: 14px;
+}

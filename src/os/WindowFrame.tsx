@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { Popover } from '../kit/motion/Popover'
 import { APPS, type AppId, type Size } from './apps'
 import { dockPoint } from './dom'
-import { era } from './era'
+import { era, nameThen } from './era'
 import { BrowserBars, BrowserFoot, PAGES } from './EraBrowser'
 import { useStore } from './store'
 import { activeApp, clampRect, closeApp, focusApp, freeRect, geometry, metrics, minimizeApp, placeApp, setPreview, tileApp, toggleZoom, wm, type Rect, type Tile } from './wm'
@@ -298,7 +298,7 @@ export function WindowFrame({ id, children }: { id: AppId; children: ReactNode }
     <section
       ref={ref}
       className="wf"
-      aria-label={spec.name}
+      aria-label={nameThen(id, spec.name, titled || (id === 'finder' && year === '2002' && !compact))}
       tabIndex={-1}
       data-app={id}
       data-active={active || undefined}
@@ -378,14 +378,20 @@ export function WindowFrame({ id, children }: { id: AppId; children: ReactNode }
           dragged by it, and the lights sit in it. Portfolio's is its own, since it is named for what it shows) */}
       {titled && (
         <div className="wf__title" data-drag aria-hidden>
-          <span>{spec.name}</span>
+          <span>{nameThen(id, spec.name, true)}</span>
         </div>
       )}
       {page && <BrowserBars id={id} />}
       <div className="wf__content">{children}</div>
       {page && <BrowserFoot />}
       {!compact && spec.resizable && (
-        <Popover show={tiles} origin="top left" className="tile-menu" role="group" aria-label="Move and resize" onPointerEnter={() => clearTimeout(tileTimer.current)}
+        <Popover
+          show={tiles}
+          origin="top left"
+          className="tile-menu"
+          role="group"
+          aria-label="Move and resize"
+          onPointerEnter={() => clearTimeout(tileTimer.current)}
           onPointerLeave={(e: ReactPointerEvent) => {
             if (e.pointerType === 'mouse') tilesSoon(false, 240)
           }}

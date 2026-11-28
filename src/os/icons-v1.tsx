@@ -151,6 +151,34 @@ export function SpotifyIcon() {
 }
 
 /** YouTube: its red shape, nearly the tile's width, and the white triangle, on white, as its own icon has them. */
+/** The player Spotify is drawn as in 2002: a disc, and a note on it. */
+export function JukeboxIcon() {
+  return (
+    <Tile fill={['#f4f6fb', '#c9cfdd']}>
+      <circle cx="50" cy="50" r="36" fill="#dfe6f2" stroke="#5a6478" strokeWidth="2.5" />
+      <path d="M50 14a36 36 0 0 1 36 36L50 50Z" fill="#b9c8ea" opacity="0.8" />
+      <path d="M50 86a36 36 0 0 1-36-36L50 50Z" fill="#c7b9ea" opacity="0.6" />
+      <circle cx="50" cy="50" r="11" fill="#f4f6fb" stroke="#5a6478" strokeWidth="2.5" />
+      <circle cx="50" cy="50" r="4" fill="#5a6478" />
+      <path d="M58 28v30.5a7.5 6 0 1 1-4-5.2V34l18-5v24.5a7.5 6 0 1 1-4-5.2V25.2z" fill="#2f6fd0" stroke="#14336a" strokeWidth="1.6" strokeLinejoin="round" />
+    </Tile>
+  )
+}
+
+/** Arcade: a stick with a red ball on it and a button, on a dark tile. */
+export function ArcadeIcon() {
+  return (
+    <Tile fill={['#3a3f58', '#171a2b']}>
+      <rect x="18" y="62" width="64" height="20" rx="6" fill="#d7dbe8" stroke="#0d0f1a" strokeWidth="3" />
+      <rect x="46" y="34" width="8" height="30" fill="#d7dbe8" stroke="#0d0f1a" strokeWidth="3" />
+      <circle cx="50" cy="28" r="13" fill="#e3261a" stroke="#0d0f1a" strokeWidth="3" />
+      <ellipse cx="45.5" cy="23.5" rx="4" ry="2.6" fill="#fff" opacity="0.7" />
+      <circle cx="70" cy="68" r="5.5" fill="#ffd21f" stroke="#0d0f1a" strokeWidth="3" />
+      <circle cx="30" cy="68" r="5.5" fill="#3f86e0" stroke="#0d0f1a" strokeWidth="3" />
+    </Tile>
+  )
+}
+
 export function YouTubeIcon() {
   return (
     <Tile fill={['#ffffff', '#f4f4f5']}>

@@ -1,0 +1,419 @@
+/* Pages of 2002 (apps/EraShop.tsx, apps/EraWeather.tsx): what a shop, an account and a forecast were on the
+   web that year. White; Verdana at eleven; a name in a serif at the head with a rule under it; tabs; a list
+   down the left on pale grey; pictures in ruled frames in a ruled grid; links blue and underlined; buttons
+   grey and bevelled; tables with their heads in a band. Nothing rounded, nothing shadowed, nothing that
+   moves. They are inside a browser's window (os/EraBrowser.tsx), so they keep to themselves: no rule here
+   reaches outside `.es`. */
+
+.esweb .ss-window__bar {
+  display: none;
+}
+
+.esweb__body {
+  display: flex;
+  padding: 0;
+  background: #fff;
+}
+
+.es {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  background: #fff;
+  color: #000;
+  font-family: Verdana, Geneva, Arial, Helvetica, sans-serif;
+  font-size: 11px;
+  line-height: 16px;
+  outline: none;
+}
+
+.es :is(h1, h2, p, ul, table) {
+  margin: 0;
+}
+
+.es button {
+  font-family: inherit;
+  font-size: inherit;
+  line-height: inherit;
+}
+
+/* ---- The head: the shop's name in a serif, what it is under it, a rule in the shop's colour */
+
+.es-top {
+  padding: 10px 14px 8px;
+  border-bottom: 3px solid var(--es-ink, #003366);
+}
+
+.es-logo {
+  display: block;
+  color: var(--es-ink, #003366);
+  font-family: Georgia, 'Times New Roman', Times, serif !important;
+  font-size: 28px !important;
+  font-style: italic;
+  font-weight: 700;
+  line-height: 30px !important;
+  text-align: left;
+}
+
+.es-logo small {
+  display: block;
+  color: #555;
+  font-family: Verdana, Geneva, Arial, sans-serif;
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: 14px;
+}
+
+.es[data-room='art'] {
+  --es-ink: #7a1f2b;
+  --es-band: #f3e4e6;
+}
+
+.es[data-room='books'] {
+  --es-ink: #2b5d34;
+  --es-band: #e4efe5;
+}
+
+.es[data-room='chairs'] {
+  --es-ink: #b34700;
+  --es-band: #f8e9dc;
+}
+
+.es[data-room='yours'],
+.es[data-room='mail'],
+.es[data-room='weather'] {
+  --es-ink: #003366;
+  --es-band: #e3ebf3;
+}
+
+/* ---- The tabs: one for each shop, the one being looked at joined to the page */
+
+.es-tabs {
+  display: flex;
+  gap: 3px;
+  padding: 6px 14px 0;
+  border-bottom: 1px solid #999;
+  background: var(--es-band, #e3ebf3);
+}
+
+.es-tab {
+  margin-bottom: -1px;
+  padding: 3px 12px 4px;
+  border: 1px solid #999;
+  background: #d9d9d9;
+  color: #0000cc;
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+.es-tab[aria-current='page'] {
+  border-bottom-color: #fff;
+  background: #fff;
+  color: #000;
+  text-decoration: none;
+}
+
+/* ---- The page: a list down the left on grey, and what is being looked at */
+
+.es-body {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  align-items: start;
+}
+
+.es-side {
+  margin: 12px 0 12px 14px;
+  padding: 0 0 6px;
+  border: 1px solid #999;
+  background: #f2f2f2;
+}
+
+.es-side b {
+  display: block;
+  padding: 2px 6px;
+  background: var(--es-ink, #003366);
+  color: #fff;
+}
+
+.es-side ul {
+  padding: 4px 6px 0;
+  list-style: none;
+}
+
+.es-side li {
+  padding: 1px 0;
+}
+
+.es-link {
+  color: #0000cc;
+  text-align: left;
+  text-decoration: underline;
+}
+
+.es-link[aria-current='true'] {
+  color: #000;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.es-main {
+  min-width: 0;
+  padding: 12px 14px 16px 16px;
+}
+
+.es-main--alone {
+  max-width: 560px;
+}
+
+.es-main > * + *,
+.es-page__about > * + * {
+  margin-top: 10px;
+}
+
+.es-crumbs {
+  color: #555;
+  font-size: 10px;
+}
+
+.es h1 {
+  color: var(--es-ink, #003366);
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 22px;
+}
+
+.es h1 small {
+  color: #555;
+  font-family: Verdana, Geneva, Arial, sans-serif;
+  font-size: 10px;
+  font-weight: 400;
+}
+
+.es h2 {
+  padding: 2px 6px;
+  background: var(--es-band, #e3ebf3);
+  color: #000;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 18px;
+}
+
+.es-note {
+  color: #555;
+}
+
+/* ---- The shelf: a ruled grid, three across, a small picture in a frame and its name under it */
+
+.es-grid {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.es-grid td {
+  padding: 10px 8px 9px;
+  border: 1px solid #c8c8c8;
+  text-align: center;
+  vertical-align: top;
+}
+
+.es-grid__none {
+  background: #fafafa;
+}
+
+.es-item {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  width: 100%;
+}
+
+.es-item .es-link {
+  font-weight: 700;
+  text-align: center;
+}
+
+.es-item__how {
+  display: block;
+  margin-top: 2px;
+  color: #555;
+  font-size: 10px;
+  line-height: 13px;
+}
+
+.es-pic {
+  display: grid;
+  place-items: center;
+  width: 124px;
+  height: 124px;
+  border: 1px solid #666;
+  background: #fff;
+}
+
+.es-pic img {
+  display: block;
+  max-width: 120px;
+  max-height: 120px;
+  object-fit: contain;
+}
+
+.es-pic i {
+  padding: 6px;
+  color: #666;
+  font-style: normal;
+}
+
+.es-pic--large {
+  flex: none;
+  width: 304px;
+  height: 304px;
+}
+
+.es-pic--large img {
+  max-width: 300px;
+  max-height: 300px;
+}
+
+/* ---- A product's page: its picture, and beside it what is known of it */
+
+.es-page {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  align-items: flex-start;
+}
+
+.es-page__about {
+  flex: 1;
+  min-width: 220px;
+}
+
+.es-facts {
+  border-collapse: collapse;
+}
+
+.es-facts :is(th, td) {
+  padding: 3px 10px 3px 0;
+  text-align: left;
+  vertical-align: baseline;
+}
+
+.es-facts th {
+  color: #555;
+  font-weight: 400;
+}
+
+.es-price {
+  color: #990000;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.es-order {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid #c8c8c8;
+  background: #f7f7f7;
+}
+
+.es-order small {
+  flex: 1 1 200px;
+  color: #555;
+  font-size: 10px;
+  line-height: 13px;
+}
+
+/* (a button: grey, square, lit from its upper left) */
+.es-btn {
+  padding: 3px 12px 4px;
+  background: #d4d0c8;
+  box-shadow:
+    inset 1px 1px 0 #fff,
+    inset -1px -1px 0 #404040,
+    inset 2px 2px 0 #e9e7e1,
+    inset -2px -2px 0 #808080;
+  color: #000;
+  font-weight: 700;
+}
+
+.es-btn:active {
+  box-shadow:
+    inset 1px 1px 0 #404040,
+    inset -1px -1px 0 #fff;
+}
+
+.es :is(.es-link, .es-tab, .es-btn, .es-logo, .es-item):focus-visible {
+  outline: 1px dotted #000;
+  outline-offset: 1px;
+}
+
+/* ---- A table of rows: its head in the shop's band, a rule between each */
+
+.es-table {
+  width: 100%;
+  border: 1px solid #999;
+  border-collapse: collapse;
+}
+
+.es-table :is(th, td) {
+  padding: 3px 8px;
+  border-bottom: 1px solid #c8c8c8;
+  text-align: left;
+  vertical-align: top;
+}
+
+.es-table th {
+  background: var(--es-band, #e3ebf3);
+  font-weight: 700;
+}
+
+.es-table tbody tr:nth-child(even) td {
+  background: #f7f7f7;
+}
+
+.es-table .es-num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* ---- The foot */
+
+.es-foot {
+  margin: 4px 14px 0 !important;
+  padding: 8px 0 14px;
+  border-top: 1px solid #999;
+  color: #555;
+  font-size: 10px;
+  line-height: 15px;
+  text-align: center;
+}
+
+/* ---- A message: its headers in a small table, a rule, and what it says */
+
+.es-mail {
+  padding: 8px 10px 10px;
+  border: 1px solid #c8c8c8;
+}
+
+.es-mail .es-facts {
+  width: 100%;
+  margin-bottom: 8px;
+  border-bottom: 1px solid #c8c8c8;
+  background: #f7f7f7;
+}
+
+.es-mail .es-facts th {
+  width: 48px;
+  padding-left: 6px;
+}
+
+.es-mail p + p {
+  margin-top: 8px;
+}

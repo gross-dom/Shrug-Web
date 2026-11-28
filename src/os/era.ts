@@ -1,5 +1,6 @@
 import { asked } from './address'
-import { createStore } from './store'
+import { createStore, useStore } from './store'
+import { wm } from './wm'
 
 // Change Era (Beta): the desk as it would have been drawn in another year (Dom, 28 Nov). There is one other
 // year so far, 2002: Mac OS X 10.2, the Aqua of pinstripes, gel buttons and a flat glass Dock. It is a dress
@@ -39,3 +40,15 @@ export function setEra(is: Era) {
 
 /** The other one: the button that changes era has two to go between, so far. */
 export const changeEra = () => setEra(era.get().is === 'now' ? '2002' : 'now')
+
+/** What an app is called in 2002, where what it is called today is a name of a later year. (Spotify began in
+ * 2008: the player it is drawn as then is a jukebox, as such players were called.) */
+const NAMES_2002: Record<string, string> = { spotify: 'Jukebox' }
+/** Whether the desk is 2002's just now: the year is, and it is a desktop (a phone has no era). */
+export function useThen() {
+  const year = useStore(era, (e) => e.is)
+  const compact = useStore(wm, (s) => s.compact)
+  return year === '2002' && !compact
+}
+
+export const nameThen = (id: string, name: string, then: boolean) => (then ? (NAMES_2002[id] ?? name) : name)

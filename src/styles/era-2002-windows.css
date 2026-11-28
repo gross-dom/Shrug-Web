@@ -566,3 +566,17 @@
 .os[data-era='2002'] .notify__time {
   color: #5a5a5a;
 }
+
+/* ---- What that year did not have is not shown in it. Word that someone has spoken did not arrive in a card at
+        the corner of the screen: it was a number on an icon in the Dock, which Group Chat's still is. And
+        there was one appearance, so the sheet does not offer two. */
+
+.os[data-era='2002'] .notify {
+  display: none;
+}
+
+.os[data-era='2002'] .account__looks,
+.os[data-era='2002'] .account__looks + hr,
+.os[data-era='2002'] .account hr:has(+ .account__looks) {
+  display: none;
+}

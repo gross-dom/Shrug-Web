@@ -14,7 +14,7 @@ import { openOnePager } from './papers'
 import { askedIdle, saver, setSaverNever, startSaver } from './saver'
 import { shrugs } from './shrug'
 import { useStore } from './store'
-import { changeEra, era } from './era'
+import { changeEra, era, nameThen } from './era'
 import { setTheme, theme } from './theme'
 import { nextWallpaper, setWallpaperAuto, wallpaper } from './wallpaper'
 import { activeApp, bringAllToFront, closeApp, focusApp, focusWindow, minimizeApp, openApp, tileApp, toggleZoom, wm } from './wm'
@@ -82,7 +82,11 @@ function Mark() {
 
 function useMenus(): MenuDef[] {
   const active = useStore(wm, activeApp)
-  const open = useStore(wm, (s) => DOCK.concat('about', 'wallpapers', 'updates', 'investors', 'portal').filter((id) => s.wins[id].open).join(' '))
+  const open = useStore(wm, (s) =>
+    DOCK.concat('about', 'wallpapers', 'updates', 'investors', 'portal')
+      .filter((id) => s.wins[id].open)
+      .join(' '),
+  )
   const tile = useStore(wm, (s) => (active ? s.wins[active].tile : null))
   const compact = useStore(wm, (s) => s.compact)
   const paused = useStore(chat, (s) => s.paused)
@@ -109,6 +113,7 @@ function useMenus(): MenuDef[] {
 
   const appearance = useStore(theme, (t) => t.is)
   const year = useStore(era, (e) => e.is)
+  const named = spec ? nameThen(spec.id, spec.name, year === '2002') : null
   const menus: MenuDef[] = [
     {
       id: 'mark',
@@ -140,10 +145,10 @@ function useMenus(): MenuDef[] {
     {
       id: 'app',
       // With no window open this one is the desk's, and the mark's is the only "Shrug menu"
-      label: spec ? `${spec.name} menu` : `${SITE.name} desktop menu`,
-      title: spec?.name ?? SITE.name,
+      label: named ? `${named} menu` : `${SITE.name} desktop menu`,
+      title: named ?? SITE.name,
       strong: true,
-      items: spec && active ? [item(`Hide ${spec.name}`, () => minimizeApp(active, dockPoint(active)), { disabled: !spec.resizable }), item(`Quit ${spec.name}`, () => closeApp(active))] : [item('About Shrug', () => launch('about'))],
+      items: spec && active ? [item(`Hide ${named}`, () => minimizeApp(active, dockPoint(active)), { disabled: !spec.resizable }), item(`Quit ${named}`, () => closeApp(active))] : [item('About Shrug', () => launch('about'))],
     },
     {
       id: 'go',

@@ -269,8 +269,8 @@ const check = (name, ok, detail = '') => {
 
   // ---- every window wears the year: a bar across its head, 22 high, its name in the middle and the lights in it.
   //      What would have been a page then is in a browser's window; the rest are the system's own
-  const PAGES = { artstore: 'artstore', books: 'books', workspace: 'workspace', myvip: 'myvip', mail: 'mail', youtube: 'youtube', weather: 'weather' }
-  const NATIVE = ['messages', 'notes', 'about', 'terminal', 'wallpapers', 'updates', 'portal', 'preview', 'quicktime', 'photobooth', 'investors', 'spotify']
+  const PAGES = { artstore: 'artstore', books: 'books', workspace: 'workspace', myvip: 'myvip', mail: 'mail', weather: 'weather', arcade: 'arcade' }
+  const NATIVE = ['messages', 'notes', 'about', 'terminal', 'wallpapers', 'updates', 'portal', 'preview', 'quicktime', 'photobooth', 'youtube', 'investors', 'spotify']
   const frames = {}
   const looks = {}
   const scans = []
@@ -347,19 +347,69 @@ const check = (name, ok, detail = '') => {
       looks.spotify = { first, picked: { on: picked.on, says: picked.says }, other: { rows: other.rows, current: await p.evaluate(() => document.querySelector('.wf[data-open] .tn-source button[aria-current="true"]')?.textContent.trim()) }, none }
     }
     if (app === 'artstore') looks.desk = await p.evaluate(() => { const note = getComputedStyle(document.querySelector('.sf')); const print = getComputedStyle(document.querySelector('.aw')); return { note: note.backgroundColor, corner: note.borderTopLeftRadius, face: note.fontFamily.split(',')[0].replace(/["']/g, ''), print: print.borderTopLeftRadius, page: getComputedStyle(document.querySelector('.wf[data-open] .wf__content > .ss-window')).fontFamily === getComputedStyle(document.querySelector('.wf[data-open] .wf__title')).fontFamily } })
+    // (the stores as that year had them: a page of tables on the same catalogue, and no checkout)
+    const es = () => p.evaluate(() => {
+      const w = document.querySelector('.wf[data-open]')
+      const link = w.querySelector('.es-item .es-link')
+      return { page: !!w.querySelector('.es'), frame: !!w.querySelector('iframe'), face: getComputedStyle(w.querySelector('.es')).fontFamily.split(',')[0], tabs: [...w.querySelectorAll('.es-tab')].map((b) => b.textContent.trim() + (b.getAttribute('aria-current') ? '*' : '')).join(), items: w.querySelectorAll('.es-item').length, across: w.querySelector('.es-grid tr')?.children.length ?? 0, side: w.querySelectorAll('.es-side li').length, money: /\$\d/.test(w.querySelector('.es-main').textContent), names: [...w.querySelectorAll('.es-item .es-link')].map((el) => el.textContent), hows: [...w.querySelectorAll('.es-item__how')].map((el) => el.textContent), link: link ? `${getComputedStyle(link).textDecorationLine} ${getComputedStyle(link).color}` : null, round: [...w.querySelectorAll('.es *')].filter((el) => parseFloat(getComputedStyle(el).borderTopLeftRadius) > 0 && el.tagName !== 'circle').length }
+    })
+    const product = () => p.evaluate(() => { const w = document.querySelector('.wf[data-open]'); return { name: w.querySelector('.es-page h1')?.textContent ?? null, price: w.querySelector('.es-price')?.textContent ?? null, stands: w.querySelector('.es-facts tr:nth-child(2) td')?.textContent ?? null, order: w.querySelector('.es-order .es-btn')?.textContent.trim() ?? null, says: w.querySelector('.es-order small')?.textContent ?? null, pay: !!w.querySelector('iframe, input, form'), told: w.querySelector('.es-page__about > p:not(.es-order)')?.textContent ?? '', crumbs: w.querySelector('.es-crumbs').textContent.replace(/\s+/g, ' ').trim() } })
+    if (app === 'artstore') {
+      const shelf = await es()
+      await p.locator('.wf[data-open] .es-item').first().click()
+      await p.waitForTimeout(400)
+      const page = await product()
+      await p.locator('.wf[data-open] .es-order .es-btn').click()
+      await p.waitForTimeout(1600)
+      const today = await p.evaluate(() => ({ era: document.querySelector('.os').dataset.era ?? null, open: document.querySelector('.wf[data-open]')?.dataset.app ?? null, es: !!document.querySelector('.es'), store: !!document.querySelector('.wf[data-open] .storewin') }))
+      looks.art = { shelf, page, today }
+    }
+    if (app === 'books') looks.books = await es()
+    if (app === 'workspace') {
+      const shelf = await es()
+      await p.locator('.wf[data-open] .es-side .es-link').nth(1).click()
+      await p.waitForTimeout(400)
+      looks.chairs = { shelf, page: await product() }
+    }
+    if (app === 'myvip') looks.yours = await p.evaluate(() => { const w = document.querySelector('.wf[data-open]'); return { head: w.querySelector('.es h1').textContent, says: w.querySelector('.es-main p').textContent, button: w.querySelector('.es-main .es-btn')?.textContent.trim() ?? null, tabs: [...w.querySelectorAll('.es-tab')].map((b) => b.textContent.trim() + (b.getAttribute('aria-current') ? '*' : '')).join(), frame: !!w.querySelector('iframe') } })
+    if (app === 'weather') {
+      await p.waitForFunction(() => document.querySelectorAll('.wf[data-open] .es-table .es-price').length >= 4, null, { timeout: 15000 }).catch(() => {})
+      looks.weather = await p.evaluate(() => { const w = document.querySelector('.wf[data-open]'); return { places: [...w.querySelectorAll('.es-table tbody th')].map((th) => th.textContent.trim()), heads: [...w.querySelectorAll('.es-table thead th')].map((th) => th.textContent.trim()).join(), now: [...w.querySelectorAll('.es-table .es-price')].map((td) => td.textContent.trim()), skies: w.querySelectorAll('.es-table .es-sky').length, foot: w.querySelector('.es-foot').textContent.replace(/\s+/g, ' ').trim(), glass: !!w.querySelector('.wx, canvas, .weather') } })
+    }
+    if (app === 'mail') {
+      const inbox = await p.evaluate(() => { const w = document.querySelector('.wf[data-open]'); return { page: w.querySelector('.es')?.dataset.room ?? null, todays: !!w.querySelector('.mailwin, .sh, .mail'), folders: [...w.querySelectorAll('.es-side li')].map((li) => li.textContent.replace(/\s+/g, ' ').trim()), heads: [...w.querySelectorAll('.es-table thead th')].map((th) => th.textContent.trim()).join(), rows: w.querySelectorAll('.es-table tbody tr').length, kept: [...w.querySelectorAll('.es-table tbody tr')].filter((tr) => /\(log in to read\)/.test(tr.textContent)).length } })
+      // (one that is for someone logged in asks for a log in; another opens to its emails)
+      const rows = p.locator('.wf[data-open] .es-table tbody tr')
+      await rows.filter({ hasText: '(log in to read)' }).first().locator('.es-link').click()
+      await p.waitForSelector('.account input[type=email]', { timeout: 8000 }).catch(() => {})
+      const asks = await p.evaluate(() => !!document.querySelector('.account input[type=email]') && !document.querySelector('.wf[data-open] .es-mail'))
+      await p.keyboard.press('Escape')
+      await p.waitForTimeout(500)
+      await rows.filter({ hasNotText: '(log in to read)' }).first().locator('.es-link').click()
+      await p.waitForTimeout(400)
+      const message = await p.evaluate(() => { const w = document.querySelector('.wf[data-open]'); return { head: w.querySelector('.es h1')?.textContent ?? null, emails: w.querySelectorAll('.es-mail').length, headers: [...(w.querySelector('.es-mail .es-facts')?.querySelectorAll('th') ?? [])].map((th) => th.textContent).join(), ledTo: !!w.querySelector('.es-order small')?.textContent, back: [...w.querySelectorAll('.es-main .es-link')].pop()?.textContent.trim() ?? null } })
+      looks.mail = { inbox, asks, message }
+    }
+    if (app === 'photobooth') looks.booth = await p.evaluate(() => document.querySelector('.wf[data-open] .notyet__box')?.textContent.replace(/\s+/g, ' ').trim() ?? null)
+    if (app === 'youtube') {
+      const box = await p.evaluate(() => { const w = document.querySelector('.wf[data-open]'); return { what: w.querySelector('.notyet__what')?.textContent ?? null, small: w.querySelector('.notyet__small')?.textContent ?? null, button: w.querySelector('.notyet__box button')?.textContent.trim() ?? null, player: !!w.querySelector('iframe, .ytwin, .yt') } })
+      await p.locator('.wf[data-open] .notyet__box button').click()
+      await p.waitForTimeout(1200)
+      looks.youtube = { box, today: await p.evaluate(() => ({ era: document.querySelector('.os').dataset.era ?? null, open: document.querySelector('.wf[data-open]')?.dataset.app ?? null, box: !!document.querySelector('.notyet__box') })) }
+    }
     await t.ctx.close()
   }
   const all = Object.entries(frames)
   const off = (test) => all.filter(([, f]) => !test(f)).map(([app, f]) => `${app} ${JSON.stringify(f)}`).join(' ; ')
   const framed = (f) => f.high === 22 && f.across && f.centred && f.name === f.label && f.lights === '4,8,14' && f.kitLights === 0 && f.errors === 0
-  check('in 2002 each of the nineteen other windows has a bar across its head, 22 high, with its own name in the middle and the three lights in it, 14 across; the lights the kit left room for are gone; and nothing goes wrong opening any', all.length === 19 && all.every(([, f]) => framed(f)), off(framed))
+  check('in 2002 each of the twenty other windows has a bar across its head, 22 high, with its own name in the middle and the three lights in it, 14 across; the lights the kit left room for are gone; and nothing goes wrong opening any', all.length === 20 && all.every(([, f]) => framed(f)), off(framed))
   check('the bar is on the stripes, or on brushed metal where the application was (QuickTime Player, and the player Spotify is drawn as)', all.every(([app, f]) => f.ground) && looks.quicktime.metal && looks.spotify.first.metal, JSON.stringify({ quicktime: looks.quicktime, spotify: looks.spotify.first.metal }))
   const native = (f) => f.titled === 'native' && f.under === 1 && f.foot === 0 && f.tools === null
-  check('twelve are the system’s own windows: what they hold starts under the bar, and they have no browser’s bars', NATIVE.every((app) => native(frames[app])), NATIVE.filter((app) => !native(frames[app])).map((app) => `${app} ${JSON.stringify(frames[app])}`).join(' ; '))
+  check('thirteen are the system’s own windows: what they hold starts under the bar, and they have no browser’s bars', NATIVE.every((app) => native(frames[app])), NATIVE.filter((app) => !native(frames[app])).map((app) => `${app} ${JSON.stringify(frames[app])}`).join(' ; '))
   const paged = (app) => { const f = frames[app]; return f.titled === 'web' && f.tools === 'Back,Forward,Stop,Refresh,Home' && f.url === `@http://${f.host}/${PAGES[app]}` && f.from === 'Internet zone' && f.under === 69 && f.foot === 17 && f.hidden }
   check('seven would have been pages, and are in a browser’s window: five things it could be told to do, the line with the address this site answers to for that window, the page, and at the foot where it is from. The bars are a picture: nothing in them can be pressed, and they are kept from assistive technology', Object.keys(PAGES).every(paged), Object.keys(PAGES).filter((app) => !paged(app)).map((app) => `${app} ${JSON.stringify(frames[app])}`).join(' ; '))
   check('a window is dragged by its bar', looks.dragged === '60,40', looks.dragged)
-  check('axe finds nothing wrong with any of the nineteen as 2002 draws them', scans.length === 0, scans.join(' || '))
+  check('axe finds nothing wrong with any of the twenty as 2002 draws them', scans.length === 0, scans.join(' || '))
   check('Group Chat is drawn after iChat: what is said in black Helvetica in gel balloons, the people in close rows on white and pale blue with the chosen one on blue, a person’s picture a small square, and no service of another year named over the day', looks.messages.ink === 'rgb(0, 0, 0)' && looks.messages.face === 'Helvetica' && looks.messages.picked === 'rgb(47, 104, 207)' && looks.messages.second === 'rgb(237, 243, 254)' && looks.messages.corner === '4px' && !/iMessage/.test(looks.messages.service) && looks.messages.service.length > 0, JSON.stringify(looks.messages))
   check('FAQs is a list beside a page: a narrow bar at the list’s head, the chosen question on blue, the page in the system’s face', looks.notes.head === '17px' && looks.notes.picked === 'rgb(47, 104, 207)' && /Lucida Grande/.test(looks.notes.title), JSON.stringify(looks.notes))
   check('About Shrug is drawn after About This Mac: no bar of its own, its name large in a serif, what is known of it as plain lines and not on a card', looks.about.bar === 'none' && looks.about.face === 'Apple Garamond' && looks.about.serif && /rgba\(0, 0, 0, 0\)|transparent/.test(looks.about.card), JSON.stringify(looks.about))
@@ -367,9 +417,39 @@ const check = (name, ok, detail = '') => {
   check('Wallpapers is a pane of System Preferences: its switch a checkbox 14 square, its pictures square; Updates is a list on white and pale blue with a gel button 20 high; Preview has its page on grey and gel buttons 22 high', looks.wallpapers.box === '14px,14px,none' && looks.wallpapers.tile === '0px' && looks.updates.button === '20px,10px' && looks.updates.second === 'rgb(237, 243, 254)' && looks.preview.page === 'rgb(143, 143, 143)' && looks.preview.keys === '22px', JSON.stringify({ wallpapers: looks.wallpapers, updates: looks.updates, preview: looks.preview }))
   check('QuickTime Player is brushed metal with a pale green display', looks.quicktime.metal && looks.quicktime.display, JSON.stringify(looks.quicktime))
   const sp = looks.spotify
-  check('Spotify is drawn as a player of the year: three round buttons, a display with what is playing and a line to drag, Source with the three lists and the playlists, the list’s episodes one to a line, and Spotify’s own player in its pane; none of today’s window', sp.first.player && !sp.first.todays && sp.first.keys === 'Previous episode,Play,Next episode' && sp.first.source.length === 5 && sp.first.source[0] === 'Tech' && sp.first.rows === 11 && !!sp.first.says && sp.first.host && sp.first.line, JSON.stringify(sp.first))
+  check('Spotify, which is six years off, is Jukebox there, a player of the year: three round buttons, a display with what is playing and a line to drag, Source with the three lists and the playlists, the list’s episodes one to a line, and Spotify’s own player in its pane; none of today’s window', frames.spotify.name === 'Jukebox' && sp.first.player && !sp.first.todays && sp.first.keys === 'Previous episode,Play,Next episode' && sp.first.source.length === 5 && sp.first.source[0] === 'Tech' && sp.first.rows === 11 && !!sp.first.says && sp.first.host && sp.first.line, JSON.stringify(sp.first))
   check('an episode pressed there is the one in the display; another list pressed in Source is the one shown; and a search that finds nothing says so', !!sp.picked.on && sp.picked.says === sp.picked.on && sp.other.current === 'Culture' && sp.other.rows === 10 && sp.none.rows === 0 && /Nothing in the room/.test(sp.none.says ?? ''), JSON.stringify({ picked: sp.picked, other: sp.other, none: sp.none }))
   check('what is left out on the desk is a yellow note in Helvetica (the clock) and a print with square corners (ArtStore’s picture); a page in the browser keeps its own face', looks.desk.note === 'rgb(253, 244, 140)' && looks.desk.corner === '0px' && looks.desk.face === 'Helvetica' && looks.desk.print === '0px' && !looks.desk.page, JSON.stringify(looks.desk))
+
+  // ---- the stores as that year had them, the account, the forecast, and what was not there yet
+  const art = looks.art
+  check('ArtStore is a shop on the web of 2002: a page of its own in Verdana and no frame from today’s store, a tab for each shop with its own joined to the page, a list down its left, its six pieces three across in a ruled grid, their names blue underlined links, nothing in it rounded, and no price on the shelf', art.shelf.page && !art.shelf.frame && art.shelf.face === 'Verdana' && art.shelf.tabs === 'ArtStore*,Books,Workspace,Your Account' && art.shelf.items === 6 && art.shelf.across === 3 && art.shelf.side === 6 && art.shelf.names[0] === 'America Must Win' && /Edition of 50, 43 left/.test(art.shelf.hows[0]) && art.shelf.link === 'underline rgb(0, 0, 204)' && art.shelf.round === 0 && !art.shelf.money, JSON.stringify(art.shelf))
+  check('a piece’s own page has its price and how it stands, and no checkout: no form, no field, no frame. It says ordering is today’s, and its button puts the desk back to today with ArtStore open', art.page.name === 'America Must Win' && art.page.price === '$150' && /Edition of 50, 43 left/.test(art.page.stands) && art.page.order === 'Order today »' && /today’s desktop/.test(art.page.says) && !art.page.pay && art.page.crumbs === 'ArtStore > America Must Win' && art.today.era === null && art.today.open === 'store' && !art.today.es && art.today.store, JSON.stringify({ page: art.page, today: art.today }))
+  check('Books has its five the same way, the two to be pre-ordered saying so; Workspace has the chair in its twenty-four colours, and a colour’s page has its own line, and its price for someone logged in (as in today’s Workspace)', looks.books.items === 5 && looks.books.tabs === 'ArtStore,Books*,Workspace,Your Account' && looks.books.hows.filter((how) => /^Pre-order\. Ships in/.test(how)).length === 2 && !looks.books.money && looks.chairs.shelf.items === 24 && looks.chairs.shelf.names[0] === 'Matte Leather' && looks.chairs.page.name === 'Scuderia Red' && looks.chairs.page.price === 'Log in to see the price' && /racing red/.test(looks.chairs.page.told) && !looks.chairs.page.pay, JSON.stringify({ books: [looks.books.items, looks.books.hows], chairs: [looks.chairs.shelf.items, looks.chairs.page] }))
+  check('My VIP is Your Account, a page in the same manner: with nobody logged in it asks for a log in', looks.yours.head === 'Your Account' && /Log in to see your points and your orders/.test(looks.yours.says) && looks.yours.button === 'Log In' && looks.yours.tabs === 'ArtStore,Books,Workspace,Your Account*' && !looks.yours.frame, JSON.stringify(looks.yours))
+  const wx = looks.weather
+  check('Weather is a forecast page: the four places down a table with the time there, what it is now, the sky in a word with a small picture, the high and the low; the services that make the forecasts named at its foot; none of today’s window', wx.places.join() === 'San Francisco,Los Angeles,New York,London' && wx.heads === 'Place,Local time,Now,Sky,High,Low' && wx.now.length === 4 && wx.now.every((t) => /^-?\d+°[FC]$/.test(t)) && wx.skies === 4 && /National Weather Service/.test(wx.foot) && /MET Norway/.test(wx.foot) && !wx.glass, JSON.stringify(wx))
+  check('what was not there yet says so, as that system said such things: YouTube and Photo Booth are not available in 2002 and arrive in 2005, with nothing of either in the window; Back to Today puts today’s desk back with it open', looks.youtube.box.what === 'YouTube is not available in 2002.' && /It arrives in 2005\./.test(looks.youtube.box.small) && looks.youtube.box.button === 'Back to Today' && !looks.youtube.box.player && /^!\s*Photo Booth is not available in 2002\.\s*It arrives in 2005\./.test(looks.booth ?? '') && looks.youtube.today.era === null && looks.youtube.today.open === 'youtube' && !looks.youtube.today.box, JSON.stringify({ youtube: looks.youtube, booth: looks.booth }))
+
+  const ml = looks.mail
+  check('Mail is a mail page of the year: folders down its left with how many are in each, its twenty exchanges in a table (who from, about what, when), the seven for someone logged in saying so and asking for a log in, and none of today’s window', ml.inbox.page === 'mail' && !ml.inbox.todays && ml.inbox.folders[0] === 'Inbox (20)' && ml.inbox.folders.length === 5 && ml.inbox.heads === 'From,Subject,Date' && ml.inbox.rows === 20 && ml.inbox.kept === 7 && ml.asks, JSON.stringify({ inbox: ml.inbox, asks: ml.asks }))
+  check('an exchange opens as a page of its own: its subject, what came of it, each email under its headers, and the way back', !!ml.message.head && ml.message.emails >= 1 && ml.message.headers === 'From,To,Date' && ml.message.ledTo && ml.message.back === '« Back to Inbox', JSON.stringify(ml.message))
+
+  // (and logged in, Your Account has who they are, their points and what they have ordered)
+  t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty&era=2002&open=myvip' })
+  p = t.page
+  await p.waitForSelector('.wf[data-open] .es-main .es-btn', { timeout: 20000 })
+  await p.waitForTimeout(600)
+  await p.locator('.wf[data-open] .es-main .es-btn').click()
+  await p.waitForSelector('.account input[type=email]', { timeout: 8000 })
+  await p.locator('.account input[type=email]').fill('robin@example.test')
+  await p.keyboard.press('Enter'); await p.waitForTimeout(900)
+  await p.keyboard.type('4155550177'); await p.keyboard.press('Enter'); await p.waitForTimeout(900)
+  await p.keyboard.type('246810'); await p.waitForTimeout(1500)
+  await p.keyboard.type('Robin'); await p.locator('.account__go').click(); await p.waitForTimeout(2000)
+  const mine = await p.evaluate(() => { const w = document.querySelector('.wf[data-open][data-app="myvip"]'); return { facts: [...w.querySelectorAll('.es-facts tr')].map((tr) => tr.textContent.replace(/\s+/g, ' ').trim()), orders: w.querySelector('.es h2 + *')?.textContent ?? null, keys: [...w.querySelectorAll('.es-order .es-btn')].map((b) => b.textContent.trim()).join() } })
+  check('logged in, it has their name, their address, their points (a new account’s 200), that nothing is ordered yet, and the ways to today’s My VIP and out', mine.facts.join(' | ') === 'NameRobin | Emailrobin@example.test | Points200' && /not ordered anything yet/.test(mine.orders ?? '') && mine.keys === 'My VIP today »,Log Out', JSON.stringify(mine))
+  await t.ctx.close()
 
   // ---- today's Spotify is as it was, and the sheet to log in wears the year too
   t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty&open=spotify' })
@@ -385,8 +465,8 @@ const check = (name, ok, detail = '') => {
   await p.locator('.menubar__login').click()
   await p.waitForSelector('.account__go', { timeout: 8000 })
   await p.waitForTimeout(400)
-  const sheet = await p.evaluate(() => { const a = getComputedStyle(document.querySelector('.account')); const go = getComputedStyle(document.querySelector('.account__go')); const field = getComputedStyle(document.querySelector('.account__field input')); return { stripes: /repeating-linear-gradient/.test(a.backgroundImage), glass: a.backdropFilter, corner: a.borderTopLeftRadius, go: go.height, field: field.height } })
-  check('the sheet to log in is on the stripes, square at its head, with a field and a button 22 high and no glass', sheet.stripes && /none/.test(sheet.glass) && sheet.corner === '0px' && sheet.go === '22px' && sheet.field === '22px', JSON.stringify(sheet))
+  const sheet = await p.evaluate(() => { const a = getComputedStyle(document.querySelector('.account')); const go = getComputedStyle(document.querySelector('.account__go')); const field = getComputedStyle(document.querySelector('.account__field input')); return { stripes: /repeating-linear-gradient/.test(a.backgroundImage), glass: a.backdropFilter, corner: a.borderTopLeftRadius, go: go.height, field: field.height, looks: getComputedStyle(document.querySelector('.account__looks')).display, era: !!document.querySelector('.account__era')?.offsetWidth, cards: getComputedStyle(document.querySelector('.notify') ?? document.body).display } })
+  check('the sheet to log in is on the stripes, square at its head, with a field and a button 22 high and no glass; it does not offer light and dark (that year had one appearance) and keeps the way back to today; and no card arrives at the screen’s corner', sheet.stripes && /none/.test(sheet.glass) && sheet.corner === '0px' && sheet.go === '22px' && sheet.field === '22px' && sheet.looks === 'none' && sheet.era && (sheet.cards === 'none' || !sheet.cards), JSON.stringify(sheet))
   await t.ctx.close()
 
   await browser.close()

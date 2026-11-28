@@ -3,6 +3,7 @@ import { useNewReplies } from '../apps/state'
 import { APPS, GUEST_APPS, type AppId } from './apps'
 import { FIXED, dropOnDesk, layout, offDock, toDock } from './layout'
 import { dockPoint, prefersReducedMotion } from './dom'
+import { nameThen, useThen } from './era'
 import { AppIcon } from './icons'
 import { useStore } from './store'
 import { activeApp, closeApp, focusApp, focusWindow, minimizeApp, openApp, wm } from './wm'
@@ -51,7 +52,7 @@ function DockMenu({ id, x, inDock, open, onClose }: { id: AppId; x: number; inDo
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
     const items = Array.from(sheet.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])
     const at = items.indexOf(document.activeElement as HTMLElement)
-    if (e.key === 'Escape' || e.key === 'Tab') return e.preventDefault(), e.stopPropagation(), onClose(true)
+    if (e.key === 'Escape' || e.key === 'Tab') return (e.preventDefault(), e.stopPropagation(), onClose(true))
     const to = e.key === 'ArrowDown' ? (at + 1) % items.length : e.key === 'ArrowUp' ? (at - 1 + items.length) % items.length : e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : -1
     if (to < 0) return
     e.preventDefault()
@@ -85,6 +86,7 @@ const REACH = 150
 
 export function Dock() {
   const compact = useStore(wm, (s) => s.compact)
+  const then = useThen()
   const DOCK = useStore(layout, (s) => s.dock)
   const inDock = DOCK.join(' ')
   const openApps = useStore(wm, (s) => [...(inDock.split(' ') as AppId[]), ...GUEST_APPS].filter((id) => s.wins[id].open).join(' '))
@@ -201,7 +203,7 @@ export function Dock() {
       data-open={open.includes(id) || undefined}
       aria-current={active === id || undefined}
       data-hop={hopping === id || undefined}
-      aria-label={`${APPS[id].name}: ${APPS[id].blurb}${id === 'messages' && unread ? `, ${unread} unread` : ''}`}
+      aria-label={`${nameThen(id, APPS[id].name, then)}: ${APPS[id].blurb}${id === 'messages' && unread ? `, ${unread} unread` : ''}`}
       aria-haspopup="menu"
       aria-expanded={menu?.id === id || undefined}
       onPointerDown={(e) => drag(e, id)}
@@ -215,7 +217,7 @@ export function Dock() {
       }}
     >
       <span className="dock__label" aria-hidden>
-        {APPS[id].name}
+        {nameThen(id, APPS[id].name, then)}
       </span>
       <span className="dock__icon">
         <AppIcon id={id} />

@@ -7,6 +7,8 @@ import { launchApp } from '../os/launch'
 import { useStore } from '../os/store'
 import { wm } from '../os/wm'
 import { addressOf, StoreFrame, type FrameHandle } from './storefront'
+import { useThen } from '../os/era'
+import { EraShop } from './EraShop'
 
 // My VIP: what is a member's, in a window of its own.
 //
@@ -30,6 +32,11 @@ const DOORS: { app: AppId; says: string }[] = [
 ]
 
 export function MyVipApp() {
+  // (in 2002, Change Era, it is drawn as that year would have had it)
+  return useThen() ? <EraShop room="yours" /> : <MyVipToday />
+}
+
+function MyVipToday() {
   const open = useStore(wm, (s) => s.wins.myvip.open)
   // The frame is made when the window is first opened, and kept: closing the window does not lose their place
   const [made, setMade] = useState(false)

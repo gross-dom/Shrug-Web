@@ -11,6 +11,8 @@ import { wm } from '../os/wm'
 import { ReaderBar, ReaderPages, useReading } from './Reader'
 import { Balance, StoreFrame, type FrameHandle } from './storefront'
 import '../styles/desk/books.css'
+import { useThen } from '../os/era'
+import { EraShop } from './EraShop'
 
 // Books: Shrug's books, in a window after the Mac's own Books.
 //
@@ -68,6 +70,11 @@ const Plain = ({ title, n }: { title: string; n: number }) => (
 )
 
 export function BooksApp() {
+  // (in 2002, Change Era, it is drawn as that year would have had it)
+  return useThen() ? <EraShop room="books" /> : <BooksToday />
+}
+
+function BooksToday() {
   const open = useStore(wm, (s) => s.wins.books.open)
   useEffect(() => {
     if (open) wantShop()

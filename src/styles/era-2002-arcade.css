@@ -1,0 +1,252 @@
+/* Arcade (apps/Arcade.tsx): a games page of 2002, and the movie in it. The page is dark, as such pages were,
+   with the movie in a frame in its middle and how it is played under it; the cards over the movie (the bar
+   that fills, the title, the end) are flat colour with heavy outlines, in the heavy face the movies used. */
+
+.arcwin .ss-window__bar {
+  display: none;
+}
+
+.arcwin__body {
+  display: flex;
+  padding: 0;
+  background: #14172b;
+}
+
+.arc {
+  flex: 1;
+  min-width: 0;
+  padding: 14px 18px 18px;
+  overflow-y: auto;
+  background:
+    radial-gradient(circle, rgba(255, 255, 255, 0.5) 0.7px, transparent 1.2px) 3px 5px / 41px 31px,
+    radial-gradient(circle, rgba(140, 170, 255, 0.5) 0.6px, transparent 1.1px) 19px 13px / 59px 43px,
+    #14172b;
+  color: #cfd6ff;
+  font-family: Verdana, Geneva, Arial, sans-serif;
+  font-size: 11px;
+  line-height: 16px;
+}
+
+.arc__name {
+  margin: 0 0 10px;
+  color: #ffdd33;
+  font-family: 'Arial Black', Impact, Arial, sans-serif;
+  font-size: 22px;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  line-height: 26px;
+  text-align: center;
+}
+
+.arc__name small {
+  display: block;
+  color: #cfd6ff;
+  font-family: Verdana, Geneva, Arial, sans-serif;
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 14px;
+}
+
+/* (the movie: the shape a movie of the time was, eleven to eight, in a grey frame) */
+.arc-stage {
+  position: relative;
+  width: min(100%, 716px);
+  margin: 0 auto;
+  aspect-ratio: 550 / 400;
+  overflow: hidden;
+  background: #000;
+  box-shadow:
+    0 0 0 1px #8088b8,
+    0 0 0 4px #2a2f52,
+    0 0 0 5px #8088b8;
+  container-type: inline-size;
+  cursor: default;
+  touch-action: none;
+  user-select: none;
+}
+
+.arc-stage:focus-visible {
+  outline: 3px solid #ffdd33;
+  outline-offset: 6px;
+}
+
+.arc-stage__movie {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* (a card over the movie: the bar that fills, the title, the end) */
+.arc-card {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 10px;
+  padding: 16px 28px;
+  background: rgba(20, 23, 43, 0.82);
+  color: #fff;
+  font-family: 'Arial Black', Impact, Arial, sans-serif;
+  text-align: center;
+}
+
+.arc-card p {
+  margin: 0;
+}
+
+.arc-card--loading {
+  background: #14172b;
+  font-size: 15px;
+}
+
+.arc-load {
+  width: 220px;
+  height: 14px;
+  padding: 2px;
+  box-sizing: border-box;
+  border: 2px solid #fff;
+}
+
+.arc-load i {
+  display: block;
+  height: 100%;
+  background: #ffdd33;
+  animation: arc-load 1.4s steps(11) both;
+}
+
+@keyframes arc-load {
+  from {
+    width: 0;
+  }
+
+  to {
+    width: 100%;
+  }
+}
+
+.arc-logo {
+  color: #e3261a;
+  font-size: clamp(34px, 9cqw, 64px);
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  text-shadow:
+    3px 3px 0 #1b2430,
+    -2px -2px 0 #fff,
+    2px -2px 0 #fff,
+    -2px 2px 0 #fff;
+}
+
+.arc-logo--over {
+  color: #8fa3b8;
+  font-size: clamp(26px, 7cqw, 46px);
+}
+
+.arc-logo--won {
+  color: #ffdd33;
+  font-size: clamp(22px, 6cqw, 40px);
+}
+
+.arc-card__line {
+  max-width: 420px;
+  font-size: 15px;
+  line-height: 20px;
+}
+
+.arc-card__small {
+  max-width: 400px;
+  color: #dfe4ff;
+  font-family: Verdana, Geneva, Arial, sans-serif;
+  font-size: 11px;
+  line-height: 16px;
+}
+
+/* (the button: yellow, heavy, a dark line round it and under it) */
+.arc-play {
+  min-width: 150px;
+  padding: 8px 22px;
+  border: 3px solid #1b2430;
+  border-radius: 10px;
+  background: #ffdd33;
+  box-shadow: 0 4px 0 #1b2430;
+  color: #1b2430;
+  font-family: 'Arial Black', Impact, Arial, sans-serif;
+  font-size: 20px;
+  font-weight: 900;
+  line-height: 24px;
+}
+
+.arc-play:active {
+  box-shadow: 0 1px 0 #1b2430;
+  transform: translateY(3px);
+}
+
+.arc-play:focus-visible,
+.arc-again:focus-visible,
+.arc-away__go:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 3px;
+}
+
+.arc-again {
+  color: #cfd6ff;
+  font-family: Verdana, Geneva, Arial, sans-serif;
+  font-size: 11px;
+  text-decoration: underline;
+}
+
+.arc__how {
+  width: min(100%, 716px);
+  margin: 16px auto 0;
+}
+
+.arc__how b {
+  color: #ffdd33;
+  font-size: 12px;
+}
+
+.arc__how p {
+  margin: 4px 0 0;
+}
+
+/* ---- Opened on today's desk: where it is */
+
+.arc-away {
+  display: grid;
+  flex: 1;
+  align-content: center;
+  justify-items: center;
+  gap: 8px;
+  padding: 24px;
+  color: #dfe4ff;
+  font-size: 13px;
+  text-align: center;
+  outline: none;
+}
+
+.arc-away b {
+  color: #fff;
+  font-size: 16px;
+}
+
+.arc-away p {
+  margin: 0;
+}
+
+.arc-away__go {
+  margin-top: 8px;
+  padding: 6px 16px;
+  border-radius: 999px;
+  background: #ffdd33;
+  color: #1b2430;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .arc-load i {
+    animation: none;
+  }
+}

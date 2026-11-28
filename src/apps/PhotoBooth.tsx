@@ -8,6 +8,8 @@ import { useStore } from '../os/store'
 import { flag, post, readWall, remove, wall, type Post } from '../os/wall'
 import { wm } from '../os/wm'
 import '../styles/desk/photobooth.css'
+import { useThen } from '../os/era'
+import { EraNotYet } from './EraNotYet'
 
 // Photo Booth (design/v1, "Photo Booth"), after the Mac's own as Dom's screenshots show it: the picture from
 // edge to edge, the strip under it, and one bar with the view's switch, the red shutter and Effects. It is
@@ -80,6 +82,11 @@ async function share(src: string): Promise<'shared' | 'copied' | 'saved' | 'stop
 const SHARED = { shared: null, stopped: null, copied: 'Photo copied. Paste it anywhere.', saved: 'Saved to your downloads.' } as const
 
 export function PhotoBoothApp() {
+  // (in 2002, Change Era, it is drawn as that year would have had it)
+  return useThen() ? <EraNotYet name="Photo Booth" from={2005} /> : <PhotoBoothToday />
+}
+
+function PhotoBoothToday() {
   const shown = useStore(wm, (s) => s.wins.photobooth.open && !s.wins.photobooth.minimized)
   const who = useStore(account, (s) => s)
   const { posts, loaded } = useStore(wall, (s) => s)

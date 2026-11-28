@@ -7,7 +7,7 @@
 // or kept, so there is one checkout. An address can ask for each by name: `?open=artstore`, `books`,
 // `workspace`, `vip`.
 
-export type AppId = 'messages' | 'notes' | 'terminal' | 'finder' | 'about' | 'wallpapers' | 'updates' | 'store' | 'preview' | 'mail' | 'quicktime' | 'photobooth' | 'spotify' | 'youtube' | 'workspace' | 'books' | 'myvip' | 'weather' | 'investors' | 'portal'
+export type AppId = 'messages' | 'notes' | 'terminal' | 'finder' | 'about' | 'wallpapers' | 'updates' | 'store' | 'preview' | 'mail' | 'quicktime' | 'photobooth' | 'spotify' | 'youtube' | 'workspace' | 'books' | 'myvip' | 'weather' | 'investors' | 'portal' | 'arcade'
 
 export interface Size {
   w: number
@@ -324,6 +324,20 @@ export const APPS: Record<AppId, AppSpec> = {
     dock: null,
     guest: 3,
   },
+  // Arcade: the game on the desk of 2002 (src/apps/Arcade.tsx). It is on that year's desk and no other, where
+  // Photo Booth is today; like the other apps of the desk it is in the Dock, after the rule, while it is open
+  arcade: {
+    id: 'arcade',
+    name: 'Arcade',
+    blurb: 'Runway, a game',
+    size: fit({ w: 0.56, h: 0.9 }, { w: 620, h: 560 }, { w: 780, h: 760 }),
+    min: { w: 520, h: 460 },
+    nudge: { x: -20, y: 4 },
+    resizable: true,
+    lightsY: 26,
+    dock: null,
+    guest: 4,
+  },
 }
 
 export const APP_IDS = Object.keys(APPS) as AppId[]
@@ -331,7 +345,7 @@ export const APP_IDS = Object.keys(APPS) as AppId[]
 export const DOCK_APPS = APP_IDS.filter((id) => APPS[id].dock !== null).sort((a, b) => APPS[a].dock! - APPS[b].dock!)
 
 /** The windows that are the desktop's alone, with nothing of theirs on a phone: an address that names one names nothing there. */
-export const DESK_ONLY: AppId[] = ['mail', 'quicktime', 'photobooth', 'spotify', 'youtube', 'weather', 'investors', 'portal']
+export const DESK_ONLY: AppId[] = ['mail', 'quicktime', 'photobooth', 'spotify', 'youtube', 'weather', 'investors', 'portal', 'arcade']
 
 /** The apps that are in the Dock only while they have something open, after its rule. */
 export const GUEST_APPS = APP_IDS.filter((id) => APPS[id].guest !== undefined).sort((a, b) => APPS[a].guest! - APPS[b].guest!)
@@ -365,6 +379,8 @@ export const ALIASES: Record<string, AppId> = {
   film: 'quicktime',
   films: 'quicktime',
   'photo-booth': 'photobooth',
+  game: 'arcade',
+  runway: 'arcade',
   podcasts: 'spotify',
   videos: 'youtube',
   forecast: 'weather',

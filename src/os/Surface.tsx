@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react'
 import { AboutApp } from '../apps/About'
+import { ArcadeApp } from '../apps/Arcade'
 import { FinderApp } from '../apps/Finder'
 import { BooksApp } from '../apps/Books'
 import { MailApp } from '../apps/Mail'
@@ -32,7 +33,7 @@ import { MenuBar } from './MenuBar'
 import { Notifications } from './Notifications'
 import { openOnePager } from './papers'
 import { ArtWidget } from './ArtWidget'
-import { era } from './era'
+import { era, nameThen } from './era'
 import { EraReboot } from './EraReboot'
 import { SanFrancisco } from './SanFrancisco'
 import { saver } from './saver'
@@ -67,6 +68,7 @@ const WINDOWS: Record<AppId, () => JSX.Element> = {
   workspace: WorkspaceApp,
   investors: InvestorsApp,
   portal: PortalApp,
+  arcade: ArcadeApp,
 }
 
 interface DeskItem {
@@ -94,6 +96,7 @@ const ON_DESK = 6 + ALSO_ON_DESK.filter((id) => !held(id)).length
 deskHolds(ON_DESK)
 
 function useDesk(): DeskItem[] {
+  const then = useStore(era, (e) => e.is === '2002')
   const who = useStore(account, (s) => (s.status === 'member' ? (s.roles.includes('LP') ? 'lp' : 'member') : s.status === 'checking' ? 'checking' : 'nobody'))
   const onDesk = useStore(layout, (s) => s.desk)
   const locked = who !== 'lp'
@@ -159,9 +162,13 @@ function useDesk(): DeskItem[] {
   }
   // What is out on the desk, in the order the layout has it (os/layout.ts): the files and folders it comes
   // with, the apps that live there, and any app that has been dragged out of the Dock
+  // In 2002 (Change Era) the desk has what that year had. YouTube was three years off: it is not there.
+  // Nor was there a Photo Booth: in its place is the game (Arcade), which is on that year's desk alone.
+  if (then) files.photobooth = { id: 'photobooth', name: 'Arcade', says: 'desktop icon', icon: <AppIcon id="arcade" />, open: () => (openApp('arcade', dockPoint('photobooth')), focusWindow('arcade')) }
   return onDesk
     .filter((id) => !ALSO_ON_DESK.includes(id as (typeof ALSO_ON_DESK)[number]) || !held(id as AppId))
-    .map((id) => files[id] ?? (id in APPS ? { id, name: APPS[id as AppId].name, says: 'desktop icon', icon: <AppIcon id={id as AppId} />, open: () => launch(id as AppId) } : null))
+    .filter((id) => !(then && id === 'youtube'))
+    .map((id) => files[id] ?? (id in APPS ? { id, name: nameThen(id, APPS[id as AppId].name, then), says: 'desktop icon', icon: <AppIcon id={id as AppId} />, open: () => launch(id as AppId) } : null))
     .filter((item): item is DeskItem => !!item)
 }
 
