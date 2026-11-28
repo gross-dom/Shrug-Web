@@ -57,14 +57,18 @@ export const MORE_COLORS: MoreColor[] = [
   { id: 'fractured-love', name: 'Fractured Love', color: '#6e0301', finish: 'metallic' },
 ]
 
-/** One line about a color, where Shrug has one: said under its name in Workspace's studio, and as the chair's
- * write-up at checkout in the demo (in the real store that is Products → Description, which is Shrug's to
- * write). They are the lines on workspace.vip's page for each (workspace.vip/products/…), as Dom took them
- * on 28 Nov: some whole, some cut to their first sentence, and each under the name the color has here (Mantis
- * Green for Lambo Mantis, Reserve Green for Lambo Reserve, Giallo Yellow for Ferrari Yellow). Supersonic's is
- * the catalog's. A color with no line here (Matte Leather, Scuderia Red, Illusion Blue, Luxury Bronze, Nuclear
- * Pink) has nothing said of it until one is written: none is to be made up. */
+/** One line about each color: the chair's write-up at checkout, and only there (Dom, 28 Nov: not in the studio).
+ * In the demo it is the product's description; in the real store that is Products → Description, which is
+ * Shrug's to write. Nineteen are the lines on workspace.vip's page for each (workspace.vip/products/…), as Dom
+ * took them on 28 Nov: some whole, some cut to their first sentence, and each under the name the color has here
+ * (Mantis Green for Lambo Mantis, Reserve Green for Lambo Reserve, Giallo Yellow for Ferrari Yellow);
+ * Supersonic's is the catalog's. The other five (Matte Leather, Scuderia Red, Illusion Blue, Luxury Bronze,
+ * Nuclear Pink) are written here, at Dom's asking, the site's own lines for them not being wanted: each says
+ * no more than the color's photographs and its finish show. */
 export const COLOR_LINES: Record<string, string> = {
+  'matte-black': 'Matte Leather is a solid black with a matte finish and a leather seat.',
+  'scuderia-red': 'Scuderia Red is a bright racing red with a high gloss finish.',
+  'illusion-blue': 'Illusion Blue is a deep electric blue with a fine metallic sparkle and a high gloss finish.',
   'solar-orange': 'Solar Orange is a rich automotive orange with a high-gloss finish.',
   alexandrite: 'Alexandrite is a beautiful, sparkling transparent blue with gold and violet metallic.',
   supersonic: 'Inspired by Boom Supersonic.',
@@ -72,7 +76,9 @@ export const COLOR_LINES: Record<string, string> = {
   'mantis-green': 'Mantis Green is an OEM matched green with a high gloss finish.',
   'neutron-star': 'Neutron Star is a deep blue to violet color-shifting metallic.',
   'gummi-berry': 'Gummi Berry is a deep, burgundy violet, dusted with gold metallic and a high gloss finish.',
+  'luxury-bronze': 'Luxury Bronze is a warm bronze metallic with a fine gold flake and a high gloss finish.',
   smurf: 'The Smurf is a sleek sky blue with a subtle color shifting rainbow metallic.',
+  'nuclear-pink': 'Nuclear Pink is a soft coral pink that glows when exposed to black light.',
   'championship-green': 'Designed for the 2024 NBA Champions.',
   'interstellar-black': 'Interstellar Black is a deep black color with a vibrant rainbow color shifting effect.',
   'proton-sparkle': 'Proton Sparkle is a fine red to red/gold color shifting metallic with a high gloss finish.',

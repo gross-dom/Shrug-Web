@@ -41,10 +41,11 @@ const item = (id: string, name: string, more: Partial<Product>): Product => ({
 const LINE = 'A one-line write-up goes here.'
 
 /** A chair, in one color: a product each (Workspace, Matte Leather), as the store has them. Its write-up is the
- * color's own line where Shrug has one (COLOR_LINES, store/shared/colors.ts). Matte Leather is
+ * color's own line (COLOR_LINES, store/shared/colors.ts: every color has one), and never the stand-in the
+ * books and the art have. Matte Leather is
  * $1,100 and a painted one $1,200. Someone with the points for it can put as many towards one as they have;
  * the postage is the sample the demo has always had. */
-const chair = (id: string, color: string, dollars: number, more: Partial<Product> = {}) => item(id, `Workspace, ${color}`, { kind: 'Chair', points: dollars * 10, postage: 70, needsAddress: true, description: COLOR_LINES[id.replace(/^chair-/, '')] ?? LINE, ...more })
+const chair = (id: string, color: string, dollars: number, more: Partial<Product> = {}) => item(id, `Workspace, ${color}`, { kind: 'Chair', points: dollars * 10, postage: 70, needsAddress: true, description: COLOR_LINES[id.replace(/^chair-/, '')] ?? '', ...more })
 /** A book: posted for $5. */
 const book = (id: string, name: string, dollars: number, more: Partial<Product> = {}) => item(id, name, { kind: 'Book', points: dollars * 10, postage: 5, needsAddress: true, description: LINE, ...more })
 /** One of the six art pieces: $150, in an edition of 50. Their names are Shrug's to give. */
