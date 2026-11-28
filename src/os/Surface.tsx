@@ -32,6 +32,8 @@ import { MenuBar } from './MenuBar'
 import { Notifications } from './Notifications'
 import { openOnePager } from './papers'
 import { ArtWidget } from './ArtWidget'
+import { era } from './era'
+import { EraReboot } from './EraReboot'
 import { SanFrancisco } from './SanFrancisco'
 import { saver } from './saver'
 import { ScreenSaver } from './ScreenSaver'
@@ -379,6 +381,7 @@ function selectFront() {
 
 /** The desktop's surface. */
 export default function Surface() {
+  const year = useStore(era, (e) => e.is)
   const saving = useStore(saver, (s) => s.on)
   const front = useStore(wm, activeApp)
 
@@ -433,6 +436,8 @@ export default function Surface() {
           <Unlocked />
           <SanFrancisco />
           <ArtWidget />
+          {/* In 2002 the desk has one more thing on it: a script that should not be opened (os/EraReboot.tsx) */}
+          {year === '2002' && <EraReboot />}
           <TilePreview />
           {APP_IDS.map((id) => {
             const Body = WINDOWS[id]
