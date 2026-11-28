@@ -12,6 +12,7 @@ import './styles/ios.css'
 import './styles/phone.css'
 import './styles/access.css'
 import './styles/theme.css'
+import './styles/era-2002.css'
 import { Desktop } from './os/Desktop'
 
 createRoot(document.getElementById('root')!).render(

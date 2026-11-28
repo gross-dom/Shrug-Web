@@ -14,6 +14,7 @@ import { openOnePager } from './papers'
 import { askedIdle, saver, setSaverNever, startSaver } from './saver'
 import { shrugs } from './shrug'
 import { useStore } from './store'
+import { changeEra, era } from './era'
 import { setTheme, theme } from './theme'
 import { nextWallpaper, setWallpaperAuto, wallpaper } from './wallpaper'
 import { activeApp, bringAllToFront, closeApp, focusApp, focusWindow, minimizeApp, openApp, tileApp, toggleZoom, wm } from './wm'
@@ -107,6 +108,7 @@ function useMenus(): MenuDef[] {
             : []
 
   const appearance = useStore(theme, (t) => t.is)
+  const year = useStore(era, (e) => e.is)
   const menus: MenuDef[] = [
     {
       id: 'mark',
@@ -128,6 +130,9 @@ function useMenus(): MenuDef[] {
         { kind: 'heading', label: 'Appearance' },
         item('Light', () => setTheme('light'), { checked: appearance === 'light', says: 'Appearance: Light' }),
         item('Dark', () => setTheme('dark'), { checked: appearance === 'dark', says: 'Appearance: Dark' }),
+        rule,
+        // The desk as another year would have drawn it (os/era.ts)
+        item(year === 'now' ? 'Change Era (Beta)' : 'Back to Today', changeEra, { says: year === 'now' ? 'Change Era, beta: the desk as it was in 2002' : 'Back to today’s desk' }),
         rule,
         item('One-pager', openOnePager),
       ],

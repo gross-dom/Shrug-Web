@@ -40,6 +40,7 @@ run "the address follows; reload"    node place.cjs $BASE
 run "portfolio and FAQs"             node portfolio-faqs.cjs $BASE
 run "terminal and VIP"               node terminal-vip.cjs $BASE
 run "wallpapers"                     node wallpapers.cjs $BASE
+run "change era"                     node era.cjs $BASE
 run "log in and LP Updates"          node account.cjs $BASE
 run "ArtStore, Books and My VIP"     node store-window.cjs $BASE
 run "icons dragged, layout kept"     node layout.cjs $BASE

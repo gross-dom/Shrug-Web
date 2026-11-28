@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { Moon, Plus, Sun } from 'lucide-react'
+import { History, Moon, Plus, Sun } from 'lucide-react'
 import { FACES } from '../../store/shared/faces'
 import { hidden, phoneOf, POINTS_PER_DOLLAR, type Picture } from '../../store/shared/rules'
 import { account, ACCOUNT_DEMO, addPhone, askLogIn, closeLogIn, demoLink, isLP, keyboardBack, logIn, logOut, provePhone, refreshAccount, saveProfile, start, textTo, unlocked, verify, type Failed, type Member, type Why } from './account'
@@ -7,6 +7,7 @@ import { asked } from './address'
 import { Face } from './Face'
 import { launchApp } from './launch'
 import { useStore } from './store'
+import { changeEra, era } from './era'
 import { setTheme, theme } from './theme'
 import { onPhone } from '../phone/system'
 import type { AppId } from './apps'
@@ -403,19 +404,34 @@ export function Sheet({ who, why, says, hold, onDone }: { who: Member | null; wh
 function Appearance() {
   const is = useStore(theme, (t) => t.is)
   return (
-    <div className="account__looks" role="group" aria-label="Appearance">
-      <span>Appearance</span>
-      <span className="account__seg">
-        <button type="button" aria-pressed={is === 'light'} onClick={() => setTheme('light')}>
-          <Sun size={13} strokeWidth={2.1} aria-hidden />
-          Light
-        </button>
-        <button type="button" aria-pressed={is === 'dark'} onClick={() => setTheme('dark')}>
-          <Moon size={13} strokeWidth={2.1} aria-hidden />
-          Dark
-        </button>
-      </span>
-    </div>
+    <>
+      <div className="account__looks" role="group" aria-label="Appearance">
+        <span>Appearance</span>
+        <span className="account__seg">
+          <button type="button" aria-pressed={is === 'light'} onClick={() => setTheme('light')}>
+            <Sun size={13} strokeWidth={2.1} aria-hidden />
+            Light
+          </button>
+          <button type="button" aria-pressed={is === 'dark'} onClick={() => setTheme('dark')}>
+            <Moon size={13} strokeWidth={2.1} aria-hidden />
+            Dark
+          </button>
+        </span>
+      </div>
+      <Era />
+    </>
+  )
+}
+
+/** Change Era (Beta), under Appearance: the desk as another year would have drawn it, and back (os/era.ts). */
+function Era() {
+  const is = useStore(era, (e) => e.is)
+  return (
+    <button type="button" className="account__era" aria-pressed={is !== 'now'} onClick={changeEra}>
+      <History size={13} strokeWidth={2.1} aria-hidden />
+      <span>{is === 'now' ? 'Change Era' : 'Back to Today'}</span>{' '}
+      <small>{is === 'now' ? 'Beta' : 'It is 2002'}</small>
+    </button>
   )
 }
 

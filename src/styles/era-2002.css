@@ -1,0 +1,701 @@
+/* Change Era (Beta): the desk as it would have been drawn in 2002 (os/era.ts), on `.os[data-era='2002']`.
+ *
+ * It is Mac OS X 10.2's Aqua: pinstripes on a bar and a menu, gel lights and gel buttons, blue scrollers, a
+ * flat glass Dock against the foot of the screen, the system's words in Lucida Grande. Every part is drawn
+ * here, in CSS: nothing in it is Apple's artwork. What it is drawn after:
+ *
+ *   - Apple's Aqua Human Interface Guidelines of June 2002, for the measures it gives: the system font is
+ *     13-point Lucida Grande and the small one 11; a push button is 20 high with end caps of 14, a small one
+ *     17; a text field is 22 high.
+ *   - screenshots of that system (512 Pixels' Aqua Screenshot Library, Mac OS X 10.2), for what the measures
+ *     do not say: the stripes (two light rows, two a shade darker), the menu bar (22 high, white, its open
+ *     title and a menu's chosen item a blue gradient with white words, a menu's groups parted by a gap and no
+ *     line), the lights (14 across, 21 from one to the next), the Finder's window (a bar 22 high with its
+ *     name in its middle, a toolbar of pictures with their names under them, and under that a line that
+ *     counts what is in it), and the Dock (square, translucent, against the screen's foot, a small black
+ *     triangle under what is open).
+ *
+ * Lucida Grande is Apple's and is not sent with the site: it is asked for by name, and a visitor who has it
+ * (anyone on a Mac) sees it; anyone else sees the nearest thing their machine has.
+ *
+ * What wears it so far: the menu bar and its menus, the Dock, the desk's icons, every window's lights, and
+ * Portfolio (the Finder's window). The other windows keep today's look until they are drawn too. */
+
+.os[data-era='2002'] {
+  --era-font: 'Lucida Grande', 'Lucida Sans Unicode', 'Lucida Sans', 'DejaVu Sans', Verdana, Geneva, sans-serif;
+  /* (two rows light, two a shade darker: the stripes of a bar, a menu and a window's ground) */
+  --era-stripes: repeating-linear-gradient(to bottom, #ffffff 0, #fdfdfd 1.5px, #efefef 2.5px, #f1f1f1 4px);
+  /* (the blue a chosen item has: Aqua's, a shade deeper, so that white words on it can be read by anyone) */
+  --era-blue: linear-gradient(to bottom, #3f71d8, #2a5bc4);
+  --era-line: #9a9a9a;
+  --ss-accent: #3875d7;
+  --ss-accent-2: #3875d7;
+  --ring: #6aa3f5;
+}
+
+/* ---- The wallpaper: a drawing of our own in the manner of the time (tools/era/wallpaper-2002.cjs) */
+
+.os[data-era='2002']:not([data-compact]) .os__picture {
+  background-image: url('/wallpapers/era-2002.webp');
+}
+
+.os[data-era='2002'] .os__grain,
+.os[data-era='2002'] .os__wallpaper::before,
+.os[data-era='2002'] .os__wallpaper::after {
+  display: none;
+}
+
+/* ---- The menu bar: 22 high, white and striped, black words, a shadow under it */
+
+.os[data-era='2002'] .menubar {
+  height: 22px;
+  background: var(--era-stripes);
+  color: #000;
+  font-family: var(--era-font);
+  font-size: 14px;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow:
+    0 1px 0 rgba(0, 0, 0, 0.5),
+    0 2px 7px rgba(0, 0, 0, 0.4);
+  text-shadow: none;
+}
+
+.os[data-era='2002'] .menubar__shade {
+  display: none;
+}
+
+.os[data-era='2002'] .menubar__title,
+.os[data-era='2002'] .menubar__clock,
+.os[data-era='2002'] .menubar__login {
+  height: 22px;
+  border-radius: 0;
+  color: #000;
+  font-family: var(--era-font);
+  font-size: 14px;
+  font-weight: 400;
+  text-shadow: none;
+}
+
+.os[data-era='2002'] .menubar__menu[data-strong] .menubar__title {
+  font-weight: 700;
+}
+
+.os[data-era='2002'] .menubar__mark,
+.os[data-era='2002'] .menubar__arm {
+  color: #2d6ad8;
+}
+
+/* (a menu that is open has its title in the blue a chosen item has) */
+.os[data-era='2002'] .menubar__title[data-open],
+.os[data-era='2002'] .menubar__login[data-open] {
+  background: var(--era-blue);
+  color: #fff;
+}
+
+.os[data-era='2002'] .menubar__title[data-open] .menubar__mark,
+.os[data-era='2002'] .menubar__title[data-open] .menubar__arm {
+  color: #fff;
+}
+
+.os[data-era='2002'] .menubar__title::after {
+  display: none;
+}
+
+/* ---- A menu: striped and a little clear, square at its head, its groups parted by a gap */
+
+.os[data-era='2002'] .menu,
+.os[data-era='2002'] .dock-menu {
+  padding: 3px 0 4px;
+  border: 0;
+  border-radius: 0 0 6px 6px;
+  background: repeating-linear-gradient(to bottom, rgba(255, 255, 255, 0.96) 0, rgba(255, 255, 255, 0.96) 2px, rgba(241, 241, 241, 0.94) 2px, rgba(241, 241, 241, 0.94) 4px);
+  color: #000;
+  font-family: var(--era-font);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.14),
+    0 8px 22px rgba(0, 0, 0, 0.42);
+}
+
+.os[data-era='2002'] .dock-menu {
+  border-radius: 6px;
+}
+
+.os[data-era='2002'] .menu::before,
+.os[data-era='2002'] .dock-menu::after {
+  display: none;
+}
+
+.os[data-era='2002'] .menu__item,
+.os[data-era='2002'] .dock-menu__item {
+  min-height: 19px;
+  height: 19px;
+  margin: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+  border-radius: 0;
+  color: #000;
+  font-family: var(--era-font);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 19px;
+}
+
+.os[data-era='2002'] .menu__item:hover,
+.os[data-era='2002'] .menu__item:focus-visible,
+.os[data-era='2002'] .dock-menu__item:hover,
+.os[data-era='2002'] .dock-menu__item:focus-visible {
+  background: var(--era-blue);
+  color: #fff;
+  outline: none;
+}
+
+.os[data-era='2002'] .menu__item:hover .menu__out,
+.os[data-era='2002'] .menu__item:focus-visible .menu__out,
+.os[data-era='2002'] .menu__item:hover .menu__tick,
+.os[data-era='2002'] .menu__item:focus-visible .menu__tick {
+  color: #fff;
+}
+
+.os[data-era='2002'] .menu__item[aria-disabled='true'] {
+  background: none;
+  color: #8e8e8e;
+}
+
+.os[data-era='2002'] .menu__rule,
+.os[data-era='2002'] .dock-menu__rule {
+  height: 9px;
+  margin: 0;
+  border: 0;
+  background: none;
+}
+
+.os[data-era='2002'] .menu__heading {
+  padding-top: 2px;
+  color: #666;
+  font-family: var(--era-font);
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* ---- The Dock: a flat pane of glass against the foot of the screen, square, with a line at its edge */
+
+.os[data-era='2002'] .dock {
+  bottom: 0;
+}
+
+.os[data-era='2002'] .dock__shelf {
+  padding: 4px 8px 5px;
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  border-bottom: 0;
+  border-radius: 0;
+  background:
+    repeating-linear-gradient(to bottom, rgba(255, 255, 255, 0.16) 0, rgba(255, 255, 255, 0.16) 1px, rgba(255, 255, 255, 0) 1px, rgba(255, 255, 255, 0) 2px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0.28));
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+  box-shadow: 0 0 0 1px rgba(20, 40, 90, 0.28);
+}
+
+/* (what is open has a small black triangle under it) */
+.os[data-era='2002'] .dock__dot {
+  width: 0;
+  height: 0;
+  border: 4px solid transparent;
+  border-top-width: 0;
+  border-bottom: 5px solid #000;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.os[data-era='2002'] .dock__rule {
+  width: 1px;
+  background: rgba(255, 255, 255, 0.7);
+  box-shadow: 1px 0 0 rgba(20, 40, 90, 0.25);
+}
+
+/* (a name over an icon is words and their shadow, with nothing behind them) */
+.os[data-era='2002'] .dock__label {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: #fff;
+  font-family: var(--era-font);
+  font-size: 14px;
+  font-weight: 700;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+  text-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.95),
+    0 0 4px rgba(0, 0, 0, 0.7);
+}
+
+.os[data-era='2002'] .dock__label::after,
+.os[data-era='2002'] .dock__label::before {
+  display: none;
+}
+
+/* ---- The desk's icons: their names white and bold, with a shadow, as a file's name was on a picture */
+
+.os[data-era='2002'] .desk__name {
+  background: none;
+  color: #fff;
+  font-family: var(--era-font);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.95),
+    0 0 3px rgba(0, 0, 0, 0.75);
+}
+
+.os[data-era='2002'] .desk__item[data-picked] .desk__name {
+  border-radius: 9px;
+  background: rgba(20, 30, 60, 0.62);
+}
+
+.os[data-era='2002'] .desk__item[data-picked] .desk__icon {
+  background: none;
+  filter: brightness(0.62);
+}
+
+/* ---- A window's three lights: gel, 14 across, 21 from one to the next */
+
+.os[data-era='2002'] .wf__lights {
+  gap: 7px;
+}
+
+.os[data-era='2002'] .wf__light {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 0, 0, 0.32),
+    inset 0 2px 2px rgba(0, 0, 0, 0.22),
+    0 1px 0 rgba(255, 255, 255, 0.75);
+}
+
+.os[data-era='2002'] .wf__light-fill {
+  display: none;
+}
+
+.os[data-era='2002'] .wf__light::after {
+  /* (the light on its upper half) */
+  content: '';
+  position: absolute;
+  inset: 1px 3px 55% 3px;
+  border-radius: 50% 50% 46% 46%;
+  background: linear-gradient(to bottom, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0.15));
+  pointer-events: none;
+}
+
+.os[data-era='2002'] .wf__light[data-kind='close'] {
+  background: radial-gradient(circle at 50% 92%, #ffb3a6 0, rgba(255, 179, 166, 0) 58%), linear-gradient(to bottom, #d4402f, #ee6a5a);
+}
+
+.os[data-era='2002'] .wf__light[data-kind='min'] {
+  background: radial-gradient(circle at 50% 92%, #fff3b0 0, rgba(255, 243, 176, 0) 58%), linear-gradient(to bottom, #d79a1c, #f6cf4e);
+}
+
+.os[data-era='2002'] .wf__light[data-kind='zoom'] {
+  background: radial-gradient(circle at 50% 92%, #d8ffb0 0, rgba(216, 255, 176, 0) 58%), linear-gradient(to bottom, #4a9a2a, #8fd858);
+}
+
+.os[data-era='2002'] .wf:not([data-active]) .wf__lights:not(:hover) .wf__light,
+.os[data-era='2002'] .wf__light:disabled {
+  background: radial-gradient(circle at 50% 92%, #ffffff 0, rgba(255, 255, 255, 0) 58%), linear-gradient(to bottom, #b9b9b9, #e6e6e6);
+}
+
+.os[data-era='2002'] .wf__light svg {
+  color: rgba(60, 10, 0, 0.72);
+}
+
+/* ---- A window: square at its foot, a little round at its head, a deep soft shadow */
+
+.os[data-era='2002'] .wf__content > .ss-window {
+  border-radius: 6px 6px 0 0;
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.28),
+    0 14px 34px rgba(0, 0, 0, 0.5);
+}
+
+.os[data-era='2002'] .wf:not([data-active]) .wf__content > .ss-window {
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.2),
+    0 8px 20px rgba(0, 0, 0, 0.32);
+}
+
+/* ================= Portfolio: the Finder's window =================
+   A bar 22 high with its name in the middle; under it a toolbar on the same stripes (how it is looked at,
+   and the field that searches it); under that the verticals, as a row of small buttons, a Finder of 2002
+   having no list down its side; then what is in it, on white; and at its foot the line that counts it. */
+
+.os[data-era='2002'] .ss-window.pf {
+  --ss-surface: #fff;
+  --ss-chrome: #f4f4f4;
+  --ss-canvas: #fff;
+  --ss-text-strong: #000;
+  --ss-text: #4a4a4a;
+  --ss-text-faint: #7d7d7d;
+  --ss-line: #b8b8b8;
+  --ss-line-faint: #d6d6d6;
+  background: var(--era-stripes);
+  color: #000;
+  font-family: var(--era-font);
+  font-size: 13px;
+  letter-spacing: 0;
+}
+
+.os[data-era='2002'] .pf .ss-window__side {
+  display: none;
+}
+
+.os[data-era='2002'] .pf .ss-window__main {
+  background: none;
+}
+
+.os[data-era='2002'] .pf .ss-window__bar {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  height: auto;
+  min-height: 0;
+  padding: 0;
+  border-bottom: 1px solid var(--era-line);
+  background: none;
+}
+
+/* (its name, in the middle of a bar 22 high) */
+.os[data-era='2002'] .pf .ss-window__bar .lead {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 22px;
+  padding: 0 70px;
+  border-bottom: 1px solid #b4b4b4;
+  background: linear-gradient(to bottom, rgba(255, 255, 255, 0.5), rgba(214, 214, 214, 0.55));
+}
+
+.os[data-era='2002'] .pf .ss-window__bar .lead > :not(.heading):not(.sr-only) {
+  display: none;
+}
+
+.os[data-era='2002'] .pf .ss-window__bar .heading {
+  color: #000;
+  font-family: var(--era-font);
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 22px;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+
+.os[data-era='2002'] .wf[data-app='finder'] .wf__lights {
+  top: 4px;
+  left: 8px;
+}
+
+/* (the toolbar: each thing a picture with its name under it) */
+.os[data-era='2002'] .pf .ss-window__bar .tools {
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 7px 14px 5px;
+}
+
+.os[data-era='2002'] .pf .ss-window__spacer {
+  display: none;
+}
+
+.os[data-era='2002'] .pf .tool {
+  color: #000;
+  font-family: var(--era-font);
+}
+
+.os[data-era='2002'] .pf .tool__label {
+  display: block;
+  margin-top: 3px;
+  color: #000;
+  font-family: var(--era-font);
+  font-size: 11px;
+  font-weight: 400;
+  opacity: 1;
+}
+
+/* (a button of the toolbar: clear gel, the one that is on in blue) */
+.os[data-era='2002'] .pf .tool__cap {
+  height: 22px;
+  border-radius: 6px;
+  background: linear-gradient(to bottom, #ffffff 0, #f0f0f0 46%, #dedede 54%, #f6f6f6 100%);
+  box-shadow:
+    inset 0 0 0 1px #8a8a8a,
+    0 1px 1px rgba(0, 0, 0, 0.18);
+  color: #222;
+}
+
+.os[data-era='2002'] .pf .tool__cap--set,
+.os[data-era='2002'] .pf .tool[aria-pressed='true'] .tool__cap,
+.os[data-era='2002'] .pf .tool[aria-checked='true'] .tool__cap {
+  background: linear-gradient(to bottom, #cfe1fb 0, #7fb0f0 46%, #4d8fe6 54%, #a9d6ff 100%);
+  box-shadow:
+    inset 0 0 0 1px #3f66b0,
+    0 1px 1px rgba(0, 0, 0, 0.2);
+  color: #0a2a66;
+}
+
+/* (the field that searches it: white, long and round, sunk a little) */
+.os[data-era='2002'] .pf .tool--search .search {
+  width: 150px;
+  height: 22px;
+  border-radius: 11px;
+  background: #fff;
+  box-shadow:
+    inset 0 0 0 1px #8f8f8f,
+    inset 0 2px 2px rgba(0, 0, 0, 0.22);
+  color: #000;
+  font-family: var(--era-font);
+  font-size: 12px;
+}
+
+.os[data-era='2002'] .pf .tool--search .search:focus-within {
+  box-shadow:
+    inset 0 0 0 1px #5a8fe0,
+    inset 0 2px 2px rgba(0, 0, 0, 0.18),
+    0 0 0 3px rgba(90, 150, 240, 0.55);
+}
+
+/* (the verticals: small push buttons, 17 high, the one being looked at in the blue a default button has) */
+.os[data-era='2002'] .pf__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 7px 14px 8px;
+  overflow: visible;
+  border-bottom: 1px solid var(--era-line);
+  mask-image: none;
+}
+
+.os[data-era='2002'] .pf .chip {
+  height: 17px;
+  padding: 0 10px;
+  border-radius: 9px;
+  background: linear-gradient(to bottom, #ffffff 0, #f1f1f1 46%, #dfdfdf 54%, #f7f7f7 100%);
+  box-shadow:
+    inset 0 0 0 1px #8c8c8c,
+    0 1px 1px rgba(0, 0, 0, 0.2);
+  color: #000;
+  font-family: var(--era-font);
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 17px;
+}
+
+.os[data-era='2002'] .pf .chip[aria-pressed='true'] {
+  background: linear-gradient(to bottom, #d3e4fc 0, #86b5f2 46%, #4f91e8 54%, #b0dbff 100%);
+  box-shadow:
+    inset 0 0 0 1px #3f66b0,
+    0 1px 1px rgba(0, 0, 0, 0.22);
+  color: #05204f;
+}
+
+/* (what is in it, on white: a picture each with its name under it, the picked one's name on pale blue) */
+.os[data-era='2002'] .pf__main {
+  background: #fff;
+}
+
+.os[data-era='2002'] .pf-file,
+.os[data-era='2002'] .pf-row {
+  color: #000;
+  font-family: var(--era-font);
+}
+
+.os[data-era='2002'] .pf-file__name {
+  border-radius: 3px;
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.os[data-era='2002'] .pf-file[aria-selected='true'] .pf-file__name {
+  background: #c7dcfa;
+  color: #000;
+}
+
+.os[data-era='2002'] .pf-file[aria-selected='true'] .pf-file__icon {
+  background: none;
+  filter: brightness(0.7);
+}
+
+.os[data-era='2002'] .pf-row {
+  height: 19px;
+  border-radius: 0;
+  font-size: 12px;
+}
+
+.os[data-era='2002'] .pf-row:nth-child(even):not([aria-selected='true']) {
+  background: #edf3fe;
+}
+
+.os[data-era='2002'] .pf-row--head {
+  height: 17px;
+  border-bottom: 1px solid #a8a8a8;
+  background: linear-gradient(to bottom, #ffffff 0, #f2f2f2 48%, #e3e3e3 52%, #f4f4f4 100%);
+  color: #000;
+  font-size: 11px;
+}
+
+.os[data-era='2002'] .pf-row[aria-selected='true'],
+.os[data-era='2002'] .pf-row[aria-selected='true']:nth-child(odd) {
+  background: #3875d7;
+  color: #fff;
+}
+
+/* (what is told of the one picked, beside the rest: white, with a line down its edge) */
+.os[data-era='2002'] .pf-preview {
+  border-left: 1px solid #b8b8b8;
+  background: #fff;
+  color: #000;
+  font-family: var(--era-font);
+}
+
+.os[data-era='2002'] .pf-preview__name {
+  font-family: var(--era-font);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+.os[data-era='2002'] .pf-preview__visit {
+  height: 20px;
+  padding: 0 14px;
+  border-radius: 10px;
+  background: linear-gradient(to bottom, #d3e4fc 0, #86b5f2 46%, #4f91e8 54%, #b0dbff 100%);
+  box-shadow:
+    inset 0 0 0 1px #3f66b0,
+    0 1px 2px rgba(0, 0, 0, 0.3);
+  color: #05204f;
+  font-family: var(--era-font);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+/* (the line at its foot that counts what is in it, on the stripes; and at its corner the three strokes a
+   window was pulled larger by) */
+.os[data-era='2002'] .pf__foot {
+  position: relative;
+  height: 20px;
+  min-height: 20px;
+  padding-right: 22px;
+  border-top: 1px solid var(--era-line);
+  background: var(--era-stripes);
+  color: #000;
+  font-family: var(--era-font);
+  font-size: 11px;
+}
+
+.os[data-era='2002'] .pf__foot::after {
+  content: '';
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  width: 12px;
+  height: 12px;
+  background: linear-gradient(135deg, transparent 0 30%, #8d8d8d 30% 36%, #fff 36% 42%, transparent 42% 52%, #8d8d8d 52% 58%, #fff 58% 64%, transparent 64% 74%, #8d8d8d 74% 80%, #fff 80% 86%, transparent 86%);
+  pointer-events: none;
+}
+
+/* (and before its name in the bar, the small folder a window of the Finder's had there) */
+.os[data-era='2002'] .pf .ss-window__bar .heading::before {
+  content: '';
+  display: inline-block;
+  width: 16px;
+  height: 13px;
+  margin-right: 5px;
+  vertical-align: -2px;
+  border-radius: 2px;
+  background:
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0) 45%),
+    linear-gradient(to bottom, #9cc4f2, #5f97dc);
+  box-shadow:
+    inset 0 0 0 1px #3f6fb5,
+    0 -3px 0 -1px #7fb0ea,
+    0 -3px 0 0 #3f6fb5;
+  clip-path: polygon(0 -4px, 45% -4px, 55% 0, 100% 0, 100% 100%, 0 100%);
+}
+
+/* ---- Scrollers, where the browser lets them be drawn (Safari, Chrome, Edge): a blue gel bar in a sunk track.
+   (Those browsers draw their own plain bar wherever a width or colours are asked for the standard way, so the
+   standard asking is taken back first; a browser that only has the standard way, Firefox, is given the blue.) */
+
+@supports selector(::-webkit-scrollbar) {
+  .os[data-era='2002'] .pf .scrolls {
+    scrollbar-width: auto;
+    scrollbar-color: auto;
+  }
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  .os[data-era='2002'] .pf .scrolls {
+    scrollbar-color: #3f7fe0 #ececec;
+  }
+}
+
+.os[data-era='2002'] .pf .scrolls::-webkit-scrollbar {
+  width: 15px;
+  height: 15px;
+}
+
+.os[data-era='2002'] .pf .scrolls::-webkit-scrollbar-track {
+  border-left: 1px solid #b0b0b0;
+  background: linear-gradient(to right, #dcdcdc 0, #f4f4f4 40%, #fbfbfb 100%);
+}
+
+.os[data-era='2002'] .pf .scrolls::-webkit-scrollbar-thumb {
+  border: 1px solid #2f5fb5;
+  border-radius: 8px;
+  background: linear-gradient(to right, #b5d3fb 0, #5d97ea 38%, #2f6fdb 58%, #8cc4ff 100%);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35);
+}
+
+/* ---- The sheet's own way to it: Change Era, under Appearance */
+
+.account__era {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  height: 28px;
+  margin-top: 8px;
+  padding: 0 9px;
+  border-radius: 8px;
+  background: color-mix(in srgb, currentColor 9%, transparent);
+  font-size: 12.5px;
+  font-weight: 500;
+  text-align: left;
+}
+
+.account__era > span {
+  flex: 1;
+}
+
+.account__era small {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+@media (hover: hover) {
+  .account__era:hover {
+    background: color-mix(in srgb, currentColor 15%, transparent);
+  }
+}
