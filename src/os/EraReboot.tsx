@@ -2,76 +2,133 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import { isOn } from './address'
 import { setEra } from './era'
+import { AD_PICTURES, FILE, OUTBREAK, Popup, ScriptIcon, gapAfter } from './EraPops'
 
 // The way out of 2002 that is not a button (Dom, 28 Nov): a file on that year's desk that looks like a script
-// for the Terminal. Opened, it runs: a Terminal window of the time types out what it is doing, which is
-// finding out that this was never a computer; the desk comes apart and is drawn into a black hole in the
-// middle of the screen, as if something had got into it; the screen says, in the manner of a machine that
-// has given up, that it must restart; a start-up of the old kind scrolls by; and the page is loaded again,
-// as today's desk. It is a joke the site plays on itself, and it is only ever a picture: nothing is run,
-// nothing is asked of whoever is looking, and nothing of theirs is touched but which year the desk is.
+// for the Terminal. Opened, it does what such a file did to a machine of that year, as nearly as a page can
+// show it:
 //
-// While the Terminal is still typing, the desk starts to go wrong the way a machine with something in it does:
-// boxes that say what has failed arrive one after another, wherever there is room, faster than they could
-// be answered. They say what the Terminal says: that there is no computer here.
+//   terminal   a Terminal window of the time opens and types the script's name. It looks around, and says so.
+//   outbreak   it copies itself over the desk, file after file, while the Terminal's lines turn to errors and
+//              windows open faster than they could be closed, each of its own kind (os/EraPops.tsx): the
+//              system's boxes, a Copy that will take nineteen years, Force Quit with nothing responding, a
+//              bomb from the system before, a browser's advertisements, a note. The Dock's icons bounce for
+//              attention and the pointer is the wheel that turns while a machine is busy.
+//   freeze     everything stops where it is, and bands of the screen are no longer the screen.
+//   panic      a shade comes down over all of it and a grey panel says, in four languages, that it must
+//              restart: what that system showed when its kernel gave up.
+//   black      the screen goes out.
+//   boot       a start-up of the old kind: white lines on black, a disk checked, the year found and removed.
+//   starting   a blue screen, a panel, a bar that fills. And the page is loaded again, as today's desk.
 //
-// It can be left at any moment (Escape, or Skip), which goes straight to today's desk. Someone who has asked
-// their machine for less motion is shown none of the falling in: the desk goes dark, says it must restart,
-// and comes back. Nothing in it flickers. `?still` runs it quickly, for the checks.
+// It is a joke the site plays on itself, and it is only ever a picture: nothing is run, nothing is asked of
+// whoever is looking, and nothing of theirs is touched but which year the desk is. What the panel says is
+// about the desktop, not their computer, and it restarts by itself.
+//
+// It can be left at any moment (Escape, or Skip, where the keyboard is put as it starts), which goes straight
+// to today's desk with no restart. Someone who has asked their machine for less motion is shown the same
+// windows with nothing bouncing, running, turning or coming down. Nothing in it flashes: the one thing that
+// blinks is two small words, once a second. `?still` runs it at four times the pace, for the checks.
 
-type Phase = 'idle' | 'terminal' | 'hole' | 'panic' | 'boot'
+type Phase = 'idle' | 'terminal' | 'outbreak' | 'freeze' | 'panic' | 'black' | 'boot' | 'starting'
 
-const FILE = 'do_not_open.command'
-
-/** What the Terminal types, a line at a time: [what, how long before the next]. A line that begins `%` is typed by hand, a letter at a time. */
+/** What the Terminal says, a line at a time: [what, how long before the next]. A line that begins `%` is typed by hand, a letter at a time; `!` alone is where the outbreak begins. */
 const SCRIPT: [string, number][] = [
-  ['Last login: Sat Nov 28 2002 on ttyp1', 350],
-  [`%./${FILE}`, 500],
-  ['Checking the year ................ 2002', 420],
-  ['Checking the calendar ............ it is not 2002', 520],
-  ['Looking for the computer ......... none found', 520],
-  ['This is a website. It was always a website.', 700],
-  ['Unloading pinstripes ............. ok', 300],
-  ['Unloading gel buttons ............ ok', 300],
-  ['Unloading the Dock ............... not responding', 520],
-  ['WARNING: the desktop is 61% there', 320],
-  ['WARNING: the desktop is 34% there', 320],
-  ['WARNING: the desktop is 8% there', 420],
-  ['kernel: a hole has opened in the middle of the screen', 600],
+  ['Last login: Sat Nov 28 10:02:11 on ttyp1', 120],
+  ['Welcome to Darwin!', 420],
+  [`%./${FILE}`, 520],
+  ['do_not_open 1.0', 360],
+  ['looking around ...', 420],
+  ['  /Users/you/Desktop            11 items', 160],
+  ['  /Applications                  9 items', 160],
+  ['  /Library/Desktop Pictures      1 item', 420],
+  ['this will do nicely.', 520],
+  ['!', 0],
+  ['copying myself to /Users/you/Desktop ... done', 300],
+  ['copying myself to /Users/you/Desktop ... done', 240],
+  ['copying myself to /Applications/Dock.app ... done', 420],
+  ['copying myself to /Applications/Portfolio.app ... done', 420],
+  ['telling everyone in Group Chat ... done', 560],
+  ['dyld: Dock can’t open library: /usr/lib/libdesktop.dylib (No such file or directory, errno = 2)', 520],
+  ['Bus error', 300],
+  ['Segmentation fault', 420],
+  ['malloc: *** vm_allocate(size=4294967295) failed (error code=3)', 420],
+  ['malloc: *** error: can’t allocate region', 360],
+  ['tcsh: fork: Resource temporarily unavailable', 300],
+  ['tcsh: fork: Resource temporarily unavailable', 300],
+  ['WindowServer: out of windows', 480],
+  ['kernel: do_not_open[412]: too many copies of do_not_open', 420],
+  ['kernel: panic imminen', 0],
 ]
 
-/** The line of the script at which things start to fail. */
-const FAILS_AT = 'Unloading the Dock'
-
-/** The boxes that pile up: [what has failed, the small print, how far across, how far down (each 0 to 1 of the room there is)]. */
-const ALERTS: [string, string, number, number][] = [
-  ['The Dock has unexpectedly quit.', 'It was a row of pictures.', 0.04, 0.13],
-  ['The Finder cannot find itself.', 'It has looked everywhere.', 0.93, 0.08],
-  ['The year 2002 is no longer available.', 'Try a later one.', 0.9, 0.73],
-  ['There is no hard disk.', 'There never was a hard disk.', 0.07, 0.7],
-  ['The desktop is not a desktop.', 'It is a web page, and it has found out.', 0.47, 0.05],
-  ['The Trash is filling up with desktop.', 'Nothing can be done about this.', 0.99, 0.41],
-  ['You opened it.', `The file was called ${FILE}.`, 0, 0.42],
+/** The start-up that scrolls by: [the line, how long before the next]. Short waits are a burst; long ones are the disk. */
+const BOOT: [string, number][] = [
+  ['Welcome to Open Firmware.', 260],
+  [' ok', 200],
+  ['0 > boot -v', 420],
+  ['standard timeslicing quantum is 10000 us', 40],
+  ['vm_page_bootstrap: 123706 free pages', 40],
+  ['mig_table_max_displ = 68', 40],
+  ['ShrugKit Component Version 2.0: root(builder):RELEASE/desktop', 40],
+  ['_cppInit done', 40],
+  ['DeviceTreeSupport done', 40],
+  ['Recording startup extensions.', 240],
+  ['using 1310 buffer headers and 655 cluster IO buffer headers', 40],
+  ['BSD root: disk0s9, major 14, minor 9', 40],
+  ['devfs on /dev', 300],
+  ['/sbin/fsck -y', 160],
+  ['** /dev/rdisk0s9', 80],
+  ['** Root file system', 80],
+  ['** Checking the year.', 420],
+  ['** The year 2002 was found and removed.', 200],
+  ['** Checking Catalog file.', 260],
+  [`** ${FILE}: 1,048,576 copies found and removed.`, 300],
+  ['** Checking volume bitmap.', 160],
+  ['** The volume Shrug HD appears to be OK.', 320],
+  ['Mounting local filesystems', 120],
+  ['Starting virtual memory', 120],
+  ['Configuring network', 160],
+  ['Starting today’s desktop', 420],
 ]
 
-/** The start-up that scrolls by afterwards. */
-const BOOT = ['Shrug BootROM 4.2f1', 'Testing memory ............ it remembers', 'Leaving 2002 .............. done', 'Mounting the present ...... done', 'Finding the Dock .......... found, and round again', 'Putting windows back ...... done', 'Pinstripes ................ none (good)', 'Starting today’s desktop']
+/** What the panel says under its bar while the bar fills. */
+const STEPS = ['Initializing network', 'Starting windows', 'Waking the Dock', 'Starting today’s desktop']
+
+/** How many copies of itself the script leaves on the desk, and where each lands (0 to 1 across and down the desk; the same places each time). */
+const COPIES = Array.from({ length: 46 }, (_, i) => {
+  const part = (n: number) => (((i + 1) * n * 2654435761) >>> 8) % 1000
+  return { x: part(7) / 1000, y: part(13) / 1000 }
+})
 
 const prefersLess = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+const SAYS: Record<Phase, string> = {
+  idle: '',
+  terminal: 'A Terminal window is running the script.',
+  outbreak: 'The script is copying itself over the desk, and windows are opening faster than they could be closed: errors, advertisements, a system error. It is only a picture.',
+  freeze: 'The desktop has stopped responding.',
+  panic: 'Your desktop needs to restart. It will restart by itself in a few seconds.',
+  black: 'Restarting.',
+  boot: 'Restarting.',
+  starting: 'Starting today’s desktop.',
+}
 
 export function EraReboot() {
   const [phase, setPhase] = useState<Phase>('idle')
   const [lines, setLines] = useState<string[]>([])
   const [typing, setTyping] = useState('')
+  const [copies, setCopies] = useState(0)
+  const [pops, setPops] = useState(0)
   const [booted, setBooted] = useState(0)
-  const [alerts, setAlerts] = useState(0)
+  const [step, setStep] = useState(-1)
   /** Picked, as a desk's icon is by one click of a mouse: the next click opens it. */
   const [picked, setPicked] = useState(false)
   const press = useRef({ pointer: 'mouse', again: false })
-  const way = useRef<HTMLButtonElement>(null)
   const timers = useRef<number[]>([])
-  const falling = useRef<Animation[]>([])
   const layer = useRef<HTMLDivElement>(null)
+  const way = useRef<HTMLButtonElement>(null)
+  const ball = useRef<HTMLSpanElement>(null)
+  const pointer = useRef({ x: -100, y: -100 })
   /** How fast it goes: as written, or four times as fast where the address holds the desk still (the checks). */
   const pace = isOn('still') ? 0.25 : 1
   const later = (ms: number, then: () => void) => timers.current.push(window.setTimeout(then, ms * pace))
@@ -103,11 +160,9 @@ export function EraReboot() {
     window.location.reload()
   }
 
-  /** Left part-way: whatever was falling is put back where it was, and the desk is today's, with no restart. */
+  /** Left part-way: the desk is today's, with no restart. */
   const skip = () => {
     clear()
-    falling.current.forEach((a) => a.cancel())
-    falling.current = []
     setPhase('idle')
     today()
   }
@@ -116,62 +171,74 @@ export function EraReboot() {
     if (phase !== 'idle') return
     setLines([])
     setTyping('')
+    setCopies(0)
+    setPops(0)
     setBooted(0)
-    setAlerts(0)
+    setStep(-1)
     setPicked(false)
     setPhase('terminal')
+    // (the advertisements' pictures are asked for now, to be there when their windows open)
+    AD_PICTURES.forEach((src) => (new Image().src = src))
     let at = 300
+    let out = 0
     SCRIPT.forEach(([text, wait]) => {
-      if (text.startsWith('%')) {
+      if (text === '!') {
+        out = at
+        later(at, () => setPhase('outbreak'))
+      } else if (text.startsWith('%')) {
         const said = text.slice(1)
         ;[...said].forEach((_, i) => later(at + i * 45, () => setTyping(said.slice(0, i + 1))))
         at += said.length * 45 + 200
         later(at, () => (setTyping(''), setLines((was) => [...was, `[shrug:~] you% ${said}`])))
       } else {
         later(at, () => setLines((was) => [...was, text]))
-        // (from here on the boxes arrive, a quarter of a second apart, while the Terminal goes on counting down)
-        if (text.startsWith(FAILS_AT)) ALERTS.forEach((_, i) => later(at + 260 + i * 250, () => setAlerts(i + 1)))
       }
       at += wait
     })
-    later(at, () => setPhase('hole'))
-    const fall = prefersLess() ? 900 : 2600
-    later(at + fall, () => setPhase('panic'))
-    later(at + fall + 3600, () => setPhase('boot'))
-    BOOT.forEach((_, i) => later(at + fall + 3600 + 300 + i * 260, () => setBooted(i + 1)))
-    later(at + fall + 3600 + 300 + BOOT.length * 260 + 900, restart)
+    // The outbreak: a copy of the file every seventh of a second, and the windows at their own quickening pace
+    COPIES.forEach((_, i) => later(out + 250 + i * 140, () => setCopies(i + 1)))
+    let opens = out + 500
+    OUTBREAK.forEach((_, i) => {
+      later(opens, () => setPops(i + 1))
+      opens += gapAfter(i)
+    })
+    const frozen = Math.max(at, opens) + 450
+    later(frozen, () => setPhase('freeze'))
+    later(frozen + 1700, () => setPhase('panic'))
+    later(frozen + 1700 + 3800, () => setPhase('black'))
+    let boot = frozen + 1700 + 3800 + 800
+    later(boot, () => setPhase('boot'))
+    boot += 250
+    BOOT.forEach(([, wait], i) => {
+      later(boot, () => setBooted(i + 1))
+      boot += wait
+    })
+    later(boot, () => setPhase('starting'))
+    STEPS.forEach((_, i) => later(boot + 350 + i * 560, () => setStep(i)))
+    later(boot + 350 + STEPS.length * 560 + 350, restart)
   }
 
-  // The desk falls into the hole: each thing on it is drawn to the middle of the screen, turning and
-  // shrinking, the nearest first. (Not for someone who has asked for less motion: the desk only goes dark.)
+  // While it is ill the desk says so to its stylesheet: the Dock's icons bounce, the pointer is put away for
+  // the wheel, and at the freeze whatever was moving stops where it is
   useEffect(() => {
-    if (phase !== 'hole' || prefersLess()) return
-    const os = layer.current?.closest('.os')
+    const os = layer.current?.closest<HTMLElement>('.os')
     if (!os) return
-    const cx = window.innerWidth / 2
-    const cy = window.innerHeight / 2
-    const things = [...os.querySelectorAll<HTMLElement>('.wf[data-open], .desk__cell, .desk-note, .notify__card, .sf, .aw, .era-file, .dock__item, .dock__shelf, .menubar, .era-term, .era-alert')]
-    const far = Math.hypot(cx, cy)
-    falling.current = things.map((el, i) => {
-      const r = el.getBoundingClientRect()
-      const dx = cx - (r.left + r.width / 2)
-      const dy = cy - (r.top + r.height / 2)
-      const near = Math.hypot(dx, dy) / far
-      return el.animate(
-        [
-          { transform: 'translate(0, 0) rotate(0) scale(1)', opacity: 1 },
-          { transform: `translate(${dx * 0.55}px, ${dy * 0.55}px) rotate(${i % 2 ? 140 : -140}deg) scale(0.55)`, opacity: 1, offset: 0.6 },
-          { transform: `translate(${dx}px, ${dy}px) rotate(${i % 2 ? 540 : -540}deg) scale(0)`, opacity: 0 },
-        ],
-        { duration: 1500 * pace, delay: (180 + near * 800) * pace, easing: 'cubic-bezier(0.55, 0, 0.9, 0.35)', fill: 'forwards' },
-      )
-    })
+    if (phase === 'outbreak' || phase === 'freeze' || phase === 'panic') os.dataset.sick = phase
+    else delete os.dataset.sick
     return () => {
-      falling.current.forEach((a) => a.cancel())
-      falling.current = []
+      delete os.dataset.sick
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase])
+
+  // The wheel goes where the pointer is (it is remembered from the start, to have the wheel begin there)
+  useEffect(() => {
+    const move = (e: PointerEvent) => {
+      pointer.current = { x: e.clientX, y: e.clientY }
+      if (ball.current) ball.current.style.transform = `translate(${e.clientX}px, ${e.clientY}px)`
+    }
+    window.addEventListener('pointermove', move, { passive: true })
+    return () => window.removeEventListener('pointermove', move)
+  }, [])
 
   // Escape leaves it, whatever it is doing
   useEffect(() => {
@@ -199,16 +266,8 @@ export function EraReboot() {
     [],
   )
 
-  const says =
-    phase === 'terminal'
-      ? 'A Terminal window is running a script, and boxes saying what has failed are piling up. It is only a picture.'
-      : phase === 'hole'
-        ? 'The desktop is falling into a black hole. It is only a picture.'
-        : phase === 'panic'
-          ? 'This desktop needs to restart. It was a website the whole time.'
-          : phase === 'boot'
-            ? 'Restarting, as today’s desktop.'
-            : ''
+  const ill = phase === 'outbreak' || phase === 'freeze' || phase === 'panic'
+  const dark = phase === 'black' || phase === 'boot' || phase === 'starting'
 
   return (
     <div ref={layer} className="era-reboot" data-phase={phase}>
@@ -230,73 +289,89 @@ export function EraReboot() {
           if (pointer !== 'mouse' || e.detail === 0 || again) run()
         }}
       >
-        <span className="era-file__icon" aria-hidden>
-          <span className="era-file__prompt">&gt;_</span>
-        </span>
-        <span className="era-file__name">{FILE}</span>
+        <ScriptIcon />
       </button>
-      {/* (what it does is drawn over the whole screen, the menu bar and the Dock too: on the desk itself, not among its windows) */}
+      {/* (the copies it makes of itself lie on the desk, under whatever windows are open) */}
+      {ill &&
+        COPIES.slice(0, copies).map((spot, i) => (
+          <span key={i} className="era-file era-file--copy" aria-hidden style={{ '--x': spot.x, '--y': spot.y } as CSSProperties}>
+            <ScriptIcon name={`do_not_open copy${i ? ` ${i + 1}` : ''}.command`} />
+          </span>
+        ))}
+      {/* (the rest is drawn over the whole screen, the menu bar and the Dock too: on the desk itself, not among its windows) */}
       {phase !== 'idle' &&
         createPortal(
-          <div className="era-show" data-phase={phase}>
+          <div className="era-show" data-phase={phase} data-less={prefersLess() || undefined}>
             <p className="sr-only" role="status" aria-live="polite">
-              {says}
+              {SAYS[phase]}
             </p>
-            {(phase === 'terminal' || phase === 'hole') && (
-              <div className="era-term" aria-hidden>
-                <div className="era-term__bar">
-                  <span className="era-term__lights">
-                    <i />
-                    <i />
-                    <i />
-                  </span>
-                  <span className="era-term__title">Terminal — tcsh (ttyp1)</span>
+            {!dark && (
+              <div className="era-pops" aria-hidden>
+                <div className="era-pop era-pop--term">
+                  <div className="era-pop__bar">
+                    <span className="era-lights">
+                      <i />
+                      <i />
+                      <i />
+                    </span>
+                    <span className="era-pop__title">Terminal — tcsh (ttyp1)</span>
+                  </div>
+                  <div className="era-term">
+                    <pre>
+                      {lines.join('\n')}
+                      {lines.length ? '\n' : ''}
+                      {phase === 'terminal' && typing ? `[shrug:~] you% ${typing}` : ''}
+                      {phase === 'terminal' && <span className="era-term__cursor" />}
+                    </pre>
+                  </div>
                 </div>
-                <pre className="era-term__body">
-                  {lines.join('\n')}
-                  {lines.length ? '\n' : ''}
-                  {phase === 'terminal' && (
-                    <>
-                      {typing ? `[shrug:~] you% ${typing}` : ''}
-                      <span className="era-term__cursor" />
-                    </>
-                  )}
-                </pre>
+                {OUTBREAK.slice(0, pops).map((pop, i) => (
+                  <Popup key={i} pop={pop} copies={copies} />
+                ))}
               </div>
             )}
-            {(phase === 'terminal' || phase === 'hole') &&
-              ALERTS.slice(0, alerts).map(([what, small, x, y], i) => (
-                <div key={i} className="era-alert" aria-hidden style={{ '--x': x, '--y': y } as CSSProperties}>
-                  <div className="era-alert__bar">
-                    <span className="era-term__lights">
-                      <i />
-                      <i />
-                      <i />
-                    </span>
-                  </div>
-                  <div className="era-alert__body">
-                    <span className="era-alert__sign">!</span>
-                    <p className="era-alert__what">{what}</p>
-                    <p className="era-alert__small">{small}</p>
-                    <span className="era-alert__ok">OK</span>
-                  </div>
+            {(phase === 'freeze' || phase === 'panic') && (
+              <div className="era-garbage" aria-hidden>
+                <i />
+                <i />
+                <i />
+                <i />
+              </div>
+            )}
+            {ill && <span ref={ball} className="era-ball" aria-hidden style={{ transform: `translate(${pointer.current.x}px, ${pointer.current.y}px)` }} />}
+            {phase === 'panic' && (
+              <div className="era-curtain" aria-hidden>
+                <div className="era-panic">
+                  <span className="era-panic__mark">
+                    <i />
+                  </span>
+                  <p lang="en">Your desktop needs to restart. It will restart by itself in a few seconds.</p>
+                  <p lang="fr">Votre bureau doit redémarrer. Il va redémarrer tout seul dans quelques secondes.</p>
+                  <p lang="de">Ihr Schreibtisch muss neu gestartet werden. Er startet in wenigen Sekunden von selbst neu.</p>
+                  <p lang="ja">デスクトップを再起動する必要があります。数秒後に自動的に再起動します。</p>
                 </div>
-              ))}
-            {phase === 'hole' && <div className="era-hole" aria-hidden />}
-            {(phase === 'panic' || phase === 'boot') && (
-              <div className="era-dark" aria-hidden>
-                {phase === 'panic' ? (
-                  <div className="era-panic">
-                    <span className="era-panic__mark">
-                      <i />
-                    </span>
-                    <p lang="en">This desktop needs to restart. It was a website the whole time.</p>
-                    <p lang="fr">Ce bureau doit redémarrer. C’était un site web depuis le début.</p>
-                    <p lang="de">Dieser Schreibtisch muss neu starten. Er war die ganze Zeit eine Website.</p>
-                    <p lang="ja">このデスクトップは再起動が必要です。最初からずっとウェブサイトでした。</p>
+              </div>
+            )}
+            {dark && (
+              <div className="era-dark" data-phase={phase} aria-hidden>
+                {phase === 'boot' && (
+                  <div className="era-boot">
+                    <pre>
+                      {BOOT.slice(0, booted)
+                        .map(([line]) => line)
+                        .join('\n')}
+                    </pre>
                   </div>
-                ) : (
-                  <pre className="era-boot">{BOOT.slice(0, booted).join('\n')}</pre>
+                )}
+                {phase === 'starting' && (
+                  <div className="era-starting">
+                    <p className="era-starting__mark">¯\_(ツ)_/¯</p>
+                    <p className="era-starting__name">Shrug.VIP</p>
+                    <p className="era-starting__bar">
+                      <i style={{ width: `${Math.round(((step + 1) / STEPS.length) * 100)}%` }} />
+                    </p>
+                    <p className="era-starting__says">{STEPS[Math.max(0, step)]}</p>
+                  </div>
                 )}
               </div>
             )}

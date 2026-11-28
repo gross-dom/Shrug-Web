@@ -1,0 +1,1342 @@
+/* ================= The script that should not be opened (os/EraReboot.tsx, os/EraPops.tsx) =================
+   A file on the desk of 2002, under the widgets, that looks like something for the Terminal; and what a machine
+   of that year did when such a file was opened, as nearly as a page can show it. Everything here is drawn in
+   CSS, after the same two sources as the rest of the year (Apple's Aqua guidelines of June 2002 for measures,
+   512 Pixels' screenshots of Mac OS X 10.2 for the rest): the alert on stripes with its red sign and one blue
+   button, the Copy window, Force Quit Applications, the browser's windows, and the grey box of the system
+   before. The advertisements are the web of the time: loud, and nobody's but ours.
+
+   Nothing in it flashes. Two small words blink once a second; nothing else changes faster than a window
+   opening. Someone who has asked for less motion is shown the same windows with nothing in them moving. */
+
+.era-reboot {
+  display: contents;
+}
+
+/* ---- The file, and the copies it makes of itself */
+
+.era-file {
+  position: absolute;
+  top: min(408px, calc(100% - 250px));
+  left: 54px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 108px;
+  padding: 4px 2px;
+  border-radius: 8px;
+  pointer-events: auto;
+}
+
+.era-file--copy {
+  top: calc((100% - 190px) * var(--y, 0.5));
+  left: calc((100% - 108px) * var(--x, 0.5));
+  pointer-events: none;
+  animation: era-pop-in 0.12s ease-out both;
+}
+
+.era-file__icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 56px;
+  border-radius: 3px 14px 3px 3px;
+  background: linear-gradient(to bottom, #ffffff, #e9e9e9);
+  box-shadow:
+    inset 0 0 0 1px #8a8a8a,
+    0 2px 5px rgba(0, 0, 0, 0.45);
+}
+
+/* (the turned-down corner a document's picture had) */
+.era-file__icon::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 14px;
+  height: 14px;
+  border-radius: 0 0 0 3px;
+  background: linear-gradient(225deg, rgba(255, 255, 255, 0) 0 50%, #cfcfcf 50% 100%);
+  box-shadow: -1px 1px 0 #8a8a8a;
+}
+
+.era-file__prompt {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 24px;
+  margin-top: 8px;
+  border-radius: 3px;
+  background: #101010;
+  color: #f2f2f2;
+  font-family: Monaco, Menlo, 'DejaVu Sans Mono', monospace;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.era-file__name {
+  max-width: 100%;
+  padding: 0 5px;
+  border-radius: 9px;
+  color: #fff;
+  font-family: var(--era-font);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 15px;
+  overflow-wrap: anywhere;
+  text-align: center;
+  text-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.95),
+    0 0 3px rgba(0, 0, 0, 0.75);
+}
+
+.era-file:focus-visible .era-file__name,
+.era-file[data-picked] .era-file__name {
+  background: rgba(20, 30, 60, 0.62);
+}
+
+/* (picked, as the desk's own icons are in this year: darkened, its name on a dark pill) */
+.era-file[data-picked] .era-file__icon {
+  filter: brightness(0.62);
+}
+
+.era-file:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+/* ---- What it does, over the whole screen */
+
+.era-show {
+  position: absolute;
+  inset: 0;
+  z-index: 5000;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.era-pops {
+  position: absolute;
+  inset: 0;
+}
+
+/* ---- A window of the time: where it opens, its bar, its lights */
+
+.era-pop {
+  position: absolute;
+  top: calc(22px + (100% - 22px - var(--h, 160px)) * var(--y, 0.5) + var(--dy, 0px));
+  left: calc((100% - var(--w, 400px)) * var(--x, 0.5) + var(--dx, 0px));
+  width: var(--w, 400px);
+  overflow: hidden;
+  border-radius: 6px 6px 0 0;
+  background: repeating-linear-gradient(to bottom, #ffffff 0, #fdfdfd 1.5px, #efefef 2.5px, #f1f1f1 4px);
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.3),
+    0 14px 34px rgba(0, 0, 0, 0.5);
+  color: #000;
+  font-family: var(--era-font, 'Lucida Grande', sans-serif);
+  font-size: 13px;
+  line-height: 16px;
+  animation: era-pop-in 0.12s ease-out both;
+}
+
+.era-pop p {
+  margin: 0;
+}
+
+@keyframes era-pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+}
+
+.era-pop__bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 22px;
+  border-bottom: 1px solid #a8a8a8;
+  background: repeating-linear-gradient(to bottom, #ffffff 0, #fdfdfd 1.5px, #efefef 2.5px, #f1f1f1 4px);
+}
+
+.era-pop__title {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  max-width: calc(100% - 136px);
+  overflow: hidden;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* (the sign a browser put before a page's name) */
+.era-pop__at {
+  display: grid;
+  place-items: center;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px #777;
+  color: #555;
+  font-size: 9px;
+  line-height: 1;
+}
+
+.era-lights {
+  position: absolute;
+  top: 4px;
+  left: 8px;
+  display: flex;
+  gap: 7px;
+}
+
+.era-lights i {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: linear-gradient(to bottom, #d4402f, #ee6a5a);
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 0, 0, 0.32),
+    inset 0 5px 3px -2px rgba(255, 255, 255, 0.85);
+}
+
+.era-lights i:nth-child(2) {
+  background: linear-gradient(to bottom, #d79a1c, #f6cf4e);
+}
+
+.era-lights i:nth-child(3) {
+  background: linear-gradient(to bottom, #4a9a2a, #8fd858);
+}
+
+/* (only the window in front has its lights lit and its name in black) */
+.era-pops > .era-pop:not(:last-child) .era-lights i {
+  background: linear-gradient(to bottom, #dcdcdc, #f6f6f6);
+}
+
+.era-pops > .era-pop:not(:last-child) .era-pop__title {
+  color: #7a7a7a;
+}
+
+/* ---- The two gel buttons: clear, and the blue one that is the answer */
+
+.era-gel {
+  display: inline-block;
+  min-width: 70px;
+  height: 20px;
+  padding: 0 14px;
+  border-radius: 10px;
+  background: linear-gradient(to bottom, #fefefe 0, #ececec 45%, #dcdcdc 55%, #f8f8f8 100%);
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 0, 0, 0.42),
+    0 1px 2px rgba(0, 0, 0, 0.3);
+  font-size: 13px;
+  line-height: 20px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.era-gel--blue {
+  background: linear-gradient(to bottom, #9dcbf8 0, #5e9fea 45%, #3f86e0 55%, #b4dcfd 100%);
+  box-shadow:
+    inset 0 0 0 1px rgba(18, 48, 120, 0.62),
+    0 1px 2px rgba(0, 0, 0, 0.3);
+}
+
+.era-gel--small {
+  min-width: 56px;
+  height: 17px;
+  border-radius: 9px;
+  font-size: 11px;
+  line-height: 17px;
+}
+
+/* ---- The Terminal: a white window, black words in Monaco; what it has said runs up out of it */
+
+.era-pop--term {
+  --w: min(560px, 100% - 40px);
+  --h: 330px;
+  --x: 0.5;
+  --y: 0.42;
+  height: 330px;
+  background: #fff;
+}
+
+.era-term {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  height: calc(100% - 23px);
+  overflow: hidden;
+}
+
+.era-term pre {
+  flex: none;
+  box-sizing: border-box;
+  min-height: 100%;
+  margin: 0;
+  padding: 6px 8px;
+  color: #000;
+  font-family: Monaco, Menlo, 'DejaVu Sans Mono', monospace;
+  font-size: 11.5px;
+  line-height: 15px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.era-term__cursor {
+  display: inline-block;
+  width: 7px;
+  height: 13px;
+  margin-left: 1px;
+  vertical-align: -2px;
+  background: #6f6f6f;
+}
+
+/* ---- The system's box: a bar with nothing in it, a sign, what has happened in bold, one blue button */
+
+.era-pop--alert {
+  --w: 430px;
+  --h: 150px;
+}
+
+.era-alert {
+  display: grid;
+  grid-template-columns: 64px 1fr;
+  column-gap: 20px;
+  padding: 18px 22px 16px 24px;
+}
+
+.era-alert__sign {
+  position: relative;
+  grid-row: 1 / span 3;
+  align-self: start;
+  width: 64px;
+  height: 64px;
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.4));
+}
+
+.era-sign {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 46px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* (red, eight-sided, a white stroke in it) */
+.era-sign--stop {
+  background: radial-gradient(circle at 35% 22%, #ff7a68, #e3200f 52%, #b00c04);
+  clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%);
+  color: #fff;
+}
+
+/* (yellow, three-cornered, a black stroke in it) */
+.era-sign--caution {
+  align-items: end;
+  padding-bottom: 2px;
+  box-sizing: border-box;
+  background: linear-gradient(to bottom, #ffe873, #f2b705);
+  clip-path: polygon(50% 4%, 100% 96%, 0 96%);
+  color: #000;
+  font-size: 38px;
+}
+
+/* (the application it is about, small, on the sign's corner) */
+.era-alert__app {
+  position: absolute;
+  right: -8px;
+  bottom: -6px;
+  width: 32px;
+  height: 32px;
+}
+
+.era-alert__what {
+  font-weight: 700;
+}
+
+.era-alert__small {
+  margin-top: 8px !important;
+  font-size: 11px;
+  line-height: 14px;
+}
+
+.era-alert .era-gel {
+  justify-self: end;
+  margin-top: 14px;
+}
+
+/* ---- Copy: a bar that turns and never fills */
+
+.era-pop--copy {
+  --w: 402px;
+  --h: 142px;
+}
+
+.era-copy {
+  padding: 9px 14px 12px;
+  font-size: 11px;
+  line-height: 16px;
+}
+
+.era-copy__what {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.era-copy__what i {
+  border: 5px solid transparent;
+  border-top: 8px solid #4a4a4a;
+  border-bottom: 0;
+}
+
+.era-copy__bar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 8px 0 9px 16px !important;
+}
+
+.era-copy__bar ~ p {
+  margin-left: 16px;
+}
+
+.era-pole {
+  flex: 1;
+  height: 12px;
+  border-radius: 6px;
+  background:
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0) 50%, rgba(255, 255, 255, 0.35)),
+    repeating-linear-gradient(-45deg, #2f6fd6 0 9px, #a9cff9 9px 18px);
+  background-size:
+    auto,
+    25.456px 100%;
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 0, 0, 0.4),
+    inset 0 2px 3px rgba(0, 0, 0, 0.22);
+  animation: era-pole 0.6s linear infinite;
+}
+
+@keyframes era-pole {
+  to {
+    background-position:
+      0 0,
+      25.456px 0;
+  }
+}
+
+/* ---- Force Quit Applications: a list, and nothing in it answering */
+
+.era-pop--force {
+  --w: 360px;
+  --h: 296px;
+}
+
+.era-force {
+  padding: 12px 20px 14px;
+  line-height: 17px;
+}
+
+.era-force ul {
+  height: 142px;
+  margin: 10px 0 12px;
+  padding: 0;
+  background: #fff;
+  box-shadow:
+    inset 0 0 0 1px #9a9a9a,
+    inset 0 2px 2px rgba(0, 0, 0, 0.12);
+  list-style: none;
+}
+
+.era-force li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 20px;
+  padding: 0 6px;
+  white-space: nowrap;
+}
+
+.era-force li:first-child {
+  margin-top: 1px;
+}
+
+.era-force li[data-picked] {
+  background: #3b75d2;
+  color: #fff;
+}
+
+.era-force em {
+  color: #cf1b0f;
+  font-style: normal;
+}
+
+.era-force li[data-picked] em {
+  color: #ffd8d2;
+}
+
+.era-force__icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+.era-force__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.era-force__foot .era-gel {
+  flex: none;
+}
+
+.era-force__foot small {
+  font-size: 11px;
+  line-height: 13px;
+}
+
+/* ---- The box of the system before: grey, square, a bomb, heavy letters */
+
+.era-pop--bomb {
+  --w: 340px;
+  --h: 150px;
+  border-radius: 0;
+  background: #dedede;
+  box-shadow:
+    0 0 0 1px #000,
+    inset 1px 1px 0 #fff,
+    inset -1px -1px 0 #7b7b7b,
+    0 0 0 4px #dedede,
+    0 0 0 5px #000,
+    4px 6px 0 5px rgba(0, 0, 0, 0.45);
+}
+
+.era-bomb {
+  display: grid;
+  grid-template-columns: 46px 1fr;
+  column-gap: 16px;
+  row-gap: 6px;
+  padding: 16px 18px 14px;
+  font-family: Charcoal, Chicago, Geneva, 'Lucida Grande', Verdana, sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 15px;
+}
+
+.era-bomb__picture {
+  grid-row: 1 / span 2;
+  width: 46px;
+  height: 46px;
+}
+
+.era-bomb__small {
+  font-weight: 400;
+}
+
+.era-platinum {
+  grid-column: 2;
+  justify-self: end;
+  min-width: 66px;
+  height: 20px;
+  border-radius: 4px;
+  background: linear-gradient(to bottom, #f6f6f6, #cdcdcd);
+  box-shadow:
+    0 0 0 1px #000,
+    inset 1px 1px 0 #fff,
+    inset -1px -1px 0 #9a9a9a;
+  line-height: 20px;
+  text-align: center;
+}
+
+/* ---- A Terminal in green on black, that says who did it */
+
+.era-pop--hack {
+  --w: 300px;
+  --h: 300px;
+}
+
+.era-hack {
+  margin: 0;
+  padding: 8px 10px 12px;
+  background: #000;
+  color: #3ee63e;
+  font-family: Monaco, Menlo, 'DejaVu Sans Mono', monospace;
+  font-size: 11px;
+  line-height: 13px;
+  white-space: pre;
+}
+
+/* ---- A yellow note */
+
+.era-pop--sticky {
+  --w: 178px;
+  --h: 140px;
+  border-radius: 0;
+  background: #fdf48c;
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.22),
+    0 6px 14px rgba(0, 0, 0, 0.35);
+}
+
+.era-sticky {
+  padding: 8px 10px 14px;
+  border-top: 11px solid #efe069;
+  font-family: 'Marker Felt', 'Chalkboard SE', 'Comic Sans MS', 'Comic Neue', cursive;
+  font-size: 15px;
+  line-height: 21px;
+}
+
+/* ---- Terminals that only print */
+
+.era-pop--spew {
+  --w: 372px;
+  --h: 190px;
+  background: #fff;
+}
+
+.era-spew {
+  height: 166px;
+  overflow: hidden;
+}
+
+.era-spew pre {
+  margin: 0;
+  padding: 4px 8px;
+  font-family: Monaco, Menlo, 'DejaVu Sans Mono', monospace;
+  font-size: 10.5px;
+  line-height: 13px;
+  animation: era-spew 3.4s steps(44) infinite;
+}
+
+@keyframes era-spew {
+  to {
+    transform: translateY(-68%);
+  }
+}
+
+/* ---- The browser's windows: a bar, a page, the line at the foot that says where it is from */
+
+.era-pop--web {
+  background: #fff;
+}
+
+.era-web {
+  overflow: hidden;
+}
+
+.era-web__foot {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 16px;
+  padding: 0 6px;
+  border-top: 1px solid #a8a8a8;
+  background: repeating-linear-gradient(to bottom, #ffffff 0, #fdfdfd 1.5px, #efefef 2.5px, #f1f1f1 4px);
+  color: #333;
+  font-size: 10px;
+  line-height: 16px;
+}
+
+.era-web__foot i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #a8d4ff, #1d5fb8);
+}
+
+/* ---- The advertisements: the web of the time, each as loud as it can be in its own way */
+
+.era-ad {
+  overflow: hidden;
+  text-align: center;
+}
+
+.era-ad__link {
+  color: #0000ee;
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+.era-ad__tiny {
+  font-size: 9px;
+  line-height: 12px;
+}
+
+/* (two small words that blink, once a second) */
+.era-blink {
+  animation: era-blink 1s steps(1) infinite;
+}
+
+@keyframes era-blink {
+  50% {
+    visibility: hidden;
+  }
+}
+
+/* (the grey button of another system, which the advertisements borrowed to look like a part of the machine) */
+.era-bevel {
+  display: inline-block;
+  min-width: 62px;
+  padding: 3px 10px;
+  background: #c0c0c0;
+  box-shadow:
+    inset 1px 1px 0 #fff,
+    inset -1px -1px 0 #404040,
+    inset 2px 2px 0 #dfdfdf,
+    inset -2px -2px 0 #808080;
+  color: #000;
+  font-family: 'MS Sans Serif', Tahoma, Geneva, Arial, sans-serif;
+  font-size: 11px;
+  line-height: 14px;
+  text-align: center;
+}
+
+/* A prize */
+.era-pop--winner {
+  --w: 300px;
+  --h: 232px;
+}
+
+.era-ad--winner {
+  padding: 8px 10px 10px;
+  border: 5px ridge #ff0000;
+  background: #ffff00;
+  color: #d60000;
+  font-family: 'Comic Sans MS', 'Chalkboard SE', 'Comic Neue', cursive;
+  font-size: 14px;
+  line-height: 18px;
+}
+
+.era-ad--winner .era-ad__stars {
+  color: #0000ee;
+  font-size: 17px;
+  letter-spacing: 4px;
+}
+
+.era-ad--winner .era-ad__big {
+  margin: 4px 0 6px;
+  color: #ff0000;
+  font-family: Impact, Haettenschweiler, 'Arial Narrow Bold', 'Arial Black', sans-serif;
+  font-size: 22px;
+  letter-spacing: -0.3px;
+  line-height: 28px;
+  text-shadow: 2px 2px 0 #000;
+  white-space: nowrap;
+}
+
+.era-ad--winner .era-ad__link {
+  margin-top: 8px;
+  font-size: 18px;
+  line-height: 24px;
+}
+
+.era-ad--winner .era-ad__tiny {
+  color: #333;
+}
+
+/* A question, with a picture */
+.era-pop--chair {
+  --w: 286px;
+  --h: 322px;
+}
+
+.era-ad--chair {
+  padding-top: 10px;
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+.era-ad--chair .era-ad__big {
+  color: #cc0000;
+  font-family: 'Arial Black', Arial, sans-serif;
+  font-size: 19px;
+  font-weight: 900;
+  line-height: 22px;
+}
+
+.era-ad--chair img {
+  display: block;
+  width: 180px;
+  height: 180px;
+  margin: 2px auto 4px;
+  object-fit: contain;
+}
+
+.era-ad__keys {
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+  margin-bottom: 9px !important;
+}
+
+/* (a line of words that runs along its foot) */
+.era-ad__run {
+  overflow: hidden;
+  background: #000;
+  color: #00ff00;
+  font-family: 'Courier New', Courier, monospace;
+  font-size: 11px;
+  line-height: 17px;
+  white-space: nowrap;
+}
+
+.era-ad__run span {
+  display: inline-block;
+  animation: era-run 9s linear infinite;
+}
+
+@keyframes era-run {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+/* More memory */
+.era-pop--ram {
+  --w: 280px;
+  --h: 222px;
+}
+
+.era-ad--ram {
+  padding: 12px 12px 14px;
+  background: linear-gradient(to bottom, #000080, #1084d0);
+  color: #fff;
+  font-family: Verdana, Geneva, sans-serif;
+  font-size: 11px;
+  line-height: 17px;
+}
+
+.era-ad--ram .era-ad__big {
+  margin-bottom: 4px;
+  color: #ffff00;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 28px;
+}
+
+.era-ad__meter {
+  height: 14px;
+  margin: 8px 22px !important;
+  padding: 2px;
+  background: #000;
+  box-shadow: 0 0 0 1px #c0c0c0;
+}
+
+.era-ad__meter i {
+  display: block;
+  height: 100%;
+  background: repeating-linear-gradient(90deg, #ff2a1a 0 9px, #000 9px 11px);
+}
+
+.era-ad__go {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 3px 18px;
+  border: 2px outset #7dff7d;
+  background: #00cc00;
+  color: #000;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+/* A message box of another system, in a window of this one */
+.era-pop--message {
+  --w: 330px;
+  --h: 186px;
+}
+
+.era-ad--message {
+  padding: 22px 26px;
+  background: #008080;
+}
+
+.era-win {
+  padding: 3px;
+  background: #c0c0c0;
+  box-shadow:
+    inset 1px 1px 0 #dfdfdf,
+    inset -1px -1px 0 #000,
+    inset 2px 2px 0 #fff,
+    inset -2px -2px 0 #808080;
+  color: #000;
+  font-family: 'MS Sans Serif', Tahoma, Geneva, Arial, sans-serif;
+  font-size: 11px;
+  line-height: 14px;
+  text-align: left;
+}
+
+.era-win__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 18px;
+  padding: 0 2px 0 5px;
+  background: linear-gradient(90deg, #000080, #1084d0);
+  color: #fff;
+  font-weight: 700;
+}
+
+.era-win__bar i {
+  width: 15px;
+  height: 13px;
+  background: #c0c0c0;
+  box-shadow:
+    inset 1px 1px 0 #fff,
+    inset -1px -1px 0 #404040;
+  color: #000;
+  font-size: 12px;
+  font-style: normal;
+  line-height: 12px;
+  text-align: center;
+}
+
+.era-win__body {
+  display: grid;
+  grid-template-columns: 34px 1fr;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 12px 10px;
+}
+
+.era-win__sign {
+  display: grid;
+  place-items: end center;
+  width: 32px;
+  height: 28px;
+  background: #ffd400;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.era-win__body .era-bevel {
+  grid-column: 1 / -1;
+  justify-self: center;
+}
+
+/* A game */
+.era-pop--punch {
+  --w: 300px;
+  --h: 214px;
+}
+
+.era-ad--punch {
+  padding: 12px 0 10px;
+  background:
+    radial-gradient(circle, rgba(255, 255, 255, 0.16) 1.5px, transparent 2px) 0 0 / 14px 14px,
+    #008c1a;
+  color: #fff;
+  font-family: Impact, Haettenschweiler, 'Arial Black', sans-serif;
+}
+
+.era-ad--punch .era-ad__big {
+  font-size: 27px;
+  line-height: 30px;
+  text-shadow: 2px 2px 0 #000;
+}
+
+.era-ad__target {
+  margin: 12px 0 !important;
+  white-space: nowrap;
+}
+
+.era-ad__target span {
+  display: inline-block;
+  padding: 6px 12px;
+  border-radius: 40px;
+  background: #fff;
+  color: #000;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 21px;
+  line-height: 24px;
+  animation: era-dodge 1.1s ease-in-out infinite alternate;
+}
+
+@keyframes era-dodge {
+  from {
+    transform: translateX(-64px);
+  }
+
+  to {
+    transform: translateX(64px);
+  }
+}
+
+.era-ad--punch .era-ad__win {
+  color: #ffff00;
+}
+
+/* Free wallpapers */
+.era-pop--wallpapers {
+  --w: 308px;
+  --h: 276px;
+}
+
+.era-ad--walls {
+  padding: 9px 10px 10px;
+  background:
+    radial-gradient(circle, #fff 0.7px, transparent 1.2px) 3px 5px / 37px 29px,
+    radial-gradient(circle, #9cf 0.6px, transparent 1.1px) 17px 13px / 53px 41px,
+    #000;
+  color: #00ffff;
+  font-family: 'Comic Sans MS', 'Chalkboard SE', 'Comic Neue', cursive;
+}
+
+.era-ad--walls .era-ad__big {
+  color: #ff5cff;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 20px;
+}
+
+.era-ad--walls .era-ad__big span {
+  color: #ffff00;
+}
+
+.era-ad__tiles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin: 8px 0 !important;
+}
+
+.era-ad__tiles img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  border: 2px ridge #00ffff;
+  box-sizing: border-box;
+  object-fit: cover;
+}
+
+.era-ad--walls .era-ad__link {
+  color: #00ffff;
+  font-size: 14px;
+}
+
+/* ---- The desk while it is ill: the Dock's icons ask for attention, and the pointer is the wheel */
+
+.os[data-sick='outbreak'] .dock__item {
+  animation: era-bounce 0.52s cubic-bezier(0.3, 0, 0.5, 1) infinite alternate;
+}
+
+.os[data-sick='outbreak'] .dock__item:nth-child(3n) {
+  animation-delay: -0.19s;
+}
+
+.os[data-sick='outbreak'] .dock__item:nth-child(3n + 1) {
+  animation-delay: -0.37s;
+}
+
+@keyframes era-bounce {
+  from {
+    transform: translateY(0);
+  }
+
+  to {
+    transform: translateY(-26px);
+  }
+}
+
+.era-ball {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 4;
+  width: 22px;
+  height: 22px;
+  margin: -11px 0 0 -11px;
+}
+
+/* (a wheel of every colour, turning: what the pointer became while a machine of the time was busy) */
+.era-ball::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 36% 30%, rgba(255, 255, 255, 0.8), rgba(255, 255, 255, 0) 52%),
+    conic-gradient(from 0deg, #ff3b30, #ff9500, #ffd60a, #34c759, #5ac8fa, #0a6cff, #af52de, #ff2d78, #ff3b30);
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 0, 0, 0.28),
+    0 1px 3px rgba(0, 0, 0, 0.55);
+  animation: era-turn 0.7s linear infinite;
+}
+
+@keyframes era-turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@media (hover: hover) {
+  .os[data-sick],
+  .os[data-sick] *:not(.era-skip) {
+    cursor: none !important;
+  }
+}
+
+@media (hover: none) {
+  .era-ball {
+    display: none;
+  }
+}
+
+/* ---- The freeze: whatever was moving stops where it is (the wheel turns on a while yet), and bands of the
+        screen are no longer the screen */
+
+.os[data-sick='freeze'] *,
+.os[data-sick='freeze'] *::before,
+.os[data-sick='freeze'] *::after,
+.os[data-sick='panic'] *,
+.os[data-sick='panic'] *::before,
+.os[data-sick='panic'] *::after {
+  animation-play-state: paused !important;
+}
+
+.os[data-sick='freeze'] .era-show .era-ball::before,
+.os[data-sick='panic'] .era-show .era-curtain {
+  animation-play-state: running !important;
+}
+
+.era-garbage i {
+  position: absolute;
+  right: 0;
+  left: 0;
+  background:
+    repeating-linear-gradient(90deg, #ff00ff 0 3px, #000 3px 7px, #00ffff 7px 8px, #000 8px 13px),
+    repeating-linear-gradient(90deg, #ffff00 0 5px, transparent 5px 29px);
+  mix-blend-mode: difference;
+}
+
+.era-garbage i:nth-child(1) {
+  top: 17%;
+  height: 12px;
+}
+
+.era-garbage i:nth-child(2) {
+  top: 39%;
+  left: 28%;
+  height: 44px;
+}
+
+.era-garbage i:nth-child(3) {
+  top: 62%;
+  height: 7px;
+}
+
+.era-garbage i:nth-child(4) {
+  top: 76%;
+  right: 46%;
+  height: 28px;
+}
+
+/* ---- The panel: a shade comes down over everything, and a grey panel says it must restart */
+
+.era-curtain {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.62);
+  animation: era-curtain 1.1s linear both;
+}
+
+@keyframes era-curtain {
+  from {
+    clip-path: inset(0 0 100% 0);
+  }
+
+  to {
+    clip-path: inset(0);
+  }
+}
+
+.era-panic {
+  display: grid;
+  gap: 14px;
+  justify-items: center;
+  width: min(520px, calc(100% - 48px));
+  padding: 30px 36px 32px;
+  border-radius: 14px;
+  background: rgba(44, 44, 48, 0.94);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14);
+  color: #f2f2f2;
+  font-family: var(--era-font, 'Lucida Grande', sans-serif);
+  text-align: center;
+}
+
+.era-panic p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+.era-panic p:first-of-type {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+/* (a ring with a stroke through its top: the sign for a switch that is to be pressed) */
+.era-panic__mark {
+  position: relative;
+  width: 54px;
+  height: 54px;
+  margin-bottom: 4px;
+  border: 5px solid #f2f2f2;
+  border-top-color: transparent;
+  border-radius: 50%;
+}
+
+.era-panic__mark i {
+  position: absolute;
+  top: -12px;
+  left: 50%;
+  width: 5px;
+  height: 26px;
+  margin-left: -2.5px;
+  border-radius: 3px;
+  background: #f2f2f2;
+}
+
+/* ---- The screen out, and the start-up: white lines on black, then a blue screen, a panel, a bar that fills */
+
+.era-dark {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  background: #000;
+  color: #f2f2f2;
+}
+
+.era-boot pre {
+  margin: 0;
+  padding: 20px 24px;
+  color: #e6e6e6;
+  font-family: Monaco, Menlo, 'DejaVu Sans Mono', monospace;
+  font-size: 12px;
+  line-height: 16px;
+  white-space: pre-wrap;
+}
+
+.era-dark[data-phase='starting'] {
+  display: grid;
+  place-items: center;
+  background: #3a6ea5;
+}
+
+.era-starting {
+  width: min(440px, calc(100% - 48px));
+  padding: 34px 40px 24px;
+  box-sizing: border-box;
+  background: linear-gradient(to bottom, #ffffff, #f0f0f0);
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.35),
+    0 14px 44px rgba(0, 0, 0, 0.45);
+  color: #000;
+  font-family: var(--era-font, 'Lucida Grande', sans-serif);
+  text-align: center;
+}
+
+.era-starting p {
+  margin: 0;
+}
+
+.era-starting__mark {
+  color: #4f7fc0;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 40px;
+  line-height: 48px;
+  white-space: nowrap;
+}
+
+.era-starting__name {
+  margin: 6px 0 26px !important;
+  color: #333;
+  font-size: 24px;
+  letter-spacing: 0.02em;
+  line-height: 30px;
+}
+
+.era-starting__bar {
+  width: 240px;
+  max-width: 100%;
+  height: 12px;
+  margin: 0 auto 10px !important;
+  overflow: hidden;
+  border-radius: 6px;
+  background: linear-gradient(to bottom, #d9d9d9, #f4f4f4);
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 0, 0, 0.35),
+    inset 0 2px 3px rgba(0, 0, 0, 0.2);
+}
+
+.era-starting__bar i {
+  display: block;
+  height: 100%;
+  border-radius: 6px;
+  background: linear-gradient(to bottom, #b4dcfd 0, #4f95e6 45%, #2f76d6 55%, #9dcbf8 100%);
+  box-shadow: inset 0 0 0 1px rgba(18, 48, 120, 0.5);
+  transition: width 0.4s ease-out;
+}
+
+.era-starting__says {
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.era-skip {
+  position: absolute;
+  right: 18px;
+  bottom: 16px;
+  z-index: 9;
+  height: 26px;
+  padding: 0 14px;
+  border-radius: 13px;
+  background: rgba(30, 30, 34, 0.72);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.3);
+  color: #fff;
+  font-family: var(--era-font, 'Lucida Grande', sans-serif);
+  font-size: 12px;
+  pointer-events: auto;
+}
+
+.era-skip:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .era-pop,
+  .era-file--copy,
+  .era-pole,
+  .era-spew pre,
+  .era-blink,
+  .era-ad__run span,
+  .era-ad__target span,
+  .era-ball::before,
+  .era-curtain,
+  .os[data-sick='outbreak'] .dock__item {
+    animation: none;
+  }
+
+  .era-starting__bar i {
+    transition: none;
+  }
+}
