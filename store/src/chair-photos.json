@@ -1,5 +1,14 @@
 {
  "alexandrite": {
+  "catalog": [
+   {
+    "file": "catalog/01",
+    "h": 2400,
+    "m": 1280,
+    "s": 608,
+    "w": 1920
+   }
+  ],
   "checkout": [
    {
     "file": "lead/landscape",
@@ -95,6 +104,15 @@
   "name": "Alexandrite"
  },
  "championship-green": {
+  "catalog": [
+   {
+    "file": "catalog/01",
+    "h": 2400,
+    "m": 1049,
+    "s": 498,
+    "w": 1574
+   }
+  ],
   "checkout": [
    {
     "file": "lead/landscape",
@@ -161,6 +179,15 @@
   "name": "Championship Green"
  },
  "dazzling-pink": {
+  "catalog": [
+   {
+    "file": "catalog/01",
+    "h": 1885,
+    "m": 1200,
+    "s": 570,
+    "w": 1414
+   }
+  ],
   "checkout": [
    {
     "file": "checkout/01__5F4A8992",
@@ -297,6 +324,15 @@
   "name": "Dazzling Pink"
  },
  "fractured-love": {
+  "catalog": [
+   {
+    "file": "catalog/01",
+    "h": 2400,
+    "m": 1200,
+    "s": 570,
+    "w": 1800
+   }
+  ],
   "checkout": [
    {
     "file": "checkout/01__5F4A3067",
@@ -433,6 +469,15 @@
   "name": "Fractured Love"
  },
  "giallo-yellow": {
+  "catalog": [
+   {
+    "file": "catalog/01",
+    "h": 2400,
+    "m": 1200,
+    "s": 570,
+    "w": 1800
+   }
+  ],
   "checkout": [
    {
     "file": "lead/landscape",
@@ -536,6 +581,15 @@
   "name": "Giallo Yellow"
  },
  "gummi-berry": {
+  "catalog": [
+   {
+    "file": "catalog/01",
+    "h": 2400,
+    "m": 1200,
+    "s": 570,
+    "w": 1800
+   }
+  ],
   "checkout": [
    {
     "file": "lead/landscape",
@@ -700,6 +754,15 @@
   "name": "Illusion Blue"
  },
  "interstellar-black": {
+  "catalog": [
+   {
+    "file": "catalog/01",
+    "h": 2121,
+    "m": 1067,
+    "s": 507,
+    "w": 1414
+   }
+  ],
   "checkout": [
    {
     "file": "lead/landscape",
@@ -777,6 +840,15 @@
   "name": "Interstellar Black"
  },
  "luxury-bronze": {
+  "catalog": [
+   {
+    "file": "catalog/01",
+    "h": 2200,
+    "m": 991,
+    "s": 471,
+    "w": 1363
+   }
+  ],
   "checkout": [
    {
     "file": "lead/landscape",
@@ -859,6 +931,15 @@
   "name": "Luxury Bronze"
  },
  "manhattan-blue": {
+  "catalog": [
+   {
+    "file": "catalog/01",
+    "h": 2400,
+    "m": 1173,
+    "s": 557,
+    "w": 1760
+   }
+  ],
   "checkout": [
    {
     "file": "lead/landscape",
@@ -961,6 +1042,15 @@
   "name": "Manhattan Blue"
  },
  "mantis-green": {
+  "catalog": [
+   {
+    "file": "catalog/01",
+    "h": 2400,
+    "m": 1200,
+    "s": 570,
+    "w": 1800
+   }
+  ],
   "checkout": [
    {
     "file": "lead/landscape",
@@ -1043,6 +1133,15 @@
   "name": "Mantis Green"
  },
  "matte-black": {
+  "catalog": [
+   {
+    "file": "catalog/01",
+    "h": 2120,
+    "m": 1067,
+    "s": 507,
+    "w": 1414
+   }
+  ],
   "checkout": [
    {
     "file": "lead/landscape",
@@ -1125,6 +1224,15 @@
   "name": "Matte Leather"
  },
  "neutron-star": {
+  "catalog": [
+   {
+    "file": "catalog/01",
+    "h": 2014,
+    "m": 1183,
+    "s": 562,
+    "w": 1489
+   }
+  ],
   "checkout": [
    {
     "file": "lead/landscape",
@@ -1220,6 +1328,15 @@
   "name": "Neutron Star"
  },
  "nuclear-green": {
+  "catalog": [
+   {
+    "file": "catalog/01",
+    "h": 1885,
+    "m": 1200,
+    "s": 570,
+    "w": 1414
+   }
+  ],
   "checkout": [
    {
     "file": "lead/landscape",
@@ -1384,6 +1501,15 @@
   "name": "Nuclear Pink"
  },
  "nuclear-violet": {
+  "catalog": [
+   {
+    "file": "catalog/01",
+    "h": 2400,
+    "m": 1067,
+    "s": 507,
+    "w": 1601
+   }
+  ],
   "checkout": [
    {
     "file": "lead/landscape",
@@ -1577,6 +1703,14 @@
   "name": "Palleon Panther"
  },
  "pearl-lavender": {
+  "catalog": [
+   {
+    "file": "catalog/01",
+    "h": 1826,
+    "s": 570,
+    "w": 1370
+   }
+  ],
   "checkout": [
    {
     "file": "lead/landscape",
@@ -1659,6 +1793,15 @@
   "name": "Pearl Lavender"
  },
  "proton-sparkle": {
+  "catalog": [
+   {
+    "file": "catalog/01",
+    "h": 2400,
+    "m": 1200,
+    "s": 570,
+    "w": 1800
+   }
+  ],
   "checkout": [
    {
     "file": "lead/landscape",
@@ -1754,6 +1897,15 @@
   "name": "Proton Sparkle"
  },
  "reserve-green": {
+  "catalog": [
+   {
+    "file": "catalog/01",
+    "h": 2121,
+    "m": 1067,
+    "s": 507,
+    "w": 1414
+   }
+  ],
   "checkout": [
    {
     "file": "lead/landscape",
@@ -1849,6 +2001,15 @@
   "name": "Reserve Green"
  },
  "scuderia-red": {
+  "catalog": [
+   {
+    "file": "catalog/01",
+    "h": 2400,
+    "m": 1200,
+    "s": 570,
+    "w": 1800
+   }
+  ],
   "checkout": [
    {
     "file": "lead/landscape",
@@ -1944,6 +2105,15 @@
   "name": "Scuderia Red"
  },
  "smurf": {
+  "catalog": [
+   {
+    "file": "catalog/01",
+    "h": 1965,
+    "m": 1242,
+    "s": 590,
+    "w": 1525
+   }
+  ],
   "checkout": [
    {
     "file": "lead/landscape",
@@ -2026,6 +2196,15 @@
   "name": "Smurf"
  },
  "solar-orange": {
+  "catalog": [
+   {
+    "file": "catalog/01",
+    "h": 2400,
+    "m": 1083,
+    "s": 515,
+    "w": 1625
+   }
+  ],
   "checkout": [
    {
     "file": "lead/landscape",
@@ -2121,6 +2300,15 @@
   "name": "Solar Orange"
  },
  "supersonic": {
+  "catalog": [
+   {
+    "file": "catalog/01",
+    "h": 2400,
+    "m": 1187,
+    "s": 564,
+    "w": 1781
+   }
+  ],
   "checkout": [
    {
     "file": "lead/landscape",
