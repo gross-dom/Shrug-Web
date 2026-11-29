@@ -151,44 +151,6 @@ export function SpotifyIcon() {
 }
 
 /** YouTube: its red shape, nearly the tile's width, and the white triangle, on white, as its own icon has them. */
-/** Trash: a basket of wire, as the Dock of 2002 ended in. It is an object and not a tile: the one icon here drawn as that year drew them. */
-export function TrashIcon() {
-  const id = useId().replace(/:/g, '')
-  return (
-    <svg viewBox="0 0 100 100" className="app-icon" aria-hidden>
-      <defs>
-        <pattern id={`${id}-mesh`} width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-          <rect width="7" height="7" fill="#e3e6ea" />
-          <path d="M0 0H7M0 0V7" stroke="#6f7680" strokeWidth="1.5" />
-        </pattern>
-        <linearGradient id={`${id}-shade`} x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0" stopColor="#000" stopOpacity="0.28" />
-          <stop offset="0.35" stopColor="#fff" stopOpacity="0.25" />
-          <stop offset="1" stopColor="#000" stopOpacity="0.32" />
-        </linearGradient>
-      </defs>
-      <path d="M21 27 78 27 71 89Q50 97 29 89Z" fill={`url(#${id}-mesh)`} stroke="#4d535c" strokeWidth="2.5" strokeLinejoin="round" />
-      <path d="M21 27 78 27 71 89Q50 97 29 89Z" fill={`url(#${id}-shade)`} />
-      <ellipse cx="49.5" cy="27" rx="29.5" ry="7.5" fill="#eef0f3" stroke="#4d535c" strokeWidth="2.5" />
-      <ellipse cx="49.5" cy="27.5" rx="23" ry="4.6" fill="#8d949e" />
-    </svg>
-  )
-}
-
-/** The player Spotify is drawn as in 2002: a disc, and a note on it. */
-export function JukeboxIcon() {
-  return (
-    <Tile fill={['#f4f6fb', '#c9cfdd']}>
-      <circle cx="50" cy="50" r="36" fill="#dfe6f2" stroke="#5a6478" strokeWidth="2.5" />
-      <path d="M50 14a36 36 0 0 1 36 36L50 50Z" fill="#b9c8ea" opacity="0.8" />
-      <path d="M50 86a36 36 0 0 1-36-36L50 50Z" fill="#c7b9ea" opacity="0.6" />
-      <circle cx="50" cy="50" r="11" fill="#f4f6fb" stroke="#5a6478" strokeWidth="2.5" />
-      <circle cx="50" cy="50" r="4" fill="#5a6478" />
-      <path d="M58 28v30.5a7.5 6 0 1 1-4-5.2V34l18-5v24.5a7.5 6 0 1 1-4-5.2V25.2z" fill="#2f6fd0" stroke="#14336a" strokeWidth="1.6" strokeLinejoin="round" />
-    </Tile>
-  )
-}
-
 /** Arcade: a stick with a red ball on it and a button, on a dark tile. */
 export function ArcadeIcon() {
   return (

@@ -30,8 +30,9 @@ import { activeApp, closeApp, focusApp, focusWindow, minimizeApp, openApp, wm } 
 // Open, Remove from Dock (the icon goes to the desk), and for an app that is open, Hide and Quit.
 
 /** One icon's menu: a small sheet of glass over it, with a point at its foot. */
-function DockMenu({ id, x, inDock, open, onClose }: { id: AppId; x: number; inDock: boolean; open: boolean; onClose: (refocus: boolean) => void }) {
+function DockMenu({ id, slot, x, inDock, open, onClose }: { id: AppId; slot: AppId; x: number; inDock: boolean; open: boolean; onClose: (refocus: boolean) => void }) {
   const sheet = useRef<HTMLDivElement>(null)
+  const then = useThen()
   const showing = useStore(wm, (s) => s.wins[id].open && !s.wins[id].minimized)
   // Kept inside the screen: the point stays over the icon
   const left = Math.max(104, Math.min(window.innerWidth - 104, x))
@@ -65,10 +66,11 @@ function DockMenu({ id, x, inDock, open, onClose }: { id: AppId; x: number; inDo
     </button>
   )
   return (
-    <div ref={sheet} className="dock-menu" role="menu" aria-label={APPS[id].name} style={{ left, ['--point' as string]: `${x - left}px` }} onKeyDown={onKey} onContextMenu={(e) => e.preventDefault()}>
+    <div ref={sheet} className="dock-menu" role="menu" aria-label={nameThen(id, APPS[id].name, then)} style={{ left, ['--point' as string]: `${x - left}px` }} onKeyDown={onKey} onContextMenu={(e) => e.preventDefault()}>
       {!showing && item(open ? 'Show' : 'Open', () => (openApp(id, dockPoint(id)), focusWindow(id)))}
       {showing && item('Show', () => (focusApp(id), focusWindow(id)))}
-      {inDock && id !== FIXED && item('Remove from Dock', () => offDock(id))}
+      {/* (what is taken out of the Dock is the icon that is kept there: in 2002 that can be one this stands in the place of) */}
+      {inDock && slot !== FIXED && item('Remove from Dock', () => offDock(slot))}
       {open && (
         <>
           <span className="dock-menu__rule" role="separator" />
@@ -96,8 +98,8 @@ export function Dock() {
   const shelf = useRef<HTMLDivElement>(null)
   const [hopping, setHopping] = useState<AppId | null>(null)
   const frame = useRef(0)
-  /** The icon whose menu is open, and where its middle is. */
-  const [menu, setMenu] = useState<{ id: AppId; x: number } | null>(null)
+  /** The icon whose menu is open (and the one kept in the Dock that it is drawn for, which in 2002 can be another), and where its middle is. */
+  const [menu, setMenu] = useState<{ id: AppId; slot: AppId; x: number } | null>(null)
 
   const swell = (x: number | null) => {
     const el = shelf.current
@@ -219,7 +221,7 @@ export function Dock() {
           if (compact) return
           const r = e.currentTarget.getBoundingClientRect()
           swell(null)
-          setMenu({ id: as, x: r.left + r.width / 2 })
+          setMenu({ id: as, slot: id, x: r.left + r.width / 2 })
         }}
       >
         <span className="dock__label" aria-hidden>
@@ -244,8 +246,9 @@ export function Dock() {
         <DockMenu
           key={menu.id}
           id={menu.id}
+          slot={menu.slot}
           x={menu.x}
-          inDock={DOCK.includes(menu.id)}
+          inDock={DOCK.includes(menu.slot)}
           open={open.includes(menu.id)}
           onClose={(refocus) => {
             const id = menu.id

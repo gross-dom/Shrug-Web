@@ -785,3 +785,10 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* ---- The icons of that year are things and not tiles (os/icons-2002.tsx): on the desk a thing has its
+   place to itself, where today's tile keeps a margin about it. */
+
+.os[data-era='2002'] .desk__icon .app-icon[data-thing] {
+  transform: none;
+}

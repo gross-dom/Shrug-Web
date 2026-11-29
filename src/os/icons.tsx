@@ -2,8 +2,9 @@ import { useId, type ReactNode } from 'react'
 import { PDF, set } from '../data/lettering'
 import { MARK, MARK_TALL, MARK_WIDE, onGround, VIP_LETTERS } from '../data/logo'
 import type { AppId } from './apps'
-import { ArcadeIcon, InvestorsIcon, JukeboxIcon, MailIcon, TrashIcon, PhotoBoothIcon, QuickTimeIcon, SpotifyIcon, WeatherIcon, WorkspaceIcon, YouTubeIcon } from './icons-v1'
+import { ArcadeIcon, InvestorsIcon, MailIcon, PhotoBoothIcon, QuickTimeIcon, SpotifyIcon, WeatherIcon, WorkspaceIcon, YouTubeIcon } from './icons-v1'
 import { useThen } from './era'
+import { FolderThen, ICONS_2002, TrashThen } from './icons-2002'
 
 // The desktop's own icons, drawn here: app icons in the rounded-square shape a
 // Dock expects, a document, a folder, and Shrug's logo. The group chat's, the
@@ -293,7 +294,7 @@ const ICONS: Record<AppId, () => ReactNode> = {
   spotify: SpotifyIcon,
   youtube: YouTubeIcon,
   arcade: ArcadeIcon,
-  trash: TrashIcon,
+  trash: TrashThen,
   weather: WeatherIcon,
   workspace: WorkspaceIcon,
   investors: InvestorsIcon,
@@ -301,9 +302,9 @@ const ICONS: Record<AppId, () => ReactNode> = {
 }
 
 export function AppIcon({ id }: { id: AppId }) {
-  // (in 2002 Spotify's mark, a company's of six years on, is a jukebox's)
+  // (in 2002 an icon is a thing and not a tile, where that year would have drawn one: os/icons-2002.tsx)
   const then = useThen()
-  const Glyph = then && id === 'spotify' ? JukeboxIcon : ICONS[id]
+  const Glyph = (then && ICONS_2002[id]) || ICONS[id]
   return <Glyph />
 }
 
@@ -351,6 +352,8 @@ export function PdfIcon() {
 
 /** A folder, as it sits in a Finder window or on the desktop. One that is locked wears a padlock at its corner. */
 export function FolderIcon({ locked = false }: { locked?: boolean }) {
+  const then = useThen()
+  if (then) return <FolderThen locked={locked} />
   return (
     <svg viewBox="12 20 76 62" className="folder-icon" aria-hidden>
       <FolderGlyph />
