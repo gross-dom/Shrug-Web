@@ -8,6 +8,7 @@ import { Window } from '../kit/window'
 import { focusFirst } from '../os/focus'
 import { useStore } from '../os/store'
 import { setWallpaper, setWallpaperAuto, wallpaper } from '../os/wallpaper'
+import { eraPicture, setEraPicture, useThen } from '../os/era'
 
 // The Wallpapers folder on the desk, opened: the desk's wallpapers as a photo library (it is laid out with
 // the head, the tiles and the dark room for one picture that were drawn for VIP's window, and still go by
@@ -22,21 +23,42 @@ const sizeOf = (bytes: number) => `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 /** What a wallpaper is, for someone who is told it and not shown it. */
 const describe = (w: Wallpaper) => `${w.name} wallpaper, ${w.width} by ${w.height} pixels`
 
-/** Whether the desk shows the next wallpaper each visit: a switch in the window's bar. */
+/** Whether the desk wears one of these just now. In 2002 (Change Era) it wears that year's own picture until
+ * one of these is put on it (os/era.ts), and none of them is "on the desktop" until then. */
+function useWorn() {
+  const then = useThen()
+  const own = useStore(eraPicture, (e) => e.own)
+  return !then || own
+}
+
+/** Whether the desk shows the next wallpaper each visit: a switch in the window's bar. In 2002 (Change Era)
+ * there is another before it: whether the desk wears that year's own picture, which it does until one of
+ * these is put on it (os/era.ts). */
 function Auto() {
   const auto = useStore(wallpaper, (s) => s.auto)
+  const then = useThen()
+  const own = useStore(eraPicture, (e) => e.own)
   return (
-    <button type="button" className="walls-auto" role="switch" aria-checked={auto} onClick={() => setWallpaperAuto(!auto)}>
-      <span>Change Each Visit</span>
-      <Toggle on={auto} aria-hidden role="presentation" />
-    </button>
+    <>
+      {then && (
+        <button type="button" className="walls-auto walls-auto--year" role="switch" aria-checked={!own} onClick={() => setEraPicture(!own)}>
+          <span>Use 2002’s Picture</span>
+          <Toggle on={!own} aria-hidden role="presentation" />
+        </button>
+      )}
+      <button type="button" className="walls-auto" role="switch" aria-checked={auto} onClick={() => setWallpaperAuto(!auto)}>
+        <span>Change Each Visit</span>
+        <Toggle on={auto} aria-hidden role="presentation" />
+      </button>
+    </>
   )
 }
 
 /** One wallpaper, large, in the grid's place. */
 function Look({ index, onLook }: { index: number; onLook: (index: number | null) => void }) {
   const w = WALLPAPERS[index]!
-  const on = useStore(wallpaper, (s) => s.at === index)
+  const worn = useWorn()
+  const on = useStore(wallpaper, (s) => s.at === index) && worn
   const panel = useRef<HTMLDivElement>(null)
 
   // Opened, it has the keyboard: the arrows and Escape are heard here
@@ -71,7 +93,7 @@ function Look({ index, onLook }: { index: number; onLook: (index: number | null)
           </span>
         </span>
         {/* On the desk already, the button says so and does nothing more */}
-        <button type="button" className="walls-act" data-on={on || undefined} aria-pressed={on} onClick={() => setWallpaper(index)}>
+        <button type="button" className="walls-act" data-on={on || undefined} aria-pressed={on} onClick={() => (setWallpaper(index), setEraPicture(true))}>
           {on && <Check size={14} strokeWidth={2.8} aria-hidden />}
           {on ? 'On the Desktop' : 'Set as Wallpaper'}
         </button>
@@ -105,7 +127,8 @@ const toneOf = (photo: Photograph) => `linear-gradient(${photo.tone[0]}deg, ${ph
 /** One photograph, large, in the grid's place: to be put on the desk, or downloaded. */
 function Photo({ index, onLook }: { index: number; onLook: (index: number | null) => void }) {
   const photo = PHOTOS[index]!
-  const on = useStore(wallpaper, (s) => photo.desk !== null && s.at === photo.desk)
+  const worn = useWorn()
+  const on = useStore(wallpaper, (s) => photo.desk !== null && s.at === photo.desk) && worn
   const panel = useRef<HTMLDivElement>(null)
   useEffect(() => {
     focusFirst(panel.current?.querySelector('.vip-look__close'))
@@ -174,7 +197,7 @@ function Photo({ index, onLook }: { index: number; onLook: (index: number | null
             Download
           </button>
         )}
-        <button type="button" className="walls-act walls-act--lead" data-on={on || undefined} aria-pressed={on} aria-disabled={photo.desk === null || undefined} onClick={() => photo.desk !== null && setWallpaper(photo.desk)}>
+        <button type="button" className="walls-act walls-act--lead" data-on={on || undefined} aria-pressed={on} aria-disabled={photo.desk === null || undefined} onClick={() => photo.desk !== null && (setWallpaper(photo.desk), setEraPicture(true))}>
           {on && <Check size={14} strokeWidth={2.8} aria-hidden />}
           {on ? 'On the Desktop' : 'Set as Wallpaper'}
         </button>
@@ -184,7 +207,8 @@ function Photo({ index, onLook }: { index: number; onLook: (index: number | null
 }
 
 export function WallpapersApp() {
-  const at = useStore(wallpaper, (s) => s.at)
+  const worn = useWorn()
+  const at = useStore(wallpaper, (s) => (worn ? s.at : -1))
   /** The wallpaper opened large, or none: the grid. */
   const [look, setLook] = useState<number | null>(null)
   /** The photograph opened large, or none. */

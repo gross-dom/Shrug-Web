@@ -38,7 +38,7 @@
 
 /* ---- The wallpaper: a drawing of our own in the manner of the time (tools/era/wallpaper-2002.cjs) */
 
-.os[data-era='2002']:not([data-compact]) .os__picture {
+.os[data-era='2002']:not([data-compact]):not([data-era-own]) .os__picture {
   background-image: url('/wallpapers/era-2002.webp');
 }
 
@@ -701,4 +701,87 @@
   .account__era:hover {
     background: color-mix(in srgb, currentColor 15%, transparent);
   }
+}
+
+/* ---- The screen saver, as that year had one: black, and a name on it that is somewhere else each time
+   (os/ScreenSaver.tsx). No sky, no clock: Shrug's mark, what somebody said of it, and who they are, in the
+   system's face, in a new place for each of them. How to wake it is still told to whoever cannot see it. */
+
+.os[data-era='2002'] .saver {
+  background: #000;
+}
+
+.os[data-era='2002'] :is(.saver__sky, .saver__clock) {
+  display: none;
+}
+
+.os[data-era='2002'] .saver__foot {
+  inset: 0;
+  justify-content: center;
+  gap: 0;
+  font-family: var(--era-font);
+}
+
+.os[data-era='2002'] .saver__foot::before {
+  content: '¯\\_(ツ)_/¯';
+  margin-bottom: 14px;
+  color: #c4c8ce;
+  font-family: 'Hiragino Kaku Gothic Pro', 'Hiragino Sans', Osaka, var(--era-font);
+  font-size: 34px;
+  line-height: 40px;
+  white-space: nowrap;
+}
+
+.os[data-era='2002'] .saver__foot[data-at='1'] {
+  transform: translate(-21vw, -17vh);
+}
+
+.os[data-era='2002'] .saver__foot[data-at='2'] {
+  transform: translate(19vw, 15vh);
+}
+
+.os[data-era='2002'] .saver__foot[data-at='3'] {
+  transform: translate(-15vw, 19vh);
+}
+
+.os[data-era='2002'] .saver__foot[data-at='4'] {
+  transform: translate(21vw, -20vh);
+}
+
+.os[data-era='2002'] .saver__foot[data-at='5'] {
+  transform: translate(4vw, -6vh);
+}
+
+.os[data-era='2002'] .saver__who {
+  --said: 18px;
+  min-height: 0;
+  gap: 2px;
+}
+
+.os[data-era='2002'] .saver__said {
+  max-width: min(500px, 46vw);
+  margin-bottom: 10px;
+  font-weight: 400;
+  line-height: 24px;
+  opacity: 1;
+}
+
+.os[data-era='2002'] .saver__name {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.os[data-era='2002'] .saver__role {
+  color: #9a9a9a;
+  font-size: 12px;
+  opacity: 1;
+}
+
+.os[data-era='2002'] .saver__hint {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

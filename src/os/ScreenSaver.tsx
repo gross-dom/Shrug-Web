@@ -192,7 +192,7 @@ export function ScreenSaver() {
         <div className="saver__date">{longDay(now)}</div>
         <div className="saver__time">{clockOf(now)}</div>
       </div>
-      <div ref={foot} className="saver__foot">
+      <div ref={foot} className="saver__foot" data-at={(times + who) % 6}>
         <div className="saver__who" key={`${times}:${who}`} style={{ animationDuration: `${stayFor(said)}ms` }}>
           {said && <span className="saver__said">{/^[“"]/.test(said) ? said : `“${said}”`}</span>}
           <span className="saver__name">{person.name}</span>

@@ -13,6 +13,7 @@ import { QuickTimeApp, showFilm } from '../apps/QuickTime'
 import { SpotifyApp } from '../apps/Spotify'
 import { StoreApp } from '../apps/Store'
 import { TerminalApp } from '../apps/Terminal'
+import { TrashApp } from '../apps/Trash'
 import { UpdatesApp } from '../apps/Updates'
 import { InvestorsApp } from '../apps/Investors'
 import { PortalApp } from '../apps/Portal'
@@ -69,6 +70,7 @@ const WINDOWS: Record<AppId, () => JSX.Element> = {
   investors: InvestorsApp,
   portal: PortalApp,
   arcade: ArcadeApp,
+  trash: TrashApp,
 }
 
 interface DeskItem {

@@ -5,7 +5,7 @@ import { finder, setFinderView, setNotesQuery, showNote, notes } from '../apps/s
 import { FAQS, WHATS_NEW } from '../data/faqs'
 import { SITE } from '../data/site'
 import { Popover } from '../kit/motion/Popover'
-import { APPS, type AppId } from './apps'
+import { APPS, APP_IDS, type AppId } from './apps'
 import { DOCK } from './held'
 import { formatter, shortDay } from './dates'
 import { dockPoint } from './dom'
@@ -14,7 +14,7 @@ import { openOnePager } from './papers'
 import { askedIdle, saver, setSaverNever, startSaver } from './saver'
 import { shrugs } from './shrug'
 import { useStore } from './store'
-import { changeEra, era, nameThen } from './era'
+import { changeEra, era, nameThen, useThen } from './era'
 import { setTheme, theme } from './theme'
 import { nextWallpaper, setWallpaperAuto, wallpaper } from './wallpaper'
 import { activeApp, bringAllToFront, closeApp, focusApp, focusWindow, minimizeApp, openApp, tileApp, toggleZoom, wm } from './wm'
@@ -83,9 +83,8 @@ function Mark() {
 function useMenus(): MenuDef[] {
   const active = useStore(wm, activeApp)
   const open = useStore(wm, (s) =>
-    DOCK.concat('about', 'wallpapers', 'updates', 'investors', 'portal')
-      .filter((id) => s.wins[id].open)
-      .join(' '),
+    // (every window that is open: the Dock's first, in its order, then the rest)
+    [...DOCK, ...APP_IDS.filter((id) => !DOCK.includes(id))].filter((id) => s.wins[id].open).join(' '),
   )
   const tile = useStore(wm, (s) => (active ? s.wins[active].tile : null))
   const compact = useStore(wm, (s) => s.compact)
@@ -132,10 +131,8 @@ function useMenus(): MenuDef[] {
         item(idle ? `After ${idle} Seconds` : 'After 2½ Minutes', () => setSaverNever(false), { checked: idle ? true : !never, says: `Screen Saver: ${idle ? `After ${idle} Seconds` : 'After 2½ Minutes'}` }),
         item('Never', () => setSaverNever(true), { checked: idle ? false : never, disabled: idle !== null, says: 'Screen Saver: Never' }),
         rule,
-        { kind: 'heading', label: 'Appearance' },
-        item('Light', () => setTheme('light'), { checked: appearance === 'light', says: 'Appearance: Light' }),
-        item('Dark', () => setTheme('dark'), { checked: appearance === 'dark', says: 'Appearance: Dark' }),
-        rule,
+        // (2002 had one appearance: light and dark are today's to choose between)
+        ...(year === 'now' ? ([{ kind: 'heading', label: 'Appearance' }, item('Light', () => setTheme('light'), { checked: appearance === 'light', says: 'Appearance: Light' }), item('Dark', () => setTheme('dark'), { checked: appearance === 'dark', says: 'Appearance: Dark' }), rule] as const) : []),
         // The desk as another year would have drawn it (os/era.ts)
         item(year === 'now' ? 'Change Era (Beta)' : 'Back to Today', changeEra, { says: year === 'now' ? 'Change Era, beta: the desk as it was in 2002' : 'Back to today’s desk' }),
         rule,
@@ -173,7 +170,7 @@ function useMenus(): MenuDef[] {
       item('Right Half', () => active && tileApp(active, 'right'), { disabled: !sizable, checked: tile === 'right' }),
       rule,
       item('Bring All to Front', bringAllToFront, { disabled: !shown.length }),
-      ...(shown.length ? [rule, ...shown.map((id) => item(APPS[id].name, () => (wm.get().wins[id].minimized ? openApp(id, dockPoint(id)) : focusApp(id)), { checked: id === active }))] : []),
+      ...(shown.length ? [rule, ...shown.map((id) => item(nameThen(id, APPS[id].name, year === '2002'), () => (wm.get().wins[id].minimized ? openApp(id, dockPoint(id)) : focusApp(id)), { checked: id === active }))] : []),
     ],
   })
   return menus
@@ -191,6 +188,7 @@ function useNow(every = 10_000) {
 const TIME = formatter({ hour: 'numeric', minute: '2-digit' })
 
 export function MenuBar() {
+  const then = useThen()
   const menus = useMenus()
   const [open, setOpen] = useState<string | null>(null)
   const bar = useRef<HTMLElement>(null)
@@ -464,7 +462,8 @@ export function MenuBar() {
       <div className="menubar__status">
         <AccountItem />
         <time className="menubar__clock" dateTime={now.toISOString()}>
-          <span>{shortDay(now)}</span>
+          {/* (in 2002 the bar's clock had the day of the week and the time, and no date) */}
+          <span>{then ? shortDay(now).split(' ')[0] : shortDay(now)}</span>
           <span>{TIME.format(now)}</span>
         </time>
       </div>

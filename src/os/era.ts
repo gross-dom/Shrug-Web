@@ -1,4 +1,5 @@
 import { asked } from './address'
+import type { AppId } from './apps'
 import { createStore, useStore } from './store'
 import { wm } from './wm'
 
@@ -44,11 +45,39 @@ export const changeEra = () => setEra(era.get().is === 'now' ? '2002' : 'now')
 /** What an app is called in 2002, where what it is called today is a name of a later year. (Spotify began in
  * 2008: the player it is drawn as then is a jukebox, as such players were called.) */
 const NAMES_2002: Record<string, string> = { spotify: 'Jukebox' }
+// In 2002 the desk wears that year's picture (styles/era-2002.css). The Wallpapers window, which is a pane of
+// System Preferences there, can put one of today's on it instead, as that pane could: that is kept too.
+const OWN = 'shrug:era.picture.v1'
+export const eraPicture = createStore<{ own: boolean }>({
+  own:
+    typeof window !== 'undefined' &&
+    (() => {
+      try {
+        return window.localStorage.getItem(OWN) === 'own'
+      } catch {
+        return false
+      }
+    })(),
+})
+export function setEraPicture(own: boolean) {
+  eraPicture.set({ own })
+  try {
+    if (own) window.localStorage.setItem(OWN, 'own')
+    else window.localStorage.removeItem(OWN)
+  } catch {
+    // No storage: it is kept for as long as the page is open
+  }
+}
+
 /** Whether the desk is 2002's just now: the year is, and it is a desktop (a phone has no era). */
 export function useThen() {
   const year = useStore(era, (e) => e.is)
   const compact = useStore(wm, (s) => s.compact)
   return year === '2002' && !compact
 }
+
+/** What stands in an app's place in 2002, on the desk and in the Dock: the game where Photo Booth is (which
+ * did not exist), and nothing where YouTube is (nor did it). Everything else is itself. */
+export const appThen = (id: AppId, then: boolean): AppId | null => (!then ? id : id === 'photobooth' ? 'arcade' : id === 'youtube' ? null : id)
 
 export const nameThen = (id: string, name: string, then: boolean) => (then ? (NAMES_2002[id] ?? name) : name)

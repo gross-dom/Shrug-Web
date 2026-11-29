@@ -7,7 +7,7 @@
 // or kept, so there is one checkout. An address can ask for each by name: `?open=artstore`, `books`,
 // `workspace`, `vip`.
 
-export type AppId = 'messages' | 'notes' | 'terminal' | 'finder' | 'about' | 'wallpapers' | 'updates' | 'store' | 'preview' | 'mail' | 'quicktime' | 'photobooth' | 'spotify' | 'youtube' | 'workspace' | 'books' | 'myvip' | 'weather' | 'investors' | 'portal' | 'arcade'
+export type AppId = 'messages' | 'notes' | 'terminal' | 'finder' | 'about' | 'wallpapers' | 'updates' | 'store' | 'preview' | 'mail' | 'quicktime' | 'photobooth' | 'spotify' | 'youtube' | 'workspace' | 'books' | 'myvip' | 'weather' | 'investors' | 'portal' | 'arcade' | 'trash'
 
 export interface Size {
   w: number
@@ -338,6 +338,18 @@ export const APPS: Record<AppId, AppSpec> = {
     dock: null,
     guest: 4,
   },
+  // Trash: the last thing in the Dock of 2002, and in no other (src/apps/Trash.tsx): an empty folder
+  trash: {
+    id: 'trash',
+    name: 'Trash',
+    blurb: 'Nothing in it',
+    size: fit({ w: 0.42, h: 0.5 }, { w: 480, h: 340 }, { w: 620, h: 420 }),
+    min: { w: 360, h: 240 },
+    nudge: { x: 60, y: 20 },
+    resizable: true,
+    lightsY: 26,
+    dock: null,
+  },
 }
 
 export const APP_IDS = Object.keys(APPS) as AppId[]
@@ -345,7 +357,7 @@ export const APP_IDS = Object.keys(APPS) as AppId[]
 export const DOCK_APPS = APP_IDS.filter((id) => APPS[id].dock !== null).sort((a, b) => APPS[a].dock! - APPS[b].dock!)
 
 /** The windows that are the desktop's alone, with nothing of theirs on a phone: an address that names one names nothing there. */
-export const DESK_ONLY: AppId[] = ['mail', 'quicktime', 'photobooth', 'spotify', 'youtube', 'weather', 'investors', 'portal', 'arcade']
+export const DESK_ONLY: AppId[] = ['mail', 'quicktime', 'photobooth', 'spotify', 'youtube', 'weather', 'investors', 'portal', 'arcade', 'trash']
 
 /** The apps that are in the Dock only while they have something open, after its rule. */
 export const GUEST_APPS = APP_IDS.filter((id) => APPS[id].guest !== undefined).sort((a, b) => APPS[a].guest! - APPS[b].guest!)

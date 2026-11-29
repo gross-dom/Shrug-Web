@@ -23,6 +23,7 @@ import { folded } from './fold'
 import { clearJump, inbox, openConversation, setInboxQuery, showInGroup, type Conversation } from './state'
 import { SearchField, ShrugAvatar } from './ui'
 import { formatter } from '../os/dates'
+import { useThen } from '../os/era'
 
 // The parts of the group chat that the Mac window and the phone screen share:
 // the conversation itself, the message field, the list of conversations and
@@ -714,6 +715,8 @@ export const keepsCaret = {
  * have typed and not sent is kept with the conversation (src/apps/chat.ts),
  * not in the field. */
 export function Composer({ conversation, target }: { conversation: Conversation; target: string }) {
+  // (in 2002, Change Era, the field is not named for a service of nine years on)
+  const then = useThen()
   const text = useStore(unsent, (s) => s[conversation] ?? '')
   const waiting = useStore(attached, (s) => attachedTo(s, conversation))
   const draft = useStore(chat, (s) => (conversation === 'group' ? s.draft : null))
@@ -785,7 +788,7 @@ export function Composer({ conversation, target }: { conversation: Conversation;
               <i className="composer__caret" />
             </span>
           )}
-          <input ref={input} className="composer__input" type="text" dir="auto" placeholder={ghost ? '' : waiting.length ? 'Add comment or Send' : 'iMessage'} aria-label="iMessage" autoComplete="off" enterKeyHint="send" value={text} onChange={(e) => setUnsent(conversation, e.target.value)} />
+          <input ref={input} className="composer__input" type="text" dir="auto" placeholder={ghost ? '' : waiting.length ? 'Add comment or Send' : then ? 'Message' : 'iMessage'} aria-label={then ? 'Message' : 'iMessage'} autoComplete="off" enterKeyHint="send" value={text} onChange={(e) => setUnsent(conversation, e.target.value)} />
           <button type="submit" className="composer__send" aria-label="Send" data-ready={ready || undefined} aria-disabled={!ready} tabIndex={ready ? 0 : -1} {...keepsCaret}>
             <ArrowUp size={15} strokeWidth={2.8} aria-hidden />
           </button>

@@ -2,7 +2,7 @@ import { useId, type ReactNode } from 'react'
 import { PDF, set } from '../data/lettering'
 import { MARK, MARK_TALL, MARK_WIDE, onGround, VIP_LETTERS } from '../data/logo'
 import type { AppId } from './apps'
-import { ArcadeIcon, InvestorsIcon, JukeboxIcon, MailIcon, PhotoBoothIcon, QuickTimeIcon, SpotifyIcon, WeatherIcon, WorkspaceIcon, YouTubeIcon } from './icons-v1'
+import { ArcadeIcon, InvestorsIcon, JukeboxIcon, MailIcon, TrashIcon, PhotoBoothIcon, QuickTimeIcon, SpotifyIcon, WeatherIcon, WorkspaceIcon, YouTubeIcon } from './icons-v1'
 import { useThen } from './era'
 
 // The desktop's own icons, drawn here: app icons in the rounded-square shape a
@@ -293,6 +293,7 @@ const ICONS: Record<AppId, () => ReactNode> = {
   spotify: SpotifyIcon,
   youtube: YouTubeIcon,
   arcade: ArcadeIcon,
+  trash: TrashIcon,
   weather: WeatherIcon,
   workspace: WorkspaceIcon,
   investors: InvestorsIcon,

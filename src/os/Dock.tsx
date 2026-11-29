@@ -3,7 +3,7 @@ import { useNewReplies } from '../apps/state'
 import { APPS, GUEST_APPS, type AppId } from './apps'
 import { FIXED, dropOnDesk, layout, offDock, toDock } from './layout'
 import { dockPoint, prefersReducedMotion } from './dom'
-import { nameThen, useThen } from './era'
+import { appThen, nameThen, useThen } from './era'
 import { AppIcon } from './icons'
 import { useStore } from './store'
 import { activeApp, closeApp, focusApp, focusWindow, minimizeApp, openApp, wm } from './wm'
@@ -88,6 +88,7 @@ export function Dock() {
   const compact = useStore(wm, (s) => s.compact)
   const then = useThen()
   const DOCK = useStore(layout, (s) => s.dock)
+  const trashOpen = useStore(wm, (s) => s.wins.trash.open)
   const inDock = DOCK.join(' ')
   const openApps = useStore(wm, (s) => [...(inDock.split(' ') as AppId[]), ...GUEST_APPS].filter((id) => s.wins[id].open).join(' '))
   const active = useStore(wm, activeApp)
@@ -142,7 +143,7 @@ export function Dock() {
     items[to]!.focus()
   }
 
-  const guests = GUEST_APPS.filter((id) => open.includes(id) && !DOCK.includes(id))
+  const guests = GUEST_APPS.filter((id) => open.includes(id) && !DOCK.some((docked) => appThen(docked, then) === id))
 
   /** A press that became a drag has moved the icon: the click that ends it opens nothing. */
   const dragged = useRef(false)
@@ -192,44 +193,50 @@ export function Dock() {
     window.addEventListener('pointercancel', up)
   }
 
-  const tile = (id: AppId) => (
-    <button
-      key={id}
-      type="button"
-      className="dock__item"
-      data-dock-item
-      data-dock-app={id}
-      data-guest={!DOCK.includes(id) || undefined}
-      data-open={open.includes(id) || undefined}
-      aria-current={active === id || undefined}
-      data-hop={hopping === id || undefined}
-      aria-label={`${nameThen(id, APPS[id].name, then)}: ${APPS[id].blurb}${id === 'messages' && unread ? `, ${unread} unread` : ''}`}
-      aria-haspopup="menu"
-      aria-expanded={menu?.id === id || undefined}
-      onPointerDown={(e) => drag(e, id)}
-      onClick={() => !dragged.current && launch(id)}
-      onContextMenu={(e) => {
-        e.preventDefault()
-        if (compact) return
-        const r = e.currentTarget.getBoundingClientRect()
-        swell(null)
-        setMenu({ id, x: r.left + r.width / 2 })
-      }}
-    >
-      <span className="dock__label" aria-hidden>
-        {nameThen(id, APPS[id].name, then)}
-      </span>
-      <span className="dock__icon">
-        <AppIcon id={id} />
-        {id === 'messages' && unread > 0 && (
-          <span className="dock__badge" data-digits={String(unread).length} aria-hidden>
-            {unread}
-          </span>
-        )}
-      </span>
-      <span className="dock__dot" aria-hidden />
-    </button>
-  )
+  // (in 2002 an icon is what stood in its place that year, or is not there: os/era.ts, appThen. Where it is in
+  // the Dock and how it is dragged are still its own)
+  const tile = (id: AppId) => {
+    const as = appThen(id, then)
+    if (!as) return null
+    return (
+      <button
+        key={id}
+        type="button"
+        className="dock__item"
+        data-dock-item
+        data-dock-app={as}
+        data-guest={!DOCK.includes(id) || undefined}
+        data-open={open.includes(as) || undefined}
+        aria-current={active === as || undefined}
+        data-hop={hopping === as || undefined}
+        aria-label={`${nameThen(as, APPS[as].name, then)}: ${APPS[as].blurb}${as === 'messages' && unread ? `, ${unread} unread` : ''}`}
+        aria-haspopup="menu"
+        aria-expanded={menu?.id === as || undefined}
+        onPointerDown={(e) => drag(e, id)}
+        onClick={() => !dragged.current && launch(as)}
+        onContextMenu={(e) => {
+          e.preventDefault()
+          if (compact) return
+          const r = e.currentTarget.getBoundingClientRect()
+          swell(null)
+          setMenu({ id: as, x: r.left + r.width / 2 })
+        }}
+      >
+        <span className="dock__label" aria-hidden>
+          {nameThen(as, APPS[as].name, then)}
+        </span>
+        <span className="dock__icon">
+          <AppIcon id={as} />
+          {as === 'messages' && unread > 0 && (
+            <span className="dock__badge" data-digits={String(unread).length} aria-hidden>
+              {unread}
+            </span>
+          )}
+        </span>
+        <span className="dock__dot" aria-hidden />
+      </button>
+    )
+  }
 
   return (
     <nav className="dock" aria-label="Dock" data-compact={compact || undefined} data-menu={menu ? '' : undefined}>
@@ -265,8 +272,23 @@ export function Dock() {
         }}
       >
         {DOCK.map(tile)}
-        {guests.length > 0 && <span className="dock__rule" aria-hidden />}
+        {/* (today, what is open and not kept here is after a line. The Dock of 2002 had its applications,
+            kept or only open, before its line, and after it the Trash, which is where that Dock ended: it
+            stays where it is, and opens empty) */}
+        {!then && guests.length > 0 && <span className="dock__rule" aria-hidden />}
         {guests.map(tile)}
+        {then && <span className="dock__rule" aria-hidden />}
+        {then && (
+          <button type="button" className="dock__item" data-dock-item data-dock-app="trash" data-guest data-open={trashOpen || undefined} aria-current={active === 'trash' || undefined} aria-label={`${APPS.trash.name}: ${APPS.trash.blurb}`} onClick={() => launch('trash')}>
+            <span className="dock__label" aria-hidden>
+              {APPS.trash.name}
+            </span>
+            <span className="dock__icon">
+              <AppIcon id="trash" />
+            </span>
+            <span className="dock__dot" aria-hidden />
+          </button>
+        )}
       </div>
     </nav>
   )

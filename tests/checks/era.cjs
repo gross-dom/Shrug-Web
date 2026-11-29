@@ -8,7 +8,11 @@
 // someone who has asked for less motion. And the year across the rest of the desk (era-2002-windows.css,
 // era-2002-apps.css): the bar every window wears, the browser's bars round what would have been a page, each
 // application after the one it would have been, the player Spotify is drawn as, what is left out on the
-// desk, and the sheet to log in.
+// desk, and the sheet to log in. And what a pass over every window and flow found (29 Nov): the Dock ending
+// in the Trash, an icon put in the Dock keeping what it is that year, the Window menu naming every window,
+// one appearance, a clock without a date, a wallpaper that can be put on that year's desk and taken off it,
+// a message being written as the one chosen, the assistant's way back clear of the bar, a search field that
+// shows it has the keyboard, and the screen saver as that year had one.
 //   node era.cjs http://127.0.0.1:4273/
 const path = require('path')
 const A = require('./lib.cjs')
@@ -270,7 +274,7 @@ const check = (name, ok, detail = '') => {
   // ---- every window wears the year: a bar across its head, 22 high, its name in the middle and the lights in it.
   //      What would have been a page then is in a browser's window; the rest are the system's own
   const PAGES = { artstore: 'artstore', books: 'books', workspace: 'workspace', myvip: 'myvip', mail: 'mail', weather: 'weather', arcade: 'arcade' }
-  const NATIVE = ['messages', 'notes', 'about', 'terminal', 'wallpapers', 'updates', 'portal', 'preview', 'quicktime', 'photobooth', 'youtube', 'investors', 'spotify']
+  const NATIVE = ['messages', 'notes', 'about', 'terminal', 'wallpapers', 'updates', 'portal', 'preview', 'quicktime', 'photobooth', 'youtube', 'investors', 'spotify', 'trash']
   const frames = {}
   const looks = {}
   const scans = []
@@ -402,10 +406,10 @@ const check = (name, ok, detail = '') => {
   const all = Object.entries(frames)
   const off = (test) => all.filter(([, f]) => !test(f)).map(([app, f]) => `${app} ${JSON.stringify(f)}`).join(' ; ')
   const framed = (f) => f.high === 22 && f.across && f.centred && f.name === f.label && f.lights === '4,8,14' && f.kitLights === 0 && f.errors === 0
-  check('in 2002 each of the twenty other windows has a bar across its head, 22 high, with its own name in the middle and the three lights in it, 14 across; the lights the kit left room for are gone; and nothing goes wrong opening any', all.length === 20 && all.every(([, f]) => framed(f)), off(framed))
+  check('in 2002 each of the twenty-one other windows has a bar across its head, 22 high, with its own name in the middle and the three lights in it, 14 across; the lights the kit left room for are gone; and nothing goes wrong opening any', all.length === 21 && all.every(([, f]) => framed(f)), off(framed))
   check('the bar is on the stripes, or on brushed metal where the application was (QuickTime Player, and the player Spotify is drawn as)', all.every(([app, f]) => f.ground) && looks.quicktime.metal && looks.spotify.first.metal, JSON.stringify({ quicktime: looks.quicktime, spotify: looks.spotify.first.metal }))
   const native = (f) => f.titled === 'native' && f.under === 1 && f.foot === 0 && f.tools === null
-  check('thirteen are the system’s own windows: what they hold starts under the bar, and they have no browser’s bars', NATIVE.every((app) => native(frames[app])), NATIVE.filter((app) => !native(frames[app])).map((app) => `${app} ${JSON.stringify(frames[app])}`).join(' ; '))
+  check('fourteen are the system’s own windows: what they hold starts under the bar, and they have no browser’s bars', NATIVE.every((app) => native(frames[app])), NATIVE.filter((app) => !native(frames[app])).map((app) => `${app} ${JSON.stringify(frames[app])}`).join(' ; '))
   const paged = (app) => { const f = frames[app]; return f.titled === 'web' && f.tools === 'Back,Forward,Stop,Refresh,Home' && f.url === `@http://${f.host}/${PAGES[app]}` && f.from === 'Internet zone' && f.under === 69 && f.foot === 17 && f.hidden }
   check('seven would have been pages, and are in a browser’s window: five things it could be told to do, the line with the address this site answers to for that window, the page, and at the foot where it is from. The bars are a picture: nothing in them can be pressed, and they are kept from assistive technology', Object.keys(PAGES).every(paged), Object.keys(PAGES).filter((app) => !paged(app)).map((app) => `${app} ${JSON.stringify(frames[app])}`).join(' ; '))
   check('a window is dragged by its bar', looks.dragged === '60,40', looks.dragged)
@@ -467,6 +471,157 @@ const check = (name, ok, detail = '') => {
   await p.waitForTimeout(400)
   const sheet = await p.evaluate(() => { const a = getComputedStyle(document.querySelector('.account')); const go = getComputedStyle(document.querySelector('.account__go')); const field = getComputedStyle(document.querySelector('.account__field input')); return { stripes: /repeating-linear-gradient/.test(a.backgroundImage), glass: a.backdropFilter, corner: a.borderTopLeftRadius, go: go.height, field: field.height, looks: getComputedStyle(document.querySelector('.account__looks')).display, era: !!document.querySelector('.account__era')?.offsetWidth, cards: getComputedStyle(document.querySelector('.notify') ?? document.body).display } })
   check('the sheet to log in is on the stripes, square at its head, with a field and a button 22 high and no glass; it does not offer light and dark (that year had one appearance) and keeps the way back to today; and no card arrives at the screen’s corner', sheet.stripes && /none/.test(sheet.glass) && sheet.corner === '0px' && sheet.go === '22px' && sheet.field === '22px' && sheet.looks === 'none' && sheet.era && (sheet.cards === 'none' || !sheet.cards), JSON.stringify(sheet))
+  await t.ctx.close()
+
+  // ---- what a pass over every window and flow found (29 Nov)
+  // The Dock: it ends in the Trash, after its line; the Trash opens an empty window and is in no other year
+  t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty&era=2002&open=arcade' })
+  p = t.page
+  await p.waitForSelector('.wf[data-open][data-app="arcade"] .wf__title', { timeout: 20000 })
+  await p.waitForTimeout(1200)
+  const dockOf = () => p.evaluate(() => [...document.querySelectorAll('.dock [data-dock-item], .dock .dock__rule')].map((el) => (el.classList.contains('dock__rule') ? '|' : `${el.dataset.dockApp}=${el.querySelector('.dock__label')?.textContent.trim()}`)).join(' '))
+  const dock1 = await dockOf()
+  check('the Dock of 2002 ends as that Dock did: a line, and after it the Trash. A window open from the desk (the game) is before the line under its own name, with the mark of something running', / arcade=Arcade \| trash=Trash$/.test(dock1) && (await p.evaluate(() => document.querySelector('.dock [data-dock-app="arcade"]').dataset.open === 'true')), dock1)
+  const clock = await p.evaluate(() => document.querySelector('.menubar__clock')?.textContent ?? '')
+  check('the clock at the bar’s end is a day and a time, and no date, as it was', /(Mon|Tue|Wed|Thu|Fri|Sat|Sun)\s*\d{1,2}:\d{2}\s?[AP]M$/.test(clock.trim()) && !/(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)/.test(clock), clock.trim().slice(-24))
+  await p.locator('.dock [data-dock-app="trash"]').click()
+  await p.waitForSelector('.wf[data-open][data-app="trash"] .wf__title', { timeout: 8000 })
+  await p.waitForTimeout(700)
+  const trash = await p.evaluate(() => { const w = document.querySelector('.wf[data-open][data-app="trash"]'); const item = document.querySelector('.dock [data-dock-app="trash"]'); return { title: w.querySelector('.wf__title').textContent.trim(), foot: w.querySelector('.portal__foot')?.textContent ?? null, says: w.querySelector('[role="group"]')?.getAttribute('aria-label') ?? null, open: item.dataset.open ?? null, name: item.getAttribute('aria-label') } })
+  check('the Trash opens as a folder with nothing in it, and says so; its icon in the Dock has a name and the mark of something open', trash.title === 'Trash' && trash.foot === '0 items' && trash.says === 'Trash: no items' && trash.open === 'true' && /^Trash/.test(trash.name), JSON.stringify(trash))
+  // (the Window menu names every window that is open, the desk's among them, by its name that year)
+  await p.locator('.menubar__menu', { hasText: 'Window' }).click()
+  await p.waitForTimeout(350)
+  const windowMenu = await p.evaluate(() => [...document.querySelectorAll('.menu[data-show] .menu__item')].map((i) => i.textContent.trim()))
+  await p.keyboard.press('Escape'); await p.waitForTimeout(250)
+  check('the Window menu names every window that is open, those from the desk too', windowMenu.includes('Arcade') && windowMenu.includes('Trash'), windowMenu.join('|'))
+  // (one appearance: the Shrug menu offers no light and dark that year, and keeps the way back)
+  await p.locator('.menubar__menu').first().click()
+  await p.waitForTimeout(350)
+  const shrugMenu = await p.evaluate(() => [...document.querySelectorAll('.menu[data-show] .menu__item, .menu[data-show] .menu__heading')].map((i) => i.textContent.trim()))
+  check('the Shrug menu offers no Light or Dark in 2002 (that year had one appearance), and has the way back to today', !shrugMenu.some((m) => /^(Light|Dark|Appearance)$/.test(m)) && shrugMenu.includes('Back to Today'), shrugMenu.join('|'))
+  await p.locator('.menu[data-show] .menu__item', { hasText: 'Back to Today' }).click()
+  await p.waitForTimeout(1100)
+  const noTrash = await p.evaluate(() => ({ open: [...document.querySelectorAll('.wf[data-open]')].map((w) => w.dataset.app).join(), dock: !!document.querySelector('.dock [data-dock-app="trash"]'), rule: document.querySelectorAll('.dock .dock__rule').length }))
+  check('back today, the Trash is not in the Dock and its window is put away', !noTrash.open.split(',').includes('trash') && !noTrash.dock, JSON.stringify(noTrash))
+  await p.locator('.menubar__menu').first().click()
+  await p.waitForTimeout(350)
+  const todayMenu = await p.evaluate(() => [...document.querySelectorAll('.menu[data-show] .menu__item')].map((i) => i.textContent.trim()))
+  check('and today’s Shrug menu has Light and Dark as it had', todayMenu.includes('Light') && todayMenu.includes('Dark'), todayMenu.join('|'))
+  check('nothing went wrong in that', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
+  await t.ctx.close()
+  t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty&open=trash' })
+  p = t.page
+  await p.waitForSelector('.dock [data-dock-item]', { timeout: 20000 })
+  await p.waitForTimeout(1500)
+  check('asked for by its name today, no Trash opens', await p.evaluate(() => !document.querySelector('.wf[data-open][data-app="trash"]')))
+  await t.ctx.close()
+
+  // An icon dragged from that year's desk into the Dock is in the Dock what it was on the desk
+  t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty&era=2002' })
+  p = t.page
+  await p.waitForSelector('[data-desk="photobooth"]', { timeout: 20000 })
+  await p.waitForTimeout(1500)
+  const from = await p.locator('[data-desk="photobooth"]').boundingBox()
+  const shelf = await p.locator('.dock__shelf').boundingBox()
+  await p.mouse.move(from.x + from.width / 2, from.y + 20)
+  await p.mouse.down()
+  await p.mouse.move(from.x, from.y + 120, { steps: 5 })
+  await p.mouse.move(shelf.x + shelf.width / 2, shelf.y + 30, { steps: 12 })
+  await p.mouse.up()
+  await p.waitForTimeout(900)
+  const dragged = await p.evaluate(() => [...document.querySelectorAll('.dock [data-dock-item]')].map((el) => `${el.dataset.dockApp}=${el.querySelector('.dock__label')?.textContent.trim()}`).join(' '))
+  check('the game, dragged from the desk into the Dock, is the game there: its own name and icon, and not what stands in its place today', / arcade=Arcade /.test(` ${dragged} `) && !/photobooth|Photo Booth/.test(dragged) && (await p.evaluate(() => !document.querySelector('[data-desk="photobooth"]'))), dragged)
+  await t.ctx.close()
+
+  // A wallpaper can be put on that year's desk, is kept, and the year's own can be put back
+  t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty&era=2002&open=wallpapers' })
+  p = t.page
+  await p.waitForSelector('.wf[data-open] .walls-tile', { timeout: 20000 })
+  await p.waitForTimeout(900)
+  const picture = () => p.evaluate(() => getComputedStyle([...document.querySelectorAll('.os__picture')].pop()).backgroundImage.split('/').pop().replace(/["')]/g, ''))
+  const year = () => p.evaluate(() => document.querySelector('.walls-auto--year')?.getAttribute('aria-checked') ?? null)
+  const w0 = { desk: await picture(), year: await year(), marked: await p.evaluate(() => document.querySelectorAll('.wf[data-open] .walls-tile[data-on="true"]').length) }
+  await p.locator('.wf[data-open] .walls-tile').nth(2).click()
+  await p.waitForSelector('.wf[data-open] .walls-look', { timeout: 8000 })
+  const viewer = await p.evaluate(() => { const bar = getComputedStyle(document.querySelector('.wf[data-open] .vip-look__bar')); const act = getComputedStyle(document.querySelector('.wf[data-open] .walls-act')); return { stripes: /repeating-linear-gradient/.test(bar.backgroundImage), act: `${act.height} ${act.fontFamily.split(',')[0].replace(/"/g, '')}`, says: document.querySelector('.wf[data-open] .walls-act').textContent.trim() } })
+  await p.locator('.wf[data-open] .walls-act', { hasText: 'Set as Wallpaper' }).click()
+  await p.waitForTimeout(1300)
+  const w1 = { desk: await picture(), year: await year(), says: await p.evaluate(() => document.querySelector('.wf[data-open] .walls-act').textContent.trim()) }
+  await p.reload()
+  await p.waitForSelector('.wf[data-open] .walls-auto--year', { timeout: 20000 })
+  await p.waitForTimeout(1200)
+  const w2 = { desk: await picture(), year: await year() }
+  await p.locator('.walls-auto--year').click()
+  await p.waitForTimeout(900)
+  const w3 = { desk: await picture(), year: await year() }
+  check('in 2002 the desk wears the year’s own picture, and Wallpapers says so with a switch that is on and marks none of its own as the one on the desk', /era-2002/.test(w0.desk) && w0.year === 'true' && w0.marked === 0, JSON.stringify(w0))
+  check('a wallpaper opened there is looked at under a striped bar with gel buttons 20 high, in the year’s face', viewer.stripes && /^20px Lucida Grande$/.test(viewer.act) && viewer.says === 'Set as Wallpaper', JSON.stringify(viewer))
+  check('set as the wallpaper it goes on the desk, the switch goes off, and it is still there when the page is loaded again', !/era-2002/.test(w1.desk) && w1.year === 'false' && w1.says === 'On the Desktop' && w2.desk === w1.desk && w2.year === 'false', JSON.stringify({ w1, w2 }))
+  check('and the switch puts the year’s picture back', /era-2002/.test(w3.desk) && w3.year === 'true', JSON.stringify(w3))
+  check('nothing went wrong in that', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
+  await t.ctx.close()
+
+  // Group Chat: what is written in, and a message being written
+  t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty&era=2002&open=chat' })
+  p = t.page
+  await p.waitForSelector('.wf[data-open] .conv', { timeout: 20000 })
+  await p.waitForTimeout(1200)
+  await p.locator('.wf[data-open] .conv-list .conv').nth(1).click()
+  await p.waitForTimeout(700)
+  const field = await p.evaluate(() => { const i = document.querySelector('.wf[data-open] .composer__input'); return { placeholder: i?.getAttribute('placeholder') ?? null, label: i?.getAttribute('aria-label') ?? null } })
+  check('the field a message is written in says “Message” (iMessage is of a later year)', field.placeholder === 'Message' && !/iMessage/.test(`${field.placeholder} ${field.label}`), JSON.stringify(field))
+  const search = p.locator('.wf[data-open] .search input').first()
+  await search.focus()
+  await p.keyboard.press('Shift+Tab'); await p.keyboard.press('Tab'); await p.waitForTimeout(200)
+  const glow = await p.evaluate(() => getComputedStyle(document.querySelector('.wf[data-open] .search')).boxShadow)
+  check('a search field with the keyboard has the blue glow round it', /0px 0px 0px 3px/.test(glow), glow.slice(0, 120))
+  await p.locator('.wf[data-open] .im-pencil').click()
+  await p.waitForTimeout(800)
+  const writing = await p.evaluate(() => { const blue = (el) => getComputedStyle(el).backgroundColor === 'rgb(47, 104, 207)'; const w = document.querySelector('.wf[data-open]'); return { draft: blue(w.querySelector('.conv-write .conv')), others: [...w.querySelectorAll('.conv-list .conv')].filter(blue).length, cards: [...w.querySelectorAll('.im-opt')].map((c) => getComputedStyle(c).borderTopLeftRadius).join() } })
+  check('while a message to Shrug is being written it is the one row that is chosen, and what it can be about is offered on square cards', writing.draft && writing.others === 0 && writing.cards.split(',').every((r) => r === '0px') && writing.cards.length > 0, JSON.stringify(writing))
+  await t.ctx.close()
+
+  // Accredited Investors Only: its way back is whole, under the bar
+  t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty&era=2002&open=investors' })
+  p = t.page
+  await p.waitForSelector('.wf[data-open] .inv-go', { timeout: 20000 })
+  await p.waitForTimeout(700)
+  await p.locator('.wf[data-open] .inv-go').click()
+  await p.waitForSelector('.wf[data-open] .inv-back', { timeout: 8000 })
+  await p.waitForTimeout(900)
+  const assistant = await p.evaluate(() => { const w = document.querySelector('.wf[data-open]'); const back = w.querySelector('.inv-back').getBoundingClientRect(); const title = w.querySelector('.wf__title').getBoundingClientRect(); const icon = w.querySelector('.inv-back svg').getBoundingClientRect(); const first = w.querySelector('.inv-choice'); return { below: Math.round(back.top - title.bottom), whole: icon.left >= back.left && icon.right <= back.right, choice: first ? `${getComputedStyle(first).borderTopLeftRadius} ${getComputedStyle(first).backgroundColor}` : null } })
+  check('the assistant’s way back is a whole button clear of the title bar, and its answers are that year’s boxes to tick and not pills', assistant.below >= 6 && assistant.whole && /^0px rgba\(0, 0, 0, 0\)$/.test(assistant.choice ?? ''), JSON.stringify(assistant))
+  await t.ctx.close()
+
+  // The screen saver: black, no sky and no clock, what somebody said in the year's face, somewhere new each time
+  t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty&era=2002' })
+  p = t.page
+  await p.waitForSelector('.menubar__menu', { timeout: 20000 })
+  await p.waitForTimeout(900)
+  await p.locator('.menubar__menu').first().click()
+  await p.waitForTimeout(350)
+  await p.locator('.menu[data-show] .menu__item', { hasText: 'Start Screen Saver' }).click()
+  await p.waitForSelector('.saver[data-on]', { timeout: 8000 })
+  await p.waitForTimeout(1600)
+  const saver = await p.evaluate(() => { const s = document.querySelector('.saver[data-on]'); const cs = (sel) => getComputedStyle(s.querySelector(sel)); const said = s.querySelector('.saver__said, .saver__name').getBoundingClientRect(); const hint = s.querySelector('.saver__hint').getBoundingClientRect(); return { ground: getComputedStyle(s).backgroundColor, sky: cs('.saver__sky').display, clock: cs('.saver__clock').display, face: cs('.saver__name').fontFamily.split(',')[0].replace(/"/g, ''), mark: getComputedStyle(s.querySelector('.saver__foot'), '::before').content, inside: said.left >= 0 && said.right <= innerWidth && said.top >= 0 && said.bottom <= innerHeight, hint: `${Math.round(hint.width)}x${Math.round(hint.height)}`, told: s.getAttribute('aria-describedby') === 'saver-hint' } })
+  check('in 2002 the screen saver is black with no sky and no clock: Shrug’s mark, what somebody said and who they are, in the year’s face, on the screen; how to wake it is kept for whoever cannot see it', saver.ground === 'rgb(0, 0, 0)' && saver.sky === 'none' && saver.clock === 'none' && saver.face === 'Lucida Grande' && /ツ/.test(saver.mark) && saver.inside && saver.hint === '1x1' && saver.told, JSON.stringify(saver))
+  await p.keyboard.press('a')
+  await p.waitForTimeout(900)
+  check('a key wakes it', await p.evaluate(() => !document.querySelector('.saver[data-on]')))
+  check('nothing went wrong in that', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
+  await t.ctx.close()
+  t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty' })
+  p = t.page
+  await p.waitForSelector('.menubar__menu', { timeout: 20000 })
+  await p.waitForTimeout(900)
+  await p.locator('.menubar__menu').first().click()
+  await p.waitForTimeout(350)
+  await p.locator('.menu[data-show] .menu__item', { hasText: 'Start Screen Saver' }).click()
+  await p.waitForSelector('.saver[data-on]', { timeout: 8000 })
+  await p.waitForTimeout(900)
+  const saverNow = await p.evaluate(() => { const s = document.querySelector('.saver[data-on]'); return { sky: getComputedStyle(s.querySelector('.saver__sky')).display, clock: getComputedStyle(s.querySelector('.saver__clock')).display, mark: getComputedStyle(s.querySelector('.saver__foot'), '::before').content, moved: getComputedStyle(s.querySelector('.saver__foot')).transform } })
+  check('today’s screen saver is as it was: its sky, its clock, and nothing moved', saverNow.sky !== 'none' && saverNow.clock !== 'none' && saverNow.mark === 'none' && saverNow.moved === 'none', JSON.stringify(saverNow))
   await t.ctx.close()
 
   await browser.close()
