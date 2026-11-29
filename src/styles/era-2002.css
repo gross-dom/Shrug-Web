@@ -188,11 +188,11 @@
 /* ---- The Dock: a flat pane against the foot of the screen, square, measured from Dom's pictures of that
    system's own (29 Nov). The pane is white at two fifths, with nothing drawn on it (the Dock had lost its
    stripes by that year) and nothing blurred behind it; a light line inside its edge and a dark one outside;
-   66 high for icons of 50, which stand close together, 8 from the foot. */
+   66 high for icons of 50, which stand 56 apart (all but touching), 8 from the foot. */
 
 .os[data-era='2002'] .dock {
   --dock-size: 50px;
-  --dock-gap: 8px;
+  --dock-gap: 6px;
   bottom: 0;
 }
 
@@ -213,8 +213,8 @@
 /* (a thing is drawn with air about it, where that system's own filled their places: in the Dock each is a
    little larger, from its foot) */
 .os[data-era='2002'] .dock__icon .app-icon[data-thing] {
-  transform: scale(1.12);
-  transform-origin: 50% 90%;
+  transform: scale(1.18);
+  transform-origin: 50% 91%;
 }
 
 /* (what is open has a small black triangle under it) */
