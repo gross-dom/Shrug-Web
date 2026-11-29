@@ -376,10 +376,34 @@
   background: none;
 }
 
+/* (at its head, where that system's own window had a great blue X of gel, Shrug's mark in the same: the one
+   the menu bar has where the Apple was. Today's black tile is not drawn that year) */
 .os[data-era='2002'] .wf[data-app='about'] .about__icon {
-  width: 96px;
-  height: 96px;
-  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.35));
+  display: grid;
+  place-items: center;
+  width: auto;
+  height: 84px;
+  filter: drop-shadow(0 2px 2px rgba(0, 20, 70, 0.35));
+}
+
+.os[data-era='2002'] .wf[data-app='about'] .about__icon > svg {
+  display: none;
+}
+
+.os[data-era='2002'] .wf[data-app='about'] .about__icon::before {
+  content: '¯\\_(ツ)_/¯';
+  background: linear-gradient(to bottom, #e3f2ff 0, #8cc4fa 30%, #3a8ae8 52%, #1a5cc8 80%, #5ea6f2 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  font-family: 'Hiragino Kaku Gothic Pro', 'Hiragino Sans', Osaka, var(--era-font);
+  font-size: 54px;
+  font-weight: 700;
+  line-height: 84px;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  -webkit-text-stroke: 1.2px #0f4aa6;
+  paint-order: stroke fill;
 }
 
 /* (its name, large, in the serif the system's own name was set in) */
@@ -638,15 +662,18 @@
   line-height: 14px;
 }
 
-/* (the line at a window's foot that counts what is in it) */
+/* (the line that counts what is in a folder: in that system's Finder it was at a window's head, under its
+   bar, and not at its foot) */
 .os[data-era='2002'] .wf[data-app='updates'] .upd-foot,
 .os[data-era='2002'] .wf:is([data-app='portal'], [data-app='trash']) .portal__foot {
+  order: -1;
   height: 20px;
   min-height: 20px;
   margin: 0;
   padding-top: 0;
   padding-bottom: 0;
-  border-top: 1px solid var(--era-line);
+  border-top: 0;
+  border-bottom: 1px solid var(--era-line);
   background: var(--era-stripes);
   color: #000;
   font-family: var(--era-font);

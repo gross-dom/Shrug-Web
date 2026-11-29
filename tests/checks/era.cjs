@@ -13,7 +13,9 @@
 // one appearance, a clock without a date, a wallpaper that can be put on that year's desk and taken off it,
 // a message being written as the one chosen, the assistant's way back clear of the bar, a search field that
 // shows it has the keyboard, and the screen saver as that year had one. And the icons of that year, which are
-// things and not tiles (os/icons-2002.tsx).
+// things and not tiles (os/icons-2002.tsx). And what Dom's pictures of that system's own showed (29 Nov): the
+// Dock's pane flat and close-set, the Finder's window with its count under the toolbar, a window that is not in
+// front seen through at its bar, and Shrug's mark in blue gel where that system had its X.
 //   node era.cjs http://127.0.0.1:4273/
 const path = require('path')
 const A = require('./lib.cjs')
@@ -90,7 +92,7 @@ const check = (name, ok, detail = '') => {
       chipTall: Math.round(box('.pf__chips .chip')?.height ?? 0),
       title: Math.round(lead?.height ?? 0),
       centred: !!head && Math.abs(head.left + head.width / 2 - (win.left + win.width / 2)) < 12,
-      stripes: /repeating-linear-gradient/.test(getComputedStyle(w.querySelector('.ss-window')).backgroundImage),
+      stripes: ['.ss-window__bar .lead', '.ss-window__bar .tools', '.pf__chips', '.pf__foot'].every((sel) => /repeating-linear-gradient/.test(cs(sel)?.backgroundImage ?? '')),
       ground: cs('.pf__main')?.backgroundColor,
       files: w.querySelectorAll('.pf-file').length,
       foot: Math.round(box('.pf__foot')?.height ?? 0),
@@ -661,6 +663,72 @@ const check = (name, ok, detail = '') => {
   const saverNow = await p.evaluate(() => { const s = document.querySelector('.saver[data-on]'); return { sky: getComputedStyle(s.querySelector('.saver__sky')).display, clock: getComputedStyle(s.querySelector('.saver__clock')).display, mark: getComputedStyle(s.querySelector('.saver__foot'), '::before').content, moved: getComputedStyle(s.querySelector('.saver__foot')).transform } })
   check('today’s screen saver is as it was: its sky, its clock, and nothing moved', saverNow.sky !== 'none' && saverNow.clock !== 'none' && saverNow.mark === 'none' && saverNow.moved === 'none', JSON.stringify(saverNow))
   await t.ctx.close()
+
+  // ---- measured against Dom's pictures of that system's own (29 Nov): the Dock's pane, the Finder's window,
+  // a window that is not the one in front, and the window that says what this is
+  t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty&era=2002&open=portfolio,faqs,trash' })
+  p = t.page
+  await p.waitForSelector('.wf[data-open][data-app="trash"] .wf__title', { timeout: 20000 })
+  await p.waitForTimeout(1500)
+  const pane = await p.evaluate(() => { const shelf = document.querySelector('.dock__shelf'); const s = getComputedStyle(shelf); const item = document.querySelector('.dock [data-dock-app="finder"]').getBoundingClientRect(); const rule = document.querySelector('.dock .dock__rule').getBoundingClientRect(); const b = shelf.getBoundingClientRect(); return { picture: s.backgroundImage, colour: s.backgroundColor, blur: s.backdropFilter ?? s.webkitBackdropFilter ?? 'none', high: Math.round(b.height), item: Math.round(item.width), icon: Math.round(item.height), rule: Math.round(rule.height), ruleFoot: Math.round(innerHeight - rule.bottom), foot: Math.round(b.bottom - item.bottom) } })
+  check('the Dock’s pane is flat white at two fifths with nothing drawn on it and nothing blurred behind it (that Dock had lost its stripes), 66 high for icons of 50 standing 58 apart and 8 from the foot; and the line before the Trash parts the pane from head to foot', pane.picture === 'none' && pane.colour === 'rgba(255, 255, 255, 0.4)' && pane.blur === 'none' && pane.high === 66 && pane.icon === 50 && pane.item === 58 && pane.foot === 8 && pane.rule >= 65 && pane.ruleFoot === 0, JSON.stringify(pane))
+  const windows = await p.evaluate(() => {
+    const win = (app) => document.querySelector(`.wf[data-app="${app}"]`)
+    const cs = (el, pseudo) => getComputedStyle(el, pseudo)
+    const f = win('finder')
+    const lead = f.querySelector('.ss-window__bar .lead')
+    const parts = [...f.querySelectorAll('.tool__cap--set .tool__part')].filter((el) => el.offsetWidth > 0)
+    const foot = f.querySelector('.pf__foot').getBoundingClientRect()
+    const count = f.querySelector('.pf__count').getBoundingClientRect()
+    const fr = f.getBoundingClientRect()
+    const n = win('notes')
+    const tr = win('trash')
+    return {
+      // the Finder's window (it is behind the others here: what does not change with that is measured)
+      lozenge: `${cs(lead, '::after').width} ${cs(lead, '::after').height}`,
+      glass: cs(f.querySelector('.search__glass')).display,
+      path: cs(f.querySelector('.pf__path')).display,
+      countOver: Math.round(f.querySelector('.pf__chips').getBoundingClientRect().top - foot.bottom),
+      countUnder: Math.round(foot.top - f.querySelector('.ss-window__bar .tools').getBoundingClientRect().bottom),
+      countMid: Math.abs(Math.round(count.left + count.width / 2 - (fr.left + fr.width / 2))),
+      grip: cs(f.querySelector('.pf__main'), '::after').width,
+      parts: parts.length,
+      // what is not in front
+      behindLead: /rgba\(255, 255, 255, 0\.66\)/.test(cs(lead).backgroundImage),
+      behindName: cs(f.querySelector('.ss-window__bar .heading')).color,
+      behindTools: [...f.querySelectorAll('.ss-window__bar .tools > *')].map((el) => cs(el).opacity).join(),
+      behindOn: parts.map((el) => (/127, 176, 240/.test(cs(el).backgroundImage) ? 'blue' : cs(el).backgroundImage === 'none' ? 'clear' : 'grey')).join(),
+      behindTitle: /rgba\(255, 255, 255, 0\.66\)/.test(cs(n.querySelector('.wf__title')).backgroundImage),
+      frontTitle: /0\.66\)/.test(cs(tr.querySelector('.wf__title')).backgroundImage),
+      // a folder's window, and one that is no folder
+      folderLozenge: cs(tr.querySelector('.wf__title'), '::after').width,
+      plainLozenge: cs(n.querySelector('.wf__title'), '::after').content,
+      folderCount: Math.round(tr.querySelector('.portal__empty').getBoundingClientRect().top - tr.querySelector('.portal__foot').getBoundingClientRect().bottom),
+      row: cs(tr.querySelector('.wf__title')).boxShadow !== 'none',
+    }
+  })
+  check('the Finder’s window has, at the far end of its bar, the small clear button a window with a toolbar had; its field to search is plain, with what it is for under it; and the line that counts what is in it is under the toolbar and over the verticals, the count in its middle, with no path beside it, and the three strokes at the window’s own corner', windows.lozenge === '20px 10px' && windows.glass === 'none' && windows.path === 'none' && windows.countUnder >= 0 && windows.countUnder <= 2 && windows.countOver === 0 && windows.countMid <= 2 && windows.grip === '12px' && windows.parts === 2, JSON.stringify(windows))
+  check('a window that is not the one in front has a bar that can be seen through, its name grey, what is in its toolbar faded and nothing in it blue; the one in front has a bar that cannot', windows.behindLead && windows.behindTitle && !windows.frontTitle && windows.behindName === 'rgb(122, 122, 122)' && windows.behindTools.split(',').every((o) => o === '0.55') && !/blue/.test(windows.behindOn), JSON.stringify(windows))
+  check('a folder’s window (the Trash) has that button too and counts what is in it at its head; a window that is no folder (FAQs) has no such button; and the row under a bar is the bar’s, so nothing behind shows in it', windows.folderLozenge === '20px' && windows.plainLozenge === 'none' && windows.folderCount === 0 && windows.row, JSON.stringify(windows))
+  // (brought to the front, the way it is looked at is the one blue part of two)
+  await p.locator('.dock [data-dock-app="finder"]').click()
+  await p.waitForSelector('.wf[data-app="finder"][data-active]', { timeout: 8000 })
+  await p.mouse.move(600, 120)
+  await p.waitForTimeout(600)
+  const front = await p.evaluate(() => { const f = document.querySelector('.wf[data-app="finder"]'); const cs = (el) => getComputedStyle(el); return { on: [...f.querySelectorAll('.tool__cap--set .tool__part')].filter((el) => el.offsetWidth > 0).map((el) => (el.getAttribute('aria-pressed') === 'true' ? 'on:' : 'off:') + (/127, 176, 240/.test(cs(el).backgroundImage) ? 'blue' : cs(el).backgroundImage === 'none' ? 'clear' : 'other')).join(), lead: /0\.66\)/.test(cs(f.querySelector('.ss-window__bar .lead')).backgroundImage), tools: cs(f.querySelector('.ss-window__bar .tools > *')).opacity } })
+  check('in front, of the two ways it can be looked at the one it is in is blue and the other clear, and its bar is whole again', front.on === 'on:blue,off:clear' && !front.lead && front.tools === '1', JSON.stringify(front))
+  check('nothing went wrong in that', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
+  await t.ctx.close()
+  for (const year of ['2002', 'now']) {
+    t = await A.open(browser, { device: 'desktop', base: BASE, query: `still&empty&era=${year}&open=about` })
+    p = t.page
+    await p.waitForSelector('.wf[data-open][data-app="about"] .about__icon', { timeout: 20000 })
+    await p.waitForTimeout(900)
+    const about = await p.evaluate(() => { const icon = document.querySelector('.wf[data-app="about"] .about__icon'); const mark = getComputedStyle(icon, '::before'); const r = icon.getBoundingClientRect(); const w = icon.closest('.wf').getBoundingClientRect(); return { mark: mark.content, tile: getComputedStyle(icon.querySelector('svg')).display, clip: mark.backgroundClip ?? mark.webkitBackgroundClip, inside: r.left >= w.left && r.right <= w.right } })
+    if (year === '2002') check('in 2002 the window that says what this is has Shrug’s mark at its head in blue gel, where that system’s had its X, and not today’s black tile', /ツ/.test(about.mark) && about.tile === 'none' && about.clip === 'text' && about.inside, JSON.stringify(about))
+    else check('today it has the tile it had', about.mark === 'none' && about.tile !== 'none', JSON.stringify(about))
+    await t.ctx.close()
+  }
 
   await browser.close()
   console.log(failed ? `${failed} FAILED` : 'ALL PASS')

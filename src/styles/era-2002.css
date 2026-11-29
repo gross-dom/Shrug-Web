@@ -185,27 +185,41 @@
   text-transform: none;
 }
 
-/* ---- The Dock: a flat pane of glass against the foot of the screen, square, with a line at its edge */
+/* ---- The Dock: a flat pane against the foot of the screen, square, measured from Dom's pictures of that
+   system's own (29 Nov). The pane is white at two fifths, with nothing drawn on it (the Dock had lost its
+   stripes by that year) and nothing blurred behind it; a light line inside its edge and a dark one outside;
+   66 high for icons of 50, which stand close together, 8 from the foot. */
 
 .os[data-era='2002'] .dock {
+  --dock-size: 50px;
+  --dock-gap: 8px;
   bottom: 0;
 }
 
 .os[data-era='2002'] .dock__shelf {
-  padding: 4px 8px 5px;
-  border: 1px solid rgba(255, 255, 255, 0.55);
-  border-bottom: 0;
+  height: calc(var(--dock-size) + 16px);
+  padding: 0 7px 8px;
+  border: 0;
   border-radius: 0;
-  background:
-    repeating-linear-gradient(to bottom, rgba(255, 255, 255, 0.16) 0, rgba(255, 255, 255, 0.16) 1px, rgba(255, 255, 255, 0) 1px, rgba(255, 255, 255, 0) 2px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0.28));
-  -webkit-backdrop-filter: blur(3px);
-  backdrop-filter: blur(3px);
-  box-shadow: 0 0 0 1px rgba(20, 40, 90, 0.28);
+  background: rgba(255, 255, 255, 0.4);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow:
+    inset 1px 1px 0 rgba(255, 255, 255, 0.5),
+    inset -1px 0 0 rgba(255, 255, 255, 0.5),
+    0 0 0 1px rgba(6, 26, 78, 0.24);
+}
+
+/* (a thing is drawn with air about it, where that system's own filled their places: in the Dock each is a
+   little larger, from its foot) */
+.os[data-era='2002'] .dock__icon .app-icon[data-thing] {
+  transform: scale(1.12);
+  transform-origin: 50% 90%;
 }
 
 /* (what is open has a small black triangle under it) */
 .os[data-era='2002'] .dock__dot {
+  bottom: -8px;
   width: 0;
   height: 0;
   border: 4px solid transparent;
@@ -216,10 +230,17 @@
   box-shadow: none;
 }
 
+/* (the line before the Trash: the pane parted from its head to its foot, dark, with the light line of each
+   part's edge either side of it) */
 .os[data-era='2002'] .dock__rule {
+  align-self: stretch;
   width: 1px;
-  background: rgba(255, 255, 255, 0.7);
-  box-shadow: 1px 0 0 rgba(20, 40, 90, 0.25);
+  height: auto;
+  margin: 0 7px -8px;
+  background: rgba(6, 26, 78, 0.62);
+  box-shadow:
+    -1px 0 0 rgba(255, 255, 255, 0.5),
+    1px 0 0 rgba(255, 255, 255, 0.5);
 }
 
 /* (a name over an icon is words and their shadow, with nothing behind them) */
@@ -354,7 +375,9 @@
   --ss-text-faint: #7d7d7d;
   --ss-line: #b8b8b8;
   --ss-line-faint: #d6d6d6;
-  background: var(--era-stripes);
+  /* (each of its bars is on the stripes itself, and the window has nothing behind them: the bar with its
+     name can then be seen through when the window is not the one in front, as that system's was) */
+  background: none;
   color: #000;
   font-family: var(--era-font);
   font-size: 13px;
@@ -384,13 +407,17 @@
 
 /* (its name, in the middle of a bar 22 high) */
 .os[data-era='2002'] .pf .ss-window__bar .lead {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
   height: 22px;
   padding: 0 70px;
   border-bottom: 1px solid #b4b4b4;
-  background: linear-gradient(to bottom, rgba(255, 255, 255, 0.5), rgba(214, 214, 214, 0.55));
+  border-radius: 6px 6px 0 0;
+  background:
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.5), rgba(214, 214, 214, 0.55)),
+    var(--era-stripes);
 }
 
 .os[data-era='2002'] .pf .ss-window__bar .lead > :not(.heading):not(.sr-only) {
@@ -418,6 +445,7 @@
   justify-content: space-between;
   gap: 18px;
   padding: 7px 14px 5px;
+  background: var(--era-stripes);
 }
 
 .os[data-era='2002'] .pf .ss-window__spacer {
@@ -450,14 +478,48 @@
   color: #222;
 }
 
-.os[data-era='2002'] .pf .tool__cap--set,
+/* (of the ways it can be looked at, the one it is in is the blue one: the others are clear) */
 .os[data-era='2002'] .pf .tool[aria-pressed='true'] .tool__cap,
-.os[data-era='2002'] .pf .tool[aria-checked='true'] .tool__cap {
+.os[data-era='2002'] .pf .tool[aria-checked='true'] .tool__cap,
+.os[data-era='2002'] .pf .tool__cap--set [aria-pressed='true'] {
   background: linear-gradient(to bottom, #cfe1fb 0, #7fb0f0 46%, #4d8fe6 54%, #a9d6ff 100%);
   box-shadow:
     inset 0 0 0 1px #3f66b0,
     0 1px 1px rgba(0, 0, 0, 0.2);
   color: #0a2a66;
+}
+
+/* (the ways it can be looked at share one capsule: square parts with a line between them) */
+.os[data-era='2002'] .pf .tool__cap--set {
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+.os[data-era='2002'] .pf .tool__cap--set .tool__part {
+  width: 28px;
+  height: 22px;
+  border-radius: 0;
+  color: #222;
+}
+
+.os[data-era='2002'] .pf .tool__cap--set .tool__part + .tool__part {
+  border-left: 1px solid #8a8a8a;
+}
+
+.os[data-era='2002'] .pf .tool__cap--set .tool__part[aria-pressed='true'] + .tool__part,
+.os[data-era='2002'] .pf .tool__cap--set .tool__part + .tool__part[aria-pressed='true'] {
+  border-left-color: #3f66b0;
+}
+
+/* (the field that searches it: white, long and round, sunk a little, and nothing in it until something is
+   written: what it is for is under it, as it is for everything in the toolbar) */
+.os[data-era='2002'] .pf .tool--search .search__glass {
+  display: none;
+}
+
+.os[data-era='2002'] .pf .tool--search .search__input::placeholder {
+  color: transparent;
 }
 
 /* (the field that searches it: white, long and round, sunk a little) */
@@ -489,6 +551,7 @@
   padding: 7px 14px 8px;
   overflow: visible;
   border-bottom: 1px solid var(--era-line);
+  background: var(--era-stripes);
   mask-image: none;
 }
 
@@ -595,29 +658,85 @@
   font-weight: 400;
 }
 
-/* (the line at its foot that counts what is in it, on the stripes; and at its corner the three strokes a
-   window was pulled larger by) */
+/* (the line that counts what is in it. In that system's Finder it was not at a window's foot: it was under
+   the toolbar, on the stripes, with the count in its middle (Dom's pictures of it, 29 Nov). It is drawn
+   there, before the verticals; where it leads from is not said in it, a line of that kind being of a later
+   year. And at the window's corner are the three strokes a window was pulled larger by) */
 .os[data-era='2002'] .pf__foot {
+  order: -1;
   position: relative;
+  justify-content: center;
   height: 20px;
   min-height: 20px;
-  padding-right: 22px;
-  border-top: 1px solid var(--era-line);
+  border-top: 0;
+  border-bottom: 1px solid var(--era-line);
   background: var(--era-stripes);
   color: #000;
   font-family: var(--era-font);
   font-size: 11px;
 }
 
-.os[data-era='2002'] .pf__foot::after {
+.os[data-era='2002'] .pf__path {
+  display: none;
+}
+
+.os[data-era='2002'] .pf__main {
+  position: relative;
+}
+
+.os[data-era='2002'] .pf__main::after {
   content: '';
   position: absolute;
+  z-index: 2;
   right: 2px;
   bottom: 2px;
   width: 12px;
   height: 12px;
   background: linear-gradient(135deg, transparent 0 30%, #8d8d8d 30% 36%, #fff 36% 42%, transparent 42% 52%, #8d8d8d 52% 58%, #fff 58% 64%, transparent 64% 74%, #8d8d8d 74% 80%, #fff 80% 86%, transparent 86%);
   pointer-events: none;
+}
+
+/* (at the far end of the bar, the small clear button a window with a toolbar had there. It showed and hid
+   the toolbar; here it is a picture of one, as a browser's bars are) */
+.os[data-era='2002'] .pf .ss-window__bar .lead::after,
+.os[data-era='2002'] .wf[data-titled='native']:is([data-app='updates'], [data-app='portal'], [data-app='trash'], [data-app='wallpapers'], [data-app='preview']) .wf__title::after {
+  content: '';
+  position: absolute;
+  top: 6px;
+  right: 9px;
+  width: 20px;
+  height: 10px;
+  border-radius: 5px;
+  background: linear-gradient(to bottom, #ffffff 0, #f1f1f1 45%, #dadada 55%, #f7f7f7 100%);
+  box-shadow:
+    inset 0 0 0 1px #7d7d7d,
+    0 1px 0 rgba(255, 255, 255, 0.8);
+  pointer-events: none;
+}
+
+/* ---- A window that is not the one in front. Its bar could be seen through, its name and what was in its
+   toolbar went grey, and nothing in it was blue (Dom's pictures, 29 Nov). */
+
+.os[data-era='2002'] .wf:not([data-active]) .wf__title,
+.os[data-era='2002'] .wf:not([data-active]) .pf .ss-window__bar .lead {
+  background:
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.34), rgba(214, 214, 214, 0.38)),
+    repeating-linear-gradient(to bottom, rgba(255, 255, 255, 0.66) 0, rgba(253, 253, 253, 0.66) 1.5px, rgba(232, 232, 232, 0.62) 2.5px, rgba(236, 236, 236, 0.62) 4px);
+}
+
+.os[data-era='2002'] .wf:not([data-active]) .pf .ss-window__bar .heading {
+  color: #7a7a7a;
+}
+
+.os[data-era='2002'] .wf:not([data-active]) .pf .ss-window__bar .tools > * {
+  opacity: 0.55;
+}
+
+.os[data-era='2002'] .wf:not([data-active]) .pf .tool__cap--set .tool__part[aria-pressed='true'],
+.os[data-era='2002'] .wf:not([data-active]) .pf .chip[aria-pressed='true'] {
+  background: linear-gradient(to bottom, #f4f4f4 0, #dcdcdc 46%, #cdcdcd 54%, #e6e6e6 100%);
+  box-shadow: inset 0 0 0 1px #8a8a8a;
+  color: #222;
 }
 
 /* (and before its name in the bar, the small folder a window of the Finder's had there) */

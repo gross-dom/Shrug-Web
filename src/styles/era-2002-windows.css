@@ -40,6 +40,9 @@
   font-size: 13px;
   line-height: 22px;
   text-shadow: 0 1px 0 rgba(255, 255, 255, 0.8);
+  /* (the one row between the bar and what the window holds is the bar's too: left bare, whatever was behind
+     the window showed in it as a line of scraps) */
+  box-shadow: 0 1px 0 #dcdcdc;
   cursor: default;
   user-select: none;
 }
