@@ -12,7 +12,8 @@
 // in the Trash, an icon put in the Dock keeping what it is that year, the Window menu naming every window,
 // one appearance, a clock without a date, a wallpaper that can be put on that year's desk and taken off it,
 // a message being written as the one chosen, the assistant's way back clear of the bar, a search field that
-// shows it has the keyboard, and the screen saver as that year had one.
+// shows it has the keyboard, and the screen saver as that year had one. And the icons of that year, which are
+// things and not tiles (os/icons-2002.tsx).
 //   node era.cjs http://127.0.0.1:4273/
 const path = require('path')
 const A = require('./lib.cjs')
@@ -532,6 +533,41 @@ const check = (name, ok, detail = '') => {
   await p.waitForTimeout(900)
   const dragged = await p.evaluate(() => [...document.querySelectorAll('.dock [data-dock-item]')].map((el) => `${el.dataset.dockApp}=${el.querySelector('.dock__label')?.textContent.trim()}`).join(' '))
   check('the game, dragged from the desk into the Dock, is the game there: its own name and icon, and not what stands in its place today', / arcade=Arcade /.test(` ${dragged} `) && !/photobooth|Photo Booth/.test(dragged) && (await p.evaluate(() => !document.querySelector('[data-desk="photobooth"]'))), dragged)
+  await p.locator('.dock [data-dock-app="arcade"]').click({ button: 'right' })
+  await p.waitForSelector('.dock-menu', { timeout: 6000 })
+  await p.waitForTimeout(300)
+  const dockMenu = await p.evaluate(() => ({ name: document.querySelector('.dock-menu').getAttribute('aria-label'), items: [...document.querySelectorAll('.dock-menu__item')].map((i) => i.textContent.trim()) }))
+  await p.locator('.dock-menu__item', { hasText: 'Remove from Dock' }).click().catch(() => {})
+  await p.waitForTimeout(900)
+  const takenOut = await p.evaluate(() => ({ dock: !!document.querySelector('.dock [data-dock-app="arcade"]'), desk: !!document.querySelector('[data-desk="photobooth"]') }))
+  check('its menu there is under its own name and can take it out of the Dock again, back to the desk', dockMenu.name === 'Arcade' && dockMenu.items.includes('Remove from Dock') && !takenOut.dock && takenOut.desk, JSON.stringify({ dockMenu, takenOut }))
+  await t.ctx.close()
+
+  // The icons of that year are things and not tiles (os/icons-2002.tsx), wherever an icon is
+  t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty&era=2002&open=preview,weather,arcade,portfolio' })
+  p = t.page
+  await p.waitForSelector('.wf[data-open][data-app="finder"]', { timeout: 20000 })
+  await p.waitForSelector('.dock [data-dock-app="weather"]', { timeout: 20000 })
+  await p.waitForTimeout(1500)
+  const things = await p.evaluate(() => {
+    const drawn = (svg) => !!svg && svg.hasAttribute('data-thing') && svg.querySelectorAll('linearGradient, radialGradient, pattern').length > 0 && svg.getBoundingClientRect().width > 20
+    const dock = [...document.querySelectorAll('.dock [data-dock-item]')].map((el) => [el.dataset.dockApp, drawn(el.querySelector('svg'))])
+    const desk = [...document.querySelectorAll('[data-desk]')].map((el) => [el.dataset.desk, drawn(el.querySelector('.desk__icon svg'))])
+    const ids = [...document.querySelectorAll('svg[data-thing] [id]')].map((el) => el.id)
+    return { dock, desk, lock: !!document.querySelector('[data-desk="updates"] svg[data-thing] [data-lock]'), finder: document.querySelectorAll('.wf[data-app="finder"] svg.folder-icon').length, finderThings: document.querySelectorAll('.wf[data-app="finder"] svg.folder-icon[data-thing]').length, twice: ids.length - new Set(ids).size, scale: getComputedStyle(document.querySelector('[data-desk="investors"] .desk__icon svg')).transform }
+  })
+  const plain = ['quicktime', 'one-pager']
+  check('in 2002 every icon in the Dock is a thing drawn for that year (a case, bubbles, a pad, a monitor, a letter, a chair, a frame, books, a card; a glass, a sky and a joystick for what is open; and the Trash), and none is a tile', things.dock.length >= 13 && things.dock.every(([, thing]) => thing) && ['preview', 'weather', 'arcade', 'trash'].every((id) => things.dock.some(([app]) => app === id)), JSON.stringify(things.dock))
+  check('so is every icon on the desk, its folders among them (the locked one with its padlock); QuickTime Player keeps its mark and a document is still a page', things.desk.filter(([id]) => !plain.includes(id)).every(([, thing]) => thing) && things.desk.filter(([id]) => plain.includes(id)).every(([, thing]) => !thing) && things.lock, JSON.stringify({ desk: things.desk, lock: things.lock }))
+  check('and Portfolio’s folders; no two things on the page share what they are filled with; and on the desk a thing has its place to itself', things.finder > 0 && things.finderThings === things.finder && things.twice === 0 && things.scale === 'none', JSON.stringify({ finder: things.finder, finderThings: things.finderThings, twice: things.twice, scale: things.scale }))
+  check('nothing went wrong in that', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
+  await t.ctx.close()
+  t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty&open=portfolio' })
+  p = t.page
+  await p.waitForSelector('.wf[data-open][data-app="finder"]', { timeout: 20000 })
+  await p.waitForTimeout(1200)
+  const tiles = await p.evaluate(() => ({ things: document.querySelectorAll('svg[data-thing]').length, icons: document.querySelectorAll('.dock svg.app-icon').length }))
+  check('today nothing is drawn as a thing: the Dock’s tiles are as they were', tiles.things === 0 && tiles.icons >= 9, JSON.stringify(tiles))
   await t.ctx.close()
 
   // A wallpaper can be put on that year's desk, is kept, and the year's own can be put back
