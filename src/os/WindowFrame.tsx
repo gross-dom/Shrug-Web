@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { Popover } from '../kit/motion/Popover'
 import { APPS, type AppId, type Size } from './apps'
-import { dockPoint } from './dom'
+import { minPoint } from './dom'
 import { era, nameThen } from './era'
 import { BrowserBars, BrowserFoot, PAGES } from './EraBrowser'
 import { useStore } from './store'
@@ -328,7 +328,7 @@ export function WindowFrame({ id, children }: { id: AppId; children: ReactNode }
             <path d="M3.6 3.6l4.8 4.8M8.4 3.6L3.6 8.4" />
           </svg>
         </button>
-        <button type="button" className="wf__light" data-kind="min" aria-label={`Minimize ${spec.name}`} disabled={!spec.resizable} onClick={() => minimizeApp(id, dockPoint(id))}>
+        <button type="button" className="wf__light" data-kind="min" aria-label={`Minimize ${spec.name}`} disabled={!spec.resizable} onClick={() => minimizeApp(id, minPoint(id))}>
           <svg viewBox="0 0 12 12" aria-hidden>
             <path d="M2.8 6h6.4" />
           </svg>

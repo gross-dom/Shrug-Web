@@ -13,4 +13,15 @@ export function dockPoint(id: AppId): Point | null {
   return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
 }
 
+/** Where a window goes when it is put away, and comes back from. Today that is its icon in the Dock. In 2002
+ * (Change Era) a window put away stood in the Dock by itself, at the far end before the Trash (os/Dock.tsx):
+ * that is where it flies to, and once it is there, where it flies from. */
+export function minPoint(id: AppId): Point | null {
+  const own = document.querySelector<HTMLElement>(`[data-dock-min="${id}"]`)
+  const end = own ?? document.querySelector<HTMLElement>('.os[data-era="2002"] [data-dock-app="trash"]')
+  if (!end) return dockPoint(id)
+  const r = end.getBoundingClientRect()
+  return { x: own ? r.left + r.width / 2 : r.left - 6, y: r.top + r.height / 2 }
+}
+
 export const prefersReducedMotion = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches

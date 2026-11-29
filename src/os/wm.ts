@@ -478,7 +478,8 @@ function settleFocus(id: AppId) {
     if (!focusLost(document.querySelector(`.wf[data-app="${id}"]`))) return
     const front = activeApp(wm.get())
     if (front) return focusWindow(front)
-    focusFirst(document.querySelector(`[data-dock-app="${id}"]`), document.querySelector('[data-menu-title="mark"]'))
+    // (in 2002 a window put away stands in the Dock by itself: that is where it went, and where the keyboard goes)
+    focusFirst(document.querySelector(`[data-dock-min="${id}"]`), document.querySelector(`[data-dock-app="${id}"]`), document.querySelector('[data-menu-title="mark"]'))
   })
 }
 

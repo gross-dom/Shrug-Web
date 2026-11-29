@@ -111,15 +111,17 @@
 .os[data-era='2002'] .dock-menu {
   padding: 3px 0 4px;
   border: 0;
-  border-radius: 0 0 6px 6px;
-  background: repeating-linear-gradient(to bottom, rgba(255, 255, 255, 0.96) 0, rgba(255, 255, 255, 0.96) 2px, rgba(241, 241, 241, 0.94) 2px, rgba(241, 241, 241, 0.94) 4px);
+  /* (square at its foot as at its head, a light shadow, and the desk seen faintly through it and not
+     softened: the pictures of that system's own menus, 29 Nov) */
+  border-radius: 0;
+  background: repeating-linear-gradient(to bottom, rgba(255, 255, 255, 0.95) 0, rgba(255, 255, 255, 0.95) 2px, rgba(241, 241, 241, 0.93) 2px, rgba(241, 241, 241, 0.93) 4px);
   color: #000;
   font-family: var(--era-font);
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
   box-shadow:
-    0 0 0 1px rgba(0, 0, 0, 0.14),
-    0 8px 22px rgba(0, 0, 0, 0.42);
+    0 0 0 1px rgba(0, 0, 0, 0.18),
+    0 4px 10px rgba(0, 0, 0, 0.3);
 }
 
 .os[data-era='2002'] .dock-menu {
@@ -215,6 +217,41 @@
 .os[data-era='2002'] .dock__icon .app-icon[data-thing] {
   transform: scale(1.18);
   transform-origin: 50% 91%;
+}
+
+/* ---- A window put away stood in that Dock by itself, between the line and the Trash: a small picture of
+   the window, with its application's icon at its corner (Dom's picture of that system's desk, 29 Nov). It
+   is drawn as a window in small, in shares of its place so that it grows with the Dock under the pointer. */
+
+.os[data-era='2002'] .dock__thumb {
+  filter: drop-shadow(0 2px 3px rgba(4, 10, 50, 0.3));
+}
+
+.os[data-era='2002'] .dock__thumb-window {
+  position: absolute;
+  inset: 14% 12% 6% 2%;
+  border: 1px solid #6e6e6e;
+  background:
+    radial-gradient(circle at 7% 50%, #e0453a 0 4.5%, transparent 5.5%) top / 100% 13% no-repeat,
+    radial-gradient(circle at 16% 50%, #e9b730 0 4.5%, transparent 5.5%) top / 100% 13% no-repeat,
+    radial-gradient(circle at 25% 50%, #5bb43c 0 4.5%, transparent 5.5%) top / 100% 13% no-repeat,
+    linear-gradient(to bottom, #fafafa, #d6d6d6) top / 100% 13% no-repeat,
+    repeating-linear-gradient(to bottom, transparent 0, transparent 9%, #d9dde4 9%, #d9dde4 12%) 12% 62% / 62% 56% no-repeat,
+    #fff;
+}
+
+.os[data-era='2002'] .dock__thumb-app {
+  position: absolute;
+  right: -4%;
+  bottom: -2%;
+  width: 52%;
+  height: 52%;
+}
+
+.os[data-era='2002'] .dock__thumb .app-icon,
+.os[data-era='2002'] .dock__thumb .app-icon[data-thing] {
+  transform: none;
+  filter: none;
 }
 
 /* (what is open has a small black triangle under it) */

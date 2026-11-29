@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { useNewReplies } from '../apps/state'
-import { APPS, GUEST_APPS, type AppId } from './apps'
+import { APPS, APP_IDS, GUEST_APPS, type AppId } from './apps'
 import { FIXED, dropOnDesk, layout, offDock, toDock } from './layout'
-import { dockPoint, prefersReducedMotion } from './dom'
+import { dockPoint, minPoint, prefersReducedMotion } from './dom'
 import { appThen, nameThen, useThen } from './era'
 import { AppIcon } from './icons'
 import { useStore } from './store'
@@ -74,7 +74,7 @@ function DockMenu({ id, slot, x, inDock, open, onClose }: { id: AppId; slot: App
       {open && (
         <>
           <span className="dock-menu__rule" role="separator" />
-          {showing && item('Hide', () => minimizeApp(id, dockPoint(id)), true)}
+          {showing && item('Hide', () => minimizeApp(id, minPoint(id)), true)}
           {item('Quit', () => closeApp(id), true)}
         </>
       )}
@@ -91,6 +91,8 @@ export function Dock() {
   const then = useThen()
   const DOCK = useStore(layout, (s) => s.dock)
   const trashOpen = useStore(wm, (s) => s.wins.trash.open)
+  /** The windows that are put away. In 2002 each stands in the Dock by itself, before the Trash. */
+  const away = useStore(wm, (s) => APP_IDS.filter((id) => s.wins[id].open && s.wins[id].minimized).join(' '))
   const inDock = DOCK.join(' ')
   const openApps = useStore(wm, (s) => [...(inDock.split(' ') as AppId[]), ...GUEST_APPS].filter((id) => s.wins[id].open).join(' '))
   const active = useStore(wm, activeApp)
@@ -126,7 +128,7 @@ export function Dock() {
       setTimeout(() => setHopping((h) => (h === id ? null : h)), 760)
     }
     if (win.open && !win.minimized) focusApp(id)
-    else openApp(id, dockPoint(id))
+    else openApp(id, win.minimized ? minPoint(id) : dockPoint(id))
     // The window that was asked for takes the keyboard, wherever focus was
     focusWindow(id)
   }
@@ -281,6 +283,22 @@ export function Dock() {
         {!then && guests.length > 0 && <span className="dock__rule" aria-hidden />}
         {guests.map(tile)}
         {then && <span className="dock__rule" aria-hidden />}
+        {/* (a window put away, in 2002: a small picture of a window with its application's icon at its
+            corner, as that Dock stood them. Pressed, the window comes back out of it) */}
+        {then &&
+          (away ? (away.split(' ') as AppId[]) : []).map((id) => (
+            <button key={`away-${id}`} type="button" className="dock__item dock__item--away" data-dock-item data-dock-min={id} data-guest aria-label={`${nameThen(id, APPS[id].name, then)}, a window put away. Bring it back`} onClick={() => launch(id)}>
+              <span className="dock__label" aria-hidden>
+                {nameThen(id, APPS[id].name, then)}
+              </span>
+              <span className="dock__icon dock__thumb" aria-hidden>
+                <span className="dock__thumb-window" />
+                <span className="dock__thumb-app">
+                  <AppIcon id={id} />
+                </span>
+              </span>
+            </button>
+          ))}
         {then && (
           <button type="button" className="dock__item" data-dock-item data-dock-app="trash" data-guest data-open={trashOpen || undefined} aria-current={active === 'trash' || undefined} aria-label={`${APPS.trash.name}: ${APPS.trash.blurb}`} onClick={() => launch('trash')}>
             <span className="dock__label" aria-hidden>

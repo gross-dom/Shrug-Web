@@ -8,7 +8,7 @@ import { Popover } from '../kit/motion/Popover'
 import { APPS, APP_IDS, type AppId } from './apps'
 import { DOCK } from './held'
 import { formatter, shortDay } from './dates'
-import { dockPoint } from './dom'
+import { dockPoint, minPoint } from './dom'
 import { focusLost } from './focus'
 import { openOnePager } from './papers'
 import { askedIdle, saver, setSaverNever, startSaver } from './saver'
@@ -145,7 +145,7 @@ function useMenus(): MenuDef[] {
       label: named ? `${named} menu` : `${SITE.name} desktop menu`,
       title: named ?? SITE.name,
       strong: true,
-      items: spec && active ? [item(`Hide ${named}`, () => minimizeApp(active, dockPoint(active)), { disabled: !spec.resizable }), item(`Quit ${named}`, () => closeApp(active))] : [item('About Shrug', () => launch('about'))],
+      items: spec && active ? [item(`Hide ${named}`, () => minimizeApp(active, minPoint(active)), { disabled: !spec.resizable }), item(`Quit ${named}`, () => closeApp(active))] : [item('About Shrug', () => launch('about'))],
     },
     {
       id: 'go',
@@ -162,7 +162,7 @@ function useMenus(): MenuDef[] {
     label: 'Window menu',
     title: 'Window',
     items: [
-      item('Minimize', () => active && minimizeApp(active, dockPoint(active)), { disabled: !active || !spec?.resizable }),
+      item('Minimize', () => active && minimizeApp(active, minPoint(active)), { disabled: !active || !spec?.resizable }),
       item(tile ? 'Restore' : 'Zoom', () => active && toggleZoom(active), { disabled: !sizable }),
       rule,
       item('Fill', () => active && tileApp(active, 'fill'), { disabled: !sizable, checked: tile === 'fill' }),
@@ -170,7 +170,7 @@ function useMenus(): MenuDef[] {
       item('Right Half', () => active && tileApp(active, 'right'), { disabled: !sizable, checked: tile === 'right' }),
       rule,
       item('Bring All to Front', bringAllToFront, { disabled: !shown.length }),
-      ...(shown.length ? [rule, ...shown.map((id) => item(nameThen(id, APPS[id].name, year === '2002'), () => (wm.get().wins[id].minimized ? openApp(id, dockPoint(id)) : focusApp(id)), { checked: id === active }))] : []),
+      ...(shown.length ? [rule, ...shown.map((id) => item(nameThen(id, APPS[id].name, year === '2002'), () => (wm.get().wins[id].minimized ? openApp(id, minPoint(id)) : focusApp(id)), { checked: id === active }))] : []),
     ],
   })
   return menus
