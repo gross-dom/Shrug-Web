@@ -1,0 +1,56 @@
+# Icons for the 2002 (Mac OS X 10.2 Jaguar) desk
+
+Each file is copied unmodified from Dom's "retro mac os/os x pack", folder `10.0 - 10.4 icons/`. That folder is a GTK-style theme made of Mac OS X icons, so its file names are Linux ones. Every file is 128 x 128 except finder.png, which is 512 x 512 (the later drawing; finder-128.png is the same face at 128).
+
+| File | Original path in the pack | Note |
+|---|---|---|
+| finder.png | apps/finder-icon.png | 512 x 512 |
+| finder-128.png | apps/nautilus.png | the Finder face at 128 (apps/file-manager and apps/kfm are filing cabinets) |
+| ichat.png | apps/aim.png | blue speech bubble with the yellow running figure (Jaguar's iChat) |
+| ichat-av.png | apps/gaim.png | blue speech bubble with a camera (iChat AV, 10.3) |
+| sherlock.png | apps/Sherlock.png | |
+| help-viewer.png | apps/help.png | |
+| terminal.png | apps/Terminal.png | |
+| mail.png | apps/kmail.png | the stamp with the eagle |
+| iphoto.png | apps/f-spot.png | camera over a palm-tree photo |
+| image-capture.png | apps/photobook.png | best guess: camera with a photo |
+| address-book.png | apps/addressbook.png | |
+| system-preferences.png | apps/package_settings.png | the light switch |
+| keychain-access.png | apps/seahorse-preferences.png | keys on a ring with a tag |
+| itunes.png | apps/banshee-1.png | the CD and note of the early iTunes |
+| quicktime-player.png | apps/quicktime.png | |
+| preview.png | apps/eog.png | photo with a loupe |
+| chess.png | apps/gnome_chess.png | knight on a square |
+| network-utility.png | apps/gnome-networktool.png | |
+| clock.png | apps/alarm-clock.png | round clock face |
+| installer.png | apps/gnome-app-install.png | |
+| setup-assistant.png | apps/assistant.png | the tuxedo |
+| stickies.png | apps/tomboy.png | |
+| textedit.png | apps/text-editor.png | |
+| folder.png | places/folder.png | |
+| folder-documents.png | places/folder-documents.png | |
+| folder-pictures.png | places/folder-pictures.png | |
+| folder-desktop.png | places/folder-desktop.png | |
+| folder-library.png | places/folder-library.png | |
+| folder-sites.png | places/folder-download.png | best guess: striped folder with a web page on it; the pack has no folder named Sites |
+| trash-empty.png | places/user-trash.png | |
+| trash-full.png | places/user-trash-full.png | |
+| hard-disk.png | devices/drive-harddisk.png | |
+| doc-pdf.png | mimetypes/application-pdf.png | |
+| doc-text.png | mimetypes/text-x-generic.png | |
+| doc-script.png | places/gnome-fs-executable.png | the scroll on a page (script document); mimetypes/gnome-fs-executable.png is a terminal window with a gear |
+| doc-generic.png | mimetypes/unknown.png | blank page |
+| emblem-lock.png | emblems/emblem-nowrite.png | padlock; emblems/emblem-readonly.png is the padlock with a striped band |
+| web-browser.png | apps/web-browser.png | Apple's blue network globe, standing in for Internet Explorer |
+| favorites.png | apps/gnome-favorites.png | red heart |
+| home.png | places/user-home.png | house with a chimney and a red door; apps/home.png is a second house |
+| computer.png | apps/computer.png | aluminium iMac (a later design); devices/computer.png is a Cinema Display |
+| users.png | apps/users.png | two silhouettes (apps/system-users.png is the same picture) |
+| joystick.png | devices/input-gaming.png | white game pad; apps/gnome-joystick.png is a grey one |
+| folder-public.png | places/folder-public.png | striped folder with the walking-figure sign |
+| folder-music.png | places/folder-music.png | striped folder with a clef |
+| doc-web.png | mimetypes/www.png | page with a globe (mimetypes/text-html.png is the same picture) |
+
+Not in the pack: Internet Explorer (web-browser.png stands in) and the Internet-location "@ on a spring".
+
+The wallpaper `public/wallpapers/retro-mac/10-2-jaguar.jpg` comes from the pack's `10-2.png` (5120 x 3200), resized to 2880 x 1800 and saved as a JPEG.
