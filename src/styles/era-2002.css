@@ -248,6 +248,11 @@
 /* ---- The desk's icons: their names white and bold, with a shadow, as a file's name was on a picture */
 
 .os[data-era='2002'] .desk__name {
+  /* (bold, and in a wider face where the Mac's own is not installed, a name needs more room than today's:
+     it may run a little past its place on both sides, and not off the screen's edge on one) */
+  max-width: calc(100% + 16px);
+  margin-inline: -8px;
+  padding-inline: 4px;
   background: none;
   color: #fff;
   font-family: var(--era-font);
