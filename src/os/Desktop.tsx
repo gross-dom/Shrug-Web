@@ -14,7 +14,7 @@ import { addressable, addressOf, personAt, placeOfSpot } from './place'
 import { saver, startSaver } from './saver'
 import { Arriving, Stalled, unfetched } from './Stalled'
 import { useStore } from './store'
-import { era, eraPicture } from './era'
+import { era } from './era'
 import { theme } from './theme'
 import { WALLPAPERS } from '../data/wallpapers'
 import { DeskWallpaper } from './DeskWallpaper'
@@ -96,7 +96,6 @@ export function Desktop() {
   // The year the desk is drawn as (os/era.ts): today's, or 2002's, which is light whatever the appearance
   const year = useStore(era, (e) => e.is)
   const then = !compact && year !== 'now'
-  const ownPicture = useStore(eraPicture, (e) => e.own)
   const showing = useStore(wallpaper, (s) => (s.picked ? s.picked.id : WALLPAPERS[s.at]!.id))
   const [booted, setBooted] = useState(false)
   const [part, setPart] = useState(parts)
@@ -217,7 +216,7 @@ export function Desktop() {
   }, [compact])
 
   return (
-    <div className="os ss-stage" data-theme={compact || then ? 'light' : appearance} data-era={then ? year : undefined} data-era-own={(then && ownPicture) || undefined} data-greys="cool" data-palette="accent" data-fidelity="standard" data-booted={booted || undefined} data-saving={saving || undefined} data-compact={compact || undefined} data-wallpaper={showing}>
+    <div className="os ss-stage" data-theme={compact || then ? 'light' : appearance} data-era={then ? year : undefined} data-greys="cool" data-palette="accent" data-fidelity="standard" data-booted={booted || undefined} data-saving={saving || undefined} data-compact={compact || undefined} data-wallpaper={showing}>
       <div className="os__wallpaper" aria-hidden>
         <DeskWallpaper />
         <div className="os__grain" />

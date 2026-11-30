@@ -99,6 +99,8 @@ function useMenus(): MenuDef[] {
   const spec = active ? APPS[active] : null
   const sizable = !!spec?.resizable && !compact
 
+  const year = useStore(era, (e) => e.is)
+
   const viewItems: Item[] =
     active === 'messages'
       ? [item(paused ? 'Resume Replies' : 'Pause Replies', toggleChat, { disabled: done }), item('Show Every Reply', finishChat, { disabled: done }), rule, item('Play From the Start', replayChat)]
@@ -106,12 +108,12 @@ function useMenus(): MenuDef[] {
         ? [item('as Icons', () => setFinderView('icons'), { checked: view === 'icons' }), item('as List', () => setFinderView('list'), { checked: view === 'list' })]
         : active === 'notes'
           ? [item('Next Question', () => showNote((note + 1) % FAQS.length)), item('Previous Question', () => showNote((note + FAQS.length - 1) % FAQS.length))]
-          : active === 'wallpapers'
+          : // (2002 has no Wallpapers: its desk wears its own picture and no other)
+            active === 'wallpapers' && year === 'now'
             ? [item('Next Wallpaper', nextWallpaper), rule, item('Change Each Visit', () => setWallpaperAuto(!auto), { checked: auto })]
             : []
 
   const appearance = useStore(theme, (t) => t.is)
-  const year = useStore(era, (e) => e.is)
   const named = spec ? nameThen(spec.id, spec.name, year === '2002') : null
   const menus: MenuDef[] = [
     {

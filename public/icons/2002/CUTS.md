@@ -22,12 +22,3 @@ Dom's pack has Mail's icon and none of what is in its window. These are the pict
 | mailbox-in.png | the In box, from the drawer |
 
 These were cut by `tools/mail-cuts.py`, which says how: the ground behind each picture (the window's stripes, or the drawer's white) is read row by row from the clear space beside it and taken away, and what is left is given back its own colour. Nothing else about them was changed.
-
-## The toolbar of System Preferences
-
-Nor has the pack what stood along the head of every pane of System Preferences. These are its five pictures, cut from a picture of the Desktop pane (the same library, Mac OS X 10.2, "System Preferences, Desktop"), at twice the size they are shown, by `tools/prefs-cuts.py`, in the same way as Mail's.
-
-| File | What it is |
-|---|---|
-| prefs-show-all.png | Show All (the switch and the apple) |
-| prefs-displays.png, prefs-sound.png, prefs-network.png, prefs-startup-disk.png | the four panes that toolbar kept to hand: Displays, Sound, Network, Startup Disk |

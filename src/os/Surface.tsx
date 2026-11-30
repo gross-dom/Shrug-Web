@@ -173,7 +173,7 @@ function useDesk(): DeskItem[] {
   if (then) files.photobooth = { id: 'photobooth', name: 'Arcade', says: 'desktop icon', icon: <AppIcon id="arcade" />, open: () => (openApp('arcade', dockPoint('photobooth')), focusWindow('arcade')) }
   return onDesk
     .filter((id) => !ALSO_ON_DESK.includes(id as (typeof ALSO_ON_DESK)[number]) || !held(id as AppId))
-    .filter((id) => !(then && (id === 'youtube' || id === 'modretro')))
+    .filter((id) => !(then && (id === 'youtube' || id === 'modretro' || id === 'wallpapers')))
     .map((id) => files[id] ?? (id in APPS ? { id, name: nameThen(id, APPS[id as AppId].name, then), says: 'desktop icon', icon: <AppIcon id={id as AppId} />, open: () => launch(id as AppId) } : null))
     .filter((item): item is DeskItem => !!item)
 }

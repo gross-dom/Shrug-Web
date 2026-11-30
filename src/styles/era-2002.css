@@ -38,10 +38,11 @@
   --ring: #6aa3f5;
 }
 
-/* ---- The wallpaper: a drawing of our own in the manner of the time (tools/era/wallpaper-2002.cjs) */
+/* ---- The wallpaper: that system's own desktop picture, from Dom's pack (public/icons/2002/SOURCES.md), and no
+   other: there is no Wallpapers window in that year, and whatever today's desk wears, this one wears this
+   (Dom, 30 Nov: "Lock it to the one we have there right now") */
 
-.os[data-era='2002']:not([data-compact]):not([data-era-own]) .os__picture {
-  /* (that system's own desktop picture, from Dom's pack: public/icons/2002/SOURCES.md) */
+.os[data-era='2002']:not([data-compact]) .os__picture {
   background-image: url('/wallpapers/retro-mac/10-2-jaguar.jpg');
 }
 

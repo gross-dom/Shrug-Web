@@ -7,8 +7,8 @@ import { Window } from '../kit/window'
 import { focusFirst } from '../os/focus'
 import { useStore } from '../os/store'
 import { pickWallpaper, setWallpaper, setWallpaperAuto, wallpaper } from '../os/wallpaper'
-import { eraPicture, setEraPicture, useThen } from '../os/era'
-import { EraDesktop } from './EraDesktop'
+import { useThen } from '../os/era'
+import { EraNotYet } from './EraNotYet'
 
 // The Wallpapers folder on the desk, opened: the desk's wallpapers as a photo library (it is laid out with
 // the head, the tiles and the dark room for one picture that were drawn for VIP's window, and still go by
@@ -26,42 +26,21 @@ import { EraDesktop } from './EraDesktop'
 /** What a wallpaper is, for someone who is told it and not shown it. */
 const describe = (w: Wallpaper) => `${w.name} wallpaper, ${w.width} by ${w.height} pixels`
 
-/** Whether the desk wears one of these just now. In 2002 (Change Era) it wears that year's own picture until
- * one of these is put on it (os/era.ts), and none of them is "on the desktop" until then. */
-function useWorn() {
-  const then = useThen()
-  const own = useStore(eraPicture, (e) => e.own)
-  return !then || own
-}
-
-/** Whether the desk shows the next wallpaper each visit: a switch in the window's bar. In 2002 (Change Era)
- * there is another before it: whether the desk wears that year's own picture, which it does until one of
- * these is put on it (os/era.ts). */
+/** Whether the desk shows the next wallpaper each visit: a switch in the window's bar. */
 function Auto() {
   const auto = useStore(wallpaper, (s) => s.auto)
-  const then = useThen()
-  const own = useStore(eraPicture, (e) => e.own)
   return (
-    <>
-      {then && (
-        <button type="button" className="walls-auto walls-auto--year" role="switch" aria-checked={!own} onClick={() => setEraPicture(!own)}>
-          <span>Use 2002’s Picture</span>
-          <Toggle on={!own} aria-hidden role="presentation" />
-        </button>
-      )}
-      <button type="button" className="walls-auto" role="switch" aria-checked={auto} onClick={() => setWallpaperAuto(!auto)}>
-        <span>Change Each Visit</span>
-        <Toggle on={auto} aria-hidden role="presentation" />
-      </button>
-    </>
+    <button type="button" className="walls-auto" role="switch" aria-checked={auto} onClick={() => setWallpaperAuto(!auto)}>
+      <span>Change Each Visit</span>
+      <Toggle on={auto} aria-hidden role="presentation" />
+    </button>
   )
 }
 
 /** One wallpaper, large, in the grid's place. */
 function Look({ index, onLook }: { index: number; onLook: (index: number | null) => void }) {
   const w = WALLPAPERS[index]!
-  const worn = useWorn()
-  const on = useStore(wallpaper, (s) => s.at === index && !s.picked) && worn
+  const on = useStore(wallpaper, (s) => s.at === index && !s.picked)
   const panel = useRef<HTMLDivElement>(null)
 
   // Opened, it has the keyboard: the arrows and Escape are heard here
@@ -96,7 +75,7 @@ function Look({ index, onLook }: { index: number; onLook: (index: number | null)
           </span>
         </span>
         {/* On the desk already, the button says so and does nothing more */}
-        <button type="button" className="walls-act" data-on={on || undefined} aria-pressed={on} onClick={() => (setWallpaper(index), setEraPicture(true))}>
+        <button type="button" className="walls-act" data-on={on || undefined} aria-pressed={on} onClick={() => setWallpaper(index)}>
           {on && <Check size={14} strokeWidth={2.8} aria-hidden />}
           {on ? 'On the Desktop' : 'Set as Wallpaper'}
         </button>
@@ -124,8 +103,7 @@ const saysOf = (picture: SectionPicture) => (picture.quote ? `${picture.title}: 
 function Shot({ section, index, onLook }: { section: WallpaperSection; index: number; onLook: (index: number | null) => void }) {
   const picture = section.pictures[index]!
   const key = keyOf(section, picture)
-  const worn = useWorn()
-  const on = useStore(wallpaper, (s) => s.picked?.id === key) && worn
+  const on = useStore(wallpaper, (s) => s.picked?.id === key)
   const panel = useRef<HTMLDivElement>(null)
   useEffect(() => {
     focusFirst(panel.current?.querySelector('.vip-look__close'))
@@ -174,7 +152,7 @@ function Shot({ section, index, onLook }: { section: WallpaperSection; index: nu
         </span>
         <span className="walls-foot__grow" />
         {/* On the desk already, the button says so and does nothing more */}
-        <button type="button" className="walls-act walls-act--lead" data-on={on || undefined} aria-pressed={on} onClick={() => (pickWallpaper({ id: key, src: picture.src }), setEraPicture(true))}>
+        <button type="button" className="walls-act walls-act--lead" data-on={on || undefined} aria-pressed={on} onClick={() => pickWallpaper({ id: key, src: picture.src })}>
           {on && <Check size={14} strokeWidth={2.8} aria-hidden />}
           {on ? 'On the Desktop' : 'Set as Wallpaper'}
         </button>
@@ -184,15 +162,15 @@ function Shot({ section, index, onLook }: { section: WallpaperSection; index: nu
 }
 
 export function WallpapersApp() {
-  // (in 2002, Change Era, it is that system's own window for choosing a desktop picture)
-  return useThen() ? <EraDesktop /> : <WallpapersToday />
+  // (in 2002, Change Era, there is no such window: that desk wears its own picture and no other. Asked for
+  //  by an address there, it says so)
+  return useThen() ? <EraNotYet name="Wallpapers" /> : <WallpapersToday />
 }
 
 function WallpapersToday() {
-  const worn = useWorn()
-  const at = useStore(wallpaper, (s) => (worn && !s.picked ? s.at : -1))
+  const at = useStore(wallpaper, (s) => (s.picked ? -1 : s.at))
   /** The picture of a section that is on the desk, if one is. */
-  const picked = useStore(wallpaper, (s) => (worn ? (s.picked?.id ?? null) : null))
+  const picked = useStore(wallpaper, (s) => s.picked?.id ?? null)
   /** The wallpaper opened large, or none: the grid. */
   const [look, setLook] = useState<number | null>(null)
   /** The picture of a section opened large (which section, and which of its pictures), or none. */

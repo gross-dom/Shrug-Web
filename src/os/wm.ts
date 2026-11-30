@@ -373,8 +373,7 @@ const PAGE = { size: { w: 860, h: 640 }, min: { w: 640, h: 440 } }
 /** (and Mail there is that system's own Mail, whose window was about this large with its drawer out) */
 const MAIL = { size: { w: 860, h: 580 }, min: { w: 760, h: 420 } }
 /** (and Wallpapers there is the Desktop pane of System Preferences, a small window of one size) */
-const DESKTOP = { size: { w: 620, h: 468 }, min: { w: 560, h: 440 } }
-const THEN: Partial<Record<AppId, { size: Size; min: Size }>> = { store: PAGE, books: PAGE, myvip: PAGE, workspace: PAGE, weather: PAGE, mail: MAIL, wallpapers: DESKTOP }
+const THEN: Partial<Record<AppId, { size: Size; min: Size }>> = { store: PAGE, books: PAGE, myvip: PAGE, workspace: PAGE, weather: PAGE, mail: MAIL }
 
 /** The least a window can be sized to: its own, or in 2002 that of what it is there. */
 export const least = (id: AppId): Size => (pile() ? THEN[id]?.min : undefined) ?? APPS[id].min
