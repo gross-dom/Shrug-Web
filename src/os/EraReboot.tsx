@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import { isOn } from './address'
 import { setEra } from './era'
-import { AD_PICTURES, FILE, OUTBREAK, Popup, ScriptIcon, gapAfter } from './EraPops'
+import { AD_PICTURES, FILE, OUTBREAK, Popup, SIGNS, ScriptIcon, gapAfter } from './EraPops'
 
 // The way out of 2002 that is not a button (Dom, 28 Nov): a file on that year's desk that looks like a script
 // for the Terminal. Opened, it does what such a file did to a machine of that year, as nearly as a page can
@@ -178,7 +178,7 @@ export function EraReboot() {
     setPicked(false)
     setPhase('terminal')
     // (the advertisements' pictures are asked for now, to be there when their windows open)
-    AD_PICTURES.forEach((src) => (new Image().src = src))
+    ;[...AD_PICTURES, ...SIGNS].forEach((src) => (new Image().src = src))
     let at = 300
     let out = 0
     SCRIPT.forEach(([text, wait]) => {

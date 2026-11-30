@@ -321,34 +321,23 @@
   filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.4));
 }
 
+/* (the sign is that system's own: the red stop sign and the yellow caution, cut from pictures of its alerts,
+   public/icons/2002/CUTS.md. The stroke it stands for is still said in words, for whoever cannot see it) */
 .era-sign {
-  display: grid;
-  place-items: center;
+  display: block;
   width: 100%;
   height: 100%;
-  font-family: Georgia, 'Times New Roman', serif;
-  font-size: 46px;
-  font-style: normal;
-  font-weight: 700;
-  line-height: 1;
+  background: center / contain no-repeat;
+  color: transparent;
+  font-size: 0;
 }
 
-/* (red, eight-sided, a white stroke in it) */
 .era-sign--stop {
-  background: radial-gradient(circle at 35% 22%, #ff7a68, #e3200f 52%, #b00c04);
-  clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%);
-  color: #fff;
+  background-image: url('/icons/2002/alert-stop-cut.png');
 }
 
-/* (yellow, three-cornered, a black stroke in it) */
 .era-sign--caution {
-  align-items: end;
-  padding-bottom: 2px;
-  box-sizing: border-box;
-  background: linear-gradient(to bottom, #ffe873, #f2b705);
-  clip-path: polygon(50% 4%, 100% 96%, 0 96%);
-  color: #000;
-  font-size: 38px;
+  background-image: url('/icons/2002/alert-caution-cut.png');
 }
 
 /* (the application it is about, small, on the sign's corner) */
