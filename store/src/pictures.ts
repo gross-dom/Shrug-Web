@@ -96,11 +96,12 @@ const tall = (shot: Shot) => !shot.ground && !shot.fills && !shot.alone && shape
 //
 // Each color has a folder of its own (store/public/pictures/workspace/<color>/), with three sets in it:
 //   lead/      the chair on a backdrop of its color, a landscape and an upright (Dom's renders of 27 Nov). The
-//              gallery opens on the landscape (the upright is not in it); checkout shows the two, the landscape
-//              first, filling its tile and cut to its middle as the page narrows, as ArtStore's pictures made to
-//              fill are (`fill`)
+//              gallery opens on the landscape (the upright is not in it); checkout shows the landscape and
+//              nothing else (Dom, 30 Nov), filling its tile and cut to its middle as the page narrows, as
+//              ArtStore's pictures made to fill are (`fill`)
 //   gallery/   what Workspace shows in its window: slides, each a landscape, a pair of uprights or one upright
-//   checkout/  upright studio shots for the page the chair is bought on, one to three, after the lead's two
+//   checkout/  upright studio shots, one to three (they were on the page the chair is bought on, after the
+//              lead's two, until 30 Nov: the page has the landscape alone now)
 // `python3 -I tools/chair-photos.py <Shrug's folder>` copies them in as they are and writes what there is to
 // chair-photos.json, which is all that is read here. (Until 27 Nov a chair's page showed pictures made from
 // its model in a white studio: every color has its own photographs now, and those are gone.)
@@ -139,14 +140,24 @@ const kept = (color: string, name: string, one: Kept): Shot => {
 }
 
 
-/** A color's checkout shots, the hero first (its lead's landscape, where it has one); none where it has none yet. */
-const studio = (color: string): Shot[] => (PHOTOS[color]?.checkout ?? []).map((one) => kept(color, PHOTOS[color]!.name, one))
+/** A color's picture on the page it is bought on: one, the landscape (Dom, 30 Nov: "Remove the portrait second
+ * photo from every single colourway in the checkout page within the WS app. So just one image - the landscape
+ * one"). That is its lead's landscape, which fills its tile. A color with no lead yet (Dazzling Pink) has the
+ * first landscape of its gallery in its place, and one with no landscape at all the first photograph it has.
+ * (chair-photos.json still lists the upright and the studio shots, as the tool finds them: they are not shown.) */
+const studio = (color: string): Shot[] => {
+  const photos = PHOTOS[color]
+  if (!photos) return []
+  const wide = photos.checkout.find((one) => one.fill) ?? photos.gallery.find((slide) => slide.kind === 'wide')?.photos[0]
+  const one = wide ? { ...wide, fill: true } : photos.checkout[0]
+  return one ? [kept(color, photos.name, one)] : []
+}
 /** And the slides of its gallery. */
 const slides = (color: string): Slide[] =>
   (PHOTOS[color]?.gallery ?? []).map((slide) => ({ kind: slide.kind === 'pair' ? 'pair' : slide.kind === 'portrait' ? 'portrait' : 'wide', shots: slide.photos.map((one) => kept(color, PHOTOS[color]!.name, one)) }))
 
-/** A chair's pictures on the page it is bought on: its lead's landscape and upright, then its studio shots
- * (one to three), a page each. A color with no folder yet has none, and is shown the drawing anything without a picture is. */
+/** A chair's picture on the page it is bought on: the landscape, alone (`studio`). A color with no folder yet
+ * has none, and is shown the drawing anything without a picture is. */
 const chair = (color: string): Shot[] => {
   // (made once for each color: a page that asks twice is given the same pictures, not ones like them)
   const made = MADE.get(color)

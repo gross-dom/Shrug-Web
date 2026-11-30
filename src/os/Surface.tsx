@@ -6,6 +6,7 @@ import { BooksApp } from '../apps/Books'
 import { MailApp } from '../apps/Mail'
 import { MyVipApp } from '../apps/MyVip'
 import { MessagesApp } from '../apps/Messages'
+import { ModRetroApp } from '../apps/ModRetro'
 import { NotesApp } from '../apps/Notes'
 import { PhotoBoothApp } from '../apps/PhotoBooth'
 import { PreviewApp } from '../apps/Preview'
@@ -71,6 +72,7 @@ const WINDOWS: Record<AppId, () => JSX.Element> = {
   portal: PortalApp,
   arcade: ArcadeApp,
   trash: TrashApp,
+  modretro: ModRetroApp,
 }
 
 interface DeskItem {
@@ -86,13 +88,13 @@ interface DeskItem {
 
 /** What is left out on the desk, down its right-hand side, in this order (design/v1/DESIGN.md, section 3, and
  * Dom's of 27 Nov): Updates, Accredited Investors Only, Investor Portal, Portfolio, the one-pager, Wallpapers,
- * QuickTime Player, Photo Booth, Spotify, YouTube. The Updates folder is first: it is always there, with a lock
+ * QuickTime Player, Photo Booth, Spotify, YouTube, ModRetro. The Updates folder is first: it is always there, with a lock
  * for anyone who is not one of Shrug's LPs. What is for investors is next to it: the app that asks to become
  * one, and a folder with nothing in it yet. Portfolio is a folder here as well as an icon in the Dock (Niv, 27
  * Nov: it had been taken off the desk when it went into the Dock). (One whose app has nothing real in it yet
  * is left off the live site: os/held.ts.) */
 /** What the desk has besides those six, where it is not left out for now (held.ts). */
-const ALSO_ON_DESK = ['quicktime', 'photobooth', 'spotify', 'youtube'] as const
+const ALSO_ON_DESK = ['quicktime', 'photobooth', 'spotify', 'youtube', 'modretro'] as const
 /** How many icons that makes. The window manager is told at once: a window can open before the desk is drawn. */
 const ON_DESK = 6 + ALSO_ON_DESK.filter((id) => !held(id)).length
 deskHolds(ON_DESK)
@@ -165,12 +167,13 @@ function useDesk(): DeskItem[] {
   }
   // What is out on the desk, in the order the layout has it (os/layout.ts): the files and folders it comes
   // with, the apps that live there, and any app that has been dragged out of the Dock
-  // In 2002 (Change Era) the desk has what that year had. YouTube was three years off: it is not there.
+  // In 2002 (Change Era) the desk has what that year had. YouTube was three years off: it is not there
+  // (nor is ModRetro, which is today's alone).
   // Nor was there a Photo Booth: in its place is the game (Arcade), which is on that year's desk alone.
   if (then) files.photobooth = { id: 'photobooth', name: 'Arcade', says: 'desktop icon', icon: <AppIcon id="arcade" />, open: () => (openApp('arcade', dockPoint('photobooth')), focusWindow('arcade')) }
   return onDesk
     .filter((id) => !ALSO_ON_DESK.includes(id as (typeof ALSO_ON_DESK)[number]) || !held(id as AppId))
-    .filter((id) => !(then && id === 'youtube'))
+    .filter((id) => !(then && (id === 'youtube' || id === 'modretro')))
     .map((id) => files[id] ?? (id in APPS ? { id, name: nameThen(id, APPS[id as AppId].name, then), says: 'desktop icon', icon: <AppIcon id={id as AppId} />, open: () => launch(id as AppId) } : null))
     .filter((item): item is DeskItem => !!item)
 }

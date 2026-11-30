@@ -86,6 +86,8 @@ exports.DESK = [
   ['photobooth', 'Photo Booth, desktop icon'],
   ['spotify', 'Spotify, desktop icon'],
   ['youtube', 'YouTube, desktop icon'],
+  // (ModRetro: what people have said about one on X. Dom, 30 Nov)
+  ['modretro', 'ModRetro, desktop icon'],
 ]
 
 /** Where the store's own pages for each of the three stores are, on the site itself, by the name of the

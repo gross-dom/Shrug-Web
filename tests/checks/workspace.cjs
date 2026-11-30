@@ -144,7 +144,7 @@ const check = (name, ok, detail = '') => {
 
   // ---- who owns one, under the colors
   const owned = await p.evaluate((W) => { const o = document.querySelector(`${W} .fl-owners`); if (!o) return null; const d = document.querySelector(`${W} .fl-dock`).getBoundingClientRect(); return { says: o.innerText.replace(/\s+/g, ' ').trim(), faces: o.querySelectorAll('i, img, .face, span[aria-hidden]').length, under: o.getBoundingClientRect().top >= d.bottom - 2 } }, W)
-  check('under the colors is who owns one, on the way to buying it: in words alone, with no dots of color before them', !!owned && /^Owned by .+ and \d+ more$/.test(owned.says) && owned.under && owned.faces === 0, JSON.stringify(owned))
+  check('under the colors is who owns one, on the way to buying it: in words alone, with no dots of color before them', !!owned && /^Notable Owners: .+ and \d+ more$/.test(owned.says) && owned.under && owned.faces === 0, JSON.stringify(owned))
   await p.locator(`${W} .fl-owners`).click()
   await p.waitForTimeout(700)
   s = await studio()
@@ -217,7 +217,7 @@ const check = (name, ok, detail = '') => {
   const more = await p.evaluate((W) => { const w = document.querySelector(W); const sheet = w.querySelector('.wx-more .mc-sheet'); const sw = [...w.querySelectorAll('.mc-swatch')]; const rows = new Set(sw.map((x) => Math.round(x.getBoundingClientRect().top))); const cols = new Set(sw.map((x) => Math.round(x.getBoundingClientRect().left))); const box = sheet.getBoundingClientRect(); const tops = sw.map((x) => x.getBoundingClientRect().top); const feet = sw.map((x) => x.getBoundingClientRect().bottom); return { role: sheet.getAttribute('role'), names: sw.map((x) => x.textContent.trim()), rows: rows.size, cols: cols.size, text: sheet.innerText, x: !!sheet.querySelector('.wx-x'), fills: Math.min(...tops) - box.top <= 16 && box.bottom - Math.max(...feet) <= 16, colored: sw.every((x) => getComputedStyle(x).backgroundImage !== 'none' || getComputedStyle(x).backgroundColor !== 'rgba(0, 0, 0, 0)') } }, W)
   check('the last dot lets down a sheet over the window: sixteen more colors, four by four, each a slab of its color with its own name on it', more.role === 'dialog' && more.names.length === 16 && more.rows === 4 && more.cols === 4 && more.x && more.colored && more.names.join(' | ') === 'Neutron Star | Gummi Berry | Luxury Bronze | Smurf | Nuclear Pink | Championship Green | Interstellar Black | Proton Sparkle | Reserve Green | Nuclear Green | Nuclear Violet | Dazzling Pink | Palleon Panther | Giallo Yellow | Manhattan Blue | Fractured Love', JSON.stringify(more.names))
   check('the colors fill the sheet, from its top to its foot, and nothing is written over them ("More colors", "16 more, each made to order")', more.fills && !/More colors|each made to order/i.test(more.text), JSON.stringify({ fills: more.fills, text: more.text.slice(0, 80) }))
-  check('the sheet has no "Owned by" and no "Your own" in it', !/Owned by|Your own/i.test(more.text), more.text.slice(0, 200))
+  check('the sheet has no "Notable Owners:" (nor "Owned by") and no "Your own" in it', !/Owned by|Notable Owners:|Your own/i.test(more.text), more.text.slice(0, 200))
   await p.locator(`${W} .mc-swatch`, { hasText: 'Championship Green' }).click()
   await p.waitForFunction((W) => getComputedStyle(document.querySelector(`${W} .ss-window`)).backgroundColor === 'rgb(35, 134, 247)', W, { timeout: 15000 }).catch(() => {})
   await p.waitForTimeout(500)
@@ -398,6 +398,23 @@ const check = (name, ok, detail = '') => {
   stageNow = await onStage()
   check('a picture picked, nothing comes in by itself again: the chair, asked for, is still there a long while after', stageNow.on === 'The chair in 3D' && !stageNow.photo && stageNow.next === null && stageNow.layers === '', JSON.stringify(stageNow))
   check('nothing went wrong on the way (the push)', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
+  await t.ctx.close()
+
+  // ---- the page a chair is bought on has one picture, the landscape (Dom, 30 Nov: "Remove the portrait second
+  //      photo from every single colourway in the checkout page within the WS app. So just one image - the
+  //      landscape one"). Scuderia Red had its upright after it; Smurf and Dazzling Pink have the landscapes
+  //      Dom sent that day (Dazzling Pink had three upright studio shots, and no landscape of its own)
+  t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty' })
+  p = t.page
+  const bought = {}
+  for (const color of ['scuderia-red', 'smurf', 'dazzling-pink']) {
+    await p.goto(`${BASE}vip/store/?k=chairs&p=chair-${color}`)
+    await p.locator('.ui-media-pic').first().waitFor({ timeout: 20000 })
+    await p.locator('.ui-media-pic').first().evaluate((img) => img.complete || new Promise((done) => { img.addEventListener('load', done, { once: true }); setTimeout(done, 8000) }))
+    bought[color] = await p.evaluate(() => { const pics = [...document.querySelectorAll('.ui-media .ui-media-pic')]; const img = pics[0]; return { pictures: pics.length, dots: document.querySelectorAll('.ui-dots button').length, arrows: document.querySelectorAll('.ui-media [aria-label="Next picture"], .ui-media [aria-label="Previous picture"]').length, src: img.currentSrc.split('/').slice(-3).join('/'), wide: img.naturalWidth > img.naturalHeight, loaded: img.naturalWidth >= 200, fit: getComputedStyle(img).objectFit } })
+  }
+  const alone = (color) => { const b = bought[color]; return b.pictures === 1 && b.dots === 0 && b.arrows === 0 && new RegExp(`^${color}/lead/landscape(-[sm]\\.webp|\\.jpg)$`).test(b.src) && b.wide && b.loaded && b.fit === 'cover' }
+  check('the page a chair is bought on has one picture and no more, its landscape, filling its panel: Scuderia Red (which had its upright after it), Smurf and Dazzling Pink (whose landscapes are the ones Dom sent on 30 Nov)', ['scuderia-red', 'smurf', 'dazzling-pink'].every(alone), JSON.stringify(bought))
   await t.ctx.close()
 
   await browser.close()

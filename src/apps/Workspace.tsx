@@ -410,7 +410,7 @@ function WorkspaceToday() {
                 <button type="button" className="fl-owners" style={{ ['--nudge' as string]: `${room.nudge}px` }} onClick={() => setView('owners')}>
                   {/* (words alone: the dots of color that stood before them read as more colors to pick, Niv, 27 Nov) */}
                   <span>
-                    Owned by <b>{owners.slice(0, 2).map((owner) => owner.name).join(', ')}</b>
+                    Notable Owners: <b>{owners.slice(0, 2).map((owner) => owner.name).join(', ')}</b>
                     {owners.length > 2 ? ` and ${owners.length - 2} more` : ''}
                   </span>
                 </button>

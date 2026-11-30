@@ -1,0 +1,1294 @@
+[
+ {
+  "id": "1929281247735660680",
+  "url": "https://x.com/PalmerLuckey/status/1929281247735660680",
+  "at": "2025-06-01T20:57:48.000Z",
+  "by": {
+   "name": "Palmer Luckey",
+   "handle": "PalmerLuckey",
+   "picture": "/modretro/a-294306372.jpg",
+   "badge": "blue"
+  },
+  "text": [
+   {
+    "t": "Latency comparison between Analogue Pocket, ModRetro Chromatic, and Nintendo Game Boy Color.\n\nWe have the best FPGA engineers in the industry because we have to - it is nearly impossible to make pixel-perfect jumps when you are dozens of pixels off and more than a frame behind!"
+   }
+  ],
+  "media": [
+   {
+    "kind": "video",
+    "src": "/modretro/m-Kq30YAOTyj2GGxsV-small.webp",
+    "w": 16,
+    "h": 9,
+    "video": "https://video.twimg.com/ext_tw_video/1929280840422576128/pu/vid/avc1/1280x720/JRiE-uRmYlBBLiAS.mp4?tag=12",
+    "seconds": 20
+   }
+  ],
+  "likes": 1418,
+  "replies": 51
+ },
+ {
+  "id": "2106461618800636206",
+  "url": "https://x.com/alexandr_wang/status/2106461618800636206",
+  "at": "2026-10-03T19:09:20.000Z",
+  "by": {
+   "name": "Alexandr Wang",
+   "handle": "alexandr_wang",
+   "picture": "/modretro/a-615818451.jpg",
+   "badge": "blue"
+  },
+  "text": [
+   {
+    "t": "modretro 🤝 muse\n\n"
+   },
+   {
+    "t": "@PalmerLuckey",
+    "to": "https://x.com/PalmerLuckey"
+   },
+   {
+    "t": " load up the chopper"
+   }
+  ],
+  "media": [],
+  "quoted": {
+   "id": "2106424304258982150",
+   "url": "https://x.com/rileybrown/status/2106424304258982150",
+   "at": "2026-10-03T16:41:04.000Z",
+   "by": {
+    "name": "Riley Brown",
+    "handle": "rileybrown",
+    "picture": "/modretro/a-1601693298707628035.jpg",
+    "badge": "blue"
+   },
+   "text": [
+    {
+     "t": "i turned my ModRetro into a smart device.\nby plugging it in and asking codex \"is this device compatible with "
+    },
+    {
+     "t": "gadgets.muse.ai",
+     "to": "https://gadgets.muse.ai/"
+    },
+    {
+     "t": "\""
+    }
+   ],
+   "media": [
+    {
+     "kind": "video",
+     "src": "/modretro/m-C_KWpllDytkjoYEj-small.webp",
+     "w": 9,
+     "h": 16,
+     "video": "https://video.twimg.com/amplify_video/2106422602621206528/vid/avc1/720x1280/fanWvS4nyUnPgeBU.mp4",
+     "seconds": 168
+    }
+   ]
+  },
+  "likes": 452,
+  "replies": 27
+ },
+ {
+  "id": "2105020670895927479",
+  "url": "https://x.com/LLMJunky/status/2105020670895927479",
+  "at": "2026-09-29T19:43:31.000Z",
+  "by": {
+   "name": "am.will",
+   "handle": "LLMJunky",
+   "picture": "/modretro/a-2004675530935926784.jpg",
+   "badge": "blue"
+  },
+  "text": [
+   {
+    "t": "Whomever thought of the Modretro deserves a raise. Incredibly cool. \n\nThe console comes with a blank cartridge and you will literally build the game with Codex and load it onto the device.\n\n😏"
+   }
+  ],
+  "media": [
+   {
+    "kind": "video",
+    "src": "/modretro/m-9HYZnctf8rapiEBe-small.webp",
+    "w": 3,
+    "h": 4,
+    "video": "https://video.twimg.com/amplify_video/2105019948414484481/vid/avc1/720x960/OucfLYhSSurMAzOg.mp4",
+    "seconds": 19
+   }
+  ],
+  "likes": 1538,
+  "replies": 107
+ },
+ {
+  "id": "2100358528582160876",
+  "url": "https://x.com/LoganPaul/status/2100358528582160876",
+  "at": "2026-09-16T22:57:50.000Z",
+  "by": {
+   "name": "Logan Paul",
+   "handle": "LoganPaul",
+   "picture": "/modretro/a-410409666.jpg",
+   "badge": "blue"
+  },
+  "text": [
+   {
+    "t": "“yOu cAN’t gEt STeELix bEFoRe BEaTInG tHe ELiTe FoUr” 🤡 \n\nMetal Coat locked —> Shiny Steelix here we come"
+   }
+  ],
+  "media": [
+   {
+    "kind": "video",
+    "src": "/modretro/m-1ayIROhczn7YQfAj-small.webp",
+    "w": 9,
+    "h": 16,
+    "video": "https://video.twimg.com/amplify_video/2100358431693750272/vid/avc1/720x1280/7yOjIhSvBeHyi3WW.mp4",
+    "seconds": 12
+   }
+  ],
+  "likes": 2196,
+  "replies": 241
+ },
+ {
+  "id": "2119864571733446774",
+  "url": "https://x.com/OpenAIDevs/status/2119864571733446774",
+  "at": "2026-11-09T18:47:53.000Z",
+  "by": {
+   "name": "OpenAI Developers",
+   "handle": "OpenAIDevs",
+   "picture": "/modretro/a-1633874951508721686.jpg",
+   "badge": "gold",
+   "square": true
+  },
+  "text": [
+   {
+    "t": "Ever thought about building your own games? The Codex edition "
+   },
+   {
+    "t": "@modretro",
+    "to": "https://x.com/modretro"
+   },
+   {
+    "t": " Chromatic is now on Supply Co.\n\nWith the ModRetro Chromatic plugin in Codex, you can design levels, animate sprites, and playtest on your handheld.\n\nSpeedrun checkout while Codex builds your ROM 😉"
+   }
+  ],
+  "media": [
+   {
+    "kind": "video",
+    "src": "/modretro/m-HWtFuYiWMAEZ6wh-small.webp",
+    "w": 16,
+    "h": 9,
+    "video": "https://video.twimg.com/amplify_video/2119864411682975744/vid/avc1/1280x720/d4ynI8FS5lg_cMqx.mp4",
+    "seconds": 46
+   }
+  ],
+  "likes": 3354,
+  "replies": 377
+ },
+ {
+  "id": "2042036379136163887",
+  "url": "https://x.com/Casey/status/2042036379136163887",
+  "at": "2026-04-09T00:26:26.000Z",
+  "by": {
+   "name": "Casey Neistat",
+   "handle": "Casey",
+   "picture": "/modretro/a-154221292.jpg",
+   "badge": "blue"
+  },
+  "text": [
+   {
+    "t": "been waiting my entire adult life for this - \n"
+   },
+   {
+    "t": "@modretro",
+    "to": "https://x.com/modretro"
+   }
+  ],
+  "media": [
+   {
+    "kind": "video",
+    "src": "/modretro/m-5f2NM7G1-bemls35-small.webp",
+    "w": 9,
+    "h": 16,
+    "video": "https://video.twimg.com/amplify_video/2042036188932907008/vid/avc1/720x1280/SqimcUyiFxBCgyQn.mp4",
+    "seconds": 46
+   }
+  ],
+  "likes": 9043,
+  "replies": 398
+ },
+ {
+  "id": "1858966968277364954",
+  "url": "https://x.com/traestephens/status/1858966968277364954",
+  "at": "2024-11-19T20:13:57.000Z",
+  "by": {
+   "name": "Trae Stephens",
+   "handle": "traestephens",
+   "picture": "/modretro/a-131307382.jpg",
+   "badge": "blue"
+  },
+  "text": [
+   {
+    "t": "I’m going to lose so much time playing Tetris on this thing.\n\n"
+   },
+   {
+    "t": "@modretro",
+    "to": "https://x.com/modretro"
+   },
+   {
+    "t": " taking over the world.  Another "
+   },
+   {
+    "t": "@PalmerLuckey",
+    "to": "https://x.com/PalmerLuckey"
+   },
+   {
+    "t": " revolution with a throwback to the message board that started it all. \n\nCan’t wait to get my hands on a Link’s Awakening cartridge…"
+   }
+  ],
+  "media": [
+   {
+    "kind": "photo",
+    "src": "/modretro/m-Gcxgmu9bcAIVYqE-medium.webp",
+    "w": 1536,
+    "h": 2048
+   }
+  ],
+  "likes": 147,
+  "replies": 13
+ },
+ {
+  "id": "2125621394667192565",
+  "url": "https://x.com/dennishegstad/status/2125621394667192565",
+  "at": "2026-11-25T16:03:27.000Z",
+  "by": {
+   "name": "dennis hegstad",
+   "handle": "dennishegstad",
+   "picture": "/modretro/a-19570592.jpg",
+   "badge": "blue"
+  },
+  "text": [
+   {
+    "t": "My one Black Friday purchase so far is the "
+   },
+   {
+    "t": "@modretro",
+    "to": "https://x.com/modretro"
+   },
+   {
+    "t": " x "
+   },
+   {
+    "t": "@OpenAI",
+    "to": "https://x.com/OpenAI"
+   },
+   {
+    "t": " device \n\nVery cool. Going to see if I can build my own games this weekend 🤠"
+   }
+  ],
+  "media": [
+   {
+    "kind": "photo",
+    "src": "/modretro/m-HX-5YxzXgAAYJO--small.webp",
+    "w": 1536,
+    "h": 2048
+   },
+   {
+    "kind": "photo",
+    "src": "/modretro/m-HX-5Yx0WMAA8iTi-small.webp",
+    "w": 1536,
+    "h": 2048
+   },
+   {
+    "kind": "photo",
+    "src": "/modretro/m-HX-5Yx_XcAANh0E-small.webp",
+    "w": 1536,
+    "h": 2048
+   },
+   {
+    "kind": "photo",
+    "src": "/modretro/m-HX-5Yx6WQAAEubQ-small.webp",
+    "w": 1536,
+    "h": 2048
+   }
+  ],
+  "likes": 118,
+  "replies": 21
+ },
+ {
+  "id": "2052271883320451468",
+  "url": "https://x.com/dhh/status/2052271883320451468",
+  "at": "2026-05-07T06:18:41.000Z",
+  "by": {
+   "name": "DHH",
+   "handle": "dhh",
+   "picture": "/modretro/a-14561327.jpg",
+   "badge": "blue"
+  },
+  "text": [
+   {
+    "t": "I just adore how quickly "
+   },
+   {
+    "t": "@PalmerLuckey",
+    "to": "https://x.com/PalmerLuckey"
+   },
+   {
+    "t": "'s modretro Gameboy goes from off to in the game! No updates, no boot lag. Just instant into the greatest game of all time (Tetris)."
+   }
+  ],
+  "media": [
+   {
+    "kind": "video",
+    "src": "/modretro/m-10i72ZFwB6bR7YTv-small.webp",
+    "w": 9,
+    "h": 16,
+    "video": "https://video.twimg.com/amplify_video/2052271474853982209/vid/avc1/720x1280/Ye9ocGaC249S2nnV.mp4",
+    "seconds": 14
+   }
+  ],
+  "likes": 2111,
+  "replies": 64
+ },
+ {
+  "id": "2105761019767468473",
+  "url": "https://x.com/OpenAIDevs/status/2105761019767468473",
+  "at": "2026-10-01T20:45:24.000Z",
+  "by": {
+   "name": "OpenAI Developers",
+   "handle": "OpenAIDevs",
+   "picture": "/modretro/a-1633874951508721686.jpg",
+   "badge": "gold",
+   "square": true
+  },
+  "text": [
+   {
+    "t": "From an idea to a game you can play on "
+   },
+   {
+    "t": "@modretro",
+    "to": "https://x.com/modretro"
+   },
+   {
+    "t": ".\n\nWe caught up with "
+   },
+   {
+    "t": "@Casey",
+    "to": "https://x.com/Casey"
+   },
+   {
+    "t": " to talk about the future of creativity:"
+   }
+  ],
+  "media": [
+   {
+    "kind": "video",
+    "src": "/modretro/m-HTkqhUoakAAl6md-small.webp",
+    "w": 16,
+    "h": 9,
+    "video": "https://video.twimg.com/amplify_video/2105759934935953408/vid/avc1/1280x720/zJ_yTtz_PjIEQiCb.mp4",
+    "seconds": 52
+   }
+  ],
+  "likes": 345,
+  "replies": 30
+ },
+ {
+  "id": "2024959458225652052",
+  "url": "https://x.com/toferaplays/status/2024959458225652052",
+  "at": "2026-02-20T21:28:51.000Z",
+  "by": {
+   "name": "KRISTOFER ADAMS",
+   "handle": "toferaplays",
+   "picture": "/modretro/a-1880669277801545728.jpg",
+   "badge": "blue"
+  },
+  "text": [
+   {
+    "t": "Where the gameplay?  Whats the specs?  We will get to that… but first… why it’s important to me.  "
+   },
+   {
+    "t": "@modretro",
+    "to": "https://x.com/modretro"
+   },
+   {
+    "t": " \n\n"
+   },
+   {
+    "t": "#videogames",
+    "to": "https://x.com/hashtag/videogames"
+   },
+   {
+    "t": " "
+   },
+   {
+    "t": "#retrogaming",
+    "to": "https://x.com/hashtag/retrogaming"
+   },
+   {
+    "t": " "
+   },
+   {
+    "t": "#nostalgia",
+    "to": "https://x.com/hashtag/nostalgia"
+   }
+  ],
+  "media": [
+   {
+    "kind": "video",
+    "src": "/modretro/m-aXp2bpn1ARF32xAQ-small.webp",
+    "w": 9,
+    "h": 16,
+    "video": "https://video.twimg.com/amplify_video/2024959310347038720/vid/avc1/720x1280/X5On8_0MqZwMltG5.mp4",
+    "seconds": 97
+   }
+  ],
+  "likes": 46,
+  "replies": 4
+ },
+ {
+  "id": "1799841687864549416",
+  "url": "https://x.com/PalmerLuckey/status/1799841687864549416",
+  "at": "2024-06-09T16:31:12.000Z",
+  "by": {
+   "name": "Palmer Luckey",
+   "handle": "PalmerLuckey",
+   "picture": "/modretro/a-294306372.jpg",
+   "badge": "blue"
+  },
+  "text": [],
+  "media": [],
+  "article": {
+   "title": "The Future is Retro - The ModRetro Manifesto.",
+   "preview": "There is a lot the modern games industry needs to remember about the past that got us here if it is going to survive.",
+   "cover": "/modretro/m-GPpQf5za4AAmZPr-medium.webp",
+   "w": 4096,
+   "h": 1638
+  },
+  "likes": 871,
+  "replies": 53
+ },
+ {
+  "id": "1910819533683859732",
+  "url": "https://x.com/NivDror/status/1910819533683859732",
+  "at": "2025-04-11T22:17:32.000Z",
+  "by": {
+   "name": "Niv Dror",
+   "handle": "NivDror",
+   "picture": "/modretro/a-277618799.jpg",
+   "badge": "blue"
+  },
+  "text": [
+   {
+    "t": "☘️"
+   }
+  ],
+  "replyTo": [
+   "modretro"
+  ],
+  "media": [
+   {
+    "kind": "photo",
+    "src": "/modretro/m-GoSYPQZX0AAx1pk-medium.webp",
+    "w": 1536,
+    "h": 2048
+   }
+  ],
+  "above": {
+   "id": "1910775839807144261",
+   "url": "https://x.com/modretro/status/1910775839807144261",
+   "at": "2025-04-11T19:23:55.000Z",
+   "by": {
+    "name": "ModRetro",
+    "handle": "modretro",
+    "picture": "/modretro/a-1787979332268568576.jpg",
+    "badge": "gold",
+    "square": true
+   },
+   "text": [
+    {
+     "t": "Where's the coolest place you've played your Chromatic?"
+    }
+   ],
+   "media": [
+    {
+     "kind": "photo",
+     "src": "/modretro/m-GoRwf7aaEAAOPu1-medium.webp",
+     "w": 1206,
+     "h": 903
+    }
+   ]
+  },
+  "likes": 26,
+  "replies": 1
+ },
+ {
+  "id": "2105020958415462534",
+  "url": "https://x.com/DanScalco/status/2105020958415462534",
+  "at": "2026-09-29T19:44:40.000Z",
+  "by": {
+   "name": "Dan Scalco",
+   "handle": "DanScalco",
+   "picture": "/modretro/a-1380375433.jpg",
+   "badge": "blue"
+  },
+  "text": [
+   {
+    "t": "Bro is programming his "
+   },
+   {
+    "t": "@ChatGPT",
+    "to": "https://x.com/ChatGPT"
+   },
+   {
+    "t": " "
+   },
+   {
+    "t": "@modretro",
+    "to": "https://x.com/modretro"
+   },
+   {
+    "t": " with a steam deck at DevDay 😂"
+   }
+  ],
+  "media": [
+   {
+    "kind": "video",
+    "src": "/modretro/m-7tbm111-dElA481i-small.webp",
+    "w": 9,
+    "h": 16,
+    "video": "https://video.twimg.com/amplify_video/2105020921723633664/vid/avc1/720x1280/eLzUjjj9QTPDjMTS.mp4",
+    "seconds": 8
+   }
+  ],
+  "likes": 853,
+  "replies": 48
+ },
+ {
+  "id": "2123527773407137872",
+  "url": "https://x.com/DylanAbruscato/status/2123527773407137872",
+  "at": "2026-11-19T21:24:09.000Z",
+  "by": {
+   "name": "Dylan Abruscato",
+   "handle": "DylanAbruscato",
+   "picture": "/modretro/a-50947152.jpg",
+   "badge": "blue"
+  },
+  "text": [
+   {
+    "t": "For those who have been asking, the "
+   },
+   {
+    "t": "@OpenAI",
+    "to": "https://x.com/OpenAI"
+   },
+   {
+    "t": " x "
+   },
+   {
+    "t": "@modretro",
+    "to": "https://x.com/modretro"
+   },
+   {
+    "t": " Chromatic is back in stock on Supply Co."
+   }
+  ],
+  "media": [
+   {
+    "kind": "photo",
+    "src": "/modretro/m-HXhJQXgasAAiDVJ-small.webp",
+    "w": 1078,
+    "h": 1347
+   },
+   {
+    "kind": "photo",
+    "src": "/modretro/m-HXhJQXhbQAAsWZU-small.webp",
+    "w": 1253,
+    "h": 1566
+   }
+  ],
+  "likes": 113,
+  "replies": 12
+ },
+ {
+  "id": "2082173001064206701",
+  "url": "https://x.com/nickabouzeid/status/2082173001064206701",
+  "at": "2026-07-28T18:35:03.000Z",
+  "by": {
+   "name": "Nick Abouzeid, EA",
+   "handle": "nickabouzeid",
+   "picture": "/modretro/a-423167129.jpg",
+   "badge": "blue"
+  },
+  "text": [
+   {
+    "t": "The "
+   },
+   {
+    "t": "@modretro",
+    "to": "https://x.com/modretro"
+   },
+   {
+    "t": " m64 is as good as you’d hope, and more\n\nKudos to Torin & the rest of the team"
+   }
+  ],
+  "media": [
+   {
+    "kind": "photo",
+    "src": "/modretro/m-HOVdTtuWwAA9Jkn-medium.webp",
+    "w": 1536,
+    "h": 2048
+   }
+  ],
+  "quoted": {
+   "id": "2082126478159036907",
+   "url": "https://x.com/modretro/status/2082126478159036907",
+   "at": "2026-07-28T15:30:11.000Z",
+   "by": {
+    "name": "ModRetro",
+    "handle": "modretro",
+    "picture": "/modretro/a-1787979332268568576.jpg",
+    "badge": "gold",
+    "square": true
+   },
+   "text": [
+    {
+     "t": "The ultimate way to experience your original Nintendo 64 games is here. \n\nMeet the ModRetro M64.\n\n"
+    },
+    {
+     "t": "x.com/i/broadcasts/1…",
+     "to": "https://x.com/i/broadcasts/1RJjppZwrXvKw"
+    }
+   ],
+   "media": []
+  },
+  "likes": 80,
+  "replies": 3
+ },
+ {
+  "id": "2123829426177912918",
+  "url": "https://x.com/sriramkiron/status/2123829426177912918",
+  "at": "2026-11-20T17:22:48.000Z",
+  "by": {
+   "name": "Sriram Kiron",
+   "handle": "sriramkiron",
+   "picture": "/modretro/a-1522741688594280448.jpg",
+   "badge": "blue"
+  },
+  "text": [
+   {
+    "t": "Introducing Corner Walk, my OpenAI hardware hackathon project! It uses GPS, a camera, and GPT-Live-1.1 to collect data on your NYC walk.\n\nGPT-6.2-Sol Ultrafast then uses this data to build a ModRetro game based on your walk!"
+   }
+  ],
+  "media": [
+   {
+    "kind": "video",
+    "src": "/modretro/m-zyuO5X91_ViyT1DF-small.webp",
+    "w": 9,
+    "h": 16,
+    "video": "https://video.twimg.com/amplify_video/2123826091110383617/vid/avc1/720x1280/27VQmOtl4RA3HVoZ.mp4",
+    "seconds": 48
+   }
+  ],
+  "likes": 71,
+  "replies": 11
+ },
+ {
+  "id": "2063796471636382196",
+  "url": "https://x.com/saintniko/status/2063796471636382196",
+  "at": "2026-06-08T01:33:16.000Z",
+  "by": {
+   "name": "niko",
+   "handle": "saintniko",
+   "picture": "/modretro/a-153638621.jpg",
+   "badge": "blue"
+  },
+  "text": [
+   {
+    "t": "palmer luckey is one of the most interesting founders imo\n\nbuilds up one of the largest (and most cutting edge) defense companies in the world with "
+   },
+   {
+    "t": "@anduriltech",
+    "to": "https://x.com/anduriltech"
+   },
+   {
+    "t": " \n\nand then randomly decides to build beautiful retro gaming hardware with "
+   },
+   {
+    "t": "@modretro",
+    "to": "https://x.com/modretro"
+   },
+   {
+    "t": " \n\nyou can just do things lol"
+   }
+  ],
+  "media": [
+   {
+    "kind": "photo",
+    "src": "/modretro/m-HKQT9EuWgAA2wPv-medium.webp",
+    "w": 990,
+    "h": 990
+   }
+  ],
+  "likes": 604,
+  "replies": 70
+ },
+ {
+  "id": "1799517067537682886",
+  "url": "https://x.com/LAKnightsGame/status/1799517067537682886",
+  "at": "2024-06-08T19:01:16.000Z",
+  "by": {
+   "name": "⭐️",
+   "handle": "LAKnightsGame",
+   "picture": "/modretro/a-1292578601628573698.jpg"
+  },
+  "text": [
+   {
+    "t": "Logan Paul lost to a 14 year old at the ModRetro Classic Tetris World Championship yesterday in California"
+   }
+  ],
+  "media": [
+   {
+    "kind": "video",
+    "src": "/modretro/m-4lghvMtWM_Eqh0b0-small.webp",
+    "w": 414,
+    "h": 229,
+    "video": "https://video.twimg.com/ext_tw_video/1799516932409819136/pu/vid/avc1/828x458/UZSUAAYqfpEgLP2j.mp4?tag=12",
+    "seconds": 10
+   },
+   {
+    "kind": "video",
+    "src": "/modretro/m-pYXmEu6sBQm-fHNh-small.webp",
+    "w": 9,
+    "h": 5,
+    "video": "https://video.twimg.com/ext_tw_video/1799516932409839616/pu/vid/avc1/828x460/PFcWLpul1VwzSxuA.mp4?tag=12",
+    "seconds": 13
+   }
+  ],
+  "likes": 244,
+  "replies": 18
+ },
+ {
+  "id": "2004333055939674266",
+  "url": "https://x.com/nikitabier/status/2004333055939674266",
+  "at": "2025-12-25T23:26:53.000Z",
+  "by": {
+   "name": "Nikita Bier",
+   "handle": "nikitabier",
+   "picture": "/modretro/a-636513296.jpg",
+   "badge": "blue"
+  },
+  "text": [
+   {
+    "t": "Can’t wait to try the ModRetro"
+   }
+  ],
+  "replyTo": [
+   "PalmerLuckey",
+   "FinanceLancelot"
+  ],
+  "media": [],
+  "above": {
+   "id": "2004332866457706964",
+   "url": "https://x.com/PalmerLuckey/status/2004332866457706964",
+   "at": "2025-12-25T23:26:08.000Z",
+   "by": {
+    "name": "Palmer Luckey",
+    "handle": "PalmerLuckey",
+    "picture": "/modretro/a-294306372.jpg",
+    "badge": "blue"
+   },
+   "text": [
+    {
+     "t": "There are plenty of good reasons to criticize the Analogue 3D, but this is not one of them.  Try doing even 10 seconds of research."
+    }
+   ],
+   "replyTo": [
+    "FinanceLancelot",
+    "nikitabier"
+   ],
+   "media": []
+  },
+  "likes": 329,
+  "replies": 7
+ },
+ {
+  "id": "1944048845563834426",
+  "url": "https://x.com/Casey/status/1944048845563834426",
+  "at": "2025-07-12T14:58:58.000Z",
+  "by": {
+   "name": "Casey Neistat",
+   "handle": "Casey",
+   "picture": "/modretro/a-154221292.jpg",
+   "badge": "blue"
+  },
+  "text": [
+   {
+    "t": "Some personal news, I’m joining "
+   },
+   {
+    "t": "@modretro",
+    "to": "https://x.com/modretro"
+   },
+   {
+    "t": " as chief storyteller.  thats not a real title and its not a real job but i'm very excited to be a part of the team"
+   }
+  ],
+  "media": [
+   {
+    "kind": "video",
+    "src": "/modretro/m-pnxxrd9d61KK_m_y-small.webp",
+    "w": 16,
+    "h": 9,
+    "video": "https://video.twimg.com/amplify_video/1944044653570908162/vid/avc1/1280x720/QRq6JHOgeY4gqRj2.mp4?tag=14",
+    "seconds": 697
+   }
+  ],
+  "likes": 4144,
+  "replies": 193
+ },
+ {
+  "id": "2125994994133512583",
+  "url": "https://x.com/trevin/status/2125994994133512583",
+  "at": "2026-11-26T16:48:00.000Z",
+  "by": {
+   "name": "Trevin Chow",
+   "handle": "trevin",
+   "picture": "/modretro/a-627363.jpg",
+   "badge": "blue"
+  },
+  "text": [
+   {
+    "t": "The "
+   },
+   {
+    "t": "@modretro",
+    "to": "https://x.com/modretro"
+   },
+   {
+    "t": " Chromatic Codex edition arrived!\n\nIn <15 mins, my 9yo son created \"Rumble Relay\" which he described to Codex as a \"street fighter but cuter\".  ~10 prompts later, he cooked up his first game!\n\nI'm in absolute love with this device and excited to build more with my"
+   }
+  ],
+  "more": true,
+  "media": [
+   {
+    "kind": "photo",
+    "src": "/modretro/m-HYBoAi1awAAeMOT-small.webp",
+    "w": 848,
+    "h": 1447
+   },
+   {
+    "kind": "video",
+    "src": "/modretro/m-DCPNBltYVVL7j1g1-small.webp",
+    "w": 9,
+    "h": 16,
+    "video": "https://video.twimg.com/amplify_video/2125813587272941569/vid/avc1/720x1280/JulV0zR5XI1ma-66.mp4",
+    "seconds": 6
+   }
+  ],
+  "likes": 91,
+  "replies": 8
+ },
+ {
+  "id": "1870666528926093334",
+  "url": "https://x.com/yosp/status/1870666528926093334",
+  "at": "2024-12-22T03:03:50.000Z",
+  "by": {
+   "name": "Shuhei Yoshida",
+   "handle": "yosp",
+   "picture": "/modretro/a-35406821.jpg",
+   "badge": "blue"
+  },
+  "text": [
+   {
+    "t": "Happy Christmas to me! "
+   },
+   {
+    "t": "@PalmerLuckey",
+    "to": "https://x.com/PalmerLuckey"
+   },
+   {
+    "t": " "
+   },
+   {
+    "t": "@modretro",
+    "to": "https://x.com/modretro"
+   }
+  ],
+  "media": [
+   {
+    "kind": "photo",
+    "src": "/modretro/m-GfXxSxPaQAANC1P-medium.webp",
+    "w": 2048,
+    "h": 1536
+   }
+  ],
+  "likes": 1900,
+  "replies": 30
+ },
+ {
+  "id": "1871590755405603151",
+  "url": "https://x.com/JoannaStern/status/1871590755405603151",
+  "at": "2024-12-24T16:16:23.000Z",
+  "by": {
+   "name": "Joanna Stern",
+   "handle": "JoannaStern",
+   "picture": "/modretro/a-7745472.jpg",
+   "badge": "blue"
+  },
+  "text": [
+   {
+    "t": "True parenting pride. (Still working on strategy.) "
+   },
+   {
+    "t": "@modretro",
+    "to": "https://x.com/modretro"
+   }
+  ],
+  "media": [
+   {
+    "kind": "photo",
+    "src": "/modretro/m-Gfk53T6XUAATMmH-medium.webp",
+    "w": 2048,
+    "h": 2048
+   }
+  ],
+  "likes": 122,
+  "replies": 8
+ },
+ {
+  "id": "2107912893194707410",
+  "url": "https://x.com/boneGPT/status/2107912893194707410",
+  "at": "2026-10-07T19:16:11.000Z",
+  "by": {
+   "name": "bone",
+   "handle": "boneGPT",
+   "picture": "/modretro/a-1644739974028316672.jpg",
+   "badge": "blue"
+  },
+  "text": [
+   {
+    "t": "Thank you "
+   },
+   {
+    "t": "@PalmerLuckey",
+    "to": "https://x.com/PalmerLuckey"
+   },
+   {
+    "t": " I will treasure my Anduril ModRetro forever"
+   }
+  ],
+  "media": [
+   {
+    "kind": "photo",
+    "src": "/modretro/m-HUDPmj7WYAA1FBv-medium.webp",
+    "w": 4080,
+    "h": 3072
+   }
+  ],
+  "likes": 520,
+  "replies": 46
+ },
+ {
+  "id": "2126160974000656870",
+  "url": "https://x.com/gizmodojapan/status/2126160974000656870",
+  "at": "2026-11-27T03:47:33.000Z",
+  "by": {
+   "name": "ギズモード・ジャパン（公式）",
+   "handle": "gizmodojapan",
+   "picture": "/modretro/a-16181752.jpg",
+   "badge": "gold",
+   "square": true
+  },
+  "text": [
+   {
+    "t": "OpenAとModRetroのゲームボーイ（みたいなやつ）が届きました。"
+   }
+  ],
+  "media": [
+   {
+    "kind": "video",
+    "src": "/modretro/m-_vLYK6qliZUY_fev-small.webp",
+    "w": 9,
+    "h": 16,
+    "video": "https://video.twimg.com/amplify_video/2126160386533777408/vid/avc1/720x1280/M-XaHId9v0QseqsM.mp4",
+    "seconds": 92
+   }
+  ],
+  "likes": 129,
+  "replies": 2
+ },
+ {
+  "id": "2126100876372873309",
+  "url": "https://x.com/reach_vb/status/2126100876372873309",
+  "at": "2026-11-26T23:48:44.000Z",
+  "by": {
+   "name": "Vaibhav (VB) Srivastav",
+   "handle": "reach_vb",
+   "picture": "/modretro/a-874987512850128897.jpg",
+   "badge": "blue"
+  },
+  "text": [
+   {
+    "t": "asked 6.2 astra to create a thanksgiving shaped game for my "
+   },
+   {
+    "t": "@modretro",
+    "to": "https://x.com/modretro"
+   },
+   {
+    "t": " - it did not disappoint!!\n\nalso live on arcade, check it out ;)"
+   }
+  ],
+  "media": [
+   {
+    "kind": "video",
+    "src": "/modretro/m-01aG0IliO6c9kiHQ-small.webp",
+    "w": 1,
+    "h": 1,
+    "video": "https://video.twimg.com/amplify_video/2126100628694872064/vid/avc1/720x720/jZJNPTCBuv11WVU3.mp4",
+    "seconds": 22
+   }
+  ],
+  "quoted": {
+   "id": "2125665954495336764",
+   "url": "https://x.com/reach_vb/status/2125665954495336764",
+   "at": "2026-11-25T19:00:31.000Z",
+   "by": {
+    "name": "Vaibhav (VB) Srivastav",
+    "handle": "reach_vb",
+    "picture": "/modretro/a-874987512850128897.jpg",
+    "badge": "blue"
+   },
+   "text": [
+    {
+     "t": "can’t get over the jump in pixel art, animation and gameplay from GPT-6 to GPT-6.2 Astra 🎮\n\nI used the "
+    },
+    {
+     "t": "@modretro",
+     "to": "https://x.com/modretro"
+    },
+    {
+     "t": " plugin in Codex and gave both models the exact same prompts. each drew and animated its own sprites, wrote the game logic and built a playable ROM."
+    }
+   ],
+   "media": [
+    {
+     "kind": "video",
+     "src": "/modretro/m-kSEtgINhRDX13NYQ-small.webp",
+     "w": 16,
+     "h": 9,
+     "video": "https://video.twimg.com/amplify_video/2125663408309563392/vid/avc1/1280x720/qPseZTs3s4Ixuqqj.mp4",
+     "seconds": 56
+    }
+   ]
+  },
+  "likes": 58,
+  "replies": 8
+ },
+ {
+  "id": "1850267325192110202",
+  "url": "https://x.com/rrhoover/status/1850267325192110202",
+  "at": "2024-10-26T20:04:41.000Z",
+  "by": {
+   "name": "Ryan Hoover",
+   "handle": "rrhoover",
+   "picture": "/modretro/a-14417215.jpg",
+   "badge": "blue"
+  },
+  "text": [
+   {
+    "t": "I’m a kid again"
+   }
+  ],
+  "media": [
+   {
+    "kind": "photo",
+    "src": "/modretro/m-Ga14UwFWMAAiXCS-medium.webp",
+    "w": 1814,
+    "h": 2048
+   }
+  ],
+  "likes": 134,
+  "replies": 15
+ },
+ {
+  "id": "2001346745020920111",
+  "url": "https://x.com/anduriltech/status/2001346745020920111",
+  "at": "2025-12-17T17:40:21.000Z",
+  "by": {
+   "name": "Anduril Industries",
+   "handle": "anduriltech",
+   "picture": "/modretro/a-876836424036659200.jpg",
+   "badge": "gold",
+   "square": true
+  },
+  "text": [
+   {
+    "t": "The Anduril "
+   },
+   {
+    "t": "@ModRetro",
+    "to": "https://x.com/ModRetro"
+   },
+   {
+    "t": " Chromatic has sold out. \n\nAll proceeds will benefit "
+   },
+   {
+    "t": "@StackUpDotOrg",
+    "to": "https://x.com/StackUpDotOrg"
+   },
+   {
+    "t": "."
+   }
+  ],
+  "media": [
+   {
+    "kind": "photo",
+    "src": "/modretro/m-G8Y0pqWbUAAZjx6-medium.webp",
+    "w": 1603,
+    "h": 1601
+   }
+  ],
+  "quoted": {
+   "id": "2001340512264220819",
+   "url": "https://x.com/anduriltech/status/2001340512264220819",
+   "at": "2025-12-17T17:15:35.000Z",
+   "by": {
+    "name": "Anduril Industries",
+    "handle": "anduriltech",
+    "picture": "/modretro/a-876836424036659200.jpg",
+    "badge": "gold",
+    "square": true
+   },
+   "text": [
+    {
+     "t": "The Gear Store is Open: "
+    },
+    {
+     "t": "AndurilGear.com",
+     "to": "http://AndurilGear.com"
+    },
+    {
+     "t": "\n\nFeaturing the limited-edition Anduril "
+    },
+    {
+     "t": "@ModRetro",
+     "to": "https://x.com/ModRetro"
+    },
+    {
+     "t": " Chromatic, new relics, gear and more.\n\nAll proceeds benefit "
+    },
+    {
+     "t": "@StackUpDotOrg",
+     "to": "https://x.com/StackUpDotOrg"
+    },
+    {
+     "t": "."
+    }
+   ],
+   "media": [
+    {
+     "kind": "video",
+     "src": "/modretro/m-gwqPD2FT6bx7PnBZ-small.webp",
+     "w": 1,
+     "h": 1,
+     "video": "https://video.twimg.com/amplify_video/2001337801900785665/vid/avc1/720x720/rJ1l6AmCjDFNYN6w.mp4",
+     "seconds": 15
+    }
+   ]
+  },
+  "likes": 616,
+  "replies": 53
+ },
+ {
+  "id": "2125960033481715882",
+  "url": "https://x.com/amrayupon/status/2125960033481715882",
+  "at": "2026-11-26T14:29:05.000Z",
+  "by": {
+   "name": "amrayu",
+   "handle": "amrayupon",
+   "picture": "/modretro/a-1481142137601150976.jpg",
+   "badge": "blue"
+  },
+  "text": [
+   {
+    "t": "It’s nice seeing more women in the ModRetro chromatic scene. ☺️"
+   }
+  ],
+  "media": [],
+  "quoted": {
+   "id": "2125938443138277563",
+   "url": "https://x.com/rin_restart_jp/status/2125938443138277563",
+   "at": "2026-11-26T13:03:17.000Z",
+   "by": {
+    "name": "凛｜60歳からAIを武器に",
+    "handle": "rin_restart_jp",
+    "picture": "/modretro/a-2011076461126717440.jpg",
+    "badge": "blue"
+   },
+   "text": [
+    {
+     "t": "ModRetro Chromatic\n"
+    },
+    {
+     "t": "@OpenAI",
+     "to": "https://x.com/OpenAI"
+    },
+    {
+     "t": " で20日にオーダー🤭\n今日11時に届いた！\n自宅を出発したのが12時15分💦\n\n今日は人生初のゲーム！\n61歳になってもこんなに楽しめるなんて幸せ✨\n\n好奇心と仲間がいてはじめて幸せな時間を過ごせる！\nみなさんありがとうございます🤲 ht"
+    }
+   ],
+   "media": [
+    {
+     "kind": "photo",
+     "src": "/modretro/m-HYDZvgjaQAAxyJB-small.webp",
+     "w": 1536,
+     "h": 2048
+    },
+    {
+     "kind": "photo",
+     "src": "/modretro/m-HYDZvgpbQAAh6sv-small.webp",
+     "w": 1536,
+     "h": 2048
+    }
+   ]
+  },
+  "likes": 22,
+  "replies": 1
+ },
+ {
+  "id": "2125993125600739745",
+  "url": "https://x.com/im_sanyam/status/2125993125600739745",
+  "at": "2026-11-26T16:40:34.000Z",
+  "by": {
+   "name": "Sanyam Churiwala",
+   "handle": "im_sanyam",
+   "picture": "/modretro/a-864528894.jpg",
+   "badge": "blue"
+  },
+  "text": [
+   {
+    "t": "Finally was able to unbox this beautiful "
+   },
+   {
+    "t": "@modretro",
+    "to": "https://x.com/modretro"
+   },
+   {
+    "t": " chromatic after 2 months since the OpenAI DevDay 🫣\n\nWhat exciting games should I build?"
+   }
+  ],
+  "media": [
+   {
+    "kind": "photo",
+    "src": "/modretro/m-HYEK6zaawAEvI9t-small.webp",
+    "w": 1536,
+    "h": 2048
+   },
+   {
+    "kind": "video",
+    "src": "/modretro/m-14Uk3GhtrWoJ4udi-small.webp",
+    "w": 9,
+    "h": 16,
+    "video": "https://video.twimg.com/amplify_video/2125992504508174336/vid/avc1/720x1280/XM-n4q3prGEkb1uP.mp4",
+    "seconds": 22
+   }
+  ],
+  "likes": 57,
+  "replies": 7
+ }
+]

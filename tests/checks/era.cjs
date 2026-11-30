@@ -280,7 +280,7 @@ const check = (name, ok, detail = '') => {
   // ---- every window wears the year: a bar across its head, 22 high, its name in the middle and the lights in it.
   //      What would have been a page then is in a browser's window; the rest are the system's own
   const PAGES = { artstore: 'artstore', books: 'books', workspace: 'workspace', myvip: 'myvip', weather: 'weather', arcade: 'arcade' }
-  const NATIVE = ['messages', 'notes', 'about', 'terminal', 'mail', 'wallpapers', 'updates', 'portal', 'preview', 'quicktime', 'photobooth', 'youtube', 'investors', 'spotify', 'trash']
+  const NATIVE = ['messages', 'notes', 'about', 'terminal', 'mail', 'wallpapers', 'updates', 'portal', 'preview', 'quicktime', 'photobooth', 'youtube', 'modretro', 'investors', 'spotify', 'trash']
   const frames = {}
   const looks = {}
   const scans = []
@@ -476,14 +476,14 @@ const check = (name, ok, detail = '') => {
   // (Terminal's bar names the program and the terminal it is on, as that system's did: the app is still Case Studies.
   //  And Mail's names the mailbox that is open, as that system's did)
   const framed = (f) => f.high === 22 && f.across && f.centred && (f.name === f.label || (f.label === 'Case Studies' && f.name === 'Terminal — ttyp1') || (f.label === 'Mail' && f.name === 'In')) && f.lights === '4,8,14' && f.kitLights === 0 && f.errors === 0
-  check('in 2002 each of the twenty-one other windows has a bar across its head, 22 high, with its own name in the middle and the three lights in it, 14 across; the lights the kit left room for are gone; and nothing goes wrong opening any', all.length === 21 && all.every(([, f]) => framed(f)), off(framed))
+  check('in 2002 each of the twenty-two other windows has a bar across its head, 22 high, with its own name in the middle and the three lights in it, 14 across; the lights the kit left room for are gone; and nothing goes wrong opening any', all.length === 22 && all.every(([, f]) => framed(f)), off(framed))
   check('the bar is on the stripes, or on brushed metal where the application was (QuickTime Player, and the player Spotify is drawn as)', all.every(([app, f]) => f.ground) && looks.quicktime.metal && looks.spotify.first.metal, JSON.stringify({ quicktime: looks.quicktime, spotify: looks.spotify.first.metal }))
   const native = (f) => f.titled === 'native' && f.under === 1 && f.foot === 0 && f.tools === null
-  check('fifteen are the system’s own windows: what they hold starts under the bar, and they have no browser’s bars', NATIVE.every((app) => native(frames[app])), NATIVE.filter((app) => !native(frames[app])).map((app) => `${app} ${JSON.stringify(frames[app])}`).join(' ; '))
+  check('sixteen are the system’s own windows: what they hold starts under the bar, and they have no browser’s bars', NATIVE.every((app) => native(frames[app])), NATIVE.filter((app) => !native(frames[app])).map((app) => `${app} ${JSON.stringify(frames[app])}`).join(' ; '))
   const paged = (app) => { const f = frames[app]; return f.titled === 'web' && f.tools === 'Back,Forward,Stop,Refresh,Home' && f.url === `@http://${f.host}/${PAGES[app]}` && f.from === 'Internet zone' && f.under === 69 && f.foot === 17 && f.hidden }
   check('six would have been pages, and are in a browser’s window: five things it could be told to do, the line with the address this site answers to for that window, the page, and at the foot where it is from. The bars are a picture: nothing in them can be pressed, and they are kept from assistive technology', Object.keys(PAGES).every(paged), Object.keys(PAGES).filter((app) => !paged(app)).map((app) => `${app} ${JSON.stringify(frames[app])}`).join(' ; '))
   check('a window is dragged by its bar', looks.dragged === '60,40', looks.dragged)
-  check('axe finds nothing wrong with any of the twenty as 2002 draws them', scans.length === 0, scans.join(' || '))
+  check('axe finds nothing wrong with any of them as 2002 draws them', scans.length === 0, scans.join(' || '))
   check('Group Chat is drawn after iChat: what is said in black Helvetica in gel balloons, the chosen one of the people on blue, a person’s picture a small square, and no service of another year named over the day', looks.messages.ink === 'rgb(0, 0, 0)' && looks.messages.face === 'Helvetica' && looks.messages.picked === 'rgb(47, 104, 207)' && looks.messages.corner === '2px' && !/iMessage/.test(looks.messages.service) && looks.messages.service.length > 0, JSON.stringify(looks.messages))
   check('and after iChat as it was (Dom’s picture of it, 30 Nov): its bar and its frame are brushed metal; the people are a list sunk in the metal, white and pale blue by turns, each with their picture at the row’s end, and no field to search by; what is said is on white sunk in the metal; and its buttons are small and square', looks.messages.metal === 'true,true' && looks.messages.list && /rgba\(0, 0, 0, 0\)|transparent/.test(looks.messages.second) && looks.messages.end && !looks.messages.search && looks.messages.said === 'rgb(255, 255, 255) true' && looks.messages.keys === '20px 3px,20px 3px,20px 3px', JSON.stringify(looks.messages))
   check('FAQs is a list beside a page: the chosen question on blue, the page in the system’s face', looks.notes.head === '18px' && looks.notes.picked === 'rgb(47, 104, 207)' && /Lucida Grande/.test(looks.notes.title), JSON.stringify(looks.notes))

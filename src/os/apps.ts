@@ -7,7 +7,7 @@
 // or kept, so there is one checkout. An address can ask for each by name: `?open=artstore`, `books`,
 // `workspace`, `vip`.
 
-export type AppId = 'messages' | 'notes' | 'terminal' | 'finder' | 'about' | 'wallpapers' | 'updates' | 'store' | 'preview' | 'mail' | 'quicktime' | 'photobooth' | 'spotify' | 'youtube' | 'workspace' | 'books' | 'myvip' | 'weather' | 'investors' | 'portal' | 'arcade' | 'trash'
+export type AppId = 'messages' | 'notes' | 'terminal' | 'finder' | 'about' | 'wallpapers' | 'updates' | 'store' | 'preview' | 'mail' | 'quicktime' | 'photobooth' | 'spotify' | 'youtube' | 'workspace' | 'books' | 'myvip' | 'weather' | 'investors' | 'portal' | 'arcade' | 'trash' | 'modretro'
 
 export interface Size {
   w: number
@@ -338,6 +338,19 @@ export const APPS: Record<AppId, AppSpec> = {
     dock: null,
     guest: 4,
   },
+  // ModRetro (Dom, 30 Nov): what people have said about a ModRetro on X, as a feed set out after X's own
+  // (src/apps/ModRetro.tsx). On the desk, under ModRetro's own logo; it is today's alone, and 2002 has none
+  modretro: {
+    id: 'modretro',
+    name: 'ModRetro',
+    blurb: 'What people are saying about ModRetro',
+    size: fit({ w: 0.74, h: 0.92 }, { w: 660, h: 540 }, { w: 1020, h: 780 }),
+    min: { w: 440, h: 420 },
+    nudge: { x: -10, y: 0 },
+    resizable: true,
+    lightsY: 26,
+    dock: null,
+  },
   // Trash: the last thing in the Dock of 2002, and in no other (src/apps/Trash.tsx): an empty folder
   trash: {
     id: 'trash',
@@ -357,7 +370,7 @@ export const APP_IDS = Object.keys(APPS) as AppId[]
 export const DOCK_APPS = APP_IDS.filter((id) => APPS[id].dock !== null).sort((a, b) => APPS[a].dock! - APPS[b].dock!)
 
 /** The windows that are the desktop's alone, with nothing of theirs on a phone: an address that names one names nothing there. */
-export const DESK_ONLY: AppId[] = ['mail', 'quicktime', 'photobooth', 'spotify', 'youtube', 'weather', 'investors', 'portal', 'arcade', 'trash']
+export const DESK_ONLY: AppId[] = ['mail', 'quicktime', 'photobooth', 'spotify', 'youtube', 'weather', 'investors', 'portal', 'arcade', 'trash', 'modretro']
 
 /** The apps that are in the Dock only while they have something open, after its rule. */
 export const GUEST_APPS = APP_IDS.filter((id) => APPS[id].guest !== undefined).sort((a, b) => APPS[a].guest! - APPS[b].guest!)
@@ -401,6 +414,8 @@ export const ALIASES: Record<string, AppId> = {
   invest: 'investors',
   apply: 'investors',
   'investor-portal': 'portal',
+  'mod-retro': 'modretro',
+  tweets: 'modretro',
   // (the one-pager is a file that opens in Preview: asked for by its own name, that is what opens, on it)
   'one-pager': 'preview',
   onepager: 'preview',

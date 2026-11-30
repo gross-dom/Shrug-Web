@@ -174,6 +174,17 @@ export function YouTubeIcon() {
   )
 }
 
+/** ModRetro: its own logo (Dom, 30 Nov: "ModRetro logo as an app on the desktop (using the existing logo we
+ * have on file)"), which is its name in white on black: the file the Portfolio shows, on a tile of the
+ * Dock's shape, a little larger than it comes so that the name reaches nearer the tile's edges. */
+export function ModRetroIcon() {
+  return (
+    <Tile fill="#000000">
+      <image href="/logos/large/modretro.webp" x="-5" y="-5" width="110" height="110" preserveAspectRatio="xMidYMid slice" />
+    </Tile>
+  )
+}
+
 /** Workspace: its mark on the color last picked in it. Before any has been, on the orange it is known by. */
 export function WorkspaceIcon() {
   const color = useStore(picked, (s) => s)

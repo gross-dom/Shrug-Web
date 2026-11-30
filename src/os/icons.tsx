@@ -2,7 +2,7 @@ import { useId, type ReactNode } from 'react'
 import { PDF, set } from '../data/lettering'
 import { MARK, MARK_TALL, MARK_WIDE, onGround, VIP_LETTERS } from '../data/logo'
 import type { AppId } from './apps'
-import { ArcadeIcon, InvestorsIcon, MailIcon, PhotoBoothIcon, QuickTimeIcon, SpotifyIcon, WeatherIcon, WorkspaceIcon, YouTubeIcon } from './icons-v1'
+import { ArcadeIcon, InvestorsIcon, MailIcon, ModRetroIcon, PhotoBoothIcon, QuickTimeIcon, SpotifyIcon, WeatherIcon, WorkspaceIcon, YouTubeIcon } from './icons-v1'
 import { useThen } from './era'
 import { FolderThen, ICONS_2002, Own, type FolderKind } from './icons-2002'
 
@@ -299,6 +299,7 @@ const ICONS: Record<AppId, () => ReactNode> = {
   workspace: WorkspaceIcon,
   investors: InvestorsIcon,
   portal: () => <FolderIcon />,
+  modretro: ModRetroIcon,
 }
 
 export function AppIcon({ id }: { id: AppId }) {

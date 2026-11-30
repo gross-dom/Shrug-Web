@@ -190,97 +190,27 @@
   ],
   "checkout": [
    {
-    "file": "checkout/01__5F4A8992",
-    "h": 2120,
-    "m": 1067,
-    "s": 507,
-    "sides": [
-     [
-      "#f4f3f8",
-      "#f4f3f8",
-      "#f5f4f9",
-      "#f6f5fa",
-      "#f1f0f5",
-      "#f5f4f8",
-      "#fafafc",
-      "#fafafc"
-     ],
-     [
-      "#f4f3f8",
-      "#f6f4f9",
-      "#f6f5fa",
-      "#f6f5fa",
-      "#f4f2f8",
-      "#f6f5fa",
-      "#fafafc",
-      "#fcfcfe"
-     ]
-    ],
-    "view": "from behind",
-    "w": 1414
-   },
-   {
-    "file": "checkout/02__5F4A4625",
-    "h": 2186,
-    "m": 1003,
-    "s": 477,
-    "sides": [
-     [
-      "#877c7a",
-      "#877c78",
-      "#786d69",
-      "#675952",
-      "#60524a",
-      "#7d6f69",
-      "#a79d99",
-      "#aea4a0"
-     ],
-     [
-      "#756c68",
-      "#918b8a",
-      "#80746f",
-      "#776861",
-      "#7b6c65",
-      "#958984",
-      "#aea4a3",
-      "#a99e9d"
-     ]
-    ],
-    "view": "from behind",
-    "w": 1371
-   },
-   {
-    "file": "checkout/03__5F4A4631",
-    "h": 1996,
-    "m": 1205,
-    "s": 572,
-    "sides": [
-     [
-      "#908280",
-      "#685d5c",
-      "#534a49",
-      "#4d4544",
-      "#443d3a",
-      "#59504f",
-      "#bbb4b4",
-      "#e3dfde"
-     ],
-     [
-      "#d6d1d5",
-      "#d0cbcf",
-      "#aca5a8",
-      "#999092",
-      "#968b8d",
-      "#a8a0a3",
-      "#d0cace",
-      "#dfd8dc"
-     ]
-    ],
-    "view": "three-quarter view from behind",
-    "w": 1503
+    "file": "lead/landscape",
+    "fill": true,
+    "h": 1086,
+    "s": 760,
+    "view": "from behind, on a matching backdrop",
+    "w": 1448
    }
   ],
   "gallery": [
+   {
+    "kind": "wide",
+    "photos": [
+     {
+      "file": "lead/landscape",
+      "h": 1086,
+      "s": 760,
+      "view": "from behind, on a matching backdrop",
+      "w": 1448
+     }
+    ]
+   },
    {
     "kind": "wide",
     "photos": [
@@ -2118,39 +2048,10 @@
    {
     "file": "lead/landscape",
     "fill": true,
-    "h": 940,
+    "h": 1086,
     "s": 760,
     "view": "from behind, on a matching backdrop",
-    "w": 1672
-   },
-   {
-    "file": "lead/portrait",
-    "h": 1536,
-    "s": 507,
-    "sides": [
-     [
-      "#029be7",
-      "#04a0eb",
-      "#06a2ed",
-      "#07a3ee",
-      "#07a5ee",
-      "#08a4ee",
-      "#0daaf3",
-      "#13b2fa"
-     ],
-     [
-      "#05a2ec",
-      "#08a7f0",
-      "#09aaf2",
-      "#0aabf3",
-      "#09abf4",
-      "#0aacf4",
-      "#0dadf5",
-      "#0eadf6"
-     ]
-    ],
-    "view": "from behind, on a matching backdrop",
-    "w": 1024
+    "w": 1448
    }
   ],
   "gallery": [
@@ -2159,10 +2060,10 @@
     "photos": [
      {
       "file": "lead/landscape",
-      "h": 940,
+      "h": 1086,
       "s": 760,
       "view": "from behind, on a matching backdrop",
-      "w": 1672
+      "w": 1448
      }
     ]
    },

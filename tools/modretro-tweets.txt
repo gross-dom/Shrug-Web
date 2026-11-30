@@ -1,0 +1,33 @@
+# What people have said about a ModRetro on X, saved by Shrug (the Notion page "ModRetro Tweets", 30 Nov 2026).
+# One link to a line, in the order the window shows them. tools/modretro-tweets.mjs reads this.
+https://x.com/PalmerLuckey/status/1929281247735660680
+https://x.com/alexandr_wang/status/2106461618800636206
+https://x.com/LLMJunky/status/2105020670895927479
+https://x.com/LoganPaul/status/2100358528582160876
+https://x.com/OpenAIDevs/status/2119864571733446774
+https://x.com/Casey/status/2042036379136163887
+https://x.com/traestephens/status/1858966968277364954
+https://x.com/dennishegstad/status/2125621394667192565
+https://x.com/dhh/status/2052271883320451468
+https://x.com/OpenAIDevs/status/2105761019767468473
+https://x.com/toferaplays/status/2024959458225652052
+https://x.com/PalmerLuckey/status/1799841687864549416
+https://x.com/NivDror/status/1910819533683859732
+https://x.com/DanScalco/status/2105020958415462534
+https://x.com/DylanAbruscato/status/2123527773407137872
+https://x.com/nickabouzeid/status/2082173001064206701
+https://x.com/sriramkiron/status/2123829426177912918
+https://x.com/saintniko/status/2063796471636382196
+https://x.com/LAKnightsGame/status/1799517067537682886
+https://x.com/nikitabier/status/2004333055939674266
+https://x.com/Casey/status/1944048845563834426
+https://x.com/trevin/status/2125994994133512583
+https://x.com/yosp/status/1870666528926093334
+https://x.com/JoannaStern/status/1871590755405603151
+https://x.com/boneGPT/status/2107912893194707410
+https://x.com/gizmodojapan/status/2126160974000656870
+https://x.com/reach_vb/status/2126100876372873309
+https://x.com/rrhoover/status/1850267325192110202
+https://x.com/anduriltech/status/2001346745020920111
+https://x.com/amrayupon/status/2125960033481715882
+https://x.com/im_sanyam/status/2125993125600739745

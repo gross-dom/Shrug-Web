@@ -30,7 +30,7 @@ const check = (name, ok, detail = '') => {
   let p = t.page
   await p.waitForTimeout(1600)
   const desk = await p.evaluate(() => { const items = [...document.querySelectorAll('.desk__item')]; const rects = items.map((i) => i.getBoundingClientRect()); const dockTop = document.querySelector('.dock__shelf').getBoundingClientRect().top; return { ids: items.map((i) => i.dataset.desk).join(' '), says: items.map((i) => i.getAttribute('aria-label')).join(' | '), oneLine: rects.every((r) => Math.abs(r.left - rects[0].left) < 1), clear: rects.every((r) => r.bottom <= dockTop), drawn: items.every((i) => !!i.querySelector('svg')) } })
-  check('the desk has, down its right side: Updates, Accredited Investors Only, Investor Portal, Portfolio, the one-pager, Wallpapers, QuickTime, Photo Booth, Spotify, YouTube', desk.ids === A.DESK.map(([id]) => id).join(' ') && desk.says === A.DESK.map(([, says]) => says).join(' | '), desk.says)
+  check('the desk has, down its right side: Updates, Accredited Investors Only, Investor Portal, Portfolio, the one-pager, Wallpapers, QuickTime, Photo Booth, Spotify, YouTube, ModRetro', desk.ids === A.DESK.map(([id]) => id).join(' ') && desk.says === A.DESK.map(([, says]) => says).join(' | '), desk.says)
   // (27 Nov: nothing on the desk is ever drawn smaller, or brought closer together. There are ten of them now,
   // which is two lines on a screen 900 tall: five and five, beside one another, the first still at the right.
   // On a screen too short for that they are in as many lines as it takes, as even as can be made)

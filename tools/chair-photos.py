@@ -11,12 +11,14 @@ The folder has one folder per colourway, named as the launch list names it, and 
                  02-pair-left__X.jpg, 02-pair-right__Y.jpg two portraits, side by side, as ONE slide
                  03-portrait__X.jpg                        one portrait, whole, inside the landscape window
     checkout/  upright studio shots for the page a chair is bought on, 01 its hero: only for a color that has
-               no lead yet (Dom, 27 Nov: where there is a lead, checkout shows the lead's two and nothing else)
+               no lead yet (Dom, 27 Nov: where there is a lead, checkout shows the lead and nothing else)
     lead/      landscape.jpg and portrait.jpg: the chair in this color on a backdrop of it (Shrug's renders of
                27 Nov). The gallery opens on the landscape, ahead of the photographs; the upright is not in the
-               gallery (Dom, 27 Nov). Checkout shows the two, the landscape first, filling its tile and cut to its
-               middle as the page narrows ("fill"), as ArtStore's pictures made to fill a tile are; the upright
-               after it, whole.
+               gallery (Dom, 27 Nov). Checkout shows the landscape, filling its tile and cut to its middle as the
+               page narrows ("fill"), as ArtStore's pictures made to fill a tile are. Since 30 Nov that is all it
+               shows (Dom: "just one image - the landscape one"): the upright and the studio shots are still
+               listed here, and store/src/pictures.ts (studio) leaves them out. (Dazzling Pink's and Smurf's
+               landscapes are the two Dom sent that day, put in by hand; those two have no upright.)
 
 Folders whose names begin with "_" (_Alternatives) and the full-resolution originals are left alone.
 
