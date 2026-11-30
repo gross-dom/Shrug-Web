@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { useNewReplies } from '../apps/state'
+import { SITE } from '../data/site'
 import { APPS, APP_IDS, GUEST_APPS, type AppId } from './apps'
 import { FIXED, dropOnDesk, layout, offDock, toDock } from './layout'
 import { dockPoint, minPoint, prefersReducedMotion } from './dom'
 import { appThen, nameThen, useThen } from './era'
 import { AppIcon } from './icons'
+import { Own } from './icons-2002'
 import { useStore } from './store'
 import { activeApp, closeApp, focusApp, focusWindow, minimizeApp, openApp, wm } from './wm'
 
@@ -85,6 +87,9 @@ function DockMenu({ id, slot, x, inDock, open, onClose }: { id: AppId; slot: App
 /** How much the icon under the pointer grows, and how far the swell reaches. */
 const SWELL = 0.55
 const REACH = 150
+
+/** Shrug's address, as it is said: its host without the "www". */
+const WEB = new URL(SITE.url).host.replace(/^www\./, '')
 
 export function Dock() {
   const compact = useStore(wm, (s) => s.compact)
@@ -283,6 +288,18 @@ export function Dock() {
         {!then && guests.length > 0 && <span className="dock__rule" aria-hidden />}
         {guests.map(tile)}
         {then && <span className="dock__rule" aria-hidden />}
+        {/* (after its line, the Dock of 2002 had a way to its maker's place on the web: an "@" on a spring. Here
+            it is the way to Shrug's, in a tab of its own) */}
+        {then && (
+          <a className="dock__item" data-dock-item data-dock-link data-guest href={SITE.url} target="_blank" rel="noopener noreferrer" draggable={false} aria-label={`${WEB}: Shrug’s place on the web, opens in a new tab`}>
+            <span className="dock__label" aria-hidden>
+              {WEB}
+            </span>
+            <span className="dock__icon">
+              <Own name="web-location" />
+            </span>
+          </a>
+        )}
         {/* (a window put away, in 2002: a small picture of a window with its application's icon at its
             corner, as that Dock stood them. Pressed, the window comes back out of it) */}
         {then &&

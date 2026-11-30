@@ -8,6 +8,5 @@ Dom's pack (SOURCES.md) has no Internet Explorer, and for iTunes and Network Uti
 | itunes-3-cut.png | iTunes 3 (the CD with the purple note) | the same window |
 | network-utility-cut.png | Network Utility (the green radar) | the Utilities window, 512 Pixels' Aqua Screenshot Library, Mac OS X 10.2 |
 | alert-stop-cut.png | the stop sign of an alert (red, eight-sided, a white stroke) | the alert for a device not put away, same library |
-| alert-caution-cut.png | the caution sign of an alert (yellow, three-cornered) | the Copy window asking whether to replace a file, same library |
 
 The cutting was done by hand for this site: the white of the window behind each icon was taken away from its edge inwards, and the edge and shadow given back their transparency. Nothing else about them was changed.

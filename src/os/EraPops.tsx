@@ -188,8 +188,8 @@ const ADS: Record<Ad, { title: string; page: ReactNode }> = {
 /** The pictures the advertisements show, to have them ready before the windows open. */
 export const AD_PICTURES = ['/workspace/chairs/scuderia-red.webp', '/wallpapers/dusk-small.webp', '/wallpapers/ember-small.webp', '/wallpapers/lagoon-small.webp', '/wallpapers/indigo-small.webp']
 
-/** That system's own alert signs (public/icons/2002/CUTS.md), to have them ready too. */
-export const SIGNS = ['/icons/2002/alert-stop-cut.png', '/icons/2002/alert-caution-cut.png']
+/** That system's own alert signs and its picture of a file that runs (public/icons/2002), to have them ready too. */
+export const SIGNS = ['/icons/2002/alert-stop-cut.png', '/icons/2002/alert-caution-yellow.png', '/icons/2002/doc-exec.png']
 
 /** The file's picture and name, for the file and for each copy of itself it makes. */
 export function ScriptIcon({ name = FILE }: { name?: string }) {
