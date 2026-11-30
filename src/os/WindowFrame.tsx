@@ -5,7 +5,7 @@ import { minPoint } from './dom'
 import { era, nameThen } from './era'
 import { BrowserBars, BrowserFoot, PAGES } from './EraBrowser'
 import { useStore } from './store'
-import { activeApp, clampRect, closeApp, focusApp, freeRect, geometry, metrics, minimizeApp, placeApp, setPreview, tileApp, toggleZoom, wm, type Rect, type Tile } from './wm'
+import { activeApp, clampRect, closeApp, focusApp, freeRect, geometry, least, metrics, minimizeApp, placeApp, setPreview, tileApp, toggleZoom, wm, type Rect, type Tile } from './wm'
 
 // One window on the desktop. The kit draws the chrome (the bar, the sidebar,
 // the lights' place); this wraps it with everything a real window does: it
@@ -261,7 +261,7 @@ export function WindowFrame({ id, children }: { id: AppId; children: ReactNode }
     document.documentElement.setAttribute('data-wm-busy', edge)
     track(
       e,
-      (dx, dy) => resized(start, edge, dx, dy, spec.min, vp, bar),
+      (dx, dy) => resized(start, edge, dx, dy, least(id), vp, bar),
       (last) => {
         // A press on a grip that sized nothing leaves the window as it was (tiled, if it was)
         if (last && (last.x !== start.x || last.y !== start.y || last.w !== start.w || last.h !== start.h)) placeApp(id, last)
@@ -279,7 +279,7 @@ export function WindowFrame({ id, children }: { id: AppId; children: ReactNode }
     e.preventDefault()
     const { geo: start, viewport: vp } = live.current
     const [dx, dy] = [by[0] * STEP, by[1] * STEP]
-    placeApp(id, e.shiftKey ? resized(start, 'se', dx, dy, spec.min, vp, metrics(false).bar) : { ...start, x: start.x + dx, y: start.y + dy })
+    placeApp(id, e.shiftKey ? resized(start, 'se', dx, dy, least(id), vp, metrics(false).bar) : { ...start, x: start.x + dx, y: start.y + dy })
   }
 
   const origin = win.origin ?? { x: viewport.w / 2, y: viewport.h }

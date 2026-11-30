@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { History, Moon, Plus, Sun } from 'lucide-react'
+import { Moon, Plus, Sun } from 'lucide-react'
 import { FACES } from '../../store/shared/faces'
 import { hidden, phoneOf, POINTS_PER_DOLLAR, type Picture } from '../../store/shared/rules'
 import { account, ACCOUNT_DEMO, addPhone, askLogIn, closeLogIn, demoLink, isLP, keyboardBack, logIn, logOut, provePhone, refreshAccount, saveProfile, start, textTo, unlocked, verify, type Failed, type Member, type Why } from './account'
@@ -423,14 +423,14 @@ function Appearance() {
   )
 }
 
-/** Change Era (Beta), under Appearance: the desk as another year would have drawn it, and back (os/era.ts). */
+/** Change Era (Beta), under Appearance: the desk as another year would have drawn it, and back (os/era.ts). It
+ * is a row of the menu like the others (Dom, 30 Nov: "can just look like the other buttons in that menu (like
+ * Open my VIP and just put beta in brackets after)"). */
 function Era() {
   const is = useStore(era, (e) => e.is)
   return (
-    <button type="button" className="account__era" aria-pressed={is !== 'now'} onClick={changeEra}>
-      <History size={13} strokeWidth={2.1} aria-hidden />
-      <span>{is === 'now' ? 'Change Era' : 'Back to Today'}</span>{' '}
-      <small>{is === 'now' ? 'Beta' : 'It is 2002'}</small>
+    <button type="button" className="account__row account__era" aria-pressed={is !== 'now'} onClick={changeEra}>
+      {is === 'now' ? 'Change Era (Beta)' : 'Back to Today'}
     </button>
   )
 }

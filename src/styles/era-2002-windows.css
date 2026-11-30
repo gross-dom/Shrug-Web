@@ -79,6 +79,8 @@
   height: 67px;
   border-bottom: 1px solid #8e8e8e;
   background: var(--era-stripes);
+  /* (the page begins a pixel under the bar: that pixel is the page's white, not whatever window is behind) */
+  box-shadow: 0 1px 0 #fff;
   color: #000;
   font-family: var(--era-font);
   cursor: default;
@@ -178,6 +180,8 @@
   padding: 0 20px 0 6px;
   border-top: 1px solid #8e8e8e;
   background: var(--era-stripes);
+  /* (and the pixel over it is the page's too) */
+  box-shadow: 0 -1px 0 #fff;
   color: #333;
   font-family: var(--era-font);
   font-size: 10px;
@@ -413,24 +417,6 @@
   font-weight: 400;
 }
 
-.os[data-era='2002'] .aw {
-  border-radius: 0;
-  box-shadow:
-    0 0 0 4px #fff,
-    0 0 0 5px rgba(0, 0, 0, 0.35),
-    0 6px 14px 4px rgba(0, 0, 0, 0.4);
-}
-
-.os[data-era='2002'] .aw__wall,
-.os[data-era='2002'] .aw__pic {
-  border-radius: 0;
-}
-
-.os[data-era='2002'] .aw__says :is(small, b) {
-  font-family: var(--era-font);
-  letter-spacing: 0;
-}
-
 /* ---- What comes down from the menu bar's right (the sheet to log in): square, on the stripes, a white field
         sunk in it, a blue gel button */
 
@@ -527,22 +513,9 @@
   box-shadow: inset 0 0 0 1px #3f66b0;
 }
 
+/* (the way back to today is a row of the sheet's menu like its others; there is no Appearance over it to stand off from) */
 .os[data-era='2002'] .account__era {
-  height: 20px;
-  padding: 0 10px;
-  border-radius: 10px;
-  background: linear-gradient(to bottom, #fefefe 0, #ececec 45%, #dcdcdc 55%, #f8f8f8 100%);
-  box-shadow:
-    inset 0 0 0 1px rgba(0, 0, 0, 0.45),
-    0 1px 2px rgba(0, 0, 0, 0.28);
-  font-size: 12px;
-  font-weight: 400;
-}
-
-.os[data-era='2002'] .account__era small {
-  background: none;
-  font-size: 11px;
-  font-weight: 400;
+  margin-top: 0;
 }
 
 /* ---- Word that someone has spoken: a small window's worth of the stripes, at the corner */

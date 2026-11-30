@@ -3,7 +3,16 @@
    at their end, one wide button at the foot, and the way back and how far along at the head. A page comes in
    from the side it is gone to. It is drawn in the kit's own colours, so it is light or dark as the desk is. */
 
-.invwin > .ss-window__bar {
+/* The window is one sheet from its top edge down: the bar is the page's own colour and has no rule under it,
+   and it is as deep as a tall bar, so the lights stand clear of the window's top and the way back is whole
+   under them (Dom, 30 Nov: "This top bar/x button is cut off and too close to the top"). */
+.ss-window.invwin {
+  --ss-lights-y: 26px;
+  background: var(--ss-surface);
+}
+
+.ss-window.invwin > .ss-window__bar {
+  height: 52px;
   background: none;
   border-bottom: 0;
 }
@@ -50,13 +59,13 @@
   align-items: center;
   justify-content: center;
   height: 30px;
-  margin-top: -6px;
   padding: 0 22px;
 }
 
 .inv-back {
   position: absolute;
-  left: 16px;
+  /* (its edge under the first light's) */
+  left: 20px;
   display: grid;
   place-items: center;
   width: 30px;
@@ -401,6 +410,27 @@
 .inv-link:focus-visible {
   outline: 2px solid var(--inv-blue);
   outline-offset: 2px;
+}
+
+/* A short screen (a small laptop's): the window is as tall as the screen lets it be, and the page with five
+   answers is drawn closer so that all five are on it without scrolling. */
+@media (max-height: 780px) {
+  .ss-window.invwin > .ss-window__bar {
+    height: 46px;
+  }
+
+  .inv-page {
+    padding-top: 8px;
+  }
+
+  .inv-choices {
+    gap: 6px;
+    margin-top: 16px;
+  }
+
+  .inv-choice {
+    min-height: 44px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -445,7 +445,9 @@ export default function Surface() {
           <DeskIcons />
           <Unlocked />
           <SanFrancisco />
-          <ArtWidget />
+          {/* (the art's widget is today's alone: 2002's desk has the one note on it. Dom, 30 Nov: "Let's remove
+              the widget for the ArtStore") */}
+          {year !== '2002' && <ArtWidget />}
           {/* In 2002 the desk has one more thing on it: a script that should not be opened (os/EraReboot.tsx) */}
           {year === '2002' && <EraReboot />}
           <TilePreview />

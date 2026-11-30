@@ -1,14 +1,15 @@
 import { useEffect, useState } from 'react'
-import { fmtCents, fmtPoints, priceCents, soldOut, type Order, type Product, type Shelf } from '../../store/shared/rules'
+import { fmtCents, fmtPoints, MOST_AT_ONCE, postageCents, priceCents, sellsMany, soldOut, wayOf, type Order, type Product, type Shelf } from '../../store/shared/rules'
 import { shotsOf } from '../../store/src/pictures'
 import { shipsWhen } from '../../store/src/words'
 import { Window } from '../kit/window'
 import { account, askLogIn, logOut } from '../os/account'
 import { type AppId } from '../os/apps'
 import { usDay } from './EraMail'
+import { EraOrder } from './EraOrder'
 import { dockPoint } from '../os/dom'
 import { setEra } from '../os/era'
-import { shop, useShelf, wantShop } from '../os/shop'
+import { shop, useShelf, useShop, wantShop } from '../os/shop'
 import { useStore } from '../os/store'
 import { focusWindow, openApp, wm } from '../os/wm'
 import '../styles/era-2002-web.css'
@@ -20,12 +21,15 @@ import '../styles/era-2002-web.css'
 // eleven. These are that, for ArtStore, Books and Workspace, on the same catalogue today's stores sell from
 // (os/shop.ts): what there is, its pictures, what it costs, how many are left.
 //
-// What they do not have is a checkout. Paying is today's (a card form, a wallet, points, an address on
-// file), and a page of 2002 that took a card would be a page pretending. So a product's page says what it
-// costs and that it is ordered today, and its button goes there: the desk is put back to today, with the
-// same store open. As in today's stores, a price is on a product's own page and not on the shelf.
+// They have a checkout too, as a shop of that year had one (Dom, 30 Nov: "Allow the checkout inside Workspace
+// 2002 version, rather than jumping back to the modern version, same with ArtStore and Books"): a product's
+// page has a button to order it, and that is an order form on the same page (apps/EraOrder.tsx), which places
+// the same order today's stores place. As in today's stores, a price is on a product's own page and not on
+// the shelf.
 //
-// My VIP is "Your Account" in the same manner: who is logged in, their points, what they have ordered.
+// My VIP is "Your Account" in the same manner: who is logged in, their points, what they have ordered. Its
+// card, its address and its orders in full are today's, and its button still goes there ("Keep My VIP
+// redirecting").
 
 type Room = Shelf | 'yours'
 
@@ -58,8 +62,12 @@ export function EraShop({ room }: { room: Room }) {
     if (open) wantShop()
   }, [open])
   const shelf = useShelf(room === 'yours' ? 'art' : room)
-  const [at, setAt] = useState<string | null>(null)
+  const [at, setAtProduct] = useState<string | null>(null)
+  /** What is being ordered, once a product's Order button is pressed: which of its choices, and how many. */
+  const [ordering, setOrdering] = useState<{ option: string; count: number } | null>(null)
+  const setAt = (id: string | null) => (setOrdering(null), setAtProduct(id))
   const product = room === 'yours' ? null : (shelf?.products.find((p) => p.id === at) ?? null)
+  const got = useShop()
 
   return (
     <Window className="app esweb" title={here.name} lightsSize="large" body={{ className: 'esweb__body' }}>
@@ -98,7 +106,19 @@ export function EraShop({ room }: { room: Room }) {
                 <button type="button" className="es-link" onClick={() => setAt(null)}>
                   {here.name}
                 </button>
-                {product && <> &gt; {nameOf(product)}</>}
+                {product &&
+                  (ordering ? (
+                    <>
+                      {' '}
+                      &gt;{' '}
+                      <button type="button" className="es-link" onClick={() => setOrdering(null)}>
+                        {nameOf(product)}
+                      </button>{' '}
+                      &gt; Order Form
+                    </>
+                  ) : (
+                    <> &gt; {nameOf(product)}</>
+                  ))}
               </p>
               {!shelf ? (
                 <p className="es-note">Opening the shop…</p>
@@ -106,8 +126,21 @@ export function EraShop({ room }: { room: Room }) {
                 <p className="es-note" role="status">
                   The shop is not answering just now.
                 </p>
+              ) : product && ordering && got ? (
+                <EraOrder
+                  key={`${product.id}:${ordering.option}:${ordering.count}`}
+                  product={product}
+                  shop={got.shop}
+                  visiting={got.visiting}
+                  option={ordering.option}
+                  count={ordering.count}
+                  store={here.name}
+                  onBack={() => setOrdering(null)}
+                  onShop={() => setAt(null)}
+                  onAccount={() => visit('myvip')}
+                />
               ) : product ? (
-                <Page product={product} shop={here.name} visiting={shelf.visiting} back={() => setAt(null)} />
+                <Page key={product.id} product={product} shop={here.name} visiting={shelf.visiting} back={() => setAt(null)} order={(option, count) => setOrdering({ option, count })} />
               ) : (
                 <>
                   <h1>
@@ -162,9 +195,17 @@ function Picture({ product, large = false }: { product: Product; large?: boolean
   return <span className={`es-pic${large ? ' es-pic--large' : ''}`}>{shot ? <img src={large ? shot.full : shot.small} alt="" loading="lazy" decoding="async" draggable={false} /> : <i>{nameOf(product)}</i>}</span>
 }
 
-/** A product's own page: its picture, what it is, what it costs, how it stands, and where it is ordered. */
-function Page({ product, shop: name, visiting, back }: { product: Product; shop: string; visiting: boolean; back: () => void }) {
+/** A product's own page: its picture, what it is, what it costs, how it stands, and the button that orders it. */
+function Page({ product, shop: name, visiting, back, order }: { product: Product; shop: string; visiting: boolean; back: () => void; order: (option: string, count: number) => void }) {
   const gone = soldOut(product)
+  const way = wayOf(product)
+  const many = sellsMany(product)
+  const [count, setCount] = useState(1)
+  const [option, setOption] = useState(product.options[0] ?? '')
+  const postage = postageCents(product)
+  // (as in today's stores: a price that is a member's to see is a member's to order at, and asking for
+  // something or keeping a place for it is a member's too, there being nothing paid to make an account by)
+  const member = product.priceHidden || (visiting && !(way === 'buy' && priceCents(product) + postage > 0))
   return (
     <div className="es-page">
       <Picture product={product} large />
@@ -175,7 +216,9 @@ function Page({ product, shop: name, visiting, back }: { product: Product; shop:
             <tr>
               <th scope="row">Price</th>
               <td className="es-price">
-                {product.points !== null ? (
+                {way === 'request' ? (
+                  'On request'
+                ) : product.points !== null ? (
                   fmtCents(priceCents(product))
                 ) : visiting ? (
                   // (some prices are a member's to see, as they are in today's store)
@@ -187,23 +230,65 @@ function Page({ product, shop: name, visiting, back }: { product: Product; shop:
                 )}
               </td>
             </tr>
+            {way === 'buy' && !product.priceHidden && postage > 0 && (
+              <tr>
+                <th scope="row">Shipping</th>
+                <td>{fmtCents(postage)}</td>
+              </tr>
+            )}
             <tr>
               <th scope="row">Availability</th>
               <td>{standing(product)}</td>
             </tr>
+            {!gone && !member && product.options.length > 1 && (
+              <tr>
+                <th scope="row">
+                  <label htmlFor="es-option">Choose</label>
+                </th>
+                <td>
+                  <select id="es-option" className="es-input" value={option} onChange={(e) => setOption(e.target.value)}>
+                    {product.options.map((one) => (
+                      <option key={one} value={one}>
+                        {one.replace(/\s#[0-9a-f]{3,8}$/i, '').trim()}
+                      </option>
+                    ))}
+                  </select>
+                </td>
+              </tr>
+            )}
+            {!gone && !member && many && (
+              <tr>
+                <th scope="row">
+                  <label htmlFor="es-count">Quantity</label>
+                </th>
+                <td>
+                  <select id="es-count" className="es-input" value={count} onChange={(e) => setCount(Number(e.target.value))}>
+                    {Array.from({ length: Math.min(MOST_AT_ONCE, product.left ?? MOST_AT_ONCE) }, (_, i) => (
+                      <option key={i + 1} value={i + 1}>
+                        {i + 1}
+                      </option>
+                    ))}
+                  </select>
+                </td>
+              </tr>
+            )}
           </tbody>
         </table>
         {product.description && <p>{product.description}</p>}
         <p className="es-order">
           {gone ? (
             <>This one is sold out.</>
-          ) : (
+          ) : member ? (
             <>
-              <button type="button" className="es-btn" onClick={() => setEra('now')}>
-                Order today »
+              <button type="button" className="es-btn" onClick={() => askLogIn(product.priceHidden ? 'price' : way === 'request' ? 'request' : null)}>
+                Log in to {way === 'request' ? 'request' : way === 'reserve' ? 'reserve' : 'order'} »
               </button>
-              <small>Ordering is on today’s desktop: this takes you there, with {name} open.</small>
+              <small>{product.priceHidden ? 'Its price is for members.' : 'This one is for members.'}</small>
             </>
+          ) : (
+            <button type="button" className="es-btn es-btn--go" onClick={() => order(option, many ? count : 1)}>
+              {way === 'request' ? 'Request' : way === 'reserve' ? 'Reserve' : product.status === 'Pre-order' ? 'Pre-order now' : 'Order now'} »
+            </button>
           )}
         </p>
         <p>

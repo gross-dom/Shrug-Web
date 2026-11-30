@@ -67,6 +67,11 @@ const check = (name, ok, detail = '') => {
   await pick(p, 'Yes')
   at = await page(p)
   check('choosing another takes the place of the first', at.choices.join(' | ') === 'Yes* | No | I’m not sure' && at.ready, at.choices.join(' | '))
+  // (the head of the window: one sheet from its top edge, and the way back whole under the lights. Dom, 30 Nov:
+  // "This top bar/x button is cut off and too close to the top")
+  const head = await p.evaluate((I) => { const w = document.querySelector(I); const sheet = w.querySelector('.invwin'); const bar = w.querySelector('.ss-window__bar').getBoundingClientRect(); const back = w.querySelector('.inv-back').getBoundingClientRect(); const lights = w.querySelector('.wf__lights').getBoundingClientRect(); const top = w.querySelector('.invwin').getBoundingClientRect().top; return { sheet: getComputedStyle(sheet).backgroundColor, body: getComputedStyle(w.querySelector('.invwin__body')).backgroundColor, barFill: getComputedStyle(w.querySelector('.ss-window__bar')).backgroundColor, rule: getComputedStyle(w.querySelector('.ss-window__bar')).borderBottomWidth, backTop: Math.round(back.top - bar.bottom), under: Math.round(back.top - lights.bottom), lightsDown: Math.round(lights.top + lights.height / 2 - top) } }, I)
+  check('the window is one sheet from its top: the bar is the page’s colour, with no rule under it', head.sheet === head.body && head.barFill === 'rgba(0, 0, 0, 0)' && head.rule === '0px', JSON.stringify(head))
+  check('the way back is whole under the bar, clear of the lights, which stand well down from the top', head.backTop >= 0 && head.under >= 8 && head.lightsDown >= 24, JSON.stringify(head))
   // (the way back keeps what was answered)
   await p.locator(`${I} .inv-back`).click(); await p.waitForTimeout(600)
   at = await page(p)

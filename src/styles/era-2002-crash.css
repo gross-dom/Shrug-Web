@@ -17,7 +17,7 @@
 
 .era-file {
   position: absolute;
-  top: min(408px, calc(100% - 250px));
+  top: min(232px, calc(100% - 250px));
   left: 54px;
   display: flex;
   flex-direction: column;

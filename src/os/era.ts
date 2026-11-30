@@ -1,7 +1,7 @@
 import { asked } from './address'
 import type { AppId } from './apps'
 import { createStore, useStore } from './store'
-import { wm } from './wm'
+import { pileWhen, wm } from './wm'
 
 // Change Era (Beta): the desk as it would have been drawn in another year (Dom, 28 Nov). There is one other
 // year so far, 2002: Mac OS X 10.2, the Aqua of pinstripes, gel buttons and a flat glass Dock. It is a dress
@@ -29,6 +29,9 @@ function kept(): Era {
 }
 
 export const era = createStore<{ is: Era }>({ is: typeof window === 'undefined' ? 'now' : kept() })
+
+// (in 2002 a window opens a step from the last, as that system's did: wm.ts, piled)
+pileWhen(() => era.get().is === '2002')
 
 export function setEra(is: Era) {
   era.set({ is })

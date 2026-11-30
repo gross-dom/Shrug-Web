@@ -66,7 +66,10 @@ const check = (name, ok, detail = '') => {
   await p.locator('.menubar__login').click()
   await p.waitForSelector('.account__era', { timeout: 8000 })
   const way = await p.evaluate(() => { const b = document.querySelector('.account__era'); return { says: b.textContent.replace(/\s+/g, ' ').trim(), pressed: b.getAttribute('aria-pressed'), after: !!(b.previousElementSibling?.matches('.account__looks')) } })
-  check('the sheet has Change Era under Appearance, marked Beta, and not pressed', way.says === 'Change Era Beta' && way.pressed === 'false' && way.after, JSON.stringify(way))
+  check('the sheet has Change Era under Appearance, marked (Beta), and not pressed', way.says === 'Change Era (Beta)' && way.pressed === 'false' && way.after, JSON.stringify(way))
+  // (Dom, 30 Nov: "can just look like the other buttons in that menu (like Open my VIP and just put beta in brackets after)")
+  const row = await p.evaluate(() => { const b = document.querySelector('.account__era'); const s = getComputedStyle(b); return { row: b.classList.contains('account__row'), height: s.height, fill: s.backgroundColor, size: s.fontSize, parts: b.children.length } })
+  check('it is a row of the sheet’s menu like the others: their height and size, no fill of its own, no badge or picture in it', row.row && row.height === '28px' && row.size === '13px' && /rgba\(0, 0, 0, 0\)|transparent/.test(row.fill) && row.parts === 0, JSON.stringify(row))
   await p.locator('.account__era').click()
   await p.waitForTimeout(700)
   const then = await desk(p)
@@ -74,7 +77,7 @@ const check = (name, ok, detail = '') => {
   check('its Dock is a square pane against the foot of the screen, its desk’s names are bold, and its wallpaper is that system’s own desktop picture', then.shelfRadius === '0px' && then.shelfFoot === 0 && Number(then.nameWeight) >= 700 && then.picture === '10-2-jaguar.jpg', JSON.stringify(then))
   check('a window’s lights are 14 across', then.light === 14, String(then.light))
   const said = await p.evaluate(() => { const b = document.querySelector('.account__era'); return { says: b.textContent.replace(/\s+/g, ' ').trim(), pressed: b.getAttribute('aria-pressed') } })
-  check('the button now says the way back', said.says === 'Back to Today It is 2002' && said.pressed === 'true', JSON.stringify(said))
+  check('the row now says the way back', said.says === 'Back to Today' && said.pressed === 'true', JSON.stringify(said))
   await p.keyboard.press('Escape')
   await p.waitForTimeout(400)
 
@@ -353,23 +356,38 @@ const check = (name, ok, detail = '') => {
       const none = await p.evaluate(() => ({ rows: document.querySelectorAll('.wf[data-open] .tn-rows li .tn-row:not(.head)').length, says: document.querySelector('.wf[data-open] .tn-none')?.textContent ?? null }))
       looks.spotify = { first, picked: { on: picked.on, says: picked.says }, other: { rows: other.rows, current: await p.evaluate(() => document.querySelector('.wf[data-open] .tn-source button[aria-current="true"]')?.textContent.trim()) }, none }
     }
-    if (app === 'artstore') looks.desk = await p.evaluate(() => { const note = getComputedStyle(document.querySelector('.sf')); const print = getComputedStyle(document.querySelector('.aw')); return { note: note.backgroundColor, corner: note.borderTopLeftRadius, face: note.fontFamily.split(',')[0].replace(/["']/g, ''), print: print.borderTopLeftRadius, page: getComputedStyle(document.querySelector('.wf[data-open] .wf__content > .ss-window')).fontFamily === getComputedStyle(document.querySelector('.wf[data-open] .wf__title')).fontFamily } })
-    // (the stores as that year had them: a page of tables on the same catalogue, and no checkout)
+    if (app === 'artstore') looks.desk = await p.evaluate(() => { const note = getComputedStyle(document.querySelector('.sf')); return { note: note.backgroundColor, corner: note.borderTopLeftRadius, face: note.fontFamily.split(',')[0].replace(/["']/g, ''), print: !!document.querySelector('.aw'), page: getComputedStyle(document.querySelector('.wf[data-open] .wf__content > .ss-window')).fontFamily === getComputedStyle(document.querySelector('.wf[data-open] .wf__title')).fontFamily } })
+    // (the stores as that year had them: a page of tables on the same catalogue, and an order form on the page)
     const es = () => p.evaluate(() => {
       const w = document.querySelector('.wf[data-open]')
       const link = w.querySelector('.es-item .es-link')
       return { page: !!w.querySelector('.es'), frame: !!w.querySelector('iframe'), face: getComputedStyle(w.querySelector('.es')).fontFamily.split(',')[0], tabs: [...w.querySelectorAll('.es-tab')].map((b) => b.textContent.trim() + (b.getAttribute('aria-current') ? '*' : '')).join(), items: w.querySelectorAll('.es-item').length, across: w.querySelector('.es-grid tr')?.children.length ?? 0, side: w.querySelectorAll('.es-side li').length, money: /\$\d/.test(w.querySelector('.es-main').textContent), names: [...w.querySelectorAll('.es-item .es-link')].map((el) => el.textContent), hows: [...w.querySelectorAll('.es-item__how')].map((el) => el.textContent), link: link ? `${getComputedStyle(link).textDecorationLine} ${getComputedStyle(link).color}` : null, round: [...w.querySelectorAll('.es *')].filter((el) => parseFloat(getComputedStyle(el).borderTopLeftRadius) > 0 && el.tagName !== 'circle').length }
     })
-    const product = () => p.evaluate(() => { const w = document.querySelector('.wf[data-open]'); return { name: w.querySelector('.es-page h1')?.textContent ?? null, price: w.querySelector('.es-price')?.textContent ?? null, stands: w.querySelector('.es-facts tr:nth-child(2) td')?.textContent ?? null, order: w.querySelector('.es-order .es-btn')?.textContent.trim() ?? null, says: w.querySelector('.es-order small')?.textContent ?? null, pay: !!w.querySelector('iframe, input, form'), told: w.querySelector('.es-page__about > p:not(.es-order)')?.textContent ?? '', crumbs: w.querySelector('.es-crumbs').textContent.replace(/\s+/g, ' ').trim() } })
+    const product = () => p.evaluate(() => { const w = document.querySelector('.wf[data-open]'); return { name: w.querySelector('.es-page h1')?.textContent ?? null, price: w.querySelector('.es-price')?.textContent ?? null, stands: [...w.querySelectorAll('.es-facts tr')].find((tr) => tr.querySelector('th')?.textContent.trim() === 'Availability')?.querySelector('td')?.textContent ?? null, ships: [...w.querySelectorAll('.es-facts tr')].find((tr) => tr.querySelector('th')?.textContent.trim() === 'Shipping')?.querySelector('td')?.textContent ?? null, order: w.querySelector('.es-order .es-btn')?.textContent.trim() ?? null, says: w.querySelector('.es-order small')?.textContent ?? null, pay: !!w.querySelector('iframe, input, form'), told: w.querySelector('.es-page__about > p:not(.es-order)')?.textContent ?? '', crumbs: w.querySelector('.es-crumbs').textContent.replace(/\s+/g, ' ').trim() } })
     if (app === 'artstore') {
       const shelf = await es()
       await p.locator('.wf[data-open] .es-item').first().click()
       await p.waitForTimeout(400)
       const page = await product()
+      // (ordering is on the page, in 2002: Dom, 30 Nov, "Allow the checkout inside … rather than jumping back to the modern version")
       await p.locator('.wf[data-open] .es-order .es-btn').click()
-      await p.waitForTimeout(1600)
-      const today = await p.evaluate(() => ({ era: document.querySelector('.os').dataset.era ?? null, open: document.querySelector('.wf[data-open]')?.dataset.app ?? null, es: !!document.querySelector('.es'), store: !!document.querySelector('.wf[data-open] .storewin') }))
-      looks.art = { shelf, page, today }
+      await p.waitForTimeout(700)
+      const form = await p.evaluate(() => { const w = document.querySelector('.wf[data-open]'); const f = w.querySelector('.es-form'); return { era: document.querySelector('.os').dataset.era ?? null, open: w.dataset.app, head: f?.querySelector('h1')?.textContent.replace(/\s+/g, ' ').trim() ?? null, parts: [...(f?.querySelectorAll('h2') ?? [])].map((h) => h.textContent.trim()), rows: [...(f?.querySelectorAll('.es-cart tbody tr') ?? [])].map((tr) => [...tr.children].map((c) => c.textContent.replace(/\s+/g, ' ').trim()).join(' ')), fields: [...(f?.querySelectorAll('input, textarea') ?? [])].map((i) => i.id || i.getAttribute('aria-label')), pay: f?.querySelector('.es-pay .ui-btn')?.textContent.trim() ?? null, wallet: !!f?.querySelector('.es-pay .ui-btn.sec') || /Apple Pay/.test(f?.textContent ?? ''), demo: f?.querySelector('.es-pay .es-note')?.textContent ?? null, crumbs: w.querySelector('.es-crumbs').textContent.replace(/\s+/g, ' ').trim(), frame: !!w.querySelector('iframe'), face: getComputedStyle(f).fontFamily.split(',')[0], button: getComputedStyle(f.querySelector('.es-pay .ui-btn')).backgroundColor, field: getComputedStyle(f.querySelector('#es-order-name')).borderRadius } })
+      const said = []
+      const press = async () => { await p.locator('.wf[data-open] .es-pay .ui-btn').click(); await p.waitForTimeout(400); return p.evaluate(() => document.querySelector('.wf[data-open] .es-said')?.textContent ?? null) }
+      said.push(await press())
+      await p.locator('#es-order-name').fill('Robin Vale')
+      said.push(await press())
+      await p.locator('#es-order-email').fill('robin@example.test')
+      said.push(await press())
+      await p.locator('.wf[data-open] textarea.es-input').fill('Robin Vale\n12 Hill Street\nSan Francisco, CA 94110')
+      await p.locator('.wf[data-open] .es-pay .ui-btn').click()
+      await p.waitForSelector('.wf[data-open] .es-form[data-at="done"]', { timeout: 10000 })
+      const done = await p.evaluate(() => { const w = document.querySelector('.wf[data-open]'); const f = w.querySelector('.es-form'); return { era: document.querySelector('.os').dataset.era ?? null, head: f.querySelector('h1').textContent, facts: [...f.querySelectorAll('.es-facts tr')].map((tr) => [...tr.children].map((c) => c.textContent.replace(/\s+/g, ' ').trim()).join(' ')), says: f.textContent.replace(/\s+/g, ' '), keys: [...f.querySelectorAll('.es-order .es-btn')].map((b) => b.textContent.trim()).join() } })
+      await p.locator('.wf[data-open] .es-form .es-btn', { hasText: 'Continue shopping' }).click()
+      await p.waitForTimeout(500)
+      const after = await p.evaluate(() => { const w = document.querySelector('.wf[data-open]'); return { shelf: w.querySelectorAll('.es-item').length, form: !!w.querySelector('.es-form'), first: w.querySelector('.es-item__how')?.textContent ?? null } })
+      looks.art = { shelf, page, form, said, done, after }
     }
     if (app === 'books') looks.books = await es()
     if (app === 'workspace') {
@@ -381,7 +399,7 @@ const check = (name, ok, detail = '') => {
     if (app === 'myvip') looks.yours = await p.evaluate(() => { const w = document.querySelector('.wf[data-open]'); return { head: w.querySelector('.es h1').textContent, says: w.querySelector('.es-main p').textContent, button: w.querySelector('.es-main .es-btn')?.textContent.trim() ?? null, tabs: [...w.querySelectorAll('.es-tab')].map((b) => b.textContent.trim() + (b.getAttribute('aria-current') ? '*' : '')).join(), frame: !!w.querySelector('iframe') } })
     if (app === 'weather') {
       await p.waitForFunction(() => document.querySelectorAll('.wf[data-open] .es-table .es-price').length >= 4, null, { timeout: 15000 }).catch(() => {})
-      looks.weather = await p.evaluate(() => { const w = document.querySelector('.wf[data-open]'); return { places: [...w.querySelectorAll('.es-table tbody th')].map((th) => th.textContent.trim()), heads: [...w.querySelectorAll('.es-table thead th')].map((th) => th.textContent.trim()).join(), now: [...w.querySelectorAll('.es-table .es-price')].map((td) => td.textContent.trim()), skies: w.querySelectorAll('.es-table .es-sky').length, foot: w.querySelector('.es-foot').textContent.replace(/\s+/g, ' ').trim(), glass: !!w.querySelector('.wx, canvas, .weather') } })
+      looks.weather = await p.evaluate(() => { const w = document.querySelector('.wf[data-open]'); return { places: [...w.querySelectorAll('.es-table tbody th')].map((th) => th.textContent.trim()), heads: [...w.querySelectorAll('.es-table thead th')].map((th) => th.textContent.trim()).join(), now: [...w.querySelectorAll('.es-table .es-price')].map((td) => td.textContent.trim()), skies: w.querySelectorAll('.es-table .es-sky').length, foot: w.querySelector('.es-foot').textContent.replace(/\s+/g, ' ').trim(), glass: !!w.querySelector('.wx, canvas, .weather'), lines: [...w.querySelectorAll('.es-table tbody tr')].map((tr) => [...tr.children].filter((c) => !c.matches('.es-price')).map((c) => { const walk = document.createTreeWalker(c, NodeFilter.SHOW_TEXT); let n; let last = null; while ((n = walk.nextNode())) if (n.textContent.trim()) last = n; if (!last) return null; const r = document.createRange(); r.selectNodeContents(last); return Math.round(r.getBoundingClientRect().bottom) }).filter((y) => y !== null)) } })
     }
     if (app === 'mail') {
       const inbox = await p.evaluate(() => { const w = document.querySelector('.wf[data-open]'); return { page: w.querySelector('.es')?.dataset.room ?? null, todays: !!w.querySelector('.mailwin, .sh, .mail'), folders: [...w.querySelectorAll('.es-side li')].map((li) => li.textContent.replace(/\s+/g, ' ').trim()), heads: [...w.querySelectorAll('.es-table thead th')].map((th) => th.textContent.trim()).join(), rows: w.querySelectorAll('.es-table tbody tr').length, kept: [...w.querySelectorAll('.es-table tbody tr')].filter((tr) => /\(log in to read\)/.test(tr.textContent)).length } })
@@ -426,16 +444,22 @@ const check = (name, ok, detail = '') => {
   const sp = looks.spotify
   check('Spotify, which is six years off, is Jukebox there, a player of the year: three round buttons, a display with what is playing and a line to drag, Source with the three lists and the playlists, the list’s episodes one to a line, and Spotify’s own player in its pane; none of today’s window', frames.spotify.name === 'Jukebox' && sp.first.player && !sp.first.todays && sp.first.keys === 'Previous episode,Play,Next episode' && sp.first.source.length === 5 && sp.first.source[0] === 'Tech' && sp.first.rows === 11 && !!sp.first.says && sp.first.host && sp.first.line, JSON.stringify(sp.first))
   check('an episode pressed there is the one in the display; another list pressed in Source is the one shown; and a search that finds nothing says so', !!sp.picked.on && sp.picked.says === sp.picked.on && sp.other.current === 'Culture' && sp.other.rows === 10 && sp.none.rows === 0 && /Nothing in the room/.test(sp.none.says ?? ''), JSON.stringify({ picked: sp.picked, other: sp.other, none: sp.none }))
-  check('what is left out on the desk is a yellow note in Helvetica (the clock) and a print with square corners (ArtStore’s picture); a page in the browser keeps its own face', looks.desk.note === 'rgb(253, 244, 140)' && looks.desk.corner === '0px' && looks.desk.face === 'Helvetica' && looks.desk.print === '0px' && !looks.desk.page, JSON.stringify(looks.desk))
+  check('what is left out on the desk is a yellow note in Helvetica (the clock), and ArtStore’s widget is not on it (Dom, 30 Nov); a page in the browser keeps its own face', looks.desk.note === 'rgb(253, 244, 140)' && looks.desk.corner === '0px' && looks.desk.face === 'Helvetica' && looks.desk.print === false && !looks.desk.page, JSON.stringify(looks.desk))
 
   // ---- the stores as that year had them, the account, the forecast, and what was not there yet
   const art = looks.art
   check('ArtStore is a shop on the web of 2002: a page of its own in Verdana and no frame from today’s store, a tab for each shop with its own joined to the page, a list down its left, its six pieces three across in a ruled grid, their names blue underlined links, nothing in it rounded, and no price on the shelf', art.shelf.page && !art.shelf.frame && art.shelf.face === 'Verdana' && art.shelf.tabs === 'ArtStore*,Books,Workspace,Your Account' && art.shelf.items === 6 && art.shelf.across === 3 && art.shelf.side === 6 && art.shelf.names[0] === 'America Must Win' && /Edition of 50, 43 left/.test(art.shelf.hows[0]) && art.shelf.link === 'underline rgb(0, 0, 204)' && art.shelf.round === 0 && !art.shelf.money, JSON.stringify(art.shelf))
-  check('a piece’s own page has its price and how it stands, and no checkout: no form, no field, no frame. It says ordering is today’s, and its button puts the desk back to today with ArtStore open', art.page.name === 'America Must Win' && art.page.price === '$150' && /Edition of 50, 43 left/.test(art.page.stands) && art.page.order === 'Order today »' && /today’s desktop/.test(art.page.says) && !art.page.pay && art.page.crumbs === 'ArtStore > America Must Win' && art.today.era === null && art.today.open === 'store' && !art.today.es && art.today.store, JSON.stringify({ page: art.page, today: art.today }))
+  check('a piece’s own page has its price, its shipping and how it stands, and a button to order it', art.page.name === 'America Must Win' && art.page.price === '$150' && art.page.ships === '$5' && /Edition of 50, 43 left/.test(art.page.stands) && art.page.order === 'Order now »' && art.page.crumbs === 'ArtStore > America Must Win', JSON.stringify(art.page))
+  check('pressed, it is an order form on the same page, in 2002 still (Dom, 30 Nov: checkout inside the 2002 shops): the order in a table with its edition’s number, the shipping and the total; then, numbered, who it is for, where it goes and how it is paid', art.form.era === '2002' && art.form.open === 'store' && art.form.head === 'Order Form ArtStore' && art.form.parts.join(' | ') === '1. Your order | 2. Your details | 3. Ship to | 4. Payment' && art.form.rows.join(' | ') === 'America Must Win No. 8 of 50 1 $150 | Shipping $5 | Total $155' && art.form.crumbs === 'ArtStore > America Must Win > Order Form' && !art.form.frame, JSON.stringify(art.form))
+  check('it is a form of that year: Verdana, square white fields, a grey bevelled button that says what is to be paid, and a card the one way to pay (no wallet of a later year); the demo says nothing is charged', art.form.face === 'Verdana' && art.form.field === '0px' && art.form.button === 'rgb(212, 208, 200)' && art.form.pay === 'Pay $155' && !art.form.wallet && art.form.fields.join() === 'es-order-name,es-order-email,Ship to' && /^Demo: no card is asked for/.test(art.form.demo ?? ''), JSON.stringify(art.form))
+  check('pressed with nothing typed it says what is missing, in the order the form asks: a name, then an email, then where to send it', art.said.join(' | ') === 'Add your name first. | Add your email for the receipt first. | Add where to send it first.', art.said.join(' | '))
+  check('filled in and paid, the page says thank you, still in 2002, with the order’s number, what it was, its edition, what was paid and where it goes', art.done.era === '2002' && /^Thank you\. Your order has been placed\./.test(art.done.head) && /^Order number SV-[A-Z0-9]{6}$/.test(art.done.facts[0]) && art.done.facts.slice(1).join(' | ') === 'Item America Must Win | Edition No. 8 of 50 | Paid $155 | Ship to Robin Vale 12 Hill Street San Francisco, CA 94110' && /receipt is on its way to robin@example\.test/.test(art.done.says) && art.done.keys === 'Continue shopping »,Your Account »', JSON.stringify(art.done))
+  check('Continue shopping is the shelf again, with one fewer of that edition left', art.after.shelf === 6 && !art.after.form && /Edition of 50, 42 left/.test(art.after.first ?? ''), JSON.stringify(art.after))
   check('Books has its five the same way, the two to be pre-ordered saying so; Workspace has the chair in its twenty-four colours, and a colour’s page has its own line, and its price for someone logged in (as in today’s Workspace)', looks.books.items === 5 && looks.books.tabs === 'ArtStore,Books*,Workspace,Your Account' && looks.books.hows.filter((how) => /^Pre-order\. Ships in/.test(how)).length === 2 && !looks.books.money && looks.chairs.shelf.items === 24 && looks.chairs.shelf.names[0] === 'Matte Leather' && looks.chairs.page.name === 'Scuderia Red' && looks.chairs.page.price === 'Log in to see the price' && /racing red/.test(looks.chairs.page.told) && !looks.chairs.page.pay, JSON.stringify({ books: [looks.books.items, looks.books.hows], chairs: [looks.chairs.shelf.items, looks.chairs.page] }))
   check('My VIP is Your Account, a page in the same manner: with nobody logged in it asks for a log in', looks.yours.head === 'Your Account' && /Log in to see your points and your orders/.test(looks.yours.says) && looks.yours.button === 'Log In' && looks.yours.tabs === 'ArtStore,Books,Workspace,Your Account*' && !looks.yours.frame, JSON.stringify(looks.yours))
   const wx = looks.weather
   check('Weather is a forecast page: the four places down a table with the time there, what it is now, the sky in a word with a small picture, the high and the low; the services that make the forecasts named at its foot; none of today’s window', wx.places.join() === 'San Francisco,Los Angeles,New York,London' && wx.heads === 'Place,Local time,Now,Sky,High,Low' && wx.now.length === 4 && wx.now.every((t) => /^-?\d+°[FC]$/.test(t)) && wx.skies === 4 && /National Weather Service/.test(wx.foot) && /MET Norway/.test(wx.foot) && !wx.glass, JSON.stringify(wx))
+  check('each place’s row is read across on one line: the sky’s word stands level with the time and the temperatures (Dom, 30 Nov)', wx.lines.length === 4 && wx.lines.every((row) => row.length >= 5 && Math.max(...row) - Math.min(...row) <= 1), JSON.stringify(wx.lines))
   check('what was not there yet says so, as that system said such things: YouTube and Photo Booth are not available in 2002 and arrive in 2005, with nothing of either in the window; Back to Today puts today’s desk back with it open', looks.youtube.box.what === 'YouTube is not available in 2002.' && /It arrives in 2005\./.test(looks.youtube.box.small) && looks.youtube.box.button === 'Back to Today' && !looks.youtube.box.player && /^!\s*Photo Booth is not available in 2002\.\s*It arrives in 2005\./.test(looks.booth ?? '') && looks.youtube.today.era === null && looks.youtube.today.open === 'youtube' && !looks.youtube.today.box, JSON.stringify({ youtube: looks.youtube, booth: looks.booth }))
 
   const ml = looks.mail
@@ -775,6 +799,80 @@ const check = (name, ok, detail = '') => {
   await p.locator('.dock [data-dock-app="notes"]').click()
   await p.waitForTimeout(1200)
   check('today a window put away goes into its own icon as it did, and comes back from it', awayToday.away === 0 && awayToday.items === 9 && (await p.evaluate(() => document.querySelector('.wf[data-active]')?.dataset.app === 'notes')), JSON.stringify(awayToday))
+  await t.ctx.close()
+
+  // ---- Someone logged in orders in 2002 (Dom, 30 Nov): a book three times over with their points, which is then
+  // in Your Account; a chair at its member's price to the address on file; and My VIP itself is still today's
+  t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty&era=2002&open=books' })
+  p = t.page
+  await p.waitForSelector('.wf[data-open] .es-item', { timeout: 20000 })
+  await p.waitForTimeout(600)
+  await p.locator('.menubar__login').click()
+  await p.waitForSelector('.account input[type=email]', { timeout: 8000 })
+  await p.locator('.account input[type=email]').fill('lp@example.test')
+  await p.keyboard.press('Enter'); await p.waitForTimeout(900)
+  await p.keyboard.type('246810'); await p.waitForTimeout(1800)
+  await p.keyboard.press('Escape'); await p.waitForTimeout(500)
+  const FRONT = '.wf[data-open][data-active]'
+  const cart = () => p.evaluate((FRONT) => { const f = document.querySelector(`${FRONT} .es-form`); return { parts: [...f.querySelectorAll('h2')].map((h) => h.textContent.trim()).join(' | '), rows: [...f.querySelectorAll('.es-cart tbody tr')].map((tr) => [...tr.children].map((c) => c.textContent.replace(/\s+/g, ' ').trim()).join(' ')).join(' | '), points: f.querySelector('.es-input--points')?.value ?? null, pay: f.querySelector('.es-pay .ui-btn')?.textContent.trim() ?? null, go: f.querySelector(':scope > .es-order .es-btn')?.textContent.trim() ?? null, to: f.querySelector('.es-lines')?.textContent.replace(/\s+/g, ' ').trim() ?? null, area: !!f.querySelector('textarea') } }, FRONT)
+  await p.locator(`${FRONT} .es-item`).first().click(); await p.waitForTimeout(400)
+  const counts = await p.evaluate((FRONT) => [...document.querySelectorAll(`${FRONT} #es-count option`)].length, FRONT)
+  await p.locator('#es-count').selectOption('3')
+  await p.locator(`${FRONT} .es-order .es-btn`).click(); await p.waitForTimeout(700)
+  const three = await cart()
+  check('a book’s page has a quantity, one to ten; three of it ordered is an order form for three, with every point the order will take put towards it and the rest to pay', counts === 10 && three.parts === '1. Your order | 2. Ship to | 3. Payment' && three.rows === 'Chromatic 3 $120 | Use of your 8,400 points (this order takes up to 1,200) −$120 | Shipping $5 | Total $5' && three.points === '1200' && three.pay === 'Pay $5' && three.area, JSON.stringify({ counts, three }))
+  await p.locator('.es-input--points').fill('100'); await p.waitForTimeout(700)
+  const fewer = await cart()
+  await p.locator('.es-input--points').fill('999999'); await p.locator('.es-input--points').blur(); await p.waitForTimeout(700)
+  const most = await cart()
+  check('the points are theirs to change: a hundred of them is ten dollars off, and more than the order will take is the most it will', / −\$10 \| Shipping \$5 \| Total \$115$/.test(fewer.rows) && fewer.pay === 'Pay $115' && most.points === '1200' && / Total \$5$/.test(most.rows) && most.pay === 'Pay $5', JSON.stringify({ fewer, most }))
+  await p.locator(`${FRONT} textarea.es-input`).fill('Jordan Avery\n1 Market Street\nSan Francisco, CA 94105')
+  await p.locator(`${FRONT} .es-pay .ui-btn`).click()
+  await p.waitForSelector(`${FRONT} .es-form[data-at="done"]`, { timeout: 10000 })
+  const bought = await p.evaluate((FRONT) => [...document.querySelectorAll(`${FRONT} .es-form .es-facts tr`)].map((tr) => [...tr.children].map((c) => c.textContent.replace(/\s+/g, ' ').trim()).join(' ')).slice(1).join(' | '), FRONT)
+  await p.locator(`${FRONT} .es-form .es-btn`, { hasText: 'Your Account' }).click(); await p.waitForTimeout(1000)
+  const account = await p.evaluate((FRONT) => { const w = document.querySelector(FRONT); return { app: w.dataset.app, era: document.querySelector('.os').dataset.era ?? null, points: w.querySelector('.es-facts .es-price')?.textContent ?? null, order: [...(w.querySelector('.es-table tbody tr')?.children ?? [])].map((c) => c.textContent.replace(/\s+/g, ' ').trim()).join(' ') } }, FRONT)
+  check('paid, it is theirs: three of the book for five dollars and 1,200 points, to the address typed; Your Account, in 2002 still, has 1,200 fewer points and the order', bought === 'Item Chromatic, Quantity: 3 | Paid $5 + 1,200 points | Ship to Jordan Avery 1 Market Street San Francisco, CA 94105' && account.app === 'myvip' && account.era === '2002' && account.points === '7,200' && /^SV-[A-Z0-9]{6} Chromatic, Quantity: 3 /.test(account.order), JSON.stringify({ bought, account }))
+  await p.locator(`${FRONT} .es-tab`, { hasText: 'Workspace' }).click(); await p.waitForTimeout(1300)
+  await p.locator(`${FRONT} .es-item`).first().click(); await p.waitForTimeout(400)
+  const chairPage = await p.evaluate((FRONT) => { const w = document.querySelector(FRONT); return { name: w.querySelector('.es-page h1')?.textContent, price: w.querySelector('.es-price')?.textContent, order: w.querySelector('.es-order .es-btn')?.textContent.trim() } }, FRONT)
+  await p.locator(`${FRONT} .es-order .es-btn`).click(); await p.waitForTimeout(700)
+  const chair = await cart()
+  await p.locator(`${FRONT} .es-form .es-link`, { hasText: 'Change this address' }).click(); await p.waitForTimeout(300)
+  const changing = await p.evaluate((FRONT) => { const f = document.querySelector(`${FRONT} .es-form`); return { area: f.querySelector('textarea')?.value.replace(/\n/g, ' / ') ?? null, keys: [...f.querySelectorAll('textarea ~ .es-btn')].map((b) => b.textContent.trim()).join() } }, FRONT)
+  check('a chair, for someone logged in, has its price and is ordered the same way: their points off it, the address on file to send it to (theirs to change there), and the rest to pay', chairPage.name === 'Matte Leather' && chairPage.price === '$1,100' && chairPage.order === 'Order now »' && chair.parts === '1. Your order | 2. Ship to | 3. Payment' && chair.rows === 'Matte Leather 1 $1,100 | Use of your 7,200 points −$720 | Shipping $70 | Total $450' && chair.pay === 'Pay $450' && chair.to === 'Jordan Avery 1 Market Street San Francisco, CA 94105' && !chair.area && changing.area === 'Jordan Avery / 1 Market Street / San Francisco, CA 94105' && changing.keys === 'Save Address,Cancel', JSON.stringify({ chairPage, chair, changing }))
+  // ("Keep My VIP redirecting")
+  await p.locator(`${FRONT} .es-tab`, { hasText: 'Your Account' }).click(); await p.waitForTimeout(900)
+  await p.locator(`${FRONT} .es-btn`, { hasText: 'My VIP today' }).click(); await p.waitForTimeout(1600)
+  const vipToday = await p.evaluate(() => ({ era: document.querySelector('.os').dataset.era ?? null, open: document.querySelector('.wf[data-open][data-active]')?.dataset.app ?? null, es: !!document.querySelector('.wf[data-open][data-active] .es') }))
+  check('My VIP itself is still today’s: its button puts today’s desk back, with My VIP open', vipToday.era === null && vipToday.open === 'myvip' && !vipToday.es, JSON.stringify(vipToday))
+  check('nothing went wrong in that', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
+  await t.ctx.close()
+
+  // ---- A window opens a step from the last, as that system's did (Dom, 30 Nov: "Some of the apps loaded as
+  // overlapped (on top of one another)"), and a shop's page is not the size of the screen
+  t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty&era=2002' })
+  p = t.page
+  await p.waitForSelector('.dock [data-dock-app="store"]', { timeout: 20000 })
+  await p.waitForTimeout(800)
+  const PILE = ['finder', 'messages', 'notes', 'terminal', 'mail', 'workspace', 'store', 'books', 'myvip']
+  for (const id of PILE) { await p.locator(`.dock [data-dock-app="${id}"]`).click(); await p.waitForTimeout(650) }
+  const pile = await p.evaluate(() => { const bars = [...document.querySelectorAll('.wf[data-open]')].map((w) => { const r = w.getBoundingClientRect(); return { id: w.dataset.app, x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height), z: Number(getComputedStyle(w).zIndex) } }).sort((a, b) => a.z - b.z); const icons = Math.min(...[...document.querySelectorAll('.desk__item')].map((e) => e.getBoundingClientRect().left)); const note = document.querySelector('.sf').getBoundingClientRect().right; return { bars, icons: Math.round(icons), note: Math.round(note), wide: window.innerWidth, tall: window.innerHeight } })
+  const steps = pile.bars.slice(1).map((b, i) => `${b.x - pile.bars[i].x},${b.y - pile.bars[i].y}`)
+  check('nine windows opened one after another: no two at the same place', new Set(pile.bars.map((b) => `${b.x},${b.y}`)).size === 9, JSON.stringify(pile.bars))
+  check('the first four are a pile, each 22 down and 22 across from the one before, begun at the top beside the note', steps.slice(0, 3).every((s) => s === '22,22') && pile.bars[0].x >= pile.note && pile.bars[0].x <= pile.note + 30 && pile.bars[0].y < 50, JSON.stringify({ steps, first: pile.bars[0], note: pile.note }))
+  check('every one of them is clear of the desk’s icons and of the note, and none is the size of the screen', pile.bars.every((b) => b.x >= pile.note && b.x + b.w <= pile.icons && b.w <= pile.wide * 0.72 && b.h <= pile.tall * 0.76), JSON.stringify(pile))
+  const bar = (b) => ({ x: b.x, y: b.y, w: b.w, h: 22 })
+  const covered = pile.bars.filter((b, i) => pile.bars.slice(i + 1).some((over) => over.x <= bar(b).x && over.y <= bar(b).y && over.x + over.w >= bar(b).x + bar(b).w && over.y + over.h >= bar(b).y + 22))
+  check('and every window’s title bar can still be seen in part, so each can be reached', covered.length === 0, covered.map((b) => b.id).join())
+  const shop = pile.bars.find((b) => b.id === 'store')
+  check('a shop’s page is a browser window of that year, 860 by 640 where the desk has room', shop.w === 860 && shop.h === 640, JSON.stringify(shop))
+  // (and back in today's desk such a window is the shop's own again, never so small)
+  await p.locator('.menubar__menu').first().click(); await p.waitForTimeout(300)
+  await p.locator('.menu[data-show] .menu__item', { hasText: 'Back to Today' }).click(); await p.waitForTimeout(900)
+  const grown = await p.evaluate(() => { const r = document.querySelector('.wf[data-app="store"]').getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height), right: Math.round(r.right), wide: window.innerWidth } })
+  check('back in today’s desk the shop’s window is at least its own least size again, and on the screen', grown.w >= 960 && grown.h >= 640 && grown.right <= grown.wide, JSON.stringify(grown))
+  check('nothing went wrong in that', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
   await t.ctx.close()
 
   await browser.close()

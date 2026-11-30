@@ -136,7 +136,11 @@ export function geometry(win: Win, viewport: Size, compact: boolean): Rect {
 /** Where a window sits when it is not tiled: its own rect on the screen that
  * rect was set on, and on a screen of any other size that rect fitted to it. */
 export function freeRect(win: Win, viewport: Size): Rect {
-  return win.fits.w === viewport.w && win.fits.h === viewport.h ? win.rect : fitted(win.id, win.rect, viewport)
+  // (as it was left, on the screen it was left on; unless it was left smaller than it can be now: a shop's page
+  // sized down in 2002 is the shop's own window again today, which is never so small)
+  const min = least(win.id)
+  const big = !APPS[win.id].resizable || (win.rect.w >= Math.min(min.w, viewport.w) && win.rect.h >= Math.min(min.h, desk(viewport, false).h))
+  return big && win.fits.w === viewport.w && win.fits.h === viewport.h ? win.rect : fitted(win.id, win.rect, viewport)
 }
 
 /** The desk less the small margin a window keeps from its edges, as tiles do. */
@@ -151,8 +155,9 @@ function fitted(id: AppId, rect: Rect, viewport: Size): Rect {
   const spec = APPS[id]
   const d = desk(viewport, false)
   const box = room(viewport)
-  const w = spec.resizable ? Math.max(Math.min(spec.min.w, d.w), Math.min(rect.w, box.w)) : rect.w
-  const h = spec.resizable ? Math.max(Math.min(spec.min.h, d.h), Math.min(rect.h, box.h)) : Math.min(rect.h, box.h)
+  const min = least(id)
+  const w = spec.resizable ? Math.max(Math.min(min.w, d.w), Math.min(rect.w, box.w)) : rect.w
+  const h = spec.resizable ? Math.max(Math.min(min.h, d.h), Math.min(rect.h, box.h)) : Math.min(rect.h, box.h)
   return inside({ ...rect, w, h }, w <= box.w && h <= box.h ? box : d)
 }
 
@@ -352,6 +357,73 @@ function placed(id: AppId, s: WM): Rect {
   return best.cost <= middle.cost * 0.75 ? best.to : middle.to
 }
 
+/** A step of the pile in 2002: a title bar's height there, so that each bar in the pile is clear of the one over it. */
+const STEP = 22
+let pile = () => false
+/** Tells the windows when they are to open in a pile (era.ts: in 2002). */
+export const pileWhen = (when: () => boolean) => void (pile = when)
+
+/** The windows that are another thing in 2002, and so another size: a shop there is a page in that year's
+ * browser, set out for a screen of 800 by 600, and its window is the size such a window was and can be made
+ * as small as one could. */
+const PAGE = { size: { w: 860, h: 640 }, min: { w: 640, h: 440 } }
+const THEN: Partial<Record<AppId, { size: Size; min: Size }>> = { store: PAGE, books: PAGE, myvip: PAGE, workspace: PAGE, weather: PAGE }
+
+/** The least a window can be sized to: its own, or in 2002 that of what it is there. */
+export const least = (id: AppId): Size => (pile() ? THEN[id]?.min : undefined) ?? APPS[id].min
+
+/** Where a window opens for the first time in 2002: as that system's did, a step down and to the right of the
+ * one in front, so that every bar in the pile can be read and reached (Dom, 30 Nov: "Some of the apps loaded
+ * as overlapped (on top of one another)"). The pile begins at the top left of the ground between the widget
+ * and the icons, and a step that would carry a window off that ground begins it again at the top, a step
+ * further across, wherever there it hides no other window's bar. A window is its own size, less whatever
+ * would leave no room for the pile to be seen: a window of that year did not fill the screen. */
+function piled(id: AppId, s: WM): Rect {
+  const spec = APPS[id]
+  const d = desk(s.viewport, false)
+  const box = room(s.viewport)
+  const icons = deskIcons(s.viewport)
+  const widget = deskWidget(s.viewport)
+  const from = widget ? Math.round(widget.x + widget.w + 14) : box.x + 8
+  const to = icons.w ? Math.min(box.x + box.w, Math.round(icons.x - 10)) : box.x + box.w
+  const size = THEN[id]?.size ?? spec.size({ w: d.w, h: d.h })
+  const min = least(id)
+  /** A length of the window: its own, though one that can be sized leaves five steps of the ground, down to its least. */
+  const fit = (own: number, small: number, ground: number, most: number) => Math.min(most, spec.resizable ? Math.min(own, Math.max(small, ground - STEP * 5)) : own)
+  const w = fit(size.w, min.w, to - from, box.w)
+  const h = fit(size.h, min.h, box.h, box.h)
+  // (a window wider than the ground between them begins at the desk's own edge, over the widget, as a window may be)
+  const between = w <= to - from
+  const x = between ? from : box.x
+  const right = between ? to : box.x + box.w
+  const on = (at: Point) => at.x >= x && at.x + w <= right && at.y >= box.y && at.y + h <= box.y + box.h
+  const taken = APP_IDS.filter((other) => other !== id && isShowing(s.wins[other])).map((other) => geometry(s.wins[other], s.viewport, false))
+  const free = (at: Point) => !taken.some((other) => Math.abs(other.x - at.x) < STEP / 2 && Math.abs(other.y - at.y) < STEP / 2)
+  // The places to try: a step on from the window in front; then the pile from its top, and again a step across
+  const tries: Point[] = []
+  const front = activeApp(s)
+  if (front && front !== id) {
+    const last = geometry(s.wins[front], s.viewport, false)
+    tries.push({ x: last.x + STEP, y: last.y + STEP })
+  }
+  for (let across = 0; across < 6; across++) for (let step = 0; step < 30; step++) tries.push({ x: x + (across + step) * STEP, y: box.y + step * STEP })
+  // Of the places that are on the ground and not another window's own, the first that leaves every bar on the
+  // desk in sight; and where the desk is too full for that, the one that hides the fewest
+  const hides = (at: Point) => taken.filter((other) => at.x <= other.x && at.y <= other.y && at.x + w >= other.x + other.w && at.y + h >= other.y + STEP).length
+  let spot: Point = { x, y: box.y }
+  let fewest = Infinity
+  for (const at of tries) {
+    if (!on(at) || !free(at)) continue
+    const cost = hides(at)
+    if (cost < fewest) {
+      spot = at
+      fewest = cost
+    }
+    if (!cost) break
+  }
+  return { x: spot.x, y: spot.y, w, h }
+}
+
 function centered(id: AppId, viewport: Size, compact: boolean): Rect {
   const spec = APPS[id]
   const d = desk(viewport, compact)
@@ -441,7 +513,7 @@ export function openApp(id: AppId, origin: Point | null = null) {
         open: true,
         minimized: false,
         // A window that has been open before comes back where it was left (fitted, if the screen has changed)
-        rect: !fresh ? win.rect : s.compact ? centered(id, s.viewport, true) : placed(id, s),
+        rect: !fresh ? win.rect : s.compact ? centered(id, s.viewport, true) : pile() ? piled(id, s) : placed(id, s),
         fits: fresh ? s.viewport : win.fits,
         // A minimized window glides back out of its icon; a closed one opens
         phase: restoring ? null : 'opening',

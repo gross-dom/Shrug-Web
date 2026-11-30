@@ -38,6 +38,10 @@ interface Props {
   onError: (said: string) => void
   /** It is drawn on a pale ground (the phone's checkout): Stripe's own button and form are asked for in their pale dress. Dark, where it is not said. */
   pale?: boolean
+  /** The page asks for the address itself, in a field of its own (the order form of 2002: apps/EraOrder.tsx),
+   * so the button is not put off for the want of one: it says what is to be paid, and pressed with no
+   * address typed it says that one is needed. */
+  ownAddress?: boolean
 }
 
 const WHY: Record<string, string> = {
@@ -60,11 +64,12 @@ const Others = ({ onOptions, off }: { onOptions: () => void; off: boolean }) => 
   </button>
 )
 
-function DemoPay({ backend, product, option, count, points, cents, shipTo, needsAddress, email, name, byCard, onCard, onOptions, address, onDone, onError }: Props) {
+function DemoPay({ backend, product, option, count, points, cents, shipTo, needsAddress, email, name, byCard, onCard, onOptions, address, onDone, onError, ownAddress }: Props) {
   const [busy, setBusy] = useState(false)
   const pay = async () => {
     if (email !== undefined && !(name ?? '').trim()) return onError(whyNot('name'))
     if (email !== undefined && !anEmail(email)) return onError(whyNot('email'))
+    if (byCard && needsAddress && !shipTo) return onError(whyNot('address'))
     setBusy(true)
     onError('')
     // (Apple Pay brings the address saved in it: the demo's stand-in for it says so, and the demo's store
@@ -85,7 +90,7 @@ function DemoPay({ backend, product, option, count, points, cents, shipTo, needs
         </button>
       </>
     )
-  const waiting = needsAddress && !shipTo
+  const waiting = needsAddress && !shipTo && !ownAddress
   return (
     <>
       {needsAddress && address}
@@ -111,7 +116,7 @@ const stripeJs = () =>
     document.head.append(script)
   }))
 
-function StripePay({ backend, product, option, count, points, cents, stripeKey, shipTo, needsAddress, email, name, byCard, onCard, onOptions, address, onDone, onError, pale }: Props) {
+function StripePay({ backend, product, option, count, points, cents, stripeKey, shipTo, needsAddress, email, name, byCard, onCard, onOptions, address, onDone, onError, pale, ownAddress }: Props) {
   const express = useRef<HTMLDivElement>(null)
   const cardBox = useRef<HTMLDivElement>(null)
   const kit = useRef<{ stripe: any; elements: any } | null>(null)
@@ -208,7 +213,12 @@ function StripePay({ backend, product, option, count, points, cents, stripeKey, 
   }, [product.id, option, count, cents, stripeKey, needsAddress, pale]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const waiting = needsAddress && !shipTo
+  /** The button is put off for the want of an address, unless the page has a field of its own for one. */
+  const off = waiting && !ownAddress
   const payByCard = async () => {
+    // (what is missing is said in the order the page asks for it: who, then where)
+    if (mail.current !== undefined && !(named.current ?? '').trim()) return onError(whyNot('name'))
+    if (mail.current !== undefined && !anEmail(mail.current)) return onError(whyNot('email'))
     // A card gives no address: one has to be on file, or typed above
     if (waiting) return onError(whyNot('address'))
     setBusy(true)
@@ -234,8 +244,8 @@ function StripePay({ backend, product, option, count, points, cents, stripeKey, 
       <div className="pay-card" hidden={!card}>
         {card && needsAddress && address}
         <div ref={cardBox} />
-        <button type="button" className={`ui-btn${waiting ? ' off' : ''}`} data-busy={busy || undefined} disabled={busy || waiting || ready !== 'ready'} onClick={payByCard}>
-          {waiting ? 'Confirm Address' : `Pay ${fmtCents(cents)}`}
+        <button type="button" className={`ui-btn${off ? ' off' : ''}`} data-busy={busy || undefined} disabled={busy || off || ready !== 'ready'} onClick={payByCard}>
+          {off ? 'Confirm Address' : `Pay ${fmtCents(cents)}`}
         </button>
         {wallet && <Others onOptions={onOptions} off={busy} />}
       </div>

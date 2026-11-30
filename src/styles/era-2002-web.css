@@ -354,6 +354,183 @@
   outline-offset: 1px;
 }
 
+/* ---- The order form (apps/EraOrder.tsx): the order in a ruled table, then who it is for, where it goes and
+        how it is paid, each under a numbered heading; white fields sunk in the page; the grey buttons. The
+        store's own payment is inside it (store/src/Pay.tsx), and its buttons are drawn as this page's are */
+
+.es-form {
+  max-width: 560px;
+}
+
+.es-form h1 small {
+  color: #555;
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.es-form > :is(p, table, div) {
+  margin-bottom: 8px;
+}
+
+.es-form h2 {
+  margin: 12px 0 5px !important;
+  padding: 2px 6px;
+  background: var(--es-band, #e3ebf3);
+  border-bottom: 1px solid var(--es-ink, #003366);
+  color: var(--es-ink, #003366);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.es-cart :is(th, td) {
+  vertical-align: baseline;
+}
+
+.es-cart td small,
+.es-fields small {
+  color: #555;
+  font-size: 10px;
+}
+
+.es-cart__total :is(th, td) {
+  border-top: 1px solid #999;
+  background: #f7f7f7 !important;
+}
+
+.es-fields {
+  border-collapse: collapse;
+}
+
+.es-fields :is(th, td) {
+  padding: 2px 8px 2px 0;
+  vertical-align: baseline;
+}
+
+.es-fields th {
+  font-weight: 700;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.es-fields small {
+  display: block;
+}
+
+.es .es-input {
+  padding: 2px 3px;
+  border: 0;
+  border-radius: 0;
+  background: #fff;
+  box-shadow:
+    inset 1px 1px 0 #808080,
+    inset -1px -1px 0 #fff,
+    inset 2px 2px 0 #404040,
+    inset -2px -2px 0 #d4d0c8;
+  color: #000;
+  font-family: inherit;
+  font-size: 11px;
+  line-height: 15px;
+}
+
+.es textarea.es-input {
+  display: block;
+  max-width: 100%;
+  margin-bottom: 4px;
+  padding: 4px 5px;
+  resize: none;
+}
+
+.es select.es-input {
+  padding: 1px 2px;
+}
+
+.es .es-input--points {
+  width: 62px;
+  text-align: right;
+}
+
+.es .es-input:focus-visible {
+  outline: 1px dotted #000;
+  outline-offset: 1px;
+}
+
+/* (an address, on the lines it was typed on) */
+.es-lines {
+  display: block;
+  margin-bottom: 3px;
+  white-space: pre-line;
+}
+
+.es-said {
+  padding: 4px 8px;
+  border: 1px solid #990000;
+  background: #fff3f3;
+  color: #990000;
+  font-weight: 700;
+}
+
+.es-form .es-order {
+  gap: 6px;
+}
+
+.es-btn:disabled {
+  color: #808080;
+  text-shadow: 1px 1px 0 #fff;
+}
+
+/* (the store's payment: the card, in a ruled box, and under it the button that takes it) */
+.es-pay {
+  padding: 8px;
+  border: 1px solid #c8c8c8;
+  background: #f7f7f7;
+}
+
+.es-pay[data-moving] {
+  opacity: 0.6;
+}
+
+.es-pay .pay-card > div {
+  margin-bottom: 8px;
+}
+
+.es-pay .ui-btn {
+  padding: 3px 12px 4px;
+  background: #d4d0c8;
+  box-shadow:
+    inset 1px 1px 0 #fff,
+    inset -1px -1px 0 #404040,
+    inset 2px 2px 0 #e9e7e1,
+    inset -2px -2px 0 #808080;
+  color: #000;
+  font-weight: 700;
+}
+
+.es-pay .ui-btn:active {
+  box-shadow:
+    inset 1px 1px 0 #404040,
+    inset -1px -1px 0 #fff;
+}
+
+.es-pay .ui-btn:disabled {
+  color: #808080;
+  text-shadow: 1px 1px 0 #fff;
+}
+
+.es-pay .ui-btn:focus-visible {
+  outline: 1px dotted #000;
+  outline-offset: 1px;
+}
+
+/* (a card is the one way to pay here: there are no others to go back to) */
+.es-pay .ui-other,
+.es-pay .pay-express {
+  display: none;
+}
+
+.es-pay .ui-note {
+  color: #990000;
+}
+
 /* ---- A table of rows: its head in the shop's band, a rule between each */
 
 .es-table {
@@ -381,6 +558,18 @@
 .es-table .es-num {
   text-align: right;
   white-space: nowrap;
+}
+
+/* The forecast's rows are read across: every cell's words stand on the one line, the large figure's and the
+   sky's with the time's, and the sky's drawing sits on that line without making it any deeper (Dom, 30 Nov:
+   "align the 'sky' categories text (ie: light rain, rain) with the temperature and local time text"). */
+.es[data-room='weather'] .es-table tbody :is(th, td) {
+  vertical-align: baseline;
+}
+
+.es-sky {
+  margin-block: -6px;
+  vertical-align: -5px;
 }
 
 /* ---- The foot */

@@ -826,40 +826,13 @@
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35);
 }
 
-/* ---- The sheet's own way to it: Change Era, under Appearance */
+/* ---- The sheet's own way to it: Change Era, under Appearance. It is a row of the sheet's menu, drawn as its
+        other rows are (styles/os.css, .account__row): this only parts it from the two halves over it */
 
 .account__era {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  width: 100%;
-  height: 28px;
-  margin-top: 8px;
-  padding: 0 9px;
-  border-radius: 8px;
-  background: color-mix(in srgb, currentColor 9%, transparent);
-  font-size: 12.5px;
-  font-weight: 500;
-  text-align: left;
+  margin-top: 6px;
 }
 
-.account__era > span {
-  flex: 1;
-}
-
-.account__era small {
-  padding: 1px 6px;
-  border-radius: 6px;
-  background: color-mix(in srgb, currentColor 14%, transparent);
-  font-size: 10.5px;
-  font-weight: 600;
-}
-
-@media (hover: hover) {
-  .account__era:hover {
-    background: color-mix(in srgb, currentColor 15%, transparent);
-  }
-}
 
 /* ---- The screen saver, as that year had one: black, and a name on it that is somewhere else each time
    (os/ScreenSaver.tsx). No sky, no clock: Shrug's mark, what somebody said of it, and who they are, in the
