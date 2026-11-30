@@ -17,11 +17,13 @@ Each file is copied unmodified from Dom's "retro mac os/os x pack", folder `10.0
 | address-book.png | apps/addressbook.png | |
 | system-preferences.png | apps/package_settings.png | the light switch |
 | keychain-access.png | apps/seahorse-preferences.png | keys on a ring with a tag |
-| itunes.png | apps/banshee-1.png | the CD and note of the early iTunes |
+| itunes.png | apps/banshee-1.png | CD with a blue note (the 2005-era drawing); the pack has no CD with a purple note |
+| itunes-green.png | apps/kscd.png | CD with a green note |
 | quicktime-player.png | apps/quicktime.png | |
 | preview.png | apps/eog.png | photo with a loupe |
 | chess.png | apps/gnome_chess.png | knight on a square |
-| network-utility.png | apps/gnome-networktool.png | |
+| network-utility.png | apps/gnome-nettool.png | round radar screen, amber rather than green (apps/ethereal.png is the same file) |
+| network-diagnostics.png | apps/gnome-networktool.png | globe with a screwdriver (was network-utility.png) |
 | clock.png | apps/alarm-clock.png | round clock face |
 | installer.png | apps/gnome-app-install.png | |
 | setup-assistant.png | apps/assistant.png | the tuxedo |
@@ -38,7 +40,12 @@ Each file is copied unmodified from Dom's "retro mac os/os x pack", folder `10.0
 | hard-disk.png | devices/drive-harddisk.png | |
 | doc-pdf.png | mimetypes/application-pdf.png | |
 | doc-text.png | mimetypes/text-x-generic.png | |
-| doc-script.png | places/gnome-fs-executable.png | the scroll on a page (script document); mimetypes/gnome-fs-executable.png is a terminal window with a gear |
+| doc-script.png | places/gnome-fs-executable.png | the scroll on a page (script document) |
+| doc-executable.png | mimetypes/gnome-fs-executable.png | terminal window with a gear (gnome-mime-application-x-executable.png is the same file) |
+| doc-shell.png | mimetypes/shellscript.png | the scroll standing on a plate, grainy |
+| doc-text-script.png | mimetypes/text-x-script.png | the scroll standing on a plate, smoother and lighter |
+| doc-exec.png | mimetypes/exec.png | dark terminal with green "exec" |
+| doc-plugin.png | mimetypes/application-x-executable.png | white plug-in brick with a scroll on it |
 | doc-generic.png | mimetypes/unknown.png | blank page |
 | emblem-lock.png | emblems/emblem-nowrite.png | padlock; emblems/emblem-readonly.png is the padlock with a striped band |
 | web-browser.png | apps/web-browser.png | Apple's blue network globe, standing in for Internet Explorer |
@@ -50,7 +57,8 @@ Each file is copied unmodified from Dom's "retro mac os/os x pack", folder `10.0
 | folder-public.png | places/folder-public.png | striped folder with the walking-figure sign |
 | folder-music.png | places/folder-music.png | striped folder with a clef |
 | doc-web.png | mimetypes/www.png | page with a globe (mimetypes/text-html.png is the same picture) |
+| web-location.png | apps/Link.png | the grey "@" on a spring |
 
-Not in the pack: Internet Explorer (web-browser.png stands in) and the Internet-location "@ on a spring".
+Not in the pack: Internet Explorer (web-browser.png stands in), and an iTunes CD with a purple note.
 
 The wallpaper `public/wallpapers/retro-mac/10-2-jaguar.jpg` comes from the pack's `10-2.png` (5120 x 3200), resized to 2880 x 1800 and saved as a JPEG.
