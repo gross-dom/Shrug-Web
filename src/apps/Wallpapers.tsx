@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
-import { Check, ChevronLeft, ChevronRight, Download, X } from 'lucide-react'
+import { Check, ChevronLeft, ChevronRight, X } from 'lucide-react'
 import { WALLPAPER_SECTIONS, type SectionPicture, type WallpaperSection } from '../data/wallpaper-sections'
 import { WALLPAPERS, type Wallpaper } from '../data/wallpapers'
 import { Toggle } from '../kit/controls/Toggle'
@@ -12,20 +12,16 @@ import { EraDesktop } from './EraDesktop'
 
 // The Wallpapers folder on the desk, opened: the desk's wallpapers as a photo library (it is laid out with
 // the head, the tiles and the dark room for one picture that were drawn for VIP's window, and still go by
-// its name: `vip…` in styles/apps.css). A press on one opens it large, where it can be put on the desk or
-// downloaded at its full size; the arrows step through the rest and Escape goes back to the grid. Each
-// visit shows the next wallpaper (src/os/wallpaper.ts) until one is put on the desk by hand, and the switch
+// its name: `vip…` in styles/apps.css). A press on one opens it large, where it can be put on the desk; the
+// arrows step through the rest and Escape goes back to the grid. Nothing here is downloaded (Dom, 30 Nov:
+// "Remove download functionality completely"). Each visit shows the next wallpaper (src/os/wallpaper.ts) until one is put on the desk by hand, and the switch
 // in the bar sets it going again.
 //
 // Under the colorways are Dom's own sections of pictures, in his order and by his names (30 Nov: "to be
 // uploaded into sections within the Wallpaper app"; src/data/wallpaper-sections.ts): Founders and Quotes,
-// Shrug Vault, Tech History. A picture of theirs opens large in the same way, and can be downloaded or put
-// on the desk, where it stays until a colorway is put there or the desk is told to change each visit again
+// Shrug Vault, Tech History. A picture of theirs opens large in the same way, and can be put on the desk, where it stays until a colorway is put there or the desk is told to change each visit again
 // (it is the colorways a visit moves on through). They stand where the design's twenty photographs by the
 // team were to go, which were never supplied.
-
-/** A file's size as a Mac says it. */
-const sizeOf = (bytes: number) => `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 
 /** What a wallpaper is, for someone who is told it and not shown it. */
 const describe = (w: Wallpaper) => `${w.name} wallpaper, ${w.width} by ${w.height} pixels`
@@ -104,15 +100,6 @@ function Look({ index, onLook }: { index: number; onLook: (index: number | null)
           {on && <Check size={14} strokeWidth={2.8} aria-hidden />}
           {on ? 'On the Desktop' : 'Set as Wallpaper'}
         </button>
-        {/* The file itself, at its full size: the browser keeps it under the name it has here */}
-        <a className="walls-act" href={w.full} download={w.full.split('/').pop()} draggable={false}>
-          <Download size={14} strokeWidth={2.4} aria-hidden />
-          Download
-          <span className="walls-act__size">
-            <span className="sr-only">, a JPEG of </span>
-            {sizeOf(w.bytes)}
-          </span>
-        </a>
       </div>
       <div className="vip-look__stage">
         <img key={w.src} className="vip-look__media" src={w.src} width={w.width} height={w.height} alt={describe(w)} draggable={false} />
@@ -133,7 +120,7 @@ const keyOf = (section: WallpaperSection, picture: SectionPicture) => `${section
 /** What one is, for someone who is told it and not shown it: its name, and the words printed on it where it has any. */
 const saysOf = (picture: SectionPicture) => (picture.quote ? `${picture.title}: ${picture.quote}` : picture.title)
 
-/** One of a section's pictures, large, in the grid's place: to be put on the desk, or downloaded. */
+/** One of a section's pictures, large, in the grid's place: to be put on the desk. */
 function Shot({ section, index, onLook }: { section: WallpaperSection; index: number; onLook: (index: number | null) => void }) {
   const picture = section.pictures[index]!
   const key = keyOf(section, picture)
@@ -186,15 +173,6 @@ function Shot({ section, index, onLook }: { section: WallpaperSection; index: nu
           </small>
         </span>
         <span className="walls-foot__grow" />
-        {/* The file itself, at its full size: the browser keeps it under the name it has here */}
-        <a className="walls-act" href={picture.full} download={picture.full.split('/').pop()} draggable={false}>
-          <Download size={14} strokeWidth={2.4} aria-hidden />
-          Download
-          <span className="walls-act__size">
-            <span className="sr-only">, a JPEG of </span>
-            {sizeOf(picture.bytes)}
-          </span>
-        </a>
         {/* On the desk already, the button says so and does nothing more */}
         <button type="button" className="walls-act walls-act--lead" data-on={on || undefined} aria-pressed={on} onClick={() => (pickWallpaper({ id: key, src: picture.src }), setEraPicture(true))}>
           {on && <Check size={14} strokeWidth={2.8} aria-hidden />}
@@ -251,7 +229,7 @@ function WallpapersToday() {
       <div ref={browse} className="vip__browse" style={look !== null || shot !== null ? { display: 'none' } : undefined}>
         <div className="vip__head">
           <h2 className="vip__title">Wallpapers</h2>
-          <p className="vip__sub">Each visit opens on the next one. Open one to keep it on the desktop, or to download it.</p>
+          <p className="vip__sub">Each visit opens on the next one. Open one to keep it on the desktop.</p>
         </div>
         <h3 className="walls__head">
           Colorways <small>{WALLPAPERS.length}</small>

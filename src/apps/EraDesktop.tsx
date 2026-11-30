@@ -18,8 +18,8 @@ import '../styles/era-2002-prefs.css'
 // whether the desk changes its picture, which here is each visit.
 //
 // The collections are that system's own (its one picture, which 2002's desk wears until another is chosen:
-// os/era.ts) and Shrug's five colorways. What today's window has besides (a picture opened large, its file
-// to download, Dom's sections of pictures) is today's; one of those put on the desk there is still on it
+// os/era.ts) and Shrug's five colorways. What today's window has besides (a picture opened large, Dom's
+// sections of pictures) is today's; one of those put on the desk there is still on it
 // here, and is named in the well.
 
 /** That system's own desktop picture, by the name its pane gave it. */

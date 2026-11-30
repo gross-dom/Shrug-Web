@@ -2906,23 +2906,10 @@
   color: rgb(255 255 255 / 0.82);
 }
 
-.walls-act__size {
-  color: rgb(255 255 255 / 0.66);
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-}
-
 /* The picture keeps its own shape as it arrives: the room is not empty and then full */
 .walls-look .vip-look__media {
   width: auto;
   height: auto;
-}
-
-/* In a narrow window the count of its pixels gives way to the two things that can be done with it */
-@container (max-width: 520px) {
-  .walls-act__size {
-    display: none;
-  }
 }
 
 /* Where there is a touch screen the picture's buttons are a finger's size */

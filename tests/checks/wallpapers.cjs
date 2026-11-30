@@ -1,7 +1,6 @@
 // The desk's wallpapers: the picture on the desk, the next one each visit, and the Wallpapers folder on the desk
-// (a photo library of them: one opened large can be put on the desk or downloaded).
+// (a photo library of them: one opened large can be put on the desk; nothing is offered to download).
 //   node wallpapers.cjs http://127.0.0.1:4273/
-const fs = require('fs')
 const A = require('./lib.cjs')
 const BASE = process.argv[2] || A.BASE
 
@@ -53,10 +52,7 @@ const check = (name, ok, detail = '') => {
   await p.waitForTimeout(700)
   const look = await p.evaluate((W) => { const l = document.querySelector(`${W} .vip-look`); return l ? { says: l.getAttribute('aria-label'), picture: l.querySelector('img.vip-look__media')?.getAttribute('src'), acts: [...l.querySelectorAll('.walls-act')].map((a) => a.textContent.replace(/\s+/g, ' ').trim()), on: document.activeElement?.getAttribute('aria-label'), href: l.querySelector('a.walls-act')?.getAttribute('href'), as: l.querySelector('a.walls-act')?.getAttribute('download') } : null }, W)
   check('a tile opens its wallpaper large, says which it is and how big, and has the keyboard', !!look && look.says === 'Lagoon wallpaper, 3840 by 2160 pixels. 4 of 5.' && look.picture === '/wallpapers/lagoon.webp' && look.on === 'Close', JSON.stringify(look))
-  check('it can be put on the desk or downloaded: the file at its full size, under its own name', !!look && look.acts[0] === 'Set as Wallpaper' && /^Download, a JPEG of 1\.\d MB$/.test(look.acts[1]) && look.href === '/wallpapers/shrug-lagoon.jpg' && look.as === 'shrug-lagoon.jpg', JSON.stringify(look?.acts))
-  const [file] = await Promise.all([p.waitForEvent('download', { timeout: 15000 }).catch(() => null), p.locator(`${W} a.walls-act`).click()])
-  const got = file ? { name: file.suggestedFilename(), bytes: fs.statSync(await file.path()).size } : null
-  check('Download hands over that file: a 3840 by 2160 JPEG of a megabyte or more', !!got && got.name === 'shrug-lagoon.jpg' && got.bytes > 1_000_000, JSON.stringify(got))
+  check('it can be put on the desk, and nothing in it is offered to download (Dom, 30 Nov)', !!look && look.acts.join(' | ') === 'Set as Wallpaper' && look.href === undefined && look.as === undefined && (await p.locator(`${W} a[download]`).count()) === 0, JSON.stringify(look?.acts))
 
   // ---- put on the desk, it stays there
   await p.locator(`${W} button.walls-act`).click()
