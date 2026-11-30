@@ -1,6 +1,6 @@
 # Icons for the 2002 (Mac OS X 10.2 Jaguar) desk
 
-Each file is copied unmodified from Dom's "retro mac os/os x pack", folder `10.0 - 10.4 icons/`. That folder is a GTK-style theme made of Mac OS X icons, so its file names are Linux ones. Every file is 128 x 128 except finder.png, which is 512 x 512 (the later drawing; finder-128.png is the same face at 128).
+Each file is copied unmodified from Dom's "retro mac os/os x pack", folder `10.0 - 10.4 icons/`. That folder is a GTK-style theme made of Mac OS X icons, so its file names are Linux ones. Every file is a 128 x 128 PNG except finder.png, which is 512 x 512 (the later drawing; finder-128.png is the same face at 128), and alert-stop-x.svg, which the pack has only as an SVG (128 x 128 view box).
 
 | File | Original path in the pack | Note |
 |---|---|---|
@@ -58,6 +58,12 @@ Each file is copied unmodified from Dom's "retro mac os/os x pack", folder `10.0
 | folder-music.png | places/folder-music.png | striped folder with a clef |
 | doc-web.png | mimetypes/www.png | page with a globe (mimetypes/text-html.png is the same picture) |
 | web-location.png | apps/Link.png | the grey "@" on a spring |
+| alert-caution.png | actions/dialog-warning.png | orange triangle with a white "!" (apps/error.png and actions/warning.png are the same file) |
+| alert-caution-yellow.png | emblems/emblem-important.png | yellow triangle with a white "!" |
+| alert-note.png | actions/dialog-info.png | blue disc with a white "i" |
+| alert-note-bubble.png | actions/gtk-info.png | white speech balloon with a black "!" |
+| alert-stop-x.svg | actions/process-stop.svg | red octagon with a white X; the pack has no octagon with a "!" (actions/dialog-error.svg is a red no-entry disc) |
+| alert-bomb.png | apps/clanbomber.png | glossy black bomb with a lit fuse; not the classic pixel bomb, which the pack does not have |
 
 Not in the pack: Internet Explorer (web-browser.png stands in), and an iTunes CD with a purple note.
 
