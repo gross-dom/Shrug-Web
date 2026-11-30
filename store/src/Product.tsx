@@ -1,12 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { asksAddress, dueCents, fitPoints, fmtCents, fmtPoints, has, MOST_AT_ONCE, mostPoints, numberOf, onFile, POINTS_PER_DOLLAR, postageCents, priceCents, sellsMany, soldOut, times, wayOf, type Order, type Product } from '../shared/rules'
+import { asksAddress, dueCents, finishOf, fitPoints, fmtCents, fmtPoints, has, MOST_AT_ONCE, mostPoints, numberOf, onFile, pieces, POINTS_PER_DOLLAR, postageCents, priceCents, sellsMany, soldOut, times, waysOf, wayOf, type Order, type Product } from '../shared/rules'
 import { CARD, type Backend, type Placed, type Shop } from './backend'
 import { Points, PointsMark } from './brand'
 import { DESK } from './desk'
 import { KindIcon, Left, Right, Tick } from './icons'
 import { Pay, whyNot } from './Pay'
-import { pagesOf, shotsOf, sidesOf, tileSizes, wholeSizes, type Shot } from './pictures'
-import { NAMES, nameIn, ROOM } from './room'
+import { faceOf, pagesOf, shotsOf, sidesOf, tileSizes, wholeSizes, type Shot } from './pictures'
+import { NAMES, nameIn, ROOM, titleOf } from './room'
 import { badgeOf, editionOf, keptOf, offCents, owned, pointsOf, shipsOf, shipsWhen, shortOf } from './words'
 
 // One product to a screen: its pictures, then what it is and what it costs this member. The arrows on the
@@ -28,10 +28,11 @@ function swatchOf(option: string): { name: string; color: string | null } {
   return { name, color: hex?.[1] ?? known ?? (typeof CSS !== 'undefined' && CSS.supports('color', name.toLowerCase()) ? name.toLowerCase() : null) }
 }
 
-/** A product's first photograph, filling whatever it is put in: small for a thumbnail, and for a tile in the
- * display (`tile`) whichever of its sizes is sharp there. Until it has one, a drawing of the sort of thing it is. */
+/** The picture a product goes by (its first photograph; an art piece's artwork, flat: pictures.ts, `faceOf`),
+ * filling whatever it is put in: small for a thumbnail, and for a tile in the display (`tile`) whichever of
+ * its sizes is sharp there. Until it has one, a drawing of the sort of thing it is. */
 export function Picture({ product, size, tile }: { product: Product; size: number; tile?: boolean }) {
-  const shot = shotsOf(product)[0]
+  const shot = faceOf(product)
   return shot ? (
     // (a thing on a plain ground is shown whole in a tile, on that ground: a tile is taller than the picture, and
     // would otherwise cut the sides off a wide piece)
@@ -210,8 +211,11 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
     }
     railAt = row.scrollLeft
   }, [product.id])
-  const all = shop.products
-  const at = all.findIndex((p) => p.id === product.id)
+  // The ways it is sold (an art piece: on acrylic, and framed, each a product), and everything else there is,
+  // each piece once
+  const ways = waysOf(shop.products, product)
+  const all = pieces(shop.products)
+  const at = all.findIndex((p) => p.id === (ways[0] ?? product).id)
   const way = wayOf(product)
   const shots = shotsOf(product)
   /** Its pictures as they are paged through: one to a page, but for two tall photographs, which share one. */
@@ -251,6 +255,18 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
     setBalance(shop.member.points)
     setWanted(mostPoints({ points: shop.member.points }, lot))
   }, [shop.member.points]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Turned to the other way it is sold (the page is kept, and the picture it was showing): its own sums, from
+  // the start, every point it will take to begin with
+  const shown = useRef(product.id)
+  useEffect(() => {
+    if (shown.current === product.id) return
+    shown.current = product.id
+    setWanted(mostPoints({ points: balance }, product))
+    setOption(product.options.length === 1 ? product.options[0]! : '')
+    setMode('product')
+    setFinishing(false)
+    setError('')
+  }, [product.id]) // eslint-disable-line react-hooks/exhaustive-deps
   /** Another number of them: every point the lot will take is used, to begin with, as it is for one. */
   const howMany = (n: number) => {
     const next = Math.max(1, Math.min(MOST_AT_ONCE, n))
@@ -405,7 +421,8 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
           <dd>{fmtCents(postage)}</dd>
         </div>
       )}
-      {full && way === 'buy' && price + postage > 0 && (
+      {/* (on its own page a thing with nothing to add to its price and nothing taken off it has no total to say: it is its price) */}
+      {full && way === 'buy' && price + postage > 0 && (mode === 'checkout' || postage > 0 || points > 0) && (
         <div className="total">
           <dt>Total</dt>
           <dd>{total}</dd>
@@ -432,6 +449,35 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
     </div>
   )
 
+  // An art piece: which way it is made, with the other a press away (Dom, 30 Nov: "we default to Acrylic + have
+  // a toggle switcher to Framed"). Each is its own product, at its own price: the page turns to it
+  const finishes = ways.length > 1 && (
+    <div className="ui-ways" role="group" aria-label="How it is made">
+      {ways.map((one) => (
+        <button key={one.id} type="button" aria-pressed={one.id === product.id} disabled={mode === 'checkout'} onClick={() => one.id !== product.id && go({ view: 'product', id: one.id })}>
+          {finishOf(one)}
+        </button>
+      ))}
+    </div>
+  )
+  /** What it is made of and how large it is, where Shrug has said (Dom, 30 Nov: "so that people know the details"). */
+  const details = (product.material || product.size) && (
+    <dl className="ui-facts">
+      {product.material && (
+        <div>
+          <dt>Material</dt>
+          <dd>{product.material}</dd>
+        </div>
+      )}
+      {product.size && (
+        <div>
+          <dt>Size</dt>
+          <dd>{product.size}</dd>
+        </div>
+      )}
+    </dl>
+  )
+
   /** The one white button, and what it does. Anything bought goes on to checkout; asking and reserving are one press. */
   const checkOut = () => (setError(''), setFinishing(false), setMode('checkout'))
   const button = (() => {
@@ -451,6 +497,9 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
     if (way === 'request') return { text: 'Request', act: order }
     if (way === 'reserve') return { text: 'Reserve', act: order }
     const verb = product.status === 'Pre-order' ? 'Pre-order' : 'Buy'
+    // An art piece's button says what pressing it leads to and no figure: its price is in the line beside it
+    // (Dom, 30 Nov: "Change Buy For button layout so that it's Own today + on the left 'Price (dot) Available now'")
+    if (product.kind === 'Art') return { text: verb === 'Buy' ? 'Own today' : verb, act: checkOut }
     // In dollars, as everything is: what is left to pay once the points they are using have come off
     if (due > 0) return { text: `${verb} for ${fmtCents(due)}`, act: checkOut }
     return { text: points > 0 ? `${verb} with ${fmtPoints(points)} points` : price + postage === 0 ? `${verb === 'Buy' ? 'Claim' : verb} for free` : `${verb} for ${fmtCents(0)}`, act: checkOut }
@@ -474,6 +523,21 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
     <p className="ui-note" role="alert">
       {error}
     </p>
+  )
+
+  // An art piece: what it costs and how it stands, in one quiet line, with the button beside it. (The points a
+  // member would put towards it are checkout's to ask, as the address is.)
+  const art = product.kind === 'Art'
+  const stands = out ? 'Sold out' : bought ? 'You own this' : product.status === 'Pre-order' ? (sent ? `Ships ${sent}` : 'Pre-order') : 'Available now'
+  const own = art && (
+    <div className="ui-own">
+      <p className="ui-own__says">
+        {way === 'buy' && !product.priceHidden && <b>{price === 0 ? 'Free' : fmtCents(priceCents(product))}</b>}
+        {way === 'buy' && !product.priceHidden && <i aria-hidden="true"> · </i>}
+        <span>{stands}</span>
+      </p>
+      {press}
+    </div>
   )
 
   const page = pages[seen] ?? null
@@ -608,9 +672,9 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
           <Picture product={product} size={20} />
         </span>
         <div>
-          <b>{nameIn(product)}</b>
-          {/* (which color, and which of the edition: nothing, where there is neither) */}
-          {(option || number) && <span className="t-sm t-2">{[option ? swatchOf(option).name : '', editionOf(number)].filter(Boolean).join(' · ')}</span>}
+          <b>{titleOf(product)}</b>
+          {/* (which way an art piece is made, which color, and which of the edition: nothing, where there is none of them) */}
+          {(finishOf(product) || option || number) && <span className="t-sm t-2">{[finishOf(product) ?? '', option ? swatchOf(option).name : '', editionOf(number)].filter(Boolean).join(' · ')}</span>}
         </div>
       </div>
       {ships && onFile(shop.member.shipTo) && <OnFile shop={shop} go={go} />}
@@ -690,24 +754,33 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
                 {media}
               </figure>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {((badge && !bought) || keptOf(product)) && (
+                {((badge && !bought && !art) || keptOf(product)) && (
                   <div className="ui-meta">
-                    {badge && !bought && <span className={`ui-badge${badge.tone ? ` ${badge.tone}` : ''}`}>{badge.text}</span>}
+                    {badge && !bought && !art && <span className={`ui-badge${badge.tone ? ` ${badge.tone}` : ''}`}>{badge.text}</span>}
                     {keptOf(product) && <span className="ui-badge">{keptOf(product)}</span>}
                   </div>
                 )}
-                <h1 className="t-title">{nameIn(product)}</h1>
+                <h1 className="t-title">{titleOf(product)}</h1>
                 {product.description && <p className="t-words">{product.description}</p>}
               </div>
-              {preorder}
+              {finishes}
+              {details}
+              {!art && preorder}
               {swatches}
-              {way !== 'reserve' && !product.priceHidden && sums(true, true)}
+              {!art && way !== 'reserve' && !product.priceHidden && sums(true, true)}
+              {art && (
+                <p className="ui-own__says">
+                  {way === 'buy' && !product.priceHidden && <b>{price === 0 ? 'Free' : fmtCents(priceCents(product))}</b>}
+                  {way === 'buy' && !product.priceHidden && <i aria-hidden="true"> · </i>}
+                  <span>{stands}</span>
+                </p>
+              )}
               {caption && <p className="t-sm t-3">{caption}</p>}
               {mode === 'product' && said}
             </>
           )}
         </main>
-        <div className="up-dock" role="region" aria-label={done ? 'What next' : product.name}>
+        <div className="up-dock" role="region" aria-label={done ? 'What next' : titleOf(product)}>
           {done ? (
             after
           ) : (
@@ -759,55 +832,61 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
             {after}
           </section>
         ) : mode === 'checkout' ? (
-          <section className="ui-col" style={{ gap: 16 }} aria-label="Checkout" key="checkout">
-            <div style={{ margin: '-8px 0 -12px' }}>
-              <a className="ui-link quiet" href={`?p=${encodeURIComponent(product.id)}`} onClick={(e) => (e.preventDefault(), setMode('product'))}>
+          <section className="ui-col co" aria-label="Checkout" key="checkout">
+            {/* Its heading, with the way back to the thing beside it, stays at the head of the column whatever
+                the column has in it: where the room is too short for all of checkout it is the rest that is
+                scrolled, under the heading, and never the heading that is cut off (Dom, 30 Nov) */}
+            <div className="co-head">
+              <a className="ui-round sm" href={`?p=${encodeURIComponent(product.id)}`} aria-label={`Back to ${titleOf(product)}`} onClick={(e) => (e.preventDefault(), setMode('product'))}>
                 <Left size={16} />
-                {nameIn(product)}
               </a>
+              <h1 className="t-title">Checkout</h1>
             </div>
-            <h1 className="t-title" style={{ fontSize: 28 }}>
-              Checkout
-            </h1>
             {checkout}
           </section>
         ) : (
-          <section className="ui-col" aria-label={product.name} key="product">
-            {((badge && !bought) || keptOf(product)) && (
+          <section className="ui-col" aria-label={titleOf(product)} key="product">
+            {((badge && !bought && !art) || keptOf(product)) && (
               <div className="ui-meta">
-                {badge && !bought && <span className={`ui-badge${badge.tone ? ` ${badge.tone}` : ''}`}>{badge.text}</span>}
+                {badge && !bought && !art && <span className={`ui-badge${badge.tone ? ` ${badge.tone}` : ''}`}>{badge.text}</span>}
                 {keptOf(product) && <span className="ui-badge">{keptOf(product)}</span>}
               </div>
             )}
             <div className="ui-name">
-              <h1 className="t-title">{nameIn(product)}</h1>
+              <h1 className="t-title">{titleOf(product)}</h1>
               {product.description && <p className="t-words">{product.description}</p>}
             </div>
-            {preorder}
+            {finishes}
+            {details}
+            {!art && preorder}
             {swatches}
-            {way !== 'reserve' && !product.priceHidden && sums(true, true)}
+            {!art && way !== 'reserve' && !product.priceHidden && sums(true, true)}
             {said}
-            {press}
+            {art ? own : press}
             {caption && <p className="t-sm t-3">{caption}</p>}
           </section>
         )}
       </main>
       <nav className="ui-rail" aria-label="Everything in the store">
         <ol ref={rail} onScroll={(e) => (railAt = e.currentTarget.scrollLeft)}>
-          {all.map((p) => (
-            <li key={p.id}>
-              <a aria-current={p.id === product.id ? 'true' : undefined} {...to(p)}>
-                <span className="ui-thumb">
-                  <Picture product={p} size={20} />
-                </span>
-                {/* (its name, and whether it is theirs or to be ordered ahead: its price is on its own page. Dom, 27 Nov) */}
-                <span>
-                  {shortOf(p.name)}
-                  {(owned(shop.orders, p) || pointsOf(p) === null) && <small>{owned(shop.orders, p) ? 'You own this' : 'Pre-order'}</small>}
-                </span>
-              </a>
-            </li>
-          ))}
+          {all.map((p, n) => {
+            // (an art piece is theirs if either way it is sold is)
+            const theirs = waysOf(shop.products, p).some((one) => owned(shop.orders, one))
+            return (
+              <li key={p.id}>
+                <a aria-current={n === at ? 'true' : undefined} {...to(p)}>
+                  <span className="ui-thumb">
+                    <Picture product={p} size={20} />
+                  </span>
+                  {/* (its name, and whether it is theirs or to be ordered ahead: its price is on its own page. Dom, 27 Nov) */}
+                  <span>
+                    {shortOf(p)}
+                    {(theirs || pointsOf(p) === null) && <small>{theirs ? 'You own this' : 'Pre-order'}</small>}
+                  </span>
+                </a>
+              </li>
+            )
+          })}
         </ol>
         <a className="ui-link" href="./" onClick={(e) => (e.preventDefault(), go({ view: 'store' }))}>
           View all

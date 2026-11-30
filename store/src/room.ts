@@ -1,4 +1,4 @@
-import { shelfOf, type Product } from '../shared/rules'
+import { pieceOf, shelfOf, type Product } from '../shared/rules'
 import type { Room } from './desk'
 
 /** Which of the desk's windows this is, by the address it was opened at (?k=): one of the three stores, which
@@ -16,6 +16,9 @@ export const NAMES: Record<Room, string> = { art: 'ArtStore', books: 'Books', ch
  * Green"): the window says whose chair it is. Anywhere else it has its whole name ("Workspace, Championship
  * Green"), since there it sits among other things. */
 export const nameIn = (product: Pick<Product, 'name'>): string => (ROOM === 'chairs' ? product.name.replace(/^Workspace,\s*/i, '') : product.name)
+/** An art piece's name at the head of its own page and on a shelf: the piece's, without the way it is made
+ * ("America Must Win"): its page says which way beside it, and a shelf shows a piece once. */
+export const titleOf = (product: Pick<Product, 'name' | 'kind'>): string => (product.kind === 'Art' ? pieceOf(product) : nameIn(product))
 
 // ---- Drawn in a color. Workspace keeps a chair's color through its checkout: its window asks these pages to
 // be drawn in it (?c=rrggbb when they are opened, and `shrugStore.tint` when the color changes meanwhile).

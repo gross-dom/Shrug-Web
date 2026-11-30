@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { pieceOf } from '../../store/shared/rules'
 import { ART } from '../../store/src/pictures'
 import { openProduct } from '../apps/Store'
 import { isOn } from './address'
@@ -39,7 +40,8 @@ export function ArtWidget() {
     const go = () => {
       const now = shop.get()
       if (now.status === 'loading') return false
-      const product = now.status === 'ready' ? now.products.find((p) => p.name.trim().toLowerCase() === name) : null
+      // (a piece is sold two ways, each a product: the first of them, the one on acrylic, is the one its page opens on)
+      const product = now.status === 'ready' ? now.products.find((p) => p.kind === 'Art' && pieceOf(p).toLowerCase() === name) : null
       if (product) openProduct(product.id)
       return true
     }

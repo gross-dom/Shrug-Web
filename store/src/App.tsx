@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { fmtPoints, onShelf } from '../shared/rules'
+import { fmtPoints, onShelf, pieces, waysOf } from '../shared/rules'
 import { CARD, DEMO, server, shopOf, type Backend, type Placed, type Shop, type StoreAnswer } from './backend'
 import { PointsMark, Wordmark } from './brand'
 import { demo, demoAddPoints, demoPick, demoReset, demoScene, demoSetScene, demoSignIn, PEOPLE, SCENES } from './demo'
 import { DESK, type StoreInWindow } from './desk'
 import { Lock, NoCloud } from './icons'
+import { faceOf } from './pictures'
 import { Picture, ProductView, type Go } from './Product'
-import { NAMES, nameIn, ROOM, SHELF, tint } from './room'
+import { NAMES, ROOM, SHELF, tint, titleOf } from './room'
 import { Visiting } from './visiting'
-import { badgeOf } from './words'
+import { shelfBadge } from './words'
 import { YoursView } from './Yours'
 
 // The store. Two sections under one bar: the store itself (a display of everything in it, pictures first,
@@ -118,7 +119,8 @@ function Sections({ at, go }: { at: Section; go: (section: Section) => void }) {
 
 /** The display: everything in the store, pictures first. Nothing is bought from here; each is a way in to its own screen. */
 function Display({ shop, phone, open }: { shop: Shop; phone: boolean; open: (id: string) => void }) {
-  const products = shop.products
+  // (an art piece is sold two ways, each a product: the display shows it once, and its page is where the way is chosen)
+  const products = pieces(shop.products)
   if (!products.length)
     return DESK ? (
       <main className="ui-door">
@@ -133,12 +135,18 @@ function Display({ shop, phone, open }: { shop: Shop; phone: boolean; open: (id:
         </div>
       </main>
     )
+  // ArtStore's display is the art itself: each piece's artwork, flat and whole, in a tile of its own shape, the
+  // tiles of a row made the same height (Dom, 30 Nov: "Use full image on the view all ArtStore page. No
+  // renders out there"). Nothing of a piece is cut off, and nothing is left round it. A piece with no artwork
+  // yet has an upright tile, as everything had
+  const art = SHELF === 'art'
   const list = (
-    <ol className="ui-shop">
+    <ol className={`ui-shop${art ? ' art' : ''}`}>
       {products.map((product) => {
-        const badge = badgeOf(product, shop.orders)
+        const badge = shelfBadge(shop.products, product, shop.orders)
+        const shape = art ? (faceOf(product)?.aspect ?? 0.8) : null
         return (
-          <li key={product.id}>
+          <li key={product.id} className={product.kind === 'Art' ? 'is-art' : undefined} style={shape ? { ['--a' as string]: shape.toFixed(3) } : undefined}>
             <a className="ui-prod" href={`?p=${encodeURIComponent(product.id)}`} onClick={(e) => (e.preventDefault(), open(product.id))}>
               <span className="ui-prod-pic">
                 <Picture product={product} size={phone ? 26 : 44} tile />
@@ -147,7 +155,7 @@ function Display({ shop, phone, open }: { shop: Shop; phone: boolean; open: (id:
               {/* (its name, and no price: a price is on a thing's own page, once it is opened. Dom, 27 Nov) */}
               <span className="ui-prod-cap">
                 <span>
-                  <b>{nameIn(product)}</b>
+                  <b>{titleOf(product)}</b>
                 </span>
               </span>
             </a>
@@ -304,7 +312,7 @@ export function App() {
   const product = shop && place.section === 'store' ? (shop.products.find((p) => p.id === place.product) ?? null) : null
   const storeName = SHELF ? NAMES[SHELF] : 'Store'
   useEffect(() => {
-    const names: Record<Section, string> = { store: product ? nameIn(product) : storeName, yours: 'My VIP' }
+    const names: Record<Section, string> = { store: product ? titleOf(product) : storeName, yours: 'My VIP' }
     document.title = `${names[place.section]} · Shrug VIP`
   }, [place.section, product, storeName])
 
@@ -346,7 +354,8 @@ export function App() {
       place.section === 'yours' ? (
         <YoursView shop={all!} phone={phone} backend={backend} onChange={load} onSignOut={signout} />
       ) : product ? (
-        <ProductView key={`${product.id}:${outs}`} shop={shop} visiting={visiting} product={product} phone={phone} backend={backend} go={go} onPlaced={placed} />
+        // (made afresh for each thing, but not for the other way an art piece is sold: its page is turned to that, and stays on the picture it was showing)
+        <ProductView key={`${waysOf(shop.products, product)[0]?.id ?? product.id}:${outs}`} shop={shop} visiting={visiting} product={product} phone={phone} backend={backend} go={go} onPlaced={placed} />
       ) : (
         <Display shop={shop} phone={phone} open={(id) => go({ view: 'product', id })} />
       )

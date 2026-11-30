@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { dueCents, fmtCents, has, mostPoints, postageCents, priceCents, soldOut, wayOf, type Product } from '../../../store/shared/rules'
+import { dueCents, finishOf, fmtCents, has, mostPoints, pieceOf, postageCents, priceCents, soldOut, waysOf, wayOf, type Product } from '../../../store/shared/rules'
 import { shotsOf, type Shot } from '../../../store/src/pictures'
 import { keptOf, owned, shipsOf, shipsWhen } from '../../../store/src/words'
 import { askLogIn } from '../../os/account'
@@ -14,9 +14,12 @@ import { Wallet } from './Wallet'
 // 27 Nov: its product page is the basis for ours): its name and what it costs at the head of the page; its
 // photographs in a card with rounded corners, on the photograph's own ground so that it sits flush in it,
 // the next one showing at the card's side, drawn across with a finger, with dots under it that say which;
-// then what it is, in a line or two, what there is to choose of it (a colour), and of an edition how many
-// there are and how many are left; and, floating at the foot and always in reach, its price and the one
-// button. The button brings checkout up over this page (Buying.tsx): nobody leaves the page to buy.
+// then what it is, in a line or two, what there is to choose of it (a colour), what it is made of and how
+// large it is where Shrug has said, and of an edition how many there are and how many are left (never of an
+// art piece: Dom, 30 Nov); and, floating at the foot and always in reach, its price and the one button. An art
+// piece is sold two ways, each a product: under its name is which, on acrylic to begin with, and the other a
+// press away (Dom, 30 Nov: "we default to Acrylic + have a toggle switcher to Framed").
+// The button brings checkout up over this page (Buying.tsx): nobody leaves the page to buy.
 //
 // It is the thing and what is said of it, and nothing else (Dom, 30 Nov: "make this page really simple (just
 // the product and its description)"): what it costs to send, and how many of it, are checkout's to say and to
@@ -30,7 +33,7 @@ const colorOf = (option: string): string | null => /\s(#[0-9a-f]{3,8})$/i.exec(o
  * to its own shape, and a piece is worth seeing to its edges (Dom, 30 Nov: "This should be on a white
  * background, not black with gradient"). A finger draws the next across here too. The bar's own arrow puts
  * it away (the page tells the bar so), as a press anywhere on it does, or Escape. */
-function Whole({ product, shots, at, onClose }: { product: Product; shots: Shot[]; at: number; onClose: () => void }) {
+function Whole({ name, shots, at, onClose }: { name: string; shots: Shot[]; at: number; onClose: () => void }) {
   const track = useRef<HTMLDivElement>(null)
   const [seen, setSeen] = useState(at)
   useLayoutEffect(() => {
@@ -44,7 +47,7 @@ function Whole({ product, shots, at, onClose }: { product: Product; shots: Shot[
     <div
       className="pd-whole"
       role="region"
-      aria-label={`${product.name}: its pictures, whole`}
+      aria-label={`${name}: its pictures, whole`}
       onKeyDown={(e) => {
         if (e.key === 'Escape') e.stopPropagation(), onClose()
         if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') track.current?.scrollBy({ left: (e.key === 'ArrowRight' ? 1 : -1) * track.current.clientWidth, behavior: 'smooth' })
@@ -54,7 +57,7 @@ function Whole({ product, shots, at, onClose }: { product: Product; shots: Shot[
       <div ref={track} className="pd-whole__track" tabIndex={0} role="group" aria-label={`Picture ${seen + 1} of ${shots.length}. Press to close`} onClick={onClose} onScroll={(e) => setSeen(Math.round(e.currentTarget.scrollLeft / Math.max(1, e.currentTarget.clientWidth)))}>
         {shots.map((shot, n) => (
           <div key={shot.full} className="pd-whole__slide">
-            <img src={shot.full} srcSet={shot.set} sizes="100vw" alt={shot.alt ?? (shots.length > 1 ? `${product.name}: picture ${n + 1} of ${shots.length}` : product.name)} decoding="async" draggable={false} />
+            <img src={shot.full} srcSet={shot.set} sizes="100vw" alt={shot.alt ?? (shots.length > 1 ? `${name}: picture ${n + 1} of ${shots.length}` : name)} decoding="async" draggable={false} />
           </div>
         ))}
       </div>
@@ -70,7 +73,7 @@ function Whole({ product, shots, at, onClose }: { product: Product; shots: Shot[
 }
 
 /** A product's photographs, each in a card, side by side: a finger draws the next across, and it comes to rest. */
-function Gallery({ product, shots, drawn, onWhole }: { product: Product; shots: Shot[]; drawn: string; onWhole: (n: number) => void }) {
+function Gallery({ product, name, shots, drawn, onWhole }: { product: Product; /** What it goes by here: an art piece's own name, without the way it is made. */ name: string; shots: Shot[]; drawn: string; onWhole: (n: number) => void }) {
   const track = useRef<HTMLDivElement>(null)
   const [seen, setSeen] = useState(0)
   /** How far it is from one card to the next. */
@@ -89,7 +92,7 @@ function Gallery({ product, shots, drawn, onWhole }: { product: Product; shots: 
         <div className="pd-track" data-one>
           <span className="pd-slide pd-slide--drawn" data-book={product.kind === 'Book' || undefined}>
             <span className="pd-drawn" style={{ background: drawn }}>
-              <b>{product.name}</b>
+              <b>{name}</b>
               {product.kind === 'Book' && <small>Shrug</small>}
             </span>
           </span>
@@ -104,14 +107,16 @@ function Gallery({ product, shots, drawn, onWhole }: { product: Product; shots: 
         data-one={shots.length === 1 || undefined}
         role="group"
         aria-roledescription="carousel"
-        aria-label={shots.length > 1 ? `${product.name}: picture ${seen + 1} of ${shots.length}` : product.name}
+        aria-label={shots.length > 1 ? `${name}: picture ${seen + 1} of ${shots.length}` : name}
         onScroll={(e) => setSeen(Math.min(shots.length - 1, Math.round(e.currentTarget.scrollLeft / Math.max(1, stride()))))}
         onKeyDown={(e) => {
           if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') e.preventDefault(), to(Math.min(shots.length - 1, Math.max(0, seen + (e.key === 'ArrowRight' ? 1 : -1))))
         }}
       >
         {shots.map((shot, n) => (
-          <button key={shot.full} type="button" className="pd-slide" style={shot.ground ? { background: shot.ground } : undefined} aria-label={`${shot.alt ?? (shots.length > 1 ? `${product.name}: picture ${n + 1} of ${shots.length}` : product.name)}. See it whole`} onClick={() => onWhole(n)}>
+          <button key={shot.full} type="button" className="pd-slide" data-soft={shot.soft ? '' : undefined} style={shot.ground ? { background: shot.ground } : undefined} aria-label={`${shot.alt ?? (shots.length > 1 ? `${name}: picture ${n + 1} of ${shots.length}` : name)}. See it whole`} onClick={() => onWhole(n)}>
+            {/* (an artwork is whole in its card, on a ground of its own colours: itself, out of focus, as the desk's store has it) */}
+            {shot.soft && <img className="pd-slide__ground" src={shot.small} alt="" aria-hidden decoding="async" draggable={false} />}
             <Pic
               src={shot.full}
               srcSet={shot.set}
@@ -122,7 +127,8 @@ function Gallery({ product, shots, drawn, onWhole }: { product: Product; shots: 
               draggable={false}
               // (a thing on a plain ground is shown whole on that ground, which is the card's; a photograph fills the card)
               data-whole={shot.ground ? '' : undefined}
-              style={shot.at && !shot.ground ? { objectPosition: shot.at } : undefined}
+              data-over={shot.soft ? '' : undefined}
+              style={shot.at && !shot.ground && !shot.soft ? { objectPosition: shot.at } : undefined}
             />
           </button>
         ))}
@@ -140,7 +146,12 @@ function Gallery({ product, shots, drawn, onWhole }: { product: Product; shots: 
 
 export function ProductPage({ id, back }: { id: string; back: string }) {
   const got = useShop()
-  const product = got?.shop.products.find((p) => p.id === id) ?? null
+  const opened = got?.shop.products.find((p) => p.id === id) ?? null
+  // The ways it is sold (an art piece: on acrylic, and framed). The page opens on the one it was opened as, and
+  // is turned to the other where it stands: the photograph being looked at stays as it is
+  const ways = opened && got ? waysOf(got.shop.products, opened) : []
+  const [chosen, setChosen] = useState<string | null>(null)
+  const product = ways.find((way) => way.id === chosen) ?? opened
   const [option, setOption] = useState('')
   /** Which photograph is being looked at whole, over the page; none, as a rule. */
   const [whole, setWhole] = useState<number | null>(null)
@@ -197,7 +208,8 @@ export function ProductPage({ id, back }: { id: string; back: string }) {
     const go = () => checkOut(product, option, 1)
     if (way === 'request') return { text: 'Request', act: go }
     if (way === 'reserve') return { text: 'Reserve', act: go }
-    return { text: product.status === 'Pre-order' ? 'Pre-order' : price + postage === 0 ? 'Claim' : 'Buy', act: go }
+    // (an art piece's button: Dom, 30 Nov, "Own today + on the left 'Price (dot) Available now'")
+    return { text: product.status === 'Pre-order' ? 'Pre-order' : price + postage === 0 ? 'Claim' : product.kind === 'Art' ? 'Own Today' : 'Buy', act: go }
   })()
 
   /** What one of it costs, as the head of the page says it. */
@@ -209,10 +221,13 @@ export function ProductPage({ id, back }: { id: string; back: string }) {
   const sent = product.status === 'Pre-order' && way === 'buy' ? shipsWhen(product) : null
   const said = bought ? 'You own this' : out ? 'Sold out' : product.status === 'Pre-order' && way === 'buy' ? (sent ? `Pre-order, ships ${sent}` : 'Pre-order') : ''
   const looking = whole !== null && shots.length > 0
+  const name = pieceOf(product)
+  /** Beside an art piece's price at the foot: how it stands, in a word or two. */
+  const stands = product.kind !== 'Art' || way !== 'buy' ? '' : out ? 'Sold out' : product.status === 'Pre-order' ? (sent ? `Ships ${sent}` : 'Pre-order') : 'Available now'
 
   return (
     <Screen
-      title={product.name}
+      title={name}
       large
       subtitle={[each, said].filter(Boolean).join(' · ')}
       tone="grouped"
@@ -221,11 +236,16 @@ export function ProductPage({ id, back }: { id: string; back: string }) {
       className="pd"
       leading={looking ? <BackButton label="Back to the page" onClick={() => setWhole(null)} /> : <BackButton label={back} />}
       trailing={<Wallet />}
-      cover={looking ? <Whole product={product} shots={shots} at={whole} onClose={() => setWhole(null)} /> : undefined}
+      cover={looking ? <Whole name={name} shots={shots} at={whole} onClose={() => setWhole(null)} /> : undefined}
       foot={
-        <div className="ios-glass pd-buy" role="region" aria-label={`Buy ${product.name}`}>
+        <div className="ios-glass pd-buy" role="region" aria-label={`Buy ${name}`}>
           <span className="pd-buy__price">
-            {figure && <b>{figure}</b>}
+            {figure && (
+              <b>
+                {figure}
+                {stands && <i> · {stands}</i>}
+              </b>
+            )}
             {under && <small>{under}</small>}
           </span>
           <button type="button" className="pd-buy__go" disabled={button.off} onClick={() => (haptic(), button.act?.())}>
@@ -234,7 +254,16 @@ export function ProductPage({ id, back }: { id: string; back: string }) {
         </div>
       }
     >
-      <Gallery product={product} shots={shots} drawn={drawnOn(shop.products, product)} onWhole={setWhole} />
+      {ways.length > 1 && (
+        <div className="pd-ways" role="group" aria-label="How it is made">
+          {ways.map((way) => (
+            <button key={way.id} type="button" aria-pressed={way.id === product.id} onClick={() => (haptic(), setChosen(way.id))}>
+              {finishOf(way)}
+            </button>
+          ))}
+        </div>
+      )}
+      <Gallery product={product} name={name} shots={shots} drawn={drawnOn(shop.products, opened ?? product)} onWhole={setWhole} />
       <div className="pd-info">
         {product.description && <p className="pd-words">{product.description}</p>}
         {kept && <p className="pd-words">{kept}</p>}
@@ -257,7 +286,24 @@ export function ProductPage({ id, back }: { id: string; back: string }) {
           </div>
         )}
 
-        {product.editionOf && (
+        {(product.material || product.size) && (
+          <dl className="pd-facts">
+            {product.material && (
+              <div>
+                <dt>Material</dt>
+                <dd>{product.material}</dd>
+              </div>
+            )}
+            {product.size && (
+              <div>
+                <dt>Size</dt>
+                <dd>{product.size}</dd>
+              </div>
+            )}
+          </dl>
+        )}
+
+        {product.editionOf && product.kind !== 'Art' && (
           <dl className="pd-figures">
             <div>
               <dt>Edition of</dt>

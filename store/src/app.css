@@ -746,3 +746,223 @@ html[data-tint] .ui-badge.on {
   background: var(--tint-ink);
   color: var(--tint);
 }
+
+/* ---- ArtStore (Dom, 30 Nov) ---- */
+
+/* Its display is the art itself: each piece's artwork, flat and whole, in a tile of the artwork's own shape
+   (--a: how wide it is for its height), so that nothing of it is cut off and nothing is left round it. The
+   tiles run in rows, and those of a row are made one height: each is given room in the measure of its shape,
+   and what is over in a row is shared out in the same measure */
+.ui-shop.art {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+}
+
+.ui-shop.art li {
+  flex: var(--a) 1 calc(var(--a) * 250px);
+  /* (a piece left alone on the last row is not blown up to fill it) */
+  max-width: calc(var(--a) * 470px);
+}
+
+.ui-shop.art .ui-prod-pic {
+  aspect-ratio: var(--a);
+}
+
+.up .ui-shop.art li {
+  flex-basis: calc(var(--a) * 150px);
+}
+
+/* (among other things, on the whole store's page, a piece is in a tile like theirs: its artwork is whole in it) */
+.ui-shop:not(.art) li.is-art .ui-prod-pic img {
+  object-fit: contain;
+}
+
+/* The two ways a piece is sold, side by side: the one being looked at is the lit one */
+.ui-ways {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.05);
+}
+
+.ui-ways button {
+  flex: 1;
+  min-height: 38px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--text-2);
+  font: 500 14px/1 var(--font);
+  cursor: pointer;
+}
+
+.ui-ways button[aria-pressed='true'] {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.1));
+  color: var(--text);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.36),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.08),
+    0 2px 8px rgba(0, 0, 0, 0.3);
+  cursor: default;
+}
+
+@media (hover: hover) {
+  .ui-ways button[aria-pressed='false']:not(:disabled):hover {
+    color: var(--text);
+  }
+}
+
+/* What it is made of, and how large it is: small, and set as a maker of fine things sets such a list (Dom,
+   30 Nov: "make this small and premium luxury brand style"): a hairline between the rows, the name of each in
+   small spaced capitals, what it is in plain small letters at the far side */
+.ui-facts {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--line);
+}
+
+.ui-facts > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 9px 2px;
+  border-bottom: 1px solid var(--line);
+}
+
+.ui-facts dt {
+  flex: none;
+  color: var(--text-3);
+  font: 500 10px/1.4 var(--font);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.ui-facts dd {
+  color: var(--text-2);
+  font: 400 12.5px/1.4 var(--font);
+  letter-spacing: 0.01em;
+  text-align: right;
+}
+
+/* An art piece's price and how it stands, in a line, with its button beside it */
+.ui-own {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-top: 4px;
+}
+
+.ui-own__says {
+  min-width: 0;
+  color: var(--text-2);
+  font: 400 15px/1.3 var(--font);
+  white-space: nowrap;
+}
+
+.ui-own__says b {
+  color: var(--text);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.ui-own__says i {
+  color: var(--text-3);
+  font-style: normal;
+}
+
+.ui-own .ui-btn {
+  flex: none;
+  width: auto;
+  min-width: 148px;
+}
+
+/* ---- Checkout, in a window (Dom, 30 Nov: pressing Buy "pushes the checkout scroll area on the next screen
+   down and cuts off the title") ----
+   Its heading, and the way back beside it, stay at the head of the column: where the window is too short for
+   all of checkout, the rest is scrolled under the heading. And it is set closer, so that in the window the
+   desk gives it, it fits: closer still where the window is short */
+.ui-col.co {
+  gap: 14px;
+}
+
+.co-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: -2px;
+  padding: 2px 0 8px;
+  background: var(--bg);
+}
+
+.co-head .t-title,
+.win .co-head .t-title {
+  align-self: auto;
+  font-size: 24px;
+}
+
+.co-head .ui-round {
+  flex: none;
+  color: var(--text);
+  text-decoration: none;
+}
+
+@media (max-height: 580px) {
+  .win .ui-col.co {
+    gap: 10px;
+  }
+
+  .win .co-head {
+    padding-bottom: 6px;
+  }
+
+  .win .co-head .t-title {
+    font-size: 21px;
+  }
+
+  .win .co .ui-thumb.lg {
+    width: 44px;
+    height: 44px;
+    border-radius: 11px;
+  }
+
+  /* (a visitor's name and their email, side by side) */
+  .win .co .ui-pair {
+    flex-direction: row;
+  }
+
+  .win .co .ui-pair > * {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .win .co input.ui-in {
+    min-height: 40px;
+  }
+
+  .win .co .ui-card:not(.rows) {
+    padding: 10px 14px;
+  }
+
+  .win .co .ui-card.rows > div {
+    padding: 7px 0;
+  }
+
+  .win .co .ui-card.rows .total dd {
+    font-size: 18px;
+  }
+
+  .win .co .ui-btn {
+    min-height: 44px;
+  }
+}

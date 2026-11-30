@@ -1,6 +1,6 @@
 import type { ImgHTMLAttributes, ReactNode } from 'react'
 import type { Product } from '../../../store/shared/rules'
-import { shotsOf } from '../../../store/src/pictures'
+import { faceOf } from '../../../store/src/pictures'
 
 // Small things the phone's store screens share: a product's thumbnail, and how an option and an address are said.
 
@@ -22,9 +22,10 @@ export const drawnOn = (products: Pick<Product, 'id' | 'kind'>[], product: Pick<
   return `linear-gradient(160deg, ${TONES[n % TONES.length]}, #101114)`
 }
 
-/** A product's first photograph, small, in a rounded square; `drawn` is what it is painted with where it has none. */
+/** The picture a product goes by (its first photograph; an art piece's artwork), small, in a rounded square;
+ * `drawn` is what it is painted with where it has none. */
 export function Thumb({ product, size = 52, drawn }: { product: Pick<Product, 'name' | 'picture' | 'pictures'> | null | undefined; size?: number; drawn?: string }) {
-  const shot = product ? shotsOf(product)[0] : undefined
+  const shot = product ? faceOf(product) : undefined
   return (
     <span className="co-thumb" style={{ width: size, height: size, background: shot ? shot.ground : drawn }}>
       {shot && <img src={shot.small} alt="" decoding="async" draggable={false} data-whole={shot.ground ? '' : undefined} style={shot.at && !shot.ground ? { objectPosition: shot.at } : undefined} />}
@@ -50,10 +51,12 @@ export function Pic(props: ImgHTMLAttributes<HTMLImageElement>) {
  * a white card on the gray, its picture in the middle on its own ground, a quiet line where there is
  * something to say of it (how many are left, that it is a pre-order), its name, what it costs, and a small
  * blue button. The whole card is the way to its page. `small`: two to a row. */
-export function StoreCard({ small, pic, note, tone, name, price, under, action, quiet, more, onOpen }: { small?: boolean; pic: ReactNode; note?: string | null; tone?: string; name: string; price?: string | null; under?: string | null; action: string; quiet?: boolean; more?: string; onOpen: () => void }) {
+export function StoreCard({ small, pic, shape, note, tone, name, price, under, action, quiet, more, onOpen }: { small?: boolean; pic: ReactNode; /** How wide its picture is for its height, where the picture is to be shown whole, the card's width across (an art piece's artwork). */ shape?: number; note?: string | null; tone?: string; name: string; price?: string | null; under?: string | null; action: string; quiet?: boolean; more?: string; onOpen: () => void }) {
   return (
-    <button type="button" className={`st-card${small ? ' st-card--small' : ''}`} onClick={onOpen}>
-      <span className="st-card__pic">{pic}</span>
+    <button type="button" className={`st-card${small ? ' st-card--small' : ''}`} data-flush={shape ? '' : undefined} onClick={onOpen}>
+      <span className="st-card__pic" style={shape ? { aspectRatio: String(shape) } : undefined}>
+        {pic}
+      </span>
       {note && (
         <small className="st-card__note" data-tone={tone}>
           {note}

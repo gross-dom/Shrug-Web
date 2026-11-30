@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Check, ChevronRight, Minus, Plus } from 'lucide-react'
-import { asksAddress, dueCents, fitPoints, fmtCents, fmtPoints, MOST_AT_ONCE, mostPoints, numberOf, onFile, postageCents, priceCents, sellsMany, soldOut, times, wayOf, type Product } from '../../../store/shared/rules'
+import { asksAddress, dueCents, finishOf, fitPoints, fmtCents, fmtPoints, MOST_AT_ONCE, mostPoints, numberOf, onFile, pieceOf, postageCents, priceCents, sellsMany, soldOut, times, wayOf, type Product } from '../../../store/shared/rules'
 import type { Placed, Shop } from '../../../store/src/backend'
 import { PointsMark } from '../../../store/src/brand'
 import { Pay, whyNot } from '../../../store/src/Pay'
@@ -213,7 +213,8 @@ function Checkout({ product, shop, visiting, option, count: asked }: { product: 
 
   // ---- What it is, where it goes, what it comes to, and the ways to finish
   const total = price + postage === 0 ? 'Free' : fmtCents(due)
-  const facts = [option ? optionName(option) : '', editionOf(number), many && count > 1 ? `${count} × ${fmtCents(priceCents(product))}` : ''].filter(Boolean).join(' · ')
+  // (which way an art piece is made, which colour, which of an edition, and how many at what each: whichever there are)
+  const facts = [finishOf(product) ?? '', option ? optionName(option) : '', editionOf(number), many && count > 1 ? `${count} × ${fmtCents(priceCents(product))}` : ''].filter(Boolean).join(' · ')
   const addressField = area(typed, setTyped)
   const waiting = finishing && needsAddress && !onFile(typed)
   const verb = way === 'request' ? 'Request' : way === 'reserve' ? 'Reserve' : null
@@ -223,7 +224,7 @@ function Checkout({ product, shop, visiting, option, count: asked }: { product: 
         <div className="co-item">
           <Thumb product={product} drawn={drawnOn(shop.products, product)} />
           <span className="co-what">
-            <b>{product.name}</b>
+            <b>{pieceOf(product)}</b>
             {facts && <small>{facts}</small>}
           </span>
           {way === 'buy' && <span className="co-price">{price === 0 ? 'Free' : fmtCents(price)}</span>}

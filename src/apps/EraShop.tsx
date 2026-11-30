@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { fmtCents, fmtPoints, MOST_AT_ONCE, postageCents, priceCents, sellsMany, soldOut, wayOf, type Order, type Product, type Shelf } from '../../store/shared/rules'
-import { shotsOf } from '../../store/src/pictures'
+import { finishOf, fmtCents, fmtPoints, MOST_AT_ONCE, pieceOf, pieces, postageCents, priceCents, sellsMany, soldOut, waysOf, wayOf, type Order, type Product, type Shelf } from '../../store/shared/rules'
+import { faceOf, shotsOf } from '../../store/src/pictures'
 import { shipsWhen } from '../../store/src/words'
 import { Window } from '../kit/window'
 import { account, askLogIn, logOut } from '../os/account'
@@ -19,7 +19,9 @@ import '../styles/era-2002-web.css'
 // tables: the shop's name in a serif at its head, tabs for its departments, a list down its left, small
 // pictures in a ruled grid with their names as blue underlined links, grey bevelled buttons, Verdana at
 // eleven. These are that, for ArtStore, Books and Workspace, on the same catalogue today's stores sell from
-// (os/shop.ts): what there is, its pictures, what it costs, how many are left.
+// (os/shop.ts): what there is, its pictures, what it costs, how many are left. (Of an art piece nothing is
+// said of how many: Dom, 30 Nov. It is sold two ways, on acrylic and framed, each a product: the shelf lists
+// a piece once, by its artwork, and its page has the way to choose in a menu, as a shop of that year had.)
 //
 // They have a checkout too, as a shop of that year had one (Dom, 30 Nov: "Allow the checkout inside Workspace
 // 2002 version, rather than jumping back to the modern version, same with ArtStore and Books"): a product's
@@ -48,12 +50,13 @@ function standing(product: Product): string {
   if (soldOut(product)) return 'Sold out'
   const ships = shipsWhen(product, true)
   if (ships) return `Pre-order. Ships ${ships}`
-  if (product.editionOf) return `Edition of ${product.editionOf}${product.left !== null ? `, ${product.left} left` : ''}`
+  if (product.editionOf && product.kind !== 'Art') return `Edition of ${product.editionOf}${product.left !== null ? `, ${product.left} left` : ''}`
   return 'In stock'
 }
 
-/** A chair's product is called "Workspace, Scuderia Red": on its own shelf it is the colour. */
-const nameOf = (product: Product) => product.name.replace(/^Workspace,\s*/, '')
+/** A chair's product is called "Workspace, Scuderia Red": on its own shelf it is the colour. (And an art piece
+ * goes by its own name, without the way it is made: its page says which.) */
+const nameOf = (product: Product) => pieceOf(product).replace(/^Workspace,\s*/, '')
 
 export function EraShop({ room }: { room: Room }) {
   const here = SHOPS.find((s) => s.room === room)!
@@ -67,6 +70,8 @@ export function EraShop({ room }: { room: Room }) {
   const [ordering, setOrdering] = useState<{ option: string; count: number } | null>(null)
   const setAt = (id: string | null) => (setOrdering(null), setAtProduct(id))
   const product = room === 'yours' ? null : (shelf?.products.find((p) => p.id === at) ?? null)
+  /** What the shelf lists: everything, an art piece once. */
+  const listed = pieces(shelf?.products ?? [])
   const got = useShop()
 
   return (
@@ -92,9 +97,9 @@ export function EraShop({ room }: { room: Room }) {
             <aside className="es-side" aria-label={`Everything in ${here.name}`}>
               <b>Browse</b>
               <ul>
-                {(shelf?.products ?? []).map((p) => (
+                {listed.map((p) => (
                   <li key={p.id}>
-                    <button type="button" className="es-link" aria-current={p.id === at ? 'true' : undefined} onClick={() => setAt(p.id)}>
+                    <button type="button" className="es-link" aria-current={waysOf(shelf?.products ?? [], p).some((way) => way.id === at) ? 'true' : undefined} onClick={() => setAt(p.id)}>
                       {nameOf(p)}
                     </button>
                   </li>
@@ -140,15 +145,15 @@ export function EraShop({ room }: { room: Room }) {
                   onAccount={() => visit('myvip')}
                 />
               ) : product ? (
-                <Page key={product.id} product={product} shop={here.name} visiting={shelf.visiting} back={() => setAt(null)} order={(option, count) => setOrdering({ option, count })} />
+                <Page key={product.id} product={product} ways={waysOf(shelf.products, product)} turn={setAt} shop={here.name} visiting={shelf.visiting} back={() => setAt(null)} order={(option, count) => setOrdering({ option, count })} />
               ) : (
                 <>
                   <h1>
-                    {here.name} <small>{shelf.products.length} items</small>
+                    {here.name} <small>{listed.length} items</small>
                   </h1>
                   <table className="es-grid">
                     <tbody>
-                      {rowsOf(shelf.products, 3).map((row, i) => (
+                      {rowsOf(listed, 3).map((row, i) => (
                         <tr key={i}>
                           {row.map((p) => (
                             <td key={p.id}>
@@ -156,7 +161,8 @@ export function EraShop({ room }: { room: Room }) {
                                 <Picture product={p} />
                                 <span className="es-link">{nameOf(p)}</span>
                               </button>
-                              <span className="es-item__how">{standing(p)}</span>
+                              {/* (a piece is sold out only if both ways it is sold are) */}
+                              <span className="es-item__how">{standing(waysOf(shelf.products, p).find((way) => !soldOut(way)) ?? p)}</span>
                             </td>
                           ))}
                           {row.length < 3 && Array.from({ length: 3 - row.length }, (_, n) => <td key={n} className="es-grid__none" />)}
@@ -189,14 +195,15 @@ export function EraShop({ room }: { room: Room }) {
 
 const rowsOf = <T,>(all: T[], n: number): T[][] => Array.from({ length: Math.ceil(all.length / n) }, (_, i) => all.slice(i * n, i * n + n))
 
-/** A product's first picture, small, in a ruled frame; a grey box with its name where it has none. */
+/** A product's picture in a ruled frame: on the shelf, small, the one it goes by (an art piece's artwork, flat);
+ * on its own page, large, its first photograph. A grey box with its name where it has none. */
 function Picture({ product, large = false }: { product: Product; large?: boolean }) {
-  const shot = shotsOf(product)[0]
+  const shot = large ? shotsOf(product)[0] : faceOf(product)
   return <span className={`es-pic${large ? ' es-pic--large' : ''}`}>{shot ? <img src={large ? shot.full : shot.small} alt="" loading="lazy" decoding="async" draggable={false} /> : <i>{nameOf(product)}</i>}</span>
 }
 
 /** A product's own page: its picture, what it is, what it costs, how it stands, and the button that orders it. */
-function Page({ product, shop: name, visiting, back, order }: { product: Product; shop: string; visiting: boolean; back: () => void; order: (option: string, count: number) => void }) {
+function Page({ product, ways, turn, shop: name, visiting, back, order }: { product: Product; /** The ways it is sold (an art piece: on acrylic, and framed), and the way to the page of another. */ ways: Product[]; turn: (id: string) => void; shop: string; visiting: boolean; back: () => void; order: (option: string, count: number) => void }) {
   const gone = soldOut(product)
   const way = wayOf(product)
   const many = sellsMany(product)
@@ -213,6 +220,34 @@ function Page({ product, shop: name, visiting, back, order }: { product: Product
         <h1>{nameOf(product)}</h1>
         <table className="es-facts">
           <tbody>
+            {ways.length > 1 && (
+              <tr>
+                <th scope="row">
+                  <label htmlFor="es-way">Made</label>
+                </th>
+                <td>
+                  <select id="es-way" className="es-input" value={product.id} onChange={(e) => turn(e.target.value)}>
+                    {ways.map((way) => (
+                      <option key={way.id} value={way.id}>
+                        {finishOf(way)}
+                      </option>
+                    ))}
+                  </select>
+                </td>
+              </tr>
+            )}
+            {product.material && ways.length < 2 && (
+              <tr>
+                <th scope="row">Material</th>
+                <td>{product.material}</td>
+              </tr>
+            )}
+            {product.size && (
+              <tr>
+                <th scope="row">Size</th>
+                <td>{product.size}</td>
+              </tr>
+            )}
             <tr>
               <th scope="row">Price</th>
               <td className="es-price">

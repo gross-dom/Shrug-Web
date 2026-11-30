@@ -32,6 +32,9 @@ export interface Shot {
   alt?: string
   /** It has a page to itself whatever its shape: it is not put beside another to fill one. */
   alone?: boolean
+  /** It is shown whole wherever it is shown large, on a ground made of itself, out of focus: an artwork, in a
+   * place that would otherwise cut a photograph to its own shape (a phone's card). */
+  soft?: boolean
   /** It is a studio shot, shown whole in a tile wider than it is: what it is like down its left edge and down
    * its right (the color of each at eight heights), which the tile is painted with beside it, so that its
    * studio seems to run on to the tile's edges. */
@@ -82,10 +85,16 @@ const set = (slug: string, at: Record<number, string> = {}): Shot[] =>
     }
   })
 
-/** One of the art pieces: its product shot (the piece whole, on white), a close look at it, and the artwork
- * itself. The piece is shown whole, on a tile of its own white; the close look fills whatever shows it; the
- * artwork is shown whole, as any photograph is. */
-const piece = (slug: string): Shot[] => set(slug).map((shot, n) => (n === 0 ? { ...shot, ground: '#fdfdfd' } : n === 1 ? { ...shot, fills: true } : shot))
+/** One of the art pieces: the artwork itself, its product shot (the piece whole, on white), and a close look
+ * at it. The artwork leads (Dom, 30 Nov: "Use the coloured backgrounds with the gradient as the primary
+ * photo"): it is shown whole, on a ground of its own colours, itself out of focus. The piece is shown whole,
+ * on a tile of its own white; the close look fills whatever shows it. (The files are numbered as they came:
+ * the product shot, the close look, the artwork.) */
+const piece = (slug: string): Shot[] => {
+  const [shot, close, flat] = set(slug)
+  const all: (Shot | undefined)[] = [flat && { ...flat, alone: true, soft: true }, shot && { ...shot, ground: '#fdfdfd' }, close && { ...close, fills: true }]
+  return all.filter((one): one is Shot => !!one)
+}
 
 /** How wide a photograph is for its height, where that is known (one from Airtable is taken to be square). */
 const shape = (shot: Shot) => shot.aspect ?? 1
@@ -216,7 +225,7 @@ const PIECES: [string, string][] = [
 
 /** Each of them with its product shot (the piece whole, on white) and the artwork itself, flat (which fills
  * whatever it is put in): for a place that shows the art without the catalogue, as the desk's widget does. */
-export const ART: { name: string; shot: Shot; flat: Shot }[] = PIECES.map(([name, slug]) => ({ name, shot: piece(slug)[0]!, flat: piece(slug)[2] ?? piece(slug)[0]! }))
+export const ART: { name: string; shot: Shot; flat: Shot }[] = PIECES.map(([name, slug]) => ({ name, shot: piece(slug)[1] ?? piece(slug)[0]!, flat: piece(slug)[0]! }))
 
 /** By name, in small letters. (The chair, in each of its colors, is found by `chairOf`.) */
 const KEPT: Record<string, Shot[]> = {
@@ -230,10 +239,24 @@ const KEPT: Record<string, Shot[]> = {
   'in plain sight': set('shrug-2027'),
 }
 
+/** A name without the way an art piece is made after it, in small letters: "america must win". */
+const bare = (name: string) => name.replace(/,\s*(acrylic|framed)\s*$/i, '').trim().toLowerCase()
+/** The artwork itself, flat and whole, of each piece that has its photographs. */
+const FLAT: Record<string, Shot | undefined> = Object.fromEntries(PIECES.map(([name]) => [name.toLowerCase(), KEPT[name.toLowerCase()]?.find((shot) => shot.soft)]))
+
+/** The picture a thing goes by wherever it is one among others: a shelf, a row along a foot, a thumbnail. It
+ * is its first photograph, but for an art piece, which goes by the artwork itself, flat and whole, and never
+ * by its photograph as an object on white (Dom, 30 Nov: "Use full image on the view all ArtStore page. No
+ * renders out there"). Its own page still opens on the photograph of it. */
+export function faceOf(product: Pick<Product, 'name' | 'picture' | 'pictures'>): Shot | undefined {
+  return FLAT[bare(product.name)] ?? shotsOf(product)[0]
+}
+
 /** Every photograph of a product, the first first; empty where it has none. */
 export function shotsOf(product: Pick<Product, 'name' | 'picture' | 'pictures'>): Shot[] {
   const color = chairOf(product)
-  const ours = color ? chair(color) : KEPT[product.name.trim().toLowerCase()]
+  // (an art piece is sold two ways, each a product, "America Must Win, Framed": both have the piece's photographs)
+  const ours = color ? chair(color) : (KEPT[product.name.trim().toLowerCase()] ?? KEPT[bare(product.name)])
   if (ours?.length) return ours
   const all = product.pictures?.length ? product.pictures : product.picture ? [product.picture] : []
   return all.map((full, n) => ({ full, small: n === 0 && product.picture ? product.picture : full }))

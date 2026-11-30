@@ -48,12 +48,20 @@ const LINE = 'A one-line write-up goes here.'
 const chair = (id: string, color: string, dollars: number, more: Partial<Product> = {}) => item(id, `Workspace, ${color}`, { kind: 'Chair', points: dollars * 10, postage: 70, needsAddress: true, description: COLOR_LINES[id.replace(/^chair-/, '')] ?? '', ...more })
 /** A book: posted for $5. */
 const book = (id: string, name: string, dollars: number, more: Partial<Product> = {}) => item(id, name, { kind: 'Book', points: dollars * 10, postage: 5, needsAddress: true, description: LINE, ...more })
-/** One of the six art pieces: $150, in an edition of 50. Their names are Shrug's to give. */
 /** The pieces, by the names Shrug gives them (Dom, 26 Nov). The sixth is on its way: it has its number until it has a name. */
 const PIECES = ['America Must Win', 'Becoming Steve Jobs', 'Outatime', 'Return of the Jedi', 'Tesla Flying']
-const art = (n: number, left = 50) => item(`art-${n}`, PIECES[n - 1] ?? `Art No. ${n}`, { kind: 'Art', points: 1500, postage: 5, editionOf: 50, left, needsAddress: true, description: LINE })
+/** One of the six art pieces, the two ways it is sold, each a product (Dom, 30 Nov): on acrylic, $150, and
+ * framed, $220. Neither is numbered or counted down ("Remove 50 of 50 left from ArtStore completely"), and
+ * nothing is charged to send one ("Remove shipping from Art pieces"): it is still posted, so an address is
+ * asked for. What each is made of is the way it is sold; how large it is is Shrug's to say, and is said on its
+ * page once it is here (`size`). */
+const art = (n: number): Product[] => {
+  const name = PIECES[n - 1] ?? `Art No. ${n}`
+  const one = (id: string, finish: string, dollars: number) => item(id, `${name}, ${finish}`, { kind: 'Art', points: dollars * 10, needsAddress: true, description: LINE, material: finish })
+  return [one(`art-${n}`, 'Acrylic', 150), one(`art-${n}-framed`, 'Framed', 220)]
+}
 
-/** Everything that is sold, as Shrug has it: five books (Books), six art pieces (ArtStore), and the chair in
+/** Everything that is sold, as Shrug has it: five books (Books), six art pieces, each two ways (ArtStore), and the chair in
  * each color (Workspace). The photographs are found by name (pictures.ts). The books' prices here are
  * samples: Shrug's own are in Airtable. */
 const SHELVES: Product[] = [
@@ -64,12 +72,7 @@ const SHELVES: Product[] = [
   book('what-is-shrug', 'What is Shrug?', 25),
   book('in-plain-sight', 'In Plain Sight', 55, { status: 'Pre-order' }),
   book('catalog', 'WS Catalog', 100),
-  art(1, 43),
-  art(2),
-  art(3, 48),
-  art(4),
-  art(5),
-  art(6),
+  ...[1, 2, 3, 4, 5, 6].flatMap(art),
   chair('chair-matte-black', 'Matte Leather', 1100),
   chair('chair-scuderia-red', 'Scuderia Red', 1200),
   chair('chair-solar-orange', 'Solar Orange', 1200),
@@ -139,8 +142,9 @@ function shelves(store: StoreState): Product[] {
   if (store.scene === 'empty') return []
   return SHELVES.map((product) => ({
     ...product,
-    left: product.left === null ? null : product.id === 'art-1' && store.scene === 'soldout' ? 0 : (store.left[product.id] ?? product.left),
-    visibleTo: product.id === 'art-1' && store.scene === 'kept' ? ['Shrug 2 LPs'] : product.visibleTo,
+    // (the piece that can be shown sold out is so both ways; nothing else of the art is counted)
+    left: /^art-1(-|$)/.test(product.id) && store.scene === 'soldout' ? 0 : product.left === null ? null : (store.left[product.id] ?? product.left),
+    visibleTo: /^art-1(-|$)/.test(product.id) && store.scene === 'kept' ? ['Shrug 2 LPs'] : product.visibleTo,
   }))
 }
 const papers = (store: StoreState) => (store.scene === 'empty' ? [] : PAPERS)

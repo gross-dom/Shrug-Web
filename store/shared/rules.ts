@@ -93,6 +93,28 @@ export const shelfOf = (asked: unknown): Shelf | null => (asked === 'art' || ask
 /** What a shelf holds, of what someone is shown. Asked of no shelf, everything. */
 export const onShelf = <P extends Pick<Product, 'kind'>>(products: P[], shelf: Shelf | null): P[] => (shelf ? products.filter((product) => SHELF_KINDS[shelf].includes(product.kind)) : products)
 
+// An art piece is sold two ways, and each way is a product of its own (Dom, 30 Nov: "we default to Acrylic +
+// have a toggle switcher to Framed. (Two products)"): on acrylic, and framed. The two go by the piece's name
+// with the way after it, "America Must Win, Acrylic" and "America Must Win, Framed" (a piece with no way after
+// its name is the one on acrylic). A shelf shows a piece once; its page says which way it is being looked at,
+// and is turned to the other there. An order is of the one that was bought, by its whole name.
+export const FINISHES = ['Acrylic', 'Framed'] as const
+export type Finish = (typeof FINISHES)[number]
+const FINISH = /,\s*(acrylic|framed)\s*$/i
+/** Which way an art piece is made, by its name; null for anything that is not art. */
+export const finishOf = (product: Pick<Product, 'kind' | 'name'>): Finish | null => (product.kind !== 'Art' ? null : /framed/i.test(FINISH.exec(product.name)?.[1] ?? '') ? 'Framed' : 'Acrylic')
+/** A piece's own name, without the way it is made: "America Must Win". Anything else goes by its name. */
+export const pieceOf = (product: Pick<Product, 'kind' | 'name'>): string => (product.kind === 'Art' ? product.name.replace(FINISH, '').trim() : product.name)
+const samePiece = (a: Pick<Product, 'kind' | 'name'>, b: Pick<Product, 'kind' | 'name'>) => a.kind === 'Art' && b.kind === 'Art' && pieceOf(a).toLowerCase() === pieceOf(b).toLowerCase()
+/** The ways a piece is sold, of what someone is shown: the one on acrylic first. Anything that is not art is its own one way. */
+export const waysOf = <P extends Pick<Product, 'kind' | 'name'>>(products: P[], product: P): P[] => {
+  if (product.kind !== 'Art') return [product]
+  const all = products.filter((other) => samePiece(other, product))
+  return FINISHES.flatMap((finish) => all.find((one) => finishOf(one) === finish) ?? [])
+}
+/** What a shelf shows of them: each piece once, as the first way it is sold (on acrylic, where it is); everything else as it is. */
+export const pieces = <P extends Pick<Product, 'kind' | 'name'>>(products: P[]): P[] => products.filter((product) => product.kind !== 'Art' || waysOf(products, product)[0] === product)
+
 /** A chair's price is for someone logged in: a visitor is shown the chair, and asked to log in for what it
  * costs. The server leaves the figures out of what it sends a visitor (`unpriced`), so they are not in the page. */
 export const pricedOnlyLoggedIn = (product: Pick<Product, 'kind'>): boolean => product.kind === 'Chair'
@@ -127,6 +149,10 @@ export interface Product {
   limited: boolean
   needsAddress: boolean
   place: number
+  /** For an art piece: what it is made of and how large it is, as its page says them (Dom, 30 Nov: "so that
+   * people know the details"). Nothing is said of one that has neither. */
+  material?: string
+  size?: string
   /** For a pre-order: the day it is sent (YYYY-MM-DD), where Shrug has said. It is written on the product, on
    * its receipt and beside the order in My VIP. */
   shipsOn?: string | null

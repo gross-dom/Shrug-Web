@@ -16,7 +16,7 @@ import { prefersReducedMotion } from '../os/dom'
 import { firstControl, focusFirst, focusLost } from '../os/focus'
 import { shop, wantShop } from '../os/shop'
 import { createStore, useStore } from '../os/store'
-import { shotsOf } from '../../store/src/pictures'
+import { faceOf } from '../../store/src/pictures'
 import { setTitle } from '../os/title'
 import { DOCKED, ON_HOME, PHONE } from './apps'
 import { companyOf, GROUP_VIEW, MY_CARD } from './apps/routes'
@@ -541,7 +541,7 @@ function warmShop() {
     if (now.status !== 'ready') return
     for (const product of now.products) {
       if (product.kind !== 'Art' && product.kind !== 'Book') continue
-      const small = shotsOf(product)[0]?.small
+      const small = faceOf(product)?.small
       if (small && !fetched.has(small)) (fetched.add(small), (new Image().src = small))
     }
   }

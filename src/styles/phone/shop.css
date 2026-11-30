@@ -254,6 +254,20 @@
   font-size: 14.5px;
 }
 
+/* A card whose picture is its own shape and the card's width across (an art piece's artwork, flat and
+   whole: Dom, 30 Nov): the picture runs to the card's top and sides, and the card's corners are its own */
+.st-card[data-flush] {
+  overflow: hidden;
+}
+
+.st-card[data-flush] .st-card__pic {
+  width: calc(100% + 44px);
+  height: auto;
+  margin: -26px -22px 20px;
+  border-radius: 0;
+  background: #e9e9ee;
+}
+
 .st-card--wait {
   min-height: 300px;
   animation: st-wait 1.2s ease-in-out infinite alternate;
@@ -297,6 +311,43 @@
   font-size: 15px;
   letter-spacing: -0.01em;
   font-variant-numeric: tabular-nums;
+}
+
+/* The two ways an art piece is sold, as the phone sets out a choice of two: side by side on a gray track, the
+   one being looked at on a white pane */
+.pd-ways {
+  display: flex;
+  gap: 2px;
+  margin: 12px 16px 0;
+  padding: 2px;
+  border-radius: 10px;
+  background: rgba(118, 118, 128, 0.12);
+}
+
+.pd-ways button {
+  flex: 1;
+  min-height: 34px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color 0.2s var(--ui),
+    box-shadow 0.2s var(--ui);
+}
+
+.pd-ways button[aria-pressed='true'] {
+  background: #fff;
+  box-shadow:
+    0 3px 8px rgba(0, 0, 0, 0.12),
+    0 1px 1px rgba(0, 0, 0, 0.04);
+  font-weight: 600;
 }
 
 /* Its photographs: a card each, with rounded corners, the next showing at the side; a finger draws it across */
@@ -347,6 +398,29 @@
 
 .pd-track[data-one] .pd-slide {
   width: 100%;
+}
+
+/* An artwork's card: the artwork whole in it, on a ground of its own colours (itself, large and out of focus) */
+.pd-slide[data-soft] {
+  position: relative;
+  background: #16161a;
+}
+
+.pd-slide img.pd-slide__ground {
+  position: absolute;
+  top: -14%;
+  left: -14%;
+  width: 128%;
+  height: 128%;
+  object-fit: cover;
+  opacity: 1;
+  filter: blur(34px) brightness(0.55) saturate(1.2);
+}
+
+.pd-slide img[data-over] {
+  position: relative;
+  object-fit: contain;
+  padding: 14px;
 }
 
 .pd-slide:focus-visible {
@@ -567,6 +641,43 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* What it is made of and how large it is: small, as a maker of fine things sets such a list (Dom, 30 Nov:
+   "make this small and premium luxury brand style"): hairlines, the name of each in small spaced capitals,
+   what it is in plain small letters at the far side */
+.pd-facts {
+  display: flex;
+  flex-direction: column;
+  margin: 2px 0 0;
+  border-top: 0.5px solid rgba(60, 60, 67, 0.22);
+}
+
+.pd-facts > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 11px 2px;
+  border-bottom: 0.5px solid rgba(60, 60, 67, 0.22);
+}
+
+.pd-facts dt {
+  color: var(--ink-2);
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 16px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.pd-facts dd {
+  margin: 0;
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 18px;
+  letter-spacing: 0;
+  text-align: right;
+}
+
 /* At the foot, always in reach: what it comes to, and the one button */
 .pd-buy {
   display: flex;
@@ -592,6 +703,23 @@
   font-size: 19px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+}
+
+/* (beside an art piece's price: how it stands, quieter than the figure, and on the figure's line) */
+.pd-buy__price b:has(i) {
+  white-space: nowrap;
+}
+
+.pd-buy__price b i {
+  color: var(--ink-2);
+  font-size: 14px;
+  font-style: normal;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+}
+
+.pd-buy:has(.pd-buy__price b i) .pd-buy__go {
+  padding: 0 20px;
 }
 
 .pd-buy__price small {

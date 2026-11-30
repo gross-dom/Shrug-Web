@@ -1,4 +1,4 @@
-import { fmtCents, fmtPoints, has, keptTo, POINTS_PER_DOLLAR, priceCents, soldOut, wayOf, type Order, type Product } from '../shared/rules'
+import { fmtCents, fmtPoints, has, keptTo, pieceOf, POINTS_PER_DOLLAR, priceCents, soldOut, waysOf, wayOf, type Order, type Product } from '../shared/rules'
 
 // What the store says about a product, in the design's own words: its badge, its price, and the short name
 // it goes by along the foot. A price is said in dollars everywhere. Points are a member's balance, and what
@@ -42,12 +42,28 @@ export function badgeOf(product: Product, orders: Order[]): Badge | null {
   if (product.status === 'Pre-order') return { text: 'Pre-order', tone: 'gold' }
   if (product.status === 'On request') return { text: 'Made to order', tone: 'gold' }
   if (soldOut(product)) return { text: 'Sold out' }
+  // (how many of an art piece there are, and how many are left, is said nowhere: Dom, 30 Nov, "Remove 50 of 50
+  // left from ArtStore completely")
+  if (product.kind === 'Art') return null
   if (product.editionOf && product.left !== null) return { text: `${product.left} of ${product.editionOf} left` }
   if (product.editionOf) return { text: `Edition of ${product.editionOf}` }
   if (product.left !== null) return { text: `${product.left} left` }
   if (product.limited) return { text: 'Limited' }
   return null
 }
+
+/** The same on a shelf, where an art piece is shown once for the two ways it is sold: theirs if either way is,
+ * sold out only if both are, and otherwise what there is to say of the first of them that can be had. */
+export function shelfBadge(products: Product[], product: Product, orders: Order[]): Badge | null {
+  const ways = waysOf(products, product)
+  if (ways.length < 2) return badgeOf(product, orders)
+  const badges = ways.map((way) => badgeOf(way, orders))
+  if (ways.every((way) => soldOut(way))) return badges.find((badge) => badge?.tone === 'on') ?? { text: 'Sold out' }
+  return badges.find((badge) => badge?.tone === 'on') ?? badges.find((badge, n) => badge && !soldOut(ways[n]!)) ?? null
+}
+/** Whether any way a piece is sold is theirs, and whether there is none of it left to have, any way. */
+export const ownedAny = (products: Product[], product: Product, orders: Order[]) => waysOf(products, product).some((way) => owned(orders, way))
+export const goneAll = (products: Product[], product: Product) => waysOf(products, product).every((way) => soldOut(way))
 
 /** A price, in points: 0 is free, and null is something with no price yet. */
 export function pointsOf(product: Product): number | null {
@@ -64,8 +80,9 @@ export function priceOf(product: Product): string {
 /** What so many points take off a price, in cents. */
 export const offCents = (points: number) => points * (100 / POINTS_PER_DOLLAR)
 
-/** Along the foot there is room for a few words: "Workspace, Ferrari Red" goes by "Ferrari Red". */
-export const shortOf = (name: string) => (name.includes(', ') ? name.slice(name.indexOf(', ') + 2) : name)
+/** Along the foot there is room for a few words: "Workspace, Ferrari Red" goes by "Ferrari Red". (An art piece
+ * goes by its own name there, and not by the way it is made: "America Must Win".) */
+export const shortOf = (product: Pick<Product, 'kind' | 'name'>) => (product.kind === 'Art' ? pieceOf(product) : product.name.includes(', ') ? product.name.slice(product.name.indexOf(', ') + 2) : product.name)
 
 /** "3/5", as the server numbers an edition, said as "No. 3 of 5". */
 export const editionOf = (number: string) => (number ? `No. ${number.replace('/', ' of ')}` : '')

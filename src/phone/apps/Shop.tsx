@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
-import { soldOut } from '../../../store/shared/rules'
-import { shotsOf } from '../../../store/src/pictures'
-import { badgeOf, owned } from '../../../store/src/words'
+import { pieceOf, pieces as shown } from '../../../store/shared/rules'
+import { faceOf } from '../../../store/src/pictures'
+import { goneAll, ownedAny, shelfBadge } from '../../../store/src/words'
 import { useShelf, wantShop } from '../../os/shop'
 import { push } from '../system'
 import { NavStack, Screen, useApp } from '../ui'
@@ -21,10 +21,15 @@ import '../../styles/phone/shop.css'
 const PIECE = 'p:'
 
 // (A piece's card on the shelf says its name and no price: a price is on its own page, once it is opened. Dom, 27 Nov.)
+//
+// A piece is sold two ways, each a product (on acrylic, and framed): the shelf shows it once, by its artwork,
+// flat and whole, to the card's own edges and in the artwork's own shape (Dom, 30 Nov: "Use full image on the
+// view all ArtStore page. No renders out there"); its page is where the way is chosen.
 
 function Shelf() {
   const shelf = useShelf('art')
-  const pieces = shelf?.products ?? []
+  const all = shelf?.products ?? []
+  const pieces = shown(all)
   return (
     <Screen title="ArtStore" large tone="grouped" trailing={<Wallet />} className="st">
       {!shelf ? (
@@ -46,25 +51,28 @@ function Shelf() {
       ) : (
         <ol className="st-list">
           {pieces.map((piece, n) => {
-            const shot = shotsOf(piece)[0]
-            const badge = badgeOf(piece, shelf.orders)
-            const out = soldOut(piece)
+            const shot = faceOf(piece)
+            const badge = shelfBadge(all, piece, shelf.orders)
+            const out = goneAll(all, piece)
+            const name = pieceOf(piece)
             return (
               <li key={piece.id}>
                 <StoreCard
                   pic={
                     shot ? (
-                      <Pic src={shot.small} srcSet={shot.set} sizes="90vw" alt="" loading={n < 2 ? 'eager' : 'lazy'} decoding="async" draggable={false} data-whole={shot.ground ? '' : undefined} style={shot.at && !shot.ground ? { objectPosition: shot.at } : undefined} />
+                      <Pic src={shot.small} srcSet={shot.set} sizes="92vw" alt="" loading={n < 2 ? 'eager' : 'lazy'} decoding="async" draggable={false} data-whole={shot.ground ? '' : undefined} style={shot.at && !shot.ground ? { objectPosition: shot.at } : undefined} />
                     ) : (
                       <span className="st-drawn" style={{ background: drawnOn(pieces, piece) }} aria-hidden>
-                        {piece.name}
+                        {name}
                       </span>
                     )
                   }
                   note={badge?.text}
                   tone={badge?.tone}
-                  name={piece.name}
-                  action={out ? 'Sold Out' : owned(shelf.orders, piece) ? 'View' : piece.status === 'Pre-order' ? 'Pre-order' : 'Buy'}
+                  // (the artwork's own shape: the picture is as wide as the card, and as tall as that makes it)
+                  shape={shot?.aspect && !shot.ground ? shot.aspect : undefined}
+                  name={name}
+                  action={out ? 'Sold Out' : ownedAny(all, piece, shelf.orders) ? 'View' : piece.status === 'Pre-order' ? 'Pre-order' : 'Buy'}
                   quiet={out}
                   more={`. ${n + 1} of ${pieces.length}`}
                   onOpen={() => push(PIECE + piece.id)}
