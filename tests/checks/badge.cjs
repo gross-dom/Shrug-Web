@@ -45,13 +45,13 @@ const base = process.argv[2] || 'http://127.0.0.1:5173/'
   await sleep(4500)
   const later = await state()
   say(later.badge !== null && +later.badge >= 1 && +later.badge < later.widget, 'and replies that come in afterwards tick it up again from there', JSON.stringify(later))
-  // Inside an easter egg the group goes on being counted, beside Back
+  // Inside one of the group chats Testimonials goes on being counted, beside Back
   await page.locator('.sb-icon[aria-label^="Messages"]').first().tap(); await sleep(1200)
   // (Messages comes back on the conversation it was left in: step back to the list)
   if (await page.locator(`${front} button[aria-label^="Back"]`).count()) { await page.locator(`${front} button[aria-label^="Back"]`).first().tap(); await sleep(900) }
-  await page.locator('.sb-slot[data-front] [data-conversation="founder"]').tap(); await sleep(4200)
+  await page.locator('.sb-slot[data-front] [data-conversation="drops"]').tap(); await sleep(4200)
   const back = await page.locator(`${front} button[aria-label^="Back"]`).first().getAttribute('aria-label')
-  say(/^Back\. \d+ unread$/.test(back || ''), 'inside an easter egg, Back counts the replies that have come in to the group', back)
+  say(/^Back\. \d+ unread$/.test(back || ''), 'inside another conversation, Back counts the replies that have come in to Testimonials', back)
   const seen = [...new Set(errors)].filter((e) => !/Failed to load resource|\[vite\]/.test(e))
   say(seen.length === 0, seen.length ? 'console errors: ' + seen.slice(0, 5).join(' | ') : 'no console errors')
   await browser.close()

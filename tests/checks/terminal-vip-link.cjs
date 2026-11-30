@@ -6,7 +6,7 @@
 // once had, Wallpapers and Updates.
 
 exports.vipChecks = async ({ A, browser, BASE, check, shot, arrived }) => {
-  /** Where the Drops conversation's link leads on a phone: ArtStore, as the store's own page. */
+  /** ArtStore, as the store's own page: where a link to the store leads. */
   const POINTS = A.storeAt(BASE, 'store')
   /** A link as these checks ask of one: where it goes, that it opens a tab that cannot reach back, and what it says. */
   const linkOf = (a) => ({ tag: a.tagName, href: a.getAttribute('href'), target: a.target, rel: a.rel, says: (a.getAttribute('aria-label') ?? a.textContent).replace(/\s+/g, ' ').trim() })
@@ -29,18 +29,14 @@ exports.vipChecks = async ({ A, browser, BASE, check, shot, arrived }) => {
   const heading = await p.locator('header.sr-only h1').innerText()
   check('desktop: the page’s own heading names what is on it, and the drops are not', heading === 'Shrug: what people say, the portfolio and FAQs', heading)
 
-  // The conversation that pointed at VIP still does, in the same words, and opens the store's window
+  // The conversation that pointed at VIP is one of the group chats now (Dom, 30 Nov: what people posted about
+  // Shrug's drops, src/data/rooms.ts): nothing in it is a way to the store
   await p.locator('.wf[data-app="messages"] [data-conversation="drops"]').click()
   await p.waitForTimeout(600)
-  const egg = await p.evaluate(() => { const said = [...document.querySelectorAll('.wf[data-app="messages"] .chat__thread .ss-bubble')].map((b) => b.textContent.trim()); const a = document.querySelector('.wf[data-app="messages"] .chat__thread .chat-link'); return { said, link: a && { tag: a.tagName, says: a.textContent.trim(), href: a.getAttribute('href') } } })
-  check('desktop: the Drops conversation says what it said, word for word', egg.said.length === 2 && egg.said[0] === 'Your drop is out for delivery.' && /^See who got one in VIP/.test(egg.said[1]), JSON.stringify(egg.said))
-  check('desktop: and its “See who got one in VIP” is a button, not a link away', !!egg.link && egg.link.tag === 'BUTTON' && egg.link.says === 'See who got one in VIP' && egg.link.href === null, JSON.stringify(egg.link))
+  const egg = await p.evaluate(() => ({ name: document.querySelector('.wf[data-app="messages"] .chat-id__name span')?.textContent, ways: document.querySelectorAll('.wf[data-app="messages"] .chat__thread button.chat-link').length, said: document.querySelectorAll('.wf[data-app="messages"] .chat__thread .ss-bubble').length }))
+  check('desktop: the Drops conversation is a group chat now, and nothing in it is a way to the store', egg.name === 'Drops' && egg.ways === 0 && egg.said >= 60 && (await noVip(p)), JSON.stringify(egg))
   const before = tabs()
-  await p.locator('.wf[data-app="messages"] .chat__thread .chat-link').click()
-  await p.waitForTimeout(1500)
   let now = await store(p)
-  check('desktop: pressed, it opens ArtStore’s window, in front, on the store, and no tab', now.open && now.front === 'store' && now.path === '/vip/store/' && tabs() === before && (await noVip(p)), JSON.stringify(now))
-  await shut(p)
 
   // About Shrug has two rows that open windows, Portfolio and Testimonials (Dom's third round took Backs,
   // Group Chat, Verticals and Drops out of it); neither is a link
@@ -218,16 +214,11 @@ exports.vipChecks = async ({ A, browser, BASE, check, shot, arrived }) => {
   p = t.page
   await arrived(p)
   const front = '.sb-slot[data-front]'
-  await p.waitForSelector(`${front} .chat-link`, { timeout: 15000 })
+  await p.waitForSelector(`${front} .chat__thread .ss-bubble`, { timeout: 15000 })
   await p.waitForTimeout(1000)
-  const said = await p.evaluate((front) => { const a = document.querySelector(`${front} .chat__thread .chat-link`); return { bubbles: [...document.querySelectorAll(`${front} .chat__thread .ss-bubble`)].map((b) => b.textContent.trim()), link: { tag: a.tagName, words: a.childNodes[0].textContent, href: a.getAttribute('href'), target: a.target, rel: a.rel, says: a.textContent } } }, front)
-  // (ArtStore is an app of the phone's own since 27 Nov: the link to it is a button, as it is on the desk)
-  check('phone: the Drops conversation says what it said, and its link to VIP opens ArtStore, the app: a button that says nothing of a new tab', said.bubbles[0] === 'Your drop is out for delivery.' && said.link.tag === 'BUTTON' && said.link.href === null && said.link.says === 'See who got one in VIP', JSON.stringify(said))
-  const tabsWere = t.ctx.pages().length
-  await p.locator(`${front} .chat__thread .chat-link`).tap()
-  await p.waitForTimeout(1600)
-  const after = await A.state(p)
-  check('phone: tapped, it opens ArtStore on the phone, in no tab of its own: its shelf, a screen of the phone’s own (no frame); and no app opens by VIP’s old name', t.ctx.pages().length === tabsWere && after.place?.app === 'store' && (await p.locator('.sb-slot[data-front][data-app="store"] .st-list').count()) === 1 && (await p.locator('.sb-slot[data-front][data-app="store"] iframe').count()) === 0 && (await noVip(p)), JSON.stringify({ tabs: t.ctx.pages().length - tabsWere, place: after.place }))
+  const said = await p.evaluate((front) => ({ name: document.querySelector(`${front} .msg-head__name`)?.textContent.trim(), ways: document.querySelectorAll(`${front} .chat__thread button.chat-link`).length, said: document.querySelectorAll(`${front} .chat__thread .ss-bubble`).length }), front)
+  // (it was a short thread whose link opened ArtStore: it is one of the group chats now, Dom, 30 Nov)
+  check('phone: the Drops conversation is a group chat now, and nothing in it is a way to the store; no app opens by VIP’s old name', said.name === 'Drops' && said.ways === 0 && said.said >= 60 && (await noVip(p)), JSON.stringify(said))
   // The Home Screen: Workspace where VIP was, an app as the others are
   await A.at(p, null, [])
   const dock = await p.evaluate(() => { const items = [...document.querySelectorAll('.sb-dock > .sb-icon')]; const tile = (el) => { const r = el.querySelector('.sb-icon__tile').getBoundingClientRect(); return { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) } }; return { names: items.map((el) => `${el.tagName === 'A' ? 'link' : 'app'} ${el.getAttribute('aria-label').replace(/, \d+ unread$/, '')}`), tiles: items.map(tile), full: document.querySelector('.sb-dock').hasAttribute('data-full'), named: getComputedStyle(items.at(-1).querySelector('.sb-icon__name')).display } })

@@ -59,7 +59,7 @@ export const setNotesQuery = (query: string) => notes.set((s) => ({ ...s, query 
 // ---- Group chat (the messages window) ----
 
 /** A conversation: `group` is the group chat (Testimonials), where every reply is; any other is
- * one of the easter eggs, by its id (src/data/eggs.ts). */
+ * one of the group chats beside it, by its id (src/data/rooms.ts). */
 export type Conversation = string
 
 export interface Inbox {

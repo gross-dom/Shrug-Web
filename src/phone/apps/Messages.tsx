@@ -3,7 +3,7 @@ import { ArrowUp, ChevronLeft, ChevronRight, CircleAlert, FileText, Mic, Plus, S
 import { attach, attached, attachedTo, chat, detach, finishChat, MOST_FILES, replayChat, sendMessage, setUnsent, toggleChat, TOTAL, unsent } from '../../apps/chat'
 import { ConversationAvatar, conversationName, GROUP_NAME, keepsCaret, PersonAvatar, relationsOf, Transcript, useConversationRows, type ListRow } from '../../apps/chat-ui'
 import { inbox, openConversation, seeGroup, setInboxQuery, showInGroup, sought, type Conversation } from '../../apps/state'
-import { eggOf } from '../../data/eggs'
+import { roomOf } from '../../data/rooms'
 import { COMPANY_OF } from '../../data/founders'
 import { PEOPLE } from '../../data/people'
 import { COMPANIES } from '../../data/portfolio'
@@ -30,7 +30,7 @@ import '../../styles/phone/messages.css'
 
 // Messages, as the iPhone has it. It is Shrug's own phone, as the desktop is
 // Shrug's own Mac: the list of conversations (Testimonials, where every reply
-// is, and then a handful of others to find, from src/data/eggs.ts), a
+// is, and then the group chats beside it, from src/data/rooms.ts), a
 // conversation with its header floating over the thread and the message field
 // at its foot, and the group's details sheet behind its name.
 // The conversation itself, its bubbles and the script that plays it are the
@@ -44,7 +44,7 @@ import '../../styles/phone/messages.css'
 function conversationOf(view: string | null): Conversation | null {
   if (!view?.startsWith('c:')) return null
   const id = view.slice(2)
-  return eggOf(id) ? id : 'group'
+  return roomOf(id) ? id : 'group'
 }
 
 // ---- The keyboard, on a phone ----
@@ -440,7 +440,8 @@ function ConversationScreen({ conversation, view }: { conversation: Conversation
     <Screen
       title={name}
       fixed
-      className={group ? `msg-convo${roomy ? ' msg-convo--roomy' : ''}` : 'msg-convo msg-convo--person'}
+      // (a group chat beside Testimonials has faces beside its bubbles too, and nothing still to come)
+      className={group ? `msg-convo${roomy ? ' msg-convo--roomy' : ''}` : 'msg-convo'}
       leading={<Back />}
       center={
         group ? (
@@ -456,7 +457,7 @@ function ConversationScreen({ conversation, view }: { conversation: Conversation
             </span>
           </button>
         ) : (
-          // One of the others: who it is with, and nothing behind the name
+          // One of the group chats beside it: what it is called, and nothing behind the name
           <span className="msg-head msg-head--plain">
             <span className="msg-head__face" aria-hidden>
               <ConversationAvatar conversation={conversation} size={50} />

@@ -1,5 +1,5 @@
 // axe over fixer T's screens on both layouts: node terminal-vip-axe.cjs [base]
-// The terminal; where VIP is (a link in the phone's Dock and in its Drops conversation; on the desktop the
+// The terminal; where VIP is (a link in the phone's Dock; the Drops conversation, a group chat; on the desktop the
 // stores' windows, ArtStore, Books and My VIP, their bars and the store's own pages in their frames, to a
 // visitor and to a member, and the ways to them); Log In, which is dark glass now; the two windows laid out
 // with the classes VIP's old window had, Wallpapers and Updates, with Preview, where a document opens; Mail;
@@ -53,7 +53,7 @@ const arrived = (p) => p.waitForFunction(() => !document.getElementById('boot') 
   await run(p, 'phone terminal, after help', front)
   await p.locator(front + ' .term__input').fill('open vip'); await p.locator(front + ' .term__input').press('Enter'); await p.waitForTimeout(500)
   await run(p, 'phone terminal, the link to VIP handed over', front)
-  await A.at(p, 'messages', ['c:drops']); await run(p, 'phone, the Drops conversation and its link to VIP', front)
+  await A.at(p, 'messages', ['c:drops']); await run(p, 'phone, the Drops conversation', front)
   await A.at(p, null, []); await run(p, 'phone Home Screen, VIP in its Dock', '.sb-home')
   await t.ctx.close()
   // ---- desktop
@@ -129,7 +129,7 @@ const arrived = (p) => p.waitForFunction(() => !document.getElementById('boot') 
   await F('myvip').locator('a.go').click(); await F('myvip').locator('.mc').first().waitFor({ timeout: 20000 }); await p.waitForTimeout(600)
   await p.click('[data-dock-app="messages"]'); await p.waitForTimeout(500)
   await p.locator('.wf[data-app="messages"] [data-conversation="drops"]').click(); await p.waitForTimeout(500)
-  await run(p, 'desktop, the Drops conversation and its way to ArtStore', '.wf[data-app="messages"]')
+  await run(p, 'desktop, the Drops conversation', '.wf[data-app="messages"]')
   await t.ctx.close()
   t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty&open=about', reducedMotion: true })
   p = t.page

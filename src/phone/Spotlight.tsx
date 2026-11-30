@@ -4,7 +4,7 @@ import { chat } from '../apps/chat'
 import { ConversationAvatar, GROUP_NAME, PersonAvatar } from '../apps/chat-ui'
 import { ALL, companyAnswers, CompanyLogo, hostOf } from '../apps/portfolio-ui'
 import { showInGroup } from '../apps/state'
-import { EGGS, lastWords } from '../data/eggs'
+import { lastWords, ROOMS } from '../data/rooms'
 import { answerWords, FAQS, WHATS_NEW } from '../data/faqs'
 import { PEOPLE } from '../data/people'
 import { VERTICALS } from '../data/portfolio'
@@ -282,18 +282,18 @@ function find(raw: string, replied: number): Found {
       },
     })
   })
-  // The other conversations in Messages, by who they are with
-  EGGS.forEach((egg) => {
-    const named = rank(egg.name, q)
+  // The group chats in Messages, by what they are called
+  ROOMS.forEach((room) => {
+    const named = rank(room.name, q)
     if (named < 0) return
     people.push({
-      key: `egg:${egg.id}`,
+      key: `room:${room.id}`,
       kind: 'person',
       score: named,
-      lead: (size) => <ConversationAvatar conversation={egg.id} size={size} />,
-      title: <Marked text={egg.name} q={q} />,
-      subtitle: lastWords(egg),
-      open: () => launchAt('messages', [conversationView(egg.id)]),
+      lead: (size) => <ConversationAvatar conversation={room.id} size={size} />,
+      title: <Marked text={room.name} q={q} />,
+      subtitle: lastWords(room),
+      open: () => launchAt('messages', [conversationView(room.id)]),
     })
   })
 

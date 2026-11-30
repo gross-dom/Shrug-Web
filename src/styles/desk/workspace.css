@@ -899,12 +899,6 @@
   }
 }
 
-.fl-buy b {
-  font-size: calc(22 * var(--wsu));
-  font-weight: 700;
-  letter-spacing: -0.02em;
-}
-
 .fl-buy small {
   font-size: max(11px, calc(12 * var(--wsu)));
   opacity: 0.86;

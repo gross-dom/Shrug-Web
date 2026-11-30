@@ -641,13 +641,6 @@
   gap: 14px;
 }
 
-.wsp-price {
-  font-size: 22px;
-  font-weight: 700;
-  letter-spacing: -0.03em;
-  font-variant-numeric: tabular-nums;
-}
-
 .wsp-btn {
   display: inline-flex;
   flex: 1;
@@ -664,11 +657,6 @@
   white-space: nowrap;
   box-shadow: 0 6px 18px -6px rgb(0 0 0 / 0.45);
   transition: transform 0.16s ease;
-}
-
-.wsp-price + .wsp-btn {
-  flex: none;
-  min-width: 46%;
 }
 
 [data-dark] .wsp-btn {

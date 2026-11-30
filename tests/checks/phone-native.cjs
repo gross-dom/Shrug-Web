@@ -96,7 +96,7 @@ const base = process.argv[2] || 'http://127.0.0.1:5173/'
   const priced = await page.evaluate((sel) => ({ buy: document.querySelector(`${sel} .wsp-buy`)?.textContent.replace(/\s+/g, ' ').trim(), sheet: document.querySelectorAll('.ios-sheet:not([data-closing])').length }), top('workspace'))
   say(steps.join(' > ') === 'What’s your number? > Enter the code > What’s your name? > Pick a picture' && priced.sheet === 0 && tabs() === before && s?.sheet === null, 'an address nobody has is asked for a number, six digits, a name and then a picture, all in the tray, which then goes: nobody is sent to another page', steps.join(' > '))
   say(steps.kept, 'one field has the keyboard from the address to the name: it is never put away between steps, so the keyboard never drops')
-  say(/^From \$1,200 ?Order$/.test(priced.buy ?? '') && (await bar('workspace')).some((label) => /^Your balance: 200 points/.test(label ?? '')), 'logged in, the chair has its price and its button, and the bar their balance: 200 points, as an account begins with', JSON.stringify({ buy: priced.buy, bar: await bar('workspace') }))
+  say(priced.buy === 'Order' && (await bar('workspace')).some((label) => /^Your balance: 200 points/.test(label ?? '')), 'logged in, the chair has its button and no price beside it (that is on the next screen: Dom, 30 Nov), and the bar their balance: 200 points, as an account begins with', JSON.stringify({ buy: priced.buy, bar: await bar('workspace') }))
   // Buying is checkout's tray, up over the studio: nobody leaves the chair to buy it
   await page.locator(`${top('workspace')} .wsp-btn`).tap(); await sleep(1100)
   s = await st()

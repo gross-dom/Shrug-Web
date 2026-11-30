@@ -1,6 +1,6 @@
 import { keepFor, keptFor } from '../apps/chat'
 import { finder, inbox, notes, openConversation, pickCompany, setFinderView, showNote, showVertical } from '../apps/state'
-import { EGGS } from '../data/eggs'
+import { ROOMS } from '../data/rooms'
 import { FAQS } from '../data/faqs'
 import { COMPANIES, VERTICALS } from '../data/portfolio'
 import { ONE_PAGER, paperKept, preview } from './papers'
@@ -83,7 +83,7 @@ export function restoreDesk(): boolean {
   const note = kept.notes?.note
   if (typeof note === 'number' && Number.isInteger(note) && note >= 0 && note < FAQS.length) showNote(note)
   const open = kept.inbox?.open
-  if (typeof open === 'string' && (open === 'group' || EGGS.some((egg) => egg.id === open))) openConversation(open)
+  if (typeof open === 'string' && (open === 'group' || ROOMS.some((room) => room.id === open))) openConversation(open)
   // A document of someone's own that Preview had open is gone back to once it is known who is logged in
   // (src/apps/Preview.tsx); with none kept, Preview has the one-pager
   if (typeof kept.paper === 'string' && kept.paper !== ONE_PAGER && /^update:[\w-]+$/.test(kept.paper)) preview.set({ paper: null, wanted: kept.paper })

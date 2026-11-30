@@ -303,7 +303,7 @@ exports.PHONE_SCREENS = [
   ['messages-group', 'messages', ['c:group']],
   ['messages-new', 'messages', ['new']],
   ['messages-details', 'messages', ['c:group'], 'details'],
-  ['messages-egg', 'messages', ['c:founder']],
+  ['messages-room', 'messages', ['c:creators']],
   ['contacts', 'finder', []],
   ['contacts-card', 'finder', ['co:Varda']],
   ['contacts-mine', 'finder', ['me']],

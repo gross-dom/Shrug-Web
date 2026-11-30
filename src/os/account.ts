@@ -177,6 +177,8 @@ interface Demo {
   asked?: Record<string, string[]>
   /** The addresses that have had the game's points. */
   won?: Record<string, true>
+  /** The balance each address was last set to, where the demo holds one for it (HELD, below). */
+  held?: Record<string, number>
 }
 
 // The demo's Updates folder (Dom, 27 Nov): four updates. Updates 1, 2 and 3 were written for the LPs of Shrug
@@ -305,8 +307,37 @@ function demoGuess(code: string): Failed | null {
   return { error: 'locked', retryIn: DEMO_PAUSE }
 }
 
+// A balance Shrug has asked the demo to hold for an account (Dom, 30 Nov: 8,000 points in his own). An
+// account in the demo is kept in its visitor's own browser, so nobody can be given points from outside it.
+// So the address is known here by a hash of it (no address is written in this file), and the first time the
+// demo finds that account logged in, in each browser, its balance is set to the figure. It is set once:
+// spent from afterwards, it stays spent. (The real site keeps balances in Members, in Airtable.)
+const HELD: Record<string, number> = { '2bxnl6djj6t': 8000 }
+const hashOf = (text: string) => {
+  let h1 = 0xdeadbeef ^ 0x5c0
+  let h2 = 0x41c6ce57 ^ 0x5c0
+  for (let i = 0; i < text.length; i++) {
+    const ch = text.charCodeAt(i)
+    h1 = Math.imul(h1 ^ ch, 2654435761)
+    h2 = Math.imul(h2 ^ ch, 1597334677)
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909)
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909)
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36)
+}
+function hold(s: Demo) {
+  const row = s.in ? s.rows[s.in] : null
+  if (!row) return
+  const total = HELD[hashOf(row.email.trim().toLowerCase())]
+  if (total === undefined || s.held?.[row.email] === total) return
+  ;(s.held ??= {})[row.email] = total
+  row.points = total
+  keep()
+}
+
 function demoAccount(): Account {
   const s = state()
+  hold(s)
   const row = s.in ? s.rows[s.in] : null
   if (!row) return { status: 'anon', docs: demoDocs({ roles: [], funds: [] }) }
   const name = row.name || row.shrugName

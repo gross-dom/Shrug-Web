@@ -204,11 +204,11 @@ const check = (name, ok, detail = '') => {
   check('"Log in to enquire" lets down Log In, which says what for and that the color is kept', sheet.head === 'Log in to enquire' && sheet.lead === 'Scuderia Red is kept while you log in.', JSON.stringify(sheet))
   await logIn('riley@example.test', '4155550134', 'Riley Chen')
   s = await studio()
-  check('logged in, the chair has its price and a button, and nothing written beside them: a painted chair from $1,200, to buy (the eight are in stock)', s.name === 'Scuderia Red' && s.buy === 'From $1,200 / Buy', s.buy)
+  check('logged in, the chair has its button and nothing written beside it, not its price, which is on the next screen (Dom, 30 Nov): a painted chair, to buy (the eight are in stock)', s.name === 'Scuderia Red' && s.buy === 'Buy', s.buy)
   await p.locator(`${W} .fl-dot[aria-label="Matte Leather"]`).click()
   await p.waitForTimeout(700)
   s = await studio()
-  check('Matte Leather is from $1,100, and can be bought now', s.name === 'Matte Leather' && s.tags === 'Matte | Available now' && s.buy === 'From $1,100 / Buy', JSON.stringify({ tags: s.tags, buy: s.buy }))
+  check('Matte Leather can be bought now, and its price is not said here either', s.name === 'Matte Leather' && s.tags === 'Matte | Available now' && s.buy === 'Buy', JSON.stringify({ tags: s.tags, buy: s.buy }))
 
   // ---- the sixteen more: a grid of four by four over the window
   await p.locator(`${W} .fl-dot.more`).click()
@@ -223,7 +223,7 @@ const check = (name, ok, detail = '') => {
   await p.waitForTimeout(500)
   s = await studio()
   const moreIn = await p.evaluate((W) => { const w = document.querySelector(W); const o = w.querySelector('button.fl-owners'); const tags = w.querySelector('.st-tags').getBoundingClientRect(); const win = w.querySelector('.ss-window').getBoundingClientRect(); return { owners: !!o && o.getClientRects().length > 0 && getComputedStyle(o).visibility !== 'hidden', tagsLeft: Math.round(tags.left - win.left), tagsFoot: Math.round(win.bottom - tags.bottom), own: /your own/i.test(w.innerText), dots: [...w.querySelectorAll('.fl-dot')].map((d) => d.getAttribute('aria-label') + (d.classList.contains('on') ? '*' : '')).join(' | ') } }, W)
-  check('one picked, the studio is in it: its name, its finish and "Made to Order · 2–3 weeks" at the bottom left, and no "Owned by" (nor "Your own")', s.view === 'studio' && s.name === 'Championship Green' && s.ground === 'rgb(11, 157, 110)' && s.tags === 'Metallic | Made to Order · 2–3 weeks' && !moreIn.owners && !moreIn.own && moreIn.tagsLeft < 80 && moreIn.tagsFoot < 90 && s.buy === 'From $1,200 / Order', JSON.stringify({ s: { name: s.name, ground: s.ground, tags: s.tags, buy: s.buy }, moreIn }))
+  check('one picked, the studio is in it: its name, its finish and "Made to Order · 2–3 weeks" at the bottom left, and no "Owned by" (nor "Your own")', s.view === 'studio' && s.name === 'Championship Green' && s.ground === 'rgb(11, 157, 110)' && s.tags === 'Metallic | Made to Order · 2–3 weeks' && !moreIn.owners && !moreIn.own && moreIn.tagsLeft < 80 && moreIn.tagsFoot < 90 && s.buy === 'Order', JSON.stringify({ s: { name: s.name, ground: s.ground, tags: s.tags, buy: s.buy }, moreIn }))
   check('and it is added to the tray, where it stays for the visit, with the way to the sixteen still at the tray’s end', moreIn.dots === 'Matte Leather | Scuderia Red | Solar Orange | Alexandrite | Illusion Blue | Supersonic | Pearl Lavender | Mantis Green | Championship Green* | More colors', moreIn.dots)
 
   // ---- buying, in this window: the store's own page for that chair, dark as ArtStore's is (Dom, 27 Nov), through to the receipt

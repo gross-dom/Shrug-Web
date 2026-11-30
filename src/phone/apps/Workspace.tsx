@@ -1,7 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react'
 import { Play, Rotate3d, X } from 'lucide-react'
 import { FINISH_WORDS } from '../../../store/shared/colors'
-import { fmtCents, priceCents } from '../../../store/shared/rules'
 import { catalogOf, galleryOf, type Slide } from '../../../store/src/pictures'
 import { chosenOf, ground, leadOf, MAKING_SHOWN, namedOf, OWNERS_SHOWN, stockOf, Turntable, type Chosen } from '../../apps/workspace/parts'
 import { ChairStill } from '../../apps/workspace/Still'
@@ -32,7 +31,7 @@ import '../../styles/phone/workspace.css'
 // of its own, flooded with it: the color's name huge behind the chair, the chair in 3D to turn with a
 // finger, its photographs in a row under it (one picked covers the stage, and a swipe goes to the next),
 // then its name, how it is finished and had, the colors in a row of dots to change it by, who owns one, and
-// the price with the one button. Buy is the store's own page for that chair, in this app (Shop.tsx's frame),
+// the one button (no price: it is on the next screen, Dom, 30 Nov). Buy is the store's own page for that chair, in this app (Shop.tsx's frame),
 // in the chair's color. BTS and Notable Owners are a press from the first screen.
 //
 // What is picked is kept where the desk keeps it (os/workspace.ts), so the two agree.
@@ -201,7 +200,7 @@ function Studio({ top }: { top: boolean }) {
   }, [chosen.id])
 
   const product = shelf?.products.find((p) => p.id === chosen.paint.product) ?? null
-  const price = product && !product.priceHidden && product.points ? `From ${fmtCents(priceCents(product))}` : null
+  const priced = !!(product && !product.priceHidden && product.points)
   const shots = product ? galleryOf(product) : []
   const photo = shot !== null ? (shots[shot] ?? null) : null
   const covered = !!photo && !(stage.moving && stage.from === null)
@@ -335,13 +334,10 @@ function Studio({ top }: { top: boolean }) {
               <button type="button" className="wsp-btn" aria-disabled="true">
                 One moment…
               </button>
-            ) : price ? (
-              <>
-                <b className="wsp-price">{price}</b>
-                <button type="button" className="wsp-btn" onClick={buy}>
-                  {chosen.paint.stock === 'now' ? 'Buy' : 'Order'}
-                </button>
-              </>
+            ) : priced ? (
+              <button type="button" className="wsp-btn" onClick={buy}>
+                {chosen.paint.stock === 'now' ? 'Buy' : 'Order'}
+              </button>
             ) : member && shelf.down ? (
               <button type="button" className="wsp-btn" onClick={() => void loadShop()}>
                 Try again

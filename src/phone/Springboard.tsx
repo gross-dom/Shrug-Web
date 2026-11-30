@@ -2,7 +2,7 @@ import { startTransition, useEffect, useLayoutEffect, useRef, useState, type CSS
 import { Search, X } from 'lucide-react'
 import { chat, QUESTION, setChatUnseen, TOTAL } from '../apps/chat'
 import { GROUP_NAME, GroupAvatar, PersonAvatar } from '../apps/chat-ui'
-import { eggOf } from '../data/eggs'
+import { roomOf } from '../data/rooms'
 import { FAQS } from '../data/faqs'
 import { PEOPLE } from '../data/people'
 import { COMPANIES } from '../data/portfolio'
@@ -1360,7 +1360,7 @@ function placeName(s: Sys) {
   const top = topOf(s, s.app) ?? ''
   const at = top.slice(2)
   let screen: string | null | undefined = null
-  if (s.app === 'messages' && top.startsWith('c:')) screen = at === 'group' ? GROUP_NAME : eggOf(at)?.name
+  if (s.app === 'messages' && top.startsWith('c:')) screen = at === 'group' ? GROUP_NAME : roomOf(at)?.name
   else if (s.app === 'finder') screen = companyOf(top) ? COMPANIES.find((company) => company.key === companyOf(top))?.name : top === MY_CARD ? SITE.legalName : 'Portfolio'
   else if (s.app === 'notes') screen = top.startsWith('n:') ? FAQS[Number(at)]?.question : top === 'f:faqs' ? 'FAQs' : null
   return [screen, PHONE[s.app].label].filter(Boolean).join('\n')

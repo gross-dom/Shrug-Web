@@ -46,13 +46,35 @@ function picture(name, url) {
   return `/modretro/${name}`
 }
 
-const plain = (text) => text.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&')
+const plain = (text) =>
+  text
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&amp;/g, '&')
+
+/** Where an answer's own words begin: after the names it is addressed to. */
+function begins(post) {
+  const chars = Array.from(post.text ?? '')
+  let from = 0
+  if (post.in_reply_to_screen_name)
+    for (const m of [...(post.entities?.user_mentions ?? [])].sort((a, b) => a.indices[0] - b.indices[0])) {
+      if (chars.slice(from, m.indices[0]).join('').trim()) break
+      from = m.indices[1]
+    }
+  return from
+}
 
 /** What a post says, as runs of words: plain, or leading somewhere (a person, a tag, a page). */
 function words(post, drop = []) {
   const chars = Array.from(post.text ?? '')
-  const [from, to] = post.display_text_range ?? [0, chars.length]
   const e = post.entities ?? {}
+  // (where the words begin and end is worked out from what is in them, and not from the feed's own account of
+  //  it, which is out by a few letters after an emoji and in a post that is quoted: an answer begins after
+  //  the names it is addressed to, and the address of a picture or of the post it quotes is taken out below)
+  const from = begins(post)
+  const to = chars.length
   const marks = [
     ...(e.user_mentions ?? []).map((m) => ({ at: m.indices, t: `@${m.screen_name}`, to: `https://x.com/${m.screen_name}` })),
     ...(e.hashtags ?? []).map((h) => ({ at: h.indices, t: `#${h.text}`, to: `https://x.com/hashtag/${encodeURIComponent(h.text)}` })),
@@ -97,7 +119,10 @@ function person(user) {
 function media(post) {
   const all = post.mediaDetails ?? []
   return all.map((m) => {
-    const key = m.media_url_https.split('/').pop().replace(/\.\w+$/, '')
+    const key = m.media_url_https
+      .split('/')
+      .pop()
+      .replace(/\.\w+$/, '')
     const base = m.media_url_https.replace(/\.\w+$/, '')
     const size = all.length === 1 && m.type === 'photo' ? 'medium' : 'small'
     const still = picture(`m-${key}-${size}.webp`, `${base}?format=webp&name=${size}`)
@@ -118,7 +143,7 @@ function shaped(post, { whole }) {
   const article = post.article
   const drop = [...(quoted ? [`/status/${quoted.id_str}`] : []), ...(article ? ['/i/article/'] : [])]
   // (who a reply answers: the people named before what it says)
-  const [from] = post.display_text_range ?? [0]
+  const from = begins(post)
   const replyTo = post.in_reply_to_screen_name ? [...new Set([post.in_reply_to_screen_name, ...(post.entities?.user_mentions ?? []).filter((m) => m.indices[1] <= from).map((m) => m.screen_name)])] : undefined
   const out = {
     id: post.id_str,
@@ -135,7 +160,19 @@ function shaped(post, { whole }) {
     out.article = {
       title: article.title,
       preview: (article.preview_text ?? '').split('\n')[0],
-      ...(cover?.original_img_url ? { cover: picture(`m-${cover.original_img_url.split('/').pop().replace(/\.\w+$/, '')}-medium.webp`, `${cover.original_img_url.replace(/\.\w+$/, '')}?format=webp&name=medium`), w: cover.original_img_width, h: cover.original_img_height } : null),
+      ...(cover?.original_img_url
+        ? {
+            cover: picture(
+              `m-${cover.original_img_url
+                .split('/')
+                .pop()
+                .replace(/\.\w+$/, '')}-medium.webp`,
+              `${cover.original_img_url.replace(/\.\w+$/, '')}?format=webp&name=medium`,
+            ),
+            w: cover.original_img_width,
+            h: cover.original_img_height,
+          }
+        : null),
     }
   }
   if (whole) {

@@ -474,6 +474,281 @@
   transition: top var(--ss-scroll);
 }
 
+/* ---- The group chats beside Testimonials (Drops, Creator Brands, Portfolio: src/data/rooms.ts) ---- */
+
+/* What was said keeps the lines it was written in */
+.chat__thread .ss-bubble[data-line] .ss-bubble__text {
+  white-space: pre-wrap;
+}
+
+/* A name called out in a message: in bold, as Messages sets one */
+.chat-at {
+  font-weight: 600;
+}
+
+/* Where a new part of a conversation begins: what it is, over when it was. A stamp, as a day is */
+.chat-part.ss-stamp {
+  margin: 26px 0 4px;
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 14px;
+  color: #6e6e73;
+}
+
+.chat-note + .chat-part.ss-stamp {
+  margin-top: 0;
+}
+
+.chat-part b {
+  font-weight: 600;
+}
+
+/* A group's own picture: the first few of its people, gathered in a circle as Messages gathers a group's */
+.chat-faces {
+  position: relative;
+  display: inline-block;
+  flex: none;
+  overflow: hidden;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #b8bcc7, #8e929e);
+}
+
+.chat-faces > img {
+  position: absolute;
+  width: 46%;
+  height: 46%;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.chat-faces[data-faces='3'] > img:nth-child(1) {
+  top: 8%;
+  left: 27%;
+}
+
+.chat-faces[data-faces='3'] > img:nth-child(2) {
+  top: 47%;
+  left: 6%;
+}
+
+.chat-faces[data-faces='3'] > img:nth-child(3) {
+  top: 47%;
+  left: 48%;
+}
+
+.chat-faces[data-faces='2'] > img {
+  width: 52%;
+  height: 52%;
+}
+
+.chat-faces[data-faces='2'] > img:nth-child(1) {
+  top: 12%;
+  left: 8%;
+}
+
+.chat-faces[data-faces='2'] > img:nth-child(2) {
+  top: 36%;
+  left: 40%;
+}
+
+/* The photographs and videos in a message. They are their own shape, with no bubble round them, as Messages
+   shows a picture: one as itself, no bigger than fits beside the words; several side by side */
+.chat__thread .chat-shots {
+  margin-top: 1px;
+}
+
+.chat__thread .chat-shots + .ss-bubble-row {
+  margin-top: 2px;
+}
+
+/* (where the face would be, when it is beside the words under the pictures) */
+.chat-shots__gap {
+  display: block;
+  width: 28px;
+}
+
+.chat-shots__set {
+  display: block;
+  flex: none;
+  overflow: hidden;
+  max-width: min(75%, 280px);
+  border-radius: 1.2em;
+  line-height: 0;
+}
+
+.chat-shot {
+  display: block;
+  width: 260px;
+  max-width: 100%;
+  height: auto;
+  max-height: 340px;
+  border: 0;
+  background: rgba(120, 120, 128, 0.16);
+  object-fit: cover;
+}
+
+.chat-shots__set:not([data-count='1']) {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+  width: 262px;
+}
+
+.chat-shots__set:not([data-count='1']) .chat-shot {
+  width: 100%;
+  height: 100%;
+  aspect-ratio: 1;
+}
+
+.chat-shots__set[data-count='3'] .chat-shot:first-child {
+  grid-column: 1 / -1;
+  aspect-ratio: 2;
+}
+
+/* A video: its still, under the way to play it and how long it is; then the video in its place */
+.chat-shot--video {
+  position: relative;
+  padding: 0;
+  cursor: pointer;
+}
+
+.chat-shot--video > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.chat-shot__play {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  width: 46px;
+  height: 46px;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.56);
+  color: #fff;
+  transform: translate(-50%, -50%);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+
+.chat-shot__play > svg {
+  margin-left: 2px;
+}
+
+.chat-shot__length {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.62);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.chat-shot--video:focus-visible {
+  outline: 2px solid var(--ss-me);
+  outline-offset: -2px;
+}
+
+.chat-shot--frame {
+  background: #000;
+}
+
+/* The message a reply answers, over it: faint and small, with its sender's name and face, as Messages shows
+   the message a reply is to. It rides the thread's glide as the name over a bubble does */
+.chat-re {
+  position: relative;
+  top: 0;
+  display: flex;
+  flex: none;
+  align-items: flex-end;
+  gap: 12px;
+  margin: 10px 0 0;
+  padding-left: 4px;
+  transition: top var(--ss-scroll);
+}
+
+.chat-re__face {
+  display: inline-flex;
+  flex: none;
+}
+
+.chat-re__body {
+  display: grid;
+  justify-items: start;
+  gap: 1px;
+  min-width: 0;
+  max-width: min(70%, 440px);
+}
+
+.chat-re__who {
+  margin-left: 11px;
+  font-size: 10px;
+  line-height: 13px;
+  color: #6e6e73;
+}
+
+.chat-re__said {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 5px 11px;
+  border: 1px solid rgba(60, 60, 67, 0.22);
+  border-radius: 15px;
+  color: #6e6e73;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.chat-re__said > img {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  margin-left: -5px;
+  border-radius: 7px;
+  object-fit: cover;
+}
+
+.chat-re__text {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+/* The line down the side of a reply, from the face of what it answers to its own */
+.chat__thread .ss-bubble-row:has(> .ss-bubble[data-re])::before,
+.chat__thread .chat-shots[data-re]::before {
+  content: '';
+  position: absolute;
+  top: -23px;
+  bottom: 34px;
+  left: 13px;
+  width: 2px;
+  border-radius: 1px;
+  background: rgba(120, 120, 128, 0.28);
+}
+
+.chat__thread .chat-shots[data-re='through']::before {
+  bottom: -2px;
+}
+
+.chat__thread .ss-bubble-row:has(> .ss-bubble[data-re='on'])::before {
+  top: -2px;
+}
+
 /* A reply's name and face arrive with its bubble, on the bubble's own
    timing, so the three read as one thing landing */
 .chat-who:has(+ .ss-bubble-row > .ss-bubble[data-arrived]),

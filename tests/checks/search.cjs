@@ -40,7 +40,7 @@ const titles = (r) => r.groups.flatMap((g) => g.rows.map((x) => x.title))
     ['chat', 'Messages'], ['group chat', 'Messages'], ['testimonials', 'Testimonials'], ['drops', 'ArtStore'], ['merch', 'ArtStore'], ['vip', 'My VIP'], ['VIP', 'My VIP'], ['my vip', 'My VIP'], ['points', 'My VIP'], ['updates', 'Updates'], ['workspace', 'Workspace'], ['chair', 'Workspace'], ['books', 'Books'], ['terminal', 'Case Studies'],
     ['one-pager', 'One-pager'], ['one pager', 'One-pager'], ['onepager', 'One-pager'], ['deck', 'One-pager'],
     ['contact', 'Get in Touch'], ['email', 'Get in Touch'], ['reach', 'Get in Touch'], ['pitch', 'Get in Touch'], ['apply', 'Get in Touch'], ['intro', 'Get in Touch'],
-    ['varda', 'Varda'], ['kevin', 'Kevin Olusola'], ['akash', 'Akash Nigam'],
+    ['varda', 'Varda'], ['kevin', 'Kevin Olusola'], ['creator', 'Creator Brands'],
     // Shrug itself, by its name, by a word for who is behind it or by a partner's name: its own card in Contacts
     ['shrug', 'Shrug Capital'], ['Shrug Capital', 'Shrug Capital'], ['about', 'Shrug Capital'], ['about shrug', 'Shrug Capital'], ['team', 'Shrug Capital'], ['who', 'Shrug Capital'], ['partners', 'Shrug Capital'],
     ['niv', 'Shrug Capital'], ['niv dror', 'Shrug Capital'], ['dom santry', 'Shrug Capital'], ['santry', 'Shrug Capital'],
@@ -180,8 +180,8 @@ const titles = (r) => r.groups.flatMap((g) => g.rows.map((x) => x.title))
     const items = [...document.querySelectorAll('[data-spot-item]')]
     return { role: input.getAttribute('role'), expanded: input.getAttribute('aria-expanded'), auto: input.getAttribute('aria-autocomplete'), list: list?.getAttribute('role'), label: list?.getAttribute('aria-label'), options: items.length, allOptions: items.every((i) => i.getAttribute('role') === 'option' && list.contains(i)), tabbable: items.filter((i) => i.tabIndex >= 0).length, live: document.querySelectorAll('.spot-scroll [aria-live]').length, groups: [...list.querySelectorAll('[role="group"]')].map((g) => g.getAttribute('aria-label')) }
   })
-  // (fourteen before anything is typed: the ten apps, and four things to try)
-  check('AX-11 the field is a combobox with a listbox of options', ax.role === 'combobox' && ax.expanded === 'true' && ax.auto === 'list' && ax.list === 'listbox' && ax.options === 14 && ax.allOptions && ax.tabbable === 0, JSON.stringify(ax))
+  // (twelve before anything is typed: the eight apps suggested, two rows of four as Dom asked on 30 Nov, and four things to try)
+  check('AX-11 the field is a combobox with a listbox of options', ax.role === 'combobox' && ax.expanded === 'true' && ax.auto === 'list' && ax.list === 'listbox' && ax.options === 12 && ax.allOptions && ax.tabbable === 0, JSON.stringify(ax))
   await type(t, 'drops')
   await t.page.keyboard.press('ArrowDown'); await t.page.keyboard.press('ArrowDown'); await t.sleep(150)
   ax = await t.page.evaluate(() => {

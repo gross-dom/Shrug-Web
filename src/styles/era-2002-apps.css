@@ -2103,3 +2103,18 @@
   border: 0;
   box-shadow: none;
 }
+
+/* (the group chats' pictures and the message a reply answers: squarer, as that year's chat drew a picture) */
+.os[data-era='2002'] .wf[data-app='messages'] .chat-shots__set {
+  border-radius: 6px;
+}
+
+.os[data-era='2002'] .wf[data-app='messages'] .chat-re__said {
+  border-radius: 9px;
+  font-family: Helvetica, Arial, sans-serif;
+  font-size: 11px;
+}
+
+.os[data-era='2002'] .wf[data-app='messages'] :is(.chat-re__who, .chat-part) {
+  font-family: var(--era-font);
+}

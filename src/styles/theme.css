@@ -169,6 +169,19 @@
   --ss-them-text: #fff;
 }
 
+/* (the group chats' small print, the message a reply answers and a link in a grey bubble, on the dark ground) */
+.os[data-theme='dark'] .app.chat :is(.chat-re__said, .chat-re__who, .chat-part.ss-stamp) {
+  color: #a1a1a6;
+}
+
+.os[data-theme='dark'] .app.chat .chat-re__said {
+  border-color: rgba(235, 235, 245, 0.26);
+}
+
+.os[data-theme='dark'] .app.chat .ss-bubble-row[data-from='them'] .chat-link {
+  color: #7cc0ff;
+}
+
 .os[data-theme='dark'] .app.chat > .ss-window__main,
 .os[data-theme='dark'] .app.chat > .ss-window__main > .ss-window__bar {
   background: #1e1e1e;

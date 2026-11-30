@@ -282,6 +282,35 @@
   margin: 8px 0 2px 49px;
 }
 
+/* The group chats: their small print at the size the phone sets it, and the line down a reply's side
+   in line with the faces */
+.msg-convo .chat-part.ss-stamp {
+  margin: 28px 0 4px;
+  color: var(--label-2);
+}
+
+.msg-convo .chat-note + .chat-part.ss-stamp {
+  margin-top: 0;
+}
+
+.msg-convo .chat-re__who {
+  font-size: 11px;
+  line-height: 14px;
+}
+
+.msg-convo .chat-re__said {
+  font-size: 14px;
+  line-height: 18px;
+}
+
+.msg-convo .chat-re__body {
+  max-width: 74%;
+}
+
+.msg-convo .chat-shots__set {
+  max-width: 76%;
+}
+
 .msg-convo .chat__thread .ss-receipt {
   color: var(--label-2);
   font-weight: 500;

@@ -35,7 +35,7 @@ const { chromium } = require('playwright')
   const opened = await page.evaluate(() => [...document.querySelectorAll('.wf')].map((w) => w.dataset.app).sort().join())
   ok('an address that names three windows opens them with the conversation, and nothing else', opened === 'finder,messages,notes,terminal', opened)
   const list = await page.evaluate(() => ({ rows: document.querySelectorAll('.conv').length, first: document.querySelector('.conv .ss-row__title')?.textContent, replies: document.querySelectorAll('.chat__thread [data-person]').length }))
-  ok('the left panel has Testimonials and the three easter-egg conversations, before anyone has replied', list.rows === 4 && list.first === 'Testimonials' && list.replies === 0, JSON.stringify(list))
+  ok('the left panel has Testimonials and the three group chats beside it, before anyone has replied', list.rows === 4 && list.first === 'Testimonials' && list.replies === 0, JSON.stringify(list))
   // The shrug is drawn in one place on the desktop: the corner of the menu bar. It is the emoticon there, not the logo
   const mark = await page.evaluate(() => { const el = document.querySelector('[data-menu-mark]'); const shrug = '¯\\_(ツ)_/¯'; const rest = document.body.innerText.split(shrug).length - 1; return { text: el?.textContent.trim(), drawn: !!el?.querySelector('svg'), times: rest } })
   ok('the corner of the menu bar is the shrug emoticon, and that is the only place it is', mark.text === '¯\\_(ツ)_/¯' && !mark.drawn && mark.times === 1, JSON.stringify(mark))
@@ -90,7 +90,7 @@ const { chromium } = require('playwright')
   // the list: keyboard moves between conversations
   await page.focus('.conv-list'); await page.keyboard.press('ArrowDown'); await page.waitForTimeout(500)
   const open1 = await page.evaluate(() => ({ selected: document.querySelector('.conv[data-selected]')?.getAttribute('data-conversation'), name: document.querySelector('.chat-id__name span')?.textContent, bubbles: document.querySelectorAll('.chat__thread .ss-bubble').length }))
-  ok('arrow keys open the next conversation', open1.selected === 'founder' && open1.name === 'Akash Nigam' && open1.bubbles === 3, JSON.stringify(open1))
+  ok('arrow keys open the next conversation', open1.selected === 'drops' && open1.name === 'Drops' && open1.bubbles >= 60, JSON.stringify(open1))
   // away from the group, its replies are new: the row is marked and the Dock counts them
   await page.waitForTimeout(3600)
   const away = await page.evaluate(() => ({ unread: !!document.querySelector('.conv[data-conversation="group"][data-unread]'), badge: document.querySelector('.dock__badge')?.textContent ?? null }))

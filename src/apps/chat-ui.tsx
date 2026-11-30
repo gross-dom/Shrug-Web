@@ -1,9 +1,9 @@
 import { memo, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type MouseEvent, type MutableRefObject, type ReactElement, type ReactNode } from 'react'
-import { ArrowDown, ArrowUp, ChevronLeft, ChevronsDown, FileText, Pause, Plus, UserRound, X } from 'lucide-react'
-import { EGGS, eggOf, lastWords, type Egg, type EggLink } from '../data/eggs'
+import { ArrowDown, ArrowUp, ChevronLeft, ChevronsDown, FileText, Pause, Play, Plus, X } from 'lucide-react'
 import { COMPANY_OF } from '../data/founders'
 import { PEOPLE, RELATION_LABEL } from '../data/people'
 import { COMPANIES } from '../data/portfolio'
+import { facesOf, lastWords, roomOf, ROOMS, senderOf, wordsOf, type Answered, type Line, type Member, type Room, type Run, type Shot } from '../data/rooms'
 import { SITE } from '../data/site'
 import { Badge } from '../kit/controls/Badge'
 import { Toggle } from '../kit/controls/Toggle'
@@ -12,12 +12,9 @@ import { Avatar } from '../kit/parts/Avatar'
 import { Row } from '../kit/parts/Row'
 import { prefersReducedMotion } from '../os/dom'
 import { firstControl, focusFirst, useReturnFocus } from '../os/focus'
-import { launchApp, showCompany } from '../os/launch'
-import { openOnePager } from '../os/papers'
+import { showCompany } from '../os/launch'
 import { atPerson, linkTo } from '../os/place'
 import { useStore } from '../os/store'
-import { wm } from '../os/wm'
-import { onPhone } from '../phone/system'
 import { attach, attached, attachedTo, chat, detach, finishChat, MOST_FILES, replayChat, resumeChat, sendMessage, setUnsent, toggleChat, TOTAL, unsent, type Chat, type ChatFile, type ChatItem, type Written } from './chat'
 import { folded } from './fold'
 import { clearJump, inbox, openConversation, setInboxQuery, showInGroup, type Conversation } from './state'
@@ -57,39 +54,41 @@ const BUDDY = '/icons/2002/aim-buddy.png'
 /** The group's own photo: Shrug's mark. */
 export const GroupAvatar = ({ size = 28 }: { size?: number }) => <ShrugAvatar size={size} />
 
-/** The other side of one of the other conversations: a monogram where there is
- * a name, and where there is only a number the plain face Messages gives a
- * sender it doesn't know. */
-export function EggAvatar({ egg, size = 28 }: { egg: Egg; size?: number }) {
+/** Someone in one of the group chats: their picture, or the monogram Messages gives a contact with none
+ * (in 2002, the picture a buddy with none had). Shrug's own messages are Shrug's mark. */
+export function MemberAvatar({ member, size = 28 }: { member: Member | null; size?: number }) {
   const then = useThen()
-  if (then) return <Avatar name={egg.name} tone="ios" size={size} src={BUDDY} data-buddy="" aria-hidden />
-  if (/[a-z]/i.test(egg.name)) return <Avatar name={egg.name} tone="ios" size={size} aria-hidden />
+  if (!member) return <ShrugAvatar size={size} />
+  return <Avatar name={member.name} tone="ios" size={size} src={member.picture ?? (then ? BUDDY : undefined)} data-buddy={!member.picture && then ? '' : undefined} aria-hidden />
+}
+
+/** A group chat's own picture: the faces of the first few people in it, gathered in a circle as Messages
+ * gathers a group's. (2002's chat had no such thing: there it is the buddy picture.) */
+export function RoomAvatar({ room, size = 28 }: { room: Room; size?: number }) {
+  const then = useThen()
+  const faces = facesOf(room)
+  if (then || faces.length < 2) return <Avatar name={room.name} tone="ios" size={size} src={then ? BUDDY : undefined} data-buddy={then ? '' : undefined} aria-hidden />
   return (
-    <span className="chat-face" style={{ width: size, height: size }} aria-hidden>
-      <Avatar tone="ios" size={size} />
-      <UserRound className="chat-face__glyph" size={Math.round(size * 0.58)} strokeWidth={0} fill="currentColor" aria-hidden />
+    <span className="chat-faces" data-faces={faces.length} style={{ width: size, height: size }} aria-hidden>
+      {faces.map((face) => (
+        <img key={face.name} src={face.picture} alt="" draggable={false} />
+      ))}
     </span>
   )
 }
 
 export function ConversationAvatar({ conversation, size }: { conversation: Conversation; size?: number }) {
-  const egg = conversation === 'group' ? null : eggOf(conversation)
-  return egg ? <EggAvatar egg={egg} size={size} /> : <GroupAvatar size={size} />
+  const room = conversation === 'group' ? null : roomOf(conversation)
+  return room ? <RoomAvatar room={room} size={size} /> : <GroupAvatar size={size} />
 }
 
-export const conversationName = (conversation: Conversation) => (conversation === 'group' ? GROUP_NAME : (eggOf(conversation)?.name ?? GROUP_NAME))
+export const conversationName = (conversation: Conversation) => (conversation === 'group' ? GROUP_NAME : (roomOf(conversation)?.name ?? GROUP_NAME))
 
-/** When one of the other conversations last heard something: so long before this visit began, so it stays put while the visit lasts.
- * One heard from at night was heard from the last time it was that hour: earlier today, or, on a visit
- * that is itself in the small hours and has not reached it, a few minutes ago. */
-export const eggAt = (egg: Egg, startedAt: number) => {
-  if (!egg.night) return startedAt - egg.ago * 60_000
-  const then = new Date(startedAt).setHours(egg.night.hour, egg.night.minute, 0, 0)
-  return then <= startedAt ? then : startedAt - 9 * 60_000
-}
+/** When one of the group chats last heard something: so long before this visit began, so it stays put while the visit lasts. */
+export const roomAt = (room: Room, startedAt: number) => startedAt - room.ago * 60_000
 
-/** The others, the one heard from most lately first. */
-const EGGS_BY_AGE = [...EGGS].sort((a, b) => a.ago - b.ago)
+/** The group chats, the one heard from most lately first. */
+const ROOMS_BY_AGE = [...ROOMS].sort((a, b) => a.ago - b.ago)
 
 // ---- What people said ----
 
@@ -177,13 +176,6 @@ function FileSent({ file }: { file: ChatFile }) {
   )
 }
 
-/** Under the last message of a conversation that was over long ago: it has been Delivered all along. */
-const delivered = (
-  <Receipt key="receipt" show>
-    Delivered
-  </Receipt>
-)
-
 /** Under a message sent while the conversation is watched, Shrug's own or the visitor's: it says Delivered a
  * moment after the bubble has landed, as Messages does, and not while its words are still on their way up
  * from the field (the wait is the stylesheet's: `.chat-sent`). */
@@ -231,45 +223,157 @@ function groupNodes(items: ChatItem[], asked: boolean, startedAt: number, source
   return nodes
 }
 
-/** What a bubble holds when it goes somewhere: a page in a new tab, or one of the site's own apps. */
-function Linked({ link }: { link: EggLink }) {
-  const compact = useStore(wm, (s) => s.compact)
-  // A page that is a window on the desktop (VIP, which is the store there; the one-pager, which is a file in
-  // Preview) opens as that window; and on the phone as the app, where the phone has it as one (the stores)
-  if ('href' in link && link.desk && (!compact || onPhone(link.desk))) {
-    const app = link.desk
-    return (
-      <button type="button" className="chat-link" onClick={() => (app === 'preview' ? openOnePager() : launchApp(app))}>
-        {link.label}
-      </button>
-    )
-  }
-  return 'href' in link ? (
-    <a className="chat-link" href={link.href} target="_blank" rel="noreferrer">
-      {link.label}
-      <span className="sr-only">, opens in a new tab</span>
-    </a>
-  ) : (
-    <button type="button" className="chat-link" onClick={() => launchApp(link.app)}>
-      {link.label}
+/** What a message in a group chat says: its words, with a name that is called out in bold, as Messages sets
+ * one, and anything that leads to a page as a link to it. */
+function Said({ runs }: { runs: Run[] }) {
+  return (
+    <>
+      {runs.map((run, n) =>
+        run.to ? (
+          <a key={n} className="chat-link" href={run.to} target="_blank" rel="noreferrer">
+            {run.t}
+            <span className="sr-only">, opens in a new tab</span>
+          </a>
+        ) : run.m ? (
+          <b key={n} className="chat-at">
+            {run.t}
+          </b>
+        ) : (
+          run.t
+        ),
+      )}
+    </>
+  )
+}
+
+const lengthOf = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
+
+/** A video in a message: its still, with the way to play it, and then the video in its place. The file is
+ * its publisher's own (X's), which gives it only to a page that does not say where it is asking from: so it
+ * is played in a frame of its own that says nothing of the kind, as the ModRetro window plays its videos. */
+function ShotVideo({ shot, by }: { shot: Shot; by: string }) {
+  const [playing, setPlaying] = useState(false)
+  const frame = useMemo(() => {
+    const safe = (text: string) => text.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')
+    return `<!doctype html><meta name="referrer" content="no-referrer"><style>html,body{margin:0;height:100%;background:#000;overflow:hidden}video{display:block;width:100%;height:100%;object-fit:contain;outline:none}</style><video src="${safe(shot.video ?? '')}" poster="${safe(shot.src)}" controls autoplay playsinline${shot.loops ? ' loop muted' : ''}></video>`
+  }, [shot])
+  if (playing) return <iframe className="chat-shot chat-shot--frame" style={{ aspectRatio: `${shot.w} / ${shot.h}` }} title={`Video from ${by}`} srcDoc={frame} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen />
+  return (
+    <button type="button" className="chat-shot chat-shot--video" style={{ aspectRatio: `${shot.w} / ${shot.h}` }} aria-label={`Play the video from ${by}${shot.seconds ? `, ${lengthOf(shot.seconds)}` : ''}`} onClick={() => setPlaying(true)}>
+      <img src={shot.src} alt="" width={shot.w} height={shot.h} loading="lazy" decoding="async" draggable={false} />
+      <span className="chat-shot__play" aria-hidden>
+        <Play size={20} fill="currentColor" strokeWidth={0} />
+      </span>
+      {!!shot.seconds && (
+        <span className="chat-shot__length" aria-hidden>
+          {lengthOf(shot.seconds)}
+        </span>
+      )}
     </button>
   )
 }
 
-/** One of the other conversations: what was said in it, all there from the
- * start, and after that whatever the visitor has typed into it. */
-function eggNodes(egg: Egg, at: number, direct: Written[], source: string) {
-  const nodes: ReactElement[] = [stamp(at)]
-  const theirs = said(egg.name)
-  egg.messages.forEach((message, n) =>
-    nodes.push(
-      <Bubble key={`said-${n}`} from={message.from} {...(message.from === 'me' ? SHRUGS : theirs)}>
-        {'link' in message ? <Linked link={message.link} /> : message.text}
-      </Bubble>,
-    ),
+/** The photographs and videos in a message: one as itself, several side by side. */
+function Shots({ shots, by }: { shots: Shot[]; by: string }) {
+  return (
+    <span className="chat-shots__set" data-count={shots.length}>
+      {shots.map((shot) =>
+        shot.video ? (
+          <ShotVideo key={shot.src} shot={shot} by={by} />
+        ) : (
+          <img key={shot.src} className="chat-shot" style={shots.length === 1 ? { aspectRatio: `${shot.w} / ${shot.h}` } : undefined} src={shot.src} alt={shot.alt ?? `Photo from ${by}`} width={shot.w} height={shot.h} loading="lazy" decoding="async" draggable={false} />
+        ),
+      )}
+    </span>
   )
-  // Under the last message sent from here: where Messages keeps "Delivered"
-  if (!direct.length && egg.messages[egg.messages.length - 1]?.from === 'me') nodes.push(delivered)
+}
+
+/** The message a line answers: who said it, its words and the first of its pictures. */
+function answered(room: Room, re: Answered): { by: number; text: string; shot?: string } {
+  if (!('line' in re)) return re
+  const line = room.lines[re.line]!
+  return { by: line.by, text: wordsOf(line), shot: line.shots?.[0]?.src }
+}
+
+/** Whether two lines answer the same message. */
+const sameAnswer = (a: Answered | undefined, b: Answered | undefined) => !!a && !!b && ('line' in a ? 'line' in b && a.line === b.line : !('line' in b) && a.by === b.by && a.text === b.text)
+
+/** One of the group chats: everything said in it, all there from the start, and after that whatever the
+ * visitor has typed into it. A message is its sender's name (and what it is about), over their pictures and
+ * their words, with their face beside the last of them. One that answers another has that other over it,
+ * faint and small, and a line down the side from it, as Messages shows a reply; an answer that comes
+ * straight after what it answers, or after another answer to the same thing, has only the line. */
+function roomNodes(room: Room, direct: Written[], source: string) {
+  const nodes: ReactElement[] = [
+    <Stamp key="named" className="chat-note">
+      You named the conversation “{room.name}”.
+    </Stamp>,
+  ]
+  room.lines.forEach((line: Line, n) => {
+    const before = n > 0 ? room.lines[n - 1]! : null
+    const mine = line.by < 0
+    const member = mine ? null : room.people[line.by]!
+    const name = senderOf(room, line.by)
+    const label = said(line.about ? `${name}, about ${line.about}` : name)
+    if (line.part)
+      nodes.push(
+        <Stamp key={`part-${n}`} className="chat-part">
+          <b>{line.part}</b>
+          {line.when && (
+            <>
+              <br />
+              {line.when}
+            </>
+          )}
+        </Stamp>,
+      )
+    // The message it answers is shown over it, unless that is what was said just before, or what the message before answered too
+    const threaded = !!line.re && !line.part && !!before && (('line' in line.re && line.re.line === n - 1) || sameAnswer(before.re, line.re))
+    if (line.re && !threaded) {
+      const first = answered(room, line.re)
+      nodes.push(
+        <div key={`re-${n}`} className="chat-re">
+          <span className="chat-re__face" aria-hidden>
+            <MemberAvatar member={first.by < 0 ? null : room.people[first.by]!} size={20} />
+          </span>
+          <span className="chat-re__body">
+            <span className="chat-re__who">{senderOf(room, first.by)}</span>
+            <span className="chat-re__said">
+              {first.shot && <img src={first.shot} alt="" loading="lazy" decoding="async" draggable={false} />}
+              <span className="chat-re__text">{first.text}</span>
+            </span>
+          </span>
+        </div>,
+      )
+    }
+    // Who is speaking is said over the first of their messages, and again when what they speak about changes
+    if (!mine && (!before || before.by !== line.by || before.about !== line.about || !!line.part || !!line.re))
+      nodes.push(
+        <div key={`who-${n}`} className="chat-who" aria-hidden>
+          {name}
+          {line.about ? ` · About ${line.about}` : ''}
+        </div>,
+      )
+    const from = mine ? 'me' : 'them'
+    const face = <MemberAvatar member={member} />
+    if (line.shots?.length)
+      nodes.push(
+        <div key={`shots-${n}`} className="ss-bubble-row chat-shots" data-from={from} data-avatar={mine ? undefined : ''} data-re={line.re ? (line.text ? 'through' : '') : undefined} data-line={line.text ? undefined : n} {...label}>
+          {!mine && (
+            <span className="ss-bubble__avatar" aria-hidden>
+              {line.text ? <span className="chat-shots__gap" /> : face}
+            </span>
+          )}
+          <Shots shots={line.shots} by={name} />
+        </div>,
+      )
+    if (line.text)
+      nodes.push(
+        <Bubble key={`said-${n}`} from={from} tail avatar={mine ? undefined : face} data-line={n} data-re={line.re ? (line.shots?.length ? 'on' : '') : undefined} {...label}>
+          <Said runs={line.text} />
+        </Bubble>,
+      )
+  })
   direct.forEach((message, n) => {
     nodes.push(
       <Bubble key={message.key} from="me" {...(message.file ? FILED : { source })} {...YOURS}>
@@ -667,21 +771,21 @@ function useAnnounced(group: boolean, replied: number, mine: number) {
 
 /** A conversation's messages: the group as it plays out, or one of the others. */
 export function Transcript({ conversation, source, active = true, shut = false }: { conversation: Conversation; source: string; active?: boolean; shut?: boolean }) {
-  const egg = conversation === 'group' ? null : eggOf(conversation)
+  const room = conversation === 'group' ? null : roomOf(conversation)
   const items = useStore(chat, (s) => s.items)
   const asked = useStore(chat, (s) => s.asked)
   const startedAt = useStore(chat, (s) => s.startedAt)
   const replied = useStore(chat, (s) => s.replied)
   const whole = useStore(chat, (s) => s.whole)
-  const direct = useStore(chat, (s) => (egg ? (s.direct[egg.id] ?? NO_MESSAGES) : NO_MESSAGES))
-  const paused = useStore(chat, (s) => !egg && s.paused)
-  const jump = useStore(inbox, (s) => (egg ? null : s.jump))
-  const nodes = useMemo(() => (egg ? eggNodes(egg, eggAt(egg, startedAt), direct, source) : groupNodes(items, asked, startedAt, source)), [egg, items, asked, startedAt, direct, source])
+  const direct = useStore(chat, (s) => (room ? (s.direct[room.id] ?? NO_MESSAGES) : NO_MESSAGES))
+  const paused = useStore(chat, (s) => !room && s.paused)
+  const jump = useStore(inbox, (s) => (room ? null : s.jump))
+  const nodes = useMemo(() => (room ? roomNodes(room, direct, source) : groupNodes(items, asked, startedAt, source)), [room, items, asked, startedAt, direct, source])
   /** How many of the visitor's own messages are in it. */
-  const mine = useMemo(() => (egg ? direct.length : items.reduce((n, item) => n + (item.kind === 'me' && item.by === 'visitor' ? 1 : 0), 0)), [egg, items, direct])
-  const status = useAnnounced(!egg, replied, mine)
+  const mine = useMemo(() => (room ? direct.length : items.reduce((n, item) => n + (item.kind === 'me' && item.by === 'visitor' ? 1 : 0), 0)), [room, items, direct])
+  const status = useAnnounced(!room, replied, mine)
   // Until the question has been asked there is nothing to hurry along
-  const rest = egg || !asked ? 0 : TOTAL - replied
+  const rest = room || !asked ? 0 : TOTAL - replied
   // Asked to show the reply of someone who has not replied yet (they were found by a search, which finds
   // everyone in the group): everyone replies at once, and then theirs is there to go to. It is done here,
   // where the conversation is drawn, so that it holds whichever list they were picked from
@@ -697,11 +801,12 @@ export function Transcript({ conversation, source, active = true, shut = false }
       onJumped={clearJump}
       active={active}
       mine={mine}
-      fromTop={!egg && whole}
+      // (a group chat is all there from the start, to be read from its top)
+      fromTop={room ? true : whole}
       rest={rest}
-      onAll={egg ? undefined : finishChat}
+      onAll={room ? undefined : finishChat}
       paused={paused}
-      onResume={egg ? undefined : resumeChat}
+      onResume={room ? undefined : resumeChat}
       shut={shut}
       status={status}
     />
@@ -836,11 +941,14 @@ const lastSaid = (s: Chat) => {
 /** Everyone in the group, as a search reads them. */
 const SOUGHT = PEOPLE.map((person) => ({ name: folded(person.name), role: folded(person.role), quote: folded(person.quote ?? '') }))
 
+/** Each group chat, as a search reads it: everyone in it and everything said in it. */
+const ROOM_SOUGHT = new Map(ROOMS.map((room) => [room.id, folded([...room.people.map((one) => one.name), ...room.lines.map((line) => `${wordsOf(line)} ${line.about ?? ''} ${line.part ?? ''}`)].join(' '))]))
+
 /** Where what someone said would be, for someone found who has not said it yet. One element, made once:
  * a row is drawn again only when what it shows has changed. */
 const NOT_YET = <span className="conv-yet">Hasn’t replied yet</span>
 
-/** The rows of the list of conversations: the group, then the others, the
+/** The rows of the list of conversations: the group, then the group chats beside it, the
  * one last heard from, or written to, first. While something is being looked
  * for (`inbox.query`), the conversations it is in, and then the people in the
  * group it finds. A person's reply is in the group and nowhere else, so that
@@ -863,16 +971,17 @@ export function useConversationRows(): ListRow[] {
     const out: ListRow[] = []
     // New in the group: replies that have come in since it was last on screen
     if (!q || has(GROUP_NAME)) out.push({ key: 'group', conversation: 'group', name: GROUP_NAME, preview: last || ' ', when: clock(replied ? repliedAt[replied - 1]! : startedAt), unread: replied > groupSeen })
-    // The others are old conversations, read long ago, until the visitor writes in one: then its row says
+    // The group chats beside it were read long ago, until the visitor writes in one: then its row says
     // what they wrote and when, and it is the one last used, at the head of the others
-    const others = EGGS_BY_AGE.map((egg) => {
-      const written = direct[egg.id] ?? NO_MESSAGES
+    const others = ROOMS_BY_AGE.map((room) => {
+      const written = direct[room.id] ?? NO_MESSAGES
       const mine = written[written.length - 1]
-      return { egg, written, said: mine ? mine.text : lastWords(egg), at: mine ? mine.at || startedAt : eggAt(egg, startedAt) }
+      return { room, written, said: mine ? mine.text : lastWords(room), at: mine ? mine.at || startedAt : roomAt(room, startedAt) }
     }).sort((a, b) => b.at - a.at)
-    for (const { egg, written, said, at } of others) {
-      if (q && !has(egg.name) && !egg.messages.some((m) => has('link' in m ? m.link.label : m.text)) && !written.some((m) => has(m.text))) continue
-      out.push({ key: egg.id, conversation: egg.id, name: egg.name, preview: said, when: rowTime(at), unread: false })
+    for (const { room, written, said, at } of others) {
+      // (found by its name, by anyone in it, or by anything said in it)
+      if (q && !has(room.name) && !ROOM_SOUGHT.get(room.id)!.includes(q) && !written.some((m) => has(m.text))) continue
+      out.push({ key: room.id, conversation: room.id, name: room.name, preview: said, when: rowTime(at), unread: false })
     }
     if (q)
       PEOPLE.forEach((person, i) => {

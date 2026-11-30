@@ -1,4 +1,4 @@
-import { EGGS } from '../data/eggs'
+import { ROOMS } from '../data/rooms'
 import { FAQS } from '../data/faqs'
 import { PEOPLE } from '../data/people'
 import { COMPANIES } from '../data/portfolio'
@@ -42,8 +42,8 @@ export const questionAt = (at: string | null) => {
   return index >= 0 && index < FAQS.length ? index : null
 }
 
-/** One of the conversations beside the group, by its id. */
-export const conversationAt = (at: string | null) => (at && EGGS.some((egg) => egg.id === at.toLowerCase()) ? at.toLowerCase() : null)
+/** One of the group chats beside Testimonials, by its id. */
+export const conversationAt = (at: string | null) => (at && ROOMS.some((room) => room.id === at.toLowerCase()) ? at.toLowerCase() : null)
 
 /** Someone in the group, by their name as an address writes it (`tony-hawk`): their place in it. A link
  * that names one opens the conversation at what they said. It is a way in and not somewhere the address

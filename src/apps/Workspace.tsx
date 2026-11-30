@@ -1,6 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { ChevronLeft, Play, Rotate3d, X } from 'lucide-react'
-import { fmtCents, priceCents } from '../../store/shared/rules'
 import { catalogOf, galleryOf, type Slide } from '../../store/src/pictures'
 import { W_S } from '../data/lettering'
 import { ALL_PAINTS, inkOn, MORE, PAINTS, PAPER, shadedOn, type Making, type Paint } from '../data/workspace'
@@ -27,11 +26,11 @@ import { EraShop } from './EraShop'
 // from edge to edge (the window's bar is laid over it), the color's name set huge behind the chair, the
 // chair itself on a turntable with photographs of it beside (one picked fills the window, under a shade the
 // controls can still be read on), the colors in a small glass tray of dots with who owns one under them,
-// and the price and one button. The tray is as wide as the window leaves it: it has the eight, then any of
+// and one button. The tray is as wide as the window leaves it: it has the eight, then any of
 // the sixteen more that has been picked (each is added to it, and stays for the visit: loaded again, the site
 // has the eight), and at its end the dot that lets
 // the sixteen down. In a narrower window it holds fewer dots, and those it has no room for are in the grid
-// with the sixteen. The price is said to someone logged in. Buy opens the store's own page for
+// with the sixteen. No price is said here (Dom, 30 Nov: "Price shows on the second screen"): Buy opens the store's own page for
 // that chair inside this window (storefront.tsx), dark, as ArtStore's is (Dom, 27 Nov): the same checkout as
 // everywhere, in dollars, with their points to bring it down and their address already on file.
 //
@@ -183,8 +182,9 @@ function WorkspaceToday() {
   // ---- A chair in one of the colors: what the store says of it, and the way to its page
 
   const product = chosen ? (shelf?.products.find((p) => p.id === chosen.paint.product) ?? null) : null
-  /** Its price, as it is said: only to someone logged in, and never one the store has not given. */
-  const price = product && !product.priceHidden && product.points ? `From ${fmtCents(priceCents(product))}` : null
+  /** Whether it can be bought by whoever is here: someone logged in, and a chair the store has a price for. The
+   * price itself is not said on this screen (Dom, 30 Nov): it is on the next, where the chair is bought. */
+  const priced = !!(product && !product.priceHidden && product.points)
   // Its gallery, a slide at a time beside the 3D chair. A slide is a landscape photograph, which fills the
   // window; two upright ones, which share it side by side; or one upright one, whole, inside it (which is
   // which is Shrug's to say: galleryOf in store/src/pictures.ts)
@@ -423,13 +423,10 @@ function WorkspaceToday() {
                 <button type="button" className="fl-btn" aria-disabled="true">
                   One moment…
                 </button>
-              ) : price ? (
-                <>
-                  <b className="num">{price}</b>
-                  <button type="button" className="fl-btn" onClick={buy}>
-                    {chosen.paint.stock === 'now' ? 'Buy' : 'Order'}
-                  </button>
-                </>
+              ) : priced ? (
+                <button type="button" className="fl-btn" onClick={buy}>
+                  {chosen.paint.stock === 'now' ? 'Buy' : 'Order'}
+                </button>
               ) : member && shelf.down ? (
                 // Logged in, and the store did not answer: it is asked again
                 <button type="button" className="fl-btn" onClick={() => void loadShop()}>

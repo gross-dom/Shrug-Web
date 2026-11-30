@@ -1,0 +1,2715 @@
+{
+ "people": [
+  {
+   "name": "VC Starter Kit",
+   "picture": "/rooms/drops/a-vcstarterkit.jpg"
+  },
+  {
+   "name": "Garry Tan",
+   "picture": "/rooms/drops/a-garrytan.jpg"
+  },
+  {
+   "name": "Sarah Tavel",
+   "picture": "/rooms/drops/a-sarahtavel.jpg"
+  },
+  {
+   "name": "Erik Berlin",
+   "picture": "/rooms/drops/a-sferik.jpg"
+  },
+  {
+   "name": "Micah Baldwin",
+   "picture": "/rooms/drops/a-micah.jpg"
+  },
+  {
+   "name": "Masha Bucher",
+   "picture": "/rooms/drops/a-mashadrokova.jpg"
+  },
+  {
+   "name": "Naj",
+   "picture": "/rooms/drops/a-najjmahal.jpg"
+  },
+  {
+   "name": "Gaurav Jain",
+   "picture": "/rooms/drops/a-gjain.jpg"
+  },
+  {
+   "name": "Ammaar Reshi",
+   "picture": "/rooms/drops/a-ammaar.jpg"
+  },
+  {
+   "name": "Galileo Russell",
+   "picture": "/rooms/drops/a-gfilche.jpg"
+  },
+  {
+   "name": "Alexis Ohanian",
+   "picture": "/rooms/drops/a-alexisohanian.jpg"
+  },
+  {
+   "name": "Packy McCormick",
+   "picture": "/rooms/drops/a-packym.jpg"
+  },
+  {
+   "name": "Ryan Hoover",
+   "picture": "/rooms/drops/a-rrhoover.jpg"
+  },
+  {
+   "name": "Lenny Rachitsky",
+   "picture": "/rooms/drops/a-lennysan.jpg"
+  },
+  {
+   "name": "Sara Mauskopf",
+   "picture": "/rooms/drops/a-sm.jpg"
+  },
+  {
+   "name": "Katie Jacobs Stanton",
+   "picture": "/rooms/drops/a-katies.jpg"
+  },
+  {
+   "name": "Zach Coelius",
+   "picture": "/rooms/drops/a-zachcoelius.jpg"
+  },
+  {
+   "name": "Cyan Banister",
+   "picture": "/rooms/drops/a-cyantist.jpg"
+  },
+  {
+   "name": "Kelvin Beachum",
+   "picture": "/rooms/drops/a-kelvinbeachumjr.jpg"
+  },
+  {
+   "name": "Jenny Lefcourt",
+   "picture": "/rooms/drops/a-jennylefcourt.jpg"
+  },
+  {
+   "name": "Ian Borthwick",
+   "picture": "/rooms/drops/a-ianrborthwick.jpg"
+  },
+  {
+   "name": "Siqi Chen",
+   "picture": "/rooms/drops/a-blader.jpg"
+  },
+  {
+   "name": "Camille Ricketts",
+   "picture": "/rooms/drops/a-camillericketts.jpg"
+  },
+  {
+   "name": "Nikita Bier",
+   "picture": "/rooms/drops/a-nikitabier.jpg"
+  },
+  {
+   "name": "Harry Stebbings",
+   "picture": "/rooms/drops/a-harrystebbings.jpg"
+  },
+  {
+   "name": "Mike Solana",
+   "picture": "/rooms/drops/a-micsolana.jpg"
+  },
+  {
+   "name": "Sriram Krishnan",
+   "picture": "/rooms/drops/a-sriramk.jpg"
+  },
+  {
+   "name": "Sheel Mohnot",
+   "picture": "/rooms/drops/a-pitdesi.jpg"
+  },
+  {
+   "name": "Ashley Mayer",
+   "picture": "/rooms/drops/a-ashleymayer.jpg"
+  },
+  {
+   "name": "Sam Lessin",
+   "picture": "/rooms/drops/a-lessin.jpg"
+  },
+  {
+   "name": "Matt Turck",
+   "picture": "/rooms/drops/a-mattturck.jpg"
+  },
+  {
+   "name": "Cassidy Williams",
+   "picture": "/rooms/drops/a-cassidoo.jpg"
+  },
+  {
+   "name": "Chris Fralic",
+   "picture": "/rooms/drops/a-chrisfralic.jpg"
+  },
+  {
+   "name": "Anil Dash"
+  },
+  {
+   "name": "Jay Graber",
+   "picture": "/rooms/drops/a-arcalinea.jpg"
+  },
+  {
+   "name": "Michelle Zatlyn",
+   "picture": "/rooms/drops/a-zatlyn.jpg"
+  },
+  {
+   "name": "Elizabeth Weil",
+   "picture": "/rooms/drops/a-elizabeth.jpg"
+  },
+  {
+   "name": "Josh Constine",
+   "picture": "/rooms/drops/a-joshconstine.jpg"
+  },
+  {
+   "name": "Joshua Schachter",
+   "picture": "/rooms/drops/a-joshu.jpg"
+  },
+  {
+   "name": "Mercedes Bent",
+   "picture": "/rooms/drops/a-mercebent.jpg"
+  },
+  {
+   "name": "Jack Randall",
+   "picture": "/rooms/drops/a-jackrandalll.jpg"
+  },
+  {
+   "name": "Mac Conwell",
+   "picture": "/rooms/drops/a-macconwell.jpg"
+  },
+  {
+   "name": "Adam Nash",
+   "picture": "/rooms/drops/a-adamnash.jpg"
+  },
+  {
+   "name": "Inbal Shenfeld",
+   "picture": "/rooms/drops/a-ishenfeld.jpg"
+  },
+  {
+   "name": "Scott Belsky",
+   "picture": "/rooms/drops/a-scottbelsky.jpg"
+  },
+  {
+   "name": "Ko Yada",
+   "picture": "/rooms/drops/a-kosakuyada.jpg"
+  },
+  {
+   "name": "Sara Dietschy",
+   "picture": "/rooms/drops/a-saradietschy.jpg"
+  },
+  {
+   "name": "Matthew Dellavedova",
+   "picture": "/rooms/drops/a-matthewdelly.jpg"
+  },
+  {
+   "name": "Matteo Franceschetti",
+   "picture": "/rooms/drops/a-m-franceschetti.jpg"
+  },
+  {
+   "name": "Magdalena Kala",
+   "picture": "/rooms/drops/a-magdalenakala.jpg"
+  },
+  {
+   "name": "Todd Goldberg",
+   "picture": "/rooms/drops/a-toddg777.jpg"
+  },
+  {
+   "name": "Morgan Brown",
+   "picture": "/rooms/drops/a-morganb.jpg"
+  },
+  {
+   "name": "Joshua Browder",
+   "picture": "/rooms/drops/a-jbrowder1.jpg"
+  },
+  {
+   "name": "Calendly",
+   "picture": "/rooms/drops/a-calendly.jpg"
+  },
+  {
+   "name": "Joe Sweeny",
+   "picture": "/rooms/drops/a-joeysweeny.jpg"
+  },
+  {
+   "name": "Li Jin",
+   "picture": "/rooms/drops/a-ljin18.jpg"
+  },
+  {
+   "name": "Sharath Kuruganty",
+   "picture": "/rooms/drops/a-5harath.jpg"
+  },
+  {
+   "name": "The Chainsmokers",
+   "picture": "/rooms/drops/a-thechainsmokers.jpg"
+  },
+  {
+   "name": "Farza",
+   "picture": "/rooms/drops/a-farzatv.jpg"
+  },
+  {
+   "name": "Casey Neistat",
+   "picture": "/rooms/a-154221292.jpg"
+  },
+  {
+   "name": "Trung Phan",
+   "picture": "/rooms/drops/a-trungtphan.jpg"
+  },
+  {
+   "name": "Vivek Sodera",
+   "picture": "/rooms/drops/a-vsodera.jpg"
+  },
+  {
+   "name": "Rahul Vohra",
+   "picture": "/rooms/drops/a-rahulvohra.jpg"
+  },
+  {
+   "name": "Nikhil Basu Trivedi",
+   "picture": "/rooms/drops/a-nbt.jpg"
+  },
+  {
+   "name": "Akash Nigam",
+   "picture": "/rooms/drops/a-akashrnigam.jpg"
+  },
+  {
+   "name": "Michael Martocci",
+   "picture": "/rooms/drops/a-michaelmartocci.jpg"
+  },
+  {
+   "name": "Maddie Hall",
+   "picture": "/rooms/drops/a-maddiehalla.jpg"
+  }
+ ],
+ "lines": [
+  {
+   "by": 0,
+   "text": [
+    {
+     "t": "The Demo Day Starter Kit:\n\n✅ Demo Day Unicorn Socks\n✅ ValueAdd Stickers\n✅ “Early Investor in ____” nametags\n✅ PrayingForExits & "
+    },
+    {
+     "t": "@ShrugCap",
+     "m": true
+    },
+    {
+     "t": " approved"
+    }
+   ],
+   "shots": [
+    {
+     "src": "/rooms/drops/demo-day-001-1.webp",
+     "w": 680,
+     "h": 530
+    }
+   ],
+   "from": "shrug.vc/drops, demo-day 001.png",
+   "part": "Demo Day Socks"
+  },
+  {
+   "by": 1,
+   "text": [
+    {
+     "t": "LOL THANKS "
+    },
+    {
+     "t": "@SHRUGCAP",
+     "m": true
+    }
+   ],
+   "shots": [
+    {
+     "src": "/rooms/drops/demo-day-003-1.webp",
+     "w": 680,
+     "h": 702
+    }
+   ],
+   "from": "shrug.vc/drops, demo-day 003.png"
+  },
+  {
+   "by": 2,
+   "text": [
+    {
+     "t": "Well played, "
+    },
+    {
+     "t": "@ShrugCap",
+     "m": true
+    },
+    {
+     "t": " "
+    },
+    {
+     "t": "@Nivo0o0",
+     "m": true
+    },
+    {
+     "t": ", well played."
+    }
+   ],
+   "shots": [
+    {
+     "src": "/rooms/drops/demo-day-004-1.webp",
+     "w": 680,
+     "h": 680
+    }
+   ],
+   "from": "shrug.vc/drops, demo-day 004.png"
+  },
+  {
+   "by": 3,
+   "text": [
+    {
+     "t": "Rocking my Demo Day socks and Atoms thanks to "
+    },
+    {
+     "t": "@ShrugCap",
+     "m": true
+    },
+    {
+     "t": " ¯\\_(ツ)_/¯"
+    }
+   ],
+   "shots": [
+    {
+     "src": "/rooms/drops/demo-day-002-1.webp",
+     "w": 680,
+     "h": 680
+    }
+   ],
+   "from": "shrug.vc/drops, demo-day 002.png"
+  },
+  {
+   "by": 4,
+   "text": [
+    {
+     "t": "I always knew there was something missing ¯\\_(ツ)_/¯ Thanks "
+    },
+    {
+     "t": "@Nivo0o0",
+     "m": true
+    },
+    {
+     "t": " "
+    },
+    {
+     "t": "@ShrugCap",
+     "m": true
+    },
+    {
+     "t": " my outfit is complete!"
+    }
+   ],
+   "from": "shrug.vc/drops, demo-day 018.png"
+  },
+  {
+   "by": 5,
+   "text": [
+    {
+     "t": "thanks "
+    },
+    {
+     "t": "@ShrugCap",
+     "m": true
+    },
+    {
+     "t": " for the socks matching my favorite dress. so intuitive of you!"
+    }
+   ],
+   "from": "shrug.vc/drops, demo-day 017.png"
+  },
+  {
+   "by": 6,
+   "text": [
+    {
+     "t": "It’s like Christmas, BUT BETTER\n\n"
+    },
+    {
+     "t": "@ShrugCap",
+     "m": true
+    },
+    {
+     "t": " "
+    },
+    {
+     "t": "@prayingforexits",
+     "m": true
+    }
+   ],
+   "from": "shrug.vc/drops, demo-day 016.png"
+  },
+  {
+   "by": 7,
+   "text": [
+    {
+     "t": "Ready for "
+    },
+    {
+     "t": "@ycombinator",
+     "m": true
+    },
+    {
+     "t": " demo day next wk thanks to "
+    },
+    {
+     "t": "@ShrugCap",
+     "m": true
+    },
+    {
+     "t": " and "
+    },
+    {
+     "t": "@prayingforexits",
+     "m": true
+    },
+    {
+     "t": " #demodaysocks 🚀🚀🚀"
+    }
+   ],
+   "shots": [
+    {
+     "src": "/rooms/drops/demo-day-010-1.webp",
+     "w": 680,
+     "h": 681
+    }
+   ],
+   "from": "shrug.vc/drops, demo-day 010.png"
+  },
+  {
+   "by": 8,
+   "text": [
+    {
+     "t": "I need to go through my mail more often—thank you "
+    },
+    {
+     "t": "@nickabouzeid",
+     "m": true
+    },
+    {
+     "t": " and "
+    },
+    {
+     "t": "@ShrugCap",
+     "m": true
+    },
+    {
+     "t": " for the fun surprise! 🙏"
+    }
+   ],
+   "from": "shrug.vc/drops, demo-day 005.png"
+  },
+  {
+   "by": 9,
+   "text": [
+    {
+     "t": "@Nivo0o0",
+     "m": true
+    },
+    {
+     "t": " "
+    },
+    {
+     "t": "@ShrugCap",
+     "m": true
+    },
+    {
+     "t": " am I wearing these right ? #sockfluencer #tevas 🧦"
+    }
+   ],
+   "shots": [
+    {
+     "src": "/rooms/drops/demo-day-007-1.webp",
+     "w": 680,
+     "h": 680
+    }
+   ],
+   "from": "shrug.vc/drops, demo-day 007.png"
+  },
+  {
+   "by": 10,
+   "text": [
+    {
+     "t": "Smart marketing moves per usual from "
+    },
+    {
+     "t": "@ShrugCap",
+     "m": true
+    },
+    {
+     "t": " + "
+    },
+    {
+     "t": "@PartyRound",
+     "m": true
+    },
+    {
+     "t": " 👏 had to grab a few of the "
+    },
+    {
+     "t": "@sevensevensix",
+     "m": true
+    },
+    {
+     "t": " NFTs"
+    }
+   ],
+   "shots": [
+    {
+     "src": "/rooms/drops/vc-puzzle-005-1.webp",
+     "w": 597,
+     "h": 597
+    }
+   ],
+   "from": "shrug.vc/drops, vc-puzzle 005.png",
+   "part": "VC Puzzle"
+  },
+  {
+   "by": 11,
+   "text": [
+    {
+     "t": "When the two greatest droppers in the game team up, you get great drops.\n\n"
+    },
+    {
+     "t": "@ShrugCap",
+     "m": true
+    },
+    {
+     "t": " x "
+    },
+    {
+     "t": "@PartyRound",
+     "m": true
+    },
+    {
+     "t": " 🔥"
+    }
+   ],
+   "from": "shrug.vc/drops, vc-puzzle 004.png"
+  },
+  {
+   "by": 12,
+   "text": [
+    {
+     "t": "Shrug’s merch game is next level"
+    }
+   ],
+   "shots": [
+    {
+     "src": "/rooms/drops/vc-puzzle-008-1.webp",
+     "w": 343,
+     "h": 388
+    }
+   ],
+   "from": "shrug.vc/drops, vc-puzzle 008.png"
+  },
+  {
+   "by": 13,
+   "text": [
+    {
+     "t": "Well played "
+    },
+    {
+     "t": "@ShrugCap",
+     "m": true
+    },
+    {
+     "t": " x "
+    },
+    {
+     "t": "@PartyRound",
+     "m": true
+    },
+    {
+     "t": " 👏👏👏\n\nAnd love seeing "
+    },
+    {
+     "t": "@WeAreAirAngels",
+     "m": true
+    },
+    {
+     "t": " among such great company 😍"
+    }
+   ],
+   "shots": [
+    {
+     "src": "/rooms/drops/vc-puzzle-011-1.webp",
+     "w": 343,
+     "h": 389
+    },
+    {
+     "src": "/rooms/drops/vc-puzzle-011-2.webp",
+     "w": 343,
+     "h": 389
+    }
+   ],
+   "from": "shrug.vc/drops, vc-puzzle 011.png"
+  },
+  {
+   "by": 14,
+   "text": [
+    {
+     "t": "Stayed up wayyyy past my bedtime finishing this 500 piece puzzle one of my investors sent me - minus the piece that my son ate."
+    }
+   ],
+   "shots": [
+    {
+     "src": "/rooms/drops/vc-puzzle-009-1.webp",
+     "w": 343,
+     "h": 388
+    },
+    {
+     "src": "/rooms/drops/vc-puzzle-009-2.webp",
+     "w": 343,
+     "h": 388
+    }
+   ],
+   "from": "shrug.vc/drops, vc-puzzle 009.png"
+  },
+  {
+   "by": 15,
+   "text": [
+    {
+     "t": "Insanely jealous of "
+    },
+    {
+     "t": "@ShrugCap",
+     "m": true
+    },
+    {
+     "t": "'s marketing prowess and love them so much as friends and co-investors! Thank you for including "
+    },
+    {
+     "t": "@MoxxieVentures",
+     "m": true
+    },
+    {
+     "t": " in the fun, "
+    },
+    {
+     "t": "@SarahOB24601",
+     "m": true
+    },
+    {
+     "t": " "
+    },
+    {
+     "t": "@Nivo0o0",
+     "m": true
+    },
+    {
+     "t": " "
+    },
+    {
+     "t": "@MLifschitz32",
+     "m": true
+    },
+    {
+     "t": "! 🥳🤷🏼‍♀️"
+    }
+   ],
+   "from": "shrug.vc/drops, vc-puzzle 021.png"
+  },
+  {
+   "by": 16,
+   "text": [
+    {
+     "t": "The gifting skills of "
+    },
+    {
+     "t": "@ShrugCap",
+     "m": true
+    },
+    {
+     "t": " and "
+    },
+    {
+     "t": "@Nivo0o0",
+     "m": true
+    },
+    {
+     "t": " are world class. Tiger should buy them."
+    }
+   ],
+   "from": "shrug.vc/drops, vc-puzzle 028.png"
+  },
+  {
+   "by": 17,
+   "text": [
+    {
+     "t": "Whoa! "
+    },
+    {
+     "t": "@absoluttig",
+     "m": true
+    },
+    {
+     "t": " just showed me this amazing puzzle he has in his office! Always blown away by "
+    },
+    {
+     "t": "@ShrugCap",
+     "m": true
+    },
+    {
+     "t": " and their marketing."
+    }
+   ],
+   "shots": [
+    {
+     "src": "/rooms/drops/vc-puzzle-006-1.webp",
+     "w": 680,
+     "h": 681
+    }
+   ],
+   "from": "shrug.vc/drops, vc-puzzle 006.png"
+  },
+  {
+   "by": 18,
+   "text": [
+    {
+     "t": "Marketing game 1 million!! This belongs in The Louvre! Lol Thank you "
+    },
+    {
+     "t": "@ShrugCap",
+     "m": true
+    },
+    {
+     "t": " and "
+    },
+    {
+     "t": "@PartyRound",
+     "m": true
+    }
+   ],
+   "from": "shrug.vc/drops, vc-puzzle 022.png"
+  },
+  {
+   "by": 19,
+   "text": [
+    {
+     "t": "I was impressed that "
+    },
+    {
+     "t": "@jacoby_mo",
+     "m": true
+    },
+    {
+     "t": " finished the "
+    },
+    {
+     "t": "@ShrugCap",
+     "m": true
+    },
+    {
+     "t": " puzzle so quickly. He was not impressed that his mom wasn’t worthy of being on the board! #hustlemoremom"
+    }
+   ],
+   "shots": [
+    {
+     "src": "/rooms/drops/vc-puzzle-016-1.webp",
+     "w": 680,
+     "h": 595
+    }
+   ],
+   "from": "shrug.vc/drops, vc-puzzle 016.png"
+  },
+  {
+   "by": 20,
+   "text": [
+    {
+     "t": "Going to gift this to my future child.\n\nIf he’s not demanding pro rata out of the womb... I’m sending him back."
+    }
+   ],
+   "from": "shrug.vc/drops, vc-puzzle 029.png"
+  },
+  {
+   "by": 21,
+   "text": [
+    {
+     "t": "I never cease to be amazed by "
+    },
+    {
+     "t": "@PartyRound",
+     "m": true
+    },
+    {
+     "t": " and "
+    },
+    {
+     "t": "@ShrugCap",
+     "m": true
+    }
+   ],
+   "from": "shrug.vc/drops, vc-puzzle 007.png"
+  },
+  {
+   "by": 22,
+   "text": [
+    {
+     "t": "Honestly, this "
+    },
+    {
+     "t": "@ShrugCap",
+     "m": true
+    },
+    {
+     "t": " calendar is the wittiest brand move I’ve seen all year - and I’m counting 2019."
+    }
+   ],
+   "from": "shrug.vc/drops, calendar-2020 007.png",
+   "part": "Shrug Calendar 2020"
+  },
+  {
+   "by": 23,
+   "text": [
+    {
+     "t": "I can retire now. "
+    },
+    {
+     "t": "@ShrugCap",
+     "m": true
+    }
+   ],
+   "shots": [
+    {
+     "src": "/rooms/drops/calendar-2020-002-1.webp",
+     "w": 680,
+     "h": 680
+    }
+   ],
+   "from": "shrug.vc/drops, calendar-2020 002.png"
+  },
+  {
+   "by": 24,
+   "text": [
+    {
+     "t": "I find it funny how people don’t appreciate the marketing genius of "
+    },
+    {
+     "t": "@Nivo0o0",
+     "m": true
+    },
+    {
+     "t": " "
+    },
+    {
+     "t": "@ShrugCap",
+     "m": true
+    },
+    {
+     "t": ".\n\nThe game of getting into great deals is to be constantly on other investors and founders minds.\n\n💥 you now own the real estate on my desk and the socks on my feet. #trueownership"
+    }
+   ],
+   "shots": [
+    {
+     "src": "/rooms/drops/calendar-2020-005-1.webp",
+     "w": 680,
+     "h": 510
+    }
+   ],
+   "from": "shrug.vc/drops, calendar-2020 005.png"
+  },
+  {
+   "by": 25,
+   "text": [
+    {
+     "t": "humbled and blessed 🙏🏻 "
+    },
+    {
+     "t": "@ShrugCap",
+     "m": true
+    }
+   ],
+   "shots": [
+    {
+     "src": "/rooms/drops/calendar-2020-010-1.webp",
+     "w": 360,
+     "h": 407
+    }
+   ],
+   "from": "shrug.vc/drops, calendar-2020 010.png"
+  },
+  {
+   "by": 26,
+   "text": [
+    {
+     "t": "I believe it is now the law that you tweet out the "
+    },
+    {
+     "t": "@ShrugCap",
+     "m": true
+    },
+    {
+     "t": " calendar on “your” day. 😏\n\nP.S the rule in that tweet still holds true."
+    }
+   ],
+   "shots": [
+    {
+     "src": "/rooms/drops/calendar-2020-034-1.webp",
+     "w": 680,
+     "h": 573
+    }
+   ],
+   "from": "shrug.vc/drops, calendar-2020 034.png"
+  },
+  {
+   "by": 27,
+   "text": [
+    {
+     "t": "The "
+    },
+    {
+     "t": "@ShrugCap",
+     "m": true
+    },
+    {
+     "t": " calendar is simply brilliant. One of the most important things in micro VC is staying top of mind, and "
+    },
+    {
+     "t": "@Nivo0o0",
+     "m": true
+    },
+    {
+     "t": " made a calendar that ppl actually want to keep on their desk. Bravo. What other clever gifts have you seen?"
+    }
+   ],
+   "from": "shrug.vc/drops, calendar-2020 009.png"
+  },
+  {
+   "by": 14,
+   "text": [
+    {
+     "t": "Happy January 13!\n\nYours truly,\nMiss January 13"
+    }
+   ],
+   "shots": [
+    {
+     "src": "/rooms/drops/calendar-2020-022-1.webp",
+     "w": 680,
+     "h": 680
+    }
+   ],
+   "from": "shrug.vc/drops, calendar-2020 022.png"
+  },
+  {
+   "by": 28,
+   "text": [
+    {
+     "t": "I need you all to know that I, too, am in the Shrug Capital calendar.\n\nPlease make a note to celebrate me this Friday."
+    }
+   ],
+   "shots": [
+    {
+     "src": "/rooms/drops/calendar-2020-036-1.webp",
+     "w": 624,
+     "h": 507
+    }
+   ],
+   "from": "shrug.vc/drops, calendar-2020 036.png"
+  },
+  {
+   "by": 29,
+   "text": [
+    {
+     "t": "At "
+    },
+    {
+     "t": "@slow",
+     "m": true
+    },
+    {
+     "t": " a few years ago we did an expensive branding exercise with fancy people and decided that one of the core values was 💩... then along comes "
+    },
+    {
+     "t": "@ShrugCap",
+     "m": true
+    },
+    {
+     "t": " and clearly our 💩s us with this holiday desktop calendar ridiculousness. Well played."
+    }
+   ],
+   "from": "shrug.vc/drops, calendar-2020 071.png"
+  },
+  {
+   "by": 30,
+   "text": [
+    {
+     "t": "Peak VC Twitter alert? Retweeting my own tweet from the "
+    },
+    {
+     "t": "@ShrugCap",
+     "m": true
+    },
+    {
+     "t": " calendar. Happy February 12 everyone. 🤨😂 cc: "
+    },
+    {
+     "t": "@VCBrags",
+     "m": true
+    }
+   ],
+   "shots": [
+    {
+     "src": "/rooms/drops/calendar-2020-003-1.webp",
+     "w": 680,
+     "h": 680
+    }
+   ],
+   "from": "shrug.vc/drops, calendar-2020 003.png"
+  },
+  {
+   "by": 31,
+   "text": [
+    {
+     "t": "Omg one of my tweets made it into the "
+    },
+    {
+     "t": "@ShrugCap",
+     "m": true
+    },
+    {
+     "t": " calendar!! 😍\nThanks for including me, fam!!"
+    }
+   ],
+   "from": "shrug.vc/drops, calendar-2020 006.png"
+  },
+  {
+   "by": 0,
+   "text": [
+    {
+     "t": "How can you tell if someone is featured on the "
+    },
+    {
+     "t": "@ShrugCalendar",
+     "m": true
+    },
+    {
+     "t": " today?\n\nDon't worry, they'll tweet about it."
+    }
+   ],
+   "shots": [
+    {
+     "src": "/rooms/drops/calendar-2020-001-1.webp",
+     "w": 680,
+     "h": 588
+    }
+   ],
+   "from": "shrug.vc/drops, calendar-2020 001.png"
+  },
+  {
+   "by": 10,
+   "text": [
+    {
+     "t": "This was clever merch for this exact reason."
+    }
+   ],
+   "re": {
+    "line": 33
+   },
+   "from": "shrug.vc/drops, calendar-2020 015.png"
+  },
+  {
+   "by": 32,
+   "text": [
+    {
+     "t": "I just “read” the "
+    },
+    {
+     "t": "@ShrugCap",
+     "m": true
+    },
+    {
+     "t": " calendar - it was a seriously good book."
+    }
+   ],
+   "re": {
+    "by": 33,
+    "text": "A book club, but for tweets."
+   },
+   "from": "shrug.vc/drops, calendar-2020 008.png"
+  },
+  {
+   "by": 34,
+   "text": [
+    {
+     "t": "This is too fun. So you know this is just going to incentivize me to take more potshots at VCs on Twitter "
+    },
+    {
+     "t": "@ShrugCap",
+     "m": true
+    }
+   ],
+   "from": "shrug.vc/drops, calendar-2020 082.png"
+  },
+  {
+   "by": 23,
+   "text": [
+    {
+     "t": "Made the tech bro calendar.\nLadies, please restrain yourselves."
+    }
+   ],
+   "shots": [
+    {
+     "src": "/rooms/drops/calendar-2021-033-1.webp",
+     "w": 616,
+     "h": 616
+    }
+   ],
+   "from": "shrug.vc/drops, calendar-2021 033.png",
+   "part": "Shrug Calendar 2021"
+  },
+  {
+   "by": 35,
+   "text": [
+    {
+     "t": "Big thanks to "
+    },
+    {
+     "t": "@ShrugCap",
+     "m": true
+    },
+    {
+     "t": " for the desk calendar and "
+    },
+    {
+     "t": "@WearAtoms",
+     "m": true
+    },
+    {
+     "t": " face masks. A joy to open tonight! Taking company gear to another level."
+    }
+   ],
+   "shots": [
+    {
+     "src": "/rooms/drops/calendar-2021-021-1.webp",
+     "w": 680,
+     "h": 680
+    }
+   ],
+   "from": "shrug.vc/drops, calendar-2021 021.png"
+  },
+  {
+   "by": 36,
+   "text": [
+    {
+     "t": "I just pre-read 33 days of my "
+    },
+    {
+     "t": "@ShrugCap",
+     "m": true
+    },
+    {
+     "t": " 2021 desk calendar so I felt \"ahead\" on something in my life. #covid"
+    }
+   ],
+   "from": "shrug.vc/drops, calendar-2021 002.png"
+  },
+  {
+   "by": 0,
+   "text": [
+    {
+     "t": "Tired: Forbes Midas List\nWired: Having more than one tweet in the Shrug Calendar"
+    }
+   ],
+   "from": "shrug.vc/drops, calendar-2021 011.png"
+  },
+  {
+   "by": 37,
+   "text": [
+    {
+     "t": "Check the mail in my Atoms mask, get more Atoms masks from "
+    },
+    {
+     "t": "@ShrugCap",
+     "m": true
+    },
+    {
+     "t": ". Hope they invest in a haircut startup next"
+    }
+   ],
+   "shots": [
+    {
+     "src": "/rooms/drops/calendar-2021-034-1.webp",
+     "w": 358,
+     "h": 405
+    }
+   ],
+   "from": "shrug.vc/drops, calendar-2021 034.png"
+  },
+  {
+   "by": 38,
+   "text": [
+    {
+     "t": "got my "
+    },
+    {
+     "t": "@ShrugCap",
+     "m": true
+    },
+    {
+     "t": " calendar. can't believe it will take an entire year to find out if i'm in it."
+    }
+   ],
+   "from": "shrug.vc/drops, calendar-2021 052.png"
+  },
+  {
+   "by": 39,
+   "text": [
+    {
+     "t": "i didn't think i tweeted anything interesting enough for "
+    },
+    {
+     "t": "@ShrugCap",
+     "m": true
+    },
+    {
+     "t": " cal but look ma 🙌🏾"
+    }
+   ],
+   "shots": [
+    {
+     "src": "/rooms/drops/calendar-2021-064-1.webp",
+     "w": 680,
+     "h": 511
+    }
+   ],
+   "from": "shrug.vc/drops, calendar-2021 064.png"
+  },
+  {
+   "by": 40,
+   "text": [
+    {
+     "t": "my "
+    },
+    {
+     "t": "@ShrugCalendar",
+     "m": true
+    },
+    {
+     "t": " arrived 1 hour after a call with "
+    },
+    {
+     "t": "@Nivo0o0",
+     "m": true
+    },
+    {
+     "t": " — he’s faster than Amazon."
+    }
+   ],
+   "from": "shrug.vc/drops, calendar-2021 042.png"
+  },
+  {
+   "by": 41,
+   "text": [
+    {
+     "t": "New Swag alert. Shoutout to an amazing GP who has been super helpful to me in my journey in more way then I can put into one tweet. Thank you "
+    },
+    {
+     "t": "@Nivo0o0",
+     "m": true
+    },
+    {
+     "t": " from "
+    },
+    {
+     "t": "@ShrugCap",
+     "m": true
+    },
+    {
+     "t": ". I really appreciate you and of course the great swag.\n\n#vc #startups #swag #ShrugCalendar"
+    }
+   ],
+   "from": "shrug.vc/drops, calendar-2021 044.png"
+  },
+  {
+   "by": 42,
+   "text": [
+    {
+     "t": "Looks like June 3, 2021 is going to be my day. Thanks "
+    },
+    {
+     "t": "@Nivo0o0",
+     "m": true
+    },
+    {
+     "t": " "
+    },
+    {
+     "t": "@ShrugCap",
+     "m": true
+    },
+    {
+     "t": " for the new calendar! 🤩"
+    }
+   ],
+   "shots": [
+    {
+     "src": "/rooms/drops/calendar-2021-040-1.webp",
+     "w": 680,
+     "h": 485
+    }
+   ],
+   "from": "shrug.vc/drops, calendar-2021 040.png"
+  },
+  {
+   "by": 43,
+   "text": [
+    {
+     "t": "When even the duct tape is branded you know they are professionals. Thanks "
+    },
+    {
+     "t": "@Nivo0o0",
+     "m": true
+    },
+    {
+     "t": " for a peace of Silicon Valley to a distant land during times of quarantine. "
+    },
+    {
+     "t": "@ShrugCap",
+     "m": true
+    },
+    {
+     "t": " just a nougat of blessed normal ¯\\_(ツ)_/¯"
+    }
+   ],
+   "shots": [
+    {
+     "src": "/rooms/drops/calendar-2021-029-1.webp",
+     "w": 680,
+     "h": 680
+    }
+   ],
+   "from": "shrug.vc/drops, calendar-2021 029.png"
+  },
+  {
+   "by": 44,
+   "text": [
+    {
+     "t": "so, "
+    },
+    {
+     "t": "@OnlyAltOfficial",
+     "m": true
+    },
+    {
+     "t": " is an alternative asset management platform (helping increase transparency/liquidity of alt assets...like playing cards).\n\nbest marketing ever: send ppl a card of unknown value, with instructions to get it assessed and added to your portfolio. 👌🏻💥 "
+    },
+    {
+     "t": "@ShrugCap",
+     "m": true
+    }
+   ],
+   "shots": [
+    {
+     "src": "/rooms/drops/alt-002-1.webp",
+     "w": 680,
+     "h": 510
+    }
+   ],
+   "from": "shrug.vc/drops, alt 002.png",
+   "part": "Alt x Shrug"
+  },
+  {
+   "by": 45,
+   "text": [
+    {
+     "t": "We knew "
+    },
+    {
+     "t": "@OnlyAltOfficial",
+     "m": true
+    },
+    {
+     "t": " team was smart when we invested but I didn’t know they were genius marketers also! Thanks "
+    },
+    {
+     "t": "@alexisohanian",
+     "m": true
+    },
+    {
+     "t": " for the intro!"
+    }
+   ],
+   "re": {
+    "line": 48
+   },
+   "from": "shrug.vc/drops, alt 030.png"
+  },
+  {
+   "by": 46,
+   "text": [
+    {
+     "t": "THIS is how you send a PR package 🤩😂 "
+    },
+    {
+     "t": "@ShrugCap",
+     "m": true
+    },
+    {
+     "t": " "
+    },
+    {
+     "t": "@OnlyAltOfficial",
+     "m": true
+    }
+   ],
+   "shots": [
+    {
+     "src": "/rooms/drops/alt-009-1.webp",
+     "w": 680,
+     "h": 416
+    }
+   ],
+   "from": "shrug.vc/drops, alt 009.png"
+  },
+  {
+   "by": 11,
+   "text": [
+    {
+     "t": "Only appropriate that the Greatest Launch of All Time included the Greatest Basketball Player of All Time’s card.\n\nWell done "
+    },
+    {
+     "t": "@OnlyAltOfficial",
+     "m": true
+    },
+    {
+     "t": " & "
+    },
+    {
+     "t": "@Nivo0o0",
+     "m": true
+    },
+    {
+     "t": " 🐐"
+    }
+   ],
+   "shots": [
+    {
+     "src": "/rooms/drops/alt-007-1.webp",
+     "w": 382,
+     "h": 432
+    },
+    {
+     "src": "/rooms/drops/alt-007-2.webp",
+     "w": 382,
+     "h": 432
+    }
+   ],
+   "from": "shrug.vc/drops, alt 007.png"
+  },
+  {
+   "by": 37,
+   "text": [
+    {
+     "t": "Tired: startup t-shirts with huge ugly logos\nWired: "
+    },
+    {
+     "t": "@ShrugCap",
+     "m": true
+    },
+    {
+     "t": " care packages"
+    }
+   ],
+   "shots": [
+    {
+     "src": "/rooms/drops/alt-003-1.webp",
+     "w": 680,
+     "h": 382
+    }
+   ],
+   "from": "shrug.vc/drops, alt 003.png"
+  },
+  {
+   "by": 10,
+   "text": [
+    {
+     "t": "Thx "
+    },
+    {
+     "t": "@Nivo0o0",
+     "m": true
+    },
+    {
+     "t": " "
+    },
+    {
+     "t": "@OnlyAltOfficial",
+     "m": true
+    },
+    {
+     "t": " for the LOVELY gift of the LEGEND Michael Jordan. I made a video out of it for #VaultTalk episode6️⃣I ponder the people responsible for the copy on the back of trading cards and why it's SO important to have high quality merch. Have a great weekend!!"
+    }
+   ],
+   "from": "shrug.vc/drops, alt 005.png"
+  },
+  {
+   "by": 21,
+   "text": [
+    {
+     "t": "Wow "
+    },
+    {
+     "t": "@ShrugCap",
+     "m": true
+    },
+    {
+     "t": " really delivered this "
+    },
+    {
+     "t": "@StephenCurry30",
+     "m": true
+    },
+    {
+     "t": " "
+    },
+    {
+     "t": "@OnlyAltOfficial",
+     "m": true
+    },
+    {
+     "t": " all the damn way to me in Taipei 🤯\n\nInvestors take note, this is how you #valueadd 😂"
+    }
+   ],
+   "from": "shrug.vc/drops, alt 004.png"
+  },
+  {
+   "by": 47,
+   "text": [
+    {
+     "t": "Appreciate this "
+    },
+    {
+     "t": "@Nivo0o0",
+     "m": true
+    },
+    {
+     "t": " "
+    },
+    {
+     "t": "@ShrugCap",
+     "m": true
+    },
+    {
+     "t": " !\n\nLove what "
+    },
+    {
+     "t": "@LeoreAvidar",
+     "m": true
+    },
+    {
+     "t": " is doing with "
+    },
+    {
+     "t": "@OnlyAltOfficial",
+     "m": true
+    },
+    {
+     "t": " to increase the transparency + liquidity of alternative assets"
+    }
+   ],
+   "shots": [
+    {
+     "src": "/rooms/drops/alt-019-1.webp",
+     "w": 680,
+     "h": 680
+    }
+   ],
+   "from": "shrug.vc/drops, alt 019.png"
+  },
+  {
+   "by": 17,
+   "text": [
+    {
+     "t": "Thank you "
+    },
+    {
+     "t": "@ShrugCap",
+     "m": true
+    },
+    {
+     "t": " and "
+    },
+    {
+     "t": "@Nivo0o0",
+     "m": true
+    },
+    {
+     "t": "!!! I love it!!!!"
+    }
+   ],
+   "from": "shrug.vc/drops, alt 013.png"
+  },
+  {
+   "by": 48,
+   "text": [
+    {
+     "t": "Thanks "
+    },
+    {
+     "t": "@Nivo0o0",
+     "m": true
+    },
+    {
+     "t": " and the "
+    },
+    {
+     "t": "@OnlyAltOfficial",
+     "m": true
+    },
+    {
+     "t": " for this! Andrea Pirlo is a legend for Italians and him wearing the Italian national team gear at the 2014 World Cup is awesome!"
+    }
+   ],
+   "shots": [
+    {
+     "src": "/rooms/drops/alt-008-1.webp",
+     "w": 680,
+     "h": 680
+    }
+   ],
+   "from": "shrug.vc/drops, alt 008.png"
+  },
+  {
+   "by": 49,
+   "text": [
+    {
+     "t": "Find yourself venture friends who know you as well as "
+    },
+    {
+     "t": "@Nivo0o0",
+     "m": true
+    },
+    {
+     "t": " knows me 💚"
+    }
+   ],
+   "from": "shrug.vc/drops, alt 006.png"
+  },
+  {
+   "by": 50,
+   "text": [
+    {
+     "t": "I found something in my mailbox over the weekend.\n\nA+ value add "
+    },
+    {
+     "t": "@Nivo0o0",
+     "m": true
+    },
+    {
+     "t": " "
+    },
+    {
+     "t": "@MLifschitz32",
+     "m": true
+    },
+    {
+     "t": " "
+    },
+    {
+     "t": "@OnlyAltOfficial",
+     "m": true
+    }
+   ],
+   "from": "shrug.vc/drops, alt 014.png"
+  },
+  {
+   "by": -1,
+   "text": [
+    {
+     "t": "We are pleased to announce the Shrug Calendar has expanded to outdoor advertising"
+    }
+   ],
+   "shots": [
+    {
+     "src": "/rooms/drops/billboards-025-1.webp",
+     "w": 306,
+     "h": 347
+    },
+    {
+     "src": "/rooms/drops/billboards-025-2.webp",
+     "w": 304,
+     "h": 169
+    },
+    {
+     "src": "/rooms/drops/billboards-025-3.webp",
+     "w": 304,
+     "h": 170
+    }
+   ],
+   "from": "shrug.vc/drops, billboards 025.png",
+   "part": "Billboards"
+  },
+  {
+   "by": 48,
+   "text": [
+    {
+     "t": "Today "
+    },
+    {
+     "t": "@Nivo0o0",
+     "m": true
+    },
+    {
+     "t": " and "
+    },
+    {
+     "t": "@MLifschitz32",
+     "m": true
+    },
+    {
+     "t": " made us one of the best surprises ever covering Times Square with tweets about "
+    },
+    {
+     "t": "@eightsleep",
+     "m": true
+    },
+    {
+     "t": " (see below). So grateful to have them on board 🚀"
+    }
+   ],
+   "shots": [
+    {
+     "src": "/rooms/drops/billboards-013-1.webp",
+     "w": 616,
+     "h": 410
+    }
+   ],
+   "from": "shrug.vc/drops, billboards 013.png"
+  },
+  {
+   "by": 51,
+   "text": [
+    {
+     "t": "Easily one of the best purchases I’ve ever made. 🖤 my "
+    },
+    {
+     "t": "@eightsleep",
+     "m": true
+    },
+    {
+     "t": " - thanks "
+    },
+    {
+     "t": "@ShrugCap",
+     "m": true
+    },
+    {
+     "t": " for helping to spread the word!"
+    }
+   ],
+   "from": "shrug.vc/drops, billboards 020.png"
+  },
+  {
+   "by": -1,
+   "text": [
+    {
+     "t": "Founder: plz RT and help promote\n\nMe:"
+    }
+   ],
+   "shots": [
+    {
+     "src": "/rooms/drops/billboards-005-1.webp",
+     "w": 382,
+     "h": 432
+    },
+    {
+     "src": "/rooms/drops/billboards-005-2.webp",
+     "w": 382,
+     "h": 432
+    }
+   ],
+   "from": "shrug.vc/drops, billboards 005.png"
+  },
+  {
+   "by": 52,
+   "text": [
+    {
+     "t": "Woke up to this surprise. Thank you "
+    },
+    {
+     "t": "@ShrugCap",
+     "m": true
+    }
+   ],
+   "re": {
+    "line": 63
+   },
+   "from": "shrug.vc/drops, billboards 014.png"
+  },
+  {
+   "by": -1,
+   "text": [
+    {
+     "t": "Who did this 😲"
+    }
+   ],
+   "shots": [
+    {
+     "src": "/rooms/drops/billboards-012-1.webp",
+     "w": 358,
+     "h": 405
+    },
+    {
+     "src": "/rooms/drops/billboards-012-2.webp",
+     "w": 358,
+     "h": 405
+    }
+   ],
+   "from": "shrug.vc/drops, billboards 012.png"
+  },
+  {
+   "by": 53,
+   "text": [
+    {
+     "t": "*Marketing team texting at 10:35 p.m. Friday night.*\n\nTeammate 1: \"Hey, maybe we should do a billboard someday.\"\n\nTeammate 2: \"Yaasss!\"\n\n*Tuesday afternoon*\n\nTeammate 1: \"So, um, "
+    },
+    {
+     "t": "@ShrugCap",
+     "m": true
+    },
+    {
+     "t": " basically put a billboard up. About us.\"\n\nTeammate 2: \"What about a Super Bowl ad?\""
+    }
+   ],
+   "re": {
+    "line": 65
+   },
+   "from": "shrug.vc/drops, billboards 042.png"
+  },
+  {
+   "by": 54,
+   "text": [
+    {
+     "t": "This one billboard is going to replace Hacker News"
+    }
+   ],
+   "re": {
+    "line": 65
+   },
+   "from": "shrug.vc/drops, billboards 033.png"
+  },
+  {
+   "by": 11,
+   "text": [
+    {
+     "t": "Look ma!\n\n"
+    },
+    {
+     "t": "@ShrugCap",
+     "m": true
+    },
+    {
+     "t": " putting my tweets in lights to celebrate the absolute heater "
+    },
+    {
+     "t": "@soundxyz_",
+     "m": true
+    },
+    {
+     "t": " has been on getting artists paid."
+    }
+   ],
+   "shots": [
+    {
+     "src": "/rooms/drops/billboards-016-1.webp",
+     "w": 680,
+     "h": 453
+    }
+   ],
+   "from": "shrug.vc/drops, billboards 016.png"
+  },
+  {
+   "by": -1,
+   "text": [
+    {
+     "t": "We thought it's important to share with the people of NYC why "
+    },
+    {
+     "t": "@GetCabal",
+     "m": true
+    },
+    {
+     "t": " is an incredible tool for startups & VCs 💁‍♂️"
+    }
+   ],
+   "shots": [
+    {
+     "src": "/rooms/drops/billboards-047-1.webp",
+     "w": 306,
+     "h": 171
+    },
+    {
+     "src": "/rooms/drops/billboards-047-2.webp",
+     "w": 306,
+     "h": 171
+    },
+    {
+     "src": "/rooms/drops/billboards-047-3.webp",
+     "w": 268,
+     "h": 171
+    },
+    {
+     "src": "/rooms/drops/billboards-047-4.webp",
+     "w": 268,
+     "h": 171
+    }
+   ],
+   "from": "shrug.vc/drops, billboards 047.png"
+  },
+  {
+   "by": 10,
+   "text": [
+    {
+     "t": "The only thing that annoys me about "
+    },
+    {
+     "t": "@ShrugCap",
+     "m": true
+    },
+    {
+     "t": " is they're always doing stunts that I wish I was doing and it is downright motivational to push myself to be more clever."
+    }
+   ],
+   "re": {
+    "line": 69
+   },
+   "from": "shrug.vc/drops, billboards 011.png"
+  },
+  {
+   "by": 55,
+   "text": [
+    {
+     "t": "my tweets are in times square 🏙️\n\nthanks "
+    },
+    {
+     "t": "@Nivo0o0",
+     "m": true
+    },
+    {
+     "t": " for sharing! cc "
+    },
+    {
+     "t": "@GetCabal",
+     "m": true
+    }
+   ],
+   "shots": [
+    {
+     "src": "/rooms/drops/billboards-031-1.webp",
+     "w": 358,
+     "h": 405
+    }
+   ],
+   "from": "shrug.vc/drops, billboards 031.png"
+  },
+  {
+   "by": 56,
+   "text": [
+    {
+     "t": "Find a VC fund that celebrates their portfolio companies the way "
+    },
+    {
+     "t": "@ShrugCap",
+     "m": true
+    },
+    {
+     "t": " does 💯\n\nThey literally put my tweet about one of my fav startups "
+    },
+    {
+     "t": "@GetCabal",
+     "m": true
+    },
+    {
+     "t": " on NYC Times Square!\n\nY'all are geniuses with this campaign! More power to you 🚀\n\nThanks "
+    },
+    {
+     "t": "@Nivo0o0",
+     "m": true
+    },
+    {
+     "t": " for sending these 🙏🏼"
+    }
+   ],
+   "from": "shrug.vc/drops, billboards 024.png"
+  },
+  {
+   "by": 17,
+   "text": [
+    {
+     "t": "If I could give an award for the best marketing team in VC, I’d give it to "
+    },
+    {
+     "t": "@ShrugCap",
+     "m": true
+    },
+    {
+     "t": ". They always blow me away with how they support companies they love. Thank you "
+    },
+    {
+     "t": "@Nivo0o0",
+     "m": true
+    },
+    {
+     "t": " for honoring "
+    },
+    {
+     "t": "@rubendotbiz",
+     "m": true
+    },
+    {
+     "t": " with this!!"
+    }
+   ],
+   "from": "shrug.vc/drops, billboards 010.png"
+  },
+  {
+   "by": -1,
+   "text": [
+    {
+     "t": "Sorry not sorry² "
+    },
+    {
+     "t": "@TheChainsmokers",
+     "m": true
+    }
+   ],
+   "shots": [
+    {
+     "src": "/rooms/drops/billboards-035-1.webp",
+     "w": 680,
+     "h": 510
+    }
+   ],
+   "from": "shrug.vc/drops, billboards 035.png"
+  },
+  {
+   "by": 57,
+   "text": [
+    {
+     "t": "Value add haha love y’all"
+    }
+   ],
+   "re": {
+    "line": 74
+   },
+   "from": "shrug.vc/drops, billboards 009.png"
+  },
+  {
+   "by": 21,
+   "text": [
+    {
+     "t": "Founder Protip: always negotiate for free billboards in your term sheets."
+    }
+   ],
+   "shots": [
+    {
+     "src": "/rooms/drops/billboards-006-1.webp",
+     "w": 358,
+     "h": 405
+    }
+   ],
+   "from": "shrug.vc/drops, billboards 006.png"
+  },
+  {
+   "by": 58,
+   "text": [
+    {
+     "t": "Here's "
+    },
+    {
+     "t": "@_buildspace",
+     "m": true
+    },
+    {
+     "t": " shining bright -- right in the middle of Times Square ✨\n\nI remember when my parents first took me there when I was 12.\n\nIt was the first time I ever remember thinking, \"Hey, people make cool stuff. I want to make cool stuff too!\".\n\nLet's keep building :')"
+    }
+   ],
+   "shots": [
+    {
+     "src": "/rooms/drops/billboards-017-1.webp",
+     "w": 616,
+     "h": 396
+    }
+   ],
+   "from": "shrug.vc/drops, billboards 017.png"
+  },
+  {
+   "by": -1,
+   "text": [
+    {
+     "t": "We thought you should know that "
+    },
+    {
+     "t": "@MKBHD",
+     "m": true
+    },
+    {
+     "t": " has a new website\n\nMKBHD.com 🥂"
+    }
+   ],
+   "shots": [
+    {
+     "src": "/rooms/drops/billboards-001-1.webp",
+     "w": 358,
+     "h": 405
+    }
+   ],
+   "from": "shrug.vc/drops, billboards 001.png"
+  },
+  {
+   "by": -1,
+   "text": [
+    {
+     "t": "It’s decided: the "
+    },
+    {
+     "t": "@opalelectronics",
+     "m": true
+    },
+    {
+     "t": " is pretty great 📸"
+    }
+   ],
+   "shots": [
+    {
+     "src": "/rooms/m-FRb_A2TXIAIPW_n.webp",
+     "w": 680,
+     "h": 508
+    },
+    {
+     "src": "/rooms/m-FRb_A2SX0AE0I-x.webp",
+     "w": 680,
+     "h": 479
+    },
+    {
+     "src": "/rooms/m-FRb_A2WWUAACDiS.webp",
+     "w": 680,
+     "h": 508
+    }
+   ],
+   "from": "https://x.com/ShrugCap/status/1519682319384199168"
+  },
+  {
+   "by": 46,
+   "text": [
+    {
+     "t": "Oh 👀 This is pretty cool😂"
+    }
+   ],
+   "re": {
+    "line": 79
+   },
+   "from": "https://x.com/saradietschy/status/1519684366368219138"
+  },
+  {
+   "by": 59,
+   "text": [
+    {
+     "t": "yeah, camera is amazing but im just excited to be in the company of such great people "
+    },
+    {
+     "t": "@ianrborthwick",
+     "m": true
+    },
+    {
+     "t": " + "
+    },
+    {
+     "t": "@saradietschy",
+     "m": true
+    }
+   ],
+   "re": {
+    "line": 79
+   },
+   "from": "https://x.com/Casey/status/1519709906500128768"
+  },
+  {
+   "by": 20,
+   "text": [
+    {
+     "t": "That time your tweet made it to Times Square...\n\nAlso "
+    },
+    {
+     "t": "@opalcamera",
+     "m": true
+    },
+    {
+     "t": " really is that good.\n\n(Cc:"
+    },
+    {
+     "t": "@ShrugCap",
+     "m": true
+    },
+    {
+     "t": ")"
+    }
+   ],
+   "shots": [
+    {
+     "src": "/rooms/drops/billboards-026-1.webp",
+     "w": 570,
+     "h": 380
+    }
+   ],
+   "from": "shrug.vc/drops, billboards 026.png"
+  },
+  {
+   "by": -1,
+   "text": [
+    {
+     "t": "Beyond excited for "
+    },
+    {
+     "t": "@Atoms",
+     "m": true
+    },
+    {
+     "t": " x "
+    },
+    {
+     "t": "@MKBHD",
+     "m": true
+    },
+    {
+     "t": "!!\n\n🔥💃 atoms.com/mkbhd"
+    }
+   ],
+   "shots": [
+    {
+     "src": "/rooms/drops/atoms-014-1.webp",
+     "w": 233,
+     "h": 265
+    },
+    {
+     "src": "/rooms/drops/atoms-014-2.webp",
+     "w": 233,
+     "h": 265
+    }
+   ],
+   "from": "shrug.vc/drops, atoms 014.png",
+   "part": "Atoms x MKBHD"
+  },
+  {
+   "by": -1,
+   "text": [
+    {
+     "t": "can confirm the shoes are super comfortable (and lightweight) – now just need to make baby sizes plz 🙃"
+    }
+   ],
+   "from": "shrug.vc/drops, atoms 014.png"
+  },
+  {
+   "by": 48,
+   "text": [
+    {
+     "t": "Just got my "
+    },
+    {
+     "t": "@Atoms",
+     "m": true
+    },
+    {
+     "t": " limited edition with "
+    },
+    {
+     "t": "@MKBHD",
+     "m": true
+    },
+    {
+     "t": " 🚀 thanks to the Atoms team, "
+    },
+    {
+     "t": "@NivDror",
+     "m": true
+    },
+    {
+     "t": " and "
+    },
+    {
+     "t": "@ShrugCap",
+     "m": true
+    },
+    {
+     "t": " for the early access"
+    }
+   ],
+   "shots": [
+    {
+     "src": "/rooms/drops/atoms-028-1.webp",
+     "w": 382,
+     "h": 432
+    },
+    {
+     "src": "/rooms/drops/atoms-028-2.webp",
+     "w": 382,
+     "h": 214
+    },
+    {
+     "src": "/rooms/drops/atoms-028-3.webp",
+     "w": 382,
+     "h": 214
+    }
+   ],
+   "from": "shrug.vc/drops, atoms 028.png"
+  },
+  {
+   "by": 60,
+   "text": [
+    {
+     "t": "The Atoms x MKBHD 251 sneakers are so fresh!\n\nMy son jumped into them before I could (shoutout to "
+    },
+    {
+     "t": "@NivDror",
+     "m": true
+    },
+    {
+     "t": " for putting me on)."
+    }
+   ],
+   "shots": [
+    {
+     "src": "/rooms/drops/atoms-012-1.webp",
+     "w": 680,
+     "h": 453
+    }
+   ],
+   "from": "shrug.vc/drops, atoms 012.png"
+  },
+  {
+   "by": 61,
+   "text": [
+    {
+     "t": "Loving these limited edition "
+    },
+    {
+     "t": "@Atoms",
+     "m": true
+    },
+    {
+     "t": " x "
+    },
+    {
+     "t": "@MKBHD",
+     "m": true
+    },
+    {
+     "t": " kicks (designed by Marques himself) 😍\n\nThanks "
+    },
+    {
+     "t": "@NivDror",
+     "m": true
+    },
+    {
+     "t": " and "
+    },
+    {
+     "t": "@ShrugCap",
+     "m": true
+    },
+    {
+     "t": " for the hookup!"
+    }
+   ],
+   "shots": [
+    {
+     "src": "/rooms/drops/atoms-008-1.webp",
+     "w": 283,
+     "h": 158
+    },
+    {
+     "src": "/rooms/drops/atoms-008-2.webp",
+     "w": 283,
+     "h": 159
+    },
+    {
+     "src": "/rooms/drops/atoms-008-3.webp",
+     "w": 283,
+     "h": 158
+    },
+    {
+     "src": "/rooms/drops/atoms-008-4.webp",
+     "w": 283,
+     "h": 159
+    }
+   ],
+   "from": "shrug.vc/drops, atoms 008.png"
+  },
+  {
+   "by": 62,
+   "text": [
+    {
+     "t": "These "
+    },
+    {
+     "t": "@WearAtoms",
+     "m": true
+    },
+    {
+     "t": " are shockingly comfortable. Super sharp, very breathable, and a confident spring to the step. Thank you "
+    },
+    {
+     "t": "@waqasali",
+     "m": true
+    },
+    {
+     "t": " and "
+    },
+    {
+     "t": "@Nivo0o0",
+     "m": true
+    },
+    {
+     "t": " 🙏🏽😊"
+    }
+   ],
+   "shots": [
+    {
+     "src": "/rooms/drops/atoms-037-1.webp",
+     "w": 664,
+     "h": 504
+    }
+   ],
+   "from": "shrug.vc/drops, atoms 037.png"
+  },
+  {
+   "by": 63,
+   "text": [
+    {
+     "t": "I’ve worn "
+    },
+    {
+     "t": "@WearAtoms",
+     "m": true
+    },
+    {
+     "t": " almost every day for 2 years, across 5 continents and 1000s of miles.\n\nHuge thanks to "
+    },
+    {
+     "t": "@waqasali",
+     "m": true
+    },
+    {
+     "t": " "
+    },
+    {
+     "t": "@sidraqasim",
+     "m": true
+    },
+    {
+     "t": " "
+    },
+    {
+     "t": "@Nivo0o0",
+     "m": true
+    },
+    {
+     "t": " "
+    },
+    {
+     "t": "@alexisohanian",
+     "m": true
+    },
+    {
+     "t": " & team for creating the world’s most comfortable shoes, and for the fresh pair (my 4th!)"
+    }
+   ],
+   "from": "shrug.vc/drops, atoms 039.png"
+  },
+  {
+   "by": 5,
+   "text": [
+    {
+     "t": "I never thought I‘d betray Chanel but that happened. Walked for a few hours in my new super comfy "
+    },
+    {
+     "t": "@WearAtoms",
+     "m": true
+    },
+    {
+     "t": " and ready to walk a few more, it felt like I was flying above the ground.@waqasali and "
+    },
+    {
+     "t": "@sidraqa",
+     "m": true
+    },
+    {
+     "t": ", thank you for this magic, 👏🏻. "
+    },
+    {
+     "t": "@Nivo0o0",
+     "m": true
+    }
+   ],
+   "from": "shrug.vc/drops, atoms 067.png"
+  },
+  {
+   "by": 64,
+   "text": [
+    {
+     "t": "BIG GIFTS SMALL CHECKS AMIRIGHT 😍. Tyyy "
+    },
+    {
+     "t": "@Nivo0o0",
+     "m": true
+    },
+    {
+     "t": " miss you and those stunning eyebrows of yours "
+    },
+    {
+     "t": "@WearAtoms",
+     "m": true
+    },
+    {
+     "t": " "
+    },
+    {
+     "t": "@ShrugCap",
+     "m": true
+    }
+   ],
+   "from": "shrug.vc/drops, atoms 054.png"
+  },
+  {
+   "by": 46,
+   "text": [
+    {
+     "t": "Thanks for the "
+    },
+    {
+     "t": "@WearAtoms",
+     "m": true
+    },
+    {
+     "t": " "
+    },
+    {
+     "t": "@Nivo0o0",
+     "m": true
+    },
+    {
+     "t": "! So much more support than "
+    },
+    {
+     "t": "@Allbirds",
+     "m": true
+    },
+    {
+     "t": " (takes "
+    },
+    {
+     "t": "@BoostedBoards",
+     "m": true
+    },
+    {
+     "t": " vibrations much better haha), love the elastic laces & 1/4 sizes. Would love to see a wider range of styles tho. 👍🏻👍🏻👍🏻 #ASaraShoeReview"
+    }
+   ],
+   "shots": [
+    {
+     "src": "/rooms/drops/atoms-051-1.webp",
+     "w": 358,
+     "h": 405
+    },
+    {
+     "src": "/rooms/drops/atoms-051-2.webp",
+     "w": 358,
+     "h": 405
+    }
+   ],
+   "from": "shrug.vc/drops, atoms 051.png"
+  },
+  {
+   "by": 65,
+   "text": [
+    {
+     "t": "First pair of "
+    },
+    {
+     "t": "@WearAtoms",
+     "m": true
+    },
+    {
+     "t": " courtesy of Sarah and "
+    },
+    {
+     "t": "@Nivo0o0",
+     "m": true
+    },
+    {
+     "t": "\n\nAlways the most thoughtful group :)"
+    }
+   ],
+   "from": "shrug.vc/drops, atoms 066.png"
+  },
+  {
+   "by": 66,
+   "text": [
+    {
+     "t": "Monday made! Thanks for the sneaks "
+    },
+    {
+     "t": "@ShrugCap",
+     "m": true
+    },
+    {
+     "t": " "
+    },
+    {
+     "t": "@WearAtoms",
+     "m": true
+    },
+    {
+     "t": " are super comfy 👟🎁🎉"
+    }
+   ],
+   "from": "shrug.vc/drops, atoms 053.png"
+  },
+  {
+   "by": -1,
+   "shots": [
+    {
+     "src": "/rooms/drops/mat-003.webp",
+     "w": 544,
+     "h": 1108,
+     "alt": "The Deep Tech Mat on a bench at Varda, a capsule behind it"
+    },
+    {
+     "src": "/rooms/drops/mat-006.webp",
+     "w": 544,
+     "h": 1108,
+     "alt": "The mat on a workbench at Hadrian"
+    },
+    {
+     "src": "/rooms/drops/mat-004.webp",
+     "w": 544,
+     "h": 544,
+     "alt": "The mat on a lab bench at Loyal"
+    },
+    {
+     "src": "/rooms/drops/mat-014.webp",
+     "w": 680,
+     "h": 334,
+     "alt": "The mat among seedlings in a greenhouse at Living Carbon"
+    }
+   ],
+   "part": "Deep Tech Mat"
+  },
+  {
+   "by": -1,
+   "shots": [
+    {
+     "src": "/rooms/drops/mat-019.webp",
+     "w": 680,
+     "h": 334,
+     "alt": "The mat on a test bench at Merlin"
+    },
+    {
+     "src": "/rooms/drops/mat-013.webp",
+     "w": 680,
+     "h": 334,
+     "alt": "The mat on a workbench at Avalanche"
+    },
+    {
+     "src": "/rooms/drops/mat-020.webp",
+     "w": 680,
+     "h": 334,
+     "alt": "The mat on a bench at Senra Systems"
+    },
+    {
+     "src": "/rooms/drops/mat-017.webp",
+     "w": 544,
+     "h": 842,
+     "alt": "The mat on the running board of a fire engine"
+    }
+   ]
+  }
+ ]
+}

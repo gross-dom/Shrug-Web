@@ -67,7 +67,7 @@ const base = process.argv[2] || 'http://127.0.0.1:5173/'
   await home()
   await search('drops', 'Drops')
   s = await st()
-  say(s.app === 'messages' && s.stacks.messages.join() === 'c:drops', 'and finds an easter-egg conversation by name', s.stacks.messages.join())
+  say(s.app === 'messages' && s.stacks.messages.join() === 'c:drops', 'and finds a group chat by name', s.stacks.messages.join())
   await home()
 
   // The keyboard follows the screens

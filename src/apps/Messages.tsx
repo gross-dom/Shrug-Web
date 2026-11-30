@@ -16,8 +16,8 @@ import { Tool } from './ui'
 import { Write, WriteTo } from './Write'
 
 // The group chat, as Messages on a Mac: two panes side by side. The conversations down the sidebar
-// (the group, where every reply is, and then a handful of others to find,
-// from src/data/eggs.ts), the conversation that's open beside it, and the
+// (Testimonials, where every reply is, and then the group chats beside it: Drops, Creator Brands and
+// Portfolio, from src/data/rooms.ts), the conversation that's open beside it, and the
 // group's details behind its name. This is Shrug's own Messages: Shrug's
 // bubbles are the blue ones on the right.
 
@@ -178,7 +178,7 @@ export function MessagesApp() {
               </span>
             </button>
           ) : (
-            // One of the others: who it is with, and nothing behind the name
+            // One of the group chats beside it: what it is called, and nothing behind the name
             <span className="chat-id chat-id--plain">
               <ConversationAvatar conversation={open} size={32} />
               <span className="chat-id__name">
