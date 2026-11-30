@@ -81,7 +81,6 @@
 }
 
 .es[data-room='yours'],
-.es[data-room='mail'],
 .es[data-room='weather'] {
   --es-ink: #003366;
   --es-band: #e3ebf3;
@@ -584,25 +583,3 @@
   text-align: center;
 }
 
-/* ---- A message: its headers in a small table, a rule, and what it says */
-
-.es-mail {
-  padding: 8px 10px 10px;
-  border: 1px solid #c8c8c8;
-}
-
-.es-mail .es-facts {
-  width: 100%;
-  margin-bottom: 8px;
-  border-bottom: 1px solid #c8c8c8;
-  background: #f7f7f7;
-}
-
-.es-mail .es-facts th {
-  width: 48px;
-  padding-left: 6px;
-}
-
-.es-mail p + p {
-  margin-top: 8px;
-}

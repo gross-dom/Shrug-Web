@@ -417,6 +417,20 @@ function Owners() {
   )
 }
 
+/** The wall, laid out: its pictures are one to a row or two (Dom, 30 Nov: "Should never be a single image,
+ * leaving a gap. 1 or 2 wide"). A narrow one with no narrow one after it to stand beside is given the row. */
+const WALL: { piece: Making; wide: boolean }[] = (() => {
+  let beside = false
+  return MAKING_SHOWN.map((piece, i) => {
+    if (piece.shape === 'wide') return { piece, wide: true }
+    // (the second of a pair stands beside the first)
+    if (beside) return (beside = false), { piece, wide: false }
+    const next = MAKING_SHOWN[i + 1]
+    if (!next || next.shape === 'wide') return { piece, wide: true }
+    return (beside = true), { piece, wide: false }
+  })
+})()
+
 function Bts() {
   const [look, setLook] = useState<Making | null>(null)
   const x = useRef<HTMLButtonElement>(null)
@@ -426,11 +440,11 @@ function Bts() {
   return (
     <Screen title="BTS" subtitle="How a chair is made" large tone="dark" className="wsp wsp-bts">
       <ol className="wsp-wall">
-        {MAKING_SHOWN.map((piece, i) => (
-          <li key={piece.id} className={`wsp-tile ${piece.shape}`}>
+        {WALL.map(({ piece, wide }, i) => (
+          <li key={piece.id} className={`wsp-tile ${wide ? 'wide' : piece.shape}`}>
             <button type="button" aria-label={`${piece.kind === 'video' ? 'Play' : 'Open'}: ${namedOf(piece, i + 1)}`} onClick={() => setLook(piece)}>
-              <span className="wsp-tile__pic" style={piece.src && piece.kind === 'photo' ? (piece.aspect ? { aspectRatio: String(piece.aspect) } : undefined) : { background: `linear-gradient(150deg, ${piece.tone ?? '#26272b'}, #0f1012)` }}>
-                {piece.kind === 'photo' && piece.src ? <img src={piece.src} srcSet={piece.set} sizes={piece.set ? (piece.shape === 'wide' ? '100vw' : '50vw') : undefined} alt="" loading="lazy" draggable={false} /> : piece.poster ? <img src={piece.poster} alt="" loading="lazy" draggable={false} /> : null}
+              <span className="wsp-tile__pic" style={piece.src && piece.kind === 'photo' ? (piece.aspect && (!wide || piece.shape === 'wide') ? { aspectRatio: String(piece.aspect) } : undefined) : { background: `linear-gradient(150deg, ${piece.tone ?? '#26272b'}, #0f1012)` }}>
+                {piece.kind === 'photo' && piece.src ? <img src={piece.src} srcSet={piece.set} sizes={piece.set ? (wide ? '100vw' : '50vw') : undefined} alt="" loading="lazy" draggable={false} /> : piece.poster ? <img src={piece.poster} alt="" loading="lazy" draggable={false} /> : null}
                 {piece.kind === 'video' && (
                   <span className="wsp-tile__play" aria-hidden>
                     <Play size={18} strokeWidth={0} fill="currentColor" />

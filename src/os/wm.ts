@@ -136,11 +136,7 @@ export function geometry(win: Win, viewport: Size, compact: boolean): Rect {
 /** Where a window sits when it is not tiled: its own rect on the screen that
  * rect was set on, and on a screen of any other size that rect fitted to it. */
 export function freeRect(win: Win, viewport: Size): Rect {
-  // (as it was left, on the screen it was left on; unless it was left smaller than it can be now: a shop's page
-  // sized down in 2002 is the shop's own window again today, which is never so small)
-  const min = least(win.id)
-  const big = !APPS[win.id].resizable || (win.rect.w >= Math.min(min.w, viewport.w) && win.rect.h >= Math.min(min.h, desk(viewport, false).h))
-  return big && win.fits.w === viewport.w && win.fits.h === viewport.h ? win.rect : fitted(win.id, win.rect, viewport)
+  return win.fits.w === viewport.w && win.fits.h === viewport.h ? win.rect : fitted(win.id, win.rect, viewport)
 }
 
 /** The desk less the small margin a window keeps from its edges, as tiles do. */
@@ -367,10 +363,29 @@ export const pileWhen = (when: () => boolean) => void (pile = when)
  * browser, set out for a screen of 800 by 600, and its window is the size such a window was and can be made
  * as small as one could. */
 const PAGE = { size: { w: 860, h: 640 }, min: { w: 640, h: 440 } }
-const THEN: Partial<Record<AppId, { size: Size; min: Size }>> = { store: PAGE, books: PAGE, myvip: PAGE, workspace: PAGE, weather: PAGE }
+/** (and Mail there is that system's own Mail, whose window was about this large with its drawer out) */
+const MAIL = { size: { w: 860, h: 580 }, min: { w: 760, h: 420 } }
+const THEN: Partial<Record<AppId, { size: Size; min: Size }>> = { store: PAGE, books: PAGE, myvip: PAGE, workspace: PAGE, weather: PAGE, mail: MAIL }
 
 /** The least a window can be sized to: its own, or in 2002 that of what it is there. */
 export const least = (id: AppId): Size => (pile() ? THEN[id]?.min : undefined) ?? APPS[id].min
+
+/** The year has changed: a window that is another thing in 2002, and was sized as that, is made at least the
+ * size it can be now (a shop's page sized down there is the shop's own window again today, which is never so
+ * small), and kept on the desk. Only those: any other window is as it was left. */
+export function fitToYear() {
+  const s = wm.get()
+  if (s.compact) return
+  const box = room(s.viewport)
+  let wins = s.wins
+  for (const id of Object.keys(THEN) as AppId[]) {
+    const win = s.wins[id]
+    const min = least(id)
+    if (!win.mounted || (win.rect.w >= Math.min(min.w, box.w) && win.rect.h >= Math.min(min.h, box.h))) continue
+    wins = { ...wins, [id]: { ...win, rect: fitted(id, win.rect, s.viewport), fits: s.viewport } }
+  }
+  if (wins !== s.wins) wm.set({ ...s, wins })
+}
 
 /** Where a window opens for the first time in 2002: as that system's did, a step down and to the right of the
  * one in front, so that every bar in the pile can be read and reached (Dom, 30 Nov: "Some of the apps loaded
@@ -407,6 +422,9 @@ function piled(id: AppId, s: WM): Rect {
     tries.push({ x: last.x + STEP, y: last.y + STEP })
   }
   for (let across = 0; across < 6; across++) for (let step = 0; step < 30; step++) tries.push({ x: x + (across + step) * STEP, y: box.y + step * STEP })
+  // (and then anywhere on the ground, a step at a time: on a desk so full that no place in a pile leaves every
+  // bar in sight, there may still be one beside it that does)
+  for (let down = 0; down < 30; down++) for (let over = 0; over < 48; over++) tries.push({ x: x + over * STEP, y: box.y + down * STEP })
   // Of the places that are on the ground and not another window's own, the first that leaves every bar on the
   // desk in sight; and where the desk is too full for that, the one that hides the fewest
   const hides = (at: Point) => taken.filter((other) => at.x <= other.x && at.y <= other.y && at.x + w >= other.x + other.w && at.y + h >= other.y + STEP).length

@@ -4,6 +4,8 @@ import { ANSWER_PENDING, ANSWER_PENDING_LINE, ANSWER_PLACEHOLDER, answerOpening,
 import { DRAFT } from '../data/site'
 import { Row } from '../kit/parts/Row'
 import { Window } from '../kit/window'
+import { useThen } from '../os/era'
+import { Own } from '../os/icons-2002'
 import { openOnePager } from '../os/papers'
 import { useStore } from '../os/store'
 import { isShowing, wm } from '../os/wm'
@@ -32,6 +34,11 @@ export function NotesApp() {
   const step = (by: number) => showNote((note + by + FAQS.length) % FAQS.length)
   const list = useRef<HTMLDivElement>(null)
   const titleId = useId()
+  /** In 2002 it is set out as that system's Help Viewer was (its own pictures of it: styles/era-2002-apps.css):
+   * Back and the way to the questions at the bar's left, the field to ask in at its right with what it is for
+   * under it, and the questions in a drawer at the window's right. */
+  const then = useThen()
+  const search = <SearchField value={query} onChange={setNotesQuery} label="Search the FAQs" onEnter={() => intoResults()} onArrowDown={() => intoResults()} />
 
   // The window follows the search as it is typed: when the question that is open
   // is not among those found, the first of them is shown. (Only a change to
@@ -75,11 +82,26 @@ export function NotesApp() {
       sidebarWidth={264}
       lightsSize="large"
       barSize="tall"
+      lead={
+        then ? (
+          <span className="tools faq-help">
+            <button type="button" className="faq-help__key" onClick={() => step(-1)} aria-label="Back: the question before">
+              <span className="faq-help__back" aria-hidden />
+              <small>Back</small>
+            </button>
+            <button type="button" className="faq-help__key" onClick={() => list.current?.querySelector<HTMLElement>('[aria-current]')?.focus()} aria-label="Questions: to the list of them">
+              <span className="faq-help__books" aria-hidden>
+                <Own name="help-viewer" />
+              </span>
+              <small>Questions</small>
+            </button>
+          </span>
+        ) : undefined
+      }
       sidebar={
         <div className="side side--notes">
-          <div className="side__top">
-            <SearchField value={query} onChange={setNotesQuery} label="Search the FAQs" onEnter={intoResults} onArrowDown={intoResults} />
-          </div>
+          {/* (in 2002 the field is in the bar, where that viewer had it) */}
+          {!then && <div className="side__top">{search}</div>}
           <SideLabel count={q ? `${shown.length} of ${FAQS.length}` : FAQS.length}>Questions</SideLabel>
           <div ref={list} className="side__list scrolls">
             {shown.map(({ faq, i }) => (
@@ -117,16 +139,23 @@ export function NotesApp() {
         </div>
       }
       toolbar={
-        <span className="tools">
-          <ToolSet label="Question">
-            <ToolSetButton label="Previous question" onClick={() => step(-1)}>
-              <ChevronUp size={17} strokeWidth={1.9} aria-hidden />
-            </ToolSetButton>
-            <ToolSetButton label="Next question" onClick={() => step(1)}>
-              <ChevronDown size={17} strokeWidth={1.9} aria-hidden />
-            </ToolSetButton>
-          </ToolSet>
-        </span>
+        then ? (
+          <span className="tools faq-ask">
+            {search}
+            <small aria-hidden>Ask a Question</small>
+          </span>
+        ) : (
+          <span className="tools">
+            <ToolSet label="Question">
+              <ToolSetButton label="Previous question" onClick={() => step(-1)}>
+                <ChevronUp size={17} strokeWidth={1.9} aria-hidden />
+              </ToolSetButton>
+              <ToolSetButton label="Next question" onClick={() => step(1)}>
+                <ChevronDown size={17} strokeWidth={1.9} aria-hidden />
+              </ToolSetButton>
+            </ToolSet>
+          </span>
+        )
       }
       // An answer is read, and with the questions in the sidebar there is nothing in it to press: the page
       // itself takes the keyboard, so that a long answer can be scrolled with the arrows, Space and Page Down

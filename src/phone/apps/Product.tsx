@@ -1,6 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Layers, Minus, Plus, Truck, X } from 'lucide-react'
-import { dueCents, fmtCents, has, MOST_AT_ONCE, mostPoints, postageCents, priceCents, sellsMany, soldOut, times, wayOf, type Product } from '../../../store/shared/rules'
+import { dueCents, fmtCents, has, mostPoints, postageCents, priceCents, soldOut, wayOf, type Product } from '../../../store/shared/rules'
 import { shotsOf, type Shot } from '../../../store/src/pictures'
 import { keptOf, owned, shipsOf, shipsWhen } from '../../../store/src/words'
 import { askLogIn } from '../../os/account'
@@ -15,49 +14,50 @@ import { Wallet } from './Wallet'
 // 27 Nov: its product page is the basis for ours): its name and what it costs at the head of the page; its
 // photographs in a card with rounded corners, on the photograph's own ground so that it sits flush in it,
 // the next one showing at the card's side, drawn across with a finger, with dots under it that say which;
-// then what there is to choose (a colour, how many), what is known of its sending, and, floating at the foot
-// and always in reach, its price and the one button. The button brings checkout up over this page
-// (Buying.tsx): nobody leaves the page to buy.
+// then what it is, in a line or two, what there is to choose of it (a colour), and of an edition how many
+// there are and how many are left; and, floating at the foot and always in reach, its price and the one
+// button. The button brings checkout up over this page (Buying.tsx): nobody leaves the page to buy.
+//
+// It is the thing and what is said of it, and nothing else (Dom, 30 Nov: "make this page really simple (just
+// the product and its description)"): what it costs to send, and how many of it, are checkout's to say and to
+// ask, once someone is buying it.
 
 /** The colours a thing comes in, as they are drawn. An option may carry its own ("Sand #c8b89a"); these are known without. */
 const COLORS: Record<string, string> = { black: '#1b1c1f', stone: '#b9b2a3', white: '#f4f4f1' }
 const colorOf = (option: string): string | null => /\s(#[0-9a-f]{3,8})$/i.exec(option)?.[1] ?? COLORS[optionName(option).toLowerCase()] ?? null
 
-/** A photograph, whole, on black, over everything: the card cuts a photograph to its own shape, and a piece
- * is worth seeing to its edges. A finger draws the next across here too; a press anywhere, or its x, puts it away. */
+/** A photograph, whole, over the page and on the page's own white, under the bar: the card cuts a photograph
+ * to its own shape, and a piece is worth seeing to its edges (Dom, 30 Nov: "This should be on a white
+ * background, not black with gradient"). A finger draws the next across here too. The bar's own arrow puts
+ * it away (the page tells the bar so), as a press anywhere on it does, or Escape. */
 function Whole({ product, shots, at, onClose }: { product: Product; shots: Shot[]; at: number; onClose: () => void }) {
   const track = useRef<HTMLDivElement>(null)
-  const close = useRef<HTMLButtonElement>(null)
   const [seen, setSeen] = useState(at)
   useLayoutEffect(() => {
     const el = track.current
     if (el) el.scrollLeft = at * el.clientWidth
     const before = document.activeElement as HTMLElement | null
-    close.current?.focus({ preventScroll: true })
+    el?.focus({ preventScroll: true })
     return () => before?.focus?.({ preventScroll: true })
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div
       className="pd-whole"
-      role="dialog"
-      aria-modal="true"
+      role="region"
       aria-label={`${product.name}: its pictures, whole`}
       onKeyDown={(e) => {
         if (e.key === 'Escape') e.stopPropagation(), onClose()
         if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') track.current?.scrollBy({ left: (e.key === 'ArrowRight' ? 1 : -1) * track.current.clientWidth, behavior: 'smooth' })
       }}
     >
-      {/* (it can be drawn across with the keyboard too: the arrows, on the track or on its x) */}
-      <div ref={track} className="pd-whole__track" tabIndex={0} role="group" aria-label={`Picture ${seen + 1} of ${shots.length}`} onClick={onClose} onScroll={(e) => setSeen(Math.round(e.currentTarget.scrollLeft / Math.max(1, e.currentTarget.clientWidth)))}>
+      {/* (it can be drawn across with the keyboard too: the arrows) */}
+      <div ref={track} className="pd-whole__track" tabIndex={0} role="group" aria-label={`Picture ${seen + 1} of ${shots.length}. Press to close`} onClick={onClose} onScroll={(e) => setSeen(Math.round(e.currentTarget.scrollLeft / Math.max(1, e.currentTarget.clientWidth)))}>
         {shots.map((shot, n) => (
           <div key={shot.full} className="pd-whole__slide">
             <img src={shot.full} srcSet={shot.set} sizes="100vw" alt={shot.alt ?? (shots.length > 1 ? `${product.name}: picture ${n + 1} of ${shots.length}` : product.name)} decoding="async" draggable={false} />
           </div>
         ))}
       </div>
-      <button ref={close} type="button" className="ios-glass ios-button pd-whole__close" data-dark aria-label="Close" onClick={onClose}>
-        <X size={20} strokeWidth={2.4} aria-hidden />
-      </button>
       {shots.length > 1 && (
         <div className="pd-dots pd-dots--over" aria-hidden>
           {shots.map((shot, n) => (
@@ -70,11 +70,9 @@ function Whole({ product, shots, at, onClose }: { product: Product; shots: Shot[
 }
 
 /** A product's photographs, each in a card, side by side: a finger draws the next across, and it comes to rest. */
-function Gallery({ product, shots, drawn }: { product: Product; shots: Shot[]; drawn: string }) {
+function Gallery({ product, shots, drawn, onWhole }: { product: Product; shots: Shot[]; drawn: string; onWhole: (n: number) => void }) {
   const track = useRef<HTMLDivElement>(null)
   const [seen, setSeen] = useState(0)
-  /** Which photograph is being looked at whole, over the page; none, as a rule. */
-  const [whole, setWhole] = useState<number | null>(null)
   /** How far it is from one card to the next. */
   const stride = () => {
     const el = track.current
@@ -113,7 +111,7 @@ function Gallery({ product, shots, drawn }: { product: Product; shots: Shot[]; d
         }}
       >
         {shots.map((shot, n) => (
-          <button key={shot.full} type="button" className="pd-slide" style={shot.ground ? { background: shot.ground } : undefined} aria-label={`${shot.alt ?? (shots.length > 1 ? `${product.name}: picture ${n + 1} of ${shots.length}` : product.name)}. See it whole`} onClick={() => setWhole(n)}>
+          <button key={shot.full} type="button" className="pd-slide" style={shot.ground ? { background: shot.ground } : undefined} aria-label={`${shot.alt ?? (shots.length > 1 ? `${product.name}: picture ${n + 1} of ${shots.length}` : product.name)}. See it whole`} onClick={() => onWhole(n)}>
             <Pic
               src={shot.full}
               srcSet={shot.set}
@@ -136,7 +134,6 @@ function Gallery({ product, shots, drawn }: { product: Product; shots: Shot[]; d
           ))}
         </div>
       )}
-      {whole !== null && <Whole product={product} shots={shots} at={whole} onClose={() => setWhole(null)} />}
     </div>
   )
 }
@@ -145,7 +142,8 @@ export function ProductPage({ id, back }: { id: string; back: string }) {
   const got = useShop()
   const product = got?.shop.products.find((p) => p.id === id) ?? null
   const [option, setOption] = useState('')
-  const [count, setCount] = useState(1)
+  /** Which photograph is being looked at whole, over the page; none, as a rule. */
+  const [whole, setWhole] = useState<number | null>(null)
   // (something that comes one way is that way)
   const only = product && product.options.length === 1 ? product.options[0]! : ''
   useEffect(() => {
@@ -170,12 +168,11 @@ export function ProductPage({ id, back }: { id: string; back: string }) {
   const { shop, visiting } = got
   const way = wayOf(product)
   const shots = shotsOf(product)
-  const many = sellsMany(product)
-  const lot = times(product, many ? count : 1)
-  const price = priceCents(lot)
-  const postage = postageCents(lot)
-  const most = mostPoints({ points: shop.member.points }, lot)
-  const least = way === 'buy' ? dueCents(lot, most) : 0
+  const price = priceCents(product)
+  const postage = postageCents(product)
+  const most = mostPoints({ points: shop.member.points }, product)
+  // (what it comes down to with their points, the shipping apart: that is checkout's to add)
+  const least = way === 'buy' ? dueCents(product, most) - postage : 0
   const asked = has(shop.orders, product)
   const bought = owned(shop.orders, product)
   const out = soldOut(product) && way !== 'request'
@@ -183,7 +180,6 @@ export function ProductPage({ id, back }: { id: string; back: string }) {
   const colors = product.options.map(colorOf)
   const label = colors.length > 0 && colors.every(Boolean) ? 'Color' : 'Choice'
   const needsOption = product.options.length > 0 && !option
-  const sent = shipsWhen(product)
   const dated = shipsOf(product)
 
   /** The one button, and what it does. Anything bought, asked for or reserved goes through checkout's tray. */
@@ -197,7 +193,8 @@ export function ProductPage({ id, back }: { id: string; back: string }) {
     // what costs nothing need someone for the order to belong to
     if (visiting && !(way === 'buy' && price + postage > 0)) return { text: way === 'request' ? 'Log In to Request' : way === 'reserve' ? 'Log In to Reserve' : 'Log In to Claim', act: () => askLogIn(way === 'request' ? 'request' : null) }
     if (needsOption) return { text: label === 'Color' ? 'Choose a Color' : 'Choose One', off: true }
-    const go = () => checkOut(product, option, many ? count : 1)
+    // (how many of it, for a book, is asked in checkout)
+    const go = () => checkOut(product, option, 1)
     if (way === 'request') return { text: 'Request', act: go }
     if (way === 'reserve') return { text: 'Reserve', act: go }
     return { text: product.status === 'Pre-order' ? 'Pre-order' : price + postage === 0 ? 'Claim' : 'Buy', act: go }
@@ -207,12 +204,11 @@ export function ProductPage({ id, back }: { id: string; back: string }) {
   const each = way === 'request' ? 'On request' : product.priceHidden ? 'Log in for price' : way === 'reserve' ? 'Pre-order' : priceCents(product) === 0 ? 'Free' : fmtCents(priceCents(product))
   /** What it comes to, as the foot says it: a figure, and under it what else there is to know of it. */
   const figure = way === 'request' ? 'On request' : product.priceHidden ? 'Log in for price' : way === 'reserve' ? '' : price === 0 ? 'Free' : fmtCents(price)
-  const under = way !== 'buy' || product.priceHidden || out ? '' : most > 0 && price > 0 ? `${fmtCents(least)} with your points` : postage > 0 ? `+ ${fmtCents(postage)} shipping` : ''
-  // What can be said for certain of its sending, and of which of an edition it is
-  const ships = [product.status === 'Pre-order' && way === 'buy' && sent ? `Ships ${sent}` : '', way === 'buy' && !product.priceHidden && postage > 0 ? fmtCents(postageCents(product)) : ''].filter(Boolean)
-  const edition = product.editionOf ? [`Edition of ${product.editionOf}`, product.left !== null && !out ? `${product.left} left` : ''].filter(Boolean) : []
+  const under = way !== 'buy' || product.priceHidden || out ? '' : most > 0 && price > 0 ? `${fmtCents(least)} with your points` : ''
   // Under its name: what it costs and, where there is something to say of it in a word, that
-  const said = bought ? 'You own this' : out ? 'Sold out' : product.status === 'Pre-order' && way === 'buy' ? 'Pre-order' : ''
+  const sent = product.status === 'Pre-order' && way === 'buy' ? shipsWhen(product) : null
+  const said = bought ? 'You own this' : out ? 'Sold out' : product.status === 'Pre-order' && way === 'buy' ? (sent ? `Pre-order, ships ${sent}` : 'Pre-order') : ''
+  const looking = whole !== null && shots.length > 0
 
   return (
     <Screen
@@ -220,9 +216,12 @@ export function ProductPage({ id, back }: { id: string; back: string }) {
       large
       subtitle={[each, said].filter(Boolean).join(' · ')}
       tone="grouped"
+      // (a photograph looked at whole is on white, to the screen's every edge, and the bar's arrow puts it away)
+      ground={looking ? '#ffffff' : undefined}
       className="pd"
-      leading={<BackButton label={back} />}
+      leading={looking ? <BackButton label="Back to the page" onClick={() => setWhole(null)} /> : <BackButton label={back} />}
       trailing={<Wallet />}
+      cover={looking ? <Whole product={product} shots={shots} at={whole} onClose={() => setWhole(null)} /> : undefined}
       foot={
         <div className="ios-glass pd-buy" role="region" aria-label={`Buy ${product.name}`}>
           <span className="pd-buy__price">
@@ -235,7 +234,7 @@ export function ProductPage({ id, back }: { id: string; back: string }) {
         </div>
       }
     >
-      <Gallery product={product} shots={shots} drawn={drawnOn(shop.products, product)} />
+      <Gallery product={product} shots={shots} drawn={drawnOn(shop.products, product)} onWhole={setWhole} />
       <div className="pd-info">
         {product.description && <p className="pd-words">{product.description}</p>}
         {kept && <p className="pd-words">{kept}</p>}
@@ -258,45 +257,16 @@ export function ProductPage({ id, back }: { id: string; back: string }) {
           </div>
         )}
 
-        {many && way === 'buy' && !out && (
-          <div className="pd-box pd-qty">
-            <span>
-              <small>Quantity</small>
-              <output aria-live="polite">{count}</output>
-            </span>
-            <span className="pd-stepper" role="group" aria-label="Quantity">
-              <button type="button" aria-label="One fewer" disabled={count <= 1} onClick={() => (haptic(), setCount((n) => Math.max(1, n - 1)))}>
-                <Minus size={18} strokeWidth={2.2} aria-hidden />
-              </button>
-              <button type="button" aria-label="One more" disabled={count >= MOST_AT_ONCE} onClick={() => (haptic(), setCount((n) => Math.min(MOST_AT_ONCE, n + 1)))}>
-                <Plus size={18} strokeWidth={2.2} aria-hidden />
-              </button>
-            </span>
-          </div>
-        )}
-
-        {(ships.length > 0 || edition.length > 0) && (
-          <dl className="pd-facts">
-            {ships.length > 0 && (
+        {product.editionOf && (
+          <dl className="pd-figures">
+            <div>
+              <dt>Edition of</dt>
+              <dd>{product.editionOf}</dd>
+            </div>
+            {product.left !== null && !out && (
               <div>
-                <dt>
-                  <Truck size={22} strokeWidth={1.5} aria-hidden />
-                  Shipping:
-                </dt>
-                {ships.map((line) => (
-                  <dd key={line}>{line}</dd>
-                ))}
-              </div>
-            )}
-            {edition.length > 0 && (
-              <div>
-                <dt>
-                  <Layers size={22} strokeWidth={1.5} aria-hidden />
-                  Edition:
-                </dt>
-                {edition.map((line) => (
-                  <dd key={line}>{line}</dd>
-                ))}
+                <dt>Left</dt>
+                <dd>{product.left}</dd>
               </div>
             )}
           </dl>

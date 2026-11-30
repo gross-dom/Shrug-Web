@@ -11,6 +11,7 @@ import { formatter } from '../os/dates'
 import { dockPoint } from '../os/dom'
 import { shrug } from '../os/shrug'
 import { createStore, useStore } from '../os/store'
+import { useThen } from '../os/era'
 import { openApp, wm } from '../os/wm'
 import { launchApp, showCompany, showReply } from '../os/launch'
 import { openOnePager } from '../os/papers'
@@ -44,6 +45,17 @@ type Place = { company: string } | { person: number } | { app: AppId }
 type Line = { kind: 'cmd' | 'out' | 'err' | 'ask' | 'ok' | 'dim' | 'said'; text: string } | { kind: 'link'; text: string; href: string } | { kind: 'go'; text: string; to: Place }
 
 const PATH = 'shrug:case-studies'
+
+// In 2002 it is that system's Terminal (Dom's picture of one, 30 Nov): the day and time of the last login and
+// "Welcome to Darwin!" at its head, and its shell's prompt, which had the machine and the place in brackets
+// and then who is asking: [shrug:~/case-studies] guest%
+const PROMPT_2002 = '[shrug:~/case-studies] guest%'
+/** When this was opened, as that Terminal wrote a login: "Mon Nov 30 12:20:05". */
+const LOGIN = (() => {
+  const now = new Date()
+  const two = (n: number) => String(n).padStart(2, '0')
+  return `${now.toLocaleDateString('en-US', { weekday: 'short' })} ${now.toLocaleDateString('en-US', { month: 'short' })} ${String(now.getDate()).padStart(2, ' ')} ${two(now.getHours())}:${two(now.getMinutes())}:${two(now.getSeconds())}`
+})()
 const dirs = CASE_STUDIES.map(caseDir)
 
 /** What `ls` lists: the private case studies in Shrug's order, then the ones anyone can read. */
@@ -95,8 +107,7 @@ const out = (text: string): Line => ({ kind: 'out', text })
 const counted = (n: number) => ['no', 'one', 'two', 'three', 'four', 'five', 'six'][n] ?? String(n)
 
 /** The case studies anyone can read, each as a line that opens it. */
-const publicOnes = (lead: string): Line[] =>
-  PUBLIC_CASE_STUDIES.length ? [out(`${lead}${counted(PUBLIC_CASE_STUDIES.length)} ${PUBLIC_CASE_STUDIES.length === 1 ? 'is' : 'are'} public:`), ...PUBLIC_CASE_STUDIES.map((study): Line => ({ kind: 'link', text: study.dir, href: study.url }))] : []
+const publicOnes = (lead: string): Line[] => (PUBLIC_CASE_STUDIES.length ? [out(`${lead}${counted(PUBLIC_CASE_STUDIES.length)} ${PUBLIC_CASE_STUDIES.length === 1 ? 'is' : 'are'} public:`), ...PUBLIC_CASE_STUDIES.map((study): Line => ({ kind: 'link', text: study.dir, href: study.url }))] : [])
 
 /** The way to Shrug as a line to press, in the terminal's own case. */
 const wayOn = (): Line => {
@@ -185,8 +196,7 @@ const SELF = ['shrug', 'shrug capital', 'shrug v', 'us', 'you']
  * the names of the others it could have meant. */
 function whois(arg: string): { lines: Line[]; lost?: boolean } {
   const q = folded(arg.trim())
-  if (!q || SELF.includes(q))
-    return { lines: [out(SITE.line), ...ABOUT.facts.map((fact) => out(`${fact.label.toLowerCase().padEnd(10)}${fact.value}`)), { kind: 'go', text: 'about shrug', to: { app: 'about' } }] }
+  if (!q || SELF.includes(q)) return { lines: [out(SITE.line), ...ABOUT.facts.map((fact) => out(`${fact.label.toLowerCase().padEnd(10)}${fact.value}`)), { kind: 'go', text: 'about shrug', to: { app: 'about' } }] }
   const found = [
     ...PEOPLE.map((person, index) => ({ how: named(folded(person.name), q), name: person.name, person: index as number | null, company: null as string | null })),
     ...COMPANIES.map((company) => ({ how: named(folded(company.name), q), name: company.name, person: null as number | null, company: company.key as string | null })),
@@ -194,7 +204,14 @@ function whois(arg: string): { lines: Line[]; lost?: boolean } {
     .filter((one) => one.how >= 0)
     .sort((a, b) => a.how - b.how)
   const best = found[0]
-  if (!best) return { lines: [{ kind: 'err', text: `whois: nobody here called ${arg.trim()}.` }, { kind: 'dim', text: 'the people are in the chat, the companies in the portfolio.' }], lost: true }
+  if (!best)
+    return {
+      lines: [
+        { kind: 'err', text: `whois: nobody here called ${arg.trim()}.` },
+        { kind: 'dim', text: 'the people are in the chat, the companies in the portfolio.' },
+      ],
+      lost: true,
+    }
   const others = found.slice(1, 6).map((one) => one.name)
   const also: Line[] = others.length ? [{ kind: 'dim', text: `also: ${others.join(', ')}${found.length > 6 ? ', …' : ''}` }] : []
   if (best.person !== null) {
@@ -321,7 +338,13 @@ function respond(value: string, step: Term['step']): { lines: Line[]; step?: Ter
       if (rulesNamed(arg)) return { lines: RULES.map(out) }
       const open = publicNamed(arg)
       if (open) return { lines: [out(`${open.dir} is public:`), { kind: 'link', text: open.dir, href: open.url }] }
-      return { lines: [{ kind: 'err', text: DENIED }, { kind: 'ask', text: QUESTION }], step: 'ask' }
+      return {
+        lines: [
+          { kind: 'err', text: DENIED },
+          { kind: 'ask', text: QUESTION },
+        ],
+        step: 'ask',
+      }
     }
     case 'open': {
       if (!arg) return { lines: [out(`open: what? ${OPEN_HINT}.`)] }
@@ -340,7 +363,14 @@ function respond(value: string, step: Term['step']): { lines: Line[]; step?: Ter
       const shut = privateNamed(arg)
       const company = shut && companyFiled(shut)
       if (shut && company) return { lines: [out(`${shut} is private. here’s ${company.name} in the portfolio.`)], show: { company: company.key } }
-      if (shut) return { lines: [{ kind: 'err', text: DENIED }, { kind: 'ask', text: QUESTION }], step: 'ask' }
+      if (shut)
+        return {
+          lines: [
+            { kind: 'err', text: DENIED },
+            { kind: 'ask', text: QUESTION },
+          ],
+          step: 'ask',
+        }
       return { lines: [{ kind: 'err', text: `open: nothing called ${arg}. try ${OPEN_HINT}.` }] }
     }
     case 'whoami':
@@ -384,7 +414,13 @@ function respond(value: string, step: Term['step']): { lines: Line[]; step?: Ter
     case 'shrug':
       return { lines: [out('that’s us.')] }
   }
-  return { lines: [{ kind: 'err', text: `command not found: ${word}` }, { kind: 'dim', text: step === 'ask' ? 'y or n answers the question. help lists the rest.' : 'help lists what there is.' }], lost: true }
+  return {
+    lines: [
+      { kind: 'err', text: `command not found: ${word}` },
+      { kind: 'dim', text: step === 'ask' ? 'y or n answers the question. help lists the rest.' : 'help lists what there is.' },
+    ],
+    lost: true,
+  }
 }
 
 /** Opens an app from the shell: its window on the desktop, the app itself on the phone. Everything `open`
@@ -545,13 +581,26 @@ function GoLine({ text, to }: { text: string; to: Place }) {
 /** Everything the terminal has printed, top to bottom. */
 export function TerminalLog() {
   const log = useStore(term, (t) => t.log)
+  const then = useThen()
   return (
     <div className="term__log" role="log" aria-live="polite" aria-label="Case studies terminal">
+      {then && (
+        <>
+          <div className="term__then">Last login: {LOGIN} on ttyp1</div>
+          <div className="term__then">Welcome to Darwin!</div>
+        </>
+      )}
       {[...intro, ...log].map((line, i) =>
         line.kind === 'cmd' ? (
-          <Prompt key={i} path={PATH}>
-            {line.text}
-          </Prompt>
+          then ? (
+            <div key={i} className="ss-term__line ss-term__prompt term__then">
+              {PROMPT_2002} {line.text}
+            </div>
+          ) : (
+            <Prompt key={i} path={PATH}>
+              {line.text}
+            </Prompt>
+          )
         ) : line.kind === 'link' ? (
           <LinkLine key={i} text={line.text} href={line.href} />
         ) : line.kind === 'go' ? (
@@ -572,6 +621,7 @@ export const bareClick = (e: MouseEvent) => !(e.target as HTMLElement).closest('
 /** The terminal itself, without a window round it: the log and the line being typed. */
 export function TerminalScreen() {
   const step = useStore(term, (t) => t.step)
+  const then = useThen()
   const lines = useStore(term, (t) => t.log.length)
   const { typed, setTyped, say, onKeyDown } = useLine(backToQuestion)
   const input = useRef<HTMLInputElement>(null)
@@ -618,7 +668,8 @@ export function TerminalScreen() {
     >
       <TerminalLog />
       <label className="term__entry">
-        <span aria-hidden>&gt;</span>
+        {/* (in 2002 what is typed follows the shell's own prompt; a question is answered at a bare cursor) */}
+        {then ? step !== 'ask' && <span aria-hidden>{PROMPT_2002}</span> : <span aria-hidden>&gt;</span>}
         <input
           ref={input}
           className="term__input"

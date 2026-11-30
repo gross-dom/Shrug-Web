@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { Check, ChevronRight } from 'lucide-react'
-import { asksAddress, dueCents, fitPoints, fmtCents, fmtPoints, mostPoints, numberOf, onFile, postageCents, priceCents, sellsMany, soldOut, times, wayOf, type Product } from '../../../store/shared/rules'
+import { Check, ChevronRight, Minus, Plus } from 'lucide-react'
+import { asksAddress, dueCents, fitPoints, fmtCents, fmtPoints, MOST_AT_ONCE, mostPoints, numberOf, onFile, postageCents, priceCents, sellsMany, soldOut, times, wayOf, type Product } from '../../../store/shared/rules'
 import type { Placed, Shop } from '../../../store/src/backend'
 import { PointsMark } from '../../../store/src/brand'
 import { Pay, whyNot } from '../../../store/src/Pay'
@@ -18,8 +18,9 @@ import '../../styles/phone/shop.css'
 
 // Buying, on the phone: one tray (ui.tsx, `Tray`), up over whatever is being bought, wherever that is: a
 // piece in ArtStore, a book in Books, a chair in Workspace. It is the store's own checkout (store/src/
-// Product.tsx) drawn as the phone's: what it is, the points a member would use (theirs to ease off), where it
-// is going, the total, and the ways to pay, set as Apple's store sets its two (Apple Pay's in black, the
+// Product.tsx) drawn as the phone's: what it is, how many of it (a book: Dom, 30 Nov, "we can probably do the
+// quantity selector on the next page"), the points a member would use (theirs to ease off), where it is
+// going, what it costs to send, the total, and the ways to pay, set as Apple's store sets its two (Apple Pay's in black, the
 // other in blue); then, in the same tray, the receipt. The sums are the store's rules (store/shared/rules.ts)
 // and the payment is the store's own (store/src/Pay.tsx): nothing about money is worked out here that is not
 // worked out there.
@@ -39,9 +40,11 @@ export function checkOut(product: Pick<Product, 'id'>, option = '', count = 1) {
   openSheet(CHECKOUT)
 }
 
-function Checkout({ product, shop, visiting, option, count }: { product: Product; shop: Shop; visiting: boolean; option: string; count: number }) {
+function Checkout({ product, shop, visiting, option, count: asked }: { product: Product; shop: Shop; visiting: boolean; option: string; count: number }) {
   const way = wayOf(product)
   const many = sellsMany(product)
+  /** How many of it, where it is sold in numbers: asked here, in the tray. */
+  const [count, setCount] = useState(asked)
   const lot = times(product, many ? count : 1)
   // What the member has to spend. It stays as it was once something is bought, so that the receipt's sums
   // are the ones that were paid
@@ -49,6 +52,14 @@ function Checkout({ product, shop, visiting, option, count }: { product: Product
   const most = mostPoints({ points: balance }, lot)
   // To begin with every point it will take is used: that is its best price, and the member can ease them off
   const [wanted, setWanted] = useState(most)
+  /** More of it or fewer: every point the lot will take is put towards it again, as at first. */
+  const howMany = (to: number) => {
+    setCount(to)
+    setWanted(mostPoints({ points: balance }, times(product, to)))
+    setError('')
+  }
+  const fewest = 1
+  const greatest = Math.max(1, Math.min(MOST_AT_ONCE, product.left ?? MOST_AT_ONCE))
   const [done, setDone] = useState<Placed | null>(null)
   const [typed, setTyped] = useState('')
   /** A visitor's email (where the receipt goes, and what the account their payment makes is under) and name. */
@@ -217,6 +228,23 @@ function Checkout({ product, shop, visiting, option, count }: { product: Product
           </span>
           {way === 'buy' && <span className="co-price">{price === 0 ? 'Free' : fmtCents(price)}</span>}
         </div>
+
+        {many && way === 'buy' && (
+          <div className="pd-box pd-qty">
+            <span>
+              <small>Quantity</small>
+              <output aria-live="polite">{count}</output>
+            </span>
+            <span className="pd-stepper" role="group" aria-label="Quantity">
+              <button type="button" aria-label="One fewer" disabled={count <= fewest} onClick={() => howMany(Math.max(fewest, count - 1))}>
+                <Minus size={18} strokeWidth={2.2} aria-hidden />
+              </button>
+              <button type="button" aria-label="One more" disabled={count >= greatest} onClick={() => howMany(Math.min(greatest, count + 1))}>
+                <Plus size={18} strokeWidth={2.2} aria-hidden />
+              </button>
+            </span>
+          </div>
+        )}
 
         {visiting && way === 'buy' && (
           <div className="co-fields">

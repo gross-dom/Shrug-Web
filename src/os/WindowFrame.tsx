@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { Popover } from '../kit/motion/Popover'
 import { APPS, type AppId, type Size } from './apps'
 import { minPoint } from './dom'
-import { era, nameThen } from './era'
+import { barSaid, titleThen, era, nameThen } from './era'
 import { BrowserBars, BrowserFoot, PAGES } from './EraBrowser'
 import { useStore } from './store'
 import { activeApp, clampRect, closeApp, focusApp, freeRect, geometry, least, metrics, minimizeApp, placeApp, setPreview, tileApp, toggleZoom, wm, type Rect, type Tile } from './wm'
@@ -66,6 +66,8 @@ export function WindowFrame({ id, children }: { id: AppId; children: ReactNode }
   const active = useStore(wm, (s) => activeApp(s) === id)
   const compact = useStore(wm, (s) => s.compact)
   const year = useStore(era, (e) => e.is)
+  /** What the window itself has to say in its bar in 2002, if it has anything (os/era.ts, barSays). */
+  const said = useStore(barSaid, (b) => b[id])
   /** In 2002 a window wears a bar across its head (Portfolio has its own). */
   const titled = !compact && year === '2002' && id !== 'finder'
   /** And those that would have been pages then are looked at in a browser (os/EraBrowser.tsx). */
@@ -378,7 +380,7 @@ export function WindowFrame({ id, children }: { id: AppId; children: ReactNode }
           dragged by it, and the lights sit in it. Portfolio's is its own, since it is named for what it shows) */}
       {titled && (
         <div className="wf__title" data-drag aria-hidden>
-          <span>{nameThen(id, spec.name, true)}</span>
+          <span>{said ?? titleThen(id, spec.name)}</span>
         </div>
       )}
       {page && <BrowserBars id={id} />}

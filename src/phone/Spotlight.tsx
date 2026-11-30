@@ -129,6 +129,10 @@ const glyph = (icon: ReactNode) => (size: number) => (
 
 /** The apps, in the order the Home Screen has them: the Dock's, then the rest. */
 const APP_ORDER: PhoneApp[] = [...DOCKED, ...ON_HOME, ...OFF_HOME]
+/** The apps suggested before anything is typed: two rows of four (Dom, 30 Nov: "2 rows of apps is fine in
+ * here. Don't need three"). The two with no icon on the Home Screen keep their places, search being how they
+ * are come to; Contacts and Notes, which are a press away in the Dock, give up theirs, and are still found by name. */
+const SUGGESTED: PhoneApp[] = APP_ORDER.filter((id) => id !== 'finder' && id !== 'notes').slice(0, 8)
 
 /** The site's own word for what an app is, where that is neither of its names (the one here, the one
  * on the desktop): it counts as a name. */
@@ -655,7 +659,7 @@ export function Spotlight() {
             <>
               <Group title="Siri Suggestions">
                 <div className="spot-apps" role="presentation">
-                  {APP_ORDER.map((id) => (
+                  {SUGGESTED.map((id) => (
                     <button key={id} type="button" className="spot-app" role="option" aria-selected={false} tabIndex={-1} data-spot-item onClick={() => launch(id)}>
                       <span className="spot-app__icon">
                         <PhoneIcon id={id} />

@@ -12,7 +12,7 @@ import { account, askLogIn, logIn } from '../os/account'
 import { CAN_POST, mailtoShrug, postToShrug, SHRUG_MAIL } from '../phone/apps/outbox'
 import '../styles/desk/mail.css'
 import { useThen } from '../os/era'
-import { EraMail } from './EraMail'
+import { EraMailApp } from './EraMailApp'
 
 // Mail (design/v1, "Mail", and Dom's notes after testing it): twenty email exchanges that led to something,
 // in a window that looks and is driven as Superhuman is. The emails cannot be changed and nothing is sent
@@ -169,7 +169,7 @@ const ICON: Partial<Record<string, ReactNode>> = {
 
 export function MailApp() {
   // (in 2002, Change Era, it is drawn as that year would have had it)
-  return useThen() ? <EraMail /> : <MailToday />
+  return useThen() ? <EraMailApp /> : <MailToday />
 }
 
 function MailToday() {

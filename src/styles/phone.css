@@ -1747,6 +1747,24 @@ html:not([data-input='touch']) :is(.sb-lock, .sb-home, .sb-apps[data-switcher]) 
   display: none;
 }
 
+/* Inside an app, on a real phone, no bar is drawn at the foot (Dom, 30 Nov: "The black line at the bottom
+   should be removed (we have the back arrow above)"): an app's first screen has the way Home at its head,
+   and the browser's own bar is right under the page. What floats at an app's foot then sits nearer the foot,
+   and a page runs further down. The bar is still there to be swept, unseen and thinner, in the gap that is
+   left under those controls; and its two keys stay, for a keyboard and a screen reader. */
+.ph--bleed .sb-homebar[data-at='app'] {
+  height: 12px;
+}
+
+.ph--bleed .sb-homebar[data-at='app'] .sb-homebar__pill {
+  opacity: 0;
+}
+
+.ph--bleed:not([data-keyboard]) .sb-slot {
+  --home: calc(16px + var(--below));
+  --foot-gap: calc(14px + var(--below));
+}
+
 /* ---- A phone on its side ----
    A real iPhone keeps its Lock Screen and Home Screen upright when it is
    turned; a page is turned with the browser. So on a short, wide screen those

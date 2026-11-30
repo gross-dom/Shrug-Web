@@ -205,6 +205,14 @@
   scrollbar-width: none;
 }
 
+/* What is laid over the whole page, under its bars, on the page's own ground (ui.tsx, `cover`) */
+.ios-cover {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  background: var(--page, #fff);
+}
+
 /* A page that is only read takes the keyboard itself (its arrows scroll it): its ring is drawn just inside the screen */
 .ios-screen__scroll:focus-visible {
   outline-offset: -4px;
@@ -227,8 +235,9 @@
   flex-direction: column;
 }
 
+/* (it stands a little clear of the bar's buttons: Dom, 30 Nov, "The title is slightly too close to the back arrow") */
 .ios-large {
-  margin: 0 20px 6px;
+  margin: 10px 20px 6px;
   font-size: 34px;
   font-weight: 700;
   line-height: 41px;
@@ -897,6 +906,11 @@ html[data-input='touch'] .ios-search:has(:focus-visible) {
 
 .ios-sheet[data-detent='medium'] .ios-sheet__shade {
   background: rgb(0 0 0 / 0.12);
+}
+
+/* (a sheet that asks for black behind it: nothing of the app shows over its head) */
+.ios-sheet[data-black] .ios-sheet__shade {
+  background: #000;
 }
 
 .ios-sheet__panel {

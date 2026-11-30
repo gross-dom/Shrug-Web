@@ -9,7 +9,7 @@ import type { AppId } from './apps'
 // keyboard and from assistive technology, which have the window's own controls.
 
 /** The windows that are pages in 2002, and the word in the address that opens each. */
-export const PAGES: Partial<Record<AppId, string>> = { store: 'artstore', books: 'books', workspace: 'workspace', myvip: 'myvip', mail: 'mail', weather: 'weather', arcade: 'arcade' }
+export const PAGES: Partial<Record<AppId, string>> = { store: 'artstore', books: 'books', workspace: 'workspace', myvip: 'myvip', weather: 'weather', arcade: 'arcade' }
 
 const TOOLS: [string, string][] = [
   ['Back', 'M13 4 5 10l8 6v-4h4V8h-4z'],

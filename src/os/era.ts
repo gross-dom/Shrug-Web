@@ -1,7 +1,7 @@
 import { asked } from './address'
 import type { AppId } from './apps'
 import { createStore, useStore } from './store'
-import { pileWhen, wm } from './wm'
+import { fitToYear, pileWhen, wm } from './wm'
 
 // Change Era (Beta): the desk as it would have been drawn in another year (Dom, 28 Nov). There is one other
 // year so far, 2002: Mac OS X 10.2, the Aqua of pinstripes, gel buttons and a flat glass Dock. It is a dress
@@ -35,6 +35,8 @@ pileWhen(() => era.get().is === '2002')
 
 export function setEra(is: Era) {
   era.set({ is })
+  // (a window that was sized as what it is in the other year is made a size it can be in this one: wm.ts)
+  fitToYear()
   try {
     window.localStorage.setItem(KEPT, is)
   } catch {
@@ -84,3 +86,22 @@ export function useThen() {
 export const appThen = (id: AppId, then: boolean): AppId | null => (!then ? id : id === 'photobooth' ? 'arcade' : id === 'youtube' ? null : id)
 
 export const nameThen = (id: string, name: string, then: boolean) => (then ? (NAMES_2002[id] ?? name) : name)
+
+/** What is written in a window's bar in 2002, where that is not the app's name: Terminal's bar there named
+ * the program and the terminal it was on, whatever was being done in it (Dom's picture of one, 30 Nov). The
+ * app is still called what it is called (Case Studies) in the Dock and the menus. */
+const TITLES_2002: Record<string, string> = { terminal: 'Terminal — ttyp1' }
+export const titleThen = (id: string, name: string) => TITLES_2002[id] ?? nameThen(id, name, true)
+
+/** And what a window itself has to say there in place of that, while it has it: that system's Mail had in its
+ * bar the name of the mailbox that was open ("In"), not the program's (apps/EraMailApp.tsx). */
+export const barSaid = createStore<Record<string, string>>({})
+export function barSays(id: string, words: string | null) {
+  barSaid.set((said) => {
+    if ((said[id] ?? null) === words) return said
+    const next = { ...said }
+    if (words === null) delete next[id]
+    else next[id] = words
+    return next
+  })
+}

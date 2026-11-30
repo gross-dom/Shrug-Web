@@ -589,3 +589,116 @@
     0 0 0 1px #2f5fb5,
     0 0 0 3px #5a96f0;
 }
+
+/* ---- The account's menu (someone logged in), as a menu let down from the menu bar's right was in that system
+        (its own picture of one, the Displays menu): the menu's own stripes and square corners, rows 19 high in
+        the system's face at 14, the one under the pointer blue from edge to edge with white words, its groups
+        parted by a gap and no line, and what cannot be pressed (who they are, their points) in grey. */
+
+.os[data-era='2002'] .account:has(> .account__menu) {
+  width: 264px;
+  /* (it hangs from the bar itself) */
+  margin-top: 0;
+  padding: 3px 0 4px;
+  border-radius: 0;
+  background: repeating-linear-gradient(to bottom, rgba(255, 255, 255, 0.95) 0, rgba(255, 255, 255, 0.95) 2px, rgba(241, 241, 241, 0.93) 2px, rgba(241, 241, 241, 0.93) 4px);
+}
+
+.os[data-era='2002'] .account__menu {
+  gap: 0;
+}
+
+.os[data-era='2002'] .account__menu .account__who {
+  gap: 8px;
+  margin: 0;
+  padding: 3px 21px 4px;
+}
+
+.os[data-era='2002'] .account__menu .account__who :is(.ss-avatar, .shrug-avatar, .chat-face, .face) {
+  width: 24px !important;
+  height: 24px !important;
+  border-radius: 2px;
+}
+
+.os[data-era='2002'] .account__menu .account__who b {
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 17px;
+}
+
+.os[data-era='2002'] .account__menu .account__who small {
+  color: #6a6a6a !important;
+  font-size: 11px;
+  line-height: 13px;
+}
+
+.os[data-era='2002'] .account__menu .account__row {
+  height: 19px;
+  margin: 0;
+  padding: 0 21px;
+  border-radius: 0;
+  font-size: 14px;
+  line-height: 19px;
+}
+
+.os[data-era='2002'] .account__menu .account__row--still,
+.os[data-era='2002'] .account__menu .account__row--still small {
+  color: #8e8e8e !important;
+}
+
+.os[data-era='2002'] .account__menu .account__row small {
+  font-size: 12px;
+}
+
+.os[data-era='2002'] .account__menu :where(a, button).account__row:is(:hover, :focus-visible) {
+  background: var(--era-blue);
+  color: #fff !important;
+  outline: none;
+}
+
+.os[data-era='2002'] .account__menu hr {
+  height: 9px;
+  margin: 0;
+  background: none;
+}
+
+/* ---- The sheet to log in, set out as that system set out a pane that asked who you were (Dom's picture of
+        the Internet pane's "Set up your iTools account", 30 Nov): what is asked for is named at the field's
+        left, with a colon, and nothing waits inside the field; and the button that goes on is small, at the
+        right, under it. */
+
+.os[data-era='2002'] .account__form:not(.account__menu) .account__field {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: 6px;
+}
+
+.os[data-era='2002'] .account__form:not(.account__menu) .account__field > :is(.sr-only, .account__label) {
+  position: static !important;
+  width: auto !important;
+  height: auto !important;
+  overflow: visible !important;
+  clip-path: none !important;
+  color: #000;
+  font-size: 13px;
+  font-weight: 400;
+  text-align: right;
+}
+
+.os[data-era='2002'] .account__form:not(.account__menu) .account__field > :is(.sr-only, .account__label)::after {
+  content: ':';
+}
+
+.os[data-era='2002'] .account__form:not(.account__menu) .account__field input::placeholder {
+  color: transparent;
+}
+
+.os[data-era='2002'] .account__form:not(.account__menu) .account__go {
+  justify-self: end;
+  width: auto;
+  min-width: 86px;
+  height: 20px;
+  padding: 0 16px;
+  border-radius: 10px;
+}

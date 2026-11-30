@@ -3,6 +3,7 @@ import { Check, ChevronLeft } from 'lucide-react'
 import { APPLICATION, PREFERENCES, type Question, type Survey } from '../data/investors'
 import { Window } from '../kit/window'
 import { account, askLogIn, isLP } from '../os/account'
+import { useThen } from '../os/era'
 import { AppIcon } from '../os/icons'
 import { launchApp } from '../os/launch'
 import { useStore } from '../os/store'
@@ -67,14 +68,19 @@ function Choices({ q, picked, onPick }: { q: Question; picked: string[]; onPick:
   )
 }
 
-function Fields({ q, typed, onType }: { q: Question; typed: Typed; onType: (next: Typed) => void }) {
+function Fields({ q, typed, onType, then }: { q: Question; typed: Typed; onType: (next: Typed) => void; then: boolean }) {
   return (
     <div className="inv-fields">
       {(q.fields ?? []).map((field) => (
         <label key={field.id} className="inv-field">
-          <span>{field.label}</span>
+          {/* (in 2002 a field is named at its left with a colon, and says under its name that it may be left
+              empty, as that system's assistant set a form out; it had no words waiting inside a field) */}
+          <span>
+            {then && !/[?:.]$/.test(field.label) ? `${field.label}:` : field.label}
+            {then && field.optional && <small>(optional)</small>}
+          </span>
           {field.kind === 'words' ? (
-            <textarea rows={3} placeholder={field.hint} value={typed[field.id]} onChange={(e) => onType({ ...typed, [field.id]: e.target.value })} />
+            <textarea rows={3} placeholder={then ? undefined : field.hint} value={typed[field.id]} onChange={(e) => onType({ ...typed, [field.id]: e.target.value })} />
           ) : (
             <input
               type={field.kind === 'email' ? 'email' : 'text'}
@@ -82,7 +88,7 @@ function Fields({ q, typed, onType }: { q: Question; typed: Typed; onType: (next
               autoComplete={field.kind === 'email' ? 'email' : 'name'}
               autoCapitalize={field.kind === 'email' ? 'none' : 'words'}
               spellCheck={false}
-              placeholder={field.hint}
+              placeholder={then ? undefined : field.hint}
               value={typed[field.id]}
               onChange={(e) => onType({ ...typed, [field.id]: e.target.value })}
             />
@@ -98,6 +104,8 @@ function Flow({ survey, first, from, anon }: { survey: Survey; first: string; fr
   // -1 is its first page, the questions are 0 and up, and the last is the page after them
   const [step, setStep] = useState(-1)
   const [dir, setDir] = useState<1 | -1>(1)
+  /** In 2002 it is set out as that system's Setup Assistant was (Dom's pictures of it, 30 Nov): styles/era-2002-apps.css. */
+  const then = useThen()
   const [answers, setAnswers] = useState<Answers>({})
   const [typed, setTyped] = useState<Typed>({ name: from.name, email: from.email, note: '' })
   const [state, setState] = useState<'asking' | 'sending' | 'failed'>('asking')
@@ -148,7 +156,8 @@ function Flow({ survey, first, from, anon }: { survey: Survey; first: string; fr
   return (
     <form className="inv" onSubmit={onSubmit} noValidate>
       <div className="inv-top">
-        {step >= 0 && !done && (
+        {/* (the way back is at the head, today; that assistant had it at the foot, beside Continue) */}
+        {!then && step >= 0 && !done && (
           <button type="button" className="inv-back" aria-label="Back" onClick={() => go(step - 1)}>
             <ChevronLeft size={19} strokeWidth={2.4} aria-hidden />
           </button>
@@ -175,7 +184,7 @@ function Flow({ survey, first, from, anon }: { survey: Survey; first: string; fr
           <>
             <h1 tabIndex={-1}>{q.title}</h1>
             {q.says && <p>{q.says}</p>}
-            {q.kind === 'fields' ? <Fields q={q} typed={typed} onType={(next) => (setTyped(next), setState('asking'))} /> : <Choices q={q} picked={answers[q.id] ?? []} onPick={(next) => (setAnswers({ ...answers, [q.id]: next }), setState('asking'))} />}
+            {q.kind === 'fields' ? <Fields q={q} typed={typed} then={then} onType={(next) => (setTyped(next), setState('asking'))} /> : <Choices q={q} picked={answers[q.id] ?? []} onPick={(next) => (setAnswers({ ...answers, [q.id]: next }), setState('asking'))} />}
           </>
         ) : (
           <>
@@ -193,16 +202,30 @@ function Flow({ survey, first, from, anon }: { survey: Survey; first: string; fr
         <p className="inv-said" role="status" aria-live="polite">
           {state === 'failed' ? 'That didn’t send. Check your connection and try again.' : ''}
         </p>
-        {last && !CAN_POST ? (
-          // No inbox on this site yet: it is handed to their own mail app, written out
-          <a className="inv-go" aria-disabled={!ready || undefined} href={ready ? mailtoShrug(survey.subject, text) : undefined} onClick={() => ready && (setHow('handed'), go(total))}>
-            Send from your mail app
-          </a>
-        ) : (
-          <button type="submit" className="inv-go" aria-disabled={!ready || state === 'sending' || undefined}>
-            {done ? (survey.id === 'preferences' ? 'Open Updates' : 'Done') : step < 0 ? survey.intro.go : last ? (state === 'sending' ? 'Sending…' : survey.id === 'preferences' ? 'Save' : 'Submit') : 'Continue'}
-          </button>
-        )}
+        {(() => {
+          const key =
+            last && !CAN_POST ? (
+              // No inbox on this site yet: it is handed to their own mail app, written out
+              <a className="inv-go" aria-disabled={!ready || undefined} href={ready ? mailtoShrug(survey.subject, text) : undefined} onClick={() => ready && (setHow('handed'), go(total))}>
+                Send from your mail app
+              </a>
+            ) : (
+              <button type="submit" className="inv-go" aria-disabled={!ready || state === 'sending' || undefined}>
+                {done ? (survey.id === 'preferences' ? 'Open Updates' : 'Done') : step < 0 ? survey.intro.go : last ? (state === 'sending' ? 'Sending…' : survey.id === 'preferences' ? 'Save' : 'Submit') : 'Continue'}
+              </button>
+            )
+          if (!then) return key
+          return (
+            <div className="inv-keys">
+              {step >= 0 && !done && (
+                <button type="button" className="inv-go inv-go--back" onClick={() => go(step - 1)}>
+                  Go Back
+                </button>
+              )}
+              {key}
+            </div>
+          )
+        })()}
         {step < 0 && anon && (
           <button type="button" className="inv-link" onClick={() => askLogIn('invest')}>
             Already an LP? Log In

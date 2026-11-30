@@ -2,7 +2,6 @@ import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } f
 import { BookOpen, Library, List } from 'lucide-react'
 import { soldOut, wayOf, type Order, type Product } from '../../../store/shared/rules'
 import { shotsOf } from '../../../store/src/pictures'
-import { shipsWhen } from '../../../store/src/words'
 import { ReaderPages, useReading } from '../../apps/Reader'
 import { editionOf, EDITIONS } from '../../data/editions'
 import { useShelf, wantShop } from '../../os/shop'
@@ -128,10 +127,11 @@ function Shelves() {
                 <StoreCard
                   small
                   pic={<Cover book={b} n={n} title={b.name} />}
-                  note={tab}
-                  tone={mine ? 'on' : tab === 'Pre-order' ? 'gold' : undefined}
+                  // (that it is a pre-order, and when it ships, are on the book's own page: Dom, 30 Nov. Here every
+                  // tile is a cover, a name and a button, and so every tile is the same height)
+                  note={mine ? tab : null}
+                  tone={mine ? 'on' : undefined}
                   name={b.name}
-                  under={shipsWhen(b, true) ? `Ships ${shipsWhen(b, true)}` : null}
                   action={out ? 'Sold Out' : mine ? 'View' : tab === 'Pre-order' ? 'Pre-order' : 'Buy'}
                   quiet={out}
                   more={`. ${n + 1} of ${books.length}`}

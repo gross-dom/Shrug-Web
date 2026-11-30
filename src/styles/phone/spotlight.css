@@ -863,8 +863,14 @@
 
 /* Dark enough that the wallpaper's own light and dark ends read as one colour behind it: the strips the
    browser's bars take their colour from (chrome.ts) are that colour too, so the ground has no edge */
+/* (and at its foot the ground comes to one flat colour, which is the very colour the browser's lower bar is
+   given (chrome.ts, WALLPAPER_DIMMED): however a phone blurs and deepens the wallpaper behind the shade,
+   the page and the bar under it are then one. Dom, 30 Nov: "Match background colour behind the URL to the
+   background colour here") */
 .spot-away {
-  background: rgb(10 11 16 / 0.82);
+  background:
+    linear-gradient(to top, #171a36 0, rgb(23 26 54 / 0) 120px),
+    rgb(10 11 16 / 0.82);
 }
 
 .kb {

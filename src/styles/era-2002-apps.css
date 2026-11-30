@@ -473,7 +473,11 @@
     0 1px 2px rgba(0, 0, 0, 0.28);
 }
 
-/* ================= Case Studies: Terminal ================= */
+/* ================= Case Studies: that system's Terminal (Dom's picture of one, 30 Nov) =================
+   Black on white in Monaco at ten, its lines close and unspaced, hard against the window's left; the last
+   login and "Welcome to Darwin!" at its head; the shell's own prompt, in brackets, before what is typed; a
+   grey block where the next letter goes; and its scroll bar always there down the right. (What it says is
+   Terminal.tsx's; its bar is named "Terminal — ttyp1": os/era.ts.) */
 
 .os[data-era='2002'] .wf[data-app='terminal'] .ss-window__bar {
   display: none;
@@ -485,15 +489,38 @@
   background: #fff;
 }
 
+.os[data-era='2002'] .wf[data-app='terminal'] .term__screen {
+  gap: 0;
+  padding: 2px 4px 6px;
+  overflow-y: scroll;
+}
+
 .os[data-era='2002'] .wf[data-app='terminal'] .term__screen,
 .os[data-era='2002'] .wf[data-app='terminal'] .term__screen :is(div, span, label, input, a, button) {
   color: #000;
   font-family: Monaco, Menlo, 'DejaVu Sans Mono', monospace;
-  font-size: 11.5px;
+  font-size: 10px;
+  line-height: 13px;
+  letter-spacing: 0;
+}
+
+.os[data-era='2002'] .wf[data-app='terminal'] .term__log {
+  gap: 0;
+}
+
+.os[data-era='2002'] .wf[data-app='terminal'] .term__log > * + .ss-term__prompt {
+  margin-top: 0;
+}
+
+.os[data-era='2002'] .wf[data-app='terminal'] .term__entry {
+  gap: 6px;
+  min-height: 13px;
 }
 
 .os[data-era='2002'] .wf[data-app='terminal'] .term__input {
-  caret-color: #000;
+  height: 13px;
+  caret-color: #7f7f7f;
+  caret-shape: block;
 }
 
 /* ================= Wallpapers: a pane of System Preferences ================= */
@@ -867,7 +894,12 @@
   font-size: 13px;
 }
 
-/* ================= Accredited Investors Only: an assistant ================= */
+/* ================= Accredited Investors Only: that system's Setup Assistant =================
+   Set out after it (Dom's pictures of it, 30 Nov: "Select Time Zone", "Create Your Account"): on the stripes,
+   a large title in the system's face, light and centred, near the head of the window; under it what is asked,
+   centred; the answers in the middle of the page, each a round button or a box with its words beside it; a
+   form's fields named at their left, with a colon; and at the foot, side by side in the middle, "Go Back" and
+   "Continue", two small white gel buttons. Nothing at its head but the title: the way back is at the foot. */
 
 .os[data-era='2002'] .wf[data-app='investors'] .ss-window__bar {
   display: none;
@@ -878,30 +910,156 @@
 }
 
 .os[data-era='2002'] .wf[data-app='investors'] .inv,
-.os[data-era='2002'] .wf[data-app='investors'] .inv :is(h1, h2, p, span, label, button, input, textarea) {
+.os[data-era='2002'] .wf[data-app='investors'] .inv :is(h1, h2, p, span, label, button, input, textarea, small, a) {
   font-family: var(--era-font);
   letter-spacing: 0;
 }
 
-.os[data-era='2002'] .wf[data-app='investors'] .inv h1 {
-  font-size: 20px;
-  font-weight: 700;
-  line-height: 26px;
+/* (how far along is still said, to whoever is read it: that assistant drew nothing for it) */
+.os[data-era='2002'] .wf[data-app='investors'] .inv-top {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 
-.os[data-era='2002'] .wf[data-app='investors'] .inv p {
+.os[data-era='2002'] .wf[data-app='investors'] .inv-page {
+  justify-content: flex-start;
+  padding: 34px 40px 8px;
+}
+
+.os[data-era='2002'] .wf[data-app='investors'] .inv-page:is([data-kind='intro'], [data-kind='done']) {
+  padding-top: 58px;
+}
+
+.os[data-era='2002'] .wf[data-app='investors'] .inv h1 {
+  max-width: none;
+  color: #000;
+  font-size: 30px;
+  font-weight: 400;
+  line-height: 36px;
+  text-wrap: balance;
+}
+
+.os[data-era='2002'] .wf[data-app='investors'] .inv-page > p {
+  max-width: 380px;
+  margin-top: 16px;
   color: #000;
   font-size: 13px;
-  line-height: 18px;
+  line-height: 17px;
+}
+
+/* (the assistant's own picture heads its first page, at the size that system drew one in a window) */
+.os[data-era='2002'] .wf[data-app='investors'] .inv-icon {
+  width: 64px;
+  height: 64px;
+  margin-bottom: 14px;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.os[data-era='2002'] .wf[data-app='investors'] .inv-tick {
+  display: none;
+}
+
+/* The answers: in the middle of the page, their words beside their buttons */
+.os[data-era='2002'] .wf[data-app='investors'] .inv-choices {
+  display: inline-grid;
+  width: auto;
+  max-width: 100%;
+  gap: 5px;
+  margin-top: 26px;
+}
+
+.os[data-era='2002'] .wf[data-app='investors'] .inv-choices[data-long] {
+  column-gap: 26px;
+}
+
+/* A form: each field named at its left, as "Name:", what may be left empty saying so under its name */
+.os[data-era='2002'] .wf[data-app='investors'] .inv-fields {
+  display: grid;
+  gap: 10px;
+  width: 100%;
+  max-width: 400px;
+  margin-top: 26px;
+}
+
+.os[data-era='2002'] .wf[data-app='investors'] .inv-field {
+  display: grid;
+  grid-template-columns: 148px minmax(0, 1fr);
+  align-items: baseline;
+  gap: 8px;
+}
+
+.os[data-era='2002'] .wf[data-app='investors'] .inv-field > span {
+  color: #000;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 17px;
+  text-align: right;
+}
+
+.os[data-era='2002'] .wf[data-app='investors'] .inv-field > span small {
+  display: block;
+  font-size: 10px;
+  line-height: 13px;
+}
+
+.os[data-era='2002'] .wf[data-app='investors'] .inv-field :is(input, textarea) {
+  width: 100%;
+  min-height: 0;
+  height: 22px;
+  padding: 2px 5px;
+  text-align: left;
+}
+
+.os[data-era='2002'] .wf[data-app='investors'] .inv-field textarea {
+  height: 62px;
+  resize: none;
+}
+
+/* The foot: Go Back and Continue, side by side in the middle */
+.os[data-era='2002'] .wf[data-app='investors'] .inv-foot {
+  gap: 6px;
+  padding: 6px 40px 30px;
+}
+
+.os[data-era='2002'] .wf[data-app='investors'] .inv-keys {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
 }
 
 .os[data-era='2002'] .wf[data-app='investors'] .inv-go {
+  display: inline-grid;
+  place-items: center;
   width: auto;
-  min-width: 132px;
-  height: 24px;
-  border-radius: 12px;
+  min-width: 86px;
+  height: 20px;
+  padding: 0 16px;
+  border-radius: 10px;
+  background: linear-gradient(to bottom, #fefefe 0, #ececec 45%, #dcdcdc 55%, #f8f8f8 100%);
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 0, 0, 0.45),
+    0 1px 2px rgba(0, 0, 0, 0.28);
+  color: #000;
   font-size: 13px;
-  line-height: 24px;
+  font-weight: 400;
+  line-height: 20px;
+  text-decoration: none;
+}
+
+.os[data-era='2002'] .wf[data-app='investors'] .inv-go:active {
+  background: linear-gradient(to bottom, #cfe1fb 0, #7fb0f0 46%, #4d8fe6 54%, #a9d6ff 100%);
+}
+
+.os[data-era='2002'] .wf[data-app='investors'] .inv-go[aria-disabled='true'] {
+  color: #8a8a8a;
+  opacity: 1;
 }
 
 .os[data-era='2002'] .wf[data-app='investors'] .inv-link {
@@ -909,6 +1067,11 @@
   font-size: 12px;
   font-weight: 400;
   text-decoration: underline;
+}
+
+.os[data-era='2002'] .wf[data-app='investors'] .inv-said {
+  color: #000;
+  font-size: 11px;
 }
 
 /* ================= Spotify: a player of the year (apps/Spotify.tsx draws it so in 2002) =================
@@ -1586,18 +1749,6 @@
     0 3px 10px rgba(0, 0, 0, 0.4);
 }
 
-/* (the assistant's way back: a gel button with its arrow whole, clear of the title bar) */
-.os[data-era='2002'] .wf[data-app='investors'] .inv-top {
-  height: 24px;
-  margin-top: 8px;
-}
-
-.os[data-era='2002'] .wf[data-app='investors'] .inv-back {
-  left: 14px;
-  width: 34px;
-  padding: 0;
-}
-
 /* (while a message to Shrug is being written it is the one that is chosen: the conversation that was open
    is a row as the others are, as it is today) */
 .os[data-era='2002'] .wf[data-app='messages'] .chat-side[data-writing] .conv-list .conv[aria-selected='true'] {
@@ -1614,4 +1765,486 @@
 
 .os[data-era='2002'] .wf[data-app='messages'] .chat-side[data-writing] .conv-list .conv[aria-selected='true'] :is(.ss-row__title, .ss-row__meta, .ss-row__preview, .ss-row__body) {
   color: #000;
+}
+
+/* ================= Group Chat, after that system's iChat as it was (Dom's picture of it, 30 Nov) =================
+   iChat's windows were brushed metal, not stripes: the bar and the frame of one metal; the people in a white
+   list sunk in it, white and pale blue by turns, each with their name, a quiet line under it and their picture
+   at the row's end; what is said on white, sunk in the metal too, the time small and grey in its middle; under
+   that a row of small square metal buttons; and at the foot a white field the width of the window. These come
+   after the rules above and take their place where they differ. */
+
+.os[data-era='2002'] .wf[data-app='messages'] .wf__title,
+.os[data-era='2002'] .wf[data-app='messages'] .wf__content > .ss-window {
+  background:
+    repeating-linear-gradient(to bottom, rgba(255, 255, 255, 0.22) 0 1px, rgba(0, 0, 0, 0.05) 1px 2px, rgba(255, 255, 255, 0.08) 2px 3px),
+    linear-gradient(to right, #b9b9b9, #e4e4e4 28%, #cdcdcd 52%, #e2e2e2 78%, #b4b4b4);
+}
+
+.os[data-era='2002'] .wf[data-app='messages'] .wf__title {
+  border-bottom: 0;
+  /* (the row under the bar is the metal's, so that nothing behind the window shows in it) */
+  box-shadow: 0 1px 0 #d2d2d2;
+}
+
+/* ---- The people: a list sunk in the metal, headed as that program headed one */
+
+.os[data-era='2002'] .wf[data-app='messages'] .ss-window__side {
+  border-right: 0;
+  background: none;
+}
+
+.os[data-era='2002'] .wf[data-app='messages'] .ss-window__side-top {
+  display: none;
+}
+
+.os[data-era='2002'] .wf[data-app='messages'] .chat-side {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 0 0 8px 8px;
+}
+
+/* (it had no field to search by) */
+.os[data-era='2002'] .wf[data-app='messages'] .chat-side__top {
+  display: none;
+}
+
+.os[data-era='2002'] .wf[data-app='messages'] .chat-side::before {
+  content: 'Conversations:';
+  flex: none;
+  padding: 7px 2px 5px;
+  color: #000;
+  font-family: var(--era-font);
+  font-size: 11px;
+  line-height: 14px;
+}
+
+.os[data-era='2002'] .wf[data-app='messages'] .conv-list {
+  flex: 1;
+  min-height: 0;
+  background: repeating-linear-gradient(to bottom, #fff 0 34px, #e9eef8 34px 68px);
+  box-shadow:
+    inset 0 0 0 1px #6f6f6f,
+    inset 0 2px 3px rgba(0, 0, 0, 0.18),
+    0 1px 0 rgba(255, 255, 255, 0.7);
+}
+
+.os[data-era='2002'] .wf[data-app='messages'] .conv {
+  /* (their picture is at the row's end, as a buddy's was; the name and the quiet line under it are two close lines) */
+  grid-template-columns: minmax(0, 1fr) 26px;
+  grid-template-rows: 16px 13px;
+  align-content: center;
+  row-gap: 0;
+  min-height: 34px;
+  height: 34px;
+  padding: 2px 6px 2px 8px;
+  border-radius: 0;
+  background: none;
+}
+
+.os[data-era='2002'] .wf[data-app='messages'] .conv > .ss-row__lead {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
+  height: 26px;
+  margin: 0;
+}
+
+.os[data-era='2002'] .wf[data-app='messages'] .conv > :not(.ss-row__lead) {
+  grid-column: 1;
+}
+
+.os[data-era='2002'] .wf[data-app='messages'] .conv .ss-row__body {
+  min-height: 0;
+  height: 16px;
+}
+
+.os[data-era='2002'] .wf[data-app='messages'] .conv .ss-row__preview {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.os[data-era='2002'] .wf[data-app='messages'] .conv:nth-child(even):not([aria-selected='true']) {
+  background: none;
+}
+
+.os[data-era='2002'] .wf[data-app='messages'] .conv[aria-selected='true'] {
+  background: #2f68cf;
+}
+
+.os[data-era='2002'] .wf[data-app='messages'] .conv .ss-row__title {
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.os[data-era='2002'] .wf[data-app='messages'] .conv .ss-row__meta {
+  display: none;
+}
+
+.os[data-era='2002'] .wf[data-app='messages'] .conv .ss-row__preview {
+  font-size: 10px;
+  line-height: 12px;
+}
+
+.os[data-era='2002'] .wf[data-app='messages'] .conv :is(.ss-avatar, .shrug-avatar, .chat-face) {
+  width: 26px !important;
+  height: 26px !important;
+  border-radius: 2px;
+  font-size: 10px;
+}
+
+/* ---- The conversation: its name on the metal, with a small square button at either end */
+
+.os[data-era='2002'] .wf[data-app='messages'] .ss-window__bar {
+  min-height: 30px;
+  height: 30px;
+  padding: 0 8px;
+  border: 0;
+  background: none;
+}
+
+.os[data-era='2002'] .wf[data-app='messages'] .chat-id {
+  flex-direction: row;
+  gap: 6px;
+}
+
+.os[data-era='2002'] .wf[data-app='messages'] .chat-id :is(.ss-avatar, .shrug-avatar, .chat-face) {
+  display: none;
+}
+
+.os[data-era='2002'] .wf[data-app='messages'] .chat-id__name {
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.os[data-era='2002'] .wf[data-app='messages'] :is(.im-pencil, .chat-info .tool__cap, .chat-back, .composer__plus, .composer__send) {
+  width: 26px;
+  min-width: 26px;
+  height: 20px;
+  border-radius: 3px;
+  background: linear-gradient(to bottom, #f4f4f4 0, #d9d9d9 50%, #c2c2c2 51%, #dedede 100%);
+  box-shadow:
+    inset 0 0 0 1px #5b5b5b,
+    inset 0 1px 0 1px rgba(255, 255, 255, 0.75),
+    0 1px 0 rgba(255, 255, 255, 0.6);
+  color: #222;
+}
+
+.os[data-era='2002'] .wf[data-app='messages'] .chat-info .tool {
+  width: auto;
+  height: auto;
+  padding: 0;
+}
+
+.os[data-era='2002'] .wf[data-app='messages'] .chat-info .tool__cap {
+  display: grid;
+  place-items: center;
+}
+
+/* (a button of that row had no word under it) */
+.os[data-era='2002'] .wf[data-app='messages'] .chat-info .tool > :not(.tool__cap) {
+  display: none;
+}
+
+/* ---- What is said: on white, sunk in the metal */
+
+.os[data-era='2002'] .wf[data-app='messages'] .chat__body {
+  background: none;
+}
+
+.os[data-era='2002'] .wf[data-app='messages'] .chat__scroll {
+  margin: 0 8px;
+  background: #fff;
+  box-shadow:
+    inset 0 0 0 1px #6f6f6f,
+    inset 0 2px 3px rgba(0, 0, 0, 0.18);
+}
+
+/* ---- Where it is typed: the metal again, its two buttons small and square, and a white field */
+
+.os[data-era='2002'] .wf[data-app='messages'] .composer {
+  gap: 6px;
+  padding: 8px 20px 10px 8px;
+  border-top: 0;
+  background: none;
+}
+
+.os[data-era='2002'] .wf[data-app='messages'] .composer__field {
+  border-radius: 0;
+  box-shadow:
+    inset 0 0 0 1px #6f6f6f,
+    inset 0 2px 2px rgba(0, 0, 0, 0.22),
+    0 1px 0 rgba(255, 255, 255, 0.7);
+}
+
+/* ================= FAQs, after that system's Help Viewer as it was (its own pictures of it) =================
+   On the stripes at the head of the window: "Back", a round grey button with an arrow, and beside it the
+   viewer's own picture, each with its name under it; at the bar's other end a long round field with a glass in
+   it and "Ask a Question" under it. Under the bar the page is white: a band of blue across its head, the
+   question in bold beside the viewer's picture, the answer in the system's plain face, what leads on in blue
+   underlined. And the questions are in a drawer at the window's right, a white list sunk in the stripes, each
+   a line. These come after the rules above and take their place where they differ. */
+
+.os[data-era='2002'] .wf[data-app='notes'] .ss-window__bar {
+  min-height: 58px;
+  height: 58px;
+  padding: 0 14px 0 10px;
+  align-items: center;
+}
+
+.os[data-era='2002'] .wf[data-app='notes'] .ss-window__title {
+  display: none;
+}
+
+.os[data-era='2002'] .wf[data-app='notes'] .faq-help {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+}
+
+.os[data-era='2002'] .wf[data-app='notes'] .faq-help__key {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  min-width: 40px;
+  color: #000;
+  font-family: var(--era-font);
+}
+
+.os[data-era='2002'] .wf[data-app='notes'] .faq-help__key small,
+.os[data-era='2002'] .wf[data-app='notes'] .faq-ask small {
+  font-size: 11px;
+  line-height: 14px;
+}
+
+/* (Back: a round button of clear grey gel, an arrow in it) */
+.os[data-era='2002'] .wf[data-app='notes'] .faq-help__back {
+  position: relative;
+  width: 26px;
+  height: 26px;
+  margin: 3px 0;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 28%, #ffffff 0, #f1f1f1 38%, #cfcfcf 78%, #e6e6e6 100%);
+  box-shadow:
+    inset 0 0 0 1px #7b7b7b,
+    0 1px 1px rgba(0, 0, 0, 0.25);
+}
+
+.os[data-era='2002'] .wf[data-app='notes'] .faq-help__back::before {
+  content: '';
+  position: absolute;
+  top: 8px;
+  left: 6px;
+  border: 5px solid transparent;
+  border-left-width: 0;
+  border-right: 7px solid #5a5a5a;
+}
+
+.os[data-era='2002'] .wf[data-app='notes'] .faq-help__back::after {
+  content: '';
+  position: absolute;
+  top: 11px;
+  left: 12px;
+  width: 8px;
+  height: 4px;
+  background:
+    linear-gradient(#5a5a5a, #5a5a5a) 0 0 / 2px 4px no-repeat,
+    linear-gradient(#5a5a5a, #5a5a5a) 3px 0 / 2px 4px no-repeat,
+    linear-gradient(#5a5a5a, #5a5a5a) 6px 0 / 2px 4px no-repeat;
+}
+
+.os[data-era='2002'] .wf[data-app='notes'] .faq-help__key:active .faq-help__back {
+  background: radial-gradient(circle at 50% 28%, #e6e6e6 0, #cdcdcd 60%, #b9b9b9 100%);
+}
+
+.os[data-era='2002'] .wf[data-app='notes'] .faq-help__books {
+  display: block;
+  width: 32px;
+  height: 32px;
+}
+
+.os[data-era='2002'] .wf[data-app='notes'] .faq-help__books .app-icon {
+  display: block;
+  width: 100%;
+  height: 100%;
+  filter: none;
+}
+
+.os[data-era='2002'] .wf[data-app='notes'] .faq-help__key:focus-visible {
+  outline: 2px solid #3f7fe0;
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* (the field to ask in: long and round, what it is for under it) */
+.os[data-era='2002'] .wf[data-app='notes'] .faq-ask {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  width: min(250px, 42%);
+  margin-left: auto;
+  color: #000;
+  font-family: var(--era-font);
+}
+
+.os[data-era='2002'] .wf[data-app='notes'] .faq-ask .search {
+  width: 100%;
+}
+
+/* ---- The questions: a drawer at the window's right */
+
+.os[data-era='2002'] .wf[data-app='notes'] .ss-window__side {
+  order: 2;
+  border-right: 0;
+  border-left: 1px solid #8e8e8e;
+  background: var(--era-stripes);
+}
+
+.os[data-era='2002'] .wf[data-app='notes'] .ss-window__side-top {
+  display: none;
+}
+
+.os[data-era='2002'] .wf[data-app='notes'] .side--notes {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 8px;
+}
+
+.os[data-era='2002'] .wf[data-app='notes'] .side-label {
+  flex: none;
+  height: 18px;
+  min-height: 18px;
+  padding: 0 4px 0 20px;
+  border: 0;
+  border-bottom: 0;
+  background: #fff;
+  box-shadow:
+    inset 1px 0 0 #7d7d7d,
+    inset -1px 0 0 #7d7d7d,
+    inset 0 1px 0 #7d7d7d;
+  font-size: 12px;
+  line-height: 18px;
+  position: relative;
+}
+
+/* (the list's head has the small triangle of a thing that is open) */
+.os[data-era='2002'] .wf[data-app='notes'] .side-label::before {
+  content: '';
+  position: absolute;
+  top: 6px;
+  left: 7px;
+  border: 4px solid transparent;
+  border-bottom-width: 0;
+  border-top: 6px solid #6a6a6a;
+}
+
+.os[data-era='2002'] .wf[data-app='notes'] .side-label > span {
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.os[data-era='2002'] .wf[data-app='notes'] .side__list {
+  flex: 1;
+  min-height: 0;
+  background: #fff;
+  box-shadow:
+    inset 1px 0 0 #7d7d7d,
+    inset -1px 0 0 #7d7d7d,
+    inset 0 -1px 0 #7d7d7d;
+}
+
+.os[data-era='2002'] .wf[data-app='notes'] .faq-row {
+  padding: 2px 6px 2px 30px;
+  border-radius: 0;
+}
+
+.os[data-era='2002'] .wf[data-app='notes'] .faq-row:nth-child(even):not([aria-current='true']) {
+  background: none;
+}
+
+.os[data-era='2002'] .wf[data-app='notes'] .faq-row .ss-row__body {
+  min-height: 0;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 16px;
+}
+
+.os[data-era='2002'] .wf[data-app='notes'] .faq-row .ss-row__title {
+  font-size: 12px;
+  font-weight: 400;
+  white-space: normal;
+}
+
+.os[data-era='2002'] .wf[data-app='notes'] .faq-row .ss-row__preview {
+  display: none;
+}
+
+/* ---- The page: a band of blue across its head, the question in bold beside the viewer's picture */
+
+.os[data-era='2002'] .wf[data-app='notes'] .faq__body {
+  background: #fff;
+}
+
+.os[data-era='2002'] .wf[data-app='notes'] .faq__note {
+  max-width: none;
+  padding: 14px 16px 20px;
+}
+
+.os[data-era='2002'] .wf[data-app='notes'] .faq__note::before {
+  content: '';
+  display: block;
+  height: 18px;
+  margin-bottom: 18px;
+  background: linear-gradient(to right, #5b86cf 0, #2f58b4 34%, #3a6cc4 62%, #6f9ad8 100%);
+}
+
+/* (which question it is, of how many, is still said to whoever is read it) */
+.os[data-era='2002'] .wf[data-app='notes'] .faq__meta {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.os[data-era='2002'] .wf[data-app='notes'] .faq__title {
+  min-height: 34px;
+  margin: 0 0 12px;
+  padding-left: 42px;
+  background: url('/icons/2002/help-viewer.png') 0 0 / 32px 32px no-repeat;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 19px;
+}
+
+.os[data-era='2002'] .wf[data-app='notes'] .faq__answer {
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.os[data-era='2002'] .wf[data-app='notes'] :is(.faq__more-item, .faq__way, .faq__answer a) {
+  color: #0000ee;
+  font-family: var(--era-font);
+  font-size: 12px;
+  text-decoration: underline;
+}
+
+/* (the bar has no name in it: the window's own bar says what this is; and a field of that year had no words
+   waiting in it) */
+.os[data-era='2002'] .wf[data-app='notes'] .ss-window__bar :is(.ss-window__title, .ss-window__heading) {
+  display: none;
+}
+
+.os[data-era='2002'] .wf[data-app='notes'] .faq-ask input::placeholder {
+  color: transparent;
+}
+
+.os[data-era='2002'] .wf[data-app='notes'] .faq-row,
+.os[data-era='2002'] .wf[data-app='notes'] .faq-row::after {
+  border: 0;
+  box-shadow: none;
 }

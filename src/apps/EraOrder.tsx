@@ -113,9 +113,7 @@ export function EraOrder({ product, shop, visiting, option, count, store, onBack
       {error}
     </p>
   )
-  const area = (value: string, onType: (text: string) => void, label: string) => (
-    <textarea className="es-input" rows={4} cols={34} aria-label={label} value={value} placeholder={'Name\nStreet address\nCity, State ZIP'} autoComplete="street-address" onChange={(e) => (onType(e.target.value), setError(''))} />
-  )
+  const area = (value: string, onType: (text: string) => void, label: string) => <textarea className="es-input" rows={4} cols={34} aria-label={label} value={value} placeholder={'Name\nStreet address\nCity, State ZIP'} autoComplete="street-address" onChange={(e) => (onType(e.target.value), setError(''))} />
 
   // ---- Thank you: the order's number, and what was ordered
   if (done) {

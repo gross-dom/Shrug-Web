@@ -356,6 +356,8 @@ export function MyVipSheet() {
       label="My VIP"
       title="My VIP"
       ground="#1c1c1e"
+      // (black behind it: over a pale store its page stood above the sheet as a pale band. Dom, 30 Nov)
+      black
       className="ios-sheet--dark vp-sheet"
       trailing={
         <button type="button" className="vp-done" onClick={() => closeSheet()}>

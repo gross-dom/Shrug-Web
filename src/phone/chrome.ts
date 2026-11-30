@@ -17,8 +17,8 @@ export const WALLPAPER_TOP = '#0f1130'
 export const WALLPAPER_FOOT = '#8297de'
 
 /** Both again where the wallpaper is darkened: behind the App Switcher (phone.css lays rgb(4 6 20 / 0.46) over it) and under search's shade (spotlight.css lays
- * rgb(10 11 16 / 0.82) over it, and at the foot the keyboard's own glass over that, or none when it is put away: one colour between the two). */
-export const WALLPAPER_DIMMED = { switcher: { top: '#0a0c29', foot: '#485481' }, search: { top: '#0b0c16', foot: '#23252f' } }
+ * rgb(10 11 16 / 0.82) over it, and brings its foot to the one flat colour given here, so that the page and the browser's bar under it are the same). */
+export const WALLPAPER_DIMMED = { switcher: { top: '#0a0c29', foot: '#485481' }, search: { top: '#0b0c16', foot: '#171a36' } }
 
 export const chrome = createStore<Record<PhoneApp, Tone>>({ messages: 'plain', finder: 'plain', notes: 'plain', terminal: 'dark', workspace: 'plain', store: 'dark', books: 'dark', myvip: 'dark', preview: 'grouped', updates: 'grouped' })
 

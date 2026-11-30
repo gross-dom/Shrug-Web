@@ -156,6 +156,9 @@ export interface ScreenProps {
   foot?: ReactNode
   /** Down the screen's trailing edge, over the page and between its bars: an index to slide a finger along. */
   edge?: ReactNode
+  /** Over the whole page and under its bars, on the page's own ground: a photograph looked at whole. The
+   * bar's buttons and whatever floats at the foot stay where they are, over it. */
+  cover?: ReactNode
   /** plain: white. grouped: the gray that inset lists sit on. dark: black, with light ink. */
   tone?: 'plain' | 'grouped' | 'dark'
   /** A colour of the screen's own, in place of its tone's (a contact's card takes its picture's): the page is
@@ -179,7 +182,7 @@ export interface ScreenProps {
 
 /** One screen of an app. The bar's buttons float over the page; under them the
  * page fades and blurs as it scrolls past, as iOS's scroll edge does. */
-export function Screen({ title, large, subtitle, center, leading, trailing, header, foot, edge, tone = 'plain', ground, under, fixed, ownHeading, readable, className, scrollRef, children }: ScreenProps) {
+export function Screen({ title, large, subtitle, center, leading, trailing, header, foot, edge, cover, tone = 'plain', ground, under, fixed, ownHeading, readable, className, scrollRef, children }: ScreenProps) {
   const depth = useContext(DepthContext)
   const top = useContext(TopContext)
   const headingId = useContext(PageHeadingContext)
@@ -243,6 +246,7 @@ export function Screen({ title, large, subtitle, center, leading, trailing, head
           {children}
         </div>
       )}
+      {cover && <div className="ios-cover">{cover}</div>}
       {/* Not a <header>: that would make every screen's bar a banner for the whole page, which has one of its own */}
       <div className="ios-bar">
         <div className="ios-bar__edge" aria-hidden />
@@ -763,6 +767,9 @@ export interface SheetProps {
   /** The colour the sheet itself is drawn in, where that is not its tone's (a dark tray over a dark app):
    * the browser's bar under a sheet that runs to the foot is painted to match it. */
   ground?: string
+  /** What is behind it is black, and nothing of the app shows over its head (a dark sheet over a pale app,
+   * whose page would otherwise stand as a pale band above it: Dom, 30 Nov). */
+  black?: boolean
   /** The bar's leading corner. */
   leading?: ReactNode
   /** The bar's trailing corner, in place of the close button. */
@@ -773,7 +780,7 @@ export interface SheetProps {
 }
 
 /** A sheet over the app: a grabber to drag it away by, a close button, and what it holds. */
-export function Sheet({ label, title, detent = 'large', ground, leading, trailing, tone = 'grouped', className, children }: SheetProps) {
+export function Sheet({ label, title, detent = 'large', ground, black, leading, trailing, tone = 'grouped', className, children }: SheetProps) {
   const closing = useContext(SheetContext)
   const motion = useStore(sys, (s) => s.motion)
   const sheet = useRef<HTMLDivElement>(null)
@@ -894,9 +901,9 @@ export function Sheet({ label, title, detent = 'large', ground, leading, trailin
     if (closing) return
     const half = detent === 'medium'
     // (a tray floats clear of the foot: what is under it there is the app, under the tray's deeper shade)
-    sheeted.set({ shade: detent === 'tray' ? 0.4 : half ? 0.12 : 0.26, foot: half || detent === 'tray' ? null : (ground ?? COLOR[tone]) })
+    sheeted.set({ shade: black ? 1 : detent === 'tray' ? 0.4 : half ? 0.12 : 0.26, foot: half || detent === 'tray' ? null : (ground ?? COLOR[tone]) })
     return () => sheeted.set({ shade: 0, foot: null })
-  }, [closing, detent, tone, ground])
+  }, [closing, detent, tone, ground, black])
 
   // Escape closes it, as it closes any dialog
   useEffect(() => {
@@ -933,7 +940,7 @@ export function Sheet({ label, title, detent = 'large', ground, leading, trailin
   useCovering(!closing)
 
   return (
-    <div ref={sheet} className={`ios-sheet${className ? ` ${className}` : ''}`} data-detent={detent} data-tone={tone} data-closing={closing || undefined} data-snap={!motion || undefined} role="dialog" aria-modal="true" aria-label={label} {...(closing ? ({ inert: '' } as object) : null)}>
+    <div ref={sheet} className={`ios-sheet${className ? ` ${className}` : ''}`} data-detent={detent} data-tone={tone} data-black={black || undefined} data-closing={closing || undefined} data-snap={!motion || undefined} role="dialog" aria-modal="true" aria-label={label} {...(closing ? ({ inert: '' } as object) : null)}>
       {/* A press beside the sheet closes it. For a finger or a mouse only: the sheet's own Close is the one that is read out */}
       <div ref={shade} className="ios-sheet__shade" aria-hidden onClick={() => closeSheet()} />
       <div ref={panel} className="ios-sheet__panel" tabIndex={-1}>

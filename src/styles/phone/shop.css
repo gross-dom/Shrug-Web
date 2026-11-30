@@ -436,8 +436,8 @@
 
 .pd-words {
   margin: 0;
-  color: var(--ink-2);
-  font-size: 16px;
+  color: var(--ink);
+  font-size: 17px;
   line-height: 1.42;
   text-wrap: pretty;
 }
@@ -534,31 +534,37 @@
   background: #dcdce1;
 }
 
-/* What is known of its sending, and of the edition: a sign, a word in bold, and the lines under it */
-.pd-facts {
+/* Of an edition, how many there are and how many are left: two figures side by side, the width of the page
+   between them, each a small word over a large number (Dom, 30 Nov: "The left aligned text doesn't really
+   work here, we can increase the size to fill the space more efficiently") */
+.pd-figures {
   display: grid;
-  gap: 16px;
-  margin: 6px 0 0;
-  padding-top: 20px;
-  border-top: 1px solid var(--line);
-  font-size: 16px;
-  line-height: 1.42;
-}
-
-.pd-facts dt {
-  display: flex;
-  align-items: center;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
   gap: 10px;
-  font-weight: 600;
+  margin: 4px 0 0;
 }
 
-.pd-facts dt svg {
-  flex: none;
-  color: var(--ink);
+.pd-figures > div {
+  padding: 12px 16px 13px;
+  border-radius: 16px;
+  background: var(--cell, #fff);
 }
 
-.pd-facts dd {
-  margin: 0 0 0 32px;
+.pd-figures dt {
+  color: var(--ink-2);
+  font-size: 13px;
+  line-height: 18px;
+  letter-spacing: -0.01em;
+}
+
+.pd-figures dd {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 34px;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
 }
 
 /* At the foot, always in reach: what it comes to, and the one button */
@@ -623,12 +629,12 @@
   color: var(--ink-2);
 }
 
-/* A photograph, whole, on black, over the whole of the app (its bar and its foot too): Product.tsx, `Whole` */
+/* A photograph, whole, over the page and under its bars, on white: Product.tsx, `Whole` (it is the screen's
+   cover: ui.tsx). The picture stands between the bar and what floats at the foot */
 .pd-whole {
-  position: fixed;
+  position: absolute;
   inset: 0;
-  z-index: 20;
-  background: #000;
+  background: #fff;
   animation: pd-whole-in 0.2s ease both;
 }
 
@@ -662,7 +668,7 @@
   place-items: center;
   width: 100%;
   height: 100%;
-  padding: calc(var(--status) + 8px) 0 calc(var(--home) + 8px);
+  padding: calc(var(--status) + var(--bar) + 8px) 0 calc(var(--foot-gap) + 62px + 44px);
   scroll-snap-align: center;
   scroll-snap-stop: always;
 }
@@ -681,28 +687,14 @@
   }
 }
 
-.pd-whole__close {
-  position: absolute;
-  top: calc(var(--status) + 6px);
-  right: 16px;
-  width: 44px;
-  height: 44px;
-}
-
+/* (which of them, over the foot's bar: the page's own dots, in its own ink) */
 .pd-dots--over {
   position: absolute;
   right: 0;
-  bottom: calc(var(--home) + 6px);
+  bottom: calc(var(--foot-gap) + 62px + 16px);
   left: 0;
+  padding: 0;
   pointer-events: none;
-}
-
-.pd-dots--over i {
-  background: rgb(255 255 255 / 0.4);
-}
-
-.pd-dots--over i[data-at] {
-  background: #fff;
 }
 
 /* ---- Checkout: a tray over whatever is being bought ---- */
@@ -1228,7 +1220,8 @@
   align-items: flex-end;
   height: 218px;
   margin: 10px 14px 0;
-  padding: 0 12px 6px;
+  /* (the name stands a little clear of the window's lower line: Dom, 30 Nov) */
+  padding: 0 12px 13px;
   border: 1.5px solid rgb(11 12 16 / 0.75);
   border-radius: 8px;
   background: repeating-conic-gradient(from 0deg at 50% 64%, rgb(255 255 255 / 0.62) 0 7.5deg, rgb(255 255 255 / 0) 7.5deg 15deg);
