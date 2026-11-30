@@ -78,7 +78,7 @@ const check = (name, ok, detail = '') => {
   await p.reload()
   await p.waitForTimeout(2500)
   const again = { desk: await onDesk(p), kept: await p.evaluate(() => sessionStorage.getItem('shrug:wallpaper')) }
-  check('a reload comes back to the wallpaper that was chosen', again.desk?.id === 'lagoon' && again.kept === '{"at":3,"auto":false}', JSON.stringify(again))
+  check('a reload comes back to the wallpaper that was chosen', again.desk?.id === 'lagoon' && again.kept === '{"at":3,"auto":false,"picked":null}', JSON.stringify(again))
   check('no errors', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
   await t.ctx.close()
 

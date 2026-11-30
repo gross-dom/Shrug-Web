@@ -45,9 +45,14 @@ export const relationsOf = (index: number) => PEOPLE[index]!.relations.map((r) =
  * picture of the name beside it, so its initials are never read out before the name. */
 export function PersonAvatar({ index, size = 28 }: { index: number; size?: number }) {
   const person = PEOPLE[index]!
-  // Their photograph, where Shrug has supplied one; their initials otherwise
-  return <Avatar name={person.name.replace(' & ', ' ')} tone="ios" size={size} src={person.photo ? `${import.meta.env.BASE_URL}people/${person.photo}` : undefined} aria-hidden />
+  const then = useThen()
+  // Their photograph, where Shrug has supplied one; their initials otherwise (and in 2002 the picture a buddy with none had)
+  return <Avatar name={person.name.replace(' & ', ' ')} tone="ios" size={size} src={person.photo ? `${import.meta.env.BASE_URL}people/${person.photo}` : then ? BUDDY : undefined} data-buddy={!person.photo && then ? '' : undefined} aria-hidden />
 }
+
+/** In 2002 (Change Era) someone with no picture has the one AIM gave a buddy with none, its running man: that
+ * system's chat was on AIM. The file is from Dom's pack (public/icons/2002/SOURCES.md). */
+const BUDDY = '/icons/2002/aim-buddy.png'
 
 /** The group's own photo: Shrug's mark. */
 export const GroupAvatar = ({ size = 28 }: { size?: number }) => <ShrugAvatar size={size} />
@@ -56,6 +61,8 @@ export const GroupAvatar = ({ size = 28 }: { size?: number }) => <ShrugAvatar si
  * a name, and where there is only a number the plain face Messages gives a
  * sender it doesn't know. */
 export function EggAvatar({ egg, size = 28 }: { egg: Egg; size?: number }) {
+  const then = useThen()
+  if (then) return <Avatar name={egg.name} tone="ios" size={size} src={BUDDY} data-buddy="" aria-hidden />
   if (/[a-z]/i.test(egg.name)) return <Avatar name={egg.name} tone="ios" size={size} aria-hidden />
   return (
     <span className="chat-face" style={{ width: size, height: size }} aria-hidden>

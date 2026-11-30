@@ -3625,7 +3625,8 @@ html[data-wm-busy] .storewin__frame {
   pointer-events: none;
 }
 
-/* Wallpapers: its two sections, Colorways and Photographs (design/v1, "Wallpapers"), and a photograph large */
+/* Wallpapers: the colorways, and under them Dom's sections of pictures (Founders and Quotes, Shrug Vault,
+   Tech History), four to a line; and one of those pictures large */
 .walls__head {
   display: flex;
   flex: none;
@@ -3649,6 +3650,11 @@ html[data-wm-busy] .storewin__frame {
 .walls-photo {
   grid-row: auto;
   aspect-ratio: 16 / 9;
+}
+
+/* (the one on the desk is ringed, as a colorway is) */
+.walls-photo[data-on] {
+  box-shadow: 0 0 0 3px var(--ss-accent);
 }
 
 .walls-big {

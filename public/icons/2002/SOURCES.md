@@ -8,6 +8,7 @@ Each file is copied unmodified from Dom's "retro mac os/os x pack", folder `10.0
 | finder-128.png | apps/nautilus.png | the Finder face at 128 (apps/file-manager and apps/kfm are filing cabinets) |
 | ichat.png | apps/aim.png | blue speech bubble with the yellow running figure (Jaguar's iChat) |
 | ichat-av.png | apps/gaim.png | blue speech bubble with a camera (iChat AV, 10.3) |
+| aim-buddy.png | apps/gaim2.png | the yellow AIM running man with a black outline (buddy picture for someone with none) |
 | sherlock.png | apps/Sherlock.png | |
 | help-viewer.png | apps/help.png | |
 | terminal.png | apps/Terminal.png | |

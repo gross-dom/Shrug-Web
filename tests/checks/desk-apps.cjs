@@ -1,5 +1,5 @@
 // The apps out on the desk, and what else step 5 of design/v1 added: the Film, which QuickTime Player opens;
-// Photo Booth; Spotify; YouTube; the Photographs in Wallpapers; a message to Shrug, in Messages; and Weather.
+// Photo Booth; Spotify; YouTube; the sections of pictures in Wallpapers; a message to Shrug, in Messages; and Weather.
 // (What goes in several of them has not been supplied yet: the films, the episodes, the videos and the
 // photographs are stand-ins or templated, as src/data says of each, and that is what these hold them to.)
 //   node desk-apps.cjs http://127.0.0.1:4273/
@@ -351,17 +351,31 @@ const check = (name, ok, detail = '') => {
   check('T, as on YouTube, brings the list back', (await p.locator(`${Y} .yt-list`).count()) === 1)
   await close(p, 'youtube')
 
-  // ---- Wallpapers: Photographs
+  // ---- Wallpapers: Dom's sections of pictures, under the colorways (30 Nov: "to be uploaded into sections
+  //      within the Wallpaper app"). They stand where the design's twenty photographs were to go
   await openFromDesk(p, 'wallpapers')
-  const wp = await p.evaluate(() => { const w = document.querySelector('.wf[data-app="wallpapers"]'); return { heads: [...w.querySelectorAll('.walls__head')].map((h) => h.textContent.replace(/\s+/g, ' ').trim()).join(' | '), ways: w.querySelectorAll('.walls-tile').length, photos: w.querySelectorAll('.walls-photo').length, across: (() => { const tiles = [...w.querySelectorAll('.walls-photo')].slice(0, 5).map((t) => Math.round(t.getBoundingClientRect().top)); return tiles.filter((y) => y === tiles[0]).length })() } })
-  check('Wallpapers has two sections: the five colorways, and Photographs, twenty by the team, four across', wp.heads === 'Colorways 5 | Photographs 20, by the team' && wp.ways === 5 && wp.photos === 20 && wp.across === 4, JSON.stringify(wp))
-  await p.locator('.wf[data-app="wallpapers"] .walls-photo').nth(2).click()
-  await p.waitForTimeout(500)
-  const big = await p.evaluate(() => { const w = document.querySelector('.wf[data-app="wallpapers"] .walls-room'); return { name: w?.getAttribute('aria-label'), title: w?.querySelector('.vip-look__title')?.innerText.replace(/\s*\n\s*/g, ' / '), foot: w?.querySelector('.walls-foot')?.innerText.replace(/\s*\n\s*/g, ' / '), off: [...(w?.querySelectorAll('.walls-foot .walls-act') ?? [])].map((b) => `${b.textContent.trim()}:${b.getAttribute('aria-disabled')}`).join(' ') } })
-  check('a photograph opens large: which of the twenty it is, its title and who took it, Download and Set as Wallpaper', big.title === 'Photographs / 3 of 20' && /^\[Photograph 03\] \/ By \[Name\], \[Place, Year\] \/ Download \/ Set as Wallpaper$/.test(big.foot ?? ''), JSON.stringify(big))
-  check('one that has not been supplied has nothing to hand over yet: both are off', big.off === 'Download:true Set as Wallpaper:true', big.off)
+  const WP = '.wf[data-app="wallpapers"]'
+  const onTheDesk = () => p.evaluate(() => getComputedStyle([...document.querySelectorAll('.os__picture')].pop()).backgroundImage.replace(/^url\(["']?|["']?\)$/g, '').replace(location.origin, ''))
+  const wp = await p.evaluate(() => { const w = document.querySelector('.wf[data-app="wallpapers"]'); return { heads: [...w.querySelectorAll('.walls__head')].map((h) => h.textContent.replace(/\s+/g, ' ').trim()).join(' | '), ways: w.querySelectorAll('.walls-tile').length, photos: w.querySelectorAll('.walls-photo').length, sections: [...w.querySelectorAll('.walls__grid--photos')].map((g) => `${g.dataset.section}:${g.querySelectorAll('.walls-photo').length}`).join(' '), named: [...w.querySelectorAll('.walls-photo .vip-tile__cap b')].every((b) => b.firstChild.textContent.trim().length > 2), marked: w.querySelectorAll('.walls-photo[data-on]').length, across: (() => { const tiles = [...w.querySelectorAll('.walls-photo')].slice(0, 5).map((t) => Math.round(t.getBoundingClientRect().top)); return tiles.filter((y) => y === tiles[0]).length })() } })
+  check('Wallpapers has the five colorways and, under them, Dom’s three sections by his names and in his order: Founders and Quotes (fourteen), Shrug Vault (nine), Tech History (seventeen), four across, each picture named, none of them on the desk', wp.heads === 'Colorways 5 | Founders and Quotes 14 | Shrug Vault 9 | Tech History 17' && wp.ways === 5 && wp.photos === 40 && wp.sections === 'founders-and-quotes:14 shrug-vault:9 tech-history:17' && wp.named && wp.marked === 0 && wp.across === 4, JSON.stringify(wp))
+  await p.locator(`${WP} .walls-photo[data-photo="founders-and-quotes/steve-jobs"]`).click()
+  await p.waitForSelector(`${WP} .walls-room .vip-look__media`, { timeout: 8000 })
+  await p.locator(`${WP} .walls-room .vip-look__media`).evaluate((img) => img.complete || new Promise((done) => { img.addEventListener('load', done, { once: true }); setTimeout(done, 8000) }))
+  const big = await p.evaluate(() => { const w = document.querySelector('.wf[data-app="wallpapers"] .walls-room'); const img = w.querySelector('.vip-look__media'); const file = w.querySelector('.walls-foot a.walls-act'); return { name: w.getAttribute('aria-label'), title: w.querySelector('.vip-look__title').innerText.replace(/\s*\n\s*/g, ' / '), foot: w.querySelector('.walls-foot').innerText.replace(/\s*\n\s*/g, ' / '), src: img.getAttribute('src'), loaded: img.naturalWidth > 600, alt: img.alt, file: `${file.getAttribute('href')} ${file.getAttribute('download')}`, set: w.querySelector('.walls-foot button.walls-act').textContent.trim() } })
+  check('one opens large: which of its section it is, its name and its size, its file to download and Set as Wallpaper; and someone told it and not shown it is told the words printed on it', big.name === 'Steve Jobs, from Founders and Quotes. 3 of 14.' && big.title === 'Founders and Quotes / 3 of 14' && /^Steve Jobs \/ 3840 × 2160 \/ Download.*\d\.\d MB.*Set as Wallpaper$/.test(big.foot) && big.src === '/wallpapers/sections/founders-and-quotes/steve-jobs.webp' && big.loaded && /^Steve Jobs: “You have to be burning with an idea/.test(big.alt) && big.file === '/wallpapers/sections/founders-and-quotes/steve-jobs.jpg steve-jobs.jpg' && big.set === 'Set as Wallpaper', JSON.stringify(big))
+  const before = await onTheDesk()
+  await p.locator(`${WP} .walls-foot button.walls-act`).click()
+  await p.waitForFunction(() => /steve-jobs\.webp/.test(getComputedStyle([...document.querySelectorAll('.os__picture')].pop()).backgroundImage), null, { timeout: 15000 }).catch(() => {})
+  const put = { desk: await onTheDesk(), says: await p.locator(`${WP} .walls-foot button.walls-act`).textContent(), auto: await p.locator(`${WP} .walls-auto`).last().getAttribute('aria-checked'), kept: await p.evaluate(() => JSON.parse(localStorage.getItem('shrug:wallpaper') ?? 'null')?.picked?.id ?? null) }
   await p.keyboard.press('Escape')
   await p.waitForTimeout(300)
+  const marked = await p.evaluate(() => { const w = document.querySelector('.wf[data-app="wallpapers"]'); return { photos: [...w.querySelectorAll('.walls-photo[data-on]')].map((t) => t.dataset.photo).join(), ways: w.querySelectorAll('.walls-tile[data-on]').length } })
+  check('set as the wallpaper it is on the desk and stays there: its button says so, the desk stops changing each visit, its tile is the one marked and no colorway is', /^\/wallpaper/.test(before) && !/sections/.test(before) && put.desk === '/wallpapers/sections/founders-and-quotes/steve-jobs.webp' && put.says.trim() === 'On the Desktop' && put.auto === 'false' && put.kept === 'founders-and-quotes/steve-jobs' && marked.photos === 'founders-and-quotes/steve-jobs' && marked.ways === 0, JSON.stringify({ before, put, marked }))
+  // (Change Each Visit is the colorways': switched on, the desk goes back to them)
+  await p.locator(`${WP} .walls-auto`).last().click()
+  await p.waitForFunction(() => !/sections/.test(getComputedStyle([...document.querySelectorAll('.os__picture')].pop()).backgroundImage), null, { timeout: 15000 }).catch(() => {})
+  const back = { desk: await onTheDesk(), marked: await p.evaluate(() => { const w = document.querySelector('.wf[data-app="wallpapers"]'); return `${w.querySelectorAll('.walls-photo[data-on]').length} ${w.querySelectorAll('.walls-tile[data-on]').length}` }) }
+  check('and told to change each visit again, the desk goes back to its colorways', back.desk === before && back.marked === '0 1', JSON.stringify(back))
   await close(p, 'wallpapers')
 
   // ---- a message to Shrug, in Messages

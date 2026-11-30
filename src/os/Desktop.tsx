@@ -97,7 +97,7 @@ export function Desktop() {
   const year = useStore(era, (e) => e.is)
   const then = !compact && year !== 'now'
   const ownPicture = useStore(eraPicture, (e) => e.own)
-  const showing = useStore(wallpaper, (s) => WALLPAPERS[s.at]!.id)
+  const showing = useStore(wallpaper, (s) => (s.picked ? s.picked.id : WALLPAPERS[s.at]!.id))
   const [booted, setBooted] = useState(false)
   const [part, setPart] = useState(parts)
   /** Why there is nothing to draw: half of the site did not arrive, or it fell over. */

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { WALLPAPER_SECTIONS } from '../data/wallpaper-sections'
 import { WALLPAPERS } from '../data/wallpapers'
 import { Window } from '../kit/window'
 import { barSays, eraPicture, setEraPicture } from '../os/era'
@@ -18,7 +19,8 @@ import '../styles/era-2002-prefs.css'
 //
 // The collections are that system's own (its one picture, which 2002's desk wears until another is chosen:
 // os/era.ts) and Shrug's five colorways. What today's window has besides (a picture opened large, its file
-// to download, the photographs) is today's.
+// to download, Dom's sections of pictures) is today's; one of those put on the desk there is still on it
+// here, and is named in the well.
 
 /** That system's own desktop picture, by the name its pane gave it. */
 const OWN = { name: 'Aqua Blue', src: '/wallpapers/retro-mac/10-2-jaguar.jpg' }
@@ -42,14 +44,17 @@ export function EraDesktop() {
   const auto = useStore(wallpaper, (s) => s.auto)
   /** Whether the desk wears one of Shrug's: until one is chosen it wears that system's own. */
   const ours = useStore(eraPicture, (e) => e.own)
+  /** A picture from one of today's sections, put on the desk in today's window: the desk still has it here. */
+  const picked = useStore(wallpaper, (s) => s.picked?.id ?? null)
+  const theirs = picked ? WALLPAPER_SECTIONS.flatMap((section) => section.pictures.map((picture) => ({ key: `${section.id}/${picture.id}`, picture }))).find((one) => one.key === picked)?.picture : null
   const [shown, setShown] = useState<Collection>(ours ? 'shrug' : 'apple')
-  const now = ours ? { name: WALLPAPERS[at]!.name, src: WALLPAPERS[at]!.small } : OWN
+  const now = !ours ? OWN : theirs ? { name: theirs.title, src: theirs.small } : { name: WALLPAPERS[at]!.name, src: WALLPAPERS[at]!.small }
   // (the window's bar has the pane's name, while this is what the window is)
   useEffect(() => {
     barSays('wallpapers', 'Desktop')
     return () => barSays('wallpapers', null)
   }, [])
-  const pictures = shown === 'apple' ? [{ key: 'own', name: OWN.name, src: OWN.src, on: !ours, put: () => setEraPicture(false) }] : WALLPAPERS.map((w, i) => ({ key: w.id, name: w.name, src: w.small, on: ours && i === at, put: () => (setWallpaper(i), setEraPicture(true)) }))
+  const pictures = shown === 'apple' ? [{ key: 'own', name: OWN.name, src: OWN.src, on: !ours, put: () => setEraPicture(false) }] : WALLPAPERS.map((w, i) => ({ key: w.id, name: w.name, src: w.small, on: ours && !picked && i === at, put: () => (setWallpaper(i), setEraPicture(true)) }))
   /** The desk changes its picture (each visit, to the next of Shrug's): only where there is another to change to. */
   const changes = shown === 'shrug'
   return (

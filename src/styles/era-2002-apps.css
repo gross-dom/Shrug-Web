@@ -176,6 +176,15 @@
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.3);
 }
 
+/* (and someone with none has AIM's running man, whole, on white) */
+.os[data-era='2002'] .wf[data-app='messages'] .ss-avatar[data-buddy] {
+  background: #fff;
+}
+
+.os[data-era='2002'] .wf[data-app='messages'] .ss-avatar[data-buddy] img {
+  object-fit: contain;
+}
+
 .os[data-era='2002'] .wf[data-app='messages'] .ss-window__bar {
   min-height: 56px;
 }

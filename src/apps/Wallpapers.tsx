@@ -1,13 +1,12 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
-import { Check, ChevronLeft, ChevronRight, Download, Image as Picture, X } from 'lucide-react'
-import { PHOTOGRAPHS, type Photograph } from '../data/photographs'
-import { TEMPLATED } from '../data/site'
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { Check, ChevronLeft, ChevronRight, Download, X } from 'lucide-react'
+import { WALLPAPER_SECTIONS, type SectionPicture, type WallpaperSection } from '../data/wallpaper-sections'
 import { WALLPAPERS, type Wallpaper } from '../data/wallpapers'
 import { Toggle } from '../kit/controls/Toggle'
 import { Window } from '../kit/window'
 import { focusFirst } from '../os/focus'
 import { useStore } from '../os/store'
-import { setWallpaper, setWallpaperAuto, wallpaper } from '../os/wallpaper'
+import { pickWallpaper, setWallpaper, setWallpaperAuto, wallpaper } from '../os/wallpaper'
 import { eraPicture, setEraPicture, useThen } from '../os/era'
 import { EraDesktop } from './EraDesktop'
 
@@ -17,6 +16,13 @@ import { EraDesktop } from './EraDesktop'
 // downloaded at its full size; the arrows step through the rest and Escape goes back to the grid. Each
 // visit shows the next wallpaper (src/os/wallpaper.ts) until one is put on the desk by hand, and the switch
 // in the bar sets it going again.
+//
+// Under the colorways are Dom's own sections of pictures, in his order and by his names (30 Nov: "to be
+// uploaded into sections within the Wallpaper app"; src/data/wallpaper-sections.ts): Founders and Quotes,
+// Shrug Vault, Tech History. A picture of theirs opens large in the same way, and can be downloaded or put
+// on the desk, where it stays until a colorway is put there or the desk is told to change each visit again
+// (it is the colorways a visit moves on through). They stand where the design's twenty photographs by the
+// team were to go, which were never supplied.
 
 /** A file's size as a Mac says it. */
 const sizeOf = (bytes: number) => `${(bytes / (1024 * 1024)).toFixed(1)} MB`
@@ -59,7 +65,7 @@ function Auto() {
 function Look({ index, onLook }: { index: number; onLook: (index: number | null) => void }) {
   const w = WALLPAPERS[index]!
   const worn = useWorn()
-  const on = useStore(wallpaper, (s) => s.at === index) && worn
+  const on = useStore(wallpaper, (s) => s.at === index && !s.picked) && worn
   const panel = useRef<HTMLDivElement>(null)
 
   // Opened, it has the keyboard: the arrows and Escape are heard here
@@ -121,21 +127,24 @@ function Look({ index, onLook }: { index: number; onLook: (index: number | null)
   )
 }
 
-/** The photographs that are shown: the ones that have been supplied, and, in the demo and to the editor, the templated ones too. */
-const PHOTOS = PHOTOGRAPHS.filter((photo) => photo.src || TEMPLATED)
-const toneOf = (photo: Photograph) => `linear-gradient(${photo.tone[0]}deg, ${photo.tone[1]}, ${photo.tone[2]})`
+/** What a section's picture is called on the desk: its section and itself. */
+const keyOf = (section: WallpaperSection, picture: SectionPicture) => `${section.id}/${picture.id}`
 
-/** One photograph, large, in the grid's place: to be put on the desk, or downloaded. */
-function Photo({ index, onLook }: { index: number; onLook: (index: number | null) => void }) {
-  const photo = PHOTOS[index]!
+/** What one is, for someone who is told it and not shown it: its name, and the words printed on it where it has any. */
+const saysOf = (picture: SectionPicture) => (picture.quote ? `${picture.title}: ${picture.quote}` : picture.title)
+
+/** One of a section's pictures, large, in the grid's place: to be put on the desk, or downloaded. */
+function Shot({ section, index, onLook }: { section: WallpaperSection; index: number; onLook: (index: number | null) => void }) {
+  const picture = section.pictures[index]!
+  const key = keyOf(section, picture)
   const worn = useWorn()
-  const on = useStore(wallpaper, (s) => photo.desk !== null && s.at === photo.desk) && worn
+  const on = useStore(wallpaper, (s) => s.picked?.id === key) && worn
   const panel = useRef<HTMLDivElement>(null)
   useEffect(() => {
     focusFirst(panel.current?.querySelector('.vip-look__close'))
   }, [])
   const step = (by: -1 | 1) => {
-    if (PHOTOS[index + by]) onLook(index + by)
+    if (section.pictures[index + by]) onLook(index + by)
   }
   const keys = (e: KeyboardEvent) => {
     if (e.key === 'Escape') {
@@ -148,57 +157,46 @@ function Photo({ index, onLook }: { index: number; onLook: (index: number | null
     }
   }
   return (
-    <div ref={panel} className="vip-look walls-look walls-room" role="dialog" aria-label={`${photo.title}, a photograph. ${index + 1} of ${PHOTOS.length}.`} onKeyDown={keys}>
+    <div ref={panel} className="vip-look walls-look walls-room" role="dialog" aria-label={`${picture.title}, from ${section.title}. ${index + 1} of ${section.pictures.length}.`} onKeyDown={keys}>
       <div className="vip-look__bar">
         <button type="button" className="vip-look__button vip-look__close" aria-label="Close" onClick={() => onLook(null)}>
           <X size={17} strokeWidth={2.4} aria-hidden />
         </button>
         <span className="vip-look__title">
-          <b>Photographs</b>
+          <b>{section.title}</b>
           <span>
-            {index + 1} of {PHOTOS.length}
+            {index + 1} of {section.pictures.length}
           </span>
         </span>
       </div>
       <div className="vip-look__stage">
-        {photo.src ? (
-          <img key={photo.src} className="vip-look__media" src={photo.src} alt={`${photo.title}. ${photo.by}`} draggable={false} />
-        ) : (
-          <div className="walls-big" style={{ background: toneOf(photo) }}>
-            <Picture size={30} strokeWidth={1.6} aria-hidden />
-            Photograph, shown whole
-          </div>
-        )}
+        <img key={picture.src} className="vip-look__media" src={picture.src} width={picture.width} height={picture.height} alt={saysOf(picture)} draggable={false} />
         <button type="button" className="vip-look__button vip-look__step" data-side="back" aria-label="Previous" aria-disabled={index === 0 || undefined} onClick={() => step(-1)}>
           <ChevronLeft size={20} strokeWidth={2.4} aria-hidden />
         </button>
-        <button type="button" className="vip-look__button vip-look__step" data-side="on" aria-label="Next" aria-disabled={index === PHOTOS.length - 1 || undefined} onClick={() => step(1)}>
+        <button type="button" className="vip-look__button vip-look__step" data-side="on" aria-label="Next" aria-disabled={index === section.pictures.length - 1 || undefined} onClick={() => step(1)}>
           <ChevronRight size={20} strokeWidth={2.4} aria-hidden />
         </button>
       </div>
       <div className="walls-foot">
         <span>
-          <b>{photo.title}</b>
-          <small>{photo.by}</small>
+          <b>{picture.title}</b>
+          <small>
+            {picture.width} × {picture.height}
+          </small>
         </span>
         <span className="walls-foot__grow" />
-        {/* The file itself, at its full size. One that has not been supplied has nothing to hand over yet */}
-        {photo.full ? (
-          <a className="walls-act" href={photo.full} download={photo.full.split('/').pop()} draggable={false}>
-            <Download size={14} strokeWidth={2.4} aria-hidden />
-            Download
-            <span className="walls-act__size">
-              <span className="sr-only">, a JPEG of </span>
-              {sizeOf(photo.bytes)}
-            </span>
-          </a>
-        ) : (
-          <button type="button" className="walls-act" aria-disabled>
-            <Download size={14} strokeWidth={2.4} aria-hidden />
-            Download
-          </button>
-        )}
-        <button type="button" className="walls-act walls-act--lead" data-on={on || undefined} aria-pressed={on} aria-disabled={photo.desk === null || undefined} onClick={() => photo.desk !== null && (setWallpaper(photo.desk), setEraPicture(true))}>
+        {/* The file itself, at its full size: the browser keeps it under the name it has here */}
+        <a className="walls-act" href={picture.full} download={picture.full.split('/').pop()} draggable={false}>
+          <Download size={14} strokeWidth={2.4} aria-hidden />
+          Download
+          <span className="walls-act__size">
+            <span className="sr-only">, a JPEG of </span>
+            {sizeOf(picture.bytes)}
+          </span>
+        </a>
+        {/* On the desk already, the button says so and does nothing more */}
+        <button type="button" className="walls-act walls-act--lead" data-on={on || undefined} aria-pressed={on} onClick={() => (pickWallpaper({ id: key, src: picture.src }), setEraPicture(true))}>
           {on && <Check size={14} strokeWidth={2.8} aria-hidden />}
           {on ? 'On the Desktop' : 'Set as Wallpaper'}
         </button>
@@ -214,11 +212,13 @@ export function WallpapersApp() {
 
 function WallpapersToday() {
   const worn = useWorn()
-  const at = useStore(wallpaper, (s) => (worn ? s.at : -1))
+  const at = useStore(wallpaper, (s) => (worn && !s.picked ? s.at : -1))
+  /** The picture of a section that is on the desk, if one is. */
+  const picked = useStore(wallpaper, (s) => (worn ? (s.picked?.id ?? null) : null))
   /** The wallpaper opened large, or none: the grid. */
   const [look, setLook] = useState<number | null>(null)
-  /** The photograph opened large, or none. */
-  const [photo, setPhoto] = useState<number | null>(null)
+  /** The picture of a section opened large (which section, and which of its pictures), or none. */
+  const [shot, setShot] = useState<{ section: number; index: number } | null>(null)
   const browse = useRef<HTMLDivElement>(null)
   /** The tile that was open, to give the keyboard back to. */
   const left = useRef(-1)
@@ -242,22 +242,20 @@ function WallpapersToday() {
       barSize="tall"
       toolbar={<Auto />}
       body={{
-        className: `vip__body scrolls${look !== null || photo !== null ? ' vip__body--look' : ''}`,
-        tabIndex: look !== null || photo !== null ? undefined : 0,
+        className: `vip__body scrolls${look !== null || shot !== null ? ' vip__body--look' : ''}`,
+        tabIndex: look !== null || shot !== null ? undefined : 0,
         role: 'group',
         'aria-label': 'Wallpapers',
       }}
     >
-      <div ref={browse} className="vip__browse" style={look !== null || photo !== null ? { display: 'none' } : undefined}>
+      <div ref={browse} className="vip__browse" style={look !== null || shot !== null ? { display: 'none' } : undefined}>
         <div className="vip__head">
           <h2 className="vip__title">Wallpapers</h2>
           <p className="vip__sub">Each visit opens on the next one. Open one to keep it on the desktop, or to download it.</p>
         </div>
-        {PHOTOS.length > 0 && (
-          <h3 className="walls__head">
-            Colorways <small>{WALLPAPERS.length}</small>
-          </h3>
-        )}
+        <h3 className="walls__head">
+          Colorways <small>{WALLPAPERS.length}</small>
+        </h3>
         <div className="walls__grid">
           {WALLPAPERS.map((w, index) => (
             <button key={w.id} type="button" className="vip-tile vip-tile--open walls-tile" data-tile={index} data-on={index === at || undefined} onClick={() => setLook(index)}>
@@ -277,29 +275,41 @@ function WallpapersToday() {
             </button>
           ))}
         </div>
-        {PHOTOS.length > 0 && (
-          <>
+        {WALLPAPER_SECTIONS.map((section, n) => (
+          <Fragment key={section.id}>
             <h3 className="walls__head">
-              Photographs <small>{PHOTOS.length}, by the team</small>
+              {section.title} <small>{section.pictures.length}</small>
             </h3>
-            <div className="walls__grid walls__grid--photos">
-              {PHOTOS.map((p, index) => (
-                <button key={p.id} type="button" className="vip-tile vip-tile--open walls-photo" data-photo={index} style={p.small ? undefined : { background: toneOf(p) }} onClick={() => setPhoto(index)}>
-                  {p.small && <img className="vip-tile__media" src={p.small} alt="" loading="lazy" draggable={false} />}
-                  <span className="vip-tile__cap">
-                    <b>
-                      {p.title}
-                      <span className="sr-only">, a photograph. Open it.</span>
-                    </b>
-                  </span>
-                </button>
-              ))}
+            <div className="walls__grid walls__grid--photos" data-section={section.id}>
+              {section.pictures.map((picture, index) => {
+                const mine = picked === keyOf(section, picture)
+                return (
+                  <button key={picture.id} type="button" className="vip-tile vip-tile--open walls-photo" data-photo={keyOf(section, picture)} data-on={mine || undefined} onClick={() => setShot({ section: n, index })}>
+                    <img className="vip-tile__media" src={picture.small} alt="" loading="lazy" draggable={false} />
+                    <span className="vip-tile__cap">
+                      <b>
+                        {picture.title}
+                        <span className="sr-only">
+                          , from {section.title}
+                          {mine ? ', on the desktop now' : ''}. Open it.
+                        </span>
+                      </b>
+                    </span>
+                    {mine && (
+                      <span className="walls-tile__on" aria-hidden>
+                        <Check size={12} strokeWidth={3.2} />
+                        On the Desktop
+                      </span>
+                    )}
+                  </button>
+                )
+              })}
             </div>
-          </>
-        )}
+          </Fragment>
+        ))}
       </div>
       {look !== null && <Look index={look} onLook={setLook} />}
-      {photo !== null && <Photo index={photo} onLook={setPhoto} />}
+      {shot !== null && <Shot section={WALLPAPER_SECTIONS[shot.section]!} index={shot.index} onLook={(index) => setShot(index === null ? null : { section: shot.section, index })} />}
     </Window>
   )
 }

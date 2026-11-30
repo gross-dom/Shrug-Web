@@ -34,12 +34,17 @@
         var KEPT = 'shrug:wallpaper'
         var at = 0
         var auto = true
+        // (a picture from one of the Wallpapers window's sections, put on the desk by hand: it is kept by its own address)
+        var picked = null
         var desk = false
         try {
           desk = window.matchMedia('(min-width: 740px) and (min-height: 480px)').matches
           var read = function (store) {
             var was = JSON.parse(store.getItem(KEPT) || 'null')
-            return was && typeof was.at === 'number' && was.at % 1 === 0 && was.at >= 0 && was.at < PICTURES.length ? { at: was.at, auto: was.auto !== false } : null
+            if (!was || typeof was.at !== 'number' || was.at % 1 !== 0 || was.at < 0 || was.at >= PICTURES.length) return null
+            var p = was.picked
+            var own = p && typeof p.id === 'string' && typeof p.src === 'string' && /^\/wallpapers\/sections\/[a-z0-9-]+\/[a-z0-9-]+\.webp$/.test(p.src) ? { id: p.id, src: p.src } : null
+            return { at: was.at, auto: was.auto !== false && !own, picked: own }
           }
           var entry = window.performance && performance.getEntriesByType ? performance.getEntriesByType('navigation')[0] : null
           var again = !!entry && (entry.type === 'reload' || entry.type === 'back_forward')
@@ -49,24 +54,26 @@
           if (again && tab) {
             at = tab.at
             auto = tab.auto
+            picked = tab.picked
           } else if (last) {
             auto = last.auto
+            picked = last.picked
             // Only a visit to the desktop moves it on: a phone has a wallpaper of its own
             at = auto && desk && !still ? (last.at + 1) % PICTURES.length : last.at
           }
-          var now = JSON.stringify({ at: at, auto: auto })
+          var now = JSON.stringify({ at: at, auto: auto, picked: picked })
           window.sessionStorage.setItem(KEPT, now)
           if (desk && !still) window.localStorage.setItem(KEPT, now)
         } catch (e) {
           // No storage here (a private window, a page held inside another): every visit begins on the first
         }
-        window.__shrugWallpaper = { at: at, auto: auto }
+        window.__shrugWallpaper = { at: at, auto: auto, picked: picked }
         if (desk) {
           var link = document.createElement('link')
           link.rel = 'preload'
           link.as = 'image'
           link.type = 'image/webp'
-          link.href = PICTURES[at]
+          link.href = picked ? picked.src : PICTURES[at]
           document.head.appendChild(link)
         }
       })()
