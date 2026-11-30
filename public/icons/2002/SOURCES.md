@@ -64,6 +64,7 @@ Each file is copied unmodified from Dom's "retro mac os/os x pack", folder `10.0
 | alert-note-bubble.png | actions/gtk-info.png | white speech balloon with a black "!" |
 | alert-stop-x.svg | actions/process-stop.svg | red octagon with a white X; the pack has no octagon with a "!" (actions/dialog-error.svg is a red no-entry disc) |
 | alert-bomb.png | apps/clanbomber.png | glossy black bomb with a lit fuse; not the classic pixel bomb, which the pack does not have |
+| aim-buddy.png | apps/gaim2.png | the yellow AIM running man with a black outline (buddy picture for someone with none) |
 
 Not in the pack: Internet Explorer (web-browser.png stands in), and an iTunes CD with a purple note.
 
