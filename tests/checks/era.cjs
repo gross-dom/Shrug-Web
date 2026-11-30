@@ -341,7 +341,32 @@ const check = (name, ok, detail = '') => {
     if (app === 'messages') looks.messages = await p.evaluate(() => { const w = document.querySelector('.wf[data-open]'); const text = w.querySelector('.ss-bubble__text'); const rows = [...w.querySelectorAll('.conv')]; const stamp = w.querySelector('.chat-stamp'); return { ink: getComputedStyle(text).color, face: getComputedStyle(text).fontFamily.split(',')[0].replace(/["']/g, ''), picked: getComputedStyle(rows[0]).backgroundColor, second: getComputedStyle(rows[1]).backgroundColor, corner: getComputedStyle(w.querySelector('.conv .ss-avatar, .conv .shrug-avatar')).borderRadius, metal: [w.querySelector('.wf__title'), w.querySelector('.wf__content > .ss-window')].map((e) => /repeating-linear-gradient/.test(getComputedStyle(e).backgroundImage) && /linear-gradient\(to right, rgb\(185, 185, 185\)/.test(getComputedStyle(e).backgroundImage)).join(), list: /repeating-linear-gradient/.test(getComputedStyle(w.querySelector('.conv-list')).backgroundImage), end: (() => { const row = rows[1].getBoundingClientRect(); const pic = rows[1].querySelector('.ss-avatar, .shrug-avatar, .chat-face').getBoundingClientRect(); const name = rows[1].querySelector('.ss-row__title').getBoundingClientRect(); return pic.left > name.left && row.right - pic.right < 12 && pic.top >= row.top && pic.bottom <= row.bottom })(), search: !!w.querySelector('.chat-side__top')?.offsetWidth, said: (() => { const sc = getComputedStyle(w.querySelector('.chat__scroll')); return `${sc.backgroundColor} ${/inset/.test(sc.boxShadow)}` })(), keys: [...w.querySelectorAll('.im-pencil, .chat-info .tool__cap, .composer__plus')].map((k) => `${getComputedStyle(k).height} ${getComputedStyle(k).borderTopLeftRadius}`).join(), service: [...stamp.querySelectorAll('b')].filter((b) => b.offsetWidth > 0).map((b) => b.textContent).join() } })
     if (app === 'about') looks.about = { bar: await css('.ss-window__bar', 'display'), face: (await css('.about__name', 'fontFamily')).split(',')[0].replace(/["']/g, ''), serif: /serif$/.test((await css('.about__name', 'fontFamily')).trim()) && !/sans-serif$/.test((await css('.about__name', 'fontFamily')).trim()), card: await css('.about__facts', 'backgroundColor') }
     if (app === 'terminal') looks.terminal = { ground: await css('.term__body', 'backgroundColor'), ink: await css('.term__then', 'color'), face: (await css('.term__then', 'fontFamily')).split(',')[0].replace(/["']/g, ''), size: await css('.term__then', 'fontSize'), lines: await p.evaluate(() => [...document.querySelectorAll('.wf[data-open] .term__log > *')].slice(0, 3).map((el) => el.textContent)), entry: await p.evaluate(() => document.querySelector('.wf[data-open] .term__entry span')?.textContent ?? null) }
-    if (app === 'wallpapers') looks.wallpapers = { box: [await css('.ss-toggle', 'width'), await css('.ss-toggle', 'height'), await css('.ss-toggle__knob', 'display')].join(), tile: await css('.vip-tile', 'borderRadius') }
+    if (app === 'wallpapers')
+      looks.wallpapers = await p.evaluate(() => {
+        const w = document.querySelector('.wf[data-open]')
+        const r = (el) => el.getBoundingClientRect()
+        const tools = [...w.querySelectorAll('.dp-tool')]
+        const box = w.querySelector('.dp-check input')
+        const popup = w.querySelector('.dp-row .dp-popup')
+        const strip = w.querySelector('.dp-strip')
+        return {
+          todays: !!w.querySelector('.vip__browse, .walls__grid, .walls-auto'),
+          tools: tools.map((tool) => tool.textContent.trim()).join(),
+          pictures: tools.every((tool) => { const img = tool.querySelector('img'); return img.complete && img.naturalWidth > 0 && /\/icons\/2002\/prefs-/.test(img.src) }),
+          hidden: w.querySelector('.dp-tools').getAttribute('aria-hidden') === 'true' && !w.querySelector('.dp-tools :is(button, a, input)'),
+          bar: Math.round(r(w.querySelector('.dp-tools')).height),
+          heads: [...w.querySelectorAll('.dp h2')].map((h) => `${h.textContent}:${getComputedStyle(h).fontWeight}`).join(' | '),
+          now: w.querySelector('.dp-name').textContent.trim(),
+          well: /10-2-jaguar/.test(w.querySelector('.dp-well img').getAttribute('src')),
+          popup: `${popup.selectedOptions[0].textContent} ${getComputedStyle(popup).height} ${[...popup.options].map((o) => o.textContent).join('/')}`,
+          strip: `${getComputedStyle(strip).backgroundColor} ${getComputedStyle(strip).overflowX}`,
+          shown: [...strip.querySelectorAll('.dp-pic')].map((b) => `${b.getAttribute('aria-label')}:${b.getAttribute('aria-pressed')}:${Math.round(r(b).width)}x${Math.round(r(b).height)}`).join(' | '),
+          box: `${getComputedStyle(box).width},${getComputedStyle(box).height} ${box.disabled}`,
+          foot: w.querySelector('.dp-foot').textContent.replace(/\s+/g, ' ').trim(),
+          fits: w.querySelector('.dp-pane').scrollHeight <= w.querySelector('.dp-pane').clientHeight + 1,
+          size: `${Math.round(r(w).width)}x${Math.round(r(w).height)}`,
+        }
+      })
     if (app === 'updates') looks.updates = { button: [await css('.v-btn--pill', 'height'), await css('.v-btn--pill', 'borderRadius')].join(), second: await css('.upd-row:nth-child(2)', 'backgroundColor') }
     if (app === 'quicktime') looks.quicktime = { metal: /185, 185, 185/.test(await css('.wf__title', 'backgroundImage')) && /185, 185, 185/.test(await css('.wf__content > .ss-window', 'backgroundImage')), display: /223, 230, 203/.test(await css('.qt-lcd', 'backgroundImage')) }
     if (app === 'preview') looks.preview = { page: await css('.pv-main', 'backgroundColor'), keys: await css('.v-tb', 'height') }
@@ -474,8 +499,8 @@ const check = (name, ok, detail = '') => {
   const all = Object.entries(frames)
   const off = (test) => all.filter(([, f]) => !test(f)).map(([app, f]) => `${app} ${JSON.stringify(f)}`).join(' ; ')
   // (Terminal's bar names the program and the terminal it is on, as that system's did: the app is still Case Studies.
-  //  And Mail's names the mailbox that is open, as that system's did)
-  const framed = (f) => f.high === 22 && f.across && f.centred && (f.name === f.label || (f.label === 'Case Studies' && f.name === 'Terminal — ttyp1') || (f.label === 'Mail' && f.name === 'In')) && f.lights === '4,8,14' && f.kitLights === 0 && f.errors === 0
+  //  And Mail's names the mailbox that is open, as that system's did; and Wallpapers is the pane called Desktop)
+  const framed = (f) => f.high === 22 && f.across && f.centred && (f.name === f.label || (f.label === 'Case Studies' && f.name === 'Terminal — ttyp1') || (f.label === 'Mail' && f.name === 'In') || (f.label === 'Wallpapers' && f.name === 'Desktop')) && f.lights === '4,8,14' && f.kitLights === 0 && f.errors === 0
   check('in 2002 each of the twenty-two other windows has a bar across its head, 22 high, with its own name in the middle and the three lights in it, 14 across; the lights the kit left room for are gone; and nothing goes wrong opening any', all.length === 22 && all.every(([, f]) => framed(f)), off(framed))
   check('the bar is on the stripes, or on brushed metal where the application was (QuickTime Player, and the player Spotify is drawn as)', all.every(([app, f]) => f.ground) && looks.quicktime.metal && looks.spotify.first.metal, JSON.stringify({ quicktime: looks.quicktime, spotify: looks.spotify.first.metal }))
   const native = (f) => f.titled === 'native' && f.under === 1 && f.foot === 0 && f.tools === null
@@ -491,7 +516,8 @@ const check = (name, ok, detail = '') => {
   check('About Shrug is drawn after About This Mac: no bar of its own, its name large in a serif, what is known of it as plain lines and not on a card', looks.about.bar === 'none' && looks.about.face === 'Apple Garamond' && looks.about.serif && /rgba\(0, 0, 0, 0\)|transparent/.test(looks.about.card), JSON.stringify(looks.about))
   check('Case Studies is the Terminal of the time: black Monaco at ten on white', looks.terminal.ground === 'rgb(255, 255, 255)' && looks.terminal.ink === 'rgb(0, 0, 0)' && looks.terminal.face === 'Monaco' && looks.terminal.size === '10px', JSON.stringify(looks.terminal))
   check('and it begins as that system’s did (Dom’s picture of one, 30 Nov): the day and time of the last login on ttyp1, “Welcome to Darwin!”, and what is typed after the shell’s own prompt, the machine and the place in brackets and then who is asking', /^Last login: [A-Z][a-z]{2} [A-Z][a-z]{2} [ \d]\d \d\d:\d\d:\d\d on ttyp1$/.test(looks.terminal.lines[0] ?? '') && looks.terminal.lines[1] === 'Welcome to Darwin!' && looks.terminal.lines[2] === '[shrug:~/case-studies] guest% ls', JSON.stringify(looks.terminal))
-  check('Wallpapers is a pane of System Preferences: its switch a checkbox 14 square, its pictures square; Updates is a list on white and pale blue with a gel button 20 high; Preview has its page on grey and gel buttons 22 high', looks.wallpapers.box === '14px,14px,none' && looks.wallpapers.tile === '0px' && looks.updates.button === '20px,10px' && looks.updates.second === 'rgb(237, 243, 254)' && looks.preview.page === 'rgb(143, 143, 143)' && looks.preview.keys === '22px', JSON.stringify({ wallpapers: looks.wallpapers, updates: looks.updates, preview: looks.preview }))
+  check('Wallpapers is the Desktop pane of that system’s System Preferences, and none of today’s window: under its bar the toolbar every pane had (Show All and four panes, each that system’s own picture with its name under it, a picture and nothing to press); the picture the desk has now in a well, with its name; a pop-up 22 high to choose a collection; the collection in a white strip scrolled sideways, its pictures 67 by 50, the one on the desk marked; and at the foot a checkbox 14 square; all of it in a window 620 by 468 with nothing cut off', !looks.wallpapers.todays && looks.wallpapers.tools === 'Show All,Displays,Sound,Network,Startup Disk' && looks.wallpapers.pictures && looks.wallpapers.hidden && looks.wallpapers.bar === 59 && looks.wallpapers.heads === 'Current Desktop Picture::700 | Select an image from the collections.:700' && looks.wallpapers.now === 'Aqua Blue' && looks.wallpapers.well && looks.wallpapers.popup === 'Apple Background Images 22px Apple Background Images/Shrug Colorways' && looks.wallpapers.strip === 'rgb(255, 255, 255) scroll' && looks.wallpapers.shown === 'Aqua Blue, on the desktop now:true:67x50' && looks.wallpapers.box === '14px,14px true' && /^Change picture:\s*every visit\s*Random order$/.test(looks.wallpapers.foot) && looks.wallpapers.fits && looks.wallpapers.size === '620x468', JSON.stringify(looks.wallpapers))
+  check('Updates is a list on white and pale blue with a gel button 20 high; Preview has its page on grey and gel buttons 22 high', looks.updates.button === '20px,10px' && looks.updates.second === 'rgb(237, 243, 254)' && looks.preview.page === 'rgb(143, 143, 143)' && looks.preview.keys === '22px', JSON.stringify({ wallpapers: looks.wallpapers, updates: looks.updates, preview: looks.preview }))
   check('QuickTime Player is brushed metal with a pale green display', looks.quicktime.metal && looks.quicktime.display, JSON.stringify(looks.quicktime))
   const sp = looks.spotify
   check('Spotify, which is six years off, is Jukebox there, a player of the year: three round buttons, a display with what is playing and a line to drag, Source with the three lists and the playlists, the list’s episodes one to a line, and Spotify’s own player in its pane; none of today’s window', frames.spotify.name === 'Jukebox' && sp.first.player && !sp.first.todays && sp.first.keys === 'Previous episode,Play,Next episode' && sp.first.source.length === 5 && sp.first.source[0] === 'Tech' && sp.first.rows === 11 && !!sp.first.says && sp.first.host && sp.first.line, JSON.stringify(sp.first))
@@ -666,31 +692,35 @@ const check = (name, ok, detail = '') => {
   check('today none of that system’s pictures is on the desk: the Dock’s tiles and the wallpaper are as they were', tiles.own === 0 && tiles.icons >= 9 && !/jaguar/.test(tiles.picture), JSON.stringify({ own: tiles.own, icons: tiles.icons }))
   await t.ctx.close()
 
-  // A wallpaper can be put on that year's desk, is kept, and the year's own can be put back
+  // A picture can be put on that year's desk from its Desktop pane, is kept, and the year's own can be put back
   t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty&era=2002&open=wallpapers' })
   p = t.page
-  await p.waitForSelector('.wf[data-open] .walls-tile', { timeout: 20000 })
+  await p.waitForSelector('.wf[data-open] .dp-strip .dp-pic', { timeout: 20000 })
   await p.waitForTimeout(900)
   const picture = () => p.evaluate(() => getComputedStyle([...document.querySelectorAll('.os__picture')].pop()).backgroundImage.split('/').pop().replace(/["')]/g, ''))
-  const year = () => p.evaluate(() => document.querySelector('.walls-auto--year')?.getAttribute('aria-checked') ?? null)
-  const w0 = { desk: await picture(), year: await year(), marked: await p.evaluate(() => document.querySelectorAll('.wf[data-open] .walls-tile[data-on="true"]').length) }
-  await p.locator('.wf[data-open] .walls-tile').nth(2).click()
-  await p.waitForSelector('.wf[data-open] .walls-look', { timeout: 8000 })
-  const viewer = await p.evaluate(() => { const bar = getComputedStyle(document.querySelector('.wf[data-open] .vip-look__bar')); const act = getComputedStyle(document.querySelector('.wf[data-open] .walls-act')); return { stripes: /repeating-linear-gradient/.test(bar.backgroundImage), act: `${act.height} ${act.fontFamily.split(',')[0].replace(/"/g, '')}`, says: document.querySelector('.wf[data-open] .walls-act').textContent.trim() } })
-  await p.locator('.wf[data-open] .walls-act', { hasText: 'Set as Wallpaper' }).click()
+  const deskSays = () => p.evaluate(() => { const w = document.querySelector('.wf[data-open]'); const change = w.querySelector('.dp-check input'); return { now: w.querySelector('.dp-name').textContent.trim(), shown: w.querySelector('.dp-row .dp-popup').value, on: [...w.querySelectorAll('.dp-pic[aria-pressed="true"]')].map((b) => b.getAttribute('aria-label')).join(), n: w.querySelectorAll('.dp-pic').length, change: `${change.checked} ${change.disabled}` } })
+  const w0 = { desk: await picture(), ...(await deskSays()) }
+  await p.locator('.wf[data-open] .dp-row .dp-popup').selectOption('shrug')
+  await p.waitForTimeout(300)
+  const w0b = await deskSays()
+  await p.locator('.wf[data-open] .dp-pic').nth(2).click()
   await p.waitForTimeout(1300)
-  const w1 = { desk: await picture(), year: await year(), says: await p.evaluate(() => document.querySelector('.wf[data-open] .walls-act').textContent.trim()) }
+  const w1 = { desk: await picture(), ...(await deskSays()) }
   await p.reload()
-  await p.waitForSelector('.wf[data-open] .walls-auto--year', { timeout: 20000 })
+  await p.waitForSelector('.wf[data-open] .dp-strip .dp-pic', { timeout: 20000 })
   await p.waitForTimeout(1200)
-  const w2 = { desk: await picture(), year: await year() }
-  await p.locator('.walls-auto--year').click()
+  const w2 = { desk: await picture(), ...(await deskSays()) }
+  await p.locator('.wf[data-open] .dp-check input').first().check()
+  await p.waitForTimeout(300)
+  const w2b = await deskSays()
+  await p.locator('.wf[data-open] .dp-row .dp-popup').selectOption('apple')
+  await p.waitForTimeout(300)
+  await p.locator('.wf[data-open] .dp-pic').first().click()
   await p.waitForTimeout(900)
-  const w3 = { desk: await picture(), year: await year() }
-  check('in 2002 the desk wears the year’s own picture, and Wallpapers says so with a switch that is on and marks none of its own as the one on the desk', /10-2-jaguar/.test(w0.desk) && w0.year === 'true' && w0.marked === 0, JSON.stringify(w0))
-  check('a wallpaper opened there is looked at under a striped bar with gel buttons 20 high, in the year’s face', viewer.stripes && /^20px Lucida Grande$/.test(viewer.act) && viewer.says === 'Set as Wallpaper', JSON.stringify(viewer))
-  check('set as the wallpaper it goes on the desk, the switch goes off, and it is still there when the page is loaded again', !/10-2-jaguar/.test(w1.desk) && w1.year === 'false' && w1.says === 'On the Desktop' && w2.desk === w1.desk && w2.year === 'false', JSON.stringify({ w1, w2 }))
-  check('and the switch puts the year’s picture back', /10-2-jaguar/.test(w3.desk) && w3.year === 'true', JSON.stringify(w3))
+  const w3 = { desk: await picture(), ...(await deskSays()) }
+  check('in 2002 the desk wears the year’s own picture, and the pane says so: Aqua Blue in its well, that system’s own collection shown with its one picture marked as the one on the desk, and nothing to change it to', /10-2-jaguar/.test(w0.desk) && w0.now === 'Aqua Blue' && w0.shown === 'apple' && w0.on === 'Aqua Blue, on the desktop now' && w0.n === 1 && w0.change === 'false true', JSON.stringify(w0))
+  check('the pop-up shows Shrug’s five colorways, none of them marked while the desk wears the year’s own; one pressed goes on the desk at once, is named in the well and marked, and is still there when the page is loaded again, with its collection shown', w0b.n === 5 && w0b.on === '' && w0b.change === 'false false' && !/10-2-jaguar/.test(w1.desk) && w1.now === 'Ember' && w1.on === 'Ember, on the desktop now' && w2.desk === w1.desk && w2.now === 'Ember' && w2.shown === 'shrug' && w2.on === 'Ember, on the desktop now', JSON.stringify({ w0b, w1, w2 }))
+  check('“Change picture” can be ticked where there are others to change to; and the year’s own picture, pressed in its collection, is put back', w2b.change === 'true false' && /10-2-jaguar/.test(w3.desk) && w3.now === 'Aqua Blue' && w3.on === 'Aqua Blue, on the desktop now', JSON.stringify({ w2b, w3 }))
   check('nothing went wrong in that', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
   await t.ctx.close()
 

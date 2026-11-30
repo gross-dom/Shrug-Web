@@ -325,8 +325,8 @@ function Studio({ top }: { top: boolean }) {
           {owners.length > 0 && !chosen.paint.more && (
             <button type="button" className="wsp-owners" onClick={() => push(OWNERS)}>
               <span>
+                {/* (two names and no count of the rest: with "Notable Owners:" before them, Dom, 30 Nov, that is what a phone's width holds, and the line's arrow says there are more) */}
                 Notable Owners: <b>{owners.slice(0, 2).map((owner) => owner.name).join(', ')}</b>
-                {owners.length > 2 ? ` and ${owners.length - 2} more` : ''}
               </span>
             </button>
           )}

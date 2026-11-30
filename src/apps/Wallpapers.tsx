@@ -9,6 +9,7 @@ import { focusFirst } from '../os/focus'
 import { useStore } from '../os/store'
 import { setWallpaper, setWallpaperAuto, wallpaper } from '../os/wallpaper'
 import { eraPicture, setEraPicture, useThen } from '../os/era'
+import { EraDesktop } from './EraDesktop'
 
 // The Wallpapers folder on the desk, opened: the desk's wallpapers as a photo library (it is laid out with
 // the head, the tiles and the dark room for one picture that were drawn for VIP's window, and still go by
@@ -207,6 +208,11 @@ function Photo({ index, onLook }: { index: number; onLook: (index: number | null
 }
 
 export function WallpapersApp() {
+  // (in 2002, Change Era, it is that system's own window for choosing a desktop picture)
+  return useThen() ? <EraDesktop /> : <WallpapersToday />
+}
+
+function WallpapersToday() {
   const worn = useWorn()
   const at = useStore(wallpaper, (s) => (worn ? s.at : -1))
   /** The wallpaper opened large, or none: the grid. */

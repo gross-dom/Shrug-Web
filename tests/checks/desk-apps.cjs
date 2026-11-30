@@ -31,24 +31,25 @@ const check = (name, ok, detail = '') => {
   await p.waitForTimeout(1600)
   const desk = await p.evaluate(() => { const items = [...document.querySelectorAll('.desk__item')]; const rects = items.map((i) => i.getBoundingClientRect()); const dockTop = document.querySelector('.dock__shelf').getBoundingClientRect().top; return { ids: items.map((i) => i.dataset.desk).join(' '), says: items.map((i) => i.getAttribute('aria-label')).join(' | '), oneLine: rects.every((r) => Math.abs(r.left - rects[0].left) < 1), clear: rects.every((r) => r.bottom <= dockTop), drawn: items.every((i) => !!i.querySelector('svg')) } })
   check('the desk has, down its right side: Updates, Accredited Investors Only, Investor Portal, Portfolio, the one-pager, Wallpapers, QuickTime, Photo Booth, Spotify, YouTube, ModRetro', desk.ids === A.DESK.map(([id]) => id).join(' ') && desk.says === A.DESK.map(([, says]) => says).join(' | '), desk.says)
-  // (27 Nov: nothing on the desk is ever drawn smaller, or brought closer together. There are ten of them now,
-  // which is two lines on a screen 900 tall: five and five, beside one another, the first still at the right.
+  // (27 Nov: nothing on the desk is ever drawn smaller, or brought closer together. There are eleven of them now
+  // (ModRetro is the eleventh, 30 Nov), which is two lines on a screen 900 tall: six and five, beside one
+  // another, the first still at the right.
   // On a screen too short for that they are in as many lines as it takes, as even as can be made)
   const laid = () => p.evaluate(() => { const rects = [...document.querySelectorAll('.desk__item')].map((i) => i.getBoundingClientRect()); const dockTop = document.querySelector('.dock__shelf').getBoundingClientRect().top; const lefts = [...new Set(rects.map((r) => Math.round(r.left)))]; return { lines: lefts.length, each: lefts.map((l) => rects.filter((r) => Math.round(r.left) === l).length).join('+'), clear: rects.every((r) => r.bottom <= dockTop && r.left >= 0), firstRight: rects[0].left >= Math.max(...rects.map((r) => r.left)) - 1, pitch: Math.round(rects[1].top - rects[0].top), icon: Math.round(document.querySelector('.desk__icon').getBoundingClientRect().height), named: [...document.querySelectorAll('.desk__name')].every((n) => n.getBoundingClientRect().height >= 14) } })
   const tall = await laid()
-  check('they are in two even lines on a 1440 by 900 screen, five and five, each with its icon, clear of the Dock', desk.clear && desk.drawn && tall.lines === 2 && tall.each === '5+5' && tall.firstRight && tall.pitch === 96 && tall.icon === 61, JSON.stringify({ desk, tall }))
-  await p.setViewportSize({ width: 1440, height: 1200 })
+  check('they are in two even lines on a 1440 by 900 screen, six and five, each with its icon, clear of the Dock', desk.clear && desk.drawn && tall.lines === 2 && tall.each === '6+5' && tall.firstRight && tall.pitch === 96 && tall.icon === 61, JSON.stringify({ desk, tall }))
+  await p.setViewportSize({ width: 1440, height: 1300 })
   await p.waitForTimeout(500)
   const single = await laid()
-  check('on a screen tall enough for all ten they are one line', single.lines === 1 && single.each === '10' && single.pitch === 96 && single.icon === 61 && single.named && single.clear, JSON.stringify(single))
+  check('on a screen tall enough for all eleven they are one line', single.lines === 1 && single.each === '11' && single.pitch === 96 && single.icon === 61 && single.named && single.clear, JSON.stringify(single))
   await p.setViewportSize({ width: 1280, height: 640 })
   await p.waitForTimeout(500)
   const short = await laid()
-  check('on a short screen the icons are the size and as far apart as they always are, in two even lines beside one another, the first still at the right, each with its name, none under the Dock', short.lines === 2 && short.each === '5+5' && short.pitch === 96 && short.icon === 61 && short.firstRight && short.named && short.clear, JSON.stringify({ short }))
+  check('on a short screen the icons are the size and as far apart as they always are, in three lines beside one another as even as can be made (four, four and three), the first still at the right, each with its name, none under the Dock', short.lines === 3 && short.each === '4+4+3' && short.pitch === 96 && short.icon === 61 && short.firstRight && short.named && short.clear, JSON.stringify({ short }))
   await p.setViewportSize({ width: 1280, height: 520 })
   await p.waitForTimeout(500)
   const shortest = await laid()
-  check('and on the shortest they are still that size, in as many lines as it takes and as even as can be made (three, three, two and two), none under the Dock', shortest.lines === 4 && shortest.each === '3+3+2+2' && shortest.clear && shortest.firstRight && shortest.pitch === 96 && shortest.icon === 61, JSON.stringify(shortest))
+  check('and on the shortest they are still that size, in as many lines as it takes and as even as can be made (three, three, three and two), none under the Dock', shortest.lines === 4 && shortest.each === '3+3+3+2' && shortest.clear && shortest.firstRight && shortest.pitch === 96 && shortest.icon === 61, JSON.stringify(shortest))
   await p.setViewportSize({ width: 1440, height: 900 })
   await p.waitForTimeout(500)
 

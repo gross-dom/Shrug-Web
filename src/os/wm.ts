@@ -298,6 +298,13 @@ function placed(id: AppId, s: WM): Rect {
     else if (spec.resizable && !spec.whole && left >= spec.min.h && left >= h * 0.75) shorter.push({ ...spot, y, h: left })
     const slim = Math.floor(icons.x - gap - box.x)
     if (on.includes(icons) && spec.slim && slim < w && slim >= spec.slim) narrower.push({ ...spot, x: box.x, w: slim })
+    // (or between the widget and the icons, where the two leave less than its width between them and as much
+    // as it will open at: with the icons in three lines on a laptop's screen that is the one place clear of both)
+    if (widget && spec.slim) {
+      const from = Math.round(widget.x + widget.w + gap)
+      const between = Math.floor(icons.x - gap - from)
+      if (between < w && between >= spec.slim) narrower.push({ ...spot, x: from, w: between })
+    }
     // Of the ways that do clear it, the one that covers least and goes least far
     const price = (way: Rect) => over(way) + apart(way, spot)
     const pick = (ways: Rect[]) => ways.filter((way) => kept(way) === 0).sort((a, b) => price(a) - price(b))[0]
@@ -365,7 +372,9 @@ export const pileWhen = (when: () => boolean) => void (pile = when)
 const PAGE = { size: { w: 860, h: 640 }, min: { w: 640, h: 440 } }
 /** (and Mail there is that system's own Mail, whose window was about this large with its drawer out) */
 const MAIL = { size: { w: 860, h: 580 }, min: { w: 760, h: 420 } }
-const THEN: Partial<Record<AppId, { size: Size; min: Size }>> = { store: PAGE, books: PAGE, myvip: PAGE, workspace: PAGE, weather: PAGE, mail: MAIL }
+/** (and Wallpapers there is the Desktop pane of System Preferences, a small window of one size) */
+const DESKTOP = { size: { w: 620, h: 468 }, min: { w: 560, h: 440 } }
+const THEN: Partial<Record<AppId, { size: Size; min: Size }>> = { store: PAGE, books: PAGE, myvip: PAGE, workspace: PAGE, weather: PAGE, mail: MAIL, wallpapers: DESKTOP }
 
 /** The least a window can be sized to: its own, or in 2002 that of what it is there. */
 export const least = (id: AppId): Size => (pile() ? THEN[id]?.min : undefined) ?? APPS[id].min

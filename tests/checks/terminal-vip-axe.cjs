@@ -306,7 +306,7 @@ const arrived = (p) => p.waitForFunction(() => !document.getElementById('boot') 
   await run(p, 'desktop (touch) Dock, VIP a link in it', '.dock')
   await t.ctx.close()
   // What Dom's notes of 27 Nov added: Accredited Investors Only (each kind of page it has), Investor Portal,
-  // the desk's line of ten icons, a locked exchange in Mail, and Workspace's catalogue
+  // the desk's line of eleven icons, a locked exchange in Mail, and Workspace's catalogue
   t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty', reducedMotion: true })
   p = t.page
   await arrived(p); await p.waitForTimeout(1500)
@@ -325,7 +325,7 @@ const arrived = (p) => p.waitForFunction(() => !document.getElementById('boot') 
   await p.locator('[data-desk="portal"]').dblclick(); await p.waitForSelector(`${W('portal')}[data-open]`, { timeout: 15000 }); await p.waitForTimeout(500)
   await run(p, 'desktop Investor Portal, empty', W('portal'))
   await p.locator(`${W('portal')} button[aria-label^="Close"]`).click(); await p.waitForTimeout(400)
-  await run(p, 'desktop the line of ten icons', '.desk')
+  await run(p, 'desktop the line of eleven icons', '.desk')
   await t.ctx.close()
   t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty&open=mail', reducedMotion: true })
   p = t.page

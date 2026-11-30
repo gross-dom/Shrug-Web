@@ -364,7 +364,7 @@ const parts = {
     // An upright iPad: the opening window leaves the icons clear
     for (const [w, h] of [[820, 1180], [768, 1024], [810, 1080], [834, 1194]]) {
       t = await fresh({ w, h, dpr: 1, touch: true, mouse: true }, 'still')
-      // (the desk's ten icons are in two lines on these, which leaves the conversation a little less than its
+      // (the desk's eleven icons are in two lines on these, which leaves the conversation a little less than its
       // least width beside them on the narrowest: it lies on the edge of their line there, and on no icon's
       // picture or name)
       const over = await t.page.evaluate(() => { const a = document.querySelector('.wf[data-app="messages"]').getBoundingClientRect(); return [...document.querySelectorAll('.desk__icon, .desk__name')].map((el) => { const b = el.getBoundingClientRect(); return Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)) }) })
