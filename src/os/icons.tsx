@@ -4,7 +4,7 @@ import { MARK, MARK_TALL, MARK_WIDE, onGround, VIP_LETTERS } from '../data/logo'
 import type { AppId } from './apps'
 import { ArcadeIcon, InvestorsIcon, MailIcon, PhotoBoothIcon, QuickTimeIcon, SpotifyIcon, WeatherIcon, WorkspaceIcon, YouTubeIcon } from './icons-v1'
 import { useThen } from './era'
-import { FolderThen, ICONS_2002, TrashThen } from './icons-2002'
+import { FolderThen, ICONS_2002, Own, type FolderKind } from './icons-2002'
 
 // The desktop's own icons, drawn here: app icons in the rounded-square shape a
 // Dock expects, a document, a folder, and Shrug's logo. The group chat's, the
@@ -294,7 +294,7 @@ const ICONS: Record<AppId, () => ReactNode> = {
   spotify: SpotifyIcon,
   youtube: YouTubeIcon,
   arcade: ArcadeIcon,
-  trash: TrashThen,
+  trash: () => <Own name="trash-empty" />,
   weather: WeatherIcon,
   workspace: WorkspaceIcon,
   investors: InvestorsIcon,
@@ -302,7 +302,7 @@ const ICONS: Record<AppId, () => ReactNode> = {
 }
 
 export function AppIcon({ id }: { id: AppId }) {
-  // (in 2002 an icon is a thing and not a tile, where that year would have drawn one: os/icons-2002.tsx)
+  // (in 2002 an icon is that system's own picture and not today's tile: os/icons-2002.tsx)
   const then = useThen()
   const Glyph = (then && ICONS_2002[id]) || ICONS[id]
   return <Glyph />
@@ -351,9 +351,10 @@ export function PdfIcon() {
 }
 
 /** A folder, as it sits in a Finder window or on the desktop. One that is locked wears a padlock at its corner. */
-export function FolderIcon({ locked = false }: { locked?: boolean }) {
+export function FolderIcon({ locked = false, kind = 'plain' }: { locked?: boolean; kind?: FolderKind }) {
+  // (in 2002 a folder is that system's own, and may be one of the kinds it had a picture for; today's are all one)
   const then = useThen()
-  if (then) return <FolderThen locked={locked} />
+  if (then) return <FolderThen locked={locked} kind={kind} />
   return (
     <svg viewBox="12 20 76 62" className="folder-icon" aria-hidden>
       <FolderGlyph />
@@ -371,6 +372,9 @@ export function FolderIcon({ locked = false }: { locked?: boolean }) {
 /** The one-pager, as a file on the desk: a sheet with Shrug's mark at its head, a few lines, and what kind of file it is. */
 export function OnePagerIcon() {
   const id = useId().replace(/:/g, '')
+  // (in 2002 it is that system's picture of a PDF)
+  const then = useThen()
+  if (then) return <Own name="doc-pdf" />
   return (
     <svg viewBox="0 0 100 100" className="app-icon" aria-hidden>
       <defs>

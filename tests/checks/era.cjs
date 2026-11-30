@@ -13,7 +13,7 @@
 // one appearance, a clock without a date, a wallpaper that can be put on that year's desk and taken off it,
 // a message being written as the one chosen, the assistant's way back clear of the bar, a search field that
 // shows it has the keyboard, and the screen saver as that year had one. And the icons of that year, which are
-// things and not tiles (os/icons-2002.tsx). And what Dom's pictures of that system's own showed (29 Nov): the
+// that system's own pictures and not tiles (os/icons-2002.tsx, public/icons/2002), as is the picture on the desk. And what Dom's pictures of that system's own showed (29 Nov): the
 // Dock's pane flat and close-set, the Finder's window with its count under the toolbar, a window that is not in
 // front seen through at its bar, and Shrug's mark in blue gel where that system had its X.
 //   node era.cjs http://127.0.0.1:4273/
@@ -71,7 +71,7 @@ const check = (name, ok, detail = '') => {
   await p.waitForTimeout(700)
   const then = await desk(p)
   check('pressed, the desk is 2002’s, and light whatever the appearance: a striped menu bar 22 high with black words, asked for in Lucida Grande', then.era === '2002' && then.theme === 'light' && then.bar === 22 && then.barStripes && then.barInk === 'rgb(0, 0, 0)' && then.font === 'Lucida Grande', JSON.stringify(then))
-  check('its Dock is a square pane against the foot of the screen, its desk’s names are bold, and its wallpaper is the era’s own drawing', then.shelfRadius === '0px' && then.shelfFoot === 0 && Number(then.nameWeight) >= 700 && then.picture === 'era-2002.webp', JSON.stringify(then))
+  check('its Dock is a square pane against the foot of the screen, its desk’s names are bold, and its wallpaper is that system’s own desktop picture', then.shelfRadius === '0px' && then.shelfFoot === 0 && Number(then.nameWeight) >= 700 && then.picture === '10-2-jaguar.jpg', JSON.stringify(then))
   check('a window’s lights are 14 across', then.light === 14, String(then.light))
   const said = await p.evaluate(() => { const b = document.querySelector('.account__era'); return { says: b.textContent.replace(/\s+/g, ' ').trim(), pressed: b.getAttribute('aria-pressed') } })
   check('the button now says the way back', said.says === 'Back to Today It is 2002' && said.pressed === 'true', JSON.stringify(said))
@@ -545,33 +545,40 @@ const check = (name, ok, detail = '') => {
   check('its menu there is under its own name and can take it out of the Dock again, back to the desk', dockMenu.name === 'Arcade' && dockMenu.items.includes('Remove from Dock') && !takenOut.dock && takenOut.desk, JSON.stringify({ dockMenu, takenOut }))
   await t.ctx.close()
 
-  // The icons of that year are things and not tiles (os/icons-2002.tsx), wherever an icon is
+  // The icons of that year are that system's own pictures (os/icons-2002.tsx, public/icons/2002), wherever an icon is
   t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty&era=2002&open=preview,weather,arcade,portfolio' })
   p = t.page
   await p.waitForSelector('.wf[data-open][data-app="finder"]', { timeout: 20000 })
   await p.waitForSelector('.dock [data-dock-app="weather"]', { timeout: 20000 })
   await p.waitForTimeout(1500)
-  const things = await p.evaluate(() => {
-    const drawn = (svg) => !!svg && svg.hasAttribute('data-thing') && svg.querySelectorAll('linearGradient, radialGradient, pattern').length > 0 && svg.getBoundingClientRect().width > 20
-    const dock = [...document.querySelectorAll('.dock [data-dock-item]')].map((el) => [el.dataset.dockApp, drawn(el.querySelector('svg'))])
-    const desk = [...document.querySelectorAll('[data-desk]')].map((el) => [el.dataset.desk, drawn(el.querySelector('.desk__icon svg'))])
-    const ids = [...document.querySelectorAll('svg[data-thing] [id]')].map((el) => el.id)
+  const own = await p.evaluate(async () => {
+    const of = (svg) => (svg && svg.dataset.own && svg.querySelector('image') && !svg.querySelector('path, rect, circle, ellipse, linearGradient') ? svg.dataset.own : null)
+    const dock = Object.fromEntries([...document.querySelectorAll('.dock [data-dock-item]')].map((el) => [el.dataset.dockApp, of(el.querySelector('svg'))]))
+    const desk = Object.fromEntries([...document.querySelectorAll('[data-desk]')].map((el) => [el.dataset.desk, of(el.querySelector('.desk__icon svg'))]))
+    const files = [...new Set([...document.querySelectorAll('svg[data-own] image')].map((i) => i.getAttribute('href')))]
+    const got = await Promise.all(files.map(async (f) => { const r = await fetch(f); const b = await r.blob(); return r.ok && /image\/png/.test(b.type) && b.size > 2000 ? null : `${f} ${r.status}` }))
     const names = [...document.querySelectorAll('[data-desk] .desk__name')].map((n) => { const range = document.createRange(); range.selectNodeContents(n); const q = range.getBoundingClientRect(); return Math.round(Math.min(q.left, innerWidth - q.right)) })
-    return { dock, desk, names: Math.min(...names), lock: !!document.querySelector('[data-desk="updates"] svg[data-thing] [data-lock]'), finder: document.querySelectorAll('.wf[data-app="finder"] svg.folder-icon').length, finderThings: document.querySelectorAll('.wf[data-app="finder"] svg.folder-icon[data-thing]').length, twice: ids.length - new Set(ids).size, scale: getComputedStyle(document.querySelector('[data-desk="investors"] .desk__icon svg')).transform }
+    const sizes = [...document.querySelectorAll('[data-desk] .desk__icon svg[data-own]')].map((el) => Math.round(el.getBoundingClientRect().width))
+    const lock = document.querySelector('[data-desk="updates"] svg[data-own] image[data-lock]')
+    const folder = document.querySelector('[data-desk="updates"] svg').getBoundingClientRect()
+    const lr = lock?.getBoundingClientRect()
+    return { dock, desk, files: files.length, missing: got.filter(Boolean), names: Math.min(...names), sizes: [...new Set(sizes)], lock: lock ? { file: lock.getAttribute('href').split('/').pop(), lowerLeft: lr.left - folder.left < 4 && folder.bottom - lr.bottom < 4 && lr.width < folder.width * 0.6 } : null, shadow: getComputedStyle(document.querySelector('.dock [data-dock-app="finder"] svg')).filter, drawn: document.querySelectorAll('svg[data-thing]').length, proxy: getComputedStyle(document.querySelector('.wf[data-app="finder"] .ss-window__bar .heading'), '::before').backgroundImage.split('/').pop() }
   })
-  const plain = ['quicktime', 'one-pager']
-  check('in 2002 every icon in the Dock is a thing drawn for that year (a case, bubbles, a pad, a monitor, a letter, a chair, a frame, books, a card; a glass, a sky and a joystick for what is open; and the Trash), and none is a tile', things.dock.length >= 13 && things.dock.every(([, thing]) => thing) && ['preview', 'weather', 'arcade', 'trash'].every((id) => things.dock.some(([app]) => app === id)), JSON.stringify(things.dock))
-  check('so is every icon on the desk, its folders among them (the locked one with its padlock); QuickTime Player keeps its mark and a document is still a page', things.desk.filter(([id]) => !plain.includes(id)).every(([, thing]) => thing) && things.desk.filter(([id]) => plain.includes(id)).every(([, thing]) => !thing) && things.lock, JSON.stringify({ desk: things.desk, lock: things.lock }))
-  check('and Portfolio’s folders; no two things on the page share what they are filled with; and on the desk a thing has its place to itself', things.finder > 0 && things.finderThings === things.finder && things.twice === 0 && things.scale === 'none', JSON.stringify({ finder: things.finder, finderThings: things.finderThings, twice: things.twice, scale: things.scale }))
-  check('every name under an icon on the desk is whole and clear of the screen’s edge (they are bold that year, and wider)', things.names >= 6, `nearest ${things.names}px`)
+  const DOCK_OWN = { finder: 'finder-128', messages: 'ichat', notes: 'help-viewer', terminal: 'terminal', mail: 'mail', workspace: 'internet-explorer-cut', store: 'iphoto', books: 'address-book', myvip: 'system-preferences', preview: 'preview', weather: 'network-utility-cut', arcade: 'chess', trash: 'trash-empty' }
+  const DESK_OWN = { updates: 'folder-documents', investors: 'setup-assistant', portal: 'folder', portfolio: 'hard-disk', 'one-pager': 'doc-pdf', wallpapers: 'folder-pictures', quicktime: 'quicktime-player', photobooth: 'chess', spotify: 'itunes-3-cut' }
+  const differs = (want, got) => Object.keys({ ...want, ...got }).filter((k) => want[k] !== got[k]).map((k) => `${k}: ${got[k]} (wanted ${want[k]})`)
+  check('in 2002 every icon in the Dock is that system’s own picture and nothing drawn here: the Finder’s face for Portfolio, iChat, Help Viewer, Terminal, Mail, Internet Explorer for Workspace, iPhoto for ArtStore, Address Book for Books, System Preferences for My VIP; Preview, Network Utility for the forecast and Chess for the game while they are open; and the Trash', differs(DOCK_OWN, own.dock).length === 0, differs(DOCK_OWN, own.dock).join(' ; ') || JSON.stringify(own.dock))
+  check('so is every icon on the desk: the Documents folder for Updates with that system’s padlock at its lower left, the assistant’s tuxedo, a plain folder, the disk for Portfolio, a PDF for the one-pager, the Pictures folder for Wallpapers, QuickTime Player, Chess, and iTunes for the Jukebox', differs(DESK_OWN, own.desk).length === 0 && own.lock?.file === 'emblem-lock.png' && own.lock.lowerLeft, (differs(DESK_OWN, own.desk).join(' ; ') || JSON.stringify(own.desk)) + ' ' + JSON.stringify(own.lock))
+  check('each of those pictures is there to be had (a PNG, answered), nothing of the kind is drawn here any more, the Dock adds no shadow to an icon that has its own, the small folder in Portfolio’s bar is that system’s, and on the desk they are all one size', own.files >= 20 && own.missing.length === 0 && own.drawn === 0 && own.shadow === 'none' && /^folder\.png/.test(own.proxy) && own.sizes.length === 1, JSON.stringify({ files: own.files, missing: own.missing, drawn: own.drawn, shadow: own.shadow, proxy: own.proxy, sizes: own.sizes }))
+  check('every name under an icon on the desk is whole and clear of the screen’s edge (they are bold that year, and wider)', own.names >= 6, `nearest ${own.names}px`)
   check('nothing went wrong in that', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
   await t.ctx.close()
   t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty&open=portfolio' })
   p = t.page
   await p.waitForSelector('.wf[data-open][data-app="finder"]', { timeout: 20000 })
   await p.waitForTimeout(1200)
-  const tiles = await p.evaluate(() => ({ things: document.querySelectorAll('svg[data-thing]').length, icons: document.querySelectorAll('.dock svg.app-icon').length }))
-  check('today nothing is drawn as a thing: the Dock’s tiles are as they were', tiles.things === 0 && tiles.icons >= 9, JSON.stringify(tiles))
+  const tiles = await p.evaluate(() => ({ own: document.querySelectorAll('svg[data-own]').length, icons: document.querySelectorAll('.dock svg.app-icon').length, picture: getComputedStyle([...document.querySelectorAll('.os__picture')].pop()).backgroundImage }))
+  check('today none of that system’s pictures is on the desk: the Dock’s tiles and the wallpaper are as they were', tiles.own === 0 && tiles.icons >= 9 && !/jaguar/.test(tiles.picture), JSON.stringify({ own: tiles.own, icons: tiles.icons }))
   await t.ctx.close()
 
   // A wallpaper can be put on that year's desk, is kept, and the year's own can be put back
@@ -595,10 +602,10 @@ const check = (name, ok, detail = '') => {
   await p.locator('.walls-auto--year').click()
   await p.waitForTimeout(900)
   const w3 = { desk: await picture(), year: await year() }
-  check('in 2002 the desk wears the year’s own picture, and Wallpapers says so with a switch that is on and marks none of its own as the one on the desk', /era-2002/.test(w0.desk) && w0.year === 'true' && w0.marked === 0, JSON.stringify(w0))
+  check('in 2002 the desk wears the year’s own picture, and Wallpapers says so with a switch that is on and marks none of its own as the one on the desk', /10-2-jaguar/.test(w0.desk) && w0.year === 'true' && w0.marked === 0, JSON.stringify(w0))
   check('a wallpaper opened there is looked at under a striped bar with gel buttons 20 high, in the year’s face', viewer.stripes && /^20px Lucida Grande$/.test(viewer.act) && viewer.says === 'Set as Wallpaper', JSON.stringify(viewer))
-  check('set as the wallpaper it goes on the desk, the switch goes off, and it is still there when the page is loaded again', !/era-2002/.test(w1.desk) && w1.year === 'false' && w1.says === 'On the Desktop' && w2.desk === w1.desk && w2.year === 'false', JSON.stringify({ w1, w2 }))
-  check('and the switch puts the year’s picture back', /era-2002/.test(w3.desk) && w3.year === 'true', JSON.stringify(w3))
+  check('set as the wallpaper it goes on the desk, the switch goes off, and it is still there when the page is loaded again', !/10-2-jaguar/.test(w1.desk) && w1.year === 'false' && w1.says === 'On the Desktop' && w2.desk === w1.desk && w2.year === 'false', JSON.stringify({ w1, w2 }))
+  check('and the switch puts the year’s picture back', /10-2-jaguar/.test(w3.desk) && w3.year === 'true', JSON.stringify(w3))
   check('nothing went wrong in that', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
   await t.ctx.close()
 
@@ -740,7 +747,7 @@ const check = (name, ok, detail = '') => {
   await p.locator('.wf[data-app="notes"] .wf__light[data-kind="min"]').click()
   await p.waitForSelector('[data-dock-min="notes"]', { timeout: 8000 })
   await p.waitForTimeout(1200)
-  const put = await p.evaluate(() => { const el = document.querySelector('[data-dock-min="notes"]'); const win = el.querySelector('.dock__thumb-window').getBoundingClientRect(); const app = el.querySelector('.dock__thumb-app svg'); const a = app.getBoundingClientRect(); const r = el.getBoundingClientRect(); return { says: el.getAttribute('aria-label'), label: el.querySelector('.dock__label').textContent.trim(), window: win.width > 30 && win.height > 28, badge: app.hasAttribute('data-thing') && a.width >= 22 && a.width <= 30 && a.right <= r.right + 3 && a.bottom <= r.bottom + 2, mark: document.querySelector('.dock [data-dock-app="notes"]').dataset.open ?? null, hidden: !document.querySelector('.wf[data-app="notes"][data-open]:not([data-min])') || getComputedStyle(document.querySelector('.wf[data-app="notes"]')).visibility === 'hidden' || getComputedStyle(document.querySelector('.wf[data-app="notes"]')).opacity === '0', keys: document.activeElement?.dataset.dockMin ?? null } })
+  const put = await p.evaluate(() => { const el = document.querySelector('[data-dock-min="notes"]'); const win = el.querySelector('.dock__thumb-window').getBoundingClientRect(); const app = el.querySelector('.dock__thumb-app svg'); const a = app.getBoundingClientRect(); const r = el.getBoundingClientRect(); return { says: el.getAttribute('aria-label'), label: el.querySelector('.dock__label').textContent.trim(), window: win.width > 30 && win.height > 28, badge: app.hasAttribute('data-own') && a.width >= 22 && a.width <= 30 && a.right <= r.right + 3 && a.bottom <= r.bottom + 2, mark: document.querySelector('.dock [data-dock-app="notes"]').dataset.open ?? null, hidden: !document.querySelector('.wf[data-app="notes"][data-open]:not([data-min])') || getComputedStyle(document.querySelector('.wf[data-app="notes"]')).visibility === 'hidden' || getComputedStyle(document.querySelector('.wf[data-app="notes"]')).opacity === '0', keys: document.activeElement?.dataset.dockMin ?? null } })
   const dockPut = await dockNow()
   check('a window put away in 2002 stands in the Dock by itself, after the line and before the Trash: a small window with its application’s icon at its corner, under the window’s name, and it says what it is. Its application keeps the mark of something open, and with no other window open the keyboard goes to where the window went', /\| away:notes trash$/.test(dockPut) && put.says === 'FAQs, a window put away. Bring it back' && put.label === 'FAQs' && put.window && put.badge && put.mark === 'true' && put.keys === 'notes', JSON.stringify({ dockPut, put }))
   await p.locator('[data-dock-min="notes"]').click()

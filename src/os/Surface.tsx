@@ -109,7 +109,7 @@ function useDesk(): DeskItem[] {
       id: 'updates',
       name: 'Updates',
       says: locked ? 'desktop icon, locked' : 'desktop icon',
-      icon: <FolderIcon locked={locked} />,
+      icon: <FolderIcon locked={locked} kind="documents" />,
       tip: who === 'lp' ? undefined : some ? 'Some updates are for Shrug’s LPs only.' : who === 'member' ? 'For Shrug’s LPs.' : 'For Shrug’s LPs. Log in to open.',
       open: () => {
         // With nothing in it that anyone may read, and nobody logged in: the folder lets down Log In, which
@@ -138,7 +138,8 @@ function useDesk(): DeskItem[] {
       id: 'portfolio',
       name: 'Portfolio',
       says: 'desktop icon',
-      icon: <FolderIcon />,
+      // (in 2002 it is the disk, which stood at the top right of every desk of that system and opened the Finder)
+      icon: <FolderIcon kind="disk" />,
       open: () => {
         const icon = document.querySelector<HTMLElement>('[data-desk="portfolio"] .desk__icon')?.getBoundingClientRect()
         openApp('finder', icon ? { x: icon.left + icon.width / 2, y: icon.top + icon.height / 2 } : dockPoint('finder'))
@@ -151,7 +152,7 @@ function useDesk(): DeskItem[] {
       id: 'wallpapers',
       name: 'Wallpapers',
       says: 'desktop icon',
-      icon: <FolderIcon />,
+      icon: <FolderIcon kind="pictures" />,
       open: () => {
         // It has no icon in the Dock to open out of: it opens out of its own, here on the desk (dockPoint)
         openApp('wallpapers', dockPoint('wallpapers'))

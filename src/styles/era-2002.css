@@ -1,8 +1,10 @@
 /* Change Era (Beta): the desk as it would have been drawn in 2002 (os/era.ts), on `.os[data-era='2002']`.
  *
  * It is Mac OS X 10.2's Aqua: pinstripes on a bar and a menu, gel lights and gel buttons, blue scrollers, a
- * flat glass Dock against the foot of the screen, the system's words in Lucida Grande. Every part is drawn
- * here, in CSS: nothing in it is Apple's artwork. What it is drawn after:
+ * flat glass Dock against the foot of the screen, the system's words in Lucida Grande. Its icons and the
+ * picture on its desk are that system's own files (os/icons-2002.tsx, public/icons/2002: Dom, 29 Nov, "Favour
+ * Apple assets … Only use a drawing if we have exhausted options to find the actual accurate version of that
+ * thing"). Its windows, bars, buttons and menus are styles and not pictures, and are drawn here in CSS, after:
  *
  *   - Apple's Aqua Human Interface Guidelines of June 2002, for the measures it gives: the system font is
  *     13-point Lucida Grande and the small one 11; a push button is 20 high with end caps of 14, a small one
@@ -39,7 +41,8 @@
 /* ---- The wallpaper: a drawing of our own in the manner of the time (tools/era/wallpaper-2002.cjs) */
 
 .os[data-era='2002']:not([data-compact]):not([data-era-own]) .os__picture {
-  background-image: url('/wallpapers/era-2002.webp');
+  /* (that system's own desktop picture, from Dom's pack: public/icons/2002/SOURCES.md) */
+  background-image: url('/wallpapers/retro-mac/10-2-jaguar.jpg');
 }
 
 .os[data-era='2002'] .os__grain,
@@ -212,11 +215,13 @@
     0 0 0 1px rgba(6, 26, 78, 0.24);
 }
 
-/* (a thing is drawn with air about it, where that system's own filled their places: in the Dock each is a
-   little larger, from its foot) */
-.os[data-era='2002'] .dock__icon .app-icon[data-thing] {
-  transform: scale(1.18);
-  transform-origin: 50% 91%;
+/* (that system's own icons carry their own shadows: none is added to them) */
+.os[data-era='2002'] .dock__icon .app-icon[data-own] {
+  filter: none;
+}
+
+.os[data-era='2002'] .dock__item:active .dock__icon .app-icon[data-own] {
+  filter: brightness(0.72);
 }
 
 /* ---- A window put away stood in that Dock by itself, between the line and the Trash: a small picture of
@@ -248,8 +253,7 @@
   height: 52%;
 }
 
-.os[data-era='2002'] .dock__thumb .app-icon,
-.os[data-era='2002'] .dock__thumb .app-icon[data-thing] {
+.os[data-era='2002'] .dock__thumb :is(.app-icon, .folder-icon) {
   transform: none;
   filter: none;
 }
@@ -785,14 +789,7 @@
   margin-right: 5px;
   vertical-align: -2px;
   border-radius: 2px;
-  background:
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0) 45%),
-    linear-gradient(to bottom, #9cc4f2, #5f97dc);
-  box-shadow:
-    inset 0 0 0 1px #3f6fb5,
-    0 -3px 0 -1px #7fb0ea,
-    0 -3px 0 0 #3f6fb5;
-  clip-path: polygon(0 -4px, 45% -4px, 55% 0, 100% 0, 100% 100%, 0 100%);
+  background: url('/icons/2002/folder.png') center / contain no-repeat;
 }
 
 /* ---- Scrollers, where the browser lets them be drawn (Safari, Chrome, Edge): a blue gel bar in a sunk track.
@@ -947,9 +944,11 @@
   white-space: nowrap;
 }
 
-/* ---- The icons of that year are things and not tiles (os/icons-2002.tsx): on the desk a thing has its
-   place to itself, where today's tile keeps a margin about it. */
+/* ---- The icons of that year are that system's own pictures (os/icons-2002.tsx). On its desk an
+   application, a folder, a disk and a document were all one size, each with its own shadow: none of today's
+   margins about a tile, and no shadow added. */
 
-.os[data-era='2002'] .desk__icon .app-icon[data-thing] {
-  transform: none;
+.os[data-era='2002'] .desk__icon :is(.app-icon, .folder-icon)[data-own] {
+  transform: scale(1.08);
+  filter: none;
 }
