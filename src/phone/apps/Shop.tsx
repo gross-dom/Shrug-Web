@@ -31,9 +31,9 @@ function Shelf() {
   const all = shelf?.products ?? []
   const pieces = shown(all)
   return (
-    <Screen title="ArtStore" large tone="grouped" trailing={<Wallet />} className="st">
+    <Screen title="Own" large tone="grouped" trailing={<Wallet />} className="st">
       {!shelf ? (
-        <ol className="st-list" aria-busy="true" aria-label="Opening ArtStore">
+        <ol className="st-list" aria-busy="true" aria-label="Opening Own">
           {[0, 1].map((n) => (
             <li key={n} aria-hidden>
               <span className="st-card st-card--wait">
@@ -44,7 +44,7 @@ function Shelf() {
         </ol>
       ) : shelf.down ? (
         <p className="st-none" role="status">
-          ArtStore isn’t answering. Nothing was charged. Close it and open it again in a moment.
+          Own isn’t answering. Nothing was charged. Close it and open it again in a moment.
         </p>
       ) : pieces.length === 0 ? (
         <p className="st-none">Nothing here yet. New pieces land here first.</p>
@@ -93,7 +93,7 @@ export function ArtStoreApp() {
   }, [active])
   return (
     <>
-      <NavStack>{(view) => (view?.startsWith(PIECE) ? <ProductPage id={view.slice(PIECE.length)} back="ArtStore" /> : <Shelf />)}</NavStack>
+      <NavStack>{(view) => (view?.startsWith(PIECE) ? <ProductPage id={view.slice(PIECE.length)} back="Own" /> : <Shelf />)}</NavStack>
       <StoreSheets />
     </>
   )

@@ -966,3 +966,9 @@ html[data-tint] .ui-badge.on {
     min-height: 44px;
   }
 }
+
+/* ---- In a window that shows one thing of a room's (room.ts, SOLO: ModRetro's, with a book): its page has no
+   row of the room's other things along its foot, and has that room for itself */
+html[data-solo] .win {
+  --foot: 22px;
+}

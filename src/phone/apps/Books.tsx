@@ -4,7 +4,10 @@ import { soldOut, wayOf, type Order, type Product } from '../../../store/shared/
 import { shotsOf } from '../../../store/src/pictures'
 import { ReaderPages, useReading } from '../../apps/Reader'
 import { editionOf, EDITIONS } from '../../data/editions'
+import { account, askLogIn } from '../../os/account'
+import { unlock, useLibrary } from '../../os/library'
 import { useShelf, wantShop } from '../../os/shop'
+import { useStore } from '../../os/store'
 import { pop, push } from '../system'
 import { BackButton, GlassGroup, GroupButton, Menu, NavStack, Screen, useApp } from '../ui'
 import { StoreSheets } from './Buying'
@@ -58,6 +61,24 @@ function Shelves() {
   const books = shelf?.products ?? []
   const orderOf = (book: Product) => shelf?.orders.find((order) => order.productId === book.id && order.status !== 'Refunded')
   const bookOf = (of: string) => books.find((b) => b.name.trim().toLowerCase() === of) ?? null
+  // A book of the Library that costs points is unlocked with them the first time it is opened (os/library.ts):
+  // asked about once, in a sheet from the screen's foot, with what it costs and what they have, and theirs to
+  // read from then on
+  const costOf = useLibrary()
+  const points = useStore(account, (who) => (who.status === 'member' ? who.points : null))
+  const [asking, setAsking] = useState<string | null>(null)
+  const [unlocking, setUnlocking] = useState<'busy' | 'points' | 'failed' | null>(null)
+  const asked = asking ? (EDITIONS.find((edition) => edition.of === asking) ?? null) : null
+  const askedCost = asked ? costOf(asked.title) : null
+  useEffect(() => setUnlocking(null), [asking])
+  const doUnlock = async () => {
+    if (!asked || !askedCost) return
+    if (points === null) return setAsking(null), askLogIn(null)
+    setUnlocking('busy')
+    const went = await unlock(askedCost)
+    if (went === 'ok') return setUnlocking(null), setAsking(null), push(READ + asked.of)
+    setUnlocking(went === 'anon' ? null : went)
+  }
   // (a new place begins at its top)
   const scroller = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -72,8 +93,30 @@ function Shelves() {
       trailing={<Wallet />}
       className="st bkp"
       scrollRef={scroller}
+      cover={
+        asked && askedCost && askedCost.state === 'locked' ? (
+          <div className="bkp-ask" role="dialog" aria-modal="true" aria-label={`Unlock ${asked.title}`}>
+            <div className="bkp-ask__veil" onClick={() => setAsking(null)} />
+            <div className="bkp-ask__sheet">
+              <h2>{asked.title}</h2>
+              <p>
+                {askedCost.points} points to unlock. It’s yours to read from then on.
+                {points !== null && ` You have ${points.toLocaleString('en-US')}.`}
+              </p>
+              {unlocking === 'points' && <p role="alert">You don’t have enough points for this one yet.</p>}
+              {unlocking === 'failed' && <p role="alert">That didn’t go through. Nothing was taken. Try again.</p>}
+              <button type="button" className="bkp-ask__go" disabled={unlocking === 'busy' || (points !== null && points < askedCost.points)} onClick={() => void doUnlock()}>
+                {points === null ? 'Log In to Unlock' : `Unlock for ${askedCost.points} Points`}
+              </button>
+              <button type="button" className="bkp-ask__no" onClick={() => setAsking(null)}>
+                Cancel
+              </button>
+            </div>
+          </div>
+        ) : undefined
+      }
       foot={
-        <div className="ios-glass bkp-tabs" role="tablist" aria-label="Books">
+        <div className="ios-glass bkp-tabs" role="tablist" aria-label="Read">
           <button type="button" role="tab" aria-selected={side === 'store'} onClick={() => setSide('store')}>
             <BookOpen size={21} strokeWidth={1.9} aria-hidden />
             Book Store
@@ -92,9 +135,19 @@ function Shelves() {
           <ol className="st-list st-list--two">
             {EDITIONS.map((edition, n) => {
               const of = bookOf(edition.of)
+              const cost = costOf(edition.title)
               return (
                 <li key={edition.of}>
-                  <StoreCard small pic={<Cover book={of} n={of ? books.indexOf(of) : n} title={edition.title} />} note="Preview" name={edition.title} action="Read" more={`. Read the preview. ${n + 1} of ${EDITIONS.length}`} onOpen={() => push(READ + edition.of)} />
+                  <StoreCard
+                    small
+                    pic={<Cover book={of} n={of ? books.indexOf(of) : n} title={edition.title} />}
+                    note={cost.state === 'locked' ? `${cost.points} points` : cost.state === 'open' ? 'Unlocked' : 'Preview'}
+                    tone={cost.state === 'open' ? 'on' : undefined}
+                    name={edition.title}
+                    action={cost.state === 'locked' ? 'Unlock' : 'Read'}
+                    more={`. ${cost.state === 'locked' ? `Unlock it for ${cost.points} points` : 'Read the preview'}. ${n + 1} of ${EDITIONS.length}`}
+                    onOpen={() => (cost.state === 'locked' ? setAsking(edition.of) : push(READ + edition.of))}
+                  />
                 </li>
               )
             })}
@@ -112,7 +165,7 @@ function Shelves() {
         </ol>
       ) : shelf.down ? (
         <p className="st-none" role="status">
-          The Book Store isn’t answering. Nothing was charged. Close Books and open it again in a moment.
+          The Book Store isn’t answering. Nothing was charged. Close Read and open it again in a moment.
         </p>
       ) : books.length === 0 ? (
         <p className="st-none">No books just now. New ones land here first.</p>

@@ -698,3 +698,57 @@
 .pbwin :where(button:not([aria-disabled='true'])) {
   cursor: pointer;
 }
+
+/* ---- The Zoom wall (Dom, 30 Nov): where the camera is, a grid of screenshots of calls. Shrug's own are
+   places kept for them until they are supplied, each a black square; the ones people add come first ---- */
+
+.pb-zoom {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  background: #1c1c1e;
+  scrollbar-width: thin;
+  scrollbar-color: rgb(255 255 255 / 0.3) transparent;
+}
+
+.pb-zoom__grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 12px;
+  list-style: none;
+}
+
+.pb-zoom__grid li {
+  position: relative;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 8px;
+  background: #000;
+  box-shadow: inset 0 0 0 0.5px rgb(255 255 255 / 0.12);
+}
+
+.pb-zoom__grid li > img,
+.pb-zoom__grid li > span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* (one of their own can be taken off again: the same small x a photo of theirs has on the strip) */
+.pb-zoom__grid li > .pb-th__x {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 0.66);
+  color: #fff;
+}

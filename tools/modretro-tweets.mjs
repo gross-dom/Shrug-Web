@@ -2,6 +2,12 @@
 // Shrug as a list of links (tools/modretro-tweets.txt, one to a line, in the order they are shown).
 //
 //   node tools/modretro-tweets.mjs [cache-dir]
+//   node tools/modretro-tweets.mjs [cache-dir] halloffame
+//
+// The second reads another list the same way, for the Hall of Fame window (src/apps/HallOfFame.tsx): the posts
+// about the companies Shrug has backed, which are the ones the Portfolio group chat is made of
+// (tools/rooms/portfolio.json: each with the company it is about). It writes src/data/halloffame.json, each
+// post with its company (`about`), and its pictures to public/hall.
 //
 // For each link this reads the post as X publishes it for embedding on other sites (the same public feed its
 // own embedded posts read, cdn.syndication.twimg.com: no account, no key), and writes
@@ -20,7 +26,9 @@ import { fileURLToPath } from 'node:url'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const cache = process.argv[2]
-const pictures = join(root, 'public', 'modretro')
+const hall = process.argv[3] === 'halloffame'
+const folder = hall ? 'hall' : 'modretro'
+const pictures = join(root, 'public', folder)
 mkdirSync(pictures, { recursive: true })
 
 const AGENT = 'Mozilla/5.0 (compatible; site-build)'
@@ -43,7 +51,7 @@ async function read(id) {
 function picture(name, url) {
   const file = join(pictures, name)
   if (!existsSync(file)) writeFileSync(file, get(url))
-  return `/modretro/${name}`
+  return `/${folder}/${name}`
 }
 
 const plain = (text) =>
@@ -184,12 +192,18 @@ function shaped(post, { whole }) {
   return out
 }
 
-const links = readFileSync(join(root, 'tools', 'modretro-tweets.txt'), 'utf8')
-  .split('\n')
-  .map((line) => line.trim())
-  .filter((line) => line && !line.startsWith('#'))
+/** The posts to read: their links, and for the Hall of Fame the company each is about. */
+const listed = hall
+  ? JSON.parse(readFileSync(join(root, 'tools', 'rooms', 'portfolio.json'), 'utf8'))
+      .lines.filter((line) => typeof line.post === 'string')
+      .map((line) => ({ link: line.post, about: line.about ?? '' }))
+  : readFileSync(join(root, 'tools', 'modretro-tweets.txt'), 'utf8')
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((line) => line && !line.startsWith('#'))
+      .map((link) => ({ link, about: '' }))
 const posts = []
-for (const link of links) {
+for (const { link, about } of listed) {
   const id = link.match(/status\/(\d+)/)?.[1]
   if (!id) throw new Error(`not a post: ${link}`)
   if (posts.some((post) => post.id === id)) continue
@@ -198,7 +212,7 @@ for (const link of links) {
     console.warn(`left out (X says ${post.__typename ?? 'nothing'}): ${link}`)
     continue
   }
-  posts.push(shaped(post, { whole: true }))
+  posts.push(hall ? { ...shaped(post, { whole: true }), about } : shaped(post, { whole: true }))
 }
-writeFileSync(join(root, 'src', 'data', 'modretro.json'), `${JSON.stringify(posts, null, 1)}\n`)
+writeFileSync(join(root, 'src', 'data', `${hall ? 'halloffame' : 'modretro'}.json`), `${JSON.stringify(posts, null, 1)}\n`)
 console.log(`${posts.length} posts, ${posts.filter((p) => p.media.some((m) => m.video)).length} with a video`)

@@ -7,7 +7,7 @@ import { DESK, type StoreInWindow } from './desk'
 import { Lock, NoCloud } from './icons'
 import { faceOf } from './pictures'
 import { Picture, ProductView, type Go } from './Product'
-import { NAMES, ROOM, SHELF, tint, titleOf } from './room'
+import { NAMES, ROOM, SHELF, SOLO, tint, titleOf } from './room'
 import { Visiting } from './visiting'
 import { shelfBadge } from './words'
 import { YoursView } from './Yours'
@@ -41,7 +41,7 @@ function placeOf(search: string): Place {
 }
 /** (a window's address keeps which window it is) */
 const addressOf = (place: Place) => {
-  const said = [ROOM ? `k=${ROOM}` : '', place.section !== 'store' && !ROOM ? `s=${place.section}` : '', place.section === 'store' && place.product ? `p=${encodeURIComponent(place.product)}` : ''].filter(Boolean).join('&')
+  const said = [ROOM ? `k=${ROOM}` : '', place.section !== 'store' && !ROOM ? `s=${place.section}` : '', place.section === 'store' && place.product ? `p=${encodeURIComponent(place.product)}` : '', SOLO ? `solo=${encodeURIComponent(SOLO)}` : ''].filter(Boolean).join('&')
   return said ? `?${said}` : './'
 }
 
@@ -269,7 +269,7 @@ export function App() {
   const mover = useRef(move)
   mover.current = move
   useEffect(() => {
-    if (ROOM) DESK?.at({ section: place.section, product: place.product }, ROOM)
+    if (ROOM) DESK?.at({ section: place.section, product: place.product }, ROOM, SOLO ?? undefined)
   }, [place.section, place.product])
   useEffect(() => {
     if (!DESK) return

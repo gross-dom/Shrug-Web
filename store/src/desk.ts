@@ -21,7 +21,8 @@ export interface Desk {
   /** Something happened here that the desk shows: points were spent, or someone signed out. */
   changed(): void
   /** Where these pages are now, for the window they are in. */
-  at(place: { section: 'store' | 'yours'; product: string | null }, room: Room): void
+  /** (`host`: the window is not the room's own but another that shows one thing of it, by that window's name: room.ts, SOLO) */
+  at(place: { section: 'store' | 'yours'; product: string | null }, room: Room, host?: string): void
   /** Opens another of the desk's windows: My VIP from a receipt in a store, a store from My VIP. */
   open(room: Room): void
   /** The desk is a phone's: these pages are in one of the phone's apps, under its bar, and what the desk's

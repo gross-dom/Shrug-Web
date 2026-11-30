@@ -98,3 +98,65 @@ export async function flag(id: string): Promise<boolean | { error: 'anon' }> {
   wall.set({ posts, loaded: true })
   return true
 }
+
+// ---- The Zoom wall (Photo Booth's Zoom button: Dom, 30 Nov). Screenshots of calls: Shrug's own, which are a
+// list in data/zoom.ts, and the ones people add with the + at the booth's foot. In the demo an added one is
+// kept in this browser, as a photo is; live, there is nowhere to send one yet, and the booth says so.
+
+const ZOOM_KEPT = 'shrug:zoom-demo.v1'
+/** How many added screenshots the demo keeps: a browser's storage is small, and a screenshot is large. */
+const ZOOM_MOST = 6
+
+export interface Shot {
+  id: string
+  src: string
+  name: string
+  by: string
+  at: string
+}
+
+export const zooms = createStore<{ shots: Shot[]; loaded: boolean }>({ shots: [], loaded: false })
+
+function keptZooms(): Shot[] {
+  try {
+    const shots = JSON.parse(window.localStorage.getItem(ZOOM_KEPT) ?? '[]') as Shot[]
+    return Array.isArray(shots) ? shots.filter((shot) => shot && typeof shot.src === 'string') : []
+  } catch {
+    return []
+  }
+}
+
+export async function readZooms() {
+  zooms.set({ shots: LIVE ? [] : keptZooms(), loaded: true })
+}
+
+/** Adds a screenshot, as whoever is logged in. */
+export async function addZoom(src: string): Promise<Shot | { error: 'anon' | 'unsent' | 'full' }> {
+  const who = account.get()
+  if (who.status !== 'member') return { error: 'anon' }
+  if (LIVE) return { error: 'unsent' }
+  const made: Shot = { id: `z${Date.now().toString(36)}`, src, name: who.name || who.first || 'Someone', by: who.email, at: new Date().toISOString() }
+  const shots = [made, ...zooms.get().shots].slice(0, ZOOM_MOST)
+  try {
+    window.localStorage.setItem(ZOOM_KEPT, JSON.stringify(shots))
+  } catch {
+    return { error: 'full' }
+  }
+  zooms.set({ shots, loaded: true })
+  return made
+}
+
+/** Takes one of their own off again. */
+export async function removeZoom(id: string): Promise<boolean> {
+  const who = account.get()
+  const mine = zooms.get().shots.find((shot) => shot.id === id && who.status === 'member' && shot.by === who.email)
+  if (!mine || LIVE) return false
+  const shots = zooms.get().shots.filter((shot) => shot.id !== id)
+  try {
+    window.localStorage.setItem(ZOOM_KEPT, JSON.stringify(shots))
+  } catch {
+    // (it is gone from the page all the same)
+  }
+  zooms.set({ shots, loaded: true })
+  return true
+}

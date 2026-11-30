@@ -1,0 +1,52 @@
+import { LIBRARY, type Update } from '../../store/shared/rules'
+import { account, askLogIn, refreshAccount } from './account'
+import { backend, loadShop, shop } from './shop'
+import { useStore } from './store'
+
+// What a book of the Library costs to open (Dom, 30 Nov: "Some digital books / PDFs are 5,10,20 points inside
+// that part of the books app, so build in that system logic").
+//
+// A book that is read on screen is one of the reader's own editions (data/editions.ts). One that costs points
+// is also a document in Shrug's catalogue, in the group "Library", by the same name, with what it costs in
+// its Points: the store says of it what it says of an update that is unlocked with points (store/shared/
+// rules.ts, `updateOf`): locked, at so many points, or open once it has been unlocked. It is unlocked as an
+// update is: an order of the document, paid in points, which the store keeps, so that it is theirs from then
+// on, on any device. A book with no such document is free to read, as every book was.
+
+export interface Reading {
+  /** free: anyone may read it. locked: it costs points, and has not been unlocked. open: it has been. */
+  state: 'free' | 'locked' | 'open'
+  /** What it costs to unlock, in points. */
+  points: number
+  /** The document it is in the catalogue. */
+  id?: string
+}
+
+const FREE: Reading = { state: 'free', points: 0 }
+
+const readingOf = (updates: Update[], title: string): Reading => {
+  const doc = updates.find((update) => update.group === LIBRARY && update.name.trim().toLowerCase() === title.trim().toLowerCase())
+  if (!doc || doc.points <= 0 || doc.state === 'soon') return FREE
+  return { state: doc.state === 'open' ? 'open' : 'locked', points: doc.points, id: doc.id }
+}
+
+/** What each book of the Library costs whoever is looking, by its title. */
+export function useLibrary(): (title: string) => Reading {
+  const updates = useStore(shop, (s) => (s.status === 'ready' ? s.updates : null))
+  return (title) => (updates ? readingOf(updates, title) : FREE)
+}
+
+/** Unlocks a book with their points. Someone not logged in is asked to log in first (it needs an account for
+ * the points to come from, and for the book to be theirs). */
+export async function unlock(reading: Reading): Promise<'ok' | 'anon' | 'points' | 'failed'> {
+  if (!reading.id) return 'ok'
+  const who = account.get()
+  if (who.status !== 'member') return (askLogIn(null), 'anon')
+  if (who.points < reading.points) return 'points'
+  const placed = await backend.order({ product: reading.id, points: reading.points })
+  if ('error' in placed) return placed.error === 'points' ? 'points' : placed.error === 'already' ? 'ok' : 'failed'
+  // (the balance and what is theirs are the same ones everywhere: both are asked for again)
+  void refreshAccount()
+  await loadShop()
+  return 'ok'
+}

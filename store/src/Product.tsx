@@ -6,7 +6,7 @@ import { DESK } from './desk'
 import { KindIcon, Left, Right, Tick } from './icons'
 import { Pay, whyNot } from './Pay'
 import { faceOf, pagesOf, shotsOf, sidesOf, tileSizes, wholeSizes, type Shot } from './pictures'
-import { NAMES, nameIn, ROOM, titleOf } from './room'
+import { NAMES, nameIn, ROOM, SOLO, titleOf } from './room'
 import { badgeOf, editionOf, keptOf, offCents, owned, pointsOf, shipsOf, shipsWhen, shortOf } from './words'
 
 // One product to a screen: its pictures, then what it is and what it costs this member. The arrows on the
@@ -652,7 +652,7 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
       {done?.account === 'theirs' && <p className="t-sm t-2">That email already has an account, so this order is in its My VIP. Log in to see it.</p>}
       <a className="ui-btn" href="./" onClick={(e) => (e.preventDefault(), go({ view: 'store' }))}>
         {/* (in a window of the desk, by the window's own name) */}
-        Back to {ROOM && ROOM !== 'yours' ? NAMES[ROOM] : 'the store'}
+        Back to {SOLO ?? (ROOM && ROOM !== 'yours' ? NAMES[ROOM] : 'the store')}
       </a>
       <a className="ui-btn sec" href="?s=yours" onClick={(e) => (e.preventDefault(), go({ view: 'yours' }))}>
         View in My VIP
@@ -867,6 +867,8 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
           </section>
         )}
       </main>
+      {/* (in a window that shows this one thing of the room's, there is no row of the room's other things) */}
+      {!SOLO && (
       <nav className="ui-rail" aria-label="Everything in the store">
         <ol ref={rail} onScroll={(e) => (railAt = e.currentTarget.scrollLeft)}>
           {all.map((p, n) => {
@@ -893,6 +895,7 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
           <Right size={16} />
         </a>
       </nav>
+      )}
     </>
   )
 }

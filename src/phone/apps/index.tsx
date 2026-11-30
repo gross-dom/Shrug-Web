@@ -47,9 +47,9 @@ export const PHONE: Record<PhoneApp, PhoneAppSpec> = {
   workspace: { label: 'Workspace', Root: WorkspaceApp, first: workspaceFirst },
   // The stores are set on the pale gray Apple's own store is (apps/Shop.tsx, Product.tsx, Books.tsx); My VIP
   // is the one dark screen, as their card is (apps/MyVip.tsx)
-  store: { label: 'ArtStore', Root: ArtStoreApp, first: () => ({ tone: 'grouped' }) },
+  store: { label: 'Own', Root: ArtStoreApp, first: () => ({ tone: 'grouped' }) },
   // (the reader's pages are dark; the shelf and a book's page are the stores' pale gray)
-  books: { label: 'Books', Root: BooksApp, first: (top) => ({ tone: top?.startsWith('r:') ? 'dark' : 'grouped' }) },
+  books: { label: 'Read', Root: BooksApp, first: (top) => ({ tone: top?.startsWith('r:') ? 'dark' : 'grouped' }) },
   myvip: { label: 'My VIP', Root: MyVipApp, first: () => ({ tone: 'dark' }) },
   // Documents, on the gray they lie on: the one-pager (the desk's Preview: here the app is the document), and
   // the folder kept for Shrug's LPs (apps/Papers.tsx)

@@ -1,0 +1,101 @@
+[
+ {
+  "handle": "chromatic-tetris-bundle",
+  "name": "Chromatic + Tetris Bundle",
+  "kind": "Chromatic",
+  "picture": "/modretro/shop/chromatic-tetris-bundle.webp",
+  "w": 2400,
+  "h": 2400,
+  "url": "https://modretro.com/products/chromatic-tetris-bundle"
+ },
+ {
+  "handle": "m64",
+  "name": "M64",
+  "kind": "M64",
+  "picture": "/modretro/shop/m64.webp",
+  "w": 2000,
+  "h": 2000,
+  "url": "https://modretro.com/products/m64"
+ },
+ {
+  "handle": "m64-pro-controller",
+  "name": "M64 Pro Controller",
+  "kind": "Controller",
+  "picture": "/modretro/shop/m64-pro-controller.webp",
+  "w": 2000,
+  "h": 2000,
+  "url": "https://modretro.com/products/m64-pro-controller"
+ },
+ {
+  "handle": "tetris",
+  "name": "Tetris",
+  "kind": "Game",
+  "picture": "/modretro/shop/tetris.webp",
+  "w": 600,
+  "h": 540,
+  "url": "https://modretro.com/products/tetris"
+ },
+ {
+  "handle": "rayman",
+  "name": "Rayman",
+  "kind": "Game",
+  "picture": "/modretro/shop/rayman.webp",
+  "w": 2000,
+  "h": 2000,
+  "url": "https://modretro.com/products/rayman"
+ },
+ {
+  "handle": "earthworm-jim",
+  "name": "Earthworm Jim",
+  "kind": "Game",
+  "picture": "/modretro/shop/earthworm-jim.webp",
+  "w": 1000,
+  "h": 1000,
+  "url": "https://modretro.com/products/earthworm-jim"
+ },
+ {
+  "handle": "croc",
+  "name": "Croc: 25th Anniversary Edition",
+  "kind": "Game",
+  "picture": "/modretro/shop/croc.webp",
+  "w": 2000,
+  "h": 2000,
+  "url": "https://modretro.com/products/croc"
+ },
+ {
+  "handle": "atari",
+  "name": "Atari ‘90s Rewind Collection",
+  "kind": "Game",
+  "picture": "/modretro/shop/atari.webp",
+  "w": 1346,
+  "h": 1346,
+  "url": "https://modretro.com/products/atari"
+ },
+ {
+  "handle": "chromatic-case",
+  "name": "Chromatic Case",
+  "kind": "Accessory",
+  "picture": "/modretro/shop/chromatic-case.webp",
+  "w": 3000,
+  "h": 3000,
+  "url": "https://modretro.com/products/chromatic-case"
+ },
+ {
+  "handle": "rechargeable-power-core",
+  "name": "Rechargeable Power Core",
+  "kind": "Accessory",
+  "picture": "/modretro/shop/rechargeable-power-core.webp",
+  "w": 990,
+  "h": 990,
+  "url": "https://modretro.com/products/rechargeable-power-core"
+ },
+ {
+  "handle": "porta-pro",
+  "name": "Porta Pro",
+  "kind": "Headphones",
+  "picture": "/modretro/shop/porta-pro.webp",
+  "w": 2200,
+  "h": 2200,
+  "url": "https://modretro.com/products/porta-pro"
+ }
+]

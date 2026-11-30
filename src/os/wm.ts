@@ -168,7 +168,9 @@ function shared(a: Rect, b: Rect) {
  * under the menu bar to above the Dock, always at the one size and `pitch` apart (Dom, 27 Nov: nothing on
  * the desk is ever drawn smaller). Where one line will not hold them all they are in two or more, beside
  * one another and as even as can be made. */
-export const DESK_ICONS = { top: 42, right: 12, bottom: 96, wide: 92, gap: 8, pitch: 96, tall: 17 }
+// (`bottom` is the room kept at the desk's foot: the Dock's, and the Bench folder's, which stands in the
+// bottom right corner a little higher than the Dock does. The line above it ends clear of both. 30 Nov)
+export const DESK_ICONS = { top: 42, right: 12, bottom: 116, wide: 92, gap: 8, pitch: 96, tall: 17 }
 
 /** How many icons to a line, for so many of them on a desk so tall: as many lines as it takes at the one
  * spacing, and the icons shared out evenly among them. */

@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react'
-import { Camera, ChevronLeft, ChevronRight, Flag, Grid2x2, Lock, RotateCcw, Share, SquareUserRound, Video, VideoOff, X } from 'lucide-react'
+import { Camera, ChevronLeft, ChevronRight, Flag, Plus, RotateCcw, Share, SquareUserRound, Video, VideoOff, X } from 'lucide-react'
 import { Window } from '../kit/window'
 import { account, askLogIn, logIn } from '../os/account'
 import { formatter } from '../os/dates'
 import { Face } from '../os/Face'
 import { useStore } from '../os/store'
-import { flag, post, readWall, remove, wall, type Post } from '../os/wall'
+import { ZOOM_SHOTS } from '../data/zoom'
+import { addZoom, flag, post, readWall, readZooms, remove, removeZoom, wall, zooms, type Post } from '../os/wall'
 import { wm } from '../os/wm'
 import '../styles/desk/photobooth.css'
 import { useThen } from '../os/era'
@@ -35,7 +36,37 @@ const EFFECTS = [
   { id: 'night', name: 'Night', filter: 'brightness(.55) hue-rotate(200deg)' },
 ]
 
-type Stage = 'door' | 'ask' | 'starting' | 'refused' | 'live' | 'effects' | 'count' | 'review' | 'large'
+type Stage = 'ask' | 'starting' | 'refused' | 'live' | 'effects' | 'count' | 'review' | 'large' | 'zoom'
+
+/** Zoom's own mark, as its app's icon has it: a camera, the body and the lens beside it. Drawn in one ink, as the
+ * booth's other buttons are (Dom, 30 Nov: "a Zoom logo icon (in the same style)"). */
+function ZoomMark({ size = 16 }: { size?: number }) {
+  return (
+    <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden>
+      <path fill="currentColor" d="M2 8.3A2.3 2.3 0 0 1 4.3 6h7.9a3.5 3.5 0 0 1 3.5 3.5v6.2a2.3 2.3 0 0 1-2.3 2.3H5.5A3.5 3.5 0 0 1 2 14.5z" />
+      <path fill="currentColor" d="M17.1 10.4l3.5-2.8c.6-.5 1.4 0 1.4.7v7.4c0 .7-.8 1.2-1.4.7l-3.5-2.8z" />
+    </svg>
+  )
+}
+
+/** A picture someone has chosen, made no larger than a wall needs (1280 on its long side) and kept as a JPEG. */
+function shrunk(file: File): Promise<string | null> {
+  return new Promise((done) => {
+    const url = URL.createObjectURL(file)
+    const img = new Image()
+    img.onload = () => {
+      const scale = Math.min(1, 1280 / Math.max(img.naturalWidth, img.naturalHeight))
+      const canvas = document.createElement('canvas')
+      canvas.width = Math.max(1, Math.round(img.naturalWidth * scale))
+      canvas.height = Math.max(1, Math.round(img.naturalHeight * scale))
+      canvas.getContext('2d')?.drawImage(img, 0, 0, canvas.width, canvas.height)
+      URL.revokeObjectURL(url)
+      done(canvas.toDataURL('image/jpeg', 0.82))
+    }
+    img.onerror = () => (URL.revokeObjectURL(url), done(null))
+    img.src = url
+  })
+}
 
 let dayFormat: Intl.DateTimeFormat | undefined
 const dayOf = (at: string) => {
@@ -94,9 +125,13 @@ function PhotoBoothToday() {
 
   const video = useRef<HTMLVideoElement>(null)
   const stream = useRef<MediaStream | null>(null)
-  const [stage, setStage] = useState<Stage>(() => (account.get().status === 'member' ? 'ask' : 'door'))
-  /** One photo, or four to a sheet. */
-  const [four, setFour] = useState(false)
+  // (the camera is there for anyone: it is taking a photo that asks them to log in. Dom, 30 Nov: "Photo Booth
+  // shows camera on load but to click the camera/take a photo they need to log in")
+  const [stage, setStage] = useState<Stage>('ask')
+  /** (four to a sheet was the button the Zoom wall's has taken the place of: one photo at a time now) */
+  const four = false
+  const added = useStore(zooms, (s) => s)
+  const picker = useRef<HTMLInputElement>(null)
   const [effect, setEffect] = useState('normal')
   const [count, setCount] = useState(3)
   const [flash, setFlash] = useState(false)
@@ -127,23 +162,35 @@ function PhotoBoothToday() {
     }
   }, [])
 
-  // Photo Booth is for someone logged in: a visitor is at the door, and whoever logs out is back at it
+  // Taking a photo, and the Zoom wall, are for someone logged in: whoever logs out keeps the camera, and loses
+  // a photo not yet posted and the Zoom wall if it was showing
   const member = who.status === 'member'
   useEffect(() => {
-    if (who.status === 'checking') return
-    if (!member) {
-      stop()
-      setPhoto(null)
-      setLarge(null)
-      setStage('door')
-    } else setStage((s) => (s === 'door' ? 'ask' : s))
-  }, [member, who.status, stop])
+    if (who.status === 'checking' || member) return
+    setPhoto(null)
+    setStage((s) => (s === 'review' || s === 'zoom' ? (stream.current ? 'live' : 'ask') : s))
+  }, [member, who.status])
+  useEffect(() => {
+    if (stage === 'zoom' && !added.loaded) void readZooms()
+  }, [stage, added.loaded])
+  /** The Zoom wall: for someone logged in (Dom: "You need an account to view these"). */
+  const toZooms = () => (member ? (setLarge(null), setStage('zoom')) : askLogIn('booth'))
+  /** A screenshot of their own, chosen with the + at the booth's foot. */
+  const choose = async (file: File | undefined) => {
+    if (!file) return
+    if (!file.type.startsWith('image/')) return setSaid('Choose a picture: a screenshot of a Zoom call.')
+    const src = await shrunk(file)
+    if (!src) return setSaid('That picture couldn’t be read. Try another.')
+    const made = await addZoom(src)
+    if ('error' in made) return made.error === 'anon' ? askLogIn('booth') : setSaid(made.error === 'full' ? 'There’s no room to keep another here. Remove one of yours first.' : 'That didn’t upload. Try again.')
+    setSaid('Added to the Zoom wall.')
+  }
 
   // The camera is on only while its window can be seen: closed or minimized, it is let go
   useEffect(() => {
     if (shown) return
     stop()
-    setStage((s) => (s === 'review' || s === 'large' || s === 'door' ? s : 'ask'))
+    setStage((s) => (s === 'review' || s === 'large' || s === 'zoom' ? s : 'ask'))
   }, [shown, stop])
   useEffect(() => stop, [stop])
 
@@ -244,8 +291,8 @@ function PhotoBoothToday() {
   const strip = posts.filter((p) => !(who.status === 'member' && p.flags?.includes(who.email))).reverse()
   const shownLarge = large ? (strip.find((p) => p.id === large) ?? null) : null
   const at = shownLarge ? strip.indexOf(shownLarge) : -1
-  // Back to the camera: for someone logged in. A visitor who was looking at the wall is back at the door
-  const camera = () => (setLarge(null), setStage(!member ? 'door' : stream.current ? 'live' : 'ask'))
+  // Back to the camera
+  const camera = () => (setLarge(null), setStage(stream.current ? 'live' : 'ask'))
   const hand = (src: string) => void share(src).then((how) => SHARED[how] && setSaid(SHARED[how]))
   const open = (p: Post) => (setLarge(p.id), setStage('large'))
   const me = who.status === 'member' ? who.name || who.first : null
@@ -305,13 +352,27 @@ function PhotoBoothToday() {
             </>
           )}
           {flash && <div className="pb-flash" aria-hidden />}
-          {stage === 'door' && (
-            <div className="pb-msg">
-              <Lock size={36} strokeWidth={1.5} aria-hidden />
-              <h2>Log in to use Photo Booth</h2>
-              <button type="button" className="pb-btn blue pb-btn--tall" onClick={() => askLogIn('booth')}>
-                Log In
-              </button>
+          {/* The Zoom wall: Shrug's own screenshots (places kept for them, until they are supplied), and before
+              them the ones people have added */}
+          {stage === 'zoom' && (
+            <div className="pb-zoom" role="region" aria-label="The Zoom wall">
+              <ol className="pb-zoom__grid">
+                {added.shots.map((shot) => (
+                  <li key={shot.id} data-zoom="added">
+                    <img src={shot.src} alt={`A Zoom screenshot added by ${shot.name}`} loading="lazy" draggable={false} />
+                    {who.status === 'member' && shot.by === who.email && (
+                      <button type="button" className="pb-th__x" aria-label="Remove this screenshot" onClick={() => void removeZoom(shot.id).then((gone) => gone && setSaid('Removed from the Zoom wall.'))}>
+                        <X size={11} strokeWidth={2.6} aria-hidden />
+                      </button>
+                    )}
+                  </li>
+                ))}
+                {ZOOM_SHOTS.map((shot) => (
+                  <li key={shot.id} data-zoom={shot.src ? 'shrug' : 'blank'}>
+                    {shot.src ? <img src={shot.src} alt={shot.alt ?? 'A Zoom screenshot'} loading="lazy" draggable={false} /> : <span role="img" aria-label="A place kept for a Zoom screenshot" />}
+                  </li>
+                ))}
+              </ol>
             </div>
           )}
           {(stage === 'ask' || stage === 'starting') && (
@@ -387,12 +448,13 @@ function PhotoBoothToday() {
         ) : (
           <div className="pb-ctl">
             <div>
-              {(stage === 'live' || stage === 'effects' || stage === 'ask' || stage === 'starting' || stage === 'refused' || stage === 'door') && (
-                <span className="pb-seg" role="group" aria-label="What to take">
-                  <button type="button" aria-label="Four to a sheet" aria-pressed={four} onClick={() => setFour(true)}>
-                    <Grid2x2 size={15} strokeWidth={1.7} aria-hidden />
+              {(stage === 'live' || stage === 'effects' || stage === 'ask' || stage === 'starting' || stage === 'refused' || stage === 'zoom') && (
+                <span className="pb-seg" role="group" aria-label="What to look at">
+                  {/* (where the Mac's booth has four to a sheet: Zoom's mark, which opens the Zoom wall) */}
+                  <button type="button" aria-label="The Zoom wall" aria-pressed={stage === 'zoom'} onClick={toZooms}>
+                    <ZoomMark size={16} />
                   </button>
-                  <button type="button" aria-label="One photo" aria-pressed={!four} onClick={() => setFour(false)}>
+                  <button type="button" aria-label="One photo" aria-pressed={stage !== 'zoom'} onClick={() => stage === 'zoom' && camera()}>
                     <SquareUserRound size={15} strokeWidth={1.7} aria-hidden />
                   </button>
                   <button type="button" aria-label="A film: not in this booth" aria-disabled="true" title="Films aren’t taken in this booth">
@@ -429,13 +491,13 @@ function PhotoBoothToday() {
               <button type="button" className="pb-btn blue pb-btn--post" onClick={() => void send()}>
                 Post to the Wall
               </button>
-            ) : stage === 'large' && shownLarge ? (
-              // A photo is open: the camera's button, grey, goes back to the camera
+            ) : (stage === 'large' && shownLarge) || stage === 'zoom' ? (
+              // A photo is open, or the Zoom wall is: the camera's button, grey, goes back to the camera
               <button type="button" className="pb-shutter back" aria-label="Back to the camera" onClick={camera}>
                 <Camera size={20} strokeWidth={2} aria-hidden />
               </button>
             ) : (
-              <button type="button" className={`pb-shutter${stage === 'live' ? '' : ' off'}`} aria-label={stage === 'live' ? (four ? 'Take four photos' : 'Take photo') : 'Take photo, unavailable'} aria-disabled={stage !== 'live' || undefined} onClick={() => stage === 'live' && (setCount(3), setStage('count'))}>
+              <button type="button" className={`pb-shutter${stage === 'live' ? '' : ' off'}`} aria-label={stage === 'live' ? (four ? 'Take four photos' : 'Take photo') : 'Take photo, unavailable'} aria-disabled={stage !== 'live' || undefined} onClick={() => stage === 'live' && (member ? (setCount(3), setStage('count')) : askLogIn('booth'))}>
                 <Camera size={20} strokeWidth={2} aria-hidden />
               </button>
             )}
@@ -454,6 +516,16 @@ function PhotoBoothToday() {
                 <button type="button" className="pb-btn pb-share" aria-label="Share this photo" onClick={() => hand(shownLarge.src)}>
                   <Share size={15} strokeWidth={1.8} aria-hidden />
                 </button>
+              )}
+              {/* The Zoom wall's own button: a screenshot of theirs, chosen from their computer (Dom: "Bottom right
+                  (+) for people to upload their own Zoom screenshots") */}
+              {stage === 'zoom' && (
+                <>
+                  <button type="button" className="pb-btn pb-share" aria-label="Add a Zoom screenshot of your own" onClick={() => picker.current?.click()}>
+                    <Plus size={16} strokeWidth={2} aria-hidden />
+                  </button>
+                  <input ref={picker} className="sr-only" type="file" accept="image/*" tabIndex={-1} aria-hidden onChange={(e) => (void choose(e.target.files?.[0]), (e.target.value = ''))} />
+                </>
               )}
             </div>
           </div>

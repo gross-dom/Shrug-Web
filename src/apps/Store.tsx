@@ -47,8 +47,8 @@ function StoreToday() {
 
   const bar = (
     <div className="storebar">
-      <button type="button" className="storebar__name" aria-label="ArtStore: everything in it" aria-current={at ? undefined : 'page'} onClick={() => frame.current?.go(null)}>
-        ArtStore
+      <button type="button" className="storebar__name" aria-label="Own: everything in it" aria-current={at ? undefined : 'page'} onClick={() => frame.current?.go(null)}>
+        Own
       </button>
       <span className="storebar__says" />
       <Balance />
@@ -56,7 +56,7 @@ function StoreToday() {
   )
   return (
     <Window className="app storewin" lightsSize="large" lead={bar} body={{ className: 'storewin__body' }}>
-      {made && <StoreFrame ref={frame} room="art" title="ArtStore" first={storeDoor.get().product ? `/vip/store/?k=art&p=${encodeURIComponent(storeDoor.get().product!)}` : undefined} onAt={(place) => setAt(place.product)} />}
+      {made && <StoreFrame ref={frame} room="art" title="Own" first={storeDoor.get().product ? `/vip/store/?k=art&p=${encodeURIComponent(storeDoor.get().product!)}` : undefined} onAt={(place) => setAt(place.product)} />}
     </Window>
   )
 }

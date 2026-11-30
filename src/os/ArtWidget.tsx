@@ -54,14 +54,14 @@ export function ArtWidget() {
     launchApp('store')
   }
   return (
-    <button type="button" className="aw" aria-label={`ArtStore: ${piece.name}, one of ${ART.length} pieces. Opens ArtStore`} onClick={open}>
+    <button type="button" className="aw" aria-label={`Own: ${piece.name}, one of ${ART.length} pieces. Opens Own`} onClick={open}>
       <span className="aw__wall" aria-hidden>
         {ART.map((one, i) => (
           <img key={one.name} className="aw__pic" data-on={i === at % ART.length || undefined} src={one.flat.small} alt="" draggable={false} decoding="async" />
         ))}
       </span>
       <span className="aw__says" aria-hidden>
-        <small>ArtStore</small>
+        <small>Own</small>
         <b key={piece.name}>{piece.name}</b>
       </span>
     </button>

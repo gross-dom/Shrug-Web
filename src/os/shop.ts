@@ -54,7 +54,8 @@ export async function loadShop(): Promise<void> {
   shop.set(
     answer.status === 'member'
       ? { status: 'ready', visiting: false, products: answer.products, orders: answer.orders ?? [], member: answer.member, updates: answer.updates ?? [], stripeKey: answer.stripeKey ?? '' }
-      : { status: 'ready', visiting: true, products: answer.products, orders: [], member: null, updates: [], stripeKey: answer.stripeKey ?? '' },
+      : // (a visitor is told what the Library's books cost: os/library.ts)
+        { status: 'ready', visiting: true, products: answer.products, orders: [], member: null, updates: answer.updates ?? [], stripeKey: answer.stripeKey ?? '' },
   )
 }
 

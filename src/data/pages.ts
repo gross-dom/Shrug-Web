@@ -1,0 +1,70 @@
+// Write (src/apps/Pages.tsx): pages, set out as Notion sets them out. These are templates (Dom, 30 Nov: "a
+// simple list of pages on the left (I will link to these later, just do templates for now)"): each is one of
+// the kinds of page there will be, with its words still to come, so every word of them is in [square
+// brackets], as everything written for Shrug to fill in is. To put a real page in: give it its title and its
+// blocks here, and, where it is kept somewhere else, the `link` it opens.
+
+export type Block = { kind: 'heading'; text: string } | { kind: 'text'; text: string } | { kind: 'bullets'; items: string[] } | { kind: 'todos'; items: { text: string; done?: boolean }[] } | { kind: 'quote'; text: string } | { kind: 'rule' }
+
+export interface Page {
+  id: string
+  /** The small picture beside its name, as Notion has one for a page. */
+  icon: string
+  title: string
+  /** Where the page is kept, once it is somewhere: it opens there, in a tab of its own. */
+  link?: string
+  blocks: Block[]
+}
+
+export const PAGES: Page[] = [
+  {
+    id: 'memo',
+    icon: '📝',
+    title: '[Memo]',
+    blocks: [
+      { kind: 'text', text: '[A paragraph that says what this page is about.]' },
+      { kind: 'heading', text: '[A heading]' },
+      { kind: 'text', text: '[A paragraph under it.]' },
+      { kind: 'heading', text: '[Another heading]' },
+      { kind: 'text', text: '[And a paragraph under that.]' },
+    ],
+  },
+  {
+    id: 'list',
+    icon: '📚',
+    title: '[List]',
+    blocks: [
+      { kind: 'text', text: '[A line that says what is listed here.]' },
+      { kind: 'bullets', items: ['[The first thing]', '[The second thing]', '[The third thing]', '[The fourth thing]'] },
+    ],
+  },
+  {
+    id: 'checklist',
+    icon: '✅',
+    title: '[Checklist]',
+    blocks: [
+      { kind: 'heading', text: '[What is being worked through]' },
+      {
+        kind: 'todos',
+        items: [{ text: '[Something done]', done: true }, { text: '[Something still to do]' }, { text: '[Something else still to do]' }],
+      },
+    ],
+  },
+  {
+    id: 'notes',
+    icon: '🗂️',
+    title: '[Notes]',
+    blocks: [
+      { kind: 'heading', text: '[A first section]' },
+      { kind: 'bullets', items: ['[A note]', '[Another note]'] },
+      { kind: 'heading', text: '[A second section]' },
+      { kind: 'bullets', items: ['[A note]', '[Another note]', '[And another]'] },
+    ],
+  },
+  {
+    id: 'letter',
+    icon: '✉️',
+    title: '[Letter]',
+    blocks: [{ kind: 'quote', text: '[A line worth setting apart.]' }, { kind: 'text', text: '[The letter itself, a paragraph.]' }, { kind: 'text', text: '[And another paragraph.]' }, { kind: 'rule' }, { kind: 'text', text: '[Who it is from.]' }],
+  },
+]

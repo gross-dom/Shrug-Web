@@ -7,7 +7,33 @@
 // or kept, so there is one checkout. An address can ask for each by name: `?open=artstore`, `books`,
 // `workspace`, `vip`.
 
-export type AppId = 'messages' | 'notes' | 'terminal' | 'finder' | 'about' | 'wallpapers' | 'updates' | 'store' | 'preview' | 'mail' | 'quicktime' | 'photobooth' | 'spotify' | 'youtube' | 'workspace' | 'books' | 'myvip' | 'weather' | 'investors' | 'portal' | 'arcade' | 'trash' | 'modretro'
+export type AppId =
+  | 'messages'
+  | 'notes'
+  | 'terminal'
+  | 'finder'
+  | 'about'
+  | 'wallpapers'
+  | 'updates'
+  | 'store'
+  | 'preview'
+  | 'mail'
+  | 'quicktime'
+  | 'photobooth'
+  | 'spotify'
+  | 'youtube'
+  | 'workspace'
+  | 'books'
+  | 'myvip'
+  | 'weather'
+  | 'investors'
+  | 'portal'
+  | 'arcade'
+  | 'trash'
+  | 'modretro'
+  | 'bench'
+  | 'write'
+  | 'halloffame'
 
 export interface Size {
   w: number
@@ -120,8 +146,9 @@ export const APPS: Record<AppId, AppSpec> = {
   // all the desk's height, so that a 1440 by 900 screen, the one it was drawn on, has it at its full size
   store: {
     id: 'store',
-    name: 'ArtStore',
-    blurb: 'Six pieces, fifty of each',
+    // (it was ArtStore: Dom, 30 Nov, "New names for apps: Song (Spotify), Own (Art), Read (Books)")
+    name: 'Own',
+    blurb: 'Art for your walls',
     size: fit({ w: 0.78, h: 0.95 }, { w: 960, h: 640 }, { w: 1120, h: 720 }),
     min: { w: 960, h: 640 },
     nudge: { x: 0, y: -6 },
@@ -134,7 +161,7 @@ export const APPS: Record<AppId, AppSpec> = {
   // opens at the store's size
   books: {
     id: 'books',
-    name: 'Books',
+    name: 'Read',
     blurb: 'Five books from Shrug',
     size: fit({ w: 0.78, h: 0.95 }, { w: 960, h: 640 }, { w: 1120, h: 720 }),
     min: { w: 960, h: 640 },
@@ -289,7 +316,7 @@ export const APPS: Record<AppId, AppSpec> = {
   // Spotify's own player (src/apps/Spotify.tsx). On the desk
   spotify: {
     id: 'spotify',
-    name: 'Spotify',
+    name: 'Song',
     blurb: 'The listening room',
     size: fit({ w: 0.8, h: 0.86 }, { w: 780, h: 520 }, { w: 1180, h: 720 }),
     min: { w: 780, h: 520 },
@@ -351,6 +378,45 @@ export const APPS: Record<AppId, AppSpec> = {
     lightsY: 26,
     dock: null,
   },
+  // Bench (Dom, 30 Nov): a folder at the bottom right of the desk, with what is not out on it any more: QuickTime
+  // Player, Updates, Weather and Investor Portal (src/apps/Bench.tsx)
+  bench: {
+    id: 'bench',
+    name: 'Bench',
+    blurb: 'QuickTime Player, Updates, Weather and Investor Portal',
+    size: fit({ w: 0.46, h: 0.5 }, { w: 560, h: 340 }, { w: 720, h: 440 }),
+    min: { w: 420, h: 300 },
+    nudge: { x: 60, y: 30 },
+    resizable: true,
+    lightsY: 26,
+    dock: null,
+  },
+  // Write (Dom, 30 Nov): pages, set out as Notion sets them out, a list of them down the left and the one that is
+  // open beside it (src/apps/Pages.tsx). On the desk, under Notion's own mark; today's alone
+  write: {
+    id: 'write',
+    name: 'Write',
+    blurb: 'Pages',
+    size: fit({ w: 0.76, h: 0.92 }, { w: 780, h: 520 }, { w: 1120, h: 760 }),
+    min: { w: 560, h: 420 },
+    nudge: { x: 10, y: 0 },
+    resizable: true,
+    lightsY: 26,
+    dock: null,
+  },
+  // Hall of Fame (Dom, 30 Nov): what people have said on X about the companies Shrug has backed, as a feed set
+  // out after X's own (src/apps/HallOfFame.tsx). On the desk, under X's own mark; today's alone
+  halloffame: {
+    id: 'halloffame',
+    name: 'Hall of Fame',
+    blurb: 'What people say about the portfolio',
+    size: fit({ w: 0.74, h: 0.92 }, { w: 660, h: 540 }, { w: 1020, h: 780 }),
+    min: { w: 440, h: 420 },
+    nudge: { x: -10, y: 0 },
+    resizable: true,
+    lightsY: 26,
+    dock: null,
+  },
   // Trash: the last thing in the Dock of 2002, and in no other (src/apps/Trash.tsx): an empty folder
   trash: {
     id: 'trash',
@@ -370,7 +436,7 @@ export const APP_IDS = Object.keys(APPS) as AppId[]
 export const DOCK_APPS = APP_IDS.filter((id) => APPS[id].dock !== null).sort((a, b) => APPS[a].dock! - APPS[b].dock!)
 
 /** The windows that are the desktop's alone, with nothing of theirs on a phone: an address that names one names nothing there. */
-export const DESK_ONLY: AppId[] = ['mail', 'quicktime', 'photobooth', 'spotify', 'youtube', 'weather', 'investors', 'portal', 'arcade', 'trash', 'modretro']
+export const DESK_ONLY: AppId[] = ['mail', 'quicktime', 'photobooth', 'spotify', 'youtube', 'weather', 'investors', 'portal', 'arcade', 'trash', 'modretro', 'bench', 'write', 'halloffame']
 
 /** The apps that are in the Dock only while they have something open, after its rule. */
 export const GUEST_APPS = APP_IDS.filter((id) => APPS[id].guest !== undefined).sort((a, b) => APPS[a].guest! - APPS[b].guest!)
@@ -415,7 +481,17 @@ export const ALIASES: Record<string, AppId> = {
   apply: 'investors',
   'investor-portal': 'portal',
   'mod-retro': 'modretro',
-  tweets: 'modretro',
+  tweets: 'halloffame',
+  'hall-of-fame': 'halloffame',
+  hall: 'halloffame',
+  twitter: 'halloffame',
+  x: 'halloffame',
+  notion: 'write',
+  pages: 'write',
+  // (the apps' newer names: Own was ArtStore, Read was Books, Song was Spotify)
+  own: 'store',
+  read: 'books',
+  song: 'spotify',
   // (the one-pager is a file that opens in Preview: asked for by its own name, that is what opens, on it)
   'one-pager': 'preview',
   onepager: 'preview',

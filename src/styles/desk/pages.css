@@ -1,0 +1,300 @@
+/* Write (src/apps/Pages.tsx): pages, set out as Notion sets them out (Dom, 30 Nov, with a picture of it): a pale
+   sidebar with the pages down it, and the page that is open beside it in Notion's own measure. It follows the
+   desk's appearance, light or dark, as Notion follows its own. */
+
+.pgwin {
+  --pg-page: #ffffff;
+  --pg-side: #f7f7f5;
+  --pg-ink: #37352f;
+  --pg-soft: rgba(55, 53, 47, 0.65);
+  --pg-faint: rgba(55, 53, 47, 0.45);
+  --pg-hover: rgba(55, 53, 47, 0.08);
+  --pg-line: rgba(55, 53, 47, 0.12);
+}
+
+.os[data-theme='dark'] .pgwin {
+  --pg-page: #191919;
+  --pg-side: #202020;
+  --pg-ink: rgba(255, 255, 255, 0.88);
+  --pg-soft: rgba(255, 255, 255, 0.6);
+  --pg-faint: rgba(255, 255, 255, 0.42);
+  --pg-hover: rgba(255, 255, 255, 0.07);
+  --pg-line: rgba(255, 255, 255, 0.12);
+}
+
+.pgwin__body {
+  display: flex;
+  min-height: 0;
+  background: var(--pg-page);
+  color: var(--pg-ink);
+}
+
+/* ---- The sidebar ---- */
+
+.pg-side {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 6px 8px 12px;
+  overflow-y: auto;
+  background: var(--pg-side);
+  color: var(--pg-ink);
+}
+
+.pg-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  margin: 2px 0 8px;
+  padding: 0 9px;
+  border-radius: 8px;
+  background: var(--pg-hover);
+  color: var(--pg-faint);
+}
+
+.pg-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--pg-ink);
+  font: inherit;
+  font-size: 13.5px;
+}
+
+.pg-search input::placeholder {
+  color: var(--pg-faint);
+}
+
+.pg-search:focus-within {
+  box-shadow: 0 0 0 2px rgba(35, 131, 226, 0.45);
+}
+
+.pg-label {
+  margin: 8px 0 2px;
+  padding: 0 8px;
+  color: var(--pg-faint);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 20px;
+}
+
+.pg-pages {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pg-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 30px;
+  padding: 3px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--pg-soft);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+  cursor: default;
+}
+
+.pg-row:hover {
+  background: var(--pg-hover);
+}
+
+.pg-row[aria-current] {
+  background: var(--pg-hover);
+  color: var(--pg-ink);
+}
+
+.pg-row__icon {
+  flex: none;
+  width: 20px;
+  font-size: 15px;
+  line-height: 20px;
+  text-align: center;
+}
+
+.pg-row__name {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.pg-none {
+  margin: 6px 0 0;
+  padding: 0 8px;
+  color: var(--pg-faint);
+  font-size: 13px;
+}
+
+/* ---- The bar over the page: which page this is, and the way to where it is kept ---- */
+
+.pg-bar {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+
+.pg-crumb {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  font-size: 14px;
+}
+
+.pg-crumb b {
+  overflow: hidden;
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.pg-out {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 3px;
+  padding: 4px 9px;
+  border-radius: 6px;
+  color: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: none;
+  opacity: 0.75;
+}
+
+.pg-out:hover {
+  background: var(--pg-hover);
+  opacity: 1;
+}
+
+/* ---- The page ---- */
+
+.pg {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  outline: 0;
+}
+
+.pg-page {
+  box-sizing: border-box;
+  max-width: 708px;
+  margin: 0 auto;
+  padding: 64px 48px 96px;
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.pg-icon {
+  display: block;
+  margin: 0 0 10px -2px;
+  font-size: 68px;
+  line-height: 1.1;
+}
+
+.pg-title {
+  margin: 0 0 14px;
+  font-size: 40px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+.pg-h {
+  margin: 26px 0 4px;
+  font-size: 18.5px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.pg-p {
+  margin: 0;
+  padding: 3px 0;
+}
+
+.pg-list,
+.pg-todos {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pg-list li {
+  position: relative;
+  padding: 3px 0 3px 26px;
+}
+
+.pg-list li::before {
+  content: '';
+  position: absolute;
+  top: 13px;
+  left: 9px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.pg-todos li {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 3px 0;
+}
+
+.pg-box {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  margin-top: 4px;
+  box-sizing: border-box;
+  border: 1.5px solid var(--pg-soft);
+  border-radius: 3px;
+  color: #fff;
+}
+
+.pg-todos li[data-done] .pg-box {
+  border-color: #2383e2;
+  background: #2383e2;
+}
+
+.pg-todos li[data-done] > span:last-child {
+  color: var(--pg-faint);
+  text-decoration: line-through;
+}
+
+.pg-quote {
+  margin: 6px 0;
+  padding: 2px 0 2px 14px;
+  border-left: 3px solid currentColor;
+  font-size: 17px;
+}
+
+.pg-rule {
+  height: 1px;
+  margin: 14px 0;
+  border: 0;
+  background: var(--pg-line);
+}

@@ -98,8 +98,8 @@ const NO_NAME = ['Your name', 'here']
 
 /** The three stores, as My VIP leads to them (the desk's window has the same three: src/apps/MyVip.tsx). */
 const DOORS: { room: Room; name: string; says: string }[] = [
-  { room: 'art', name: 'ArtStore', says: 'Tech Culture art for your walls' },
-  { room: 'books', name: 'Books', says: 'Beautifully designed reading material' },
+  { room: 'art', name: 'Own', says: 'Tech Culture art for your walls' },
+  { room: 'books', name: 'Read', says: 'Beautifully designed reading material' },
   { room: 'chairs', name: 'Workspace', says: 'Your new daily driver' },
 ]
 
@@ -189,7 +189,7 @@ export function YoursView({ shop, phone, backend, onChange, onSignOut }: { shop:
   const orders = (
     <>
       <h2 className="ui-sect ui-part">Purchase history</h2>
-      {purchases.length > 0 ? rows(purchases) : <p className="ui-none">Nothing yet. What you buy in ArtStore, Books or Workspace is kept here.</p>}
+      {purchases.length > 0 ? rows(purchases) : <p className="ui-none">Nothing yet. What you buy in Own, Read or Workspace is kept here.</p>}
       {asks.length > 0 && (
         <>
           <h2 className="ui-sect ui-part">Requests and reservations</h2>

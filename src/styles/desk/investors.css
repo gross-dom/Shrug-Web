@@ -462,3 +462,61 @@
   font-size: 11.5px;
   text-align: center;
 }
+
+/* ---- Bench (src/apps/Bench.tsx): a folder with four things in it, set out as icons */
+
+.bench__items {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 10px 14px;
+  min-height: 0;
+  margin: 0;
+  padding: 22px 24px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.bench__item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 112px;
+  padding: 8px 4px 7px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--ss-text-strong);
+  font: inherit;
+  cursor: default;
+}
+
+.bench__item:hover,
+.bench__item:focus-visible {
+  background: color-mix(in srgb, var(--ss-text-strong) 8%, transparent);
+}
+
+.bench__icon {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+}
+
+.bench__icon > svg,
+.bench__icon > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.bench__name {
+  max-width: 100%;
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.25;
+  text-align: center;
+  text-wrap: balance;
+}

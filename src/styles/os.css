@@ -1008,7 +1008,8 @@
   position: absolute;
   top: 42px;
   right: 12px;
-  bottom: 96px;
+  /* (clear of the Dock, and of the Bench folder in the corner under the line: os/wm.ts, DESK_ICONS) */
+  bottom: 116px;
   z-index: 2;
   /* Down the right-hand side, always at the one size and the one spacing (Dom, 27 Nov: nothing on the desk
      is ever drawn smaller; they were brought closer together, and shrunk, on a screen too short for them).
@@ -1170,7 +1171,9 @@
    can be seen: the next comes up through it. Pressed, it opens ArtStore on that piece (os/ArtWidget.tsx) */
 .aw {
   position: absolute;
-  top: 222px;
+  /* (at the head of the desk, where San Francisco's widget was: the weather is an app in the Bench folder
+     now. Dom, 30 Nov) */
+  top: 46px;
   left: 18px;
   z-index: 2;
   box-sizing: border-box;
@@ -2688,6 +2691,12 @@ html[data-wm-busy] .dock__item .dock__label {
 .desk-free .desk__cell {
   position: absolute;
   pointer-events: auto;
+}
+
+/* (Bench, until it is put somewhere: by itself at the desk's bottom right, beside the Dock) */
+.desk-free .desk__cell[data-corner] {
+  right: 10px;
+  bottom: 10px;
 }
 
 /* (an icon being carried is over everything, the Dock it may be on its way to included: the desk it

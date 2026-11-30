@@ -9,8 +9,14 @@ export const ROOM: Room | null = (() => {
   return asked === 'yours' ? 'yours' : shelfOf(asked)
 })()
 export const SHELF = ROOM === 'yours' ? null : ROOM
+/** These pages are in a window that is not the room's own, to show one thing of the room's and sell it there:
+ * ModRetro's window, which has Shrug's book about the Chromatic among ModRetro's own things (?solo=ModRetro).
+ * It is that window's name. The thing's page then has no row of the room's other things along its foot, and
+ * the way back from it is to that window, which is told so. */
+export const SOLO: string | null = new URLSearchParams(window.location.search).get('solo')
+if (SOLO) document.documentElement.setAttribute('data-solo', '')
 /** What each window calls itself. */
-export const NAMES: Record<Room, string> = { art: 'ArtStore', books: 'Books', chairs: 'Workspace', yours: 'My VIP' }
+export const NAMES: Record<Room, string> = { art: 'Own', books: 'Read', chairs: 'Workspace', yours: 'My VIP' }
 
 /** A product's name, as this window says it. Inside Workspace a chair goes by its color alone ("Championship
  * Green"): the window says whose chair it is. Anywhere else it has its whole name ("Workspace, Championship

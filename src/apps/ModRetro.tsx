@@ -1,442 +1,129 @@
-import { useEffect, useMemo, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react'
-import { Check, Heart, MessageCircle, Play, Repeat2, Search, Share, X } from 'lucide-react'
-import { MODRETRO, POSTS, VOICES, type Media, type Post, type Poster, type Quoted, type Run } from '../data/modretro'
+import { useEffect, useRef, useState } from 'react'
+import { ArrowUpRight } from 'lucide-react'
+import { faceOf } from '../../store/src/pictures'
+import { kindOf, MODRETRO_SITE, WARES } from '../data/modretro-shop'
 import { Window } from '../kit/window'
 import { useThen } from '../os/era'
+import { launchApp } from '../os/launch'
+import { useShelf, wantShop } from '../os/shop'
 import { useStore } from '../os/store'
 import { wm } from '../os/wm'
 import { EraNotYet } from './EraNotYet'
+import { openHall } from './HallOfFame'
+import { Balance, StoreFrame, type FrameHandle } from './storefront'
 import '../styles/desk/modretro.css'
 
-// ModRetro (Dom, 30 Nov): "a twitter style feed of everyone who has spoken about a ModRetro that we've saved
-// … the tweets are clickable which takes the user to Twitter + include username/handle/profile picture/etc.
-// Videos should be playable in-app. Replies can be found by clicking on the tweet. It's not a fully functional
-// Twitter but more like a simplified version."
+// ModRetro (Dom, 30 Nov: "The ModRetro app is a new experience. It needs to look like a simplified version of
+// the ArtStore but featuring ModRetro products (take basic inspiration from their website). Their products
+// link us to the products on their website, the Chromatic Book shows a checkout experience similar to how
+// Art checks out on ArtStore.")
 //
-// So it is set out as X's own page is in Dom's pictures of it, with its lights out: black, a column of posts
-// 600 wide between two hairlines with its tabs along the head, and beside it who this is about and who is
-// speaking. A post is as X shows one: the person's picture, their name and its mark, their handle and the
-// day; what they said, with the people, tags and pages in it in blue; its photographs in X's grids and its
-// video; a post it quotes, or the one it answers; and under it how many answered and liked it.
+// So it is a shelf, set out as the art's is (apps/Store.tsx): a dark window with its name in the bar and a
+// member's balance at the bar's end, and under it tiles, each a thing with its name. The things are
+// ModRetro's own (data/modretro-shop.ts: read from its shop, with its own pictures), and each is the way to
+// its page on modretro.com, in a tab of its own: nothing of ModRetro's is sold here, and no price of
+// ModRetro's is said here. One thing on the shelf is Shrug's: the book about the Chromatic, which is in
+// Shrug's own catalogue (Read sells it too). That one opens here, on the store's own page for it, pictures
+// and price and checkout, as a piece does in Own.
 //
-// It is a simplified one, and nothing in it is pretend. Everything that looks as if it can be pressed goes
-// somewhere real, in a tab of its own: a post to itself on X (where its replies are), a person to their
-// page there, a link to its page, and the row under a post to X's own ways to answer, repost and like it.
-// A video is the one thing that stays here: it plays where it is, from X's own address. The tabs are the
-// list three ways (as Shrug saved it, newest first, and the ones with a video), and the field searches it.
-//
-// The posts are a list of links that a tool reads from X (data/modretro.ts). It is on today's desk only:
-// in 2002 (Change Era) there is no such window, and one asked for by an address says so.
+// What people have said about ModRetro was this window, as a feed. It is in Hall of Fame now, among the other
+// companies, and a small button in the bar goes to it there (Dom: "include a button 'Visit in the Hall of
+// Fame' somewhere small"). It is today's alone: 2002 has no such window.
 
-type Tab = 'saved' | 'latest' | 'videos'
-const TABS: { id: Tab; label: string }[] = [
-  { id: 'saved', label: 'For you' },
-  { id: 'latest', label: 'Latest' },
-  { id: 'videos', label: 'Videos' },
-]
-
-/** A number as X writes one: 871, 1.4K, 9K, 1.2M. */
-export function short(n: number) {
-  if (n < 1000) return String(n)
-  const [of, unit] = n < 1_000_000 ? [n / 1000, 'K'] : [n / 1_000_000, 'M']
-  return `${of < 100 ? String(Math.floor(of * 10) / 10).replace(/\.0$/, '') : Math.floor(of)}${unit}`
-}
-
-/** A day as X writes one: Nov 26 for this year, Jun 1, 2025 for another. */
-const DAY = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
-const DAY_YEAR = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
-const WHOLE = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC', timeZoneName: 'short' })
-function dayOf(at: string) {
-  const when = new Date(at)
-  if (Number.isNaN(when.getTime())) return ''
-  return when.getUTCFullYear() === new Date().getUTCFullYear() ? DAY.format(when) : DAY_YEAR.format(when)
-}
-
-/** A video's length: 0:22, 2:48. */
-const lengthOf = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
-
-/** Everything a post says, in plain words: what the field searches. */
-const said = (post: Quoted) => [post.by.name, post.by.handle, ...post.text.map((run) => run.t), post.article?.title ?? ''].join(' ').toLowerCase()
-const SAID = new Map(POSTS.map((post) => [post.id, [said(post), post.quoted ? said(post.quoted) : ''].join(' ')]))
-
-const out = { target: '_blank', rel: 'noopener noreferrer' } as const
-
-/** The mark after a name: a rosette with a tick in it, drawn here. */
-function Badge({ kind }: { kind: NonNullable<Poster['badge']> }) {
-  const says = kind === 'gold' ? 'Verified organization' : kind === 'grey' ? 'Verified government account' : 'Verified account'
-  return (
-    <svg className="mr-badge" data-kind={kind} viewBox="0 0 24 24" role="img" aria-label={says}>
-      <path d={ROSETTE} />
-      <path d="M7.4 12.4l3.1 3.1 6.1-6.6" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  )
-}
-/** (twelve soft scallops round a circle) */
-const ROSETTE = (() => {
-  const points: string[] = []
-  for (let i = 0; i < 144; i++) {
-    const a = (i / 144) * Math.PI * 2
-    const r = 10.4 + 1.1 * Math.cos(a * 12)
-    points.push(`${(12 + r * Math.cos(a)).toFixed(2)} ${(12 + r * Math.sin(a)).toFixed(2)}`)
-  }
-  return `M${points.join('L')}Z`
-})()
-
-/** X's own mark, on the way to a post there. */
-function Mark() {
-  return (
-    <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden>
-      <path fill="currentColor" d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
-    </svg>
-  )
-}
-
-function Face({ by, size }: { by: Poster; size: number }) {
-  return <img className="mr-face" data-square={by.square || undefined} src={by.picture} alt="" width={size} height={size} loading="lazy" draggable={false} />
-}
-
-/** What a post says, its links in blue. */
-function Words({ runs, more, url }: { runs: Run[]; more?: boolean; url: string }) {
-  if (!runs.length) return null
-  return (
-    <p className="mr-words">
-      {runs.map((run, i) =>
-        run.to ? (
-          <a key={i} href={run.to} {...out}>
-            {run.t}
-          </a>
-        ) : (
-          run.t
-        ),
-      )}
-      {more && (
-        <>
-          {'… '}
-          <a href={url} {...out}>
-            Show more
-          </a>
-        </>
-      )}
-    </p>
-  )
-}
-
-/** A video: its still with a button to play it, and then the video itself, where it is. */
-function Video({ media, by, playing, onPlay }: { media: Media; by: Poster; playing: boolean; onPlay: () => void }) {
-  // The video is X's own file. X gives it only to a page that does not say where it is asking from, so it is
-  // played in a frame of its own that says nothing of the kind (the site itself still tells other sites it
-  // sent them a visitor). The frame holds the video and nothing else, with the browser's own controls.
-  const frame = useMemo(() => {
-    const safe = (text: string) => text.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')
-    const loop = media.kind === 'gif' ? ' loop muted' : ''
-    return `<!doctype html><meta name="referrer" content="no-referrer"><style>html,body{margin:0;height:100%;background:#000;overflow:hidden}video{display:block;width:100%;height:100%;object-fit:contain;outline:none}</style><video src="${safe(media.video ?? '')}" poster="${safe(media.src)}" controls autoplay playsinline${loop}></video>`
-  }, [media])
-  if (playing) return <iframe className="mr-frame" title={`Video from ${by.name}’s post`} srcDoc={frame} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen />
-  return (
-    <button type="button" className="mr-video" aria-label={`Play ${by.name}’s video${media.seconds ? `, ${lengthOf(media.seconds)}` : ''}`} onClick={onPlay}>
-      <img src={media.src} alt="" loading="lazy" draggable={false} />
-      <span className="mr-play" aria-hidden>
-        <Play size={22} fill="currentColor" strokeWidth={0} />
-      </span>
-      {!!media.seconds && (
-        <span className="mr-length" aria-hidden>
-          {lengthOf(media.seconds)}
-        </span>
-      )}
-    </button>
-  )
-}
-
-/** A post's photographs and videos, in X's grids: one whole, two side by side, three as one and two, four as a square. */
-function Pictures({ post, playing, onPlay, small }: { post: Quoted; playing: string | null; onPlay: (key: string | null) => void; small?: boolean }) {
-  const shown = post.media.slice(0, 4)
-  if (!shown.length) return null
-  const one = shown.length === 1 ? shown[0]! : null
-  // (one alone keeps its own shape, between a wide strip and a tall page)
-  const ratio = one ? Math.min(Math.max(one.w / one.h, small ? 1 : 0.75), 3) : 16 / 9
-  return (
-    <div className="mr-media" data-count={shown.length} style={{ '--ratio': ratio } as CSSProperties}>
-      {shown.map((media, i) => {
-        const key = `${post.id}:${i}`
-        return media.video && !small ? (
-          <Video key={i} media={media} by={post.by} playing={playing === key} onPlay={() => onPlay(key)} />
-        ) : (
-          <a key={i} className="mr-photo" href={post.url} {...out} aria-label={media.alt ? `Photograph: ${media.alt}. On X` : `${media.video ? 'Video' : 'Photograph'} from ${post.by.name}’s post, on X`}>
-            <img src={media.src} alt="" loading="lazy" draggable={false} />
-            {media.video && (
-              <span className="mr-play" aria-hidden>
-                <Play size={small ? 16 : 22} fill="currentColor" strokeWidth={0} />
-              </span>
-            )}
-          </a>
-        )
-      })}
-    </div>
-  )
-}
-
-/** Who said it: their name and its mark, their handle, and the day, on one line. */
-function Byline({ post, children }: { post: Quoted; children?: ReactNode }) {
-  return (
-    <div className="mr-by">
-      <a className="mr-name" href={`https://x.com/${post.by.handle}`} {...out}>
-        <b>{post.by.name}</b>
-        {post.by.badge && <Badge kind={post.by.badge} />}
-      </a>
-      <a className="mr-handle" href={`https://x.com/${post.by.handle}`} {...out} tabIndex={-1} aria-hidden>
-        @{post.by.handle}
-      </a>
-      <span className="mr-dot" aria-hidden>
-        ·
-      </span>
-      <a className="mr-day" href={post.url} {...out} title={WHOLE.format(new Date(post.at))} aria-label={`${dayOf(post.at)}: this post on X`}>
-        <time dateTime={post.at}>{dayOf(post.at)}</time>
-      </a>
-      {children}
-    </div>
-  )
-}
-
-/** An article written on X: its picture, its title and how it begins. */
-function Article({ post }: { post: Quoted }) {
-  const article = post.article!
-  return (
-    <a className="mr-article" href={post.url} {...out}>
-      {article.cover && <img src={article.cover} alt="" loading="lazy" draggable={false} style={{ aspectRatio: `${article.w ?? 5} / ${article.h ?? 2}` }} />}
-      <span>
-        <small>Article</small>
-        <b>{article.title}</b>
-        {article.preview}
-      </span>
-    </a>
-  )
-}
-
-/** A post inside another: the one it quotes. */
-function Inside({ post, playing, onPlay }: { post: Quoted; playing: string | null; onPlay: (key: string | null) => void }) {
-  return (
-    <div className="mr-quoted" data-post={post.id}>
-      <div className="mr-by">
-        <Face by={post.by} size={20} />
-        <span className="mr-name">
-          <b>{post.by.name}</b>
-          {post.by.badge && <Badge kind={post.by.badge} />}
-        </span>
-        <span className="mr-handle">@{post.by.handle}</span>
-        <span className="mr-dot" aria-hidden>
-          ·
-        </span>
-        <a className="mr-day" href={post.url} {...out} aria-label={`${post.by.name}’s post of ${dayOf(post.at)}, on X`}>
-          <time dateTime={post.at}>{dayOf(post.at)}</time>
-        </a>
-      </div>
-      <Words runs={post.text} more={post.more} url={post.url} />
-      {post.article && <Article post={post} />}
-      <Pictures post={post} playing={playing} onPlay={onPlay} small />
-    </div>
-  )
-}
-
-/** A press on a post that is on nothing of its own (a link, a button, a video) opens the post on X. */
-function toPost(e: MouseEvent<HTMLElement>, url: string) {
-  if ((e.target as HTMLElement).closest('a, button, iframe, video')) return
-  if (window.getSelection()?.toString()) return
-  window.open(url, '_blank', 'noopener,noreferrer')
-}
-
-function Card({ post, playing, onPlay }: { post: Post; playing: string | null; onPlay: (key: string | null) => void }) {
-  const [copied, setCopied] = useState(false)
-  const share = async () => {
-    try {
-      await navigator.clipboard.writeText(post.url)
-      setCopied(true)
-      setTimeout(() => setCopied(false), 1800)
-    } catch {
-      // No clipboard here: the post's own link is on its day
-      window.open(post.url, '_blank', 'noopener,noreferrer')
-    }
-  }
-  const above = post.above
-  return (
-    <article
-      className="mr-post"
-      data-post={post.id}
-      aria-label={`${post.by.name}: ${
-        post.text
-          .map((run) => run.t)
-          .join('')
-          .slice(0, 120) ||
-        post.article?.title ||
-        'a post'
-      }`}
-    >
-      {/* The post it answers, over it, the two joined by a line down from one picture to the other */}
-      {above && (
-        <div className="mr-row mr-row--above" onClick={(e) => toPost(e, above.url)}>
-          <a className="mr-who" href={`https://x.com/${above.by.handle}`} {...out} aria-label={`${above.by.name} on X`}>
-            <Face by={above.by} size={40} />
-          </a>
-          <div className="mr-said">
-            <Byline post={above} />
-            <Words runs={above.text} more={above.more} url={above.url} />
-            <Pictures post={above} playing={playing} onPlay={onPlay} small />
-          </div>
-        </div>
-      )}
-      <div className="mr-row" onClick={(e) => toPost(e, post.url)}>
-        <a className="mr-who" href={`https://x.com/${post.by.handle}`} {...out} aria-label={`${post.by.name} on X`}>
-          <Face by={post.by} size={40} />
-        </a>
-        <div className="mr-said">
-          <Byline post={post}>
-            <a className="mr-on" href={post.url} {...out} aria-label="View on X">
-              <Mark />
-            </a>
-          </Byline>
-          {post.replyTo && !above && (
-            <p className="mr-to">
-              Replying to{' '}
-              {post.replyTo.map((handle, i) => (
-                <span key={handle}>
-                  {i > 0 && ' '}
-                  <a href={`https://x.com/${handle}`} {...out}>
-                    @{handle}
-                  </a>
-                </span>
-              ))}
-            </p>
-          )}
-          <Words runs={post.text} more={post.more} url={post.url} />
-          {post.article && <Article post={post} />}
-          <Pictures post={post} playing={playing} onPlay={onPlay} />
-          {post.quoted && (
-            <div onClick={(e) => (e.stopPropagation(), toPost(e, post.quoted!.url))}>
-              <Inside post={post.quoted} playing={playing} onPlay={onPlay} />
-            </div>
-          )}
-          <div className="mr-acts">
-            <a href={post.url} {...out} data-act="reply" aria-label={`${post.replies} ${post.replies === 1 ? 'reply' : 'replies'}. Read them on X`}>
-              <MessageCircle size={17} strokeWidth={1.8} aria-hidden />
-              <span>{short(post.replies)}</span>
-            </a>
-            <a href={`https://x.com/intent/retweet?tweet_id=${post.id}`} {...out} data-act="repost" aria-label="Repost on X">
-              <Repeat2 size={19} strokeWidth={1.8} aria-hidden />
-            </a>
-            <a href={`https://x.com/intent/like?tweet_id=${post.id}`} {...out} data-act="like" aria-label={`${post.likes} ${post.likes === 1 ? 'like' : 'likes'}. Like on X`}>
-              <Heart size={17} strokeWidth={1.8} aria-hidden />
-              <span>{short(post.likes)}</span>
-            </a>
-            <button type="button" data-act="share" data-done={copied || undefined} aria-label={copied ? 'Link copied' : 'Copy link to post'} onClick={share}>
-              {copied ? <Check size={17} strokeWidth={2.2} aria-hidden /> : <Share size={17} strokeWidth={1.8} aria-hidden />}
-            </button>
-          </div>
-        </div>
-      </div>
-    </article>
-  )
-}
+/** The book, by the name Shrug's catalogue has it under. */
+const BOOK = 'chromatic'
 
 export function ModRetroApp() {
-  // (in 2002, Change Era, there is no such thing: it is today's alone)
   return useThen() ? <EraNotYet name="ModRetro" /> : <ModRetroToday />
 }
 
 function ModRetroToday() {
-  const shown = useStore(wm, (s) => s.wins.modretro.open && !s.wins.modretro.minimized)
-  const [tab, setTab] = useState<Tab>('saved')
-  const [query, setQuery] = useState('')
-  /** The one video that is playing, by its post and which of the post's it is. */
-  const [playing, setPlaying] = useState<string | null>(null)
-  // A video plays for as long as its window can be seen: closed or minimized, it stops
+  const open = useStore(wm, (s) => s.wins.modretro.open)
   useEffect(() => {
-    if (!shown) setPlaying(null)
-  }, [shown])
-
-  const q = query.trim().toLowerCase()
-  const posts = useMemo(() => {
-    const some = tab === 'videos' ? POSTS.filter((post) => post.media.some((media) => media.video)) : [...POSTS]
-    if (tab !== 'saved') some.sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
-    return q ? some.filter((post) => SAID.get(post.id)!.includes(q)) : some
-  }, [tab, q])
+    if (open) wantShop()
+  }, [open])
+  const shelf = useShelf('books')
+  const book = shelf?.products.find((product) => product.name.trim().toLowerCase() === BOOK) ?? null
+  const cover = book ? faceOf(book) : undefined
+  /** The book's page is showing, in the window's body; otherwise the shelf is. */
+  const [reading, setReading] = useState(false)
+  // (the store's pages are fetched when the book is first opened, and kept: going back to the shelf does not lose their place)
+  const [made, setMade] = useState(false)
+  const frame = useRef<FrameHandle>(null)
+  const show = () => {
+    if (!book) return
+    if (made) frame.current?.go(book.id)
+    setMade(true)
+    setReading(true)
+  }
+  // Closed, it opens on the shelf again
+  useEffect(() => {
+    if (!open) setReading(false)
+  }, [open])
 
   const bar = (
-    <div className="mr-bar">
-      <a className="mr-logo" href={MODRETRO.on} {...out} aria-label="ModRetro on X">
-        <img src={MODRETRO.picture} alt="" draggable={false} />
-      </a>
-      <label className="mr-search">
-        <Search size={16} strokeWidth={2} aria-hidden />
-        <input type="text" value={query} placeholder="Search" aria-label="Search these posts" spellCheck={false} autoComplete="off" onChange={(e) => setQuery(e.target.value)} />
-        {query && (
-          <button type="button" aria-label="Clear" onClick={(e) => (setQuery(''), e.currentTarget.parentElement?.querySelector('input')?.focus())}>
-            <X size={13} strokeWidth={2.6} aria-hidden />
-          </button>
-        )}
-      </label>
+    <div className="storebar">
+      <button type="button" className="storebar__name md-name" aria-label="ModRetro: everything in it" aria-current={reading ? undefined : 'page'} onClick={() => setReading(false)}>
+        <img src="/logos/large/modretro.webp" alt="" draggable={false} />
+        ModRetro
+      </button>
+      <span className="storebar__says" />
+      <span className="md-end">
+        <button type="button" className="md-hall" onClick={() => (openHall('ModRetro'), launchApp('halloffame'))}>
+          Visit in the Hall of Fame
+        </button>
+        <Balance />
+      </span>
     </div>
   )
 
   return (
-    <Window className="app mrwin" lightsSize="large" lead={bar} body={{ className: 'mrwin__body' }}>
-      <div className="mr scrolls" data-autofocus tabIndex={-1}>
-        <div className="mr-feed">
-          <div className="mr-tabs" role="tablist" aria-label="Posts about ModRetro">
-            {TABS.map((item) => (
-              <button key={item.id} type="button" role="tab" id={`mr-tab-${item.id}`} aria-selected={tab === item.id} aria-controls="mr-posts" onClick={() => (setTab(item.id), setPlaying(null))}>
-                <span>{item.label}</span>
+    <Window className="app storewin mdwin" lightsSize="large" lead={bar} body={{ className: 'storewin__body' }}>
+      <div className="md scrolls" hidden={reading} data-autofocus tabIndex={-1}>
+        <h1 className="sr-only">ModRetro</h1>
+        <ul className="md-shelf">
+          {book && (
+            <li>
+              <button type="button" className="md-tile" data-ware="book" onClick={show}>
+                <span className="md-pic md-pic--photo">{cover && <img src={cover.full} srcSet={cover.set} sizes="320px" alt="" loading="lazy" draggable={false} />}</span>
+                <span className="md-cap">
+                  <b>{book.name}</b>
+                  <small>Book · From Shrug</small>
+                </span>
               </button>
-            ))}
-          </div>
-          <div id="mr-posts" role="tabpanel" aria-labelledby={`mr-tab-${tab}`}>
-            {posts.map((post) => (
-              <Card key={post.id} post={post} playing={playing} onPlay={setPlaying} />
-            ))}
-            {!posts.length && (
-              <p className="mr-none" role="status">
-                <b>No results for “{query.trim()}”</b>
-                Try another name or word.
-              </p>
-            )}
-          </div>
-        </div>
-        <aside className="mr-side" aria-label="About these posts">
-          <section className="mr-box mr-about">
-            <img src={MODRETRO.picture} alt="" width="64" height="64" draggable={false} />
-            <h2>{MODRETRO.name}</h2>
-            <a className="mr-handle" href={MODRETRO.on} {...out}>
-              @{MODRETRO.handle}
-            </a>
-            <p>{POSTS.length} posts about ModRetro, saved by Shrug. A post opens on X, where its replies are.</p>
-            <p className="mr-ways">
-              <a className="mr-pill" href={MODRETRO.on} {...out}>
-                Follow on X
+            </li>
+          )}
+          {WARES.map((ware) => (
+            <li key={ware.handle}>
+              <a className="md-tile" data-ware={ware.handle} href={ware.url} target="_blank" rel="noopener noreferrer">
+                <span className="md-pic">
+                  <img src={ware.picture} alt="" width={ware.w} height={ware.h} loading="lazy" draggable={false} />
+                </span>
+                <span className="md-cap">
+                  <b>{ware.name}</b>
+                  <small>
+                    {kindOf(ware)} · modretro.com
+                    <ArrowUpRight size={12} strokeWidth={2.2} aria-hidden />
+                  </small>
+                </span>
+                <span className="sr-only">, opens on modretro.com in a new tab</span>
               </a>
-              <a className="mr-pill mr-pill--quiet" href={MODRETRO.site} {...out}>
-                modretro.com
-              </a>
-            </p>
-          </section>
-          <section className="mr-box">
-            <h2>Who’s talking</h2>
-            <ul className="mr-voices">
-              {VOICES.slice(0, 6).map((voice) => (
-                <li key={voice.handle}>
-                  <a href={`https://x.com/${voice.handle}`} {...out}>
-                    <Face by={voice} size={40} />
-                    <span>
-                      <span className="mr-name">
-                        <b>{voice.name}</b>
-                        {voice.badge && <Badge kind={voice.badge} />}
-                      </span>
-                      <span className="mr-handle">@{voice.handle}</span>
-                    </span>
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </section>
-        </aside>
+            </li>
+          ))}
+        </ul>
+        <p className="md-foot">
+          <a href={MODRETRO_SITE} target="_blank" rel="noopener noreferrer">
+            Everything else is at modretro.com
+            <ArrowUpRight size={13} strokeWidth={2.2} aria-hidden />
+            <span className="sr-only">, opens in a new tab</span>
+          </a>
+        </p>
       </div>
+      {made && book && (
+        <div className="md-page" hidden={!reading}>
+          <StoreFrame ref={frame} room="books" title={`${book.name}, the book`} host={{ name: 'ModRetro', app: 'modretro' }} first={`/vip/store/?k=books&p=${encodeURIComponent(book.id)}&solo=ModRetro`} onAt={(place) => !place.product && setReading(false)} />
+        </div>
+      )}
     </Window>
   )
 }

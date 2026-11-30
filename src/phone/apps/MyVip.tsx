@@ -51,8 +51,8 @@ const NO_NAME = ['Your name', 'here']
 
 /** The three stores, as My VIP leads to them, each in Dom's line for it (27 Nov). */
 const DOORS = [
-  { app: 'store', name: 'ArtStore', says: 'Tech Culture art for your walls' },
-  { app: 'books', name: 'Books', says: 'Beautifully designed reading material' },
+  { app: 'store', name: 'Own', says: 'Tech Culture art for your walls' },
+  { app: 'books', name: 'Read', says: 'Beautifully designed reading material' },
   { app: 'workspace', name: 'Workspace', says: 'Your new daily driver' },
 ] as const
 
@@ -252,7 +252,7 @@ export function VipBody({ doors }: { doors?: boolean }) {
       )}
 
       <h3 className="vp-sect">Purchase history</h3>
-      {purchases.length > 0 ? rows(purchases) : <p className="vp-none">Nothing yet. What you buy in ArtStore, Books or Workspace is kept here.</p>}
+      {purchases.length > 0 ? rows(purchases) : <p className="vp-none">Nothing yet. What you buy in Own, Read or Workspace is kept here.</p>}
       {asks.length > 0 && (
         <>
           <h3 className="vp-sect">Requests and reservations</h3>

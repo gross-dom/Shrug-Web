@@ -191,6 +191,12 @@ export interface Update {
 
 export const UPDATE_GROUPS = ['Funds', 'SPVs']
 
+/** The group of a document that is not an update but a book of the Library, read on screen (Read's Library:
+ * Dom, 30 Nov, "Some digital books / PDFs are 5,10,20 points"). It is for anyone: free where it has no price,
+ * and otherwise unlocked with points by whoever is logged in, as an update with a price is. It is never
+ * listed among the updates. */
+export const LIBRARY = 'Library'
+
 /** The group that is everybody, logged in or not: a document ticked for it in Products → Visible to is anyone's
  * to read (Dom, 27 Nov: one update is for everyone). It is a word of its own because "Everyone" on a document
  * means every LP: that box was ticked when everyone on the list was one, and must not by itself put an LP's
@@ -203,6 +209,9 @@ export const forAnyone = (product: Pick<Product, 'visibleTo'>): boolean => produ
  * fund's LPs; to anyone else it is named and closed. */
 export function updateOf(member: Pick<Member, 'roles' | 'funds'>, product: Product, orders: Pick<Order, 'productId' | 'status'>[]): Update | null {
   if (product.kind !== 'Document') return null
+  // A book of the Library: anyone's to see, and theirs to read once it is free or they have unlocked it
+  if (product.group === LIBRARY)
+    return { id: product.id, name: product.name, group: LIBRARY, forWhom: 'Everyone', state: !product.hasFile ? 'soon' : free(product) || has(orders, product) ? 'open' : 'locked', points: Math.max(0, Math.round(product.points ?? 0)), date: product.added ?? null }
   const anyones = forAnyone(product)
   const lp = isLP(member)
   // (an LP's update is an LP's only: someone who is not one does not have it for being in a group it names)

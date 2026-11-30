@@ -5,6 +5,8 @@ import { editionOf, EDITIONS } from '../data/editions'
 import { shotsOf } from '../../store/src/pictures'
 import { shipsWhen } from '../../store/src/words'
 import { Window } from '../kit/window'
+import { account } from '../os/account'
+import { unlock, useLibrary } from '../os/library'
 import { useShelf, wantShop } from '../os/shop'
 import { useStore } from '../os/store'
 import { wm } from '../os/wm'
@@ -99,6 +101,22 @@ function BooksToday() {
 
   /** The book that is open in the reader, if one is. */
   const [open1, setOpen1] = useState<string | null>(null)
+  // A book of the Library that costs points is asked about before it is opened: what it costs, what they have,
+  // and one button that unlocks it (os/library.ts)
+  const costOf = useLibrary()
+  const points = useStore(account, (s) => (s.status === 'member' ? s.points : null))
+  const [asking, setAsking] = useState<string | null>(null)
+  const [unlocking, setUnlocking] = useState<'busy' | 'points' | 'failed' | null>(null)
+  const asked = asking ? (EDITIONS.find((edition) => edition.of === asking) ?? null) : null
+  const askedCost = asked ? costOf(asked.title) : null
+  const doUnlock = async () => {
+    if (!asked || !askedCost) return
+    setUnlocking('busy')
+    const went = await unlock(askedCost)
+    if (went === 'ok') return (setUnlocking(null), setAsking(null), setOpen1(asked.of))
+    setUnlocking(went === 'anon' ? null : went)
+  }
+  useEffect(() => setUnlocking(null), [asking])
   const read = useReading(open1 ? editionOf(open1) : null)
   const shut = () => setOpen1(null)
   // Closed with a book open, the window opens on the Library again
@@ -130,7 +148,7 @@ function BooksToday() {
       ) : (
         <span className="bkbar__back" aria-hidden />
       )}
-      <b className="bkbar__title">{book ? book.name : 'Books'}</b>
+      <b className="bkbar__title">{book ? book.name : 'Read'}</b>
       <Balance className="storebar__wallet bkbar__wallet" />
     </div>
   )
@@ -139,8 +157,8 @@ function BooksToday() {
     <Window className="app bkwin" data-reading={read ? '' : undefined} lightsSize="large" lead={bar} body={{ className: 'bkwin__body' }}>
       {read && <ReaderPages reading={read} onBack={shut} />}
       <div className="bk" hidden={!!reading || !!read}>
-        <nav className="bk-side" aria-label="Books">
-          <h2>Books</h2>
+        <nav className="bk-side" aria-label="Read">
+          <h2>Read</h2>
           <button type="button" aria-current={side === 'store' ? 'page' : undefined} onClick={() => setSide('store')}>
             <BookOpen size={16} strokeWidth={1.9} aria-hidden />
             Book Store
@@ -163,17 +181,21 @@ function BooksToday() {
               <ol className="bk-shelf">
                 {EDITIONS.map((edition, n) => {
                   const of = bookOf(edition.of)
+                  // (what it costs to open, where it costs points: os/library.ts)
+                  const cost = costOf(edition.title)
                   return (
                     <li key={edition.of} className="bk-book">
-                      <button type="button" className="bk-open" onClick={() => setOpen1(edition.of)}>
+                      <button type="button" className="bk-open" data-reading={cost.state} onClick={() => (cost.state === 'locked' ? setAsking(edition.of) : setOpen1(edition.of))}>
                         <span className="bk-cover">
                           {of ? <Cover book={of} n={books.indexOf(of)} /> : <Plain title={edition.title} n={n} />}
-                          <i className="bk-tab">Preview</i>
+                          <i className="bk-tab" data-mine={cost.state === 'open' || undefined}>
+                            {cost.state === 'locked' ? `${cost.points} points` : cost.state === 'open' ? 'Unlocked' : 'Preview'}
+                          </i>
                         </span>
                         <b>{edition.title}</b>
                         <small>Made by Shrug</small>
                         <span className="sr-only">
-                          . Read the preview. {n + 1} of {EDITIONS.length}
+                          . {cost.state === 'locked' ? `Unlock it for ${cost.points} points` : 'Read the preview'}. {n + 1} of {EDITIONS.length}
                         </span>
                       </button>
                     </li>
@@ -229,6 +251,38 @@ function BooksToday() {
       {made && (
         <div className="bk-page" hidden={!reading || !!read}>
           <StoreFrame ref={frame} room="books" title="Books: a book" first={`/vip/store/?k=books&p=${encodeURIComponent(reading ?? '')}`} onAt={(place) => setReading(place.product)} />
+        </div>
+      )}
+      {/* A book of the Library that costs points: what it costs and what they have, and the one button that
+          unlocks it. It is theirs from then on */}
+      {asked && askedCost && askedCost.state === 'locked' && (
+        <div className="bk-ask" role="dialog" aria-modal="true" aria-label={`Unlock ${asked.title}`} onKeyDown={(e) => e.key === 'Escape' && (e.stopPropagation(), setAsking(null))}>
+          <div className="bk-ask__veil" onClick={() => setAsking(null)} />
+          <div className="bk-ask__box">
+            <h2>{asked.title}</h2>
+            <p>
+              {askedCost.points} points to unlock. It’s yours to read from then on.
+              {points !== null && ` You have ${points.toLocaleString('en-US')}.`}
+            </p>
+            {unlocking === 'points' && (
+              <p className="bk-ask__said" role="alert">
+                You don’t have enough points for this one yet.
+              </p>
+            )}
+            {unlocking === 'failed' && (
+              <p className="bk-ask__said" role="alert">
+                That didn’t go through. Nothing was taken. Try again.
+              </p>
+            )}
+            <div className="bk-ask__keys">
+              <button type="button" className="bk-ask__no" onClick={() => setAsking(null)}>
+                Cancel
+              </button>
+              <button type="button" className="bk-ask__go" autoFocus disabled={unlocking === 'busy' || (points !== null && points < askedCost.points)} onClick={() => void doUnlock()}>
+                {points === null ? 'Log In to Unlock' : `Unlock for ${askedCost.points} Points`}
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </Window>

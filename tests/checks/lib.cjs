@@ -66,29 +66,45 @@ exports.DOCK = [
   ['terminal', 'Case Studies', 'Private. Ask nicely.'],
   ['mail', 'Mail', 'Twenty exchanges that led to something'],
   ['workspace', 'Workspace', 'The chair, in every color'],
-  ['store', 'ArtStore', 'Six pieces, fifty of each'],
-  ['books', 'Books', 'Five books from Shrug'],
+  // (ArtStore and Books are Own and Read on today's desk and phone: Dom, 30 Nov. 2002 keeps their old names)
+  ['store', 'Own', 'Art for your walls'],
+  ['books', 'Read', 'Five books from Shrug'],
   ['myvip', 'My VIP', 'Your card, points and orders'],
 ]
 exports.DOCK_IDS = exports.DOCK.map(([id]) => id)
 
 /** What is out on the desk, down its right-hand side, in its order: each icon's own name, and what it says of itself. */
 exports.DESK = [
-  ['updates', 'Updates, desktop icon, locked'],
-  // (what is for investors is next to it: the app that asks to become one, whose name is on two lines with
-  // its last two words held together, and a folder with nothing in it yet. Dom, 27 Nov)
+  // (what is for investors is at its head: the app that asks to become one, whose name is on two lines with
+  // its last two words held together. Dom, 27 Nov)
   ['investors', 'Accredited Investors\u00a0Only, desktop icon'],
-  ['portal', 'Investor Portal, desktop icon'],
   ['portfolio', 'Portfolio, desktop icon'],
   ['one-pager', 'One-pager, desktop icon'],
   ['wallpapers', 'Wallpapers, desktop icon'],
-  ['quicktime', 'QuickTime, desktop icon'],
   ['photobooth', 'Photo Booth, desktop icon'],
-  ['spotify', 'Spotify, desktop icon'],
+  // (Spotify is Song: Dom, 30 Nov)
+  ['spotify', 'Song, desktop icon'],
   ['youtube', 'YouTube, desktop icon'],
-  // (ModRetro: what people have said about one on X. Dom, 30 Nov)
+  // (ModRetro: a shelf of what ModRetro makes. What people have said on X about it and the rest of the
+  // portfolio is Hall of Fame; Write is a notebook of pages. Dom, 30 Nov)
   ['modretro', 'ModRetro, desktop icon'],
+  ['halloffame', 'Hall of Fame, desktop icon'],
+  ['write', 'Write, desktop icon'],
 ]
+/** The folder in the desk's bottom right corner, by itself and out of the line (Dom, 30 Nov), and the four that
+ * are in it and not out on the desk: each opens from its row in the folder's window. */
+exports.BENCH = ['bench', 'Bench, desktop icon']
+exports.IN_BENCH = [
+  ['quicktime', 'QuickTime Player'],
+  ['updates', 'Updates'],
+  ['weather', 'Weather'],
+  ['portal', 'Investor Portal'],
+]
+/** Opens one of the four from the Bench: the folder, by a double-click, then its icon there, by one click. */
+exports.fromBench = async (page, id) => {
+  if (!(await page.locator('.wf[data-app="bench"][data-open]').count())) await page.locator('[data-desk="bench"]').dblclick()
+  await page.locator(`.wf[data-app="bench"][data-open] .bench__item[data-bench="${id}"]`).click()
+}
 
 /** Where the store's own pages for each of the three stores are, on the site itself, by the name of the
  * desktop's window for it (`SITE.stores` in src/data/site.ts). A phone had them as links to these until

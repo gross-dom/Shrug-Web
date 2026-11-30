@@ -130,6 +130,8 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T 
 }
 
 /** The folder holds the same list as the server's updates, which is where it is said what each member is shown. */
+/** (a book of the Library is a document too, and is Read's to show, not the Updates folder's: os/library.ts) */
+const notReading = (update: Update) => update.group !== 'Library'
 const asDocs = (updates: (Update & { download?: boolean })[]): Doc[] =>
   updates.map((update) => {
     const all = update.forWhom === 'Everyone on the list'
@@ -358,9 +360,9 @@ export async function refreshAccount(): Promise<Account> {
       'error' in answer
         ? { status: 'down' }
         : answer.status === 'member'
-          ? { status: 'member', ...answer.member, needs: answer.needs, via: answer.via, docs: asDocs(answer.updates ?? []) }
+          ? { status: 'member', ...answer.member, needs: answer.needs, via: answer.via, docs: asDocs((answer.updates ?? []).filter(notReading)) }
           : // Nobody logged in: the store calls them a visitor, and shows them its shelves and the updates anyone is shown
-            { status: 'anon', docs: asDocs(answer.updates ?? []) }
+            { status: 'anon', docs: asDocs((answer.updates ?? []).filter(notReading)) }
   }
   account.set(next)
   return next

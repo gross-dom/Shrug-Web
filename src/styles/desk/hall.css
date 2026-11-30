@@ -1,0 +1,934 @@
+/* ModRetro (apps/ModRetro.tsx): what people have said about a ModRetro on X, set out as X's own page is in
+   Dom's pictures of it with its lights out. Black. A column of posts 600 wide between two hairlines, its
+   tabs along its head, the one being read in white with a blue bar under it. A post: the person's picture
+   40 across, their name in bold with its mark, their handle and the day in grey; what they said at 15 on
+   20; pictures with their corners rounded at 16 inside a hairline; and a row of small grey marks under it
+   that each take their own colour when pointed at. Beside the column, boxes inside a hairline. */
+
+.ss-window.mrwin {
+  --ss-lights-y: 26px;
+  --mr-ink: #e7e9ea;
+  --mr-ink-2: #71767b;
+  --mr-line: #2f3336;
+  --mr-blue: #1d9bf0;
+  /* (a link among words is a shade deeper than X's blue: against the near-white round it that is three to
+     one, which is what lets it go without a line under it, and it is still five to one on the black) */
+  --mr-link: #1987d3;
+  --ss-canvas: #000;
+  color-scheme: dark;
+  background: #000;
+  box-shadow:
+    0 0 0 0.5px rgba(255, 255, 255, 0.16),
+    inset 0 0 0 0.5px rgba(255, 255, 255, 0.08),
+    0 32px 70px -12px rgba(2, 4, 30, 0.7),
+    0 10px 24px rgba(2, 4, 30, 0.3);
+  color: var(--mr-ink);
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Helvetica, Arial, sans-serif;
+}
+
+.ss-window.mrwin > .ss-window__bar {
+  height: 53px;
+  padding-right: 16px;
+  border-bottom: 0;
+  background: #000;
+  gap: 0;
+}
+
+.ss-window.mrwin > .ss-window__bar > .ss-window__spacer {
+  display: none;
+}
+
+.mrwin :where(a, button, [tabindex], iframe):focus-visible {
+  outline: 2px solid var(--mr-blue);
+  outline-offset: 2px;
+}
+
+.mrwin a {
+  color: inherit;
+  text-decoration: none;
+}
+
+/* ---- The bar: ModRetro's own name where X has its mark, and the field to search by */
+
+.mr-bar {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-width: 0;
+  margin-left: 12px;
+}
+
+/* (the logo on file is its name in white in the middle of a black square: the bar shows the band its name is in) */
+.mr-logo {
+  display: block;
+  flex: none;
+  width: 132px;
+  height: 28px;
+  overflow: hidden;
+  border-radius: 6px;
+}
+
+.mr-logo img {
+  display: block;
+  width: 132px;
+  height: 132px;
+  margin-top: -52px;
+}
+
+.mr-search {
+  display: flex;
+  flex: 0 1 320px;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px var(--mr-line);
+  color: var(--mr-ink-2);
+  cursor: text;
+}
+
+.mr-search:focus-within {
+  box-shadow: inset 0 0 0 2px var(--mr-blue);
+  color: var(--mr-blue);
+}
+
+.mr-search input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  color: var(--mr-ink);
+  font-size: 15px;
+}
+
+.mr-search input::placeholder {
+  color: var(--mr-ink-2);
+}
+
+.mr-search input:focus-visible {
+  outline: none;
+}
+
+.mr-search button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--mr-blue);
+  color: #000;
+}
+
+/* ---- What is under the bar: the posts, and beside them who this is about */
+
+.mrwin__body {
+  display: flex;
+  min-height: 0;
+  padding: 0;
+  background: #000;
+  /* (what is inside is sized by this, in both directions: the boxes beside the posts are never taller than it) */
+  container-type: size;
+}
+
+.mr {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 600px) 320px;
+  align-items: start;
+  justify-content: center;
+  gap: 0 28px;
+  min-width: 0;
+  padding: 0 16px;
+  outline: none;
+  scrollbar-color: #3e4144 transparent;
+}
+
+.mr-feed {
+  min-width: 0;
+  min-height: 100%;
+  border-right: 1px solid var(--mr-line);
+  border-left: 1px solid var(--mr-line);
+}
+
+/* ---- The tabs */
+
+.mr-tabs {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  height: 53px;
+  border-bottom: 1px solid var(--mr-line);
+  background: rgba(0, 0, 0, 0.65);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+
+.mr-tabs button {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  min-width: 0;
+  color: var(--mr-ink-2);
+  font-size: 15px;
+  font-weight: 500;
+  transition: background-color 0.2s;
+}
+
+.mr-tabs button:hover {
+  background: rgba(231, 233, 234, 0.1);
+}
+
+.mr-tabs button:focus-visible {
+  outline-offset: -2px;
+}
+
+.mr-tabs button span {
+  position: relative;
+  display: grid;
+  align-items: center;
+  min-width: 56px;
+  height: 100%;
+  text-align: center;
+}
+
+.mr-tabs button[aria-selected='true'] {
+  color: var(--mr-ink);
+  font-weight: 700;
+}
+
+.mr-tabs button[aria-selected='true'] span::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--mr-blue);
+}
+
+/* ---- A post */
+
+.mr-post {
+  border-bottom: 1px solid var(--mr-line);
+}
+
+.mr-row {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  gap: 0 8px;
+  padding: 12px 16px;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.mr-row:hover {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.mr-who {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  align-self: stretch;
+}
+
+/* (the post it answers is over it, and a line runs down from one picture to the other) */
+.mr-row--above {
+  padding-bottom: 0;
+}
+
+.mr-row--above .mr-who::after {
+  content: '';
+  flex: 1;
+  width: 2px;
+  min-height: 12px;
+  margin-top: 4px;
+  background: #333639;
+}
+
+.mr-row--above .mr-said {
+  padding-bottom: 12px;
+}
+
+.mr-row--above + .mr-row {
+  padding-top: 4px;
+}
+
+.mr-face {
+  display: block;
+  flex: none;
+  border-radius: 50%;
+  background: #16181c;
+  object-fit: cover;
+}
+
+.mr-face[data-square] {
+  border-radius: 5px;
+}
+
+.mr-who:hover .mr-face {
+  filter: brightness(0.85);
+}
+
+.mr-said {
+  min-width: 0;
+}
+
+.mr-by {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  font-size: 15px;
+  line-height: 20px;
+  white-space: nowrap;
+}
+
+.mr-name {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  color: var(--mr-ink);
+}
+
+.mr-name b {
+  overflow: hidden;
+  font-weight: 700;
+  text-overflow: ellipsis;
+}
+
+a.mr-name:hover b {
+  text-decoration: underline;
+}
+
+.mr-badge {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  fill: var(--mr-blue);
+}
+
+.mr-badge[data-kind='gold'] {
+  fill: #d4a40c;
+}
+
+.mr-badge[data-kind='grey'] {
+  fill: #829aab;
+}
+
+.mrwin .mr-handle,
+.mrwin .mr-day,
+.mr-dot {
+  color: var(--mr-ink-2);
+}
+
+.mr-handle {
+  flex: 0 10 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mr-dot,
+.mr-day {
+  flex: none;
+}
+
+a.mr-day:hover {
+  text-decoration: underline;
+}
+
+.mrwin .mr-on {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  margin: -7px -8px -7px auto;
+  border-radius: 50%;
+  color: var(--mr-ink-2);
+  transition:
+    background-color 0.2s,
+    color 0.2s;
+}
+
+.mrwin .mr-on:hover {
+  background: rgba(29, 155, 240, 0.1);
+  color: var(--mr-blue);
+}
+
+.mr-to {
+  margin: 0;
+  color: var(--mr-ink-2);
+  font-size: 15px;
+  line-height: 20px;
+}
+
+.mr-words {
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--mr-ink);
+  font-size: 15px;
+  line-height: 20px;
+  white-space: pre-wrap;
+}
+
+.mrwin :is(.mr-words, .mr-to) a {
+  color: var(--mr-link);
+}
+
+.mrwin :is(.mr-words, .mr-to) a:hover {
+  text-decoration: underline;
+}
+
+/* ---- Its pictures: one whole, two side by side, three as one and two, four as a square */
+
+.mr-media {
+  display: grid;
+  gap: 2px;
+  width: min(100%, calc(510px * var(--ratio, 1.7778)));
+  margin-top: 12px;
+  overflow: hidden;
+  border: 1px solid var(--mr-line);
+  border-radius: 16px;
+  aspect-ratio: var(--ratio, 16 / 9);
+}
+
+.mr-media[data-count='2'],
+.mr-media[data-count='3'],
+.mr-media[data-count='4'] {
+  grid-template-columns: 1fr 1fr;
+}
+
+.mr-media[data-count='3'],
+.mr-media[data-count='4'] {
+  grid-template-rows: 1fr 1fr;
+}
+
+.mr-media[data-count='3'] > :first-child {
+  grid-row: span 2;
+}
+
+.mr-media > * {
+  position: relative;
+  display: block;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: #16181c;
+}
+
+.mr-media img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.mr-video {
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  cursor: pointer;
+}
+
+.mr-video:focus-visible,
+.mr-photo:focus-visible {
+  outline-offset: -3px;
+}
+
+.mr-play {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: 62px;
+  height: 62px;
+  padding-left: 3px;
+  border: 4px solid #fff;
+  border-radius: 50%;
+  background: var(--mr-blue);
+  color: #fff;
+  transform: translate(-50%, -50%);
+  transition: background-color 0.2s;
+}
+
+.mr-video:hover .mr-play {
+  background: #1a8cd8;
+}
+
+.mr-length {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.77);
+  color: #fff;
+  font-size: 13px;
+  line-height: 16px;
+}
+
+.mr-frame {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: #000;
+}
+
+/* ---- A post it quotes, and an article */
+
+.mr-quoted {
+  margin-top: 12px;
+  padding: 12px;
+  overflow: hidden;
+  border: 1px solid var(--mr-line);
+  border-radius: 16px;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.mr-quoted:hover {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.mr-quoted .mr-by {
+  margin-bottom: 2px;
+}
+
+.mr-quoted .mr-media {
+  width: min(100%, calc(300px * var(--ratio, 1.7778)));
+  border-radius: 12px;
+}
+
+.mr-quoted .mr-play {
+  width: 44px;
+  height: 44px;
+  border-width: 3px;
+}
+
+.mrwin .mr-article {
+  display: block;
+  margin-top: 12px;
+  overflow: hidden;
+  border: 1px solid var(--mr-line);
+  border-radius: 16px;
+  transition: background-color 0.2s;
+}
+
+.mrwin .mr-article:hover {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.mr-article img {
+  display: block;
+  width: 100%;
+  object-fit: cover;
+}
+
+.mr-article span {
+  display: grid;
+  gap: 2px;
+  padding: 12px;
+  color: var(--mr-ink-2);
+  font-size: 15px;
+  line-height: 20px;
+}
+
+.mr-article small {
+  font-size: 13px;
+  line-height: 16px;
+}
+
+.mr-article b {
+  color: var(--mr-ink);
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 22px;
+}
+
+/* ---- The row under a post */
+
+.mr-acts {
+  display: flex;
+  justify-content: space-between;
+  max-width: 425px;
+  margin: 8px 0 -6px -8px;
+}
+
+.mrwin .mr-acts :is(a, button) {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 34px;
+  height: 34px;
+  padding: 0 8px;
+  border-radius: 999px;
+  color: var(--mr-ink-2);
+  font-size: 13px;
+  line-height: 16px;
+  transition:
+    background-color 0.2s,
+    color 0.2s;
+}
+
+.mrwin .mr-acts :is([data-act='reply'], [data-act='share']):hover {
+  background: rgba(29, 155, 240, 0.1);
+  color: var(--mr-blue);
+}
+
+.mrwin .mr-acts [data-act='repost']:hover,
+.mrwin .mr-acts [data-done] {
+  background: rgba(0, 186, 124, 0.1);
+  color: #00ba7c;
+}
+
+.mrwin .mr-acts [data-act='like']:hover {
+  background: rgba(249, 24, 128, 0.1);
+  color: #f91880;
+}
+
+.mr-none {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 44px 32px;
+  color: var(--mr-ink-2);
+  font-size: 15px;
+  line-height: 20px;
+  text-align: center;
+}
+
+.mr-none b {
+  overflow-wrap: anywhere;
+  color: var(--mr-ink);
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 32px;
+}
+
+/* ---- Beside the posts: who this is about, and who is speaking */
+
+.mr-side {
+  position: sticky;
+  top: 0;
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  max-height: 100cqh;
+  padding: 12px 0 24px;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.mr-side::-webkit-scrollbar {
+  display: none;
+}
+
+.mr-box {
+  min-width: 0;
+  padding: 12px 16px;
+  overflow: hidden;
+  border: 1px solid var(--mr-line);
+  border-radius: 16px;
+}
+
+.mr-box h2 {
+  margin: 0 0 8px;
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 24px;
+}
+
+.mr-about {
+  display: grid;
+  justify-items: start;
+}
+
+.mr-about img {
+  display: block;
+  margin-bottom: 8px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--mr-line);
+}
+
+.mr-about h2 {
+  margin: 0;
+}
+
+.mr-about .mr-handle {
+  font-size: 15px;
+  line-height: 20px;
+}
+
+.mr-about p {
+  margin: 10px 0 0;
+  font-size: 15px;
+  line-height: 20px;
+}
+
+.mr-ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.mrwin .mr-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 36px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: #eff3f4;
+  color: #0f1419;
+  font-size: 14px;
+  font-weight: 700;
+  transition: background-color 0.2s;
+}
+
+.mrwin .mr-pill:hover {
+  background: #d7dbdc;
+}
+
+.mrwin .mr-pill--quiet {
+  background: none;
+  box-shadow: inset 0 0 0 1px #536471;
+  color: var(--mr-ink);
+}
+
+.mrwin .mr-pill--quiet:hover {
+  background: rgba(239, 243, 244, 0.1);
+}
+
+.mr-voices {
+  margin: 0 -16px -12px;
+  padding: 0;
+  list-style: none;
+}
+
+.mr-voices a {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  transition: background-color 0.2s;
+}
+
+.mr-voices a:hover {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.mr-voices a:focus-visible {
+  outline-offset: -2px;
+}
+
+.mr-voices a > span {
+  display: grid;
+  min-width: 0;
+  font-size: 15px;
+  line-height: 20px;
+}
+
+/* ---- A narrow window */
+
+/* (a window too narrow for both has the posts alone, edge to edge) */
+@container (max-width: 900px) {
+  .mr {
+    grid-template-columns: minmax(0, 600px);
+  }
+
+  .mr-side {
+    display: none;
+  }
+}
+
+@container (max-width: 632px) {
+  .mr {
+    padding: 0;
+  }
+
+  .mr-feed {
+    border-right: 0;
+    border-left: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mrwin * {
+    transition: none !important;
+  }
+}
+
+/* ---- Hall of Fame's own (src/apps/HallOfFame.tsx): the feed above is X's page as ModRetro's window had it ---- */
+
+/* X's own mark in the bar, in place of a company's */
+.mr-logo--x {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  color: #e7e9ea;
+}
+
+.mr-logo--x svg {
+  width: 20px;
+  height: 20px;
+}
+
+.mr-logo--x:hover {
+  background: rgba(231, 233, 234, 0.1);
+}
+
+.mr-about__mark {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  margin-bottom: 8px;
+  border-radius: 50%;
+  background: #16181c;
+  box-shadow: 0 0 0 1px var(--mr-line);
+  color: #e7e9ea;
+}
+
+.mr-about__mark svg {
+  width: 26px;
+  height: 26px;
+}
+
+/* The companies, as X sets a row of topics over a feed: pills in a line that is drawn along, under the tabs
+   and staying there as the posts go by */
+.mr-chips {
+  position: sticky;
+  top: 53px;
+  z-index: 2;
+  display: flex;
+  gap: 8px;
+  padding: 10px 16px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--mr-line);
+  background: rgba(0, 0, 0, 0.65);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  scrollbar-width: none;
+}
+
+.mr-chips::-webkit-scrollbar {
+  display: none;
+}
+
+.mr-chips button {
+  flex: none;
+  height: 32px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  box-shadow: inset 0 0 0 1px #536471;
+  color: #e7e9ea;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.mr-chips button:hover {
+  background: rgba(231, 233, 234, 0.1);
+}
+
+.mr-chips button[aria-pressed='true'] {
+  background: #eff3f4;
+  box-shadow: none;
+  color: #0f1419;
+}
+
+.mr-chips button:focus-visible {
+  outline: 2px solid #1d9bf0;
+  outline-offset: 2px;
+}
+
+/* The companies again in the column beside, as X lists what is being talked of: a name, and how many posts */
+.mr-trends {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mr-trends button {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  width: 100%;
+  padding: 9px 16px;
+  border: 0;
+  background: none;
+  color: #e7e9ea;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.mr-trends button:hover,
+.mr-trends button[aria-pressed='true'] {
+  background: rgba(231, 233, 234, 0.06);
+}
+
+.mr-trends button:focus-visible {
+  outline: 2px solid #1d9bf0;
+  outline-offset: -2px;
+}
+
+.mr-trends b {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.mr-trends span {
+  color: #71767b;
+  font-size: 13px;
+}
+
+/* A post read from a picture of it (the calendars'): it leads nowhere, so nothing of it answers the pointer */
+.mr-post--leaf .mr-row {
+  cursor: default;
+}
+
+.mr-post--leaf .mr-photo {
+  cursor: default;
+}
+
+.mr-post--leaf .mr-day {
+  color: #71767b;
+}
+
+.mr-at {
+  color: #1d9bf0;
+}
+
+.mr-face--none {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #333639;
+  color: #e7e9ea;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.mr-inside .mr-by {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}

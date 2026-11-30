@@ -16,11 +16,13 @@ import { createStore } from './store'
 // Only the desktop reads this: a phone has neither a desk nor a Dock of this kind.
 
 /** What is on the desk as it comes: files and folders (which stay on the desk), then the apps that live there. */
-export const DESK_FILES = ['updates', 'portal', 'portfolio', 'one-pager', 'wallpapers'] as const
-export const DESK_APPS: AppId[] = ['investors', 'quicktime', 'photobooth', 'spotify', 'youtube', 'modretro']
-/** The order they come in, down the desk: what is for investors is together at its head (Updates, Accredited
- * Investors Only, Investor Portal), then the rest of the files, then the apps. */
-const DESK_ORDER = ['updates', 'investors', 'portal', 'portfolio', 'one-pager', 'wallpapers', 'quicktime', 'photobooth', 'spotify', 'youtube', 'modretro']
+export const DESK_FILES = ['portfolio', 'one-pager', 'wallpapers', 'bench'] as const
+export const DESK_APPS: AppId[] = ['investors', 'photobooth', 'spotify', 'youtube', 'modretro', 'halloffame', 'write']
+/** The order they come in, down the desk: what is for investors at its head (Accredited Investors Only), then
+ * the files, then the apps. */
+// (Bench is a folder at the desk's bottom right, by itself: Updates, Investor Portal, QuickTime Player and
+// Weather are in it, and not out on the desk. Dom, 30 Nov)
+const DESK_ORDER = ['investors', 'portfolio', 'one-pager', 'wallpapers', 'photobooth', 'spotify', 'youtube', 'modretro', 'halloffame', 'write', 'bench']
 /** The one Dock icon that stays where it is, as the Finder's does on a Mac. */
 export const FIXED: AppId = 'finder'
 

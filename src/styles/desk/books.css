@@ -679,3 +679,93 @@ button.bk-pill:hover,
     transition: none;
   }
 }
+
+/* ---- A book of the Library that costs points (os/library.ts): asked about over the window, as a Mac asks:
+   what it costs, what they have, Cancel and the one button that unlocks it ---- */
+
+.bk-ask {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+}
+
+.bk-ask__veil {
+  position: absolute;
+  inset: 0;
+  background: rgb(0 0 0 / 0.38);
+}
+
+.bk-ask__box {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(360px, calc(100% - 48px));
+  padding: 22px 22px 18px;
+  border-radius: 16px;
+  background: #2b2b2e;
+  box-shadow:
+    0 0 0 0.5px rgb(255 255 255 / 0.16) inset,
+    0 24px 60px rgb(0 0 0 / 0.5);
+  color: #f5f5f7;
+  text-align: center;
+}
+
+.bk-ask__box h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.bk-ask__box p {
+  margin: 0;
+  color: rgb(255 255 255 / 0.72);
+  font-size: 13.5px;
+  line-height: 1.4;
+}
+
+.bk-ask__box p.bk-ask__said {
+  color: #ff9f97;
+}
+
+.bk-ask__keys {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.bk-ask__keys button {
+  min-height: 34px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 9px;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.bk-ask__no {
+  background: rgb(255 255 255 / 0.14);
+  color: #f5f5f7;
+}
+
+.bk-ask__go {
+  background: #0a84ff;
+  color: #fff;
+}
+
+.bk-ask__go:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* (on its cover: what it costs, where it costs points, in the tab a book's standing is said in) */
+.bk-open[data-reading='locked'] .bk-tab {
+  background: #d9b862;
+  color: #1b1403;
+}

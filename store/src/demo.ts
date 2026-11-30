@@ -1,4 +1,4 @@
-import { awardFor, countOf, dueCents, manyOf, mayHave, numberOf, onFile, refusalOf, STARTING_POINTS, times, unpriced, updateOf, VISITOR, wayOf, type Member, type Order, type OrderStatus, type Product, type Update } from '../shared/rules'
+import { awardFor, countOf, dueCents, LIBRARY, manyOf, mayHave, numberOf, onFile, refusalOf, STARTING_POINTS, times, unpriced, updateOf, VISITOR, wayOf, type Member, type Order, type OrderStatus, type Product, type Update } from '../shared/rules'
 import { COLOR_LINES, MORE_COLORS } from '../shared/colors'
 import { samplePdf } from '../shared/sample'
 import { save, type Asked, type Backend, type Failed, type Placed, type Who } from './backend'
@@ -94,6 +94,12 @@ const PAPERS: Product[] = [
   paper('update-2', 'Shrug 2 LP Update', { visibleTo: ['Shrug 2 LPs'], listed: true }),
   paper('update-3', 'Shrug 3 LP Update', { visibleTo: ['Shrug 3 LPs'], listed: true }),
   paper('update-spv', 'SPV updates', { group: 'SPVs', hasFile: false }),
+  // The Library's books that cost points to open (Dom, 30 Nov: "Some digital books / PDFs are 5,10,20 points"):
+  // each is a document in the group Library, by the name its book has in the reader, with what it costs in
+  // its Points. These are samples, as the reader's books still are: which book costs what is Shrug's to say.
+  // (Frequently Asked has no row, and is free.)
+  paper('read-in-their-words', 'In Their Words', { group: 'Library', points: 10 }),
+  paper('read-the-portfolio', 'The Portfolio', { group: 'Library', points: 20 }),
 ].map((product, place) => ({ ...product, place: 100 + place }))
 
 interface CardState {
@@ -211,7 +217,9 @@ export const demo: Backend = {
     if (store.scene === 'down') return { error: 'server' }
     // Nobody signed in (or the card's "not on the list", which the demo has no account for): a visitor
     // (and sent a chair without its figures, as the server sends it: its price is for someone logged in)
-    if (!state.session || !member) return { status: 'visitor', products: shelves(store).filter((p) => mayHave(VISITOR, p)).map(unpriced), stripeKey: '' }
+    // (and told what the Library's books cost, as anyone is)
+    if (!state.session || !member)
+      return { status: 'visitor', products: shelves(store).filter((p) => mayHave(VISITOR, p)).map(unpriced), updates: papers(store).filter((p) => p.group === LIBRARY).map((p) => updateOf(VISITOR, p, [])).filter((u): u is Update => !!u), stripeKey: '' }
     const me = accountOf(state)
     const orders = store.orders.filter((order) => order.who === me)
     const who: Who = { ...member, number: state.session.member?.number ?? '', since: state.session.member?.since ?? null, reason: state.session.reason ?? null, emails: state.session.emails !== false, email: state.session.email ?? 'sample@example.com', shipTo: store.shipTos[me] ?? '' }

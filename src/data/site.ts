@@ -22,8 +22,8 @@ export const SITE = {
    * the app instead (src/apps/chat-ui.tsx). */
   stores: [
     { app: 'workspace', name: 'Workspace', href: `${HERE}/vip/store/?k=chairs` },
-    { app: 'store', name: 'ArtStore', href: `${HERE}/vip/store/?k=art` },
-    { app: 'books', name: 'Books', href: `${HERE}/vip/store/?k=books` },
+    { app: 'store', name: 'Own', href: `${HERE}/vip/store/?k=art` },
+    { app: 'books', name: 'Read', href: `${HERE}/vip/store/?k=books` },
   ] as const,
   /** How a visitor gets hold of Shrug for real: a number to text
    * (international form, '+1...') or an address to email. Neither is known

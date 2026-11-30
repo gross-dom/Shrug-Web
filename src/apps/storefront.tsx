@@ -35,6 +35,8 @@ export const addressOf = (room: Room, product?: string | null) => `${SHELVES}?k=
 // ---- What the desk leaves for the pages in a frame to ask of it
 
 const rooms: Partial<Record<Room, { at: (place: Place) => void; reload: () => void }>> = {}
+/** And the windows that show one thing of a room's and sell it there (ModRetro's, which has a book), by name. */
+const hosts: Record<string, { at: (place: Place) => void; reload: () => void } | undefined> = {}
 const desk: Desk = {
   // Log In is the desk's one sheet, and on a phone the phone's (src/phone/LogIn.tsx): asked for, either comes
   logIn: (why) => askLogIn(why === 'request' ? 'request' : why === 'price' ? 'price' : null),
@@ -43,9 +45,10 @@ const desk: Desk = {
   changed: () => {
     void refreshAccount()
     void loadShop()
-    for (const room of Object.values(rooms)) room?.reload()
+    for (const room of [...Object.values(rooms), ...Object.values(hosts)]) room?.reload()
   },
-  at: (place, room) => rooms[room]?.at(place),
+  // (a window that shows one thing of a room's is told of its own pages, and not the room's own window: `host`)
+  at: (place, room, host) => (host ? hosts[host] : rooms[room])?.at(place),
   open: (room) => launchApp(APP_OF[room]),
   get phone() {
     return wm.get().compact
@@ -64,87 +67,93 @@ export interface FrameHandle {
 
 /** A room's pages, in a frame that fills what it is put in. The window it is in is told where the pages are
  * (`onAt`: a product, or the front) and which page the frame has come to (`onPage`: the card's, or the store's). */
-export const StoreFrame = forwardRef<FrameHandle, { room: Room; title: string; first?: string; onAt?: (place: Place) => void; onPage?: (page: 'card' | 'store') => void }>(function StoreFrame({ room, title, first, onAt, onPage }, handle) {
-  const frame = useRef<HTMLIFrameElement>(null)
-  // (who is logged in, and what they are called: the pages show both, a name on a card for one, so they ask
-  // the server again when either changes. Someone new gives their name a step after they are logged in)
-  const who = useStore(account, (s) => (s.status === 'member' ? `${s.email}|${s.name.trim()}` : s.status === 'anon' ? '' : null))
-  const [src] = useState(() => first ?? addressOf(room))
-  const page = useRef<'card' | 'store'>('store')
-  const heard = useRef({ onAt, onPage })
-  heard.current = { onAt, onPage }
+export const StoreFrame = forwardRef<FrameHandle, { room: Room; title: string; first?: string; /** The window is not the room's own: its name (as the pages are told it, ?solo=) and which app it is. */ host?: { name: string; app: AppId }; onAt?: (place: Place) => void; onPage?: (page: 'card' | 'store') => void }>(
+  function StoreFrame({ room, title, first, host, onAt, onPage }, handle) {
+    const solo = host ? `&solo=${encodeURIComponent(host.name)}` : ''
+    const frame = useRef<HTMLIFrameElement>(null)
+    // (who is logged in, and what they are called: the pages show both, a name on a card for one, so they ask
+    // the server again when either changes. Someone new gives their name a step after they are logged in)
+    const who = useStore(account, (s) => (s.status === 'member' ? `${s.email}|${s.name.trim()}` : s.status === 'anon' ? '' : null))
+    const [src] = useState(() => first ?? addressOf(room))
+    const page = useRef<'card' | 'store'>('store')
+    const heard = useRef({ onAt, onPage })
+    heard.current = { onAt, onPage }
 
-  const inside = () => {
-    try {
-      return frame.current?.contentWindow as (Window & { shrugStore?: StoreInWindow }) | null
-    } catch {
-      return null
+    const inside = () => {
+      try {
+        return frame.current?.contentWindow as (Window & { shrugStore?: StoreInWindow }) | null
+      } catch {
+        return null
+      }
     }
-  }
-  useImperativeHandle(handle, () => ({
-    go(product) {
+    useImperativeHandle(handle, () => ({
+      go(product) {
+        const within = inside()
+        if (within?.shrugStore && page.current === 'store') within.shrugStore.go({ section: room === 'yours' ? 'yours' : 'store', product })
+        else if (frame.current) frame.current.src = addressOf(room, product) + solo
+      },
+      to(next) {
+        if (frame.current) frame.current.src = next
+      },
+      tint(color) {
+        inside()?.shrugStore?.tint(color)
+      },
+    }))
+
+    useEffect(() => {
+      const mine = {
+        at: (place: Place) => heard.current.onAt?.(place),
+        reload: () => inside()?.shrugStore?.reload(),
+      }
+      if (host) hosts[host.name] = mine
+      else rooms[room] = mine
+      return () => {
+        if (host) delete hosts[host.name]
+        else delete rooms[room]
+      }
+    }, [room, host?.name]) // eslint-disable-line react-hooks/exhaustive-deps
+
+    // Each page the frame comes to: which it is, and what the window needs of it. A press inside the frame is a
+    // press on this window, and anything done in there keeps the screen saver away
+    const loaded = () => {
       const within = inside()
-      if (within?.shrugStore && page.current === 'store') within.shrugStore.go({ section: room === 'yours' ? 'yours' : 'store', product })
-      else if (frame.current) frame.current.src = addressOf(room, product)
-    },
-    to(next) {
-      if (frame.current) frame.current.src = next
-    },
-    tint(color) {
-      inside()?.shrugStore?.tint(color)
-    },
-  }))
-
-  useEffect(() => {
-    rooms[room] = {
-      at: (place) => heard.current.onAt?.(place),
-      reload: () => inside()?.shrugStore?.reload(),
+      if (!within) return
+      let path = ''
+      try {
+        path = within.location.pathname
+      } catch {
+        return
+      }
+      const came = page.current
+      page.current = path.startsWith(SHELVES) ? 'store' : 'card'
+      // The card's page has a way on to the store as a whole, which is not a room of anybody's: whoever takes
+      // it is put back in this one, and the desk's own figures, and every other room's, are asked for again
+      if (page.current === 'store' && !new URLSearchParams(within.location.search).has('k')) {
+        if (frame.current) frame.current.src = addressOf(room) + solo
+        if (came === 'card') desk.changed()
+        return
+      }
+      heard.current.onPage?.(page.current)
+      const stir = () => window.dispatchEvent(new Event('wheel'))
+      // (a phone has no windows to bring to the front)
+      within.addEventListener('pointerdown', () => (wm.get().compact || focusApp(host?.app ?? APP_OF[room]), stir()), true)
+      within.addEventListener('pointermove', stir, { passive: true })
+      within.addEventListener('keydown', stir, true)
+      within.addEventListener('wheel', stir, { passive: true })
     }
-    return () => {
-      delete rooms[room]
-    }
-  }, [room])
 
-  // Each page the frame comes to: which it is, and what the window needs of it. A press inside the frame is a
-  // press on this window, and anything done in there keeps the screen saver away
-  const loaded = () => {
-    const within = inside()
-    if (!within) return
-    let path = ''
-    try {
-      path = within.location.pathname
-    } catch {
-      return
-    }
-    const came = page.current
-    page.current = path.startsWith(SHELVES) ? 'store' : 'card'
-    // The card's page has a way on to the store as a whole, which is not a room of anybody's: whoever takes
-    // it is put back in this one, and the desk's own figures, and every other room's, are asked for again
-    if (page.current === 'store' && !new URLSearchParams(within.location.search).has('k')) {
-      if (frame.current) frame.current.src = addressOf(room)
-      if (came === 'card') desk.changed()
-      return
-    }
-    heard.current.onPage?.(page.current)
-    const stir = () => window.dispatchEvent(new Event('wheel'))
-    // (a phone has no windows to bring to the front)
-    within.addEventListener('pointerdown', () => (wm.get().compact || focusApp(APP_OF[room]), stir()), true)
-    within.addEventListener('pointermove', stir, { passive: true })
-    within.addEventListener('keydown', stir, true)
-    within.addEventListener('wheel', stir, { passive: true })
-  }
+    // Whoever is logged in has changed (the desk's Log In, or Log Out), or what they are called: the pages ask the server again
+    const was = useRef(who)
+    useEffect(() => {
+      if (who === null || was.current === who) return
+      const before = was.current
+      was.current = who
+      if (before !== null) inside()?.shrugStore?.reload()
+    }, [who])
 
-  // Whoever is logged in has changed (the desk's Log In, or Log Out), or what they are called: the pages ask the server again
-  const was = useRef(who)
-  useEffect(() => {
-    if (who === null || was.current === who) return
-    const before = was.current
-    was.current = who
-    if (before !== null) inside()?.shrugStore?.reload()
-  }, [who])
-
-  return <iframe ref={frame} className="storewin__frame" title={title} src={src} onLoad={loaded} />
-})
+    return <iframe ref={frame} className="storewin__frame" title={title} src={src} onLoad={loaded} />
+  },
+)
 
 /** A number that counts to where it is going, as the balance does when something is bought. */
 function useCount(to: number) {

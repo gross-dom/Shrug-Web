@@ -129,3 +129,79 @@
     height: 52px;
   }
 }
+
+/* ---- A book of the Library that costs points (os/library.ts): asked about in a sheet from the screen's foot,
+   as the phone asks a thing of someone: what it costs, what they have, the button that unlocks it, Cancel ---- */
+
+.bkp-ask {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+
+.bkp-ask__veil {
+  position: absolute;
+  inset: 0;
+  background: rgb(0 0 0 / 0.32);
+}
+
+.bkp-ask__sheet {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 10px calc(10px + env(safe-area-inset-bottom));
+  padding: 20px 18px 14px;
+  border-radius: 26px;
+  background: #fff;
+  color: #1d1d1f;
+  text-align: center;
+  letter-spacing: -0.02em;
+}
+
+.bkp-ask__sheet h2 {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 700;
+}
+
+.bkp-ask__sheet p {
+  margin: 0;
+  color: #6e6e73;
+  font-size: 15px;
+  line-height: 1.35;
+}
+
+.bkp-ask__sheet p[role='alert'] {
+  color: #c4302b;
+}
+
+.bkp-ask__go,
+.bkp-ask__no {
+  min-height: 50px;
+  border: 0;
+  border-radius: 14px;
+  font: inherit;
+  font-size: 17px;
+  font-weight: 600;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.bkp-ask__go {
+  margin-top: 8px;
+  background: #0071e3;
+  color: #fff;
+}
+
+.bkp-ask__go:disabled {
+  opacity: 0.45;
+}
+
+.bkp-ask__no {
+  background: none;
+  color: #0071e3;
+  font-weight: 500;
+}
