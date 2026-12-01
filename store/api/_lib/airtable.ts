@@ -13,6 +13,10 @@ export const T = {
   products: 'tblCKNmIKo1ILyqbA',
   orders: 'tblYKwwbauvFT3IiM',
   opens: 'tblt5ocEIaPmBjxXM',
+  // (added 2 Dec, with Dom's yes: what is taken at checkout, whose every address is on the list, and what is posted to the walls)
+  codes: 'tbl6Q1JewvKWcqqjK',
+  domains: 'tbl8pePQ5RFi9IQ9d',
+  photos: 'tblcviWHmXSlD1WRr',
 } as const
 
 export const F = {
@@ -58,6 +62,9 @@ export const F = {
     listed: 'fldxK7H44CRxDVOTy',
     group: 'fldEo9R1TCFpL8GMz',
     shipsOn: 'fld7WpIP3MThADfH8',
+    msrp: 'fldF1M0Pg8zN9rNjX',
+    link: 'fld1QbJKqy7JJLfXQ',
+    by: 'fldsGdcHuA5SjFHWI',
   },
   order: {
     reference: 'fldgPuTLwX6GcDsk1',
@@ -72,7 +79,15 @@ export const F = {
     shipTo: 'fldMrFpndIIs6CK7Q',
     payment: 'fldzCk31hrEH5VB6y',
     placed: 'fldAdydjtlAOXXigA',
+    code: 'fld478qC32H4ZXZEN',
+    referredBy: 'fldeLPOXmTnE0nnAJ',
   },
+  /** Codes: a code of Shrug's, or an email address that works as one, and the share of the price it takes off. */
+  code: { code: 'fldxHaMLu73j0kYDP', percent: 'fldpdkLrIdxKdnaSi', active: 'fldzhNN5RHYAPLqjq', note: 'fldaFWLTxwMzRenkF' },
+  /** Domains: an email domain whose every address is on Shrug's list, and the Role they are given (Investor where none is said). */
+  domain: { domain: 'fldmx1qGIBqSHIhxP', role: 'fldNW9Sea7C80QyAx', active: 'fldFDKbsYJh3nGI57', note: 'fldDNFELAVkWgY1kz' },
+  /** Photos: what is posted to Photo Booth's wall or the Zoom wall, and whether Shrug has approved it (Status: Waiting, Approved, Removed). */
+  photo: { email: 'fldVhRqND27bYbUNy', picture: 'fldDwfZGS2CbB6bKa', status: 'fldlRpu3cFMlde6V3', wall: 'fld4Q1ShdIeFBawjh', name: 'fldLR7DZ170IBn7lS', member: 'fldu7zuGcuMLizNE3', flaggedBy: 'fldjUWCdVCwoR7yfI', posted: 'fldqW36v54BN3NAgp' },
   open: { what: 'fldazM3kVUOVJQ5SB', member: 'fldqPwDpBWIfvuI07', product: 'fldMkzqavs1XCWnEi', how: 'fldh7hLEDig37xDPa', when: 'fldIagwuxwzIlIwKY' },
 } as const
 
