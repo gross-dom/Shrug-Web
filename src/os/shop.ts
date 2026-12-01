@@ -1,7 +1,9 @@
-import { onShelf, type Order, type Product, type Shelf, type Update } from '../../store/shared/rules'
+import type { Sold } from '../../store/shared/events'
+import { LIBRARY, onShelf, type Kind, type Order, type Product, type Shelf, type Update } from '../../store/shared/rules'
 import { server, shopOf, type Backend, type Shop as StoreShop, type StoreAnswer, type Who } from '../../store/src/backend'
 import { account } from './account'
 import { createStore, useStore } from './store'
+import { track } from './track'
 
 // The catalogue, as the desk's own windows read it.
 //
@@ -52,6 +54,7 @@ export async function loadShop(): Promise<void> {
   }
   if (n !== asking) return
   if (!answer || 'error' in answer || !Array.isArray(answer.products)) return shop.set({ status: 'down' })
+  if (answer.status === 'member') countOrders(answer.orders ?? [], answer.products, answer.updates ?? [])
   shop.set(
     answer.status === 'member'
       ? { status: 'ready', visiting: false, products: answer.products, orders: answer.orders ?? [], member: answer.member, updates: answer.updates ?? [], stripeKey: answer.stripeKey ?? '', promos: answer.promos }
@@ -100,3 +103,61 @@ export function useShop(): { shop: StoreShop; visiting: boolean } | null {
 
 /** A product's photographs live with the store's pages. */
 export const PICTURES = '/vip/store/'
+
+// ---- What is counted of the store (os/track.ts): a product looked at, its checkout begun, an order placed.
+// Each says what kind of thing it was, and never which, or whose.
+
+/** A kind of product, as it is counted: a chair, art, a book, or anything else. */
+export const soldAs = (kind: Kind | undefined): Sold => (kind === 'Chair' ? 'chair' : kind === 'Art' ? 'art' : kind === 'Book' ? 'book' : 'other')
+const SHELF_SELLS: Record<Shelf, Sold> = { chairs: 'chair', art: 'art', books: 'book' }
+/** What kind a product is: by the catalogue, where it has been read; and failing that by the store it is in. */
+function kindOf(id: string, shelf?: Shelf): Sold {
+  const now = shop.get()
+  const product = now.status === 'ready' ? now.products.find((p) => p.id === id) : undefined
+  return product ? soldAs(product.kind) : shelf ? SHELF_SELLS[shelf] : 'other'
+}
+
+/** A product's own page has been shown: in a store's window on the desk (apps/storefront.tsx), on a phone's own screen for it. */
+export const looked = (id: string, shelf?: Shelf) => track('product_viewed', { kind: kindOf(id, shelf) })
+/** Its checkout has been begun. */
+export const checkingOut = (id: string, shelf?: Shelf) => track('checkout_begun', { kind: kindOf(id, shelf) })
+
+// An order is placed in the store's own pages (in a frame on the desk) or in the phone's tray, and either
+// way the store is asked again straight afterwards: so it is here, in its answer, that the desk first sees
+// an order. One placed in the last few minutes that has not been counted yet is counted, once: what kind of
+// thing, the dollars paid, the points used, and whether a code or a referral was entered. A Library book
+// unlocked with points is an order too (os/library.ts), and is counted as that. (A request for a document
+// is not a sale, and is not counted.) The ids of the last few orders counted are kept in this browser, so
+// that a reload does not count one twice.
+// (The real server knows of an order at first hand: when it keeps events, store/api/event.ts, it is the one
+// to record this, and the site's own count here goes.)
+const COUNTED = 'shrug:orders-counted.v1'
+const JUST_NOW = 5 * 60_000
+function countOrders(orders: Order[], products: Product[], updates: Update[]) {
+  const recent = orders.filter((order) => Math.abs(Date.now() - Date.parse(order.placed)) < JUST_NOW)
+  if (!recent.length) return
+  let counted: string[] = []
+  try {
+    const kept = JSON.parse(window.localStorage.getItem(COUNTED) ?? '[]') as unknown
+    if (Array.isArray(kept)) counted = kept.filter((id): id is string => typeof id === 'string')
+  } catch {
+    // Nothing kept: an order is counted again only if the page is loaded again within those minutes
+  }
+  const fresh = recent.filter((order) => !counted.includes(order.id))
+  if (!fresh.length) return
+  for (const order of fresh) {
+    const doc = updates.find((update) => update.id === order.productId)
+    if (doc) {
+      if (doc.group === LIBRARY && order.status === 'Points') track('book_unlocked', { points: Math.max(0, Math.round(order.points)) })
+      continue
+    }
+    if (order.status === 'Requested' && !products.some((p) => p.id === order.productId)) continue
+    track('order_placed', { kind: soldAs(products.find((p) => p.id === order.productId)?.kind), dollars: Math.max(0, Math.round(order.paid)), points: Math.max(0, Math.round(order.points)), promo: !order.promo ? 'none' : /^code\b/i.test(order.promo) ? 'code' : 'referral' })
+  }
+  try {
+    // (the last few are kept, whoever's they were: the list does not grow)
+    window.localStorage.setItem(COUNTED, JSON.stringify([...counted, ...fresh.map((order) => order.id)].slice(-40)))
+  } catch {
+    // (as above)
+  }
+}

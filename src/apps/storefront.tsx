@@ -4,7 +4,7 @@ import type { Desk, Room, StoreInWindow } from '../../store/src/desk'
 import { account, askLogIn, refreshAccount } from '../os/account'
 import type { AppId } from '../os/apps'
 import { launchApp } from '../os/launch'
-import { loadShop } from '../os/shop'
+import { checkingOut, loadShop, looked } from '../os/shop'
 import { useStore } from '../os/store'
 import { focusApp, wm } from '../os/wm'
 
@@ -48,13 +48,31 @@ const desk: Desk = {
     for (const room of [...Object.values(rooms), ...Object.values(hosts)]) room?.reload()
   },
   // (a window that shows one thing of a room's is told of its own pages, and not the room's own window: `host`)
-  at: (place, room, host) => (host ? hosts[host] : rooms[room])?.at(place),
+  at: (place, room, host) => {
+    // (counted, os/shop.ts: a product's own page has come onto the screen)
+    if (place.product && room !== 'yours') looked(place.product, room)
+    ;(host ? hosts[host] : rooms[room])?.at(place)
+  },
   open: (room) => launchApp(APP_OF[room]),
   get phone() {
     return wm.get().compact
   },
 }
 if (typeof window !== 'undefined') (window as Window & { shrugDesk?: Desk }).shrugDesk = desk
+
+/** Checkout, as the store's pages draw it (store/src/Product.tsx): a section of that name, in the column or as a sheet. */
+const CHECKOUT = 'section[aria-label="Checkout"]'
+/** Counts a checkout begun (os/shop.ts). Beginning one is the page's own business, and it does not tell the
+ * desk, so it is seen from here: its section coming onto a page of the store that did not have it. */
+function watchCheckout(within: Window, room: Room) {
+  if (room === 'yours') return
+  let on = !!within.document.querySelector(CHECKOUT)
+  new MutationObserver(() => {
+    const now = !!within.document.querySelector(CHECKOUT)
+    if (now && !on) checkingOut(new URLSearchParams(within.location.search).get('p') ?? '', room)
+    on = now
+  }).observe(within.document.body, { childList: true, subtree: true })
+}
 
 export interface FrameHandle {
   /** Shows a product of this room, or its front. */
@@ -134,6 +152,7 @@ export const StoreFrame = forwardRef<FrameHandle, { room: Room; title: string; f
         return
       }
       heard.current.onPage?.(page.current)
+      if (page.current === 'store') watchCheckout(within, room)
       const stir = () => window.dispatchEvent(new Event('wheel'))
       // (a phone has no windows to bring to the front)
       within.addEventListener('pointerdown', () => (wm.get().compact || focusApp(host?.app ?? APP_OF[room]), stir()), true)

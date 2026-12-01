@@ -12,6 +12,7 @@ import { ABOUT, reach, SITE } from '../data/site'
 import { APPS } from '../os/apps'
 import { LogoDisc } from '../os/icons'
 import { useStore } from '../os/store'
+import { track } from '../os/track'
 import { PhoneIcon } from './icons'
 import { OFF_HOME, DOCKED, ON_HOME, PHONE } from './apps'
 import { contactsFor, conversationView, FAQS_FOLDER, GROUP_VIEW, MY_CARD, noteView } from './apps/routes'
@@ -571,6 +572,10 @@ export function Spotlight() {
   const replied = useStore(chat, (c) => c.replied)
   const found = useMemo(() => find(query, replied), [query, replied])
   const typed = query.trim().length > 0
+  // (counted, os/track.ts: a search made, once as something is first typed. Not what was typed)
+  useEffect(() => {
+    if (typed) track('search_made')
+  }, [typed])
   const first = found.top ?? found.groups[0]?.hits[0] ?? null
   /** How many things were found, as the list shows them. */
   const count = (found.top ? 1 : 0) + found.groups.reduce((sum, group) => sum + group.hits.length, 0)

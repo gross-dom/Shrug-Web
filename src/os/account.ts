@@ -1,6 +1,8 @@
 import { PUBLIC, STARTING_POINTS, endOf, listedByDomain, phoneOf, updateOf, type Needs, type Picture, type Product, type Update, type Via } from '../../store/shared/rules'
 import { SAMPLE_DOMAINS, samplePdf } from '../../store/shared/sample'
+import type { Level } from '../../store/shared/events'
 import { createStore } from './store'
+import { levelIs, track } from './track'
 
 // Who is logged in on the desktop, and what is theirs. It is the store's own system (store/): the same
 // members, the same way in, and the same rule for who sees what (Products → Visible to in Airtable, against a
@@ -76,6 +78,21 @@ export const account = createStore<Account>({ status: 'checking' })
 
 /** One of Shrug's LPs: the Updates folder is theirs to open. */
 export const isLP = (who: Account): boolean => who.status === 'member' && who.roles.includes('LP')
+
+/** Someone's level of access, as docs/access.md has the four: a visitor (nobody logged in), a member, someone
+ * on Shrug's list (whitelisted: a member with a Role), an LP. Null while it is not yet known who is here. */
+export const levelOf = (who: Account): Level | null => (who.status === 'checking' ? null : who.status !== 'member' ? 'visitor' : who.roles.includes('LP') ? 'lp' : who.roles.length ? 'whitelisted' : 'member')
+// What is counted of what people do carries their level, and nothing else of them (os/track.ts): it is told here, whenever it changes
+account.subscribe(() => levelIs(levelOf(account.get())))
+
+/** Whether someone is one of Shrug's own team: the Dashboard is theirs to open, and nobody else's
+ * (src/apps/Dashboard.tsx; os/wm.ts, TEAM_ONLY). There is no Role for the team yet (the Roles are Founder, LP
+ * and Investor), so in the demo it is an address that begins "team" (team@example.com), as an address that
+ * begins "lp" is the demo's LP. That is the demo's rule and nothing more: on the real site anyone can make an
+ * account at any address, so there it is nobody, until Shrug has chosen the real rule (a Role "Team" in
+ * Airtable, say, which the server would check before it hands any figure over). This is the one place the
+ * rule is written (Dom, 1 Dec). */
+export const isTeam = (who: Account): boolean => !LIVE && who.status === 'member' && /^team([.+_-][^@]*)?@/i.test(who.email)
 
 // ---- The sheet: let down by Log In itself, or by something locked that needs someone logged in
 
@@ -312,6 +329,19 @@ const domainRow = (email: string, as: Pick<DemoRow, 'roles' | 'funds'>): DemoRow
 const standardRow = (email: string, phone: string | null): DemoRow => ({ email, listed: false, confirmed: false, phone, shrugName: '', name: '', picture: null, points: STARTING_POINTS, roles: [], funds: [] })
 const textsIn = (row: DemoRow) => !!row.phone && (!row.listed || row.confirmed)
 
+/** How many accounts the demo holds in this browser, at each level: what the Dashboard shows as its members
+ * (src/os/dashboard.ts). The real site counts its Members, in Airtable. Only the numbers leave here. */
+export function demoMembers(): Record<Exclude<Level, 'visitor'>, number> {
+  const count = { member: 0, whitelisted: 0, lp: 0 }
+  if (LIVE || typeof window === 'undefined') return count
+  for (const row of Object.values(state().rows)) {
+    // (someone on the list has an account once they have proved their address; anyone else, as soon as they have a row)
+    if (row.listed && !row.confirmed) continue
+    count[row.roles.includes('LP') ? 'lp' : row.roles.length ? 'whitelisted' : 'member']++
+  }
+  return count
+}
+
 /** A guess at a code, in the demo: 000000 is wrong, five wrong ones pause codes, and anything else is right. */
 function demoGuess(code: string): Failed | null {
   const s = state()
@@ -384,12 +414,28 @@ export async function refreshAccount(): Promise<Account> {
           : // Nobody logged in: the store calls them a visitor, and shows them its shelves and the updates anyone is shown
             { status: 'anon', docs: asDocs((answer.updates ?? []).filter(notReading)) }
   }
+  const was = account.get()
   account.set(next)
+  // (counted, os/track.ts: an account that a visitor's payment has just made, and logged them in to)
+  if (was.status === 'anon' && next.status === 'member' && next.via === 'pay') track('account_made')
   return next
 }
 
+/** The address Log In was last begun with: a new code asked for with the same one is not Log In begun again. */
+let begunWith = ''
+
 /** The first step: an email, and what comes next for it. `byInbox` asks for the email whatever their account says: for a number that is lost. */
 export async function start(email: string, byInbox = false): Promise<Started | Failed> {
+  const answer = await started(email, byInbox)
+  // (counted, os/track.ts: Log In begun, which is an address given by someone not logged in, and a next step answered)
+  const given = email.trim().toLowerCase()
+  if (!('error' in answer) && account.get().status !== 'member' && begunWith !== given) {
+    begunWith = given
+    track('login_begun')
+  }
+  return answer
+}
+async function started(email: string, byInbox: boolean): Promise<Started | Failed> {
   if (LIVE) {
     const answer = await call<Started & { ok?: true }>('POST', '/api/start', byInbox ? { email, by: 'inbox' } : { email })
     return answer
@@ -453,6 +499,10 @@ export async function verify(asked: { email: string; code: string; phone?: strin
     keep()
   }
   await refreshAccount()
+  // (counted, os/track.ts: an account made, where a number was given with an address nobody had and no account
+  // had that number; a log-in, otherwise)
+  track(asked.phone && !existing ? 'account_made' : 'logged_in')
+  begunWith = ''
   return { ok: true, existing }
 }
 
@@ -595,6 +645,12 @@ const bytes = (text: string) => Uint8Array.from(text, (c) => c.charCodeAt(0) & 0
 /** A document's file, to be read here (Preview). The server hands it over only to someone it is for, and
  * notes that it was opened; nothing of it is in the page until then. */
 export async function readDoc(doc: Doc): Promise<Uint8Array | NotHere> {
+  const handed = await fileOf(doc)
+  // (counted, os/track.ts: an update opened. Which one, and by whom, is the server's own note: Opens, in Airtable)
+  if (handed instanceof Uint8Array) track('update_opened')
+  return handed
+}
+async function fileOf(doc: Doc): Promise<Uint8Array | NotHere> {
   if (!LIVE) {
     await lag(500)
     // (one that is for everyone is read by anyone; anything else by someone logged in whom it is for)

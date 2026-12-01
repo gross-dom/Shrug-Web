@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import { Moon, Plus, Sun } from 'lucide-react'
 import { FACES } from '../../store/shared/faces'
 import { hidden, phoneOf, POINTS_PER_DOLLAR, type Picture } from '../../store/shared/rules'
-import { account, ACCOUNT_DEMO, addPhone, askLogIn, closeLogIn, demoLink, fundDocs, isLP, keyboardBack, logIn, logOut, provePhone, refreshAccount, saveProfile, start, textTo, unlocked, verify, type Failed, type Member, type Why } from './account'
+import { account, ACCOUNT_DEMO, addPhone, askLogIn, closeLogIn, demoLink, fundDocs, isLP, isTeam, keyboardBack, logIn, logOut, provePhone, refreshAccount, saveProfile, start, textTo, unlocked, verify, type Failed, type Member, type Why } from './account'
 import { asked } from './address'
 import { Face } from './Face'
 import { launchApp } from './launch'
@@ -379,6 +379,12 @@ export function Sheet({ who, why, says, hold, onDone }: { who: Member | null; wh
       {isLP(account.get()) && reachable('updates') && (
         <button type="button" className="account__row" onClick={() => (onDone(), launchApp('updates'))}>
           Open Updates
+        </button>
+      )}
+      {/* (Shrug's own team has the Dashboard, and nobody else is shown the way to it: os/account.ts, isTeam) */}
+      {isTeam(account.get()) && reachable('dashboard') && (
+        <button type="button" className="account__row" onClick={() => (onDone(), launchApp('dashboard'))}>
+          Open Dashboard
         </button>
       )}
       {me.needs.phone && (

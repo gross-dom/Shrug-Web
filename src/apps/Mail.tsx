@@ -8,6 +8,7 @@ import { launchApp, showCompany } from '../os/launch'
 import { mail, markDone, markUnread, openExchange, star } from '../os/mail'
 import { linkTo } from '../os/place'
 import { useStore } from '../os/store'
+import { track } from '../os/track'
 import { account, askLogIn, logIn } from '../os/account'
 import { CAN_POST, mailtoShrug, postToShrug, SHRUG_MAIL } from '../phone/apps/outbox'
 import '../styles/desk/mail.css'
@@ -995,7 +996,8 @@ function Compose({ letter, onChange, onPutBy, onDiscard, onSent }: { letter: Let
     setAsked(true)
     if (!ready || state === 'sending') return
     setState('sending')
-    void postToShrug({ via: 'mail', from: from.trim(), email: from.trim(), subject: letter.subject.trim(), text: letter.text.trim() }).then((how) => (how === 'failed' ? setState('failed') : onSent(how)))
+    // (a letter that went is counted, os/track.ts: that one was sent from Mail, and nothing of what it said)
+    void postToShrug({ via: 'mail', from: from.trim(), email: from.trim(), subject: letter.subject.trim(), text: letter.text.trim() }).then((how) => (how === 'failed' ? setState('failed') : (track('message_sent', { via: 'mail' }), onSent(how))))
   }
   return (
     <div

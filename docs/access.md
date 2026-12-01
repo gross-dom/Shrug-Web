@@ -65,6 +65,17 @@ The deployed site is a demo: accounts live in the browser that made them, nothin
 - `?login=link` arrives as the LP by their personal link. `?open=updates`, `?open=investors` and `?open=mail` open those windows.
 - To begin again, clear the site's data in the browser, or use a private window.
 
+## The Dashboard, and Shrug's team
+
+The Dashboard (what people do on the site, counted: `src/os/track.ts`, `src/apps/Dashboard.tsx`) is Shrug's own, and is not one of the four levels: it opens for someone on Shrug's team and for nobody else, whatever their level.
+
+| | Visitor, member, whitelisted, LP | Shrug's team |
+| --- | --- | --- |
+| **The Dashboard** (desktop) | Not on the desk, in the Dock, in the Bench or in any menu. Its address (`?open=dashboard`) does not open it: a note in the corner says "Dashboard is Shrug's own. It opens for Shrug's team." | Their account's sheet has Open Dashboard, and `?open=dashboard` opens it. It is in the Dock, after the rule, while it is open. Logged out, it is put away |
+
+- There is no Role for the team yet. **In the demo the team is an address that begins `team`**, such as `team@example.com` (a phone number, six digits, then a name, as for any new address). In every other way that account is a member's. On a live build nobody is of the team until Shrug has chosen the real rule (a Role "Team" in Airtable, say): the one place it is written is `isTeam` in `src/os/account.ts`.
+- `?sample` fills the Dashboard with thirty days of made-up figures, labelled as sample at its head, to see it full. `tests/checks/dashboard.cjs` holds all of this.
+
 ## Where each rule lives
 
 | Rule | In the code |

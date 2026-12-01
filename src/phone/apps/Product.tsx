@@ -3,7 +3,7 @@ import { dueCents, finishOf, fmtCents, has, mostPoints, pieceOf, postageCents, p
 import { shotsOf, type Shot } from '../../../store/src/pictures'
 import { keptOf, owned, shipsOf, shipsWhen } from '../../../store/src/words'
 import { askLogIn } from '../../os/account'
-import { useShop } from '../../os/shop'
+import { looked, useShop } from '../../os/shop'
 import { haptic } from '../native'
 import { BackButton, Screen } from '../ui'
 import { checkOut } from './Buying'
@@ -160,6 +160,11 @@ export function ProductPage({ id, back }: { id: string; back: string }) {
   useEffect(() => {
     if (only) setOption(only)
   }, [only])
+  // (counted, os/shop.ts: this product's page has come onto the screen)
+  const showing = product?.id
+  useEffect(() => {
+    if (showing) looked(showing)
+  }, [showing])
 
   if (!got || !product)
     return (

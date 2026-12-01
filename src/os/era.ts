@@ -1,6 +1,7 @@
 import { asked } from './address'
 import type { AppId } from './apps'
 import { createStore, useStore } from './store'
+import { track } from './track'
 import { fitToYear, pileWhen, wm } from './wm'
 
 // Change Era (Beta): the desk as it would have been drawn in another year (Dom, 28 Nov). There is one other
@@ -34,6 +35,8 @@ export const era = createStore<{ is: Era }>({ is: typeof window === 'undefined' 
 pileWhen(() => era.get().is === '2002')
 
 export function setEra(is: Era) {
+  // (counted, os/track.ts: the year the desk was changed to)
+  if (era.get().is !== is) track('era_changed', { era: is })
   era.set({ is })
   // (a window that was sized as what it is in the other year is made a size it can be in this one: wm.ts)
   fitToYear()
@@ -61,7 +64,8 @@ export function useThen() {
 /** What stands in an app's place in 2002, on the desk and in the Dock: the game where Photo Booth is (which
  * did not exist), and nothing where YouTube is (nor did it), nor where ModRetro and Wallpapers are (that
  * year's desk wears its own picture and no other: Dom, 30 Nov). Everything else is itself. */
-export const appThen = (id: AppId, then: boolean): AppId | null => (!then ? id : id === 'photobooth' ? 'arcade' : id === 'youtube' || id === 'modretro' || id === 'wallpapers' || id === 'write' || id === 'halloffame' ? null : id)
+// (nor where Write, Hall of Fame and the Dashboard are: each is today's alone)
+export const appThen = (id: AppId, then: boolean): AppId | null => (!then ? id : id === 'photobooth' ? 'arcade' : id === 'youtube' || id === 'modretro' || id === 'wallpapers' || id === 'write' || id === 'halloffame' || id === 'dashboard' ? null : id)
 
 export const nameThen = (id: string, name: string, then: boolean) => (then ? (NAMES_2002[id] ?? name) : name)
 

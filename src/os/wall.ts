@@ -2,6 +2,7 @@ import type { Picture } from '../../store/shared/rules'
 import { account, type Account } from './account'
 import { isOn } from './address'
 import { createStore } from './store'
+import { track } from './track'
 
 // The wall: the photos people have posted from Photo Booth, newest first, each with the display name and
 // picture of whoever posted it (design/v1, "Photo Booth"). Anyone can look; posting needs someone logged in;
@@ -111,6 +112,8 @@ export async function post(src: string): Promise<Post | { error: 'anon' | 'unsen
   const posts = [made, ...wall.get().posts].slice(0, MOST)
   keep(posts)
   wall.set({ posts, loaded: true })
+  // (counted, os/track.ts: a photo posted, and whether it waits for approval. Nothing of the photo, or of whose it is)
+  track('photo_posted', { what: 'photo', waits: isWaiting(made) })
   return made
 }
 
@@ -194,6 +197,8 @@ export async function addZoom(src: string): Promise<Shot | { error: 'anon' | 'un
     return { error: 'full' }
   }
   zooms.set({ shots, loaded: true })
+  // (counted, as a photo is)
+  track('photo_posted', { what: 'zoom', waits: isWaiting(made) })
   return made
 }
 

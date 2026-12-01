@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { AboutApp } from '../apps/About'
 import { ArcadeApp } from '../apps/Arcade'
 import { BenchApp } from '../apps/Bench'
+import { DashboardApp } from '../apps/Dashboard'
 import { HallOfFameApp } from '../apps/HallOfFame'
 import { PagesApp } from '../apps/Pages'
 import { FinderApp } from '../apps/Finder'
@@ -45,7 +46,7 @@ import { saver } from './saver'
 import { ScreenSaver } from './ScreenSaver'
 import { useStore } from './store'
 import { setTitle } from './title'
-import { activeApp, BENCH, DESK_ICONS, deskHolds, deskPlaces, deskRows, deskTall, focusWindow, openApp, tileRect, wm } from './wm'
+import { activeApp, BENCH, DESK_ICONS, deskHolds, deskPlaces, deskRows, deskTall, focusWindow, openApp, tileRect, turnedAway, wm } from './wm'
 import { WindowFrame } from './WindowFrame'
 
 // Everything on the desktop but its wallpaper: the menu bar, the things left
@@ -79,6 +80,7 @@ const WINDOWS: Record<AppId, () => JSX.Element> = {
   bench: BenchApp,
   write: PagesApp,
   halloffame: HallOfFameApp,
+  dashboard: DashboardApp,
 }
 
 interface DeskItem {
@@ -347,6 +349,29 @@ function Unlocked() {
   )
 }
 
+/** Said once, in the same corner, when a window that is Shrug's own (the Dashboard) was asked for by someone it
+ * is not for (os/wm.ts, TEAM_ONLY): whose it is, and no more. It goes by itself. */
+function TurnedAway() {
+  const note = useStore(turnedAway, (s) => s)
+  useEffect(() => {
+    if (!note) return
+    const timer = setTimeout(() => turnedAway.set(null), 6500)
+    return () => clearTimeout(timer)
+  }, [note])
+  if (!note) return null
+  return (
+    <div className="desk-note" data-turned-away={note.id}>
+      <span className="desk-note__icon">
+        <AppIcon id={note.id} />
+      </span>
+      <span role="status">
+        <b>{APPS[note.id].name} is Shrug’s own</b>
+        It opens for Shrug’s team.
+      </span>
+    </div>
+  )
+}
+
 /** The outline a dragged window will take if let go against this edge. It
  * sits just under the window being dragged, over the others. */
 function TilePreview() {
@@ -472,6 +497,7 @@ export default function Surface() {
             note first, and word of a reply under it (styles/os.css, .notices) */}
         <div className="notices">
           <Unlocked />
+          <TurnedAway />
           <Notifications />
         </div>
         <Dock />

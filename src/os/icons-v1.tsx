@@ -97,6 +97,21 @@ export function WeatherIcon() {
   )
 }
 
+/** Dashboard: Shrug's own window, and no app that anybody has a picture of, so it is a drawing: four columns of
+ * a chart, rising, on a dark tile. (It is seen only by Shrug's team: in the Dock while the window is open.) */
+export function DashboardIcon() {
+  const column = (x: number, tall: number, fill: string) => <path d={`M${x} 77V${81 - tall}a4 4 0 0 1 4-4h5a4 4 0 0 1 4 4V77z`} fill={fill} />
+  return (
+    <Tile fill={['#3a3a40', '#1a1a1d']}>
+      {column(16.5, 20, '#2f7fe0')}
+      {column(34.5, 33, '#3d8ff0')}
+      {column(52.5, 27, '#3d8ff0')}
+      {column(70.5, 48, '#62aaff')}
+      <path d="M14 77h72" stroke="#fff" strokeOpacity=".28" strokeWidth="1.5" strokeLinecap="round" />
+    </Tile>
+  )
+}
+
 /** Photo Booth: the Mac's, from Dom's picture of it: a strip of two grey portraits coming down out of a dark
  * slot, on red. */
 export function PhotoBoothIcon() {

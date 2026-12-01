@@ -7,7 +7,7 @@ import { Pay, whyNot } from '../../../store/src/Pay'
 import { PromoField, usePromo } from '../../../store/src/promo'
 import { editionOf, offCents, paidOf, shipsOf, shipsWhen } from '../../../store/src/words'
 import { refreshAccount } from '../../os/account'
-import { backend, loadShop, useShop } from '../../os/shop'
+import { backend, checkingOut, loadShop, useShop } from '../../os/shop'
 import { createStore, useStore } from '../../os/store'
 import { addPhoneNext, LOGIN, LogInSheet } from '../LogIn'
 import { closeSheet, openSheet } from '../system'
@@ -37,6 +37,8 @@ export const buying = createStore<{ id: string; option: string; count: number } 
 
 /** Brings checkout up for a product, over the app in front. */
 export function checkOut(product: Pick<Product, 'id'>, option = '', count = 1) {
+  // (counted, os/shop.ts: a checkout begun)
+  checkingOut(product.id)
   buying.set({ id: product.id, option, count })
   openSheet(CHECKOUT)
 }

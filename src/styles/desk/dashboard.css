@@ -1,0 +1,579 @@
+/* Dashboard (src/apps/Dashboard.tsx): what people do on the site, counted, on one screen. It is set out as
+   Apple sets out its own summaries (Screen Time, Health, Stocks): cards on a grey ground, each with a large
+   number at its head and a small chart under it, and one switch at the head of the window that every card
+   follows. It is drawn in the kit's own colours, so it is light or dark as the desk is.
+
+   The charts' colours are not the desk's accent but a small palette of their own, the same in every card:
+   one blue for a single count, an orange beside it where two things are told apart (the phone's share of
+   visits), and three steps of the blue for the three steps of the store's funnel. Each was checked against
+   the card it is drawn on, light and dark, for people who see colour differently (the dataviz method's
+   validator). Words are never drawn in a chart's colour: a swatch beside them carries it. */
+
+.ss-window.dash {
+  background: var(--ss-canvas);
+}
+
+.dash {
+  --dash-card: var(--ss-raised);
+  --dash-ink: var(--ss-text-strong);
+  --dash-ink-2: var(--ss-text);
+  --dash-rule: #e7e7ea;
+  --dash-base: #c4c4c9;
+  --dash-1: #257de0;
+  --dash-2: #f47230;
+  --dash-r1: #84b9f3;
+  --dash-r2: #338ced;
+  --dash-r3: #1b64be;
+  --dash-track: color-mix(in srgb, var(--dash-r2) 16%, var(--dash-card));
+}
+
+/* (dark: the same hues, stepped for a dark card. The funnel's steps run the other way: on a dark ground the
+   lightest is the strongest) */
+.os[data-theme='dark'] .dash {
+  --dash-rule: #3a3a3d;
+  --dash-base: #56565b;
+  --dash-1: #338ced;
+  --dash-2: #e76624;
+  --dash-r1: #1b64be;
+  --dash-r2: #338ced;
+  --dash-r3: #84b9f3;
+}
+
+.dash__body {
+  display: flex;
+  min-height: 0;
+  background: var(--ss-canvas);
+}
+
+.dash__scroll {
+  flex: 1;
+  min-width: 0;
+  padding: 2px 16px 14px;
+  color: var(--dash-ink);
+  outline: none;
+}
+
+.dash-wait {
+  margin: auto;
+  color: var(--dash-ink-2);
+  font-size: 14px;
+}
+
+/* ---- Its head: what this is, in one plain line, and the range every card follows */
+
+.dash-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 30px;
+  margin-bottom: 10px;
+}
+
+.dash-says {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  color: var(--dash-ink-2);
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+
+.dash-says b {
+  color: var(--dash-ink);
+  font-weight: 600;
+}
+
+/* A segmented control, as a Mac's is: a track, and the chosen one raised on it */
+.dash-range {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--dash-ink) 8%, transparent);
+}
+
+.dash-range button {
+  min-width: 62px;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 6px;
+  color: var(--dash-ink);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.dash-range button[aria-pressed='true'] {
+  background: var(--dash-card);
+  box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.08), 0 1px 2px rgba(0, 0, 0, 0.14);
+  font-weight: 600;
+}
+
+.os[data-theme='dark'] .dash-range button[aria-pressed='true'] {
+  background: #636366;
+  box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.3), 0 1px 2px rgba(0, 0, 0, 0.3);
+}
+
+.dash-range button:focus-visible,
+.dash-plot:focus-visible {
+  outline: 3px solid var(--ring, #0a6de6);
+  outline-offset: 1px;
+}
+
+/* ---- The cards: twelve columns across the window at its own size, fewer as it is made narrower */
+
+.dash-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 10px;
+  align-items: stretch;
+}
+
+.dash-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 12px 15px 12px;
+  border-radius: 14px;
+  background: var(--dash-card);
+  box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(0, 0, 0, 0.04);
+  grid-column: span 2;
+}
+
+.os[data-theme='dark'] .dash-card {
+  box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.06);
+}
+
+.dash-visits {
+  grid-column: span 5;
+}
+
+.dash-apps {
+  grid-column: span 4;
+}
+
+.dash-accounts {
+  grid-column: span 3;
+}
+
+.dash-store {
+  grid-column: span 8;
+}
+
+.dash-latest {
+  grid-column: span 4;
+  grid-row: span 2;
+}
+
+.dash-card h2 {
+  margin: 0;
+  color: var(--dash-ink-2);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.dash-card h3 {
+  margin: 12px 0 6px;
+  color: var(--dash-ink-2);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+/* The one large figure of the window, and the figure at the head of every other card. (In the figures the
+   typeface comes with, not ones of a single width: a number set large in those looks loose) */
+.dash-hero {
+  margin: 2px 0 0;
+  font-size: 48px;
+  font-weight: 600;
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+}
+
+.dash-stat {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 5px;
+  margin: 2px 0 0;
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+}
+
+.dash-stat small {
+  margin-right: 12px;
+  color: var(--dash-ink-2);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.dash-sub,
+.dash-more,
+.dash-empty {
+  margin: 2px 0 0;
+  color: var(--dash-ink-2);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.dash-sub b {
+  color: var(--dash-ink);
+  font-weight: 600;
+}
+
+/* What will be here, where there is nothing yet */
+.dash-empty {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--dash-rule);
+}
+
+.dash-more {
+  margin-top: auto;
+  padding-top: 8px;
+}
+
+/* Two figures side by side: begun and sent, posted and waiting */
+.dash-pair {
+  display: flex;
+  gap: 14px;
+  margin: 2px 0 4px;
+}
+
+.dash-pair span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.dash-pair b {
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+}
+
+.dash-pair small {
+  color: var(--dash-ink-2);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+/* ---- The charts */
+
+.dash-plot {
+  margin-top: 8px;
+  border-radius: 6px;
+  line-height: 0;
+}
+
+.dash-plot--spark {
+  margin-top: 6px;
+}
+
+.dash-plot svg {
+  display: block;
+  overflow: visible;
+}
+
+.dash-grid-line {
+  stroke: var(--dash-rule);
+  stroke-width: 1;
+}
+
+.dash-base-line {
+  stroke: var(--dash-base);
+  stroke-width: 1;
+}
+
+.dash-tick {
+  fill: var(--dash-ink-2);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.dash-s1 {
+  fill: var(--dash-1);
+  background: var(--dash-1);
+}
+
+.dash-s2 {
+  fill: var(--dash-2);
+  background: var(--dash-2);
+}
+
+.dash-r1 {
+  fill: var(--dash-r1);
+  background: var(--dash-r1);
+}
+
+.dash-r2 {
+  fill: var(--dash-r2);
+  background: var(--dash-r2);
+}
+
+.dash-r3 {
+  fill: var(--dash-r3);
+  background: var(--dash-r3);
+}
+
+/* The column being read stands out by the others standing back */
+.dash-col[data-off] path,
+.dash-col[data-off] rect[data-bar] {
+  opacity: 0.4;
+}
+
+.dash-line {
+  fill: none;
+  stroke: var(--dash-1);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.dash-area {
+  fill: var(--dash-1);
+  opacity: 0.1;
+}
+
+.dash-cross {
+  stroke: var(--dash-base);
+  stroke-width: 1;
+}
+
+/* (a ring of the card's own colour round the dot, so that it reads where it sits on the line) */
+.dash-dot {
+  fill: var(--dash-1);
+  stroke: var(--dash-card);
+  stroke-width: 2;
+}
+
+.dash-legend {
+  display: flex;
+  gap: 14px;
+  margin: 8px 0 0;
+  padding: 0;
+  color: var(--dash-ink-2);
+  font-size: 11.5px;
+  list-style: none;
+}
+
+.dash-legend li {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.dash-legend i,
+.dash-table th i {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+
+/* A list of things and how many of each: its name, its bar, its figure */
+.dash-ranked {
+  display: grid;
+  grid-template-columns: minmax(64px, max-content) minmax(40px, 1fr) max-content;
+  gap: 7px 10px;
+  align-items: center;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dash-ranked li {
+  display: contents;
+}
+
+.dash-ranked__name {
+  overflow: hidden;
+  font-size: 12.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dash-ranked b {
+  font-size: 12.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.dash-bar {
+  display: block;
+  min-width: 0;
+}
+
+/* (one blue for a list of counts; in the store's table, the step's own) */
+.dash-bar svg rect {
+  fill: var(--dash-1);
+}
+
+.dash-bar svg.dash-r1 rect {
+  fill: var(--dash-r1);
+}
+
+.dash-bar svg.dash-r2 rect {
+  fill: var(--dash-r2);
+}
+
+.dash-bar svg.dash-r3 rect {
+  fill: var(--dash-r3);
+}
+
+.dash-meter {
+  display: block;
+  margin: 4px 0 2px;
+}
+
+.dash-meter__track {
+  fill: var(--dash-track);
+}
+
+/* ---- The store: a line to each kind of thing, and a column to each step from looking to ordering */
+
+.dash-table {
+  width: 100%;
+  margin-top: 10px;
+  border-collapse: collapse;
+  font-size: 12.5px;
+  table-layout: fixed;
+}
+
+.dash-table th,
+.dash-table td {
+  padding: 6px 12px 6px 0;
+  border-top: 1px solid var(--dash-rule);
+  font-weight: 400;
+  text-align: left;
+  vertical-align: middle;
+}
+
+.dash-table thead th,
+.dash-table thead td {
+  padding-top: 0;
+  padding-bottom: 5px;
+  border-top: 0;
+  color: var(--dash-ink-2);
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.dash-table thead th i {
+  display: inline-block;
+  margin-right: 5px;
+}
+
+.dash-table tr > :first-child {
+  width: 62px;
+}
+
+.dash-table tbody th,
+.dash-table tfoot th {
+  font-weight: 600;
+}
+
+/* (a step's figure, and its bar beside it) */
+.dash-cell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.dash-cell b {
+  flex: none;
+  min-width: 22px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.dash-cell .dash-bar {
+  flex: 1;
+}
+
+.dash-table .dash-money {
+  width: 84px;
+  padding-right: 0;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* ---- The latest: what was done, and under it when, at what level and on which layout */
+
+.dash-events {
+  display: flex;
+  flex-direction: column;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dash-events li {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 6px 0;
+  border-top: 1px solid var(--dash-rule);
+  font-size: 12.5px;
+  line-height: 1.3;
+}
+
+.dash-events li:first-child {
+  border-top: 0;
+}
+
+.dash-events small {
+  color: var(--dash-ink-2);
+  font-size: 11.5px;
+}
+
+/* ---- A window made narrower: the cards take more of its width each, and it scrolls */
+
+@container win (max-width: 940px) {
+  .dash-card {
+    grid-column: span 3;
+  }
+
+  .dash-visits,
+  .dash-store,
+  .dash-latest {
+    grid-column: span 12;
+  }
+
+  .dash-apps,
+  .dash-accounts {
+    grid-column: span 6;
+  }
+
+  .dash-latest {
+    grid-row: auto;
+  }
+}
+
+@container win (max-width: 640px) {
+  .dash-card {
+    grid-column: span 6;
+  }
+
+  .dash-visits,
+  .dash-store,
+  .dash-latest,
+  .dash-apps,
+  .dash-accounts {
+    grid-column: span 12;
+  }
+
+  .dash-head {
+    flex-wrap: wrap;
+  }
+
+  .dash-table .dash-money {
+    width: 62px;
+  }
+}

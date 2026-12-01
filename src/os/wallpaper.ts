@@ -2,6 +2,7 @@ import { companyOf, wallpaperOf } from '../data/company-wallpapers'
 import { WALLPAPERS } from '../data/wallpapers'
 import { account } from './account'
 import { createStore } from './store'
+import { track } from './track'
 import { wm } from './wm'
 
 // The desktop's wallpaper: which of the wallpapers (src/data/wallpapers.ts) the desk is showing. Each visit
@@ -88,11 +89,18 @@ wallpaper.subscribe(() => {
 /** What is on the desk from here on was put there by hand: if a company's wallpaper was there as given, it is given no longer (and logging out leaves the desk as it is). */
 const byHand = (given: Given | undefined): Given | undefined => given && { company: given.company, on: false }
 
+/** A wallpaper put on the desk by hand is counted (os/track.ts), where it changed what the desk wears. */
+function put(change: (s: Showing) => Showing) {
+  const was = wallpaper.get()
+  wallpaper.set(change)
+  if (wallpaper.get() !== was) track('wallpaper_set')
+}
+
 /** Puts one wallpaper on the desk, to stay: the desk stops changing it each visit. */
-export const setWallpaper = (at: number) => wallpaper.set((s) => (at < 0 || at >= WALLPAPERS.length || (s.at === at && !s.auto && !s.picked) ? s : { at, auto: false, picked: null, given: byHand(s.given) }))
+export const setWallpaper = (at: number) => put((s) => (at < 0 || at >= WALLPAPERS.length || (s.at === at && !s.auto && !s.picked) ? s : { at, auto: false, picked: null, given: byHand(s.given) }))
 
 /** Puts a picture from one of the sections on the desk, to stay. */
-export const pickWallpaper = (picture: Picked) => wallpaper.set((s) => (sound(picture) === null || s.picked?.id === picture.id ? s : { at: s.at, auto: false, picked: { id: picture.id, src: picture.src }, given: byHand(s.given) }))
+export const pickWallpaper = (picture: Picked) => put((s) => (sound(picture) === null || s.picked?.id === picture.id ? s : { at: s.at, auto: false, picked: { id: picture.id, src: picture.src }, given: byHand(s.given) }))
 
 /** Whether the desk shows the next wallpaper each visit. (Those are the colorways: told to, the desk goes back to them.) */
 export const setWallpaperAuto = (auto: boolean) => wallpaper.set((s) => (s.auto === auto ? s : { ...s, auto, picked: auto ? null : s.picked, given: byHand(s.given) }))

@@ -7,6 +7,7 @@ import { useThen } from '../os/era'
 import { AppIcon } from '../os/icons'
 import { launchApp } from '../os/launch'
 import { useStore } from '../os/store'
+import { track } from '../os/track'
 import { closeApp } from '../os/wm'
 import { CAN_POST, mailtoShrug, postToShrug } from '../phone/apps/outbox'
 import '../styles/desk/investors.css'
@@ -132,7 +133,13 @@ function Flow({ survey, who }: { survey: Survey; who: Member }) {
   const done = step >= total
   const last = step === total - 1 && !!path
   const ready = !q || answered(q, answers, typed)
-  const go = (to: number) => (setDir(to > step ? 1 : -1), setStep(to), setState('asking'))
+  const go = (to: number) => {
+    // (counted, os/track.ts: the questions begun, which is its first page left for the first of them)
+    if (step < 0 && to === 0) track('survey_begun')
+    setDir(to > step ? 1 : -1)
+    setStep(to)
+    setState('asking')
+  }
   const page = useRef<HTMLDivElement>(null)
 
   // Each page, as it comes in, has the keyboard: its fields if it has any, or else its heading is what is read
@@ -159,6 +166,8 @@ function Flow({ survey, who }: { survey: Survey; who: Member }) {
     // (who to answer is who is logged in; what their account is goes with it, so that Shrug can tell an LP's answers from anyone's)
     void postToShrug({ via: 'accredited', kind: path.id, from: (typed.name || who.name).trim(), email: (typed.email || who.email).trim(), account: levelOf(who), subject, text }).then((went) => {
       if (went === 'failed') return setState('failed')
+      // (counted: the answers sent. In the demo, which sends nothing, that they were pressed to be)
+      track('survey_sent')
       setHow(went)
       go(total)
     })

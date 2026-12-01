@@ -10,7 +10,7 @@ import { account, askLogIn } from '../../os/account'
 import { isOn } from '../../os/address'
 import { prefersReducedMotion } from '../../os/dom'
 import { launchApp } from '../../os/launch'
-import { loadShop, useShelf, wantShop } from '../../os/shop'
+import { loadShop, looked, useShelf, wantShop } from '../../os/shop'
 import { useStore } from '../../os/store'
 import { addToBar, onBar, pick, picked } from '../../os/workspace'
 import { LOGIN, LogInSheet } from '../LogIn'
@@ -200,6 +200,11 @@ function Studio({ top }: { top: boolean }) {
   }, [chosen.id])
 
   const product = shelf?.products.find((p) => p.id === chosen.paint.product) ?? null
+  // (counted, os/shop.ts: the studio is the chair's own page on a phone, in the color it is showing)
+  const showing = product?.id
+  useEffect(() => {
+    if (showing) looked(showing, 'chairs')
+  }, [showing])
   const priced = !!(product && !product.priceHidden && product.points)
   const shots = product ? galleryOf(product) : []
   const photo = shot !== null ? (shots[shot] ?? null) : null

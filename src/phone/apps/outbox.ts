@@ -1,5 +1,6 @@
 import { DEMO, SITE } from '../../data/site'
 import { createStore } from '../../os/store'
+import { track } from '../../os/track'
 
 // A message to Shrug, written on the phone: the one conversation in Messages
 // that goes somewhere. The compose button starts it, and it can carry files (a
@@ -204,6 +205,8 @@ export function sendToShrug(about: Pick<Sent, 'subject' | 'details'> = {}) {
   const files = picked.map((p) => p.file)
   held.set(id, files)
   outbox.set((s) => ({ ...s, draft: '', picked: [], refused: null, sent: [...s.sent, { id, ...about, text, files: picked.map((p) => ({ name: p.file.name, size: p.file.size, url: p.url })), state: 'sending', part: 0, why: null, at: Date.now() }] }))
+  // (counted, os/track.ts: a message sent to Shrug in the conversation. Not a word of it)
+  track('message_sent', { via: 'messages' })
   deliver(id, text, files, about)
 }
 

@@ -34,6 +34,7 @@ export type AppId =
   | 'bench'
   | 'write'
   | 'halloffame'
+  | 'dashboard'
 
 export interface Size {
   w: number
@@ -418,6 +419,23 @@ export const APPS: Record<AppId, AppSpec> = {
     lightsY: 26,
     dock: null,
   },
+  // Dashboard (Dom, 1 Dec: "Can we build a basic dashboard for tracking all the important product bits?"): what
+  // people do on the site, counted, on one screen (src/apps/Dashboard.tsx, os/track.ts). It is Shrug's own: it
+  // opens for someone on Shrug's team and for nobody else (os/wm.ts, TEAM_ONLY), so it has no icon on the desk
+  // and none kept in the Dock. The team opens it from their account's sheet in the menu bar, and like Preview it
+  // is in the Dock, after the rule, while it is open. Today's alone, and the desktop's alone
+  dashboard: {
+    id: 'dashboard',
+    name: 'Dashboard',
+    blurb: 'What people do here, counted',
+    size: fit({ w: 0.76, h: 0.94 }, { w: 860, h: 600 }, { w: 1080, h: 730 }),
+    min: { w: 560, h: 420 },
+    nudge: { x: 0, y: -4 },
+    resizable: true,
+    lightsY: 19,
+    dock: null,
+    guest: 5,
+  },
   // Trash: the last thing in the Dock of 2002, and in no other (src/apps/Trash.tsx): an empty folder
   trash: {
     id: 'trash',
@@ -437,7 +455,7 @@ export const APP_IDS = Object.keys(APPS) as AppId[]
 export const DOCK_APPS = APP_IDS.filter((id) => APPS[id].dock !== null).sort((a, b) => APPS[a].dock! - APPS[b].dock!)
 
 /** The windows that are the desktop's alone, with nothing of theirs on a phone: an address that names one names nothing there. */
-export const DESK_ONLY: AppId[] = ['mail', 'quicktime', 'photobooth', 'spotify', 'youtube', 'weather', 'investors', 'portal', 'arcade', 'trash', 'modretro', 'bench', 'write', 'halloffame']
+export const DESK_ONLY: AppId[] = ['mail', 'quicktime', 'photobooth', 'spotify', 'youtube', 'weather', 'investors', 'portal', 'arcade', 'trash', 'modretro', 'bench', 'write', 'halloffame', 'dashboard']
 
 /** The apps that are in the Dock only while they have something open, after its rule. */
 export const GUEST_APPS = APP_IDS.filter((id) => APPS[id].guest !== undefined).sort((a, b) => APPS[a].guest! - APPS[b].guest!)

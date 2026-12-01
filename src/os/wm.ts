@@ -1,8 +1,9 @@
-import { account, askLogIn, logIn, type Why } from './account'
+import { account, askLogIn, isTeam, logIn, type Why } from './account'
 import { isOn } from './address'
 import { APPS, APP_IDS, type AppId, type Size } from './apps'
 import { focusFirst, focusLost } from './focus'
 import { createStore } from './store'
+import { layoutBy, track } from './track'
 
 // The window manager: which windows are open, where they are, which is in
 // front. Everything a window can do (open from the Dock, close, minimize into
@@ -109,6 +110,8 @@ export const wm = createStore<WM>({
   compact: isCompact(initialViewport),
   preview: null,
 })
+// (what is counted of what people do says which layout it was done on: os/track.ts)
+layoutBy(() => (wm.get().compact ? 'phone' : 'desktop'))
 
 // ---- Geometry ----
 
@@ -543,8 +546,28 @@ let awaited: { id: AppId; origin: Point | null } | null = null
 /** It is known that nobody is logged in. (As a page loads it is not known yet who is.) */
 const nobody = () => account.get().status !== 'member' && account.get().status !== 'checking'
 
-/** Whether a window stays shut for now: it needs an account, and nobody is logged in. Log In is then let down for it. */
+// ---- A window that is Shrug's own (the Dashboard: Dom, 1 Dec). It opens for someone on Shrug's team
+// (os/account.ts, isTeam) and for nobody else, however it is asked for: the way to it is shown only to the team
+// (their account's sheet), and an address that names it (`?open=dashboard`) is told, politely, whose it is: a
+// note in the corner of the screen, where a notification lands (Surface.tsx). It is not left open for anyone
+// else either: when the team logs out, it is put away.
+
+/** The windows that are the team's alone. */
+export const TEAM_ONLY: AppId[] = ['dashboard']
+/** One of them was asked for by someone it is not for: which, and when. The desk says so once. */
+export const turnedAway = createStore<{ id: AppId; at: number } | null>(null)
+
+/** Whether a window stays shut for now: it is the team's and whoever asks is not of it; or it needs an
+ * account, and nobody is logged in (Log In is then let down for it). */
 function shut(id: AppId, origin: Point | null): boolean {
+  if (TEAM_ONLY.includes(id)) {
+    const who = account.get()
+    if (isTeam(who)) return false
+    // (while it is not yet known who is here it waits, and is opened or turned away once it is, below)
+    if (who.status === 'checking') awaited = { id, origin }
+    else turnedAway.set({ id, at: Date.now() })
+    return true
+  }
   const why = NEEDS_ACCOUNT[id]
   if (!why || account.get().status === 'member') return false
   awaited = { id, origin }
@@ -566,6 +589,8 @@ if (typeof window !== 'undefined') {
   account.subscribe(() => {
     const who = account.get().status
     if (who === 'checking') return
+    // What is the team's alone is put away once whoever is here is not of it (they logged out, or it was kept open from another visit)
+    for (const id of TEAM_ONLY) if (wm.get().wins[id].open && !isTeam(account.get())) closeApp(id)
     // Somebody is: a window asked for before that was known (by the address the page came by) opens
     if (who === 'member') {
       if (!logIn.get().open) admit()
@@ -574,6 +599,8 @@ if (typeof window !== 'undefined') {
     // Nobody is: a window that needs an account is put away
     for (const id of Object.keys(NEEDS_ACCOUNT) as AppId[]) if (wm.get().wins[id].open) closeApp(id)
     if (!awaited || logIn.get().open) return
+    // (one of the team's, asked for before it was known that nobody is logged in: it is turned away now)
+    if (TEAM_ONLY.includes(awaited.id)) return admit()
     // (and one asked for before that was known is asked for now; with no answer from the server, nothing is)
     if (who === 'anon') askLogIn(NEEDS_ACCOUNT[awaited.id]!)
     else awaited = null
@@ -601,6 +628,9 @@ export function openApp(id: AppId, origin: Point | null = null) {
   clearTimeout(timers.get(`close:${id}`))
   const fresh = !win.mounted
   const restoring = win.open && win.minimized
+  // (counted, os/track.ts: a window opened, which one brought back out of the Dock is not. Nor is the team's
+  // own window: looking at the count is not something to count)
+  if (!restoring && !TEAM_ONLY.includes(id)) track('app_opened', { app: id })
   wm.set({
     ...s,
     order: raise(s.order, id),
@@ -755,8 +785,9 @@ export function restoreWins(kept: unknown): boolean {
   for (const id of APP_IDS) {
     const win = (from.wins as Partial<Record<AppId, Partial<KeptWin>>>)[id]
     if (!win || !isRect(win.rect) || !isSize(win.fits)) continue
-    // (a window that needs an account does not come back for nobody)
+    // (a window that needs an account does not come back for nobody, nor one of the team's for anyone else)
     if (NEEDS_ACCOUNT[id] && nobody()) continue
+    if (TEAM_ONLY.includes(id) && !isTeam(account.get()) && account.get().status !== 'checking') continue
     const tile = win.tile === 'fill' || win.tile === 'left' || win.tile === 'right' ? win.tile : null
     back[id] = { ...blank(id), mounted: true, open: true, minimized: win.minimized === true, rect: win.rect, fits: win.fits, tile }
   }

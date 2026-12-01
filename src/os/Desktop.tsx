@@ -16,6 +16,7 @@ import { Arriving, Stalled, unfetched } from './Stalled'
 import { useStore } from './store'
 import { era } from './era'
 import { theme } from './theme'
+import { track } from './track'
 import { WALLPAPERS } from '../data/wallpapers'
 import { DeskWallpaper } from './DeskWallpaper'
 import { wallpaper } from './wallpaper'
@@ -88,6 +89,15 @@ const landed = () => boot()?.done()
  * (tools/page.ts), so the site can be running before it is dressed: nothing is measured or shown until it is. */
 const styled = () => new Promise<void>((resolve) => (boot() ? boot()!.styled(resolve) : resolve()))
 
+/** A visit begun is counted, once (os/track.ts): on which layout, and in which year's dress. A reload, or a
+ * way back to the page, is the visit that was already under way. (A phone has no era: it is today's.) */
+let counted = false
+function countVisit() {
+  if (counted || returning()) return
+  counted = true
+  track('visit', { era: wm.get().compact ? 'now' : era.get().is })
+}
+
 export function Desktop() {
   const saving = useStore(saver, (s) => s.on)
   const compact = useStore(wm, (s) => s.compact)
@@ -121,6 +131,7 @@ export function Desktop() {
     const { apps: extra, at } = LINKED
     const named = extra[extra.length - 1]
     const quiet = isOn('still')
+    countVisit()
     // A phone picks up where a reload left it; a new visit starts on its Lock Screen. A link that names
     // an app arrives in it (the last one named) with the phone already unlocked: no Lock Screen first,
     // and for the chat, the conversation itself

@@ -1,6 +1,7 @@
 import type { AppId } from '../os/apps'
 import { focusFirst, holdFocus } from '../os/focus'
 import { createStore } from '../os/store'
+import { track } from '../os/track'
 import { FAQS_FOLDER } from './apps/routes'
 import { addressable, addressOf, spotOfPlace } from '../os/place'
 import { ZOOM } from './Zoom'
@@ -21,7 +22,7 @@ import { ZOOM } from './Zoom'
  * the desktop's alone. The three stores, My VIP, the one-pager (Preview there: the app is the document
  * here) and Updates are apps here as they are windows there (Dom, 27 Nov: the stores and the one-pager were
  * links that opened in a tab of their own). */
-export type PhoneApp = Exclude<AppId, 'about' | 'wallpapers' | 'mail' | 'quicktime' | 'photobooth' | 'spotify' | 'youtube' | 'weather' | 'investors' | 'portal' | 'arcade' | 'trash' | 'modretro' | 'bench' | 'write' | 'halloffame'>
+export type PhoneApp = Exclude<AppId, 'about' | 'wallpapers' | 'mail' | 'quicktime' | 'photobooth' | 'spotify' | 'youtube' | 'weather' | 'investors' | 'portal' | 'arcade' | 'trash' | 'modretro' | 'bench' | 'write' | 'halloffame' | 'dashboard'>
 
 export const PHONE_APPS: PhoneApp[] = ['messages', 'finder', 'notes', 'terminal', 'workspace', 'store', 'books', 'myvip', 'preview', 'updates']
 
@@ -264,6 +265,8 @@ function go(place: Place, origin: string | null = null) {
   if (expected !== null) return
   const now = sys.get()
   if (same(placeOf(now), place)) return
+  // (counted, os/track.ts: an app brought to the front by the visitor. One the browser's own Back comes to, or a reload, is not)
+  if (place.app && place.app !== now.app) track('app_opened', { app: place.app })
   moved(place.app !== now.app)
   const entry = here()
   if (entry.shrug.over) write(place, entry.n, false)
