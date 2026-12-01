@@ -265,7 +265,8 @@ function Row({ doc }: { doc: Doc }) {
       // nothing does anything yet, how it stands)
       value={doc.state === 'open' ? undefined : doc.state === 'requested' ? 'Requested' : doc.state === 'request' || doc.state === 'locked' ? undefined : doc.state === 'closed' ? 'LPs only' : 'Coming soon'}
       trailing={doc.state === 'request' || doc.state === 'locked' ? <span className="upp-act">{doc.state === 'locked' ? 'Unlock' : busy ? 'Requesting…' : 'Request'}</span> : undefined}
-      label={doc.state === 'open' ? `Open ${doc.name}` : doc.state === 'request' ? `Request ${doc.name}` : doc.state === 'locked' ? `Unlock ${doc.name} in My VIP` : undefined}
+      // (it is called what it says: its name, who it is for, and at its right what pressing it does. A name of
+      // its own that left any of that out would be heard as something other than what is seen)
       className="upp-row"
     />
   )
