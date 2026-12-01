@@ -13,6 +13,8 @@
 //   node account.cjs http://127.0.0.1:4273/
 const A = require('./lib.cjs')
 const BASE = process.argv[2] || A.BASE
+/** Shrug's faces, by name, as the rules shared by the demo and the server keep them: the set a new account's picture is chosen from. */
+const FACE_IDS = [...require('fs').readFileSync(require('path').join(__dirname, '../../store/shared/faces.ts'), 'utf8').matchAll(/id: '(face-[a-z0-9-]+)'/g)].map((m) => m[1])
 
 let failed = 0
 const check = (name, ok, detail = '') => {
@@ -156,22 +158,28 @@ const check = (name, ok, detail = '') => {
   const wrong = await p.evaluate(() => ({ said: document.querySelector('.account__said')?.textContent ?? '', bad: document.querySelector('.account__code').hasAttribute('data-bad'), links: [...document.querySelectorAll('.account__link')].map((l) => l.textContent.trim()).join('|') }))
   check('a wrong code says so and how many tries are left, stays in its boxes, and a new one can be sent', wrong.said === 'That code isn’t right. Four tries left.' && wrong.bad && (await boxes(p)) === '000000' && wrong.links === 'Send a new code' && (await bar(p)) === 'Log In', JSON.stringify(wrong))
 
-  // ---- the right code, and then a name and a picture
+  // ---- the right code, and then a name, and nothing after it (Dom, 1 Dec: "Remove emojis from sign up flow.
+  // Just have them enter a name and randomly choose an emoji")
   await p.keyboard.type('246810')
   await p.waitForTimeout(1500)
-  const mine = await p.evaluate(() => ({ head: document.querySelector('.account__head').textContent, name: document.querySelector('.account input[type=text]').value, done: document.querySelector('.account__go').disabled, faces: document.querySelectorAll('.account__faces [role=radio]').length, picked: document.querySelectorAll('.account__faces [aria-checked=true]').length, upload: document.querySelector('.account__faces [data-upload]')?.getAttribute('aria-label') }))
-  check('the right code, typed over the wrong one: then it asks their name, with a face offered and a photo of their own to upload', mine.head === 'What’s your name?' && mine.name === '' && mine.done && mine.faces === 12 && mine.picked === 1 && mine.upload === 'Upload a photo', JSON.stringify(mine))
+  const mine = await p.evaluate(() => ({ head: document.querySelector('.account__head').textContent, name: document.querySelector('.account input[type=text]').value, done: document.querySelector('.account__go').disabled, go: document.querySelector('.account__go').textContent, faces: document.querySelectorAll('.account__faces, .account [role=radio], .account .face').length, says: document.querySelector('.account').innerText }))
+  check('the right code, typed over the wrong one: then it asks their name and nothing else: no faces, no photo to upload, and not a word of choosing a picture', mine.head === 'What’s your name?' && mine.name === '' && mine.done && mine.go === 'Done' && mine.faces === 0 && !/picture|emoji|photo|choose/i.test(mine.says), JSON.stringify(mine))
   // (the card is printed with this name, so the first time it is asked it is not skipped)
   await p.keyboard.press('Escape'); await p.waitForTimeout(250)
   await p.mouse.click(700, 600); await p.waitForTimeout(250)
   check('the first time, the name is not skipped: Escape, and a click on the desk, leave it there', (await p.locator('.account').count()) === 1 && (await head(p)) === 'What’s your name?')
   await p.locator('.account input[type=text]').click()
   await p.keyboard.type('Riley Chen')
-  await p.locator('.account__faces [role=radio]').nth(2).click()
   await p.locator('.account__go').click()
   await p.waitForTimeout(1100)
-  const inBar = { text: await bar(p), ...(await p.evaluate(() => ({ face: !!document.querySelector('.menubar__login .face--emoji[aria-hidden]'), sheet: document.querySelectorAll('.account').length }))) }
-  check('Done: the bar has their picture and first name, and the sheet is away', inBar.text === 'Riley' && inBar.face && inBar.sheet === 0, JSON.stringify(inBar))
+  const inBar = { text: await bar(p), ...(await p.evaluate(() => ({ face: !!document.querySelector('.menubar__login .face--emoji[aria-hidden]'), sheet: document.querySelectorAll('.account').length, picture: Object.values(JSON.parse(localStorage.getItem('shrug:account-demo.v2')).rows).find((r) => r.name === 'Riley Chen')?.picture ?? null }))) }
+  check('Done: the account is made with one of Shrug’s faces, chosen for them; the bar has it and their first name, and the sheet is away', inBar.text === 'Riley' && inBar.face && inBar.sheet === 0 && FACE_IDS.includes(inBar.picture?.face), JSON.stringify(inBar))
+  // (the faces are still theirs to change, afterwards: "Edit Name and Picture…" is the same sheet with them in it)
+  await p.locator('.menubar__login').click(); await p.waitForTimeout(500)
+  await p.locator('.account__row', { hasText: 'Edit Name and Picture' }).click(); await p.waitForTimeout(500)
+  const editor = await p.evaluate(() => ({ head: document.querySelector('.account__head')?.textContent, name: document.querySelector('.account input[type=text]')?.value, faces: document.querySelectorAll('.account__faces [role=radio]').length, picked: document.querySelector('.account__faces [aria-checked=true]')?.getAttribute('aria-label'), upload: document.querySelector('.account__faces [data-upload]')?.getAttribute('aria-label') }))
+  check('and Edit Name and Picture… has their name, the faces with the one they were given picked, and a photo of their own to upload', editor.head === 'Name and picture' && editor.name === 'Riley Chen' && editor.faces === FACE_IDS.length + 1 && !!editor.picked && editor.upload === 'Upload a photo', JSON.stringify(editor))
+  await p.keyboard.press('Escape'); await p.waitForTimeout(500)
 
   // ---- logged in and not an LP: the folder still has its lock, and what is locked in it is still locked
   folder = await locked(p)

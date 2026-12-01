@@ -1,5 +1,6 @@
 import { PUBLIC, STARTING_POINTS, endOf, listedByDomain, phoneOf, updateOf, type Needs, type Picture, type Product, type Update, type Via } from '../../store/shared/rules'
 import { SAMPLE_DOMAINS, samplePdf } from '../../store/shared/sample'
+import { anyFace } from '../../store/shared/faces'
 import { accountAt } from '../../store/shared/dashboard'
 import type { Level } from '../../store/shared/events'
 import { createStore } from './store'
@@ -18,7 +19,8 @@ import { levelIs, track } from './track'
 // texted six digits, and it is those that make the account (or give the account that was waiting its number)
 // and log them in (Dom, 1 Dec: "I was still considered logged in even though my phone number was registered
 // with another account"). A number belongs to one account: one that another account has is refused, and
-// nobody is logged in. The first time, a display name and a picture are asked for.
+// nobody is logged in. The first time, a display name is asked for, and the account is given one of Shrug's
+// faces for its picture, by chance (Dom, 1 Dec: nobody chooses one as they sign up).
 //
 // Until that server is live the desktop is built as a demo (anything but VITE_ACCOUNT=live): a stand-in
 // here in the browser answers instead, by the same rules. It sends nothing. Any six digits are right and
@@ -625,7 +627,9 @@ export async function provePhone(phone: string, code: string): Promise<{ ok: tru
   return { ok: true }
 }
 
-/** A display name, and a picture: one of Shrug's faces by its name, or a photo as a data: address. */
+/** A display name, and a picture: one of Shrug's faces by its name, or a photo as a data: address. A name
+ * given with no picture, for an account that has none, brings one of the faces by chance (Dom, 1 Dec: nobody
+ * chooses one as they sign up). The server does that itself (store/api/profile.ts), from the same set. */
 export async function saveProfile(asked: { name?: string; face?: string; photo?: string }): Promise<{ ok: true } | Failed> {
   if (LIVE) {
     const answer = await call<{ ok?: true }>('POST', '/api/profile', asked)
@@ -642,6 +646,7 @@ export async function saveProfile(asked: { name?: string; face?: string; photo?:
     }
     if (asked.face) row.picture = { face: asked.face }
     else if (asked.photo) row.picture = { url: asked.photo }
+    else if (asked.name !== undefined && !row.picture) row.picture = { face: anyFace() }
     keep()
   }
   await refreshAccount()

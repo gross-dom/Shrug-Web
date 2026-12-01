@@ -14,6 +14,8 @@ const INK = require('./ink.cjs')
 // (for the store's own lines, read from where it keeps them: `kept`)
 const A = require('./lib.cjs')
 const base = process.argv[2] || 'http://127.0.0.1:5173/'
+/** Shrug's faces, by name, as the rules shared by the demo and the server keep them: the set a new account's picture is chosen from. */
+const FACE_IDS = [...require('fs').readFileSync(path.join(__dirname, '../../store/shared/faces.ts'), 'utf8').matchAll(/id: '(face-[a-z0-9-]+)'/g)].map((m) => m[1])
 ;(async () => {
   // (the chair is drawn in 3D where the browser can: a software one will do)
   const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
@@ -46,8 +48,8 @@ const base = process.argv[2] || 'http://127.0.0.1:5173/'
   }, top('books'))
   /** Logs in through the phone's tray, which is up, typing as a person would: into whatever has the keyboard.
    * An address, six digits wherever they are asked for (from an inbox, which every address is proved by before a
-   * number is asked: Dom, 1 Dec; and by text), a number where one is asked for, a name and a picture the first
-   * time. Gives back what each step was headed, and whether one field kept the keyboard through every step that
+   * number is asked: Dom, 1 Dec; and by text), a number where one is asked for, and a name the first time (and
+   * no picture: Dom, 1 Dec, "Remove emojis from sign up flow"). Gives back what each step was headed, and whether one field kept the keyboard through every step that
    * is typed. */
   const logIn = async (email, name, phone = '4155550134') => {
     const head = () => page.locator('.ios-tray .lt-head').innerText().catch(() => '')
@@ -56,19 +58,21 @@ const base = process.argv[2] || 'http://127.0.0.1:5173/'
     await page.evaluate(() => delete window.__field)
     const steps = [await head()]
     let kept = await typing()
+    // (at the name: how many faces were in the tray, and what its button said)
+    let faces = null
+    let go = null
     await page.keyboard.type(email); await page.locator('.ios-tray .lt-go').tap()
     let at = await next(steps[0])
     for (let i = 0; i < 8 && at; i++) {
       steps.push(at)
-      if (at === 'Pick a picture') { await page.locator('.ios-tray .lt-go').tap(); at = await next(at); continue }
       kept = kept && (await typing())
       if (/^(Enter the code|Check your inbox)$/.test(at)) await page.keyboard.type('246810')
-      else if (/name/i.test(at)) { await page.locator('.ios-tray .lt-field input').fill(name); await page.locator('.ios-tray .lt-go').tap() }
+      else if (/name/i.test(at)) { faces = await page.locator('.ios-tray .lt-faces, .ios-tray [role=radio]').count(); go = (await page.locator('.ios-tray .lt-go').innerText()).trim(); await page.locator('.ios-tray .lt-field input').fill(name); await page.locator('.ios-tray .lt-go').tap() }
       else { await page.keyboard.type(phone); await page.locator('.ios-tray .lt-go').tap() }
       at = await next(at)
     }
     await sleep(700)
-    return Object.assign(steps.slice(1), { kept, first: steps[0] })
+    return Object.assign(steps.slice(1), { kept, first: steps[0], faces, go })
   }
 
   await page.goto(base + '?reset&still'); await sleep(1500)
@@ -133,7 +137,10 @@ const base = process.argv[2] || 'http://127.0.0.1:5173/'
   const steps = await logIn('pat.phone@example.com', 'Pat Phone')
   s = await st()
   const priced = await page.evaluate((sel) => ({ buy: document.querySelector(`${sel} .wsp-buy`)?.textContent.replace(/\s+/g, ' ').trim(), sheet: document.querySelectorAll('.ios-sheet:not([data-closing])').length }), top('workspace'))
-  say(steps.join(' > ') === 'Check your inbox > Email confirmed > Enter the code > What’s your name? > Pick a picture' && priced.sheet === 0 && tabs() === before && s?.sheet === null, 'an address nobody has is asked for the six digits its inbox was sent, then a number and its six digits, a name and then a picture, all in the tray, which then goes: nobody is sent to another page', steps.join(' > '))
+  say(steps.join(' > ') === 'Check your inbox > Email confirmed > Enter the code > What’s your name?' && priced.sheet === 0 && tabs() === before && s?.sheet === null, 'an address nobody has is asked for the six digits its inbox was sent, then a number and its six digits, and a name, all in the tray, which then goes: nobody is sent to another page', steps.join(' > '))
+  // (Dom, 1 Dec: "Remove emojis from sign up flow. Just have them enter a name and randomly choose an emoji")
+  const given = await page.evaluate(() => Object.values(JSON.parse(localStorage.getItem('shrug:account-demo.v2')).rows).find((r) => r.name === 'Pat Phone')?.picture ?? null)
+  say(steps.faces === 0 && steps.go === 'Done' && FACE_IDS.includes(given?.face), 'the name is the last thing asked, and its button says Done: no faces are shown, and the account is made with one of Shrug’s faces chosen for them', JSON.stringify({ faces: steps.faces, go: steps.go, given }))
   say(steps.kept, 'one field has the keyboard from the address to the name: it is never put away between steps, so the keyboard never drops')
   say(priced.buy === 'Order' && (await page.locator(`${top('workspace')} .wsp-info h3`).textContent()) === 'Championship Green' && (await bar('workspace')).join() === 'Colors', 'logged in, they are on the chair they were on, which has its button and no price beside it (that is on the next screen: Dom, 30 Nov); the bar has the way back to the colors and no more: no balance at its end, nothing in its place, and no Log In (Dom, 1 Dec: points are out of the product)', JSON.stringify({ buy: priced.buy, bar: await bar('workspace') }))
   // Buying is checkout's tray, up over the studio: nobody leaves the chair to buy it
@@ -351,6 +358,13 @@ const base = process.argv[2] || 'http://127.0.0.1:5173/'
   await page.locator(`${top('myvip')} .ios-bar button[aria-label="Your account"]`).tap(); await sleep(900)
   const account = await page.evaluate(() => { const el = document.querySelector('.ios-sheet.ios-tray'); return { label: el?.getAttribute('aria-label'), who: el?.querySelector('.lt-who b')?.textContent, rows: [...(el?.querySelectorAll('.lt-row') ?? [])].map((r) => r.textContent.replace(/\s+/g, ' ').trim()), out: el?.querySelector('.lt-out')?.textContent } })
   say(account.label === 'Your account' && account.who === 'Pat Phone' && account.rows.join(' | ') === 'Name and Picture' && !/points?\b|\bpts\b|\$\d/i.test(account.rows.join(' ')) && account.out === 'Log Out', 'their account is a tray too: who they are, their name and picture to change, and Log Out; it has no row for points (it was its first, "Points 0 pts · $0"), and no way to Updates', JSON.stringify(account))
+  // (the faces are still theirs to change afterwards: Name and Picture is the name, and then the faces)
+  await page.locator('.ios-tray .lt-row', { hasText: 'Name and Picture' }).tap(); await sleep(700)
+  const renaming = (await page.locator('.ios-tray .lt-head').innerText()).trim()
+  await page.locator('.ios-tray .lt-go').tap(); await sleep(900)
+  const picking = await page.evaluate(() => ({ head: document.querySelector('.ios-tray .lt-head')?.textContent, faces: document.querySelectorAll('.ios-tray .lt-faces [role=radio]').length, picked: document.querySelectorAll('.ios-tray .lt-faces [aria-checked=true]').length }))
+  say(renaming === 'Your name' && picking.head === 'Pick a picture' && picking.faces === FACE_IDS.length + 1 && picking.picked === 1, 'Name and Picture is their name and then the faces, with the one they were given picked, and a photo of their own', JSON.stringify({ renaming, ...picking }))
+  await page.locator('.ios-tray .lt-go').tap(); await sleep(900)
   await page.locator('.ios-tray .lt-out').tap(); await sleep(1500)
   const out = await page.evaluate((sel) => document.querySelector(`${sel} .vp-door`)?.textContent.replace(/\s+/g, ' ').trim().slice(0, 60), top('myvip'))
   say(/Log in to see My VIP/.test(out ?? '') && (await bar('myvip')).join() === 'Home Screen,Log In', 'logged out there, My VIP asks a visitor to log in, and so does its bar', out)
@@ -441,7 +455,7 @@ const base = process.argv[2] || 'http://127.0.0.1:5173/'
     s = await st()
     const opened = { steps: joined.join(' > '), stack: s?.stacks?.books?.join(), reading: await reading(), sheet: await ask(), sheets: await page.locator('.ios-sheet:not([data-closing])').count(), bar: (await bar('books')).filter(Boolean) }
     const theirs = opened.stack === 'r:in their words' && /^In Their Words: page 1 of \d+$/.test(opened.reading ?? '') && opened.sheet === null
-    say(opened.steps === 'Check your inbox > Email confirmed > Enter the code > What’s your name? > Pick a picture' && opened.sheets === 0 && theirs && opened.bar[0] === 'Library', 'logged in there, someone new has the book they asked for: Log In is put away and it opens in the reader, at its first page, with the way back to the Library in its bar. Nothing more is asked of them, and nothing is pressed twice', JSON.stringify(opened))
+    say(opened.steps === 'Check your inbox > Email confirmed > Enter the code > What’s your name?' && opened.sheets === 0 && theirs && opened.bar[0] === 'Library', 'logged in there, someone new has the book they asked for: Log In is put away and it opens in the reader, at its first page, with the way back to the Library in its bar. Nothing more is asked of them, and nothing is pressed twice', JSON.stringify(opened))
     await page.goBack(); await sleep(900)
     say((await page.locator(`${top('books')} .ios-large`).textContent()) === 'Library' && (await inLibrary()).join(' | ') === LIBRARY && (await bar('books')).join() === 'Home Screen', 'back in the Library its tiles say what they said, Members, with Read for their buttons; the bar has the way to the Home Screen and no balance (and no longer says Log In)', JSON.stringify({ shelf: await inLibrary(), bar: await bar('books') }))
     await book('In Their Words').tap(); await sleep(1400)
@@ -504,7 +518,7 @@ const base = process.argv[2] || 'http://127.0.0.1:5173/'
   // (a number of their own: the one above is on the other account by now, and a number is one account's)
   const lp = await logIn('lp@example.com', 'Jordan Avery', '4155550177')
   const folder = await page.evaluate((sel) => ({ sub: document.querySelector(`${sel} .ios-large-sub`)?.textContent, groups: [...document.querySelectorAll(`${sel} .ios-section__header`)].map((h) => h.textContent), rows: [...document.querySelectorAll(`${sel} .upp-row .ios-cell__title`)].map((t) => t.textContent), acts: [...document.querySelectorAll(`${sel} .upp-act`)].map((t) => t.textContent) }), top('updates'))
-  say(lp.join(' > ') === 'Check your inbox > Email confirmed > Enter the code > What’s your name? > Pick a picture' && lp.kept && (await page.locator('.ios-sheet:not([data-closing])').count()) === 0, 'an address on the list is confirmed by its inbox, asked for a number to use from then on (and the six digits texted to it), a name and a picture, in the same tray and the same field', lp.join(' > '))
+  say(lp.join(' > ') === 'Check your inbox > Email confirmed > Enter the code > What’s your name?' && lp.kept && (await page.locator('.ios-sheet:not([data-closing])').count()) === 0, 'an address on the list is confirmed by its inbox, asked for a number to use from then on (and the six digits texted to it), and a name, in the same tray and the same field', lp.join(' > '))
   say(/^LP · /.test(folder.sub ?? '') && folder.groups.join() === 'Funds' && folder.rows.join() === 'Shrug Capital Update,Update 1,Update 2,Update 3,Update 4' && folder.acts.join() === 'Request,Request', 'an LP is shown the five: the one for everyone and their own two funds’ to open, the other two funds’ to ask for', JSON.stringify(folder).slice(0, 300))
   await page.locator(`${top('updates')} .upp-row`, { hasText: 'Update 2' }).tap()
   await page.waitForSelector(`${top('updates')} .pp-page canvas[data-drawn]`, { timeout: 15000 }).catch(() => {})

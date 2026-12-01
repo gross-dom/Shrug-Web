@@ -168,8 +168,10 @@ signed in between the inbox's code and the number's.
 - **Codes.** A texted code is Twilio Verify's: made, sent, kept ten minutes and allowed five guesses there,
   with nothing of it kept here (`api/_lib/texts.ts`). An emailed code is the store's own, as before
   (`api/_lib/codes.ts`): out of guesses, no new one is sent until the old one would have run out.
-- **A name and a picture** (`api/profile.ts`) are asked for the first time someone signs in. The picture is
-  one of Shrug's faces (`shared/faces.ts`), kept as a file named for it (`face-shrug.png`), or a photo of theirs.
+- **A name** (`api/profile.ts`) is asked for the first time someone signs in, and nothing else: the account
+  is given one of Shrug's faces (`shared/faces.ts`) for its picture by chance (`anyFace`; Dom, 1 Dec: "Remove
+  emojis from sign up flow"). The picture is theirs to change afterwards: a face, kept as a file named for it
+  (`face-shrug.png`), or a photo of theirs.
 - **Where it is asked.** The desktop's Log In sheet (`src/os/Account.tsx`, in the desktop's own folder) is
   the whole of it, and the phone's tray (`src/phone/LogIn.tsx`) has the same steps. The card page's strip is
   the same way in: an email, six digits, and for a first log-in a number and its six digits.

@@ -453,7 +453,6 @@ const TABLE = {
       await p.keyboard.type(LEVELS.lp.email); await p.locator('.ios-tray .lt-go').tap()
       let at = await next(first)
       for (let i = 0; i < 8 && at; i++) {
-        if (at === 'Pick a picture') { await p.locator('.ios-tray .lt-go').tap(); at = await next(at); continue }
         if (/^(Enter the code|Check your inbox)$/.test(at)) await p.keyboard.type('246810')
         else if (/name/i.test(at)) { await p.locator('.ios-tray .lt-field input').fill('Jordan Avery'); await p.locator('.ios-tray .lt-go').tap() }
         else { await p.keyboard.type('4155550144'); await p.locator('.ios-tray .lt-go').tap() }

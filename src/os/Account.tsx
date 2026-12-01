@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Moon, Plus, Sun } from 'lucide-react'
-import { FACES } from '../../store/shared/faces'
+import { anyFace, FACES } from '../../store/shared/faces'
 import { hidden, phoneOf, POINTS, POINTS_PER_DOLLAR, type Picture } from '../../store/shared/rules'
 import { account, ACCOUNT_DEMO, addPhone, askLogIn, closeLogIn, demoLink, fundDocs, isLP, isTeam, keyboardBack, logIn, logOut, provePhone, refreshAccount, saveProfile, start, textTo, unlocked, verify, type Failed, type Member, type Why } from './account'
 import { asked } from './address'
@@ -30,8 +30,11 @@ const reachable = (app: AppId) => !wm.get().compact || onPhone(app)
 // number that is on another account is refused in so many words, and nobody is logged in (Dom, 1 Dec: "I was
 // still considered logged in even though my phone number was registered with another account"). Someone whose
 // number is lost asks for the code by email in place of the text ("Email me a code"), is logged in by it, and
-// may give a new number. The first time, a display name and a picture are asked for. Logged in, the bar shows
-// their picture and first name, and the sheet their points, the ways to the store and to Updates, and Log Out.
+// may give a new number. The first time, a display name is asked for and nothing else: the account is given one
+// of Shrug's faces for its picture, by chance, and nothing is said of choosing (Dom, 1 Dec: "Remove emojis from
+// sign up flow. Just have them enter a name and randomly choose an emoji"); "Edit Name and Picture…" is where it
+// is changed. Logged in, the bar shows their picture and first name, and the sheet their points, the ways to
+// the store and to Updates, and Log Out.
 // (With points off, store/shared/rules.ts, the sheet has no row for them: it begins with the way to My VIP.)
 
 export const SAID: Record<string, string> = {
@@ -222,7 +225,7 @@ export function Sheet({ who, why, says, hold, onDone }: { who: Member | null; wh
     }
     setTold(said(failed.error))
   }
-  /** What comes after getting in: a name and picture, the first time. */
+  /** What comes after getting in: their name, the first time. */
   const onward = () => {
     const now = account.get()
     if (now.status !== 'member') return go({ at: 'email' })
@@ -541,11 +544,14 @@ function Paused({ until, what, onOver, onHelp }: { until: number; what: 'number'
   )
 }
 
-/** Make it yours: a display name, and a picture from Shrug's faces or a photo of their own. */
+/** Make it yours: a display name, and a picture from Shrug's faces or a photo of their own. The first time
+ * (`first`: the last step of signing up) it is the name alone: no picture is shown or chosen, and the account is
+ * given one of the faces by chance as the name is kept (os/account.ts, `saveProfile`; Dom, 1 Dec). The pictures
+ * are here for "Edit Name and Picture…", afterwards. */
 function Profile({ who, first, onSaved }: { who: Member; first: boolean; onSaved: () => void }) {
   const [name, setName] = useState(who.name)
   // Someone with no picture yet is offered one of the faces, theirs to change
-  const [picture, setPicture] = useState<Picture>(() => who.picture ?? { face: FACES[Math.floor(Math.random() * FACES.length)]!.id })
+  const [picture, setPicture] = useState<Picture>(() => who.picture ?? { face: anyFace() })
   const [photo, setPhoto] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [told, setTold] = useState('')
@@ -568,7 +574,8 @@ function Profile({ who, first, onSaved }: { who: Member; first: boolean; onSaved
     e.preventDefault()
     setBusy(true)
     setTold('')
-    const changed = JSON.stringify(picture) !== JSON.stringify(who.picture)
+    // (signing up, the name is all that is sent: which face they are given is not this sheet's to say)
+    const changed = !first && JSON.stringify(picture) !== JSON.stringify(who.picture)
     const saved = await saveProfile({ name, ...(changed ? ('face' in picture ? { face: picture.face } : photo ? { photo } : {}) : {}) })
     setBusy(false)
     if ('error' in saved) return setTold(said(saved.error))
@@ -583,25 +590,27 @@ function Profile({ who, first, onSaved }: { who: Member; first: boolean; onSaved
         <input ref={field} type="text" autoComplete="nickname" maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />
       </label>
       <p className="account__lead">Shown on your card and on anything you post.</p>
-      <div>
-        <span className="account__label" id="account-picture">
-          Picture
-        </span>
-        <div className="account__faces" role="radiogroup" aria-labelledby="account-picture">
-          {FACES.map((face) => {
-            const on = 'face' in picture && picture.face === face.id
-            return (
-              <button key={face.id} type="button" role="radio" aria-checked={on} aria-label={face.says} data-on={on || undefined} onClick={() => setPicture({ face: face.id })}>
-                <Face picture={{ face: face.id }} size={60} />
-              </button>
-            )
-          })}
-          <button type="button" role="radio" aria-checked={!!mine} aria-label={mine ? 'Your photo. Choose another' : 'Upload a photo'} data-on={!!mine || undefined} data-upload={!mine || undefined} onClick={() => file.current?.click()}>
-            {mine ? <Face picture={{ url: mine }} size={60} /> : <Plus size={22} strokeWidth={2} aria-hidden />}
-          </button>
+      {!first && (
+        <div>
+          <span className="account__label" id="account-picture">
+            Picture
+          </span>
+          <div className="account__faces" role="radiogroup" aria-labelledby="account-picture">
+            {FACES.map((face) => {
+              const on = 'face' in picture && picture.face === face.id
+              return (
+                <button key={face.id} type="button" role="radio" aria-checked={on} aria-label={face.says} data-on={on || undefined} onClick={() => setPicture({ face: face.id })}>
+                  <Face picture={{ face: face.id }} size={60} />
+                </button>
+              )
+            })}
+            <button type="button" role="radio" aria-checked={!!mine} aria-label={mine ? 'Your photo. Choose another' : 'Upload a photo'} data-on={!!mine || undefined} data-upload={!mine || undefined} onClick={() => file.current?.click()}>
+              {mine ? <Face picture={{ url: mine }} size={60} /> : <Plus size={22} strokeWidth={2} aria-hidden />}
+            </button>
+          </div>
+          <input ref={file} type="file" accept="image/*" style={{ display: 'none' }} tabIndex={-1} aria-hidden onChange={(e) => (chosen(e.target.files?.[0]), (e.target.value = ''))} />
         </div>
-        <input ref={file} type="file" accept="image/*" style={{ display: 'none' }} tabIndex={-1} aria-hidden onChange={(e) => (chosen(e.target.files?.[0]), (e.target.value = ''))} />
-      </div>
+      )}
       <button type="submit" className="account__go" disabled={busy || !name.trim()}>
         {busy ? 'Saving…' : 'Done'}
       </button>

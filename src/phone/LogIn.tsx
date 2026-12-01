@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { ChevronRight, Plus } from 'lucide-react'
-import { FACES } from '../../store/shared/faces'
+import { anyFace, FACES } from '../../store/shared/faces'
 import { hidden, phoneOf, POINTS, POINTS_PER_DOLLAR, type Picture } from '../../store/shared/rules'
 import { clock, COUNT, DEMO_ADDRESSES, enough, HEADS, pretty, said, shaped, squared, useLeft } from '../os/Account'
 import { account, ACCOUNT_DEMO, addPhone, askLogIn, closeLogIn, demoLink, isLP, logIn, logOut, provePhone, refreshAccount, saveProfile, start, textTo, verify, type Failed, type Member, type Why } from '../os/account'
@@ -18,16 +18,18 @@ import '../styles/phone/login.css'
 // Logging in, on a phone: a tray (ui.tsx, after Family's), up over whichever app asked, so that nobody is
 // taken out of what they were doing. The steps are the desk's own (os/Account.tsx: an email; six digits by
 // text for an account that has a number; for every other address six digits to its inbox, which prove it and
-// log nobody in, and then a number and its six digits by text, which finish the log-in; a name, and then a
-// picture, the first time), and so are the words. Someone logged in is shown their account in the same tray:
-// their points, My VIP, their name and picture to change, and Log Out. (With points off, store/shared/
-// rules.ts, the tray has no row for them.)
+// log nobody in, and then a number and its six digits by text, which finish the log-in; a name, the first time,
+// and nothing after it: the account is given one of Shrug's faces by chance, as on the desk. Dom, 1 Dec: "Remove
+// emojis from sign up flow. Just have them enter a name and randomly choose an emoji"), and so are the words.
+// Someone logged in is shown their account in the same tray: their points, My VIP, their name and picture to
+// change, and Log Out. (With points off, store/shared/rules.ts, the tray has no row for them.)
 //
 // One thing is the phone's own. A phone's keyboard comes up only for a press on a field: let go of between
 // one step and the next, it would have to be asked for again each time. So every step that is typed is typed
 // into the one field, which is never put away between them: it keeps the keyboard, and only what it asks for
-// changes (letters for an address, figures for a number and a code). The picture is a step of its own after
-// the name, with the keyboard gone, so that the faces are all in sight.
+// changes (letters for an address, figures for a number and a code). For someone changing theirs ("Name and
+// Picture"), the picture is a step of its own after the name, with the keyboard gone, so that the faces are all
+// in sight; signing up has no such step.
 //
 // An app that can ask puts the tray in its `SheetHost` under the name `LOGIN`. Anything that asks the desk
 // for Log In (`askLogIn`) gets this one here.
@@ -42,7 +44,8 @@ type Stage =
   | { at: 'code'; kind: 'new' | 'text' | 'inbox' | 'add'; phone?: string; to?: string; byInbox?: boolean; again: number }
   | { at: 'paused'; until: number; what: 'number' | 'address' }
   | { at: 'name'; first: boolean }
-  | { at: 'picture'; first: boolean }
+  /** The faces and a photo of their own: only for someone changing theirs, after their name. */
+  | { at: 'picture' }
   | { at: 'menu' }
 
 /** The steps that are typed: they share the one field. */
@@ -101,7 +104,7 @@ function Flow({ who, why, says, dark }: { who: Member | null; why: Why; says?: s
     }
     setTold(said(failed.error))
   }
-  /** What comes after getting in: a name and picture, the first time. */
+  /** What comes after getting in: their name, the first time. */
   const onward = () => {
     const now = account.get()
     if (now.status !== 'member') return go({ at: 'email' })
@@ -185,7 +188,10 @@ function Flow({ who, why, says, dark }: { who: Member | null; why: Why; says?: s
     const saved = await saveProfile({ name })
     setBusy(false)
     if ('error' in saved) return setTold(said(saved.error))
-    go({ at: 'picture', first: stage.first })
+    // Signing up ends here: the account has been given one of the faces by chance as its name was kept, and
+    // nothing is shown about choosing one (Dom, 1 Dec). The pictures are the next step for someone changing theirs
+    if (stage.first) return closeSheet()
+    go({ at: 'picture' })
   }
 
   /** What the field holds at this step, and what typing in it does. */
@@ -244,7 +250,8 @@ function Flow({ who, why, says, dark }: { who: Member | null; why: Why; says?: s
         ? ({ inputMode: 'tel', autoComplete: 'tel', placeholder: '+1 (___) ___ ____', label: 'Phone number', enterKeyHint: 'next' } as const)
         : stage.at === 'code'
           ? ({ inputMode: 'numeric', autoComplete: 'one-time-code', placeholder: '', label: stage.kind === 'inbox' ? 'The six digits we emailed' : 'The six digits we texted', enterKeyHint: 'done' } as const)
-          : ({ inputMode: 'text', autoComplete: 'nickname', placeholder: 'Your name', label: 'Your name', enterKeyHint: 'next' } as const)
+          : // (the name is the last thing asked of someone signing up, and the keyboard's key says so)
+            ({ inputMode: 'text', autoComplete: 'nickname', placeholder: 'Your name', label: 'Your name', enterKeyHint: stage.at === 'name' && stage.first ? 'done' : 'next' } as const)
   /** Pressing something in the tray leaves the keyboard where it is: the field keeps it. */
   const keep = { onMouseDown: (e: { preventDefault(): void }) => e.preventDefault() }
 
@@ -350,10 +357,10 @@ function Flow({ who, why, says, dark }: { who: Member | null; why: Why; says?: s
           )}
           {stage.at === 'name' && (
             <button type="submit" className="lt-go" disabled={busy || !name.trim()} {...keep}>
-              {busy ? 'Saving…' : 'Continue'}
+              {busy ? 'Saving…' : stage.first ? 'Done' : 'Continue'}
             </button>
           )}
-          {stage.at === 'picture' && who && <Pictures who={who} onSaved={() => (stage.first ? closeSheet() : go({ at: 'menu' }))} />}
+          {stage.at === 'picture' && who && <Pictures who={who} onSaved={() => go({ at: 'menu' })} />}
           {stage.at === 'paused' && <Paused until={stage.until} onOver={() => go(who ? { at: 'menu' } : { at: 'email' })} />}
           {ACCOUNT_DEMO && (stage.at === 'email' || stage.at === 'phone' || stage.at === 'code') && (
             <p className="lt-note">{stage.at === 'email' ? DEMO_ADDRESSES : stage.at === 'phone' ? 'Demo: no text is sent.' : 'Demo: any six digits will do. 000000 is a wrong code.'}</p>
@@ -393,7 +400,7 @@ function Paused({ until, onOver }: { until: number; onOver: () => void }) {
 /** The picture: Shrug's faces four to a row, and last a photo of their own. The keyboard is away, so all of them are in sight. */
 function Pictures({ who, onSaved }: { who: Member; onSaved: () => void }) {
   // Someone with no picture yet is offered one of the faces, theirs to change
-  const [picture, setPicture] = useState<Picture>(() => who.picture ?? { face: FACES[Math.floor(Math.random() * FACES.length)]!.id })
+  const [picture, setPicture] = useState<Picture>(() => who.picture ?? { face: anyFace() })
   const [photo, setPhoto] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [told, setTold] = useState('')

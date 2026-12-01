@@ -597,6 +597,13 @@ check('a photo of their own takes the face\'s place, and the name stays', pictur
 check('nothing that is not a name or a picture is kept', (await call('kit', 'profile', 'POST', { name: '   ' })).body.error === 'name' && (await call('kit', 'profile', 'POST', { face: '../etc' })).body.error === 'picture' && (await call('kit', 'profile', 'POST', { photo: 'data:text/html;base64,PGI+' })).body.error === 'picture' && (await call('kit', 'profile', 'POST', {})).body.error === 'nothing' && (await call('nobody', 'profile', 'POST', { name: 'X' })).body.error === 'anon')
 await call('zoe', 'profile', 'POST', { name: 'Zed' })
 check('the name they chose is the one the store shows, and Shrug\'s name for them is kept', (await call('zoe', 'store', 'GET')).body.member.name === 'Zed' && zoe.fields[M.name] === 'Zoe Example')
+// (Dom, 1 Dec: "Remove emojis from sign up flow. Just have them enter a name and randomly choose an emoji")
+const FACE_IDS = [...readFileSync(resolve(here, '../shared/faces.ts'), 'utf8').matchAll(/id: '(face-[a-z0-9-]+)'/g)].map((m) => m[1])
+const zedPicture = (await call('zoe', 'store', 'GET')).body.member.picture
+check('signing up is a name alone: an account named with no picture sent, and none on its row, is given one of Shrug\'s faces by chance', FACE_IDS.length > 1 && FACE_IDS.includes(zedPicture?.face) && zoe.fields[M.picture].length === 1, JSON.stringify(zedPicture))
+await call('zoe', 'profile', 'POST', { name: 'Zed Again' })
+await call('kit', 'profile', 'POST', { name: 'Kit Renamed' })
+check('and a name given later leaves the picture they have as it is, a face or a photo', (await call('zoe', 'store', 'GET')).body.member.picture?.face === zedPicture?.face && (await call('kit', 'store', 'GET')).body.member.picture?.url === 'https://files.example.test/photo.jpg')
 
 // A personal link, as an update email carries
 const linkFor = (email, until = Date.now() + 864e5, secret = 'a-test-secret') => { const payload = Buffer.from(JSON.stringify({ email, until })).toString('base64url'); return `?t=${payload}.${createHmac('sha256', secret).update(`link:${payload}`).digest('base64url')}` }

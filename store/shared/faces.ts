@@ -40,3 +40,10 @@ export const FACES: Face[] = [
 
 /** The face of a name, or the first face where the name is not one of these. */
 export const faceOf = (id: string): Face => FACES.find((face) => face.id === id) ?? FACES[0]!
+
+/** One of the faces, by chance: the picture an account is given as it is first named. Nobody is asked to choose
+ * one while they sign up (Dom, 1 Dec: "Remove emojis from sign up flow. Just have them enter a name and randomly
+ * choose an emoji"); it is theirs to change afterwards. The server (api/profile.ts) and the demo's stand-in for
+ * it (src/os/account.ts) both draw from here, so the set is in this one place. `chance` is Math.random's
+ * stand-in, for a check that wants to say which. */
+export const anyFace = (chance: () => number = Math.random): string => FACES[Math.min(FACES.length - 1, Math.max(0, Math.floor(chance() * FACES.length)))]!.id
