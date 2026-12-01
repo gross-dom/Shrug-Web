@@ -1,8 +1,8 @@
 import { StrictMode } from 'react'
 import { createRoot, hydrateRoot } from 'react-dom/client'
 // DM Sans for everything on the page; Unbounded for the four page names in the menu and nothing else;
-// DM Mono for the small type (the page names in the bar, the filters, the labels on FAQ, the foot), the labels
-// on placeholders and the initials in an avatar; its Medium is for the one page name that is the current page
+// DM Mono for the small type (the page names in the bar, the filters, the labels on FAQ, the foot) and the
+// labels on placeholders; its Medium is for the one page name that is the current page
 import '@fontsource/dm-sans/latin-400.css'
 import '@fontsource/dm-sans/latin-500.css'
 import '@fontsource/dm-sans/latin-700.css'

@@ -18,8 +18,6 @@
   --inv-bg: #000000; /* the one inverted card on VIP */
   --inv-fg: #ffffff;
   --inv-sub: #a3a3a3;
-  --av-bg: #ededed; /* a face with no photograph */
-  --av-fg: #5e5e5e;
   --pava: #e2e2e2; /* the face of a post still to come */
   --rule: rgba(0, 0, 0, 0.2); /* the hairline under the bar, over each FAQ section and over the foot. The rows on Quotes keep --line. */
   /* What stands where a picture will be. It goes once the real pictures are in. */
@@ -48,8 +46,6 @@
   --inv-bg: #ffffff;
   --inv-fg: #000000;
   --inv-sub: #5e5e5e;
-  --av-bg: #1f1f1f;
-  --av-fg: #a3a3a3;
   --pava: #1f1f1f;
   --rule: rgba(255, 255, 255, 0.28);
   --media: radial-gradient(120% 70% at 18% 0%, rgba(255, 255, 255, 0.26), rgba(255, 255, 255, 0) 60%), linear-gradient(165deg, #404040 0%, #171717 58%, #2b2b2b 100%);
@@ -72,8 +68,6 @@
     --inv-bg: #ffffff;
     --inv-fg: #000000;
     --inv-sub: #5e5e5e;
-    --av-bg: #1f1f1f;
-    --av-fg: #a3a3a3;
     --pava: #1f1f1f;
     --rule: rgba(255, 255, 255, 0.28);
     --media: radial-gradient(120% 70% at 18% 0%, rgba(255, 255, 255, 0.26), rgba(255, 255, 255, 0) 60%), linear-gradient(165deg, #404040 0%, #171717 58%, #2b2b2b 100%);
@@ -179,7 +173,7 @@ video {
   flex-shrink: 0;
 }
 
-/* What marks a placeholder, and the initials in an avatar: the only places DM Mono is seen */
+/* What marks a placeholder */
 .label {
   font-family: 'DM Mono', 'Courier New', monospace;
   letter-spacing: 0.04em;
@@ -792,7 +786,9 @@ video {
 
 /* One person: who they are, then what they said. Stacked on a narrow window; from 900px on the twelve
    columns, the name in the first four and the quote in the next seven. The hairline over a row is drawn
-   apart from the row (::before), so that it can come in by itself. */
+   apart from the row (::before), so that it can come in by itself. (Nobody's picture is here: Dom, 1 Dec,
+   "Remove profile images from the testimonials". A round face, 64px, stood at the left of each name, and
+   the name and the tags now begin at the row's own left edge, where the quote does on a phone.) */
 .row {
   position: relative;
   display: flex;
@@ -815,34 +811,6 @@ video {
 
 .who {
   align-self: flex-start;
-  display: flex;
-  align-items: flex-start;
-  gap: 18px;
-}
-
-.who__face {
-  flex-shrink: 0;
-  width: 64px;
-  height: 64px;
-  border-radius: 50%;
-  object-fit: cover;
-  background: var(--av-bg);
-  transition:
-    transform 0.25s,
-    var(--themed);
-}
-
-.who__face--none {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--av-fg);
-  font-family: 'DM Mono', 'Courier New', monospace;
-  font-size: 15px;
-  letter-spacing: 0.04em;
-}
-
-.who__text {
   min-width: 0;
   display: flex;
   flex-direction: column;
@@ -913,9 +881,8 @@ video {
 }
 
 /* On a phone a row is three plain blocks, each from the page's left edge, at any width (Dom, 27 Nov: the
-   tags sat in what was left beside the face, one to a line on most phones, and the quote began further
-   left than they did): the face with the name and what they do beside it, in the middle of the face's
-   height; the tags in a line under both, the width of the page; and under them what was said. */
+   quote began further left than the tags did): the name and what they do; the tags in a line under them,
+   the width of the page; and under them what was said. */
 @media (max-width: 899px) {
   .row {
     gap: 18px;
@@ -923,29 +890,11 @@ video {
   }
 
   .who {
-    display: grid;
-    grid-template-columns: 52px minmax(0, 1fr);
-    align-items: center;
-    gap: 14px 14px;
+    gap: 14px;
     width: 100%;
   }
 
-  .who__face {
-    width: 52px;
-    height: 52px;
-  }
-
-  .who__face--none {
-    font-size: 13px;
-  }
-
-  /* (its two parts are placed by the row's own columns: the name beside the face, the tags under both) */
-  .who__text {
-    display: contents;
-  }
-
   .who__name {
-    grid-column: 2;
     gap: 1px;
   }
 
@@ -958,10 +907,6 @@ video {
   .who__name p {
     font-size: 15px;
     line-height: 21px;
-  }
-
-  .who__tags {
-    grid-column: 1 / -1;
   }
 
   .row__quote {
@@ -1001,10 +946,6 @@ video {
 
   .rows:hover .row:hover {
     opacity: 1;
-  }
-
-  .row:hover .who__face {
-    transform: scale(1.08);
   }
 }
 
@@ -1743,7 +1684,6 @@ a.tile {
   .card:hover,
   .card:hover .card__play,
   .button:hover,
-  .row:hover .who__face,
   .menu[data-open] .menu__page:hover {
     transform: none;
   }

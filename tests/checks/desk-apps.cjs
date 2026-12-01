@@ -442,12 +442,13 @@ const check = (name, ok, detail = '') => {
   await close(p, 'youtube')
 
   // ---- Wallpapers: Dom's sections of pictures, under the colorways (30 Nov: "to be uploaded into sections
-  //      within the Wallpaper app"). They stand where the design's twenty photographs were to go
+  //      within the Wallpaper app"). They stand where the design's twenty photographs were to go. (Ahead of his
+  //      three is Company Wallpapers, of 1 Dec, with five: wallpapers.cjs holds that section and what it is for)
   await openFromDesk(p, 'wallpapers')
   const WP = '.wf[data-app="wallpapers"]'
   const onTheDesk = () => p.evaluate(() => getComputedStyle([...document.querySelectorAll('.os__picture')].pop()).backgroundImage.replace(/^url\(["']?|["']?\)$/g, '').replace(location.origin, ''))
   const wp = await p.evaluate(() => { const w = document.querySelector('.wf[data-app="wallpapers"]'); return { heads: [...w.querySelectorAll('.walls__head')].map((h) => h.textContent.replace(/\s+/g, ' ').trim()).join(' | '), ways: w.querySelectorAll('.walls-tile').length, photos: w.querySelectorAll('.walls-photo').length, sections: [...w.querySelectorAll('.walls__grid--photos')].map((g) => `${g.dataset.section}:${g.querySelectorAll('.walls-photo').length}`).join(' '), named: [...w.querySelectorAll('.walls-photo .vip-tile__cap b')].every((b) => b.firstChild.textContent.trim().length > 2), marked: w.querySelectorAll('.walls-photo[data-on]').length, across: (() => { const tiles = [...w.querySelectorAll('.walls-photo')].slice(0, 5).map((t) => Math.round(t.getBoundingClientRect().top)); return tiles.filter((y) => y === tiles[0]).length })() } })
-  check('Wallpapers has the five colorways and, under them, Dom’s three sections by his names and in his order: Founders and Quotes (thirteen), Shrug Vault (nine), Tech History (seventeen), four across, each picture named, none of them on the desk', wp.heads === 'Colorways 5 | Founders and Quotes 13 | Shrug Vault 9 | Tech History 17' && wp.ways === 5 && wp.photos === 39 && wp.sections === 'founders-and-quotes:13 shrug-vault:9 tech-history:17' && wp.named && wp.marked === 0 && wp.across === 4, JSON.stringify(wp))
+  check('Wallpapers has the five colorways and, under them, Company Wallpapers (five) and then Dom’s three sections by his names and in his order: Founders and Quotes (thirteen), Shrug Vault (nine), Tech History (seventeen), four across, each picture named, none of them on the desk', wp.heads === 'Colorways 5 | Company Wallpapers 5 | Founders and Quotes 13 | Shrug Vault 9 | Tech History 17' && wp.ways === 5 && wp.photos === 44 && wp.sections === 'company-wallpapers:5 founders-and-quotes:13 shrug-vault:9 tech-history:17' && wp.named && wp.marked === 0 && wp.across === 4, JSON.stringify(wp))
   await p.locator(`${WP} .walls-photo[data-photo="founders-and-quotes/steve-jobs"]`).click()
   await p.waitForSelector(`${WP} .walls-room .vip-look__media`, { timeout: 8000 })
   await p.locator(`${WP} .walls-room .vip-look__media`).evaluate((img) => img.complete || new Promise((done) => { img.addEventListener('load', done, { once: true }); setTimeout(done, 8000) }))

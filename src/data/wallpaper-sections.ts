@@ -6,6 +6,13 @@
 // long side. A Founders picture carries the words printed on it (`quote`), for someone who is told the picture
 // and not shown it; Evan Spiegel's is left out (Dom, 30 Nov: "Remove the Spiegal image"). Titles in the Vault
 // and Tech History are working ones, which Dom has kept. `from` is the file's name in Dom's folder.
+//
+// Ahead of them, first after the colorways, is Company Wallpapers (Dom, 1 Dec): one wallpaper for each of the
+// companies whose people the desk knows by their address. It is put together in src/data/company-wallpapers.ts,
+// which names the companies and says how each one's picture is supplied; it is first because it is the one
+// section a desk is given a picture from without anyone choosing it.
+
+import { COMPANY_SECTION } from './company-wallpapers'
 
 export interface SectionPicture {
   id: string
@@ -25,6 +32,7 @@ export interface WallpaperSection {
 }
 
 export const WALLPAPER_SECTIONS: WallpaperSection[] = [
+  COMPANY_SECTION,
   {
     id: "founders-and-quotes",
     title: "Founders and Quotes",

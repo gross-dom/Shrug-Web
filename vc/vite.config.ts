@@ -7,7 +7,9 @@ import react from '@vitejs/plugin-react'
 // Shrug.VC: the firm's own site. It is one of the sites kept in this repository, in a folder of its own,
 // and is built by itself (`npm run build:vc`) into vc/dist. What it says is read from the same data the
 // desktop site reads (src/data: the quotes, the portfolio, the FAQs, the drops), so the two never disagree,
-// and the pictures that data names (faces, the drops' photographs) are copied in from public/.
+// and the pictures of that data which this site shows (the drops' photographs) are copied in from public/.
+// (The faces of the people quoted are not among them: a testimonial here has no picture, Dom, 1 Dec, so
+// public/people is left where it is and none of it is in this site.)
 
 const here = dirname(fileURLToPath(import.meta.url))
 const root = resolve(here, '..')
@@ -19,8 +21,8 @@ function sharedPicturesServed(): Plugin {
     apply: 'serve',
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
-        const found = /^\/(people|drops)\/([^?]+)/.exec(req.url ?? '')
-        const file = found && resolve(root, 'public', found[1] === 'drops' ? 'vip' : found[1]!, decodeURIComponent(found[2]!))
+        const found = /^\/drops\/([^?]+)/.exec(req.url ?? '')
+        const file = found && resolve(root, 'public/vip', decodeURIComponent(found[1]!))
         if (!file || !file.startsWith(resolve(root, 'public')) || !existsSync(file)) return next()
         res.setHeader('Content-Type', file.endsWith('.webp') ? 'image/webp' : file.endsWith('.svg') ? 'image/svg+xml' : file.endsWith('.png') ? 'image/png' : file.endsWith('.avif') ? 'image/avif' : 'image/jpeg')
         res.end(readFileSync(file))
@@ -37,8 +39,8 @@ function sharedPictures(): Plugin {
     closeBundle() {
       // Only into the site itself: the copy of the pages that vc/prerender.mjs builds to draw them needs none
       if (this.environment.config.build.ssr) return
-      // The companies' app icons (public/logos) are left behind: this site shows wordmarks, not icons
-      cpSync(resolve(root, 'public/people'), resolve(here, 'dist/people'), { recursive: true })
+      // The companies' app icons (public/logos) are left behind: this site shows wordmarks, not icons. So are
+      // the faces (public/people): a testimonial here is words and a name
       // The drops' photographs are kept at /vip on the desktop site. Here /vip is a page, so they go by another name (pictureOf, in src/content.ts)
       cpSync(resolve(root, 'public/vip'), resolve(here, 'dist/drops'), { recursive: true })
     },

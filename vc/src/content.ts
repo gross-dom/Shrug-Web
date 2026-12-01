@@ -48,13 +48,3 @@ export const BUILT_IN = __BUILT_IN__
 
 /** Where one of the drops' photographs is on this site. The shared data has them at /vip, which here is a page. */
 export const pictureOf = (src: string) => src.replace(/^\/vip\//, '/drops/')
-
-/** Two letters for someone with no photograph. */
-export const initialsOf = (name: string) =>
-  name
-    .split(/\s+/)
-    .filter(Boolean)
-    .map((word) => word[0]!)
-    .slice(0, 2)
-    .join('')
-    .toUpperCase()

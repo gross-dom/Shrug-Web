@@ -22,6 +22,11 @@ import { EraNotYet } from './EraNotYet'
 // Shrug Vault, Tech History. A picture of theirs opens large in the same way, and can be put on the desk, where it stays until a colorway is put there or the desk is told to change each visit again
 // (it is the colorways a visit moves on through). They stand where the design's twenty photographs by the
 // team were to go, which were never supplied.
+//
+// First of the sections is Company Wallpapers (Dom, 1 Dec; src/data/company-wallpapers.ts): Ramp, OpenAI,
+// Anthropic, Anduril and Founders Fund, one wallpaper each. They are anyone's to put on the desk, as the rest
+// are, and someone who logs in with an address at one of those companies finds theirs on the desk already
+// (src/os/wallpaper.ts), and marked here as the one that is on it.
 
 /** What a wallpaper is, for someone who is told it and not shown it. */
 const describe = (w: Wallpaper) => `${w.name} wallpaper, ${w.width} by ${w.height} pixels`

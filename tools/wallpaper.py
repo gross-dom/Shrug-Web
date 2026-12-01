@@ -6,6 +6,12 @@ the grain and the compression the ones below have:
 
   python3 tools/wallpaper.py grain <picture> <out> [quality]
 
+A picture that is somebody's own (a photograph, a company's wallpaper: tools/company-wallpapers.cjs)
+is not given the grain. It is made no wider than is asked, and never larger than it is, in sRGB and
+with nothing of the camera's kept, and compressed as the others are:
+
+  python3 tools/wallpaper.py fit <picture> <out> <width> [quality]
+
 The four below are the wallpapers the site had before, and can still be drawn. Original
 artwork: every pixel is computed here, nothing is traced or downloaded. Each is laid out for
 the shape it is asked for, so the same style serves the desktop (2880 x 1800) and the phone
@@ -22,9 +28,10 @@ the shape it is asked for, so the same style serves the desktop (2880 x 1800) an
 Usage: wallpaper.py <out> <width> <height> [quality] [style]
   e.g. python3 tools/wallpaper.py public/wallpaper.webp 2880 1800 86
        python3 tools/wallpaper.py public/wallpaper-phone.webp 900 1560 86 glass"""
+import io
 import sys
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageCms, ImageOps
 
 
 def hexc(h, dtype=np.float64):
@@ -289,7 +296,36 @@ def dusk(W, H):
 
 STYLES = {'present': present, 'glass': glass, 'sheets': sheets, 'dusk': dusk}
 
+def fit(path, out, width, quality):
+    """Somebody's own picture, made ready for the desk: upright as it was taken, in sRGB, on black where
+    it is see-through, no wider than `width` (and never enlarged), with none of what its file said of
+    the camera or the place. It says how large the picture was, and how large it is now."""
+    was = ImageOps.exif_transpose(Image.open(path))
+    profile = was.info.get('icc_profile')
+    if profile and was.mode in ('RGB', 'RGBA', 'CMYK', 'L'):
+        try:
+            was = ImageCms.profileToProfile(was, ImageCms.ImageCmsProfile(io.BytesIO(profile)), ImageCms.createProfile('sRGB'), outputMode='RGBA' if was.mode == 'RGBA' else 'RGB')
+        except ImageCms.PyCMSError:
+            pass  # a profile that cannot be read: its figures are taken as they are
+    if was.mode in ('RGBA', 'LA', 'PA') or 'transparency' in was.info:
+        was = was.convert('RGBA')
+        ground = Image.new('RGB', was.size, (0, 0, 0))
+        ground.paste(was, mask=was.getchannel('A'))
+        was = ground
+    was = was.convert('RGB')
+    W, H = was.size
+    now = was if W <= width else was.resize((width, round(H * width / W)), Image.LANCZOS)
+    # (drawn onto a clean sheet: nothing of the file's own notes comes with it)
+    clean = Image.new('RGB', now.size)
+    clean.paste(now)
+    clean.save(out, quality=quality, method=6)
+    print(out, clean.size[0], clean.size[1], 'fit', W, H)
+
+
 if __name__ == '__main__':
+    if len(sys.argv) > 4 and sys.argv[1] == 'fit':
+        fit(sys.argv[2], sys.argv[3], int(sys.argv[4]), int(sys.argv[5]) if len(sys.argv) > 5 else 86)
+        sys.exit(0)
     if len(sys.argv) > 3 and sys.argv[1] == 'grain':
         # A picture drawn elsewhere (tools/wallpaper.cjs draws the site's from its SVG): the same
         # grain as the ones drawn here, and below the same compression
