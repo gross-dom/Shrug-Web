@@ -1,114 +1,147 @@
-/* Write (src/apps/Pages.tsx): pages, set out as Notion sets them out (Dom, 30 Nov, with a picture of it): a pale
-   sidebar with the pages down it, and the page that is open beside it in Notion's own measure. It follows the
-   desk's appearance, light or dark, as Notion follows its own. */
+/* Write (src/apps/Pages.tsx): pages, set out as Notion sets them out (Dom, 1 Dec: "Match the design of Notion
+   exactly to the real product"). It follows the desk's appearance, light or dark, as Notion follows its own.
+
+   Where each measure was read from:
+   - the page and the bar over it (the bar's height and insets, the page's name in it, the column and the room
+     either side of it, the picture, the title, a line of words, a list, a link, what is bold) were measured on
+     a page Shrug has published from Notion, as Notion's own site drew it on 1 Dec 2026, light and dark;
+   - the colours are the ones Notion's own stylesheet names on that page (its text, its two grounds, its
+     greys, its hover, its rule, its blue);
+   - the sidebar is not drawn on a published page, so its measures are read out of Notion's own code for it,
+     which the same site serves (a row's height, insets, corner and type, the gap between rows, the head of
+     the sidebar, a section's label), and its width is Notion's well-known 240;
+   - a heading, a to-do, a line set apart and a rule are on none of Shrug's pages yet: those keep to what
+     Notion is known to give them, set to the rhythm measured here.
+   Two of Notion's greys are too pale to read at 4.5 to 1 on its own grounds (a section's label, and the words
+   of a to-do that is done): each is the nearest grey that does. */
 
 .pgwin {
+  --ss-lights-y: 22px;
   --pg-page: #ffffff;
-  --pg-side: #f7f7f5;
-  --pg-ink: #37352f;
-  /* (the two greys are as dark as reads on the sidebar's ground: 4.5 to 1 and over) */
-  --pg-soft: rgba(55, 53, 47, 0.82);
-  --pg-faint: rgba(55, 53, 47, 0.75);
-  --pg-hover: rgba(55, 53, 47, 0.08);
-  --pg-line: rgba(55, 53, 47, 0.12);
+  --pg-side: #f9f8f7;
+  --pg-ink: #2c2c2b;
+  --pg-side-ink: #5f5e59;
+  --pg-icon: #8e8b86;
+  /* (Notion's own is #a19e99, 2.5 to 1 on the sidebar; this is 4.6) */
+  --pg-faint: #73716d;
+  /* (Notion's own is #7d7a75, 4.3 to 1 on the page; this is 4.6) */
+  --pg-done: #787571;
+  --pg-hover: rgba(33, 27, 23, 0.05);
+  --pg-line: #e6e5e3;
+  --pg-edge: rgba(42, 28, 0, 0.07);
+  --pg-under: rgba(55, 53, 47, 0.4);
+  /* (the type Notion asks for, in its order: on a Mac it is the system's own) */
+  font-family:
+    ui-sans-serif,
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI Variable Display',
+    'Segoe UI',
+    Helvetica,
+    'Apple Color Emoji',
+    'Noto Sans Arabic',
+    'Noto Sans Hebrew',
+    Arial,
+    sans-serif,
+    'Segoe UI Emoji',
+    'Segoe UI Symbol';
 }
 
 .os[data-theme='dark'] .pgwin {
   --pg-page: #191919;
   --pg-side: #202020;
-  --pg-ink: rgba(255, 255, 255, 0.88);
-  --pg-soft: rgba(255, 255, 255, 0.6);
-  --pg-faint: rgba(255, 255, 255, 0.52);
-  --pg-hover: rgba(255, 255, 255, 0.07);
-  --pg-line: rgba(255, 255, 255, 0.12);
+  --pg-ink: #f0efed;
+  --pg-side-ink: #bcbab6;
+  --pg-icon: #ada9a3;
+  /* (Notion's own is #7d7a75, 3.8 to 1 on the sidebar; this is 4.7) */
+  --pg-faint: #8b8984;
+  --pg-done: #ada9a3;
+  --pg-hover: rgba(255, 255, 255, 0.055);
+  --pg-line: #383836;
+  --pg-edge: rgba(255, 255, 243, 0.082);
+  --pg-under: rgba(255, 255, 255, 0.283);
 }
 
-.pgwin__body {
-  display: flex;
-  min-height: 0;
-  background: var(--pg-page);
-  color: var(--pg-ink);
+.pgwin ::selection {
+  background: rgba(35, 131, 226, 0.28);
 }
 
 /* ---- The sidebar ---- */
 
+/* (its edge is drawn inside it, as Notion's is, so that it is 240 across and a row in it 224) */
+.app.pgwin > .ss-window__side {
+  border-right: 0;
+  background: var(--pg-side);
+  box-shadow: inset -1px 0 0 var(--pg-edge);
+}
+
 .pg-side {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
-  height: 100%;
-  box-sizing: border-box;
-  padding: 6px 8px 12px;
-  overflow-y: auto;
-  background: var(--pg-side);
-  color: var(--pg-ink);
-}
-
-.pg-search {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 30px;
-  margin: 2px 0 8px;
-  padding: 0 9px;
-  border-radius: 8px;
-  background: var(--pg-hover);
-  color: var(--pg-faint);
-}
-
-.pg-search input {
   flex: 1;
-  min-width: 0;
-  border: 0;
-  outline: 0;
-  background: none;
-  color: var(--pg-ink);
-  font: inherit;
-  font-size: 13.5px;
-}
-
-.pg-search input::placeholder {
-  color: var(--pg-faint);
-}
-
-.pg-search:focus-within {
-  box-shadow: 0 0 0 2px rgba(35, 131, 226, 0.45);
-}
-
-.pg-label {
-  margin: 8px 0 2px;
-  padding: 0 8px;
-  color: var(--pg-faint);
-  font-size: 12px;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+  color: var(--pg-side-ink);
+  font-size: 14px;
   font-weight: 500;
-  line-height: 20px;
+  line-height: 1.2;
 }
 
-.pg-pages {
+/* Whose pages these are: the head of Notion's sidebar, 32 tall with 6 over and under it and 8 either side */
+.pg-space {
   display: flex;
+  flex: none;
+  align-items: center;
+  height: 32px;
+  margin: 6px 8px;
+  padding: 0 8px;
+  border-radius: 6px;
+  color: var(--pg-ink);
+}
+
+.pg-space__icon {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  margin-inline-end: 8px;
+}
+
+.pg-space__icon svg {
+  display: block;
+}
+
+.pg-space__name {
+  min-width: 0;
+  overflow: hidden;
+  line-height: 20px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.pg-group {
+  display: flex;
+  flex: none;
   flex-direction: column;
   gap: 1px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+  margin: 0 8px;
+  padding-bottom: 8px;
 }
 
+/* A row of the sidebar: 30 tall, 8 in from either end, its corners 6 */
 .pg-row {
   display: flex;
   align-items: center;
-  gap: 8px;
   width: 100%;
-  min-height: 30px;
-  padding: 3px 8px;
-  border: 0;
+  height: 30px;
+  min-height: 27px;
+  padding: 4px 8px;
   border-radius: 6px;
-  background: none;
-  color: var(--pg-soft);
-  font: inherit;
   font-size: 14px;
-  font-weight: 500;
-  text-align: left;
-  cursor: default;
+  cursor: pointer;
+  transition: background 150ms ease;
 }
 
 .pg-row:hover {
@@ -120,15 +153,91 @@
   color: var(--pg-ink);
 }
 
-.pg-row__icon {
+.pg-row__left {
+  display: flex;
   flex: none;
-  width: 20px;
-  font-size: 15px;
-  line-height: 20px;
-  text-align: center;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  margin-inline-end: 8px;
+  color: var(--pg-icon);
+}
+
+.pg-row__left svg {
+  display: block;
+}
+
+.pg-search {
+  cursor: text;
+}
+
+.pg-search input {
+  flex: 1;
+  min-width: 0;
+  color: var(--pg-ink);
+  font: inherit;
+}
+
+/* (at rest the field reads as Notion's row does: the word Search, in the sidebar's own grey) */
+.pg-search input::placeholder {
+  color: var(--pg-side-ink);
+  opacity: 1;
+}
+
+/* (the ring is round the row and not the field in it: Notion's own, the blue it rings a field with, 2 thick) */
+.pg-search input:focus-visible {
+  outline: 0;
+}
+
+.pg-search:focus-within {
+  box-shadow:
+    inset 0 0 0 1px #2383e2,
+    0 0 0 1px #2383e2;
+}
+
+.pg-section {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 1px;
+  margin: 0 8px 12px;
+}
+
+.pg-label {
+  display: flex;
+  align-items: center;
+  height: 30px;
+  padding: 0 8px;
+  color: var(--pg-faint);
+  font-size: 12px;
+}
+
+.pg-pages {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+/* (a page's row starts 5 in: its picture has a box 22 wide, and its name comes 8 after) */
+.pg-pages .pg-row {
+  padding-inline-start: 5px;
+}
+
+.pg-row__icon {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 18px;
+  margin-inline-end: 8px;
+  font-size: 18px;
+  line-height: 1;
 }
 
 .pg-row__name {
+  flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;
@@ -136,35 +245,57 @@
 }
 
 .pg-none {
-  margin: 6px 0 0;
-  padding: 0 8px;
+  display: flex;
+  align-items: center;
+  min-height: 30px;
+  padding: 4px 8px;
   color: var(--pg-faint);
-  font-size: 13px;
 }
 
 /* ---- The bar over the page: which page this is, and the way to where it is kept ---- */
 
-.pg-bar {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-width: 0;
+.app.pgwin > .ss-window__main {
+  background: var(--pg-page);
+}
+
+.app.pgwin > .ss-window__main > .ss-window__bar {
+  gap: 0;
+  height: 44px;
+  padding-inline: 12px 10px;
+  border-bottom: 0;
+  background: var(--pg-page);
+  color: var(--pg-ink);
 }
 
 .pg-crumb {
   display: inline-flex;
+  flex: 0 1 auto;
   align-items: center;
-  gap: 7px;
   min-width: 0;
+  height: 24px;
+  margin-inline-end: 8px;
+  padding-inline: 3px 5px;
+  border-radius: 6px;
   font-size: 14px;
+  line-height: 1.2;
+  white-space: nowrap;
 }
 
-.pg-crumb b {
+.pg-crumb__icon {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  margin-inline-end: 5px;
+  font-size: 16.2px;
+  line-height: 1;
+}
+
+.pg-crumb__name {
+  max-width: 240px;
   overflow: hidden;
-  font-weight: 500;
-  white-space: nowrap;
   text-overflow: ellipsis;
 }
 
@@ -172,95 +303,139 @@
   display: inline-flex;
   flex: none;
   align-items: center;
-  gap: 3px;
-  padding: 4px 9px;
+  gap: 4px;
+  height: 28px;
+  padding: 0 8px;
   border-radius: 6px;
-  color: inherit;
-  font-size: 13px;
-  font-weight: 500;
-  text-decoration: none;
-  opacity: 0.75;
+  font-size: 14px;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.1s ease-in-out;
 }
 
 .pg-out:hover {
   background: var(--pg-hover);
-  opacity: 1;
 }
 
 /* ---- The page ---- */
+
+.pgwin__body {
+  display: flex;
+  min-height: 0;
+  background: var(--pg-page);
+  color: var(--pg-ink);
+}
 
 .pg {
   flex: 1;
   min-width: 0;
   overflow-y: auto;
   outline: 0;
+  /* (so that the room under a page's last line is a share of this window, as Notion's is of its own) */
+  container-type: size;
 }
 
+/* The column: 720 across where there is room for it, and never less than 96 either side of it. Its words sit
+   8 inside it, so they are 704 across at their widest */
 .pg-page {
-  box-sizing: border-box;
-  max-width: 708px;
-  margin: 0 auto;
-  padding: 64px 48px 96px;
+  display: grid;
+  grid-template-columns: minmax(96px, 1fr) minmax(0, 720px) minmax(96px, 1fr);
+  /* (three tenths of the window under the last line, the bar over the page counted in it) */
+  padding-bottom: 200px;
+  padding-bottom: calc(30cqh + 13px);
   font-size: 16px;
   line-height: 1.5;
 }
 
+.pg-col {
+  grid-column: 2;
+  min-width: 0;
+}
+
 .pg-icon {
-  display: block;
-  margin: 0 0 10px -2px;
-  font-size: 68px;
-  line-height: 1.1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 78px;
+  height: 78px;
+  margin: 96px 0 0 8px;
+  font-size: 78px;
+  line-height: 1;
 }
 
 .pg-title {
-  margin: 0 0 14px;
+  margin-top: 12px;
+  padding: 0 8px;
   font-size: 40px;
   font-weight: 700;
   line-height: 1.2;
-  letter-spacing: -0.01em;
-  text-wrap: balance;
+  white-space: break-spaces;
+  word-break: break-word;
 }
 
+.pg-blocks {
+  margin-top: 8px;
+  padding-top: 8px;
+}
+
+.pg-blocks strong {
+  font-weight: 600;
+}
+
+/* A line of words: 24 to the line and 8 round it, so one line is 40 tall; and so is a line left empty */
+.pg-p {
+  box-sizing: border-box;
+  min-height: 40px;
+  padding: 8px;
+  white-space: break-spaces;
+  word-break: break-word;
+}
+
+/* (Notion's third heading, the smallest: 20, semibold) */
 .pg-h {
-  margin: 26px 0 4px;
-  font-size: 18.5px;
+  padding: 24px 8px 8px;
+  font-size: 20px;
   font-weight: 600;
   line-height: 1.3;
+  white-space: break-spaces;
+  word-break: break-word;
 }
 
-.pg-p {
-  margin: 0;
-  padding: 3px 0;
-}
-
+/* A list: each line 28 tall and 2 apart, with 6 over the first and under the last. Its mark has a box 24
+   wide, and its words come 6 after */
 .pg-list,
 .pg-todos {
-  margin: 0;
-  padding: 0;
-  list-style: none;
+  padding: 5px 6px;
 }
 
-.pg-list li {
-  position: relative;
-  padding: 3px 0 3px 26px;
-}
-
-.pg-list li::before {
-  content: '';
-  position: absolute;
-  top: 13px;
-  left: 9px;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: currentColor;
-}
-
+.pg-list li,
 .pg-todos li {
   display: flex;
   align-items: flex-start;
-  gap: 9px;
-  padding: 3px 0;
+  padding: 1px 0 1px 2px;
+}
+
+.pg-list li::before {
+  content: '•';
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 28px;
+  font-family: Arial, sans-serif;
+  font-size: 1.5em;
+  line-height: 1;
+}
+
+.pg-list li > span,
+.pg-todos li > span:last-child {
+  flex: 1 1 0;
+  min-width: 1px;
+  padding: 2px 0 2px 6px;
+  white-space: break-spaces;
+  word-break: break-word;
 }
 
 .pg-box {
@@ -269,9 +444,9 @@
   place-items: center;
   width: 16px;
   height: 16px;
-  margin-top: 4px;
+  margin: 6px 4px;
   box-sizing: border-box;
-  border: 1.5px solid var(--pg-soft);
+  border: 1.5px solid var(--pg-ink);
   border-radius: 3px;
   color: #fff;
 }
@@ -282,20 +457,34 @@
 }
 
 .pg-todos li[data-done] > span:last-child {
-  color: var(--pg-faint);
+  color: var(--pg-done);
   text-decoration: line-through;
 }
 
 .pg-quote {
-  margin: 6px 0;
-  padding: 2px 0 2px 14px;
+  margin: 8px;
+  padding: 0 14px;
   border-left: 3px solid currentColor;
-  font-size: 17px;
+  white-space: break-spaces;
+  word-break: break-word;
 }
 
 .pg-rule {
   height: 1px;
-  margin: 14px 0;
+  margin: 12px 6px;
   border: 0;
   background: var(--pg-line);
+}
+
+/* Words that lead somewhere: the page's own colour, a shade paler, over a hairline */
+.pg-link {
+  cursor: pointer;
+}
+
+.pg-link__words {
+  opacity: 0.7;
+  text-decoration: underline;
+  text-decoration-thickness: 0.05em;
+  text-decoration-color: var(--pg-under);
+  text-underline-offset: 0.1em;
 }

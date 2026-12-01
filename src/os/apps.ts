@@ -392,7 +392,8 @@ export const APPS: Record<AppId, AppSpec> = {
     dock: null,
   },
   // Write (Dom, 30 Nov): pages, set out as Notion sets them out, a list of them down the left and the one that is
-  // open beside it (src/apps/Pages.tsx). On the desk, under Notion's own mark; today's alone
+  // open beside it (src/apps/Pages.tsx). On the desk, under Notion's own mark; today's alone. (Its lights are
+  // level with the middle of Notion's bar, which is 44 tall: Dom, 1 Dec, "Match the design of Notion exactly")
   write: {
     id: 'write',
     name: 'Write',
@@ -401,7 +402,7 @@ export const APPS: Record<AppId, AppSpec> = {
     min: { w: 560, h: 420 },
     nudge: { x: 10, y: 0 },
     resizable: true,
-    lightsY: 26,
+    lightsY: 22,
     dock: null,
   },
   // Hall of Fame (Dom, 30 Nov): what people have said on X about the companies Shrug has backed, as a feed set

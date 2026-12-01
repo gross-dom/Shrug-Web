@@ -1,6 +1,8 @@
-import { useMemo, useState } from 'react'
-import { ArrowUpRight, Check, Search } from 'lucide-react'
-import { PAGES, type Block, type Page } from '../data/pages'
+import { Fragment, useMemo, useState, type ReactNode } from 'react'
+import { ArrowUpRight, Check } from 'lucide-react'
+import { MARK, onGround } from '../data/logo'
+import { PAGES, plain, type Block, type Page, type Words } from '../data/pages'
+import { SITE } from '../data/site'
 import { Window } from '../kit/window'
 import { useThen } from '../os/era'
 import { EraNotYet } from './EraNotYet'
@@ -8,27 +10,80 @@ import { folded } from './fold'
 import '../styles/desk/pages.css'
 
 // Write (Dom, 30 Nov: "Make a blank app called Write (Notion logo)", and then, with a picture of Notion beside
-// it: "Add a Notion app with a simple list of pages on the left (I will link to these later, just do
-// templates for now)"). So it is set out as Notion is in that picture: a pale sidebar with a field to search
-// in and the pages down it, each with its small picture and its name; and beside it the page that is open,
-// its name over it in the bar, then its picture large, its title, and what it says, in Notion's own measure.
+// it: "Add a Notion app with a simple list of pages on the left"; and on 1 Dec: "Match the design of Notion
+// exactly to the real product, and add this page alongside the current template ones"). So it is set out as
+// Notion is, to Notion's own measures (styles/desk/pages.css says where each was read from): a pale sidebar
+// headed by whose pages these are, a row to search them from, and the pages down it, each with its small
+// picture and its name; and beside it the page that is open: its name in the bar over it, then its picture
+// large, its title, and its blocks in the column Notion sets a page in.
 //
-// The pages are templates for now (data/pages.ts): one of each kind of page there will be, their words in
-// [square brackets] until Shrug writes them. A page that is kept somewhere else has the way to it in the bar.
-// Nothing here is typed into: it is for reading. It is today's alone: 2002 has no such window.
+// The first page is Shrug's own, read from Notion (data/pages.ts, tools/write-pages.mjs); the rest are
+// templates, one of each kind of page there will be, their words in [square brackets] until Shrug writes them.
+// A page that is kept somewhere else has the way to it in the bar. Nothing here is typed into but the search:
+// it is for reading. Notion's sidebar and bar have more on them (a menu of workspaces, Home, Inbox, sharing):
+// none of it would do anything here, so none of it is drawn. It is today's alone: 2002 has no such window.
 
-const words = (page: Page) => folded([page.title, ...page.blocks.flatMap((block) => ('text' in block ? [block.text] : 'items' in block ? block.items.map((item) => (typeof item === 'string' ? item : item.text)) : []))].join(' '))
+const lines = (block: Block): Words[] => ('text' in block ? [block.text] : 'items' in block ? block.items.map((item) => (typeof item === 'string' || Array.isArray(item) ? item : item.text)) : [])
+
+// (what the search looks through: a page's name and every line of it, a line's break read as the space it stands for)
+const words = (page: Page) => folded([page.title, ...page.blocks.flatMap(lines).map(plain)].join(' ').replace(/\s+/g, ' '))
+
+/** A line's words as they are written: what is bold, bold; what is italic, italic; and what leads somewhere, a link that opens in a tab of its own. */
+function Say({ words }: { words: Words }) {
+  if (typeof words === 'string') return <>{words}</>
+  return (
+    <>
+      {words.map((run, i) => {
+        let said: ReactNode = run.t
+        if (run.i) said = <em>{said}</em>
+        if (run.b) said = <strong>{said}</strong>
+        // (the words are a shade paler than the page's, as Notion has a link's; the link itself is not, so that the
+        //  keyboard's ring round it is as strong as it is anywhere)
+        if (run.to)
+          said = (
+            <a className="pg-link" href={run.to} target="_blank" rel="noopener noreferrer">
+              <span className="pg-link__words">{said}</span>
+              <span className="sr-only">, opens in a new tab</span>
+            </a>
+          )
+        return <Fragment key={i}>{said}</Fragment>
+      })}
+    </>
+  )
+}
 
 function BlockOf({ block }: { block: Block }) {
-  if (block.kind === 'heading') return <h2 className="pg-h">{block.text}</h2>
-  if (block.kind === 'text') return <p className="pg-p">{block.text}</p>
-  if (block.kind === 'quote') return <blockquote className="pg-quote">{block.text}</blockquote>
+  if (block.kind === 'heading')
+    return (
+      <h2 className="pg-h">
+        <Say words={block.text} />
+      </h2>
+    )
+  if (block.kind === 'text')
+    // (a block left empty in the page is an empty line here, as tall as a line of words: it says nothing)
+    return plain(block.text) ? (
+      <p className="pg-p">
+        <Say words={block.text} />
+      </p>
+    ) : (
+      <div className="pg-p" data-empty aria-hidden />
+    )
+  if (block.kind === 'quote')
+    return (
+      <blockquote className="pg-quote">
+        <Say words={block.text} />
+      </blockquote>
+    )
   if (block.kind === 'rule') return <hr className="pg-rule" />
   if (block.kind === 'bullets')
     return (
       <ul className="pg-list">
         {block.items.map((item, i) => (
-          <li key={i}>{item}</li>
+          <li key={i}>
+            <span>
+              <Say words={item} />
+            </span>
+          </li>
         ))}
       </ul>
     )
@@ -40,7 +95,9 @@ function BlockOf({ block }: { block: Block }) {
           <span className="pg-box" role="img" aria-label={item.done ? 'Done' : 'To do'}>
             {item.done && <Check size={12} strokeWidth={3.2} aria-hidden />}
           </span>
-          <span>{item.text}</span>
+          <span>
+            <Say words={item.text} />
+          </span>
         </li>
       ))}
     </ul>
@@ -55,34 +112,54 @@ export function PagesApp() {
 function PagesToday() {
   const [at, setAt] = useState(PAGES[0]?.id ?? '')
   const [query, setQuery] = useState('')
-  const q = folded(query.trim())
+  const q = folded(query.trim().replace(/\s+/g, ' '))
   const shown = useMemo(() => PAGES.filter((page) => !q || words(page).includes(q)), [q])
   const page = PAGES.find((one) => one.id === at) ?? PAGES[0]
 
   const side = (
     <nav className="pg-side" aria-label="Pages">
-      <label className="pg-search">
-        <Search size={14} strokeWidth={2} aria-hidden />
-        <input type="text" value={query} placeholder="Search" aria-label="Search the pages" spellCheck={false} autoComplete="off" onChange={(e) => setQuery(e.target.value)} />
-      </label>
-      <h2 className="pg-label">Pages</h2>
-      <ul className="pg-pages">
-        {shown.map((one) => (
-          <li key={one.id}>
-            <button type="button" className="pg-row" aria-current={one.id === page?.id ? 'page' : undefined} onClick={() => setAt(one.id)}>
-              <span className="pg-row__icon" aria-hidden>
-                {one.icon}
-              </span>
-              <span className="pg-row__name">{one.title}</span>
-            </button>
-          </li>
-        ))}
-      </ul>
-      {!shown.length && (
-        <p className="pg-none" role="status">
-          No pages for “{query.trim()}”
-        </p>
-      )}
+      {/* (whose pages these are, where Notion names the workspace: Shrug's mark as the site's own icon draws
+          it, and its name. Notion's is a menu of workspaces; there is one here, so it is a name and no button) */}
+      <div className="pg-space">
+        <span className="pg-space__icon" aria-hidden>
+          <svg viewBox="0 0 100 100" width="20" height="20">
+            <rect width="100" height="100" rx="20" fill="#000" />
+            <path d={MARK} fill="#fff" transform={onGround(0.78)} />
+          </svg>
+        </span>
+        <span className="pg-space__name">{SITE.name}</span>
+      </div>
+      {/* (Notion's Search is a row of its sidebar, under its own magnifying glass. Here the row is the field itself) */}
+      <div className="pg-group">
+        <label className="pg-row pg-search">
+          <span className="pg-row__left" aria-hidden>
+            <svg viewBox="0 0 20 20" width="22" height="22">
+              <path fill="currentColor" d="M8.875 2.625a6.25 6.25 0 1 0 3.955 11.09l3.983 3.982a.625.625 0 1 0 .884-.884l-3.983-3.982a6.25 6.25 0 0 0-4.84-10.205m-5 6.25a5 5 0 1 1 10 0 5 5 0 0 1-10 0" />
+            </svg>
+          </span>
+          <input type="text" value={query} placeholder="Search" aria-label="Search the pages" spellCheck={false} autoComplete="off" onChange={(e) => setQuery(e.target.value)} />
+        </label>
+      </div>
+      <div className="pg-section">
+        <h2 className="pg-label">Pages</h2>
+        <ul className="pg-pages">
+          {shown.map((one) => (
+            <li key={one.id}>
+              <button type="button" className="pg-row" aria-current={one.id === page?.id ? 'page' : undefined} onClick={() => setAt(one.id)}>
+                <span className="pg-row__icon" aria-hidden>
+                  {one.icon}
+                </span>
+                <span className="pg-row__name">{one.title}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+        {!shown.length && (
+          <p className="pg-none" role="status">
+            No pages for “{query.trim()}”
+          </p>
+        )}
+      </div>
     </nav>
   )
 
@@ -90,23 +167,25 @@ function PagesToday() {
     <Window
       className="app pgwin"
       sidebar={side}
-      sidebarWidth={248}
+      sidebarWidth={240}
       lightsSize="large"
       lead={
         page ? (
-          <div className="pg-bar">
-            <span className="pg-crumb">
-              <span aria-hidden>{page.icon}</span>
-              <b>{page.title}</b>
+          <span className="pg-crumb">
+            <span className="pg-crumb__icon" aria-hidden>
+              {page.icon}
             </span>
-            {page.link && (
-              <a className="pg-out" href={page.link} target="_blank" rel="noopener noreferrer">
-                Open in Notion
-                <ArrowUpRight size={14} strokeWidth={2} aria-hidden />
-                <span className="sr-only">, opens in a new tab</span>
-              </a>
-            )}
-          </div>
+            <span className="pg-crumb__name">{page.title}</span>
+          </span>
+        ) : undefined
+      }
+      toolbar={
+        page?.link ? (
+          <a className="pg-out" href={page.link} target="_blank" rel="noopener noreferrer">
+            Open in Notion
+            <ArrowUpRight size={16} strokeWidth={1.75} aria-hidden />
+            <span className="sr-only">, opens in a new tab</span>
+          </a>
         ) : undefined
       }
       body={{ className: 'pgwin__body' }}
@@ -114,13 +193,17 @@ function PagesToday() {
       {page && (
         <article key={page.id} className="pg scrolls" aria-label={page.title} data-autofocus tabIndex={-1}>
           <div className="pg-page">
-            <span className="pg-icon" aria-hidden>
-              {page.icon}
-            </span>
-            <h1 className="pg-title">{page.title}</h1>
-            {page.blocks.map((block, i) => (
-              <BlockOf key={i} block={block} />
-            ))}
+            <div className="pg-col">
+              <span className="pg-icon" aria-hidden>
+                {page.icon}
+              </span>
+              <h1 className="pg-title">{page.title}</h1>
+              <div className="pg-blocks">
+                {page.blocks.map((block, i) => (
+                  <BlockOf key={i} block={block} />
+                ))}
+              </div>
+            </div>
           </div>
         </article>
       )}

@@ -212,8 +212,15 @@ const check = (name, ok, detail = '') => {
   await t.ctx.close()
 
   // ---- Write (Dom, 30 Nov: "Make a blank app called Write (Notion logo)", and then "Add a Notion app with a simple
-  // list of pages on the left (I will link to these later, just do templates for now)"): on the desk and not in
-  // the Dock; a list of pages down the left, and the one that is open beside it. The pages are templates
+  // list of pages on the left (I will link to these later, just do templates for now)"; and on 1 Dec: "Match the
+  // design of Notion exactly to the real product, and add this page alongside the current template ones"): on the
+  // desk and not in the Dock; a list of pages down the left, and the one that is open beside it, set out to
+  // Notion's own measures. The first page is Shrug's own, as tools/write-pages.mjs read it from Notion and saved
+  // it; the pages after it are templates
+  const FAQS = require('../../src/data/write-pages.json')[0]
+  /** A line's words as the tool saved them, with nothing marked; and the runs of the page that are marked some way. */
+  const plain = (words) => (typeof words === 'string' ? words : words.map((run) => run.t).join(''))
+  const marked = (pick) => FAQS.blocks.flatMap((block) => (block.kind === 'bullets' ? block.items : [block.text])).flatMap((words) => (typeof words === 'string' ? [] : words.filter(pick)))
   t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty' })
   p = t.page
   await p.waitForSelector('[data-desk="write"]', { timeout: 20000 })
@@ -232,34 +239,75 @@ const check = (name, ok, detail = '') => {
     const page = w.querySelector('article.pg')
     const rows = [...side.querySelectorAll('.pg-pages button.pg-row')]
     const icon = page.querySelector('.pg-icon')?.textContent ?? ''
-    return { front: document.querySelector('.wf[data-active]')?.dataset.app, tab: document.title, menu: document.querySelector('.menubar__menu[data-strong] .menubar__title')?.textContent, win: !!w.querySelector('.pgwin'), side: side.getAttribute('aria-label'), left: side.getBoundingClientRect().right <= page.getBoundingClientRect().left + 1, field: `${side.querySelector('.pg-search input')?.type}:${side.querySelector('.pg-search input')?.getAttribute('aria-label')}:${side.querySelector('.pg-search input')?.placeholder}`, heading: side.querySelector('.pg-label')?.textContent, rows: rows.map((r) => `${r.querySelector('.pg-row__name').textContent}${r.getAttribute('aria-current') === 'page' ? '*' : ''}`), pictures: rows.every((r) => r.querySelector('.pg-row__icon')?.textContent.trim().length > 0), none: side.querySelector('.pg-none')?.textContent.trim() ?? null, said: side.querySelector('.pg-none')?.getAttribute('role') ?? null, crumb: w.querySelector('.pg-crumb b')?.textContent, named: page.getAttribute('aria-label'), title: page.querySelector('h1.pg-title')?.textContent, lines: [...page.querySelectorAll('.pg-h, .pg-p, .pg-quote, .pg-list li, .pg-todos li')].map((el) => el.textContent.trim()), rest: page.querySelector('.pg-page').innerText.replace(icon, '').replace(/\[[^\[\]]*\]/g, '').trim(), boxes: [...page.querySelectorAll('.pg-todos .pg-box')].map((b) => b.getAttribute('aria-label')).join(' | '), typed: w.querySelectorAll('input, textarea, select, [contenteditable]').length, links: w.querySelectorAll('a').length }
+    /** What something says to someone reading it: without what is only said aloud. */
+    const says = (el) => { const copy = el.cloneNode(true); copy.querySelectorAll('.sr-only').forEach((s) => s.remove()); return copy.textContent }
+    const out = w.querySelector('.pg-out')
+    return { front: document.querySelector('.wf[data-active]')?.dataset.app, tab: document.title, menu: document.querySelector('.menubar__menu[data-strong] .menubar__title')?.textContent, win: !!w.querySelector('.pgwin'), side: side.getAttribute('aria-label'), left: side.getBoundingClientRect().right <= page.getBoundingClientRect().left + 1, space: `${side.querySelector('.pg-space__name')?.textContent}:${side.querySelectorAll('.pg-space :is(button, a, [tabindex], [role])').length}`, field: `${side.querySelector('.pg-search input')?.type}:${side.querySelector('.pg-search input')?.getAttribute('aria-label')}:${side.querySelector('.pg-search input')?.placeholder}`, heading: side.querySelector('.pg-label')?.textContent, rows: rows.map((r) => `${r.querySelector('.pg-row__name').textContent}${r.getAttribute('aria-current') === 'page' ? '*' : ''}`), pictures: rows.every((r) => r.querySelector('.pg-row__icon')?.textContent.trim().length > 0), none: side.querySelector('.pg-none')?.textContent.trim() ?? null, said: side.querySelector('.pg-none')?.getAttribute('role') ?? null, crumb: w.querySelector('.pg-crumb__name')?.textContent, crumbIcon: w.querySelector('.pg-crumb__icon')?.textContent, named: page.getAttribute('aria-label'), icon, title: page.querySelector('h1.pg-title')?.textContent, lines: [...page.querySelectorAll('.pg-h, .pg-p:not([data-empty]), .pg-quote, .pg-list li, .pg-todos li')].map((el) => says(el).trim()), blocks: [...page.querySelectorAll('.pg-blocks > *')].map((el) => (el.matches('.pg-list') ? [...el.querySelectorAll('li')].map(says) : el.matches('.pg-p') ? says(el) : `(a ${el.className})`)), bold: [...page.querySelectorAll('.pg-blocks strong')].map((el) => `${el.textContent}:${getComputedStyle(el).fontWeight}`), italic: [...page.querySelectorAll('.pg-blocks em')].map((el) => `${el.textContent}:${getComputedStyle(el).fontStyle}`), leads: [...page.querySelectorAll('.pg-blocks a')].map((a) => ({ t: says(a), to: a.getAttribute('href'), tab: a.target, rel: a.rel, aloud: a.querySelector('.sr-only')?.textContent ?? '' })), out: out ? { to: out.getAttribute('href'), tab: out.target, rel: out.rel, says: says(out), aloud: out.querySelector('.sr-only')?.textContent ?? '' } : null, rest: page.querySelector('.pg-page').innerText.replace(icon, '').replace(/\[[^\[\]]*\]/g, '').trim(), boxes: [...page.querySelectorAll('.pg-todos .pg-box')].map((b) => b.getAttribute('aria-label')).join(' | '), typed: w.querySelectorAll('input, textarea, select, [contenteditable]').length, links: w.querySelectorAll('a').length, go: [...w.querySelectorAll('a')].every((a) => /^https?:\/\/\S+$/.test(a.getAttribute('href') ?? '')) }
   }, N)
   let pg = await pages(p)
   check('opened, it is a window in front, named Write in the menu bar and in the tab', pg.front === 'write' && pg.win && pg.menu === 'Write' && /^Write · /.test(pg.tab), JSON.stringify({ front: pg.front, menu: pg.menu, tab: pg.tab }))
-  check('down its left is the list of pages, under a field to search them: Memo, List, Checklist, Notes and Letter, each with its small picture', pg.side === 'Pages' && pg.left && pg.field === 'text:Search the pages:Search' && pg.heading === 'Pages' && pg.rows.map((r) => r.replace('*', '')).join(' | ') === '[Memo] | [List] | [Checklist] | [Notes] | [Letter]' && pg.pictures && pg.none === null, JSON.stringify(pg))
-  check('the first of them is open beside the list: marked in it as the one that is open, named in the window’s bar, and its title over what it says', pg.rows.join(' | ') === '[Memo]* | [List] | [Checklist] | [Notes] | [Letter]' && pg.crumb === '[Memo]' && pg.named === '[Memo]' && pg.title === '[Memo]' && pg.lines.length === 5 && pg.lines[0] === '[A paragraph that says what this page is about.]', JSON.stringify({ rows: pg.rows, crumb: pg.crumb, title: pg.title, lines: pg.lines }))
-  // every page in turn: choosing it shows it and marks it, and all that it says is still to be written
+  check('down its left, under Shrug’s name (a name: there is nothing there to press) and a row to search from, is the list of pages: FAQs, which is Shrug’s own, and after it the templates Memo, List, Checklist, Notes and Letter, each with its small picture', pg.side === 'Pages' && pg.left && pg.space === 'Shrug:0' && pg.field === 'text:Search the pages:Search' && pg.heading === 'Pages' && pg.rows.map((r) => r.replace('*', '')).join(' | ') === 'FAQs | [Memo] | [List] | [Checklist] | [Notes] | [Letter]' && pg.pictures && pg.none === null, JSON.stringify({ side: pg.side, left: pg.left, space: pg.space, field: pg.field, heading: pg.heading, rows: pg.rows, pictures: pg.pictures, none: pg.none }))
+  check('the first of them, Shrug’s own, is open beside the list: marked in it as the one that is open, named in the window’s bar beside its picture, and its picture and its title over what it says', pg.rows.join(' | ') === 'FAQs* | [Memo] | [List] | [Checklist] | [Notes] | [Letter]' && FAQS.title === 'FAQs' && pg.crumb === 'FAQs' && pg.crumbIcon === FAQS.icon && pg.named === 'FAQs' && pg.icon === FAQS.icon && pg.title === 'FAQs', JSON.stringify({ rows: pg.rows, crumb: pg.crumb, crumbIcon: pg.crumbIcon, icon: pg.icon, title: pg.title }))
+  // what the page says: every block the tool saved, as it saved it
+  const saved = FAQS.blocks.map((block) => (block.kind === 'bullets' ? block.items.map(plain) : block.kind === 'text' ? plain(block.text) : `(a ${block.kind})`))
+  check('what it says is what the page says in Notion, as the tool saved it (src/data/write-pages.json): every block in the page’s own order, a line of words for a line of words (broken where it is broken there, and a line left empty there left empty here) and a list for a list, word for word', saved.length > 0 && JSON.stringify(pg.blocks) === JSON.stringify(saved) && pg.blocks[0] === 'Why is it called Shrug V? ' && pg.blocks.some((b) => Array.isArray(b)) && pg.blocks.some((b) => b === '') && pg.blocks.some((b) => typeof b === 'string' && b.includes('\n')), JSON.stringify({ shown: pg.blocks.length, saved: saved.length, first: pg.blocks[0], differs: pg.blocks.findIndex((b, i) => JSON.stringify(b) !== JSON.stringify(saved[i])) }))
+  const [bold, italic, leads] = [marked((run) => run.b), marked((run) => run.i), marked((run) => run.to)]
+  check('what is bold there is bold here (each question, in Notion’s own semibold), what is italic is italic, and the words that lead somewhere lead where they lead there, each in a tab of its own and said to', bold.length > 0 && pg.bold.join(' | ') === bold.map((run) => `${run.t}:600`).join(' | ') && italic.length > 0 && pg.italic.join(' | ') === italic.map((run) => `${run.t}:italic`).join(' | ') && leads.length > 0 && JSON.stringify(pg.leads.map((a) => [a.t, a.to])) === JSON.stringify(leads.map((run) => [run.t, run.to])) && pg.leads.every((a) => a.tab === '_blank' && /noopener/.test(a.rel) && a.aloud === ', opens in a new tab'), JSON.stringify({ bold: pg.bold.length, italic: pg.italic, leads: pg.leads }))
+  check('the way to where the page is kept is at the right of the bar: Open in Notion, to the address it is published at, in a tab of its own; and every link in the window has somewhere to go', pg.out?.to === FAQS.link && /^https:\/\/\S+\.notion\.site\/\S+$/.test(FAQS.link) && pg.out.says === 'Open in Notion' && pg.out.tab === '_blank' && /noopener/.test(pg.out.rel) && pg.out.aloud === ', opens in a new tab' && pg.links === leads.length + 1 && pg.go, JSON.stringify({ out: pg.out, links: pg.links, go: pg.go }))
+  // Notion's own measures, as they were read off the page Notion publishes and out of Notion's own code for its
+  // sidebar (src/styles/desk/pages.css says which is which)
+  const set = await p.evaluate((N) => {
+    const w = document.querySelector(N)
+    const of = (sel) => w.querySelector(sel)
+    const cs = (sel) => getComputedStyle(of(sel))
+    const box = (sel) => of(sel).getBoundingClientRect()
+    const [pane, col, bar] = [of('article.pg'), box('.pg-col'), box('.ss-window__main > .ss-window__bar')]
+    const row = of('.pg-pages .pg-row:not([aria-current])')
+    return { side: `${Math.round(box('.ss-window__side').width)} ${cs('.ss-window__side').backgroundColor}`, head: `${Math.round(box('.pg-space').height)} ${cs('.pg-space__name').fontSize} ${cs('.pg-space__name').fontWeight}`, row: `${Math.round(row.getBoundingClientRect().height)} ${Math.round(row.getBoundingClientRect().width)} ${getComputedStyle(row).borderRadius} ${getComputedStyle(row).fontSize} ${getComputedStyle(row).fontWeight} ${getComputedStyle(row).color}`, open: `${cs('.pg-row[aria-current]').color} ${cs('.pg-row[aria-current]').backgroundColor}`, bar: `${Math.round(bar.height)} ${cs('.ss-window__main > .ss-window__bar').backgroundColor} ${cs('.ss-window__main > .ss-window__bar').borderBottomWidth}`, crumb: `${cs('.pg-crumb__name').fontSize} ${cs('.pg-crumb__name').fontWeight} ${Math.round(box('.pg-crumb').left - bar.left)}`, room: pane.clientWidth, col: Math.round(col.width), either: `${Math.round(col.left - pane.getBoundingClientRect().left)} ${Math.round(pane.getBoundingClientRect().left + pane.clientWidth - col.right)}`, icon: `${Math.round(box('.pg-icon').width)} ${Math.round(box('.pg-icon').height)} ${Math.round(box('.pg-icon').top - bar.bottom)} ${Math.round(box('.pg-icon').left - col.left)}`, title: `${cs('.pg-title').fontSize} ${cs('.pg-title').fontWeight} ${cs('.pg-title').lineHeight} ${Math.round(box('.pg-title').top - box('.pg-icon').bottom)}`, line: `${cs('.pg-p').fontSize} ${cs('.pg-p').lineHeight} ${Math.round(box('.pg-p').height)} ${cs('.pg-p').paddingLeft} ${Math.round(box('.pg-p').top - box('.pg-title').bottom)}`, list: [...w.querySelectorAll('.pg-list')[0].querySelectorAll('li')].slice(0, 3).map((li) => Math.round(li.getBoundingClientRect().top)).map((y, i, all) => (i ? y - all[i - 1] : 0)).join(' '), ink: `${cs('.pg-title').color} ${cs('.pg-p').color} ${cs('.pgwin__body').backgroundColor}`, family: cs('.pg-p').fontFamily.split(',')[0], lead: `${cs('.pg-link__words').opacity} ${cs('.pg-link__words').textDecorationLine} ${cs('.pg-link__words').color}` }
+  }, N)
+  check('it is set out to Notion’s own measures. The sidebar is 240 across on Notion’s pale ground, headed by a name 32 tall in 14 medium; a page’s row in it is 30 tall and 224 across with its corners 6, its name 14 and medium in Notion’s grey, and the open one’s is in its ink on its hover', set.side === '240 rgb(249, 248, 247)' && set.head === '32 14px 500' && set.row === '30 224 6px 14px 500 rgb(95, 94, 89)' && set.open === 'rgb(44, 44, 43) rgba(33, 27, 23, 0.05)', JSON.stringify({ side: set.side, head: set.head, row: set.row, open: set.open }))
+  check('the bar over the page is 44 tall, the page’s own white with no rule under it, and the page’s name in it is 14, 12 in from its left', set.bar === '44 rgb(255, 255, 255) 0px' && set.crumb === '14px 400 12', JSON.stringify({ bar: set.bar, crumb: set.crumb }))
+  check('the page’s column is 720 across where there is room for it, and never less than 96 from either side; its picture is 78 square, 96 under the bar and 8 in; its title 40 and bold on 48, 12 under the picture; a line of words 16 on 24 with 8 round it, so 40 tall, the first of them 16 under the title; a list’s lines 30 apart; words that lead somewhere the same ink let through seven tenths, over a line; all in Notion’s ink on white, in the type Notion asks for', set.lead === '0.7 underline rgb(44, 44, 43)' && set.col === Math.min(720, set.room - 192) && set.either.split(' ').every((n) => Number(n) >= 96) && set.icon === '78 78 96 8' && set.title === '40px 700 48px 12' && set.line === '16px 24px 40 8px 16' && set.list === '0 30 30' && set.ink === 'rgb(44, 44, 43) rgb(44, 44, 43) rgb(255, 255, 255)' && set.family === 'ui-sans-serif', JSON.stringify(set))
+  // the keyboard: from the search, down the list
+  await p.locator(`${N} .pg-search input`).focus()
+  const at = () => p.evaluate(() => `${document.activeElement?.className}:${document.activeElement?.querySelector?.('.pg-row__name')?.textContent ?? ''}`)
+  await p.keyboard.press('Tab')
+  const tabbed = [await at()]
+  await p.keyboard.press('Tab')
+  tabbed.push(await at())
+  await p.keyboard.press('Enter')
+  await p.waitForTimeout(300)
+  pg = await pages(p)
+  check('the list is reached from the keyboard: Tab goes from the search to the first page’s row and on down the list, and Return opens the page it is on', tabbed.join(' | ') === 'pg-row:FAQs | pg-row:[Memo]' && pg.title === '[Memo]' && pg.rows.filter((r) => r.endsWith('*')).join() === '[Memo]*', JSON.stringify({ tabbed, title: pg.title }))
+  // every template in turn: choosing it shows it and marks it, and all that it says is still to be written
   const each = []
   for (const name of ['[List]', '[Checklist]', '[Notes]', '[Letter]', '[Memo]']) {
     await p.locator(`${N} .pg-row`, { hasText: name }).click()
     await p.waitForTimeout(300)
     const one = await pages(p)
-    each.push({ name, shown: one.title === name && one.crumb === name && one.named === name, marked: one.rows.filter((r) => r.endsWith('*')).join() === `${name}*`, lines: one.lines.length, template: /^\[[^\[\]]+\]$/.test(one.title ?? '') && one.lines.length > 0 && one.lines.every((l) => /^\[[^\[\]]+\]$/.test(l)) && one.rest === '', boxes: one.boxes })
+    each.push({ name, shown: one.title === name && one.crumb === name && one.named === name, marked: one.rows.filter((r) => r.endsWith('*')).join() === `${name}*`, lines: one.lines.length, template: /^\[[^\[\]]+\]$/.test(one.title ?? '') && one.lines.length > 0 && one.lines.every((l) => /^\[[^\[\]]+\]$/.test(l)) && one.rest === '', boxes: one.boxes, links: one.links, out: one.out })
   }
-  check('choosing another page shows it in the first one’s place, and marks it, and no other, as the one that is open', each.every((one) => one.shown && one.marked), JSON.stringify(each))
-  check('the pages are templates: the name of each and every line of it is in square brackets, still to be written', each.every((one) => one.template), JSON.stringify(each))
   pg = await pages(p)
-  check('a checklist’s boxes say which are done; nothing in the window is typed into but the search, and no page links anywhere yet', each.find((one) => one.name === '[Checklist]').boxes === 'Done | To do | To do' && pg.typed === 1 && pg.links === 0, JSON.stringify({ boxes: each.find((one) => one.name === '[Checklist]').boxes, typed: pg.typed, links: pg.links }))
+  await p.locator(`${N} .pg-row`, { hasText: 'FAQs' }).click()
+  await p.waitForTimeout(300)
+  const back = await pages(p)
+  check('choosing another page shows it in the first one’s place, and marks it, and no other, as the one that is open; and Shrug’s own comes back the same way', each.every((one) => one.shown && one.marked) && back.title === 'FAQs' && back.crumb === 'FAQs' && back.rows.filter((r) => r.endsWith('*')).join() === 'FAQs*' && JSON.stringify(back.blocks) === JSON.stringify(saved), JSON.stringify(each))
+  check('the pages after Shrug’s own are templates: the name of each and every line of it is in square brackets, still to be written', each.every((one) => one.template), JSON.stringify(each))
+  check('a checklist’s boxes say which are done; nothing in the window is typed into but the search; and a template is kept nowhere and leads nowhere: with one open there is no link in the window', each.find((one) => one.name === '[Checklist]').boxes === 'Done | To do | To do' && pg.typed === 1 && each.every((one) => one.links === 0 && one.out === null), JSON.stringify({ boxes: each.find((one) => one.name === '[Checklist]').boxes, typed: pg.typed, links: each.map((one) => one.links) }))
   // the search: by a page's name, and by what it says
   await p.locator(`${N} .pg-row`, { hasText: '[Checklist]' }).click()
   await p.locator(`${N} .pg-search input`).fill('letter')
   await p.waitForTimeout(300)
   pg = await pages(p)
-  check('the search field narrows the list to the pages that have what is typed; the page that is open stays open', pg.rows.join(' | ') === '[Letter]' && pg.title === '[Checklist]' && pg.none === null, JSON.stringify({ rows: pg.rows, title: pg.title }))
+  check('the search row narrows the list to the pages that have what is typed, in a name or in a word (Shrug’s page has a newsletter in it); the page that is open stays open', pg.rows.join(' | ') === 'FAQs | [Letter]' && pg.title === '[Checklist]' && pg.none === null, JSON.stringify({ rows: pg.rows, title: pg.title }))
   await p.locator(`${N} .pg-search input`).fill('  SECTION ')
   await p.waitForTimeout(300)
   pg = await pages(p)
-  check('it looks in what a page says as well as its name, whatever the case and the spaces about it', pg.rows.join(' | ') === '[Notes]', pg.rows.join(' | '))
+  check('it looks in what a page says as well as its name, whatever the case and the spaces about it', pg.rows.join(' | ') === 'FAQs | [Notes]', pg.rows.join(' | '))
+  await p.locator(`${N} .pg-search input`).fill('built up a strong reputation')
+  await p.waitForTimeout(300)
+  pg = await pages(p)
+  check('and across a line that breaks in the middle of a sentence, as some of the lines of Shrug’s page do: the break is read as a space', pg.rows.join(' | ') === 'FAQs' && FAQS.blocks.some((block) => block.kind === 'text' && plain(block.text).includes('built up a\nstrong reputation')), pg.rows.join(' | '))
   await p.locator(`${N} .pg-search input`).fill('zebra')
   await p.waitForTimeout(300)
   pg = await pages(p)
@@ -267,7 +315,29 @@ const check = (name, ok, detail = '') => {
   await p.locator(`${N} .pg-search input`).fill('')
   await p.waitForTimeout(300)
   pg = await pages(p)
-  check('cleared, the list is whole again, with the open page marked in it', pg.rows.join(' | ') === '[Memo] | [List] | [Checklist]* | [Notes] | [Letter]' && pg.none === null, pg.rows.join(' | '))
+  check('cleared, the list is whole again, with the open page marked in it', pg.rows.join(' | ') === 'FAQs | [Memo] | [List] | [Checklist]* | [Notes] | [Letter]' && pg.none === null, pg.rows.join(' | '))
+  // dark: the desk's appearance is kept in the browser, so it is set there and the window opened again. Its greys
+  // are Notion's own, but for the two that are too pale to read on Notion's grounds (a section's label, and in
+  // the light a to-do that is done): how well each reads is worked out here as axe works it out
+  await p.evaluate(() => localStorage.setItem('shrug:appearance.v1', 'dark'))
+  await p.goto(`${BASE}?still&empty&open=write`, { waitUntil: 'load' })
+  await p.waitForSelector(`${N}[data-open] .pg-row`, { timeout: 20000 })
+  await p.waitForTimeout(800)
+  const reads = (p) => p.evaluate((N) => {
+    const w = document.querySelector(N)
+    const rgb = (c) => c.match(/[\d.]+/g).map(Number)
+    const lum = ([r, g, b]) => [r, g, b].map((v) => v / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0)
+    /** How well one colour reads on another, the first let through as much as it is (a link here is seven tenths there). */
+    const ratio = (ink, ground, through = 1) => { const [a, b] = [rgb(ink).slice(0, 3).map((v, i) => v * through + rgb(ground)[i] * (1 - through)), rgb(ground)].map(lum).sort((x, y) => y - x); return Math.round(((a + 0.05) / (b + 0.05)) * 100) / 100 }
+    const cs = (sel) => (w.querySelector(sel) ? getComputedStyle(w.querySelector(sel)) : null)
+    const [side, page] = [cs('.ss-window__side').backgroundColor, cs('.pgwin__body').backgroundColor]
+    return { theme: document.querySelector('.os').dataset.theme, side, page, bar: cs('.ss-window__main > .ss-window__bar').backgroundColor, ink: cs('.pg-title').color, label: ratio(cs('.pg-label').color, side), row: ratio(cs('.pg-pages .pg-row:not([aria-current])').color, side), search: ratio(getComputedStyle(w.querySelector('.pg-search input'), '::placeholder').color, side), words: ratio(cs('.pg-title').color, page), lead: cs('.pg-link__words') ? ratio(cs('.pg-link__words').color, page, Number(cs('.pg-link__words').opacity)) : null, done: cs('.pg-todos li[data-done] > span:last-child') ? ratio(cs('.pg-todos li[data-done] > span:last-child').color, page) : null }
+  }, N)
+  const dark = await reads(p)
+  await p.locator(`${N} .pg-row`, { hasText: '[Checklist]' }).click()
+  await p.waitForTimeout(300)
+  const darkDone = (await reads(p)).done
+  check('with the desk dark it is Notion’s own dark: the page and the bar over it on #191919, the sidebar on #202020, the words Notion’s pale ink; and every grey in it reads at 4.5 to 1 and over on its ground (a section’s label, a row, the search’s own word, a link, a to-do that is done)', dark.theme === 'dark' && dark.page === 'rgb(25, 25, 25)' && dark.bar === 'rgb(25, 25, 25)' && dark.side === 'rgb(32, 32, 32)' && dark.ink === 'rgb(240, 239, 237)' && [dark.label, dark.row, dark.search, dark.words, dark.lead, darkDone].every((n) => n >= 4.5), JSON.stringify({ ...dark, done: darkDone }))
   check('nothing went wrong on the way (Write)', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
   await t.ctx.close()
 
