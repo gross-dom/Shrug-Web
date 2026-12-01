@@ -29,12 +29,17 @@ const lines = (block: Block): Words[] => ('text' in block ? [block.text] : 'item
 const words = (page: Page) => folded([page.title, ...page.blocks.flatMap(lines).map(plain)].join(' ').replace(/\s+/g, ' '))
 
 /** A line's words as they are written: what is bold, bold; what is italic, italic; and what leads somewhere, a link that opens in a tab of its own. */
+// (a line that was broken in the middle of a sentence, as text pasted into Notion from elsewhere is, runs on: its
+// words are the page's own, and only where the line ends is the window's to decide. A break after a full stop, a
+// question or a colon is kept, and so is an empty line)
+const runOn = (said: string) => said.replace(/([^.?!:;\n])\n(?=\S)/g, '$1 ')
+
 function Say({ words }: { words: Words }) {
-  if (typeof words === 'string') return <>{words}</>
+  if (typeof words === 'string') return <>{runOn(words)}</>
   return (
     <>
       {words.map((run, i) => {
-        let said: ReactNode = run.t
+        let said: ReactNode = runOn(run.t)
         if (run.i) said = <em>{said}</em>
         if (run.b) said = <strong>{said}</strong>
         // (the words are a shade paler than the page's, as Notion has a link's; the link itself is not, so that the

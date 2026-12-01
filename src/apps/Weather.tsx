@@ -26,7 +26,8 @@ import { EraWeather } from './EraWeather'
 type Got = { told: Told } | { failed: true } | null
 
 // (in English, as the window is, on the visitor's own kind of clock: os/weather.ts)
-const clockIn = (zone: string, more: Intl.DateTimeFormatOptions = {}) => new Intl.DateTimeFormat(SPOKEN, { timeZone: zone, hour: 'numeric', minute: '2-digit', ...more })
+// (a twenty-four-hour clock says its hour in two figures, 01:07, as such a clock does: it was 1:07 in the small hours)
+const clockIn = (zone: string, more: Intl.DateTimeFormatOptions = {}) => new Intl.DateTimeFormat(SPOKEN, { timeZone: zone, hour: TWELVE ? 'numeric' : '2-digit', minute: '2-digit', ...more })
 const hourIn = (zone: string) => new Intl.DateTimeFormat(SPOKEN, { timeZone: zone, hour: 'numeric' })
 const dayIn = (zone: string) => new Intl.DateTimeFormat(SPOKEN, { timeZone: zone, weekday: 'short' })
 /** A time in a sentence: its parts are kept together on one line. */
