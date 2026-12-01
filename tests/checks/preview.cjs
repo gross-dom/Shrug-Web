@@ -5,6 +5,8 @@
 // is on the list, in Shrug 2 and Shrug 4, and any six digits but 000000 are right.)
 //   node preview.cjs http://127.0.0.1:4273/
 const A = require('./lib.cjs')
+// The fund's six rules of engagement, as the one-pager lists them
+const { RULES } = require('./faqs-words.cjs')
 const BASE = process.argv[2] || A.BASE
 
 let failed = 0
@@ -80,6 +82,11 @@ const check = (name, ok, detail = '') => {
 
   const words = await p.evaluate((P) => [...document.querySelectorAll(`${P} .pv-pages .op`)].map((op) => op.innerText).join('\n'), P)
   check('nothing on its pages is a note for Shrug: no line is in square brackets, and what stands there is what the site says (its rules, its first testimonials)', !/\[[^\]]*\]/.test(words) && /We always come with gifts!/.test(words) && /Kevin Olusola/.test(words) && /Shrug Capital is an early-stage venture fund\./.test(words.replace(/\s+/g, ' ')), words.match(/\[[^\]]*\]/)?.[0] ?? '')
+  // Its rules are the fund's rules of engagement, all six and word for word. They were under an answer of the FAQs until
+  // 2 Dec; the FAQs are Dom's ten about Shrug.VIP now, and the fund's answers are kept for this page (and the Terminal's
+  // hidden file) to go on quoting: `FUND_FAQS` in src/data/faqs.ts, and the six as the checks hold them in faqs-words.cjs
+  const works = await p.evaluate((P) => { const head = [...document.querySelectorAll(`${P} .pv-pages .op h2`)].find((h) => h.textContent.trim() === 'How we work'); const list = head?.nextElementSibling; return list?.tagName === 'UL' ? [...list.children].map((li) => li.textContent) : null }, P)
+  check('under “How we work” the page lists the fund’s six rules of engagement, word for word, as it did when they were an answer of the FAQs', !!works && RULES.length === 6 && works.join(' | ') === RULES.join(' | '), (works ?? ['no such list']).join(' | '))
 
   // the bar: zoom, the sidebar, and the keys
   await p.locator(`${P} .pvbar button[aria-label="Zoom In"]`).click()

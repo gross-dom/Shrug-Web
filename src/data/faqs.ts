@@ -84,7 +84,71 @@ export function waysOn(question: string): WayOn[] {
   return way.kind === 'doc' ? [onePager] : [{ label: way.label, href: way.href, leaves: false }, onePager]
 }
 
+// Dom's ten about Shrug.VIP (his message of 2 Dec), his words to the letter and in his order: the spellings
+// and the hyphens ("artefacts", "sign-up", "color") are his. Only the apostrophes are set as the rest of the
+// site's are. There are two links and no more: the one he wrote to shrug.vc, at the address he gave it, and
+// the words "WS Store", which open the site's own Workspace.
 export const FAQS: Faq[] = [
+  {
+    question: 'What is Shrug.VIP?',
+    answer:
+      'Firstly, welcome! Shrug.VIP is a love letter to technology, culture and infrastructure. Every app is something we’ve made or collected over the years: stories, writing, artefacts, chairs, books, art, emails, and more. The best way to get started is by clicking around. We’re sure you’ll find something interesting.',
+  },
+  {
+    question: 'Who is it for, and do I need an invite?',
+    answer:
+      'Anyone can come in, look around and get involved without creating an account. Sign in and you become a member, with a card, a pack of points and first look at what drops next. If you’re a founder, co-investor or a friend of Shrug, then you’re already on the list and we’ve got an account waiting for you. Just use the email address we have saved.',
+  },
+  {
+    question: 'What do Silver, Gold and Black cards mean?',
+    answer: 'Your card shapes what you can see and what you can redeem, and it changes color as you get more involved.',
+  },
+  {
+    question: 'What are points, and what can I do with them?',
+    answer: 'Points are how we say thank you. Spend them on products, books, art and chairs.',
+  },
+  {
+    question: 'Where do the products come from?',
+    answer: 'Some we make ourselves, like our chair and our books. Some we make with the companies we back, and some come from artists and partners we admire. The products we make are designed to be functionally beautiful.',
+  },
+  {
+    question: 'What is Workspace?',
+    answer: 'Workspace is a serious ergonomic chair in colors no office catalog would print, from Scuderia Red to Pearl Lavender. You can browse the range of available products in the [WS Store](app:workspace).',
+  },
+  {
+    question: 'How will I know when something new drops?',
+    answer: 'Members will receive updates when something new lands in the store, or when their points go up. If you’re not a member yet, you can sign-up via the Log In button.',
+  },
+  {
+    question: 'Who’s behind this?',
+    answer: 'Shrug Capital, an early-stage venture firm. Find out about us, here: [shrug.vc](http://shrug.vc).',
+  },
+  {
+    question: 'How do Shrug and VIP fit together?',
+    answer: 'Shrug invests in founders. VIP turns what they build into culture: experiences, products, books, drops, things people want to keep.',
+  },
+  {
+    question: 'I’m building something. How do I tell you about it?',
+    answer: 'There are many ways to reach us within Shrug.VIP. Have a look around!',
+  },
+]
+
+/** The question that says what Shrug.VIP is, the first of Dom's ten. It is where the item under About Shrug
+ * leads, in the menu of the desktop's mark, and that item is named by it (Dom, 2 Dec: "Update this based on
+ * the new FAQ items (What is Shrug.VIP?)". Until then the item was "What’s New in Shrug V", and led to the
+ * fund's question on what is different about Shrug V). It is found by its words: -1 once the question is
+ * gone or reworded, and then the menu does not offer it. */
+export const WHAT_IS_VIP = FAQS.findIndex((faq) => /^what is shrug\.vip\?$/i.test(faq.question))
+
+// ---- The fund's own answers, kept ----
+//
+// Until 2 Dec these ten were the site's FAQs: what Shrug Capital says of itself and of its fund, Shrug V,
+// in its own words. The FAQs app now shows Dom's ten about Shrug.VIP (`FAQS`, above), and not these. They
+// are kept because the one-pager and the Terminal quote them: both say the rules of engagement that the
+// answer on marketing lists (`listUnder`, below), and so the fund's words are still written once, here.
+// They are also still the FAQ page of the firm's own site, Shrug.VC (vc/src/pages/Faq.tsx), which is about
+// Shrug Capital and Shrug V and was not what Dom's ten were written for.
+export const FUND_FAQS: Faq[] = [
   {
     question: 'Why is it called Shrug V?',
     answer: 'Shrug V is the fifth fund, and the name says exactly that.',
@@ -164,26 +228,21 @@ And the gifts we used to make by instinct are now a system, with a product of ou
   },
 ]
 
-/** The question that says what has changed with the fund Shrug is on now. It is where "What’s New" leads:
- * in the menu of the desktop's mark, and in the phone's search. -1 once the question is gone or reworded,
- * and then neither offers it. */
-export const WHATS_NEW = FAQS.findIndex((faq) => /\bdifferent about shrug v\b/i.test(faq.question))
-
 // ---- Quoted elsewhere ----
 //
-// Two places on the site say a line of Shrug's that is in an answer above (the
-// terminal's hidden file, the foot of a company's card on the phone). They
-// read it from the answer, so that it is said once and in Shrug's words: when
-// an answer is reworded they follow, and when it no longer says the thing
-// they say nothing.
+// Two places on the site say lines of Shrug's that are in one of the fund's answers above (the one-pager's
+// list of how Shrug works, src/data/onepager.ts; the terminal's hidden file, src/apps/Terminal.tsx). They
+// read them from the answer, so that they are said once and in Shrug's words: when an answer is reworded
+// they follow, and when it no longer says the thing they say nothing. (`sentenceSaying` has nothing that
+// calls it now. It is as it was, and reads the FAQs.)
 
 /** The words of a run of an answer, bare. */
 const wordsOf = (parts: Inline[]) => parts.map((part) => (typeof part === 'string' ? part : 'em' in part ? part.em : 'struck' in part ? part.struck : part.label)).join('')
 
-/** A list in one of the answers, found by the line that leads into it ("Our rules of engagement:"): its
- * lines as bare words, exactly as they are written. Empty where no answer has such a list. */
+/** A list in one of the fund's answers, found by the line that leads into it ("Our rules of engagement:"):
+ * its lines as bare words, exactly as they are written. Empty where no answer has such a list. */
 export function listUnder(lead: RegExp): string[] {
-  for (const faq of FAQS) {
+  for (const faq of FUND_FAQS) {
     const blocks = faq.answer ? answerBlocks(faq.answer) : []
     const at = blocks.findIndex((block) => block.kind === 'p' && lead.test(wordsOf(block.parts)))
     const list = at < 0 ? undefined : blocks[at + 1]

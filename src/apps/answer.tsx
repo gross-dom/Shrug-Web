@@ -21,8 +21,9 @@ function Run({ part }: { part: Inline }) {
     )
   }
   if ('app' in part) {
-    // One of the site's own apps: it opens where the reader is. What an answer says of the conversation is
-    // said of the group itself (everyone "on our wall"), so that is what opens, not the list of conversations
+    // One of the site's own apps: it opens where the reader is ("WS Store" opens Workspace). What an answer
+    // says of the conversation is said of the group itself (the fund's answer had everyone "on our wall"; no
+    // answer of Dom's ten of 2 Dec points there), so that is what opens, not the list of conversations
     return (
       <button type="button" className="answer__link" onClick={() => (part.app === 'messages' ? showGroup() : launchApp(part.app))}>
         {part.label}

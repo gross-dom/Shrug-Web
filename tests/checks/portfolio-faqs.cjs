@@ -2,6 +2,8 @@
 //   node portfolio-faqs.cjs [base]        (base defaults to the dev server; the main session runs it on :4173)
 // Exits non-zero if anything fails. Findings covered are named beside each check.
 const A = require('./lib.cjs')
+// Dom's ten about Shrug.VIP (2 Dec), as a reader is shown them, and the two links his answers have
+const { FAQS: DOMS, LINKS } = require('./faqs-words.cjs')
 const BASE = process.argv[2] || process.env.BASE || 'http://127.0.0.1:5173/'
 
 let failed = 0
@@ -199,30 +201,41 @@ const BRACKET = '[Shrug’s answer goes here'
     const body = async () => (await win.locator('.faq__note').innerText()).replace(/\s+/g, ' ')
     const text = await body()
     // Every question has Shrug's answer now: nothing is on its way, and nothing is left for the editor to fill in
-    check('UX-4 FAQs: a question is answered in Shrug’s own words, with nothing left to come', text.includes('Shrug V is the fifth fund') && !text.includes(PENDING) && !(await win.innerText()).includes(BRACKET) && (await win.locator('.faq__pending, .faq__todo, .faq__way').count()) === 0, text.slice(0, 140))
+    check('UX-4 FAQs: a question is answered in Shrug’s own words, with nothing left to come', text.includes(DOMS[0].answer) && /^Firstly, welcome! Shrug\.VIP is a love letter /.test(DOMS[0].answer) && !text.includes(PENDING) && !(await win.innerText()).includes(BRACKET) && (await win.locator('.faq__pending, .faq__todo, .faq__way').count()) === 0, text.slice(0, 140))
     const previews = await win.locator('.faq-row .ss-row__preview').allInnerTexts()
     check('UX-4 FAQs: each row says how its answer begins', previews.length === 10 && previews.every((p) => p.trim().length > 12 && p.trim() !== 'Answer on its way'), previews.map((p) => p.trim().slice(0, 18)).join(' | '))
     check('AX-15 FAQs: "Question 1 of 10" is the readable grey', /^Question 1 of 10$/.test((await win.locator('.faq__meta').innerText()).trim()) && (await win.locator('.faq__meta').evaluate((el) => getComputedStyle(el).color)) === 'rgb(99, 100, 107)', await win.locator('.faq__meta').innerText())
-    // An answer keeps its shape: what it lists is a list, and a link in it is a link
-    await win.locator('.faq-row').nth(4).click()
-    await t.sleep(250)
-    const listed = await win.locator('.faq__note ul.answer__list > li').count()
-    check('FAQs: an answer that lists things is set as a list', listed === 15 && (await win.locator('.faq__note .answer > p').count()) >= 2, `${listed} items`)
-    // …and what it crosses out is crossed out: the answer is written "We are ~pleased to announce~ our go-to marketing checklist:"
-    const crossed = (note) => {
-      const s = note.querySelector('s.answer__struck')
-      const words = s ? [...s.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('') : null
-      return { words, line: s ? getComputedStyle(s).textDecorationLine : null, read: s?.closest('p').textContent ?? null, tilde: /~/.test(note.textContent) }
+    // The ten are Dom's (his message of 2 Dec), to the letter and in his order: each question in the list and over its
+    // answer, and each answer as he wrote it. (Until then the FAQs were the fund's ten, and one of those answers had two
+    // lists and words crossed out. None of Dom's has either, so what is held here is that every word of his is drawn and
+    // nothing else is: a link is its words, with none of the marks it is written with.)
+    const drawn = []
+    for (let i = 0; i < DOMS.length; i++) {
+      await win.locator('.faq-row').nth(i).click()
+      await t.sleep(200)
+      drawn.push(await win.evaluate((w) => {
+        const said = (el) => { const copy = el.cloneNode(true); copy.querySelectorAll('.sr-only').forEach((s) => s.remove()); return copy.textContent }
+        return { row: w.querySelector('.faq-row[aria-current] .ss-row__title').textContent, question: w.querySelector('.faq__title').textContent, answer: [...w.querySelectorAll('.faq__note .answer > *')].map(said).join('\n'), meta: w.querySelector('.faq__meta').textContent.trim(), links: [...w.querySelectorAll('.faq__note .answer__link')].map(said), marks: /[\[\]~*]/.test(w.querySelector('.faq__note').textContent) }
+      }))
     }
-    const struck = await win.locator('.faq__note').evaluate(crossed)
-    check('FAQs: words written between tildes are crossed out, with no tilde drawn', struck.words === 'pleased to announce' && struck.line === 'line-through' && !struck.tilde, JSON.stringify(struck))
-    check('FAQs: …and a screen reader is told where the crossing-out starts and stops', struck.read === 'We are crossed out: pleased to announce, end of crossing out, our go-to marketing checklist:', struck.read)
-    const preview = (await win.locator('.faq-row').nth(4).innerText()).replace(/\s+/g, ' ')
-    check('FAQs: …and the line under the question has the words, without the marks', preview.includes('We are pleased to announce our go-to marketing checklist:') && !/~/.test(preview), preview)
-    await win.locator('.faq-row').nth(6).click()
+    const off = drawn.map((d, i) => (d.row === DOMS[i].question && d.question === DOMS[i].question && d.answer === DOMS[i].answer && d.meta === `Question ${i + 1} of 10` && !d.marks ? null : `${i + 1}: ${JSON.stringify(d)}`)).filter(Boolean)
+    check('FAQs: the ten questions are Dom’s about Shrug.VIP, in his order, each with his answer to the letter', DOMS.length === 10 && (await win.locator('.faq-row').count()) === 10 && off.length === 0, off.join(' | ').slice(0, 500))
+    check('FAQs: the answers have two links and no more: “WS Store” in the sixth, “shrug.vc” in the eighth', drawn.every((d, i) => d.links.join('+') === (LINKS[i]?.says ?? '')), JSON.stringify(drawn.map((d) => d.links)))
+    // …and the line under each question in the list is how its answer begins, in the same words: a link's words, without its marks
+    const lines = (await win.locator('.faq-row .ss-row__preview').allInnerTexts()).map((line) => line.replace(/\s+/g, ' ').trim())
+    check('FAQs: …and the line under a question has the answer’s words, a link as its words and without the marks', lines.length === 10 && lines.every((line, i) => line === DOMS[i].answer) && / in the WS Store\.$/.test(lines[5]) && / here: shrug\.vc\.$/.test(lines[7]), lines.filter((line, i) => line !== DOMS[i].answer).join(' | ').slice(0, 300))
+    // The link Dom wrote goes to the address he gave it, in a tab of its own, and says so. (The tab is answered here, so
+    // that nothing of this run reaches the site it names.)
+    await win.locator('.faq-row').nth(7).click()
     await t.sleep(250)
-    const out = await win.locator('.faq__note a.answer__link').first().evaluate((a) => ({ href: a.href, target: a.target, rel: a.rel, says: a.textContent }))
-    check('FAQs: a link out of an answer opens in a new tab, and says so', /foundersfund\.com/.test(out.href) && out.target === '_blank' && out.rel === 'noreferrer' && /^Good Quests, opens in a new tab$/.test(out.says), JSON.stringify(out))
+    const out = await win.locator('.faq__note a.answer__link').first().evaluate((a) => ({ href: a.getAttribute('href'), target: a.target, rel: a.rel, says: a.textContent }))
+    check('FAQs: a link out of an answer opens in a new tab, and says so', out.href === LINKS[7].href && out.target === '_blank' && out.rel === 'noreferrer' && /^shrug\.vc, opens in a new tab$/.test(out.says), JSON.stringify(out))
+    await t.ctx.route(/^https?:\/\/shrug\.vc(\/|$)/, (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>shrug.vc (stand-in)</title>' }))
+    const [tab] = await Promise.all([t.ctx.waitForEvent('page', { timeout: 8000 }).catch(() => null), win.locator('.faq__note a.answer__link').first().click()])
+    await tab?.waitForLoadState('domcontentloaded').catch(() => {})
+    const went = { to: tab?.url() ?? null, tabs: t.ctx.pages().length, here: (await win.locator('.faq__title').innerText()).trim(), opener: tab ? await tab.evaluate(() => window.opener === null).catch(() => null) : null }
+    check('FAQs: pressed, “shrug.vc” opens http://shrug.vc in a tab of its own, which is handed nothing of this page, and the question stays as it was', went.to === 'http://shrug.vc/' && went.tabs === 2 && went.opener === true && went.here === DOMS[7].question, JSON.stringify(went))
+    await tab?.close().catch(() => {})
     await win.locator('.faq-row').first().click()
     await t.sleep(200)
 
@@ -252,9 +265,10 @@ const BRACKET = '[Shrug’s answer goes here'
 
     // DK-10: the window follows the search
     await field.click()
-    await field.pressSequentially('small fund')
+    // (words that only the eighth answer has: the first question, which is open, is not among what is found)
+    await field.pressSequentially('venture firm')
     await t.sleep(300)
-    check('DK-10 FAQs: the window follows the search as it is typed', (await win.locator('.faq__title').innerText()).trim() === 'Why should a founder make room for a small fund?', await win.locator('.faq__title').innerText())
+    check('DK-10 FAQs: the window follows the search as it is typed', (await win.locator('.faq__title').innerText()).trim() === 'Who’s behind this?' && (await win.locator('.faq-row').count()) === 1, await win.locator('.faq__title').innerText())
     await field.press('Enter')
     check('DK-10 FAQs: Return goes to the first question found', /faq-row/.test(await t.page.evaluate(() => document.activeElement?.className ?? '')), await focusOf(t.page))
     await field.focus()
@@ -263,7 +277,7 @@ const BRACKET = '[Shrug’s answer goes here'
     // Next question still goes where it says while a search is in
     await win.locator('[aria-label="Next question"]').click()
     await t.sleep(200)
-    check('DK-10 FAQs: Next still steps on while a search is in the field', (await win.locator('.faq__title').innerText()).trim() === 'Do you lead rounds or take board seats?', await win.locator('.faq__title').innerText())
+    check('DK-10 FAQs: Next still steps on while a search is in the field', (await win.locator('.faq__title').innerText()).trim() === 'How do Shrug and VIP fit together?', await win.locator('.faq__title').innerText())
     await field.focus()
     await field.press('Escape')
     check('DK-10 FAQs: Escape empties the search and keeps the caret in it', (await field.inputValue()) === '' && (await focusOf(t.page)) === 'input.search__input', await focusOf(t.page))
@@ -273,13 +287,15 @@ const BRACKET = '[Shrug’s answer goes here'
     check('UX-19 FAQs: an empty search says "No Results for “x”" and what to try', none === 'No Results for “zzzz” Check the spelling or try a new search.', none)
     await win.locator('.search__clear').click()
     check('DK-10 / tb-10 FAQs: the clear button keeps the caret in the field', (await field.inputValue()) === '' && (await focusOf(t.page)) === 'input.search__input', await focusOf(t.page))
-    // A link in an answer to the site's own chat opens the chat, in front
-    await win.locator('.faq-row').nth(8).click()
+    // A link in an answer to one of the site's own apps opens the app, in front: "WS Store", in the sixth answer, is
+    // Workspace. It is a button, with no address of its own, and nothing opens in a tab
+    await win.locator('.faq-row').nth(5).click()
     await t.sleep(250)
+    const ws = await win.locator('.faq__note button.answer__link').evaluate((b) => ({ says: b.textContent, href: b.getAttribute('href'), type: b.type, before: !!document.querySelector('.wf[data-app="workspace"][data-open]') }))
     await win.locator('.faq__note button.answer__link').click()
-    await t.sleep(700)
-    const chat = await t.page.evaluate(() => ({ front: document.querySelector('.wf[data-active]')?.getAttribute('data-app') ?? null, open: !!document.querySelector('.wf[data-app="messages"][data-open]') }))
-    check('FAQs: a link in an answer to the site’s own chat opens the chat', chat.front === 'messages' && chat.open, JSON.stringify(chat))
+    await t.sleep(900)
+    const app = await t.page.evaluate(() => ({ front: document.querySelector('.wf[data-active]')?.getAttribute('data-app') ?? null, open: !!document.querySelector('.wf[data-app="workspace"][data-open]') }))
+    check('FAQs: a link in an answer to one of the site’s own apps opens the app: “WS Store” opens Workspace, in front', ws.says === LINKS[5].says && ws.href === null && ws.type === 'button' && !ws.before && app.front === LINKS[5].app && app.open && t.ctx.pages().length === 1, JSON.stringify({ ws, app, tabs: t.ctx.pages().length }))
     // …which leaves this window behind it: the question picked in its list is grey there, not the blue of the window in front
     const behind = await t.page.evaluate(() => { const row = document.querySelector('.wf[data-app="notes"] .faq-row[data-selected]'); return row ? { ground: getComputedStyle(row).backgroundColor, words: getComputedStyle(row.querySelector('.ss-row__title')).color } : null })
     check('FAQs: behind another window the question picked is grey with dark words', !!behind && behind.ground === 'rgb(220, 220, 225)' && behind.words === 'rgb(29, 29, 31)', JSON.stringify(behind))
@@ -290,7 +306,7 @@ const BRACKET = '[Shrug’s answer goes here'
     const d = await desk('open=faqs&draft')
     const dw = d.page.locator('.wf[data-app="notes"]')
     const dt = (await dw.locator('.faq__note').innerText()).replace(/\s+/g, ' ')
-    check('UX-4 FAQs with ?draft: an answered question reads the same, with no note for the editor', dt.includes('Shrug V is the fifth fund') && !dt.includes(BRACKET) && (await dw.locator('.faq__todo').count()) === 0, dt.slice(0, 120))
+    check('UX-4 FAQs with ?draft: an answered question reads the same, with no note for the editor', dt.includes(DOMS[0].question) && dt.includes(DOMS[0].answer) && !dt.includes(BRACKET) && (await dw.locator('.faq__todo').count()) === 0, dt.slice(0, 120))
     await d.ctx.close()
   }
 
@@ -379,24 +395,42 @@ const BRACKET = '[Shrug’s answer goes here'
     const rows = await t.page.locator(`${front} .notes-row`).evaluateAll((els) => els.map((el) => ({ seen: el.innerText.replace(/\s+/g, ' ').trim(), read: el.textContent.replace(/\s+/g, ' ').trim() })))
     check('UX-4 Notes: each question\'s row says how its answer begins', rows.length === 10 && rows.every((r) => !/Answer on its way|No additional text/.test(r.seen) && r.seen.length > 40), rows[0]?.seen)
     check('AX-23 Notes: a row\'s parts are set apart for a screen reader', rows.every((r) => /\?\s?, [^,]+, .{12,}$/.test(r.read)), rows[0]?.read)
-    await A.at(t.page, 'notes', ['f:faqs', 'n:3'])
+    // (the second question: its answer is the longest of the ten)
+    await A.at(t.page, 'notes', ['f:faqs', 'n:1'])
     const note = (await t.page.locator(`${front} .notes-note`).innerText()).replace(/\s+/g, ' ')
-    check('UX-4 Notes: a question is answered in Shrug’s own words, with nothing left to come', note.includes('Where do you find opportunities?') && note.length > 200 && !note.includes(PENDING) && !note.includes(BRACKET) && (await t.page.locator(`${front} .notes-slot, ${front} .notes-way`).count()) === 0 && (await t.page.locator(`${front} .notes-note .answer > p`).count()) >= 1, note.slice(0, 160))
-    await A.at(t.page, 'notes', ['f:faqs', 'n:4'])
-    check('Notes: an answer that lists things is set as a list', (await t.page.locator(`${front} .notes-note ul.answer__list > li`).count()) === 15)
-    const struck = await t.page.locator(`${front} .notes-note`).evaluate((note) => {
-      const s = note.querySelector('s.answer__struck')
-      return { words: s ? [...s.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('') : null, line: s ? getComputedStyle(s).textDecorationLine : null, read: s?.closest('p').textContent ?? null, tilde: /~/.test(note.textContent) }
-    })
-    check('Notes: words written between tildes are crossed out there too, and said to be', struck.words === 'pleased to announce' && struck.line === 'line-through' && !struck.tilde && struck.read === 'We are crossed out: pleased to announce, end of crossing out, our go-to marketing checklist:', JSON.stringify(struck))
-    await A.at(t.page, 'notes', ['f:faqs', 'n:6'])
-    const out = await t.page.locator(`${front} .notes-note a.answer__link`).first().evaluate((a) => ({ href: a.href, target: a.target, says: a.textContent }))
-    check('Notes: a link out of an answer opens in a new tab, and says so', /foundersfund\.com/.test(out.href) && out.target === '_blank' && /, opens in a new tab$/.test(out.says), JSON.stringify(out))
-    await A.at(t.page, 'notes', ['f:faqs', 'n:8'])
-    const smallFund = (await t.page.locator(`${front} .notes-note`).innerText()).replace(/\s+/g, ' ')
+    check('UX-4 Notes: a question is answered in Shrug’s own words, with nothing left to come', note.includes('Who is it for, and do I need an invite?') && note.includes(DOMS[1].answer) && note.length > 200 && !note.includes(PENDING) && !note.includes(BRACKET) && (await t.page.locator(`${front} .notes-slot, ${front} .notes-way`).count()) === 0 && (await t.page.locator(`${front} .notes-note .answer > p`).count()) >= 1, note.slice(0, 160))
+    // The ten are Dom's there too (his message of 2 Dec), to the letter and in his order: each as a row of the list, and
+    // each as a note with his answer. (The fund's ten, which they replace, had lists and words crossed out; none of his
+    // has, so what is held is that every word of his is drawn and nothing else: a link is its words, without its marks.)
+    const listed = await (async () => { await A.at(t.page, 'notes', ['f:faqs']); return t.page.locator(`${front} .notes-row .ios-cell__title`).allTextContents() })()
+    const read = []
+    for (let i = 0; i < DOMS.length; i++) {
+      await A.at(t.page, 'notes', ['f:faqs', `n:${i}`], null, 500)
+      read.push(await t.page.locator(`${front} .notes-note`).evaluate((n) => {
+        const said = (el) => { const copy = el.cloneNode(true); copy.querySelectorAll('.sr-only').forEach((s) => s.remove()); return copy.textContent }
+        return { question: n.querySelector('.notes-note__title').textContent, answer: [...n.querySelectorAll('.notes-note__body > *')].map(said).join('\n'), links: [...n.querySelectorAll('.answer__link')].map(said), marks: /[\[\]~*]/.test(n.textContent) }
+      }))
+    }
+    const astray = read.map((r, i) => (listed[i] === DOMS[i].question && r.question === DOMS[i].question && r.answer === DOMS[i].answer && !r.marks ? null : `${i + 1}: ${listed[i]} ${JSON.stringify(r)}`)).filter(Boolean)
+    check('Notes: the ten questions are Dom’s about Shrug.VIP, in his order, each with his answer to the letter', listed.length === 10 && read.length === 10 && astray.length === 0, astray.join(' | ').slice(0, 500))
+    check('Notes: the answers have two links and no more: “WS Store” in the sixth, “shrug.vc” in the eighth', read.every((r, i) => r.links.join('+') === (LINKS[i]?.says ?? '')), JSON.stringify(read.map((r) => r.links)))
+    await A.at(t.page, 'notes', ['f:faqs', 'n:7'])
+    const out = await t.page.locator(`${front} .notes-note a.answer__link`).first().evaluate((a) => ({ href: a.getAttribute('href'), target: a.target, rel: a.rel, says: a.textContent }))
+    check('Notes: a link out of an answer opens in a new tab, and says so', out.href === LINKS[7].href && out.target === '_blank' && out.rel === 'noreferrer' && /^shrug\.vc, opens in a new tab$/.test(out.says), JSON.stringify(out))
+    // (the tab is answered here, so that nothing of this run reaches the site it names)
+    await t.ctx.route(/^https?:\/\/shrug\.vc(\/|$)/, (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>shrug.vc (stand-in)</title>' }))
+    const [tab] = await Promise.all([t.ctx.waitForEvent('page', { timeout: 8000 }).catch(() => null), t.page.locator(`${front} .notes-note a.answer__link`).first().tap()])
+    await tab?.waitForLoadState('domcontentloaded').catch(() => {})
+    const went = { to: tab?.url() ?? null, tabs: t.ctx.pages().length, here: (await A.state(t.page)).place?.stack?.join() ?? null }
+    check('Notes: tapped, “shrug.vc” opens http://shrug.vc in a tab of its own, and the note stays as it was', went.to === 'http://shrug.vc/' && went.tabs === 2 && went.here === 'f:faqs,n:7', JSON.stringify(went))
+    await tab?.close().catch(() => {})
+    await t.page.bringToFront()
+    await A.at(t.page, 'notes', ['f:faqs', 'n:5'])
+    const ws = await t.page.locator(`${front} .notes-note button.answer__link`).evaluate((b) => ({ says: b.textContent, href: b.getAttribute('href'), h: Math.round(b.getBoundingClientRect().height) }))
     await t.page.locator(`${front} .notes-note button.answer__link`).tap()
     await t.sleep(1100)
-    check('Notes: a link in an answer to the site’s own chat opens Messages', (await A.state(t.page)).place?.app === 'messages', JSON.stringify((await A.state(t.page)).place))
+    const wsPlace = (await A.state(t.page)).place
+    check('Notes: a link in an answer to one of the site’s own apps opens the app: “WS Store” opens Workspace', ws.says === LINKS[5].says && ws.href === null && wsPlace?.app === LINKS[5].app && (await t.page.locator('.sb-slot[data-front][data-app="workspace"]').count()) === 1 && t.ctx.pages().length === 1, JSON.stringify({ ws, place: wsPlace, tabs: t.ctx.pages().length }))
 
     // UX-16: Contacts, a company with no site
     await A.at(t.page, 'finder', ['co:YOLO'])
@@ -509,9 +543,9 @@ const BRACKET = '[Shrug’s answer goes here'
     // The editor's view has nothing left to show in Notes: an answered question reads the same
     const d = await A.open(browser, { device: 'iphone', base: BASE, query: 'still&draft' })
     await A.unlock(d.page)
-    await A.at(d.page, 'notes', ['f:faqs', 'n:3'])
+    await A.at(d.page, 'notes', ['f:faqs', 'n:1'])
     const dn = (await d.page.locator(`${front} .notes-note`).innerText()).replace(/\s+/g, ' ')
-    check('UX-4 Notes with ?draft: an answered question reads the same, with no note for the editor', dn.length > 200 && !dn.includes(BRACKET) && (await d.page.locator(`${front} .notes-slot`).count()) === 0, dn.slice(0, 120))
+    check('UX-4 Notes with ?draft: an answered question reads the same, with no note for the editor', dn.length > 200 && dn.includes(DOMS[1].question) && dn.includes(DOMS[1].answer) && !dn.includes(BRACKET) && (await d.page.locator(`${front} .notes-slot`).count()) === 0, dn.slice(0, 120))
     await d.ctx.close()
 
     // PH-7: the narrowest phone
@@ -640,7 +674,7 @@ const BRACKET = '[Shrug’s answer goes here'
 
     await A.at(k.page, 'notes', ['f:faqs'])
     await k.page.locator(`${front} .ios-search__input`).click()
-    await k.page.keyboard.type('gifts')
+    await k.page.keyboard.type('points')
     await k.sleep(300)
     const nwhere = async () => ({ ...(await k.page.evaluate((front) => { const f = document.querySelector(`${front} .ios-search__input`); return { value: f?.value ?? null, focused: !!f && document.activeElement === f } }, front)), stack: (await A.state(k.page)).place?.stack?.join() ?? null })
     const n = []
@@ -652,13 +686,15 @@ const BRACKET = '[Shrug’s answer goes here'
     check('MK-15 Notes: Escape empties the search, then lets go, then goes Back', n[0].value === '' && n[0].focused && !n[1].focused && n[1].stack === 'f:faqs' && n[2].stack === '', JSON.stringify(n))
     await k.ctx.close()
 
-    // A long answer can be read to its end from the keyboard: the page of a note takes the keyboard itself,
-    // and is named by its question (there is nothing in an answer to press, so nothing else in it could)
+    // An answer longer than its page can be read to its end from the keyboard: the page of a note takes the keyboard
+    // itself, and is named by its question (an answer may have nothing in it to press, so nothing else in it could).
+    // Dom's ten of 2 Dec are short, and none runs past the page on a laptop: this is looked at where the longest of
+    // them does, on a screen short enough that its window is too (900 by 500), and on a small phone (320 by 480)
     {
-      const w = await A.open(browser, { device: 'laptop', base: BASE, query: 'still&open=faqs' })
+      const w = await A.open(browser, { device: { w: 900, h: 500, dpr: 1 }, base: BASE, query: 'still&open=faqs' })
       await up(w.page)
       await w.sleep(1300)
-      await w.page.locator('.wf[data-app="notes"] .faq-row').nth(4).click()
+      await w.page.locator('.wf[data-app="notes"] .faq-row').nth(1).click()
       await w.sleep(300)
       const pane = w.page.locator('.wf[data-app="notes"] .faq__body')
       const said = await pane.evaluate((el) => ({ tab: el.tabIndex, role: el.getAttribute('role'), name: document.getElementById(el.getAttribute('aria-labelledby') || '')?.textContent?.trim() ?? null, scrolls: el.scrollHeight > el.clientHeight + 40 }))
@@ -666,12 +702,12 @@ const BRACKET = '[Shrug’s answer goes here'
       await w.page.keyboard.press('End')
       await w.sleep(500)
       const read = await pane.evaluate((el) => ({ top: Math.round(el.scrollTop), end: el.scrollHeight - el.clientHeight, ring: el.matches(':focus-visible') ? getComputedStyle(el).outlineStyle : 'none' }))
-      check('the desktop: a long answer\'s page takes the keyboard, is named by its question, and End reads it to its foot', said.tab === 0 && said.role === 'group' && said.name === 'How do you do marketing?' && said.scrolls && read.top > 40 && Math.abs(read.top - read.end) <= 2 && read.ring === 'solid', JSON.stringify({ said, read }))
+      check('the desktop: the page of an answer longer than it takes the keyboard, is named by its question, and End reads it to its foot', said.tab === 0 && said.role === 'group' && said.name === 'Who is it for, and do I need an invite?' && said.scrolls && read.top > 40 && Math.abs(read.top - read.end) <= 2 && read.ring === 'solid', JSON.stringify({ said, read }))
       await w.ctx.close()
 
-      const ph = await A.open(browser, { device: { w: 600, h: 900, dpr: 1 }, base: BASE, query: 'still' })
+      const ph = await A.open(browser, { device: { w: 320, h: 480, dpr: 1 }, base: BASE, query: 'still' })
       await A.unlock(ph.page)
-      await A.at(ph.page, 'notes', ['f:faqs', 'n:4'])
+      await A.at(ph.page, 'notes', ['f:faqs', 'n:1'])
       const page = ph.page.locator(`${front} [data-scroller]`)
       const psaid = await page.evaluate((el) => ({ tab: el.tabIndex, role: el.getAttribute('role'), name: document.getElementById(el.getAttribute('aria-labelledby') || '')?.textContent?.trim() ?? null, scrolls: el.scrollHeight > el.clientHeight + 40 }))
       await ph.page.keyboard.press('Tab')
@@ -679,7 +715,7 @@ const BRACKET = '[Shrug’s answer goes here'
       await ph.page.keyboard.press('End')
       await ph.sleep(500)
       const pread = await page.evaluate((el) => ({ top: Math.round(el.scrollTop), end: el.scrollHeight - el.clientHeight }))
-      check('the phone: a question\'s note takes Tab first, is named by its question, and End reads it to its foot', psaid.tab === 0 && psaid.role === 'group' && psaid.name === 'How do you do marketing?' && psaid.scrolls && onPage && pread.top > 40 && Math.abs(pread.top - pread.end) <= 2, JSON.stringify({ psaid, onPage, pread }))
+      check('the phone: a question\'s note takes Tab first, is named by its question, and End reads it to its foot', psaid.tab === 0 && psaid.role === 'group' && psaid.name === 'Who is it for, and do I need an invite?' && psaid.scrolls && onPage && pread.top > 40 && Math.abs(pread.top - pread.end) <= 2, JSON.stringify({ psaid, onPage, pread }))
       // a note of the visitor's own has a field in it, which is what takes the keyboard there
       await A.at(ph.page, 'notes', [])
       await ph.page.locator(`${front} button[aria-label="New Note"]`).first().click()

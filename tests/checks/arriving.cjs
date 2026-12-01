@@ -1,6 +1,8 @@
 // Whatever goes wrong while the site arrives, is there something on screen and a way on?
 //   node arriving.cjs [base]
 const A = require('./lib.cjs')
+// Dom's ten about Shrug.VIP (2 Dec), as a reader is shown them: the plain version has the site's FAQs
+const { FAQS: DOMS } = require('./faqs-words.cjs')
 const path = require('path')
 const BASE = process.argv[2] || 'http://127.0.0.1:4273/'
 const OUT = path.join(__dirname, '..', 'audit', 'shots', 'land')
@@ -94,6 +96,11 @@ const afresh = async (page, go) => {
       return { h1: m.querySelector('h1')?.textContent, quotes: m.querySelectorAll('blockquote').length, companies: m.querySelectorAll('.plain-more + ul > li').length, answers: m.querySelectorAll('h3').length, scrolls: m.scrollHeight > m.clientHeight, fills: r.width === innerWidth && r.height === innerHeight, note: !!m.querySelector('.plain-note') && getComputedStyle(m.querySelector('.plain-note')).display !== 'none' }
     })
     check(`${device}: the plain version reads`, read && read.h1 === 'Shrug' && read.quotes === 12 && read.companies === 79 && read.scrolls && read.fills, JSON.stringify(read))
+    // Its FAQs are the site's own (tools/page.ts writes them from the same list): Dom's ten about Shrug.VIP, in his order
+    // and to the letter, with the two links his answers have. With no app to open, the link to one of the site's apps
+    // is the address that opens it
+    const asked = await t.page.evaluate(() => { const m = document.querySelector('#root > .plain'); return m ? { said: [...m.querySelectorAll('dl > dt')].map((dt) => ({ question: dt.textContent, answer: dt.nextElementSibling?.tagName === 'DD' ? dt.nextElementSibling.textContent : null })), links: [...m.querySelectorAll('dl a')].map((a) => `${a.textContent} -> ${a.getAttribute('href')}`) } : null })
+    check(`${device}: the plain version’s FAQs are Dom’s ten about Shrug.VIP, each with his answer to the letter, “WS Store” the address that opens Workspace and “shrug.vc” the address he gave`, !!asked && asked.said.length === 10 && asked.said.every((faq, i) => faq.question === DOMS[i].question && faq.answer === DOMS[i].answer) && asked.links.length === 2 && /^WS Store -> https?:\/\/[^/]+\/\?open=(chair|workspace)$/.test(asked.links[0]) && asked.links[1] === 'shrug.vc -> http://shrug.vc', JSON.stringify(asked && { n: asked.said.length, first: asked.said[0]?.question, links: asked.links }))
     await t.page.screenshot({ path: path.join(OUT, `${device}-plain.png`) })
     await t.ctx.close()
 

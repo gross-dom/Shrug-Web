@@ -411,28 +411,44 @@ const parts = {
     const inBench = await t.page.evaluate(() => { const w = document.querySelector('.wf[data-app="bench"][data-open]'); return w ? { front: document.querySelector('.wf[data-active]')?.dataset.app ?? null, name: w.getAttribute('aria-label'), says: [...w.querySelectorAll('.bench__item')].map((b) => b.getAttribute('aria-label')), ids: [...w.querySelectorAll('.bench__item')].map((b) => b.dataset.bench), lock: !!w.querySelector('.bench__item[data-bench="updates"] [data-lock]'), locks: w.querySelectorAll('.bench__item [data-lock]').length, foot: w.querySelector('.portal__foot')?.textContent.replace(/\s+/g, ' ').trim() ?? null, title: document.title } : null })
     check('desk: the Bench opens as a folder, in front, with the four in it, each a button named for what it opens; the locked folder, Updates, says it is locked and is the one that wears a padlock; and its foot counts them', !!inBench && inBench.front === 'bench' && inBench.name === 'Bench' && inBench.title === 'Bench · Shrug' && inBench.ids.join() === A.IN_BENCH.map(([id]) => id).join() && inBench.says.join(' | ') === A.IN_BENCH.map(([id, name]) => (id === 'updates' ? `${name}, locked` : name)).join(' | ') && inBench.lock && inBench.locks === 1 && inBench.foot === '4 items', JSON.stringify(inBench))
     check('title: names the window in front', names.title === 'Portfolio · Shrug', names.title)
-    check('menus: What’s New in Shrug V is in the mark\'s menu, straight under About Shrug', names.mark[0] === 'About Shrug' && names.mark[1] === 'What’s New in Shrug V', JSON.stringify(names.mark.slice(0, 3)))
+    // The item under About Shrug is the first of the FAQs' questions, in its own words (Dom, 2 Dec: "Update this based
+    // on the new FAQ items (What is Shrug.VIP?)"). It was "What’s New in Shrug V", and led to a question on the fund
+    // that the FAQs, which are his ten about Shrug.VIP now, no longer have
+    check('menus: What is Shrug.VIP? is in the mark\'s menu, straight under About Shrug, where What’s New in Shrug V was', names.mark[0] === 'About Shrug' && names.mark[1] === 'What is Shrug.VIP?' && !names.mark.some((n) => /What[’']s New|Shrug V\b/.test(n)), JSON.stringify(names.mark.slice(0, 3)))
     await t.ctx.close()
 
-    // What’s New in Shrug V opens the FAQs on the question that says what is different about it, whatever they were on
+    // What is Shrug.VIP? opens the FAQs on the question of that name, whatever they were on
     const faqs = (page) => page.evaluate(() => {
-      const w = document.querySelector('.wf[data-app="notes"]')
-      return { front: document.querySelector('.wf[data-active]')?.getAttribute('data-app') ?? null, title: w?.querySelector('.faq__title')?.textContent.trim() ?? null, row: w?.querySelector('.faq-row[aria-current]')?.textContent.trim().slice(0, 31) ?? null, search: w?.querySelector('.search__input')?.value ?? null }
+      const w = document.querySelector('.wf[data-app="notes"][data-open]')
+      return { front: document.querySelector('.wf[data-active]')?.getAttribute('data-app') ?? null, open: [...document.querySelectorAll('.wf[data-open]')].map((win) => win.dataset.app), title: w?.querySelector('.faq__title')?.textContent.trim() ?? null, meta: w?.querySelector('.faq__meta')?.textContent.trim() ?? null, row: w?.querySelector('.faq-row[aria-current] .ss-row__title')?.textContent.trim() ?? null, rows: w?.querySelectorAll('.faq-row').length ?? 0, search: w?.querySelector('.search__input')?.value ?? null, items: [...document.querySelectorAll('[data-menu] [data-menu-item]')].map((i) => i.textContent.trim()) }
     })
     t = await fresh('desktop', 'still&open=faqs')
-    await t.page.locator('.wf[data-app="notes"] .search__input').fill('gifts')
+    // (words that only the eighth answer has: the window follows the search to it, and the first question is left out)
+    await t.page.locator('.wf[data-app="notes"] .search__input').fill('venture firm')
     await t.page.waitForTimeout(300)
     const looking = await faqs(t.page)
-    await choose(t.page, 'mark', 'What’s New in Shrug V')
+    await choose(t.page, 'mark', 'What is Shrug.VIP?')
     await t.page.waitForTimeout(400)
     let news = await faqs(t.page)
-    check('menus: What’s New in Shrug V shows the FAQ on what is different about Shrug V, and lets go of a search that left it out', looking.title !== 'What’s different about Shrug V?' && news.front === 'notes' && news.title === 'What’s different about Shrug V?' && news.row === 'What’s different about Shrug V?' && news.search === '', JSON.stringify([looking, news]))
+    check('menus: What is Shrug.VIP? shows the FAQ of that name, the first of the ten, and lets go of a search that left it out', looking.title === 'Who’s behind this?' && looking.rows === 1 && news.front === 'notes' && news.title === 'What is Shrug.VIP?' && news.row === 'What is Shrug.VIP?' && news.meta === 'Question 1 of 10' && news.rows === 10 && news.search === '', JSON.stringify([looking, news].map(({ items, ...rest }) => rest)))
+    check('menus: What’s New in Shrug V is nowhere: no menu has an item of that name, or one that names Shrug V', news.items.length > 12 && news.items.filter((n) => n === 'What is Shrug.VIP?').length === 1 && news.items.includes('About Shrug') && news.items.includes('Next Question') && !news.items.some((n) => /What[’']s New|Shrug V\b/.test(n)), JSON.stringify(news.items.filter((n) => /New|Shrug/.test(n))))
     await t.ctx.close()
+    // By keyboard, on a bare desk. (The FAQs open on their first question when nothing has been picked, and it is the
+    // first that the item leads to: so that this says something, they are left on the eighth and put away first,
+    // which leaves the desk bare again)
     t = await fresh('desktop', 'still&empty')
-    await chooseByKeys(t.page, 'mark', 'What’s New in Shrug V')
+    await t.page.click('[data-dock-app="notes"]')
+    await t.page.waitForTimeout(700)
+    await t.page.locator('.wf[data-app="notes"] .faq-row').nth(7).click()
+    await t.page.waitForTimeout(300)
+    const left = await faqs(t.page)
+    await t.page.click('.wf[data-app="notes"] .wf__light[data-kind="close"]')
+    await t.page.waitForTimeout(700)
+    const bare = await faqs(t.page)
+    await chooseByKeys(t.page, 'mark', 'What is Shrug.VIP?')
     await t.page.waitForTimeout(500)
     news = await faqs(t.page)
-    check('menus: chosen by keyboard on a bare desk, it opens the FAQs window on it and the keyboard goes into the window', news.front === 'notes' && news.title === 'What’s different about Shrug V?' && (await focusIs(t.page)) === 'wf:notes', `${JSON.stringify(news)} focus ${await focusIs(t.page)}`)
+    check('menus: chosen by keyboard on a bare desk, it opens the FAQs window on it and the keyboard goes into the window', left.title === 'Who’s behind this?' && bare.open.length === 0 && news.front === 'notes' && news.open.join() === 'notes' && news.title === 'What is Shrug.VIP?' && news.meta === 'Question 1 of 10' && (await focusIs(t.page)) === 'wf:notes', `${JSON.stringify([left, bare, news].map(({ items, ...rest }) => rest))} focus ${await focusIs(t.page)}`)
     await t.ctx.close()
 
     // The mark shrugs when the desk has nothing to give: its arms lift once for a command the terminal does

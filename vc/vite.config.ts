@@ -6,7 +6,8 @@ import react from '@vitejs/plugin-react'
 
 // Shrug.VC: the firm's own site. It is one of the sites kept in this repository, in a folder of its own,
 // and is built by itself (`npm run build:vc`) into vc/dist. What it says is read from the same data the
-// desktop site reads (src/data: the quotes, the portfolio, the FAQs, the drops), so the two never disagree,
+// desktop site reads (src/data: the quotes, the portfolio, the drops), so the two never disagree; its FAQs are
+// kept there too (`FUND_FAQS` in src/data/faqs.ts: the fund's own, which the desktop site's were until 2 Dec),
 // and the pictures of that data which this site shows (the drops' photographs) are copied in from public/.
 // (The faces of the people quoted are not among them: a testimonial here has no picture, Dom, 1 Dec, so
 // public/people is left where it is and none of it is in this site.)

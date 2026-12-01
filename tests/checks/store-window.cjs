@@ -406,6 +406,14 @@ const check = (name, ok, detail = '') => {
   check('the free one opens in the reader with nothing asked: the book’s name in the bar, two pages side by side in white serif on black, each with its number, and it begins at its title', (await asking(p)) === null && r.title === 'Frequently Asked' && /^1 of \d+ \| 2 of \d+$/.test(r.nums) && pagesAll >= 4 && /^title/.test(r.seen) && r.dark === 'rgb(0, 0, 0)' && r.serif && r.shelf, JSON.stringify(r))
   check('on its first pages there is no arrow back (it could be taken for the way out), only the one on', !r.prev && r.next, JSON.stringify({ prev: r.prev, next: r.next }))
   check('nothing in its bar sends them to the store: it is not a book the store sells', r.get === undefined, String(r.get))
+  // (The letters are made larger here, before the pages are turned, and not after as they were until 2 Dec. The book
+  // is set from the FAQs, which are Dom's ten about Shrug.VIP now, and they are short: four pages of it in the letters
+  // it opens in, which is two to turn between. In the larger ones it runs to a fifth, and so has a page to turn on to
+  // from its third and fourth, which is what the turning below needs)
+  await p.locator(`${WIN('books')} .rd-tool[aria-label^="Text size"]`).click(); await p.waitForTimeout(500)
+  r = await rd()
+  const larger = Number(/of (\d+)/.exec(r.nums)?.[1] ?? 0)
+  check('larger letters make more pages of it, and it is still at its title', larger > pagesAll && new RegExp(`^1 of ${larger} \\| 2 of ${larger}$`).test(r.nums) && /^title/.test(r.seen), `${pagesAll} then ${larger}: ${r.nums}`)
   await p.keyboard.press('ArrowRight'); await p.waitForTimeout(500)
   r = await rd()
   check('the right arrow turns the page: the next two, and now there is an arrow back', /^3 of \d+ \| 4 of \d+$/.test(r.nums) && !/^title/.test(r.seen) && r.prev && r.next, JSON.stringify(r))
@@ -417,15 +425,21 @@ const check = (name, ok, detail = '') => {
   const toc = await p.locator(`${WIN('books')} .rd-toc button`).allInnerTexts()
   await p.locator(`${WIN('books')} .rd-toc button`).first().click(); await p.waitForTimeout(500)
   r = await rd()
-  check('the contents lists its chapters, and one picked is turned to', toc.length >= 5 && toc[0] === 'Why is it called Shrug V?' && /q1/.test(r.seen) && (await p.locator(`${WIN('books')} .rd-toc`).count()) === 0, JSON.stringify({ toc: toc.length, first: toc[0], r }))
-  await p.locator(`${WIN('books')} .rd-tool[aria-label^="Text size"]`).click(); await p.waitForTimeout(500)
-  const larger = Number(/of (\d+)/.exec((await rd()).nums)?.[1] ?? 0)
-  check('larger letters make more pages of it', larger > pagesAll, `${pagesAll} then ${larger}`)
+  // (its chapters are the FAQs' questions: Dom's ten about Shrug.VIP, of 2 Dec, in his order. tests/checks/faqs-words.cjs)
+  const asked = require('./faqs-words.cjs').FAQS.map((faq) => faq.question)
+  check('the contents lists its chapters, and one picked is turned to', toc.length >= 5 && toc[0] === 'What is Shrug.VIP?' && toc.map((line) => line.trim()).join(' | ') === asked.join(' | ') && /q1/.test(r.seen) && (await p.locator(`${WIN('books')} .rd-toc`).count()) === 0, JSON.stringify({ toc: toc.length, first: toc[0], r }))
   // to its last pages: no arrow on from there
+  // (A press on the page first, which puts the keyboard back in the book. Picking a chapter from the Contents leaves
+  // the keyboard nowhere: the row that was pressed goes with the list, and the arrows and Escape, which are the
+  // window's, are not heard again until something in it is pressed. Until 2 Dec the letters were made larger at this
+  // point, and that press did as much. The fault is the reader's own, src/apps/Reader.tsx; it is reported and not
+  // put right here, and nothing below says the keyboard is kept through the Contents)
+  await p.locator(`${WIN('books')} .rd-clip`).click({ position: { x: 60, y: 60 } }); await p.waitForTimeout(200)
   for (let n = 0; n < larger; n++) { await p.keyboard.press('ArrowRight'); await p.waitForTimeout(60) }
   await p.waitForTimeout(500)
   r = await rd()
-  check('on its last pages there is no arrow on, only the one back', new RegExp(`(^|\\| )${larger} of ${larger}$`).test(r.nums) && r.prev && !r.next, JSON.stringify({ nums: r.nums, prev: r.prev, next: r.next }))
+  // (its last page is on the right of the two, or, where there is an odd number of them as there is now, by itself on the left with nothing beside it)
+  check('on its last pages there is no arrow on, only the one back', new RegExp(`(^|\\| )${larger} of ${larger}$|^${larger} of ${larger} \\| $`).test(r.nums) && r.prev && !r.next, JSON.stringify({ nums: r.nums, prev: r.prev, next: r.next }))
   await p.keyboard.press('Escape'); await p.waitForTimeout(400)
   check('Escape closes the book, back at the Library', (await p.locator(`${WIN('books')} .rd`).count()) === 0 && (await shelf()) === LIBRARY, await shelf())
   // ---- a book's page in the store: its pictures, and the arrows over them

@@ -11,7 +11,8 @@ import { ABOUT, DRAFT, SITE } from './site'
 // visitor never reads a note written for Shrug, so a line that has not been written is left off the page
 // they are shown, and a block with nothing left in it goes with it. What they are shown instead is what
 // the site already says, so that the page and the site cannot disagree: Shrug's own sentence, how many
-// companies, the year, the fund, the partners, its rules of engagement (from its FAQs, in its own words),
+// companies, the year, the fund, the partners, its rules of engagement (from the fund's own answers, which
+// were the FAQs until 2 Dec and are kept in src/data/faqs.ts as `FUND_FAQS`: in its own words),
 // the first testimonials of the conversation, the verticals, the companies named. With `?draft` in the
 // address the bracketed lines are drawn where they go, as the design has them.
 //
@@ -68,7 +69,7 @@ export const ONE_PAGER = {
         ]
     ).filter((stat) => stat.value) as Stat[],
     backs: DRAFT ? ['[Focus one]', '[Focus two]', '[Focus three]'] : ABOUT.backs.split(/,\s*|\s+and\s+/).map(sentence),
-    // (Shrug's rules of engagement, as its FAQs give them)
+    // (Shrug's rules of engagement, as the fund's own answers give them: `FUND_FAQS` in faqs.ts)
     works: DRAFT ? ['[Principle one]', '[Principle two]', '[Principle three]'] : listUnder(/\brules\b/i),
     quotes: [quote(0, '[A testimonial, in the founder’s own words.]'), quote(1, '[A second testimonial.]')],
     beyond: DRAFT ? [1, 2, 3].map(() => ({ does: '[What Shrug does]', line: '[One line on it]' })) : [],

@@ -1,10 +1,13 @@
 import type { CSSProperties } from 'react'
-import { ANSWER_PENDING, answerBlocks, FAQS, type Inline } from '@data/faqs'
+import { ANSWER_PENDING, answerBlocks, FUND_FAQS, type Inline } from '@data/faqs'
 import { VIP_SITE } from '../content'
 import { PageLink, type Path } from '../router'
 
-// The FAQs, in Shrug's own words (src/data/faqs.ts), as a stack of sections that are all the same row: a
-// small label on the left and what it labels on the right. First a statement in large type, which is the
+// The fund's FAQs, in Shrug's own words (`FUND_FAQS` in src/data/faqs.ts: the questions about Shrug Capital
+// and Shrug V. They were the desktop site's FAQs too until 2 Dec, when Dom gave Shrug.VIP ten of its own,
+// about Shrug.VIP; this page is the firm's, and goes on asking and answering these), as a stack of sections
+// that are all the same row: a small label on the left and what it labels on the right.
+// First a statement in large type, which is the
 // page's heading; then one section for each question, numbered, under a hairline, with its answer under it
 // and always open; and last, where to go next: shrug.vip. A link in an answer that points at
 // one of the desktop site's apps points here at the page that holds the same thing.
@@ -49,7 +52,7 @@ export function Faq() {
           These are the questions we’d want answered before working closely with someone for the next ten years, so we’ve written them down.
         </h1>
       </section>
-      {FAQS.map((faq, n) => (
+      {FUND_FAQS.map((faq, n) => (
         <section key={faq.question} className="qa">
           <span className="rule draw" aria-hidden style={turn(4 + n * 2)} />
           <div className="qa__in">

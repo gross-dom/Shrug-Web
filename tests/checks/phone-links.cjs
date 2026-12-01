@@ -34,7 +34,7 @@ const base = process.argv[2] || 'http://127.0.0.1:5173/'
   say(s.app === 'finder' && s.stacks.finder.length === 0 && among.seen && among.head === 'Deep tech', 'Back from it leaves the list at the company, among its own vertical', JSON.stringify({ stack: s.stacks.finder, ...among }))
   await home()
 
-  await search('board seats', 'Do you lead rounds or take board seats?')
+  await search('building something', 'I’m building something. How do I tell you about it?')
   s = await st()
   say(s.app === 'notes' && s.stacks.notes.join() === 'f:faqs,n:9', 'search opens a question as a note inside FAQs', s.stacks.notes.join())
   await page.locator('.sb-slot[data-front] .ios-page[data-pos="top"] button[aria-label="Back"]').first().tap(); await sleep(900)
@@ -74,7 +74,7 @@ const base = process.argv[2] || 'http://127.0.0.1:5173/'
   await page.locator('.sb-icon[aria-label^="Notes"]').first().tap(); await sleep(1200)
   // (Notes comes back where search left it, on a question: back out to the list of them first)
   if (((await st()).stacks.notes || []).length > 1) { await page.locator('.sb-slot[data-front] .ios-page[data-pos="top"] button[aria-label="Back"]').first().tap(); await sleep(900) }
-  await page.locator('.sb-slot[data-front] .ios-page[data-pos="top"]').getByText('What are you investing in?').first().tap(); await sleep(900)
+  await page.locator('.sb-slot[data-front] .ios-page[data-pos="top"]').getByText('What do Silver, Gold and Black cards mean?').first().tap(); await sleep(900)
   const where = await page.evaluate(() => { const a = document.activeElement; const top = document.querySelector('.sb-slot[data-front] .ios-page[data-pos="top"]'); return { inTop: !!top && top.contains(a), tag: a?.tagName, cls: a?.className } })
   say(where.inTop, 'a screen that is pushed takes the keyboard', JSON.stringify(where))
   await page.keyboard.press('Tab'); await sleep(200)

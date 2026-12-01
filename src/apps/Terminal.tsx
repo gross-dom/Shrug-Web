@@ -62,8 +62,9 @@ const dirs = CASE_STUDIES.map(caseDir)
 const listed = [...dirs, ...PUBLIC_CASE_STUDIES.map((study) => study.dir)]
 
 /** A file that `ls` shows only when asked for everything (`ls -a`): Shrug's rules of engagement, each a
- * line, read from the answer in the FAQs that gives them (src/data/faqs.ts). It is there for as long as
- * the FAQs have the list. */
+ * line, read from the answer of the fund's own that gives them (`FUND_FAQS` in src/data/faqs.ts: the
+ * FAQs until 2 Dec, kept for this and for the one-pager). It is there for as long as that answer has the
+ * list. */
 const RULES_FILE = '.rules'
 const RULES = listUnder(/\brules\b/i)
 

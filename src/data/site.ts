@@ -43,8 +43,8 @@ export const SITE = {
   contact: { sms: null as string | null, email: null as string | null, inbox: ((import.meta.env as { VITE_INBOX?: string } | undefined)?.VITE_INBOX || null) as string | null },
 }
 
-/** What About Shrug says of the firm (the window on the desktop). Each is said in Shrug's own FAQs
- * (faqs.ts): if one changes there, it changes here. */
+/** What About Shrug says of the firm (the window on the desktop). Each is said in the fund's own answers
+ * (`FUND_FAQS` in faqs.ts, which were the site's FAQs until 2 Dec): if one changes there, it changes here. */
 export const ABOUT = {
   facts: [
     { label: 'Started', value: '2017' },

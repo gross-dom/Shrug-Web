@@ -46,13 +46,25 @@ const titles = (r) => r.groups.flatMap((g) => g.rows.map((x) => x.title))
     // Shrug itself, by its name, by a word for who is behind it or by a partner's name: its own card in Contacts
     ['shrug', 'Shrug Capital'], ['Shrug Capital', 'Shrug Capital'], ['about', 'Shrug Capital'], ['about shrug', 'Shrug Capital'], ['team', 'Shrug Capital'], ['who', 'Shrug Capital'], ['partners', 'Shrug Capital'],
     ['niv', 'Shrug Capital'], ['niv dror', 'Shrug Capital'], ['dom santry', 'Shrug Capital'], ['santry', 'Shrug Capital'],
-    // what is new: the question that says what is different about this fund
-    ["what's new", 'What’s different about Shrug V?'], ['what’s new', 'What’s different about Shrug V?'], ['new', 'What’s different about Shrug V?'], ['shrug v', 'What’s different about Shrug V?'],
+    // a question is found by its own words: the one the desktop's menu leads to (What is Shrug.VIP?, Dom, 2 Dec) as any other
+    ['what is shrug.vip', 'What is Shrug.VIP?'], ['What is Shrug.VIP?', 'What is Shrug.VIP?'], ['shrug.vip', 'What is Shrug.VIP?'], ['what is', 'What is Shrug.VIP?'],
+    // …and "new" finds the one on what drops next, which has the word (it is no longer the way to a note on what is new: see below)
+    ['new', 'How will I know when something new drops?'], ['invite', 'Who is it for, and do I need an invite?'], ['building something', 'I’m building something. How do I tell you about it?'],
   ]
   for (const [q, want] of firsts) {
     await type(t, q)
     const r = await read(t.page)
     check(`"${q}" -> Top Hit ${want}`, r.top?.title === want, `got ${r.top?.title ?? 'none'} · ${r.status}`)
+  }
+  // What is new. "what's new", "new" and "shrug v" were set aside for the question that says what is different about
+  // the fund, which was put first for them. The FAQs are Dom's ten about Shrug.VIP now (2 Dec) and none of them is that
+  // question, so no words are set aside for a question any more (src/phone/Spotlight.tsx): they find what has them and
+  // no more. Nothing has "what's new" or "shrug v", and what is left to press is what is left whenever nothing is found
+  for (const q of ["what's new", 'what’s new', 'whats new', 'shrug v']) {
+    await type(t, q)
+    const r = await read(t.page)
+    const all = [r.top?.title, ...titles(r)].filter(Boolean)
+    check(`"${q}" finds no note on what is new: the FAQs have none now, and nothing else has the words`, r.top === null && /^No Results/.test(r.none ?? '') && all.join(' | ') === 'One-pager | Ask in Messages' && !all.some((title) => /different about|Shrug V\b|What’s New/i.test(title)), `${r.top?.title ?? 'no top hit'} · ${all.join('/')} · ${r.none}`)
   }
   // The phone has no Settings app: nothing of one is found, by its name or by what it used to hold
   for (const q of ['settings', 'privacy', 'notifications', 'auto-lock', 'haptics']) {
@@ -68,17 +80,18 @@ const titles = (r) => r.groups.flatMap((g) => g.rows.map((x) => x.title))
   check('"portfolio": Apps and Top Hit come before what is in Messages', r.groups[0]?.name === 'Top Hit' && r.groups.findIndex((g) => g.name === 'Messages') > 0, r.groups.map((g) => g.name).join(' > '))
   await type(t, 'shrug')
   r = await read(t.page)
-  check('"shrug": Shrug’s own card, called what Contacts calls it, with the questions about Shrug still listed', r.top?.sub === 'My Card' && r.top?.tag === 'BUTTON' && titles(r).includes('Why is it called Shrug V?'), `${r.top?.sub} · ${titles(r).slice(0, 8).join('/')}`)
+  check('"shrug": Shrug’s own card, called what Contacts calls it, with the questions about Shrug still listed', r.top?.sub === 'My Card' && r.top?.tag === 'BUTTON' && titles(r).includes('What is Shrug.VIP?') && titles(r).includes('How do Shrug and VIP fit together?'), `${r.top?.sub} · ${titles(r).slice(0, 8).join('/')}`)
   await type(t, 'dom')
   r = await read(t.page)
   check('"dom": found by a partner’s name, the card says who the partners are', r.top?.title === 'Shrug Capital' && r.top?.sub === 'Niv Dror, Dom Santry', JSON.stringify(r.top))
-  // neither Shrug's card nor the note on what is new takes over what only begins like the words for them
+  // Shrug's card does not take over what only begins like the words for it; and "what", which begins the words for
+  // what is new, finds the questions that begin with it, the first of them first
   await type(t, 'sh')
   r = await read(t.page)
   check('"sh": two letters are not yet Shrug’s card', !!r.top && r.top.title !== 'Shrug Capital', r.top?.title)
   await type(t, 'what')
   r = await read(t.page)
-  check('"what": not yet the note on what is new', !!r.top && r.top.title !== 'What’s different about Shrug V?', r.top?.title)
+  check('"what": the first question that begins with it, with the others listed, and no note on what is new', r.top?.title === 'What is Shrug.VIP?' && titles(r).includes('What is Workspace?') && ![r.top?.title, ...titles(r)].some((title) => /different about|Shrug V\b/.test(title ?? '')), `${r.top?.title} · ${titles(r).slice(0, 6).join('/')}`)
   // the portfolio's own rule for a short search holds here: a company is found by what begins with it, not by
   // where the letters fall inside a word ("ai" is in Luminai, and in the Mountain water of Liquid Death's line)
   await type(t, 'ai')
@@ -153,13 +166,19 @@ const titles = (r) => r.groups.flatMap((g) => g.rows.map((x) => x.title))
   check('Return on "shrug" opens Shrug’s own card in Contacts', s.place?.app === 'finder' && s.place.stack.join() === 'me' && mine.trim() === 'Shrug Capital', `${JSON.stringify(s.place)} ${mine}`)
   await A.at(t.page, null, [])
   await openSearch(t)
-  await type(t, "what's new")
+  // (a question found and pressed opens as its note. This was held with "what's new", which led to the question on what
+  // is different about Shrug V; that question is not among Dom's ten of 2 Dec, and "new" finds the one that has the word)
+  await type(t, 'new')
   await t.page.locator('.spot [data-top]').click(); await t.sleep(1300)
   s = await A.state(t.page)
   const note = await t.page.locator('.sb-slot[data-front] .ios-page[data-pos="top"] .notes-note__title').innerText().catch(() => '')
-  check('"what\'s new", pressed, opens the note on what is different about Shrug V', s.place?.app === 'notes' && /^f:faqs,n:\d+$/.test(s.place.stack.join()) && note.trim() === 'What’s different about Shrug V?', `${JSON.stringify(s.place)} ${note}`)
+  check('"new", pressed, opens the note of the question that has the word: How will I know when something new drops?', s.place?.app === 'notes' && s.place.stack.join() === 'f:faqs,n:6' && note.trim() === 'How will I know when something new drops?', `${JSON.stringify(s.place)} ${note}`)
   await A.at(t.page, null, [])
   await openSearch(t)
+  await type(t, "what's new")
+  await t.page.keyboard.press('Enter'); await t.sleep(400)
+  s = await A.state(t.page)
+  check('"what\'s new" and Return: there is no note on what is new to open, so nothing opens and search stays up with the two ways on', (s.place?.app ?? null) === null && !!(await t.page.$('.spot:not([data-leaving]) .spot-none')) && (await t.page.locator('.spot-row').count()) === 2, JSON.stringify(s.place))
   await type(t, 'zzzz')
   await t.page.keyboard.press('Enter'); await t.sleep(400)
   check('Return with nothing found changes nothing', !!(await t.page.$('.spot:not([data-leaving]) .spot-none')))
@@ -275,10 +294,10 @@ const titles = (r) => r.groups.flatMap((g) => g.rows.map((x) => x.title))
   found = await read(t.page)
   check('"chainsmokers": a longer search still finds it anywhere', [found.top?.title, ...titles(found)].includes('Alex Pall'), [found.top?.title, ...titles(found)].join('/'))
   // a question's title runs to a second line before it is cut short
-  await type(t, 'why')
+  await type(t, 'building')
   await t.sleep(200)
-  const long = await t.page.evaluate(() => [...document.querySelectorAll('.spot-row__title')].map((el) => ({ says: el.textContent.trim(), lines: Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)), cut: el.scrollHeight > el.clientHeight + 1 || getComputedStyle(el).whiteSpace === 'nowrap' })).filter((x) => /founder make room/.test(x.says)))
-  check('"why": a long question is set on two lines, whole', long.length === 1 && long[0].lines === 2 && !long[0].cut, JSON.stringify(long))
+  const long = await t.page.evaluate(() => [...document.querySelectorAll('.spot-row__title')].map((el) => ({ says: el.textContent.trim(), lines: Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)), cut: el.scrollHeight > el.clientHeight + 1 || getComputedStyle(el).whiteSpace === 'nowrap' })).filter((x) => /building something/.test(x.says)))
+  check('"building": a long question is set on two lines, whole', long.length === 1 && long[0].says === 'I’m building something. How do I tell you about it?' && long[0].lines === 2 && !long[0].cut, JSON.stringify(long))
   await t.ctx.close()
 
   await browser.close()

@@ -21,8 +21,8 @@ export function launchApp(id: AppId) {
   focusWindow(id)
 }
 
-/** The group conversation itself, from words that point at it (the FAQs' "our wall"): the conversation, not
- * the list of them that Messages may have been left on. */
+/** The group conversation itself, from words in an answer that point at it (as the fund's "our wall" did,
+ * in the FAQs until 2 Dec): the conversation, not the list of them that Messages may have been left on. */
 export function showGroup() {
   if (wm.get().compact) return launchAt('messages', [GROUP_VIEW])
   openConversation('group')

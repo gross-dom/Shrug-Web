@@ -7,6 +7,8 @@
 // The base is the dev server unless given (the built site: http://127.0.0.1:4173/). One group of checks needs a
 // module swapped under the page (a contact address): it runs on the dev server only.
 const A = require('./lib.cjs')
+// The fund's six rules of engagement, as the terminal's hidden file and the one-pager say them
+const { RULES } = require('./faqs-words.cjs')
 const path = require('path')
 const BASE = process.argv[2] || 'http://127.0.0.1:5173/'
 const ONLY = process.argv[3]
@@ -77,14 +79,15 @@ async function terminal(browser) {
   check('help: has please and date, and leaves .rules to be found', help.some((l) => /^please +ask nicely$/.test(l)) && help.some((l) => /^date +the time in san francisco$/.test(l)) && !help.some((l) => /rules/.test(l)), help.join(' | '))
   await type('ls')
   check('ls: lists the case studies again, the public ones with them', (await lines()).slice(-1)[0] === listing, (await lines()).slice(-1)[0])
-  // a file to be found: ls -a shows it, and it holds the rules of engagement as the FAQs give them
+  // a file to be found: ls -a shows it, and it holds the fund's rules of engagement, word for word (they were an
+  // answer of the FAQs until 2 Dec, and are kept for this and for the one-pager: tests/checks/faqs-words.cjs)
   await type('ls -a')
   check('ls -a: lists .rules too, first', (await lines()).slice(-1)[0] === '.rules  ' + listing, (await lines()).slice(-1)[0])
   await type('ll -la')
   check('ll -la: the same', (await lines()).slice(-1)[0] === '.rules  ' + listing, (await lines()).slice(-1)[0])
   await type('cat .rules')
   const rules = (await lines()).slice(-6)
-  check('cat .rules: Shrug’s rules of engagement, a line each', (await lines()).slice(-7)[0] === '> cat .rules' && /^We don’t talk about ourselves publicly$/.test(rules[0]) && /^We always come with gifts!$/.test(rules[5]), rules.join(' | '))
+  check('cat .rules: Shrug’s rules of engagement, a line each', (await lines()).slice(-7)[0] === '> cat .rules' && /^We don’t talk about ourselves publicly$/.test(rules[0]) && /^We always come with gifts!$/.test(rules[5]) && RULES.length === 6 && rules.join('|') === RULES.join('|'), rules.join(' | '))
   // the time in San Francisco, where the desk's widget kept its clock (the widget is 2002's alone now, and
   // today's weather an app in the Bench folder: Dom, 30 Nov. The terminal still tells the time there)
   const there = () => {
@@ -178,13 +181,25 @@ async function terminal(browser) {
   await p.waitForTimeout(500)
   await type('open photos')
   check('open photos: the name the VIP window had opens nothing, and says so', /^open: nothing called photos\. try portfolio, faqs, vip, chat, about\.$/.test((await lines()).slice(-1)[0]) && (await front()) === 'terminal', (await lines()).slice(-1)[0])
-  // the rules the terminal printed are the FAQs' own, word for word
+  // The rules the terminal printed were held against the FAQs window until 2 Dec: the list under "Our rules of
+  // engagement" in the answer on marketing. The FAQs are Dom's ten about Shrug.VIP now and have no such answer, and the
+  // rules are still said: the terminal and the one-pager read them from the fund's own answers, which are kept. So the
+  // FAQs window is looked at for what it no longer has, and the one-pager for the same six lines under "How we work"
   await p.click('[data-dock-app="notes"]')
   await p.waitForTimeout(500)
-  await p.locator('.wf[data-app="notes"] .faq-row', { hasText: 'How do you do marketing?' }).click()
-  await p.waitForTimeout(300)
-  const asked = await p.$$eval('.wf[data-app="notes"] .faq__note ul.answer__list', (lists) => [...lists[lists.length - 1].children].map((li) => li.textContent))
-  check('cat .rules: the same lines as the list under "Our rules of engagement" in the FAQs', asked.length === 6 && asked.join('|') === rules.join('|'), asked.join(' | '))
+  const inFaqs = await p.evaluate(() => { const w = document.querySelector('.wf[data-app="notes"]'); return { questions: [...w.querySelectorAll('.faq-row .ss-row__title')].map((r) => r.textContent), words: w.textContent } })
+  check('cat .rules: the FAQs, which are Dom’s ten about Shrug.VIP now, have neither the question the rules were under nor the rules', inFaqs.questions.length === 10 && inFaqs.questions[0] === 'What is Shrug.VIP?' && !inFaqs.questions.some((q) => /marketing/i.test(q)) && !RULES.some((rule) => inFaqs.words.includes(rule)), inFaqs.questions.join(' | '))
+  await p.click('[data-dock-app="terminal"]')
+  await p.waitForTimeout(500)
+  await type('open one-pager')
+  await p.locator('.wf[data-app="terminal"] .term__link', { hasText: 'read the one-pager' }).last().click()
+  await p.waitForSelector('.wf[data-app="preview"][data-open] .pv-pages .op', { timeout: 20000 }).catch(() => {})
+  await p.waitForTimeout(900)
+  const works = await p.evaluate(() => { const head = [...document.querySelectorAll('.wf[data-app="preview"] .pv-pages .op h2')].find((h) => h.textContent.trim() === 'How we work'); const list = head?.nextElementSibling; return list?.tagName === 'UL' ? [...list.children].map((li) => li.textContent) : null })
+  check('cat .rules: the same lines as the one-pager lists under "How we work", word for word', !!works && works.length === 6 && works.join('|') === rules.join('|'), (works ?? ['no such list']).join(' | '))
+  // (the one-pager is put away again, so that what follows finds the desk as it was)
+  await p.click('.wf[data-app="preview"] .wf__light[data-kind="close"]').catch(() => {})
+  await p.waitForTimeout(500)
   await p.click('[data-dock-app="terminal"]')
   await p.waitForTimeout(500)
   await type('open nothing-like-this')
@@ -242,7 +257,7 @@ async function terminal(browser) {
   check('fortune: never the same one twice running', (await lines()).slice(-3)[0] !== told[0])
   await type('neofetch')
   const counted = (await lines()).slice(-7)
-  check('neofetch: the site, counted from its own lists', /\(ツ\)/.test(counted[0]) && counted[1] === 'shrug capital' && /^people +80 in the group chat$/.test(counted[2]) && /^portfolio +100\+ companies, 13 verticals$/.test(counted[3]) && /^studies +6 private, 2 public$/.test(counted[5]), counted.join(' | '))
+  check('neofetch: the site, counted from its own lists', /\(ツ\)/.test(counted[0]) && counted[1] === 'shrug capital' && /^people +80 in the group chat$/.test(counted[2]) && /^portfolio +100\+ companies, 13 verticals$/.test(counted[3]) && /^faqs +10$/.test(counted[4]) && /^studies +6 private, 2 public$/.test(counted[5]), counted.join(' | '))
   // a private case study that is of a portfolio company opens the company, and says why
   await type('open varda')
   await p.waitForTimeout(900)
@@ -363,7 +378,7 @@ async function terminal(browser) {
   await term.locator('.term__input').press('Enter')
   await p.waitForTimeout(400)
   const said = await term.locator('.term__log > *').evaluateAll((els) => els.slice(-6).map((e) => e.textContent))
-  check('phone: cat .rules prints the six rules there too, and none runs off the side', /^We don’t talk about ourselves publicly$/.test(said[0]) && /^We always come with gifts!$/.test(said[5]) && (await term.locator('.term__log').evaluate((el) => [...el.children].every((c) => c.scrollWidth <= c.clientWidth + 1))), said.join(' | '))
+  check('phone: cat .rules prints the six rules there too, and none runs off the side', /^We don’t talk about ourselves publicly$/.test(said[0]) && /^We always come with gifts!$/.test(said[5]) && said.join('|') === RULES.join('|') && (await term.locator('.term__log').evaluate((el) => [...el.children].every((c) => c.scrollWidth <= c.clientWidth + 1))), said.join(' | '))
   check('phone: a line is capped at 120 too (MK-17)', (await p.locator('.sb-slot[data-app="terminal"] .term__input').getAttribute('maxlength')) === '120')
   check('phone: no errors', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
   await t.ctx.close()

@@ -2,7 +2,7 @@ import { AccountItem } from './Account'
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { chat, finishChat, replayChat, toggleChat } from '../apps/chat'
 import { finder, setFinderView, setNotesQuery, showNote, notes } from '../apps/state'
-import { FAQS, WHATS_NEW } from '../data/faqs'
+import { FAQS, WHAT_IS_VIP } from '../data/faqs'
 import { SITE } from '../data/site'
 import { Popover } from '../kit/motion/Popover'
 import { APPS, APP_IDS, type AppId } from './apps'
@@ -44,11 +44,11 @@ const rule: Item = { kind: 'rule' }
 
 const launch = (id: AppId) => openApp(id, dockPoint(id))
 
-/** Opens the FAQs on the question that says what has changed with this fund. */
-function showWhatsNew() {
+/** Opens the FAQs on the question that says what Shrug.VIP is. */
+function showWhatIsVip() {
   // Whatever was being looked for in the FAQs is let go of, so that the question is among those listed
   setNotesQuery('')
-  showNote(WHATS_NEW)
+  showNote(WHAT_IS_VIP)
   launch('notes')
 }
 
@@ -122,8 +122,10 @@ function useMenus(): MenuDef[] {
       title: <Mark />,
       items: [
         item('About Shrug', () => launch('about')),
-        // What is new is what the FAQs say is: the item is there for as long as they have the question
-        ...(WHATS_NEW >= 0 ? [item('What’s New in Shrug V', showWhatsNew)] : []),
+        // What Shrug.VIP is, as the FAQs say it: the item is the question, in its own words, and opens the FAQs on
+        // it. It is there for as long as they have the question. (Dom, 2 Dec: it was "What’s New in Shrug V", and
+        // led to a question on the fund that the FAQs no longer have)
+        ...(WHAT_IS_VIP >= 0 ? [item(FAQS[WHAT_IS_VIP]!.question, showWhatIsVip)] : []),
         rule,
         // The replies can be held from here whatever window is in front, or none
         item(paused ? 'Resume Replies' : 'Pause Replies', toggleChat, { disabled: done }),

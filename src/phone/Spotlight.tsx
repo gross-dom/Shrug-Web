@@ -5,7 +5,7 @@ import { ConversationAvatar, GROUP_NAME, PersonAvatar } from '../apps/chat-ui'
 import { ALL, companyAnswers, CompanyLogo, hostOf } from '../apps/portfolio-ui'
 import { showInGroup } from '../apps/state'
 import { lastWords, ROOMS } from '../data/rooms'
-import { answerWords, FAQS, WHATS_NEW } from '../data/faqs'
+import { answerWords, FAQS } from '../data/faqs'
 import { PEOPLE } from '../data/people'
 import { VERTICALS } from '../data/portfolio'
 import { ABOUT, reach, SITE } from '../data/site'
@@ -172,9 +172,6 @@ const WHO = ['team', 'who', 'partners']
 /** The partners, as About Shrug gives them (`ABOUT` in src/data/site.ts). */
 const PARTNERS = ABOUT.facts.find((fact) => fact.label === 'Partners')?.value.split(/,\s*/) ?? []
 
-/** What someone types who wants to know what has changed. It finds the question that says (`WHATS_NEW` in src/data/faqs.ts). */
-const NEW = ['what\'s new', 'whats new', 'new', 'shrug v']
-
 /** A group shows this many at most. */
 const MOST = 4
 
@@ -325,20 +322,19 @@ function find(raw: string, replied: number): Found {
 
   const faqs: Hit[] = []
   const anyFaq = kindOf('faqs', 'questions', 'notes')
-  // Asked what is new, in so many words (the whole of them, or well into them, with either kind of
-  // apostrophe): the question that says what has changed is what was wanted, whatever else has the words
-  const plain = q.replace(/[‘’]/g, '\'')
-  const news = WHATS_NEW >= 0 && NEW.some((ask) => ask === plain || (plain.length >= 6 && ask.startsWith(plain)))
+  // A question is found by its own words and by its answer's, and by nothing else. (Until 2 Dec "what's new",
+  // "new" and "shrug v" were set aside for the FAQs' question on what was different about Shrug V, which was
+  // put first for them. That question is not among Dom's ten about Shrug.VIP, and the one the desktop's menu
+  // leads to now, What is Shrug.VIP?, is found as any other is: no words are set aside for it.)
   FAQS.forEach((faq, i) => {
-    const wanted = news && i === WHATS_NEW
     const asked = rank(faq.question, q)
     const words = faq.answer ? answerWords(faq.answer) : ''
     const answered = asked < 0 && has(words, q)
-    if (asked < 0 && !answered && !anyFaq && !wanted) return
+    if (asked < 0 && !answered && !anyFaq) return
     faqs.push({
       key: `faq:${i}`,
       kind: 'faq',
-      score: wanted ? 0 : asked >= 0 ? asked : answered ? 9 : 10,
+      score: asked >= 0 ? asked : answered ? 9 : 10,
       lead: tile('notes'),
       title: <Marked text={faq.question} q={q} />,
       subtitle: answered ? <Marked text={around(words, q)} q={q} /> : 'Note',
@@ -349,10 +345,9 @@ function find(raw: string, replied: number): Found {
   const lists: Record<Kind, Hit[]> = { app: apps.sort(byScore), reach: reaching, person: people.sort(byScore), company: companies.sort(byScore), faq: faqs.sort(byScore) }
 
   // The best of them all, if it is a name that what was typed begins (or begins a word of). Level, the
-  // site's own things come first: an app, the way to Shrug, then what is in the apps. Two things come
-  // before any of that when they were asked for in so many words: Shrug's own card, and the question
-  // that says what is new
-  let top: Hit | null = myCard(q) ?? (news ? (faqs.find((hit) => hit.key === `faq:${WHATS_NEW}`) ?? null) : null)
+  // site's own things come first: an app, the way to Shrug, then what is in the apps. One thing comes
+  // before any of that when it was asked for in so many words: Shrug's own card
+  let top: Hit | null = myCard(q)
   if (!top)
     for (const kind of ['app', 'reach', 'person', 'company', 'faq'] as Kind[]) {
       const head = lists[kind][0]

@@ -265,7 +265,7 @@ const touchOf = (t) => ({
     await A.at(p, 'notes', ['f:faqs', 'n:4']); titles.note = await p.title()
     await A.at(p, 'terminal', []); titles.terminal = await p.title()
     // No emoticon in the tab: the name alone on the Lock and Home Screens
-    const want = { lock: 'Shrug', home: 'Shrug', chat: 'Testimonials · Messages · Shrug', contacts: 'Portfolio · Contacts · Shrug', company: 'Varda · Contacts · Shrug', mine: 'Shrug Capital · Contacts · Shrug', note: 'How do you do marketing? · Notes · Shrug', terminal: 'Case Studies · Shrug' }
+    const want = { lock: 'Shrug', home: 'Shrug', chat: 'Testimonials · Messages · Shrug', contacts: 'Portfolio · Contacts · Shrug', company: 'Varda · Contacts · Shrug', mine: 'Shrug Capital · Contacts · Shrug', note: 'Where do the products come from? · Notes · Shrug', terminal: 'Case Studies · Shrug' }
     say(Object.keys(want).every((k) => titles[k] === want[k]), 'the page is titled by where the phone is', JSON.stringify(titles))
     say(Object.values(titles).every((title) => !/ツ/.test(title)), 'and no title has the shrug emoticon in it')
     await t.ctx.close()

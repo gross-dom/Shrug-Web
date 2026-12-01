@@ -68,7 +68,7 @@ const size = (page, w, h) => page.setViewportSize({ width: w, height: h }).then(
   d = await desk(t.page)
   const question = await t.page.evaluate(() => document.querySelector('.wf[data-app="notes"] .faq__title')?.textContent ?? null)
   check('iPhone on a question -> desktop: FAQs in front', d.front === 'notes', JSON.stringify(d))
-  check('…on the same question', /How do you do marketing/.test(question || ''), String(question))
+  check('…on the same question', question === 'Where do the products come from?', String(question))
   await t.page.screenshot({ path: path.join(OUT, '3-note-to-desk.png') })
   // back: still on the question, unlocked
   await size(t.page, 600, 900)

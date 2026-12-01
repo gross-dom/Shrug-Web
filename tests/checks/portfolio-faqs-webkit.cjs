@@ -41,11 +41,13 @@ const KEY = { ArrowDown: '', Enter: '', Escape: '' }
     await b.shot(out('faq'))
     // Every question has Shrug's answer now: it is drawn, and nothing says one is on its way
     const faq = await b.js(`const w = document.querySelector('.wf[data-app="notes"]'); return { text: (w.querySelector('.faq__answer')?.textContent ?? '').slice(0, 80), pending: !!w.querySelector('.faq__pending, .faq__todo'), page: w.querySelector('.faq__body')?.tabIndex }`)
-    check('WebKit: a question is drawn with its answer, and its page takes the keyboard', /fifth fund/.test(faq.text) && !faq.pending && faq.page === 0, JSON.stringify(faq))
+    // (the first of Dom's ten about Shrug.VIP, of 2 Dec, as far as the first eighty letters of its answer, which is what
+    // is read here; and words that only the eighth of his answers has)
+    check('WebKit: a question is drawn with its answer, and its page takes the keyboard', faq.text === 'Firstly, welcome! Shrug.VIP is a love letter to technology, culture and infrastr' && !faq.pending && faq.page === 0, JSON.stringify(faq))
     await b.tap('.wf[data-app="notes"] .search__input')
-    await b.type('small fund')
+    await b.type('venture firm')
     await wk.sleep(500)
-    check('WebKit: the FAQs window follows the search', (await b.js(`return document.querySelector('.wf[data-app="notes"] .faq__title').textContent.trim()`)) === 'Why should a founder make room for a small fund?')
+    check('WebKit: the FAQs window follows the search', (await b.js(`return document.querySelector('.wf[data-app="notes"] .faq__title').textContent.trim()`)) === 'Who’s behind this?')
     await b.type(KEY.Enter)
     await wk.sleep(300)
     check('WebKit: Return goes to the first question found', /ss-row|faq-row/.test(await focus()), await focus())
