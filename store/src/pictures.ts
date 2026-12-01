@@ -71,6 +71,21 @@ const SIZES: Record<string, number[][]> = {
   'art-tesla-flying': [[760, 1254, 1254], [760, 784, 784], [760, 1800, 1411, 2400]],
   'ws-catalog': [[760, 1734, 1220], [760, 1800, 1012, 2400], [760, 1800, 1008, 2400], [760, 1800, 1011, 2400]],
   'shrug-2027': [[608, 1122, 1402], [608, 1122, 1402]],
+  // (the books Shrug likes that are other people's: Shrug's own photograph of each, one apiece, as Dom supplied
+  // them on 1 Dec)
+  'loved-zero-to-one': [[507, 1200, 1800, 1600]],
+  'loved-the-almanack-of-naval-ravikant': [[507, 1200, 1800, 1600]],
+  'loved-the-anthology-of-balaji': [[668, 1200, 1366]],
+  'loved-read-write-own': [[507, 1200, 1800, 1600]],
+  'loved-the-messy-middle': [[507, 1200, 1800, 1600]],
+  'loved-secrets-of-sand-hill-road': [[760, 1800, 1414, 2400]],
+  'loved-measure-what-matters': [[597, 1414, 1800, 1886]],
+  'loved-the-beginning-of-infinity': [[597, 1414, 1800, 1886]],
+  'loved-the-everything-store': [[760, 1800, 1200, 2400]],
+  'loved-who-is-michael-ovitz': [[507, 1200, 1800, 1600]],
+  'loved-runnin-down-a-dream': [[507, 1200, 1800, 1600]],
+  'loved-life-at-the-speed-of-play': [[507, 1200, 1800, 1600]],
+  'loved-incorruptible': [[507, 1200, 1800, 1600]],
 }
 
 const set = (slug: string, at: Record<number, string> = {}): Shot[] =>
@@ -227,6 +242,24 @@ const PIECES: [string, string][] = [
  * whatever it is put in): for a place that shows the art without the catalogue, as the desk's widget does. */
 export const ART: { name: string; shot: Shot; flat: Shot }[] = PIECES.map(([name, slug]) => ({ name, shot: piece(slug)[1] ?? piece(slug)[0]!, flat: piece(slug)[0]! }))
 
+/** The books Shrug likes that are other people's (Dom, 1 Dec: "we also want to share theirs"), by their names,
+ * and the file each one's photograph is kept in. */
+const LOVED: [string, string][] = [
+  ['Zero to One', 'loved-zero-to-one'],
+  ['The Almanack of Naval Ravikant', 'loved-the-almanack-of-naval-ravikant'],
+  ['The Anthology of Balaji', 'loved-the-anthology-of-balaji'],
+  ['Read Write Own', 'loved-read-write-own'],
+  ['The Messy Middle', 'loved-the-messy-middle'],
+  ['Secrets of Sand Hill Road', 'loved-secrets-of-sand-hill-road'],
+  ['Measure What Matters', 'loved-measure-what-matters'],
+  ['The Beginning of Infinity', 'loved-the-beginning-of-infinity'],
+  ['The Everything Store', 'loved-the-everything-store'],
+  ['Who Is Michael Ovitz?', 'loved-who-is-michael-ovitz'],
+  ['Runnin’ Down a Dream', 'loved-runnin-down-a-dream'],
+  ['Life at the Speed of Play', 'loved-life-at-the-speed-of-play'],
+  ['Incorruptible', 'loved-incorruptible'],
+]
+
 /** By name, in small letters. (The chair, in each of its colors, is found by `chairOf`.) */
 const KEPT: Record<string, Shot[]> = {
   chromatic: set('chromatic'),
@@ -237,6 +270,7 @@ const KEPT: Record<string, Shot[]> = {
   'ws catalog': set('ws-catalog', { 1: '88% 50%' }),
   'shrug 2027': set('shrug-2027'),
   'in plain sight': set('shrug-2027'),
+  ...Object.fromEntries(LOVED.map(([name, slug]) => [name.toLowerCase(), set(slug)])),
 }
 
 /** A name without the way an art piece is made after it, in small letters: "america must win". */
