@@ -49,8 +49,10 @@ const TABLE = {
     investors: 'Log in to continue',
     mailLocked: 7,
     mailOpened: 'Log in to read this',
-    chair: 'Log in to enquire',
-    chairAsks: 'Log in to enquire',
+    // (a painted chair, Scuderia Red: what its own page says it costs, what comes off it, and what it comes to with the $70 that sends it)
+    chair: 'Price | $1,300',
+    chairPoints: null,
+    chairComes: '$1,370',
     zoom: 'Log in to use Photo Booth',
     library: 'Log In to Unlock',
     card: null,
@@ -69,7 +71,9 @@ const TABLE = {
     investors: 'open',
     mailLocked: 0,
     mailOpened: 'open',
-    chair: 'priced',
+    chair: 'MSRP | $1,300 | VIP price | $1,100',
+    chairPoints: '200 points | of your 200 | −$20',
+    chairComes: '$1,150',
     zoom: 'open',
     library: 'Unlock for 10 Points',
     card: 'standard',
@@ -88,7 +92,9 @@ const TABLE = {
     investors: 'open',
     mailLocked: 0,
     mailOpened: 'open',
-    chair: 'priced',
+    chair: 'MSRP | $1,300 | VIP price | $1,100',
+    chairPoints: '200 points | of your 200 | −$20',
+    chairComes: '$1,150',
     zoom: 'open',
     library: 'Unlock for 10 Points',
     card: 'silver',
@@ -107,7 +113,10 @@ const TABLE = {
     investors: 'open',
     mailLocked: 0,
     mailOpened: 'open',
-    chair: 'priced',
+    chair: 'MSRP | $1,300 | VIP price | $1,100',
+    // (points take no chair under its floor, $500: 6,000 of theirs take $1,100 down to it)
+    chairPoints: '6,000 points | of your 8,400 | −$600',
+    chairComes: '$570',
     zoom: 'open',
     library: 'Unlock for 10 Points',
     card: 'gold',
@@ -249,28 +258,33 @@ const TABLE = {
     }
     await close(p, 'mail')
 
-    // ---- Workspace: what the chair costs is for someone logged in. (Dom is changing what each level is shown
-    // of a chair's price, 1 Dec: when that lands, this block and the row "A chair's price" in docs/access.md
-    // are the two places to bring up to date)
+    // ---- Workspace: a chair has two prices (Dom, 1 Dec: "$1,200 logged out, $1,000 logged in… All of the other chairs
+    // are $1,300 logged out, $1,100 logged in"): what it costs someone who is not logged in, its MSRP, and a
+    // member's, the VIP price. Every level is shown the chair, and its button, "Learn More", opens the chair's own
+    // page for every level; what that page says it costs is the level's. (Workspace's own check, workspace.cjs,
+    // holds the page and its checkout at length; this holds what each level is shown, as the table has it)
     await fromDock(p, 'workspace')
     await p.waitForSelector(`${WIN('workspace')}[data-open] .fl-slab`, { timeout: 30000 })
     await p.waitForTimeout(600)
-    // (a color picked: Scuderia Red, a painted chair, in its studio, where the button to have one is)
+    // (a color picked: Scuderia Red, a painted chair, in its studio, where the button is)
     await p.locator(`${WIN('workspace')} .fl-slab`).nth(1).click()
     await p.waitForSelector(`${WIN('workspace')} .fl.st`, { timeout: 8000 })
     await p.waitForFunction((W) => { const b = document.querySelector(`${W} .fl-buy .fl-btn`); return !!b && !/One moment/.test(b.textContent) }, WIN('workspace'), { timeout: 20000 }).catch(() => {})
     await p.waitForTimeout(600)
     const chair = await p.evaluate((W) => ({ button: document.querySelector(`${W} .fl-buy .fl-btn`)?.textContent.trim() ?? null, priced: /\$\s?\d/.test(document.querySelector(W).innerText) }), WIN('workspace'))
+    check(`${T.says}: the chair is shown, with the one button, “Learn More”, and no price said beside the chair itself`, chair.button === 'Learn More' && !chair.priced, JSON.stringify(chair))
+    await p.locator(`${WIN('workspace')} .fl-buy .fl-btn`).click()
+    await inFrame(p, 'workspace', '.ui-own .ui-btn')
+    await p.waitForTimeout(600)
+    const page = await p.evaluate((W) => { const d = document.querySelector(`${W} iframe`)?.contentDocument; const col = d?.querySelector('.ui-col'); const struck = [...(col?.querySelectorAll('.ui-card.rows s') ?? [])]; const own = col?.querySelector('.ui-own .ui-btn'); return { says: col?.innerText.replace(/\s*\n\s*/g, ' | ') ?? '', struck: struck.filter((x) => /line-through/.test(d.defaultView.getComputedStyle(x).textDecorationLine)).map((x) => x.textContent).join(), vip: col?.querySelector('.ui-vip')?.innerText.replace(/\s+/g, ' ').trim() ?? null, foot: col?.querySelector('.ui-own__says')?.innerText.replace(/\s+/g, ' ').trim() ?? null, button: own ? `${own.textContent.trim()}${own.disabled ? ' (cannot be pressed)' : ''}` : null } }, WIN('workspace'))
     if (who) {
-      check(`${T.says}: the chair has a button to buy it, and no price is said beside the chair itself`, /^(Buy|Order)$/.test(chair.button ?? '') && !chair.priced, JSON.stringify(chair))
-      await p.locator(`${WIN('workspace')} .fl-buy .fl-btn`).click()
-      await inFrame(p, 'workspace', '.ui-col')
-      const page = await p.evaluate((W) => document.querySelector(`${W} iframe`)?.contentDocument?.querySelector('.ui-col')?.innerText.replace(/\s+/g, ' ') ?? '', WIN('workspace'))
-      check(`${T.says}: its own page, where it is bought, says what it costs, the same for every level that is logged in: $1,200 for a painted chair`, /\$1,200\b/.test(page), page.slice(0, 160))
+      check(`${T.says}: its own page, where it is bought, says what it costs someone logged in, the same for every level that is: the VIP price, $1,100 for a painted chair, under its MSRP, $1,300, struck through; nothing on it asks them to log in`, page.says.includes(`| ${T.chair} |`) && page.struck === '$1,300' && page.vip === null && !/\| Price \||Log in|enquire/i.test(page.says), page.says)
+      check(`${T.says}: their points come off it, and never take it under its floor, $500: ${T.chairPoints.split(' | ')[0]} of theirs, and with the $70 that sends it, it comes to ${T.chairComes}, which is said again beside the button, “Buy”`, page.says.includes(`| ${T.chairPoints} |`) && page.says.includes(`| Shipping | $70 | Total | ${T.chairComes} |`) && page.foot === `${T.chairComes} · Available now` && page.button === 'Buy', JSON.stringify(page))
     } else {
-      check('a visitor: the chair is shown, and its price is not: the one button is “Log in to enquire”', chair.button === T.chair && !chair.priced, JSON.stringify(chair))
-      await p.locator(`${WIN('workspace')} .fl-buy .fl-btn`).click(); await p.waitForTimeout(500)
-      check('a visitor: pressed, it lets Log In down, which says what for', (await sheet(p)).head === T.chairAsks, JSON.stringify(await sheet(p)))
+      check('a visitor: its own page says what it costs someone who is not logged in, its MSRP: $1,300 for a painted chair and $70 to send it, $1,370, which they can buy it at; nothing of a member’s price or of points is on it', page.says.includes(`| ${T.chair} | Shipping | $70 | Total | ${T.chairComes} |`) && page.struck === '' && !/\| MSRP \||\| VIP price \||points|1,100|enquire/i.test(page.says) && page.foot === `${T.chairComes} · Available now` && page.button === 'Buy', JSON.stringify(page))
+      check('a visitor: it says that members pay less, with the way to that price, “Log in for the VIP price”', page.vip === 'Members pay less. Log in for the VIP price', String(page.vip))
+      await p.frameLocator(`${WIN('workspace')} iframe`).locator('.ui-vip button').click(); await p.waitForTimeout(500)
+      check('a visitor: pressed, it lets Log In down', (await p.locator('.account input[type=email]').count()) === 1 && (await sheet(p)).head !== null, JSON.stringify(await sheet(p)))
       await p.keyboard.press('Escape'); await p.waitForTimeout(400)
     }
     await close(p, 'workspace')

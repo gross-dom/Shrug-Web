@@ -58,7 +58,7 @@ const base = process.argv[2] || 'http://127.0.0.1:5173/'
     // (the phone's own apps for the stores, the one-pager and Updates, since 27 Nov: every screen of them is
     // the phone's own now, with no frame, so all of them are looked at here)
     ['workspace: the colors', 'workspace', []], ['workspace: a studio', 'workspace', ['studio']], ['workspace: the sixteen more', 'workspace', [], 'more'], ['workspace: owners', 'workspace', ['owners']], ['workspace: BTS', 'workspace', ['bts']],
-    ['books: the shelf', 'books', []], ['books: a book', 'books', ['b:chromatic']], ['books: the reader', 'books', ['r:frequently asked']], ['artstore', 'store', []], ['artstore: a piece', 'store', ['p:art-1']], ['my vip', 'myvip', []], ['the one-pager', 'preview', []], ['updates, locked', 'updates', []], ['log in', 'updates', [], 'login'],
+    ['books: the shelf', 'books', []], ['books: a book', 'books', ['b:chromatic']], ['books: a book that is somebody else’s, with the way to Amazon', 'books', ['b:loved-zero-to-one']], ['books: the reader', 'books', ['r:frequently asked']], ['artstore', 'store', []], ['artstore: a piece', 'store', ['p:art-1']], ['my vip', 'myvip', []], ['the one-pager', 'preview', []], ['updates, locked', 'updates', []], ['log in', 'updates', [], 'login'],
   ]) { await at(app, stack, sheet ?? null); if (app === 'workspace' || app === 'preview') await sleep(900); await run(where) }
   // Screens reached by their own controls
   const must = async (what, step) => { try { await step() } catch (e) { errors.push(`could not reach ${what}: ${e.message.split('\n')[0]}`) } }
@@ -81,6 +81,10 @@ const base = process.argv[2] || 'http://127.0.0.1:5173/'
   await at('notes', ['f:faqs']); await top().locator('button[aria-label="More"]').first().tap(); await sleep(500); await run('notes menu'); await page.keyboard.press('Escape'); await sleep(300)
   await top().locator('input[aria-label*="Search" i]').fill('drop'); await sleep(500); await run('notes search')
   await at('notes', []); await top().locator('button[aria-label="New Note"]').first().tap(); await sleep(900); await page.keyboard.type('Mine'); await run('own note')
+  // A chair, which a visitor is shown at its MSRP and can buy (Dom, 1 Dec): checkout's tray, over its studio
+  await at('workspace', ['studio']); await sleep(900)
+  await must('checkout for a chair', async () => { await top().locator('.wsp-btn').tap({ timeout: 8000 }); await sleep(1000); if (!(await page.locator('.ios-tray .co-fields input').count())) throw new Error('checkout did not come up for a visitor') }); await run('checkout for a chair, nobody logged in')
+  await must('that tray put away', async () => { await page.locator('.ios-sheet.ios-tray button[aria-label="Close"]').tap({ timeout: 8000 }); await sleep(700) })
   // Buying, as a visitor and then as the member the payment makes: a photograph whole, checkout's tray, the
   // receipt, the tray that asks for a number, My VIP as a sheet and as a screen, and the account's tray
   await at('store', ['p:art-1']); await sleep(600)
@@ -93,6 +97,10 @@ const base = process.argv[2] || 'http://127.0.0.1:5173/'
   await must('checkout, logged in', async () => { await at('store', ['p:art-2']); await sleep(500); await top().locator('.pd-buy__go').tap({ timeout: 8000 }); await sleep(900) }); await run('checkout, logged in')
   await at('store', ['p:art-2'], 'vip'); await sleep(500); await run('my vip, over a store')
   await at('myvip', []); await sleep(500); await run('my vip, logged in')
+  // (a member's checkout for a chair has the MSRP struck through over the VIP price)
+  await at('workspace', ['studio']); await sleep(900)
+  await must('checkout for a chair, logged in', async () => { await top().locator('.wsp-btn').tap({ timeout: 8000 }); await sleep(1000); if (!(await page.locator('.ios-tray .co-rows s').count())) throw new Error('no MSRP is struck through in it') }); await run('checkout for a chair, logged in: the MSRP struck over the VIP price')
+  await must('that tray put away', async () => { await page.locator('.ios-sheet.ios-tray button[aria-label="Close"]').tap({ timeout: 8000 }); await sleep(700) })
   await at('myvip', [], 'login'); await sleep(600); await run('the account')
   await must('a name to change', async () => { await page.locator('.ios-tray .lt-row', { hasText: 'Name and Picture' }).tap({ timeout: 8000 }); await sleep(600) }); await run('log in: a name')
   await must('a picture to change', async () => { await page.locator('.ios-tray .lt-go').tap({ timeout: 8000 }); await sleep(900) }); await run('log in: a picture')

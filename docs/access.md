@@ -26,7 +26,8 @@ This table is read off the code (where each rule lives is at the foot), and `tes
 | **Mail: 13 of the 20 exchanges** | Reads them | Reads them | Reads them | Reads them |
 | **Mail: the 7 about an investment** | Listed with a lock, nothing of what they say. Opened, asked to log in | Reads them | Reads them | Reads them |
 | **Workspace: the chair** | Shown | Shown | Shown | Shown |
-| **Workspace: a chair's price** *(changing)* | Not shown. The button is "Log in to enquire" | On the chair's own page, where it is bought ($1,100 or $1,200 in the demo) | The same | The same |
+| **Workspace: a chair's price** | Its MSRP, on the chair's own page, which "Learn More" opens: $1,200 for Matte Leather and $1,300 for any other color in the demo. The page says that members pay less, with the way to log in for that price | The VIP price, on the chair's own page, under the MSRP struck through: $1,000 for Matte Leather and $1,100 for any other color in the demo | The same | The same |
+| **Workspace: buying a chair** | Pays its MSRP by card, and the payment makes their account. No points to use | Pays the VIP price by card, less any points they use. Points take no chair under its floor ($500 in the demo) | The same | The same. In the demo their 8,400 points take a chair down to its floor |
 | **Own (art) and Read (books): shelves and prices** | Shown | Shown | Shown | Shown |
 | **Buying art or a book** *(checkout is being changed)* | Pays by card, and the payment makes their account. No points to use | Pays by card, less any points they use | The same | The same |
 | **Asking for, reserving or claiming something free** | Asked to log in | Yes | Yes | Yes |
@@ -44,6 +45,7 @@ Notes on the table:
 - **Member and whitelisted differ very little today.** Someone on the list has their Role on their card and in their account menu, the card Shrug gives them in place of the standard one, and is shown anything Shrug keeps to their group. Nothing in the demo's store is kept to a group, so in the demo the two see the same things.
 - **Only an LP is ever handed a fund's update.** A Role that is not LP opens no fund's update, whatever is ticked in Airtable.
 - **A phone** has the same Updates folder and the same rules for prices, points and My VIP. It has no Accredited Investors Only, Investor Portal, Mail or Photo Booth. **2002** (Change Era) goes by the same rules.
+- **A chair has two prices** (1 Dec): what it costs someone who is not logged in, its MSRP, and a lower one for a member, the VIP price. A visitor is never sent a member's price. On a phone a chair has no page of its own: its price is said at checkout, the MSRP to a visitor, and the VIP price under the MSRP struck through to a member. In 2002 a visitor is shown the MSRP as its price, and a member the VIP price, with the MSRP as its list price on the order form. A chair with no MSRP (the demo has none) is still priced only for someone logged in: a visitor is shown it with "Log in to enquire".
 - A row marked *(changing)* or *(… is being changed)* is one that other work of 1 Dec is changing: it says what this build does, and wants reading again once that work is in.
 
 ## The demo's addresses
@@ -69,7 +71,9 @@ The deployed site is a demo: accounts live in the browser that made them, nothin
 | --- | --- |
 | Who is shown a document, and how (open, locked, request, closed) | `updateOf` in `store/shared/rules.ts` |
 | Who is shown and may have a product | `canSee`, `mayHave`, `groupsOf` in `store/shared/rules.ts` |
-| A chair's price is for someone logged in | `pricedOnlyLoggedIn`, `unpriced` in `store/shared/rules.ts` |
+| A chair's two prices: what a visitor is sent (its MSRP), and the MSRP a member is shown over their own price | `forVisitor`, `msrpOver` in `store/shared/rules.ts`; the demo's prices are in `store/src/demo.ts` |
+| A chair with no MSRP is priced only for someone logged in | `pricedOnlyLoggedIn` in `store/shared/rules.ts` |
+| The floor points cannot take a price under | `floorCents`, `mostPoints` in `store/shared/rules.ts` |
 | A whole domain on the list | `listedByDomain` in `store/shared/rules.ts` |
 | A window that needs an account (Accredited Investors Only) | `NEEDS_ACCOUNT` in `src/os/wm.ts` |
 | What Log In says it was opened for | `HEADS` in `src/os/Account.tsx`, `askLogIn` in `src/os/account.ts` |

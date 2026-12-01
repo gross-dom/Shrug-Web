@@ -6,7 +6,9 @@
 // Preview, where a document opens; Mail; the desk's other apps (Song, YouTube, Photo Booth with its Zoom wall,
 // Write, Photographs, a message to Shrug); the Bench folder in the desk's corner and what opens from it
 // (QuickTime Player, Investor Portal; Weather and Updates are come to by their addresses); and Workspace, in
-// every one of its colors, with its photographs, BTS, Notable Owners and the chair's page.
+// every one of its colors, with its photographs, BTS, Notable Owners and the chair's page and checkout, to a
+// visitor (who is shown its MSRP) and to a member (who is shown the VIP price under it); and, in Read, the page
+// of a book that is somebody else's, with its link to Amazon.
 const A = require('./lib.cjs')
 const path = require('path')
 const AXE = (() => {
@@ -94,6 +96,12 @@ const arrived = (p) => p.waitForFunction(() => !document.getElementById('boot') 
   await run(p, 'desktop Read, a document that costs points asked for by a visitor', '.wf[data-app="books"]')
   await p.locator('.wf[data-app="books"] .bk-ask__no').click(); await p.waitForTimeout(300)
   await p.locator('.wf[data-app="books"] .bk-side button', { hasText: 'Book Store' }).click(); await p.waitForTimeout(300)
+  // (a book that is somebody else's, from under "Books we love": its page has who it is by and a link to Amazon
+  // where a book of Shrug's has its button. Dom, 1 Dec)
+  await p.locator('.wf[data-app="books"] .bk-open', { hasText: 'Zero to One' }).click(); await F('books').locator('.ui-col a.ui-btn', { hasText: 'Purchase on Amazon' }).waitFor({ timeout: 20000 }); await p.waitForTimeout(400)
+  await run(p, 'desktop Read, the window with a book that is somebody else\'s open', '.wf[data-app="books"]')
+  await runIn(await inside('books'), 'desktop Read, a book that is somebody else\'s, with its link to Amazon, for a visitor')
+  await p.locator('.wf[data-app="books"] button.bkbar__back').click(); await p.waitForTimeout(500)
   await p.locator('.wf[data-app="books"] .bk-open').nth(1).click(); await F('books').locator('.ui-col .ui-btn').first().waitFor({ timeout: 20000 }); await p.waitForTimeout(400)
   await run(p, 'desktop Read, the window with a book open', '.wf[data-app="books"]')
   await runIn(await inside('books'), 'desktop Read, a book to pre-order, in its frame')
@@ -117,6 +125,10 @@ const arrived = (p) => p.waitForFunction(() => !document.getElementById('boot') 
   // A member: a book's page with their points on it, and Own's bar with their balance
   await runIn(await inside('books'), 'desktop Read, a book, for a member')
   await run(p, 'desktop Read, the bar with a balance', '.wf[data-app="books"]')
+  await p.locator('.wf[data-app="books"] button.bkbar__back').click(); await p.waitForTimeout(500)
+  await run(p, 'desktop Read, the shelf for a member: Shrug\'s five, and the thirteen under "Books we love"', '.wf[data-app="books"]')
+  await p.locator('.wf[data-app="books"] .bk-open', { hasText: 'The Everything Store' }).click(); await F('books').locator('.ui-col a.ui-btn', { hasText: 'Purchase on Amazon' }).waitFor({ timeout: 20000 }); await p.waitForTimeout(400)
+  await runIn(await inside('books'), 'desktop Read, a book that is somebody else\'s, for a member')
   await p.click('[data-dock-app="store"]'); await p.waitForTimeout(500)
   await run(p, 'desktop Own, the bar with a balance', '.wf[data-app="store"]')
   await p.locator('.wf[data-app="store"] .storebar__name').click(); await F('store').locator('.ui-prod').first().waitFor({ timeout: 20000 })
@@ -347,17 +359,30 @@ const arrived = (p) => p.waitForFunction(() => !document.getElementById('boot') 
   }
   await p.locator(`${W('workspace')} .wxbar__back`).click(); await p.waitForTimeout(500)
   await p.locator(`${W('workspace')} .fl-dot[aria-label="Matte Leather"]`).click(); await p.waitForTimeout(700)
-  await p.locator(`${W('workspace')} .fl-btn`).click(); await p.waitForTimeout(500)
-  await run(p, 'desktop Log In, asked for by a chair\'s price', '.account')
+  // (the studio's button, "Learn More", opens the chair's own page for anyone: Dom, 1 Dec. A visitor is shown its
+  // MSRP there, with the way to the VIP price, and can buy it; a member is shown the MSRP struck over their own)
+  const chair = p.frameLocator(`${W('workspace')} .wx-buy iframe`)
+  const chairPage = async () => (await p.$(`${W('workspace')} .wx-buy iframe`)).contentFrame()
+  await p.locator(`${W('workspace')} .fl-btn`).click()
+  await chair.locator('.ui-vip button').waitFor({ timeout: 20000 }); await p.waitForTimeout(700)
+  await run(p, 'desktop Workspace, a chair\'s page for a visitor: the window and its bar', W('workspace'))
+  await runIn(await chairPage(), 'desktop Workspace, the chair\'s own page in its frame, for a visitor: its MSRP, the way to the VIP price, the small button')
+  await chair.locator('.ui-own .ui-btn').click(); await chair.locator('.ui-btn', { hasText: 'Pay with card' }).waitFor({ timeout: 20000 }); await p.waitForTimeout(700)
+  await runIn(await chairPage(), 'desktop Workspace, a visitor\'s checkout for a chair: their name, their email and the address at its head')
+  await chair.locator('.co-head a').click(); await chair.locator('.ui-vip button').waitFor({ timeout: 20000 }); await p.waitForTimeout(300)
+  await chair.locator('.ui-vip button').click(); await p.waitForSelector('.account input[type=email]', { timeout: 8000 }); await p.waitForTimeout(400)
+  await run(p, 'desktop Log In, asked for by a chair\'s VIP price', '.account')
   await p.locator('.account input[type=email]').fill('riley@example.test'); await p.keyboard.press('Enter'); await p.waitForTimeout(900)
   await p.keyboard.type('4155550134'); await p.keyboard.press('Enter'); await p.waitForTimeout(900)
   await p.keyboard.type('246810'); await p.waitForTimeout(1500)
   await p.locator('.account input[type=text]').fill('Riley Chen'); await p.locator('.account__go').click(); await p.waitForTimeout(1900)
-  await run(p, 'desktop Workspace, Matte Leather with its price', W('workspace'))
-  await p.locator(`${W('workspace')} .fl-btn`).click()
-  await p.frameLocator(`${W('workspace')} .wx-buy iframe`).locator('.ui-col .ui-btn').first().waitFor({ timeout: 20000 }); await p.waitForTimeout(700)
-  await run(p, 'desktop Workspace, buying: the window and its bar', W('workspace'))
-  await runIn(await (await p.$(`${W('workspace')} .wx-buy iframe`)).contentFrame(), 'desktop Workspace, the chair\'s own page in its frame')
+  await chair.locator('.ui-card.rows .msrp').waitFor({ timeout: 20000 }); await p.waitForTimeout(500)
+  await run(p, 'desktop Workspace, buying: the window and its bar, with a balance', W('workspace'))
+  await runIn(await chairPage(), 'desktop Workspace, the chair\'s own page in its frame, for a member: the MSRP struck over the VIP price')
+  await chair.locator('.ui-own .ui-btn').click(); await chair.locator('.ui-btn', { hasText: 'Pay with card' }).waitFor({ timeout: 20000 }); await p.waitForTimeout(700)
+  await runIn(await chairPage(), 'desktop Workspace, a member\'s checkout for a chair: the address at its head')
+  await p.locator(`${W('workspace')} .wxbar__back`).click(); await p.waitForSelector(`${W('workspace')} .fl.st .fl-btn`, { timeout: 15000 }); await p.waitForTimeout(900)
+  await run(p, 'desktop Workspace, Matte Leather in its studio, for a member', W('workspace'))
   await t.ctx.close()
   t = await A.open(browser, { device: 'ipad-land', base: BASE, query: 'still&open=wallpapers,case-studies', reducedMotion: true })
   p = t.page

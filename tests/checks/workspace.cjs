@@ -2,9 +2,11 @@
 // It opens on the color selector: a slab for each of the eight colors, and one for the sixteen more, which
 // are a grid of four by four. A color picked floods the window and is the studio's; the chair turns, and a
 // photograph of it fills the window; who owns one is under the colors; BTS is a wall of how it is made, with a
-// viewer over the whole window; the price is said only to someone logged in, and the chair is bought here, on
-// the store's own page for it, dark as ArtStore's is, through to the receipt, which says what was earned. The
-// Dock's icon takes the color and keeps it.
+// viewer over the whole window; the studio's button, "Learn More", opens the chair's own page, the store's
+// page for it, dark as Own's is, where it is bought, through to the receipt, which says what was earned. A
+// chair has two prices (Dom, 1 Dec): what it costs someone who is not logged in, its MSRP, which a visitor is
+// shown and can buy it at, and a member's, the VIP price, which a member is shown under the MSRP struck
+// through. The Dock's icon takes the color and keeps it.
 // (The 3D is drawn where the browser can; the demo shows templated owners and film tiles.)
 //   node workspace.cjs http://127.0.0.1:4273/
 const A = require('./lib.cjs')
@@ -54,6 +56,20 @@ const check = (name, ok, detail = '') => {
       const s = f.contentDocument.scrollingElement
       return { path: f.contentWindow.location.pathname, search: f.contentWindow.location.search, over: s.scrollHeight - f.contentWindow.innerHeight, wide: s.scrollWidth - f.contentWindow.innerWidth }
     }, W)
+  const f = p.frameLocator(`${W} .wx-buy iframe`)
+  /** The store's page in the window: its ground, what its column says, and the name at its head. */
+  const page = () => p.evaluate((W) => { const fr = document.querySelector(`${W} .wx-buy iframe`); const d = fr.contentDocument; const avg = (c) => { const m = /rgba?\((\d+), (\d+), (\d+)/.exec(c); return m ? `${m[1]},${m[2]},${m[3]}` : c }; return { tint: d.documentElement.dataset.tint ?? null, ground: avg(getComputedStyle(d.body).backgroundColor), col: d.querySelector('.ui-col').innerText.replace(/\s*\n\s*/g, ' | '), title: d.querySelector('.ui-col h1, .ui-col .t-title')?.textContent.trim() } }, W)
+  /** How level the studio's button is with what is at the other side of the foot: the middle of the block that
+   * is the color's name, any line under it and its tags, and the middle of the button, in px. */
+  const level = () => p.evaluate((W) => { const w = document.querySelector(W); const parts = [...w.querySelector('.fl-info').children].map((el) => el.getBoundingClientRect()); const top = Math.min(...parts.map((r) => r.top)); const foot = Math.max(...parts.map((r) => r.bottom)); const b = w.querySelector('.fl-btn').getBoundingClientRect(); const info = w.querySelector('.fl-info').getBoundingClientRect(); return { name: w.querySelector('.fl-info h2').textContent, block: +((top + foot) / 2).toFixed(1), button: +((b.top + b.bottom) / 2).toFixed(1), off: +Math.abs((top + foot) / 2 - (b.top + b.bottom) / 2).toFixed(1), tall: Math.round(foot - top), sides: info.right < b.left } }, W)
+  /** The row at the foot of a chair's page: what it comes to and how it stands at its left, and its button at its right. */
+  const ownRow = (frame = f) => frame.locator('.ui-own').evaluate((row) => { const b = row.querySelector('.ui-btn'); const says = row.querySelector('.ui-own__says'); const r = row.getBoundingClientRect(); const br = b.getBoundingClientRect(); const sr = says.getBoundingClientRect(); return { says: says.innerText.replace(/\s+/g, ' ').trim(), button: b.textContent.trim(), tall: Math.round(br.height), wide: Math.round(br.width), type: getComputedStyle(b).fontSize, atRight: Math.abs(r.right - br.right) <= 1, atLeft: Math.abs(sr.left - r.left) <= 1, beside: sr.right <= br.left && Math.abs((sr.top + sr.bottom) / 2 - (br.top + br.bottom) / 2) <= 2, room: Math.round(r.width) } })
+  /** A small button, as Own's "Own today" is: 38 tall, in 14px type, and no wider than a part of its row. */
+  const small = (row) => row.tall === 38 && row.type === '14px' && row.wide < row.room / 2 && row.atRight && row.atLeft && row.beside
+  /** What checkout has in it, from its head down, each part by a word; whether each stands under the one before; and where the keyboard is. */
+  const checkoutParts = (frame = f) => frame.locator('.ui-col').first().evaluate((col) => { const all = [...col.querySelectorAll('.co-head, .ui-item, .ui-pair input, textarea.ui-area, .ui-split, .ui-card.rows, .ui-promo, .ui-pay')]; const word = (el) => (el.matches('.co-head') ? 'heading' : el.matches('.ui-item') ? 'the chair' : el.matches('input[type=email]') ? 'email' : el.matches('.ui-pair input') ? 'name' : el.matches('textarea') ? 'address' : el.matches('.ui-split') ? 'address on file' : el.matches('.ui-card') ? 'sums' : el.matches('.ui-promo') ? 'code' : 'ways to pay'); const tops = all.filter((el) => !el.matches('.co-head')).map((el) => el.getBoundingClientRect().top); const on = document.activeElement; return { parts: all.map(word).join(' > '), down: tops.every((y, i) => i === 0 || y > tops[i - 1]), keyboard: on && col.contains(on) ? word(on) : null, pays: [...col.querySelectorAll('.ui-pay .ui-btn')].map((b) => b.textContent.trim()).join(' | ') } })
+  /** What of checkout is in sight when it has come to rest: each thing it asks for and its ways to pay, whole, between the heading at the head of its column and the column's foot; and how far the column has been scrolled. */
+  const inSight = (frame = f) => frame.locator('.ui-col').first().evaluate((col) => { const head = col.querySelector('.co-head').getBoundingClientRect(); const c = col.getBoundingClientRect(); const seen = (el) => { if (!el) return null; const r = el.getBoundingClientRect(); return r.top >= head.bottom - 1 && r.bottom <= c.bottom + 1 }; return { name: seen(col.querySelector('.ui-pair input[type=text]')), email: seen(col.querySelector('.ui-pair input[type=email]')), address: seen(col.querySelector('textarea.ui-area')), pays: [...col.querySelectorAll('.ui-pay .ui-btn')].every(seen), scrolled: Math.round(col.scrollTop), taller: col.scrollHeight - col.clientHeight } })
   const logIn = async (email, phone, name) => {
     await p.locator('.account input[type=email]').fill(email)
     await p.keyboard.press('Enter'); await p.waitForTimeout(900)
@@ -65,7 +81,7 @@ const check = (name, ok, detail = '') => {
   // ---- in the Dock between Mail and the stores; opened, a slab for each color
   const dock = await p.evaluate(() => [...document.querySelectorAll('.dock [data-dock-item]')].map((b) => b.dataset.dockApp).join(' '))
   check('Workspace is in the Dock between Mail and ArtStore', /mail workspace store books myvip$/.test(dock), dock)
-  // (its mark, W/S, is drawn and not set as type: an icon is a picture all through, data/lettering.ts)
+  // (its mark, W/S, is drawn and not set as type: an icon is a picture all through. It is Workspace's own outline, data/ws-mark.ts)
   const iconBefore = await p.evaluate(() => { const svg = document.querySelector('.dock [data-dock-app="workspace"] svg'); return !!svg.querySelector('path[data-mark]') && !svg.querySelector('text') })
   await p.click('.dock [data-dock-app="workspace"]')
   await p.waitForSelector(`${W}[data-open] .fl-slab`, { timeout: 15000 })
@@ -73,6 +89,13 @@ const check = (name, ok, detail = '') => {
   const first = await p.evaluate((W) => { const w = document.querySelector(W); const r = w.getBoundingClientRect(); return { size: `${Math.round(r.width)}x${Math.round(r.height)}`, head: w.querySelector('.fl-head h1').innerText.replace(/\s*\n\s*/g, ' / '), lines: Math.round(w.querySelector('.fl-head h1').getBoundingClientRect().height / parseFloat(getComputedStyle(w.querySelector('.fl-head h1')).lineHeight)), sub: !!w.querySelector('.fl-head p'), slabs: [...w.querySelectorAll('.fl-slab')].map((s) => `${s.querySelector('b').textContent}: ${s.querySelector('small').textContent}`), mark: !!w.querySelector('.wxbar svg.mk path') && w.querySelector('.wxbar__home').innerText.trim(), money: /\$\d/.test(w.innerText), own: /your own/i.test(w.innerText) } }, W)
   check('it opens 1100 by 720, its mark drawn in its bar and on its icon, on the color selector, under "Your new daily driver" on two lines with nothing under it: a slab for each of the eight colors, each available now, and one for the sixteen more ("Custom Coloring", made to order); there is no "Your own"', first.size === '1100x720' && first.head === 'Your new daily driver' && first.lines === 2 && !first.sub && first.mark === 'Workspace' && iconBefore && first.slabs.join(' | ') === 'Matte Leather: Available now | Scuderia Red: Available now | Solar Orange: Available now | Alexandrite: Available now | Illusion Blue: Available now | Supersonic: Available now | Pearl Lavender: Available now | Mantis Green: Available now | Custom Coloring: Made to Order' && !first.own, JSON.stringify(first))
   check('no price is on the slabs for a visitor', !first.money, '')
+  // The mark is Workspace's own outline, the one at the head of workspace.vip, in place of the W/S the site had
+  // set in its own Inter (Dom, 1 Dec: "use the attached icon for the WS app… Keep it to the same size as the
+  // existing WS name"). It is as tall as that lettering's capitals were, which in the bar is 12.5, and 27 wide;
+  // the Dock's icon carries the same outline
+  const mark = await p.evaluate((W) => { const mk = document.querySelector(`${W} .wxbar svg.mk`); const r = mk.getBoundingClientRect(); const path = mk.querySelector('path'); const [, , wide, tall] = mk.getAttribute('viewBox').split(' ').map(Number); const icon = document.querySelector('.dock [data-dock-app="workspace"] svg'); const on = icon.querySelector('path[data-mark]'); const o = on.getBoundingClientRect(); const i = icon.getBoundingClientRect(); return { wide: r.width, tall: r.height, shape: +(wide / tall).toFixed(2), drawn: +(path.getBoundingClientRect().width / path.getBoundingClientRect().height).toFixed(1), outline: path.getAttribute('d').length > 200 && !mk.querySelector('text'), hidden: mk.getAttribute('aria-hidden') === 'true', icon: { same: on.getAttribute('d') === path.getAttribute('d'), shape: +(o.width / o.height).toFixed(1), inside: o.left >= i.left && o.right <= i.right && o.top >= i.top && o.bottom <= i.bottom, middle: Math.abs((o.left + o.right) / 2 - (i.left + i.right) / 2) <= 1, wide: +(o.width / i.width).toFixed(2) } } }, W)
+  check('the mark in the bar, W/S, is Workspace’s own outline: 27 by 12.5, an outline 2.15 times as wide as it is tall and not letters set in type, and said to nobody (the name beside it is what is read)', mark.wide === 27 && mark.tall === 12.5 && mark.shape === 2.15 && mark.drawn === 2.2 && mark.outline && mark.hidden, JSON.stringify(mark))
+  check('the Dock’s icon carries the same outline, in the middle of the icon and a little over half its width', mark.icon.same && mark.icon.shape === 2.2 && mark.icon.inside && mark.icon.middle && mark.icon.wide > 0.5 && mark.icon.wide < 0.62, JSON.stringify(mark.icon))
   // (each slab holds its chair before it is pointed at, so that nothing is fetched, and nothing waited for, when it is)
   await p.waitForFunction((W) => [...document.querySelectorAll(`${W} .fl-slab img.ch`)].every((img) => img.complete), W, { timeout: 8000 }).catch(() => {})
   const held = await p.evaluate((W) => [...document.querySelectorAll(`${W} .fl-slab:not(.more)`)].map((s) => { const img = s.querySelector('img.ch'); return !!img && img.complete && img.naturalWidth > 0 && getComputedStyle(img).opacity === '0' }), W)
@@ -96,7 +119,12 @@ const check = (name, ok, detail = '') => {
   check('a color picked floods the window: the studio is that color, its name huge behind the chair, words that read on it', s.view === 'studio' && s.ground === 'rgb(255, 48, 44)' && s.ink === 'rgb(20, 20, 20)' && (s.word ?? '').toLowerCase() === 'scuderia red' && s.name === 'Scuderia Red' && s.dots === 9 && s.on === 'Scuderia Red', JSON.stringify(s))
   check('the name is set at 176, whole, inside the window', s.wordSize === 176 && s.wordFits, JSON.stringify({ size: s.wordSize, fits: s.wordFits }))
   const words = await p.evaluate((W) => document.querySelector(`${W} .fl.st`).innerText.replace(/\s*\n\s*/g, ' | '), W)
-  check('a visitor is not told the price: the button is "Log in to enquire", with nothing written under it; its finish and how it is had are said in two tags', s.tags === 'High gloss | Available now' && s.buy === 'Log in to enquire' && !/\$\d/.test(words), JSON.stringify({ tags: s.tags, buy: s.buy }))
+  // (Dom, 1 Dec: "Change 'buy' to 'Learn More'". It says so to everyone: a visitor was asked to "Log in to
+  // enquire" until a chair had a price for them too)
+  check('the studio’s button says "Learn More" to a visitor, with nothing written under it and no price beside the chair; its finish and how it is had are said in two tags', s.tags === 'High gloss | Available now' && s.buy === 'Learn More' && !/\$\d/.test(words) && !/enquire/i.test(words), JSON.stringify({ tags: s.tags, buy: s.buy }))
+  // (Dom, 1 Dec: "centre align the 'buy' button with the titles on the left")
+  const levels = { plain: await level() }
+  check('the button is level with the name and its tags at the other side of the foot: the middle of the one is within 1px of the middle of the other', levels.plain.name === 'Scuderia Red' && levels.plain.sides && levels.plain.off <= 1, JSON.stringify(levels.plain))
   check('nothing in the studio says the chair is a drawing, or that points bring a price down', !/drawn model|drawing, not a photograph|points bring it down|Points can take/i.test(words), words)
   check('the chair is there: a still of it at once (the 3D chair’s own picture, in this color), and the 3D chair over it where the browser can draw one', s.still && (s.drawn ? s.turn === 'Drag to turn · 0°' : true), JSON.stringify({ still: s.still, drawn: s.drawn, turn: s.turn }))
   if (s.drawn) {
@@ -197,18 +225,74 @@ const check = (name, ok, detail = '') => {
   await p.locator(`${W} .wxbar__back`).click()
   await p.waitForTimeout(500)
 
-  // ---- the price: for someone logged in. Asked for, the desk's Log In says why and keeps the color
+  // ---- the chair's own page, to a visitor (Dom, 1 Dec): "Learn More" opens it, and it says what the chair costs
+  // someone who is not logged in, its MSRP, at which they can buy it; that members pay less, with the way to that
+  // price; and at its foot what it comes to and how it stands, beside a small button
   await p.locator(`${W} .fl-btn`).click()
-  await p.waitForTimeout(500)
-  const sheet = await p.evaluate(() => ({ head: document.querySelector('.account__head')?.textContent, lead: document.querySelector('.account__lead')?.textContent }))
-  check('"Log in to enquire" lets down Log In, which says what for and that the color is kept', sheet.head === 'Log in to enquire' && sheet.lead === 'Scuderia Red is kept while you log in.', JSON.stringify(sheet))
-  await logIn('riley@example.test', '4155550134', 'Riley Chen')
+  await f.locator('.ui-col .ui-btn').first().waitFor({ timeout: 20000 })
+  await p.waitForTimeout(900)
   s = await studio()
-  check('logged in, the chair has its button and nothing written beside it, not its price, which is on the next screen (Dom, 30 Nov): a painted chair, to buy (the eight are in stock)', s.name === 'Scuderia Red' && s.buy === 'Buy', s.buy)
+  let at = await inFrame()
+  let pg = await page()
+  check('"Learn More" opens the chair’s own page inside Workspace, for a visitor too: no other window, nothing asked first, a Back to the color, and no balance in the bar', s.view === 'buy' && (await p.evaluate(() => document.querySelector('.wf[data-active]')?.dataset.app)) === 'workspace' && at.path === '/vip/store/' && at.search === '?k=chairs&p=chair-scuderia-red' && s.back === 'Back to Scuderia Red' && s.wallet === null && (await p.locator('.account').count()) === 0, JSON.stringify({ view: s.view, at, back: s.back, wallet: s.wallet }))
+  check('a visitor is shown its price, the MSRP: $1,300 for a painted chair, $70 to send it, $1,370 in all', /\| Price \| \$1,300 \| Shipping \| \$70 \| Total \| \$1,370 \|/.test(pg.col) && pg.title === 'Scuderia Red', pg.col)
+  check('nothing of a member’s price is on a visitor’s page: no MSRP struck through, no VIP price, no points, and not the figure a member pays', (await f.locator('.ui-card.rows dt').allInnerTexts()).join(' | ') === 'Price | Shipping | Total' && !/\| MSRP \||\| VIP price \||points/i.test(pg.col) && (await f.locator('.ui-card.rows .msrp, .ui-card.rows s').count()) === 0 && !/1,100|1,150/.test(await f.locator('body').innerText()), pg.col)
+  check('under the sums it says that members pay less, with the way to that price: "Log in for the VIP price"; nothing asks them to "enquire"', (await f.locator('.ui-vip').innerText()).replace(/\s+/g, ' ').trim() === 'Members pay less. Log in for the VIP price' && (await f.locator('.ui-vip button').innerText()).trim() === 'Log in for the VIP price' && !/enquire/i.test(pg.col), pg.col)
+  // (the way in is a button drawn as a link, in the line it is in: `.ui-link` on a button has nothing to take the
+  // browser's own grey ground and border off it, as the page's other two such buttons have: an app bug, 1 Dec, left failing)
+  const way = await f.locator('.ui-vip').evaluate((line) => { const b = line.querySelector('button'); const cs = getComputedStyle(b); const l = getComputedStyle(line); return { ground: cs.backgroundColor, border: cs.borderTopWidth, type: cs.fontSize, lineType: l.fontSize, hand: cs.cursor, tall: Math.round(b.getBoundingClientRect().height), oneLine: Math.abs(b.getBoundingClientRect().bottom - line.getBoundingClientRect().bottom) <= 16 } })
+  check('the way to the VIP price is drawn as a link in the line that says so, in the line’s own size of type: it has no ground and no border of its own, as the browser’s own grey button has', /rgba\(0, 0, 0, 0\)|transparent/.test(way.ground) && way.border === '0px' && way.type === way.lineType, JSON.stringify(way))
+  let row = await ownRow()
+  check('at the foot of the page is a row: what it comes to and that it is available now at its left, "$1,370 · Available now", and a small button, "Buy", at its right (38 tall, as Own’s is)', row.says === '$1,370 · Available now' && row.button === 'Buy' && small(row) && /\| \$1,370 · Available now \| Buy$/.test(pg.col), JSON.stringify(row))
+  check('the chair’s page fits the window, for a visitor', at.over <= 0 && at.wide <= 0, JSON.stringify(at))
+  // Its checkout (Dom, 1 Dec: "We don't need a reminder of the product at the top of the checkout area on the WS
+  // chair checkout page. Just go straight into name/address info"): for a visitor their name, their email and
+  // where it goes, then the sums, the field for a code, and the ways to pay
+  await f.locator('.ui-own .ui-btn').click()
+  await f.locator('.ui-btn', { hasText: 'Pay with card' }).waitFor({ timeout: 20000 })
+  // (the column is taken to its foot where it is taller than its room, a moment after it opens: it is let come to rest)
+  await p.waitForTimeout(1800)
+  let parts = await checkoutParts()
+  let sight = await inSight()
+  pg = await page()
+  at = await inFrame()
+  check('a visitor’s checkout has no reminder of the chair at its head: it asks their name, their email and where it goes, then says the sums, then has the field for a code and the two ways to pay', parts.parts === 'heading > name > email > address > sums > code > ways to pay' && parts.down && parts.pays === 'Pay with Apple Pay | Pay with card' && (await f.locator('.ui-item').count()) === 0, JSON.stringify(parts))
+  // (in the window as it opens the column is some 50 taller than its room, and is taken to its foot for the ways to
+  // pay: what is scrolled away under the heading is the first thing asked, their name. An app bug, 1 Dec, left failing)
+  check('as it opens, everything it asks a visitor for is in sight under its heading, their name first, and so are the ways to pay: nothing they have to fill in is scrolled away', sight.name && sight.email && sight.address && sight.pays, JSON.stringify(sight))
+  check('its sums are the visitor’s: $1,300, $70 to send it, $1,370, with no points and no member’s price; and it fits the window', /^Checkout \| Your name \| Email for the receipt \| Ship to \| Price \| \$1,300 \| Shipping \| \$70 \| Total \| \$1,370 \| Code or referral email \| Apply \|/.test(pg.col) && !/MSRP|VIP price|points/i.test(pg.col) && at.over <= 0 && at.wide <= 0, pg.col)
+  await f.locator('.co-head a[aria-label="Back to Scuderia Red"]').click()
+  await f.locator('.ui-vip button').waitFor({ timeout: 20000 })
+  await p.waitForTimeout(400)
+
+  // ---- the way to the VIP price: the desk's Log In, over the chair's page, and a member's page after it
+  await f.locator('.ui-vip button').click()
+  await p.waitForTimeout(500)
+  const sheet = await p.evaluate(() => ({ up: !!document.querySelector('.account'), head: document.querySelector('.account__head')?.textContent ?? null, lead: document.querySelector('.account__lead')?.textContent ?? null, keyboard: document.activeElement?.type ?? null }))
+  check('"Log in for the VIP price" lets down the desk’s own Log In over the chair’s page, with the keyboard in it', sheet.up && sheet.keyboard === 'email' && (await studio()).view === 'buy', JSON.stringify(sheet))
+  // (the sheet is still headed as it was when a chair had no price for a visitor at all: an app bug, 1 Dec, left failing)
+  check('and the sheet does not ask them to log in "to enquire": they have been told the price, and it is the VIP price they are logging in for', !!sheet.head && !/enquire/i.test(sheet.head), JSON.stringify(sheet))
+  await logIn('riley@example.test', '4155550134', 'Riley Chen')
+  await f.locator('.ui-card.rows .msrp').waitFor({ timeout: 20000 }).catch(() => {})
+  await p.waitForTimeout(600)
+  s = await studio()
+  at = await inFrame()
+  pg = await page()
+  check('logged in from there, they are still on the chair’s page, with their balance in the bar', s.view === 'buy' && at.search === '?k=chairs&p=chair-scuderia-red' && s.back === 'Back to Scuderia Red' && s.wallet === '200' && (await p.locator('.account').count()) === 0, JSON.stringify({ view: s.view, at, back: s.back, wallet: s.wallet }))
+  // (Dom, 1 Dec: "Add MSRP above to show the price that they would have been paying if they were logged out")
+  check('and the page is a member’s now: the MSRP, $1,300, over the VIP price, $1,100; their 200 points take $20 off, $70 sends it, and it comes to $1,150', /\| MSRP \| \$1,300 \| VIP price \| \$1,100 \|.*200 points \| of your 200 \| −\$20 \|.*Shipping \| \$70 \| Total \| \$1,150 \| \$1,150 · Available now \| Buy$/.test(pg.col) && !/\| Price \|/.test(pg.col) && !/Points can take up to/i.test(pg.col), pg.col)
+  const msrp = await f.locator('.ui-card.rows').first().evaluate((dl) => { const rows = [...dl.children]; const row = dl.querySelector('.msrp'); const s = row?.querySelector('s'); const vip = rows.find((d) => /^VIP price/.test(d.textContent)); return { struck: !!s && /line-through/.test(getComputedStyle(s).textDecorationLine), says: s?.textContent ?? null, over: !!row && !!vip && rows.indexOf(row) === rows.indexOf(vip) - 1 && row.getBoundingClientRect().bottom <= vip.getBoundingClientRect().top + 1, quiet: !!row && !!vip && parseFloat(getComputedStyle(row.querySelector('dd')).fontSize) < parseFloat(getComputedStyle(vip.querySelector('dd')).fontSize), vip: vip?.querySelector('s') ? 'struck' : 'plain' } })
+  check('the MSRP is struck through, in smaller type, in the row above the VIP price, which is not struck', msrp.struck && msrp.says === '$1,300' && msrp.over && msrp.quiet && msrp.vip === 'plain', JSON.stringify(msrp))
+  check('a member is not told that members pay less, nor asked to log in for anything', (await f.locator('.ui-vip').count()) === 0 && !/Members pay less|Log in/i.test(pg.col), pg.col)
+  await p.locator(`${W} .wxbar__back`).click()
+  await p.waitForFunction((W) => !!document.querySelector(`${W} .fl.st .fl-btn`), W, { timeout: 15000 }).catch(() => {})
+  await p.waitForTimeout(700)
+  s = await studio()
+  check('back in the studio, logged in, the button says "Learn More" still, with nothing written beside it, not the price, which is on the chair’s own page', s.view === 'studio' && s.name === 'Scuderia Red' && s.buy === 'Learn More' && !/\$\d/.test(await p.evaluate((W) => document.querySelector(`${W} .fl.st`).innerText, W)), JSON.stringify({ view: s.view, name: s.name, buy: s.buy }))
   await p.locator(`${W} .fl-dot[aria-label="Matte Leather"]`).click()
   await p.waitForTimeout(700)
   s = await studio()
-  check('Matte Leather can be bought now, and its price is not said here either', s.name === 'Matte Leather' && s.tags === 'Matte | Available now' && s.buy === 'Buy', JSON.stringify({ tags: s.tags, buy: s.buy }))
+  check('Matte Leather is available now, and its price is not said here either: the same button', s.name === 'Matte Leather' && s.tags === 'Matte | Available now' && s.buy === 'Learn More', JSON.stringify({ tags: s.tags, buy: s.buy }))
 
   // ---- the sixteen more: a grid of four by four over the window
   await p.locator(`${W} .fl-dot.more`).click()
@@ -223,52 +307,71 @@ const check = (name, ok, detail = '') => {
   await p.waitForTimeout(500)
   s = await studio()
   const moreIn = await p.evaluate((W) => { const w = document.querySelector(W); const o = w.querySelector('button.fl-owners'); const tags = w.querySelector('.st-tags').getBoundingClientRect(); const win = w.querySelector('.ss-window').getBoundingClientRect(); return { owners: !!o && o.getClientRects().length > 0 && getComputedStyle(o).visibility !== 'hidden', tagsLeft: Math.round(tags.left - win.left), tagsFoot: Math.round(win.bottom - tags.bottom), own: /your own/i.test(w.innerText), dots: [...w.querySelectorAll('.fl-dot')].map((d) => d.getAttribute('aria-label') + (d.classList.contains('on') ? '*' : '')).join(' | ') } }, W)
-  check('one picked, the studio is in it: its name, its finish and "Made to Order · 2–3 weeks" at the bottom left, and no "Owned by" (nor "Your own")', s.view === 'studio' && s.name === 'Championship Green' && s.ground === 'rgb(11, 157, 110)' && s.tags === 'Metallic | Made to Order · 2–3 weeks' && !moreIn.owners && !moreIn.own && moreIn.tagsLeft < 80 && moreIn.tagsFoot < 90 && s.buy === 'Order', JSON.stringify({ s: { name: s.name, ground: s.ground, tags: s.tags, buy: s.buy }, moreIn }))
+  check('one picked, the studio is in it: its name, its finish and "Made to Order · 2–3 weeks" at the bottom left, the same button, "Learn More", and no "Owned by" (nor "Your own")', s.view === 'studio' && s.name === 'Championship Green' && s.ground === 'rgb(11, 157, 110)' && s.tags === 'Metallic | Made to Order · 2–3 weeks' && !moreIn.owners && !moreIn.own && moreIn.tagsLeft < 80 && moreIn.tagsFoot < 90 && s.buy === 'Learn More', JSON.stringify({ s: { name: s.name, ground: s.ground, tags: s.tags, buy: s.buy }, moreIn }))
   check('and it is added to the tray, where it stays for the visit, with the way to the sixteen still at the tray’s end', moreIn.dots === 'Matte Leather | Scuderia Red | Solar Orange | Alexandrite | Illusion Blue | Supersonic | Pearl Lavender | Mantis Green | Championship Green* | More colors', moreIn.dots)
 
-  // ---- buying, in this window: the store's own page for that chair, dark as ArtStore's is (Dom, 27 Nov), through to the receipt
+  // ---- buying, in this window: the store's own page for that chair, dark as Own's is (Dom, 27 Nov), through to the receipt
   await p.locator(`${W} .fl-dot[aria-label="Championship Green"]`).click()
   await p.waitForFunction((W) => getComputedStyle(document.querySelector(`${W} .ss-window`)).backgroundColor === 'rgb(11, 157, 110)', W, { timeout: 15000 }).catch(() => {})
   await p.waitForTimeout(500)
   s = await studio()
   check('a long name is set smaller, so that it does not run off the window', s.name === 'Championship Green' && s.wordSize < 176 && s.wordSize > 100 && s.wordFits && s.tags === 'Metallic | Made to Order · 2–3 weeks', JSON.stringify({ size: s.wordSize, fits: s.wordFits, tags: s.tags }))
+  levels.long = await level()
   await p.locator(`${W} .fl-btn`).click()
-  const f = p.frameLocator(`${W} .wx-buy iframe`)
+  await f.locator('.ui-col h1', { hasText: 'Championship Green' }).waitFor({ timeout: 20000 })
   await f.locator('.ui-col .ui-btn').first().waitFor({ timeout: 20000 })
   await p.waitForTimeout(900)
   s = await studio()
-  let at = await inFrame()
-  const page = () => p.evaluate((W) => { const fr = document.querySelector(`${W} .wx-buy iframe`); const d = fr.contentDocument; const avg = (c) => { const m = /rgba?\((\d+), (\d+), (\d+)/.exec(c); return m ? `${m[1]},${m[2]},${m[3]}` : c }; return { tint: d.documentElement.dataset.tint ?? null, ground: avg(getComputedStyle(d.body).backgroundColor), col: d.querySelector('.ui-col').innerText.replace(/\s*\n\s*/g, ' | '), title: d.querySelector('.ui-col h1, .ui-col .t-title')?.textContent.trim() } }, W)
-  let pg = await page()
-  check('Order opens the store’s page for that chair inside Workspace: no other window, a Back to the color, and their balance in the bar', s.view === 'buy' && (await p.evaluate(() => document.querySelector('.wf[data-active]')?.dataset.app)) === 'workspace' && at.path === '/vip/store/' && at.search === '?k=chairs&p=chair-championship-green' && s.back === 'Back to Championship Green' && s.wallet === '200', JSON.stringify({ view: s.view, at, back: s.back, wallet: s.wallet }))
-  check('the page is dark, as ArtStore’s is: not drawn in the chair’s color but on the store’s own ground, and so is the window round it; and the chair is called by its color: "Championship Green", not "Workspace, …", with no "Chair" over it', pg.tint === null && pg.ground === '12,12,13' && s.ground === 'rgb(12, 12, 13)' && pg.title === 'Championship Green' && !/^Chair \|/.test(pg.col) && !/Workspace,/.test(pg.col), JSON.stringify(pg))
-  check('it is priced in dollars, their points bring it down, and nothing says how much points can take off', /Price \| \$1,200 \|.*200 points \| of your 200 \| −\$20 \|.*Shipping \| \$70 \| Total \| \$1,250 \| Buy for \$1,250( \||$)/.test(pg.col) && !/Points can take up to/i.test(pg.col), pg.col)
+  at = await inFrame()
+  pg = await page()
+  check('"Learn More" opens the store’s page for that chair inside Workspace: no other window, a Back to the color, and their balance in the bar', s.view === 'buy' && (await p.evaluate(() => document.querySelector('.wf[data-active]')?.dataset.app)) === 'workspace' && at.path === '/vip/store/' && at.search === '?k=chairs&p=chair-championship-green' && s.back === 'Back to Championship Green' && s.wallet === '200', JSON.stringify({ view: s.view, at, back: s.back, wallet: s.wallet }))
+  check('the page is dark, as Own’s is: not drawn in the chair’s color but on the store’s own ground, and so is the window round it; and the chair is called by its color: "Championship Green", not "Workspace, …", with no "Chair" over it', pg.tint === null && pg.ground === '12,12,13' && s.ground === 'rgb(12, 12, 13)' && pg.title === 'Championship Green' && !/^Chair \|/.test(pg.col) && !/Workspace,/.test(pg.col), JSON.stringify(pg))
+  check('it is priced in dollars, as a member is: the MSRP, $1,300, over the VIP price, $1,100, which every color but Matte Leather is; their points bring it down, and nothing says how much points can take off', /\| MSRP \| \$1,300 \| VIP price \| \$1,100 \|.*200 points \| of your 200 \| −\$20 \|.*Shipping \| \$70 \| Total \| \$1,150 \|/.test(pg.col) && !/Points can take up to/i.test(pg.col), pg.col)
+  // (Dom, 1 Dec: "Make the checkout button small to match with the checkout button in the ArtStore")
+  row = await ownRow()
+  check('at its foot is the row: what it comes to, with their points off and the shipping on, at the left, and the small button, "Buy", at the right; the button no longer carries the figure', /^\$1,150 · /.test(row.says) && row.button === 'Buy' && small(row) && !/Buy for/.test(pg.col), JSON.stringify(row))
+  // (the row says how the chair stands as Own's says it of a piece, by the store's own word for it; but the
+  // studio has just said this color is made to order, in two to three weeks: an app bug, 1 Dec, left failing)
+  check('the row does not say that a color made to order is "Available now": the studio they came from says "Made to Order · 2–3 weeks"', !/Available now/.test(row.says), row.says)
   check('the chair’s page fits the window', at.over <= 0 && at.wide <= 0, JSON.stringify(at))
   // Its pictures are the renders of the chair on a backdrop of its color, and nothing else (Dom, 27 Nov): the
   // landscape first, which fills the panel and is cut to its middle where the panel is another shape, as
-  // ArtStore's pictures made to fill are. (Championship Green has a landscape render and no upright one)
+  // Own's pictures made to fill are. (Championship Green has a landscape render and no upright one)
   await f.locator('.ui-media-pic').evaluate((img) => img.complete || new Promise((done) => { img.addEventListener('load', done, { once: true }); setTimeout(done, 8000) }))
   const media = await f.locator('.ui-media').evaluate((fig) => { const img = fig.querySelector('.ui-media-pic'); const a = fig.getBoundingClientRect(); const b = img.getBoundingClientRect(); const ground = fig.querySelector('.ui-media-ground'); return { src: img.currentSrc.split('/').slice(-2).join('/'), loaded: img.complete && img.naturalWidth >= 200, within: b.left >= a.left - 1 && b.right <= a.right + 1 && b.top >= a.top - 1 && b.bottom <= a.bottom + 1, tall: Math.abs(a.height - b.height) < 2, fit: getComputedStyle(img).objectFit, behind: !!fig.querySelector('.ui-media-bg'), ground: !!ground && /linear-gradient/.test(getComputedStyle(ground).backgroundImage) && Math.abs(ground.getBoundingClientRect().width - a.width) < 1, dots: fig.querySelectorAll('.ui-dots button').length, alt: img.alt, cover: Math.abs(a.left - b.left) < 2 && Math.abs(a.right - b.right) < 2 && Math.abs(a.top - b.top) < 2 && Math.abs(a.bottom - b.bottom) < 2, middle: getComputedStyle(img).objectPosition } })
   check('the chair’s picture is its landscape render, filling its panel edge to edge and cut to its middle, with nothing dim round it; it is the only one, and says what it shows', /^lead\/landscape(-[sm]\.webp|\.jpg)$/.test(media.src) && media.loaded && media.cover && media.fit === 'cover' && media.middle === '50% 50%' && !media.behind && !media.ground && media.dots === 0 && media.alt === 'Championship Green Workspace chair, three-quarter view from behind, on a matching backdrop', JSON.stringify(media))
   const rail = await f.locator('.ui-rail a, .ui-rail button').evaluateAll((els) => els.map((el) => el.textContent.replace(/\s+/g, ' ').trim()).join(' | '))
   const gaps = await f.locator('.ui-rail li').evaluateAll((els) => els.slice(0, 6).map((el, i, all) => (i ? Math.round(el.getBoundingClientRect().left - all[i - 1].getBoundingClientRect().right) : 99)))
   check('along its foot are the chair’s other colors, with room between them, and nothing of another store', /Scuderia Red/.test(rail) && /Mantis Green/.test(rail) && !/Art No|America Must Win|Chromatic/.test(rail) && gaps.every((g) => g >= 6), JSON.stringify({ rail: rail.slice(0, 160), gaps }))
-  await f.locator('.ui-col .ui-btn').first().click()
+  await f.locator('.ui-own .ui-btn').click()
   await f.locator('.ui-btn', { hasText: 'Pay with card' }).waitFor({ timeout: 20000 })
-  await p.waitForTimeout(500)
+  await p.waitForTimeout(1800)
   pg = await page()
-  check('checkout is dark too, and names the chair by its color', pg.ground === '12,12,13' && /Checkout \| Championship Green/.test(pg.col) && !/Workspace,/.test(pg.col), JSON.stringify(pg))
-  await f.locator('.ui-btn', { hasText: 'Pay with card' }).click()
-  await f.locator('textarea.ui-area').waitFor({ timeout: 20000 })
+  parts = await checkoutParts()
+  sight = await inSight()
+  at = await inFrame()
+  // (Dom, 1 Dec: "We don't need a reminder of the product at the top of the checkout area on the WS chair
+  // checkout page. Just go straight into name/address info")
+  check('checkout is dark too, and has no reminder of the chair at its head: with nowhere on file to send it, it asks where it goes straight away, with the keyboard there; then the sums, the field for a code, and the two ways to pay', pg.ground === '12,12,13' && parts.parts === 'heading > address > sums > code > ways to pay' && parts.down && parts.keyboard === 'address' && parts.pays === 'Pay with Apple Pay | Pay with card' && (await f.locator('.ui-item').count()) === 0 && !/Championship Green|Workspace,/.test(pg.col) && (await f.locator('.co-head a[aria-label="Back to Championship Green"]').count()) === 1, JSON.stringify({ parts, col: pg.col }))
+  // (it is not: with their points and the MSRP in its sums the column is some 70 taller than its room, and taken to its
+  // foot it has the head of the address field, the first thing asked, under the heading. The same app bug, left failing)
+  check('as it opens, where it goes and both ways to pay are in sight under its heading', sight.address && sight.pays, JSON.stringify(sight))
+  check('its sums are the page’s: the MSRP struck over the VIP price, their points, the shipping and $1,150; and it fits the window', /^Checkout \| Ship to \| MSRP \| \$1,300 \| VIP price \| \$1,100 \|.*200 points \| of your 200 \| −\$20 \|.*Shipping \| \$70 \| Total \| \$1,150 \| Code or referral email \| Apply \|/.test(pg.col) && (await f.locator('.ui-card.rows .msrp s').count()) === 1 && at.over <= 0 && at.wide <= 0, pg.col)
   await f.locator('textarea.ui-area').fill('Riley Chen\n1 Example St\nSan Francisco, CA 94110')
-  await p.waitForTimeout(900)
-  await f.locator('.ui-col .ui-btn').last().click()
+  await p.waitForTimeout(600)
+  await f.locator('.ui-btn', { hasText: 'Pay with card' }).click()
+  await f.locator('.ui-col .ui-btn', { hasText: /^Pay \$/ }).waitFor({ timeout: 20000 })
+  await p.waitForTimeout(600)
+  const paying = { button: (await f.locator('.ui-col .ui-btn', { hasText: /^Pay \$/ }).innerText()).trim(), asked: await f.locator('textarea.ui-area').count() }
+  check('the address typed at the head is not asked for again under the ways to pay: the card’s button says what will be paid, $1,150', paying.button === 'Pay $1,150' && paying.asked === 1, JSON.stringify(paying))
+  await f.locator('.ui-col .ui-btn', { hasText: /^Pay \$/ }).click()
   await f.locator('.ui-check, .ui-earned').first().waitFor({ timeout: 20000 })
   await p.waitForTimeout(1200)
   pg = await page()
   s = await studio()
   check('bought: the receipt is dark too, and says what was earned: "You earned 200 points for this purchase."', pg.ground === '12,12,13' && /You earned 200 points for this purchase\./.test(pg.col), pg.col.slice(0, 500))
-  check('the balance in the bar is theirs after it: the 100 spent, and 200 earned', s.wallet === '200', String(s.wallet))
+  check('the receipt names the chair by its color, and says what was paid, in dollars and in points', /Item \| Championship Green \| Paid \| \$1,150 \| \+ \| 200 \| 200 points \|/.test(pg.col), pg.col.slice(0, 500))
+  check('the balance in the bar is theirs after it: the 200 spent, and 200 earned', s.wallet === '200', String(s.wallet))
   const after = await p.evaluate((W) => { const d = document.querySelector(`${W} .wx-buy iframe`).contentDocument; return { yours: [...d.querySelectorAll('.ui-media *, .ui-shot *, figure *')].filter((e) => /^Yours$/.test(e.textContent.trim())).length, drawing: /A drawing, not a photograph/i.test(d.body.innerText) } }, W)
   check('nothing over the picture says "Yours", or that it is a drawing', after.yours === 0 && !after.drawing, JSON.stringify(after))
   // the row along the foot stays where it was scrolled to when one of it is picked, as a shelf is browsed (Dom, 27 Nov)
@@ -279,6 +382,23 @@ const check = (name, ok, detail = '') => {
   const railAfter = await f.locator('.ui-rail ol').evaluate((ol) => ({ at: ol.scrollLeft, on: ol.querySelector('a[aria-current]')?.textContent ?? '' }))
   check('a chair picked along the foot opens, and the row stays where it was scrolled to, as a shelf is when one browses along it', railBefore > 0 && !!mid && Math.abs(railAfter.at - railBefore) <= 2 && railAfter.on.includes(mid), JSON.stringify({ railBefore, railAfter, mid }))
   await f.locator('.ui-rail ol').evaluate((ol) => { ol.scrollLeft = 0 })
+  await p.waitForTimeout(300)
+  // Matte Leather, the one chair at another price (Dom, 1 Dec: "Leather Black chair is $1,200 logged out, $1,000
+  // logged in"), picked along the foot; and its checkout, now that there is somewhere on file to send a chair
+  await f.locator('.ui-rail a', { hasText: 'Matte Leather' }).first().click()
+  await f.locator('.ui-col h1', { hasText: 'Matte Leather' }).waitFor({ timeout: 20000 })
+  await p.waitForTimeout(900)
+  pg = await page()
+  row = await ownRow()
+  check('Matte Leather is $1,200 struck over a VIP price of $1,000: with their 200 points and the shipping it comes to $1,050, which the row at the foot says beside the small button', /\| MSRP \| \$1,200 \| VIP price \| \$1,000 \|.*200 points \| of your 200 \| −\$20 \|.*Shipping \| \$70 \| Total \| \$1,050 \| \$1,050 · Available now \| Buy$/.test(pg.col) && row.says === '$1,050 · Available now' && row.button === 'Buy' && small(row), pg.col)
+  await f.locator('.ui-own .ui-btn').click()
+  await f.locator('.ui-btn', { hasText: 'Pay with card' }).waitFor({ timeout: 20000 })
+  await p.waitForTimeout(900)
+  pg = await page()
+  parts = await checkoutParts()
+  check('with an address on file, a chair’s checkout says where it goes at its head, with the way to change it, and does not ask again: then the sums, the code and the ways to pay, and still no reminder of the chair', parts.parts === 'heading > address on file > sums > code > ways to pay' && parts.down && /^Checkout \| Ship to \| Riley Chen \| 1 Example St \| San Francisco, CA 94110 \| Change \| MSRP \| \$1,200 \| VIP price \| \$1,000 \|/.test(pg.col) && (await f.locator('textarea.ui-area').count()) === 0 && (await f.locator('.ui-item').count()) === 0, JSON.stringify({ parts, col: pg.col }))
+  await f.locator('.co-head a[aria-label="Back to Matte Leather"]').click()
+  await f.locator('.ui-own .ui-btn').waitFor({ timeout: 20000 })
   await p.waitForTimeout(300)
   // another color picked along the foot is the studio's color too; the page stays dark
   await f.locator('.ui-rail a', { hasText: 'Solar Orange' }).first().click()
@@ -296,6 +416,11 @@ const check = (name, ok, detail = '') => {
   await p.locator(`${W} .fl-dot[aria-label="Alexandrite"]`).click()
   await p.waitForTimeout(900)
   s = await studio()
+  levels.lined = await level()
+  // (the button stands a fixed 8 over the foot, which is the middle of a name on one line over its tags, 66 tall,
+  // and of nothing taller: an app bug, 1 Dec, left failing. A name on two lines is 100 tall, and one with a line
+  // under it 94)
+  check('the button is level with the name and tags where they are taller, too: under a name on two lines (Championship Green), and under one with a line beneath it (Alexandrite, "Turn it to see it shift.")', levels.long.name === 'Championship Green' && levels.long.off <= 1 && levels.lined.name === 'Alexandrite' && levels.lined.off <= 1, JSON.stringify({ long: levels.long, lined: levels.lined }))
   check('Alexandrite is color-shifting: the cove is its colors, and it says to turn it', s.image === 'linear-gradient' && s.tags === 'Color-shifting | Available now' && /Turn it to see it shift\.$/.test(await p.locator(`${W} .fl-info p`).innerText()), JSON.stringify(s))
   check('nothing went wrong on the way', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
 
@@ -326,13 +451,16 @@ const check = (name, ok, detail = '') => {
   check('nothing went wrong among the photographs', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
 
   // ---- a window of another size: the type, the tray and the chair are as large for it as they are when it opens
-  const sized = () => p.evaluate((W) => { const w = document.querySelector(W); const px = (sel, prop = 'fontSize') => parseFloat(getComputedStyle(w.querySelector(sel))[prop]); const win = w.querySelector('.ss-window').getBoundingClientRect(); return { win: `${Math.round(win.width)}x${Math.round(win.height)}`, name: px('.fl-info h2'), dot: Math.round(w.querySelector('.fl-dot:not(.on)').getBoundingClientRect().width), tray: Math.round(w.querySelector('.fl-dock').getBoundingClientRect().height), chair: Math.round(w.querySelector('.st-table').getBoundingClientRect().height), btn: Math.round(w.querySelector('.fl-btn').getBoundingClientRect().height) } }, W)
+  const sized = () => p.evaluate((W) => { const w = document.querySelector(W); const px = (sel, prop = 'fontSize') => parseFloat(getComputedStyle(w.querySelector(sel))[prop]); const win = w.querySelector('.ss-window').getBoundingClientRect(); return { win: `${Math.round(win.width)}x${Math.round(win.height)}`, name: px('.fl-info h2'), dot: Math.round(w.querySelector('.fl-dot:not(.on)').getBoundingClientRect().width), tray: Math.round(w.querySelector('.fl-dock').getBoundingClientRect().height), dots: w.querySelectorAll('.fl-dot').length, chair: Math.round(w.querySelector('.st-table').getBoundingClientRect().height), btn: Math.round(w.querySelector('.fl-btn').getBoundingClientRect().height) } }, W)
   const asOpened = await sized()
   const drag = async (dx, dy) => { const g = await p.locator(`${W} .wf__grip[data-edge="se"]`).boundingBox(); const x = g.x + g.width / 2; const y = g.y + g.height / 2; await p.mouse.move(x, y); await p.mouse.down(); await p.mouse.move(x + dx / 2, y + dy / 2, { steps: 3 }); await p.mouse.move(x + dx, y + dy, { steps: 3 }); await p.mouse.up(); await p.waitForTimeout(700) }
   await drag(-200, -100)
   const smaller = await sized()
   check('the window opens with the color’s name at 34, dots of 36 in a tray 70 tall, and the chair 470 tall', asOpened.win === '1100x720' && asOpened.name === 34 && asOpened.dot === 36 && asOpened.tray === 70 && asOpened.chair === 470 && asOpened.btn === 50, JSON.stringify(asOpened))
-  check('dragged smaller, its type and its tray are smaller with it (the chair keeps the height it has room for)', smaller.win === '900x620' && smaller.name < 29 && smaller.name > 26 && smaller.dot === 30 && smaller.tray < 60 && smaller.btn < 44 && smaller.chair >= 440, JSON.stringify(smaller))
+  // (the dots are drawn as large as lets all of them in: of the three sizes they come in, the largest in the window as
+  // it opens, and the next one down in the smaller window, where the eleven colors this visit has put on the tray and
+  // the way to the rest would not all go in beside a button that says "Learn More", which is wider than "Buy" was)
+  check('dragged smaller, its type and its tray are smaller with it, the dots a size down so that every color on the tray is still on it (the chair keeps the height it has room for)', smaller.win === '900x620' && smaller.name < 29 && smaller.name > 26 && smaller.dot === 25 && smaller.dots === asOpened.dots && asOpened.dots === 12 && smaller.tray < 60 && smaller.btn < 44 && smaller.chair >= 440, JSON.stringify(smaller))
   await drag(200, 100)
   check('and dragged back, they are as they were', JSON.stringify(await sized()) === JSON.stringify(asOpened), JSON.stringify(await sized()))
 
@@ -411,10 +539,73 @@ const check = (name, ok, detail = '') => {
     await p.goto(`${BASE}vip/store/?k=chairs&p=chair-${color}`)
     await p.locator('.ui-media-pic').first().waitFor({ timeout: 20000 })
     await p.locator('.ui-media-pic').first().evaluate((img) => img.complete || new Promise((done) => { img.addEventListener('load', done, { once: true }); setTimeout(done, 8000) }))
-    bought[color] = await p.evaluate(() => { const pics = [...document.querySelectorAll('.ui-media .ui-media-pic')]; const img = pics[0]; return { pictures: pics.length, dots: document.querySelectorAll('.ui-dots button').length, arrows: document.querySelectorAll('.ui-media [aria-label="Next picture"], .ui-media [aria-label="Previous picture"]').length, src: img.currentSrc.split('/').slice(-3).join('/'), wide: img.naturalWidth > img.naturalHeight, loaded: img.naturalWidth >= 200, fit: getComputedStyle(img).objectFit } })
+    bought[color] = await p.evaluate(() => { const pics = [...document.querySelectorAll('.ui-media .ui-media-pic')]; const img = pics[0]; return { says: document.querySelector('.ui-col').innerText.replace(/\s*\n\s*/g, ' | '), pictures: pics.length, dots: document.querySelectorAll('.ui-dots button').length, arrows: document.querySelectorAll('.ui-media [aria-label="Next picture"], .ui-media [aria-label="Previous picture"]').length, src: img.currentSrc.split('/').slice(-3).join('/'), wide: img.naturalWidth > img.naturalHeight, loaded: img.naturalWidth >= 200, fit: getComputedStyle(img).objectFit } })
   }
   const alone = (color) => { const b = bought[color]; return b.pictures === 1 && b.dots === 0 && b.arrows === 0 && new RegExp(`^${color}/lead/landscape(-[sm]\\.webp|\\.jpg)$`).test(b.src) && b.wide && b.loaded && b.fit === 'cover' }
-  check('the page a chair is bought on has one picture and no more, its landscape, filling its panel: Scuderia Red (which had its upright after it), Smurf and Dazzling Pink (whose landscapes are the ones Dom sent on 30 Nov)', ['scuderia-red', 'smurf', 'dazzling-pink'].every(alone), JSON.stringify(bought))
+  check('the page a chair is bought on has one picture and no more, its landscape, filling its panel: Scuderia Red (which had its upright after it), Smurf and Dazzling Pink (whose landscapes are the ones Dom sent on 30 Nov)', ['scuderia-red', 'smurf', 'dazzling-pink'].every(alone), JSON.stringify(Object.fromEntries(Object.entries(bought).map(([color, b]) => [color, { ...b, says: undefined }]))))
+  // (the store's own page, outside any window of the desk, is a visitor's here: nobody is logged in)
+  check('on the store’s own page too a visitor is shown what each of them costs someone who is not logged in, $1,300, of the eight and of the sixteen alike, with the way to the VIP price and the small button', ['scuderia-red', 'smurf', 'dazzling-pink'].every((color) => /\| Price \| \$1,300 \| Shipping \| \$70 \| Total \| \$1,370 \| Members pay less\. Log in for the VIP price \| \$1,370 · [^|]+ \| Buy$/.test(bought[color].says) && !/\| MSRP \||\| VIP price \||enquire|1,100/i.test(bought[color].says)), JSON.stringify(Object.fromEntries(Object.entries(bought).map(([color, b]) => [color, b.says]))))
+  await t.ctx.close()
+
+  // ---- a visitor buys a chair (Dom, 1 Dec): at its MSRP, which for Matte Leather is $1,200. The payment makes
+  //      their account, as with anything a visitor buys, and from then on a chair is at the VIP price for them
+  t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty' })
+  p = t.page
+  await p.waitForTimeout(1600)
+  await p.click('.dock [data-dock-app="workspace"]')
+  await p.waitForSelector(`${W}[data-open] .fl-slab`, { timeout: 15000 })
+  await p.waitForTimeout(600)
+  await p.locator(`${W} .fl-slab`).first().click()
+  await p.waitForSelector(`${W} .fl.st`, { timeout: 8000 })
+  await p.waitForTimeout(2000)
+  // (the button and the name and tags are as large as the window makes them: they are level in a smaller window too)
+  const levelOpened = await level()
+  await drag(-200, -100)
+  const levelSmaller = await level()
+  await drag(200, 100)
+  check('in a window dragged smaller, where the button, the name and the tags are all smaller, the button is still level with them: their middles within 1px', levelOpened.name === 'Matte Leather' && levelOpened.off <= 1 && levelSmaller.off <= 1 && levelSmaller.tall < levelOpened.tall, JSON.stringify({ levelOpened, levelSmaller }))
+  await p.locator(`${W} .fl-btn`).click()
+  const g = p.frameLocator(`${W} .wx-buy iframe`)
+  await g.locator('.ui-col .ui-btn').first().waitFor({ timeout: 20000 })
+  await p.waitForTimeout(900)
+  let seen = await page()
+  let foot = await ownRow(g)
+  check('Matte Leather, to a visitor, is $1,200, its MSRP: $70 to send it, $1,270 in all, said again at the foot beside the small button, with the way to the VIP price over it', /^Matte Leather \|.*\| Price \| \$1,200 \| Shipping \| \$70 \| Total \| \$1,270 \| Members pay less\. Log in for the VIP price \| \$1,270 · Available now \| Buy$/.test(seen.col) && foot.says === '$1,270 · Available now' && foot.button === 'Buy' && small(foot) && !/1,000|1,050|\| MSRP \||\| VIP price \|/.test(seen.col), seen.col)
+  await g.locator('.ui-own .ui-btn').click()
+  await g.locator('.ui-btn', { hasText: 'Pay with card' }).waitFor({ timeout: 20000 })
+  await p.waitForTimeout(900)
+  const asks = await checkoutParts(g)
+  check('its checkout asks a visitor their name, their email and where it goes, in that order, before the sums', asks.parts === 'heading > name > email > address > sums > code > ways to pay' && asks.down, JSON.stringify(asks))
+  await g.locator('.ui-pair input').first().fill('Casey Morgan')
+  await g.locator('input.ui-in[type=email]').fill('casey@example.test')
+  await g.locator('textarea.ui-area').fill('Casey Morgan\n1 Example St\nSan Francisco, CA 94110')
+  await p.waitForTimeout(600)
+  await g.locator('.ui-btn', { hasText: 'Pay with card' }).click()
+  await g.locator('.ui-col .ui-btn', { hasText: /^Pay \$/ }).waitFor({ timeout: 20000 })
+  await p.waitForTimeout(600)
+  const toPay = (await g.locator('.ui-col .ui-btn', { hasText: /^Pay \$/ }).innerText()).trim()
+  await g.locator('.ui-col .ui-btn', { hasText: /^Pay \$/ }).click()
+  await g.locator('.ui-check').waitFor({ timeout: 20000 })
+  await p.waitForTimeout(1500)
+  seen = await page()
+  const deskBar = (await p.locator('.menubar__login').innerText()).replace(/\s+/g, ' ').trim()
+  check('a visitor pays the MSRP and nothing less: the card’s button says $1,270, and the receipt says it was paid, for Matte Leather, and where it is going', toPay === 'Pay $1,270' && /^It’s yours\./.test(seen.col) && /Item \| Matte Leather \| Paid \| \$1,270 \| Ship to \| Casey Morgan/.test(seen.col), JSON.stringify({ toPay, col: seen.col.slice(0, 400) }))
+  check('the payment makes their account, as with anything a visitor buys: the page says so and asks for a number, the desk knows them by the name they gave, and the bar has their balance, the 200 an account begins with and the 200 a chair awards', /You earned 200 points for this purchase\./.test(seen.col) && /You have an account now\./.test(seen.col) && /casey@example\.test/.test(seen.col) && /Casey/.test(deskBar) && (await studio()).wallet === '400', JSON.stringify({ deskBar, wallet: (await studio()).wallet, col: seen.col.slice(-260) }))
+  await g.locator('.ui-link, button', { hasText: 'Not now' }).first().click()
+  await p.waitForTimeout(700)
+  await g.locator('.ui-rail a', { hasText: 'Scuderia Red' }).first().click()
+  await g.locator('.ui-col h1', { hasText: 'Scuderia Red' }).waitFor({ timeout: 20000 })
+  await p.waitForTimeout(900)
+  seen = await page()
+  check('with an account, the next chair they look at is at the VIP price: $1,300 struck over $1,100, their 400 points taking $40 off, and nothing asking them to log in', /\| MSRP \| \$1,300 \| VIP price \| \$1,100 \|.*400 points \| of your 400 \| −\$40 \|.*Shipping \| \$70 \| Total \| \$1,130 \| \$1,130 · Available now \| Buy$/.test(seen.col) && (await g.locator('.ui-vip').count()) === 0, seen.col)
+  await p.click('.dock [data-dock-app="myvip"]')
+  await p.waitForSelector('.wf[data-app="myvip"][data-open] iframe.storewin__frame', { timeout: 20000 })
+  const theirs = p.frameLocator('.wf[data-app="myvip"] iframe.storewin__frame')
+  await theirs.locator('.mc').first().waitFor({ timeout: 20000 })
+  await p.waitForTimeout(700)
+  const had = (await theirs.locator('body').innerText()).replace(/\s*\n\s*/g, ' | ')
+  check('the chair is in their My VIP at what they paid, $1,270, with the 200 points it awarded and the address they gave', /Purchase history \| Workspace, Matte Leather \| [^|]+ \| [^|]+ \| \$1,270 \|/.test(had) && /Awarded for Workspace, Matte Leather \| [^|]+ \| \+200/.test(had) && /Balance \| 400/.test(had) && /1 Example St/.test(had), had.slice(had.indexOf('Purchase history'), had.indexOf('Purchase history') + 300))
+  check('nothing went wrong on the way (a visitor buys a chair)', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
   await t.ctx.close()
 
   await browser.close()
