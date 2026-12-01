@@ -38,6 +38,8 @@ export const owned = (orders: Order[], product: Product) => orders.some((order) 
 
 /** The badge in the corner of a product: what is scarce or different about it, and that they own it once they do. */
 export function badgeOf(product: Product, orders: Order[]): Badge | null {
+  // (something sold elsewhere has nothing to say of how it stands here)
+  if (product.link) return null
   if (owned(orders, product)) return { text: 'You own this', tone: 'on' }
   if (product.status === 'Pre-order') return { text: 'Pre-order', tone: 'gold' }
   if (product.status === 'On request') return { text: 'Made to order', tone: 'gold' }

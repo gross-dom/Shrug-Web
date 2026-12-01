@@ -540,19 +540,26 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
     if (due > 0) return { text: `${verb} for ${fmtCents(due)}`, act: checkOut }
     return { text: points > 0 ? `${verb} with ${fmtPoints(points)} points` : price + postage === 0 ? `${verb === 'Buy' ? 'Claim' : verb} for free` : `${verb} for ${fmtCents(0)}`, act: checkOut }
   })()
-  const press = (
+  /** It is somebody else's, and is bought where its own page is (a book Shrug likes: Dom, 1 Dec). */
+  const elsewhere = !!product.link
+  const press = elsewhere ? (
+    <a className="ui-btn" href={product.link!} target="_blank" rel="noopener noreferrer">
+      Purchase on Amazon
+      <span className="sr"> (opens in a new tab)</span>
+    </a>
+  ) : (
     <button type="button" className={`ui-btn${button.off ? ' off' : ''}`} data-busy={busy || undefined} disabled={button.off || busy} onClick={button.act}>
       {button.text}
     </button>
   )
-  const caption = way !== 'buy' && asked ? `${way === 'request' ? 'We’ll write to you about it.' : 'We’ll let you know when it’s ready.'} It is in My VIP.` : ''
+  const caption = elsewhere ? '' : way !== 'buy' && asked ? `${way === 'request' ? 'We’ll write to you about it.' : 'We’ll let you know when it’s ready.'} It is in My VIP.` : ''
   // A pre-order says when it is sent, where Shrug has said. One with a price is paid for now, so it is not
   // "reserved"; one with none yet is only kept for them
   // (one that is paid for now says when it is sent: the day Shrug has named, or in two to three weeks. One only
   // kept for them, with no price yet, says a day only if there is one)
   const sent = shipsWhen(product)
   const dated = shipsOf(product)
-  const preorder = product.status === 'Pre-order' && !asked && !bought && (
+  const preorder = product.status === 'Pre-order' && !elsewhere && !asked && !bought && (
     <p className="t-words">{way === 'reserve' ? `Reserve a copy and we’ll let you know when it’s ready.${dated ? ` It ships ${dated}.` : ''}` : sent ? `Ships ${sent}.` : 'We’ll email you when it ships.'}</p>
   )
   const said = error && (
@@ -823,13 +830,14 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
                   </div>
                 )}
                 <h1 className="t-title">{titleOf(product)}</h1>
+                {product.by && <p className="t-words ui-by">by {product.by}</p>}
                 {product.description && <p className="t-words">{product.description}</p>}
               </div>
               {finishes}
               {details}
               {!art && preorder}
               {swatches}
-              {!art && way !== 'reserve' && !product.priceHidden && sums(true, true)}
+              {!art && !elsewhere && way !== 'reserve' && !product.priceHidden && sums(true, true)}
               {art && (
                 <p className="ui-own__says">
                   {way === 'buy' && !product.priceHidden && <b>{price === 0 ? 'Free' : fmtCents(priceCents(product))}</b>}
@@ -916,13 +924,14 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
             )}
             <div className="ui-name">
               <h1 className="t-title">{titleOf(product)}</h1>
+              {product.by && <p className="t-words ui-by">by {product.by}</p>}
               {product.description && <p className="t-words">{product.description}</p>}
             </div>
             {finishes}
             {details}
             {!art && preorder}
             {swatches}
-            {!art && way !== 'reserve' && !product.priceHidden && sums(true, true)}
+            {!art && !elsewhere && way !== 'reserve' && !product.priceHidden && sums(true, true)}
             {said}
             {vip}
             {art || chair ? own : press}

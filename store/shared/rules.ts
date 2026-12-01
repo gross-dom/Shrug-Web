@@ -183,6 +183,12 @@ export interface Product {
   /** What it costs someone who is not logged in, in dollars, where that is more than a member pays (`points` is
    * the member's price). Nothing, where it has one price for everyone. */
   msrp?: number | null
+  /** Where it is bought, for something Shrug shows and does not sell (a book it likes: Dom, 1 Dec, "they
+   * should have a 'Purchase on Amazon' button that takes them to the Amazon link for the product"): its page
+   * elsewhere. Such a thing has no price here and cannot be ordered here. */
+  link?: string | null
+  /** Who it is by, for a book that is somebody else's. */
+  by?: string | null
   postage: number | null
   description: string
   /** Where its picture is, if it has one: the first of its pictures. */
@@ -467,7 +473,8 @@ export interface Asking {
 }
 
 export function refusalOf(member: Member, product: Product, orders: Order[], asked: Asking): Refusal | null {
-  if (!mayHave(member, product)) return 'hidden'
+  // (something sold elsewhere is not the store's to sell)
+  if (!mayHave(member, product) || product.link) return 'hidden'
   const way = wayOf(product)
   // One request, one reservation and one copy of a document each
   if ((way !== 'buy' || product.kind === 'Document') && has(orders, product)) return 'already'

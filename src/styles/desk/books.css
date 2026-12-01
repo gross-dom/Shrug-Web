@@ -769,3 +769,12 @@ button.bk-pill:hover,
   background: #d9b862;
   color: #1b1403;
 }
+
+/* The books that are somebody else's, after Shrug's own: a small heading over their shelf (Dom, 1 Dec) */
+.bk-sub {
+  margin: 34px 0 14px;
+  color: #a1a1a8;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}

@@ -38,6 +38,8 @@ const READ = 'r:'
 
 /** What a book's cover is marked with: nothing for a book that is simply for sale, and otherwise how it stands. */
 function tabOf(book: Product, mine: Order | undefined): string | null {
+  // (a book that is somebody else's, bought on Amazon, has nothing to say of how it stands here)
+  if (book.link) return null
   if (mine) return mine.status === 'Pre-order' ? 'Pre-ordered' : mine.status === 'Requested' ? 'Requested' : 'You own this'
   if (soldOut(book)) return 'Sold out'
   return book.status === 'Pre-order' || wayOf(book) === 'reserve' ? 'Pre-order' : null
@@ -51,7 +53,7 @@ function Cover({ book, n, title }: { book: Product | null; n: number; title: str
   return (
     <span className="st-cover" aria-hidden style={{ background: `linear-gradient(160deg, ${TONES[n % TONES.length]}, #101114)` }}>
       <b>{title}</b>
-      <small>Shrug</small>
+      <small>{book?.by ?? 'Shrug'}</small>
     </span>
   )
 }
@@ -182,8 +184,8 @@ function Shelves() {
                     note={mine ? tab : null}
                     tone={mine ? 'on' : undefined}
                     name={b.name}
-                    action={out ? 'Sold Out' : mine ? 'View' : tab === 'Pre-order' ? 'Pre-order' : 'Buy'}
-                    quiet={out}
+                    action={b.link ? 'View' : out ? 'Sold Out' : mine ? 'View' : tab === 'Pre-order' ? 'Pre-order' : 'Buy'}
+                    quiet={out && !b.link}
                     more={`. ${n + 1} of ${books.length}`}
                     onOpen={() => push(BOOK + b.id)}
                   />

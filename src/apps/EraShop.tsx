@@ -71,7 +71,8 @@ export function EraShop({ room }: { room: Room }) {
   const setAt = (id: string | null) => (setOrdering(null), setAtProduct(id))
   const product = room === 'yours' ? null : (shelf?.products.find((p) => p.id === at) ?? null)
   /** What the shelf lists: everything, an art piece once. */
-  const listed = pieces(shelf?.products ?? [])
+  // (the books that are somebody else's, bought on Amazon, were all written after 2002, and are not on that year's shelf)
+  const listed = pieces(shelf?.products ?? []).filter((p) => !p.link)
   const got = useShop()
 
   return (

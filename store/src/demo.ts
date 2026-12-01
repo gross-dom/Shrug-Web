@@ -50,6 +50,31 @@ const chair = (id: string, color: string, dollars: number, msrp: number, more: P
   item(id, `Workspace, ${color}`, { kind: 'Chair', points: dollars * 10, msrp, floor: 500, postage: 70, needsAddress: true, description: COLOR_LINES[id.replace(/^chair-/, '')] ?? '', ...more })
 /** A book: posted for $5. */
 const book = (id: string, name: string, dollars: number, more: Partial<Product> = {}) => item(id, name, { kind: 'Book', points: dollars * 10, postage: 5, needsAddress: true, description: LINE, ...more })
+// Books that are not Shrug's (Dom, 1 Dec: "we want to link out to Amazon links for a handful of the books that
+// we've shot that we love… We should prioritise ours at the top, but also share theirs"). Each is a book on
+// the shelf after Shrug's own, with who it is by and where it is bought, and no price here: its page has
+// "Purchase on Amazon" where a book of Shrug's has its button. The thirteen are the ones Shrug photographed
+// (their names are read from the covers in Dom's folder of 1 Dec; a picture is named for its book in
+// src/pictures.ts). Until Shrug gives each its own page on Amazon, the way to it is a search of Amazon's books
+// for its title and who it is by, which is honest about where it leads and is one line to replace.
+const amazon = (title: string, by: string) => `https://www.amazon.com/s?k=${encodeURIComponent(`${title} ${by}`)}&i=stripbooks`
+const loved = (id: string, name: string, by: string): Product => item(`loved-${id}`, name, { kind: 'Book', by, link: amazon(name, by) })
+const LOVED: Product[] = [
+  loved('zero-to-one', 'Zero to One', 'Peter Thiel with Blake Masters'),
+  loved('the-almanack-of-naval-ravikant', 'The Almanack of Naval Ravikant', 'Eric Jorgenson'),
+  loved('the-anthology-of-balaji', 'The Anthology of Balaji', 'Eric Jorgenson'),
+  loved('read-write-own', 'Read Write Own', 'Chris Dixon'),
+  loved('the-messy-middle', 'The Messy Middle', 'Scott Belsky'),
+  loved('secrets-of-sand-hill-road', 'Secrets of Sand Hill Road', 'Scott Kupor'),
+  loved('measure-what-matters', 'Measure What Matters', 'John Doerr'),
+  loved('the-beginning-of-infinity', 'The Beginning of Infinity', 'David Deutsch'),
+  loved('the-everything-store', 'The Everything Store', 'Brad Stone'),
+  loved('who-is-michael-ovitz', 'Who Is Michael Ovitz?', 'Michael Ovitz'),
+  loved('runnin-down-a-dream', 'Runnin’ Down a Dream', 'Bill Gurley'),
+  loved('life-at-the-speed-of-play', 'Life at the Speed of Play', 'Mark Pincus'),
+  loved('incorruptible', 'Incorruptible', 'Eric Ries'),
+]
+
 /** The pieces, by the names Shrug gives them (Dom, 26 Nov). The sixth is on its way: it has its number until it has a name. */
 const PIECES = ['America Must Win', 'Becoming Steve Jobs', 'Outatime', 'Return of the Jedi', 'Tesla Flying']
 /** One of the six art pieces, the two ways it is sold, each a product (Dom, 30 Nov): on acrylic, $150, and
@@ -74,6 +99,8 @@ const SHELVES: Product[] = [
   book('what-is-shrug', 'What is Shrug?', 25),
   book('in-plain-sight', 'In Plain Sight', 55, { status: 'Pre-order' }),
   book('catalog', 'WS Catalog', 100),
+  // (after Shrug's own: the books it likes, which are bought on Amazon)
+  ...LOVED,
   ...[1, 2, 3, 4, 5, 6].flatMap(art),
   chair('chair-matte-black', 'Matte Leather', 1000, 1200),
   chair('chair-scuderia-red', 'Scuderia Red', 1100, 1300),

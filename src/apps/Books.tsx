@@ -34,6 +34,8 @@ import { EraShop } from './EraShop'
 /** What a book's cover is marked with, at its top right: nothing for a book that is simply for sale (its
  * price is on its own page), and otherwise how it stands: to be pre-ordered, or already theirs. */
 function tabOf(book: Product, mine: Order | undefined): string | null {
+  // (a book that is somebody else's, bought on Amazon, has nothing to say of how it stands here)
+  if (book.link) return null
   if (mine) return mine.status === 'Pre-order' ? 'Pre-ordered' : mine.status === 'Requested' ? 'Requested' : 'You own this'
   if (soldOut(book)) return 'Sold out'
   return book.status === 'Pre-order' || wayOf(book) === 'reserve' ? 'Pre-order' : null
@@ -59,7 +61,7 @@ function Cover({ book, n }: { book: Product; n: number }) {
   return (
     <span className="bk-drawn" aria-hidden style={{ background: `linear-gradient(160deg, ${TONES[n % TONES.length]}, #101114)` }}>
       <b>{book.name}</b>
-      <small>Shrug</small>
+      <small>{book.by ?? 'Shrug'}</small>
     </span>
   )
 }
@@ -149,6 +151,35 @@ function BooksToday() {
     if (!open) setOpen1(null)
   }, [open])
   const inStore = read ? bookOf(read.edition.of) : null
+
+  /** The store's shelf: Shrug's own books, and the ones that are somebody else's (which have a `link`). */
+  const ours = books.filter((b) => !b.link)
+  const theirs = books.filter((b) => !!b.link)
+  /** A book on the shelf: its cover, its name, and who made it. */
+  const tile = (b: Product, n: number, of: number) => {
+    const tab = tabOf(b, orderOf(b))
+    return (
+      <li key={b.id} className="bk-book">
+        <button type="button" className="bk-open" onClick={() => openBook(b.id)}>
+          <span className="bk-cover">
+            <Cover book={b} n={n} />
+            {tab && (
+              <i className="bk-tab" data-mine={orderOf(b) ? '' : undefined}>
+                {tab}
+              </i>
+            )}
+          </span>
+          <b>{b.name}</b>
+          <small>{b.link ? b.by : 'Made by Shrug'}</small>
+          {/* (a pre-order says when it is sent: the day Shrug has named, or in two to three weeks) */}
+          {!b.link && shipsWhen(b, true) && <small className="bk-ships">Ships {shipsWhen(b, true)}</small>}
+          <span className="sr-only">
+            {n + 1} of {of}
+          </span>
+        </button>
+      </li>
+    )
+  }
 
   const bar = read ? (
     <ReaderBar
@@ -243,32 +274,21 @@ function BooksToday() {
           ) : books.length === 0 ? (
             <p className="bk-none">No books just now. New ones land here first.</p>
           ) : (
-            <ol className="bk-shelf">
-              {books.map((b, n) => {
-                const tab = tabOf(b, orderOf(b))
-                return (
-                  <li key={b.id} className="bk-book">
-                    <button type="button" className="bk-open" onClick={() => openBook(b.id)}>
-                      <span className="bk-cover">
-                        <Cover book={b} n={n} />
-                        {tab && (
-                          <i className="bk-tab" data-mine={orderOf(b) ? '' : undefined}>
-                            {tab}
-                          </i>
-                        )}
-                      </span>
-                      <b>{b.name}</b>
-                      <small>Made by Shrug</small>
-                      {/* (a pre-order says when it is sent: the day Shrug has named, or in two to three weeks) */}
-                      {shipsWhen(b, true) && <small className="bk-ships">Ships {shipsWhen(b, true)}</small>}
-                      <span className="sr-only">
-                        {n + 1} of {books.length}
-                      </span>
-                    </button>
-                  </li>
-                )
-              })}
-            </ol>
+            // Shrug's own first, and after them, under a heading of their own, the books it likes, which are bought
+            // on Amazon (Dom, 1 Dec: "We should prioritise ours at the top, but also share theirs")
+            <>
+              <ol className="bk-shelf">{ours.map((b, n) => tile(b, n, ours.length))}</ol>
+              {theirs.length > 0 && (
+                <>
+                  <h2 className="bk-sub" id="bk-loved">
+                    Books we love
+                  </h2>
+                  <ol className="bk-shelf" aria-labelledby="bk-loved">
+                    {theirs.map((b, n) => tile(b, n, theirs.length))}
+                  </ol>
+                </>
+              )}
+            </>
           )}
         </section>
       </div>

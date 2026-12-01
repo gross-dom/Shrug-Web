@@ -93,7 +93,7 @@ function Gallery({ product, name, shots, drawn, onWhole }: { product: Product; /
           <span className="pd-slide pd-slide--drawn" data-book={product.kind === 'Book' || undefined}>
             <span className="pd-drawn" style={{ background: drawn }}>
               <b>{name}</b>
-              {product.kind === 'Book' && <small>Shrug</small>}
+              {product.kind === 'Book' && <small>{product.by ?? 'Shrug'}</small>}
             </span>
           </span>
         </div>
@@ -194,7 +194,11 @@ export function ProductPage({ id, back }: { id: string; back: string }) {
   const dated = shipsOf(product)
 
   /** The one button, and what it does. Anything bought, asked for or reserved goes through checkout's tray. */
+  /** It is somebody else's, and is bought where its own page is (a book Shrug likes: Dom, 1 Dec, "they should
+   * have a 'Purchase on Amazon' button that takes them to the Amazon link for the product"). */
+  const elsewhere = !!product.link
   const button: { text: string; off?: boolean; act?: () => void } = (() => {
+    if (product.link) return { text: 'Purchase on Amazon', act: () => void window.open(product.link!, '_blank', 'noopener,noreferrer') }
     if (way !== 'buy' && asked) return { text: way === 'request' ? 'Requested' : 'Reserved', off: true }
     if (out) return { text: 'Sold Out', off: true }
     if (bought && product.left === null && !product.editionOf && price === 0) return { text: 'Yours', off: true }
@@ -213,13 +217,13 @@ export function ProductPage({ id, back }: { id: string; back: string }) {
   })()
 
   /** What one of it costs, as the head of the page says it. */
-  const each = way === 'request' ? 'On request' : product.priceHidden ? 'Log in for price' : way === 'reserve' ? 'Pre-order' : priceCents(product) === 0 ? 'Free' : fmtCents(priceCents(product))
+  const each = elsewhere ? (product.by ? `by ${product.by}` : '') : way === 'request' ? 'On request' : product.priceHidden ? 'Log in for price' : way === 'reserve' ? 'Pre-order' : priceCents(product) === 0 ? 'Free' : fmtCents(priceCents(product))
   /** What it comes to, as the foot says it: a figure, and under it what else there is to know of it. */
-  const figure = way === 'request' ? 'On request' : product.priceHidden ? 'Log in for price' : way === 'reserve' ? '' : price === 0 ? 'Free' : fmtCents(price)
-  const under = way !== 'buy' || product.priceHidden || out ? '' : most > 0 && price > 0 ? `${fmtCents(least)} with your points` : ''
+  const figure = elsewhere ? '' : way === 'request' ? 'On request' : product.priceHidden ? 'Log in for price' : way === 'reserve' ? '' : price === 0 ? 'Free' : fmtCents(price)
+  const under = elsewhere || way !== 'buy' || product.priceHidden || out ? '' : most > 0 && price > 0 ? `${fmtCents(least)} with your points` : ''
   // Under its name: what it costs and, where there is something to say of it in a word, that
   const sent = product.status === 'Pre-order' && way === 'buy' ? shipsWhen(product) : null
-  const said = bought ? 'You own this' : out ? 'Sold out' : product.status === 'Pre-order' && way === 'buy' ? (sent ? `Pre-order, ships ${sent}` : 'Pre-order') : ''
+  const said = elsewhere ? '' : bought ? 'You own this' : out ? 'Sold out' : product.status === 'Pre-order' && way === 'buy' ? (sent ? `Pre-order, ships ${sent}` : 'Pre-order') : ''
   const looking = whole !== null && shots.length > 0
   const name = pieceOf(product)
   /** Beside an art piece's price at the foot: how it stands, in a word or two. */
