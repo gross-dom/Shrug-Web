@@ -195,8 +195,10 @@
 }
 
 .appsp__name {
+  /* (as wide as its place, less a hair either side: "QuickTime Player" is whole in it on any screen, as it is on a
+     Mac's, with room to spare where a sharper screen sets the same words a little wider) */
   max-width: 100%;
-  padding: 0 3px;
+  padding: 0 1px;
   overflow: hidden;
   font-size: 13px;
   line-height: 16px;
