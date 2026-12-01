@@ -165,7 +165,7 @@ const check = (name, ok, detail = '') => {
   await p.waitForTimeout(600)
   at = await inFrame()
   page = await words()
-  check('it is bought as art is in Own, at the same checkout: its price, less their points in dollars, and the postage; Apple Pay or a card', /^Checkout \| Chromatic \|/.test(page) && /Price \| \$40 \|.*200 points \| of your 200 \| −\$20 \|.*Shipping \| \$5 \| Total \| \$25 \| Pay with Apple Pay \| Pay with card$/.test(page), page)
+  check('it is bought as art is in Own, at the same checkout: its price, less their points in dollars, and the postage; Apple Pay or a card', /^Checkout \| Chromatic \|/.test(page) && /Price \| \$40 \|.*200 points \| of your 200 \| −\$20 \|.*Shipping \| \$5 \| Total \| \$25 \| Code or referral email \| Apply \| Pay with Apple Pay \| Pay with card$/.test(page), page)
   check('checkout fits the window, and is still that book’s in ModRetro’s window', at.over <= 0 && at.wide <= 0 && at.search === BOOK_AT && at.rail === 0, JSON.stringify(at))
   await f.locator('.ui-btn', { hasText: 'Pay with card' }).click()
   await f.locator('textarea.ui-area').waitFor({ timeout: 20000 })

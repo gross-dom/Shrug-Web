@@ -92,6 +92,7 @@ export function PromoField({ entered, className = '' }: { entered: Entered; clas
       </label>
       <input
         id={id}
+        name="promo"
         className="ui-promo__in"
         type="text"
         inputMode="email"
