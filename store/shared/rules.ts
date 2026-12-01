@@ -187,15 +187,17 @@ export const onShelf = <P extends Pick<Product, 'kind'>>(products: P[], shelf: S
 
 // An art piece is sold two ways, and each way is a product of its own (Dom, 30 Nov: "we default to Acrylic +
 // have a toggle switcher to Framed. (Two products)"): on acrylic, and framed. The two go by the piece's name
-// with the way after it, "America Must Win, Acrylic" and "America Must Win, Framed" (a piece with no way after
+// with the way after it, "America Must Win, Acrylic" and "America Must Win, Museum" (a piece with no way after
 // its name is the one on acrylic). A shelf shows a piece once; its page says which way it is being looked at,
 // and is turned to the other there. An order is of the one that was bought, by its whole name.
-// (The framed one is "Framed Wood", Dom, 1 Dec; a row still named "…, Framed" is that one too.)
-export const FINISHES = ['Acrylic', 'Framed Wood'] as const
+// (The framed one is "Museum", Dom, 1 Dec, evening: "VIP | Acrylic | Museum". It was "Framed Wood" for a day and
+// "Framed" before that, and a row still named "…, Framed Wood" or "…, Framed" is that one too: it is said as
+// Museum wherever its way is said.)
+export const FINISHES = ['Acrylic', 'Museum'] as const
 export type Finish = (typeof FINISHES)[number]
-const FINISH = /,\s*(acrylic|framed(?:\s+wood)?)\s*$/i
+const FINISH = /,\s*(acrylic|museum|framed(?:\s+wood)?)\s*$/i
 /** Which way an art piece is made, by its name; null for anything that is not art. */
-export const finishOf = (product: Pick<Product, 'kind' | 'name'>): Finish | null => (product.kind !== 'Art' ? null : /framed/i.test(FINISH.exec(product.name)?.[1] ?? '') ? 'Framed Wood' : 'Acrylic')
+export const finishOf = (product: Pick<Product, 'kind' | 'name'>): Finish | null => (product.kind !== 'Art' ? null : /museum|framed/i.test(FINISH.exec(product.name)?.[1] ?? '') ? 'Museum' : 'Acrylic')
 /** A piece's own name, without the way it is made: "America Must Win". Anything else goes by its name. */
 export const pieceOf = (product: Pick<Product, 'kind' | 'name'>): string => (product.kind === 'Art' ? product.name.replace(FINISH, '').trim() : product.name)
 const samePiece = (a: Pick<Product, 'kind' | 'name'>, b: Pick<Product, 'kind' | 'name'>) => a.kind === 'Art' && b.kind === 'Art' && pieceOf(a).toLowerCase() === pieceOf(b).toLowerCase()

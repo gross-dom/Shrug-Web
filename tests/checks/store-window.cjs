@@ -9,6 +9,8 @@
 // or charged, any six digits but 000000 are right, and an address beginning "lp" is on the list.)
 // (Own was ArtStore and Read was Books until Dom renamed them, 30 Nov; the desk of 2002 keeps the old names.
 // Their ids, `store` and `books`, are as they were.)
+// (Own's front has no names written on it, and a piece's page has a slider, VIP | Acrylic | Museum, where the
+// switch between its two ways was: Dom, 1 Dec, evening. Museum is the framed piece, which was "Framed Wood".)
 //   node store-window.cjs http://127.0.0.1:4273/
 const A = require('./lib.cjs')
 const INK = require('./ink.cjs')
@@ -210,55 +212,221 @@ const check = (name, ok, detail = '') => {
   let at = await inFrame(p, 'store')
   const named = (p, app) => p.locator(WIN(app)).getAttribute('aria-label')
   check('Own opens 1120 by 720 on its own room of the store: its name in the bar and on its window, nothing said in the bar’s middle, and no balance for a visitor', (await sizeOf(p, 'store')) === '1120x720' && b.name === 'Own*' && (await named(p, 'store')) === 'Own' && b.says === '' && b.wallet === null && at.path === '/vip/store/' && at.search === '?k=art', JSON.stringify({ b, at, named: await named(p, 'store') }))
-  const art = await f.locator('body').evaluate(() => ({ own: !!document.querySelector('.ui-top'), demo: !!document.querySelector('.demo'), pack: !!document.querySelector('#stage'), names: [...document.querySelectorAll('.ui-prod')].map((el) => el.textContent.replace(/\s+/g, ' ').trim()) }))
+  const art = await f.locator('body').evaluate(() => ({ own: !!document.querySelector('.ui-top'), demo: !!document.querySelector('.demo'), pack: !!document.querySelector('#stage'), names: [...document.querySelectorAll('.ui-prod')].map((el) => el.getAttribute('aria-label') ?? ''), written: [...document.querySelectorAll('.ui-prod')].map((el) => el.innerText.replace(/\s+/g, ' ').trim()), caps: document.querySelectorAll('.ui-prod-cap').length, tips: document.querySelectorAll('.ui-prod[title], .ui-prod [title]').length, flush: [...document.querySelectorAll('.ui-prod')].every((el) => { const a = el.getBoundingClientRect(); const b = el.querySelector('.ui-prod-pic').getBoundingClientRect(); return Math.abs(a.height - b.height) < 1 && Math.abs(a.width - b.width) < 1 }) }))
+  const PIECES = ['America Must Win', 'Becoming Steve Jobs', 'Outatime', 'Return of the Jedi', 'Tesla Flying', 'An Extraordinary Life']
   // (No price is said on the shelf, Dom 27 Nov: a piece says its price on its own page, which is looked at below)
   // (Each piece is sold two ways, on acrylic and framed, each a product: the shelf shows a piece once. And nothing
   // is said of how many there are or are left: Dom, 30 Nov, "Remove 50 of 50 left from ArtStore completely")
-  check('it opens straight on the six pieces, with no pack before them, each once, by the names Shrug gives them (the sixth is An Extraordinary Life since 1 Dec; it went by its number until then): nothing said of how many there are or are left, and none with a price on the shelf', !art.pack && art.names.length === 6 && ['America Must Win', 'Becoming Steve Jobs', 'Outatime', 'Return of the Jedi', 'Tesla Flying', 'An Extraordinary Life'].every((name, i) => art.names[i] === name) && art.names.every((n) => !/\$\d/.test(n) && !/left|edition|acrylic|framed/i.test(n)), JSON.stringify(art.names))
+  const linked = []
+  for (const name of PIECES) linked.push(await f.getByRole('link', { name, exact: true }).count())
+  check('it opens straight on the six pieces, with no pack before them, each once: each is a link that a screen reader is told is its piece, by the names Shrug gives them (the sixth is An Extraordinary Life since 1 Dec; it went by its number until then), with nothing said of how many there are or are left, of a price, or of which way it is made', !art.pack && art.names.length === 6 && PIECES.every((name, i) => art.names[i] === name) && linked.every((n) => n === 1) && art.names.every((n) => !/\$\d/.test(n) && !/left|edition|acrylic|framed|museum/i.test(n)), JSON.stringify({ names: art.names, linked }))
+  // (Dom, 1 Dec, evening: "Remove names from front page of Art store". Each had its name under it until then)
+  check('no name is written on Own’s front: a tile is its artwork and nothing else, with nothing written under it or over it and no tooltip, and the link is its picture and no taller', art.written.length === 6 && art.written.every((said) => said === '') && art.caps === 0 && art.tips === 0 && art.flush, JSON.stringify({ written: art.written, caps: art.caps, tips: art.tips, flush: art.flush }))
   // All six have their pictures (five Dom's photographs of 26 Nov, the sixth his two of 1 Dec). On the shelf each piece is its artwork, flat and
   // whole, and never its photograph as an object on white (Dom, 30 Nov: "Use full image on the view all ArtStore
   // page. No renders out there"): the tile is the artwork's own shape, so nothing of it is cut off and nothing
   // is left round it, and the tiles of a row are one height
-  const artShelf = await f.locator('.ui-prod').evaluateAll((tiles) => tiles.map((tile) => { const img = tile.querySelector('.ui-prod-pic img'); const box = tile.querySelector('.ui-prod-pic').getBoundingClientRect(); return img ? { src: (img.currentSrc || img.src).split('/').pop().replace(/(-s|-l)?\.webp$/, ''), loaded: img.complete && img.naturalWidth > 300, whole: Math.abs(box.width / box.height - img.naturalWidth / img.naturalHeight) < 0.03, top: Math.round(box.top), tall: Math.round(box.height) } : null }))
+  const artShelf = await f.locator('.ui-prod').evaluateAll((tiles) => tiles.map((tile) => { const img = tile.querySelector('.ui-prod-pic img'); const box = tile.querySelector('.ui-prod-pic').getBoundingClientRect(); return img ? { src: (img.currentSrc || img.src).split('/').pop().replace(/(-s|-l)?\.webp$/, ''), loaded: img.complete && img.naturalWidth > 300, whole: Math.abs(box.width / box.height - img.naturalWidth / img.naturalHeight) < 0.03, top: Math.round(box.top), tall: Math.round(box.height), left: Math.round(box.left), right: Math.round(box.right) } : null }))
   check('each of the six pieces has its artwork on the shelf (not the photograph of the piece on white, nor of it framed), each whole in a tile of its own shape', artShelf.length === 6 && artShelf.slice(0, 5).every((x) => x && /^art-[a-z-]+-3$/.test(x.src) && x.whole && x.loaded) && !!artShelf[5] && artShelf[5].src === 'art-an-extraordinary-life-1' && artShelf[5].whole && artShelf[5].loaded && new Set(artShelf.map((x) => x.src)).size === 6, JSON.stringify(artShelf))
   check('the tiles of a row are one height, and no two pieces are the same shape for it', artShelf.slice(0, 5).every((x) => artShelf.filter((y) => y && y.top === x.top).every((y) => Math.abs(y.tall - x.tall) <= 2)) && new Set(artShelf.slice(0, 5).map((x) => x.top)).size >= 2, JSON.stringify(artShelf))
+  {
+    // (the room the names took is the pictures': a row begins as far under the one over it as a tile is from the one beside it)
+    const first = artShelf.filter((x) => x.top === artShelf[0].top)
+    const next = artShelf.find((x) => x.top > artShelf[0].top)
+    const down = next ? next.top - (artShelf[0].top + artShelf[0].tall) : null
+    const across = first.length > 1 ? first[1].left - first[0].right : null
+    check('with no names between them the rows stand as near each other as the tiles of a row do', down !== null && across !== null && Math.abs(down - across) <= 1 && down <= 24, JSON.stringify({ down, across }))
+  }
+
+  // ---- a piece's page (Dom, 1 Dec, evening): its size under its name, and a slider, VIP | Acrylic | Museum, where
+  // the switch between its two ways was. "Use a scrolling bar (acrylic, museum) inside the product checkout page,
+  // drag the bar like a volume slider. Moving from left to right changes all three photos. You hit the middle for
+  // acrylic, and the end at museum. 0-$500 is the rough scale so you hit the $150 early-ish, and the price goes
+  // above the slider when it 'locks' onto a price point. Buy button appears once they've slid to a price. Replace
+  // size for description. Remove description. Keep the photo switchers. Only when you hover over it do the arrows
+  // appear. VIP | Acrylic | Museum. Starts on the first image and the slider"
+  /** What the store says is in each piece (store/shared/art.ts): its page in Own does not say it any more. */
+  const ART_LINES = A.kept('art', 'ART_LINES')
+  /** A piece's page, as it stands: its slider (what it is to a screen reader; the stop it is on; how far along its
+   * travel the thumb is, from 0 to 1; how it is drawn; the price over the thumb and where that is; the words
+   * under it and where each stands), the row under the slider and its button, what is under the piece's name,
+   * everything its column says, and its pictures: each stop's layer, how much of it is seen and which picture it
+   * is, with the dots and the arrows there are. */
+  const pieceNow = (frame) =>
+    frame.locator('.ui-main').evaluate((main) => {
+      const col = main.querySelector('.ui-col')
+      const slide = col.querySelector('.ui-slide')
+      const run = slide.querySelector('.ui-slide__run').getBoundingClientRect()
+      const thumbEl = slide.querySelector('.ui-slide__thumb')
+      const thumb = thumbEl.getBoundingClientRect()
+      const track = slide.querySelector('.ui-slide__track').getBoundingClientRect()
+      const fill = slide.querySelector('.ui-slide__fill').getBoundingClientRect()
+      const priceEl = slide.querySelector('.ui-slide__price')
+      const price = priceEl?.getBoundingClientRect()
+      const mid = (r) => (r.left + r.right) / 2
+      const travel = run.width - thumb.width
+      const along = (x) => +((x - run.left - thumb.width / 2) / travel).toFixed(3)
+      const own = col.querySelector('.ui-own')
+      const fig = main.querySelector('.ui-media')
+      return {
+        is: thumbEl.getAttribute('role'), named: thumbEl.getAttribute('aria-label'), range: `${thumbEl.getAttribute('aria-valuemin')}-${thumbEl.getAttribute('aria-valuemax')}`, now: thumbEl.getAttribute('aria-valuenow'), text: thumbEl.getAttribute('aria-valuetext'), tab: thumbEl.tabIndex,
+        on: slide.dataset.on ?? null, held: slide.hasAttribute('data-held'), at: along(mid(thumb)), top: Math.round(slide.getBoundingClientRect().top),
+        thumb: { wide: Math.round(thumb.width), tall: Math.round(thumb.height), round: getComputedStyle(thumbEl).borderTopLeftRadius, inside: thumb.left >= run.left - 0.5 && thumb.right <= run.right + 0.5, moves: getComputedStyle(thumbEl).transitionDuration },
+        track: { tall: Math.round(track.height), across: Math.abs(track.width - col.clientWidth) <= 1, filled: Math.round(fill.right - mid(thumb)) },
+        price: priceEl ? { says: priceEl.textContent, off: Math.round(mid(price) - mid(thumb)), over: price.bottom <= thumb.top + 1, inside: price.left >= run.left - 0.5 && price.right <= run.right + 0.5, rises: getComputedStyle(priceEl).animationName } : null,
+        words: [...slide.querySelectorAll('.ui-slide__words span')].map((el) => { const r = el.getBoundingClientRect(); return { says: el.textContent, left: Math.round(r.left - run.left), right: Math.round(run.right - r.right), mid: along(mid(r)), lit: el.classList.contains('on'), under: r.top >= track.bottom } }),
+        row: own ? { says: own.querySelector('.ui-own__says')?.innerText.replace(/\s+/g, ' ').trim() ?? null, button: own.querySelector('.ui-btn')?.textContent.trim() ?? null, under: own.getBoundingClientRect().top >= slide.getBoundingClientRect().bottom } : null,
+        buttons: col.querySelectorAll('.ui-btn').length,
+        name: col.querySelector('.ui-name h1')?.textContent ?? null,
+        under: [...col.querySelectorAll('.ui-name p')].map((el) => el.textContent),
+        says: col.innerText.replace(/\s*\n\s*/g, ' | '),
+        old: col.querySelectorAll('.ui-ways, .ui-facts').length,
+        layers: [...fig.querySelectorAll('.ui-media-layer')].map((layer) => { const img = layer.querySelector('.ui-media-pic'); return { stop: layer.dataset.stop, on: layer.hasAttribute('data-on'), seen: +(+getComputedStyle(layer).opacity).toFixed(2), src: img ? (img.currentSrc || img.src).split('/').pop().replace(/(-s|-l)?\.webp$/, '') : null, alt: img?.alt ?? null, read: layer.getAttribute('aria-hidden') !== 'true', white: !!layer.querySelector('.ui-media-ground'), dim: !!layer.querySelector('.ui-media-bg') } }),
+        dots: fig.querySelectorAll('.ui-dots button').length,
+        arrows: fig.querySelectorAll('.ui-round').length,
+        search: location.search,
+      }
+    })
+  const near = (a, b, by = 0.012) => Math.abs(a - b) <= by
   await f.locator('.ui-prod').nth(2).click()
-  await f.locator('.ui-col .ui-btn').first().waitFor({ timeout: 20000 })
-  await p.waitForTimeout(500)
-  const artShot = () => f.locator('.ui-media').evaluate((fig) => { const img = fig.querySelector('.ui-media-pic'); const a = fig.getBoundingClientRect(); const b = img.getBoundingClientRect(); return { src: (img.currentSrc || img.src).split('/').pop().replace(/(-s|-l)?\.webp$/, ''), whole: b.width <= a.width + 1 && b.height <= a.height + 1 && Math.abs(b.width - b.height) < 2, fills: Math.abs(a.width - b.width) < 1 && Math.abs(a.height - b.height) < 1, dim: !!fig.querySelector('.ui-media-bg'), ground: !!fig.querySelector('.ui-media-ground'), dots: fig.querySelectorAll('.ui-dots button').length } })
+  await f.locator('.ui-slide').waitFor({ timeout: 20000 })
+  await p.waitForTimeout(700)
+  // (where a pointer is put to have the thumb so far along its travel: the thumb is 22 across and stays inside its track)
+  const runAt = await f.locator('.ui-slide__run').boundingBox()
+  const xAt = (at) => runAt.x + 11 + at * (runAt.width - 22)
+  const yAt = runAt.y + runAt.height / 2
+  const opens = await pieceNow(f)
+  check('a piece’s page opens at the slider’s left end, VIP, on the artwork itself ("Starts on the first image and the slider"): whole, on a ground of its own colours (itself, out of focus), and the one picture there is there, with no dots and no arrows', opens.on === 'VIP' && opens.at === 0 && !opens.held && opens.layers.length === 3 && opens.layers[0].stop === 'VIP' && opens.layers[0].on && opens.layers[0].seen === 1 && /^art-outatime-3$/.test(opens.layers[0].src) && opens.layers[0].dim && !opens.layers[0].white && opens.layers[1].seen === 0 && opens.layers[2].seen === 0 && opens.dots === 0 && opens.arrows === 0 && opens.search === '?k=art&p=art-3', JSON.stringify({ on: opens.on, at: opens.at, layers: opens.layers, dots: opens.dots, arrows: opens.arrows, search: opens.search }))
+  check('there nothing is priced and there is no button: the page says the piece’s name, its size, and the slider’s three words, and no more', opens.price === null && opens.buttons === 0 && opens.row?.button === null && opens.says === 'Outatime | 11 × 17 inches | VIP | Acrylic | Museum' && !/\$\d|Own today|Available/.test(opens.says), JSON.stringify({ price: opens.price, buttons: opens.buttons, says: opens.says }))
+  check('under its name is its size and nothing else, where the line that said what is in the piece was ("Replace size for description. Remove description"): that line is nowhere on the page, and neither is the switch between its two ways nor the rows for what it is made of and its size', opens.name === 'Outatime' && opens.under.join(' / ') === '11 × 17 inches' && opens.old === 0 && !Object.values(ART_LINES).some((line) => opens.says.includes(line)) && !/material|framed wood/i.test(opens.says) && (await f.locator('.ui-name p').getAttribute('class')).split(' ').includes('t-words'), JSON.stringify({ under: opens.under, old: opens.old, says: opens.says }))
+  check('the slider is drawn as a Mac’s volume slider is: a thin track across the column, 4 tall, with a round thumb 22 across that stays inside it, and the track filled behind the thumb and no further', opens.thumb.wide === 22 && opens.thumb.tall === 22 && parseFloat(opens.thumb.round) >= 11 && opens.thumb.inside && opens.track.tall === 4 && opens.track.across && Math.abs(opens.track.filled) <= 1, JSON.stringify({ thumb: opens.thumb, track: opens.track }))
+  // (the track is a scale of money, $0 to $500: on acrylic, at $150, is 30% along; Museum is at its end whatever
+  // it costs, its price not being settled: store/shared/slide.ts, store/src/demo.ts)
+  check('under it are its three words, VIP at its left end, Acrylic 30% along (where $150 falls from $0 to $500), and Museum at its right end; no dollars are printed on the track', opens.words.map((w) => w.says).join(' | ') === 'VIP | Acrylic | Museum' && opens.words.every((w) => w.under) && opens.words[0].left === 0 && near(opens.words[1].mid, 0.3) && opens.words[2].right === 0 && opens.words[0].lit && !opens.words[1].lit && !opens.words[2].lit, JSON.stringify(opens.words))
+  check('to a screen reader it is a slider the keyboard can be put on, called “How it is made”, with three stops, whose value is said in words: VIP', opens.is === 'slider' && opens.named === 'How it is made' && opens.range === '0-2' && opens.now === '0' && opens.text === 'VIP' && opens.tab === 0, JSON.stringify({ is: opens.is, named: opens.named, range: opens.range, now: opens.now, text: opens.text, tab: opens.tab }))
+  // ---- dragged: the picture crosses with the thumb, and near a stop the thumb is caught by it
+  await p.mouse.move(xAt(0), yAt)
+  await p.mouse.down()
+  await p.mouse.move(xAt(0.15), yAt, { steps: 6 })
+  await p.waitForTimeout(300)
+  const crossing = await pieceNow(f)
+  check('dragged, the thumb is under the pointer, and the picture crosses with it: half way from VIP to Acrylic the piece on acrylic is half in over the artwork, a cross tied to how far the thumb has travelled and not a jump', crossing.held && crossing.on === null && near(crossing.at, 0.15) && crossing.layers[0].seen === 1 && near(crossing.layers[1].seen, 0.5, 0.04) && /^art-outatime-1$/.test(crossing.layers[1].src) && crossing.layers[2].seen === 0, JSON.stringify({ at: crossing.at, held: crossing.held, layers: crossing.layers }))
+  check('between two stops there is no price and no button, the picture has no dots or arrows of its own, and the slider says it is between VIP and Acrylic', crossing.price === null && crossing.buttons === 0 && crossing.dots === 0 && crossing.arrows === 0 && crossing.text === 'Between VIP and Acrylic', JSON.stringify({ price: crossing.price, buttons: crossing.buttons, dots: crossing.dots, text: crossing.text }))
+  await p.mouse.move(xAt(0.3) - 9, yAt, { steps: 6 })
+  await p.waitForTimeout(450)
+  const caught = await pieceNow(f)
+  check('dragged near Acrylic the thumb is caught by it: with the pointer still 9 short, the thumb is on the stop, 30% along', caught.held && caught.on === 'Acrylic' && near(caught.at, 0.3, 0.002) && caught.words[1].lit && !caught.words[0].lit, JSON.stringify({ at: caught.at, on: caught.on, held: caught.held }))
+  check('locked there, the price stands over the thumb, $150, its middle over the thumb’s, and the button is under the slider, “Own today”; a screen reader is told “Acrylic, $150”', caught.price?.says === '$150' && caught.price.over && Math.abs(caught.price.off) <= 1 && caught.price.inside && caught.row?.button === 'Own today' && caught.row.under && caught.buttons === 1 && caught.text === 'Acrylic, $150' && caught.now === '1', JSON.stringify({ price: caught.price, row: caught.row, text: caught.text }))
+  check('…and the pictures are the acrylic ones: the piece on acrylic, whole on its own white, the first of three', caught.layers[1].on && caught.layers[1].seen === 1 && /^art-outatime-1$/.test(caught.layers[1].src) && caught.layers[1].white && !caught.layers[1].dim && caught.layers[1].read && !caught.layers[0].read && caught.layers[2].seen === 0 && caught.dots === 3, JSON.stringify({ layers: caught.layers, dots: caught.dots }))
+  check('the slider has not moved for the price and the button coming: their room was kept', caught.top === opens.top && crossing.top === opens.top, JSON.stringify([opens.top, crossing.top, caught.top]))
+  await p.mouse.move(xAt(0.3) + 40, yAt, { steps: 5 })
+  await p.waitForTimeout(300)
+  const cameAway = await pieceNow(f)
+  check('it gives: dragged on, the thumb comes away from the stop and is under the pointer again, and the price and the button go', cameAway.held && cameAway.on === null && near(cameAway.at, 0.3 + 40 / (runAt.width - 22)) && cameAway.price === null && cameAway.buttons === 0 && cameAway.top === opens.top, JSON.stringify({ at: cameAway.at, on: cameAway.on, price: cameAway.price, buttons: cameAway.buttons }))
+  await p.mouse.up()
+  await p.waitForTimeout(700)
+  const settled = await pieceNow(f)
+  check('let go between two stops it settles on the nearer: here back on Acrylic, with its price and its button', !settled.held && settled.on === 'Acrylic' && near(settled.at, 0.3, 0.002) && settled.price?.says === '$150' && settled.row?.button === 'Own today' && settled.layers[1].seen === 1 && settled.layers[2].seen === 0, JSON.stringify({ at: settled.at, on: settled.on, price: settled.price, layers: settled.layers }))
+  // ---- its pictures at a stop: "Keep the photo switchers. Only when you hover over it do the arrows appear"
+  const artShot = () => f.locator('.ui-media').evaluate((fig) => { const layer = fig.querySelector('.ui-media-layer[data-on]') ?? fig; const img = layer.querySelector('.ui-media-pic'); const a = fig.getBoundingClientRect(); const b = img.getBoundingClientRect(); return { stop: layer.dataset.stop ?? null, src: (img.currentSrc || img.src).split('/').pop().replace(/(-s|-l)?\.webp$/, ''), whole: b.width <= a.width + 1 && b.height <= a.height + 1 && Math.abs(b.width - b.height) < 2, fills: Math.abs(a.width - b.width) < 1 && Math.abs(a.height - b.height) < 1, dim: !!layer.querySelector('.ui-media-bg'), ground: !!layer.querySelector('.ui-media-ground'), dots: fig.querySelectorAll('.ui-dots button').length, at: fig.querySelector('.ui-dots')?.getAttribute('aria-label') ?? '' } })
+  const seenOf = (sel) => f.locator(sel).first().evaluate((el) => +getComputedStyle(el).opacity)
+  await p.mouse.move(xAt(0.3), yAt + 70)
+  await p.waitForTimeout(400)
+  const arrowAway = await seenOf('.ui-media .ui-round.next')
+  await f.locator('.ui-media').hover({ position: { x: 60, y: 60 } })
+  await p.waitForTimeout(400)
+  const arrowOver = await seenOf('.ui-media .ui-round.next')
+  check('the arrow at the picture’s side is not seen until the pointer is over the picture; the dots under the picture are there all the while', arrowAway === 0 && arrowOver === 1 && (await seenOf('.ui-dots')) === 1 && (await f.locator('.ui-media .ui-round').count()) === 1, JSON.stringify({ arrowAway, arrowOver }))
+  await p.mouse.move(xAt(0.3), yAt + 70)
+  await p.waitForTimeout(400)
+  await f.locator('.ui-slide__thumb').focus()
+  let keyOn = null
+  for (let n = 0; n < 6 && keyOn !== 'Next picture'; n++) { await p.keyboard.press('Shift+Tab'); keyOn = await f.locator('body').evaluate(() => document.activeElement?.getAttribute('aria-label') ?? null) }
+  await p.waitForTimeout(400)
+  check('…or the keyboard is on it: reached with the keyboard, with the pointer elsewhere, the arrow is seen', keyOn === 'Next picture' && (await seenOf('.ui-media .ui-round.next')) === 1, JSON.stringify({ keyOn, seen: await seenOf('.ui-media .ui-round.next') }))
   const shotOne = await artShot()
   await f.locator('.ui-media .next').click(); await p.waitForTimeout(500)
   const shotTwo = await artShot()
   await f.locator('.ui-media .next').click(); await p.waitForTimeout(500)
   const shotThree = await artShot()
-  // (the artwork leads: Dom, 30 Nov, "Use the coloured backgrounds with the gradient as the primary photo")
-  check('a piece’s page opens on the artwork itself, whole, on a ground of its own colours (itself, out of focus); its second picture is its product shot, whole on its own white (nothing dim round it); and its third is a close look that fills the tile', /-3$/.test(shotOne.src) && !shotOne.ground && shotOne.dim && shotOne.dots === 3 && /-1$/.test(shotTwo.src) && shotTwo.whole && shotTwo.ground && !shotTwo.dim && /-2$/.test(shotThree.src) && shotThree.fills && !shotThree.dim, JSON.stringify({ shotOne, shotTwo, shotThree }))
-  // ---- the two ways a piece is sold: on acrylic to begin with, and framed a press away (Dom, 30 Nov)
-  const wayNow = async () => ({ search: (await inFrame(p, 'store')).search, ways: await f.locator('.ui-ways button').evaluateAll((all) => all.map((b) => `${b.textContent.trim()}${b.getAttribute('aria-pressed') === 'true' ? '*' : ''}`)), line: (await f.locator('.ui-own__says').innerText()).replace(/\s+/g, ' ').trim(), button: (await f.locator('.ui-own .ui-btn').innerText()).trim(), facts: (await f.locator('.ui-facts').innerText()).replace(/\s*\n\s*/g, ' | '), shot: (await artShot()).src, name: (await f.locator('.ui-col h1').innerText()).trim(), words: (await f.locator('.ui-name p').allInnerTexts()).join(' / ') })
-  const onAcrylic = await wayNow()
-  // (the switch between the two, as it is drawn, measured while it is on acrylic)
-  const switcher = await f.locator('.ui-col').first().evaluate((col) => { const w = col.querySelector('.ui-ways'); const r = w.getBoundingClientRect(); const c = col.getBoundingClientRect(); const own = col.querySelector('.ui-own .ui-btn').getBoundingClientRect(); const parts = [...w.querySelectorAll('button')].map((b) => { const range = document.createRange(); range.selectNodeContents(b); const cs = getComputedStyle(b); return { says: b.textContent, wide: b.getBoundingClientRect().width, tall: Math.round(b.getBoundingClientRect().height), words: range.getBoundingClientRect().width, type: cs.fontSize, ground: cs.backgroundColor, on: b.getAttribute('aria-pressed') === 'true' } }); return { named: `${w.getAttribute('role')}: ${w.getAttribute('aria-label')}`, wide: Math.round(r.width), across: Math.round(c.width), left: Math.round(r.left - c.left), tall: Math.round(r.height), track: getComputedStyle(w).backgroundColor, round: getComputedStyle(w).borderRadius, hugs: Math.abs(r.width - parts.reduce((sum, b) => sum + b.wide, 0) - 4) <= 1, parts, button: Math.round(own.height) } })
-  await f.locator('.ui-ways button', { hasText: 'Framed Wood' }).click()
-  await p.waitForTimeout(500)
-  const onFramed = await wayNow()
-  check('it is sold two ways, each a product of its own: it opens on acrylic, at $150, and says it is available now beside a button that says Own today', onAcrylic.ways.join(' | ') === 'Acrylic* | Framed Wood' && onAcrylic.search === '?k=art&p=art-3' && onAcrylic.line === '$150 · Available now' && onAcrylic.button === 'Own today' && onAcrylic.name === 'Outatime', JSON.stringify(onAcrylic))
-  // (the framed one is "Framed Wood": Dom, 1 Dec)
-  check('pressed, Framed Wood is the same page turned to the framed one: its own address and its price, $220, the same name, and the picture that was being looked at still showing', onFramed.ways.join(' | ') === 'Acrylic | Framed Wood*' && onFramed.search === '?k=art&p=art-3-framed' && onFramed.line === '$220 · Available now' && onFramed.name === 'Outatime' && onFramed.shot === onAcrylic.shot, JSON.stringify(onFramed))
-  // (Dom, 1 Dec: "Add size to the ArtStore details area (11x17 inches)")
-  check('what it is made of and how large it is are said small under it: on acrylic or framed in wood, whichever is being looked at, and 11 × 17 inches either way; nothing is said of shipping or of how many', /^MATERIAL \| Acrylic \| SIZE \| 11 × 17 inches$/i.test(onAcrylic.facts) && /^MATERIAL \| Framed Wood \| SIZE \| 11 × 17 inches$/i.test(onFramed.facts) && !/shipping|left|edition/i.test(await words(f)), JSON.stringify({ a: onAcrylic.facts, f: onFramed.facts }))
-  // (Dom, 1 Dec: "Write a brief description about the contents of the art in a similar style to the chair descriptions")
-  check('under its name is one line that says what is in the piece, the same line whichever way it is made', onAcrylic.words === 'The California plate from Back to the Future over a dark collage of the Roadster, in orange and teal.' && onFramed.words === onAcrylic.words, JSON.stringify({ a: onAcrylic.words, f: onFramed.words }))
-  // (Dom, 1 Dec: "Make the Acrylic/Framed switcher a bit more subtle using Apple style UI… The switcher is currently
-  // competing for design space with the buy now button". It was two pills the column's width across, 38 tall)
-  const lit = switcher.parts.find((part) => part.on)
-  const unlit = switcher.parts.find((part) => !part.on)
-  check('the switch between the two is a small segmented control, as Apple draws one: two segments 28 tall in 13px type on a grey track with rounded corners, the track no wider than its two segments and each segment no wider than its word and the room either side of it (or the 76 a short word is given), so that it stands at the column’s left and takes under half of it', switcher.named === 'group: How it is made' && switcher.parts.length === 2 && switcher.parts.every((part) => part.tall === 28 && part.type === '13px' && part.wide <= Math.max(76, part.words + 28) + 1) && switcher.hugs && switcher.tall === 32 && switcher.left === 0 && switcher.wide < switcher.across / 2 && /^9px$/.test(switcher.round) && !/rgba\(0, 0, 0, 0\)/.test(switcher.track), JSON.stringify(switcher))
-  check('the way being looked at is the one with a chip under it, lighter than the track, and the other has none; and the switch is not as tall as the button', !!lit && !!unlit && lit.says === 'Acrylic' && !/rgba\(0, 0, 0, 0\)/.test(lit.ground) && lit.ground !== switcher.track && /rgba\(0, 0, 0, 0\)/.test(unlit.ground) && switcher.tall < switcher.button, JSON.stringify({ lit, unlit, track: switcher.track, button: switcher.button }))
-  // (Dom, 1 Dec: "make the button smaller")
+  // (the artwork led every piece's pictures until the slider: Dom, 30 Nov, "Use the coloured backgrounds with the
+  // gradient as the primary photo". It is what the page opens on still, at VIP, and is the last of a way's own)
+  check('at Acrylic its pictures are the piece on acrylic and then the artwork: the product shot, whole on its own white (nothing dim round it); a close look that fills the tile; and the artwork last, whole on a ground of its own colours. The arrows and the dots turn through them', shotOne.stop === 'Acrylic' && /-1$/.test(shotOne.src) && shotOne.whole && shotOne.ground && !shotOne.dim && shotOne.dots === 3 && /^Picture 1 of 3$/.test(shotOne.at) && /-2$/.test(shotTwo.src) && shotTwo.fills && !shotTwo.dim && /-3$/.test(shotThree.src) && !shotThree.ground && shotThree.dim && /^Picture 3 of 3$/.test(shotThree.at), JSON.stringify({ shotOne, shotTwo, shotThree }))
+  await p.keyboard.press('ArrowLeft'); await p.waitForTimeout(400)
+  check('with the keyboard off the slider the arrow keys turn the pictures, as they did', /^Picture 2 of 3$/.test((await artShot()).at) && (await pieceNow(f)).on === 'Acrylic', JSON.stringify(await artShot()))
+  // (Dom, 1 Dec: "make the button smaller"; and, 30 Nov, "Own today + on the left 'Price (dot) Available now'":
+  // its price is over the thumb now, and is not said a second time in the row)
   const ownsRow = await ownRow(f)
-  check('its button, "Own today", is a small one: 38 tall in 14px type and no wider than a part of its row, at the row’s right, with the price and how it stands at its left', ownsRow.button === 'Own today' && ownsRow.says === '$220 · Available now' && ownsRow.tall === 38 && ownsRow.type === '14px' && ownsRow.wide < ownsRow.room / 2 && ownsRow.atRight && ownsRow.atLeft && ownsRow.beside, JSON.stringify(ownsRow))
+  check('its button, "Own today", is a small one: 38 tall in 14px type and no wider than a part of its row, at the row’s right, with how it stands, “Available now”, at its left; the price is over the thumb and is not said again there', ownsRow.button === 'Own today' && ownsRow.says === 'Available now' && ownsRow.tall === 38 && ownsRow.type === '14px' && ownsRow.wide < ownsRow.room / 2 && ownsRow.atRight && ownsRow.atLeft && ownsRow.beside, JSON.stringify(ownsRow))
+  // ---- the keys: from stop to stop, and to the ends
+  {
+    const thumb = f.locator('.ui-slide__thumb')
+    await thumb.focus()
+    const keyed = []
+    for (const key of ['Home', 'ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowLeft', 'End', 'Home', 'End', 'ArrowLeft', 'ArrowLeft', 'ArrowLeft']) { await thumb.press(key); await p.waitForTimeout(350); const now = await pieceNow(f); keyed.push(`${key}: ${now.text}${now.buttons ? ' +' : ''}`) }
+    check('the arrow keys step it from stop to stop and no further than its ends, and Home and End take it to them: its value is said in words at each, and its button is there at each stop but VIP', keyed.join(' | ') === 'Home: VIP | ArrowRight: Acrylic, $150 + | ArrowRight: Museum, $220 + | ArrowRight: Museum, $220 + | ArrowLeft: Acrylic, $150 + | End: Museum, $220 + | Home: VIP | End: Museum, $220 + | ArrowLeft: Acrylic, $150 + | ArrowLeft: VIP | ArrowLeft: VIP', keyed.join(' | '))
+  }
+  // ---- Museum: the framed piece, the product that was "Framed Wood" (it is still art-N-framed), at the track's end
+  await p.mouse.click(xAt(0.9), yAt)
+  await p.waitForTimeout(700)
+  const museum = await pieceNow(f)
+  check('a press on the track takes the thumb there, and let go it settles on the nearer stop: pressed near its end it is on Museum, at the track’s end, the framed piece, at its own price, $220, over the thumb and not past the end of the track; the button is under the slider, and a screen reader is told “Museum, $220”', !museum.held && museum.on === 'Museum' && museum.at === 1 && museum.price?.says === '$220' && museum.price.over && museum.price.inside && museum.row?.button === 'Own today' && museum.text === 'Museum, $220' && museum.now === '2' && museum.words[2].lit && museum.top === opens.top, JSON.stringify({ on: museum.on, at: museum.at, price: museum.price, row: museum.row, text: museum.text }))
+  check('on a way’s stop the page is that way’s, a product of its own: its address in the frame is the framed one’s there, and the piece’s own at Acrylic and at VIP', museum.search === '?k=art&p=art-3-framed' && settled.search === '?k=art&p=art-3' && opens.search === '?k=art&p=art-3' && museum.name === 'Outatime', JSON.stringify([opens.search, settled.search, museum.search]))
+  // (Outatime has no photograph of it framed yet: store/src/pictures.ts, PIECES)
+  check('Outatime has no photograph of it framed, so at Museum its picture is the artwork and nothing else: not the piece on acrylic under another name', museum.layers[2].on && museum.layers[2].seen === 1 && /^art-outatime-3$/.test(museum.layers[2].src) && !museum.layers[2].white && museum.layers[2].alt === 'Outatime: the artwork' && museum.dots === 0 && museum.arrows === 0, JSON.stringify({ layers: museum.layers, dots: museum.dots }))
+  await p.mouse.move(xAt(1), yAt)
+  await p.mouse.down()
+  await p.mouse.move(xAt(0.65), yAt, { steps: 6 })
+  await p.waitForTimeout(300)
+  const between = await pieceNow(f)
+  check('mid-way between Acrylic and Museum the picture is mid-way from the one stop’s to the other’s, with no price and no button', between.held && between.on === null && near(between.at, 0.65) && between.layers[1].seen === 1 && near(between.layers[2].seen, 0.5, 0.04) && between.price === null && between.buttons === 0 && between.text === 'Between Acrylic and Museum', JSON.stringify({ at: between.at, layers: between.layers, text: between.text }))
+  await p.mouse.move(xAt(0.6), yAt, { steps: 3 })
+  await p.mouse.up()
+  await p.waitForTimeout(700)
+  const nearer = await pieceNow(f)
+  await p.mouse.move(xAt(0.3), yAt)
+  await p.mouse.down()
+  await p.mouse.move(xAt(0.1), yAt, { steps: 5 })
+  await p.mouse.up()
+  await p.waitForTimeout(700)
+  const start = await pieceNow(f)
+  check('let go nearer Acrylic than Museum it settles on Acrylic, and the page is the acrylic one’s again; let go nearer VIP it goes back to VIP, where nothing is priced and there is no button', nearer.on === 'Acrylic' && nearer.price?.says === '$150' && nearer.search === '?k=art&p=art-3' && start.on === 'VIP' && start.at === 0 && start.price === null && start.buttons === 0 && start.layers[0].seen === 1 && start.layers[1].seen === 0, JSON.stringify({ nearer: [nearer.on, nearer.search], start: [start.on, start.at, start.price, start.buttons] }))
+  {
+    // (one drag, end to end and back, without letting go: the page is turned to each way as the thumb reaches its stop)
+    await p.mouse.move(xAt(0), yAt)
+    await p.mouse.down()
+    await p.mouse.move(xAt(1), yAt, { steps: 12 })
+    await p.waitForTimeout(400)
+    const through = await pieceNow(f)
+    await p.mouse.move(xAt(0.3), yAt, { steps: 10 })
+    await p.waitForTimeout(400)
+    const held = await pieceNow(f)
+    await p.mouse.up()
+    await p.waitForTimeout(400)
+    check('dragged from one end to the other without letting go, the page is each stop’s as the thumb reaches it: at the end the framed piece’s, $220 with its button and its own address, and dragged back to Acrylic, still held, the acrylic piece’s', through.held && through.on === 'Museum' && through.price?.says === '$220' && through.row?.button === 'Own today' && through.search === '?k=art&p=art-3-framed' && through.layers[2].seen === 1 && held.held && held.on === 'Acrylic' && held.price?.says === '$150' && held.search === '?k=art&p=art-3' && held.layers[2].seen === 0 && (await pieceNow(f)).on === 'Acrylic', JSON.stringify({ through: [through.held, through.on, through.price?.says, through.search], held: [held.held, held.on, held.price?.says, held.search] }))
+  }
+  // ---- the button leads to the checkout of the way the slider is on
+  await A.slideTo(f, 'Museum')
+  await f.locator('.ui-own .ui-btn').click()
+  await f.locator('.co-head').waitFor({ timeout: 20000 })
+  await p.waitForTimeout(500)
+  const museumOut = await words(f)
+  await f.locator('.co-head a').click()
+  await f.locator('.ui-slide').waitFor({ timeout: 20000 })
+  await p.waitForTimeout(400)
+  const cameBack = await pieceNow(f)
+  await A.slideTo(f, 'Acrylic')
+  await f.locator('.ui-own .ui-btn').click()
+  await f.locator('.co-head').waitFor({ timeout: 20000 })
+  await p.waitForTimeout(500)
+  const acrylicOut = await words(f)
+  await f.locator('.co-head a').click()
+  await f.locator('.ui-slide').waitFor({ timeout: 20000 })
+  await p.waitForTimeout(400)
+  check('on Museum the button leads to the framed piece’s checkout, which says which way it is made under the piece’s name, “Museum”, at $220; and on Acrylic to the acrylic piece’s, at $150', /^Checkout \| Outatime \| Museum \|/.test(museumOut) && /\| Total \| \$220 \|/.test(museumOut) && /^Checkout \| Outatime \| Acrylic \|/.test(acrylicOut) && /\| Total \| \$150 \|/.test(acrylicOut) && !/Framed/.test(museumOut), JSON.stringify({ museumOut: museumOut.slice(0, 80), acrylicOut: acrylicOut.slice(0, 80) }))
+  check('back from checkout the slider is where it was left, with its price and its button', cameBack.on === 'Museum' && cameBack.price?.says === '$220' && cameBack.row?.button === 'Own today', JSON.stringify({ on: cameBack.on, price: cameBack.price }))
   const railNow = await f.locator('.ui-rail ol a').evaluateAll((all) => all.map((a) => ({ name: a.textContent.replace(/\s+/g, ' ').trim(), on: a.hasAttribute('aria-current'), pic: (a.querySelector('img')?.currentSrc || a.querySelector('img')?.src || '').split('/').pop().replace(/(-s|-l)?\.webp$/, '') })))
-  check('along the foot each piece is there once, by its artwork, and the one open is marked whichever way it is being looked at', railNow.length === 6 && railNow.filter((r) => r.on).map((r) => r.name).join() === 'Outatime' && railNow.slice(0, 5).every((r) => /-3$/.test(r.pic)), JSON.stringify(railNow))
+  check('along the foot each piece is there once, by its artwork and still by its name (it is how one is told from another there), and the one open is marked whichever stop the slider is on', railNow.length === 6 && railNow.map((r) => r.name).join(' | ') === PIECES.join(' | ') && railNow.filter((r) => r.on).map((r) => r.name).join() === 'Outatime' && railNow.slice(0, 5).every((r) => /-3$/.test(r.pic)), JSON.stringify(railNow))
   // (Dom, 1 Dec: "Simple back button within all stores. Niv didn't know that clicking the name would take him back.")
   b = await bar(p, 'store')
   check('on a piece’s page the bar’s left is the way back, “‹ Own”, where the name stood on the shelf: the name is not there to be the way back', b.name === null && b.back === 'Back to Own', JSON.stringify(b))
@@ -273,32 +441,57 @@ const check = (name, ok, detail = '') => {
   const fits = []
   for (let i = 0; i < art.names.length; i++) {
     await f.locator('.ui-prod').nth(i).click()
-    await f.locator('.ui-col .ui-btn').first().waitFor({ timeout: 20000 })
+    await f.locator('.ui-slide').waitFor({ timeout: 20000 })
     await p.waitForTimeout(450)
     const here = await inFrame(p, 'store')
-    fits.push({ p: here.search, over: here.over, wide: here.wide, says: (await f.locator('.ui-col .ui-btn').first().innerText()).replace(/\s+/g, ' ').trim(), line: (await f.locator('.ui-own__says').innerText()).replace(/\s+/g, ' ').trim(), front: (await bar(p, 'store')).back, name: (await f.locator('.ui-col h1').innerText()).trim(), words: await f.locator('.ui-name p').allInnerTexts(), facts: (await f.locator('.ui-facts').innerText()).replace(/\s*\n\s*/g, ' | '), ways: (await f.locator('.ui-ways button').allInnerTexts()).join(' | ') })
+    const first = await pieceNow(f)
+    await A.slideTo(f, 'Acrylic')
+    await p.waitForTimeout(400)
+    const there = await inFrame(p, 'store')
+    const acrylic = await pieceNow(f)
+    await A.slideTo(f, 'Museum')
+    await p.waitForTimeout(400)
+    const framed = await pieceNow(f)
+    fits.push({ p: here.search, over: Math.max(here.over, there.over), wide: Math.max(here.wide, there.wide), opens: first.on, quiet: first.buttons === 0 && first.price === null, says: acrylic.row?.button, line: acrylic.row?.says, price: acrylic.price?.says, front: (await bar(p, 'store')).back, name: first.name, under: first.under, told: first.says, stops: first.words.map((w) => w.says).join(' | '), museum: `${framed.price?.says} ${framed.search}`, shots: [first, acrylic, framed].map((now, n) => `${now.layers[n].src}${now.layers[n].white ? ' on white' : ''} x${Math.max(1, now.dots)}`) })
     await goBack(p, 'store')
     await f.locator('.ui-prod').first().waitFor({ timeout: 20000 })
     await p.waitForTimeout(250)
   }
-  check('no piece scrolls at the window\'s size; each has an address of its own in the frame, and the way back in the bar, “‹ Own”, leads back to all six', fits.every((v) => v.over <= 0 && v.wide <= 0 && /^\?k=art&p=art-\d$/.test(v.p) && v.front === 'Back to Own'), JSON.stringify(fits))
-  check('a visitor can buy any of them: beside the button is what it costs and that it can be had now, with nothing added for shipping', fits.every((v) => v.says === 'Own today' && v.line === '$150 · Available now'), JSON.stringify(fits.map((v) => [v.says, v.line])))
-  // (the lines are the site's own, one for each piece that has a name: store/shared/art.ts. Until 1 Dec every piece said "A one-line write-up goes here.")
-  // (four of the lines are Dom's own words, of 2 Dec, held to the letter; Outatime's is set the way his are)
-  const LINES = { 'America Must Win': 'A red and blue collage built around Scale AI’s Washington Post ad of January 2025: “America must win the AI War.”', 'Becoming Steve Jobs': 'Celebrating Steve on a scatter of photographs, washed in deep blue with a flash of red.', Outatime: 'The California plate from Back to the Future over a dark collage of the Roadster, in orange and teal.', 'Return of the Jedi': 'The film’s Japanese poster, over sepia photographs of a table of Mafia mid-game.', 'Tesla Flying': 'The Roadster seen from behind, lifting off on its thrusters, in the middle of a neon collage of red and green.', 'An Extraordinary Life': 'ESPN’s “Kobe Bryant: An Extraordinary Life” issue, over a scatter of photographs washed in red and gold.' }
-  check('each of the six pieces has one line under its name saying what is in it (four in Dom’s words, two set the way his are), and no other piece’s; none is a stand-in for a line still to be written', fits.length === 6 && fits.every((v) => v.words.length === 1 && v.words[0] === LINES[v.name]) && new Set(fits.map((v) => v.name)).size === 6 && fits.every((v) => !/write-up|goes here|lorem/i.test(v.words.join(' '))) && fits[5].name === 'An Extraordinary Life', JSON.stringify(fits.map((v) => [v.name, v.words])))
-  check('every piece, the sixth too, says what it is made of and its size, 11 × 17 inches, and has the switch to Framed Wood', fits.length === 6 && fits.every((v) => /^MATERIAL \| Acrylic \| SIZE \| 11 × 17 inches$/i.test(v.facts) && v.ways === 'Acrylic | Framed Wood'), JSON.stringify(fits.map((v) => [v.name, v.facts, v.ways])))
+  check('no piece scrolls at the window\'s size, at VIP or with its price and its button showing; each has an address of its own in the frame, and the way back in the bar, “‹ Own”, leads back to all six', fits.every((v) => v.over <= 0 && v.wide <= 0 && /^\?k=art&p=art-\d$/.test(v.p) && v.front === 'Back to Own'), JSON.stringify(fits))
+  check('every piece opens at VIP with nothing priced and no button, and has the slider with its three stops', fits.length === 6 && fits.every((v) => v.opens === 'VIP' && v.quiet && v.stops === 'VIP | Acrylic | Museum'), JSON.stringify(fits.map((v) => [v.name, v.opens, v.quiet, v.stops])))
+  check('a visitor can buy any of them: slid to Acrylic, $150 is over the thumb and under the slider it says it can be had now beside the button, “Own today”, with nothing added for shipping; slid to Museum it is $220, and the framed piece’s own page', fits.every((v, i) => v.says === 'Own today' && v.line === 'Available now' && v.price === '$150' && v.museum === `$220 ?k=art&p=art-${i + 1}-framed`), JSON.stringify(fits.map((v) => [v.says, v.line, v.price, v.museum])))
+  // (each had a line under its name saying what is in it, Dom's words of 1 and 2 Dec, until the evening of 1 Dec:
+  // "Replace size for description. Remove description". The lines are the phone's page's and 2002's still)
+  check('each of the six pieces says its size under its name, 11 × 17 inches, and nothing else there: none says what is in it, its own line or another piece’s', fits.length === 6 && fits.every((v) => v.under.length === 1 && v.under[0] === '11 × 17 inches' && !Object.values(ART_LINES).some((line) => v.told.includes(line))) && new Set(fits.map((v) => v.name)).size === 6 && fits[5].name === 'An Extraordinary Life' && Object.keys(ART_LINES).length === 6, JSON.stringify(fits.map((v) => [v.name, v.under])))
+  // What each stop shows (store/src/pictures.ts, PIECES): at VIP the artwork; at Acrylic the piece on acrylic, where
+  // it has been photographed so (five have: the shot on white, a close look, and the artwork last); at Museum the
+  // piece framed, where it has been (An Extraordinary Life has, once). A stop with no photograph of its own shows
+  // the artwork and nothing else: never the piece on acrylic under Museum, nor a frame under Acrylic
+  check('each of the five that came with their photographs on acrylic shows them at Acrylic, the shot on white first of three, and at VIP and at Museum the artwork alone, there being no photograph of any of them framed', fits.slice(0, 5).every((v) => /^art-[a-z-]+-3 x1$/.test(v.shots[0]) && /^art-[a-z-]+-1 on white x3$/.test(v.shots[1]) && v.shots[2] === v.shots[0]), JSON.stringify(fits.slice(0, 5).map((v) => v.shots)))
+  check('An Extraordinary Life, which came as its artwork and a photograph of it framed, shows the artwork alone at VIP and at Acrylic (no frame is passed off as the piece on acrylic), and at Museum the piece framed, the first of two', fits[5].shots.join(' | ') === 'art-an-extraordinary-life-1 x1 | art-an-extraordinary-life-1 x1 | art-an-extraordinary-life-2 x2', fits[5].shots.join(' | '))
+  {
+    await f.locator('.ui-prod').nth(5).click()
+    await A.slideTo(f, 'Museum')
+    await p.waitForTimeout(500)
+    const framedOne = await pieceNow(f)
+    await f.locator('.ui-media .next').click(); await p.waitForTimeout(500)
+    const last = await artShot()
+    check('its framed photograph says what it shows, and the artwork is the last of the two', framedOne.layers[2].alt === 'An Extraordinary Life, framed, on a shelf' && framedOne.layers[2].dim && last.stop === 'Museum' && last.src === 'art-an-extraordinary-life-1' && /^Picture 2 of 2$/.test(last.at), JSON.stringify({ alt: framedOne.layers[2].alt, last }))
+    await goBack(p, 'store')
+    await f.locator('.ui-prod').first().waitFor({ timeout: 20000 })
+    await p.waitForTimeout(250)
+  }
 
   // ---- logging in while a piece is being looked at: still on it, no pack over it, and the price is theirs
   await f.locator('.ui-prod').first().click()
-  await f.locator('.ui-col .ui-btn').first().waitFor({ timeout: 20000 })
+  await A.slideTo(f, 'Acrylic')
   const kept = await inFrame(p, 'store')
   await logInNew(p, 'riley@example.test', '4155550134', 'Riley Chen')
   let after = await inFrame(p, 'store')
   b = await bar(p, 'store')
   let sums = await words(f)
   check('logged in from a piece, they are still on it, with no pack over what they were doing; there is no balance in the bar, for a member either, and nothing stands where it was', after.path === '/vip/store/' && after.search === kept.search && b.wallet === null && b.label === null && b.back === 'Back to Own' && (await p.locator(`${WIN('store')} .storebar button`).count()) === 1, JSON.stringify({ kept, after, b }))
-  check('…and the piece still says its price and its button, and nothing of points', /\$150 · Available now \| Own today$/.test(sums) && !/points?\b|\bpts\b/i.test(sums), sums)
+  check('…and the piece still says its price and its button, its slider where it was left, on Acrylic, and nothing of points', /^America Must Win \| 11 × 17 inches \| \$150 \| VIP \| Acrylic \| Museum \| Available now \| Own today$/.test(sums) && (await f.locator('.ui-slide').getAttribute('data-on')) === 'Acrylic' && !/points?\b|\bpts\b/i.test(sums), sums)
   check('the desk\'s sheet has no row for points: it begins with the way to My VIP', /^Open My VIP \|/.test(await sheet(p)) && !/points?\b|\bpts\b/i.test(await sheet(p)), await sheet(p))
 
   // ---- they buy it: an address the first time, and it is theirs
@@ -581,6 +774,9 @@ const check = (name, ok, detail = '') => {
   let shotAt = await arrows()
   const shotsAll = Number(/of (\d+)/.exec(shotAt.at)?.[1] ?? 0)
   check('on a book’s first picture there is no arrow back (it could be taken for the way back to the shelf), only the one on', shotsAll >= 2 && /^Picture 1 of/.test(shotAt.at) && shotAt.prev === 0 && shotAt.next === 1, JSON.stringify(shotAt))
+  // (Dom's "Only when you hover over it do the arrows appear", 1 Dec, evening, was said of Own: a piece's page)
+  await p.mouse.move(8, 400); await p.waitForTimeout(300)
+  check('a book’s arrow is in sight without the pointer over its picture, as it was: it is a piece’s, in Own, that waits for the pointer', (await k.locator('.ui-media .ui-round.next').evaluate((el) => +getComputedStyle(el).opacity)) === 1)
   await k.locator('.ui-round.next').first().click(); await p.waitForTimeout(300)
   shotAt = await arrows()
   check('from the second picture on there is one', /^Picture 2 of/.test(shotAt.at) && shotAt.prev === 1, JSON.stringify(shotAt))
@@ -667,6 +863,36 @@ const check = (name, ok, detail = '') => {
   await p.waitForTimeout(1500)
   check('logged out from the desk: the stores have no balance, as they had none, and My VIP is the door again', (await bar(p, 'store')).wallet === null && (await bar(p, 'myvip')).wallet === null && (await v.locator('.ui-door').count()) === 1, JSON.stringify({ store: await bar(p, 'store'), myvip: await bar(p, 'myvip') }))
   check('nothing went wrong on the way (My VIP)', A.wrong(t).length === 0, A.wrong(t).join(' | '))
+  await t.ctx.close()
+
+  // ================= Own, for someone who has asked for less motion: nothing moves but the thumb itself
+  t = A.keeping(await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty', reducedMotion: true }))
+  p = t.page
+  await p.waitForTimeout(1600)
+  await openApp(p, 'store')
+  f = frameOf(p, 'store')
+  await f.locator('.ui-prod').first().waitFor({ timeout: 20000 })
+  await f.locator('.ui-prod').nth(2).click()
+  await f.locator('.ui-slide').waitFor({ timeout: 20000 })
+  await p.waitForTimeout(700)
+  {
+    const box = await f.locator('.ui-slide__run').boundingBox()
+    const x = (at) => box.x + 11 + at * (box.width - 22)
+    const y = box.y + box.height / 2
+    await p.mouse.move(x(0), y)
+    await p.mouse.down()
+    await p.mouse.move(x(0.15), y, { steps: 5 })
+    await p.waitForTimeout(250)
+    const midway = await pieceNow(f)
+    await p.mouse.move(x(0.3), y, { steps: 5 })
+    await p.waitForTimeout(250)
+    const locked = await pieceNow(f)
+    await p.mouse.up()
+    await p.waitForTimeout(250)
+    check('dragged half way to Acrylic the thumb is under the pointer and the picture is still the artwork, whole, with none of the next showing through it: there is no crossing', midway.held && near(midway.at, 0.15) && midway.layers.map((layer) => layer.seen).join() === '1,0,0', JSON.stringify({ at: midway.at, layers: midway.layers.map((layer) => layer.seen) }))
+    check('the picture is the stop’s when the thumb locks on it, and the price is over the thumb at once, with nothing rising or sliding: no animation on it, and none on the thumb', locked.on === 'Acrylic' && locked.layers.map((layer) => layer.seen).join() === '1,1,0' && locked.price?.says === '$150' && locked.price.rises === 'none' && /^0s/.test(locked.thumb.moves) && locked.row?.button === 'Own today', JSON.stringify({ on: locked.on, layers: locked.layers.map((layer) => layer.seen), price: locked.price, thumb: locked.thumb.moves }))
+  }
+  check('nothing went wrong on the way (Own, with less motion)', A.wrong(t).length === 0, A.wrong(t).join(' | '))
   await t.ctx.close()
 
   // ================= Read, to a visitor
@@ -801,7 +1027,7 @@ const check = (name, ok, detail = '') => {
   const lpFits = []
   for (let i = 0; i < count; i++) {
     await f.locator('.ui-prod').nth(i).click()
-    await f.locator('.ui-col .ui-btn').first().waitFor({ timeout: 20000 })
+    await A.slideTo(f, 'Acrylic')
     await p.waitForTimeout(450)
     const here = await inFrame(p, 'store')
     lpFits.push({ p: here.search, over: here.over, wide: here.wide, says: (await f.locator('.ui-col .ui-btn').first().innerText()).replace(/\s+/g, ' ').trim() })
@@ -813,7 +1039,7 @@ const check = (name, ok, detail = '') => {
   // an LP at checkout: it is anyone's checkout. (Until 1 Dec their points covered a piece whole, and there was
   // a slider to ease them off: it came to $0, with one button to confirm and no way to pay)
   await f.locator('.ui-prod').nth(3).click()
-  await f.locator('.ui-col .ui-btn').first().waitFor({ timeout: 20000 })
+  await A.slideTo(f, 'Acrylic')
   await f.locator('.ui-col .ui-btn').first().click()
   await f.locator('.ui-pay .ui-btn', { hasText: /^Pay \$/ }).waitFor({ timeout: 20000 })
   await p.waitForTimeout(500)
@@ -896,7 +1122,7 @@ const check = (name, ok, detail = '') => {
     check('made as small as it goes, Own is 960 by 640, and the store is not wider than it', (await sizeOf(p, 'store')) === '960x640' && at.wide <= 0, JSON.stringify({ size: await sizeOf(p, 'store'), at }))
     // (the heading that was cut off, in the smallest window there is)
     await f.locator('.ui-prod').first().click()
-    await f.locator('.ui-col .ui-btn').first().waitFor({ timeout: 20000 })
+    await A.slideTo(f, 'Acrylic')
     await f.locator('.ui-col .ui-btn').first().click()
     await f.locator('.co-head').waitFor({ timeout: 20000 })
     await p.waitForTimeout(1500)
@@ -944,7 +1170,7 @@ const check = (name, ok, detail = '') => {
   f = frameOf(p, 'store')
   await f.locator('.ui-prod').first().waitFor({ timeout: 20000 })
   await f.locator('.ui-prod').nth(3).click()
-  await f.locator('.ui-col .ui-btn').first().waitFor({ timeout: 20000 })
+  await A.slideTo(f, 'Acrylic')
   await f.locator('.ui-col .ui-btn').first().click()
   await f.locator('.ui-promo__in').waitFor({ timeout: 20000 })
   await f.locator('.ui-promo__in').fill('friend@example.com')
@@ -974,10 +1200,9 @@ const check = (name, ok, detail = '') => {
   f = frameOf(p, 'store')
   await f.locator('.ui-prod').first().waitFor({ timeout: 20000 })
   await f.locator('.ui-prod').nth(1).click()
-  await f.locator('.ui-col .ui-btn').first().waitFor({ timeout: 20000 })
-  // (the framed one this time: it is "Framed Wood" wherever it is named, on the order too. Dom, 1 Dec)
-  await f.locator('.ui-ways button', { hasText: 'Framed Wood' }).click()
-  await f.locator('.ui-ways button[aria-pressed="true"]', { hasText: 'Framed Wood' }).waitFor({ timeout: 20000 })
+  // (the framed one this time: it is "Museum" wherever it is named, on the order too. Dom, 1 Dec, evening; it was
+  // "Framed Wood" for a day before)
+  await A.slideTo(f, 'Museum')
   await p.waitForTimeout(400)
   await f.locator('.ui-own .ui-btn').click()
   await f.locator('input.ui-in[type=email]').waitFor({ timeout: 20000 })
@@ -985,7 +1210,7 @@ const check = (name, ok, detail = '') => {
   at = await inFrame(p, 'store')
   await p.waitForTimeout(700)
   const framedOut = await words(f)
-  check('checkout for the framed one says which way it is made under the piece’s name, "Framed Wood", at its price, $220', /^Checkout \| Becoming Steve Jobs \| Framed Wood \|/.test(framedOut) && /\| Total \| \$220 \|/.test(framedOut), framedOut)
+  check('checkout for the framed one says which way it is made under the piece’s name, "Museum", at its price, $220, and says "Framed Wood" nowhere', /^Checkout \| Becoming Steve Jobs \| Museum \|/.test(framedOut) && /\| Total \| \$220 \|/.test(framedOut) && !/Framed/.test(framedOut), framedOut)
   const asks = await f.locator('.ui-pair input').evaluateAll((els) => els.map((el) => el.getAttribute('aria-label') || el.placeholder).join(' | '))
   co = await checkoutOf(f)
   // (until 1 Dec its two ways to pay were both in sight as it opened. The quick way is first now: Apple Pay brings
@@ -1012,7 +1237,7 @@ const check = (name, ok, detail = '') => {
   check('…and the desk knows them at once, by the name they gave: the menu bar is theirs (and the window\'s bar has no balance for them, as it has for nobody)', /Casey/.test(deskBar) && b.wallet === null, JSON.stringify({ deskBar, b }))
   // (Apple Pay hands over the address saved in it, and the store keeps it: the demo's stand-in does the same)
   check('paid with Apple Pay, the order has somewhere to go: the receipt says where it ships to', /Ship to \| Casey Morgan/.test(paid), paid.slice(paid.indexOf('Reference'), paid.indexOf('Reference') + 220))
-  check('the order is of the framed one by its whole name, "Becoming Steve Jobs, Framed Wood", at $220', /Item \| Becoming Steve Jobs, Framed Wood \| Paid \| \$220 \|/.test(paid), paid.slice(paid.indexOf('Reference'), paid.indexOf('Reference') + 220))
+  check('the order is of the framed one by its whole name, "Becoming Steve Jobs, Museum", at $220', /Item \| Becoming Steve Jobs, Museum \| Paid \| \$220 \|/.test(paid) && !/Framed/.test(paid), paid.slice(paid.indexOf('Reference'), paid.indexOf('Reference') + 220))
   // what is wrong with a number or a code is said where it is typed, before anything is asked of the server
   const told = async () => (await f.locator('[role=alert]').allInnerTexts()).join(' / ')
   await f.locator('input.ui-in[type=tel]').fill('call me')
@@ -1042,7 +1267,7 @@ const check = (name, ok, detail = '') => {
   const visitorHome = await home0(p)
   at = await inFrame(p, 'myvip')
   home = await words(v, 'body')
-  check('with the number added they are taken straight to My VIP, in front, on what is theirs (no pack first): nothing more is said in the store first, and the order is there', (await front(p)) === 'myvip' && at.path === '/vip/store/' && at.search === '?k=yours' && !visitorHome.pack && /Becoming Steve Jobs, Framed Wood/.test(home) && /Purchases \| 1/.test(home), JSON.stringify({ front: await front(p), at, visitorHome, home: home.slice(0, 400) }))
+  check('with the number added they are taken straight to My VIP, in front, on what is theirs (no pack first): nothing more is said in the store first, and the order is there', (await front(p)) === 'myvip' && at.path === '/vip/store/' && at.search === '?k=yours' && !visitorHome.pack && /Becoming Steve Jobs, Museum/.test(home) && !/Framed Wood/.test(home) && /Purchases \| 1/.test(home), JSON.stringify({ front: await front(p), at, visitorHome, home: home.slice(0, 400) }))
   check('their card has the name they gave at checkout, whole', /CASEY\s+MORGAN/i.test(home), home.slice(0, 200))
   // the card's own page, from the card: a scroll down from it goes back to the rest of My VIP
   await v.locator('a.mc-link').click()
@@ -1151,7 +1376,7 @@ const check = (name, ok, detail = '') => {
       await tab.waitForSelector(`${WIN(app)}[data-open] iframe.storewin__frame`, { timeout: 30000 }).catch(() => {})
       await tab.frameLocator(`${WIN(app)} iframe.storewin__frame`).locator('.ui-col h1, .mc, #stage[data-view="card"]').first().waitFor({ timeout: 20000 }).catch(() => {})
       await tab.waitForTimeout(1500)
-      return tab.evaluate((W) => { const w = document.querySelector(W); const fr = w?.querySelector('iframe.storewin__frame'); let inside = null; try { inside = fr ? { at: fr.contentWindow.location.pathname + fr.contentWindow.location.search, title: fr.contentDocument.querySelector('.ui-col h1')?.textContent.trim() ?? null, own: !!fr.contentDocument.querySelector('.ui-top'), framed: fr.contentWindow.parent !== fr.contentWindow } : null } catch { inside = null } return { at: location.pathname + location.search, desk: !!document.querySelector('.dock'), standsAlone: !!document.querySelector('.ui-top, .up-top'), front: document.querySelector('.wf[data-active]')?.dataset.app ?? null, inside, back: w?.querySelector('.storeback')?.textContent.trim() ?? null } }, WIN(app))
+      return tab.evaluate((W) => { const w = document.querySelector(W); const fr = w?.querySelector('iframe.storewin__frame'); let inside = null; try { inside = fr ? { at: fr.contentWindow.location.pathname + fr.contentWindow.location.search, title: fr.contentDocument.querySelector('.ui-col h1')?.textContent.trim() ?? null, slid: fr.contentDocument.querySelector('.ui-slide')?.dataset.on ?? null, own: !!fr.contentDocument.querySelector('.ui-top'), framed: fr.contentWindow.parent !== fr.contentWindow } : null } catch { inside = null } return { at: location.pathname + location.search, desk: !!document.querySelector('.dock'), standsAlone: !!document.querySelector('.ui-top, .up-top'), front: document.querySelector('.wf[data-active]')?.dataset.app ?? null, inside, back: w?.querySelector('.storeback')?.textContent.trim() ?? null } }, WIN(app))
     }
     /** A link, pressed as someone opens one in a tab of its own (with the key held that does it): where the tab lands. */
     const inOwnTab = async (link, app) => {
@@ -1172,11 +1397,11 @@ const check = (name, ok, detail = '') => {
     check('each piece on Own’s shelf is a link that carries the desk’s own address for it, Own open on that piece: none carries the address of the page in the frame', tiles.length === 6 && tiles.every((href, i) => href === `/?open=artstore&at=art-${i + 1}`), tiles.join(' | '))
     let tabs = t.ctx.pages().length
     let where = await inOwnTab(f.locator('.ui-prod').nth(1), 'store')
-    check('Becoming Steve Jobs, opened in a tab of its own, lands on the desk with Own in front on that very piece: its page in the window’s frame, the way back to the shelf in the bar, and nothing of the store’s stand-alone site', onDesk(where, 'store', '/?open=artstore&at=art-2', '/vip/store/?k=art&p=art-2', 'Back to Own') && where.inside.title === 'Becoming Steve Jobs', JSON.stringify(where))
+    check('Becoming Steve Jobs, opened in a tab of its own, lands on the desk with Own in front on that very piece: its page in the window’s frame, the way back to the shelf in the bar, and nothing of the store’s stand-alone site', onDesk(where, 'store', '/?open=artstore&at=art-2', '/vip/store/?k=art&p=art-2', 'Back to Own') && where.inside.title === 'Becoming Steve Jobs' && where.inside.slid === 'VIP', JSON.stringify(where))
     at = await inFrame(p, 'store')
     check('the window it was opened from is where it was: still on its shelf, and no tab is left open', at.search === '?k=art' && (await bar(p, 'store')).name === 'Own*' && t.ctx.pages().length === tabs, JSON.stringify({ at, tabs: t.ctx.pages().length }))
     await f.locator('.ui-prod').nth(1).click()
-    await f.locator('.ui-col .ui-btn').first().waitFor({ timeout: 20000 })
+    await f.locator('.ui-slide').waitFor({ timeout: 20000 })
     await p.waitForTimeout(500)
     at = await inFrame(p, 'store')
     check('a plain press on the same link behaves exactly as it did: the piece opens in the frame, in this window, and no tab opens', at.path === '/vip/store/' && at.search === '?k=art&p=art-2' && (await bar(p, 'store')).back === 'Back to Own' && t.ctx.pages().length === tabs && (await front(p)) === 'store', JSON.stringify({ at, tabs: t.ctx.pages().length }))
@@ -1198,7 +1423,8 @@ const check = (name, ok, detail = '') => {
     const alone = await t.ctx.newPage()
     await alone.goto(new URL('vip/store/?k=art&p=art-3-framed', BASE).href, { waitUntil: 'load' })
     where = await landedIn(alone, 'store')
-    check('the address of a piece’s page in the frame, opened by itself, goes to the desk too: Own in front on that piece, the framed one as it was asked for, and not the store’s stand-alone site', onDesk(where, 'store', '/?open=artstore&at=art-3-framed', '/vip/store/?k=art&p=art-3-framed', 'Back to Own') && where.inside.title === 'Outatime', JSON.stringify(where))
+    // (a piece's own address opens its page at VIP; the address of its framed one, which names that way, opens it with the slider on Museum)
+    check('the address of a piece’s page in the frame, opened by itself, goes to the desk too: Own in front on that piece, the framed one as it was asked for, its slider on Museum, and not the store’s stand-alone site', onDesk(where, 'store', '/?open=artstore&at=art-3-framed', '/vip/store/?k=art&p=art-3-framed', 'Back to Own') && where.inside.title === 'Outatime' && where.inside.slid === 'Museum', JSON.stringify(where))
     await alone.goto(new URL('vip/store/', BASE).href, { waitUntil: 'load' })
     await alone.locator('.ui-top').waitFor({ timeout: 20000 }).catch(() => {})
     await alone.waitForTimeout(600)

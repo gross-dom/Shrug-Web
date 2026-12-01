@@ -446,6 +446,20 @@ exports.address = async (frame, parts = {}) => {
   await box.waitFor({ timeout: 20000 })
   for (const [field, typed] of [['name', to.name], ['address-line1', to.line1], ['address-line2', to.line2], ['city', to.city], ['state', to.state], ['postal-code', to.zip]]) await box.locator(`input[name="${field}"]`).fill(typed)
 }
+/** Takes the slider on a piece's page in Own to one of its stops, by name (VIP, Acrylic, Museum), with the
+ * keyboard: Home, and then a step to the right for each stop until it is there (store/src/slide.tsx). A
+ * piece's page opens at VIP, with no price and no button (Dom, 1 Dec, evening: "Buy button appears once
+ * they've slid to a price"), so whatever buys a piece comes here first. `frame` is the store's frame. On a
+ * stop that sells the piece it waits for its button. */
+exports.slideTo = async (frame, stop) => {
+  const thumb = frame.locator('.ui-slide__thumb')
+  await thumb.waitFor({ timeout: 20000 })
+  await thumb.focus()
+  await thumb.press('Home')
+  for (let n = 0; n < 4 && (await frame.locator('.ui-slide').getAttribute('data-on')) !== stop; n++) await thumb.press('ArrowRight')
+  await frame.locator(`.ui-slide[data-on="${stop}"]`).waitFor({ timeout: 10000 })
+  if (stop !== 'VIP') await frame.locator('.ui-own .ui-btn, .up-dock .ui-btn').first().waitFor({ timeout: 10000 })
+}
 /** What something on the store's pages says, as a reader goes through it, with " | " between its lines: for
  * `locator.evaluate(A.said)`. A list to choose from (the country, at checkout) is said as the one that is
  * chosen, not as everything it offers. */

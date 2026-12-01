@@ -1,5 +1,5 @@
 import { MORE_COLORS } from '../shared/colors'
-import type { Product } from '../shared/rules'
+import { finishOf, pieceOf, type Finish, type Product } from '../shared/rules'
 import CHAIR_PHOTOS from './chair-photos.json'
 
 // A product's photographs. The ones Shrug has supplied are kept with the pages (store/public/pictures), each
@@ -119,25 +119,6 @@ const set = (slug: string, at: Record<number, string> = {}): Shot[] =>
     }
   })
 
-/** One of the art pieces: the artwork itself, its product shot (the piece whole, on white), and a close look
- * at it. The artwork leads (Dom, 30 Nov: "Use the coloured backgrounds with the gradient as the primary
- * photo"): it is shown whole, on a ground of its own colours, itself out of focus. The piece is shown whole,
- * on a tile of its own white; the close look fills whatever shows it. (The files are numbered as they came:
- * the product shot, the close look, the artwork.) */
-const piece = (slug: string): Shot[] => {
-  const [shot, close, flat] = set(slug)
-  const all: (Shot | undefined)[] = [flat && { ...flat, alone: true, soft: true }, shot && { ...shot, ground: '#fdfdfd' }, close && { ...close, fills: true }]
-  return all.filter((one): one is Shot => !!one)
-}
-
-/** A piece that came as two pictures (the sixth; Dom, 1 Dec: "Main Image" and "Framed"): the artwork itself,
- * shown as every piece's is, and the piece framed, where it stands, a photograph with a page to itself. */
-const framedPiece = (slug: string, name: string): Shot[] => {
-  const [flat, framed] = set(slug)
-  const all: (Shot | undefined)[] = [flat && { ...flat, alone: true, soft: true }, framed && { ...framed, alone: true, alt: `${name}, framed, on a shelf` }]
-  return all.filter((one): one is Shot => !!one)
-}
-
 /** How wide a photograph is for its height, where that is known (one from Airtable is taken to be square). */
 const shape = (shot: Shot) => shot.aspect ?? 1
 /** A tall photograph: one that is shown two to a page. */
@@ -256,23 +237,73 @@ export function pagesOf(shots: Shot[]): Shot[][] {
   return pages
 }
 
-/** The art pieces that have their photographs, by the names Shrug gives them, and the files they are kept in. */
-const PIECES: [string, string][] = [
-  ['America Must Win', 'art-america-must-win'],
-  ['Becoming Steve Jobs', 'art-becoming-steve-jobs'],
-  ['Outatime', 'art-outatime'],
-  ['Return of the Jedi', 'art-return-of-the-jedi'],
-  ['Tesla Flying', 'art-tesla-flying'],
-  ['An Extraordinary Life', 'art-an-extraordinary-life'],
-]
-/** The ones that came as the artwork and a photograph of it framed, and not as a shot on white, a close look and the artwork. */
-const FRAMED = new Set(['art-an-extraordinary-life'])
-/** A piece's pictures, the artwork itself first. */
-const picturesOf = (name: string, slug: string): Shot[] => (FRAMED.has(slug) ? framedPiece(slug, name) : piece(slug))
+// ---- The art pieces, and the pictures each has at each stop of the slider on its page
+//
+// A piece's page in Own has a slider with three stops (Dom, 1 Dec, evening: "VIP | Acrylic | Museum… Moving
+// from left to right changes all three photos"; Product.tsx): VIP, where the piece is simply shown, and then
+// the two ways it is sold. Each stop has its own pictures, declared here, a piece to a line:
+//   VIP      the artwork itself, flat and whole (`artwork`), on a ground of its own colours, itself out of
+//            focus (Dom, 30 Nov: "Use the coloured backgrounds with the gradient as the primary photo")
+//   Acrylic  the piece on acrylic (`acrylic`): its product shot first, whole on a tile of its own white, then
+//            the close looks at it, which fill whatever shows them; and the artwork last
+//   Museum   the piece framed (`museum`): each a photograph with a page to itself, with what it shows; and the
+//            artwork last
+// A stop a piece has no photograph for shows the artwork and nothing else: never the piece on acrylic under
+// Museum, nor a frame under Acrylic. Each picture is named by the number in its file's name, which is the
+// order it came in (the five of 26 Nov: the product shot, the close look, the artwork; the sixth, of 1 Dec:
+// "Main Image", the artwork, and "Framed"). A photograph that arrives is made ready with
+// `python3 -I tools/store-pictures.py`, given its line in SIZES above, and named on its piece's line here.
 
-/** Each of them with its product shot (the piece whole, on white) and the artwork itself, flat (which fills
- * whatever it is put in): for a place that shows the art without the catalogue, as the desk's widget does. */
-export const ART: { name: string; shot: Shot; flat: Shot }[] = PIECES.map(([name, slug]) => ({ name, shot: picturesOf(name, slug)[1] ?? picturesOf(name, slug)[0]!, flat: picturesOf(name, slug)[0]! }))
+/** A stop of that slider: VIP, or a way the piece is sold. */
+export type Stop = 'VIP' | Finish
+
+interface Piece {
+  /** The name Shrug gives it. */
+  name: string
+  /** The files it is kept in (store/public/pictures/<slug>-<n>.webp). */
+  slug: string
+  /** Which of them is the artwork itself. */
+  artwork: number
+  /** Which are of it on acrylic: the product shot on white first, then close looks. */
+  acrylic: number[]
+  /** Which are of it framed, and what each shows, as it is said after the piece's name ("framed, on a shelf"). */
+  museum: [file: number, shows: string][]
+}
+const PIECES: Piece[] = [
+  { name: 'America Must Win', slug: 'art-america-must-win', artwork: 3, acrylic: [1, 2], museum: [] },
+  { name: 'Becoming Steve Jobs', slug: 'art-becoming-steve-jobs', artwork: 3, acrylic: [1, 2], museum: [] },
+  { name: 'Outatime', slug: 'art-outatime', artwork: 3, acrylic: [1, 2], museum: [] },
+  { name: 'Return of the Jedi', slug: 'art-return-of-the-jedi', artwork: 3, acrylic: [1, 2], museum: [] },
+  { name: 'Tesla Flying', slug: 'art-tesla-flying', artwork: 3, acrylic: [1, 2], museum: [] },
+  { name: 'An Extraordinary Life', slug: 'art-an-extraordinary-life', artwork: 1, acrylic: [], museum: [[2, 'framed, on a shelf']] },
+]
+
+/** A piece's pictures at each stop, as they are drawn. Each says what it shows. */
+const atStops = (piece: Piece): Record<Stop, Shot[]> => {
+  const files = set(piece.slug)
+  const flat = files[piece.artwork - 1]
+  const artwork: Shot[] = flat ? [{ ...flat, alone: true, soft: true, alt: `${piece.name}: the artwork` }] : []
+  const acrylic = piece.acrylic.flatMap((n, nth): Shot[] => {
+    const shot = files[n - 1]
+    return !shot ? [] : nth === 0 ? [{ ...shot, ground: '#fdfdfd', alt: `${piece.name}, on acrylic` }] : [{ ...shot, fills: true, alt: `${piece.name}, on acrylic: a close look` }]
+  })
+  const museum = piece.museum.flatMap(([n, shows]): Shot[] => {
+    const shot = files[n - 1]
+    return shot ? [{ ...shot, alone: true, alt: `${piece.name}, ${shows}` }] : []
+  })
+  return { VIP: artwork, Acrylic: [...acrylic, ...artwork], Museum: [...museum, ...artwork] }
+}
+/** …of every piece, by its name in small letters. */
+const STOPS: Record<string, Record<Stop, Shot[]> | undefined> = Object.fromEntries(PIECES.map((piece) => [piece.name.toLowerCase(), atStops(piece)]))
+
+/** Each of them with a photograph of it as a thing (on acrylic, whole on white, or else framed; the artwork
+ * where it has neither) and the artwork itself, flat (which fills whatever it is put in): for a place that
+ * shows the art without the catalogue, as the desk's widget does. */
+export const ART: { name: string; shot: Shot; flat: Shot }[] = PIECES.flatMap((piece) => {
+  const stops = STOPS[piece.name.toLowerCase()]!
+  const flat = stops.VIP[0]
+  return flat ? [{ name: piece.name, shot: stops.Acrylic.find((shot) => shot.ground) ?? stops.Museum.find((shot) => !shot.soft) ?? flat, flat }] : []
+})
 
 /** The books Shrug likes that are other people's (Dom, 1 Dec: "we also want to share theirs"), by their names,
  * and the file each one's photograph is kept in. */
@@ -316,8 +347,7 @@ const LOVED_AT: Record<string, [number, number, number, number]> = {
 const KEPT: Record<string, Shot[]> = {
   chromatic: set('chromatic'),
   'art on acrylic': set('art-on-acrylic'),
-  // (the six pieces, by the names Shrug gives them: five with Dom's photographs of 26 Nov, and the sixth with his two of 1 Dec)
-  ...Object.fromEntries(PIECES.map(([name, slug]) => [name.toLowerCase(), picturesOf(name, slug)])),
+  // (the six pieces are not here: each has its pictures by the way it is made, `STOPS`, above)
   // The cover's lettering is at its right-hand edge
   'ws catalog': set('ws-catalog', { 1: '88% 50%' }),
   // Its cover is a book in the middle of a plain grey ground, with room all round: a place of another shape shows
@@ -328,24 +358,37 @@ const KEPT: Record<string, Shot[]> = {
   ...Object.fromEntries(LOVED.map(([name, slug]) => [name.toLowerCase(), set(slug).map((shot) => ({ ...shot, subject: LOVED_AT[slug] }))])),
 }
 
-/** A name without the way an art piece is made after it, in small letters: "america must win". */
-const bare = (name: string) => name.replace(/,\s*(acrylic|framed(?:\s+wood)?)\s*$/i, '').trim().toLowerCase()
-/** The artwork itself, flat and whole, of each piece that has its photographs. */
-const FLAT: Record<string, Shot | undefined> = Object.fromEntries(PIECES.map(([name]) => [name.toLowerCase(), KEPT[name.toLowerCase()]?.find((shot) => shot.soft)]))
+/** A piece's pictures at each stop, by a product's name ("Outatime", "Outatime, Museum"); nothing, for
+ * anything that is not one of the pieces kept here. (The way it is made is read off its name by the store's
+ * own rule, shared/rules.ts: a product named as a piece is taken to be one.) */
+const stopsOfName = (name: string): Record<Stop, Shot[]> | undefined => STOPS[pieceOf({ kind: 'Art', name }).toLowerCase()]
+
+/** The pictures a piece has at each stop of its page's slider (above): at VIP, and at the way each product of
+ * it is made. Null for anything that is not a piece with its pictures here. */
+export function stopsOf(product: Pick<Product, 'name'>): Record<Stop, Shot[]> | null {
+  return stopsOfName(product.name) ?? null
+}
 
 /** The picture a thing goes by wherever it is one among others: a shelf, a row along a foot, a thumbnail. It
  * is its first photograph, but for an art piece, which goes by the artwork itself, flat and whole, and never
  * by its photograph as an object on white (Dom, 30 Nov: "Use full image on the view all ArtStore page. No
- * renders out there"). Its own page still opens on the photograph of it. */
+ * renders out there"). */
 export function faceOf(product: Pick<Product, 'name' | 'picture' | 'pictures'>): Shot | undefined {
-  return FLAT[bare(product.name)] ?? shotsOf(product)[0]
+  return stopsOfName(product.name)?.VIP[0] ?? shotsOf(product)[0]
 }
 
 /** Every photograph of a product, the first first; empty where it has none. */
 export function shotsOf(product: Pick<Product, 'name' | 'picture' | 'pictures'>): Shot[] {
   const color = chairOf(product)
-  // (an art piece is sold two ways, each a product, "America Must Win, Framed": both have the piece's photographs)
-  const ours = color ? chair(color) : (KEPT[product.name.trim().toLowerCase()] ?? KEPT[bare(product.name)])
+  // An art piece is sold two ways, each a product ("America Must Win, Museum"), and each has the pictures of
+  // its own way: the artwork first, as a page that shows them in a row opens on it (the phone's), and then the
+  // photographs of the piece made that way. Never the other way's: a frame is not shown as the piece on acrylic
+  const piece = color ? undefined : stopsOfName(product.name)
+  if (piece) {
+    const way = piece[finishOf({ kind: 'Art', name: product.name }) ?? 'Acrylic']
+    return [...way.filter((shot) => shot.soft), ...way.filter((shot) => !shot.soft)]
+  }
+  const ours = color ? chair(color) : KEPT[product.name.trim().toLowerCase()]
   if (ours?.length) return ours
   const all = product.pictures?.length ? product.pictures : product.picture ? [product.picture] : []
   return all.map((full, n) => ({ full, small: n === 0 && product.picture ? product.picture : full }))

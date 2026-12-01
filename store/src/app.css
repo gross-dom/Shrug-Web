@@ -774,54 +774,213 @@ html[data-tint] .ui-badge.on {
   object-fit: contain;
 }
 
-/* The two ways a piece is sold, side by side: the one being looked at is the lit one */
-/* (Dom, 1 Dec: "Make the Acrylic/Framed switcher a bit more subtle using Apple style UI… The switcher is
-   currently competing for design space with the buy now button". It is Apple's small segmented control: no
-   wider than its words, a grey track with a lighter chip on the one that is chosen, in small type) */
-.ui-ways {
-  display: inline-flex;
-  align-self: flex-start;
+/* (and on Own's own front nothing is written under them: Dom, 1 Dec, evening, "Remove names from front page of
+   Art store". A tile is its picture and no more, so the rows stand as near each other as the tiles of a row do) */
+.ui-shop.bare .ui-prod {
   gap: 0;
-  padding: 2px;
-  border-radius: 9px;
-  background: rgba(118, 118, 128, 0.24);
 }
 
-.ui-ways button {
-  flex: none;
-  min-width: 76px;
-  height: 28px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: 7px;
-  background: none;
-  color: var(--text-2);
-  font: 500 13px/1 var(--font);
-  letter-spacing: -0.005em;
-  cursor: pointer;
-}
+/* ---- A piece's page: its size under its name, and its slider (Dom, 1 Dec, evening) ---- */
 
-.ui-ways button[aria-pressed='true'] {
-  background: #636366;
-  color: #fff;
-  box-shadow:
-    0 3px 8px rgba(0, 0, 0, 0.12),
-    0 3px 1px rgba(0, 0, 0, 0.04);
+/* The slider: a Mac's volume slider. A thin track, filled behind a round thumb that stays inside it; the words
+   for its stops under it, each where its stop stands (--p, from 0 to 1 along the thumb's travel), the first
+   at the track's left end and the last at its right; and over the thumb, while it is on a stop that has one,
+   the price. --at is where the thumb is. (slide.tsx; where the stops stand is shared/slide.ts.)
+   The price's room over the track is always there, as the room for the button under the slider is (.ui-own--slid):
+   nothing moves under the hand that is dragging when either comes or goes */
+.ui-slide {
+  --thumb: 22px;
+  position: relative;
+  padding-top: 30px;
+  touch-action: pan-y;
+  -webkit-user-select: none;
+  user-select: none;
   cursor: default;
 }
 
-html[data-tint='light'] .ui-ways {
-  background: rgba(118, 118, 128, 0.12);
+.ui-slide__run {
+  position: relative;
+  height: 28px;
+  container-type: inline-size;
 }
 
-html[data-tint='light'] .ui-ways button[aria-pressed='true'] {
+.ui-slide__track {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  left: 0;
+  height: 4px;
+  margin-top: -2px;
+  border-radius: 999px;
+  background: var(--surface-3);
+}
+
+.ui-slide__fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: calc(var(--thumb) / 2 + var(--at) * (100% - var(--thumb)));
+  border-radius: inherit;
+  background: var(--text);
+}
+
+/* (each stop is a bead on the track: where the thumb will catch) */
+.ui-slide__track i {
+  position: absolute;
+  top: 50%;
+  left: calc(var(--thumb) / 2 + var(--p) * (100% - var(--thumb)));
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 -3px;
+  border-radius: 50%;
+  background: var(--text-3);
+}
+
+.ui-slide__track i.in {
+  background: var(--text);
+}
+
+.ui-slide__thumb {
+  position: absolute;
+  top: 50%;
+  left: calc(var(--at) * (100% - var(--thumb)));
+  width: var(--thumb);
+  height: var(--thumb);
+  margin-top: calc(var(--thumb) / -2);
+  border-radius: 50%;
   background: #fff;
-  color: #1d1d1f;
+  box-shadow:
+    0 1px 4px rgba(0, 0, 0, 0.5),
+    0 0 0 0.5px rgba(0, 0, 0, 0.24);
 }
 
+.ui-slide__thumb:focus {
+  outline: none;
+}
+
+.ui-slide__thumb:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 3px;
+}
+
+/* Let go, or stepped by a key, the thumb goes to its stop; dragged, it is under the pointer at once */
+.ui-slide:not([data-held]) .ui-slide__thumb {
+  transition: left 0.24s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.ui-slide:not([data-held]) .ui-slide__fill {
+  transition: width 0.24s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+/* The price, over the thumb: its middle over the thumb's, and never past either end of the track */
+.ui-slide__over {
+  position: absolute;
+  bottom: calc(100% + 1px);
+  left: calc(var(--thumb) / 2 + var(--at) * (100% - var(--thumb)));
+  transform: translateX(-50%);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+@supports (width: 1cqw) {
+  .ui-slide__over {
+    left: 0;
+    transform: translateX(clamp(0px, calc(var(--thumb) / 2 + var(--at) * (100cqw - var(--thumb)) - 50%), calc(100cqw - 100%)));
+  }
+}
+
+/* (it rises into its place as the thumb locks: "the price goes above the slider when it 'locks' onto a price point") */
+.ui-slide__price {
+  display: block;
+  color: var(--text);
+  font: 600 17px/1.2 var(--font);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.012em;
+  animation: slide-price 0.24s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+}
+
+@keyframes slide-price {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+.ui-slide__words {
+  position: relative;
+  height: 18px;
+  margin-top: 3px;
+  color: var(--text-2);
+  font: 500 13px/18px var(--font);
+  letter-spacing: -0.003em;
+}
+
+.ui-slide__words span {
+  position: absolute;
+  top: 0;
+  left: calc(var(--thumb) / 2 + var(--p) * (100% - var(--thumb)));
+  transform: translateX(-50%);
+  white-space: nowrap;
+  transition: color 0.15s;
+}
+
+.ui-slide__words span:first-child {
+  left: 0;
+  transform: none;
+}
+
+.ui-slide__words span:last-child {
+  right: 0;
+  left: auto;
+  transform: none;
+}
+
+/* (the stop the thumb is on is the lit one) */
+.ui-slide__words span.on {
+  color: var(--text);
+}
+
+/* Its pictures go with the slider: each stop's is a layer of the tile, one over another, and how much of each
+   is seen is the page's to say (Product.tsx). Let go, the picture settles as the thumb does; dragged, it
+   keeps to the thumb at once */
+.ui-media-layer {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ui-media:not([data-held]) > .ui-media-layer,
+.up-media:not([data-held]) > .ui-media-layer {
+  transition: opacity 0.24s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+/* The arrows at a piece's picture's sides are not seen until the pointer is over the picture, or the keyboard
+   is on them (Dom, 1 Dec, evening: "Keep the photo switchers. Only when you hover over it do the arrows
+   appear"). The dots at its foot are always there. (Where there is no pointer to put over it, a phone, they
+   are there as they were.) */
 @media (hover: hover) {
-  .ui-ways button[aria-pressed='false']:not(:disabled):hover {
-    color: var(--text);
+  .ui-media.art .ui-round,
+  .up-media.art .ui-round {
+    opacity: 0;
+    transition:
+      opacity 0.15s,
+      filter 0.15s;
+  }
+
+  .ui-media.art:hover .ui-round,
+  .up-media.art:hover .ui-round,
+  .ui-media.art .ui-round:focus-visible,
+  .up-media.art .ui-round:focus-visible {
+    opacity: 1;
+  }
+
+  /* (with the keyboard on either of them, or on a dot, both are seen) */
+  .ui-media.art:has(:focus-visible) .ui-round,
+  .up-media.art:has(:focus-visible) .ui-round {
+    opacity: 1;
   }
 }
 
@@ -883,6 +1042,31 @@ html[data-tint='light'] .ui-ways button[aria-pressed='true'] {
 .ui-own__says i {
   color: var(--text-3);
   font-style: normal;
+}
+
+/* An art piece's row is under its slider, and has something in it only while the slider is on a way the piece
+   is sold: its room is kept meanwhile, the height of its button */
+.ui-own--slid {
+  min-height: 38px;
+  padding-top: 0;
+}
+
+.ui-own--slid > * {
+  animation: fade 0.24s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+}
+
+/* (and on a phone, where the button is at the screen's foot, its line and the button's place are kept the same way) */
+.ui-own__says--slid {
+  min-height: 20px;
+}
+
+.ui-own__says--slid > * {
+  animation: fade 0.24s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+}
+
+.up-dock__room {
+  display: block;
+  min-height: 52px;
 }
 
 /* (its button is a small one: Dom, 1 Dec, "make the button smaller", and a chair's is made to match it) */

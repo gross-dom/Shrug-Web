@@ -201,7 +201,9 @@ const AXE = (() => {
   await f.locator('.ui-prod').first().waitFor({ timeout: 30000 })
   await p.waitForTimeout(600)
   await f.locator('.ui-prod').first().click()
-  await f.locator('.ui-col .ui-btn').first().waitFor({ timeout: 20000 })
+  // (a piece's page opens with its slider at VIP and no button: it is taken to Acrylic, which is the same product
+  // as the page opened on, so nothing more is counted as looked at. store-window.cjs holds the slider)
+  await A.slideTo(f, 'Acrylic')
   await p.waitForTimeout(900)
   events = await kept(p)
   fig = await figures(p)

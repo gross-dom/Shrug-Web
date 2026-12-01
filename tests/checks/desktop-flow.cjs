@@ -4,7 +4,7 @@ const { chromium } = require('playwright')
   const browser = await chromium.launch()
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } })
   // (the weather the Weather window would ask for is answered here: lib.cjs. Today's desk has no widget that asks: Dom, 30 Nov)
-  const { weather, DOCK, DOCK_IDS } = require('./lib.cjs')
+  const { weather, DOCK, DOCK_IDS, slideTo } = require('./lib.cjs')
   await weather(ctx)
   const page = await ctx.newPage()
   const errors = []
@@ -236,7 +236,9 @@ const { chromium } = require('playwright')
   // again to get there. (The store's name in the bar was the way back until 1 Dec, when Dom asked for a "simple
   // back button within all stores": off its front a store's bar has the one button, "‹ Own" here, where the name
   // was, and on its front the name and no button. store-window.cjs holds it in every store.)
+  // (a piece's page opens with its slider at VIP, where nothing is priced: it is taken to Acrylic, where its price is. Dom, 1 Dec)
   await shop.locator('.ui-prod').first().click(); await page.waitForTimeout(600)
+  await slideTo(shop, 'Acrylic'); await page.waitForTimeout(300)
   const inBar = () => page.evaluate(() => {
     const w = document.querySelector('.wf[data-app="store"]')
     const back = w.querySelector('.ss-window__bar .storeback')
@@ -247,7 +249,7 @@ const { chromium } = require('playwright')
   const piece = await inBar()
   await page.click('.wf[data-app="store"] .storeback'); await page.waitForTimeout(600)
   const six = await inBar()
-  ok('a piece opened is its own page in the frame, priced in dollars; the bar has the back button where the store’s name was, “Own” after its arrow (read out as “Back to Own”), and it leads back to all of them, where the name is and no back button', /^\?k=art&p=/.test(piece.search) && piece.dollars && piece.back === 'BUTTON Own / Back to Own' && piece.name === null && six.search === '?k=art' && six.name === 'Own*' && six.back === null, JSON.stringify({ piece, six }))
+  ok('a piece opened is its own page in the frame, priced in dollars once its slider is on a way it is sold; the bar has the back button where the store’s name was, “Own” after its arrow (read out as “Back to Own”), and it leads back to all of them, where the name is and no back button', /^\?k=art&p=/.test(piece.search) && piece.dollars && piece.back === 'BUTTON Own / Back to Own' && piece.name === null && six.search === '?k=art' && six.name === 'Own*' && six.back === null, JSON.stringify({ piece, six }))
   // A press inside the frame is a press on the window: it comes to the front
   await page.click('.dock [data-dock-app="terminal"]'); await page.waitForTimeout(500)
   const behind = await front()

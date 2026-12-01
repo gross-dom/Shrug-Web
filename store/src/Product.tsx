@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { asksAddress, discounted, dueCents, finishOf, fitPoints, fmtCents, fmtPoints, has, MOST_AT_ONCE, mostPoints, msrpOver, numberOf, onFile, pieces, POINTS, postageCents, priceCents, promoName, promoRow, sellsMany, soldOut, times, waysOf, wayOf, type Address, type Order, type Product } from '../shared/rules'
 import { linesOf, NO_ADDRESS, partsOf, whole as wholeAddress } from '../shared/address'
+import { crossed, placesOf } from '../shared/slide'
 import { madeToOrder } from '../shared/colors'
 import { AddressFields } from './address'
 import { CARD, type Backend, type Placed, type Shop } from './backend'
@@ -8,9 +9,10 @@ import { Points, PointsMark } from './brand'
 import { DESK } from './desk'
 import { KindIcon, Left, Right, Tick } from './icons'
 import { Pay, whyNot } from './Pay'
-import { aboutOf, faceOf, pagesOf, shotsOf, sidesOf, tileSizes, wholeSizes, type Shot } from './pictures'
+import { aboutOf, faceOf, pagesOf, shotsOf, sidesOf, stopsOf, tileSizes, wholeSizes, type Shot } from './pictures'
 import { PromoField, usePromo } from './promo'
 import { linkTo, NAMES, nameIn, ownTab, ROOM, SOLO, titleOf } from './room'
+import { Slide, type Slid } from './slide'
 import { badgeOf, editionOf, keptOf, offCents, owned, pointsOf, shipsOf, shipsWhen, shortOf } from './words'
 
 // One product to a screen: its pictures, then what it is and what it costs this member. The arrows on the
@@ -27,6 +29,20 @@ import { badgeOf, editionOf, keptOf, offCents, owned, pointsOf, shipsOf, shipsWh
 // and a receipt says neither points spent nor points given. The sum at checkout is "Total" and what is paid,
 // with its one quiet line of what it is made of. Everything below that speaks of points is as it was, behind
 // that one switch: the most that can be used is none (`mostPoints`), so none is.
+//
+// An art piece's page is set out its own way (Dom, 1 Dec, evening: "Use a scrolling bar (acrylic, museum)
+// inside the product checkout page, drag the bar like a volume slider. Moving from left to right changes all
+// three photos… the price goes above the slider when it 'locks' onto a price point. Buy button appears once
+// they've slid to a price. Replace size for description. Remove description. Keep the photo switchers. Only
+// when you hover over it do the arrows appear. VIP | Acrylic | Museum. Starts on the first image and the
+// slider"). Under its name is its size and nothing else. Under that is a slider with a stop for where it
+// starts, VIP, and one for each way the piece is sold (slide.tsx; where each stands is shared/slide.ts). The
+// page opens at VIP, on the artwork itself, with no price and no button. On a way's stop the page is that
+// way's: its price is over the thumb, the button under the slider leads to its checkout, and the pictures
+// beside the slider are that stop's own (pictures.ts, `stopsOf`). Between two stops nothing is priced and
+// nothing can be bought, and the picture crosses from the one stop's to the next's as far as the thumb has
+// travelled. (The switch between the two ways, the line that said what is in the piece, and the rows for what
+// it is made of and its size, which were here until then, are gone.)
 
 export type Go = (to: { view: 'store' } | { view: 'product'; id: string } | { view: 'yours' }) => void
 
@@ -230,9 +246,30 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
   const all = pieces(shop.products)
   const at = all.findIndex((p) => p.id === (ways[0] ?? product).id)
   const way = wayOf(product)
-  const shots = shotsOf(product)
-  /** Its pictures as they are paged through: one to a page, but for two tall photographs, which share one. */
-  const pages = pagesOf(shots)
+  /** An art piece: its page has the slider, and is set out about it. */
+  const art = product.kind === 'Art'
+  // ---- An art piece's slider: its stops, where the thumb is, and which stop's pictures are showing
+  /** Its stops, from the left: VIP, where it starts and nothing is sold, and then each way the piece is sold,
+   * where its price falls on the track (shared/slide.ts). Each has its own pictures (pictures.ts); a piece
+   * with none kept there (one whose pictures are its row's own) shows what its way has. */
+  const places = art ? placesOf(ways.map((one) => priceCents(one))) : []
+  const kept = art ? stopsOf(product) : null
+  const stops: { label: string; at: number; way: Product | null; shots: Shot[] }[] = art
+    ? [{ label: 'VIP', at: 0, way: null, shots: kept?.VIP ?? shotsOf(ways[0] ?? product).slice(0, 1) }, ...ways.map((one, n) => ({ label: finishOf(one) ?? one.name, at: places[n + 1]!, way: one, shots: (finishOf(one) && kept?.[finishOf(one)!]) || shotsOf(one) }))]
+    : []
+  /** The stop a product of the piece is: the first way's address is the piece's own, where its page starts, VIP. */
+  const stopOf = (id: string) => (id === ways[0]?.id ? 0 : Math.max(0, stops.findIndex((stop) => stop.way?.id === id)))
+  /** Where the thumb is. It starts at the left end ("Starts on the first image and the slider"), but for a
+   * page opened at the address of another way of the piece ("…, Museum"), which starts on that way's stop. */
+  const [slid, setSlid] = useState<Slid>(() => ({ stop: stopOf(product.id), at: 0, held: false }))
+  /** The stop the thumb is on; none, while it is between two. */
+  const on = !art || slid.stop === null ? null : Math.min(slid.stop, stops.length - 1)
+  /** The stop it was last on: its pictures are the ones that are paged through. */
+  const [home, setHome] = useState(() => stopOf(product.id))
+  const shots = art ? (stops[Math.min(home, stops.length - 1)]?.shots ?? []) : shotsOf(product)
+  /** Its pictures as they are paged through: one to a page, but for two tall photographs, which share one.
+   * (An art piece's are each on a page of their own.) */
+  const pages = art ? shots.map((shot) => [shot]) : pagesOf(shots)
   // What the member has to spend. It stays as it was once something is bought here, so that the receipt's
   // sums are the ones that were paid; until then it follows what they have now (below)
   const [balance, setBalance] = useState(shop.member.points)
@@ -282,8 +319,8 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
     setBalance(shop.member.points)
     setWanted(mostPoints({ points: shop.member.points }, lot))
   }, [shop.member.points]) // eslint-disable-line react-hooks/exhaustive-deps
-  // Turned to the other way it is sold (the page is kept, and the picture it was showing): its own sums, from
-  // the start, every point it will take to begin with
+  // Turned to the other way it is sold (the page is kept): its own sums, from the start, every point it will
+  // take to begin with
   const shown = useRef(product.id)
   useEffect(() => {
     if (shown.current === product.id) return
@@ -292,7 +329,29 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
     setOption(product.options.length === 1 ? product.options[0]! : '')
     setMode('product')
     setError('')
+    // …and where it was turned from outside the page (the desk's own address, a link along the foot), and not
+    // by the slider, the slider goes to where that way is: its own stop, or for the first way, whose address
+    // is the piece's own, the start
+    const want = stopOf(product.id)
+    if (art && !slid.held && (want === 0 ? on === null || on > 1 : on !== want)) {
+      setSlid({ stop: want, at: 0, held: false })
+      setHome(want)
+      setSeen(0)
+    }
   }, [product.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  /** The slider, moved: the thumb is where it was put. On a stop the pictures are that stop's, from its first,
+   * and the page is turned to the way that stop sells (at VIP, to the first of them, which is the piece's own
+   * address): its price, its button and its checkout are that way's. */
+  const slide = (next: Slid) => {
+    setSlid(next)
+    if (next.stop === null) return
+    if (next.stop !== home) {
+      setHome(next.stop)
+      setSeen(0)
+    }
+    const turned = stops[next.stop]?.way ?? ways[0]
+    if (turned && turned.id !== product.id) go({ view: 'product', id: turned.id })
+  }
   /** Another number of them: every point the lot will take is used, to begin with, as it is for one. */
   const howMany = (n: number) => {
     const next = Math.max(1, Math.min(MOST_AT_ONCE, n))
@@ -403,7 +462,7 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
   // The arrow keys page through this product's pictures; Escape leaves checkout
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement).closest?.('input, textarea, select, iframe') || e.metaKey || e.ctrlKey || e.altKey) return
+      if ((e.target as HTMLElement).closest?.('input, textarea, select, iframe, [role="slider"]') || e.metaKey || e.ctrlKey || e.altKey) return
       if (e.key === 'Escape' && mode === 'checkout') setMode('product')
       else if (pages.length > 1 && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) turn(e.key === 'ArrowRight' ? 1 : -1)
     }
@@ -414,7 +473,7 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
   // The next picture is fetched while this one is looked at, so that turning to it is at once
   useEffect(() => {
     if (pages.length > 1) for (const next of pages[(seen + 1) % pages.length] ?? []) new Image().src = next.full
-  }, [seen, product.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [seen, home, product.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const finish = (placed: Placed) => {
     setDone(placed)
@@ -591,19 +650,15 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
     </div>
   )
 
-  // An art piece: which way it is made, with the other a press away (Dom, 30 Nov: "we default to Acrylic + have
-  // a toggle switcher to Framed"). Each is its own product, at its own price: the page turns to it
-  const finishes = ways.length > 1 && (
-    <div className="ui-ways" role="group" aria-label="How it is made">
-      {ways.map((one) => (
-        <button key={one.id} type="button" aria-pressed={one.id === product.id} disabled={mode === 'checkout'} onClick={() => one.id !== product.id && go({ view: 'product', id: one.id })}>
-          {finishOf(one)}
-        </button>
-      ))}
-    </div>
+  // An art piece: its slider (Dom, 1 Dec, evening), where the switch between the two ways was (Dom, 30 Nov: "we
+  // default to Acrylic + have a toggle switcher to Framed"). Each way is still its own product, at its own
+  // price: on a way's stop the page is turned to it. The price over the thumb is the stop's own way's
+  const slider = art && stops.length > 1 && (
+    <Slide name="How it is made" stops={stops.map((stop) => ({ label: stop.label, at: stop.at, price: stop.way && wayOf(stop.way) === 'buy' && !stop.way.priceHidden ? (priceCents(stop.way) === 0 ? 'Free' : fmtCents(priceCents(stop.way))) : '' }))} slid={{ ...slid, stop: on }} onSlide={slide} />
   )
   /** What it is made of and how large it is, where Shrug has said (Dom, 30 Nov: "so that people know the details"). */
-  const details = (product.material || product.size) && (
+  // (not of an art piece: its size is under its name, and which way it is made is the slider's to say)
+  const details = !art && (product.material || product.size) && (
     <dl className="ui-facts">
       {product.material && (
         <div>
@@ -639,7 +694,7 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
     if (way === 'request') return { text: 'Request', act: order }
     if (way === 'reserve') return { text: 'Reserve', act: order }
     const verb = product.status === 'Pre-order' ? 'Pre-order' : 'Buy'
-    // An art piece's button says what pressing it leads to and no figure: its price is in the line beside it
+    // An art piece's button says what pressing it leads to and no figure: its price is over the slider's thumb
     // (Dom, 30 Nov: "Change Buy For button layout so that it's Own today + on the left 'Price (dot) Available now'")
     if (product.kind === 'Art') return { text: verb === 'Buy' ? 'Own today' : verb, act: checkOut }
     // A chair's is small too, beside what it comes to (Dom, 1 Dec: "Make the checkout button small to match with
@@ -677,21 +732,40 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
     </p>
   )
 
-  // An art piece: what it costs and how it stands, in one quiet line, with the button beside it. (The points a
+  // A chair: what it comes to and how it stands, in one quiet line, with the button beside it. (The points a
   // member would put towards it are checkout's to ask, as the address is.)
-  const art = product.kind === 'Art'
   // (a color made to order says so, as the studio they came from has just said it: "Made to Order · 2–3 weeks")
   const stands = out ? 'Sold out' : bought ? 'You own this' : product.status === 'Pre-order' ? (sent ? `Ships ${sent}` : 'Pre-order') : chair && madeToOrder(product.name) ? 'Made to Order · 2–3 weeks' : 'Available now'
-  // (a chair's line says what it comes to, with the points they are using and the shipping, which the sums over it set out)
-  const own = (art || chair) && (
-    <div className="ui-own">
-      <p className="ui-own__says">
-        {way === 'buy' && !product.priceHidden && <b>{chair ? total : price === 0 ? 'Free' : fmtCents(priceCents(product))}</b>}
-        {way === 'buy' && !product.priceHidden && <i aria-hidden="true"> · </i>}
-        <span>{stands}</span>
-      </p>
-      {press}
+  /** An art piece can be bought where the slider is: on the stop of a way it is sold, once the page is that
+   * way's. At VIP, and between two stops, nothing is priced and there is no button ("Buy button appears once
+   * they've slid to a price"). */
+  const sells = art && on !== null && on > 0 && stops[on]?.way?.id === product.id
+  const own = art ? (
+    // An art piece's row is under its slider: how it stands, and the button beside it. (Its price is over the
+    // thumb, and is not said again here.) The row's room is kept while it is empty, so that the slider does
+    // not move under the hand that is dragging it when the button comes and goes
+    <div className="ui-own ui-own--slid">
+      {sells && (
+        <>
+          <p className="ui-own__says">
+            <span>{stands}</span>
+          </p>
+          {press}
+        </>
+      )}
     </div>
+  ) : (
+    // (a chair's line says what it comes to, with the points they are using and the shipping, which the sums over it set out)
+    chair && (
+      <div className="ui-own">
+        <p className="ui-own__says">
+          {way === 'buy' && !product.priceHidden && <b>{total}</b>}
+          {way === 'buy' && !product.priceHidden && <i aria-hidden="true"> · </i>}
+          <span>{stands}</span>
+        </p>
+        {press}
+      </div>
+    )
   )
   /** For a visitor looking at something a member pays less for: the way to that price. */
   const vip = visiting && way === 'buy' && !!product.msrp && !product.priceHidden && !done && (
@@ -703,62 +777,106 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
     </p>
   )
 
+  /** What is said under a thing's name: the line that says what it is (of a book that is somebody else's, a
+   * paragraph to read: Dom, 1 Dec, "use the short description of the book found on Amazon"; shared/loved.ts).
+   * Under an art piece's it is its size and nothing else, set as the line was (Dom, 1 Dec, evening: "Replace
+   * size for description. Remove description"). Nothing, where it has neither. */
+  const about = art ? product.size ? <p className="t-words ui-size">{product.size}</p> : null : product.description ? <p className={elsewhere ? 'ui-about' : 't-words'}>{product.description}</p> : null
+
   const page = pages[seen] ?? null
   const shot = page?.[0] ?? null
   /** Which of all its pictures one is, counted from one. */
   const nth = (one: Shot) => shots.indexOf(one) + 1
   // (a photograph that says what it shows is described by that: "Solar Orange Workspace chair, from behind")
   const altOf = (one: Shot) => one.alt ?? (shots.length > 1 ? `${product.name}: picture ${nth(one)} of ${shots.length}` : product.name)
-  const media = (
+  /** One picture, as its tile shows it. */
+  const pictured = (one: Shot, alt: string) => (
     <>
-      {page && shot ? (
-        page.length > 1 ? (
-          // Two tall photographs share the page, side by side, and fill it between them
-          <div className="ui-media-pair">
-            {page.map((one) => (
-              <img key={one.full} src={one.full} srcSet={one.set} sizes="(max-width: 739px) 50vw, 30vw" alt={altOf(one)} decoding="async" />
-            ))}
-          </div>
-        ) : (
-          <>
-            {/* A photograph is shown whole, and the same picture, out of focus, fills the tile behind it: a tall
-                one and a wide one sit alike. A picture made to fill its place (a chair in its studio) fills it */}
-            {/* (a studio shot is whole on a tile painted as its own two sides are: the studio runs on to the tile's edges) */}
-            {shot.ground || shot.sides ? <span className="ui-media-ground" style={{ background: shot.ground ?? sidesOf(shot) }} aria-hidden="true" /> : !shot.fills && <img className="ui-media-bg" src={shot.small} alt="" aria-hidden="true" />}
-            {/* (a photograph of one thing, a book Shrug likes in Shrug's own photograph of it, fills the tile about
-                that thing, edge to edge, with the thing whole: Dom, 1 Dec, "Use a full screen photo for the preview") */}
-            <img className={`ui-media-pic${shot.fills ? ' fills' : shot.sides ? ' whole' : shot.subject ? ' about' : ''}`} key={shot.full} src={shot.full} srcSet={shot.set} sizes={wholeSizes(shot)} alt={altOf(shot)} decoding="async" style={aboutOf(shot)} />
-          </>
-        )
-      ) : (
-        <span className="t-3">
-          <KindIcon kind={product.kind} size={phone ? 40 : 64} width={1.1} />
-        </span>
-      )}
-      {pages.length > 1 && (
-        <>
-          {seen > 0 && (
-            <button type="button" className="ui-round prev" aria-label="Previous picture" onClick={() => turn(-1)}>
-              <Left />
-            </button>
-          )}
-          {seen < pages.length - 1 && (
-            <button type="button" className="ui-round next" aria-label="Next picture" onClick={() => turn(1)}>
-              <Right />
-            </button>
-          )}
-          {/* (said as pictures where each has a page of its own, as most have; as pages where two share one) */}
-          <ol className="ui-dots" aria-label={pages.length === shots.length ? `Picture ${seen + 1} of ${shots.length}` : `Page ${seen + 1} of ${pages.length} of its ${shots.length} pictures`}>
-            {pages.map((s, n) => (
-              <li key={s[0]!.full}>
-                <button type="button" className={n === seen ? 'at' : undefined} aria-label={s.length > 1 ? `Pictures ${nth(s[0]!)} and ${nth(s[1]!)}` : `Picture ${nth(s[0]!)}`} aria-current={n === seen ? 'true' : undefined} onClick={() => setSeen(n)} />
-              </li>
-            ))}
-          </ol>
-        </>
-      )}
+      {/* A photograph is shown whole, and the same picture, out of focus, fills the tile behind it: a tall
+          one and a wide one sit alike. A picture made to fill its place (a chair in its studio) fills it */}
+      {/* (a studio shot is whole on a tile painted as its own two sides are: the studio runs on to the tile's edges) */}
+      {one.ground || one.sides ? <span className="ui-media-ground" style={{ background: one.ground ?? sidesOf(one) }} aria-hidden="true" /> : !one.fills && <img className="ui-media-bg" src={one.small} alt="" aria-hidden="true" />}
+      {/* (a photograph of one thing, a book Shrug likes in Shrug's own photograph of it, fills the tile about
+          that thing, edge to edge, with the thing whole: Dom, 1 Dec, "Use a full screen photo for the preview") */}
+      <img className={`ui-media-pic${one.fills ? ' fills' : one.sides ? ' whole' : one.subject ? ' about' : ''}`} key={one.full} src={one.full} srcSet={one.set} sizes={wholeSizes(one)} alt={alt} decoding="async" style={aboutOf(one)} />
     </>
   )
+  /** Where it has no picture: a drawing of the sort of thing it is. */
+  const drawn = (
+    <span className="t-3">
+      <KindIcon kind={product.kind} size={phone ? 40 : 64} width={1.1} />
+    </span>
+  )
+  /** The way from one of its pictures to the next: the arrows at the picture's sides, and the dots at its foot. */
+  const turns = pages.length > 1 && (
+    <>
+      {seen > 0 && (
+        <button type="button" className="ui-round prev" aria-label="Previous picture" onClick={() => turn(-1)}>
+          <Left />
+        </button>
+      )}
+      {seen < pages.length - 1 && (
+        <button type="button" className="ui-round next" aria-label="Next picture" onClick={() => turn(1)}>
+          <Right />
+        </button>
+      )}
+      {/* (said as pictures where each has a page of its own, as most have; as pages where two share one) */}
+      <ol className="ui-dots" aria-label={pages.length === shots.length ? `Picture ${seen + 1} of ${shots.length}` : `Page ${seen + 1} of ${pages.length} of its ${shots.length} pictures`}>
+        {pages.map((s, n) => (
+          <li key={s[0]!.full}>
+            <button type="button" className={n === seen ? 'at' : undefined} aria-label={s.length > 1 ? `Pictures ${nth(s[0]!)} and ${nth(s[1]!)}` : `Picture ${nth(s[0]!)}`} aria-current={n === seen ? 'true' : undefined} onClick={() => setSeen(n)} />
+          </li>
+        ))}
+      </ol>
+    </>
+  )
+  // An art piece's pictures go with its slider ("Moving from left to right changes all three photos"). Each
+  // stop's picture is a layer of the tile, one over another in the stops' order, each covering the tile: the
+  // stop the thumb is on, or has passed, is whole, and the one it is travelling to is as far in as the thumb
+  // has travelled towards it (shared/slide.ts, `crossed`). So between two stops the picture crosses from the
+  // one stop's to the next's with the thumb, and settles when it locks. A stop shows the picture it was left
+  // on while it is the one being paged through, and its first otherwise. (All are there from the start, so
+  // that each has arrived before it is crossed to.) Someone who has asked for less motion is shown no
+  // crossing: the picture is the last stop's until the thumb is on another.
+  const calm = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  const across = art ? crossed(on !== null ? stops[on]!.at : slid.at, stops.map((stop) => stop.at)) : null
+  /** How much of a stop's picture is seen, from none of it (0) to all of it (1). */
+  const litOf = (n: number): number => (!across ? 0 : calm ? (n <= (on ?? home) ? 1 : 0) : n <= across.from ? 1 : n === across.to ? across.t : 0)
+  /** The stop whose picture is the one being looked at: the topmost that is at least half in. */
+  const top = stops.reduce((best, _, n) => (litOf(n) >= 0.5 ? n : best), 0)
+  const media =
+    art && stops.length > 1 ? (
+      <>
+        {stops.map((stop, n) => {
+          const one = stop.shots[n === home ? Math.min(seen, stop.shots.length - 1) : 0]
+          return (
+            <div key={stop.label} className="ui-media-layer" data-stop={stop.label} data-on={n === on || undefined} style={{ opacity: litOf(n) }} aria-hidden={n !== top || undefined}>
+              {one ? pictured(one, one.alt ?? titleOf(product)) : drawn}
+            </div>
+          )
+        })}
+        {/* (the arrows and the dots are a stop's own: they are there while the thumb is on it) */}
+        {on !== null && turns}
+      </>
+    ) : (
+      <>
+        {page && shot ? (
+          page.length > 1 ? (
+            // Two tall photographs share the page, side by side, and fill it between them
+            <div className="ui-media-pair">
+              {page.map((one) => (
+                <img key={one.full} src={one.full} srcSet={one.set} sizes="(max-width: 739px) 50vw, 30vw" alt={altOf(one)} decoding="async" />
+              ))}
+            </div>
+          ) : (
+            pictured(shot, altOf(shot))
+          )
+        ) : (
+          drawn
+        )}
+        {turns}
+      </>
+    )
 
   const receipt = done && (
     <>
@@ -955,7 +1073,8 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
           ) : (
             <>
               <figure
-                className="up-media"
+                className={`up-media${art ? ' art' : ''}`}
+                data-held={slid.held || undefined}
                 onTouchStart={(e) => (swipe.current = e.touches[0]!.clientX)}
                 onTouchEnd={(e) => {
                   const from = swipe.current
@@ -976,20 +1095,16 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
                 )}
                 <h1 className="t-title">{titleOf(product)}</h1>
                 {product.by && <p className="t-words ui-by">by {product.by}</p>}
-                {product.description && <p className={elsewhere ? 'ui-about' : 't-words'}>{product.description}</p>}
+                {about}
               </div>
-              {finishes}
+              {slider}
               {details}
               {!art && preorder}
               {swatches}
               {!art && !elsewhere && way !== 'reserve' && !product.priceHidden && sums(true, true)}
-              {art && (
-                <p className="ui-own__says">
-                  {way === 'buy' && !product.priceHidden && <b>{price === 0 ? 'Free' : fmtCents(priceCents(product))}</b>}
-                  {way === 'buy' && !product.priceHidden && <i aria-hidden="true"> · </i>}
-                  <span>{stands}</span>
-                </p>
-              )}
+              {/* (how an art piece stands, on a stop that sells it: its price is over the slider's thumb. The
+                  line's room is kept while there is nothing to say) */}
+              {art && <p className="ui-own__says ui-own__says--slid">{sells && <span>{stands}</span>}</p>}
               {caption && <p className="t-sm t-3">{caption}</p>}
               {mode === 'product' && said}
             </>
@@ -1000,7 +1115,8 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
             after
           ) : (
             <>
-              {press}
+              {/* (an art piece's button is there once the slider is on a way it is sold: its room is kept meanwhile) */}
+              {art && !sells ? <span className="up-dock__room" /> : press}
               <div className="up-pager">
                 {all.length > 1 ? (
                   <span className="up-step">
@@ -1040,7 +1156,9 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
   return (
     <>
       <main className="ui-main">
-        <figure className="ui-media">{media}</figure>
+        <figure className={`ui-media${art ? ' art' : ''}`} data-held={slid.held || undefined}>
+          {media}
+        </figure>
         {done ? (
           <section className="ui-col" aria-label="Receipt" key="receipt">
             {receipt}
@@ -1070,11 +1188,9 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
             <div className="ui-name">
               <h1 className="t-title">{titleOf(product)}</h1>
               {product.by && <p className="t-words ui-by">by {product.by}</p>}
-              {/* (of a book that is somebody else's: what it is, in a paragraph to read. Dom, 1 Dec: "use the short
-                  description of the book found on Amazon". shared/loved.ts; nothing, where it has none) */}
-              {product.description && <p className={elsewhere ? 'ui-about' : 't-words'}>{product.description}</p>}
+              {about}
             </div>
-            {finishes}
+            {slider}
             {details}
             {!art && preorder}
             {swatches}

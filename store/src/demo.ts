@@ -87,15 +87,23 @@ const LOVED: Product[] = [
 
 /** The pieces, by the names Shrug gives them (Dom, 26 Nov; the sixth, 1 Dec: "Call it An Extraordinary Life"). One with no name here would go by its number. */
 const PIECES = ['America Must Win', 'Becoming Steve Jobs', 'Outatime', 'Return of the Jedi', 'Tesla Flying', 'An Extraordinary Life']
-/** One of the six art pieces, the two ways it is sold, each a product (Dom, 30 Nov): on acrylic, $150, and
- * framed, $220. Neither is numbered or counted down ("Remove 50 of 50 left from ArtStore completely"), and
- * nothing is charged to send one ("Remove shipping from Art pieces"): it is still posted, so an address is
- * asked for. What each is made of is the way it is sold, and each is 11 by 17 inches (Dom, 1 Dec). */
+/** What a piece costs each way it is sold, in dollars: the one place the two prices are kept. On acrylic it is
+ * $150. Museum, the framed one, is NOT SETTLED: Dom's scale for the slider on a piece's page runs from $0 to
+ * $500 and puts Museum at its end (1 Dec, evening), and the catalogue has had the framed one at $220 since 30
+ * Nov. It is left at $220 until Shrug says. The slider puts Museum at the end of its track whatever it costs
+ * (src/Product.tsx), so this figure is all that changes when it is settled. */
+const ART_DOLLARS = { Acrylic: 150, Museum: 220 } as const
+/** One of the six art pieces, the two ways it is sold, each a product (Dom, 30 Nov): on acrylic, and framed,
+ * which is called Museum (Dom, 1 Dec, evening; it is still `art-N-framed`). Neither is numbered or counted down
+ * ("Remove 50 of 50 left from ArtStore completely"), and nothing is charged to send one ("Remove shipping from
+ * Art pieces"): it is still posted, so an address is asked for. What each is made of is the way it is sold,
+ * and each is 11 by 17 inches (Dom, 1 Dec). */
 const art = (n: number): Product[] => {
   const name = PIECES[n - 1] ?? `Art No. ${n}`
-  // (its line says what is in it, and its size is every piece's: Dom, 1 Dec, shared/art.ts. The framed one is "Framed Wood")
-  const one = (id: string, finish: string, dollars: number) => item(id, `${name}, ${finish}`, { kind: 'Art', points: dollars * 10, needsAddress: true, description: ART_LINES[name.toLowerCase()] ?? '', material: finish, size: ART_SIZE })
-  return [one(`art-${n}`, 'Acrylic', 150), one(`art-${n}-framed`, 'Framed Wood', 220)]
+  // (its line says what is in it, and its size is every piece's: Dom, 1 Dec, shared/art.ts. Its line is not on
+  // its page in Own any more, "Replace size for description": the phone's own page and 2002's still say it)
+  const one = (id: string, finish: keyof typeof ART_DOLLARS) => item(id, `${name}, ${finish}`, { kind: 'Art', points: ART_DOLLARS[finish] * 10, needsAddress: true, description: ART_LINES[name.toLowerCase()] ?? '', material: finish, size: ART_SIZE })
+  return [one(`art-${n}`, 'Acrylic'), one(`art-${n}-framed`, 'Museum')]
 }
 
 /** Everything that is sold, as Shrug has it: four books (Books), six art pieces, each two ways (ArtStore), and the chair in
@@ -179,7 +187,13 @@ const write = (key: string, value: unknown) => {
 }
 
 const card = () => read<CardState>(CARD, { pick: 'founder', session: null })
-const kept = (): StoreState => ({ orders: [], left: {}, shipTos: {}, scene: 'normal', ...read<Partial<StoreState>>(STORE, {}) })
+/** An order of a framed piece kept in this browser from before it was called Museum (1 Dec, evening) goes by
+ * its name now: "Outatime, Framed Wood" is "Outatime, Museum", in My VIP as on its page. */
+const named = <O extends { productId: string; productName: string }>(order: O): O => (/^art-\d+-framed$/.test(order.productId) ? { ...order, productName: order.productName.replace(/,\s*Framed(?:\s+Wood)?\s*$/i, ', Museum') } : order)
+const kept = (): StoreState => {
+  const state = { orders: [], left: {}, shipTos: {}, scene: 'normal', ...read<Partial<StoreState>>(STORE, {}) }
+  return { ...state, orders: state.orders.map(named) }
+}
 /** Which account is asking: an order and an address are that account's, and nobody else's who has used this browser. */
 const accountOf = (state: CardState) => (state.session?.email ?? state.pick).toLowerCase()
 const lag = (ms: number) => new Promise((done) => setTimeout(done, ms))

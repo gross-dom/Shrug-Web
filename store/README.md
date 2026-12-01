@@ -423,9 +423,13 @@ The base is **Shrug**. The store reads it afresh on every visit, so a change the
     the label. (Of an art piece the store says none of this but Sold out: nothing of how many there
     are or are left.)
   - An art piece sold two ways is two rows, one for each way, named for the piece with the way after
-    it: "America Must Win, Acrylic" and "America Must Win, Framed" (a piece with no way after its
-    name is the one on acrylic). The store shows the piece once and turns its page from one to the
-    other; each row has its own price, and an order is of the row that was bought.
+    it: "America Must Win, Acrylic" and "America Must Win, Museum" (a piece with no way after its
+    name is the one on acrylic; Museum is the framed one, and a row still named "…, Framed Wood" or
+    "…, Framed" is read as Museum). The store shows the piece once. Its page has a slider with a
+    stop for each row, standing where the row's price falls on a scale of $0 to $500, and the last
+    at the end whatever it costs (`shared/slide.ts`); each row has its own price, and an order is of
+    the row that was bought. The photographs each stop shows are named on the piece's line in
+    `src/pictures.ts` (`PIECES`).
   - `Options` is a list to choose one from, separated by commas.
   - `Description` is the one line under its name.
   - `Picture` is shown in the store, and can hold several: the first is the one in the display. (The

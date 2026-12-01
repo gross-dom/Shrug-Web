@@ -19,6 +19,10 @@ import { Wallet } from './Wallet'
 // art piece: Dom, 30 Nov); and, floating at the foot and always in reach, its price and the one button. An art
 // piece is sold two ways, each a product: under its name is which, on acrylic to begin with, and the other a
 // press away (Dom, 30 Nov: "we default to Acrylic + have a toggle switcher to Framed").
+// (The framed one is called Museum: Dom, 1 Dec, evening. On the desk a piece's page has a slider, VIP | Acrylic |
+// Museum, where its switch was; this page keeps its switch, and says Museum where it said Framed Wood. Each way
+// has its own photographs, after the artwork, which leads either way: the piece on acrylic is not shown as the
+// framed one, nor a frame as the piece on acrylic. store/src/pictures.ts.)
 // The button brings checkout up over this page (Buying.tsx): nobody leaves the page to buy.
 //
 // It is the thing and what is said of it, and nothing else (Dom, 30 Nov: "make this page really simple (just
@@ -147,8 +151,8 @@ function Gallery({ product, name, shots, drawn, onWhole }: { product: Product; /
 export function ProductPage({ id, back }: { id: string; back: string }) {
   const got = useShop()
   const opened = got?.shop.products.find((p) => p.id === id) ?? null
-  // The ways it is sold (an art piece: on acrylic, and framed). The page opens on the one it was opened as, and
-  // is turned to the other where it stands: the photograph being looked at stays as it is
+  // The ways it is sold (an art piece: on acrylic, and framed, which is Museum). The page opens on the one it was
+  // opened as, and is turned to the other where it stands: its photographs are then that way's own, from the first
   const ways = opened && got ? waysOf(got.shop.products, opened) : []
   const [chosen, setChosen] = useState<string | null>(null)
   const product = ways.find((way) => way.id === chosen) ?? opened
@@ -273,7 +277,8 @@ export function ProductPage({ id, back }: { id: string; back: string }) {
           ))}
         </div>
       )}
-      <Gallery product={product} name={name} shots={shots} drawn={drawnOn(shop.products, opened ?? product)} onWhole={setWhole} />
+      {/* (made afresh for each way an art piece is sold: each has its own photographs, and begins at its first) */}
+      <Gallery key={product.id} product={product} name={name} shots={shots} drawn={drawnOn(shop.products, opened ?? product)} onWhole={setWhole} />
       <div className="pd-info">
         {product.description && <p className="pd-words">{product.description}</p>}
         {kept && <p className="pd-words">{kept}</p>}

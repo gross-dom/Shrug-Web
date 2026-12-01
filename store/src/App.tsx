@@ -141,25 +141,32 @@ function Display({ shop, phone, open }: { shop: Shop; phone: boolean; open: (id:
   // renders out there"). Nothing of a piece is cut off, and nothing is left round it. A piece with no artwork
   // yet has an upright tile, as everything had
   const art = SHELF === 'art'
+  // …and nothing is written under them (Dom, 1 Dec, evening: "Remove names from front page of Art store"): Own's
+  // front is the six artworks, and the room their names took is the pictures'. Each is still named to a screen
+  // reader, with how it stands where a badge on it says so. A phone's shelf keeps the names, and so does the
+  // whole store's page, where a piece is among books and chairs
+  const bare = art && !phone
   const list = (
-    <ol className={`ui-shop${art ? ' art' : ''}`}>
+    <ol className={`ui-shop${art ? ' art' : ''}${bare ? ' bare' : ''}`}>
       {products.map((product) => {
         const badge = shelfBadge(shop.products, product, shop.orders)
         const shape = art ? (faceOf(product)?.aspect ?? 0.8) : null
         return (
           <li key={product.id} className={product.kind === 'Art' ? 'is-art' : undefined} style={shape ? { ['--a' as string]: shape.toFixed(3) } : undefined}>
             {/* (the link carries where it lands in a tab of its own, which in a window of the desk is the desk: room.ts) */}
-            <a className="ui-prod" href={linkTo({ view: 'product', id: product.id })} onClick={(e) => ownTab(e) || (e.preventDefault(), open(product.id))}>
+            <a className="ui-prod" href={linkTo({ view: 'product', id: product.id })} aria-label={bare ? [titleOf(product), badge?.text].filter(Boolean).join(', ') : undefined} onClick={(e) => ownTab(e) || (e.preventDefault(), open(product.id))}>
               <span className="ui-prod-pic">
                 <Picture product={product} size={phone ? 26 : 44} tile />
                 {badge && <span className={`ui-badge${badge.tone ? ` ${badge.tone}` : ''}`}>{badge.text}</span>}
               </span>
               {/* (its name, and no price: a price is on a thing's own page, once it is opened. Dom, 27 Nov) */}
-              <span className="ui-prod-cap">
-                <span>
-                  <b>{titleOf(product)}</b>
+              {!bare && (
+                <span className="ui-prod-cap">
+                  <span>
+                    <b>{titleOf(product)}</b>
+                  </span>
                 </span>
-              </span>
+              )}
             </a>
           </li>
         )
@@ -363,7 +370,7 @@ export function App() {
       place.section === 'yours' ? (
         <YoursView shop={all!} phone={phone} backend={backend} onChange={load} onSignOut={signout} />
       ) : product ? (
-        // (made afresh for each thing, but not for the other way an art piece is sold: its page is turned to that, and stays on the picture it was showing)
+        // (made afresh for each thing, but not for the other way an art piece is sold: its page is turned to that by its slider, and keeps where the slider is)
         <ProductView key={`${waysOf(shop.products, product)[0]?.id ?? product.id}:${outs}`} shop={shop} visiting={visiting} product={product} phone={phone} backend={backend} go={go} onPlaced={placed} />
       ) : (
         <Display shop={shop} phone={phone} open={(id) => go({ view: 'product', id })} />
