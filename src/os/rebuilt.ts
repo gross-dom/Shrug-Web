@@ -14,6 +14,10 @@
 
 const KEPT = 'shrug:rebuilt'
 
+/** What the page says of itself just before it is loaded again for a new build: a window that wants to be
+ * found as it was listens for it and notes what it needs (in the tab's own storage, which a reload keeps). */
+export const REBUILT = 'shrug:rebuilding'
+
 /** The first script this page was opened with: its name changes with every build. */
 const opened = () => document.querySelector('script[type="module"][src]')?.getAttribute('src') ?? null
 
@@ -43,8 +47,9 @@ if (typeof window !== 'undefined')
         // (nowhere to note that it was tried: it is not tried, and the window says what it lacks)
         return
       }
+      // (a window that was in the middle of something says so first, so that the page that comes back can carry
+      // on with it: Workspace, whose studio was just asked for, is the one that does. See REBUILT below)
+      window.dispatchEvent(new Event(REBUILT))
       window.location.reload()
     })
   })
-
-export {}

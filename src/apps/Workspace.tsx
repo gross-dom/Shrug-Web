@@ -9,6 +9,7 @@ import { account, askLogIn } from '../os/account'
 import { isOn } from '../os/address'
 import { prefersReducedMotion } from '../os/dom'
 import { launchApp } from '../os/launch'
+import { REBUILT } from '../os/rebuilt'
 import { loadShop, useShelf, wantShop } from '../os/shop'
 import { useStore } from '../os/store'
 import { addToBar, onBar, pick, picked } from '../os/workspace'
@@ -50,6 +51,19 @@ export function WorkspaceApp() {
   return useThen() ? <EraShop room="chairs" /> : <WorkspaceToday />
 }
 
+/** Where it is noted that the studio was open when the page loaded itself again for a new build. */
+const RESUME = 'shrug:workspace-resume'
+/** Whether that was noted in the last minute: asked once, and then forgotten. */
+function resumed(): boolean {
+  try {
+    const at = Number(window.sessionStorage.getItem(RESUME) ?? 0)
+    window.sessionStorage.removeItem(RESUME)
+    return at > 0 && Date.now() - at < 60_000
+  } catch {
+    return false
+  }
+}
+
 function WorkspaceToday() {
   const open = useStore(wm, (s) => s.wins.workspace.open)
   const shown = useStore(wm, (s) => s.wins.workspace.open && !s.wins.workspace.minimized)
@@ -64,8 +78,25 @@ function WorkspaceToday() {
   // picked is still kept: it is the one the Dock's icon wears.)
   const [view, setView] = useState<View>('first')
   useEffect(() => {
-    if (open) setView('first')
+    if (open) setView(resumed() && kept ? 'studio' : 'first')
   }, [open])
+  // The one time it does not: the site was put up again while this page was open, a color was picked, and
+  // the page had to load itself again to have the chair in 3D (os/rebuilt.ts). The page that comes back is
+  // in that color's studio, which is where they were going, and not back at the colors with their click
+  // gone (Dom, 2 Dec: "There was a bug/reboot when I clicked on Illusion Blue the first time I opened the app")
+  const viewNow = useRef(view)
+  viewNow.current = view
+  useEffect(() => {
+    const note = () => {
+      try {
+        if (viewNow.current === 'studio') window.sessionStorage.setItem(RESUME, String(Date.now()))
+      } catch {
+        // (nowhere to note it: it opens on the colors, as it always does)
+      }
+    }
+    window.addEventListener(REBUILT, note)
+    return () => window.removeEventListener(REBUILT, note)
+  }, [])
   const [flood, setFlood] = useState<string | null>(null)
   const [hover, setHover] = useState<string | null>(null)
   /** The sixteen more colors, let down as a grid to pick from. */

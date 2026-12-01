@@ -23,10 +23,29 @@ import { EraNotYet } from './EraNotYet'
 // (it is the colorways a visit moves on through). They stand where the design's twenty photographs by the
 // team were to go, which were never supplied.
 //
-// First of the sections is Company Wallpapers (Dom, 1 Dec; src/data/company-wallpapers.ts): Ramp, OpenAI,
-// Anthropic, Anduril and Founders Fund, one wallpaper each. They are anyone's to put on the desk, as the rest
-// are, and someone who logs in with an address at one of those companies finds theirs on the desk already
+// Last of all is Company Wallpapers (Dom, 1 Dec; src/data/company-wallpapers.ts): Ramp, OpenAI, Anthropic,
+// Anduril and Founders Fund, one wallpaper each. They are anyone's to put on the desk, as the rest are, and
+// someone who logs in with an address at one of those companies finds theirs on the desk already
 // (src/os/wallpaper.ts), and marked here as the one that is on it.
+//
+// The order down the window is Dom's (2 Dec: "Put company wallpapers last in the order. Start with Founders &
+// Quotes, tech history, shrug vault, colorways, company wallpapers"): `ORDER`, below.
+
+/** What the window sets out, in order: a section of pictures by its id, and the colorways among them. A
+ * section this does not name (a new one) stands before the colorways. */
+const ORDER = ['founders-and-quotes', 'tech-history', 'shrug-vault', 'colorways', 'company-wallpapers']
+const COLORWAYS = 'colorways'
+const SET_OUT: (number | typeof COLORWAYS)[] = (() => {
+  const named: (number | typeof COLORWAYS)[] = []
+  for (const id of ORDER) {
+    const at = WALLPAPER_SECTIONS.findIndex((section) => section.id === id)
+    if (id === COLORWAYS) named.push(COLORWAYS)
+    else if (at >= 0) named.push(at)
+  }
+  const rest = WALLPAPER_SECTIONS.map((_, n) => n).filter((n) => !named.includes(n))
+  const colours = named.indexOf(COLORWAYS)
+  return [...named.slice(0, colours), ...rest, ...named.slice(colours)]
+})()
 
 /** What a wallpaper is, for someone who is told it and not shown it. */
 const describe = (w: Wallpaper) => `${w.name} wallpaper, ${w.width} by ${w.height} pixels`
@@ -214,60 +233,68 @@ function WallpapersToday() {
           <h2 className="vip__title">Wallpapers</h2>
           <p className="vip__sub">Each visit opens on the next one. Open one to keep it on the desktop.</p>
         </div>
-        <h3 className="walls__head">
-          Colorways <small>{WALLPAPERS.length}</small>
-        </h3>
-        <div className="walls__grid">
-          {WALLPAPERS.map((w, index) => (
-            <button key={w.id} type="button" className="vip-tile vip-tile--open walls-tile" data-tile={index} data-on={index === at || undefined} onClick={() => setLook(index)}>
-              <img className="vip-tile__media" src={w.small} alt="" loading="lazy" draggable={false} />
-              <span className="vip-tile__cap">
-                <b>
-                  {w.name}
-                  <span className="sr-only">, wallpaper{index === at ? ', on the desktop now' : ''}. Open it.</span>
-                </b>
-              </span>
-              {index === at && (
-                <span className="walls-tile__on" aria-hidden>
-                  <Check size={12} strokeWidth={3.2} />
-                  On the Desktop
-                </span>
-              )}
-            </button>
-          ))}
-        </div>
-        {WALLPAPER_SECTIONS.map((section, n) => (
-          <Fragment key={section.id}>
-            <h3 className="walls__head">
-              {section.title} <small>{section.pictures.length}</small>
-            </h3>
-            <div className="walls__grid walls__grid--photos" data-section={section.id}>
-              {section.pictures.map((picture, index) => {
-                const mine = picked === keyOf(section, picture)
-                return (
-                  <button key={picture.id} type="button" className="vip-tile vip-tile--open walls-photo" data-photo={keyOf(section, picture)} data-on={mine || undefined} onClick={() => setShot({ section: n, index })}>
-                    <img className="vip-tile__media" src={picture.small} alt="" loading="lazy" draggable={false} />
-                    <span className="vip-tile__cap">
-                      <b>
-                        {picture.title}
-                        <span className="sr-only">
-                          , from {section.title}
-                          {mine ? ', on the desktop now' : ''}. Open it.
-                        </span>
-                      </b>
-                    </span>
-                    {mine && (
-                      <span className="walls-tile__on" aria-hidden>
-                        <Check size={12} strokeWidth={3.2} />
-                        On the Desktop
+        {SET_OUT.map((n) => {
+          if (n === COLORWAYS)
+            return (
+              <Fragment key={COLORWAYS}>
+                <h3 className="walls__head">
+                  Colorways <small>{WALLPAPERS.length}</small>
+                </h3>
+                <div className="walls__grid">
+                  {WALLPAPERS.map((w, index) => (
+                    <button key={w.id} type="button" className="vip-tile vip-tile--open walls-tile" data-tile={index} data-on={index === at || undefined} onClick={() => setLook(index)}>
+                      <img className="vip-tile__media" src={w.small} alt="" loading="lazy" draggable={false} />
+                      <span className="vip-tile__cap">
+                        <b>
+                          {w.name}
+                          <span className="sr-only">, wallpaper{index === at ? ', on the desktop now' : ''}. Open it.</span>
+                        </b>
                       </span>
-                    )}
-                  </button>
-                )
-              })}
-            </div>
-          </Fragment>
-        ))}
+                      {index === at && (
+                        <span className="walls-tile__on" aria-hidden>
+                          <Check size={12} strokeWidth={3.2} />
+                          On the Desktop
+                        </span>
+                      )}
+                    </button>
+                  ))}
+                </div>
+              </Fragment>
+            )
+          const section = WALLPAPER_SECTIONS[n]!
+          return (
+            <Fragment key={section.id}>
+              <h3 className="walls__head">
+                {section.title} <small>{section.pictures.length}</small>
+              </h3>
+              <div className="walls__grid walls__grid--photos" data-section={section.id}>
+                {section.pictures.map((picture, index) => {
+                  const mine = picked === keyOf(section, picture)
+                  return (
+                    <button key={picture.id} type="button" className="vip-tile vip-tile--open walls-photo" data-photo={keyOf(section, picture)} data-on={mine || undefined} onClick={() => setShot({ section: n, index })}>
+                      <img className="vip-tile__media" src={picture.small} alt="" loading="lazy" draggable={false} />
+                      <span className="vip-tile__cap">
+                        <b>
+                          {picture.title}
+                          <span className="sr-only">
+                            , from {section.title}
+                            {mine ? ', on the desktop now' : ''}. Open it.
+                          </span>
+                        </b>
+                      </span>
+                      {mine && (
+                        <span className="walls-tile__on" aria-hidden>
+                          <Check size={12} strokeWidth={3.2} />
+                          On the Desktop
+                        </span>
+                      )}
+                    </button>
+                  )
+                })}
+              </div>
+            </Fragment>
+          )
+        })}
       </div>
       {look !== null && <Look index={look} onLook={setLook} />}
       {shot !== null && <Shot section={WALLPAPER_SECTIONS[shot.section]!} index={shot.index} onLook={(index) => setShot(index === null ? null : { section: shot.section, index })} />}

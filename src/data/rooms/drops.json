@@ -2656,6 +2656,33 @@
    "by": -1,
    "shots": [
     {
+     "src": "/rooms/drops/mat-001.webp",
+     "w": 680,
+     "h": 334,
+     "alt": "The Deep Tech Mat at every seat of a conference table"
+    },
+    {
+     "src": "/rooms/drops/mat-002.webp",
+     "w": 680,
+     "h": 334,
+     "alt": "The mat under a keyboard on a glass desk"
+    }
+   ],
+   "from": "shrug.vc/drops, the Deep Tech Mat",
+   "part": "Deep Tech Mat"
+  },
+  {
+   "by": -1,
+   "text": [
+    {
+     "t": "Unauthorized Uses"
+    }
+   ]
+  },
+  {
+   "by": -1,
+   "shots": [
+    {
      "src": "/rooms/drops/mat-003.webp",
      "w": 544,
      "h": 1108,
@@ -2679,8 +2706,7 @@
      "h": 334,
      "alt": "The mat among seedlings in a greenhouse at Living Carbon"
     }
-   ],
-   "part": "Deep Tech Mat"
+   ]
   },
   {
    "by": -1,
@@ -2708,6 +2734,180 @@
      "w": 544,
      "h": 842,
      "alt": "The mat on the running board of a fire engine"
+    }
+   ]
+  },
+  {
+   "by": -1,
+   "shots": [
+    {
+     "src": "/rooms/drops/mat-005.webp",
+     "w": 544,
+     "h": 544,
+     "alt": "The mat on an electronics bench, a soldering job laid out on it"
+    },
+    {
+     "src": "/rooms/drops/mat-007.webp",
+     "w": 544,
+     "h": 544,
+     "alt": "The mat under a keyboard and mouse beside a rack of test equipment"
+    },
+    {
+     "src": "/rooms/drops/mat-015.webp",
+     "w": 544,
+     "h": 842,
+     "alt": "The mat under a laptop on a workbench, tools hung beside it"
+    },
+    {
+     "src": "/rooms/drops/mat-018.webp",
+     "w": 544,
+     "h": 842,
+     "alt": "The mat under a laptop on a workshop table"
+    }
+   ]
+  },
+  {
+   "by": -1,
+   "shots": [
+    {
+     "src": "/rooms/drops/mat-008.webp",
+     "w": 544,
+     "h": 544,
+     "alt": "A toddler lying on the mat on the floor"
+    },
+    {
+     "src": "/rooms/drops/mat-024.webp",
+     "w": 544,
+     "h": 544,
+     "alt": "A dog eating from a bowl that stands on the mat"
+    },
+    {
+     "src": "/rooms/drops/mat-026.webp",
+     "w": 544,
+     "h": 544,
+     "alt": "A dog sitting up on the mat"
+    },
+    {
+     "src": "/rooms/drops/mat-010.webp",
+     "w": 544,
+     "h": 842,
+     "alt": "A mannequin’s head in a pink wig, with the mat worn across it like a sleep mask"
+    }
+   ]
+  },
+  {
+   "by": -1,
+   "shots": [
+    {
+     "src": "/rooms/drops/mat-011.webp",
+     "w": 544,
+     "h": 842,
+     "alt": "The mat as a place mat under plates of sushi"
+    },
+    {
+     "src": "/rooms/drops/mat-021.webp",
+     "w": 680,
+     "h": 334,
+     "alt": "The mat as a place setting at a dinner table"
+    },
+    {
+     "src": "/rooms/drops/mat-012.webp",
+     "w": 544,
+     "h": 842,
+     "alt": "A vial held over the mat"
+    },
+    {
+     "src": "/rooms/drops/mat-023.webp",
+     "w": 544,
+     "h": 544,
+     "alt": "The mat laid over a toilet’s lid, a laptop on it"
+    }
+   ]
+  },
+  {
+   "by": -1,
+   "shots": [
+    {
+     "src": "/rooms/drops/mat-009.webp",
+     "w": 544,
+     "h": 842,
+     "alt": "The mat on a desk, under a screen that shows the mat’s own page"
+    },
+    {
+     "src": "/rooms/drops/mat-016.webp",
+     "w": 544,
+     "h": 842,
+     "alt": "The mat on a small desk under a monitor"
+    },
+    {
+     "src": "/rooms/drops/mat-022.webp",
+     "w": 680,
+     "h": 334,
+     "alt": "The mat under a laptop on a desk, a notebook beside it"
+    },
+    {
+     "src": "/rooms/drops/mat-027.webp",
+     "w": 680,
+     "h": 334,
+     "alt": "The mat under a keyboard and a mouse"
+    }
+   ]
+  },
+  {
+   "by": -1,
+   "shots": [
+    {
+     "src": "/rooms/drops/mat-028.webp",
+     "w": 680,
+     "h": 334,
+     "alt": "The mat on a desk with two screens, a microphone and a teapot"
+    },
+    {
+     "src": "/rooms/drops/mat-031.webp",
+     "w": 544,
+     "h": 842,
+     "alt": "The mat on a desk at a window over a city"
+    },
+    {
+     "src": "/rooms/drops/mat-034.webp",
+     "w": 544,
+     "h": 842,
+     "alt": "The mat on a desk under two screens, a painting on the wall above"
+    },
+    {
+     "src": "/rooms/drops/mat-030.webp",
+     "w": 680,
+     "h": 334,
+     "alt": "A closed laptop on the mat"
+    }
+   ]
+  },
+  {
+   "by": -1,
+   "shots": [
+    {
+     "src": "/rooms/drops/mat-032.webp",
+     "w": 544,
+     "h": 842,
+     "alt": "The mat at every seat of a meeting-room table"
+    },
+    {
+     "src": "/rooms/drops/mat-033.webp",
+     "w": 544,
+     "h": 842,
+     "alt": "The mat under a closed laptop on a long table"
+    },
+    {
+     "src": "/rooms/drops/mat-025.webp",
+     "w": 544,
+     "h": 544,
+     "alt": "The mat laid across a sofa"
+    },
+    {
+     "src": "/rooms/drops/mat-029.webp",
+     "w": 680,
+     "h": 334,
+     "alt": "The mat as a laptop stand over a urinal, a video call on the screen"
     }
    ]
   }

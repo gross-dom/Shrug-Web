@@ -2,12 +2,15 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEve
 import { Check, Heart, MessageCircle, Play, Repeat2, Search, Share, X } from 'lucide-react'
 import { CALENDAR, COMPANIES, FAMED, VOICES, type Leaf } from '../data/halloffame'
 import type { Media, Post, Poster, Quoted, Run } from '../data/modretro'
+import { COMPANIES as PORTFOLIO } from '../data/portfolio'
 import { Window } from '../kit/window'
 import { isOn } from '../os/address'
+import { LogoDisc } from '../os/icons'
 import { useThen } from '../os/era'
 import { createStore, useStore } from '../os/store'
 import { wm } from '../os/wm'
 import { EraNotYet } from './EraNotYet'
+import { CompanyLogo } from './portfolio-ui'
 import '../styles/desk/hall.css'
 
 // Hall of Fame (Dom, 30 Nov: "Create a new app called 'Hall of Fame', with the Twitter (X) logo. This is an
@@ -92,6 +95,10 @@ const ROSETTE = (() => {
 })()
 
 /** X's own mark, on the way to a post there. */
+/** A company of the portfolio, by the name a post is filed under: for its logo beside its name (Dom, 2 Dec:
+ * "Add logos here to match with 'who's talking'"). */
+const BACKED = new Map(PORTFOLIO.map((company) => [company.name.toLowerCase(), company]))
+
 function Mark() {
   return (
     <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden>
@@ -522,8 +529,9 @@ function HallToday() {
         </div>
         <aside className="mr-side" aria-label="About these posts">
           <section className="mr-box mr-about">
+            {/* (Shrug's own mark, as it is its face in Messages: the feed is Shrug's, where X's mark stood. Dom, 2 Dec) */}
             <span className="mr-about__mark" aria-hidden>
-              <Mark />
+              <LogoDisc size="100%" />
             </span>
             <h2>Hall of Fame</h2>
             <p>
@@ -541,9 +549,12 @@ function HallToday() {
               {COMPANIES.slice(0, 8).map((company) => (
                 <li key={company.name}>
                   <button type="button" aria-pressed={tab === 'foryou' && about === company.name} onClick={() => (setTab('foryou'), pick(company.name))}>
-                    <b>{company.name}</b>
+                    {BACKED.has(company.name.toLowerCase()) && <CompanyLogo company={BACKED.get(company.name.toLowerCase())!} size={40} />}
                     <span>
-                      {company.posts} {company.posts === 1 ? 'post' : 'posts'}
+                      <b>{company.name}</b>
+                      <span>
+                        {company.posts} {company.posts === 1 ? 'post' : 'posts'}
+                      </span>
                     </span>
                   </button>
                 </li>

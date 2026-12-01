@@ -47,6 +47,9 @@ function ModRetroToday() {
   const cover = book ? faceOf(book) : undefined
   /** The book's page is showing, in the window's body; otherwise the shelf is. */
   const [reading, setReading] = useState(false)
+  /** The book's page has come to its checkout: the bar has nothing that leads away from it then (Dom, 2 Dec:
+   * "remove this button when I'm inside the checkout page for the Chromatic book"). */
+  const [paying, setPaying] = useState(false)
   // (the store's pages are fetched when the book is first opened, and kept: going back to the shelf does not lose their place)
   const [made, setMade] = useState(false)
   const frame = useRef<FrameHandle>(null)
@@ -64,14 +67,16 @@ function ModRetroToday() {
   const bar = (
     <div className="storebar">
       <button type="button" className="storebar__name md-name" aria-label="ModRetro: everything in it" aria-current={reading ? undefined : 'page'} onClick={() => setReading(false)}>
-        <img src="/logos/large/modretro.webp" alt="" draggable={false} />
+        {/* (its name alone: the logo that stood before it is the app's own icon, said once on the desk. Dom, 2 Dec: "Remove the icon here") */}
         ModRetro
       </button>
       <span className="storebar__says" />
       <span className="md-end">
-        <button type="button" className="md-hall" onClick={() => (openHall('ModRetro'), launchApp('halloffame'))}>
-          Visit in the Hall of Fame
-        </button>
+        {!(reading && paying) && (
+          <button type="button" className="md-hall" onClick={() => (openHall('ModRetro'), launchApp('halloffame'))}>
+            Visit in the Hall of Fame
+          </button>
+        )}
         <Balance />
       </span>
     </div>
@@ -121,7 +126,7 @@ function ModRetroToday() {
       </div>
       {made && book && (
         <div className="md-page" hidden={!reading}>
-          <StoreFrame ref={frame} room="books" title={`${book.name}, the book`} host={{ name: 'ModRetro', app: 'modretro' }} first={`/vip/store/?k=books&p=${encodeURIComponent(book.id)}&solo=ModRetro`} onAt={(place) => !place.product && setReading(false)} />
+          <StoreFrame ref={frame} room="books" title={`${book.name}, the book`} host={{ name: 'ModRetro', app: 'modretro' }} first={`/vip/store/?k=books&p=${encodeURIComponent(book.id)}&solo=ModRetro`} onAt={(place) => !place.product && setReading(false)} onCheckout={setPaying} />
         </div>
       )}
     </Window>

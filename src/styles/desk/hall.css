@@ -803,8 +803,8 @@ a.mr-day:hover {
 }
 
 .mr-about__mark svg {
-  width: 26px;
-  height: 26px;
+  width: 100%;
+  height: 100%;
 }
 
 /* The companies, as X sets a row of topics over a feed: pills in a line that is drawn along, under the tabs
@@ -866,10 +866,11 @@ a.mr-day:hover {
   list-style: none;
 }
 
+/* (a company's logo before its name, as a face is before a name under "Who's talking": Dom, 2 Dec) */
 .mr-trends button {
   display: flex;
-  flex-direction: column;
-  gap: 1px;
+  align-items: center;
+  gap: 12px;
   width: 100%;
   padding: 9px 16px;
   border: 0;
@@ -890,15 +891,33 @@ a.mr-day:hover {
   outline-offset: -2px;
 }
 
+.mr-trends button > span:last-child {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
 .mr-trends b {
   font-size: 15px;
   font-weight: 700;
 }
 
-.mr-trends span {
+.mr-trends button > span:last-child > span {
   /* (lighter than X's grey, which does not read on a row that is pressed or under the pointer) */
   color: #8b98a5;
   font-size: 13px;
+}
+
+/* (a logo here is a disc, as the faces under it are; on this black it has a hairline round it and no shadow,
+   so that a black logo keeps its edge) */
+.mr-trends .logo {
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--mr-line);
+}
+
+.mr-trends .logo::after {
+  content: none;
 }
 
 /* A post read from a picture of it (the calendars'): it leads nowhere, so nothing of it answers the pointer */

@@ -66,6 +66,20 @@
   white-space: nowrap;
 }
 
+/* Today's windows have no words under a toolbar's controls (Dom, 2 Dec: "Remove labels for each of these
+   sections (back/forward, search, etc)"): each control is still named for someone who is told it and not shown
+   it. 2002 keeps them, as Jaguar's toolbars had them */
+.os:not([data-era='2002']) .tool__label {
+  display: none;
+}
+
+/* (and the bar is no taller than its controls need, now that nothing is written under them: they stay on the
+   traffic lights' line, and the room the words had is given back to the window) */
+.os:not([data-era='2002']) .app.pf > .ss-window__main > .ss-window__bar,
+.os:not([data-era='2002']) .app.faq > .ss-window__main > .ss-window__bar {
+  height: 52px;
+}
+
 .tool:hover .tool__cap:not(.tool__cap--set) {
   background: #fff;
 }
@@ -1852,7 +1866,17 @@
   display: block;
   width: 100%;
   height: 100%;
+  /* (rounded as its tile is: see below) */
+  border-radius: inherit;
   object-fit: cover;
+}
+
+/* A logo's file fills its tile, so the tile needs no ground of its own once the logo is there, and must not
+   have one: white under a dark logo showed as a white mark at each rounded corner, where the two edges are
+   drawn over one another (Dom, 2 Dec: "all have white marks on the inside of their app logos when viewed on
+   dark mode"). The ground is for a tile with no logo to show */
+.logo:not([data-empty]) {
+  background: none;
 }
 
 /* A hairline round the tile, so a white logo keeps its edge on a white window */
@@ -2860,7 +2884,14 @@
   inset: 0;
   width: 100%;
   height: 100%;
+  /* (rounded as its tile is, so that none of the tile's own ground is left showing at its corners: on a dark
+     window that pale ground was a white mark at each corner. Dom, 2 Dec) */
+  border-radius: inherit;
   object-fit: cover;
+}
+
+.os[data-theme='dark'] .vip-tile {
+  background: #2a2a2e;
 }
 
 .vip-tile__cap {

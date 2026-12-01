@@ -26,17 +26,10 @@
   inset: 0;
 }
 
-/* (its name in the bar, with its own mark before it) */
+/* (its name in the bar) */
 .md-name {
   display: inline-flex;
   align-items: center;
-  gap: 9px;
-}
-
-.md-name img {
-  width: 22px;
-  height: 22px;
-  border-radius: 6px;
 }
 
 /* (the bar's end: the way to the Hall of Fame, and a member's balance after it) */
@@ -100,15 +93,16 @@
   cursor: default;
 }
 
-/* A thing on its tile: ModRetro's pictures have no ground of their own, so the tile is one for them, lit from
-   above as a shelf is, on which a black case and a clear console both show */
+/* A thing on its tile: ModRetro's pictures have no ground of their own, so the tile is one for them, lit a
+   little from above as a shelf is. It is in the stores' own dark tones (their --surface and --surface-2: Dom,
+   2 Dec, "Use a darker background gradient here behind the products to match with the styling elsewhere") */
 .md-pic {
   position: relative;
   display: block;
   aspect-ratio: 1;
   overflow: hidden;
   border-radius: 18px;
-  background: radial-gradient(120% 90% at 50% 28%, #4b4b57 0%, #2a2a31 55%, #1a1a1f 100%);
+  background: radial-gradient(120% 90% at 50% 26%, #26262b 0%, #17171a 60%, #111113 100%);
   box-shadow: inset 0 0 0 0.5px rgb(255 255 255 / 0.08);
 }
 

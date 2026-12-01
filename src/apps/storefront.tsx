@@ -64,12 +64,16 @@ if (typeof window !== 'undefined') (window as Window & { shrugDesk?: Desk }).shr
 const CHECKOUT = 'section[aria-label="Checkout"]'
 /** Counts a checkout begun (os/shop.ts). Beginning one is the page's own business, and it does not tell the
  * desk, so it is seen from here: its section coming onto a page of the store that did not have it. */
-function watchCheckout(within: Window, room: Room) {
+function watchCheckout(within: Window, room: Room, tell?: (on: boolean) => void) {
   if (room === 'yours') return
   let on = !!within.document.querySelector(CHECKOUT)
+  tell?.(on)
   new MutationObserver(() => {
     const now = !!within.document.querySelector(CHECKOUT)
     if (now && !on) checkingOut(new URLSearchParams(within.location.search).get('p') ?? '', room)
+    // (and the window the pages are in is told, where it has asked: ModRetro's bar has something it does not
+    // show over a checkout)
+    if (now !== on) tell?.(now)
     on = now
   }).observe(within.document.body, { childList: true, subtree: true })
 }
@@ -85,8 +89,8 @@ export interface FrameHandle {
 
 /** A room's pages, in a frame that fills what it is put in. The window it is in is told where the pages are
  * (`onAt`: a product, or the front) and which page the frame has come to (`onPage`: the card's, or the store's). */
-export const StoreFrame = forwardRef<FrameHandle, { room: Room; title: string; first?: string; /** The window is not the room's own: its name (as the pages are told it, ?solo=) and which app it is. */ host?: { name: string; app: AppId }; onAt?: (place: Place) => void; onPage?: (page: 'card' | 'store') => void }>(
-  function StoreFrame({ room, title, first, host, onAt, onPage }, handle) {
+export const StoreFrame = forwardRef<FrameHandle, { room: Room; title: string; first?: string; /** The window is not the room's own: its name (as the pages are told it, ?solo=) and which app it is. */ host?: { name: string; app: AppId }; onAt?: (place: Place) => void; onPage?: (page: 'card' | 'store') => void; /** Told when the pages come to a checkout, and when they leave it. */ onCheckout?: (on: boolean) => void }>(
+  function StoreFrame({ room, title, first, host, onAt, onPage, onCheckout }, handle) {
     const solo = host ? `&solo=${encodeURIComponent(host.name)}` : ''
     const frame = useRef<HTMLIFrameElement>(null)
     // (who is logged in, and what they are called: the pages show both, a name on a card for one, so they ask
@@ -94,8 +98,8 @@ export const StoreFrame = forwardRef<FrameHandle, { room: Room; title: string; f
     const who = useStore(account, (s) => (s.status === 'member' ? `${s.email}|${s.name.trim()}` : s.status === 'anon' ? '' : null))
     const [src] = useState(() => first ?? addressOf(room))
     const page = useRef<'card' | 'store'>('store')
-    const heard = useRef({ onAt, onPage })
-    heard.current = { onAt, onPage }
+    const heard = useRef({ onAt, onPage, onCheckout })
+    heard.current = { onAt, onPage, onCheckout }
 
     const inside = () => {
       try {
@@ -152,7 +156,8 @@ export const StoreFrame = forwardRef<FrameHandle, { room: Room; title: string; f
         return
       }
       heard.current.onPage?.(page.current)
-      if (page.current === 'store') watchCheckout(within, room)
+      if (page.current === 'store') watchCheckout(within, room, (on) => heard.current.onCheckout?.(on))
+      else heard.current.onCheckout?.(false)
       const stir = () => window.dispatchEvent(new Event('wheel'))
       // (a phone has no windows to bring to the front)
       within.addEventListener('pointerdown', () => (wm.get().compact || focusApp(host?.app ?? APP_OF[room]), stir()), true)
