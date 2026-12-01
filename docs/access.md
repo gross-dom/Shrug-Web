@@ -75,7 +75,10 @@ The Dashboard (what people do on the site, counted: `src/os/track.ts`, `src/apps
 | **The Dashboard** (desktop) | Not on the desk, in the Dock, in the Bench or in any menu. Its address (`?open=dashboard`) does not open it: a note in the corner says "Dashboard is Shrug's own. It opens for Shrug's team." | Their account's sheet has Open Dashboard, and `?open=dashboard` opens it. It is in the Dock, after the rule, while it is open. Logged out, it is put away |
 
 - **On the real site the team is a member Shrug has given the Role "Team"** (Members → Role in Airtable, added 2 Dec). **In the demo, which has no Airtable, the team is an address that begins `team`**, such as `team@example.com` (a phone number, six digits, then a name, as for any new address). In every other way that account is a member's. The one place the rule is written is `isTeam` in `src/os/account.ts`, and `onTeam` in `store/api/_lib/members.ts` for the server.
-- `?sample` fills the Dashboard with thirty days of made-up figures, labelled as sample at its head, to see it full. `tests/checks/dashboard.cjs` holds all of this.
+- **Whose figures it shows.** In the demo, the activity of the browser it is open in and nobody else's: its first line says "This browser's own activity. The live site will show everyone's." Nothing is sent anywhere. On the real site, everyone's: the page asks the site's own server for the range chosen (`/api/dashboard`), and its first line says "Everyone's activity on the site, the team's own included." The sums are the same code in both (`store/shared/dashboard.ts`).
+- **On the real site the window is not the lock: the server is.** The figures are only ever handed to someone signed in whose row in Members has the Role "Team" (`store/api/dashboard.ts`), read from Airtable each time they are asked for. A visitor, a member, someone on the list and an LP are all told the same thing by it, which says nothing. With the Role taken away, the next asking is refused.
+- What the server keeps of what people do, and where (a small Postgres, not Airtable; nothing that says who), is in `store/README.md`, "The events store".
+- `?sample` fills the Dashboard with thirty days of made-up figures, labelled as sample at its head, to see it full, in the demo and on the real site alike. `tests/checks/dashboard.cjs` holds the window and the demo; `store/tests/dashboard.mjs` holds who the server answers and what it answers.
 
 ## Where each rule lives
 
@@ -90,4 +93,5 @@ The Dashboard (what people do on the site, counted: `src/os/track.ts`, `src/apps
 | A window that needs an account (Accredited Investors Only) | `NEEDS_ACCOUNT` in `src/os/wm.ts` |
 | What Log In says it was opened for | `HEADS` in `src/os/Account.tsx`, `askLogIn` in `src/os/account.ts` |
 | Mail's locked exchanges | `locked` in `src/data/mail.ts`, `shut` in `src/apps/Mail.tsx` |
+| Who the Dashboard opens for, and who is handed its figures | `isTeam` in `src/os/account.ts`, `TEAM_ONLY` in `src/os/wm.ts`; on the server, `onTeam` in `store/api/_lib/members.ts`, asked by `store/api/dashboard.ts` |
 | The demo's accounts, addresses and documents | `src/os/account.ts`, `store/src/demo.ts`, `store/shared/sample.ts` |

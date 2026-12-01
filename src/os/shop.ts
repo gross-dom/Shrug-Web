@@ -1,5 +1,5 @@
-import type { Sold } from '../../store/shared/events'
-import { LIBRARY, onShelf, type Kind, type Order, type Product, type Shelf, type Update } from '../../store/shared/rules'
+import { soldAs, type Sold } from '../../store/shared/events'
+import { LIBRARY, onShelf, type Order, type Product, type Shelf, type Update } from '../../store/shared/rules'
 import { server, shopOf, type Backend, type Shop as StoreShop, type StoreAnswer, type Who } from '../../store/src/backend'
 import { account } from './account'
 import { createStore, useStore } from './store'
@@ -107,8 +107,8 @@ export const PICTURES = '/vip/store/'
 // ---- What is counted of the store (os/track.ts): a product looked at, its checkout begun, an order placed.
 // Each says what kind of thing it was, and never which, or whose.
 
-/** A kind of product, as it is counted: a chair, art, a book, or anything else. */
-export const soldAs = (kind: Kind | undefined): Sold => (kind === 'Chair' ? 'chair' : kind === 'Art' ? 'art' : kind === 'Book' ? 'book' : 'other')
+// (a kind of product as it is counted, a chair, art, a book or anything else, is `soldAs`: it is beside the list
+// of what is counted, store/shared/events.ts, where the server reads it too)
 const SHELF_SELLS: Record<Shelf, Sold> = { chairs: 'chair', art: 'art', books: 'book' }
 /** What kind a product is: by the catalogue, where it has been read; and failing that by the store it is in. */
 function kindOf(id: string, shelf?: Shelf): Sold {
@@ -129,8 +129,8 @@ export const checkingOut = (id: string, shelf?: Shelf) => track('checkout_begun'
 // unlocked with points is an order too (os/library.ts), and is counted as that. (A request for a document
 // is not a sale, and is not counted.) The ids of the last few orders counted are kept in this browser, so
 // that a reload does not count one twice.
-// (The real server knows of an order at first hand: when it keeps events, store/api/event.ts, it is the one
-// to record this, and the site's own count here goes.)
+// (The real server knows of an order at first hand, and now that it keeps events it is the one to record
+// this, in store/api/order.ts: when it does, the site's own count here goes. Until then this stands.)
 const COUNTED = 'shrug:orders-counted.v1'
 const JUST_NOW = 5 * 60_000
 function countOrders(orders: Order[], products: Product[], updates: Update[]) {

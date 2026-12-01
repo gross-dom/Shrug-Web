@@ -21,7 +21,9 @@ import { createStore } from './store'
 //     one's own use. `?reset` forgets them with the rest of what the demo keeps (os/fresh.ts).
 //   - The real site (a build with VITE_ACCOUNT=live) keeps nothing in the browser: it posts events to its own
 //     server, at /api/event, a few at a time (store/api/event.ts). They say no more there than they do here,
-//     and the server counts nobody who is not logged in as anything but a visitor.
+//     and the server counts nobody who is not logged in as anything but a visitor. It keeps them in a small
+//     Postgres of its own, a row to an event with nothing of who sent it (store/README.md, "The events
+//     store"), and sums them for the Dashboard, for Shrug's team alone.
 
 const LIVE = import.meta.env.VITE_ACCOUNT === 'live'
 

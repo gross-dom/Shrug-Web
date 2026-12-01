@@ -14,7 +14,8 @@ Where Shrug people see their points and spend them. Two pages and a small server
   points and their address. (Updates, what Shrug writes to its LPs, are no longer shown here: they are
   being given a place of their own elsewhere. The server still has them: see below.)
 - **The server** (`api/`): signs members in, says who may see what, places orders and takes payments.
-  Everything is kept in the Shrug base in Airtable; there is no other database.
+  Everything is kept in the Shrug base in Airtable, but for one thing: what people do on the site, counted,
+  is kept in a small Postgres of its own (see The events store).
 
 ```
 npm install
@@ -269,7 +270,9 @@ Not done, for the walls:
 The base is **Shrug**. The store reads it afresh on every visit, so a change there is live at once.
 
 - **Members**: one row each. `Points` is the balance. `Role` (Founder, LP, Investor) and `Funds`
-  (Shrug 1 to Shrug 5) decide what they are shown. `Ship to` is where their orders are sent. Four columns
+  (Shrug 1 to Shrug 5) decide what they are shown. `Role` has one more choice, **Team**, for Shrug's own
+  people: it opens the Dashboard's figures to them and to nobody else (see The events store). In every
+  other way it is a Role like the others, and whoever has it is on the list. `Ship to` is where their orders are sent. Four columns
   are the app's own: `Phone` (the number they sign in with, written once they have proved it; clear it to
   make them prove one again), `Email confirmed` (when they last proved the email; clear it to make someone
   on the list confirm again), `Display name` and `Picture`.
@@ -309,6 +312,80 @@ The base is **Shrug**. The store reads it afresh on every visit, so a change the
   Members (see Who is asking). `Tier` needs the choice **Standard** for them (the store writes it, and
   Airtable adds a choice it has not seen).
 
+## The events store
+
+What people do on the site is counted: a short, fixed list of events (`shared/events.ts`: a visit begun, an
+app opened, a product looked at, checkout begun, an order placed, and so on). The desktop site records them
+with one function (`src/os/track.ts`, in the desktop's folder) and, on the real site, posts them to
+`api/event.ts` a few at a time. The server keeps them, and the Dashboard is where they are looked at.
+
+They are **not in Airtable**. Dom chose on 2 Dec to keep them in a small Postgres through Vercel (Neon's), so
+that this traffic, which may be a great deal, is never on the base the store depends on. It is the one thing
+the store keeps anywhere else.
+
+- **One table, `events`, a row to an event** (`api/_lib/events.ts`):
+
+  | Column | What it is |
+  | --- | --- |
+  | `id` | A number of its own, counting up |
+  | `at` | When it happened |
+  | `event` | Which event: `visit`, `app_opened`, `order_placed` and the rest of the list |
+  | `level` | The level of access it was done at: `visitor`, `member`, `whitelisted` or `lp` |
+  | `layout` | `desktop` or `phone` |
+  | `props` | The few things that event may say, as JSON: `{"app": "finder"}`, `{"kind": "book", "dollars": 40, "points": 0, "promo": "none"}` |
+
+  It has one index, on `at`: every question the Dashboard asks is "what happened between then and now".
+- **Nothing personal is kept.** A row is those columns and nothing else: no address, no name, no IP, no user
+  agent, no cookie, nothing typed. There is no column for any of them, and nothing of a request is written
+  but its events. A browser that asks not to be tracked (Do Not Track, the Global Privacy Control) is sent
+  nothing to post, and anything that arrives from one is dropped.
+- **The level** is the page's own word, held to what the session can vouch for: nobody without a session is
+  kept as anything but a visitor.
+- **A batch is kept in one statement**, and the table makes itself: the first batch that finds no table
+  makes it, and is then kept. `api/_lib/events.sql` is the same statement, to read or to run by hand, and
+  the tests hold the two alike.
+- **With no `DATABASE_URL`** the server does what it did before there was a database: events are taken,
+  checked and counted, and kept nowhere. Nothing fails.
+- **A database that is down or slow never reaches the visitor.** It is waited for five seconds at most, what
+  went wrong goes to the log, and the answer to the page is the same. The page does not look at the answer,
+  and never sends an event twice.
+- **Everything is kept**: nothing deletes an old event. A row is about 140 bytes with its indexes (245,000
+  rows were 33 MB when it was tried), so a million events are about 140 MB. How long to keep them is Dom's
+  to say, and has not been said. Deleting old ones would be one statement, such as
+  `DELETE FROM events WHERE at < now() - interval '13 months'`, run by hand in Neon's SQL editor, or on a
+  schedule (a Vercel cron and an endpoint for it to call, which is not built).
+
+**The Dashboard's figures** (`api/dashboard.ts`) are what the desktop site's Dashboard shows on the real
+site (`src/apps/Dashboard.tsx`; in the demo it shows the visitor's own browser's, and asks the server nothing).
+
+- **For Shrug's team alone**: a member who is signed in and has the Role **Team** in Members (`onTeam` in
+  `api/_lib/members.ts`). It is read from Airtable each time, so taking the Role away shuts it at once.
+  Anyone else, signed in or not, is told the same thing, and it says nothing.
+- **What it answers**: the figures for a range (today, 7 days or 30 days), in the days of whoever is looking
+  (the page says which time zone it keeps; the server keeps UTC). Events come from Postgres. Money and
+  orders come from Orders and never from an event: an order is a record, and an event only a note that one
+  was seen. The members there are at each level come from Members (someone Shrug has listed who has never
+  proved their address is not counted until they have; someone whose only Role is Team is counted among
+  those on the list), and the photos waiting for approval from Photos.
+- **One set of sums.** `shared/dashboard.ts` (`summarise`) is the whole of them, and both run it: the demo
+  in the browser, over what that browser has kept, and the server, over everyone's. So the server reads the
+  rows of the range and sums them in code, and counts nothing in SQL: a figure has one definition, and the
+  checks that hold the demo's sums hold the real site's.
+- **What that costs as events grow.** Each time the Dashboard is opened, or a range chosen, every event in
+  the range is read, twenty thousand at a time (about two megabytes; Postgres took about 14ms over each
+  when it was tried, with 245,000 rows). At a thousand events a day, thirty days are two readings. At ten
+  thousand a day they are fifteen or so, and likely a second or two. Well before a hundred thousand a day
+  the thirty-day view wants counting in SQL instead, or a row of totals kept for each day, and a test to
+  hold those figures to `summarise`'s.
+- **With no database, or one that is down**, it gives no figures and says so, and the Dashboard says they
+  cannot be had: noughts would be taken for figures.
+- **The team's own activity is counted** like anyone's, apart from opening the Dashboard itself. Whether to
+  leave it out is Dom's to say. An event does not say who did it, so theirs could not be taken out
+  afterwards: the page would have to stop recording while someone of the team is logged in.
+
+`tests/event.mjs` and `tests/dashboard.mjs` hold all of this, with a stand-in where Postgres is
+(`tests/database.mjs`) and one where Airtable is.
+
 ## What the real site needs
 
 Set on the Vercel project (Settings → Environment Variables). None is kept in this repository.
@@ -325,8 +402,15 @@ Set on the Vercel project (Settings → Environment Variables). None is kept in 
 | `STRIPE_SECRET_KEY` | Stripe, for the dollars |
 | `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` | Stripe's key for the page (not a secret) |
 | `STRIPE_WEBHOOK_SECRET` | From a Stripe webhook pointed at `/api/stripe` for `payment_intent.succeeded` |
+| `DATABASE_URL` | The Postgres the site's events are kept in (see The events store). It is not typed in: Vercel sets it when Neon is added to the project. Left unset, events are kept nowhere and the Dashboard has no figures; nothing else is affected |
 
 For Apple Pay, the site's domain has to be added in Stripe (Settings → Payment method domains).
+
+**To make the database**, once, on the Vercel project that runs this server: `vercel integration add neon`
+(Neon, from Vercel's Marketplace). That makes a database and sets `DATABASE_URL` on the project, and the
+next deployment has it. Nothing else has to be done: the first
+event to arrive makes the table (or run `api/_lib/events.sql` by hand first, which comes to the same).
+Then give whoever is to see the Dashboard the Role **Team** in Members.
 
 ## A visitor buys
 
@@ -412,3 +496,14 @@ dark. When each is sent, and to whom, is in `api/_lib/emails/send.ts`.
   both are open questions in `design/DESIGN.md`.
 - Two people buying the last one at the same instant can both get it: Airtable cannot rule that out.
   A payment, though, is only ever made into one order.
+- **The events' database has not been made**, and nothing has been kept in Neon. The events store and the
+  Dashboard's figures are built and checked against stand-ins, and their statements were run against a real
+  PostgreSQL 16 on the machine they were written on, but never against Neon: no project runs this server
+  yet. See What the real site needs for the one step.
+- **Anyone can post to `api/event.ts`**, as anyone can load the page, so a stranger can add to a count and
+  to the table. A limit on how often it is asked is the firewall's to set before the counts are relied on.
+- **An order is still noted by the page** that sees it placed (the event `order_placed`; the desktop site's
+  `src/os/shop.ts`), and not by `api/order.ts`, which knows of one at first hand. The Dashboard's money and
+  orders do not depend on it: they are read from Orders.
+- **How long events are kept, and whether the team's own are counted**, are Dom's to say: see The events
+  store for what each would take.

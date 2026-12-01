@@ -21,6 +21,8 @@ export type Layout = (typeof LAYOUTS)[number]
 /** What the store sells, as it is counted: a chair, art, a book, or anything else. */
 export const SOLD = ['chair', 'art', 'book', 'other'] as const
 export type Sold = (typeof SOLD)[number]
+/** A kind of product, as Products has it (rules.ts, Kind: Chair, Art, Book, Document, Other), as it is counted. */
+export const soldAs = (kind: string | undefined): Sold => (kind === 'Chair' ? 'chair' : kind === 'Art' ? 'art' : kind === 'Book' ? 'book' : 'other')
 
 const ERAS = ['now', '2002'] as const
 /** Every window the desk has, by its id (src/os/apps.ts, AppId: a new one is added here too, or the site does not build). */

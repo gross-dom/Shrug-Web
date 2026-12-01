@@ -1,5 +1,6 @@
 import { PUBLIC, STARTING_POINTS, endOf, listedByDomain, phoneOf, updateOf, type Needs, type Picture, type Product, type Update, type Via } from '../../store/shared/rules'
 import { SAMPLE_DOMAINS, samplePdf } from '../../store/shared/sample'
+import { accountAt } from '../../store/shared/dashboard'
 import type { Level } from '../../store/shared/events'
 import { createStore } from './store'
 import { levelIs, track } from './track'
@@ -334,9 +335,10 @@ export function demoMembers(): Record<Exclude<Level, 'visitor'>, number> {
   const count = { member: 0, whitelisted: 0, lp: 0 }
   if (LIVE || typeof window === 'undefined') return count
   for (const row of Object.values(state().rows)) {
-    // (someone on the list has an account once they have proved their address; anyone else, as soon as they have a row)
-    if (row.listed && !row.confirmed) continue
-    count[row.roles.includes('LP') ? 'lp' : row.roles.length ? 'whitelisted' : 'member']++
+    // (someone on the list has an account once they have proved their address; anyone else, as soon as they
+    // have a row. The rule is the one the real site's server counts Members by: store/shared/dashboard.ts)
+    const at = accountAt({ roles: row.roles, listed: row.listed, proved: row.confirmed })
+    if (at) count[at]++
   }
   return count
 }

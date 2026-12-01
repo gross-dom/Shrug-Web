@@ -3,7 +3,7 @@ import type { Layout, Sold } from '../../store/shared/events'
 import { Window } from '../kit/window'
 import { account, isTeam } from '../os/account'
 import { isOn } from '../os/address'
-import { demoSource, LEVEL_NAMES, RANGES, saidOf, summarise, type Bucket, type Funnel, type Range, type Source, type Summary } from '../os/dashboard'
+import { askFigures, demoSource, FIGURES_LIVE, LEVEL_NAMES, named, RANGES, saidOf, summarise, type Bucket, type Funnel, type Range, type Source, type Summary } from '../os/dashboard'
 import { useThen } from '../os/era'
 import { shop, wantShop } from '../os/shop'
 import { useStore } from '../os/store'
@@ -23,10 +23,14 @@ import '../styles/desk/dashboard.css'
 // is of the team.
 //
 // What it shows in the demo is this browser's own activity (os/dashboard.ts, demoSource), and its first line
-// says so, so that nobody takes it for the site's real numbers. Nothing is ever made up: where there is
-// nothing yet, each card says what will appear in it. An address that says ?sample fills it with thirty days
-// of sample figures (data/dashboard-sample.ts), labelled as sample at the head of the window, so that it
-// can be seen full.
+// says so, so that nobody takes it for the site's real numbers. On the real site (a build with
+// VITE_ACCOUNT=live) it shows everyone's: it asks the site's own server for the figures of the range chosen
+// (os/dashboard.ts, askFigures), and again whenever a range is chosen, and its first line says whose they are.
+// The sums are the same ones either way (store/shared/dashboard.ts): the demo runs them here, the real site
+// on its server. Nothing is ever made up: where there is nothing yet, each card says what will appear in it,
+// and while the server is being waited for, or cannot be had, a line says that and no figure is drawn. An
+// address that says ?sample fills it with thirty days of sample figures (data/dashboard-sample.ts), labelled
+// as sample at the head of the window, so that it can be seen full.
 //
 // The charts are drawn here, as SVG, with no library: columns for visits by day, bars for what is ranked or
 // compared, and a line for what is followed over time. Every chart's figures are also written out (the
@@ -48,6 +52,9 @@ function useNow() {
   }, [])
   return now
 }
+
+/** What the window has to show of a range: its figures; or that they are being waited for; or that they cannot be had. */
+type Shown = Summary | 'waiting' | 'none'
 
 /** What there is to count: this browser's own, read again whenever something is counted or changes; or the sample. */
 function useSource(now: number): Source | null {
@@ -74,6 +81,32 @@ function useSource(now: number): Source | null {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   return useMemo(() => (SAMPLE ? sample : demoSource()), [counted, catalogue, who, posts, shots, sample, now])
 }
+
+/** The demo's figures, and the sample's: summed here, from what this browser has. */
+function useOwn(range: Range, now: number): Shown {
+  const source = useSource(now)
+  // (up to this very moment, not the last minute's turn: what was done a second ago is in it)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  return useMemo(() => (source ? named(summarise(source, range, Date.now())) : 'waiting'), [source, range, now])
+}
+
+/** The real site's figures: asked of its server for the range chosen, and again each time one is chosen
+ * (`asked` counts the times). They are as they were when they were asked for. */
+function useSite(range: Range, _now: number, asked: number): Shown {
+  const [shown, setShown] = useState<Shown>('waiting')
+  useEffect(() => {
+    let here = true
+    setShown('waiting')
+    void askFigures(range).then((sums) => here && setShown(sums ? named(sums) : 'none'))
+    return () => {
+      here = false
+    }
+  }, [range, asked])
+  return shown
+}
+
+/** (which of the two a build uses is settled as it is built, and the sample is this browser's own to make) */
+const useShown: (range: Range, now: number, asked: number) => Shown = FIGURES_LIVE && !SAMPLE ? useSite : useOwn
 
 /** How wide something is drawn, as it changes: a chart is drawn to the pixel. */
 function useWidth<E extends HTMLElement>() {
@@ -559,11 +592,11 @@ function Latest({ sum, now }: { sum: Summary; now: number }) {
 /** The window's contents, for someone on Shrug's team. */
 function Figures() {
   const [range, setRange] = useState<Range>('week')
+  // (how many times a range has been chosen: the real site asks its server again each time, the same range or another)
+  const [asked, setAsked] = useState(0)
   const now = useNow()
-  const source = useSource(now)
-  // (up to this very moment, not the last minute's turn: what was done a second ago is in it)
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const sum = useMemo(() => (source ? summarise(source, range, Date.now()) : null), [source, range, now])
+  const shown = useShown(range, now, asked)
+  const sum = typeof shown === 'string' ? null : shown
   return (
     <div className="dash__scroll scrolls" data-autofocus tabIndex={-1} data-sample={SAMPLE || undefined}>
       <header className="dash-head">
@@ -571,6 +604,11 @@ function Figures() {
           {SAMPLE ? (
             <>
               <b>Sample data.</b> Made up, to show the Dashboard full. None of these numbers is real.
+            </>
+          ) : FIGURES_LIVE ? (
+            <>
+              Everyone’s activity on the site, the team’s own included.
+              {optedOut() && ' This browser asks not to be tracked, so what is done in it is not counted.'}
             </>
           ) : (
             <>
@@ -581,7 +619,7 @@ function Figures() {
         </p>
         <div className="dash-range" role="group" aria-label="Range">
           {RANGES.map((one) => (
-            <button key={one.id} type="button" aria-pressed={range === one.id} onClick={() => setRange(one.id)}>
+            <button key={one.id} type="button" aria-pressed={range === one.id} onClick={() => (setRange(one.id), setAsked((n) => n + 1))}>
               {one.name}
             </button>
           ))}
@@ -600,8 +638,8 @@ function Figures() {
           <Photos sum={sum} />
         </div>
       ) : (
-        <p className="dash-wait" role="status">
-          One moment…
+        <p className="dash-wait" role="status" data-figures={shown === 'none' ? 'none' : 'waiting'}>
+          {shown === 'none' ? 'The figures cannot be had just now. Choosing a range asks for them again.' : 'One moment…'}
         </p>
       )}
     </div>

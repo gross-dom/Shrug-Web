@@ -14,6 +14,8 @@
 // anything typed, and nothing is sent anywhere; a browser that asks not to be tracked has nothing recorded;
 // with ?sample every card has its figures and its charts are drawn, labelled as sample and kept nowhere, and
 // the range switch changes them; the window passes axe, light and dark, and is worked from the keyboard.
+// (This is the window, and the demo. On the real site the figures are the server's: who it answers, and that
+// its sums are the page's own, is held by store/tests/dashboard.mjs.)
 //   node dashboard.cjs http://127.0.0.1:4306/
 const A = require('./lib.cjs')
 const path = require('path')

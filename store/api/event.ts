@@ -1,3 +1,4 @@
+import { keepEvents } from './_lib/events.js'
 import { json, read } from './_lib/http.js'
 import { sessionOf } from './_lib/session.js'
 import { trouble } from './_lib/who.js'
@@ -9,10 +10,15 @@ import { LEVELS, soundEvent, type EventName, type Level, type Tracked } from '..
 // never who did it: there is no place in one for an address, a name or anything typed, and what arrives
 // carrying more than the list allows is not taken at all.
 //
-// It takes them as far as it can without anywhere to keep them: it reads each one with care, says for itself
-// what level it was done at, and counts what it took. Then it stops, at the TODO below, because where events
-// are kept is Shrug's to choose and has not been chosen. Until it has, nothing that arrives here is kept, and
-// the site's Dashboard has no figures of the real site to show.
+// It reads each one with care, says for itself what level it was done at, and keeps what it took: a row to an
+// event, in a small Postgres of the site's own (_lib/events.ts; Dom, 2 Dec: there, and not in Airtable, so
+// that this traffic is never on the base the store depends on). A row is the event and nothing else: nothing
+// of the request that brought it is written, no address, no IP, no user agent, no cookie. The Dashboard's
+// figures are summed from those rows, for Shrug's team alone (api/dashboard.ts).
+//
+// Where there is no database yet (DATABASE_URL is not set), or it is down or slow, the events are taken and
+// counted and kept nowhere, and the answer is the same but for `kept`. The page is never told a count failed:
+// it does not look at the answer, and does not send anything twice (the desktop site's src/os/track.ts).
 //
 // The level. Who is signed in is read from Airtable on every other request, but that is a read of all of
 // Members, which is too much to do for every few events. So the level is the page's own word, held to what
@@ -62,21 +68,14 @@ export async function POST(request: Request) {
       levels[event.level] = (levels[event.level] ?? 0) + 1
     }
 
-    // TODO (Shrug's to decide, and then this is where it goes): KEEP `events`.
-    //
-    // Each is { event, at, level, layout, props? } and holds nothing personal. Nothing is written anywhere
-    // yet: there is no table, database or service for them, and none is to be made without Shrug's yes.
-    // The places they could be kept, and what each costs, are set out in the report of 1 Dec that came with
-    // this file (an Events table in Airtable; Vercel Web Analytics' custom events; a small Postgres from the
-    // Vercel Marketplace; a product-analytics service). Whichever it is:
-    //   1. write `events` to it here, in one request for the whole batch;
-    //   2. add GET /api/dashboard, for the team alone (the rule for who is of the team is Shrug's to choose
-    //      too: the desktop site's src/os/account.ts, isTeam), which hands back what the Dashboard draws: the
-    //      same sums the demo runs in the browser (the desktop site's src/os/dashboard.ts, `summarise`), over
-    //      these events, Orders and Members;
-    //   3. record an order here on the server when it is placed (api/order.ts knows of one at first hand),
-    //      and stop the page counting them (the desktop site's src/os/shop.ts, countOrders).
-    return json({ ok: true, counted: events.length, dropped: sent.length - events.length, counts, levels })
+    // Kept: the whole batch in one statement. Each is { event, at, level, layout, props? } and holds nothing
+    // personal. (`kept` is how many were: none where there is no database, or it could not be reached.)
+    const kept = await keepEvents(events)
+    // Still to do, and not here: an order is counted by the page that sees it placed (the desktop site's
+    // src/os/shop.ts, countOrders). api/order.ts knows of one at first hand, and is the one to record it;
+    // the page's count then goes. (The Dashboard's money and orders do not wait on that: they are read from
+    // Orders itself, never from an event.)
+    return json({ ok: true, counted: events.length, dropped: sent.length - events.length, counts, levels, kept })
   } catch (error) {
     return trouble('event', error)
   }
