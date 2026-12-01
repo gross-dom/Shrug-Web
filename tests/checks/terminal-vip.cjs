@@ -183,16 +183,16 @@ async function terminal(browser) {
   // The three names of 1 Dec (Dom: "Change FAQs to Notes", "Change Notion app name (Write) to Notepad", "Workspace
   // app is called WS"): each opens by its new name, and still by every name it had
   const renamed = []
-  for (const name of ['notes', 'faqs', 'faq', 'notepad', 'notion', 'ws', 'workspace', 'chair']) {
+  for (const name of ['notes', 'faqs', 'faq', 'notepad', 'notion', 'write', 'pages', 'ws', 'workspace', 'chair']) {
     await type(`open ${name}`)
     await p.waitForTimeout(900)
     renamed.push(`${name}:${await front()}`)
     await p.click('[data-dock-app="terminal"]')
     await p.waitForTimeout(500)
   }
-  check('open <app>: Notes opens by that name and still as faqs; Notepad, which was the Notion-like Write, by that name and as notion; WS by its letters and still as workspace and chair', renamed.join() === 'notes:notes,faqs:notes,faq:notes,notepad:notepad,notion:notepad,ws:workspace,workspace:workspace,chair:workspace', renamed.join())
-  // (the two that were not open before are put away again: each by its own red light, pressed where it is, behind the others)
-  for (const app of ['notepad', 'workspace']) { await p.locator(`.wf[data-app="${app}"] button[aria-label^="Close"]`).evaluate((light) => light.click()); await p.waitForTimeout(400) }
+  check('open <app>: Notes opens by that name and still as faqs; Notepad, which was the Notion-like Write, by that name and as notion; Write is the new one, which is Apple’s Pages, and opens as pages too; WS by its letters and still as workspace and chair', renamed.join() === 'notes:notes,faqs:notes,faq:notes,notepad:notepad,notion:notepad,write:write,pages:write,ws:workspace,workspace:workspace,chair:workspace', renamed.join())
+  // (the three that were not open before are put away again: each by its own red light, pressed where it is, behind the others)
+  for (const app of ['notepad', 'write', 'workspace']) { await p.locator(`.wf[data-app="${app}"] button[aria-label^="Close"]`).evaluate((light) => light.click()); await p.waitForTimeout(400) }
   await p.click('[data-dock-app="terminal"]')
   await p.waitForTimeout(500)
   // Apps is a panel over the desk and no window (Dom, 1 Dec): asked for here, by its name or by the Bench's, whose

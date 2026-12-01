@@ -90,7 +90,9 @@ exports.DESK = [
   // portfolio is Hall of Fame; Notepad, which was called Write until 1 Dec, is a notebook of pages. Dom, 30 Nov)
   ['modretro', 'ModRetro, desktop icon'],
   ['halloffame', 'Hall of Fame, desktop icon'],
+  // (Write, of 1 Dec, is Apple's Pages on blue, for essays: beside Notepad, and the last of the line)
   ['notepad', 'Notepad, desktop icon'],
+  ['write', 'Write, desktop icon'],
 ]
 /** Apps, in the desk's bottom right corner, by itself and out of the line (Dom, 1 Dec: it stands where the Bench
  * folder stood from 30 Nov), and the four that are in it and not out on the desk, in the order it sets them

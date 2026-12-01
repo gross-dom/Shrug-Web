@@ -216,11 +216,11 @@ const parts = {
       await t.ctx.close()
     }
     // A small desk: the conversation, which opens by itself, opens narrower rather than on the desk's icons, its list still beside it
-    // (the icons are never drawn smaller, so on a desk too short for one line of the ten they are in two, or
+    // (the icons are never drawn smaller, so on a desk too short for one line of the eleven they are in two, or
     // three. Where that leaves less beside them than the conversation's list needs, it opens at that least
     // width against the desk's far side, and lies on the nearest of their lines: the line at the desk's edge,
     // which is the first of them, is always clear)
-    // (the icons here are the ten in the line. Apps is not in it: it is by itself in the desk's
+    // (the icons here are the eleven in the line. Apps is not in it: it is by itself in the desk's
     // bottom right corner, beside the Dock, and the conversation is never on it. Dom, 30 Nov)
     for (const [w, h] of [[760, 600], [900, 650], [1000, 700]]) {
       t = await fresh({ w, h, dpr: 1 }, 'still')
@@ -369,7 +369,7 @@ const parts = {
     // An upright iPad: the opening window leaves the icons clear
     for (const [w, h] of [[820, 1180], [768, 1024], [810, 1080], [834, 1194]]) {
       t = await fresh({ w, h, dpr: 1, touch: true, mouse: true }, 'still')
-      // (the desk's ten icons are in two lines on the shorter of these, which leaves the conversation a little
+      // (the desk's eleven icons are in two lines or three on the shorter of these, which leaves the conversation a little
       // less than its least width beside them on the narrowest: it lies on the edge of their line there, and on
       // no icon's picture or name. Those of Apps, in its corner, are counted with them: eleven of each)
       const over = await t.page.evaluate(() => { const a = document.querySelector('.wf[data-app="messages"]').getBoundingClientRect(); return [...document.querySelectorAll('.desk__icon, .desk__name')].map((el) => { const b = el.getBoundingClientRect(); return Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)) }) })
@@ -401,10 +401,10 @@ const parts = {
     check('menus: Pause Replies is in the mark\'s menu with Portfolio in front', names.app === 'Portfolio' && names.mark.includes('Pause Replies') && names.mark.includes('Screen Saver') && names.mark.includes('Never'), JSON.stringify(names.mark))
     // (ArtStore and Books are Own and Read on today's desk: Dom, 30 Nov. Neither old name is left in the Dock or the Go menu)
     check('copy: "Minimize", "Group Chat", Notes with "Questions about Shrug" under it (it was FAQs until 1 Dec), Own, Read and My VIP in the Dock and the Go menu, and the One-pager in the Go menu, which is no link now: it opens in Preview', names.window.includes('Minimize') && !names.window.includes('Minimise') && names.go.includes('Group Chat') && names.go.includes('One-pager') && !names.go.some((n) => /opens in a new tab/.test(n)) && names.dock.includes('Notes: Questions about Shrug') && names.go.includes('Notes') && !names.go.includes('FAQs') && names.go.includes('WS') && !names.go.includes('Workspace') && names.lights.includes('Minimize Portfolio') && ['Own', 'Read', 'My VIP'].every((n) => names.go.includes(n)) && names.dock.includes('Own: Art for your walls') && ![...names.go, ...names.dock].some((n) => /ArtStore|^Books\b/.test(n)) && !names.go.some((n) => /^VIP,/.test(n)) && names.dock.join(' | ') === A.DOCK.map(([, name, line]) => `${name}: ${line}`).join(' | '), JSON.stringify({ w: names.window, go: names.go, dock: names.dock, lights: names.lights }))
-    // (the ten in the line down the right, then Apps, which is by itself in the desk's corner, where the Bench
+    // (the eleven in the line down the right, then Apps, which is by itself in the desk's corner, where the Bench
     // folder was until 1 Dec. Updates, the folder that is locked, is in it, with Investor Portal, QuickTime
     // Player and Weather: none of the four is out on the desk. Dom, 30 Nov and 1 Dec)
-    check('desk: icons are named "…, desktop icon", the ten in the line and then Apps, they sit inside main, and nothing in the Dock is a link', names.desk.join(' | ') === [...A.DESK.map(([, says]) => says), A.APPS[1]].join(' | ') && names.deskInMain && names.benchInMain && names.dockLinks === 0 && !A.IN_APPS.some(([id]) => names.out.includes(id)), JSON.stringify(names.desk))
+    check('desk: icons are named "…, desktop icon", the eleven in the line and then Apps, they sit inside main, and nothing in the Dock is a link', names.desk.join(' | ') === [...A.DESK.map(([, says]) => says), A.APPS[1]].join(' | ') && names.deskInMain && names.benchInMain && names.dockLinks === 0 && !A.IN_APPS.some(([id]) => names.out.includes(id)), JSON.stringify(names.desk))
     await t.page.dblclick(`[data-desk="${A.APPS[0]}"]`)
     await t.page.waitForSelector(`${A.APPS_PANEL} .appsp__app`, { timeout: 8000 }).catch(() => {})
     await t.page.waitForTimeout(600)

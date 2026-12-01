@@ -41,11 +41,11 @@ const check = (name, ok, detail = '') => {
   // the desk any more: they are in Apps (a folder, Bench, until 1 Dec), which stands by itself in the desk's bottom right corner and
   // is not one of the line. So the line is measured without it, and Apps where it stands)
   const desk = await p.evaluate(() => { const items = [...document.querySelectorAll('.desk .desk__item')]; const rects = items.map((i) => i.getBoundingClientRect()); const dockTop = document.querySelector('.dock__shelf').getBoundingClientRect().top; return { ids: items.map((i) => i.dataset.desk).join(' '), says: items.map((i) => i.getAttribute('aria-label')).join(' | '), clear: rects.every((r) => r.bottom <= dockTop), drawn: items.every((i) => !!i.querySelector('svg')) } })
-  check('the desk has, down its right side: Accredited Investors Only, Portfolio, the one-pager, Wallpapers, Photo Booth, Song, YouTube, ModRetro, Hall of Fame, Notepad', desk.ids === A.DESK.map(([id]) => id).join(' ') && desk.says === A.DESK.map(([, says]) => says).join(' | '), desk.says)
+  check('the desk has, down its right side: Accredited Investors Only, Portfolio, the one-pager, Wallpapers, Photo Booth, Song, YouTube, ModRetro, Hall of Fame, Notepad, Write', desk.ids === A.DESK.map(([id]) => id).join(' ') && desk.says === A.DESK.map(([, says]) => says).join(' | '), desk.says)
   const corner = await p.evaluate(([bench, inBench]) => { const b = document.querySelector(`[data-desk="${bench}"]`); return { says: b?.getAttribute('aria-label') ?? null, name: b?.querySelector('.desk__name')?.textContent ?? null, drawn: !!b?.querySelector('.desk__icon svg'), alone: !!b && !b.closest('.desk') && !!b.closest('.desk-free') && b.closest('.desk__cell').hasAttribute('data-corner'), all: [...document.querySelectorAll('.desk__item')].map((i) => i.dataset.desk).join(' '), out: inBench.filter((id) => document.querySelector(`[data-desk="${id}"]`)).join(' ') } }, [A.APPS[0], A.IN_APPS.map(([id]) => id)])
   check('and one thing more, which is not in the line: Apps, under its name. Updates, Investor Portal, QuickTime and Weather are not out on the desk any more (they are in it)', corner.says === A.APPS[1] && corner.name === 'Apps' && corner.drawn && corner.alone && corner.all === [...A.DESK.map(([id]) => id), A.APPS[0]].join(' ') && corner.out === '', JSON.stringify(corner))
-  // (27 Nov: nothing on the desk is ever drawn smaller, or brought closer together. There are ten of them in the
-  // line now (30 Nov), which is two lines on a screen 900 tall: five and five, beside one another, the first
+  // (27 Nov: nothing on the desk is ever drawn smaller, or brought closer together. There are eleven of them in the
+  // line now (Write came on 1 Dec), which is two lines on a screen 900 tall: six and five, beside one another, the first
   // still at the right.
   // On a screen too short for that they are in as many lines as it takes, as even as can be made.
   // The first of them, Accredited Investors Only, has its name on two lines, so its place in the line is a line
@@ -86,24 +86,24 @@ const check = (name, ok, detail = '') => {
   /** Apps where it belongs: in the bottom right corner under its name, beside the Dock and not on it, and clear of the icon over it. */
   const inCorner = (b) => b.right === 10 && b.bottom === 10 && b.level && b.beside > 0 && !b.onDock && b.under >= 12 && !b.touches && b.named
   const tall = await laid()
-  check('they are in two even lines on a 1440 by 900 screen, five and five, each with its icon, clear of the Dock', desk.clear && desk.drawn && tall.lines === 2 && tall.each === '5+5' && tall.firstRight && tall.pitch === 96 && tall.icon === 61 && tall.clear, JSON.stringify({ desk, tall }))
+  check('they are in two lines on a 1440 by 900 screen, as even as eleven can be made, six and five, each with its icon, clear of the Dock', desk.clear && desk.drawn && tall.lines === 2 && tall.each === '6+5' && tall.firstRight && tall.pitch === 96 && tall.icon === 61 && tall.clear, JSON.stringify({ desk, tall }))
   check('the first of them, whose name is on two lines, has a line of its name more under it than the others have', tall.first === 111 && tall.named, JSON.stringify({ first: tall.first, pitch: tall.pitch }))
   check('Apps is by itself in the bottom right corner of the desk, beside the Dock and not on it, well clear of the line over it', inCorner(tall.bench), JSON.stringify(tall.bench))
   check('and it is drawn the size the icons of the line are: nothing on the desk is larger or smaller than the rest', tall.bench.icon === tall.icon, JSON.stringify({ bench: tall.bench.icon, line: tall.icon }))
   await p.setViewportSize({ width: 1440, height: 1300 })
   await p.waitForTimeout(500)
   const single = await laid()
-  check('on a screen tall enough for all ten they are one line', single.lines === 1 && single.each === '10' && single.pitch === 96 && single.icon === 61 && single.named && single.clear, JSON.stringify(single))
+  check('on a screen tall enough for all eleven they are one line', single.lines === 1 && single.each === '11' && single.pitch === 96 && single.icon === 61 && single.named && single.clear, JSON.stringify(single))
   check('…which ends over Apps, still in its corner, and does not touch it', inCorner(single.bench), JSON.stringify(single.bench))
   await p.setViewportSize({ width: 1280, height: 600 })
   await p.waitForTimeout(500)
   const short = await laid()
-  check('on a short screen the icons are the size and as far apart as they always are, in three lines beside one another as even as can be made (four, three and three), the first still at the right, each with its name, none under the Dock', short.lines === 3 && short.each === '4+3+3' && short.pitch === 96 && short.icon === 61 && short.firstRight && short.named && short.clear, JSON.stringify({ short }))
+  check('on a short screen the icons are the size and as far apart as they always are, in three lines beside one another as even as can be made (four, four and three), the first still at the right, each with its name, none under the Dock', short.lines === 3 && short.each === '4+4+3' && short.pitch === 96 && short.icon === 61 && short.firstRight && short.named && short.clear, JSON.stringify({ short }))
   check('…and Apps is in its corner under the first of those lines, beside the Dock, touching neither', inCorner(short.bench), JSON.stringify(short.bench))
   await p.setViewportSize({ width: 1280, height: 500 })
   await p.waitForTimeout(500)
   const shortest = await laid()
-  check('and on the shortest they are still that size, in as many lines as it takes and as even as can be made (three, three, two and two), none under the Dock', shortest.lines === 4 && shortest.each === '3+3+2+2' && shortest.clear && shortest.firstRight && shortest.pitch === 96 && shortest.icon === 61, JSON.stringify(shortest))
+  check('and on the shortest they are still that size, in as many lines as it takes and as even as can be made (three, three, three and two), none under the Dock', shortest.lines === 4 && shortest.each === '3+3+3+2' && shortest.clear && shortest.firstRight && shortest.pitch === 96 && shortest.icon === 61, JSON.stringify(shortest))
   check('…with Apps still in its corner, beside the Dock, touching neither', inCorner(shortest.bench), JSON.stringify(shortest.bench))
   // (a narrow screen: the Dock, which is in the middle, comes nearly to the desk's sides, and there is less
   // beside it than Apps is wide)

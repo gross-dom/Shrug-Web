@@ -12,6 +12,7 @@ import { dockPoint, minPoint } from './dom'
 import { focusLost } from './focus'
 import { openOnePager } from './papers'
 import { askedIdle, saver, setSaverNever, startSaver } from './saver'
+import { newDoc, showBrowser } from './write-docs'
 import { shrugs } from './shrug'
 import { useStore } from './store'
 import { changeEra, era, nameThen, useThen } from './era'
@@ -161,6 +162,8 @@ function useMenus(): MenuDef[] {
       items: [...DOCK.map((id) => item(APPS[id].name, () => launch(id))), rule, item('One-pager', openOnePager), ...(year === 'now' ? [item(APPS.apps.name, () => launch('apps'))] : [])],
     },
   ]
+  // Write has a File menu, as Pages has: a new document, and the list of them to open one from (os/write-docs.ts)
+  if (active === 'write' && year === 'now') menus.splice(2, 0, { id: 'file', label: 'File menu', title: 'File', items: [item('New', newDoc), item('Open…', showBrowser)] })
   if (viewItems.length) menus.push({ id: 'view', label: 'View menu', title: 'View', items: viewItems })
   const shown = open ? (open.split(' ') as AppId[]) : []
   menus.push({

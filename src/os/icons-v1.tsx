@@ -187,6 +187,34 @@ export function NotepadIcon() {
   )
 }
 
+/** Write: Pages' icon as macOS draws it now (as it is at the head of every page of Apple's Pages User Guide for
+ * Mac: a pen laid across the tile from its lower left, lit along its length, over the line it has drawn), on a
+ * blue ground where Pages' is orange (Dom, 1 Dec: "change the background app colour to blue"). Pages' own is
+ * all of one colour, its pen a lighter tint of its ground: so is this, in blue. Drawn here. */
+export function WriteIcon() {
+  const id = useId().replace(/:/g, '')
+  return (
+    <Tile fill={['#2f8dff', '#0a3db8']}>
+      <defs>
+        <linearGradient id={`${id}-pen`} gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="78" y2="0">
+          <stop offset="0" stopColor="#f2fbff" />
+          <stop offset="0.16" stopColor="#a9dcff" />
+          <stop offset="1" stopColor="#5fb0ff" />
+        </linearGradient>
+        <filter id={`${id}-glow`} x="-20%" y="-60%" width="140%" height="220%">
+          <feGaussianBlur stdDeviation="1.6" />
+        </filter>
+      </defs>
+      {/* (the pen: its point at the lower left, widening to a barrel with a round end at the upper right) */}
+      <g transform="translate(17 83) rotate(-45.6)">
+        <path d="M0 0 13 -5.7H77.5a5.7 5.7 0 0 1 0 11.4H13Z" fill="#8fd0ff" opacity="0.55" filter={`url(#${id}-glow)`} />
+        <path data-pen d="M0 0 13 -5.7H77.5a5.7 5.7 0 0 1 0 11.4H13Z" fill={`url(#${id}-pen)`} />
+      </g>
+      <rect data-line x="26" y="79.6" width="54.5" height="4.6" rx="2.3" fill="#8fcbff" />
+    </Tile>
+  )
+}
+
 /** Hall of Fame: X's own mark (Dom, 30 Nov: "the Twitter (X) logo"), white on black, as its app's icon is. */
 export function HallIcon() {
   return (

@@ -3,7 +3,7 @@
 // the line; the way to ask about becoming an LP, in the locked folder; and a card that is not preceded by the
 // way to sign in. And what Dom's of 30 Nov put there: the Bench, a folder by itself in the desk's corner (Apps, since 1 Dec), with
 // what left the desk in it (QuickTime Player, Updates, Weather, Investor Portal); and Notepad, a notebook of pages
-// (it was called Write until 1 Dec).
+// (it was called Write until 1 Dec). And Dom's of 1 Dec: Apps, in the Bench's place, and Write, which is Apple's Pages.
 //   node desk-extras.cjs http://127.0.0.1:4273/
 const A = require('./lib.cjs')
 const BASE = process.argv[2] || A.BASE
@@ -142,7 +142,7 @@ const check = (name, ok, detail = '') => {
   check('its icon is drawn after macOS 26’s: a white tile, a grey search field with a magnifying glass across its head, and under it six apps in two rows, orange, pink and green over lilac, blue and grey; it is no folder, and no picture from a file', !corner.folder && corner.tile === '#ffffff' && corner.field === '#a6a6a6' && corner.glass === 1 && corner.squares === '#f5953f #ee5aa9 #4fcf9f #c892f8 #69b9f9 #a9a9a9' && corner.pictures === 0, JSON.stringify({ tile: corner.tile, field: corner.field, squares: corner.squares, glass: corner.glass }))
   check('it is by itself in the desk’s bottom right corner, ten from the desk’s right edge and from its foot: out of the line of icons, and on none of them, nor on the Dock', !corner.inLine && corner.apart && corner.corner && !corner.placed && corner.right === 10 && corner.foot === 10 && corner.onLine === 0 && !corner.onDock, JSON.stringify(corner))
   const out = await p.evaluate((IN) => IN.filter((id) => document.querySelector(`[data-desk="${id}"], .dock [data-dock-app="${id}"]`)), IN)
-  check('QuickTime Player, Updates, Weather and Investor Portal are not out on the desk, nor in the Dock: the line is the ten that are left', out.length === 0 && (await line(p)).line === LINE, out.join(' '))
+  check('QuickTime Player, Updates, Weather and Investor Portal are not out on the desk, nor in the Dock: the line is the eleven that are', out.length === 0 && (await line(p)).line === LINE, out.join(' '))
   // (the room kept at the desk's foot is the corner icon's: the line ends over it, in as many lines as the desk's height takes)
   const sized = []
   for (const [w, h] of [[1440, 900], [1280, 720], [1920, 1200], [1280, 600], [1100, 520]]) {
@@ -151,7 +151,7 @@ const check = (name, ok, detail = '') => {
     const c = await bench(p)
     sized.push(`${w}x${h} ${c.lines} ${c.corner && c.right === 10 && c.foot === 10 && !c.onLine && !c.onDock ? 'clear' : JSON.stringify(c)}`)
   }
-  check('at each size of desk it is in that corner, and the line ends clear of it: five and five at 1440 by 900 and at 1280 by 720, one line of ten on a tall desk, and three lines and four on short ones', sized.join(' | ') === '1440x900 5+5 clear | 1280x720 5+5 clear | 1920x1200 10 clear | 1280x600 4+3+3 clear | 1100x520 3+3+2+2 clear', sized.join(' | '))
+  check('at each size of desk it is in that corner, and the line of eleven ends clear of it: six and five at 1440 by 900 and on a tall desk, three lines at 1280 across, and four on a short one', sized.join(' | ') === '1440x900 6+5 clear | 1280x720 4+4+3 clear | 1920x1200 6+5 clear | 1280x600 4+4+3 clear | 1100x520 3+3+3+2 clear', sized.join(' | '))
   // (a desk narrower than the Dock and Apps side by side: 760 across, the narrowest computer these checks
   // have. Apps is beside the Dock, not on it)
   await p.setViewportSize({ width: A.DEVICES.narrow.w, height: A.DEVICES.narrow.h })
@@ -365,7 +365,7 @@ const check = (name, ok, detail = '') => {
   const N = '.wf[data-app="notepad"]'
   const mark = await p.evaluate(() => { const ids = [...document.querySelectorAll('.desk .desk__item')].map((i) => i.dataset.desk); const b = document.querySelector('[data-desk="notepad"]'); const paths = [...b.querySelectorAll('.desk__icon svg.app-icon path')]; return { before: ids[ids.indexOf('notepad') - 1], last: ids[ids.length - 1], says: b.getAttribute('aria-label'), name: b.querySelector('.desk__name').textContent, tile: paths[paths.length - 2]?.getAttribute('fill'), ink: paths[paths.length - 1]?.getAttribute('fill'), drawn: (paths[paths.length - 1]?.getAttribute('d') ?? '').slice(0, 22), dock: document.querySelectorAll('.dock [data-dock-app="notepad"]').length } })
   // (Notion's mark, as the Simple Icons set publishes its outline: black, on a white tile)
-  check('Notepad is on the desk, after Hall of Fame and the last of the line, under Notion’s mark: black on a white tile. It is not in the Dock', mark.before === 'halloffame' && mark.last === 'notepad' && mark.says === 'Notepad, desktop icon' && mark.name === 'Notepad' && mark.tile === '#fff' && mark.ink === '#111' && mark.drawn.startsWith('M4.459 4.208c.746.606') && mark.dock === 0, JSON.stringify(mark))
+  check('Notepad is on the desk, after Hall of Fame and before Write, the last of the line, under Notion’s mark: black on a white tile. It is not in the Dock', mark.before === 'halloffame' && mark.last === 'write' && mark.says === 'Notepad, desktop icon' && mark.name === 'Notepad' && mark.tile === '#fff' && mark.ink === '#111' && mark.drawn.startsWith('M4.459 4.208c.746.606') && mark.dock === 0, JSON.stringify(mark))
   await p.locator('[data-desk="notepad"]').dblclick()
   await p.waitForSelector(`${N}[data-open] .pg-row`, { timeout: 15000 })
   await p.waitForTimeout(800)
@@ -482,6 +482,247 @@ const check = (name, ok, detail = '') => {
   check('with the desk dark it is Notion’s own dark: the page and the bar over it on #191919, the sidebar on #202020, the words Notion’s pale ink; and every grey in it reads at 4.5 to 1 and over on its ground (a section’s label, a row, the search’s own word, a link, a to-do that is done)', dark.theme === 'dark' && dark.page === 'rgb(25, 25, 25)' && dark.bar === 'rgb(25, 25, 25)' && dark.side === 'rgb(32, 32, 32)' && dark.ink === 'rgb(240, 239, 237)' && [dark.label, dark.row, dark.search, dark.words, dark.lead, darkDone].every((n) => n >= 4.5), JSON.stringify({ ...dark, done: darkDone }))
   check('nothing went wrong on the way (Notepad)', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
   await t.ctx.close()
+
+  // ---- Write (Dom, 1 Dec: "New app called Write which is the actual mac app 'Pages' to contain Essays, change the
+  // background app colour to blue"). On the desk beside Notepad, under Pages' icon on blue. Its window is Pages'
+  // own, as Apple's Pages User Guide for Mac draws it: the toolbar across its head, a white US Letter page on
+  // Pages' grey with real page breaks, the Format sidebar at its right, the word count at its foot. Shrug has
+  // supplied no essays yet, so it opens on a blank document a visitor can really write in, kept in their browser
+  t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty' })
+  p = t.page
+  await p.waitForSelector('[data-desk="write"]', { timeout: 20000 })
+  await p.waitForTimeout(1000)
+  const WR = '.wf[data-app="write"]'
+  const pen = await p.evaluate(() => { const ids = [...document.querySelectorAll('.desk .desk__item')].map((i) => i.dataset.desk); const b = document.querySelector('[data-desk="write"]'); const svg = b.querySelector('.desk__icon svg.app-icon'); return { before: ids[ids.indexOf('write') - 1], last: ids[ids.length - 1], says: b.getAttribute('aria-label'), name: b.querySelector('.desk__name').textContent, ground: [...svg.querySelectorAll('linearGradient')][0] ? [...[...svg.querySelectorAll('linearGradient')][0].querySelectorAll('stop')].map((s) => s.getAttribute('stop-color')).join(' ') : null, pen: svg.querySelectorAll('path[data-pen]').length, line: svg.querySelectorAll('rect[data-line]').length, pictures: svg.querySelectorAll('image').length, dock: document.querySelectorAll('.dock [data-dock-app="write"]').length } })
+  check('Write is on the desk beside Notepad, the last of the line, under Pages’ icon as macOS draws it now, a pen laid over the line it has drawn, on a blue ground where Pages’ is orange; it is drawn here and is no picture from a file, and it is not in the Dock', pen.before === 'notepad' && pen.last === 'write' && pen.says === 'Write, desktop icon' && pen.name === 'Write' && pen.ground === '#2f8dff #0a3db8' && pen.pen === 1 && pen.line === 1 && pen.pictures === 0 && pen.dock === 0, JSON.stringify(pen))
+  await p.locator('[data-desk="write"]').dblclick()
+  await p.waitForSelector(`${WR}[data-open] .wr-text`, { timeout: 15000 })
+  await p.waitForTimeout(900)
+  /** Write's window: how it is named, its toolbar, its page, its sidebar, its word count, and where the caret is. */
+  const write = () => p.evaluate((WR) => {
+    const w = document.querySelector(WR)
+    const box = (el) => { const r = el?.getBoundingClientRect(); return r ? { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) } : null }
+    const o = w.getBoundingClientRect()
+    const tools = [...w.querySelectorAll('.wr-tools .wr-tool')]
+    const text = w.querySelector('.wr-text')
+    const doc = w.querySelector('.wr-doc')
+    const zoom = doc ? doc.getBoundingClientRect().width / 612 : 0
+    const sheets = [...w.querySelectorAll('.wr-sheet')].map((s) => s.getBoundingClientRect())
+    const lines = text ? [...text.querySelectorAll('p')].flatMap((el) => { const range = document.createRange(); range.selectNodeContents(el); return [...range.getClientRects()].filter((r) => r.width > 0 && r.height > 0) }) : []
+    const side = w.querySelector('.wr-side')
+    return {
+      front: document.querySelector('.wf[data-active]')?.dataset.app, tab: document.title, menu: document.querySelector('.menubar__menu[data-strong] .menubar__title')?.textContent, menus: [...document.querySelectorAll('.menubar [data-menu-title]')].map((b) => b.dataset.menuTitle).join(' '),
+      name: w.querySelector('.wr-name')?.textContent.trim() ?? null, bar: Math.round(w.querySelector('.ss-window__bar').getBoundingClientRect().height), barGround: getComputedStyle(w.querySelector('.ss-window__bar')).backgroundColor, lights: Math.round(w.querySelector('.wf__lights .wf__light').getBoundingClientRect().top + w.querySelector('.wf__lights .wf__light').getBoundingClientRect().height / 2 - o.top),
+      tools: tools.map((b) => `${b.querySelector('.wr-tool__name').textContent.trim()}${b.getAttribute('aria-disabled') === 'true' ? '-' : ''}${b.getAttribute('aria-pressed') === 'true' ? '*' : ''}`).join(' | '), glyphs: tools.every((b) => !!b.querySelector('.wr-tool__glyph svg, .wr-tool__glyph select')), named: tools.every((b) => { const g = b.querySelector('.wr-tool__glyph').getBoundingClientRect(); const n = b.querySelector('.wr-tool__name').getBoundingClientRect(); return n.top >= g.bottom - 1 && getComputedStyle(b.querySelector('.wr-tool__name')).fontSize === '11px' }), zoomed: w.querySelector('.wr-zoom')?.value ?? null,
+      ground: getComputedStyle(w.querySelector('.wr-canvas') ?? w).backgroundColor, bodyGround: getComputedStyle(w.querySelector('.wrwin__body')).backgroundColor, pages: sheets.length, sheet: sheets[0] ? { w: Math.round(sheets[0].width / zoom), h: Math.round(sheets[0].height / zoom), white: getComputedStyle(w.querySelector('.wr-sheet')).backgroundColor } : null, gap: sheets[1] ? Math.round((sheets[1].top - sheets[0].bottom) / zoom) : null, zoom: Math.round(zoom * 100),
+      margins: text && sheets[0] ? { left: Math.round((text.getBoundingClientRect().left - sheets[0].left) / zoom), top: Math.round((text.getBoundingClientRect().top - sheets[0].top) / zoom), wide: Math.round(text.getBoundingClientRect().width / zoom) } : null,
+      // (every line of words, and where it lies on its page: none is in the margin at a page's head or foot, nor between two pages)
+      lines: lines.length, astray: lines.filter((r) => !sheets.some((s) => r.top >= s.top + 72 * zoom - 2 && r.bottom <= s.bottom - 72 * zoom + 2)).length, onPages: [...new Set(lines.map((r) => sheets.findIndex((s) => r.top >= s.top && r.bottom <= s.bottom) + 1))].join(' '),
+      role: text?.getAttribute('role'), editable: text?.isContentEditable ?? null, says: text?.getAttribute('aria-label'), caret: document.activeElement === text, html: text?.innerHTML ?? null, words: text?.innerText.trim() ?? null,
+      blocks: text ? [...text.children].map((el) => (el.hasAttribute('data-break') ? 'break' : `${el.getAttribute('data-style')}${el.getAttribute('data-align') ? '/' + el.getAttribute('data-align') : ''}${el.getAttribute('data-size') ? '@' + el.getAttribute('data-size') : ''}`)).join(' ') : null,
+      first: text?.firstElementChild ? { size: getComputedStyle(text.firstElementChild).fontSize, weight: getComputedStyle(text.firstElementChild).fontWeight, align: getComputedStyle(text.firstElementChild).textAlign, face: getComputedStyle(text.firstElementChild).fontFamily.split(',')[0].replace(/"/g, '') } : null,
+      side: side ? { says: side.getAttribute('aria-label'), head: side.querySelector('.wr-side__head').textContent, wide: Math.round(side.getBoundingClientRect().width), right: Math.round(o.right - side.getBoundingClientRect().right), style: side.querySelector('.wr-style')?.getAttribute('aria-label') ?? null, tabs: [...side.querySelectorAll('.wr-tabs__tab')].map((el) => `${el.textContent.trim()}${el.getAttribute('aria-current') ? '*' : ''}${el.getAttribute('aria-disabled') === 'true' ? '-' : ''}`).join(' | '), size: side.querySelector('[data-size-field]')?.value ?? null, marks: [...side.querySelectorAll('.wr-seg--marks .wr-seg__key')].map((el) => `${el.getAttribute('aria-label')}${el.getAttribute('aria-pressed') === 'true' ? '*' : ''}`).join(' | '), aligns: [...side.querySelectorAll('.wr-seg--align .wr-seg__key')].map((el) => `${el.getAttribute('aria-label')}${el.getAttribute('aria-pressed') === 'true' ? '*' : ''}`).join(' | '), off: [...side.querySelectorAll('[aria-disabled="true"]')].map((el) => el.getAttribute('aria-label') ?? el.textContent.trim()).join(' | '), facts: [...side.querySelectorAll('.wr-facts dt')].map((el) => `${el.textContent}: ${el.nextElementSibling.textContent}`).join(' | ') } : null,
+      count: w.querySelector('[data-count]')?.innerText.replace(/\s+/g, ' ').trim() ?? null, countAt: (() => { const c = box(w.querySelector('[data-count]')); const g = box(w.querySelector('.wr-canvas')); return c && g ? { middle: Math.abs(c.x + c.w / 2 - (g.x + g.w / 2)) <= 12, foot: g.y + g.h - (c.y + c.h) } : null })(),
+      list: w.querySelector('.wr-list') ? [...w.querySelectorAll('.wr-shelf')].map((s) => `${s.getAttribute('aria-label')}: ${[...s.querySelectorAll('.wr-file')].map((f) => `${f.querySelector('.wr-file__name').textContent}${f.querySelector('.wr-file__date') ? ' (' + f.querySelector('.wr-file__date').textContent + ')' : ''}`).join(', ')}`).join(' / ') : null,
+    }
+  }, WR)
+  let wr = await write()
+  check('opened, it is a window in front, named Write in the menu bar and in the tab, with a File menu as Pages has; Shrug has supplied no essays, so it opens on a new blank document, “Untitled”, with the caret on its page', wr.front === 'write' && wr.menu === 'Write' && /^Write · /.test(wr.tab) && wr.menus === 'mark app file go window' && wr.name === 'Untitled' && wr.list === null && wr.role === 'textbox' && wr.editable && wr.says === 'Untitled, the document' && wr.caret && wr.words === '', JSON.stringify({ front: wr.front, menu: wr.menu, tab: wr.tab, menus: wr.menus, name: wr.name, caret: wr.caret }))
+  // (Pages' own measures, read off the pictures in Apple's Pages User Guide for Mac: styles/desk/essays.css says which)
+  check('its head is Pages’ own: 69 tall on Pages’ pale grey, the lights 14 down it, and the toolbar’s buttons each under its glyph with its name set 11: View, Zoom and Add Page at the left; Insert, Table, Chart, Text, Shape, Media and Comment in the middle; Share, Format and Document at the right. What this page cannot do (a table, a chart, a text box, a shape, a picture, a comment, sharing) is dim and says it is unavailable, and Format is on', wr.bar === 69 && wr.barGround === 'rgb(249, 249, 249)' && wr.lights === 14 && wr.tools === 'View | Zoom | Add Page | Insert | Table- | Chart- | Text- | Shape- | Media- | Comment- | Share- | Format* | Document' && wr.glyphs && wr.named, JSON.stringify({ bar: wr.bar, ground: wr.barGround, lights: wr.lights, tools: wr.tools, glyphs: wr.glyphs, named: wr.named }))
+  check('under it is one white page on Pages’ grey: US Letter, 612 by 792 points, shown at Pages’ 125%, with an inch of margin, so the words are set 468 across', wr.bodyGround === 'rgb(236, 236, 236)' && wr.pages === 1 && wr.sheet.w === 612 && wr.sheet.h === 792 && wr.sheet.white === 'rgb(255, 255, 255)' && wr.zoom === 125 && wr.zoomed === '125' && wr.margins.left === 72 && wr.margins.top === 72 && wr.margins.wide === 468, JSON.stringify({ ground: wr.bodyGround, sheet: wr.sheet, zoom: wr.zoom, margins: wr.margins }))
+  check('at its right is the Format sidebar, 262 across: “Text” at its head, the paragraph’s style (Body), Style, Layout and More, the font, the size (11 pt), bold, italic, underline and strikethrough, and the four alignments, the left one on. What cannot work here is dim and says it is unavailable: Layout and More, the font and typeface, the character styles, the colour, the indents, the spacing and the lists', wr.side.says === 'Format' && wr.side.head === 'Text' && wr.side.wide === 262 && wr.side.right === 0 && wr.side.style === 'Paragraph style: Body' && wr.side.tabs === 'Style* | Layout- | More-' && wr.side.size === '11 pt' && wr.side.marks === 'Bold | Italic | Underline | Strikethrough' && wr.side.aligns === 'Align left* | Align center | Align right | Justify' && wr.side.off === 'Layout | More | Font: Helvetica Neue | Typeface: Regular | Advanced options | Character style: None | Text color: black | Decrease indent | Increase indent | Line spacing: 1.0 | Bullets and lists: None', JSON.stringify(wr.side))
+  check('and at the foot of the page’s ground, in its middle, the word count: 0 words', wr.count === '0 words' && wr.countAt.middle && wr.countAt.foot >= 0 && wr.countAt.foot <= 40, JSON.stringify({ count: wr.count, at: wr.countAt }))
+
+  // a visitor can really write in it: a title, then body text under it, which a new paragraph after a title is
+  await p.locator(`${WR} .wr-style`).click()
+  await p.waitForTimeout(250)
+  const styles = await p.evaluate((WR) => { const m = document.querySelector(`${WR} .wr-menu`); return { says: m?.getAttribute('aria-label'), items: [...(m?.querySelectorAll('[role="menuitemradio"]') ?? [])].map((b) => `${b.getAttribute('aria-label')}${b.getAttribute('aria-checked') === 'true' ? '*' : ''}:${getComputedStyle(b.querySelector('[data-style]')).fontSize}`).join(' | ') } }, WR)
+  check('the paragraph’s style lets down Pages’ list of them, each set in its own look, the one in use ticked: Title, Subtitle, Heading, Heading 2, Body and Caption', styles.says === 'Paragraph Styles' && styles.items === 'Title:30px | Subtitle:21px | Heading:18px | Heading 2:16px | Body*:12px | Caption:12px', JSON.stringify(styles))
+  await p.locator(`${WR} .wr-menu [data-choice="title"]`).click()
+  await p.keyboard.type('[A sample title]')
+  await p.keyboard.press('Enter')
+  await p.keyboard.type('[One two three.] ')
+  await p.waitForTimeout(600)
+  wr = await write()
+  check('Title chosen, what is typed is a title, 30 points and bold in Helvetica Neue, and the keyboard is back on the page for it; Return after it begins a paragraph of body text; the count says six words', wr.blocks === 'title body' && wr.first.size === '30px' && wr.first.weight === '700' && wr.first.face === 'Helvetica Neue' && wr.words.replace(/\s+/g, ' ') === '[A sample title] [One two three.]' && wr.count === '6 words' && wr.caret && wr.side.style === 'Paragraph style: Body', JSON.stringify({ blocks: wr.blocks, first: wr.first, words: wr.words, count: wr.count, style: wr.side.style }))
+  // the marks: bold, by its key in the sidebar, for what is typed next; and by the keyboard's own
+  await p.locator(`${WR} [data-key="bold"]`).click()
+  await p.keyboard.type('[bold]')
+  await p.locator(`${WR} [data-key="bold"]`).click()
+  await p.locator(`${WR} [data-key="italic"]`).click()
+  await p.keyboard.type('[italic]')
+  await p.locator(`${WR} [data-key="italic"]`).click()
+  await p.locator(`${WR} [data-key="underline"]`).click()
+  await p.keyboard.type('[underlined]')
+  await p.waitForTimeout(300)
+  wr = await write()
+  check('Bold, Italic and Underline each mark what is typed after they are pressed, and say they are on while they are', /<b>\[bold\]<\/b>/.test(wr.html) && /<i>\[italic\]<\/i>/.test(wr.html) && /<u>\[underlined\]<\/u>/.test(wr.html) && wr.side.marks === 'Bold | Italic | Underline* | Strikethrough', JSON.stringify({ html: wr.html.slice(0, 300), marks: wr.side.marks }))
+  await p.locator(`${WR} [data-key="underline"]`).click()
+  // the alignment, and the size of the words, of the paragraph the caret is in
+  await p.locator(`${WR} [data-key="center"]`).click()
+  await p.locator(`${WR} [data-size-step="up"]`).click()
+  await p.locator(`${WR} [data-size-step="up"]`).click()
+  await p.waitForTimeout(300)
+  wr = await write()
+  check('Align center centres the paragraph the caret is in, and says it is on; the size’s arrows make its words a point larger at each press, 13 from 11, and the field says so', wr.blocks === 'title body/center@13' && wr.side.aligns === 'Align left | Align center* | Align right | Justify' && wr.side.size === '13 pt' && (await p.evaluate((WR) => { const el = document.querySelector(`${WR} .wr-text`).children[1]; return `${getComputedStyle(el).textAlign} ${getComputedStyle(el).fontSize}` }, WR)) === 'center 13px', JSON.stringify({ blocks: wr.blocks, aligns: wr.side.aligns, size: wr.side.size }))
+  await p.locator(`${WR} [data-size-field]`).fill('24')
+  await p.keyboard.press('Enter')
+  await p.waitForTimeout(300)
+  wr = await write()
+  check('a size typed into the field and entered is the paragraph’s size', wr.blocks === 'title body/center@24' && wr.side.size === '24 pt', JSON.stringify({ blocks: wr.blocks, size: wr.side.size }))
+  await p.locator(`${WR} [data-key="left"]`).click()
+  await p.locator(`${WR} .wr-style`).click()
+  await p.locator(`${WR} .wr-menu [data-choice="body"]`).click()
+  await p.waitForTimeout(300)
+  wr = await write()
+  check('Align left puts it back, and its style chosen again makes it that style’s size once more', wr.blocks === 'title body' && wr.side.size === '11 pt', JSON.stringify({ blocks: wr.blocks, size: wr.side.size }))
+
+  // real page breaks: Add Page begins a new page, and words that run past a page's foot go on at the head of the next
+  await p.locator(`${WR} [data-tool="add"]`).click()
+  await p.waitForTimeout(500)
+  await p.keyboard.type('[On the second page]')
+  await p.waitForTimeout(500)
+  wr = await write()
+  check('Add Page begins a new page: a second white page under the first, fourteen points of the grey between them, and what is typed next is at its head, an inch down it', wr.pages === 2 && wr.gap === 14 && wr.blocks === 'title body break body' && wr.onPages === '1 2' && wr.astray === 0 && wr.caret, JSON.stringify({ pages: wr.pages, gap: wr.gap, blocks: wr.blocks, on: wr.onPages, astray: wr.astray }))
+  for (let i = 0; i < 44; i++) { await p.keyboard.press('Enter'); await p.keyboard.type(`[Line ${i + 2}]`) }
+  await p.waitForTimeout(700)
+  wr = await write()
+  check('words that run past the foot of a page go on at the head of the next, as a word processor sets them: three pages now, and no line of them is in a page’s margin or in the grey between two pages', wr.pages === 3 && wr.onPages === '1 2 3' && wr.astray === 0 && wr.lines >= 46, JSON.stringify({ pages: wr.pages, on: wr.onPages, astray: wr.astray, lines: wr.lines }))
+  await p.locator(`${WR} [data-tool="insert"]`).click()
+  await p.waitForTimeout(250)
+  const insert = await p.evaluate((WR) => [...document.querySelectorAll(`${WR} .wr-menu [role="menuitem"]`)].map((b) => b.textContent.trim()).join(' | '), WR)
+  await p.locator(`${WR} .wr-menu [data-choice="break"]`).click()
+  await p.waitForTimeout(500)
+  await p.keyboard.type('[After a page break]')
+  await p.waitForTimeout(500)
+  wr = await write()
+  check('Insert offers what can be put in here, a page break and the date; a page break put in where the caret is begins a fourth page', insert === 'Page Break | Date & Time' && wr.pages === 4 && wr.onPages === '1 2 3 4' && wr.astray === 0 && /break body$/.test(wr.blocks), JSON.stringify({ insert, pages: wr.pages, on: wr.onPages, astray: wr.astray }))
+  // the zoom, the word count and the two sidebars
+  await p.locator(`${WR} .wr-zoom`).selectOption('75')
+  await p.waitForTimeout(500)
+  wr = await write()
+  check('Zoom draws the pages smaller or larger, and they are still US Letter with their words where they were: at 75% still four pages, and no line astray', wr.zoom === 75 && wr.sheet.w === 612 && wr.sheet.h === 792 && wr.pages === 4 && wr.astray === 0, JSON.stringify({ zoom: wr.zoom, sheet: wr.sheet, pages: wr.pages, astray: wr.astray }))
+  await p.locator(`${WR} .wr-zoom`).selectOption('125')
+  await p.locator(`${WR} [data-tool="view"]`).click()
+  await p.waitForTimeout(250)
+  await p.locator(`${WR} .wr-menu [data-choice="count"]`).click()
+  await p.waitForTimeout(300)
+  const hidden = (await write()).count
+  await p.locator(`${WR} [data-tool="view"]`).click()
+  await p.waitForTimeout(250)
+  const offer = await p.locator(`${WR} .wr-menu [data-choice="count"]`).innerText()
+  await p.locator(`${WR} .wr-menu [data-choice="count"]`).click()
+  await p.waitForTimeout(300)
+  wr = await write()
+  check('View hides the word count and shows it again, as Pages’ View does; shown, it counts the words that have been typed', hidden === null && offer.trim() === 'Show Word Count' && /^\d+ words$/.test(wr.count) && Number(wr.count.split(' ')[0]) === (wr.words.match(/\S+/g) ?? []).length, JSON.stringify({ hidden, offer, count: wr.count }))
+  await p.locator(`${WR} [data-tool="document"]`).click()
+  await p.waitForTimeout(300)
+  wr = await write()
+  check('Document shows the document’s own sidebar in Format’s place: its paper, its margins, how many pages it has, and where it is kept', wr.side.says === 'Document' && wr.side.head === 'Document' && wr.side.facts === 'Paper Size: US Letter, 8.5 × 11 inches | Page Orientation: Portrait | Document Margins: 1 inch at the top, the bottom, the left and the right | Pages: 4 | Kept: In this browser, and nowhere else' && /Format \| Document\*$/.test(wr.tools), JSON.stringify(wr.side))
+  await p.locator(`${WR} [data-tool="document"]`).click()
+  await p.waitForTimeout(300)
+  const wide = await write()
+  await p.locator(`${WR} [data-tool="format"]`).click()
+  await p.waitForTimeout(300)
+  check('pressed again it puts the sidebar away, and the page has the window’s width; Format brings its sidebar back', wide.side === null && (await write()).side?.says === 'Format')
+
+  // kept in the visitor's own browser: over a reload it is as it was left
+  const typed = (await write()).html
+  await p.waitForTimeout(700)
+  await p.reload({ waitUntil: 'load' })
+  await p.waitForSelector(`${WR}[data-open] .wr-text`, { timeout: 20000 })
+  await p.waitForTimeout(1200)
+  wr = await write()
+  check('what was typed is kept in the visitor’s own browser: after a reload Write is open on the same document, every word, style and page break as it was left, on its four pages', wr.name === 'Untitled' && wr.html === typed && wr.pages === 4 && wr.astray === 0 && /^\[A sample title\]/.test(wr.words), JSON.stringify({ name: wr.name, same: wr.html === typed, pages: wr.pages }))
+  const kept = await p.evaluate(() => { const k = JSON.parse(localStorage.getItem('shrug:write.v1') ?? 'null'); return k ? { docs: k.docs.map((d) => d.name).join(), open: k.docs.some((d) => d.id === k.open), sent: performance.getEntriesByType('resource').filter((r) => /write|essay|doc/i.test(new URL(r.name).pathname) && !/\.(js|css)$/.test(new URL(r.name).pathname)).length } : null })
+  check('it is kept there and nowhere else: one document, Untitled, in the browser’s own storage, and nothing of it sent anywhere', !!kept && kept.docs === 'Untitled' && kept.open && kept.sent === 0, JSON.stringify(kept))
+
+  // a way to start another, and to come back to one: the File menu, as Pages has, and the list of documents
+  await p.locator('[data-menu-title="file"]').click()
+  await p.waitForTimeout(250)
+  const file = await p.evaluate(() => [...document.querySelectorAll('[data-menu="file"] [data-menu-item] .menu__label')].map((el) => el.textContent).join(' | '))
+  await p.locator('[data-menu="file"] [data-menu-item]', { hasText: 'New' }).click()
+  await p.waitForSelector(`${WR} .wr-text`, { timeout: 8000 })
+  await p.waitForTimeout(600)
+  wr = await write()
+  check('the File menu has New and Open…; New begins another blank document, “Untitled 2”, of one page, with nothing in it', file === 'New | Open…' && wr.name === 'Untitled 2' && wr.words === '' && wr.pages === 1 && wr.blocks === 'body', JSON.stringify({ file, name: wr.name, pages: wr.pages }))
+  await p.locator(`${WR} .wr-text`).click()
+  await p.keyboard.type('[A second sample document]')
+  await p.waitForTimeout(700)
+  await p.locator(`${WR} [data-back]`).click()
+  await p.waitForSelector(`${WR} .wr-list`, { timeout: 8000 })
+  await p.waitForTimeout(500)
+  wr = await write()
+  const tiles = await p.evaluate((WR) => [...document.querySelectorAll(`${WR} .wr-file`)].map((f) => { const th = f.querySelector('.wr-thumb'); const r = th.getBoundingClientRect(); return { name: f.querySelector('.wr-file__name').textContent, says: [...f.children].filter((el) => !el.classList.contains('wr-thumb')).map((el) => el.textContent).join(''), named: f.getAttribute('aria-label'), thumb: `${Math.round(r.width)}x${Math.round(r.height)}`, page: !!th.querySelector('.wr-thumb__page'), words: th.querySelector('.wr-thumb__page')?.textContent.slice(0, 16) ?? '', under: f.querySelector('.wr-file__name').getBoundingClientRect().top >= r.bottom } }), WR)
+  const today = await p.evaluate(() => new Intl.DateTimeFormat('en-US', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date()))
+  check('“Documents”, at the window’s head, leads to the list of them, as Pages lists documents: New Document first, and then the visitor’s own under “In This Browser”, the one last changed first, each the first page of the document, small, over its name and the day it was changed, which are what it says of itself', wr.list === `New: New Document / In This Browser: Untitled 2 (${today}), Untitled (${today})` && tiles.length === 3 && tiles.every((x) => x.thumb === '88x114' && x.under) && tiles[1].page && tiles[1].words === '[A second sample' && tiles[2].words === '[A sample title]' && tiles[1].says === `Untitled 2, ${today}` && tiles[1].named === null, JSON.stringify({ list: wr.list, tiles }))
+  await p.locator(`${WR} .wr-file[data-file^="doc:"]`).nth(1).click()
+  await p.waitForSelector(`${WR} .wr-text`, { timeout: 8000 })
+  await p.waitForTimeout(600)
+  wr = await write()
+  check('a document pressed there opens: the first one comes back as it was left, on its four pages', wr.name === 'Untitled' && wr.html === typed && wr.pages === 4, JSON.stringify({ name: wr.name, pages: wr.pages }))
+  await p.locator('[data-menu-title="file"]').click()
+  await p.waitForTimeout(250)
+  await p.locator('[data-menu="file"] [data-menu-item]', { hasText: 'Open' }).click()
+  await p.waitForSelector(`${WR} .wr-list`, { timeout: 8000 })
+  await p.locator(`${WR} .wr-file[data-file="new"]`).click()
+  await p.waitForSelector(`${WR} .wr-text`, { timeout: 8000 })
+  await p.waitForTimeout(500)
+  wr = await write()
+  check('Open…, in the File menu, leads to the same list, and New Document there begins a third', wr.name === 'Untitled 3' && wr.words === '', wr.name)
+  check('nothing went wrong on the way (Write)', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
+  await t.ctx.close()
+
+  // ---- Essays. An essay is data (src/data/essays.ts), and Shrug has supplied none: the list that is shipped is
+  // empty, which is why Write opened on a blank document above. Here the page is handed one before it starts, a
+  // sample whose every word is in square brackets (nothing on the site hands it any), to hold how an essay is
+  // listed and drawn to what the data says
+  const SAMPLE = { id: 'sample', title: '[Sample essay]', subtitle: '[A line under its title]', by: '[Author]', date: '2026-11-30', body: [{ kind: 'paragraph', text: '[A first paragraph.]' }, { kind: 'heading', text: '[A heading]' }, ...Array.from({ length: 14 }, (_, i) => ({ kind: 'paragraph', text: `[Paragraph ${i + 2}.] ${'[sample words] '.repeat(60)}` })), { kind: 'subheading', text: '[A smaller heading]' }, { kind: 'quote', text: '[A quotation.]', by: '[Who said it]' }, { kind: 'picture', src: 'og.png', alt: '[A sample picture]', wide: 1200, tall: 630, caption: '[A line under the picture]' }] }
+  const shipped = await (async () => { const src = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'src', 'data', 'essays.ts'), 'utf8'); return /const OWN: Essay\[\] = \[\]\n/.test(src) })()
+  check('the list of essays that is shipped is empty: Shrug has supplied none, and none is made up', shipped)
+  t = await A.open(browser, { device: 'desktop', base: BASE, goto: false })
+  p = t.page
+  await p.addInitScript((essay) => { window.__shrugEssays = [essay] }, SAMPLE)
+  await p.goto(`${BASE}?still&empty&open=write`, { waitUntil: 'load' })
+  await p.waitForSelector(`${WR}[data-open] .wr-list`, { timeout: 20000 })
+  await p.waitForTimeout(900)
+  wr = await write()
+  const essayTile = await p.evaluate((WR) => { const f = document.querySelector(`${WR} .wr-file[data-file="essay:sample"]`); const th = f.querySelector('.wr-thumb'); return { says: [...f.children].filter((el) => !el.classList.contains('wr-thumb')).map((el) => el.textContent).join(''), page: th.querySelector('.wr-thumb__page [data-style="title"]')?.textContent ?? null, thumb: `${Math.round(th.getBoundingClientRect().width)}x${Math.round(th.getBoundingClientRect().height)}` } }, WR)
+  check('with an essay in the data, Write opens on the list, the way Pages lists documents: under “Essays”, New Document and then the essay, the first page of it, small, over its title and its date', wr.front === 'write' && wr.name === 'Write' && wr.list === 'Essays: New Document, [Sample essay] (Nov 30, 2026)' && essayTile.says === '[Sample essay], by [Author], Nov 30, 2026' && essayTile.page === '[Sample essay]' && essayTile.thumb === '88x114', JSON.stringify({ list: wr.list, essayTile }))
+  await p.locator(`${WR} .wr-file[data-file="essay:sample"]`).click()
+  await p.waitForSelector(`${WR} .wr-text`, { timeout: 8000 })
+  await p.waitForFunction((WR) => [...document.querySelectorAll(`${WR} .wr-text img`)].every((img) => img.complete), WR, { timeout: 8000 }).catch(() => {})
+  await p.waitForTimeout(900)
+  wr = await write()
+  const drawn = await p.evaluate((WR) => { const tx = document.querySelector(`${WR} .wr-text`); const img = tx.querySelector('img'); const sheets = [...document.querySelectorAll(`${WR} .wr-sheet`)].map((s) => s.getBoundingClientRect()); const r = img.getBoundingClientRect(); return { kinds: [...tx.children].map((el) => (el.hasAttribute('data-quote') ? 'quote' : el.hasAttribute('data-picture') ? 'picture' : el.hasAttribute('data-byline') ? 'byline' : el.getAttribute('data-style'))).join(' ').replace(/(body ){14}/, 'body×14 '), by: tx.querySelector('[data-byline]').textContent, quote: tx.querySelector('[data-quote]').textContent, alt: img.alt, under: tx.querySelector('.wr-under').textContent, whole: sheets.some((s) => r.top >= s.top + 2 && r.bottom <= s.bottom - 2), loaded: img.naturalWidth > 0 } }, WR)
+  check('pressed, the essay opens as a Pages document, named in the window’s head, to be read and not written in: its title, the line under it, who wrote it and the day, and its body in the data’s order, headings, paragraphs, a quotation with who said it and a picture with what it shows and the line under it', wr.name === '[Sample essay]' && wr.role === 'article' && wr.editable === false && wr.says === '[Sample essay]' && drawn.kinds === 'title subtitle byline body heading body×14 heading2 quote picture' && drawn.by === '[Author] · Nov 30, 2026' && drawn.quote === '[A quotation.][Who said it]' && drawn.alt === '[A sample picture]' && drawn.under === '[A line under the picture]' && drawn.loaded, JSON.stringify({ name: wr.name, role: wr.role, drawn }))
+  check('it is set on US Letter pages with real page breaks: its words run to several pages, no line of them in a margin or between two pages, and its picture is whole on one page', wr.pages >= 3 && wr.astray === 0 && wr.sheet.w === 612 && wr.sheet.h === 792 && drawn.whole && Number(wr.count.replace(/\D/g, '')) > 1500, JSON.stringify({ pages: wr.pages, astray: wr.astray, whole: drawn.whole, count: wr.count }))
+  check('an essay is not to be changed: Add Page and Insert are dim with the rest, and so are the sidebar’s style, marks and alignments', /^View \| Zoom \| Add Page- \| Insert- \|/.test(wr.tools) && /Bold \| Italic \| Underline \| Strikethrough \| /.test(wr.side.off) && /Align left/.test(wr.side.off) && /Paragraph style: Body|Body/.test(wr.side.off), JSON.stringify({ tools: wr.tools, off: wr.side.off }))
+  await p.locator(`${WR} [data-back]`).click()
+  await p.waitForSelector(`${WR} .wr-list`, { timeout: 8000 })
+  check('“Documents” leads back to the list', (await write()).list === 'Essays: New Document, [Sample essay] (Nov 30, 2026)')
+  check('nothing went wrong on the way (Write, with a sample essay)', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
+  await t.ctx.close()
+  // the desk's dark appearance: Pages' window as that system darkens it, the page still white
+  t = await A.open(browser, { device: 'desktop', base: BASE, goto: false })
+  p = t.page
+  await p.addInitScript(() => { try { localStorage.setItem('shrug:appearance.v1', 'dark') } catch {} })
+  await p.goto(`${BASE}?still&empty&open=write`, { waitUntil: 'load' })
+  await p.waitForSelector(`${WR}[data-open] .wr-text`, { timeout: 20000 })
+  await p.waitForTimeout(900)
+  wr = await write()
+  check('with the desk dark, Write’s window is dark as Pages’ is, its toolbar and the ground the page lies on, and the page is still white, as paper is', wr.barGround === 'rgb(46, 46, 48)' && wr.bodyGround === 'rgb(30, 30, 32)' && wr.sheet.white === 'rgb(255, 255, 255)' && wr.bar === 69, JSON.stringify({ bar: wr.barGround, ground: wr.bodyGround, sheet: wr.sheet }))
+  for (const [named, app] of [['write', 'write'], ['pages', 'write'], ['essays', 'write'], ['notepad', 'notepad'], ['notion', 'notepad']]) {
+    await p.goto(`${BASE}?still&empty&open=${named}`, { waitUntil: 'load' })
+    await p.waitForSelector(`.wf[data-app="${app}"][data-open]`, { timeout: 20000 }).catch(() => {})
+    await p.waitForTimeout(500)
+    const got = await p.evaluate(() => ({ front: document.querySelector('.wf[data-active]')?.dataset.app ?? null, menu: document.querySelector('.menubar__menu[data-strong] .menubar__title')?.textContent }))
+    check(`an address that asks for “${named}” opens ${app === 'write' ? 'Write' : 'Notepad'}`, got.front === app && got.menu === (app === 'write' ? 'Write' : 'Notepad'), JSON.stringify(got))
+  }
+  check('nothing went wrong on the way (Write, dark, and by its addresses)', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
+  await t.ctx.close()
+
 
   // ---- someone logged in opens their card for the first time: the card, with no way to sign in before it
   t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty' })

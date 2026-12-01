@@ -66,8 +66,8 @@ export function useThen() {
 /** What stands in an app's place in 2002, on the desk and in the Dock: the game where Photo Booth is (which
  * did not exist), and nothing where YouTube is (nor did it), nor where ModRetro and Wallpapers are (that
  * year's desk wears its own picture and no other: Dom, 30 Nov). Everything else is itself. */
-// (nor where Notepad, Hall of Fame and the Dashboard are: each is today's alone)
-export const appThen = (id: AppId, then: boolean): AppId | null => (!then ? id : id === 'photobooth' ? 'arcade' : id === 'youtube' || id === 'modretro' || id === 'wallpapers' || id === 'notepad' || id === 'halloffame' || id === 'dashboard' ? null : id)
+// (nor where Notepad, Write, Hall of Fame and the Dashboard are: each is today's alone)
+export const appThen = (id: AppId, then: boolean): AppId | null => (!then ? id : id === 'photobooth' ? 'arcade' : id === 'youtube' || id === 'modretro' || id === 'wallpapers' || id === 'notepad' || id === 'write' || id === 'halloffame' || id === 'dashboard' ? null : id)
 
 export const nameThen = (id: string, name: string, then: boolean) => (then ? (NAMES_2002[id] ?? name) : name)
 

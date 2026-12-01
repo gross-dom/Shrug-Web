@@ -34,6 +34,7 @@ export type AppId =
   | 'bench'
   | 'apps'
   | 'notepad'
+  | 'write'
   | 'halloffame'
   | 'dashboard'
 
@@ -432,6 +433,21 @@ export const APPS: Record<AppId, AppSpec> = {
     lightsY: 22,
     dock: null,
   },
+  // Write (Dom, 1 Dec: "New app called Write which is the actual mac app 'Pages' to contain Essays, change the
+  // background app colour to blue"): Pages' own window, with a page to write on and Shrug's essays to read
+  // (src/apps/Essays.tsx). On the desk beside Notepad, under Pages' icon on blue; today's alone. (It is not the
+  // Write of 30 Nov, which is Notepad now. Its lights are 14 down, level with the name in Pages' bar)
+  write: {
+    id: 'write',
+    name: 'Write',
+    blurb: 'Essays, and a page to write on',
+    size: fit({ w: 0.8, h: 0.95 }, { w: 880, h: 600 }, { w: 1180, h: 780 }),
+    min: { w: 700, h: 460 },
+    nudge: { x: -6, y: 0 },
+    resizable: true,
+    lightsY: 14,
+    dock: null,
+  },
   // Hall of Fame (Dom, 30 Nov): what people have said on X about the companies Shrug has backed, as a feed set
   // out after X's own (src/apps/HallOfFame.tsx). On the desk, under X's own mark; today's alone
   halloffame: {
@@ -481,7 +497,7 @@ export const APP_IDS = Object.keys(APPS) as AppId[]
 export const DOCK_APPS = APP_IDS.filter((id) => APPS[id].dock !== null).sort((a, b) => APPS[a].dock! - APPS[b].dock!)
 
 /** The windows that are the desktop's alone, with nothing of theirs on a phone: an address that names one names nothing there. */
-export const DESK_ONLY: AppId[] = ['mail', 'quicktime', 'photobooth', 'spotify', 'youtube', 'weather', 'investors', 'portal', 'arcade', 'trash', 'modretro', 'bench', 'apps', 'notepad', 'halloffame', 'dashboard']
+export const DESK_ONLY: AppId[] = ['mail', 'quicktime', 'photobooth', 'spotify', 'youtube', 'weather', 'investors', 'portal', 'arcade', 'trash', 'modretro', 'bench', 'apps', 'notepad', 'write', 'halloffame', 'dashboard']
 
 /** The apps that are in the Dock only while they have something open, after its rule. */
 export const GUEST_APPS = APP_IDS.filter((id) => APPS[id].guest !== undefined).sort((a, b) => APPS[a].guest! - APPS[b].guest!)
@@ -532,7 +548,10 @@ export const ALIASES: Record<string, AppId> = {
   twitter: 'halloffame',
   x: 'halloffame',
   notion: 'notepad',
-  pages: 'notepad',
+  // (Write is after Apple's Pages, and holds the essays)
+  pages: 'write',
+  essays: 'write',
+  essay: 'write',
   // (WS is what Workspace is called: by its letters too)
   ws: 'workspace',
   // (Apps, by what a Mac called it before and by the word in its own field)
