@@ -16,10 +16,11 @@ import { Tray, useApp } from './ui'
 import '../styles/phone/login.css'
 
 // Logging in, on a phone: a tray (ui.tsx, after Family's), up over whichever app asked, so that nobody is
-// taken out of what they were doing. The steps are the desk's own (os/Account.tsx: an email; a number and
-// six digits by text, or six digits to an inbox for an address on the list; a name, and then a picture, the
-// first time), and so are the words. Someone logged in is shown their account in the same tray: their
-// points, My VIP, their name and picture to change, and Log Out.
+// taken out of what they were doing. The steps are the desk's own (os/Account.tsx: an email; six digits by
+// text for an account that has a number; for every other address six digits to its inbox, which prove it and
+// log nobody in, and then a number and its six digits by text, which finish the log-in; a name, and then a
+// picture, the first time), and so are the words. Someone logged in is shown their account in the same tray:
+// their points, My VIP, their name and picture to change, and Log Out.
 //
 // One thing is the phone's own. A phone's keyboard comes up only for a press on a field: let go of between
 // one step and the next, it would have to be asked for again each time. So every step that is typed is typed
@@ -34,7 +35,8 @@ export const LOGIN = 'login'
 
 type Stage =
   | { at: 'email' }
-  /** Someone new: their number. `adding`: for an account that is logged in already (it came by its inbox, or a link). */
+  /** A number. Their address is proved and nobody is logged in yet: the number finishes it. `adding`: for an
+   * account that is logged in already (a payment made it, with no number; or it came by its inbox, its number lost). */
   | { at: 'phone'; adding: boolean }
   | { at: 'code'; kind: 'new' | 'text' | 'inbox' | 'add'; phone?: string; to?: string; byInbox?: boolean; again: number }
   | { at: 'paused'; until: number; what: 'number' | 'address' }
@@ -53,10 +55,16 @@ export function addPhoneNext() {
 }
 
 function Flow({ who, why, says, dark }: { who: Member | null; why: Why; says?: string; dark: boolean }) {
-  const [at, setStage] = useState<Stage>(() => (who ? ((who.via === 'link' || numberNext) && who.needs.phone ? { at: 'phone', adding: true } : why === 'name' && who.needs.profile ? { at: 'name', first: true } : { at: 'menu' }) : { at: 'email' }))
+  // Someone who has arrived by their personal link has proved their address by it, as six digits from their
+  // inbox would, and is asked for their number at once (os/account.ts, `proved`: nobody is logged in by a link)
+  const [linked] = useState(() => {
+    const now = account.get()
+    return !who && now.status === 'anon' && now.proved?.by === 'link' ? now.proved.email : null
+  })
+  const [at, setStage] = useState<Stage>(() => (who ? (numberNext && who.needs.phone ? { at: 'phone', adding: true } : why === 'name' && who.needs.profile ? { at: 'name', first: true } : { at: 'menu' }) : linked ? { at: 'phone', adding: false } : { at: 'email' }))
   // What is only for someone logged in is not shown to nobody: should they be logged out under it, it begins again
   const stage: Stage = !who && (at.at === 'menu' || at.at === 'name' || at.at === 'picture' || (at.at === 'phone' && at.adding)) ? { at: 'email' } : at
-  const [email, setEmail] = useState('')
+  const [email, setEmail] = useState(linked ?? '')
   const [phone, setPhone] = useState('')
   const [code, setCode] = useState('')
   const [name, setName] = useState(who?.name ?? '')
@@ -68,6 +76,8 @@ function Flow({ who, why, says, dark }: { who: Member | null; why: Why; says?: s
   useEffect(() => {
     numberNext = false
   }, [])
+  /** The address that is logging in: whoever is logged in already, or the one typed. */
+  const address = () => (who?.email ?? email).trim()
 
   // The field has the keyboard from the moment the tray is up (it comes up for the press that asked for the
   // tray), and has it again whenever a step that is typed follows one that was not
@@ -83,40 +93,42 @@ function Flow({ who, why, says, dark }: { who: Member | null; why: Why; says?: s
   }
   const fail = (failed: Failed, what: 'number' | 'address') => {
     if (failed.error === 'locked') return go({ at: 'paused', until: Date.now() + (failed.retryIn ?? 600) * 1000, what })
+    // The address was proved too long ago for a number to finish it now: back to the email, which is still in the field
+    if (failed.error === 'proof' && !who) {
+      go({ at: 'email' })
+      return setTold(said('proof'))
+    }
     setTold(said(failed.error))
   }
-  /** What comes after getting in: a number for someone who came by their inbox or a link, then a name and picture the first time. */
+  /** What comes after getting in: a name and picture, the first time. */
   const onward = () => {
     const now = account.get()
     if (now.status !== 'member') return go({ at: 'email' })
-    if (now.needs.phone && now.via !== 'text') return go({ at: 'phone', adding: true })
     if (now.needs.profile) return (setName(now.name), go({ at: 'name', first: true }))
     closeSheet()
   }
 
-  // ---- An email
+  // ---- An email. `byInbox`: the six digits by email whatever the account says, for a number that is lost
   const sendEmail = async (byInbox = false) => {
-    const address = (who?.email ?? email).trim()
-    if (!address || busy) return
+    if (!address() || busy) return
     setBusy(true)
     setTold('')
-    const started = await start(address, byInbox)
+    const started = await start(address(), byInbox)
     setBusy(false)
     if ('error' in started) {
       if (started.error === 'wait' && started.step) return go({ at: 'code', kind: started.step, to: started.to, byInbox, again: Date.now() + (started.retryIn ?? 45) * 1000 })
       return fail(started, 'address')
     }
-    if (started.step === 'phone') return go({ at: 'phone', adding: false })
     go({ at: 'code', kind: started.step, to: started.step === 'text' ? started.to : undefined, byInbox, again: Date.now() + started.resendIn * 1000 })
   }
 
-  // ---- A number: someone new's, or one being added to an account
+  // ---- A number: the one that finishes a first log-in, or one being added to an account that is logged in
   const sendPhone = async () => {
     if (stage.at !== 'phone' || busy) return
     if (!phoneOf(phone)) return setTold(said('phone'))
     setBusy(true)
     setTold('')
-    const sent = stage.adding ? await addPhone(phone) : await textTo(email.trim(), phone)
+    const sent = stage.adding ? await addPhone(phone) : await textTo(address(), phone)
     setBusy(false)
     if ('error' in sent) return fail(sent, 'number')
     go({ at: 'code', kind: stage.adding ? 'add' : 'new', phone: sent.phone, again: Date.now() + sent.resendIn * 1000 })
@@ -127,13 +139,27 @@ function Flow({ who, why, says, dark }: { who: Member | null; why: Why; says?: s
     if (stage.at !== 'code') return
     setBusy(true)
     setTold('')
-    const checked = stage.kind === 'add' ? await provePhone(stage.phone!, given) : await verify({ email: (who?.email ?? email).trim(), code: given, phone: stage.kind === 'new' ? stage.phone : undefined, byInbox: stage.byInbox })
+    const checked = stage.kind === 'add' ? await provePhone(stage.phone!, given) : await verify({ email: address(), code: given, phone: stage.kind === 'new' ? stage.phone : undefined, byInbox: stage.byInbox })
     setBusy(false)
-    if ('ok' in checked) return onward()
+    if (!('error' in checked)) {
+      // The inbox's six digits, for an address with no account or an account with no number: the address is
+      // proved, and nobody is logged in. The number that finishes it is next (Dom, 1 Dec)
+      if ('step' in checked) return go({ at: 'phone', adding: false })
+      // In by their inbox, their number being lost: they may give a new one now. (They are in all the same:
+      // the tray put away here leaves them logged in)
+      if (stage.kind === 'inbox' && account.get().status === 'member') return go({ at: 'phone', adding: true })
+      return onward()
+    }
     if (checked.error === 'wrong') {
       const left = checked.left ?? Math.max(0, 4 - wrongs)
       setWrongs((n) => n + 1)
       return setTold(`That code isn’t right. ${COUNT[left] ?? left} ${left === 1 ? 'try' : 'tries'} left.`)
+    }
+    // One number, one account (Dom, 1 Dec): back to the number, which is still in the field, and why. Nobody
+    // is logged in by it; someone who was logged in already (adding a number) still is
+    if (checked.error === 'taken') {
+      go({ at: 'phone', adding: stage.kind === 'add' })
+      return setTold(said('taken'))
     }
     fail(checked, stage.kind === 'inbox' ? 'address' : 'number')
   }
@@ -142,7 +168,7 @@ function Flow({ who, why, says, dark }: { who: Member | null; why: Why; says?: s
     setBusy(true)
     setTold('')
     setCode('')
-    const sent = stage.kind === 'add' ? await addPhone(stage.phone!) : stage.kind === 'new' ? await textTo(email.trim(), stage.phone!) : await start((who?.email ?? email).trim(), stage.byInbox)
+    const sent = stage.kind === 'add' ? await addPhone(stage.phone!) : stage.kind === 'new' ? await textTo(address(), stage.phone!) : await start(address(), stage.byInbox)
     setBusy(false)
     if ('error' in sent && sent.error !== 'wait') return fail(sent, stage.kind === 'inbox' ? 'address' : 'number')
     setWrongs(0)
@@ -190,13 +216,15 @@ function Flow({ who, why, says, dark }: { who: Member | null; why: Why; says?: s
   const head = (() => {
     if (stage.at === 'email') return { head: HEADS[why ?? 'plain'].head, lead: says ?? HEADS[why ?? 'plain'].lead }
     if (stage.at === 'phone') {
-      if (!stage.adding) return { head: 'What’s your number?', lead: 'We’ll text you a code to use for logging in.' }
-      const linked = who?.via === 'link'
-      return {
-        // (someone whose payment has just made them an account confirmed nothing: they are only asked for a number)
-        head: linked ? `Welcome${who?.first ? `, ${who.first}` : ''}` : who?.needs.phone ? (who.via === 'pay' ? 'Add your number' : 'Email confirmed') : 'A new number',
-        lead: linked ? `Your link confirmed ${who!.email}. Add a phone number to finish. It’s how you’ll log in next time.` : 'Add a phone number. It’s how you’ll log in next time, with a texted code.',
-      }
+      // (someone logged in with no number is someone whose payment made their account: they confirmed nothing,
+      // and are only asked for a number. Someone logged in who has one came by their inbox, theirs being lost)
+      if (stage.adding) return { head: who?.needs.phone ? 'Add your number' : 'A new number', lead: 'Add a phone number. It’s how you’ll log in next time, with a texted code.' }
+      // Their address is proved and nobody is logged in yet: the number finishes it. (`byLink`: they came by
+      // their personal link, and have not since given another address)
+      const byLink = linked !== null && address().toLowerCase() === linked
+      return byLink
+        ? { head: 'Welcome', lead: `Your link confirmed ${linked}. Add a phone number to finish. It’s how you’ll log in next time.` }
+        : { head: 'Email confirmed', lead: 'Add a phone number to finish. It’s how you’ll log in next time, with a texted code.' }
     }
     if (stage.at === 'code') {
       const inbox = stage.kind === 'inbox'
@@ -293,7 +321,7 @@ function Flow({ who, why, says, dark }: { who: Member | null; why: Why; says?: s
               <button type="submit" className="lt-go" disabled={busy || !enough(phone)} {...keep}>
                 {busy ? 'Texting…' : 'Text Me a Code'}
               </button>
-              {!stage.adding && (
+              {!stage.adding && !who && (
                 <button type="button" className="lt-link" {...keep} onClick={() => go({ at: 'email' })}>
                   Use a different email
                 </button>
@@ -306,6 +334,19 @@ function Flow({ who, why, says, dark }: { who: Member | null; why: Why; says?: s
             </>
           )}
           {stage.at === 'code' && <Again until={stage.again} waiting={!told} busy={busy} keep={keep} onAgain={() => void again()} />}
+          {/* (someone texted at the number on file may have the six digits by email in its place: their number is lost) */}
+          {stage.at === 'code' && stage.kind === 'text' && (
+            <button type="button" className="lt-link" disabled={busy} {...keep} onClick={() => void sendEmail(true)}>
+              Email me a code
+            </button>
+          )}
+          {/* (and someone asked for the six digits in their inbox may go back to give another address: it is the
+            step straight after the address for everyone now) */}
+          {stage.at === 'code' && stage.kind === 'inbox' && !who && (
+            <button type="button" className="lt-link" disabled={busy} {...keep} onClick={() => go({ at: 'email' })}>
+              Use a different email
+            </button>
+          )}
           {stage.at === 'name' && (
             <button type="submit" className="lt-go" disabled={busy || !name.trim()} {...keep}>
               {busy ? 'Saving…' : 'Continue'}

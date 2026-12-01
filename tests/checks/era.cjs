@@ -290,10 +290,12 @@ const check = (name, ok, detail = '') => {
   const looks = {}
   const later = {}
   const scans = []
-  /** Someone new makes an account in the sheet that is down: an address nobody has, a number, six digits and a name. */
+  /** Someone new makes an account in the sheet that is down: an address nobody has, the six digits its inbox was
+   * sent (every address is proved before a number is asked: Dom, 1 Dec), a number, six digits and a name. */
   const join = async (p, phone) => {
     await p.locator('.account input[type=email]').fill('pat@example.com')
     await p.keyboard.press('Enter'); await p.waitForTimeout(900)
+    await p.keyboard.type('246810'); await p.waitForTimeout(1500)
     await p.keyboard.type(phone); await p.keyboard.press('Enter'); await p.waitForTimeout(900)
     await p.keyboard.type('246810'); await p.waitForTimeout(1500)
     await p.keyboard.type('Pat Example'); await p.locator('.account__go').click()
@@ -610,6 +612,8 @@ const check = (name, ok, detail = '') => {
   await p.waitForSelector('.account input[type=email]', { timeout: 8000 })
   await p.locator('.account input[type=email]').fill('robin@example.test')
   await p.keyboard.press('Enter'); await p.waitForTimeout(900)
+  // (the six digits their inbox was sent, before a number is asked: Dom, 1 Dec)
+  await p.keyboard.type('246810'); await p.waitForTimeout(1500)
   await p.keyboard.type('4155550177'); await p.keyboard.press('Enter'); await p.waitForTimeout(900)
   await p.keyboard.type('246810'); await p.waitForTimeout(1500)
   await p.keyboard.type('Robin'); await p.locator('.account__go').click(); await p.waitForTimeout(2000)
@@ -969,8 +973,13 @@ const check = (name, ok, detail = '') => {
   await p.waitForSelector('.account input[type=email]', { timeout: 8000 })
   await p.locator('.account input[type=email]').fill('lp@example.test')
   await p.keyboard.press('Enter'); await p.waitForTimeout(900)
+  // (the six digits their inbox was sent log nobody in: a number and its six digits do, and then the name Shrug
+  // has for them is theirs to keep. Dom, 1 Dec. The desk's word that Updates is unlocked is let go by itself)
   await p.keyboard.type('246810'); await p.waitForTimeout(1800)
-  await p.keyboard.press('Escape'); await p.waitForTimeout(500)
+  await p.keyboard.type('4155550178'); await p.keyboard.press('Enter'); await p.waitForTimeout(900)
+  await p.keyboard.type('246810'); await p.waitForTimeout(1800)
+  await p.locator('.account__go').click(); await p.waitForTimeout(800)
+  await p.waitForSelector('.desk-note', { state: 'detached', timeout: 9000 }).catch(() => {})
   // (their menu is a menu let down from the bar, as that system's were)
   await p.locator('.menubar button').filter({ hasText: /Jordan/ }).first().click(); await p.waitForTimeout(500)
   const theirs = await p.evaluate(() => { const a = document.querySelector('.account'); const s = getComputedStyle(a); const bar = document.querySelector('.menubar').getBoundingClientRect(); const rows = [...a.querySelectorAll('.account__row')]; const open = rows.find((r) => /Open My VIP/.test(r.textContent)); const still = a.querySelector('.account__row--still'); const r = open.getBoundingClientRect(); const box = a.getBoundingClientRect(); return { corner: s.borderBottomLeftRadius, stripes: /repeating-linear-gradient/.test(s.backgroundImage), hangs: Math.round(box.top - bar.bottom), row: getComputedStyle(open).height, size: getComputedStyle(open).fontSize, across: Math.round(r.width) === Math.round(box.width), grey: getComputedStyle(still).color, rule: getComputedStyle(a.querySelector('hr')).backgroundColor, rows: rows.map((x) => x.firstChild?.textContent?.trim()).join(' | ') } })

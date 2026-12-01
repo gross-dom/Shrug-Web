@@ -1,7 +1,7 @@
 import { ordersFor, shelvesFor, shelvesForAVisitor, updatesFor, updatesForAVisitor } from './_lib/catalogue.js'
 import { env } from './_lib/env.js'
 import { json } from './_lib/http.js'
-import { noSessionCookie, sessionOf } from './_lib/session.js'
+import { noSessionCookie, provedOf, sessionOf } from './_lib/session.js'
 import { cardOf, memberOf, needsOf, rowOf } from './_lib/members.js'
 import { trouble } from './_lib/who.js'
 
@@ -17,8 +17,12 @@ export async function GET(request: Request) {
   try {
     const session = sessionOf(request)
     const row = session ? await rowOf(session.email) : null
-    // Nobody signed in, or someone whose row has been taken out of Members: a visitor, with no session
-    if (!row) return json({ status: 'visitor', products: await shelvesForAVisitor(), updates: await updatesForAVisitor(), stripeKey: env.stripePublic, promos: true }, { headers: { 'Set-Cookie': noSessionCookie() } })
+    // Nobody signed in, or someone whose row has been taken out of Members: a visitor, with no session.
+    // (`proved`: this browser has proved an address and not yet given the number that finishes its log-in,
+    // _lib/session.ts. The page is told which address and how, and nothing else of it: it is what lets the
+    // sheet ask someone who arrived by their personal link for a number at once. They are a visitor still.)
+    const proved = row ? null : provedOf(request)
+    if (!row) return json({ status: 'visitor', products: await shelvesForAVisitor(), updates: await updatesForAVisitor(), stripeKey: env.stripePublic, promos: true, ...(proved ? { proved } : {}) }, { headers: { 'Set-Cookie': noSessionCookie() } })
     const member = memberOf(row)
     const { products, rows } = await shelvesFor(member)
     const { orders } = await ordersFor(member.id, rows)

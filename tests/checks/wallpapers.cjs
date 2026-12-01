@@ -197,9 +197,9 @@ const check = (name, ok, detail = '') => {
     await p.locator('.menubar__login').click()
     await p.locator('.account input[type=email]').fill(email)
     await p.keyboard.press('Enter'); await p.waitForTimeout(900)
-    // (an address at a company on Shrug's list is proved by its inbox before a number is asked for: account.cjs,
-    // access.cjs. Any other new address goes straight to a number)
-    if (/@(ramp|openai|anthropic|anduril|foundersfund)\.com$/i.test(email)) { await p.keyboard.type('246810'); await p.waitForTimeout(1500) }
+    // (every address is proved by its inbox before a number is asked for, at a company on Shrug's list or not:
+    // Dom, 1 Dec. account.cjs, access.cjs)
+    await p.keyboard.type('246810'); await p.waitForTimeout(1500)
     await p.keyboard.type(phone); await p.keyboard.press('Enter'); await p.waitForTimeout(900)
     await p.keyboard.type('246810'); await p.waitForTimeout(1500)
     await p.keyboard.type(name); await p.locator('.account__go').click(); await p.waitForTimeout(1800)

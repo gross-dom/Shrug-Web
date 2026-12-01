@@ -1196,25 +1196,28 @@ body.is-demo .page { flex: 1 0 auto; min-height: 0; height: var(--doc-h, auto); 
     async start() {
       await lag(550);
       state.wrong = 0;
-      // Someone not on the list, who has not been here before: a phone number comes next, and nothing is sent
-      if (state.pick === 'standard' && !state.phoned) return { ok: true, step: 'phone' };
-      return { ok: true, step: state.pick === 'standard' ? 'text' : 'inbox', to: '34', resendIn: 45, note: 'Demo: any six digits will do.' };
+      // As the server has it (api/start.ts; Dom, 1 Dec): an account that has a number is texted there, and
+      // every other address is sent six digits at its inbox, which prove it. Here, whoever has given this
+      // demo a number is the one with a number
+      return { ok: true, step: state.phoned ? 'text' : 'inbox', to: '34', resendIn: 45, note: 'Demo: any six digits will do.' };
     },
     async text(email, phone) {
       await lag(550);
       state.wrong = 0;
       if (String(phone).replace(/\D/g, '').length < 8) return { error: 'phone' };
-      state.phoned = true;
-      save();
       return { ok: true, step: 'text', phone: phone, resendIn: 45, note: 'Demo: no text is sent. Any six digits will do.' };
     },
-    async verify(email, code) {
+    async verify(email, code, phone) {
       await lag(650);
       if (state.wrong >= 5) return { error: 'locked' };
       if (code === '000000') {
         state.wrong++;
         return state.wrong >= 5 ? { error: 'locked' } : { error: 'wrong', left: 5 - state.wrong };
       }
+      // The inbox's six digits prove the address and sign nobody in (api/verify.ts): a first sign-in is
+      // finished by a number, which is asked for next. Its six digits come back with it
+      if (!state.phoned && !phone) return { ok: true, step: 'phone' };
+      if (phone) state.phoned = true;
       const person = PEOPLE[state.pick];
       state.session = person.member ? { member: Object.assign({}, person.member), seen: null, emails: true } : { member: null };
       save();
@@ -2315,8 +2318,10 @@ body.is-demo .page { flex: 1 0 auto; min-height: 0; height: var(--doc-h, auto); 
     footer('anon');
     emailShelf(error, pulled);
   }
-  /** Someone new: nobody has their address, so a phone number is asked for. It is texted six digits, and
-   * is how they sign in from then on. The strip is the email's own, asked a different question. */
+  /** Their address is proved (the six digits from its inbox were right) and nobody is signed in yet: it has
+   * no account, or its account has no number. A first sign-in is finished by a phone number (Dom, 1 Dec), so
+   * one is asked for. It is texted six digits, and is how they sign in from then on. The strip is the
+   * email's own, asked a different question. */
   function showPhone(error) {
     S.asking = 'phone';
     S.phone = '';
@@ -2340,7 +2345,7 @@ body.is-demo .page { flex: 1 0 auto; min-height: 0; height: var(--doc-h, auto); 
     clearTimeout(footNote.t);
     botL.textContent = '';
     botR.textContent = '';
-    botL.append(h('span', 'bot-clip', 'New here: ' + S.email));
+    botL.append(h('span', 'bot-clip', 'Confirmed: ' + S.email));
     botR.append(linkBtn('Wrong address?', () => showEmail(S.email)));
     phoneShelf(error);
   }
@@ -2460,11 +2465,13 @@ body.is-demo .page { flex: 1 0 auto; min-height: 0; height: var(--doc-h, auto); 
   const headType = () => (S.by === 'text' ? 'Check your texts' : HEAD_TYPE);
 
   function onStarted(r, again) {
-    // Nobody has this address yet: a phone number comes next, and nothing has been sent
-    if (r.ok && r.step === 'phone') { showPhone(); return; }
-    // Asked for a number that will not do, or for one on an address that turns out to have an account
-    if (S.phone && (r.error === 'phone' || r.error === 'start')) {
+    // (the first step never asks for a number now: every address is proved by its inbox first, and it is the
+    // inbox's six digits that are answered with "a phone number comes next". See submitCode)
+    // Asked for a number that will not do, for one on an address that turns out to have an account with a
+    // number, or too long after the address was proved (fifteen minutes) for a number to finish it now
+    if (S.phone && (r.error === 'phone' || r.error === 'start' || r.error === 'proof')) {
       if (r.error === 'start') showEmail(S.email, 'That address has an account. Send it again.');
+      else if (r.error === 'proof') showEmail(S.email, 'That took too long. Send it again.');
       else showPhone("That doesn't look like a phone number.");
       return;
     }
@@ -2680,6 +2687,16 @@ body.is-demo .page { flex: 1 0 auto; min-height: 0; height: var(--doc-h, auto); 
       return;
     }
     S.busy = false;
+    // The inbox's six digits were right, and the address is proved. That signs nobody in where the address
+    // has no account yet, or its account no number (Dom, 1 Dec: a first log-in is finished by the number): a
+    // phone number comes next, and its six digits, sent back with it, are what sign them in
+    if (r.ok && r.step === 'phone') { showPhone(); return; }
+    // One number, one account: said once the number's six digits are right, in the desk's own words. Nobody
+    // is signed in, and another number may be given
+    if (r.error === 'taken') { showPhone("That number is on another account. Use a different number, or log in with that account's email."); return; }
+    // The address was proved too long ago for a number to finish it; or it has been given a number since
+    if (r.error === 'proof') { showEmail(S.email, 'That took too long. Send it again.'); return; }
+    if (r.error === 'start') { showEmail(S.email, 'That address has an account. Send it again.'); return; }
     if (r.error === 'wrong') {
       ui.head = r.left && r.left <= 2 ? 'Not that one. ' + r.left + (r.left === 1 ? ' try left' : ' tries left') : 'Not that one. Have another go';
       ui.lead = 'Nothing yet?';

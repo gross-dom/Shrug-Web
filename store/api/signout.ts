@@ -1,6 +1,9 @@
 import { json } from './_lib/http.js'
-import { noSessionCookie } from './_lib/session.js'
+import { noProvedCookie, noSessionCookie } from './_lib/session.js'
 
+// (and an address proved and waiting for its number is forgotten with it: _lib/session.ts)
 export async function POST() {
-  return json({ ok: true }, { headers: { 'Set-Cookie': noSessionCookie() } })
+  const headers = new Headers({ 'Set-Cookie': noSessionCookie() })
+  headers.append('Set-Cookie', noProvedCookie())
+  return json({ ok: true }, { headers })
 }

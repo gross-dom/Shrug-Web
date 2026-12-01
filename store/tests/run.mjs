@@ -164,16 +164,21 @@ const codeIn = (email) => codesTo(email).pop().text.match(/(\d{3}) (\d{3})/).sli
 /** The six digits last texted to a number. */
 const textIn = (phone) => texts.filter((t) => t.to === phone).pop().code
 const rowFor = (email) => tables[T.members].find((r) => r.fields[M.email].toLowerCase() === email.toLowerCase())
-/** Signs someone in the way the server says to: someone new by the number given, anyone else by the text or the email their row calls for. */
-async function signIn(who, email, phone) {
+/** A number nobody has been given yet, for someone whose number does not matter to what is being checked. */
+let numbers = 0
+const aNumber = () => `+1415556${String(++numbers).padStart(4, '0')}`
+/** Signs someone in the way the server says to: by the text to the number on their row; or by the six digits to
+ * their inbox and then, where those sign nobody in (an address nobody has, or an account with no number: a first
+ * log-in), by the number given, which is texted and finishes it. */
+async function signIn(who, email, phone = aNumber()) {
   const started = await call(who, 'start', 'POST', { email })
-  if (started.body.step === 'phone') {
-    await call(who, 'text', 'POST', { email, phone })
-    return call(who, 'verify', 'POST', { email, phone, code: textIn(phone) })
-  }
   if (started.body.step === 'text') return call(who, 'verify', 'POST', { email, code: textIn(rowFor(email).fields[M.phone]) })
-  return call(who, 'verify', 'POST', { email, code: codeIn(email) })
+  const proved = await call(who, 'verify', 'POST', { email, code: codeIn(email) })
+  if (proved.body.step !== 'phone') return proved
+  await call(who, 'text', 'POST', { email, phone })
+  return call(who, 'verify', 'POST', { email, phone, code: textIn(phone) })
 }
+const otherThan = (code) => (code === '000000' ? '000001' : '000000')
 
 // Signing in
 check('nobody is anon', (await call('ada', 'me', 'GET')).body.status === 'anon')
@@ -184,9 +189,14 @@ check('the code is not kept as itself', !JSON.stringify(tables[T.signIns]).inclu
 check('another at once must wait', (await call('ada', 'start', 'POST', { email: 'ada@example.test' })).body.error === 'wait')
 const wrong = await call('ada', 'verify', 'POST', { email: 'ada@example.test', code: codeIn('ada@example.test') === '000000' ? '000001' : '000000' })
 check('a wrong code costs a guess', wrong.body.error === 'wrong' && wrong.body.left === 4)
-const right = await call('ada', 'verify', 'POST', { email: 'ada@example.test', code: codeIn('ada@example.test') })
-check('the right code signs a member in', right.body.status === 'member' && right.body.member.name === 'Ada Example' && right.body.member.tier === 'gold' && right.body.member.number === '014' && right.body.member.since === 2026 && right.body.seenPoints === null, JSON.stringify(right.body))
+// (Dom, 1 Dec: a first log-in is finished by the number. Ada's row has none, so her inbox's code proves her
+// address and signs nobody in; the whole of that rule is held further down, under "Signing in")
+const proved = await call('ada', 'verify', 'POST', { email: 'ada@example.test', code: codeIn('ada@example.test') })
+check('the right code proves the address, and signs nobody in to an account that has no number: a number is asked for', proved.body.ok === true && proved.body.step === 'phone' && !('member' in proved.body) && (await call('ada', 'me', 'GET')).body.status === 'anon' && newsTo('ada@example.test').length === 0, JSON.stringify(proved.body))
 check('a code works once', (await call('x', 'verify', 'POST', { email: 'ada@example.test', code: codeIn('ada@example.test') })).body.error === 'expired')
+await call('ada', 'text', 'POST', { email: 'ada@example.test', phone: '+14155550100' })
+const right = await call('ada', 'verify', 'POST', { email: 'ada@example.test', phone: '+14155550100', code: textIn('+14155550100') })
+check('the number’s six digits sign a member in', right.body.status === 'member' && right.body.member.name === 'Ada Example' && right.body.member.tier === 'gold' && right.body.member.number === '014' && right.body.member.since === 2026 && right.body.seenPoints === null && founder.fields[M.phone] === '+14155550100', JSON.stringify(right.body))
 check('someone on the list is welcomed by email the first time they get in, and it opens as it does for them', (() => { const [m, ...more] = newsTo('ada@example.test'); return !!m && !more.length && m.to[0] === 'Ada@Example.test' && m.subject === 'Welcome to Shrug.VIP' && m.text.includes("You're on Shrug's list, and your account is ready.") && m.text.includes('You have 12,000 points.') && !m.text.includes('Updates folder') })(), JSON.stringify(newsTo('ada@example.test').map((m) => m.subject)))
 const me = await call('ada', 'me', 'GET')
 check('me is the member, and looking was seeing', me.body.status === 'member' && me.body.seenPoints === 12000)
@@ -213,7 +223,7 @@ await call('sam', 'signout', 'POST', {})
 await new Promise((done) => setTimeout(done, 5))
 tables[T.signIns].length = 0
 check('and signing in again makes no second account, and gives no more points', (await signIn('sam', 'sam@elsewhere.test')).body.member.points === 200 && tables[T.members].length === members + 1)
-check('it is their number they sign in with from then on: the code is texted, and no code is emailed', texts.filter((t) => t.to === '+14155550101').length === 2 && codesTo('sam@elsewhere.test').length === 0)
+check('it is their number they sign in with from then on: the code is texted, and no second code is emailed (the one that proved their address, making the account, was the only one)', texts.filter((t) => t.to === '+14155550101').length === 2 && codesTo('sam@elsewhere.test').length === 1)
 check('someone new is welcomed by email, once: that their account is made, what is on it, and the way back to the site', (() => { const [m, ...more] = newsTo('sam@elsewhere.test'); return !!m && !more.length && m.subject === 'Welcome to Shrug.VIP' && m.text.includes('Your account is made.') && m.text.includes('You have 200 points.') && m.text.includes('Open Shrug.VIP: https://site.example.test/') && !m.text.includes("Shrug's list") && m.html.includes('Welcome to Shrug.VIP.') })(), JSON.stringify(newsTo('sam@elsewhere.test').map((m) => m.subject)))
 const samStore = (await call('sam', 'store', 'GET')).body
 check('they are shown what a visitor is, and no update: not its name, and not that it can be asked for', samStore.status === 'member' && samStore.products.map((p) => p.name).join('|') === visitor.products.map((p) => p.name).join('|') && samStore.updates.length === 0 && !JSON.stringify(samStore).match(/Update/))
@@ -426,34 +436,84 @@ check('it is then open, and its file is theirs', (await stateOf('lee')).state ==
 check('and is not unlocked twice', (await call('lee', 'order', 'POST', { product: locked.id, points: 10 })).body.error === 'already' && lp.fields[M.points] === had - 10)
 locked.fields[P.status] = 'Hidden'
 
-// ---- Signing in: an email first, then a text or the inbox
+// ---- Signing in (Dom, 1 Dec). An email first. Every address is proved by its inbox before a number is asked of
+// it ("On non-whitelisted emails, we jump straight to this step. We should still verify their email"), and a
+// first log-in is finished by the number: nobody is signed in between the inbox's code and the number's ("I was
+// still considered logged in even though my phone number was registered with another account")
 const si_before = { mail: mail.length, texts: texts.length, members: tables[T.members].length }
 const kitStart = await call('kit', 'start', 'POST', { email: 'kit@elsewhere.test' })
-check('an address nobody has is asked for a phone number, and nothing is sent', kitStart.body.step === 'phone' && mail.length === si_before.mail && texts.length === si_before.texts)
+check('an address nobody has is sent six digits at that address, as any address with no number on file is: no number is asked for first, nothing is texted, and nothing is made of it', kitStart.body.ok === true && kitStart.body.step === 'inbox' && codesTo('kit@elsewhere.test').length === 1 && texts.length === si_before.texts && tables[T.members].length === si_before.members, JSON.stringify(kitStart.body))
+const unproved = await call('kit', 'text', 'POST', { email: 'kit@elsewhere.test', phone: '(415) 555-0102' })
+check('until its inbox is proved no number is texted for it, and the refusal says only that', unproved.status === 401 && JSON.stringify(unproved.body) === '{"error":"proof"}' && texts.length === si_before.texts, JSON.stringify(unproved.body))
+check('a wrong code is wrong: it proves nothing and makes no account', (await call('kit', 'verify', 'POST', { email: 'kit@elsewhere.test', code: otherThan(codeIn('kit@elsewhere.test')) })).body.error === 'wrong' && (await call('kit', 'text', 'POST', { email: 'kit@elsewhere.test', phone: '(415) 555-0102' })).body.error === 'proof' && tables[T.members].length === si_before.members)
+const kitProved = await call('kit', 'verify', 'POST', { email: 'kit@elsewhere.test', code: codeIn('kit@elsewhere.test') })
+const kitWaiting = (await call('kit', 'store', 'GET')).body
+check('the right one proves the address and signs nobody in: a number is asked for next, there is still no account, and nobody is welcomed', kitProved.body.ok === true && kitProved.body.step === 'phone' && !('member' in kitProved.body) && !('status' in kitProved.body) && (await call('kit', 'me', 'GET')).body.status === 'anon' && kitWaiting.status === 'visitor' && !rowFor('kit@elsewhere.test') && tables[T.members].length === si_before.members && newsTo('kit@elsewhere.test').length === 0, JSON.stringify(kitProved.body))
+const provedSet = kitProved.headers.getSetCookie()
+jar.kitAsSession = `shrug_session=${provedSet[0].split(';')[0].split('=')[1]}`
+check('what the browser is given for it is not a session: one cookie, for fifteen minutes, which only the server reads; nothing is shown or handed over for it, and it does not pass for a session', provedSet.length === 1 && /^shrug_proved=[^;]+; Path=\/; HttpOnly; Secure; SameSite=Lax; Max-Age=900$/.test(provedSet[0]) && (await call('kit', 'order', 'POST', { product: book.id })).body.error === 'anon' && (await call('kit', 'file', 'GET', null, `?product=${update4.id}`)).body.error === 'anon' && (await call('kit', 'phone', 'POST', { phone: '+14155550102' })).body.error === 'anon' && (await call('kit', 'profile', 'POST', { name: 'Kit' })).body.error === 'anon' && (await call('kitAsSession', 'me', 'GET')).body.status === 'anon', provedSet.join(' | '))
+check('the page is told which address is waiting for its number, and how it was proved; a visitor who has proved nothing is told of none', JSON.stringify(kitWaiting.proved) === '{"email":"kit@elsewhere.test","by":"inbox"}' && !('proved' in (await call('nobody', 'store', 'GET')).body), JSON.stringify(kitWaiting.proved))
+// (a proof made by hand, as the server makes one: to see that one that has run out, one signed by somebody else,
+// and a session's own cookie under its name all prove nothing)
+const proofOf = (email, until = Date.now() + 9e5, secret = 'a-test-secret') => { const payload = Buffer.from(JSON.stringify({ email, by: 'inbox', until })).toString('base64url'); return `shrug_proved=${payload}.${createHmac('sha256', secret).update(`proved:${payload}`).digest('base64url')}` }
+jar.lateProof = proofOf('late@elsewhere.test', Date.now() - 1000)
+jar.forgedProof = proofOf('forged@elsewhere.test', undefined, 'another-secret')
+jar.sessionAsProof = jar.sam.replace('shrug_session=', 'shrug_proved=')
+check('it is good for that address alone and in that browser alone, runs out, and cannot be made by anyone else: without it no number is texted', (await call('kit', 'text', 'POST', { email: 'other@elsewhere.test', phone: '+14155550102' })).body.error === 'proof' && (await call('x', 'text', 'POST', { email: 'kit@elsewhere.test', phone: '+14155550102' })).body.error === 'proof' && (await call('lateProof', 'text', 'POST', { email: 'late@elsewhere.test', phone: '+14155550102' })).body.error === 'proof' && (await call('forgedProof', 'text', 'POST', { email: 'forged@elsewhere.test', phone: '+14155550102' })).body.error === 'proof' && (await call('sessionAsProof', 'text', 'POST', { email: 'sam@elsewhere.test', phone: '+14155550102' })).body.error === 'proof' && texts.length === si_before.texts)
 check('a number that is not one is refused', (await call('kit', 'text', 'POST', { email: 'kit@elsewhere.test', phone: '12345' })).body.error === 'phone' && (await call('kit', 'text', 'POST', { email: 'kit@elsewhere.test', phone: '+1 415 000 0000' })).body.error === 'phone')
 const kitText = await call('kit', 'text', 'POST', { email: 'kit@elsewhere.test', phone: '(415) 555-0102' })
 check('a number typed as it is spoken is texted as it is dialed', kitText.body.ok && kitText.body.phone === '+14155550102' && texts.at(-1).to === '+14155550102')
-check('a wrong code is wrong, and makes no account', (await call('kit', 'verify', 'POST', { email: 'kit@elsewhere.test', phone: '(415) 555-0102', code: '000000' })).body.error === 'wrong' && tables[T.members].length === si_before.members)
+check('a wrong code is wrong, and makes no account', (await call('kit', 'verify', 'POST', { email: 'kit@elsewhere.test', phone: '(415) 555-0102', code: otherThan(textIn('+14155550102')) })).body.error === 'wrong' && tables[T.members].length === si_before.members)
+const notTheirs = await call('x', 'verify', 'POST', { email: 'kit@elsewhere.test', phone: '+14155550102', code: textIn('+14155550102') })
+check('the number’s six digits are no use to a browser that has not proved the address: nobody is signed in, no account is made, and the code is not used up', notTheirs.status === 401 && notTheirs.body.error === 'proof' && (await call('x', 'me', 'GET')).body.status === 'anon' && !rowFor('kit@elsewhere.test') && waiting.has('+14155550102'), JSON.stringify(notTheirs.body))
 const kitIn = await call('kit', 'verify', 'POST', { email: 'kit@elsewhere.test', phone: '(415) 555-0102', code: textIn('+14155550102') })
 const kitRow = rowFor('kit@elsewhere.test')
-check('the right one makes their account, with the number on it', kitIn.body.status === 'member' && kitIn.body.member.tier === 'standard' && kitIn.body.member.points === 200 && kitRow?.fields[M.phone] === '+14155550102' && kitIn.body.via === 'text' && kitIn.body.existing === false, JSON.stringify(kitIn.body))
+check('the right one makes their account, with the number on it and its email noted as confirmed, and signs them in', kitIn.body.status === 'member' && kitIn.body.member.tier === 'standard' && kitIn.body.member.points === 200 && kitRow?.fields[M.phone] === '+14155550102' && !!kitRow.fields[M.confirmed] && kitIn.body.via === 'text' && kitIn.body.made === true && tables[T.members].length === si_before.members + 1 && (await call('kit', 'me', 'GET')).body.status === 'member', JSON.stringify(kitIn.body))
+check('and what said the address was proved is taken away with it', kitIn.headers.getSetCookie().some((set) => /^shrug_proved=; .*Max-Age=0$/.test(set)) && kitIn.headers.getSetCookie().some((set) => /^shrug_session=[^;]+; /.test(set)) && !jar.kit.includes('shrug_proved'), kitIn.headers.getSetCookie().join(' | '))
 check('it lacks a name of its own, and not a number', kitIn.body.needs.profile === true && kitIn.body.needs.phone === false)
-check('a number cannot be typed onto an account that exists', (await call('x', 'text', 'POST', { email: 'kit@elsewhere.test', phone: '+14155550177' })).body.error === 'start')
-await call('kit2', 'start', 'POST', { email: 'kit+two@elsewhere.test' })
-await call('kit2', 'text', 'POST', { email: 'kit+two@elsewhere.test', phone: '+14155550102' })
-const kitTwo = await call('kit2', 'verify', 'POST', { email: 'kit+two@elsewhere.test', phone: '+14155550102', code: textIn('+14155550102') })
-check('and is welcomed no second time, under either address', newsTo('kit@elsewhere.test').length === 1 && newsTo('kit+two@elsewhere.test').length === 0)
-check('a number belongs to one account: another address with the same number is signed in to it, and given nothing', kitTwo.body.existing === true && kitTwo.body.member.email === 'kit@elsewhere.test' && kitTwo.body.member.points === 200 && tables[T.members].length === si_before.members + 1 && !rowFor('kit+two@elsewhere.test'), JSON.stringify(kitTwo.body))
+check('they are welcomed by email, once, when the account is made and not before', newsTo('kit@elsewhere.test').length === 1 && newsTo('kit@elsewhere.test')[0].subject === 'Welcome to Shrug.VIP')
+check('a number cannot be typed onto an account that has one', (await call('x', 'text', 'POST', { email: 'kit@elsewhere.test', phone: '+14155550177' })).body.error === 'proof' && kitRow.fields[M.phone] === '+14155550102')
+// Two browsers prove the same new address, and each gives a number of its own: one account, with the number that
+// was proved first, and the other browser is told to start again with the address
+for (const who of ['twoA', 'twoB']) { await call(who, 'start', 'POST', { email: 'two@elsewhere.test' }); await call(who, 'verify', 'POST', { email: 'two@elsewhere.test', code: codeIn('two@elsewhere.test') }) }
+await call('twoA', 'text', 'POST', { email: 'two@elsewhere.test', phone: '+14155550108' })
+await call('twoB', 'text', 'POST', { email: 'two@elsewhere.test', phone: '+14155550109' })
+const twoA = await call('twoA', 'verify', 'POST', { email: 'two@elsewhere.test', phone: '+14155550108', code: textIn('+14155550108') })
+const twoB = await call('twoB', 'verify', 'POST', { email: 'two@elsewhere.test', phone: '+14155550109', code: textIn('+14155550109') })
+check('an address proved in two browsers, and given a number in each, is one account with the first number proved: the second is told the address has an account, is not signed in, and can text it no other number', twoA.body.status === 'member' && twoA.body.made === true && twoB.status === 409 && twoB.body.error === 'start' && (await call('twoB', 'me', 'GET')).body.status === 'anon' && tables[T.members].filter((r) => r.fields[M.email] === 'two@elsewhere.test').length === 1 && rowFor('two@elsewhere.test').fields[M.phone] === '+14155550108' && (await call('twoB', 'text', 'POST', { email: 'two@elsewhere.test', phone: '+14155550109' })).body.error === 'start', JSON.stringify(twoB.body))
 
-// Someone on the list: their inbox once, then a number
+// One number, one account. A number that is on another account is refused once its six digits are right, and
+// nobody is signed in: not to the address that gave it, and not to the account the number is on (until 1 Dec a
+// new address that proved such a number was signed in to that account)
+const members2 = tables[T.members].length
+await call('kit2', 'start', 'POST', { email: 'kit+two@elsewhere.test' })
+await call('kit2', 'verify', 'POST', { email: 'kit+two@elsewhere.test', code: codeIn('kit+two@elsewhere.test') })
+const kitTwoText = await call('kit2', 'text', 'POST', { email: 'kit+two@elsewhere.test', phone: '+14155550102' })
+const kitTwoWrong = await call('kit2', 'verify', 'POST', { email: 'kit+two@elsewhere.test', phone: '+14155550102', code: otherThan(textIn('+14155550102')) })
+check('a number that is on another account is texted as any number is, and a wrong code for it is only wrong: nothing says whose it is before its six digits are right', kitTwoText.status === 200 && Object.keys(kitTwoText.body).sort().join() === Object.keys(kitText.body).sort().join() && kitTwoText.body.phone === '+14155550102' && kitTwoWrong.status === 400 && JSON.stringify(kitTwoWrong.body) === '{"error":"wrong"}', `${JSON.stringify(kitTwoText.body)} ${JSON.stringify(kitTwoWrong.body)}`)
+const kitTwo = await call('kit2', 'verify', 'POST', { email: 'kit+two@elsewhere.test', phone: '+14155550102', code: textIn('+14155550102') })
+check('once they are right it is refused, and nobody is signed in: not to the address, for which no account is made, and not to the account the number is on', kitTwo.status === 409 && JSON.stringify(kitTwo.body) === '{"error":"taken"}' && !kitTwo.headers.getSetCookie().length && (await call('kit2', 'me', 'GET')).body.status === 'anon' && (await call('kit2', 'store', 'GET')).body.status === 'visitor' && !rowFor('kit+two@elsewhere.test') && tables[T.members].length === members2 && kitRow.fields[M.phone] === '+14155550102', JSON.stringify(kitTwo.body))
+check('and nobody is welcomed: not a second time under the first address, and not under the other', newsTo('kit@elsewhere.test').length === 1 && newsTo('kit+two@elsewhere.test').length === 0)
+await call('kit2', 'text', 'POST', { email: 'kit+two@elsewhere.test', phone: '+14155550110' })
+const kitTwoIn = await call('kit2', 'verify', 'POST', { email: 'kit+two@elsewhere.test', phone: '+14155550110', code: textIn('+14155550110') })
+check('their address is still proved, and a different number finishes it: an account of their own', kitTwoIn.body.status === 'member' && kitTwoIn.body.made === true && kitTwoIn.body.member.email === 'kit+two@elsewhere.test' && rowFor('kit+two@elsewhere.test').fields[M.phone] === '+14155550110' && tables[T.members].length === members2 + 1, JSON.stringify(kitTwoIn.body))
+
+// Someone on the list: their inbox, then a number, and only then are they in
 const zoe = rec(T.members, { [M.name]: 'Zoe Example', [M.email]: 'zoe@example.test', [M.role]: ['LP'], [M.funds]: ['Shrug 2'], [M.points]: 500 })
 const zoeStart = await call('zoe', 'start', 'POST', { email: 'zoe@example.test' })
-check('someone on the list confirms their inbox first', zoeStart.body.step === 'inbox' && mail.at(-1).to[0] === 'zoe@example.test')
-const zoeIn = await call('zoe', 'verify', 'POST', { email: 'zoe@example.test', code: codeIn('zoe@example.test') })
-check('which is noted on their row, and they are in', zoeIn.body.status === 'member' && zoeIn.body.via === 'inbox' && !!zoe.fields[M.confirmed] && zoeIn.body.needs.phone === true, JSON.stringify(zoeIn.body))
-const zoeText = await call('zoe', 'phone', 'POST', { phone: '+14155550103' })
-check('then they add a number, which is texted', zoeText.body.ok && texts.at(-1).to === '+14155550103' && !zoe.fields[M.phone])
-check('and is theirs once they give its six digits', (await call('zoe', 'phone', 'POST', { phone: '+14155550103', code: '000000' })).body.error === 'wrong' && (await call('zoe', 'phone', 'POST', { phone: '+14155550103', code: textIn('+14155550103') })).body.needs?.phone === false && zoe.fields[M.phone] === '+14155550103')
+check('someone on the list is sent six digits at their address first, and the answer is the one an address nobody has is given', zoeStart.body.step === 'inbox' && mail.at(-1).to[0] === 'zoe@example.test' && JSON.stringify(zoeStart.body) === JSON.stringify(kitStart.body), JSON.stringify(zoeStart.body))
+const zoeProved = await call('zoe', 'verify', 'POST', { email: 'zoe@example.test', code: codeIn('zoe@example.test') })
+check('the right code signs them in to nothing: a number is asked for, their row is as it was, and they are told nothing an address nobody has is not', JSON.stringify(zoeProved.body) === JSON.stringify(kitProved.body) && (await call('zoe', 'me', 'GET')).body.status === 'anon' && !zoe.fields[M.confirmed] && !zoe.fields[M.lastSeen] && !zoe.fields[M.phone] && newsTo('zoe@example.test').length === 0, JSON.stringify(zoeProved.body))
+check('an LP’s updates are not theirs yet: they are shown what a visitor is, and handed no file', (await call('zoe', 'store', 'GET')).body.status === 'visitor' && (await seen('zoe')) === (await seen('nobody')) && (await call('zoe', 'file', 'GET', null, `?product=${update4.id}`)).status === 401)
+await call('zoe', 'text', 'POST', { email: 'zoe@example.test', phone: '+14155550102' })
+const zoeTaken = await call('zoe', 'verify', 'POST', { email: 'zoe@example.test', phone: '+14155550102', code: textIn('+14155550102') })
+check('someone on the list who gives a number that is on another account is refused, and is not left signed in without one: nothing is written to their row', zoeTaken.status === 409 && zoeTaken.body.error === 'taken' && (await call('zoe', 'me', 'GET')).body.status === 'anon' && (await call('zoe', 'store', 'GET')).body.status === 'visitor' && !zoe.fields[M.phone] && !zoe.fields[M.confirmed] && !zoe.fields[M.lastSeen], JSON.stringify(zoeTaken.body))
+const zoeText = await call('zoe', 'text', 'POST', { email: 'zoe@example.test', phone: '+14155550103' })
+check('then they give a number of their own, which is texted', zoeText.body.ok && texts.at(-1).to === '+14155550103' && !zoe.fields[M.phone])
+const zoeWrong = await call('zoe', 'verify', 'POST', { email: 'zoe@example.test', phone: '+14155550103', code: otherThan(textIn('+14155550103')) })
+const zoeIn = await call('zoe', 'verify', 'POST', { email: 'zoe@example.test', phone: '+14155550103', code: textIn('+14155550103') })
+check('and its six digits finish it: they are signed in to the account that was waiting, with the number on its row and their email noted as confirmed, and no account is made', zoeWrong.body.error === 'wrong' && zoeIn.body.status === 'member' && zoeIn.body.via === 'text' && zoeIn.body.made === false && zoeIn.body.needs.phone === false && zoeIn.body.member.roles.join() === 'LP' && zoe.fields[M.phone] === '+14155550103' && !!zoe.fields[M.confirmed] && tables[T.members].filter((r) => r.fields[M.email] === 'zoe@example.test').length === 1, JSON.stringify(zoeIn.body))
+check('it is then that someone on the list is welcomed: their first time in', newsTo('zoe@example.test').filter((m) => m.subject === 'Welcome to Shrug.VIP').length === 1)
 await call('zoe', 'signout', 'POST', {})
 const zoeAgain = await call('zoe', 'start', 'POST', { email: 'zoe@example.test' })
 check('from then on they are texted, and told only where the number ends', zoeAgain.body.step === 'text' && zoeAgain.body.to === '03' && !JSON.stringify(zoeAgain.body).includes('4155550103'), JSON.stringify(zoeAgain.body))
@@ -463,19 +523,23 @@ await call('zoe', 'signout', 'POST', {})
 const si_lost = await call('zoe', 'start', 'POST', { email: 'zoe@example.test', by: 'inbox' })
 const zoeBack = await call('zoe', 'verify', 'POST', { email: 'zoe@example.test', by: 'inbox', code: codeIn('zoe@example.test') })
 check('someone on the list is welcomed once, however often they prove their inbox after', newsTo('zoe@example.test').filter((m) => m.subject === 'Welcome to Shrug.VIP').length === 1)
-check('someone whose number is si_lost gets in by their inbox, and may then change it', si_lost.body.step === 'inbox' && zoeBack.body.via === 'inbox' && (await call('zoe', 'phone', 'POST', { phone: '+14155550104' })).body.ok && (await call('zoe', 'phone', 'POST', { phone: '+14155550104', code: textIn('+14155550104') })).body.ok && zoe.fields[M.phone] === '+14155550104')
-check('but not to a number that is somebody else\'s', (await call('zoe', 'phone', 'POST', { phone: '+14155550102' })).body.ok && (await call('zoe', 'phone', 'POST', { phone: '+14155550102', code: textIn('+14155550102') })).body.error === 'taken' && zoe.fields[M.phone] === '+14155550104')
+check('someone whose number is lost gets in by their inbox, as before: their account has a number, so the inbox’s code signs them in, and they may then change it', si_lost.body.step === 'inbox' && zoeBack.body.status === 'member' && zoeBack.body.via === 'inbox' && (await call('zoe', 'phone', 'POST', { phone: '+14155550104' })).body.ok && (await call('zoe', 'phone', 'POST', { phone: '+14155550104', code: textIn('+14155550104') })).body.ok && zoe.fields[M.phone] === '+14155550104')
+check('but not to a number that is somebody else\'s: that is refused, and they stay signed in with the number they had', (await call('zoe', 'phone', 'POST', { phone: '+14155550102' })).body.ok && (await call('zoe', 'phone', 'POST', { phone: '+14155550102', code: textIn('+14155550102') })).body.error === 'taken' && zoe.fields[M.phone] === '+14155550104' && (await call('zoe', 'me', 'GET')).body.status === 'member')
 
-// A number that was on a row si_before Shrug listed it counts for nothing until its email is confirmed
-rec(T.members, { [M.email]: 'ivy@example.test', [M.role]: ['LP'], [M.funds]: ['Shrug 1'], [M.phone]: '+14155550199', [M.points]: 100 })
+// A number that was on a row before Shrug listed it counts for nothing until its email is confirmed
+const ivy = rec(T.members, { [M.email]: 'ivy@example.test', [M.role]: ['LP'], [M.funds]: ['Shrug 1'], [M.phone]: '+14155550199', [M.points]: 100 })
 const ivyStart = await call('thief', 'start', 'POST', { email: 'ivy@example.test' })
-check('a number put on a row si_before Shrug listed it lets nobody in: the inbox is asked, and nothing is texted', ivyStart.body.step === 'inbox' && !texts.some((t) => t.to === '+14155550199'))
+check('a number put on a row before Shrug listed it lets nobody in: the inbox is asked, and nothing is texted', ivyStart.body.step === 'inbox' && !texts.some((t) => t.to === '+14155550199'))
+await call('thief', 'start', 'POST', { email: 'new@thief.test' })
+await call('thief', 'verify', 'POST', { email: 'new@thief.test', code: codeIn('new@thief.test') })
 await call('thief', 'text', 'POST', { email: 'new@thief.test', phone: '+14155550199' })
 const theft = await call('thief', 'verify', 'POST', { email: 'new@thief.test', phone: '+14155550199', code: textIn('+14155550199') })
-check('nor does proving that number under another address', theft.body.error === 'taken' && (await call('thief', 'me', 'GET')).body.status === 'anon', JSON.stringify(theft.body))
-await call('thief', 'text', 'POST', { email: 'other@thief.test', phone: '+14155550199' })
-check('nor giving its texted code against the listed address', 'error' in (await call('thief', 'verify', 'POST', { email: 'ivy@example.test', code: textIn('+14155550199') })).body && (await call('thief', 'me', 'GET')).body.status === 'anon')
+check('nor does proving that number under another address, an address of their own: it is on an account, and nobody is signed in', theft.body.error === 'taken' && (await call('thief', 'me', 'GET')).body.status === 'anon' && !rowFor('new@thief.test'), JSON.stringify(theft.body))
+await call('thief', 'text', 'POST', { email: 'new@thief.test', phone: '+14155550199' })
+check('nor giving its texted code against the listed address, with the number or without', 'error' in (await call('thief', 'verify', 'POST', { email: 'ivy@example.test', code: textIn('+14155550199') })).body && (await call('thief', 'verify', 'POST', { email: 'ivy@example.test', phone: '+14155550199', code: textIn('+14155550199') })).body.error === 'proof' && (await call('thief', 'me', 'GET')).body.status === 'anon' && !ivy.fields[M.confirmed])
 check('and nobody is welcomed who never got in', newsTo('ivy@example.test').length === 0 && newsTo('new@thief.test').length === 0)
+const ivyIn = await signIn('ivy', 'ivy@example.test')
+check('whoever reads that inbox is signed in by its code, the account having a number on file, and the number counts from then', ivyIn.body.status === 'member' && ivyIn.body.via === 'inbox' && !!ivy.fields[M.confirmed] && ivy.fields[M.phone] === '+14155550199' && (await call('ivy2', 'start', 'POST', { email: 'ivy@example.test' })).body.step === 'text', JSON.stringify(ivyIn.body))
 
 // Out of guesses
 rec(T.members, { [M.name]: 'Ned Example', [M.email]: 'ned@example.test', [M.role]: ['Investor'] })
@@ -487,6 +551,8 @@ const nedKept = tables[T.signIns].find((r) => r.fields[F.signIn.email] === 'ned@
 nedKept.fields[F.signIn.state] = JSON.stringify({ ...JSON.parse(nedKept.fields[F.signIn.state]), sent: Date.now() - 60_000 })
 const nedAgain = await call('ned', 'start', 'POST', { email: 'ned@example.test' })
 check('and no new one is sent until the old one would have run out', nedAgain.body.error === 'wait' && nedAgain.body.retryIn > 500, JSON.stringify(nedAgain.body))
+await call('pat', 'start', 'POST', { email: 'pat@elsewhere.test' })
+await call('pat', 'verify', 'POST', { email: 'pat@elsewhere.test', code: codeIn('pat@elsewhere.test') })
 await call('pat', 'text', 'POST', { email: 'pat@elsewhere.test', phone: '+14155550105' })
 let patGuess
 for (let i = 0; i < 6; i++) patGuess = await call('pat', 'verify', 'POST', { email: 'pat@elsewhere.test', phone: '+14155550105', code: '000000' })
@@ -506,9 +572,15 @@ const linkFor = (email, until = Date.now() + 864e5, secret = 'a-test-secret') =>
 const una = rec(T.members, { [M.name]: 'Una Example', [M.email]: 'una@example.test', [M.role]: ['LP'], [M.funds]: ['Shrug 4'] })
 check('a link nobody at Shrug made, or one that has run out, opens nothing', !(await call('forged', 'link', 'GET', null, linkFor('una@example.test', undefined, 'another-secret'))).headers.get('set-cookie') && !(await call('late', 'link', 'GET', null, linkFor('una@example.test', Date.now() - 1000))).headers.get('set-cookie') && !una.fields[M.confirmed])
 const si_opened = await call('una', 'link', 'GET', null, linkFor('una@example.test'))
-const unaMe = (await call('una', 'me', 'GET')).body
-check('a personal link signs its LP in, with their email confirmed, and takes them to the desk', si_opened.status === 302 && si_opened.headers.get('location') === '/?login=1' && !!una.fields[M.confirmed] && unaMe.via === 'link' && unaMe.member.email === 'una@example.test' && unaMe.needs.phone === true, JSON.stringify(unaMe))
-check('they add their number with no code to their inbox', (await call('una', 'phone', 'POST', { phone: '+14155550106' })).body.ok && (await call('una', 'phone', 'POST', { phone: '+14155550106', code: textIn('+14155550106') })).body.ok && una.fields[M.phone] === '+14155550106' && codesTo('una@example.test').length === 0)
+const unaWaiting = (await call('una', 'store', 'GET')).body
+// (Dom, 1 Dec: a first log-in is finished by the number. A link proves the inbox as its six digits would, so it
+// does what they do: until 1 Dec it signed its LP in at once, and a number was asked for after)
+check('a personal link proves its LP’s address, as six digits from their inbox would, and takes them to the desk: nobody is signed in yet, nothing is written to their row, and the page is told which address is waiting for its number and that it came by its link', si_opened.status === 302 && si_opened.headers.get('location') === '/?login=1' && si_opened.headers.getSetCookie().length === 1 && /^shrug_proved=[^;]+; .*Max-Age=900$/.test(si_opened.headers.getSetCookie()[0]) && (await call('una', 'me', 'GET')).body.status === 'anon' && unaWaiting.status === 'visitor' && JSON.stringify(unaWaiting.proved) === '{"email":"una@example.test","by":"link"}' && !una.fields[M.confirmed] && !una.fields[M.lastSeen] && newsTo('una@example.test').length === 0, JSON.stringify(unaWaiting.proved))
+await call('una', 'text', 'POST', { email: 'una@example.test', phone: '+14155550102' })
+check('a number that is on another account is refused there too, and they are not signed in', (await call('una', 'verify', 'POST', { email: 'una@example.test', phone: '+14155550102', code: textIn('+14155550102') })).body.error === 'taken' && (await call('una', 'me', 'GET')).body.status === 'anon' && !una.fields[M.phone])
+const unaText = await call('una', 'text', 'POST', { email: 'una@example.test', phone: '+14155550106' })
+const unaIn = await call('una', 'verify', 'POST', { email: 'una@example.test', phone: '+14155550106', code: textIn('+14155550106') })
+check('they give their number with no code to their inbox, and its six digits sign them in, with their email noted as confirmed', unaText.body.ok && unaIn.body.status === 'member' && unaIn.body.via === 'text' && unaIn.body.made === false && unaIn.body.member.email === 'una@example.test' && unaIn.body.needs.phone === false && una.fields[M.phone] === '+14155550106' && !!una.fields[M.confirmed] && codesTo('una@example.test').length === 0, JSON.stringify(unaIn.body))
 check('an LP whose first way in is their link is welcomed by email too, and told where their updates are', (() => { const [m, ...more] = newsTo('una@example.test'); return !!m && !more.length && m.subject === 'Welcome to Shrug.VIP' && m.text.includes("You're on Shrug's list") && m.text.includes('Updates written for the funds you are in are in the Updates folder.') })(), JSON.stringify(newsTo('una@example.test').map((m) => m.subject)))
 check('and the link is spent once the account has a number', !(await call('una2', 'link', 'GET', null, linkFor('una@example.test'))).headers.get('set-cookie') && (await call('una2', 'me', 'GET')).body.status === 'anon')
 
@@ -557,6 +629,11 @@ const again2 = await call('wal2', 'pay', 'POST', { product: book.id, email: 'wal
 Object.assign(intents.get(again2.body.payment), { status: 'succeeded', amount_received: 4000 })
 check('a second payment with that address, from anywhere, lets nobody in to it', (await call('wal2', 'order', 'POST', { payment: again2.body.payment })).body.account === 'theirs' && (await call('wal2', 'me', 'GET')).body.status === 'anon')
 check('and its way in, with no number, is its inbox', (await call('wal3', 'start', 'POST', { email: 'wal@example.test' })).body.step === 'inbox')
+// (the next time it logs in it goes as any first log-in does: Dom, 1 Dec)
+const walProved = await call('wal3', 'verify', 'POST', { email: 'wal@example.test', code: codeIn('wal@example.test') })
+await call('wal3', 'text', 'POST', { email: 'wal@example.test', phone: '+14155550111' })
+const walBack = await call('wal3', 'verify', 'POST', { email: 'wal@example.test', phone: '+14155550111', code: textIn('+14155550111') })
+check('whose code proves the address and signs nobody in; a number finishes it, and the account they are then in is the one their payment made, with its order: no second account, and no welcome', walProved.body.step === 'phone' && walBack.body.status === 'member' && walBack.body.via === 'text' && walBack.body.made === false && wal.fields[M.phone] === '+14155550111' && !!wal.fields[M.confirmed] && tables[T.members].filter((r) => r.fields[M.email] === 'wal@example.test').length === 1 && (await call('wal3', 'store', 'GET')).body.orders.length >= 1 && newsTo('wal@example.test').every((m) => m.subject !== 'Welcome to Shrug.VIP'), JSON.stringify(walBack.body))
 
 // ---- An order's receipt, by email (Dom, 1 Dec: "Confirmation emails, after purchasing a product"). Every order
 // above was told of as it was placed: each is looked for here by its reference
@@ -1016,24 +1093,27 @@ const pointedAt50 = rec(T.products, { [P.name]: 'Pointed Book', [P.kind]: 'Book'
 // The domains are rows of Domains, at the head of this file: an address at one, with no row in Members, signs in
 // the way someone on the list does, and is given a row on the list with its domain's Role
 {
-  const otherThan = (code) => (code === '000000' ? '000001' : '000000')
-  const stepOf = async (email, who = `at ${email}`) => (await call(who, 'start', 'POST', { email })).body.step
   const welcomes = (email) => newsTo(email).filter((m) => m.subject === 'Welcome to Shrug.VIP')
   const had = { members: tables[T.members].length, texts: texts.length }
   const samStart = await call('samr', 'start', 'POST', { email: 'Sam@Ramp.test' })
-  check('an address nobody has, at a domain in Domains, is sent six digits at that address, as someone on the list is: no number is asked for, and nothing is made of it yet', samStart.body.ok && samStart.body.step === 'inbox' && codesTo('sam@ramp.test').length === 1 && tables[T.members].length === had.members && texts.length === had.texts, JSON.stringify(samStart.body))
-  check('no number can be typed onto it: none is texted', (await refused('samr', 'text', { email: 'sam@ramp.test', phone: '+14155550120' })) === '409 start' && texts.length === had.texts)
+  check('an address nobody has, at a domain in Domains, is sent six digits at that address, as any address is: no number is asked for first, and nothing is made of it yet', samStart.body.ok && samStart.body.step === 'inbox' && codesTo('sam@ramp.test').length === 1 && tables[T.members].length === had.members && texts.length === had.texts, JSON.stringify(samStart.body))
+  check('no number can be typed onto it before its inbox is proved: none is texted', (await refused('samr', 'text', { email: 'sam@ramp.test', phone: '+14155550120' })) === '401 proof' && texts.length === had.texts)
+  // (someone else proves an address of their own, has their own number texted, and gives its code with this address)
+  await call('thief2', 'start', 'POST', { email: 'anyone@elsewhere.test' })
+  await call('thief2', 'verify', 'POST', { email: 'anyone@elsewhere.test', code: codeIn('anyone@elsewhere.test') })
   await call('thief2', 'text', 'POST', { email: 'anyone@elsewhere.test', phone: '+14155550121' })
   const byNumber = await call('thief2', 'verify', 'POST', { email: 'sam@ramp.test', phone: '+14155550121', code: textIn('+14155550121') })
-  check('and no number makes its account: a code texted to someone’s number, given with that address, lets nobody in and makes no row', 'error' in byNumber.body && !rowFor('sam@ramp.test') && (await call('thief2', 'me', 'GET')).body.status === 'anon', JSON.stringify(byNumber.body))
+  check('and no number makes its account without its inbox: a code texted to someone’s number, given with that address, lets nobody in and makes no row', byNumber.body.error === 'proof' && !rowFor('sam@ramp.test') && (await call('thief2', 'me', 'GET')).body.status === 'anon', JSON.stringify(byNumber.body))
   check('a wrong code is wrong, and makes no account', (await call('samr', 'verify', 'POST', { email: 'sam@ramp.test', code: otherThan(codeIn('sam@ramp.test')) })).body.error === 'wrong' && !rowFor('sam@ramp.test') && tables[T.members].length === had.members)
-  const samIn = await call('samr', 'verify', 'POST', { email: 'sam@ramp.test', code: codeIn('sam@ramp.test') })
+  const samProved = await call('samr', 'verify', 'POST', { email: 'sam@ramp.test', code: codeIn('sam@ramp.test') })
+  check('the right one proves the address, and no more: nobody is signed in, no account is made, on the list or off it, and the answer says nothing of the domain', JSON.stringify(samProved.body) === '{"ok":true,"step":"phone"}' && !rowFor('sam@ramp.test') && tables[T.members].length === had.members && (await call('samr', 'me', 'GET')).body.status === 'anon' && welcomes('sam@ramp.test').length === 0, JSON.stringify(samProved.body))
+  await call('samr', 'text', 'POST', { email: 'sam@ramp.test', phone: '+14155550120' })
+  const samIn = await call('samr', 'verify', 'POST', { email: 'sam@ramp.test', phone: '+14155550120', code: textIn('+14155550120') })
   const samR = rowFor('sam@ramp.test')
-  check('the right one makes their account, on the list: the Role its domain gives (Investor, where its row says none), no fund, the points anyone begins with, and their email confirmed', samIn.body.status === 'member' && samIn.body.via === 'inbox' && samIn.body.existing === false && samIn.body.member.roles.join() === 'Investor' && samIn.body.member.funds.length === 0 && samIn.body.member.points === 200 && samR?.fields[M.email] === 'sam@ramp.test' && samR.fields[M.role].join() === 'Investor' && !samR.fields[M.funds] && samR.fields[M.points] === 200 && !!samR.fields[M.confirmed] && tables[T.members].length === had.members + 1, JSON.stringify(samIn.body))
+  check('the number’s six digits make their account, on the list: the Role its domain gives (Investor, where its row says none), no fund, the points anyone begins with, the number, and their email confirmed', samIn.body.status === 'member' && samIn.body.via === 'text' && samIn.body.made === true && samIn.body.member.roles.join() === 'Investor' && samIn.body.member.funds.length === 0 && samIn.body.member.points === 200 && samR?.fields[M.email] === 'sam@ramp.test' && samR.fields[M.role].join() === 'Investor' && !samR.fields[M.funds] && samR.fields[M.points] === 200 && samR.fields[M.phone] === '+14155550120' && !!samR.fields[M.confirmed] && tables[T.members].length === had.members + 1, JSON.stringify(samIn.body))
   check('their card is the one someone on the list has, not the standard one: no Tier, which is the silver card, no number until Shrug gives one, and this year', samIn.body.member.tier === '' && rules.stockOf(samIn.body.member.tier) === 'silver' && !samR.fields[M.tier] && samIn.body.member.number === '' && samIn.body.member.since === new Date().getUTCFullYear(), JSON.stringify(samIn.body.member))
-  check('it lacks a number and a name, which are asked for next', samIn.body.needs.phone === true && samIn.body.needs.profile === true)
+  check('it lacks a name, which is asked for next, and not a number', samIn.body.needs.phone === false && samIn.body.needs.profile === true)
   check('their first time in is their sign-up: they are welcomed by email, as someone on the list is', (() => { const [m, ...more] = newsTo('sam@ramp.test'); return !!m && !more.length && m.to[0] === 'sam@ramp.test' && m.subject === 'Welcome to Shrug.VIP' && m.text.includes("You're on Shrug's list, and your account is ready.") && m.text.includes('You have 200 points.') && !m.text.includes('Updates folder') })(), JSON.stringify(newsTo('sam@ramp.test').map((m) => m.subject)))
-  check('having just proved their inbox they add a number, which is theirs to sign in with', (await call('samr', 'phone', 'POST', { phone: '+14155550120' })).body.ok && (await call('samr', 'phone', 'POST', { phone: '+14155550120', code: textIn('+14155550120') })).body.ok && samR.fields[M.phone] === '+14155550120')
   await call('samr', 'signout', 'POST', {})
   const samAgain = await call('samr', 'start', 'POST', { email: 'sam@ramp.test' })
   const samByText = await call('samr', 'verify', 'POST', { email: 'sam@ramp.test', code: textIn('+14155550120') })
@@ -1046,19 +1126,16 @@ const pointedAt50 = rec(T.products, { [P.name]: 'Pointed Book', [P.kind]: 'Book'
   const samShop = (await call('samr', 'store', 'GET')).body
   check('being on the list as an Investor they are shown what Shrug keeps to Investors, which a standard member is not; and, in no fund, they are handed no update written for LPs', names(samShop).includes('Investors Only') && !names((await call('kit', 'store', 'GET')).body).includes('Investors Only') && !names((await call('nobody', 'store', 'GET')).body).includes('Investors Only') && !samShop.updates.some((u) => u.state === 'open' && u.forWhom !== 'Everyone') && (await call('samr', 'file', 'GET', null, `?product=${update4.id}`)).status === 404, JSON.stringify(samShop.updates))
 
-  await call('patf', 'start', 'POST', { email: 'pat@founders.test' })
-  const patIn = await call('patf', 'verify', 'POST', { email: 'pat@founders.test', code: codeIn('pat@founders.test') })
+  const patIn = await signIn('patf', 'pat@founders.test')
   check('a domain whose row says Founder gives Founder, however the domain is written there (with its @, in capitals)', patIn.body.status === 'member' && patIn.body.member.roles.join() === 'Founder' && rowFor('pat@founders.test').fields[M.role].join() === 'Founder' && welcomes('pat@founders.test').length === 1, JSON.stringify(patIn.body))
-  await call('louf', 'start', 'POST', { email: 'lou@funds.test' })
-  const louIn = await call('louf', 'verify', 'POST', { email: 'lou@funds.test', code: codeIn('lou@funds.test') })
+  const louIn = await signIn('louf', 'lou@funds.test')
   check('a domain makes nobody an LP: a row that says LP gives Investor, and no update written for every LP is theirs', louIn.body.member.roles.join() === 'Investor' && rowFor('lou@funds.test').fields[M.role].join() === 'Investor' && !JSON.stringify((await call('louf', 'store', 'GET')).body).includes('Shrug 4 LP Update') && (await call('louf', 'file', 'GET', null, `?product=${update4.id}`)).status === 404, JSON.stringify(louIn.body.member))
 
+  // (every address is asked the same thing first, so what its domain makes of it is seen in the account it is given)
   const others = ['sam@off.test', 'sam@mail.ramp.test', 'sam@notramp.test', 'sam@ramp.test.example.test', 'sam@ramp.tes']
-  const steps = []
-  for (const email of others) steps.push(await stepOf(email))
-  check('an address at a domain that is not ticked Active, at a part of a listed domain, or at a name that only ends or begins as one does, is anyone’s: it is asked for a number, and nothing is emailed', steps.join() === 'phone,phone,phone,phone,phone' && others.every((email) => codesTo(email).length === 0 && !rowFor(email)), steps.join())
-  const partIn = await signIn('part', 'sam@mail.ramp.test', '+14155550122')
-  check('and the account its number makes is a standard one, not on the list', partIn.body.status === 'member' && partIn.body.member.roles.length === 0 && partIn.body.member.tier === 'standard' && !rowFor('sam@mail.ramp.test').fields[M.role], JSON.stringify(partIn.body.member))
+  const asAnyone = []
+  for (const email of others) asAnyone.push(await signIn(`at ${email}`, email))
+  check('an address at a domain that is not ticked Active, at a part of a listed domain, or at a name that only ends or begins as one does, is anyone’s: the account its inbox and its number make is a standard one, not on the list', asAnyone.every((got, i) => got.body.status === 'member' && got.body.made === true && got.body.member.roles.length === 0 && got.body.member.tier === 'standard' && !rowFor(others[i]).fields[M.role] && rowFor(others[i]).fields[M.tier] === 'Standard'), JSON.stringify(asAnyone.map((got) => got.body.member?.roles ?? got.body)))
 
   // An account older than its domain's listing
   const early = await signIn('early', 'early@late.test', '+14155550123')
@@ -1083,15 +1160,20 @@ const pointedAt50 = rec(T.products, { [P.name]: 'Pointed Book', [P.kind]: 'Book'
   check('an address at a listed domain that buys as a visitor is given a standard account by its payment, as anyone is: paying with an address does not prove it', veeOrder.body.account === 'new' && veeRow.fields[M.tier] === 'Standard' && !veeRow.fields[M.role] && (await call('vee', 'store', 'GET')).body.member.roles.length === 0)
   await call('vee', 'signout', 'POST', {})
   const veeIn = await signIn('vee', 'vee@ramp.test')
-  check('with no number its way in is its inbox, and proving that puts it on the list, its order still its own', veeIn.body.via === 'inbox' && veeIn.body.member.roles.join() === 'Investor' && veeIn.body.member.tier === '' && (await call('vee', 'store', 'GET')).body.orders.length === 1 && welcomes('vee@ramp.test').length === 0, JSON.stringify(veeIn.body.member))
+  check('with no number its way in is its inbox and then a number, and finishing that puts it on the list, its order still its own: the account is the one its payment made', veeIn.body.via === 'text' && veeIn.body.made === false && veeIn.body.member.roles.join() === 'Investor' && veeIn.body.member.tier === '' && !!veeRow.fields[M.phone] && tables[T.members].filter((r) => r.fields[M.email] === 'vee@ramp.test').length === 1 && (await call('vee', 'store', 'GET')).body.orders.length === 1 && welcomes('vee@ramp.test').length === 0, JSON.stringify(veeIn.body.member))
 
   // Domains is read as it is, when it is needed
   lateRow.fields[D.active] = false
-  const afterOff = await stepOf('newer@late.test')
+  const afterOff = (await signIn('newer', 'newer@late.test')).body.member.roles.join()
   lateRow.fields[D.active] = true
-  const afterOn = await stepOf('newest@late.test')
-  check('Domains is read afresh each time: a domain Shrug switches off lists nobody new at once, and switched on it does again; and whoever it listed stays on the list', afterOff === 'phone' && afterOn === 'inbox' && earlyRow.fields[M.role].join() === 'Founder', `${afterOff} ${afterOn}`)
-  check('and it is read only when an address has to be placed: not for someone who is on the list already or is texted, and once for an address nobody has', (await readsOf(T.domains, () => call('again', 'start', 'POST', { email: 'sam@ramp.test' }))) === 0 && (await readsOf(T.domains, () => call('again', 'start', 'POST', { email: 'lee@example.test' }))) === 0 && (await readsOf(T.domains, () => call('again', 'store', 'GET'))) === 0 && (await readsOf(T.domains, () => call('again', 'start', 'POST', { email: 'someone@elsewhere.test' }))) === 1)
+  const afterOn = (await signIn('newest', 'newest@late.test')).body.member.roles.join()
+  check('Domains is read afresh each time: a domain Shrug switches off lists nobody new at once, and switched on it does again; and whoever it listed stays on the list', afterOff === '' && afterOn === 'Founder' && earlyRow.fields[M.role].join() === 'Founder', `${afterOff} ${afterOn}`)
+  // (an address is placed when its account is made, which is when its number is proved: nothing before that reads Domains)
+  const placing = { email: 'someone@elsewhere.test', phone: '+14155550124' }
+  const readsToStart = (await readsOf(T.domains, () => call('again', 'start', 'POST', { email: 'sam@ramp.test' }))) + (await readsOf(T.domains, () => call('again', 'start', 'POST', { email: 'lee@example.test' }))) + (await readsOf(T.domains, () => call('again', 'store', 'GET'))) + (await readsOf(T.domains, () => call('placing', 'start', 'POST', { email: placing.email })))
+  const readsToProve = (await readsOf(T.domains, () => call('placing', 'verify', 'POST', { email: placing.email, code: codeIn(placing.email) }))) + (await readsOf(T.domains, () => call('placing', 'text', 'POST', placing)))
+  const readsToFinish = await readsOf(T.domains, () => call('placing', 'verify', 'POST', { ...placing, code: textIn(placing.phone) }))
+  check('and it is read only when an address has to be placed: not for the first step, whoever’s the address is, nor for proving an inbox or texting a number, and once as the account of an address nobody had is made', readsToStart === 0 && readsToProve === 0 && readsToFinish === 1 && rowFor(placing.email)?.fields[M.phone] === placing.phone, `${readsToStart} ${readsToProve} ${readsToFinish}`)
 }
 
 // ---- Two prices, a link and an author, read from Products (Dom, 1 Dec: a chair is $1,200 logged out and $1,000

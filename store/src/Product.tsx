@@ -122,7 +122,7 @@ function NewAccount({ backend, email, onLater, onYours }: { backend: Backend; em
   const [step, setStep] = useState<'phone' | 'code' | 'done'>('phone')
   const [busy, setBusy] = useState(false)
   const [said, setSaid] = useState('')
-  const WHY: Record<string, string> = { phone: 'That doesn’t look like a phone number. Include the area code.', wrong: 'That code isn’t right. Try again.', taken: 'That number is on another account. Log in with it instead.', locked: 'Too many tries. Try again in a few minutes.', expired: 'That code has run out. Send a new one.', wait: 'One was sent a moment ago. Give it a minute.' }
+  const WHY: Record<string, string> = { phone: 'That doesn’t look like a phone number. Include the area code.', wrong: 'That code isn’t right. Try again.', taken: 'That number is on another account. Use a different number, or log in with that account’s email.', locked: 'Too many tries. Try again in a few minutes.', expired: 'That code has run out. Send a new one.', wait: 'One was sent a moment ago. Give it a minute.' }
   /** What is wrong with what was typed, before anything is asked of the server; nothing, if it could be right. */
   const wrong = (): string => {
     if (step === 'phone') {

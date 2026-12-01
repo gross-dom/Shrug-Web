@@ -1,11 +1,15 @@
 import { timingSafeEqual } from 'node:crypto'
-import { sendWelcome } from './_lib/emails/send.js'
-import { confirm, firstTime, phoneOn, rowOf } from './_lib/members.js'
-import { markOf, sessionCookie } from './_lib/session.js'
+import { phoneOn, rowOf } from './_lib/members.js'
+import { markOf, provedCookie } from './_lib/session.js'
 
 // A personal link, as an update email carries one for each LP: /api/link?t=…. Opening it proves the email is
-// theirs (it was sent there, and nobody else can make one: see tools/link.mjs), so they are signed in and
-// taken to the desk, where the sheet asks only for a phone number.
+// theirs (it was sent there, and nobody else can make one: see tools/link.mjs), as six digits from their
+// inbox would. So it does what a right inbox code does for an account with no number (api/verify.ts): nobody
+// is signed in yet (Dom, 1 Dec: a first log-in is finished by the number), the browser is given the cookie
+// that says it has proved this address (_lib/session.ts, `provedCookie`), and they are taken to the desk,
+// where the sheet asks only for a phone number. The number's six digits sign them in, note their email as
+// confirmed and, their first time, welcome them (api/verify.ts, `finish`). Nothing is written to their row
+// here. (Until 1 Dec the link signed them in at once, and a number was asked for after.)
 //
 // It is a way in for an account with no number, and for nothing else. Once a number is on the account the
 // link is spent, and opening it only brings up Log In: so a link forwarded on, or found in an old email,
@@ -26,11 +30,7 @@ export async function GET(request: Request) {
     if (typeof said.email !== 'string' || typeof said.until !== 'number' || said.until <= Date.now()) return back(desk)
     const row = await rowOf(said.email)
     if (!row || phoneOn(row)) return back(desk)
-    // (their first time in is their sign-up: they are welcomed by email, as someone who signs in with a code is)
-    const first = firstTime(row)
-    await confirm(row)
-    if (first) await sendWelcome(row)
-    return back(desk, sessionCookie(said.email.trim().toLowerCase(), 'link'))
+    return back(desk, provedCookie(said.email.trim().toLowerCase(), 'link'))
   } catch (error) {
     console.error('link', error)
     return back(desk)

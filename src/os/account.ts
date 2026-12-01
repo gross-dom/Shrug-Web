@@ -11,15 +11,21 @@ import { levelIs, track } from './track'
 // requests on to it), so the answer here and the answer in the store are always the same one.
 //
 // Logging in, as the server has it (store/README.md, "Signing in"): an email first, and the answer says what
-// comes next. An address nobody has is asked for a phone number, which is texted six digits. An address with
-// a number on file is texted there. Someone on the list confirms their inbox once, and then adds a number.
-// The first time, a display name and a picture are asked for.
+// comes next. An address with a number on file is texted six digits there. Every other address (one nobody
+// has, one on the list, one at a listed domain, an account with no number) is sent six digits to its inbox,
+// which proves it is theirs (Dom, 1 Dec: "We should still verify their email to prove that they are the person
+// that owns that email"). That alone logs nobody in: a first log-in is finished by a phone number, which is
+// texted six digits, and it is those that make the account (or give the account that was waiting its number)
+// and log them in (Dom, 1 Dec: "I was still considered logged in even though my phone number was registered
+// with another account"). A number belongs to one account: one that another account has is refused, and
+// nobody is logged in. The first time, a display name and a picture are asked for.
 //
 // Until that server is live the desktop is built as a demo (anything but VITE_ACCOUNT=live): a stand-in
 // here in the browser answers instead, by the same rules. It sends nothing. Any six digits are right and
-// 000000 is wrong; an address that begins "lp" is on the list (an LP in Shrug 2 and Shrug 4); so is one at a
-// domain the demo has listed (store/shared/sample.ts: on the list, in no fund); any other is not. What it
-// knows is kept in this browser, so someone who has logged in is known the next time.
+// 000000 is wrong, for an inbox and for a text alike; an address that begins "lp" is on the list (an LP in
+// Shrug 2 and Shrug 4); so is one at a domain the demo has listed (store/shared/sample.ts: on the list, in
+// no fund); any other is not. What it knows is kept in this browser, so someone who has logged in is known
+// the next time.
 //
 // So there are four levels of access, and the demo has an address for each (docs/access.md sets out what each
 // may open): a visitor, with nobody logged in; a member, which any new address is; someone on Shrug's list,
@@ -69,8 +75,16 @@ export interface Member {
   docs: Doc[]
 }
 
-/** (`docs` on nobody logged in: what anyone is shown of the Updates folder. One update may be for everyone.) */
-export type Account = { status: 'checking' | 'down' } | { status: 'anon'; docs?: Doc[] } | ({ status: 'member' } & Member)
+/** An address that has been proved to be theirs, by six digits from its inbox or by a personal link, and is not
+ * logged in yet: a first log-in is finished by a number (Dom, 1 Dec). It lasts fifteen minutes. */
+export interface Proved {
+  email: string
+  by: 'inbox' | 'link'
+}
+
+/** (`docs` on nobody logged in: what anyone is shown of the Updates folder. One update may be for everyone.
+ * `proved`: this browser has proved an address and not yet given the number that finishes its log-in.) */
+export type Account = { status: 'checking' | 'down' } | { status: 'anon'; docs?: Doc[]; proved?: Proved } | ({ status: 'member' } & Member)
 
 /** The Updates folder's documents as someone is shown them: their own, or, logged out, what anyone is. */
 export const docsOf = (who: Account): Doc[] => (who.status === 'member' ? who.docs : who.status === 'anon' ? (who.docs ?? []) : [])
@@ -135,12 +149,12 @@ export interface Failed {
   step?: 'text' | 'inbox'
   to?: string
 }
-/** What comes after an email: a phone number to give; a code texted to the number on file; a code in their inbox. */
-export type Started = { step: 'phone' } | { step: 'text'; to: string; resendIn: number } | { step: 'inbox'; resendIn: number }
+/** What comes after an email: a code texted to the number on file; or, for every other address, a code in its inbox. */
+export type Started = { step: 'text'; to: string; resendIn: number } | { step: 'inbox'; resendIn: number }
 export type Texted = { ok: true; phone: string; resendIn: number }
 
 type StoreAnswer =
-  | { status: 'visitor'; updates?: Update[] }
+  | { status: 'visitor'; updates?: Update[]; proved?: Proved }
   | { status: 'member'; member: { name: string; first: string; email: string; points: number; roles: string[]; funds: string[]; picture: Picture | null }; needs: Needs; via: Via; updates: Update[] }
   | { error: string }
 
@@ -206,6 +220,9 @@ interface Demo {
   won?: Record<string, true>
   /** The balance each address was last set to, where the demo holds one for it (HELD, below). */
   held?: Record<string, number>
+  /** The address that has proved its inbox (or come by its link) and not yet given the number that finishes its
+   * log-in, and until when that is good. The server's own note of it is a cookie (store/api/_lib/session.ts). */
+  proved?: (Proved & { until: number }) | null
 }
 
 // The demo's Updates folder (Dom, 30 Nov: "there are Shrug Capital Update 1, 2, 3, 4 and a general,
@@ -243,6 +260,8 @@ const DEMO_PAGES: Record<string, number> = MORE_DOCS ? { 'update-4': 4, 'update-
 /** How long the demo pauses codes for after five wrong guesses: long enough to see, short enough to wait out. */
 const DEMO_PAUSE = 30
 const DEMO_AGAIN = 20
+/** How long an address stays proved while its number is waited for: fifteen minutes, as on the server. */
+const PROVED_FOR = 15 * 60 * 1000
 /** The address the demo's personal link is for. */
 const DEMO_LP = 'lp@example.com'
 const lag = (ms: number) => new Promise((done) => setTimeout(done, ms))
@@ -262,7 +281,21 @@ function demo(): Demo {
   return { rows: {}, in: null, via: 'text', wrong: 0, pausedUntil: 0 }
 }
 let held: Demo | null = null
-const state = () => (held ??= demo())
+function state(): Demo {
+  if (held) return held
+  const s = (held = demo())
+  // A log-in kept from before 1 Dec, when a right code from an inbox logged someone in and a number was asked
+  // for after: an account with no number, which no payment made, is not logged in (Dom, 1 Dec: "I was still
+  // considered logged in even though my phone number was registered with another account"). It is asked for
+  // its inbox and a number the next time, as any first log-in is
+  if (s.in && !s.rows[s.in]?.phone && s.via !== 'pay') {
+    s.in = null
+    keep()
+  }
+  return s
+}
+/** The address that is proved and waiting for its number, if that is still good. */
+const provedIn = (s: Demo): Proved | null => (s.proved && Date.now() < s.proved.until ? { email: s.proved.email, by: s.proved.by } : null)
 function keep() {
   try {
     window.localStorage.setItem(KEPT, JSON.stringify(state()))
@@ -314,8 +347,10 @@ function fromStore() {
     if (!theirs.session) s.in = null
     else {
       if (typeof theirs.session.member?.points === 'number') row.points = theirs.session.member.points
-      // The number they gave after paying is theirs to log in with
-      if (theirs.session.phone && !row.phone) row.phone = phoneOf(theirs.session.phone) ?? row.phone
+      // The number they gave after paying is theirs to log in with (one number, one account: not a number
+      // that another account has)
+      const number = theirs.session.phone && !row.phone ? phoneOf(theirs.session.phone) : null
+      if (number && !numberOf(s, number, row.email)) row.phone = number
     }
     window.localStorage.setItem(KEPT, JSON.stringify(s))
   } catch {
@@ -328,6 +363,14 @@ const listedRow = (email: string): DemoRow => ({ email, listed: true, confirmed:
 const domainRow = (email: string, as: Pick<DemoRow, 'roles' | 'funds'>): DemoRow => ({ email, listed: true, confirmed: false, phone: null, shrugName: '', name: '', picture: null, points: STARTING_POINTS, roles: as.roles, funds: as.funds })
 const standardRow = (email: string, phone: string | null): DemoRow => ({ email, listed: false, confirmed: false, phone, shrugName: '', name: '', picture: null, points: STARTING_POINTS, roles: [], funds: [] })
 const textsIn = (row: DemoRow) => !!row.phone && (!row.listed || row.confirmed)
+/** The account a number is on, where that is not the account of `email`: a number belongs to one account. */
+const numberOf = (s: Demo, number: string, email: string) => Object.values(s.rows).find((other) => other.email !== email && other.phone === number)
+/** An account that has just proved its address, where it is not on the list and its domain is: it is on the
+ * list from now. (It was made before its address was proved, by paying as a visitor: the address is theirs.) */
+function listIfDomain(row: DemoRow) {
+  const listed = row.listed ? null : byDomain(row.email)
+  if (listed) Object.assign(row, { listed: true, roles: listed.roles, funds: listed.funds })
+}
 
 /** How many accounts the demo holds in this browser, at each level: what the Dashboard shows as its members
  * (src/os/dashboard.ts). The real site counts its Members, in Airtable. Only the numbers leave here. */
@@ -392,7 +435,8 @@ function demoAccount(): Account {
   const s = state()
   hold(s)
   const row = s.in ? s.rows[s.in] : null
-  if (!row) return { status: 'anon', docs: demoDocs({ roles: [], funds: [] }) }
+  const proved = provedIn(s)
+  if (!row) return { status: 'anon', docs: demoDocs({ roles: [], funds: [] }), ...(proved ? { proved } : {}) }
   const name = row.name || row.shrugName
   return { status: 'member', first: name.split(/\s+/)[0] ?? '', name, email: row.email, points: row.points, roles: row.roles, funds: row.funds, picture: row.picture, needs: { phone: !row.phone, profile: !row.name }, via: s.via, docs: demoDocs(row, s.asked?.[row.email] ?? []) }
 }
@@ -413,7 +457,7 @@ export async function refreshAccount(): Promise<Account> {
         : answer.status === 'member'
           ? { status: 'member', ...answer.member, needs: answer.needs, via: answer.via, docs: asDocs((answer.updates ?? []).filter(notReading)) }
           : // Nobody logged in: the store calls them a visitor, and shows them its shelves and the updates anyone is shown
-            { status: 'anon', docs: asDocs((answer.updates ?? []).filter(notReading)) }
+            { status: 'anon', docs: asDocs((answer.updates ?? []).filter(notReading)), ...(answer.proved ? { proved: answer.proved } : {}) }
   }
   const was = account.get()
   account.set(next)
@@ -446,32 +490,55 @@ async function started(email: string, byInbox: boolean): Promise<Started | Faile
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: 'email' }
   const s = state()
   if (Date.now() < s.pausedUntil) return { error: 'locked', retryIn: Math.ceil((s.pausedUntil - Date.now()) / 1000) }
-  let row = s.rows[email]
-  // An address at a listed domain goes the way anyone on the list does: it is proved by its inbox first
-  const listed = byDomain(email)
-  if (!row && !onList(email) && !listed) return { step: 'phone' }
-  if (!row) {
-    row = s.rows[email] = onList(email) ? listedRow(email) : domainRow(email, listed!)
+  // Every address is proved by its inbox before a number is asked of it (Dom, 1 Dec): only an account with a
+  // number on file is texted. Nothing is made of an address here, whoever's it is
+  const row = s.rows[email]
+  return row && !byInbox && textsIn(row) ? { step: 'text', to: endOf(row.phone!), resendIn: DEMO_AGAIN } : { step: 'inbox', resendIn: DEMO_AGAIN }
+}
+
+/** The address that was proved is proved no longer (fifteen minutes on, or never was): nothing here says it is. */
+function unproved<T extends Failed>(refused: T): T {
+  if (!LIVE && state().proved) {
+    state().proved = null
     keep()
   }
-  return !byInbox && textsIn(row) ? { step: 'text', to: endOf(row.phone!), resendIn: DEMO_AGAIN } : { step: 'inbox', resendIn: DEMO_AGAIN }
+  account.set((who) => (who.status === 'anon' && who.proved ? { status: 'anon', docs: who.docs } : who))
+  return refused
 }
 
-/** For someone new: their number, which is texted six digits. */
+/** The number that finishes a first log-in, for an address that has just been proved: it is texted six digits.
+ * (It is texted whoever's it is: whether another account has it is said only once its six digits are right.) */
 export async function textTo(email: string, phone: string): Promise<Texted | Failed> {
-  if (LIVE) return call<Texted>('POST', '/api/text', { email, phone })
+  if (LIVE) {
+    const answer = await call<Texted>('POST', '/api/text', { email, phone })
+    return 'error' in answer && answer.error === 'proof' ? unproved(answer) : answer
+  }
   await lag(450)
   const number = phoneOf(phone)
-  return number ? { ok: true, phone: number, resendIn: DEMO_AGAIN } : { error: 'phone' }
+  if (!number) return { error: 'phone' }
+  const s = state()
+  email = email.trim().toLowerCase()
+  if (provedIn(s)?.email !== email) return unproved({ error: 'proof' })
+  // (an account that has a number is texted there, and nowhere else)
+  if (s.rows[email]?.phone) return { error: 'start' }
+  return { ok: true, phone: number, resendIn: DEMO_AGAIN }
 }
 
-/** The six digits. Right, and the desk knows who is here. `phone` goes with it for someone new; `byInbox` as it was started. */
-export async function verify(asked: { email: string; code: string; phone?: string; byInbox?: boolean }): Promise<{ ok: true; existing: boolean } | Failed> {
-  let existing = false
+/** The six digits. There are three things they can be (store/api/verify.ts has them in full):
+ *   the text to the number on file: right, and they are logged in
+ *   the code to an inbox: right, and the address is proved. An account that has a number is logged in by it
+ *     (`byInbox`, for a number that is lost). An account with no number, and an address with no account yet, is
+ *     not: the answer is `step: 'phone'`, and nobody is logged in until a number has been proved for it
+ *   the text to a number given for an address that was proved so (`phone` goes with it): right, and the number
+ *     nobody else's, and the account is made (or the one that was waiting is given the number) and they are
+ *     logged in. A number that another account has is refused (`taken`), and nobody is logged in. */
+export async function verify(asked: { email: string; code: string; phone?: string; byInbox?: boolean }): Promise<{ ok: true } | { step: 'phone' } | Failed> {
+  let made = false
   if (LIVE) {
-    const answer = await call<{ status?: string; existing?: boolean }>('POST', '/api/verify', { email: asked.email, code: asked.code, ...(asked.phone ? { phone: asked.phone } : {}), ...(asked.byInbox ? { by: 'inbox' } : {}) })
-    if ('error' in answer) return answer
-    existing = answer.existing === true
+    const answer = await call<{ status?: string; step?: string; made?: boolean }>('POST', '/api/verify', { email: asked.email, code: asked.code, ...(asked.phone ? { phone: asked.phone } : {}), ...(asked.byInbox ? { by: 'inbox' } : {}) })
+    if ('error' in answer) return answer.error === 'proof' ? unproved(answer) : answer
+    if (answer.step === 'phone') return { step: 'phone' }
+    made = answer.made === true
   } else {
     await lag(550)
     const wrong = demoGuess(asked.code)
@@ -479,35 +546,51 @@ export async function verify(asked: { email: string; code: string; phone?: strin
     const s = state()
     const email = asked.email.trim().toLowerCase()
     let row = s.rows[email]
-    if (!row) {
-      const number = phoneOf(asked.phone)
-      if (!number) return { error: 'expired' }
-      // One account to a number: someone whose number already has one is logged in to that
-      const theirs = Object.values(s.rows).find((other) => other.phone === number)
-      existing = !!theirs
-      row = theirs ?? (s.rows[email] = standardRow(email, number))
-      s.via = 'text'
-    } else if (!asked.byInbox && textsIn(row)) s.via = 'text'
-    else {
+    const number = phoneOf(asked.phone)
+    if (number) {
+      // The number that finishes a first log-in. Its address was proved in this browser, a moment ago
+      if (provedIn(s)?.email !== email) return unproved({ error: 'proof' })
+      // One number, one account (Dom, 1 Dec): a number that another account has is refused, and nobody is
+      // logged in, to this address or to that account. The address stays proved, for a different number
+      if (numberOf(s, number, email)) return { error: 'taken' }
+      if (row?.phone && row.phone !== number) return { error: 'start' }
+      // (the demo's LP stands for someone whose account Shrug made: finishing their first log-in makes none)
+      made = !row && !onList(email)
+      if (!row) {
+        const listed = byDomain(email)
+        row = s.rows[email] = onList(email) ? listedRow(email) : listed ? domainRow(email, listed) : standardRow(email, null)
+      }
+      row.phone = number
       row.confirmed = true
+      listIfDomain(row)
+      s.proved = null
+      s.via = 'text'
+    } else if (row && !asked.byInbox && textsIn(row)) s.via = 'text'
+    else if (!row?.phone) {
+      // A right code from an inbox, for an address with no account yet or an account with no number: the
+      // address is proved, and that is all. Nothing is made of it, and nobody is logged in
+      s.proved = { email, by: 'inbox', until: Date.now() + PROVED_FOR }
+      keep()
+      return { step: 'phone' }
+    } else {
+      // A right code from the inbox of an account that has a number (theirs is lost): they are logged in by it
+      row.confirmed = true
+      listIfDomain(row)
       s.via = 'inbox'
-      // An account made before its address was proved (by paying as a visitor) is on the list from now, if
-      // its domain is: the address is theirs
-      const listed = row.listed ? null : byDomain(row.email)
-      if (listed) Object.assign(row, { listed: true, roles: listed.roles, funds: listed.funds })
     }
     s.in = row.email
     keep()
   }
   await refreshAccount()
-  // (counted, os/track.ts: an account made, where a number was given with an address nobody had and no account
-  // had that number; a log-in, otherwise)
-  track(asked.phone && !existing ? 'account_made' : 'logged_in')
+  // (counted, os/track.ts: an account made, where a number finished the first log-in of an address nobody had;
+  // a log-in, otherwise. An address that is only proved is neither yet)
+  track(made ? 'account_made' : 'logged_in')
   begunWith = ''
-  return { ok: true, existing }
+  return { ok: true }
 }
 
-/** A number for whoever is logged in: asked with the number alone, it is texted six digits. */
+/** A number for whoever is logged in: asked with the number alone, it is texted six digits. (For an account a
+ * payment made, which has none; and for someone who has just got in by their inbox, their number being lost.) */
 export async function addPhone(phone: string): Promise<Texted | Failed> {
   if (LIVE) return call<Texted>('POST', '/api/phone', { phone })
   await lag(450)
@@ -533,7 +616,8 @@ export async function provePhone(phone: string, code: string): Promise<{ ok: tru
     const row = s.in ? s.rows[s.in] : null
     const number = phoneOf(phone)
     if (!row || !number) return { error: 'expired' }
-    if (Object.values(s.rows).some((other) => other !== row && other.phone === number)) return { error: 'taken' }
+    // (one number, one account: refused, and they stay logged in with the number they had, or none)
+    if (numberOf(s, number, row.email)) return { error: 'taken' }
     row.phone = number
     keep()
   }
@@ -565,15 +649,15 @@ export async function saveProfile(asked: { name?: string; face?: string; photo?:
 }
 
 /** In the demo, what a personal link does (the address says ?login=link): an LP arrives with their email
- * confirmed, and is asked only for a number. On the real site the server has already done it (api/link.ts). */
+ * proved, as six digits from their inbox would prove it, and is asked only for a number. Nobody is logged in
+ * by it (Dom, 1 Dec: a first log-in is finished by the number; until then the link logged its LP in at once).
+ * It is a way in for an account with no number, and for nothing else. On the real site the server has
+ * already done it (api/link.ts). */
 export function demoLink() {
   if (LIVE) return
   const s = state()
-  const row = (s.rows[DEMO_LP] ??= listedRow(DEMO_LP))
-  if (row.phone) return
-  row.confirmed = true
-  s.in = row.email
-  s.via = 'link'
+  if (s.rows[DEMO_LP]?.phone) return
+  s.proved = { email: DEMO_LP, by: 'link', until: Date.now() + PROVED_FOR }
   keep()
 }
 
@@ -611,6 +695,8 @@ export async function logOut() {
   if (LIVE) await call('POST', '/api/signout', {})
   else {
     state().in = null
+    // (and an address proved and waiting for its number is forgotten with it, as the server forgets it)
+    state().proved = null
     keep()
   }
   // (the card's page keeps the card it last showed, to show it at once: that card was this person's)

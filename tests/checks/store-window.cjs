@@ -47,12 +47,15 @@ const check = (name, ok, detail = '') => {
     await p.waitForTimeout(500)
   }
   const words = async (f, sel = '.ui-col') => (await f.locator(sel).first().innerText()).replace(/\s*\n\s*/g, ' | ')
-  /** Log In, from the desk's menu bar, as someone new: an email, a number, six digits, a name. */
+  /** Log In, from the desk's menu bar, as someone new: an email, the six digits its inbox was sent (every address
+   * is proved before a number is asked: Dom, 1 Dec), a number, six digits, a name. */
   const logInNew = async (p, email, phone, name) => {
     if (!(await p.locator('.account').count())) await p.locator('.menubar__login').click()
     await p.locator('.account input[type=email]').fill(email)
     await p.keyboard.press('Enter')
     await p.waitForTimeout(900)
+    await p.keyboard.type('246810')
+    await p.waitForTimeout(1500)
     await p.keyboard.type(phone)
     await p.keyboard.press('Enter')
     await p.waitForTimeout(900)

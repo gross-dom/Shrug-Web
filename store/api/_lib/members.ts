@@ -40,20 +40,24 @@ export const confirm = (row: Row): Promise<Row> => change(T.members, row.id, { [
 
 /** How someone who has a row gets in. With a number on file, by a text to it. But a number only counts for
  * someone on the list once they have confirmed their email: until then a number on their row may have been
- * put there by whoever made an account with that address before Shrug listed it. Anyone else, and anyone
- * with no number, gets in by a code to their inbox. */
+ * put there by whoever made an account with that address before Shrug listed it (by paying as a visitor,
+ * which proves no address). Anyone else, and anyone with no number, gets in by a code to their inbox; and,
+ * having no number, is not logged in until they have proved one (api/verify.ts). */
 export const wayIn = (row: Row): 'text' | 'inbox' => (phoneOn(row) && (!listed(row) || confirmed(row)) ? 'text' : 'inbox')
 
 /** A row for someone who is not on the list: a standard user, with a few points to begin with. They have no
  * Role, so they are in no group, and are shown what is for Everyone and nothing else. They are made by a
- * proved phone number (signing in) or by a payment (buying as a visitor), never by an address alone.
- * (`role`: for an address at a domain on Shrug's list, which has just proved its inbox: api/verify.ts,
- * _lib/domains.ts. Its row is made on the list: the Role its domain gives, no fund, its email confirmed, and
- * no Tier, which is the silver card. Everything else is as for anyone: the same points to begin with.) */
-export const welcome = (email: string, more: { phone?: string; shipTo?: string; name?: string; role?: string } = {}): Promise<Row> =>
+ * first log-in finished (an inbox proved, and then a number: `phone`, `proved`) or by a payment (buying as a
+ * visitor, which proves neither), never by an address alone.
+ * (`role`: for an address at a domain on Shrug's list, which has proved its inbox: api/verify.ts,
+ * _lib/domains.ts. Its row is made on the list: the Role its domain gives, no fund, and no Tier, which is the
+ * silver card. Everything else is as for anyone: the same points to begin with.)
+ * (`proved`: the address has been proved by its inbox, which is noted on the row as Email confirmed.) */
+export const welcome = (email: string, more: { phone?: string; shipTo?: string; name?: string; role?: string; proved?: boolean } = {}): Promise<Row> =>
   add(T.members, {
     [F.member.email]: email,
-    ...(more.role ? { [F.member.role]: [more.role], [F.member.confirmed]: new Date().toISOString() } : { [F.member.tier]: STANDARD_TIER[0]!.toUpperCase() + STANDARD_TIER.slice(1) }),
+    ...(more.role ? { [F.member.role]: [more.role] } : { [F.member.tier]: STANDARD_TIER[0]!.toUpperCase() + STANDARD_TIER.slice(1) }),
+    ...(more.role || more.proved ? { [F.member.confirmed]: new Date().toISOString() } : {}),
     [F.member.points]: STARTING_POINTS,
     [F.member.reason]: 'A welcome from Shrug',
     [F.member.since]: String(new Date().getUTCFullYear()),
@@ -66,8 +70,9 @@ export const welcome = (email: string, more: { phone?: string; shipTo?: string; 
 /** The row for an address, made if there is none: for a payment by a visitor, which makes their account.
  * The page and Stripe may both come to say the payment arrived, at the same moment, and each would make the
  * row: each makes its own first, and only the earlier of the two is kept. `made` says whether it was made now.
- * (And for an address at a listed domain that has proved its inbox, `role`: asked twice at once, one row.) */
-export async function rowFor(email: string, more: { shipTo?: string; name?: string; role?: string } = {}): Promise<{ row: Row; made: boolean }> {
+ * (And for an address that has finished its first log-in, `phone` and `proved`, with the `role` its domain
+ * gives if Shrug has listed it: asked twice at once, one row.) */
+export async function rowFor(email: string, more: { phone?: string; shipTo?: string; name?: string; role?: string; proved?: boolean } = {}): Promise<{ row: Row; made: boolean }> {
   const there = await rowOf(email)
   if (there) return { row: there, made: false }
   const mine = await welcome(email, more)

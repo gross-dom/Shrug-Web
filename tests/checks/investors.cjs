@@ -33,6 +33,8 @@ const check = (name, ok, detail = '') => {
   const logIn = async (p, email, phone, name) => {
     await p.locator('.account input[type=email]').fill(email)
     await p.keyboard.press('Enter'); await p.waitForTimeout(900)
+    // (every address is proved by its inbox's six digits before a number is asked: Dom, 1 Dec. account.cjs holds the steps)
+    await p.keyboard.type('246810'); await p.waitForTimeout(1500)
     await p.keyboard.type(phone); await p.keyboard.press('Enter'); await p.waitForTimeout(900)
     await p.keyboard.type('246810'); await p.waitForTimeout(1500)
     await p.keyboard.type(name); await p.locator('.account__go').click(); await p.waitForTimeout(1900)
@@ -69,6 +71,8 @@ const check = (name, ok, detail = '') => {
   await p.waitForSelector('.account input[type=email]', { timeout: 8000 })
   await p.locator('.account input[type=email]').fill('pat@example.com')
   await p.keyboard.press('Enter'); await p.waitForTimeout(900)
+  // (the six digits their inbox was sent, which log nobody in: Dom, 1 Dec. Then a number, and its six digits)
+  await p.keyboard.type('246810'); await p.waitForTimeout(1500)
   await p.keyboard.type('4155550192'); await p.keyboard.press('Enter'); await p.waitForTimeout(900)
   await p.keyboard.type('246810'); await p.waitForTimeout(1500)
   // (they are in, and Log In is still asking what they are called: the window waits for it to be put away)

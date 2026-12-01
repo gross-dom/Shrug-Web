@@ -23,8 +23,10 @@ const U = WIN('updates')
 const P = WIN('preview')
 const I = WIN('investors')
 
-/** The demo's address for each level, and what logging in with it asks for. An address on the list (a person's,
- * or at a listed domain) is proved by its inbox before a number; an address nobody has goes straight to a number. */
+/** The demo's address for each level, and what logging in with it asks for. Every address is proved by its inbox
+ * before a number is asked of it, whoever's it is, and nobody is logged in until that number's six digits are right
+ * (Dom, 1 Dec: until then an address nobody had went straight to a number, and one on the list was logged in by its
+ * inbox alone). `listed`: on Shrug's list, a person's address or one at a listed domain. */
 const LEVELS = {
   visitor: null,
   member: { email: 'member@example.com', listed: false, name: 'Morgan Member', phone: '4155550141' },
@@ -162,8 +164,10 @@ const TABLE = {
     await p.locator('.account input[type=email]').fill(who.email)
     await p.keyboard.press('Enter'); await p.waitForTimeout(900)
     const steps = [(await sheet(p)).head]
-    if (who.listed) { await p.keyboard.type('246810'); await p.waitForTimeout(1500); steps.push((await sheet(p)).head) }
+    // (the inbox's six digits; and what the bar says once they are right, which is that nobody is logged in yet)
+    await p.keyboard.type('246810'); await p.waitForTimeout(1500); steps.push(`${(await sheet(p)).head} (${await bar(p)})`)
     await p.keyboard.type(who.phone); await p.keyboard.press('Enter'); await p.waitForTimeout(900)
+    steps.push((await sheet(p)).head)
     await p.keyboard.type('246810'); await p.waitForTimeout(1500)
     steps.push((await sheet(p)).head)
     if (who.name) await p.keyboard.type(who.name)
@@ -180,7 +184,7 @@ const TABLE = {
     // ---- getting to the level: the address the demo has for it, and what it is asked for
     if (who) {
       const steps = await logIn(p, who)
-      check(`${T.says}: the demo’s address for it (${who.email}) logs in ${who.listed ? 'as an address on the list does, its inbox first and then a number' : 'as an address nobody has does, with a number'}, and then their name`, steps === (who.listed ? 'Check your inbox > Email confirmed > What’s your name?' : 'What’s your number? > What’s your name?'), steps)
+      check(`${T.says}: the demo’s address for it (${who.email}) logs in as every address does, ${who.listed ? 'on the list or not' : 'one nobody has included'}: its inbox’s six digits first, which log nobody in, then a number and its six digits, and then their name`, steps === 'Check your inbox > Email confirmed (Log In) > Enter the code > What’s your name?', steps)
     }
     // (an LP who has just logged in is told their folder is unlocked: the note goes by itself, and is in the way of nothing here)
     check(`${T.says}: the menu bar says ${who ? 'who they are' : 'Log In'}`, (await bar(p)) === T.bar, await bar(p))

@@ -39,8 +39,10 @@ const base = process.argv[2] || 'http://127.0.0.1:5173/'
     return { label: el.getAttribute('aria-label'), dialog: el.getAttribute('role') === 'dialog' && el.getAttribute('aria-modal') === 'true', head: el.querySelector('h2')?.textContent, says: [...el.querySelectorAll('p:not([role="alert"])')].map((p) => p.textContent.trim()).join(' '), alert: el.querySelector('[role="alert"]')?.textContent ?? null, buttons: [...el.querySelectorAll('button')].map((b) => b.textContent.trim()), cannot: el.querySelector('.bkp-ask__go')?.disabled ?? null, foot: !!panel && panel.bottom <= screen.bottom && panel.top > screen.top + screen.height / 2 && panel.left - screen.left >= 6 && screen.right - panel.right >= 6, over: [...el.querySelectorAll('button')].map(over), behind: [...document.querySelectorAll(`${sel} :is(button, a[href], input)`)].filter((other) => !el.contains(other) && other.getBoundingClientRect().width > 0 && other.contains(document.elementFromPoint(other.getBoundingClientRect().left + other.getBoundingClientRect().width / 2, other.getBoundingClientRect().top + other.getBoundingClientRect().height / 2))).map((other) => other.getAttribute('aria-label') ?? other.textContent.trim()) }
   }, top('books'))
   /** Logs in through the phone's tray, which is up, typing as a person would: into whatever has the keyboard.
-   * An address, a number where one is asked for, six digits, a name and a picture the first time. Gives back
-   * what each step was headed, and whether one field kept the keyboard through every step that is typed. */
+   * An address, six digits wherever they are asked for (from an inbox, which every address is proved by before a
+   * number is asked: Dom, 1 Dec; and by text), a number where one is asked for, a name and a picture the first
+   * time. Gives back what each step was headed, and whether one field kept the keyboard through every step that
+   * is typed. */
   const logIn = async (email, name, phone = '4155550134') => {
     const head = () => page.locator('.ios-tray .lt-head').innerText().catch(() => '')
     const next = async (was) => { for (let i = 0; i < 50; i++) { await sleep(150); const now = await head(); if (now !== was) { await sleep(350); return head() } } return was }
@@ -125,7 +127,7 @@ const base = process.argv[2] || 'http://127.0.0.1:5173/'
   const steps = await logIn('pat.phone@example.com', 'Pat Phone')
   s = await st()
   const priced = await page.evaluate((sel) => ({ buy: document.querySelector(`${sel} .wsp-buy`)?.textContent.replace(/\s+/g, ' ').trim(), sheet: document.querySelectorAll('.ios-sheet:not([data-closing])').length }), top('workspace'))
-  say(steps.join(' > ') === 'What’s your number? > Enter the code > What’s your name? > Pick a picture' && priced.sheet === 0 && tabs() === before && s?.sheet === null, 'an address nobody has is asked for a number, six digits, a name and then a picture, all in the tray, which then goes: nobody is sent to another page', steps.join(' > '))
+  say(steps.join(' > ') === 'Check your inbox > Email confirmed > Enter the code > What’s your name? > Pick a picture' && priced.sheet === 0 && tabs() === before && s?.sheet === null, 'an address nobody has is asked for the six digits its inbox was sent, then a number and its six digits, a name and then a picture, all in the tray, which then goes: nobody is sent to another page', steps.join(' > '))
   say(steps.kept, 'one field has the keyboard from the address to the name: it is never put away between steps, so the keyboard never drops')
   say(priced.buy === 'Order' && (await page.locator(`${top('workspace')} .wsp-info h3`).textContent()) === 'Championship Green' && (await bar('workspace')).some((label) => /^Your balance: 200 points/.test(label ?? '')), 'logged in, they are on the chair they were on, which has its button and no price beside it (that is on the next screen: Dom, 30 Nov), and the bar their balance: 200 points, as an account begins with', JSON.stringify({ buy: priced.buy, bar: await bar('workspace') }))
   // Buying is checkout's tray, up over the studio: nobody leaves the chair to buy it
@@ -405,7 +407,7 @@ const base = process.argv[2] || 'http://127.0.0.1:5173/'
     say(s?.sheet === 'login' && tray.sheet === 'Log in' && tray.head === 'Welcome to Shrug VIP' && tray.ready && tray.asking === 0 && s?.stacks?.books?.length === 0, 'Log In to Unlock puts the sheet away for the phone’s own Log In, the tray, with its field ready to type in: the points have to be somebody’s', JSON.stringify(tray))
     // (a number of their own, as the LP further down has: a number is one account's)
     const joined = await logIn('robin.reader@example.com', 'Robin Reader', '4155550158')
-    say(joined.join(' > ') === 'What’s your number? > Enter the code > What’s your name? > Pick a picture' && (await page.locator('.ios-sheet:not([data-closing])').count()) === 0 && (await page.locator(`${top('books')} .ios-large`).textContent()) === 'Library' && (await bar('books')).join() === 'Home Screen,Your balance: 200 points. My VIP' && (await inLibrary()).join(' | ') === LIBRARY, 'logged in there, someone new is back in the Library with the 200 points an account begins with in its bar: logging in unlocks nothing by itself, and takes nothing', JSON.stringify({ steps: joined.join(' > '), bar: await bar('books'), shelf: await inLibrary() }))
+    say(joined.join(' > ') === 'Check your inbox > Email confirmed > Enter the code > What’s your name? > Pick a picture' &&(await page.locator('.ios-sheet:not([data-closing])').count()) === 0 && (await page.locator(`${top('books')} .ios-large`).textContent()) === 'Library' && (await bar('books')).join() === 'Home Screen,Your balance: 200 points. My VIP' && (await inLibrary()).join(' | ') === LIBRARY, 'logged in there, someone new is back in the Library with the 200 points an account begins with in its bar: logging in unlocks nothing by itself, and takes nothing', JSON.stringify({ steps: joined.join(' > '), bar: await bar('books'), shelf: await inLibrary() }))
     // Asked again, it is theirs to unlock
     await book('In Their Words').tap(); await sleep(900)
     const theirs = await ask()

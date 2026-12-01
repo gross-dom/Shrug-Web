@@ -136,6 +136,8 @@ const check = (name, ok, detail = '') => {
   await p.locator('.menubar__login').click()
   await p.locator('.account input[type=email]').fill('riley@example.test')
   await p.keyboard.press('Enter'); await p.waitForTimeout(900)
+  // (the six digits their inbox was sent, before a number is asked: Dom, 1 Dec. account.cjs holds the steps)
+  await p.keyboard.type('246810'); await p.waitForTimeout(1500)
   await p.keyboard.type('4155550134'); await p.keyboard.press('Enter'); await p.waitForTimeout(900)
   await p.keyboard.type('246810'); await p.waitForTimeout(1500)
   await p.locator('.account input[type=text]').fill('Riley Chen'); await p.locator('.account__go').click(); await p.waitForTimeout(1800)

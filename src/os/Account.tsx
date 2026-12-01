@@ -20,11 +20,17 @@ const reachable = (app: AppId) => !wm.get().compact || onPhone(app)
 // Nothing else on the desk has a login of its own: something locked opens this same sheet, which then says
 // what it was opened for.
 //
-// Logging in is an email first. An address nobody has goes straight to a phone number and six digits by
-// text. An address on the list is confirmed by six digits to its inbox, and is then asked for a number to
-// use from then on. Someone who has a number is texted. The first time, a display name and a picture are
-// asked for. Logged in, the bar shows their picture and first name, and the sheet their points, the ways to
-// the store and to Updates, and Log Out.
+// Logging in is an email first. Someone whose account has a number is texted six digits there, and those
+// log them in. Every other address (one nobody has, one on the list, an account with no number) is proved by
+// six digits to its inbox before a number is asked of it (Dom, 1 Dec: "On non-whitelisted emails, we jump
+// straight to this step. We should still verify their email"), and that logs nobody in: the sheet then asks
+// for a phone number ("Email confirmed"), texts it six digits, and it is those that finish the log-in. Until
+// then the bar says Log In and nothing is unlocked; the sheet put away part-way leaves them logged out. A
+// number that is on another account is refused in so many words, and nobody is logged in (Dom, 1 Dec: "I was
+// still considered logged in even though my phone number was registered with another account"). Someone whose
+// number is lost asks for the code by email in place of the text ("Email me a code"), is logged in by it, and
+// may give a new number. The first time, a display name and a picture are asked for. Logged in, the bar shows
+// their picture and first name, and the sheet their points, the ways to the store and to Updates, and Log Out.
 
 export const SAID: Record<string, string> = {
   email: 'That doesn’t look like an email address.',
@@ -33,7 +39,10 @@ export const SAID: Record<string, string> = {
   text: 'We couldn’t text that number. Check it and try again.',
   wait: 'One was sent a moment ago. Give it a minute, then ask again.',
   expired: 'That code has run out. Send a new one.',
-  taken: 'That number is on another account. Log in with it instead.',
+  // (Dom, 1 Dec: one number, one account. It is said once the number's six digits are right, and nobody is logged in)
+  taken: 'That number is on another account. Use a different number, or log in with that account’s email.',
+  // (an address stays proved for fifteen minutes while its number is waited for)
+  proof: 'That took too long. Confirm your email again.',
   start: 'That address has an account. Start again with it.',
   confirm: 'To change your number, confirm your email first.',
   offline: 'No connection.',
@@ -155,12 +164,12 @@ function Code({ value, bad, busy, label, onChange }: { value: string; bad: boole
 /** Where the sheet is. */
 type Stage =
   | { at: 'email' }
-  /** Someone new: their number. */
+  /** Their address is proved (by its inbox, or by their link) and nobody is logged in yet: the number that finishes it. */
   | { at: 'phone' }
-  /** Six digits: texted to a number just given (`phone`), texted to the number on file, emailed, or texted to a number being added. */
+  /** Six digits: texted to a number just given to finish a first log-in (`new`, with `phone`), texted to the number on file, emailed, or texted to a number being added by someone logged in (`add`). */
   | { at: 'code'; kind: 'new' | 'text' | 'inbox' | 'add'; phone?: string; to?: string; byInbox?: boolean; again: number }
   | { at: 'paused'; until: number; what: 'number' | 'address' }
-  /** Logged in, by their inbox or their link: the number they will use from now on. */
+  /** Logged in, and giving a number: an account a payment made, which has none; or someone in by their inbox, whose number is lost. */
   | { at: 'addphone' }
   | { at: 'profile'; first: boolean }
   | { at: 'menu' }
@@ -168,15 +177,21 @@ type Stage =
 /** The sheet's steps and what each says and asks. The desk lets it down from the menu bar; a phone brings it
  * up as a sheet of its own (src/phone/LogIn.tsx). */
 export function Sheet({ who, why, says, hold, onDone }: { who: Member | null; why: Why; says?: string; hold: { current: boolean }; onDone: () => void }) {
+  // Someone who has arrived by their personal link has proved their address by it, as six digits from their
+  // inbox would, and is asked for their number at once (os/account.ts, `proved`: nobody is logged in by a link)
+  const [linked] = useState(() => {
+    const now = account.get()
+    return !who && now.status === 'anon' && now.proved?.by === 'link' ? now.proved.email : null
+  })
   // (someone logged in who has not yet said what they are called is asked that first, when it is let down for it)
-  const [at, setStage] = useState<Stage>(() => (who ? (who.via === 'link' && who.needs.phone ? { at: 'addphone' } : why === 'name' && who.needs.profile ? { at: 'profile', first: true } : { at: 'menu' }) : { at: 'email' }))
+  const [at, setStage] = useState<Stage>(() => (who ? (why === 'name' && who.needs.profile ? { at: 'profile', first: true } : { at: 'menu' }) : linked ? { at: 'phone' } : { at: 'email' }))
   // What is only for someone logged in is not shown to nobody: should they be logged out under it, it begins again
   const stage: Stage = !who && (at.at === 'menu' || at.at === 'profile' || at.at === 'addphone') ? { at: 'email' } : at
   // What someone is called is the one thing the sheet waits for: while it is asking for it the first time,
   // a press elsewhere or Escape does not put it away (a press that lands as the sheet changes would, and the
   // card would then have no name on it)
   hold.current = stage.at === 'profile' && stage.first
-  const [email, setEmail] = useState('')
+  const [email, setEmail] = useState(linked ?? '')
   const [phone, setPhone] = useState('')
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)
@@ -187,6 +202,8 @@ export function Sheet({ who, why, says, hold, onDone }: { who: Member | null; wh
   useEffect(() => {
     field.current?.focus()
   }, [stage.at])
+  /** The address that is logging in: whoever is logged in already, or the one typed. */
+  const address = () => (who?.email ?? email).trim()
 
   const go = (next: Stage) => {
     setTold('')
@@ -196,42 +213,44 @@ export function Sheet({ who, why, says, hold, onDone }: { who: Member | null; wh
   }
   const fail = (failed: Failed, what: 'number' | 'address') => {
     if (failed.error === 'locked') return go({ at: 'paused', until: Date.now() + (failed.retryIn ?? 600) * 1000, what })
+    // The address was proved too long ago for a number to finish it now: back to the email, which is still in its field
+    if (failed.error === 'proof' && !who) {
+      go({ at: 'email' })
+      return setTold(said('proof'))
+    }
     setTold(said(failed.error))
   }
-  /** What comes after getting in: a number for someone who came by their inbox or link, then a name and picture the first time. */
+  /** What comes after getting in: a name and picture, the first time. */
   const onward = () => {
     const now = account.get()
     if (now.status !== 'member') return go({ at: 'email' })
-    if (now.needs.phone && now.via !== 'text') return go({ at: 'addphone' })
     if (now.needs.profile) return go({ at: 'profile', first: true })
     onDone()
   }
 
-  // ---- An email
-  const sendEmail = async (e: FormEvent, byInbox = false) => {
-    e.preventDefault()
+  // ---- An email. `byInbox`: the six digits by email whatever the account says, for a number that is lost
+  const sendEmail = async (e?: { preventDefault(): void }, byInbox = false) => {
+    e?.preventDefault()
     setBusy(true)
     setTold('')
-    const address = (who?.email ?? email).trim()
-    const started = await start(address, byInbox)
+    const started = await start(address(), byInbox)
     setBusy(false)
     if ('error' in started) {
       // One sent a moment ago is still good: on to its six digits
       if (started.error === 'wait' && started.step) return go({ at: 'code', kind: started.step, to: started.to, byInbox, again: Date.now() + (started.retryIn ?? 45) * 1000 })
       return fail(started, 'address')
     }
-    if (started.step === 'phone') return go({ at: 'phone' })
     go({ at: 'code', kind: started.step, to: started.step === 'text' ? started.to : undefined, byInbox, again: Date.now() + started.resendIn * 1000 })
   }
 
-  // ---- A number: someone new's, or one being added to an account
+  // ---- A number: the one that finishes a first log-in, or one being added to an account that is logged in
   const sendPhone = async (e: FormEvent) => {
     e.preventDefault()
     if (!phoneOf(phone)) return setTold(said('phone'))
     setBusy(true)
     setTold('')
     const adding = stage.at === 'addphone'
-    const sent = adding ? await addPhone(phone) : await textTo(email.trim(), phone)
+    const sent = adding ? await addPhone(phone) : await textTo(address(), phone)
     setBusy(false)
     if ('error' in sent) return fail(sent, 'number')
     go({ at: 'code', kind: adding ? 'add' : 'new', phone: sent.phone, again: Date.now() + sent.resendIn * 1000 })
@@ -242,13 +261,27 @@ export function Sheet({ who, why, says, hold, onDone }: { who: Member | null; wh
     if (stage.at !== 'code') return
     setBusy(true)
     setTold('')
-    const checked = stage.kind === 'add' ? await provePhone(stage.phone!, given) : await verify({ email: (who?.email ?? email).trim(), code: given, phone: stage.kind === 'new' ? stage.phone : undefined, byInbox: stage.byInbox })
+    const checked = stage.kind === 'add' ? await provePhone(stage.phone!, given) : await verify({ email: address(), code: given, phone: stage.kind === 'new' ? stage.phone : undefined, byInbox: stage.byInbox })
     setBusy(false)
-    if ('ok' in checked) return onward()
+    if (!('error' in checked)) {
+      // The inbox's six digits, for an address with no account or an account with no number: the address is
+      // proved, and nobody is logged in. The number that finishes it is next (Dom, 1 Dec)
+      if ('step' in checked) return go({ at: 'phone' })
+      // In by their inbox, their number being lost: they may give a new one now. (They are in all the same:
+      // the sheet put away here leaves them logged in)
+      if (stage.kind === 'inbox' && account.get().status === 'member') return go({ at: 'addphone' })
+      return onward()
+    }
     if (checked.error === 'wrong') {
       const left = checked.left ?? Math.max(0, 4 - wrongs)
       setWrongs((n) => n + 1)
       return setTold(`That code isn’t right. ${COUNT[left] ?? left} ${left === 1 ? 'try' : 'tries'} left.`)
+    }
+    // One number, one account (Dom, 1 Dec): back to the number, which is still in its field, and why. Nobody
+    // is logged in by it; someone who was logged in already (adding a number) still is
+    if (checked.error === 'taken') {
+      go(stage.kind === 'add' ? { at: 'addphone' } : { at: 'phone' })
+      return setTold(said('taken'))
     }
     fail(checked, stage.kind === 'inbox' ? 'address' : 'number')
   }
@@ -263,7 +296,7 @@ export function Sheet({ who, why, says, hold, onDone }: { who: Member | null; wh
     setBusy(true)
     setTold('')
     setCode('')
-    const sent = stage.kind === 'add' ? await addPhone(stage.phone!) : stage.kind === 'new' ? await textTo(email.trim(), stage.phone!) : await start((who?.email ?? email).trim(), stage.byInbox)
+    const sent = stage.kind === 'add' ? await addPhone(stage.phone!) : stage.kind === 'new' ? await textTo(address(), stage.phone!) : await start(address(), stage.byInbox)
     setBusy(false)
     if ('error' in sent && sent.error !== 'wait') return fail(sent, stage.kind === 'inbox' ? 'address' : 'number')
     setWrongs(0)
@@ -297,16 +330,18 @@ export function Sheet({ who, why, says, hold, onDone }: { who: Member | null; wh
 
   if (stage.at === 'phone' || stage.at === 'addphone') {
     const adding = stage.at === 'addphone'
-    const linked = adding && who?.via === 'link'
+    // (someone who came by their personal link, and has not since given another address)
+    const byLink = !adding && linked !== null && address().toLowerCase() === linked
     return (
       <form className="account__form" onSubmit={sendPhone} noValidate>
-        <h2 className="account__head">{!adding ? 'What’s your number?' : linked ? `Welcome${who?.first ? `, ${who.first}` : ''}` : who?.needs.phone ? 'Email confirmed' : 'A new number'}</h2>
+        {/* (someone logged in with no number is someone whose payment made their account: they confirmed nothing) */}
+        <h2 className="account__head">{adding ? (who?.needs.phone ? 'Add your number' : 'A new number') : byLink ? 'Welcome' : 'Email confirmed'}</h2>
         <p className="account__lead">
-          {!adding
-            ? 'We’ll text you a code to use for logging in.'
-            : linked
-              ? `Your link confirmed ${who!.email}. Add a phone number to finish. It’s how you’ll log in next time.`
-              : 'Add a phone number. It’s how you’ll log in next time, with a texted code.'}
+          {adding
+            ? 'Add a phone number. It’s how you’ll log in next time, with a texted code.'
+            : byLink
+              ? `Your link confirmed ${linked}. Add a phone number to finish. It’s how you’ll log in next time.`
+              : 'Add a phone number to finish. It’s how you’ll log in next time, with a texted code.'}
         </p>
         <label className="account__field">
           <span className="sr-only">Phone number</span>
@@ -332,7 +367,7 @@ export function Sheet({ who, why, says, hold, onDone }: { who: Member | null; wh
             {told}
           </p>
         )}
-        {!adding && (
+        {!adding && !who && (
           <button type="button" className="account__link" onClick={() => go({ at: 'email' })}>
             Use a different email
           </button>
@@ -347,7 +382,10 @@ export function Sheet({ who, why, says, hold, onDone }: { who: Member | null; wh
     )
   }
 
-  if (stage.at === 'code') return <CodeStep stage={stage} who={who} email={email} code={code} busy={busy} told={told} onTyped={typed} onAgain={again} />
+  // (someone texted at the number on file may ask for the six digits by email in its place: their number is lost.
+  // And someone asked for the six digits in their inbox may go back to give another address: it is the step
+  // straight after the address for everyone now, where until 1 Dec someone new had that way back at the number)
+  if (stage.at === 'code') return <CodeStep stage={stage} who={who} email={email} code={code} busy={busy} told={told} onTyped={typed} onAgain={again} onEmail={stage.kind === 'text' ? () => sendEmail(undefined, true) : undefined} onOther={stage.kind === 'inbox' && !who ? () => go({ at: 'email' }) : undefined} />
 
   if (stage.at === 'paused') return <Paused until={stage.until} what={stage.what} onOver={() => go(who ? { at: 'menu' } : { at: 'email' })} onHelp={onDone} />
 
@@ -448,7 +486,7 @@ function Era() {
   )
 }
 
-function CodeStep({ stage, who, email, code, busy, told, onTyped, onAgain }: { stage: Extract<Stage, { at: 'code' }>; who: Member | null; email: string; code: string; busy: boolean; told: string; onTyped: (code: string) => void; onAgain: () => void }) {
+function CodeStep({ stage, who, email, code, busy, told, onTyped, onAgain, onEmail, onOther }: { stage: Extract<Stage, { at: 'code' }>; who: Member | null; email: string; code: string; busy: boolean; told: string; onTyped: (code: string) => void; onAgain: () => void; /** For a code texted to the number on file: the way to have it by email, the number being lost. */ onEmail?: () => void; /** For a code sent to the inbox of someone not logged in: the way back, to give another address. */ onOther?: () => void }) {
   const wait = useLeft(stage.again)
   const inbox = stage.kind === 'inbox'
   return (
@@ -466,6 +504,16 @@ function CodeStep({ stage, who, email, code, busy, told, onTyped, onAgain }: { s
       ) : (
         <button type="button" className="account__link" disabled={busy} onClick={onAgain}>
           Send a new code
+        </button>
+      )}
+      {onEmail && (
+        <button type="button" className="account__link" disabled={busy} onClick={onEmail}>
+          Email me a code
+        </button>
+      )}
+      {onOther && (
+        <button type="button" className="account__link" disabled={busy} onClick={onOther}>
+          Use a different email
         </button>
       )}
       <Note>Demo: any six digits will do. 000000 is a wrong code.</Note>
@@ -573,8 +621,9 @@ export function AccountItem() {
   const hold = useRef(false)
 
   useEffect(() => {
-    // Arriving by a personal link (the server sends them to ?login=1, with their email confirmed), or asked
-    // to log in by an address: the sheet is let down. The switch is then taken out of the address
+    // Arriving by a personal link (the server sends them to ?login=1, with their email proved by it and
+    // nobody logged in yet), or asked to log in by an address: the sheet is let down. The switch is then
+    // taken out of the address
     const arrived = asked('login')
     if (arrived === 'link') demoLink()
     refreshAccount().then(() => {

@@ -142,11 +142,14 @@ const check = (name, ok, detail = '') => {
   check('and the book, opened again, is its page again', at.search === BOOK_AT && !(await bar()).shelf && /^Chromatic \|/.test(await words()), JSON.stringify(at))
 
   // ---- a member: the book bought here through to its receipt, as art is in Own, with their balance in the bar over its checkout
-  // (Log In, from the desk's menu bar, as someone new: an email, a number, six digits, a name. store-window.cjs)
+  // (Log In, from the desk's menu bar, as someone new: an email, the six digits its inbox was sent, a number, six
+  // digits, a name. Every address is proved before a number is asked: Dom, 1 Dec. store-window.cjs)
   await p.locator('.menubar__login').click()
   await p.locator('.account input[type=email]').fill('riley@example.test')
   await p.keyboard.press('Enter')
   await p.waitForTimeout(900)
+  await p.keyboard.type('246810')
+  await p.waitForTimeout(1500)
   await p.keyboard.type('4155550134')
   await p.keyboard.press('Enter')
   await p.waitForTimeout(900)

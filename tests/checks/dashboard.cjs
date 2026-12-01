@@ -65,11 +65,13 @@ const AXE = (() => {
     await p.keyboard.press('Escape'); await p.waitForTimeout(300)
     return rows
   }
-  /** Logs in with an address nobody has: a number, six digits, a name. */
+  /** Logs in with an address nobody has: its inbox's six digits (every address is proved before a number is asked:
+   * Dom, 1 Dec), a number, six digits, a name. */
   const logIn = async (p, who) => {
     await p.locator('.menubar__login').click()
     await p.locator('.account input[type=email]').fill(who.email)
     await p.keyboard.press('Enter'); await p.waitForTimeout(900)
+    await p.keyboard.type('246810'); await p.waitForTimeout(1500)
     await p.keyboard.type(who.phone); await p.keyboard.press('Enter'); await p.waitForTimeout(900)
     await p.keyboard.type('246810'); await p.waitForTimeout(1500)
     await p.keyboard.type(who.name)

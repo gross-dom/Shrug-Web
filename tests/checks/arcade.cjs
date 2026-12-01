@@ -68,6 +68,8 @@ function theGame() {
   const logIn = async (p, email, phone, name) => {
     await p.locator('.account input[type=email]').fill(email)
     await p.keyboard.press('Enter'); await p.waitForTimeout(900)
+    // (every address is proved by its inbox's six digits before a number is asked: Dom, 1 Dec. account.cjs holds the steps)
+    await p.keyboard.type('246810'); await p.waitForTimeout(1500)
     await p.keyboard.type(phone); await p.keyboard.press('Enter'); await p.waitForTimeout(900)
     await p.keyboard.type('246810'); await p.waitForTimeout(1500)
     await p.keyboard.type(name); await p.locator('.account__go').click(); await p.waitForTimeout(1900)

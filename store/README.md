@@ -34,8 +34,8 @@ There are three kinds of person, and one set of rules (`shared/rules.ts`) answer
 | A standard user | They signed in with a phone number, and are not on Shrug's list | The same store, as a member: a row in Members with no `Role`, the tier Standard and 200 points (it was 100 until 27 Nov; someone who already has a row keeps what they have) to begin with (`STARTING_POINTS`, which is $10) |
 | Someone on the list | A row in Members with a `Role` | What is for Everyone and for their groups; and, for an LP, the updates |
 
-- **Signing in makes the account.** The first time an address that is not in Members proves a phone number,
-  a row is added for it (`welcome` in `api/_lib/members.ts`). Signing in again finds that row: there is no second
+- **Signing in makes the account.** The first time an address that is not in Members proves its inbox and
+  then a phone number, a row is added for it (`welcome` in `api/_lib/members.ts`), and not before the number. Signing in again finds that row: there is no second
   account and no more points. Applications is no longer written to.
 - **Updates are for LPs alone.** A document is never shown or handed to anyone whose `Role` does not include
   LP, whatever is ticked on it: on a document, Everyone means every LP (`mayHave`). Anyone can sign in now, so
@@ -49,35 +49,51 @@ There are three kinds of person, and one set of rules (`shared/rules.ts`) answer
 
 ## Signing in
 
-An email comes first, and the server says what comes next (`api/start.ts`).
+An email comes first, and the server says what comes next (`api/start.ts`). Since 1 Dec every address is
+proved by its inbox before a number is asked of it, and a first log-in is finished by the number: nobody is
+signed in between the inbox's code and the number's.
 
 | The email | Next | Then |
 | --- | --- | --- |
-| Nobody's yet | A phone number (`api/text.ts`), which is texted six digits | The right code makes the account, with the number on it (`api/verify.ts`) |
-| Nobody's yet, at a domain Shrug has listed (Airtable, Domains) | Six digits are emailed | The right code makes the account, on the list, with the domain's Role and `Email confirmed`. They are then asked for a number (`api/phone.ts`). No number makes this account: the address is proved first |
 | Has a number on file | Six digits are texted to that number. The page is told only its last two digits | The right code signs them in |
-| On the list, and its inbox not yet confirmed; or any account with no number | Six digits are emailed | The right code signs them in and notes `Email confirmed`. They are then asked for a number (`api/phone.ts`) |
+| Anything else: nobody's yet (at a listed domain or not), on the list and not yet in, or any account with no number | Six digits are emailed. The answer is the same for all of them, and nothing is made of the address | The right code proves the address and **signs nobody in** (`api/verify.ts`). The browser is given a cookie that says it has proved that address, good for fifteen minutes and only for the two steps below (`provedCookie` in `api/_lib/session.ts`). Nothing is written to Members |
+| An address proved so | A phone number (`api/text.ts`), which is texted six digits | The right code, sent back with the number (`api/verify.ts`), makes the account (a standard member; or, at a domain Shrug has listed, on the list with the domain's Role) or gives the account that was waiting its number, notes `Email confirmed`, and signs them in |
 
-- **A number belongs to one account.** Someone who proves a number that already has an account is signed in
-  to that account, whatever email they typed: so the starting points are had once to a phone, not once to an
-  email address.
+- **A number belongs to one account.** A number that is on another account is refused (`taken`) once its six
+  digits are right, and not before: so the sheet cannot be used to ask whose number is whose. Nobody is
+  signed in, no row is made or changed, and the address stays proved, to be given a different number. (Until
+  1 Dec a new address that proved such a number was signed in to that number's account, and someone on the
+  list was left signed in without one.) The same refusal meets someone signed in who adds or changes a
+  number (`api/phone.ts`); they stay signed in.
+- **Nothing in a refusal says whether an address or a number has an account before it is proved.** The first
+  step answers every address with no number on file alike; a number is texted whoever's it is; asking to
+  text or prove a number without the cookie says only `proof`. (The first step does say that an address has
+  a number on file, and where the number ends: it has to, to ask the right thing next.)
 - **Someone on the list confirms their inbox once before a number counts.** A number on their row from
-  before (someone can make a standard account with any address, and Shrug may list that address later) lets
-  nobody in until the email is proved. `wayIn` in `api/_lib/members.ts` is the whole rule.
-- **A lost or changed number** is got round by the inbox: `start` and `verify` with `by: 'inbox'`. Only
-  someone who has just proved their email (so, or by their personal link) may put a different number on an
-  account that has one.
+  before (an account can be made by paying as a visitor with any address, and Shrug may list that address
+  later) lets nobody in until the email is proved. `wayIn` in `api/_lib/members.ts` is the whole rule. An
+  account made by signing in has its email noted as confirmed from the start.
+- **A lost or changed number** is got round by the inbox: `start` and `verify` with `by: 'inbox'` ("Email me
+  a code", under the six boxes of a texted code). An account that has a number is signed in by its inbox's
+  code, and may then put a different number on (`api/phone.ts`: only someone who has just proved their email
+  may).
 - **A personal link** (`api/link.ts`, made by `tools/link.mjs`) is what an update email carries for each LP.
-  Opening it proves the email, so the sheet asks only for a number. It works until the account has a number,
-  and until the day it says; after that it only brings up Log In.
+  Opening it proves the email, as six digits from the inbox would, and does what they do: nobody is signed
+  in, the browser is given the same cookie (it says `by: 'link'`), and the sheet asks only for a number,
+  whose six digits sign them in. `GET /api/store` tells the page which address is waiting (`proved`), which
+  is how the sheet knows to ask. It works until the account has a number, and until the day it says; after
+  that it only brings up Log In. (Until 1 Dec it signed its LP in at once.)
+- **An account made by paying as a visitor** is signed in by its payment (`via: 'pay'`) and has no number
+  until it adds one (`api/phone.ts`). The next time it signs in it goes as any first log-in does: its inbox,
+  then a number.
 - **Codes.** A texted code is Twilio Verify's: made, sent, kept ten minutes and allowed five guesses there,
   with nothing of it kept here (`api/_lib/texts.ts`). An emailed code is the store's own, as before
   (`api/_lib/codes.ts`): out of guesses, no new one is sent until the old one would have run out.
 - **A name and a picture** (`api/profile.ts`) are asked for the first time someone signs in. The picture is
   one of Shrug's faces (`shared/faces.ts`), kept as a file named for it (`face-shrug.png`), or a photo of theirs.
 - **Where it is asked.** The desktop's Log In sheet (`src/os/Account.tsx`, in the desktop's own folder) is
-  the whole of it. The card page's strip is the same way in for a phone: an email, then a number for someone
-  new, then six digits.
+  the whole of it, and the phone's tray (`src/phone/LogIn.tsx`) has the same steps. The card page's strip is
+  the same way in: an email, six digits, and for a first log-in a number and its six digits.
 - A session says how it began (`via`: text, inbox, link or pay), and every answer about a member says what
   their account still lacks (`needs`: a phone, a profile).
 
@@ -341,10 +357,9 @@ The base is **Shrug**. The store reads it afresh on every visit, so a change the
   with or without an @ before it), `Role` (Investor or Founder; left empty it is Investor), `Active`
   and a `Note` of Shrug's own.
   - **To list a domain**, add its row and tick `Active`. Someone who then logs in with an address at
-    it, and has no row in Members, is sent six digits at that address (not asked for a phone number
-    first, as a stranger is); the right code makes their row, with the domain's `Role` and no `Funds`,
-    and they are welcomed by email. They are asked for a phone number after, and log in with it from
-    then on.
+    it, and has no row in Members, is sent six digits at that address, as anyone is, and is then asked
+    for a phone number; that number's six digits make their row, with the domain's `Role` and no
+    `Funds`, and they are welcomed by email. They log in with the number from then on.
   - Only the domain itself counts: with ramp.com listed, someone@ramp.com is on the list, and
     someone@mail.ramp.com and someone@notramp.com are not.
   - A domain cannot make anyone an LP or one of the team: give those on the person's own row in
@@ -352,8 +367,8 @@ The base is **Shrug**. The store reads it afresh on every visit, so a change the
     and their Role (take the Role off their row to take them off the list).
   - **An account made before its domain was listed** (or made by buying as a visitor, which does not
     prove an address) is put on the list the next time it proves its inbox: logging in by a code to its
-    email, which is how an account with no number gets in, and what "Email me a code" does for one
-    that has a number. It keeps its points, number and name, and its card is no longer the standard
+    email, which is how an account with no number begins (a number then finishes it), and what "Email
+    me a code" does for one that has a number. It keeps its points, number and name, and its card is no longer the standard
     one. Logging in by a text leaves it as it is. To list such a person at once, give their row a
     `Role` by hand.
 - **Opens**: written by the store. Who opened or downloaded which update, and when.
@@ -361,7 +376,9 @@ The base is **Shrug**. The store reads it afresh on every visit, so a change the
   (`Wall`), with who posted it (`Email`, `Member`), the name shown with it (`Name`), the `Picture`, when
   (`Posted`) and who has flagged it (`Flagged by`). Set `Status` to approve one or take one off: see The
   walls, above.
-- **Sign-ins**: the store's own. The sign-in codes, kept only as marks that cannot be read back.
+- **Sign-ins**: the store's own. The sign-in codes, kept only as marks that cannot be read back. (Since
+  1 Dec a code is emailed to every address typed at Log In that has no number on file, so a row is written
+  for each; a right code takes its row away, and one never used stays until that address asks again.)
 - **Applications**: no longer written to. Someone who signs in without being on the list is given a row in
   Members (see Who is asking). `Tier` needs the choice **Standard** for them (the store writes it, and
   Airtable adds a choice it has not seen).
@@ -505,7 +522,7 @@ dark. When each is sent, and to whom, is in `api/_lib/emails/send.ts`.
 | --- | --- | --- |
 | The sign-in code | `123 456 is your Shrug VIP code` | By `api/start.ts`, as it always was |
 | An order's receipt | `Chromatic is yours`, `Pre-ordered: …`, `Reserved: …`, `Requested: …`, `Unlocked: …`, `We have your payment for …` | When the order is placed (`place` in `api/_lib/orders.ts`), once for a payment. It says what the receipt on the page says. A visitor's says that their payment made them an account. A document that costs nothing, or that was only asked for, sends none |
-| Welcome | `Welcome to Shrug.VIP` | When an account is made by signing in (`api/verify.ts`), and the first time someone on the list gets in (`api/verify.ts`, `api/link.ts`): it opens differently for them. Someone at a listed domain is welcomed as someone on the list, when their account is made |
+| Welcome | `Welcome to Shrug.VIP` | When an account is made by signing in (`api/verify.ts`: as the number's six digits finish a first log-in), and the first time someone on the list gets in (the same moment, whether they came by their inbox or by their personal link): it opens differently for them. Someone at a listed domain is welcomed as someone on the list, when their account is made |
 | Sent | `On its way: …` | **By nothing yet.** Orders → Status is set to Sent by hand, and the store is not told (`sendDispatched`) |
 | Points given | `+250 points` | **By nothing yet.** Members → Points is raised by hand, and the store is not told (`sendPoints`, which emails the rise since `Notified points` and then notes it) |
 | A referral used | `Someone you sent ordered at Shrug.VIP` | When an order stands that was placed with someone's email as its code (`place` in `api/_lib/orders.ts`, beside the receipt, once for a payment; `sendReferralUsed`). Only to an address that has an account, never to the buyer, and not for an order marked Needs review. It says nothing of who ordered or what, and nothing of a reward: none is given yet |
@@ -534,10 +551,14 @@ dark. When each is sent, and to whom, is in `api/_lib/emails/send.ts`.
 - **No text has been sent for real.** Signing in by text is built and checked against a stand-in for Twilio
   Verify; it needs a Twilio account and its three settings before a real number is texted. Until bots are
   kept off `api/text.ts` (a rate limit, or Vercel's BotID), anyone can have a code texted to any number at
-  Shrug's cost: Verify's own Fraud Guard is the only guard.
-- **The card page cannot add a number to an account that has none.** Its strip asks someone new for their
-  number and takes a texted code, as the desktop's Log In does; but someone on the list who signs in there
-  (by their inbox) is not then asked for a number, nor for a name and picture. They are asked on the desktop.
+  Shrug's cost: Verify's own Fraud Guard is the only guard. (Since 1 Dec a number is texted only for an
+  address the asker has just proved by its inbox, which is some guard; but the same is now true of
+  `api/start.ts` and email: it sends six digits to any address typed, where until 1 Dec it emailed only
+  addresses it knew. One code to an address in 45 seconds is its only limit. A limit by network is the
+  firewall's to set for both.)
+- **The card page asks for no name or picture.** Its strip signs someone in as the desktop's Log In does (an
+  email, six digits, and for a first log-in a number and its six digits), but does not then ask what they are
+  called. They are asked on the desktop.
 - **The faces** (`shared/faces.ts`) are emoji on a colored ground, as Contacts on a Mac offers them. Which
   set ships is Dom's to say; the list can be changed without touching anyone's row.
 

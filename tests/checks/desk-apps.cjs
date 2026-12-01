@@ -554,10 +554,12 @@ const check = (name, ok, detail = '') => {
     })
   /** The desk's Log In sheet, if it is down: what it says it is for. */
   const sheet = (p) => p.evaluate(() => ({ head: document.querySelector('.account__head')?.textContent ?? null, lead: document.querySelector('.account__lead')?.textContent ?? null }))
-  /** Someone new logs in, in the sheet: an email, a number, the code, and a name. */
+  /** Someone new logs in, in the sheet: an email, the six digits its inbox was sent (every address is proved
+   * before a number is asked: Dom, 1 Dec), a number, its code, and a name. */
   const logIn = async (p, email = 'riley@example.test', phone = '4155550134', name = 'Riley Chen') => {
     await p.locator('.account input[type=email]').fill(email)
     await p.keyboard.press('Enter'); await p.waitForTimeout(900)
+    await p.keyboard.type('246810'); await p.waitForTimeout(1500)
     await p.keyboard.type(phone); await p.keyboard.press('Enter'); await p.waitForTimeout(900)
     await p.keyboard.type('246810'); await p.waitForTimeout(1500)
     await p.keyboard.type(name); await p.locator('.account__go').click(); await p.waitForTimeout(1800)

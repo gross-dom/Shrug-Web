@@ -18,7 +18,7 @@ import { answersEmail, dispatchedEmail, orderEmail, photoEmail, pointsEmail, rea
 // server) nothing is sent and nothing is said of it.
 //
 // Three are sent by the store as it is (besides the sign-in code, which ../mail.ts sends): an order's receipt
-// (orders.ts), the welcome (api/verify.ts, api/link.ts), and word to whoever's email was entered at checkout
+// (orders.ts), the welcome (api/verify.ts), and word to whoever's email was entered at checkout
 // as the code that it was used (orders.ts). The rest are written and held to their words, and wait for
 // something to call them: each says here what that is.
 //
@@ -77,10 +77,11 @@ export function sendOrder(member: Row, order: Order, more: { product: Pick<Produ
   return told('order', addressOf(member), () => orderEmail({ order, thing, shipTo: more.shipTo, awarded: more.awarded, account: more.account, site: env.site }), { key: `order-${order.id}` })
 }
 
-/** 5. The welcome, once: when someone's account is made by their signing in (api/verify.ts: with a number,
- * or, for an address at a domain Shrug has listed, by proving its inbox, which makes it on the list), and the
- * first time someone on Shrug's list gets in (api/verify.ts, api/link.ts). An account made by a payment is
- * welcomed in its receipt instead. */
+/** 5. The welcome, once: when someone's account is made by their signing in (api/verify.ts: an inbox proved,
+ * and then a number, whose six digits make it; on the list, for an address at a domain Shrug has listed), and
+ * the first time someone on Shrug's list gets in (api/verify.ts: as the number finishes their first log-in,
+ * whether they proved their address by their inbox or by their personal link). An account made by a payment
+ * is welcomed in its receipt instead. */
 export function sendWelcome(member: Row): Promise<boolean> {
   if (quiet(member)) return Promise.resolve(false)
   const to = addressOf(member)

@@ -1,15 +1,20 @@
-import { byDomain } from './_lib/domains.js'
 import { json, read, text } from './_lib/http.js'
-import { rowOf } from './_lib/members.js'
+import { phoneOn, rowOf } from './_lib/members.js'
+import { provedOf } from './_lib/session.js'
 import { TEXT_AGAIN_IN, textCode } from './_lib/texts.js'
 import { trouble } from './_lib/who.js'
 import { phoneOf } from '../shared/rules.js'
 
-// The second step for someone new: their phone number, which is texted six digits. Proving the number is
-// what makes their account (api/verify.ts), and the number is how they sign in from then on.
+// The number that finishes a first log-in: it is texted six digits. Proving them is what logs its address in
+// (api/verify.ts), and the number is how they sign in from then on.
 //
-// Only for an address nobody has. Someone with a row gets in the way their row says (api/start.ts), so a
-// number typed here can never be put on an account that already exists.
+// Only for an address this browser has just proved (a right code from its inbox, or its personal link: the
+// cookie that says so, _lib/session.ts), and only while its account has no number. So a number typed here can
+// never be put on an account that has one, nor on anybody's whose inbox the asker cannot read. Asked without
+// that, it says only that the address is to be proved (`proof`), whoever's the address is.
+//
+// The number is texted whoever's it is: whether it is on another account is said only once its six digits
+// have come back (api/verify.ts), so that this cannot be used to ask whose number is whose.
 export async function POST(request: Request) {
   try {
     const body = await read(request)
@@ -17,10 +22,12 @@ export async function POST(request: Request) {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ error: 'email' }, { status: 400 })
     const phone = phoneOf(body.phone)
     if (!phone) return json({ error: 'phone' }, { status: 400 })
-    if (await rowOf(email)) return json({ error: 'start' }, { status: 409 })
-    // (nor for an address at a domain Shrug has listed: it is proved by its inbox, as api/start.ts says, and a
-    // number is added after. No number makes its account)
-    if (await byDomain(email)) return json({ error: 'start' }, { status: 409 })
+    const proved = provedOf(request)
+    if (!proved || proved.email !== email) return json({ error: 'proof' }, { status: 401 })
+    // (an account that has a number is texted there and nowhere else: api/start.ts. It is their own account
+    // they are told of, having proved its address)
+    const row = await rowOf(email)
+    if (row && phoneOn(row)) return json({ error: 'start' }, { status: 409 })
     const sent = await textCode(phone)
     if ('error' in sent) return json({ error: sent.error }, { status: sent.error === 'phone' ? 400 : sent.error === 'wait' ? 429 : 502 })
     return json({ ok: true, step: 'text', phone, resendIn: TEXT_AGAIN_IN })

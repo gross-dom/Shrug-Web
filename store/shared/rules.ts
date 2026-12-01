@@ -35,11 +35,15 @@ export const VISITOR: Pick<Member, 'roles' | 'funds'> = { roles: [], funds: [] }
 export const isLP = (member: Pick<Member, 'roles'>): boolean => member.roles.includes('LP')
 
 // Signing in. An email comes first, and says which way someone gets in:
-//   nobody's yet     a phone number is asked for and texted six digits: that makes the account
-//   a number on file six digits are texted to it
-//   otherwise        six digits are emailed. Someone on the list always confirms their inbox once before a
-//                    number counts for them; and an account with no number is only ever opened by its inbox
-// A number belongs to one account. See api/start.ts, api/text.ts, api/verify.ts and api/phone.ts.
+//   a number on file six digits are texted to it, and sign them in
+//   otherwise        six digits are emailed (Dom, 1 Dec: every address is proved by its inbox before a number
+//                    is asked). For an address nobody has yet, and for an account with no number, that
+//                    signs nobody in: a phone number is then asked for and texted six digits, and it is
+//                    those that make the account (or give the one that was waiting its number) and sign
+//                    them in. Someone on the list always confirms their inbox once before a number counts
+//                    for them
+// A number belongs to one account: one that another account has is refused, and nobody is signed in.
+// See api/start.ts, api/text.ts, api/verify.ts and api/phone.ts.
 
 /** A phone number as it is kept and texted: a plus, the country's code and the number, with nothing between
  * them (+14155550134). A number typed with no country is taken to be an American one. Null: not a number. */
