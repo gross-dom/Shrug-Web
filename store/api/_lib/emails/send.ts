@@ -158,7 +158,7 @@ export function sendAnswers(to: string): Promise<boolean> {
   return told('answers', to, () => answersEmail({ site: env.site }))
 }
 
-/** A photo posted in Photo Booth has been approved. Nothing calls this yet: the wall has no server (src/os/wall.ts). */
+/** A photo posted in Photo Booth has been approved. Nothing calls this yet: Shrug approves one by changing Photos → Status in Airtable (api/wall.ts), and the store is not told when. */
 export function sendPhotoApproved(member: Row): Promise<boolean> {
   if (quiet(member)) return Promise.resolve(false)
   const to = addressOf(member)

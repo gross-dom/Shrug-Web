@@ -215,6 +215,55 @@ the same list.
 It is saved the first time one is given (typed at checkout or with a claim, or given by Apple Pay when there
 is none), shown from then on, and changed in My VIP.
 
+## The walls
+
+Photo Booth, on the desktop site, has two walls: the photos people post from it, and its Zoom wall of
+screenshots. On the real site both are kept in Airtable, in **Photos**, one row for each picture, and
+`api/wall.ts` is what the page talks to (its rules are in `api/_lib/wall.ts`; what the page and the server
+have to agree on is in `shared/wall.ts`). The demo keeps them in the visitor's browser instead (the
+desktop's `src/os/wall.ts`).
+
+- **Who may do what.** Photo Booth's wall is anyone's to look at; the Zoom wall is for someone signed in.
+  Posting, removing and flagging are for a member signed in. A member removes their own picture; nobody
+  removes anybody else's.
+- **Status** is where a picture stands, and is how Shrug approves one or takes one off:
+  - `Waiting`: posted by someone who is not on Shrug's list (a member with no `Role`). Only they are shown
+    it, marked "Awaiting approval". **To approve it, change its Status to `Approved`**, in Airtable, where
+    the picture can be looked at. It is then on the wall for everyone.
+  - `Approved`: on the wall. What someone on the list posts is Approved from the start.
+  - `Removed`: off the wall, for everyone, its poster included. A member taking their own off sets this;
+    **to take any picture off, change its Status to `Removed`**. The row and its picture are kept.
+- **A flag** is a member saying a picture is not right for the wall (not their own: nobody flags their
+  own). It takes nothing off. Their address is added to `Flagged by`, one to a line; they are not shown that
+  picture again, and everyone else still is. It is for Shrug to look at, and to remove the picture or leave
+  it. Nothing tells Shrug of a flag: a view of Photos where `Flagged by` is not empty shows them.
+- **Nobody's address is told to anyone.** A picture goes to a page with the display name it was posted
+  under (`Name`), its poster's picture, and whether it is the asker's own, and nothing else of whose it is.
+- **The limits.** A picture is a JPEG, a PNG or a WebP, of no more than 2,000,000 characters of base64
+  (1.5 MB of picture): the whole request is then about 2 MB, under the 4.5 MB Vercel allows, and the picture
+  under the 5 MB Airtable takes in one upload. The page sends less: a JPEG no longer than 1280 on its long
+  side. A member who is not on the list may have 6 pictures waiting on each wall at a time; one more is
+  refused until one of them is approved or removed.
+- **A picture's address** is Airtable's own, which stops working after a couple of hours. So a wall is read
+  from Airtable each time it is asked for, and no answer is kept.
+- A row with no picture is shown to nobody. A row Shrug adds by hand, with a `Picture`, a `Wall`, a `Name`
+  and Status `Approved`, is on that wall like any other.
+
+Not done, for the walls:
+
+- **No picture has been sent to Airtable for real.** A picture is put on its row by Airtable's
+  upload-attachment call (`attach` in `api/_lib/airtable.ts`, which a member's own picture uses too). It is
+  written to Airtable's description of that call and checked against a stand-in (`tests/wall.mjs`), never
+  against Airtable itself.
+- **Nobody is emailed when their photo is approved.** The email is written (`sendPhotoApproved`), and
+  nothing sends it: Status is changed by hand in Airtable, and the store is not told.
+- Nothing limits how often someone posts but the six that may wait, and someone on the list has no limit.
+  Two posts or two flags at the same instant can each miss the other: Airtable cannot rule that out.
+- Photo Booth's wall can be asked for by anyone, and each asking reads Airtable twice (Photos, and Members
+  for the posters' pictures). A limit on how often is the firewall's to set, as for `api/text.ts`.
+- All of Photos is read each time a wall is asked for. That is as the rest of the store reads Airtable, and
+  will want narrowing (a view, or a filter) once there are many hundreds of pictures.
+
 ## Airtable
 
 The base is **Shrug**. The store reads it afresh on every visit, so a change there is live at once.
@@ -251,6 +300,10 @@ The base is **Shrug**. The store reads it afresh on every visit, so a change the
 - **Orders**: written by the store. Set `Status` as you deal with one: Sent, Ready (for a reservation
   that can now be had), or Refunded. My VIP shows the member where each stands.
 - **Opens**: written by the store. Who opened or downloaded which update, and when.
+- **Photos**: written by the store. One row for each picture posted to Photo Booth's wall or its Zoom wall
+  (`Wall`), with who posted it (`Email`, `Member`), the name shown with it (`Name`), the `Picture`, when
+  (`Posted`) and who has flagged it (`Flagged by`). Set `Status` to approve one or take one off: see The
+  walls, above.
 - **Sign-ins**: the store's own. The sign-in codes, kept only as marks that cannot be read back.
 - **Applications**: no longer written to. Someone who signs in without being on the list is given a row in
   Members (see Who is asking). `Tier` needs the choice **Standard** for them (the store writes it, and
@@ -318,7 +371,7 @@ dark. When each is sent, and to whom, is in `api/_lib/emails/send.ts`.
 | A reservation ready | `Ready: …` | **By nothing yet** (Orders → Status becomes Ready; `sendReady`) |
 | An update ready | `… is ready to read` | **By nothing yet** (`sendUpdate`) |
 | Answers received | `We have your answers` | **By nothing yet** (Accredited Investors Only, whose answers go to the desktop's `api/message.js`; `sendAnswers`) |
-| A photo approved | `Your photo is on the wall` | **By nothing yet** (the wall has no server; `sendPhotoApproved`) |
+| A photo approved | `Your photo is on the wall` | **By nothing yet.** Photos → Status is set to Approved by hand, and the store is not told (`sendPhotoApproved`) |
 
 - **Nothing is sent until email is switched on**: `RESEND_API_KEY` and `MAIL_FROM` set, with the sender's
   domain verified in Resend. Until then an order is placed and an account is made exactly as before, and

@@ -275,7 +275,8 @@ function PhotoBoothToday() {
         waiting.current = true
         return askLogIn('post')
       }
-      return setSaid('That didn’t post. Try again.')
+      // (`full`, which only the real site says: as many of theirs are waiting for approval as may be at once)
+      return setSaid(made.error === 'full' ? 'No more of your photos can wait for approval at once. Remove one of yours first.' : 'That didn’t post. Try again.')
     }
     waiting.current = false
     setPhoto(null)
@@ -379,7 +380,7 @@ function PhotoBoothToday() {
               <ol className="pb-zoom__grid">
                 {shots.map((shot) => (
                   <li key={shot.id} data-zoom="added" data-waiting={isWaiting(shot) || undefined}>
-                    <img src={shot.src} alt={isWaiting(shot) ? 'A Zoom screenshot you added, awaiting approval' : `A Zoom screenshot added by ${shot.name}`} loading="lazy" draggable={false} />
+                    <img src={shot.thumb ?? shot.src} alt={isWaiting(shot) ? 'A Zoom screenshot you added, awaiting approval' : `A Zoom screenshot added by ${shot.name}`} loading="lazy" draggable={false} />
                     {isWaiting(shot) && (
                       <i className="pb-wait" aria-hidden>
                         {WAITING}
@@ -440,7 +441,8 @@ function PhotoBoothToday() {
                 <li key={p.id} className={`pb-th${large === p.id && stage === 'large' ? ' on' : ''}${fresh === p.id ? ' new' : ''}${isWaiting(p) ? ' waiting' : ''}`}>
                   <button type="button" aria-label={isWaiting(p) ? `Your photo, ${dayOf(p.at)}, awaiting approval: only you can see it` : `A photo by ${p.name}, ${dayOf(p.at)}`} onClick={() => open(p)}>
                     <span>
-                      <img src={p.src} alt="" />
+                      {/* (the photo's small copy, where it has one: the real site's, os/wall.ts) */}
+                      <img src={p.thumb ?? p.src} alt="" />
                     </span>
                     {isWaiting(p) ? (
                       <small className="pb-th__wait">{WAITING}</small>
