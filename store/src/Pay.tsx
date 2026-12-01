@@ -16,6 +16,8 @@ interface Props {
   /** How many of it (a book can be bought several at once): one, for anything else. */
   count: number
   points: number
+  /** A code or a referral email that was entered and accepted: it goes with the order, and the store reads it again. */
+  promo?: string
   /** What is to be paid, in cents. The server works it out again for itself; this is only what is shown. */
   cents: number
   stripeKey: string
@@ -53,6 +55,8 @@ const WHY: Record<string, string> = {
   address: 'Add where to send it first.',
   email: 'Add your email for the receipt first.',
   name: 'Add your name first.',
+  promo: 'That code isn’t one we know. Remove it and try again. Nothing was taken.',
+  own: 'A referral is someone else’s email. Remove it and try again. Nothing was taken.',
 }
 const anEmail = (text: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text.trim())
 export const whyNot = (error: string) => WHY[error] ?? 'That did not work. Nothing was taken.'
@@ -64,7 +68,7 @@ const Others = ({ onOptions, off }: { onOptions: () => void; off: boolean }) => 
   </button>
 )
 
-function DemoPay({ backend, product, option, count, points, cents, shipTo, needsAddress, email, name, byCard, onCard, onOptions, address, onDone, onError, ownAddress }: Props) {
+function DemoPay({ backend, product, option, count, points, promo, cents, shipTo, needsAddress, email, name, byCard, onCard, onOptions, address, onDone, onError, ownAddress }: Props) {
   const [busy, setBusy] = useState(false)
   const pay = async () => {
     if (email !== undefined && !(name ?? '').trim()) return onError(whyNot('name'))
@@ -74,7 +78,7 @@ function DemoPay({ backend, product, option, count, points, cents, shipTo, needs
     onError('')
     // (Apple Pay brings the address saved in it: the demo's stand-in for it says so, and the demo's store
     // makes one up to keep, as the real one keeps Apple Pay's own)
-    const placed = await backend.paid('demo', { product: product.id, option, count, points, shipTo: shipTo || undefined, ...(!byCard ? { wallet: true } : {}), ...(email !== undefined ? { email: email.trim(), name: (name ?? '').trim() } : {}) })
+    const placed = await backend.paid('demo', { product: product.id, option, count, points, promo, shipTo: shipTo || undefined, ...(!byCard ? { wallet: true } : {}), ...(email !== undefined ? { email: email.trim(), name: (name ?? '').trim() } : {}) })
     setBusy(false)
     if ('error' in placed) onError(whyNot(placed.error))
     else onDone(placed)
@@ -116,7 +120,7 @@ const stripeJs = () =>
     document.head.append(script)
   }))
 
-function StripePay({ backend, product, option, count, points, cents, stripeKey, shipTo, needsAddress, email, name, byCard, onCard, onOptions, address, onDone, onError, pale, ownAddress }: Props) {
+function StripePay({ backend, product, option, count, points, promo, cents, stripeKey, shipTo, needsAddress, email, name, byCard, onCard, onOptions, address, onDone, onError, pale, ownAddress }: Props) {
   const express = useRef<HTMLDivElement>(null)
   const cardBox = useRef<HTMLDivElement>(null)
   const kit = useRef<{ stripe: any; elements: any } | null>(null)
@@ -148,7 +152,7 @@ function StripePay({ backend, product, option, count, points, cents, stripeKey, 
       const kept = await backend.address(typed.current)
       if ('error' in kept) return kept
     }
-    const started = await backend.pay(visitor ? { product: product.id, option, count, points: 0, email: mail.current!.trim(), name: (named.current ?? '').trim(), shipTo: typed.current || undefined, wallet: !!shipping } : { product: product.id, option, count, points })
+    const started = await backend.pay(visitor ? { product: product.id, option, count, points: 0, email: mail.current!.trim(), name: (named.current ?? '').trim(), shipTo: typed.current || undefined, wallet: !!shipping, promo } : { product: product.id, option, count, points, promo })
     if ('error' in started) return started
     if (!('clientSecret' in started)) return { error: 'server' }
     // The price was changed between the page being drawn and now: nothing is taken at a price that was not shown
@@ -160,7 +164,7 @@ function StripePay({ backend, product, option, count, points, cents, stripeKey, 
       redirect: 'if_required',
     })
     if (refused) return { error: refused.message ?? 'unpaid' }
-    const placed = await backend.paid(paymentIntent?.id ?? started.payment, { product: product.id, option, count, points })
+    const placed = await backend.paid(paymentIntent?.id ?? started.payment, { product: product.id, option, count, points, promo })
     if ('error' in placed) return placed
     onDone(placed)
     return null

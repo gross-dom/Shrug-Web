@@ -240,6 +240,9 @@ export interface Order {
   points: number
   paid: number
   placed: string
+  /** What was entered at checkout as a code or a referral, as the order keeps it: "Code VIP10, 10% off", or
+   * "Referred by ada@example.com". */
+  promo?: string
 }
 
 export interface Address {
@@ -295,6 +298,33 @@ export const mostPoints = (member: Pick<Member, 'points'>, product: Priced): num
 
 /** What is left to pay, in cents, with so many points used: the price less the points, and the postage. */
 export const dueCents = (product: Priced, points: number): number => priceCents(product) - points * (100 / POINTS_PER_DOLLAR) + postageCents(product)
+
+// ---- A code, or who sent them (Dom, 1 Dec: "Enter code or referral email", at every checkout). One field
+// takes either. A code is one of Shrug's, and takes a share off the price: the thing is then priced at what
+// is left, so every sum above (the points it will take, its floor, what is left to pay) is the sum for the
+// thing at that price, on the page and on the server alike. An email address is whoever sent them: it takes
+// nothing off, and is kept with the order for Shrug to read. Which codes there are, and what each takes off,
+// is Shrug's to say: the page is told by the store it asks (`promo` in src/backend.ts).
+
+/** What was entered, once the store has read it. */
+export type Promo = { kind: 'code'; code: string; percent: number } | { kind: 'referral'; email: string }
+/** What was typed, by its shape alone: an address is a referral, and anything else that could be a code is one. */
+export const promoTyped = (typed: string): { kind: 'code'; code: string } | { kind: 'referral'; email: string } | null => {
+  const text = typed.trim()
+  if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text) && text.length <= 254) return { kind: 'referral', email: text.toLowerCase() }
+  return /^[A-Za-z0-9][A-Za-z0-9_-]{1,31}$/.test(text) ? { kind: 'code', code: text.toUpperCase() } : null
+}
+/** A thing at the price a code leaves it: so much of its price off, to the nearest point (ten cents), and its
+ * floor no more than that. A referral, or nothing entered, leaves it as it was. */
+export const discounted = <P extends Priced>(product: P, promo: Promo | null | undefined): P => {
+  if (promo?.kind !== 'code' || !(promo.percent > 0) || !product.points) return product
+  const points = Math.max(0, Math.round(product.points * (1 - Math.min(100, promo.percent) / 100)))
+  return { ...product, points, floor: product.floor === null ? null : Math.min(product.floor, points / POINTS_PER_DOLLAR) }
+}
+/** What a code takes off, in cents. */
+export const offByCode = (product: Priced, promo: Promo | null | undefined): number => priceCents(product) - priceCents(discounted(product, promo))
+/** What the order keeps of it. */
+export const promoLine = (promo: Promo): string => (promo.kind === 'code' ? `Code ${promo.code}, ${promo.percent}% off` : `Referred by ${promo.email}`)
 
 /** The least a card payment can be. Under it, the points are eased off until the payment is this much or nothing. */
 export const LEAST_PAYMENT = 50

@@ -583,3 +583,57 @@
   text-align: center;
 }
 
+
+/* "Enter code or referral email" on the order form (Dom, 1 Dec; store/src/promo.tsx), as a form of that
+   year asked for a coupon: a field with its words in it, and a grey button */
+.es .es-promo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  margin: 8px 0 12px;
+}
+
+.es .es-promo .ui-promo__in {
+  width: 230px;
+  padding: 2px 3px;
+  border: 0;
+  border-radius: 0;
+  background: #fff;
+  box-shadow:
+    inset 1px 1px 0 #808080,
+    inset -1px -1px 0 #fff,
+    inset 2px 2px 0 #404040,
+    inset -2px -2px 0 #d4d0c8;
+  color: #000;
+  font: inherit;
+}
+
+.es .es-promo .ui-promo__go {
+  padding: 3px 12px 4px;
+  border: 0;
+  background: #d4d0c8;
+  box-shadow:
+    inset 1px 1px 0 #fff,
+    inset -1px -1px 0 #404040,
+    inset 2px 2px 0 #e9e7e1,
+    inset -2px -2px 0 #808080;
+  color: #000;
+  font: inherit;
+  font-weight: 700;
+}
+
+.es .es-promo .ui-promo__go:disabled {
+  color: #808080;
+  text-shadow: 1px 1px 0 #fff;
+}
+
+.es .es-promo .ui-promo__said {
+  flex: 1 0 100%;
+  margin: 0;
+  color: #c00;
+}
+
+.es .es-promo.is-on b {
+  font-weight: 700;
+}

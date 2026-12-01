@@ -1,7 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { asksAddress, dueCents, fitPoints, fmtCents, fmtPoints, mostPoints, numberOf, onFile, postageCents, priceCents, sellsMany, soldOut, times, wayOf, type Product } from '../../store/shared/rules'
+import { asksAddress, discounted, dueCents, fitPoints, fmtCents, fmtPoints, mostPoints, numberOf, onFile, postageCents, priceCents, sellsMany, soldOut, times, wayOf, type Product } from '../../store/shared/rules'
 import type { Placed, Shop } from '../../store/src/backend'
 import { Pay, whyNot } from '../../store/src/Pay'
+import { PromoField, usePromo } from '../../store/src/promo'
 import { editionOf, offCents, paidOf, shipsOf, shipsWhen } from '../../store/src/words'
 import { refreshAccount } from '../os/account'
 import { backend, loadShop } from '../os/shop'
@@ -39,7 +40,22 @@ interface Props {
 export function EraOrder({ product, shop, visiting, option, count, store, onBack, onShop, onAccount }: Props) {
   const way = wayOf(product)
   const many = sellsMany(product)
-  const lot = times(product, many ? count : 1)
+  /** So many of it, at its own price. */
+  const whole = times(product, many ? count : 1)
+  /** A visitor's email (where the receipt goes, and what the account their payment makes is under). */
+  const [email, setEmail] = useState('')
+  // A code or a referral email, entered on the form ("Enter code or referral email": store/src/promo.tsx). A
+  // code takes a share off the price, and the sums are then the lot's at that price
+  const entered = usePromo(
+    backend,
+    (next) => {
+      const now = mostPoints({ points: balance }, discounted(whole, next))
+      setWanted(now)
+      setFigure(String(now))
+    },
+    email,
+  )
+  const lot = discounted(whole, entered.promo)
   // What the member has to spend. It stays as it was once something is bought, so that the sums on the page
   // that says thank you are the ones that were paid
   const [balance, setBalance] = useState(shop.member.points)
@@ -49,8 +65,7 @@ export function EraOrder({ product, shop, visiting, option, count, store, onBack
   const [figure, setFigure] = useState(String(most))
   const [done, setDone] = useState<Placed | null>(null)
   const [typed, setTyped] = useState('')
-  /** A visitor's email (where the receipt goes, and what the account their payment makes is under) and name. */
-  const [email, setEmail] = useState('')
+  /** A visitor's name, which that account is under. */
   const [name, setName] = useState('')
   /** The address on file is being changed: what is typed of the new one. */
   const [changing, setChanging] = useState<string | null>(null)
@@ -67,6 +82,9 @@ export function EraOrder({ product, shop, visiting, option, count, store, onBack
 
   const points = way === 'buy' ? fitPoints({ points: balance }, lot, wanted) : 0
   const price = priceCents(lot)
+  /** Its price before a code, and what the code takes off it. */
+  const list = priceCents(whole)
+  const codeOff = list - price
   const postage = postageCents(lot)
   const due = way === 'buy' ? dueCents(lot, points) : 0
   const ships = asksAddress(product)
@@ -92,7 +110,7 @@ export function EraOrder({ product, shop, visiting, option, count, store, onBack
     if (needsAddress && !onFile(typed)) return setError(whyNot('address'))
     setBusy(true)
     setError('')
-    const placed = await backend.order({ product: product.id, option, count: many ? count : 1, points, shipTo: onFile(typed) ? typed : undefined })
+    const placed = await backend.order({ product: product.id, option, count: many ? count : 1, points, promo: entered.sent, shipTo: onFile(typed) ? typed : undefined })
     setBusy(false)
     if ('error' in placed) setError(whyNot(placed.error))
     else finish(placed)
@@ -142,6 +160,7 @@ export function EraOrder({ product, shop, visiting, option, count, store, onBack
             </Fact>
             {done.order.number && <Fact name="Edition">{editionOf(done.order.number)}</Fact>}
             {way === 'buy' && <Fact name="Paid">{paidOf(done.order) || 'Free'}</Fact>}
+            {done.order.promo && <Fact name={/^Code /.test(done.order.promo) ? 'Code' : 'Referred by'}>{done.order.promo.replace(/^(Code|Referred by) /, '')}</Fact>}
             {ships && onFile(to) && (
               <Fact name="Ship to">
                 <span className="es-lines">{to}</span>
@@ -200,8 +219,16 @@ export function EraOrder({ product, shop, visiting, option, count, store, onBack
               {number && <small> {editionOf(number)}</small>}
             </td>
             <td className="es-num">{many ? count : 1}</td>
-            <td className="es-num">{way !== 'buy' ? (way === 'request' ? 'On request' : 'Pre-order') : price === 0 ? 'Free' : fmtCents(price)}</td>
+            <td className="es-num">{way !== 'buy' ? (way === 'request' ? 'On request' : 'Pre-order') : list === 0 ? 'Free' : fmtCents(list)}</td>
           </tr>
+          {way === 'buy' && codeOff > 0 && entered.promo?.kind === 'code' && (
+            <tr>
+              <td colSpan={2}>
+                Code {entered.promo.code} ({entered.promo.percent}% off)
+              </td>
+              <td className="es-num">−{fmtCents(codeOff)}</td>
+            </tr>
+          )}
           {choosing && (
             <tr>
               <td colSpan={2}>
@@ -244,6 +271,8 @@ export function EraOrder({ product, shop, visiting, option, count, store, onBack
           )}
         </tbody>
       </table>
+      {/* "Enter code or referral email" (Dom, 1 Dec), as a form of that year asked for a coupon: under the order */}
+      {shop.promos && way === 'buy' && list > 0 && <PromoField entered={entered} className="es-promo" />}
       {way !== 'buy' && <p>{way === 'request' ? 'We’ll write to you about it.' : `We’ll let you know when it’s ready.${shipsOf(product) ? ` It ships ${shipsOf(product)}.` : ''}`} Nothing is charged now.</p>}
 
       {visiting && way === 'buy' && (
@@ -313,6 +342,7 @@ export function EraOrder({ product, shop, visiting, option, count, store, onBack
                 option={option}
                 count={many ? count : 1}
                 points={settled}
+                promo={entered.sent}
                 cents={settledDue}
                 stripeKey={shop.stripeKey}
                 shipTo={needsAddress && onFile(typed) ? typed : ''}

@@ -1,11 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { asksAddress, dueCents, finishOf, fitPoints, fmtCents, fmtPoints, has, MOST_AT_ONCE, mostPoints, numberOf, onFile, pieces, POINTS_PER_DOLLAR, postageCents, priceCents, sellsMany, soldOut, times, waysOf, wayOf, type Order, type Product } from '../shared/rules'
+import { asksAddress, discounted, dueCents, finishOf, fitPoints, fmtCents, fmtPoints, has, MOST_AT_ONCE, mostPoints, numberOf, onFile, pieces, POINTS_PER_DOLLAR, postageCents, priceCents, sellsMany, soldOut, times, waysOf, wayOf, type Order, type Product } from '../shared/rules'
 import { CARD, type Backend, type Placed, type Shop } from './backend'
 import { Points, PointsMark } from './brand'
 import { DESK } from './desk'
 import { KindIcon, Left, Right, Tick } from './icons'
 import { Pay, whyNot } from './Pay'
 import { faceOf, pagesOf, shotsOf, sidesOf, tileSizes, wholeSizes, type Shot } from './pictures'
+import { PromoField, usePromo } from './promo'
 import { NAMES, nameIn, ROOM, SOLO, titleOf } from './room'
 import { badgeOf, editionOf, keptOf, offCents, owned, pointsOf, shipsOf, shipsWhen, shortOf } from './words'
 
@@ -226,7 +227,15 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
   /** How many of it: a book can be bought several at once (shared/rules.ts), and the sums are then the lot's. */
   const [count, setCount] = useState(1)
   const many = sellsMany(product)
-  const lot = times(product, many ? count : 1)
+  /** So many of it, at its own price. */
+  const whole = times(product, many ? count : 1)
+  /** A visitor's email: where the receipt goes, and what the account their payment makes is under. */
+  const [email, setEmail] = useState('')
+  // A code or a referral email, entered at checkout (promo.tsx). A code takes a share off the price, and the
+  // lot is then the lot at that price: the points it will take, and what is left to pay, are worked out
+  // against it. Taken or removed, every point the lot will now take is used, as to begin with
+  const entered = usePromo(backend, (next) => setWanted(mostPoints({ points: balance }, discounted(whole, next))), email)
+  const lot = discounted(whole, entered.promo)
   const most = mostPoints({ points: balance }, lot)
   const [option, setOption] = useState(product.options.length === 1 ? product.options[0]! : '')
   // To begin with every point it will take is used: that is its best price, and the member can ease them off
@@ -234,8 +243,6 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
   const [mode, setMode] = useState<'product' | 'checkout'>('product')
   const [done, setDone] = useState<Placed | null>(null)
   const [typed, setTyped] = useState('')
-  /** A visitor's email: where the receipt goes, and what the account their payment makes is under. */
-  const [email, setEmail] = useState('')
   /** A visitor's name: whose account it is, and what their card is printed with. */
   const [name, setName] = useState('')
   /** A visitor whose payment made them an account has put off giving it a phone number. */
@@ -292,6 +299,9 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
 
   const points = way === 'buy' ? fitPoints({ points: balance }, lot, wanted) : 0
   const price = priceCents(lot)
+  /** Its price before a code, and what the code takes off it. */
+  const list = priceCents(whole)
+  const codeOff = list - price
   const postage = postageCents(lot)
   const due = way === 'buy' ? dueCents(lot, points) : 0
   const asked = has(shop.orders, product)
@@ -346,7 +356,7 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
   const order = async () => {
     setBusy(true)
     setError('')
-    const placed = await backend.order({ product: product.id, option, count: many ? count : 1, points, shipTo: onFile(typed) ? typed : undefined })
+    const placed = await backend.order({ product: product.id, option, count: many ? count : 1, points, promo: entered.sent, shipTo: onFile(typed) ? typed : undefined })
     setBusy(false)
     if ('error' in placed) setError(whyNot(placed.error))
     else finish(placed)
@@ -385,8 +395,17 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
           Price
           {many && count > 1 && <span className="t-3"> · {count} × {fmtCents(priceCents(product))}</span>}
         </dt>
-        <dd>{price === 0 ? 'Free' : fmtCents(price)}</dd>
+        <dd>{list === 0 ? 'Free' : fmtCents(list)}</dd>
       </div>
+      {/* (a code that was entered at checkout: what it is, and what it takes off) */}
+      {way === 'buy' && codeOff > 0 && entered.promo?.kind === 'code' && (
+        <div className="code">
+          <dt>
+            Code {entered.promo.code} <span className="t-3">· {entered.promo.percent}% off</span>
+          </dt>
+          <dd>−{fmtCents(codeOff)}</dd>
+        </div>
+      )}
       {way === 'buy' && price > 0 && most > 0 && (
         <div className="pts">
           <dt>
@@ -628,6 +647,12 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
             <dd>{done.order.points || done.order.paid ? <Paid order={done.order} /> : 'Free'}</dd>
           </div>
         )}
+        {done.order.promo && (
+          <div className="promo">
+            <dt>{/^Code /.test(done.order.promo) ? 'Code' : 'Referred by'}</dt>
+            <dd>{done.order.promo.replace(/^(Code|Referred by) /, '')}</dd>
+          </div>
+        )}
         {ships && (onFile(typed) || onFile(shop.member.shipTo)) && (
           <div>
             <dt>Ship to</dt>
@@ -691,6 +716,8 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
         </div>
       )}
       {sums(true, true)}
+      {/* "Enter code or referral email" (Dom, 1 Dec): for something bought, at a store that takes them */}
+      {shop.promos && way === 'buy' && list > 0 && <PromoField entered={entered} />}
       {said}
       {due > 0 ? (
         settledDue > 0 ? (
@@ -701,6 +728,7 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
               option={option}
               count={many ? count : 1}
               points={settled}
+              promo={entered.sent}
               cents={settledDue}
               stripeKey={shop.stripeKey}
               shipTo={needsAddress && onFile(typed) ? typed : ''}

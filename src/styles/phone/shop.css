@@ -1704,3 +1704,85 @@
     transition: none;
   }
 }
+
+/* "Enter code or referral email" in the checkout tray (Dom, 1 Dec; store/src/promo.tsx): a field as the
+   tray's others are, with Apply at its end, and what was taken in its place */
+.co-promo {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 15px;
+}
+
+.co-promo .ui-promo__in {
+  flex: 1 1 100%;
+  min-width: 0;
+  height: 48px;
+  padding: 0 84px 0 16px;
+  border: 0;
+  border-radius: 14px;
+  outline: 0;
+  background: var(--field, #f2f2f7);
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+  letter-spacing: -0.02em;
+}
+
+.co-promo .ui-promo__in::placeholder {
+  color: var(--ink-3);
+  opacity: 1;
+}
+
+.co-promo .ui-promo__in[aria-invalid='true'] {
+  box-shadow: inset 0 0 0 1.5px #c4302b;
+}
+
+.co-promo .ui-promo__go {
+  position: absolute;
+  top: 0;
+  right: 6px;
+  height: 48px;
+  padding: 0 12px;
+  border: 0;
+  background: none;
+  color: var(--buy);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.co-promo .ui-promo__go:disabled {
+  color: var(--ink-3);
+}
+
+.co-promo .ui-promo__said {
+  flex: 1 0 100%;
+  margin: 0 4px;
+  color: #c4302b;
+  font-size: 13px;
+}
+
+.co-promo.is-on {
+  justify-content: space-between;
+  min-height: 48px;
+  padding: 0 16px;
+  border-radius: 14px;
+  background: var(--field, #f2f2f7);
+}
+
+.co-promo.is-on b {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.co-promo.is-on .ui-promo__go {
+  position: static;
+  height: auto;
+  padding: 10px 0;
+}

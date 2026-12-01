@@ -19,7 +19,7 @@ import { createStore, useStore } from './store'
 
 const LIVE = import.meta.env.VITE_ACCOUNT === 'live'
 
-export type Shop = { status: 'loading' } | { status: 'down' } | { status: 'ready'; visiting: boolean; products: Product[]; orders: Order[]; member: Who | null; updates: Update[]; stripeKey: string }
+export type Shop = { status: 'loading' } | { status: 'down' } | { status: 'ready'; visiting: boolean; products: Product[]; orders: Order[]; member: Who | null; updates: Update[]; stripeKey: string; /** It takes a code or a referral at checkout. */ promos?: boolean }
 export const shop = createStore<Shop>({ status: 'loading' })
 
 /** What the store is asked through: its server, or the demo's stand-in for it (fetched when first asked of). */
@@ -31,6 +31,7 @@ export const backend: Backend = {
   order: async (asked) => (await real()).order(asked),
   pay: async (asked) => (await real()).pay(asked),
   paid: async (payment, asked) => (await real()).paid(payment, asked),
+  promo: async (typed) => (await real()).promo(typed),
   address: async (shipTo) => (await real()).address(shipTo),
   emails: async (on) => (await real()).emails(on),
   view: async (update) => (await real()).view(update),
@@ -53,9 +54,9 @@ export async function loadShop(): Promise<void> {
   if (!answer || 'error' in answer || !Array.isArray(answer.products)) return shop.set({ status: 'down' })
   shop.set(
     answer.status === 'member'
-      ? { status: 'ready', visiting: false, products: answer.products, orders: answer.orders ?? [], member: answer.member, updates: answer.updates ?? [], stripeKey: answer.stripeKey ?? '' }
+      ? { status: 'ready', visiting: false, products: answer.products, orders: answer.orders ?? [], member: answer.member, updates: answer.updates ?? [], stripeKey: answer.stripeKey ?? '', promos: answer.promos }
       : // (a visitor is told what the Library's books cost: os/library.ts)
-        { status: 'ready', visiting: true, products: answer.products, orders: [], member: null, updates: answer.updates ?? [], stripeKey: answer.stripeKey ?? '' },
+        { status: 'ready', visiting: true, products: answer.products, orders: [], member: null, updates: answer.updates ?? [], stripeKey: answer.stripeKey ?? '', promos: answer.promos },
   )
 }
 
@@ -93,8 +94,8 @@ export function useShelf(shelf: Shelf): { products: Product[]; orders: Order[]; 
 export function useShop(): { shop: StoreShop; visiting: boolean } | null {
   const now = useStore(shop, (s) => s)
   if (now.status !== 'ready') return null
-  if (!now.member) return { shop: shopOf({ status: 'visitor', products: now.products, stripeKey: now.stripeKey }), visiting: true }
-  return { shop: { status: 'member', member: now.member, products: now.products, updates: now.updates, orders: now.orders, stripeKey: now.stripeKey }, visiting: false }
+  if (!now.member) return { shop: shopOf({ status: 'visitor', products: now.products, stripeKey: now.stripeKey, promos: now.promos }), visiting: true }
+  return { shop: { status: 'member', member: now.member, products: now.products, updates: now.updates, orders: now.orders, stripeKey: now.stripeKey, promos: now.promos }, visiting: false }
 }
 
 /** A product's photographs live with the store's pages. */

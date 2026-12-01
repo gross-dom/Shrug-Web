@@ -1,9 +1,10 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Check, ChevronRight, Minus, Plus } from 'lucide-react'
-import { asksAddress, dueCents, finishOf, fitPoints, fmtCents, fmtPoints, MOST_AT_ONCE, mostPoints, numberOf, onFile, pieceOf, postageCents, priceCents, sellsMany, soldOut, times, wayOf, type Product } from '../../../store/shared/rules'
+import { asksAddress, discounted, dueCents, finishOf, fitPoints, fmtCents, fmtPoints, MOST_AT_ONCE, mostPoints, numberOf, onFile, pieceOf, postageCents, priceCents, sellsMany, soldOut, times, wayOf, type Product } from '../../../store/shared/rules'
 import type { Placed, Shop } from '../../../store/src/backend'
 import { PointsMark } from '../../../store/src/brand'
 import { Pay, whyNot } from '../../../store/src/Pay'
+import { PromoField, usePromo } from '../../../store/src/promo'
 import { editionOf, offCents, paidOf, shipsOf, shipsWhen } from '../../../store/src/words'
 import { refreshAccount } from '../../os/account'
 import { backend, loadShop, useShop } from '../../os/shop'
@@ -45,7 +46,14 @@ function Checkout({ product, shop, visiting, option, count: asked }: { product: 
   const many = sellsMany(product)
   /** How many of it, where it is sold in numbers: asked here, in the tray. */
   const [count, setCount] = useState(asked)
-  const lot = times(product, many ? count : 1)
+  /** So many of it, at its own price. */
+  const whole = times(product, many ? count : 1)
+  /** A visitor's email (where the receipt goes, and what the account their payment makes is under). */
+  const [email, setEmail] = useState('')
+  // A code or a referral email, entered here ("Enter code or referral email": store/src/promo.tsx). A code
+  // takes a share off the price, and the sums are then the lot's at that price
+  const entered = usePromo(backend, (next) => setWanted(mostPoints({ points: balance }, discounted(whole, next))), email)
+  const lot = discounted(whole, entered.promo)
   // What the member has to spend. It stays as it was once something is bought, so that the receipt's sums
   // are the ones that were paid
   const [balance, setBalance] = useState(shop.member.points)
@@ -62,8 +70,7 @@ function Checkout({ product, shop, visiting, option, count: asked }: { product: 
   const greatest = Math.max(1, Math.min(MOST_AT_ONCE, product.left ?? MOST_AT_ONCE))
   const [done, setDone] = useState<Placed | null>(null)
   const [typed, setTyped] = useState('')
-  /** A visitor's email (where the receipt goes, and what the account their payment makes is under) and name. */
-  const [email, setEmail] = useState('')
+  /** A visitor's name, which that account is under. */
   const [name, setName] = useState('')
   /** A way to finish that needs an address has been chosen (a card, or points alone). */
   const [finishing, setFinishing] = useState(false)
@@ -80,6 +87,9 @@ function Checkout({ product, shop, visiting, option, count: asked }: { product: 
 
   const points = way === 'buy' ? fitPoints({ points: balance }, lot, wanted) : 0
   const price = priceCents(lot)
+  /** Its price before a code, and what the code takes off it. */
+  const list = priceCents(whole)
+  const codeOff = list - price
   const postage = postageCents(lot)
   const due = way === 'buy' ? dueCents(lot, points) : 0
   const ships = asksAddress(product)
@@ -104,7 +114,7 @@ function Checkout({ product, shop, visiting, option, count: asked }: { product: 
   const order = async () => {
     setBusy(true)
     setError('')
-    const placed = await backend.order({ product: product.id, option, count: many ? count : 1, points, shipTo: onFile(typed) ? typed : undefined })
+    const placed = await backend.order({ product: product.id, option, count: many ? count : 1, points, promo: entered.sent, shipTo: onFile(typed) ? typed : undefined })
     setBusy(false)
     if ('error' in placed) setError(whyNot(placed.error))
     else finish(placed)
@@ -157,6 +167,7 @@ function Checkout({ product, shop, visiting, option, count: asked }: { product: 
             </Row>
             {done.order.number && <Row name="Edition">{editionOf(done.order.number)}</Row>}
             {way === 'buy' && <Row name="Paid">{paidOf(done.order) || 'Free'}</Row>}
+            {done.order.promo && <Row name={/^Code /.test(done.order.promo) ? 'Code' : 'Referred by'}>{done.order.promo.replace(/^(Code|Referred by) /, '')}</Row>}
             {ships && onFile(to) && <Row name="Ship to">{brief(to)}</Row>}
           </dl>
           {(done.awarded ?? 0) > 0 && (
@@ -227,7 +238,7 @@ function Checkout({ product, shop, visiting, option, count: asked }: { product: 
             <b>{pieceOf(product)}</b>
             {facts && <small>{facts}</small>}
           </span>
-          {way === 'buy' && <span className="co-price">{price === 0 ? 'Free' : fmtCents(price)}</span>}
+          {way === 'buy' && <span className="co-price">{list === 0 ? 'Free' : fmtCents(list)}</span>}
         </div>
 
         {many && way === 'buy' && (
@@ -297,6 +308,7 @@ function Checkout({ product, shop, visiting, option, count: asked }: { product: 
                 </dd>
               </div>
             )}
+            {codeOff > 0 && entered.promo?.kind === 'code' && <Row name={`Code ${entered.promo.code} · ${entered.promo.percent}% off`}>−{fmtCents(codeOff)}</Row>}
             {postage > 0 && <Row name="Shipping">{fmtCents(postage)}</Row>}
             {price + postage > 0 && (
               <div className="co-row co-total">
@@ -306,6 +318,8 @@ function Checkout({ product, shop, visiting, option, count: asked }: { product: 
             )}
           </dl>
         )}
+        {/* "Enter code or referral email" (Dom, 1 Dec): for something bought, at a store that takes them */}
+        {shop.promos && way === 'buy' && list > 0 && <PromoField entered={entered} className="co-promo" />}
         {way !== 'buy' && <p className="co-words">{way === 'request' ? 'We’ll write to you about it.' : `We’ll let you know when it’s ready.${shipsOf(product) ? ` It ships ${shipsOf(product)}.` : ''}`}</p>}
         {said}
 
@@ -322,6 +336,7 @@ function Checkout({ product, shop, visiting, option, count: asked }: { product: 
                 option={option}
                 count={many ? count : 1}
                 points={settled}
+                promo={entered.sent}
                 cents={settledDue}
                 stripeKey={shop.stripeKey}
                 shipTo={needsAddress && onFile(typed) ? typed : ''}

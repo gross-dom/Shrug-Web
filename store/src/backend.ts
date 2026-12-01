@@ -1,4 +1,4 @@
-import type { Member, Needs, Order, Picture, Product, Update, Via } from '../shared/rules'
+import type { Member, Needs, Order, Picture, Product, Promo, Update, Via } from '../shared/rules'
 
 // What the pages ask of the server, and the answers they can get. Built as the demo, a stand-in in the
 // browser answers instead (demo.ts), in exactly these shapes.
@@ -12,7 +12,9 @@ export type Who = Member & { number: string; since: number | null; reason: strin
 
 /** What the server says of whoever is asking: a visitor (nobody signed in), who is shown the store and nothing
  * of anybody's, or a member, with everything that is theirs. */
-export type StoreAnswer = { status: 'visitor'; products: Product[]; updates?: Update[]; stripeKey: string } | { status: 'member'; member: Who; products: Product[]; updates: Update[]; orders: Order[]; stripeKey: string; needs?: Needs; via?: Via }
+/** `promos`: the store takes a code or a referral at checkout ("Enter code or referral email"). Where it does
+ * not say so, checkout has no field for one. */
+export type StoreAnswer = { status: 'visitor'; products: Product[]; updates?: Update[]; stripeKey: string; promos?: boolean } | { status: 'member'; member: Who; products: Product[]; updates: Update[]; orders: Order[]; stripeKey: string; promos?: boolean; needs?: Needs; via?: Via }
 export type Shop = Extract<StoreAnswer, { status: 'member' }>
 
 /** The store as a visitor has it, in the shape the pages are drawn from: the same shelves, and a member who is
@@ -24,6 +26,7 @@ export const shopOf = (answer: Extract<StoreAnswer, { status: 'visitor' }>): Sho
   updates: [],
   orders: [],
   stripeKey: answer.stripeKey,
+  promos: answer.promos,
 })
 
 /** Where the card is: the page a member signs in on, one step up from the store's own (see vite.config.ts). */
@@ -52,6 +55,9 @@ export interface Asked {
   name?: string
   /** Apple Pay will give the address (the one saved in it), so none is typed: it is kept on file, as a typed one is. */
   wallet?: boolean
+  /** A code or a referral email, as it was entered at checkout and accepted (`promo`, below). The store reads
+   * it again for itself: a code it does not know refuses the order, and nothing is taken. */
+  promo?: string
 }
 
 export interface Backend {
@@ -61,6 +67,9 @@ export interface Backend {
   pay(asked: Asked): Promise<PayStart | Failed>
   /** A payment made: the order it becomes. In the demo there is no payment, only what was asked for. */
   paid(payment: string, asked: Asked): Promise<Placed | Failed>
+  /** What was entered at checkout as a code or a referral email, read: a code of Shrug's and what it takes
+   * off, or the address of whoever sent them. `promo` where it is neither, `own` where the address is their own. */
+  promo(typed: string): Promise<{ ok: true; promo: Promo } | Failed>
   /** Keeps an address on file. */
   address(shipTo: string): Promise<{ ok: true; shipTo: string } | Failed>
   emails(on: boolean): Promise<{ ok: true; emails: boolean } | Failed>
@@ -90,6 +99,7 @@ export const server: Backend = {
   order: (asked) => call<Placed>('POST', '/api/order', asked),
   pay: (asked) => call<PayStart>('POST', '/api/pay', asked),
   paid: (payment) => call<Placed>('POST', '/api/order', { payment }),
+  promo: (typed) => call<{ ok: true; promo: Promo }>('POST', '/api/promo', { promo: typed }),
   address: (shipTo) => call<{ ok: true; shipTo: string }>('POST', '/api/address', { shipTo }),
   emails: (on) => call<{ ok: true; emails: boolean }>('POST', '/api/emails', { on }),
   // The page reads it straight from the server, which checks again that it is theirs and notes that it was opened
