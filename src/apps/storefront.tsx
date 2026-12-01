@@ -5,6 +5,7 @@ import { PointsMark } from '../../store/src/brand'
 import type { Desk, Room, StoreInWindow } from '../../store/src/desk'
 import { account, askLogIn, refreshAccount } from '../os/account'
 import type { AppId } from '../os/apps'
+import { knock, SETTINGS_PAGE } from '../os/doors'
 import { launchApp } from '../os/launch'
 import { checkingOut, loadShop, looked } from '../os/shop'
 import { useStore } from '../os/store'
@@ -55,7 +56,10 @@ const desk: Desk = {
     if (place.product && room !== 'yours') looked(place.product, room)
     ;(host ? hosts[host] : rooms[room])?.at(place)
   },
-  open: (room) => launchApp(APP_OF[room]),
+  // (My VIP, asked for from a store's receipt, "View in My VIP", opens on what is theirs, where the order is:
+  // the page behind its cog. Opened from the Dock it is its own store: apps/MyVip.tsx. Dom, 1 Dec)
+  // (a phone's My VIP is a screen of the phone's own, and has no such door)
+  open: (room) => (room === 'yours' && !wm.get().compact && knock('myvip', SETTINGS_PAGE), launchApp(APP_OF[room])),
   get phone() {
     return wm.get().compact
   },

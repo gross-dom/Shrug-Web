@@ -176,13 +176,15 @@ export const APPS: Record<AppId, AppSpec> = {
     lightsY: 30,
     dock: 7,
   },
-  // My VIP: what is a member's. Their card, points, orders and address are
-  // kept here, with the doors to the three stores (src/apps/MyVip.tsx). Last in the Dock
+  // My VIP: a store of everything sold and read here, picked for whoever is looking: Read, Write and Own as
+  // three parts of one window, and what is a member's (their card, orders and address) behind its cog
+  // (src/apps/MyVip.tsx; Dom, 1 Dec). It opens at the stores' size, and is no smaller than they are. Last in
+  // the Dock
   myvip: {
     id: 'myvip',
     name: 'My VIP',
-    // (it said "Your card, points and orders" until points were taken out of the product: Dom, 1 Dec)
-    blurb: 'Your card and orders',
+    // (it said "Your card and orders" while it was a member's page and nothing else: that page is behind its cog now)
+    blurb: 'The store, picked for you',
     size: fit({ w: 0.78, h: 0.95 }, { w: 960, h: 640 }, { w: 1120, h: 720 }),
     min: { w: 960, h: 640 },
     nudge: { x: -12, y: -6 },

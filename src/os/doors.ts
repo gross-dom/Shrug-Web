@@ -21,8 +21,18 @@ export const DOORS = ['store', 'books', 'workspace', 'myvip', 'modretro'] as con
 export type Door = (typeof DOORS)[number]
 export const hasDoor = (app: string | null | undefined): app is Door => (DOORS as readonly string[]).includes(app ?? '')
 
-/** What My VIP's door is asked for, to open on the card's own page (it has nothing else to open on). */
+/** What My VIP's door is asked for, to open on the card's own page. */
 export const CARD_PAGE = 'card'
+/** …and on what is a member's (their card, account, orders and address: the page behind its cog), which is
+ * where a store's receipt leads ("View in My VIP"); and on one of the three parts of its store, which go by
+ * their own names in small letters (`read` is its front, and is not said: apps/MyVip.tsx). */
+export const SETTINGS_PAGE = 'settings'
+
+/** What Read's door is asked for, to open a book of its Library in the reader: `library:` and the book's name
+ * as an address writes one (`library:in-their-words`). Anything else it is asked for is a book of the Book
+ * Store, by the name the store has it under. (My VIP asks it: a book of the Library pressed there is read in
+ * Read.) */
+export const libraryDoor = (of: string) => `library:${of.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-')}`
 
 const shut = { at: null, n: 0 }
 /** What each has been asked to open on, and how many times it has been asked: asked for the same thing twice, it opens on it twice. */

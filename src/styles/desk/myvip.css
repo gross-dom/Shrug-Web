@@ -1,0 +1,812 @@
+/* My VIP (apps/MyVip.tsx): a store of everything sold and read here, picked for whoever is looking (Dom, 1
+   Dec). It is the stores' black window (styles/apps.css, .storewin), in light and dark alike, with their bar:
+   60 tall, the name at its left where Own and Read have theirs. In the bar's middle is one control of three
+   parts, Read, Write and Own, and at its right a cog. Under it: a pane that asks for an email, for someone
+   the desk does not know; or the store, a head that says who it is picked for over the shelves of the part
+   that is picked; or, behind the cog, the store's own page for what is a member's, in a frame.
+
+   The control of three parts is a Mac's segmented control in its dark dress (Apple's Human Interface
+   Guidelines, "Segmented controls": a track with a lit segment, the labels at 13): a 28-high track of
+   rgba(118,118,128,.24) rounded 9, the lit segment #636366 rounded 7 with its soft shadow, inset 2.
+
+   The pane is set out as Apple asks for an Apple Account (the sign-in sheet of System Settings and of the App
+   Store on macOS: support.apple.com/111001 names both): the mark, the name large under it, one line, one field
+   56 high rounded 12 whose label is inside it and rises as it is typed in, a round arrow at the field's right
+   end that is dim until there is something to send, Apple's blue ring on the field while it has the keyboard,
+   and one small blue link under it. (Apple's own pictures of the sheet could not be fetched to this machine,
+   so its measures are set from the sheet as it is known, and are to be checked against a Mac.) */
+
+.myvip {
+  font-family: 'Inter Variable', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+}
+
+.myvip :where(button) {
+  cursor: pointer;
+}
+
+.myvip :where(h1, h2, p, ol) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* ---- The bar: the three parts in its middle, the cog at its right. The three are in the middle of the
+   window, and not of what the bar has left after the window's lights: so they are set by the bar itself, and
+   the name and the cog have the row between them */
+
+.ss-window.myvip > .ss-window__bar {
+  position: relative;
+}
+
+.mvbar {
+  grid-template-columns: 1fr auto;
+}
+
+.mv-seg {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(78px, 1fr));
+  padding: 2px;
+  transform: translate(-50%, -50%);
+  border-radius: 9px;
+  background: rgba(118, 118, 128, 0.24);
+}
+
+/* The lit segment: it is one thing, and slides from the part that was picked to the one that is */
+.mv-seg__lit {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: 2px;
+  width: calc((100% - 4px) / 3);
+  border-radius: 7px;
+  background: #636366;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.12), 0 3px 1px rgba(0, 0, 0, 0.04), inset 0 0 0 0.5px rgba(255, 255, 255, 0.06);
+  transform: translateX(calc(var(--at, 0) * 100%));
+  transition: transform 0.26s cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+
+.mv-seg button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 28px;
+  padding: 0 16px;
+  border-radius: 7px;
+  color: #f5f5f7;
+  font: 500 13px/1 inherit;
+  font-family: inherit;
+  letter-spacing: -0.006em;
+}
+
+.mv-seg button[aria-selected='true'] {
+  font-weight: 600;
+}
+
+.mv-cog {
+  display: inline-grid;
+  justify-self: end;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  color: #a1a1a8;
+}
+
+@media (hover: hover) {
+  .mv-cog:hover {
+    background: rgba(255, 255, 255, 0.08);
+    color: #f5f5f7;
+  }
+}
+
+/* ---- The pane: one field, as Apple asks for an Apple Account */
+
+.mv-ask {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  /* (the bar over it is 60 tall: the pane stands in the middle of the window, not of what is under the bar) */
+  padding: 0 24px 60px;
+  color: #f5f5f7;
+  text-align: center;
+}
+
+.mv-ask__mark {
+  display: block;
+  width: 76px;
+  height: 76px;
+  /* (the mark is a black tile on a black window: an edge of light tells it from the ground) */
+  border-radius: 22.37%;
+  box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.22), 0 10px 24px rgba(0, 0, 0, 0.5);
+}
+
+.mv-ask__mark svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.mv-ask h1 {
+  margin-top: 18px;
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.022em;
+  line-height: 1.15;
+}
+
+.mv-ask > p:first-of-type {
+  max-width: 340px;
+  margin-top: 8px;
+  color: #a1a1a8;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.mv-ask__field {
+  position: relative;
+  width: min(360px, 100%);
+  margin-top: 26px;
+}
+
+.mv-ask__field input {
+  display: block;
+  width: 100%;
+  height: 56px;
+  padding: 18px 52px 0 16px;
+  border: 1px solid #6e6e73;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  color: #f5f5f7;
+  font: 400 17px/1.2 inherit;
+  font-family: inherit;
+  letter-spacing: -0.02em;
+  /* (the pane is set about its middle; what is typed begins at the field's left, under its name) */
+  text-align: left;
+  outline: none;
+  transition: border-color 0.12s ease, box-shadow 0.12s ease;
+}
+
+/* The field's name is in it, at the size of what is typed, and rises to its top once it has the keyboard or
+   anything in it */
+.mv-ask__field label {
+  position: absolute;
+  top: 0;
+  left: 17px;
+  display: flex;
+  align-items: center;
+  height: 56px;
+  color: #a1a1a8;
+  font-size: 17px;
+  letter-spacing: -0.02em;
+  pointer-events: none;
+  transform-origin: left top;
+  transition: transform 0.12s ease;
+}
+
+.mv-ask__field input:focus + label,
+.mv-ask__field[data-filled] label {
+  transform: translateY(-11px) scale(0.706);
+}
+
+.mv-ask__field input:focus {
+  border-color: #0071e3;
+  box-shadow: 0 0 0 4px rgba(0, 125, 250, 0.6);
+}
+
+.mv-ask__field[data-bad] input {
+  border-color: #ff6961;
+  background: rgba(255, 105, 97, 0.08);
+}
+
+.mv-ask__field[data-bad] input:focus {
+  box-shadow: 0 0 0 4px rgba(255, 105, 97, 0.36);
+}
+
+/* The round arrow at the field's right end: asleep until the address is one */
+.mv-ask__go {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  color: #f5f5f7;
+  transition: opacity 0.12s ease, background 0.12s ease;
+}
+
+.mv-ask__go:disabled {
+  cursor: default;
+  opacity: 0.32;
+}
+
+.mv-ask__go:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 4px rgba(0, 125, 250, 0.6);
+}
+
+@media (hover: hover) {
+  .mv-ask__go:not(:disabled):hover {
+    background: rgba(255, 255, 255, 0.12);
+  }
+}
+
+.mv-ask__told {
+  width: min(360px, 100%);
+  margin-top: 8px;
+  color: #ff6961;
+  font-size: 12.5px;
+  line-height: 1.35;
+  text-align: left;
+}
+
+.mv-ask__later {
+  min-height: 28px;
+  margin-top: 22px;
+  padding: 0 8px;
+  border-radius: 6px;
+  color: #2997ff;
+  font: 400 14px/1 inherit;
+  font-family: inherit;
+}
+
+.mv-ask__later:hover {
+  text-decoration: underline;
+}
+
+.mv-ask__later:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 4px rgba(0, 125, 250, 0.6);
+}
+
+/* ---- The store */
+
+.mv {
+  flex: 1;
+  min-width: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 2px 32px 36px;
+  color: #f5f5f7;
+  outline: none;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
+}
+
+.myvip :where(.mv, .mv-ask) :where(button):focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+/* The head: who it is picked for */
+.mv-who {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.mv-who > div:first-child {
+  min-width: 0;
+}
+
+.mv-who small {
+  display: block;
+  color: #a1a1a8;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.mv-who h1 {
+  margin-top: 4px;
+  overflow: hidden;
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.022em;
+  line-height: 1.15;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mv-who p {
+  max-width: 640px;
+  margin-top: 5px;
+  color: #a1a1a8;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.mv-who__keys {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+}
+
+.mv-key {
+  display: inline-flex;
+  align-items: center;
+  min-height: 30px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #f5f5f7;
+  font: 600 13px/1 inherit;
+  font-family: inherit;
+  white-space: nowrap;
+}
+
+.mv-key--quiet {
+  background: none;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.24);
+  color: #c7c7cc;
+}
+
+@media (hover: hover) {
+  .mv-key:hover {
+    background: rgba(255, 255, 255, 0.2);
+  }
+
+  .mv-key--quiet:hover {
+    background: rgba(255, 255, 255, 0.08);
+  }
+}
+
+/* The part that is picked, and for a moment the one it takes the place of: the two share the one place, and
+   one gives way to the other by moving and fading, a short way in the direction the control's lit segment
+   went. (Nothing moves for someone who has asked for less motion: the window does not keep the part that went.) */
+.mv-parts {
+  display: grid;
+}
+
+.mv-part {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+
+.mv-part[data-enter] {
+  animation: mv-in 0.26s cubic-bezier(0.3, 0.7, 0.2, 1) both;
+}
+
+.mv-part[data-leave] {
+  animation: mv-out 0.26s cubic-bezier(0.3, 0.7, 0.2, 1) both;
+  pointer-events: none;
+}
+
+.mv-part[data-enter='1'],
+.mv-part[data-leave='-1'] {
+  --mv-from: 28px;
+}
+
+.mv-part[data-enter='-1'],
+.mv-part[data-leave='1'] {
+  --mv-from: -28px;
+}
+
+@keyframes mv-in {
+  from {
+    opacity: 0;
+    transform: translateX(var(--mv-from, 0));
+  }
+}
+
+@keyframes mv-out {
+  to {
+    opacity: 0;
+    transform: translateX(var(--mv-from, 0));
+  }
+}
+
+/* A shelf: its heading, a line beside it where it has one, and its things */
+.mv-shelf {
+  padding-top: 26px;
+}
+
+.mv-shelf > header {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.mv-shelf h2 {
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.018em;
+  line-height: 1.2;
+}
+
+.mv-shelf > header p {
+  color: #a1a1a8;
+  font-size: 13px;
+}
+
+.mv-link {
+  border-radius: 4px;
+  color: #2997ff;
+  font: inherit;
+}
+
+.mv-link:hover {
+  text-decoration: underline;
+}
+
+.mv-grid {
+  display: grid;
+  gap: 30px 26px;
+  padding-top: 16px;
+}
+
+/* Books, as Read's shelf has them: upright covers, a name and who it is by under each */
+.mv-grid--book {
+  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+}
+
+.mv-grid--book .mv-pic {
+  aspect-ratio: 3 / 4;
+  border-radius: 6px;
+  background: #1d1d20;
+  box-shadow: 0 12px 26px -8px rgba(0, 0, 0, 0.7), inset 0 0 0 0.5px rgba(255, 255, 255, 0.1);
+}
+
+/* Art, as Own's shelf has it: each piece's artwork, flat and whole, in a tile of the artwork's own shape (--a),
+   the tiles of a row made one height */
+.mv-grid--art {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 26px 20px;
+}
+
+.mv-grid--art .mv-thing {
+  flex: var(--a) 1 calc(var(--a) * 150px);
+  /* (a piece left alone on the last row is not blown up to fill it) */
+  max-width: calc(var(--a) * 280px);
+}
+
+.mv-grid--art .mv-pic {
+  aspect-ratio: var(--a);
+  border-radius: 14px;
+  background: #18181a;
+}
+
+/* The chair in a color, as WS's slabs have it: the color, with the chair standing on it */
+/* (five to a line in the window as it opens: wide enough for what a chair may say under it, "Log in to buy at
+   this price", to be said on one line) */
+.mv-grid--chair {
+  grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
+  gap: 26px 20px;
+}
+
+.mv-grid--chair .mv-pic {
+  aspect-ratio: 4 / 5;
+  border-radius: 14px;
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.12);
+}
+
+.mv-pic .mv-chair {
+  width: auto;
+  height: 86%;
+  margin: 8% auto 0;
+  object-fit: contain;
+}
+
+/* An essay, as Write lists a document: its first page, small, with its name and its date under it */
+.mv-grid--essay {
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+}
+
+.mv-grid--essay .mv-pic {
+  aspect-ratio: 612 / 792;
+  border-radius: 3px;
+  background: #fff;
+  box-shadow: 0 10px 24px -8px rgba(0, 0, 0, 0.7);
+}
+
+.mv-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  width: 100%;
+  height: 100%;
+  padding: 16% 12% 10%;
+  color: #1d1d1f;
+  font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  text-align: left;
+}
+
+.mv-sheet b {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.mv-sheet i {
+  color: #515154;
+  font-size: 10.5px;
+  font-style: normal;
+  line-height: 1.25;
+}
+
+.mv-sheet small {
+  color: #6e6e73;
+  font-size: 8.5px;
+}
+
+.mv-thing {
+  display: flex;
+  min-width: 0;
+}
+
+.mv-open {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  border-radius: 10px;
+  color: #f5f5f7;
+  text-align: left;
+}
+
+.mv-pic {
+  position: relative;
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  transition: transform 0.18s ease;
+}
+
+@media (hover: hover) {
+  .mv-open:hover .mv-pic {
+    transform: translateY(-3px);
+  }
+}
+
+.mv-pic > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* A cover for a book with no photograph: its title, set on a color of its own (as Read draws one) */
+.mv-drawn {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  width: 100%;
+  height: 100%;
+  padding: 40px 14px 14px;
+  color: #fff;
+}
+
+.mv-drawn b {
+  font-family: 'New York', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.12;
+}
+
+.mv-drawn small {
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  opacity: 0.8;
+}
+
+/* The mark at a picture's top right: Pre-order, Members, You own this */
+.mv-tab {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(12, 12, 13, 0.78);
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.22);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  color: #fff;
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 15px;
+}
+
+.mv-tab[data-mine] {
+  background: #fff;
+  box-shadow: none;
+  color: #0c0c0d;
+}
+
+/* …and the lock on one that needs them to log in, at its top left */
+.mv-locked {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: rgba(12, 12, 13, 0.78);
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.22);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  color: #fff;
+}
+
+.mv-open > b {
+  max-width: 100%;
+  margin-top: 12px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.mv-open > small {
+  margin-top: 3px;
+  color: #a1a1a8;
+  font-size: 12px;
+  line-height: 1.3;
+}
+
+/* (when a pre-order is sent: in the gold Read says it in) */
+.mv-open > small.mv-ships {
+  margin-top: 1px;
+  color: #d9b86a;
+}
+
+/* A price that is theirs for being who they are: the figure, what it would have cost struck through after it,
+   and what the price is called under them */
+.mv-price {
+  display: block;
+  margin-top: 6px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+}
+
+.mv-price b {
+  font-weight: 700;
+}
+
+.mv-price s {
+  color: #a1a1a8;
+}
+
+.mv-price em {
+  display: block;
+  margin-top: 1px;
+  color: #a1a1a8;
+  font-size: 12px;
+  font-style: normal;
+}
+
+/* What a thing that needs them to log in says, with its lock */
+.mv-lock {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 6px;
+  color: #d9b86a;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.mv-lock svg {
+  flex: none;
+}
+
+.mv-thing--wait .mv-pic {
+  box-shadow: none;
+}
+
+.mv-none {
+  max-width: 460px;
+  padding-top: 12px;
+  color: #a1a1a8;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+/* Write itself, offered under the essays: its icon, its name and what it is */
+.mv-door {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: min(380px, 100%);
+  min-height: 64px;
+  margin-top: 22px;
+  padding: 10px 14px 10px 12px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.06);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), inset 0 0 0 1px rgba(255, 255, 255, 0.05);
+  color: #f5f5f7;
+  text-align: left;
+}
+
+.mv-door > span:nth-child(2) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.mv-door b {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.mv-door small {
+  color: #a1a1a8;
+  font-size: 12px;
+}
+
+.mv-door > svg {
+  flex: none;
+  color: #a1a1a8;
+}
+
+.mv-door__icon {
+  display: block;
+  flex: none;
+  width: 40px;
+  height: 40px;
+}
+
+.mv-door__icon svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+@media (hover: hover) {
+  .mv-door:hover {
+    background: rgba(255, 255, 255, 0.1);
+  }
+}
+
+/* ---- Behind the cog: the store's own page for what is a member's, in its frame */
+
+.mv-settings {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.mv-settings[hidden] {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mv-seg__lit,
+  .mv-pic,
+  .mv-ask__field input,
+  .mv-ask__field label,
+  .mv-ask__go {
+    transition: none;
+  }
+
+  .mv-part[data-enter],
+  .mv-part[data-leave] {
+    animation: none;
+  }
+}

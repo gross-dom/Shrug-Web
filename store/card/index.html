@@ -3082,9 +3082,10 @@ window.SHRUG_POINTS = false;
     const a = h('a', 'go' + (when ? ' ' + when : ''), DESK ? (hadPack ? 'Go to My VIP' : 'Back to My VIP') : 'Go to the store');
     a.insertAdjacentHTML('beforeend', '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5"></path></svg>');
     // (in My VIP's window the link carries where it lands in a tab or a window of its own: ShrugOS itself, one
-    // step above this page, with My VIP open. A plain press takes this frame to My VIP's page, as it always did)
+    // step above this page, with My VIP open on what is theirs, which is the page behind its cog since My VIP
+    // became a store itself, 1 Dec. A plain press takes this frame to that page, as it always did)
     const within = DESK ? 'store/?k=yours' : 'store/';
-    a.href = DESK ? '../?open=vip' : within;
+    a.href = DESK ? '../?open=vip&at=settings' : within;
     a.addEventListener('click', (e) => {
       // A new tab or window is the browser's to open
       if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button) return;

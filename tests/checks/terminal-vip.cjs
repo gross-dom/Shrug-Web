@@ -176,8 +176,8 @@ async function terminal(browser) {
   const pagesBefore = t.ctx.pages().length
   await type('open vip')
   await p.waitForTimeout(1200)
-  const handed = { said: (await lines()).slice(-1)[0], links: await p.locator('.wf[data-app="terminal"] .term__link', { hasText: 'open vip' }).count(), front: await front(), path: await p.evaluate(() => { try { return document.querySelector('.wf[data-app="myvip"] iframe')?.contentWindow?.location?.pathname ?? null } catch { return null } }) }
-  check('open vip: says it is opening, and opens My VIP’s window on the store’s own pages: no link, and no tab', handed.said === 'opening vip.' && handed.links === 0 && handed.front === 'myvip' && handed.path === '/vip/store/' && t.ctx.pages().length === pagesBefore && (await p.locator('.wf[data-app="photos"]').count()) === 0, JSON.stringify(handed))
+  const handed = { said: (await lines()).slice(-1)[0], links: await p.locator('.wf[data-app="terminal"] .term__link', { hasText: 'open vip' }).count(), front: await front(), face: await p.evaluate(() => document.querySelector('.wf[data-app="myvip"] [data-face]')?.dataset.face ?? null), frames: await p.locator('.wf[data-app="myvip"] iframe').count() }
+  check('open vip: says it is opening, and opens My VIP’s window, which for someone the desk does not know is the pane that asks for an address (myvip.cjs): no link, and no tab', handed.said === 'opening vip.' && handed.links === 0 && handed.front === 'myvip' && handed.face === 'ask' && handed.frames === 0 && t.ctx.pages().length === pagesBefore && (await p.locator('.wf[data-app="photos"]').count()) === 0, JSON.stringify(handed))
   await p.click('[data-dock-app="terminal"]')
   await p.waitForTimeout(500)
   // The three names of 1 Dec (Dom: "Change FAQs to Notes", "Change Notion app name (Write) to Notepad", "Workspace

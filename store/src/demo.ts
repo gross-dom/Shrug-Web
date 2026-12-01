@@ -1,9 +1,9 @@
-import { awardFor, countOf, discounted, dueCents, fmtPoints, forVisitor, manyOf, mayHave, numberOf, onFile, POINTS, promoLine, promoOf, PUBLIC, refusalOf, STARTING_POINTS, takesPromo, times, updateOf, VISITOR, wayOf, type Member, type Order, type OrderStatus, type Promo, type Product, type Update } from '../shared/rules'
+import { awardFor, countOf, discounted, dueCents, fmtPoints, forVisitor, listingOfViewer, manyOf, mayHave, numberOf, onFile, POINTS, priceFor, promoLine, promoOf, PUBLIC, refusalOf, STARTING_POINTS, takesPromo, times, updateOf, VISITOR, wayOf, type Listing, type Member, type Order, type OrderStatus, type Price, type Promo, type Product, type Update, type Viewer } from '../shared/rules'
 import { ART_LINES, ART_SIZE } from '../shared/art'
 import { BOOK_LINES } from '../shared/books'
 import { COLOR_LINES, MORE_COLORS } from '../shared/colors'
 import { LOVED_LINES } from '../shared/loved'
-import { SAMPLE_CODES, samplePdf } from '../shared/sample'
+import { SAMPLE_CODES, SAMPLE_DOMAINS, samplePdf } from '../shared/sample'
 import { save, type Asked, type Backend, type Failed, type Placed, type Who } from './backend'
 
 // A stand-in for the server, for the click-through demo only. It lives in the browser, sends no email, takes
@@ -287,8 +287,19 @@ function place(asked: Asked, paying: boolean, visiting = false): Placed | Failed
   return ask(product, status, points, due, way === 'buy', count)
 }
 
+/** What each thing costs whoever is looking, by the store's one rule for it (shared/rules.ts, `priceFor`), and
+ * the listed domain their address is at: said with the store's answer, for My VIP to draw by (Dom, 1 Dec:
+ * "Special pricing that's attached to the domain"). The rule is asked of each thing as the store keeps it, so
+ * an address at a listed domain is told what its domain brings before it has logged in. The domains are the
+ * demo's samples (shared/sample.ts), none of which has a share of its own. Nothing here changes what is sent
+ * as `products`, which is what checkout charges by. */
+const pricedFor = (viewer: Viewer, stocked: Product[]): { prices: Record<string, Price>; listing: Listing | null } => ({
+  prices: Object.fromEntries(stocked.map((product) => [product.id, priceFor(product, viewer, SAMPLE_DOMAINS)])),
+  listing: listingOfViewer(viewer, SAMPLE_DOMAINS),
+})
+
 export const demo: Backend = {
-  async store() {
+  async store(given) {
     await lag(350)
     const { state, member } = now()
     const store = kept()
@@ -297,19 +308,27 @@ export const demo: Backend = {
     // (and sent a chair without its figures, as the server sends it: its price is for someone logged in)
     // (and told the updates anyone is shown, as the server tells them, api/store.ts: the one that is for
     // everyone, to read, and the ones for a fund's LPs by name, closed; and what the Library's books cost)
-    if (!state.session || !member)
-      return { status: 'visitor', products: shelves(store).filter((p) => mayHave(VISITOR, p)).map(forVisitor), updates: papers(store).map((p) => updateOf(VISITOR, p, [])).filter((u): u is Update => !!u), stripeKey: '', promos: true }
+    // (an address they gave My VIP, and have not proved, changes nothing here but what each thing is said to
+    // cost them: `pricedFor`)
+    if (!state.session || !member) {
+      const shown = shelves(store).filter((p) => mayHave(VISITOR, p))
+      const typed = (given ?? '').trim().toLowerCase()
+      return { status: 'visitor', products: shown.map(forVisitor), updates: papers(store).map((p) => updateOf(VISITOR, p, [])).filter((u): u is Update => !!u), stripeKey: '', promos: true, ...pricedFor(typed ? { is: 'given', email: typed } : { is: 'visitor' }, shown) }
+    }
     const me = accountOf(state)
     const orders = store.orders.filter((order) => order.who === me)
     const who: Who = { ...member, number: state.session.member?.number ?? '', since: state.session.member?.since ?? null, reason: state.session.reason ?? null, emails: state.session.emails !== false, email: state.session.email ?? 'sample@example.com', shipTo: store.shipTos[me] ?? '' }
+    const shown = shelves(store).filter((p) => mayHave(member, p))
     return {
       status: 'member',
       member: who,
-      products: shelves(store).filter((p) => mayHave(member, p)),
+      products: shown,
       updates: papers(store).map((p) => updateOf(member, p, orders)).filter((u): u is Update => !!u),
       orders,
       stripeKey: '',
       promos: true,
+      // (the store's own site has no address for whoever it is viewed as: they are a member at no domain)
+      ...pricedFor({ is: 'member', email: state.session.email ?? '', roles: member.roles }, shown),
     }
   },
   async promo(typed) {

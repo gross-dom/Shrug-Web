@@ -5,6 +5,7 @@ import { hidden, phoneOf, POINTS, POINTS_PER_DOLLAR, type Picture } from '../../
 import { account, ACCOUNT_DEMO, addPhone, askLogIn, closeLogIn, demoLink, fundDocs, isLP, isTeam, keyboardBack, logIn, logOut, provePhone, refreshAccount, saveProfile, start, textTo, unlocked, verify, type Failed, type Member, type Why } from './account'
 import { asked } from './address'
 import { Face } from './Face'
+import { givenAddress } from './forwhom'
 import { launchApp } from './launch'
 import { useStore } from './store'
 import { changeEra, era } from './era'
@@ -190,7 +191,9 @@ export function Sheet({ who, why, says, hold, onDone }: { who: Member | null; wh
   // a press elsewhere or Escape does not put it away (a press that lands as the sheet changes would, and the
   // card would then have no name on it)
   hold.current = stage.at === 'profile' && stage.first
-  const [email, setEmail] = useState(linked ?? '')
+  // (an address they gave My VIP on this visit is offered again here, to go on with or to type over: giving it
+  // there was not a log-in, and this is. os/forwhom.ts; Dom, 1 Dec)
+  const [email, setEmail] = useState(() => linked ?? givenAddress())
   const [phone, setPhone] = useState('')
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)

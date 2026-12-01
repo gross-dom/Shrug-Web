@@ -1,7 +1,8 @@
 import { soldAs, type Sold } from '../../store/shared/events'
-import { LIBRARY, onShelf, POINTS, type Order, type Product, type Shelf, type Update } from '../../store/shared/rules'
+import { LIBRARY, onShelf, POINTS, priceFor, type Listing, type Order, type Price, type Product, type Shelf, type Update, type Viewer } from '../../store/shared/rules'
 import { server, shopOf, type Backend, type Shop as StoreShop, type StoreAnswer, type Who } from '../../store/src/backend'
 import { account } from './account'
+import { forWhom, givenAddress } from './forwhom'
 import { createStore, useStore } from './store'
 import { track } from './track'
 
@@ -21,7 +22,7 @@ import { track } from './track'
 
 const LIVE = import.meta.env.VITE_ACCOUNT === 'live'
 
-export type Shop = { status: 'loading' } | { status: 'down' } | { status: 'ready'; visiting: boolean; products: Product[]; orders: Order[]; member: Who | null; updates: Update[]; stripeKey: string; /** It takes a code or a referral at checkout. */ promos?: boolean }
+export type Shop = { status: 'loading' } | { status: 'down' } | { status: 'ready'; visiting: boolean; products: Product[]; orders: Order[]; member: Who | null; updates: Update[]; stripeKey: string; /** It takes a code or a referral at checkout. */ promos?: boolean; /** What each thing costs whoever is looking, where the store said (store/src/backend.ts, `Priced`), and the listed domain their address is at. */ prices: Record<string, Price> | null; listing: Listing | null; /** Who it was asked as (`askingAs`). */ as: string }
 export const shop = createStore<Shop>({ status: 'loading' })
 
 /** What the store is asked through: its server, or the demo's stand-in for it (fetched when first asked of). */
@@ -29,7 +30,7 @@ const behind: Promise<Backend> | null = LIVE ? Promise.resolve(server) : null
 let stood: Promise<Backend> | null = null
 const real = (): Promise<Backend> => behind ?? (stood ??= import('../../store/src/demo').then((m) => m.demo))
 export const backend: Backend = {
-  store: async () => (await real()).store(),
+  store: async (given) => (await real()).store(given),
   order: async (asked) => (await real()).order(asked),
   pay: async (asked) => (await real()).pay(asked),
   paid: async (payment, asked) => (await real()).paid(payment, asked),
@@ -42,13 +43,24 @@ export const backend: Backend = {
   signout: async () => (await real()).signout(),
 }
 
+/** Who the store is asked as: someone logged in, by their address; or nobody, with the address they gave My
+ * VIP, if they gave one. An answer says who it was for, so that what is drawn from it can wait for the one
+ * that is for whoever is looking now (`useSettled`). */
+const askingAs = () => {
+  const now = account.get()
+  return now.status === 'member' ? `in:${now.email}` : `out:${givenAddress()}`
+}
+
 let asking = 0
 /** Asks the store what there is, for whoever is logged in now. */
 export async function loadShop(): Promise<void> {
   const n = ++asking
+  const as = askingAs()
   let answer: StoreAnswer | { error: string } | null = null
   try {
-    answer = await backend.store()
+    // (with the address they gave My VIP, where nobody is logged in and they gave one: os/forwhom.ts. It is
+    // what the store prices for, and it is not a log-in)
+    answer = await backend.store(account.get().status === 'member' ? undefined : givenAddress() || undefined)
   } catch {
     answer = null
   }
@@ -57,9 +69,9 @@ export async function loadShop(): Promise<void> {
   if (answer.status === 'member') countOrders(answer.orders ?? [], answer.products, answer.updates ?? [])
   shop.set(
     answer.status === 'member'
-      ? { status: 'ready', visiting: false, products: answer.products, orders: answer.orders ?? [], member: answer.member, updates: answer.updates ?? [], stripeKey: answer.stripeKey ?? '', promos: answer.promos }
+      ? { status: 'ready', visiting: false, products: answer.products, orders: answer.orders ?? [], member: answer.member, updates: answer.updates ?? [], stripeKey: answer.stripeKey ?? '', promos: answer.promos, prices: answer.prices ?? null, listing: answer.listing ?? null, as }
       : // (a visitor is told what the Library's books cost: os/library.ts)
-        { status: 'ready', visiting: true, products: answer.products, orders: [], member: null, updates: answer.updates ?? [], stripeKey: answer.stripeKey ?? '', promos: answer.promos },
+        { status: 'ready', visiting: true, products: answer.products, orders: [], member: null, updates: answer.updates ?? [], stripeKey: answer.stripeKey ?? '', promos: answer.promos, prices: answer.prices ?? null, listing: answer.listing ?? null, as },
   )
 }
 
@@ -70,7 +82,8 @@ let started = false
 function follow() {
   const now = account.get()
   // (and what they are called: their card has their name on it)
-  const next = now.status === 'member' ? `${now.email}:${now.points}:${now.name}` : now.status
+  // (and, logged out, the address they gave My VIP: what things are said to cost goes by it)
+  const next = now.status === 'member' ? `${now.email}:${now.points}:${now.name}` : `${now.status}:${givenAddress()}`
   if (next === who || now.status === 'checking') return
   who = next
   void loadShop()
@@ -80,6 +93,7 @@ export function wantShop() {
   if (started) return
   started = true
   account.subscribe(follow)
+  forWhom.subscribe(follow)
   follow()
   if (shop.get().status === 'loading' && account.get().status === 'checking') void loadShop()
 }
@@ -100,6 +114,31 @@ export function useShop(): { shop: StoreShop; visiting: boolean } | null {
   if (!now.member) return { shop: shopOf({ status: 'visitor', products: now.products, stripeKey: now.stripeKey, promos: now.promos }), visiting: true }
   return { shop: { status: 'member', member: now.member, products: now.products, updates: now.updates, orders: now.orders, stripeKey: now.stripeKey, promos: now.promos }, visiting: false }
 }
+
+/** What a thing costs whoever is looking, and what that price is called (store/shared/rules.ts, `priceFor`):
+ * as the store said it with its answer; and where it did not (the real server does not yet), worked out here
+ * from what they were sent, by the same rule, which for a visitor and for a member is the same answer. (What
+ * an address given to My VIP brings is the one thing only the store can say: without its word, such an address
+ * is shown a visitor's prices.) */
+export function usePrices(): (product: Product) => Price {
+  const now = useStore(shop, (s) => s)
+  const viewer: Viewer = now.status === 'ready' && now.member ? { is: 'member', email: now.member.email, roles: now.member.roles } : { is: 'visitor' }
+  return (product) => (now.status === 'ready' ? now.prices?.[product.id] : undefined) ?? priceFor(product, viewer)
+}
+
+/** Whether what the store last answered is for whoever is looking now: someone who has just logged in or out,
+ * or just given My VIP an address, is shown the last answer for a moment, which was for somebody else. (A
+ * store that is not answering has nothing to wait for.) */
+export function useSettled(): boolean {
+  const as = useStore(shop, (s) => (s.status === 'ready' ? s.as : s.status))
+  const member = useStore(account, (s) => (s.status === 'member' ? s.email : null))
+  const given = useStore(forWhom, (s) => s.email ?? '')
+  return as === 'down' || as === (member !== null ? `in:${member}` : `out:${given}`)
+}
+
+/** The listed domain their address is at, where the store has said it is at one: the address they are logged
+ * in with, or the one they gave My VIP. */
+export const useListing = (): Listing | null => useStore(shop, (s) => (s.status === 'ready' ? s.listing : null))
 
 /** A product's photographs live with the store's pages. */
 export const PICTURES = '/vip/store/'

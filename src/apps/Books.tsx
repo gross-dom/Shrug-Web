@@ -6,7 +6,7 @@ import { shotsOf } from '../../store/src/pictures'
 import { shipsWhen } from '../../store/src/words'
 import { Window } from '../kit/window'
 import { account, askLogIn, logIn } from '../os/account'
-import { shows, useDoor } from '../os/doors'
+import { libraryDoor, shows, useDoor } from '../os/doors'
 import { focusFirst, focusLost, useReturnFocus } from '../os/focus'
 import { unlock, useLibrary } from '../os/library'
 import { useShelf, wantShop } from '../os/shop'
@@ -104,7 +104,9 @@ function BooksToday() {
 
   // Its door (os/doors.ts): asked from outside to open on a book, an address that names one, it opens the Book
   // Store on that book's page. And what it is showing is said, for the desk's address to follow
-  useDoor('books', (id) => (setOpen1(null), setSide('store'), openBook(id)))
+  // (asked for a book of the Library, `library:in-their-words`, which is what My VIP asks for one, it opens that
+  // book in the reader: below, once the store has said how its books stand)
+  useDoor('books', (id) => (EDITIONS.some((edition) => libraryDoor(edition.of) === id) ? setWanted(id) : (setOpen1(null), setSide('store'), openBook(id))))
   useEffect(() => shows('books', reading), [reading])
 
   const books = shelf?.products ?? []
@@ -162,6 +164,21 @@ function BooksToday() {
     const to = stops[(stops.indexOf(document.activeElement as HTMLElement) + (e.shiftKey ? -1 : 1) + stops.length) % stops.length]
     if (to) (e.preventDefault(), to.focus())
   }
+  // A book of the Library asked for at the door: the Library, with that book open in the reader, or asked about
+  // first where it is locked, as it is from its cover. (Someone logged in reads a book that is for members: a
+  // moment after they have logged in the store may not have said so yet.)
+  const [wanted, setWanted] = useState<string | null>(null)
+  useEffect(() => {
+    if (!wanted || !shelf) return
+    const edition = EDITIONS.find((one) => libraryDoor(one.of) === wanted)
+    setWanted(null)
+    if (!edition) return
+    const cost = costOf(edition.title)
+    setReading(null)
+    setSide('library')
+    if (cost.state === 'locked' && !(cost.members && account.get().status === 'member')) setAsking(edition.of)
+    else setOpen1(edition.of)
+  }, [wanted, shelf]) // eslint-disable-line react-hooks/exhaustive-deps
   const read = useReading(open1 ? editionOf(open1) : null)
   const shut = () => setOpen1(null)
   // Closed with a book open, the window opens on the Library again

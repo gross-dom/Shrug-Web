@@ -70,7 +70,8 @@ exports.DOCK = [
   // (ArtStore and Books are Own and Read on today's desk and phone: Dom, 30 Nov. 2002 keeps their old names)
   ['store', 'Own', 'Art for your walls'],
   ['books', 'Read', 'Books from Shrug'],
-  ['myvip', 'My VIP', 'Your card and orders'],
+  // (My VIP is a store picked for whoever is looking since 1 Dec, with their card and orders behind its cog)
+  ['myvip', 'My VIP', 'The store, picked for you'],
 ]
 exports.DOCK_IDS = exports.DOCK.map(([id]) => id)
 

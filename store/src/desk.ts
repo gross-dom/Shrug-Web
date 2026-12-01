@@ -61,8 +61,16 @@ const NAMED: Record<Room, string> = { art: 'artstore', books: 'books', chairs: '
  * a link of these pages lands in a tab of its own. `host` is the window, where it is not the room's own but
  * another that shows one thing of it (ModRetro's: its name, written small, is its name in an address). Null
  * where there is no desk above these pages. */
-export const onDesk = (room: Room, product?: string | null, host?: string | null): string | null =>
-  DESK_AT === null ? null : `${DESK_AT}?open=${host ? encodeURIComponent(host.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-')) : NAMED[room]}${product ? `&at=${encodeURIComponent(product)}` : ''}`
+/* (My VIP's room is these pages for what is a member's, and since 1 Dec that is not the front of My VIP's
+ * window, which is a store itself, but the page behind its cog: so the room goes by a name of its own in the
+ * address, `at=settings`, and its card's own page by `at=card` as before. src/apps/MyVip.tsx; src/os/doors.ts,
+ * SETTINGS_PAGE, in the desktop's folder.) */
+const YOURS = 'settings'
+export const onDesk = (room: Room, product?: string | null, host?: string | null): string | null => {
+  if (DESK_AT === null) return null
+  const at = product || (room === 'yours' && !host ? YOURS : '')
+  return `${DESK_AT}?open=${host ? encodeURIComponent(host.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-')) : NAMED[room]}${at ? `&at=${encodeURIComponent(at)}` : ''}`
+}
 
 export const DESK: Desk | null = (() => {
   try {

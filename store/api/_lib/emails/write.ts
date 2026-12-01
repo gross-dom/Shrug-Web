@@ -28,7 +28,8 @@ type Ordered = Pick<Order, 'reference' | 'status' | 'productName' | 'option' | '
 /** Where the site is, without the stroke at its end. */
 const at = (site: string, path = '/') => `${String(site ?? '').replace(/\/+$/, '')}${path}`
 /** My VIP, where what is a member's is: their card, their points, their orders. */
-const myVip = (site: string) => at(site, '/?open=vip')
+// (that is the page behind My VIP's cog since 1 Dec, when its window became a store itself: the address names it)
+const myVip = (site: string) => at(site, '/?open=vip&at=settings')
 /** A number that is one, or nothing: so that a row with a hole in it never prints the hole. */
 const sum = (value: unknown): number => (typeof value === 'number' && Number.isFinite(value) ? value : 0)
 const pointsOf = (n: number) => `${fmtPoints(n)} ${n === 1 ? 'point' : 'points'}`

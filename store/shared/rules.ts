@@ -107,6 +107,11 @@ export interface ListedDomain {
   domain: string
   /** Investor or Founder. Left out, or anything else, it is Investor (`roleOfDomain`). */
   role?: string | null
+  /** A share off the member's price that is this domain's own, as a number of percent (10 is 10%), where it
+   * has one (Dom, 1 Dec: "Special pricing that's attached to the domain"; `priceFor`, below). None of the
+   * demo's sample domains has one, and Domains in Airtable has no column for it yet: left out, a domain's
+   * price is the member's. */
+  percent?: number | null
 }
 
 /** The part of an address after its @, in small letters; nothing where it is not an address. */
@@ -139,6 +144,23 @@ export const roleOfDomain = (said: string | null | undefined): string => DOMAIN_
 export const listedByDomain = (email: string, domains: readonly ListedDomain[]): Pick<Member, 'roles' | 'funds'> | null => {
   const listing = listingOf(email, domains)
   return listing ? { roles: [roleOfDomain(listing.role)], funds: [] } : null
+}
+
+/** What an address's domain brings it, where that domain is on Shrug's list: the domain as it is written
+ * (ramp.com), the Role its addresses are given, and the share it takes off the member's price (0 where it has
+ * none of its own). */
+export interface Listing {
+  domain: string
+  role: string
+  percent: number
+}
+/** That, for an address; null for one at no listed domain. It is what My VIP says of an address (which domain,
+ * and what it brings) and what a price goes by (`priceFor`). It says nothing of whether the address is proved:
+ * a domain typed is not a domain owned. */
+export const listingFor = (email: string, domains: readonly ListedDomain[]): Listing | null => {
+  const listing = listingOf(email, domains)
+  const percent = typeof listing?.percent === 'number' && listing.percent > 0 ? Math.min(100, listing.percent) : 0
+  return listing ? { domain: domainOf(email), role: roleOfDomain(listing.role), percent } : null
 }
 
 /** The end of a number, to say where a code went without saying the number. */
@@ -223,6 +245,8 @@ export const pricedOnlyLoggedIn = (product: Pick<Product, 'kind' | 'msrp'>): boo
 /** A product as a visitor is sent it: at its MSRP, where it has one; with no figures and `priceHidden` where its
  * price is for someone logged in and it has no other; and otherwise whole. The server sends a visitor nothing
  * else, so a member's price is not in a visitor's page. */
+// (The one figure under it that someone not logged in may be told is the price a listed domain brings, said
+// beside the thing and never as its price to buy at, to an address they gave My VIP: `priceFor`, below.)
 export const forVisitor = (product: Product): Product =>
   product.msrp && product.msrp > 0 ? { ...product, points: Math.round(product.msrp * POINTS_PER_DOLLAR), floor: null } : pricedOnlyLoggedIn(product) ? { ...product, points: null, floor: null, postage: null, priceHidden: true } : product
 /** Its MSRP in cents, where that is more than it is priced at for whoever is looking: what a member is shown
@@ -230,6 +254,97 @@ export const forVisitor = (product: Product): Product =>
 export const msrpOver = (product: Pick<Product, 'points' | 'msrp'>): number => {
   const msrp = Math.max(0, Math.round((product.msrp ?? 0) * 100))
   return msrp > Math.max(0, Math.round(product.points ?? 0)) * (100 / POINTS_PER_DOLLAR) ? msrp : 0
+}
+
+// ---- What a thing costs whoever is looking (Dom, 1 Dec: "Special pricing that's attached to the domain").
+// One rule, `priceFor`, for every page and for the server: what a thing costs THIS viewer, and what that price
+// is called. There are three kinds of viewer, and what each is shown is between the two prices above, which
+// are its ceiling and its floor:
+//   a visitor            nobody logged in, and no address given. They are shown its MSRP, where it has one (and
+//                        nothing, where its price is for someone logged in and it has no other), and told that
+//                        a member pays less, and not how much
+//   an address given     to My VIP, and not proved (it is not a log-in: a domain typed is not a domain owned).
+//                        At a domain that is not on Shrug's list they are a visitor. At one that is, they are
+//                        shown the price that domain brings, named for it ("Price for ramp.com"), and it is
+//                        not theirs to pay until they have logged in (`logIn`): the store's checkout charges
+//                        whoever is really logged in, and never trusts an address that was only typed
+//   a member             logged in. The member's price (the VIP price, where the MSRP is over it); and for one
+//                        who is on Shrug's list and whose address is at a listed domain, the price for that
+//                        domain, by name. Someone Shrug has listed by name, at a domain that is not listed,
+//                        pays what any member does; and so does an account at a listed domain that is not on
+//                        the list, which is one whose address has not been proved (it was made by paying as a
+//                        visitor: `listedByDomain`, above)
+// The price a listed domain brings is the member's price, less the domain's own share where it has one
+// (`ListedDomain.percent`). No domain has one today (the demo's samples carry none, and Domains in Airtable has
+// no column for it), so today a listed domain's price IS the member's price, which is what checkout charges
+// once they are logged in. The day a domain is given a share of its own, an order has to be priced by this
+// rule too (`forDomain` is the thing at that price: the server's api/_lib/orders.ts and api/pay.ts, and the
+// demo's `place` and `pay`, which price a member's order at the member's price).
+
+/** Who is looking, as a price is worked out for them. (`roles`: a member's, as Shrug has given them. One with
+ * any is on the list.) */
+export type Viewer = { is: 'visitor' } | { is: 'given'; email: string } | { is: 'member'; email: string; roles: readonly string[] }
+
+/** The listed domain that counts for a viewer: the one their address is at, for an address given and for a
+ * member who is on the list. Nobody's, for a visitor; and for a member who is not on the list, whose address
+ * has not been proved to be theirs. */
+export const listingOfViewer = (viewer: Viewer, domains: readonly ListedDomain[]): Listing | null => (viewer.is === 'visitor' || (viewer.is === 'member' && !viewer.roles.length) ? null : listingFor(viewer.email, domains))
+
+/** What a thing costs one viewer. */
+export interface Price {
+  /** What they are shown as its price, in cents, before postage and before any code. Null where it has none
+   * to show them: something sold elsewhere, asked for or reserved, a document, or a thing whose price is for
+   * someone logged in. */
+  cents: number | null
+  /** What it costs without what brings theirs down, in cents, where that is more: its MSRP, or its one price
+   * under a domain's own share. It is shown struck through beside theirs. 0 where there is nothing over it. */
+  over: number
+  /** What their price is called: "Price", "VIP price" (a member's, under an MSRP), "Price for ramp.com". */
+  name: string
+  /** The listed domain that brings it, where one does. */
+  domain: string | null
+  /** It is shown to them and is not theirs to pay as they are: logging in is what makes it so. (An address
+   * that was typed and not proved, at a listed domain; and anyone not logged in, of a thing priced only for
+   * someone who is.) */
+  logIn: boolean
+  /** Someone logged in pays less than this, and they are told only that. */
+  less: boolean
+}
+
+/** A thing at the price a listed domain's own share leaves it: the member's price with so much off, by the
+ * sums a code's share is taken by (`discounted`). With no share, the thing as it was. */
+export const forDomain = <P extends Pick<Product, 'points' | 'floor' | 'postage'>>(product: P, listing: Pick<Listing, 'percent'> | null | undefined): P =>
+  listing && listing.percent > 0 ? discounted(product, { kind: 'code', code: '', percent: listing.percent }) : product
+
+/** What a thing costs this viewer. `product` is the thing as the store keeps it (the member's price in its
+ * points, its MSRP beside it), and `domains` the domains on Shrug's list. It is the server's to answer (and
+ * the demo's stand-in's), since only they hold a member's price: a page has what its viewer was sent. A page
+ * may ask it of what a visitor was sent, for a visitor, and of what a member was sent, for that member: the
+ * answer is the same as for the thing itself. */
+export function priceFor(product: Pick<Product, 'kind' | 'status' | 'points' | 'floor' | 'postage' | 'msrp' | 'link' | 'priceHidden'>, viewer: Viewer, domains: readonly ListedDomain[] = []): Price {
+  const none: Price = { cents: null, over: 0, name: 'Price', domain: null, logIn: false, less: false }
+  // Nothing to price: it is bought somewhere else, it is asked for or reserved, or it is a document
+  if (product.link || product.kind === 'Document' || wayOf(product) !== 'buy') return none
+  // (a thing already sent to a visitor without its figures is still one priced only for someone logged in)
+  const hidden = !!product.priceHidden || pricedOnlyLoggedIn(product)
+  const msrp = Math.max(0, Math.round((product.msrp ?? 0) * 100))
+  const members = priceCents(product)
+  /** What someone who is not logged in pays: its MSRP, or its one price; nothing they are told, where it is hidden. */
+  const open = hidden ? null : msrp > 0 ? msrp : members
+  const listing = listingOfViewer(viewer, domains)
+  /** What a member at their domain pays: the member's price, less the domain's own share. */
+  const theirs = priceCents(forDomain(product, listing))
+  if (viewer.is === 'member') {
+    const list = msrp > 0 ? msrp : members
+    const over = list > theirs ? list : 0
+    const named = listing && over > 0 ? listing.domain : null
+    return { cents: theirs, over, name: named ? `Price for ${named}` : over > 0 ? 'VIP price' : 'Price', domain: named, logIn: false, less: false }
+  }
+  // An address at a listed domain, typed and not proved: the price its domain brings, where that is less than
+  // they would pay as they are, to be seen and not paid until they log in
+  if (listing && (open === null || theirs < open)) return { cents: theirs, over: open ?? 0, name: `Price for ${listing.domain}`, domain: listing.domain, logIn: true, less: false }
+  // A visitor, and an address that brings nothing on this thing: what anyone not logged in pays
+  return { ...none, cents: open, logIn: hidden, less: !hidden && msrp > 0 && msrp >= members }
 }
 
 export interface Product {

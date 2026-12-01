@@ -88,6 +88,27 @@ There are three kinds of person, and one set of rules (`shared/rules.ts`) answer
 | A standard user | They signed in with a phone number, and are not on Shrug's list | The same store, as a member: a row in Members with no `Role`, the tier Standard and 200 points (it was 100 until 27 Nov; someone who already has a row keeps what they have) to begin with (`STARTING_POINTS`, which is $10) |
 | Someone on the list | A row in Members with a `Role` | What is for Everyone and for their groups; and, for an LP, the updates |
 
+- **What a thing costs whoever is looking is one rule** (`priceFor` in `shared/rules.ts`; Dom, 1 Dec: "Special
+  pricing that's attached to the domain"). It answers for a visitor (the MSRP, where a thing has one, and
+  that someone logged in pays less), for a member (the member's price, the VIP price), for someone on the
+  list whose address is at a listed domain (the price for that domain, by name: "Price for ramp.com"), and
+  for an address that was given to My VIP and not proved. That last is no kind of account: at a listed
+  domain it is shown the domain's price and told it is not theirs to pay until they log in (`logIn`), and
+  at any other domain it is a visitor. A listed domain's price is the member's price less a share of the
+  domain's own, where it has one (`ListedDomain.percent`, `forDomain`). **None has one today**, so the price
+  for a listed domain is the member's price, which is what checkout charges once they are logged in.
+  - The demo's stand-in says the rule's answer for each thing with the store's answer (`prices`, and
+    `listing`: `src/backend.ts`, `Priced`; `src/demo.ts`, `pricedFor`), asked with the address the desk was
+    given, if it was given one (`store(given)`). Nothing in `products` changes for it, and checkout reads
+    only `products`: a typed address is never trusted with a price.
+  - **The real server does not say it yet.** `api/store.ts` answers a visitor and a member as it always
+    did, and the desk then works a visitor's and a member's price out from what it was sent, by the same
+    rule: so on the real site an address given to My VIP is shown a visitor's prices, and My VIP's head
+    does not say its domain is listed. To finish it the server has to be asked with the domain of the
+    address given (the domain alone: it is all a price goes by), read Domains, and answer with `prices`
+    and `listing`. And if a domain is ever given a share of its own (a column in Domains, below), an order
+    has to be priced by the rule too: `api/_lib/catalogue.ts` (what a member is sent), `api/_lib/orders.ts`
+    and `api/pay.ts` (what they are charged), which price a member's order at the member's price.
 - **Signing in makes the account.** The first time an address that is not in Members proves its inbox and
   then a phone number, a row is added for it (`welcome` in `api/_lib/members.ts`), and not before the number. Signing in again finds that row: there is no second
   account and no more points. Applications is no longer written to.
@@ -470,6 +491,11 @@ The base is **Shrug**. The store reads it afresh on every visit, so a change the
     `Funds`, and they are welcomed by email. They log in with the number from then on.
   - Only the domain itself counts: with ramp.com listed, someone@ramp.com is on the list, and
     someone@mail.ramp.com and someone@notramp.com are not.
+  - **A share off the member's price for a domain is not in the table yet.** The rule has room for one
+    (`ListedDomain.percent`: Who is asking, above). It would be one more column here, **`Percent off`**: a
+    number with no decimals, read as a number of percent (10 is 10%), empty or 0 for none, exactly as
+    `Percent off` is in Codes. Its field id goes in `F.domain` in `api/_lib/airtable.ts` as `percent`, and
+    `domainsNow` in `api/_lib/domains.ts` reads it as `promos.ts` reads a code's.
   - A domain cannot make anyone an LP or one of the team: give those on the person's own row in
     Members. To stop listing a domain, untick `Active`: whoever it has already listed keeps their row
     and their Role (take the Role off their row to take them off the list).
@@ -620,7 +646,8 @@ code asked for. A visitor's prices are in dollars, in a window and out of one.
 **A page of a store's, opened in a tab or a window of its own, lands on the desk** (Dom, 1 Dec). In a desk's
 frame every link to a product, to the store's front and to My VIP carries the desk's own address for that
 thing (`linkTo` in `src/room.ts`, `onDesk` in `src/desk.ts`): `/?open=artstore&at=art-2`, `/?open=books`,
-`/?open=workspace&at=<chair>`, `/?open=vip`, and `/?open=vip&at=card` for the card. A plain click is the
+`/?open=workspace&at=<chair>`, `/?open=vip&at=settings` for My VIP's page (which is behind the cog of My
+VIP's window since that window became a store itself, 1 Dec), and `/?open=vip&at=card` for the card. A plain click is the
 frame's own, as it always was (`ownTab` leaves a click with a modifier key, or with another button, to the
 browser). So Command-click, "Open Link in New Tab" and "Copy Link Address" all give ShrugOS with that
 store's window open on that very thing: the desk on a desktop, the phone's own app on a phone. And a store

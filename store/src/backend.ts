@@ -1,4 +1,4 @@
-import type { Member, Needs, Order, Picture, Product, Promo, Update, Via } from '../shared/rules'
+import type { Listing, Member, Needs, Order, Picture, Price, Product, Promo, Update, Via } from '../shared/rules'
 
 // What the pages ask of the server, and the answers they can get. Built as the demo, a stand-in in the
 // browser answers instead (demo.ts), in exactly these shapes.
@@ -14,7 +14,15 @@ export type Who = Member & { number: string; since: number | null; reason: strin
  * of anybody's, or a member, with everything that is theirs. */
 /** `promos`: the store takes a code or a referral at checkout ("Enter code or referral email"). Where it does
  * not say so, checkout has no field for one. */
-export type StoreAnswer = { status: 'visitor'; products: Product[]; updates?: Update[]; stripeKey: string; promos?: boolean } | { status: 'member'; member: Who; products: Product[]; updates: Update[]; orders: Order[]; stripeKey: string; promos?: boolean; needs?: Needs; via?: Via }
+/** `prices` and `listing` (Dom, 1 Dec: "Special pricing that's attached to the domain"): what each thing costs
+ * whoever is asking, by the one rule for it (shared/rules.ts, `priceFor`), by the thing's id; and the listed
+ * domain their address is at, where it is at one. For a visitor the address is the one they gave My VIP, if
+ * they gave one (`store(given)`, below), which proves nothing: a price it brings is to be seen, and is not
+ * theirs to pay until they log in (`Price.logIn`). Checkout reads neither: it charges by `products`, which are
+ * what whoever is really logged in is sent. Where the store does not say them (the real server does not yet),
+ * a page works a visitor's and a member's price out from what it was sent, by the same rule. */
+export type Priced = { prices?: Record<string, Price>; listing?: Listing | null }
+export type StoreAnswer = ({ status: 'visitor'; products: Product[]; updates?: Update[]; stripeKey: string; promos?: boolean } | { status: 'member'; member: Who; products: Product[]; updates: Update[]; orders: Order[]; stripeKey: string; promos?: boolean; needs?: Needs; via?: Via }) & Priced
 export type Shop = Extract<StoreAnswer, { status: 'member' }>
 
 /** The store as a visitor has it, in the shape the pages are drawn from: the same shelves, and a member who is
@@ -61,7 +69,10 @@ export interface Asked {
 }
 
 export interface Backend {
-  store(): Promise<StoreAnswer | Failed>
+  /** `given`: an address given to My VIP and not proved, where the desk has one and nobody is logged in. It
+   * changes nothing of what is sent but `prices` and `listing`. The demo's stand-in reads it where it is, in
+   * the browser; the real server is not sent it (it has no answer for one yet: see `server`, below). */
+  store(given?: string): Promise<StoreAnswer | Failed>
   order(asked: Asked): Promise<Placed | Failed>
   /** The start of a payment, for whatever the points asked for leave to pay. */
   pay(asked: Asked): Promise<PayStart | Failed>
@@ -96,6 +107,8 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T 
 const fileAt = (update: Update, view: boolean) => `/api/file?product=${encodeURIComponent(update.id)}${view ? '&view=1' : ''}`
 
 export const server: Backend = {
+  // (an address given to My VIP is not sent: the server does not read one yet. When it does, it is to be
+  // asked with the address's domain alone, which is all a price goes by)
   store: () => call<StoreAnswer>('GET', '/api/store'),
   order: (asked) => call<Placed>('POST', '/api/order', asked),
   pay: (asked) => call<PayStart>('POST', '/api/pay', asked),

@@ -66,6 +66,11 @@ const TABLE = {
     library: 'Log In',
     card: null,
     foot: null,
+    // (My VIP's store: who its head says it is picked for; what a painted chair, Scuderia Red, shows there, and
+    // what is said over the chairs; and how a Library book for members stands)
+    vipWho: 'A visitor / Enter your email to have My VIP picked for you.',
+    vipChair: 'no price, no lock / Members pay less. Log in for the VIP price',
+    vipLibrary: 'Log in to read',
   },
   member: {
     says: 'a member',
@@ -89,6 +94,9 @@ const TABLE = {
     card: 'standard',
     // (what their card prints large at its foot, where its points were: the year they joined, having no number)
     foot: 'MEMBER SINCE 2026',
+    vipWho: 'Morgan Member / member@example.com',
+    vipChair: '$1,100 / $1,300 / VIP price, no lock / nothing',
+    vipLibrary: 'Members',
   },
   listed: {
     says: 'someone on Shrug’s list who is not an LP',
@@ -112,6 +120,11 @@ const TABLE = {
     card: 'silver',
     // (an account listed by its domain has no number until Shrug gives it one)
     foot: 'MEMBER SINCE 2026',
+    // (their price is named for the domain that brings it: in the demo, where no domain has a share of its own, it
+    // is the member's price)
+    vipWho: 'Lee Listed / ramp.com is on Shrug’s list. You’re on it as an Investor, with the price for ramp.com.',
+    vipChair: '$1,100 / $1,300 / Price for ramp.com, no lock / nothing',
+    vipLibrary: 'Members',
   },
   lp: {
     says: 'an LP of Shrug 2 and Shrug 4',
@@ -136,6 +149,9 @@ const TABLE = {
     card: 'gold',
     // (the demo's LP has a number)
     foot: 'MEMBER NO. 003',
+    vipWho: 'Jordan Avery / lp@example.com',
+    vipChair: '$1,100 / $1,300 / VIP price, no lock / nothing',
+    vipLibrary: 'Members',
   },
 }
 
@@ -375,13 +391,45 @@ const TABLE = {
     await p.waitForTimeout(300)
     await close(p, 'books')
 
-    // ---- My VIP: a card is a member's (and nobody has points)
+    // ---- My VIP: a store picked for whoever is looking (myvip.cjs holds it in full); behind its cog, a card,
+    // which is a member's (and nobody has points)
     await fromDock(p, 'myvip')
+    const M = WIN('myvip')
+    await p.waitForSelector(`${M}[data-open] .mv-ask, ${M}[data-open] .mv-who`, { timeout: 20000 })
+    const asks = await p.locator(`${M} .mv-ask`).count()
+    if (who) check(`${T.says}: My VIP opens on its store, and never on the pane that asks for an address`, asks === 0, String(asks))
+    else {
+      check('a visitor: My VIP opens on one pane that asks for an email address, which is no log-in; Not Now puts it away', asks === 1 && (await p.locator(`${M} .mv-ask input[type=email]`).count()) === 1, String(asks))
+      await p.locator(`${M} .mv-ask__later`).click()
+    }
+    /** (its shelves are drawn, for whoever is looking now, and no part is still on its way out) */
+    const drawn = async () => {
+      await p.waitForSelector(`${M} #mv-panel .mv-shelf`, { timeout: 20000 })
+      await p.waitForFunction((M) => !document.querySelector(`${M} [data-leave]`) && !document.querySelector(`${M} [data-enter]`) && !document.querySelector(`${M} #mv-panel [aria-busy]`), M, { timeout: 20000 })
+      await p.waitForTimeout(200)
+    }
+    await drawn()
+    const picked = await p.evaluate((M) => `${document.querySelector(`${M} .mv-who h1`).textContent} / ${document.querySelector(`${M} .mv-who p`).textContent}`, M)
+    await p.locator(`${M} .mv-seg [data-part="own"]`).click()
+    await p.waitForSelector(`${M} #mv-panel[data-part="own"]`, { timeout: 10000 })
+    await drawn()
+    const seat = await p.evaluate((M) => {
+      const seen = (el) => { if (!el) return null; const copy = el.cloneNode(true); copy.querySelectorAll('.sr-only').forEach((x) => x.remove()); return copy.textContent.replace(/\s+/g, ' ').trim() }
+      const li = document.querySelector(`${M} #mv-panel .mv-thing[data-thing="chair-scuderia-red"]`)
+      const price = li.querySelector('.mv-price')
+      return `${price ? [seen(price.querySelector('b')), seen(price.querySelector('s')), seen(price.querySelector('em'))].join(' / ') : 'no price'}, ${seen(li.querySelector('.mv-lock')) ?? 'no lock'} / ${seen(document.querySelector(`${M} [data-shelf="chairs"] header p`)) ?? 'nothing'}`
+    }, M)
+    await p.locator(`${M} .mv-seg [data-part="read"]`).click()
+    await p.waitForSelector(`${M} #mv-panel[data-part="read"]`, { timeout: 10000 })
+    await drawn()
+    const members = await p.evaluate((M) => { const li = document.querySelector(`${M} #mv-panel .mv-thing[data-thing="library:in-their-words"]`); const lock = li.querySelector('.mv-lock'); return lock ? [...lock.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').trim() : (li.querySelector('.mv-tab')?.textContent.trim() ?? null) }, M)
+    check(`${T.says}: My VIP’s store says who it is picked for (${T.vipWho}); a chair there shows ${T.vipChair.replace(/ \/ nothing$/, ', and nothing over the chairs').replace(/ \/ Members pay less.*$/, ', and that members pay less')}; and a Library book for members says “${T.vipLibrary}”`, picked === T.vipWho && seat === T.vipChair && members === T.vipLibrary, JSON.stringify({ picked, seat, members }))
+    await p.locator(`${M} .mv-cog`).click()
     await inFrame(p, 'myvip', 'main, .ui-page, body > *')
     await p.waitForTimeout(900)
     const vip = await p.evaluate((W) => { const d = document.querySelector(`${W} iframe`)?.contentDocument; const words = d?.body.innerText.replace(/\s+/g, ' ') ?? ''; const card = d?.querySelector('[class*="m-gold"], [class*="m-silver"], [class*="m-black"], [class*="m-standard"]'); return { words: words.slice(0, 400), stock: card ? (/m-(gold|silver|black|standard)/.exec(card.className)?.[1] ?? null) : null, front: document.querySelector('.wf[data-active]')?.dataset.app } }, WIN('myvip'))
-    if (who) check(`${T.says}: My VIP has their card, on ${T.card === 'standard' ? 'the standard stock' : T.card}, which prints ${T.foot} at its foot where its points were; nothing there is a balance or says points`, vip.stock === T.card && vip.words.includes(T.foot) && !/points?\b|\bpts\b|Balance/i.test(vip.words), JSON.stringify(vip))
-    else check('a visitor: My VIP has no card: it asks them to log in for what is theirs, and says nothing of points', vip.stock === null && /log in/i.test(vip.words) && !/points?\b|\bpts\b/i.test(vip.words), JSON.stringify(vip))
+    if (who) check(`${T.says}: behind My VIP’s cog is their card, on ${T.card === 'standard' ? 'the standard stock' : T.card}, which prints ${T.foot} at its foot where its points were; nothing there is a balance or says points`, vip.stock === T.card && vip.words.includes(T.foot) && !/points?\b|\bpts\b|Balance/i.test(vip.words), JSON.stringify(vip))
+    else check('a visitor: behind My VIP’s cog there is no card: it asks them to log in for what is theirs, and says nothing of points', vip.stock === null && /log in/i.test(vip.words) && !/points?\b|\bpts\b/i.test(vip.words), JSON.stringify(vip))
     await close(p, 'myvip')
 
     check(`${T.says}: nothing went wrong on the way`, A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))

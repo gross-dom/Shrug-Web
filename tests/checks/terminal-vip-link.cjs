@@ -82,8 +82,14 @@ exports.vipChecks = async ({ A, browser, BASE, check, shot, arrived }) => {
   await p.click('[data-menu-title="go"]'); await p.waitForTimeout(250)
   await p.locator('[data-menu="go"] [data-menu-item]', { hasText: 'My VIP' }).click()
   await p.waitForTimeout(1500)
-  const mine = await p.evaluate(() => ({ front: document.querySelector('.wf[data-active]')?.dataset.app ?? null, doors: document.querySelectorAll('.wf[data-app="myvip"] .myvip__door').length, read: [...document.querySelectorAll('.wf[data-app="myvip"] .myvip__door b')].map((b) => b.textContent.replace(/\s+/g, ' ').trim()).join(' | ') }))
-  check('desktop: the Go menu’s My VIP opens its window, with the doors to the stores, which read Own, Read and WS', mine.front === 'myvip' && mine.doors === 3 && mine.read === 'Own | Read | WS', JSON.stringify(mine))
+  // (three doors to the stores stood along its head until 1 Dec, when the window became a store itself: for
+  // someone the desk does not know it opens on the pane that asks for an address, and with Not Now its store
+  // is there, whose three parts are the doors now. myvip.cjs holds it)
+  const mine = await p.evaluate(() => ({ front: document.querySelector('.wf[data-active]')?.dataset.app ?? null, doors: document.querySelectorAll('.wf[data-app="myvip"] .myvip__door').length, face: document.querySelector('.wf[data-app="myvip"] [data-face]')?.dataset.face ?? null }))
+  await p.locator('.wf[data-app="myvip"] .mv-ask__later').click()
+  await p.waitForSelector('.wf[data-app="myvip"] .mv-seg [role="tab"]', { timeout: 10000 })
+  mine.parts = await p.evaluate(() => [...document.querySelectorAll('.wf[data-app="myvip"] .mv-seg [role="tab"]')].map((b) => b.textContent.replace(/\s+/g, ' ').trim()).join(' | '))
+  check('desktop: the Go menu’s My VIP opens its window: the pane that asks someone unknown for an address, and with Not Now its store, whose three parts read Read, Write and Own; no doors to the stores stand along its head', mine.front === 'myvip' && mine.face === 'ask' && mine.doors === 0 && mine.parts === 'Read | Write | Own', JSON.stringify(mine))
   await p.locator('.wf[data-app="myvip"] .wf__light[data-kind="close"]').click(); await p.waitForTimeout(500)
 
   // A desk kept by the site as it was long ago, with a window it no longer has (a tab left open over a change,

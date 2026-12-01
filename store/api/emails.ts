@@ -48,7 +48,7 @@ button:focus-visible,a:focus-visible{outline:3px solid ${LIGHT.quiet};outline-of
 <p class="name"><b>SHRUG</b> <span>VIP</span></p>
 <h1>${esc(said.title)}</h1>
 <p>${esc(said.words)}</p>
-${state === 'ask' ? '<form method="post"><button type="submit">Stop these emails</button></form>' : '<a class="go" href="/?open=vip">Open My VIP</a>'}
+${state === 'ask' ? '<form method="post"><button type="submit">Stop these emails</button></form>' : '<a class="go" href="/?open=vip&amp;at=settings">Open My VIP</a>'}
 </main>
 </body>
 </html>`
