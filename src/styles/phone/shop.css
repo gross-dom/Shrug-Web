@@ -1305,6 +1305,10 @@
   font-family: 'Oswald', 'DIN Condensed', 'Avenir Next Condensed', 'Arial Narrow', Impact, sans-serif;
   letter-spacing: 0;
   text-align: left;
+  /* (the room the window has from the card's edge, and the name from the window's line; and how thick the
+     outline is that a standard card's type is drawn in: below, .mc-win) */
+  --mc-room: 14px;
+  --mc-stroke: 0px;
 }
 
 .vp .m-gold {
@@ -1343,22 +1347,35 @@
   padding: 18px 14px 0;
 }
 
+/* The window, and the name at its foot, set as the store's page sets them (store/src/styles.css, .mc-win, says
+   why each figure is what it is). The name stands clear of the window's line by the room the window has from
+   the card's edge, at its left, its right and under it (Dom, 1 Dec: "please fix the spacing on this card!"; and
+   before it, 30 Nov, that it stand a little clear of the lower line): its box that far in at the foot and a
+   pixel and a half less at each side, where a letter's own side bearing is the rest, with half the outline added where
+   the type is drawn in outline; the capitals' baseline on the foot's room exactly; its lines 1 apart, and not
+   .9, which put one line of capitals against the next. How large it is set is worked out from the name
+   (store/src/cardname.tsx), so a long single name is fitted to the window and not broken in two */
 .vp .mc-win {
   display: flex;
   align-items: flex-end;
   height: 218px;
-  margin: 10px 14px 0;
-  /* (the name stands a little clear of the window's lower line: Dom, 30 Nov) */
-  padding: 0 12px 13px;
+  margin: 10px var(--mc-room) 0;
+  padding: 0 calc(var(--mc-room) - 1.5px + var(--mc-stroke) / 2) calc(var(--mc-room) + var(--mc-stroke) / 2);
   border: 1.5px solid rgb(11 12 16 / 0.75);
   border-radius: 8px;
   background: repeating-conic-gradient(from 0deg at 50% 64%, rgb(255 255 255 / 0.62) 0 7.5deg, rgb(255 255 255 / 0) 7.5deg 15deg);
 }
 
 .vp .mc-win b {
-  max-width: 100%;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  margin-bottom: -0.048em;
   font-size: 60px;
-  line-height: 0.9;
+  line-height: 1;
+}
+
+.vp .mc-win b[data-broken] {
   overflow-wrap: anywhere;
 }
 
@@ -1411,6 +1428,7 @@
     0 24px 60px rgb(0 0 0 / 0.6),
     inset 0 0 0 1px rgb(255 255 255 / 0.3);
   color: #d7dae0;
+  --mc-stroke: 1.6px;
 }
 
 .vp .mc.m-standard .mc-win {
@@ -1421,7 +1439,7 @@
 .vp .mc.m-standard .mc-win b,
 .vp .mc.m-standard .mc-pts b {
   color: rgb(0 0 0 / 0);
-  -webkit-text-stroke: 1.6px #d7dae0;
+  -webkit-text-stroke: var(--mc-stroke) #d7dae0;
 }
 
 .vp .mc.m-standard .mc-band {

@@ -6,6 +6,7 @@
 //   node phone-native.cjs [base url]
 const { chromium } = require('playwright')
 const path = require('path')
+const INK = require('./ink.cjs')
 const base = process.argv[2] || 'http://127.0.0.1:5173/'
 ;(async () => {
   // (the chair is drawn in 3D where the browser can: a software one will do)
@@ -235,6 +236,14 @@ const base = process.argv[2] || 'http://127.0.0.1:5173/'
   await arrive('vip')
   const mine = await page.evaluate((sel) => ({ title: document.querySelector(`${sel} .ios-large`)?.textContent, card: !!document.querySelector(`${sel} .vp .mc`), stats: [...document.querySelectorAll(`${sel} .vp-stats dt`)].map((d) => d.textContent), doors: [...document.querySelectorAll(`${sel} nav[aria-label="Our Shops"] .vp-row`)].map((r) => `${r.querySelector('b')?.textContent}: ${r.querySelector('small')?.textContent}`), heads: [...document.querySelectorAll(`${sel} .vp-sect`)].map((h) => h.firstChild?.textContent), bought: [...document.querySelectorAll(`${sel} ol.vp-group .vp-row .vp-who b`)].map((b) => b.textContent), frames: document.querySelectorAll('.sb-slot[data-front] iframe').length }), top('myvip'))
   say(mine.title === 'My VIP' && mine.card && mine.stats.join() === 'Account,Card,Balance,Member since,Purchases,Investments' && mine.heads[0] === 'Our Shops' && mine.doors.join(' | ') === 'Own: Tech Culture art for your walls | Read: Beautifully designed reading material | Workspace: Your new daily driver' && mine.bought.includes('America Must Win, Acrylic') && mine.frames === 0, 'My VIP, as an app, is the same thing as a screen: their card, their account at a glance, Our Shops (the ways in to the three stores, each in its own line: Own, Read and Workspace, as they are called since 30 Nov), and what they have bought', JSON.stringify(mine))
+  // The name on the card stands clear of the card's window (Dom, 1 Dec: "please fix the spacing on this card!"; on the
+  // store's page it sat on the dashed line under it). Its ink is as far from the window's line as the window is from
+  // the card's edge, 14, at its left and under it, and no nearer at its right; and its two lines stand apart, where
+  // they stood on one another. (Measured as ink, in the card's own pixels: ink.cjs. store-window.cjs holds every card
+  // and the long names; this is the phone's own drawing of it)
+  await page.evaluate(() => document.fonts.ready)
+  const named = await page.evaluate(INK.room, [`${top('myvip')} .vp .mc .mc-win`, `${top('myvip')} .vp .mc .mc-win b`])
+  say(!!named && named.lines.join(' / ') === 'PAT / PHONE' && named.size === 60 && named.left >= 12 && named.left <= 16 && named.under >= 12.5 && named.under <= 15 && named.right >= 12 && named.between >= 4, 'the name on their card, on two lines at its full size, stands 14 clear of the dashed line of its window at its left and under it, and its lines stand apart', JSON.stringify(named))
   say((await bar('myvip')).join() === 'Home Screen,Your account', 'its bar has the way back to the Home Screen, and ends in their own picture, which is their account', (await bar('myvip')).join())
   await page.locator(`${top('myvip')} nav[aria-label="Our Shops"] .vp-row`, { has: page.locator('b', { hasText: /^Read$/ }) }).tap(); await sleep(1600)
   say((await st())?.app === 'books' && (await page.locator(`${top('books')} .ios-large`).textContent()) === 'Book Store', 'a door opens that store, the app: Read’s, on its Book Store')

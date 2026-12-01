@@ -267,9 +267,22 @@ h2.ui-sect.ui-part{padding-top:18px}
 .mc small,.mc i{font:700 8.5px/1 ui-monospace,Menlo,Consolas,monospace; letter-spacing:.2em; text-transform:uppercase; font-style:normal}
 .mc-top{display:flex; justify-content:space-between; align-items:center; padding:18px 14px 0}
 .mc-top b{font-size:22px; line-height:1}
-.mc-win{margin:10px 14px 0; height:218px; border:1.5px solid rgba(11,12,16,.75); border-radius:8px; display:flex; align-items:flex-end; padding:0 12px 6px;
+/* The window, and the name at its foot. The name stands clear of the window's line by the room the window itself
+   has from the card's edge (--mc-room, 14), at its left, its right and under it (Dom, 1 Dec: "please fix the
+   spacing on this card!": it sat on the line under it, 4 off, and a long name ran out through the line at the
+   right). So: the name's box is that far in at the foot, and a pixel and a half less at each side, where a
+   letter's own side bearing is the rest (at the largest size a W starts where its box does, a D 2 in from
+   it, a P 3); half the outline is added where the type is drawn in outline (--mc-stroke, on a
+   standard card), since an outline is drawn half outside its letter. The capitals stand on the foot's room
+   exactly: the last line's baseline is brought down to the foot of its box, which in the card's face is .048
+   of the type's size under where a line 1 high would leave it. Its lines are 1 apart (they were .9, which put
+   one line of capitals against the next). How large it is set is worked out from the name (cardname.tsx) */
+.mc{--mc-room:14px; --mc-stroke:0px}
+.mc-win{margin:10px var(--mc-room) 0; height:218px; border:1.5px solid rgba(11,12,16,.75); border-radius:8px; display:flex; align-items:flex-end;
+  padding:0 calc(var(--mc-room) - 1.5px + var(--mc-stroke) / 2) calc(var(--mc-room) + var(--mc-stroke) / 2);
   background:repeating-conic-gradient(from 0deg at 50% 64%, rgba(255,255,255,.62) 0 7.5deg, rgba(255,255,255,0) 7.5deg 15deg)}
-.mc-win b{font-size:60px; line-height:.9}
+.mc-win b{display:block; width:100%; min-width:0; margin-bottom:-.048em; font-size:60px; line-height:1}
+.mc-win b[data-broken]{overflow-wrap:anywhere}
 .mc-band{display:flex; justify-content:space-between; align-items:center; height:36px; margin-top:12px; padding:0 14px; background:#0b0c10; color:#fff}
 .mc-band b{font-size:20px; line-height:1}
 .mc-pts{display:flex; justify-content:space-between; align-items:flex-end; padding:16px 14px 0}
@@ -280,9 +293,9 @@ h2.ui-sect.ui-part{padding-top:18px}
 /* The standard card: for a member who is not on the list. Black stock, not metal, with steel outline type,
    as the card page's placeholder is. */
 .m-standard{background:#141416}
-.mc.m-standard{color:#d7dae0; box-shadow:0 24px 60px rgba(0,0,0,.6), inset 0 0 0 1px rgba(255,255,255,.3)}
+.mc.m-standard{--mc-stroke:1.6px; color:#d7dae0; box-shadow:0 24px 60px rgba(0,0,0,.6), inset 0 0 0 1px rgba(255,255,255,.3)}
 .mc.m-standard .mc-win{border:1.5px dashed rgba(215,218,224,.7); background:none}
-.mc.m-standard .mc-win b,.mc.m-standard .mc-pts b{color:rgba(0,0,0,0); -webkit-text-stroke:1.6px #d7dae0}
+.mc.m-standard .mc-win b,.mc.m-standard .mc-pts b{color:rgba(0,0,0,0); -webkit-text-stroke:var(--mc-stroke) #d7dae0}
 .mc.m-standard .mc-band{background:linear-gradient(100deg,#2b2c30 0%,#3d3e43 34%,#232428 62%,#313237 100%); color:#e8eaee}
 
 /* ---- Sheets of states and parts (not screens) ---- */

@@ -219,24 +219,8 @@ function DeskIcons() {
   const foot = DESK_ICONS.bottom + (lifted ? BENCH.lift : 0)
   const rows = deskRows(lined.length, deskTall({ w: wide, h: tall }, lifted))
   const places = deskPlaces(lined.length, rows)
-  // How wide the line of icons is, all told, for what lands beside it (a notification): one line of them, or
-  // two on a screen too short for one (styles/os.css)
-  const desk = useRef<HTMLUListElement>(null)
-  useLayoutEffect(() => {
-    const el = desk.current
-    const os = el?.closest<HTMLElement>('.os')
-    if (!el || !os) return
-    const measure = () => {
-      const rects = [...el.querySelectorAll('.desk__item')].map((item) => item.getBoundingClientRect())
-      os.style.setProperty('--desk-wide', rects.length ? `${Math.round(Math.max(...rects.map((r) => r.right)) - Math.min(...rects.map((r) => r.left)))}px` : '0px')
-    }
-    measure()
-    window.addEventListener('resize', measure)
-    return () => {
-      window.removeEventListener('resize', measure)
-      os.style.removeProperty('--desk-wide')
-    }
-  }, [lined.length, tall, rows])
+  // (How wide the line of icons stood was measured here, for a notification to land beside it. A notification
+  // lands in the screen's corner now, over the icons, as a Mac's does: Dom, 1 Dec. styles/os.css, .notices)
 
   /** A drag: the icon follows the pointer, and is left where it is let go: on the desk, or, for an app, in the Dock. */
   const drag = (e: ReactPointerEvent<HTMLButtonElement>, id: string) => {
@@ -327,7 +311,7 @@ function DeskIcons() {
   )
   return (
     <>
-      <ul ref={desk} className="desk" aria-label="On the desktop" style={{ '--desk-n': Math.max(1, lined.length), '--desk-rows': rows, '--desk-foot': `${foot}px` } as CSSProperties}>
+      <ul className="desk" aria-label="On the desktop" style={{ '--desk-n': Math.max(1, lined.length), '--desk-rows': rows, '--desk-foot': `${foot}px` } as CSSProperties}>
         {/* (each in its line and its place down it, the lines as even as can be: wm.ts, deskPlaces) */}
         {lined.map((item, i) => icon(item, undefined, places[i]))}
       </ul>
@@ -340,7 +324,7 @@ function DeskIcons() {
   )
 }
 
-/** Said once, beside the desk's icons, when an LP has just logged in: their folder is open to them. It goes by itself. */
+/** Said once, in the screen's top right corner where a notification lands, when an LP has just logged in: their folder is open to them. It goes by itself. */
 function Unlocked() {
   const note = useStore(unlocked, (s) => s)
   useEffect(() => {
@@ -454,7 +438,6 @@ export default function Surface() {
         <MenuBar />
         <main className="os__windows">
           <DeskIcons />
-          <Unlocked />
           {/* (the weather is an app in the Bench folder now, and no widget: Dom, 30 Nov. 2002's desk keeps its
               one note, which is that system's own) */}
           {year === '2002' && <SanFrancisco />}
@@ -485,7 +468,12 @@ export default function Surface() {
             )
           })}
         </main>
-        <Notifications />
+        {/* The screen's top right corner, where a Mac's notifications come down (Dom, 1 Dec): the desk's own
+            note first, and word of a reply under it (styles/os.css, .notices) */}
+        <div className="notices">
+          <Unlocked />
+          <Notifications />
+        </div>
         <Dock />
       </div>
       <ScreenSaver />

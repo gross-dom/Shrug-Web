@@ -6,7 +6,7 @@ import { formatter } from '../os/dates'
 import { Face } from '../os/Face'
 import { useStore } from '../os/store'
 import { ZOOM_SHOTS } from '../data/zoom'
-import { addZoom, flag, post, readWall, readZooms, remove, removeZoom, wall, zooms, type Post } from '../os/wall'
+import { addZoom, flag, isWaiting, post, readWall, readZooms, remove, removeZoom, shownTo, wall, zooms, type Post } from '../os/wall'
 import { wm } from '../os/wm'
 import '../styles/desk/photobooth.css'
 import { useThen } from '../os/era'
@@ -18,10 +18,16 @@ import { EraNotYet } from './EraNotYet'
 // for until they are in. Then the camera is asked for, and nothing is saved or posted until its taker
 // chooses to. A photo is taken after a count of three (the bar turns red and counts), through one of nine
 // effects, one at a time or four to a sheet. The strip is the wall: the latest photos from everyone, each
-// with a display name and picture. A photo that is posted is on it at once. A photo on it opens large: the
-// camera's button in the bar's middle goes back to the camera, Share hands the photo on, its own taker can
-// remove it with the x on its corner in the strip (nobody else can), and anyone else logged in can flag it
-// for Shrug to look at: it stays on the wall, and whoever flagged it is not shown it again (os/wall.ts).
+// with a display name and picture. A photo posted by someone on Shrug's list is on it at once, for everyone.
+// Anyone else's waits for Shrug to approve it (Dom, 1 Dec): its taker sees it in the strip beside the others,
+// marked "Awaiting approval", and nobody else is shown it until it is approved; the Zoom wall's screenshots
+// go the same way (os/wall.ts). A photo on the strip opens large: the camera's button in the bar's middle goes
+// back to the camera, Share hands the photo on, its own taker can remove it with the x on its corner in the
+// strip (nobody else can), and anyone else logged in can flag it for Shrug to look at: it stays on the wall,
+// and whoever flagged it is not shown it again.
+
+/** What a photo or a screenshot is marked with, for whoever posted it, while it waits for Shrug to approve it. */
+const WAITING = 'Awaiting approval'
 
 /** The nine effects, in the order their grid has them: Normal is in the middle. */
 const EFFECTS = [
@@ -183,7 +189,7 @@ function PhotoBoothToday() {
     if (!src) return setSaid('That picture couldn’t be read. Try another.')
     const made = await addZoom(src)
     if ('error' in made) return made.error === 'anon' ? askLogIn('booth') : setSaid(made.error === 'full' ? 'There’s no room to keep another here. Remove one of yours first.' : 'That didn’t upload. Try again.')
-    setSaid('Added to the Zoom wall.')
+    setSaid(isWaiting(made) ? 'Added. Only you can see it until Shrug approves it.' : 'Added to the Zoom wall.')
   }
 
   // The camera is on only while its window can be seen: closed or minimized, it is let go
@@ -274,7 +280,7 @@ function PhotoBoothToday() {
     waiting.current = false
     setPhoto(null)
     setFresh(made.id)
-    setSaid('Posted. It’s on the wall.')
+    setSaid(isWaiting(made) ? 'Posted. Only you can see it until Shrug approves it.' : 'Posted. It’s on the wall.')
     setStage(stream.current ? 'live' : 'ask')
   }, [photo])
 
@@ -287,12 +293,24 @@ function PhotoBoothToday() {
 
   const mine = (p: Post) => who.status === 'member' && p.by === who.email
   // What the strip has: the wall, oldest first, so that the newest is at its right end, where a Mac's booth
-  // puts a photo just taken. A photo is not shown again to someone who has flagged it
-  const strip = posts.filter((p) => !(who.status === 'member' && p.flags?.includes(who.email))).reverse()
+  // puts a photo just taken. With what is public are whoever is here's own photos that are still waiting for
+  // approval, each in its place among the others; nobody else's waiting photo is here. And a photo is not
+  // shown again to someone who has flagged it
+  const strip = posts.filter((p) => shownTo(p, who) && !(who.status === 'member' && p.flags?.includes(who.email))).reverse()
+  /** What whoever is here is shown of the Zoom wall's added screenshots, by the same rule. */
+  const shots = added.shots.filter((shot) => shownTo(shot, who))
+  /** Whether what whoever is here posts is public at once: they are on Shrug's list. Anyone else's waits. */
+  const atOnce = who.status === 'member' && who.roles.length > 0
   const shownLarge = large ? (strip.find((p) => p.id === large) ?? null) : null
   const at = shownLarge ? strip.indexOf(shownLarge) : -1
   // Back to the camera
   const camera = () => (setLarge(null), setStage(stream.current ? 'live' : 'ask'))
+  // The photo that was open is not there to be shown any more (one of their own that was waiting, and they have
+  // logged out): back to the camera, and not left looking at nothing
+  const lost = stage === 'large' && loaded && !shownLarge
+  useEffect(() => {
+    if (lost) (setLarge(null), setStage(stream.current ? 'live' : 'ask'))
+  }, [lost])
   const hand = (src: string) => void share(src).then((how) => SHARED[how] && setSaid(SHARED[how]))
   const open = (p: Post) => (setLarge(p.id), setStage('large'))
   const me = who.status === 'member' ? who.name || who.first : null
@@ -346,20 +364,27 @@ function PhotoBoothToday() {
                 <Face picture={shownLarge.picture} name={shownLarge.name} size={30} />
                 <span>
                   <b>{shownLarge.name}</b>
-                  <small>{dayOf(shownLarge.at)}</small>
+                  {/* (one of their own that is still waiting says so, after its date) */}
+                  <small>{isWaiting(shownLarge) ? `${dayOf(shownLarge.at)} · ${WAITING}` : dayOf(shownLarge.at)}</small>
                 </span>
               </div>
             </>
           )}
           {flash && <div className="pb-flash" aria-hidden />}
           {/* The Zoom wall: Shrug's own screenshots (places kept for them, until they are supplied), and before
-              them the ones people have added */}
+              them the ones people have added. One of whoever is here's own that is still waiting for approval
+              is among them, marked; nobody else's waiting one is */}
           {stage === 'zoom' && (
             <div className="pb-zoom" role="region" aria-label="The Zoom wall" tabIndex={0}>
               <ol className="pb-zoom__grid">
-                {added.shots.map((shot) => (
-                  <li key={shot.id} data-zoom="added">
-                    <img src={shot.src} alt={`A Zoom screenshot added by ${shot.name}`} loading="lazy" draggable={false} />
+                {shots.map((shot) => (
+                  <li key={shot.id} data-zoom="added" data-waiting={isWaiting(shot) || undefined}>
+                    <img src={shot.src} alt={isWaiting(shot) ? 'A Zoom screenshot you added, awaiting approval' : `A Zoom screenshot added by ${shot.name}`} loading="lazy" draggable={false} />
+                    {isWaiting(shot) && (
+                      <i className="pb-wait" aria-hidden>
+                        {WAITING}
+                      </i>
+                    )}
                     {who.status === 'member' && shot.by === who.email && (
                       <button type="button" className="pb-th__x" aria-label="Remove this screenshot" onClick={() => void removeZoom(shot.id).then((gone) => gone && setSaid('Removed from the Zoom wall.'))}>
                         <X size={11} strokeWidth={2.6} aria-hidden />
@@ -395,7 +420,8 @@ function PhotoBoothToday() {
               </button>
             </div>
           )}
-          {stage === 'review' && me && <span className="pb-line">Posting shares this photo and your name with everyone.</span>}
+          {/* (what posting does, in Dom's words; and, for someone who is not on Shrug's list, when) */}
+          {stage === 'review' && me && <span className="pb-line">{atOnce ? 'Posting shares this photo and your name with everyone.' : 'Posting shares this photo and your name with everyone, once Shrug has approved it.'}</span>}
           {said && (
             <span className="pb-toast" role="status">
               {said}
@@ -405,23 +431,28 @@ function PhotoBoothToday() {
         {/* The strip: the wall, at the right of the strip as a Mac's booth keeps its own, the newest at its
             end. It stays where it is through the count, so that the picture does not change shape under
             whoever is posing. The one that is open has an x on its corner, for its taker (and nobody else)
-            to remove it */}
+            to remove it. One of whoever is here's own that is still waiting for approval is in it too, a
+            little fainter and marked so along its foot, where a photo's name is shown under the pointer */}
         {
           (strip.length ? (
             <ol ref={row} className="pb-strip" aria-label="The wall: latest photos from everyone">
               {strip.map((p) => (
-                <li key={p.id} className={`pb-th${large === p.id && stage === 'large' ? ' on' : ''}${fresh === p.id ? ' new' : ''}`}>
-                  <button type="button" aria-label={`A photo by ${p.name}, ${dayOf(p.at)}`} onClick={() => open(p)}>
+                <li key={p.id} className={`pb-th${large === p.id && stage === 'large' ? ' on' : ''}${fresh === p.id ? ' new' : ''}${isWaiting(p) ? ' waiting' : ''}`}>
+                  <button type="button" aria-label={isWaiting(p) ? `Your photo, ${dayOf(p.at)}, awaiting approval: only you can see it` : `A photo by ${p.name}, ${dayOf(p.at)}`} onClick={() => open(p)}>
                     <span>
                       <img src={p.src} alt="" />
                     </span>
-                    <small>
-                      <Face picture={p.picture} name={p.name} size={14} />
-                      {p.name}
-                    </small>
+                    {isWaiting(p) ? (
+                      <small className="pb-th__wait">{WAITING}</small>
+                    ) : (
+                      <small>
+                        <Face picture={p.picture} name={p.name} size={14} />
+                        {p.name}
+                      </small>
+                    )}
                   </button>
                   {large === p.id && stage === 'large' && mine(p) && (
-                    <button type="button" className="pb-th__x" aria-label="Remove this photo from the wall" onClick={() => void remove(p.id).then((gone) => gone && (camera(), setSaid('Removed from the wall.')))}>
+                    <button type="button" className="pb-th__x" aria-label={isWaiting(p) ? 'Remove this photo' : 'Remove this photo from the wall'} onClick={() => void remove(p.id).then((gone) => gone && (camera(), setSaid(isWaiting(p) ? 'Removed.' : 'Removed from the wall.')))}>
                       <X size={11} strokeWidth={2.6} aria-hidden />
                     </button>
                   )}

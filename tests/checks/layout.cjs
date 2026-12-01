@@ -29,6 +29,10 @@ const check = (name, ok, detail = '') => {
     }))
   const center = async (sel) => { const r = await p.locator(sel).boundingBox(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } }
   const dragTo = async (sel, x, y) => {
+    // (Word of a reply comes down in the screen's top right corner, over the icons at the head of the desk's line,
+    // and is gone in a few seconds: Dom, 1 Dec. An icon is not taken hold of through it: the drag waits until the
+    // icon is what is there to be pressed. With the pointer on the icon, none comes down on it)
+    await p.waitForFunction((sel) => { const el = document.querySelector(sel); const r = el?.getBoundingClientRect(); return !!r && el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) }, sel, { timeout: 15000 })
     const c = await center(sel)
     await p.mouse.move(c.x, c.y)
     await p.mouse.down()

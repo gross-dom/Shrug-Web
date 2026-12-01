@@ -699,6 +699,51 @@
   cursor: pointer;
 }
 
+/* ---- Awaiting approval (Dom, 1 Dec). A photo posted by someone who is not on Shrug's list waits for Shrug to
+   approve it, and until then only its taker is shown it: in the strip among the others, a little fainter,
+   with the words along its foot where a photo's name comes up under the pointer (these stay). A screenshot
+   on the Zoom wall says the same, the same way. Quiet: the booth's own small white type on its own dark
+   ground, whichever appearance the window is in ---- */
+
+.pb-th.waiting button > span:first-child img {
+  opacity: 0.6;
+}
+
+/* (across the picture's foot, and no wider than the picture, which is 96 of the 104 its place in the strip has) */
+.pb-th small.pb-th__wait {
+  right: auto;
+  bottom: 0;
+  left: 0;
+  width: 96px;
+  justify-content: center;
+  padding: 2px 0;
+  border-radius: 0;
+  background: rgba(0, 0, 0, 0.62);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  opacity: 1;
+}
+
+.pb-zoom__grid li[data-waiting] > img {
+  opacity: 0.6;
+}
+
+.pb-wait {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  padding: 4px 0;
+  background: rgba(0, 0, 0, 0.62);
+  color: #fff;
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+}
+
 /* ---- The Zoom wall (Dom, 30 Nov): where the camera is, a grid of screenshots of calls. Shrug's own are
    places kept for them until they are supplied, each a black square; the ones people add come first ---- */
 

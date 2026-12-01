@@ -7,6 +7,7 @@
 // Their ids, `store` and `books`, are as they were.)
 //   node store-window.cjs http://127.0.0.1:4273/
 const A = require('./lib.cjs')
+const INK = require('./ink.cjs')
 const BASE = process.argv[2] || A.BASE
 
 let failed = 0
@@ -95,6 +96,11 @@ const check = (name, ok, detail = '') => {
     return f.locator('body').evaluate(() => ({ pack: !!document.querySelector('#stage, #pack, #ripBtn'), fields: document.querySelectorAll('#email, #code').length }))
   }
   const ADDRESS = 'Riley Chen\n1 Example St\nSan Francisco, CA 94110'
+  /** The name on a member's card, against its window (ink.cjs; the section at the foot of this file says what is held, and why):
+   * whether its ink is 14 clear of the window's line at its left and under it, no nearer at its right, and its lines apart. */
+  const ROOM = 14
+  const clear = (m, lines) => !!m && m.face === 'Oswald' && m.left >= ROOM - 2 && m.left <= ROOM + 2 && m.under >= ROOM - 1.5 && m.under <= ROOM + 1 && m.right >= ROOM - 2 && m.over >= ROOM && (m.between === null || m.between >= m.size * 0.07) && (lines === undefined || m.lines.length === lines)
+  const roomOf = (m) => (m ? `${m.lines.join(' / ')} at ${m.size}: left ${m.left}, right ${m.right}, under ${m.under}, between ${m.between ?? 'n/a'}` : 'no card')
   /** Whether every way to pay is in sight in the column they are in: none of them under its foot, to be scrolled to. */
   const paysInSight = (f) =>
     f.locator('.ui-col').first().evaluate((col) => {
@@ -421,6 +427,9 @@ const check = (name, ok, detail = '') => {
   b = await bar(p, 'myvip')
   home = await words(v, 'body')
   check('logged in there, and named, the frame shows what is theirs at once, with no pack before it: their card with their name on it, and nothing bought yet', at.path === '/vip/store/' && at.search === '?k=yours' && !samHome.pack && b.says === '' && b.wallet === null && /Balance \| 200/.test(home) && /SAM OKAFOR/i.test(home), JSON.stringify({ at, samHome, b, home: home.slice(0, 300) }))
+  // (…and the name on it stands clear of the card's window, here in the desk's window as on the store's own page: Dom, 1 Dec)
+  const samCard = await p.frames().find((fr) => /\/vip\/store\//.test(fr.url()))?.evaluate(INK.room, ['.mc .mc-win', '.mc .mc-win b'])
+  check('the name on their card, in the desk’s My VIP window, stands 14 clear of the dashed line of its window at its left and under it, its two lines apart', clear(samCard, 2) && samCard.lines.join(' / ') === 'SAM / OKAFOR', roomOf(samCard))
   // the stores are their own windows: opened now, Own is the six pieces
   await openApp(p, 'store')
   f = frameOf(p, 'store')
@@ -706,6 +715,50 @@ const check = (name, ok, detail = '') => {
   check('with a number given in the store, the desk\'s sheet no longer asks for one', /Points ?[\d,]+ pts[^|]*\| Open My VIP/.test(acct) && !/Add a Phone Number/i.test(acct), acct)
   check('nothing went wrong on the way (a visitor buys)', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
   await t.ctx.close()
+
+  // ================= The name on a member's card stands clear of the card's window (Dom, 1 Dec)
+  // "please fix the spacing on this card!": in My VIP the name sat on the dashed line under it (4 off it, where the
+  // window itself is 14 in from the card's edge), the two lines of a name stood on one another, and a long single
+  // name ran out through the line at its right. The rule now, wherever the card is drawn and whichever card it
+  // is: the name's ink is as far from the window's line as the window is from the card's edge, 14, at its left
+  // and under it, and no nearer than that at its right; the lines of a name stand apart; and a long name is set
+  // smaller, whole. It is ink that is measured (ink.cjs), in the card's own pixels: a letter starts anything up
+  // to 3 in from where its box does (a W nothing, a P the most), and a round one hangs a little under the line it
+  // stands on, so 14 is held to within 2 at the left and 1.5 under.
+  // (Each card, with a name on two lines, a long one on one, and a long double-barrelled one, is put straight into
+  // the demo's own storage, where the store's demo keeps who is signed in: nobody can log in to a silver or a
+  // black card in the demo, and the desk's demo makes an LP's gold.)
+  const signedIn = (stock, name) => ({ pick: { standard: 'standard', gold: 'lp', black: 'black', silver: 'founder' }[stock], session: { member: { name, first: name.split(/\s+/)[0] ?? '', roles: stock === 'standard' ? [] : stock === 'gold' ? ['LP'] : ['Founder'], tier: stock, points: 8100, number: stock === 'standard' ? '' : '014', since: 2026 }, seen: 8100, emails: true, email: 'card@example.test' } })
+  const cards = await browser.newContext({ viewport: { width: 1440, height: 900 } })
+  const cp = await cards.newPage()
+  for (const stock of ['standard', 'silver', 'gold', 'black']) {
+    const seen = {}
+    for (const name of ['Sam Okafor', 'Bartholomew', 'Wilhelmina Montgomery-Whitworth', ...(stock === 'standard' ? [''] : [])]) {
+      await cp.addInitScript((kept) => window.localStorage.setItem('shrugdemo.v1', JSON.stringify(kept)), signedIn(stock, name))
+      // My VIP's own page, where the card is small
+      await cp.goto(new URL('vip/store/?k=yours', BASE).href, { waitUntil: 'load' })
+      await cp.locator(`.mc.m-${stock}`).waitFor({ timeout: 20000 })
+      await cp.evaluate(() => document.fonts.ready)
+      await cp.waitForTimeout(400)
+      const small = await cp.evaluate(INK.room, ['.mc .mc-win', '.mc .mc-win b'])
+      // …and the card's own page, where it is large (the window's line is 1.5, drawn inside its edge, on a metal card)
+      await cp.goto(new URL('vip/', BASE).href, { waitUntil: 'load' })
+      await cp.locator('#stage[data-view="card"] .card').first().waitFor({ timeout: 20000 })
+      await cp.evaluate(() => document.fonts.ready)
+      await cp.waitForTimeout(1200)
+      const large = await cp.evaluate(INK.room, ['.card .card-art', '#cardName', 1.5])
+      seen[name || '(no name yet)'] = { small, large }
+    }
+    const two = seen['Sam Okafor']
+    const long = seen['Bartholomew']
+    const longer = seen['Wilhelmina Montgomery-Whitworth']
+    check(`the ${stock} card, in My VIP: a name on two lines stands 14 clear of its window’s line at its left and under it, at its full size, with its two lines apart`, clear(two.small, 2) && two.small.size === 60, roomOf(two.small))
+    check(`the ${stock} card, in My VIP: a long single name is set smaller, whole and on one line, inside the line at its right and as clear at its left and under it`, clear(long.small, 1) && long.small.size < 60 && long.small.size >= 30, roomOf(long.small))
+    check(`the ${stock} card, in My VIP: a long double-barrelled name is broken at its space and its hyphen, never inside a word, and stands as clear`, clear(longer.small, 3) && longer.small.lines.join(' ') === 'WILHELMINA MONTGOMERY- WHITWORTH', roomOf(longer.small))
+    check(`the ${stock} card, on the card’s own page: the same names stand as clear of its window’s line there`, clear(two.large, 2) && clear(long.large, 1) && clear(longer.large), [two.large, long.large, longer.large].map(roomOf).join(' | '))
+    if (stock === 'standard') check('a card with no name yet has the card’s own two lines there, "Your name" over "here", as clear of the window’s line as a name is', clear(seen['(no name yet)'].small, 2) && seen['(no name yet)'].small.lines.join(' / ') === 'YOUR NAME / HERE' && clear(seen['(no name yet)'].large, 2), `${roomOf(seen['(no name yet)'].small)} | ${roomOf(seen['(no name yet)'].large)}`)
+  }
+  await cards.close()
 
   await browser.close()
   console.log(failed ? `${failed} FAILED` : 'all ok')

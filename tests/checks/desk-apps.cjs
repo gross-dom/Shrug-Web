@@ -568,6 +568,16 @@ const check = (name, ok, detail = '') => {
     await p.keyboard.press('Enter'); await p.waitForTimeout(900)
     await p.keyboard.type('246810'); await p.waitForTimeout(1800)
   }
+  /** Someone on Shrug's list logs in, in the sheet (in the demo an address that begins "lp" is on it, an LP): the
+   * six digits their inbox was sent, a number, its six digits, and the name Shrug has for them, as it is written in. */
+  const logInListed = async (p, email = 'lp@example.test', phone = '4155550191') => {
+    await p.locator('.account input[type=email]').fill(email)
+    await p.keyboard.press('Enter'); await p.waitForTimeout(900)
+    await p.keyboard.type('246810'); await p.waitForTimeout(1500)
+    await p.keyboard.type(phone); await p.keyboard.press('Enter'); await p.waitForTimeout(900)
+    await p.keyboard.type('246810'); await p.waitForTimeout(1500)
+    await p.locator('.account__go').click(); await p.waitForTimeout(1800)
+  }
   const logOut = async (p) => {
     await p.locator('.menubar__login').click()
     await p.locator('.account__row', { hasText: 'Log Out' }).click()
@@ -620,7 +630,9 @@ const check = (name, ok, detail = '') => {
   const shot = await p.evaluate(() => { const img = document.querySelector('.pb-photo'); return { jpeg: img.src.startsWith('data:image/jpeg'), w: img.naturalWidth } })
   check('then the photo, to look at: Retake, Post to the Wall, and Share (not Save)', b.stage === 'review' && b.ctl === 'Retake | Post to the Wall | Share this photo' && shot.jpeg && shot.w > 300, JSON.stringify({ b, shot }))
   const postingSays = await p.evaluate(() => document.querySelector('.wf[data-app="photobooth"] .pb-line')?.textContent ?? null)
-  check('and what posting does is said under it, in Dom’s words', postingSays === 'Posting shares this photo and your name with everyone.', String(postingSays))
+  // (Dom's words for it are "Posting shares this photo and your name with everyone." Since 1 Dec that is so at once
+  // only for someone on Shrug's list, further on; for anyone else it is so once the photo has been approved)
+  check('and what posting does is said under it, in Dom’s words, and when: once Shrug has approved it, for someone who is not on Shrug’s list', postingSays === 'Posting shares this photo and your name with everyone, once Shrug has approved it.', String(postingSays))
   // Share hands the photo on: to the system's own share sheet where there is one (stood in for here, since a
   // browser with no screen has none to show), and otherwise to the clipboard, or failing both to a file
   await p.evaluate(() => { window.__shared = null; navigator.canShare = () => true; navigator.share = async (data) => { window.__shared = { name: data.files?.[0]?.name, type: data.files?.[0]?.type, size: data.files?.[0]?.size } } })
@@ -636,14 +648,26 @@ const check = (name, ok, detail = '') => {
   await p.locator('.pb-btn--post').click()
   await p.waitForTimeout(1200)
   b = await pb(p)
-  const first = await p.evaluate(() => { const th = document.querySelector('.pb-th'); return { name: th?.querySelector('small')?.textContent.trim(), fresh: th?.classList.contains('new'), marked: th?.classList.contains('waiting'), tag: th?.querySelector('.pb-th__wait')?.textContent.trim() ?? null, says: th?.querySelector('button')?.getAttribute('aria-label') } })
-  check('Post to the Wall puts it on the wall at once, with no queue: it is in the strip under its taker’s name, and the booth says so', b.wall === 1 && /Riley Chen$/.test(first.name ?? '') && first.fresh && !first.marked && first.tag === null && b.toast === 'Posted. It’s on the wall.' && /^A photo by Riley Chen, \w+ \d{1,2}, \d{4}$/.test(first.says ?? ''), JSON.stringify({ b, first }))
+  /** The photo at the strip's end, the newest: whether it is marked as waiting, how (`shown`: the words are there to be
+   * read, all of them, across the foot of the picture and inside it), and what the demo has kept of it. */
+  const newest = (p) =>
+    p.evaluate(() => {
+      const th = [...document.querySelectorAll('.pb-th')].at(-1)
+      const mark = th?.querySelector('.pb-th__wait')
+      const kept = JSON.parse(localStorage.getItem('shrug:wall-demo.v1') ?? '[]')[0] ?? {}
+      return { name: th?.querySelector('small')?.textContent.trim(), fresh: th?.classList.contains('new'), marked: th?.classList.contains('waiting'), tag: mark?.textContent.trim() ?? null, shown: mark ? (() => { const m = mark.getBoundingClientRect(); const pic = th.querySelector('img').getBoundingClientRect(); return +getComputedStyle(mark).opacity === 1 && mark.scrollWidth <= mark.clientWidth && m.height >= 11 && m.left >= pic.left - 0.5 && m.right <= pic.right + 0.5 && m.top >= pic.top && Math.abs(m.bottom - pic.bottom) <= 0.5 })() : null, faint: th ? +getComputedStyle(th.querySelector('img')).opacity : null, says: th?.querySelector('button')?.getAttribute('aria-label'), state: kept.state ?? null, by: kept.by ?? null }
+    })
+  const first = await newest(p)
+  // (Dom, 1 Dec: "Photos taken using the Photo Booth will show up for them next to the existing photos but won't show
+  // for everyone until we've checked the image and approved it." A photo went straight to the wall until then.
+  // Riley is a member and no more: not on Shrug's list)
+  check('Post to the Wall, from someone who is not on Shrug’s list: the photo is in the strip for them, a little faint and marked "Awaiting approval" along its foot, kept as waiting, and the booth says only they can see it until Shrug approves it', b.wall === 1 && first.marked && first.tag === 'Awaiting approval' && first.shown === true && first.faint < 1 && first.fresh && first.state === 'waiting' && first.by === 'riley@example.test' && b.toast === 'Posted. Only you can see it until Shrug approves it.' && /^Your photo, \w+ \d{1,2}, \d{4}, awaiting approval: only you can see it$/.test(first.says ?? ''), JSON.stringify({ b, first }))
   await p.locator('.pb-th button').first().click()
   await p.waitForTimeout(500)
   b = await pb(p)
   const meta = await p.evaluate(() => document.querySelector('.pb-meta')?.innerText.replace(/\s*\n\s*/g, ' / '))
   const bar = await p.evaluate(() => { const ctl = document.querySelector('.pb-ctl').getBoundingClientRect(); const cam = document.querySelector('.pb-shutter.back').getBoundingClientRect(); const share = document.querySelector('.pb-ctl .pb-share').getBoundingClientRect(); return { camMid: Math.round(Math.abs(cam.left + cam.width / 2 - (ctl.left + ctl.width / 2))), shareRight: Math.round(ctl.right - share.right), x: document.querySelector('.pb-th.on .pb-th__x')?.getAttribute('aria-label') } })
-  check('a photo opens large, with who took it and when; the camera’s button is in the middle of the bar, Share at its right (no Save), and its own taker has an x on it in the strip (and no Flag: that is for someone else’s)', b.stage === 'large' && /Riley Chen \/ \w+ \d{1,2}, \d{4}$/.test(meta ?? '') && b.ctl === 'Back to the camera | Share this photo' && bar.camMid <= 1 && bar.shareRight <= 24 && bar.x === 'Remove this photo from the wall', JSON.stringify({ b, meta, bar }))
+  check('a photo opens large, with who took it and when, and, of one that is waiting, that it is awaiting approval; the camera’s button is in the middle of the bar, Share at its right (no Save), and its own taker has an x on it in the strip (and no Flag: that is for someone else’s)', b.stage === 'large' && /Riley Chen \/ \w+ \d{1,2}, \d{4} · Awaiting approval$/.test(meta ?? '') && b.ctl === 'Back to the camera | Share this photo' && bar.camMid <= 1 && bar.shareRight <= 24 && bar.x === 'Remove this photo', JSON.stringify({ b, meta, bar }))
   await p.locator('.pb-shutter.back').click()
   await p.waitForTimeout(500)
   check('the camera’s button goes back to the camera', (await pb(p)).stage === 'live', (await pb(p)).stage)
@@ -652,7 +676,7 @@ const check = (name, ok, detail = '') => {
   await p.locator('.pb-th__x').click()
   await p.waitForTimeout(600)
   b = await pb(p)
-  check('the x takes it off the wall', b.wall === 0 && b.toast === 'Removed from the wall.', JSON.stringify(b))
+  check('the x takes it away, waiting or not: it is its taker’s to remove', b.wall === 0 && b.toast === 'Removed.' && (await p.evaluate(() => JSON.parse(localStorage.getItem('shrug:wall-demo.v1') ?? '[]').length)) === 0, JSON.stringify(b))
   // (four to a sheet is not taken any more: its button is the Zoom wall's. One photo at a time. Dom, 30 Nov)
   if (b.stage !== 'live') { await p.locator('.pb-shutter.back').click().catch(() => {}); await p.waitForTimeout(600) }
   b = await pb(p)
@@ -663,22 +687,64 @@ const check = (name, ok, detail = '') => {
   const again = await p.evaluate(() => { const img = document.querySelector('.pb-photo'); return { w: img.naturalWidth, h: img.naturalHeight, n: document.querySelectorAll('.pb-photo').length } })
   const fourUp = await p.locator('.pb [aria-label*="four to a sheet" i], .pb [aria-label*="four photos" i]').count()
   check('the shutter takes a photo, one, as it did the first: nothing in the booth offers four to a sheet', again.n === 1 && again.w > 300 && again.h > 300 && Math.abs(again.w - shot.w) <= 2 && fourUp === 0, JSON.stringify({ again, first: shot, fourUp }))
-  // (this one is posted, so that there is something on the wall for a visitor to look at, and for someone else to flag)
+  // (this one is posted, and waits: once it is approved there is something on the wall for a visitor to look at, and
+  // for someone else to flag)
   await p.locator('.pb-btn--post').click(); await p.waitForTimeout(1000)
-  // logging out leaves the camera where it is: it is anyone's. What is a member's is taking a photo
+  // logging out leaves the camera where it is: it is anyone's. What is a member's is taking a photo. And a photo
+  // that is waiting is its taker's alone: a visitor is not shown it
   await logOut(p)
   b = await pb(p)
-  check('logged out, the camera is still there (there is no door to be put back at), and the photo that was posted is still on the wall', b.stage === 'live' && b.cam && !b.door && b.wall === 1, JSON.stringify(b))
+  check('logged out, the camera is still there (there is no door to be put back at); the photo that was posted is waiting, and a visitor is not shown it: the wall says it has no photos yet', b.stage === 'live' && b.cam && !b.door && b.wall === 0 && b.strip === 'No photos yet. Take one and be first on the wall.', JSON.stringify(b))
+  // …nor is anyone else who is logged in (from the shutter, which asks a visitor to)
+  await p.locator('.pb-shutter').click()
+  await p.waitForTimeout(400)
+  await logIn(p, 'sam@example.test', '4155550177', 'Sam Okafor')
+  b = await pb(p)
+  check('someone else, logged in, is not shown it either: until Shrug approves it, it is nobody’s to see but its taker’s', b.wall === 0 && b.strip === 'No photos yet. Take one and be first on the wall.', JSON.stringify(b))
+  await logOut(p)
+  // its taker, back again, still has it, marked; and loses sight of it by logging out, wherever they were looking
+  await p.locator('.pb-shutter').click()
+  await p.waitForTimeout(400)
+  await logInAgain(p, 'riley@example.test')
+  const waits = await newest(p)
+  b = await pb(p)
+  check('its taker, logged in again, still has it in the strip, marked as it was', b.wall === 1 && waits.marked && waits.tag === 'Awaiting approval' && waits.shown === true && waits.state === 'waiting', JSON.stringify({ wall: b.wall, waits }))
+  await p.locator('.pb-th button').first().click(); await p.waitForTimeout(400)
+  await logOut(p)
+  b = await pb(p)
+  check('logged out with that photo open, they are back at the camera and the wall is empty: nobody is left looking at a photo that is not theirs to see', b.stage === 'live' && b.cam && b.wall === 0 && (await p.locator('.pb-photo').count()) === 0, JSON.stringify(b))
+  // Approving is Shrug's to do, on the real server, which is not built. The demo's stand-in for it is an address
+  // that says ?approve: whatever is waiting in this browser is approved as the wall is read (src/os/wall.ts).
+  // Nothing in the page leads to it
+  /** The page loaded again at an address, with Photo Booth open on it (and, if asked, its camera allowed again). */
+  const loadAgain = async (query, camera = false) => {
+    await p.goto(`${BASE}?${query}`, { waitUntil: 'load' })
+    await p.waitForTimeout(1600)
+    if (!(await p.locator('.wf[data-app="photobooth"][data-open]').count())) await openFromDesk(p, 'photobooth')
+    if (!camera) return
+    await p.locator('.pb-msg .pb-btn').click()
+    await p.waitForSelector('.pb[data-stage="live"] video.pb-cam', { timeout: 15000 })
+    await p.waitForTimeout(600)
+  }
+  const leads = await p.evaluate(() => [...document.querySelectorAll('a, button')].filter((el) => /approv/i.test(`${el.textContent} ${el.getAttribute('aria-label') ?? ''} ${el.getAttribute('href') ?? ''}`)).length)
+  await loadAgain('still&empty&approve')
+  const passed = await newest(p)
+  b = await pb(p)
+  check('approved (in the demo, by an address that says ?approve, which stands in for Shrug and which nothing in the page leads to), it is on the wall for everyone: a visitor is shown it under its taker’s name, with nothing marked on it', leads === 0 && b.wall === 1 && passed.marked === false && passed.tag === null && passed.faint === 1 && passed.state === 'public' && /Riley Chen$/.test(passed.name ?? '') && /^A photo by Riley Chen, \w+ \d{1,2}, \d{4}$/.test(passed.says ?? ''), JSON.stringify({ leads, wall: b.wall, passed }))
+  await loadAgain('still&empty', true)
+  b = await pb(p)
+  check('…and it stays approved: at the plain address again it is still on the wall, for a visitor', b.stage === 'live' && b.wall === 1 && (await newest(p)).state === 'public', JSON.stringify(b))
   await p.locator('.pb-th button').first().click(); await p.waitForTimeout(400)
   const looking = await pb(p)
   await p.locator('.pb-shutter.back').click(); await p.waitForTimeout(400)
   b = await pb(p)
   check('a visitor can look at the wall, and the camera’s button there leads back to the camera', looking.stage === 'large' && b.stage === 'live' && b.cam && !b.door, JSON.stringify({ looking: looking.stage, then: b.stage }))
-  // someone else, logged in (from the shutter, which asks a visitor to), cannot remove it: they can flag it for
-  // Shrug to look at, and are not shown it again. It stays on the wall: its taker, and anyone else, still has it
+  // someone else, logged in (from the shutter, which asks a visitor to), is shown it now that it is public, and
+  // cannot remove it: they can flag it for Shrug to look at, and are not shown it again. It stays on the wall: its
+  // taker, and anyone else, still has it
   await p.locator('.pb-shutter').click()
   await p.waitForTimeout(400)
-  await logIn(p, 'sam@example.test', '4155550177', 'Sam Okafor')
+  await logInAgain(p, 'sam@example.test')
   await p.locator('.pb-th button').first().click(); await p.waitForTimeout(400)
   const theirs = await pb(p)
   const noX = await p.locator('.pb-th__x').count()
@@ -695,7 +761,9 @@ const check = (name, ok, detail = '') => {
 
   // The Zoom wall (Dom, 30 Nov): screenshots of calls, where the camera's picture is. Shrug's own have not been
   // supplied, so each is a place kept for one, a black square ("Just use placeholder black squares for the Zoom
-  // images for now"); the plus at the bar's right adds one of a person's own, which this browser keeps
+  // images for now"); the plus at the bar's right adds one of a person's own, which this browser keeps. One that is
+  // added goes as a photo does (Dom, 1 Dec: "their photos/uploads"): from someone who is not on Shrug's list it
+  // waits for approval, where they alone see it, marked
   const zw = (p) =>
     p.evaluate(async () => {
       const z = document.querySelector('.wf[data-app="photobooth"] .pb-zoom')
@@ -717,7 +785,7 @@ const check = (name, ok, detail = '') => {
         camMid: Math.round(Math.abs(mid('.pb-shutter.back') - (ctl.left + ctl.width / 2))),
         plusRight: Math.round(ctl.right - (document.querySelector('.pb-ctl button[aria-label^="Add a Zoom"]')?.getBoundingClientRect().right ?? NaN)),
         asks: document.querySelector('.pb-ctl input[type="file"]')?.accept ?? null,
-        own: own ? { first: cells[0].dataset.zoom === 'added', alt: own.alt, jpeg: own.src.startsWith('data:image/jpeg'), w: own.naturalWidth, h: own.naturalHeight, bytes: own.src.length, x: cells[0].querySelector('.pb-th__x')?.getAttribute('aria-label') ?? null } : null,
+        own: own ? { first: cells[0].dataset.zoom === 'added', alt: own.alt, jpeg: own.src.startsWith('data:image/jpeg'), w: own.naturalWidth, h: own.naturalHeight, bytes: own.src.length, x: cells[0].querySelector('.pb-th__x')?.getAttribute('aria-label') ?? null, mark: cells[0].querySelector('.pb-wait')?.textContent.trim() ?? null, faint: +getComputedStyle(own).opacity < 1, state: (JSON.parse(localStorage.getItem('shrug:zoom-demo.v1') ?? '[]')[0] ?? {}).state ?? null } : null,
         stored: (JSON.parse(localStorage.getItem('shrug:zoom-demo.v1') ?? '[]') ?? []).length,
         toast: document.querySelector('.pb-toast')?.textContent ?? null,
       }
@@ -736,7 +804,7 @@ const check = (name, ok, detail = '') => {
   await p.waitForSelector('.pb-zoom li[data-zoom="added"]', { timeout: 8000 }).catch(() => {})
   await p.waitForTimeout(300)
   z = await zw(p)
-  check('the plus asks for one picture from their computer, and the one chosen is on the wall at once: the first square, before the twelve kept for Shrug’s, a square as they are, said to be whose it is, and the booth says it was added', !!chooser && !chooser.isMultiple() && !!z?.own && z.kinds === `added ${BLANKS}` && z.own.first && z.own.alt === 'A Zoom screenshot added by Riley Chen' && z.square && z.across === 4 && z.toast === 'Added to the Zoom wall.', JSON.stringify(z))
+  check('the plus asks for one picture from their computer, and the one chosen is on the wall for them at once: the first square, before the twelve kept for Shrug’s, a square as they are; from someone who is not on Shrug’s list it waits, a little faint and marked "Awaiting approval", and the booth says only they can see it until Shrug approves it', !!chooser && !chooser.isMultiple() && !!z?.own && z.kinds === `added ${BLANKS}` && z.own.first && z.own.alt === 'A Zoom screenshot you added, awaiting approval' && z.own.mark === 'Awaiting approval' && z.own.faint && z.own.state === 'waiting' && z.square && z.across === 4 && z.toast === 'Added. Only you can see it until Shrug approves it.', JSON.stringify(z))
   check('it is kept as a JPEG no larger than a wall needs (1600 by 900 is made 1280 by 720), and whoever added it has an x on it', !!z?.own && z.own.jpeg && z.own.w === 1280 && z.own.h === 720 && z.own.x === 'Remove this screenshot' && z.stored === 1, JSON.stringify(z?.own))
   await p.locator('.pb-ctl input[type="file"]').setInputFiles({ name: 'Notes.txt', mimeType: 'text/plain', buffer: Buffer.from('Not a picture.') })
   await p.waitForTimeout(400)
@@ -751,7 +819,7 @@ const check = (name, ok, detail = '') => {
   await p.waitForTimeout(600)
   b = await pb(p)
   z = await zw(p)
-  check('it is kept in this browser: with the page loaded again, it is still the first square of the Zoom wall, the same picture, with its x', b.stage === 'zoom' && !!z?.own && z.kinds === `added ${BLANKS}` && z.own.first && z.own.jpeg && z.own.w === 1280 && z.own.h === 720 && z.own.bytes === added && z.own.x === 'Remove this screenshot', JSON.stringify(z))
+  check('it is kept in this browser: with the page loaded again, it is still the first square of the Zoom wall, the same picture, with its x, and still waiting', b.stage === 'zoom' && !!z?.own && z.kinds === `added ${BLANKS}` && z.own.first && z.own.jpeg && z.own.w === 1280 && z.own.h === 720 && z.own.bytes === added && z.own.x === 'Remove this screenshot' && z.own.mark === 'Awaiting approval' && z.own.state === 'waiting', JSON.stringify(z))
   await p.locator('.pb-seg button[aria-label="One photo"]').click()
   await p.waitForTimeout(400)
   b = await pb(p)
@@ -762,14 +830,21 @@ const check = (name, ok, detail = '') => {
   await logOut(p)
   b = await pb(p)
   check('logged out with the Zoom wall showing, it is put away: they are back at the camera', b.stage === 'ask' && b.zoom === 0 && !b.door, JSON.stringify(b))
-  // someone else sees what was added, and cannot take it off
+  // someone else is not shown what is waiting: their Zoom wall is the twelve places kept for Shrug's
   await zoomWall(p).click()
   await p.waitForTimeout(400)
   await logInAgain(p, 'sam@example.test')
   await zoomWall(p).click()
   await p.waitForTimeout(600)
   z = await zw(p)
-  check('someone else, logged in, is shown it on the Zoom wall, said to be Riley’s, and is not offered its x: only whoever added it removes it', !!z?.own && z.kinds === `added ${BLANKS}` && z.own.alt === 'A Zoom screenshot added by Riley Chen' && z.own.x === null, JSON.stringify(z?.own ?? z))
+  check('someone else, logged in, is not shown a screenshot that is waiting: their Zoom wall is the twelve places kept for Shrug’s, though it is still kept', !!z && z.kinds === BLANKS && z.own === null && z.stored === 1, JSON.stringify({ kinds: z?.kinds, stored: z?.stored }))
+  // approved (the demo's stand-in again: an address that says ?approve), they are shown it, and cannot take it off
+  await loadAgain('still&empty&approve')
+  await zoomWall(p).click()
+  await p.waitForTimeout(600)
+  z = await zw(p)
+  check('approved, it is on the Zoom wall for someone else: said to be Riley’s, with nothing marked on it, and they are not offered its x: only whoever added it removes it', !!z?.own && z.kinds === `added ${BLANKS}` && z.own.alt === 'A Zoom screenshot added by Riley Chen' && z.own.mark === null && !z.own.faint && z.own.state === 'public' && z.own.x === null, JSON.stringify(z?.own ?? z))
+  await loadAgain('still&empty')
   await logOut(p)
   await zoomWall(p).click()
   await p.waitForTimeout(400)
@@ -783,6 +858,41 @@ const check = (name, ok, detail = '') => {
   await p.locator('.pb-shutter.back').click()
   await p.waitForTimeout(400)
   check('and the camera’s button, in the middle of its bar, goes back to the camera', (await pb(p)).stage === 'ask' && (await pb(p)).zoom === 0, (await pb(p)).stage)
+  // ---- Someone on Shrug's list (Dom, 1 Dec: "If an account is whitelisted, their photos/uploads should
+  // automatically upload publicly for people to see"): what they post is public at once, with no waiting
+  await logOut(p)
+  await p.locator('.pb-msg .pb-btn').click()
+  await p.waitForSelector('.pb[data-stage="live"] video.pb-cam', { timeout: 15000 })
+  await p.waitForTimeout(600)
+  await p.locator('.pb-shutter').click()
+  await p.waitForTimeout(400)
+  await logInListed(p)
+  await p.locator('.pb-shutter').click()
+  await p.waitForSelector('.pb[data-stage="review"] img.pb-photo', { timeout: 30000 })
+  await p.waitForTimeout(400)
+  const listedSays = await p.evaluate(() => document.querySelector('.wf[data-app="photobooth"] .pb-line')?.textContent ?? null)
+  await p.locator('.pb-btn--post').click()
+  await p.waitForTimeout(1200)
+  b = await pb(p)
+  const listed = await newest(p)
+  check('someone on Shrug’s list is told, in Dom’s words, that posting shares the photo and their name with everyone, and it does at once: it is on the wall beside the other with nothing marked on it, kept as public, and the booth says it is on the wall', listedSays === 'Posting shares this photo and your name with everyone.' && b.wall === 2 && listed.marked === false && listed.tag === null && listed.faint === 1 && listed.state === 'public' && listed.by === 'lp@example.test' && /Jordan Avery$/.test(listed.name ?? '') && /^A photo by Jordan Avery, /.test(listed.says ?? '') && b.toast === 'Posted. It’s on the wall.', JSON.stringify({ listedSays, wall: b.wall, listed, toast: b.toast }))
+  await zoomWall(p).click()
+  await p.waitForTimeout(600)
+  await p.locator('.pb-ctl input[type="file"]').setInputFiles({ name: 'Zoom call.png', mimeType: 'image/png', buffer: screenshot })
+  await p.waitForSelector('.pb-zoom li[data-zoom="added"]', { timeout: 8000 }).catch(() => {})
+  await p.waitForTimeout(300)
+  z = await zw(p)
+  check('a screenshot they add is on the Zoom wall at once too: the first square, said to be theirs by name, with nothing marked on it, kept as public, and the booth says it was added', !!z?.own && z.kinds === `added ${BLANKS}` && z.own.alt === 'A Zoom screenshot added by Jordan Avery' && z.own.mark === null && !z.own.faint && z.own.state === 'public' && z.own.x === 'Remove this screenshot' && z.toast === 'Added to the Zoom wall.', JSON.stringify(z?.own ?? z))
+  await logOut(p)
+  b = await pb(p)
+  check('with them logged out, a visitor is shown their photo on the wall straight away, beside the one that was approved', b.stage === 'live' && b.cam && b.wall === 2, JSON.stringify(b))
+  await zoomWall(p).click()
+  await p.waitForTimeout(400)
+  await logInAgain(p, 'sam@example.test')
+  await zoomWall(p).click()
+  await p.waitForTimeout(600)
+  z = await zw(p)
+  check('…and someone else, logged in, is shown their screenshot on the Zoom wall straight away, with no x on it', !!z?.own && z.kinds === `added ${BLANKS}` && z.own.alt === 'A Zoom screenshot added by Jordan Avery' && z.own.mark === null && z.own.x === null, JSON.stringify(z?.own ?? z))
   check('nothing went wrong on the way (Photo Booth)', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
   await t.ctx.close()
   await booth.close()

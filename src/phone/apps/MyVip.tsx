@@ -3,6 +3,7 @@ import { ChevronRight, Lock } from 'lucide-react'
 import { awardFor, fmtPoints, onFile, stockOf, totalPoints, type Order } from '../../../store/shared/rules'
 import type { Shop } from '../../../store/src/backend'
 import { PointsMark, Wordmark } from '../../../store/src/brand'
+import { CardName } from '../../../store/src/cardname'
 import { editionOf, paidOf, shipsOf } from '../../../store/src/words'
 import { account, askLogIn } from '../../os/account'
 import { launchApp } from '../../os/launch'
@@ -46,9 +47,6 @@ const nameOf = (order: Order) => `${order.productName}${order.option ? `, ${opti
  * place kept with nothing taken, are not: they are listed apart, so that neither is read as something bought. */
 const purchased = (order: Order) => order.status !== 'Requested' && order.status !== 'Ready' && !(order.status === 'Pre-order' && !order.points && !order.paid)
 const WORDS: Record<string, string> = { Founder: 'Founder', LP: 'Limited partner', Investor: 'Investor' }
-/** What is on a card where a name would be, until its member has given one. */
-const NO_NAME = ['Your name', 'here']
-
 /** The three stores, as My VIP leads to them, each in Dom's line for it (27 Nov). */
 const DOORS = [
   { app: 'store', name: 'Own', says: 'Tech Culture art for your walls' },
@@ -196,16 +194,9 @@ export function VipBody({ doors }: { doors?: boolean }) {
             </small>
           </div>
           <div className="mc-win">
-            {/* A long name is set smaller, so that its longest word still fits the window */}
-            {me.name ? (
-              <b style={{ fontSize: Math.min(60, Math.round(430 / Math.max(...me.name.split(/\s+/).map((word) => word.length), 1))) }}>{me.name}</b>
-            ) : (
-              <b style={{ fontSize: Math.round(430 / NO_NAME[0]!.length), whiteSpace: 'nowrap' }}>
-                {NO_NAME[0]}
-                <br />
-                {NO_NAME[1]}
-              </b>
-            )}
+            {/* Their name, as large as the window holds with room round it, or the card's own words until they
+                have given one: the store's own, so that the two cards are set alike (store/src/cardname.tsx) */}
+            <CardName name={me.name} />
           </div>
           <div className="mc-band">
             <b>{me.roles[0] ?? 'Member'}</b>

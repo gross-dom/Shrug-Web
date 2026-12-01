@@ -12,9 +12,12 @@ import { activeApp, wm } from './wm'
 
 // Notifications. A reply that lands while the conversation is not the window
 // in front (another window is, or none is, or another conversation is showing
-// in it) drops in at the top of the screen, beside the desk's icons, the way a
-// Mac says that a message has come in for an app that is not the one in use:
-// who it is from, the group's name, and how the reply begins. (The Dock's
+// in it) drops in at the screen's top right corner, under the menu bar and over
+// the desk's icons (Dom, 1 Dec: "Notifications should be in the top right of the
+// screen"; it kept to the left of the icons until then), the way a Mac says that
+// a message has come in for an app that is not the one in use: who it is from,
+// the group's name, and how the reply begins. Under the desk's own note, if that
+// is up (styles/os.css, .notices). (The Dock's
 // count keeps its own, stricter rule: a reply is new only where the
 // conversation could not be seen at all.) Pressed, it opens the conversation
 // at that reply; left alone, it goes after a few seconds, and it waits while
@@ -22,10 +25,11 @@ import { activeApp, wm } from './wm'
 // their way the corner would never be clear, and the Dock's count says how
 // many there have been.
 //
-// It lands over whatever is at the top of the window in front, so it never
-// lands under the pointer: a press meant for what was there would be taken by
-// the news. While the pointer is where one would come down, none does; the
-// first reply after the pointer has left brings one.
+// It lands over whatever is in that corner (an icon of the desk's, the top of a
+// window), so it never lands under the pointer: a press meant for what was
+// there would be taken by the news. While the pointer is where one would come
+// down, none does; the first reply after the pointer has left brings one. And
+// once it has gone, what was under it is pressed as it was before.
 //
 // It is a picture of news the Dock's count already carries, and the
 // conversation tells a screen reader of its replies itself, so the banner is

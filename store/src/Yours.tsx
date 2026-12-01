@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { awardFor, AWARDS, fmtPoints, onFile, POINTS_PER_DOLLAR, STARTING_POINTS, stockOf, totalPoints, type Order } from '../shared/rules'
 import { CARD, type Backend, type Shop } from './backend'
 import { Points, Wordmark } from './brand'
+import { CardName } from './cardname'
 import { DESK, type Room } from './desk'
 import { DocIcon } from './icons'
 import { Lines, Paid, Picture } from './Product'
@@ -92,9 +93,6 @@ function Address({ shop, backend, onChange, style }: { shop: Shop; backend: Back
     </div>
   )
 }
-
-/** What is on a card where a name would be, until its member has given one: two lines, as the card page sets them. */
-const NO_NAME = ['Your name', 'here']
 
 /** The three stores, as My VIP leads to them (the desk's window has the same three: src/apps/MyVip.tsx). */
 const DOORS: { room: Room; name: string; says: string }[] = [
@@ -319,17 +317,9 @@ export function YoursView({ shop, phone, backend, onChange, onSignOut }: { shop:
           </small>
         </div>
         <div className="mc-win">
-          {/* A long name is set smaller, so that its longest word still fits the window */}
-          {/* A member who has not given a name yet (a standard one, newly made) has the card's own words there */}
-          {me.name ? (
-            <b style={{ fontSize: Math.min(60, Math.round(430 / Math.max(...me.name.split(/\s+/).map((word) => word.length), 1))) }}>{me.name}</b>
-          ) : (
-            <b style={{ fontSize: Math.round(430 / NO_NAME[0]!.length), whiteSpace: 'nowrap' }}>
-              {NO_NAME[0]}
-              <br />
-              {NO_NAME[1]}
-            </b>
-          )}
+          {/* Their name, as large as the window holds with room round it; a member who has not given one yet (a
+              standard one, newly made) has the card's own words there (cardname.tsx) */}
+          <CardName name={me.name} />
         </div>
         <div className="mc-band">
           <b>{me.roles[0] ?? 'Member'}</b>

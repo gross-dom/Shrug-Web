@@ -613,11 +613,14 @@ const parts = {
 
   // ---- News of a reply ----
   async news() {
-    // Where one lands: under the menu bar, beside the desk's icons and never on them, whatever the desk's size
+    // Where one lands: the screen's top right corner, as a Mac's do, 16 in from the edge and just under the menu
+    // bar, over the desk's icons, whatever the desk's size and however many lines of icons it has. (Dom, 1 Dec:
+    // "Notifications should be in the top right of the screen". It kept to the left of the icons until then, so
+    // that the wider they stood the further in it came down)
     for (const [w, h] of [[1440, 900], [1280, 720], [1100, 700], [1920, 1080], [900, 650]]) {
       const t = await fresh({ w, h, dpr: 1 }, 'still')
-      const at = await t.page.evaluate(() => { const r = document.querySelector('.notify').getBoundingClientRect(); const icons = Math.min(...[...document.querySelectorAll('.desk__item')].map((icon) => icon.getBoundingClientRect().left)); return { left: Math.round(r.left), wide: Math.round(r.width), clear: Math.round(icons - r.right), top: Math.round(r.top), bar: Math.round(document.querySelector('.menubar').getBoundingClientRect().bottom) } })
-      check(`news: at ${w}x${h} it lands under the menu bar, clear of the desk's icons`, at.clear >= 8 && at.left >= 8 && at.wide >= 280 && at.wide <= 352 && at.top >= at.bar + 4, JSON.stringify(at))
+      const at = await t.page.evaluate(() => { const r = document.querySelector('.notify').getBoundingClientRect(); const icons = [...document.querySelectorAll('.desk__item')].map((icon) => icon.getBoundingClientRect()); return { left: Math.round(r.left), wide: Math.round(r.width), right: Math.round(innerWidth - r.right), top: Math.round(r.top), bar: Math.round(document.querySelector('.menubar').getBoundingClientRect().bottom), over: icons.filter((icon) => icon.left < r.right && icon.right > r.left && icon.top < r.top + 80 && icon.bottom > r.top).length } })
+      check(`news: at ${w}x${h} it lands in the screen's top right corner: 16 from the right edge and 10 under the menu bar, 352 wide, over the desk's icons and not beside them`, at.right === 16 && at.wide === 352 && at.left >= 8 && at.top === at.bar + 10 && at.over >= 1, JSON.stringify(at))
       await t.ctx.close()
     }
 
@@ -647,6 +650,34 @@ const parts = {
     await p.mouse.move(land.x - 320, land.y + 380, { steps: 4 })
     const came = await until(p, () => window.__news.length === 1, null, 6000)
     check('…and the first reply after the pointer has left brings one', came, JSON.stringify(await p.evaluate(() => window.__news)))
+    // It is over the desk's icons now, in the corner: the icon at the head of the line is under it while it is up
+    await p.waitForTimeout(520)
+    const corner = await p.evaluate(() => {
+      const card = document.querySelector('.notify__card')?.getBoundingClientRect()
+      const icon = [...document.querySelectorAll('.desk__item')].map((el) => ({ el, r: el.getBoundingClientRect() })).sort((a, b) => a.r.top - b.r.top || b.r.right - a.r.right)[0]
+      const at = { x: icon.r.left + icon.r.width / 2, y: icon.r.top + 30 }
+      return card ? { right: Math.round(innerWidth - card.right), top: Math.round(card.top), bar: Math.round(document.querySelector('.menubar').getBoundingClientRect().bottom), icon: icon.el.dataset.desk, at, mid: { x: card.left + card.width / 2, y: card.top + card.height / 2 }, onIcon: !!document.elementFromPoint(at.x, at.y)?.closest('.notify__card') } : null
+    })
+    check('news: the one that came is in the screen’s top right corner, 16 from its edge and 10 under the menu bar, and the first of the desk’s icons is under it', !!corner && corner.right === 16 && corner.top === corner.bar + 10 && corner.onIcon, JSON.stringify(corner))
+    // The menu bar's Log In sheet comes down in that same corner: while it is down the news is not drawn, behind
+    // it or through it, and the sheet is what a press there reaches
+    await p.locator('.menubar__login').click()
+    await p.waitForTimeout(350)
+    const sheeted = await p.evaluate((mid) => { const card = document.querySelector('.notify__card'); const sheet = document.querySelector('.account')?.getBoundingClientRect(); return { sheet: !!sheet, card: !!card, drawn: card ? getComputedStyle(card).visibility : null, crossed: !!sheet && mid.x > sheet.left && mid.x < sheet.right && mid.y > sheet.top && mid.y < sheet.bottom, reached: !!document.elementFromPoint(mid.x, mid.y)?.closest('.account') } }, corner?.mid ?? { x: 0, y: 0 })
+    check('news: with the menu bar’s Log In sheet down in that corner, the news is not drawn on it or behind it: the sheet is what is there', sheeted.sheet && sheeted.card && sheeted.drawn === 'hidden' && sheeted.crossed && sheeted.reached, JSON.stringify(sheeted))
+    await p.keyboard.press('Escape')
+    await p.waitForTimeout(300)
+    const again = await p.evaluate(() => ({ sheet: !!document.querySelector('.account'), drawn: document.querySelector('.notify__card') ? getComputedStyle(document.querySelector('.notify__card')).visibility : 'gone' }))
+    check('…and with the sheet put away it is there again, if it has not gone meanwhile', !again.sheet && again.drawn !== 'hidden', JSON.stringify(again))
+    // Once it has gone, the icon that was under it is pressed as it was before: the corner keeps nothing over it
+    const gone = await until(p, () => !document.querySelector('.notify__card'), null, 9000)
+    const free = await p.evaluate((at) => document.elementFromPoint(at.x, at.y)?.closest('.desk__item')?.dataset.desk ?? null, corner?.at ?? { x: 0, y: 0 })
+    if (corner) await p.mouse.click(corner.at.x, corner.at.y)
+    await p.waitForTimeout(250)
+    const picked = await p.evaluate(() => [...document.querySelectorAll('.desk__item[data-picked]')].map((el) => el.dataset.desk).join(' '))
+    check('news: once it has gone, the icon that was under it can be used again: a press there picks the icon', gone && !!corner && free === corner.icon && picked === corner.icon, JSON.stringify({ gone, free, picked, icon: corner?.icon }))
+    // (the pointer is taken out of the corner again, where it would keep the next one from landing)
+    await p.mouse.move(land.x - 320, land.y + 380, { steps: 4 })
     // Seldom: the next is half a minute on, however many replies land meanwhile
     const next = await until(p, () => window.__news.length >= 2, null, 40000)
     const told = await p.evaluate(() => window.__news.map((n) => Math.round(n.at)))

@@ -109,30 +109,29 @@
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.9 0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
-/* ---- Notifications: a reply that lands out of sight drops in at the top of
-   the screen, under the menu bar, as a Mac's do (os/Notifications.tsx). Over
-   the windows and the Dock, under an open menu. It keeps to the left of the
-   desk's icons, which are 92 across and 12 in from the edge (.desk, below): a
-   press on the folder is never taken by the news ---- */
+/* ---- Notifications: what the desk has to say comes down in the screen's top right corner, just under the
+   menu bar and 16 in from the edge, as a Mac's do (Dom, 1 Dec: "Notifications should be in the top right of
+   the screen"): word of a reply that landed out of sight (os/Notifications.tsx), and the desk's own note
+   that Updates is unlocked (Surface.tsx). Over the windows, the Dock and the desk's icons, under an open
+   menu. (Until then they kept to the left of the desk's icons, however wide the icons stood.) The corner
+   itself takes no presses, only a card in it does: what was under one is pressed as before once it has gone ---- */
 
-.notify {
+.notices {
   position: absolute;
   top: 38px;
-  /* Beside the desk's icons, however wide they are (--desk-wide: the desktop measures them, Surface.tsx) */
-  right: calc(var(--desk-wide, 92px) + 24px);
+  right: 16px;
   z-index: 750;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
   width: 352px;
-  max-width: calc(100% - var(--desk-wide, 92px) - 36px);
+  max-width: calc(100% - 32px);
   pointer-events: none;
 }
 
-/* The desk's own note (Updates is unlocked) has that corner first: a notification comes down under it and
-   not over it. And while the Log In sheet is down, which is in the same corner, none is shown behind it */
-.os:has(.desk-note) .notify {
-  top: 128px;
-}
-
-.os:has(.account) .notify {
+/* The desk's own note has the corner first, and a notification comes down under it: one under another, as a
+   Mac stacks them. And while the Log In sheet is down, which is in the same corner, none is shown behind it */
+.os:has(.account) .notices {
   visibility: hidden;
 }
 
@@ -156,7 +155,7 @@
 }
 
 /* It drops a little way into its place and lifts out of it again: it comes and
-   goes without crossing the icons beside it or the menu bar over it */
+   goes without crossing the menu bar over it */
 @keyframes notify-in {
   from {
     opacity: 0;
@@ -853,16 +852,13 @@
   opacity: 1;
 }
 
-/* An LP has just logged in: said once, where a notification lands, a line lower so that one arriving is not covered */
+/* An LP has just logged in: said once, where a notification lands and as wide as one (.notices, above); one
+   that arrives while it is up comes down under it */
 .desk-note {
-  position: absolute;
-  top: 40px;
-  right: calc(var(--desk-wide, 92px) + 26px);
-  z-index: 3;
   display: flex;
   align-items: center;
   gap: 10px;
-  width: 300px;
+  width: 100%;
   padding: 11px 13px;
   border-radius: 16px;
   background: rgba(246, 247, 250, 0.9);
