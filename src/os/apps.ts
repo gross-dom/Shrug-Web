@@ -170,7 +170,9 @@ export const APPS: Record<AppId, AppSpec> = {
     min: { w: 960, h: 640 },
     nudge: { x: 12, y: -2 },
     resizable: true,
-    lightsY: 26,
+    // (in the middle of its bar's height, as Own's and My VIP's are in theirs: every store's bar is 60 tall,
+    // and the way back stands the same distance after the lights in each. Dom, 1 Dec. It was 26)
+    lightsY: 30,
     dock: 7,
   },
   // My VIP: what is a member's. Their card, points, orders and address are
@@ -178,7 +180,8 @@ export const APPS: Record<AppId, AppSpec> = {
   myvip: {
     id: 'myvip',
     name: 'My VIP',
-    blurb: 'Your card, points and orders',
+    // (it said "Your card, points and orders" until points were taken out of the product: Dom, 1 Dec)
+    blurb: 'Your card and orders',
     size: fit({ w: 0.78, h: 0.95 }, { w: 960, h: 640 }, { w: 1120, h: 720 }),
     min: { w: 960, h: 640 },
     nudge: { x: -12, y: -6 },
@@ -380,7 +383,8 @@ export const APPS: Record<AppId, AppSpec> = {
     min: { w: 440, h: 420 },
     nudge: { x: -10, y: 0 },
     resizable: true,
-    lightsY: 26,
+    // (as Own's are: its bar is Own's bar. It was 26)
+    lightsY: 30,
     dock: null,
   },
   // Bench (Dom, 30 Nov): a folder at the bottom right of the desk, with what is not out on it any more: QuickTime

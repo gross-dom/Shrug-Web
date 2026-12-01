@@ -1,9 +1,20 @@
 // The server, checked end to end with nothing real behind it: Airtable, Stripe, Resend and Twilio are stood in for
 // here, in memory, and the store's own endpoints are run against them exactly as Vercel would run them.
 //   npm test
+//
+// Points are switched off (shared/rules.ts, `POINTS`: Dom, 1 Dec, "Remove points within the product entirely"),
+// and the machinery for them is kept, behind that one switch, for the day they are wanted again. So the store
+// is built twice here. Everything down to "Points, switched off" is the store with the switch thrown on: the
+// rules' one line is read as `true` while it is built (`withPoints`, below), and nothing else is different.
+// That is what holds the machinery to what it did: points taken off a price, never under its floor; points
+// awarded; a document unlocked with them; the email that says some were given. None of that is how the store
+// runs. What is true of the store as it is, built as it stands, is held at the foot of this file, under
+// "Points, switched off": nothing is taken off a price, nothing is awarded, a new account begins with none, a
+// Library book with a price is for whoever is logged in, and no email says the word.
+// (Signing in, codes, domains, addresses and the rest do not turn on points, and are the same either way.)
 import { build } from 'esbuild'
 import { createHmac } from 'node:crypto'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -11,10 +22,28 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 const here = dirname(fileURLToPath(import.meta.url))
 const out = mkdtempSync(join(tmpdir(), 'shrug-store-'))
 const NAMES = ['me', 'start', 'text', 'verify', 'phone', 'profile', 'link', 'signout', 'emails', 'store', 'order', 'pay', 'promo', 'stripe', 'file', 'address']
-await build({ entryPoints: NAMES.map((name) => resolve(here, `../api/${name}.ts`)), outdir: out, bundle: true, format: 'esm', platform: 'node', logLevel: 'error', outExtension: { '.js': '.mjs' } })
-const api = Object.fromEntries(await Promise.all(NAMES.map(async (name) => [name, await import(pathToFileURL(join(out, `${name}.mjs`)).href)])))
+/** The store's rules with their one switch for points thrown on, as they are read while the store is built for
+ * the checks of the machinery: the line that says `POINTS` is off is read as saying it is on, and not one
+ * other word is changed. If the line is not there to be read, nothing is built. */
+const SWITCH = /^export const POINTS: boolean = false$/m
+const withPoints = {
+  name: 'points-on',
+  setup(building) {
+    building.onLoad({ filter: /[\\/]shared[\\/]rules\.ts$/ }, (file) => {
+      const rules = readFileSync(file.path, 'utf8')
+      if (!SWITCH.test(rules)) throw new Error('shared/rules.ts has changed: could not find the switch for points (export const POINTS: boolean = false)')
+      return { contents: rules.replace(SWITCH, 'export const POINTS: boolean = true'), loader: 'ts' }
+    })
+  },
+}
+/** The server's endpoints, built into a folder of their own: with points on (`plugins`), or as the store is. */
+const serverBuilt = async (into, plugins = []) => {
+  await build({ entryPoints: NAMES.map((name) => resolve(here, `../api/${name}.ts`)), outdir: into, bundle: true, format: 'esm', platform: 'node', logLevel: 'error', outExtension: { '.js': '.mjs' }, plugins })
+  return Object.fromEntries(await Promise.all(NAMES.map(async (name) => [name, await import(pathToFileURL(join(into, `${name}.mjs`)).href)])))
+}
+const api = await serverBuilt(out, [withPoints])
 const { T, F } = await import(pathToFileURL(join(out, 'me.mjs')).href).then(async () => {
-  await build({ entryPoints: [resolve(here, '../api/_lib/airtable.ts')], outfile: join(out, 'airtable.mjs'), bundle: true, format: 'esm', platform: 'node', logLevel: 'error' })
+  await build({ entryPoints: [resolve(here, '../api/_lib/airtable.ts')], outfile: join(out, 'airtable.mjs'), bundle: true, format: 'esm', platform: 'node', logLevel: 'error', plugins: [withPoints] })
   return import(pathToFileURL(join(out, 'airtable.mjs')).href)
 })
 
@@ -141,10 +170,12 @@ rec(T.domains, { [D.domain]: 'off.test', [D.role]: 'Founder' })
 let failed = 0
 const check = (name, ok, more = '') => { if (!ok) failed++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${!ok && more ? `  ${more}` : ''}`) }
 const jar = {}
+/** Which build of the server is asked: the one with points on, until the foot of this file. */
+let serving = api
 async function call(who, name, method, body, query = '') {
   const headers = { 'content-type': 'application/json' }
   if (jar[who]) headers.cookie = jar[who]
-  const res = await api[name][method](new Request(`https://store.test/api/${name}${query}`, { method, headers, body: body ? JSON.stringify(body) : undefined }))
+  const res = await serving[name][method](new Request(`https://store.test/api/${name}${query}`, { method, headers, body: body ? JSON.stringify(body) : undefined }))
   // Every cookie the answer sets is kept, by its name; one set to nothing is thrown away, as a browser would
   for (const set of res.headers.getSetCookie()) {
     const [name, value] = set.split(';')[0].split('=')
@@ -675,10 +706,12 @@ check('a member is shown only their own orders', orders.map((o) => o.productName
 // Whole domains on the list (Dom, 1 Dec: "We do want the ability to whitelist entire email handles
 // (...@ramp.com)"). The rule is held here on its own, as the demos and the server both go by it; the server
 // reading its domains from Airtable and signing such an address in is held at the foot of this file
-const built = async (from, name) => {
-  await build({ entryPoints: [resolve(here, from)], outfile: join(out, `${name}.mjs`), bundle: true, format: 'esm', platform: 'node', logLevel: 'error' })
+// (a piece of the store by itself, built as the server above is: with points on, unless it is asked for as it is)
+const built = async (from, name, plugins = [withPoints]) => {
+  await build({ entryPoints: [resolve(here, from)], outfile: join(out, `${name}.mjs`), bundle: true, format: 'esm', platform: 'node', logLevel: 'error', plugins })
   return import(pathToFileURL(join(out, `${name}.mjs`)).href)
 }
+const builtAsIs = (from, name) => built(from, `${name}-as-it-is`, [])
 const rules = await built('../shared/rules.ts', 'rules')
 const LISTED = [{ domain: 'ramp.com' }, { domain: 'FoundersFund.com', role: 'Investor' }, { domain: '@Anduril.com', role: 'Founder' }, { domain: 'openai.com', role: 'LP' }, { domain: 'anthropic.com', role: ' founder ' }, { domain: 'ramp.com', role: 'Founder' }]
 const listedAs = (email) => JSON.stringify(rules.listedByDomain(email, LISTED))
@@ -1269,6 +1302,109 @@ check('the standard card is called VIP, and a metal one its metal and VIP (the b
   const { LOVED_LINES } = await built('../shared/loved.ts', 'loved')
   const lines = Object.entries(LOVED_LINES)
   check('each of the thirteen books Shrug likes has its line, a sentence or two that ends as a sentence does', lines.length === 13 && lines.every(([id, line]) => /^[a-z-]+$/.test(id) && line.length > 80 && line.length < 320 && /[.!?][”’]?$/.test(line) && !/["']/.test(line) && line === line.trim()), lines.filter(([, line]) => !/[.!?][”’]?$/.test(line)).map(([id]) => id).join())
+}
+
+// ---- Points, switched off (Dom, 1 Dec: "Remove points within the product entirely"). Everything above is the
+// store with its one switch for points thrown on, which holds the machinery that is kept (see the head of this
+// file). What follows is the store as it is: built as it stands, with the switch as the rules have it, and
+// asked over the same stand-ins. Nothing spends points, nothing awards them and nothing says them; a Library
+// book that had a price is for whoever is logged in (Dom: "Some of these are going to be locked behind the
+// log-in flow"); and the columns in Airtable are left as they are.
+{
+  const R = await builtAsIs('../shared/rules.ts', 'rules')
+  const off = { write: await builtAsIs('../api/_lib/emails/write.ts', 'emails-write'), send: await builtAsIs('../api/_lib/emails/send.ts', 'emails-send'), words: await builtAsIs('../src/words.ts', 'words'), stop: await builtAsIs('../api/_lib/emails/stop.ts', 'emails-stop') }
+  serving = await serverBuilt(join(out, 'as-it-is'))
+  const POINT = /\bpoints?\b|\bpts\b/i
+
+  // The rules, on their own
+  const rich = { id: 'm', name: 'Pat', first: 'Pat', roles: ['Founder'], funds: [], tier: 'silver', points: 12000 }
+  const aChair = { id: 'c', name: 'Workspace, Matte Leather', kind: 'Chair', status: 'Available', visibleTo: ['Everyone'], points: 10000, floor: 450, postage: 70, description: '', picture: null, hasFile: false, options: [], editionOf: null, left: null, limited: false, needsAddress: true, place: 0 }
+  const aBook = { ...aChair, id: 'b', name: 'Chromatic', kind: 'Book', points: 400, floor: null, postage: null }
+  const doc = (more) => ({ ...aChair, id: 'd', name: 'In Their Words', kind: 'Document', points: 10, floor: null, postage: null, needsAddress: false, hasFile: true, group: 'Library', ...more })
+  const where = { name: 'Pat Example', line1: '1 Example Street', line2: '', city: 'San Francisco', region: 'CA', postcode: '94103', country: 'US' }
+  check('the switch is off: the store has no points', R.POINTS === false)
+  check('a member can put none towards a price, whatever they have: the most is none, and what is left to pay is the price and the postage', R.mostPoints(rich, aChair) === 0 && R.fitPoints(rich, aChair, 5500) === 0 && R.dueCents(aChair, R.fitPoints(rich, aChair, 5500)) === 107000 && R.mostPoints(rich, aBook) === 0, `${R.mostPoints(rich, aChair)} ${R.fitPoints(rich, aChair, 5500)}`)
+  check('an order that asks to use points is refused, and one that asks to use none is not', R.refusalOf(rich, aBook, [], { points: 400, address: where }) === 'points' && R.refusalOf(rich, aBook, [], { points: 1, address: where }) === 'points' && R.refusalOf(rich, aBook, [], { points: 0, address: where }) === null, String(R.refusalOf(rich, aBook, [], { points: 400, address: where })))
+  check('buying awards none: not a chair, which awarded 200, nor anything else', R.awardFor(aChair) === 0 && R.awardFor(aBook) === 0)
+  check('an account begins with none', R.STARTING_POINTS === 0)
+  const asVisitor = R.updateOf(R.VISITOR, doc(), [])
+  const asMember = R.updateOf({ roles: [], funds: [] }, doc(), [])
+  check('a Library book that has a price is for someone logged in: locked to a visitor, who is told it is one for members, and open to any member, with nothing to pay; no figure of points is sent with it', R.forMembers(doc()) && asVisitor.state === 'locked' && asVisitor.members === true && asVisitor.points === 0 && asMember.state === 'open' && asMember.members === true && asMember.points === 0 && R.loggedIn({ roles: [], funds: [] }) && !R.loggedIn(R.VISITOR), JSON.stringify([asVisitor, asMember]))
+  const freeBook = R.updateOf(R.VISITOR, doc({ points: 0, name: 'Frequently Asked' }), [])
+  check('one with no price is anyone’s, as it was: open to a visitor, and not said to be for members', !R.forMembers(doc({ points: 0 })) && freeBook.state === 'open' && !('members' in freeBook), JSON.stringify(freeBook))
+  check('only a book of the Library is one for members: an update with a price is not, nor anything that is sold', !R.forMembers(doc({ group: 'Funds' })) && !R.forMembers(aBook) && !R.forMembers(aChair))
+  const anLP = { roles: ['LP'], funds: ['Shrug 1'] }
+  const priced = doc({ name: 'Shrug 6 LP Update', group: 'Funds', visibleTo: ['Shrug 1 LPs'], listed: true })
+  check('an update that had a price in points is its LPs’ to read, as any of theirs is; to another fund’s LP it is still one to ask for, and to anyone else closed', R.free(priced) && R.updateOf(anLP, priced, []).state === 'open' && R.updateOf(anLP, priced, []).points === 0 && R.updateOf({ roles: ['LP'], funds: ['Shrug 3'] }, priced, []).state === 'request' && R.updateOf({ roles: ['Founder'], funds: [] }, priced, []).state === 'closed', JSON.stringify(R.updateOf(anLP, priced, [])))
+  check('a document that had a price is nothing to order: it is not unlocked, and it is not paid for in dollars', R.refusalOf(rich, doc(), [], { points: 10 }) === 'already' && R.refusalOf(rich, doc(), [], { points: 0 }) === 'already' && R.refusalOf({ ...rich, roles: ['LP'], funds: ['Shrug 1'] }, priced, [], { points: 0 }) === 'already')
+  check('what a card prints at its foot, where its points were: the member’s number where they have one, and the year they joined where they have none; and it says which, so that the card says it once', JSON.stringify(R.cardFoot({ number: '003', since: 2021 }, 8400)) === '{"at":"number","label":"Member No.","figure":"003"}' && JSON.stringify(R.cardFoot({ number: '', since: 2026 }, 200)) === '{"at":"since","label":"Member since","figure":"2026"}' && R.cardFoot({ number: '', since: null }, 200).at === 'none', JSON.stringify(R.cardFoot({ number: '003', since: 2021 }, 8400)))
+  check('what an order came to is said in dollars alone, on the page and in the email: an order from when there were points says nothing of them', off.words.paidOf({ points: 300, paid: 10 }) === '$10' && off.write.paidOf({ points: 300, paid: 10 }) === '$10' && off.words.paidOf({ points: 400, paid: 0 }) === '' && off.write.paidOf({ points: 0, paid: 39.5 }) === '$39.50', off.words.paidOf({ points: 300, paid: 10 }))
+
+  // The server. A new account
+  const before = { members: tables[T.members].length, mail: mail.length }
+  const noa = await signIn('noa', 'noa@elsewhere.test')
+  const noaRow = rowFor('noa@elsewhere.test')
+  check('someone new is given an account with no points, and no reason for any', noa.body.status === 'member' && noa.body.member.tier === 'standard' && noa.body.member.points === 0 && tables[T.members].length === before.members + 1 && noaRow.fields[M.points] === 0 && !(M.reason in noaRow.fields), JSON.stringify([noa.body.member, noaRow.fields[M.points], noaRow.fields[M.reason]]))
+  const noaWelcome = newsTo('noa@elsewhere.test')
+  check('their welcome says their account is made and where their card is, and nothing of points', noaWelcome.length === 1 && noaWelcome[0].subject === 'Welcome to Shrug.VIP' && noaWelcome[0].text.includes('Your account is made.') && noaWelcome[0].text.includes('Your card and what you order are kept in My VIP.') && !POINT.test(noaWelcome[0].text) && !POINT.test(shownIn(noaWelcome[0].html)), noaWelcome[0]?.text)
+
+  // Someone on the list, whose row has points from before
+  const pat = rec(T.members, { [M.name]: 'Pat Example', [M.email]: 'pat@example.test', [M.role]: ['Founder'], [M.points]: 5000, [M.number]: 31, [M.since]: '2025', [M.shipTo]: 'Pat Example\n1 Example Street\nSan Francisco, CA 94103' })
+  await signIn('pat', 'pat@example.test')
+  const patWelcome = newsTo('pat@example.test')
+  check('someone on the list with points on their row from before is welcomed without a word of them', patWelcome.length === 1 && patWelcome[0].text.includes("You're on Shrug's list, and your account is ready.") && !POINT.test(patWelcome[0].text) && !POINT.test(shownIn(patWelcome[0].html)), patWelcome[0]?.text)
+  const tome = rec(T.products, { [P.name]: 'Tome', [P.kind]: 'Book', [P.status]: 'Available', [P.visibleTo]: ['Everyone'], [P.points]: 400, [P.postage]: 5, [P.needsAddress]: true, [P.place]: 40 })
+  const seat = rec(T.products, { [P.name]: 'Workspace, Graphite', [P.kind]: 'Chair', [P.status]: 'Available', [P.visibleTo]: ['Everyone'], [P.points]: 10000, [P.floor]: 450, [P.postage]: 70, [P.msrp]: 1200, [P.place]: 41 })
+  const had = { orders: tables[T.orders].length, intents: intents.size }
+  check('points are not taken off a price: a payment that asks to use some is not begun, and an order that asks to pay with them alone is not placed', (await call('pat', 'pay', 'POST', { product: tome.id, points: 100 })).body.error === 'points' && (await call('pat', 'order', 'POST', { product: tome.id, points: 400 })).body.error === 'points' && (await call('pat', 'pay', 'POST', { product: seat.id, points: 5500 })).body.error === 'points' && tables[T.orders].length === had.orders && intents.size === had.intents && pat.fields[M.points] === 5000)
+  const seatPay = await call('pat', 'pay', 'POST', { product: seat.id, points: 0 })
+  const seatIntent = intents.get(seatPay.body.payment)
+  check('a member pays the member’s price and the postage, in dollars: $1,000 and $70, whatever points their row has', seatPay.body.ok && seatPay.body.cents === 107000 && seatIntent.amount === 107000 && seatIntent.metadata.points === '0', JSON.stringify(seatPay.body))
+  Object.assign(seatIntent, { status: 'succeeded', amount_received: 107000 })
+  const seatPaid = await call('pat', 'order', 'POST', { payment: seatIntent.id })
+  check('paid, the chair is theirs and nothing is awarded for it: the order says no points, and their row in Airtable is as it was', seatPaid.body.ok && seatPaid.body.order.status === 'Paid' && seatPaid.body.order.paid === 1070 && seatPaid.body.order.points === 0 && seatPaid.body.awarded === 0 && pat.fields[M.points] === 5000 && tables[T.orders].at(-1).fields[F.order.points] === 0, JSON.stringify(seatPaid.body))
+  const seatReceipt = receipt(seatPaid.body.order)
+  check('its receipt says what was paid in dollars, and nothing of points spent or given', seatReceipt.subject === 'Workspace, Graphite is yours' && seatReceipt.text.includes('Paid: $1,070') && !POINT.test(seatReceipt.text) && !POINT.test(shownIn(seatReceipt.html)), seatReceipt.text)
+  const patStore = (await call('pat', 'store', 'GET')).body
+  check('the store they are sent prices the chair as it is priced, with its MSRP beside it; nothing in it is a sum of points to use', patStore.status === 'member' && patStore.products.find((p) => p.name === 'Workspace, Graphite')?.points === 10000 && patStore.products.find((p) => p.name === 'Workspace, Graphite').msrp === 1200 && patStore.orders.some((o) => o.reference === seatPaid.body.order.reference && o.points === 0))
+
+  // A visitor buys: the account their payment makes has none
+  const guestPay = await call('hal', 'pay', 'POST', { product: tome.id, email: 'hal@example.test', shipTo: 'Hal Example\n4 Example Lane\nAustin, TX 78701' })
+  const guestIntent = intents.get(guestPay.body.payment)
+  Object.assign(guestIntent, { status: 'succeeded', amount_received: guestPay.body.cents })
+  const guestOrder = await call('hal', 'order', 'POST', { payment: guestPay.body.payment })
+  const hal = rowFor('hal@example.test')
+  const halReceipt = receipt(guestOrder.body.order)
+  check('a visitor’s payment makes an account with no points, and the receipt that tells them of it says nothing of any', guestPay.body.cents === 4500 && guestOrder.body.ok && guestOrder.body.account === 'new' && guestOrder.body.points === 0 && guestOrder.body.awarded === 0 && hal.fields[M.points] === 0 && halReceipt.text.includes('You have an account now.') && halReceipt.text.includes('It uses this email address. Log in with it to see this order in My VIP.') && !POINT.test(halReceipt.text), halReceipt.text)
+
+  // The Library: one book for anyone, one for members
+  const file = (name) => [{ url: `https://files.example.test/${name}.pdf`, filename: `${name}.pdf`, type: 'application/pdf' }]
+  const asked0 = rec(T.products, { [P.name]: 'Frequently Asked', [P.kind]: 'Document', [P.status]: 'Available', [P.visibleTo]: ['Everyone'], [P.points]: 0, [P.group]: 'Library', [P.file]: file('faq'), [P.place]: 50 })
+  const words10 = rec(T.products, { [P.name]: 'In Their Words', [P.kind]: 'Document', [P.status]: 'Available', [P.visibleTo]: ['Everyone'], [P.points]: 10, [P.group]: 'Library', [P.file]: file('words'), [P.place]: 51 })
+  const library = (store) => (store.updates ?? []).filter((u) => u.group === 'Library').map((u) => `${u.name}:${u.state}${u.members ? ':members' : ''}:${u.points}`).join('|')
+  const aVisitor = (await call('nobody', 'store', 'GET')).body
+  const noaStore = (await call('noa', 'store', 'GET')).body
+  check('a visitor is told the Library’s books: the free one open, and the one with a price locked and for members, with no figure of points', aVisitor.status === 'visitor' && library(aVisitor) === 'Frequently Asked:open:0|In Their Words:locked:members:0', library(aVisitor))
+  check('a member, with no Role and no points, is told the same book is open to them', noaStore.status === 'member' && library(noaStore) === 'Frequently Asked:open:0|In Their Words:open:members:0', library(noaStore))
+  const handed = await call('noa', 'file', 'GET', null, `?product=${words10.id}&view=1`)
+  check('and is handed it; a visitor is not', handed.status === 200 && String(handed.body).startsWith('%PDF') && (await call('nobody', 'file', 'GET', null, `?product=${words10.id}`)).body.error === 'anon')
+  const stock = { orders: tables[T.orders].length, intents: intents.size }
+  check('it is not unlocked with points, and it is not sold for dollars: no order is made of it, and no payment begun', (await call('noa', 'order', 'POST', { product: words10.id, points: 10 })).body.error === 'already' && (await call('noa', 'order', 'POST', { product: words10.id })).body.error === 'already' && (await call('noa', 'pay', 'POST', { product: words10.id, points: 0 })).body.error === 'already' && (await call('pat', 'order', 'POST', { product: words10.id, points: 10 })).body.error === 'already' && tables[T.orders].length === stock.orders && intents.size === stock.intents && pat.fields[M.points] === 5000)
+  // An update with a price, for the LPs of Shrug 1 (Lee is one, and has not unlocked this one)
+  const sixth = rec(T.products, { [P.name]: 'Shrug 6 LP Update', [P.kind]: 'Document', [P.status]: 'Available', [P.visibleTo]: ['Shrug 1 LPs'], [P.listed]: true, [P.points]: 10, [P.file]: file('u6'), [P.place]: 52 })
+  const leeSixth = (await call('lee', 'store', 'GET')).body.updates.find((u) => u.id === sixth.id)
+  check('an update that had a price is open to the LPs it was written for, with nothing to unlock, and they are handed it', leeSixth?.state === 'open' && leeSixth.points === 0 && (await call('lee', 'file', 'GET', null, `?product=${sixth.id}&view=1`)).status === 200 && (await call('lee', 'order', 'POST', { product: sixth.id, points: 10 })).body.error === 'already', JSON.stringify(leeSixth))
+
+  // The emails, as they are written with the switch off
+  const mails = { ...Object.fromEntries(Object.entries(ORDERS).map(([name, data]) => [name, off.write.orderEmail({ ...data, site: SITE })])), sent: off.write.dispatchedEmail({ order: anOrder({ productName: 'Workspace, Matte Leather' }), thing: { kind: 'Chair' }, shipTo: HOME, site: SITE }), welcome: off.write.welcomeEmail({ points: 200, site: SITE, stop: STOP }), 'welcome, on the list': off.write.welcomeEmail({ listed: true, lp: true, points: 12000, site: SITE, stop: STOP }), 'a referral used': off.write.referralEmail({ site: SITE, stop: STOP }), ready: off.write.readyEmail({ order: anOrder({ status: 'Ready' }), thing: { kind: 'Book' }, site: SITE }), update: off.write.updateEmail({ name: 'Update 2', forWhom: 'Shrug 2 LPs', site: SITE }), answers: off.write.answersEmail({ site: SITE }), photo: off.write.photoEmail({ site: SITE, stop: STOP }), code: off.write.codeEmail({ code: '123456' }) }
+  check('not one email the store writes says points: not in its subject, its words, what it shows or the line a mail program shows of it', said(every(mails, (m) => ![m.subject, m.text, shownIn(m.html), preheaderOf(m.html)].some((part) => POINT.test(part)))) === '', said(every(mails, (m) => ![m.subject, m.text, shownIn(m.html), preheaderOf(m.html)].some((part) => POINT.test(part)))))
+  check('a receipt for an order that used points and dollars, from when there were points, says the dollars; one that awarded some says nothing of it; and one that took points alone does not say it was free', mails['a chair, for points and money, which awards points'].text.includes('Paid: $570') && !mails['a chair, for points and money, which awards points'].text.includes('earned') && !/Paid:/.test(mails['a book for points alone'].text) && mails['something that cost nothing'].text.includes('Paid: Free'), mails['a book for points alone'].text)
+  const riv = rec(T.members, { [M.name]: 'Riv Example', [M.email]: 'riv@example.test', [M.points]: 1200, [M.reason]: 'the intro to Ada', [M.notified]: 900 })
+  const quiet = mail.length
+  check('the email that says points were given is not sent, whatever a row’s balance has risen to, and nothing is noted on the row', (await off.send.sendPoints(riv)) === 'nothing' && off.send.pointsOwed(riv) === null && mail.length === quiet && riv.fields[M.notified] === 900, String(riv.fields[M.notified]))
+  const stopping = await call('anyone', 'emails', 'GET', null, `?e=${off.stop.stopToken('riv@example.test')}`)
+  check('the page that stops the news says it is the news that stops, and nothing of points', stopping.status === 200 && stopping.body.includes('News from Shrug.VIP will stop coming to r•••••@example.test.') && !POINT.test(stopping.body.replace(/<style>[\s\S]*?<\/style>/, '')), stopping.body.replace(/<style>[\s\S]*?<\/style>/, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '))
+  serving = api
 }
 
 rmSync(out, { recursive: true, force: true })

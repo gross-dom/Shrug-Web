@@ -1,4 +1,4 @@
-import { finishOf, fmtCents, fmtPoints, pieceOf, promoRow, type Kind, type Order } from '../../../shared/rules.js'
+import { finishOf, fmtCents, fmtPoints, pieceOf, POINTS, promoRow, type Kind, type Order } from '../../../shared/rules.js'
 import { mailOf, type Mail, type Piece } from './layout.js'
 
 // The emails the store sends (Dom, 1 Dec: "We need automated emails for the following: 1. Confirmation emails,
@@ -14,6 +14,10 @@ import { mailOf, type Mail, type Piece } from './layout.js'
 // The words are the site's own wherever it has them: an order's email says what its receipt says on the page
 // (store/src/Product.tsx, store/src/words.ts), so that the two can never tell someone different things.
 // Nothing is said that the store does not know: no day a parcel arrives, no amount it was not told.
+//
+// With points off (shared/rules.ts, `POINTS`: Dom, 1 Dec, "Remove points within the product entirely") none of
+// them says the word or a figure of them: a receipt says the dollars that were paid, the welcome says nothing
+// of a balance, and the email that says points were given is not sent at all (send.ts).
 
 /** What an order is of: the sort of thing, and for a pre-order the day it is sent, where Shrug has named one
  * (Products → Ships on). Null where the catalogue no longer has it. */
@@ -43,8 +47,12 @@ export function shipsOn(thing: Thing): string | null {
 }
 /** "3/5", as the server numbers an edition, said as "No. 3 of 5". */
 export const editionOf = (number: string) => (number ? `No. ${number.replace('/', ' of ')}` : '')
-/** What an order came to, in words: "$680 + 8,400 points", "$40", "1,000 points", or nothing. */
-export const paidOf = (order: Pick<Order, 'points' | 'paid'>) => [sum(order.paid) ? fmtCents(Math.round(sum(order.paid) * 100)) : '', sum(order.points) ? `${fmtPoints(sum(order.points))} points` : ''].filter(Boolean).join(' + ')
+/** What an order came to, in words: "$680 + 8,400 points", "$40", "1,000 points", or nothing. (With points
+ * off, the dollars alone: "$680", "$40", or nothing.) */
+export const paidOf = (order: Pick<Order, 'points' | 'paid'>) => [sum(order.paid) ? fmtCents(Math.round(sum(order.paid) * 100)) : '', POINTS && sum(order.points) ? `${fmtPoints(sum(order.points))} points` : ''].filter(Boolean).join(' + ')
+/** What a receipt's Paid row says of an order that took something: what it came to, or Free. (An order from
+ * when there were points, which took points and no dollars, was not free: with points off nothing is said.) */
+const paidRow = (order: Pick<Order, 'points' | 'paid'>) => paidOf(order) || (!POINTS && sum(order.points) > 0 ? '' : 'Free')
 
 /** What was ordered, as rows: the thing, the way it is made (an art piece), what was chosen, how many, and which of an edition. */
 function itemRows(order: Pick<Order, 'productName' | 'option' | 'number'>, thing: Thing): [string, string][] {
@@ -119,7 +127,7 @@ export function orderEmail({ order, thing, shipTo = '', awarded = 0, account = n
       rows: [
         ['Reference', order.reference],
         ...itemRows(order, thing),
-        ['Paid', taken ? paidOf(order) || 'Free' : ''],
+        ['Paid', taken ? paidRow(order) : ''],
         // (what was entered at checkout, as the order keeps it, "Code VIP10, 10% off" or "Referred by
         // ada@example.com, 10% off", as the row the page's receipt has: shared/rules.ts, `promoRow`)
         promo ? promoRow(promo) : ['Code', ''],
@@ -127,11 +135,11 @@ export function orderEmail({ order, thing, shipTo = '', awarded = 0, account = n
         ['Ship to', posted ? shipTo : ''],
       ],
     },
-    { is: 'words', text: sum(awarded) > 0 ? `You earned ${pointsOf(sum(awarded))} for this purchase.` : '' },
+    { is: 'words', text: POINTS && sum(awarded) > 0 ? `You earned ${pointsOf(sum(awarded))} for this purchase.` : '' },
     ...(account
       ? ([
           { is: 'head', text: 'You have an account now.' },
-          { is: 'words', text: `It uses this email address${sum(account.points) > 0 ? `, and has ${pointsOf(sum(account.points))} on it` : ''}. Log in with it to see this order in My VIP.` },
+          { is: 'words', text: `It uses this email address${POINTS && sum(account.points) > 0 ? `, and has ${pointsOf(sum(account.points))} on it` : ''}. Log in with it to see this order in My VIP.` },
         ] satisfies Piece[])
       : []),
     { is: 'button', text: 'View in My VIP', to: myVip(site) },
@@ -182,7 +190,8 @@ export function dispatchedEmail({ order, thing, shipTo = '', tracking, site }: D
   })
 }
 
-// ---- 4. Points (Dom: "Confirmation email when your account has been given points")
+// ---- 4. Points (Dom: "Confirmation email when your account has been given points"). With points off it is
+// never sent (send.ts, `sendPoints`): it is kept as it was written, for the day they are wanted again.
 
 export interface PointsData {
   /** How many were added. */
@@ -233,8 +242,8 @@ export function welcomeEmail({ listed = false, lp = false, points = 0, site, sto
   const pieces: Piece[] = [
     { is: 'title', text: 'Welcome to Shrug.VIP.' },
     { is: 'words', text: opening },
-    { is: 'words', text: sum(points) > 0 ? `You have ${pointsOf(sum(points))}. Points take dollars off what you buy in the stores: 10 points are $1.` : '' },
-    { is: 'words', text: 'Your card, your points and what you order are kept in My VIP.' },
+    { is: 'words', text: POINTS && sum(points) > 0 ? `You have ${pointsOf(sum(points))}. Points take dollars off what you buy in the stores: 10 points are $1.` : '' },
+    { is: 'words', text: POINTS ? 'Your card, your points and what you order are kept in My VIP.' : 'Your card and what you order are kept in My VIP.' },
     { is: 'words', text: lp ? 'Updates written for the funds you are in are in the Updates folder.' : '' },
     { is: 'button', text: 'Open Shrug.VIP', to: at(site) },
   ]

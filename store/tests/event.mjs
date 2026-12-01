@@ -65,7 +65,10 @@ check('an event that says something it may not is nothing: a choice that is not 
 check('an event that does not say all it should is nothing', soundEvent({ event: 'order_placed', at: now, level: 'member', layout: 'desktop', props: { kind: 'book' } }) === null)
 const carried = soundEvent({ ...visit, email: 'ada@example.test', name: 'Ada Example', props: { era: '2002', email: 'ada@example.test', note: 'anything typed' } })
 check('whatever else an event carried is left behind: an address, a name, something typed', JSON.stringify(carried) === JSON.stringify({ ...visit, props: { era: '2002' } }), JSON.stringify(carried))
-check('nothing on the list has a place for words: every event says only choices from short lists, yes or no, or whole numbers', EVENT_NAMES.length === 17 && EVENT_NAMES.every((name) => soundEvent({ event: name, at: now, level: 'visitor', layout: 'desktop', props: { text: 'hello', email: 'a@b.test' } }) === null || !('props' in soundEvent({ event: name, at: now, level: 'visitor', layout: 'desktop', props: { text: 'hello', email: 'a@b.test' } }))), String(EVENT_NAMES.length))
+// (sixteen are read. The seventeenth on the list, a Library book unlocked with points, is no longer a thing that
+// happens: points are switched off, shared/rules.ts, and it is read as nothing. Dom, 1 Dec)
+check('a Library book unlocked is not an event any more: one handed over is nothing, and it is not among the names that are read', !EVENT_NAMES.includes('book_unlocked') && soundEvent({ event: 'book_unlocked', at: now, level: 'member', layout: 'desktop', props: { points: 10 } }) === null)
+check('nothing on the list has a place for words: every event says only choices from short lists, yes or no, or whole numbers', EVENT_NAMES.length === 16 && EVENT_NAMES.every((name) => soundEvent({ event: name, at: now, level: 'visitor', layout: 'desktop', props: { text: 'hello', email: 'a@b.test' } }) === null || !('props' in soundEvent({ event: name, at: now, level: 'visitor', layout: 'desktop', props: { text: 'hello', email: 'a@b.test' } }))), String(EVENT_NAMES.length))
 
 // ---- The endpoint, with a database behind it
 const db = database()

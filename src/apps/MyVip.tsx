@@ -2,11 +2,12 @@ import { useEffect, useRef, useState } from 'react'
 import { Window } from '../kit/window'
 import { account, askLogIn } from '../os/account'
 import { APPS, type AppId } from '../os/apps'
+import { CARD_PAGE, doors, shows, useDoor } from '../os/doors'
 import { AppIcon } from '../os/icons'
 import { launchApp } from '../os/launch'
 import { useStore } from '../os/store'
 import { wm } from '../os/wm'
-import { addressOf, StoreFrame, type FrameHandle } from './storefront'
+import { addressOf, CARD, StoreBack, StoreFrame, type FrameHandle } from './storefront'
 import { useThen } from '../os/era'
 import { EraShop } from './EraShop'
 
@@ -59,6 +60,12 @@ function MyVipToday() {
     if (account.get().status !== 'member' && page === 'card') frame.current?.to(addressOf('yours'))
   }, [who, made, page])
 
+  // Its door (os/doors.ts): an address that names the card (`?open=vip&at=card`, which is what the card on My
+  // VIP's page carries as a link) opens the window on the card's own page. And that it is showing it is said,
+  // for the desk's address to follow
+  useDoor('myvip', (at) => at === CARD_PAGE && frame.current?.to(CARD))
+  useEffect(() => shows('myvip', page === 'card' ? CARD_PAGE : null), [page])
+
   // A card has a name on it: someone logged in who has not yet said what they are called is asked, as My VIP
   // opens, before their card is anything to look at
   const nameless = useStore(account, (s) => s.status === 'member' && !s.name.trim())
@@ -69,7 +76,9 @@ function MyVipToday() {
   const bar = (
     <div className="storebar">
       {/* (its name, set as ArtStore's is in its own bar: the two windows are one family) */}
-      <span className="storebar__name">My VIP</span>
+      {/* (on the card's own page the bar's head is the way back to My VIP's, as a store's is from a thing's
+          page: Dom, 1 Dec, "Simple back button within all stores") */}
+      {page === 'card' ? <StoreBack to="My VIP" onBack={() => frame.current?.to(addressOf('yours'))} /> : <span className="storebar__name">My VIP</span>}
       <span className="storebar__says" />
     </div>
   )
@@ -99,6 +108,7 @@ function MyVipToday() {
           ref={frame}
           room="yours"
           title="My VIP"
+          first={doors.get().myvip.at === CARD_PAGE ? CARD : undefined}
           onPage={setPage}
         />
       )}

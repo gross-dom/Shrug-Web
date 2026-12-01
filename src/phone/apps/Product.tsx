@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { dueCents, finishOf, fmtCents, has, mostPoints, pieceOf, postageCents, priceCents, soldOut, waysOf, wayOf, type Product } from '../../../store/shared/rules'
+import { dueCents, finishOf, fmtCents, has, mostPoints, pieceOf, POINTS, postageCents, priceCents, soldOut, waysOf, wayOf, type Product } from '../../../store/shared/rules'
 import { shotsOf, type Shot } from '../../../store/src/pictures'
 import { keptOf, owned, shipsOf, shipsWhen } from '../../../store/src/words'
 import { askLogIn } from '../../os/account'
@@ -225,7 +225,8 @@ export function ProductPage({ id, back }: { id: string; back: string }) {
   const each = elsewhere ? (product.by ? `by ${product.by}` : '') : way === 'request' ? 'On request' : product.priceHidden ? 'Log in for price' : way === 'reserve' ? 'Pre-order' : priceCents(product) === 0 ? 'Free' : fmtCents(priceCents(product))
   /** What it comes to, as the foot says it: a figure, and under it what else there is to know of it. */
   const figure = elsewhere ? '' : way === 'request' ? 'On request' : product.priceHidden ? 'Log in for price' : way === 'reserve' ? '' : price === 0 ? 'Free' : fmtCents(price)
-  const under = elsewhere || way !== 'buy' || product.priceHidden || out ? '' : most > 0 && price > 0 ? `${fmtCents(least)} with your points` : ''
+  // (with points off, store/shared/rules.ts, there is nothing under it to say: its price is its price)
+  const under = !POINTS || elsewhere || way !== 'buy' || product.priceHidden || out ? '' : most > 0 && price > 0 ? `${fmtCents(least)} with your points` : ''
   // Under its name: what it costs and, where there is something to say of it in a word, that
   const sent = product.status === 'Pre-order' && way === 'buy' ? shipsWhen(product) : null
   const said = elsewhere ? '' : bought ? 'You own this' : out ? 'Sold out' : product.status === 'Pre-order' && way === 'buy' ? (sent ? `Pre-order, ships ${sent}` : 'Pre-order') : ''

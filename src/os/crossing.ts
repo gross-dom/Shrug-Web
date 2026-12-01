@@ -3,6 +3,7 @@ import { FAQS } from '../data/faqs'
 import { companyOf, contactsFor, conversationView, FAQS_FOLDER, noteView } from '../phone/apps/routes'
 import { arriveIn, onPhone, sys, topOf, unlock } from '../phone/system'
 import { APP_IDS } from './apps'
+import { hasDoor, knock, showing } from './doors'
 import { dockPoint } from './dom'
 import { atCompany, atConversation, atQuestion, companyAt, conversationAt, personAt, questionAt, type Spot } from './place'
 import { exchangeAt, mail, openExchange } from './mail'
@@ -72,6 +73,9 @@ export function spotOfDesk(): Spot | null {
   if (front === 'notes') return { app: front, at: notes.get().note > 0 ? atQuestion(notes.get().note) : null }
   // Mail, on a conversation: the address names it, which is the link Share hands on
   if (front === 'mail') return { app: front, at: mail.get().open }
+  // A store, on a thing of its own (a piece, a book, a chair's page; My VIP on the card's): the address names
+  // it, as the links in the store's own pages do (os/doors.ts)
+  if (hasDoor(front)) return { app: front, at: showing.get()[front] ?? null }
   return { app: front, at: null }
 }
 
@@ -86,6 +90,9 @@ export function showOnDesk(spot: Spot) {
   if (spot.app === 'finder' && companyAt(spot.at)) pickCompany(companyAt(spot.at))
   if (spot.app === 'notes' && questionAt(spot.at) !== null) showNote(questionAt(spot.at)!)
   if (spot.app === 'mail' && exchangeAt(spot.at)) openExchange(exchangeAt(spot.at))
+  // A store's window opens on the thing the address names: it is asked at its door (os/doors.ts), and shows
+  // its front where it has no such thing
+  if (hasDoor(spot.app) && spot.at) knock(spot.app, spot.at)
 }
 
 /** The layout has just changed to the iPhone (`compact`) or to the desktop. */

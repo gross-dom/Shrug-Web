@@ -1,11 +1,12 @@
 import { useState } from 'react'
-import { awardFor, AWARDS, fmtPoints, onFile, POINTS_PER_DOLLAR, STARTING_POINTS, stockName, stockOf, totalPoints, type Order } from '../shared/rules'
+import { awardFor, cardFoot, onFile, POINTS, stockName, stockOf, totalPoints, type Order } from '../shared/rules'
 import { CARD, type Backend, type Shop } from './backend'
 import { Points, Wordmark } from './brand'
 import { CardName } from './cardname'
-import { DESK, type Room } from './desk'
+import { DESK, onDesk, type Room } from './desk'
 import { DocIcon } from './icons'
-import { Lines, Paid, Picture } from './Product'
+import { Lines, Paid, Picture, tookOf } from './Product'
+import { ownTab } from './room'
 import { editionOf, shipsOf } from './words'
 
 // My VIP (the section the address still calls "yours"): the member's card as the card page draws it (pressed,
@@ -16,6 +17,10 @@ import { editionOf, shipsOf } from './words'
 // the cards at the side: where things are sent, emails, whose account this is, and where to write for help.
 // What points are is said in one line, where the balance is (under the pointer, or the keyboard on it).
 // Everything here is what the server says of them: nothing is worked out that it does not know.
+//
+// With points off (shared/rules.ts, `POINTS`: Dom, 1 Dec, "Remove points within the product entirely") there
+// is no Balance at a glance and no Points section, the emails are "New arrivals", and the card prints the
+// member's number where its points were (or the year they joined, where they have no number).
 
 /** What points are, in the one line there is of it for now (Dom, 26 Nov). */
 const POINTS_EXPLAINED = 'Earn points and use them across the Shrug VIP experience.'
@@ -136,15 +141,17 @@ export function YoursView({ shop, phone, backend, onChange, onSignOut }: { shop:
       </div>
       {/* What points are, said where the balance is: under the pointer, and to the keyboard and a reader
           (Dom, 26 Nov: this is all that is said of it for now, and it is said here and not in a section) */}
-      <div className="ui-explains" tabIndex={0} aria-describedby="points-explained">
-        <dt>Balance</dt>
-        <dd>
-          <Points n={me.points} size={18} />
-        </dd>
-        <span className="ui-explain" id="points-explained" role="tooltip">
-          {POINTS_EXPLAINED}
-        </span>
-      </div>
+      {POINTS && (
+        <div className="ui-explains" tabIndex={0} aria-describedby="points-explained">
+          <dt>Balance</dt>
+          <dd>
+            <Points n={me.points} size={18} />
+          </dd>
+          <span className="ui-explain" id="points-explained" role="tooltip">
+            {POINTS_EXPLAINED}
+          </span>
+        </div>
+      )}
       <div>
         <dt>Member since</dt>
         <dd>{me.since ?? '—'}</dd>
@@ -167,7 +174,9 @@ export function YoursView({ shop, phone, backend, onChange, onSignOut }: { shop:
             // (a pre-order that has not been sent says when it will be, where Shrug has said)
             const ships = order.status === 'Pre-order' ? shipsOf(product, true) : null
             const facts = [editionOf(order.number), order.reference, when(order.placed), ships && `Ships ${ships}`].filter(Boolean).join(' · ')
-            const taken = order.points || order.paid ? <Paid order={order} size={13} /> : nothingOf(order)
+            // (an order from when there were points, which took points and no dollars, was not free: with
+            // points off nothing is said of what it took)
+            const taken = tookOf(order) ? <Paid order={order} size={13} /> : !POINTS && order.points > 0 ? '' : nothingOf(order)
             return (
               <li key={order.id} className="ui-row ui-ord">
                 {!phone && <span className="ui-thumb lg">{product ? <Picture product={product} size={20} /> : <DocIcon />}</span>}
@@ -213,7 +222,7 @@ export function YoursView({ shop, phone, backend, onChange, onSignOut }: { shop:
       </ol>
     </>
   )
-  const points = (
+  const points = POINTS && (
     <>
       <div className="ui-part" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
         <h2 className="ui-sect">Points</h2>
@@ -280,9 +289,9 @@ export function YoursView({ shop, phone, backend, onChange, onSignOut }: { shop:
       <div className="ui-split" style={{ alignItems: 'center' }}>
         <div>
           <span className="t-sm t-2">Emails</span>
-          <p>Points and new arrivals</p>
+          <p>{POINTS ? 'Points and new arrivals' : 'New arrivals'}</p>
         </div>
-        <button type="button" className="ui-toggle" role="switch" aria-checked={emails} aria-label="Emails about points and new arrivals" onClick={flip} />
+        <button type="button" className="ui-toggle" role="switch" aria-checked={emails} aria-label={POINTS ? 'Emails about points and new arrivals' : 'Emails about new arrivals'} onClick={flip} />
       </div>
     </div>
   )
@@ -304,9 +313,14 @@ export function YoursView({ shop, phone, backend, onChange, onSignOut }: { shop:
     </div>
   )
 
+  // What the card prints large at its foot, and the small words over it (shared/rules.ts, `cardFoot`: with
+  // points off, their number, or the year they joined where they have none), which the card then says once
+  const foot = cardFoot(me, total)
   // Their card, as the card page draws it. Pressed, it goes there
   const card = (
-    <a className="mc-link" href={CARD}>
+    // (in a window of the desk the link carries where it lands in a tab of its own: the desk, with My VIP open
+    // on the card's page. A plain press takes this frame to the card's page, as it always did: desk.ts)
+    <a className="mc-link" href={(DESK && onDesk('yours', 'card')) || CARD} onClick={(e) => ownTab(e) || !DESK || (e.preventDefault(), window.location.assign(CARD))}>
       {/* (said first, and what is on the card after it: a link's name holds the words it shows) */}
       <span className="sr">Your card. Open it. </span>
       <div className={`mc m-${stock}`}>
@@ -314,7 +328,7 @@ export function YoursView({ shop, phone, backend, onChange, onSignOut }: { shop:
           <Wordmark lockup="shrug" height={15} />
           <small>
             {Stock}
-            {me.number ? ` · No. ${me.number}` : ''}
+            {me.number && foot.at !== 'number' ? ` · No. ${me.number}` : ''}
           </small>
         </div>
         <div className="mc-win">
@@ -324,12 +338,12 @@ export function YoursView({ shop, phone, backend, onChange, onSignOut }: { shop:
         </div>
         <div className="mc-band">
           <b>{me.roles[0] ?? 'Member'}</b>
-          <small>{me.since ? `Member since ${me.since}` : ''}</small>
+          <small>{me.since && foot.at !== 'since' ? `Member since ${me.since}` : ''}</small>
         </div>
         <div className="mc-pts">
           <div>
-            <small>Total points</small>
-            <b>{fmtPoints(total)}</b>
+            <small>{foot.label}</small>
+            <b>{foot.figure}</b>
           </div>
           <i>
             Series 01

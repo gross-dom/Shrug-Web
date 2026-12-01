@@ -1,6 +1,6 @@
 import { promoOf, saleOf, type Range, type Sale, type Source, type Sums } from '../../store/shared/dashboard'
 import type { Level, Sold, Tracked } from '../../store/shared/events'
-import type { Order } from '../../store/shared/rules'
+import { POINTS, type Order } from '../../store/shared/rules'
 import { demoMembers } from './account'
 import { APPS, type AppId } from './apps'
 import { shop } from './shop'
@@ -67,7 +67,8 @@ export function saidOf(event: Tracked): string {
     case 'checkout_begun':
       return `Began checkout for ${kind}`
     case 'order_placed':
-      return `Ordered ${kind}: ${[dollars(Number(p.dollars) || 0), Number(p.points) > 0 ? points(Number(p.points)) : '', p.promo === 'code' ? 'with a code' : p.promo === 'referral' ? 'by a referral' : ''].filter(Boolean).join(', ')}`
+      // (with points off, store/shared/rules.ts, an order is said by its dollars, and whatever it carried of points is not)
+      return `Ordered ${kind}: ${[dollars(Number(p.dollars) || 0), POINTS && Number(p.points) > 0 ? points(Number(p.points)) : '', p.promo === 'code' ? 'with a code' : p.promo === 'referral' ? 'by a referral' : ''].filter(Boolean).join(', ')}`
     case 'login_begun':
       return 'Began to log in'
     case 'account_made':
@@ -81,7 +82,8 @@ export function saidOf(event: Tracked): string {
     case 'update_opened':
       return 'Opened an update'
     case 'book_unlocked':
-      return `Unlocked a Library book: ${points(Number(p.points) || 0)}`
+      // (not a thing that happens with points off, and not read then: store/shared/events.ts)
+      return POINTS ? `Unlocked a Library book: ${points(Number(p.points) || 0)}` : 'Opened a Library book'
     case 'photo_posted':
       return `Posted a ${p.what === 'zoom' ? 'Zoom screenshot' : 'photo'}${p.waits ? ', which awaits approval' : ''}`
     case 'wallpaper_set':

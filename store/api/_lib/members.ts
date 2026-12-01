@@ -1,5 +1,5 @@
 import { add, all, change, F, files, list, num, remove, str, T, type Row } from './airtable.js'
-import { phoneOf, STANDARD_TIER, STARTING_POINTS, type Member, type Needs, type Picture, type Via } from '../../shared/rules.js'
+import { phoneOf, POINTS, STANDARD_TIER, STARTING_POINTS, type Member, type Needs, type Picture, type Via } from '../../shared/rules.js'
 
 // The members, as Airtable has them, and as the card and the store are told of them.
 
@@ -58,8 +58,9 @@ export const welcome = (email: string, more: { phone?: string; shipTo?: string; 
     [F.member.email]: email,
     ...(more.role ? { [F.member.role]: [more.role] } : { [F.member.tier]: STANDARD_TIER[0]!.toUpperCase() + STANDARD_TIER.slice(1) }),
     ...(more.role || more.proved ? { [F.member.confirmed]: new Date().toISOString() } : {}),
+    // (with points off, shared/rules.ts, an account begins with none, and there is no reason to give for any)
     [F.member.points]: STARTING_POINTS,
-    [F.member.reason]: 'A welcome from Shrug',
+    ...(POINTS ? { [F.member.reason]: 'A welcome from Shrug' } : {}),
     [F.member.since]: String(new Date().getUTCFullYear()),
     ...(more.phone ? { [F.member.phone]: more.phone } : {}),
     ...(more.shipTo ? { [F.member.shipTo]: more.shipTo } : {}),

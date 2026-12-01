@@ -45,7 +45,11 @@ const check = (name, ok, detail = '') => {
         turn: w.querySelector('.st-turn')?.textContent ?? null,
         wordSize: parseFloat(getComputedStyle(w.querySelector('.fl-word') ?? w).fontSize),
         wordFits: [...w.querySelectorAll('.fl-word > span')].every(inside),
-        back: w.querySelector('.wxbar__back')?.textContent.trim() ?? null,
+        // (the bar's way back, as it is read out: "Back to Scuderia Red". It is the one every store's bar has,
+        // storefront.tsx's StoreBack, and what is seen of it is a chevron and where it leads)
+        back: w.querySelector('.wxbar .storeback')?.textContent.trim() ?? null,
+        backFirst: w.querySelector('.wxbar .storeback') ? w.querySelector('.wxbar .storeback') === w.querySelector('.wxbar').firstElementChild : null,
+        home: w.querySelector('.wxbar__home')?.getAttribute('aria-label') ?? null,
         pills: [...w.querySelectorAll('.wxbar .pill')].map((x) => `${x.textContent.trim()}${x.getAttribute('aria-pressed') === 'true' ? '*' : ''}`).join(' | '),
         wallet: w.querySelector('.wxbar__wallet')?.textContent.trim() ?? null,
       }
@@ -66,7 +70,7 @@ const check = (name, ok, detail = '') => {
   const ownRow = (frame = f) => frame.locator('.ui-own').evaluate((row) => { const b = row.querySelector('.ui-btn'); const says = row.querySelector('.ui-own__says'); const r = row.getBoundingClientRect(); const br = b.getBoundingClientRect(); const sr = says.getBoundingClientRect(); return { says: says.innerText.replace(/\s+/g, ' ').trim(), button: b.textContent.trim(), tall: Math.round(br.height), wide: Math.round(br.width), type: getComputedStyle(b).fontSize, atRight: Math.abs(r.right - br.right) <= 1, atLeft: Math.abs(sr.left - r.left) <= 1, beside: sr.right <= br.left && Math.abs((sr.top + sr.bottom) / 2 - (br.top + br.bottom) / 2) <= 2, room: Math.round(r.width) } })
   /** A small button, as Own's "Own today" is: 38 tall, in 14px type, and no wider than a part of its row. */
   const small = (row) => row.tall === 38 && row.type === '14px' && row.wide < row.room / 2 && row.atRight && row.atLeft && row.beside
-  /** Checkout, as it stands in the frame: its parts from its head down, its one sum and what that is made of, the points, the field for a code, the buttons that pay and whether each is in sight, the address on file or the fields for one, and where the keyboard is (lib.cjs, `checkout`). */
+  /** Checkout, as it stands in the frame: its parts from its head down, its one sum and what that is made of, the points (of which there are none now), the field for a code, the buttons that pay and whether each is in sight, the address on file or the fields for one, and where the keyboard is (lib.cjs, `checkout`). */
   const checkoutOf = (frame = f) => frame.locator('.ui-col.co').evaluate(A.checkout)
   /** What a visitor is asked at checkout's head, their name and their email: whether each is whole in sight under the heading that stays at the column's head, whether they are side by side, and which of them the keyboard is in. */
   const askedFirst = (frame = f) => frame.locator('.ui-col.co').evaluate((col) => { const head = col.querySelector('.co-head').getBoundingClientRect(); const c = col.getBoundingClientRect(); const seen = (el) => { if (!el) return null; const r = el.getBoundingClientRect(); return r.top >= head.bottom - 1 && r.bottom <= c.bottom + 1 }; const name = col.querySelector('.ui-pair input:not([type=email])'); const email = col.querySelector('.ui-pair input[type=email]'); const [n, e] = [name, email].map((el) => el?.getBoundingClientRect()); const on = document.activeElement; return { name: seen(name), email: seen(email), beside: n && e ? Math.round(n.top) === Math.round(e.top) && n.right <= e.left : null, keyboard: on === name ? 'name' : on === email ? 'email' : null } })
@@ -184,7 +188,19 @@ const check = (name, ok, detail = '') => {
   await p.locator(`${W} .wxbar__back`).click()
   await p.waitForTimeout(600)
   s = await studio()
-  check('Back returns to the chair, in the color it was', s.view === 'studio' && s.name === 'Scuderia Red' && s.back === null, JSON.stringify({ view: s.view, name: s.name, back: s.back }))
+  check('Back returns to the chair, in the color it was', s.view === 'studio' && s.name === 'Scuderia Red', JSON.stringify({ view: s.view, name: s.name, back: s.back }))
+  // (Dom, 1 Dec: "Simple back button within all stores. Niv didn't know that clicking the name would take him back…
+  // Unify." In a color's studio the only way back to the colors was Workspace's name itself)
+  check('in a color’s studio the bar’s left is the way back to the colors, “‹ WS”, where the W/S mark stands on the colors: the name is not there to be the way back', s.back === 'Back to WS' && s.backFirst === true && s.home === null, JSON.stringify({ back: s.back, first: s.backFirst, home: s.home }))
+  await p.locator(`${W} .wxbar .storeback`).focus()
+  await p.keyboard.press('Enter')
+  await p.waitForTimeout(700)
+  s = await studio()
+  check('pressed (by the keyboard here), it is the colors again, which are its front: its W/S mark is in the bar (read out as WS), and no way back', s.view === 'first' && s.back === null && s.home === 'WS: all the colors', JSON.stringify({ view: s.view, back: s.back, home: s.home }))
+  await p.locator(`${W} .fl-slab`, { hasText: 'Scuderia Red' }).click()
+  await p.waitForSelector(`${W} .fl.st .fl-btn`, { timeout: 15000 })
+  await p.waitForTimeout(1200)
+  s = await studio()
 
   // ---- BTS: how it is made, as a wall
   await p.locator(`${W} .wxbar .pill`, { hasText: 'BTS' }).click()
@@ -283,9 +299,9 @@ const check = (name, ok, detail = '') => {
   s = await studio()
   at = await inFrame()
   pg = await page()
-  check('logged in from there, they are still on the chair’s page, with their balance in the bar', s.view === 'buy' && at.search === '?k=chairs&p=chair-scuderia-red' && s.back === 'Back to Scuderia Red' && s.wallet === '200' && (await p.locator('.account').count()) === 0, JSON.stringify({ view: s.view, at, back: s.back, wallet: s.wallet }))
+  check('logged in from there, they are still on the chair’s page; there is no balance in the bar, for a member either', s.view === 'buy' && at.search === '?k=chairs&p=chair-scuderia-red' && s.back === 'Back to Scuderia Red' && s.wallet === null && (await p.locator('.account').count()) === 0, JSON.stringify({ view: s.view, at, back: s.back, wallet: s.wallet }))
   // (Dom, 1 Dec: "Add MSRP above to show the price that they would have been paying if they were logged out")
-  check('and the page is a member’s now: the MSRP, $1,300, over the VIP price, $1,100; their 200 points take $20 off, $70 sends it, and it comes to $1,150', /\| MSRP \| \$1,300 \| VIP price \| \$1,100 \|.*200 points \| of your 200 \| −\$20 \|.*Shipping \| \$70 \| Total \| \$1,150 \| \$1,150 · Available now \| Buy$/.test(pg.col) && !/\| Price \|/.test(pg.col) && !/Points can take up to/i.test(pg.col), pg.col)
+  check('and the page is a member’s now: the MSRP, $1,300, over the VIP price, $1,100; $70 sends it, and it comes to $1,170. Nothing is taken off for points, and nothing on the page says the word', /\| MSRP \| \$1,300 \| VIP price \| \$1,100 \| Shipping \| \$70 \| Total \| \$1,170 \| \$1,170 · Available now \| Buy$/.test(pg.col) && !/\| Price \|/.test(pg.col) && !/points?\b|\bpts\b/i.test(pg.col), pg.col)
   const msrp = await f.locator('.ui-card.rows').first().evaluate((dl) => { const rows = [...dl.children]; const row = dl.querySelector('.msrp'); const s = row?.querySelector('s'); const vip = rows.find((d) => /^VIP price/.test(d.textContent)); return { struck: !!s && /line-through/.test(getComputedStyle(s).textDecorationLine), says: s?.textContent ?? null, over: !!row && !!vip && rows.indexOf(row) === rows.indexOf(vip) - 1 && row.getBoundingClientRect().bottom <= vip.getBoundingClientRect().top + 1, quiet: !!row && !!vip && parseFloat(getComputedStyle(row.querySelector('dd')).fontSize) < parseFloat(getComputedStyle(vip.querySelector('dd')).fontSize), vip: vip?.querySelector('s') ? 'struck' : 'plain' } })
   check('the MSRP is struck through, in smaller type, in the row above the VIP price, which is not struck', msrp.struck && msrp.says === '$1,300' && msrp.over && msrp.quiet && msrp.vip === 'plain', JSON.stringify(msrp))
   check('a member is not told that members pay less, nor asked to log in for anything', (await f.locator('.ui-vip').count()) === 0 && !/Members pay less|Log in/i.test(pg.col), pg.col)
@@ -329,12 +345,12 @@ const check = (name, ok, detail = '') => {
   s = await studio()
   at = await inFrame()
   pg = await page()
-  check('"Learn More" opens the store’s page for that chair inside Workspace: no other window, a Back to the color, and their balance in the bar', s.view === 'buy' && (await p.evaluate(() => document.querySelector('.wf[data-active]')?.dataset.app)) === 'workspace' && at.path === '/vip/store/' && at.search === '?k=chairs&p=chair-championship-green' && s.back === 'Back to Championship Green' && s.wallet === '200', JSON.stringify({ view: s.view, at, back: s.back, wallet: s.wallet }))
+  check('"Learn More" opens the store’s page for that chair inside Workspace: no other window, a Back to the color at the bar’s left, and no balance in the bar', s.view === 'buy' && (await p.evaluate(() => document.querySelector('.wf[data-active]')?.dataset.app)) === 'workspace' && at.path === '/vip/store/' && at.search === '?k=chairs&p=chair-championship-green' && s.back === 'Back to Championship Green' && s.backFirst === true && s.wallet === null, JSON.stringify({ view: s.view, at, back: s.back, wallet: s.wallet }))
   check('the page is dark, as Own’s is: not drawn in the chair’s color but on the store’s own ground, and so is the window round it; and the chair is called by its color: "Championship Green", not "Workspace, …", with no "Chair" over it', pg.tint === null && pg.ground === '12,12,13' && s.ground === 'rgb(12, 12, 13)' && pg.title === 'Championship Green' && !/^Chair \|/.test(pg.col) && !/Workspace,/.test(pg.col), JSON.stringify(pg))
-  check('it is priced in dollars, as a member is: the MSRP, $1,300, over the VIP price, $1,100, which every color but Matte Leather is; their points bring it down, and nothing says how much points can take off', /\| MSRP \| \$1,300 \| VIP price \| \$1,100 \|.*200 points \| of your 200 \| −\$20 \|.*Shipping \| \$70 \| Total \| \$1,150 \|/.test(pg.col) && !/Points can take up to/i.test(pg.col), pg.col)
+  check('it is priced in dollars, as a member is: the MSRP, $1,300, over the VIP price, $1,100, which every color but Matte Leather is; with the $70 that sends it, $1,170. There is no row of points and no slider', /\| MSRP \| \$1,300 \| VIP price \| \$1,100 \| Shipping \| \$70 \| Total \| \$1,170 \|/.test(pg.col) && !/points?\b|\bpts\b/i.test(pg.col) && (await f.locator('.ui-range, .pm').count()) === 0, pg.col)
   // (Dom, 1 Dec: "Make the checkout button small to match with the checkout button in the ArtStore")
   row = await ownRow()
-  check('at its foot is the row: what it comes to, with their points off and the shipping on, at the left, and the small button, "Buy", at the right; the button no longer carries the figure', /^\$1,150 · /.test(row.says) && row.button === 'Buy' && small(row) && !/Buy for/.test(pg.col), JSON.stringify(row))
+  check('at its foot is the row: what it comes to, with the shipping on, at the left, and the small button, "Buy", at the right; the button no longer carries the figure', /^\$1,170 · /.test(row.says) && row.button === 'Buy' && small(row) && !/Buy for/.test(pg.col), JSON.stringify(row))
   // (the row says how the chair stands, and of one of the sixteen more it says what the studio has just said of it)
   check('the row does not say that a color made to order is "Available now": it says what the studio they came from says, "Made to Order · 2–3 weeks"', !/Available now/.test(row.says) && / · Made to Order · 2–3 weeks$/.test(row.says), row.says)
   check('the chair’s page fits the window', at.over <= 0 && at.wide <= 0, JSON.stringify(at))
@@ -355,25 +371,26 @@ const check = (name, ok, detail = '') => {
   at = await inFrame()
   // (Dom, 1 Dec: "We don't need a reminder of the product at the top of the checkout area on the WS chair
   // checkout page"; and the final purchase screen made simpler, later that day)
-  check('checkout is dark too, and has no reminder of the chair at its head: the points they are using and the one sum it comes to, the field for a code, and the quick way to pay, Apple Pay; then, under “or pay by card”, with nowhere on file to send it, the fields for where it goes, and the button that takes the card', pg.ground === '12,12,13' && co.parts === 'heading > the sum > code > Pay with Apple Pay > or pay by card > address fields > Pay $1,150' && co.down && (await f.locator('.ui-item').count()) === 0 && !/Championship Green|Workspace,/.test(pg.col) && (await f.locator('.co-head a[aria-label="Back to Championship Green"]').count()) === 1, JSON.stringify({ parts: co.parts, col: pg.col }))
+  check('checkout is dark too, and has no reminder of the chair at its head: the one sum it comes to, the field for a code, and the quick way to pay, Apple Pay; then, under “or pay by card”, with nowhere on file to send it, the fields for where it goes, and the button that takes the card', pg.ground === '12,12,13' && co.parts === 'heading > the sum > code > Pay with Apple Pay > or pay by card > address fields > Pay $1,170' && co.down && (await f.locator('.ui-item').count()) === 0 && !/Championship Green|Workspace,/.test(pg.col) && (await f.locator('.co-head a[aria-label="Back to Championship Green"]').count()) === 1, JSON.stringify({ parts: co.parts, col: pg.col }))
   // (the address was asked at its head, with the keyboard in it, until 1 Dec. Apple Pay brings its own: the quick
   // way is first now and asks for nothing, so the keyboard is not put in a field it may never need)
-  check('as it opens, the points, the sum, the field for a code and the quick way to pay are in sight under its heading, with nothing scrolled away, and the fields for where it goes begin under them; the keyboard is not put in the address', co.pays[0].says === 'Pay with Apple Pay' && co.pays[0].seen && co.scrolled === 0 && co.keyboard === null && co.fields[0].seen, JSON.stringify({ pays: co.pays, scrolled: co.scrolled, keyboard: co.keyboard }))
-  check('its sum is one line, “Total using 200 points”, $1,150, with the points and their slider over it and what it is made of under it: the VIP price, $1,100, and the $70 that sends it. The MSRP, struck through on the chair’s own page, is not said again here; and it fits the window', co.rows === 0 && co.total === 'Total using 200 points' && co.sum === '$1,150' && co.made === 'VIP price $1,100 · Shipping $70' && co.points === '200 | 200 points | of your 200 | −$20' && co.slider && co.pointsTall < 60 && /^Checkout \| 200 \| 200 points \| of your 200 \| −\$20 \| Total using 200 points \| \$1,150 \| VIP price \$1,100 · Shipping \$70 \| Code or referral email \| Apply \| Pay with Apple Pay \| or pay by card \| Ship to \|/.test(pg.col) && !/MSRP/.test(pg.col) && (await f.locator('.ui-col s').count()) === 0 && at.over <= 0 && at.wide <= 0, pg.col)
+  check('as it opens, the sum, the field for a code and the quick way to pay are in sight under its heading, with nothing scrolled away, and the fields for where it goes begin under them; the keyboard is not put in the address', co.pays[0].says === 'Pay with Apple Pay' && co.pays[0].seen && co.scrolled === 0 && co.keyboard === null && co.fields[0].seen, JSON.stringify({ pays: co.pays, scrolled: co.scrolled, keyboard: co.keyboard }))
+  check('its sum is one line, “Total”, $1,170, with no row of points or slider over it, and what it is made of under it: the VIP price, $1,100, and the $70 that sends it. The MSRP, struck through on the chair’s own page, is not said again here; and it fits the window', co.rows === 0 && co.total === 'Total' && co.sum === '$1,170' && co.made === 'VIP price $1,100 · Shipping $70' && co.points === null && !co.slider && co.pointsTall === 0 && /^Checkout \| Total \| \$1,170 \| VIP price \$1,100 · Shipping \$70 \| Code or referral email \| Apply \| Pay with Apple Pay \| or pay by card \| Ship to \|/.test(pg.col) && !/points?\b|\bpts\b/i.test(pg.col) && !/MSRP/.test(pg.col) && (await f.locator('.ui-col s').count()) === 0 && at.over <= 0 && at.wide <= 0, pg.col)
   check('where it goes is asked a part at a time, each field telling the browser which part of a shipping address it is: whoever it is for, the street, an apartment or suite, the city, the state, the ZIP code and the country', co.fields.map((x) => `${x.said}=${x.fills}`).join(' | ') === 'Full name=shipping name | Street address=shipping address-line1 | Apartment, suite (optional)=shipping address-line2 | City=shipping address-level2 | State=shipping address-level1 | ZIP code=shipping postal-code | Country=shipping country' && co.fields[6].has === 'United States' && (await f.locator('.ui-col textarea').count()) === 0, JSON.stringify(co.fields.map((x) => [x.said, x.fills, x.has])))
   await A.address(f)
   await p.waitForTimeout(900)
   co = await checkoutOf()
   const paying = { button: co.pays[co.pays.length - 1], asked: await f.locator('.co-addr').count(), typed: co.fields.map((x) => x.has).join(' | '), told: co.told }
-  check('with the address typed, a part to each field, the card’s button under it is in sight and says what will be paid, $1,150; the address is asked for in the one place, and nothing is said to be wrong with it', paying.button.says === 'Pay $1,150' && paying.button.seen && paying.asked === 1 && paying.typed === 'Riley Chen | 1 Example St |  | San Francisco | CA | 94110 | United States' && paying.told === null, JSON.stringify(paying))
+  check('with the address typed, a part to each field, the card’s button under it is in sight and says what will be paid, $1,170; the address is asked for in the one place, and nothing is said to be wrong with it', paying.button.says === 'Pay $1,170' && paying.button.seen && paying.asked === 1 && paying.typed === 'Riley Chen | 1 Example St |  | San Francisco | CA | 94110 | United States' && paying.told === null, JSON.stringify(paying))
   await f.locator('.ui-col .ui-btn', { hasText: /^Pay \$/ }).click()
   await f.locator('.ui-check, .ui-earned').first().waitFor({ timeout: 20000 })
   await p.waitForTimeout(1200)
   pg = await page()
   s = await studio()
-  check('bought: the receipt is dark too, and says what was earned: "You earned 200 points for this purchase."', pg.ground === '12,12,13' && /You earned 200 points for this purchase\./.test(pg.col), pg.col.slice(0, 500))
-  check('the receipt names the chair by its color, and says what was paid, in dollars and in points', /Item \| Championship Green \| Paid \| \$1,150 \| \+ \| 200 \| 200 points \|/.test(pg.col), pg.col.slice(0, 500))
-  check('the balance in the bar is theirs after it: the 200 spent, and 200 earned', s.wallet === '200', String(s.wallet))
+  // (a chair awarded 200 points, and its receipt said so, until points were taken out of the product: Dom, 1 Dec)
+  check('bought: the receipt is dark too, and says nothing was earned: buying a chair awards nothing, and no line of the receipt is about points', pg.ground === '12,12,13' && /It’s yours\./.test(pg.col) && !/earned|points?\b|\bpts\b/i.test(pg.col) && (await f.locator('.ui-earned, .pm').count()) === 0, pg.col.slice(0, 500))
+  check('the receipt names the chair by its color, and says what was paid, in dollars', /Item \| Championship Green \| Paid \| \$1,170 \| Ship to \|/.test(pg.col), pg.col.slice(0, 500))
+  check('there is no balance in the bar after it, as there was none before', s.wallet === null, String(s.wallet))
   const after = await p.evaluate((W) => { const d = document.querySelector(`${W} .wx-buy iframe`).contentDocument; return { yours: [...d.querySelectorAll('.ui-media *, .ui-shot *, figure *')].filter((e) => /^Yours$/.test(e.textContent.trim())).length, drawing: /A drawing, not a photograph/i.test(d.body.innerText) } }, W)
   check('nothing over the picture says "Yours", or that it is a drawing', after.yours === 0 && !after.drawing, JSON.stringify(after))
   // the row along the foot stays where it was scrolled to when one of it is picked, as a shelf is browsed (Dom, 27 Nov)
@@ -392,18 +409,18 @@ const check = (name, ok, detail = '') => {
   await p.waitForTimeout(900)
   pg = await page()
   row = await ownRow()
-  check('Matte Leather is $1,200 struck over a VIP price of $1,000: with their 200 points and the shipping it comes to $1,050, which the row at the foot says beside the small button', /\| MSRP \| \$1,200 \| VIP price \| \$1,000 \|.*200 points \| of your 200 \| −\$20 \|.*Shipping \| \$70 \| Total \| \$1,050 \| \$1,050 · Available now \| Buy$/.test(pg.col) && row.says === '$1,050 · Available now' && row.button === 'Buy' && small(row), pg.col)
+  check('Matte Leather is $1,200 struck over a VIP price of $1,000: with the shipping it comes to $1,070, which the row at the foot says beside the small button', /\| MSRP \| \$1,200 \| VIP price \| \$1,000 \| Shipping \| \$70 \| Total \| \$1,070 \| \$1,070 · Available now \| Buy$/.test(pg.col) && row.says === '$1,070 · Available now' && row.button === 'Buy' && small(row), pg.col)
   await f.locator('.ui-own .ui-btn').click()
   await f.locator('.ui-pay .ui-btn', { hasText: /^Pay \$/ }).waitFor({ timeout: 20000 })
   await p.waitForTimeout(900)
   pg = await page()
   co = await checkoutOf()
   at = await inFrame()
-  check('with an address on file, a chair’s checkout does not ask where it goes: it says it in a line under “or pay by card”, with the way to change it, over the button that takes the card; and there is still no reminder of the chair', co.parts === 'heading > the sum > code > Pay with Apple Pay > or pay by card > address on file > Pay $1,050' && co.down && co.onFile === 'Ship to Riley Chen, 1 Example St, San Francisco, CA 94110 | Change' && co.fields.length === 0 && (await f.locator('.ui-col textarea').count()) === 0 && (await f.locator('.ui-item').count()) === 0, JSON.stringify({ parts: co.parts, col: pg.col }))
+  check('with an address on file, a chair’s checkout does not ask where it goes: it says it in a line under “or pay by card”, with the way to change it, over the button that takes the card; and there is still no reminder of the chair', co.parts === 'heading > the sum > code > Pay with Apple Pay > or pay by card > address on file > Pay $1,070' && co.down && co.onFile === 'Ship to Riley Chen, 1 Example St, San Francisco, CA 94110 | Change' && co.fields.length === 0 && (await f.locator('.ui-col textarea').count()) === 0 && (await f.locator('.ui-item').count()) === 0, JSON.stringify({ parts: co.parts, col: pg.col }))
   // (the measure the lead set for it, 1 Dec: "with a 1440x900 screen and the chair's window at its usual size, a
-  // member with an address on file sees the whole checkout (points, the sum, the code, both ways to pay) without
+  // member with an address on file sees the whole checkout (the sum, the code, both ways to pay; and, until 1 Dec, their points) without
   // scrolling")
-  check('…and the whole of it is in sight in the window as it opens, with nothing to scroll: the points and their slider; the one sum, “Total using 200 points”, $1,050, with the VIP price and the shipping under it; the field for a code; and both ways to pay, small ones', co.over <= 0 && co.scrolled === 0 && at.over <= 0 && co.rows === 0 && co.total === 'Total using 200 points' && co.sum === '$1,050' && co.made === 'VIP price $1,000 · Shipping $70' && co.points === '200 | 200 points | of your 200 | −$20' && co.slider && co.code?.tall === 40 && co.pays.map((b) => b.says).join(' | ') === 'Pay with Apple Pay | Pay $1,050' && co.pays.every((b) => b.seen && b.tall === 40 && b.type === '14px') && /^Checkout \| 200 \| 200 points \| of your 200 \| −\$20 \| Total using 200 points \| \$1,050 \| VIP price \$1,000 · Shipping \$70 \| Code or referral email \| Apply \| Pay with Apple Pay \| or pay by card \| Ship to Riley Chen, 1 Example St, San Francisco, CA 94110 \| Change \| Pay \$1,050$/.test(pg.col), JSON.stringify({ over: co.over, total: co.total, sum: co.sum, made: co.made, pays: co.pays, col: pg.col }))
+  check('…and the whole of it is in sight in the window as it opens, with nothing to scroll: the one sum, “Total”, $1,070, with the VIP price and the shipping under it; the field for a code; and both ways to pay, small ones. There is no row of points and no slider', co.over <= 0 && co.scrolled === 0 && at.over <= 0 && co.rows === 0 && co.total === 'Total' && co.sum === '$1,070' && co.made === 'VIP price $1,000 · Shipping $70' && co.points === null && !co.slider && co.code?.tall === 40 && co.pays.map((b) => b.says).join(' | ') === 'Pay with Apple Pay | Pay $1,070' && co.pays.every((b) => b.seen && b.tall === 40 && b.type === '14px') && /^Checkout \| Total \| \$1,070 \| VIP price \$1,000 · Shipping \$70 \| Code or referral email \| Apply \| Pay with Apple Pay \| or pay by card \| Ship to Riley Chen, 1 Example St, San Francisco, CA 94110 \| Change \| Pay \$1,070$/.test(pg.col), JSON.stringify({ over: co.over, total: co.total, sum: co.sum, made: co.made, pays: co.pays, col: pg.col }))
   await f.locator('.co-head a[aria-label="Back to Matte Leather"]').click()
   await f.locator('.ui-own .ui-btn').waitFor({ timeout: 20000 })
   await p.waitForTimeout(300)
@@ -487,7 +504,7 @@ const check = (name, ok, detail = '') => {
   await v.locator('.mc').first().waitFor({ timeout: 20000 })
   await p.waitForTimeout(600)
   const mine = (await v.locator('body').innerText()).replace(/\s*\n\s*/g, ' | ')
-  check('the chair is in My VIP, with what it earned: 200 points awarded for it', /Championship Green/.test(mine) && /Awarded for .*Championship Green[^|]*\| [^|]*\| ?\+200|\+200/.test(mine) && /Balance \| 200/.test(mine), mine.slice(mine.indexOf('Purchase history'), mine.indexOf('Purchase history') + 420))
+  check('the chair is in My VIP, among their purchases at what was paid for it, and nothing there says it earned anything: no points awarded, and no balance', /Purchase history \| Workspace, Championship Green \| [^|]+ \| Ordered \| \$1,170 \|/.test(mine) && !/Awarded|Balance|points?\b|\bpts\b|\+200/i.test(mine), mine.slice(mine.indexOf('Purchase history'), mine.indexOf('Purchase history') + 420))
   // ---- loaded again, the studio's tray is the eight: what was added to it on the last visit is not on it (Dom, 27 Nov)
   await p.click('.dock [data-dock-app="workspace"]')
   await p.waitForSelector(`${W}[data-open] .fl-slab`, { timeout: 15000 })
@@ -541,16 +558,27 @@ const check = (name, ok, detail = '') => {
   t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty' })
   p = t.page
   const bought = {}
+  const landed = {}
+  const NAMED = { 'scuderia-red': 'Scuderia Red', smurf: 'Smurf', 'dazzling-pink': 'Dazzling Pink' }
   for (const color of ['scuderia-red', 'smurf', 'dazzling-pink']) {
+    // (by the address the desk has for that chair, which is what a link of the store's pages carries and where
+    // one opened in a tab of its own lands: Workspace, on the page the chair is bought on. The page by itself,
+    // /vip/store/?k=chairs&p=…, was looked at here until 1 Dec; opened so it goes to this address)
     await p.goto(`${BASE}vip/store/?k=chairs&p=chair-${color}`)
-    await p.locator('.ui-media-pic').first().waitFor({ timeout: 20000 })
-    await p.locator('.ui-media-pic').first().evaluate((img) => img.complete || new Promise((done) => { img.addEventListener('load', done, { once: true }); setTimeout(done, 8000) }))
-    bought[color] = await p.evaluate(() => { const pics = [...document.querySelectorAll('.ui-media .ui-media-pic')]; const img = pics[0]; return { says: document.querySelector('.ui-col').innerText.replace(/\s*\n\s*/g, ' | '), pictures: pics.length, dots: document.querySelectorAll('.ui-dots button').length, arrows: document.querySelectorAll('.ui-media [aria-label="Next picture"], .ui-media [aria-label="Previous picture"]').length, src: img.currentSrc.split('/').slice(-3).join('/'), wide: img.naturalWidth > img.naturalHeight, loaded: img.naturalWidth >= 200, fit: getComputedStyle(img).objectFit } })
+    await p.waitForSelector(`${W}[data-open] .wx-buy iframe`, { timeout: 30000 })
+    const page = p.frameLocator(`${W} .wx-buy iframe`)
+    await page.locator('.ui-media-pic').first().waitFor({ timeout: 20000 })
+    await page.locator('.ui-media-pic').first().evaluate((img) => img.complete || new Promise((done) => { img.addEventListener('load', done, { once: true }); setTimeout(done, 8000) }))
+    await p.waitForTimeout(600)
+    landed[color] = { at: await p.evaluate(() => location.pathname + location.search), front: await p.evaluate(() => document.querySelector('.wf[data-active]')?.dataset.app ?? null), frame: (await inFrame()).search, back: (await studio()).back }
+    bought[color] = await page.locator('body').evaluate(() => { const pics = [...document.querySelectorAll('.ui-media .ui-media-pic')]; const img = pics[0]; return { says: document.querySelector('.ui-col').innerText.replace(/\s*\n\s*/g, ' | '), pictures: pics.length, dots: document.querySelectorAll('.ui-dots button').length, arrows: document.querySelectorAll('.ui-media [aria-label="Next picture"], .ui-media [aria-label="Previous picture"]').length, src: img.currentSrc.split('/').slice(-3).join('/'), wide: img.naturalWidth > img.naturalHeight, loaded: img.naturalWidth >= 200, fit: getComputedStyle(img).objectFit } })
   }
   const alone = (color) => { const b = bought[color]; return b.pictures === 1 && b.dots === 0 && b.arrows === 0 && new RegExp(`^${color}/lead/landscape(-[sm]\\.webp|\\.jpg)$`).test(b.src) && b.wide && b.loaded && b.fit === 'cover' }
   check('the page a chair is bought on has one picture and no more, its landscape, filling its panel: Scuderia Red (which had its upright after it), Smurf and Dazzling Pink (whose landscapes are the ones Dom sent on 30 Nov)', ['scuderia-red', 'smurf', 'dazzling-pink'].every(alone), JSON.stringify(Object.fromEntries(Object.entries(bought).map(([color, b]) => [color, { ...b, says: undefined }]))))
-  // (the store's own page, outside any window of the desk, is a visitor's here: nobody is logged in)
-  check('on the store’s own page too a visitor is shown what each of them costs someone who is not logged in, $1,300, of the eight and of the sixteen alike, with the way to the VIP price and the small button', ['scuderia-red', 'smurf', 'dazzling-pink'].every((color) => /\| Price \| \$1,300 \| Shipping \| \$70 \| Total \| \$1,370 \| Members pay less\. Log in for the VIP price \| \$1,370 · [^|]+ \| Buy$/.test(bought[color].says) && !/\| MSRP \||\| VIP price \||enquire|1,100/i.test(bought[color].says)), JSON.stringify(Object.fromEntries(Object.entries(bought).map(([color, b]) => [color, b.says]))))
+  // (Dom, 1 Dec: a store's page opened in a window of its own "shows an old version of the product". It lands on the desk now)
+  check('the address of a chair’s page in the frame, opened by itself, lands on the desk with Workspace in front on the page that chair is bought on, in that chair’s color with the way back to its studio; the desk’s address names the chair', ['scuderia-red', 'smurf', 'dazzling-pink'].every((color) => landed[color].at === `/?open=workspace&at=chair-${color}` && landed[color].front === 'workspace' && landed[color].frame === `?k=chairs&p=chair-${color}` && landed[color].back === `Back to ${NAMED[color]}`), JSON.stringify(landed))
+  // (nobody is logged in here: the page is a visitor's)
+  check('there too a visitor is shown what each of them costs someone who is not logged in, $1,300, of the eight and of the sixteen alike, with the way to the VIP price and the small button', ['scuderia-red', 'smurf', 'dazzling-pink'].every((color) => /\| Price \| \$1,300 \| Shipping \| \$70 \| Total \| \$1,370 \| Members pay less\. Log in for the VIP price \| \$1,370 · [^|]+ \| Buy$/.test(bought[color].says) && !/\| MSRP \||\| VIP price \||enquire|1,100/i.test(bought[color].says)), JSON.stringify(Object.fromEntries(Object.entries(bought).map(([color, b]) => [color, b.says]))))
   await t.ctx.close()
 
   // ---- a visitor buys a chair (Dom, 1 Dec): at its MSRP, which for Matte Leather is $1,200. The payment makes
@@ -595,21 +623,21 @@ const check = (name, ok, detail = '') => {
   seen = await page()
   const deskBar = (await p.locator('.menubar__login').innerText()).replace(/\s+/g, ' ').trim()
   check('a visitor pays the MSRP and nothing less: the card’s button says $1,270, and the receipt says it was paid, for Matte Leather, and where it is going, under the name they gave at checkout’s head', forWhom === 'Casey Morgan' && toPay === 'Pay $1,270' && /^It’s yours\./.test(seen.col) && /Item \| Matte Leather \| Paid \| \$1,270 \| Ship to \| Casey Morgan/.test(seen.col), JSON.stringify({ toPay, col: seen.col.slice(0, 400) }))
-  check('the payment makes their account, as with anything a visitor buys: the page says so and asks for a number, the desk knows them by the name they gave, and the bar has their balance, the 200 an account begins with and the 200 a chair awards', /You earned 200 points for this purchase\./.test(seen.col) && /You have an account now\./.test(seen.col) && /casey@example\.test/.test(seen.col) && /Casey/.test(deskBar) && (await studio()).wallet === '400', JSON.stringify({ deskBar, wallet: (await studio()).wallet, col: seen.col.slice(-260) }))
+  check('the payment makes their account, as with anything a visitor buys: the page says so and asks for a number, and the desk knows them by the name they gave; the account begins with no points and the chair awards none, so nothing is said of any and the bar has no balance', !/earned|points?\b|\bpts\b/i.test(seen.col) && /You have an account now\./.test(seen.col) && /casey@example\.test/.test(seen.col) && /Casey/.test(deskBar) && (await studio()).wallet === null, JSON.stringify({ deskBar, wallet: (await studio()).wallet, col: seen.col.slice(-260) }))
   await g.locator('.ui-link, button', { hasText: 'Not now' }).first().click()
   await p.waitForTimeout(700)
   await g.locator('.ui-rail a', { hasText: 'Scuderia Red' }).first().click()
   await g.locator('.ui-col h1', { hasText: 'Scuderia Red' }).waitFor({ timeout: 20000 })
   await p.waitForTimeout(900)
   seen = await page()
-  check('with an account, the next chair they look at is at the VIP price: $1,300 struck over $1,100, their 400 points taking $40 off, and nothing asking them to log in', /\| MSRP \| \$1,300 \| VIP price \| \$1,100 \|.*400 points \| of your 400 \| −\$40 \|.*Shipping \| \$70 \| Total \| \$1,130 \| \$1,130 · Available now \| Buy$/.test(seen.col) && (await g.locator('.ui-vip').count()) === 0, seen.col)
+  check('with an account, the next chair they look at is at the VIP price: $1,300 struck over $1,100, $1,170 with the shipping, nothing taken off for points, and nothing asking them to log in', /\| MSRP \| \$1,300 \| VIP price \| \$1,100 \| Shipping \| \$70 \| Total \| \$1,170 \| \$1,170 · Available now \| Buy$/.test(seen.col) && !/points?\b|\bpts\b/i.test(seen.col) && (await g.locator('.ui-vip').count()) === 0, seen.col)
   await p.click('.dock [data-dock-app="myvip"]')
   await p.waitForSelector('.wf[data-app="myvip"][data-open] iframe.storewin__frame', { timeout: 20000 })
   const theirs = p.frameLocator('.wf[data-app="myvip"] iframe.storewin__frame')
   await theirs.locator('.mc').first().waitFor({ timeout: 20000 })
   await p.waitForTimeout(700)
   const had = (await theirs.locator('body').innerText()).replace(/\s*\n\s*/g, ' | ')
-  check('the chair is in their My VIP at what they paid, $1,270, with the 200 points it awarded and the address they gave', /Purchase history \| Workspace, Matte Leather \| [^|]+ \| [^|]+ \| \$1,270 \|/.test(had) && /Awarded for Workspace, Matte Leather \| [^|]+ \| \+200/.test(had) && /Balance \| 400/.test(had) && /1 Example St/.test(had), had.slice(had.indexOf('Purchase history'), had.indexOf('Purchase history') + 300))
+  check('the chair is in their My VIP at what they paid, $1,270, with the address they gave, and nothing of points awarded or a balance', /Purchase history \| Workspace, Matte Leather \| [^|]+ \| [^|]+ \| \$1,270 \|/.test(had) && !/Awarded|Balance|points?\b|\bpts\b|\+200/i.test(had) && /1 Example St/.test(had), had.slice(had.indexOf('Purchase history'), had.indexOf('Purchase history') + 300))
   check('nothing went wrong on the way (a visitor buys a chair)', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
   await t.ctx.close()
 

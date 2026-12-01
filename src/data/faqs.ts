@@ -88,6 +88,13 @@ export function waysOn(question: string): WayOn[] {
 // and the hyphens ("artefacts", "sign-up", "color") are his. Only the apostrophes are set as the rest of the
 // site's are. There are two links and no more: the one he wrote to shrug.vc, at the address he gave it, and
 // the words "WS Store", which open the site's own Workspace.
+//
+// Nine of the ten are here. Points were taken out of the product (Dom, 1 Dec: "Remove points within the
+// product entirely"), and three of his ten spoke of them. The lead's decision, flagged to Dom: the fourth,
+// "What are points, and what can I do with them?", is not shown; the second says "with a card and first look
+// at what drops next" where it said "with a card, a pack of points and first look at what drops next"; and
+// the seventh says "when something new lands in the store" where it went on ", or when their points go up".
+// Not one other word of his is changed.
 export const FAQS: Faq[] = [
   {
     question: 'What is Shrug.VIP?',
@@ -97,15 +104,11 @@ export const FAQS: Faq[] = [
   {
     question: 'Who is it for, and do I need an invite?',
     answer:
-      'Anyone can come in, look around and get involved without creating an account. Sign in and you become a member, with a card, a pack of points and first look at what drops next. If you’re a founder, co-investor or a friend of Shrug, then you’re already on the list and we’ve got an account waiting for you. Just use the email address we have saved.',
+      'Anyone can come in, look around and get involved without creating an account. Sign in and you become a member, with a card and first look at what drops next. If you’re a founder, co-investor or a friend of Shrug, then you’re already on the list and we’ve got an account waiting for you. Just use the email address we have saved.',
   },
   {
     question: 'What do Silver, Gold and Black cards mean?',
     answer: 'Your card shapes what you can see and what you can redeem, and it changes color as you get more involved.',
-  },
-  {
-    question: 'What are points, and what can I do with them?',
-    answer: 'Points are how we say thank you. Spend them on products, books, art and chairs.',
   },
   {
     question: 'Where do the products come from?',
@@ -117,7 +120,7 @@ export const FAQS: Faq[] = [
   },
   {
     question: 'How will I know when something new drops?',
-    answer: 'Members will receive updates when something new lands in the store, or when their points go up. If you’re not a member yet, you can sign-up via the Log In button.',
+    answer: 'Members will receive updates when something new lands in the store. If you’re not a member yet, you can sign-up via the Log In button.',
   },
   {
     question: 'Who’s behind this?',

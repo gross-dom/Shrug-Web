@@ -129,7 +129,7 @@ const pageNow = (page) => page.evaluate(() => [...document.querySelectorAll('.sb
     await t.ctx.close()
   }
 
-  // ---- FAQs: all ten questions in sight on a phone with its browser's bars showing; where the screen is too short
+  // ---- FAQs: all nine questions (nine of his ten: the one about points went with points on 1 Dec) in sight on a phone with its browser's bars showing; where the screen is too short
   // for them all they scroll, and the list fades out at the end there is more past, so that it reads as going on ----
   for (const [w, h, allFit] of [[402, 700, true], [393, 660, false], [375, 667, false], [320, 568, false]]) {
     t = await A.open(browser, { device: { w, h, touch: true, dpr: 1 }, base: BASE, query: 'still' })
@@ -141,8 +141,8 @@ const pageNow = (page) => page.evaluate(() => [...document.querySelectorAll('.sb
       return { rows: rows.length, whole: rows.filter((x) => x === 'whole').length, scrolls: el.scrollHeight > el.clientHeight + 1, more: el.dataset.more ?? null, fades: [cs.maskImage, cs.webkitMaskImage].some((m) => /gradient/.test(m || '')) }
     })
     let l = await list()
-    if (allFit) check(`${w}x${h}: all ten questions are in sight in the FAQs folder, none of them cut`, l.rows === 10 && l.whole === 10 && !l.scrolls && l.more === null && !l.fades, JSON.stringify(l))
-    else if (!l.scrolls) check(`${w}x${h}: all ten questions fit`, l.whole === 10 && l.more === null, JSON.stringify(l))
+    if (allFit) check(`${w}x${h}: all nine questions are in sight in the FAQs folder, none of them cut`, l.rows === 9 && l.whole === 9 && !l.scrolls && l.more === null && !l.fades, JSON.stringify(l))
+    else if (!l.scrolls) check(`${w}x${h}: all nine questions fit`, l.rows === 9 && l.whole === 9 && l.more === null, JSON.stringify(l))
     else {
       check(`${w}x${h}: the questions scroll, and the list fades out at its foot to say there are more`, l.more === 'below' && l.fades, JSON.stringify(l))
       await t.page.evaluate(() => { const el = document.querySelector('.sb-open__notes'); el.scrollTop = el.scrollHeight }); await t.sleep(250)

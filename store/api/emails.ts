@@ -4,9 +4,10 @@ import { stopFor } from './_lib/emails/stop.js'
 import { json, read } from './_lib/http.js'
 import { rowOf } from './_lib/members.js'
 import { memberAsking, trouble } from './_lib/who.js'
-import { hidden } from '../shared/rules.js'
+import { hidden, POINTS } from '../shared/rules.js'
 
-// A member turns the points emails on or off for themselves (Members → No emails).
+// A member turns the news on or off for themselves (Members → No emails): new arrivals, and, where there are
+// points (shared/rules.ts), word of those.
 //
 // The link at the foot of such an email does the turning off too, for whoever it was sent to, with nobody
 // signed in (/api/emails?e=…, made by _lib/emails/stop.ts; Airtable says of No emails, "Ticked from the link
@@ -18,8 +19,9 @@ import { hidden } from '../shared/rules.js'
 /** The small page the link in an email leads to: what is asked, what was done, or that the link is not one of ours. */
 function page(state: 'ask' | 'done' | 'bad', email = ''): Response {
   const said = {
-    ask: { title: 'Stop these emails?', words: `Emails about points, and other news from Shrug.VIP, will stop coming to ${hidden(email)}. What is about an order of yours, and the codes you sign in with, will still come.` },
-    done: { title: 'Done.', words: 'No more emails about points, or other news from Shrug.VIP. You can turn them back on in My VIP.' },
+    // (with points off, shared/rules.ts, there are no emails about points to stop: it is the news that stops)
+    ask: { title: 'Stop these emails?', words: `${POINTS ? 'Emails about points, and other news from Shrug.VIP,' : 'News from Shrug.VIP'} will stop coming to ${hidden(email)}. What is about an order of yours, and the codes you sign in with, will still come.` },
+    done: { title: 'Done.', words: POINTS ? 'No more emails about points, or other news from Shrug.VIP. You can turn them back on in My VIP.' : 'No more news from Shrug.VIP. You can turn it back on in My VIP.' },
     bad: { title: 'This link doesn’t work.', words: 'You can turn emails off in My VIP instead.' },
   }[state]
   const html = `<!doctype html>

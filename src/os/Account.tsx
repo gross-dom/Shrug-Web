@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Moon, Plus, Sun } from 'lucide-react'
 import { FACES } from '../../store/shared/faces'
-import { hidden, phoneOf, POINTS_PER_DOLLAR, type Picture } from '../../store/shared/rules'
+import { hidden, phoneOf, POINTS, POINTS_PER_DOLLAR, type Picture } from '../../store/shared/rules'
 import { account, ACCOUNT_DEMO, addPhone, askLogIn, closeLogIn, demoLink, fundDocs, isLP, isTeam, keyboardBack, logIn, logOut, provePhone, refreshAccount, saveProfile, start, textTo, unlocked, verify, type Failed, type Member, type Why } from './account'
 import { asked } from './address'
 import { Face } from './Face'
@@ -31,6 +31,7 @@ const reachable = (app: AppId) => !wm.get().compact || onPhone(app)
 // number is lost asks for the code by email in place of the text ("Email me a code"), is logged in by it, and
 // may give a new number. The first time, a display name and a picture are asked for. Logged in, the bar shows
 // their picture and first name, and the sheet their points, the ways to the store and to Updates, and Log Out.
+// (With points off, store/shared/rules.ts, the sheet has no row for them: it begins with the way to My VIP.)
 
 export const SAID: Record<string, string> = {
   email: 'That doesn’t look like an email address.',
@@ -402,13 +403,15 @@ export function Sheet({ who, why, says, hold, onDone }: { who: Member | null; wh
         </div>
       </div>
       <hr />
-      <div className="account__row account__row--still">
-        Points
-        <small>
-          {me.points.toLocaleString('en-US')} pts · ${dollars.toLocaleString('en-US', { maximumFractionDigits: 2 })}
-          {ACCOUNT_DEMO ? ' · demo' : ''}
-        </small>
-      </div>
+      {POINTS && (
+        <div className="account__row account__row--still">
+          Points
+          <small>
+            {me.points.toLocaleString('en-US')} pts · ${dollars.toLocaleString('en-US', { maximumFractionDigits: 2 })}
+            {ACCOUNT_DEMO ? ' · demo' : ''}
+          </small>
+        </div>
+      )}
       <button type="button" className="account__row" onClick={() => (onDone(), launchApp('myvip'))}>
         Open My VIP
       </button>

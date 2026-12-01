@@ -1,4 +1,4 @@
-import { awardFor, countOf, discounted, dueCents, forVisitor, manyOf, mayHave, numberOf, onFile, promoLine, promoOf, PUBLIC, refusalOf, STARTING_POINTS, takesPromo, times, updateOf, VISITOR, wayOf, type Member, type Order, type OrderStatus, type Promo, type Product, type Update } from '../shared/rules'
+import { awardFor, countOf, discounted, dueCents, fmtPoints, forVisitor, manyOf, mayHave, numberOf, onFile, POINTS, promoLine, promoOf, PUBLIC, refusalOf, STARTING_POINTS, takesPromo, times, updateOf, VISITOR, wayOf, type Member, type Order, type OrderStatus, type Promo, type Product, type Update } from '../shared/rules'
 import { ART_LINES, ART_SIZE } from '../shared/art'
 import { BOOK_LINES } from '../shared/books'
 import { COLOR_LINES, MORE_COLORS } from '../shared/colors'
@@ -15,13 +15,16 @@ import { save, type Asked, type Backend, type Failed, type Placed, type Who } fr
 const CARD = 'shrugdemo.v1'
 const STORE = 'shrugdemo.store.v3'
 
+/** One of the people the demo can be viewed as: who they are, in a line, and what the store has of them. With
+ * points (shared/rules.ts) the line ends with what they have; with points off it says nothing of them. */
+const person = (who: string, member: { name: string; first: string; roles: string[]; tier: string; points: number; number: string; since: number }, funds: string[] = []) => ({ label: POINTS ? `${who}, ${fmtPoints(member.points)} points` : who, member, funds })
 export const PEOPLE: Record<string, { label: string; member: { name: string; first: string; roles: string[]; tier: string; points: number; number: string; since: number } | null; funds: string[] }> = {
-  founder: { label: 'Founder, silver, 1,250 points', member: { name: 'Sample Member', first: 'Sample', roles: ['Founder'], tier: 'silver', points: 1250, number: '014', since: 2026 }, funds: [] },
-  lp: { label: 'LP in Shrug 2 and Shrug 4, gold, 8,400 points', member: { name: 'Sample Member', first: 'Sample', roles: ['LP'], tier: 'gold', points: 8400, number: '003', since: 2021 }, funds: ['Shrug 2', 'Shrug 4'] },
-  investor: { label: 'Investor, silver, 400 points', member: { name: 'Sample Member', first: 'Sample', roles: ['Investor'], tier: 'silver', points: 400, number: '027', since: 2024 }, funds: [] },
-  black: { label: 'Investor, black, 20,000 points', member: { name: 'Sample Member', first: 'Sample', roles: ['Investor'], tier: 'black', points: 20000, number: '027', since: 2024 }, funds: [] },
+  founder: person('Founder, silver', { name: 'Sample Member', first: 'Sample', roles: ['Founder'], tier: 'silver', points: 1250, number: '014', since: 2026 }),
+  lp: person('LP in Shrug 2 and Shrug 4, gold', { name: 'Sample Member', first: 'Sample', roles: ['LP'], tier: 'gold', points: 8400, number: '003', since: 2021 }, ['Shrug 2', 'Shrug 4']),
+  investor: person('Investor, silver', { name: 'Sample Member', first: 'Sample', roles: ['Investor'], tier: 'silver', points: 400, number: '027', since: 2024 }),
+  black: person('Investor, black', { name: 'Sample Member', first: 'Sample', roles: ['Investor'], tier: 'black', points: 20000, number: '027', since: 2024 }),
   // Not on the list: a standard member, as the server makes of anyone who signs in. No name until they give one
-  standard: { label: 'Standard, not on the list, 200 points', member: { name: '', first: '', roles: [], tier: 'standard', points: STARTING_POINTS, number: '', since: 2026 }, funds: [] },
+  standard: person('Standard, not on the list', { name: '', first: '', roles: [], tier: 'standard', points: STARTING_POINTS, number: '', since: 2026 }),
 }
 
 /** Things the demo can be made to do, so that every state the store has can be seen. */
@@ -140,6 +143,8 @@ const PAPERS: Product[] = [
   // each is a document in the group Library, by the name its book has in the reader, with what it costs in
   // its Points. These are samples, as the reader's books still are: which book costs what is Shrug's to say.
   // (Frequently Asked has no row, and is free.)
+  // (With points off, Dom, 1 Dec, a book with a price here is one for someone logged in, and nothing is paid
+  // for it: shared/rules.ts, `forMembers`. So these two are the Library's two books for members.)
   paper('read-in-their-words', 'In Their Words', { group: 'Library', points: 10 }),
   paper('read-the-portfolio', 'The Portfolio', { group: 'Library', points: 20 }),
 ].map((product, place) => ({ ...product, place: 100 + place }))

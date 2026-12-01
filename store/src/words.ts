@@ -1,9 +1,9 @@
-import { fmtCents, fmtPoints, has, keptTo, pieceOf, POINTS_PER_DOLLAR, priceCents, soldOut, waysOf, wayOf, type Order, type Product } from '../shared/rules'
+import { fmtCents, fmtPoints, has, keptTo, pieceOf, POINTS, POINTS_PER_DOLLAR, priceCents, soldOut, waysOf, wayOf, type Order, type Product } from '../shared/rules'
 
 // What the store says about a product, in the design's own words: its badge, its price, and the short name
 // it goes by along the foot. A price is said in dollars everywhere. Points are a member's balance, and what
 // they do is take dollars off: at a product and at checkout a member says how many to use, and is shown what
-// that takes off the price.
+// that takes off the price. (With points off, shared/rules.ts, nothing here says the word or a figure of them.)
 
 export interface Badge {
   text: string
@@ -89,8 +89,9 @@ export const shortOf = (product: Pick<Product, 'kind' | 'name'>) => (product.kin
 /** "3/5", as the server numbers an edition, said as "No. 3 of 5". */
 export const editionOf = (number: string) => (number ? `No. ${number.replace('/', ' of ')}` : '')
 
-/** What an order came to, in words: "$680 + 8,400 points", "$40", "1,000 points", or nothing. */
-export const paidOf = (order: Pick<Order, 'points' | 'paid'>) => [order.paid ? fmtCents(Math.round(order.paid * 100)) : '', order.points ? `${fmtPoints(order.points)} points` : ''].filter(Boolean).join(' + ')
+/** What an order came to, in words: "$680 + 8,400 points", "$40", "1,000 points", or nothing. (With points
+ * off, the dollars alone.) */
+export const paidOf = (order: Pick<Order, 'points' | 'paid'>) => [order.paid ? fmtCents(Math.round(order.paid * 100)) : '', POINTS && order.points ? `${fmtPoints(order.points)} points` : ''].filter(Boolean).join(' + ')
 
 /** Who a product is kept to, as its panel says it: "Shrug 1 LPs only". */
 export const keptOf = (product: Product) => (keptTo(product).length ? `${keptTo(product).join(', ')} only` : '')

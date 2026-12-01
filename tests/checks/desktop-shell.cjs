@@ -432,7 +432,7 @@ const parts = {
     await choose(t.page, 'mark', 'What is Shrug.VIP?')
     await t.page.waitForTimeout(400)
     let news = await faqs(t.page)
-    check('menus: What is Shrug.VIP? shows the FAQ of that name, the first of the ten, and lets go of a search that left it out', looking.title === 'Who’s behind this?' && looking.rows === 1 && news.front === 'notes' && news.title === 'What is Shrug.VIP?' && news.row === 'What is Shrug.VIP?' && news.meta === 'Question 1 of 10' && news.rows === 10 && news.search === '', JSON.stringify([looking, news].map(({ items, ...rest }) => rest)))
+    check('menus: What is Shrug.VIP? shows the FAQ of that name, the first of them, and lets go of a search that left it out', looking.title === 'Who’s behind this?' && looking.rows === 1 && news.front === 'notes' && news.title === 'What is Shrug.VIP?' && news.row === 'What is Shrug.VIP?' && news.meta === 'Question 1 of 10' && news.rows === 10 && news.search === '', JSON.stringify([looking, news].map(({ items, ...rest }) => rest)))
     check('menus: What’s New in Shrug V is nowhere: no menu has an item of that name, or one that names Shrug V', news.items.length > 12 && news.items.filter((n) => n === 'What is Shrug.VIP?').length === 1 && news.items.includes('About Shrug') && news.items.includes('Next Question') && !news.items.some((n) => /What[’']s New|Shrug V\b/.test(n)), JSON.stringify(news.items.filter((n) => /New|Shrug/.test(n))))
     await t.ctx.close()
     // By keyboard, on a bare desk. (The FAQs open on their first question when nothing has been picked, and it is the

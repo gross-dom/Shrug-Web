@@ -3,7 +3,8 @@ import { FAQS } from '../data/faqs'
 import { PEOPLE } from '../data/people'
 import { COMPANIES } from '../data/portfolio'
 import { SITE } from '../data/site'
-import { contactsFor, conversationView, FAQS_FOLDER, MY_CARD, noteView } from '../phone/apps/routes'
+import { ALL_PAINTS } from '../data/workspace'
+import { bookView, contactsFor, conversationView, FAQS_FOLDER, MY_CARD, noteView, pieceView, STUDIO } from '../phone/apps/routes'
 import { ALIASES, APP_IDS, type AppId } from './apps'
 
 // Where a visitor is, as an address says it: `?open=portfolio&at=varda` is the
@@ -14,6 +15,12 @@ import { ALIASES, APP_IDS, type AppId } from './apps'
 // changes, src/os/Desktop.tsx), so the link in the address bar, or one passed on
 // with Share, opens where they were. Whatever else the address carries
 // (`?phone`, `?draft`) is left as it was.
+//
+// A store's window, or app, is named with the thing of its own it is showing: `?open=artstore&at=art-2` is Own
+// on that piece, `?open=books&at=chromatic` Read on that book's page, `?open=workspace&at=chair-scuderia-red`
+// Workspace on that chair, `?open=vip&at=card` My VIP on the card's own page. They are the addresses the links
+// in the store's own pages carry (store/src/desk.ts, `onDesk`), so that one opened in a tab or a window of
+// its own lands here, on the desk or the phone, and not on the store's pages alone (Dom, 1 Dec).
 
 /** An app, and what is open in it: a company, a question, a conversation. */
 export interface Spot {
@@ -60,6 +67,10 @@ export function personAt(at: string | null) {
 
 export const atPerson = (index: number) => slug(PEOPLE[index]!.name)
 
+/** A chair of Workspace's, by the name the store has it under (`chair-scuderia-red`): its paint. Null for
+ * what is no chair's name. */
+export const chairAt = (at: string | null) => (at ? (ALL_PAINTS.find((paint) => paint.product === at) ?? null) : null)
+
 export const atCompany = (key: string | null) => (key ? slug(key) : null)
 export const atQuestion = (index: number | null) => (index === null ? null : String(index + 1))
 export const atConversation = (id: string | null) => (id && id !== 'group' ? id : null)
@@ -87,6 +98,9 @@ export function spotOfPlace(place: PhonePlace): Spot | null {
     return { app, at: note && /^\d+$/.test(note) && Number(note) < FAQS.length ? atQuestion(Number(note)) : null }
   }
   if (app === 'messages') return { app, at: atConversation(conversationAt(innermost(stack, 'c:'))) }
+  // A piece's page in Own, a book's in Read: the thing, by the name the store has it under
+  if (app === 'store') return { app, at: innermost(stack, pieceView('')) }
+  if (app === 'books') return { app, at: innermost(stack, bookView('')) }
   return { app, at: null }
 }
 
@@ -101,6 +115,12 @@ export function placeOfSpot(spot: Spot): { stack?: string[]; sheet: string | nul
     const question = questionAt(spot.at)
     return { stack: question === null ? [FAQS_FOLDER] : [FAQS_FOLDER, noteView(question)], sheet: null }
   }
+  // A store, on a thing of its own: the piece's page over Own's shelf, the book's over the Book Store, and for
+  // a chair the studio (whoever arrives has had its color picked for them: os/Desktop.tsx). My VIP has no
+  // screen of its own for the card, and opens as it does
+  if (spot.app === 'store' && spot.at) return { stack: [pieceView(spot.at)], sheet: null }
+  if (spot.app === 'books' && spot.at) return { stack: [bookView(spot.at)], sheet: null }
+  if (spot.app === 'workspace' && chairAt(spot.at)) return { stack: [STUDIO], sheet: null }
   return { sheet: null }
 }
 

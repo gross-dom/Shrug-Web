@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { asksAddress, discounted, dueCents, fitPoints, fmtCents, fmtPoints, mostPoints, msrpOver, numberOf, onFile, postageCents, priceCents, promoName, promoRow, sellsMany, soldOut, times, wayOf, type Product } from '../../store/shared/rules'
+import { asksAddress, discounted, dueCents, fitPoints, fmtCents, fmtPoints, mostPoints, msrpOver, numberOf, onFile, POINTS, postageCents, priceCents, promoName, promoRow, sellsMany, soldOut, times, wayOf, type Product } from '../../store/shared/rules'
 import type { Placed, Shop } from '../../store/src/backend'
 import { Pay, whyNot } from '../../store/src/Pay'
 import { PromoField, usePromo } from '../../store/src/promo'
@@ -168,7 +168,7 @@ export function EraOrder({ product, shop, visiting, option, count, store, onBack
             )}
           </tbody>
         </table>
-        {(done.awarded ?? 0) > 0 && <p role="status">You earned {fmtPoints(done.awarded!)} points for this purchase.</p>}
+        {POINTS && (done.awarded ?? 0) > 0 && <p role="status">You earned {fmtPoints(done.awarded!)} points for this purchase.</p>}
         {done.account === 'new' && <p>You have an account now. It uses the email you just checked out with{(done.email ?? email) ? `, and your receipt is on its way to ${done.email ?? email}` : ''}.</p>}
         {done.account === 'theirs' && <p>That email already has an account, so this order is in its account. Log in to see it.</p>}
         <p className="es-order">
@@ -238,7 +238,8 @@ export function EraOrder({ product, shop, visiting, option, count, store, onBack
               <td className="es-num">−{fmtCents(codeOff)}</td>
             </tr>
           )}
-          {choosing && (
+          {/* (with points off, store/shared/rules.ts, the most that can be used is none, and there is no such row) */}
+          {POINTS && choosing && (
             <tr>
               <td colSpan={2}>
                 <label>

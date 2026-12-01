@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { ChevronLeft, ChevronRight, List } from 'lucide-react'
 import type { Inline } from '../data/faqs'
+import { StoreBack } from './storefront'
 import type { Edition } from '../data/editions'
 
 // The reader: a book from the Library, read a page at a time, after the Mac's own Books as Dom's screenshots
@@ -118,14 +119,16 @@ export function ReaderBar({ reading, onBack, end }: { reading: Reading; onBack: 
   const chapters = reading.edition.leaves.filter((leaf) => leaf.kind === 'chapter')
   return (
     <div className="rdbar">
-      <span className="rd-tools">
-        <button type="button" className="rd-tool rd-back" aria-label="Back to the Library" onClick={onBack}>
-          <ChevronLeft size={17} strokeWidth={2.2} aria-hidden />
-        </button>
+      {/* The way back is the one every store's bar has (storefront.tsx; Dom, 1 Dec: "Unify"), at the bar's
+          left: "‹ Library". It was a chevron alone, in the capsule with the contents */}
+      <span className="rd-lead">
+        <StoreBack to="Library" className="rd-back" onBack={onBack} />
         {chapters.length > 1 && (
-          <button type="button" className="rd-tool" aria-label="Contents" aria-expanded={reading.toc} aria-haspopup="dialog" onClick={() => reading.setToc(!reading.toc)}>
-            <List size={16} strokeWidth={2} aria-hidden />
-          </button>
+          <span className="rd-tools">
+            <button type="button" className="rd-tool" aria-label="Contents" aria-expanded={reading.toc} aria-haspopup="dialog" onClick={() => reading.setToc(!reading.toc)}>
+              <List size={16} strokeWidth={2} aria-hidden />
+            </button>
+          </span>
         )}
       </span>
       <b className="rdbar__title">{reading.edition.title}</b>

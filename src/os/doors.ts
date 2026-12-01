@@ -1,0 +1,53 @@
+import { useEffect, useRef } from 'react'
+import { createStore, useStore } from './store'
+
+// A door into one of the stores' windows: what it has been asked to open on, from outside it.
+//
+// A store's window shows the store's own pages in a frame (apps/storefront.tsx), and what it is showing was
+// known only inside it. Two things need to say it from outside. A link in one of those pages that is opened
+// in a tab or a window of its own lands on the desk, at an address that names the window and the thing
+// (`?open=artstore&at=art-2`: store/src/desk.ts, `onDesk`; Dom, 1 Dec, "Right clicking Becoming Steve Jobs and
+// open in new window shows an old version of the product"), and the desk has then to open that window on
+// that thing (os/crossing.ts, `showOnDesk`). And the art on the desk's widget opens Own on its piece
+// (os/ArtWidget.tsx), which was the one door there was (apps/Store.tsx had it, for Own alone).
+//
+// So each such window has a door here: `knock` asks it to open on something, and the window answers when it
+// is drawn, or at once if it already is (`useDoor`). And each says here what it is showing (`shows`), which is
+// what keeps the desk's address in step with it (os/crossing.ts, `spotOfDesk`), so that the address of a desk
+// with a piece in front is the address that opens on it.
+
+/** The windows that have one: the three stores, My VIP, and ModRetro, which sells one book of Read's. */
+export const DOORS = ['store', 'books', 'workspace', 'myvip', 'modretro'] as const
+export type Door = (typeof DOORS)[number]
+export const hasDoor = (app: string | null | undefined): app is Door => (DOORS as readonly string[]).includes(app ?? '')
+
+/** What My VIP's door is asked for, to open on the card's own page (it has nothing else to open on). */
+export const CARD_PAGE = 'card'
+
+const shut = { at: null, n: 0 }
+/** What each has been asked to open on, and how many times it has been asked: asked for the same thing twice, it opens on it twice. */
+export const doors = createStore<Record<Door, { at: string | null; n: number }>>({ store: shut, books: shut, workspace: shut, myvip: shut, modretro: shut })
+
+/** Asks a window to open on something of its own: a piece, a book, a chair, by the name the store has it under. */
+export const knock = (app: Door, at: string) => doors.set((s) => ({ ...s, [app]: { at, n: s[app].n + 1 } }))
+
+/** For the window itself: `open` is called with what it has been asked to open on, as the window is first
+ * drawn if it was asked before then, and each time it is asked afterwards. `ready` holds it off until the
+ * window can answer (its shelf has arrived). */
+export function useDoor(app: Door, open: (at: string) => void, ready = true) {
+  const door = useStore(doors, (s) => s[app])
+  const answered = useRef(0)
+  useEffect(() => {
+    if (!ready || door.n === answered.current) return
+    answered.current = door.n
+    if (door.at) open(door.at)
+  }, [door.n, door.at, ready]) // eslint-disable-line react-hooks/exhaustive-deps
+}
+
+/** What each window is showing of its own, as an address would name it; nothing, on its front. */
+export const showing = createStore<Partial<Record<Door, string | null>>>({})
+
+/** Said by the window, whenever what it shows changes. */
+export function shows(app: Door, at: string | null) {
+  if ((showing.get()[app] ?? null) !== at) showing.set((s) => ({ ...s, [app]: at }))
+}

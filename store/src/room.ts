@@ -1,5 +1,5 @@
 import { pieceOf, shelfOf, type Product } from '../shared/rules'
-import type { Room } from './desk'
+import { DESK, onDesk, type Room } from './desk'
 
 /** Which of the desk's windows this is, by the address it was opened at (?k=): one of the three stores, which
  * shows its own shelf and nothing else, or My VIP, which shows what is the member's and no shelf at all. On
@@ -15,6 +15,21 @@ export const SHELF = ROOM === 'yours' ? null : ROOM
  * the way back from it is to that window, which is told so. */
 export const SOLO: string | null = new URLSearchParams(window.location.search).get('solo')
 if (SOLO) document.documentElement.setAttribute('data-solo', '')
+/** The address a link of these pages carries, for where it leads: a thing's own page, the front, My VIP.
+ * In a window of the desk it is the address of ShrugOS itself with that window open there (desk.ts, `onDesk`),
+ * so that opened in a tab or a window of its own the link lands on the desk and not on these pages alone.
+ * Anywhere else it is these pages' own, as it always was. (A plain press never follows it: the page moves
+ * where it is. See `ownTab`.) */
+export function linkTo(to: { view: 'store' } | { view: 'product'; id: string } | { view: 'yours' }): string {
+  const here = to.view === 'product' ? `?p=${encodeURIComponent(to.id)}` : to.view === 'yours' ? '?s=yours' : './'
+  if (!DESK || !ROOM) return here
+  // (from a store's window My VIP is another window, and from My VIP's the store is Own's: App.tsx, `go`)
+  if (to.view === 'yours') return onDesk('yours') ?? here
+  return onDesk(ROOM === 'yours' ? 'art' : ROOM, to.view === 'product' ? to.id : null, ROOM === 'yours' ? null : SOLO) ?? here
+}
+/** Whether a press on a link is the browser's to answer: with a key held, or another button, it opens the
+ * link in a tab or a window of its own, at the address the link carries. Any other press is the page's. */
+export const ownTab = (e: { metaKey: boolean; ctrlKey: boolean; shiftKey: boolean; altKey: boolean; button: number }): boolean => e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0
 /** What each window calls itself. */
 // (Workspace's window is called WS: Dom, 1 Dec. A chair is still "Workspace, Scuderia Red")
 export const NAMES: Record<Room, string> = { art: 'Own', books: 'Read', chairs: 'WS', yours: 'My VIP' }

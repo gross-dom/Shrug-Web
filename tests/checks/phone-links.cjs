@@ -36,7 +36,7 @@ const base = process.argv[2] || 'http://127.0.0.1:5173/'
 
   await search('building something', 'I’m building something. How do I tell you about it?')
   s = await st()
-  say(s.app === 'notes' && s.stacks.notes.join() === 'f:faqs,n:9', 'search opens a question as a note inside FAQs', s.stacks.notes.join())
+  say(s.app === 'notes' && s.stacks.notes.join() === 'f:faqs,n:8', 'search opens a question as a note inside FAQs', s.stacks.notes.join())
   await page.locator('.sb-slot[data-front] .ios-page[data-pos="top"] button[aria-label="Back"]').first().tap(); await sleep(900)
   say((await st()).stacks.notes.join() === 'f:faqs', 'and Back from it is the FAQs list')
   await home()

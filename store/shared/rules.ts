@@ -7,6 +7,19 @@
 // many or as few as they like. Some things have a floor: however many points are used, at least that much
 // is paid in dollars. Postage is added on top. A chair at 10,000 points with a floor of $450 and $70
 // postage is $1,070 with no points, and $520 with 5,500 of them, which is the least it can cost.
+//
+// Points are switched off (Dom, 1 Dec: "Remove points within the product entirely"). The one switch is
+// `POINTS`, below, and everything goes by it: with it off nothing spends points, nothing awards them and
+// nothing shows them, on the page and on the server alike. A price is still kept as it was (Products →
+// Points, ten to the dollar: `priceCents`), and what a member has in Members → Points is left as it is in
+// Airtable: it is only that nothing here reads it as something to spend. The machinery is all still here,
+// for the day points are wanted again, which is this one word turned to `true`.
+
+/** Whether the store has points at all (Dom, 1 Dec: it does not). Off, a member can put none towards a price
+ * (`mostPoints`), buying awards none (`awardFor`), an account begins with none (`STARTING_POINTS`), no
+ * document is unlocked with them (`free`, `forMembers`), and no page, receipt or email says the word. The
+ * card's own page has no way to ask here: it is told as the site is built (store/build.mjs). */
+export const POINTS: boolean = false
 
 /** 10 points are $1. */
 export const POINTS_PER_DOLLAR = 10
@@ -21,8 +34,8 @@ export const POINTS_PER_DOLLAR = 10
 // (but for one that is for anyone, `forAnyone`: it is everybody's to read, logged in or not).
 
 /** What someone who signs in without being on the list is given to begin with: 200 points, which is $20
- * (Niv, 27 Nov: it was 100). Someone who already has a row keeps what they have. */
-export const STARTING_POINTS = 200
+ * (Niv, 27 Nov: it was 100). Someone who already has a row keeps what they have. With points off, nothing. */
+export const STARTING_POINTS = POINTS ? 200 : 0
 /** The tier of a member who is not on the list. Their card is the standard one. */
 export const STANDARD_TIER = 'standard'
 /** What a member's card is printed on: one of three metals, or the standard card's black stock. */
@@ -35,8 +48,26 @@ export const stockOf = (tier: string): Stock => (tier === 'gold' || tier === 'bl
  * is read only: the tier as it is kept (STANDARD_TIER, `stockOf`) is as it was. The card's own page writes the
  * same words for itself (card/index.html, `cardSays`), having no way to ask here. */
 export const stockName = (stock: Stock): string => (stock === STANDARD_TIER ? 'VIP' : `${stock[0]!.toUpperCase()}${stock.slice(1)} VIP`)
+/** What a member's card prints large at its foot, and the small words over it. With points it is every point
+ * they have been awarded. With points off (Dom, 1 Dec) it is what the card already knows that is worth the
+ * size: their number ("Member No." over 003), where they have one, and the year they joined where they have
+ * none. `at` says which it is, so that the card says it once: a number at the foot is not said again beside
+ * the card's name at its top right, nor a year at the foot again in its band. The card's own page writes the
+ * same for itself (card/index.html, `footOf`), having no way to ask here. */
+export type CardFoot = { at: 'points' | 'number' | 'since' | 'none'; label: string; figure: string }
+export const cardFoot = (member: { number?: string | null; since?: number | null }, total: number): CardFoot =>
+  POINTS
+    ? { at: 'points', label: 'Total points', figure: fmtPoints(total) }
+    : member.number
+      ? { at: 'number', label: 'Member No.', figure: member.number }
+      : member.since
+        ? { at: 'since', label: 'Member since', figure: String(member.since) }
+        : { at: 'none', label: '', figure: '' }
 /** Nobody signed in, as the rules see them: in no group at all. */
 export const VISITOR: Pick<Member, 'roles' | 'funds'> = { roles: [], funds: [] }
+/** Whether whoever is asking is logged in: anyone but the visitor above. (A standard member is in no group
+ * either, so it is by being this very one that a visitor is known: whoever answers for nobody hands it over.) */
+export const loggedIn = (member: Pick<Member, 'roles' | 'funds'>): boolean => member !== VISITOR
 
 export const isLP = (member: Pick<Member, 'roles'>): boolean => member.roles.includes('LP')
 
@@ -270,10 +301,13 @@ export interface Update {
   /** Who it was written for, as its second line says it: "Everyone on the list", "Shrug 1 LPs". */
   forWhom: string
   state: UpdateState
-  /** What it costs to unlock, in points: nothing for one that is simply theirs to read. */
+  /** What it costs to unlock, in points: nothing for one that is simply theirs to read (and nothing at all with points off). */
   points: number
   /** When it was added, as a date and time, where that is known. */
   date: string | null
+  /** A book of the Library that is for someone logged in (`forMembers`): open to a member, and locked to a
+   * visitor, for whom logging in is what opens it. */
+  members?: boolean
 }
 
 export const UPDATE_GROUPS = ['Funds', 'SPVs']
@@ -282,7 +316,13 @@ export const UPDATE_GROUPS = ['Funds', 'SPVs']
  * Dom, 30 Nov, "Some digital books / PDFs are 5,10,20 points"). It is for anyone: free where it has no price,
  * and otherwise unlocked with points by whoever is logged in, as an update with a price is. It is never
  * listed among the updates. */
+// (With points off, Dom, 1 Dec: "Some of these are going to be locked behind the log-in flow". A book with a
+// price is then for someone logged in, `forMembers`, and nothing is paid for it.)
 export const LIBRARY = 'Library'
+/** A book of the Library that is for someone logged in, and nobody else: with points off, one that has a
+ * price (Products → Points on its row, which was what it cost to unlock). A member reads it; a visitor is
+ * asked to log in. One with no price is anyone's, as it was. */
+export const forMembers = (product: Pick<Product, 'kind' | 'points'> & { group?: string }): boolean => !POINTS && product.kind === 'Document' && product.group === LIBRARY && Math.round(product.points ?? 0) > 0
 
 /** The group that is everybody, logged in or not: a document ticked for it in Products → Visible to is anyone's
  * to read (Dom, 27 Nov: one update is for everyone). It is a word of its own because "Everyone" on a document
@@ -297,8 +337,12 @@ export const forAnyone = (product: Pick<Product, 'visibleTo'>): boolean => produ
 export function updateOf(member: Pick<Member, 'roles' | 'funds'>, product: Product, orders: Pick<Order, 'productId' | 'status'>[]): Update | null {
   if (product.kind !== 'Document') return null
   // A book of the Library: anyone's to see, and theirs to read once it is free or they have unlocked it
-  if (product.group === LIBRARY)
-    return { id: product.id, name: product.name, group: LIBRARY, forWhom: 'Everyone', state: !product.hasFile ? 'soon' : free(product) || has(orders, product) ? 'open' : 'locked', points: Math.max(0, Math.round(product.points ?? 0)), date: product.added ?? null }
+  // (or, with points off, once they are logged in, where it is one for members)
+  if (product.group === LIBRARY) {
+    const members = forMembers(product)
+    const open = members ? loggedIn(member) : free(product) || has(orders, product)
+    return { id: product.id, name: product.name, group: LIBRARY, forWhom: 'Everyone', state: !product.hasFile ? 'soon' : open ? 'open' : 'locked', points: costOf(product), date: product.added ?? null, ...(members ? { members: true } : {}) }
+  }
   const anyones = forAnyone(product)
   const lp = isLP(member)
   // (an LP's update is an LP's only: someone who is not one does not have it for being in a group it names)
@@ -307,8 +351,10 @@ export function updateOf(member: Pick<Member, 'roles' | 'funds'>, product: Produ
   // Theirs to read once it has a file. One with a price is unlocked first, with points; one written for
   // others is asked for by an LP, and closed to anyone else
   const state: UpdateState = !theirs && !lp ? 'closed' : !product.hasFile ? 'soon' : theirs && (anyones || free(product) || has(orders, product)) ? 'open' : theirs ? 'locked' : has(orders, product) ? 'requested' : 'request'
-  return { id: product.id, name: product.name, group: product.group || UPDATE_GROUPS[0]!, forWhom: anyones ? 'Everyone' : product.visibleTo.includes('Everyone') ? 'Everyone on the list' : product.visibleTo.join(', '), state, points: Math.max(0, Math.round(product.points ?? 0)), date: product.added ?? null }
+  return { id: product.id, name: product.name, group: product.group || UPDATE_GROUPS[0]!, forWhom: anyones ? 'Everyone' : product.visibleTo.includes('Everyone') ? 'Everyone on the list' : product.visibleTo.join(', '), state, points: costOf(product), date: product.added ?? null }
 }
+/** What a document costs to unlock, in points, as an update says it: nothing, with points off. */
+const costOf = (product: Pick<Product, 'points'>): number => (POINTS ? Math.max(0, Math.round(product.points ?? 0)) : 0)
 
 /** An address kept on file is a few lines of text: a name, a street, a city. Two lines at least. */
 export const onFile = (shipTo: string | null | undefined): shipTo is string => !!shipTo && shipTo.split('\n').filter((line) => line.trim()).length >= 2
@@ -380,9 +426,11 @@ export const priceCents = (product: Pick<Product, 'points'>): number => Math.max
 export const floorCents = (product: Priced): number => Math.min(priceCents(product), Math.max(0, Math.round((product.floor ?? 0) * 100)))
 export const postageCents = (product: Priced): number => Math.max(0, Math.round((product.postage ?? 0) * 100))
 
-/** The most points a member can put towards it: what they have, or what takes the price down to its floor. */
+/** The most points a member can put towards it: what they have, or what takes the price down to its floor.
+ * With points off, none: so nothing is offered on any page, and an order that asks to use some is refused
+ * (`fitPoints`, `refusalOf`). */
 export const mostPoints = (member: Pick<Member, 'points'>, product: Priced): number =>
-  Math.max(0, Math.min(Math.floor(member.points), Math.floor((priceCents(product) - floorCents(product)) / (100 / POINTS_PER_DOLLAR))))
+  POINTS ? Math.max(0, Math.min(Math.floor(member.points), Math.floor((priceCents(product) - floorCents(product)) / (100 / POINTS_PER_DOLLAR)))) : 0
 
 /** What is left to pay, in cents, with so many points used: the price less the points, and the postage. */
 export const dueCents = (product: Priced, points: number): number => priceCents(product) - points * (100 / POINTS_PER_DOLLAR) + postageCents(product)
@@ -493,8 +541,8 @@ export const manyOf = (option: string, count: number): string => (count > 1 ? [o
 /** Points awarded for buying something, by what it is: a chair awards 200. (Nothing else awards any yet:
  * a kind is added here when Shrug says what it is worth.) */
 export const AWARDS: Partial<Record<Kind, number>> = { Chair: 200 }
-/** What buying this awards. Asking for something, or reserving it, awards nothing. */
-export const awardFor = (product: Pick<Product, 'kind' | 'status' | 'points'>): number => (wayOf(product) === 'buy' ? (AWARDS[product.kind] ?? 0) : 0)
+/** What buying this awards. Asking for something, or reserving it, awards nothing; and with points off, nothing does. */
+export const awardFor = (product: Pick<Product, 'kind' | 'status' | 'points'>): number => (POINTS && wayOf(product) === 'buy' ? (AWARDS[product.kind] ?? 0) : 0)
 /** The points a member has spent: on every order of theirs that was not refunded. */
 export const spentPoints = (orders: Pick<Order, 'points' | 'status'>[]): number => orders.reduce((sum, order) => sum + (order.status === 'Refunded' ? 0 : Math.max(0, order.points || 0)), 0)
 /** Every point a member has been awarded: what they have now, and what they have spent. It is what their card
@@ -529,7 +577,10 @@ export const has = (orders: Pick<Order, 'productId' | 'status'>[], product: Pick
   orders.some((order) => order.productId === product.id && order.status !== 'Refunded')
 
 /** A document that costs nothing is anyone's who may see it: there is nothing to buy first. */
-export const free = (product: Pick<Product, 'kind' | 'status' | 'points' | 'floor' | 'postage'>): boolean => product.kind === 'Document' && wayOf(product) === 'buy' && priceCents(product) + postageCents(product) === 0
+// (With points off no document costs anything: a price on one was what it took in points to unlock, and a
+// document is not sold for dollars. So an update that had a price is its LPs' to read, as any of theirs is.
+// A book of the Library with a price is the one exception, and is asked of first: `forMembers`.)
+export const free = (product: Pick<Product, 'kind' | 'status' | 'points' | 'floor' | 'postage'>): boolean => product.kind === 'Document' && wayOf(product) === 'buy' && (!POINTS || priceCents(product) + postageCents(product) === 0)
 
 /** Why an order cannot be placed, or null when it can. The page shows these; the server refuses by them. */
 export type Refusal = 'hidden' | 'sold-out' | 'points' | 'option' | 'address' | 'already'
@@ -550,6 +601,9 @@ export function refusalOf(member: Member, product: Product, orders: Order[], ask
   const way = wayOf(product)
   // One request, one reservation and one copy of a document each
   if ((way !== 'buy' || product.kind === 'Document') && has(orders, product)) return 'already'
+  // (with points off a document that had a price is nothing to order: it is theirs to read or it is not, and
+  // the price on its row was never one in dollars. So none is unlocked, and none is paid for)
+  if (!POINTS && product.kind === 'Document' && way === 'buy' && priceCents(product) + postageCents(product) > 0) return 'already'
   if (way === 'request') return null
   if (soldOut(product)) return 'sold-out'
   if (product.options.length && !product.options.includes(asked.option ?? '')) return 'option'

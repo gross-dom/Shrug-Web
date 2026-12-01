@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { ChevronRight, Plus } from 'lucide-react'
 import { FACES } from '../../store/shared/faces'
-import { hidden, phoneOf, POINTS_PER_DOLLAR, type Picture } from '../../store/shared/rules'
+import { hidden, phoneOf, POINTS, POINTS_PER_DOLLAR, type Picture } from '../../store/shared/rules'
 import { clock, COUNT, DEMO_ADDRESSES, enough, HEADS, pretty, said, shaped, squared, useLeft } from '../os/Account'
 import { account, ACCOUNT_DEMO, addPhone, askLogIn, closeLogIn, demoLink, isLP, logIn, logOut, provePhone, refreshAccount, saveProfile, start, textTo, verify, type Failed, type Member, type Why } from '../os/account'
 import { asked } from '../os/address'
@@ -20,7 +20,8 @@ import '../styles/phone/login.css'
 // text for an account that has a number; for every other address six digits to its inbox, which prove it and
 // log nobody in, and then a number and its six digits by text, which finish the log-in; a name, and then a
 // picture, the first time), and so are the words. Someone logged in is shown their account in the same tray:
-// their points, My VIP, their name and picture to change, and Log Out.
+// their points, My VIP, their name and picture to change, and Log Out. (With points off, store/shared/
+// rules.ts, the tray has no row for them.)
 //
 // One thing is the phone's own. A phone's keyboard comes up only for a press on a field: let go of between
 // one step and the next, it would have to be asked for again each time. So every step that is typed is typed
@@ -465,13 +466,15 @@ function Menu({ who, onEdit, onPhone }: { who: Member; onEdit: () => void; onPho
         <small>{who.roles.length ? `${who.roles.join(' · ')}${who.funds.length ? ` · ${who.funds.join(', ')}` : ''}` : 'Member'}</small>
       </div>
       <div className="lt-rows">
-        <div className="lt-row">
-          Points
-          <small>
-            {who.points.toLocaleString('en-US')} pts · ${dollars.toLocaleString('en-US', { maximumFractionDigits: 2 })}
-            {ACCOUNT_DEMO ? ' · demo' : ''}
-          </small>
-        </div>
+        {POINTS && (
+          <div className="lt-row">
+            Points
+            <small>
+              {who.points.toLocaleString('en-US')} pts · ${dollars.toLocaleString('en-US', { maximumFractionDigits: 2 })}
+              {ACCOUNT_DEMO ? ' · demo' : ''}
+            </small>
+          </div>
+        )}
         {app !== 'myvip' && (
           <button type="button" className="lt-row" onClick={() => to('myvip')}>
             My VIP

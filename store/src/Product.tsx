@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { asksAddress, discounted, dueCents, finishOf, fitPoints, fmtCents, fmtPoints, has, MOST_AT_ONCE, mostPoints, msrpOver, numberOf, onFile, pieces, POINTS_PER_DOLLAR, postageCents, priceCents, promoName, promoRow, sellsMany, soldOut, times, waysOf, wayOf, type Address, type Order, type Product } from '../shared/rules'
+import { asksAddress, discounted, dueCents, finishOf, fitPoints, fmtCents, fmtPoints, has, MOST_AT_ONCE, mostPoints, msrpOver, numberOf, onFile, pieces, POINTS, postageCents, priceCents, promoName, promoRow, sellsMany, soldOut, times, waysOf, wayOf, type Address, type Order, type Product } from '../shared/rules'
 import { linesOf, NO_ADDRESS, partsOf, whole as wholeAddress } from '../shared/address'
 import { madeToOrder } from '../shared/colors'
 import { AddressFields } from './address'
@@ -10,7 +10,7 @@ import { KindIcon, Left, Right, Tick } from './icons'
 import { Pay, whyNot } from './Pay'
 import { aboutOf, faceOf, pagesOf, shotsOf, sidesOf, tileSizes, wholeSizes, type Shot } from './pictures'
 import { PromoField, usePromo } from './promo'
-import { NAMES, nameIn, ROOM, SOLO, titleOf } from './room'
+import { linkTo, NAMES, nameIn, ownTab, ROOM, SOLO, titleOf } from './room'
 import { badgeOf, editionOf, keptOf, offCents, owned, pointsOf, shipsOf, shipsWhen, shortOf } from './words'
 
 // One product to a screen: its pictures, then what it is and what it costs this member. The arrows on the
@@ -21,6 +21,12 @@ import { badgeOf, editionOf, keptOf, offCents, owned, pointsOf, shipsOf, shipsWh
 // address and asks for nothing), and under it where it goes and the card. The address is asked for only if
 // there is none on file, a field for each part of it (address.tsx). The sums are the store's rules
 // (shared/rules.ts).
+//
+// With points off (shared/rules.ts, `POINTS`: Dom, 1 Dec, "Remove points within the product entirely") there
+// is no row of points and no slider on a thing's page or at its checkout, no button says a number of them,
+// and a receipt says neither points spent nor points given. The sum at checkout is "Total" and what is paid,
+// with its one quiet line of what it is made of. Everything below that speaks of points is as it was, behind
+// that one switch: the most that can be used is none (`mostPoints`), so none is.
 
 export type Go = (to: { view: 'store' } | { view: 'product'; id: string } | { view: 'yours' }) => void
 
@@ -60,16 +66,20 @@ export function Price({ product }: { product: Product; size?: number }) {
 }
 
 /** What an order came to: what was paid, in dollars, and the points that were used besides. */
+// (with points off, the dollars alone: an order from when there were points says nothing of them)
 export function Paid({ order, size = 15 }: { order: Pick<Order, 'points' | 'paid'>; size?: number }) {
-  if (!order.points && !order.paid) return null
+  const points = POINTS ? order.points : 0
+  if (!points && !order.paid) return null
   return (
     <span className="pts-sum">
       {order.paid > 0 && <span>{fmtCents(Math.round(order.paid * 100))}</span>}
-      {order.points > 0 && order.paid > 0 && <span> + </span>}
-      {order.points > 0 && <Points n={order.points} size={size} />}
+      {points > 0 && order.paid > 0 && <span> + </span>}
+      {points > 0 && <Points n={points} size={size} />}
     </span>
   )
 }
+/** Whether an order took something that can be said: dollars, or (where there are points) points. */
+export const tookOf = (order: Pick<Order, 'points' | 'paid'>): boolean => !!order.paid || (POINTS && !!order.points)
 
 /** An address as a few lines. */
 export const Lines = ({ text }: { text: string }) => (
@@ -380,7 +390,12 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
   const colors = product.options.map(swatchOf)
   const label = colors.length > 0 && colors.every((c) => c.color) ? 'Color' : 'Choice'
   const neighbour = (by: number) => all[(at + by + all.length) % all.length]!
-  const to = (p: Product) => ({ href: `?p=${encodeURIComponent(p.id)}`, onClick: (e: React.MouseEvent) => (e.preventDefault(), go({ view: 'product', id: p.id })) })
+  // (every link here carries where it lands in a tab or a window of its own, which in a window of the desk is
+  // the desk itself, open on that thing: room.ts, `linkTo`. A plain press is answered here, as it always was)
+  const to = (p: Product) => ({ href: linkTo({ view: 'product', id: p.id }), onClick: (e: React.MouseEvent) => ownTab(e) || (e.preventDefault(), go({ view: 'product', id: p.id })) })
+  /** The way to the front, and to My VIP, as a link has them. */
+  const toStore = { href: linkTo({ view: 'store' }), onClick: (e: React.MouseEvent) => ownTab(e) || (e.preventDefault(), go({ view: 'store' })) }
+  const toYours = { href: linkTo({ view: 'yours' }), onClick: (e: React.MouseEvent) => ownTab(e) || (e.preventDefault(), go({ view: 'yours' })) }
   // (it stops at the first picture and at the last: there is no arrow back from the first, which could be
   // taken for the way back to the shelf, nor one on from the last)
   const turn = (by: number) => setSeen((n) => Math.min(pages.length - 1, Math.max(0, n + by)))
@@ -470,7 +485,7 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
           <dd>−{fmtCents(codeOff)}</dd>
         </div>
       )}
-      {way === 'buy' && price > 0 && most > 0 && (
+      {POINTS && way === 'buy' && price > 0 && most > 0 && (
         <div className="pts">
           <dt>
             <Points n={points} /> <span className="t-3">of your {fmtPoints(balance)}</span>
@@ -478,7 +493,7 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
           <dd>{points > 0 ? `−${fmtCents(offCents(points))}` : fmtCents(0)}</dd>
         </div>
       )}
-      {withRange && choosing && (
+      {POINTS && withRange && choosing && (
         <div className="range">
           {/* A list of sums has a name and a figure on every row: this row's are the slider's own */}
           <dt className="sr">Points to use</dt>
@@ -528,7 +543,7 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
     <div className="ui-card co-sum">
       {/* The points they are using, theirs to ease off: said, with the slider close under it (Dom, 1 Dec:
           "tighten this a little to save space") */}
-      {choosing && (
+      {POINTS && choosing && (
         <div className="co-pts">
           <p className="co-pts__says">
             <span>
@@ -551,7 +566,7 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
         </div>
       )}
       <dl className="co-total">
-        <dt>{points > 0 ? `Total using ${fmtPoints(points)} points` : 'Total'}</dt>
+        <dt>{POINTS && points > 0 ? `Total using ${fmtPoints(points)} points` : 'Total'}</dt>
         <dd>{total}</dd>
       </dl>
       {(madeOf.length > 1 || msrp > 0 || points > 0 || (many && count > 1)) && <p className="co-made">{madeOf.join(' · ')}</p>}
@@ -632,7 +647,7 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
     if (chair) return { text: verb, act: checkOut }
     // In dollars, as everything is: what is left to pay once the points they are using have come off
     if (due > 0) return { text: `${verb} for ${fmtCents(due)}`, act: checkOut }
-    return { text: points > 0 ? `${verb} with ${fmtPoints(points)} points` : price + postage === 0 ? `${verb === 'Buy' ? 'Claim' : verb} for free` : `${verb} for ${fmtCents(0)}`, act: checkOut }
+    return { text: POINTS && points > 0 ? `${verb} with ${fmtPoints(points)} points` : price + postage === 0 ? `${verb === 'Buy' ? 'Claim' : verb} for free` : `${verb} for ${fmtCents(0)}`, act: checkOut }
   })()
   /** It is somebody else's, and is bought where its own page is (a book Shrug likes: Dom, 1 Dec). */
   const elsewhere = !!product.link
@@ -775,7 +790,7 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
         {way === 'buy' && (
           <div>
             <dt>Paid</dt>
-            <dd>{done.order.points || done.order.paid ? <Paid order={done.order} /> : 'Free'}</dd>
+            <dd>{tookOf(done.order) ? <Paid order={done.order} /> : 'Free'}</dd>
           </div>
         )}
         {done.order.promo && (
@@ -791,7 +806,7 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
           </div>
         )}
       </dl>
-      {(done.awarded ?? 0) > 0 && (
+      {POINTS && (done.awarded ?? 0) > 0 && (
         <p className="ui-earned" role="status">
           <PointsMark size={16} />
           You earned {fmtPoints(done.awarded!)} points for this purchase.
@@ -806,11 +821,11 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
     ) : (
     <>
       {done?.account === 'theirs' && <p className="t-sm t-2">That email already has an account, so this order is in its My VIP. Log in to see it.</p>}
-      <a className="ui-btn" href="./" onClick={(e) => (e.preventDefault(), go({ view: 'store' }))}>
+      <a className="ui-btn" {...toStore}>
         {/* (in a window of the desk, by the window's own name) */}
         Back to {SOLO ?? (ROOM && ROOM !== 'yours' ? NAMES[ROOM] : 'the store')}
       </a>
-      <a className="ui-btn sec" href="?s=yours" onClick={(e) => (e.preventDefault(), go({ view: 'yours' }))}>
+      <a className="ui-btn sec" {...toYours}>
         View in My VIP
       </a>
     </>
@@ -1002,7 +1017,7 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
                 ) : (
                   <span />
                 )}
-                <a className="ui-link" href="./" onClick={(e) => (e.preventDefault(), go({ view: 'store' }))}>
+                <a className="ui-link" {...toStore}>
                   View all
                   <Right size={16} />
                 </a>
@@ -1037,7 +1052,7 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
                 the column has in it: where the room is too short for all of checkout it is the rest that is
                 scrolled, under the heading, and never the heading that is cut off (Dom, 30 Nov) */}
             <div className="co-head">
-              <a className="ui-round sm" href={`?p=${encodeURIComponent(product.id)}`} aria-label={`Back to ${titleOf(product)}`} onClick={(e) => (e.preventDefault(), setMode('product'))}>
+              <a className="ui-round sm" href={linkTo({ view: 'product', id: product.id })} aria-label={`Back to ${titleOf(product)}`} onClick={(e) => ownTab(e) || (e.preventDefault(), setMode('product'))}>
                 <Left size={16} />
               </a>
               <h1 className="t-title">Checkout</h1>
@@ -1094,7 +1109,7 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
             )
           })}
         </ol>
-        <a className="ui-link" href="./" onClick={(e) => (e.preventDefault(), go({ view: 'store' }))}>
+        <a className="ui-link" {...toStore}>
           View all
           <Right size={16} />
         </a>

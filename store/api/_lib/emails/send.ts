@@ -3,7 +3,7 @@ import { orderOf } from '../catalogue.js'
 import { env } from '../env.js'
 import { deliver } from '../mail.js'
 import { listed } from '../members.js'
-import type { Kind, Order, Product } from '../../../shared/rules.js'
+import { POINTS, type Kind, type Order, type Product } from '../../../shared/rules.js'
 import type { Mail } from './layout.js'
 import { stopLink } from './stop.js'
 import { answersEmail, dispatchedEmail, orderEmail, photoEmail, pointsEmail, readyEmail, referralEmail, updateEmail, welcomeEmail, type Thing } from './write.js'
@@ -22,7 +22,8 @@ import { answersEmail, dispatchedEmail, orderEmail, photoEmail, pointsEmail, rea
 // as the code that it was used (orders.ts). The rest are written and held to their words, and wait for
 // something to call them: each says here what that is.
 //
-// Members → No emails is kept to: ticked, a member is sent nothing about points, no welcome, and no word of a
+// Members → No emails is kept to: ticked, a member is sent nothing about points (nobody is, with points off:
+// shared/rules.ts), no welcome, and no word of a
 // referral or a photo. What is about an order of theirs, and the code they sign in with, they are always
 // sent. Each email that the tick stops carries the link that ticks it (stop.ts), at its foot and as the
 // heading a mail program reads to offer its own Unsubscribe.
@@ -117,7 +118,10 @@ export async function sendDispatched(orderRow: Row, tracking?: string): Promise<
  * before these emails), where the balance has gone down, and where the member has turned these emails off,
  * nothing is emailed: the balance is noted, and the next rise is counted from it. (An order keeps the note in
  * step itself: orders.ts.) */
+// (With points off, shared/rules.ts, nobody is owed word of any: nothing is emailed and nothing is noted,
+// whatever Members → Points says. Dom, 1 Dec: "Remove points within the product entirely".)
 export function pointsOwed(member: Row): { added: number; balance: number } | { note: number } | null {
+  if (!POINTS) return null
   const balance = num(member.fields[F.member.points]) ?? 0
   const last = num(member.fields[F.member.notified])
   if (last === balance) return null

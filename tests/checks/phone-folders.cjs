@@ -16,7 +16,8 @@ const base = process.argv[2] || 'http://127.0.0.1:5173/'
   const out = (n) => path.join(__dirname, '..', 'audit', 'shots', `flow-${n}.png`)
   await page.goto(base + '?still'); await sleep(1500)
   await page.keyboard.press('Enter'); await sleep(1100)
-  // (Dom's ten about Shrug.VIP, of 2 Dec, in his order: tests/checks/faqs-words.cjs has them as he wrote them)
+  // (Dom's about Shrug.VIP, of 2 Dec, in his order: tests/checks/faqs-words.cjs has them as he wrote them.
+  // Nine of his ten: the one about points went with points on 1 Dec)
   const QUESTIONS = require('./faqs-words.cjs').FAQS.map((faq) => faq.question)
   const tiles = await page.evaluate(() => [...document.querySelectorAll('.sb-folder')].map((b) => ({ name: b.textContent.trim(), logos: b.querySelectorAll('.logo').length, titles: b.querySelectorAll('.sb-folder__titles span').length, says: [...b.querySelectorAll('.sb-folder__titles span')].map((s) => s.textContent) })))
   say(tiles.length === 2 && tiles[0].logos === 9 && tiles[1].titles === 3 && tiles[1].says.join(' | ') === QUESTIONS.slice(0, 3).join(' | '), 'the Home Screen has two folders: nine logos showing through Portfolio, three questions through FAQs, the first three of the ten', JSON.stringify(tiles))
@@ -44,7 +45,7 @@ const base = process.argv[2] || 'http://127.0.0.1:5173/'
   s = await st()
   const notes = await page.locator('.sb-open__note').count()
   const asked = await page.locator('.sb-open__note').allTextContents()
-  say(s.sheet === 'folder:faqs' && notes === 10 && QUESTIONS.length === 10 && asked.join(' | ') === QUESTIONS.join(' | '), 'FAQs opens the same way, with the ten questions: Dom’s ten about Shrug.VIP, in his order', `${notes}: ${asked.join(' | ')}`)
+  say(s.sheet === 'folder:faqs' && notes === 9 && QUESTIONS.length === 9 && asked.join(' | ') === QUESTIONS.join(' | ') && !/points?\b/i.test(asked.join(' ')), 'FAQs opens the same way, with the nine questions: Dom’s about Shrug.VIP, in his order, and none of them about points', `${notes}: ${asked.join(' | ')}`)
   await page.screenshot({ path: out('faqs') })
   await page.goBack(); await sleep(800)
   s = await st()
@@ -53,7 +54,7 @@ const base = process.argv[2] || 'http://127.0.0.1:5173/'
   await page.locator('.sb-open__note', { hasText: 'Where do the products come from?' }).tap(); await sleep(1400)
   s = await st()
   const opened = await page.locator('.sb-slot[data-front] .ios-page[data-pos="top"] .notes-note__title').innerText().catch(() => '')
-  say(s.app === 'notes' && s.stacks.notes.join() === 'f:faqs,n:4' && opened.trim() === 'Where do the products come from?', 'a question opens as its note in Notes', `${s.stacks.notes.join()} ${opened}`)
+  say(s.app === 'notes' && s.stacks.notes.join() === 'f:faqs,n:3' && opened.trim() === 'Where do the products come from?', 'a question opens as its note in Notes', `${s.stacks.notes.join()} ${opened}`)
   await page.locator('.sb-homebar .sr-only').evaluate((el) => el.click()); await sleep(1100)
   // Tap outside, Escape, and the home bar close it too
   await page.locator('.sb-folder').first().tap(); await sleep(800)

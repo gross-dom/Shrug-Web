@@ -232,12 +232,22 @@ const { chromium } = require('playwright')
   const inside = await shop.locator('body').evaluate(() => ({ bar: !!document.querySelector('.ui-top'), demo: !!document.querySelector('.demo'), products: document.querySelectorAll('.ui-prod').length, priced: [...document.querySelectorAll('.ui-prod')].some((p) => /\$\d/.test(p.textContent)), points: [...document.querySelectorAll('.ui-prod')].some((p) => /\bpts\b|points/i.test(p.textContent)) }))
   // (No piece says its price on the shelf: a price is on the piece's own page, Dom 27 Nov)
   ok('the pages in it are drawn without a bar of their own, and no piece on the shelf says a price', !inside.bar && !inside.demo && inside.products === 6 && !inside.priced && !inside.points, JSON.stringify(inside))
-  // A piece opened is the frame's own page; the name in the bar brings the six back, and the pages do not load again to get there
+  // A piece opened is the frame's own page; the bar's back button brings the six back, and the pages do not load
+  // again to get there. (The store's name in the bar was the way back until 1 Dec, when Dom asked for a "simple
+  // back button within all stores": off its front a store's bar has the one button, "‹ Own" here, where the name
+  // was, and on its front the name and no button. store-window.cjs holds it in every store.)
   await shop.locator('.ui-prod').first().click(); await page.waitForTimeout(600)
-  const piece = await page.evaluate(() => ({ name: document.querySelector('.wf[data-app="store"] .storebar__name').getAttribute('aria-current'), search: document.querySelector('.storewin__frame').contentWindow.location.search, dollars: /\$\d/.test(document.querySelector('.storewin__frame').contentDocument.body.textContent) }))
-  await page.click('.wf[data-app="store"] .storebar__name'); await page.waitForTimeout(600)
-  const six = await page.evaluate(() => ({ name: document.querySelector('.wf[data-app="store"] .storebar__name').getAttribute('aria-current'), search: document.querySelector('.storewin__frame').contentWindow.location.search }))
-  ok('a piece opened is its own page in the frame, priced in dollars, and the name in the bar leads back to all of them', /^\?k=art&p=/.test(piece.search) && piece.dollars && piece.name === null && six.search === '?k=art' && six.name === 'page', JSON.stringify({ piece, six }))
+  const inBar = () => page.evaluate(() => {
+    const w = document.querySelector('.wf[data-app="store"]')
+    const back = w.querySelector('.ss-window__bar .storeback')
+    const name = w.querySelector('.storebar__name')
+    const words = (el) => [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').trim()
+    return { back: back ? `${back.tagName} ${words(back)} / ${back.textContent.trim()}` : null, name: name ? `${name.textContent.trim()}${name.getAttribute('aria-current') ? '*' : ''}` : null, search: document.querySelector('.storewin__frame').contentWindow.location.search, dollars: /\$\d/.test(document.querySelector('.storewin__frame').contentDocument.body.textContent) }
+  })
+  const piece = await inBar()
+  await page.click('.wf[data-app="store"] .storeback'); await page.waitForTimeout(600)
+  const six = await inBar()
+  ok('a piece opened is its own page in the frame, priced in dollars; the bar has the back button where the store’s name was, “Own” after its arrow (read out as “Back to Own”), and it leads back to all of them, where the name is and no back button', /^\?k=art&p=/.test(piece.search) && piece.dollars && piece.back === 'BUTTON Own / Back to Own' && piece.name === null && six.search === '?k=art' && six.name === 'Own*' && six.back === null, JSON.stringify({ piece, six }))
   // A press inside the frame is a press on the window: it comes to the front
   await page.click('.dock [data-dock-app="terminal"]'); await page.waitForTimeout(500)
   const behind = await front()

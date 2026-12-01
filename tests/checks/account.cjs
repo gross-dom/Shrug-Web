@@ -184,8 +184,9 @@ const check = (name, ok, detail = '') => {
   // ---- the account sheet
   await p.locator('.menubar__login').click()
   await p.waitForTimeout(300)
-  let acct = await p.evaluate(() => ({ name: document.querySelector('.account').getAttribute('aria-label'), who: [...document.querySelectorAll('.account__who b, .account__who small')].map((el) => el.textContent).join(' / '), rows: [...document.querySelectorAll('.account__row')].map((r) => r.firstChild.textContent.trim()), points: document.querySelector('.account__row small').textContent, links: document.querySelectorAll('.account a').length }))
-  check('logged in, the sheet has who they are, their points, My VIP (a row that opens its window: nothing here is a link), their name and picture, and Log Out', acct.name === 'Your account' && acct.who === 'Riley Chen / Member' && acct.rows.join(' | ') === 'Points | Open My VIP | Edit Name and Picture… | Change Era (Beta) | Log Out' && /^200 pts · \$20/.test(acct.points) && acct.links === 0, JSON.stringify(acct))
+  let acct = await p.evaluate(() => ({ name: document.querySelector('.account').getAttribute('aria-label'), who: [...document.querySelectorAll('.account__who b, .account__who small')].map((el) => el.textContent).join(' / '), rows: [...document.querySelectorAll('.account__row')].map((r) => r.firstChild.textContent.trim()), says: document.querySelector('.account__menu').innerText.replace(/\s+/g, ' '), links: document.querySelectorAll('.account a').length }))
+  // (its first row was their points, "200 pts · $20", until points were taken out of the product: Dom, 1 Dec)
+  check('logged in, the sheet has who they are, My VIP (a row that opens its window: nothing here is a link), their name and picture, and Log Out; it has no row for points, and nothing in it says them', acct.name === 'Your account' && acct.who === 'Riley Chen / Member' && acct.rows.join(' | ') === 'Open My VIP | Edit Name and Picture… | Change Era (Beta) | Log Out' && !/points?\b|\bpts\b|\$\d/i.test(acct.says) && acct.links === 0, JSON.stringify(acct))
   await p.keyboard.press('Escape')
 
   // ---- a reload keeps them in; Log Out; and the next time they are texted at the number they gave
@@ -264,8 +265,8 @@ const check = (name, ok, detail = '') => {
   check('neither the folder nor Apps is in the Dock', (await p.evaluate(() => document.querySelectorAll('.dock [data-dock-app="updates"], .dock [data-dock-app="apps"], .dock [data-dock-app="bench"]').length)) === 0)
   await p.locator('.menubar__login').click()
   await p.waitForTimeout(300)
-  acct = await p.evaluate(() => ({ who: [...document.querySelectorAll('.account__who b, .account__who small')].map((el) => el.textContent).join(' / '), rows: [...document.querySelectorAll('.account__row')].map((r) => r.firstChild.textContent.trim()), points: document.querySelector('.account__row small').textContent }))
-  check('an LP’s sheet says which funds, and has the way to Updates', acct.who === 'Jordan Avery / LP · Shrug 2, Shrug 4' && acct.rows.join(' | ') === 'Points | Open My VIP | Open Updates | Edit Name and Picture… | Change Era (Beta) | Log Out' && /^8,400 pts · \$840/.test(acct.points), JSON.stringify(acct))
+  acct = await p.evaluate(() => ({ who: [...document.querySelectorAll('.account__who b, .account__who small')].map((el) => el.textContent).join(' / '), rows: [...document.querySelectorAll('.account__row')].map((r) => r.firstChild.textContent.trim()), says: document.querySelector('.account__menu').innerText.replace(/\s+/g, ' ') }))
+  check('an LP’s sheet says which funds, and has the way to Updates', acct.who === 'Jordan Avery / LP · Shrug 2, Shrug 4' && acct.rows.join(' | ') === 'Open My VIP | Open Updates | Edit Name and Picture… | Change Era (Beta) | Log Out' && !/points?\b|\bpts\b|8,400/i.test(acct.says), JSON.stringify(acct))
   check('nothing went wrong on the way', t.errors.length === 0, t.errors.join(' | '))
   await t.ctx.close()
 
@@ -357,8 +358,8 @@ const check = (name, ok, detail = '') => {
   check('they are in, and nothing says a folder is unlocked: they are in no fund', listed.bar === 'Casey' && listed.note === 0 && listed.win === 0, JSON.stringify(listed))
   await p.locator('.menubar__login').click()
   await p.waitForTimeout(300)
-  acct = await p.evaluate(() => ({ who: [...document.querySelectorAll('.account__who b, .account__who small')].map((el) => el.textContent).join(' / '), rows: [...document.querySelectorAll('.account__row')].map((r) => r.firstChild.textContent.trim()), points: document.querySelector('.account__row small').textContent }))
-  check('their sheet says what they are on the list as, Investor, with no fund; they begin with what any account does; and it has no way to Updates', acct.who === 'Casey Sample / Investor' && acct.rows.join(' | ') === 'Points | Open My VIP | Edit Name and Picture… | Change Era (Beta) | Log Out' && /^200 pts · \$20/.test(acct.points), JSON.stringify(acct))
+  acct = await p.evaluate(() => ({ who: [...document.querySelectorAll('.account__who b, .account__who small')].map((el) => el.textContent).join(' / '), rows: [...document.querySelectorAll('.account__row')].map((r) => r.firstChild.textContent.trim()), says: document.querySelector('.account__menu').innerText.replace(/\s+/g, ' ') }))
+  check('their sheet says what they are on the list as, Investor, with no fund; it has no row for points, as nobody’s has; and it has no way to Updates', acct.who === 'Casey Sample / Investor' && acct.rows.join(' | ') === 'Open My VIP | Edit Name and Picture… | Change Era (Beta) | Log Out' && !/points?\b|\bpts\b/i.test(acct.says), JSON.stringify(acct))
   await p.keyboard.press('Escape')
   folder = await locked(p)
   await A.fromApps(p, 'updates')

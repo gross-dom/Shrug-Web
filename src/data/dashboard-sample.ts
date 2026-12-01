@@ -1,4 +1,5 @@
 import type { Layout, Level, Sold, Tracked } from '../../store/shared/events'
+import { POINTS } from '../../store/shared/rules'
 import type { Sale, Source } from '../os/dashboard'
 
 // Sample figures for the Dashboard (src/apps/Dashboard.tsx), for an address that says ?sample: thirty days of
@@ -65,7 +66,10 @@ export function sampleSource(now: number): Source {
         add('product_viewed', { kind })
         if (rand() < 0.4 && add('checkout_begun', { kind }) && rand() < 0.55) {
           const price = pick(PRICES[kind])
-          const used = level !== 'visitor' && rand() < 0.4 ? Math.min(price * 10, kind === 'chair' ? 2000 : 200) : 0
+          // (with points off, store/shared/rules.ts, nobody uses any: the same numbers are drawn, so that the
+          // rest of the sample is as it was, and what would have been points is paid in dollars)
+          const some = level !== 'visitor' && rand() < 0.4 ? Math.min(price * 10, kind === 'chair' ? 2000 : 200) : 0
+          const used = POINTS ? some : 0
           const p = rand()
           const promo = p < 0.12 ? 'code' : p < 0.2 ? 'referral' : 'none'
           const paid = Math.round((price - used / 10) * (promo === 'code' ? 0.9 : 1))
@@ -74,7 +78,13 @@ export function sampleSource(now: number): Source {
       }
       if (level !== 'visitor' && layout === 'desktop' && rand() < 0.1 && add('survey_begun') && rand() < 0.6) add('survey_sent')
       if (rand() < (level === 'lp' ? 0.5 : 0.06)) add('update_opened')
-      if (level !== 'visitor' && rand() < 0.05) add('book_unlocked', { points: rand() < 0.5 ? 10 : 20 })
+      // (a Library book unlocked with points: not a thing that happens with them off, so none is made. Its
+      // numbers are drawn all the same, so that what comes after them in the sample is as it was)
+      if (level !== 'visitor' && rand() < 0.05) {
+        const cost = rand() < 0.5 ? 10 : 20
+        if (POINTS) add('book_unlocked', { points: cost })
+        else at += Math.floor(15_000 + rand() * 60_000)
+      }
       if (level !== 'visitor' && layout === 'desktop' && rand() < 0.07) add('photo_posted', { what: rand() < 0.8 ? 'photo' : 'zoom', waits: level === 'member' })
       if (layout === 'desktop' && rand() < 0.05) add('wallpaper_set')
       if (layout === 'desktop' && rand() < 0.03) add('era_changed', { era: '2002' })

@@ -39,6 +39,31 @@ export interface StoreInWindow {
   tint(color: string | null): void
 }
 
+// ---- A link opened in a tab or a window of its own (Dom, 1 Dec: "Right clicking Becoming Steve Jobs and open
+// in new window shows an old version of the product"). In a window of the desk these pages are in a frame,
+// and the address of a page in a frame is not one a visitor is meant to be at: by itself it is the store's
+// stand-alone site, with a bar of its own, which looks like nothing else in ShrugOS. So a link here carries
+// the address of ShrugOS itself with that store's window open on that very thing (`onDesk`: /?open=artstore&
+// at=art-2), which is where it lands in a tab of its own; a plain press is still answered in the frame, as it
+// always was (room.ts, `linkTo` and `ownTab`). And a page of one of the desk's rooms that finds it is not in
+// a frame at all (an address kept from before, or the frame itself opened by its own address) goes to the
+// same place (main.tsx). The card's own page, and the store with no room named, are as they were.
+
+/** Where ShrugOS itself is, seen from these pages: the site that carries them, one step above the card's page
+ * (the desktop's build puts the card at /vip/ and these pages at /vip/store/: vite.config.ts). Null where
+ * they are a site of their own, with nothing above them. */
+export const DESK_AT: string | null = /^(\/(?:.*\/)?)[^/]+\/store\/$/.exec(import.meta.env.BASE_URL)?.[1] ?? null
+
+/** The name each room's window goes by in the desk's address (src/os/place.ts, NAMES, in the desktop's folder). */
+const NAMED: Record<Room, string> = { art: 'artstore', books: 'books', chairs: 'workspace', yours: 'vip' }
+
+/** The address on ShrugOS itself of a room's window, open on a thing of it (`product`) or on its front: where
+ * a link of these pages lands in a tab of its own. `host` is the window, where it is not the room's own but
+ * another that shows one thing of it (ModRetro's: its name, written small, is its name in an address). Null
+ * where there is no desk above these pages. */
+export const onDesk = (room: Room, product?: string | null, host?: string | null): string | null =>
+  DESK_AT === null ? null : `${DESK_AT}?open=${host ? encodeURIComponent(host.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-')) : NAMED[room]}${product ? `&at=${encodeURIComponent(product)}` : ''}`
+
 export const DESK: Desk | null = (() => {
   try {
     const up = window.parent as Window & { shrugDesk?: Desk }

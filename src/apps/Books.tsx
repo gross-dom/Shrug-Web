@@ -1,18 +1,19 @@
 import { useEffect, useRef, useState } from 'react'
-import { BookOpen, ChevronLeft, Library } from 'lucide-react'
-import { fmtCents, priceCents, soldOut, wayOf, type Order, type Product } from '../../store/shared/rules'
+import { BookOpen, Library } from 'lucide-react'
+import { fmtCents, POINTS, priceCents, soldOut, wayOf, type Order, type Product } from '../../store/shared/rules'
 import { editionOf, EDITIONS } from '../data/editions'
 import { shotsOf } from '../../store/src/pictures'
 import { shipsWhen } from '../../store/src/words'
 import { Window } from '../kit/window'
-import { account } from '../os/account'
+import { account, askLogIn, logIn } from '../os/account'
+import { shows, useDoor } from '../os/doors'
 import { focusFirst, focusLost, useReturnFocus } from '../os/focus'
 import { unlock, useLibrary } from '../os/library'
 import { useShelf, wantShop } from '../os/shop'
 import { useStore } from '../os/store'
 import { wm } from '../os/wm'
 import { ReaderBar, ReaderPages, useReading } from './Reader'
-import { Balance, StoreFrame, type FrameHandle } from './storefront'
+import { Balance, StoreBack, StoreFrame, type FrameHandle } from './storefront'
 import { PointsMark } from '../../store/src/brand'
 import '../styles/desk/books.css'
 import { useThen } from '../os/era'
@@ -27,6 +28,9 @@ import { EraShop } from './EraShop'
 //
 // The Library is the books that can be read here (src/data/editions.ts): a book there opens in the reader
 // (Reader.tsx), a page at a time, as the Mac's Books reads one. It is open to anyone: a preview is.
+// (Dom, 1 Dec: "Some of these are going to be locked behind the log-in flow". With points off, os/library.ts,
+// a book that cost points to open is for someone logged in: its cover says Members, a visitor who presses it
+// is asked to log in, and it opens once they are in.)
 //
 // What there is and what it costs is the store's to say (os/shop.ts). The covers are the books' own
 // photographs where Shrug has supplied them (store/public/pictures), and a cover drawn from the title
@@ -98,6 +102,11 @@ function BooksToday() {
     else setMade(true)
   }
 
+  // Its door (os/doors.ts): asked from outside to open on a book, an address that names one, it opens the Book
+  // Store on that book's page. And what it is showing is said, for the desk's address to follow
+  useDoor('books', (id) => (setOpen1(null), setSide('store'), openBook(id)))
+  useEffect(() => shows('books', reading), [reading])
+
   const books = shelf?.products ?? []
   const orderOf = (book: Product) => shelf?.orders.find((order) => order.productId === book.id && order.status !== 'Refunded')
   const book = books.find((b) => b.id === reading) ?? null
@@ -126,6 +135,14 @@ function BooksToday() {
     setUnlocking(went === 'anon' ? null : went)
   }
   useEffect(() => setUnlocking(null), [asking])
+  // A book for members that a visitor asked for opens once they are in: when the store says it is open to
+  // them, and Log In has been put away (someone new gives their name and a picture before it is)
+  const loggingIn = useStore(logIn, (s) => s.open)
+  useEffect(() => {
+    if (!asked || !askedCost?.members || askedCost.state !== 'open' || loggingIn) return
+    setAsking(null)
+    setOpen1(asked.of)
+  }, [asked, askedCost?.members, askedCost?.state, loggingIn])
   // The dialog has the keyboard for as long as it is up: on its button, or on Back where they have too few
   // points for the button to be pressed. What had it before gets it back when the dialog goes. (It is left
   // alone while it is with something over the window: Log In, let down from here.)
@@ -198,10 +215,8 @@ function BooksToday() {
   ) : (
     <div className="bkbar">
       {reading ? (
-        <button type="button" className="bkbar__back" onClick={() => setReading(null)}>
-          <ChevronLeft size={18} strokeWidth={2.2} aria-hidden />
-          Book Store
-        </button>
+        // (the way back every store's bar has: storefront.tsx. It was Read's first)
+        <StoreBack to="Book Store" className="bkbar__back" onBack={() => setReading(null)} />
       ) : (
         // (on its shelf the bar has the window's name at its left, set as Own, ModRetro and My VIP set theirs.
         // Dom, 1 Dec: 'Left align "Read" and match styling to other apps'. It was small, in the bar's middle)
@@ -246,17 +261,18 @@ function BooksToday() {
                   const cost = costOf(edition.title)
                   return (
                     <li key={edition.of} className="bk-book">
-                      <button type="button" className="bk-open" data-reading={cost.state} onClick={() => (cost.state === 'locked' ? setAsking(edition.of) : setOpen1(edition.of))}>
+                      <button type="button" className="bk-open" data-reading={cost.state} data-members={cost.members || undefined} onClick={() => (cost.state === 'locked' ? setAsking(edition.of) : setOpen1(edition.of))}>
                         <span className="bk-cover">
                           {of ? <Cover book={of} n={books.indexOf(of)} /> : <Plain title={edition.title} n={n} />}
-                          <i className="bk-tab" data-mine={cost.state === 'open' || undefined}>
-                            {cost.state === 'locked' ? `${cost.points} points` : cost.state === 'open' ? 'Unlocked' : 'Preview'}
+                          {/* (a book for members says so, whoever is looking: Dom, 1 Dec. Its cover said what it cost in points) */}
+                          <i className="bk-tab" data-mine={(cost.state === 'open' && !cost.members) || undefined}>
+                            {cost.members ? 'Members' : POINTS && cost.state === 'locked' ? `${cost.points} points` : cost.state === 'open' ? 'Unlocked' : 'Preview'}
                           </i>
                         </span>
                         <b>{edition.title}</b>
                         <small>Made by Shrug</small>
                         <span className="sr-only">
-                          . {cost.state === 'locked' ? `Unlock it for ${cost.points} points` : cost.state === 'open' ? 'Unlocked. Read it' : 'Read the preview'}. {n + 1} of {EDITIONS.length}
+                          . {cost.members ? (cost.state === 'locked' ? 'For members. Log in to read it' : 'For members. Read it') : POINTS && cost.state === 'locked' ? `Unlock it for ${cost.points} points` : cost.state === 'open' ? 'Unlocked. Read it' : 'Read the preview'}. {n + 1} of {EDITIONS.length}
                         </span>
                       </button>
                     </li>
@@ -305,7 +321,26 @@ function BooksToday() {
       )}
       {/* A book of the Library that costs points: what it costs and what they have, and the one button that
           unlocks it. It is theirs from then on */}
-      {asked && askedCost && askedCost.state === 'locked' && (
+      {/* A book for members, pressed by a visitor (Dom, 1 Dec): the same sheet says what is true of it, 'Log in
+          to read “In Their Words”.', with Back and Log In. Log In lets down the desk's own sheet; the book opens
+          once they are in (above) */}
+      {asked && askedCost && askedCost.state === 'locked' && askedCost.members && (
+        <div className="bk-ask" ref={askBox} role="dialog" aria-modal="true" aria-label={`Log in to read ${asked.title}`} onKeyDown={askKeys}>
+          <div className="bk-ask__veil" onClick={() => setAsking(null)} />
+          <div className="bk-ask__box">
+            <h2>Log in to read “{asked.title}”.</h2>
+            <div className="bk-ask__keys">
+              <button type="button" className="bk-ask__no" onClick={() => setAsking(null)}>
+                Back
+              </button>
+              <button type="button" className="bk-ask__go" onClick={() => askLogIn(null)}>
+                Log In
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {POINTS && asked && askedCost && askedCost.state === 'locked' && !askedCost.members && (
         <div className="bk-ask" ref={askBox} role="dialog" aria-modal="true" aria-label={`Unlock ${asked.title}`} onKeyDown={askKeys}>
           <div className="bk-ask__veil" onClick={() => setAsking(null)} />
           <div className="bk-ask__box">

@@ -15,6 +15,7 @@ import { useStore } from '../../os/store'
 import { addToBar, onBar, pick, picked } from '../../os/workspace'
 import { LOGIN, LogInSheet } from '../LogIn'
 import { closeSheet, openSheet, pop, push, sys } from '../system'
+import { STUDIO } from './routes'
 import { BackButton, NavStack, Screen, Sheet, SheetHost, useApp } from '../ui'
 import { CHECKOUT, checkOut, CheckoutTray } from './Buying'
 import { MyVipSheet } from './MyVip'
@@ -36,7 +37,6 @@ import '../../styles/phone/workspace.css'
 //
 // What is picked is kept where the desk keeps it (os/workspace.ts), so the two agree.
 
-const STUDIO = 'studio'
 const OWNERS = 'owners'
 const BTS = 'bts'
 const CATALOG = 'catalog'

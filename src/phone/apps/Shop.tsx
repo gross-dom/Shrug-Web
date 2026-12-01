@@ -4,6 +4,7 @@ import { faceOf } from '../../../store/src/pictures'
 import { goneAll, ownedAny, shelfBadge } from '../../../store/src/words'
 import { useShelf, wantShop } from '../../os/shop'
 import { push } from '../system'
+import { pieceView } from './routes'
 import { NavStack, Screen, useApp } from '../ui'
 import { StoreSheets } from './Buying'
 import { ProductPage } from './Product'
@@ -18,7 +19,7 @@ import '../../styles/phone/shop.css'
 // own. What there is and what it costs is the store's to say (os/shop.ts); buying is the tray every store
 // has (Buying.tsx).
 
-const PIECE = 'p:'
+const PIECE = pieceView('')
 
 // (A piece's card on the shelf says its name and no price: a price is on its own page, once it is opened. Dom, 27 Nov.)
 //

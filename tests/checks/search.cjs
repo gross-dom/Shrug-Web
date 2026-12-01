@@ -37,7 +37,7 @@ const titles = (r) => r.groups.flatMap((g) => g.rows.map((x) => x.title))
   // ---- UX-13: what comes first ----
   const firsts = [
     ['portfolio', 'Contacts'], ['Portfolio', 'Contacts'], ['companies', 'Contacts'], ['contacts', 'Contacts'], ['faqs', 'Notes'], ['faq', 'Notes'], ['questions', 'Notes'],
-    ['chat', 'Messages'], ['group chat', 'Messages'], ['testimonials', 'Testimonials'], ['drops', 'Own'], ['merch', 'Own'], ['vip', 'My VIP'], ['VIP', 'My VIP'], ['my vip', 'My VIP'], ['points', 'My VIP'], ['updates', 'Updates'], ['ws', 'WS'], ['WS', 'WS'], ['workspace', 'WS'], ['Workspace', 'WS'], ['chair', 'WS'], ['terminal', 'Case Studies'],
+    ['chat', 'Messages'], ['group chat', 'Messages'], ['testimonials', 'Testimonials'], ['drops', 'Own'], ['merch', 'Own'], ['vip', 'My VIP'], ['VIP', 'My VIP'], ['my vip', 'My VIP'], ['updates', 'Updates'], ['ws', 'WS'], ['WS', 'WS'], ['workspace', 'WS'], ['Workspace', 'WS'], ['chair', 'WS'], ['terminal', 'Case Studies'],
     // ArtStore is Own and Books is Read (Dom, 30 Nov), and Workspace is WS (1 Dec): each is found by its new name, and
     // still by the one it had; Notes, which the desk called FAQs until then, is still found by that too
     ['own', 'Own'], ['Own', 'Own'], ['artstore', 'Own'], ['ArtStore', 'Own'], ['art store', 'Own'], ['read', 'Read'], ['Read', 'Read'], ['books', 'Read'], ['Books', 'Read'], ['book', 'Read'], ['library', 'Read'],
@@ -56,6 +56,15 @@ const titles = (r) => r.groups.flatMap((g) => g.rows.map((x) => x.title))
     await type(t, q)
     const r = await read(t.page)
     check(`"${q}" -> Top Hit ${want}`, r.top?.title === want, `got ${r.top?.title ?? 'none'} · ${r.status}`)
+  }
+  // "points" was a word for My VIP, whose line said them, until points were taken out of the product (Dom, 1 Dec:
+  // "Remove points within the product entirely"). It is no word for it now, nor is "balance", and nothing that is
+  // found for either is My VIP or says points
+  for (const q of ['points', 'balance']) {
+    await type(t, q)
+    const r = await read(t.page)
+    const all = [r.top, ...r.groups.flatMap((g) => g.rows)].filter(Boolean)
+    check(`"${q}" does not find My VIP: there are no points in the product, and nothing found says them`, !all.some((row) => row.title === 'My VIP' || /\bpoints\b|\bpts\b|balance/i.test(`${row.title} ${row.sub}`)), all.map((row) => `${row.title} (${row.sub})`).join(' / ').slice(0, 300) || (r.none ?? ''))
   }
   // What is new. "what's new", "new" and "shrug v" were set aside for the question that says what is different about
   // the fund, which was put first for them. The FAQs are Dom's ten about Shrug.VIP now (2 Dec) and none of them is that
@@ -181,7 +190,8 @@ const titles = (r) => r.groups.flatMap((g) => g.rows.map((x) => x.title))
   await t.page.locator('.spot [data-top]').click(); await t.sleep(1300)
   s = await A.state(t.page)
   const note = await t.page.locator('.sb-slot[data-front] .ios-page[data-pos="top"] .notes-note__title').innerText().catch(() => '')
-  check('"new", pressed, opens the note of the question that has the word: How will I know when something new drops?', s.place?.app === 'notes' && s.place.stack.join() === 'f:faqs,n:6' && note.trim() === 'How will I know when something new drops?', `${JSON.stringify(s.place)} ${note}`)
+  // (it is the sixth of the nine, `n:5`: it was the seventh of ten until the question about points went, on 1 Dec)
+  check('"new", pressed, opens the note of the question that has the word: How will I know when something new drops?', s.place?.app === 'notes' && s.place.stack.join() === 'f:faqs,n:5' && note.trim() === 'How will I know when something new drops?', `${JSON.stringify(s.place)} ${note}`)
   await A.at(t.page, null, [])
   await openSearch(t)
   await type(t, "what's new")

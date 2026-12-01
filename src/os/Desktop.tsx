@@ -10,8 +10,9 @@ import { Boundary } from './Boundary'
 import { cross, showOnDesk, spotOfDesk } from './crossing'
 import { keepDesk, restoreDesk, returning } from './deskmemory'
 import { mail } from './mail'
+import { showing as storesShowing } from './doors'
 import { dockPoint } from './dom'
-import { addressable, addressOf, movedAt, personAt, placeOfSpot } from './place'
+import { addressable, addressOf, chairAt, movedAt, personAt, placeOfSpot } from './place'
 import { saver, startSaver } from './saver'
 import { Arriving, Stalled, unfetched } from './Stalled'
 import { useStore } from './store'
@@ -21,6 +22,7 @@ import { track } from './track'
 import { WALLPAPERS } from '../data/wallpapers'
 import { DeskWallpaper } from './DeskWallpaper'
 import { wallpaper } from './wallpaper'
+import { pick } from './workspace'
 import { openApp, PHONE_UNDER, setViewport, wm } from './wm'
 
 // The site's root: the wallpaper, and over it either the desktop (the menu
@@ -142,6 +144,9 @@ export function Desktop() {
     const wanted = wm.get().compact ? extra.filter((id) => !DESK_ONLY.includes(id)).pop() : named
     if (wm.get().compact && !resumed && wanted) {
       if (onPhone(wanted)) {
+        // (a link that names a chair arrives in its studio: its color is picked, as a press on its slab picks it)
+        const chair = wanted === 'workspace' ? chairAt(at) : null
+        if (chair) pick({ id: chair.id, color: chair.color, shift: chair.shift })
         const { stack, sheet } = placeOfSpot({ app: wanted, at })
         arriveIn(wanted, stack, sheet)
         // A link to one person's reply: the conversation opens at what they said
@@ -215,7 +220,7 @@ export function Desktop() {
         // An address the page may not write: it keeps the one it has
       }
     }
-    const stops = [wm, finder, notes, inbox, mail].map((store) => store.subscribe(tell))
+    const stops = [wm, finder, notes, inbox, mail, storesShowing].map((store) => store.subscribe(tell))
     tell()
     return () => {
       stopKeeping()

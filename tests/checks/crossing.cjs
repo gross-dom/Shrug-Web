@@ -63,7 +63,9 @@ const size = (page, w, h) => page.setViewportSize({ width: w, height: h }).then(
   // 3. The iPhone on a question -> the desktop: the FAQs window, on that question
   t = await fresh({ w: 600, h: 900, dpr: 1 })
   await A.unlock(t.page)
-  await A.at(t.page, 'notes', ['f:faqs', 'n:4'])
+  // ("Where do the products come from?": the fourth of the nine, `n:3`. It was the fifth of ten until the question
+  // about points went with points, on 1 Dec)
+  await A.at(t.page, 'notes', ['f:faqs', 'n:3'])
   await size(t.page, 1280, 800)
   d = await desk(t.page)
   const question = await t.page.evaluate(() => document.querySelector('.wf[data-app="notes"] .faq__title')?.textContent ?? null)
@@ -73,7 +75,7 @@ const size = (page, w, h) => page.setViewportSize({ width: w, height: h }).then(
   // back: still on the question, unlocked
   await size(t.page, 600, 900)
   s = await A.state(t.page)
-  check('…and back: the question, unlocked', !s.locked && s.place?.app === 'notes' && s.place.stack.join() === 'f:faqs,n:4', JSON.stringify(s))
+  check('…and back: the question, unlocked', !s.locked && s.place?.app === 'notes' && s.place.stack.join() === 'f:faqs,n:3', JSON.stringify(s))
   await t.ctx.close()
 
   // 4. The iPhone still locked (nobody has been in) -> the desktop opens as an arrival does; back: locked as it was

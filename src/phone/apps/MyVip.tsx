@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { ChevronRight, Lock } from 'lucide-react'
-import { awardFor, fmtPoints, onFile, stockName, stockOf, totalPoints, type Order } from '../../../store/shared/rules'
+import { awardFor, cardFoot, fmtPoints, onFile, POINTS, stockName, stockOf, totalPoints, type Order } from '../../../store/shared/rules'
 import type { Shop } from '../../../store/src/backend'
 import { PointsMark, Wordmark } from '../../../store/src/brand'
 import { CardName } from '../../../store/src/cardname'
@@ -25,6 +25,10 @@ import '../../styles/phone/shop.css'
 // It comes two ways. From a store (the balance in its bar) it is a sheet over the store, put away with a
 // pull or its Done: nobody is taken out of what they were buying to look at their points. As an app of its
 // own (from search, or a link) it is the same thing as a screen, with the ways in to the three stores.
+//
+// With points off (store/shared/rules.ts, `POINTS`: Dom, 1 Dec, "Remove points within the product entirely")
+// it has no Balance and no Points section, its emails are "New arrivals", and the card prints the member's
+// number where its points were (or the year they joined), as the store's own does.
 
 /** What points are, in the one line there is of it for now (Dom, 26 Nov). */
 const POINTS_EXPLAINED = 'Earn points and use them across the Shrug VIP experience.'
@@ -125,7 +129,7 @@ export function VipBody({ doors }: { doors?: boolean }) {
       <div className="vp vp-door">
         <Lock size={30} strokeWidth={1.8} aria-hidden />
         <h3>Log in to see My VIP</h3>
-        <p>Your card, your points and your orders are kept here.</p>
+        <p>{POINTS ? 'Your card, your points and your orders are kept here.' : 'Your card and your orders are kept here.'}</p>
         <button type="button" className="vp-go" onClick={() => askLogIn()}>
           Log In
         </button>
@@ -146,6 +150,8 @@ export function VipBody({ doors }: { doors?: boolean }) {
   /** Every point they have been awarded: it is what their card shows, and it only goes up. */
   const total = totalPoints(me, shop.orders)
   const given = Math.max(0, total - awards.reduce((sum, award) => sum + award.points, 0))
+  // What the card prints large at its foot (store/shared/rules.ts, `cardFoot`), which it then says once
+  const foot = cardFoot(me, total)
   const purchases = shop.orders.filter(purchased)
   const asks = shop.orders.filter((order) => !purchased(order))
   const on = emails ?? me.emails
@@ -186,12 +192,12 @@ export function VipBody({ doors }: { doors?: boolean }) {
   return (
     <div className="vp">
       <div className="vp-card">
-        <div className={`mc m-${stock}`} role="img" aria-label={`Your card: ${me.name || 'no name yet'}, ${me.roles[0] ?? 'Member'}, ${fmtPoints(total)} total points`}>
+        <div className={`mc m-${stock}`} role="img" aria-label={`Your card: ${[me.name || 'no name yet', me.roles[0] ?? 'Member', POINTS ? `${fmtPoints(total)} total points` : foot.label && `${foot.label} ${foot.figure}`].filter(Boolean).join(', ')}`}>
           <div className="mc-top">
             <Wordmark lockup="shrug" height={15} />
             <small>
               {Stock}
-              {me.number ? ` · No. ${me.number}` : ''}
+              {me.number && foot.at !== 'number' ? ` · No. ${me.number}` : ''}
             </small>
           </div>
           <div className="mc-win">
@@ -201,12 +207,12 @@ export function VipBody({ doors }: { doors?: boolean }) {
           </div>
           <div className="mc-band">
             <b>{me.roles[0] ?? 'Member'}</b>
-            <small>{me.since ? `Member since ${me.since}` : ''}</small>
+            <small>{me.since && foot.at !== 'since' ? `Member since ${me.since}` : ''}</small>
           </div>
           <div className="mc-pts">
             <div>
-              <small>Total points</small>
-              <b>{fmtPoints(total)}</b>
+              <small>{foot.label}</small>
+              <b>{foot.figure}</b>
             </div>
             <i>
               Series 01
@@ -219,14 +225,16 @@ export function VipBody({ doors }: { doors?: boolean }) {
       <dl className="vp-stats">
         <Stat name="Account">{me.roles.length ? me.roles.join(' · ') : 'Member'}</Stat>
         <Stat name="Card">{Stock}</Stat>
-        <Stat name="Balance">
-          <Pts n={me.points} />
-        </Stat>
+        {POINTS && (
+          <Stat name="Balance">
+            <Pts n={me.points} />
+          </Stat>
+        )}
         <Stat name="Member since">{me.since ?? '—'}</Stat>
         <Stat name="Purchases">{bought.length}</Stat>
         <Stat name="Investments">{me.funds.length}</Stat>
       </dl>
-      <p className="vp-fine">{POINTS_EXPLAINED}</p>
+      {POINTS && <p className="vp-fine">{POINTS_EXPLAINED}</p>}
 
       {doors && <h3 className="vp-sect">Our Shops</h3>}
       {doors && (
@@ -269,13 +277,15 @@ export function VipBody({ doors }: { doors?: boolean }) {
         </>
       )}
 
-      <h3 className="vp-sect">
-        Points
-        <span>
-          Balance <Pts n={me.points} />
-        </span>
-      </h3>
-      {spent.length + awards.length > 0 || given > 0 ? (
+      {POINTS && (
+        <h3 className="vp-sect">
+          Points
+          <span>
+            Balance <Pts n={me.points} />
+          </span>
+        </h3>
+      )}
+      {!POINTS ? null : spent.length + awards.length > 0 || given > 0 ? (
         <ol className="vp-group">
           {spent.map((order) => (
             <li key={order.id} className="vp-row">
@@ -317,9 +327,9 @@ export function VipBody({ doors }: { doors?: boolean }) {
         <div className="vp-row">
           <span className="vp-who">
             <b>Emails</b>
-            <small>Points and new arrivals</small>
+            <small>{POINTS ? 'Points and new arrivals' : 'New arrivals'}</small>
           </span>
-          <Switch on={on} label="Emails about points and new arrivals" onChange={(next) => void flip(next)} />
+          <Switch on={on} label={POINTS ? 'Emails about points and new arrivals' : 'Emails about new arrivals'} onChange={(next) => void flip(next)} />
         </div>
         <button type="button" className="vp-row" onClick={() => askLogIn()}>
           <span className="vp-who">

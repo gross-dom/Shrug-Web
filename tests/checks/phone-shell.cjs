@@ -262,7 +262,7 @@ const touchOf = (t) => ({
     await A.at(p, 'finder', []); titles.contacts = await p.title()
     await A.at(p, 'finder', ['co:Varda']); titles.company = await p.title()
     await A.at(p, 'finder', ['me']); titles.mine = await p.title()
-    await A.at(p, 'notes', ['f:faqs', 'n:4']); titles.note = await p.title()
+    await A.at(p, 'notes', ['f:faqs', 'n:3']); titles.note = await p.title()
     await A.at(p, 'terminal', []); titles.terminal = await p.title()
     // No emoticon in the tab: the name alone on the Lock and Home Screens
     const want = { lock: 'Shrug', home: 'Shrug', chat: 'Testimonials · Messages · Shrug', contacts: 'Portfolio · Contacts · Shrug', company: 'Varda · Contacts · Shrug', mine: 'Shrug Capital · Contacts · Shrug', note: 'Where do the products come from? · Notes · Shrug', terminal: 'Case Studies · Shrug' }

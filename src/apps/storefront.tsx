@@ -1,4 +1,6 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
+import { ChevronLeft } from 'lucide-react'
+import { POINTS } from '../../store/shared/rules'
 import { PointsMark } from '../../store/src/brand'
 import type { Desk, Room, StoreInWindow } from '../../store/src/desk'
 import { account, askLogIn, refreshAccount } from '../os/account'
@@ -179,6 +181,25 @@ export const StoreFrame = forwardRef<FrameHandle, { room: Room; title: string; f
   },
 )
 
+/** The way back, in a store's bar (Dom, 1 Dec: "Simple back button within all stores… Niv didn't know that
+ * clicking the name would take him back. We have it inside Books but not ModRetro. Unify."). It is the one
+ * Read had on a book's page, a chevron and where it leads, and every store has this same one whenever it is
+ * on anything but its front: Own and ModRetro on a thing's page and its checkout, Read on a book's page and
+ * in the reader, Workspace at each depth, My VIP on the card's page. It stands at the bar's left, after the
+ * window's lights, where the store's name stands on its front; so the name is nowhere the only way back.
+ * `to` is where it leads, as it is called there ("Own", "Book Store", "Matte Leather"). It is read out as
+ * "Back to Own". Its look is one rule (styles/apps.css, .storeback): a window with a ground of its own
+ * (Workspace's color) says only what ink it is drawn in. */
+export function StoreBack({ to, onBack, className }: { to: string; onBack: () => void; /** A name of the window's own for it, beside the one it has everywhere. */ className?: string }) {
+  return (
+    <button type="button" className={className ? `storeback ${className}` : 'storeback'} onClick={onBack}>
+      <ChevronLeft size={18} strokeWidth={2.2} aria-hidden />
+      <span className="sr-only">Back to </span>
+      {to}
+    </button>
+  )
+}
+
 /** A number that counts to where it is going, as the balance does when something is bought. */
 function useCount(to: number) {
   const [shown, setShown] = useState(to)
@@ -202,7 +223,12 @@ function useCount(to: number) {
 
 /** Their points, at the end of a store's bar: the mark and the figure. It opens My VIP, where they are kept.
  * A visitor has none, and nothing is drawn where it would be (Log In is in the menu bar). */
-export function Balance({ className = 'storebar__wallet' }: { className?: string }) {
+// (With points off, store/shared/rules.ts, nobody has any: nothing is drawn there for anyone, and nothing
+// stands in its place. Dom, 1 Dec: "Remove points within the product entirely".)
+export function Balance({ className }: { className?: string }) {
+  return POINTS ? <Wallet className={className} /> : <span />
+}
+function Wallet({ className = 'storebar__wallet' }: { className?: string }) {
   const points = useStore(account, (s) => (s.status === 'member' ? s.points : null))
   const shown = useCount(points ?? 0)
   if (points === null) return <span />

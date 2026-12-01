@@ -1149,6 +1149,14 @@ body.is-demo .page { flex: 1 0 auto; min-height: 0; height: var(--doc-h, auto); 
 </div>
 <noscript><p class="noscript">This page needs JavaScript to show your card. Turn it on and reload.</p></noscript>
 <script>
+/* Points are switched off (Dom, 1 Dec: "Remove points within the product entirely"). The one switch is the
+   store's own (`POINTS`, shared/rules.ts). This page stands alone and has no way to ask there, so the word
+   below is written from it each time the site is built (build.mjs), and is kept the same by hand in between.
+   With it off a card prints no figure of points (the member's number stands where it was, or the year they
+   joined), nothing is stuck on a card to say a balance went up, and the demo has no button that adds any. */
+window.SHRUG_POINTS = false;
+</script>
+<script>
 /* A stand-in for the server, for the click-through demo only. It lives in the browser, sends no
    email and talks to nothing. `npm run demo` bundles it with the page; a deploy never includes it. */
 (() => {
@@ -1265,7 +1273,9 @@ body.is-demo .page { flex: 1 0 auto; min-height: 0; height: var(--doc-h, auto); 
   reset.append(el('span', 'demo-wide', 'Start again'), el('span', 'demo-narrow', 'Reset'));
   reset.setAttribute('aria-label', 'Start again');
   const controls = el('span', 'demo-controls');
-  controls.append(pickLabel, pick, bump, reset);
+  // (with points off, the page's first script, there are none to add: the button is not in the bar)
+  if (window.SHRUG_POINTS === true) controls.append(pickLabel, pick, bump, reset);
+  else controls.append(pickLabel, pick, reset);
   bar.append(tag, more, hint, controls);
   // In a window of the desk (the desktop's VIP Store), who is in the pack is whoever is logged in there: the
   // desk's own demo says so, and these controls are not shown
@@ -1327,6 +1337,8 @@ body.is-demo .page { flex: 1 0 auto; min-height: 0; height: var(--doc-h, auto); 
   const $ = (id) => document.getElementById(id);
   const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
   const fmt = (n) => Math.trunc(Number(n) || 0).toLocaleString('en-US');
+  /** Whether there are points at all: the store's one switch, as this page is told it (its first script). */
+  const POINTS = window.SHRUG_POINTS === true;
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const reduced = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const coarse = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches); // a finger, not a mouse
@@ -2750,14 +2762,27 @@ body.is-demo .page { flex: 1 0 auto; min-height: 0; height: var(--doc-h, auto); 
    * shared/rules.ts), written again here because this page stands alone. */
   const cardSays = (stock) => (stock === 'standard' ? 'VIP' : stock[0].toUpperCase() + stock.slice(1) + ' VIP');
 
+  /** What a card prints large at its foot, and the small words over it. With points it is every point the
+   * member has been awarded. With points off (Dom, 1 Dec) it is what the card already knows that is worth the
+   * size: the member's number ("Member No." over 003), where they have one, and the year they joined where
+   * they have none. Whichever it is, the card says it once: a number at the foot is not said again beside the
+   * card's name at its top right, and a year at the foot is not said again in the band (`at`). */
+  function footOf(m, printed) {
+    if (POINTS) return { at: 'points', label: 'Total points', figure: fmt(printed) };
+    if (m.number) return { at: 'number', label: 'Member No.', figure: String(m.number) };
+    if (m.since) return { at: 'since', label: 'Member since', figure: String(m.since) };
+    return { at: 'none', label: '', figure: '' };
+  }
+
   function memberCard(m, printed) {
     const role = (m.roles && m.roles[0]) || '';
     const key = { founder: 'founder', lp: 'lp', investor: 'investor' }[role.toLowerCase()] || 'other';
     const name = h('div', 'card-name');
     name.id = 'cardName';
     const roleEl = h('div', 'card-role', m.roles && m.roles.length ? m.roles.join(' · ') : 'Member');
-    const since = m.since ? h('div', 'card-micro card-since', 'Member since ' + m.since) : null;
-    const num = h('div', 'card-num', fmt(printed));
+    const foot = footOf(m, printed);
+    const since = m.since && foot.at !== 'since' ? h('div', 'card-micro card-since', 'Member since ' + m.since) : null;
+    const num = h('div', 'card-num', foot.figure);
     num.id = 'cardNum';
     const ser = h('div', 'card-micro card-ser', 'Series 01', h('br'), '1 of 1');
     // The finish: brushed metal under the print; foil, glitter, a streak, a hot spot and a sweep over it.
@@ -2765,10 +2790,10 @@ body.is-demo .page { flex: 1 0 auto; min-height: 0; height: var(--doc-h, auto); 
     const tier = metalOf(m.tier);
     return h('article', 'card ' + tier,
       finish('card-brush'),
-      h('div', 'card-head', mark('card-brand'), microLine(cardSays(tier), m.number ? 'No. ' + m.number : '')),
+      h('div', 'card-head', mark('card-brand'), microLine(cardSays(tier), m.number && foot.at !== 'number' ? 'No. ' + m.number : '')),
       h('div', 'card-art', finish('holo'), name),
       h('div', 'card-band role-' + key, roleEl, since),
-      h('div', 'card-foot', h('div', 'card-pts', h('div', 'card-micro', 'Total points'), num), ser),
+      h('div', 'card-foot', h('div', 'card-pts', h('div', 'card-micro', foot.label), num), ser),
       finish('card-foil'), finish('card-spark'), finish('streak'), finish('glare'), finish('card-sweep'));
   }
 
@@ -2781,7 +2806,7 @@ body.is-demo .page { flex: 1 0 auto; min-height: 0; height: var(--doc-h, auto); 
 
   /** A standard member's card: someone who signed in and is not on the list. It is the placeholder's black
    * stock and steel outline type, printed with what they have: their name once they have given one, and
-   * their points. */
+   * their points (or, with points off, their number or the year they joined: `footOf`). */
   function standardCard(m, printed) {
     const grain = h('div', 'blank-grain');
     grain.setAttribute('aria-hidden', 'true');
@@ -2793,14 +2818,15 @@ body.is-demo .page { flex: 1 0 auto; min-height: 0; height: var(--doc-h, auto); 
     if (!words.length) { name.append('Your name', h('br'), 'here'); name.classList.add('unnamed'); }
     else if (words.length === 1) name.append(words[0]);
     else name.append(words[0], h('br'), words.slice(1).join(' '));
-    const num = h('div', 'card-num hollow', fmt(printed));
+    const foot = footOf(m, printed);
+    const num = h('div', 'card-num hollow', foot.figure);
     num.id = 'cardNum';
     return h('article', 'card blank standard',
       grain,
       h('div', 'card-head', mark('card-brand'), h('div', 'card-micro', cardSays('standard'))),
       h('div', 'card-art blank-art', name),
-      h('div', 'card-band role-none', h('div', 'card-role', 'Member'), m.since ? h('div', 'card-micro card-since', 'Member since ' + m.since) : null),
-      h('div', 'card-foot', h('div', 'card-pts', h('div', 'card-micro', 'Total points'), num), h('div', 'card-micro card-ser', 'Series 01', h('br'), '1 of 1')),
+      h('div', 'card-band role-none', h('div', 'card-role', 'Member'), m.since && foot.at !== 'since' ? h('div', 'card-micro card-since', 'Member since ' + m.since) : null),
+      h('div', 'card-foot', h('div', 'card-pts', h('div', 'card-micro', foot.label), num), h('div', 'card-micro card-ser', 'Series 01', h('br'), '1 of 1')),
       glare);
   }
 
@@ -2814,7 +2840,8 @@ body.is-demo .page { flex: 1 0 auto; min-height: 0; height: var(--doc-h, auto); 
       h('div', 'card-head', mark('card-brand'), h('div', 'card-micro', 'Placeholder')),
       h('div', 'card-art blank-art', h('div', 'blank-name hollow', 'Your name', h('br'), 'here'), h('div', 'blank-note', "(you're not on the list. yet.)")),
       h('div', 'card-band role-none', h('div', 'card-role', 'Applied'), h('div', 'card-micro', 'We have your email')),
-      h('div', 'card-foot', h('div', 'card-pts', h('div', 'card-micro', 'Points'), h('div', 'card-num hollow', '0')), h('div', 'card-micro card-ser', 'Series 01', h('br'), '0 of 1')),
+      // (the placeholder has no number yet, and with points off says so where its points were)
+      h('div', 'card-foot', h('div', 'card-pts', h('div', 'card-micro', POINTS ? 'Points' : 'Member No.'), h('div', 'card-num hollow', POINTS ? '0' : '000')), h('div', 'card-micro card-ser', 'Series 01', h('br'), '0 of 1')),
       glare);
   }
 
@@ -2973,7 +3000,7 @@ body.is-demo .page { flex: 1 0 auto; min-height: 0; height: var(--doc-h, auto); 
       // The placeholder's two lines of outline type, inside its dashed window.
       const name = card.querySelector('.blank-name');
       if (name) fitIn(name, name, 20);
-      // A standard card has a balance printed on it, fitted as a metal card's is
+      // A standard card has a figure printed at its foot, fitted as a metal card's is
       const num = card.querySelector('#cardNum');
       if (num) fitLine(num, card.querySelector('.card-foot').clientWidth - card.querySelector('.card-ser').offsetWidth - 12, 66);
       return;
@@ -3016,6 +3043,8 @@ body.is-demo .page { flex: 1 0 auto; min-height: 0; height: var(--doc-h, auto); 
 
   /** The price-gun label and the starburst: the balance went up since the number was printed. */
   function slap(points) {
+    // (with points off there is no balance on the card to have gone up, and nothing is stuck on it)
+    if (!POINTS) return;
     const card = cardTilt.querySelector('.card');
     if (!card || points <= S.printed) return;
     card.querySelectorAll('.price, .burst-wrap').forEach((n) => n.remove());
@@ -3052,12 +3081,15 @@ body.is-demo .page { flex: 1 0 auto; min-height: 0; height: var(--doc-h, auto); 
     // `hadPack` says which, set when this page showed a pack)
     const a = h('a', 'go' + (when ? ' ' + when : ''), DESK ? (hadPack ? 'Go to My VIP' : 'Back to My VIP') : 'Go to the store');
     a.insertAdjacentHTML('beforeend', '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5"></path></svg>');
-    a.href = DESK ? 'store/?k=yours' : 'store/';
+    // (in My VIP's window the link carries where it lands in a tab or a window of its own: ShrugOS itself, one
+    // step above this page, with My VIP open. A plain press takes this frame to My VIP's page, as it always did)
+    const within = DESK ? 'store/?k=yours' : 'store/';
+    a.href = DESK ? '../?open=vip' : within;
     a.addEventListener('click', (e) => {
       // A new tab or window is the browser's to open
       if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button) return;
       e.preventDefault();
-      toStore(a.href);
+      toStore(new URL(within, window.location.href).href);
     });
     return a;
   }

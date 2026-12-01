@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Window } from '../kit/window'
+import { POINTS } from '../../store/shared/rules'
 import { ACCOUNT_DEMO, GAME_POINTS, account, askLogIn, claimGame } from '../os/account'
 import { asked } from '../os/address'
 import { era, setEra } from '../os/era'
@@ -110,7 +111,7 @@ export function ArcadeApp() {
         else if (g.phase === 'cleared') setSays(`${name} closed.`)
         else if (g.phase === 'play') setSays(`${name}. Round ${g.round + 1} of ${ROUNDS.length}. Hold to fly.`)
         else if (g.phase === 'over') (setSays(`Game over in ${name}.`), setScreen('over'))
-        else if (g.phase === 'won') (setSays('You rang the bell. The game is finished.'), keep(true), setScreen('won'))
+        else if (g.phase === 'won') (setSays('You rang the bell. The game is finished.'), keep(POINTS), setScreen('won'))
         was = { phase: g.phase, round: g.round, lives: g.lives }
       }
       // (the picture is as sharp as the screen it is on)
@@ -127,8 +128,10 @@ export function ArcadeApp() {
   }, [then, shown, front, auto])
 
   // The bell rung by someone logged in: the points are added, once. By someone who is not, when they have logged in
+  // (With points off, store/shared/rules.ts, the bell is worth what it is: nothing is added to any account,
+  // nobody is asked to log in for it, and a win is not kept waiting for a log-in. The game is as it was.)
   useEffect(() => {
-    if (screen !== 'won' || who !== 'member' || claim !== 'idle') return
+    if (!POINTS || screen !== 'won' || who !== 'member' || claim !== 'idle') return
     setClaim('asking')
     void claimGame().then((answer) => {
       if ('error' in answer) return setClaim('failed')
@@ -219,23 +222,25 @@ export function ArcadeApp() {
           {screen === 'won' && (
             <div className="arc-card arc-card--won">
               <b className="arc-logo arc-logo--won">YOU RANG THE BELL!</b>
-              <p className="arc-card__line" role="status">
-                {who !== 'member'
-                  ? `That is worth ${GAME_POINTS} points. Log in to collect them.`
-                  : claim === 'given'
-                    ? `${GAME_POINTS} points have been added to your account.`
-                    : claim === 'had'
-                      ? `Your account has already had its ${GAME_POINTS} points for this. Well flown.`
-                      : claim === 'failed'
-                        ? 'The points could not be added just now.'
-                        : `Adding ${GAME_POINTS} points to your account…`}
-              </p>
-              {who !== 'member' && (
+              {POINTS && (
+                <p className="arc-card__line" role="status">
+                  {who !== 'member'
+                    ? `That is worth ${GAME_POINTS} points. Log in to collect them.`
+                    : claim === 'given'
+                      ? `${GAME_POINTS} points have been added to your account.`
+                      : claim === 'had'
+                        ? `Your account has already had its ${GAME_POINTS} points for this. Well flown.`
+                        : claim === 'failed'
+                          ? 'The points could not be added just now.'
+                          : `Adding ${GAME_POINTS} points to your account…`}
+                </p>
+              )}
+              {POINTS && who !== 'member' && (
                 <button type="button" className="arc-play" onClick={() => askLogIn(null, `Log in to collect your ${GAME_POINTS} points.`)}>
                   LOG IN
                 </button>
               )}
-              {who === 'member' && claim === 'failed' && (
+              {POINTS && who === 'member' && claim === 'failed' && (
                 <button type="button" className="arc-play" onClick={() => setClaim('idle')}>
                   TRY AGAIN
                 </button>
@@ -250,7 +255,7 @@ export function ArcadeApp() {
           <b>How to play</b>
           <p>You are a founder on an office chair with a rocket under it. Hold the space bar, or hold the mouse on the game, and the rocket burns and you rise. Let go and you fall. Get through the gap in each line of cabinets.</p>
           <p>
-            There are five rounds: {ROUNDS.map((round) => round.name).join(', ')}. You have {LIVES} lives. Touch a cabinet, the floor or the ceiling and you lose one; close a round and you get one back. Ring the bell at the end of the IPO and {GAME_POINTS} points are added to your Shrug account, once.
+            There are five rounds: {ROUNDS.map((round) => round.name).join(', ')}. You have {LIVES} lives. Touch a cabinet, the floor or the ceiling and you lose one; close a round and you get one back. {POINTS ? `Ring the bell at the end of the IPO and ${GAME_POINTS} points are added to your Shrug account, once.` : 'Ring the bell at the end of the IPO.'}
           </p>
         </div>
       </div>

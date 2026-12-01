@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
-import { ChevronLeft, Play, Rotate3d, X } from 'lucide-react'
+import { Play, Rotate3d, X } from 'lucide-react'
 import { catalogOf, galleryOf, type Slide } from '../../store/src/pictures'
 import { W_S } from '../data/ws-mark'
 import { ALL_PAINTS, inkOn, MORE, PAINTS, PAPER, shadedOn, type Making, type Paint } from '../data/workspace'
@@ -7,6 +7,7 @@ import { FINISH_WORDS } from '../../store/shared/colors'
 import { Window } from '../kit/window'
 import { account, askLogIn } from '../os/account'
 import { isOn } from '../os/address'
+import { shows, useDoor } from '../os/doors'
 import { prefersReducedMotion } from '../os/dom'
 import { launchApp } from '../os/launch'
 import { REBUILT } from '../os/rebuilt'
@@ -14,7 +15,7 @@ import { loadShop, useShelf, wantShop } from '../os/shop'
 import { useStore } from '../os/store'
 import { addToBar, onBar, pick, picked } from '../os/workspace'
 import { wm } from '../os/wm'
-import { addressOf, Balance, StoreFrame, type FrameHandle } from './storefront'
+import { addressOf, Balance, StoreBack, StoreFrame, type FrameHandle } from './storefront'
 import { chosenOf, ground, leadOf, MAKING_SHOWN, namedOf, OWNERS_SHOWN, stockOf, Turntable, type Chosen } from './workspace/parts'
 import { ChairStill } from './workspace/Still'
 import '../styles/desk/workspace.css'
@@ -36,6 +37,11 @@ import { EraShop } from './EraShop'
 // everywhere, in dollars, with their points to bring it down and their address already on file.
 //
 // Two more things are in its bar: BTS, a wall of how a chair is made, and Notable Owners. Each has a way back.
+// (The way back is the one every store's bar has, storefront.tsx: Dom, 1 Dec, "Simple back button within all
+// stores… Unify". On the colors the bar's head is Workspace's name. Anywhere else it is the way back, saying
+// where it leads: "‹ Workspace" from a color's studio, the color from Catalog, BTS, Notable Owners and the
+// page a chair is bought on, and "‹ Catalog" from a page come to from the catalogue. Until then the studio's
+// only way back was the name itself, and the others had a pill of their own that said "Back to …".)
 //
 // The chair is a 3D model, turned by dragging (workspace/stage.ts). Until it has loaded, and wherever a
 // browser cannot draw in 3D, a drawing of the chair in the same paint stands where it will be.
@@ -285,6 +291,25 @@ function WorkspaceToday() {
     if (!chosen) return
     askLogIn('price', `${chosen.name} is kept while you log in.`)
   }
+  // Its door (os/doors.ts): an address that names a chair (`?open=workspace&at=chair-scuderia-red`, which is
+  // what a link of the store's pages carries here) opens the window on the page that chair is bought on, in
+  // its color, with the way back to its studio. (It waits for the window to be open, which is when it would
+  // otherwise turn to the colors.) And the chair whose page is showing is said, for the desk's address to follow
+  useDoor(
+    'workspace',
+    (id) => {
+      const paint = ALL_PAINTS.find((p) => p.product === id)
+      if (!paint) return
+      const c = chosenOf(paint)
+      choose(c)
+      setFrom('studio')
+      setView('buy')
+      if (framed) frame.current?.to(pageOf(c))
+      else setFramed(true)
+    },
+    open,
+  )
+  useEffect(() => shows('workspace', view === 'buy' && chosen ? chosen.paint.product : null), [view, chosen?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const coloured = view === 'studio' && !!chosen
   /** Buying, and the catalogue that leads to it: the window is the store's own dark ground, as ArtStore's is, and its words are white. */
@@ -299,19 +324,21 @@ function WorkspaceToday() {
   /** Who owns one, as the studio says it under the colors: owners of this color first. */
   const owners = chosen ? [...OWNERS_SHOWN.filter((o) => o.paint === chosen.id), ...OWNERS_SHOWN.filter((o) => o.paint !== chosen.id)] : OWNERS_SHOWN
 
+  /** The bar's way back from where the window is, and what it is called there: none on the colors, which are its front. */
+  const back: { to: string; view: View } | null =
+    view === 'first' ? null : view === 'studio' ? { to: 'WS', view: 'first' } : view === 'buy' && from === 'catalog' ? { to: 'Catalog', view: 'catalog' } : chosen ? { to: chosen.name, view: 'studio' } : { to: 'WS', view: 'first' }
+
   const bar = (
     <div className="wxbar" style={{ color: ink }}>
       {/* (the mark is the app's name here: it is called WS, and W/S is that as Workspace draws it, so nothing is
           written beside it. Dom, 1 Dec: "Workspace app is called WS". For assistive tech the button says WS) */}
-      <button type="button" className="wxbar__home" aria-label="WS: all the colors" onClick={() => setView('first')}>
-        <svg className="mk" viewBox={`0 ${-W_S.rise} ${W_S.width} ${W_S.rise + W_S.fall}`} aria-hidden>
-          <path d={W_S.d} fill="currentColor" />
-        </svg>
-      </button>
-      {(view === 'owners' || view === 'bts' || view === 'catalog' || view === 'buy') && (
-        <button type="button" className="wxbar__back" onClick={() => setView(view === 'buy' && from === 'catalog' ? 'catalog' : home)}>
-          <ChevronLeft size={16} strokeWidth={2.4} aria-hidden />
-          {view === 'buy' && from === 'catalog' ? 'Back to Catalog' : chosen ? `Back to ${chosen.name}` : 'Back to the colors'}
+      {back ? (
+        <StoreBack to={back.to} className="wxbar__back" onBack={() => setView(back.view)} />
+      ) : (
+        <button type="button" className="wxbar__home" aria-label="WS: all the colors" aria-current="page" onClick={() => setView('first')}>
+          <svg className="mk" viewBox={`0 ${-W_S.rise} ${W_S.width} ${W_S.rise + W_S.fall}`} aria-hidden>
+            <path d={W_S.d} fill="currentColor" />
+          </svg>
         </button>
       )}
       <span className="wxbar__end">

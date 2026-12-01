@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { fmtPoints, onShelf, pieces, waysOf } from '../shared/rules'
+import { fmtPoints, onShelf, pieces, POINTS, waysOf } from '../shared/rules'
 import { CARD, DEMO, server, shopOf, type Backend, type Placed, type Shop, type StoreAnswer } from './backend'
 import { PointsMark, Wordmark } from './brand'
 import { demo, demoAddPoints, demoPick, demoReset, demoScene, demoSetScene, demoSignIn, PEOPLE, SCENES } from './demo'
@@ -7,7 +7,7 @@ import { DESK, type StoreInWindow } from './desk'
 import { Lock, NoCloud } from './icons'
 import { faceOf } from './pictures'
 import { Picture, ProductView, type Go } from './Product'
-import { NAMES, ROOM, SHELF, SOLO, tint, titleOf } from './room'
+import { linkTo, NAMES, ownTab, ROOM, SHELF, SOLO, tint, titleOf } from './room'
 import { Visiting } from './visiting'
 import { shelfBadge } from './words'
 import { YoursView } from './Yours'
@@ -18,7 +18,8 @@ import { YoursView } from './Yours'
 // whatever reads them.) The card (the site's front page) is where a member signs in; these pages show what
 // the server says is theirs, and ask it for everything they do. A visitor, who has not signed in, is shown
 // the store all the same: what is for everyone, at its price, with the way to sign in where a member's
-// balance would be.
+// balance would be. (With points off, shared/rules.ts, a member has no balance in the bar: My VIP is the tab
+// beside Store, and nothing stands where the balance was.)
 //
 // As a window of the desktop (desk.ts) the same pages are drawn without their bar, which the window draws
 // as its own, and Log In is the desk's.
@@ -147,7 +148,8 @@ function Display({ shop, phone, open }: { shop: Shop; phone: boolean; open: (id:
         const shape = art ? (faceOf(product)?.aspect ?? 0.8) : null
         return (
           <li key={product.id} className={product.kind === 'Art' ? 'is-art' : undefined} style={shape ? { ['--a' as string]: shape.toFixed(3) } : undefined}>
-            <a className="ui-prod" href={`?p=${encodeURIComponent(product.id)}`} onClick={(e) => (e.preventDefault(), open(product.id))}>
+            {/* (the link carries where it lands in a tab of its own, which in a window of the desk is the desk: room.ts) */}
+            <a className="ui-prod" href={linkTo({ view: 'product', id: product.id })} onClick={(e) => ownTab(e) || (e.preventDefault(), open(product.id))}>
               <span className="ui-prod-pic">
                 <Picture product={product} size={phone ? 26 : 44} tile />
                 {badge && <span className={`ui-badge${badge.tone ? ` ${badge.tone}` : ''}`}>{badge.text}</span>}
@@ -217,9 +219,12 @@ function DemoTab({ signedIn, onChange }: { signedIn: boolean; onChange: () => vo
           </select>
         </label>
         <div>
-          <button type="button" disabled={!signedIn} onClick={() => (demoAddPoints(5000), onChange())}>
-            +5,000 points
-          </button>
+          {/* (with points off there are none to add) */}
+          {POINTS && (
+            <button type="button" disabled={!signedIn} onClick={() => (demoAddPoints(5000), onChange())}>
+              +5,000 points
+            </button>
+          )}
           <button type="button" onClick={() => (demoReset(), setScene('normal'), onChange())}>
             Start again
           </button>
@@ -264,13 +269,10 @@ export function App() {
     setPlace(next)
     window.scrollTo(0, 0)
   }
-  // The desk is told where the store is (its bar shows it), and is left the two things it asks: to go
-  // somewhere, and to ask the server again when whoever is logged in has changed
+  // The desk is told where the store is (its bar shows it: below, once it is known what is on the screen), and
+  // is left the two things it asks: to go somewhere, and to ask the server again when whoever is logged in has changed
   const mover = useRef(move)
   mover.current = move
-  useEffect(() => {
-    if (ROOM) DESK?.at({ section: place.section, product: place.product }, ROOM, SOLO ?? undefined)
-  }, [place.section, place.product])
   useEffect(() => {
     if (!DESK) return
     const here = window as Window & { shrugStore?: StoreInWindow }
@@ -310,6 +312,13 @@ export function App() {
   // is of whatever it was, from whichever store)
   const shop = all && { ...all, products: onShelf(all.products, SHELF) }
   const product = shop && place.section === 'store' ? (shop.products.find((p) => p.id === place.product) ?? null) : null
+  // (told where the store is: the thing on its screen, or its front. Until the shelf has arrived that is what
+  // the address names; once it has, it is what is really there, so that an address that names a thing this
+  // shelf does not have, one since taken out of the store, is the front to the window too, and not a thing)
+  const showing = !shop ? place.product : (product?.id ?? null)
+  useEffect(() => {
+    if (ROOM) DESK?.at({ section: place.section, product: showing }, ROOM, SOLO ?? undefined)
+  }, [place.section, showing])
   const storeName = SHELF ? NAMES[SHELF] : 'Store'
   useEffect(() => {
     const names: Record<Section, string> = { store: product ? titleOf(product) : storeName, yours: 'My VIP' }
@@ -426,7 +435,7 @@ export function App() {
           {!DESK && (
             <header className="up-top">
               {mark}
-              {shop && (visiting ? <SignIn /> : <Wallet shop={shop} spent={spent} onOpen={() => move({ section: 'yours', product: null })} />)}
+              {shop && (visiting ? <SignIn /> : POINTS && <Wallet shop={shop} spent={spent} onOpen={() => move({ section: 'yours', product: null })} />)}
             </header>
           )}
           {!DESK && shop && (
@@ -441,7 +450,7 @@ export function App() {
           <header className="ui-top">
             {mark}
             {shop ? <Sections at={place.section} go={(section) => move({ section, product: null })} /> : <span />}
-            {shop ? visiting ? <SignIn /> : <Wallet shop={shop} spent={spent} onOpen={() => move({ section: 'yours', product: null })} /> : <span />}
+            {shop ? visiting ? <SignIn /> : POINTS ? <Wallet shop={shop} spent={spent} onOpen={() => move({ section: 'yours', product: null })} /> : <span /> : <span />}
           </header>
           {body}
         </div>

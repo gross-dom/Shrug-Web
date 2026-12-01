@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { Window } from '../kit/window'
-import { createStore, useStore } from '../os/store'
+import { doors, knock, shows, useDoor } from '../os/doors'
+import { useStore } from '../os/store'
 import { wm } from '../os/wm'
-import { Balance, StoreFrame, type FrameHandle } from './storefront'
+import { Balance, StoreBack, StoreFrame, type FrameHandle } from './storefront'
 import { useThen } from '../os/era'
 import { EraShop } from './EraShop'
 
@@ -16,10 +17,14 @@ import { EraShop } from './EraShop'
 // What the window adds is its bar, where a Mac app keeps such things: one row with the traffic lights, the
 // store's name at its head, and the member's balance at the far end, which opens My VIP. (A Mac's unified
 // toolbar. There is no switch in it any more: there is one section here.)
+// (On a piece's page, and at its checkout, the bar's head is the way back, "‹ Own", where the name stands on
+// the shelf: Dom, 1 Dec, "Simple back button within all stores". The name was the way back, and nothing said
+// so. With points off there is no balance at its end: store/shared/rules.ts.)
 
-/** A product another app has asked this store to open on (a door: a link in a message). */
-export const storeDoor = createStore<{ product: string | null; n: number }>({ product: null, n: 0 })
-export const openProduct = (product: string) => storeDoor.set((s) => ({ product, n: s.n + 1 }))
+/** Asks this store to open on a piece (its door: os/doors.ts): the art on the desk's widget does, and so does
+ * an address that names one (`?open=artstore&at=art-2`), which is where a link of the store's pages lands
+ * when it is opened in a tab of its own. */
+export const openProduct = (product: string) => knock('store', product)
 
 export function StoreApp() {
   // (in 2002, Change Era, it is drawn as that year would have had it)
@@ -36,27 +41,28 @@ function StoreToday() {
   const frame = useRef<FrameHandle>(null)
   const [at, setAt] = useState<string | null>(null)
 
-  // A door from another app: the store opens on that product
-  const door = useStore(storeDoor, (s) => s)
-  const knocked = useRef(door.n)
-  useEffect(() => {
-    if (door.n === knocked.current) return
-    knocked.current = door.n
-    if (door.product) frame.current?.go(door.product)
-  }, [door.n, door.product])
+  // Its door: asked from outside to open on a piece, it does. (Asked before its pages were fetched, they are
+  // fetched at that piece's own address, below)
+  useDoor('store', (piece) => frame.current?.go(piece))
+  // …and what it is showing is said, for the desk's address to follow
+  useEffect(() => shows('store', at), [at])
 
   const bar = (
     <div className="storebar">
-      <button type="button" className="storebar__name" aria-label="Own: everything in it" aria-current={at ? undefined : 'page'} onClick={() => frame.current?.go(null)}>
-        Own
-      </button>
+      {at ? (
+        <StoreBack to="Own" onBack={() => frame.current?.go(null)} />
+      ) : (
+        <button type="button" className="storebar__name" aria-label="Own: everything in it" aria-current="page" onClick={() => frame.current?.go(null)}>
+          Own
+        </button>
+      )}
       <span className="storebar__says" />
       <Balance />
     </div>
   )
   return (
     <Window className="app storewin" lightsSize="large" lead={bar} body={{ className: 'storewin__body' }}>
-      {made && <StoreFrame ref={frame} room="art" title="Own" first={storeDoor.get().product ? `/vip/store/?k=art&p=${encodeURIComponent(storeDoor.get().product!)}` : undefined} onAt={(place) => setAt(place.product)} />}
+      {made && <StoreFrame ref={frame} room="art" title="Own" first={doors.get().store.at ? `/vip/store/?k=art&p=${encodeURIComponent(doors.get().store.at!)}` : undefined} onAt={(place) => setAt(place.product)} />}
     </Window>
   )
 }

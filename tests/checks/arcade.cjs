@@ -2,7 +2,9 @@
 // by rule, with no page (that it can be finished, that it is hard at its end, that it is the same each time);
 // where it is and is not (2002's desk in Photo Booth's place, YouTube gone from that desk, nothing on today's);
 // its page and its cards; that it is played with the space bar, waits to be set off, and is lost; and that
-// getting through it adds 300 points to an account, once, and asks someone who is not logged in to log in.
+// getting through it is the end and no more. (It added 300 points to an account, once, and asked someone who
+// was not logged in to log in, until points were taken out of the product: Dom, 1 Dec, "Remove points within
+// the product entirely". 2002 is paused: the sentences about points are gone, and the game is as it was.)
 //   node arcade.cjs http://127.0.0.1:4273/
 const path = require('path')
 const A = require('./lib.cjs')
@@ -103,7 +105,7 @@ function theGame() {
   check('it opens as a page in a browser’s window, at the address this site answers to for it: its name, the movie in the shape a movie was (eleven to eight), a bar that fills while it loads; and it is in the Dock while it is open', page.title === 'Arcade' && page.titled === 'web' && page.url === `@http://${page.host}/arcade` && page.shape === 1.38 && page.loading === 'Loading…' && /^RUNWAY a game in five rounds$/.test(page.name) && page.dock, JSON.stringify(page))
   await p.waitForSelector('.arc-play', { timeout: 10000 })
   const title = await p.evaluate(() => ({ logo: document.querySelector('.arc-logo').textContent, line: document.querySelector('.arc-card__line').textContent, play: document.querySelector('.arc-play').textContent, how: document.querySelector('.arc__how').textContent.replace(/\s+/g, ' ') }))
-  check('then its title, what it is for, a button to play, and under the movie how it is played and what the end is worth', title.logo === 'RUNWAY' && title.line === 'Get the chair to IPO.' && title.play === 'PLAY' && /Hold the space bar/.test(title.how) && /Pre-seed, Seed, Series A, Series B, IPO/.test(title.how) && /300 points are added to your Shrug account, once/.test(title.how), JSON.stringify(title).slice(0, 300))
+  check('then its title, what it is for, a button to play, and under the movie how it is played and where it ends, at the bell; nothing there says the end is worth points', title.logo === 'RUNWAY' && title.line === 'Get the chair to IPO.' && title.play === 'PLAY' && /Hold the space bar/.test(title.how) && /Pre-seed, Seed, Series A, Series B, IPO/.test(title.how) && /Ring the bell at the end of the IPO\.$/.test(title.how.trim()) && !/points?\b|account/i.test(title.how), JSON.stringify(title).slice(-300))
   await p.addScriptTag({ path: require.resolve('axe-core/axe.min.js') }).catch(() => p.addScriptTag({ path: path.join(__dirname, '..', '..', 'node_modules', 'axe-core', 'axe.min.js') }))
   const axe = await p.evaluate(async () => { const r = await window.axe.run(document.querySelector('.os'), { runOnly: ['wcag2a', 'wcag2aa'] }); return r.violations.map((v) => `${v.id}: ${v.nodes.slice(0, 3).map((n) => n.target.join(' ')).join(' ; ')}`) })
   check('axe finds nothing wrong with the page', axe.length === 0, axe.join(' | '))
@@ -125,30 +127,27 @@ function theGame() {
   check('nothing went wrong in it', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
   await t.ctx.close()
 
-  // ---- the end, and what it is worth. (In the demo `?game=auto` flies the last round by rule.) Nobody logged in:
-  //      the movie asks for a log in, and the points are added when there is one
+  // ---- the end. (In the demo `?game=auto` flies the last round by rule.) It was worth 300 points to an account,
+  //      once, and the movie asked someone who was not logged in to log in for them. Nothing is added to any
+  //      account now, nobody is asked to log in, and a win is not kept waiting for one
   t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty&era=2002&game=auto&open=arcade' })
   p = t.page
   await p.waitForSelector('.arc-play', { timeout: 25000 })
   await p.locator('.arc-play').click()
   await p.waitForSelector('.arc-card--won', { timeout: 60000 })
-  const won = await p.evaluate(() => ({ logo: document.querySelector('.arc-logo').textContent, line: document.querySelector('.arc-card--won .arc-card__line').textContent, keys: [...document.querySelectorAll('.arc-card--won button')].map((b) => b.textContent.trim()).join(), says: document.querySelector('.arc-stage [role="status"]').textContent, kept: localStorage.getItem('shrug:runway.won.v1') }))
-  check('the last round got through, the bell is rung: with nobody logged in it says what that is worth and asks for a log in, and the win is kept until then', won.logo === 'YOU RANG THE BELL!' && won.line === 'That is worth 300 points. Log in to collect them.' && won.keys === 'LOG IN,Play again' && won.says === 'You rang the bell. The game is finished.' && won.kept === '1', JSON.stringify(won))
-  await p.locator('.arc-card--won .arc-play').click()
+  const won = await p.evaluate(() => ({ logo: document.querySelector('.arc-logo').textContent, line: document.querySelector('.arc-card--won .arc-card__line')?.textContent ?? null, card: document.querySelector('.arc-card--won').innerText.replace(/\s+/g, ' ').trim(), keys: [...document.querySelectorAll('.arc-card--won button')].map((b) => b.textContent.trim()).join(), says: document.querySelector('.arc-stage [role="status"]').textContent, kept: localStorage.getItem('shrug:runway.won.v1') }))
+  check('the last round got through, the bell is rung, and that is what the movie says: nothing of points, no way to log in for any, and one button, to play again; the win is not kept for a log-in', won.logo === 'YOU RANG THE BELL!' && won.line === null && won.card === 'YOU RANG THE BELL! Play again' && won.keys === 'Play again' && won.says === 'You rang the bell. The game is finished.' && won.kept === null && (await p.locator('.account').count()) === 0, JSON.stringify(won))
+  // (logged in, and got through again: nothing is added to the account, and nothing is said of it)
+  await p.locator('.menubar__login').click()
   await p.waitForSelector('.account input[type=email]', { timeout: 8000 })
-  const asks = await p.evaluate(() => document.querySelector('.account').textContent)
-  check('LOG IN lets down the sheet, which says what it is for', /Log in to collect your 300 points\./.test(asks), asks.slice(0, 160))
   await logIn(p, 'kit@example.test', '4155550144', 'Kit')
-  await p.waitForFunction(() => /have been added/.test(document.querySelector('.arc-card--won .arc-card__line')?.textContent ?? ''), null, { timeout: 15000 }).catch(() => {})
-  const given = { line: await p.evaluate(() => document.querySelector('.arc-card--won .arc-card__line')?.textContent ?? null), points: await points(p, 'kit@example.test'), kept: await p.evaluate(() => localStorage.getItem('shrug:runway.won.v1')), keys: await p.evaluate(() => [...document.querySelectorAll('.arc-card--won button')].map((b) => b.textContent.trim()).join()) }
-  check('logged in, 300 points are added to the account (a new one has 200: it has 500), the movie says so, and the win is no longer waiting', given.line === '300 points have been added to your account.' && given.points === 500 && given.kept === null && given.keys === 'Play again', JSON.stringify(given))
-  // (and once only: got through again by the same account, nothing more is added)
+  const before = await points(p, 'kit@example.test')
   await p.locator('.arc-again').click()
   await p.waitForSelector('.arc-card--won', { state: 'detached', timeout: 8000 }).catch(() => {})
   await p.waitForSelector('.arc-card--won', { timeout: 60000 })
-  await p.waitForFunction(() => /already had/.test(document.querySelector('.arc-card--won .arc-card__line')?.textContent ?? ''), null, { timeout: 15000 }).catch(() => {})
-  const twice = { line: await p.evaluate(() => document.querySelector('.arc-card--won .arc-card__line')?.textContent ?? null), points: await points(p, 'kit@example.test') }
-  check('got through again, it is said that the account has had them, and nothing more is added', twice.line === 'Your account has already had its 300 points for this. Well flown.' && twice.points === 500, JSON.stringify(twice))
+  await p.waitForTimeout(1500)
+  const twice = { card: await p.evaluate(() => document.querySelector('.arc-card--won').innerText.replace(/\s+/g, ' ').trim()), before, points: await points(p, 'kit@example.test') }
+  check('got through by someone logged in, it says the same and no more, and nothing is added to their account: a new account has no points, and has none after', twice.card === 'YOU RANG THE BELL! Play again' && twice.before === 0 && twice.points === 0, JSON.stringify(twice))
   check('nothing went wrong in that', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
   await t.ctx.close()
 

@@ -32,6 +32,13 @@ export function contactsFor(key: string | null): string[] {
   return key && COMPANIES.some((company) => company.key === key) ? [companyView(key)] : []
 }
 
+/** Own: a piece's own page, over the shelf (`p:art-2`). Read: a book's, over the Book Store (`b:chromatic`).
+ * Workspace: the studio, in whichever color is picked (os/workspace.ts). They are written here so that an
+ * address that names a thing of a store's (`?open=artstore&at=art-2`: os/place.ts) opens the app on it. */
+export const pieceView = (id: string) => `p:${id}`
+export const bookView = (id: string) => `b:${id}`
+export const STUDIO = 'studio'
+
 /** Notes: the folder the questions are kept in, and one of them as a note inside it (`['f:faqs', 'n:3']`). */
 export const FAQS_FOLDER = 'f:faqs'
 export const noteView = (index: number) => `n:${index}`

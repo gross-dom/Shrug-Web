@@ -4,13 +4,14 @@ import { faceOf } from '../../store/src/pictures'
 import { kindOf, MODRETRO_SITE, WARES } from '../data/modretro-shop'
 import { Window } from '../kit/window'
 import { useThen } from '../os/era'
+import { shows, useDoor } from '../os/doors'
 import { launchApp } from '../os/launch'
 import { useShelf, wantShop } from '../os/shop'
 import { useStore } from '../os/store'
 import { wm } from '../os/wm'
 import { EraNotYet } from './EraNotYet'
 import { openHall } from './HallOfFame'
-import { Balance, StoreFrame, type FrameHandle } from './storefront'
+import { Balance, StoreBack, StoreFrame, type FrameHandle } from './storefront'
 import '../styles/desk/modretro.css'
 
 // ModRetro (Dom, 30 Nov: "The ModRetro app is a new experience. It needs to look like a simplified version of
@@ -63,13 +64,23 @@ function ModRetroToday() {
   useEffect(() => {
     if (!open) setReading(false)
   }, [open])
+  // Its door (os/doors.ts): an address that names its book opens the window on the book's page, once the store
+  // has said there is one. And that it is showing the book is said, for the desk's address to follow
+  useDoor('modretro', (id) => book && id === book.id && show(), !!book && open)
+  useEffect(() => shows('modretro', reading && book ? book.id : null), [reading, book?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const bar = (
     <div className="storebar">
-      <button type="button" className="storebar__name md-name" aria-label="ModRetro: everything in it" aria-current={reading ? undefined : 'page'} onClick={() => setReading(false)}>
-        {/* (its name alone: the logo that stood before it is the app's own icon, said once on the desk. Dom, 2 Dec: "Remove the icon here") */}
-        ModRetro
-      </button>
+      {/* On the book's page, and at its checkout, the bar's head is the way back to the shelf, as every store's
+          is (Dom, 1 Dec: "We have it inside Books but not ModRetro. Unify."). On the shelf it is the name */}
+      {reading ? (
+        <StoreBack to="ModRetro" onBack={() => setReading(false)} />
+      ) : (
+        <button type="button" className="storebar__name md-name" aria-label="ModRetro: everything in it" aria-current="page" onClick={() => setReading(false)}>
+          {/* (its name alone: the logo that stood before it is the app's own icon, said once on the desk. Dom, 2 Dec: "Remove the icon here") */}
+          ModRetro
+        </button>
+      )}
       <span className="storebar__says" />
       <span className="md-end">
         {!(reading && paying) && (

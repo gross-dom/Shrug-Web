@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { fmtCents, postageCents, type Product } from '../shared/rules'
+import { fmtCents, POINTS, postageCents, type Product } from '../shared/rules'
 import type { Backend, Failed, Placed } from './backend'
 
 // Taking the dollars: what is left of the price once the points have come off, and the shipping. First the
@@ -61,7 +61,9 @@ interface Props {
 
 const WHY: Record<string, string> = {
   offline: 'No connection. Nothing was taken.',
-  points: 'Your points have changed since this was opened. Go back and open it again.',
+  // (the sum the store works out is not the one the page showed. With points it is their balance that has
+  // moved; with points off, shared/rules.ts, it can only be the price)
+  points: POINTS ? 'Your points have changed since this was opened. Go back and open it again.' : 'The price has changed since this was opened. Go back and open it again.',
   'sold-out': 'The last one has just gone.',
   unpaid: 'The payment did not go through. Nothing was taken.',
   already: 'You already have this.',

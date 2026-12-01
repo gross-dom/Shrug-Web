@@ -1,3 +1,5 @@
+import { POINTS } from './rules.js'
+
 // What is recorded of what people do on the site (Dom, 1 Dec: "How are we tracking people using the product?
 // What are they doing? How do we look at this?"): a short, fixed list of events, and for each the few things it
 // may say. The site records by this list (src/os/track.ts) and the server takes only what is on it
@@ -9,6 +11,11 @@
 // it may say besides is a choice from a short list written here (which app, which kind of product), a yes or
 // a no, or a whole number (dollars, rounded; points). `soundEvent` is the one way an event is read, here and
 // on the server, and it hands back only what this file names: anything else an event carried is left behind.
+//
+// With points off (rules.ts, `POINTS`: Dom, 1 Dec, "Remove points within the product entirely") a Library
+// book unlocked is no longer a thing that happens, and is not counted: `soundEvent` reads one as nothing, so
+// the site does not record it, the server does not keep it, and one kept from before is not among what the
+// Dashboard is handed. An order still says the points it used, which is none.
 
 /** The four levels of access (docs/access.md): nobody logged in; logged in; on Shrug's list; an LP. */
 export const LEVELS = ['visitor', 'member', 'whitelisted', 'lp'] as const
@@ -68,7 +75,8 @@ export const EVENTS = {
 } as const
 
 export type EventName = keyof typeof EVENTS
-export const EVENT_NAMES = Object.keys(EVENTS) as EventName[]
+/** The events that are read. (With points off a Library book unlocked is not one of them: see the head of this file.) */
+export const EVENT_NAMES = (Object.keys(EVENTS) as EventName[]).filter((name) => POINTS || name !== 'book_unlocked')
 
 type Said<S> = S extends readonly (infer Choice)[] ? Choice : S extends typeof WHOLE ? number : boolean
 /** What an event says, as it is written where the thing happens. */

@@ -45,19 +45,26 @@ const check = (name, ok, detail = '') => {
   check('opened from its icon, its window is ModRetro; like the desk’s other apps it stays out of the Dock; and it is a shop now, with no post in it', !opened.dock && opened.name === 'ModRetro' && opened.feed === 0, JSON.stringify(opened))
 
   // ---- its bar
-  /** What its bar says: its name (starred when the shelf is showing), the button to Hall of Fame, and the balance if it is there (it is over the book's checkout only). */
+  /** What its bar says: its name (starred when the shelf is showing) or, in its place on the book's page, the way
+   * back; the button to Hall of Fame; and a balance, if there were one (points were taken out of the product on
+   * 1 Dec, and there is none anywhere). */
   const bar = () =>
     p.evaluate((W) => {
       const w = document.querySelector(W)
       const name = w.querySelector('.storebar__name')
+      const back = w.querySelector('.storebar .storeback')
       const hall = w.querySelector('.md-hall')
       const wallet = w.querySelector('.storebar__wallet')
       const h = hall.getBoundingClientRect()
       const b = w.querySelector('.storebar').getBoundingClientRect()
       return {
-        name: `${name.textContent.trim()}${name.getAttribute('aria-current') ? '*' : ''}`,
-        logo: name.querySelector('img')?.getAttribute('src') ?? null,
-        left: Math.round(name.getBoundingClientRect().left - w.getBoundingClientRect().left),
+        name: name ? `${name.textContent.trim()}${name.getAttribute('aria-current') ? '*' : ''}` : null,
+        // (the way back, as it is read out and as it is seen: "Back to ModRetro", of which "Back to" is for a reader alone)
+        back: back ? `${back.textContent.trim()}${back.tagName === 'BUTTON' ? '' : ', not a button'}` : null,
+        backSeen: back ? [...back.childNodes].filter((node) => node.nodeType === 3).map((node) => node.textContent).join('').trim() : null,
+        backFirst: back ? back === w.querySelector('.storebar').firstElementChild : null,
+        logo: name?.querySelector('img')?.getAttribute('src') ?? null,
+        left: name ? Math.round(name.getBoundingClientRect().left - w.getBoundingClientRect().left) : null,
         says: w.querySelector('.storebar__says')?.textContent.trim() ?? null,
         hall: hall.textContent.trim(),
         small: `${Math.round(h.height)} high, ${getComputedStyle(hall).fontSize}`,
@@ -72,7 +79,7 @@ const check = (name, ok, detail = '') => {
   let b = await bar()
   check('its name is at the window’s top left, set as Own sets its own, with no logo before it (Dom, 2 Dec: “Remove the icon here”), and nothing is said in the bar’s middle', b.name === 'ModRetro*' && b.logo === null && b.left < 140 && b.says === '', JSON.stringify(b))
   check('at the bar’s end is a small button, “Visit in the Hall of Fame”', b.hall === 'Visit in the Hall of Fame' && b.atEnd && /^(2\d|30) high, 1[12]px$/.test(b.small), JSON.stringify({ hall: b.hall, small: b.small, atEnd: b.atEnd }))
-  check('a visitor has no balance there', b.wallet === null, String(b.wallet))
+  check('a visitor has no balance there, and on the shelf, which is its front, there is no way back: the name stands there', b.wallet === null && b.back === null, JSON.stringify({ wallet: b.wallet, back: b.back }))
 
   // ---- the shelf
   // (a picture is asked for as it comes near: the shelf is drawn to its foot and back, so that each has been)
@@ -127,22 +134,28 @@ const check = (name, ok, detail = '') => {
   b = await bar()
   let page = await words()
   const BOOK_AT = '?k=books&p=chromatic&solo=ModRetro'
-  check('the book opens inside the window, in a frame, on the store’s own page for it: that book, in the store’s room of books, told whose window it is in; the shelf is put away under it', at.path === '/vip/store/' && at.search === BOOK_AT && at.title === 'Chromatic, the book' && at.within && !b.shelf && b.page && b.name === 'ModRetro', JSON.stringify({ at, b: { name: b.name, shelf: b.shelf, page: b.page } }))
+  check('the book opens inside the window, in a frame, on the store’s own page for it: that book, in the store’s room of books, told whose window it is in; the shelf is put away under it', at.path === '/vip/store/' && at.search === BOOK_AT && at.title === 'Chromatic, the book' && at.within && !b.shelf && b.page, JSON.stringify({ at, b: { name: b.name, shelf: b.shelf, page: b.page } }))
+  // (Dom, 1 Dec: "Simple back button within all stores. Niv didn't know that clicking the name would take him back. We have it inside Books but not ModRetro. Unify.")
+  check('on the book’s page the bar’s left is the way back, where the name stood: a button that says where it leads, “ModRetro”, after a chevron, and is read out as “Back to ModRetro”; the name is not there to be the way back', b.name === null && b.back === 'Back to ModRetro' && b.backSeen === 'ModRetro' && b.backFirst === true, JSON.stringify({ name: b.name, back: b.back, seen: b.backSeen, first: b.backFirst }))
   check('the page is that book’s: its name, what it costs in dollars with its postage, and the button that buys it', /^Chromatic \|/.test(page) && /\| Price \| \$40 \| Shipping \| \$5 \| Total \| \$45 \| Buy for \$45$/.test(page), page)
   const others = (await f.locator('body').innerText()).replace(/\s*\n\s*/g, ' | ')
   check('it has no row of Read’s other books along its foot and no “View all”: there is one thing of Shrug’s here', at.rail === 0 && at.all === 0 && !/Build the Future|What is Shrug|In Plain Sight|WS Catalog|Zero to One/.test(others), JSON.stringify({ rail: at.rail, all: at.all, others: others.slice(0, 200) }))
   check('the book’s page fits its window, and has no bar of its own', at.over <= 0 && at.wide <= 0 && !at.own, JSON.stringify(at))
-  await p.locator(`${W} .storebar__name`).click()
+  // (by the keyboard: it is a button like any other, Tab comes to it and Enter presses it)
+  await p.locator(`${W} .storeback`).focus()
+  await p.keyboard.press('Enter')
   await p.waitForTimeout(500)
   b = await bar()
-  check('the name in the bar is the way back: pressed, the shelf is there again with everything on it', b.shelf && !b.page && b.name === 'ModRetro*' && (await shelfNow()).tiles.length === WARES.length + 1, JSON.stringify({ name: b.name, shelf: b.shelf, page: b.page }))
+  check('the way back, pressed (by the keyboard here), puts the shelf there again with everything on it, and the name is back in the bar with no way back beside it', b.shelf && !b.page && b.name === 'ModRetro*' && b.back === null && (await shelfNow()).tiles.length === WARES.length + 1, JSON.stringify({ name: b.name, shelf: b.shelf, page: b.page }))
   await p.locator(`${W} .md-tile[data-ware="book"]`).click()
   await f.locator('.ui-col .ui-btn').first().waitFor({ timeout: 20000 })
   await p.waitForTimeout(600)
   at = await inFrame()
   check('and the book, opened again, is its page again', at.search === BOOK_AT && !(await bar()).shelf && /^Chromatic \|/.test(await words()), JSON.stringify(at))
 
-  // ---- a member: the book bought here through to its receipt, as art is in Own, with their balance in the bar over its checkout
+  // ---- a member: the book bought here through to its receipt, as art is in Own. (Their balance was in the bar
+  //      over its checkout until points were taken out of the product: Dom, 1 Dec, "Remove points within the
+  //      product entirely". There is no balance now, no points off a price and no word of them.)
   // (Log In, from the desk's menu bar, as someone new: an email, the six digits its inbox was sent, a number, six
   // digits, a name. Every address is proved before a number is asked: Dom, 1 Dec. store-window.cjs)
   await p.locator('.menubar__login').click()
@@ -162,9 +175,8 @@ const check = (name, ok, detail = '') => {
   b = await bar()
   at = await inFrame()
   page = await words()
-  // (Dom, 1 Dec, his second list: “Remove the points button from this screen. Keep it on the Chromatic checkout screen only.”)
-  check('logged in, the bar still has no balance, on the book’s page as on the shelf: it is over the book’s checkout and nowhere else in this window', b.wallet === null && b.hall === 'Visit in the Hall of Fame', JSON.stringify(b))
-  check('…and they are still on the book, which now has their points off its price', at.search === BOOK_AT && /\| Price \| \$40 \|.*200 points \| of your 200 \| −\$20 \|.*Shipping \| \$5 \| Total \| \$25 \| Buy for \$25$/.test(page), page)
+  check('logged in, the bar has no balance, on the book’s page as on the shelf', b.wallet === null && b.hall === 'Visit in the Hall of Fame', JSON.stringify(b))
+  check('…and they are still on the book, at its price: nothing is taken off it for points, and nothing on the page says the word', at.search === BOOK_AT && /\| Price \| \$40 \| Shipping \| \$5 \| Total \| \$45 \| Buy for \$45$/.test(page) && !/points?\b|\bpts\b/i.test(page), page)
   await f.locator('.ui-col .ui-btn').first().click()
   await f.locator('.ui-pay .ui-btn', { hasText: /^Pay \$/ }).waitFor({ timeout: 20000 })
   await p.waitForTimeout(600)
@@ -172,12 +184,12 @@ const check = (name, ok, detail = '') => {
   page = await words()
   let co = await f.locator('.ui-col.co').evaluate(A.checkout)
   // (the store's one checkout, as it is set out since 1 Dec: one line for the sum, the quick way to pay first, and under "or pay by card" where it goes and the card. store-window.cjs holds it part by part)
-  check('it is bought as art is in Own, at the same checkout: the points they are using, and the one sum it comes to with the price and the postage under it; then Apple Pay, and under “or pay by card” where it goes and the card’s button', /^Checkout \| Chromatic \| 200 \| 200 points \| of your 200 \| −\$20 \| Total using 200 points \| \$25 \| Price \$40 · Shipping \$5 \| Code or referral email \| Apply \| Pay with Apple Pay \| or pay by card \| Ship to \|.*\| Pay \$25$/.test(page) && co.parts === 'heading > what it is > the sum > code > Pay with Apple Pay > or pay by card > address fields > Pay $25' && co.rows === 0 && co.pays[0].seen, page)
+  check('it is bought as art is in Own, at the same checkout: the one sum it comes to, “Total”, with the price and the postage under it, and no row of points or slider; then Apple Pay, and under “or pay by card” where it goes and the card’s button', /^Checkout \| Chromatic \| Total \| \$45 \| Price \$40 · Shipping \$5 \| Code or referral email \| Apply \| Pay with Apple Pay \| or pay by card \| Ship to \|.*\| Pay \$45$/.test(page) && co.parts === 'heading > what it is > the sum > code > Pay with Apple Pay > or pay by card > address fields > Pay $45' && co.rows === 0 && co.points === null && !co.slider && co.pays[0].seen, page)
   check('checkout fits the window, and is still that book’s in ModRetro’s window', at.over <= 0 && at.wide <= 0 && at.search === BOOK_AT && at.rail === 0, JSON.stringify(at))
   // (Dom, 2 Dec: “remove this button when I’m inside the checkout page for the Chromatic book”)
-  const overCheckout = await p.evaluate((W) => { const w = document.querySelector(W); const wallet = w.querySelector('.storebar__wallet'); return { hall: w.querySelectorAll('.md-hall').length, name: w.querySelector('.md-name')?.textContent.trim() ?? null, wallet: wallet?.textContent.trim() ?? null, label: wallet?.getAttribute('aria-label') ?? null } }, W)
-  check('over the book’s checkout the bar has no “Visit in the Hall of Fame”: nothing there leads away from paying; the way back to the shelf, ModRetro’s name, is still there', overCheckout.hall === 0 && overCheckout.name === 'ModRetro', JSON.stringify(overCheckout))
-  check('over the book’s checkout, where points are spent, their balance is in the bar, and says what it is and where it leads', overCheckout.wallet === '200' && /^Your balance: 200 points\. My VIP$/.test(overCheckout.label ?? ''), JSON.stringify(overCheckout))
+  const overCheckout = await p.evaluate((W) => { const w = document.querySelector(W); const wallet = w.querySelector('.storebar__wallet'); return { hall: w.querySelectorAll('.md-hall').length, name: w.querySelector('.md-name')?.textContent.trim() ?? null, back: w.querySelector('.storebar .storeback')?.textContent.trim() ?? null, wallet: wallet?.textContent.trim() ?? null, says: (() => { const seen = w.querySelector('.storebar').cloneNode(true); seen.querySelectorAll('.sr-only').forEach((el) => el.remove()); return seen.textContent.replace(/\s+/g, ' ').trim() })() } }, W)
+  check('over the book’s checkout the bar has no “Visit in the Hall of Fame”: nothing there leads away from paying; the way back to the shelf, “‹ ModRetro”, is still there', overCheckout.hall === 0 && overCheckout.name === null && overCheckout.back === 'Back to ModRetro', JSON.stringify(overCheckout))
+  check('over the book’s checkout there is no balance in the bar, nor anything else: the way back is all it has', overCheckout.wallet === null && overCheckout.says === 'ModRetro', JSON.stringify(overCheckout))
   await A.address(f)
   await p.waitForTimeout(900)
   co = await f.locator('.ui-col.co').evaluate(A.checkout)
@@ -187,8 +199,8 @@ const check = (name, ok, detail = '') => {
   await p.waitForTimeout(1200)
   const receipt = await words()
   b = await bar()
-  check('with nowhere on file to send it, the address is asked for, a part to each field, and the card’s button under it is in sight and says what will be paid', pay === 'Pay $25' && co.fields.map((x) => x.has).join(' | ') === 'Riley Chen | 1 Example St |  | San Francisco | CA | 94110 | United States' && co.pays[co.pays.length - 1].seen && co.told === null, JSON.stringify({ pay, fields: co.fields.map((x) => x.has), pays: co.pays }))
-  check('bought: the receipt says it is theirs, what it is and what was paid, points and all; the checkout is done with, and the balance has gone from the bar with it', /It’s yours\./.test(receipt) && /\| Item \| Chromatic \|/.test(receipt) && /\| Paid \| \$25 \|.*200 points \|/.test(receipt) && /Ship to \| Riley Chen/.test(receipt) && b.wallet === null, JSON.stringify({ receipt: receipt.slice(0, 300), wallet: b.wallet }))
+  check('with nowhere on file to send it, the address is asked for, a part to each field, and the card’s button under it is in sight and says what will be paid', pay === 'Pay $45' && co.fields.map((x) => x.has).join(' | ') === 'Riley Chen | 1 Example St |  | San Francisco | CA | 94110 | United States' && co.pays[co.pays.length - 1].seen && co.told === null, JSON.stringify({ pay, fields: co.fields.map((x) => x.has), pays: co.pays }))
+  check('bought: the receipt says it is theirs, what it is and what was paid, in dollars, and nothing of points spent or given', /It’s yours\./.test(receipt) && /\| Item \| Chromatic \|/.test(receipt) && /\| Paid \| \$45 \| Ship to \| Riley Chen/.test(receipt) && !/points?\b|\bpts\b|earned/i.test(receipt) && b.wallet === null, JSON.stringify({ receipt: receipt.slice(0, 300), wallet: b.wallet }))
   check('the way back from the receipt is to ModRetro, by name (and not to Read, whose book it is), with My VIP beside it', /\| Back to ModRetro \| View in My VIP$/.test(receipt) && !/Back to (Read|Books|the store)/.test(receipt), receipt.slice(-80))
   await f.locator('a.ui-btn', { hasText: 'Back to ModRetro' }).click()
   await p.waitForTimeout(800)

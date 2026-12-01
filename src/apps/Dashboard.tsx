@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import type { Layout, Sold } from '../../store/shared/events'
+import { POINTS } from '../../store/shared/rules'
 import { Window } from '../kit/window'
 import { account, isTeam } from '../os/account'
 import { isOn } from '../os/address'
@@ -435,21 +436,28 @@ function Store({ sum }: { sum: Summary }) {
       <td className="dash-money" data-figure={`${row.kind}-dollars`}>
         ${num(row.dollars)}
       </td>
-      <td className="dash-money" data-figure={`${row.kind}-points`}>
-        {num(row.points)}
-      </td>
+      {/* (with points off, store/shared/rules.ts, the store's card is money and orders: no figure of points, and no column for them) */}
+      {POINTS && (
+        <td className="dash-money" data-figure={`${row.kind}-points`}>
+          {num(row.points)}
+        </td>
+      )}
     </tr>
   )
   return (
     <Card id="store" title="The store" wide>
       <p className="dash-stat">
         <span data-figure="dollars">${num(all.dollars)}</span> <small>taken</small>
-        <span data-figure="points">{num(all.points)}</span> <small>{all.points === 1 ? 'point' : 'points'} used</small>
+        {POINTS && (
+          <>
+            <span data-figure="points">{num(all.points)}</span> <small>{all.points === 1 ? 'point' : 'points'} used</small>
+          </>
+        )}
         <span data-figure="orders">{num(all.ordered)}</span> <small>{all.ordered === 1 ? 'order' : 'orders'}</small>
       </p>
       {any ? (
         <table className="dash-table">
-          <caption className="sr-only">The store, by kind: looked at, checkout begun and ordered, with the dollars taken and the points used</caption>
+          <caption className="sr-only">{POINTS ? 'The store, by kind: looked at, checkout begun and ordered, with the dollars taken and the points used' : 'The store, by kind: looked at, checkout begun and ordered, with the dollars taken'}</caption>
           <thead>
             <tr>
               <td />
@@ -462,9 +470,11 @@ function Store({ sum }: { sum: Summary }) {
               <th scope="col" className="dash-money">
                 Taken
               </th>
-              <th scope="col" className="dash-money">
-                Points used
-              </th>
+              {POINTS && (
+                <th scope="col" className="dash-money">
+                  Points used
+                </th>
+              )}
             </tr>
           </thead>
           <tbody>{rows.map((row) => line(row))}</tbody>
@@ -535,7 +545,8 @@ function Updates({ sum }: { sum: Summary }) {
       </p>
       {opened > 0 && <Spark buckets={sum.buckets} values={by} scrub={scrub} says={`Updates opened ${each(sum.range)}.`} />}
       <p className="dash-sub" aria-live="polite">
-        {scrub.at !== null ? `${sum.buckets[scrub.at]!.long}: ${num(by[scrub.at]!)}` : opened + unlocked ? `${so(unlocked, 'Library book')} unlocked` : 'Each document opened from the Updates folder will be counted here.'}
+        {/* (a Library book unlocked is no longer a thing that happens, and is not counted: Dom, 1 Dec. The line says where these are opened from) */}
+        {scrub.at !== null ? `${sum.buckets[scrub.at]!.long}: ${num(by[scrub.at]!)}` : POINTS && opened + unlocked ? `${so(unlocked, 'Library book')} unlocked` : opened ? 'From the Updates folder' : 'Each document opened from the Updates folder will be counted here.'}
       </p>
     </Card>
   )

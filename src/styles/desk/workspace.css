@@ -58,18 +58,15 @@
   margin-left: auto;
 }
 
-/* The way back from BTS, Notable Owners and buying, to the color that was being looked at */
-.wxbar__back {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  height: 28px;
-  padding: 0 12px 0 6px;
-  border-radius: 999px;
-  background: rgba(0, 0, 0, 0.07);
-  font-size: 12.5px;
-  font-weight: 600;
-  white-space: nowrap;
+/* The way back (from a color's studio, from Catalog, BTS and Notable Owners, from buying) is the one every
+   store's bar has: styles/apps.css, .storeback. Here the bar is on the window's own ground, the paper or a
+   chair's color, so it is drawn in the bar's own ink, and lit by a little of that ink where the pointer is.
+   (It was a pill of Workspace's own, "Back to Scuderia Red", after the name.) */
+.wxbar {
+  --storeback-ink: currentColor;
+  --storeback-ink-lit: currentColor;
+  --storeback-lit: color-mix(in srgb, currentColor 10%, transparent);
+  --storeback-ring: currentColor;
 }
 
 .wxbar__wallet {
@@ -1356,9 +1353,12 @@
   display: none;
 }
 
-/* Buying is dark, as ArtStore is (Dom, 27 Nov): the way back is a pill a little lighter than the ground */
-.wxwin.buying .wxbar__back {
-  background: rgba(255, 255, 255, 0.1);
+/* Buying is dark, as ArtStore is (Dom, 27 Nov): the way back is in the ink it has in every dark store's bar */
+.wxwin.buying .wxbar {
+  --storeback-ink: #a1a1a8;
+  --storeback-ink-lit: #f5f5f7;
+  --storeback-lit: rgba(255, 255, 255, 0.08);
+  --storeback-ring: #fff;
 }
 
 @media (prefers-reduced-motion: reduce) {

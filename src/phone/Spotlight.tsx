@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { ArrowBigUp, ArrowRight, ArrowUpLeft, AtSign, Delete, LayoutGrid, Lightbulb, MessageCircle, Mic, Search, Smile, X } from 'lucide-react'
+import { POINTS } from '../../store/shared/rules'
 import { chat } from '../apps/chat'
 import { ConversationAvatar, GROUP_NAME, PersonAvatar } from '../apps/chat-ui'
 import { ALL, companyAnswers, CompanyLogo, hostOf } from '../apps/portfolio-ui'
@@ -139,7 +140,7 @@ const SUGGESTED: PhoneApp[] = APP_ORDER.filter((id) => id !== 'finder' && id !==
  * on the desktop): it counts as a name. */
 // (Own and Read were ArtStore and Books until 30 Nov, and are still found by those names; and so are Notes and
 // WS, which the desk called FAQs and Workspace until 1 Dec)
-const NOUN: Partial<Record<PhoneApp, string[]>> = { messages: ['chat'], notes: ['FAQs'], terminal: ['terminal'], workspace: ['Workspace', 'W/S', 'chair'], store: ['ArtStore', 'Art Store', 'drops'], books: ['Books'], myvip: ['VIP', 'card', 'points'], preview: ['one pager', 'onepager'], updates: ['LP updates'] }
+const NOUN: Partial<Record<PhoneApp, string[]>> = { messages: ['chat'], notes: ['FAQs'], terminal: ['terminal'], workspace: ['Workspace', 'W/S', 'chair'], store: ['ArtStore', 'Art Store', 'drops'], books: ['Books'], myvip: POINTS ? ['VIP', 'card', 'points'] : ['VIP', 'card'], preview: ['one pager', 'onepager'], updates: ['LP updates'] }
 
 /** What else each app answers to, a little less surely: the words for what it holds. */
 const ALSO: Record<PhoneApp, string[]> = {
@@ -151,7 +152,8 @@ const ALSO: Record<PhoneApp, string[]> = {
   workspace: ['chairs', 'store', 'seat', 'desk'],
   store: ['art', 'store', 'merch', 'pieces'],
   books: ['book', 'store', 'read', 'library'],
-  myvip: ['balance', 'orders', 'address', 'account', 'member'],
+  // ("balance" was one of its words while a member had a balance of points: Dom, 1 Dec, took points out)
+  myvip: POINTS ? ['balance', 'orders', 'address', 'account', 'member'] : ['orders', 'address', 'account', 'member'],
   // (the one-pager, which is an app here, and the folder kept for Shrug's LPs)
   preview: ['deck', 'summary', 'overview', 'pdf', 'memo', 'document'],
   updates: ['lp', 'limited partner', 'fund', 'report', 'documents', 'letters'],

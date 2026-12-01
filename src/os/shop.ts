@@ -1,5 +1,5 @@
 import { soldAs, type Sold } from '../../store/shared/events'
-import { LIBRARY, onShelf, type Order, type Product, type Shelf, type Update } from '../../store/shared/rules'
+import { LIBRARY, onShelf, POINTS, type Order, type Product, type Shelf, type Update } from '../../store/shared/rules'
 import { server, shopOf, type Backend, type Shop as StoreShop, type StoreAnswer, type Who } from '../../store/src/backend'
 import { account } from './account'
 import { createStore, useStore } from './store'
@@ -148,11 +148,12 @@ function countOrders(orders: Order[], products: Product[], updates: Update[]) {
   for (const order of fresh) {
     const doc = updates.find((update) => update.id === order.productId)
     if (doc) {
-      if (doc.group === LIBRARY && order.status === 'Points') track('book_unlocked', { points: Math.max(0, Math.round(order.points)) })
+      // (with points off, store/shared/rules.ts, no book is unlocked, and none is counted)
+      if (POINTS && doc.group === LIBRARY && order.status === 'Points') track('book_unlocked', { points: Math.max(0, Math.round(order.points)) })
       continue
     }
     if (order.status === 'Requested' && !products.some((p) => p.id === order.productId)) continue
-    track('order_placed', { kind: soldAs(products.find((p) => p.id === order.productId)?.kind), dollars: Math.max(0, Math.round(order.paid)), points: Math.max(0, Math.round(order.points)), promo: !order.promo ? 'none' : /^code\b/i.test(order.promo) ? 'code' : 'referral' })
+    track('order_placed', { kind: soldAs(products.find((p) => p.id === order.productId)?.kind), dollars: Math.max(0, Math.round(order.paid)), points: POINTS ? Math.max(0, Math.round(order.points)) : 0, promo: !order.promo ? 'none' : /^code\b/i.test(order.promo) ? 'code' : 'referral' })
   }
   try {
     // (the last few are kept, whoever's they were: the list does not grow)

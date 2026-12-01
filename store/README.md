@@ -1,6 +1,8 @@
 # Shrug VIP: the card and the store
 
-Where Shrug people see their points and spend them. Two pages and a small server:
+Where Shrug people see their card and what they have ordered, and buy what Shrug sells. (It was where they
+saw their points and spent them. **Points are switched off**: see the next section, which comes before
+everything else here.) Two pages and a small server:
 
 - **The card** (`/`, `card/index.html`): a member signs in with their email and a six-digit code. Once the
   code is right their card is simply there. (It was a pack hanging on a peg, torn open the first time: Dom took
@@ -23,6 +25,58 @@ npm run build:demo    # the click-through demo: no server, nothing sent, no mone
 npm run build         # the real site, which talks to the server in api/
 npm test              # the server's endpoints, run against stand-ins for Airtable, Stripe and Resend
 ```
+
+## Points are switched off
+
+Dom, 1 Dec: "Remove points within the product entirely." They are off by **one switch**, and everything that
+did anything with points goes by it:
+
+```ts
+// shared/rules.ts
+export const POINTS: boolean = false
+```
+
+With it off, nothing spends points, nothing awards them and nothing shows them, on the pages and on the
+server. The machinery is all still here behind the switch, for the day points are wanted again, which is why
+most of this README still describes it: **wherever a section below speaks of points, read it as what the
+store does with the switch on.** With it off:
+
+- **Prices.** A price is what is paid. `mostPoints` is 0, so an order takes no points whatever the request
+  says (a request that names some is refused, `points`), and `awardFor` is 0, so nothing is given for an
+  order. A product's page and checkout have no row of points and no slider: "Total", what is paid, and the one
+  quiet line under it. A receipt and an order in My VIP say what was paid in dollars and nothing else.
+- **An account.** `STARTING_POINTS` is 0: a new member is written with no points and no `Reason`. What a
+  member has in Airtable from before is left exactly as it is, **the columns are not touched**, and it is
+  nowhere read out: no balance in a bar, no Balance or Points section in My VIP, no Points row in the
+  account sheet, no figure in the Dashboard.
+- **The card.** Its foot printed "Total points" over the balance. It prints **Member No.** over their number
+  where they have one (003) and **Member since** over the year they joined where they have none (`cardFoot`
+  in `shared/rules.ts`, which My VIP, the phone and the card's own page all go by). What the foot says is not
+  said twice: the head drops "· No. 003" and the band drops "Member since 2026" when the foot has it. The
+  card's own page (`card/index.html`, which is not bundled) is told the switch as the site is built:
+  `build.mjs` reads the line above out of `shared/rules.ts` and writes `window.SHRUG_POINTS = false;` into the
+  page, and fails the build if either line is not where it expects it.
+- **The Library** (Read, and `updates` on the server). A Library document that cost points to open is **for
+  members**: open to whoever is logged in, locked to a visitor, with `members: true` on it so that a page can
+  say "Members" and ask a visitor to log in (`forMembers`, `updateOf`). One with no price in points is free
+  to anyone, as before. `/api/file` hands a members' document to someone logged in and to nobody else. A
+  priced document outside the Library (an LP update) is simply its LPs' to read. No document can be ordered
+  or paid for: a request to is answered `already`.
+- **Emails.** None mentions points. The welcome says "Your card and what you order are kept in My VIP.", a
+  receipt says dollars, and "points given" is not sent: `sendPoints` answers `nothing` (`pointsOwed` is null).
+  The page that stops the emails says "News from Shrug.VIP".
+- **The Dashboard's counts.** `book_unlocked` is no longer one of the events that are read
+  (`shared/events.ts`), a sale counts no points, and nothing is counted as unlocked.
+- **The demo.** Its tab does not add points, and the people it offers are not described by what they have.
+
+**The tests hold both.** `tests/run.mjs` builds the server twice. The long-standing suite, which is the
+machinery (points spent, awarded, floored, unlocked with, emailed about), runs against a build in which a
+small esbuild plugin reads the switch as on, so none of it is lost. A section at its foot, "Points, switched
+off", runs against the server as it is built and holds everything in the list above. `tests/event.mjs` and
+`tests/dashboard.mjs` hold the counts.
+
+To switch points back on: set the line to `true`, build, and run `npm test` and the site's checks
+(`tests/checks/` in the repository's root), which are written to what is true with the switch off.
 
 ## Who is asking
 
@@ -558,6 +612,19 @@ pages in a frame, served by the same site at `/vip/` (the desktop's build puts t
 The window draws the bar; here it is not drawn, the layout is sized to the window, Log In is the desk's
 sheet, and moving about adds nothing to the browser's history (`src/desk.ts`). My VIP's frame shows the card's page only when the card on it is pressed: their card, at once, with no pack and no
 code asked for. A visitor's prices are in dollars, in a window and out of one.
+
+**A page of a store's, opened in a tab or a window of its own, lands on the desk** (Dom, 1 Dec). In a desk's
+frame every link to a product, to the store's front and to My VIP carries the desk's own address for that
+thing (`linkTo` in `src/room.ts`, `onDesk` in `src/desk.ts`): `/?open=artstore&at=art-2`, `/?open=books`,
+`/?open=workspace&at=<chair>`, `/?open=vip`, and `/?open=vip&at=card` for the card. A plain click is the
+frame's own, as it always was (`ownTab` leaves a click with a modifier key, or with another button, to the
+browser). So Command-click, "Open Link in New Tab" and "Copy Link Address" all give ShrugOS with that
+store's window open on that very thing: the desk on a desktop, the phone's own app on a phone. And a store
+page asked for by itself with a room named (`/vip/store/?k=art&p=art-2`, which is what a frame's address is)
+sends whoever opened it on to the same place before anything is drawn (`src/main.tsx`). `/vip/` (the card)
+and `/vip/store/` with no room (the store standing by itself, with its own bar) are as they were. The desk
+is told what the frame is showing (`showing` in `src/App.tsx`, once the shelf has that product), so the
+desk's own address names it too.
 
 ## Emails
 

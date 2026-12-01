@@ -1,4 +1,5 @@
 import { SOLD, soldAs, type Layout, type Level, type Sold, type Tracked } from './events.js'
+import { POINTS } from './rules.js'
 
 // The Dashboard's figures (the desktop site's src/apps/Dashboard.tsx; Dom, 1 Dec: "a basic dashboard for
 // tracking all the important product bits"): what the events and the orders come to, over today, seven days
@@ -24,6 +25,8 @@ export const RANGES: { id: Range; name: string; days: number }[] = [
 ]
 
 /** An order, as it is counted: when, what kind of thing, what was paid and with what. Nothing of whose it was. */
+// (With points off, rules.ts, `points` is none whatever the order's row says: the Dashboard counts money and
+// orders, and a Library book unlocked is not counted at all. Dom, 1 Dec.)
 export interface Sale {
   at: number
   kind: Sold
@@ -93,7 +96,7 @@ export const promoOf = (kept: string | undefined): Sale['promo'] => (!kept ? 'no
 export function saleOf(order: { placed?: string; status?: string; paid?: number; points?: number; promo: Sale['promo'] }, kind: string | null | undefined): Sale | null {
   const at = Date.parse(order.placed ?? '')
   if (!kind || kind === 'Document' || !Number.isFinite(at) || order.status === 'Refunded') return null
-  return { at, kind: soldAs(kind), dollars: Math.max(0, Math.round(order.paid ?? 0)), points: Math.max(0, Math.round(order.points ?? 0)), promo: order.promo }
+  return { at, kind: soldAs(kind), dollars: Math.max(0, Math.round(order.paid ?? 0)), points: POINTS ? Math.max(0, Math.round(order.points ?? 0)) : 0, promo: order.promo }
 }
 
 /** The level an account is counted at among the members there are now: an LP, someone else on Shrug's list (a
@@ -235,7 +238,7 @@ export function summarise(source: Source, range: Range, now: number, zone?: stri
     store: { rows, all: funnel('all') },
     promos: { codes: sales.filter((sale) => sale.promo === 'code').length, referrals: sales.filter((sale) => sale.promo === 'referral').length },
     survey: { begun: count('survey_begun'), sent: count('survey_sent') },
-    updates: { opened: count('update_opened'), by: series('update_opened'), unlocked: count('book_unlocked') },
+    updates: { opened: count('update_opened'), by: series('update_opened'), unlocked: POINTS ? count('book_unlocked') : 0 },
     photos: { posted: count('photo_posted'), waiting: source.waiting },
     latest: within.slice(-LATEST).reverse(),
   }

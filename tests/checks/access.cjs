@@ -36,13 +36,16 @@ const LEVELS = {
 }
 
 /** What the table says of each level. A row here is a row there. */
+// (Points were taken out of the product on 1 Dec, Dom: "Remove points within the product entirely". The table had
+// a row for what each level has of them, and what they took off a chair; it has neither now. What a level pays
+// is its price and the shipping, a Library book that cost points is for whoever is logged in, and the account
+// sheet has no row for them.)
 const TABLE = {
   visitor: {
     says: 'a visitor',
     bar: 'Log In',
     who: null,
     sheet: null,
-    points: null,
     bench: 'Updates, locked',
     updates: 'Shrug Capital Update:open | Update 1:closed | Update 2:closed | Update 3:closed | Update 4:closed',
     note: 'Updates with a lock are for Shrug LPs only. Log in with your LP email to open yours.',
@@ -51,25 +54,24 @@ const TABLE = {
     investors: 'open',
     mailLocked: 7,
     mailOpened: 'Log in to read this',
-    // (a painted chair, Scuderia Red: what its own page says it costs, what comes off it, and what it comes to with the $70 that sends it)
+    // (a painted chair, Scuderia Red: what its own page says it costs, and what it comes to with the $70 that sends it)
     chair: 'Price | $1,300',
-    chairPoints: null,
     chairComes: '$1,370',
     // (and at its checkout, with the demo's referral email entered, friend@example.com: 10% comes off what this level
-    // pays; then the points that price will take, and what it comes to with the $70)
+    // pays, and what it comes to with the $70)
     referred: '−$130',
-    referredPoints: null,
     referredComes: '$1,240',
     zoom: 'Log in to use Photo Booth',
-    library: 'Log In to Unlock',
+    // (a book of the Library that is for members: what its dialog offers a visitor, or that it opens)
+    library: 'Log In',
     card: null,
+    foot: null,
   },
   member: {
     says: 'a member',
     bar: 'Morgan',
     who: 'Morgan Member / Member',
-    sheet: 'Points | Open My VIP | Edit Name and Picture… | Change Era (Beta) | Log Out',
-    points: 200,
+    sheet: 'Open My VIP | Edit Name and Picture… | Change Era (Beta) | Log Out',
     bench: 'Updates, locked',
     updates: 'Shrug Capital Update:open | Update 1:closed | Update 2:closed | Update 3:closed | Update 4:closed',
     note: 'Updates with a lock are for Shrug LPs only.',
@@ -79,21 +81,20 @@ const TABLE = {
     mailLocked: 0,
     mailOpened: 'open',
     chair: 'MSRP | $1,300 | VIP price | $1,100',
-    chairPoints: '200 points | of your 200 | −$20',
-    chairComes: '$1,150',
+    chairComes: '$1,170',
     referred: '−$110',
-    referredPoints: '200 points | of your 200 | −$20',
-    referredComes: '$1,040',
+    referredComes: '$1,060',
     zoom: 'open',
-    library: '10 Points',
+    library: 'open',
     card: 'standard',
+    // (what their card prints large at its foot, where its points were: the year they joined, having no number)
+    foot: 'MEMBER SINCE 2026',
   },
   listed: {
     says: 'someone on Shrug’s list who is not an LP',
     bar: 'Lee',
     who: 'Lee Listed / Investor',
-    sheet: 'Points | Open My VIP | Edit Name and Picture… | Change Era (Beta) | Log Out',
-    points: 200,
+    sheet: 'Open My VIP | Edit Name and Picture… | Change Era (Beta) | Log Out',
     bench: 'Updates, locked',
     updates: 'Shrug Capital Update:open | Update 1:closed | Update 2:closed | Update 3:closed | Update 4:closed',
     note: 'Updates with a lock are for Shrug LPs only.',
@@ -103,21 +104,20 @@ const TABLE = {
     mailLocked: 0,
     mailOpened: 'open',
     chair: 'MSRP | $1,300 | VIP price | $1,100',
-    chairPoints: '200 points | of your 200 | −$20',
-    chairComes: '$1,150',
+    chairComes: '$1,170',
     referred: '−$110',
-    referredPoints: '200 points | of your 200 | −$20',
-    referredComes: '$1,040',
+    referredComes: '$1,060',
     zoom: 'open',
-    library: '10 Points',
+    library: 'open',
     card: 'silver',
+    // (an account listed by its domain has no number until Shrug gives it one)
+    foot: 'MEMBER SINCE 2026',
   },
   lp: {
     says: 'an LP of Shrug 2 and Shrug 4',
     bar: 'Jordan',
     who: 'Jordan Avery / LP · Shrug 2, Shrug 4',
-    sheet: 'Points | Open My VIP | Open Updates | Edit Name and Picture… | Change Era (Beta) | Log Out',
-    points: 8400,
+    sheet: 'Open My VIP | Open Updates | Edit Name and Picture… | Change Era (Beta) | Log Out',
     bench: 'Updates',
     updates: 'Shrug Capital Update:open | Update 1:request | Update 2:open | Update 3:request | Update 4:open',
     note: null,
@@ -127,16 +127,15 @@ const TABLE = {
     mailLocked: 0,
     mailOpened: 'open',
     chair: 'MSRP | $1,300 | VIP price | $1,100',
-    // (points take no chair under its floor, $500: 6,000 of theirs take $1,100 down to it)
-    chairPoints: '6,000 points | of your 8,400 | −$600',
-    chairComes: '$570',
-    // (10% off $1,100 is $990, and points still stop at its $500 floor: 4,900 of theirs)
+    // (the demo's LP has 8,400 points on their account, from when there were points: they take nothing off)
+    chairComes: '$1,170',
     referred: '−$110',
-    referredPoints: '4,900 points | of your 8,400 | −$490',
-    referredComes: '$570',
+    referredComes: '$1,060',
     zoom: 'open',
-    library: '10 Points',
+    library: 'open',
     card: 'gold',
+    // (the demo's LP has a number)
+    foot: 'MEMBER NO. 003',
   },
 }
 
@@ -190,8 +189,8 @@ const TABLE = {
     check(`${T.says}: the menu bar says ${who ? 'who they are' : 'Log In'}`, (await bar(p)) === T.bar, await bar(p))
     if (who) {
       await p.locator('.menubar__login').click(); await p.waitForTimeout(350)
-      const acct = await p.evaluate(() => ({ who: [...document.querySelectorAll('.account__who b, .account__who small')].map((el) => el.textContent).join(' / '), rows: [...document.querySelectorAll('.account__row')].map((r) => r.firstChild.textContent.trim()).join(' | '), points: document.querySelector('.account__row small')?.textContent ?? '' }))
-      check(`${T.says}: their sheet says what they are (${T.who.split(' / ')[1]}), with their points${level === 'lp' ? ' and the way to Updates' : ', and no row for Updates'}`, acct.who === T.who && acct.rows === T.sheet && new RegExp(`^${T.points.toLocaleString('en-US')} pts`).test(acct.points), JSON.stringify(acct))
+      const acct = await p.evaluate(() => ({ who: [...document.querySelectorAll('.account__who b, .account__who small')].map((el) => el.textContent).join(' / '), rows: [...document.querySelectorAll('.account__row')].map((r) => r.firstChild.textContent.trim()).join(' | '), says: document.querySelector('.account__menu')?.innerText.replace(/\s+/g, ' ') ?? '' }))
+      check(`${T.says}: their sheet says what they are (${T.who.split(' / ')[1]}), with no row for points${level === 'lp' ? ', and the way to Updates' : ' and none for Updates'}`, acct.who === T.who && acct.rows === T.sheet && !/points?\b|\bpts\b|\$\d/i.test(acct.says), JSON.stringify(acct))
       await p.keyboard.press('Escape'); await p.waitForTimeout(300)
     }
 
@@ -304,7 +303,7 @@ const TABLE = {
     const page = await p.evaluate((W) => { const d = document.querySelector(`${W} iframe`)?.contentDocument; const col = d?.querySelector('.ui-col'); const struck = [...(col?.querySelectorAll('.ui-card.rows s') ?? [])]; const own = col?.querySelector('.ui-own .ui-btn'); return { says: col?.innerText.replace(/\s*\n\s*/g, ' | ') ?? '', struck: struck.filter((x) => /line-through/.test(d.defaultView.getComputedStyle(x).textDecorationLine)).map((x) => x.textContent).join(), vip: col?.querySelector('.ui-vip')?.innerText.replace(/\s+/g, ' ').trim() ?? null, foot: col?.querySelector('.ui-own__says')?.innerText.replace(/\s+/g, ' ').trim() ?? null, button: own ? `${own.textContent.trim()}${own.disabled ? ' (cannot be pressed)' : ''}` : null } }, WIN('workspace'))
     if (who) {
       check(`${T.says}: its own page, where it is bought, says what it costs someone logged in, the same for every level that is: the VIP price, $1,100 for a painted chair, under its MSRP, $1,300, struck through; nothing on it asks them to log in`, page.says.includes(`| ${T.chair} |`) && page.struck === '$1,300' && page.vip === null && !/\| Price \||Log in|enquire/i.test(page.says), page.says)
-      check(`${T.says}: their points come off it, and never take it under its floor, $500: ${T.chairPoints.split(' | ')[0]} of theirs, and with the $70 that sends it, it comes to ${T.chairComes}, which is said again beside the button, “Buy”`, page.says.includes(`| ${T.chairPoints} |`) && page.says.includes(`| Shipping | $70 | Total | ${T.chairComes} |`) && page.foot === `${T.chairComes} · Available now` && page.button === 'Buy', JSON.stringify(page))
+      check(`${T.says}: nothing is taken off it for points, whatever their account has: with the $70 that sends it, it comes to ${T.chairComes}, which is said again beside the button, “Buy”, and no row of the page says points`, !/points?\b|\bpts\b/i.test(page.says) && page.says.includes(`| ${T.chair} | Shipping | $70 | Total | ${T.chairComes} |`) && page.foot === `${T.chairComes} · Available now` && page.button === 'Buy', JSON.stringify(page))
     } else {
       check('a visitor: its own page says what it costs someone who is not logged in, its MSRP: $1,300 for a painted chair and $70 to send it, $1,370, which they can buy it at; nothing of a member’s price or of points is on it', page.says.includes(`| ${T.chair} | Shipping | $70 | Total | ${T.chairComes} |`) && page.struck === '' && !/\| MSRP \||\| VIP price \||points|1,100|enquire/i.test(page.says) && page.foot === `${T.chairComes} · Available now` && page.button === 'Buy', JSON.stringify(page))
       check('a visitor: it says that members pay less, with the way to that price, “Log in for the VIP price”', page.vip === 'Members pay less. Log in for the VIP price', String(page.vip))
@@ -331,12 +330,11 @@ const TABLE = {
       await p.waitForTimeout(500)
       // (a list to choose from, the country, is said as the one that is chosen: lib.cjs, `said`)
       const sums = await co.locator('.ui-col').first().evaluate(A.said)
-      // Checkout comes to one line since 1 Dec (Dom: "Total price using X points = price"), with what the sum is
-      // made of said quietly under it: this level's price, what the referral took off it, and the shipping
+      // Checkout comes to one line since 1 Dec, "Total", with what the sum is made of said quietly under it: this
+      // level's price, what the referral took off it, and the shipping. (No row of points is over it, at any level.)
       const price = T.chair.split(' | ').slice(-2).join(' ')
-      const used = T.referredPoints ? T.referredPoints.split(' points')[0] : null
-      const comesTo = `${T.referredPoints ? `| ${T.referredPoints} ` : ''}| ${used ? `Total using ${used} points` : 'Total'} | ${T.referredComes} | ${price} · Referred by friend@example.com ${T.referred} · Shipping $70 | Referred by friend@example.com · 10% off | Remove |`
-      check(`${T.says}: at the chair’s checkout an email address the store does not keep is refused, and the one it does takes its 10% off what they pay, ${T.referred.slice(1)} here: the line under the sum says who referred them and what that took off${T.referredPoints ? `, their points are worked out against what is left (${T.referredPoints.split(' | ')[0]})` : ', with no points'}, and with the $70 that sends it, it comes to ${T.referredComes}`, refusedAs === 'That isn’t a referral email we know.' && sums.includes(comesTo) && (T.referredPoints ? true : !/points/i.test(sums)) && !/\| MSRP \|/.test(sums), sums)
+      const comesTo = `| Total | ${T.referredComes} | ${price} · Referred by friend@example.com ${T.referred} · Shipping $70 | Referred by friend@example.com · 10% off | Remove |`
+      check(`${T.says}: at the chair’s checkout an email address the store does not keep is refused, and the one it does takes its 10% off what they pay, ${T.referred.slice(1)} here: the line under the sum says who referred them and what that took off, with no points at any level, and with the $70 that sends it, it comes to ${T.referredComes}`, refusedAs === 'That isn’t a referral email we know.' && sums.includes(comesTo) && !/points?\b|\bpts\b/i.test(sums) && !/\| MSRP \|/.test(sums), sums)
     }
     await close(p, 'workspace')
 
@@ -357,28 +355,33 @@ const TABLE = {
     }
     await close(p, 'photobooth')
 
-    // ---- Read: a book of the Library that costs points
+    // ---- Read: a book of the Library that is for members (Dom, 1 Dec: "Some of these are going to be locked behind
+    //      the log-in flow". Until points were taken out of the product it cost 10 of them to open)
     await fromDock(p, 'books')
     await p.waitForSelector(`${WIN('books')}[data-open] .bk-side`, { timeout: 20000 })
     await p.locator(`${WIN('books')} .bk-side button`, { hasText: 'Library' }).click()
-    await p.waitForFunction((W) => !!document.querySelector(`${W} .bk-open[data-reading="locked"]`), WIN('books'), { timeout: 20000 }).catch(() => {})
+    await p.waitForFunction((W) => !!document.querySelector(`${W} .bk-open[data-members]`), WIN('books'), { timeout: 20000 }).catch(() => {})
     await p.waitForTimeout(500)
     const shelf = await p.evaluate((W) => [...document.querySelectorAll(`${W} .bk-shelf .bk-open`)].map((b) => `${b.querySelector('b').textContent}:${b.querySelector('.bk-tab')?.textContent.trim()}`).join(' | '), WIN('books'))
-    await p.locator(`${WIN('books')} .bk-open[data-reading="locked"]`).first().click()
-    await p.waitForTimeout(500)
-    // (its heading says what it is and what it costs, and its button is those points, or the way to log in: Dom, 1 Dec)
-    const ask = await p.evaluate((W) => ({ says: document.querySelector(`${W} .bk-ask__box h2`)?.textContent.trim() ?? null, go: document.querySelector(`${W} .bk-ask__go`)?.textContent.trim() ?? null }), WIN('books'))
-    check(`${T.says}: the Library says what each book costs to anyone; one that costs points ${who ? 'is unlocked with theirs' : 'asks them to log in to unlock it'}`, /:\d+ points/.test(shelf) && ask.go === T.library && /^Unlock “.+” for \d+ Points\.$/.test(ask.says ?? ''), JSON.stringify({ shelf, ask }))
-    await p.locator(`${WIN('books')} .bk-ask__no`).click(); await p.waitForTimeout(300)
+    await p.locator(`${WIN('books')} .bk-open[data-members]`).first().click()
+    await p.waitForTimeout(900)
+    // (a visitor is asked to log in, in a dialog whose heading says what for; anyone logged in has the book open in the reader)
+    const ask = await p.evaluate((W) => ({ says: document.querySelector(`${W} .bk-ask__box h2`)?.textContent.trim() ?? null, go: document.querySelector(`${W} .bk-ask__go`)?.textContent.trim() ?? null, reading: document.querySelector(`${W} .rd`) ? (document.querySelector(`${W} .rdbar__title`)?.textContent ?? '') : null }), WIN('books'))
+    const SHELF = 'Frequently Asked:Preview | In Their Words:Members | The Portfolio:Members'
+    if (who) check(`${T.says}: the Library says which books are for members, to anyone; one of them, pressed by someone logged in, opens in the reader with nothing asked`, shelf === SHELF && T.library === 'open' && ask.says === null && ask.reading === 'In Their Words', JSON.stringify({ shelf, ask }))
+    else check('a visitor: the Library says which books are for members, to anyone; one of them asks a visitor to log in to read it, and does not open', shelf === SHELF && ask.go === T.library && ask.says === 'Log in to read “In Their Words”.' && ask.reading === null, JSON.stringify({ shelf, ask }))
+    if (who) await p.keyboard.press('Escape')
+    else await p.locator(`${WIN('books')} .bk-ask__no`).click()
+    await p.waitForTimeout(300)
     await close(p, 'books')
 
-    // ---- My VIP: a card and points are a member's
+    // ---- My VIP: a card is a member's (and nobody has points)
     await fromDock(p, 'myvip')
     await inFrame(p, 'myvip', 'main, .ui-page, body > *')
     await p.waitForTimeout(900)
     const vip = await p.evaluate((W) => { const d = document.querySelector(`${W} iframe`)?.contentDocument; const words = d?.body.innerText.replace(/\s+/g, ' ') ?? ''; const card = d?.querySelector('[class*="m-gold"], [class*="m-silver"], [class*="m-black"], [class*="m-standard"]'); return { words: words.slice(0, 400), stock: card ? (/m-(gold|silver|black|standard)/.exec(card.className)?.[1] ?? null) : null, front: document.querySelector('.wf[data-active]')?.dataset.app } }, WIN('myvip'))
-    if (who) check(`${T.says}: My VIP has their card, on ${T.card === 'standard' ? 'the standard stock' : T.card}, and their points`, vip.stock === T.card && new RegExp(`\\b${T.points.toLocaleString('en-US')}\\b`).test(vip.words), JSON.stringify(vip))
-    else check('a visitor: My VIP has no card and no points: it asks them to log in for what is theirs', vip.stock === null && /log in/i.test(vip.words) && !/\bpoints?\b.*\d{3}/i.test(vip.words), JSON.stringify(vip))
+    if (who) check(`${T.says}: My VIP has their card, on ${T.card === 'standard' ? 'the standard stock' : T.card}, which prints ${T.foot} at its foot where its points were; nothing there is a balance or says points`, vip.stock === T.card && vip.words.includes(T.foot) && !/points?\b|\bpts\b|Balance/i.test(vip.words), JSON.stringify(vip))
+    else check('a visitor: My VIP has no card: it asks them to log in for what is theirs, and says nothing of points', vip.stock === null && /log in/i.test(vip.words) && !/points?\b|\bpts\b/i.test(vip.words), JSON.stringify(vip))
     await close(p, 'myvip')
 
     check(`${T.says}: nothing went wrong on the way`, A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { finishOf, fmtCents, fmtPoints, MOST_AT_ONCE, pieceOf, pieces, postageCents, priceCents, sellsMany, soldOut, waysOf, wayOf, type Order, type Product, type Shelf } from '../../store/shared/rules'
+import { finishOf, fmtCents, fmtPoints, MOST_AT_ONCE, pieceOf, pieces, POINTS, postageCents, priceCents, sellsMany, soldOut, waysOf, wayOf, type Order, type Product, type Shelf } from '../../store/shared/rules'
 import { faceOf, shotsOf } from '../../store/src/pictures'
 import { shipsWhen } from '../../store/src/words'
 import { Window } from '../kit/window'
@@ -39,7 +39,8 @@ const SHOPS: { room: Room; app: AppId; name: string; says: string }[] = [
   { room: 'art', app: 'store', name: 'ArtStore', says: 'Tech culture art for your walls' },
   { room: 'books', app: 'books', name: 'Books', says: 'Beautifully designed reading material' },
   { room: 'chairs', app: 'workspace', name: 'Workspace', says: 'Your new daily driver' },
-  { room: 'yours', app: 'myvip', name: 'Your Account', says: 'Your points and orders' },
+  // (with points off, store/shared/rules.ts, the account is their orders: Dom, 1 Dec)
+  { room: 'yours', app: 'myvip', name: 'Your Account', says: POINTS ? 'Your points and orders' : 'Your orders' },
 ]
 
 /** Another of the shops, or the account: its own window, opened or brought forward. */
@@ -347,7 +348,7 @@ function Yours() {
     return (
       <main className="es-main es-main--alone">
         <h1>Your Account</h1>
-        <p>{who.status === 'checking' ? 'One moment…' : 'Log in to see your points and your orders.'}</p>
+        <p>{who.status === 'checking' ? 'One moment…' : POINTS ? 'Log in to see your points and your orders.' : 'Log in to see your orders.'}</p>
         {who.status !== 'checking' && (
           <p>
             <button type="button" className="es-btn" onClick={() => askLogIn()}>
@@ -370,10 +371,12 @@ function Yours() {
             <th scope="row">Email</th>
             <td>{who.email}</td>
           </tr>
-          <tr>
-            <th scope="row">Points</th>
-            <td className="es-price">{fmtPoints(who.points)}</td>
-          </tr>
+          {POINTS && (
+            <tr>
+              <th scope="row">Points</th>
+              <td className="es-price">{fmtPoints(who.points)}</td>
+            </tr>
+          )}
         </tbody>
       </table>
       <h2>Your orders</h2>
@@ -396,7 +399,8 @@ function Yours() {
                   {order.option ? `, ${order.option}` : ''}
                 </td>
                 <td>{usDay(order.placed)}</td>
-                <td>{order.status}</td>
+                {/* (an order with nothing left to pay is kept as "Points", which is not a word to show with points off) */}
+                <td>{!POINTS && order.status === 'Points' ? 'Ordered' : order.status}</td>
               </tr>
             ))}
           </tbody>

@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { BookOpen, Library, List } from 'lucide-react'
-import { soldOut, wayOf, type Order, type Product } from '../../../store/shared/rules'
+import { POINTS, soldOut, wayOf, type Order, type Product } from '../../../store/shared/rules'
 import { PointsMark } from '../../../store/src/brand'
 import { shotsOf } from '../../../store/src/pictures'
 import { ReaderPages, useReading } from '../../apps/Reader'
@@ -10,8 +10,10 @@ import { focusFirst, useReturnFocus } from '../../os/focus'
 import { unlock, useLibrary } from '../../os/library'
 import { useShelf, wantShop } from '../../os/shop'
 import { useStore } from '../../os/store'
-import { pop, push } from '../system'
+import { pop, push, sys } from '../system'
+import { bookView } from './routes'
 import { BackButton, GlassGroup, GroupButton, Menu, NavStack, Screen, useApp } from '../ui'
+import { LOGIN } from '../LogIn'
 import { StoreSheets } from './Buying'
 import { ProductPage } from './Product'
 import { Pic, StoreCard } from './storebits'
@@ -34,7 +36,7 @@ import '../../styles/phone/books.css'
 // What there is and what it costs is the store's to say (os/shop.ts). A cover is the book's own photograph
 // where Shrug has supplied one, and is drawn from its title where it has not, as on the desk.
 
-const BOOK = 'b:'
+const BOOK = bookView('')
 const READ = 'r:'
 
 /** What a book's cover is marked with: nothing for a book that is simply for sale, and otherwise how it stands. */
@@ -75,6 +77,19 @@ function Shelves() {
   const asked = asking ? (EDITIONS.find((edition) => edition.of === asking) ?? null) : null
   const askedCost = asked ? costOf(asked.title) : null
   useEffect(() => setUnlocking(null), [asking])
+  // A book for members (os/library.ts: with points off, one that cost points to open) that a visitor asked
+  // for: they are asked to log in, and it opens once they are in and Log In has been put away. Put away with
+  // nobody logged in, it is no longer waited for
+  const [wanted, setWanted] = useState<string | null>(null)
+  const wantedCost = wanted ? costOf(EDITIONS.find((edition) => edition.of === wanted)?.title ?? '') : null
+  const loggingIn = useStore(sys, (s) => s.sheet === LOGIN)
+  const sawLogIn = useRef(false)
+  useEffect(() => {
+    if (!wanted) return void (sawLogIn.current = false)
+    if (loggingIn) return void (sawLogIn.current = true)
+    if (wantedCost?.state === 'open') return setWanted(null), push(READ + wanted)
+    if (sawLogIn.current && points === null) setWanted(null)
+  }, [wanted, wantedCost?.state, loggingIn, points])
   /** They have fewer points than it costs. */
   const short = points !== null && !!askedCost && points < askedCost.points
   // While the sheet is up the screen under it is shut off, and the keyboard is in the sheet: on its button,
@@ -141,11 +156,12 @@ function Shelves() {
                     <StoreCard
                       small
                       pic={<Cover book={of} n={of ? books.indexOf(of) : n} title={edition.title} />}
-                      note={cost.state === 'locked' ? `${cost.points} points` : cost.state === 'open' ? 'Unlocked' : 'Preview'}
-                      tone={cost.state === 'open' ? 'on' : undefined}
+                      // (a book for members says so, whoever is looking, and its button is Read: Dom, 1 Dec. It said what it cost in points)
+                      note={cost.members ? 'Members' : POINTS && cost.state === 'locked' ? `${cost.points} points` : cost.state === 'open' ? 'Unlocked' : 'Preview'}
+                      tone={cost.state === 'open' && !cost.members ? 'on' : undefined}
                       name={edition.title}
-                      action={cost.state === 'locked' ? 'Unlock' : 'Read'}
-                      more={`. ${cost.state === 'locked' ? `Unlock it for ${cost.points} points` : cost.state === 'open' ? 'Unlocked. Read it' : 'Read the preview'}. ${n + 1} of ${EDITIONS.length}`}
+                      action={cost.state === 'locked' && !cost.members ? 'Unlock' : 'Read'}
+                      more={`. ${cost.members ? (cost.state === 'locked' ? 'For members. Log in to read it' : 'For members. Read it') : POINTS && cost.state === 'locked' ? `Unlock it for ${cost.points} points` : cost.state === 'open' ? 'Unlocked. Read it' : 'Read the preview'}. ${n + 1} of ${EDITIONS.length}`}
                       onOpen={() => (cost.state === 'locked' ? setAsking(edition.of) : push(READ + edition.of))}
                     />
                   </li>
@@ -213,7 +229,23 @@ function Shelves() {
       </Screen>
       {/* What a book of the Library costs, asked from the foot of the screen, over all of it (its bars too):
           nothing behind it answers until it has been put away */}
-      {asked && askedCost && askedCost.state === 'locked' && (
+      {/* A book for members, pressed by a visitor (Dom, 1 Dec): the same sheet says what is true of it, with Log
+          In and Back. Log In puts this away and brings the phone's own tray; the book opens once they are in (above) */}
+      {asked && askedCost && askedCost.state === 'locked' && askedCost.members && (
+        <div className="bkp-ask" ref={ask} role="dialog" aria-modal="true" aria-label={`Log in to read ${asked.title}`} onKeyDown={(e) => e.key === 'Escape' && (e.stopPropagation(), setAsking(null))}>
+          <div className="bkp-ask__veil" onClick={() => setAsking(null)} />
+          <div className="bkp-ask__sheet">
+            <h2>Log in to read “{asked.title}”.</h2>
+            <button type="button" className="bkp-ask__go" onClick={() => (setWanted(asked.of), setAsking(null), askLogIn(null))}>
+              Log In
+            </button>
+            <button type="button" className="bkp-ask__no" onClick={() => setAsking(null)}>
+              Back
+            </button>
+          </div>
+        </div>
+      )}
+      {POINTS && asked && askedCost && askedCost.state === 'locked' && !askedCost.members && (
         <div className="bkp-ask" ref={ask} role="dialog" aria-modal="true" aria-label={`Unlock ${asked.title}`} onKeyDown={(e) => e.key === 'Escape' && (e.stopPropagation(), setAsking(null))}>
           <div className="bkp-ask__veil" onClick={() => setAsking(null)} />
           <div className="bkp-ask__sheet">
@@ -272,12 +304,12 @@ function Reader({ of }: { of: string }) {
         <p className="bkp-none">That book is not in the Library.</p>
       </Screen>
     )
+  // (and one that is for members is not read by a visitor who came by its address: they are told so, and it
+  // is there once they are logged in)
   if (cost.state === 'locked')
     return (
       <Screen title={read.edition.title} tone="dark" leading={<BackButton label="Library" />}>
-        <p className="bkp-none">
-          {read.edition.title} is unlocked with {cost.points} points, in the Library.
-        </p>
+        <p className="bkp-none">{POINTS && !cost.members ? `${read.edition.title} is unlocked with ${cost.points} points, in the Library.` : `Log in to read “${read.edition.title}”.`}</p>
       </Screen>
     )
   const chapters = read.edition.leaves.filter((leaf) => leaf.kind === 'chapter')

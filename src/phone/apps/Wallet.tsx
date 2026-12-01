@@ -1,3 +1,4 @@
+import { POINTS } from '../../../store/shared/rules'
 import { PointsMark } from '../../../store/src/brand'
 import { account, askLogIn } from '../../os/account'
 import { Face } from '../../os/Face'
@@ -8,6 +9,8 @@ import { GlassButton } from '../ui'
 // The end of a store's bar: whose it is. Someone logged in has their balance there, and pressed it brings
 // My VIP up over where they are (MyVip.tsx: a sheet, put away with a pull, so that looking at their points
 // or their orders never takes them off the thing they were about to buy). Nobody has Log In there.
+// (With points off, store/shared/rules.ts, someone logged in has nothing there, and nothing stands in its
+// place: Dom, 1 Dec, "Remove points within the product entirely". Nobody still has Log In.)
 
 /** The name My VIP's sheet goes by in an app's sheets. */
 export const VIP = 'vip'
@@ -16,7 +19,7 @@ export function Wallet() {
   const who = useStore(account, (s) => s.status)
   const points = useStore(account, (s) => (s.status === 'member' ? s.points : null))
   if (points !== null)
-    return (
+    return !POINTS ? null : (
       <GlassButton label={`Your balance: ${points.toLocaleString('en-US')} points. My VIP`} wide onClick={() => openSheet(VIP)}>
         <span className="shop-ios__points">
           <PointsMark size={15} />

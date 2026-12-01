@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Check, ChevronRight, Minus, Plus } from 'lucide-react'
-import { asksAddress, discounted, dueCents, finishOf, fitPoints, fmtCents, fmtPoints, MOST_AT_ONCE, mostPoints, msrpOver, numberOf, onFile, pieceOf, postageCents, priceCents, promoName, promoRow, sellsMany, soldOut, times, wayOf, type Product } from '../../../store/shared/rules'
+import { asksAddress, discounted, dueCents, finishOf, fitPoints, fmtCents, fmtPoints, MOST_AT_ONCE, mostPoints, msrpOver, numberOf, onFile, pieceOf, POINTS, postageCents, priceCents, promoName, promoRow, sellsMany, soldOut, times, wayOf, type Product } from '../../../store/shared/rules'
 import type { Placed, Shop } from '../../../store/src/backend'
 import { PointsMark } from '../../../store/src/brand'
 import { Pay, whyNot } from '../../../store/src/Pay'
@@ -29,6 +29,9 @@ import '../../styles/phone/shop.css'
 // Nobody is taken anywhere to buy: the tray comes up over the page they were on, and put away leaves them
 // on it. An address is asked for only once a way to finish is chosen that needs one (a card, or points
 // alone: Apple Pay brings its own), and only if there is none on file.
+//
+// With points off (store/shared/rules.ts, `POINTS`: Dom, 1 Dec, "Remove points within the product entirely")
+// the tray has no row of points and no knob, and its receipt says neither points spent nor points given.
 
 export const CHECKOUT = 'checkout'
 
@@ -174,7 +177,7 @@ function Checkout({ product, shop, visiting, option, count: asked }: { product: 
             {done.order.promo && <Row name={promoRow(done.order.promo)[0]}>{promoRow(done.order.promo)[1]}</Row>}
             {ships && onFile(to) && <Row name="Ship to">{brief(to)}</Row>}
           </dl>
-          {(done.awarded ?? 0) > 0 && (
+          {POINTS && (done.awarded ?? 0) > 0 && (
             <p className="co-earned" role="status">
               <PointsMark size={16} />
               You earned {fmtPoints(done.awarded!)} points for this purchase.
@@ -276,7 +279,7 @@ function Checkout({ product, shop, visiting, option, count: asked }: { product: 
         )}
 
         {/* The points they would use, theirs to ease off: said, with the knob under it */}
-        {choosing && (
+        {POINTS && choosing && (
           <div className="co-points">
             <p className="co-points__said">
               <b>

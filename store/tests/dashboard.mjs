@@ -93,10 +93,13 @@ rec(T.orders, { [O.status]: 'Paid', [O.product]: [thing.id], [O.paid]: 20, [O.po
 // (three in the morning by the server's clock: today for the server, and yesterday evening in California)
 order(book, 'Sent', 55, 0, 17.5 * H)
 /** Those orders as the page would count them, written out by hand: which are sales, and what each took. */
+// (Points are switched off, shared/rules.ts: Dom, 1 Dec. Two of the orders above used points when there were
+// points, 5,500 and 2,800, and their rows still say so. They are counted as the orders they are, with the
+// dollars they took, and no points are counted of any order.)
 const SALES = [
   { at: NOW - 2 * H, kind: 'book', dollars: 40, points: 0, promo: 'none' },
-  { at: NOW - 3 * D, kind: 'chair', dollars: 520, points: 5500, promo: 'code' },
-  { at: NOW - 6 * D, kind: 'art', dollars: 0, points: 2800, promo: 'referral' },
+  { at: NOW - 3 * D, kind: 'chair', dollars: 520, points: 0, promo: 'code' },
+  { at: NOW - 6 * D, kind: 'art', dollars: 0, points: 0, promo: 'referral' },
   { at: NOW - 20 * D, kind: 'book', dollars: 80, points: 0, promo: 'referral' },
   { at: NOW - 45 * D, kind: 'art', dollars: 285, points: 0, promo: 'none' },
   { at: NOW - 2 * D, kind: 'chair', dollars: 0, points: 0, promo: 'none' },
@@ -153,7 +156,9 @@ const db = database()
 db.rows = EVENTS.map((event, i) => ({ id: i + 1, at: event.at, event: event.event, level: event.level, layout: event.layout, props: event.props ?? {} }))
 db.made = db.rows.length
 store.standIn(db.ask)
-const SOURCE = { events: EVENTS, sales: SALES, members: MEMBERS, waiting: 2 }
+// (what the database keeps, above, has a Library book unlocked in it, from when there were points. It is not
+// read any more, by the server or by the page, shared/events.ts, so it is not in what either counts)
+const SOURCE = { events: EVENTS.filter((event) => event.event !== 'book_unlocked'), sales: SALES, members: MEMBERS, waiting: 2 }
 
 // ---- Asking
 let failed = 0
@@ -227,16 +232,16 @@ check('for a known set of events and orders, its figures are exactly the sums th
 const utc = { today: (await ask('team', '?range=today&zone=UTC')).body.figures, week: (await ask('team', '?range=week&zone=UTC')).body.figures, month: (await ask('team', '?range=month&zone=UTC')).body.figures }
 const la = { today: (await ask('team', '?range=today&zone=America/Los_Angeles')).body.figures, week: (await ask('team', '?range=week&zone=America/Los_Angeles')).body.figures, month: (await ask('team', '?range=month&zone=America/Los_Angeles')).body.figures }
 let f = utc.week
-check('7 days, by hand: 21 things counted; 5 visits, 2 on a phone; FAQs opened twice and Portfolio once; one account made, one log-in', f.events === 21 && f.visits.total === 5 && f.visits.phone === 2 && same(f.apps, [{ app: 'notes', count: 2 }, { app: 'finder', count: 1 }]) && f.accounts.made === 1 && f.accounts.logins === 1, JSON.stringify({ events: f.events, visits: f.visits.total, phone: f.visits.phone, apps: f.apps, accounts: f.accounts }))
-check('7 days, by hand: the questions begun once and sent once; one update opened, one Library book unlocked; one photo posted', same(f.survey, { begun: 1, sent: 1 }) && f.updates.opened === 1 && f.updates.unlocked === 1 && f.photos.posted === 1, JSON.stringify([f.survey, f.updates, f.photos]))
+check('7 days, by hand: 20 things counted (the Library book unlocked five days ago, which the database still keeps, is not one of them); 5 visits, 2 on a phone; FAQs opened twice and Portfolio once; one account made, one log-in', f.events === 20 && f.visits.total === 5 && f.visits.phone === 2 && same(f.apps, [{ app: 'notes', count: 2 }, { app: 'finder', count: 1 }]) && f.accounts.made === 1 && f.accounts.logins === 1, JSON.stringify({ events: f.events, visits: f.visits.total, phone: f.visits.phone, apps: f.apps, accounts: f.accounts }))
+check('7 days, by hand: the questions begun once and sent once; one update opened, and no Library book unlocked, which is no longer counted; one photo posted', same(f.survey, { begun: 1, sent: 1 }) && f.updates.opened === 1 && f.updates.unlocked === 0 && f.photos.posted === 1, JSON.stringify([f.survey, f.updates, f.photos]))
 check('7 days, by hand: seven days, the last of them today, and the visits on the days they were made', f.buckets.length === 7 && f.buckets[6].long === 'Friday, November 20' && f.buckets[0].long === 'Saturday, November 14' && f.buckets[0].from === Date.UTC(2026, 10, 14) && same(f.visits.by.map((day) => day.desktop + day.phone), [0, 0, 0, 1, 1, 0, 3]), JSON.stringify(f.buckets.map((b) => b.long)) + JSON.stringify(f.visits.by))
-check('the store, 7 days, from Orders: six orders, $635 taken, 8,300 points used; one with a code and one by a referral', f.store.all.ordered === 6 && f.store.all.dollars === 635 && f.store.all.points === 8300 && same(f.promos, { codes: 1, referrals: 1 }), JSON.stringify([f.store.all, f.promos]))
+check('the store, 7 days, from Orders: six orders, $635 taken, and no points counted (two of the orders’ rows say 8,300 between them, from when there were points); one with a code and one by a referral', f.store.all.ordered === 6 && f.store.all.dollars === 635 && f.store.all.points === 0 && same(f.promos, { codes: 1, referrals: 1 }), JSON.stringify([f.store.all, f.promos]))
 const line = (kind) => f.store.rows.find((row) => row.kind === kind)
-check('the store, 7 days, by kind: books looked at once, taken to checkout once and ordered twice ($95); chairs once, once and twice ($520, 5,500 points); art ordered once with points alone; one other thing ($20)', same(line('book'), { kind: 'book', viewed: 1, checkout: 1, ordered: 2, dollars: 95, points: 0 }) && same(line('chair'), { kind: 'chair', viewed: 1, checkout: 1, ordered: 2, dollars: 520, points: 5500 }) && same(line('art'), { kind: 'art', viewed: 0, checkout: 0, ordered: 1, dollars: 0, points: 2800 }) && same(line('other'), { kind: 'other', viewed: 0, checkout: 0, ordered: 1, dollars: 20, points: 0 }), JSON.stringify(f.store.rows))
+check('the store, 7 days, by kind: books looked at once, taken to checkout once and ordered twice ($95); chairs once, once and twice ($520); art ordered once, for no dollars; one other thing ($20); and no points on any line', same(line('book'), { kind: 'book', viewed: 1, checkout: 1, ordered: 2, dollars: 95, points: 0 }) && same(line('chair'), { kind: 'chair', viewed: 1, checkout: 1, ordered: 2, dollars: 520, points: 0 }) && same(line('art'), { kind: 'art', viewed: 0, checkout: 0, ordered: 1, dollars: 0, points: 0 }) && same(line('other'), { kind: 'other', viewed: 0, checkout: 0, ordered: 1, dollars: 20, points: 0 }), JSON.stringify(f.store.rows))
 check('an order is counted from Orders and not from the event that noted it: one order was noted, six are counted', EVENTS.filter((event) => event.at >= f.buckets[0].from && event.event === 'order_placed').length === 1 && f.store.all.ordered === 6)
 f = utc.month
-check('30 days: an order that was refunded is not a sale, nor one of a document, nor one of something the store no longer has; a referral kept as an address is one; cents are rounded', f.store.all.ordered === 7 && f.store.all.dollars === 715 && f.store.all.points === 8300 && same(f.promos, { codes: 1, referrals: 2 }), JSON.stringify([f.store.all, f.promos]))
-check('30 days: thirty days, from 22 October; what happened before them is not counted', f.buckets.length === 30 && f.buckets[0].from === Date.UTC(2026, 9, 22) && f.events === 30 && f.visits.total === 9, JSON.stringify({ from: f.buckets[0].long, events: f.events, visits: f.visits.total }))
+check('30 days: an order that was refunded is not a sale, nor one of a document, nor one of something the store no longer has; a referral kept as an address is one; cents are rounded', f.store.all.ordered === 7 && f.store.all.dollars === 715 && f.store.all.points === 0 && same(f.promos, { codes: 1, referrals: 2 }), JSON.stringify([f.store.all, f.promos]))
+check('30 days: thirty days, from 22 October; what happened before them is not counted', f.buckets.length === 30 && f.buckets[0].from === Date.UTC(2026, 9, 22) && f.events === 29 && f.visits.total === 9, JSON.stringify({ from: f.buckets[0].long, events: f.events, visits: f.visits.total }))
 const reads = { month: (await ask('team', '?range=month&zone=UTC')).values, today: (await ask('team', '?range=today&zone=America/Los_Angeles')).values }
 check('Postgres is asked for the events of the range and no others: from the first moment of its first day, to now', same(reads.month.slice(0, 2), [Date.UTC(2026, 9, 22), NOW]) && same(reads.today.slice(0, 2), [Date.UTC(2026, 10, 20, 8), NOW]), JSON.stringify(reads))
 check('the members there are now, by level, whatever the range: three members, two on the list (the team’s own is one), one LP; someone listed who has never come is not an account yet', [utc.today, utc.week, utc.month].every((one) => same(one.accounts.members, MEMBERS)), JSON.stringify(utc.week.accounts.members))
@@ -251,7 +256,7 @@ check('today, for someone in California: their own day, which began at their mid
 f = la.month
 const firstNov = f.buckets.findIndex((b) => b.long === 'Sunday, November 1')
 check('30 days, for someone in California: days begin at their midnight, on either side of the night the clocks went back, and a visit either side of that midnight is on its own day', f.buckets[0].from === Date.UTC(2026, 9, 22, 7) && f.buckets[29].from === Date.UTC(2026, 10, 20, 8) && firstNov === 10 && f.buckets[firstNov].from === Date.UTC(2026, 10, 1, 7) && f.buckets[firstNov + 1].from === Date.UTC(2026, 10, 2, 8) && same(f.visits.by[firstNov - 1], { desktop: 1, phone: 0 }) && same(f.visits.by[firstNov], { desktop: 0, phone: 1 }), JSON.stringify(f.buckets.slice(9, 12).map((b) => [b.long, new Date(b.from).toISOString()])) + JSON.stringify(f.visits.by.slice(9, 12)))
-check('…and their thirty days begin seven hours after the server’s, so what happened in between is not in them', la.month.events === 29 && utc.month.events === 30, `${la.month.events} ${utc.month.events}`)
+check('…and their thirty days begin seven hours after the server’s, so what happened in between is not in them', la.month.events === 28 && utc.month.events === 29, `${la.month.events} ${utc.month.events}`)
 const astray = []
 for (const zone of ['Not/AZone', '', 'America/Los_Angeles; DROP TABLE events', '../../etc/passwd']) {
   got = await ask('team', `?range=month&zone=${encodeURIComponent(zone)}`)
