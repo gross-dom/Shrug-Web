@@ -14,9 +14,12 @@
   box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.14), inset 0 0 0 0.5px rgba(255, 255, 255, 0.08), 0 32px 70px -12px rgba(2, 4, 30, 0.7), 0 10px 24px rgba(2, 4, 30, 0.3);
 }
 
+/* (the bar is the other stores' bar, to the pixel: as tall, the lights as far in, the balance as far from the
+   right. Dom, 1 Dec: 'Left align "Read" and match styling to other apps'. It was 52 high, 20 and 16 in) */
 .ss-window.bkwin > .ss-window__bar {
-  height: 52px;
-  padding-right: 16px;
+  height: 60px;
+  padding-right: 28px;
+  padding-left: 24px;
   border-bottom: 0;
   background: #0c0c0d;
   gap: 0;
