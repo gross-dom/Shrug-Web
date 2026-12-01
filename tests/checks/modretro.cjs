@@ -70,7 +70,7 @@ const check = (name, ok, detail = '') => {
       }
     }, W)
   let b = await bar()
-  check('its name is at the window’s top left with its logo before it, set as Own sets its own, and nothing is said in the bar’s middle', b.name === 'ModRetro*' && b.logo === '/logos/large/modretro.webp' && b.left < 140 && b.says === '', JSON.stringify(b))
+  check('its name is at the window’s top left, set as Own sets its own, with no logo before it (Dom, 2 Dec: “Remove the icon here”), and nothing is said in the bar’s middle', b.name === 'ModRetro*' && b.logo === null && b.left < 140 && b.says === '', JSON.stringify(b))
   check('at the bar’s end is a small button, “Visit in the Hall of Fame”', b.hall === 'Visit in the Hall of Fame' && b.atEnd && /^(2\d|30) high, 1[12]px$/.test(b.small), JSON.stringify({ hall: b.hall, small: b.small, atEnd: b.atEnd }))
   check('a visitor has no balance there', b.wallet === null, String(b.wallet))
 
@@ -167,6 +167,9 @@ const check = (name, ok, detail = '') => {
   page = await words()
   check('it is bought as art is in Own, at the same checkout: its price, less their points in dollars, and the postage; Apple Pay or a card', /^Checkout \| Chromatic \|/.test(page) && /Price \| \$40 \|.*200 points \| of your 200 \| −\$20 \|.*Shipping \| \$5 \| Total \| \$25 \| Code or referral email \| Apply \| Pay with Apple Pay \| Pay with card$/.test(page), page)
   check('checkout fits the window, and is still that book’s in ModRetro’s window', at.over <= 0 && at.wide <= 0 && at.search === BOOK_AT && at.rail === 0, JSON.stringify(at))
+  // (Dom, 2 Dec: “remove this button when I’m inside the checkout page for the Chromatic book”)
+  const overCheckout = await p.evaluate((W) => { const w = document.querySelector(W); return { hall: w.querySelectorAll('.md-hall').length, name: w.querySelector('.md-name')?.textContent.trim() ?? null } }, W)
+  check('over the book’s checkout the bar has no “Visit in the Hall of Fame”: nothing there leads away from paying; the way back to the shelf, ModRetro’s name, is still there', overCheckout.hall === 0 && overCheckout.name === 'ModRetro', JSON.stringify(overCheckout))
   await f.locator('.ui-btn', { hasText: 'Pay with card' }).click()
   await f.locator('textarea.ui-area').waitFor({ timeout: 20000 })
   await f.locator('textarea.ui-area').fill(ADDRESS)

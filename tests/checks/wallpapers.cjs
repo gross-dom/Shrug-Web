@@ -145,14 +145,15 @@ const check = (name, ok, detail = '') => {
   await library()
   const section = await p.evaluate(async (W) => {
     const w = document.querySelector(W)
-    const grid = w.querySelector('.walls__grid--photos')
+    const grid = w.querySelector('.walls__grid--photos[data-section="company-wallpapers"]')
     const tiles = [...grid.querySelectorAll('.walls-photo')]
     // (a tile's picture is asked for as it nears the window's foot: the section is brought into view, and each is waited for)
     grid.scrollIntoView({ block: 'center' })
     await Promise.all(tiles.map((tile) => { const img = tile.querySelector('img'); return img.complete && img.naturalWidth ? null : new Promise((done) => { img.addEventListener('load', done, { once: true }); img.addEventListener('error', done, { once: true }); setTimeout(done, 8000) }) }))
     return {
       heads: [...w.querySelectorAll('.walls__head')].map((h) => h.textContent.replace(/\s+/g, ' ').trim()).join(' | '),
-      first: grid.dataset.section,
+      first: w.querySelector('.walls__grid--photos').dataset.section,
+      last: [...w.querySelectorAll('.walls__grid')].pop().dataset.section,
       under: grid.previousElementSibling?.textContent.replace(/\s+/g, ' ').trim(),
       tiles: tiles.map((tile) => `${tile.dataset.photo}:${tile.querySelector('.vip-tile__cap b').firstChild.textContent.trim()}`).join(' | '),
       pictures: tiles.map((tile) => { const img = tile.querySelector('img'); return `${img.getAttribute('src')}:${img.naturalWidth}` }).join(' | '),
@@ -161,7 +162,7 @@ const check = (name, ok, detail = '') => {
       ways: [...w.querySelectorAll('.walls-tile[data-on] .vip-tile__cap b')].map((b) => b.firstChild.textContent).join(),
     }
   }, W)
-  check('under the colorways the first of the sections is Company Wallpapers (Dom, 1 Dec), ahead of Founders and Quotes, Shrug Vault and Tech History', section.heads === 'Colorways 5 | Company Wallpapers 5 | Founders and Quotes 13 | Shrug Vault 9 | Tech History 17' && section.first === 'company-wallpapers' && section.under === 'Company Wallpapers 5', JSON.stringify({ heads: section.heads, first: section.first }))
+  check('the window is set out in Dom’s order (2 Dec): Founders and Quotes, Tech History, Shrug Vault, the colorways, and Company Wallpapers last of all', section.heads === 'Founders and Quotes 13 | Tech History 17 | Shrug Vault 9 | Colorways 5 | Company Wallpapers 5' && section.first === 'founders-and-quotes' && section.last === 'company-wallpapers' && section.under === 'Company Wallpapers 5', JSON.stringify({ heads: section.heads, first: section.first, last: section.last }))
   check('it has Ramp, OpenAI, Anthropic, Anduril and Founders Fund, in that order, each with its name and its picture; none of them is on the desk, which is on a colorway still', section.tiles === COMPANIES.map(([id, name]) => `company-wallpapers/${id}:${name}`).join(' | ') && section.pictures === COMPANIES.map(([id]) => `/wallpapers/sections/company-wallpapers/${id}-small.webp:640`).join(' | ') && section.says === 'Ramp, from Company Wallpapers. Open it.' && section.marked === 0 && section.ways === 'Indigo', JSON.stringify(section))
   const opened = []
   for (const [id, name] of COMPANIES) {
