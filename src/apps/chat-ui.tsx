@@ -15,6 +15,7 @@ import { firstControl, focusFirst, useReturnFocus } from '../os/focus'
 import { showCompany } from '../os/launch'
 import { atPerson, linkTo } from '../os/place'
 import { useStore } from '../os/store'
+import { wm } from '../os/wm'
 import { attach, attached, attachedTo, chat, detach, finishChat, MOST_FILES, replayChat, resumeChat, sendMessage, setUnsent, toggleChat, TOTAL, unsent, type Chat, type ChatFile, type ChatItem, type Written } from './chat'
 import { folded } from './fold'
 import { clearJump, inbox, openConversation, setInboxQuery, showInGroup, type Conversation } from './state'
@@ -795,6 +796,7 @@ export function Transcript({ conversation, source, active = true, shut = false }
   const direct = useStore(chat, (s) => (room ? (s.direct[room.id] ?? NO_MESSAGES) : NO_MESSAGES))
   const paused = useStore(chat, (s) => !room && s.paused)
   const jump = useStore(inbox, (s) => (room ? null : s.jump))
+  const compact = useStore(wm, (s) => s.compact)
   const nodes = useMemo(() => (room ? roomNodes(room, direct, source) : groupNodes(items, asked, startedAt, source)), [room, items, asked, startedAt, direct, source])
   /** How many of the visitor's own messages are in it. */
   const mine = useMemo(() => (room ? direct.length : items.reduce((n, item) => n + (item.kind === 'me' && item.by === 'visitor' ? 1 : 0), 0)), [room, items, direct])
@@ -824,7 +826,8 @@ export function Transcript({ conversation, source, active = true, shut = false }
       onResume={room ? undefined : resumeChat}
       shut={shut}
       status={status}
-      remember={`${source}:${conversation}`}
+      // (by the conversation and the layout it is drawn in: where a thread is scrolled to on the desk is not where it is on a phone)
+      remember={`${compact ? 'phone' : 'desk'}:${conversation}`}
     />
   )
 }

@@ -203,9 +203,13 @@ function BooksToday() {
           Book Store
         </button>
       ) : (
-        <span className="bkbar__back" aria-hidden />
+        // (on its shelf the bar has the window's name at its left, set as Own, ModRetro and My VIP set theirs.
+        // Dom, 1 Dec: 'Left align "Read" and match styling to other apps'. It was small, in the bar's middle)
+        <b className="bkbar__title" data-name>
+          Read
+        </b>
       )}
-      <b className="bkbar__title">{book ? book.name : 'Read'}</b>
+      {reading ? <b className="bkbar__title">{book ? book.name : 'Read'}</b> : <span aria-hidden />}
       <Balance className="storebar__wallet bkbar__wallet" />
     </div>
   )

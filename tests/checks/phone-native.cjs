@@ -314,7 +314,7 @@ const base = process.argv[2] || 'http://127.0.0.1:5173/'
   await page.locator(`${top('books')} .st-card`, { hasText: 'In Their Words' }).tap(); await sleep(900)
   {
     const short = await ask()
-    say(!!short && short.says === '10 points to unlock. It’s yours to read from then on. You have 0.' && short.buttons[0] === 'Unlock for 10 Points' && short.cannot === true && (await st())?.stacks?.books?.length === 0, 'someone with no points left is told what a book of the Library costs and that they have none: the button that would unlock it cannot be pressed, and nothing opens', JSON.stringify(short))
+    say(!!short && short.head === 'Unlock “In Their Words” for 10 Points.' && short.says === '' && short.buttons[0] === '10 Points' && short.cannot === true && (await st())?.stacks?.books?.length === 0, 'someone with no points left is told what a book of the Library costs, in the sheet’s heading (Dom, 1 Dec: no line under it), and that they have not enough: the button that would unlock it, “10 Points”, cannot be pressed, and nothing opens', JSON.stringify(short))
     say(/enough points/i.test(short?.alert ?? ''), 'and they are told why it cannot: that they do not have enough points for this one yet (a button that cannot be pressed, with nothing said of it, leaves them guessing)', short?.alert ?? 'nothing is said')
   }
   await arrive('vip')
@@ -385,7 +385,7 @@ const base = process.argv[2] || 'http://127.0.0.1:5173/'
     await book('In Their Words').tap(); await sleep(900)
     s = await st()
     const asked = await ask()
-    say(!!asked && asked.dialog && asked.label === 'Unlock In Their Words' && asked.head === 'In Their Words' && asked.says === '10 points to unlock. It’s yours to read from then on.' && asked.alert === null && asked.buttons.join() === 'Log In to Unlock,Cancel' && asked.cannot === false && asked.foot && s?.stacks?.books?.length === 0 && (await reading()) === null, 'a book that costs points does not open when it is pressed: a sheet comes up at the screen’s foot, named for what it asks, with the book’s name, what it costs and, for a visitor, the way to log in (Log In to Unlock) over Cancel', JSON.stringify(asked))
+    say(!!asked && asked.dialog && asked.label === 'Unlock In Their Words' && asked.head === 'Unlock “In Their Words” for 10 Points.' && asked.says === '' && asked.alert === null && asked.buttons.join() === 'Log In to Unlock,Back' && asked.cannot === false && asked.foot && s?.stacks?.books?.length === 0 && (await reading()) === null, 'a book that costs points does not open when it is pressed: a sheet comes up at the screen’s foot, named for what it asks, with the book’s name and what it costs in one heading and, for a visitor, the way to log in (Log In to Unlock) over Back', JSON.stringify(asked))
     // (Cancel is pressed only where a finger on it would land on it: with something of the screen over it, the
     // press would be that thing's, so the sheet is put away from outside it and the check goes on)
     const cancelled = !!asked && asked.over[1] === 'clear' && (await page.locator('.bkp-ask__no').tap().then(() => sleep(600)).then(ask)) === null
@@ -409,13 +409,13 @@ const base = process.argv[2] || 'http://127.0.0.1:5173/'
     // Asked again, it is theirs to unlock
     await book('In Their Words').tap(); await sleep(900)
     const theirs = await ask()
-    say(!!theirs && theirs.says === '10 points to unlock. It’s yours to read from then on. You have 200.' && theirs.alert === null && theirs.buttons.join() === 'Unlock for 10 Points,Cancel' && theirs.cannot === false, 'pressed again, the sheet says what they have beside what it costs, and its button is the one that unlocks it: Unlock for 10 Points', JSON.stringify(theirs))
+    say(!!theirs && theirs.head === 'Unlock “In Their Words” for 10 Points.' && theirs.says === '' && theirs.alert === null && theirs.buttons.join() === '10 Points,Back' && theirs.cannot === false, 'pressed again, the sheet’s button is the one that unlocks it: the points, “10 Points”, by their coin', JSON.stringify(theirs))
     await page.locator('.bkp-ask__go').tap()
     await page.waitForSelector(`${top('books')} .rd`, { timeout: 6000 }).catch(() => {}); await sleep(700)
     s = await st()
     const opened = { stack: s?.stacks?.books?.join(), reading: await reading(), sheet: await ask(), bar: (await bar('books')).filter(Boolean) }
     const unlocked = opened.stack === 'r:in their words' && /^In Their Words: page 1 of \d+$/.test(opened.reading ?? '') && opened.sheet === null
-    say(unlocked && opened.bar[0] === 'Library', 'Unlock for 10 Points unlocks it for anyone with the points, an LP or not (the Library is for everyone): the sheet goes and the book opens in the reader, at its first page, with the way back to the Library in its bar', JSON.stringify(opened))
+    say(unlocked && opened.bar[0] === 'Library', '“10 Points” unlocks it for anyone with the points, an LP or not (the Library is for everyone): the sheet goes and the book opens in the reader, at its first page, with the way back to the Library in its bar', JSON.stringify(opened))
     if (unlocked) {
       await page.goBack(); await sleep(900)
       say((await inLibrary()).join(' | ') === LIBRARY.replace('In Their Words: 10 points, Unlock', 'In Their Words: Unlocked, Read') && (await bar('books')).join() === 'Home Screen,Your balance: 190 points. My VIP', 'back in the Library its tile says Unlocked, with Read for its button, and the ten points are gone from their balance: 190 in the bar', JSON.stringify({ shelf: await inLibrary(), bar: await bar('books') }))
@@ -426,7 +426,7 @@ const base = process.argv[2] || 'http://127.0.0.1:5173/'
       await book('The Portfolio').tap(); await sleep(900)
       const other = await ask()
       await outside()
-      say(!!other && other.label === 'Unlock The Portfolio' && other.says === '20 points to unlock. It’s yours to read from then on. You have 190.' && other.buttons[0] === 'Unlock for 20 Points' && other.cannot === false && (await ask()) === null && (await bar('books')).join() === 'Home Screen,Your balance: 190 points. My VIP', 'The Portfolio asks for its 20 against the 190 they have left; put away, nothing is taken for having asked', JSON.stringify(other))
+      say(!!other && other.label === 'Unlock The Portfolio' && other.head === 'Unlock “The Portfolio” for 20 Points.' && other.says === '' && other.buttons[0] === '20 Points' && other.cannot === false && (await ask()) === null && (await bar('books')).join() === 'Home Screen,Your balance: 190 points. My VIP', 'The Portfolio asks for its 20 against the 190 they have left; put away, nothing is taken for having asked', JSON.stringify(other))
       // (the store keeps what is unlocked and what it cost: both are there on another visit)
       await arrive('read')
       await page.locator(`${top('books')} .bkp-tabs [role=tab]`, { hasText: 'Library' }).tap(); await sleep(600)

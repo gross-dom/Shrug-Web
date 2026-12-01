@@ -61,7 +61,9 @@ export function MailIcon() {
 }
 
 /** QuickTime Player: the Mac's old one, and Dom's own picture of it (public/icons/quicktime.webp, with the white
- * it stood on cut away): the blue Q, with no tile under it, as it was. */
+ * it stood on cut away): the blue Q, with no tile under it, as it was. The white that was left in its edge,
+ * which was a pale line round it on a dark window (Dom, 1 Dec: "Fix this outline on dark mode"), is taken out
+ * by `python3 tools/icon-defringe.py public/icons/quicktime.webp`. */
 export function QuickTimeIcon() {
   return (
     <svg viewBox="0 0 100 100" className="app-icon" aria-hidden>

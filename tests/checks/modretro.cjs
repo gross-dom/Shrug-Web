@@ -45,7 +45,7 @@ const check = (name, ok, detail = '') => {
   check('opened from its icon, its window is ModRetro; like the desk’s other apps it stays out of the Dock; and it is a shop now, with no post in it', !opened.dock && opened.name === 'ModRetro' && opened.feed === 0, JSON.stringify(opened))
 
   // ---- its bar
-  /** What its bar says: its name (starred when the shelf is showing), the button to Hall of Fame, and the balance if there is one. */
+  /** What its bar says: its name (starred when the shelf is showing), the button to Hall of Fame, and the balance if it is there (it is over the book's checkout only). */
   const bar = () =>
     p.evaluate((W) => {
       const w = document.querySelector(W)
@@ -141,7 +141,7 @@ const check = (name, ok, detail = '') => {
   at = await inFrame()
   check('and the book, opened again, is its page again', at.search === BOOK_AT && !(await bar()).shelf && /^Chromatic \|/.test(await words()), JSON.stringify(at))
 
-  // ---- a member: their balance in the bar, and the book bought here through to its receipt, as art is in Own
+  // ---- a member: the book bought here through to its receipt, as art is in Own, with their balance in the bar over its checkout
   // (Log In, from the desk's menu bar, as someone new: an email, a number, six digits, a name. store-window.cjs)
   await p.locator('.menubar__login').click()
   await p.locator('.account input[type=email]').fill('riley@example.test')
@@ -158,7 +158,8 @@ const check = (name, ok, detail = '') => {
   b = await bar()
   at = await inFrame()
   page = await words()
-  check('logged in, their balance is in the bar, after the button, and says what it is and where it leads', b.wallet === '200' && /^Your balance: 200 points\. My VIP$/.test(b.label ?? '') && b.after === true && b.hall === 'Visit in the Hall of Fame', JSON.stringify(b))
+  // (Dom, 1 Dec, his second list: “Remove the points button from this screen. Keep it on the Chromatic checkout screen only.”)
+  check('logged in, the bar still has no balance, on the book’s page as on the shelf: it is over the book’s checkout and nowhere else in this window', b.wallet === null && b.hall === 'Visit in the Hall of Fame', JSON.stringify(b))
   check('…and they are still on the book, which now has their points off its price', at.search === BOOK_AT && /\| Price \| \$40 \|.*200 points \| of your 200 \| −\$20 \|.*Shipping \| \$5 \| Total \| \$25 \| Buy for \$25$/.test(page), page)
   await f.locator('.ui-col .ui-btn').first().click()
   await f.locator('.ui-btn', { hasText: 'Pay with card' }).waitFor({ timeout: 20000 })
@@ -168,8 +169,9 @@ const check = (name, ok, detail = '') => {
   check('it is bought as art is in Own, at the same checkout: its price, less their points in dollars, and the postage; Apple Pay or a card', /^Checkout \| Chromatic \|/.test(page) && /Price \| \$40 \|.*200 points \| of your 200 \| −\$20 \|.*Shipping \| \$5 \| Total \| \$25 \| Code or referral email \| Apply \| Pay with Apple Pay \| Pay with card$/.test(page), page)
   check('checkout fits the window, and is still that book’s in ModRetro’s window', at.over <= 0 && at.wide <= 0 && at.search === BOOK_AT && at.rail === 0, JSON.stringify(at))
   // (Dom, 2 Dec: “remove this button when I’m inside the checkout page for the Chromatic book”)
-  const overCheckout = await p.evaluate((W) => { const w = document.querySelector(W); return { hall: w.querySelectorAll('.md-hall').length, name: w.querySelector('.md-name')?.textContent.trim() ?? null } }, W)
+  const overCheckout = await p.evaluate((W) => { const w = document.querySelector(W); const wallet = w.querySelector('.storebar__wallet'); return { hall: w.querySelectorAll('.md-hall').length, name: w.querySelector('.md-name')?.textContent.trim() ?? null, wallet: wallet?.textContent.trim() ?? null, label: wallet?.getAttribute('aria-label') ?? null } }, W)
   check('over the book’s checkout the bar has no “Visit in the Hall of Fame”: nothing there leads away from paying; the way back to the shelf, ModRetro’s name, is still there', overCheckout.hall === 0 && overCheckout.name === 'ModRetro', JSON.stringify(overCheckout))
+  check('over the book’s checkout, where points are spent, their balance is in the bar, and says what it is and where it leads', overCheckout.wallet === '200' && /^Your balance: 200 points\. My VIP$/.test(overCheckout.label ?? ''), JSON.stringify(overCheckout))
   await f.locator('.ui-btn', { hasText: 'Pay with card' }).click()
   await f.locator('textarea.ui-area').waitFor({ timeout: 20000 })
   await f.locator('textarea.ui-area').fill(ADDRESS)
@@ -181,12 +183,12 @@ const check = (name, ok, detail = '') => {
   const receipt = await words()
   b = await bar()
   check('with nowhere on file to send it, the address is asked for, and the button says what will be paid', pay === 'Pay $25', pay)
-  check('bought: the receipt says it is theirs, what it is and what was paid; and the balance in the bar has come down', /It’s yours\./.test(receipt) && /\| Item \| Chromatic \|/.test(receipt) && /\| Paid \| \$25 \|.*200 points \|/.test(receipt) && /Ship to \| Riley Chen/.test(receipt) && b.wallet === '0', JSON.stringify({ receipt: receipt.slice(0, 300), wallet: b.wallet }))
+  check('bought: the receipt says it is theirs, what it is and what was paid, points and all; the checkout is done with, and the balance has gone from the bar with it', /It’s yours\./.test(receipt) && /\| Item \| Chromatic \|/.test(receipt) && /\| Paid \| \$25 \|.*200 points \|/.test(receipt) && /Ship to \| Riley Chen/.test(receipt) && b.wallet === null, JSON.stringify({ receipt: receipt.slice(0, 300), wallet: b.wallet }))
   check('the way back from the receipt is to ModRetro, by name (and not to Read, whose book it is), with My VIP beside it', /\| Back to ModRetro \| View in My VIP$/.test(receipt) && !/Back to (Read|Books|the store)/.test(receipt), receipt.slice(-80))
   await f.locator('a.ui-btn', { hasText: 'Back to ModRetro' }).click()
   await p.waitForTimeout(800)
   b = await bar()
-  check('…and it is the shelf again', b.shelf && !b.page && b.name === 'ModRetro*', JSON.stringify({ name: b.name, shelf: b.shelf, page: b.page }))
+  check('…and it is the shelf again, with no balance in its bar', b.shelf && !b.page && b.name === 'ModRetro*' && b.wallet === null, JSON.stringify({ name: b.name, shelf: b.shelf, page: b.page }))
   // (it is the one store's book, sold from two windows: Read, which has it too, was told)
   await p.locator('.dock [data-dock-app="books"]').click()
   await p.waitForSelector(`${R}[data-open] .bk-open`, { timeout: 20000 })

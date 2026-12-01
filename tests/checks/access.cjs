@@ -83,7 +83,7 @@ const TABLE = {
     referredPoints: '200 points | of your 200 | −$20',
     referredComes: '$1,040',
     zoom: 'open',
-    library: 'Unlock for 10 Points',
+    library: '10 Points',
     card: 'standard',
   },
   listed: {
@@ -107,7 +107,7 @@ const TABLE = {
     referredPoints: '200 points | of your 200 | −$20',
     referredComes: '$1,040',
     zoom: 'open',
-    library: 'Unlock for 10 Points',
+    library: '10 Points',
     card: 'silver',
   },
   lp: {
@@ -133,7 +133,7 @@ const TABLE = {
     referredPoints: '4,900 points | of your 8,400 | −$490',
     referredComes: '$570',
     zoom: 'open',
-    library: 'Unlock for 10 Points',
+    library: '10 Points',
     card: 'gold',
   },
 }
@@ -350,8 +350,9 @@ const TABLE = {
     const shelf = await p.evaluate((W) => [...document.querySelectorAll(`${W} .bk-shelf .bk-open`)].map((b) => `${b.querySelector('b').textContent}:${b.querySelector('.bk-tab')?.textContent.trim()}`).join(' | '), WIN('books'))
     await p.locator(`${WIN('books')} .bk-open[data-reading="locked"]`).first().click()
     await p.waitForTimeout(500)
-    const ask = await p.evaluate((W) => ({ says: document.querySelector(`${W} .bk-ask__box p`)?.textContent ?? null, go: document.querySelector(`${W} .bk-ask__go`)?.textContent.trim() ?? null }), WIN('books'))
-    check(`${T.says}: the Library says what each book costs to anyone; one that costs points ${who ? 'is unlocked with theirs, and says how many they have' : 'asks them to log in to unlock it'}`, /:\d+ points/.test(shelf) && ask.go === T.library && (who ? new RegExp(`You have ${T.points.toLocaleString('en-US')}\\.`).test(ask.says ?? '') : !/You have/.test(ask.says ?? '')), JSON.stringify({ shelf, ask }))
+    // (its heading says what it is and what it costs, and its button is those points, or the way to log in: Dom, 1 Dec)
+    const ask = await p.evaluate((W) => ({ says: document.querySelector(`${W} .bk-ask__box h2`)?.textContent.trim() ?? null, go: document.querySelector(`${W} .bk-ask__go`)?.textContent.trim() ?? null }), WIN('books'))
+    check(`${T.says}: the Library says what each book costs to anyone; one that costs points ${who ? 'is unlocked with theirs' : 'asks them to log in to unlock it'}`, /:\d+ points/.test(shelf) && ask.go === T.library && /^Unlock “.+” for \d+ Points\.$/.test(ask.says ?? ''), JSON.stringify({ shelf, ask }))
     await p.locator(`${WIN('books')} .bk-ask__no`).click(); await p.waitForTimeout(300)
     await close(p, 'books')
 

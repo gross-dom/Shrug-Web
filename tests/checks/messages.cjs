@@ -228,6 +228,26 @@ async function desk(browser) {
   const folio = await room('portfolio')
   const runsOf = (list) => list.reduce((most, w, i) => { const co = (w.match(/ · About (.+)$/) ?? [])[1]; let n = 1; while ((list[i + n]?.match(/ · About (.+)$/) ?? [])[1] === co) n++; return Math.max(most, n) }, 0)
   say(folio.top === 0 && folio.still && folio.lines >= 60 && folio.who.every((w) => / · About \S/.test(w)) && about(folio).length >= 14 && about(folio).includes('Varda') && runsOf(folio.who) <= 3 && folio.answers >= 25, 'Portfolio is the same, every sender’s name saying which company they are speaking about ("About Varda"), the companies mixed through it and never more than three messages running about one', JSON.stringify({ lines: folio.lines, about: about(folio), longest: runsOf(folio.who), answers: folio.answers }))
+  // A conversation left for another is where it was left when it is come back to (Dom, 1 Dec: "If I scroll to the
+  // bottom of this and then click on another message chat and return - we should still be on the bottom —
+  // rather than scrolled back to the top"). By the wheel, as a hand does it
+  const placeOf = () => p.evaluate((W) => { const s = document.querySelector(`${W} .chat__scroll`); return { top: Math.round(s.scrollTop), toEnd: Math.round(s.scrollHeight - s.scrollTop - s.clientHeight) } }, W)
+  const overThread = async () => { const box = await p.locator(`${W} .chat__scroll`).boundingBox(); await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2) }
+  await overThread()
+  for (let i = 0; i < 60; i++) { await p.mouse.wheel(0, 2400); await p.waitForTimeout(25) }
+  await p.waitForTimeout(700)
+  const atEnd = await placeOf()
+  await p.click(`${W} [data-conversation="drops"]`); await p.waitForTimeout(900)
+  await p.click(`${W} [data-conversation="portfolio"]`); await p.waitForTimeout(900)
+  const backAtEnd = await placeOf()
+  await overThread()
+  for (let i = 0; i < 5; i++) { await p.mouse.wheel(0, -600); await p.waitForTimeout(40) }
+  await p.waitForTimeout(700)
+  const partWay = await placeOf()
+  await p.click(`${W} [data-conversation="drops"]`); await p.waitForTimeout(900)
+  await p.click(`${W} [data-conversation="portfolio"]`); await p.waitForTimeout(900)
+  const backPartWay = await placeOf()
+  say(atEnd.top > 3000 && atEnd.toEnd < 4 && backAtEnd.toEnd < 4 && partWay.toEnd > 1500 && Math.abs(backPartWay.top - partWay.top) < 8, 'a conversation left for another is where it was left when it is come back to: left at its end, it is at its end again, and not back at its top; left part-way up, it is there again', JSON.stringify({ atEnd, backAtEnd, partWay, backPartWay }))
   // One of them written in is the one last used: its row says what the visitor wrote, and when, at the head of the others
   await p.fill(`${W} .composer__input`, 'thank you!')
   await p.keyboard.press('Enter')
