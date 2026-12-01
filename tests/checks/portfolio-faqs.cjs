@@ -695,7 +695,9 @@ const BRACKET = '[Shrug’s answer goes here'
     // An answer longer than its page can be read to its end from the keyboard: the page of a note takes the keyboard
     // itself, and is named by its question (an answer may have nothing in it to press, so nothing else in it could).
     // Dom's of 2 Dec are short, and none runs past the page on a laptop: this is looked at where the longest of
-    // them does, on a screen short enough that its window is too (900 by 500), and on a small phone (320 by 480)
+    // them does, on a screen short enough that its window is too (900 by 500), and on a small phone (320 by 480).
+    // (That answer lost its words about points on 1 Dec and is a line shorter for it: it runs 34 past its page
+    // there, where it ran more, so what is asked is that it runs past by more than a line, 20)
     {
       const w = await A.open(browser, { device: { w: 900, h: 500, dpr: 1 }, base: BASE, query: 'still&open=faqs' })
       await up(w.page)
@@ -703,12 +705,12 @@ const BRACKET = '[Shrug’s answer goes here'
       await w.page.locator('.wf[data-app="notes"] .faq-row').nth(1).click()
       await w.sleep(300)
       const pane = w.page.locator('.wf[data-app="notes"] .faq__body')
-      const said = await pane.evaluate((el) => ({ tab: el.tabIndex, role: el.getAttribute('role'), name: document.getElementById(el.getAttribute('aria-labelledby') || '')?.textContent?.trim() ?? null, scrolls: el.scrollHeight > el.clientHeight + 40 }))
+      const said = await pane.evaluate((el) => ({ tab: el.tabIndex, role: el.getAttribute('role'), name: document.getElementById(el.getAttribute('aria-labelledby') || '')?.textContent?.trim() ?? null, scrolls: el.scrollHeight > el.clientHeight + 20 }))
       await pane.focus()
       await w.page.keyboard.press('End')
       await w.sleep(500)
       const read = await pane.evaluate((el) => ({ top: Math.round(el.scrollTop), end: el.scrollHeight - el.clientHeight, ring: el.matches(':focus-visible') ? getComputedStyle(el).outlineStyle : 'none' }))
-      check('the desktop: the page of an answer longer than it takes the keyboard, is named by its question, and End reads it to its foot', said.tab === 0 && said.role === 'group' && said.name === 'Who is it for, and do I need an invite?' && said.scrolls && read.top > 40 && Math.abs(read.top - read.end) <= 2 && read.ring === 'solid', JSON.stringify({ said, read }))
+      check('the desktop: the page of an answer longer than it takes the keyboard, is named by its question, and End reads it to its foot', said.tab === 0 && said.role === 'group' && said.name === 'Who is it for, and do I need an invite?' && said.scrolls && read.top > 20 && Math.abs(read.top - read.end) <= 2 && read.ring === 'solid', JSON.stringify({ said, read }))
       await w.ctx.close()
 
       const ph = await A.open(browser, { device: { w: 320, h: 480, dpr: 1 }, base: BASE, query: 'still' })
