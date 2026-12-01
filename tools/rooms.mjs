@@ -1,7 +1,13 @@
-// The group chats in Messages beside Testimonials (src/data/rooms.ts): Drops, Creator Brands and Portfolio.
-// Each is written as a script, tools/rooms/<id>.json: its lines in the order they are read.
+// The group chat in Messages beside Testimonials (src/data/rooms.ts): Drops.
+// It is written as a script, tools/rooms/drops.json: its lines in the order they are read.
 //
 //   node tools/rooms.mjs [cache-dir]
+//
+// (There were two more, Creator Brands and Portfolio, until Dom's note of 1 Dec: what they held were posts and
+// not texts, and it is in the Hall of Fame now. Their scripts are still beside this one, tools/rooms/creators.json
+// and tools/rooms/portfolio.json, written as below, and are read by tools/modretro-tweets.mjs, which makes the
+// Hall of Fame's posts of them. This tool passes them by: CHATS, below, is the conversations it makes. To make
+// another conversation of a script, name it there and in src/data/rooms.ts.)
 //
 // A line of a script is one of
 //   { "post": "<a post's address or number on X>", "about": "Varda" }
@@ -167,8 +173,11 @@ function shots(post) {
   })
 }
 
+/** The scripts that are conversations in Messages. (The others in the folder are the Hall of Fame's: see above.) */
+const CHATS = ['drops']
+
 for (const file of readdirSync(scripts)
-  .filter((name) => name.endsWith('.json'))
+  .filter((name) => name.endsWith('.json') && CHATS.includes(name.replace(/\.json$/, '')))
   .sort()) {
   const id = file.replace(/\.json$/, '')
   const script = JSON.parse(readFileSync(join(scripts, file), 'utf8'))

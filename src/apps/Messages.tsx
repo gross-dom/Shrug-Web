@@ -16,10 +16,11 @@ import { Tool } from './ui'
 import { Write, WriteTo } from './Write'
 
 // The group chat, as Messages on a Mac: two panes side by side. The conversations down the sidebar
-// (Testimonials, where every reply is, and then the group chats beside it: Drops, Creator Brands and
-// Portfolio, from src/data/rooms.ts), the conversation that's open beside it, and the
-// group's details behind its name. This is Shrug's own Messages: Shrug's
-// bubbles are the blue ones on the right.
+// (Testimonials, where every reply is, and then the group chat beside it, Drops, from src/data/rooms.ts),
+// the conversation that's open beside it, and the group's details behind its name. This is Shrug's own
+// Messages: Shrug's bubbles are the blue ones on the right.
+// (Creator Brands and Portfolio were conversations here until Dom's note of 1 Dec. They were posts, not
+// texts, and are in the Hall of Fame now: src/data/rooms.ts says where a link to either leads.)
 
 /** `onPick` is told when a conversation is chosen: a window folded down to one pane goes back to the conversation. */
 function Sidebar({ onPick }: { onPick: () => void }) {

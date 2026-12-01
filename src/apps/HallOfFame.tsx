@@ -1,17 +1,21 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react'
-import { Check, Heart, MessageCircle, Play, Repeat2, Search, Share, X } from 'lucide-react'
-import { CALENDAR, COMPANIES, FAMED, VOICES, type Leaf } from '../data/halloffame'
-import type { Media, Post, Poster, Quoted, Run } from '../data/modretro'
-import { COMPANIES as PORTFOLIO } from '../data/portfolio'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
+import { ArrowLeft, Check, Heart, MessageCircle, Play, Repeat2, Search, Share, X } from 'lucide-react'
+import { COMPANIES, FAMED, isPost, keyOf, PARTS, VOICES, type Famed, type Said, type Thing } from '../data/halloffame'
+import type { Media, Poster, Quoted, Run } from '../data/modretro'
+import { COMPANIES as PORTFOLIO, type Company } from '../data/portfolio'
+import type { Member } from '../data/rooms'
 import { Window } from '../kit/window'
 import { isOn } from '../os/address'
 import { LogoDisc } from '../os/icons'
 import { useThen } from '../os/era'
-import { createStore, useStore } from '../os/store'
+import { useStore } from '../os/store'
 import { wm } from '../os/wm'
 import { EraNotYet } from './EraNotYet'
+import { hallDoor, type HallTab } from './hall-door'
 import { CompanyLogo } from './portfolio-ui'
 import '../styles/desk/hall.css'
+
+export { hallDoor, openHall } from './hall-door'
 
 // Hall of Fame (Dom, 30 Nov: "Create a new app called 'Hall of Fame', with the Twitter (X) logo. This is an
 // experience very similar to what we currently have for the ModRetro app. We have lists of tweets already
@@ -32,16 +36,25 @@ import '../styles/desk/hall.css'
 // there, a link to its page, and the row under a post to X's own ways to answer, repost and like it. A video
 // is the one thing that stays here: it plays where it is, from X's own address.
 //
-// For You is every post, in an order of its own each visit; the pills under the tabs are the companies, and
-// one of them is the posts about that company. Calendar is what people posted when a Shrug calendar arrived:
-// those are read from pictures of the posts (data/halloffame.ts), so they have no address on X and lead
-// nowhere. The field searches whichever is showing. It is on today's desk only: in 2002 (Change Era) there is
-// no such window, and one asked for by an address says so.
+// Its two tabs hold the same things (Dom, 1 Dec: "Remove Calendar from Hall of Fame, Portfolio (in messages)
+// should replace it, using actual tweets and content from the 'Creator Products' group chat to fill"). For You
+// is all of them, in an order of its own each visit. Portfolio is all of them in a kept order: the posts that
+// were the Portfolio conversation in Messages, as they stood there, and then what was the Creator Brands
+// conversation, each thing under its brand's name (data/halloffame.ts, PARTS). Some of the brands' are not
+// posts on X: words Shrug kept as a screenshot, or from a wall of their own. Those are set out as a post is
+// with what is known of them, say which page they are from, and have nothing under them.
+//
+// The companies are the list in the column beside, and that list is the one way to narrow the posts to a
+// company (Dom, 1 Dec: "Remove top horizontal scroll and keep the right sided Companies list inside Hall of
+// Fame — make it clear which one I'm clicked on"): the one chosen is the lit row, with a tick at its end, and
+// the posts' own head says whose they are, with the way back to everyone's. A window too narrow for the
+// column has the list behind a button in that head. The field searches whichever tab is showing. It is on
+// today's desk only: in 2002 (Change Era) there is no such window, and one asked for by an address says so.
 
-type Tab = 'foryou' | 'calendar'
+type Tab = HallTab
 const TABS: { id: Tab; label: string }[] = [
   { id: 'foryou', label: 'For You' },
-  { id: 'calendar', label: 'Calendar' },
+  { id: 'portfolio', label: 'Portfolio' },
 ]
 
 /** Shrug's own page on X: where the window's mark leads. */
@@ -69,7 +82,7 @@ const lengthOf = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seco
 
 /** Everything a post says, in plain words: what the field searches. */
 const said = (post: Quoted) => [post.by.name, post.by.handle, ...post.text.map((run) => run.t), post.article?.title ?? ''].join(' ').toLowerCase()
-const SAID = new Map(FAMED.map((post) => [post.id, [said(post), post.about, post.quoted ? said(post.quoted) : ''].join(' ').toLowerCase()]))
+const SAID = new Map(FAMED.map((thing) => [keyOf(thing), (isPost(thing) ? [said(thing), thing.about, thing.quoted ? said(thing.quoted) : ''] : [thing.by.name, ...thing.text.map((run) => run.t), thing.about, thing.re?.by.name ?? '', thing.re?.text ?? '']).join(' ').toLowerCase()]))
 
 const out = { target: '_blank', rel: 'noopener noreferrer' } as const
 
@@ -94,11 +107,17 @@ const ROSETTE = (() => {
   return `M${points.join('L')}Z`
 })()
 
-/** X's own mark, on the way to a post there. */
 /** A company of the portfolio, by the name a post is filed under: for its logo beside its name (Dom, 2 Dec:
- * "Add logos here to match with 'who's talking'"). */
-const BACKED = new Map(PORTFOLIO.map((company) => [company.name.toLowerCase(), company]))
+ * "Add logos here to match with 'who's talking'"). The portfolio is asked by a company's key, which tells two
+ * of one name apart (the Atoms that makes shoes is the one keyed by its name). */
+const BACKED = new Map(PORTFOLIO.map((company) => [company.key.toLowerCase(), company]))
+/** A brand that the portfolio lists under its company's name. */
+const LISTED_AS: Record<string, string> = { W: 'W Labs' }
+/** The company a name here is, as the portfolio has it. One the portfolio does not list (Feastables) is drawn
+ * as the portfolio draws a company with no logo: its first letter on a disc. */
+const companyOf = (name: string): Company => BACKED.get((LISTED_AS[name] ?? name).toLowerCase()) ?? { key: name, name, vertical: '', url: null, blurb: null, logo: null, logoLarge: null, poster: null, note: null }
 
+/** X's own mark, on the way to a post there. */
 function Mark() {
   return (
     <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden>
@@ -260,7 +279,7 @@ function toPost(e: MouseEvent<HTMLElement>, url: string) {
   window.open(url, '_blank', 'noopener,noreferrer')
 }
 
-function Card({ post, playing, onPlay }: { post: Post; playing: string | null; onPlay: (key: string | null) => void }) {
+function Card({ post, playing, onPlay }: { post: Famed; playing: string | null; onPlay: (key: string | null) => void }) {
   const [copied, setCopied] = useState(false)
   const share = async () => {
     try {
@@ -352,10 +371,13 @@ function Card({ post, playing, onPlay }: { post: Post; playing: string | null; o
   )
 }
 
-/** A post about one of the Shrug calendars, read from a picture of it: who, what they said and what they
- * showed. It has no address on X, so nothing of it is pressed but its photographs' own size. */
-function LeafCard({ leaf }: { leaf: Leaf }) {
-  const face = (by: Leaf['by'], size: number) =>
+/** Words that have no post behind them (data/halloffame.ts, Said): set out as a post is with what is known,
+ * and nothing made up for what is not. Who said it and their picture (their first letter, where none was
+ * given), the page it is from where a post has its day, which leads to that page; what they said, a name
+ * called out in blue; what they showed; and over it what it answers, where it is an answer. There is no
+ * handle, no day and no row under it, and a press on it opens nothing: it is not on X to be opened. */
+function SaidCard({ said }: { said: Said }) {
+  const face = (by: Member, size: number) =>
     by.picture ? (
       <img className="mr-face" src={by.picture} alt="" width={size} height={size} loading="lazy" draggable={false} />
     ) : (
@@ -363,56 +385,64 @@ function LeafCard({ leaf }: { leaf: Leaf }) {
         {by.name.slice(0, 1)}
       </span>
     )
-  const words = (runs: Leaf['text']) =>
-    runs.length > 0 && (
-      <p className="mr-words">
-        {runs.map((run, i) =>
-          run.m ? (
-            <span key={i} className="mr-at">
-              {run.t}
-            </span>
-          ) : (
-            run.t
-          ),
-        )}
-      </p>
-    )
-  const shots = (all: Leaf['shots'], by: string) =>
-    all.length > 0 && (
-      <div className="mr-media" data-count={Math.min(4, all.length)} style={{ '--ratio': all.length === 1 ? Math.min(Math.max(all[0]!.w / all[0]!.h, 0.75), 3) : 16 / 9 } as CSSProperties}>
-        {all.slice(0, 4).map((shot, i) => (
-          <span key={i} className="mr-photo">
-            <img src={shot.src} alt={shot.alt ?? `Photograph from ${by}’s post`} loading="lazy" draggable={false} />
-          </span>
-        ))}
-      </div>
-    )
+  const shown = said.shots.slice(0, 4)
+  const one = shown.length === 1 ? shown[0]! : null
   return (
-    <article className="mr-post mr-post--leaf" data-leaf={leaf.key}>
+    <article
+      className="mr-post mr-post--said"
+      data-said={said.said}
+      aria-label={`${said.by.name}: ${said.text
+        .map((run) => run.t)
+        .join('')
+        .slice(0, 120)}`}
+    >
+      {said.re && (
+        <div className="mr-row mr-row--above">
+          <span className="mr-who">{face(said.re.by, 40)}</span>
+          <div className="mr-said">
+            <div className="mr-by">
+              <span className="mr-name">
+                <b>{said.re.by.name}</b>
+              </span>
+            </div>
+            <p className="mr-words">{said.re.text}</p>
+          </div>
+        </div>
+      )}
       <div className="mr-row">
-        <span className="mr-who">{face(leaf.by, 40)}</span>
+        <span className="mr-who">{face(said.by, 40)}</span>
         <div className="mr-said">
           <div className="mr-by">
             <span className="mr-name">
-              <b>{leaf.by.name}</b>
+              <b>{said.by.name}</b>
             </span>
             <span className="mr-dot" aria-hidden>
               ·
             </span>
-            <span className="mr-day">{leaf.of}</span>
+            <a className="mr-day mr-from" href={said.from.url} {...out} aria-label={`From ${said.from.name}`}>
+              {said.from.name}
+            </a>
           </div>
-          {words(leaf.text)}
-          {shots(leaf.shots, leaf.by.name)}
-          {leaf.re && (
-            <div className="mr-inside">
-              <div className="mr-by">
-                {face(leaf.re.by, 20)}
-                <span className="mr-name">
-                  <b>{leaf.re.by.name}</b>
+          {said.text.length > 0 && (
+            <p className="mr-words">
+              {said.text.map((run, i) =>
+                run.m ? (
+                  <span key={i} className="mr-at">
+                    {run.t}
+                  </span>
+                ) : (
+                  run.t
+                ),
+              )}
+            </p>
+          )}
+          {shown.length > 0 && (
+            <div className="mr-media" data-count={shown.length} style={{ '--ratio': one ? Math.min(Math.max(one.w / one.h, 0.75), 3) : 16 / 9 } as CSSProperties}>
+              {shown.map((shot, i) => (
+                <span key={i} className="mr-photo">
+                  <img src={shot.src} alt={shot.alt ?? `Photograph from ${said.by.name}’s post`} loading="lazy" draggable={false} />
                 </span>
-              </div>
-              {words(leaf.re.text)}
-              {shots(leaf.re.shots, leaf.re.by.name)}
+              ))}
             </div>
           )}
         </div>
@@ -420,10 +450,6 @@ function LeafCard({ leaf }: { leaf: Leaf }) {
     </article>
   )
 }
-
-/** Which company the window is asked to open on, by another app (ModRetro's "Visit in the Hall of Fame"). */
-export const hallDoor = createStore<{ about: string | null; n: number }>({ about: null, n: 0 })
-export const openHall = (about: string | null) => hallDoor.set((s) => ({ about, n: s.n + 1 }))
 
 /** The posts, put in an order of their own for this visit: "For You" is all of them, shuffled (Dom, 30 Nov:
  * "Keep For You as a randomised view of all of them"). A desk asked to keep still (?still) has them as saved. */
@@ -437,6 +463,64 @@ function shuffled<T>(all: T[]): T[] {
   return out
 }
 
+const postsOf = (n: number) => `${n} ${n === 1 ? 'post' : 'posts'}`
+
+/** The companies, as a list to choose from: All at its head, then each company that has a post, the most
+ * spoken of first, with its logo and how many posts it has. It is the one way to narrow the posts to a
+ * company (Dom, 1 Dec), so every company is in it, and the one chosen cannot be missed: its row is the lit
+ * one, its name heavier, a tick at its end, and it is the row the list says is current. Pressed again, the
+ * chosen row gives way to All. From the keyboard the list is one stop, on the chosen row; the arrows go along
+ * it, Home and End to its ends, and Return or the space bar chooses. */
+function Companies({ about, onPick }: { about: string | null; onPick: (name: string | null) => void }) {
+  const list = useRef<HTMLUListElement>(null)
+  // The row chosen is where the list can be seen, however it came to be chosen (another app, the way back)
+  useEffect(() => {
+    const box = list.current
+    const row = box?.querySelector<HTMLElement>('[aria-current="true"]')
+    if (!box || !row) return
+    const r = row.getBoundingClientRect()
+    const b = box.getBoundingClientRect()
+    if (r.top < b.top) box.scrollTop -= b.top - r.top
+    else if (r.bottom > b.bottom) box.scrollTop += r.bottom - b.bottom
+  }, [about])
+  const onKey = (e: KeyboardEvent<HTMLUListElement>) => {
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return
+    const rows = [...e.currentTarget.querySelectorAll<HTMLElement>('button')]
+    const at = rows.indexOf(document.activeElement as HTMLElement)
+    if (at < 0) return
+    e.preventDefault()
+    rows[e.key === 'Home' ? 0 : e.key === 'End' ? rows.length - 1 : Math.max(0, Math.min(rows.length - 1, at + (e.key === 'ArrowDown' ? 1 : -1)))]?.focus()
+  }
+  const row = (name: string | null, posts: number, logo: ReactNode) => {
+    const on = about === name
+    return (
+      <li key={name ?? ''}>
+        <button type="button" aria-current={on ? 'true' : undefined} tabIndex={on ? 0 : -1} data-company={name ?? ''} onClick={() => onPick(on ? null : name)}>
+          {logo}
+          <span className="mr-trends__name">
+            <b>{name ?? 'All'}</b>
+            <span>{postsOf(posts)}</span>
+          </span>
+          {on && <Check className="mr-trends__on" size={18} strokeWidth={2.6} aria-hidden />}
+        </button>
+      </li>
+    )
+  }
+  return (
+    <ul className="mr-trends" ref={list} onKeyDown={onKey}>
+      {/* (All is under Shrug's own mark, as the box over this one is) */}
+      {row(
+        null,
+        FAMED.length,
+        <span className="mr-trends__all" aria-hidden>
+          <LogoDisc size={40} />
+        </span>,
+      )}
+      {COMPANIES.map((company) => row(company.name, company.posts, <CompanyLogo company={companyOf(company.name)} size={40} />))}
+    </ul>
+  )
+}
+
 export function HallOfFameApp() {
   // (in 2002, Change Era, there is no such thing: it is today's alone)
   return useThen() ? <EraNotYet name="Hall of Fame" /> : <HallToday />
@@ -444,34 +528,46 @@ export function HallOfFameApp() {
 
 function HallToday() {
   const shown = useStore(wm, (s) => s.wins.halloffame.open && !s.wins.halloffame.minimized)
-  const [tab, setTab] = useState<Tab>('foryou')
+  const [tab, setTab] = useState<Tab>(hallDoor.get().tab)
   /** The one company being looked at; none, for all of them. */
   const [about, setAbout] = useState<string | null>(hallDoor.get().about)
   const [query, setQuery] = useState('')
+  /** In a window too narrow for the column beside: the list of companies is showing where the posts are. */
+  const [listing, setListing] = useState(false)
   /** The one video that is playing, by its post and which of the post's it is. */
   const [playing, setPlaying] = useState<string | null>(null)
   // A video plays for as long as its window can be seen: closed or minimized, it stops
   useEffect(() => {
     if (!shown) setPlaying(null)
   }, [shown])
-  // Asked for by another app: the posts about that company
+  const toTop = () => document.querySelector('.hfwin .mr')?.scrollTo({ top: 0 })
+  // Asked for by another app: the posts about that company, under the tab it names
   const door = useStore(hallDoor, (s) => s)
   const knocked = useRef(door.n)
   useEffect(() => {
     if (door.n === knocked.current) return
     knocked.current = door.n
-    setTab('foryou')
+    setTab(door.tab)
     setAbout(door.about)
     setQuery('')
-    document.querySelector('.hfwin .mr')?.scrollTo({ top: 0 })
-  }, [door.n, door.about])
+    setListing(false)
+    toTop()
+  }, [door.n, door.about, door.tab])
 
   const order = useMemo(() => shuffled(FAMED), [])
   const q = query.trim().toLowerCase()
-  const posts = useMemo(() => order.filter((post) => (!about || post.about === about) && (!q || SAID.get(post.id)!.includes(q))), [order, about, q])
-  const leaves = useMemo(() => CALENDAR.filter((leaf) => !q || [leaf.by.name, ...leaf.text.map((run) => run.t)].join(' ').toLowerCase().includes(q)), [q])
-  const none = tab === 'calendar' ? !leaves.length : !posts.length
-  const pick = (name: string | null) => (setAbout(name), setPlaying(null), document.querySelector('.hfwin .mr')?.scrollTo({ top: 0 }))
+  // For You: everything, in this visit's order. Portfolio: the kept order, a part at a time, each of the
+  // brands' under its name. With one company chosen the head over the posts says whose they are, so the
+  // parts' names stand down
+  const parts = useMemo(() => {
+    const wanted = (thing: Thing) => (!about || thing.about === about) && (!q || SAID.get(keyOf(thing))!.includes(q))
+    const all = tab === 'foryou' ? [{ key: 'all', name: null, things: order.filter(wanted) }] : PARTS.map((part, n) => ({ key: String(n), name: about ? null : part.name, things: part.things.filter(wanted) }))
+    return all.filter((part) => part.things.length > 0)
+  }, [tab, order, about, q])
+  const none = parts.length === 0
+  const pick = (name: string | null) => (setAbout(name), setPlaying(null), setListing(false), toTop())
+  const chosen = about ? COMPANIES.find((company) => company.name === about) : null
+  const card = (thing: Thing) => (isPost(thing) ? <Card key={thing.id} post={thing} playing={playing} onPlay={setPlaying} /> : <SaidCard key={thing.said} said={thing} />)
 
   const bar = (
     <div className="mr-bar">
@@ -493,40 +589,8 @@ function HallToday() {
   return (
     <Window className="app mrwin hfwin" lightsSize="large" lead={bar} body={{ className: 'mrwin__body' }}>
       <div className="mr scrolls" data-autofocus tabIndex={-1}>
-        <div className="mr-feed">
-          <div className="mr-tabs" role="tablist" aria-label="Hall of Fame">
-            {TABS.map((item) => (
-              <button key={item.id} type="button" role="tab" id={`mr-tab-${item.id}`} aria-selected={tab === item.id} aria-controls="mr-posts" onClick={() => (setTab(item.id), setPlaying(null))}>
-                <span>{item.label}</span>
-              </button>
-            ))}
-          </div>
-          {/* The companies, as X sets a row of topics over a feed: a line of pills that is drawn along, the one
-              being looked at the lit one, and All at its head (Dom, 30 Nov: "a simple way to display switchers
-              between the different companies that fits into the feed view that Twitter has") */}
-          {tab === 'foryou' && (
-            <div className="mr-chips" role="group" aria-label="Companies">
-              <button type="button" aria-pressed={about === null} onClick={() => pick(null)}>
-                All
-              </button>
-              {COMPANIES.map((company) => (
-                <button key={company.name} type="button" aria-pressed={about === company.name} onClick={() => pick(company.name)}>
-                  {company.name}
-                </button>
-              ))}
-            </div>
-          )}
-          <div id="mr-posts" role="tabpanel" aria-labelledby={`mr-tab-${tab}`}>
-            {tab === 'foryou' && posts.map((post) => <Card key={post.id} post={post} playing={playing} onPlay={setPlaying} />)}
-            {tab === 'calendar' && leaves.map((leaf) => <LeafCard key={leaf.key} leaf={leaf} />)}
-            {none && (
-              <p className="mr-none" role="status">
-                <b>No results for “{query.trim()}”</b>
-                Try another name or word.
-              </p>
-            )}
-          </div>
-        </div>
+        {/* The column beside comes first for the keyboard, though it is drawn at the right: the companies are the
+            way to narrow the posts, and nobody should have to go through every post to reach them */}
         <aside className="mr-side" aria-label="About these posts">
           <section className="mr-box mr-about">
             {/* (Shrug's own mark, as it is its face in Messages: the feed is Shrug's, where X's mark stood. Dom, 2 Dec) */}
@@ -543,23 +607,9 @@ function HallToday() {
               </a>
             </p>
           </section>
-          <section className="mr-box">
-            <h2>Companies</h2>
-            <ul className="mr-trends">
-              {COMPANIES.slice(0, 8).map((company) => (
-                <li key={company.name}>
-                  <button type="button" aria-pressed={tab === 'foryou' && about === company.name} onClick={() => (setTab('foryou'), pick(company.name))}>
-                    {BACKED.has(company.name.toLowerCase()) && <CompanyLogo company={BACKED.get(company.name.toLowerCase())!} size={40} />}
-                    <span>
-                      <b>{company.name}</b>
-                      <span>
-                        {company.posts} {company.posts === 1 ? 'post' : 'posts'}
-                      </span>
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
+          <section className="mr-box mr-firms" aria-labelledby="mr-firms">
+            <h2 id="mr-firms">Companies</h2>
+            <Companies about={about} onPick={pick} />
           </section>
           <section className="mr-box">
             <h2>Who’s talking</h2>
@@ -581,6 +631,59 @@ function HallToday() {
             </ul>
           </section>
         </aside>
+        <div className="mr-feed">
+          <div className="mr-tabs" role="tablist" aria-label="Hall of Fame">
+            {TABS.map((item) => (
+              <button key={item.id} type="button" role="tab" id={`mr-tab-${item.id}`} aria-selected={tab === item.id} aria-controls="mr-posts" onClick={() => (setTab(item.id), setPlaying(null), setListing(false))}>
+                <span>{item.label}</span>
+              </button>
+            ))}
+          </div>
+          {/* Whose posts these are, as X heads a page that is one account's: the way back, the name, and how
+              many. It is there once a company is chosen. In a window too narrow for the column beside it is
+              always there, and has the way to the list of companies at its end */}
+          <div className="mr-head" data-chosen={about ? '' : undefined}>
+            {about && (
+              <button type="button" className="mr-head__back" aria-label="All companies" title="All companies" onClick={() => pick(null)}>
+                <ArrowLeft size={20} strokeWidth={2.2} aria-hidden />
+              </button>
+            )}
+            <div className="mr-head__who" role="status">
+              <b>{about ?? 'All companies'}</b>
+              <span>{postsOf(chosen?.posts ?? FAMED.length)}</span>
+            </div>
+            <button type="button" className="mr-head__list" aria-expanded={listing} onClick={() => setListing((on) => !on)}>
+              Companies
+            </button>
+          </div>
+          <div id="mr-posts" role="tabpanel" aria-labelledby={`mr-tab-${tab}`}>
+            {listing && (
+              <div className="mr-pick">
+                <Companies about={about} onPick={pick} />
+              </div>
+            )}
+            <div className="mr-things">
+              {parts.map((part) => (
+                <section key={part.key} className="mr-part" aria-label={part.name ?? undefined}>
+                  {part.name && (
+                    <h3 className="mr-part__name">
+                      <CompanyLogo company={companyOf(part.name)} size={28} />
+                      <span>{part.name}</span>
+                      <small>{postsOf(part.things.length)}</small>
+                    </h3>
+                  )}
+                  {part.things.map(card)}
+                </section>
+              ))}
+              {none && (
+                <p className="mr-none" role="status">
+                  <b>No results for “{query.trim()}”</b>
+                  Try another name or word.
+                </p>
+              )}
+            </div>
+          </div>
+        </div>
       </div>
     </Window>
   )

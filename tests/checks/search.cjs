@@ -43,7 +43,7 @@ const titles = (r) => r.groups.flatMap((g) => g.rows.map((x) => x.title))
     ['own', 'Own'], ['Own', 'Own'], ['artstore', 'Own'], ['ArtStore', 'Own'], ['art store', 'Own'], ['read', 'Read'], ['Read', 'Read'], ['books', 'Read'], ['Books', 'Read'], ['book', 'Read'], ['library', 'Read'],
     ['one-pager', 'One-pager'], ['one pager', 'One-pager'], ['onepager', 'One-pager'], ['deck', 'One-pager'],
     ['contact', 'Get in Touch'], ['email', 'Get in Touch'], ['reach', 'Get in Touch'], ['pitch', 'Get in Touch'], ['apply', 'Get in Touch'], ['intro', 'Get in Touch'],
-    ['varda', 'Varda'], ['kevin', 'Kevin Olusola'], ['creator', 'Creator Brands'],
+    ['varda', 'Varda'], ['kevin', 'Kevin Olusola'],
     // Shrug itself, by its name, by a word for who is behind it or by a partner's name: its own card in Contacts
     ['shrug', 'Shrug Capital'], ['Shrug Capital', 'Shrug Capital'], ['about', 'Shrug Capital'], ['about shrug', 'Shrug Capital'], ['team', 'Shrug Capital'], ['who', 'Shrug Capital'], ['partners', 'Shrug Capital'],
     ['niv', 'Shrug Capital'], ['niv dror', 'Shrug Capital'], ['dom santry', 'Shrug Capital'], ['santry', 'Shrug Capital'],
@@ -109,6 +109,14 @@ const titles = (r) => r.groups.flatMap((g) => g.rows.map((x) => x.title))
   // on the Home Screen. The drops themselves were what VIP's old app held, and with that gone there is no list of them to find
   check('"drops": Own first, the phone’s own app (no link out), with what it sells under its name', r.top?.title === 'Own' && r.top.tag === 'BUTTON' && r.top.href === null && r.top.sub === 'Art for your walls', JSON.stringify(r.top))
   check('"drops": no drop is listed, and no group of them; the conversation of that name is under Messages', !r.groups.some((g) => g.name === 'VIP' || g.name === 'ArtStore' || g.name === 'Own') && !titles(r).some((title) => /Billboards|Deep Tech Mat|Shrug Calendar|VC Puzzle/.test(title)) && r.groups.find((g) => g.name === 'Messages')?.rows.some((x) => x.title === 'Drops'), r.groups.map((g) => g.name + ':' + g.rows.map((x) => x.title).join('/')).join(' '))
+  // (Creator Brands and Portfolio were conversations in Messages too, until Dom's note of 1 Dec: their posts are in
+  // the desktop's Hall of Fame now, and the phone finds no conversation of either name. "creator" was held to find
+  // the first of them as its top hit; "portfolio" finds Contacts, as it always has)
+  for (const q of ['creator', 'creator brands', 'portfolio']) {
+    await type(t, q)
+    r = await read(t.page)
+    check(`"${q}" finds no conversation called Creator Brands or Portfolio: Messages has Testimonials and Drops`, r.top?.title !== 'Creator Brands' && !(r.groups.find((g) => g.name === 'Messages')?.rows ?? []).some((x) => /^(Creator Brands|Portfolio)$/.test(x.title)), r.groups.map((g) => g.name + ':' + g.rows.map((x) => x.title).join('/')).join(' ').slice(0, 200))
+  }
   // The two stores that were renamed on 30 Nov (Dom: ArtStore is Own, Books is Read) are found by the name each
   // has now and by the one it had. What is found is the one app, under its new name and with the desk's line
   // for it under that; the old name is nowhere in what is listed

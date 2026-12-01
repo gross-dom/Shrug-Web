@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ComponentType } from 'react'
 import { startChat } from '../apps/chat'
+import { openHall } from '../apps/hall-door'
 import { finder, inbox, notes, showInGroup } from '../apps/state'
 import { MY_CARD } from '../phone/apps/routes'
 import { arriveIn, onPhone, startSystem, unlock, watchHistory } from '../phone/system'
@@ -10,7 +11,7 @@ import { cross, showOnDesk, spotOfDesk } from './crossing'
 import { keepDesk, restoreDesk, returning } from './deskmemory'
 import { mail } from './mail'
 import { dockPoint } from './dom'
-import { addressable, addressOf, personAt, placeOfSpot } from './place'
+import { addressable, addressOf, movedAt, personAt, placeOfSpot } from './place'
 import { saver, startSaver } from './saver'
 import { Arriving, Stalled, unfetched } from './Stalled'
 import { useStore } from './store'
@@ -170,6 +171,10 @@ export function Desktop() {
             if (!isOn('empty')) openApp('messages', dockPoint('messages'))
             if (named) showOnDesk({ app: named, at })
             extra.forEach((id) => openApp(id, dockPoint(id)))
+            // A link that still names one of the two conversations whose posts are the Hall of Fame's now (Dom,
+            // 1 Dec: os/place.ts, movedAt) opens them where they are: Hall of Fame, in front, under its Portfolio
+            // tab. In 2002, which has no Hall of Fame, it is a link to Messages and no more
+            if (named === 'messages' && movedAt(at) && era.get().is === 'now') (openHall(null, 'portfolio'), openApp('halloffame', dockPoint('halloffame')))
           }
           setSettled(true)
           // The group chat plays whichever is showing: on a phone its replies arrive as notifications

@@ -4,10 +4,22 @@
 //   node tools/modretro-tweets.mjs [cache-dir]
 //   node tools/modretro-tweets.mjs [cache-dir] halloffame
 //
-// The second reads another list the same way, for the Hall of Fame window (src/apps/HallOfFame.tsx): the posts
-// about the companies Shrug has backed, which are the ones the Portfolio group chat is made of
-// (tools/rooms/portfolio.json: each with the company it is about). It writes src/data/halloffame.json, each
-// post with its company (`about`), and its pictures to public/hall.
+// The second reads two other lists the same way, for the Hall of Fame window (src/apps/HallOfFame.tsx). They
+// were two group chats in Messages until Dom's note of 1 Dec ("Portfolio (in messages) should replace it,
+// using actual tweets and content from the 'Creator Products' group chat to fill"): posts are not texts, so
+// they are the Hall of Fame's now, and these two files are its sources.
+//   tools/rooms/portfolio.json   the posts about the companies Shrug has backed, each with the company it is
+//                                about. Written to src/data/halloffame.json, each post with its company
+//                                (`about`), its pictures to public/hall.
+//   tools/rooms/creators.json    what was said of the brands Shrug has backed creators in. A line with "post"
+//                                is a post on X, read as every other is. A line with "by" and "text" has no
+//                                post behind it: words Shrug kept as a screenshot (shrug.vc/drops) or that are
+//                                on a wall of their own (eightsleep.vip/love). It is written as it was given
+//                                (who, the words, the pictures, what it answers, the page it is from) and
+//                                nothing is added to it: no handle, no day, no numbers. Its pictures are
+//                                files under public/rooms, or an address one is copied from the first time
+//                                ("creators/a-x.jpg|https://…"). Written to src/data/halloffame-brands.json,
+//                                in the list's own order.
 //
 // For each link this reads the post as X publishes it for embedding on other sites (the same public feed its
 // own embedded posts read, cdn.syndication.twimg.com: no account, no key), and writes
@@ -192,10 +204,30 @@ function shaped(post, { whole }) {
   return out
 }
 
+/** A post's number, from its link. */
+function numberOf(link) {
+  const id = link.match(/status\/(\d+)/)?.[1]
+  if (!id) throw new Error(`not a post: ${link}`)
+  return id
+}
+
+/** A post by its link, set out for the window; null, and said, where X no longer has it. */
+async function fetched(link) {
+  const post = await read(numberOf(link))
+  if (post.__typename !== 'Tweet') {
+    console.warn(`left out (X says ${post.__typename ?? 'nothing'}): ${link}`)
+    return null
+  }
+  return shaped(post, { whole: true })
+}
+
+/** One of the Hall of Fame's two lists (tools/rooms/<name>.json): its lines, in their order. */
+const listOf = (name) => JSON.parse(readFileSync(join(root, 'tools', 'rooms', `${name}.json`), 'utf8')).lines
+
 /** The posts to read: their links, and for the Hall of Fame the company each is about. */
 const listed = hall
-  ? JSON.parse(readFileSync(join(root, 'tools', 'rooms', 'portfolio.json'), 'utf8'))
-      .lines.filter((line) => typeof line.post === 'string')
+  ? listOf('portfolio')
+      .filter((line) => typeof line.post === 'string')
       .map((line) => ({ link: line.post, about: line.about ?? '' }))
   : readFileSync(join(root, 'tools', 'modretro-tweets.txt'), 'utf8')
       .split('\n')
@@ -204,15 +236,83 @@ const listed = hall
       .map((link) => ({ link, about: '' }))
 const posts = []
 for (const { link, about } of listed) {
-  const id = link.match(/status\/(\d+)/)?.[1]
-  if (!id) throw new Error(`not a post: ${link}`)
-  if (posts.some((post) => post.id === id)) continue
-  const post = await read(id)
-  if (post.__typename !== 'Tweet') {
-    console.warn(`left out (X says ${post.__typename ?? 'nothing'}): ${link}`)
-    continue
-  }
-  posts.push(hall ? { ...shaped(post, { whole: true }), about } : shaped(post, { whole: true }))
+  if (posts.some((post) => post.id === numberOf(link))) continue
+  const post = await fetched(link)
+  if (post) posts.push(hall ? { ...post, about } : post)
 }
 writeFileSync(join(root, 'src', 'data', `${hall ? 'halloffame' : 'modretro'}.json`), `${JSON.stringify(posts, null, 1)}\n`)
 console.log(`${posts.length} posts, ${posts.filter((p) => p.media.some((m) => m.video)).length} with a video`)
+
+// ---- The brands' list, for the Hall of Fame: posts on X, and words that have no post behind them
+
+if (hall) {
+  const kept = join(root, 'public', 'rooms')
+  /** A picture that was given with the words: a file under public/rooms, or an address it is copied from the first time ("creators/a-x.jpg|https://…"). */
+  const given = (file) => {
+    if (!file) return undefined
+    const [name, from] = file.split('|')
+    const at = join(kept, name)
+    if (!existsSync(at)) {
+      if (!from) throw new Error(`creators.json: no such picture, public/rooms/${name}`)
+      mkdirSync(dirname(at), { recursive: true })
+      writeFileSync(at, get(from))
+    }
+    return `/rooms/${name}`
+  }
+  /** How big a picture is, read from the file itself. */
+  const sizeOf = (src) => {
+    const out = execFileSync('python3', ['-I', '-c', 'import sys\nfrom PIL import Image\nim = Image.open(sys.argv[1])\nprint(im.width, im.height)', join(root, 'public', src)])
+      .toString()
+      .trim()
+      .split(' ')
+    return { w: Number(out[0]), h: Number(out[1]) }
+  }
+  /** Words as they were typed, a name that is called out (@someone) kept apart: the window sets one in blue. */
+  const typed = (text) => {
+    const runs = []
+    let last = 0
+    for (const m of text.matchAll(/(^|[^\w@/.])(@\w{1,15})\b/g)) {
+      const at = m.index + m[1].length
+      if (at > last) runs.push({ t: text.slice(last, at) })
+      runs.push({ t: m[2], m: true })
+      last = at + m[2].length
+    }
+    if (last < text.length) runs.push({ t: text.slice(last) })
+    return runs
+  }
+  const lines = listOf('creators')
+  /** Each person's picture, where one of their own lines gives it: the one a line that answers them shows. */
+  const faces = new Map()
+  for (const line of lines) if (line.by && line.face && !faces.has(line.by)) faces.set(line.by, given(line.face))
+  const who = (name) => ({ name, ...(faces.get(name) ? { picture: faces.get(name) } : null) })
+  const brands = []
+  for (const [n, line] of lines.entries()) {
+    const about = line.about ?? ''
+    if (typeof line.post === 'string') {
+      if (brands.some((had) => had.id === numberOf(line.post))) continue
+      const post = await fetched(line.post)
+      if (post) brands.push({ ...post, about })
+      continue
+    }
+    if (!line.by || !line.text) throw new Error(`creators.json: a line with neither a post nor words: ${JSON.stringify(line)}`)
+    // (where it is from, as it was noted: the page, and after a comma which of Shrug's screenshots, which is Shrug's own note and is not kept)
+    const page = String(line.from ?? '')
+      .split(',')[0]
+      .trim()
+    if (!/^[a-z0-9.-]+\.[a-z]{2,}(\/\S*)?$/.test(page)) throw new Error(`creators.json: where is this from? ${JSON.stringify(line)}`)
+    brands.push({
+      said: `said-${n}`,
+      about,
+      by: who(line.by),
+      text: typed(line.text),
+      shots: (line.shots ?? []).map((shot) => {
+        const src = given(shot.src)
+        return { src, ...sizeOf(src), ...(shot.alt ? { alt: shot.alt } : null) }
+      }),
+      ...(line.re ? { re: { by: who(line.re.by), text: line.re.text } } : null),
+      from: { name: page, url: `https://${page}` },
+    })
+  }
+  writeFileSync(join(root, 'src', 'data', 'halloffame-brands.json'), `${JSON.stringify(brands, null, 1)}\n`)
+  console.log(`the brands: ${brands.filter((one) => one.id).length} posts and ${brands.filter((one) => one.said).length} that have no post behind them`)
+}

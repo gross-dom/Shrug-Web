@@ -311,6 +311,24 @@
   box-shadow: inset 0 0 0 2px var(--inv-blue);
 }
 
+/* What is wrong with the email address (Dom, 1 Dec: it "requires a real email"): said under its field in the
+   kit's own red, which can be read on the page light or dark, and the field is ringed in it. Nothing is wrong:
+   the line is empty, and takes no room (it gives back the gap it would have stood in). */
+.inv-wrong {
+  margin: -6px 4px 0;
+  color: var(--ss-danger-text);
+  font-size: 12.5px;
+  line-height: 1.3;
+}
+
+.inv-wrong:empty {
+  margin-top: -12px;
+}
+
+.inv-field[data-wrong] input:not(:focus) {
+  box-shadow: inset 0 0 0 1.5px var(--ss-danger-text);
+}
+
 /* ---- Its last page */
 
 .inv-tick {

@@ -1,4 +1,4 @@
-import { ROOMS } from '../data/rooms'
+import { MOVED, ROOMS } from '../data/rooms'
 import { FAQS } from '../data/faqs'
 import { PEOPLE } from '../data/people'
 import { COMPANIES } from '../data/portfolio'
@@ -44,6 +44,10 @@ export const questionAt = (at: string | null) => {
 
 /** One of the group chats beside Testimonials, by its id. */
 export const conversationAt = (at: string | null) => (at && ROOMS.some((room) => room.id === at.toLowerCase()) ? at.toLowerCase() : null)
+
+/** One of the two that were conversations and are posts in the Hall of Fame now (Dom, 1 Dec; data/rooms.ts):
+ * a link that still names one (`?open=chat&at=portfolio`) is a link to those posts. */
+export const movedAt = (at: string | null) => !!at && MOVED.includes(at.toLowerCase())
 
 /** Someone in the group, by their name as an address writes it (`tony-hawk`): their place in it. A link
  * that names one opens the conversation at what they said. It is a way in and not somewhere the address

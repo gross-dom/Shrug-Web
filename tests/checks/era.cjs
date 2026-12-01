@@ -290,24 +290,10 @@ const check = (name, ok, detail = '') => {
   const looks = {}
   const later = {}
   const scans = []
-  /** Someone new makes an account in the sheet that is down: an address nobody has, the six digits its inbox was
-   * sent (every address is proved before a number is asked: Dom, 1 Dec), a number, six digits and a name. */
-  const join = async (p, phone) => {
-    await p.locator('.account input[type=email]').fill('pat@example.com')
-    await p.keyboard.press('Enter'); await p.waitForTimeout(900)
-    await p.keyboard.type('246810'); await p.waitForTimeout(1500)
-    await p.keyboard.type(phone); await p.keyboard.press('Enter'); await p.waitForTimeout(900)
-    await p.keyboard.type('246810'); await p.waitForTimeout(1500)
-    await p.keyboard.type('Pat Example'); await p.locator('.account__go').click()
-  }
   for (const app of [...NATIVE, ...Object.keys(PAGES)]) {
     t = await A.open(browser, { device: 'desktop', base: BASE, query: `still&empty&era=2002&open=${app}` })
     p = t.page
-    // (Accredited Investors Only needs an account, Dom, 1 Dec: Log In is let down for it, and it opens once someone is in)
-    if (app === 'investors') {
-      await p.waitForSelector('.account input[type=email]', { timeout: 20000 })
-      await join(p, '4155550196')
-    }
+    // (Accredited Investors Only needs no account since the evening of 1 Dec: its window opens for a visitor, as the others do)
     await p.waitForSelector('.wf[data-open] .wf__title', { timeout: 20000 })
     await p.waitForTimeout(1300)
     frames[app] = await p.evaluate(() => {
@@ -802,16 +788,14 @@ const check = (name, ok, detail = '') => {
   await t.ctx.close()
 
   // Accredited Investors Only: its way back is whole, under the bar
-  // (it needs an account, in that year as in this: Dom, 1 Dec. Asked for by an address with nobody logged in, Log
-  // In is let down for it, and it opens once they are in)
+  // (it needs no account, in that year as in this: Dom, 1 Dec, evening. Asked for by an address with nobody logged
+  // in, it opens. 2002 is paused, and this is the least that keeps its assistant by today's rule)
   t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty&era=2002&open=investors' })
   p = t.page
-  await p.waitForSelector('.account input[type=email]', { timeout: 20000 })
-  await p.waitForTimeout(500)
-  const door = await p.evaluate(() => ({ win: document.querySelectorAll('.wf[data-open]').length, head: document.querySelector('.account__head')?.textContent ?? '' }))
-  check('asked for with nobody logged in, the assistant does not open: Log In is let down for it', door.win === 0 && door.head === 'Log in to continue', JSON.stringify(door))
-  await join(p, '4155550195')
   await p.waitForSelector('.wf[data-open] .inv-go', { timeout: 20000 })
+  await p.waitForTimeout(500)
+  const door = await p.evaluate(() => ({ win: document.querySelectorAll('.wf[data-app="investors"][data-open]').length, sheet: document.querySelectorAll('.account').length }))
+  check('asked for with nobody logged in, the assistant opens: no Log In is let down for it', door.win === 1 && door.sheet === 0, JSON.stringify(door))
   await p.waitForTimeout(700)
   await p.locator('.wf[data-open] .inv-go').click()
   await p.waitForSelector('.wf[data-open] .inv-keys', { timeout: 8000 })
@@ -829,6 +813,18 @@ const check = (name, ok, detail = '') => {
   for (let i = 0; i < 5; i++) { if (i) await p.locator('.wf[data-open] .inv-choice').first().click(); await p.locator('.wf[data-open] .inv-keys .inv-go:not(.inv-go--back)').click(); await p.waitForTimeout(700) }
   const form = await p.evaluate(() => { const w = document.querySelector('.wf[data-open]'); const fields = [...w.querySelectorAll('.inv-field')]; return { head: w.querySelector('.inv h1').textContent, names: fields.map((f) => f.querySelector('span').textContent.replace(/\s+/g, ' ').trim()).join(' | '), left: fields.every((f) => { const s = f.querySelector('span').getBoundingClientRect(); const i = f.querySelector('input, textarea').getBoundingClientRect(); return s.right <= i.left && getComputedStyle(f.querySelector('span')).textAlign === 'right' }), waiting: fields.map((f) => f.querySelector('input, textarea').getAttribute('placeholder')).filter(Boolean).length } })
   check('its form has each field named at its left with a colon, what may be left empty saying so under its name, and no words waiting inside a field', form.head === 'Anything we should know?' && form.names === 'Note:(optional)' && form.left && form.waiting === 0, JSON.stringify(form))
+  // (the last question is where to write back, there as today: a real email address, and a name. Dom, 1 Dec)
+  await p.locator('.wf[data-open] .inv-keys .inv-go:not(.inv-go--back)').click(); await p.waitForTimeout(700)
+  const reach = () => p.evaluate(() => { const w = document.querySelector('.wf[data-open]'); const fields = [...w.querySelectorAll('.inv-field')]; const input = w.querySelector('input[type=email]'); const says = w.querySelector('.inv-wrong'); const go = w.querySelector('.inv-keys .inv-go:not(.inv-go--back)'); return { head: w.querySelector('.inv h1').textContent, names: fields.map((f) => f.querySelector('span').textContent.replace(/\s+/g, ' ').trim()).join(' | '), keys: [...w.querySelectorAll('.inv-keys > *')].map((k) => k.textContent.trim()).join(' | '), waits: go.getAttribute('aria-disabled') === 'true', says: says.textContent, under: says.textContent === '' || (says.getBoundingClientRect().top >= input.getBoundingClientRect().bottom - 1 && says.getBoundingClientRect().left >= input.getBoundingClientRect().left - 1), inWindow: says.getBoundingClientRect().right <= w.getBoundingClientRect().right } })
+  const empty = await reach()
+  await p.locator('.wf[data-open] input[type=email]').fill('pat@example.com')
+  await p.locator('.wf[data-open] input[type=text]').focus()
+  await p.waitForTimeout(300)
+  const refused = await reach()
+  await p.locator('.wf[data-open] input[type=email]').fill('pat@shrug.vip')
+  await p.waitForTimeout(300)
+  const taken = await reach()
+  check('its last question is the same as today’s, in that year’s form: an email address and a name that may be left empty, with Go Back and Submit; Submit waits for a real address, an example one is refused in words under its field, and a real one is taken', empty.head === 'Where can we reach you?' && empty.names === 'Email: | Name:(optional)' && empty.keys === 'Go Back | Submit' && empty.waits && empty.says === '' && refused.says === 'That’s an example address. Enter one we can reach you at.' && refused.under && refused.inWindow && refused.waits && taken.says === '' && !taken.waits, JSON.stringify({ empty, refused, taken }))
   await t.ctx.close()
 
   // The screen saver: black, no sky and no clock, what somebody said in the year's face, somewhere new each time

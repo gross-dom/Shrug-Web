@@ -75,7 +75,11 @@ const windows = (page) =>
     ['?open=portfolio&at=eight-sleep', 'finder', 'co:Eight Sleep', null],
     ['?open=portfolio&at=atoms-atoms-co', 'finder', 'co:Atoms (atoms.co)', null],
     ['?open=faqs&at=4', 'notes', 'f:faqs,n:3', null],
-    ['?open=chat&at=portfolio', 'messages', 'c:portfolio', null],
+    ['?open=chat&at=drops', 'messages', 'c:drops', null],
+    // (Portfolio and Creator Brands are conversations no longer: Dom, 1 Dec. Their posts are in the desktop's Hall of
+    // Fame, which a phone has not got, so on a phone a link that still names one is a link to Messages: Testimonials)
+    ['?open=chat&at=portfolio', 'messages', 'c:group', null],
+    ['?open=chat&at=creators', 'messages', 'c:group', null],
     ['?open=chat', 'messages', 'c:group', null],
     ['?open=faqs&at=99', 'notes', 'f:faqs', null],
     ['?open=portfolio&at=nobody', 'finder', '', null],

@@ -488,7 +488,7 @@
   transition: top var(--ss-scroll);
 }
 
-/* ---- The group chats beside Testimonials (Drops, Creator Brands, Portfolio: src/data/rooms.ts) ---- */
+/* ---- The group chats beside Testimonials (Drops: src/data/rooms.ts) ---- */
 
 /* What was said keeps the lines it was written in */
 .chat__thread .ss-bubble[data-line] .ss-bubble__text {

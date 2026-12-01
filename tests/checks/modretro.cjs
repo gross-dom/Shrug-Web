@@ -24,9 +24,10 @@ const check = (name, ok, detail = '') => {
   const WARES = require('../../src/data/modretro-shop.json')
   /** What a ware is, in a word, as its tile says it: a Chromatic and an M64 are each a console. */
   const kindOf = (ware) => (ware.kind === 'Chromatic' || ware.kind === 'M64' ? 'Console' : ware.kind)
-  /** Hall of Fame's posts about ModRetro, in the order it keeps them (src/data/halloffame.ts): the portfolio's
-   * that are about it, and then the ones Shrug had saved for this window that are not already among them. */
-  const SAVED = require('../../src/data/halloffame.json')
+  /** Hall of Fame's posts about ModRetro, in the order it keeps them (src/data/halloffame.ts): the ones about
+   * it among the posts that were the Portfolio conversation, then the ones among what was Creator Brands, and
+   * then the ones Shrug had saved for this window that are not already among them. */
+  const SAVED = [...require('../../src/data/halloffame.json'), ...require('../../src/data/halloffame-brands.json').filter((thing) => thing.id)]
   const ABOUT_MODRETRO = [...SAVED.filter((post) => post.about === 'ModRetro'), ...require('../../src/data/modretro.json').filter((post) => !SAVED.some((had) => had.id === post.id))].map((post) => post.id)
 
   // ---- on today's desk, and not in the Dock
@@ -203,19 +204,24 @@ const check = (name, ok, detail = '') => {
   await p.waitForTimeout(600)
 
   // ---- "Visit in the Hall of Fame"
-  /** Hall of Fame, as it stands: whether it is in front, its tab, which pill is pressed, and the posts showing. */
-  const hall = () => p.evaluate((H) => { const w = document.querySelector(H); return { front: document.querySelector('.wf[data-active]')?.dataset.app ?? null, tab: w.querySelector('.mr-tabs [aria-selected="true"]')?.textContent.trim() ?? null, pressed: [...w.querySelectorAll('.mr-chips button[aria-pressed="true"]')].map((pill) => pill.textContent.trim()).join(), ids: [...w.querySelectorAll('.mr-post')].map((post) => post.dataset.post ?? post.dataset.leaf), shop: !!document.querySelector('.wf[data-app="modretro"][data-open]') } }, H)
+  /** Hall of Fame, as it stands: whether it is in front, its tab, which company is chosen in the list beside its posts and seen there, whose the head over the posts says they are, and the posts showing. */
+  const hall = () => p.evaluate((H) => { const w = document.querySelector(H); const list = w.querySelector('.mr-side .mr-trends'); const on = [...list.querySelectorAll('button[aria-current="true"]')]; const box = list.getBoundingClientRect(); return { front: document.querySelector('.wf[data-active]')?.dataset.app ?? null, tab: w.querySelector('.mr-tabs [aria-selected="true"]')?.textContent.trim() ?? null, chosen: on.map((row) => row.querySelector('b').textContent.trim()).join(), seen: on.every((row) => { const r = row.getBoundingClientRect(); return r.top >= box.top - 1 && r.bottom <= box.bottom + 1 }), lit: on.map((row) => getComputedStyle(row).backgroundColor).join(), head: getComputedStyle(w.querySelector('.mr-head')).display !== 'none' ? w.querySelector('.mr-head__who b').textContent : null, ids: [...w.querySelectorAll('#mr-posts .mr-post')].map((post) => post.dataset.post ?? post.dataset.said), shop: !!document.querySelector('.wf[data-app="modretro"][data-open]') } }, H)
   await p.locator(`${W} .md-hall`).click()
   await p.waitForSelector(`${H}[data-open] .mr-post`, { timeout: 20000 })
   await p.waitForTimeout(900)
   let h = await hall()
   check('“Visit in the Hall of Fame” opens Hall of Fame in front, with ModRetro’s own window left open behind it', h.front === 'halloffame' && h.shop, JSON.stringify({ front: h.front, shop: h.shop }))
-  check('it is narrowed to ModRetro: on For You, with ModRetro’s pill the one pressed, and every post shown one about ModRetro, all of them', h.tab === 'For You' && h.pressed === 'ModRetro' && ABOUT_MODRETRO.length >= 30 && h.ids.join() === ABOUT_MODRETRO.join(), JSON.stringify({ tab: h.tab, pressed: h.pressed, shown: h.ids.length, of: ABOUT_MODRETRO.length }))
+  // (the row of pills is gone: Dom, 1 Dec. The company chosen is the lit row of the Companies list, and named over the posts)
+  check('it is narrowed to ModRetro: on For You, with ModRetro the one chosen in the Companies list, lit and in sight there, named over the posts, and every post shown one about ModRetro, all of them', h.tab === 'For You' && h.chosen === 'ModRetro' && h.seen && h.lit === 'rgb(239, 243, 244)' && h.head === 'ModRetro' && ABOUT_MODRETRO.length >= 40 && h.ids.join() === ABOUT_MODRETRO.join(), JSON.stringify({ tab: h.tab, chosen: h.chosen, seen: h.seen, lit: h.lit, head: h.head, shown: h.ids.length, of: ABOUT_MODRETRO.length }))
   // Left on something else there, and asked for again from here, it is ModRetro's posts again
-  await p.locator(`${H} .mr-chips button`, { hasText: /^All$/ }).click()
+  // (the last company of the list, which is drawn along to reach it, so that ModRetro's row is out of sight; and then the other tab)
+  await p.locator(`${H} .mr-side .mr-trends li:last-child button`).click()
   await p.waitForTimeout(300)
+  await p.locator(`${H} .mr-side .mr-trends button[data-company=""]`).click()
+  await p.waitForTimeout(300)
+  await p.locator(`${H} .mr-side .mr-trends`).evaluate((el) => (el.scrollTop = el.scrollHeight))
   const all = (await hall()).ids.length
-  await p.locator(`${H} .mr-tabs [role=tab]`, { hasText: 'Calendar' }).click()
+  await p.locator(`${H} .mr-tabs [role=tab]`, { hasText: 'Portfolio' }).click()
   await p.waitForTimeout(300)
   const elsewhere = await hall()
   await p.locator('[data-desk="modretro"]').dblclick()
@@ -224,7 +230,7 @@ const check = (name, ok, detail = '') => {
   await p.locator(`${W} .md-hall`).click()
   await p.waitForTimeout(900)
   h = await hall()
-  check('with Hall of Fame left on something else (every company, and then its Calendar), the button brings it back in front on ModRetro’s posts', all > ABOUT_MODRETRO.length && elsewhere.tab === 'Calendar' && back === 'modretro' && h.front === 'halloffame' && h.tab === 'For You' && h.pressed === 'ModRetro' && h.ids.join() === ABOUT_MODRETRO.join(), JSON.stringify({ all, elsewhere: elsewhere.tab, back, front: h.front, tab: h.tab, pressed: h.pressed, shown: h.ids.length }))
+  check('with Hall of Fame left on something else (every company, the list drawn along to its foot, and then its Portfolio tab), the button brings it back in front on ModRetro’s posts, with ModRetro’s row chosen and drawn back into sight', all > ABOUT_MODRETRO.length && elsewhere.tab === 'Portfolio' && elsewhere.chosen === 'All' && back === 'modretro' && h.front === 'halloffame' && h.tab === 'For You' && h.chosen === 'ModRetro' && h.seen && h.head === 'ModRetro' && h.ids.join() === ABOUT_MODRETRO.join(), JSON.stringify({ all, elsewhere: [elsewhere.tab, elsewhere.chosen], back, front: h.front, tab: h.tab, chosen: h.chosen, seen: h.seen, shown: h.ids.length }))
 
   // ---- axe, and nothing wrong
   await p.locator('[data-desk="modretro"]').dblclick()

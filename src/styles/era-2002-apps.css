@@ -943,6 +943,17 @@
   resize: none;
 }
 
+/* (what is wrong with the email address: under its field, in from the names at the left. The least that keeps
+   the assistant by today's rule while 2002 is paused: Dom, 1 Dec) */
+.os[data-era='2002'] .wf[data-app='investors'] .inv-wrong {
+  margin: -6px 0 0 156px;
+  font-size: 11px;
+}
+
+.os[data-era='2002'] .wf[data-app='investors'] .inv-wrong:empty {
+  margin-top: -10px;
+}
+
 /* The foot: Go Back and Continue, side by side in the middle */
 .os[data-era='2002'] .wf[data-app='investors'] .inv-foot {
   gap: 6px;

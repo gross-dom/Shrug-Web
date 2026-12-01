@@ -1,83 +1,100 @@
 import saved from './halloffame.json'
+import savedBrands from './halloffame-brands.json'
 import { POSTS as ABOUT_MODRETRO, type Post, type Poster } from './modretro'
-import drops from './rooms/drops.json'
-import type { Line, Member, Run, Shot } from './rooms'
+import type { Member, Run, Shot } from './rooms'
 
-// Hall of Fame, the window (src/apps/HallOfFame.tsx): what people have said on X about the companies Shrug has
-// backed. They are the posts the Portfolio group chat is made of (tools/rooms/portfolio.json, each with the
-// company it is about), read from X by `node tools/modretro-tweets.mjs <cache> halloffame` into
-// halloffame.json, with their pictures in public/hall; and with them the posts about ModRetro that Shrug had
-// saved for ModRetro's own window, which was a feed of them before it was a shop (modretro.json). To add or
-// take away a post, change the list and run the tool; nothing here is typed in.
+// Hall of Fame, the window (src/apps/HallOfFame.tsx): what people have said about the companies Shrug has
+// backed. It is made of three lists, and `node tools/modretro-tweets.mjs <cache> halloffame` reads the first
+// two from X into the files here, with their pictures in public/hall:
+//
+//   tools/rooms/portfolio.json   the posts about the portfolio's companies, each with the company it is
+//                                about: halloffame.json
+//   tools/rooms/creators.json    what was said of the brands Shrug has backed creators in: posts on X, and
+//                                words that have no post behind them (Said, below): halloffame-brands.json
+//   tools/modretro-tweets.txt    the posts about ModRetro that Shrug had saved for ModRetro's own window, which
+//                                was a feed of them before it was a shop: modretro.json
+//
+// The first two were group chats in Messages, Portfolio and Creator Brands, until Dom's note of 1 Dec: "Remove
+// Calendar from Hall of Fame, Portfolio (in messages) should replace it, using actual tweets and content from
+// the 'Creator Products' group chat to fill". Posts are not texts, so they are here and no longer there. To add
+// or take away a post, change its list and run the tool; nothing here is typed in.
+//
+// (Calendar, the tab that was here, showed what people posted when a Shrug calendar arrived. Those posts are
+// the Drops conversation's, in Messages, under "Shrug Calendar 2020" and "Shrug Calendar 2021": their data is
+// where it was, in rooms/drops.json, and this window no longer reads it.)
 
 /** A post, and the company it is about. */
 export interface Famed extends Post {
   about: string
 }
 
-/** Every post, once each: the portfolio's, and then those about ModRetro that are not already among them. */
-export const FAMED: Famed[] = (() => {
-  const all = saved as Famed[]
-  const had = new Set(all.map((post) => post.id))
-  return [...all, ...ABOUT_MODRETRO.filter((post) => !had.has(post.id)).map((post) => ({ ...post, about: 'ModRetro' }))]
+/** Words that have no post behind them: ones Shrug kept as a screenshot (shrug.vc/drops), or that are on a
+ * wall of their own (eightsleep.vip/love). They are set out as a post is with what was given, and nothing is
+ * made up for what was not: there is no handle, no day and no number under them, and they lead to the page
+ * they are from. */
+export interface Said {
+  /** What it is known by here: it has no number on X. */
+  said: string
+  about: string
+  /** Who said it, and their picture where one was given. */
+  by: Member
+  text: Run[]
+  shots: Shot[]
+  /** What it answers, where it is an answer: who that was, and their words. */
+  re?: { by: Member; text: string }
+  /** The page it is from, as it is written and as an address. */
+  from: { name: string; url: string }
+}
+
+/** One thing in the feed: a post on X, or words with no post behind them. */
+export type Thing = Famed | Said
+
+export const isPost = (thing: Thing): thing is Famed => 'url' in thing
+
+/** What a thing is known by: a post's number, or the name the tool gave the words. */
+export const keyOf = (thing: Thing) => (isPost(thing) ? thing.id : thing.said)
+
+/** A part of the kept order: the things under one heading. The first part has none. */
+export interface Part {
+  name: string | null
+  things: Thing[]
+}
+
+/** The kept order, which is what the Portfolio tab shows (Dom, 1 Dec). First the posts that were the
+ * Portfolio conversation, in that conversation's order. Then what was the Creator Brands conversation, each
+ * thing under its brand: the brands in the order they first come up there, and under each its own in the
+ * order they were in. ModRetro is the last of them, because the other posts about ModRetro that Shrug has
+ * saved follow on under it. Everything is in it once: a post that two lists have is where it first comes. */
+export const PARTS: Part[] = (() => {
+  const had = new Set<string>()
+  const once = (things: Thing[]) => things.filter((thing) => !had.has(keyOf(thing)) && (had.add(keyOf(thing)), true))
+  const first: Part = { name: null, things: once(saved as Famed[]) }
+  const brands = once(savedBrands as Thing[])
+  const others = once(ABOUT_MODRETRO.map((post) => ({ ...post, about: 'ModRetro' })))
+  const last = others[0]?.about ?? null
+  const names = [...new Set(brands.map((thing) => thing.about))]
+  const order = [...names.filter((name) => name !== last), ...(last ? [last] : [])]
+  return [first, ...order.map((name) => ({ name, things: [...brands.filter((thing) => thing.about === name), ...(name === last ? others : [])] }))]
 })()
+
+/** Everything, once each, in the kept order: "For You" is all of it, in an order of its own each visit. */
+export const FAMED: Thing[] = PARTS.flatMap((part) => part.things)
 
 /** The companies they are about, the most spoken of first, with how many posts each has here. */
 export const COMPANIES: { name: string; posts: number }[] = (() => {
   const count = new Map<string, number>()
-  for (const post of FAMED) count.set(post.about, (count.get(post.about) ?? 0) + 1)
+  for (const thing of FAMED) count.set(thing.about, (count.get(thing.about) ?? 0) + 1)
   return [...count].map(([name, posts]) => ({ name, posts })).sort((a, b) => b.posts - a.posts || a.name.localeCompare(b.name))
 })()
 
-/** Everyone in it, once each, by how much their posts here were liked. */
+/** Everyone who posted on X, once each, by how much their posts here were liked. (Words with no post behind
+ * them have no handle to lead to and no number to go by, so whoever said them is not among these.) */
 export const VOICES: (Poster & { likes: number })[] = (() => {
   const all = new Map<string, Poster & { likes: number }>()
   for (const post of FAMED) {
+    if (!isPost(post)) continue
     const had = all.get(post.by.handle)
     all.set(post.by.handle, { ...post.by, likes: (had?.likes ?? 0) + post.likes })
   }
   return [...all.values()].sort((a, b) => b.likes - a.likes)
-})()
-
-// ---- The Shrug calendars. What people posted when one arrived is in the Drops group chat (rooms/drops.json:
-// the parts "Shrug Calendar 2020" and "Shrug Calendar 2021"), read from the pictures of those posts that Shrug
-// keeps on its Drops pages. A picture of a post has no address on X and no numbers under it, so here each is
-// who said it, what they said and what they showed, and it leads nowhere.
-
-export interface Leaf {
-  key: string
-  /** Which calendar it was said of. */
-  of: string
-  /** Who said it; Shrug itself, for its own. */
-  by: Member
-  own: boolean
-  text: Run[]
-  shots: Shot[]
-  /** The post it answers, where it is an answer: who that was, and what they said. */
-  re?: { by: Member; text: Run[]; shots: Shot[] }
-}
-
-const SHRUG: Member = { name: 'Shrug' }
-
-export const CALENDAR: Leaf[] = (() => {
-  const people = drops.people as Member[]
-  const lines = drops.lines as Line[]
-  const who = (by: number) => (by < 0 ? SHRUG : (people[by] ?? SHRUG))
-  const out: Leaf[] = []
-  let part = ''
-  lines.forEach((line, n) => {
-    if (line.part) part = line.part
-    if (!/^Shrug Calendar/.test(part)) return
-    const answered = line.re ? ('line' in line.re ? lines[line.re.line] : null) : null
-    out.push({
-      key: `cal-${n}`,
-      of: part,
-      by: who(line.by),
-      own: line.by < 0,
-      text: line.text ?? [],
-      shots: line.shots ?? [],
-      re: answered ? { by: who(answered.by), text: answered.text ?? [], shots: answered.shots ?? [] } : line.re && 'by' in line.re ? { by: who(line.re.by), text: [{ t: line.re.text }], shots: [] } : undefined,
-    })
-  })
-  return out
 })()

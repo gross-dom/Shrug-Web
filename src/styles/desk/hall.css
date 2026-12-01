@@ -147,7 +147,10 @@
   scrollbar-color: #3e4144 transparent;
 }
 
+/* (the column beside comes first in the page, for the keyboard: apps/HallOfFame.tsx. It is still drawn at the right) */
 .mr-feed {
+  grid-row: 1;
+  grid-column: 1;
   min-width: 0;
   min-height: 100%;
   border-right: 1px solid var(--mr-line);
@@ -621,6 +624,8 @@ a.mr-day:hover {
 .mr-side {
   position: sticky;
   top: 0;
+  grid-row: 1;
+  grid-column: 2;
   display: grid;
   gap: 16px;
   min-width: 0;
@@ -807,63 +812,116 @@ a.mr-day:hover {
   height: 100%;
 }
 
-/* The companies, as X sets a row of topics over a feed: pills in a line that is drawn along, under the tabs
-   and staying there as the posts go by */
-.mr-chips {
+/* Whose posts these are (Dom, 1 Dec: "make it clear which one I'm clicked on"), as X heads a page that is one
+   account's: the way back at its left, the name, and under it how many posts. Under the tabs, and staying
+   there as the posts go by. It is there only once a company is chosen; a narrow window always has it (above). */
+.mr-head {
   position: sticky;
   top: 53px;
   z-index: 2;
-  display: flex;
-  gap: 8px;
-  padding: 10px 16px;
-  overflow-x: auto;
+  display: none;
+  align-items: center;
+  gap: 12px;
+  height: 53px;
+  padding: 0 16px 0 8px;
   border-bottom: 1px solid var(--mr-line);
   background: rgba(0, 0, 0, 0.65);
   -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);
-  scrollbar-width: none;
 }
 
-.mr-chips::-webkit-scrollbar {
-  display: none;
+.mr-head[data-chosen] {
+  display: flex;
 }
 
-.mr-chips button {
+.mr-head__back {
+  display: grid;
   flex: none;
-  height: 32px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: 999px;
-  background: none;
-  box-shadow: inset 0 0 0 1px #536471;
-  color: #e7e9ea;
-  font: inherit;
-  font-size: 14px;
-  font-weight: 700;
-  white-space: nowrap;
-  cursor: pointer;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  color: var(--mr-ink);
+  transition: background-color 0.2s;
 }
 
-.mr-chips button:hover {
+.mr-head__back:hover {
   background: rgba(231, 233, 234, 0.1);
 }
 
-.mr-chips button[aria-pressed='true'] {
+.mr-head__who {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.mr-head__who b {
+  overflow: hidden;
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 22px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mr-head__who span {
+  color: #8b98a5;
+  font-size: 13px;
+  line-height: 16px;
+}
+
+/* (the way to the list of companies: a narrow window's alone) */
+.mrwin .mr-head__list {
+  display: none;
+  flex: none;
+  align-items: center;
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px #536471;
+  color: var(--mr-ink);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.mrwin .mr-head__list:hover {
+  background: rgba(239, 243, 244, 0.1);
+}
+
+.mrwin .mr-head__list[aria-expanded='true'] {
   background: #eff3f4;
   box-shadow: none;
   color: #0f1419;
 }
 
-.mr-chips button:focus-visible {
-  outline: 2px solid #1d9bf0;
-  outline-offset: 2px;
+.mr-pick {
+  display: none;
 }
 
-/* The companies again in the column beside, as X lists what is being talked of: a name, and how many posts */
+/* The companies, in the column beside, as X lists what is being talked of: a logo, a name, and how many posts.
+   It is the one way to narrow the posts to a company, so every company is in it: the list is as tall as the
+   window has room for and is drawn along inside its box, a part of a row at its foot saying there is more. */
 .mr-trends {
-  margin: 0;
+  max-height: clamp(176px, 52cqh, 456px);
+  margin: 0 -16px -12px;
   padding: 0;
+  overflow-y: auto;
+  /* (a hairline under the box's heading, for the rows to be drawn along under) */
+  border-top: 1px solid var(--mr-line);
   list-style: none;
+  scrollbar-width: thin;
+  scrollbar-color: #3e4144 transparent;
+}
+
+.mr-firms h2 {
+  margin-bottom: 12px;
+}
+
+/* (in the narrow window's column it is the whole of what is showing, and as long as it is) */
+.mr-pick .mr-trends {
+  max-height: none;
+  margin: 0;
+  border-top: 0;
 }
 
 /* (a company's logo before its name, as a face is before a name under "Who's talking": Dom, 2 Dec) */
@@ -872,18 +930,18 @@ a.mr-day:hover {
   align-items: center;
   gap: 12px;
   width: 100%;
-  padding: 9px 16px;
+  padding: 8px 16px;
   border: 0;
   background: none;
   color: #e7e9ea;
   font: inherit;
   text-align: left;
   cursor: pointer;
+  transition: background-color 0.2s;
 }
 
-.mr-trends button:hover,
-.mr-trends button[aria-pressed='true'] {
-  background: rgba(231, 233, 234, 0.06);
+.mr-trends button:hover {
+  background: rgba(231, 233, 234, 0.1);
 }
 
 .mr-trends button:focus-visible {
@@ -891,46 +949,111 @@ a.mr-day:hover {
   outline-offset: -2px;
 }
 
-.mr-trends button > span:last-child {
+.mr-trends__name {
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: 1px;
   min-width: 0;
 }
 
 .mr-trends b {
+  overflow: hidden;
   font-size: 15px;
   font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.mr-trends button > span:last-child > span {
-  /* (lighter than X's grey, which does not read on a row that is pressed or under the pointer) */
+.mr-trends b + span {
+  /* (lighter than X's grey, which does not read on a row under the pointer) */
   color: #8b98a5;
   font-size: 13px;
 }
 
+/* The one chosen (Dom, 1 Dec: "make it clear which one I'm clicked on") is the lit row, as the lit pill was the
+   one pressed in the row of pills this list took over from: X's near-white with its near-black on it, the name
+   a weight heavier, and a tick at its end. */
+.mr-trends button[aria-current='true'],
+.mr-trends button[aria-current='true']:hover {
+  background: #eff3f4;
+  color: #0f1419;
+}
+
+.mr-trends button[aria-current='true'] b {
+  font-weight: 800;
+}
+
+.mr-trends button[aria-current='true'] b + span {
+  color: #536471;
+}
+
+.mr-trends__on {
+  flex: none;
+}
+
 /* (a logo here is a disc, as the faces under it are; on this black it has a hairline round it and no shadow,
-   so that a black logo keeps its edge) */
-.mr-trends .logo {
+   so that a black logo keeps its edge. A company the portfolio has no logo for has its letter on X's own grey) */
+.hfwin .logo {
   border-radius: 50%;
   box-shadow: 0 0 0 1px var(--mr-line);
 }
 
-.mr-trends .logo::after {
+.hfwin .logo::after {
   content: none;
 }
 
-/* A post read from a picture of it (the calendars'): it leads nowhere, so nothing of it answers the pointer */
-.mr-post--leaf .mr-row {
+.hfwin .logo[data-empty] {
+  background: #333639;
+  color: #e7e9ea;
+}
+
+.mr-trends__all {
+  display: block;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--mr-line);
+}
+
+.mr-trends__all svg {
+  display: block;
+}
+
+/* A part of the Portfolio tab's kept order: a brand's name over its posts, set as X sets a heading in a feed */
+.mr-part__name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 14px 16px 13px;
+  border-bottom: 1px solid var(--mr-line);
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 24px;
+}
+
+.mr-part__name small {
+  margin-left: auto;
+  color: #8b98a5;
+  font-size: 13px;
+  font-weight: 400;
+}
+
+/* Words with no post behind them (the brands' that Shrug kept as a screenshot, or from a wall of their own):
+   they are not on X to be opened, so nothing of them answers the pointer but the page they say they are from */
+.mr-post--said .mr-row,
+.mr-post--said .mr-photo {
   cursor: default;
 }
 
-.mr-post--leaf .mr-photo {
-  cursor: default;
+.mr-post--said .mr-row:hover {
+  background: none;
 }
 
-.mr-post--leaf .mr-day {
-  color: #71767b;
+.mrwin .mr-from {
+  color: var(--mr-link);
 }
 
 .mr-at {
@@ -947,8 +1070,27 @@ a.mr-day:hover {
   font-weight: 700;
 }
 
-.mr-inside .mr-by {
-  display: flex;
-  align-items: center;
-  gap: 6px;
+/* A window too narrow for the column beside (above: the posts alone). The companies are that column's, and
+   they are the one way to narrow the posts, so here the head over the posts is always there and has the way
+   to them at its end: the list, asked for, stands where the posts are until a company is chosen from it. */
+@container (max-width: 900px) {
+  .mr-head {
+    display: flex;
+  }
+
+  .mr-head:not([data-chosen]) {
+    padding-left: 16px;
+  }
+
+  .mrwin .mr-head__list {
+    display: inline-flex;
+  }
+
+  .mr-pick {
+    display: block;
+  }
+
+  .mr-pick + .mr-things {
+    display: none;
+  }
 }

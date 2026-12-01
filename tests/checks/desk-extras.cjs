@@ -97,29 +97,19 @@ const check = (name, ok, detail = '') => {
   check('and back over the head of the line, it is the first in it', /^notes investors /.test(now.line) && now.free === '' && now.corner === 'apps' && now.over === 0, JSON.stringify(now))
 
   // ---- the Updates folder, to someone who is not an LP: the way to ask about becoming one. It opens
-  // Accredited Investors Only (Dom, 27 Nov: it opened a message to Shrug in Messages), which needs an account
-  // (1 Dec): a visitor who presses it is asked to log in, and it opens once they are in
+  // Accredited Investors Only (Dom, 27 Nov: it opened a message to Shrug in Messages), which needs no account
+  // (1 Dec, evening: the flow "does not require log-in to use". For a day before that a visitor who pressed it
+  // was asked to log in, and it opened once they were in)
   await p.goto(new URL('?still&empty&open=updates', BASE).href)
   await p.waitForSelector('.wf[data-app="updates"][data-open] .upd-note', { timeout: 20000 })
   await p.waitForTimeout(600)
   const locked = await p.evaluate(() => [...document.querySelectorAll('.wf[data-app="updates"] .upd-note button')].map((b) => b.textContent.trim()).join(' | '))
   check('under its list the folder has, beside Log In, the way to ask about becoming an LP', locked === 'Log In | Enquire about becoming an LP', locked)
   await p.locator('.updates__enquire').click()
-  await p.waitForSelector('.account input[type=email]', { timeout: 8000 })
-  await p.waitForTimeout(400)
-  const door = await p.evaluate(() => ({ head: document.querySelector('.account__head')?.textContent, win: !!document.querySelector('.wf[data-app="investors"][data-open]'), messages: !!document.querySelector('.wf[data-app="messages"] .im-to') }))
-  check('pressed by a visitor, it lets Log In down for Accredited Investors Only, which does not open for nobody; no message to Shrug is begun', door.head === 'Log in to continue' && !door.win && !door.messages, JSON.stringify(door))
-  await p.locator('.account input[type=email]').fill('drew@example.com')
-  await p.keyboard.press('Enter'); await p.waitForTimeout(900)
-  // (the six digits their inbox was sent, before a number is asked: Dom, 1 Dec. account.cjs holds the steps)
-  await p.keyboard.type('246810'); await p.waitForTimeout(1500)
-  await p.keyboard.type('4155550194'); await p.keyboard.press('Enter'); await p.waitForTimeout(900)
-  await p.keyboard.type('246810'); await p.waitForTimeout(1500)
-  await p.keyboard.type('Drew Example'); await p.locator('.account__go').click()
   await p.waitForSelector('.wf[data-app="investors"][data-open] .inv-page', { timeout: 15000 })
   await p.waitForTimeout(900)
-  const asking = await p.evaluate(() => ({ front: document.querySelector('.wf[data-active]')?.dataset.app, head: document.querySelector('.wf[data-app="investors"] .inv-page h1')?.textContent ?? '', messages: !!document.querySelector('.wf[data-app="messages"] .im-to') }))
-  check('once they are logged in it opens, in front, on its first page', asking.front === 'investors' && asking.head === 'Accredited Investors Only' && !asking.messages, JSON.stringify(asking))
+  const asking = await p.evaluate(() => ({ front: document.querySelector('.wf[data-active]')?.dataset.app, head: document.querySelector('.wf[data-app="investors"] .inv-page h1')?.textContent ?? '', sheet: !!document.querySelector('.account'), bar: [...document.querySelector('.menubar__login').childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').trim(), messages: !!document.querySelector('.wf[data-app="messages"] .im-to') }))
+  check('pressed by a visitor, it opens Accredited Investors Only, in front, on its first page: no Log In is let down, nobody is logged in, and no message to Shrug is begun', asking.front === 'investors' && asking.head === 'Accredited Investors Only' && !asking.sheet && asking.bar === 'Log In' && !asking.messages, JSON.stringify(asking))
   check('nothing went wrong on the way', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
   await t.ctx.close()
 

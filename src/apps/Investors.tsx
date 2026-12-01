@@ -1,8 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { Check, ChevronLeft } from 'lucide-react'
-import { countOf, INVESTORS, pathOf, type Question, type Survey } from '../data/investors'
+import { accountLine, countOf, INVESTORS, pathOf, questionsOf, written, wrongWith, type Answers, type Question, type Survey, type Typed } from '../data/investors'
 import { Window } from '../kit/window'
-import { account, type Member } from '../os/account'
+import { account, type Account } from '../os/account'
 import { useThen } from '../os/era'
 import { AppIcon } from '../os/icons'
 import { launchApp } from '../os/launch'
@@ -15,36 +15,27 @@ import '../styles/desk/investors.css'
 // Accredited Investors Only (Dom, 27 Nov): a few questions, one to a page, set out as Apple sets a setup
 // out: a large question, its choices as rows to press, one button.
 //
-// It needs an account (Dom, 1 Dec: "Obviously can't be accessed without an account"): asked for by nobody
-// logged in, Log In is let down and this opens once they are in (os/wm.ts, NEEDS_ACCOUNT). So nothing here is
-// written for someone logged out. There is one set of questions for whoever is logged in, whatever their
-// level (data/investors.ts). The first is "Have you invested with Shrug previously?", and what follows goes
-// by the answer: someone who has not is asked what, how much and how often; someone who has is asked about
-// SPVs and which deals they want to see. Its last page’s button opens the Updates folder, where they see what they
-// have access to, or the Shrug Capital Update, which is everyone's. The Updates folder's "Enquire about
-// becoming an LP" opens this.
+// Anyone opens it, logged in or not (Dom, 1 Dec, evening: the flow "requires a real email at the end of the
+// survey and does not require log-in to use". For a day before that it needed an account, and Log In was let
+// down for a visitor who asked for it). There is one set of questions for everyone, whatever their level
+// (data/investors.ts). The first is "Have you invested with Shrug previously?", and what follows goes by the
+// answer: someone who has not is asked what, how much and how often; someone who has is asked about SPVs and
+// which deals they want to see. Either way the last question is where Shrug can write back: an email address,
+// which must be a real one (data/investors.ts, wrongWith: what is wrong with it is said under the field, and
+// Submit waits), and a name. Someone logged in finds their own in both and may change them. Nothing is sent to
+// the address and no code confirms it: that would be the log-in Dom asked it not to have. Its last page’s
+// button opens the Updates folder, where they see what they have access to, or the Shrug Capital Update, which
+// is everyone's. The Updates folder's "Enquire about becoming an LP" opens this.
 //
 // What is sent goes where a letter written in Mail goes (src/phone/apps/outbox.ts): Shrug's inbox takes it
-// as a form, with who to answer. The demo sends nothing and says so; a live site with no inbox yet hands it
-// to the visitor's own mail app. Only the desktop has it.
+// as a form, with the address they gave as who to answer, and says whether they were logged in and as what.
+// The demo sends nothing and says so; a live site with no inbox yet hands it to the visitor's own mail app.
+// Only the desktop has it.
 
-type Answers = Record<string, string[]>
-type Typed = Record<'name' | 'email' | 'note', string>
-
-const ADDRESS = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-
-/** Whether a question has been answered well enough to go on from. */
+/** Whether a question has been answered well enough to go on from. An email address must be a real one. */
 function answered(q: Question, answers: Answers, typed: Typed): boolean {
   if (q.kind !== 'fields') return (answers[q.id]?.length ?? 0) > 0
-  return (q.fields ?? []).every((field) => field.optional || (field.kind === 'email' ? ADDRESS.test(typed[field.id].trim()) : typed[field.id].trim().length > 0))
-}
-
-/** What is sent to Shrug: each question they were asked by its name and what was answered, a line each. */
-export function written(questions: Question[], answers: Answers, typed: Typed): string {
-  return questions
-    .map((q) => (q.kind === 'fields' ? (q.fields ?? []).filter((field) => typed[field.id].trim()).map((field) => `${field.label}: ${typed[field.id].trim()}`) : [`${q.label}: ${(answers[q.id] ?? []).join(', ')}`]))
-    .flat()
-    .join('\n')
+  return (q.fields ?? []).every((field) => field.optional || (field.kind === 'email' ? !wrongWith(typed[field.id]) : typed[field.id].trim().length > 0))
 }
 
 function Choices({ q, picked, onPick, onChosen }: { q: Question; picked: string[]; onPick: (next: string[]) => void; onChosen?: (next: string[]) => void }) {
@@ -75,32 +66,45 @@ function Choices({ q, picked, onPick, onChosen }: { q: Question; picked: string[
   )
 }
 
-function Fields({ q, typed, onType, then }: { q: Question; typed: Typed; onType: (next: Typed) => void; then: boolean }) {
+/** `wrong` is what is wrong with the email address, once it is time to say so (see `told`, in Flow): it is said
+ * under that field. `onLeave` is told when the address's field is left. */
+function Fields({ q, typed, onType, then, wrong, onLeave }: { q: Question; typed: Typed; onType: (next: Typed) => void; then: boolean; wrong: string | null; onLeave: () => void }) {
   return (
     <div className="inv-fields">
       {(q.fields ?? []).map((field) => (
-        <label key={field.id} className="inv-field">
-          {/* (in 2002 a field is named at its left with a colon, and says under its name that it may be left
-              empty, as that system's assistant set a form out; it had no words waiting inside a field) */}
-          <span>
-            {then && !/[?:.]$/.test(field.label) ? `${field.label}:` : field.label}
-            {then && field.optional && <small>(optional)</small>}
-          </span>
-          {field.kind === 'words' ? (
-            <textarea rows={3} placeholder={then ? undefined : field.hint} value={typed[field.id]} onChange={(e) => onType({ ...typed, [field.id]: e.target.value })} />
-          ) : (
-            <input
-              type={field.kind === 'email' ? 'email' : 'text'}
-              inputMode={field.kind === 'email' ? 'email' : undefined}
-              autoComplete={field.kind === 'email' ? 'email' : 'name'}
-              autoCapitalize={field.kind === 'email' ? 'none' : 'words'}
-              spellCheck={false}
-              placeholder={then ? undefined : field.hint}
-              value={typed[field.id]}
-              onChange={(e) => onType({ ...typed, [field.id]: e.target.value })}
-            />
+        <Fragment key={field.id}>
+          <label className="inv-field" data-wrong={(field.kind === 'email' && !!wrong) || undefined}>
+            {/* (in 2002 a field is named at its left with a colon, and says under its name that it may be left
+                empty, as that system's assistant set a form out; it had no words waiting inside a field) */}
+            <span>
+              {then && !/[?:.]$/.test(field.label) ? `${field.label}:` : field.label}
+              {then && field.optional && <small>(optional)</small>}
+            </span>
+            {field.kind === 'words' ? (
+              <textarea rows={3} placeholder={then ? undefined : field.hint} value={typed[field.id]} onChange={(e) => onType({ ...typed, [field.id]: e.target.value })} />
+            ) : (
+              <input
+                type={field.kind === 'email' ? 'email' : 'text'}
+                inputMode={field.kind === 'email' ? 'email' : undefined}
+                autoComplete={field.kind === 'email' ? 'email' : 'name'}
+                autoCapitalize={field.kind === 'email' ? 'none' : 'words'}
+                spellCheck={false}
+                placeholder={then ? undefined : field.hint}
+                value={typed[field.id]}
+                onChange={(e) => onType({ ...typed, [field.id]: e.target.value })}
+                {...(field.kind === 'email' ? { 'aria-required': true, 'aria-invalid': !!wrong || undefined, 'aria-describedby': 'inv-wrong', onBlur: onLeave } : null)}
+              />
+            )}
+          </label>
+          {/* (what is wrong with the address, in plain words, under its field: always there to be read out,
+              and empty when nothing is. It is beside the field's label and not in it, so that the field keeps
+              its own name) */}
+          {field.kind === 'email' && (
+            <p id="inv-wrong" className="inv-wrong" role="status">
+              {wrong ?? ''}
+            </p>
           )}
-        </label>
+        </Fragment>
       ))}
     </div>
   )
@@ -113,23 +117,40 @@ const CHOSEN_MS = 240
  * everyone's. (It opened by itself after a moment until Dom's second note of 1 Dec: "don’t auto open updates".) */
 const toUpdates = () => (launchApp('updates'), closeApp('investors'))
 
-/** What their account is, as it is said to Shrug with their answers: "LP · Shrug 2, Shrug 4", "Investor", or "Member" for someone not on the list. */
-const levelOf = (who: Member) => (who.roles.length ? `${who.roles.join(' · ')}${who.funds.length ? ` · ${who.funds.join(', ')}` : ''}` : 'Member')
+/** Whether they were logged in when they answered, and as what: said to Shrug with their answers (data/investors.ts). */
+const accountOf = (who: Account) => accountLine(who.status === 'member' ? who : null)
+/** What an account has for the last question's fields: a member's name and address, and nothing for anyone else. */
+const ownOf = (who: Account) => (who.status === 'member' ? { name: who.name, email: who.email } : { name: '', email: '' })
 
-/** The questions, gone through by whoever is logged in. */
-function Flow({ survey, who }: { survey: Survey; who: Member }) {
+/** The questions, gone through by anyone: logged in or not. */
+function Flow({ survey, who }: { survey: Survey; who: Account }) {
   // -1 is its first page, the questions are 0 and up, and the last is the page after them
   const [step, setStep] = useState(-1)
   const [dir, setDir] = useState<1 | -1>(1)
   /** In 2002 it is set out as that system's Setup Assistant was (Dom's pictures of it, 30 Nov): styles/era-2002-apps.css. */
   const then = useThen()
   const [answers, setAnswers] = useState<Answers>({})
-  const [typed, setTyped] = useState<Typed>({ name: who.name, email: who.email, note: '' })
+  const [typed, setTyped] = useState<Typed>({ ...ownOf(who), note: '' })
+  // Someone logged in finds their name and address already there, and may change them. They are written in
+  // when it is known who is here, and when that changes while the questions are open (they log in part-way,
+  // or out): what the account wrote in is replaced, and what they typed themselves is left as they typed it
+  const own = ownOf(who)
+  const had = useRef(own)
+  useEffect(() => {
+    const before = had.current
+    had.current = { name: own.name, email: own.email }
+    if (before.name === own.name && before.email === own.email) return
+    setTyped((t) => ({ ...t, name: !t.name.trim() || t.name === before.name ? own.name : t.name, email: !t.email.trim() || t.email === before.email ? own.email : t.email }))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [own.name, own.email])
+  /** It is time to say what is wrong with the address: its field has been left, Submit has been tried, or the
+   * page came with an address already in it. Until then nobody is told off for an address they are still typing. */
+  const [told, setTold] = useState(false)
   const [state, setState] = useState<'asking' | 'sending' | 'failed'>('asking')
   const [how, setHow] = useState<'sent' | 'demo' | 'handed' | null>(null)
-  // The first question, and then the ones its answer leads to (none, until it is answered)
+  // The first question, then the ones its answer leads to (none, until it is answered), and last where to write back
   const path = pathOf(survey, answers)
-  const questions = [survey.first, ...(path?.questions ?? [])]
+  const questions = questionsOf(survey, answers)
   const total = countOf(survey, answers)
   const q = step >= 0 && step < total ? (questions[step] ?? null) : null
   const done = step >= total
@@ -145,6 +166,8 @@ function Flow({ survey, who }: { survey: Survey; who: Member }) {
     setDir(to > step ? 1 : -1)
     setStep(to)
     setState('asking')
+    // (an address that is already in the last question's field as its page comes is told at once what is wrong with it)
+    setTold(!!typed.email.trim())
   }
   const page = useRef<HTMLDivElement>(null)
 
@@ -173,12 +196,13 @@ function Flow({ survey, who }: { survey: Survey; who: Member }) {
   }
 
   const subject = path?.subject ?? ''
-  const text = written(questions, answers, typed)
+  const text = written(questions, answers, typed, accountOf(who))
   const send = () => {
     if (state === 'sending' || !path) return
     setState('sending')
-    // (who to answer is who is logged in; what their account is goes with it, so that Shrug can tell an LP's answers from anyone's)
-    void postToShrug({ via: 'accredited', kind: path.id, from: (typed.name || who.name).trim(), email: (typed.email || who.email).trim(), account: levelOf(who), subject, text }).then((went) => {
+    // (who to answer is the address they gave on the last page; whether they were logged in, and as what, goes
+    // with it, so that Shrug can tell an LP's answers from anyone's)
+    void postToShrug({ via: 'accredited', kind: path.id, from: typed.name.trim(), email: typed.email.trim(), account: accountOf(who), subject, text }).then((went) => {
       if (went === 'failed') return setState('failed')
       // (counted: the answers sent. In the demo, which sends nothing, that they were pressed to be)
       track('survey_sent')
@@ -189,7 +213,8 @@ function Flow({ survey, who }: { survey: Survey; who: Member }) {
   const onSubmit = (e: FormEvent) => {
     e.preventDefault()
     if (done) return toUpdates()
-    if (!ready) return
+    // (Submit tried with the address wrong, by Return in its field: what is wrong is said, and the field has the keyboard)
+    if (!ready) return q?.kind === 'fields' ? (setTold(true), page.current?.querySelector<HTMLElement>('input[type=email]')?.focus()) : undefined
     if (!last) return go(step + 1)
     // (a live site with no inbox yet: the button is a link to their own mail app, and this is not reached)
     if (CAN_POST) send()
@@ -226,7 +251,11 @@ function Flow({ survey, who }: { survey: Survey; who: Member }) {
           <>
             <h1 tabIndex={-1}>{q.title}</h1>
             {q.says && <p>{q.says}</p>}
-            {q.kind === 'fields' ? <Fields q={q} typed={typed} then={then} onType={(next) => (setTyped(next), setState('asking'))} /> : <Choices q={q} picked={answers[q.id] ?? []} onPick={(next) => (setAnswers({ ...answers, [q.id]: next }), setState('asking'))} onChosen={goesOn ? choose : undefined} />}
+            {q.kind === 'fields' ? (
+              <Fields q={q} typed={typed} then={then} wrong={told ? wrongWith(typed.email) : null} onLeave={() => setTold(true)} onType={(next) => (setTyped(next), setState('asking'))} />
+            ) : (
+              <Choices q={q} picked={answers[q.id] ?? []} onPick={(next) => (setAnswers({ ...answers, [q.id]: next }), setState('asking'))} onChosen={goesOn ? choose : undefined} />
+            )}
           </>
         ) : (
           <>
@@ -279,15 +308,8 @@ export function InvestorsApp() {
   const who = useStore(account, (s) => s)
   return (
     <Window className="app invwin" lightsSize="large" body={{ className: 'invwin__body' }}>
-      {who.status !== 'member' ? (
-        // (it is open only for someone logged in: os/wm.ts. This is what a reload shows until it is known who is)
-        <div className="inv inv--wait" role="status">
-          One moment…
-        </div>
-      ) : (
-        // (whoever is asked is asked from the start: another account begins the questions again)
-        <Flow key={who.email} survey={INVESTORS} who={who} />
-      )}
+      {/* (anyone is asked, logged in or not: what they have answered is kept if they log in or out part-way) */}
+      <Flow survey={INVESTORS} who={who} />
     </Window>
   )
 }

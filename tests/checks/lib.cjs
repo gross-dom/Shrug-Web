@@ -348,7 +348,7 @@ exports.PHONE_SCREENS = [
   ['messages-group', 'messages', ['c:group']],
   ['messages-new', 'messages', ['new']],
   ['messages-details', 'messages', ['c:group'], 'details'],
-  ['messages-room', 'messages', ['c:creators']],
+  ['messages-room', 'messages', ['c:drops']],
   ['contacts', 'finder', []],
   ['contacts-card', 'finder', ['co:Varda']],
   ['contacts-mine', 'finder', ['me']],

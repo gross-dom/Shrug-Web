@@ -1,14 +1,23 @@
-// What Dom's notes of 27 Nov added for investors, and around them: Accredited Investors Only, which needs an
-// account and is one set of questions for whoever is logged in (1 Dec: the first is whether they have
-// invested with Shrug before, what follows goes by the answer, and it ends in the Updates folder); the Updates
-// folder as anyone is shown it (the Shrug Capital Update for everyone, each fund's update locked); the
+// What Dom's notes of 27 Nov added for investors, and around them: Accredited Investors Only, which is one set
+// of questions for anyone, logged in or not (1 Dec: the first is whether they have invested with Shrug before,
+// what follows goes by the answer, and it ends in the Updates folder; that evening: it "requires a real email at
+// the end of the survey and does not require log-in to use"); the Updates folder as anyone is shown it (the Shrug Capital Update for everyone, each fund's update locked); the
 // Investor Portal folder, which is empty; the emails in Mail that are for someone logged in; Workspace's
 // catalogue; and shelves with no prices.
 // (Updates and Investor Portal were out on the desk until 30 Nov, when Dom put them in the Bench, whose place Apps took on 1 Dec: the folder in
 // the desk's corner: they are opened from there.)
 //   node investors.cjs http://127.0.0.1:4273/
+const path = require('path')
 const A = require('./lib.cjs')
 const BASE = process.argv[2] || A.BASE
+
+/** What the questions are made of and what is sent to Shrug of them, as the window has them (src/data/investors.ts), made into something this can run. */
+function theSurvey() {
+  const out = require('esbuild').buildSync({ entryPoints: [path.join(__dirname, '..', '..', 'src', 'data', 'investors.ts')], bundle: true, format: 'cjs', write: false, logLevel: 'silent' })
+  const mod = { exports: {} }
+  new Function('module', 'exports', out.outputFiles[0].text)(mod, mod.exports)
+  return mod.exports
+}
 
 let failed = 0
 const check = (name, ok, detail = '') => {
@@ -23,7 +32,7 @@ const check = (name, ok, detail = '') => {
   const P = '.wf[data-app="preview"]'
   const M = '.wf[data-app="mail"]'
   const W = '.wf[data-app="workspace"]'
-  const page = (p) => p.evaluate((I) => { const w = document.querySelector(I); const pg = w?.querySelector('.inv-page'); return pg ? { kind: pg.dataset.kind, head: pg.querySelector('h1')?.textContent ?? '', says: [...pg.querySelectorAll(':scope > p')].map((x) => x.textContent).join(' / '), choices: [...pg.querySelectorAll('.inv-choice')].map((c) => `${c.textContent}${c.getAttribute('aria-checked') === 'true' ? '*' : ''}`), role: pg.querySelector('.inv-choices')?.getAttribute('role') ?? null, go: w.querySelector('.inv-go')?.textContent.trim(), ready: w.querySelector('.inv-go')?.getAttribute('aria-disabled') !== 'true', back: !!w.querySelector('.inv-back'), steps: [...w.querySelectorAll('.inv-steps i')].map((i) => (i.hasAttribute('data-on') ? '1' : '0')).join(''), link: w.querySelector('.inv-link')?.textContent.trim() ?? null } : null }, I)
+  const page = (p) => p.evaluate((I) => { const w = document.querySelector(I); const pg = w?.querySelector('.inv-page'); return pg ? { kind: pg.dataset.kind, head: pg.querySelector('h1')?.textContent ?? '', says: [...pg.querySelectorAll(':scope > p')].map((x) => x.textContent).join(' / '), choices: [...pg.querySelectorAll('.inv-choice')].map((c) => `${c.textContent}${c.getAttribute('aria-checked') === 'true' ? '*' : ''}`), role: pg.querySelector('.inv-choices')?.getAttribute('role') ?? null, go: w.querySelector('.inv-go')?.textContent.trim(), ready: w.querySelector('.inv-go')?.getAttribute('aria-disabled') !== 'true', back: !!w.querySelector('.inv-back'), steps: [...w.querySelectorAll('.inv-steps i')].map((i) => (i.hasAttribute('data-on') ? '1' : '0')).join(''), link: w.querySelector('.inv-link')?.textContent.trim() ?? null, wrong: pg.querySelector('.inv-wrong')?.textContent ?? null, email: pg.querySelector('input[type=email]')?.value ?? null, name: pg.querySelector('input[type=text]')?.value ?? null } : null }, I)
   const go = async (p) => { await p.locator(`${I} .inv-go`).click(); await p.waitForTimeout(650) }
   const pick = async (p, text) => { await p.locator(`${I} .inv-choice`, { hasText: text }).first().click(); await p.waitForTimeout(150) }
   /** A row pressed where it is the one answer: it is ticked, and the next question comes (Dom, 1 Dec). */
@@ -49,53 +58,60 @@ const check = (name, ok, detail = '') => {
     await p.locator('.account__go').click(); await p.waitForTimeout(1900)
   }
 
-  // ---- Accredited Investors Only needs an account (Dom, 1 Dec: "Obviously can't be accessed without an
-  // account"): asked for by a visitor, Log In is let down, and it opens once they are in
+  // ---- what a real email address is (Dom, 1 Dec: it "requires a real email at the end of the survey"). Nothing is
+  // sent to the address and no code confirms it, so it is what reading it can tell: a whole address, at a domain
+  // that could receive mail, and not at a name kept for examples and tests. Read off the rule itself
+  const S = theSurvey()
+  const WHOLE = 'That isn’t a whole email address.'
+  const DOMAIN = 'The part after the @ isn’t a whole domain. It should end in something like .com.'
+  const EXAMPLE = 'That’s an example address. Enter one we can reach you at.'
+  const REAL = ['pat@shrug.vip', 'Pat.O’Neil+lp@mail.shrug.vc', 'p@a.co', 'pat@sub.domain.co.uk', ' pat@shrug.vip ', 'pat@Shrug.VIP', 'pat@exampleco.com', 'pat@example.co', 'pat@testing.com', 'pat@müller.de']
+  const NOT = [
+    ['', 'Enter your email address.'], ['   ', 'Enter your email address.'],
+    ['pat', WHOLE], ['pat@', WHOLE], ['@shrug.vip', WHOLE], ['pat@@shrug.vip', WHOLE], ['pat pat@shrug.vip', WHOLE], ['pat@shrug.vip, sam@shrug.vip', WHOLE], ['<pat@shrug.vip>', WHOLE], ['.pat@shrug.vip', WHOLE], ['pat..o@shrug.vip', WHOLE],
+    ['pat@nowhere', DOMAIN], ['pat@localhost', DOMAIN], ['pat@shrug.v', DOMAIN], ['pat@shrug.123', DOMAIN], ['pat@.vip', DOMAIN], ['pat@shrug..vip', DOMAIN], ['pat@shrug.vip.', DOMAIN], ['pat@-shrug.vip', DOMAIN], ['pat@shrug_co.vip', DOMAIN],
+    ['pat@example.com', EXAMPLE], ['pat@example.net', EXAMPLE], ['pat@example.org', EXAMPLE], ['pat@mail.example.com', EXAMPLE], ['PAT@EXAMPLE.COM', EXAMPLE], ['pat@shrug.test', EXAMPLE], ['pat@shrug.example', EXAMPLE], ['pat@shrug.invalid', EXAMPLE], ['pat@shrug.localhost', EXAMPLE],
+  ]
+  const ruled = { real: REAL.filter((address) => S.wrongWith(address) !== null), not: NOT.filter(([address, why]) => S.wrongWith(address) !== why).map(([address]) => `${address}: ${S.wrongWith(address)}`) }
+  check('a real email address is a whole one, at a domain that could receive mail (names joined by dots, the last two letters or more), and not at a name kept for examples and tests (example.com, .net and .org, and anything ending .test, .example, .invalid or .localhost); what is wrong with any other is said in plain words, one of four', ruled.real.length === 0 && ruled.not.length === 0, JSON.stringify(ruled))
+  // (and what is sent to Shrug of the answers: the address they gave, and whether they were logged in and as what)
+  const asked = S.questionsOf(S.INVESTORS, { invested: ['Yes'] })
+  const answers = { invested: ['Yes'], spvs: ['Tell me more'], stage: ['Seed', 'Series A'], category: ['Deep tech'], channel: ['Email'] }
+  const sentBy = (who) => S.written(asked, answers, { name: 'Pat Example', email: 'pat@shrug.vip', note: '' }, S.accountLine(who))
+  const said = { visitor: sentBy(null), member: sentBy({ email: 'riley@shrug.vip', roles: [], funds: [] }), lp: sentBy({ email: 'lp@shrug.vip', roles: ['LP'], funds: ['Shrug 2', 'Shrug 4'] }) }
+  check('what is sent to Shrug has each answer on a line, then the address to answer and the name, and last whether they were logged in and as what: “Not logged in” for a visitor, the account’s own address and “Member” for a member, its Role and funds for an LP', said.visitor === 'Invested with Shrug previously: Yes\nInterested in SPVs: Tell me more\nStages: Seed, Series A\nCategories: Deep tech\nSend by: Email\nEmail: pat@shrug.vip\nName: Pat Example\nAccount: Not logged in' && said.member.endsWith('\nEmail: pat@shrug.vip\nName: Pat Example\nAccount: Logged in as riley@shrug.vip (Member)') && said.lp.endsWith('\nAccount: Logged in as lp@shrug.vip (LP · Shrug 2, Shrug 4)'), JSON.stringify(said.visitor))
+  check('both ways through the questions end in the same last one, where to write back: an email address, which is not optional, and a name, which is', ['Yes', 'No'].every((way) => { const last = S.questionsOf(S.INVESTORS, { invested: [way] }).pop(); return last.id === 'contact' && last.kind === 'fields' && last.fields.map((field) => `${field.id}:${field.kind}:${field.optional ? 'optional' : 'needed'}`).join() === 'email:email:needed,name:text:optional' }) && S.questionsOf(S.INVESTORS, {}).length === 1 && S.countOf(S.INVESTORS, { invested: ['Yes'] }) === 6 && S.countOf(S.INVESTORS, { invested: ['No'] }) === 7 && S.countOf(S.INVESTORS, {}) === 7, JSON.stringify(['Yes', 'No'].map((way) => S.questionsOf(S.INVESTORS, { invested: [way] }).map((q) => q.id).join())))
+
+  // ---- Accredited Investors Only needs no account (Dom, 1 Dec, evening: the flow "does not require log-in to
+  // use". For a day before that it did: asked for by a visitor, Log In was let down, and it opened once they were in)
   let t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty' })
   let p = t.page
   await p.waitForTimeout(1600)
+  const bar = (p) => p.evaluate(() => [...document.querySelector('.menubar__login').childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').trim())
   const icon = await p.evaluate(() => { const el = document.querySelector('[data-desk="investors"]'); const name = el?.querySelector('.desk__name'); return { says: el?.getAttribute('aria-label'), first: document.querySelector('.desk .desk__item')?.dataset.desk, lines: name ? Math.round(name.getBoundingClientRect().height / 15) : 0, drawn: !!el?.querySelector('svg.app-icon'), dock: document.querySelectorAll('.dock [data-dock-app="investors"]').length } })
   // (it was under Updates, which is in Apps now: Dom, 30 Nov and 1 Dec. What it says of itself has its last two
   // words held together by a space that does not break, which lib.cjs writes out: A.DESK)
   check('Accredited Investors Only is on the desk, the first of its line, its name on two lines, and is not in the Dock', icon.first === 'investors' && icon.says === A.DESK[0][1] && icon.lines === 2 && icon.drawn && icon.dock === 0, JSON.stringify(icon))
   await p.locator('[data-desk="investors"]').dblclick()
-  await p.waitForSelector('.account input[type=email]', { timeout: 8000 })
-  await p.waitForTimeout(500)
-  const door = await p.evaluate((I) => ({ win: !!document.querySelector(`${I}[data-open]`), head: document.querySelector('.account__head')?.textContent, lead: document.querySelector('.account__lead')?.textContent, typing: document.activeElement?.matches('.account input[type=email]') ?? false }), I)
-  check('opened by a visitor, it does not open: Log In is let down, which says what for, with the keyboard in its field', !door.win && door.head === 'Log in to continue' && door.lead === 'Accredited Investors Only needs an account. Log in or sign up to get started.' && door.typing, JSON.stringify(door))
-  await p.keyboard.press('Escape'); await p.waitForTimeout(500)
-  const left = await p.evaluate((I) => ({ win: !!document.querySelector(`${I}[data-open]`), sheet: !!document.querySelector('.account'), wins: document.querySelectorAll('.wf[data-open]').length }), I)
-  check('Log In put away without logging in: nothing opens', !left.win && !left.sheet && left.wins === 0, JSON.stringify(left))
-  await p.locator('[data-desk="investors"]').dblclick()
-  await p.waitForSelector('.account input[type=email]', { timeout: 8000 })
-  await p.locator('.account input[type=email]').fill('pat@example.com')
-  await p.keyboard.press('Enter'); await p.waitForTimeout(900)
-  // (the six digits their inbox was sent, which log nobody in: Dom, 1 Dec. Then a number, and its six digits)
-  await p.keyboard.type('246810'); await p.waitForTimeout(1500)
-  await p.keyboard.type('4155550192'); await p.keyboard.press('Enter'); await p.waitForTimeout(900)
-  await p.keyboard.type('246810'); await p.waitForTimeout(1500)
-  // (they are in, and Log In is still asking what they are called: the window waits for it to be put away)
-  const waits = await p.evaluate((I) => ({ win: !!document.querySelector(`${I}[data-open]`), head: document.querySelector('.account__head')?.textContent }), I)
-  check('logged in, and still being asked their name: the window waits until Log In is done', !waits.win && waits.head === 'What’s your name?', JSON.stringify(waits))
-  await p.keyboard.type('Pat Example'); await p.locator('.account__go').click()
   await p.waitForSelector(`${I}[data-open] .inv-page`, { timeout: 15000 })
   await p.waitForTimeout(900)
   let at = await page(p)
   const shape = await p.evaluate((I) => { const w = document.querySelector(I); const r = w.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height), grips: document.querySelectorAll(`${I} .wf__grip`).length, title: document.title, menu: document.querySelector('.menubar__menu[data-strong] .menubar__title')?.textContent, sheet: !!document.querySelector('.account'), front: document.querySelector('.wf[data-active]')?.dataset.app, held: w.contains(document.activeElement), words: w.innerText } }, I)
-  check('once they are in it opens by itself, in front and with the keyboard: a window of its one size, named in the bar and the tab, that cannot be sized', !shape.sheet && shape.front === 'investors' && shape.held && shape.w >= 520 && shape.w <= 560 && shape.h >= 560 && shape.grips === 0 && /^Accredited Investors Only/.test(shape.title) && shape.menu === 'Accredited Investors Only', JSON.stringify({ ...shape, words: undefined }))
-  check('its first page says what it is, with one button; nothing on it is for someone logged out', at.kind === 'intro' && at.head === 'Accredited Investors Only' && /^A few questions about investing with Shrug\./.test(at.says) && at.go === 'Get Started' && at.ready && !at.back && at.steps === '' && at.link === null && !/log ?in/i.test(shape.words), JSON.stringify(at))
+  check('opened by a visitor, it opens: no Log In is let down for it, and nobody is logged in. A window of its one size, in front and with the keyboard, named in the bar and the tab, that cannot be sized', !shape.sheet && (await bar(p)) === 'Log In' && shape.front === 'investors' && shape.held && shape.w >= 520 && shape.w <= 560 && shape.h >= 560 && shape.grips === 0 && /^Accredited Investors Only/.test(shape.title) && shape.menu === 'Accredited Investors Only', JSON.stringify({ ...shape, words: undefined }))
+  check('its first page says what it is, with one button; nothing on it asks anyone to log in', at.kind === 'intro' && at.head === 'Accredited Investors Only' && /^A few questions about investing with Shrug\./.test(at.says) && at.go === 'Get Started' && at.ready && !at.back && at.steps === '' && at.link === null && !/log ?in|sign ?up|account/i.test(shape.words), JSON.stringify(at))
   await go(p)
   at = await page(p)
   // (Dom, 1 Dec, his second list: "Clicking an item should take me to the next step - I don’t need a continue button. I can always go backwards if I get it wrong.")
-  check('its first question is whether they have invested with Shrug previously, Yes or No, with how far along at its head and a way back; it has no Continue: an answer is the way on', at.head === 'Have you invested with Shrug previously?' && at.role === 'radiogroup' && at.choices.join(' | ') === 'Yes | No' && at.go === undefined && at.back && at.steps === '100000', JSON.stringify(at))
-  // (what follows goes by the answer, and so does how many questions there are: Yes leads to four more, No to five)
+  check('its first question is whether they have invested with Shrug previously, Yes or No, with how far along at its head and a way back; it has no Continue: an answer is the way on', at.head === 'Have you invested with Shrug previously?' && at.role === 'radiogroup' && at.choices.join(' | ') === 'Yes | No' && at.go === undefined && at.back && at.steps === '1000000', JSON.stringify(at))
+  // (what follows goes by the answer, and so does how many questions there are: Yes leads to five more, No to six,
+  // the last of each being where to write back)
   await chose(p, 'Yes')
   const yes = await page(p)
   await back(p)
   const wasYes = await page(p)
   await chose(p, 'No')
   at = await page(p)
-  check('pressing an answer is the answer, and brings the next question: Yes leads to the SPVs, and by the way back it is still ticked; No, pressed in its place, leads to what they are interested in, with how far along said for the questions that answer leads to', yes.head === 'Are you interested in SPVs?' && yes.steps === '11000' && wasYes.choices.join(' | ') === 'Yes* | No' && wasYes.steps === '10000' && at.head === 'What are you interested in?' && at.steps === '110000', JSON.stringify({ yes: [yes.head, yes.steps], back: wasYes.choices, no: [at.head, at.steps] }))
+  check('pressing an answer is the answer, and brings the next question: Yes leads to the SPVs, and by the way back it is still ticked; No, pressed in its place, leads to what they are interested in, with how far along said for the questions that answer leads to', yes.head === 'Are you interested in SPVs?' && yes.steps === '110000' && wasYes.choices.join(' | ') === 'Yes* | No' && wasYes.steps === '100000' && at.head === 'What are you interested in?' && at.steps === '1100000', JSON.stringify({ yes: [yes.head, yes.steps], back: wasYes.choices, no: [at.head, at.steps] }))
   check('someone who has not is asked what they are interested in, one to a page; it takes more than one answer, so it has its Continue, which waits for one', at.role === 'group' && at.choices.join(' | ') === 'Becoming an LP in a Shrug fund | Receiving SPVs, deal by deal' && at.go === 'Continue' && !at.ready && at.back, JSON.stringify(at))
   await pick(p, 'Becoming an LP')
   await pick(p, 'Receiving SPVs')
@@ -103,7 +119,7 @@ const check = (name, ok, detail = '') => {
   check('more than one may be chosen where it says so, each marked as it is', at.choices.join(' | ') === 'Becoming an LP in a Shrug fund* | Receiving SPVs, deal by deal*' && at.ready, at.choices.join(' | '))
   await go(p)
   at = await page(p)
-  check('the next is one choice of three, whether they are an accredited investor, and has no Continue', at.head === 'Are you an accredited investor?' && at.role === 'radiogroup' && at.choices.join(' | ') === 'Yes | No | I’m not sure' && at.go === undefined && at.steps === '111000', JSON.stringify(at))
+  check('the next is one choice of three, whether they are an accredited investor, and has no Continue', at.head === 'Are you an accredited investor?' && at.role === 'radiogroup' && at.choices.join(' | ') === 'Yes | No | I’m not sure' && at.go === undefined && at.steps === '1110000', JSON.stringify(at))
   // (the head of the window: one sheet from its top edge, and the way back whole under the lights. Dom, 30 Nov:
   // "This top bar/x button is cut off and too close to the top")
   const head = await p.evaluate((I) => { const w = document.querySelector(I); const sheet = w.querySelector('.invwin'); const bar = w.querySelector('.ss-window__bar').getBoundingClientRect(); const back = w.querySelector('.inv-back').getBoundingClientRect(); const lights = w.querySelector('.wf__lights').getBoundingClientRect(); const top = w.querySelector('.invwin').getBoundingClientRect().top; return { sheet: getComputedStyle(sheet).backgroundColor, body: getComputedStyle(w.querySelector('.invwin__body')).backgroundColor, barFill: getComputedStyle(w.querySelector('.ss-window__bar')).backgroundColor, rule: getComputedStyle(w.querySelector('.ss-window__bar')).borderBottomWidth, backTop: Math.round(back.top - bar.bottom), under: Math.round(back.top - lights.bottom), lightsDown: Math.round(lights.top + lights.height / 2 - top) } }, I)
@@ -124,16 +140,58 @@ const check = (name, ok, detail = '') => {
   await go(p)
   await chose(p, 'Yes')
   at = await page(p)
-  check('then how much they are looking to invest, as one of five', at.head === 'How much are you looking to invest over the next 12 months?' && at.choices.length === 5 && at.choices[0] === 'Under $25,000' && at.choices[4] === 'Over $1 million' && at.go === undefined && at.steps === '111100', JSON.stringify(at))
+  check('then how much they are looking to invest, as one of five', at.head === 'How much are you looking to invest over the next 12 months?' && at.choices.length === 5 && at.choices[0] === 'Under $25,000' && at.choices[4] === 'Over $1 million' && at.go === undefined && at.steps === '1111000', JSON.stringify(at))
   await chose(p, '$100,000 to $250,000')
   at = await page(p)
-  check('and how often, as one of three', at.head === 'How often do you expect to invest?' && at.role === 'radiogroup' && at.choices.join(' | ') === 'Once a year or less | A few times a year | Every month or so' && at.go === undefined && at.steps === '111110', JSON.stringify(at))
+  check('and how often, as one of three', at.head === 'How often do you expect to invest?' && at.role === 'radiogroup' && at.choices.join(' | ') === 'Once a year or less | A few times a year | Every month or so' && at.go === undefined && at.steps === '1111100', JSON.stringify(at))
   await chose(p, 'A few times a year')
   at = await page(p)
-  const fields = await p.evaluate((I) => [...document.querySelectorAll(`${I} .inv-field`)].map((f) => `${f.querySelector('span').textContent}:${f.querySelector('input, textarea').tagName.toLowerCase()}:${f.querySelector('input')?.type ?? ''}`).join(' | '), I)
-  // (who to answer is not asked: they are logged in, and it is sent as from their account)
-  check('and last, anything else they would say, which may be left empty: Submit is ready as it is, and neither a name nor an email is asked for', at.head === 'Anything we should know?' && at.kind === 'fields' && fields === 'Note:textarea:' && at.go === 'Submit' && at.ready && at.steps === '111111', JSON.stringify({ at, fields }))
+  const fieldsOf = (p) => p.evaluate((I) => [...document.querySelectorAll(`${I} .inv-field`)].map((f) => `${f.querySelector('span').textContent}:${f.querySelector('input, textarea').tagName.toLowerCase()}:${f.querySelector('input')?.type ?? ''}`).join(' | '), I)
+  let fields = await fieldsOf(p)
+  // (it was the last question, with Submit, until the evening of 1 Dec: the last is where to write back now)
+  check('then anything else they would say, which may be left empty: Continue is ready as it is', at.head === 'Anything we should know?' && at.kind === 'fields' && fields === 'Note:textarea:' && at.go === 'Continue' && at.ready && at.steps === '1111110', JSON.stringify({ at, fields }))
   await p.locator(`${I} .inv-field textarea`).fill('A note for Shrug.')
+  await go(p)
+  at = await page(p)
+  fields = await fieldsOf(p)
+  /** The address's field, as it stands: what is said under it, whether it is marked wrong, and whether it has the keyboard. */
+  const field = (p) => p.evaluate((I) => { const input = document.querySelector(`${I} input[type=email]`); const says = document.querySelector(`${I} .inv-wrong`); return { says: says.textContent, under: says.getBoundingClientRect().top >= input.getBoundingClientRect().bottom - 1 || says.textContent === '', invalid: input.getAttribute('aria-invalid'), needed: input.getAttribute('aria-required'), described: input.getAttribute('aria-describedby') === says.id, named: input.labels?.[0]?.textContent ?? null, typing: document.activeElement === input, ink: getComputedStyle(says).color } }, I)
+  let f = await field(p)
+  // (Dom, 1 Dec: the flow "requires a real email at the end of the survey")
+  check('and last, where Shrug can write back: an email address and a name, with Submit, which waits. A visitor finds both empty, the keyboard in the address’s field, and nothing said against them yet', at.head === 'Where can we reach you?' && at.says === 'We’ll write back to this address.' && at.kind === 'fields' && fields === 'Email:input:email | Name:input:text' && at.go === 'Submit' && !at.ready && at.steps === '1111111' && at.email === '' && at.name === '' && f.typing && f.says === '' && f.invalid === null && f.needed === 'true' && f.described && f.named === 'Email', JSON.stringify({ at, fields, f }))
+  // (nobody is told off for an address they are still typing: what is wrong is said once the field is left, or Submit is tried)
+  await p.keyboard.type('pat@')
+  await p.waitForTimeout(200)
+  const typing = { ...(await field(p)), ready: (await page(p)).ready }
+  await p.keyboard.press('Enter')
+  await p.waitForTimeout(400)
+  const tried = { ...(await field(p)), page: await page(p) }
+  check('half an address typed, nothing is said yet and Submit waits; Return in the field sends nothing: it says what is wrong under the field, in plain words, marks the field, and leaves the keyboard in it', typing.says === '' && !typing.ready && tried.says === 'That isn’t a whole email address.' && tried.under && tried.invalid === 'true' && tried.typing && tried.page.kind === 'fields' && !tried.page.ready && tried.page.head === 'Where can we reach you?', JSON.stringify({ typing, tried: { says: tried.says, invalid: tried.invalid, typing: tried.typing } }))
+  // (a made-up address and an example one are refused in words, each for what is wrong with it)
+  const refused = []
+  for (const [address, why] of [['pat@nowhere', DOMAIN], ['pat@shrug.v', DOMAIN], ['pat@example.com', EXAMPLE], ['pat@mail.example.org', EXAMPLE], ['pat@shrug.test', EXAMPLE], ['pat@shrug.invalid', EXAMPLE], ['pat pat@shrug.vip', WHOLE], ['', 'Enter your email address.']]) {
+    await p.locator(`${I} input[type=email]`).fill(address)
+    await p.locator(`${I} input[type=text]`).focus()
+    await p.waitForTimeout(150)
+    const now = { ...(await field(p)), ready: (await page(p)).ready }
+    refused.push({ address, ok: now.says === why && now.invalid === 'true' && !now.ready, says: now.says })
+  }
+  check('a made-up address, an example one and none at all are each refused in words under the field, and Submit waits: “nowhere” has no whole domain, example.com and its like are examples, and an empty field is asked for an address', refused.every((one) => one.ok), JSON.stringify(refused.filter((one) => !one.ok)))
+  const red = await p.evaluate((I) => { const lum = (c) => { const [r, g, b] = c.match(/[\d.]+/g).slice(0, 3).map((v) => { const x = Number(v) / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4 }); return 0.2126 * r + 0.7152 * g + 0.0722 * b }; const says = document.querySelector(`${I} .inv-wrong`); const ink = lum(getComputedStyle(says).color); const ground = lum(getComputedStyle(document.querySelector(`${I} .invwin`)).backgroundColor); return Math.round(((Math.max(ink, ground) + 0.05) / (Math.min(ink, ground) + 0.05)) * 10) / 10 }, I)
+  check('what is said against an address can be read on the page: 4.5 to one or better', red >= 4.5, String(red))
+  // (a real one: nothing is said, the field is not marked, and Submit is ready with the name left empty)
+  await p.locator(`${I} input[type=email]`).fill('pat@shrug.vip')
+  await p.waitForTimeout(200)
+  f = await field(p)
+  at = await page(p)
+  check('a real address clears what was said as it is typed, and Submit is ready; the name may be left empty', f.says === '' && f.invalid === null && at.ready && at.go === 'Submit' && at.name === '', JSON.stringify({ f, ready: at.ready }))
+  await p.locator(`${I} input[type=text]`).fill('Pat Example')
+  // (the way back keeps what was typed, and coming on again says nothing against an address that is right)
+  await back(p)
+  await go(p)
+  at = await page(p)
+  check('the way back and on again keeps the address and the name as they were typed', at.head === 'Where can we reach you?' && at.email === 'pat@shrug.vip' && at.name === 'Pat Example' && at.wrong === '' && at.ready, JSON.stringify(at))
+  check('still nobody is logged in, and nothing has asked them to be: no sheet, no code, and the bar says Log In', (await bar(p)) === 'Log In' && (await p.locator('.account').count()) === 0)
   await go(p)
   await p.waitForSelector(`${I} .inv-page[data-kind="done"]`, { timeout: 8000 })
   await p.waitForTimeout(300)
@@ -147,17 +205,112 @@ const check = (name, ok, detail = '') => {
   await p.waitForSelector(`${U}[data-open] .upd-row`, { timeout: 8000 }).catch(() => {})
   await p.waitForTimeout(900)
   let after = await p.evaluate(({ I, U }) => ({ investors: !!document.querySelector(`${I}[data-open]`), front: document.querySelector('.wf[data-active]')?.dataset.app, rows: [...document.querySelectorAll(`${U} .upd-row`)].map((r) => `${r.querySelector('b').textContent}:${r.dataset.state}`).join(' | '), note: document.querySelector(`${U} .upd-note p`)?.textContent.trim() ?? null, ways: [...document.querySelectorAll(`${U} .upd-note button`)].map((b) => b.textContent.trim()).join(' | ') }), { I, U })
+  // (Updates opened by a visitor shows what a visitor is shown: the update that is for everyone to read, each fund's locked, and the way to log in)
+  check('its button opens the Updates folder in front, and the questions are put away: a visitor is shown what a visitor is shown there, the Shrug Capital Update to read and the four funds’ updates locked, with the way to log in', !after.investors && after.front === 'updates' && after.rows === 'Shrug Capital Update:open | Update 1:closed | Update 2:closed | Update 3:closed | Update 4:closed' && after.note === 'Updates with a lock are for Shrug LPs only. Log in with your LP email to open yours.' && after.ways === 'Log In | Enquire about becoming an LP' && (await bar(p)) === 'Log In', JSON.stringify(after))
+  // (the folder's "Enquire about becoming an LP" opens the questions, for a visitor as for anyone)
+  await p.locator(`${U} .upd-note button`, { hasText: 'Enquire about becoming an LP' }).click()
+  await p.waitForSelector(`${I}[data-open] .inv-page`, { timeout: 8000 }).catch(() => {})
+  await p.waitForTimeout(700)
+  const enquired = await p.evaluate((I) => ({ open: !!document.querySelector(`${I}[data-open] .inv-page`), on: document.querySelector(`${I}[data-open] .inv-page`)?.dataset.kind ?? null, sheet: !!document.querySelector('.account'), front: document.querySelector('.wf[data-active]')?.dataset.app }), I)
+  // (they have only just answered, so the window comes back on its thanks, as it does for anyone who has)
+  check('the Updates folder’s “Enquire about becoming an LP” opens the questions’ window for a visitor, in front, with no Log In let down', enquired.open && enquired.on === 'done' && !enquired.sheet && enquired.front === 'investors', JSON.stringify(enquired))
+  check('nothing went wrong on the way (a visitor)', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
+  await t.ctx.close()
+
+  // ---- by its address, by a visitor: it opens
+  // (the rule is the window manager's, os/wm.ts, so it is the same however the window is asked for: its icon on
+  // the desk and the Updates folder's button above, its address here. The Go menu holds the Dock's apps, and
+  // this is not one of them)
+  t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty&open=investors' })
+  p = t.page
+  await p.waitForSelector(`${I}[data-open] .inv-page`, { timeout: 15000 }).catch(() => {})
+  await p.waitForTimeout(600)
+  const byAddress = await p.evaluate((I) => ({ win: !!document.querySelector(`${I}[data-open] .inv-page[data-kind="intro"]`), sheet: !!document.querySelector('.account'), front: document.querySelector('.wf[data-active]')?.dataset.app }), I)
+  check('asked for by its address by a visitor (?open=investors), it opens on its first page, and no Log In is let down', byAddress.win && !byAddress.sheet && byAddress.front === 'investors', JSON.stringify(byAddress))
+  // (a reload keeps it open for nobody, as it keeps any window: it was put away for a visitor while it needed an account)
+  await p.locator(`${I} .inv-go`).click()
+  await p.waitForTimeout(700)
+  await p.reload()
+  await p.waitForSelector(`${I}[data-open] .inv-page`, { timeout: 15000 }).catch(() => {})
+  await p.waitForTimeout(900)
+  const reloaded = await p.evaluate((I) => ({ win: !!document.querySelector(`${I}[data-open] .inv-page`), sheet: !!document.querySelector('.account') }), I)
+  check('and a reload brings its window back for a visitor, as it does any window, with no Log In let down', reloaded.win && !reloaded.sheet, JSON.stringify(reloaded))
+  await t.ctx.close()
+
+  // ---- someone logged in finds their own address and name in the last question, and may change them
+  // (a member whose address is a real one: nothing is said against it, and Submit is ready as the page comes)
+  t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty' })
+  p = t.page
+  await p.waitForTimeout(1600)
+  await p.locator('.menubar__login').click()
+  await p.waitForSelector('.account input[type=email]', { timeout: 8000 })
+  await logIn(p, 'riley@shrug.vip', '4155550192', 'Riley Example')
+  await p.locator('[data-desk="investors"]').dblclick()
+  await p.waitForSelector(`${I}[data-open] .inv-page`, { timeout: 15000 })
+  await p.waitForTimeout(700)
+  await go(p)
+  await chose(p, 'Yes'); await chose(p, 'Tell me more')
+  await pick(p, 'Seed'); await go(p)
+  await pick(p, 'Deep tech'); await go(p)
+  at = await page(p)
+  // (it was the last question, with Submit, until the evening of 1 Dec; it is one answer of three, and goes on by the row pressed)
+  check('for someone who has invested before, how they would have them sent is one answer of three and has no button: the row pressed is the way on', at.head === 'How should we send them?' && at.choices.join(' | ') === 'Email | Text message | Either' && at.go === undefined && at.steps === '111110', JSON.stringify(at))
+  await chose(p, 'Either')
+  at = await page(p)
+  const mine = await p.evaluate((I) => ({ says: document.querySelector(`${I} .inv-wrong`).textContent, invalid: document.querySelector(`${I} input[type=email]`).getAttribute('aria-invalid'), onHead: document.activeElement === document.querySelector(`${I} .inv-page h1`) }), I)
+  check('a member’s own address and name are already in the last question, with nothing said against a real address and Submit ready', at.head === 'Where can we reach you?' && at.email === 'riley@shrug.vip' && at.name === 'Riley Example' && mine.says === '' && mine.invalid === null && at.ready && at.go === 'Submit' && at.steps === '111111', JSON.stringify({ at, mine }))
+  await p.locator(`${I} input[type=email]`).fill('riley@nowhere')
+  await p.locator(`${I} input[type=text]`).fill('R. Example')
+  await p.waitForTimeout(250)
+  const changed = await page(p)
+  await p.locator(`${I} input[type=email]`).fill('riley.work@shrug.vc')
+  await p.waitForTimeout(250)
+  at = await page(p)
+  check('they may change both: an address that is not real is refused as anyone’s is, and another real one is taken', changed.wrong === DOMAIN && !changed.ready && at.wrong === '' && at.ready && at.email === 'riley.work@shrug.vc' && at.name === 'R. Example', JSON.stringify({ changed: [changed.wrong, changed.ready], at: [at.email, at.name, at.ready] }))
+  await go(p)
+  await p.waitForSelector(`${I} .inv-page[data-kind="done"]`, { timeout: 8000 })
+  await p.waitForTimeout(300)
+  at = await page(p)
+  check('and it is sent: the same last page', at.kind === 'done' && at.head === 'Thank you, we’ll be in touch.' && at.go === 'Open Updates', JSON.stringify(at))
+  await go(p)
+  await p.waitForSelector(`${U}[data-open] .upd-row`, { timeout: 8000 }).catch(() => {})
+  await p.waitForTimeout(900)
+  after = await p.evaluate(({ I, U }) => ({ investors: !!document.querySelector(`${I}[data-open]`), front: document.querySelector('.wf[data-active]')?.dataset.app, rows: [...document.querySelectorAll(`${U} .upd-row`)].map((r) => `${r.querySelector('b').textContent}:${r.dataset.state}`).join(' | '), note: document.querySelector(`${U} .upd-note p`)?.textContent.trim() ?? null, ways: [...document.querySelectorAll(`${U} .upd-note button`)].map((b) => b.textContent.trim()).join(' | ') }), { I, U })
   check('its button opens the Updates folder in front, and the questions are put away: to a member who is not an LP, the Shrug Capital Update to read and the four funds’ updates locked', !after.investors && after.front === 'updates' && after.rows === 'Shrug Capital Update:open | Update 1:closed | Update 2:closed | Update 3:closed | Update 4:closed' && after.note === 'Updates with a lock are for Shrug LPs only.' && after.ways === 'Enquire about becoming an LP', JSON.stringify(after))
   check('nothing went wrong on the way (a member)', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
   await t.ctx.close()
 
-  // ---- by its address, by a visitor: the same door (an address that names it does not open it for nobody)
-  t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty&open=investors' })
+  // (the demo's own sample addresses are example addresses: a member logged in with one finds it written in and
+  // refused, in words, as the page comes, and types a real one in its place. And what is open is kept through a
+  // log-in or a log-out: the questions are anyone's, so the window stays, with what was answered)
+  t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty' })
   p = t.page
-  await p.waitForSelector('.account input[type=email]', { timeout: 15000 })
+  await p.waitForTimeout(1600)
+  await p.locator('[data-desk="investors"]').dblclick()
+  await p.waitForSelector(`${I}[data-open] .inv-page`, { timeout: 15000 })
+  await p.waitForTimeout(700)
+  await go(p)
+  await chose(p, 'Yes'); await chose(p, 'No')
+  // (a visitor part-way through logs in: the window stays where it was, with what was answered)
+  await p.locator('.menubar__login').click()
+  await p.waitForSelector('.account input[type=email]', { timeout: 8000 })
+  await logIn(p, 'pat@example.com', '4155550194', 'Pat Example')
   await p.waitForTimeout(600)
-  const byAddress = await p.evaluate((I) => ({ win: !!document.querySelector(`${I}[data-open]`), head: document.querySelector('.account__head')?.textContent }), I)
-  check('asked for by its address by a visitor, it stays shut and Log In is let down for it', !byAddress.win && byAddress.head === 'Log in to continue', JSON.stringify(byAddress))
+  at = await page(p)
+  check('a visitor who logs in part-way through is where they were, with what they had answered: the questions do not begin again', at?.head === 'Which stages do you want to see?' && at.steps === '111000' && (await bar(p)) !== 'Log In', JSON.stringify(at))
+  await pick(p, 'Seed'); await go(p)
+  await pick(p, 'Deep tech'); await go(p)
+  await chose(p, 'Email')
+  at = await page(p)
+  check('logged in with one of the demo’s sample addresses, they find it written in and are told at once that it is an example address; Submit waits for a real one', at.head === 'Where can we reach you?' && at.email === 'pat@example.com' && at.name === 'Pat Example' && at.wrong === EXAMPLE && !at.ready, JSON.stringify(at))
+  // (logged out there, what their account wrote in is taken out again, and the window is not put away)
+  await p.locator('.menubar__login').click()
+  await p.waitForTimeout(500)
+  await p.locator('.account__row', { hasText: 'Log Out' }).click()
+  await p.waitForTimeout(1200)
+  at = await page(p)
+  check('logged out on that page, the window stays open on it and what their account wrote in is taken out again: the address and the name are empty', (await bar(p)) === 'Log In' && at?.head === 'Where can we reach you?' && at.email === '' && at.name === '' && !at.ready, JSON.stringify(at))
+  check('nothing went wrong on the way (logging in and out part-way)', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
   await t.ctx.close()
 
   // ---- the Updates folder, as anyone is shown it: the update for everyone is read with nobody logged in
@@ -181,41 +334,46 @@ const check = (name, ok, detail = '') => {
   check('nothing went wrong on the way', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
   await t.ctx.close()
 
-  // ---- for an LP it is the same door and the same first question: they have invested before, and are asked
+  // ---- for an LP it is the same window and the same first question: they have invested before, and are asked
   // about SPVs and which deals they want to see; its last page opens their Updates folder
   t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty' })
   p = t.page
   await p.waitForTimeout(1600)
-  await p.locator('[data-desk="investors"]').dblclick()
+  await p.locator('.menubar__login').click()
   await p.waitForSelector('.account input[type=email]', { timeout: 8000 })
   await logInLP(p, '4155550190')
+  await p.locator('[data-desk="investors"]').dblclick()
   await p.waitForSelector(`${I}[data-open] .inv-page`, { timeout: 15000 })
   await p.waitForTimeout(700)
   at = await page(p)
-  check('logged in as an LP from the same door, it opens on the same first page as anyone’s', at?.kind === 'intro' && at.head === 'Accredited Investors Only' && at.go === 'Get Started' && at.link === null, JSON.stringify(at))
+  check('opened by an LP, it is the same first page as anyone’s', at?.kind === 'intro' && at.head === 'Accredited Investors Only' && at.go === 'Get Started' && at.link === null, JSON.stringify(at))
   await go(p)
   at = await page(p)
   const sameFirst = at.head === 'Have you invested with Shrug previously?' && at.choices.join(' | ') === 'Yes | No'
   await chose(p, 'Yes')
   at = await page(p)
-  check('and asks the same first question; Yes leads on to whether they are interested in SPVs, the first of four more', sameFirst && at.head === 'Are you interested in SPVs?' && at.role === 'radiogroup' && at.choices.join(' | ') === 'Yes | No | Tell me more' && at.go === undefined && at.steps === '11000', JSON.stringify(at))
+  check('and asks the same first question; Yes leads on to whether they are interested in SPVs, the first of five more', sameFirst && at.head === 'Are you interested in SPVs?' && at.role === 'radiogroup' && at.choices.join(' | ') === 'Yes | No | Tell me more' && at.go === undefined && at.steps === '110000', JSON.stringify(at))
   await chose(p, 'Yes')
   at = await page(p)
-  check('then which stages, any number of them', at.head === 'Which stages do you want to see?' && at.role === 'group' && at.choices.join(' | ') === 'Pre-seed | Seed | Series A | Series B and later | Secondaries' && at.steps === '11100', JSON.stringify(at))
+  check('then which stages, any number of them', at.head === 'Which stages do you want to see?' && at.role === 'group' && at.choices.join(' | ') === 'Pre-seed | Seed | Series A | Series B and later | Secondaries' && at.steps === '111000', JSON.stringify(at))
   await pick(p, 'Seed')
   await pick(p, 'Series A')
   await go(p)
   at = await page(p)
   const cols = await p.evaluate((I) => new Set([...document.querySelectorAll(`${I} .inv-choice`)].map((c) => Math.round(c.getBoundingClientRect().left))).size, I)
-  check('then which categories: the portfolio’s own verticals, two to a line', at.head === 'Which categories?' && at.choices.join(' | ') === 'Deep tech | Climate and energy | Creator | Health | Consumer | Fintech | Web3 | Marketplaces | AI | Products | Enterprise' && cols === 2 && at.steps === '11110', JSON.stringify({ choices: at.choices, cols }))
+  check('then which categories: the portfolio’s own verticals, two to a line', at.head === 'Which categories?' && at.choices.join(' | ') === 'Deep tech | Climate and energy | Creator | Health | Consumer | Fintech | Web3 | Marketplaces | AI | Products | Enterprise' && cols === 2 && at.steps === '111100', JSON.stringify({ choices: at.choices, cols }))
   await pick(p, 'Deep tech')
   await go(p)
   at = await page(p)
-  check('and how they would have them sent, with Submit: it is the last question, and its button sends them', at.head === 'How should we send them?' && at.choices.join(' | ') === 'Email | Text message | Either' && at.go === 'Submit' && at.steps === '11111', JSON.stringify(at))
-  await pick(p, 'Email')
-  await p.waitForTimeout(800)
+  check('then how they would have them sent, one answer of three', at.head === 'How should we send them?' && at.choices.join(' | ') === 'Email | Text message | Either' && at.go === undefined && at.steps === '111110', JSON.stringify(at))
+  await chose(p, 'Email')
   at = await page(p)
-  check('an answer pressed there is ticked and nothing is sent by it: Submit is still to be pressed', at.head === 'How should we send them?' && at.choices.join(' | ') === 'Email* | Text message | Either' && at.go === 'Submit' && at.ready, JSON.stringify(at))
+  // (the demo's LP is lp@example.test, which is an address kept for tests: it is written in, and refused as any is)
+  check('and last where to write back, with the address and the name their account has written in: the demo’s LP has an address kept for tests, and is told so', at.head === 'Where can we reach you?' && at.email === 'lp@example.test' && at.name === 'Jordan Avery' && at.wrong === EXAMPLE && !at.ready && at.go === 'Submit' && at.steps === '111111', JSON.stringify(at))
+  await p.locator(`${I} input[type=email]`).fill('jordan@shrug.vc')
+  await p.waitForTimeout(250)
+  at = await page(p)
+  check('a real one typed in its place, Submit is ready', at.wrong === '' && at.ready && at.name === 'Jordan Avery', JSON.stringify(at))
   await go(p)
   await p.waitForSelector(`${I} .inv-page[data-kind="done"]`, { timeout: 8000 })
   await p.waitForTimeout(300)

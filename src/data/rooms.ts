@@ -1,16 +1,19 @@
-import creators from './rooms/creators.json'
 import drops from './rooms/drops.json'
-import portfolio from './rooms/portfolio.json'
 
-// The other conversations in Shrug's Messages, beside Testimonials: three group chats. Unlike Testimonials,
-// which plays, each is all there from the start, to be scrolled through: what people said in public about
-// Shrug's drops, about the brands it has backed and about the companies in its portfolio, set out as
-// messages. The words are theirs, as they posted them.
+// The other conversation in Shrug's Messages, beside Testimonials: Drops, a group chat. Unlike Testimonials,
+// which plays, it is all there from the start, to be scrolled through: what people said in public about
+// Shrug's drops, set out as messages. The words are theirs, as they posted them.
 //
-// Each is written as a script (tools/rooms/<id>.json) that tools/rooms.mjs turns into the file read here,
-// with everyone's picture and every photograph under public/rooms. To add a message, take one out or move
-// one, change the script and run the tool; nothing here is typed in. Messages follows what is here: the
-// desktop's sidebar and the iPhone's list, each conversation, and search.
+// (There were two more until Dom's note of 1 Dec, Creator Brands and Portfolio: "Remove Creator Brands and
+// Portfolio // Collapse into just one group chat and only use messages that were actually sent to Niv via
+// text." What those two held were posts, not texts, and it is in the Hall of Fame now: src/data/halloffame.ts.
+// MOVED, below, is where an old link to either leads.)
+//
+// A conversation is written as a script (tools/rooms/<id>.json) that tools/rooms.mjs turns into the file read
+// here, with everyone's picture and every photograph under public/rooms. To add a message, take one out or
+// move one, change the script and run the tool; nothing here is typed in. Messages follows what is here: the
+// desktop's sidebar and the iPhone's list, each conversation, and search. A conversation added to ROOMS is in
+// all of them.
 
 /** A run of what a message says: plain words, a name that is called out (@someone), or words that lead to a page. */
 export interface Run {
@@ -73,7 +76,12 @@ const HOUR = 60
 
 const room = (id: string, name: string, ago: number, saved: unknown): Room => ({ id, name, ago, ...(saved as { people: Member[]; lines: Line[] }) })
 
-export const ROOMS: Room[] = [room('drops', 'Drops', 3 * HOUR, drops), room('creators', 'Creator Brands', 20 * HOUR, creators), room('portfolio', 'Portfolio', 44 * HOUR, portfolio)]
+export const ROOMS: Room[] = [room('drops', 'Drops', 3 * HOUR, drops)]
+
+/** The two that are conversations no longer, by the ids a link may still name (`?open=chat&at=portfolio`):
+ * their posts are in the Hall of Fame, under its Portfolio tab, and that is where such a link leads on
+ * today's desk (src/os/Desktop.tsx). Where there is no Hall of Fame (a phone, 2002) it leads to Messages. */
+export const MOVED = ['creators', 'portfolio']
 
 /** The chat with this id, or null if there is none. */
 export const roomOf = (id: string) => ROOMS.find((one) => one.id === id) ?? null

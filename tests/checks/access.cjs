@@ -48,7 +48,7 @@ const TABLE = {
     note: 'Updates with a lock are for Shrug LPs only. Log in with your LP email to open yours.',
     ways: 'Log In | Enquire about becoming an LP',
     chip: null,
-    investors: 'Log in to continue',
+    investors: 'open',
     mailLocked: 7,
     mailOpened: 'Log in to read this',
     // (a painted chair, Scuderia Red: what its own page says it costs, what comes off it, and what it comes to with the $70 that sends it)
@@ -242,20 +242,29 @@ const TABLE = {
     check(`${T.says}: Investor Portal opens, as it does for anyone: a folder with nothing in it`, portal.open && portal.foot === '0 items' && portal.sheet === 0, JSON.stringify(portal))
     await close(p, 'portal')
 
-    // ---- Accredited Investors Only: it needs an account
+    // ---- Accredited Investors Only: it needs no account (Dom, 1 Dec, evening: the flow "requires a real email at
+    // the end of the survey and does not require log-in to use"). It opens at every level, a visitor's as well; and
+    // its last question, where Shrug can write back, has what their account has for it written in: nothing for a
+    // visitor. An address that is not a real one is refused there, the demo's own sample addresses among them
     await fromDesk(p, 'investors')
     await p.waitForTimeout(1100)
     const door = await p.evaluate((I) => ({ open: !!document.querySelector(`${I}[data-open]`), head: document.querySelector(`${I}[data-open] .inv-page h1`)?.textContent ?? null, sheet: document.querySelector('.account__head')?.textContent ?? null }), I)
-    if (who) {
-      check(`${T.says}: Accredited Investors Only opens, on its first page, and its first question is the same for every level`, door.open && door.head === 'Accredited Investors Only' && door.sheet === null, JSON.stringify(door))
-      await p.locator(`${I} .inv-go`).click(); await p.waitForTimeout(650)
-      const first = await p.evaluate((I) => ({ head: document.querySelector(`${I} .inv-page h1`)?.textContent, choices: [...document.querySelectorAll(`${I} .inv-choice`)].map((c) => c.textContent).join(' | ') }), I)
-      check(`${T.says}: “Have you invested with Shrug previously?”, Yes or No`, first.head === 'Have you invested with Shrug previously?' && first.choices === 'Yes | No', JSON.stringify(first))
-      await close(p, 'investors')
-    } else {
-      check('a visitor: Accredited Investors Only does not open: Log In is let down for it', !door.open && door.sheet === T.investors, JSON.stringify(door))
-      await p.keyboard.press('Escape'); await p.waitForTimeout(400)
-    }
+    check(`${T.says}: Accredited Investors Only opens, on its first page, with no Log In let down for it`, T.investors === 'open' && door.open && door.head === 'Accredited Investors Only' && door.sheet === null && (await bar(p)) === T.bar, JSON.stringify(door))
+    await p.locator(`${I} .inv-go`).click(); await p.waitForTimeout(650)
+    const first = await p.evaluate((I) => ({ head: document.querySelector(`${I} .inv-page h1`)?.textContent, choices: [...document.querySelectorAll(`${I} .inv-choice`)].map((c) => c.textContent).join(' | ') }), I)
+    check(`${T.says}: its first question is the same for every level: “Have you invested with Shrug previously?”, Yes or No`, first.head === 'Have you invested with Shrug previously?' && first.choices === 'Yes | No', JSON.stringify(first))
+    // (on to its last question by the shorter way: Yes, and the first answer to each of the four that follow)
+    const chose = async () => { await p.locator(`${I} .inv-choice`).first().click(); await p.waitForTimeout(950) }
+    const ticked = async () => { await p.locator(`${I} .inv-choice`).first().click(); await p.waitForTimeout(150); await p.locator(`${I} .inv-go`).click(); await p.waitForTimeout(650) }
+    await chose(); await chose(); await ticked(); await ticked(); await chose()
+    const last = await p.evaluate((I) => ({ head: document.querySelector(`${I} .inv-page h1`)?.textContent ?? null, email: document.querySelector(`${I} input[type=email]`)?.value ?? null, name: document.querySelector(`${I} input[type=text]`)?.value ?? null, wrong: document.querySelector(`${I} .inv-wrong`)?.textContent ?? null, go: document.querySelector(`${I} .inv-go`)?.textContent.trim() ?? null, ready: document.querySelector(`${I} .inv-go`)?.getAttribute('aria-disabled') !== 'true' }), I)
+    // (member@example.com and lp@example.com are example addresses, and are told so; listed@ramp.com is at a real domain)
+    const sample = !!who && /@example\.com$/.test(who.email)
+    check(`${T.says}: its last question is where Shrug can write back, with ${who ? 'their own address and name written in' : 'the address and the name empty'}; Submit ${who && !sample ? 'is ready' : 'waits for a real address'}${sample ? ', and the demo’s sample address is told it is an example' : ''}`, last.head === 'Where can we reach you?' && last.go === 'Submit' && last.email === (who?.email ?? '') && last.name === (who ? (who.name ?? 'Jordan Avery') : '') && last.wrong === (sample ? 'That’s an example address. Enter one we can reach you at.' : '') && last.ready === (!!who && !sample), JSON.stringify(last))
+    await p.locator(`${I} input[type=email]`).fill('reach.me@shrug.vip'); await p.waitForTimeout(250)
+    const real = await p.evaluate((I) => ({ wrong: document.querySelector(`${I} .inv-wrong`)?.textContent ?? null, ready: document.querySelector(`${I} .inv-go`)?.getAttribute('aria-disabled') !== 'true' }), I)
+    check(`${T.says}: a real address typed there, nothing is said against it and Submit is ready; nobody has been asked to log in`, real.wrong === '' && real.ready && (await p.locator('.account').count()) === 0 && (await bar(p)) === T.bar, JSON.stringify(real))
+    await close(p, 'investors')
 
     // ---- Mail: the seven exchanges that are for someone logged in
     await fromDock(p, 'mail')

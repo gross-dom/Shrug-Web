@@ -51,7 +51,7 @@ const base = process.argv[2] || 'http://127.0.0.1:5173/'
   await page.locator('.ph input[aria-label*="Search" i]').last().fill('an'); await sleep(600); await run('search results')
   await page.keyboard.press('Escape'); await sleep(300); await page.keyboard.press('Escape'); await sleep(500)
   for (const [where, app, stack, sheet] of [
-    ['messages', 'messages', []], ['conversation', 'messages', ['c:group']], ['details', 'messages', ['c:group'], 'details'], ['group chat', 'messages', ['c:creators']], ['portfolio folder', null, [], 'folder:portfolio'], ['faqs folder', null, [], 'folder:faqs'],
+    ['messages', 'messages', []], ['conversation', 'messages', ['c:group']], ['details', 'messages', ['c:group'], 'details'], ['group chat', 'messages', ['c:drops']], ['portfolio folder', null, [], 'folder:portfolio'], ['faqs folder', null, [], 'folder:faqs'],
     ['contacts', 'finder', []], ['company', 'finder', ['co:Varda']], ['company with no site', 'finder', ['co:HQ Trivia']], ['my card', 'finder', ['me']],
     ['notes list', 'notes', ['f:faqs']], ['note', 'notes', ['f:faqs', 'n:4']], ['note with a link to one of the site’s apps (WS Store)', 'notes', ['f:faqs', 'n:5']], ['note with a link out (shrug.vc)', 'notes', ['f:faqs', 'n:7']], ['folders', 'notes', []], ['new folder', 'notes', [], 'new-folder'], ['notes folder', 'notes', ['f:notes']],
     ['terminal', 'terminal', []],
@@ -76,7 +76,7 @@ const base = process.argv[2] || 'http://127.0.0.1:5173/'
   // The longest of the group chats
   await at('messages', ['c:drops']); await run('the Drops conversation')
   // A message of the visitor's own, delivered
-  await at('messages', ['c:portfolio'])
+  await at('messages', ['c:drops'])
   await must('a sent message', async () => { await top().locator('input[aria-label="iMessage"]').fill('Hello', { timeout: 8000 }); await page.keyboard.press('Enter'); await sleep(1500); if (!(await top().locator('.chat-sent').count())) throw new Error('no Delivered receipt') }); await run('a sent message')
   await at('notes', ['f:faqs']); await top().locator('button[aria-label="More"]').first().tap(); await sleep(500); await run('notes menu'); await page.keyboard.press('Escape'); await sleep(300)
   await top().locator('input[aria-label*="Search" i]').fill('drop'); await sleep(500); await run('notes search')

@@ -1,10 +1,13 @@
 import { VERTICALS } from './portfolio'
 
-// Accredited Investors Only: what it asks (Dom, 1 Dec). It needs an account, and there is one set of
-// questions for whoever is logged in. The first is whether they have invested with Shrug before, and what
-// follows goes by the answer. Someone who has not is asked what they are interested in, whether they are an
-// accredited investor, how much and how often; someone who has is asked whether they are interested in SPVs
-// and which deals they want to see. Either way it is sent to Shrug, and its last page opens the Updates folder.
+// Accredited Investors Only: what it asks (Dom, 1 Dec). There is one set of questions for anyone, logged in
+// or not (it needed an account for a day; Dom's note of 1 Dec, evening: it "does not require log-in to use").
+// The first is whether they have invested with Shrug before, and what follows goes by the answer. Someone who
+// has not is asked what they are interested in, whether they are an accredited investor, how much and how
+// often; someone who has is asked whether they are interested in SPVs and which deals they want to see. Either
+// way the last question is where Shrug can write back, which must be a real email address (the same note: it
+// "requires a real email at the end of the survey"). Then it is sent to Shrug, and its last page opens the
+// Updates folder.
 //
 // They are template questions, here to be rewritten: change a title, a line under it or a choice and the
 // window, what is sent to Shrug and the checks follow. Nothing here is a promise about a fund or its terms,
@@ -25,7 +28,7 @@ export interface Question {
 }
 
 export interface Field {
-  /** (a name or an email comes with what their account has for it written in) */
+  /** (a name or an email comes with what their account has for it written in, for someone logged in) */
   id: 'name' | 'email' | 'note'
   label: string
   /** What stands in it, empty. */
@@ -51,6 +54,8 @@ export interface Survey {
   first: Question
   /** What follows, by the answer to the first: one path to each of its choices. */
   paths: Record<string, Path>
+  /** The last question, whichever path was taken: where Shrug can write back. */
+  last: Question
   /** Its last page, which opens the Updates folder. */
   done: { title: string; says: string; go: string }
 }
@@ -86,6 +91,19 @@ export const INVESTORS: Survey = {
       ],
     },
   },
+  // Where to write back: an email address, which it will not go on without, and a name. Someone logged in finds
+  // their own in both, and may change them
+  last: {
+    id: 'contact',
+    label: 'Contact',
+    title: 'Where can we reach you?',
+    says: 'We’ll write back to this address.',
+    kind: 'fields',
+    fields: [
+      { id: 'email', label: 'Email', hint: 'Email address', kind: 'email' },
+      { id: 'name', label: 'Name', hint: 'Optional', kind: 'text', optional: true },
+    ],
+  },
   // (its line is Dom's, of 1 Dec; the folder is opened by the button and not by itself)
   done: { title: 'Thank you, we’ll be in touch.', says: 'Head to our Updates to learn more about investing with Shrug Capital.', go: 'Open Updates' },
 }
@@ -97,6 +115,59 @@ export function pathOf(survey: Survey, answers: Record<string, string[]>): Path 
   return said !== undefined ? (survey.paths[said] ?? null) : null
 }
 
-/** How many questions there are for them: the first and their path's; before the first is answered, as many
- * as the longest path would make it, so that how far along they are is never said to be further than it is. */
-export const countOf = (survey: Survey, answers: Record<string, string[]>): number => 1 + (pathOf(survey, answers)?.questions.length ?? Math.max(...Object.values(survey.paths).map((path) => path.questions.length)))
+/** How many questions there are for them: the first, their path's, and the last; before the first is answered,
+ * as many as the longest path would make it, so that how far along they are is never said to be further than it is. */
+export const countOf = (survey: Survey, answers: Record<string, string[]>): number => 1 + (pathOf(survey, answers)?.questions.length ?? Math.max(...Object.values(survey.paths).map((path) => path.questions.length))) + 1
+
+// ---- A real email address (Dom, 1 Dec: it "requires a real email at the end of the survey"). Nothing is sent
+// to the address and no code confirms it (he asked for no log-in), so "real" is what can be told by reading
+// it: it is a whole address, its domain is one that could receive mail, and it is not at a name the internet
+// keeps for examples and tests, where nobody can be written to.
+
+/** Names kept for examples and tests (RFC 2606, RFC 6761): the three example domains, and four endings. */
+const KEPT_DOMAINS = ['example.com', 'example.net', 'example.org']
+const KEPT_ENDINGS = ['test', 'example', 'invalid', 'localhost']
+
+/** What is wrong with an email address, in plain words; null if nothing is. */
+export function wrongWith(address: string): string | null {
+  const typed = address.trim()
+  if (!typed) return 'Enter your email address.'
+  const parts = typed.split('@')
+  const [name, domain] = [parts[0] ?? '', (parts[1] ?? '').toLowerCase()]
+  // (one @, something before it and something after, and nothing an address cannot have in it)
+  if (parts.length !== 2 || !name || !domain || /[\s<>()[\],;:"\\]/.test(typed) || /^\.|\.\.|\.$/.test(name)) return 'That isn’t a whole email address.'
+  // (a domain that could receive mail: names joined by dots, the last of them two letters or more)
+  const labels = domain.split('.')
+  const whole = labels.length >= 2 && labels.every((label) => /^[\p{L}\p{N}]([\p{L}\p{N}-]*[\p{L}\p{N}])?$/u.test(label)) && /^(\p{L}{2,}|xn--[a-z0-9-]+)$/u.test(labels[labels.length - 1]!)
+  if (!whole) return 'The part after the @ isn’t a whole domain. It should end in something like .com.'
+  if (KEPT_ENDINGS.includes(labels[labels.length - 1]!) || KEPT_DOMAINS.some((kept) => domain === kept || domain.endsWith(`.${kept}`))) return 'That’s an example address. Enter one we can reach you at.'
+  return null
+}
+
+// ---- What is sent to Shrug
+
+/** What someone answered, by question, and what they typed into its fields. */
+export type Answers = Record<string, string[]>
+export type Typed = Record<'name' | 'email' | 'note', string>
+
+/** Whether they were logged in when they answered, and as what: said to Shrug with their answers, so that an
+ * LP's can be told from anyone's ("Logged in as … (LP · Shrug 2, Shrug 4)", "(Investor)", or "(Member)" for
+ * someone not on Shrug's list). Nobody logged in is said to be that. */
+export const accountLine = (who: { email: string; roles: string[]; funds: string[] } | null): string => {
+  if (!who) return 'Not logged in'
+  const level = who.roles.length ? `${who.roles.join(' · ')}${who.funds.length ? ` · ${who.funds.join(', ')}` : ''}` : 'Member'
+  return `Logged in as ${who.email} (${level})`
+}
+
+/** What is sent to Shrug: each question they were asked by its name and what was answered, a line each (the
+ * last of them the address to answer and their name), and then whether they were logged in, and as what. */
+export function written(questions: Question[], answers: Answers, typed: Typed, as: string): string {
+  return [...questions.map((q) => (q.kind === 'fields' ? (q.fields ?? []).filter((field) => typed[field.id].trim()).map((field) => `${field.label}: ${typed[field.id].trim()}`) : [`${q.label}: ${(answers[q.id] ?? []).join(', ')}`])).flat(), `Account: ${as}`].join('\n')
+}
+
+/** The questions someone is asked, in their order, given what they have answered: the first, and once it is
+ * answered the ones its answer leads to and then the last, which is everyone's. */
+export const questionsOf = (survey: Survey, answers: Answers): Question[] => {
+  const path = pathOf(survey, answers)
+  return [survey.first, ...(path ? [...path.questions, survey.last] : [])]
+}

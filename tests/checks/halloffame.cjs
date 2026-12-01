@@ -1,10 +1,17 @@
-// Hall of Fame (Dom, 30 Nov): what people have said on X about the companies Shrug has backed, as a feed set
-// out after X's own. It is what ModRetro's window was until then, now for the whole portfolio (ModRetro's is a
-// shop: modretro.cjs). On today's desk under X's mark; For You is every post, in an order of its own each
-// visit, each with who said it, when and what, its pictures, and the way to it on X; a video played where it
-// is; a row of pills that narrows it to one company; Calendar, which is what people posted when a Shrug
-// calendar arrived, and leads nowhere; a field to search whichever is showing; and none of it in 2002 or on a
-// phone.
+// Hall of Fame (Dom, 30 Nov): what people have said about the companies Shrug has backed, as a feed set out
+// after X's own. It is what ModRetro's window was until then, now for the whole portfolio (ModRetro's is a
+// shop: modretro.cjs). On today's desk under X's mark; For You is everything, in an order of its own each
+// visit, each post with who said it, when and what, its pictures, and the way to it on X; a video played where
+// it is; a field to search whichever tab is showing; and none of it in 2002 or on a phone.
+//
+// And since Dom's notes of 1 Dec: no row of pills ("Remove top horizontal scroll and keep the right sided
+// Companies list … make it clear which one I'm clicked on"): the list beside the posts is the one way to narrow
+// them to a company, it holds every company, the one chosen is the lit row and the list's current one, and the
+// posts' head says whose they are with the way back to everyone's. And Portfolio where Calendar was ("Remove
+// Calendar from Hall of Fame, Portfolio (in messages) should replace it, using actual tweets and content from
+// the 'Creator Products' group chat to fill"): everything the two conversations held that left Messages, in a
+// kept order, the brands' each under its brand, and those of them that have no post behind them set out as a
+// post is with what is known and nothing made up.
 //   node halloffame.cjs http://127.0.0.1:4273/
 const path = require('path')
 const A = require('./lib.cjs')
@@ -20,32 +27,41 @@ const check = (name, ok, detail = '') => {
   const browser = await A.launch()
   const W = '.wf[data-app="halloffame"]'
   // What it is made of, read here as the window reads it (src/data/halloffame.ts), so that nothing below is a
-  // number typed in: every post once, the portfolio's and then those about ModRetro that Shrug had saved for
-  // ModRetro's own window and are not already among them…
-  const SAVED = require('../../src/data/halloffame.json')
-  const POSTS = [...SAVED, ...require('../../src/data/modretro.json').filter((post) => !SAVED.some((had) => had.id === post.id)).map((post) => ({ ...post, about: 'ModRetro' }))]
-  const IDS = POSTS.map((post) => post.id)
-  const about = (name) => POSTS.filter((post) => post.about === name).map((post) => post.id)
-  // …the companies they are about, the most spoken of first…
-  const COMPANIES = [...new Set(POSTS.map((post) => post.about))].map((name) => ({ name, posts: about(name).length })).sort((x, y) => y.posts - x.posts || x.name.localeCompare(y.name))
-  // …everyone in it, by how much their posts here were liked…
-  const VOICES = [...new Set(POSTS.map((post) => post.by.handle))].map((handle) => ({ handle, likes: POSTS.filter((post) => post.by.handle === handle).reduce((sum, post) => sum + post.likes, 0) })).sort((x, y) => y.likes - x.likes)
-  // …and the Shrug calendars: the lines of the Drops group chat that are under "Shrug Calendar …"
-  const DROPS = require('../../src/data/rooms/drops.json')
-  const CALENDAR = (() => {
-    const out = []
-    let part = ''
-    DROPS.lines.forEach((line, n) => {
-      if (line.part) part = line.part
-      if (/^Shrug Calendar/.test(part)) out.push({ key: `cal-${n}`, of: part, by: line.by < 0 ? 'Shrug' : (DROPS.people[line.by]?.name ?? 'Shrug'), said: [line.by < 0 ? 'Shrug' : (DROPS.people[line.by]?.name ?? 'Shrug'), ...(line.text ?? []).map((run) => run.t)].join(' ').toLowerCase() })
-    })
-    return out
+  // number typed in. Three lists, everything in them once, in a kept order: the posts that were the Portfolio
+  // conversation; what was the Creator Brands conversation, each thing under its brand, the brands in the order
+  // they first come up and ModRetro last; and after ModRetro's the other posts about ModRetro that Shrug had
+  // saved for ModRetro's own window…
+  const keyOf = (thing) => thing.id ?? thing.said
+  const isPost = (thing) => typeof thing.url === 'string'
+  const PARTS = (() => {
+    const had = new Set()
+    const once = (things) => things.filter((thing) => !had.has(keyOf(thing)) && had.add(keyOf(thing)))
+    const first = once(require('../../src/data/halloffame.json'))
+    const brands = once(require('../../src/data/halloffame-brands.json'))
+    const others = once(require('../../src/data/modretro.json').map((post) => ({ ...post, about: 'ModRetro' })))
+    const names = [...new Set(brands.map((thing) => thing.about))]
+    return [{ name: null, things: first }, ...[...names.filter((name) => name !== 'ModRetro'), 'ModRetro'].map((name) => ({ name, things: [...brands.filter((thing) => thing.about === name), ...(name === 'ModRetro' ? others : [])] }))]
   })()
+  const ALL = PARTS.flatMap((part) => part.things)
+  const KEYS = ALL.map(keyOf)
+  /** The posts on X among them, and the ones that have no post behind them. */
+  const POSTS = ALL.filter(isPost)
+  const SAIDS = ALL.filter((thing) => !isPost(thing))
+  const about = (name) => ALL.filter((thing) => thing.about === name).map(keyOf)
+  // …the two lists the conversations were written as, which are its sources now (tools/rooms): what each line became…
+  const number = (link) => String(link).match(/(\d{6,})\s*$/)[1]
+  const WAS_PORTFOLIO = require('../../tools/rooms/portfolio.json').lines.filter((line) => line.post).map((line) => ({ key: number(line.post), about: line.about }))
+  const WAS_BRANDS = require('../../tools/rooms/creators.json').lines.map((line, n) => ({ key: line.post ? number(line.post) : `said-${n}`, about: line.about, post: !!line.post, by: line.by ?? null, text: line.text ?? null, from: line.from ? String(line.from).split(',')[0].trim() : null, shots: (line.shots ?? []).length, re: line.re ?? null }))
+  // …the companies they are about, the most spoken of first…
+  const COMPANIES = [...new Set(ALL.map((thing) => thing.about))].map((name) => ({ name, posts: about(name).length })).sort((x, y) => y.posts - x.posts || x.name.localeCompare(y.name))
+  // …and everyone who posted on X, by how much their posts here were liked
+  const VOICES = [...new Set(POSTS.map((post) => post.by.handle))].map((handle) => ({ handle, likes: POSTS.filter((post) => post.by.handle === handle).reduce((sum, post) => sum + post.likes, 0) })).sort((x, y) => y.likes - x.likes)
   /** A number as X writes one: 871, 1.4K, 9K. */
   const short = (n) => (n < 1000 ? String(n) : n < 1e6 ? `${n / 1000 < 100 ? String(Math.floor(n / 100) / 10).replace(/\.0$/, '') : Math.floor(n / 1000)}K` : `${String(Math.floor(n / 1e5) / 10).replace(/\.0$/, '')}M`)
-  /** Everything a post says, in plain words, with the company it is about: what the field searches. */
+  const posts = (n) => `${n} ${n === 1 ? 'post' : 'posts'}`
+  /** Everything a thing says, in plain words, with the company it is about: what the field searches. */
   const saidBy = (post) => [post.by.name, post.by.handle, ...post.text.map((run) => run.t), post.article?.title ?? ''].join(' ').toLowerCase()
-  const said = (post) => [saidBy(post), post.about, post.quoted ? saidBy(post.quoted) : ''].join(' ').toLowerCase()
+  const said = (thing) => (isPost(thing) ? [saidBy(thing), thing.about, thing.quoted ? saidBy(thing.quoted) : ''] : [thing.by.name, ...thing.text.map((run) => run.t), thing.about, thing.re?.by.name ?? '', thing.re?.text ?? '']).join(' ').toLowerCase()
 
   // ---- on today's desk, and not in the Dock
   let t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty' })
@@ -62,20 +78,24 @@ const check = (name, ok, detail = '') => {
   check('opened from its icon, its window is Hall of Fame; like the desk’s other apps it stays out of the Dock', !opened.dock && opened.name === 'Hall of Fame', JSON.stringify(opened))
 
   // ---- the posts
+  /** Everything showing, in its order: each by what it is known by; a post on X with who said it and where it leads. */
   const feed = () =>
     p.evaluate((W) => {
       const w = document.querySelector(W)
-      return [...w.querySelectorAll('.mr-post')].map((post) => {
+      return [...w.querySelectorAll('#mr-posts .mr-post')].map((post) => {
         const row = post.querySelector('.mr-row:not(.mr-row--above)')
+        if (post.dataset.said) return { key: post.dataset.said, said: true }
         const day = row.querySelector('.mr-by .mr-day')
-        return { id: post.dataset.post, name: row.querySelector('.mr-name b').textContent, handle: row.querySelector('.mr-by .mr-handle').textContent, to: day.href, tab: day.target, rel: day.rel, day: day.textContent, who: row.querySelector('.mr-who').href, face: row.querySelector('.mr-who img').getAttribute('src') }
+        return { key: post.dataset.post, name: row.querySelector('.mr-name b').textContent, handle: row.querySelector('.mr-by .mr-handle').textContent, to: day.href, tab: day.target, rel: day.rel, day: day.textContent, who: row.querySelector('.mr-who').href, face: row.querySelector('.mr-who img').getAttribute('src') }
       })
     }, W)
-  const ids = async () => (await feed()).map((post) => post.id)
-  let posts = await feed()
+  const keys = async () => (await feed()).map((thing) => thing.key)
+  let shown = await feed()
   // (a desk asked to keep still has them as they were saved; left to itself it shuffles them, which is held below)
-  check('For You has every post there is, once each; on a desk asked to keep still, in the order they were saved; each with who said it (their picture, their name, their handle) and the day', POSTS.length >= 90 && posts.length === POSTS.length && posts.every((post, i) => post.id === POSTS[i].id && post.name === POSTS[i].by.name && post.handle === `@${POSTS[i].by.handle}` && post.face === POSTS[i].by.picture && /^[A-Z][a-z]{2} \d{1,2}(, \d{4})?$/.test(post.day)), JSON.stringify({ shown: posts.length, of: POSTS.length, first: posts.slice(0, 2) }))
-  check('a post’s day leads to the post on X and its picture to the person there, each in a tab of its own', posts.every((post, i) => post.to === POSTS[i].url && /^https:\/\/x\.com\/\w+\/status\/\d+$/.test(post.to) && post.tab === '_blank' && /noopener/.test(post.rel) && post.who === `https://x.com/${POSTS[i].by.handle}`), JSON.stringify(posts.find((post, i) => post.to !== POSTS[i].url) ?? ''))
+  check('For You has everything there is, once each: on a desk asked to keep still, in the kept order', ALL.length >= 120 && new Set(KEYS).size === ALL.length && shown.length === ALL.length && shown.map((thing) => thing.key).join() === KEYS.join(), JSON.stringify({ shown: shown.length, of: ALL.length, first: shown.slice(0, 2) }))
+  const onX = shown.filter((thing) => !thing.said)
+  check('each post on X has who said it (their picture, their name, their handle) and the day', POSTS.length >= 100 && onX.length === POSTS.length && onX.every((post, i) => post.key === POSTS[i].id && post.name === POSTS[i].by.name && post.handle === `@${POSTS[i].by.handle}` && post.face === POSTS[i].by.picture && /^[A-Z][a-z]{2} \d{1,2}(, \d{4})?$/.test(post.day)), JSON.stringify({ shown: onX.length, of: POSTS.length }))
+  check('a post’s day leads to the post on X and its picture to the person there, each in a tab of its own', onX.every((post, i) => post.to === POSTS[i].url && /^https:\/\/x\.com\/\w+\/status\/\d+$/.test(post.to) && post.tab === '_blank' && /noopener/.test(post.rel) && post.who === `https://x.com/${POSTS[i].by.handle}`), JSON.stringify(onX.find((post, i) => post.to !== POSTS[i].url) ?? ''))
   const look = await p.evaluate((W) => {
     const w = document.querySelector(W)
     const win = w.querySelector('.ss-window')
@@ -99,14 +119,14 @@ const check = (name, ok, detail = '') => {
       badge: getComputedStyle(w.querySelector('.mr-post .mr-badge[data-kind="blue"]')).fill,
       link: getComputedStyle(w.querySelector('.mr-words a')).color,
       logo: logo ? { to: logo.href, tab: logo.target, rel: logo.rel, says: logo.getAttribute('aria-label'), mark: (logo.querySelector('svg path')?.getAttribute('d') ?? '').slice(0, 14), picture: logo.querySelectorAll('img').length } : null,
-      pictures: [...w.querySelectorAll('.mr-post:nth-child(-n+3) img')].every((img) => img.complete && img.naturalWidth > 0),
+      pictures: [...w.querySelectorAll('.mr-post')].slice(0, 3).flatMap((post) => [...post.querySelectorAll('img')]).every((img) => img.complete && img.naturalWidth > 0),
     }
   }, W)
   check('it is set out as X’s own page is with its lights out: black, the posts in a column 600 wide, what is said in near-white at 15 on 20, a person’s picture a circle 40 across, their mark blue, links blue', look.ground === 'rgb(0, 0, 0)' && look.ink === 'rgb(231, 233, 234)' && look.size === '15px/20px' && look.face === '40x40 50%' && look.column === 600 && look.badge === 'rgb(29, 155, 240)' && look.link === 'rgb(25, 135, 211)' && look.pictures, JSON.stringify(look))
   // (ModRetro's name was in the bar when the window was ModRetro's: it is the whole portfolio's now)
   check('in the bar is X’s own mark, which leads to Shrug on X in a tab of its own, and no company’s name', look.logo?.to === 'https://x.com/ShrugCap' && look.logo.tab === '_blank' && /noopener/.test(look.logo.rel) && look.logo.says === 'Shrug on X' && look.logo.mark === 'M18.244 2.25h3' && look.logo.picture === 0, JSON.stringify(look.logo))
-  // ("Remove Videos as a tab … Add a tab next to For You called Calendar": Dom, 30 Nov)
-  check('along the column’s head are its tabs, For You and Calendar and no other, the one being read marked with a blue bar', look.tabs === 'For You,Calendar' && look.on === 'For You' && look.bar === 'rgb(29, 155, 240)', JSON.stringify({ tabs: look.tabs, on: look.on, bar: look.bar }))
+  // ("Remove Calendar from Hall of Fame, Portfolio (in messages) should replace it": Dom, 1 Dec. It was For You and Calendar)
+  check('along the column’s head are its tabs, For You and Portfolio and no other (Calendar is gone), the one being read marked with a blue bar', look.tabs === 'For You,Portfolio' && look.on === 'For You' && look.bar === 'rgb(29, 155, 240)', JSON.stringify({ tabs: look.tabs, on: look.on, bar: look.bar }))
 
   // ---- what a post has in it
   await p.locator(`${W} .mr-post[data-post="${POSTS.find((post) => post.article).id}"] .mr-article img`).scrollIntoViewIfNeeded()
@@ -189,49 +209,132 @@ const check = (name, ok, detail = '') => {
   await p.waitForSelector(`${W}[data-open] .mr-post`, { timeout: 20000 })
   await p.waitForTimeout(900)
 
-  // ---- the pills: one company at a time
-  // ("Find a simple way to display switchers between the different companies that fits into the feed view
-  // that Twitter has": Dom, 30 Nov. X sets a row of topics over a feed; these are that row)
-  const pills = () => p.evaluate((W) => [...document.querySelectorAll(`${W} .mr-chips button`)].map((pill) => `${pill.textContent.trim()}${pill.getAttribute('aria-pressed') === 'true' ? '*' : ''}`), W)
-  const pill = (name) => p.locator(`${W} .mr-chips button`, { hasText: new RegExp(`^${name}$`) })
-  check('under the tabs is a row of pills: All, which is pressed to begin with, and then one for each company, the most spoken of first', COMPANIES.length >= 10 && (await pills()).join(' | ') === ['All*', ...COMPANIES.map((company) => company.name)].join(' | '), (await pills()).join(' | '))
-  await p.locator(`${W} .mr`).evaluate((el) => (el.scrollTop = 2400))
+  // ---- the companies: the list beside the posts is the one way to narrow them
+  // ("Remove top horizontal scroll and keep the right sided Companies list inside Hall of Fame — make it clear
+  // which one I'm clicked on": Dom, 1 Dec. Until then a row of pills ran along under the tabs, drawn sideways)
+  const L = `${W} .mr-side .mr-trends`
+  /** The list's rows, in their order: each by its name and how many posts, the current one starred. */
+  const rows = () => p.evaluate((L) => [...document.querySelectorAll(`${L} button`)].map((row) => `${row.querySelector('b').textContent}: ${row.querySelector('b + span').textContent.trim()}${row.getAttribute('aria-current') === 'true' ? '*' : ''}`), L)
+  const current = async () => (await rows()).filter((row) => row.endsWith('*')).map((row) => row.replace(/: \d+ posts?\*$/, '')).join()
+  const row = (name) => p.locator(`${L} button[data-company="${name}"]`)
+  /** What the head over the posts says: nothing, while nobody is chosen in a window wide enough for the list. */
+  const head = () => p.evaluate((W) => { const h = document.querySelector(`${W} .mr-head`); const seen = !!h && getComputedStyle(h).display !== 'none'; return seen ? { name: h.querySelector('.mr-head__who b').textContent, n: h.querySelector('.mr-head__who span').textContent, back: h.querySelector('.mr-head__back')?.getAttribute('aria-label') ?? null } : null }, W)
+  const gone = await p.evaluate((W) => { const w = document.querySelector(W); const feed = w.querySelector('.mr-feed'); return { pills: w.querySelectorAll('.mr-chips, .mr-chips button').length, pressed: feed.querySelectorAll('[aria-pressed]').length, sideways: [...feed.querySelectorAll('*')].filter((el) => /auto|scroll/.test(getComputedStyle(el).overflowX) && el.scrollWidth > el.clientWidth + 1).map((el) => el.className).slice(0, 3), underTabs: w.querySelector('.mr-tabs').nextElementSibling?.className ?? null } }, W)
+  check('there is no row of pills: nothing under the tabs to press for a company, and nothing in the column that is drawn along sideways', gone.pills === 0 && gone.pressed === 0 && gone.sideways.length === 0 && (await head()) === null, JSON.stringify(gone))
+  check('the Companies list has every company that has a post, the most spoken of first, each with how many posts; All is at its head with how many there are in all, and is the one chosen to begin with', COMPANIES.length >= 20 && (await rows()).join(' | ') === [`All: ${posts(ALL.length)}*`, ...COMPANIES.map((company) => `${company.name}: ${posts(company.posts)}`)].join(' | '), (await rows()).join(' | '))
+  check('between them the companies have everything, each thing under one company', COMPANIES.reduce((sum, company) => sum + company.posts, 0) === ALL.length && ALL.every((thing) => typeof thing.about === 'string' && thing.about.length > 0), String(COMPANIES.reduce((sum, company) => sum + company.posts, 0)))
+  // (it must hold all of them now that the pills are gone: the box is drawn along inside itself, and its last row can be reached)
+  const box = await p.evaluate((L) => { const ul = document.querySelector(L); return { tall: ul.scrollHeight, shows: ul.clientHeight, along: getComputedStyle(ul).overflowY, rows: ul.querySelectorAll('button').length } }, L)
+  await row(COMPANIES[COMPANIES.length - 1].name).scrollIntoViewIfNeeded()
   await p.waitForTimeout(300)
-  const row = await p.evaluate((W) => { const w = document.querySelector(W); const chips = w.querySelector('.mr-chips'); const c = chips.getBoundingClientRect(); const tabs = w.querySelector('.mr-tabs').getBoundingClientRect(); const body = w.querySelector('.mr').getBoundingClientRect(); const feed = w.querySelector('.mr-feed').getBoundingClientRect(); const tops = new Set([...chips.querySelectorAll('button')].map((b) => Math.round(b.getBoundingClientRect().top))); const on = chips.querySelector('[aria-pressed="true"]'); const off = chips.querySelector('[aria-pressed="false"]'); return { scrolled: w.querySelector('.mr').scrollTop, lines: tops.size, along: chips.scrollWidth > chips.clientWidth, wide: Math.round(c.width) <= Math.round(feed.width), underTabs: Math.abs(c.top - tabs.bottom) <= 1, atHead: Math.abs(tabs.top - body.top) <= 1, lit: getComputedStyle(on).backgroundColor, unlit: getComputedStyle(off).backgroundColor } }, W)
-  check('the pills are one line in the column, drawn along sideways, and stay at its head under the tabs as the posts are scrolled; the one pressed is the lit one', row.scrolled > 2000 && row.lines === 1 && row.along && row.wide && row.underTabs && row.atHead && row.lit === 'rgb(239, 243, 244)' && row.unlit !== row.lit, JSON.stringify(row))
+  const reached = await p.evaluate((L) => { const ul = document.querySelector(L); const last = ul.querySelector('li:last-child button').getBoundingClientRect(); const b = ul.getBoundingClientRect(); const w = ul.closest('.wf').getBoundingClientRect(); return last.top >= b.top - 1 && last.bottom <= b.bottom + 1 && last.bottom <= w.bottom + 1 }, L)
+  check('the list is all there in a box that is drawn along inside itself, to its last company', box.rows === COMPANIES.length + 1 && (box.tall <= box.shows || box.along === 'auto') && reached, JSON.stringify({ ...box, reached }))
+  await p.locator(`${W} .mr-side`).evaluate((el) => (el.scrollTop = 0))
+  await p.locator(L).evaluate((el) => (el.scrollTop = 0))
+
+  // (which one is chosen cannot be missed: its row is the lit one, its name heavier, a tick at its end, and it is the list's current row)
+  await row('Hadrian').click()
+  await p.waitForTimeout(300)
+  const lit = await p.evaluate((L) => { const on = document.querySelector(`${L} button[aria-current="true"]`); const off = document.querySelector(`${L} button:not([aria-current])`); const s = getComputedStyle(on); return { on: on.dataset.company, ground: s.backgroundColor, ink: s.color, weight: getComputedStyle(on.querySelector('b')).fontWeight, tick: on.querySelectorAll('svg.mr-trends__on').length, others: { n: document.querySelectorAll(`${L} button[aria-current]`).length, ground: getComputedStyle(off).backgroundColor, weight: getComputedStyle(off.querySelector('b')).fontWeight, tick: document.querySelectorAll(`${L} button:not([aria-current]) svg.mr-trends__on`).length, pressed: document.querySelectorAll(`${L} [aria-pressed]`).length } } }, L)
+  check('the company chosen is unmistakably chosen: its row is the lit one, near-white with near-black on it, its name a weight heavier, a tick at its end, and it is the list’s current row; no other row is any of these', lit.on === 'Hadrian' && lit.ground === 'rgb(239, 243, 244)' && lit.ink === 'rgb(15, 20, 25)' && lit.weight === '800' && lit.tick === 1 && lit.others.n === 1 && lit.others.ground === 'rgba(0, 0, 0, 0)' && lit.others.weight === '700' && lit.others.tick === 0 && lit.others.pressed === 0, JSON.stringify(lit))
+  const hadrian = await head()
+  check('and the posts’ own head says whose they are, with how many, and has the way back to everyone’s', hadrian?.name === 'Hadrian' && hadrian.n === posts(about('Hadrian').length) && hadrian.back === 'All companies' && (await keys()).join() === about('Hadrian').join(), JSON.stringify(hadrian))
+  const headAt = await p.evaluate((W) => { const w = document.querySelector(W); const h = w.querySelector('.mr-head').getBoundingClientRect(); const tabs = w.querySelector('.mr-tabs').getBoundingClientRect(); const first = w.querySelector('#mr-posts .mr-post').getBoundingClientRect(); return { underTabs: Math.abs(h.top - tabs.bottom) <= 1, overPosts: h.bottom <= first.top + 1 } }, W)
+  check('that head is under the tabs and over the first post', headAt.underTabs && headAt.overPosts, JSON.stringify(headAt))
   const narrowed = []
   for (const company of COMPANIES) {
-    await pill(company.name).click()
+    await row(company.name).click()
     await p.waitForTimeout(150)
-    const got = await ids()
-    const on = (await pills()).filter((name) => name.endsWith('*')).join()
-    narrowed.push({ name: company.name, ok: got.join() === about(company.name).join() && got.length === company.posts && got.length > 0 && on === `${company.name}*`, shown: got.length, of: company.posts, on })
+    const got = await keys()
+    const on = await current()
+    const says = await head()
+    narrowed.push({ name: company.name, ok: got.join() === about(company.name).join() && got.length === company.posts && got.length > 0 && on === company.name && says?.name === company.name && says.n === posts(company.posts), shown: got.length, of: company.posts, on, says })
   }
-  check('pressing one shows only that company’s posts, every one of them, and marks it the one pressed: each company in turn', narrowed.length === COMPANIES.length && narrowed.every((one) => one.ok), JSON.stringify(narrowed.filter((one) => !one.ok)))
-  check('between them the companies have every post, each under one company', COMPANIES.reduce((sum, company) => sum + company.posts, 0) === POSTS.length && POSTS.every((post) => typeof post.about === 'string' && post.about.length > 0), String(COMPANIES.reduce((sum, company) => sum + company.posts, 0)))
+  check('pressing a company shows only what is about it, all of it, marks it the one chosen and names it over the posts: each company in turn', narrowed.length === COMPANIES.length && narrowed.every((one) => one.ok), JSON.stringify(narrowed.filter((one) => !one.ok)))
   await p.locator(`${W} .mr`).evaluate((el) => (el.scrollTop = 900))
-  await pill(COMPANIES[0].name).click()
+  await row(COMPANIES[0].name).click()
   await p.waitForTimeout(300)
-  check('a company picked, its posts begin at their top', (await p.locator(`${W} .mr`).evaluate((el) => el.scrollTop)) === 0 && (await ids()).join() === about(COMPANIES[0].name).join())
-  await pill('All').click()
+  check('a company picked, its posts begin at their top', (await p.locator(`${W} .mr`).evaluate((el) => el.scrollTop)) === 0 && (await keys()).join() === about(COMPANIES[0].name).join())
+  // (the ways back to everyone: the arrow in the posts' head, All at the list's head, and the chosen row pressed again)
+  await p.locator(`${W} .mr-head__back`).click()
   await p.waitForTimeout(300)
-  check('All brings every post back, and is the one pressed again', (await ids()).join() === IDS.join() && (await pills()).filter((name) => name.endsWith('*')).join() === 'All*', `${(await ids()).length} of ${IDS.length}`)
+  const byArrow = { keys: (await keys()).join() === KEYS.join(), on: await current(), head: await head() }
+  await row(COMPANIES[2].name).click()
+  await p.waitForTimeout(200)
+  await row('').click()
+  await p.waitForTimeout(300)
+  const byAll = { keys: (await keys()).join() === KEYS.join(), on: await current(), head: await head() }
+  await row(COMPANIES[2].name).click()
+  await p.waitForTimeout(200)
+  const chosenAgain = await current()
+  await row(COMPANIES[2].name).click()
+  await p.waitForTimeout(300)
+  const byAgain = { keys: (await keys()).join() === KEYS.join(), on: await current(), head: await head() }
+  check('the way back to everyone is plain, three ways: the arrow in the posts’ head, All at the head of the list, and the chosen row pressed again. Each brings everything back, with All the one chosen and no head over the posts', byArrow.keys && byArrow.on === 'All' && byArrow.head === null && byAll.keys && byAll.on === 'All' && byAll.head === null && chosenAgain === COMPANIES[2].name && byAgain.keys && byAgain.on === 'All' && byAgain.head === null, JSON.stringify({ byArrow, byAll, chosenAgain, byAgain }))
 
-  // ---- Calendar: what people posted when a Shrug calendar arrived
-  // (read from pictures of those posts, which Shrug keeps on its Drops pages: a picture of a post has no
-  // address on X, so nothing here leads to it)
-  const leaves = () => p.evaluate((W) => [...document.querySelectorAll(`${W} #mr-posts .mr-post`)].map((post) => ({ key: post.dataset.leaf ?? null, by: post.querySelector('.mr-by .mr-name b')?.textContent ?? null, of: post.querySelector('.mr-by .mr-day')?.textContent ?? null })), W)
-  await p.locator(`${W} .mr-tabs [role=tab]`, { hasText: 'Calendar' }).click()
+  // ---- Portfolio: what the two conversations held, in a kept order
+  // (they were Portfolio and Creator Brands in Messages until 1 Dec. Their scripts are this tab's sources:
+  // tools/rooms/portfolio.json and creators.json)
+  /** The parts of what is showing: each by its heading (none for the first) and what is under it. */
+  const sections = () => p.evaluate((W) => [...document.querySelectorAll(`${W} #mr-posts .mr-part`)].map((part) => ({ name: part.querySelector('.mr-part__name > span:not(.logo)')?.textContent ?? null, says: part.querySelector('.mr-part__name small')?.textContent ?? null, logo: part.querySelector('.mr-part__name .logo img')?.getAttribute('src') ?? null, keys: [...part.querySelectorAll('.mr-post')].map((post) => post.dataset.post ?? post.dataset.said) })), W)
+  await p.locator(`${W} .mr-tabs [role=tab]`, { hasText: 'Portfolio' }).click()
   await p.waitForTimeout(400)
-  const cal = await p.evaluate((W) => { const w = document.querySelector(W); const panel = w.querySelector('#mr-posts'); return { on: [...w.querySelectorAll('.mr-tabs [role=tab][aria-selected="true"]')].map((tab) => tab.textContent.trim()).join(), pills: w.querySelectorAll('.mr-chips').length, links: panel.querySelectorAll('a, [href]').length, toX: [...panel.querySelectorAll('*')].filter((el) => /x\.com|twitter\.com/.test(el.getAttribute('href') ?? '')).length, acts: panel.querySelectorAll('.mr-acts, button, iframe').length, named: [...panel.querySelectorAll('.mr-at')].map((at) => at.textContent).slice(0, 2), labelled: panel.getAttribute('aria-labelledby') } }, W)
-  let shown = await leaves()
-  check('Calendar is the other tab: the posts about the Shrug calendars, each with who said it and which calendar it was, in the order Shrug keeps them', cal.on === 'Calendar' && cal.labelled === 'mr-tab-calendar' && CALENDAR.length >= 20 && shown.length === CALENDAR.length && shown.every((leaf, i) => leaf.key === CALENDAR[i].key && leaf.by === CALENDAR[i].by && leaf.of === CALENDAR[i].of) && new Set(shown.map((leaf) => leaf.of)).size >= 2 && shown.every((leaf) => /^Shrug Calendar \d{4}$/.test(leaf.of)), JSON.stringify({ on: cal.on, shown: shown.length, of: CALENDAR.length, calendars: [...new Set(shown.map((leaf) => leaf.of))] }))
-  check('none of them is a link to X, nor to anywhere: no link in them, nothing to answer or like, and a name in one is in blue and is not pressed', cal.links === 0 && cal.toX === 0 && cal.acts === 0 && cal.named.length > 0 && cal.named.every((name) => name.startsWith('@')), JSON.stringify(cal))
-  check('the pills are For You’s: Calendar has none', cal.pills === 0, String(cal.pills))
+  const tab = await p.evaluate((W) => { const w = document.querySelector(W); return { on: [...w.querySelectorAll('.mr-tabs [role=tab][aria-selected="true"]')].map((tab) => tab.textContent.trim()).join(), labelled: w.querySelector('#mr-posts').getAttribute('aria-labelledby'), leaves: w.querySelectorAll('[data-leaf]').length, calendars: (w.querySelector('#mr-posts').textContent.match(/Shrug Calendar \d{4}/g) ?? []).length } }, W)
+  let secs = await sections()
+  const inOrder = secs.flatMap((part) => part.keys)
+  check('Portfolio is the other tab, where Calendar stood, and nothing of the calendars is in it', tab.on === 'Portfolio' && tab.labelled === 'mr-tab-portfolio' && tab.leaves === 0 && tab.calendars === 0, JSON.stringify(tab))
+  const held = [...WAS_PORTFOLIO, ...WAS_BRANDS]
+  check('it holds everything the two conversations held, the 62 posts of Portfolio and the 30 things of Creator Brands, 92 in all, each once', WAS_PORTFOLIO.length === 62 && WAS_BRANDS.length === 30 && new Set(held.map((line) => line.key)).size === 92 && held.every((line) => inOrder.filter((key) => key === line.key).length === 1), JSON.stringify({ portfolio: WAS_PORTFOLIO.length, brands: WAS_BRANDS.length, missing: held.filter((line) => !inOrder.includes(line.key)).map((line) => line.key) }))
+  check('first the Portfolio conversation’s posts, in that conversation’s own order, under no heading', secs[0].name === null && secs[0].keys.join() === WAS_PORTFOLIO.map((line) => line.key).join(), JSON.stringify({ first: secs[0].keys.slice(0, 3), was: WAS_PORTFOLIO.slice(0, 3).map((line) => line.key) }))
+  const brandNames = [...new Set(WAS_BRANDS.map((line) => line.about))]
+  const underBrands = secs.slice(1)
+  check('then the Creator Brands conversation’s, each thing under its brand: a heading for each brand (W, Eight Sleep, Atoms, Feastables, Khloud, ModRetro) that says how many are under it, and under each its own, in the order they stood in', underBrands.map((part) => part.name).join(' | ') === 'W | Eight Sleep | Atoms | Feastables | Khloud | ModRetro' && underBrands.map((part) => part.name).sort().join() === [...brandNames].sort().join() && underBrands.every((part) => part.says === posts(part.keys.length) && WAS_BRANDS.filter((line) => line.about === part.name).map((line) => line.key).join() === part.keys.slice(0, WAS_BRANDS.filter((line) => line.about === part.name).length).join()), JSON.stringify(underBrands.map((part) => `${part.name}: ${part.says}`)))
+  // (ModRetro is the last of the brands because the other posts about it that Shrug had saved, for the window
+  // that was a feed of them, follow on under it: they were in For You before, and are in both tabs now)
+  const tail = underBrands[underBrands.length - 1].keys.slice(WAS_BRANDS.filter((line) => line.about === 'ModRetro').length)
+  check('under ModRetro, after the conversation’s own, are the other posts about ModRetro that Shrug has saved; and that is everything: the two tabs hold the same things', tail.length >= 20 && tail.every((key) => about('ModRetro').includes(key) && !held.some((line) => line.key === key)) && inOrder.join() === KEYS.join() && underBrands.every((part) => part.name !== 'ModRetro' || part.keys.length === PARTS.find((one) => one.name === 'ModRetro').things.length), JSON.stringify({ tail: tail.length, all: inOrder.length, of: KEYS.length }))
+  // (a brand's logo is the portfolio's own for it; W is W Labs there, the Atoms is the one that makes shoes, and Feastables, which the portfolio does not list, has its letter)
+  const logos = Object.fromEntries(underBrands.map((part) => [part.name, part.logo]))
+  check('each brand’s heading has the portfolio’s logo for it, where the portfolio has one', logos.W === '/logos/w-labs.webp' && logos['Eight Sleep'] === '/logos/eight-sleep.webp' && logos.Atoms === '/logos/atoms.webp' && logos.Khloud === '/logos/khloud.webp' && logos.ModRetro === '/logos/modretro.webp' && logos.Feastables === null, JSON.stringify(logos))
+
+  // (the brands' posts on X are drawn as every post here is: read from X by the tool that reads the others)
+  const brandPosts = WAS_BRANDS.filter((line) => line.post)
+  const drawn = await p.evaluate(([W, ids]) => ids.map((id) => { const post = document.querySelector(`${W} .mr-post[data-post="${id}"]`); const row = post?.querySelector('.mr-row:not(.mr-row--above)'); return row ? { id, handle: row.querySelector('.mr-by .mr-handle')?.textContent ?? null, day: row.querySelector('.mr-by .mr-day time')?.getAttribute('datetime') ?? null, to: row.querySelector('.mr-by .mr-day')?.href ?? null, acts: [...row.querySelectorAll('.mr-acts > *')].map((a) => a.dataset.act).join(), face: row.querySelector('.mr-who img')?.getAttribute('src') ?? null } : { id } }), [W, brandPosts.map((line) => line.key)])
+  check('the brands’ eleven posts on X are drawn as every post is: who said it and their handle, the day, the way to the post, and how many answered and liked it', brandPosts.length === 11 && drawn.every((post) => { const saved = POSTS.find((one) => one.id === post.id); return saved && post.handle === `@${saved.by.handle}` && post.day === saved.at && post.to === saved.url && post.acts === 'reply,repost,like,share' && /^\/(hall|modretro)\/a-\d+\.jpg$/.test(post.face ?? '') && Number.isInteger(saved.likes) && Number.isInteger(saved.replies) }), JSON.stringify(drawn.filter((post) => !post.handle)))
+
+  // (and the nineteen that are someone's words with no post behind them: a screenshot Shrug kept, or a wall of
+  // their own. A post is drawn with what is known, and nothing is made up for what is not)
+  const words = await p.evaluate((W) => [...document.querySelectorAll(`${W} #mr-posts .mr-post[data-said]`)].map((post) => {
+    const row = post.querySelector('.mr-row:not(.mr-row--above)')
+    const from = row.querySelector('.mr-by .mr-from')
+    const above = post.querySelector('.mr-row--above')
+    return { key: post.dataset.said, by: row.querySelector('.mr-name b').textContent, face: row.querySelector('.mr-who img')?.getAttribute('src') ?? null, letter: row.querySelector('.mr-who .mr-face--none')?.textContent.trim() ?? null, says: row.querySelector('.mr-words')?.textContent ?? '', shots: row.querySelectorAll('.mr-media img').length, from: from ? { says: from.textContent.trim(), to: from.href, tab: from.target, rel: from.rel, named: from.getAttribute('aria-label') } : null, links: [...post.querySelectorAll('a')].map((a) => a.getAttribute('href')), handles: post.querySelectorAll('.mr-handle').length, days: post.querySelectorAll('time').length, numbers: post.querySelectorAll('.mr-acts, .mr-on, button, iframe').length, at: [...row.querySelectorAll('.mr-words .mr-at')].map((at) => at.textContent), re: above ? { by: above.querySelector('.mr-name b').textContent, says: above.querySelector('.mr-words').textContent, over: above.getBoundingClientRect().bottom <= row.getBoundingClientRect().top + 1 } : null, cursor: getComputedStyle(row).cursor }
+  }), W)
+  const wordless = WAS_BRANDS.filter((line) => !line.post)
+  check('the nineteen that have no post behind them are each drawn as a post is with what is known: who said it, their picture (or their first letter, where none was given), their words, and what they showed', wordless.length === 19 && words.length === 19 && SAIDS.length === 19 && wordless.every((line) => { const one = words.find((card) => card.key === line.key); const saved = SAIDS.find((thing) => thing.said === line.key); return one && saved && one.by === line.by && one.says === line.text && one.shots === line.shots && (saved.by.picture ? one.face === saved.by.picture && one.letter === null : one.face === null && one.letter === line.by.slice(0, 1)) }) && words.some((card) => card.letter) && words.some((card) => card.shots === 4), JSON.stringify(words.filter((card) => !wordless.some((line) => line.key === card.key && card.says === line.text)).map((card) => card.key)))
+  check('and nothing is made up for what is not known: no handle, no day, no numbers under them, nothing to answer or like, and a name called out in their words is in blue and is not pressed', words.every((card) => card.handles === 0 && card.days === 0 && card.numbers === 0 && card.links.length === 1 && card.cursor !== 'pointer') && words.flatMap((card) => card.at).length >= 10 && words.flatMap((card) => card.at).every((name) => name.startsWith('@')), JSON.stringify(words.filter((card) => card.handles || card.days || card.numbers || card.links.length !== 1).map((card) => card.key)))
+  const fromWhere = [...new Set(words.map((card) => card.from?.says))].sort()
+  check('each says where it is from, as a link to that page in a tab of its own: shrug.vc/drops for fourteen of them, eightsleep.vip/love for five; and none of Shrug’s own notes of which screenshot is shown', fromWhere.join() === 'eightsleep.vip/love,shrug.vc/drops' && words.every((card) => { const line = wordless.find((one) => one.key === card.key); return card.from?.says === line.from && card.from.to === `https://${line.from}` && card.from.tab === '_blank' && /noopener/.test(card.from.rel) && card.from.named === `From ${line.from}` && card.links[0] === `https://${line.from}` }) && words.filter((card) => card.from.says === 'shrug.vc/drops').length === 14 && words.filter((card) => card.from.says === 'eightsleep.vip/love').length === 5 && !/\.png/.test(words.map((card) => `${card.says} ${card.from.says}`).join(' ')), JSON.stringify(fromWhere))
+  check('one that answers another has what it answers over it, with who said that', wordless.filter((line) => line.re).length === 3 && wordless.filter((line) => line.re).every((line) => { const one = words.find((card) => card.key === line.key); return one.re && one.re.by === line.re.by && one.re.says === line.re.text && one.re.over }) && words.filter((card) => card.re).length === 3, JSON.stringify(words.filter((card) => card.re).map((card) => card.re.by)))
   await p.evaluate(() => { window.__opened = [] })
-  await p.locator(`${W} #mr-posts .mr-post .mr-words`).first().click({ position: { x: 4, y: 4 } })
+  await p.locator(`${W} #mr-posts .mr-post[data-said] .mr-words`).first().scrollIntoViewIfNeeded()
+  await p.locator(`${W} #mr-posts .mr-post[data-said] .mr-row:not(.mr-row--above) .mr-words`).first().click({ position: { x: 4, y: 4 } })
   const nowhere = await p.evaluate(() => window.__opened.splice(0))
-  check('a press on one opens nothing', nowhere.length === 0, JSON.stringify(nowhere))
+  check('a press on one opens nothing: it is not on X to be opened', nowhere.length === 0, JSON.stringify(nowhere))
+
+  // (a company chosen narrows this tab as it does the other, in the kept order; the brands' headings stand down, for the head says whose these are)
+  await row('Eight Sleep').click()
+  await p.waitForTimeout(300)
+  secs = await sections()
+  const eight = { keys: secs.flatMap((part) => part.keys), names: secs.map((part) => part.name).filter(Boolean), head: await head(), tab: await p.evaluate((W) => document.querySelector(`${W} .mr-tabs [aria-selected="true"]`).textContent.trim(), W) }
+  check('a company chosen narrows Portfolio as it does For You, and stays on Portfolio: Eight Sleep is its posts from both conversations, in the kept order, under one head that names it', eight.tab === 'Portfolio' && eight.keys.join() === about('Eight Sleep').join() && eight.keys.length === 10 && eight.names.length === 0 && eight.head?.name === 'Eight Sleep' && eight.head.n === '10 posts' && (await current()) === 'Eight Sleep', JSON.stringify({ ...eight, keys: eight.keys.length }))
+  await p.locator(`${W} .mr-tabs [role=tab]`, { hasText: 'For You' }).click()
+  await p.waitForTimeout(300)
+  check('and the other tab is narrowed to the same company: the choice is the window’s, not a tab’s', (await keys()).join() === about('Eight Sleep').join() && (await current()) === 'Eight Sleep' && (await head())?.name === 'Eight Sleep')
+  await p.locator(`${W} .mr-tabs [role=tab]`, { hasText: 'Portfolio' }).click()
+  await row('').click()
+  await p.waitForTimeout(300)
+
   /** Draws whatever is showing to its foot and back, a screen at a time, so that every picture in it has been asked for; says how many there are and which did not come. */
   const pictures = () =>
     p.locator(`${W} .mr`).evaluate(async (el) => {
@@ -241,152 +344,204 @@ const check = (name, ok, detail = '') => {
       el.scrollTop = 0
       return { n: all.length, missing: all.filter((img) => !(img.complete && img.naturalWidth > 0)).map((img) => img.getAttribute('src')) }
     })
-  const calPics = await pictures()
-  check('every picture in the calendar’s posts loads: who said it, and what they showed', calPics.n >= CALENDAR.length && calPics.missing.length === 0, JSON.stringify(calPics))
-  const calWord = 'retire'
-  const calFound = CALENDAR.filter((leaf) => leaf.said.includes(calWord)).map((leaf) => leaf.key)
-  await p.locator(`${W} .mr-search input`).fill('Retire')
+  const pics = await pictures()
+  check('every picture in Portfolio loads: who said it, what they showed, a video’s still, an article’s cover, a brand’s logo, and those of a post inside another', pics.n >= ALL.length * 2 && pics.missing.length === 0, JSON.stringify({ n: pics.n, missing: pics.missing.slice(0, 6) }))
+
+  // ---- the field searches whichever tab is showing
+  const atoms = ALL.filter((thing) => said(thing).includes('shoe')).map(keyOf)
+  await p.locator(`${W} .mr-search input`).fill('Shoe')
   await p.waitForTimeout(300)
-  shown = await leaves()
-  check('the field in the bar searches whichever is showing: here, the calendar’s posts', calFound.length >= 1 && calFound.length < CALENDAR.length && shown.map((leaf) => leaf.key).join() === calFound.join(), `${shown.length} of ${calFound.length}`)
+  secs = await sections()
+  check('the field in the bar searches whichever is showing: in Portfolio, what is found is still in the kept order and under its brand, and words with no post behind them are found by what they say', atoms.length >= 3 && atoms.length < ALL.length && secs.flatMap((part) => part.keys).join() === atoms.join() && atoms.some((key) => key.startsWith('said-')) && secs.some((part) => part.name === 'Atoms'), `${secs.flatMap((part) => part.keys).length} of ${atoms.length}`)
   await p.locator(`${W} .mr-search button[aria-label="Clear"]`).click()
   await p.waitForTimeout(300)
   await p.locator(`${W} .mr-tabs [role=tab]`, { hasText: 'For You' }).click()
   await p.waitForTimeout(300)
-  check('and For You is as it was left: every post, under All', (await ids()).join() === IDS.join() && (await pills())[0] === 'All*', `${(await ids()).length}`)
-
-  // ---- the field searches them
+  check('and For You is as it was left: everything, under All', (await keys()).join() === KEYS.join() && (await current()) === 'All', `${(await keys()).length}`)
   const word = 'tetris'
-  const found = POSTS.filter((post) => said(post).includes(word)).map((post) => post.id)
+  const found = ALL.filter((thing) => said(thing).includes(word)).map(keyOf)
   await p.locator(`${W} .mr-search input`).fill('Tetris')
   await p.waitForTimeout(300)
-  check('the field in the bar searches what is said and who said it', found.length >= 2 && found.length < POSTS.length && (await ids()).join() === found.join(), `${(await ids()).length} of ${found.length}`)
+  check('in For You it searches what is said and who said it', found.length >= 2 && found.length < ALL.length && (await keys()).join() === found.join(), `${(await keys()).length} of ${found.length}`)
   const firm = COMPANIES.find((company) => company.posts >= 3 && company.posts <= 8)
-  const ofFirm = POSTS.filter((post) => said(post).includes(firm.name.toLowerCase())).map((post) => post.id)
+  const ofFirm = ALL.filter((thing) => said(thing).includes(firm.name.toLowerCase())).map(keyOf)
   await p.locator(`${W} .mr-search input`).fill(firm.name)
   await p.waitForTimeout(300)
-  check('…and which company a post is about: a company’s name finds every post about it, whether or not the post names it', about(firm.name).every((id) => ofFirm.includes(id)) && (await ids()).join() === ofFirm.join(), `${firm.name}: ${(await ids()).length} of ${ofFirm.length}`)
+  check('…and which company a post is about: a company’s name finds every post about it, whether or not the post names it', about(firm.name).every((key) => ofFirm.includes(key)) && (await keys()).join() === ofFirm.join(), `${firm.name}: ${(await keys()).length} of ${ofFirm.length}`)
   // (a word that is said of more than one company, and a company that has it in some of its posts and not all)
   const both = ['space', 'team', 'first', 'game']
-    .flatMap((w) => COMPANIES.map((company) => ({ w, name: company.name, every: POSTS.filter((post) => said(post).includes(w)).map((post) => post.id) })))
-    .map((one) => ({ ...one, within: one.every.filter((id) => about(one.name).includes(id)) }))
+    .flatMap((w) => COMPANIES.map((company) => ({ w, name: company.name, every: ALL.filter((thing) => said(thing).includes(w)).map(keyOf) })))
+    .map((one) => ({ ...one, within: one.every.filter((key) => about(one.name).includes(key)) }))
     .find((one) => one.within.length > 0 && one.within.length < one.every.length && one.within.length < about(one.name).length)
   await p.locator(`${W} .mr-search input`).fill(both?.w ?? '')
-  await pill(both?.name ?? 'All').click()
+  await row(both?.name ?? '').click()
   await p.waitForTimeout(300)
-  check('with a company picked, it searches that company’s posts and no other’s', !!both && (await ids()).join() === both.within.join(), JSON.stringify({ word: both?.w, company: both?.name, shown: (await ids()).length, of: both?.within.length, everywhere: both?.every.length }))
-  await pill('All').click()
+  check('with a company chosen, it searches that company’s posts and no other’s', !!both && (await keys()).join() === both.within.join(), JSON.stringify({ word: both?.w, company: both?.name, shown: (await keys()).length, of: both?.within.length, everywhere: both?.every.length }))
+  await row('').click()
   await p.locator(`${W} .mr-search input`).fill('nothing says this')
   await p.waitForTimeout(300)
   const none = await p.evaluate((W) => ({ posts: document.querySelectorAll(`${W} .mr-post`).length, says: document.querySelector(`${W} .mr-none`)?.textContent ?? null }), W)
   check('a search that finds nothing says so', none.posts === 0 && /^No results for “nothing says this”/.test(none.says ?? ''), JSON.stringify(none))
   await p.locator(`${W} .mr-search button[aria-label="Clear"]`).click()
   await p.waitForTimeout(300)
-  check('and cleared, they are all back', (await feed()).length === POSTS.length)
+  check('and cleared, they are all back', (await feed()).length === ALL.length)
 
   // ---- beside the posts
-  const side = await p.evaluate((W) => { const w = document.querySelector(W); const s = w.querySelector('.mr-side'); const box = s.getBoundingClientRect(); const feed = w.querySelector('.mr-feed').getBoundingClientRect(); return { beside: box.left >= feed.right, heads: [...s.querySelectorAll('.mr-box h2')].map((h) => h.textContent.trim()), about: s.querySelector('.mr-about p')?.textContent ?? null, ways: [...s.querySelectorAll('.mr-ways a')].map((a) => `${a.textContent.trim()}>${a.href}>${a.target}`), firms: [...s.querySelectorAll('.mr-trends button')].map((b) => `${b.querySelector('b').textContent}: ${b.querySelector('b + span').textContent.replace(/\s+/g, ' ').trim()}`), logos: [...s.querySelectorAll('.mr-trends button')].map((b) => { const logo = b.querySelector('.logo'); const img = logo?.querySelector('img'); const r = logo?.getBoundingClientRect(); return { src: img?.getAttribute('src') ?? null, drawn: !!img && img.complete && img.naturalWidth > 0, size: r ? Math.round(r.width) : 0, before: !!r && r.right <= b.querySelector('b').getBoundingClientRect().left, round: logo ? getComputedStyle(logo).borderRadius : null } }), faceSize: Math.round(s.querySelector('.mr-voices img, .mr-voices .mr-face')?.getBoundingClientRect().width ?? 0), mark: { disc: !!s.querySelector('.mr-about__mark svg circle'), x: [...s.querySelectorAll('.mr-about__mark svg path')].some((path) => (path.getAttribute('d') ?? '').startsWith('M18.244 2.25')), wide: Math.round(s.querySelector('.mr-about__mark svg')?.getBoundingClientRect().width ?? 0) }, voices: [...s.querySelectorAll('.mr-voices a')].map((a) => `${a.href}>${a.target}`), faces: [...s.querySelectorAll('.mr-voices img')].every((img) => img.complete && img.naturalWidth > 0), within: box.bottom <= w.getBoundingClientRect().bottom + 1, more: s.scrollHeight - s.clientHeight } }, W)
+  const side = await p.evaluate((W) => { const w = document.querySelector(W); const s = w.querySelector('.mr-side'); const box = s.getBoundingClientRect(); const feed = w.querySelector('.mr-feed').getBoundingClientRect(); return { beside: box.left >= feed.right, heads: [...s.querySelectorAll('.mr-box h2')].map((h) => h.textContent.trim()), about: s.querySelector('.mr-about p')?.textContent ?? null, ways: [...s.querySelectorAll('.mr-ways a')].map((a) => `${a.textContent.trim()}>${a.href}>${a.target}`), logos: [...s.querySelectorAll('.mr-trends button')].map((b) => { const logo = b.querySelector('.logo, .mr-trends__all'); const img = logo?.querySelector('img'); const r = logo?.getBoundingClientRect(); return { name: b.dataset.company, src: img?.getAttribute('src') ?? null, letter: logo?.hasAttribute('data-empty') ? logo.textContent.trim() : null, shrug: !!logo?.querySelector('svg circle'), drawn: !!img && img.complete && img.naturalWidth > 0, size: r ? Math.round(r.width) : 0, before: !!r && r.right <= b.querySelector('b').getBoundingClientRect().left, round: logo ? getComputedStyle(logo).borderRadius : null } }), faceSize: Math.round(s.querySelector('.mr-voices img, .mr-voices .mr-face')?.getBoundingClientRect().width ?? 0), mark: { disc: !!s.querySelector('.mr-about__mark svg circle'), x: [...s.querySelectorAll('.mr-about__mark svg path')].some((path) => (path.getAttribute('d') ?? '').startsWith('M18.244 2.25')), wide: Math.round(s.querySelector('.mr-about__mark svg')?.getBoundingClientRect().width ?? 0) }, voices: [...s.querySelectorAll('.mr-voices a')].map((a) => `${a.href}>${a.target}`), faces: [...s.querySelectorAll('.mr-voices img')].every((img) => img.complete && img.naturalWidth > 0), within: box.bottom <= w.getBoundingClientRect().bottom + 1, more: s.scrollHeight - s.clientHeight } }, W)
   check('beside them are three boxes, within the window: what this is, the companies, and who is talking', side.beside && side.within && side.heads.join(' | ') === 'Hall of Fame | Companies | Who’s talking', JSON.stringify({ beside: side.beside, within: side.within, heads: side.heads }))
-  check('the first says what this is and how many there are, with the way to Shrug on X', new RegExp(`^${POSTS.length} posts about ${COMPANIES.length} companies Shrug has backed\\.`).test(side.about ?? '') && side.ways.join(' | ') === 'Follow Shrug on X>https://x.com/ShrugCap>_blank', JSON.stringify({ about: side.about, ways: side.ways }))
-  check('Companies is the eight most spoken of, each with how many posts it has', side.firms.join(' | ') === COMPANIES.slice(0, 8).map((company) => `${company.name}: ${company.posts} ${company.posts === 1 ? 'post' : 'posts'}`).join(' | '), side.firms.join(' | '))
+  check('the first says what this is and how many there are, with the way to Shrug on X', new RegExp(`^${ALL.length} posts about ${COMPANIES.length} companies Shrug has backed\\.`).test(side.about ?? '') && side.ways.join(' | ') === 'Follow Shrug on X>https://x.com/ShrugCap>_blank', JSON.stringify({ about: side.about, ways: side.ways }))
   // (Dom, 2 Dec: “Change this to Shrug logo instead of X one”, and “Add logos here to match with ‘who’s talking’”)
   check('the first box is under Shrug’s own mark, its wordmark on a black disc, where X’s mark stood', side.mark.disc && !side.mark.x && side.mark.wide === 56, JSON.stringify(side.mark))
-  check('each company has its logo before its name, drawn, a disc the size a face is under “Who’s talking”', side.logos.length === 8 && side.logos.every((logo) => /^\/logos\/[a-z0-9-]+\.webp$/.test(logo.src ?? '') && logo.drawn && logo.before && logo.round === '50%' && logo.size === 40) && side.faceSize === 40, JSON.stringify({ logos: side.logos, face: side.faceSize }))
+  // (the brands are companies in the list like any other, with the portfolio's logo where it has one. Feastables
+  // is not in the portfolio, so it has what the portfolio gives a company with no logo: its letter on a disc)
+  const logoOf = Object.fromEntries(side.logos.map((logo) => [logo.name, logo]))
+  await p.locator(L).evaluate(async (ul) => { for (const img of ul.querySelectorAll('img')) { img.loading = 'eager'; if (!img.complete) await new Promise((done) => { img.addEventListener('load', done, { once: true }); img.addEventListener('error', done, { once: true }); setTimeout(done, 8000) }) } })
+  const logosDrawn = await p.evaluate((L) => [...document.querySelectorAll(`${L} img`)].filter((img) => !(img.complete && img.naturalWidth > 0)).map((img) => img.getAttribute('src')), L)
+  check('each company has its logo before its name, drawn, a disc the size a face is under “Who’s talking”: the portfolio’s own for it, W’s being W Labs’ and Atoms’ the shoemaker’s; All is under Shrug’s mark; and Feastables, which the portfolio does not list, has its letter', side.logos.length === COMPANIES.length + 1 && side.logos.every((logo) => logo.before && logo.round === '50%' && logo.size === 40) && side.faceSize === 40 && logoOf[''].shrug && COMPANIES.filter((company) => company.name !== 'Feastables').every((company) => /^\/logos\/[a-z0-9-]+\.webp$/.test(logoOf[company.name].src ?? '')) && logosDrawn.length === 0 && logoOf.W.src === '/logos/w-labs.webp' && logoOf.Atoms.src === '/logos/atoms.webp' && logoOf.Feastables.src === null && logoOf.Feastables.letter === 'F', JSON.stringify({ missing: logosDrawn, w: logoOf.W, feastables: logoOf.Feastables }))
   check('Who’s talking is the five people whose posts here were liked most, each with their picture, a link to them on X', side.voices.join() === VOICES.slice(0, 5).map((voice) => `https://x.com/${voice.handle}>_blank`).join() && side.faces, JSON.stringify(side.voices))
   // (the column beside is as tall as the window and no taller: what does not fit in it is drawn up under the wheel)
   if (side.more > 0) {
     const last = p.locator(`${W} .mr-voices a`).last()
     await last.scrollIntoViewIfNeeded()
     await p.waitForTimeout(300)
-    const reached = await last.evaluate((el) => { const r = el.getBoundingClientRect(); const w = el.closest('.wf').getBoundingClientRect(); return r.top >= w.top && r.bottom <= w.bottom + 1 })
-    check('where the three are taller than the window, the column beside is drawn along by itself to its last name', reached, String(side.more))
+    const reachedLast = await last.evaluate((el) => { const r = el.getBoundingClientRect(); const w = el.closest('.wf').getBoundingClientRect(); return r.top >= w.top && r.bottom <= w.bottom + 1 })
+    check('where the three are taller than the window, the column beside is drawn along by itself to its last name', reachedLast, String(side.more))
     await p.locator(`${W} .mr-side`).evaluate((el) => (el.scrollTop = 0))
   }
-  const other = COMPANIES[1]
-  await p.locator(`${W} .mr-trends button`, { hasText: other.name }).click()
-  await p.waitForTimeout(300)
-  const fromSide = { posts: await ids(), pills: (await pills()).filter((name) => name.endsWith('*')).join(), beside: await p.evaluate((W) => [...document.querySelectorAll(`${W} .mr-trends button[aria-pressed="true"]`)].map((b) => b.querySelector('b').textContent).join(), W) }
-  check('a company pressed there narrows the posts to it as its pill does, and both are marked', fromSide.posts.join() === about(other.name).join() && fromSide.pills === `${other.name}*` && fromSide.beside === other.name, JSON.stringify({ shown: fromSide.posts.length, pills: fromSide.pills, beside: fromSide.beside }))
-  await p.locator(`${W} .mr-tabs [role=tab]`, { hasText: 'Calendar' }).click()
-  await p.waitForTimeout(300)
-  const third = COMPANIES[2]
-  await p.locator(`${W} .mr-trends button`, { hasText: third.name }).click()
-  await p.waitForTimeout(300)
-  const fromCal = { tab: await p.evaluate((W) => document.querySelector(`${W} .mr-tabs [aria-selected="true"]`).textContent.trim(), W), posts: await ids(), pills: (await pills()).filter((name) => name.endsWith('*')).join() }
-  check('pressed from Calendar, it goes back to For You for that company’s posts', fromCal.tab === 'For You' && fromCal.posts.join() === about(third.name).join() && fromCal.pills === `${third.name}*`, JSON.stringify({ tab: fromCal.tab, shown: fromCal.posts.length, pills: fromCal.pills }))
-  await pill('All').click()
-  await p.waitForTimeout(300)
 
   // ---- from the keyboard
+  // (the list is the way to narrow the posts, so it comes before them: nobody goes through every post to reach
+  // it. It is one stop, on the row that is chosen; the arrows go along it, and Return or the space bar chooses)
   await p.locator(`${W} .mr-search input`).focus()
+  const where = () => p.evaluate(() => { const el = document.activeElement; return `${el.closest('.mr-trends') ? 'company' : el.closest('.mr-voices') ? 'voice' : el.closest('.mr-tabs') ? 'tab' : el.closest('.mr-head') ? 'head' : el.closest('.mr-post') ? 'post' : el.closest('.mr-about') ? 'about' : el.tagName.toLowerCase()}:${(el.dataset.company ?? el.textContent.trim()).slice(0, 20)}` })
   const keyed = []
-  for (let i = 0; i < 5; i++) {
-    await p.keyboard.press('Tab')
-    keyed.push(await p.evaluate(() => { const el = document.activeElement; return `${el.closest('.mr-tabs') ? 'tab' : el.closest('.mr-chips') ? 'pill' : el.closest('.mr-post') ? 'post' : el.tagName.toLowerCase()}:${el.textContent.trim().slice(0, 20)}` }))
-  }
-  check('Tab goes on from the field to the tabs, and then along the pills in their order', keyed.join(' | ') === ['tab:For You', 'tab:Calendar', 'pill:All', `pill:${COMPANIES[0].name}`, `pill:${COMPANIES[1].name}`].join(' | '), keyed.join(' | '))
+  for (let i = 0; i < 2; i++) { await p.keyboard.press('Tab'); keyed.push(await where()) }
+  check('Tab goes on from the field to the way to Shrug on X, and then into the Companies list, on the row that is chosen', keyed.join(' | ') === 'about:Follow Shrug on X | company:', keyed.join(' | '))
+  await p.keyboard.press('ArrowDown'); const down1 = await where()
+  await p.keyboard.press('ArrowDown'); const down2 = await where()
+  await p.keyboard.press('ArrowUp'); const up = await where()
+  const untouched = (await current()) === 'All' && (await keys()).length === ALL.length
+  check('the arrows go along the list a row at a time, and choose nothing by passing', down1 === `company:${COMPANIES[0].name}` && down2 === `company:${COMPANIES[1].name}` && up === `company:${COMPANIES[0].name}` && untouched, [down1, down2, up, untouched].join(' | '))
+  await p.keyboard.press('ArrowDown')
   await p.keyboard.press('Enter')
   await p.waitForTimeout(300)
-  check('Return on a pill presses it', (await ids()).join() === about(COMPANIES[1].name).join() && (await pills()).filter((name) => name.endsWith('*')).join() === `${COMPANIES[1].name}*`, (await pills()).filter((name) => name.endsWith('*')).join())
-  await pill(COMPANIES[COMPANIES.length - 1].name).focus()
+  const byReturn = { on: await current(), keys: (await keys()).join() === about(COMPANIES[1].name).join(), head: (await head())?.name, held: await where(), ring: await p.evaluate(() => getComputedStyle(document.activeElement).outlineStyle) }
+  check('Return on a row chooses it: the posts are that company’s, it is the list’s current row and named over the posts, and the keyboard stays on it with its ring showing', byReturn.on === COMPANIES[1].name && byReturn.keys && byReturn.head === COMPANIES[1].name && byReturn.held === `company:${COMPANIES[1].name}` && byReturn.ring === 'solid', JSON.stringify(byReturn))
+  await p.keyboard.press('End')
   await p.waitForTimeout(300)
-  const far = await p.evaluate((W) => { const el = document.activeElement; const r = el.getBoundingClientRect(); const c = document.querySelector(`${W} .mr-chips`).getBoundingClientRect(); return { on: el.textContent.trim(), seen: r.left >= c.left - 1 && r.right <= c.right + 1, ring: getComputedStyle(el).outlineStyle } }, W)
+  const far = await p.evaluate((L) => { const el = document.activeElement; const r = el.getBoundingClientRect(); const b = document.querySelector(L).getBoundingClientRect(); return { on: el.dataset.company, seen: r.top >= b.top - 1 && r.bottom <= b.bottom + 1 } }, L)
   await p.keyboard.press('Space')
   await p.waitForTimeout(300)
-  check('the last pill, reached, is drawn into sight in its row, and the space bar presses it', far.on === COMPANIES[COMPANIES.length - 1].name && far.seen && (await ids()).join() === about(COMPANIES[COMPANIES.length - 1].name).join(), JSON.stringify(far))
-  await p.keyboard.press('Tab')
-  const first = await p.evaluate(() => { const el = document.activeElement; return { in: el.closest('.mr-post')?.dataset.post ?? null, to: el.getAttribute('href') } })
-  const lastFirm = POSTS.find((post) => post.about === COMPANIES[COMPANIES.length - 1].name)
-  check('and Tab goes on from the pills into the first post showing: the way to whoever said it', first.in === lastFirm.id && /^https:\/\/x\.com\/\w+$/.test(first.to ?? ''), JSON.stringify(first))
-  await p.locator(`${W} .mr-tabs [role=tab]`, { hasText: 'Calendar' }).focus()
+  const lastFirm = COMPANIES[COMPANIES.length - 1].name
+  check('End goes to the last row, which is drawn into sight in its box, and the space bar chooses it', far.on === lastFirm && far.seen && (await keys()).join() === about(lastFirm).join() && (await current()) === lastFirm, JSON.stringify(far))
+  await p.keyboard.press('Space')
+  await p.waitForTimeout(300)
+  const toggled = { on: await current(), all: (await keys()).length === ALL.length }
+  await p.keyboard.press('Space')
+  await p.waitForTimeout(300)
+  await p.keyboard.press('Home')
+  const home = await where()
   await p.keyboard.press('Enter')
   await p.waitForTimeout(300)
-  check('Return on a tab turns to it', (await p.evaluate((W) => document.querySelector(`${W} .mr-tabs [aria-selected="true"]`).textContent.trim(), W)) === 'Calendar' && (await leaves()).length === CALENDAR.length)
-  await p.locator(`${W} .mr-tabs [role=tab]`, { hasText: 'For You' }).click()
-  await pill('All').click()
+  check('pressed again from the keyboard the chosen row gives way to All; and Home goes to All, which Return chooses', toggled.on === 'All' && toggled.all && home === 'company:' && (await current()) === 'All' && (await keys()).join() === KEYS.join(), JSON.stringify({ toggled, home }))
+  // (the list is one stop: from the chosen row, Tab goes on to who is talking, and then to the tabs)
+  await row(COMPANIES[1].name).focus()
+  await p.keyboard.press('Enter')
   await p.waitForTimeout(300)
+  const on = []
+  for (let i = 0; i < 9; i++) { await p.keyboard.press('Tab'); on.push(await where()) }
+  const firstOf = ALL.find((thing) => thing.about === COMPANIES[1].name)
+  check('Tab goes on from the list, as one stop, through who is talking to the tabs, then to the way back in the posts’ head, and into the first post showing', on.slice(0, 5).every((stop) => stop.startsWith('voice:')) && on.slice(5, 8).join(' | ') === 'tab:For You | tab:Portfolio | head:' && on[8].startsWith('post:') && (await p.evaluate(() => document.activeElement.closest('.mr-post')?.dataset.post ?? document.activeElement.closest('.mr-post')?.dataset.said)) === keyOf(firstOf), on.join(' | '))
+  await p.locator(`${W} .mr-head__back`).focus()
+  await p.keyboard.press('Enter')
+  await p.waitForTimeout(300)
+  check('Return on the way back in the posts’ head brings everyone’s back', (await current()) === 'All' && (await keys()).length === ALL.length && (await head()) === null)
+  await p.locator(`${W} .mr-tabs [role=tab]`, { hasText: 'Portfolio' }).focus()
+  await p.keyboard.press('Enter')
+  await p.waitForTimeout(300)
+  check('Return on a tab turns to it', (await p.evaluate((W) => document.querySelector(`${W} .mr-tabs [aria-selected="true"]`).textContent.trim(), W)) === 'Portfolio' && (await sections()).length === PARTS.length)
 
-  // ---- every picture, and nothing wrong
-  const pics = await pictures()
-  check('every picture in every post loads: who said it, what they showed, a video’s still, an article’s cover, and those of a post inside another', pics.n >= POSTS.length * 2 && pics.missing.length === 0, JSON.stringify({ n: pics.n, missing: pics.missing.slice(0, 6) }))
+  // ---- nothing wrong
+  const axe = async () => p.evaluate(async (W) => { const r = await window.axe.run(document.querySelector(W), { runOnly: ['wcag2a', 'wcag2aa'] }); return r.violations.map((v) => `${v.id}: ${v.nodes.slice(0, 2).map((n) => n.target.join(' ')).join(' ; ')}`) }, W)
   await p.addScriptTag({ path: require.resolve('axe-core/axe.min.js') }).catch(() => p.addScriptTag({ path: path.join(__dirname, '..', '..', 'node_modules', 'axe-core', 'axe.min.js') }))
-  const scan = await p.evaluate(async (W) => { const r = await window.axe.run(document.querySelector(W), { runOnly: ['wcag2a', 'wcag2aa'] }); return r.violations.map((v) => `${v.id}: ${v.nodes.slice(0, 2).map((n) => n.target.join(' ')).join(' ; ')}`) }, W)
-  check('axe finds nothing wrong with the window', scan.length === 0, scan.join(' | '))
-  await p.locator(`${W} .mr-tabs [role=tab]`, { hasText: 'Calendar' }).click()
+  const scanPortfolio = await axe()
+  check('axe finds nothing wrong with the window on Portfolio', scanPortfolio.length === 0, scanPortfolio.join(' | '))
+  await row('Atoms').click()
   await p.waitForTimeout(300)
-  const scanCal = await p.evaluate(async (W) => { const r = await window.axe.run(document.querySelector(W), { runOnly: ['wcag2a', 'wcag2aa'] }); return r.violations.map((v) => `${v.id}: ${v.nodes.slice(0, 2).map((n) => n.target.join(' ')).join(' ; ')}`) }, W)
-  check('nor with its Calendar', scanCal.length === 0, scanCal.join(' | '))
+  const scanChosen = await axe()
+  check('nor with a company chosen: the lit row, the head over the posts, and words that have no post behind them', scanChosen.length === 0, scanChosen.join(' | '))
+  await row('').click()
+  await p.locator(`${W} .mr-tabs [role=tab]`, { hasText: 'For You' }).click()
+  await p.waitForTimeout(300)
+  const scan = await axe()
+  check('nor on For You', scan.length === 0, scan.join(' | '))
   check('nothing went wrong', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
   await t.ctx.close()
 
-  // ---- left to itself, For You is in an order of its own each visit
+  // ---- left to itself, For You is in an order of its own each visit; Portfolio is in the kept one
   // ("Keep For You as a randomised view of all of them": Dom, 30 Nov)
   const visit = async () => {
     const t = await A.open(browser, { device: 'desktop', base: BASE, query: 'empty&open=halloffame' })
     await t.page.waitForSelector(`${W}[data-open] .mr-post`, { timeout: 20000 })
     await t.page.waitForTimeout(600)
-    const order = await t.page.evaluate((W) => [...document.querySelectorAll(`${W} .mr-post`)].map((post) => post.dataset.post), W)
-    // (and a company's pill is still only that company's, whatever order they are in)
-    await t.page.locator(`${W} .mr-chips button`, { hasText: new RegExp(`^${COMPANIES[1].name}$`) }).click()
+    const showing = () => t.page.evaluate((W) => [...document.querySelectorAll(`${W} #mr-posts .mr-post`)].map((post) => post.dataset.post ?? post.dataset.said), W)
+    const order = await showing()
+    // (and a company chosen is still only that company's, whatever order they are in)
+    await t.page.locator(`${L} button[data-company="${COMPANIES[1].name}"]`).click()
     await t.page.waitForTimeout(300)
-    const some = await t.page.evaluate((W) => [...document.querySelectorAll(`${W} .mr-post`)].map((post) => post.dataset.post), W)
+    const some = await showing()
+    await t.page.locator(`${L} button[data-company=""]`).click()
+    await t.page.locator(`${W} .mr-tabs [role=tab]`, { hasText: 'Portfolio' }).click()
+    await t.page.waitForTimeout(400)
+    const kept = await showing()
     await t.ctx.close()
-    return { order, some }
+    return { order, some, kept }
   }
   const once = await visit()
   const again = await visit()
   const sorted = (list) => [...list].sort().join()
-  check('on a desk not asked to keep still, For You is still every post, once each, and not in the order they were saved', sorted(once.order) === sorted(IDS) && once.order.length === IDS.length && once.order.join() !== IDS.join() && sorted(again.order) === sorted(IDS) && again.order.join() !== IDS.join(), JSON.stringify({ once: once.order.slice(0, 4), saved: IDS.slice(0, 4) }))
+  check('on a desk not asked to keep still, For You is still everything, once each, and not in the kept order', sorted(once.order) === sorted(KEYS) && once.order.length === KEYS.length && once.order.join() !== KEYS.join() && sorted(again.order) === sorted(KEYS) && again.order.join() !== KEYS.join(), JSON.stringify({ once: once.order.slice(0, 4), kept: KEYS.slice(0, 4) }))
   check('…and in another order the next visit', once.order.join() !== again.order.join(), JSON.stringify({ once: once.order.slice(0, 4), again: again.order.slice(0, 4) }))
-  check('…and a company’s pill has that company’s posts and no other, in whatever order', sorted(once.some) === sorted(about(COMPANIES[1].name)) && sorted(again.some) === sorted(about(COMPANIES[1].name)), `${once.some.length} and ${again.some.length} of ${COMPANIES[1].posts}`)
+  check('…and a company chosen has that company’s posts and no other, in whatever order', sorted(once.some) === sorted(about(COMPANIES[1].name)) && sorted(again.some) === sorted(about(COMPANIES[1].name)), `${once.some.length} and ${again.some.length} of ${COMPANIES[1].posts}`)
+  check('while Portfolio is in the kept order every visit: it is not shuffled', once.kept.join() === KEYS.join() && again.kept.join() === KEYS.join(), JSON.stringify({ once: once.kept.slice(0, 3), again: again.kept.slice(0, 3) }))
 
-  // ---- a narrow window has the posts alone
+  // ---- a link to one of the two conversations that were in Messages opens what they became
+  // (`?open=chat&at=portfolio` and `&at=creators` named them. They are this window's Portfolio tab now)
+  for (const was of ['portfolio', 'creators']) {
+    t = await A.open(browser, { device: 'desktop', base: BASE, query: `still&open=chat&at=${was}` })
+    p = t.page
+    await p.waitForSelector(`${W}[data-open] .mr-post`, { timeout: 20000 }).catch(() => {})
+    await p.waitForTimeout(900)
+    const led = await p.evaluate((W) => ({ front: document.querySelector('.wf[data-active]')?.dataset.app ?? null, tab: document.querySelector(`${W} .mr-tabs [aria-selected="true"]`)?.textContent.trim() ?? null, first: document.querySelector(`${W} #mr-posts .mr-post`)?.dataset.post ?? null, messages: !!document.querySelector('.wf[data-app="messages"][data-open]'), address: location.search }), W)
+    check(`a link that still names the conversation that was “${was === 'portfolio' ? 'Portfolio' : 'Creator Brands'}” (?open=chat&at=${was}) opens Hall of Fame in front, on Portfolio, where its posts are; and the address says Hall of Fame from then on`, led.front === 'halloffame' && led.tab === 'Portfolio' && led.first === KEYS[0] && /open=hall-of-fame/.test(led.address) && !/at=/.test(led.address) && A.realErrors(t.errors).length === 0, JSON.stringify(led))
+    await t.ctx.close()
+  }
+
+  // ---- a narrow window has the posts alone, and the companies behind a button in their head
   t = await A.open(browser, { device: { w: 1100, h: 720, dpr: 1 }, base: BASE, query: 'still&empty&open=halloffame' })
   p = t.page
   await p.waitForSelector(`${W}[data-open] .mr-post`, { timeout: 20000 })
   await p.waitForTimeout(900)
-  const narrow = await p.evaluate((W) => { const w = document.querySelector(W); const feed = w.querySelector('.mr-feed').getBoundingClientRect(); const win = w.getBoundingClientRect(); const chips = w.querySelector('.mr-chips').getBoundingClientRect(); return { side: getComputedStyle(w.querySelector('.mr-side')).display, win: Math.round(win.width), feed: Math.round(feed.width), middle: Math.abs(feed.left + feed.width / 2 - (win.left + win.width / 2)) < 12, over: w.querySelector('.mr').scrollWidth > w.querySelector('.mr').clientWidth, pills: w.querySelectorAll('.mr-chips button').length, chips: chips.left >= feed.left - 1 && chips.right <= feed.right + 1 } }, W)
-  check('in a window too narrow for both, the posts are alone in its middle, with their tabs and pills over them, and nothing runs off its side', narrow.side === 'none' && narrow.feed <= 600 && narrow.middle && !narrow.over && narrow.pills === COMPANIES.length + 1 && narrow.chips, JSON.stringify(narrow))
+  const narrow = await p.evaluate((W) => { const w = document.querySelector(W); const feed = w.querySelector('.mr-feed').getBoundingClientRect(); const win = w.getBoundingClientRect(); const h = w.querySelector('.mr-head'); const list = h.querySelector('.mr-head__list'); return { side: getComputedStyle(w.querySelector('.mr-side')).display, win: Math.round(win.width), feed: Math.round(feed.width), middle: Math.abs(feed.left + feed.width / 2 - (win.left + win.width / 2)) < 12, over: w.querySelector('.mr').scrollWidth > w.querySelector('.mr').clientWidth, pills: w.querySelectorAll('.mr-chips').length, head: getComputedStyle(h).display !== 'none' ? `${h.querySelector('.mr-head__who b').textContent} / ${h.querySelector('.mr-head__who span').textContent}` : null, back: !!h.querySelector('.mr-head__back'), list: getComputedStyle(list).display !== 'none' ? `${list.textContent.trim()}:${list.getAttribute('aria-expanded')}` : null, posts: w.querySelectorAll('#mr-posts .mr-post').length } }, W)
+  check('in a window too narrow for both, the posts are alone in its middle with their tabs over them, and nothing runs off its side', narrow.side === 'none' && narrow.feed <= 600 && narrow.middle && !narrow.over && narrow.pills === 0 && narrow.posts === ALL.length, JSON.stringify(narrow))
+  check('there the head over the posts is always there: it says these are all companies’ and how many, and has the way to the companies at its end', narrow.head === `All companies / ${posts(ALL.length)}` && !narrow.back && narrow.list === 'Companies:false', JSON.stringify({ head: narrow.head, back: narrow.back, list: narrow.list }))
+  await p.locator(`${W} .mr-head__list`).click()
+  await p.waitForTimeout(400)
+  const picking = await p.evaluate((W) => { const w = document.querySelector(W); const pick = w.querySelector('.mr-pick'); return { open: w.querySelector('.mr-head__list').getAttribute('aria-expanded'), rows: [...(pick?.querySelectorAll('button') ?? [])].map((b) => `${b.querySelector('b').textContent}${b.getAttribute('aria-current') === 'true' ? '*' : ''}`), posts: getComputedStyle(w.querySelector('.mr-things')).display, inColumn: pick ? pick.getBoundingClientRect().left >= w.querySelector('.mr-feed').getBoundingClientRect().left - 1 && pick.getBoundingClientRect().right <= w.querySelector('.mr-feed').getBoundingClientRect().right + 1 : false } }, W)
+  check('its button puts the whole list where the posts are: All, which is the one chosen, and every company', picking.open === 'true' && picking.rows.join(' | ') === ['All*', ...COMPANIES.map((company) => company.name)].join(' | ') && picking.posts === 'none' && picking.inColumn, JSON.stringify({ ...picking, rows: picking.rows.length }))
+  await p.locator(`${W} .mr-pick button[data-company="Opal"]`).click()
+  await p.waitForTimeout(400)
+  const picked = await p.evaluate((W) => { const w = document.querySelector(W); const h = w.querySelector('.mr-head'); return { list: w.querySelectorAll('.mr-pick').length, open: h.querySelector('.mr-head__list').getAttribute('aria-expanded'), head: `${h.querySelector('.mr-head__who b').textContent} / ${h.querySelector('.mr-head__who span').textContent}`, back: h.querySelector('.mr-head__back')?.getAttribute('aria-label') ?? null, keys: [...w.querySelectorAll('#mr-posts .mr-post')].map((post) => post.dataset.post ?? post.dataset.said), posts: getComputedStyle(w.querySelector('.mr-things')).display } }, W)
+  check('a company chosen from it brings its posts back, named over them with the way back to everyone’s', picked.list === 0 && picked.open === 'false' && picked.head === `Opal / ${posts(about('Opal').length)}` && picked.back === 'All companies' && picked.keys.join() === about('Opal').join() && picked.posts !== 'none', JSON.stringify({ ...picked, keys: picked.keys.length }))
+  await p.locator(`${W} .mr-head__back`).click()
+  await p.waitForTimeout(300)
+  check('and that way back brings everything back', (await p.evaluate((W) => document.querySelectorAll(`${W} #mr-posts .mr-post`).length, W)) === ALL.length)
+  await p.addScriptTag({ path: require.resolve('axe-core/axe.min.js') }).catch(() => p.addScriptTag({ path: path.join(__dirname, '..', '..', 'node_modules', 'axe-core', 'axe.min.js') }))
+  await p.locator(`${W} .mr-head__list`).click()
+  await p.waitForTimeout(300)
+  const scanNarrow = await p.evaluate(async (W) => { const r = await window.axe.run(document.querySelector(W), { runOnly: ['wcag2a', 'wcag2aa'] }); return r.violations.map((v) => `${v.id}: ${v.nodes.slice(0, 2).map((n) => n.target.join(' ')).join(' ; ')}`) }, W)
+  check('axe finds nothing wrong with the narrow window, its list showing', scanNarrow.length === 0, scanNarrow.join(' | '))
+  check('nothing went wrong (a narrow window)', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
   await t.ctx.close()
 
   // ---- 2002 has none of it
@@ -406,7 +561,15 @@ const check = (name, ok, detail = '') => {
   await p.locator(`${W} .notyet__box button`).click()
   await p.waitForSelector(`${W}[data-open] .mr-post`, { timeout: 20000 })
   const today = await p.evaluate((W) => ({ era: document.querySelector('.os').dataset.era ?? null, posts: document.querySelectorAll(`${W} .mr-post`).length }), W)
-  check('and its button puts the desk back to today with Hall of Fame open on its posts', today.era === null && today.posts === POSTS.length, JSON.stringify(today))
+  check('and its button puts the desk back to today with Hall of Fame open on its posts', today.era === null && today.posts === ALL.length, JSON.stringify(today))
+  await t.ctx.close()
+  // (a link to a conversation that is posts here now is, in that year, a link to Messages and no more)
+  t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&era=2002&open=chat&at=portfolio' })
+  p = t.page
+  await p.waitForSelector('.wf[data-app="messages"][data-open]', { timeout: 20000 })
+  await p.waitForTimeout(900)
+  const thenLink = await p.evaluate((W) => ({ front: document.querySelector('.wf[data-active]')?.dataset.app ?? null, hall: !!document.querySelector(`${W}[data-open]`) }), W)
+  check('in 2002 a link that names one of those conversations opens Messages, and no Hall of Fame', thenLink.front === 'messages' && !thenLink.hall, JSON.stringify(thenLink))
   await t.ctx.close()
 
   // ---- nor has a phone

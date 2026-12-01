@@ -539,14 +539,18 @@ function later(key: string, ms: number, fn: () => void) {
   )
 }
 
-// ---- A window that needs an account (Dom, 1 Dec: Accredited Investors Only "obviously can't be accessed
-// without an account"). Asked for with nobody logged in, it does not open: Log In is let down, saying what it
-// was let down for, and the window opens once they are in, whichever way it was asked for (its icon on the
-// desk, an address that names it, a button in another window). Should they put Log In away instead, nothing
-// opens. And it is not left open for nobody: when they log out, it is put away.
+// ---- A window that needs an account. Asked for with nobody logged in, it does not open: Log In is let down,
+// saying what it was let down for, and the window opens once they are in, whichever way it was asked for (its
+// icon on the desk, an address that names it, a button in another window). Should they put Log In away instead,
+// nothing opens. And it is not left open for nobody: when they log out, it is put away.
+//
+// No window needs one today. Accredited Investors Only did for a day (Dom, 1 Dec: it "obviously can't be accessed
+// without an account"), and by his note of that evening it does not: the flow "requires a real email at the end
+// of the survey and does not require log-in to use" (apps/Investors.tsx). The way of it is kept for the next
+// window that does: name it here, with what Log In should say it was let down for.
 
 /** The windows that need an account, and what Log In says it was let down for (os/Account.tsx, HEADS). */
-export const NEEDS_ACCOUNT: Partial<Record<AppId, NonNullable<Why>>> = { investors: 'invest' }
+export const NEEDS_ACCOUNT: Partial<Record<AppId, NonNullable<Why>>> = {}
 /** The window that is waited for while they log in, and where it will open from. */
 let awaited: { id: AppId; origin: Point | null } | null = null
 /** It is known that nobody is logged in. (As a page loads it is not known yet who is.) */
