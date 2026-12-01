@@ -52,6 +52,16 @@
   display: flex;
 }
 
+/* A heading between two parts of one shelf (Read: Shrug's own books, then "Books we love"), set as the App
+   Store sets a section's: its title in bold over what is in it */
+.st-sub {
+  margin: 30px 20px 6px;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+
 .st-card {
   display: flex;
   flex-direction: column;

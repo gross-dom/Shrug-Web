@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { Fragment, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { BookOpen, Library, List } from 'lucide-react'
 import { soldOut, wayOf, type Order, type Product } from '../../../store/shared/rules'
 import { shotsOf } from '../../../store/src/pictures'
@@ -169,30 +169,45 @@ function Shelves() {
         ) : books.length === 0 ? (
           <p className="st-none">No books just now. New ones land here first.</p>
         ) : (
-          <ol className="st-list st-list--two">
-            {books.map((b, n) => {
-              const mine = orderOf(b)
-              const tab = tabOf(b, mine)
-              const out = soldOut(b)
-              return (
-                <li key={b.id}>
-                  <StoreCard
-                    small
-                    pic={<Cover book={b} n={n} title={b.name} />}
-                    // (that it is a pre-order, and when it ships, are on the book's own page: Dom, 30 Nov. Here every
-                    // tile is a cover, a name and a button, and so every tile is the same height)
-                    note={mine ? tab : null}
-                    tone={mine ? 'on' : undefined}
-                    name={b.name}
-                    action={b.link ? 'View' : out ? 'Sold Out' : mine ? 'View' : tab === 'Pre-order' ? 'Pre-order' : 'Buy'}
-                    quiet={out && !b.link}
-                    more={`. ${n + 1} of ${books.length}`}
-                    onOpen={() => push(BOOK + b.id)}
-                  />
-                </li>
-              )
-            })}
-          </ol>
+          // Shrug's own first, and after them the books it likes that are other people's, under a heading of their
+          // own as on the desk (Dom, 1 Dec: "We should prioritise ours at the top, but also share theirs")
+          <>
+            {[books.filter((b) => !b.link), books.filter((b) => !!b.link)].map((part, which) =>
+              part.length === 0 ? null : (
+                <Fragment key={which}>
+                  {which === 1 && (
+                    <h2 className="st-sub" id="bkp-loved">
+                      Books we love
+                    </h2>
+                  )}
+                  <ol className="st-list st-list--two" aria-labelledby={which === 1 ? 'bkp-loved' : undefined}>
+                    {part.map((b, n) => {
+                      const mine = orderOf(b)
+                      const tab = tabOf(b, mine)
+                      const out = soldOut(b)
+                      return (
+                        <li key={b.id}>
+                          <StoreCard
+                            small
+                            pic={<Cover book={b} n={n} title={b.name} />}
+                            // (that it is a pre-order, and when it ships, are on the book's own page: Dom, 30 Nov. Here every
+                            // tile is a cover, a name and a button, and so every tile is the same height)
+                            note={mine ? tab : null}
+                            tone={mine ? 'on' : undefined}
+                            name={b.name}
+                            action={b.link ? 'View' : out ? 'Sold Out' : mine ? 'View' : tab === 'Pre-order' ? 'Pre-order' : 'Buy'}
+                            quiet={out && !b.link}
+                            more={`. ${n + 1} of ${part.length}`}
+                            onOpen={() => push(BOOK + b.id)}
+                          />
+                        </li>
+                      )
+                    })}
+                  </ol>
+                </Fragment>
+              ),
+            )}
+          </>
         )}
       </Screen>
       {/* What a book of the Library costs, asked from the foot of the screen, over all of it (its bars too):
