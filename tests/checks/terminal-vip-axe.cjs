@@ -409,10 +409,14 @@ const arrived = (p) => p.waitForFunction(() => !document.getElementById('boot') 
   await run(p, 'desktop Accredited Investors Only, its first page', I)
   await p.locator(`${I} .inv-go`).click(); await p.waitForTimeout(500)
   // (its first question, answered No: that answer leads to the questions that end in its fields)
-  await p.locator(`${I} .inv-choice`, { hasText: 'No' }).click(); await p.waitForTimeout(200)
+  // (an answer is the way on where there is one answer, Dom's second list of 1 Dec: the question it leads to takes
+  // more than one, and has its Continue)
+  await run(p, 'desktop Accredited Investors Only, a question with one answer and no Continue', I)
+  await p.locator(`${I} .inv-choice`, { hasText: 'No' }).click(); await p.waitForTimeout(900)
+  await p.locator(`${I} .inv-choice`).first().click(); await p.waitForTimeout(200)
   await run(p, 'desktop Accredited Investors Only, a question with one chosen', I)
-  for (let n = 0; n < 4; n++) { await p.locator(`${I} .inv-go`).click(); await p.waitForTimeout(500); await p.locator(`${I} .inv-choice`).first().click() }
-  await p.locator(`${I} .inv-go`).click(); await p.waitForTimeout(500)
+  await p.locator(`${I} .inv-go`).click(); await p.waitForTimeout(600)
+  for (let n = 0; n < 3; n++) { await p.locator(`${I} .inv-choice`).first().click(); await p.waitForTimeout(900) }
   await run(p, 'desktop Accredited Investors Only, its fields', I)
   await p.locator(`${I} textarea`).fill('A note.'); await p.locator(`${I} .inv-go`).click(); await p.waitForSelector(`${I} .inv-page[data-kind="done"]`, { timeout: 8000 }); await p.waitForTimeout(200)
   await run(p, 'desktop Accredited Investors Only, its last page', I)

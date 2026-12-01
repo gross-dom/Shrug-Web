@@ -115,6 +115,13 @@ exports.vipChecks = async ({ A, browser, BASE, check, shot, arrived }) => {
   const W = '.wf[data-app="wallpapers"]'
   await p.waitForSelector(`${W} .walls-tile`, { timeout: 15000 })
   await p.waitForTimeout(1500)
+  // (the colorways are the fourth of the window's sections since 2 Dec, out of sight under the photographs, and a
+  // picture out of sight is not fetched until it is near. One is brought into sight until its picture is in, and
+  // the window put back at its top, before anything is measured)
+  await p.locator(`${W} .walls-tile`).first().scrollIntoViewIfNeeded()
+  await p.waitForFunction((W) => { const img = document.querySelector(`${W} .walls-tile .vip-tile__media`); return !!img && img.complete && img.naturalWidth > 0 }, W, { timeout: 15000 }).catch(() => {})
+  await p.evaluate((W) => document.querySelectorAll(`${W}, ${W} *`).forEach((el) => { if (el.scrollTop) el.scrollTop = 0 }), W)
+  await p.waitForTimeout(400)
   const walls = await p.evaluate((W) => {
     const w = document.querySelector(W)
     const cs = (sel) => getComputedStyle(w.querySelector(sel))
