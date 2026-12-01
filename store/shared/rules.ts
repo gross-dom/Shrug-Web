@@ -129,11 +129,12 @@ export const onShelf = <P extends Pick<Product, 'kind'>>(products: P[], shelf: S
 // with the way after it, "America Must Win, Acrylic" and "America Must Win, Framed" (a piece with no way after
 // its name is the one on acrylic). A shelf shows a piece once; its page says which way it is being looked at,
 // and is turned to the other there. An order is of the one that was bought, by its whole name.
-export const FINISHES = ['Acrylic', 'Framed'] as const
+// (The framed one is "Framed Wood", Dom, 1 Dec; a row still named "…, Framed" is that one too.)
+export const FINISHES = ['Acrylic', 'Framed Wood'] as const
 export type Finish = (typeof FINISHES)[number]
-const FINISH = /,\s*(acrylic|framed)\s*$/i
+const FINISH = /,\s*(acrylic|framed(?:\s+wood)?)\s*$/i
 /** Which way an art piece is made, by its name; null for anything that is not art. */
-export const finishOf = (product: Pick<Product, 'kind' | 'name'>): Finish | null => (product.kind !== 'Art' ? null : /framed/i.test(FINISH.exec(product.name)?.[1] ?? '') ? 'Framed' : 'Acrylic')
+export const finishOf = (product: Pick<Product, 'kind' | 'name'>): Finish | null => (product.kind !== 'Art' ? null : /framed/i.test(FINISH.exec(product.name)?.[1] ?? '') ? 'Framed Wood' : 'Acrylic')
 /** A piece's own name, without the way it is made: "America Must Win". Anything else goes by its name. */
 export const pieceOf = (product: Pick<Product, 'kind' | 'name'>): string => (product.kind === 'Art' ? product.name.replace(FINISH, '').trim() : product.name)
 const samePiece = (a: Pick<Product, 'kind' | 'name'>, b: Pick<Product, 'kind' | 'name'>) => a.kind === 'Art' && b.kind === 'Art' && pieceOf(a).toLowerCase() === pieceOf(b).toLowerCase()
@@ -146,11 +147,27 @@ export const waysOf = <P extends Pick<Product, 'kind' | 'name'>>(products: P[], 
 /** What a shelf shows of them: each piece once, as the first way it is sold (on acrylic, where it is); everything else as it is. */
 export const pieces = <P extends Pick<Product, 'kind' | 'name'>>(products: P[]): P[] => products.filter((product) => product.kind !== 'Art' || waysOf(products, product)[0] === product)
 
-/** A chair's price is for someone logged in: a visitor is shown the chair, and asked to log in for what it
- * costs. The server leaves the figures out of what it sends a visitor (`unpriced`), so they are not in the page. */
-export const pricedOnlyLoggedIn = (product: Pick<Product, 'kind'>): boolean => product.kind === 'Chair'
-/** A product as a visitor is sent it: whole, or with no figures and `priceHidden` where its price is for someone logged in. */
-export const unpriced = (product: Product): Product => (pricedOnlyLoggedIn(product) ? { ...product, points: null, floor: null, postage: null, priceHidden: true } : product)
+// Two prices (Dom, 1 Dec: "Leather Black chair is $1,200 logged out, $1,000 logged in and has a minimum cap of
+// $500 using points. All of the other chairs are $1,300 logged out, $1,100 logged in"). A thing can have a
+// price for someone who is not logged in, its MSRP, and a lower one for a member, which is its price in points
+// as every price is (`points`) and what the store calls the VIP price. A visitor is sent it at its MSRP and
+// can buy it at that; a member is sent it at theirs, with the MSRP beside it so that the page can say what
+// they would have paid. The floor is the member's: it is what points cannot take the price under.
+
+/** A chair with no MSRP has a price for someone logged in and none for anyone else: a visitor is shown the
+ * chair, and asked to log in for what it costs. (So it was for every chair until 1 Dec.) */
+export const pricedOnlyLoggedIn = (product: Pick<Product, 'kind' | 'msrp'>): boolean => product.kind === 'Chair' && !(product.msrp && product.msrp > 0)
+/** A product as a visitor is sent it: at its MSRP, where it has one; with no figures and `priceHidden` where its
+ * price is for someone logged in and it has no other; and otherwise whole. The server sends a visitor nothing
+ * else, so a member's price is not in a visitor's page. */
+export const forVisitor = (product: Product): Product =>
+  product.msrp && product.msrp > 0 ? { ...product, points: Math.round(product.msrp * POINTS_PER_DOLLAR), floor: null } : pricedOnlyLoggedIn(product) ? { ...product, points: null, floor: null, postage: null, priceHidden: true } : product
+/** Its MSRP in cents, where that is more than it is priced at for whoever is looking: what a member is shown
+ * above their own price. Nothing, for a visitor (whose price it is) and for a thing with one price. */
+export const msrpOver = (product: Pick<Product, 'points' | 'msrp'>): number => {
+  const msrp = Math.max(0, Math.round((product.msrp ?? 0) * 100))
+  return msrp > Math.max(0, Math.round(product.points ?? 0)) * (100 / POINTS_PER_DOLLAR) ? msrp : 0
+}
 
 export interface Product {
   id: string
@@ -163,6 +180,9 @@ export interface Product {
   points: number | null
   /** The least that is paid in dollars, however many points are used. */
   floor: number | null
+  /** What it costs someone who is not logged in, in dollars, where that is more than a member pays (`points` is
+   * the member's price). Nothing, where it has one price for everyone. */
+  msrp?: number | null
   postage: number | null
   description: string
   /** Where its picture is, if it has one: the first of its pictures. */

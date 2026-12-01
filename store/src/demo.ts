@@ -1,4 +1,5 @@
-import { awardFor, countOf, discounted, dueCents, manyOf, mayHave, numberOf, onFile, promoLine, promoTyped, PUBLIC, refusalOf, STARTING_POINTS, times, unpriced, updateOf, VISITOR, wayOf, type Member, type Order, type OrderStatus, type Promo, type Product, type Update } from '../shared/rules'
+import { awardFor, countOf, discounted, dueCents, forVisitor, manyOf, mayHave, numberOf, onFile, promoLine, promoTyped, PUBLIC, refusalOf, STARTING_POINTS, times, updateOf, VISITOR, wayOf, type Member, type Order, type OrderStatus, type Promo, type Product, type Update } from '../shared/rules'
+import { ART_LINES, ART_SIZE } from '../shared/art'
 import { COLOR_LINES, MORE_COLORS } from '../shared/colors'
 import { samplePdf } from '../shared/sample'
 import { save, type Asked, type Backend, type Failed, type Placed, type Who } from './backend'
@@ -42,10 +43,11 @@ const LINE = 'A one-line write-up goes here.'
 
 /** A chair, in one color: a product each (Workspace, Matte Leather), as the store has them. Its write-up is the
  * color's own line (COLOR_LINES, store/shared/colors.ts: every color has one), and never the stand-in the
- * books and the art have. Matte Leather is
- * $1,100 and a painted one $1,200. Someone with the points for it can put as many towards one as they have;
- * the postage is the sample the demo has always had. */
-const chair = (id: string, color: string, dollars: number, more: Partial<Product> = {}) => item(id, `Workspace, ${color}`, { kind: 'Chair', points: dollars * 10, postage: 70, needsAddress: true, description: COLOR_LINES[id.replace(/^chair-/, '')] ?? '', ...more })
+ * books and the art have. Its prices are Dom's of 1 Dec: Matte Leather is $1,200 to someone who is not logged
+ * in and $1,000 to a member, every other color $1,300 and $1,100, and points take none of them under $500.
+ * The postage is the sample the demo has always had. */
+const chair = (id: string, color: string, dollars: number, msrp: number, more: Partial<Product> = {}) =>
+  item(id, `Workspace, ${color}`, { kind: 'Chair', points: dollars * 10, msrp, floor: 500, postage: 70, needsAddress: true, description: COLOR_LINES[id.replace(/^chair-/, '')] ?? '', ...more })
 /** A book: posted for $5. */
 const book = (id: string, name: string, dollars: number, more: Partial<Product> = {}) => item(id, name, { kind: 'Book', points: dollars * 10, postage: 5, needsAddress: true, description: LINE, ...more })
 /** The pieces, by the names Shrug gives them (Dom, 26 Nov). The sixth is on its way: it has its number until it has a name. */
@@ -53,12 +55,12 @@ const PIECES = ['America Must Win', 'Becoming Steve Jobs', 'Outatime', 'Return o
 /** One of the six art pieces, the two ways it is sold, each a product (Dom, 30 Nov): on acrylic, $150, and
  * framed, $220. Neither is numbered or counted down ("Remove 50 of 50 left from ArtStore completely"), and
  * nothing is charged to send one ("Remove shipping from Art pieces"): it is still posted, so an address is
- * asked for. What each is made of is the way it is sold; how large it is is Shrug's to say, and is said on its
- * page once it is here (`size`). */
+ * asked for. What each is made of is the way it is sold, and each is 11 by 17 inches (Dom, 1 Dec). */
 const art = (n: number): Product[] => {
   const name = PIECES[n - 1] ?? `Art No. ${n}`
-  const one = (id: string, finish: string, dollars: number) => item(id, `${name}, ${finish}`, { kind: 'Art', points: dollars * 10, needsAddress: true, description: LINE, material: finish })
-  return [one(`art-${n}`, 'Acrylic', 150), one(`art-${n}-framed`, 'Framed', 220)]
+  // (its line says what is in it, and its size is every piece's: Dom, 1 Dec, shared/art.ts. The framed one is "Framed Wood")
+  const one = (id: string, finish: string, dollars: number) => item(id, `${name}, ${finish}`, { kind: 'Art', points: dollars * 10, needsAddress: true, description: ART_LINES[name.toLowerCase()] ?? '', material: finish, size: ART_SIZE })
+  return [one(`art-${n}`, 'Acrylic', 150), one(`art-${n}-framed`, 'Framed Wood', 220)]
 }
 
 /** Everything that is sold, as Shrug has it: five books (Books), six art pieces, each two ways (ArtStore), and the chair in
@@ -73,16 +75,16 @@ const SHELVES: Product[] = [
   book('in-plain-sight', 'In Plain Sight', 55, { status: 'Pre-order' }),
   book('catalog', 'WS Catalog', 100),
   ...[1, 2, 3, 4, 5, 6].flatMap(art),
-  chair('chair-matte-black', 'Matte Leather', 1100),
-  chair('chair-scuderia-red', 'Scuderia Red', 1200),
-  chair('chair-solar-orange', 'Solar Orange', 1200),
-  chair('chair-alexandrite', 'Alexandrite', 1200),
-  chair('chair-illusion-blue', 'Illusion Blue', 1200),
-  chair('chair-supersonic', 'Supersonic', 1200),
-  chair('chair-pearl-lavender', 'Pearl Lavender', 1200),
-  chair('chair-mantis-green', 'Mantis Green', 1200),
+  chair('chair-matte-black', 'Matte Leather', 1000, 1200),
+  chair('chair-scuderia-red', 'Scuderia Red', 1100, 1300),
+  chair('chair-solar-orange', 'Solar Orange', 1100, 1300),
+  chair('chair-alexandrite', 'Alexandrite', 1100, 1300),
+  chair('chair-illusion-blue', 'Illusion Blue', 1100, 1300),
+  chair('chair-supersonic', 'Supersonic', 1100, 1300),
+  chair('chair-pearl-lavender', 'Pearl Lavender', 1100, 1300),
+  chair('chair-mantis-green', 'Mantis Green', 1100, 1300),
   // The sixteen more colors (shared/colors.ts): each made to order, at a painted chair's price
-  ...MORE_COLORS.map((color) => chair(`chair-${color.id}`, color.name, 1200)),
+  ...MORE_COLORS.map((color) => chair(`chair-${color.id}`, color.name, 1100, 1300)),
 ].map((product, place) => ({ ...product, place }))
 
 /** A document: free to whoever it is for, unless it is given a price in points (Products → Points on its row). */
@@ -177,7 +179,9 @@ function promoOf(typed: string | undefined, own: string): Promo | Failed | null 
   return percent ? { kind: 'code', code: read.code, percent } : { error: 'promo' }
 }
 
-function place(asked: Asked, paying: boolean): Placed | Failed {
+/** `visiting`: it was bought by someone who was not logged in (their payment has just made their account), so it
+ * is at the price for someone who is not: its MSRP, where it has one. */
+function place(asked: Asked, paying: boolean, visiting = false): Placed | Failed {
   const { state, member } = now()
   if (!member || !state.session?.member) return { error: 'anon' }
   const store = kept()
@@ -216,8 +220,9 @@ function place(asked: Asked, paying: boolean): Placed | Failed {
     if (state === 'locked') return refusalOf(member, doc, mine, { points: asked.points ?? 0 }) || dueCents(doc, asked.points ?? 0) > 0 ? { error: 'points' } : ask(doc, 'Points', asked.points ?? 0, 0, false)
     return { error: 'already' }
   }
-  const product = shelves(store).find((p) => p.id === asked.product && mayHave(member, p))
-  if (!product) return { error: 'hidden' }
+  const stocked = shelves(store).find((p) => p.id === asked.product && mayHave(member, p))
+  if (!stocked) return { error: 'hidden' }
+  const product = visiting ? forVisitor(stocked) : stocked
   if (store.scene === 'lastgone') return { error: 'sold-out' }
   // (so many of it, for a book: priced as the lot, as the real store prices it)
   // (and at the price a code leaves it, where one was entered: only something bought has a price to take it off)
@@ -245,7 +250,7 @@ export const demo: Backend = {
     // (and told the updates anyone is shown, as the server tells them, api/store.ts: the one that is for
     // everyone, to read, and the ones for a fund's LPs by name, closed; and what the Library's books cost)
     if (!state.session || !member)
-      return { status: 'visitor', products: shelves(store).filter((p) => mayHave(VISITOR, p)).map(unpriced), updates: papers(store).map((p) => updateOf(VISITOR, p, [])).filter((u): u is Update => !!u), stripeKey: '', promos: true }
+      return { status: 'visitor', products: shelves(store).filter((p) => mayHave(VISITOR, p)).map(forVisitor), updates: papers(store).map((p) => updateOf(VISITOR, p, [])).filter((u): u is Update => !!u), stripeKey: '', promos: true }
     const me = accountOf(state)
     const orders = store.orders.filter((order) => order.who === me)
     const who: Who = { ...member, number: state.session.member?.number ?? '', since: state.session.member?.since ?? null, reason: state.session.reason ?? null, emails: state.session.emails !== false, email: state.session.email ?? 'sample@example.com', shipTo: store.shipTos[me] ?? '' }
@@ -272,10 +277,12 @@ export const demo: Backend = {
   async pay(asked) {
     await lag(300)
     const { member } = now()
-    const product = shelves(kept()).find((p) => p.id === asked.product && mayHave(member ?? VISITOR, p))
-    if (!product) return { error: 'hidden' }
-    // (a visitor cannot pay for what they are not shown the price of: api/pay.ts refuses the same)
-    if (!member && unpriced(product).priceHidden) return { error: 'anon' }
+    const stocked = shelves(kept()).find((p) => p.id === asked.product && mayHave(member ?? VISITOR, p))
+    if (!stocked) return { error: 'hidden' }
+    // (a visitor pays the price for someone who is not logged in, and cannot pay for what they are not shown
+    // the price of: api/pay.ts refuses the same)
+    const product = member ? stocked : forVisitor(stocked)
+    if (product.priceHidden) return { error: 'anon' }
     const promo = promoOf(asked.promo, card().session?.email ?? asked.email ?? '')
     if (promo && 'error' in promo) return promo
     return { ok: true, demo: true, cents: dueCents(discounted(times(product, countOf(product, asked.count)), promo), member ? (asked.points ?? 0) : 0) }
@@ -292,7 +299,7 @@ export const demo: Backend = {
     // (under the name they gave at checkout, which is the name on their card)
     const name = (asked.name ?? '').trim().slice(0, 80)
     write(CARD, { ...state, pick: 'standard', session: { member: { ...PEOPLE.standard!.member!, name, first: name.split(/\s+/)[0] ?? '' }, seen: null, emails: true, email } })
-    const placed = place({ ...asked, points: 0 }, true)
+    const placed = place({ ...asked, points: 0 }, true, true)
     if ('error' in placed) {
       write(CARD, state)
       return placed

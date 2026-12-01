@@ -1,5 +1,6 @@
 import { useId, type ReactNode } from 'react'
-import { MOV, W_S, set } from '../data/lettering'
+import { MOV, set } from '../data/lettering'
+import { W_S } from '../data/ws-mark'
 import { useStore } from './store'
 import { picked } from './workspace'
 
@@ -216,7 +217,7 @@ export function WorkspaceIcon() {
         )}
       </defs>
       <path d={squircle} fill={`url(#${id}-bg)`} />
-      <path data-mark d={W_S.d} transform={set(W_S, 31, 50, 62)} fill={color?.shift ? '#fff' : ink} />
+      <path data-mark d={W_S.d} transform={set(W_S, 36, 50, 63.6)} fill={color?.shift ? '#fff' : ink} />
     </svg>
   )
 }

@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { asksAddress, discounted, dueCents, fitPoints, fmtCents, fmtPoints, mostPoints, numberOf, onFile, postageCents, priceCents, sellsMany, soldOut, times, wayOf, type Product } from '../../store/shared/rules'
+import { asksAddress, discounted, dueCents, fitPoints, fmtCents, fmtPoints, mostPoints, msrpOver, numberOf, onFile, postageCents, priceCents, sellsMany, soldOut, times, wayOf, type Product } from '../../store/shared/rules'
 import type { Placed, Shop } from '../../store/src/backend'
 import { Pay, whyNot } from '../../store/src/Pay'
 import { PromoField, usePromo } from '../../store/src/promo'
@@ -221,6 +221,15 @@ export function EraOrder({ product, shop, visiting, option, count, store, onBack
             <td className="es-num">{many ? count : 1}</td>
             <td className="es-num">{way !== 'buy' ? (way === 'request' ? 'On request' : 'Pre-order') : list === 0 ? 'Free' : fmtCents(list)}</td>
           </tr>
+          {/* (a member's price, with what it is to someone who is not logged in: Dom, 1 Dec) */}
+          {way === 'buy' && msrpOver(whole) > 0 && (
+            <tr>
+              <td colSpan={2}>List price (your price is the members’)</td>
+              <td className="es-num">
+                <s>{fmtCents(msrpOver(whole))}</s>
+              </td>
+            </tr>
+          )}
           {way === 'buy' && codeOff > 0 && entered.promo?.kind === 'code' && (
             <tr>
               <td colSpan={2}>

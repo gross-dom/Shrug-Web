@@ -45,8 +45,10 @@
 /* The mark, W/S: an outline (data/lettering.ts), at the size 17px type would set it */
 .wxbar .mk {
   flex: none;
-  width: 32.6px;
-  height: 14.8px;
+  /* (Workspace's own mark, as tall as the capitals of the one set in Inter were: Dom, 1 Dec, "the same size as
+     the existing WS name") */
+  width: 27px;
+  height: 12.5px;
 }
 
 .wxbar__end {
@@ -890,7 +892,10 @@
   flex-direction: column;
   align-items: flex-end;
   gap: calc(10 * var(--wsu));
-  padding-bottom: calc(10 * var(--wsu));
+  /* (the button is level with the middle of the name and its tags at the other side: they are 66 tall between
+     them and it is 50, so it stands 8 higher than they do. Dom, 1 Dec: "centre align the 'buy' button with the
+     titles on the left") */
+  padding-bottom: calc(18 * var(--wsu));
 }
 
 @container studio (max-width: 900px) {

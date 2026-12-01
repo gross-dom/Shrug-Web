@@ -9,7 +9,7 @@ import { createStore, useStore } from './store'
 // only hand over to the store's pages when something is to be bought. What there is, what it costs and what
 // someone already has of it are the store's to say, so they ask the store: the same answer its own pages are
 // drawn from (/api/store), or, in the demo, the same stand-in (store/src/demo.ts). A visitor is sent a chair
-// without its price, which is for someone logged in (store/shared/rules.ts, `unpriced`).
+// without its price, which is for someone logged in (store/shared/rules.ts, `forVisitor`).
 //
 // A phone's stores are drawn here altogether (src/phone/apps/Shop.tsx and its neighbours: the shelf, a
 // product's page, checkout and My VIP are the phone's own screens, with no frame), so they read more of the

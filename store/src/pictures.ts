@@ -240,7 +240,7 @@ const KEPT: Record<string, Shot[]> = {
 }
 
 /** A name without the way an art piece is made after it, in small letters: "america must win". */
-const bare = (name: string) => name.replace(/,\s*(acrylic|framed)\s*$/i, '').trim().toLowerCase()
+const bare = (name: string) => name.replace(/,\s*(acrylic|framed(?:\s+wood)?)\s*$/i, '').trim().toLowerCase()
 /** The artwork itself, flat and whole, of each piece that has its photographs. */
 const FLAT: Record<string, Shot | undefined> = Object.fromEntries(PIECES.map(([name]) => [name.toLowerCase(), KEPT[name.toLowerCase()]?.find((shot) => shot.soft)]))
 

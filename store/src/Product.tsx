@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { asksAddress, discounted, dueCents, finishOf, fitPoints, fmtCents, fmtPoints, has, MOST_AT_ONCE, mostPoints, numberOf, onFile, pieces, POINTS_PER_DOLLAR, postageCents, priceCents, sellsMany, soldOut, times, waysOf, wayOf, type Order, type Product } from '../shared/rules'
+import { asksAddress, discounted, dueCents, finishOf, fitPoints, fmtCents, fmtPoints, has, MOST_AT_ONCE, mostPoints, msrpOver, numberOf, onFile, pieces, POINTS_PER_DOLLAR, postageCents, priceCents, sellsMany, soldOut, times, waysOf, wayOf, type Order, type Product } from '../shared/rules'
 import { CARD, type Backend, type Placed, type Shop } from './backend'
 import { Points, PointsMark } from './brand'
 import { DESK } from './desk'
@@ -302,6 +302,10 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
   /** Its price before a code, and what the code takes off it. */
   const list = priceCents(whole)
   const codeOff = list - price
+  /** What it costs someone who is not logged in, where that is more than this member is paying. */
+  const msrp = way === 'buy' ? msrpOver(whole) : 0
+  /** A chair: its page and its checkout are set out its own way (Dom, 1 Dec). */
+  const chair = product.kind === 'Chair'
   const postage = postageCents(lot)
   const due = way === 'buy' ? dueCents(lot, points) : 0
   const asked = has(shop.orders, product)
@@ -390,9 +394,19 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
           </dd>
         </div>
       )}
+      {/* A member's price is the VIP price, and over it is what it costs someone who is not logged in (Dom, 1
+          Dec: "Add MSRP above to show the price that they would have been paying if they were logged out") */}
+      {msrp > 0 && (
+        <div className="msrp">
+          <dt>MSRP</dt>
+          <dd>
+            <s>{fmtCents(msrp)}</s>
+          </dd>
+        </div>
+      )}
       <div>
         <dt>
-          Price
+          {msrp > 0 ? 'VIP price' : 'Price'}
           {many && count > 1 && <span className="t-3"> · {count} × {fmtCents(priceCents(product))}</span>}
         </dt>
         <dd>{list === 0 ? 'Free' : fmtCents(list)}</dd>
@@ -519,6 +533,9 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
     // An art piece's button says what pressing it leads to and no figure: its price is in the line beside it
     // (Dom, 30 Nov: "Change Buy For button layout so that it's Own today + on the left 'Price (dot) Available now'")
     if (product.kind === 'Art') return { text: verb === 'Buy' ? 'Own today' : verb, act: checkOut }
+    // A chair's is small too, beside what it comes to (Dom, 1 Dec: "Make the checkout button small to match with
+    // the checkout button in the ArtStore")
+    if (chair) return { text: verb, act: checkOut }
     // In dollars, as everything is: what is left to pay once the points they are using have come off
     if (due > 0) return { text: `${verb} for ${fmtCents(due)}`, act: checkOut }
     return { text: points > 0 ? `${verb} with ${fmtPoints(points)} points` : price + postage === 0 ? `${verb === 'Buy' ? 'Claim' : verb} for free` : `${verb} for ${fmtCents(0)}`, act: checkOut }
@@ -548,15 +565,25 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
   // member would put towards it are checkout's to ask, as the address is.)
   const art = product.kind === 'Art'
   const stands = out ? 'Sold out' : bought ? 'You own this' : product.status === 'Pre-order' ? (sent ? `Ships ${sent}` : 'Pre-order') : 'Available now'
-  const own = art && (
+  // (a chair's line says what it comes to, with the points they are using and the shipping, which the sums over it set out)
+  const own = (art || chair) && (
     <div className="ui-own">
       <p className="ui-own__says">
-        {way === 'buy' && !product.priceHidden && <b>{price === 0 ? 'Free' : fmtCents(priceCents(product))}</b>}
+        {way === 'buy' && !product.priceHidden && <b>{chair ? total : price === 0 ? 'Free' : fmtCents(priceCents(product))}</b>}
         {way === 'buy' && !product.priceHidden && <i aria-hidden="true"> · </i>}
         <span>{stands}</span>
       </p>
       {press}
     </div>
+  )
+  /** For a visitor looking at something a member pays less for: the way to that price. */
+  const vip = visiting && way === 'buy' && !!product.msrp && !product.priceHidden && !done && (
+    <p className="ui-vip">
+      Members pay less.{' '}
+      <button type="button" className="ui-link" onClick={() => (DESK ? DESK.logIn('price') : window.location.assign(`${CARD}?signin=store`))}>
+        Log in for the VIP price
+      </button>
+    </p>
   )
 
   const page = pages[seen] ?? null
@@ -690,18 +717,22 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
   // one button that places the order. Then, for a way that needs one, the address
   const addressField = <AddressField typed={typed} onType={(text) => (setTyped(text), setError(''))} />
   const waiting = finishing && needsAddress && !onFile(typed)
+  // (a chair's checkout: Dom, 1 Dec, "We don't need a reminder of the product at the top of the checkout area on
+  // the WS chair checkout page. Just go straight into name/address info")
   const checkout = (
     <>
-      <div className="ui-item">
-        <span className="ui-thumb lg">
-          <Picture product={product} size={20} />
-        </span>
-        <div>
-          <b>{titleOf(product)}</b>
-          {/* (which way an art piece is made, which color, and which of the edition: nothing, where there is none of them) */}
-          {(finishOf(product) || option || number) && <span className="t-sm t-2">{[finishOf(product) ?? '', option ? swatchOf(option).name : '', editionOf(number)].filter(Boolean).join(' · ')}</span>}
+      {!chair && (
+        <div className="ui-item">
+          <span className="ui-thumb lg">
+            <Picture product={product} size={20} />
+          </span>
+          <div>
+            <b>{titleOf(product)}</b>
+            {/* (which way an art piece is made, which color, and which of the edition: nothing, where there is none of them) */}
+            {(finishOf(product) || option || number) && <span className="t-sm t-2">{[finishOf(product) ?? '', option ? swatchOf(option).name : '', editionOf(number)].filter(Boolean).join(' · ')}</span>}
+          </div>
         </div>
-      </div>
+      )}
       {ships && onFile(shop.member.shipTo) && <OnFile shop={shop} go={go} />}
       {visiting && (
         <div className="ui-pair">
@@ -715,6 +746,9 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
           </label>
         </div>
       )}
+      {/* (a chair is always sent somewhere: with no address on file it is asked for here, at the head, and not
+          left until a way to pay has been picked) */}
+      {chair && needsAddress && addressField}
       {sums(true, true)}
       {/* "Enter code or referral email" (Dom, 1 Dec): for something bought, at a store that takes them */}
       {shop.promos && way === 'buy' && list > 0 && <PromoField entered={entered} />}
@@ -738,7 +772,7 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
               byCard={finishing}
               onCard={() => setFinishing(true)}
               onOptions={() => (setError(''), setFinishing(false))}
-              address={addressField}
+              address={chair ? null : addressField}
               onDone={finish}
               onError={setError}
             />
@@ -750,7 +784,7 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
         )
       ) : (
         <>
-          {finishing && needsAddress && addressField}
+          {finishing && needsAddress && !chair && addressField}
           {/* Points alone give no address: pressed with none on file, this asks for one, and then places the order */}
           <button type="button" className={`ui-btn${waiting ? ' off' : ''}`} data-busy={busy || undefined} disabled={busy || waiting} onClick={() => (needsAddress && !onFile(typed) ? setFinishing(true) : order())}>
             {waiting ? 'Confirm Address' : 'Confirm order'}
@@ -890,7 +924,8 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
             {swatches}
             {!art && way !== 'reserve' && !product.priceHidden && sums(true, true)}
             {said}
-            {art ? own : press}
+            {vip}
+            {art || chair ? own : press}
             {caption && <p className="t-sm t-3">{caption}</p>}
           </section>
         )}

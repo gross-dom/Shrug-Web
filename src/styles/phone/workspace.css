@@ -16,7 +16,8 @@
 .wsp-mark svg {
   display: block;
   width: auto;
-  height: 15px;
+  /* (as tall as the capitals of the mark that was set in Inter: data/ws-mark.ts) */
+  height: 12.5px;
 }
 
 /* ---- The colors: the headline, the two ways aside, and a slab for each color with its chair on it */

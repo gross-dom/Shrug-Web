@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { ChevronLeft, Play, Rotate3d, X } from 'lucide-react'
 import { catalogOf, galleryOf, type Slide } from '../../store/src/pictures'
-import { W_S } from '../data/lettering'
+import { W_S } from '../data/ws-mark'
 import { ALL_PAINTS, inkOn, MORE, PAINTS, PAPER, shadedOn, type Making, type Paint } from '../data/workspace'
 import { FINISH_WORDS } from '../../store/shared/colors'
 import { Window } from '../kit/window'
@@ -424,8 +424,9 @@ function WorkspaceToday() {
                   One moment…
                 </button>
               ) : priced ? (
+                // (it leads to the chair's own page, where it is bought: Dom, 1 Dec, "Change 'buy' to 'Learn More'")
                 <button type="button" className="fl-btn" onClick={buy}>
-                  {chosen.paint.stock === 'now' ? 'Buy' : 'Order'}
+                  Learn More
                 </button>
               ) : member && shelf.down ? (
                 // Logged in, and the store did not answer: it is asked again

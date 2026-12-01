@@ -775,37 +775,48 @@ html[data-tint] .ui-badge.on {
 }
 
 /* The two ways a piece is sold, side by side: the one being looked at is the lit one */
+/* (Dom, 1 Dec: "Make the Acrylic/Framed switcher a bit more subtle using Apple style UI… The switcher is
+   currently competing for design space with the buy now button". It is Apple's small segmented control: no
+   wider than its words, a grey track with a lighter chip on the one that is chosen, in small type) */
 .ui-ways {
-  display: flex;
-  gap: 2px;
-  padding: 3px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.06);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.1),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.05);
+  display: inline-flex;
+  align-self: flex-start;
+  gap: 0;
+  padding: 2px;
+  border-radius: 9px;
+  background: rgba(118, 118, 128, 0.24);
 }
 
 .ui-ways button {
-  flex: 1;
-  min-height: 38px;
-  padding: 0 16px;
+  flex: none;
+  min-width: 76px;
+  height: 28px;
+  padding: 0 14px;
   border: 0;
-  border-radius: 999px;
+  border-radius: 7px;
   background: none;
   color: var(--text-2);
-  font: 500 14px/1 var(--font);
+  font: 500 13px/1 var(--font);
+  letter-spacing: -0.005em;
   cursor: pointer;
 }
 
 .ui-ways button[aria-pressed='true'] {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.1));
-  color: var(--text);
+  background: #636366;
+  color: #fff;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.36),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.08),
-    0 2px 8px rgba(0, 0, 0, 0.3);
+    0 3px 8px rgba(0, 0, 0, 0.12),
+    0 3px 1px rgba(0, 0, 0, 0.04);
   cursor: default;
+}
+
+html[data-tint='light'] .ui-ways {
+  background: rgba(118, 118, 128, 0.12);
+}
+
+html[data-tint='light'] .ui-ways button[aria-pressed='true'] {
+  background: #fff;
+  color: #1d1d1f;
 }
 
 @media (hover: hover) {
@@ -874,10 +885,39 @@ html[data-tint] .ui-badge.on {
   font-style: normal;
 }
 
-.ui-own .ui-btn {
+/* (its button is a small one: Dom, 1 Dec, "make the button smaller", and a chair's is made to match it) */
+.ui-own .ui-btn,
+.win .ui-own .ui-btn {
   flex: none;
   width: auto;
-  min-width: 148px;
+  min-width: 0;
+  min-height: 38px;
+  padding: 0 22px;
+  font-size: 14px;
+}
+
+/* What it costs someone who is not logged in, over a member's own price: quiet, and struck through */
+.ui-card.rows > .msrp dt,
+.ui-card.rows > .msrp dd {
+  color: var(--text-3);
+  font-size: 13px;
+}
+
+.ui-card.rows > .msrp s {
+  text-decoration-thickness: 1px;
+}
+
+/* For a visitor, under the sums: that members pay less, and the way to that price */
+.ui-vip {
+  margin: 0;
+  padding: 0 2px;
+  color: var(--text-2);
+  font: 400 13px/1.4 var(--font);
+}
+
+.ui-vip .ui-link {
+  font: inherit;
+  font-weight: 600;
 }
 
 /* ---- Checkout, in a window (Dom, 30 Nov: pressing Buy "pushes the checkout scroll area on the next screen

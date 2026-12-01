@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Check, ChevronRight, Minus, Plus } from 'lucide-react'
-import { asksAddress, discounted, dueCents, finishOf, fitPoints, fmtCents, fmtPoints, MOST_AT_ONCE, mostPoints, numberOf, onFile, pieceOf, postageCents, priceCents, sellsMany, soldOut, times, wayOf, type Product } from '../../../store/shared/rules'
+import { asksAddress, discounted, dueCents, finishOf, fitPoints, fmtCents, fmtPoints, MOST_AT_ONCE, mostPoints, msrpOver, numberOf, onFile, pieceOf, postageCents, priceCents, sellsMany, soldOut, times, wayOf, type Product } from '../../../store/shared/rules'
 import type { Placed, Shop } from '../../../store/src/backend'
 import { PointsMark } from '../../../store/src/brand'
 import { Pay, whyNot } from '../../../store/src/Pay'
@@ -90,6 +90,8 @@ function Checkout({ product, shop, visiting, option, count: asked }: { product: 
   /** Its price before a code, and what the code takes off it. */
   const list = priceCents(whole)
   const codeOff = list - price
+  /** What it costs someone who is not logged in, where that is more than this member is paying (a chair: Dom, 1 Dec). */
+  const msrp = way === 'buy' ? msrpOver(whole) : 0
   const postage = postageCents(lot)
   const due = way === 'buy' ? dueCents(lot, points) : 0
   const ships = asksAddress(product)
@@ -308,6 +310,12 @@ function Checkout({ product, shop, visiting, option, count: asked }: { product: 
                 </dd>
               </div>
             )}
+            {msrp > 0 && (
+              <Row name="MSRP">
+                <s>{fmtCents(msrp)}</s>
+              </Row>
+            )}
+            {msrp > 0 && <Row name="VIP price">{fmtCents(list)}</Row>}
             {codeOff > 0 && entered.promo?.kind === 'code' && <Row name={`Code ${entered.promo.code} · ${entered.promo.percent}% off`}>−{fmtCents(codeOff)}</Row>}
             {postage > 0 && <Row name="Shipping">{fmtCents(postage)}</Row>}
             {price + postage > 0 && (

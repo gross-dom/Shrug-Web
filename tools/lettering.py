@@ -1,5 +1,6 @@
 # Writes the lettering that icons carry as outlines (src/data/lettering.ts): PDF and MOV on a file's badge,
-# and W/S, Workspace's mark. Drawn as shapes and not set as type, an icon is the same on every machine, and
+# (W/S, Workspace's mark, was among them until 1 Dec: it is Workspace's own outline now, kept by hand in
+# src/data/ws-mark.ts.) Drawn as shapes and not set as type, an icon is the same on every machine, and
 # it is a picture all through: nothing in it is read out as words, or taken for a label.
 # From the Inter the site ships (SIL Open Font License), shaped as a browser would shape it.
 #   python3 tools/lettering.py      (needs fonttools, brotli and uharfbuzz: pip install fonttools brotli uharfbuzz)
@@ -22,7 +23,6 @@ OUT = os.path.join(HERE, '..', 'src', 'data', 'lettering.ts')
 WORDS = [
     ('PDF', 'PDF', 700, 0),
     ('MOV', 'MOV', 700, 0),
-    ('W_S', 'W/S', 800, -1.5 / 31),
 ]
 
 
@@ -60,7 +60,8 @@ def outline(text, weight, tracking):
 
 def main():
     lines = [
-        '// The lettering that icons carry, as outlines: PDF and MOV on a file\'s badge, and W/S, Workspace\'s mark.',
+        '// The lettering that icons carry, as outlines: PDF and MOV on a file\'s badge. (W/S, Workspace\'s mark, was set',
+        '// here in Inter until 1 Dec: it is Workspace\'s own outline now, in data/ws-mark.ts.)',
         '// Written by tools/lettering.py from the Inter the site ships (SIL Open Font License). Drawn as shapes',
         '// and not set as type, an icon is the same on every machine, and a picture all through: nothing in it is',
         '// read out as words or taken for a label. (VIP\'s letters, in logo.ts, are drawn the same way.)',
