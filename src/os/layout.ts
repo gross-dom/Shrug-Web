@@ -17,12 +17,12 @@ import { createStore } from './store'
 
 /** What is on the desk as it comes: files and folders (which stay on the desk), then the apps that live there. */
 export const DESK_FILES = ['portfolio', 'one-pager', 'wallpapers', 'bench'] as const
-export const DESK_APPS: AppId[] = ['investors', 'photobooth', 'spotify', 'youtube', 'modretro', 'halloffame', 'write']
+export const DESK_APPS: AppId[] = ['investors', 'photobooth', 'spotify', 'youtube', 'modretro', 'halloffame', 'notepad']
 /** The order they come in, down the desk: what is for investors at its head (Accredited Investors Only), then
  * the files, then the apps. */
 // (Bench is a folder at the desk's bottom right, by itself: Updates, Investor Portal, QuickTime Player and
 // Weather are in it, and not out on the desk. Dom, 30 Nov)
-const DESK_ORDER = ['investors', 'portfolio', 'one-pager', 'wallpapers', 'photobooth', 'spotify', 'youtube', 'modretro', 'halloffame', 'write', 'bench']
+const DESK_ORDER = ['investors', 'portfolio', 'one-pager', 'wallpapers', 'photobooth', 'spotify', 'youtube', 'modretro', 'halloffame', 'notepad', 'bench']
 /** The one Dock icon that stays where it is, as the Finder's does on a Mac. */
 export const FIXED: AppId = 'finder'
 

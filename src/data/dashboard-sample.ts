@@ -19,7 +19,7 @@ function seeded(seed: number) {
   }
 }
 
-const APPS = ['finder', 'messages', 'notes', 'workspace', 'store', 'books', 'mail', 'terminal', 'myvip', 'photobooth', 'halloffame', 'spotify', 'updates', 'write'] as const
+const APPS = ['finder', 'messages', 'notes', 'workspace', 'store', 'books', 'mail', 'terminal', 'myvip', 'photobooth', 'halloffame', 'spotify', 'updates', 'notepad'] as const
 const PHONE_APPS = ['messages', 'finder', 'notes', 'workspace', 'store', 'books', 'myvip', 'terminal'] as const
 /** What a thing of each kind costs in the sample, in dollars. (Made up, as all of this is.) */
 const PRICES: Record<Sold, number[]> = { chair: [1100, 1000], art: [150, 220], book: [40, 45, 25, 55], other: [20] }

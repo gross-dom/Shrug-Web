@@ -173,9 +173,9 @@ export function YouTubeIcon() {
   )
 }
 
-/** Write: Notion's own mark (Dom, 30 Nov: "Notion logo"), black on a white tile, as its app's icon has it.
+/** Notepad (it was Write until 1 Dec): Notion's own mark (Dom, 30 Nov: "Notion logo"), black on a white tile, as its app's icon has it.
  * (The mark's outline is Notion's, as the Simple Icons set publishes it.) */
-export function WriteIcon() {
+export function NotepadIcon() {
   return (
     <Tile fill="#fff">
       <path

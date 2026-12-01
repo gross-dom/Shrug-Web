@@ -4,7 +4,7 @@
 // the store's own pages in their frames, to a visitor and to a member, and the ways to them); Log In, which is
 // dark glass now; the two windows laid out with the classes VIP's old window had, Wallpapers and Updates, with
 // Preview, where a document opens; Mail; the desk's other apps (Song, YouTube, Photo Booth with its Zoom wall,
-// Write, Photographs, a message to Shrug); the Bench folder in the desk's corner and what opens from it
+// Notepad, Photographs, a message to Shrug); the Bench folder in the desk's corner and what opens from it
 // (QuickTime Player, Investor Portal; Weather and Updates are come to by their addresses); and Workspace, in
 // every one of its colors, with its photographs, BTS, Notable Owners and the chair's page and checkout, to a
 // visitor (who is shown its MSRP) and to a member (who is shown the VIP price under it); and, in Read, the page
@@ -218,7 +218,7 @@ const arrived = (p) => p.waitForFunction(() => !document.getElementById('boot') 
   await p.locator('.wf[data-app="wallpapers"] .walls-tile').first().click(); await p.waitForTimeout(700)
   await run(p, 'desktop Wallpapers, one open large', '.wf[data-app="wallpapers"]')
   await t.ctx.close()
-  // The desk's other apps (design/v1): Song, YouTube, Photographs, a message to Shrug, Photo Booth; and Write,
+  // The desk's other apps (design/v1): Song, YouTube, Photographs, a message to Shrug, Photo Booth; and Notepad,
   // of 30 Nov. QuickTime Player is opened from the Bench, the folder in the desk's corner, where it is kept now
   // with Updates, Weather and Investor Portal (Dom, 30 Nov)
   const W = (app) => `.wf[data-app="${app}"]`
@@ -300,34 +300,34 @@ const arrived = (p) => p.waitForFunction(() => !document.getElementById('boot') 
   await p.locator(`${W('photobooth')} .pb-msg .pb-btn`).click(); await p.waitForTimeout(1500)
   await run(p, 'desktop Photo Booth, after the camera is asked for', W('photobooth'))
   await p.locator(`${W('photobooth')} button[aria-label^="Close"]`).click(); await p.waitForTimeout(400)
-  // Write, the notebook of pages that came to the desk on 30 Nov, as it opens from there. (ModRetro's shelf and
+  // Notepad (Write, until 1 Dec), the notebook of pages that came to the desk on 30 Nov, as it opens from there. (ModRetro's shelf and
   // Hall of Fame, which came with it, are looked over by their own checks: modretro.cjs, halloffame.cjs)
   // The page that is open first is Shrug's own, read from Notion: its lines, its lists and its links (Dom, 1 Dec).
   // Then a template with what Shrug's page has none of (a heading, a box ticked and its words struck through),
   // and the list when a search finds nothing
-  await fromDesk('write')
-  await p.waitForSelector(`${W('write')} .pg-side .pg-row`, { timeout: 15000 }); await p.waitForTimeout(500)
-  await run(p, 'desktop Write, Shrug’s own page open beside its list', W('write'))
-  await p.locator(`${W('write')} .pg-row`, { hasText: '[Checklist]' }).click(); await p.waitForTimeout(400)
-  await run(p, 'desktop Write, a checklist with a box ticked', W('write'))
-  await p.locator(`${W('write')} .pg-search input`).fill('zebra'); await p.waitForTimeout(400)
-  await run(p, 'desktop Write, a search that finds no page', W('write'))
-  await p.locator(`${W('write')} button[aria-label^="Close"]`).click(); await p.waitForTimeout(400)
+  await fromDesk('notepad')
+  await p.waitForSelector(`${W('notepad')} .pg-side .pg-row`, { timeout: 15000 }); await p.waitForTimeout(500)
+  await run(p, 'desktop Notepad, Shrug’s own page open beside its list', W('notepad'))
+  await p.locator(`${W('notepad')} .pg-row`, { hasText: '[Checklist]' }).click(); await p.waitForTimeout(400)
+  await run(p, 'desktop Notepad, a checklist with a box ticked', W('notepad'))
+  await p.locator(`${W('notepad')} .pg-search input`).fill('zebra'); await p.waitForTimeout(400)
+  await run(p, 'desktop Notepad, a search that finds no page', W('notepad'))
+  await p.locator(`${W('notepad')} button[aria-label^="Close"]`).click(); await p.waitForTimeout(400)
   await fromDesk('wallpapers')
   await run(p, 'desktop Wallpapers, with its sections of pictures', W('wallpapers'))
   await p.locator(`${W('wallpapers')} .walls-photo`).first().click(); await p.waitForTimeout(700)
   await run(p, 'desktop Wallpapers, a picture of a section open large', W('wallpapers'))
   await t.ctx.close()
-  // Write again with the desk dark: Notion's own dark is another set of greys on other grounds. (The desk's
+  // Notepad again with the desk dark: Notion's own dark is another set of greys on other grounds. (The desk's
   // appearance is kept in the browser: it is set there, and the window opened again)
   await fresh('')
   await p.evaluate(() => localStorage.setItem('shrug:appearance.v1', 'dark'))
-  await p.goto(`${BASE}?still&empty&open=write`, { waitUntil: 'load' })
-  await arrived(p); await p.waitForSelector(`${W('write')}[data-open] .pg-side .pg-row`, { timeout: 15000 }); await p.waitForTimeout(700)
-  await run(p, 'desktop Write, dark: Shrug’s own page open beside its list', W('write'))
-  await p.locator(`${W('write')} .pg-row`, { hasText: '[Checklist]' }).click(); await p.waitForTimeout(400)
-  await p.locator(`${W('write')} .pg-search input`).fill('zebra'); await p.waitForTimeout(400)
-  await run(p, 'desktop Write, dark: a checklist with a box ticked, and a search that finds no page', W('write'))
+  await p.goto(`${BASE}?still&empty&open=notepad`, { waitUntil: 'load' })
+  await arrived(p); await p.waitForSelector(`${W('notepad')}[data-open] .pg-side .pg-row`, { timeout: 15000 }); await p.waitForTimeout(700)
+  await run(p, 'desktop Notepad, dark: Shrug’s own page open beside its list', W('notepad'))
+  await p.locator(`${W('notepad')} .pg-row`, { hasText: '[Checklist]' }).click(); await p.waitForTimeout(400)
+  await p.locator(`${W('notepad')} .pg-search input`).fill('zebra'); await p.waitForTimeout(400)
+  await run(p, 'desktop Notepad, dark: a checklist with a box ticked, and a search that finds no page', W('notepad'))
   await t.ctx.close()
   await fresh('&open=messages')
   await p.waitForSelector(`${W('messages')}[data-open] .im-pencil`, { timeout: 15000 })

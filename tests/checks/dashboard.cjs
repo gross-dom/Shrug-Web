@@ -194,7 +194,7 @@ const AXE = (() => {
   fig = await figures(p)
   let latest = await p.evaluate((D) => [...document.querySelectorAll(`${D} .dash-events li`)].map((li) => li.innerText.replace(/\s*\n\s*/g, ' / ')), D)
   check('the team: two apps opened on the desk, and the Dashboard, still open behind them, has counted both, each by name with its bar', fig['apps/apps'] === '2' && fig['apps/finder'] === '1' && fig['apps/notes'] === '1' && (await drawn(p)).apps === 2, JSON.stringify(fig))
-  check('the team: the latest of what was done is listed newest first: what it was, when, at what level and on which layout', /^Opened FAQs \/ \d{1,2}:\d\d [AP]M · Member · Desktop$/.test(latest[0] ?? '') && /^Opened Portfolio \//.test(latest[1] ?? '') && latest.some((l) => /^Made an account \//.test(l)) && latest.some((l) => /^A visit began \/ .* · Visitor · Desktop$/.test(l)), JSON.stringify(latest))
+  check('the team: the latest of what was done is listed newest first: what it was, when, at what level and on which layout', /^Opened Notes \/ \d{1,2}:\d\d [AP]M · Member · Desktop$/.test(latest[0] ?? '') && /^Opened Portfolio \//.test(latest[1] ?? '') && latest.some((l) => /^Made an account \//.test(l)) && latest.some((l) => /^A visit began \/ .* · Visitor · Desktop$/.test(l)), JSON.stringify(latest))
   // (a product looked at in Own, its checkout begun, and it bought)
   await p.locator('.dock [data-dock-app="store"]').click()
   const f = p.frameLocator(`${WIN('store')} iframe.storewin__frame`)

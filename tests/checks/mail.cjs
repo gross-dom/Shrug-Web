@@ -32,7 +32,7 @@ const check = (name, ok, detail = '') => {
 
   // ---- in the Dock, after Case Studies; opened, the inbox
   const dock = await p.evaluate(() => [...document.querySelectorAll('.dock [data-dock-item]')].map((b) => b.dataset.dockApp).join(' '))
-  check('Mail is in the Dock after Case Studies, before Workspace and the stores', /terminal mail workspace store books myvip$/.test(dock), dock)
+  check('Mail is in the Dock after Case Studies, before WS and the stores', /terminal mail workspace store books myvip$/.test(dock), dock)
   await p.click('.dock [data-dock-app="mail"]')
   await p.waitForSelector(`${M}[data-open] .ml-row`, { timeout: 15000 })
   await p.waitForTimeout(600)

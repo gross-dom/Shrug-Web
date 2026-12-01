@@ -7,12 +7,14 @@ import { Window } from '../kit/window'
 import { useThen } from '../os/era'
 import { EraNotYet } from './EraNotYet'
 import { folded } from './fold'
-import '../styles/desk/pages.css'
+import '../styles/desk/notepad.css'
 
-// Write (Dom, 30 Nov: "Make a blank app called Write (Notion logo)", and then, with a picture of Notion beside
+// Notepad (Dom, 30 Nov: "Make a blank app called Write (Notion logo)", and then, with a picture of Notion beside
 // it: "Add a Notion app with a simple list of pages on the left"; and on 1 Dec: "Match the design of Notion
-// exactly to the real product, and add this page alongside the current template ones"). So it is set out as
-// Notion is, to Notion's own measures (styles/desk/pages.css says where each was read from): a pale sidebar
+// exactly to the real product, and add this page alongside the current template ones". It was called Write
+// until later that day: "Change Notion app name (Write) to Notepad"; Write is another app now, apps/Essays.tsx).
+// So it is set out as
+// Notion is, to Notion's own measures (styles/desk/notepad.css says where each was read from): a pale sidebar
 // headed by whose pages these are, a row to search them from, and the pages down it, each with its small
 // picture and its name; and beside it the page that is open: its name in the bar over it, then its picture
 // large, its title, and its blocks in the column Notion sets a page in.
@@ -109,9 +111,9 @@ function BlockOf({ block }: { block: Block }) {
   )
 }
 
-export function PagesApp() {
+export function NotepadApp() {
   // (in 2002, Change Era, there is no such thing: it is today's alone)
-  return useThen() ? <EraNotYet name="Write" /> : <PagesToday />
+  return useThen() ? <EraNotYet name="Notepad" /> : <PagesToday />
 }
 
 function PagesToday() {

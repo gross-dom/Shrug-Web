@@ -52,7 +52,7 @@ const chosenNow = (kept: { id: string } | null): Chosen | null => (kept ? (ALL_P
 const choose = (c: Chosen) => pick({ id: c.id, color: c.color, shift: c.shift })
 /** The store's page for a chair, in that chair's color. */
 
-/** W/S, as the app's bar has it. (For the eye: the screen's own heading says Workspace.) */
+/** W/S, as the app's bar has it. (For the eye: the screen's own heading says WS, which is what the app is called.) */
 const Mark = () => (
   <span className="wsp-mark" aria-hidden>
     <svg viewBox={`0 ${-W_S.rise} ${W_S.width} ${W_S.rise + W_S.fall}`}>
@@ -69,7 +69,7 @@ function Colors() {
     push(STUDIO)
   }
   return (
-    <Screen title="Workspace" center={<Mark />} trailing={<Wallet />} ground={PAPER} className="wsp wsp-first">
+    <Screen title="WS" center={<Mark />} trailing={<Wallet />} ground={PAPER} className="wsp wsp-first">
       <h3 className="wsp-head">Your new daily driver</h3>
       <div className="wsp-chips">
         {SHOTS.length > 0 && (

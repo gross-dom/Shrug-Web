@@ -1,4 +1,4 @@
-/* Write (src/apps/Pages.tsx): pages, set out as Notion sets them out (Dom, 1 Dec: "Match the design of Notion
+/* Notepad (src/apps/Notepad.tsx; it was called Write until 1 Dec): pages, set out as Notion sets them out (Dom, 1 Dec: "Match the design of Notion
    exactly to the real product"). It follows the desk's appearance, light or dark, as Notion follows its own.
 
    Where each measure was read from:

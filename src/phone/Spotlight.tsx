@@ -137,8 +137,9 @@ const SUGGESTED: PhoneApp[] = APP_ORDER.filter((id) => id !== 'finder' && id !==
 
 /** The site's own word for what an app is, where that is neither of its names (the one here, the one
  * on the desktop): it counts as a name. */
-// (Own and Read were ArtStore and Books until 30 Nov, and are still found by those names)
-const NOUN: Partial<Record<PhoneApp, string[]>> = { messages: ['chat'], terminal: ['terminal'], workspace: ['W/S', 'chair'], store: ['ArtStore', 'Art Store', 'drops'], books: ['Books'], myvip: ['VIP', 'card', 'points'], preview: ['one pager', 'onepager'], updates: ['LP updates'] }
+// (Own and Read were ArtStore and Books until 30 Nov, and are still found by those names; and so are Notes and
+// WS, which the desk called FAQs and Workspace until 1 Dec)
+const NOUN: Partial<Record<PhoneApp, string[]>> = { messages: ['chat'], notes: ['FAQs'], terminal: ['terminal'], workspace: ['Workspace', 'W/S', 'chair'], store: ['ArtStore', 'Art Store', 'drops'], books: ['Books'], myvip: ['VIP', 'card', 'points'], preview: ['one pager', 'onepager'], updates: ['LP updates'] }
 
 /** What else each app answers to, a little less surely: the words for what it holds. */
 const ALSO: Record<PhoneApp, string[]> = {

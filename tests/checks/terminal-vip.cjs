@@ -180,7 +180,7 @@ async function terminal(browser) {
   await p.click('[data-dock-app="terminal"]')
   await p.waitForTimeout(500)
   await type('open photos')
-  check('open photos: the name the VIP window had opens nothing, and says so', /^open: nothing called photos\. try portfolio, faqs, vip, chat, about\.$/.test((await lines()).slice(-1)[0]) && (await front()) === 'terminal', (await lines()).slice(-1)[0])
+  check('open photos: the name the VIP window had opens nothing, and says so', /^open: nothing called photos\. try portfolio, notes, vip, chat, about\.$/.test((await lines()).slice(-1)[0]) && (await front()) === 'terminal', (await lines()).slice(-1)[0])
   // The rules the terminal printed were held against the FAQs window until 2 Dec: the list under "Our rules of
   // engagement" in the answer on marketing. The FAQs are Dom's ten about Shrug.VIP now and have no such answer, and the
   // rules are still said: the terminal and the one-pager read them from the fund's own answers, which are kept. So the

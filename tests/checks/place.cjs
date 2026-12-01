@@ -141,7 +141,7 @@ const windows = (page) =>
   const near = (a, b) => !!a && !!b && Math.abs(a.x - b.x) <= 2 && Math.abs(a.y - b.y) <= 2 && Math.abs(a.w - b.w) <= 2 && Math.abs(a.h - b.h) <= 2
   check('desktop, reload: the same windows are open', Object.keys(after).sort().join() === Object.keys(before).sort().join() && Object.keys(before).length === 3, `${Object.keys(before).sort()} -> ${Object.keys(after).sort()}`)
   check('desktop, reload: Portfolio is where it was put', near(before.finder, after.finder), `${JSON.stringify(before.finder)} -> ${JSON.stringify(after.finder)}`)
-  check('desktop, reload: FAQs is still in the Dock, Portfolio still in front', after.notes?.min === true && after.finder?.active === true, JSON.stringify(after))
+  check('desktop, reload: Notes is still in the Dock, Portfolio still in front', after.notes?.min === true && after.finder?.active === true, JSON.stringify(after))
   const showing = await t.page.evaluate(() => ({ picked: document.querySelector('.wf[data-app="finder"] [data-company][aria-selected="true"]')?.getAttribute('data-company') ?? null, question: document.querySelector('.wf[data-app="notes"] .faq__title')?.textContent ?? null }))
   check('desktop, reload: the company picked and the question shown are the same', showing.picked === 'Eight Sleep' && showing.question === 'What do Silver, Gold and Black cards mean?', JSON.stringify(showing))
   check('desktop, reload: the address is the same', tail(t.page) === addressBefore, `${addressBefore} -> ${tail(t.page)}`)

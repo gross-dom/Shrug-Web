@@ -14,7 +14,7 @@ import { folded } from './fold'
 import { notes, setNotesQuery, showNote, sought } from './state'
 import { SearchField, SideLabel, ToolSet, ToolSetButton } from './ui'
 
-// The FAQs as a notes window: each question is a note, and its answer is
+// Notes: the FAQs as a notes window (the app was called FAQs until 1 Dec). Each question is a note, and its answer is
 // Shrug's own (src/data/faqs.ts). Should a question be added before its answer
 // is written, a visitor is told so, in a line written for them, and given the
 // way on (Shrug itself once there is an address to write to, and the
@@ -78,7 +78,8 @@ export function NotesApp() {
   return (
     <Window
       className="app faq"
-      title="FAQs"
+      // (the app is called Notes: Dom, 1 Dec. 2002's keeps the name it was drawn with)
+      title={then ? 'FAQs' : 'Notes'}
       sidebarWidth={264}
       lightsSize="large"
       barSize="tall"

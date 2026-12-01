@@ -301,11 +301,12 @@ function WorkspaceToday() {
 
   const bar = (
     <div className="wxbar" style={{ color: ink }}>
-      <button type="button" className="wxbar__home" aria-label="Workspace: all the colors" onClick={() => setView('first')}>
+      {/* (the mark is the app's name here: it is called WS, and W/S is that as Workspace draws it, so nothing is
+          written beside it. Dom, 1 Dec: "Workspace app is called WS". For assistive tech the button says WS) */}
+      <button type="button" className="wxbar__home" aria-label="WS: all the colors" onClick={() => setView('first')}>
         <svg className="mk" viewBox={`0 ${-W_S.rise} ${W_S.width} ${W_S.rise + W_S.fall}`} aria-hidden>
           <path d={W_S.d} fill="currentColor" />
         </svg>
-        Workspace
       </button>
       {(view === 'owners' || view === 'bts' || view === 'catalog' || view === 'buy') && (
         <button type="button" className="wxbar__back" onClick={() => setView(view === 'buy' && from === 'catalog' ? 'catalog' : home)}>
@@ -562,7 +563,7 @@ function WorkspaceToday() {
           <StoreFrame
             ref={frame}
             room="chairs"
-            title="Workspace: buying a chair"
+            title="WS: buying a chair"
             first={chosen ? pageOf(chosen) : addressOf('chairs')}
             onAt={(place) => {
               // ("View all" on the store's page: back to where the page was come to from)

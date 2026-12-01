@@ -630,7 +630,7 @@ const touchOf = (t) => ({
     const one = await p.evaluate(() => { const links = document.querySelectorAll('.sb-home a.sb-icon').length; const b = [...document.querySelectorAll('.sb-grid > button.sb-icon')].find((el) => /^One-pager/.test(el.getAttribute('aria-label') ?? '')); return { links, name: b?.getAttribute('aria-label') ?? null, says: b?.textContent.replace(/\s+/g, ' ').trim() ?? null } })
     say(one.links === 0 && one.name === 'One-pager' && !/new tab/.test(one.says ?? ''), 'the One-pager icon is an app’s: it says nothing of a new tab, and nothing on the Home Screen is a link out', JSON.stringify(one))
     const vip = await p.evaluate(() => { const b = document.querySelector('.sb-dock > button.sb-icon:last-child'); return b && { name: b.getAttribute('aria-label'), shown: getComputedStyle(b.querySelector('.sb-icon__name')).display } })
-    say(!!vip && /^Workspace/.test(vip.name ?? '') && vip.shown === 'none', 'Workspace, the last icon in the Dock, is an app too, named on the button itself (the Dock shows no names)', JSON.stringify(vip))
+    say(!!vip && /^WS\b/.test(vip.name ?? '') && vip.shown === 'none', 'WS, the last icon in the Dock, is an app too, named on the button itself (the Dock shows no names)', JSON.stringify(vip))
     const words = await p.evaluate(() => document.querySelector('.sb-chat__count .sr-only').textContent)
     say(/No one has replied yet|\d+ of 80 ha(s|ve) replied/.test(words) && !/^1 of 80 have/.test(words), 'the widget counts in a sentence', words)
     // the first banner of a visit is not held back

@@ -52,8 +52,10 @@ export const changeEra = () => setEra(era.get().is === 'now' ? '2002' : 'now')
 
 /** What an app is called in 2002, where what it is called today is a name of a later year. (Spotify began in
  * 2008: the player it is drawn as then is a jukebox, as such players were called.) */
-// (the shops keep the names a shop of that year had over its door: today they are Own and Read)
-const NAMES_2002: Record<string, string> = { spotify: 'Jukebox', store: 'ArtStore', books: 'Books' }
+// (the shops keep the names a shop of that year had over its door: today they are Own and Read. And that desk
+// keeps the names it was drawn with for the two that were renamed on 1 Dec, FAQs and Workspace, which are
+// Notes and WS today: design on 2002 is paused, and nothing of it is changed)
+const NAMES_2002: Record<string, string> = { spotify: 'Jukebox', store: 'ArtStore', books: 'Books', notes: 'FAQs', workspace: 'Workspace' }
 /** Whether the desk is 2002's just now: the year is, and it is a desktop (a phone has no era). */
 export function useThen() {
   const year = useStore(era, (e) => e.is)
@@ -64,8 +66,8 @@ export function useThen() {
 /** What stands in an app's place in 2002, on the desk and in the Dock: the game where Photo Booth is (which
  * did not exist), and nothing where YouTube is (nor did it), nor where ModRetro and Wallpapers are (that
  * year's desk wears its own picture and no other: Dom, 30 Nov). Everything else is itself. */
-// (nor where Write, Hall of Fame and the Dashboard are: each is today's alone)
-export const appThen = (id: AppId, then: boolean): AppId | null => (!then ? id : id === 'photobooth' ? 'arcade' : id === 'youtube' || id === 'modretro' || id === 'wallpapers' || id === 'write' || id === 'halloffame' || id === 'dashboard' ? null : id)
+// (nor where Notepad, Hall of Fame and the Dashboard are: each is today's alone)
+export const appThen = (id: AppId, then: boolean): AppId | null => (!then ? id : id === 'photobooth' ? 'arcade' : id === 'youtube' || id === 'modretro' || id === 'wallpapers' || id === 'notepad' || id === 'halloffame' || id === 'dashboard' ? null : id)
 
 export const nameThen = (id: string, name: string, then: boolean) => (then ? (NAMES_2002[id] ?? name) : name)
 

@@ -2,7 +2,8 @@
 // Nov); Portfolio as a folder there as well as in the Dock; an icon let go of over the line of icons going into
 // the line; the way to ask about becoming an LP, in the locked folder; and a card that is not preceded by the
 // way to sign in. And what Dom's of 30 Nov put there: the Bench, a folder by itself in the desk's corner, with
-// what left the desk in it (QuickTime Player, Updates, Weather, Investor Portal); and Write, a notebook of pages.
+// what left the desk in it (QuickTime Player, Updates, Weather, Investor Portal); and Notepad, a notebook of pages
+// (it was called Write until 1 Dec).
 //   node desk-extras.cjs http://127.0.0.1:4273/
 const A = require('./lib.cjs')
 const BASE = process.argv[2] || A.BASE
@@ -223,7 +224,7 @@ const check = (name, ok, detail = '') => {
   check('nothing went wrong on the way (the Bench)', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
   await t.ctx.close()
 
-  // ---- Write (Dom, 30 Nov: "Make a blank app called Write (Notion logo)", and then "Add a Notion app with a simple
+  // ---- Notepad (it was called Write until Dom's of 1 Dec, "Change Notion app name (Write) to Notepad". Dom, 30 Nov: "Make a blank app called Write (Notion logo)", and then "Add a Notion app with a simple
   // list of pages on the left (I will link to these later, just do templates for now)"; and on 1 Dec: "Match the
   // design of Notion exactly to the real product, and add this page alongside the current template ones"): on the
   // desk and not in the Dock; a list of pages down the left, and the one that is open beside it, set out to
@@ -235,16 +236,16 @@ const check = (name, ok, detail = '') => {
   const marked = (pick) => FAQS.blocks.flatMap((block) => (block.kind === 'bullets' ? block.items : [block.text])).flatMap((words) => (typeof words === 'string' ? [] : words.filter(pick)))
   t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty' })
   p = t.page
-  await p.waitForSelector('[data-desk="write"]', { timeout: 20000 })
+  await p.waitForSelector('[data-desk="notepad"]', { timeout: 20000 })
   await p.waitForTimeout(1200)
-  const N = '.wf[data-app="write"]'
-  const mark = await p.evaluate(() => { const ids = [...document.querySelectorAll('.desk .desk__item')].map((i) => i.dataset.desk); const b = document.querySelector('[data-desk="write"]'); const paths = [...b.querySelectorAll('.desk__icon svg.app-icon path')]; return { before: ids[ids.indexOf('write') - 1], last: ids[ids.length - 1], says: b.getAttribute('aria-label'), name: b.querySelector('.desk__name').textContent, tile: paths[paths.length - 2]?.getAttribute('fill'), ink: paths[paths.length - 1]?.getAttribute('fill'), drawn: (paths[paths.length - 1]?.getAttribute('d') ?? '').slice(0, 22), dock: document.querySelectorAll('.dock [data-dock-app="write"]').length } })
+  const N = '.wf[data-app="notepad"]'
+  const mark = await p.evaluate(() => { const ids = [...document.querySelectorAll('.desk .desk__item')].map((i) => i.dataset.desk); const b = document.querySelector('[data-desk="notepad"]'); const paths = [...b.querySelectorAll('.desk__icon svg.app-icon path')]; return { before: ids[ids.indexOf('notepad') - 1], last: ids[ids.length - 1], says: b.getAttribute('aria-label'), name: b.querySelector('.desk__name').textContent, tile: paths[paths.length - 2]?.getAttribute('fill'), ink: paths[paths.length - 1]?.getAttribute('fill'), drawn: (paths[paths.length - 1]?.getAttribute('d') ?? '').slice(0, 22), dock: document.querySelectorAll('.dock [data-dock-app="notepad"]').length } })
   // (Notion's mark, as the Simple Icons set publishes its outline: black, on a white tile)
-  check('Write is on the desk, after Hall of Fame and the last of the line, under Notion’s mark: black on a white tile. It is not in the Dock', mark.before === 'halloffame' && mark.last === 'write' && mark.says === 'Write, desktop icon' && mark.name === 'Write' && mark.tile === '#fff' && mark.ink === '#111' && mark.drawn.startsWith('M4.459 4.208c.746.606') && mark.dock === 0, JSON.stringify(mark))
-  await p.locator('[data-desk="write"]').dblclick()
+  check('Notepad is on the desk, after Hall of Fame and the last of the line, under Notion’s mark: black on a white tile. It is not in the Dock', mark.before === 'halloffame' && mark.last === 'notepad' && mark.says === 'Notepad, desktop icon' && mark.name === 'Notepad' && mark.tile === '#fff' && mark.ink === '#111' && mark.drawn.startsWith('M4.459 4.208c.746.606') && mark.dock === 0, JSON.stringify(mark))
+  await p.locator('[data-desk="notepad"]').dblclick()
   await p.waitForSelector(`${N}[data-open] .pg-row`, { timeout: 15000 })
   await p.waitForTimeout(800)
-  /** The Write window: its list of pages (the open one starred), and the page beside it. */
+  /** The Notepad window: its list of pages (the open one starred), and the page beside it. */
   const pages = (p) => p.evaluate((N) => {
     const w = document.querySelector(N)
     const side = w.querySelector('nav.pg-side')
@@ -257,7 +258,7 @@ const check = (name, ok, detail = '') => {
     return { front: document.querySelector('.wf[data-active]')?.dataset.app, tab: document.title, menu: document.querySelector('.menubar__menu[data-strong] .menubar__title')?.textContent, win: !!w.querySelector('.pgwin'), side: side.getAttribute('aria-label'), left: side.getBoundingClientRect().right <= page.getBoundingClientRect().left + 1, space: `${side.querySelector('.pg-space__name')?.textContent}:${side.querySelectorAll('.pg-space :is(button, a, [tabindex], [role])').length}`, field: `${side.querySelector('.pg-search input')?.type}:${side.querySelector('.pg-search input')?.getAttribute('aria-label')}:${side.querySelector('.pg-search input')?.placeholder}`, heading: side.querySelector('.pg-label')?.textContent, rows: rows.map((r) => `${r.querySelector('.pg-row__name').textContent}${r.getAttribute('aria-current') === 'page' ? '*' : ''}`), pictures: rows.every((r) => r.querySelector('.pg-row__icon')?.textContent.trim().length > 0), none: side.querySelector('.pg-none')?.textContent.trim() ?? null, said: side.querySelector('.pg-none')?.getAttribute('role') ?? null, crumb: w.querySelector('.pg-crumb__name')?.textContent, crumbIcon: w.querySelector('.pg-crumb__icon')?.textContent, named: page.getAttribute('aria-label'), icon, title: page.querySelector('h1.pg-title')?.textContent, lines: [...page.querySelectorAll('.pg-h, .pg-p:not([data-empty]), .pg-quote, .pg-list li, .pg-todos li')].map((el) => says(el).trim()), blocks: [...page.querySelectorAll('.pg-blocks > *')].map((el) => (el.matches('.pg-list') ? [...el.querySelectorAll('li')].map(says) : el.matches('.pg-p') ? says(el) : `(a ${el.className})`)), bold: [...page.querySelectorAll('.pg-blocks strong')].map((el) => `${el.textContent}:${getComputedStyle(el).fontWeight}`), italic: [...page.querySelectorAll('.pg-blocks em')].map((el) => `${el.textContent}:${getComputedStyle(el).fontStyle}`), leads: [...page.querySelectorAll('.pg-blocks a')].map((a) => ({ t: says(a), to: a.getAttribute('href'), tab: a.target, rel: a.rel, aloud: a.querySelector('.sr-only')?.textContent ?? '' })), out: out ? { to: out.getAttribute('href'), tab: out.target, rel: out.rel, says: says(out), aloud: out.querySelector('.sr-only')?.textContent ?? '' } : null, rest: page.querySelector('.pg-page').innerText.replace(icon, '').replace(/\[[^\[\]]*\]/g, '').trim(), boxes: [...page.querySelectorAll('.pg-todos .pg-box')].map((b) => b.getAttribute('aria-label')).join(' | '), typed: w.querySelectorAll('input, textarea, select, [contenteditable]').length, links: w.querySelectorAll('a').length, go: [...w.querySelectorAll('a')].every((a) => /^https?:\/\/\S+$/.test(a.getAttribute('href') ?? '')) }
   }, N)
   let pg = await pages(p)
-  check('opened, it is a window in front, named Write in the menu bar and in the tab', pg.front === 'write' && pg.win && pg.menu === 'Write' && /^Write · /.test(pg.tab), JSON.stringify({ front: pg.front, menu: pg.menu, tab: pg.tab }))
+  check('opened, it is a window in front, named Notepad in the menu bar and in the tab', pg.front === 'notepad' && pg.win && pg.menu === 'Notepad' && /^Notepad · /.test(pg.tab), JSON.stringify({ front: pg.front, menu: pg.menu, tab: pg.tab }))
   check('down its left, under Shrug’s name (a name: there is nothing there to press) and a row to search from, is the list of pages: FAQs, which is Shrug’s own, and after it the templates Memo, List, Checklist, Notes and Letter, each with its small picture', pg.side === 'Pages' && pg.left && pg.space === 'Shrug:0' && pg.field === 'text:Search the pages:Search' && pg.heading === 'Pages' && pg.rows.map((r) => r.replace('*', '')).join(' | ') === 'FAQs | [Memo] | [List] | [Checklist] | [Notes] | [Letter]' && pg.pictures && pg.none === null, JSON.stringify({ side: pg.side, left: pg.left, space: pg.space, field: pg.field, heading: pg.heading, rows: pg.rows, pictures: pg.pictures, none: pg.none }))
   check('the first of them, Shrug’s own, is open beside the list: marked in it as the one that is open, named in the window’s bar beside its picture, and its picture and its title over what it says', pg.rows.join(' | ') === 'FAQs* | [Memo] | [List] | [Checklist] | [Notes] | [Letter]' && FAQS.title === 'FAQs' && pg.crumb === 'FAQs' && pg.crumbIcon === FAQS.icon && pg.named === 'FAQs' && pg.icon === FAQS.icon && pg.title === 'FAQs', JSON.stringify({ rows: pg.rows, crumb: pg.crumb, crumbIcon: pg.crumbIcon, icon: pg.icon, title: pg.title }))
   // what the page says: every block the tool saved, as it saved it
@@ -337,7 +338,7 @@ const check = (name, ok, detail = '') => {
   // are Notion's own, but for the two that are too pale to read on Notion's grounds (a section's label, and in
   // the light a to-do that is done): how well each reads is worked out here as axe works it out
   await p.evaluate(() => localStorage.setItem('shrug:appearance.v1', 'dark'))
-  await p.goto(`${BASE}?still&empty&open=write`, { waitUntil: 'load' })
+  await p.goto(`${BASE}?still&empty&open=notepad`, { waitUntil: 'load' })
   await p.waitForSelector(`${N}[data-open] .pg-row`, { timeout: 20000 })
   await p.waitForTimeout(800)
   const reads = (p) => p.evaluate((N) => {
@@ -355,7 +356,7 @@ const check = (name, ok, detail = '') => {
   await p.waitForTimeout(300)
   const darkDone = (await reads(p)).done
   check('with the desk dark it is Notion’s own dark: the page and the bar over it on #191919, the sidebar on #202020, the words Notion’s pale ink; and every grey in it reads at 4.5 to 1 and over on its ground (a section’s label, a row, the search’s own word, a link, a to-do that is done)', dark.theme === 'dark' && dark.page === 'rgb(25, 25, 25)' && dark.bar === 'rgb(25, 25, 25)' && dark.side === 'rgb(32, 32, 32)' && dark.ink === 'rgb(240, 239, 237)' && [dark.label, dark.row, dark.search, dark.words, dark.lead, darkDone].every((n) => n >= 4.5), JSON.stringify({ ...dark, done: darkDone }))
-  check('nothing went wrong on the way (Write)', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
+  check('nothing went wrong on the way (Notepad)', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
   await t.ctx.close()
 
   // ---- someone logged in opens their card for the first time: the card, with no way to sign in before it

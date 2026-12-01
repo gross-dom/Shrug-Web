@@ -43,8 +43,8 @@ export const PHONE: Record<PhoneApp, PhoneAppSpec> = {
   // A note is a white page; the lists of them are on the gray that inset lists sit on
   notes: { label: 'Notes', Root: NotesApp, first: (top) => ({ tone: top && /^[nu]:/.test(top) ? 'plain' : 'grouped' }) },
   terminal: { label: 'Case Studies', Root: TerminalApp, first: () => ({ tone: 'dark' }), eager: true },
-  // Workspace is the studio: paper, then whichever color is picked (apps/Workspace.tsx)
-  workspace: { label: 'Workspace', Root: WorkspaceApp, first: workspaceFirst },
+  // WS (it was called Workspace until 1 Dec) is the studio: paper, then whichever color is picked (apps/Workspace.tsx)
+  workspace: { label: 'WS', Root: WorkspaceApp, first: workspaceFirst },
   // The stores are set on the pale gray Apple's own store is (apps/Shop.tsx, Product.tsx, Books.tsx); My VIP
   // is the one dark screen, as their card is (apps/MyVip.tsx)
   store: { label: 'Own', Root: ArtStoreApp, first: () => ({ tone: 'grouped' }) },

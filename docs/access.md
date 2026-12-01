@@ -25,9 +25,9 @@ This table is read off the code (where each rule lives is at the foot), and `tes
 | **Investor Portal** (an empty folder for now) | Opens | Opens | Opens | Opens |
 | **Mail: 13 of the 20 exchanges** | Reads them | Reads them | Reads them | Reads them |
 | **Mail: the 7 about an investment** | Listed with a lock, nothing of what they say. Opened, asked to log in | Reads them | Reads them | Reads them |
-| **Workspace: the chair** | Shown | Shown | Shown | Shown |
-| **Workspace: a chair's price** | Its MSRP, on the chair's own page, which "Learn More" opens: $1,200 for Matte Leather and $1,300 for any other color in the demo. The page says that members pay less, with the way to log in for that price | The VIP price, on the chair's own page, under the MSRP struck through: $1,000 for Matte Leather and $1,100 for any other color in the demo | The same | The same |
-| **Workspace: buying a chair** | Pays its MSRP by card, and the payment makes their account. No points to use | Pays the VIP price by card, less any points they use. Points take no chair under its floor ($500 in the demo) | The same | The same. In the demo their 8,400 points take a chair down to its floor |
+| **WS (Workspace): the chair** | Shown | Shown | Shown | Shown |
+| **WS: a chair's price** | Its MSRP, on the chair's own page, which "Learn More" opens: $1,200 for Matte Leather and $1,300 for any other color in the demo. The page says that members pay less, with the way to log in for that price | The VIP price, on the chair's own page, under the MSRP struck through: $1,000 for Matte Leather and $1,100 for any other color in the demo | The same | The same |
+| **WS: buying a chair** | Pays its MSRP by card, and the payment makes their account. No points to use | Pays the VIP price by card, less any points they use. Points take no chair under its floor ($500 in the demo) | The same | The same. In the demo their 8,400 points take a chair down to its floor |
 | **Own (art) and Read (books): shelves and prices** | Shown | Shown | Shown | Shown |
 | **Buying art or a book** | Pays by card, and the payment makes their account. No points to use | Pays by card, less any points they use | The same | The same |
 | **A code or a referral email at checkout** ("Enter code or referral email") | Takes its share off what they pay: the MSRP of a chair, the price of anything else. The address they give for their receipt is refused as their own | Takes its share off their price, before points: the points it will take and what is left to pay are worked out against what is left. The address they are logged in with is refused as their own | The same | The same |
@@ -40,7 +40,7 @@ This table is read off the code (where each rule lives is at the foot), and `tes
 | **The game in 2002 (Change Era): its 300 points** | Plays. Asked to log in to collect | Collects, once | The same | The same |
 | **Something in the store that Shrug keeps to a group** (Products → Visible to) | Not shown | Not shown | Shown, if their Role's group is ticked | Shown, if LPs or their fund is ticked |
 
-Everything else is open to everyone: Portfolio, Group Chat, FAQs, Case Studies (its private ones are private to everyone alike), the one-pager, Wallpapers, Song, YouTube, ModRetro, Hall of Fame, Write, Weather, QuickTime Player.
+Everything else is open to everyone: Portfolio, Group Chat, Notes (the FAQs), Case Studies (its private ones are private to everyone alike), the one-pager, Wallpapers, Song, YouTube, ModRetro, Hall of Fame, Notepad, Weather, QuickTime Player.
 
 Notes on the table:
 

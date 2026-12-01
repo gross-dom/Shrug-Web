@@ -98,7 +98,7 @@ function Address({ shop, backend, onChange, style }: { shop: Shop; backend: Back
 const DOORS: { room: Room; name: string; says: string }[] = [
   { room: 'art', name: 'Own', says: 'Tech Culture art for your walls' },
   { room: 'books', name: 'Read', says: 'Beautifully designed reading material' },
-  { room: 'chairs', name: 'Workspace', says: 'Your new daily driver' },
+  { room: 'chairs', name: 'WS', says: 'Your new daily driver' },
 ]
 
 export function YoursView({ shop, phone, backend, onChange, onSignOut }: { shop: Shop; phone: boolean; backend: Backend; onChange: () => void; onSignOut: () => void }) {

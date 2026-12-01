@@ -2,7 +2,7 @@ import { useId, type ReactNode } from 'react'
 import { PDF, set } from '../data/lettering'
 import { MARK, MARK_TALL, MARK_WIDE, onGround, VIP_LETTERS } from '../data/logo'
 import type { AppId } from './apps'
-import { ArcadeIcon, DashboardIcon, HallIcon, InvestorsIcon, MailIcon, ModRetroIcon, PhotoBoothIcon, QuickTimeIcon, SpotifyIcon, WeatherIcon, WorkspaceIcon, WriteIcon, YouTubeIcon } from './icons-v1'
+import { ArcadeIcon, DashboardIcon, HallIcon, InvestorsIcon, MailIcon, ModRetroIcon, PhotoBoothIcon, QuickTimeIcon, SpotifyIcon, WeatherIcon, WorkspaceIcon, NotepadIcon, YouTubeIcon } from './icons-v1'
 import { useThen } from './era'
 import { FolderThen, ICONS_2002, Own, type FolderKind } from './icons-2002'
 
@@ -96,7 +96,7 @@ function ChatIcon() {
   )
 }
 
-/** FAQs: Notes. A white pad with its yellow binding, the perforation under it on a strip of cream, and two ruled lines that stop short of its edges. */
+/** Notes (the FAQs): a white pad with its yellow binding, the perforation under it on a strip of cream, and two ruled lines that stop short of its edges. */
 function NotesIcon() {
   const id = useId().replace(/:/g, '')
   return (
@@ -301,7 +301,7 @@ const ICONS: Record<AppId, () => ReactNode> = {
   portal: () => <FolderIcon />,
   modretro: ModRetroIcon,
   bench: () => <FolderIcon />,
-  write: WriteIcon,
+  notepad: NotepadIcon,
   halloffame: HallIcon,
   dashboard: DashboardIcon,
 }

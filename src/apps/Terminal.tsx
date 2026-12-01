@@ -133,7 +133,8 @@ const no = (question: string): Line[] => [out('ok. they’ll be here.'), { kind:
 
 /** The apps `open` knows, by the names a person would try. */
 const OPENS: Record<string, AppId> = { ...Object.fromEntries(APP_IDS.map((id) => [id, id])), ...ALIASES, about: 'about' }
-const OPEN_HINT = 'portfolio, faqs, vip, chat, about'
+// (FAQs is called Notes: Dom, 1 Dec. `open faqs` still opens it)
+const OPEN_HINT = 'portfolio, notes, vip, chat, about'
 
 /** A case study that is public, if that is what was named (`alt`, `lula/README`). */
 const publicNamed = (arg: string) => PUBLIC_CASE_STUDIES.find((study) => arg.replace(/^\.?\//, '').split('/')[0] === study.dir.slice(0, -1))
@@ -241,7 +242,7 @@ const counts = (): Line[] => [
 /** The words a line can begin with, as Tab finishes them: the ones help lists, and the few it leaves to be found. */
 const COMMANDS = ['cat', 'cd', 'clear', 'date', 'echo', 'exit', 'fortune', 'help', 'ls', 'neofetch', 'open', 'please', 'pwd', 'whoami', 'whois']
 const READS = ['cat', 'less', 'more', 'head', 'tail', 'vi', 'vim', 'nano']
-const OPEN_NAMES = ['portfolio', 'faqs', 'vip', 'chat', 'about', 'wallpapers', 'one-pager']
+const OPEN_NAMES = ['portfolio', 'notes', 'vip', 'chat', 'about', 'wallpapers', 'one-pager']
 const WHO = [...PEOPLE.map((person) => folded(person.name)), ...COMPANIES.map((company) => folded(company.name))]
 
 /** What the word being typed could be finished as: `head` is everything typed before it. */

@@ -246,7 +246,7 @@ const touchOf = (t) => ({
     const p = t.page
     await A.unlock(p); await p.waitForTimeout(700)
     const dock = await p.evaluate(() => [...document.querySelectorAll('.sb-dock .sb-icon')].map((el) => `${el.tagName === 'A' ? 'link' : 'app'} ${el.getAttribute('aria-label').replace(/,.*/, '')}`))
-    say(JSON.stringify(dock) === '["app Messages","app Contacts","app Notes","app Workspace"]', 'the Dock holds Messages, Contacts and Notes, and Workspace, each an app of the phone’s (Workspace was a link to its store until 27 Nov)', JSON.stringify(dock))
+    say(JSON.stringify(dock) === '["app Messages","app Contacts","app Notes","app WS"]', 'the Dock holds Messages, Contacts and Notes, and WS (Workspace, until 1 Dec), each an app of the phone’s (it was a link to its store until 27 Nov)', JSON.stringify(dock))
     const TOP = '.sb-slot[data-front] .ios-page[data-pos="top"]'
     await A.at(p, 'messages', [], null, 900)
     // (27 Nov: every app's first screen has the way back to the Home Screen in its bar's first corner, the

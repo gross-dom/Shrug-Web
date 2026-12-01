@@ -37,8 +37,9 @@ const titles = (r) => r.groups.flatMap((g) => g.rows.map((x) => x.title))
   // ---- UX-13: what comes first ----
   const firsts = [
     ['portfolio', 'Contacts'], ['Portfolio', 'Contacts'], ['companies', 'Contacts'], ['contacts', 'Contacts'], ['faqs', 'Notes'], ['faq', 'Notes'], ['questions', 'Notes'],
-    ['chat', 'Messages'], ['group chat', 'Messages'], ['testimonials', 'Testimonials'], ['drops', 'Own'], ['merch', 'Own'], ['vip', 'My VIP'], ['VIP', 'My VIP'], ['my vip', 'My VIP'], ['points', 'My VIP'], ['updates', 'Updates'], ['workspace', 'Workspace'], ['chair', 'Workspace'], ['terminal', 'Case Studies'],
-    // ArtStore is Own and Books is Read (Dom, 30 Nov): each is found by its new name, and still by the one it had
+    ['chat', 'Messages'], ['group chat', 'Messages'], ['testimonials', 'Testimonials'], ['drops', 'Own'], ['merch', 'Own'], ['vip', 'My VIP'], ['VIP', 'My VIP'], ['my vip', 'My VIP'], ['points', 'My VIP'], ['updates', 'Updates'], ['ws', 'WS'], ['WS', 'WS'], ['workspace', 'WS'], ['Workspace', 'WS'], ['chair', 'WS'], ['terminal', 'Case Studies'],
+    // ArtStore is Own and Books is Read (Dom, 30 Nov), and Workspace is WS (1 Dec): each is found by its new name, and
+    // still by the one it had; Notes, which the desk called FAQs until then, is still found by that too
     ['own', 'Own'], ['Own', 'Own'], ['artstore', 'Own'], ['ArtStore', 'Own'], ['art store', 'Own'], ['read', 'Read'], ['Read', 'Read'], ['books', 'Read'], ['Books', 'Read'], ['book', 'Read'], ['library', 'Read'],
     ['one-pager', 'One-pager'], ['one pager', 'One-pager'], ['onepager', 'One-pager'], ['deck', 'One-pager'],
     ['contact', 'Get in Touch'], ['email', 'Get in Touch'], ['reach', 'Get in Touch'], ['pitch', 'Get in Touch'], ['apply', 'Get in Touch'], ['intro', 'Get in Touch'],
@@ -124,7 +125,7 @@ const titles = (r) => r.groups.flatMap((g) => g.rows.map((x) => x.title))
     await type(t, q)
     r = await read(t.page)
     // (the stores by the names they have now, Own and Read, and by the ones they had)
-    check(`"${q}": neither VIP nor a store is found by what VIP's app held`, !['VIP', 'Own', 'Read', 'ArtStore', 'Books', 'Workspace'].includes(r.top?.title) && !titles(r).some((title) => ['VIP', 'Own', 'Read', 'ArtStore', 'Books', 'Workspace'].includes(title)), `${r.top?.title ?? 'no top'} · ${titles(r).join('/').slice(0, 80)}`)
+    check(`"${q}": neither VIP nor a store is found by what VIP's app held`, !['VIP', 'Own', 'Read', 'ArtStore', 'Books', 'Workspace', 'WS'].includes(r.top?.title) && !titles(r).some((title) => ['VIP', 'Own', 'Read', 'ArtStore', 'Books', 'Workspace', 'WS'].includes(title)), `${r.top?.title ?? 'no top'} · ${titles(r).join('/').slice(0, 80)}`)
   }
   await type(t, 'appl')
   r = await read(t.page)

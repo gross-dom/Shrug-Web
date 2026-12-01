@@ -369,7 +369,7 @@ const check = (name, ok, detail = '') => {
   const mark = await p.evaluate((W) => ({ mark: document.querySelector(`${W} .storebar__name`).textContent.trim(), left: Math.round(document.querySelector(`${W} .storebar__name`).getBoundingClientRect().left - document.querySelector(W).getBoundingClientRect().left), wallet: document.querySelectorAll(`${W} .storebar__wallet`).length }), WIN('myvip'))
   check('its name, My VIP, is at the window’s top left, set as Own sets its own, with no balance beside it (the card has it); the page has no section on how points work (what they are is said under the pointer, on Balance); the card says TOTAL POINTS; and Log Out is not in it', mark.mark === 'My VIP' && mark.left < 140 && mark.wallet === 0 && !/How points work|More details soon/.test(home) && !/Spend/.test(home) && /TOTAL POINTS/i.test(vip.total) && vip.out === 0, JSON.stringify({ mark, vip: { out: vip.out, total: vip.total.slice(0, 120) }, how: home.slice(home.indexOf('How points work'), home.indexOf('How points work') + 110) }))
   // (by the names the stores go by now: Dom, 30 Nov)
-  check('three doors along its head lead into the stores', doors === 'Own | Read | Workspace', doors)
+  check('three doors along its head lead into the stores, each under its app’s name', doors === 'Own | Read | WS', doors)
   check('My VIP is not wider than its window', at.wide <= 0, JSON.stringify(at))
 
   // ---- the door to Read: four books, and the address is not asked for again

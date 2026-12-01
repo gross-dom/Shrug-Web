@@ -83,7 +83,7 @@ exports.vipChecks = async ({ A, browser, BASE, check, shot, arrived }) => {
   await p.locator('[data-menu="go"] [data-menu-item]', { hasText: 'My VIP' }).click()
   await p.waitForTimeout(1500)
   const mine = await p.evaluate(() => ({ front: document.querySelector('.wf[data-active]')?.dataset.app ?? null, doors: document.querySelectorAll('.wf[data-app="myvip"] .myvip__door').length, read: [...document.querySelectorAll('.wf[data-app="myvip"] .myvip__door b')].map((b) => b.textContent.replace(/\s+/g, ' ').trim()).join(' | ') }))
-  check('desktop: the Go menu’s My VIP opens its window, with the doors to the stores, which read Own, Read and Workspace', mine.front === 'myvip' && mine.doors === 3 && mine.read === 'Own | Read | Workspace', JSON.stringify(mine))
+  check('desktop: the Go menu’s My VIP opens its window, with the doors to the stores, which read Own, Read and WS', mine.front === 'myvip' && mine.doors === 3 && mine.read === 'Own | Read | WS', JSON.stringify(mine))
   await p.locator('.wf[data-app="myvip"] .wf__light[data-kind="close"]').click(); await p.waitForTimeout(500)
 
   // A desk kept by the site as it was long ago, with a window it no longer has (a tab left open over a change,
@@ -243,7 +243,7 @@ exports.vipChecks = async ({ A, browser, BASE, check, shot, arrived }) => {
   await A.at(p, null, [])
   const dock = await p.evaluate(() => { const items = [...document.querySelectorAll('.sb-dock > .sb-icon')]; const tile = (el) => { const r = el.querySelector('.sb-icon__tile').getBoundingClientRect(); return { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) } }; return { names: items.map((el) => `${el.tagName === 'A' ? 'link' : 'app'} ${el.getAttribute('aria-label').replace(/, \d+ unread$/, '')}`), tiles: items.map(tile), full: document.querySelector('.sb-dock').hasAttribute('data-full'), named: getComputedStyle(items.at(-1).querySelector('.sb-icon__name')).display } })
   const gaps = dock.tiles.slice(1).map((tile, i) => tile.x - dock.tiles[i].x)
-  check('phone: the Dock is Messages, Contacts and Notes, then Workspace, each an app (VIP’s link is gone from it)', dock.names.join(' | ') === 'app Messages | app Contacts | app Notes | app Workspace', dock.names.join(' | '))
+  check('phone: the Dock is Messages, Contacts and Notes, then WS, each an app (VIP’s link is gone from it)', dock.names.join(' | ') === 'app Messages | app Contacts | app Notes | app WS', dock.names.join(' | '))
   check('phone: its tile is the size of theirs, on their line and as far from the last of them as they are from each other, the four from end to end of the Dock', dock.full && dock.tiles.every((tile) => tile.w === dock.tiles[0].w && tile.h === dock.tiles[0].h && tile.y === dock.tiles[0].y) && Math.max(...gaps) - Math.min(...gaps) <= 1 && dock.named === 'none', JSON.stringify(dock.tiles))
   await shot(p, 'vip-phone-home')
   check('phone: no errors', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))

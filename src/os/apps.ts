@@ -32,7 +32,7 @@ export type AppId =
   | 'trash'
   | 'modretro'
   | 'bench'
-  | 'write'
+  | 'notepad'
   | 'halloffame'
   | 'dashboard'
 
@@ -107,9 +107,10 @@ export const APPS: Record<AppId, AppSpec> = {
     lightsY: 26,
     dock: 1,
   },
+  // (it was FAQs: Dom, 1 Dec, "Change FAQs to Notes". What is in it is unchanged: the questions and their answers)
   notes: {
     id: 'notes',
-    name: 'FAQs',
+    name: 'Notes',
     blurb: 'Questions about Shrug',
     size: fit({ w: 0.54, h: 0.66 }, { w: 700, h: 460 }, { w: 900, h: 620 }),
     min: { w: 400, h: 320 },
@@ -187,9 +188,11 @@ export const APPS: Record<AppId, AppSpec> = {
   // Workspace: the studio (design/v1-workspace). A color picker for the chair with one button: eight slabs,
   // and then the whole window in the color picked, with the chair on a turntable (src/apps/Workspace.tsx).
   // In the Dock between Mail and VIP Store
+  // (the app is called WS: Dom, 1 Dec, "Workspace app is called WS". The chair is still Workspace's, and the
+  // FAQ's own words for it are Dom's)
   workspace: {
     id: 'workspace',
-    name: 'Workspace',
+    name: 'WS',
     blurb: 'The chair, in every color',
     size: fit({ w: 0.77, h: 0.95 }, { w: 900, h: 620 }, { w: 1100, h: 720 }),
     min: { w: 900, h: 620 },
@@ -392,12 +395,13 @@ export const APPS: Record<AppId, AppSpec> = {
     lightsY: 26,
     dock: null,
   },
-  // Write (Dom, 30 Nov): pages, set out as Notion sets them out, a list of them down the left and the one that is
-  // open beside it (src/apps/Pages.tsx). On the desk, under Notion's own mark; today's alone. (Its lights are
-  // level with the middle of Notion's bar, which is 44 tall: Dom, 1 Dec, "Match the design of Notion exactly")
-  write: {
-    id: 'write',
-    name: 'Write',
+  // Notepad (Dom, 30 Nov; it was called Write until 1 Dec: "Change Notion app name (Write) to Notepad"): pages,
+  // set out as Notion sets them out, a list of them down the left and the one that is open beside it
+  // (src/apps/Notepad.tsx). On the desk, under Notion's own mark; today's alone. (Its lights are level with the
+  // middle of Notion's bar, which is 44 tall: Dom, 1 Dec, "Match the design of Notion exactly")
+  notepad: {
+    id: 'notepad',
+    name: 'Notepad',
     blurb: 'Pages',
     size: fit({ w: 0.76, h: 0.92 }, { w: 780, h: 520 }, { w: 1120, h: 760 }),
     min: { w: 560, h: 420 },
@@ -455,7 +459,7 @@ export const APP_IDS = Object.keys(APPS) as AppId[]
 export const DOCK_APPS = APP_IDS.filter((id) => APPS[id].dock !== null).sort((a, b) => APPS[a].dock! - APPS[b].dock!)
 
 /** The windows that are the desktop's alone, with nothing of theirs on a phone: an address that names one names nothing there. */
-export const DESK_ONLY: AppId[] = ['mail', 'quicktime', 'photobooth', 'spotify', 'youtube', 'weather', 'investors', 'portal', 'arcade', 'trash', 'modretro', 'bench', 'write', 'halloffame', 'dashboard']
+export const DESK_ONLY: AppId[] = ['mail', 'quicktime', 'photobooth', 'spotify', 'youtube', 'weather', 'investors', 'portal', 'arcade', 'trash', 'modretro', 'bench', 'notepad', 'halloffame', 'dashboard']
 
 /** The apps that are in the Dock only while they have something open, after its rule. */
 export const GUEST_APPS = APP_IDS.filter((id) => APPS[id].guest !== undefined).sort((a, b) => APPS[a].guest! - APPS[b].guest!)
@@ -505,8 +509,10 @@ export const ALIASES: Record<string, AppId> = {
   hall: 'halloffame',
   twitter: 'halloffame',
   x: 'halloffame',
-  notion: 'write',
-  pages: 'write',
+  notion: 'notepad',
+  pages: 'notepad',
+  // (WS is what Workspace is called: by its letters too)
+  ws: 'workspace',
   // (the apps' newer names: Own was ArtStore, Read was Books, Song was Spotify)
   own: 'store',
   read: 'books',

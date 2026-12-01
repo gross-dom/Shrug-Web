@@ -21,7 +21,7 @@ export const SITE = {
    * window (`app`), and nothing here is followed any more: a link that carries one of these addresses opens
    * the app instead (src/apps/chat-ui.tsx). */
   stores: [
-    { app: 'workspace', name: 'Workspace', href: `${HERE}/vip/store/?k=chairs` },
+    { app: 'workspace', name: 'WS', href: `${HERE}/vip/store/?k=chairs` },
     { app: 'store', name: 'Own', href: `${HERE}/vip/store/?k=art` },
     { app: 'books', name: 'Read', href: `${HERE}/vip/store/?k=books` },
   ] as const,

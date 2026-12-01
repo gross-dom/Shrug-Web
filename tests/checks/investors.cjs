@@ -275,7 +275,7 @@ const check = (name, ok, detail = '') => {
   await p.waitForSelector(`${W}[data-open] .fl-slab`, { timeout: 20000 })
   await p.waitForTimeout(800)
   const pills = await p.evaluate((W) => [...document.querySelectorAll(`${W} .wxbar .pill`)].map((b) => b.textContent.trim()).join(' | '), W)
-  check('Workspace’s bar has Catalog before BTS and Notable Owners', pills === 'Catalog | BTS | Notable Owners', pills)
+  check('WS’s bar has Catalog before BTS and Notable Owners', pills === 'Catalog | BTS | Notable Owners', pills)
   await p.locator(`${W} .wxbar .pill`, { hasText: 'Catalog' }).click()
   await p.waitForSelector(`${W} .cat-grid img`, { timeout: 10000 })
   await p.waitForFunction((W) => [...document.querySelectorAll(`${W} .cat-grid img`)].slice(0, 8).every((i) => i.complete && i.naturalWidth > 0), W, { timeout: 15000 }).catch(() => {})
@@ -303,7 +303,7 @@ const check = (name, ok, detail = '') => {
   await p.waitForTimeout(1800)
   const piece = await p.evaluate(() => document.querySelector('.wf[data-app="store"] iframe').contentDocument.querySelector('.ui-col')?.innerText ?? '')
   check('a piece opened says its price, on its own page', /\$\d/.test(piece), piece.replace(/\s+/g, ' ').slice(0, 120))
-  check('nothing went wrong on the way (Workspace and Own)', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
+  check('nothing went wrong on the way (WS and Own)', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
   await t.ctx.close()
 
   await browser.close()

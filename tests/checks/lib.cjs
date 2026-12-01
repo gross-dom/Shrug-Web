@@ -62,10 +62,11 @@ exports.launch = () => chromium.launch()
 exports.DOCK = [
   ['finder', 'Portfolio', 'Every company, by vertical'],
   ['messages', 'Group Chat', 'What people say'],
-  ['notes', 'FAQs', 'Questions about Shrug'],
+  // (FAQs is Notes and Workspace is WS on today's desk and phone: Dom, 1 Dec. 2002 keeps their old names)
+  ['notes', 'Notes', 'Questions about Shrug'],
   ['terminal', 'Case Studies', 'Private. Ask nicely.'],
   ['mail', 'Mail', 'Twenty exchanges that led to something'],
-  ['workspace', 'Workspace', 'The chair, in every color'],
+  ['workspace', 'WS', 'The chair, in every color'],
   // (ArtStore and Books are Own and Read on today's desk and phone: Dom, 30 Nov. 2002 keeps their old names)
   ['store', 'Own', 'Art for your walls'],
   ['books', 'Read', 'Books from Shrug'],
@@ -86,10 +87,10 @@ exports.DESK = [
   ['spotify', 'Song, desktop icon'],
   ['youtube', 'YouTube, desktop icon'],
   // (ModRetro: a shelf of what ModRetro makes. What people have said on X about it and the rest of the
-  // portfolio is Hall of Fame; Write is a notebook of pages. Dom, 30 Nov)
+  // portfolio is Hall of Fame; Notepad, which was called Write until 1 Dec, is a notebook of pages. Dom, 30 Nov)
   ['modretro', 'ModRetro, desktop icon'],
   ['halloffame', 'Hall of Fame, desktop icon'],
-  ['write', 'Write, desktop icon'],
+  ['notepad', 'Notepad, desktop icon'],
 ]
 /** The folder in the desk's bottom right corner, by itself and out of the line (Dom, 30 Nov), and the four that
  * are in it and not out on the desk: each opens from its row in the folder's window. */

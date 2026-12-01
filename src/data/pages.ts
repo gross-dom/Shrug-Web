@@ -1,6 +1,6 @@
 import saved from './write-pages.json'
 
-// Write (src/apps/Pages.tsx): pages, set out as Notion sets them out.
+// Notepad (src/apps/Notepad.tsx; it was called Write until 1 Dec): pages, set out as Notion sets them out.
 //
 // The first of them are Shrug's own (Dom, 1 Dec: "add this page alongside the current template ones"): pages
 // Shrug keeps in Notion and has published, as a list of links (tools/write-pages.txt) that

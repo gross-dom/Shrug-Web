@@ -51,7 +51,7 @@ const WORDS: Record<string, string> = { Founder: 'Founder', LP: 'Limited partner
 const DOORS = [
   { app: 'store', name: 'Own', says: 'Tech Culture art for your walls' },
   { app: 'books', name: 'Read', says: 'Beautifully designed reading material' },
-  { app: 'workspace', name: 'Workspace', says: 'Your new daily driver' },
+  { app: 'workspace', name: 'WS', says: 'Your new daily driver' },
 ] as const
 
 const Pts = ({ n, sign = '' }: { n: number; sign?: string }) => (
