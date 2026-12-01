@@ -1,6 +1,8 @@
 import { awardFor, countOf, discounted, dueCents, forVisitor, manyOf, mayHave, numberOf, onFile, promoLine, promoOf, PUBLIC, refusalOf, STARTING_POINTS, takesPromo, times, updateOf, VISITOR, wayOf, type Member, type Order, type OrderStatus, type Promo, type Product, type Update } from '../shared/rules'
 import { ART_LINES, ART_SIZE } from '../shared/art'
+import { BOOK_LINES } from '../shared/books'
 import { COLOR_LINES, MORE_COLORS } from '../shared/colors'
+import { LOVED_LINES } from '../shared/loved'
 import { SAMPLE_CODES, samplePdf } from '../shared/sample'
 import { save, type Asked, type Backend, type Failed, type Placed, type Who } from './backend'
 
@@ -49,34 +51,39 @@ const LINE = 'A one-line write-up goes here.'
 const chair = (id: string, color: string, dollars: number, msrp: number, more: Partial<Product> = {}) =>
   item(id, `Workspace, ${color}`, { kind: 'Chair', points: dollars * 10, msrp, floor: 500, postage: 70, needsAddress: true, description: COLOR_LINES[id.replace(/^chair-/, '')] ?? '', ...more })
 /** A book: posted for $5. */
-const book = (id: string, name: string, dollars: number, more: Partial<Product> = {}) => item(id, name, { kind: 'Book', points: dollars * 10, postage: 5, needsAddress: true, description: LINE, ...more })
+// (its line is Shrug's own, where it has written one: shared/books.ts, Dom, 1 Dec)
+const book = (id: string, name: string, dollars: number, more: Partial<Product> = {}) => item(id, name, { kind: 'Book', points: dollars * 10, postage: 5, needsAddress: true, description: BOOK_LINES[name.toLowerCase()] ?? LINE, ...more })
 // Books that are not Shrug's (Dom, 1 Dec: "we want to link out to Amazon links for a handful of the books that
 // we've shot that we love… We should prioritise ours at the top, but also share theirs"). Each is a book on
 // the shelf after Shrug's own, with who it is by and where it is bought, and no price here: its page has
 // "Purchase on Amazon" where a book of Shrug's has its button. The thirteen are the ones Shrug photographed
 // (their names are read from the covers in Dom's folder of 1 Dec; a picture is named for its book in
-// src/pictures.ts). Until Shrug gives each its own page on Amazon, the way to it is a search of Amazon's books
-// for its title and who it is by, which is honest about where it leads and is one line to replace.
-const amazon = (title: string, by: string) => `https://www.amazon.com/s?k=${encodeURIComponent(`${title} ${by}`)}&i=stripbooks`
-const loved = (id: string, name: string, by: string): Product => item(`loved-${id}`, name, { kind: 'Book', by, link: amazon(name, by) })
+// src/pictures.ts). The way to each is its own page on Amazon, by the number Amazon gives the book
+// (amazon.com/dp/…: read off each book's page on 1 Dec, the page its line in shared/loved.ts is from). A book
+// with no number yet has a search of Amazon's books for its title and who it is by in its place, which is
+// honest about where it leads.
+const amazon = (title: string, by: string, dp?: string) => (dp ? `https://www.amazon.com/dp/${dp}` : `https://www.amazon.com/s?k=${encodeURIComponent(`${title} ${by}`)}&i=stripbooks`)
+// (what its page says of it under who it is by is its line in shared/loved.ts: Dom, 1 Dec, "use the short
+// description of the book found on Amazon". One with no line there has none)
+const loved = (id: string, name: string, by: string, dp?: string): Product => item(`loved-${id}`, name, { kind: 'Book', by, link: amazon(name, by, dp), description: LOVED_LINES[id] ?? '' })
 const LOVED: Product[] = [
-  loved('zero-to-one', 'Zero to One', 'Peter Thiel with Blake Masters'),
-  loved('the-almanack-of-naval-ravikant', 'The Almanack of Naval Ravikant', 'Eric Jorgenson'),
-  loved('the-anthology-of-balaji', 'The Anthology of Balaji', 'Eric Jorgenson'),
-  loved('read-write-own', 'Read Write Own', 'Chris Dixon'),
-  loved('the-messy-middle', 'The Messy Middle', 'Scott Belsky'),
-  loved('secrets-of-sand-hill-road', 'Secrets of Sand Hill Road', 'Scott Kupor'),
-  loved('measure-what-matters', 'Measure What Matters', 'John Doerr'),
-  loved('the-beginning-of-infinity', 'The Beginning of Infinity', 'David Deutsch'),
-  loved('the-everything-store', 'The Everything Store', 'Brad Stone'),
-  loved('who-is-michael-ovitz', 'Who Is Michael Ovitz?', 'Michael Ovitz'),
-  loved('runnin-down-a-dream', 'Runnin’ Down a Dream', 'Bill Gurley'),
-  loved('life-at-the-speed-of-play', 'Life at the Speed of Play', 'Mark Pincus'),
-  loved('incorruptible', 'Incorruptible', 'Eric Ries'),
+  loved('zero-to-one', 'Zero to One', 'Peter Thiel with Blake Masters', '0804139296'),
+  loved('the-almanack-of-naval-ravikant', 'The Almanack of Naval Ravikant', 'Eric Jorgenson', '1544514212'),
+  loved('the-anthology-of-balaji', 'The Anthology of Balaji', 'Eric Jorgenson', '1544542917'),
+  loved('read-write-own', 'Read Write Own', 'Chris Dixon', '0593731387'),
+  loved('the-messy-middle', 'The Messy Middle', 'Scott Belsky', '0735218072'),
+  loved('secrets-of-sand-hill-road', 'Secrets of Sand Hill Road', 'Scott Kupor', '059308358X'),
+  loved('measure-what-matters', 'Measure What Matters', 'John Doerr', '0525536221'),
+  loved('the-beginning-of-infinity', 'The Beginning of Infinity', 'David Deutsch', '0143121359'),
+  loved('the-everything-store', 'The Everything Store', 'Brad Stone', '0316219266'),
+  loved('who-is-michael-ovitz', 'Who Is Michael Ovitz?', 'Michael Ovitz', '1591845548'),
+  loved('runnin-down-a-dream', 'Runnin’ Down a Dream', 'Bill Gurley', '0593799666'),
+  loved('life-at-the-speed-of-play', 'Life at the Speed of Play', 'Mark Pincus', '0063352575'),
+  loved('incorruptible', 'Incorruptible', 'Eric Ries', 'B0FWZZBPZB'),
 ]
 
-/** The pieces, by the names Shrug gives them (Dom, 26 Nov). The sixth is on its way: it has its number until it has a name. */
-const PIECES = ['America Must Win', 'Becoming Steve Jobs', 'Outatime', 'Return of the Jedi', 'Tesla Flying']
+/** The pieces, by the names Shrug gives them (Dom, 26 Nov; the sixth, 1 Dec: "Call it An Extraordinary Life"). One with no name here would go by its number. */
+const PIECES = ['America Must Win', 'Becoming Steve Jobs', 'Outatime', 'Return of the Jedi', 'Tesla Flying', 'An Extraordinary Life']
 /** One of the six art pieces, the two ways it is sold, each a product (Dom, 30 Nov): on acrylic, $150, and
  * framed, $220. Neither is numbered or counted down ("Remove 50 of 50 left from ArtStore completely"), and
  * nothing is charged to send one ("Remove shipping from Art pieces"): it is still posted, so an address is
@@ -88,7 +95,7 @@ const art = (n: number): Product[] => {
   return [one(`art-${n}`, 'Acrylic', 150), one(`art-${n}-framed`, 'Framed Wood', 220)]
 }
 
-/** Everything that is sold, as Shrug has it: five books (Books), six art pieces, each two ways (ArtStore), and the chair in
+/** Everything that is sold, as Shrug has it: four books (Books), six art pieces, each two ways (ArtStore), and the chair in
  * each color (Workspace). The photographs are found by name (pictures.ts). The books' prices here are
  * samples: Shrug's own are in Airtable. */
 const SHELVES: Product[] = [
@@ -96,7 +103,7 @@ const SHELVES: Product[] = [
   // (the two pre-orders are sent in two to three weeks, Dom's word of 26 Nov: neither has a day named, as
   // none has in Shrug's catalogue yet. Where one is, Products → Ships on, the day is what is said)
   book('build-the-future', 'Build the Future', 45, { status: 'Pre-order' }),
-  book('what-is-shrug', 'What is Shrug?', 25),
+  // (What is Shrug? was the third of them until Dom took it out of the Book Store on 1 Dec)
   book('in-plain-sight', 'In Plain Sight', 55, { status: 'Pre-order' }),
   book('catalog', 'WS Catalog', 100),
   // (after Shrug's own: the books it likes, which are bought on Amazon)

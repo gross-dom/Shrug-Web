@@ -46,6 +46,10 @@ There are three kinds of person, and one set of rules (`shared/rules.ts`) answer
   have given one ("Your name here" until then). It comes out of the pack as a metal card does. The card page
   (`standardCard`) and My VIP (`.mc.m-standard`) draw it; `stockOf` in `shared/rules.ts` says which card a
   tier is. The placeholder itself ("you're not on the list. yet.") is no longer anybody's.
+- **What a card is called.** At its top right, and beside "Card" in My VIP, the standard card says **VIP**,
+  and a metal one its metal and VIP: **SILVER VIP**, **GOLD VIP**, **BLACK VIP** (Dom, 1 Dec; `stockName` in
+  `shared/rules.ts`, and `cardSays` on the card's own page, which stands alone). Only what is read changed:
+  the tier in Airtable is still `Standard`, `Gold`, `Black` or nothing, and `stockOf` is as it was.
 
 ## Signing in
 
@@ -125,14 +129,53 @@ So nobody is told they have too few points: they pay the difference. All of this
 which both the server and the pages go by.
 
 Whatever is bought goes through the same checkout. The button on a product says what it will come to
-("Claim for 400 points", "Claim for 8,400 points + $680", "Buy for $285") and opens checkout: what it is,
-the sums, and the ways to finish. With something to pay those are Apple Pay and the card; with nothing to
-pay there is one, **Confirm order**.
+("Claim for 400 points", "Claim for 8,400 points + $680", "Buy for $285") and opens checkout. It is set
+out simply (Dom, 1 Dec: "this can be simplified on the final purchase screen"), the same for a piece, a
+book and a chair, from its head down:
 
-**The address comes last, and only where it is needed.** Apple Pay brings an address with it, so it asks
-for nothing. A card and points alone do not: once "Pay with card" or "Confirm order" is pressed, and only
-if there is no address on file, the page asks where to send it, and then takes the card or places the
-order. With an address on file it is shown at checkout, with the way to change it, and nothing is asked.
+- a visitor's name and their email, side by side (a member is asked neither);
+- one card with the points being used, theirs to ease off with the slider, and **one line for the sum**:
+  "Total using 200 points" and what is paid ("Total", with no points put towards it). Quietly under it is
+  what that sum is made of, since shipping is charged: the price (a member's is "VIP price"; the MSRP,
+  struck through, is on the thing's own page and is not said again), what a code took off it, and the
+  shipping. A thing that costs nothing to send has no shipping said, and one whose sum is its price has no
+  line under it at all;
+- "Enter code or referral email", a field with **Apply** beside it;
+- **the quick way to pay first**: Apple Pay (Google Pay or Link where a device has those), which brings
+  its own address and asks for nothing; then a line, "or pay by card"; and only then where it goes and
+  the card, with a button that says what will be paid. With nothing left to pay there is no Apple Pay and
+  no line: where it goes, and **Confirm order**.
+
+The buttons that pay are small ones, 40 tall in 14px type, in one family with the button that leads to
+checkout ("Own today", "Buy"); 40 is the least Stripe's own Apple Pay button can be. In the window the
+desk gives a store, a member with an address on file has the whole of checkout in sight, and a visitor
+sees down to Apple Pay and into the fields under it (`tests/checks/workspace.cjs` holds both).
+
+**Where it goes.** With an address on file it is said in a line under "or pay by card", with **Change**
+beside it, and nothing is asked. With none, or once Change is pressed, there is **a field for each part of
+it** (Dom, 1 Dec: to improve delivery accuracy; it was one box): full name, street address, apartment or
+suite (optional), city, state, ZIP code and country (`src/address.tsx`). Each field tells the browser
+which part of a shipping address it is (`autocomplete="shipping address-line1"` and so on), so that an
+address the browser has saved fills them all at once, and the ZIP code asks for a keypad of digits. Change
+reads the address on file back into the fields; Cancel puts them away. What is certain is checked, and
+said beside "Ship to" where nothing moves when it is said: whoever it is for, a street and a city are
+wanted of every address; an American one needs a state that is a state and a ZIP code of five digits or
+nine. An address in another country is asked for nothing more than those first three, and has its country
+as its last line. **What is kept and sent is what it always was**: a few lines of text (`Members → Ship
+to`, and `shipTo` to `api/order`, `api/pay` and `api/address`); `shared/address.ts` writes the parts out
+as those lines ("Riley Chen / 1 Example St / San Francisco, CA 94110") and reads an address on file back
+into its parts. Nothing looks an address up from its postcode: that wants a service of somebody else's and
+a key to it (Stripe's own Address Element, Google Places, Loqate, Smarty). One would hand what it finds to
+`AddressFields`' `onChange`, whole, as a browser's saved address is filled in.
+
+The country can be any: the box that was there took an address anywhere, and Apple Pay gives one
+anywhere, so nothing is posted to more places or fewer than before. If Shrug sends only to some, the list
+to cut down is `CODES` in `shared/address.ts`, and Stripe's Apple Pay button should be told the same
+(`allowedShippingCountries` in `src/Pay.tsx`).
+
+The phone's tray (`src/phone/apps/Buying.tsx`, in the desktop's folder) and the order form of 2002
+(`src/apps/EraOrder.tsx`) keep their own layouts and their one box for an address: they use the same
+payment (`src/Pay.tsx`) a step at a time, as it was.
 
 The **Use points** slider is on a product and again at checkout wherever points can be used, also where
 they would cover the whole price: every point is used to begin with, and a member who would sooner keep
@@ -154,8 +197,8 @@ were built from it, and have since moved on from it (`DESIGN.md` says where, at 
 show the store as it was first drawn. `src/styles.css` **is** `design/screens/store.css`, kept the same: to
 change how the store looks, change that file and copy it across. The markup is in `src/App.tsx` (the bar,
 the display, the gates), `src/Product.tsx` (a product, checkout, the receipt) and `src/Yours.tsx` (My VIP). `src/app.css` holds what a still page cannot say: the size of a real window and
-phone, where a long page scrolls, the box an address is typed in, what is under the pointer, and how
-things move.
+phone, where a long page scrolls, how checkout and the fields of an address are set out, what is under the
+pointer, and how things move.
 
 - **The name** in the bar is Shrug's wordmark as the brand kit draws it, set as SHRUG VIP STORE
   (`src/brand.tsx`, outlines, no typeface to load). The card page carries the same wordmark: at its head
@@ -231,7 +274,8 @@ the same list.
 
 **The address** a member's orders go to is kept on their row (`Members → Ship to`), as a few lines of text.
 It is saved the first time one is given (typed at checkout or with a claim, or given by Apple Pay when there
-is none), shown from then on, and changed in My VIP.
+is none), shown from then on, and changed in My VIP or at checkout (Change, beside it: the changed one is
+kept once something is bought with it).
 
 ## The walls
 
@@ -311,7 +355,13 @@ The base is **Shrug**. The store reads it afresh on every visit, so a change the
   - `Link` is for something Shrug shows and does not sell (a book it likes): the web address where it
     is bought, beginning `https://`. Its page then has "Purchase on Amazon" where its button would be,
     and it has no price here and cannot be ordered here, whatever its `Points` say. `By` is who it is
-    by, said under its name.
+    by, said under its name. Its `Description` is what its page says of it under that, set as a
+    paragraph to read (Dom, 1 Dec: "use the short description of the book found on Amazon"): the store
+    reads it as it reads every product's, so a line pasted into the row is on the page. (The demo's
+    thirteen lines and each book's own page on Amazon, `amazon.com/dp/…`, are in `shared/loved.ts` and
+    `src/demo.ts`: the row's `Link` and `Description` are where the real ones go.) Its photograph fills
+    the tile on its page, about the book, with the cover whole: a photograph added for another such book
+    needs the box round its cover in `LOVED_AT`, `src/pictures.ts`.
   - `Ships on` is for a Pre-order: the day it is sent, which the store says on its page, its receipt
     and beside the order. Left empty, the store says "Ships in 2–3 weeks".
   - `Edition of` and `Left` make a numbered edition ("Edition of 10 · 7 left", and each one sold is

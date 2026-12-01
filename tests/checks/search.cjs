@@ -111,7 +111,7 @@ const titles = (r) => r.groups.flatMap((g) => g.rows.map((x) => x.title))
   // The two stores that were renamed on 30 Nov (Dom: ArtStore is Own, Books is Read) are found by the name each
   // has now and by the one it had. What is found is the one app, under its new name and with the desk's line
   // for it under that; the old name is nowhere in what is listed
-  for (const [q, title, sub] of [['own', 'Own', 'Art for your walls'], ['artstore', 'Own', 'Art for your walls'], ['read', 'Read', 'Five books from Shrug'], ['books', 'Read', 'Five books from Shrug']]) {
+  for (const [q, title, sub] of [['own', 'Own', 'Art for your walls'], ['artstore', 'Own', 'Art for your walls'], ['read', 'Read', 'Books from Shrug'], ['books', 'Read', 'Books from Shrug']]) {
     await type(t, q)
     r = await read(t.page)
     const all = [r.top?.title, ...titles(r)].filter(Boolean)

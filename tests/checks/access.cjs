@@ -323,8 +323,14 @@ const TABLE = {
       await co.locator('.ui-promo__go').click()
       await co.locator('.ui-promo.is-on').waitFor({ timeout: 10000 }).catch(() => {})
       await p.waitForTimeout(500)
-      const sums = (await co.locator('.ui-col').first().innerText()).replace(/\s*\n\s*/g, ' | ')
-      check(`${T.says}: at the chair’s checkout an email address the store does not keep is refused, and the one it does takes its 10% off what they pay, ${T.referred.slice(1)} here: a row says who referred them and what that took off${T.referredPoints ? `, their points are worked out against what is left (${T.referredPoints.split(' | ')[0]})` : ', with no points'}, and with the $70 that sends it, it comes to ${T.referredComes}`, refusedAs === 'That isn’t a referral email we know.' && sums.includes(`| ${T.chair} | Referred by friend@example.com · 10% off | ${T.referred} |`) && (T.referredPoints ? sums.includes(`| ${T.referredPoints} |`) : !/points/i.test(sums)) && sums.includes(`| Shipping | $70 | Total | ${T.referredComes} | Referred by friend@example.com · 10% off | Remove |`), sums)
+      // (a list to choose from, the country, is said as the one that is chosen: lib.cjs, `said`)
+      const sums = await co.locator('.ui-col').first().evaluate(A.said)
+      // Checkout comes to one line since 1 Dec (Dom: "Total price using X points = price"), with what the sum is
+      // made of said quietly under it: this level's price, what the referral took off it, and the shipping
+      const price = T.chair.split(' | ').slice(-2).join(' ')
+      const used = T.referredPoints ? T.referredPoints.split(' points')[0] : null
+      const comesTo = `${T.referredPoints ? `| ${T.referredPoints} ` : ''}| ${used ? `Total using ${used} points` : 'Total'} | ${T.referredComes} | ${price} · Referred by friend@example.com ${T.referred} · Shipping $70 | Referred by friend@example.com · 10% off | Remove |`
+      check(`${T.says}: at the chair’s checkout an email address the store does not keep is refused, and the one it does takes its 10% off what they pay, ${T.referred.slice(1)} here: the line under the sum says who referred them and what that took off${T.referredPoints ? `, their points are worked out against what is left (${T.referredPoints.split(' | ')[0]})` : ', with no points'}, and with the $70 that sends it, it comes to ${T.referredComes}`, refusedAs === 'That isn’t a referral email we know.' && sums.includes(comesTo) && (T.referredPoints ? true : !/points/i.test(sums)) && !/\| MSRP \|/.test(sums), sums)
     }
     await close(p, 'workspace')
 

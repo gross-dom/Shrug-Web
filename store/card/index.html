@@ -2744,6 +2744,12 @@ body.is-demo .page { flex: 1 0 auto; min-height: 0; height: var(--doc-h, auto); 
     return h('div', 'card-micro', parts.filter(Boolean).join(' · '));
   }
 
+  /** What a card says of itself at its top right (Dom, 1 Dec: 'Change "Standard" top right to "VIP"', and
+   * 'Change to SILVER VIP and GOLD VIP on the gold one'): the standard card is VIP, and a metal one is its
+   * metal and VIP, the black one by the same rule. They are the store's own words for it (`stockName`,
+   * shared/rules.ts), written again here because this page stands alone. */
+  const cardSays = (stock) => (stock === 'standard' ? 'VIP' : stock[0].toUpperCase() + stock.slice(1) + ' VIP');
+
   function memberCard(m, printed) {
     const role = (m.roles && m.roles[0]) || '';
     const key = { founder: 'founder', lp: 'lp', investor: 'investor' }[role.toLowerCase()] || 'other';
@@ -2759,7 +2765,7 @@ body.is-demo .page { flex: 1 0 auto; min-height: 0; height: var(--doc-h, auto); 
     const tier = metalOf(m.tier);
     return h('article', 'card ' + tier,
       finish('card-brush'),
-      h('div', 'card-head', mark('card-brand'), microLine(tier[0].toUpperCase() + tier.slice(1), m.number ? 'No. ' + m.number : '')),
+      h('div', 'card-head', mark('card-brand'), microLine(cardSays(tier), m.number ? 'No. ' + m.number : '')),
       h('div', 'card-art', finish('holo'), name),
       h('div', 'card-band role-' + key, roleEl, since),
       h('div', 'card-foot', h('div', 'card-pts', h('div', 'card-micro', 'Total points'), num), ser),
@@ -2791,7 +2797,7 @@ body.is-demo .page { flex: 1 0 auto; min-height: 0; height: var(--doc-h, auto); 
     num.id = 'cardNum';
     return h('article', 'card blank standard',
       grain,
-      h('div', 'card-head', mark('card-brand'), h('div', 'card-micro', 'Standard')),
+      h('div', 'card-head', mark('card-brand'), h('div', 'card-micro', cardSays('standard'))),
       h('div', 'card-art blank-art', name),
       h('div', 'card-band role-none', h('div', 'card-role', 'Member'), m.since ? h('div', 'card-micro card-since', 'Member since ' + m.since) : null),
       h('div', 'card-foot', h('div', 'card-pts', h('div', 'card-micro', 'Total points'), num), h('div', 'card-micro card-ser', 'Series 01', h('br'), '1 of 1')),

@@ -29,6 +29,12 @@ export const STANDARD_TIER = 'standard'
 export type Stock = 'silver' | 'gold' | 'black' | 'standard'
 /** The stock for a tier: gold, black and standard are themselves, and anything else is silver. */
 export const stockOf = (tier: string): Stock => (tier === 'gold' || tier === 'black' || tier === STANDARD_TIER ? tier : 'silver')
+/** What a card is called where its member reads it: at its own top right, and beside "Card" in My VIP (Dom, 1
+ * Dec: 'Change "Standard" top right to "VIP"', and 'Change to SILVER VIP and GOLD VIP on the gold one'). The
+ * standard card is VIP, and a metal one is its metal and VIP; the black one goes by the same rule. It is what
+ * is read only: the tier as it is kept (STANDARD_TIER, `stockOf`) is as it was. The card's own page writes the
+ * same words for itself (card/index.html, `cardSays`), having no way to ask here. */
+export const stockName = (stock: Stock): string => (stock === STANDARD_TIER ? 'VIP' : `${stock[0]!.toUpperCase()}${stock.slice(1)} VIP`)
 /** Nobody signed in, as the rules see them: in no group at all. */
 export const VISITOR: Pick<Member, 'roles' | 'funds'> = { roles: [], funds: [] }
 

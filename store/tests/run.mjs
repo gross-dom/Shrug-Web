@@ -1234,6 +1234,43 @@ const pointedAt50 = rec(T.products, { [P.name]: 'Pointed Book', [P.kind]: 'Book'
   check('and a member’s payment that came to the MSRP is not what a member pays: it is marked for Shrug', (await call('cody', 'order', 'POST', { payment: over.body.payment })).body.order.status === 'Needs review')
 }
 
+// ---- An address, a part at a time (Dom, 1 Dec: checkout has a field for each part of where a thing goes,
+// where it had one box). What is kept on file, and what the store is sent, is the few lines it always was: the
+// parts are written out as those lines, and an address on file is read back into its parts (shared/address.ts)
+{
+  // (kept apart from the endpoint of the same name, api/address.ts, which is built above)
+  const address = await built('../shared/address.ts', 'address-parts')
+  const riley = { name: 'Riley Chen', line1: '1 Example St', line2: '', city: 'San Francisco', region: 'CA', postcode: '94110', country: 'US' }
+  const same = (a, b) => JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort())
+  check('an address typed a part at a time is kept as the lines it always was: whoever it is for, the street, and the city, state and ZIP code on one line; it is an address on file', address.linesOf(riley) === 'Riley Chen\n1 Example St\nSan Francisco, CA 94110' && rules.onFile(address.linesOf(riley)) && address.whole(riley), address.linesOf(riley))
+  const loose = { name: '  Riley   Chen ', line1: '1 Example St', line2: 'Apt 4', city: 'San Francisco', region: 'california', postcode: '941101234', country: 'US' }
+  check('an apartment has a line of its own after the street; a state typed by its name is written by its two letters, a nine-digit ZIP code with its hyphen, and stray spaces are gone', address.linesOf(loose) === 'Riley Chen\n1 Example St\nApt 4\nSan Francisco, CA 94110-1234' && address.whole(loose), address.linesOf(loose))
+  const flaws = (more) => Object.keys(address.flawsOf({ ...riley, ...more })).join()
+  check('what is certain is checked: a US ZIP code is five digits or nine, a state is one of the states, and whoever it is for, a street and a city are wanted of every address; an apartment is not', flaws({ postcode: '9411' }) === 'postcode' && flaws({ postcode: '94110-12' }) === 'postcode' && flaws({ postcode: '94110-1234' }) === '' && flaws({ postcode: '94110 1234' }) === '' && flaws({ region: 'ZZ' }) === 'region' && flaws({ region: 'd.c.' }) === '' && flaws({ name: ' ', line1: '', city: '' }) === 'name,line1,city' && flaws({ line2: '' }) === '' && !address.whole({ ...riley, postcode: '9411' }), [flaws({ postcode: '9411' }), flaws({ region: 'ZZ' }), flaws({ name: ' ', line1: '', city: '' })].join(' | '))
+  check('what is wrong is said in words for whoever typed it', address.flawsOf({ ...riley, postcode: '9411' }).postcode === 'A US ZIP code is five digits, or nine.' && address.flawsOf({ ...riley, region: '' }).region === 'Add the state.' && address.flawsOf({ ...riley, line1: '' }).line1 === 'Add the street address.', JSON.stringify(address.flawsOf({ ...riley, postcode: '9411', region: '', line1: '' })))
+  const abroad = { name: 'Sam Okafor', line1: '10 Example Road', line2: '', city: 'London', region: '', postcode: 'SW1A 1AA', country: 'GB' }
+  check('an address in another country has its country as its last line, and nothing is asked of its postcode or its region, which countries write every way there is', address.linesOf(abroad) === 'Sam Okafor\n10 Example Road\nLondon SW1A 1AA\nUnited Kingdom' && address.whole(abroad) && address.whole({ ...abroad, postcode: '' }), address.linesOf(abroad))
+  check('an address on file is read back into its parts: as it is kept, and as Apple Pay’s is written (with a comma before its ZIP code, and the country’s two letters under it)', same(address.partsOf('Riley Chen\n1 Example St\nSan Francisco, CA 94110'), riley) && same(address.partsOf('Riley Chen\n1 Example St\nSan Francisco, CA, 94110\nUS'), riley) && same(address.partsOf('Riley Chen\n1 Example St\nApt 4\nSan Francisco CA 94110-1234'), { ...riley, line2: 'Apt 4', postcode: '94110-1234' }), JSON.stringify(address.partsOf('Riley Chen\n1 Example St\nSan Francisco, CA, 94110\nUS')))
+  const kept = ['Riley Chen\n1 Example St\nSan Francisco, CA 94110', 'Riley Chen\n1 Example St\nApt 4\nNew York, NY 10001-0001', 'Sam Okafor\n10 Example Road\nLondon SW1A 1AA\nUnited Kingdom', 'Sam Okafor\n1 Example Street\nToronto, ON M5V 2T6\nCanada']
+  check('read back and written out again with nothing changed, an address on file is as it was, here or abroad', kept.every((lines) => address.linesOf(address.partsOf(lines)) === lines), kept.map((lines) => address.linesOf(address.partsOf(lines)).replace(/\n/g, ' / ')).join(' | '))
+  const odd = address.partsOf('Riley Chen\n1 Example St\nSomewhere without a code')
+  check('one whose last line is not written as a city, a state and a ZIP code keeps that line whole, as its city, for whoever is changing it to put right; nothing of it is lost', odd.city === 'Somewhere without a code' && odd.region === '' && odd.postcode === '' && odd.line1 === '1 Example St' && Object.keys(address.flawsOf(odd)).join() === 'region,postcode', JSON.stringify(odd))
+  check('with nothing on file there is nothing in the parts, and the country is the United States until it is said otherwise', same(address.partsOf(''), address.NO_ADDRESS) && same(address.partsOf(null), address.NO_ADDRESS) && address.NO_ADDRESS.country === 'US')
+  const codes = address.COUNTRIES.map((country) => country.code)
+  check('every country can be chosen, as an address anywhere could be written in the box that was there: the United States first, and each once, by its name', codes[0] === 'US' && codes.length === 250 && new Set(codes).size === 250 && ['GB', 'CA', 'DE', 'JP', 'AU'].every((code) => codes.includes(code)) && address.countryName('GB') === 'United Kingdom' && address.COUNTRIES.every((country) => country.name && country.name !== country.code), `${codes.length} ${codes.slice(0, 3).join()}`)
+}
+
+// ---- What a card is called (Dom, 1 Dec: 'Change "Standard" top right to "VIP"', and 'Change to SILVER VIP and
+// GOLD VIP on the gold one'). Only what is read: the tier, and which stock it is printed on, are as they were
+check('the standard card is called VIP, and a metal one its metal and VIP (the black one by the same rule); the tier it is kept as is unchanged', rules.stockName('standard') === 'VIP' && rules.stockName('silver') === 'Silver VIP' && rules.stockName('gold') === 'Gold VIP' && rules.stockName('black') === 'Black VIP' && rules.STANDARD_TIER === 'standard' && rules.stockOf('standard') === 'standard' && rules.stockOf('') === 'silver' && rules.stockOf('gold') === 'gold' && rules.stockOf('black') === 'black', ['standard', 'silver', 'gold', 'black'].map(rules.stockName).join(' | '))
+
+// ---- The books Shrug likes: what each one's page says of it (shared/loved.ts: Dom, 1 Dec)
+{
+  const { LOVED_LINES } = await built('../shared/loved.ts', 'loved')
+  const lines = Object.entries(LOVED_LINES)
+  check('each of the thirteen books Shrug likes has its line, a sentence or two that ends as a sentence does', lines.length === 13 && lines.every(([id, line]) => /^[a-z-]+$/.test(id) && line.length > 80 && line.length < 320 && /[.!?][”’]?$/.test(line) && !/["']/.test(line) && line === line.trim()), lines.filter(([, line]) => !/[.!?][”’]?$/.test(line)).map(([id]) => id).join())
+}
+
 rmSync(out, { recursive: true, force: true })
 console.log(failed ? `\n${failed} failed` : '\nall passed')
 process.exit(failed ? 1 : 0)

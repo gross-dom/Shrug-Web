@@ -163,7 +163,7 @@ export const APPS: Record<AppId, AppSpec> = {
   books: {
     id: 'books',
     name: 'Read',
-    blurb: 'Five books from Shrug',
+    blurb: 'Books from Shrug',
     size: fit({ w: 0.78, h: 0.95 }, { w: 960, h: 640 }, { w: 1120, h: 720 }),
     min: { w: 960, h: 640 },
     nudge: { x: 12, y: -2 },

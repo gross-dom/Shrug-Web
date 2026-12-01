@@ -68,7 +68,7 @@ exports.DOCK = [
   ['workspace', 'Workspace', 'The chair, in every color'],
   // (ArtStore and Books are Own and Read on today's desk and phone: Dom, 30 Nov. 2002 keeps their old names)
   ['store', 'Own', 'Art for your walls'],
-  ['books', 'Read', 'Five books from Shrug'],
+  ['books', 'Read', 'Books from Shrug'],
   ['myvip', 'My VIP', 'Your card, points and orders'],
 ]
 exports.DOCK_IDS = exports.DOCK.map(([id]) => id)
@@ -404,3 +404,88 @@ exports.targets = (page, min = 44) =>
 
 /** Console errors worth reporting (dev-server chatter left out). */
 exports.realErrors = (errors) => [...new Set(errors)].filter((e) => !/\[vite\]|favicon/.test(e))
+
+// ---- The store's checkout and its pages (store/src/Product.tsx), for the checks that buy something there
+
+/** The address the checks type at a checkout: its parts, each for its own field, and the lines it is kept as. */
+exports.ADDRESS = { name: 'Riley Chen', line1: '1 Example St', line2: '', city: 'San Francisco', state: 'CA', zip: '94110' }
+exports.ADDRESS_LINES = 'Riley Chen\n1 Example St\nSan Francisco, CA 94110'
+/** Types an address into checkout's fields for where a thing goes, a part at a time (store/src/address.tsx):
+ * the checks' own address, with whatever parts are given in place of its own. `frame` is the store's frame. */
+exports.address = async (frame, parts = {}) => {
+  const to = { ...exports.ADDRESS, ...parts }
+  const box = frame.locator('.co-addr')
+  await box.waitFor({ timeout: 20000 })
+  for (const [field, typed] of [['name', to.name], ['address-line1', to.line1], ['address-line2', to.line2], ['city', to.city], ['state', to.state], ['postal-code', to.zip]]) await box.locator(`input[name="${field}"]`).fill(typed)
+}
+/** What something on the store's pages says, as a reader goes through it, with " | " between its lines: for
+ * `locator.evaluate(A.said)`. A list to choose from (the country, at checkout) is said as the one that is
+ * chosen, not as everything it offers. */
+exports.said = (el) => {
+  let said = el.innerText
+  for (const list of el.querySelectorAll('select')) said = said.replace(list.innerText, list.selectedOptions[0]?.textContent ?? '')
+  return said.replace(/\s*\n\s*/g, ' | ')
+}
+/** Checkout, as the store's pages set it out (Dom, 1 Dec: the final purchase screen, made simpler), for
+ * `frame.locator('.ui-col.co').evaluate(A.checkout)`. Its parts from its head down, a word for each, and
+ * whether each stands under the one before; the one line for the sum, the figure, and the quiet line under
+ * them that says what the sum is made of (`rows`: how many tables of sums it has, which is none); the points
+ * that are being used, their slider, and how tall the two are together; the field for a code; the buttons
+ * that pay, in their order, with how tall each is, its type, and whether it is whole in sight under the heading
+ * that stays at the column's head; the address on file, where it is said in a line; the fields for an address,
+ * each with what it is called, what it tells a browser it is, the keyboard it asks for and what is in it; what
+ * is said to be wrong with the address; where the keyboard is; and how far the column runs past its room. */
+exports.checkout = (col) => {
+  const c = col.getBoundingClientRect()
+  const head = col.querySelector('.co-head')?.getBoundingClientRect()
+  const parts = [...col.querySelectorAll('.co-head, .ui-item, .ui-pair, .co-sum, .ui-promo, .ui-btn, .co-or, .co-to, .co-addr')]
+  const word = (el) => (el.matches('.co-head') ? 'heading' : el.matches('.ui-item') ? 'what it is' : el.matches('.ui-pair') ? 'name and email' : el.matches('.co-sum') ? 'the sum' : el.matches('.ui-promo') ? 'code' : el.matches('.co-to') ? 'address on file' : el.matches('.co-addr') ? 'address fields' : el.textContent.trim())
+  const tops = parts.map((el) => el.getBoundingClientRect().top)
+  const seen = (el) => { const r = el.getBoundingClientRect(); return r.top >= (head?.bottom ?? c.top) - 1 && r.bottom <= c.bottom + 1 }
+  const text = (el) => el?.innerText.replace(/\s*\n\s*/g, ' | ').trim() ?? null
+  const field = col.querySelector('.ui-promo__in')
+  const go = col.querySelector('.ui-promo__go')
+  const on = document.activeElement
+  return {
+    parts: parts.map(word).join(' > '),
+    down: tops.every((top, i) => i === 0 || top >= tops[i - 1] - 0.5),
+    total: text(col.querySelector('.co-total dt')),
+    sum: text(col.querySelector('.co-total dd')),
+    made: text(col.querySelector('.co-made')),
+    rows: col.querySelectorAll('.ui-card.rows').length,
+    points: text(col.querySelector('.co-pts__says')),
+    slider: !!col.querySelector('.co-pts input[type=range]'),
+    pointsTall: Math.round(col.querySelector('.co-pts')?.getBoundingClientRect().height ?? 0),
+    code: field ? { says: field.placeholder, tall: Math.round(field.getBoundingClientRect().height), edged: ['Top', 'Right', 'Bottom', 'Left'].every((side) => parseFloat(getComputedStyle(field)[`border${side}Width`]) >= 1), round: parseFloat(getComputedStyle(field).borderTopLeftRadius), ground: getComputedStyle(field).backgroundColor, apply: go?.textContent.trim() ?? null, beside: !!go && Math.abs(go.getBoundingClientRect().top - field.getBoundingClientRect().top) <= 2 && go.getBoundingClientRect().left >= field.getBoundingClientRect().right } : null,
+    pays: [...col.querySelectorAll('.ui-btn')].map((b) => ({ says: b.textContent.trim(), tall: Math.round(b.getBoundingClientRect().height), type: getComputedStyle(b).fontSize, seen: seen(b) })),
+    onFile: text(col.querySelector('.co-to')),
+    fields: [...col.querySelectorAll('.co-addr input, .co-addr select')].map((el) => ({ name: el.name, said: el.closest('label')?.querySelector('.sr')?.textContent ?? '', fills: el.getAttribute('autocomplete'), keys: el.getAttribute('inputmode') ?? '', has: el.tagName === 'SELECT' ? (el.selectedOptions[0]?.textContent ?? '') : el.value, bad: el.getAttribute('aria-invalid') === 'true', seen: seen(el) })),
+    told: text(col.querySelector('.co-addr__said')) || null,
+    keyboard: on && col.contains(on) ? on.getAttribute('name') || on.textContent.trim().slice(0, 40) : null,
+    over: col.scrollHeight - col.clientHeight,
+    scrolled: Math.round(col.scrollTop),
+  }
+}
+// A photograph of the store's is kept at three sizes, and the browser asks for the one that suits where it is
+// drawn. Chrome, choosing again for a cover on Read's shelf (the shelf is drawn afresh when the reader is closed)
+// when that book's own page has had a larger size of the same photograph, begins to ask for the larger, which it
+// already has, and gives that up at once for the smaller. The page's log has that as a request that failed
+// (net::ERR_ABORTED). Nothing has failed: the browser abandoned a request of its own, and the cover is there.
+// `keeping(t)`, as a page is opened, notes the pictures the browser abandons so; `wrong(t)` is then what went
+// wrong on the way without them. A picture that could not be had (a 404 is said in the console; a connection
+// lost is not an abandonment) is still something gone wrong, as is anything that is not a picture.
+exports.keeping = (t) => {
+  t.abandoned = new Set()
+  t.page.on('requestfailed', (r) => r.resourceType() === 'image' && r.failure()?.errorText === 'net::ERR_ABORTED' && t.abandoned.add('requestfailed: ' + r.url().slice(0, 120)))
+  return t
+}
+exports.wrong = (t) => exports.realErrors(t.errors).filter((said) => !t.abandoned?.has(said))
+/** One of the lists of lines the store keeps beside its rules, read from where it is kept (store/shared/<file>.ts:
+ * `LOVED_LINES` in loved.ts, the books Shrug likes; `BOOK_LINES` in books.ts, Shrug's own), so that a page is
+ * held to the words the store has and not to a copy of them. */
+exports.kept = (file, name) => {
+  const src = fs.readFileSync(path.join(S, '..', 'store', 'shared', `${file}.ts`), 'utf8')
+  const from = src.indexOf('{', src.indexOf(`export const ${name}`))
+  if (from < 0) throw new Error(`${name} is not in store/shared/${file}.ts`)
+  return new Function(`return (${src.slice(from, src.lastIndexOf('}') + 1)})`)()
+}

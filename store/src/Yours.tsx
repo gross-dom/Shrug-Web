@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { awardFor, AWARDS, fmtPoints, onFile, POINTS_PER_DOLLAR, STARTING_POINTS, stockOf, totalPoints, type Order } from '../shared/rules'
+import { awardFor, AWARDS, fmtPoints, onFile, POINTS_PER_DOLLAR, STARTING_POINTS, stockName, stockOf, totalPoints, type Order } from '../shared/rules'
 import { CARD, type Backend, type Shop } from './backend'
 import { Points, Wordmark } from './brand'
 import { CardName } from './cardname'
@@ -105,7 +105,8 @@ export function YoursView({ shop, phone, backend, onChange, onSignOut }: { shop:
   const me = shop.member
   const [emails, setEmails] = useState(me.emails)
   const stock = stockOf(me.tier)
-  const Stock = stock[0]!.toUpperCase() + stock.slice(1)
+  // What their card is called, on it and beside "Card": VIP, Silver VIP, Gold VIP (Dom, 1 Dec: shared/rules.ts)
+  const Stock = stockName(stock)
   const spent = shop.orders.filter((order) => order.points > 0 && order.status !== 'Refunded')
   const bought = boughtOf(shop.orders)
   /** What each purchase awarded (shared/rules.ts says what buying a thing awards). */
@@ -187,7 +188,7 @@ export function YoursView({ shop, phone, backend, onChange, onSignOut }: { shop:
   const orders = (
     <>
       <h2 className="ui-sect ui-part">Purchase history</h2>
-      {purchases.length > 0 ? rows(purchases) : <p className="ui-none">Nothing yet. What you buy in Own, Read or Workspace is kept here.</p>}
+      {purchases.length > 0 ? rows(purchases) : <p className="ui-none">Nothing yet. What you buy in our stores is kept here.</p>}
       {asks.length > 0 && (
         <>
           <h2 className="ui-sect ui-part">Requests and reservations</h2>

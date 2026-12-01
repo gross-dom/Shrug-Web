@@ -1154,3 +1154,402 @@ html[data-tint='light'] .ui-promo__said {
   border-bottom-color: #c4302b;
   color: #c4302b;
 }
+
+/* ---- A book Shrug likes, on its own page (Dom, 1 Dec: "Use a full screen photo for the preview + use the
+   short description of the book found on Amazon") ----
+   Shrug's photograph of it fills the tile, edge to edge, about the book (pictures.ts, `subject`: the box round
+   its cover): as large as fills the tile, with the book in the tile's middle as nearly as the photograph's own
+   edges allow. The photographs are upright and the tile is not, so filling it cuts the photograph's head and
+   foot off. Where that would cut into the book (a cover that is most of its photograph; a short, wide window)
+   the photograph is drawn only as large as leaves the cover whole, with a little room: what the tile then has
+   to spare at each side is the photograph's own light, out of focus (.ui-media-bg), which its sides fade
+   into, so that the tile is still one picture from edge to edge. */
+.ui-media:has(> .ui-media-pic.about),
+.up-media:has(> .ui-media-pic.about) {
+  container-type: size;
+}
+
+.ui-media-pic.about {
+  /* (how wide it is drawn: what fills the tile, or less where the cover would not be whole in 94% of the tile) */
+  --w: min(max(100cqw, 100cqh * var(--a)), 94cqw / var(--bw), 94cqh * var(--a) / var(--bh));
+  --h: calc(var(--w) / var(--a));
+  /* (what the tile has to spare at each side of it: nothing, where it fills) */
+  --spare: max(0px, (100cqw - var(--w)) / 2);
+  --fade: min(56px, var(--spare) * 1.5);
+  position: absolute;
+  top: calc(clamp(min(0px, 100cqh - var(--h)), 50cqh - var(--cy) * var(--h), 0px) + max(0px, (100cqh - var(--h)) / 2));
+  left: calc(clamp(min(0px, 100cqw - var(--w)), 50cqw - var(--cx) * var(--w), 0px) + var(--spare));
+  width: var(--w);
+  height: var(--h);
+  max-width: none;
+  max-height: none;
+  object-fit: fill;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--fade), #000 calc(100% - var(--fade)), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 var(--fade), #000 calc(100% - var(--fade)), transparent);
+}
+
+/* (behind such a photograph its own light is kept nearly as bright as it is, so that the two read as one) */
+.ui-media-bg:has(+ .ui-media-pic.about) {
+  filter: blur(36px) brightness(0.78) saturate(1.1);
+}
+
+/* What is said of it, under who it is by: a paragraph to read, in the page's own reading type and measure, and
+   not a caption (shared/loved.ts; the real store's is its row's Description) */
+.ui-about {
+  max-width: 46ch;
+  padding-top: 6px;
+  color: var(--text-2);
+  font: 400 15px/1.6 var(--font);
+  letter-spacing: -0.003em;
+  text-wrap: pretty;
+}
+
+/* The card's top right says what card it is (VIP, SILVER VIP, GOLD VIP: Dom, 1 Dec), on one line, clear of SHRUG */
+.mc-top {
+  gap: 12px;
+}
+
+.mc-top small {
+  white-space: nowrap;
+}
+
+/* ---- Checkout, simpler (Dom, 1 Dec: "this can be simplified on the final purchase screen. Total price using
+   X points = price. Enter code can therefore be a little more prominent. And purchase buttons in a smaller,
+   luxury way that matches with the ArtStore checkout… apple pay streamlines this (using their saved address)
+   so use ordering logic to improve this flow") ----
+   From its head down: a visitor's name and email, side by side; one card with the points they are using and
+   the one sum it comes to; the field for a code, plainly a field; the quick way to pay; a line that says "or
+   pay by card"; where it goes (the address on file in a line, or a field for each part of one); and the
+   card's own button. It is every checkout the store has, a chair's and a piece's alike, and is set closely
+   enough that in the window the desk gives it a member with an address on file has all of it in sight.
+   (Until 1 Dec a chair's checkout was set more closely than the others, `.co--asks`, above: nothing is that now.) */
+.ui-col.co,
+.win .ui-col.co {
+  gap: 12px;
+}
+
+/* (it stands at the head of its room, level with the picture beside it, and not in the room's middle: nothing
+   in it moves when the fields for an address are opened under the ways to pay) */
+.ui-col.co {
+  align-self: start;
+}
+
+.ui-col.co .ui-pair {
+  flex-direction: row;
+}
+
+.ui-col.co .ui-pair > * {
+  flex: 1;
+  min-width: 0;
+}
+
+.ui-col.co input.ui-in {
+  min-height: 40px;
+}
+
+/* (a phone zooms in on a field set smaller than 16px) */
+.up input.ui-in,
+.up .co-select,
+.up .ui-promo__in {
+  font-size: 16px;
+}
+
+/* What is said over the ways to pay, brought into sight, stops clear of the heading that stays at the column's head */
+.ui-col.co > .ui-note {
+  scroll-margin-top: 64px;
+}
+
+/* The points they are using and what it comes to, in one card */
+.ui-card.co-sum {
+  display: flex;
+  flex-direction: column;
+  padding: 12px 16px 13px;
+}
+
+/* (Dom, 1 Dec, of the points and their slider: "tighten this a little to save space". What is said and the
+   slider under it are a line and a narrow track, where they were two rows of a table) */
+.co-pts {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin-bottom: 11px;
+  padding-bottom: 7px;
+  border-bottom: 1px solid var(--line);
+}
+
+.co-pts__says {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.co-pts__says > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  min-width: 0;
+}
+
+.co-pts__says b {
+  flex: none;
+  color: var(--gold);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.co-pts .ui-range {
+  height: 22px;
+}
+
+.co-pts .ui-range::-webkit-slider-thumb {
+  width: 18px;
+  height: 18px;
+  margin-top: -7px;
+}
+
+.co-pts .ui-range::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+}
+
+/* The one line for the sum: what is paid, and with how many points */
+.co-total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.co-total dt {
+  min-width: 0;
+  color: var(--text);
+  font-weight: 600;
+}
+
+.co-total dd {
+  flex: none;
+  font: 600 20px/1.2 var(--font);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.015em;
+}
+
+/* …and, quietly under it, what that is made of (who referred them is an address, and can be a long one) */
+.co-made {
+  margin-top: 3px;
+  color: var(--text-2);
+  font: 400 13px/1.4 var(--font);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+/* "Enter code or referral email": a field one can see is a field, with the word that applies it beside it
+   (Dom, 1 Dec: "Enter code can therefore be a little more prominent". It was a line on a hairline) */
+.ui-promo {
+  gap: 6px 8px;
+  min-height: 40px;
+  padding: 0;
+}
+
+.ui-promo__in {
+  height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  font-size: 14px;
+}
+
+/* (the ring is drawn inside the field, as every field's is: the column it is in scrolls) */
+.ui-promo__in:focus-visible {
+  border-color: transparent;
+  outline: 2px solid var(--text);
+  outline-offset: -2px;
+}
+
+.ui-promo__in[aria-invalid='true'] {
+  border-color: #ff6961;
+}
+
+.ui-promo__go {
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.ui-promo__go:focus-visible {
+  border-radius: 999px;
+  outline-offset: 2px;
+}
+
+.ui-promo__said {
+  margin: 0;
+  padding: 0 2px;
+}
+
+.ui-promo.is-on {
+  padding: 0 0 0 2px;
+}
+
+/* The buttons that pay: small, in one family with the button that led here, "Own today" (Dom, 1 Dec:
+   "purchase buttons in a smaller, luxury way that matches with the ArtStore checkout"). 40 tall, which is the
+   least Stripe's own Apple Pay button can be made (Pay.tsx), in the small button's own type */
+.ui-col.co .ui-btn,
+.win .ui-col.co .ui-btn {
+  min-height: 40px;
+  font-size: 14px;
+  letter-spacing: -0.005em;
+}
+
+.ui-pay {
+  gap: 12px;
+}
+
+/* Between the quick way and the card: a hairline with the words in the middle of it */
+.co-or {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--text-2);
+  font: 500 12px/1.3 var(--font);
+  letter-spacing: 0.01em;
+}
+
+.co-or::before,
+.co-or::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+
+/* Where it goes, when there is an address on file: in a line, with the way to change it */
+.co-to {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 0 2px;
+  font: 400 13px/1.45 var(--font);
+}
+
+.co-to > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* (each line of the address is kept together where the line turns, unless it is longer than the line is) */
+.co-to i {
+  display: inline-block;
+  max-width: 100%;
+  font-style: normal;
+}
+
+/* A word to press, in a line of checkout: Change, Cancel */
+.co-text {
+  flex: none;
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: 600 13px/1 var(--font);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.co-text:focus-visible {
+  border-radius: 4px;
+  outline: 2px solid var(--text);
+  outline-offset: 3px;
+}
+
+/* …and when there is none, or that one is being changed: a field for each part of it (address.tsx) */
+.co-addr {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+}
+
+.co-addr__head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 0 2px;
+  color: var(--text-2);
+  font: 400 13px/1.45 var(--font);
+}
+
+.co-addr__head > :first-child {
+  flex: none;
+}
+
+/* (whoever it is for, the street and the apartment each have a line; the city, the state and the ZIP code share one) */
+.co-addr__fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 0.8fr) minmax(0, 1fr);
+  gap: 8px;
+}
+
+.co-addr__name,
+.co-addr__line1,
+.co-addr__line2,
+.co-addr__country {
+  grid-column: 1 / -1;
+}
+
+.co-addr .ui-field {
+  gap: 0;
+}
+
+.co-addr input.ui-in,
+.co-select {
+  min-height: 40px;
+}
+
+/* The country: a field as the others are, with the mark of a list at its end */
+.co-select {
+  display: block;
+  width: 100%;
+  padding: 0 36px 0 14px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--surface-2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%23a1a1a8' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5'/%3E%3C/svg%3E") no-repeat right 14px center;
+  color: var(--text);
+  font: 400 15px/1.3 var(--font);
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.co-select:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: -2px;
+}
+
+.co-select option {
+  background: #222226;
+  color: #f5f5f7;
+}
+
+/* What is wrong with the address: one line, beside the fields' name. Its place is always there, so that
+   nothing under it moves when it is said (the button that pays would move out from under a press) */
+.co-addr__said {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--red);
+  font-size: 12.5px;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+html[data-tint] .co-select {
+  background-color: var(--surface-2);
+  color: var(--tint-ink);
+}

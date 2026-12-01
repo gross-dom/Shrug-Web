@@ -1,12 +1,14 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { asksAddress, discounted, dueCents, finishOf, fitPoints, fmtCents, fmtPoints, has, MOST_AT_ONCE, mostPoints, msrpOver, numberOf, onFile, pieces, POINTS_PER_DOLLAR, postageCents, priceCents, promoName, promoRow, sellsMany, soldOut, times, waysOf, wayOf, type Order, type Product } from '../shared/rules'
+import { asksAddress, discounted, dueCents, finishOf, fitPoints, fmtCents, fmtPoints, has, MOST_AT_ONCE, mostPoints, msrpOver, numberOf, onFile, pieces, POINTS_PER_DOLLAR, postageCents, priceCents, promoName, promoRow, sellsMany, soldOut, times, waysOf, wayOf, type Address, type Order, type Product } from '../shared/rules'
+import { linesOf, NO_ADDRESS, partsOf, whole as wholeAddress } from '../shared/address'
 import { madeToOrder } from '../shared/colors'
+import { AddressFields } from './address'
 import { CARD, type Backend, type Placed, type Shop } from './backend'
 import { Points, PointsMark } from './brand'
 import { DESK } from './desk'
 import { KindIcon, Left, Right, Tick } from './icons'
 import { Pay, whyNot } from './Pay'
-import { faceOf, pagesOf, shotsOf, sidesOf, tileSizes, wholeSizes, type Shot } from './pictures'
+import { aboutOf, faceOf, pagesOf, shotsOf, sidesOf, tileSizes, wholeSizes, type Shot } from './pictures'
 import { PromoField, usePromo } from './promo'
 import { NAMES, nameIn, ROOM, SOLO, titleOf } from './room'
 import { badgeOf, editionOf, keptOf, offCents, owned, pointsOf, shipsOf, shipsWhen, shortOf } from './words'
@@ -15,9 +17,10 @@ import { badgeOf, editionOf, keptOf, offCents, owned, pointsOf, shipsOf, shipsWh
 // picture (and the arrow keys, and a finger drawn across it) page through that product's own pictures; the
 // foot is the way to another product. Checkout and the receipt take the panel's place; the picture stays.
 // Everything that is bought goes through the same checkout, whether points cover it or not: what it is,
-// the sums, and the ways to finish. The address is asked for only once a way is chosen that needs one (a
-// card, or points alone: Apple Pay brings its own), and only if there is none on file. The sums are the
-// store's rules (shared/rules.ts).
+// the one sum it comes to, and the ways to finish: the quick one first (Apple Pay, which brings its own
+// address and asks for nothing), and under it where it goes and the card. The address is asked for only if
+// there is none on file, a field for each part of it (address.tsx). The sums are the store's rules
+// (shared/rules.ts).
 
 export type Go = (to: { view: 'store' } | { view: 'product'; id: string } | { view: 'yours' }) => void
 
@@ -80,34 +83,32 @@ export const Lines = ({ text }: { text: string }) => (
   </>
 )
 
-/** Where it is going, when there is an address on file: the address, with the way to change it. */
-function OnFile({ shop, go }: { shop: Shop; go: Go }) {
+/** Where it is going, when there is an address on file: the address in a line, with the way to change it
+ * there and then (Dom, 1 Dec: the final purchase screen "can be simplified". It was a card of its own, at the
+ * head of checkout, and its way to change the address led off to My VIP). */
+function ShipTo({ shipTo, onChange }: { shipTo: string; onChange: () => void }) {
+  const lines = shipTo
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean)
   return (
-    <div className="ui-card">
-      <div className="ui-split">
-        <div>
-          <span className="t-sm t-2">Ship to</span>
-          <p>
-            <Lines text={shop.member.shipTo} />
-          </p>
-        </div>
-        <a className="ui-btn sec sm" href="?s=yours" onClick={(e) => (e.preventDefault(), go({ view: 'yours' }))}>
-          Change
-        </a>
-      </div>
-    </div>
-  )
-}
-
-/** Somewhere to type an address, when there is none on file: it is kept for next time. It is as tall as what is typed in it. */
-function AddressField({ typed, onType, keyboard = true }: { typed: string; onType: (text: string) => void; keyboard?: boolean }) {
-  return (
-    <div className="ui-card">
-      <label className="ui-field">
-        <span className="t-sm t-2">Ship to</span>
-        <textarea className="ui-area" rows={Math.min(7, Math.max(3, typed.split('\n').length))} autoFocus={keyboard} value={typed} placeholder={'Name\nStreet address\nCity, State ZIP'} autoComplete="street-address" onChange={(e) => onType(e.target.value)} />
-      </label>
-    </div>
+    <p className="co-to">
+      <span>
+        <span className="t-2">Ship to</span>{' '}
+        {/* (each of its lines is kept together where the line turns: "San Francisco, CA 94110" is not broken before its ZIP) */}
+        {lines.map((line, n) => [
+          <i key={n}>
+            {line}
+            {n < lines.length - 1 ? ',' : ''}
+          </i>,
+          ' ',
+        ])}
+      </span>
+      {/* (said in full to a reader: there are other things at a checkout that could be changed) */}
+      <button type="button" className="co-text" aria-label="Change the shipping address" onClick={onChange}>
+        Change
+      </button>
+    </p>
   )
 }
 
@@ -243,13 +244,21 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
   const [wanted, setWanted] = useState(most)
   const [mode, setMode] = useState<'product' | 'checkout'>('product')
   const [done, setDone] = useState<Placed | null>(null)
-  const [typed, setTyped] = useState('')
+  /** Where it goes, a part at a time (address.tsx): asked for where there is no address on file, or where the
+   * one on file is being changed. It begins as theirs: under their own name. */
+  const [parts, setParts] = useState<Address>(() => ({ ...NO_ADDRESS, name: shop.member.name }))
+  /** The address on file is being changed, at checkout: its parts are in the fields, to be put right. */
+  const [changing, setChanging] = useState(false)
+  /** Everything that is wrong with the address is said (a button that needs one was pressed), and not only
+   * what has been typed and left. */
+  const [pressed, setPressed] = useState(false)
+  const fields = useRef<HTMLFormElement>(null)
+  /** The address has been given a name of its own: it no longer follows the one a visitor gave above it. */
+  const ownName = useRef(false)
   /** A visitor's name: whose account it is, and what their card is printed with. */
   const [name, setName] = useState('')
   /** A visitor whose payment made them an account has put off giving it a phone number. */
   const [later, setLater] = useState(false)
-  /** At checkout: a way to finish that needs an address has been chosen (a card, or points alone), so the address is asked for now, if there is none on file. */
-  const [finishing, setFinishing] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   /** Which of its pictures is on show. */
@@ -272,7 +281,6 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
     setWanted(mostPoints({ points: balance }, product))
     setOption(product.options.length === 1 ? product.options[0]! : '')
     setMode('product')
-    setFinishing(false)
     setError('')
   }, [product.id]) // eslint-disable-line react-hooks/exhaustive-deps
   /** Another number of them: every point the lot will take is used, to begin with, as it is for one. */
@@ -282,25 +290,49 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
     setWanted(mostPoints({ points: balance }, times(product, next)))
   }
 
-  // Checkout can be taller than the room a window gives it (an address on file, points to choose, two ways
-  // to pay; or the address asked for under the sums). Where it is, the column is taken to its foot, so that
-  // the ways to pay are in sight and it is the heading, which they have just read, that is scrolled away
+  // Checkout opens at its head: what it comes to, the field for a code and the quick way to pay are what is
+  // shown first, and they fit (until 1 Dec the column was taken to its foot, where the ways to pay were). Only
+  // something said over the ways to pay (a payment that did not go through) is brought into sight, where the
+  // column is taller than its room and has been scrolled past it
   useEffect(() => {
-    if (mode !== 'checkout') return
-    // (a chair's checkout begins with what it asks: their name, where it goes. Dom, 1 Dec: "Just go straight
-    // into name/address info". That is what they are shown first, and it is set closely enough that the ways to
-    // pay are in sight with it; the column goes to its foot only once there is something new there)
-    if (product.kind === 'Chair' && (visiting || (asksAddress(product) && !onFile(shop.member.shipTo))) && !finishing && !error) return
-    const toFoot = () => {
-      const col = document.querySelector<HTMLElement>('.ui-col[aria-label="Checkout"], .up-sheet')
-      col?.scrollTo({ top: col.scrollHeight, behavior: 'smooth' })
-    }
-    const now = requestAnimationFrame(toFoot)
-    // (and again once the card's own fields, which arrive a moment later, have taken their room)
-    const later = setTimeout(toFoot, 600)
-    return () => (cancelAnimationFrame(now), clearTimeout(later))
-    // (and when something is said over the button, which would otherwise push it under the foot)
-  }, [mode, finishing, error])
+    if (mode !== 'checkout' || !error) return
+    const now = requestAnimationFrame(() => document.querySelector('.ui-col[aria-label="Checkout"] > .ui-note, .up-sheet > .ui-note')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }))
+    return () => cancelAnimationFrame(now)
+  }, [mode, error])
+  // Whoever logs in while they are looking at this: the parcel is under their name to begin with, as it is
+  // for anyone who was logged in when they came (until the address is given a name of its own)
+  useEffect(() => {
+    if (!ownName.current && shop.member.name) setParts((was) => (was.name === shop.member.name ? was : { ...was, name: shop.member.name }))
+  }, [shop.member.name])
+  // The address on file, opened to be changed: the keyboard goes to the first of its fields
+  useEffect(() => {
+    if (changing) fields.current?.querySelector<HTMLElement>('input')?.focus()
+  }, [changing])
+  /** The fields for an address are under the quick way to pay, and with them checkout can be taller than the
+   * room a window gives it. When the keyboard comes to one of them the column is taken to its foot, so that the
+   * button under them, which takes the card, is in sight while the address is typed: it is the head of
+   * checkout, which they have read, that is scrolled away (Dom, 30 Nov: the button was under the window's
+   * foot). It is done at each field, and not only the first: the browser brings a field it puts the keyboard
+   * in into sight by itself, and where that is the last of them it stops short of the button. Not where the
+   * room is so short that the field itself would go under the heading that stays at the column's head. */
+  const toFoot = (field: HTMLElement) => {
+    const col = document.querySelector<HTMLElement>('.ui-col[aria-label="Checkout"], .up-sheet')
+    if (!col) return
+    const foot = col.scrollHeight - col.clientHeight
+    if (foot <= 1 || col.scrollTop >= foot - 1) return
+    const head = col.querySelector<HTMLElement>('.co-head')?.offsetHeight ?? 0
+    const top = field.getBoundingClientRect().top - col.getBoundingClientRect().top + col.scrollTop
+    if (top - foot < head + 4) return
+    col.scrollTo({ top: foot, behavior: 'smooth' })
+    // (Typing into a field has the browser bring its caret into sight, which stops the column where it is if
+    // it is still on its way. So it is looked at again once it has had time to arrive, and put at its foot.)
+    clearTimeout(settling.current)
+    settling.current = setTimeout(() => {
+      if (fields.current?.contains(document.activeElement) && col.scrollTop < col.scrollHeight - col.clientHeight - 1) col.scrollTo({ top: col.scrollHeight })
+    }, 400)
+  }
+  const settling = useRef<ReturnType<typeof setTimeout>>()
+  useEffect(() => () => clearTimeout(settling.current), [])
 
   const points = way === 'buy' ? fitPoints({ points: balance }, lot, wanted) : 0
   const price = priceCents(lot)
@@ -319,6 +351,19 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
   const ships = asksAddress(product)
   // It is posted, and there is nowhere on file to post it: an address is wanted before a card is taken or points alone are used
   const needsAddress = ships && !onFile(shop.member.shipTo)
+  /** Its fields are open: there is no address on file, or the one there is is being changed. */
+  const asking = ships && (needsAddress || changing)
+  /** What they hold, once it is an address, as it is kept on file and sent with the order: a few lines
+   * (shared/address.ts). Nothing, until it is one. */
+  const typed = asking && wholeAddress(parts) ? linesOf(parts) : ''
+  /** Before a card is taken, or points alone are used: the address, where one is being asked for. What is
+   * wrong with it is said under its fields, and the keyboard is put in the first of them that is wrong. */
+  const addressGood = () => {
+    if (!asking || wholeAddress(parts)) return true
+    setPressed(true)
+    requestAnimationFrame(() => fields.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus())
+    return false
+  }
   const number = way === 'buy' && !out ? numberOf(product) : ''
   const needsOption = product.options.length > 0 && !option
   // Wherever points can be used the member says how many, on the product and again at checkout: all of
@@ -469,6 +514,50 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
     </dl>
   )
 
+  // At checkout the rows are one line (Dom, 1 Dec: "this can be simplified on the final purchase screen. Total
+  // price using X points = price"): what is to be paid, and with how many points. What that is made of is
+  // still to be read before anyone pays, since shipping is charged: one quiet line under it, the price (a
+  // member's is the VIP price; what it costs someone logged out is on the thing's own page), what a code took
+  // off it, and the shipping. Nothing, where the sum is the price and no more.
+  const madeOf = [
+    `${msrp > 0 ? 'VIP price' : 'Price'} ${list === 0 ? 'Free' : fmtCents(list)}${many && count > 1 ? ` (${count} × ${fmtCents(priceCents(product))})` : ''}`,
+    way === 'buy' && codeOff > 0 && entered.promo ? `${promoName(entered.promo)} −${fmtCents(codeOff)}` : '',
+    way === 'buy' && postage > 0 ? `Shipping ${fmtCents(postage)}` : '',
+  ].filter(Boolean)
+  const tally = (
+    <div className="ui-card co-sum">
+      {/* The points they are using, theirs to ease off: said, with the slider close under it (Dom, 1 Dec:
+          "tighten this a little to save space") */}
+      {choosing && (
+        <div className="co-pts">
+          <p className="co-pts__says">
+            <span>
+              <Points n={points} /> <span className="t-3">of your {fmtPoints(balance)}</span>
+            </span>
+            <b>{points > 0 ? `−${fmtCents(offCents(points))}` : fmtCents(0)}</b>
+          </p>
+          <input
+            type="range"
+            className="ui-range"
+            min={0}
+            max={most}
+            step={most % 10 === 0 ? 10 : 1}
+            value={points}
+            style={{ ['--at' as string]: `${most ? (points / most) * 100 : 0}%` }}
+            aria-label={`Points to use, up to ${fmtPoints(most)}`}
+            aria-valuetext={`${fmtPoints(points)} points, ${fmtCents(offCents(points))} off, ${fmtCents(due)} to pay`}
+            onChange={(e) => setWanted(Number(e.target.value))}
+          />
+        </div>
+      )}
+      <dl className="co-total">
+        <dt>{points > 0 ? `Total using ${fmtPoints(points)} points` : 'Total'}</dt>
+        <dd>{total}</dd>
+      </dl>
+      {(madeOf.length > 1 || msrp > 0 || points > 0 || (many && count > 1)) && <p className="co-made">{madeOf.join(' · ')}</p>}
+    </div>
+  )
+
   const swatches = product.options.length > 0 && (
     <div className="ui-field">
       <span className="t-sm t-2">
@@ -517,7 +606,7 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
   )
 
   /** The one white button, and what it does. Anything bought goes on to checkout; asking and reserving are one press. */
-  const checkOut = () => (setError(''), setFinishing(false), setMode('checkout'))
+  const checkOut = () => (setError(''), setPressed(false), setMode('checkout'))
   const button = (() => {
     if (way !== 'buy' && asked) return { text: way === 'request' ? 'Requested' : 'Reserved', off: true }
     if (out) return { text: 'Sold out', off: true }
@@ -621,7 +710,9 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
                 one and a wide one sit alike. A picture made to fill its place (a chair in its studio) fills it */}
             {/* (a studio shot is whole on a tile painted as its own two sides are: the studio runs on to the tile's edges) */}
             {shot.ground || shot.sides ? <span className="ui-media-ground" style={{ background: shot.ground ?? sidesOf(shot) }} aria-hidden="true" /> : !shot.fills && <img className="ui-media-bg" src={shot.small} alt="" aria-hidden="true" />}
-            <img className={`ui-media-pic${shot.fills ? ' fills' : shot.sides ? ' whole' : ''}`} key={shot.full} src={shot.full} srcSet={shot.set} sizes={wholeSizes(shot)} alt={altOf(shot)} decoding="async" />
+            {/* (a photograph of one thing, a book Shrug likes in Shrug's own photograph of it, fills the tile about
+                that thing, edge to edge, with the thing whole: Dom, 1 Dec, "Use a full screen photo for the preview") */}
+            <img className={`ui-media-pic${shot.fills ? ' fills' : shot.sides ? ' whole' : shot.subject ? ' about' : ''}`} key={shot.full} src={shot.full} srcSet={shot.set} sizes={wholeSizes(shot)} alt={altOf(shot)} decoding="async" style={aboutOf(shot)} />
           </>
         )
       ) : (
@@ -725,16 +816,32 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
     </>
     )
 
-  // Checkout: the same whether points cover it or not, with the slider again in case they would sooner not
-  // use them all. First the ways to finish: with something left to pay, Apple Pay and the card; with nothing,
-  // one button that places the order. Then, for a way that needs one, the address
-  /** A chair's checkout asks at its head: a visitor's name and email, and where it goes if no address is on file. */
-  const asksFirst = chair && (visiting || needsAddress)
-  // (the keyboard goes to the first thing asked: a visitor's name, which is over the address, and otherwise the address)
-  const addressField = <AddressField typed={typed} keyboard={!(chair && visiting)} onType={(text) => (setTyped(text), setError(''))} />
-  const waiting = finishing && needsAddress && !onFile(typed)
+  // Checkout: the same whether points cover it or not, and the same for everything that is bought (Dom, 1
+  // Dec: the final purchase screen, simpler). A visitor's name and email; the points they are using, with the
+  // slider in case they would sooner not use them all, and the one sum it comes to; the field for a code;
+  // then the ways to finish. With something left to pay, the quick way first: Apple Pay, which brings its own
+  // address and asks for nothing; "or pay by card"; and only then where it goes and the card. With nothing
+  // left to pay, where it goes and one button that places the order. Where it goes is the address on file, in
+  // a line with the way to change it, or the fields for one.
+  const where = !ships ? null : asking ? (
+    <AddressFields
+      value={parts}
+      box={fields}
+      shown={pressed}
+      onEnter={toFoot}
+      onChange={(next) => {
+        if (next.name !== parts.name) ownName.current = true
+        setParts(next)
+        setError('')
+      }}
+      // (back to the address on file, and to the way to change it, where the keyboard was)
+      onCancel={changing ? () => (setChanging(false), setPressed(false), setError(''), requestAnimationFrame(() => document.querySelector<HTMLElement>('.co-to .co-text')?.focus())) : undefined}
+    />
+  ) : (
+    <ShipTo shipTo={shop.member.shipTo} onChange={() => (setParts(partsOf(shop.member.shipTo)), setPressed(false), setError(''), setChanging(true))} />
+  )
   // (a chair's checkout: Dom, 1 Dec, "We don't need a reminder of the product at the top of the checkout area on
-  // the WS chair checkout page. Just go straight into name/address info")
+  // the WS chair checkout page")
   const checkout = (
     <>
       {!chair && (
@@ -749,12 +856,26 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
           </div>
         </div>
       )}
-      {ships && onFile(shop.member.shipTo) && <OnFile shop={shop} go={go} />}
       {visiting && (
         <div className="ui-pair">
           <label className="ui-field">
             <span className="sr">Your name</span>
-            <input className="ui-in" type="text" autoComplete="name" autoCapitalize="words" spellCheck={false} placeholder="Your name" autoFocus={chair} value={name} onChange={(e) => (setName(e.target.value), setError(''))} />
+            <input
+              className="ui-in"
+              type="text"
+              autoComplete="name"
+              autoCapitalize="words"
+              spellCheck={false}
+              placeholder="Your name"
+              autoFocus={chair}
+              value={name}
+              onChange={(e) => {
+                setName(e.target.value)
+                // (it is who the parcel is for too, until the address is given a name of its own)
+                if (!ownName.current) setParts((was) => ({ ...was, name: e.target.value }))
+                setError('')
+              }}
+            />
           </label>
           <label className="ui-field">
             <span className="sr">Email for the receipt</span>
@@ -762,10 +883,7 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
           </label>
         </div>
       )}
-      {/* (a chair is always sent somewhere: with no address on file it is asked for here, at the head, and not
-          left until a way to pay has been picked) */}
-      {chair && needsAddress && addressField}
-      {sums(true, true)}
+      {tally}
       {/* "Enter code or referral email" (Dom, 1 Dec): for something bought, at a store that takes them */}
       {shop.promos && way === 'buy' && list > 0 && <PromoField entered={entered} />}
       {said}
@@ -781,14 +899,17 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
               promo={entered.sent}
               cents={settledDue}
               stripeKey={shop.stripeKey}
-              shipTo={needsAddress && onFile(typed) ? typed : ''}
+              shipTo={typed}
               needsAddress={needsAddress}
               email={visiting ? email : undefined}
               name={visiting ? name : undefined}
-              byCard={finishing}
-              onCard={() => setFinishing(true)}
-              onOptions={() => (setError(''), setFinishing(false))}
-              address={chair ? null : addressField}
+              // (both ways at once, the quick one first: nothing is chosen before either is shown)
+              together
+              byCard={false}
+              onCard={() => {}}
+              onOptions={() => {}}
+              address={where}
+              check={addressGood}
               onDone={finish}
               onError={setError}
             />
@@ -800,10 +921,10 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
         )
       ) : (
         <>
-          {finishing && needsAddress && !chair && addressField}
-          {/* Points alone give no address: pressed with none on file, this asks for one, and then places the order */}
-          <button type="button" className={`ui-btn${waiting ? ' off' : ''}`} data-busy={busy || undefined} disabled={busy || waiting} onClick={() => (needsAddress && !onFile(typed) ? setFinishing(true) : order())}>
-            {waiting ? 'Confirm Address' : 'Confirm order'}
+          {/* Points alone give no address: it goes to the one on file, or to the one typed here */}
+          {where}
+          <button type="button" className="ui-btn" data-busy={busy || undefined} disabled={busy} onClick={() => addressGood() && order()}>
+            Confirm order
           </button>
         </>
       )}
@@ -840,7 +961,7 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
                 )}
                 <h1 className="t-title">{titleOf(product)}</h1>
                 {product.by && <p className="t-words ui-by">by {product.by}</p>}
-                {product.description && <p className="t-words">{product.description}</p>}
+                {product.description && <p className={elsewhere ? 'ui-about' : 't-words'}>{product.description}</p>}
               </div>
               {finishes}
               {details}
@@ -911,7 +1032,7 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
             {after}
           </section>
         ) : mode === 'checkout' ? (
-          <section className={`ui-col co${asksFirst ? ' co--asks' : ''}`} aria-label="Checkout" key="checkout">
+          <section className="ui-col co" aria-label="Checkout" key="checkout">
             {/* Its heading, with the way back to the thing beside it, stays at the head of the column whatever
                 the column has in it: where the room is too short for all of checkout it is the rest that is
                 scrolled, under the heading, and never the heading that is cut off (Dom, 30 Nov) */}
@@ -934,7 +1055,9 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
             <div className="ui-name">
               <h1 className="t-title">{titleOf(product)}</h1>
               {product.by && <p className="t-words ui-by">by {product.by}</p>}
-              {product.description && <p className="t-words">{product.description}</p>}
+              {/* (of a book that is somebody else's: what it is, in a paragraph to read. Dom, 1 Dec: "use the short
+                  description of the book found on Amazon". shared/loved.ts; nothing, where it has none) */}
+              {product.description && <p className={elsewhere ? 'ui-about' : 't-words'}>{product.description}</p>}
             </div>
             {finishes}
             {details}

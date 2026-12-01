@@ -8,6 +8,12 @@ import type { Backend, Failed, Placed } from './backend'
 // chosen, the address is asked for if there is none on file, and then the card. For real this is Stripe's
 // own Apple Pay button and Stripe's card form; in the demo there is no Stripe, and each button stands for a
 // payment that goes through.
+//
+// It is set out one of two ways. A step at a time, as the phone's tray has it: the ways to pay, then, for a
+// card, where it goes and the card. Or all at once (`together`), as the store's own checkout has it since 1
+// Dec (Dom: "apple pay streamlines this (using their saved address) so use ordering logic to improve this
+// flow"): the quick way first, which asks for nothing, then a line that says "or pay by card", and only then
+// where it goes and the card.
 
 interface Props {
   backend: Backend
@@ -44,6 +50,13 @@ interface Props {
    * so the button is not put off for the want of one: it says what is to be paid, and pressed with no
    * address typed it says that one is needed. */
   ownAddress?: boolean
+  /** Both ways are set out at once, the quick one first: Apple Pay, "or pay by card", then `address` (where it
+   * goes: the address on file in a line, or the fields for one) and the card. Nothing is chosen first, so
+   * `byCard`, `onCard` and `onOptions` are not asked. */
+  together?: boolean
+  /** Asked before a card is taken, where both ways are set out at once: the page looks over what it asks for
+   * itself (the address), says there what is wrong with it, and answers whether to go on. */
+  check?: () => boolean
 }
 
 const WHY: Record<string, string> = {
@@ -62,6 +75,13 @@ const WHY: Record<string, string> = {
 const anEmail = (text: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text.trim())
 export const whyNot = (error: string) => WHY[error] ?? 'That did not work. Nothing was taken.'
 
+/** Between the quick way to pay and the card, where both are set out at once: a line that says so. */
+const Or = () => (
+  <p className="co-or">
+    <span>or pay by card</span>
+  </p>
+)
+
 /** The way back from the card to the ways to pay. */
 const Others = ({ onOptions, off }: { onOptions: () => void; off: boolean }) => (
   <button type="button" className="ui-link quiet ui-other" disabled={off} onClick={onOptions}>
@@ -69,25 +89,44 @@ const Others = ({ onOptions, off }: { onOptions: () => void; off: boolean }) => 
   </button>
 )
 
-function DemoPay({ backend, product, option, count, points, promo, cents, shipTo, needsAddress, email, name, byCard, onCard, onOptions, address, onDone, onError, ownAddress }: Props) {
+function DemoPay({ backend, product, option, count, points, promo, cents, shipTo, needsAddress, email, name, byCard, onCard, onOptions, address, onDone, onError, ownAddress, together, check }: Props) {
   const [busy, setBusy] = useState(false)
-  const pay = async () => {
+  /** `card`: it is the card that is paying (the one way there is, where a way was chosen first). */
+  const pay = async (card = byCard) => {
     if (email !== undefined && !(name ?? '').trim()) return onError(whyNot('name'))
     if (email !== undefined && !anEmail(email)) return onError(whyNot('email'))
-    if (byCard && needsAddress && !shipTo) return onError(whyNot('address'))
+    // (where both ways are set out at once, the page says what is wrong with the address in its own fields)
+    if (card && together) {
+      if (check && !check()) return
+    } else if (card && needsAddress && !shipTo) return onError(whyNot('address'))
     setBusy(true)
     onError('')
     // (Apple Pay brings the address saved in it: the demo's stand-in for it says so, and the demo's store
     // makes one up to keep, as the real one keeps Apple Pay's own)
-    const placed = await backend.paid('demo', { product: product.id, option, count, points, promo, shipTo: shipTo || undefined, ...(!byCard ? { wallet: true } : {}), ...(email !== undefined ? { email: email.trim(), name: (name ?? '').trim() } : {}) })
+    const placed = await backend.paid('demo', { product: product.id, option, count, points, promo, shipTo: shipTo || undefined, ...(!card ? { wallet: true } : {}), ...(email !== undefined ? { email: email.trim(), name: (name ?? '').trim() } : {}) })
     setBusy(false)
     if ('error' in placed) onError(whyNot(placed.error))
     else onDone(placed)
   }
+  // Both ways at once, the quick one first: the stand-in for Apple Pay, which asks for nothing; then where it
+  // goes, and the stand-in for a card
+  if (together)
+    return (
+      <>
+        <button type="button" className="ui-btn" data-busy={busy || undefined} disabled={busy} onClick={() => pay(false)}>
+          Pay with Apple Pay
+        </button>
+        <Or />
+        {address}
+        <button type="button" className="ui-btn sec" data-busy={busy || undefined} disabled={busy} onClick={() => pay(true)}>
+          Pay {fmtCents(cents)}
+        </button>
+      </>
+    )
   if (!byCard)
     return (
       <>
-        <button type="button" className="ui-btn" data-busy={busy || undefined} disabled={busy} onClick={pay}>
+        <button type="button" className="ui-btn" data-busy={busy || undefined} disabled={busy} onClick={() => pay()}>
           Pay with Apple Pay
         </button>
         <button type="button" className="ui-btn sec" disabled={busy} onClick={() => (onError(''), onCard())}>
@@ -99,7 +138,7 @@ function DemoPay({ backend, product, option, count, points, promo, cents, shipTo
   return (
     <>
       {needsAddress && address}
-      <button type="button" className={`ui-btn${waiting ? ' off' : ''}`} data-busy={busy || undefined} disabled={busy || waiting} onClick={pay}>
+      <button type="button" className={`ui-btn${waiting ? ' off' : ''}`} data-busy={busy || undefined} disabled={busy || waiting} onClick={() => pay()}>
         {waiting ? 'Confirm Address' : `Pay ${fmtCents(cents)}`}
       </button>
       <Others onOptions={onOptions} off={busy} />
@@ -121,7 +160,7 @@ const stripeJs = () =>
     document.head.append(script)
   }))
 
-function StripePay({ backend, product, option, count, points, promo, cents, stripeKey, shipTo, needsAddress, email, name, byCard, onCard, onOptions, address, onDone, onError, pale, ownAddress }: Props) {
+function StripePay({ backend, product, option, count, points, promo, cents, stripeKey, shipTo, needsAddress, email, name, byCard, onCard, onOptions, address, onDone, onError, pale, ownAddress, together, check }: Props) {
   const express = useRef<HTMLDivElement>(null)
   const cardBox = useRef<HTMLDivElement>(null)
   const kit = useRef<{ stripe: any; elements: any } | null>(null)
@@ -135,8 +174,9 @@ function StripePay({ backend, product, option, count, points, promo, cents, stri
   const [ready, setReady] = useState<'loading' | 'ready' | 'failed'>('loading')
   const [wallet, setWallet] = useState(true)
   const [busy, setBusy] = useState(false)
-  // With no wallet on this device the card is the only way, and is open from the start
-  const card = byCard || !wallet
+  // With no wallet on this device the card is the only way, and is open from the start (as it is where both
+  // ways are set out at once)
+  const card = byCard || !wallet || !!together
 
   /** The payment itself: the store says how much (never the page), Stripe takes it, and the store checks with Stripe that it came. */
   const take = async (shipping?: unknown): Promise<Failed | null> => {
@@ -191,7 +231,9 @@ function StripePay({ backend, product, option, count, points, promo, cents, stri
         const button = elements.create('expressCheckout', {
           buttonType: { applePay: 'plain', googlePay: 'plain' },
           buttonTheme: pale ? { applePay: 'black', googlePay: 'black' } : { applePay: 'white', googlePay: 'white' },
-          buttonHeight: pale ? 50 : 52,
+          // (the store's own checkout has small buttons: Dom, 1 Dec, "purchase buttons in a smaller, luxury way".
+          // 40 is the least Stripe's own button can be, and the card's button under it is made the same)
+          buttonHeight: pale ? 50 : together ? 40 : 52,
           // With no address on file the wallet is asked for one, and it is kept
           shippingAddressRequired: needsAddress,
           // Shipping is already in the amount: it is the same wherever the thing goes
@@ -215,7 +257,7 @@ function StripePay({ backend, product, option, count, points, promo, cents, stri
       gone = true
       for (const element of made) element.destroy()
     }
-  }, [product.id, option, count, cents, stripeKey, needsAddress, pale]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [product.id, option, count, cents, stripeKey, needsAddress, pale, together]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const waiting = needsAddress && !shipTo
   /** The button is put off for the want of an address, unless the page has a field of its own for one. */
@@ -225,7 +267,10 @@ function StripePay({ backend, product, option, count, points, promo, cents, stri
     if (mail.current !== undefined && !(named.current ?? '').trim()) return onError(whyNot('name'))
     if (mail.current !== undefined && !anEmail(mail.current)) return onError(whyNot('email'))
     // A card gives no address: one has to be on file, or typed above
-    if (waiting) return onError(whyNot('address'))
+    // (where both ways are set out at once, the page says what is wrong with the address in its own fields)
+    if (together) {
+      if (check && !check()) return
+    } else if (waiting) return onError(whyNot('address'))
     setBusy(true)
     onError('')
     const failed = await take()
@@ -240,19 +285,22 @@ function StripePay({ backend, product, option, count, points, promo, cents, stri
           The payment form did not load. Check your connection and open this again.
         </p>
       )}
-      <div ref={express} className="pay-express" hidden={!wallet || card} />
+      {/* (set out at once, the quick way stays where it is, over the card: Apple Pay, or Google Pay or Link where a device has those) */}
+      <div ref={express} className="pay-express" hidden={!wallet || (card && !together)} />
+      {together && wallet && <Or />}
       {!card && (
         <button type="button" className="ui-btn sec" onClick={() => (onError(''), onCard())}>
           Pay with card
         </button>
       )}
       <div className="pay-card" hidden={!card}>
-        {card && needsAddress && address}
+        {together ? address : card && needsAddress && address}
         <div ref={cardBox} />
-        <button type="button" className={`ui-btn${off ? ' off' : ''}`} data-busy={busy || undefined} disabled={busy || off || ready !== 'ready'} onClick={payByCard}>
-          {off ? 'Confirm Address' : `Pay ${fmtCents(cents)}`}
+        {/* (with the quick way over it the card's button is the quieter of the two; on a device with no wallet it is the one thing to press) */}
+        <button type="button" className={`ui-btn${together ? (wallet ? ' sec' : '') : off ? ' off' : ''}`} data-busy={busy || undefined} disabled={busy || (off && !together) || ready !== 'ready'} onClick={payByCard}>
+          {off && !together ? 'Confirm Address' : `Pay ${fmtCents(cents)}`}
         </button>
-        {wallet && <Others onOptions={onOptions} off={busy} />}
+        {wallet && !together && <Others onOptions={onOptions} off={busy} />}
       </div>
     </>
   )

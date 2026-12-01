@@ -33,7 +33,6 @@ const D = WIN('dashboard')
 const KEPT = 'shrug:events.v1'
 const TEAM = { email: 'team@example.com', name: 'Tess Team', phone: '4155550151' }
 const MEMBER = { email: 'member@example.com', name: 'Morgan Member', phone: '4155550152' }
-const ADDRESS = 'Tess Team\n1 Example St\nSan Francisco, CA 94110'
 const SAYS = 'This browser’s own activity. The live site will show everyone’s.'
 const AXE = (() => {
   try {
@@ -208,14 +207,13 @@ const AXE = (() => {
   fig = await figures(p)
   check('the team: a piece looked at in Own is counted as art looked at, and the store’s card has a line for it', of(events, 'product_viewed') === 1 && of(events, 'product_viewed', { kind: 'art', layout: 'desktop' }) === 1 && fig['store/art-viewed'] === '1' && fig['store/art-checkout'] === '0' && fig['store/all-viewed'] === '1', JSON.stringify({ viewed: events.filter((e) => e.event === 'product_viewed'), fig }))
   await f.locator('.ui-col .ui-btn').first().click()
-  await f.locator('.ui-btn', { hasText: 'Pay with card' }).waitFor({ timeout: 20000 })
+  await f.locator('.ui-pay .ui-btn', { hasText: /^Pay \$/ }).waitFor({ timeout: 20000 })
   await p.waitForTimeout(700)
   events = await kept(p)
   fig = await figures(p)
   check('the team: its checkout begun is counted, though nothing has been ordered', of(events, 'checkout_begun') === 1 && of(events, 'checkout_begun', { kind: 'art' }) === 1 && of(events, 'order_placed') === 0 && fig['store/art-checkout'] === '1' && fig['store/art-ordered'] === '0', JSON.stringify({ begun: events.filter((e) => e.event === 'checkout_begun'), fig }))
-  await f.locator('.ui-btn', { hasText: 'Pay with card' }).click()
-  await f.locator('textarea.ui-area').waitFor({ timeout: 20000 })
-  await f.locator('textarea.ui-area').fill(ADDRESS)
+  // (where it goes is typed a part at a time, under the ways to pay, since 1 Dec: lib.cjs, `address`)
+  await A.address(f, { name: 'Tess Team' })
   await p.waitForTimeout(900)
   await f.locator('.ui-col .ui-btn').last().click()
   await f.locator('.ui-check').waitFor({ timeout: 20000 })

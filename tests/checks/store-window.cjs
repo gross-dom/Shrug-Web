@@ -46,7 +46,10 @@ const check = (name, ok, detail = '') => {
     await p.waitForSelector(`${WIN(app)}[data-open]`, { timeout: 20000 })
     await p.waitForTimeout(500)
   }
-  const words = async (f, sel = '.ui-col') => (await f.locator(sel).first().innerText()).replace(/\s*\n\s*/g, ' | ')
+  // (a list to choose from, the country at checkout, is said as the one that is chosen: lib.cjs, `said`)
+  const words = (f, sel = '.ui-col') => f.locator(sel).first().evaluate(A.said)
+  /** Checkout, as it stands in a store's frame: its parts, its one sum, its buttons and its fields (lib.cjs, `checkout`). */
+  const checkoutOf = (f) => f.locator('.ui-col.co').evaluate(A.checkout)
   /** Log In, from the desk's menu bar, as someone new: an email, the six digits its inbox was sent (every address
    * is proved before a number is asked: Dom, 1 Dec), a number, six digits, a name. */
   const logInNew = async (p, email, phone, name) => {
@@ -98,7 +101,6 @@ const check = (name, ok, detail = '') => {
     await p.waitForTimeout(600)
     return f.locator('body').evaluate(() => ({ pack: !!document.querySelector('#stage, #pack, #ripBtn'), fields: document.querySelectorAll('#email, #code').length }))
   }
-  const ADDRESS = 'Riley Chen\n1 Example St\nSan Francisco, CA 94110'
   /** The name on a member's card, against its window (ink.cjs; the section at the foot of this file says what is held, and why):
    * whether its ink is 14 clear of the window's line at its left and under it, no nearer at its right, and its lines apart. */
   const ROOM = 14
@@ -111,10 +113,26 @@ const check = (name, ok, detail = '') => {
       const buttons = [...col.querySelectorAll('.ui-btn')]
       return buttons.length > 0 && buttons.every((b) => { const r = b.getBoundingClientRect(); return r.top >= c.top - 1 && r.bottom <= c.bottom + 1 })
     })
+  /** Whether the button that takes the card, the last in checkout's column, is whole in sight in it: not under its foot, to be scrolled to. */
+  const cardInSight = (f) =>
+    f.locator('.ui-col').first().evaluate((col) => {
+      const c = col.getBoundingClientRect()
+      const buttons = [...col.querySelectorAll('.ui-btn')]
+      const r = buttons[buttons.length - 1]?.getBoundingClientRect()
+      return !!r && r.top >= c.top - 1 && r.bottom <= c.bottom + 1
+    })
 
   /** The books that are somebody else's, which Shrug likes and shows after its own (Dom, 1 Dec: "we want to link
    * out to Amazon links for a handful of the books that we've shot that we love"): each, and who it is by. */
-  const LOVED = [['Zero to One', 'Peter Thiel with Blake Masters'], ['The Almanack of Naval Ravikant', 'Eric Jorgenson'], ['The Anthology of Balaji', 'Eric Jorgenson'], ['Read Write Own', 'Chris Dixon'], ['The Messy Middle', 'Scott Belsky'], ['Secrets of Sand Hill Road', 'Scott Kupor'], ['Measure What Matters', 'John Doerr'], ['The Beginning of Infinity', 'David Deutsch'], ['The Everything Store', 'Brad Stone'], ['Who Is Michael Ovitz?', 'Michael Ovitz'], ['Runnin’ Down a Dream', 'Bill Gurley'], ['Life at the Speed of Play', 'Mark Pincus'], ['Incorruptible', 'Eric Ries']]
+  const LOVED = [['Zero to One', 'Peter Thiel with Blake Masters', '0804139296'], ['The Almanack of Naval Ravikant', 'Eric Jorgenson', '1544514212'], ['The Anthology of Balaji', 'Eric Jorgenson', '1544542917'], ['Read Write Own', 'Chris Dixon', '0593731387'], ['The Messy Middle', 'Scott Belsky', '0735218072'], ['Secrets of Sand Hill Road', 'Scott Kupor', '059308358X'], ['Measure What Matters', 'John Doerr', '0525536221'], ['The Beginning of Infinity', 'David Deutsch', '0143121359'], ['The Everything Store', 'Brad Stone', '0316219266'], ['Who Is Michael Ovitz?', 'Michael Ovitz', '1591845548'], ['Runnin’ Down a Dream', 'Bill Gurley', '0593799666'], ['Life at the Speed of Play', 'Mark Pincus', '0063352575'], ['Incorruptible', 'Eric Ries', 'B0FWZZBPZB']]
+  /** What each one's page says of it under who it is by (Dom, 1 Dec: "use the short description of the book found on
+   * Amazon"): the store's own lines, read from where it keeps them (store/shared/loved.ts), by the name each book
+   * is kept under there ("the-messy-middle"). */
+  const LOVED_LINES = A.kept('loved', 'LOVED_LINES')
+  const lovedId = (name) => name.toLowerCase().replace(/[’']/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+  /** Shrug's own four, and what each one's page says of it (Dom, 1 Dec; store/shared/books.ts): by its name, and where its page is. */
+  const OURS = [['Chromatic', 'chromatic'], ['Build the Future', 'build-the-future'], ['In Plain Sight', 'in-plain-sight'], ['WS Catalog', 'catalog']]
+  const BOOK_LINES = A.kept('books', 'BOOK_LINES')
   /** Read's Book Store, as its shelf stands: the books of the first list, the heading after it, and the books of the list under that. Of each book: its name, the line under it, what its cover is marked with, where it is in its list, and what is on its cover. */
   const bookStore = (p) =>
     p.evaluate((W) => {
@@ -132,10 +150,26 @@ const check = (name, ok, detail = '') => {
       const a = col.querySelector('a.ui-btn')
       const u = a ? new URL(a.href) : null
       const under = col.querySelector('.ui-name h1')?.nextElementSibling
-      return { says: col.innerText.replace(/\s*\n\s*/g, ' | '), name: col.querySelector('.ui-name h1')?.textContent ?? null, by: under?.matches('.ui-by') ? under.textContent : null, link: a ? { says: a.textContent.trim(), site: `${u.protocol}//${u.hostname}${u.pathname}`, asks: u.searchParams.get('k'), among: u.searchParams.get('i'), tab: a.target, rel: a.rel.split(/\s+/).sort().join(' ') } : null, others: col.querySelectorAll('button, .ui-btn:not(a), input, select, textarea').length, sums: col.querySelectorAll('.ui-card.rows, .ui-own, .ui-qty, .ui-promo, .ui-range, .ui-badge').length, money: /\$\d|\bpoints?\b|shipping|pre-order|sold out|free\b/i.test(col.innerText) }
+      // (what the book is, under who it is by: its words, and how they are set)
+      const about = col.querySelector('.ui-name .ui-about')
+      const set = about ? getComputedStyle(about) : null
+      const tall = about ? about.getBoundingClientRect().height / parseFloat(set.lineHeight) : 0
+      const rest = about ? col.innerText.replace(about.innerText, '') : col.innerText
+      return { says: col.innerText.replace(/\s*\n\s*/g, ' | '), name: col.querySelector('.ui-name h1')?.textContent ?? null, by: under?.matches('.ui-by') ? under.textContent : null, about: about ? { says: about.textContent, is: about.tagName, after: about.previousElementSibling?.matches('.ui-by') ? 'by' : (about.previousElementSibling?.tagName ?? null), type: set.fontSize, lead: +(parseFloat(set.lineHeight) / parseFloat(set.fontSize)).toFixed(2), lines: Math.round(tall), perLine: Math.round(about.textContent.length / Math.max(1, Math.round(tall))) } : null, link: a ? { says: a.textContent.trim(), site: `${u.protocol}//${u.hostname}${u.pathname}`, asks: u.search, tab: a.target, rel: a.rel.split(/\s+/).sort().join(' ') } : null, others: col.querySelectorAll('button, .ui-btn:not(a), input, select, textarea').length, sums: col.querySelectorAll('.ui-card.rows, .ui-own, .ui-qty, .ui-promo, .ui-range, .ui-badge, .co-sum').length, money: /\$\d|\bpoints?\b|shipping|pre-order|sold out|free\b/i.test(rest) }
     })
-  /** Whether that page is the book's, with the way to Amazon and nothing of a price: its name, "by" whoever under it, and one link, "Purchase on Amazon", which opens in a tab of its own, with no way back to this page, on a search of Amazon's books for its name and who it is by. */
-  const elsewhere = (page, name, by) => !!page && page.name === name && page.by === `by ${by}` && !!page.link && page.link.says === 'Purchase on Amazon (opens in a new tab)' && page.link.site === 'https://www.amazon.com/s' && page.link.asks === `${name} ${by}` && page.link.among === 'stripbooks' && page.link.tab === '_blank' && page.link.rel === 'noopener noreferrer' && page.others === 0 && page.sums === 0 && !page.money && page.says === `${name} | by ${by} | Purchase on Amazon | (opens in a new tab)`
+  /** Whether that page is the book's, with the way to Amazon and nothing of a price: its name, "by" whoever under it, what the book is (its line, where the store has one), and one link, "Purchase on Amazon", which opens in a tab of its own, with no way back to this page, on the book's own page on Amazon (amazon.com/dp/ and Amazon's number for it: Dom, 1 Dec. It was a search of Amazon's books until then). */
+  const elsewhere = (page, name, by) => { const said = LOVED_LINES[lovedId(name)]; const dp = LOVED.find(([book]) => book === name)?.[2]; return !!page && !!dp && page.name === name && page.by === `by ${by}` && !!page.link && page.link.says === 'Purchase on Amazon (opens in a new tab)' && page.link.site === `https://www.amazon.com/dp/${dp}` && page.link.asks === '' && page.link.tab === '_blank' && page.link.rel === 'noopener noreferrer' && page.others === 0 && page.sums === 0 && !page.money && (page.about?.says ?? '') === (said ?? '') && page.says === [name, `by ${by}`, ...(said ? [said] : []), 'Purchase on Amazon', '(opens in a new tab)'].join(' | ') }
+  /** A book's photograph on its own page, against the tile it is in: which it is, whether it has arrived, whether it fills the tile from edge to edge, whether the tile's height at least is filled, whether the book's cover (the box the store keeps for it) is whole in the tile, and whether the photograph's own light is behind it. */
+  const lovedShot = (frame) =>
+    frame.locator('.ui-media').evaluate((fig) => {
+      const img = fig.querySelector('.ui-media-pic')
+      const t = fig.getBoundingClientRect()
+      const r = img.getBoundingClientRect()
+      const cs = getComputedStyle(img)
+      const n = (name) => parseFloat(cs.getPropertyValue(name))
+      const box = { left: r.left + (n('--cx') - n('--bw') / 2) * r.width, right: r.left + (n('--cx') + n('--bw') / 2) * r.width, top: r.top + (n('--cy') - n('--bh') / 2) * r.height, foot: r.top + (n('--cy') + n('--bh') / 2) * r.height }
+      return { src: (img.currentSrc || img.src).split('/').pop().replace(/(-s|-l)?\.webp$/, ''), loaded: img.complete && img.naturalWidth > 300, about: img.classList.contains('about'), tile: `${Math.round(t.width)}x${Math.round(t.height)}`, fills: r.left <= t.left + 0.5 && r.right >= t.right - 0.5 && r.top <= t.top + 0.5 && r.bottom >= t.bottom - 0.5, tall: r.top <= t.top + 0.5 && r.bottom >= t.bottom - 0.5, spare: Math.round(Math.max(0, r.left - t.left)), whole: box.left >= t.left + 4 && box.top >= t.top + 4 && box.right <= t.right - 4 && box.foot <= t.bottom - 4, unstretched: Math.abs(r.width / r.height - img.naturalWidth / img.naturalHeight) < 0.01, soft: !!fig.querySelector('.ui-media-bg'), dots: fig.querySelectorAll('.ui-dots button').length }
+    })
   /** The row at the foot of a piece's page: its price and how it stands at the left, and its button at the right. */
   const ownRow = (frame) => frame.locator('.ui-own').evaluate((row) => { const b = row.querySelector('.ui-btn'); const says = row.querySelector('.ui-own__says'); const r = row.getBoundingClientRect(); const br = b.getBoundingClientRect(); const sr = says.getBoundingClientRect(); return { says: says.innerText.replace(/\s+/g, ' ').trim(), button: b.textContent.trim(), tall: Math.round(br.height), wide: Math.round(br.width), type: getComputedStyle(b).fontSize, atRight: Math.abs(r.right - br.right) <= 1, atLeft: Math.abs(sr.left - r.left) <= 1, beside: sr.right <= br.left && Math.abs((sr.top + sr.bottom) / 2 - (br.top + br.bottom) / 2) <= 2, room: Math.round(r.width) } })
 
@@ -155,7 +189,7 @@ const check = (name, ok, detail = '') => {
   const LIBRARY = 'Frequently Asked: Preview | In Their Words: 10 points | The Portfolio: 20 points'
 
   // ================= Own (the art), to a visitor: six pieces, in dollars, and nothing else of the store's
-  let t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty' })
+  let t = A.keeping(await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty' }))
   let p = t.page
   await p.waitForTimeout(1600)
   await openApp(p, 'store')
@@ -170,13 +204,13 @@ const check = (name, ok, detail = '') => {
   // (No price is said on the shelf, Dom 27 Nov: a piece says its price on its own page, which is looked at below)
   // (Each piece is sold two ways, on acrylic and framed, each a product: the shelf shows a piece once. And nothing
   // is said of how many there are or are left: Dom, 30 Nov, "Remove 50 of 50 left from ArtStore completely")
-  check('it opens straight on the six pieces, with no pack before them, each once, five by their names and the sixth, still to come, by its number: nothing said of how many there are or are left, and none with a price on the shelf', !art.pack && art.names.length === 6 && ['America Must Win', 'Becoming Steve Jobs', 'Outatime', 'Return of the Jedi', 'Tesla Flying', 'Art No. 6'].every((name, i) => art.names[i] === name) && art.names.every((n) => !/\$\d/.test(n) && !/left|edition|acrylic|framed/i.test(n)), JSON.stringify(art.names))
-  // Five of the six have their photographs (Dom's, 26 Nov). On the shelf each piece is its artwork, flat and
+  check('it opens straight on the six pieces, with no pack before them, each once, by the names Shrug gives them (the sixth is An Extraordinary Life since 1 Dec; it went by its number until then): nothing said of how many there are or are left, and none with a price on the shelf', !art.pack && art.names.length === 6 && ['America Must Win', 'Becoming Steve Jobs', 'Outatime', 'Return of the Jedi', 'Tesla Flying', 'An Extraordinary Life'].every((name, i) => art.names[i] === name) && art.names.every((n) => !/\$\d/.test(n) && !/left|edition|acrylic|framed/i.test(n)), JSON.stringify(art.names))
+  // All six have their pictures (five Dom's photographs of 26 Nov, the sixth his two of 1 Dec). On the shelf each piece is its artwork, flat and
   // whole, and never its photograph as an object on white (Dom, 30 Nov: "Use full image on the view all ArtStore
   // page. No renders out there"): the tile is the artwork's own shape, so nothing of it is cut off and nothing
   // is left round it, and the tiles of a row are one height
   const artShelf = await f.locator('.ui-prod').evaluateAll((tiles) => tiles.map((tile) => { const img = tile.querySelector('.ui-prod-pic img'); const box = tile.querySelector('.ui-prod-pic').getBoundingClientRect(); return img ? { src: (img.currentSrc || img.src).split('/').pop().replace(/(-s|-l)?\.webp$/, ''), loaded: img.complete && img.naturalWidth > 300, whole: Math.abs(box.width / box.height - img.naturalWidth / img.naturalHeight) < 0.03, top: Math.round(box.top), tall: Math.round(box.height) } : null }))
-  check('five of the six pieces have their artwork on the shelf (not the photograph of the piece on white), each whole in a tile of its own shape, and the sixth has none yet', artShelf.slice(0, 5).every((x) => x && /^art-[a-z-]+-3$/.test(x.src) && x.whole && x.loaded) && new Set(artShelf.slice(0, 5).map((x) => x.src)).size === 5 && artShelf[5] === null, JSON.stringify(artShelf))
+  check('each of the six pieces has its artwork on the shelf (not the photograph of the piece on white, nor of it framed), each whole in a tile of its own shape', artShelf.length === 6 && artShelf.slice(0, 5).every((x) => x && /^art-[a-z-]+-3$/.test(x.src) && x.whole && x.loaded) && !!artShelf[5] && artShelf[5].src === 'art-an-extraordinary-life-1' && artShelf[5].whole && artShelf[5].loaded && new Set(artShelf.map((x) => x.src)).size === 6, JSON.stringify(artShelf))
   check('the tiles of a row are one height, and no two pieces are the same shape for it', artShelf.slice(0, 5).every((x) => artShelf.filter((y) => y && y.top === x.top).every((y) => Math.abs(y.tall - x.tall) <= 2)) && new Set(artShelf.slice(0, 5).map((x) => x.top)).size >= 2, JSON.stringify(artShelf))
   await f.locator('.ui-prod').nth(2).click()
   await f.locator('.ui-col .ui-btn').first().waitFor({ timeout: 20000 })
@@ -236,8 +270,8 @@ const check = (name, ok, detail = '') => {
   check('a visitor can buy any of them: beside the button is what it costs and that it can be had now, with nothing added for shipping', fits.every((v) => v.says === 'Own today' && v.line === '$150 · Available now'), JSON.stringify(fits.map((v) => [v.says, v.line])))
   // (the lines are the site's own, one for each piece that has a name: store/shared/art.ts. Until 1 Dec every piece said "A one-line write-up goes here.")
   // (four of the lines are Dom's own words, of 2 Dec, held to the letter; Outatime's is set the way his are)
-  const LINES = { 'America Must Win': 'A red and blue collage built around Scale AI’s Washington Post ad of January 2025: “America must win the AI War.”', 'Becoming Steve Jobs': 'Celebrating Steve on a scatter of photographs, washed in deep blue with a flash of red.', Outatime: 'The California plate from Back to the Future over a dark collage of the Roadster, in orange and teal.', 'Return of the Jedi': 'The film’s Japanese poster, over sepia photographs of a table of Mafia mid-game.', 'Tesla Flying': 'The Roadster seen from behind, lifting off on its thrusters, in the middle of a neon collage of red and green.' }
-  check('each of the five named pieces has one line under its name saying what is in it, in Dom’s words, and no other piece’s; none is a stand-in for a line still to be written; and the sixth, which has no name or picture yet, has no line', fits.slice(0, 5).every((v) => v.words.length === 1 && v.words[0] === LINES[v.name]) && new Set(fits.slice(0, 5).map((v) => v.name)).size === 5 && fits.every((v) => !/write-up|goes here|lorem/i.test(v.words.join(' '))) && fits[5].name === 'Art No. 6' && fits[5].words.length === 0, JSON.stringify(fits.map((v) => [v.name, v.words])))
+  const LINES = { 'America Must Win': 'A red and blue collage built around Scale AI’s Washington Post ad of January 2025: “America must win the AI War.”', 'Becoming Steve Jobs': 'Celebrating Steve on a scatter of photographs, washed in deep blue with a flash of red.', Outatime: 'The California plate from Back to the Future over a dark collage of the Roadster, in orange and teal.', 'Return of the Jedi': 'The film’s Japanese poster, over sepia photographs of a table of Mafia mid-game.', 'Tesla Flying': 'The Roadster seen from behind, lifting off on its thrusters, in the middle of a neon collage of red and green.', 'An Extraordinary Life': 'ESPN’s “Kobe Bryant: An Extraordinary Life” issue, over a scatter of photographs washed in red and gold.' }
+  check('each of the six pieces has one line under its name saying what is in it (four in Dom’s words, two set the way his are), and no other piece’s; none is a stand-in for a line still to be written', fits.length === 6 && fits.every((v) => v.words.length === 1 && v.words[0] === LINES[v.name]) && new Set(fits.map((v) => v.name)).size === 6 && fits.every((v) => !/write-up|goes here|lorem/i.test(v.words.join(' '))) && fits[5].name === 'An Extraordinary Life', JSON.stringify(fits.map((v) => [v.name, v.words])))
   check('every piece, the sixth too, says what it is made of and its size, 11 × 17 inches, and has the switch to Framed Wood', fits.length === 6 && fits.every((v) => /^MATERIAL \| Acrylic \| SIZE \| 11 × 17 inches$/i.test(v.facts) && v.ways === 'Acrylic | Framed Wood'), JSON.stringify(fits.map((v) => [v.name, v.facts, v.ways])))
 
   // ---- logging in while a piece is being looked at: still on it, no pack over it, and the price is theirs
@@ -255,22 +289,44 @@ const check = (name, ok, detail = '') => {
 
   // ---- they buy it: an address the first time, and it is theirs
   await f.locator('.ui-col .ui-btn').first().click()
-  await f.locator('.ui-btn', { hasText: 'Pay with card' }).waitFor({ timeout: 20000 })
+  await f.locator('.ui-pay .ui-btn', { hasText: /^Pay \$/ }).waitFor({ timeout: 20000 })
+  await p.waitForTimeout(600)
   at = await inFrame(p, 'store')
   check('checkout fits the window', at.over <= 0 && at.wide <= 0, JSON.stringify(at))
   sums = await words(f)
-  check('at checkout their points come off the price, in dollars: $150, less $20 for 200 points, and nothing for shipping: $130', /^Checkout \| America Must Win \| Acrylic \|/.test(sums) && /Price \| \$150 \|.*200 points \| of your 200 \| −\$20 \|.*Total \| \$130/.test(sums) && !/Shipping/.test(sums), sums)
+  let co = await checkoutOf(f)
+  check('at checkout their points come off the price, in dollars: $150, less $20 for 200 points, and nothing for shipping: $130', /^Checkout \| America Must Win \| Acrylic \|/.test(sums) && /\| 200 points \| of your 200 \| −\$20 \| Total using 200 points \| \$130 \| Price \$150 \|/.test(sums) && !/Shipping/.test(sums), sums)
+  // The final purchase screen, made simpler (Dom, 1 Dec: "this can be simplified on the final purchase screen.
+  // Total price using X points = price. Enter code can therefore be a little more prominent. And purchase buttons
+  // in a smaller, luxury way that matches with the ArtStore checkout… apple pay streamlines this (using their
+  // saved address) so use ordering logic to improve this flow"). It is the store's one checkout: a piece's here,
+  // a book's in Read and a chair's in Workspace alike (workspace.cjs holds the chair's)
+  check('what it comes to is one line, which says what is paid and with how many points: “Total using 200 points”, $130. There is no table of sums; quietly under the line is what the sum is made of, here the price alone', co.rows === 0 && co.total === 'Total using 200 points' && co.sum === '$130' && co.made === 'Price $150' && !/MSRP|VIP price|Shipping/.test(sums), JSON.stringify({ rows: co.rows, total: co.total, sum: co.sum, made: co.made }))
+  // (Dom, 1 Dec, of the points and their slider: "tighten this a little to save space". The two were two rows of the table, 90 tall)
+  check('over it, in the same card, are the points they are using, of how many they have, and what those take off, with the slider close under them: the two are under 60 tall together, where they were 90', co.points === '200 | 200 points | of your 200 | −$20' && co.slider && co.pointsTall > 0 && co.pointsTall < 60, JSON.stringify({ points: co.points, slider: co.slider, tall: co.pointsTall }))
+  check('“Enter code or referral email” is plainly a field: 40 tall, with a line all round it, rounded corners and a ground of its own, and Apply beside it', co.code?.says === 'Enter code or referral email' && co.code.tall === 40 && co.code.edged && co.code.round >= 8 && !/rgba\(0, 0, 0, 0\)|transparent/.test(co.code.ground) && co.code.apply === 'Apply' && co.code.beside, JSON.stringify(co.code))
+  check('the quick way to pay is first, and asks for nothing: Apple Pay, then a line that says “or pay by card”, and only then where it goes and the button that takes the card, which says what will be paid', co.parts === 'heading > what it is > the sum > code > Pay with Apple Pay > or pay by card > address fields > Pay $130' && co.down, co.parts)
+  check('the buttons that pay are small ones, in one family with “Own today”, the button that led here: 40 tall, in its 14px type', co.pays.length === 2 && co.pays.every((b) => b.tall === 40 && b.type === ownsRow.type) && ownsRow.type === '14px', JSON.stringify(co.pays))
+  check('as it opens the quick way to pay is in sight under checkout’s heading, with the sum and the field for a code over it: nothing has been scrolled away', co.pays[0].says === 'Pay with Apple Pay' && co.pays[0].seen && co.scrolled === 0, JSON.stringify({ pay: co.pays[0], scrolled: co.scrolled }))
+  // (Dom, 1 Dec: "break up title/name/search by postcode… to improve shipping delivery accuracy". It was one box)
+  check('with nowhere on file to send it, where it goes is asked a part at a time, each in a field of its own: whoever it is for (their own name, to begin with), the street, an apartment or suite, the city, the state, the ZIP code, and the country, which is the United States until they say otherwise', co.fields.map((x) => x.said).join(' | ') === 'Full name | Street address | Apartment, suite (optional) | City | State | ZIP code | Country' && co.fields[0].has === 'Riley Chen' && co.fields[6].has === 'United States' && co.fields.slice(1, 6).every((x) => x.has === '') && (await f.locator('.ui-col textarea').count()) === 0, JSON.stringify(co.fields.map((x) => [x.said, x.has])))
+  check('each field tells the browser which part of a shipping address it is, so that an address the browser has saved fills them all at once; and the ZIP code asks for a keypad of digits', co.fields.map((x) => `${x.name}=${x.fills}`).join(' | ') === 'name=shipping name | address-line1=shipping address-line1 | address-line2=shipping address-line2 | city=shipping address-level2 | state=shipping address-level1 | postal-code=shipping postal-code | country=shipping country' && co.fields.find((x) => x.name === 'postal-code').keys === 'numeric' && co.fields.filter((x) => x.keys).length === 1, JSON.stringify(co.fields.map((x) => [x.name, x.fills, x.keys])))
   // (Dom, 30 Nov: pressing Buy "pushes the checkout scroll area on the next screen down and cuts off the title")
   const headOf = () => f.locator('.co-head').evaluate((head) => { const col = head.closest('.ui-col'); const h = head.getBoundingClientRect(); const c = col.getBoundingClientRect(); return { says: head.textContent.trim(), top: Math.round(h.top - c.top), inView: h.top >= 0 && h.bottom <= innerHeight, scrolled: Math.round(col.scrollTop), over: col.scrollHeight - col.clientHeight } })
   let coHead = await headOf()
   check('checkout’s heading is at the head of its column, in sight, with the way back beside it: nothing of it is cut off', coHead.says === 'Checkout' && coHead.top >= 0 && coHead.top <= 4 && coHead.inView && (await f.locator('.co-head a[aria-label="Back to America Must Win"]').count()) === 1, JSON.stringify(coHead))
-  await f.locator('.ui-btn', { hasText: 'Pay with card' }).click()
-  await f.locator('textarea.ui-area').waitFor({ timeout: 20000 })
-  await f.locator('textarea.ui-area').fill(ADDRESS)
+  // (a ZIP code that cannot be one, first: what is certain is checked, and said where it is typed)
+  await A.address(f, { zip: '9411' })
+  await f.locator('.ui-pay .ui-btn').last().click()
+  await p.waitForTimeout(700)
+  co = await checkoutOf(f)
+  check('a ZIP code that cannot be one is not taken: the card’s button, pressed, buys nothing; over the fields, beside “Ship to”, it says that a US ZIP code is five digits or nine, that field alone is marked, and the keyboard is put in it', co.told === 'A US ZIP code is five digits, or nine.' && co.fields.filter((x) => x.bad).map((x) => x.name).join() === 'postal-code' && co.keyboard === 'postal-code' && (await f.locator('.ui-check').count()) === 0, JSON.stringify({ told: co.told, keyboard: co.keyboard, bad: co.fields.filter((x) => x.bad).map((x) => x.name) }))
+  await f.locator('.co-addr input[name="postal-code"]').fill('94110')
   await p.waitForTimeout(900)
+  co = await checkoutOf(f)
   const pay = (await f.locator('.ui-col .ui-btn').last().innerText()).trim()
   coHead = await headOf()
-  check('with the address asked for under the sums, the button that pays is still in sight, not under the window’s foot', await paysInSight(f), '')
+  check('with the address being typed under the ways to pay, the button that takes the card is in sight, not under the window’s foot; and with a ZIP code of five digits nothing is said to be wrong', (await cardInSight(f)) && co.told === null && co.fields.every((x) => !x.bad), JSON.stringify({ told: co.told, over: co.over, scrolled: co.scrolled }))
   await f.locator('.ui-col .ui-btn').last().click()
   await f.locator('.ui-check').waitFor({ timeout: 20000 })
   await p.waitForTimeout(1200)
@@ -316,7 +372,7 @@ const check = (name, ok, detail = '') => {
   check('three doors along its head lead into the stores', doors === 'Own | Read | Workspace', doors)
   check('My VIP is not wider than its window', at.wide <= 0, JSON.stringify(at))
 
-  // ---- the door to Read: five books, and the address is not asked for again
+  // ---- the door to Read: four books, and the address is not asked for again
   /** One of My VIP's doors, by the name on it. */
   const doorTo = (p, name) => p.locator(`${WIN('myvip')} .myvip__door`, { has: p.locator('b', { hasText: new RegExp(`^${name}$`) }) })
   await doorTo(p, 'Read').click()
@@ -328,7 +384,8 @@ const check = (name, ok, detail = '') => {
   const readName = await p.evaluate(({ R, O }) => { const of = (W, sel) => { const w = document.querySelector(W); const n = w?.querySelector(sel); if (!n) return null; const cs = getComputedStyle(n); return { left: Math.round(n.getBoundingClientRect().left - w.getBoundingClientRect().left + parseFloat(cs.paddingLeft)), size: cs.fontSize, weight: cs.fontWeight, family: cs.fontFamily.split(',')[0] } }; return { read: of(R, '.bkbar__title[data-name]'), own: of(O, '.storebar__name') } }, { R: WIN('books'), O: WIN('store') })
   check('Read’s name is at the left of its bar, after the window’s lights, in the letters the other stores’ names are in: 17px, bold', !!readName.read && readName.read.left < 110 && readName.read.size === '17px' && readName.read.weight === '700' && (!readName.own || (readName.own.left === readName.read.left && readName.own.size === readName.read.size && readName.own.weight === readName.read.weight && readName.own.family === readName.read.family)), JSON.stringify(readName))
   let store = await bookStore(p)
-  check('Shrug’s five books are the first list, with no price on the shelf, and the two to come marked Pre-order at the cover’s corner', store.ours.map((b) => `${b.name}${b.tab ? `: ${b.tab}` : ''}`).join(' | ') === 'Chromatic | Build the Future: Pre-order | What is Shrug? | In Plain Sight: Pre-order | WS Catalog' && store.ours.every((b, i) => b.under === 'Made by Shrug' && b.nth === `${i + 1} of 5`), JSON.stringify(store.ours))
+  // (four of them since 1 Dec, when Dom took one out: "Remove 'What is Shrug' book from Book store")
+  check('Shrug’s four books are the first list, with no price on the shelf, and the two to come marked Pre-order at the cover’s corner; What is Shrug? is not on the shelf', store.ours.map((b) => `${b.name}${b.tab ? `: ${b.tab}` : ''}`).join(' | ') === 'Chromatic | Build the Future: Pre-order | In Plain Sight: Pre-order | WS Catalog' && store.ours.every((b, i) => b.under === 'Made by Shrug' && b.nth === `${i + 1} of 4`) && !/What is Shrug/i.test(JSON.stringify(store)), JSON.stringify(store.ours))
   // (Dom, 1 Dec: "We should prioritise ours at the top, but also share theirs")
   check('after them, under a heading of their own, "Books we love", is a second list, which the heading names: thirteen books that are somebody else’s, each with who it is by under its name where Shrug’s say "Made by Shrug", and none with a tab on its cover or a day it ships', store.lists === 2 && store.head?.says === 'Books we love' && store.head.is === 'H2' && store.head.after && store.head.names && lovedAll(store), JSON.stringify({ head: store.head, theirs: store.theirs.map((b) => [b.name, b.under, b.nth, b.tab]) }))
   check('each book of theirs is under Shrug’s own photograph of it (Dom, 1 Dec): none has a cover drawn from its title', store.theirs.length === 13 && store.theirs.every((b) => b.cover === 'a photograph'), JSON.stringify(store.theirs.map((b) => b.cover)))
@@ -337,36 +394,47 @@ const check = (name, ok, detail = '') => {
   const side = await p.evaluate((W) => [...document.querySelectorAll(`${W} .bk-side button`)].map((x) => `${x.textContent.trim()}${x.getAttribute('aria-current') ? '*' : ''}`).join(' | '), WIN('books'))
   // (the window is Read; the two places in it keep their names)
   check('its sidebar is headed Read, and has the Book Store and the Library, as the Mac\'s Books has them', side === 'Book Store* | Library3' && (await p.locator(`${WIN('books')} .bk-side h2`).innerText()) === 'Read', side)
-  await p.locator(`${WIN('books')} .bk-open`, { hasText: 'What is Shrug?' }).click()
+  await p.locator(`${WIN('books')} .bk-open`, { hasText: 'WS Catalog' }).click()
   let k = frameOf(p, 'books')
   await k.locator('.ui-col .ui-btn').first().waitFor({ timeout: 20000 })
   await p.waitForTimeout(500)
   at = await inFrame(p, 'books')
   const head = await p.evaluate((W) => ({ title: document.querySelector(`${W} .bkbar__title`).textContent, back: document.querySelector(`${W} button.bkbar__back`)?.textContent.trim() ?? null, shelf: document.querySelector(`${W} .bk`).hidden }), WIN('books'))
-  check('a book opens on the store\'s own page for it, in the same window, under its name, with a way back', at.path === '/vip/store/' && at.search === '?k=books&p=what-is-shrug' && head.title === 'What is Shrug?' && head.back === 'Book Store' && head.shelf, JSON.stringify({ at, head }))
+  check('a book opens on the store\'s own page for it, in the same window, under its name, with a way back', at.path === '/vip/store/' && at.search === '?k=books&p=catalog' && head.title === 'WS Catalog' && head.back === 'Book Store' && head.shelf, JSON.stringify({ at, head }))
   check('a book\'s page fits the window', at.over <= 0 && at.wide <= 0, JSON.stringify(at))
   const others = await k.locator('.ui-rail a, .ui-rail button').evaluateAll((els) => els.map((el) => el.textContent.replace(/\s+/g, ' ').trim()).join(' | '))
   check('what is along its foot is the other books, and nothing of another store', /Chromatic/.test(others) && !/Art No|America Must Win|Workspace/.test(others), others)
   await k.locator('.ui-col .ui-btn').first().click()
-  await k.locator('.ui-btn', { hasText: 'Pay with card' }).waitFor({ timeout: 20000 })
-  const bookOut = await words(k)
+  await k.locator('.ui-pay .ui-btn', { hasText: /^Pay \$/ }).waitFor({ timeout: 20000 })
   await p.waitForTimeout(700)
-  check('both ways to pay are in sight at Read’s checkout', await paysInSight(k), '')
-  check('at Read\'s checkout the address from Own is already there, and is not asked for', /Ship to \| Riley Chen \| 1 Example St \| San Francisco, CA 94110 \| Change/.test(bookOut) && (await k.locator('textarea.ui-area').count()) === 0, bookOut)
-  await k.locator('.ui-btn', { hasText: 'Pay with card' }).click()
-  await p.waitForTimeout(600)
-  if (await k.locator('.ui-col .ui-btn', { hasText: /^Pay \$/ }).count()) await k.locator('.ui-col .ui-btn', { hasText: /^Pay \$/ }).click()
+  const bookOut = await words(k)
+  co = await checkoutOf(k)
+  check('both ways to pay are in sight at Read’s checkout, with everything else it has: for a member with an address on file nothing of checkout is under the window’s foot', (await paysInSight(k)) && co.over <= 0 && co.pays.map((b) => b.says).join(' | ') === 'Pay with Apple Pay | Pay $105' && co.pays.every((b) => b.seen), JSON.stringify({ over: co.over, pays: co.pays }))
+  check('at Read\'s checkout the address from Own is already there, and is not asked for: it is said in a line under “or pay by card”, with the way to change it, and there are no fields for one', co.onFile === 'Ship to Riley Chen, 1 Example St, San Francisco, CA 94110 | Change' && co.fields.length === 0 && co.parts === 'heading > what it is > the sum > code > Pay with Apple Pay > or pay by card > address on file > Pay $105' && co.down && /\| or pay by card \| Ship to Riley Chen, 1 Example St, San Francisco, CA 94110 \| Change \| Pay \$105$/.test(bookOut) && (await k.locator('.co-to .co-text').getAttribute('aria-label')) === 'Change the shipping address', bookOut)
+  // (their points went on the piece: there are none to use, and nothing is said of points)
+  check('a book is posted, and its checkout says what that costs under the one line it comes to: “Total”, $105, and under it the price and the shipping', co.rows === 0 && co.total === 'Total' && co.sum === '$105' && co.made === 'Price $100 · Shipping $5' && co.points === null && !co.slider && /^Checkout \| WS Catalog \| Total \| \$105 \| Price \$100 · Shipping \$5 \|/.test(bookOut), JSON.stringify({ total: co.total, sum: co.sum, made: co.made, points: co.points }))
+  // The address on file, changed there and then: its parts are read back into the fields
+  await k.locator('.co-to .co-text').click()
+  await p.waitForTimeout(700)
+  co = await checkoutOf(k)
+  check('Change opens the fields with the address on file read back into them, a part to each, and the keyboard in the first; the line that said it is gone, and Cancel is beside “Ship to”', co.fields.map((x) => x.has).join(' | ') === 'Riley Chen | 1 Example St |  | San Francisco | CA | 94110 | United States' && co.onFile === null && co.keyboard === 'name' && (await k.locator('.co-addr .co-text').innerText()).trim() === 'Cancel', JSON.stringify({ fields: co.fields.map((x) => x.has), keyboard: co.keyboard }))
+  check('with the fields open the button that takes the card is in sight under them', await cardInSight(k), JSON.stringify({ over: co.over, scrolled: co.scrolled }))
+  await k.locator('.co-addr .co-text').click()
+  await p.waitForTimeout(500)
+  co = await checkoutOf(k)
+  check('Cancel puts the fields away: the address on file is said in its line again, as it was, with the keyboard on Change', co.onFile === 'Ship to Riley Chen, 1 Example St, San Francisco, CA 94110 | Change' && co.fields.length === 0 && co.keyboard === 'Change', JSON.stringify({ onFile: co.onFile, keyboard: co.keyboard }))
+  await k.locator('.ui-pay .ui-btn', { hasText: /^Pay \$/ }).click()
   await k.locator('.ui-check').waitFor({ timeout: 20000 })
   await p.waitForTimeout(900)
   await p.locator(`${WIN('books')} button.bkbar__back`).click()
   await p.waitForTimeout(700)
   const mine = await p.evaluate((W) => ({ shelf: !document.querySelector(`${W} .bk`).hidden, library: document.querySelector(`${W} .bk-side button:nth-of-type(2)`).textContent.replace(/\s+/g, ' ').trim() }), WIN('books'))
-  check('bought, and back at the shelf: the book says they own it', mine.shelf && /What is Shrug\?: You own this/.test(await shelf()), JSON.stringify({ mine, shelf: await shelf() }))
+  check('bought, and back at the shelf: the book says they own it', mine.shelf && /WS Catalog: You own this/.test(await shelf()), JSON.stringify({ mine, shelf: await shelf() }))
   // ---- a book that is somebody else's (Dom, 1 Dec: "they should have a 'Purchase on Amazon' button that takes
   // them to the Amazon link for the product"). It opens its page as any book does; it has no price here and
   // cannot be ordered here, and where a book of Shrug's has its button it has the way to Amazon, in a tab of its
-  // own. (Until Shrug gives each its own page there, that is a search of Amazon's books for its name and who it
-  // is by. The link is read, not followed: nothing here depends on Amazon.)
+  // own: the book's own page there, by Amazon's number for it (Dom, 1 Dec; until then it was a search of Amazon's
+  // books for its name and who it is by). The link is read, not followed: nothing here depends on Amazon.
   await p.locator(`${WIN('books')} .bk-open`, { hasText: 'Zero to One' }).click()
   await k.locator('.ui-col a.ui-btn', { hasText: 'Purchase on Amazon' }).waitFor({ timeout: 20000 })
   await p.waitForTimeout(500)
@@ -374,12 +442,30 @@ const check = (name, ok, detail = '') => {
   let theirs = await theirPage(k)
   const theirHead = await p.evaluate((W) => ({ title: document.querySelector(`${W} .bkbar__title`).textContent, back: document.querySelector(`${W} button.bkbar__back`)?.textContent.trim() ?? null, shelf: document.querySelector(`${W} .bk`).hidden }), WIN('books'))
   check('a book of theirs opens its own page in the same window, as a book of Shrug’s does: under its name, with the way back to the Book Store, and it fits the window', at.path === '/vip/store/' && at.search === '?k=books&p=loved-zero-to-one' && theirHead.title === 'Zero to One' && theirHead.back === 'Book Store' && theirHead.shelf && at.over <= 0 && at.wide <= 0, JSON.stringify({ at, theirHead }))
-  check('its page says who it is by under its name, and where the button would be has a link, "Purchase on Amazon", which opens in a tab of its own with no way back to this page, on Amazon’s books searched for its name and who it is by', elsewhere(theirs, 'Zero to One', 'Peter Thiel with Blake Masters'), JSON.stringify(theirs))
+  check('its page says who it is by under its name, then what the book is, and where the button would be has a link, "Purchase on Amazon", which opens in a tab of its own with no way back to this page, on the book’s own page on Amazon', elsewhere(theirs, 'Zero to One', 'Peter Thiel with Blake Masters'), JSON.stringify(theirs))
+  // (Dom, 1 Dec: "Use a full screen photo for the preview + use the short description of the book found on Amazon")
+  check('what the book is, under who it is by, is its own line from Amazon, word for word as the store keeps it (store/shared/loved.ts), set as a paragraph to read and not a caption: the page’s own 15px, well leaded, some fifty characters to a line', !!LOVED_LINES['zero-to-one'] && theirs.about?.says === LOVED_LINES['zero-to-one'] && theirs.about.is === 'P' && theirs.about.after === 'by' && theirs.about.type === '15px' && theirs.about.lead >= 1.5 && theirs.about.lines >= 3 && theirs.about.perLine >= 35 && theirs.about.perLine <= 62, JSON.stringify(theirs.about))
+  // Its photograph fills the tile. Shrug's photographs of these books are upright, and the tile is not: the
+  // photograph is drawn across the whole tile, about the book, and cut at its head and foot. It is never drawn
+  // so large that the book's cover is cut: a cover that is most of its photograph (three of the thirteen, at this
+  // size of window) is as large as leaves it whole, the tile's height filled, and what the tile has to spare at
+  // its sides is the photograph's own light, out of focus, which its sides fade into
+  const lovedShots = []
+  for (const [name] of LOVED) {
+    await k.locator(`.ui-rail ol a[href*="p=loved-${lovedId(name)}"]`).evaluate((a) => a.click())
+    await k.locator(`.ui-media-pic[src*="loved-${lovedId(name)}-"]`).waitFor({ timeout: 20000 })
+    await k.locator('.ui-media-pic').evaluate((img) => img.complete || new Promise((done) => { img.addEventListener('load', done, { once: true }); setTimeout(done, 8000) }))
+    await p.waitForTimeout(350)
+    lovedShots.push({ name, ...(await lovedShot(k)), line: (await k.locator('.ui-name .ui-about').count()) ? await k.locator('.ui-name .ui-about').innerText() : null, over: (await inFrame(p, 'books')).over })
+  }
+  check('each of the thirteen books’ pages has Shrug’s photograph of it, one picture, in its own shape, with the book’s cover whole in the tile and room about it', lovedShots.length === 13 && lovedShots.every((x) => x.src === `loved-${lovedId(x.name)}-1` && x.loaded && x.about && x.whole && x.unstretched && x.dots === 0), JSON.stringify(lovedShots.filter((x) => !(x.loaded && x.about && x.whole && x.unstretched)).map((x) => [x.name, x.src, x.loaded, x.whole])))
+  check('the photograph fills the tile from edge to edge wherever the cover leaves it room to (ten of the thirteen, in the window as it opens), and is never small on a dim ground: where it cannot, the tile’s height is filled and the photograph’s own light is at its sides', lovedShots.filter((x) => x.fills).length >= 10 && lovedShots.every((x) => x.fills || (x.tall && x.soft && x.spare > 0 && x.spare < 90)), JSON.stringify(lovedShots.map((x) => [x.name, x.tile, x.fills ? 'fills' : `spare ${x.spare}`])))
+  check('and each page says that book’s own line, word for word as the store keeps it, and still fits the window', lovedShots.every((x) => !!LOVED_LINES[lovedId(x.name)] && x.line === LOVED_LINES[lovedId(x.name)] && x.over <= 0), JSON.stringify(lovedShots.filter((x) => x.line !== LOVED_LINES[lovedId(x.name)] || x.over > 0).map((x) => [x.name, x.over, x.line])))
   check('nothing of a price or an order is on it, for a member with an address on file either: no price, no sums, no points, no quantity, no field for a code, and nothing to press but the link', theirs.sums === 0 && theirs.others === 0 && !theirs.money && (await k.locator('.ui-col .ui-item, .ui-col .co-head').count()) === 0, JSON.stringify(theirs))
   await p.locator(`${WIN('books')} button.bkbar__back`).click()
   await p.waitForTimeout(600)
   store = await bookStore(p)
-  check('back at the shelf, the book they looked at is as it was: nothing says it is theirs, or anything else of how it stands', lovedAll(store) && store.ours.find((b) => b.name === 'What is Shrug?')?.tab === 'You own this', JSON.stringify(store.theirs.slice(0, 2)))
+  check('back at the shelf, the book they looked at is as it was: nothing says it is theirs, or anything else of how it stands', lovedAll(store) && store.ours.find((b) => b.name === 'WS Catalog')?.tab === 'You own this', JSON.stringify(store.theirs.slice(0, 2)))
   await p.locator(`${WIN('books')} .bk-side button`, { hasText: 'Library' }).click()
   await p.waitForTimeout(400)
   // (two of the three cost points to open, and say what on their covers; the third is free, a preview as all
@@ -450,6 +536,13 @@ const check = (name, ok, detail = '') => {
   check('Escape closes the book, back at the Library', (await p.locator(`${WIN('books')} .rd`).count()) === 0 && (await shelf()) === LIBRARY, await shelf())
   // ---- a book's page in the store: its pictures, and the arrows over them
   await p.locator(`${WIN('books')} .bk-side button`, { hasText: 'Book Store' }).click(); await p.waitForTimeout(300)
+  // (The shelf is drawn afresh after the reader. Each of the thirteen has had its own page open by now, with a
+  // larger size of its photograph than its cover wants: the browser begins to ask for that size again and gives
+  // it up for the cover's own, which `A.wrong` does not count as something gone wrong. What is held here is that
+  // nothing is missing for it: every cover on the shelf has its photograph)
+  const covers = await p.evaluate(async (W) => { const all = [...document.querySelectorAll(`${W} .bk-shelf .bk-cover img`)]; for (const img of all) { img.scrollIntoView({ block: 'center' }); if (!img.complete) await new Promise((done) => { img.addEventListener('load', done, { once: true }); img.addEventListener('error', done, { once: true }); setTimeout(done, 6000) }) } document.querySelector(`${W} .bk-shelf .bk-cover`)?.scrollIntoView({ block: 'center' }); return all.map((img) => ({ src: (img.currentSrc || img.src).split('/').pop(), there: img.complete && img.naturalWidth > 100 })) }, WIN('books'))
+  await p.waitForTimeout(300)
+  check('back at the Book Store after the reader, every cover on the shelf has its photograph: Shrug’s own that have one, and each of the thirteen', covers.length >= 15 && covers.every((c) => c.there) && covers.filter((c) => /^loved-/.test(c.src)).length === 13, JSON.stringify(covers.filter((c) => !c.there)))
   await p.locator(`${WIN('books')} .bk-open`, { hasText: 'Chromatic' }).click()
   k = frameOf(p, 'books')
   await k.locator('.ui-media-pic').first().waitFor({ timeout: 20000 }); await p.waitForTimeout(500)
@@ -471,12 +564,19 @@ const check = (name, ok, detail = '') => {
   const threeOf = await sumsOf()
   check('a book’s page asks how many: one to begin with, and one fewer cannot be pressed', /^Quantity \| − \| 1 \| \+ \| Price \| \$40/.test(one) && !/×/.test(one), one)
   check('three of it are three times its price, said as "3 × $40", with the postage once', /^Quantity \| − \| 3 \| \+ \| Price · 3 × \$40 \| \$120 \|/.test(threeOf) && /Shipping \| \$5 \|/.test(threeOf), threeOf)
+  // (and at checkout, where how many is said again, in the line under the one sum: it was a row of its own until 1 Dec)
+  await k.locator('.ui-col .ui-btn', { hasText: /^Buy/ }).click()
+  await k.locator('.ui-pay .ui-btn', { hasText: /^Pay \$/ }).waitFor({ timeout: 20000 }); await p.waitForTimeout(500)
+  const threeOut = await checkoutOf(k)
+  check('at checkout three of it come to one line, $125, and the line under it says the price of the three, how many at what each, and the postage once', threeOut.total === 'Total' && threeOut.sum === '$125' && threeOut.made === 'Price $120 (3 × $40) · Shipping $5' && threeOut.pays.map((b) => b.says).join(' | ') === 'Pay with Apple Pay | Pay $125', JSON.stringify({ total: threeOut.total, sum: threeOut.sum, made: threeOut.made, pays: threeOut.pays }))
+  await k.locator('.co-head a').click(); await k.locator('.ui-qty').waitFor({ timeout: 20000 }); await p.waitForTimeout(300)
+  check('back from checkout, the book’s page still has three of it', (await sumsOf()) === threeOf, await sumsOf())
   await k.locator('.ui-qty button[aria-label="One fewer"]').click(); await k.locator('.ui-qty button[aria-label="One fewer"]').click(); await p.waitForTimeout(300)
   check('and back to one, it is as it was', (await sumsOf()) === one && (await k.locator('.ui-qty button[aria-label="One fewer"]').isDisabled()), await sumsOf())
   await p.locator(`${WIN('books')} button.bkbar__back`).click(); await p.waitForTimeout(500)
   // My VIP was asked again by the desk when the book was bought: the order is there without a reload
   home = await words(v, 'body')
-  check('the book is in My VIP\'s orders at once, beside the piece from Own', /What is Shrug\?/.test(home) && /America Must Win/.test(home), home.slice(home.indexOf('Purchase history'), home.indexOf('Purchase history') + 260))
+  check('the book is in My VIP\'s orders at once, beside the piece from Own', /WS Catalog/.test(home) && /America Must Win/.test(home), home.slice(home.indexOf('Purchase history'), home.indexOf('Purchase history') + 260))
 
   // ---- closed and opened again, and after a reload: it is where it was left
   await p.locator('.dock [data-dock-app="myvip"]').click()
@@ -488,7 +588,7 @@ const check = (name, ok, detail = '') => {
   await p.waitForTimeout(900)
   at = await inFrame(p, 'myvip')
   check('closed and opened again from the desk\'s sheet: My VIP is in front, where it was left, and the sheet is put away', (await front(p)) === 'myvip' && (await p.locator('.account').count()) === 0 && at.path === '/vip/store/' && at.search === '?k=yours', JSON.stringify({ front: await front(p), at }))
-  check('nothing went wrong on the way', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
+  check('nothing went wrong on the way', A.wrong(t).length === 0, A.wrong(t).join(' | '))
   await p.reload({ waitUntil: 'load' })
   await p.waitForTimeout(1800)
   if (!(await p.locator(`${WIN('myvip')}[data-open]`).count())) await openApp(p, 'myvip')
@@ -499,7 +599,7 @@ const check = (name, ok, detail = '') => {
   await t.ctx.close()
 
   // ================= My VIP, to a visitor, and to someone who logs in there
-  t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty' })
+  t = A.keeping(await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty' }))
   p = t.page
   await p.waitForTimeout(1600)
   await openApp(p, 'myvip')
@@ -535,17 +635,17 @@ const check = (name, ok, detail = '') => {
   await p.locator('.account__row', { hasText: 'Log Out' }).click()
   await p.waitForTimeout(1500)
   check('logged out from the desk: the stores lose the balance, and My VIP is the door again', (await bar(p, 'store')).wallet === null && (await bar(p, 'myvip')).wallet === null && (await v.locator('.ui-door').count()) === 1, JSON.stringify({ store: await bar(p, 'store'), myvip: await bar(p, 'myvip') }))
-  check('nothing went wrong on the way (My VIP)', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
+  check('nothing went wrong on the way (My VIP)', A.wrong(t).length === 0, A.wrong(t).join(' | '))
   await t.ctx.close()
 
   // ================= Read, to a visitor
-  t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty' })
+  t = A.keeping(await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty' }))
   p = t.page
   await p.waitForTimeout(1600)
   await openApp(p, 'books')
   await p.waitForSelector(`${WIN('books')} .bk-open`, { timeout: 20000 })
   store = await bookStore(p)
-  check('a visitor to Read sees Shrug’s five books, and after them, under "Books we love", the thirteen that are somebody else’s, each with who it is by', store.ours.length === 5 && (await p.locator(`${WIN('books')} .bk-open`).first().innerText()).replace(/\s*\n\s*/g, ' | ').startsWith('Chromatic | Made by Shrug') && store.head?.says === 'Books we love' && store.head.after && lovedAll(store) && (await p.locator(`${WIN('books')} .bk-open`).count()) === 18, JSON.stringify({ ours: store.ours.map((b) => b.name), head: store.head, theirs: store.theirs.map((b) => [b.name, b.under]) }))
+  check('a visitor to Read sees Shrug’s four books, and after them, under "Books we love", the thirteen that are somebody else’s, each with who it is by: seventeen in all', store.ours.length === 4 && (await p.locator(`${WIN('books')} .bk-open`).first().innerText()).replace(/\s*\n\s*/g, ' | ').startsWith('Chromatic | Made by Shrug') && store.head?.says === 'Books we love' && store.head.after && lovedAll(store) && (await p.locator(`${WIN('books')} .bk-open`).count()) === 17, JSON.stringify({ ours: store.ours.map((b) => b.name), head: store.head, theirs: store.theirs.map((b) => [b.name, b.under]) }))
   // ---- one of theirs, to a visitor: its page, and the way to Amazon; nothing asks them to log in, there being nothing here to buy
   await p.locator(`${WIN('books')} .bk-open`, { hasText: 'The Almanack of Naval Ravikant' }).click()
   k = frameOf(p, 'books')
@@ -553,10 +653,10 @@ const check = (name, ok, detail = '') => {
   await p.waitForTimeout(500)
   at = await inFrame(p, 'books')
   theirs = await theirPage(k)
-  check('a book of theirs opens for a visitor on its own page, which fits the window: who it is by, and "Purchase on Amazon", a link to Amazon’s books searched for it, in a tab of its own', at.search === '?k=books&p=loved-the-almanack-of-naval-ravikant' && at.over <= 0 && at.wide <= 0 && elsewhere(theirs, 'The Almanack of Naval Ravikant', 'Eric Jorgenson'), JSON.stringify({ at, theirs }))
+  check('a book of theirs opens for a visitor on its own page, which fits the window: who it is by, what the book is, and "Purchase on Amazon", a link to the book’s own page on Amazon, in a tab of its own', at.search === '?k=books&p=loved-the-almanack-of-naval-ravikant' && at.over <= 0 && at.wide <= 0 && elsewhere(theirs, 'The Almanack of Naval Ravikant', 'Eric Jorgenson'), JSON.stringify({ at, theirs }))
   check('it has no price, no sums and no field for a code, and nothing on it asks a visitor to log in', theirs.sums === 0 && theirs.others === 0 && !theirs.money && !/log in|sign in/i.test(theirs.says) && (await p.locator('.account').count()) === 0, JSON.stringify(theirs))
   const lovedRail = await k.locator('.ui-rail ol a').evaluateAll((all) => all.map((a) => `${a.textContent.replace(/\s+/g, ' ').trim()}${a.hasAttribute('aria-current') ? '*' : ''}`))
-  check('along its foot are the eighteen books, Shrug’s five first, with nothing under the name of one of theirs (not that it is to be pre-ordered, having no price), and the one open marked', lovedRail.length === 18 && lovedRail.slice(0, 5).join(' | ') === 'Chromatic | Build the Future | What is Shrug? | In Plain Sight | WS Catalog' && lovedRail.slice(5).join(' | ') === LOVED.map(([name]) => `${name}${name === 'The Almanack of Naval Ravikant' ? '*' : ''}`).join(' | '), lovedRail.join(' | '))
+  check('along its foot are the seventeen books, Shrug’s four first, with nothing under the name of one of theirs (not that it is to be pre-ordered, having no price), and the one open marked', lovedRail.length === 17 && lovedRail.slice(0, 4).join(' | ') === 'Chromatic | Build the Future | In Plain Sight | WS Catalog' && lovedRail.slice(4).join(' | ') === LOVED.map(([name]) => `${name}${name === 'The Almanack of Naval Ravikant' ? '*' : ''}`).join(' | '), lovedRail.join(' | '))
   await p.locator(`${WIN('books')} button.bkbar__back`).click()
   await p.waitForTimeout(600)
   await p.locator(`${WIN('books')} .bk-side button`, { hasText: 'Library' }).click()
@@ -595,6 +695,35 @@ const check = (name, ok, detail = '') => {
   await p.waitForTimeout(600)
   const back = await p.evaluate((W) => !document.querySelector(`${W} .bk`).hidden, WIN('books'))
   check('"View all" on a book\'s page comes back to the shelf', back, '')
+  // ---- Shrug's four books, each on its own page (Dom, 1 Dec): what each is, in a line of Shrug's own (store/
+  // shared/books.ts), and Build the Future's photographs: its cover on a grey ground, which leads, and four spreads
+  const ours = []
+  for (const [name, id] of OURS) {
+    await p.locator(`${WIN('books')} .bk-open`, { hasText: name }).first().click()
+    await k.locator('.ui-col .ui-btn').first().waitFor({ timeout: 20000 })
+    await k.locator('.ui-media-pic').first().evaluate((img) => img.complete || new Promise((done) => { img.addEventListener('load', done, { once: true }); setTimeout(done, 8000) })).catch(() => {})
+    await p.waitForTimeout(450)
+    const here = await inFrame(p, 'books')
+    const shot = await k.locator('.ui-media').evaluate((fig) => { const img = fig.querySelector('.ui-media-pic'); const ground = fig.querySelector('.ui-media-ground'); const a = fig.getBoundingClientRect(); const b = img?.getBoundingClientRect(); return { src: img ? (img.currentSrc || img.src).split('/').pop().replace(/(-s|-l)?\.webp$/, '') : null, loaded: !!img && img.complete && img.naturalWidth > 300, whole: !!b && b.left >= a.left - 1 && b.right <= a.right + 1 && b.top >= a.top - 1 && b.bottom <= a.bottom + 1, ground: ground ? getComputedStyle(ground).backgroundColor : null, dim: !!fig.querySelector('.ui-media-bg'), alt: img?.alt ?? null, at: fig.querySelector('.ui-dots')?.getAttribute('aria-label') ?? null, dots: fig.querySelectorAll('.ui-dots button').length } })
+    ours.push({ name, search: here.search, over: here.over, wide: here.wide, title: (await k.locator('.ui-name h1').innerText()).trim(), words: await k.locator('.ui-name p').allInnerTexts(), shot })
+    await p.locator(`${WIN('books')} button.bkbar__back`).click()
+    await p.waitForTimeout(450)
+  }
+  check('each of Shrug’s four books opens on its own page, which fits the window, and says under its name what the book is: Shrug’s own line for it, word for word as the store keeps it, and no stand-in for a line still to be written', ours.length === 4 && ours.every((b, i) => b.search === `?k=books&p=${OURS[i][1]}` && b.title === b.name && b.over <= 0 && b.wide <= 0 && !!BOOK_LINES[b.name.toLowerCase()] && b.words.length === 1 && b.words[0] === BOOK_LINES[b.name.toLowerCase()] && !/write-up|goes here|lorem/i.test(b.words.join(' '))) && new Set(ours.map((b) => b.words[0])).size === 4, JSON.stringify(ours.map((b) => [b.name, b.search, b.over, b.words])))
+  const btf = ours.find((b) => b.name === 'Build the Future')?.shot
+  // (its cover is a book in the middle of a plain grey ground: the photograph fills its place edge to edge, so the book is as large as the place allows, with no ground painted round it and nothing dim behind it)
+  check('Build the Future’s page opens on the photograph of its cover, which fills its place with nothing dim round it, and has five pictures: the cover and four of its spreads', !!btf && btf.src === 'build-the-future-1' && btf.loaded && btf.whole && btf.ground === null && !btf.dim && btf.dots === 5 && btf.at === 'Picture 1 of 5' && /cover/i.test(btf.alt ?? ''), JSON.stringify(btf))
+  // (the book Dom took out of the Book Store on 1 Dec: an address that was sent to someone while it was on the
+  // shelf still opens the store, on the books that are there)
+  const gone = await t.ctx.newPage()
+  const goneErrors = []
+  gone.on('pageerror', (e) => goneErrors.push(String(e)))
+  await gone.goto(new URL('vip/store/?k=books&p=what-is-shrug', BASE).href, { waitUntil: 'load' })
+  await gone.locator('.ui-shop .ui-prod').first().waitFor({ timeout: 20000 }).catch(() => {})
+  await gone.waitForTimeout(500)
+  const landed = await gone.evaluate(() => ({ names: [...document.querySelectorAll('.ui-shop .ui-prod .ui-prod-cap b')].map((el) => el.textContent.replace(/\s+/g, ' ').trim()), page: !!document.querySelector('.ui-main'), says: document.body.innerText.replace(/\s+/g, ' ').slice(0, 160), title: document.title }))
+  await gone.close()
+  check('What is Shrug? is on no shelf, and the address its page had lands on the books that are: the seventeen, Shrug’s four first, with no page of a book that is not there and nothing gone wrong', landed.names.length === 17 && landed.names.slice(0, 4).join(' | ') === 'Chromatic | Build the Future | In Plain Sight | WS Catalog' && !landed.names.some((name) => /What is Shrug/i.test(name)) && !landed.page && !/What is Shrug|not found|error|undefined/i.test(landed.says) && goneErrors.length === 0, JSON.stringify({ ...landed, names: landed.names.slice(0, 6), goneErrors }))
   // ---- "Log In to Unlock": the desk's own sheet, and then the same dialog with their points in it
   await p.locator(`${WIN('books')} .bk-side button`, { hasText: 'Library' }).click()
   await p.waitForTimeout(300)
@@ -621,11 +750,11 @@ const check = (name, ok, detail = '') => {
   robin.wallet = (await bar(p, 'books')).wallet
   robin.points = (/Points ?([\d,]+) pts/.exec(await sheet(p)) ?? [])[1] ?? null
   check('a member who is not an LP unlocks it with their points: pressed, it takes exactly 10 of their 200, the book opens in the reader, and its cover says Unlocked from then on', robin.reader === 'In Their Words' && robin.ask === null && robin.wallet === '190' && robin.points === '190' && (await shelf()) === 'Frequently Asked: Preview | In Their Words: Unlocked | The Portfolio: 20 points', JSON.stringify({ ...robin, shelf: await shelf() }))
-  check('nothing went wrong on the way (Read)', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
+  check('nothing went wrong on the way (Read)', A.wrong(t).length === 0, A.wrong(t).join(' | '))
   await t.ctx.close()
 
   // ================= an LP: the balance with its comma, every piece and book at the window's size, and the window's least
-  t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty' })
+  t = A.keeping(await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty' }))
   p = t.page
   await p.waitForTimeout(1600)
   await logInLP(p, 'lp@example.test', '4155550177')
@@ -657,7 +786,7 @@ const check = (name, ok, detail = '') => {
   await f.locator('.ui-range').waitFor({ timeout: 20000 })
   await p.waitForTimeout(500)
   const free = await words(f)
-  check('an LP’s points cover a piece whole: checkout comes to $0, with the field for a code or a referral email under the sums and one button to confirm', /Price \| \$150 \|.*1,500 points \| of your 8,400 \| −\$150 \|.*Total \| \$0 \| Code or referral email \| Apply \| Confirm order$/.test(free), free)
+  check('an LP’s points cover a piece whole: checkout comes to $0, “Total using 1,500 points”, with the field for a code or a referral email under it; with nothing left to pay there is one way to finish, and no Apple Pay: where it goes, and one button to confirm', /\| 1,500 points \| of your 8,400 \| −\$150 \| Total using 1,500 points \| \$0 \| Price \$150 \| Code or referral email \| Apply \| Ship to \| Full name \| Street address \| Apartment, suite \(optional\) \| City \| State \| ZIP code \| Country \| United States \| Confirm order$/.test(free) && !/Apple Pay|or pay by card/.test(free), free)
   // "Enter code or referral email" (Dom, 1 Dec): one field at checkout that takes either. A code of Shrug's takes a
   // share off the price, and the points are worked out against what is left; the email address of whoever sent
   // them works as a code does, where it is one Shrug keeps (Dom, 2 Dec: "We will add the emails & codes in
@@ -673,7 +802,7 @@ const check = (name, ok, detail = '') => {
     await go.click()
     await f.locator('.ui-promo__said').waitFor({ timeout: 10000 })
     const unknown = await promo()
-    check('a code the store does not know is refused, and says so beside the field; the sums are as they were', unknown.alert === 'That isn’t a code we know.' && unknown.bad === 'true' && !unknown.on && /Total \| \$0 \|/.test(await words(f)), JSON.stringify(unknown))
+    check('a code the store does not know is refused, and says so beside the field; the sums are as they were', unknown.alert === 'That isn’t a code we know.' && unknown.bad === 'true' && !unknown.on && /\| Total using 1,500 points \| \$0 \| Price \$150 \|/.test(await words(f)), JSON.stringify(unknown))
     await field.fill('not a code!')
     await go.click()
     await p.waitForTimeout(300)
@@ -683,7 +812,7 @@ const check = (name, ok, detail = '') => {
     await go.click()
     await f.locator('.ui-promo__said').waitFor({ timeout: 10000 })
     const stranger = await promo()
-    check('an email address that is not one the store keeps is refused as a code that is not one is, in words of its own; nothing is taken off and nothing is kept', stranger.alert === 'That isn’t a referral email we know.' && stranger.bad === 'true' && !stranger.on && /Price \| \$150 \|.*1,500 points \| of your 8,400 \| −\$150 \|.*Total \| \$0 \|/.test(await words(f)) && !/Referred by/.test(await words(f)), JSON.stringify(stranger))
+    check('an email address that is not one the store keeps is refused as a code that is not one is, in words of its own; nothing is taken off and nothing is kept', stranger.alert === 'That isn’t a referral email we know.' && stranger.bad === 'true' && !stranger.on && /\| 1,500 points \| of your 8,400 \| −\$150 \| Total using 1,500 points \| \$0 \| Price \$150 \|/.test(await words(f)) && !/Referred by/.test(await words(f)), JSON.stringify(stranger))
     await field.fill('LP@example.test')
     await go.click()
     await f.locator('.ui-promo__said').waitFor({ timeout: 10000 })
@@ -693,20 +822,20 @@ const check = (name, ok, detail = '') => {
     await f.locator('.ui-promo.is-on').waitFor({ timeout: 10000 })
     await p.waitForTimeout(300)
     const coded = await words(f)
-    check('a code of Shrug’s, entered in either case and with Return, takes its share off the price: a row says the code and what it takes off, and the points are worked out against what is left', /Price \| \$150 \| Code VIP10 · 10% off \| −\$15 \|.*1,350 points \| of your 8,400 \| −\$135 \|.*Total \| \$0 \| Code VIP10 · 10% off \| Remove \| Confirm order$/.test(coded), coded)
+    check('a code of Shrug’s, entered in either case and with Return, takes its share off the price: the line under the sum says the code and what it takes off, and the points are worked out against what is left', /\| 1,350 points \| of your 8,400 \| −\$135 \| Total using 1,350 points \| \$0 \| Price \$150 · Code VIP10 −\$15 \| Code VIP10 · 10% off \| Remove \| Ship to \|.*\| Confirm order$/.test(coded), coded)
     await f.locator('.ui-promo__go').click()
     await field.waitFor({ timeout: 10000 })
     await p.waitForTimeout(300)
     const back = await words(f)
-    check('Remove takes it back: the price is whole again, with every point it will take put towards it', /Price \| \$150 \|.*1,500 points \| of your 8,400 \| −\$150 \|.*Total \| \$0 \| Code or referral email \| Apply \| Confirm order$/.test(back), back)
+    check('Remove takes it back: the price is whole again, with every point it will take put towards it', /\| 1,500 points \| of your 8,400 \| −\$150 \| Total using 1,500 points \| \$0 \| Price \$150 \| Code or referral email \| Apply \| Ship to \|.*\| Confirm order$/.test(back), back)
     await field.fill('Friend@Example.com')
     await go.click()
     await f.locator('.ui-promo.is-on').waitFor({ timeout: 10000 })
     await p.waitForTimeout(300)
     const sent = await words(f)
-    check('the email address of whoever sent them, where it is one the store keeps, works as a code does, in either case: a row says who referred them and what that takes off, and the points are worked out against what is left', /Price \| \$150 \| Referred by friend@example\.com · 10% off \| −\$15 \|.*1,350 points \| of your 8,400 \| −\$135 \|.*Total \| \$0 \| Referred by friend@example\.com · 10% off \| Remove \| Confirm order$/.test(sent) && !/Code /.test(sent), sent)
-    const row = await f.locator('.ui-card.rows .code').evaluate((el) => { const col = el.closest('.ui-col').getBoundingClientRect(); const box = el.getBoundingClientRect(); return { inside: box.left >= col.left - 0.5 && box.right <= col.right + 0.5, wide: el.scrollWidth - el.clientWidth } })
-    check('that row, which is longer than a code’s, is whole within the column', row.inside && row.wide <= 0, JSON.stringify(row))
+    check('the email address of whoever sent them, where it is one the store keeps, works as a code does, in either case: the line under the sum says who referred them and what that takes off, and the points are worked out against what is left', /\| 1,350 points \| of your 8,400 \| −\$135 \| Total using 1,350 points \| \$0 \| Price \$150 · Referred by friend@example\.com −\$15 \| Referred by friend@example\.com · 10% off \| Remove \| Ship to \|.*\| Confirm order$/.test(sent) && !/Code /.test(sent), sent)
+    const row = await f.locator('.co-made').evaluate((el) => { const col = el.closest('.ui-col').getBoundingClientRect(); const box = el.getBoundingClientRect(); return { inside: box.left >= col.left - 0.5 && box.right <= col.right + 0.5, wide: el.scrollWidth - el.clientWidth } })
+    check('that line, which is longer than a code’s, is whole within the column', row.inside && row.wide <= 0, JSON.stringify(row))
     await f.locator('.ui-promo__go').click()
     await field.waitFor({ timeout: 10000 })
     await p.waitForTimeout(300)
@@ -715,10 +844,16 @@ const check = (name, ok, detail = '') => {
   for (let i = 0; i < 40; i++) await p.keyboard.press('ArrowLeft')
   await p.waitForTimeout(500)
   const eased = await words(f)
-  check('an LP can ease the points off and pay more by card: the sums follow', /Total \| \$\d{2,3} \|/.test(eased) && !/Total \| \$0 \|/.test(eased), eased)
-  await f.locator('.ui-btn', { hasText: 'Pay with card' }).waitFor({ timeout: 20000 })
+  check('an LP can ease the points off and pay more by card: the sum follows, and says how many points it is using now', /\| Total using [\d,]+ points \| \$\d{2,3} \| Price \$150 \|/.test(eased) && !/\| \$0 \|/.test(eased), eased)
+  await f.locator('.ui-pay .ui-btn', { hasText: /^Pay \$/ }).waitFor({ timeout: 20000 })
   await p.waitForTimeout(900)
-  check('at an LP’s checkout, with points to choose, both ways to pay are in sight', await paysInSight(f), '')
+  co = await checkoutOf(f)
+  // (until 1 Dec the two ways to pay were two buttons, one under the other, and the address was asked for once the
+  // card was chosen: both were in sight. The quick way is first now, and the card's button is under where it goes)
+  check('at an LP’s checkout, with points eased off and something to pay, both ways to pay are there, the quick one first and in sight under the sum and the field for a code', co.parts === `heading > what it is > the sum > code > Pay with Apple Pay > or pay by card > address fields > ${co.pays[1]?.says}` && /^Pay \$\d+/.test(co.pays[1]?.says ?? '') && co.pays[0].seen, JSON.stringify({ parts: co.parts, pays: co.pays }))
+  await f.locator('.co-addr input[name="address-line1"]').focus()
+  await p.waitForTimeout(900)
+  check('…and with the keyboard in the fields for where it goes, the button that takes the card is in sight under them', await cardInSight(f), JSON.stringify({ over: co.over }))
   await p.locator(`${WIN('store')} .storebar__name`).click()
   await f.locator('.ui-prod').first().waitFor({ timeout: 20000 })
   const grip = await p.evaluate((W) => { const g = document.querySelector(`${W} .wf__grip[data-edge="se"]`)?.getBoundingClientRect(); return g ? { x: g.left + g.width / 2, y: g.top + g.height / 2 } : null }, WIN('store'))
@@ -804,20 +939,23 @@ const check = (name, ok, detail = '') => {
   await f.locator('.ui-promo__go').click()
   await f.locator('.ui-promo.is-on').waitFor({ timeout: 10000 })
   await p.waitForTimeout(400)
+  // (points alone give no address: pressed with none typed, it places no order, and says what is wanted)
   await f.locator('.ui-btn', { hasText: 'Confirm order' }).click()
-  await f.locator('textarea.ui-area').waitFor({ timeout: 20000 })
-  await f.locator('textarea.ui-area').fill(ADDRESS)
+  await p.waitForTimeout(700)
+  co = await checkoutOf(f)
+  check('with their points covering it and nowhere on file to send it, Confirm order pressed with no address places no order: beside “Ship to” it says the street is wanted, the first thing missing, with the keyboard put there', co.told === 'Add the street address.' && co.keyboard === 'address-line1' && co.fields[0].has === 'Jordan Avery' && !co.fields[0].bad && (await f.locator('.ui-check').count()) === 0, JSON.stringify({ told: co.told, keyboard: co.keyboard, name: co.fields[0] }))
+  await A.address(f)
   await p.waitForTimeout(900)
-  await f.locator('.ui-col .ui-btn').last().click()
+  await f.locator('.ui-btn', { hasText: 'Confirm order' }).click()
   await f.locator('.ui-check').waitFor({ timeout: 20000 })
   await p.waitForTimeout(1200)
   const referred = await words(f)
   check('an order placed with a referral email is at the price it leaves, $135 of a $150 piece, here in points; its receipt has a row for who referred them and what that took off, where a code’s row would be', /It’s yours\./.test(referred) && /\| Paid \| 1,350 \| 1,350 points \| Referred by \| friend@example\.com, 10% off \| Ship to \|/.test(referred) && !/\| Code \|/.test(referred) && (await bar(p, 'store')).wallet === '7,040', referred.slice(referred.indexOf('Reference'), referred.indexOf('Reference') + 260))
-  check('nothing went wrong on the way (an LP)', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
+  check('nothing went wrong on the way (an LP)', A.wrong(t).length === 0, A.wrong(t).join(' | '))
   await t.ctx.close()
 
   // ================= a visitor buys in Own: an email at the checkout, and the payment makes their account
-  t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty' })
+  t = A.keeping(await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty' }))
   p = t.page
   await p.waitForTimeout(1600)
   await openApp(p, 'store')
@@ -835,19 +973,23 @@ const check = (name, ok, detail = '') => {
   at = await inFrame(p, 'store')
   await p.waitForTimeout(700)
   const framedOut = await words(f)
-  check('checkout for the framed one says which way it is made under the piece’s name, "Framed Wood", at its price, $220', /^Checkout \| Becoming Steve Jobs \| Framed Wood \|/.test(framedOut) && /\| Price \| \$220 \|/.test(framedOut), framedOut)
+  check('checkout for the framed one says which way it is made under the piece’s name, "Framed Wood", at its price, $220', /^Checkout \| Becoming Steve Jobs \| Framed Wood \|/.test(framedOut) && /\| Total \| \$220 \|/.test(framedOut), framedOut)
   const asks = await f.locator('.ui-pair input').evaluateAll((els) => els.map((el) => el.getAttribute('aria-label') || el.placeholder).join(' | '))
-  check('a visitor\'s checkout asks for their name and their email, fits the window, and has both ways to pay in sight', asks === 'Your name | Email for the receipt' && at.over <= 0 && at.wide <= 0 && (await paysInSight(f)), JSON.stringify({ asks, at }))
+  co = await checkoutOf(f)
+  // (until 1 Dec its two ways to pay were both in sight as it opened. The quick way is first now: Apple Pay brings
+  // its own address, and the card's button is under the fields for one)
+  check('a visitor\'s checkout asks for their name and their email at its head, and fits the window; it comes to one line, “Total”, $220, with nothing under it (it is the price, and nothing is added to send a piece), and nothing of points; the quick way to pay is in sight under it as it opens', asks === 'Your name | Email for the receipt' && at.over <= 0 && at.wide <= 0 && co.parts === 'heading > what it is > name and email > the sum > code > Pay with Apple Pay > or pay by card > address fields > Pay $220' && co.down && co.total === 'Total' && co.sum === '$220' && co.made === null && co.points === null && co.pays[0].seen, JSON.stringify({ asks, at, parts: co.parts, total: co.total, sum: co.sum, made: co.made, pays: co.pays }))
   const ring = await f.locator('input.ui-in[type=email]').evaluate((el) => { el.focus(); const cs = getComputedStyle(el); return { offset: cs.outlineOffset, style: cs.outlineStyle } })
   check('the field’s focus ring is drawn inside it, where the panel cannot cut it off', parseFloat(ring.offset) < 0 && ring.style !== 'none', JSON.stringify(ring))
   await f.locator('.ui-pair input').first().fill('Casey Morgan')
   await f.locator('input.ui-in[type=email]').fill('casey@example.test')
+  check('the name they give at its head is who the parcel is for too, until the address is given a name of its own', (await f.locator('.co-addr input[name="name"]').inputValue()) === 'Casey Morgan', await f.locator('.co-addr input[name="name"]').inputValue())
   // (a visitor's own address, the one typed for the receipt, is nobody's referral: said as it is entered)
   await f.locator('.ui-promo__in').fill('Casey@Example.test')
   await f.locator('.ui-promo__go').click()
   await p.waitForTimeout(400)
   const ownSaid = (await f.locator('.ui-promo__said').count()) ? await f.locator('.ui-promo__said').textContent() : null
-  check('a visitor’s own address, the one they gave for their receipt, is not their code either: entered, it is refused, and nothing is taken off', ownSaid === 'That’s your own email. Enter the email of whoever sent you.' && (await f.locator('.ui-promo.is-on').count()) === 0 && /\| Price \| \$220 \|/.test(await words(f)), String(ownSaid))
+  check('a visitor’s own address, the one they gave for their receipt, is not their code either: entered, it is refused, and nothing is taken off', ownSaid === 'That’s your own email. Enter the email of whoever sent you.' && (await f.locator('.ui-promo.is-on').count()) === 0 && /\| Total \| \$220 \|/.test(await words(f)), String(ownSaid))
   await f.locator('.ui-promo__in').fill('')
   await f.locator('.ui-btn', { hasText: 'Apple Pay' }).click()
   await p.waitForTimeout(2600)
@@ -907,7 +1049,7 @@ const check = (name, ok, detail = '') => {
   check('and My VIP’s own page scrolls under the wheel', scrolled.room <= 0 || scrolled.top > 0, JSON.stringify(scrolled))
   const acct = await sheet(p)
   check('with a number given in the store, the desk\'s sheet no longer asks for one', /Points ?[\d,]+ pts[^|]*\| Open My VIP/.test(acct) && !/Add a Phone Number/i.test(acct), acct)
-  check('nothing went wrong on the way (a visitor buys)', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
+  check('nothing went wrong on the way (a visitor buys)', A.wrong(t).length === 0, A.wrong(t).join(' | '))
   await t.ctx.close()
 
   // ================= The name on a member's card stands clear of the card's window (Dom, 1 Dec)
@@ -935,15 +1077,27 @@ const check = (name, ok, detail = '') => {
       await cp.evaluate(() => document.fonts.ready)
       await cp.waitForTimeout(400)
       const small = await cp.evaluate(INK.room, ['.mc .mc-win', '.mc .mc-win b'])
+      // (what the card is called, at its top right and beside "Card": its words as they are written, how far they stand from SHRUG, and whether they are on one line inside the card)
+      const smallLabel = await cp.evaluate(() => { const top = document.querySelector('.mc .mc-top'); const says = top.querySelector('small'); const mark = top.querySelector('svg'); const s = says.getBoundingClientRect(); const m = mark.getBoundingClientRect(); const c = document.querySelector('.mc').getBoundingClientRect(); const stat = [...document.querySelectorAll('.ui-stats > div')].find((d) => d.querySelector('dt')?.textContent.trim() === 'Card'); return { says: says.textContent.trim(), caps: getComputedStyle(says).textTransform, clear: Math.round(s.left - m.right), oneLine: (() => { const range = document.createRange(); range.selectNodeContents(says); return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size === 1 })(), inside: s.right <= c.right - 8, stat: stat?.querySelector('dd')?.textContent.trim() ?? null } })
       // …and the card's own page, where it is large (the window's line is 1.5, drawn inside its edge, on a metal card)
       await cp.goto(new URL('vip/', BASE).href, { waitUntil: 'load' })
       await cp.locator('#stage[data-view="card"] .card').first().waitFor({ timeout: 20000 })
       await cp.evaluate(() => document.fonts.ready)
       await cp.waitForTimeout(1200)
       const large = await cp.evaluate(INK.room, ['.card .card-art', '#cardName', 1.5])
-      seen[name || '(no name yet)'] = { small, large }
+      const largeLabel = await cp.evaluate(() => { const head = document.querySelector('.card:not(.card-back) .card-head') ?? document.querySelector('.card .card-head'); const says = head.querySelector('.card-micro'); const mark = head.querySelector('.card-brand'); const s = says.getBoundingClientRect(); const m = mark.getBoundingClientRect(); const h = head.getBoundingClientRect(); return { says: says.textContent.trim(), caps: getComputedStyle(says).textTransform, clear: Math.round(s.left - m.right), oneLine: (() => { const range = document.createRange(); range.selectNodeContents(says); return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size === 1 })(), inside: s.right <= h.right + 0.5 } })
+      seen[name || '(no name yet)'] = { small, large, smallLabel, largeLabel }
     }
     const two = seen['Sam Okafor']
+    // What the card is called, at its top right (Dom, 1 Dec: 'Change "Standard" top right to "VIP"', and 'Change to
+    // SILVER VIP and GOLD VIP on the gold one'; the black card by the same rule). The fixture's metal cards have a
+    // number, which follows it. The tier itself, and which stock the card is drawn on, are as they were
+    const CALLED = { standard: 'VIP', silver: 'Silver VIP', gold: 'Gold VIP', black: 'Black VIP' }[stock]
+    const labelled = stock === 'standard' ? CALLED : `${CALLED} · No. 014`
+    const labels = Object.values(seen)
+    check(`the ${stock} card says ${CALLED.toUpperCase()} at its top right, in capitals, in My VIP and on the card’s own page; it does not say “${stock === 'standard' ? 'Standard' : stock[0].toUpperCase() + stock.slice(1)}” alone`, labels.every((x) => x.smallLabel.says === labelled && x.smallLabel.caps === 'uppercase' && x.largeLabel.says === labelled && x.largeLabel.caps === 'uppercase'), JSON.stringify(labels.map((x) => [x.smallLabel.says, x.largeLabel.says])))
+    check(`…on one line, inside the card, and clear of SHRUG at its left: at least 10 from it, at both sizes the card is drawn`, labels.every((x) => x.smallLabel.oneLine && x.smallLabel.inside && x.smallLabel.clear >= 10 && x.largeLabel.oneLine && x.largeLabel.inside && x.largeLabel.clear >= 10), JSON.stringify(labels.map((x) => [x.smallLabel, x.largeLabel].map((l) => `${l.clear}${l.oneLine ? '' : ', on two lines'}${l.inside ? '' : ', past the edge'}`))))
+    check(`and beside “Card”, in My VIP, the ${stock} card is called the same: ${CALLED}`, labels.every((x) => x.smallLabel.stat === CALLED), JSON.stringify(labels.map((x) => x.smallLabel.stat)))
     const long = seen['Bartholomew']
     const longer = seen['Wilhelmina Montgomery-Whitworth']
     check(`the ${stock} card, in My VIP: a name on two lines stands 14 clear of its window’s line at its left and under it, at its full size, with its two lines apart`, clear(two.small, 2) && two.small.size === 60, roomOf(two.small))

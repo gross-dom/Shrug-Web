@@ -39,6 +39,20 @@ export interface Shot {
    * its right (the color of each at eight heights), which the tile is painted with beside it, so that its
    * studio seems to run on to the tile's edges. */
   sides?: string[][]
+  /** What it is a photograph of, where that is one thing in it (a book, in Shrug's photograph of it): the box
+   * round that thing, its left, top, right and foot, each as a share of the photograph. A product's own
+   * screen fills its tile with such a photograph, edge to edge, about that box, and never cuts into it
+   * (`aboutOf`, below). */
+  subject?: [left: number, top: number, right: number, foot: number]
+}
+
+/** How a photograph with a subject is told to fill its tile (app.css, `.ui-media-pic.about`): how wide it is
+ * for its height, how much of it its subject takes each way, and where the subject's middle is. */
+export const aboutOf = (shot: Shot): Record<string, string> | undefined => {
+  if (!shot.subject || !shot.aspect) return undefined
+  const [left, top, right, foot] = shot.subject
+  const n = (value: number) => value.toFixed(4)
+  return { '--a': n(shot.aspect), '--bw': n(right - left), '--bh': n(foot - top), '--cx': n((left + right) / 2), '--cy': n((top + foot) / 2) }
 }
 
 /** What a tile is painted with behind a studio shot shown whole in it: its left half as the shot's left edge
@@ -69,8 +83,13 @@ const SIZES: Record<string, number[][]> = {
   'art-outatime': [[760, 1254, 1254], [728, 728, 728], [760, 1800, 1012, 2400]],
   'art-return-of-the-jedi': [[760, 1254, 1254], [760, 840, 840], [507, 1200, 1800, 1600]],
   'art-tesla-flying': [[760, 1254, 1254], [760, 784, 784], [760, 1800, 1411, 2400]],
+  // (the sixth, as Dom supplied it on 1 Dec: "Main Image", the artwork itself, and "Framed", the piece framed, on a shelf)
+  'art-an-extraordinary-life': [[580, 1374, 1800, 1832], [760, 1800, 1013, 2400]],
   'ws-catalog': [[760, 1734, 1220], [760, 1800, 1012, 2400], [760, 1800, 1008, 2400], [760, 1800, 1011, 2400]],
   'shrug-2027': [[608, 1122, 1402], [608, 1122, 1402]],
+  // (Build the Future, as Dom supplied it on 1 Dec: its cover on a grey ground, which leads, and four of its spreads.
+  // The spreads were exported with plain bars down their sides, which are cut off; the grainiest is kept lighter)
+  'build-the-future': [[594, 1408, 1800, 1824], [760, 1800, 1191, 2400], [760, 1800, 1191, 2400], [760, 1800, 1012, 2400], [760, 1800, 1191, 2400]],
   // (the books Shrug likes that are other people's: Shrug's own photograph of each, one apiece, as Dom supplied
   // them on 1 Dec)
   'loved-zero-to-one': [[507, 1200, 1800, 1600]],
@@ -108,6 +127,14 @@ const set = (slug: string, at: Record<number, string> = {}): Shot[] =>
 const piece = (slug: string): Shot[] => {
   const [shot, close, flat] = set(slug)
   const all: (Shot | undefined)[] = [flat && { ...flat, alone: true, soft: true }, shot && { ...shot, ground: '#fdfdfd' }, close && { ...close, fills: true }]
+  return all.filter((one): one is Shot => !!one)
+}
+
+/** A piece that came as two pictures (the sixth; Dom, 1 Dec: "Main Image" and "Framed"): the artwork itself,
+ * shown as every piece's is, and the piece framed, where it stands, a photograph with a page to itself. */
+const framedPiece = (slug: string, name: string): Shot[] => {
+  const [flat, framed] = set(slug)
+  const all: (Shot | undefined)[] = [flat && { ...flat, alone: true, soft: true }, framed && { ...framed, alone: true, alt: `${name}, framed, on a shelf` }]
   return all.filter((one): one is Shot => !!one)
 }
 
@@ -236,11 +263,16 @@ const PIECES: [string, string][] = [
   ['Outatime', 'art-outatime'],
   ['Return of the Jedi', 'art-return-of-the-jedi'],
   ['Tesla Flying', 'art-tesla-flying'],
+  ['An Extraordinary Life', 'art-an-extraordinary-life'],
 ]
+/** The ones that came as the artwork and a photograph of it framed, and not as a shot on white, a close look and the artwork. */
+const FRAMED = new Set(['art-an-extraordinary-life'])
+/** A piece's pictures, the artwork itself first. */
+const picturesOf = (name: string, slug: string): Shot[] => (FRAMED.has(slug) ? framedPiece(slug, name) : piece(slug))
 
 /** Each of them with its product shot (the piece whole, on white) and the artwork itself, flat (which fills
  * whatever it is put in): for a place that shows the art without the catalogue, as the desk's widget does. */
-export const ART: { name: string; shot: Shot; flat: Shot }[] = PIECES.map(([name, slug]) => ({ name, shot: piece(slug)[1] ?? piece(slug)[0]!, flat: piece(slug)[0]! }))
+export const ART: { name: string; shot: Shot; flat: Shot }[] = PIECES.map(([name, slug]) => ({ name, shot: picturesOf(name, slug)[1] ?? picturesOf(name, slug)[0]!, flat: picturesOf(name, slug)[0]! }))
 
 /** The books Shrug likes that are other people's (Dom, 1 Dec: "we also want to share theirs"), by their names,
  * and the file each one's photograph is kept in. */
@@ -260,17 +292,40 @@ const LOVED: [string, string][] = [
   ['Incorruptible', 'loved-incorruptible'],
 ]
 
+/** Where the book is in each of those photographs: the box round its cover (left, top, right, foot, each a
+ * share of the photograph), read off the photographs themselves on 1 Dec. Its page fills its tile with the
+ * photograph about its cover (Dom, 1 Dec: "Use a full screen photo for the preview"), and the cover is whole in
+ * it whatever shape the tile is. A photograph put in their place needs its own box here. */
+const LOVED_AT: Record<string, [number, number, number, number]> = {
+  'loved-zero-to-one': [0.25, 0.26, 0.79, 0.79],
+  'loved-the-almanack-of-naval-ravikant': [0.27, 0.35, 0.67, 0.75],
+  'loved-the-anthology-of-balaji': [0.3, 0.31, 0.72, 0.9],
+  'loved-read-write-own': [0.2, 0.2, 0.82, 0.82],
+  'loved-the-messy-middle': [0.28, 0.25, 0.8, 0.75],
+  'loved-secrets-of-sand-hill-road': [0.33, 0.21, 0.7, 0.86],
+  'loved-measure-what-matters': [0.31, 0.31, 0.71, 0.76],
+  'loved-the-beginning-of-infinity': [0.25, 0.31, 0.73, 0.88],
+  'loved-the-everything-store': [0.38, 0.24, 0.64, 0.83],
+  'loved-who-is-michael-ovitz': [0.16, 0.1, 0.86, 0.8],
+  'loved-runnin-down-a-dream': [0.35, 0.23, 0.84, 0.73],
+  'loved-life-at-the-speed-of-play': [0.23, 0.33, 0.98, 0.78],
+  'loved-incorruptible': [0.16, 0.21, 0.8, 0.83],
+}
+
 /** By name, in small letters. (The chair, in each of its colors, is found by `chairOf`.) */
 const KEPT: Record<string, Shot[]> = {
   chromatic: set('chromatic'),
   'art on acrylic': set('art-on-acrylic'),
-  // (five of the six pieces, by the names Shrug gives them, with Dom's photographs of 26 Nov. The sixth is on its way)
-  ...Object.fromEntries(PIECES.map(([name, slug]) => [name.toLowerCase(), piece(slug)])),
+  // (the six pieces, by the names Shrug gives them: five with Dom's photographs of 26 Nov, and the sixth with his two of 1 Dec)
+  ...Object.fromEntries(PIECES.map(([name, slug]) => [name.toLowerCase(), picturesOf(name, slug)])),
   // The cover's lettering is at its right-hand edge
   'ws catalog': set('ws-catalog', { 1: '88% 50%' }),
+  // Its cover is a book in the middle of a plain grey ground, with room all round: a place of another shape shows
+  // the middle of it, edge to edge, so the book is as large as the place allows. Its spreads each have a page to themselves
+  'build the future': set('build-the-future').map((shot, n) => (n === 0 ? { ...shot, fills: true, alt: 'Build the Future, Collector’s Edition: its cover' } : { ...shot, alone: true, alt: 'A spread from Build the Future' })),
   'shrug 2027': set('shrug-2027'),
   'in plain sight': set('shrug-2027'),
-  ...Object.fromEntries(LOVED.map(([name, slug]) => [name.toLowerCase(), set(slug)])),
+  ...Object.fromEntries(LOVED.map(([name, slug]) => [name.toLowerCase(), set(slug).map((shot) => ({ ...shot, subject: LOVED_AT[slug] }))])),
 }
 
 /** A name without the way an art piece is made after it, in small letters: "america must win". */
@@ -350,8 +405,9 @@ export function tileSizes(shot: Shot): string | undefined {
 /** And on a product's own screen, where it is shown whole in a tile that is most of the window. */
 export function wholeSizes(shot: Shot): string | undefined {
   if (!shot.set || !shot.aspect) return undefined
-  // (one that fills its tile is as wide as the tile, or wider where the tile is taller than it)
-  if (shot.fills) return '(max-width: 739px) max(calc(100vw - 40px), 46vh), max(58vw, calc(100vh - 200px))'
+  // (one that fills its tile is as wide as the tile, or wider where the tile is taller than it; and so is one
+  // that fills it about its subject)
+  if (shot.fills || shot.subject) return '(max-width: 739px) max(calc(100vw - 40px), 46vh), max(58vw, calc(100vh - 200px))'
   const a = shot.aspect.toFixed(3)
   // (a studio shot is as tall as its tile, which in a window of the desktop is nearly as tall as the window)
   if (shot.sides) return `(max-width: 739px) min(calc(100vw - 40px), calc(60vh * ${a})), min(58vw, calc(100vh * ${a}))`

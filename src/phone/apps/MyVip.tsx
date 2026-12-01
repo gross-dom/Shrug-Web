@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { ChevronRight, Lock } from 'lucide-react'
-import { awardFor, fmtPoints, onFile, stockOf, totalPoints, type Order } from '../../../store/shared/rules'
+import { awardFor, fmtPoints, onFile, stockName, stockOf, totalPoints, type Order } from '../../../store/shared/rules'
 import type { Shop } from '../../../store/src/backend'
 import { PointsMark, Wordmark } from '../../../store/src/brand'
 import { CardName } from '../../../store/src/cardname'
@@ -136,7 +136,8 @@ export function VipBody({ doors }: { doors?: boolean }) {
   const shop = got.shop
   const me = shop.member
   const stock = stockOf(me.tier)
-  const Stock = stock[0]!.toUpperCase() + stock.slice(1)
+  // What their card is called, on it and beside "Card": VIP, Silver VIP, Gold VIP (Dom, 1 Dec: store/shared/rules.ts)
+  const Stock = stockName(stock)
   const live = shop.orders.filter((order) => order.status !== 'Refunded')
   const bought = live.filter(purchased)
   const spent = live.filter((order) => order.points > 0)
@@ -243,7 +244,7 @@ export function VipBody({ doors }: { doors?: boolean }) {
       )}
 
       <h3 className="vp-sect">Purchase history</h3>
-      {purchases.length > 0 ? rows(purchases) : <p className="vp-none">Nothing yet. What you buy in Own, Read or Workspace is kept here.</p>}
+      {purchases.length > 0 ? rows(purchases) : <p className="vp-none">Nothing yet. What you buy in our stores is kept here.</p>}
       {asks.length > 0 && (
         <>
           <h3 className="vp-sect">Requests and reservations</h3>

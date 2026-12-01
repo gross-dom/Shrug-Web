@@ -1374,7 +1374,13 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  /* (what card it is, at its right, is on one line and clear of SHRUG: VIP, SILVER VIP, GOLD VIP. Dom, 1 Dec) */
+  gap: 12px;
   padding: 18px 14px 0;
+}
+
+.vp .mc-top small {
+  white-space: nowrap;
 }
 
 /* The window, and the name at its foot, set as the store's page sets them (store/src/styles.css, .mc-win, says
