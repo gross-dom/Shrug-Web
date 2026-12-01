@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { BookOpen, Library, List } from 'lucide-react'
 import { soldOut, wayOf, type Order, type Product } from '../../../store/shared/rules'
+import { PointsMark } from '../../../store/src/brand'
 import { shotsOf } from '../../../store/src/pictures'
 import { ReaderPages, useReading } from '../../apps/Reader'
 import { editionOf, EDITIONS } from '../../data/editions'
@@ -77,7 +78,7 @@ function Shelves() {
   /** They have fewer points than it costs. */
   const short = points !== null && !!askedCost && points < askedCost.points
   // While the sheet is up the screen under it is shut off, and the keyboard is in the sheet: on its button,
-  // or on Cancel where they have too few points for the button. Put away, what had the keyboard has it again
+  // or on Back where they have too few points for the button. Put away, what had the keyboard has it again
   const ask = useRef<HTMLDivElement>(null)
   const up = !!(asked && askedCost && askedCost.state === 'locked')
   useReturnFocus(up)
@@ -216,18 +217,24 @@ function Shelves() {
         <div className="bkp-ask" ref={ask} role="dialog" aria-modal="true" aria-label={`Unlock ${asked.title}`} onKeyDown={(e) => e.key === 'Escape' && (e.stopPropagation(), setAsking(null))}>
           <div className="bkp-ask__veil" onClick={() => setAsking(null)} />
           <div className="bkp-ask__sheet">
-            <h2>{asked.title}</h2>
-            <p>
-              {askedCost.points} points to unlock. It’s yours to read from then on.
-              {points !== null && ` You have ${points.toLocaleString('en-US')}.`}
-            </p>
+            {/* (as the desk's says it, Dom, 1 Dec: the heading is all of it, the button is the points by their coin, and the way out is Back) */}
+            <h2>
+              Unlock “{asked.title}” for {askedCost.points} Points.
+            </h2>
             {(unlocking === 'points' || short) && <p role="alert">You don’t have enough points for this one yet.</p>}
             {unlocking === 'failed' && <p role="alert">That didn’t go through. Nothing was taken. Try again.</p>}
-            <button type="button" className="bkp-ask__go" disabled={short} aria-busy={unlocking === 'busy' || undefined} onClick={() => void doUnlock()}>
-              {points === null ? 'Log In to Unlock' : `Unlock for ${askedCost.points} Points`}
+            <button type="button" className="bkp-ask__go" disabled={short} aria-busy={unlocking === 'busy' || undefined} aria-label={points === null ? undefined : `Unlock for ${askedCost.points} Points`} onClick={() => void doUnlock()}>
+              {points === null ? (
+                'Log In to Unlock'
+              ) : (
+                <>
+                  <PointsMark size={16} />
+                  <span>{askedCost.points} Points</span>
+                </>
+              )}
             </button>
             <button type="button" className="bkp-ask__no" onClick={() => setAsking(null)}>
-              Cancel
+              Back
             </button>
           </div>
         </div>

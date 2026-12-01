@@ -421,12 +421,19 @@ interface ScrollerProps {
   shut?: boolean
   /** What assistive tech is told as the conversation goes on. The thread itself is never read out as it grows. */
   status?: string
+  /** A name its place is kept under while another conversation is looked at: come back to, it is where it was left. */
+  remember?: string
 }
+
+/** Where each conversation was left when another was chosen (Dom, 1 Dec: "If I scroll to the bottom of this
+ * and then click on another message chat and return - we should still be on the bottom"): how far down, and
+ * whether that was its end, where it goes on following what is said. Kept for the visit, as the windows are. */
+const LEFT_AT = new Map<string, { top: number; end: boolean }>()
 
 /** A conversation's messages: they scroll, and the view stays on the newest
  * one the way a chat does, until the reader scrolls back to read. The desktop's
  * conversations and the phone's are both drawn through this. */
-export function Scroller({ label, nodes: latestNodes, jump, onJumped, active = true, foot, onTap, mine = 0, fromTop = false, rest = 0, onAll, paused = false, onResume, shut = false, status = '' }: ScrollerProps) {
+export function Scroller({ label, nodes: latestNodes, jump, onJumped, active = true, foot, onTap, mine = 0, fromTop = false, rest = 0, onAll, paused = false, onResume, shut = false, status = '', remember }: ScrollerProps) {
   const scroller = useRef<HTMLDivElement>(null)
   const flow = useRef<HTMLDivElement>(null)
   // A thread that is not being drawn (its window is closed, its app is put away) is held as it was. A
@@ -439,8 +446,10 @@ export function Scroller({ label, nodes: latestNodes, jump, onJumped, active = t
   const nodes = held.current
   /** Where the thread was scrolled to when it was last drawn: a thread that is put away loses its place. */
   const place = useRef(0)
+  /** Where it was left, if it has been looked at before and another was chosen since. */
+  const left = useRef(remember ? LEFT_AT.get(remember) : undefined)
   /** Following the newest message, until the reader scrolls back. */
-  const pinned = useRef(!fromTop)
+  const pinned = useRef(left.current ? left.current.end : !fromTop)
   /** The scroll that is moving is ours, not the reader's. `to` is where it is
    * going: a fixed place, null for the end, wherever that is by then, or a
    * place that is asked for afresh each frame (a reply that is still being
@@ -519,6 +528,11 @@ export function Scroller({ label, nodes: latestNodes, jump, onJumped, active = t
   useLayoutEffect(() => {
     const starting = first.current
     first.current = false
+    // Come back to: part-way up, it is put where it was left (at its end, it follows as any pinned thread does)
+    if (starting && left.current && !left.current.end && scroller.current) {
+      scroller.current.scrollTop = left.current.top
+      place.current = scroller.current.scrollTop
+    }
     if (!pinned.current) {
       // Begun whole and read from its top: the way to the newest is offered, where there is further to go
       const el = scroller.current
@@ -640,8 +654,9 @@ export function Scroller({ label, nodes: latestNodes, jump, onJumped, active = t
     const el = scroller.current
     if (!el || !el.clientHeight) return
     place.current = el.scrollTop
-    if (run.current) return
     const atEnd = el.scrollHeight - el.scrollTop - el.clientHeight < 56
+    if (remember) LEFT_AT.set(remember, { top: el.scrollTop, end: atEnd })
+    if (run.current) return
     // Only the reader lets go of the end. A browser can move the scroll
     // itself, by a few pixels, as a bubble changes size (Safari's does), and
     // say so before the thread has started to follow: that is nobody's hand
@@ -809,6 +824,7 @@ export function Transcript({ conversation, source, active = true, shut = false }
       onResume={room ? undefined : resumeChat}
       shut={shut}
       status={status}
+      remember={`${source}:${conversation}`}
     />
   )
 }

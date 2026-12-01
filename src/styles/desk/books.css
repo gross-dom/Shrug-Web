@@ -681,7 +681,8 @@ button.bk-pill:hover,
 }
 
 /* ---- A book of the Library that costs points (os/library.ts): asked about over the window, as a Mac asks:
-   what it costs, what they have, Cancel and the one button that unlocks it ---- */
+   one heading that says what it is and what it costs, Back, and the one button that unlocks it, which is
+   the points by their coin (Dom, 1 Dec) ---- */
 
 .bk-ask {
   position: absolute;
@@ -718,6 +719,8 @@ button.bk-pill:hover,
   font-size: 17px;
   font-weight: 700;
   letter-spacing: -0.01em;
+  line-height: 1.3;
+  text-wrap: balance;
 }
 
 .bk-ask__box p {
@@ -755,6 +758,10 @@ button.bk-pill:hover,
 }
 
 .bk-ask__go {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   background: #0a84ff;
   color: #fff;
 }

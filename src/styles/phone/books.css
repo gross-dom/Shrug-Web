@@ -166,6 +166,8 @@
   margin: 0;
   font-size: 19px;
   font-weight: 700;
+  line-height: 1.25;
+  text-wrap: balance;
 }
 
 .bkp-ask__sheet p {
@@ -191,6 +193,10 @@
 }
 
 .bkp-ask__go {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
   margin-top: 8px;
   background: #0071e3;
   color: #fff;

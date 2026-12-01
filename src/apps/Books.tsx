@@ -13,6 +13,7 @@ import { useStore } from '../os/store'
 import { wm } from '../os/wm'
 import { ReaderBar, ReaderPages, useReading } from './Reader'
 import { Balance, StoreFrame, type FrameHandle } from './storefront'
+import { PointsMark } from '../../store/src/brand'
 import '../styles/desk/books.css'
 import { useThen } from '../os/era'
 import { EraShop } from './EraShop'
@@ -125,7 +126,7 @@ function BooksToday() {
     setUnlocking(went === 'anon' ? null : went)
   }
   useEffect(() => setUnlocking(null), [asking])
-  // The dialog has the keyboard for as long as it is up: on its button, or on Cancel where they have too few
+  // The dialog has the keyboard for as long as it is up: on its button, or on Back where they have too few
   // points for the button to be pressed. What had it before gets it back when the dialog goes. (It is left
   // alone while it is with something over the window: Log In, let down from here.)
   const askBox = useRef<HTMLDivElement>(null)
@@ -304,11 +305,11 @@ function BooksToday() {
         <div className="bk-ask" ref={askBox} role="dialog" aria-modal="true" aria-label={`Unlock ${asked.title}`} onKeyDown={askKeys}>
           <div className="bk-ask__veil" onClick={() => setAsking(null)} />
           <div className="bk-ask__box">
-            <h2>{asked.title}</h2>
-            <p>
-              {askedCost.points} points to unlock. It’s yours to read from then on.
-              {points !== null && ` You have ${points.toLocaleString('en-US')}.`}
-            </p>
+            {/* (Dom, 1 Dec: its heading says all of it, 'Unlock “In Their Words” for 10 Points.', with no line
+                under it; the button is the points, by their coin; and the way out is Back) */}
+            <h2>
+              Unlock “{asked.title}” for {askedCost.points} Points.
+            </h2>
             {(short || unlocking === 'points') && (
               <p className="bk-ask__said" role="alert">
                 You don’t have enough points for this one yet.
@@ -321,10 +322,17 @@ function BooksToday() {
             )}
             <div className="bk-ask__keys">
               <button type="button" className="bk-ask__no" onClick={() => setAsking(null)}>
-                Cancel
+                Back
               </button>
-              <button type="button" className="bk-ask__go" disabled={short} aria-busy={unlocking === 'busy' || undefined} onClick={() => void doUnlock()}>
-                {points === null ? 'Log In to Unlock' : `Unlock for ${askedCost.points} Points`}
+              <button type="button" className="bk-ask__go" disabled={short} aria-busy={unlocking === 'busy' || undefined} aria-label={points === null ? undefined : `Unlock for ${askedCost.points} Points`} onClick={() => void doUnlock()}>
+                {points === null ? (
+                  'Log In to Unlock'
+                ) : (
+                  <>
+                    <PointsMark size={15} />
+                    <span>{askedCost.points} Points</span>
+                  </>
+                )}
               </button>
             </div>
           </div>

@@ -20,7 +20,7 @@ import '../styles/desk/investors.css'
 // written for someone logged out. There is one set of questions for whoever is logged in, whatever their
 // level (data/investors.ts). The first is "Have you invested with Shrug previously?", and what follows goes
 // by the answer: someone who has not is asked what, how much and how often; someone who has is asked about
-// SPVs and which deals they want to see. Its last page opens the Updates folder, where they see what they
+// SPVs and which deals they want to see. Its last page’s button opens the Updates folder, where they see what they
 // have access to, or the Shrug Capital Update, which is everyone's. The Updates folder's "Enquire about
 // becoming an LP" opens this.
 //
@@ -47,9 +47,10 @@ export function written(questions: Question[], answers: Answers, typed: Typed): 
     .join('\n')
 }
 
-function Choices({ q, picked, onPick }: { q: Question; picked: string[]; onPick: (next: string[]) => void }) {
+function Choices({ q, picked, onPick, onChosen }: { q: Question; picked: string[]; onPick: (next: string[]) => void; onChosen?: (next: string[]) => void }) {
   const many = q.kind === 'many'
-  const press = (choice: string) => onPick(many ? (picked.includes(choice) ? picked.filter((c) => c !== choice) : [...picked, choice]) : [choice])
+  // (where there is one answer, the row that is pressed is it, and the next question comes: `onChosen`)
+  const press = (choice: string) => (many ? onPick(picked.includes(choice) ? picked.filter((c) => c !== choice) : [...picked, choice]) : (onChosen ?? onPick)([choice]))
   /** Up and down the rows with the arrows, as a list is gone along. */
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
@@ -105,10 +106,11 @@ function Fields({ q, typed, onType, then }: { q: Question; typed: Typed; onType:
   )
 }
 
-/** How long the last page is left up before the Updates folder opens by itself: long enough to read it. */
-const THEN_UPDATES = 2400
-/** Where it ends (Dom, 1 Dec): the Updates folder opens, in front, and the questions are put away. There they
- * see the documents they have access to, or the Shrug Capital Update, which is everyone's. */
+/** How long a row that has just been pressed is shown ticked before the next question comes: long enough to see which. */
+const CHOSEN_MS = 240
+/** Where it ends (Dom, 1 Dec): its last page's button opens the Updates folder, in front, and the questions
+ * are put away. There they see the documents they have access to, or the Shrug Capital Update, which is
+ * everyone's. (It opened by itself after a moment until Dom's second note of 1 Dec: "don’t auto open updates".) */
 const toUpdates = () => (launchApp('updates'), closeApp('investors'))
 
 /** What their account is, as it is said to Shrug with their answers: "LP · Shrug 2, Shrug 4", "Investor", or "Member" for someone not on the list. */
@@ -133,7 +135,11 @@ function Flow({ survey, who }: { survey: Survey; who: Member }) {
   const done = step >= total
   const last = step === total - 1 && !!path
   const ready = !q || answered(q, answers, typed)
+  /** The next question, on its way after a row was pressed (see `choose`). */
+  const chosen = useRef<ReturnType<typeof setTimeout>>()
   const go = (to: number) => {
+    // (a row pressed a moment ago, and then Back: it is Back that is meant)
+    clearTimeout(chosen.current)
     // (counted, os/track.ts: the questions begun, which is its first page left for the first of them)
     if (step < 0 && to === 0) track('survey_begun')
     setDir(to > step ? 1 : -1)
@@ -151,12 +157,20 @@ function Flow({ survey, who }: { survey: Survey; who: Member }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step])
 
-  // Its last page opens the Updates folder, by its button or by itself after a moment
-  useEffect(() => {
-    if (!done) return
-    const timer = setTimeout(toUpdates, THEN_UPDATES)
-    return () => clearTimeout(timer)
-  }, [done])
+  // A question with one answer needs no Continue (Dom, 1 Dec: "Clicking an item should take me to the next
+  // step - I don’t need a continue button. I can always go backwards if I get it wrong."): the row pressed
+  // is ticked, and the next question comes. Not the last question, whose button sends everything; not a
+  // question that takes several answers, which cannot know when it has them all; and not in 2002, whose
+  // assistant went on by its Continue.
+  const goesOn = !!q && q.kind === 'one' && !last && !then
+  useEffect(() => () => clearTimeout(chosen.current), [])
+  const choose = (next: string[]) => {
+    if (!q) return
+    setAnswers({ ...answers, [q.id]: next })
+    setState('asking')
+    clearTimeout(chosen.current)
+    chosen.current = setTimeout(() => go(step + 1), CHOSEN_MS)
+  }
 
   const subject = path?.subject ?? ''
   const text = written(questions, answers, typed)
@@ -212,7 +226,7 @@ function Flow({ survey, who }: { survey: Survey; who: Member }) {
           <>
             <h1 tabIndex={-1}>{q.title}</h1>
             {q.says && <p>{q.says}</p>}
-            {q.kind === 'fields' ? <Fields q={q} typed={typed} then={then} onType={(next) => (setTyped(next), setState('asking'))} /> : <Choices q={q} picked={answers[q.id] ?? []} onPick={(next) => (setAnswers({ ...answers, [q.id]: next }), setState('asking'))} />}
+            {q.kind === 'fields' ? <Fields q={q} typed={typed} then={then} onType={(next) => (setTyped(next), setState('asking'))} /> : <Choices q={q} picked={answers[q.id] ?? []} onPick={(next) => (setAnswers({ ...answers, [q.id]: next }), setState('asking'))} onChosen={goesOn ? choose : undefined} />}
           </>
         ) : (
           <>
@@ -231,6 +245,8 @@ function Flow({ survey, who }: { survey: Survey; who: Member }) {
           {state === 'failed' ? 'That didn’t send. Check your connection and try again.' : ''}
         </p>
         {(() => {
+          // (a question that goes on by the row pressed has no button: the way back is at the window's head)
+          if (goesOn) return null
           const key =
             last && !CAN_POST ? (
               // No inbox on this site yet: it is handed to their own mail app, written out

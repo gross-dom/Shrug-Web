@@ -77,7 +77,9 @@ function ModRetroToday() {
             Visit in the Hall of Fame
           </button>
         )}
-        <Balance />
+        {/* (their balance is over the book's checkout, where points are spent, and nowhere else in this window.
+            Dom, 1 Dec: "Remove the points button from this screen. Keep it on the Chromatic checkout screen only.") */}
+        {reading && paying && <Balance />}
       </span>
     </div>
   )
