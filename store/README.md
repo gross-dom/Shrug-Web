@@ -264,10 +264,11 @@ Set on the Vercel project (Settings → Environment Variables). None is kept in 
 | --- | --- |
 | `AIRTABLE_TOKEN` | A personal access token for the Shrug base, with `data.records:read` and `data.records:write` |
 | `SESSION_SECRET` | Any long random string. Sessions are signed with it; changing it signs everyone out |
-| `RESEND_API_KEY` | Resend, which emails a sign-in code |
+| `RESEND_API_KEY` | Resend, which sends every email: the sign-in code, and the ones under Emails below |
 | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` | Twilio, which texts a sign-in code: the account's SID and auth token |
 | `TWILIO_VERIFY_SID` | The Verify service the texts go through (Twilio → Verify → Services): its SID begins `VA` |
-| `MAIL_FROM` | Who the code is from, at a domain verified in Resend: `Shrug VIP <vip@…>` |
+| `MAIL_FROM` | Who the emails are from, at a domain verified in Resend: `Shrug VIP <vip@…>` |
+| `SITE_URL` | Where the site is, for the links an email carries: `https://…`, with nothing after it. Left unset, the address Vercel has for the project is used |
 | `STRIPE_SECRET_KEY` | Stripe, for the dollars |
 | `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` | Stripe's key for the page (not a secret) |
 | `STRIPE_WEBHOOK_SECRET` | From a Stripe webhook pointed at `/api/stripe` for `payment_intent.succeeded` |
@@ -297,6 +298,43 @@ The window draws the bar; here it is not drawn, the layout is sized to the windo
 sheet, and moving about adds nothing to the browser's history (`src/desk.ts`). My VIP's frame shows the card's page only when the card on it is pressed: their card, at once, with no pack and no
 code asked for. A visitor's prices are in dollars, in a window and out of one.
 
+## Emails
+
+Every email goes through Resend (`api/_lib/mail.ts`). What each says is in `api/_lib/emails/write.ts`: a
+function for each, which is told plain things (an order, a number of points, where the site is) and answers
+with a subject, the HTML and the same in plain text. How they are all set out is in
+`api/_lib/emails/layout.ts`: tables, with every style written on the thing it styles, as mail programs need;
+Shrug's name as type, and no picture; black on white, and the store's own dark where the reader's mail is
+dark. When each is sent, and to whom, is in `api/_lib/emails/send.ts`.
+
+| Email | Subject | Sent |
+| --- | --- | --- |
+| The sign-in code | `123 456 is your Shrug VIP code` | By `api/start.ts`, as it always was |
+| An order's receipt | `Chromatic is yours`, `Pre-ordered: …`, `Reserved: …`, `Requested: …`, `Unlocked: …`, `We have your payment for …` | When the order is placed (`place` in `api/_lib/orders.ts`), once for a payment. It says what the receipt on the page says. A visitor's says that their payment made them an account. A document that costs nothing, or that was only asked for, sends none |
+| Welcome | `Welcome to Shrug.VIP` | When an account is made by signing in (`api/verify.ts`), and the first time someone on the list gets in (`api/verify.ts`, `api/link.ts`): it opens differently for them |
+| Sent | `On its way: …` | **By nothing yet.** Orders → Status is set to Sent by hand, and the store is not told (`sendDispatched`) |
+| Points given | `+250 points` | **By nothing yet.** Members → Points is raised by hand, and the store is not told (`sendPoints`, which emails the rise since `Notified points` and then notes it) |
+| A referral used | `Someone you sent ordered at Shrug.VIP` | **By nothing yet.** The server takes no code or referral (`api/order.ts` and `api/pay.ts` say where it will be called; `sendReferralUsed`) |
+| A reservation ready | `Ready: …` | **By nothing yet** (Orders → Status becomes Ready; `sendReady`) |
+| An update ready | `… is ready to read` | **By nothing yet** (`sendUpdate`) |
+| Answers received | `We have your answers` | **By nothing yet** (Accredited Investors Only, whose answers go to the desktop's `api/message.js`; `sendAnswers`) |
+| A photo approved | `Your photo is on the wall` | **By nothing yet** (the wall has no server; `sendPhotoApproved`) |
+
+- **Nothing is sent until email is switched on**: `RESEND_API_KEY` and `MAIL_FROM` set, with the sender's
+  domain verified in Resend. Until then an order is placed and an account is made exactly as before, and
+  nothing is said of their emails. (The sign-in code is the one email the store cannot do without: with no
+  key, asking for one fails, as it always has.)
+- **An email never undoes what it is news of.** If Resend refuses one or does not answer, the order stands
+  and the account is made; what went wrong is in the log, and the email is not tried again.
+- **No emails** (Members) stops the ones that are not strictly about something the member did: points, the
+  welcome, a referral used, a photo approved. Each of those has the way to stop them at its foot: a link made
+  for the address it was sent to (`api/_lib/emails/stop.ts`), which brings up a page that asks, whose one
+  button ticks the box (`api/emails.ts`), with nobody signed in. A mail program's own Unsubscribe does the
+  same. A receipt, word that an order was sent, and the sign-in code are always sent.
+- **To look at them:** `node tools/email-previews.mjs <a folder> --shots` writes every email with sample
+  data (Riley Chen, example.com) as HTML and as plain text, with a page that lists them, and photographs
+  each at a desktop's width and a phone's, light and dark. Nothing is sent. `npm test` holds their words.
+
 ## Not done yet
 
 - **No text has been sent for real.** Signing in by text is built and checked against a stand-in for Twilio
@@ -311,7 +349,8 @@ code asked for. A visitor's prices are in dollars, in a window and out of one.
 
 - **Payments have not been run against Stripe.** The code follows Stripe's documented flow and the
   server's side of it is tested against a stand-in, but no real or test payment has been made.
-- **Emails about points** (a balance going up, an order on its way) are not sent. Only the sign-in code is.
+- **No email has been sent for real.** They are held to their words against a stand-in for Resend, whose
+  sending domain is still to be verified. And seven of them have nothing to send them yet: see Emails, above.
 - **Points given** are shown in My VIP as one line: the balance and everything since spent, with the last
   `Reason`. Airtable keeps no record of each award or its date.
 - **Investment history** in My VIP is the funds on a member's row (`Funds`): Airtable has no dates or

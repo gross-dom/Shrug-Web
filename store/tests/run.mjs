@@ -18,13 +18,15 @@ const { T, F } = await import(pathToFileURL(join(out, 'me.mjs')).href).then(asyn
   return import(pathToFileURL(join(out, 'airtable.mjs')).href)
 })
 
-Object.assign(process.env, { AIRTABLE_TOKEN: 'test', SESSION_SECRET: 'a-test-secret', RESEND_API_KEY: 'test', MAIL_FROM: 'Shrug <vip@example.test>', STRIPE_SECRET_KEY: 'sk_test_x', NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: 'pk_test_x', STRIPE_WEBHOOK_SECRET: 'whsec_test', TWILIO_ACCOUNT_SID: 'AC_test', TWILIO_AUTH_TOKEN: 'test', TWILIO_VERIFY_SID: 'VA_test' })
+Object.assign(process.env, { AIRTABLE_TOKEN: 'test', SESSION_SECRET: 'a-test-secret', RESEND_API_KEY: 'test', MAIL_FROM: 'Shrug <vip@example.test>', SITE_URL: 'https://site.example.test/', STRIPE_SECRET_KEY: 'sk_test_x', NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: 'pk_test_x', STRIPE_WEBHOOK_SECRET: 'whsec_test', TWILIO_ACCOUNT_SID: 'AC_test', TWILIO_AUTH_TOKEN: 'test', TWILIO_VERIFY_SID: 'VA_test' })
 
 // ---- The stand-ins
 const tables = Object.fromEntries(Object.values(T).map((id) => [id, []]))
 let made = 0
 const rec = (table, fields) => { const row = { id: `rec${String(++made).padStart(14, '0')}`, createdTime: new Date().toISOString(), fields: { ...fields } }; tables[table].push(row); return row }
 const mail = []
+// (Resend can be made to refuse an email, or not to answer at all: an order has to stand all the same)
+const resend = { refuses: false, down: false, asked: 0 }
 const intents = new Map()
 // Twilio's Verify: every text it was asked to send, and the code waiting for each number (five guesses, as there)
 const texts = []
@@ -70,7 +72,18 @@ globalThis.fetch = async (input, init = {}) => {
     kept.left--
     return answer({ status: 'pending', valid: false })
   }
-  if (url.host === 'api.resend.com') { const body = JSON.parse(init.body); mail.push(body); return answer({ id: 'email_1' }) }
+  if (url.host === 'api.resend.com') {
+    resend.asked++
+    if (resend.down) throw new Error('Resend does not answer')
+    if (resend.refuses) return answer({ message: 'refused' }, 403)
+    // Kept with the name it was handed under (Idempotency-Key). Resend sends a name once in a day: handed the
+    // same email under it again it says yes and sends nothing, and handed a different one under it, it refuses
+    const key = init.headers['Idempotency-Key']
+    const had = key ? mail.find((m) => m.key === key) : null
+    if (had) return had.asSent === init.body ? answer({ id: 'email_1' }) : answer({ name: 'invalid_idempotent_request' }, 409)
+    mail.push({ ...JSON.parse(init.body), key, asSent: init.body })
+    return answer({ id: 'email_1' })
+  }
   if (url.host === 'api.stripe.com') {
     if (method === 'POST' && url.pathname === '/v1/payment_intents') {
       const form = new URLSearchParams(init.body)
@@ -122,7 +135,11 @@ async function call(who, name, method, body, query = '') {
   const type = res.headers.get('content-type') ?? ''
   return { status: res.status, body: type.includes('json') ? await res.json() : await res.text(), headers: res.headers }
 }
-const codeIn = (email) => mail.filter((m) => m.to[0] === email).pop().text.match(/(\d{3}) (\d{3})/).slice(1).join('')
+const isCode = (m) => / is your Shrug VIP code$/.test(m.subject)
+/** The sign-in codes emailed to an address; and everything else emailed to it, which is the store's news (a welcome, a receipt). */
+const codesTo = (email) => mail.filter((m) => m.to[0].toLowerCase() === email.toLowerCase() && isCode(m))
+const newsTo = (email) => mail.filter((m) => m.to[0].toLowerCase() === email.toLowerCase() && !isCode(m))
+const codeIn = (email) => codesTo(email).pop().text.match(/(\d{3}) (\d{3})/).slice(1).join('')
 /** The six digits last texted to a number. */
 const textIn = (phone) => texts.filter((t) => t.to === phone).pop().code
 const rowFor = (email) => tables[T.members].find((r) => r.fields[M.email].toLowerCase() === email.toLowerCase())
@@ -149,6 +166,7 @@ check('a wrong code costs a guess', wrong.body.error === 'wrong' && wrong.body.l
 const right = await call('ada', 'verify', 'POST', { email: 'ada@example.test', code: codeIn('ada@example.test') })
 check('the right code signs a member in', right.body.status === 'member' && right.body.member.name === 'Ada Example' && right.body.member.tier === 'gold' && right.body.member.number === '014' && right.body.member.since === 2026 && right.body.seenPoints === null, JSON.stringify(right.body))
 check('a code works once', (await call('x', 'verify', 'POST', { email: 'ada@example.test', code: codeIn('ada@example.test') })).body.error === 'expired')
+check('someone on the list is welcomed by email the first time they get in, and it opens as it does for them', (() => { const [m, ...more] = newsTo('ada@example.test'); return !!m && !more.length && m.to[0] === 'Ada@Example.test' && m.subject === 'Welcome to Shrug.VIP' && m.text.includes("You're on Shrug's list, and your account is ready.") && m.text.includes('You have 12,000 points.') && !m.text.includes('Updates folder') })(), JSON.stringify(newsTo('ada@example.test').map((m) => m.subject)))
 const me = await call('ada', 'me', 'GET')
 check('me is the member, and looking was seeing', me.body.status === 'member' && me.body.seenPoints === 12000)
 jar.forged = jar.ada.replace(/\.[^.]+$/, '.' + createHmac('sha256', 'not-the-secret').update('x').digest('base64url'))
@@ -169,7 +187,8 @@ await call('sam', 'signout', 'POST', {})
 await new Promise((done) => setTimeout(done, 5))
 tables[T.signIns].length = 0
 check('and signing in again makes no second account, and gives no more points', (await signIn('sam', 'sam@elsewhere.test')).body.member.points === 200 && tables[T.members].length === members + 1)
-check('it is their number they sign in with from then on: the code is texted, and nothing is emailed', texts.filter((t) => t.to === '+14155550101').length === 2 && !mail.some((m) => m.to[0] === 'sam@elsewhere.test'))
+check('it is their number they sign in with from then on: the code is texted, and no code is emailed', texts.filter((t) => t.to === '+14155550101').length === 2 && codesTo('sam@elsewhere.test').length === 0)
+check('someone new is welcomed by email, once: that their account is made, what is on it, and the way back to the site', (() => { const [m, ...more] = newsTo('sam@elsewhere.test'); return !!m && !more.length && m.subject === 'Welcome to Shrug.VIP' && m.text.includes('Your account is made.') && m.text.includes('You have 200 points.') && m.text.includes('Open Shrug.VIP: https://site.example.test/') && !m.text.includes("Shrug's list") && m.html.includes('Welcome to Shrug.VIP.') })(), JSON.stringify(newsTo('sam@elsewhere.test').map((m) => m.subject)))
 const samStore = (await call('sam', 'store', 'GET')).body
 check('they are shown what a visitor is, and no update: not its name, and not that it can be asked for', samStore.status === 'member' && samStore.products.map((p) => p.name).join('|') === visitor.products.map((p) => p.name).join('|') && samStore.updates.length === 0 && !JSON.stringify(samStore).match(/Update/))
 check('nor handed one, for everyone or not, nor able to ask', (await call('sam', 'file', 'GET', null, `?product=${update4.id}`)).status === 404 && (await call('sam', 'file', 'GET', null, `?product=${update1.id}`)).status === 404 && (await call('sam', 'order', 'POST', { product: update4.id })).status === 404)
@@ -396,6 +415,7 @@ check('a number cannot be typed onto an account that exists', (await call('x', '
 await call('kit2', 'start', 'POST', { email: 'kit+two@elsewhere.test' })
 await call('kit2', 'text', 'POST', { email: 'kit+two@elsewhere.test', phone: '+14155550102' })
 const kitTwo = await call('kit2', 'verify', 'POST', { email: 'kit+two@elsewhere.test', phone: '+14155550102', code: textIn('+14155550102') })
+check('and is welcomed no second time, under either address', newsTo('kit@elsewhere.test').length === 1 && newsTo('kit+two@elsewhere.test').length === 0)
 check('a number belongs to one account: another address with the same number is signed in to it, and given nothing', kitTwo.body.existing === true && kitTwo.body.member.email === 'kit@elsewhere.test' && kitTwo.body.member.points === 200 && tables[T.members].length === si_before.members + 1 && !rowFor('kit+two@elsewhere.test'), JSON.stringify(kitTwo.body))
 
 // Someone on the list: their inbox once, then a number
@@ -415,6 +435,7 @@ check('signed in by a text, the number cannot be moved: the email is proved firs
 await call('zoe', 'signout', 'POST', {})
 const si_lost = await call('zoe', 'start', 'POST', { email: 'zoe@example.test', by: 'inbox' })
 const zoeBack = await call('zoe', 'verify', 'POST', { email: 'zoe@example.test', by: 'inbox', code: codeIn('zoe@example.test') })
+check('someone on the list is welcomed once, however often they prove their inbox after', newsTo('zoe@example.test').filter((m) => m.subject === 'Welcome to Shrug.VIP').length === 1)
 check('someone whose number is si_lost gets in by their inbox, and may then change it', si_lost.body.step === 'inbox' && zoeBack.body.via === 'inbox' && (await call('zoe', 'phone', 'POST', { phone: '+14155550104' })).body.ok && (await call('zoe', 'phone', 'POST', { phone: '+14155550104', code: textIn('+14155550104') })).body.ok && zoe.fields[M.phone] === '+14155550104')
 check('but not to a number that is somebody else\'s', (await call('zoe', 'phone', 'POST', { phone: '+14155550102' })).body.ok && (await call('zoe', 'phone', 'POST', { phone: '+14155550102', code: textIn('+14155550102') })).body.error === 'taken' && zoe.fields[M.phone] === '+14155550104')
 
@@ -427,6 +448,7 @@ const theft = await call('thief', 'verify', 'POST', { email: 'new@thief.test', p
 check('nor does proving that number under another address', theft.body.error === 'taken' && (await call('thief', 'me', 'GET')).body.status === 'anon', JSON.stringify(theft.body))
 await call('thief', 'text', 'POST', { email: 'other@thief.test', phone: '+14155550199' })
 check('nor giving its texted code against the listed address', 'error' in (await call('thief', 'verify', 'POST', { email: 'ivy@example.test', code: textIn('+14155550199') })).body && (await call('thief', 'me', 'GET')).body.status === 'anon')
+check('and nobody is welcomed who never got in', newsTo('ivy@example.test').length === 0 && newsTo('new@thief.test').length === 0)
 
 // Out of guesses
 rec(T.members, { [M.name]: 'Ned Example', [M.email]: 'ned@example.test', [M.role]: ['Investor'] })
@@ -459,7 +481,8 @@ check('a link nobody at Shrug made, or one that has run out, opens nothing', !(a
 const si_opened = await call('una', 'link', 'GET', null, linkFor('una@example.test'))
 const unaMe = (await call('una', 'me', 'GET')).body
 check('a personal link signs its LP in, with their email confirmed, and takes them to the desk', si_opened.status === 302 && si_opened.headers.get('location') === '/?login=1' && !!una.fields[M.confirmed] && unaMe.via === 'link' && unaMe.member.email === 'una@example.test' && unaMe.needs.phone === true, JSON.stringify(unaMe))
-check('they add their number with no code to their inbox', (await call('una', 'phone', 'POST', { phone: '+14155550106' })).body.ok && (await call('una', 'phone', 'POST', { phone: '+14155550106', code: textIn('+14155550106') })).body.ok && una.fields[M.phone] === '+14155550106' && !mail.some((m) => m.to[0] === 'una@example.test'))
+check('they add their number with no code to their inbox', (await call('una', 'phone', 'POST', { phone: '+14155550106' })).body.ok && (await call('una', 'phone', 'POST', { phone: '+14155550106', code: textIn('+14155550106') })).body.ok && una.fields[M.phone] === '+14155550106' && codesTo('una@example.test').length === 0)
+check('an LP whose first way in is their link is welcomed by email too, and told where their updates are', (() => { const [m, ...more] = newsTo('una@example.test'); return !!m && !more.length && m.subject === 'Welcome to Shrug.VIP' && m.text.includes("You're on Shrug's list") && m.text.includes('Updates written for the funds you are in are in the Updates folder.') })(), JSON.stringify(newsTo('una@example.test').map((m) => m.subject)))
 check('and the link is spent once the account has a number', !(await call('una2', 'link', 'GET', null, linkFor('una@example.test'))).headers.get('set-cookie') && (await call('una2', 'me', 'GET')).body.status === 'anon')
 
 // ---- A visitor buys: the payment makes their account
@@ -484,7 +507,7 @@ check('the payment makes their account: a standard one, with their address on fi
 const veraMe = (await call('vera', 'me', 'GET')).body
 check('the account is under the name they paid with (the one the parcel is addressed to, where they gave no other), which is the name on their card', vera.fields[M.displayName] === 'Vera Example' && veraMe.member?.name === 'Vera Example', JSON.stringify(veraMe.member))
 check('they are signed in to it, and it lacks a number', veraMe.status === 'member' && veraMe.via === 'pay' && veraMe.needs.phone === true && (await call('vera', 'store', 'GET')).body.orders.length === 1, JSON.stringify(veraMe))
-check('which they add there and then, with no code to their inbox', (await call('vera', 'phone', 'POST', { phone: '+14155550107' })).body.ok && (await call('vera', 'phone', 'POST', { phone: '+14155550107', code: textIn('+14155550107') })).body.ok && vera.fields[M.phone] === '+14155550107' && !mail.some((m) => m.to[0] === 'vera@example.test'))
+check('which they add there and then, with no code to their inbox', (await call('vera', 'phone', 'POST', { phone: '+14155550107' })).body.ok && (await call('vera', 'phone', 'POST', { phone: '+14155550107', code: textIn('+14155550107') })).body.ok && vera.fields[M.phone] === '+14155550107' && codesTo('vera@example.test').length === 0)
 check('asked twice, the payment is still one order and one account', (await call('vera', 'order', 'POST', { payment: veraPay.body.payment })).body.order?.reference === veraOrder.body.order.reference && tables[T.members].filter((r) => r.fields[M.email] === 'vera@example.test').length === 1)
 // Paying with an address that has an account already: the order is that account's, and nobody is let in
 const adaShip = founder.fields[M.shipTo]
@@ -508,6 +531,34 @@ Object.assign(intents.get(again2.body.payment), { status: 'succeeded', amount_re
 check('a second payment with that address, from anywhere, lets nobody in to it', (await call('wal2', 'order', 'POST', { payment: again2.body.payment })).body.account === 'theirs' && (await call('wal2', 'me', 'GET')).body.status === 'anon')
 check('and its way in, with no number, is its inbox', (await call('wal3', 'start', 'POST', { email: 'wal@example.test' })).body.step === 'inbox')
 
+// ---- An order's receipt, by email (Dom, 1 Dec: "Confirmation emails, after purchasing a product"). Every order
+// above was told of as it was placed: each is looked for here by its reference
+const receipts = (order) => mail.filter((m) => m.text.includes(order.reference))
+const receipt = (order) => receipts(order)[0] ?? { to: [''], subject: '', text: '', html: '' }
+check('an order is told of by email, once, to the address it is under: what it is, what it came to, where it goes and its reference', receipts(bought.body.order).length === 1 && receipt(bought.body.order).to[0] === 'Ada@Example.test' && receipt(bought.body.order).subject === 'Chromatic is yours' && ["It's yours.", "We'll email you when it is on its way.", 'Item: Chromatic', 'Paid: 400 points', 'Ship to:', '1 Example Street', 'View in My VIP: https://site.example.test/?open=vip'].every((said) => receipt(bought.body.order).text.includes(said)) && receipt(bought.body.order).html.includes(bought.body.order.reference), receipt(bought.body.order).text)
+check('points and dollars are both said, as they are on the page', receipt(partPaid.body.order).text.includes('Paid: $10 + 300 points') && receipt(partPaid.body.order).to[0] === 'lee@example.test', receipt(partPaid.body.order).text)
+check('what was chosen, and the points a chair awards, are on its receipt', ['Option: Stone', 'Paid: $520 + 5,500 points', 'You earned 200 points for this purchase.'].every((said) => receipt(paid.body.order).text.includes(said)), receipt(paid.body.order).text)
+check('Stripe saying so again sends no second receipt, and each is handed to Resend under the order’s own name', receipts(paid.body.order).length === 1 && receipt(paid.body.order).key === `order-${paid.body.order.id}`, String(receipts(paid.body.order).length))
+check('one of an edition says which', receipt(artPaid.body.order).text.includes('Edition: No. 2 of 3') && receipt(artPaid.body.order).text.includes('Finish: Acrylic'), receipt(artPaid.body.order).text)
+check('several of a book says how many', receipt(threePaid.body.order).text.includes('Quantity: 3') && receipt(threePaid.body.order).text.includes('Paid: $125') && !receipt(threePaid.body.order).text.includes('Option'), receipt(threePaid.body.order).text)
+check('a request says so, and that Shrug will write: nothing is said to be paid or sent', receipt(asked.body.order).subject === 'Requested: Workspace Chair, Ferrari Red' && receipt(asked.body.order).text.includes("We'll write to you about it.") && !/Paid|Ship to|on its way/.test(receipt(asked.body.order).text), receipt(asked.body.order).text)
+check('a reservation says the day it is sent, where the catalogue names one', receipt(kept.body.order).subject === 'Reserved: Shrug 2027' && receipt(kept.body.order).text.includes('It ships February 15, 2027.') && receipt(kept.body.order).text.includes('Ships: February 15, 2027') && !receipt(kept.body.order).text.includes('Paid'), receipt(kept.body.order).text)
+check('money in for an order that no longer adds up is not said to be theirs: it is being checked', receipt(review.body.order).subject === 'We have your payment for Art on Acrylic' && receipt(review.body.order).text.includes('being checked') && !receipt(review.body.order).text.includes("It's yours") && receipt(looked.body.order).text.includes('Quantity: 3'), receipt(review.body.order).text)
+check('a document unlocked with points is told of, with nowhere to send it', receipt(unlocked.body.order).subject === 'Unlocked: Shrug 5 LP Update' && receipt(unlocked.body.order).text.includes('Paid: 10 points') && !receipt(unlocked.body.order).text.includes('Ship to'), receipt(unlocked.body.order).text)
+check('a document that is simply theirs to read, or that they have only asked for, is no purchase: nothing is sent', receipts(got.body.order).length === 0 && receipts(wanted.body.order).length === 0)
+check('a visitor’s receipt goes to the address they gave, and says their payment made them an account, with what is on it', receipts(veraOrder.body.order).length === 1 && receipt(veraOrder.body.order).to[0] === 'vera@example.test' && receipt(veraOrder.body.order).text.includes('You have an account now.') && receipt(veraOrder.body.order).text.includes('It uses this email address, and has 200 points on it.'), receipt(veraOrder.body.order).text)
+check('where Stripe’s word came first the receipt was sent then, once, and says the same', receipts(walOrder.body.order).length === 1 && receipt(walOrder.body.order).text.includes('You have an account now.') && receipt(walOrder.body.order).text.includes('3 Example Quay'))
+const walAgain = tables[T.orders].find((o) => o.fields[F.order.payment] === again2.body.payment)
+check('paid with an address that already has an account, the receipt goes to that address and says nothing of a new one', receipt(asAdaOrder.body.order).to[0] === 'Ada@Example.test' && !receipt(asAdaOrder.body.order).text.includes('account now') && receipts({ reference: walAgain.fields[F.order.reference] }).length === 1 && !receipt({ reference: walAgain.fields[F.order.reference] }).text.includes('account now'))
+// (an account with no Role, no number and no order that is not new: a row Shrug made, signed in to by its inbox)
+rec(T.members, { [M.name]: 'Olly Example', [M.email]: 'olly@example.test', [M.points]: 0, [M.shipTo]: 'Olly Example\n5 Example Mews\nBoston, MA 02108' })
+await signIn('olly', 'olly@example.test')
+const ollyPay = await call('olly', 'pay', 'POST', { product: second.id, points: 0 })
+Object.assign(intents.get(ollyPay.body.payment), { status: 'succeeded', amount_received: 1000 })
+const ollyOrder = await call('olly', 'order', 'POST', { payment: ollyPay.body.payment })
+check('only a visitor’s payment makes an account: someone signed in who pays is not told they have a new one', ollyOrder.body.ok && receipts(ollyOrder.body.order).length === 1 && receipt(ollyOrder.body.order).text.includes('5 Example Mews') && !receipt(ollyOrder.body.order).text.includes('account now') && newsTo('olly@example.test').length === 1, receipt(ollyOrder.body.order).text)
+check('every one of them has its HTML and its plain text, and nothing in either that is a hole in the data', mail.length > 20 && mail.every((m) => m.html.startsWith('<!doctype html>') && m.text.trim().length > 20 && m.from === 'Shrug <vip@example.test>' && ![m.subject, m.html, m.text].some((part) => /\b(undefined|null|NaN)\b|\[object /.test(part))))
+
 // Emails, and out
 check('emails can be turned off', (await call('ada', 'emails', 'POST', { on: false })).body.emails === false && founder.fields[M.noEmails] === true && (await call('ada', 'me', 'GET')).body.member.emails === false)
 await call('ada', 'signout', 'POST', {})
@@ -527,6 +578,195 @@ const listedAs = (email) => JSON.stringify(rules.listedByDomain(email, LISTED))
 check('an address at a listed domain is on the list from the start: one Role, Investor, and no fund, so it opens no fund’s update', listedAs('sam@ramp.com') === '{"roles":["Investor"],"funds":[]}' && !rules.isLP(rules.listedByDomain('sam@ramp.com', LISTED)) && rules.groupsOf(rules.listedByDomain('sam@ramp.com', LISTED)).join() === 'Investors', listedAs('sam@ramp.com'))
 check('capitals do not matter, in the address or in the list', listedAs(' Sam@RAMP.com ') === listedAs('sam@ramp.com') && listedAs('pat@foundersfund.com') === listedAs('sam@ramp.com'), `${listedAs(' Sam@RAMP.com ')} ${listedAs('pat@foundersfund.com')}`)
 check('an address at a part of a listed domain, or at a name that only ends or begins as one does, is not on it; nor is anything that is not an address', ['sam@mail.ramp.com', 'sam@notramp.com', 'sam@ramp.com.example.com', 'sam@ramp.co', 'ramp.com', 'sam@', ''].every((email) => rules.listedByDomain(email, LISTED) === null) && rules.listedByDomain('sam@ramp.com', []) === null)
+
+// ---- The emails themselves (Dom, 1 Dec: "We need automated emails for the following …"). Each is written by
+// a function that is told plain things and answers with its subject, its HTML and its plain text
+// (api/_lib/emails/write.ts), so each is held here with nothing behind it; then the senders, against the
+// stand-ins; then the link at an email's foot that stops them
+const built = async (from, name) => {
+  await build({ entryPoints: [resolve(here, from)], outfile: join(out, `${name}.mjs`), bundle: true, format: 'esm', platform: 'node', logLevel: 'error' })
+  return import(pathToFileURL(join(out, `${name}.mjs`)).href)
+}
+const write = await built('../api/_lib/emails/write.ts', 'emails-write')
+const layout = await built('../api/_lib/emails/layout.ts', 'emails-layout')
+const send = await built('../api/_lib/emails/send.ts', 'emails-send')
+const words = await built('../src/words.ts', 'words')
+
+const SITE = 'https://site.example.test'
+const STOP = `${SITE}/api/emails?e=sample`
+const HOME = 'Riley Chen\n1 Example Street\nSan Francisco, CA 94103'
+const anOrder = (more = {}) => ({ id: 'recORDER', reference: 'SV-EXAMPL', status: 'Paid', productId: 'recPRODUCT', productName: 'Chromatic', option: '', number: '', points: 0, paid: 40, placed: '2026-12-01T00:00:00.000Z', ...more })
+// Every kind of order there is: what it is of, how it was got, and what was or was not said with it
+const ORDERS = {
+  'a chair, for points and money, which awards points': { order: anOrder({ productName: 'Workspace, Matte Leather', points: 5000, paid: 570 }), thing: { kind: 'Chair' }, shipTo: HOME, awarded: 200 },
+  'a chair with a choice made, and two of it': { order: anOrder({ productName: 'Workspace Chair', option: 'Stone, Quantity: 2', paid: 2070 }), thing: { kind: 'Chair' }, shipTo: HOME },
+  'a book': { order: anOrder(), thing: { kind: 'Book' }, shipTo: HOME },
+  'three of a book': { order: anOrder({ option: 'Quantity: 3', paid: 125 }), thing: { kind: 'Book' }, shipTo: HOME },
+  'a book for points alone': { order: anOrder({ status: 'Points', points: 400, paid: 0 }), thing: { kind: 'Book' }, shipTo: HOME },
+  'something that cost nothing': { order: anOrder({ status: 'Points', points: 0, paid: 0 }), thing: { kind: 'Other' } },
+  'an art piece on acrylic': { order: anOrder({ productName: 'America Must Win, Acrylic', paid: 150 }), thing: { kind: 'Art' }, shipTo: HOME },
+  'an art piece with no way after its name': { order: anOrder({ productName: 'America Must Win', paid: 150 }), thing: { kind: 'Art' }, shipTo: HOME },
+  'an art piece framed, one of an edition, with a code': { order: anOrder({ productName: 'America Must Win, Framed Wood', number: '3/10', points: 700, paid: 128, promo: 'Code VIP10, 10% off' }), thing: { kind: 'Art' }, shipTo: HOME },
+  'an order with a referral': { order: anOrder({ promo: 'Referred by sam.park@example.com' }), thing: { kind: 'Book' }, shipTo: HOME },
+  'a document unlocked with points': { order: anOrder({ status: 'Points', productName: 'The Portfolio', points: 20, paid: 0 }), thing: { kind: 'Document' }, shipTo: HOME },
+  'a pre-order with a day named': { order: anOrder({ status: 'Pre-order', productName: 'Build the Future', paid: 50 }), thing: { kind: 'Book', shipsOn: '2027-02-15' }, shipTo: HOME },
+  'a pre-order with none': { order: anOrder({ status: 'Pre-order', productName: 'In Plain Sight', points: 200, paid: 40 }), thing: { kind: 'Book', shipsOn: null }, shipTo: HOME },
+  'a place reserved': { order: anOrder({ status: 'Pre-order', productName: 'In Plain Sight', paid: 0 }), thing: { kind: 'Book' } },
+  'a place reserved, with a day named': { order: anOrder({ status: 'Pre-order', productName: 'In Plain Sight', paid: 0 }), thing: { kind: 'Book', shipsOn: '2027-02-15' } },
+  'a request': { order: anOrder({ status: 'Requested', productName: 'Workspace, Amethyst', paid: 0 }), thing: { kind: 'Chair' } },
+  'one being checked': { order: anOrder({ status: 'Needs review', productName: 'America Must Win, Acrylic', paid: 150 }), thing: { kind: 'Art' }, shipTo: HOME },
+  'a visitor’s, whose payment made their account': { order: anOrder(), thing: { kind: 'Book' }, shipTo: HOME, account: { points: 200 } },
+  'one whose product is gone from the catalogue, with holes in its row': { order: anOrder({ productName: '', option: undefined, number: undefined, points: undefined, paid: NaN }), thing: null, shipTo: undefined, awarded: undefined },
+  'one since sent': { order: anOrder({ status: 'Sent' }), thing: { kind: 'Book' }, shipTo: HOME },
+}
+const orderMails = Object.fromEntries(Object.entries(ORDERS).map(([name, data]) => [name, write.orderEmail({ ...data, site: SITE })]))
+const OTHERS = {
+  'the sign-in code': write.codeEmail({ code: '123456' }),
+  'sent': write.dispatchedEmail({ order: anOrder({ productName: 'Workspace, Matte Leather' }), thing: { kind: 'Chair' }, shipTo: HOME, site: SITE }),
+  'sent, with a link to follow it': write.dispatchedEmail({ order: anOrder({ option: 'Quantity: 3' }), thing: { kind: 'Book' }, shipTo: HOME, tracking: 'https://tracking.example.test/SAMPLE123', site: SITE }),
+  'points, with the reason': write.pointsEmail({ added: 250, reason: 'the intro to Ada', balance: 1450, site: SITE, stop: STOP }),
+  'points, with no reason': write.pointsEmail({ added: 1, reason: null, balance: 1, site: SITE, stop: STOP }),
+  'welcome': write.welcomeEmail({ points: 200, site: SITE, stop: STOP }),
+  'welcome, on the list': write.welcomeEmail({ listed: true, points: 400, site: SITE, stop: STOP }),
+  'welcome, an LP with no points': write.welcomeEmail({ listed: true, lp: true, site: SITE, stop: STOP }),
+  'a referral used': write.referralEmail({ site: SITE, stop: STOP }),
+  'a referral used, with a reward': write.referralEmail({ reward: 'Two hundred points have been added to your balance.', site: SITE, stop: STOP }),
+  'a reservation ready': write.readyEmail({ order: anOrder({ status: 'Ready', productName: 'In Plain Sight' }), thing: { kind: 'Book' }, site: SITE }),
+  'an update ready': write.updateEmail({ name: 'Update 2', forWhom: 'Shrug 2 LPs', site: SITE }),
+  'answers received': write.answersEmail({ site: SITE }),
+  'a photo approved': write.photoEmail({ site: SITE, stop: STOP }),
+}
+const ALL = { ...orderMails, ...OTHERS }
+const every = (mails, holds) => Object.entries(mails).filter(([, m]) => !holds(m)).map(([name]) => name)
+const said = (list) => list.join('; ')
+
+/** What an email's HTML shows, as words: its tags, its styles and what is hidden in it taken away. */
+const hiddenIn = (html) => /<div style="display:none[^>]*>([\s\S]*?)<\/div>/.exec(html)?.[1] ?? ''
+const unescaped = (text) => text.replace(/&nbsp;|&zwnj;|&#847;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&')
+const shownIn = (html) => unescaped(html.replace(/<!--[\s\S]*?-->/g, '').replace(/<head>[\s\S]*?<\/head>/, '').replace(/<div style="display:none[\s\S]*?<\/div>/, '').replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim()
+const preheaderOf = (html) => unescaped(hiddenIn(html)).trim()
+/** The marks a typeface draws, put back to a keyboard's: plain text has the keyboard's. */
+const keyed = (text) => text.replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/\u2013/g, '-').replace(/\u2026/g, '...')
+const wordsOf = (text) => new Set(keyed(text).replace(/https?:\/\/\S+/g, ' ').toLowerCase().match(/[a-z0-9$+@%][a-z0-9$+@%.,'/-]*/g)?.map((word) => word.replace(/[.,:]+$/, '')) ?? [])
+const linksIn = (html) => [...html.matchAll(/href="([^"]*)"/g)].map((m) => unescaped(m[1]))
+
+check('each email has a subject of one line, its HTML, and the same in plain text', said(every(ALL, (m) => typeof m.subject === 'string' && m.subject.trim() === m.subject && m.subject.length > 3 && m.subject.length <= 78 && !/[\r\n]/.test(m.subject) && m.html.startsWith('<!doctype html>') && m.html.trim().endsWith('</html>') && m.text.trim().length > 20)) === '')
+check('the plain text says what the HTML shows, and no more: every word of either is in the other', said(every(ALL, (m) => { const html = wordsOf(shownIn(m.html)); const text = wordsOf(m.text); return [...text].every((word) => html.has(word)) && [...html].every((word) => text.has(word)) })) === '', said(Object.entries(ALL).map(([name, m]) => { const html = wordsOf(shownIn(m.html)); const text = wordsOf(m.text); const odd = [...[...text].filter((w) => !html.has(w)), ...[...html].filter((w) => !text.has(w))]; return odd.length ? `${name}: ${odd.join(' ')}` : '' }).filter(Boolean)))
+check('and every link in the plain text is one the HTML has', said(every(ALL, (m) => (m.text.match(/https?:\/\/\S+/g) ?? []).every((link) => linksIn(m.html).includes(link)))) === '')
+check('nothing in any of them is a hole in the data: no "undefined", "null" or "NaN", in the subject, the HTML or the text', said(every(ALL, (m) => ![m.subject, m.html, m.text].some((part) => /\b(undefined|null|NaN|Infinity)\b|\[object /.test(part)))) === '')
+check('an order whose row has holes in it still reads as an order: its reference, and what Shrug does next', orderMails['one whose product is gone from the catalogue, with holes in its row'].subject === 'It’s yours' && orderMails['one whose product is gone from the catalogue, with holes in its row'].text.includes('Reference: SV-EXAMPL') && orderMails['one whose product is gone from the catalogue, with holes in its row'].text.includes('Paid: Free'), orderMails['one whose product is gone from the catalogue, with holes in its row'].text)
+check('each has a preheader of its own: what an inbox shows after the subject, there and not drawn', said(every(ALL, (m) => { const pre = preheaderOf(m.html); return pre.length >= 12 && pre.length <= 140 && pre !== m.subject && /^<body[^>]*>\s*<div style="display:none/m.test(m.html) && m.html.includes('&#847;&zwnj;&nbsp;') })) === '')
+check('the words are plain: no exclamation mark in any subject, preheader or line', said(every(ALL, (m) => ![m.subject, preheaderOf(m.html), m.text, shownIn(m.html)].some((part) => part.includes('!')))) === '')
+check('they are built as mail programs need: tables, every style on the thing it styles, no picture, nothing fetched, and small enough that Gmail shows the whole', said(every(ALL, (m) => !/<img|<script|<link|<iframe|<form|\ssrc=|url\(|@import|@font-face/i.test(m.html) && [...m.html.matchAll(/<table[^>]*>/g)].every((t) => /role="presentation"/.test(t[0])) && [...m.html.matchAll(/<(p|h1|h2|a|td)\b[^>]*>/g)].every((tag) => /style="/.test(tag[0]) || tag[1] === 'td') && /<html lang="en"/.test(m.html) && /<title>[^<]+<\/title>/.test(m.html) && m.html.includes('<!--[if mso]>') && m.html.length < 100_000)) === '')
+check('and are readable where the mail is dark: they say they have a dark dress, and it is the store’s own', said(every(ALL, (m) => m.html.includes('<meta name="color-scheme" content="light dark">') && m.html.includes('@media (prefers-color-scheme:dark)') && m.html.includes(layout.DARK.paper) && m.html.includes(layout.DARK.ink))) === '')
+const lum = (hex) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b }
+const contrast = (a, b) => { const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05) }
+check('their words stand 4.5 to 1 against what they are on, light and dark: on the page, on the card and on the button', [layout.LIGHT, layout.DARK].every((c) => [[c.ink, c.paper], [c.ink, c.card], [c.quiet, c.paper], [c.quiet, c.card], [c.onButton, c.button]].every(([a, b]) => contrast(a, b) >= 4.5)), JSON.stringify([layout.LIGHT, layout.DARK].map((c) => [contrast(c.quiet, c.card).toFixed(2), contrast(c.quiet, c.paper).toFixed(2)])))
+check('every link goes to the site, and nowhere else but where a parcel is followed', said(every(ALL, (m) => linksIn(m.html).length > 0 === (m !== OTHERS['the sign-in code']) && linksIn(m.html).every((link) => link.startsWith(`${SITE}/`) || link === 'https://tracking.example.test/SAMPLE123'))) === '')
+
+// What is told to an email is never HTML: a name, an address, a reason typed in Airtable
+const NASTY = '<script>alert("x")</script> & <b>Riley</b>'
+const nasty = {
+  order: write.orderEmail({ order: anOrder({ reference: NASTY, productName: NASTY, option: NASTY, number: NASTY, promo: `Referred by ${NASTY}` }), thing: { kind: 'Art' }, shipTo: `${NASTY}\n1 <i>Example</i> Street`, site: SITE }),
+  sent: write.dispatchedEmail({ order: anOrder({ productName: NASTY, option: NASTY }), thing: { kind: 'Book' }, shipTo: `${NASTY}\n1 <i>Example</i> Street`, tracking: 'javascript:alert(1)', site: SITE }),
+  points: write.pointsEmail({ added: 250, reason: NASTY, balance: 10, site: SITE, stop: 'javascript:alert(1)' }),
+  referral: write.referralEmail({ reward: NASTY, site: SITE, stop: `${STOP}"><script>` }),
+  update: write.updateEmail({ name: NASTY, forWhom: NASTY, link: 'javascript:alert(1)', site: SITE }),
+  ready: write.readyEmail({ order: anOrder({ productName: NASTY, option: NASTY }), thing: null, site: 'javascript:alert(1)' }),
+}
+check('a name, an address or a reason with HTML in it is shown as it was typed, and is never HTML', said(every(nasty, (m) => !/<script|<b>|<i>|javascript:/i.test(m.html) && m.html.includes('&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt; &amp; &lt;b&gt;Riley&lt;/b&gt;') && m.text.includes(NASTY))) === '')
+check('a link that is not a web address is no link: nothing is followed, tracked or stopped by it', !nasty.sent.text.includes('Track it') && nasty.sent.text.includes('View in My VIP') && !nasty.points.text.includes('Stop emails') && !nasty.referral.html.includes('api/emails') && nasty.update.text.includes(`Read it: ${SITE}/?open=updates`) && linksIn(nasty.ready.html).length === 0)
+
+// Each email's own words
+check('the sign-in code is what it always was: its subject, and its words to the letter', OTHERS['the sign-in code'].subject === '123 456 is your Shrug VIP code' && OTHERS['the sign-in code'].text === "Your code is 123 456.\n\nIt lasts ten minutes. If you didn't ask for it, ignore this: nothing happens without it.\n\nShrug VIP" && shownIn(OTHERS['the sign-in code'].html).includes('123 456'), OTHERS['the sign-in code'].text)
+const subjects = Object.fromEntries(Object.entries(orderMails).map(([name, m]) => [name, m.subject]))
+check('an order’s subject says which sort it is', subjects['a book'] === 'Chromatic is yours' && subjects['a document unlocked with points'] === 'Unlocked: The Portfolio' && subjects['a pre-order with none'] === 'Pre-ordered: In Plain Sight' && subjects['a place reserved'] === 'Reserved: In Plain Sight' && subjects['a request'] === 'Requested: Workspace, Amethyst' && subjects['one being checked'] === 'We have your payment for America Must Win, Acrylic', JSON.stringify(subjects))
+check('an art piece is named for itself, with the way it is made beside it: on acrylic, or framed wood', orderMails['an art piece on acrylic'].text.includes('Item: America Must Win\nFinish: Acrylic') && orderMails['an art piece with no way after its name'].text.includes('Item: America Must Win\nFinish: Acrylic') && orderMails['an art piece framed, one of an edition, with a code'].text.includes('Item: America Must Win\nFinish: Framed Wood\nEdition: No. 3 of 10\nPaid: $128 + 700 points\nCode: VIP10, 10% off') && !orderMails['a book'].text.includes('Finish'), orderMails['an art piece framed, one of an edition, with a code'].text)
+check('what was chosen and how many are a line each, and who sent them is kept as it was entered', orderMails['a chair with a choice made, and two of it'].text.includes('Option: Stone\nQuantity: 2') && orderMails['an order with a referral'].text.includes('Referred by: sam.park@example.com') && !orderMails['a book'].text.match(/Code|Referred|Option|Quantity|Edition/))
+check('a pre-order says when it is sent: the day Shrug has named, or else what the page says', orderMails['a pre-order with a day named'].text.includes("It ships February 15, 2027. We'll email you when it is on its way.") && orderMails['a pre-order with a day named'].text.includes('Ships: February 15, 2027') && orderMails['a pre-order with none'].text.includes("It ships in 2-3 weeks. We'll email you when it is on its way.") && !orderMails['a pre-order with none'].text.includes('Ships:') && orderMails['a place reserved'].text.includes("We'll let you know when it's ready.") && orderMails['a place reserved, with a day named'].text.includes('It ships February 15, 2027.'))
+check('what it says of a pre-order, an edition and a sum is what the page’s receipt says (store/src/words.ts)', write.SHIPS_IN === words.SHIPS_IN && write.editionOf('3/10') === words.editionOf('3/10') && write.paidOf({ points: 8400, paid: 680 }) === words.paidOf({ points: 8400, paid: 680 }) && write.paidOf({ points: 0, paid: 39.5 }) === words.paidOf({ points: 0, paid: 39.5 }) && write.shipsOn({ kind: 'Book', shipsOn: '2027-02-15' }) === words.shipsOf({ status: 'Pre-order', shipsOn: '2027-02-15' }) && write.shipsOn({ kind: 'Book', shipsOn: 'soon' }) === null)
+check('nothing is promised that the order does not hold: no day for what is not a pre-order, nothing "on its way" for what is not posted, nothing paid for what was only asked for', !orderMails['a book'].text.match(/ships|weeks/i) && !orderMails['a document unlocked with points'].text.match(/on its way|Ship to/) && !orderMails['something that cost nothing'].text.includes('on its way') && orderMails['something that cost nothing'].text.includes('Paid: Free') && !orderMails['a request'].text.match(/Paid|Ship to/) && !orderMails['a place reserved'].text.includes('Paid') && !orderMails['a book'].text.includes('earned') && !orderMails['a book'].text.includes('account'))
+check('sent: the reference, what, and where to; and a way to follow it only where one is given', OTHERS['sent'].subject === 'On its way: Workspace, Matte Leather' && ['Reference: SV-EXAMPL', 'Item: Workspace, Matte Leather', 'Ship to:', '1 Example Street', 'View in My VIP'].every((line) => OTHERS['sent'].text.includes(line)) && !OTHERS['sent'].text.includes('Track') && OTHERS['sent, with a link to follow it'].text.includes('Track it: https://tracking.example.test/SAMPLE123') && OTHERS['sent, with a link to follow it'].text.includes('Quantity: 3'))
+check('points: how many, why (Members → Reason finishes "+250 for …"), and what they now have', OTHERS['points, with the reason'].subject === '+250 points' && OTHERS['points, with the reason'].text.includes('+250 for the intro to Ada.') && OTHERS['points, with the reason'].text.includes('Your balance: 1,450 points') && OTHERS['points, with no reason'].subject === '+1 point' && OTHERS['points, with no reason'].text.includes('+1 point.') && OTHERS['points, with no reason'].text.includes('Your balance: 1 point') && !OTHERS['points, with no reason'].text.includes(' for '))
+check('welcome: it opens one way for someone new and another for someone on Shrug’s list; says what is on the account only where there is something; and an LP alone is told of updates', OTHERS['welcome'].text.includes('Your account is made.') && OTHERS['welcome'].text.includes('You have 200 points. Points take dollars off what you buy in the stores: 10 points are $1.') && !OTHERS['welcome'].text.match(/list|Updates/) && OTHERS['welcome, on the list'].text.includes("You're on Shrug's list, and your account is ready.") && !OTHERS['welcome, on the list'].text.includes('Updates') && OTHERS['welcome, an LP with no points'].text.includes('Updates written for the funds you are in') && !OTHERS['welcome, an LP with no points'].text.includes('points.') && Object.keys(OTHERS).filter((name) => name.startsWith('welcome')).every((name) => OTHERS[name].text.includes(`Open Shrug.VIP: ${SITE}/`)))
+check('a referral used: it says that someone entered their address, and never who, or what they bought; what they are given for it is said only when it is told', !OTHERS['a referral used'].text.replace(STOP, '').match(/@|Chromatic|\$|points/) && OTHERS['a referral used'].text.includes('At checkout they entered your email address as the person who sent them.') && OTHERS['a referral used, with a reward'].text.includes('Two hundred points have been added to your balance.'))
+// The foot, and No emails
+const STOPPED = ['points, with the reason', 'points, with no reason', 'welcome', 'welcome, on the list', 'welcome, an LP with no points', 'a referral used', 'a referral used, with a reward', 'a photo approved']
+check('what is not strictly about something they did (points, a welcome, a referral, a photo) has the way to stop it at its foot, in the HTML and in the text', STOPPED.every((name) => ALL[name].text.endsWith(`You are getting this because you have an account at Shrug.VIP.\nStop emails like this one: ${STOP}`) && ALL[name].html.includes(`href="${STOP}"`) && shownIn(ALL[name].html).endsWith('Stop emails like this one .')), said(STOPPED.filter((name) => !ALL[name].text.includes(STOP))))
+check('what is about an order of theirs, their code, an update or their own answers has none: those are always sent', said(every(Object.fromEntries(Object.entries(ALL).filter(([name]) => !STOPPED.includes(name))), (m) => !m.text.includes('Stop emails') && !m.html.includes('api/emails'))) === '')
+check('each says at its foot who it is from and why it came (the code alone needs no saying)', said(every(ALL, (m) => (m === OTHERS['the sign-in code'] ? m.text.endsWith('\n\nShrug VIP') : /\n\nShrug VIP\nYou are getting this because /.test(m.text)))) === '')
+
+// The senders, against the stand-ins: Airtable's rows in, Resend's emails out
+const sentTo = (email) => mail.filter((m) => m.to[0] === email)
+const riley = rec(T.members, { [M.name]: 'Riley Chen', [M.email]: 'riley@example.test', [M.points]: 1200, [M.reason]: 'the intro to Ada' })
+check('points: a balance never told of is noted, and nothing is emailed for it', (await send.sendPoints(riley)) === 'noted' && riley.fields[M.notified] === 1200 && sentTo('riley@example.test').length === 0)
+riley.fields[M.points] = 1450
+const pointsWent = await send.sendPoints(riley)
+const pointsMail = sentTo('riley@example.test').at(-1)
+check('raised, the member is emailed the difference, why, and what they now have, and that is noted', pointsWent === 'sent' && pointsMail?.subject === '+250 points' && pointsMail.text.includes('+250 for the intro to Ada.') && pointsMail.text.includes('Your balance: 1,450 points') && riley.fields[M.notified] === 1450, JSON.stringify([pointsWent, pointsMail?.subject]))
+check('and they are not emailed twice for the same points', (await send.sendPoints(riley)) === 'nothing' && sentTo('riley@example.test').length === 1)
+const stopAt = pointsMail.text.match(/Stop emails like this one: https:\/\/site\.example\.test\/api\/emails(\?e=\S+)/)?.[1] ?? '?e=none'
+check('its foot has the link that stops them, and a mail program is told the same link for its own Unsubscribe', stopAt !== '?e=none' && pointsMail.headers?.['List-Unsubscribe'] === `<${SITE}/api/emails${stopAt}>` && pointsMail.headers['List-Unsubscribe-Post'] === 'List-Unsubscribe=One-Click' && pointsMail.html.includes(`href="${SITE}/api/emails${stopAt}"`))
+const stopAsked = await call('anyone', 'emails', 'GET', null, stopAt)
+check('following the link asks, and changes nothing: a mail program that looks ahead at links stops nobody’s emails', stopAsked.status === 200 && stopAsked.body.includes('Stop these emails?') && stopAsked.body.includes('r•••••@example.test') && !stopAsked.body.includes('riley@') && stopAsked.body.includes('<form method="post">') && riley.fields[M.noEmails] !== true)
+const forged = stopAt.slice(0, -1) + (stopAt.endsWith('A') ? 'B' : 'A')
+check('a link nobody at Shrug made stops nothing', (await call('anyone', 'emails', 'GET', null, forged)).status === 400 && (await call('anyone', 'emails', 'POST', null, forged)).status === 400 && (await call('anyone', 'emails', 'POST', null, '?e=')).status === 400 && (await call('anyone', 'emails', 'POST', { on: false })).body.error === 'anon' && riley.fields[M.noEmails] !== true)
+const stopped = await call('anyone', 'emails', 'POST', null, stopAt)
+check('the page’s one button ticks No emails for the address the link was made for, with nobody signed in', stopped.status === 200 && stopped.body.includes('Done.') && riley.fields[M.noEmails] === true && tables[T.members].filter((r) => r.fields[M.noEmails] === true).every((r) => r === riley || r === founder))
+riley.fields[M.points] = 2000
+const quietBefore = { mail: mail.length, asked: resend.asked }
+check('No emails is kept to: a rise is noted and not emailed, and there is no welcome, and no word of a referral or a photo', (await send.sendPoints(riley)) === 'noted' && riley.fields[M.notified] === 2000 && (await send.sendWelcome(riley)) === false && (await send.sendReferralUsed(riley)) === false && (await send.sendPhotoApproved(riley)) === false && mail.length === quietBefore.mail && resend.asked === quietBefore.asked)
+check('but what is about an order of theirs is still sent', (await send.sendOrder(riley, anOrder({ reference: 'SV-RLEY22' }), { product: { kind: 'Book' }, shipTo: HOME })) === true && sentTo('riley@example.test').at(-1).subject === 'Chromatic is yours' && sentTo('riley@example.test').at(-1).headers === undefined)
+riley.fields[M.noEmails] = false
+riley.fields[M.points] = 1500
+check('a balance that has gone down is noted, so that the next rise is counted from there', (await send.sendPoints(riley)) === 'noted' && riley.fields[M.notified] === 1500)
+riley.fields[M.points] = 1600
+// (what is made to go wrong here is written to the log by the server, as it should be: the log is put by while it is)
+const log = console.error
+console.error = () => {}
+resend.refuses = true
+check('an email Resend does not take is not noted as sent', (await send.sendPoints(riley)) === 'failed' && riley.fields[M.notified] === 1500)
+resend.refuses = false
+check('so it is sent the next time', (await send.sendPoints(riley)) === 'sent' && sentTo('riley@example.test').at(-1).subject === '+100 points' && riley.fields[M.notified] === 1600)
+
+// News never undoes what it is news of: an order stands whether or not its email goes
+lp.fields[M.points] = 1000
+const stands = async (why) => { const had = { orders: tables[T.orders].length, mail: mail.length }; const placed = await call('lee', 'order', 'POST', { product: second.id, points: 100 }); return placed.body.ok === true && tables[T.orders].length === had.orders + 1 && mail.length === had.mail ? '' : `${why}: ${JSON.stringify(placed.body)}` }
+resend.down = true
+const whenDown = await stands('Resend does not answer')
+resend.down = false
+resend.refuses = true
+const whenRefused = await stands('Resend refuses')
+resend.refuses = false
+const KEY = process.env.RESEND_API_KEY
+delete process.env.RESEND_API_KEY
+const askedBefore = resend.asked
+const whenOff = await stands('email is not switched on')
+const quietWhenOff = resend.asked === askedBefore
+process.env.RESEND_API_KEY = KEY
+const WHERE = process.env.SITE_URL
+delete process.env.SITE_URL
+const whenNowhere = await stands('the site’s address is not set')
+process.env.SITE_URL = WHERE
+console.error = log
+check('an order stands whether or not its email goes: with Resend not answering, refusing, not switched on, or the site’s address not set', [whenDown, whenRefused, whenOff, whenNowhere].join('') === '', [whenDown, whenRefused, whenOff, whenNowhere].join(' '))
+check('and until email is switched on, Resend is not asked at all', quietWhenOff)
+check('with all of it set again, the next order is told of', (await call('lee', 'order', 'POST', { product: second.id, points: 100 })).body.ok && sentTo('lee@example.test').at(-1).subject === 'Second Book is yours')
+
+// The ones that wait for something to call them: each does what it says when it is called
+const leeOrder = tables[T.orders].find((o) => o.fields[F.order.reference] === partPaid.body.order.reference)
+check('sent: to the address the order is under, with what it is and where it went', (await send.sendDispatched(leeOrder)) === true && sentTo('lee@example.test').at(-1).subject === 'On its way: Chromatic' && [partPaid.body.order.reference, 'Item: Chromatic', '2 Example Street'].every((line) => sentTo('lee@example.test').at(-1).text.includes(line)) && !sentTo('lee@example.test').at(-1).text.includes('Track') && sentTo('lee@example.test').at(-1).key === `dispatched-${leeOrder.id}`, sentTo('lee@example.test').at(-1).text)
+const leeMail = sentTo('lee@example.test').length
+check('told of twice, an order’s sending is emailed once: it is handed to Resend under the order’s own name', (await send.sendDispatched(leeOrder)) === true && sentTo('lee@example.test').length === leeMail)
+const adaChair = tables[T.orders].find((o) => o.fields[F.order.reference] === paid.body.order.reference)
+const adaArt = tables[T.orders].find((o) => o.fields[F.order.reference] === artPaid.body.order.reference)
+check('and where it can be followed, only when it is told where', (await send.sendDispatched(adaChair, 'https://tracking.example.test/1')) && mail.at(-1).subject === 'On its way: Workspace Chair' && mail.at(-1).text.includes('Option: Stone') && mail.at(-1).text.includes('Track it: https://tracking.example.test/1') && (await send.sendDispatched(adaArt, 'not a link')) && mail.at(-1).text.includes('Edition: No. 2 of 3') && !mail.at(-1).text.includes('Track') && mail.at(-1).text.includes('View in My VIP'))
+const adaKept = tables[T.orders].find((o) => o.fields[F.order.reference] === kept.body.order.reference)
+check('a reservation that can now be had', (await send.sendReady(adaKept)) === true && mail.at(-1).to[0] === 'Ada@Example.test' && mail.at(-1).subject === 'Ready: Shrug 2027' && mail.at(-1).text.includes(kept.body.order.reference))
+check('a referral used goes to the referrer’s own address, and says nothing of who or what', (await send.sendReferralUsed(lp)) === true && sentTo('lee@example.test').at(-1).subject === 'Someone you sent ordered at Shrug.VIP' && !sentTo('lee@example.test').at(-1).text.replace(/https?:\/\/\S+/g, '').match(/@|Chromatic|Riley/) && (await send.sendReferralUsed(lp, 'Two hundred points have been added to your balance.')) && sentTo('lee@example.test').at(-1).text.includes('Two hundred points have been added to your balance.') && !!sentTo('lee@example.test').at(-1).headers['List-Unsubscribe'])
+check('an update ready for an LP: its name, who it was written for, and the folder, or their own link where they have one', (await send.sendUpdate(lp, { name: 'Shrug 1 LP Update', forWhom: 'Shrug 1 LPs' })) === true && sentTo('lee@example.test').at(-1).subject === 'Shrug 1 LP Update is ready to read' && sentTo('lee@example.test').at(-1).text.includes('Written for: Shrug 1 LPs') && sentTo('lee@example.test').at(-1).text.includes(`Read it: ${SITE}/?open=updates`) && (await send.sendUpdate(lp, { name: 'Shrug 1 LP Update', link: `${SITE}/api/link?t=sample` })) && sentTo('lee@example.test').at(-1).text.includes(`Read it: ${SITE}/api/link?t=sample`))
+check('answers received, and a photo approved; and nothing is sent to what is not an address', (await send.sendAnswers('riley@example.test')) === true && sentTo('riley@example.test').at(-1).subject === 'We have your answers' && (await send.sendPhotoApproved(riley)) === true && sentTo('riley@example.test').at(-1).subject === 'Your photo is on the wall' && (await send.sendAnswers('not an address')) === false)
+check('none of them is news to "undefined": every email sent in all of this has someone to go to and something to say', mail.every((m) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(m.to[0]) && m.to.length === 1 && m.subject && m.html && m.text && ![m.subject, m.html, m.text].some((part) => /\b(undefined|null|NaN)\b|\[object /.test(part)) && ![m.subject, m.text].some((part) => part.includes('!'))))
 
 rmSync(out, { recursive: true, force: true })
 console.log(failed ? `\n${failed} failed` : '\nall passed')

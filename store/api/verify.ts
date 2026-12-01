@@ -1,7 +1,8 @@
 import { F, str } from './_lib/airtable.js'
 import { checkCode } from './_lib/codes.js'
 import { json, read, text } from './_lib/http.js'
-import { answerFor, confirm, phoneOn, rowByPhone, rowOf, wayIn, welcome } from './_lib/members.js'
+import { sendWelcome } from './_lib/emails/send.js'
+import { answerFor, confirm, firstTime, phoneOn, rowByPhone, rowOf, wayIn, welcome } from './_lib/members.js'
 import { sessionCookie } from './_lib/session.js'
 import { checkText } from './_lib/texts.js'
 import { trouble } from './_lib/who.js'
@@ -39,14 +40,20 @@ export async function POST(request: Request) {
       if (theirs && wayIn(theirs) !== 'text') return json({ error: 'taken' }, { status: 409 })
       existing = !!theirs
       row = theirs ?? (await welcome(email, { phone }))
+      // Someone new is welcomed by email as well (Dom, 1 Dec: "Welcome to Shrug.VIP post sign-up"). Their
+      // account is made whether or not it goes
+      if (!theirs) await sendWelcome(row)
     } else if (body.by !== 'inbox' && wayIn(row) === 'text') {
       const checked = await checkText(phoneOn(row)!, code)
       if ('error' in checked) return json(checked.error === 'locked' ? { ...checked, retryIn: TEXT_LOCKED_FOR } : checked, { status: 400 })
     } else {
       const checked = await checkCode(email, code)
       if ('error' in checked) return json(checked, { status: 400 })
+      // (someone on the list, in for the first time: this is their sign-up, and they are welcomed too)
+      const first = firstTime(row)
       row = await confirm(row)
       via = 'inbox'
+      if (first) await sendWelcome(row)
     }
     const headers = { 'Set-Cookie': sessionCookie(str(row.fields[F.member.email]).trim().toLowerCase(), via) }
     return json({ ...(await answerFor(row, via)), existing }, { headers })

@@ -78,6 +78,19 @@ export async function POST(request: Request) {
     const refusal = refusalOf(who.member, lot, orders, { option, points, address, shipTo })
     if (refusal) return json({ error: refusal }, { status: 400 })
 
+    // NOT BUILT YET: a code or a referral at checkout (Dom, 1 Dec: "Enter code or referral email"), and the
+    // email a referral sends ("When someone uses your email address code to get $$ off"). The rule is written
+    // and the demo goes by it (shared/rules.ts: `promoTyped`, `discounted`, `promoLine`); the server takes
+    // neither yet, having nowhere to keep which codes there are or what was entered with an order. The email is
+    // written and waiting (_lib/emails/send.ts, `sendReferralUsed`: it goes only to an address that has an
+    // account, never says who ordered or what, and keeps to Members → No emails). Here it would be: read what
+    // was entered (`body.promo`), price `lot` by it above, keep `promoLine(promo)` with the order, and once the
+    // order stands (after `placed`, below):
+    //   const referrer = promo?.kind === 'referral' ? await rowOf(promo.email) : null
+    //   if (referrer && referrer.id !== who.row.id) await sendReferralUsed(referrer /* , what they are given for it, as a sentence, if anything */)
+    // An order with something to pay is placed from its payment instead (api/pay.ts would carry what was
+    // entered on the payment; _lib/orders.ts, `settle`, would read it back): there the two lines go in `place`,
+    // beside the receipt, which is where a payment that the page and Stripe both speak for is told of once.
     const way = wayOf(product)
     // Dollars are owed: that is /api/pay and then a payment, never this
     if (way === 'buy' && dueCents(lot, points) > 0) return json({ error: 'pay' }, { status: 400 })

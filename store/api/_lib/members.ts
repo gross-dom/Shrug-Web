@@ -26,6 +26,11 @@ export async function rowByPhone(phone: string): Promise<Row | null> {
 /** Whether a member has proved their email is theirs: by a code sent to it, or by their personal link. */
 export const confirmed = (row: Row) => str(row.fields[F.member.confirmed]) !== ''
 
+/** Whether someone on Shrug's list is getting in for the first time: their row has never been looked at
+ * (Members → Last seen, which the store writes whenever a member opens their card). Shrug made their row, so
+ * this, and not the row's making, is when they sign up, and when they are welcomed (emails/send.ts). */
+export const firstTime = (row: Row) => listed(row) && str(row.fields[F.member.lastSeen]) === ''
+
 /** Notes that a member has just proved their email. */
 export const confirm = (row: Row): Promise<Row> => change(T.members, row.id, { [F.member.confirmed]: new Date().toISOString() })
 

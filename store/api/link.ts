@@ -1,5 +1,6 @@
 import { timingSafeEqual } from 'node:crypto'
-import { confirm, phoneOn, rowOf } from './_lib/members.js'
+import { sendWelcome } from './_lib/emails/send.js'
+import { confirm, firstTime, phoneOn, rowOf } from './_lib/members.js'
 import { markOf, sessionCookie } from './_lib/session.js'
 
 // A personal link, as an update email carries one for each LP: /api/link?t=…. Opening it proves the email is
@@ -25,7 +26,10 @@ export async function GET(request: Request) {
     if (typeof said.email !== 'string' || typeof said.until !== 'number' || said.until <= Date.now()) return back(desk)
     const row = await rowOf(said.email)
     if (!row || phoneOn(row)) return back(desk)
+    // (their first time in is their sign-up: they are welcomed by email, as someone who signs in with a code is)
+    const first = firstTime(row)
     await confirm(row)
+    if (first) await sendWelcome(row)
     return back(desk, sessionCookie(said.email.trim().toLowerCase(), 'link'))
   } catch (error) {
     console.error('link', error)

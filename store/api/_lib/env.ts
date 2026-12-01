@@ -16,13 +16,26 @@ export const env = {
   get secret() {
     return need('SESSION_SECRET')
   },
-  /** Resend, for the sign-in code. */
+  /** Resend, for the sign-in code and every other email the store sends. */
   get resend() {
     return need('RESEND_API_KEY')
   },
-  /** Who the code is from: "Shrug <vip@a-domain-verified-in-resend>". */
+  /** Who the emails are from: "Shrug <vip@a-domain-verified-in-resend>". */
   get mailFrom() {
     return need('MAIL_FROM')
+  },
+  /** Whether email is switched on: Resend's key and a sender are both set. Until they are, the store's own
+   * news (an order's receipt, a welcome) is simply not sent; the sign-in code, which cannot be done without,
+   * still says what is missing. */
+  get mailOn() {
+    return !!process.env.RESEND_API_KEY && !!process.env.MAIL_FROM
+  },
+  /** Where the site is, for the links an email carries: "https://shrug.vip" (SITE_URL). Left unset, it is the
+   * address Vercel has for the project (VERCEL_PROJECT_PRODUCTION_URL, which Vercel sets itself). */
+  get site() {
+    const said = process.env.SITE_URL || (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : '')
+    if (!/^https?:\/\/[^\s/]+/.test(said)) throw new Error('SITE_URL is not set')
+    return said.replace(/\/+$/, '')
   },
   /** Twilio, which texts the sign-in codes: the account's SID and its auth token. */
   get twilioSid() {

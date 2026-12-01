@@ -52,6 +52,11 @@ export async function POST(request: Request) {
     const lot = times(product, count)
     const refusal = refusalOf(who.member, lot, orders, { option, points })
     if (refusal) return json({ error: refusal }, { status: 400 })
+    // NOT BUILT YET: a code or a referral at checkout (Dom, 1 Dec; api/order.ts says the whole of it). Here it
+    // would be: read what was entered (`body.promo`), price `lot` by it before the refusal and the sum, and
+    // write it on the payment (`promo` among the things said below, as `points` and `count` are), for a
+    // visitor's payment above as well. `settle` (_lib/orders.ts) then reads it back, and for a referral
+    // `sendReferralUsed` (_lib/emails/send.ts) is called once the order stands, beside its receipt.
     const due = dueCents(lot, points)
     // Nothing left to pay is an order, not a payment
     if (due <= 0) return json({ error: 'pay' }, { status: 400 })

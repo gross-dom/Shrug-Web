@@ -1,11 +1,13 @@
 import { randomInt } from 'node:crypto'
-import { add, all, change, F, num, one, remove, str, T, type Row } from './airtable.js'
-import { keepAddress, rowFor } from './members.js'
+import { add, all, change, F, list, num, one, remove, str, T, type Row } from './airtable.js'
+import { keepAddress, listed, phoneOn, rowFor } from './members.js'
 import { orderOf, productOf } from './catalogue.js'
+import { sendOrder } from './emails/send.js'
 import { intentOf, type Intent } from './stripe.js'
 import { awardFor, countOf, dueCents, fitPoints, manyOf, numberOf, onFile, soldOut, times, wayOf, written, type Address, type Order, type OrderStatus, type Product } from '../../shared/rules.js'
 
-// Placing an order: the row in Orders, the points off the balance, and one fewer on the shelf.
+// Placing an order: the row in Orders, the points off the balance, one fewer on the shelf, and its receipt
+// by email.
 
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const reference = () => 'SV-' + Array.from({ length: 6 }, () => LETTERS[randomInt(LETTERS.length)]).join('')
@@ -24,9 +26,11 @@ interface Placing {
   points?: number
   /** Whether the shelf counts down and an edition is numbered (not for a request, a reservation, or an order to be looked at by hand). */
   takes: boolean
+  /** The payment made their account, with so many points on it: their receipt says so. */
+  account?: { points: number } | null
 }
 
-async function place({ member, productRow, product, status, option, shipTo, paid = 0, payment = '', points = 0, takes }: Placing): Promise<{ order: Order; points: number; awarded: number }> {
+async function place({ member, productRow, product, status, option, shipTo, paid = 0, payment = '', points = 0, takes, account = null }: Placing): Promise<{ order: Order; points: number; awarded: number }> {
   const balance = num(member.fields[F.member.points]) ?? 0
   // What buying it awards (shared/rules.ts): added to the balance with the order
   const awarded = takes ? awardFor(product) : 0
@@ -62,7 +66,12 @@ async function place({ member, productRow, product, status, option, shipTo, paid
     await change(T.members, member.id, { [F.member.points]: balance - points + awarded, [F.member.seenPoints]: balance - points, [F.member.notified]: balance - points + awarded })
   }
   if (takes && product.left !== null) await change(T.products, productRow.id, { [F.product.left]: Math.max(0, product.left - 1) })
-  return { order: orderOf(row, names), points: balance - points + awarded, awarded }
+  const order = orderOf(row, names)
+  // Its receipt, by email (Dom, 1 Dec: "Confirmation emails, after purchasing a product"). It is sent from
+  // here, past the point where one of two rows for the same payment has given way, so a payment is told of
+  // once. The order stands whether or not the email goes: emails/send.ts never refuses
+  await sendOrder(member, order, { product, shipTo, awarded, account })
+  return { order, points: balance - points + awarded, awarded }
 }
 
 /** A request for something sold on request: nothing is taken, and Shrug writes back. */
@@ -100,7 +109,8 @@ export async function settle(paymentId: string, forMember?: string): Promise<{ o
   const member = visitor ? (await rowFor(intent.metadata.email!, { shipTo: typed || shipToOf(intent), name: buyer.slice(0, 80) })).row : await one(T.members, intent.metadata.member ?? '')
   if (!member || (forMember && member.id !== forMember)) return { error: 'unknown' }
   const balance = num(member.fields[F.member.points]) ?? 0
-  const already = (await all(T.orders)).find((row) => str(row.fields[F.order.payment]) === paymentId)
+  const orders = await all(T.orders)
+  const already = orders.find((row) => str(row.fields[F.order.payment]) === paymentId)
   if (already) return { order: orderOf(already, new Map([[productRow.id, str(productRow.fields[F.product.name])]])), points: balance, awarded: 0, member }
   const product = productOf(productRow)
   // It goes to the address on file. With none, the one the payment gave is used, and kept for next time. (A
@@ -117,12 +127,16 @@ export async function settle(paymentId: string, forMember?: string): Promise<{ o
   const count = product ? countOf(product, Number(intent.metadata.count ?? 1)) : 1
   const lot = product ? times(product, count) : null
   const said = manyOf(option, Number.isInteger(Number(intent.metadata.count)) ? Math.max(1, Number(intent.metadata.count)) : 1)
+  // Whether the payment made their account, by the rule api/order.ts lets them in to it by: nobody Shrug has
+  // listed, no number on it, and nothing ordered under it before. (Not by which of the page and Stripe made
+  // the row: either may be the one that goes on to place the order.) Their receipt then says they have one
+  const account = visitor && !listed(member) && !phoneOn(member) && !orders.some((row) => list(row.fields[F.order.member]).includes(member.id)) ? { points: balance } : null
   const sound = !!lot && wayOf(lot) === 'buy' && !soldOut(lot) && Number.isInteger(points) && points === fitPoints({ points: balance }, lot, points) && dueCents(lot, points) === intent.amount_received
   if (!lot || !sound) {
     const shown = product ?? ({ ...EMPTY, id: productRow.id, name: str(productRow.fields[F.product.name]) } as Product)
-    return { ...(await place({ member, productRow, product: shown, status: 'Needs review', option: said, shipTo, paid, payment: paymentId, takes: false })), member }
+    return { ...(await place({ member, productRow, product: shown, status: 'Needs review', option: said, shipTo, paid, payment: paymentId, takes: false, account })), member }
   }
-  return { ...(await place({ member, productRow, product: lot, status: lot.status === 'Pre-order' ? 'Pre-order' : 'Paid', option: manyOf(option, count), shipTo, paid, payment: paymentId, points, takes: true })), member }
+  return { ...(await place({ member, productRow, product: lot, status: lot.status === 'Pre-order' ? 'Pre-order' : 'Paid', option: manyOf(option, count), shipTo, paid, payment: paymentId, points, takes: true, account })), member }
 }
 
 const EMPTY: Omit<Product, 'id' | 'name'> = {
