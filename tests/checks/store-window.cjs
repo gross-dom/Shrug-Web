@@ -319,7 +319,8 @@ const check = (name, ok, detail = '') => {
   check('under its name is its size and nothing else, where the line that said what is in the piece was ("Replace size for description. Remove description"): that line is nowhere on the page, and neither is the switch between its two ways nor the rows for what it is made of and its size', opens.name === 'Outatime' && opens.under.join(' / ') === '11 × 17 inches' && opens.old === 0 && !Object.values(ART_LINES).some((line) => opens.says.includes(line)) && !/material|framed wood/i.test(opens.says) && (await f.locator('.ui-name p').getAttribute('class')).split(' ').includes('t-words'), JSON.stringify({ under: opens.under, old: opens.old, says: opens.says }))
   check('the slider is drawn as a Mac’s volume slider is: a thin track across the column, 4 tall, with a round thumb 22 across that stays inside it, and the track filled behind the thumb and no further', opens.thumb.wide === 22 && opens.thumb.tall === 22 && parseFloat(opens.thumb.round) >= 11 && opens.thumb.inside && opens.track.tall === 4 && opens.track.across && Math.abs(opens.track.filled) <= 1, JSON.stringify({ thumb: opens.thumb, track: opens.track }))
   // (the track is a scale of money, $0 to $500: on acrylic, at $150, is 30% along; Museum is at its end whatever
-  // it costs, its price not being settled: store/shared/slide.ts, store/src/demo.ts)
+  // it costs: it is $340, Dom, 1 Dec, "Museum costs $340", which is not where $340 falls. store/shared/slide.ts,
+  // store/src/demo.ts)
   check('under it are its three words, VIP at its left end, Acrylic 30% along (where $150 falls from $0 to $500), and Museum at its right end; no dollars are printed on the track', opens.words.map((w) => w.says).join(' | ') === 'VIP | Acrylic | Museum' && opens.words.every((w) => w.under) && opens.words[0].left === 0 && near(opens.words[1].mid, 0.3) && opens.words[2].right === 0 && opens.words[0].lit && !opens.words[1].lit && !opens.words[2].lit, JSON.stringify(opens.words))
   check('to a screen reader it is a slider the keyboard can be put on, called “How it is made”, with three stops, whose value is said in words: VIP', opens.is === 'slider' && opens.named === 'How it is made' && opens.range === '0-2' && opens.now === '0' && opens.text === 'VIP' && opens.tab === 0, JSON.stringify({ is: opens.is, named: opens.named, range: opens.range, now: opens.now, text: opens.text, tab: opens.tab }))
   // ---- dragged: the picture crosses with the thumb, and near a stop the thumb is caught by it
@@ -382,13 +383,13 @@ const check = (name, ok, detail = '') => {
     await thumb.focus()
     const keyed = []
     for (const key of ['Home', 'ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowLeft', 'End', 'Home', 'End', 'ArrowLeft', 'ArrowLeft', 'ArrowLeft']) { await thumb.press(key); await p.waitForTimeout(350); const now = await pieceNow(f); keyed.push(`${key}: ${now.text}${now.buttons ? ' +' : ''}`) }
-    check('the arrow keys step it from stop to stop and no further than its ends, and Home and End take it to them: its value is said in words at each, and its button is there at each stop but VIP', keyed.join(' | ') === 'Home: VIP | ArrowRight: Acrylic, $150 + | ArrowRight: Museum, $220 + | ArrowRight: Museum, $220 + | ArrowLeft: Acrylic, $150 + | End: Museum, $220 + | Home: VIP | End: Museum, $220 + | ArrowLeft: Acrylic, $150 + | ArrowLeft: VIP | ArrowLeft: VIP', keyed.join(' | '))
+    check('the arrow keys step it from stop to stop and no further than its ends, and Home and End take it to them: its value is said in words at each, and its button is there at each stop but VIP', keyed.join(' | ') === 'Home: VIP | ArrowRight: Acrylic, $150 + | ArrowRight: Museum, $340 + | ArrowRight: Museum, $340 + | ArrowLeft: Acrylic, $150 + | End: Museum, $340 + | Home: VIP | End: Museum, $340 + | ArrowLeft: Acrylic, $150 + | ArrowLeft: VIP | ArrowLeft: VIP', keyed.join(' | '))
   }
   // ---- Museum: the framed piece, the product that was "Framed Wood" (it is still art-N-framed), at the track's end
   await p.mouse.click(xAt(0.9), yAt)
   await p.waitForTimeout(700)
   const museum = await pieceNow(f)
-  check('a press on the track takes the thumb there, and let go it settles on the nearer stop: pressed near its end it is on Museum, at the track’s end, the framed piece, at its own price, $220, over the thumb and not past the end of the track; the button is under the slider, and a screen reader is told “Museum, $220”', !museum.held && museum.on === 'Museum' && museum.at === 1 && museum.price?.says === '$220' && museum.price.over && museum.price.inside && museum.row?.button === 'Own today' && museum.text === 'Museum, $220' && museum.now === '2' && museum.words[2].lit && museum.top === opens.top, JSON.stringify({ on: museum.on, at: museum.at, price: museum.price, row: museum.row, text: museum.text }))
+  check('a press on the track takes the thumb there, and let go it settles on the nearer stop: pressed near its end it is on Museum, at the track’s end, the framed piece, at its own price, $340, over the thumb and not past the end of the track; the button is under the slider, and a screen reader is told “Museum, $340”', !museum.held && museum.on === 'Museum' && museum.at === 1 && museum.price?.says === '$340' && museum.price.over && museum.price.inside && museum.row?.button === 'Own today' && museum.text === 'Museum, $340' && museum.now === '2' && museum.words[2].lit && museum.top === opens.top, JSON.stringify({ on: museum.on, at: museum.at, price: museum.price, row: museum.row, text: museum.text }))
   check('on a way’s stop the page is that way’s, a product of its own: its address in the frame is the framed one’s there, and the piece’s own at Acrylic and at VIP', museum.search === '?k=art&p=art-3-framed' && settled.search === '?k=art&p=art-3' && opens.search === '?k=art&p=art-3' && museum.name === 'Outatime', JSON.stringify([opens.search, settled.search, museum.search]))
   // (Outatime has no photograph of it framed yet: store/src/pictures.ts, PIECES)
   check('Outatime has no photograph of it framed, so at Museum its picture is the artwork and nothing else: not the piece on acrylic under another name', museum.layers[2].on && museum.layers[2].seen === 1 && /^art-outatime-3$/.test(museum.layers[2].src) && !museum.layers[2].white && museum.layers[2].alt === 'Outatime: the artwork' && museum.dots === 0 && museum.arrows === 0, JSON.stringify({ layers: museum.layers, dots: museum.dots }))
@@ -421,7 +422,7 @@ const check = (name, ok, detail = '') => {
     const held = await pieceNow(f)
     await p.mouse.up()
     await p.waitForTimeout(400)
-    check('dragged from one end to the other without letting go, the page is each stop’s as the thumb reaches it: at the end the framed piece’s, $220 with its button and its own address, and dragged back to Acrylic, still held, the acrylic piece’s', through.held && through.on === 'Museum' && through.price?.says === '$220' && through.row?.button === 'Own today' && through.search === '?k=art&p=art-3-framed' && through.layers[2].seen === 1 && held.held && held.on === 'Acrylic' && held.price?.says === '$150' && held.search === '?k=art&p=art-3' && held.layers[2].seen === 0 && (await pieceNow(f)).on === 'Acrylic', JSON.stringify({ through: [through.held, through.on, through.price?.says, through.search], held: [held.held, held.on, held.price?.says, held.search] }))
+    check('dragged from one end to the other without letting go, the page is each stop’s as the thumb reaches it: at the end the framed piece’s, $340 with its button and its own address, and dragged back to Acrylic, still held, the acrylic piece’s', through.held && through.on === 'Museum' && through.price?.says === '$340' && through.row?.button === 'Own today' && through.search === '?k=art&p=art-3-framed' && through.layers[2].seen === 1 && held.held && held.on === 'Acrylic' && held.price?.says === '$150' && held.search === '?k=art&p=art-3' && held.layers[2].seen === 0 && (await pieceNow(f)).on === 'Acrylic', JSON.stringify({ through: [through.held, through.on, through.price?.says, through.search], held: [held.held, held.on, held.price?.says, held.search] }))
   }
   // ---- the button leads to the checkout of the way the slider is on
   await A.slideTo(f, 'Museum')
@@ -441,8 +442,8 @@ const check = (name, ok, detail = '') => {
   await f.locator('.co-head a').click()
   await f.locator('.ui-slide').waitFor({ timeout: 20000 })
   await p.waitForTimeout(400)
-  check('on Museum the button leads to the framed piece’s checkout, which says which way it is made under the piece’s name, “Museum”, at $220; and on Acrylic to the acrylic piece’s, at $150', /^Checkout \| Outatime \| Museum \|/.test(museumOut) && /\| Total \| \$220 \|/.test(museumOut) && /^Checkout \| Outatime \| Acrylic \|/.test(acrylicOut) && /\| Total \| \$150 \|/.test(acrylicOut) && !/Framed/.test(museumOut), JSON.stringify({ museumOut: museumOut.slice(0, 80), acrylicOut: acrylicOut.slice(0, 80) }))
-  check('back from checkout the slider is where it was left, with its price and its button', cameBack.on === 'Museum' && cameBack.price?.says === '$220' && cameBack.row?.button === 'Own today', JSON.stringify({ on: cameBack.on, price: cameBack.price }))
+  check('on Museum the button leads to the framed piece’s checkout, which says which way it is made under the piece’s name, “Museum”, at $340; and on Acrylic to the acrylic piece’s, at $150', /^Checkout \| Outatime \| Museum \|/.test(museumOut) && /\| Total \| \$340 \|/.test(museumOut) && /^Checkout \| Outatime \| Acrylic \|/.test(acrylicOut) && /\| Total \| \$150 \|/.test(acrylicOut) && !/Framed/.test(museumOut), JSON.stringify({ museumOut: museumOut.slice(0, 80), acrylicOut: acrylicOut.slice(0, 80) }))
+  check('back from checkout the slider is where it was left, with its price and its button', cameBack.on === 'Museum' && cameBack.price?.says === '$340' && cameBack.row?.button === 'Own today', JSON.stringify({ on: cameBack.on, price: cameBack.price }))
   const railNow = await f.locator('.ui-rail ol a').evaluateAll((all) => all.map((a) => ({ name: a.textContent.replace(/\s+/g, ' ').trim(), on: a.hasAttribute('aria-current'), pic: (a.querySelector('img')?.currentSrc || a.querySelector('img')?.src || '').split('/').pop().replace(/(-s|-l)?\.webp$/, '') })))
   check('along the foot each piece is there once, by its artwork and still by its name (it is how one is told from another there), and the one open is marked whichever stop the slider is on', railNow.length === 6 && railNow.map((r) => r.name).join(' | ') === PIECES.join(' | ') && railNow.filter((r) => r.on).map((r) => r.name).join() === 'Outatime' && railNow.slice(0, 5).every((r) => /-3$/.test(r.pic)), JSON.stringify(railNow))
   // (Dom, 1 Dec: "Simple back button within all stores. Niv didn't know that clicking the name would take him back.")
@@ -470,31 +471,39 @@ const check = (name, ok, detail = '') => {
     await A.slideTo(f, 'Museum')
     await p.waitForTimeout(400)
     const framed = await pieceNow(f)
-    fits.push({ p: here.search, over: Math.max(here.over, there.over), wide: Math.max(here.wide, there.wide), opens: first.on, quiet: first.buttons === 0 && first.price === null, says: acrylic.row?.button, line: acrylic.row?.says, price: acrylic.price?.says, front: (await bar(p, 'store')).back, name: first.name, under: first.under, told: first.says, stops: first.words.map((w) => w.says).join(' | '), museum: `${framed.price?.says} ${framed.search}`, shots: [first, acrylic, framed].map((now, n) => `${now.layers[n].src}${now.layers[n].white ? ' on white' : ''} x${Math.max(1, now.dots)}`) })
+    fits.push({ framedSays: framed.layers[2].alt, p: here.search, over: Math.max(here.over, there.over), wide: Math.max(here.wide, there.wide), opens: first.on, quiet: first.buttons === 0 && first.price === null, says: acrylic.row?.button, line: acrylic.row?.says, price: acrylic.price?.says, front: (await bar(p, 'store')).back, name: first.name, under: first.under, told: first.says, stops: first.words.map((w) => w.says).join(' | '), museum: `${framed.price?.says} ${framed.search}`, shots: [first, acrylic, framed].map((now, n) => `${now.layers[n].src}${now.layers[n].white ? ' on white' : ''} x${Math.max(1, now.dots)}`) })
     await goBack(p, 'store')
     await f.locator('.ui-prod').first().waitFor({ timeout: 20000 })
     await p.waitForTimeout(250)
   }
   check('no piece scrolls at the window\'s size, at VIP or with its price and its button showing; each has an address of its own in the frame, and the way back in the bar, “‹ Own”, leads back to all six', fits.every((v) => v.over <= 0 && v.wide <= 0 && /^\?k=art&p=art-\d$/.test(v.p) && v.front === 'Back to Own'), JSON.stringify(fits))
   check('every piece opens at VIP with nothing priced and no button, and has the slider with its three stops', fits.length === 6 && fits.every((v) => v.opens === 'VIP' && v.quiet && v.stops === 'VIP | Acrylic | Museum'), JSON.stringify(fits.map((v) => [v.name, v.opens, v.quiet, v.stops])))
-  check('a visitor can buy any of them: slid to Acrylic, $150 is over the thumb and under the slider it says it can be had now beside the button, “Own today”, with nothing added for shipping; slid to Museum it is $220, and the framed piece’s own page', fits.every((v, i) => v.says === 'Own today' && v.line === 'Available now' && v.price === '$150' && v.museum === `$220 ?k=art&p=art-${i + 1}-framed`), JSON.stringify(fits.map((v) => [v.says, v.line, v.price, v.museum])))
+  check('a visitor can buy any of them: slid to Acrylic, $150 is over the thumb and under the slider it says it can be had now beside the button, “Own today”, with nothing added for shipping; slid to Museum it is $340, and the framed piece’s own page', fits.every((v, i) => v.says === 'Own today' && v.line === 'Available now' && v.price === '$150' && v.museum === `$340 ?k=art&p=art-${i + 1}-framed`), JSON.stringify(fits.map((v) => [v.says, v.line, v.price, v.museum])))
   // (each had a line under its name saying what is in it, Dom's words of 1 and 2 Dec, until the evening of 1 Dec:
   // "Replace size for description. Remove description". The lines are the phone's page's and 2002's still)
   check('each of the six pieces says its size under its name, 11 × 17 inches, and nothing else there: none says what is in it, its own line or another piece’s', fits.length === 6 && fits.every((v) => v.under.length === 1 && v.under[0] === '11 × 17 inches' && !Object.values(ART_LINES).some((line) => v.told.includes(line))) && new Set(fits.map((v) => v.name)).size === 6 && fits[5].name === 'An Extraordinary Life' && Object.keys(ART_LINES).length === 6, JSON.stringify(fits.map((v) => [v.name, v.under])))
   // What each stop shows (store/src/pictures.ts, PIECES): at VIP the artwork; at Acrylic the piece on acrylic, where
   // it has been photographed so (five have: the shot on white, a close look, and the artwork last); at Museum the
-  // piece framed, where it has been (An Extraordinary Life has, once). A stop with no photograph of its own shows
-  // the artwork and nothing else: never the piece on acrylic under Museum, nor a frame under Acrylic
-  check('each of the five that came with their photographs on acrylic shows them at Acrylic, the shot on white first of three, and at VIP and at Museum the artwork alone, there being no photograph of any of them framed', fits.slice(0, 5).every((v) => /^art-[a-z-]+-3 x1$/.test(v.shots[0]) && /^art-[a-z-]+-1 on white x3$/.test(v.shots[1]) && v.shots[2] === v.shots[0]), JSON.stringify(fits.slice(0, 5).map((v) => v.shots)))
-  check('An Extraordinary Life, which came as its artwork and a photograph of it framed, shows the artwork alone at VIP and at Acrylic (no frame is passed off as the piece on acrylic), and at Museum the piece framed, the first of two', fits[5].shots.join(' | ') === 'art-an-extraordinary-life-1 x1 | art-an-extraordinary-life-1 x1 | art-an-extraordinary-life-2 x2', fits[5].shots.join(' | '))
+  // piece framed, where it has been (Becoming Steve Jobs and Tesla Flying, once each, on a shelf; An Extraordinary
+  // Life twice, on the shelf and on a wall: Dom's photographs of 1 Dec). A stop with no photograph of its own
+  // shows the artwork and nothing else: never the piece on acrylic under Museum, nor a frame under Acrylic
+  check('each of the five that came with their photographs on acrylic shows them at Acrylic, the shot on white first of three, and at VIP the artwork alone', fits.slice(0, 5).every((v) => /^art-[a-z-]+-3 x1$/.test(v.shots[0]) && /^art-[a-z-]+-1 on white x3$/.test(v.shots[1])), JSON.stringify(fits.slice(0, 5).map((v) => v.shots)))
+  check('Becoming Steve Jobs and Tesla Flying each have a photograph of them framed, on a shelf: at Museum it is the first of two, the artwork after it, and it says what it shows', [1, 4].every((i) => fits[i].shots[2] === `${fits[i].shots[0].replace(/-3 x1$/, '')}-4 x2` && fits[i].framedSays === `${fits[i].name}, framed, on a shelf`) && fits[1].name === 'Becoming Steve Jobs' && fits[4].name === 'Tesla Flying', JSON.stringify([1, 4].map((i) => [fits[i].name, fits[i].shots[2], fits[i].framedSays])))
+  check('America Must Win, Outatime and Return of the Jedi have no photograph of them framed, so at Museum each shows its artwork and nothing else, as at VIP: not the piece on acrylic under another name', [0, 2, 3].every((i) => fits[i].shots[2] === fits[i].shots[0] && fits[i].framedSays === `${fits[i].name}: the artwork`), JSON.stringify([0, 2, 3].map((i) => [fits[i].name, fits[i].shots[2], fits[i].framedSays])))
+  check('An Extraordinary Life, which has no photograph of it on acrylic, shows the artwork alone at VIP and at Acrylic (no frame is passed off as the piece on acrylic), and at Museum the piece framed, the first of three', fits[5].shots.join(' | ') === 'art-an-extraordinary-life-1 x1 | art-an-extraordinary-life-1 x1 | art-an-extraordinary-life-2 x3', fits[5].shots.join(' | '))
   {
     await f.locator('.ui-prod').nth(5).click()
     await A.slideTo(f, 'Museum')
     await p.waitForTimeout(500)
     const framedOne = await pieceNow(f)
     await f.locator('.ui-media .next').click(); await p.waitForTimeout(500)
+    const second = await artShot()
+    const secondSays = (await pieceNow(f)).layers[2].alt
+    await f.locator('.ui-media .next').click(); await p.waitForTimeout(500)
     const last = await artShot()
-    check('its framed photograph says what it shows, and the artwork is the last of the two', framedOne.layers[2].alt === 'An Extraordinary Life, framed, on a shelf' && framedOne.layers[2].dim && last.stop === 'Museum' && last.src === 'art-an-extraordinary-life-1' && /^Picture 2 of 2$/.test(last.at), JSON.stringify({ alt: framedOne.layers[2].alt, last }))
+    // (the one on the shelf leads, as the other two pieces' are of the same shelf; the one on a plain wall, the
+    // piece by itself with wall all round it, fills the tile)
+    check('its framed photographs say what they show, on a shelf and then on a wall, which fills the tile; and the artwork is the last of the three', framedOne.layers[2].alt === 'An Extraordinary Life, framed, on a shelf' && framedOne.layers[2].dim && second.stop === 'Museum' && second.src === 'art-an-extraordinary-life-3' && second.fills && !second.dim && secondSays === 'An Extraordinary Life, framed, on a wall' && last.src === 'art-an-extraordinary-life-1' && last.dim && /^Picture 3 of 3$/.test(last.at), JSON.stringify({ alt: framedOne.layers[2].alt, second, secondSays, last }))
     await goBack(p, 'store')
     await f.locator('.ui-prod').first().waitFor({ timeout: 20000 })
     await p.waitForTimeout(250)
@@ -1222,12 +1231,12 @@ const check = (name, ok, detail = '') => {
   at = await inFrame(p, 'store')
   await p.waitForTimeout(700)
   const framedOut = await words(f)
-  check('checkout for the framed one says which way it is made under the piece’s name, "Museum", at its price, $220, and says "Framed Wood" nowhere', /^Checkout \| Becoming Steve Jobs \| Museum \|/.test(framedOut) && /\| Total \| \$220 \|/.test(framedOut) && !/Framed/.test(framedOut), framedOut)
+  check('checkout for the framed one says which way it is made under the piece’s name, "Museum", at its price, $340, and says "Framed Wood" nowhere', /^Checkout \| Becoming Steve Jobs \| Museum \|/.test(framedOut) && /\| Total \| \$340 \|/.test(framedOut) && !/Framed/.test(framedOut), framedOut)
   const asks = await f.locator('.ui-pair input').evaluateAll((els) => els.map((el) => el.getAttribute('aria-label') || el.placeholder).join(' | '))
   co = await checkoutOf(f)
   // (until 1 Dec its two ways to pay were both in sight as it opened. The quick way is first now: Apple Pay brings
   // its own address, and the card's button is under the fields for one)
-  check('a visitor\'s checkout asks for their name and their email at its head, and fits the window; it comes to one line, “Total”, $220, with nothing under it (it is the price, and nothing is added to send a piece), and nothing of points; the quick way to pay is in sight under it as it opens', asks === 'Your name | Email for the receipt' && at.over <= 0 && at.wide <= 0 && co.parts === 'heading > what it is > name and email > the sum > code > Pay with Apple Pay > or pay by card > address fields > Pay $220' && co.down && co.total === 'Total' && co.sum === '$220' && co.made === null && co.points === null && co.pays[0].seen, JSON.stringify({ asks, at, parts: co.parts, total: co.total, sum: co.sum, made: co.made, pays: co.pays }))
+  check('a visitor\'s checkout asks for their name and their email at its head, and fits the window; it comes to one line, “Total”, $340, with nothing under it (it is the price, and nothing is added to send a piece), and nothing of points; the quick way to pay is in sight under it as it opens', asks === 'Your name | Email for the receipt' && at.over <= 0 && at.wide <= 0 && co.parts === 'heading > what it is > name and email > the sum > code > Pay with Apple Pay > or pay by card > address fields > Pay $340' && co.down && co.total === 'Total' && co.sum === '$340' && co.made === null && co.points === null && co.pays[0].seen, JSON.stringify({ asks, at, parts: co.parts, total: co.total, sum: co.sum, made: co.made, pays: co.pays }))
   const ring = await f.locator('input.ui-in[type=email]').evaluate((el) => { el.focus(); const cs = getComputedStyle(el); return { offset: cs.outlineOffset, style: cs.outlineStyle } })
   check('the field’s focus ring is drawn inside it, where the panel cannot cut it off', parseFloat(ring.offset) < 0 && ring.style !== 'none', JSON.stringify(ring))
   await f.locator('.ui-pair input').first().fill('Casey Morgan')
@@ -1238,7 +1247,7 @@ const check = (name, ok, detail = '') => {
   await f.locator('.ui-promo__go').click()
   await p.waitForTimeout(400)
   const ownSaid = (await f.locator('.ui-promo__said').count()) ? await f.locator('.ui-promo__said').textContent() : null
-  check('a visitor’s own address, the one they gave for their receipt, is not their code either: entered, it is refused, and nothing is taken off', ownSaid === 'That’s your own email. Enter the email of whoever sent you.' && (await f.locator('.ui-promo.is-on').count()) === 0 && /\| Total \| \$220 \|/.test(await words(f)), String(ownSaid))
+  check('a visitor’s own address, the one they gave for their receipt, is not their code either: entered, it is refused, and nothing is taken off', ownSaid === 'That’s your own email. Enter the email of whoever sent you.' && (await f.locator('.ui-promo.is-on').count()) === 0 && /\| Total \| \$340 \|/.test(await words(f)), String(ownSaid))
   await f.locator('.ui-promo__in').fill('')
   await f.locator('.ui-btn', { hasText: 'Apple Pay' }).click()
   await p.waitForTimeout(2600)
@@ -1249,7 +1258,7 @@ const check = (name, ok, detail = '') => {
   check('…and the desk knows them at once, by the name they gave: the menu bar is theirs (and the window\'s bar has no balance for them, as it has for nobody)', /Casey/.test(deskBar) && b.wallet === null, JSON.stringify({ deskBar, b }))
   // (Apple Pay hands over the address saved in it, and the store keeps it: the demo's stand-in does the same)
   check('paid with Apple Pay, the order has somewhere to go: the receipt says where it ships to', /Ship to \| Casey Morgan/.test(paid), paid.slice(paid.indexOf('Reference'), paid.indexOf('Reference') + 220))
-  check('the order is of the framed one by its whole name, "Becoming Steve Jobs, Museum", at $220', /Item \| Becoming Steve Jobs, Museum \| Paid \| \$220 \|/.test(paid) && !/Framed/.test(paid), paid.slice(paid.indexOf('Reference'), paid.indexOf('Reference') + 220))
+  check('the order is of the framed one by its whole name, "Becoming Steve Jobs, Museum", at $340', /Item \| Becoming Steve Jobs, Museum \| Paid \| \$340 \|/.test(paid) && !/Framed/.test(paid), paid.slice(paid.indexOf('Reference'), paid.indexOf('Reference') + 220))
   // what is wrong with a number or a code is said where it is typed, before anything is asked of the server
   const told = async () => (await f.locator('[role=alert]').allInnerTexts()).join(' / ')
   await f.locator('input.ui-in[type=tel]').fill('call me')

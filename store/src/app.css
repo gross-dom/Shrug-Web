@@ -78,6 +78,24 @@ body {
   flex-shrink: 0;
 }
 
+/* The row along a thing's foot is cut by its room's edge wherever it is longer than its room. At an end it goes
+   on beyond (Product.tsx, `railEnds`) it fades out over its last 32px, so that a thing cut there reads as the
+   row going on, and not as a thing with something missing. (The one that is open is kept clear of the fade.) */
+.ui-rail ol[data-more-before] {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 32px);
+  mask-image: linear-gradient(to right, transparent, #000 32px);
+}
+
+.ui-rail ol[data-more-after] {
+  -webkit-mask-image: linear-gradient(to left, transparent, #000 32px);
+  mask-image: linear-gradient(to left, transparent, #000 32px);
+}
+
+.ui-rail ol[data-more-before][data-more-after] {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 32px, #000 calc(100% - 32px), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 32px, #000 calc(100% - 32px), transparent);
+}
+
 /* A list longer than the window scrolls in its place, under the bar. A row's surface reaches 12px past its
    words on either side, so the box that scrolls is that much wider than the page's margin and padded back:
    otherwise the surface is cut square where the box ends */

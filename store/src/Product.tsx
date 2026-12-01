@@ -223,6 +223,16 @@ function NewAccount({ backend, email, onLater, onYours }: { backend: Backend; em
  * (App keys it by product), so the row would start again from its left each time one of it is picked; it is
  * kept where it was instead, as a shelf is when one browses along it (Dom, 27 Nov). */
 let railAt = 0
+/** How far in from an end of that row it fades, where the row goes on beyond that end (app.css, .ui-rail ol). */
+const RAIL_FADE = 32
+/** Says on the row which of its ends it goes on beyond, for it to fade there. A row longer than its room is cut
+ * by the room's edge, and a thing cut there looked like a thing with something missing: on the last piece's
+ * page the first one's picture was off the row's left edge with its name still in sight, which read as a
+ * picture that had not come (the lead, 1 Dec). Faded, it reads as the row going on. */
+const railEnds = (row: HTMLElement) => {
+  row.toggleAttribute('data-more-before', row.scrollLeft > 1)
+  row.toggleAttribute('data-more-after', row.scrollLeft < row.scrollWidth - row.clientWidth - 1)
+}
 
 export function ProductView({ shop, visiting, product, phone, backend, go, onPlaced }: { shop: Shop; /** Nobody is signed in: everything is shown, and the button is the way to the card. */ visiting?: boolean; product: Product; phone: boolean; backend: Backend; go: Go; onPlaced: (placed: Placed) => void }) {
   // The row along the foot, where it was: and moved only as far as shows the one now open, where that is off it
@@ -235,11 +245,21 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
     if (on) {
       const box = row.getBoundingClientRect()
       const it = on.getBoundingClientRect()
-      if (it.left < box.left) row.scrollLeft -= box.left - it.left + 8
-      else if (it.right > box.right) row.scrollLeft += it.right - box.right + 8
+      // (it stands clear of where the row fades, at an end the row goes on beyond: the one open is never faded)
+      const before = box.left + (on.parentElement?.previousElementSibling ? RAIL_FADE : 0) - it.left
+      const after = it.right - (box.right - (on.parentElement?.nextElementSibling ? RAIL_FADE : 0))
+      if (before > 0) row.scrollLeft -= before + 8
+      else if (after > 0) row.scrollLeft += after + 8
     }
     railAt = row.scrollLeft
+    railEnds(row)
   }, [product.id])
+  // (a window made wider or narrower has more of the row in it, or less)
+  useEffect(() => {
+    const sized = () => rail.current && railEnds(rail.current)
+    window.addEventListener('resize', sized)
+    return () => window.removeEventListener('resize', sized)
+  }, [])
   // The ways it is sold (an art piece: on acrylic, and framed, each a product), and everything else there is,
   // each piece once
   const ways = waysOf(shop.products, product)
@@ -1205,7 +1225,7 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
       {/* (in a window that shows this one thing of the room's, there is no row of the room's other things) */}
       {!SOLO && (
       <nav className="ui-rail" aria-label="Everything in the store">
-        <ol ref={rail} onScroll={(e) => (railAt = e.currentTarget.scrollLeft)}>
+        <ol ref={rail} onScroll={(e) => ((railAt = e.currentTarget.scrollLeft), railEnds(e.currentTarget))}>
           {all.map((p, n) => {
             // (an art piece is theirs if either way it is sold is)
             const theirs = waysOf(shop.products, p).some((one) => owned(shop.orders, one))

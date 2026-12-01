@@ -77,14 +77,16 @@ const SIZES: Record<string, number[][]> = {
   'chromatic': [[705, 1670, 1800, 2227], [760, 1800, 1200, 2400], [760, 1800, 1174, 2400]],
   'art-on-acrylic': [[608, 1440, 1800, 1920], [760, 1800, 1012, 2400], [760, 1800, 1013, 2400], [760, 1800, 1183, 2400]],
   // (the five pieces, as Dom supplied them on 26 Nov: each a product shot on white, a close look at it, and
-  // the artwork itself, flat and whole)
+  // the artwork itself, flat and whole. A fourth of Becoming Steve Jobs and of Tesla Flying is each framed, on
+  // a shelf, as he supplied them on 1 Dec, evening: assets/art-framed)
   'art-america-must-win': [[760, 1254, 1254], [760, 840, 840], [681, 1614, 1800, 2152]],
-  'art-becoming-steve-jobs': [[760, 1254, 1254], [760, 800, 800], [608, 1440, 1800, 1920]],
+  'art-becoming-steve-jobs': [[760, 1254, 1254], [760, 800, 800], [608, 1440, 1800, 1920], [760, 1800, 1012, 2400]],
   'art-outatime': [[760, 1254, 1254], [728, 728, 728], [760, 1800, 1012, 2400]],
   'art-return-of-the-jedi': [[760, 1254, 1254], [760, 840, 840], [507, 1200, 1800, 1600]],
-  'art-tesla-flying': [[760, 1254, 1254], [760, 784, 784], [760, 1800, 1411, 2400]],
-  // (the sixth, as Dom supplied it on 1 Dec: "Main Image", the artwork itself, and "Framed", the piece framed, on a shelf)
-  'art-an-extraordinary-life': [[580, 1374, 1800, 1832], [760, 1800, 1013, 2400]],
+  'art-tesla-flying': [[760, 1254, 1254], [760, 784, 784], [760, 1800, 1411, 2400], [760, 1800, 1013, 2400]],
+  // (the sixth, as Dom supplied it on 1 Dec: "Main Image", the artwork itself, and "Framed", the piece framed, on
+  // a shelf; and a third, of the evening, the piece framed on a plain wall)
+  'art-an-extraordinary-life': [[580, 1374, 1800, 1832], [760, 1800, 1013, 2400], [760, 1800, 1012, 2400]],
   'ws-catalog': [[760, 1734, 1220], [760, 1800, 1012, 2400], [760, 1800, 1008, 2400], [760, 1800, 1011, 2400]],
   'shrug-2027': [[608, 1122, 1402], [608, 1122, 1402]],
   // (Build the Future, as Dom supplied it on 1 Dec: its cover on a grey ground, which leads, and four of its spreads.
@@ -247,12 +249,19 @@ export function pagesOf(shots: Shot[]): Shot[][] {
 //   Acrylic  the piece on acrylic (`acrylic`): its product shot first, whole on a tile of its own white, then
 //            the close looks at it, which fill whatever shows them; and the artwork last
 //   Museum   the piece framed (`museum`): each a photograph with a page to itself, with what it shows; and the
-//            artwork last
+//            artwork last. One of the piece where it stands is shown whole, as it was taken; one of the piece
+//            by itself on a plain wall, with wall to spare all round it, fills whatever shows it (`fills`)
 // A stop a piece has no photograph for shows the artwork and nothing else: never the piece on acrylic under
 // Museum, nor a frame under Acrylic. Each picture is named by the number in its file's name, which is the
 // order it came in (the five of 26 Nov: the product shot, the close look, the artwork; the sixth, of 1 Dec:
-// "Main Image", the artwork, and "Framed"). A photograph that arrives is made ready with
-// `python3 -I tools/store-pictures.py`, given its line in SIZES above, and named on its piece's line here.
+// "Main Image", the artwork, and "Framed"; the framed photographs of the evening of 1 Dec after those). A
+// photograph that arrives is made ready with `python3 -I tools/store-pictures.py --from <its number>`, given
+// its place at the end of its piece's line in SIZES above, and named on its piece's line here.
+//
+// Which pieces lack which (1 Dec, evening). On acrylic: An Extraordinary Life has none. Framed: America Must
+// Win, Outatime and Return of the Jedi have none; Becoming Steve Jobs and Tesla Flying have one each, on the
+// shelf; An Extraordinary Life has two, on the shelf (which leads: it is the photograph the other two have)
+// and on a wall.
 
 /** A stop of that slider: VIP, or a way the piece is sold. */
 export type Stop = 'VIP' | Finish
@@ -266,16 +275,17 @@ interface Piece {
   artwork: number
   /** Which are of it on acrylic: the product shot on white first, then close looks. */
   acrylic: number[]
-  /** Which are of it framed, and what each shows, as it is said after the piece's name ("framed, on a shelf"). */
-  museum: [file: number, shows: string][]
+  /** Which are of it framed: each with what it shows, as it is said after the piece's name ("framed, on a
+   * shelf"), and whether it is one that fills whatever shows it (the piece by itself, with room all round). */
+  museum: { file: number; shows: string; fills?: boolean }[]
 }
 const PIECES: Piece[] = [
   { name: 'America Must Win', slug: 'art-america-must-win', artwork: 3, acrylic: [1, 2], museum: [] },
-  { name: 'Becoming Steve Jobs', slug: 'art-becoming-steve-jobs', artwork: 3, acrylic: [1, 2], museum: [] },
+  { name: 'Becoming Steve Jobs', slug: 'art-becoming-steve-jobs', artwork: 3, acrylic: [1, 2], museum: [{ file: 4, shows: 'framed, on a shelf' }] },
   { name: 'Outatime', slug: 'art-outatime', artwork: 3, acrylic: [1, 2], museum: [] },
   { name: 'Return of the Jedi', slug: 'art-return-of-the-jedi', artwork: 3, acrylic: [1, 2], museum: [] },
-  { name: 'Tesla Flying', slug: 'art-tesla-flying', artwork: 3, acrylic: [1, 2], museum: [] },
-  { name: 'An Extraordinary Life', slug: 'art-an-extraordinary-life', artwork: 1, acrylic: [], museum: [[2, 'framed, on a shelf']] },
+  { name: 'Tesla Flying', slug: 'art-tesla-flying', artwork: 3, acrylic: [1, 2], museum: [{ file: 4, shows: 'framed, on a shelf' }] },
+  { name: 'An Extraordinary Life', slug: 'art-an-extraordinary-life', artwork: 1, acrylic: [], museum: [{ file: 2, shows: 'framed, on a shelf' }, { file: 3, shows: 'framed, on a wall', fills: true }] },
 ]
 
 /** A piece's pictures at each stop, as they are drawn. Each says what it shows. */
@@ -287,9 +297,12 @@ const atStops = (piece: Piece): Record<Stop, Shot[]> => {
     const shot = files[n - 1]
     return !shot ? [] : nth === 0 ? [{ ...shot, ground: '#fdfdfd', alt: `${piece.name}, on acrylic` }] : [{ ...shot, fills: true, alt: `${piece.name}, on acrylic: a close look` }]
   })
-  const museum = piece.museum.flatMap(([n, shows]): Shot[] => {
-    const shot = files[n - 1]
-    return shot ? [{ ...shot, alone: true, alt: `${piece.name}, ${shows}` }] : []
+  const museum = piece.museum.flatMap(({ file, shows, fills }): Shot[] => {
+    const shot = files[file - 1]
+    if (!shot) return []
+    // (one that fills a tile squarer than itself is drawn wider than the tile is: it is never sent as its small
+    // copy, which the browser, told only how wide the tile is, would otherwise choose where a screen is not dense)
+    return [fills ? { ...shot, fills: true, set: shot.set?.split(', ').slice(1).join(', '), alt: `${piece.name}, ${shows}` } : { ...shot, alone: true, alt: `${piece.name}, ${shows}` }]
   })
   return { VIP: artwork, Acrylic: [...acrylic, ...artwork], Museum: [...museum, ...artwork] }
 }

@@ -7,9 +7,10 @@
 // The track is a scale of money, from $0 at its left end to $500 at its right. It has a stop for where it
 // starts, VIP, at its left end, where the piece is simply shown and nothing is priced; and a stop for each way
 // the piece is sold, standing where its price falls on the scale: on acrylic, $150, is 30% along. The last way
-// stands at the far end whatever it costs: Museum's price is not settled (Dom's scale suggests $500, and the
-// catalogue has it at $220: src/demo.ts), and the words under the track say "start, early on, end" and no
-// dollars, so they are true either way.
+// stands at the far end whatever it costs ("the end at museum"): Museum is $340 (Dom, 1 Dec: src/demo.ts), which
+// is not where $340 falls, and the words under the track say "start, early on, end" and no dollars, so they
+// are true whatever it costs.
+// ("VIP" is a placeholder name of Dom's, for testing: nothing more is built on it than the first stop's word.)
 //
 // Dragged near a stop the thumb is caught by it, and can be dragged on out of it; let go between two stops it
 // settles on the nearer. Between two stops the picture beside the slider crosses from the one stop's to the

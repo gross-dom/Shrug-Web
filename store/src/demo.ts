@@ -88,11 +88,10 @@ const LOVED: Product[] = [
 /** The pieces, by the names Shrug gives them (Dom, 26 Nov; the sixth, 1 Dec: "Call it An Extraordinary Life"). One with no name here would go by its number. */
 const PIECES = ['America Must Win', 'Becoming Steve Jobs', 'Outatime', 'Return of the Jedi', 'Tesla Flying', 'An Extraordinary Life']
 /** What a piece costs each way it is sold, in dollars: the one place the two prices are kept. On acrylic it is
- * $150. Museum, the framed one, is NOT SETTLED: Dom's scale for the slider on a piece's page runs from $0 to
- * $500 and puts Museum at its end (1 Dec, evening), and the catalogue has had the framed one at $220 since 30
- * Nov. It is left at $220 until Shrug says. The slider puts Museum at the end of its track whatever it costs
- * (src/Product.tsx), so this figure is all that changes when it is settled. */
-const ART_DOLLARS = { Acrylic: 150, Museum: 220 } as const
+ * $150. Museum, the framed one, is $340 (Dom, 1 Dec: "Museum costs $340"; it was $220 from 30 Nov until then).
+ * The slider on a piece's page runs from $0 to $500 and has Museum at its end whatever it costs (shared/slide.ts),
+ * so a price changed here is all that changes. */
+const ART_DOLLARS = { Acrylic: 150, Museum: 340 } as const
 /** One of the six art pieces, the two ways it is sold, each a product (Dom, 30 Nov): on acrylic, and framed,
  * which is called Museum (Dom, 1 Dec, evening; it is still `art-N-framed`). Neither is numbered or counted down
  * ("Remove 50 of 50 left from ArtStore completely"), and nothing is charged to send one ("Remove shipping from
