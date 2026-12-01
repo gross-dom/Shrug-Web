@@ -1,7 +1,9 @@
-// ModRetro (Dom, 30 Nov): what people have said about a ModRetro on X, as a feed set out after X's own. On
-// today's desk under ModRetro's own logo; every post with who said it, when and what, its pictures, and the
-// way to it on X; a video played where it is; the list three ways and a field to search it; and none of it in
-// 2002 or on a phone.
+// ModRetro (Dom, 30 Nov): a small shop, set out as the art's is in Own. On today's desk under ModRetro's own
+// logo; a shelf with Shrug's book about the Chromatic first, which opens here on the store's own page for it
+// and is bought there as art is, and then eleven of ModRetro's own things, each the way to its page on
+// modretro.com, with no price said; a small button to what people have said about it, in Hall of Fame; and
+// none of it in 2002 or on a phone. (What this window was until then, a feed of posts set out after X's own,
+// is Hall of Fame's now, for the whole portfolio: halloffame.cjs.)
 //   node modretro.cjs http://127.0.0.1:4273/
 const path = require('path')
 const A = require('./lib.cjs')
@@ -16,187 +18,239 @@ const check = (name, ok, detail = '') => {
 ;(async () => {
   const browser = await A.launch()
   const W = '.wf[data-app="modretro"]'
-  const POSTS = require('../../src/data/modretro.json')
-  /** A number as X writes one: 871, 1.4K, 9K. */
-  const short = (n) => (n < 1000 ? String(n) : n < 1e6 ? `${n / 1000 < 100 ? String(Math.floor(n / 100) / 10).replace(/\.0$/, '') : Math.floor(n / 1000)}K` : `${String(Math.floor(n / 1e5) / 10).replace(/\.0$/, '')}M`)
+  const H = '.wf[data-app="halloffame"]'
+  const R = '.wf[data-app="books"]'
+  /** What ModRetro sells, as Shrug saved it from ModRetro's own shop (src/data/modretro-shop.ts). */
+  const WARES = require('../../src/data/modretro-shop.json')
+  /** What a ware is, in a word, as its tile says it: a Chromatic and an M64 are each a console. */
+  const kindOf = (ware) => (ware.kind === 'Chromatic' || ware.kind === 'M64' ? 'Console' : ware.kind)
+  /** Hall of Fame's posts about ModRetro, in the order it keeps them (src/data/halloffame.ts): the portfolio's
+   * that are about it, and then the ones Shrug had saved for this window that are not already among them. */
+  const SAVED = require('../../src/data/halloffame.json')
+  const ABOUT_MODRETRO = [...SAVED.filter((post) => post.about === 'ModRetro'), ...require('../../src/data/modretro.json').filter((post) => !SAVED.some((had) => had.id === post.id))].map((post) => post.id)
+  const ADDRESS = 'Riley Chen\n1 Example St\nSan Francisco, CA 94110'
 
   // ---- on today's desk, and not in the Dock
   let t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty' })
   let p = t.page
   await p.waitForSelector('.desk__item', { timeout: 20000 })
   await p.waitForTimeout(800)
-  const desk = await p.evaluate(() => { const item = document.querySelector('[data-desk="modretro"]'); const all = [...document.querySelectorAll('.desk__item')].map((el) => el.textContent.trim()); const pic = item?.querySelector('image'); return { there: !!item, last: all[all.length - 1], logo: pic?.getAttribute('href') ?? null, dock: !!document.querySelector('.dock [data-dock-app="modretro"]'), n: all.length } })
-  check('today’s desk has ModRetro on it, after YouTube, under ModRetro’s own logo; it is not in the Dock', desk.there && desk.last === 'ModRetro' && desk.logo === '/logos/large/modretro.webp' && !desk.dock, JSON.stringify(desk))
+  const desk = await p.evaluate(() => { const item = document.querySelector('[data-desk="modretro"]'); const all = [...document.querySelectorAll('.desk__item')].map((el) => el.dataset.desk); const at = all.indexOf('modretro'); return { there: !!item, before: all[at - 1] ?? null, after: all[at + 1] ?? null, name: item?.textContent.trim() ?? null, logo: item?.querySelector('image')?.getAttribute('href') ?? null, dock: !!document.querySelector('.dock [data-dock-app="modretro"]') } })
+  // (Hall of Fame and Write come after it now: Dom, 30 Nov)
+  check('today’s desk has ModRetro on it, after YouTube and before Hall of Fame, under ModRetro’s own logo; it is not in the Dock', desk.there && desk.before === 'youtube' && desk.after === 'halloffame' && desk.name === 'ModRetro' && desk.logo === '/logos/large/modretro.webp' && !desk.dock, JSON.stringify(desk))
   await p.locator('[data-desk="modretro"]').dblclick()
-  await p.waitForSelector(`${W}[data-open] .mr-post`, { timeout: 20000 })
+  await p.waitForSelector(`${W}[data-open] .md-tile`, { timeout: 20000 })
   await p.waitForTimeout(900)
-  const opened = await p.evaluate((W) => ({ dock: !!document.querySelector('.dock [data-dock-app="modretro"]'), name: document.querySelector(W).getAttribute('aria-label') }), W)
-  check('opened from its icon, its window is ModRetro; like the desk’s other apps it stays out of the Dock', !opened.dock && opened.name === 'ModRetro', JSON.stringify(opened))
+  const opened = await p.evaluate((W) => ({ dock: !!document.querySelector('.dock [data-dock-app="modretro"]'), name: document.querySelector(W).getAttribute('aria-label'), feed: document.querySelectorAll(`${W} .mr-post, ${W} .mr-tabs`).length }), W)
+  check('opened from its icon, its window is ModRetro; like the desk’s other apps it stays out of the Dock; and it is a shop now, with no post in it', !opened.dock && opened.name === 'ModRetro' && opened.feed === 0, JSON.stringify(opened))
 
-  // ---- the posts
-  const feed = () =>
+  // ---- its bar
+  /** What its bar says: its name (starred when the shelf is showing), the button to Hall of Fame, and the balance if there is one. */
+  const bar = () =>
     p.evaluate((W) => {
       const w = document.querySelector(W)
-      return [...w.querySelectorAll('.mr-post')].map((post) => {
-        const row = post.querySelector('.mr-row:not(.mr-row--above)')
-        const day = row.querySelector('.mr-by .mr-day')
-        return { id: post.dataset.post, name: row.querySelector('.mr-name b').textContent, handle: row.querySelector('.mr-by .mr-handle').textContent, to: day.href, tab: day.target, rel: day.rel, day: day.textContent, who: row.querySelector('.mr-who').href, face: row.querySelector('.mr-who img').getAttribute('src') }
-      })
+      const name = w.querySelector('.storebar__name')
+      const hall = w.querySelector('.md-hall')
+      const wallet = w.querySelector('.storebar__wallet')
+      const h = hall.getBoundingClientRect()
+      const b = w.querySelector('.storebar').getBoundingClientRect()
+      return {
+        name: `${name.textContent.trim()}${name.getAttribute('aria-current') ? '*' : ''}`,
+        logo: name.querySelector('img')?.getAttribute('src') ?? null,
+        left: Math.round(name.getBoundingClientRect().left - w.getBoundingClientRect().left),
+        says: w.querySelector('.storebar__says')?.textContent.trim() ?? null,
+        hall: hall.textContent.trim(),
+        small: `${Math.round(h.height)} high, ${getComputedStyle(hall).fontSize}`,
+        atEnd: h.left > b.left + b.width / 2 && h.right <= b.right + 1,
+        wallet: wallet?.textContent.trim() ?? null,
+        label: wallet?.getAttribute('aria-label') ?? null,
+        after: wallet ? wallet.getBoundingClientRect().left >= h.right : null,
+        shelf: !w.querySelector('.md').hidden,
+        page: w.querySelector('.md-page') ? !w.querySelector('.md-page').hidden : false,
+      }
     }, W)
-  let posts = await feed()
-  check('it has every post Shrug saved, in the order they were saved, each with who said it (their picture, their name, their handle) and the day', posts.length === POSTS.length && posts.every((post, i) => post.id === POSTS[i].id && post.name === POSTS[i].by.name && post.handle === `@${POSTS[i].by.handle}` && post.face === POSTS[i].by.picture && /^[A-Z][a-z]{2} \d{1,2}(, \d{4})?$/.test(post.day)), JSON.stringify(posts.slice(0, 2)))
-  check('a post’s day leads to the post on X and its picture to the person there, each in a tab of its own', posts.every((post, i) => post.to === POSTS[i].url && /^https:\/\/x\.com\/\w+\/status\/\d+$/.test(post.to) && post.tab === '_blank' && /noopener/.test(post.rel) && post.who === `https://x.com/${POSTS[i].by.handle}`), JSON.stringify(posts.find((post, i) => post.to !== POSTS[i].url) ?? ''))
-  const look = await p.evaluate((W) => {
-    const w = document.querySelector(W)
-    const win = w.querySelector('.ss-window')
-    const first = w.querySelector('.mr-post')
-    const face = first.querySelector('.mr-face').getBoundingClientRect()
-    const words = first.querySelector('.mr-words')
-    const feed = w.querySelector('.mr-feed').getBoundingClientRect()
-    const tabs = [...w.querySelectorAll('.mr-tabs [role=tab]')]
-    const on = tabs.find((tab) => tab.getAttribute('aria-selected') === 'true')
-    return {
-      ground: getComputedStyle(win).backgroundColor,
-      ink: getComputedStyle(words).color,
-      size: `${getComputedStyle(words).fontSize}/${getComputedStyle(words).lineHeight}`,
-      face: `${Math.round(face.width)}x${Math.round(face.height)} ${getComputedStyle(first.querySelector('.mr-face')).borderRadius}`,
-      column: Math.round(feed.width),
-      tabs: tabs.map((tab) => tab.textContent.trim()).join(),
-      on: on?.textContent.trim() ?? null,
-      bar: getComputedStyle(on.querySelector('span'), '::after').backgroundColor,
-      badge: getComputedStyle(first.querySelector('.mr-badge')).fill,
-      link: getComputedStyle(w.querySelector('.mr-words a')).color,
-      logo: w.querySelector('.mr-logo img')?.getAttribute('src') ?? null,
-      pictures: [...w.querySelectorAll('.mr-post:nth-child(-n+3) img')].every((img) => img.complete && img.naturalWidth > 0),
-    }
-  }, W)
-  check('it is set out as X’s own page is with its lights out: black, the posts in a column 600 wide, what is said in near-white at 15 on 20, a person’s picture a circle 40 across, their mark blue, links blue; and ModRetro’s own name in the bar where X has its mark', look.ground === 'rgb(0, 0, 0)' && look.ink === 'rgb(231, 233, 234)' && look.size === '15px/20px' && look.face === '40x40 50%' && look.column === 600 && look.badge === 'rgb(29, 155, 240)' && look.link === 'rgb(25, 135, 211)' && look.logo === '/logos/large/modretro.webp' && look.pictures, JSON.stringify(look))
-  check('along the column’s head are its tabs, the one being read marked with a blue bar', look.tabs === 'For you,Latest,Videos' && look.on === 'For you' && look.bar === 'rgb(29, 155, 240)', JSON.stringify({ tabs: look.tabs, on: look.on, bar: look.bar }))
+  let b = await bar()
+  check('its name is at the window’s top left with its logo before it, set as Own sets its own, and nothing is said in the bar’s middle', b.name === 'ModRetro*' && b.logo === '/logos/large/modretro.webp' && b.left < 140 && b.says === '', JSON.stringify(b))
+  check('at the bar’s end is a small button, “Visit in the Hall of Fame”', b.hall === 'Visit in the Hall of Fame' && b.atEnd && /^(2\d|30) high, 1[12]px$/.test(b.small), JSON.stringify({ hall: b.hall, small: b.small, atEnd: b.atEnd }))
+  check('a visitor has no balance there', b.wallet === null, String(b.wallet))
 
-  // ---- what a post has in it
-  await p.locator(`${W} .mr-post[data-post="${POSTS.find((post) => post.article).id}"] .mr-article img`).scrollIntoViewIfNeeded()
-  await p.locator(`${W} .mr-post[data-post="${POSTS.find((post) => post.article).id}"] .mr-article img`).evaluate((img) => img.complete || new Promise((done) => { img.addEventListener('load', done, { once: true }); setTimeout(done, 8000) }))
-  const parts = await p.evaluate(([W, ids]) => {
-    const w = document.querySelector(W)
-    const post = (id) => w.querySelector(`.mr-post[data-post="${id}"]`)
-    const acts = (el) => [...el.querySelectorAll('.mr-acts > *')].map((a) => `${a.dataset.act}:${a.textContent.trim()}:${a.getAttribute('href') ?? 'button'}`)
-    const four = post(ids.four).querySelector('.mr-media')
-    const cells = [...four.children].map((c) => { const r = c.getBoundingClientRect(); return `${Math.round(r.width)}x${Math.round(r.height)}` })
-    const quoted = post(ids.quoted).querySelector('.mr-quoted')
-    const reply = post(ids.reply)
-    const above = reply.querySelector('.mr-row--above')
-    const article = post(ids.article).querySelector('.mr-article')
-    const long = post(ids.long)
-    return {
-      mention: [...post(ids.first).querySelectorAll('.mr-words a')].map((a) => `${a.textContent}>${a.href}`)[0] ?? null,
-      acts: acts(post(ids.first)),
-      four: { n: four.children.length, same: new Set(cells).size === 1, radius: getComputedStyle(four).borderRadius, to: [...four.querySelectorAll('a')].every((a) => a.target === '_blank') },
-      quoted: quoted ? { by: quoted.querySelector('.mr-name b').textContent, to: quoted.querySelector('.mr-day').href, border: getComputedStyle(quoted).borderTopWidth } : null,
-      above: above ? { by: above.querySelector('.mr-name b').textContent, line: getComputedStyle(above.querySelector('.mr-who'), '::after').width, over: above.getBoundingClientRect().bottom <= reply.querySelector('.mr-row:not(.mr-row--above)').getBoundingClientRect().top + 1 } : null,
-      article: article ? { title: article.querySelector('b').textContent, to: article.href, cover: article.querySelector('img')?.naturalWidth > 0 } : null,
-      more: [...long.querySelectorAll('.mr-words a')].filter((a) => a.textContent === 'Show more').map((a) => a.href)[0] ?? null,
-      videos: w.querySelectorAll('.mr-video').length,
-    }
-  }, [W, { first: POSTS.find((post) => post.text.some((run) => run.to && run.t.startsWith('@'))).id, four: POSTS.find((post) => post.media.length === 4).id, quoted: POSTS.find((post) => post.quoted).id, reply: POSTS.find((post) => post.above).id, article: POSTS.find((post) => post.article).id, long: POSTS.find((post) => post.more).id }])
-  const withMention = POSTS.find((post) => post.text.some((run) => run.to && run.t.startsWith('@')))
-  const mention = withMention.text.find((run) => run.to && run.t.startsWith('@'))
-  check('a person named in a post is a link to them on X; under a post are how many answered (to the post, where its replies are), X’s own ways to repost and like it with how many have, and a button that copies its link', parts.mention === `${mention.t}>${mention.to}` && parts.acts.join(' | ') === `reply:${short(withMention.replies)}:${withMention.url} | repost::https://x.com/intent/retweet?tweet_id=${withMention.id} | like:${short(withMention.likes)}:https://x.com/intent/like?tweet_id=${withMention.id} | share::button`, JSON.stringify({ mention: parts.mention, acts: parts.acts }))
-  check('four photographs are a square of four, alike, inside one rounded frame, each leading to the post', parts.four.n === 4 && parts.four.same && parts.four.radius === '16px' && parts.four.to, JSON.stringify(parts.four))
-  const q = POSTS.find((post) => post.quoted)
-  const r = POSTS.find((post) => post.above)
-  const a = POSTS.find((post) => post.article)
-  check('a post that quotes another has it inside, in a frame of its own, leading to that post; one that answers another has it over it, joined by a line; an article has its picture and its title; and one that is longer than is shown says “Show more”, which is on X', parts.quoted?.by === q.quoted.by.name && parts.quoted.to === q.quoted.url && parts.quoted.border === '1px' && parts.above?.by === r.above.by.name && parts.above.line === '2px' && parts.above.over && parts.article?.title === a.article.title && parts.article.to === a.url && parts.article.cover && parts.more === POSTS.find((post) => post.more).url, JSON.stringify({ quoted: parts.quoted, above: parts.above, article: parts.article, more: parts.more }))
+  // ---- the shelf
+  // (a picture is asked for as it comes near: the shelf is drawn to its foot and back, so that each has been)
+  await p.locator(`${W} .md`).evaluate(async (md) => { md.scrollTop = md.scrollHeight; await Promise.all([...md.querySelectorAll('img')].map((img) => img.complete || new Promise((done) => { img.addEventListener('load', done, { once: true }); img.addEventListener('error', done, { once: true }); setTimeout(done, 8000) }))); md.scrollTop = 0 })
+  await p.waitForTimeout(300)
+  const shelfNow = () =>
+    p.evaluate((W) => {
+      const w = document.querySelector(W)
+      const md = w.querySelector('.md')
+      return {
+        tiles: [...w.querySelectorAll('.md-shelf > li > .md-tile')].map((tile) => {
+          const img = tile.querySelector('.md-pic img')
+          const pic = tile.querySelector('.md-pic').getBoundingClientRect()
+          return { is: tile.tagName.toLowerCase(), ware: tile.dataset.ware, name: tile.querySelector('.md-cap b').textContent.trim(), kind: tile.querySelector('.md-cap small').textContent.trim(), says: tile.textContent.replace(/\s+/g, ' ').trim(), src: img?.getAttribute('src') ?? null, loaded: !!img && img.complete && img.naturalWidth > 0, to: tile.getAttribute('href'), tab: tile.getAttribute('target'), rel: tile.getAttribute('rel'), top: Math.round(pic.top), wide: Math.round(pic.width), tall: Math.round(pic.height) }
+        }),
+        words: md.innerText,
+        over: md.scrollWidth - md.clientWidth,
+        ground: getComputedStyle(md).backgroundColor,
+        foot: [...md.querySelectorAll('.md-foot a')].map((a) => `${a.textContent.replace(/\s+/g, ' ').trim()}>${a.href}>${a.target}>${a.rel}`),
+      }
+    }, W)
+  const shelf = await shelfNow()
+  const book = shelf.tiles[0]
+  const theirs = shelf.tiles.slice(1)
+  check('the shelf is twelve things: Shrug’s book about the Chromatic first, and then eleven of ModRetro’s own, in the order Shrug saved them', WARES.length === 11 && shelf.tiles.length === WARES.length + 1 && book?.ware === 'book' && theirs.every((tile, i) => tile.ware === WARES[i].handle), JSON.stringify(shelf.tiles.map((tile) => tile.ware)))
+  check('the book is a button (it opens here), under its name and what it is, a book from Shrug, with its own photograph', book?.is === 'button' && book.to === null && book.name === 'Chromatic' && book.kind === 'Book · From Shrug' && book.loaded && /^\/vip\/store\/pictures\/chromatic-/.test(book.src ?? ''), JSON.stringify(book))
+  check('each of ModRetro’s has its picture, its name as ModRetro has it, and what kind of thing it is', theirs.every((tile, i) => tile.loaded && tile.src === WARES[i].picture && tile.name === WARES[i].name && tile.kind === `${kindOf(WARES[i])} · modretro.com`) && ['Console', 'Controller', 'Game', 'Accessory', 'Headphones'].every((kind) => theirs.some((tile) => tile.kind.startsWith(kind))), JSON.stringify(theirs.filter((tile, i) => !(tile.loaded && tile.src === WARES[i].picture && tile.name === WARES[i].name && tile.kind === `${kindOf(WARES[i])} · modretro.com`))))
+  check('each is a link to its own page on modretro.com, which opens in a tab of its own with no way back to this one, and says so', theirs.every((tile, i) => tile.is === 'a' && tile.to === WARES[i].url && /^https:\/\/modretro\.com\/products\/[a-z0-9-]+$/.test(tile.to) && tile.tab === '_blank' && /\bnoopener\b/.test(tile.rel ?? '') && /, opens on modretro\.com in a new tab$/.test(tile.says)) && new Set(theirs.map((tile) => tile.to)).size === WARES.length, JSON.stringify(theirs.map((tile) => [tile.to, tile.tab, tile.rel])))
+  check('no price is said anywhere on the shelf: ModRetro’s are ModRetro’s to say, and the book’s is on its own page', !/[$€£]\s?\d|\bUSD\b|\bprice|\bpoints?\b/i.test(shelf.words), shelf.words.replace(/\s*\n\s*/g, ' | '))
+  const rows = [...new Set(shelf.tiles.map((tile) => tile.top))].map((top) => shelf.tiles.filter((tile) => tile.top === top).length)
+  check('they are set out as the art is: four to a row on a dark ground, every tile a square of one size, and nothing runs off the window’s side', rows.join() === '4,4,4' && shelf.tiles.every((tile) => Math.abs(tile.wide - tile.tall) <= 1 && Math.abs(tile.wide - shelf.tiles[0].wide) <= 1 && tile.wide >= 180) && shelf.ground === 'rgb(12, 12, 13)' && shelf.over <= 0, JSON.stringify({ rows, wide: shelf.tiles[0]?.wide, ground: shelf.ground, over: shelf.over }))
+  check('under them is the way to everything else, at modretro.com, in a tab of its own', shelf.foot.length === 1 && /^Everything else is at modretro\.com, opens in a new tab>https:\/\/modretro\.com\/>_blank>.*\bnoopener\b/.test(shelf.foot[0]), shelf.foot.join(' | '))
 
-  // ---- a press on a post opens it on X; a press on a link in it opens that, and not the post as well
-  await p.evaluate(() => { window.__opened = []; window.open = (url) => (window.__opened.push(String(url)), null) })
-  await p.locator(`${W} .mr-post`).first().locator('.mr-words').click({ position: { x: 4, y: 4 } })
-  const pressed = await p.evaluate(() => window.__opened.splice(0))
-  check('a press on a post opens it on X', pressed.length === 1 && pressed[0] === POSTS[0].url, JSON.stringify(pressed))
-  await p.evaluate((W) => document.querySelector(`${W} .mr-post .mr-acts [data-act="like"]`).addEventListener('click', (e) => e.preventDefault(), { once: true }), W)
-  await p.locator(`${W} .mr-post`).first().locator('.mr-acts [data-act="like"]').click()
-  const notTwice = await p.evaluate(() => window.__opened.splice(0))
-  check('a press on something of its own in a post (to like it) does not open the post as well', notTwice.length === 0, JSON.stringify(notTwice))
-  await t.ctx.grantPermissions(['clipboard-read', 'clipboard-write']).catch(() => {})
-  await p.locator(`${W} .mr-post`).first().locator('.mr-acts [data-act="share"]').click()
-  await p.waitForTimeout(250)
-  const copied = await p.evaluate(async (W) => ({ says: document.querySelector(`${W} .mr-post .mr-acts [data-act="share"]`).getAttribute('aria-label'), text: await navigator.clipboard.readText().catch(() => null) }), W)
-  check('its last button copies the post’s link, and says so', copied.says === 'Link copied' && (copied.text === null || copied.text === POSTS[0].url), JSON.stringify(copied))
-
-  // ---- a video plays where it is, from X's own address, in a frame that does not say where it is asking from
-  const asked = []
-  await t.ctx.route('https://video.twimg.com/**', (route) => { asked.push({ url: route.request().url(), referer: route.request().headers()['referer'] ?? null }); return route.fulfill({ status: 200, contentType: 'video/mp4', body: '' }) })
-  const film = POSTS.find((post) => post.media[0]?.video)
-  const still = p.locator(`${W} .mr-post[data-post="${film.id}"] .mr-video`).first()
-  const says = await still.getAttribute('aria-label')
-  await still.click()
-  await p.waitForSelector(`${W} iframe.mr-frame`, { timeout: 8000 })
-  await p.waitForTimeout(1200)
-  const playing = await p.evaluate((W) => { const f = document.querySelector(`${W} iframe.mr-frame`); const d = f.contentDocument; const v = d?.querySelector('video'); return { frames: document.querySelectorAll(`${W} iframe.mr-frame`).length, in: f.closest('.mr-post').dataset.post, title: f.title, src: v?.getAttribute('src') ?? null, controls: !!v?.controls, policy: d?.querySelector('meta[name=referrer]')?.content ?? null, stills: f.closest('.mr-media').querySelectorAll('.mr-video').length } }, W)
-  check('a video’s still says what it is and how long; pressed, the video plays in its place, in the post, with the browser’s own controls, from X’s address', /^Play .+’s video, \d+:\d\d$/.test(says ?? '') && playing.frames === 1 && playing.in === film.id && playing.src === film.media[0].video && /^https:\/\/video\.twimg\.com\//.test(playing.src) && playing.controls && playing.stills === 0 && /Video from/.test(playing.title), JSON.stringify({ says, playing }))
-  check('X is asked for the video with no word of where the asking is from (it gives its videos to no other site that says so)', playing.policy === 'no-referrer' && asked.length >= 1 && asked.every((one) => one.referer === null && one.url.split('#')[0] === film.media[0].video), JSON.stringify(asked.slice(0, 2)))
-  const second = POSTS.filter((post) => post.media[0]?.video)[1]
-  await p.locator(`${W} .mr-post[data-post="${second.id}"] .mr-video`).first().scrollIntoViewIfNeeded()
-  await p.locator(`${W} .mr-post[data-post="${second.id}"] .mr-video`).first().click()
+  // ---- the book: the store's own page for it, in the window
+  const f = p.frameLocator(`${W} iframe.storewin__frame`)
+  /** Where the frame is, what its page has along its foot, and whether it is taller or wider than the window gives it. */
+  const inFrame = () =>
+    p.evaluate((W) => {
+      const frame = document.querySelector(`${W} iframe.storewin__frame`)
+      const d = frame.contentDocument
+      const s = d.scrollingElement
+      const r = frame.getBoundingClientRect()
+      const w = document.querySelector(W).getBoundingClientRect()
+      return { title: frame.title, path: frame.contentWindow.location.pathname, search: frame.contentWindow.location.search, over: s.scrollHeight - frame.contentWindow.innerHeight, wide: s.scrollWidth - frame.contentWindow.innerWidth, rail: d.querySelectorAll('.ui-rail').length, all: [...d.querySelectorAll('a, button')].filter((el) => /view all/i.test(el.textContent)).length, own: !!d.querySelector('.ui-top'), within: r.left >= w.left - 1 && r.right <= w.right + 1 && r.bottom <= w.bottom + 1 && r.width > 600 && r.height > 400 }
+    }, W)
+  const words = async (sel = '.ui-col') => (await f.locator(sel).first().innerText()).replace(/\s*\n\s*/g, ' | ')
+  await p.locator(`${W} .md-tile[data-ware="book"]`).click()
+  await f.locator('.ui-col .ui-btn').first().waitFor({ timeout: 20000 })
   await p.waitForTimeout(600)
-  const one = await p.evaluate((W) => [...document.querySelectorAll(`${W} iframe.mr-frame`)].map((f) => f.closest('.mr-post').dataset.post), W)
-  check('another played, the first stops: one video at a time', one.length === 1 && one[0] === second.id, one.join())
-  await p.locator(`${W} .wf__light[data-kind="min"]`).click()
+  let at = await inFrame()
+  b = await bar()
+  let page = await words()
+  const BOOK_AT = '?k=books&p=chromatic&solo=ModRetro'
+  check('the book opens inside the window, in a frame, on the store’s own page for it: that book, in the store’s room of books, told whose window it is in; the shelf is put away under it', at.path === '/vip/store/' && at.search === BOOK_AT && at.title === 'Chromatic, the book' && at.within && !b.shelf && b.page && b.name === 'ModRetro', JSON.stringify({ at, b: { name: b.name, shelf: b.shelf, page: b.page } }))
+  check('the page is that book’s: its name, what it costs in dollars with its postage, and the button that buys it', /^Chromatic \|/.test(page) && /\| Price \| \$40 \| Shipping \| \$5 \| Total \| \$45 \| Buy for \$45$/.test(page), page)
+  const others = (await f.locator('body').innerText()).replace(/\s*\n\s*/g, ' | ')
+  check('it has no row of Read’s other books along its foot and no “View all”: there is one thing of Shrug’s here', at.rail === 0 && at.all === 0 && !/Build the Future|What is Shrug|In Plain Sight|WS Catalog/.test(others), JSON.stringify({ rail: at.rail, all: at.all, others: others.slice(0, 200) }))
+  check('the book’s page fits its window, and has no bar of its own', at.over <= 0 && at.wide <= 0 && !at.own, JSON.stringify(at))
+  await p.locator(`${W} .storebar__name`).click()
+  await p.waitForTimeout(500)
+  b = await bar()
+  check('the name in the bar is the way back: pressed, the shelf is there again with everything on it', b.shelf && !b.page && b.name === 'ModRetro*' && (await shelfNow()).tiles.length === WARES.length + 1, JSON.stringify({ name: b.name, shelf: b.shelf, page: b.page }))
+  await p.locator(`${W} .md-tile[data-ware="book"]`).click()
+  await f.locator('.ui-col .ui-btn').first().waitFor({ timeout: 20000 })
+  await p.waitForTimeout(600)
+  at = await inFrame()
+  check('and the book, opened again, is its page again', at.search === BOOK_AT && !(await bar()).shelf && /^Chromatic \|/.test(await words()), JSON.stringify(at))
+
+  // ---- a member: their balance in the bar, and the book bought here through to its receipt, as art is in Own
+  // (Log In, from the desk's menu bar, as someone new: an email, a number, six digits, a name. store-window.cjs)
+  await p.locator('.menubar__login').click()
+  await p.locator('.account input[type=email]').fill('riley@example.test')
+  await p.keyboard.press('Enter')
   await p.waitForTimeout(900)
-  const away = await p.evaluate((W) => document.querySelectorAll(`${W} iframe.mr-frame`).length, W)
-  check('and put away, its window plays nothing', away === 0, String(away))
+  await p.keyboard.type('4155550134')
+  await p.keyboard.press('Enter')
+  await p.waitForTimeout(900)
+  await p.keyboard.type('246810')
+  await p.waitForTimeout(1500)
+  await p.keyboard.type('Riley Chen')
+  await p.locator('.account__go').click()
+  await p.waitForTimeout(1500)
+  b = await bar()
+  at = await inFrame()
+  page = await words()
+  check('logged in, their balance is in the bar, after the button, and says what it is and where it leads', b.wallet === '200' && /^Your balance: 200 points\. My VIP$/.test(b.label ?? '') && b.after === true && b.hall === 'Visit in the Hall of Fame', JSON.stringify(b))
+  check('…and they are still on the book, which now has their points off its price', at.search === BOOK_AT && /\| Price \| \$40 \|.*200 points \| of your 200 \| −\$20 \|.*Shipping \| \$5 \| Total \| \$25 \| Buy for \$25$/.test(page), page)
+  await f.locator('.ui-col .ui-btn').first().click()
+  await f.locator('.ui-btn', { hasText: 'Pay with card' }).waitFor({ timeout: 20000 })
+  await p.waitForTimeout(600)
+  at = await inFrame()
+  page = await words()
+  check('it is bought as art is in Own, at the same checkout: its price, less their points in dollars, and the postage; Apple Pay or a card', /^Checkout \| Chromatic \|/.test(page) && /Price \| \$40 \|.*200 points \| of your 200 \| −\$20 \|.*Shipping \| \$5 \| Total \| \$25 \| Pay with Apple Pay \| Pay with card$/.test(page), page)
+  check('checkout fits the window, and is still that book’s in ModRetro’s window', at.over <= 0 && at.wide <= 0 && at.search === BOOK_AT && at.rail === 0, JSON.stringify(at))
+  await f.locator('.ui-btn', { hasText: 'Pay with card' }).click()
+  await f.locator('textarea.ui-area').waitFor({ timeout: 20000 })
+  await f.locator('textarea.ui-area').fill(ADDRESS)
+  await p.waitForTimeout(900)
+  const pay = (await f.locator('.ui-col .ui-btn').last().innerText()).trim()
+  await f.locator('.ui-col .ui-btn').last().click()
+  await f.locator('.ui-check').waitFor({ timeout: 20000 })
+  await p.waitForTimeout(1200)
+  const receipt = await words()
+  b = await bar()
+  check('with nowhere on file to send it, the address is asked for, and the button says what will be paid', pay === 'Pay $25', pay)
+  check('bought: the receipt says it is theirs, what it is and what was paid; and the balance in the bar has come down', /It’s yours\./.test(receipt) && /\| Item \| Chromatic \|/.test(receipt) && /\| Paid \| \$25 \|.*200 points \|/.test(receipt) && /Ship to \| Riley Chen/.test(receipt) && b.wallet === '0', JSON.stringify({ receipt: receipt.slice(0, 300), wallet: b.wallet }))
+  check('the way back from the receipt is to ModRetro, by name (and not to Read, whose book it is), with My VIP beside it', /\| Back to ModRetro \| View in My VIP$/.test(receipt) && !/Back to (Read|Books|the store)/.test(receipt), receipt.slice(-80))
+  await f.locator('a.ui-btn', { hasText: 'Back to ModRetro' }).click()
+  await p.waitForTimeout(800)
+  b = await bar()
+  check('…and it is the shelf again', b.shelf && !b.page && b.name === 'ModRetro*', JSON.stringify({ name: b.name, shelf: b.shelf, page: b.page }))
+  // (it is the one store's book, sold from two windows: Read, which has it too, was told)
+  await p.locator('.dock [data-dock-app="books"]').click()
+  await p.waitForSelector(`${R}[data-open] .bk-open`, { timeout: 20000 })
+  await p.waitForTimeout(700)
+  const inRead = await p.locator(`${R} .bk-open`).first().evaluate((el) => `${el.querySelector(':scope > b').textContent}: ${el.querySelector('.bk-tab')?.textContent.trim() ?? ''}`)
+  check('bought here, it is theirs in Read as well: its cover there says they own it', inRead === 'Chromatic: You own this', inRead)
+  await p.locator(`${R} button[aria-label^="Close"]`).click()
+  await p.waitForTimeout(600)
+
+  // ---- "Visit in the Hall of Fame"
+  /** Hall of Fame, as it stands: whether it is in front, its tab, which pill is pressed, and the posts showing. */
+  const hall = () => p.evaluate((H) => { const w = document.querySelector(H); return { front: document.querySelector('.wf[data-active]')?.dataset.app ?? null, tab: w.querySelector('.mr-tabs [aria-selected="true"]')?.textContent.trim() ?? null, pressed: [...w.querySelectorAll('.mr-chips button[aria-pressed="true"]')].map((pill) => pill.textContent.trim()).join(), ids: [...w.querySelectorAll('.mr-post')].map((post) => post.dataset.post ?? post.dataset.leaf), shop: !!document.querySelector('.wf[data-app="modretro"][data-open]') } }, H)
+  await p.locator(`${W} .md-hall`).click()
+  await p.waitForSelector(`${H}[data-open] .mr-post`, { timeout: 20000 })
+  await p.waitForTimeout(900)
+  let h = await hall()
+  check('“Visit in the Hall of Fame” opens Hall of Fame in front, with ModRetro’s own window left open behind it', h.front === 'halloffame' && h.shop, JSON.stringify({ front: h.front, shop: h.shop }))
+  check('it is narrowed to ModRetro: on For You, with ModRetro’s pill the one pressed, and every post shown one about ModRetro, all of them', h.tab === 'For You' && h.pressed === 'ModRetro' && ABOUT_MODRETRO.length >= 30 && h.ids.join() === ABOUT_MODRETRO.join(), JSON.stringify({ tab: h.tab, pressed: h.pressed, shown: h.ids.length, of: ABOUT_MODRETRO.length }))
+  // Left on something else there, and asked for again from here, it is ModRetro's posts again
+  await p.locator(`${H} .mr-chips button`, { hasText: /^All$/ }).click()
+  await p.waitForTimeout(300)
+  const all = (await hall()).ids.length
+  await p.locator(`${H} .mr-tabs [role=tab]`, { hasText: 'Calendar' }).click()
+  await p.waitForTimeout(300)
+  const elsewhere = await hall()
   await p.locator('[data-desk="modretro"]').dblclick()
-  await p.waitForSelector(`${W}[data-open] .mr-post`, { timeout: 20000 })
+  await p.waitForTimeout(600)
+  const back = await p.evaluate(() => document.querySelector('.wf[data-active]')?.dataset.app ?? null)
+  await p.locator(`${W} .md-hall`).click()
   await p.waitForTimeout(900)
-
-  // ---- the list three ways
-  await p.locator(`${W} .mr-tabs [role=tab]`, { hasText: 'Latest' }).click()
-  await p.waitForTimeout(300)
-  posts = await feed()
-  const byDay = [...POSTS].sort((x, y) => Date.parse(y.at) - Date.parse(x.at)).map((post) => post.id)
-  check('Latest is every post, newest first', posts.map((post) => post.id).join() === byDay.join(), posts.slice(0, 3).map((post) => post.day).join())
-  await p.locator(`${W} .mr-tabs [role=tab]`, { hasText: 'Videos' }).click()
-  await p.waitForTimeout(300)
-  posts = await feed()
-  const films = byDay.filter((id) => POSTS.find((post) => post.id === id).media.some((m) => m.video))
-  const filmed = await p.evaluate((W) => [...document.querySelectorAll(`${W} .mr-post`)].every((post) => post.querySelector('.mr-row:not(.mr-row--above) .mr-video')), W)
-  check('Videos is the posts with a video, newest first, each with one to play', posts.length === films.length && films.length >= 10 && posts.map((post) => post.id).join() === films.join() && filmed, `${posts.length} of ${films.length}`)
-  await p.locator(`${W} .mr-tabs [role=tab]`, { hasText: 'For you' }).click()
-  await p.waitForTimeout(300)
-
-  // ---- the field searches them
-  const word = 'tetris'
-  const found = POSTS.filter((post) => [post.by.name, post.by.handle, ...post.text.map((run) => run.t), post.article?.title ?? '', ...(post.quoted ? [post.quoted.by.name, post.quoted.by.handle, ...post.quoted.text.map((run) => run.t)] : [])].join(' ').toLowerCase().includes(word)).map((post) => post.id)
-  await p.locator(`${W} .mr-search input`).fill('Tetris')
-  await p.waitForTimeout(300)
-  posts = await feed()
-  check('the field in the bar searches what is said and who said it', found.length >= 2 && found.length < POSTS.length && posts.map((post) => post.id).join() === found.join(), `${posts.length} of ${found.length}`)
-  await p.locator(`${W} .mr-search input`).fill('nothing says this')
-  await p.waitForTimeout(300)
-  const none = await p.evaluate((W) => ({ posts: document.querySelectorAll(`${W} .mr-post`).length, says: document.querySelector(`${W} .mr-none`)?.textContent ?? null }), W)
-  check('a search that finds nothing says so', none.posts === 0 && /^No results for “nothing says this”/.test(none.says ?? ''), JSON.stringify(none))
-  await p.locator(`${W} .mr-search button[aria-label="Clear"]`).click()
-  await p.waitForTimeout(300)
-  check('and cleared, they are all back', (await feed()).length === POSTS.length)
-
-  // ---- beside the posts
-  const side = await p.evaluate((W) => { const w = document.querySelector(W); const s = w.querySelector('.mr-side'); const box = s.getBoundingClientRect(); const feed = w.querySelector('.mr-feed').getBoundingClientRect(); return { beside: box.left >= feed.right, about: s.querySelector('.mr-about p')?.textContent ?? null, ways: [...s.querySelectorAll('.mr-ways a')].map((a) => `${a.textContent.trim()}>${a.href}>${a.target}`), voices: [...s.querySelectorAll('.mr-voices a')].map((a) => a.href), within: box.bottom <= w.getBoundingClientRect().bottom + 1 } }, W)
-  const voices = [...new Map(POSTS.map((post) => [post.by.handle, 0])).keys()].map((handle) => ({ handle, likes: POSTS.filter((post) => post.by.handle === handle).reduce((sum, post) => sum + post.likes, 0) })).sort((x, y) => y.likes - x.likes).slice(0, 6).map((voice) => `https://x.com/${voice.handle}`)
-  check('beside them: what this is and how many there are, the way to ModRetro on X and to its own site, and the six people whose posts here were liked most, each a link to them', side.beside && side.within && new RegExp(`^${POSTS.length} posts about ModRetro, saved by Shrug`).test(side.about ?? '') && side.ways.join(' | ') === 'Follow on X>https://x.com/modretro>_blank | modretro.com>https://modretro.com/>_blank' && side.voices.join() === voices.join(), JSON.stringify(side))
+  h = await hall()
+  check('with Hall of Fame left on something else (every company, and then its Calendar), the button brings it back in front on ModRetro’s posts', all > ABOUT_MODRETRO.length && elsewhere.tab === 'Calendar' && back === 'modretro' && h.front === 'halloffame' && h.tab === 'For You' && h.pressed === 'ModRetro' && h.ids.join() === ABOUT_MODRETRO.join(), JSON.stringify({ all, elsewhere: elsewhere.tab, back, front: h.front, tab: h.tab, pressed: h.pressed, shown: h.ids.length }))
 
   // ---- axe, and nothing wrong
+  await p.locator('[data-desk="modretro"]').dblclick()
+  await p.waitForTimeout(600)
   await p.addScriptTag({ path: require.resolve('axe-core/axe.min.js') }).catch(() => p.addScriptTag({ path: path.join(__dirname, '..', '..', 'node_modules', 'axe-core', 'axe.min.js') }))
   const scan = await p.evaluate(async (W) => { const r = await window.axe.run(document.querySelector(W), { runOnly: ['wcag2a', 'wcag2aa'] }); return r.violations.map((v) => `${v.id}: ${v.nodes.slice(0, 2).map((n) => n.target.join(' ')).join(' ; ')}`) }, W)
   check('axe finds nothing wrong with the window', scan.length === 0, scan.join(' | '))
   check('nothing went wrong', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
   await t.ctx.close()
 
-  // ---- a narrow window has the posts alone
-  t = await A.open(browser, { device: { w: 1100, h: 720, dpr: 1 }, base: BASE, query: 'still&empty&open=modretro' })
+  // ---- the shelf is reached from the keyboard: the book and every link, in their order
+  t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty&open=modretro' })
   p = t.page
-  await p.waitForSelector(`${W}[data-open] .mr-post`, { timeout: 20000 })
+  await p.waitForSelector(`${W}[data-open] .md-tile`, { timeout: 20000 })
   await p.waitForTimeout(900)
-  const narrow = await p.evaluate((W) => { const w = document.querySelector(W); const feed = w.querySelector('.mr-feed').getBoundingClientRect(); const win = w.getBoundingClientRect(); return { side: getComputedStyle(w.querySelector('.mr-side')).display, win: Math.round(win.width), feed: Math.round(feed.width), middle: Math.abs(feed.left + feed.width / 2 - (win.left + win.width / 2)) < 12, over: w.querySelector('.mr').scrollWidth > w.querySelector('.mr').clientWidth } }, W)
-  check('in a window too narrow for both, the posts are alone in its middle and nothing runs off its side', narrow.side === 'none' && narrow.feed <= 600 && narrow.middle && !narrow.over, JSON.stringify(narrow))
+  await p.locator(`${W} .md-hall`).focus()
+  const keyed = []
+  for (let i = 0; i < WARES.length + 2; i++) {
+    await p.keyboard.press('Tab')
+    keyed.push(await p.evaluate(() => { const el = document.activeElement; const r = el.getBoundingClientRect(); const w = el.closest('.wf')?.getBoundingClientRect(); return { on: el.dataset?.ware ?? (el.closest('.md-foot') ? 'foot' : el.className), seen: !!w && r.top >= w.top && r.bottom <= w.bottom + 1 } }))
+  }
+  check('Tab goes on from the bar’s button to the book, then each of ModRetro’s in its order, then the way to everything else, each brought into sight as it is reached', keyed.map((k) => k.on).join() === ['book', ...WARES.map((ware) => ware.handle), 'foot'].join() && keyed.every((k) => k.seen), JSON.stringify(keyed.filter((k, i) => !k.seen || k.on !== ['book', ...WARES.map((ware) => ware.handle), 'foot'][i])))
+  await p.locator(`${W} .md-tile[data-ware="book"]`).focus()
+  await p.keyboard.press('Enter')
+  await p.frameLocator(`${W} iframe.storewin__frame`).locator('.ui-col .ui-btn').first().waitFor({ timeout: 20000 })
+  check('and Return on the book opens its page', (await p.evaluate((W) => document.querySelector(`${W} iframe.storewin__frame`).contentWindow.location.search, W)) === BOOK_AT)
+  await t.ctx.close()
+
+  // ---- a narrow window has them three to a row
+  t = await A.open(browser, { device: 'narrow', base: BASE, query: 'still&empty&open=modretro' })
+  p = t.page
+  await p.waitForSelector(`${W}[data-open] .md-tile`, { timeout: 20000 })
+  await p.waitForTimeout(900)
+  const narrow = await p.evaluate((W) => { const w = document.querySelector(W); const win = w.getBoundingClientRect(); const md = w.querySelector('.md'); const tops = [...w.querySelectorAll('.md-tile .md-pic')].map((pic) => Math.round(pic.getBoundingClientRect().top)); const hall = w.querySelector('.md-hall').getBoundingClientRect(); const name = w.querySelector('.storebar__name').getBoundingClientRect(); return { win: Math.round(win.width), row: tops.filter((top) => top === tops[0]).length, over: md.scrollWidth - md.clientWidth, hall: hall.right <= win.right + 1 && hall.left >= name.right, within: [...w.querySelectorAll('.md-tile')].every((tile) => { const r = tile.getBoundingClientRect(); return r.left >= win.left && r.right <= win.right + 1 }) } }, W)
+  check('in a narrow window they are three to a row, none past its side, and the bar still has its name and its button whole', narrow.win < 860 && narrow.row === 3 && narrow.over <= 0 && narrow.within && narrow.hall, JSON.stringify(narrow))
   await t.ctx.close()
 
   // ---- 2002 has none of it
@@ -211,11 +265,13 @@ const check = (name, ok, detail = '') => {
   p = t.page
   await p.waitForSelector(`${W}[data-open] .notyet__box`, { timeout: 20000 })
   await p.waitForTimeout(600)
-  const notYet = await p.evaluate((W) => ({ says: document.querySelector(`${W} .notyet__box`).textContent.replace(/\s+/g, ' ').trim(), posts: document.querySelectorAll(`${W} .mr-post`).length }), W)
-  check('asked for by an address in 2002, it says it is not available then, with the way back to today, and shows no post', /^!?\s*ModRetro is not available in 2002\.\s*To use it, go back to today\.\s*Back to Today$/.test(notYet.says) && notYet.posts === 0, JSON.stringify(notYet))
+  const notYet = await p.evaluate((W) => ({ says: document.querySelector(`${W} .notyet__box`).textContent.replace(/\s+/g, ' ').trim(), tiles: document.querySelectorAll(`${W} .md-tile`).length }), W)
+  check('asked for by an address in 2002, it says it is not available then, with the way back to today, and has nothing on a shelf', /^!?\s*ModRetro is not available in 2002\.\s*To use it, go back to today\.\s*Back to Today$/.test(notYet.says) && notYet.tiles === 0, JSON.stringify(notYet))
   await p.locator(`${W} .notyet__box button`).click()
-  await p.waitForSelector(`${W}[data-open] .mr-post`, { timeout: 20000 })
-  check('and its button puts the desk back to today with ModRetro open', (await p.evaluate((W) => ({ era: document.querySelector('.os').dataset.era ?? null, posts: document.querySelectorAll(`${W} .mr-post`).length }), W)).era === null)
+  // (the book is on the shelf once the store has said what it sells)
+  await p.waitForSelector(`${W}[data-open] .md-tile[data-ware="book"]`, { timeout: 20000 }).catch(() => {})
+  const today = await p.evaluate((W) => ({ era: document.querySelector('.os').dataset.era ?? null, tiles: document.querySelectorAll(`${W} .md-tile`).length }), W)
+  check('and its button puts the desk back to today with ModRetro open on its shelf', today.era === null && today.tiles === WARES.length + 1, JSON.stringify(today))
   await t.ctx.close()
 
   // ---- nor has a phone
@@ -223,8 +279,8 @@ const check = (name, ok, detail = '') => {
   p = t.page
   await A.unlock(p)
   await p.waitForTimeout(600)
-  const phone = await p.evaluate(() => ({ front: document.querySelector('.sb-slot[data-front]')?.getAttribute('data-app') ?? null, feed: !!document.querySelector('.mr, .mrwin') }))
-  check('on a phone there is no ModRetro: an address that names it opens the Home Screen', phone.front === null && !phone.feed, JSON.stringify(phone))
+  const phone = await p.evaluate(() => ({ front: document.querySelector('.sb-slot[data-front]')?.getAttribute('data-app') ?? null, shop: !!document.querySelector('.md, .mdwin, .mr, .mrwin') }))
+  check('on a phone there is no ModRetro: an address that names it opens the Home Screen', phone.front === null && !phone.shop, JSON.stringify(phone))
   await t.ctx.close()
 
   await browser.close()

@@ -1,6 +1,7 @@
 // What happens between apps on the iPhone, and what came with it: how an app opens and is put away, what is seen
 // while it loads, the ways out of Messages, Notes and Contacts, a message to Shrug with files (and what a
-// reload keeps of it), and the widget on the desk.
+// reload keeps of it), and the widget on the desk (the art's, since 30 Nov: what San Francisco's said is in the
+// Weather window, which opens from the Bench, and on 2002's desk, which keeps it).
 //   node between-apps.cjs [base] [sections]     sections: letters to run (all by default). Exits non-zero if anything fails.
 // A opening  B put away by hand  C the ways out  D a message to Shrug  E the desk's widget  F the desktop's icons
 // G back out to the folder
@@ -360,60 +361,148 @@ const touchOf = (t) => ({
   })
 
   // ---- E. The widget on the desk
+  // (Dom, 30 Nov: San Francisco's widget is gone from today's desk, the weather being "now just a weather app",
+  // which opens from the Bench folder; the art's widget has its place at the head of the desk. What the widget
+  // said of San Francisco the Weather window says: the time there, on the visitor's kind of clock, and the
+  // weather it was told, in the visitor's units. How far that clock is from the visitor's own it does not say
+  // in words: the places are side by side, each with its time. 2002's desk keeps the widget, as that year's
+  // yellow note, and what it says is held to there.)
   await section('E', 'the desk\'s widget', async () => {
     const read = (page) => page.evaluate(() => { const el = document.querySelector('.sf'); if (!el || !el.getClientRects().length) return null; const r = el.getBoundingClientRect(); return { box: [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)], city: el.querySelector('.sf__city')?.textContent, apart: el.querySelector('.sf__apart')?.textContent, time: el.querySelector('time')?.textContent, weather: el.querySelector('.sf__weather')?.textContent, sky: el.dataset.sky, label: el.getAttribute('aria-label') } })
-    const there = (zone, h12) => new Intl.DateTimeFormat(h12 ? 'en-US' : 'en-GB', { hour: h12 ? 'numeric' : '2-digit', minute: '2-digit', timeZone: zone, hourCycle: h12 ? 'h12' : 'h23' }).format(new Date())
+    /** The art's widget, where it is shown: where it is, what it says, and what it is called. */
+    const art = (page) => page.evaluate(() => { const el = document.querySelector('.aw'); if (!el || !el.getClientRects().length) return null; const r = el.getBoundingClientRect(); return { box: [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)], from: el.querySelector('.aw__says small')?.textContent, piece: el.querySelector('.aw__says b')?.textContent, label: el.getAttribute('aria-label') } })
+    /** The Weather window: whether it is in front, the place it is on and what it says of it, and the places down its side, each with the time there. */
+    const forecast = (page) => page.evaluate(() => {
+      const w = document.querySelector('.wf[data-app="weather"][data-open]')
+      if (!w) return null
+      const text = (el) => el?.textContent.replace(/[\s ]+/g, ' ').trim() ?? null
+      const cards = [...w.querySelectorAll('.wt-card')].map((c) => { const says = c.querySelector('.wt-card__foot > span'); const r = c.getBoundingClientRect(); const sr = says.getBoundingClientRect(); return { name: text(c.querySelector('.wt-card__top b')), time: text(c.querySelector('.wt-card__top small')), temp: text(c.querySelector('.wt-card__temp')), says: text(says), on: c.getAttribute('aria-current') === 'true', tall: Math.round(r.height), lines: Math.round(sr.height / parseFloat(getComputedStyle(says).lineHeight)), whole: says.scrollWidth <= says.clientWidth + 1 && says.scrollHeight <= says.clientHeight + 1 && sr.left >= r.left && sr.right <= r.right && sr.bottom <= r.bottom } })
+      return { front: document.querySelector('.wf[data-active]')?.dataset.app ?? null, title: document.title, on: text(w.querySelector('.wt-head h1, .wt-msg h1')), temp: text(w.querySelector('.wt-temp')), feel: text(w.querySelector('.wt-feel')), unit: text(w.querySelector('.wt-cond small')), sky: w.querySelector('.wt-app')?.dataset.kind ?? null, said: text(w.querySelector('.wt-msg p')), again: text(w.querySelector('.wt-msg .wt-btn')), cards }
+    })
+    const there = (zone, h12) => new Intl.DateTimeFormat(h12 ? 'en-US' : 'en-GB', { hour: h12 ? 'numeric' : '2-digit', minute: '2-digit', timeZone: zone, hourCycle: h12 ? 'h12' : 'h23' }).format(new Date()).replace(/[\s ]+/g, ' ')
+    /** A time of day as minutes: "1:58 PM", or "13:58". */
+    const minutes = (time) => { const m = /^(\d{1,2}):(\d{2})(?: ([AP])M)?$/.exec(time || ''); return m ? ((+m[1] % (m[3] ? 12 : 24)) + (m[3] === 'P' ? 12 : 0)) * 60 + +m[2] : NaN }
+    const card = (f, name) => f?.cards.find((c) => c.name === name)
+
+    // ---- today's desk: no widget for the weather, and the art's in its place
     let t = await fresh('desktop', 'still&empty', { locale: 'en-US', timezoneId: 'America/New_York' })
     await t.page.waitForTimeout(1200)
     let w = await read(t.page)
+    let a = await art(t.page)
+    say(w === null && (await t.page.locator('.sf').count()) === 0, 'today\'s desk has no San Francisco widget: the weather is an app in the Bench folder now', JSON.stringify(w))
+    say(!!a && a.box.join() === '18,46,164,164' && a.from === 'Own' && !!a.piece && a.label === `Own: ${a.piece}, one of ${(/one of (\d+) pieces/.exec(a.label) || [])[1]} pieces. Opens Own`, 'the widget on the desk, top left under the menu bar, where San Francisco\'s was, is the art\'s: Own, and a piece\'s name', JSON.stringify(a))
+    // ---- the Weather window, from the Bench: what the widget said of San Francisco, it says
     const now = [there('America/Los_Angeles', true)]
-    say(!!w && w.city === 'San Francisco' && w.box[2] === 164 && w.box[0] < 40 && w.box[1] > 28, 'a widget on the desk, top left under the menu bar: San Francisco', JSON.stringify(w))
-    say(!!w && (now.includes(w.time) || /^\d{1,2}:\d{2}\s?[AP]M$/.test(w.time || '')), 'with the time there, on the visitor\'s own kind of clock', `${w?.time} (there it is ${now[0]})`)
+    const here = [there('America/New_York', true)]
+    await A.fromBench(t.page, 'weather')
+    await t.page.waitForSelector('.wf[data-app="weather"][data-open] .wt-head', { timeout: 15000 }).catch(() => {})
+    await t.page.waitForTimeout(700)
+    let f = await forecast(t.page)
+    now.push(there('America/Los_Angeles', true))
+    here.push(there('America/New_York', true))
+    say(!!f && f.front === 'weather' && f.title === 'Weather · Shrug' && f.on === 'San Francisco' && f.cards.map((c) => c.name).join() === 'San Francisco,Los Angeles,New York,London' && f.cards[0].on && f.cards.filter((c) => c.on).length === 1, 'Weather opens from the Bench, in front, on San Francisco, the first of its four places', JSON.stringify(f && { front: f.front, on: f.on, cards: f.cards.map((c) => `${c.name}${c.on ? '*' : ''}`) }))
+    say(!!f && now.includes(card(f, 'San Francisco')?.time) && /^\d{1,2}:\d{2} [AP]M$/.test(card(f, 'San Francisco')?.time || ''), 'with the time there, on the visitor\'s own kind of clock', `${card(f, 'San Francisco')?.time} (there it is ${now[0]})`)
+    // (how far that is from the visitor's own was the widget's to say, "3 hours behind". The window has the visitor's own city under it with its own time, the three hours between them there to be read)
+    const apart = (minutes(card(f, 'New York')?.time) - minutes(card(f, 'San Francisco')?.time) + 1440) % 1440
+    say(!!f && here.includes(card(f, 'New York')?.time) && apart === 180, 'and the time in the visitor\'s own city beside it (New York: three hours on)', `${card(f, 'New York')?.time}, ${apart} minutes on (here it is ${here[0]})`)
+    say(!!f && f.temp === '58° Fahrenheit' && /^Mostly Cloudy\. Feels Like: \d+°$/.test(f.feel || '') && f.unit === 'Temperature (°F)' && f.sky === 'cloud' && card(f, 'San Francisco')?.temp === '58° Fahrenheit' && card(f, 'San Francisco')?.says === 'Mostly Cloudy', 'and the weather it was told, in Fahrenheit for an American, under a sky of cloud', JSON.stringify(f && { temp: f.temp, feel: f.feel, unit: f.unit, sky: f.sky, card: card(f, 'San Francisco') }))
+    say(A.realErrors(t.errors).length === 0, 'no errors', A.realErrors(t.errors).slice(0, 2).join(' | '))
+    await t.ctx.close()
+    // (and by its address, as it opens from anywhere)
+    const then = [there('America/Los_Angeles', false)]
+    t = await fresh('desktop', 'still&empty&open=weather', { locale: 'en-GB', timezoneId: 'Europe/London', weather: { shortForecast: 'Sunny', temperature: 68 } })
+    await t.page.waitForSelector('.wf[data-app="weather"][data-open] .wt-head', { timeout: 15000 }).catch(() => {})
+    await t.page.waitForTimeout(900)
+    f = await forecast(t.page)
+    then.push(there('America/Los_Angeles', false))
+    const off = (minutes(card(f, 'London')?.time) - minutes(card(f, 'San Francisco')?.time) + 1440) % 1440
+    say(!!f && f.on === 'San Francisco' && f.temp === '20° Celsius' && /^Sunny\. /.test(f.feel || '') && f.unit === 'Temperature (°C)' && f.sky === 'clear' && card(f, 'San Francisco')?.temp === '20° Celsius' && then.includes(card(f, 'San Francisco')?.time) && /^\d{2}:\d{2}$/.test(card(f, 'San Francisco')?.time || '') && off === 480, 'in Celsius and on a 24-hour clock for a visitor in London, whose own city is eight hours on', JSON.stringify(f && { temp: f.temp, feel: f.feel, unit: f.unit, sky: f.sky, sf: card(f, 'San Francisco'), london: card(f, 'London')?.time, off }))
+    say((await read(t.page)) === null && !!(await art(t.page)), 'and no widget for it on that desk either, whatever the visitor\'s clock', JSON.stringify(await art(t.page)))
+    await t.ctx.close()
+    // what the service says at length: how likely it thinks the weather is left out, and what is still long is said whole
+    t = await fresh('desktop', 'still&empty&open=weather', { locale: 'en-US', timezoneId: 'America/New_York', weather: { shortForecast: 'Slight Chance Rain Showers then Mostly Cloudy' } })
+    await t.page.waitForSelector('.wf[data-app="weather"][data-open] .wt-head', { timeout: 15000 }).catch(() => {})
+    await t.page.waitForTimeout(900)
+    f = await forecast(t.page)
+    say(!!f && card(f, 'San Francisco')?.says === 'Rain Showers' && card(f, 'San Francisco').lines === 1 && /^Rain Showers\. /.test(f.feel || '') && f.sky === 'rain', 'a slight chance of rain showers is said as rain showers, on one line of its card, under a sky of rain', JSON.stringify(f && { feel: f.feel, sky: f.sky, card: card(f, 'San Francisco') }))
+    await t.ctx.close()
+    t = await fresh('desktop', 'still&empty&open=weather', { locale: 'en-US', timezoneId: 'America/New_York', weather: { shortForecast: 'Showers And Thunderstorms Likely' } })
+    await t.page.waitForSelector('.wf[data-app="weather"][data-open] .wt-head', { timeout: 15000 }).catch(() => {})
+    await t.page.waitForTimeout(900)
+    f = await forecast(t.page)
+    say(!!f && card(f, 'San Francisco')?.says === 'Showers And Thunderstorms' && card(f, 'San Francisco').whole && f.cards.every((c) => c.tall === f.cards[0].tall) && /^Showers And Thunderstorms\. /.test(f.feel || '') && f.sky === 'storm', 'longer words are said whole on its card, inside it, and the card stays the size of the others, under a sky of storm', JSON.stringify(f && { feel: f.feel, sky: f.sky, cards: f.cards.map((c) => [c.says, c.lines, c.tall, c.whole]) }))
+    await t.ctx.close()
+    // the service is down: the time alone, and no weather that was not told
+    t = await fresh('desktop', 'still&empty&open=weather', { weather: 'down' })
+    await t.page.waitForSelector('.wf[data-app="weather"][data-open] .wt-msg .wt-btn', { timeout: 15000 }).catch(() => {})
+    await t.page.waitForTimeout(600)
+    f = await forecast(t.page)
+    say(!!f && f.on === 'San Francisco' && f.temp === null && f.said === 'The forecast didn’t arrive.' && f.again === 'Try Again' && f.cards.length === 4 && f.cards.every((c) => /^\d{1,2}:\d{2}/.test(c.time || '') && c.temp === null && c.says === 'No forecast') && !/°/.test(JSON.stringify(f)), 'with no answer from the weather service it says the forecast did not arrive, with a way to ask again: each place has its time alone, and no weather that was not told', JSON.stringify(f))
+    await t.ctx.close()
+    // a small desk keeps the room for its windows
+    t = await fresh('narrow', 'still&empty')
+    await t.page.waitForTimeout(900)
+    say((await A.layout(t.page)) === 'desktop' && (await art(t.page)) === null && (await read(t.page)) === null, 'a desk too small to spare the room does not show the art\'s widget')
+    await t.ctx.close()
+    // it is there only where the conversation, opening in the middle, leaves it clear: from 1240 across
+    for (const [wide, shown] of [[1239, false], [1240, true]]) {
+      t = await fresh({ w: wide, h: 720 }, 'still')
+      await t.page.waitForTimeout(1200)
+      const at = await t.page.evaluate(() => { const box = (el) => { if (!el || !el.getClientRects().length) return null; const r = el.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom] }; return { widget: box(document.querySelector('.aw')), chat: box(document.querySelector('.wf[data-app="messages"]')) } })
+      say(!!at.widget === shown && !!at.chat && (!at.widget || at.chat[0] >= at.widget[2]), shown ? `at ${wide} across it is shown, and the conversation opens clear of it` : `at ${wide} across it is not`, JSON.stringify(at))
+      await t.ctx.close()
+    }
+
+    // ---- 2002's desk keeps San Francisco's widget, as that year's note: what it says, as it said it on today's until 30 Nov
+    t = await fresh('desktop', 'still&empty&era=2002', { locale: 'en-US', timezoneId: 'America/New_York' })
+    await t.page.waitForTimeout(1200)
+    w = await read(t.page)
+    const was = [there('America/Los_Angeles', true)]
+    say(!!w && w.city === 'San Francisco' && w.box[2] === 164 && w.box[0] < 40 && w.box[1] > 22 && (await art(t.page)) === null, 'in 2002 the widget is on the desk, top left under the menu bar: San Francisco (and the art\'s is not)', JSON.stringify(w))
+    say(!!w && (was.includes((w.time || '').replace(/[\s ]+/g, ' ')) || /^\d{1,2}:\d{2}\s?[AP]M$/.test(w.time || '')), 'with the time there, on the visitor\'s own kind of clock', `${w?.time} (there it is ${was[0]})`)
     // (Which day it is there depends on the hour: in the small hours of New York's morning it is still yesterday in San Francisco)
     const dayOf = (zone) => new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
     const dayThere = dayOf('America/Los_Angeles') < dayOf('America/New_York') ? 'Yesterday' : 'Today'
     say(!!w && (w.apart || '').startsWith(dayThere) && /3 hours behind/.test(w.apart || ''), `how far that is from the visitor's own (New York: three hours behind, and ${dayThere.toLowerCase()} there)`, w?.apart)
     say(!!w && /^58°/.test(w.weather || '') && /Mostly Cloudy/.test(w.weather || '') && w.sky === 'gray', 'and the weather it was told, in Fahrenheit for an American', `${w?.weather} (${w?.sky})`)
+    // (pressed, it opens Weather, as its name says: in 2002 the forecast page)
+    await t.page.locator('.sf').click()
+    await t.page.waitForSelector('.wf[data-app="weather"][data-open]', { timeout: 8000 }).catch(() => {})
+    await t.page.waitForTimeout(500)
+    const pressed = await t.page.evaluate(() => ({ front: document.querySelector('.wf[data-active]')?.dataset.app ?? null, era: document.querySelector('.os').dataset.era ?? null }))
+    say(!!w && /Opens Weather$/.test(w.label || '') && pressed.front === 'weather' && pressed.era === '2002', 'pressed, it opens Weather, as it says it does, in 2002 still', JSON.stringify({ label: w?.label, ...pressed }))
     say(A.realErrors(t.errors).length === 0, 'no errors', A.realErrors(t.errors).slice(0, 2).join(' | '))
     await t.ctx.close()
-    t = await fresh('desktop', 'still&empty', { locale: 'en-GB', timezoneId: 'Europe/London', weather: { shortForecast: 'Sunny', temperature: 68 } })
+    t = await fresh('desktop', 'still&empty&era=2002', { locale: 'en-GB', timezoneId: 'Europe/London', weather: { shortForecast: 'Sunny', temperature: 68 } })
     await t.page.waitForTimeout(1200)
     w = await read(t.page)
     say(!!w && /^20°/.test(w.weather || '') && /Sunny/.test(w.weather || '') && w.sky === 'day' && /^\d{2}:\d{2}$/.test(w.time || '') && /8 hours behind/.test(w.apart || ''), 'in Celsius and on a 24-hour clock for a visitor in London', JSON.stringify(w))
     await t.ctx.close()
     // what the service says at length: how likely it thinks the weather is left out, and what is still long takes a second line
     const told = (page) => page.evaluate(() => { const el = document.querySelector('.sf__weather'); const r = el.getBoundingClientRect(); const box = document.querySelector('.sf').getBoundingClientRect(); return { lines: Math.round(r.height / parseFloat(getComputedStyle(el).lineHeight)), cut: el.scrollHeight > el.clientHeight + 1, inside: r.bottom <= box.bottom - 8 && r.right <= box.right - 8, time: document.querySelector('.sf__time').getBoundingClientRect().bottom <= r.top + 1 } })
-    t = await fresh('desktop', 'still&empty', { locale: 'en-US', timezoneId: 'America/New_York', weather: { shortForecast: 'Slight Chance Rain Showers then Mostly Cloudy' } })
+    t = await fresh('desktop', 'still&empty&era=2002', { locale: 'en-US', timezoneId: 'America/New_York', weather: { shortForecast: 'Slight Chance Rain Showers then Mostly Cloudy' } })
     await t.page.waitForTimeout(1200)
     w = await read(t.page)
     let said = await told(t.page)
     say(!!w && w.weather === '58° Fahrenheit Rain Showers' && said.lines === 1, 'a slight chance of rain showers is said as rain showers, on one line', `${w?.weather} ${JSON.stringify(said)}`)
     await t.ctx.close()
-    t = await fresh('desktop', 'still&empty', { locale: 'en-US', timezoneId: 'America/New_York', weather: { shortForecast: 'Showers And Thunderstorms Likely' } })
+    t = await fresh('desktop', 'still&empty&era=2002', { locale: 'en-US', timezoneId: 'America/New_York', weather: { shortForecast: 'Showers And Thunderstorms Likely' } })
     await t.page.waitForTimeout(1200)
     w = await read(t.page)
     said = await told(t.page)
     say(!!w && w.weather === '58° Fahrenheit Showers And Thunderstorms' && said.lines === 2 && !said.cut && said.inside && said.time && w.box[2] === 164 && w.box[3] === 164, 'words too long for one line take a second, whole, under the time, and the widget stays its size', `${w?.weather} ${JSON.stringify(said)} ${JSON.stringify(w?.box)}`)
     await t.ctx.close()
     // the service is down: the time alone, and no weather that was not told
-    t = await fresh('desktop', 'still&empty', { weather: 'down' })
+    t = await fresh('desktop', 'still&empty&era=2002', { weather: 'down' })
     await t.page.waitForTimeout(1500)
     w = await read(t.page)
     say(!!w && /^\d{1,2}:\d{2}/.test(w.time || '') && !/°/.test(w.weather || '') && w.weather === 'Pacific Time', 'with no answer from the weather service it shows the time alone', JSON.stringify(w))
     await t.ctx.close()
     // a small desk keeps the room for its windows
-    t = await fresh('narrow', 'still&empty')
+    t = await fresh('narrow', 'still&empty&era=2002')
     await t.page.waitForTimeout(900)
-    say((await A.layout(t.page)) === 'desktop' && (await read(t.page)) === null, 'a desk too small to spare the room does not show it')
+    say((await A.layout(t.page)) === 'desktop' && (await t.page.evaluate(() => document.querySelector('.os').dataset.era)) === '2002' && (await read(t.page)) === null, 'a desk too small to spare the room does not show it')
     await t.ctx.close()
-    // it is there only where the conversation, opening in the middle, leaves it clear: from 1240 across
-    for (const [wide, shown] of [[1239, false], [1240, true]]) {
-      t = await fresh({ w: wide, h: 720 }, 'still')
-      await t.page.waitForTimeout(1200)
-      const at = await t.page.evaluate(() => { const box = (el) => { if (!el || !el.getClientRects().length) return null; const r = el.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom] }; return { widget: box(document.querySelector('.sf')), chat: box(document.querySelector('.wf[data-app="messages"]')) } })
-      say(!!at.widget === shown && !!at.chat && (!at.widget || at.chat[0] >= at.widget[2]), shown ? `at ${wide} across it is shown, and the conversation opens clear of it` : `at ${wide} across it is not`, JSON.stringify(at))
-      await t.ctx.close()
-    }
   })
 
   // ---- F. The desktop's icons, after the designs
@@ -432,7 +521,7 @@ const touchOf = (t) => ({
       // the bubble and its tail: drawn as two shapes under one shadow
       const [bubble, tail] = chat ? [...chat.querySelectorAll('g[filter] > path')].map(box) : []
       out.bubble = bubble && tail ? { wide: Math.round(bubble[2] * 10) / 10, tall: Math.round(bubble[3] * 10) / 10, foot: Math.round((bubble[1] + bubble[3]) * 10) / 10, tailFoot: Math.round((tail[1] + tail[3]) * 10) / 10 } : null
-      // (a plain folder: the first on the desk is Updates, which wears a padlock)
+      // (a plain folder that is in the line: Updates, which wears a padlock, is in the Bench folder now)
       const folder = document.querySelector('.desk [data-desk="wallpapers"] .folder-icon')
       const front = folder && [...folder.querySelectorAll(':scope > rect')].find((r) => /^url/.test(r.getAttribute('fill')) && !r.getAttribute('clip-path'))
       const all = folder && [...folder.querySelectorAll(':scope > path, :scope > rect')].map(box)

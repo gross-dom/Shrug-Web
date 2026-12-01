@@ -534,7 +534,7 @@
 
 /* ================= Updates and Investor Portal: a Finder window as a list ================= */
 
-.os[data-era='2002'] .wf:is([data-app='updates'], [data-app='portal'], [data-app='trash']) .ss-window__bar {
+.os[data-era='2002'] .wf:is([data-app='updates'], [data-app='portal'], [data-app='trash'], [data-app='bench']) .ss-window__bar {
   min-height: 0;
   height: 0;
   padding: 0;
@@ -613,7 +613,7 @@
 /* (the line that counts what is in a folder: in that system's Finder it was at a window's head, under its
    bar, and not at its foot) */
 .os[data-era='2002'] .wf[data-app='updates'] .upd-foot,
-.os[data-era='2002'] .wf:is([data-app='portal'], [data-app='trash']) .portal__foot {
+.os[data-era='2002'] .wf:is([data-app='portal'], [data-app='trash'], [data-app='bench']) .portal__foot {
   order: -1;
   height: 20px;
   min-height: 20px;

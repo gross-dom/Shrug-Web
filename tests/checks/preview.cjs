@@ -1,7 +1,8 @@
 // Preview, and what opens in it (design/v1, "Updates", "Preview", "One-pager"): the one-pager, which is a
-// file on the desk and anyone's to read; and an LP's documents, from the Updates folder. Preview is in the
-// Dock only while a document is open. (The site is built as a demo until the store's server is live: an
-// address beginning "lp" is on the list, in Shrug 2 and Shrug 4, and any six digits but 000000 are right.)
+// file on the desk and anyone's to read; and an LP's documents, from the Updates folder (which is in the Bench,
+// the folder in the desk's corner, since 30 Nov: it was out on the desk). Preview is in the Dock only while a
+// document is open. (The site is built as a demo until the store's server is live: an address beginning "lp"
+// is on the list, in Shrug 2 and Shrug 4, and any six digits but 000000 are right.)
 //   node preview.cjs http://127.0.0.1:4273/
 const A = require('./lib.cjs')
 const BASE = process.argv[2] || A.BASE
@@ -16,6 +17,12 @@ const check = (name, ok, detail = '') => {
   const browser = await A.launch()
   const P = '.wf[data-app="preview"]'
   const U = '.wf[data-app="updates"]'
+  /** Opens the Updates folder, or brings it to the front again, the way there is now (Dom, 30 Nov): the Bench's
+   * folder in the desk's corner opens the Bench or brings it forward, and Updates' icon in it does the same for Updates. */
+  const updates = async (p) => {
+    await p.locator('[data-desk="bench"]').dblclick()
+    await p.locator('.wf[data-app="bench"][data-open] .bench__item[data-bench="updates"]').click()
+  }
   const dock = (p) => p.evaluate(() => [...document.querySelector('.dock__shelf').children].map((el) => (el.classList.contains('dock__rule') ? '|' : `${el.dataset.dockApp}${el.hasAttribute('data-open') ? '*' : ''}`)).join(' '))
   const front = (p) => p.evaluate(() => document.querySelector('.wf[data-active]')?.dataset.app ?? null)
   /** What Preview's bar says, and which of its buttons can be pressed. */
@@ -170,7 +177,7 @@ const check = (name, ok, detail = '') => {
   await logInLP(p)
   const before = await p.content()
   check('before the folder is opened, nothing of a document is in the page but what the list will say: no file has been fetched', !/A sample file from the Shrug VIP demo/.test(before) && (await p.evaluate(() => document.querySelectorAll('canvas.pv-canvas').length)) === 0)
-  await p.locator('[data-desk="updates"]').dblclick()
+  await updates(p)
   await p.waitForSelector(`${U}[data-open] .upd-row`, { timeout: 15000 })
   await p.waitForTimeout(600)
   const list = await p.evaluate((U) => {
@@ -203,7 +210,7 @@ const check = (name, ok, detail = '') => {
   check('its first page is drawn: there is ink on it', drawn.w > 300 && drawn.ink > 200, JSON.stringify(drawn))
   check('Preview’s Dock icon is there while it is open', /\| preview\*$/.test(await dock(p)), await dock(p))
   // one that may be saved: Download hands it over
-  await p.locator('[data-desk="updates"]').dblclick()
+  await updates(p)
   await p.waitForTimeout(600)
   await p.locator(`${U} .upd-row[data-doc="update-4"] button`).click()
   await p.waitForSelector(`${P} .pv-canvas[data-drawn]`, { timeout: 30000 })
@@ -214,7 +221,7 @@ const check = (name, ok, detail = '') => {
   check('another document may be saved: Download hands it over by its name', b.name === 'Shrug 4 update, Q3 2026.pdf' && b.sub === 'Page 1 of 4' && !b.noDownload && got.suggestedFilename() === 'Shrug 4 update, Q3 2026.pdf', JSON.stringify(b))
 
   // one written for another fund: it is not shown, and can be asked for, once
-  await p.locator('[data-desk="updates"]').dblclick()
+  await updates(p)
   await p.waitForTimeout(600)
   await p.locator(`${U} .upd-row[data-doc="update-3"]`).dblclick()
   await p.waitForTimeout(800)
@@ -226,7 +233,7 @@ const check = (name, ok, detail = '') => {
   const asked = await p.evaluate(({ P, U }) => ({ button: document.querySelector(`${P} .v-empty .v-btn`).textContent.trim(), off: document.querySelector(`${P} .v-empty .v-btn`).getAttribute('aria-disabled'), row: document.querySelector(`${U} .upd-row[data-doc="update-3"] .s`).textContent.trim(), rowButton: !!document.querySelector(`${U} .upd-row[data-doc="update-3"] .s button`) }), { P, U })
   check('asked for, the button is off and says Requested, and so does its row in the folder', asked.button === 'Requested' && asked.off === 'true' && asked.row === 'Requested' && !asked.rowButton, JSON.stringify(asked))
   // asked for from its row
-  await p.locator('[data-desk="updates"]').dblclick()
+  await updates(p)
   await p.waitForTimeout(600)
   await p.locator(`${U} .upd-row[data-doc="update-spv"] button`).click()
   await p.waitForTimeout(1200)
@@ -253,8 +260,10 @@ const check = (name, ok, detail = '') => {
   p = t.page
   await p.waitForTimeout(1600)
   await logInLP(p)
-  await p.locator('[data-desk="updates"]').dblclick()
+  await updates(p)
   await p.waitForSelector(`${U}[data-open] .upd-row`, { timeout: 15000 })
+  // (the folder's window comes up out of the Bench's icon, from the desk's far corner: it is let land before a row is pressed, as above)
+  await p.waitForTimeout(600)
   await p.locator(`${U} .upd-row[data-doc="update-4"] button`).click()
   await p.waitForSelector(`${P} .v-empty`, { timeout: 15000 })
   b = await bar(p)

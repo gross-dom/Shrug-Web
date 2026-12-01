@@ -6,8 +6,9 @@
   --pg-page: #ffffff;
   --pg-side: #f7f7f5;
   --pg-ink: #37352f;
-  --pg-soft: rgba(55, 53, 47, 0.65);
-  --pg-faint: rgba(55, 53, 47, 0.45);
+  /* (the two greys are as dark as reads on the sidebar's ground: 4.5 to 1 and over) */
+  --pg-soft: rgba(55, 53, 47, 0.82);
+  --pg-faint: rgba(55, 53, 47, 0.75);
   --pg-hover: rgba(55, 53, 47, 0.08);
   --pg-line: rgba(55, 53, 47, 0.12);
 }
@@ -17,7 +18,7 @@
   --pg-side: #202020;
   --pg-ink: rgba(255, 255, 255, 0.88);
   --pg-soft: rgba(255, 255, 255, 0.6);
-  --pg-faint: rgba(255, 255, 255, 0.42);
+  --pg-faint: rgba(255, 255, 255, 0.52);
   --pg-hover: rgba(255, 255, 255, 0.07);
   --pg-line: rgba(255, 255, 255, 0.12);
 }

@@ -172,6 +172,13 @@ function shared(a: Rect, b: Rect) {
 // bottom right corner a little higher than the Dock does. The line above it ends clear of both. 30 Nov)
 export const DESK_ICONS = { top: 42, right: 12, bottom: 116, wide: 92, gap: 8, pitch: 96, tall: 17 }
 
+/** Bench stands in the desk's bottom right corner, beside the Dock. On a screen narrower than `under` the
+ * Dock, in the middle of the screen's foot, reaches that corner, and Bench stands over the Dock's end
+ * instead, `lift` higher: the line of icons above it has that much less room (30 Nov). */
+export const BENCH = { under: 820, lift: 76 }
+/** How tall the desk is for its line of icons: the screen, less what Bench has taken of it by being lifted. */
+export const deskTall = (viewport: Size, lifted = viewport.w < BENCH.under) => viewport.h - (lifted ? BENCH.lift : 0)
+
 /** How many icons to a line, for so many of them on a desk so tall: as many lines as it takes at the one
  * spacing, and the icons shared out evenly among them. */
 export function deskRows(count: number, tall: number): number {
@@ -216,7 +223,7 @@ function deskIcons(viewport: Size): Rect {
     return { x, y, w: Math.max(...drawn.map((r) => r.right)) - x, h: Math.max(...drawn.map((r) => r.bottom)) - y }
   }
   const { top, right, wide, gap, pitch } = DESK_ICONS
-  const each = deskRows(onDesk, viewport.h)
+  const each = deskRows(onDesk, deskTall(viewport))
   const lines = Math.ceil(onDesk / each)
   const w = lines * wide + (lines - 1) * gap
   return { x: viewport.w - right - w, y: top, w, h: each * pitch - gap + DESK_ICONS.tall }

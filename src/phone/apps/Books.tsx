@@ -5,6 +5,7 @@ import { shotsOf } from '../../../store/src/pictures'
 import { ReaderPages, useReading } from '../../apps/Reader'
 import { editionOf, EDITIONS } from '../../data/editions'
 import { account, askLogIn } from '../../os/account'
+import { focusFirst, useReturnFocus } from '../../os/focus'
 import { unlock, useLibrary } from '../../os/library'
 import { useShelf, wantShop } from '../../os/shop'
 import { useStore } from '../../os/store'
@@ -71,8 +72,25 @@ function Shelves() {
   const asked = asking ? (EDITIONS.find((edition) => edition.of === asking) ?? null) : null
   const askedCost = asked ? costOf(asked.title) : null
   useEffect(() => setUnlocking(null), [asking])
+  /** They have fewer points than it costs. */
+  const short = points !== null && !!askedCost && points < askedCost.points
+  // While the sheet is up the screen under it is shut off, and the keyboard is in the sheet: on its button,
+  // or on Cancel where they have too few points for the button. Put away, what had the keyboard has it again
+  const ask = useRef<HTMLDivElement>(null)
+  const up = !!(asked && askedCost && askedCost.state === 'locked')
+  useReturnFocus(up)
+  useEffect(() => {
+    const el = ask.current
+    if (!up || !el) return
+    const behind = [...(el.parentElement?.children ?? [])].filter((other) => other !== el && !other.hasAttribute('inert'))
+    for (const other of behind) other.setAttribute('inert', '')
+    focusFirst(el.querySelector('.bkp-ask__go'), el.querySelector('.bkp-ask__no'))
+    return () => {
+      for (const other of behind) other.removeAttribute('inert')
+    }
+  }, [up])
   const doUnlock = async () => {
-    if (!asked || !askedCost) return
+    if (!asked || !askedCost || unlocking === 'busy') return
     if (points === null) return setAsking(null), askLogIn(null)
     setUnlocking('busy')
     const went = await unlock(askedCost)
@@ -86,122 +104,126 @@ function Shelves() {
   }, [side])
 
   return (
-    <Screen
-      title={side === 'library' ? 'Library' : 'Book Store'}
-      large
-      tone="grouped"
-      trailing={<Wallet />}
-      className="st bkp"
-      scrollRef={scroller}
-      cover={
-        asked && askedCost && askedCost.state === 'locked' ? (
-          <div className="bkp-ask" role="dialog" aria-modal="true" aria-label={`Unlock ${asked.title}`}>
-            <div className="bkp-ask__veil" onClick={() => setAsking(null)} />
-            <div className="bkp-ask__sheet">
-              <h2>{asked.title}</h2>
-              <p>
-                {askedCost.points} points to unlock. It’s yours to read from then on.
-                {points !== null && ` You have ${points.toLocaleString('en-US')}.`}
-              </p>
-              {unlocking === 'points' && <p role="alert">You don’t have enough points for this one yet.</p>}
-              {unlocking === 'failed' && <p role="alert">That didn’t go through. Nothing was taken. Try again.</p>}
-              <button type="button" className="bkp-ask__go" disabled={unlocking === 'busy' || (points !== null && points < askedCost.points)} onClick={() => void doUnlock()}>
-                {points === null ? 'Log In to Unlock' : `Unlock for ${askedCost.points} Points`}
-              </button>
-              <button type="button" className="bkp-ask__no" onClick={() => setAsking(null)}>
-                Cancel
-              </button>
-            </div>
+    <>
+      <Screen
+        title={side === 'library' ? 'Library' : 'Book Store'}
+        large
+        tone="grouped"
+        trailing={<Wallet />}
+        className="st bkp"
+        scrollRef={scroller}
+        foot={
+          <div className="ios-glass bkp-tabs" role="tablist" aria-label="Read">
+            <button type="button" role="tab" aria-selected={side === 'store'} onClick={() => setSide('store')}>
+              <BookOpen size={21} strokeWidth={1.9} aria-hidden />
+              Book Store
+            </button>
+            <button type="button" role="tab" aria-selected={side === 'library'} onClick={() => setSide('library')}>
+              <Library size={21} strokeWidth={1.9} aria-hidden />
+              Library
+            </button>
           </div>
-        ) : undefined
-      }
-      foot={
-        <div className="ios-glass bkp-tabs" role="tablist" aria-label="Read">
-          <button type="button" role="tab" aria-selected={side === 'store'} onClick={() => setSide('store')}>
-            <BookOpen size={21} strokeWidth={1.9} aria-hidden />
-            Book Store
-          </button>
-          <button type="button" role="tab" aria-selected={side === 'library'} onClick={() => setSide('library')}>
-            <Library size={21} strokeWidth={1.9} aria-hidden />
-            Library
-          </button>
-        </div>
-      }
-    >
-      {side === 'library' ? (
-        EDITIONS.length === 0 ? (
-          <p className="st-none">Nothing to read here yet. A book that can be read on screen is kept here.</p>
+        }
+      >
+        {side === 'library' ? (
+          EDITIONS.length === 0 ? (
+            <p className="st-none">Nothing to read here yet. A book that can be read on screen is kept here.</p>
+          ) : (
+            <ol className="st-list st-list--two">
+              {EDITIONS.map((edition, n) => {
+                const of = bookOf(edition.of)
+                const cost = costOf(edition.title)
+                return (
+                  <li key={edition.of}>
+                    <StoreCard
+                      small
+                      pic={<Cover book={of} n={of ? books.indexOf(of) : n} title={edition.title} />}
+                      note={cost.state === 'locked' ? `${cost.points} points` : cost.state === 'open' ? 'Unlocked' : 'Preview'}
+                      tone={cost.state === 'open' ? 'on' : undefined}
+                      name={edition.title}
+                      action={cost.state === 'locked' ? 'Unlock' : 'Read'}
+                      more={`. ${cost.state === 'locked' ? `Unlock it for ${cost.points} points` : cost.state === 'open' ? 'Unlocked. Read it' : 'Read the preview'}. ${n + 1} of ${EDITIONS.length}`}
+                      onOpen={() => (cost.state === 'locked' ? setAsking(edition.of) : push(READ + edition.of))}
+                    />
+                  </li>
+                )
+              })}
+            </ol>
+          )
+        ) : !shelf ? (
+          <ol className="st-list st-list--two" aria-busy="true" aria-label="Opening the Book Store">
+            {[0, 1, 2, 3].map((n) => (
+              <li key={n} aria-hidden>
+                <span className="st-card st-card--small st-card--wait">
+                  <span className="st-card__pic" />
+                </span>
+              </li>
+            ))}
+          </ol>
+        ) : shelf.down ? (
+          <p className="st-none" role="status">
+            The Book Store isn’t answering. Nothing was charged. Close Read and open it again in a moment.
+          </p>
+        ) : books.length === 0 ? (
+          <p className="st-none">No books just now. New ones land here first.</p>
         ) : (
           <ol className="st-list st-list--two">
-            {EDITIONS.map((edition, n) => {
-              const of = bookOf(edition.of)
-              const cost = costOf(edition.title)
+            {books.map((b, n) => {
+              const mine = orderOf(b)
+              const tab = tabOf(b, mine)
+              const out = soldOut(b)
               return (
-                <li key={edition.of}>
+                <li key={b.id}>
                   <StoreCard
                     small
-                    pic={<Cover book={of} n={of ? books.indexOf(of) : n} title={edition.title} />}
-                    note={cost.state === 'locked' ? `${cost.points} points` : cost.state === 'open' ? 'Unlocked' : 'Preview'}
-                    tone={cost.state === 'open' ? 'on' : undefined}
-                    name={edition.title}
-                    action={cost.state === 'locked' ? 'Unlock' : 'Read'}
-                    more={`. ${cost.state === 'locked' ? `Unlock it for ${cost.points} points` : 'Read the preview'}. ${n + 1} of ${EDITIONS.length}`}
-                    onOpen={() => (cost.state === 'locked' ? setAsking(edition.of) : push(READ + edition.of))}
+                    pic={<Cover book={b} n={n} title={b.name} />}
+                    // (that it is a pre-order, and when it ships, are on the book's own page: Dom, 30 Nov. Here every
+                    // tile is a cover, a name and a button, and so every tile is the same height)
+                    note={mine ? tab : null}
+                    tone={mine ? 'on' : undefined}
+                    name={b.name}
+                    action={out ? 'Sold Out' : mine ? 'View' : tab === 'Pre-order' ? 'Pre-order' : 'Buy'}
+                    quiet={out}
+                    more={`. ${n + 1} of ${books.length}`}
+                    onOpen={() => push(BOOK + b.id)}
                   />
                 </li>
               )
             })}
           </ol>
-        )
-      ) : !shelf ? (
-        <ol className="st-list st-list--two" aria-busy="true" aria-label="Opening the Book Store">
-          {[0, 1, 2, 3].map((n) => (
-            <li key={n} aria-hidden>
-              <span className="st-card st-card--small st-card--wait">
-                <span className="st-card__pic" />
-              </span>
-            </li>
-          ))}
-        </ol>
-      ) : shelf.down ? (
-        <p className="st-none" role="status">
-          The Book Store isn’t answering. Nothing was charged. Close Read and open it again in a moment.
-        </p>
-      ) : books.length === 0 ? (
-        <p className="st-none">No books just now. New ones land here first.</p>
-      ) : (
-        <ol className="st-list st-list--two">
-          {books.map((b, n) => {
-            const mine = orderOf(b)
-            const tab = tabOf(b, mine)
-            const out = soldOut(b)
-            return (
-              <li key={b.id}>
-                <StoreCard
-                  small
-                  pic={<Cover book={b} n={n} title={b.name} />}
-                  // (that it is a pre-order, and when it ships, are on the book's own page: Dom, 30 Nov. Here every
-                  // tile is a cover, a name and a button, and so every tile is the same height)
-                  note={mine ? tab : null}
-                  tone={mine ? 'on' : undefined}
-                  name={b.name}
-                  action={out ? 'Sold Out' : mine ? 'View' : tab === 'Pre-order' ? 'Pre-order' : 'Buy'}
-                  quiet={out}
-                  more={`. ${n + 1} of ${books.length}`}
-                  onOpen={() => push(BOOK + b.id)}
-                />
-              </li>
-            )
-          })}
-        </ol>
+        )}
+      </Screen>
+      {/* What a book of the Library costs, asked from the foot of the screen, over all of it (its bars too):
+          nothing behind it answers until it has been put away */}
+      {asked && askedCost && askedCost.state === 'locked' && (
+        <div className="bkp-ask" ref={ask} role="dialog" aria-modal="true" aria-label={`Unlock ${asked.title}`} onKeyDown={(e) => e.key === 'Escape' && (e.stopPropagation(), setAsking(null))}>
+          <div className="bkp-ask__veil" onClick={() => setAsking(null)} />
+          <div className="bkp-ask__sheet">
+            <h2>{asked.title}</h2>
+            <p>
+              {askedCost.points} points to unlock. It’s yours to read from then on.
+              {points !== null && ` You have ${points.toLocaleString('en-US')}.`}
+            </p>
+            {(unlocking === 'points' || short) && <p role="alert">You don’t have enough points for this one yet.</p>}
+            {unlocking === 'failed' && <p role="alert">That didn’t go through. Nothing was taken. Try again.</p>}
+            <button type="button" className="bkp-ask__go" disabled={short} aria-busy={unlocking === 'busy' || undefined} onClick={() => void doUnlock()}>
+              {points === null ? 'Log In to Unlock' : `Unlock for ${askedCost.points} Points`}
+            </button>
+            <button type="button" className="bkp-ask__no" onClick={() => setAsking(null)}>
+              Cancel
+            </button>
+          </div>
+        </div>
       )}
-    </Screen>
+    </>
   )
 }
 
 /** The reader: a book of the Library, a page at a time. */
 function Reader({ of }: { of: string }) {
   const read = useReading(editionOf(of))
+  // (a book that costs points is unlocked in the Library first: an address that names it does not open it)
+  const cost = useLibrary()(editionOf(of)?.title ?? '')
   // A swipe turns the page, and so does a tap at either side of it
   const from = useRef<{ x: number; y: number; t: number } | null>(null)
   const down = (e: ReactPointerEvent) => {
@@ -224,6 +246,14 @@ function Reader({ of }: { of: string }) {
     return (
       <Screen title="Library" tone="dark" leading={<BackButton label="Library" />}>
         <p className="bkp-none">That book is not in the Library.</p>
+      </Screen>
+    )
+  if (cost.state === 'locked')
+    return (
+      <Screen title={read.edition.title} tone="dark" leading={<BackButton label="Library" />}>
+        <p className="bkp-none">
+          {read.edition.title} is unlocked with {cost.points} points, in the Library.
+        </p>
       </Screen>
     )
   const chapters = read.edition.leaves.filter((leaf) => leaf.kind === 'chapter')

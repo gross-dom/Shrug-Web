@@ -355,7 +355,7 @@ function PhotoBoothToday() {
           {/* The Zoom wall: Shrug's own screenshots (places kept for them, until they are supplied), and before
               them the ones people have added */}
           {stage === 'zoom' && (
-            <div className="pb-zoom" role="region" aria-label="The Zoom wall">
+            <div className="pb-zoom" role="region" aria-label="The Zoom wall" tabIndex={0}>
               <ol className="pb-zoom__grid">
                 {added.shots.map((shot) => (
                   <li key={shot.id} data-zoom="added">

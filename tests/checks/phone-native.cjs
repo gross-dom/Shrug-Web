@@ -1,6 +1,8 @@
-// The phone's own apps for what the desk has as windows (Dom, 27 Nov): Workspace, Books, ArtStore, My VIP, the
+// The phone's own apps for what the desk has as windows (Dom, 27 Nov): Workspace, Read, Own, My VIP, the
 // one-pager and Updates, and the Log In tray, checkout and My VIP's sheet they share. Each is a screen of the
 // phone's own (no frame); nothing opens a tab.
+// (Read was Books and Own was ArtStore until 30 Nov, when Dom gave them their new names: the addresses that
+// ask for them, `books` and `artstore`, are as they were, and `read` and `own` ask for them too.)
 //   node phone-native.cjs [base url]
 const { chromium } = require('playwright')
 const path = require('path')
@@ -24,6 +26,17 @@ const base = process.argv[2] || 'http://127.0.0.1:5173/'
   const arrive = async (word) => { await page.goto(`${base}?still&open=${word}`); await sleep(2800) }
   const bar = (id) => page.evaluate((sel) => [...document.querySelectorAll(`${sel} .ios-bar button`)].map((b) => b.getAttribute('aria-label')), top(id))
   const tabs = () => ctx.pages().length
+  /** The Library in Read, as its shelf stands: each book's name, what its tile says of it (what it costs to open, or that it is unlocked) and what its button says. */
+  const inLibrary = () => page.evaluate((sel) => [...document.querySelectorAll(`${sel} .st-card`)].map((card) => `${card.querySelector('.st-card__name')?.textContent}: ${card.querySelector('.st-card__note')?.textContent ?? 'nothing'}, ${card.querySelector('.st-card__go')?.textContent}`), top('books'))
+  /** The sheet the Library asks in before a book that costs points is opened, or null when it is not up: what it is called, what it says (and what it says went wrong), its buttons and whether the one that unlocks can be pressed, whether it stands at the screen's foot, for each button whether a finger on it lands on it (`over`: 'clear', or what of the screen is over it), and what of the screen behind it a finger could still press (`behind`). */
+  const ask = () => page.evaluate((sel) => {
+    const el = document.querySelector(`${sel} .bkp-ask`)
+    if (!el) return null
+    const panel = el.querySelector('.bkp-ask__sheet')?.getBoundingClientRect()
+    const screen = document.querySelector(sel).getBoundingClientRect()
+    const over = (button) => { const r = button.getBoundingClientRect(); const other = [[0.5, 0.5], [0.2, 0.3], [0.8, 0.3], [0.2, 0.7], [0.8, 0.7]].map(([x, y]) => document.elementFromPoint(r.left + r.width * x, r.top + r.height * y)).find((hit) => !hit || !button.contains(hit)); return other === undefined ? 'clear' : `under ${other?.closest('.ios-foot, .ios-bar, .sb-homebar')?.className.split(' ')[0] ?? other?.className ?? 'nothing'}${other?.closest('button') ? ` (${other.closest('button').textContent.trim()})` : ''}` }
+    return { label: el.getAttribute('aria-label'), dialog: el.getAttribute('role') === 'dialog' && el.getAttribute('aria-modal') === 'true', head: el.querySelector('h2')?.textContent, says: [...el.querySelectorAll('p:not([role="alert"])')].map((p) => p.textContent.trim()).join(' '), alert: el.querySelector('[role="alert"]')?.textContent ?? null, buttons: [...el.querySelectorAll('button')].map((b) => b.textContent.trim()), cannot: el.querySelector('.bkp-ask__go')?.disabled ?? null, foot: !!panel && panel.bottom <= screen.bottom && panel.top > screen.top + screen.height / 2 && panel.left - screen.left >= 6 && screen.right - panel.right >= 6, over: [...el.querySelectorAll('button')].map(over), behind: [...document.querySelectorAll(`${sel} :is(button, a[href], input)`)].filter((other) => !el.contains(other) && other.getBoundingClientRect().width > 0 && other.contains(document.elementFromPoint(other.getBoundingClientRect().left + other.getBoundingClientRect().width / 2, other.getBoundingClientRect().top + other.getBoundingClientRect().height / 2))).map((other) => other.getAttribute('aria-label') ?? other.textContent.trim()) }
+  }, top('books'))
   /** Logs in through the phone's tray, which is up, typing as a person would: into whatever has the keyboard.
    * An address, a number where one is asked for, six digits, a name and a picture the first time. Gives back
    * what each step was headed, and whether one field kept the keyboard through every step that is typed. */
@@ -129,10 +142,10 @@ const base = process.argv[2] || 'http://127.0.0.1:5173/'
   const again = await page.evaluate((sel) => [...document.querySelectorAll(`${sel} .wsp-dot`)].map((d) => d.getAttribute('aria-label')), top('workspace'))
   say(again.length === 9 && again[8] === 'More colors' && !again.includes('Championship Green'), 'loaded again, a color picked from the eight opens the studio on the eight: what was added last visit is not in the row', again.join())
 
-  // ---- Books: the shelf, a book's page, the Library and the reader ----
+  // ---- Read (Books until 30 Nov; its two places are still Book Store and Library): the shelf, a book's page, the Library and the reader ----
   await arrive('books')
-  const shelf = await page.evaluate((sel) => { const cards = [...document.querySelectorAll(`${sel} .st-card`)].map((c) => c.getBoundingClientRect()); const screen = document.querySelector(sel).getBoundingClientRect(); return { title: document.querySelector(`${sel} .ios-large`)?.textContent, books: [...document.querySelectorAll(`${sel} .st-card__name`)].map((b) => b.textContent), covers: document.querySelectorAll(`${sel} .st-card__pic > :is(img, .st-cover)`).length, buttons: [...document.querySelectorAll(`${sel} .st-card__go`)].map((b) => b.textContent), notes: [...document.querySelectorAll(`${sel} .st-card__note, ${sel} .st-card__under`)].map((b) => b.textContent), tall: [...new Set(cards.map((c) => Math.round(c.height)))], two: cards.length >= 2 && Math.abs(cards[0].top - cards[1].top) < 1 && cards[1].left > cards[0].right && cards[0].width < screen.width / 2, tabs: [...document.querySelectorAll(`${sel} .bkp-tabs [role=tab]`)].map((t) => `${t.textContent}:${t.getAttribute('aria-selected')}`), ground: getComputedStyle(document.querySelector(sel).querySelector('.ios-screen')).backgroundColor, frames: document.querySelectorAll('.sb-slot[data-front] iframe').length } }, top('books'))
-  say(shelf.title === 'Book Store' && shelf.books.length === 5 && shelf.covers === 5 && shelf.two && shelf.buttons.every((b) => /^(Buy|Pre-order)$/.test(b)) && shelf.tabs.join() === 'Book Store:true,Library:false' && shelf.ground === 'rgb(242, 242, 247)' && shelf.frames === 0, 'Books opens on the Book Store, set out as Apple’s store sets a shelf out: on pale gray, five books two to a row, each a white card with its cover (its photograph, or its title drawn), its name, what it costs and a small button; and at the foot the two places it has', JSON.stringify(shelf))
+  const shelf = await page.evaluate((sel) => { const cards = [...document.querySelectorAll(`${sel} .st-card`)].map((c) => c.getBoundingClientRect()); const screen = document.querySelector(sel).getBoundingClientRect(); return { title: document.querySelector(`${sel} .ios-large`)?.textContent, books: [...document.querySelectorAll(`${sel} .st-card__name`)].map((b) => b.textContent), covers: document.querySelectorAll(`${sel} .st-card__pic > :is(img, .st-cover)`).length, buttons: [...document.querySelectorAll(`${sel} .st-card__go`)].map((b) => b.textContent), notes: [...document.querySelectorAll(`${sel} .st-card__note, ${sel} .st-card__under`)].map((b) => b.textContent), tall: [...new Set(cards.map((c) => Math.round(c.height)))], two: cards.length >= 2 && Math.abs(cards[0].top - cards[1].top) < 1 && cards[1].left > cards[0].right && cards[0].width < screen.width / 2, tabs: [...document.querySelectorAll(`${sel} .bkp-tabs [role=tab]`)].map((t) => `${t.textContent}:${t.getAttribute('aria-selected')}`), named: document.querySelector(`${sel} .bkp-tabs`)?.getAttribute('aria-label'), ground: getComputedStyle(document.querySelector(sel).querySelector('.ios-screen')).backgroundColor, frames: document.querySelectorAll('.sb-slot[data-front] iframe').length } }, top('books'))
+  say(shelf.title === 'Book Store' && shelf.books.length === 5 && shelf.covers === 5 && shelf.two && shelf.buttons.every((b) => /^(Buy|Pre-order)$/.test(b)) && shelf.tabs.join() === 'Book Store:true,Library:false' && shelf.named === 'Read' && shelf.ground === 'rgb(242, 242, 247)' && shelf.frames === 0, 'Read opens on the Book Store, set out as Apple’s store sets a shelf out: on pale gray, five books two to a row, each a white card with its cover (its photograph, or its title drawn), its name, what it costs and a small button; and at the foot the two places it has, Book Store and Library as they were, the pair of them named Read', JSON.stringify(shelf))
   say(shelf.notes.length === 0 && shelf.tall.length === 1, 'no tile says that it is a pre-order or when it ships (the book’s own page does), so every tile is a cover, a name and a button and all are the one height (Dom, 30 Nov)', JSON.stringify({ notes: shelf.notes, tall: shelf.tall }))
   await page.locator(`${top('books')} .st-card`).first().tap(); await sleep(1400)
   s = await st()
@@ -151,8 +164,12 @@ const base = process.argv[2] || 'http://127.0.0.1:5173/'
   await page.locator(`${top('books')} .bkp-tabs [role=tab]`, { hasText: 'Library' }).tap(); await sleep(600)
   const library = await page.evaluate((sel) => ({ title: document.querySelector(`${sel} .ios-large`)?.textContent, books: document.querySelectorAll(`${sel} .st-card`).length, app: history.state?.shrug?.app }), top('books'))
   say(library.title === 'Library' && library.app === 'books', 'Library is the other place, in the same screen', JSON.stringify(library))
+  // (some of its books cost points to open: Dom, 30 Nov, "Some digital books / PDFs are 5,10,20 points". What
+  // one of those asks of a visitor, and of someone with points, is looked at further down, logged out)
+  say((await inLibrary()).join(' | ') === 'Frequently Asked: Preview, Read | In Their Words: 10 points, Unlock | The Portfolio: 20 points, Unlock', 'each of its three books says on its tile what it costs to open: Frequently Asked nothing (a preview, to read), In Their Words 10 points and The Portfolio 20, each to unlock', (await inLibrary()).join(' | '))
   if (library.books > 0) {
-    await page.locator(`${top('books')} .st-card`).first().tap(); await sleep(1400)
+    // (the one that costs nothing: it opens as every book of the Library did)
+    await page.locator(`${top('books')} .st-card`, { hasText: 'Frequently Asked' }).tap(); await sleep(1400)
     const read = async () => page.locator(`${top('books')} .rd`).getAttribute('aria-label')
     const one = await read()
     const box = await page.locator(`${top('books')} .bkp-pages`).boundingBox()
@@ -161,19 +178,19 @@ const base = process.argv[2] || 'http://127.0.0.1:5173/'
     await page.evaluate(([x, y]) => { const el = document.querySelector('.bkp-pages'); const fire = (type, cx) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 9, pointerType: 'touch', clientX: cx, clientY: y })); fire('pointerdown', x); fire('pointerup', x + 140) }, [box.x + 100, box.y + box.height / 2])
     await sleep(700)
     const back = await read()
-    say(/page 1 of \d+$/.test(one ?? '') && /page 2 of \d+$/.test(two ?? '') && back === one, 'a book of the Library opens in the reader, a page to the screen: a tap at its side turns on, and a swipe turns back', [one, two, back].join(' | '))
+    say(/^Frequently Asked: page 1 of \d+$/.test(one ?? '') && /page 2 of \d+$/.test(two ?? '') && back === one, 'a book of the Library that costs nothing opens in the reader, a page to the screen: a tap at its side turns on, and a swipe turns back', [one, two, back].join(' | '))
     say((await bar('books')).join() === 'Library,Contents,Text size: medium. Change it' || (await bar('books')).filter(Boolean).length >= 2, 'its bar has the way back, the contents and the size of the letters', (await bar('books')).join())
     await shot('books-reader')
   }
 
-  // ---- ArtStore: the shelf, a piece's page, and buying it without leaving the page ----
+  // ---- Own (ArtStore until 30 Nov): the shelf, a piece's page, and buying it without leaving the page ----
   await arrive('artstore')
   await page.waitForSelector(`${top('store')} .st-card img[data-in]`, { timeout: 10000 }).catch(() => {})
   // (the cards further down fetch their pictures as they come near: the shelf is drawn down and back, so that each has)
   await page.evaluate(async (sel) => { const scroll = document.querySelector(`${sel} .ios-screen__scroll`); for (const y of [500, 1100, 1700, 2300, 2900, 0]) { scroll?.scrollTo(0, y); await new Promise((r) => setTimeout(r, 300)) } }, top('store'))
   await page.waitForFunction((sel) => document.querySelectorAll(`${sel} .st-card__pic img[data-in]`).length >= 5, top('store'), { timeout: 10000 }).catch(() => {})
   const art = await page.evaluate((sel) => { const scroll = document.querySelector(`${sel} .ios-screen__scroll`); scroll?.scrollTo(0, 240); const moved = scroll?.scrollTop; scroll?.scrollTo(0, 0); const cards = [...document.querySelectorAll(`${sel} .st-card`)].map((c) => c.getBoundingClientRect()); const screen = document.querySelector(sel).getBoundingClientRect(); return { title: document.querySelector(`${sel} .ios-large`)?.textContent, pieces: [...document.querySelectorAll(`${sel} .st-card__name`)].map((b) => b.textContent), prices: [...document.querySelectorAll(`${sel} .st-card__price`)].map((b) => b.textContent), buttons: [...document.querySelectorAll(`${sel} .st-card__go`)].map((b) => b.textContent), single: cards.length >= 2 && cards[1].top >= cards[0].bottom && cards.every((c) => Math.abs(c.left - cards[0].left) < 1 && c.width > screen.width - 40), white: getComputedStyle(document.querySelector(`${sel} .st-card`)).backgroundColor, scrolls: !!scroll && scroll.scrollHeight > scroll.clientHeight && moved === 240, frames: document.querySelectorAll('.sb-slot[data-front] iframe').length, ground: getComputedStyle(document.querySelector(sel).querySelector('.ios-screen')).backgroundColor, notes: [...document.querySelectorAll(`${sel} .st-card__note`)].map((b) => b.textContent), pics: [...document.querySelectorAll(`${sel} .st-card`)].slice(0, 5).map((card) => { const img = card.querySelector('.st-card__pic img'); const box = card.querySelector('.st-card__pic').getBoundingClientRect(); const c = card.getBoundingClientRect(); return { src: (img?.currentSrc || img?.src || '').split('/').pop().replace(/(-s|-l)?\.webp$/, ''), flush: Math.abs(box.left - c.left) < 1 && Math.abs(box.right - c.right) < 1 && Math.abs(box.top - c.top) < 1, whole: !!img && img.naturalWidth > 0 && Math.abs(box.width / box.height - img.naturalWidth / img.naturalHeight) < 0.03 } }) } }, top('store'))
-  say(art.title === 'ArtStore' && art.pieces.length === 6 && art.pieces[0] === 'America Must Win' && art.prices.length === 0 && art.buttons.every((b) => b === 'Buy') && art.single && art.white === 'rgb(255, 255, 255)' && art.scrolls && art.frames === 0 && art.ground === 'rgb(242, 242, 247)', 'ArtStore is a shelf of the phone’s own, set out as Apple’s store sets one out: on pale gray, six pieces in single file, each once (though sold two ways), each a white card with its picture, its name and a small button, and no price; and it scrolls', JSON.stringify(art))
+  say(art.title === 'Own' && art.pieces.length === 6 && art.pieces[0] === 'America Must Win' && art.prices.length === 0 && art.buttons.every((b) => b === 'Buy') && art.single && art.white === 'rgb(255, 255, 255)' && art.scrolls && art.frames === 0 && art.ground === 'rgb(242, 242, 247)', 'Own is a shelf of the phone’s own, under its new name (Dom, 30 Nov: it was ArtStore), set out as Apple’s store sets one out: on pale gray, six pieces in single file, each once (though sold two ways), each a white card with its picture, its name and a small button, and no price; and it scrolls', JSON.stringify(art))
   say(art.pics.every((pic) => /^art-[a-z-]+-3$/.test(pic.src) && pic.flush && pic.whole) && art.notes.length === 0, 'a piece’s card is its artwork, flat and whole, the card’s width across and in the artwork’s own shape (Dom, 30 Nov: "Use full image on the view all ArtStore page. No renders out there"), and nothing says how many are left', JSON.stringify({ pics: art.pics, notes: art.notes }))
   say((await bar('store')).join().startsWith('Home Screen,Your balance:'), 'its bar has the way back to the Home Screen, and their balance at its end', (await bar('store')).join())
   await page.locator(`${top('store')} .st-card`).first().tap(); await sleep(1300)
@@ -207,20 +224,29 @@ const base = process.argv[2] || 'http://127.0.0.1:5173/'
   await page.locator('.ios-tray .ui-btn', { hasText: 'View in My VIP' }).tap(); await sleep(1300)
   s = await st()
   const sheet = await page.evaluate(() => { const el = document.querySelector('.ios-sheet.vp-sheet'); return { label: el?.getAttribute('aria-label'), detent: el?.getAttribute('data-detent'), card: !!el?.querySelector('.mc.m-standard'), name: el?.querySelector('.mc-win b')?.textContent, bought: [...(el?.querySelectorAll('.vp-group .vp-row .vp-who b') ?? [])].map((b) => b.textContent), doors: el?.querySelectorAll('nav[aria-label="Our Shops"]').length } })
-  say(s?.app === 'store' && s?.sheet === 'vip' && sheet.label === 'My VIP' && sheet.detent === 'large' && sheet.card && sheet.name === 'Pat Phone' && sheet.bought.includes('America Must Win, Acrylic') && sheet.doors === 0, 'My VIP comes up over the store as a sheet: their card with their name on it, and the piece they have just bought in their purchases. They are still in ArtStore', JSON.stringify(sheet))
+  say(s?.app === 'store' && s?.sheet === 'vip' && sheet.label === 'My VIP' && sheet.detent === 'large' && sheet.card && sheet.name === 'Pat Phone' && sheet.bought.includes('America Must Win, Acrylic') && sheet.doors === 0, 'My VIP comes up over the store as a sheet: their card with their name on it, and the piece they have just bought in their purchases. They are still in Own', JSON.stringify(sheet))
   await page.locator('.vp-sheet .vp-done').tap(); await sleep(900)
   s = await st()
   const after = await page.evaluate((sel) => ({ owned: document.querySelector(`${sel} .ios-large-sub`)?.textContent, name: document.querySelector(`${sel} .ios-large`)?.textContent }), top('store'))
-  say(s?.sheet === null && /^p:/.test(s?.stacks?.store?.[0] ?? '') && after.name === 'America Must Win' && /You own this/.test(after.owned ?? '') && (await bar('store')).some((label) => /^Your balance: 0 points/.test(label ?? '')), 'Done puts it away, and they are on the piece they were on, which says it is theirs; the bar has what is left of their points', JSON.stringify({ after, bar: await bar('store') }))
+  say(s?.sheet === null && /^p:/.test(s?.stacks?.store?.[0] ?? '') && after.name === 'America Must Win' && /You own this/.test(after.owned ?? '') && (await bar('store'))[0] === 'Own' && (await bar('store')).some((label) => /^Your balance: 0 points/.test(label ?? '')), 'Done puts it away, and they are on the piece they were on, which says it is theirs; the bar has the way back to the shelf, by its name (Own), and what is left of their points', JSON.stringify({ after, bar: await bar('store') }))
   await shot('artstore-piece')
 
   // ---- My VIP: their card and what is theirs, and the ways in to the three stores ----
   await arrive('vip')
   const mine = await page.evaluate((sel) => ({ title: document.querySelector(`${sel} .ios-large`)?.textContent, card: !!document.querySelector(`${sel} .vp .mc`), stats: [...document.querySelectorAll(`${sel} .vp-stats dt`)].map((d) => d.textContent), doors: [...document.querySelectorAll(`${sel} nav[aria-label="Our Shops"] .vp-row`)].map((r) => `${r.querySelector('b')?.textContent}: ${r.querySelector('small')?.textContent}`), heads: [...document.querySelectorAll(`${sel} .vp-sect`)].map((h) => h.firstChild?.textContent), bought: [...document.querySelectorAll(`${sel} ol.vp-group .vp-row .vp-who b`)].map((b) => b.textContent), frames: document.querySelectorAll('.sb-slot[data-front] iframe').length }), top('myvip'))
-  say(mine.title === 'My VIP' && mine.card && mine.stats.join() === 'Account,Card,Balance,Member since,Purchases,Investments' && mine.heads[0] === 'Our Shops' && mine.doors.join(' | ') === 'ArtStore: Tech Culture art for your walls | Books: Beautifully designed reading material | Workspace: Your new daily driver' && mine.bought.includes('America Must Win, Acrylic') && mine.frames === 0, 'My VIP, as an app, is the same thing as a screen: their card, their account at a glance, Our Shops (the ways in to the three stores, each in its own line), and what they have bought', JSON.stringify(mine))
+  say(mine.title === 'My VIP' && mine.card && mine.stats.join() === 'Account,Card,Balance,Member since,Purchases,Investments' && mine.heads[0] === 'Our Shops' && mine.doors.join(' | ') === 'Own: Tech Culture art for your walls | Read: Beautifully designed reading material | Workspace: Your new daily driver' && mine.bought.includes('America Must Win, Acrylic') && mine.frames === 0, 'My VIP, as an app, is the same thing as a screen: their card, their account at a glance, Our Shops (the ways in to the three stores, each in its own line: Own, Read and Workspace, as they are called since 30 Nov), and what they have bought', JSON.stringify(mine))
   say((await bar('myvip')).join() === 'Home Screen,Your account', 'its bar has the way back to the Home Screen, and ends in their own picture, which is their account', (await bar('myvip')).join())
-  await page.locator(`${top('myvip')} nav[aria-label="Our Shops"] .vp-row`, { hasText: 'Books' }).tap(); await sleep(1600)
-  say((await st())?.app === 'books', 'a door opens that store, the app')
+  await page.locator(`${top('myvip')} nav[aria-label="Our Shops"] .vp-row`, { has: page.locator('b', { hasText: /^Read$/ }) }).tap(); await sleep(1600)
+  say((await st())?.app === 'books' && (await page.locator(`${top('books')} .ios-large`).textContent()) === 'Book Store', 'a door opens that store, the app: Read’s, on its Book Store')
+  // (they are in Read with no points left, the piece having taken them: a book of the Library that costs some is
+  // asked about all the same, with what they have, and the button that would unlock it cannot be pressed)
+  await page.locator(`${top('books')} .bkp-tabs [role=tab]`, { hasText: 'Library' }).tap(); await sleep(600)
+  await page.locator(`${top('books')} .st-card`, { hasText: 'In Their Words' }).tap(); await sleep(900)
+  {
+    const short = await ask()
+    say(!!short && short.says === '10 points to unlock. It’s yours to read from then on. You have 0.' && short.buttons[0] === 'Unlock for 10 Points' && short.cannot === true && (await st())?.stacks?.books?.length === 0, 'someone with no points left is told what a book of the Library costs and that they have none: the button that would unlock it cannot be pressed, and nothing opens', JSON.stringify(short))
+    say(/enough points/i.test(short?.alert ?? ''), 'and they are told why it cannot: that they do not have enough points for this one yet (a button that cannot be pressed, with nothing said of it, leaves them guessing)', short?.alert ?? 'nothing is said')
+  }
   await arrive('vip')
   await page.locator(`${top('myvip')} .ios-bar button[aria-label="Your account"]`).tap(); await sleep(900)
   const account = await page.evaluate(() => { const el = document.querySelector('.ios-sheet.ios-tray'); return { label: el?.getAttribute('aria-label'), who: el?.querySelector('.lt-who b')?.textContent, rows: [...(el?.querySelectorAll('.lt-row') ?? [])].map((r) => r.textContent.replace(/\s+/g, ' ').trim()), out: el?.querySelector('.lt-out')?.textContent } })
@@ -230,7 +256,12 @@ const base = process.argv[2] || 'http://127.0.0.1:5173/'
   say(/Log in to see My VIP/.test(out ?? '') && (await bar('myvip')).join() === 'Home Screen,Log In', 'logged out there, My VIP asks a visitor to log in, and so does its bar', out)
 
   // ---- A visitor buys: the payment makes their account, and they are asked for a number ----
-  await arrive('artstore')
+  // (asked for by its new name this time, which an address may use since 30 Nov)
+  await arrive('own')
+  {
+    const named = await page.evaluate((sel) => ({ app: history.state?.shrug?.app, title: document.querySelector(`${sel} .ios-large`)?.textContent, tab: document.title, address: new URLSearchParams(location.search).get('open') }), top('store'))
+    say(named.app === 'store' && named.title === 'Own' && named.tab === 'Own · Shrug' && named.address === 'artstore', 'an address that asks for `own` opens Own, which is what the tab is called, and is written the one way it always was (`artstore`)', JSON.stringify(named))
+  }
   await page.locator(`${top('store')} .st-card`).nth(2).tap(); await sleep(1300)
   await page.locator(`${top('store')} .pd-buy__go`).tap(); await sleep(1100)
   const guest = await page.evaluate(() => { const el = document.querySelector('.ios-sheet.ios-tray'); return { fields: [...(el?.querySelectorAll('.co-fields input') ?? [])].map((i) => i.placeholder), points: !!el?.querySelector('.co-points'), total: el?.querySelector('.co-total dd')?.textContent } })
@@ -248,6 +279,89 @@ const base = process.argv[2] || 'http://127.0.0.1:5173/'
   await arrive('vip')
   await page.locator(`${top('myvip')} .ios-bar button[aria-label="Your account"]`).tap(); await sleep(900)
   await page.locator('.ios-tray .lt-out').tap(); await sleep(1500)
+
+  // ---- Read's Library: some of its books cost points to open (Dom, 30 Nov: "Some digital books / PDFs are
+  // 5,10,20 points inside that part of the books app"). In Their Words is 10 and The Portfolio 20; Frequently
+  // Asked is free. Nobody is logged in: first what a visitor is shown, then someone new, with the 200 points
+  // an account begins with ----
+  {
+    const LIBRARY = 'Frequently Asked: Preview, Read | In Their Words: 10 points, Unlock | The Portfolio: 20 points, Unlock'
+    const book = (name) => page.locator(`${top('books')} .st-card`, { hasText: name })
+    const reading = () => page.locator(`${top('books')} .rd`).getAttribute('aria-label', { timeout: 1500 }).catch(() => null)
+    // (a press on the veil, over the sheet and under anything that drops in at the head of the screen)
+    const outside = async () => { await page.touchscreen.tap(196, 300); await sleep(600) }
+    // (and Read asked for by its new name)
+    await arrive('read')
+    const named = await page.evaluate((sel) => ({ app: history.state?.shrug?.app, title: document.querySelector(`${sel} .ios-large`)?.textContent, tab: document.title, address: new URLSearchParams(location.search).get('open') }), top('books'))
+    say(named.app === 'books' && named.title === 'Book Store' && named.tab === 'Read · Shrug' && named.address === 'books', 'an address that asks for `read` opens Read, which is what the tab is called, on its Book Store, and is written the one way it always was (`books`)', JSON.stringify(named))
+    await page.locator(`${top('books')} .bkp-tabs [role=tab]`, { hasText: 'Library' }).tap(); await sleep(600)
+    const tall = await page.evaluate((sel) => [...new Set([...document.querySelectorAll(`${sel} .st-card`)].map((card) => Math.round(card.getBoundingClientRect().height)))], top('books'))
+    say((await inLibrary()).join(' | ') === LIBRARY && tall.length === 1 && (await bar('books')).join() === 'Home Screen,Log In', 'a visitor is shown the Library as anyone is, each book saying on its tile what it costs to open: nothing for Frequently Asked, 10 points for In Their Words, 20 for The Portfolio; the tiles are all the one height', JSON.stringify({ shelf: await inLibrary(), tall }))
+    // Frequently Asked is free: it opens, and nothing is asked
+    await book('Frequently Asked').tap(); await sleep(1400)
+    s = await st()
+    say(s?.stacks?.books?.join() === 'r:frequently asked' && /^Frequently Asked: page 1 of \d+$/.test((await reading()) ?? '') && s?.sheet === null && (await page.locator('.bkp-ask, .ios-sheet:not([data-closing])').count()) === 0, 'Frequently Asked costs nothing: it opens in the reader for a visitor, who is asked for no points and not asked to log in', JSON.stringify({ stack: s?.stacks?.books, reading: await reading() }))
+    await page.goBack(); await sleep(900)
+    // One that costs points is asked about first, in a sheet
+    await book('In Their Words').tap(); await sleep(900)
+    s = await st()
+    const asked = await ask()
+    say(!!asked && asked.dialog && asked.label === 'Unlock In Their Words' && asked.head === 'In Their Words' && asked.says === '10 points to unlock. It’s yours to read from then on.' && asked.alert === null && asked.buttons.join() === 'Log In to Unlock,Cancel' && asked.cannot === false && asked.foot && s?.stacks?.books?.length === 0 && (await reading()) === null, 'a book that costs points does not open when it is pressed: a sheet comes up at the screen’s foot, named for what it asks, with the book’s name, what it costs and, for a visitor, the way to log in (Log In to Unlock) over Cancel', JSON.stringify(asked))
+    // (Cancel is pressed only where a finger on it would land on it: with something of the screen over it, the
+    // press would be that thing's, so the sheet is put away from outside it and the check goes on)
+    const cancelled = !!asked && asked.over[1] === 'clear' && (await page.locator('.bkp-ask__no').tap().then(() => sleep(600)).then(ask)) === null
+    say(!!asked && asked.over.join() === 'clear,clear' && cancelled && (await st())?.stacks?.books?.length === 0 && (await st())?.sheet === null, 'both of its buttons are there to be pressed, with nothing of the screen over either, and Cancel puts the sheet away: nothing has opened, and nothing is asked of them', JSON.stringify({ over: asked?.over, cancelled }))
+    // (the phone's own sheets, Log In's tray among them, leave nothing behind them to be pressed)
+    say(!!asked && asked.behind.length === 0, 'while it asks, nothing of the screen behind it can be pressed, as behind any sheet of the phone’s: not the bar’s buttons, and not the two places at the foot, where a press would change the shelf under a sheet still asking about a book of the Library', `can be pressed: ${(asked?.behind ?? []).join(', ') || 'nothing'}`)
+    if (!cancelled) await outside()
+    await book('In Their Words').tap(); await sleep(900)
+    const up = !!(await ask())
+    await outside()
+    say(up && (await ask()) === null && (await st())?.stacks?.books?.length === 0 && (await inLibrary()).join(' | ') === LIBRARY, 'a press outside the sheet puts it away too, and the Library is as it was')
+    // Log In to Unlock is the phone's own Log In
+    await book('In Their Words').tap(); await sleep(900)
+    await page.locator('.bkp-ask__go').tap(); await sleep(1000)
+    s = await st()
+    const tray = await page.evaluate(() => { const el = document.querySelector('.ios-sheet.ios-tray'); return { sheet: el?.getAttribute('aria-label'), head: el?.querySelector('.lt-head')?.textContent, ready: document.activeElement?.tagName === 'INPUT' && !!document.activeElement.closest('.lt-field'), asking: document.querySelectorAll('.bkp-ask').length } })
+    say(s?.sheet === 'login' && tray.sheet === 'Log in' && tray.head === 'Welcome to Shrug VIP' && tray.ready && tray.asking === 0 && s?.stacks?.books?.length === 0, 'Log In to Unlock puts the sheet away for the phone’s own Log In, the tray, with its field ready to type in: the points have to be somebody’s', JSON.stringify(tray))
+    // (a number of their own, as the LP further down has: a number is one account's)
+    const joined = await logIn('robin.reader@example.com', 'Robin Reader', '4155550158')
+    say(joined.join(' > ') === 'What’s your number? > Enter the code > What’s your name? > Pick a picture' && (await page.locator('.ios-sheet:not([data-closing])').count()) === 0 && (await page.locator(`${top('books')} .ios-large`).textContent()) === 'Library' && (await bar('books')).join() === 'Home Screen,Your balance: 200 points. My VIP' && (await inLibrary()).join(' | ') === LIBRARY, 'logged in there, someone new is back in the Library with the 200 points an account begins with in its bar: logging in unlocks nothing by itself, and takes nothing', JSON.stringify({ steps: joined.join(' > '), bar: await bar('books'), shelf: await inLibrary() }))
+    // Asked again, it is theirs to unlock
+    await book('In Their Words').tap(); await sleep(900)
+    const theirs = await ask()
+    say(!!theirs && theirs.says === '10 points to unlock. It’s yours to read from then on. You have 200.' && theirs.alert === null && theirs.buttons.join() === 'Unlock for 10 Points,Cancel' && theirs.cannot === false, 'pressed again, the sheet says what they have beside what it costs, and its button is the one that unlocks it: Unlock for 10 Points', JSON.stringify(theirs))
+    await page.locator('.bkp-ask__go').tap()
+    await page.waitForSelector(`${top('books')} .rd`, { timeout: 6000 }).catch(() => {}); await sleep(700)
+    s = await st()
+    const opened = { stack: s?.stacks?.books?.join(), reading: await reading(), sheet: await ask(), bar: (await bar('books')).filter(Boolean) }
+    const unlocked = opened.stack === 'r:in their words' && /^In Their Words: page 1 of \d+$/.test(opened.reading ?? '') && opened.sheet === null
+    say(unlocked && opened.bar[0] === 'Library', 'Unlock for 10 Points unlocks it for anyone with the points, an LP or not (the Library is for everyone): the sheet goes and the book opens in the reader, at its first page, with the way back to the Library in its bar', JSON.stringify(opened))
+    if (unlocked) {
+      await page.goBack(); await sleep(900)
+      say((await inLibrary()).join(' | ') === LIBRARY.replace('In Their Words: 10 points, Unlock', 'In Their Words: Unlocked, Read') && (await bar('books')).join() === 'Home Screen,Your balance: 190 points. My VIP', 'back in the Library its tile says Unlocked, with Read for its button, and the ten points are gone from their balance: 190 in the bar', JSON.stringify({ shelf: await inLibrary(), bar: await bar('books') }))
+      await book('In Their Words').tap(); await sleep(1400)
+      say((await st())?.stacks?.books?.join() === 'r:in their words' && (await ask()) === null && /^In Their Words: page \d+ of \d+$/.test((await reading()) ?? ''), 'it is theirs to read from then on: pressed again it opens, and nothing is asked')
+      await page.goBack(); await sleep(900)
+      // The other one, asked about and left: nothing is taken for asking
+      await book('The Portfolio').tap(); await sleep(900)
+      const other = await ask()
+      await outside()
+      say(!!other && other.label === 'Unlock The Portfolio' && other.says === '20 points to unlock. It’s yours to read from then on. You have 190.' && other.buttons[0] === 'Unlock for 20 Points' && other.cannot === false && (await ask()) === null && (await bar('books')).join() === 'Home Screen,Your balance: 190 points. My VIP', 'The Portfolio asks for its 20 against the 190 they have left; put away, nothing is taken for having asked', JSON.stringify(other))
+      // (the store keeps what is unlocked and what it cost: both are there on another visit)
+      await arrive('read')
+      await page.locator(`${top('books')} .bkp-tabs [role=tab]`, { hasText: 'Library' }).tap(); await sleep(600)
+      say((await inLibrary()).join(' | ') === LIBRARY.replace('In Their Words: 10 points, Unlock', 'In Their Words: Unlocked, Read') && (await bar('books')).join() === 'Home Screen,Your balance: 190 points. My VIP', 'loaded again, the book is still unlocked and the balance still 190: it is kept with their account, not in the screen', JSON.stringify({ shelf: await inLibrary(), bar: await bar('books') }))
+    }
+    // My VIP has it with what else is theirs; and (for what follows) they are logged out there
+    await arrive('vip')
+    if (unlocked) {
+      const kept = await page.evaluate((sel) => ({ balance: [...document.querySelectorAll(`${sel} .vp-stats > *`)].map((el) => el.textContent.replace(/\s+/g, ' ').trim()).find((text) => /^Balance/.test(text)), rows: [...document.querySelectorAll(`${sel} ol.vp-group .vp-row`)].map((row) => row.innerText.replace(/\s+/g, ' ').trim()) }), top('myvip'))
+      say(/^Balance ?190$/.test(kept.balance ?? '') && kept.rows.some((row) => /^In Their Words.*10 points.*Unlocked$/.test(row)) && kept.rows.some((row) => /^In Their Words.*[−-]10$/.test(row)), 'My VIP has it among what they have bought, unlocked for 10 points, and the ten taken in the account of their points, which stands at 190', JSON.stringify(kept))
+    }
+    await page.locator(`${top('myvip')} .ios-bar button[aria-label="Your account"]`).tap(); await sleep(900)
+    await page.locator('.ios-tray .lt-out').tap(); await sleep(1500)
+  }
 
   // ---- The one-pager: an app, the document itself ----
   await page.goto(base + '?still'); await sleep(1500); await page.keyboard.press('Enter'); await sleep(1100)

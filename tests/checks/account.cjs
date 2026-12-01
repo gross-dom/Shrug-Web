@@ -1,7 +1,9 @@
 // Log In, at the right of the menu bar: the one sheet (design/v1, SignIn-*), and the Updates folder, which is
-// always on the desk and locked to everyone but Shrug's LPs. (The site is built as a demo until the store's
-// server is live: a stand-in in the browser answers by the server's own rules. Nothing is sent, any six
-// digits but 000000 are right, and an address beginning "lp" is on the list. See src/os/account.ts.)
+// locked to everyone but Shrug's LPs. (It was always out on the desk until 30 Nov, when Dom put it in the Bench,
+// the folder in the desk's corner: that is where it is opened from here, and where its lock is.) (The site is
+// built as a demo until the store's server is live: a stand-in in the browser answers by the server's own rules.
+// Nothing is sent, any six digits but 000000 are right, and an address beginning "lp" is on the list. See
+// src/os/account.ts.)
 //   node account.cjs http://127.0.0.1:4273/
 const A = require('./lib.cjs')
 const BASE = process.argv[2] || A.BASE
@@ -15,31 +17,37 @@ const check = (name, ok, detail = '') => {
 ;(async () => {
   const browser = await A.launch()
   const W = '.wf[data-app="updates"]'
+  const B = '.wf[data-app="bench"]'
   const desk = (p) => p.evaluate(() => [...document.querySelectorAll('.desk__item')].map((i) => i.dataset.desk).join(' '))
   /** What Log In says in the bar: its words, without the picture beside them (an emoji or an initial, which is not read out). */
   const bar = (p) => p.evaluate(() => [...document.querySelector('.menubar__login').childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').trim())
   const head = (p) => p.locator('.account__head').innerText()
   const lead = (p) => p.locator('.account__lead').first().innerText()
-  const locked = (p) => p.evaluate(() => ({ lock: !!document.querySelector('[data-desk="updates"] [data-lock]'), says: document.querySelector('[data-desk="updates"]').getAttribute('aria-label') }))
+  /** The Bench's window: opened from its folder in the desk's corner, if it is not open; and put away again. */
+  const bench = async (p) => { if (!(await p.locator(`${B}[data-open]`).count())) { await p.locator('[data-desk="bench"]').dblclick(); await p.waitForSelector(`${B}[data-open] .bench__item`, { timeout: 15000 }); await p.waitForTimeout(500) } }
+  const away = async (p) => { if (await p.locator(`${B}[data-open]`).count()) { await p.locator(`${B} button[aria-label^="Close"]`).click(); await p.waitForTimeout(400) } }
+  /** The Updates folder, where it is: in the Bench. Whether it has its lock there, and what it says of itself. */
+  const locked = async (p) => { await bench(p); return p.evaluate((B) => { const u = document.querySelector(`${B} .bench__item[data-bench="updates"]`); return { lock: !!u.querySelector('[data-lock]'), says: u.getAttribute('aria-label') } }, B) }
   const boxes = (p) => p.evaluate(() => [...document.querySelectorAll('.account__boxes span')].map((s) => s.textContent).join(''))
 
-  // ---- a visitor: Log In is in the bar, and the folder is on the desk, locked
+  // ---- a visitor: Log In is in the bar, and the folder is in the Bench, locked
   let t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty' })
   let p = t.page
   await p.waitForTimeout(1600)
   check('a visitor: the bar says Log In, after the menus and before the clock', (await bar(p)) === 'Log In' && (await p.evaluate(() => { const s = document.querySelector('.menubar__status'); return s.firstElementChild.classList.contains('menubar__account') && s.lastElementChild.classList.contains('menubar__clock') })))
-  check('the desk has Updates first, then Portfolio, the one-pager, Wallpapers and the rest, in their order', (await desk(p)) === A.DESK.map(([id]) => id).join(' '), await desk(p))
+  // (Updates was the first of them until 30 Nov: it is in the Bench now, the folder by itself after the line)
+  check('the desk has Accredited Investors Only first, then Portfolio, the one-pager, Wallpapers and the rest, in their order, and after them the Bench; Updates is not out on the desk', (await desk(p)) === [...A.DESK.map(([id]) => id), A.BENCH[0]].join(' ') && (await p.locator('[data-desk="updates"]').count()) === 0, await desk(p))
   let folder = await locked(p)
-  check('the Updates folder is locked, and says so', folder.lock && folder.says === 'Updates, desktop icon, locked', JSON.stringify(folder))
-  await p.locator('[data-desk="updates"]').click()
-  await p.waitForTimeout(250)
-  const tip = await p.evaluate(() => { const el = document.querySelector('[data-desk="updates"] + .desk__tip'); const r = el.getBoundingClientRect(); const next = document.querySelector('[data-desk="one-pager"]').getBoundingClientRect(); return { text: el.textContent, shown: getComputedStyle(el).opacity, clear: r.bottom <= next.top || r.right <= next.left, on: r.left >= 0 } })
-  check('picked, it says who it is for, clear of the icon under it', tip.text === 'Some updates are for Shrug’s LPs only.' && tip.shown === '1' && tip.clear && tip.on, JSON.stringify(tip))
+  check('in the Bench, the Updates folder is locked, and says so', folder.lock && folder.says === 'Updates, locked', JSON.stringify(folder))
+  // (on the desk, picked, it had a line under it that said who it was for. In the Bench it has its lock and its
+  // name, and its own window says who the locks are for: the next checks. The Bench is anyone's to open)
+  const drawn = await p.evaluate((B) => { const u = document.querySelector(`${B} .bench__item[data-bench="updates"]`); const lock = u.querySelector('[data-lock]').getBoundingClientRect(); const icon = u.querySelector('.bench__icon').getBoundingClientRect(); const b = document.querySelector('[data-desk="bench"]'); return { lock: [Math.round(lock.width), Math.round(lock.height)], on: lock.left >= icon.left - 1 && lock.right <= icon.right + 1 && lock.top >= icon.top - 1 && lock.bottom <= icon.bottom + 1, name: u.querySelector('.bench__name').textContent, under: u.querySelector('.bench__name').getBoundingClientRect().top >= icon.bottom, bench: b.getAttribute('aria-label'), benchLock: !!b.querySelector('[data-lock]'), benchTip: !!b.closest('.desk__cell').querySelector('.desk__tip') } }, B)
+  check('its lock is drawn on its folder there, with its name under it; the Bench itself has no lock, and no line about who it is for', drawn.lock[0] >= 12 && drawn.lock[1] >= 12 && drawn.on && drawn.name === 'Updates' && drawn.under && drawn.bench === A.BENCH[1] && !drawn.benchLock && !drawn.benchTip, JSON.stringify(drawn))
 
   // ---- opened by a visitor, the folder opens (Dom, 27 Nov: one update is for everyone): that one to read, the
   // rest named and locked, and under them what the locks mean and the two ways past them. Log In there lets
   // the sheet down, which says what for
-  await p.locator('[data-desk="updates"]').dblclick()
+  await A.fromBench(p, 'updates')
   await p.waitForSelector(`${W}[data-open] .upd-row`, { timeout: 15000 })
   await p.waitForTimeout(500)
   const anyone = await p.evaluate((W) => { const w = document.querySelector(W); return { rows: [...w.querySelectorAll('.upd-row')].map((r) => `${r.querySelector('b').textContent}:${r.dataset.state}:${r.querySelector('.s').textContent.trim()}`).join(' | '), note: w.querySelector('.upd-note p')?.textContent.trim(), ways: [...w.querySelectorAll('.upd-note button')].map((b) => b.textContent.trim()).join(' | '), chip: w.querySelector('.updbar .v-chip')?.textContent.trim() ?? null, foot: w.querySelector('.upd-foot')?.innerText.replace(/\s*\n\s*/g, ' / '), sheet: document.querySelectorAll('.account').length } }, W)
@@ -52,6 +60,7 @@ const check = (name, ok, detail = '') => {
   await p.waitForTimeout(200)
   await p.locator(`${W} button[aria-label^="Close"]`).click()
   await p.waitForTimeout(500)
+  await away(p)
 
   // ---- the sheet: an email first
   await p.locator('.menubar__login').click()
@@ -130,8 +139,8 @@ const check = (name, ok, detail = '') => {
 
   // ---- logged in and not an LP: the folder still has its lock, and what is locked in it is still locked
   folder = await locked(p)
-  check('logged in and not an LP, the folder is still locked', folder.lock, JSON.stringify(folder))
-  await p.locator('[data-desk="updates"]').dblclick()
+  check('logged in and not an LP, the folder is still locked', folder.lock && folder.says === 'Updates, locked', JSON.stringify(folder))
+  await A.fromBench(p, 'updates')
   await p.waitForTimeout(900)
   const standard = await p.evaluate((W) => { const w = document.querySelector(W); return { open: w.hasAttribute('data-open'), rows: [...w.querySelectorAll('.upd-row')].map((r) => `${r.querySelector('b').textContent}:${r.dataset.state}`).join(' | '), note: w.querySelector('.upd-note p')?.textContent.trim(), ways: [...w.querySelectorAll('.upd-note button')].map((b) => b.textContent.trim()).join(' | '), foot: w.querySelector('.upd-foot')?.innerText.replace(/\s*\n\s*/g, ' / '), title: document.title } }, W)
   check('opened, it shows them the update that is for everyone and the rest locked, with the way to ask about becoming an LP and no Log In', standard.open && standard.rows === 'Update 1:closed | Update 2:closed | Update 3:closed | Update 4:open' && standard.note === 'Updates with a lock are for Shrug LPs only.' && standard.ways === 'Enquire about becoming an LP' && /^4 documents · Prepared for /.test(standard.foot) && /^Updates/.test(standard.title), JSON.stringify(standard))
@@ -182,8 +191,10 @@ const check = (name, ok, detail = '') => {
   check('then their name, with the one Shrug has for them written in', (await head(p)) === 'What’s your name?' && (await p.locator('.account input[type=text]').inputValue()) === 'Jordan Avery')
   await p.locator('.account__go').click()
   await p.waitForTimeout(1100)
-  const lp = await p.evaluate(() => ({ bar: [...document.querySelector('.menubar__login').childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').trim(), note: document.querySelector('.desk-note')?.innerText.replace(/\s*\n\s*/g, ' / ') ?? '', lock: !!document.querySelector('[data-desk="updates"] [data-lock]'), picked: document.querySelector('[data-desk="updates"]').hasAttribute('data-picked'), win: !!document.querySelector('.wf[data-app="updates"][data-open]') }))
-  check('an LP is in: the desk says Updates is unlocked, the folder has lost its lock and is picked, and nothing opens by itself', lp.bar === 'Jordan' && lp.note === 'Updates is unlocked / Two documents written for your funds.' && !lp.lock && lp.picked && !lp.win, JSON.stringify(lp))
+  const lp = await p.evaluate(() => ({ bar: [...document.querySelector('.menubar__login').childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').trim(), note: document.querySelector('.desk-note')?.innerText.replace(/\s*\n\s*/g, ' / ') ?? '', picked: [...document.querySelectorAll('.desk__item[data-picked]')].map((i) => i.dataset.desk).join(' '), win: document.querySelectorAll('.wf[data-open]').length }))
+  // (the folder that is picked is the Bench, which Updates is in: Dom, 30 Nov. Whether Updates has lost its lock
+  // is looked at in the Bench, below, once the note has been pressed)
+  check('an LP is in: the desk says Updates is unlocked, the Bench, which it is in, is picked, and nothing opens by itself', lp.bar === 'Jordan' && lp.note === 'Updates is unlocked / Two documents written for your funds.' && lp.picked === 'bench' && lp.win === 0, JSON.stringify(lp))
   await p.locator('.desk-note').click()
   await p.waitForTimeout(900)
   const win = await p.evaluate((W) => { const w = document.querySelector(W); return { front: document.querySelector('.wf[data-active]')?.dataset.app, title: document.title, rows: [...w.querySelectorAll('.upd-row')].map((r) => `${r.querySelector('b').textContent} / ${r.querySelector('.s').textContent.trim()}`), chip: w.querySelector('.updbar .v-chip')?.textContent.trim(), foot: w.querySelector('.upd-foot')?.innerText.replace(/\s*\n\s*/g, ' / '), menu: document.querySelector('.menubar__menu[data-strong] .menubar__title')?.textContent, note: document.querySelectorAll('.desk-note').length } }, W)
@@ -191,7 +202,9 @@ const check = (name, ok, detail = '') => {
   // (what is in the folder, and what a document does when it is opened, is preview.cjs's)
   check('it holds what this LP, who is in Shrug 2 and 4, is shown: the update written for their fund and the one for everyone to open, and the other funds’ to ask for', win.rows.join(' | ') === 'Update 1 / Request | Update 2 / Open | Update 3 / Request | Update 4 / Open', win.rows.join(' | '))
   check('its bar says whose it is, and its foot who it was prepared for and where a document opens', win.chip === 'LP · Shrug 2, 4' && win.foot === '4 documents · Prepared for Jordan Avery / Opens in Preview', JSON.stringify({ chip: win.chip, foot: win.foot }))
-  check('the folder is not in the Dock', (await p.evaluate(() => document.querySelectorAll('.dock [data-dock-app="updates"]').length)) === 0)
+  folder = await locked(p)
+  check('in the Bench, an LP’s Updates folder has lost its lock, and no longer says it is locked', !folder.lock && folder.says === 'Updates', JSON.stringify(folder))
+  check('neither the folder nor the Bench is in the Dock', (await p.evaluate(() => document.querySelectorAll('.dock [data-dock-app="updates"], .dock [data-dock-app="bench"]').length)) === 0)
   await p.locator('.menubar__login').click()
   await p.waitForTimeout(300)
   acct = await p.evaluate(() => ({ who: [...document.querySelectorAll('.account__who b, .account__who small')].map((el) => el.textContent).join(' / '), rows: [...document.querySelectorAll('.account__row')].map((r) => r.firstChild.textContent.trim()), points: document.querySelector('.account__row small').textContent }))
@@ -239,7 +252,7 @@ const check = (name, ok, detail = '') => {
   // ---- a phone has neither
   t = await A.open(browser, { device: 'iphone', base: BASE, query: 'still' })
   await t.page.waitForTimeout(1500)
-  check('a phone has no Log In and no folder', (await t.page.locator('.menubar__login, [data-desk="updates"]').count()) === 0)
+  check('a phone has no Log In and no folder: neither the Bench nor Updates is on a desk there', (await t.page.locator('.menubar__login, [data-desk="updates"], [data-desk="bench"]').count()) === 0)
   await t.ctx.close()
 
   await browser.close()

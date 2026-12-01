@@ -6,14 +6,15 @@
 // once had, Wallpapers and Updates.
 
 exports.vipChecks = async ({ A, browser, BASE, check, shot, arrived }) => {
-  /** ArtStore, as the store's own page: where a link to the store leads. */
+  /** Own (ArtStore until 30 Nov), as the store's own page: where a link to the store leads. */
   const POINTS = A.storeAt(BASE, 'store')
   /** A link as these checks ask of one: where it goes, that it opens a tab that cannot reach back, and what it says. */
   const linkOf = (a) => ({ tag: a.tagName, href: a.getAttribute('href'), target: a.target, rel: a.rel, says: (a.getAttribute('aria-label') ?? a.textContent).replace(/\s+/g, ' ').trim() })
   const leaves = (l) => !!l && l.tag === 'A' && l.href === POINTS && l.target === '_blank' && /\bnoreferrer\b/.test(l.rel)
   const noVip = (p) => p.evaluate(() => document.querySelectorAll('.wf[data-app="photos"], .wf[data-app="vip"], .sb-slot[data-app="photos"], .sb-slot[data-app="vip"], [data-dock-app="photos"]').length === 0)
 
-  // ================= the desktop: where VIP was a link there are windows now. The drops lead to ArtStore; VIP by name is My VIP
+  // ================= the desktop: where VIP was a link there are windows now. The drops lead to Own (which was
+  // ArtStore until Dom renamed it, 30 Nov, as Books is Read); VIP by name is My VIP
   let t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still' })
   let p = t.page
   await arrived(p)
@@ -53,11 +54,11 @@ exports.vipChecks = async ({ A, browser, BASE, check, shot, arrived }) => {
   check('desktop: Testimonials opens the group chat, and no tab', (await p.evaluate(() => document.querySelector('.wf[data-active]')?.dataset.app)) === 'messages' && tabs() === before, '')
   await p.locator('.wf[data-app="messages"] button[aria-label^="Close"]').click().catch(() => {})
   await p.waitForTimeout(400)
-  // (ArtStore is opened from the Dock for what follows: the menus list its window while it is open)
+  // (Own is opened from the Dock for what follows: the menus list its window while it is open)
   await p.locator('.dock [data-dock-app="store"]').click()
   await p.waitForTimeout(1500)
   now = await store(p)
-  check('desktop: ArtStore opens from the Dock, and no tab', now.open && now.front === 'store' && tabs() === before, JSON.stringify(now))
+  check('desktop: Own opens from the Dock, and no tab', now.open && now.front === 'store' && tabs() === before, JSON.stringify(now))
 
   // The menus: the Go menu has it with the Dock's apps, the Window menu lists its window while it is open
   const menus = {}
@@ -69,18 +70,20 @@ exports.vipChecks = async ({ A, browser, BASE, check, shot, arrived }) => {
     await p.keyboard.press('Escape'); await p.waitForTimeout(200)
   }
   const links = Object.values(menus).flat().filter((item) => item && /^link .*VIP|Photos|Videos/.test(item))
-  check('desktop: in the menus the stores are apps like the others: ArtStore, Books and My VIP in the Go menu, ArtStore in the Window menu while open, and nowhere a link', ['item ArtStore', 'item Books', 'item My VIP'].every((item) => menus.go.includes(item)) && menus.window.includes('item ArtStore') && menus.app.includes('item Quit ArtStore') && links.length === 0, JSON.stringify(menus))
+  // (under the names they have on today's desk, and not under the ones they had: Dom, 30 Nov)
+  const old = Object.values(menus).flat().filter((item) => item && /ArtStore|\bBooks\b/.test(item))
+  check('desktop: in the menus the stores are apps like the others: Own, Read and My VIP in the Go menu, in the Dock’s order, Own in the Window menu while open and in the menu under its own name, and nowhere a link or either of their old names', menus.go.join(' | ') === [...A.DOCK.map(([, name]) => `item ${name}`), 'item One-pager'].join(' | ') && ['item Own', 'item Read', 'item My VIP'].every((item) => menus.go.includes(item)) && menus.window.includes('item Own') && menus.app.join(' | ') === 'item Hide Own | item Quit Own' && links.length === 0 && old.length === 0, JSON.stringify(menus))
   await shut(p)
   await p.click('[data-menu-title="go"]'); await p.waitForTimeout(250)
-  await p.locator('[data-menu="go"] [data-menu-item]', { hasText: 'ArtStore' }).click()
+  await p.locator('[data-menu="go"] [data-menu-item]').filter({ has: p.locator('.menu__label', { hasText: /^Own$/ }) }).click()
   await p.waitForTimeout(1500)
   now = await store(p)
-  check('desktop: the Go menu’s ArtStore opens the window', now.open && now.front === 'store', JSON.stringify(now))
+  check('desktop: the Go menu’s Own opens the window', now.open && now.front === 'store', JSON.stringify(now))
   await p.click('[data-menu-title="go"]'); await p.waitForTimeout(250)
   await p.locator('[data-menu="go"] [data-menu-item]', { hasText: 'My VIP' }).click()
   await p.waitForTimeout(1500)
-  const mine = await p.evaluate(() => ({ front: document.querySelector('.wf[data-active]')?.dataset.app ?? null, doors: document.querySelectorAll('.wf[data-app="myvip"] .myvip__door').length }))
-  check('desktop: the Go menu’s My VIP opens its window, with the doors to the stores', mine.front === 'myvip' && mine.doors === 3, JSON.stringify(mine))
+  const mine = await p.evaluate(() => ({ front: document.querySelector('.wf[data-active]')?.dataset.app ?? null, doors: document.querySelectorAll('.wf[data-app="myvip"] .myvip__door').length, read: [...document.querySelectorAll('.wf[data-app="myvip"] .myvip__door b')].map((b) => b.textContent.replace(/\s+/g, ' ').trim()).join(' | ') }))
+  check('desktop: the Go menu’s My VIP opens its window, with the doors to the stores, which read Own, Read and Workspace', mine.front === 'myvip' && mine.doors === 3 && mine.read === 'Own | Read | Workspace', JSON.stringify(mine))
   await p.locator('.wf[data-app="myvip"] .wf__light[data-kind="close"]').click(); await p.waitForTimeout(500)
 
   // A desk kept by the site as it was long ago, with a window it no longer has (a tab left open over a change,

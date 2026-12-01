@@ -1,5 +1,7 @@
 // The apps out on the desk, and what else step 5 of design/v1 added: the Film, which QuickTime Player opens;
-// Photo Booth; Spotify; YouTube; the sections of pictures in Wallpapers; a message to Shrug, in Messages; and Weather.
+// Photo Booth; Song (which was Spotify); YouTube; the sections of pictures in Wallpapers; a message to Shrug, in
+// Messages; and Weather. And the Bench (Dom, 30 Nov): the folder in the desk's corner, which QuickTime Player
+// and Weather open from now, with Updates and Investor Portal.
 // (What goes in several of them has not been supplied yet: the films, the episodes, the videos and the
 // photographs are stand-ins or templated, as src/data says of each, and that is what these hold them to.)
 //   node desk-apps.cjs http://127.0.0.1:4273/
@@ -23,43 +25,124 @@ const check = (name, ok, detail = '') => {
     await p.waitForSelector(`.wf[data-app="${app}"][data-open]`, { timeout: 15000 })
     await p.waitForTimeout(700)
   }
+  /** Opens one of the four that are kept in the Bench and not out on the desk (lib.cjs): the folder, then its icon there. */
+  const openFromBench = async (p, id) => {
+    await A.fromBench(p, id)
+    await p.waitForSelector(`.wf[data-app="${id}"][data-open]`, { timeout: 15000 })
+    await p.waitForTimeout(700)
+  }
   const close = async (p, app) => { await p.locator(`.wf[data-app="${app}"] button[aria-label^="Close"]`).click(); await p.waitForTimeout(500) }
 
   // ---- the desk
   let t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty' })
   let p = t.page
   await p.waitForTimeout(1600)
-  const desk = await p.evaluate(() => { const items = [...document.querySelectorAll('.desk__item')]; const rects = items.map((i) => i.getBoundingClientRect()); const dockTop = document.querySelector('.dock__shelf').getBoundingClientRect().top; return { ids: items.map((i) => i.dataset.desk).join(' '), says: items.map((i) => i.getAttribute('aria-label')).join(' | '), oneLine: rects.every((r) => Math.abs(r.left - rects[0].left) < 1), clear: rects.every((r) => r.bottom <= dockTop), drawn: items.every((i) => !!i.querySelector('svg')) } })
-  check('the desk has, down its right side: Updates, Accredited Investors Only, Investor Portal, Portfolio, the one-pager, Wallpapers, QuickTime, Photo Booth, Spotify, YouTube, ModRetro', desk.ids === A.DESK.map(([id]) => id).join(' ') && desk.says === A.DESK.map(([, says]) => says).join(' | '), desk.says)
-  // (27 Nov: nothing on the desk is ever drawn smaller, or brought closer together. There are eleven of them now
-  // (ModRetro is the eleventh, 30 Nov), which is two lines on a screen 900 tall: six and five, beside one
-  // another, the first still at the right.
-  // On a screen too short for that they are in as many lines as it takes, as even as can be made)
-  const laid = () => p.evaluate(() => { const rects = [...document.querySelectorAll('.desk__item')].map((i) => i.getBoundingClientRect()); const dockTop = document.querySelector('.dock__shelf').getBoundingClientRect().top; const lefts = [...new Set(rects.map((r) => Math.round(r.left)))]; return { lines: lefts.length, each: lefts.map((l) => rects.filter((r) => Math.round(r.left) === l).length).join('+'), clear: rects.every((r) => r.bottom <= dockTop && r.left >= 0), firstRight: rects[0].left >= Math.max(...rects.map((r) => r.left)) - 1, pitch: Math.round(rects[1].top - rects[0].top), icon: Math.round(document.querySelector('.desk__icon').getBoundingClientRect().height), named: [...document.querySelectorAll('.desk__name')].every((n) => n.getBoundingClientRect().height >= 14) } })
+  // (30 Nov, Dom: ten in the line down the right. Updates, Investor Portal, QuickTime and Weather are not out on
+  // the desk any more: they are in a folder, Bench, which stands by itself in the desk's bottom right corner and
+  // is not one of the line. So the line is measured without it, and the Bench where it stands)
+  const desk = await p.evaluate(() => { const items = [...document.querySelectorAll('.desk .desk__item')]; const rects = items.map((i) => i.getBoundingClientRect()); const dockTop = document.querySelector('.dock__shelf').getBoundingClientRect().top; return { ids: items.map((i) => i.dataset.desk).join(' '), says: items.map((i) => i.getAttribute('aria-label')).join(' | '), clear: rects.every((r) => r.bottom <= dockTop), drawn: items.every((i) => !!i.querySelector('svg')) } })
+  check('the desk has, down its right side: Accredited Investors Only, Portfolio, the one-pager, Wallpapers, Photo Booth, Song, YouTube, ModRetro, Hall of Fame, Write', desk.ids === A.DESK.map(([id]) => id).join(' ') && desk.says === A.DESK.map(([, says]) => says).join(' | '), desk.says)
+  const corner = await p.evaluate(([bench, inBench]) => { const b = document.querySelector(`[data-desk="${bench}"]`); return { says: b?.getAttribute('aria-label') ?? null, name: b?.querySelector('.desk__name')?.textContent ?? null, drawn: !!b?.querySelector('.desk__icon svg'), alone: !!b && !b.closest('.desk') && !!b.closest('.desk-free') && b.closest('.desk__cell').hasAttribute('data-corner'), all: [...document.querySelectorAll('.desk__item')].map((i) => i.dataset.desk).join(' '), out: inBench.filter((id) => document.querySelector(`[data-desk="${id}"]`)).join(' ') } }, [A.BENCH[0], A.IN_BENCH.map(([id]) => id)])
+  check('and one thing more, which is not in the line: a folder, Bench, under its name. Updates, Investor Portal, QuickTime and Weather are not out on the desk any more (they are in it)', corner.says === A.BENCH[1] && corner.name === 'Bench' && corner.drawn && corner.alone && corner.all === [...A.DESK.map(([id]) => id), A.BENCH[0]].join(' ') && corner.out === '', JSON.stringify(corner))
+  // (27 Nov: nothing on the desk is ever drawn smaller, or brought closer together. There are ten of them in the
+  // line now (30 Nov), which is two lines on a screen 900 tall: five and five, beside one another, the first
+  // still at the right.
+  // On a screen too short for that they are in as many lines as it takes, as even as can be made.
+  // The first of them, Accredited Investors Only, has its name on two lines, so its place in the line is a line
+  // of its name taller: how far apart they are is measured from the second to the third.
+  // The Bench is in the corner whatever the screen: beside the Dock, never on it, and the line ends clear of it)
+  const laid = () => p.evaluate(() => {
+    const rects = [...document.querySelectorAll('.desk .desk__item')].map((i) => i.getBoundingClientRect())
+    const dock = document.querySelector('.dock__shelf').getBoundingClientRect()
+    const lefts = [...new Set(rects.map((r) => Math.round(r.left)))]
+    const folder = document.querySelector('[data-desk="bench"]')
+    const b = folder.getBoundingClientRect()
+    // (the icons over the Bench: those of the line that it stands under)
+    const over = rects.filter((r) => r.left < b.right && b.left < r.right)
+    return {
+      lines: lefts.length,
+      each: lefts.map((l) => rects.filter((r) => Math.round(r.left) === l).length).join('+'),
+      clear: rects.every((r) => r.bottom <= dock.top && r.left >= 0),
+      firstRight: rects[0].left >= Math.max(...rects.map((r) => r.left)) - 1,
+      first: Math.round(rects[1].top - rects[0].top),
+      pitch: Math.round(rects[2].top - rects[1].top),
+      icon: Math.round(document.querySelector('.desk .desk__icon').getBoundingClientRect().height),
+      named: [...document.querySelectorAll('.desk .desk__name')].every((n) => n.getBoundingClientRect().height >= 14),
+      bench: {
+        right: Math.round(innerWidth - b.right),
+        bottom: Math.round(innerHeight - b.bottom),
+        // beside the Dock: level with it, and to its right
+        level: b.bottom > dock.top && b.top < dock.bottom,
+        beside: Math.round(b.left - dock.right),
+        onDock: b.left < dock.right && dock.left < b.right && b.top < dock.bottom && dock.top < b.bottom,
+        // how far under the lowest icon over it, and whether any icon of the line is within 12 of it
+        under: over.length ? Math.round(b.top - Math.max(...over.map((r) => r.bottom))) : null,
+        touches: rects.some((r) => r.left - 12 < b.right && b.left < r.right + 12 && r.top - 12 < b.bottom && b.top < r.bottom + 12),
+        icon: Math.round(folder.querySelector('.desk__icon').getBoundingClientRect().height),
+        named: folder.querySelector('.desk__name').getBoundingClientRect().height >= 14,
+      },
+    }
+  })
+  /** The Bench where it belongs: in the bottom right corner under its name, beside the Dock and not on it, and clear of the icon over it. */
+  const inCorner = (b) => b.right === 10 && b.bottom === 10 && b.level && b.beside > 0 && !b.onDock && b.under >= 12 && !b.touches && b.named
   const tall = await laid()
-  check('they are in two even lines on a 1440 by 900 screen, six and five, each with its icon, clear of the Dock', desk.clear && desk.drawn && tall.lines === 2 && tall.each === '6+5' && tall.firstRight && tall.pitch === 96 && tall.icon === 61, JSON.stringify({ desk, tall }))
+  check('they are in two even lines on a 1440 by 900 screen, five and five, each with its icon, clear of the Dock', desk.clear && desk.drawn && tall.lines === 2 && tall.each === '5+5' && tall.firstRight && tall.pitch === 96 && tall.icon === 61 && tall.clear, JSON.stringify({ desk, tall }))
+  check('the first of them, whose name is on two lines, has a line of its name more under it than the others have', tall.first === 111 && tall.named, JSON.stringify({ first: tall.first, pitch: tall.pitch }))
+  check('the Bench is by itself in the bottom right corner of the desk, beside the Dock and not on it, well clear of the line over it', inCorner(tall.bench), JSON.stringify(tall.bench))
+  check('and it is drawn the size the icons of the line are: nothing on the desk is larger or smaller than the rest', tall.bench.icon === tall.icon, JSON.stringify({ bench: tall.bench.icon, line: tall.icon }))
   await p.setViewportSize({ width: 1440, height: 1300 })
   await p.waitForTimeout(500)
   const single = await laid()
-  check('on a screen tall enough for all eleven they are one line', single.lines === 1 && single.each === '11' && single.pitch === 96 && single.icon === 61 && single.named && single.clear, JSON.stringify(single))
-  await p.setViewportSize({ width: 1280, height: 640 })
+  check('on a screen tall enough for all ten they are one line', single.lines === 1 && single.each === '10' && single.pitch === 96 && single.icon === 61 && single.named && single.clear, JSON.stringify(single))
+  check('…which ends over the Bench, still in its corner, and does not touch it', inCorner(single.bench), JSON.stringify(single.bench))
+  await p.setViewportSize({ width: 1280, height: 600 })
   await p.waitForTimeout(500)
   const short = await laid()
-  check('on a short screen the icons are the size and as far apart as they always are, in three lines beside one another as even as can be made (four, four and three), the first still at the right, each with its name, none under the Dock', short.lines === 3 && short.each === '4+4+3' && short.pitch === 96 && short.icon === 61 && short.firstRight && short.named && short.clear, JSON.stringify({ short }))
-  await p.setViewportSize({ width: 1280, height: 520 })
+  check('on a short screen the icons are the size and as far apart as they always are, in three lines beside one another as even as can be made (four, three and three), the first still at the right, each with its name, none under the Dock', short.lines === 3 && short.each === '4+3+3' && short.pitch === 96 && short.icon === 61 && short.firstRight && short.named && short.clear, JSON.stringify({ short }))
+  check('…and the Bench is in its corner under the first of those lines, beside the Dock, touching neither', inCorner(short.bench), JSON.stringify(short.bench))
+  await p.setViewportSize({ width: 1280, height: 500 })
   await p.waitForTimeout(500)
   const shortest = await laid()
-  check('and on the shortest they are still that size, in as many lines as it takes and as even as can be made (three, three, three and two), none under the Dock', shortest.lines === 4 && shortest.each === '3+3+3+2' && shortest.clear && shortest.firstRight && shortest.pitch === 96 && shortest.icon === 61, JSON.stringify(shortest))
+  check('and on the shortest they are still that size, in as many lines as it takes and as even as can be made (three, three, two and two), none under the Dock', shortest.lines === 4 && shortest.each === '3+3+2+2' && shortest.clear && shortest.firstRight && shortest.pitch === 96 && shortest.icon === 61, JSON.stringify(shortest))
+  check('…with the Bench still in its corner, beside the Dock, touching neither', inCorner(shortest.bench), JSON.stringify(shortest.bench))
+  // (a narrow screen: the Dock, which is in the middle, comes nearly to the desk's sides, and there is less
+  // beside it than the Bench is wide)
+  await p.setViewportSize({ width: A.DEVICES.narrow.w, height: A.DEVICES.narrow.h })
+  await p.waitForTimeout(500)
+  const narrow = await laid()
+  check('on a narrow screen (760 by 600), where there is not the room beside the Dock, the Bench is still not on the Dock or under it, and still clear of the line', !narrow.bench.onDock && !narrow.bench.touches && narrow.bench.named && narrow.clear, JSON.stringify(narrow))
   await p.setViewportSize({ width: 1440, height: 900 })
   await p.waitForTimeout(500)
 
-  // ---- QuickTime Player, under its own icon
-  await openFromDesk(p, 'quicktime')
+  // ---- the Bench (Dom, 30 Nov): a folder, opened as a folder is on a Mac. Its name is in its bar, what is in
+  //      it is set out as icons with their names under them, and how many things at its foot. Each of the four
+  //      opens, with one click, what it opened when it was out on the desk
+  await p.locator(`[data-desk="${A.BENCH[0]}"]`).dblclick()
+  await p.waitForSelector('.wf[data-app="bench"][data-open]', { timeout: 15000 })
+  await p.waitForTimeout(700)
+  const B = '.wf[data-app="bench"]'
+  const folder = await p.evaluate((B) => { const w = document.querySelector(B); const items = [...w.querySelectorAll('button.bench__item')]; return { title: w.querySelector('.ss-window__title')?.textContent ?? null, label: w.getAttribute('aria-label'), page: document.title, list: w.querySelector('.bench__items')?.getAttribute('aria-label') ?? null, ids: items.map((b) => b.dataset.bench).join(' '), names: items.map((b) => b.querySelector('.bench__name').textContent).join(' | '), says: items.map((b) => b.getAttribute('aria-label')).join(' | '), drawn: items.every((b) => !!b.querySelector('.bench__icon svg')), across: new Set(items.map((b) => Math.round(b.getBoundingClientRect().top))).size, shown: items.every((b) => { const r = b.getBoundingClientRect(); const o = w.getBoundingClientRect(); return r.left >= o.left && r.right <= o.right && r.top >= o.top && r.bottom <= o.bottom }), foot: w.querySelector('.portal__foot')?.textContent.trim() ?? null } }, B)
+  check('a double-click on the Bench opens it, a window under its name, in front: its four icons side by side, each under its name (QuickTime Player, Updates, Weather, Investor Portal), and "4 items" at its foot', (await front(p)) === 'bench' && folder.title === 'Bench' && folder.label === 'Bench' && folder.page === 'Bench · Shrug' && folder.list === 'In Bench' && folder.ids === A.IN_BENCH.map(([id]) => id).join(' ') && folder.names === A.IN_BENCH.map(([, name]) => name).join(' | ') && folder.drawn && folder.across === 1 && folder.shown && folder.foot === '4 items', JSON.stringify(folder))
+  check('each says its name, and Updates that it is locked, for someone who is not one of Shrug’s LPs', folder.says === A.IN_BENCH.map(([id, name]) => (id === 'updates' ? `${name}, locked` : name)).join(' | '), folder.says)
+  check('a folder is not an app: the Bench is not in the Dock while it is open', (await dock(p)) === A.DOCK_IDS.join(' '), await dock(p))
+  const opened = []
+  for (const [id] of A.IN_BENCH) {
+    await A.fromBench(p, id)
+    await p.waitForSelector(`.wf[data-app="${id}"][data-open]`, { timeout: 15000 }).catch(() => {})
+    await p.waitForTimeout(700)
+    opened.push(`${id}: ${(await front(p)) === id ? await p.evaluate((id) => document.querySelector(`.wf[data-app="${id}"]`).getAttribute('aria-label'), id) : 'not opened'}`)
+    if ((await front(p)) === id) await close(p, id)
+  }
+  check('one click on each of the four opens its own window, in front of the folder, which stays open behind it: QuickTime Player, Updates, Weather and Investor Portal', opened.join(' | ') === A.IN_BENCH.map(([id, name]) => `${id}: ${name}`).join(' | ') && (await front(p)) === 'bench', opened.join(' | '))
+
+  // ---- QuickTime Player, under its own icon, which is in the Bench now and not out on the desk (Dom, 30 Nov).
+  //      (The folder is open from the checks above, and stays open behind the player, as a folder does)
+  await openFromBench(p, 'quicktime')
   const qt = (p) => p.evaluate(() => { const w = document.querySelector('.wf[data-app="quicktime"]'); const q = w.querySelector('.qt'); return { status: q.dataset.status, name: w.querySelector('.qt-name').textContent, lcd: w.querySelector('.qt-lcd').innerText.replace(/\s+/g, ' ').trim(), play: w.querySelector('.qt-b.play').getAttribute('aria-label'), big: !!w.querySelector('.qt-big'), over: w.querySelector('.qt-over')?.innerText.replace(/\s*\n\s*/g, ' / ') ?? null, list: [...w.querySelectorAll('.qt-list button')].map((b) => `${b.innerText.replace(/\s+/g, ' ').trim()}${b.getAttribute('aria-current') ? '*' : ''}`).join(' | '), lab: w.querySelector('.qt-well .lab')?.textContent ?? null, fits: q.scrollHeight <= q.clientHeight } })
   let q = await qt(p)
-  check('its icon on the desk opens QuickTime Player: 748 across, in front, on its poster, the film’s name in its bar, and nothing written over the picture', (await sizeOf(p, 'quicktime')).startsWith('748x') && (await front(p)) === 'quicktime' && q.status === 'poster' && q.name === 'Film' && q.big && q.lab === null && q.fits, JSON.stringify(q))
-  const qtIcon = await p.evaluate(() => ({ desk: document.querySelector('[data-desk="quicktime"] image')?.getAttribute('href'), mid: (() => { const b = document.querySelector('.qt-big').getBoundingClientRect(); const g = document.querySelector('.qt-big svg').getBoundingClientRect(); return Math.round(Math.abs(g.left + g.width / 2 - (b.left + b.width / 2)) + Math.abs(g.top + g.height / 2 - (b.top + b.height / 2))) })(), grips: document.querySelectorAll('.wf[data-app="quicktime"] [data-edge], .wf[data-app="quicktime"] .wf__edge, .wf[data-app="quicktime"] [class*="grip"]').length }))
-  check('its icon is the one Dom supplied, and the large Play is in the middle of its ring', qtIcon.desk === '/icons/quicktime.webp' && qtIcon.mid <= 1, JSON.stringify(qtIcon))
+  check('its icon in the Bench opens QuickTime Player: 748 across, in front, on its poster, the film’s name in its bar, and nothing written over the picture', (await sizeOf(p, 'quicktime')).startsWith('748x') && (await front(p)) === 'quicktime' && q.status === 'poster' && q.name === 'Film' && q.big && q.lab === null && q.fits, JSON.stringify(q))
+  const qtIcon = await p.evaluate(() => ({ bench: document.querySelector('.wf[data-app="bench"] [data-bench="quicktime"] image')?.getAttribute('href'), mid: (() => { const b = document.querySelector('.qt-big').getBoundingClientRect(); const g = document.querySelector('.qt-big svg').getBoundingClientRect(); return Math.round(Math.abs(g.left + g.width / 2 - (b.left + b.width / 2)) + Math.abs(g.top + g.height / 2 - (b.top + b.height / 2))) })(), grips: document.querySelectorAll('.wf[data-app="quicktime"] [data-edge], .wf[data-app="quicktime"] .wf__edge, .wf[data-app="quicktime"] [class*="grip"]').length }))
+  check('its icon is the one Dom supplied, and the large Play is in the middle of its ring', qtIcon.bench === '/icons/quicktime.webp' && qtIcon.mid <= 1, JSON.stringify(qtIcon))
   check('its window can be made larger', qtIcon.grips >= 4, JSON.stringify(qtIcon))
   check('its clock is at nothing of five minutes, and its list has the Film, picked, and the Study', q.lcd === '0:00 5:00' && q.list === 'Film 5:00* | Study 0:40' && q.play === 'Play', JSON.stringify(q))
   check('QuickTime Player is in the Dock while it is open, after the rule', new RegExp(`^${A.DOCK_IDS.join(' ')} \\| quicktime\\*$`).test(await dock(p)), await dock(p))
@@ -94,10 +177,17 @@ const check = (name, ok, detail = '') => {
   check('put away, it stops playing', q.status !== 'playing', JSON.stringify({ status: q.status, wasMin }))
   if (wasMin) { await p.locator('[data-dock-app="quicktime"]').click(); await p.waitForTimeout(600); await close(p, 'quicktime') }
   check('closed, it leaves the Dock', (await dock(p)) === A.DOCK_IDS.join(' '), await dock(p))
+  // (the folder is put away, so that the desk is clear for what is opened from it next)
+  await close(p, 'bench')
+  check('and the Bench, closed, leaves nothing of itself on the desk but its icon in the corner', (await p.locator('.wf[data-open]').count()) === 0 && (await p.locator(`[data-desk="${A.BENCH[0]}"]`).count()) === 1, String(await p.locator('.wf[data-open]').count()))
 
-  // ---- Spotify: laid out as Spotify is (Dom's screenshots of it are the look)
+  // ---- Song, which was Spotify (Dom, 30 Nov: "New names for apps: Song (Spotify), Own (Art), Read (Books)").
+  //      The name is the app's on the desk: what is in it is laid out as Spotify is (Dom's screenshots of it
+  //      are the look), and it plays through Spotify's own player, which is still called Spotify's
   await openFromDesk(p, 'spotify')
   const S = '.wf[data-app="spotify"]'
+  const named = await p.evaluate((S) => ({ icon: document.querySelector('[data-desk="spotify"] .desk__name').textContent, window: document.querySelector(S).getAttribute('aria-label'), lights: [...document.querySelectorAll(`${S} .wf__light`)].map((b) => b.getAttribute('aria-label')).join(' | '), page: document.title, menu: document.querySelector('.menubar .menubar__title[aria-label="Song menu"]')?.textContent.trim() ?? null, items: [...document.querySelectorAll('.menubar .menu__item')].map((b) => b.textContent.trim()).filter((x) => /Song|Spotify|Jukebox/.test(x)).join(' | '), bar: document.querySelector('.menubar').textContent }), S)
+  check('it is called Song wherever the desk names it: under its icon, on its window and its three lights, in the page’s title, at the head of the menu bar and in the menus there (Hide Song, Quit Song, and Song among the windows); nothing in the menu bar says Spotify', named.icon === 'Song' && named.window === 'Song' && named.lights === 'Close Song | Minimize Song | Zoom Song' && named.page === 'Song · Shrug' && named.menu === 'Song' && named.items === 'Hide Song | Quit Song | Song' && !/Spotify/.test(named.bar), JSON.stringify({ ...named, bar: undefined }))
   const sp = () =>
     p.evaluate((S) => {
       const w = document.querySelector(S)
@@ -130,7 +220,7 @@ const check = (name, ok, detail = '') => {
   /** What Spotify's player (a stand-in: lib.cjs) has been told to do, and where it is. */
   const player = () => p.evaluate(() => (window.__spotify ? { uri: window.__spotify.uri, paused: window.__spotify.paused, at: window.__spotify.at, calls: window.__spotify.calls.join(', ') } : null))
   let so = await sp()
-  check('Spotify opens on Home: the way back and on, Home and one long search field along its head', so.view === 'Home' && so.home === 'page' && so.search === 'What do you want to play?' && so.back === 'true', JSON.stringify(so))
+  check('Song opens on Home: the way back and on, Home and one long search field along its head', so.view === 'Home' && so.home === 'page' && so.search === 'What do you want to play?' && so.back === 'true', JSON.stringify(so))
   check('it is dark panels on black: Your Library (the three playlists of podcasts under the names Dom gave them, then each playlist of songs under Spotify’s name for it), the main pane, the Now playing view, and the bar at the foot', so.panels && so.lib.join(' | ') === 'Tech/Podcasts • 11 episodes | Culture/Podcasts • 10 episodes | Infrastructure/Podcasts • 10 episodes | Lalala/Playlist | portugal/Playlist', JSON.stringify(so.lib))
   check('Home has its tiles and its sections, one for each list of podcasts and one for the playlists, each with Show all; the first episode is set out in the bar at the foot under its own title and show (it does not say Nothing playing, Plays through Spotify, or anything of previews)', so.tiles === 8 && so.sects === 'Podcasts/Tech/Show all | Podcasts/Culture/Show all | Podcasts/Infrastructure/Show all | From the team/Playlists/Show all' && so.cards === 2 && /^69\. Niv Dror .* \/ Non-Technical$/.test(so.what) && !/Nothing playing|Plays through Spotify|[Pp]review/.test(so.what + so.said), JSON.stringify({ tiles: so.tiles, sects: so.sects, what: so.what }))
   let pl = await player()
@@ -456,32 +546,61 @@ const check = (name, ok, detail = '') => {
         toast: w.querySelector('.pb-toast')?.textContent ?? null,
         order: [...b.children].map((c) => c.className.split(' ')[0]).join(' '),
         cam: !!w.querySelector('video.pb-cam'),
+        // (whether anything where the picture is asks to be logged in to, as its door did)
+        door: /log in/i.test(w.querySelector('.pb-view').innerText),
+        zoom: w.querySelectorAll('.pb-zoom li').length,
       }
     })
-  const logIn = async (p) => {
-    await p.locator('.account input[type=email]').fill('riley@example.test')
+  /** The desk's Log In sheet, if it is down: what it says it is for. */
+  const sheet = (p) => p.evaluate(() => ({ head: document.querySelector('.account__head')?.textContent ?? null, lead: document.querySelector('.account__lead')?.textContent ?? null }))
+  /** Someone new logs in, in the sheet: an email, a number, the code, and a name. */
+  const logIn = async (p, email = 'riley@example.test', phone = '4155550134', name = 'Riley Chen') => {
+    await p.locator('.account input[type=email]').fill(email)
     await p.keyboard.press('Enter'); await p.waitForTimeout(900)
-    await p.keyboard.type('4155550134'); await p.keyboard.press('Enter'); await p.waitForTimeout(900)
+    await p.keyboard.type(phone); await p.keyboard.press('Enter'); await p.waitForTimeout(900)
     await p.keyboard.type('246810'); await p.waitForTimeout(1500)
-    await p.keyboard.type('Riley Chen'); await p.locator('.account__go').click(); await p.waitForTimeout(1800)
+    await p.keyboard.type(name); await p.locator('.account__go').click(); await p.waitForTimeout(1800)
   }
+  /** Someone who has been here before logs in again: their email, and the code. */
+  const logInAgain = async (p, email) => {
+    await p.locator('.account input[type=email]').fill(email)
+    await p.keyboard.press('Enter'); await p.waitForTimeout(900)
+    await p.keyboard.type('246810'); await p.waitForTimeout(1800)
+  }
+  const logOut = async (p) => {
+    await p.locator('.menubar__login').click()
+    await p.locator('.account__row', { hasText: 'Log Out' }).click()
+    await p.waitForTimeout(1000)
+  }
+  const zoomWall = (p) => p.locator('.pb-seg button[aria-label="The Zoom wall"]')
   let b = await pb(p)
-  check('Photo Booth opens 780 by 660, and is for someone logged in: a visitor is shown the door, and the camera is not asked for', (await sizeOf(p, 'photobooth')) === '780x660' && b.stage === 'door' && b.msg === 'Log in to use Photo Booth / Log In' && !b.cam && b.shutter === 'Take photo, unavailable', JSON.stringify(b))
-  check('it is laid out as the Mac’s: the picture, the strip under it, and one bar with the view’s switch, the shutter and Effects', b.order === 'pb-view pb-strip pb-ctl' && /^Four to a sheet \| One photo\* \| A film: not in this booth \(off\) \| Take photo, unavailable \(off\)/.test(b.ctl), JSON.stringify({ order: b.order, ctl: b.ctl }))
+  // (Dom, 30 Nov: "Photo Booth shows camera on load but to click the camera/take a photo they need to log in".
+  // It had a door for a visitor, "Log in to use Photo Booth", and the camera was not asked for until they were in)
+  check('Photo Booth opens 780 by 660, with no door: a visitor is asked for the camera straight away, as anyone is, and told what happens next and that nothing is saved or posted', (await sizeOf(p, 'photobooth')) === '780x660' && b.stage === 'ask' && b.msg === 'Photo Booth would like to use your camera / Your browser will ask next. Nothing is saved or posted until you choose to. / Allow Camera' && !b.door && !b.cam && b.shutter === 'Take photo, unavailable' && (await sheet(p)).head === null, JSON.stringify(b))
+  check('it is laid out as the Mac’s: the picture, the strip under it, and one bar with the view’s switch, the shutter and Effects', b.order === 'pb-view pb-strip pb-ctl' && /^The Zoom wall \| One photo\* \| A film: not in this booth \(off\) \| Take photo, unavailable \(off\)/.test(b.ctl), JSON.stringify({ order: b.order, ctl: b.ctl }))
   check('with nothing posted yet the wall says so', b.strip === 'No photos yet. Take one and be first on the wall.' && b.wall === 0, String(b.strip))
-  await p.locator('.pb-msg .pb-btn').click()
+  // The first button of the switch was four to a sheet. It is Zoom's mark now, and opens the Zoom wall, which is
+  // for someone with an account (Dom: "You need an account to view these")
+  await zoomWall(p).click()
   await p.waitForTimeout(500)
-  const door = await p.evaluate(() => ({ head: document.querySelector('.account__head')?.textContent, lead: document.querySelector('.account__lead')?.textContent }))
-  check('its Log In lets down the desk’s sheet, which says what for', door.head === 'Log in to use Photo Booth' && door.lead === 'Log in or sign up to get started.', JSON.stringify(door))
-  await logIn(p)
-  b = await pb(p)
-  check('logged in, it asks for the camera, saying what happens next and that nothing is saved or posted', b.stage === 'ask' && b.msg === 'Photo Booth would like to use your camera / Your browser will ask next. Nothing is saved or posted until you choose to. / Allow Camera', JSON.stringify(b))
+  const zoomDoor = { ...(await sheet(p)), ...(await pb(p)), mark: await p.evaluate(() => document.querySelectorAll('.pb-seg button[aria-label="The Zoom wall"] svg path').length) }
+  check('The Zoom wall, pressed by a visitor, lets down the desk’s Log In sheet, which says what for, and shows nothing of the wall; its button is Zoom’s mark, drawn', zoomDoor.head === 'Log in to use Photo Booth' && zoomDoor.lead === 'Log in or sign up to get started.' && zoomDoor.stage === 'ask' && zoomDoor.zoom === 0 && zoomDoor.mark === 2, JSON.stringify(zoomDoor))
+  await p.keyboard.press('Escape')
+  await p.waitForTimeout(500)
   await p.locator('.pb-msg .pb-btn').click()
   await p.waitForSelector('.pb[data-stage="live"] video.pb-cam', { timeout: 15000 })
   await p.waitForTimeout(800)
   b = await pb(p)
   const mirror = await p.evaluate(() => getComputedStyle(document.querySelector('.pb-cam')).transform)
-  check('allowed, the camera is live, shown as a mirror shows it, with the shutter and Effects', b.stage === 'live' && /\| Take photo \| Effects$/.test(b.ctl) && /^matrix\(-1, 0, 0, 1/.test(mirror), JSON.stringify({ b, mirror }))
+  check('allowed, the camera is live for a visitor as for anyone, shown as a mirror shows it, with the shutter and Effects', (await sheet(p)).head === null && b.stage === 'live' && b.cam && /\| Take photo \| Effects$/.test(b.ctl) && /^matrix\(-1, 0, 0, 1/.test(mirror), JSON.stringify({ b, mirror }))
+  // Taking a photo is what asks a visitor to log in
+  await p.locator('.pb-shutter').click()
+  await p.waitForTimeout(500)
+  const asked = { ...(await sheet(p)), ...(await pb(p)), counting: await p.locator('.pb-ctl--count, .pb-count').count(), photos: await p.locator('.pb-photo').count() }
+  check('the shutter, pressed by a visitor, takes no photo and counts nothing down: it lets down Log In, which says it is to use Photo Booth, and the camera stays as it was', asked.head === 'Log in to use Photo Booth' && asked.lead === 'Log in or sign up to get started.' && asked.stage === 'live' && asked.cam && asked.counting === 0 && asked.photos === 0, JSON.stringify(asked))
+  await logIn(p)
+  b = await pb(p)
+  check('logged in from there, they are at the camera, which was not put away, and no photo was taken meanwhile: the shutter is theirs to press', (await sheet(p)).head === null && b.stage === 'live' && b.cam && b.shutter === 'Take photo' && b.wall === 0 && (await p.locator('.pb-photo').count()) === 0, JSON.stringify(b))
   await p.locator('.pb-ctl .pb-btn', { hasText: 'Effects' }).click()
   await p.waitForTimeout(500)
   const fx = await p.evaluate(() => { const g = document.querySelector('.pb-fx'); return { names: [...g.querySelectorAll('small')].map((s) => s.textContent).join(' '), on: g.querySelector('.on small')?.textContent, role: g.getAttribute('role'), live: g.querySelectorAll('video').length } })
@@ -533,39 +652,32 @@ const check = (name, ok, detail = '') => {
   await p.waitForTimeout(600)
   b = await pb(p)
   check('the x takes it off the wall', b.wall === 0 && b.toast === 'Removed from the wall.', JSON.stringify(b))
-  // four to a sheet
+  // (four to a sheet is not taken any more: its button is the Zoom wall's. One photo at a time. Dom, 30 Nov)
   if (b.stage !== 'live') { await p.locator('.pb-shutter.back').click().catch(() => {}); await p.waitForTimeout(600) }
-  await p.locator('.pb-seg button').first().click()
-  await p.waitForTimeout(300)
   b = await pb(p)
-  check('the switch at the left of the bar is one photo or four to a sheet; a film is not taken here, and says so', /^Four to a sheet\* \| One photo \| A film: not in this booth \(off\) \| Take four photos \| Effects$/.test(b.ctl), b.ctl)
+  check('the switch at the left of the bar is the Zoom wall or one photo, and one photo is what is picked; a film is not taken here, and says so', /^The Zoom wall \| One photo\* \| A film: not in this booth \(off\) \| Take photo \| Effects$/.test(b.ctl), b.ctl)
   await p.locator('.pb-shutter').click()
   await p.waitForSelector('.pb[data-stage="review"] img.pb-photo', { timeout: 30000 })
   await p.waitForTimeout(400)
-  const four = await p.evaluate(() => { const img = document.querySelector('.pb-photo'); return { w: img.naturalWidth, h: img.naturalHeight } })
-  check('four are taken, one after another, and set on one sheet', four.w > 300 && four.h > 300, JSON.stringify(four))
+  const again = await p.evaluate(() => { const img = document.querySelector('.pb-photo'); return { w: img.naturalWidth, h: img.naturalHeight, n: document.querySelectorAll('.pb-photo').length } })
+  const fourUp = await p.locator('.pb [aria-label*="four to a sheet" i], .pb [aria-label*="four photos" i]').count()
+  check('the shutter takes a photo, one, as it did the first: nothing in the booth offers four to a sheet', again.n === 1 && again.w > 300 && again.h > 300 && Math.abs(again.w - shot.w) <= 2 && fourUp === 0, JSON.stringify({ again, first: shot, fourUp }))
   // (this one is posted, so that there is something on the wall for a visitor to look at, and for someone else to flag)
   await p.locator('.pb-btn--post').click(); await p.waitForTimeout(1000)
-  // logging out puts the camera away: it is a member's
-  await p.locator('.menubar__login').click()
-  await p.locator('.account__row', { hasText: 'Log Out' }).click()
-  await p.waitForTimeout(1000)
+  // logging out leaves the camera where it is: it is anyone's. What is a member's is taking a photo
+  await logOut(p)
   b = await pb(p)
-  check('logged out, Photo Booth is the door again and the camera is put away', b.stage === 'door' && !b.cam, JSON.stringify(b))
+  check('logged out, the camera is still there (there is no door to be put back at), and the photo that was posted is still on the wall', b.stage === 'live' && b.cam && !b.door && b.wall === 1, JSON.stringify(b))
   await p.locator('.pb-th button').first().click(); await p.waitForTimeout(400)
   const looking = await pb(p)
   await p.locator('.pb-shutter.back').click(); await p.waitForTimeout(400)
   b = await pb(p)
-  check('a visitor can look at the wall, and the camera’s button there leads back to the door, not to the camera', looking.stage === 'large' && b.stage === 'door' && !b.cam, JSON.stringify({ looking: looking.stage, then: b.stage }))
-  // someone else, logged in, cannot remove it: they can flag it for Shrug to look at, and are not shown it again.
-  // It stays on the wall: its taker, and anyone else, still has it
-  await p.locator('.pb-msg .pb-btn').click()
+  check('a visitor can look at the wall, and the camera’s button there leads back to the camera', looking.stage === 'large' && b.stage === 'live' && b.cam && !b.door, JSON.stringify({ looking: looking.stage, then: b.stage }))
+  // someone else, logged in (from the shutter, which asks a visitor to), cannot remove it: they can flag it for
+  // Shrug to look at, and are not shown it again. It stays on the wall: its taker, and anyone else, still has it
+  await p.locator('.pb-shutter').click()
   await p.waitForTimeout(400)
-  await p.locator('.account input[type=email]').fill('sam@example.test')
-  await p.keyboard.press('Enter'); await p.waitForTimeout(900)
-  await p.keyboard.type('4155550177'); await p.keyboard.press('Enter'); await p.waitForTimeout(900)
-  await p.keyboard.type('246810'); await p.waitForTimeout(1500)
-  await p.keyboard.type('Sam Okafor'); await p.locator('.account__go').click(); await p.waitForTimeout(1800)
+  await logIn(p, 'sam@example.test', '4155550177', 'Sam Okafor')
   await p.locator('.pb-th button').first().click(); await p.waitForTimeout(400)
   const theirs = await pb(p)
   const noX = await p.locator('.pb-th__x').count()
@@ -573,16 +685,103 @@ const check = (name, ok, detail = '') => {
   await p.locator('.pb-ctl .pb-btn', { hasText: 'Flag' }).click(); await p.waitForTimeout(500)
   b = await pb(p)
   check('they can flag it, for Shrug to look at: they are not shown it again, and the booth says so', /^Flag this photo as not right for the wall \| Back to the camera \| Share this photo$/.test(theirs.ctl) && b.wall === 0 && b.toast === 'Flagged for Shrug to look at. You won’t be shown it again.', JSON.stringify({ theirs: theirs.ctl, wall: b.wall, toast: b.toast }))
-  await p.locator('.menubar__login').click()
-  await p.locator('.account__row', { hasText: 'Log Out' }).click()
-  await p.waitForTimeout(900)
-  await p.locator('.pb-msg .pb-btn').click()
+  await logOut(p)
+  await p.locator('.pb-shutter').click()
   await p.waitForTimeout(400)
-  await p.locator('.account input[type=email]').fill('riley@example.test')
-  await p.keyboard.press('Enter'); await p.waitForTimeout(900)
-  await p.keyboard.type('246810'); await p.waitForTimeout(1800)
+  await logInAgain(p, 'riley@example.test')
   const mine = await p.evaluate(() => { const th = document.querySelector('.pb-th'); return { n: document.querySelectorAll('.pb-th').length, tag: th?.querySelector('.pb-th__wait')?.textContent.trim() ?? null, says: th?.querySelector('button')?.getAttribute('aria-label') ?? null } })
   check('a flag takes nothing off the wall: the photo is still there for its taker (and for everyone else), as it was', mine.n === 1 && mine.tag === null && /^A photo by Riley Chen, /.test(mine.says ?? '') && !/flagged/i.test(mine.says ?? ''), JSON.stringify(mine))
+
+  // The Zoom wall (Dom, 30 Nov): screenshots of calls, where the camera's picture is. Shrug's own have not been
+  // supplied, so each is a place kept for one, a black square ("Just use placeholder black squares for the Zoom
+  // images for now"); the plus at the bar's right adds one of a person's own, which this browser keeps
+  const zw = (p) =>
+    p.evaluate(async () => {
+      const z = document.querySelector('.wf[data-app="photobooth"] .pb-zoom')
+      if (!z) return null
+      const cells = [...z.querySelectorAll('li')]
+      const rects = cells.map((c) => c.getBoundingClientRect())
+      const own = z.querySelector('li[data-zoom="added"] img')
+      if (own && !own.complete) await new Promise((done) => { own.addEventListener('load', done, { once: true }); setTimeout(done, 5000) })
+      const ctl = document.querySelector('.pb-ctl').getBoundingClientRect()
+      const mid = (sel) => { const r = document.querySelector(sel)?.getBoundingClientRect(); return r ? r.left + r.width / 2 : NaN }
+      return {
+        says: `${z.getAttribute('role')}: ${z.getAttribute('aria-label')}`,
+        kinds: cells.map((c) => c.dataset.zoom).join(' '),
+        black: cells.filter((c) => c.dataset.zoom === 'blank').every((c) => getComputedStyle(c).backgroundColor === 'rgb(0, 0, 0)' && !c.querySelector('img')),
+        kept: [...new Set(cells.filter((c) => c.dataset.zoom === 'blank').map((c) => c.querySelector('[role="img"]')?.getAttribute('aria-label') ?? null))].join(' | '),
+        square: rects.every((r) => r.width > 120 && Math.abs(r.width - r.height) <= 1 && Math.abs(r.width - rects[0].width) <= 1),
+        across: rects.filter((r) => Math.abs(r.top - rects[0].top) < 1).length,
+        over: (() => { const v = document.querySelector('.pb-view').getBoundingClientRect(); const r = z.getBoundingClientRect(); return Math.round(Math.abs(r.left - v.left) + Math.abs(r.top - v.top) + Math.abs(r.right - v.right) + Math.abs(r.bottom - v.bottom)) })(),
+        camMid: Math.round(Math.abs(mid('.pb-shutter.back') - (ctl.left + ctl.width / 2))),
+        plusRight: Math.round(ctl.right - (document.querySelector('.pb-ctl button[aria-label^="Add a Zoom"]')?.getBoundingClientRect().right ?? NaN)),
+        asks: document.querySelector('.pb-ctl input[type="file"]')?.accept ?? null,
+        own: own ? { first: cells[0].dataset.zoom === 'added', alt: own.alt, jpeg: own.src.startsWith('data:image/jpeg'), w: own.naturalWidth, h: own.naturalHeight, bytes: own.src.length, x: cells[0].querySelector('.pb-th__x')?.getAttribute('aria-label') ?? null } : null,
+        stored: (JSON.parse(localStorage.getItem('shrug:zoom-demo.v1') ?? '[]') ?? []).length,
+        toast: document.querySelector('.pb-toast')?.textContent ?? null,
+      }
+    })
+  const BLANKS = Array(12).fill('blank').join(' ')
+  await zoomWall(p).click()
+  await p.waitForTimeout(600)
+  b = await pb(p)
+  let z = await zw(p)
+  check('for someone logged in, The Zoom wall is shown where the camera’s picture was: twelve black squares, four across, each a place kept for a screenshot of Shrug’s (none has been supplied), and nothing of anyone’s yet', b.stage === 'zoom' && !b.cam && !!z && z.says === 'region: The Zoom wall' && z.kinds === BLANKS && z.black && z.kept === 'A place kept for a Zoom screenshot' && z.square && z.across === 4 && z.over === 0 && z.own === null, JSON.stringify({ stage: b.stage, z }))
+  check('its bar: the switch says the Zoom wall is what is shown, the camera’s button in the middle goes back to the camera, and at the right is a plus, to add a screenshot of one’s own', b.ctl === 'The Zoom wall* | One photo | A film: not in this booth (off) | Back to the camera | Add a Zoom screenshot of your own' && !!z && z.camMid <= 1 && z.plusRight <= 24 && z.asks === 'image/*', JSON.stringify({ ctl: b.ctl, camMid: z?.camMid, plusRight: z?.plusRight, asks: z?.asks }))
+  // (a screenshot, made up for the purpose as the camera is: a picture 1600 by 900, which the browser draws)
+  const screenshot = Buffer.from((await p.evaluate(() => { const c = Object.assign(document.createElement('canvas'), { width: 1600, height: 900 }); const g = c.getContext('2d'); g.fillStyle = '#1f6fe0'; g.fillRect(0, 0, 1600, 900); g.fillStyle = '#fff'; g.fillRect(120, 120, 640, 360); return c.toDataURL('image/png') })).split(',')[1], 'base64')
+  const [chooser] = await Promise.all([p.waitForEvent('filechooser', { timeout: 8000 }).catch(() => null), p.locator('.pb-ctl button[aria-label="Add a Zoom screenshot of your own"]').click()])
+  if (chooser) await chooser.setFiles({ name: 'Zoom call.png', mimeType: 'image/png', buffer: screenshot })
+  await p.waitForSelector('.pb-zoom li[data-zoom="added"]', { timeout: 8000 }).catch(() => {})
+  await p.waitForTimeout(300)
+  z = await zw(p)
+  check('the plus asks for one picture from their computer, and the one chosen is on the wall at once: the first square, before the twelve kept for Shrug’s, a square as they are, said to be whose it is, and the booth says it was added', !!chooser && !chooser.isMultiple() && !!z?.own && z.kinds === `added ${BLANKS}` && z.own.first && z.own.alt === 'A Zoom screenshot added by Riley Chen' && z.square && z.across === 4 && z.toast === 'Added to the Zoom wall.', JSON.stringify(z))
+  check('it is kept as a JPEG no larger than a wall needs (1600 by 900 is made 1280 by 720), and whoever added it has an x on it', !!z?.own && z.own.jpeg && z.own.w === 1280 && z.own.h === 720 && z.own.x === 'Remove this screenshot' && z.stored === 1, JSON.stringify(z?.own))
+  await p.locator('.pb-ctl input[type="file"]').setInputFiles({ name: 'Notes.txt', mimeType: 'text/plain', buffer: Buffer.from('Not a picture.') })
+  await p.waitForTimeout(400)
+  z = await zw(p)
+  check('a file that is not a picture is not added, and the booth says what to choose', !!z && z.kinds === `added ${BLANKS}` && z.stored === 1 && z.toast === 'Choose a picture: a screenshot of a Zoom call.', JSON.stringify({ kinds: z?.kinds, toast: z?.toast }))
+  // it is this browser's to keep: the page is loaded again, and it is still there
+  const added = z?.own?.bytes
+  await p.reload({ waitUntil: 'load' })
+  await p.waitForTimeout(1600)
+  if (!(await p.locator('.wf[data-app="photobooth"][data-open]').count())) await openFromDesk(p, 'photobooth')
+  await zoomWall(p).click()
+  await p.waitForTimeout(600)
+  b = await pb(p)
+  z = await zw(p)
+  check('it is kept in this browser: with the page loaded again, it is still the first square of the Zoom wall, the same picture, with its x', b.stage === 'zoom' && !!z?.own && z.kinds === `added ${BLANKS}` && z.own.first && z.own.jpeg && z.own.w === 1280 && z.own.h === 720 && z.own.bytes === added && z.own.x === 'Remove this screenshot', JSON.stringify(z))
+  await p.locator('.pb-seg button[aria-label="One photo"]').click()
+  await p.waitForTimeout(400)
+  b = await pb(p)
+  check('One photo, in the switch, goes back from the Zoom wall to the camera (which is asked for again: the page was loaded again)', b.stage === 'ask' && b.zoom === 0 && /^The Zoom wall \| One photo\* /.test(b.ctl), JSON.stringify(b))
+  // The Zoom wall is a member's: whoever logs out while it is showing is back at the camera
+  await zoomWall(p).click()
+  await p.waitForTimeout(500)
+  await logOut(p)
+  b = await pb(p)
+  check('logged out with the Zoom wall showing, it is put away: they are back at the camera', b.stage === 'ask' && b.zoom === 0 && !b.door, JSON.stringify(b))
+  // someone else sees what was added, and cannot take it off
+  await zoomWall(p).click()
+  await p.waitForTimeout(400)
+  await logInAgain(p, 'sam@example.test')
+  await zoomWall(p).click()
+  await p.waitForTimeout(600)
+  z = await zw(p)
+  check('someone else, logged in, is shown it on the Zoom wall, said to be Riley’s, and is not offered its x: only whoever added it removes it', !!z?.own && z.kinds === `added ${BLANKS}` && z.own.alt === 'A Zoom screenshot added by Riley Chen' && z.own.x === null, JSON.stringify(z?.own ?? z))
+  await logOut(p)
+  await zoomWall(p).click()
+  await p.waitForTimeout(400)
+  await logInAgain(p, 'riley@example.test')
+  await zoomWall(p).click()
+  await p.waitForTimeout(600)
+  await p.locator('.pb-zoom li[data-zoom="added"] .pb-th__x').click()
+  await p.waitForTimeout(500)
+  z = await zw(p)
+  check('its x, for whoever added it, takes it off again: the wall is the twelve places kept for Shrug’s, the booth says so, and nothing of it is kept', !!z && z.kinds === BLANKS && z.own === null && z.stored === 0 && z.toast === 'Removed from the Zoom wall.', JSON.stringify(z))
+  await p.locator('.pb-shutter.back').click()
+  await p.waitForTimeout(400)
+  check('and the camera’s button, in the middle of its bar, goes back to the camera', (await pb(p)).stage === 'ask' && (await pb(p)).zoom === 0, (await pb(p)).stage)
   check('nothing went wrong on the way (Photo Booth)', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
   await t.ctx.close()
   await booth.close()
@@ -594,24 +793,31 @@ const check = (name, ok, detail = '') => {
   await p.waitForTimeout(1600)
   await openFromDesk(p, 'photobooth')
   await p.locator('.pb-msg .pb-btn').click()
-  await p.waitForTimeout(400)
-  await logIn(p)
-  await p.locator('.pb-msg .pb-btn').click()
   await p.waitForSelector('.pb[data-stage="refused"]', { timeout: 15000 })
   b = await pb(p)
   check('refused the camera, it says the camera is off and how to turn it on, with Try Again', b.msg === 'The camera is off / Turn it on for this site in your browser’s settings, then try again. The wall below still works without it. / Try Again', String(b.msg))
+  // (a visitor, here: nobody has to be logged in to be asked for the camera. With no camera there is nothing to
+  // take a photo with, so the shutter is off, and asks nobody to log in)
+  await p.locator('.pb-shutter').click({ force: true })
+  await p.waitForTimeout(400)
+  check('with no camera the shutter is off: pressed, it does nothing, and does not ask a visitor to log in', b.shutter === 'Take photo, unavailable' && / \| Take photo, unavailable \(off\)$/.test(b.ctl) && (await sheet(p)).head === null && (await pb(p)).stage === 'refused', JSON.stringify({ ctl: b.ctl, sheet: await sheet(p) }))
   await t.ctx.close()
   await none.close()
 
-  // ---- Weather: the Mac's own, opened from the widget on the desk (the forecast is the checks' stand-in for
-  // the National Weather Service's: lib.cjs)
+  // ---- Weather: the Mac's own, opened from the Bench (the forecast is the checks' stand-in for the National
+  // Weather Service's: lib.cjs). It opened from the San Francisco widget on the desk, which is gone from today's
+  // desk (Dom, 30 Nov: "the Weather widget (now just a weather app)"): the art's widget is where that one stood
   const WT = '.wf[data-app="weather"]'
   const skies = await A.launch()
   const openWeather = async (weather, more = {}) => {
     const w = await A.open(skies, { device: 'desktop', base: BASE, query: 'empty', locale: 'en-US', timezoneId: 'America/Los_Angeles', weather, ...more })
-    await w.page.waitForSelector('.sf', { timeout: 20000 })
+    await w.page.waitForSelector(`[data-desk="${A.BENCH[0]}"]`, { timeout: 20000 })
     await w.page.waitForTimeout(900)
-    await w.page.locator('.sf').click()
+    // (what is asked of the Norwegian service, London's, is listened for from here: its forecast is asked for
+    // as the window opens, for its card among the places, and not when the card is pressed)
+    w.met = []
+    w.page.on('request', (r) => /api\.met\.no/.test(r.url()) && w.met.push({ url: r.url(), agent: Object.keys(r.headers()).filter((h) => !/^(accept|accept-language|accept-encoding|referer|origin|user-agent|sec-|connection|host|pragma|cache-control)/i.test(h)) }))
+    await A.fromBench(w.page, 'weather')
     await w.page.waitForSelector(`${WT}[data-open] .wt-msg, ${WT}[data-open] .wt-col`, { timeout: 15000 })
     await w.page.waitForTimeout(1200)
     return w
@@ -658,7 +864,10 @@ const check = (name, ok, detail = '') => {
   let w = await openWeather()
   p = w.page
   let s = await wt(p)
-  check('the widget on the desk opens Weather: the window is the sky of the place, clear of the menu bar and the Dock, with the place’s name, its temperature large, how it feels, and the day’s high and low', (await front(p)) === 'weather' && s.sky && s.clear && s.place === 'San Francisco' && /^58°/.test(s.temp ?? '') && /Feels Like: 58°/.test(s.feels ?? '') && /^H:\d+° L:\d+°$/.test(s.range ?? '') && s.ink === 'rgb(255, 255, 255)', JSON.stringify({ place: s.place, temp: s.temp, feels: s.feels, range: s.range, ink: s.ink, clear: s.clear }))
+  // (the forecast has been answered by now, which is what the widget waited for before it was drawn)
+  const widgets = await p.evaluate(() => { const art = document.querySelector('.aw')?.getBoundingClientRect(); return { weather: document.querySelectorAll('.sf').length, said: [...document.querySelectorAll('.os__windows *')].some((el) => !el.closest('.wf') && !el.children.length && /San Francisco/.test(el.textContent)), art: art ? `${Math.round(art.left)},${Math.round(art.top)}` : null } })
+  check('today’s desk has no weather widget: nothing on it says San Francisco but the Weather window, and the art’s widget is in the corner where the weather’s was (18 from the left, 46 from the top)', widgets.weather === 0 && !widgets.said && widgets.art === '18,46', JSON.stringify(widgets))
+  check('its icon in the Bench opens Weather: the window is the sky of the place, clear of the menu bar and the Dock, with the place’s name, its temperature large, how it feels, and the day’s high and low', (await front(p)) === 'weather' && s.sky && s.clear && s.place === 'San Francisco' && /^58°/.test(s.temp ?? '') && /Feels Like: 58°/.test(s.feels ?? '') && /^H:\d+° L:\d+°$/.test(s.range ?? '') && s.ink === 'rgb(255, 255, 255)', JSON.stringify({ place: s.place, temp: s.temp, feels: s.feels, range: s.range, ink: s.ink, clear: s.clear }))
   check('a mostly cloudy sky is clouds, and they drift', s.kind === 'cloud' && s.clouds >= 2 && s.drift && !s.canvas, JSON.stringify({ kind: s.kind, light: s.light, clouds: s.clouds, drift: s.drift, canvas: s.canvas }))
   check('under them, tiles: Feels Like first, then the wind, the hours ahead, humidity, rain, the week, the moon and the sun', s.tiles === 'Feels like | Wind | The hours ahead | Humidity | Chance of rain | Day by day | The moon | Sunset', s.tiles)
   check('Feels Like says what it feels like and what it is: at 58 with a breeze, the same', !!s.feel && s.feel.big === '58°' && s.feel.mid === 'Actual: 58°' && s.feel.gap === '=' && s.feel.says === 'Similar to the actual temperature.', JSON.stringify(s.feel))
@@ -673,8 +882,7 @@ const check = (name, ok, detail = '') => {
   check('another place, picked, is shown', s.place === 'New York' && /New York\*/.test(s.places), JSON.stringify({ place: s.place, places: s.places }))
   // London (Dom, 27 Nov) is not the Weather Service's to forecast: it is the Norwegian Meteorological Institute's,
   // in Celsius, asked for once, and said to be theirs with the licence it is given under
-  const metAsked = []
-  p.on('request', (r) => /api\.met\.no/.test(r.url()) && metAsked.push({ url: r.url(), agent: Object.keys(r.headers()).filter((h) => !/^(accept|accept-language|accept-encoding|referer|origin|user-agent|sec-|connection|host|pragma|cache-control)/i.test(h)) }))
+  const metAsked = w.met
   await p.locator(`${WT} .wt-card`, { hasText: 'London' }).click(); await p.waitForTimeout(900)
   s = await wt(p)
   const foot = await p.evaluate((WT) => ({ says: document.querySelector(`${WT} .wt-foot`)?.textContent.replace(/\s+/g, ' ').trim() ?? '', links: [...document.querySelectorAll(`${WT} .wt-foot a`)].map((a) => a.getAttribute('href')).join(' | ') }), WT)
@@ -683,7 +891,7 @@ const check = (name, ok, detail = '') => {
   await p.locator(`${WT} .wt-card`, { hasText: 'New York' }).click(); await p.waitForTimeout(500)
   await p.locator(`${WT} .wt-card`, { hasText: 'London' }).click(); await p.waitForTimeout(700)
   const london = metAsked.filter((r) => /lat=51\.5074&lon=-0\.1278/.test(r.url))
-  check('it is asked as their terms ask of a small site: the place to four decimals, nothing added to the request, and not again while its answer is good', london.length <= 1 && metAsked.every((r) => /\/weatherapi\/locationforecast\/2\.0\/complete\?lat=-?\d+\.\d{4}&lon=-?\d+\.\d{4}$/.test(r.url) && r.agent.length === 0), JSON.stringify(metAsked))
+  check('it is asked as their terms ask of a small site: the place to four decimals, nothing added to the request, once, and not again while its answer is good', london.length === 1 && metAsked.every((r) => /\/weatherapi\/locationforecast\/2\.0\/complete\?lat=-?\d+\.\d{4}&lon=-?\d+\.\d{4}$/.test(r.url) && r.agent.length === 0), JSON.stringify(metAsked))
   await p.locator(`${WT} .wt-card`, { hasText: 'New York' }).click(); await p.waitForTimeout(500)
   await p.locator(`${WT} .wt-find input`).fill('los'); await p.waitForTimeout(250)
   const found = (await wt(p)).places

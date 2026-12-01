@@ -3,7 +3,7 @@ const { chromium } = require('playwright')
 ;(async () => {
   const browser = await chromium.launch()
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } })
-  // (the weather the desk's widget asks for is answered here: lib.cjs)
+  // (the weather the Weather window would ask for is answered here: lib.cjs. Today's desk has no widget that asks: Dom, 30 Nov)
   const { weather, DOCK, DOCK_IDS } = require('./lib.cjs')
   await weather(ctx)
   const page = await ctx.newPage()
@@ -200,17 +200,17 @@ const { chromium } = require('playwright')
   await page.click('[data-dock-app="terminal"]'); await page.waitForTimeout(500)
   await page.keyboard.type('y'); await page.keyboard.press('Enter'); await page.waitForTimeout(400)
   ok('the terminal answers a yes with what can be read now, and asks for nothing', /two are public/.test(await page.locator('.term__log').innerText()) && (await page.locator('.term__link').count()) === 3 && !/email/i.test(await page.locator('.term__log').innerText()))
-  // ---- ArtStore: in the Dock after Workspace, with Books and My VIP after it, and an app like the others. Where
-  // VIP was a link to the points site there are the stores in windows now, the store's own pages in a frame
-  // under each window's bar (store-window.cjs walks them)
+  // ---- Own (ArtStore until 30 Nov, when Dom renamed it; Books is Read): in the Dock after Workspace, with Read
+  // and My VIP after it, and an app like the others. Where VIP was a link to the points site there are the
+  // stores in windows now, the store's own pages in a frame under each window's bar (store-window.cjs walks them)
   const vip = await page.evaluate(() => {
     const items = [...document.querySelectorAll('.dock [data-dock-item]')]
     const b = document.querySelector('.dock [data-dock-app="store"]')
-    return b && { tag: b.tagName, at: items.indexOf(b), of: items.length, last: items[items.length - 1].getAttribute('data-dock-app'), afterApps: b.previousElementSibling?.getAttribute('data-dock-app'), name: b.getAttribute('aria-label'), label: b.querySelector('.dock__label').textContent.trim(), tile: !!b.querySelector('.dock__icon svg.app-icon'), links: document.querySelectorAll('.dock a').length, open: b.hasAttribute('data-open') }
+    return b && { tag: b.tagName, at: items.indexOf(b), of: items.length, last: items[items.length - 1].getAttribute('data-dock-app'), afterApps: b.previousElementSibling?.getAttribute('data-dock-app'), next: b.nextElementSibling?.querySelector('.dock__label')?.textContent.trim() ?? null, name: b.getAttribute('aria-label'), label: b.querySelector('.dock__label').textContent.trim(), tile: !!b.querySelector('.dock__icon svg.app-icon'), links: document.querySelectorAll('.dock a').length, open: b.hasAttribute('data-open') }
   })
   const AT = DOCK_IDS.indexOf('store')
-  ok('ArtStore is in the Dock after Workspace, under its own tile and name, with Books after it and My VIP last', !!vip && vip.at === AT && vip.of === DOCK.length && vip.last === 'myvip' && vip.afterApps === 'workspace' && DOCK_IDS[AT + 1] === 'books' && vip.label === 'ArtStore' && vip.tile, JSON.stringify(vip))
-  ok('it is an app as the others are: a button that says what it holds, and nothing in the Dock is a link', !!vip && vip.tag === 'BUTTON' && vip.name === 'ArtStore: Six pieces, fifty of each' && vip.links === 0 && !vip.open, JSON.stringify(vip))
+  ok('Own is in the Dock after Workspace, under its own tile and name, with Read after it and My VIP last', !!vip && vip.at === AT && vip.of === DOCK.length && vip.last === 'myvip' && vip.afterApps === 'workspace' && DOCK_IDS[AT + 1] === 'books' && vip.next === 'Read' && vip.label === 'Own' && vip.label === DOCK[AT][1] && vip.tile, JSON.stringify(vip))
+  ok('it is an app as the others are: a button that says what it holds (art for your walls), and nothing in the Dock is a link', !!vip && vip.tag === 'BUTTON' && vip.name === 'Own: Art for your walls' && vip.name === `${DOCK[AT][1]}: ${DOCK[AT][2]}` && vip.links === 0 && !vip.open, JSON.stringify(vip))
   const front = () => page.evaluate(() => ({ front: document.querySelector('.wf[data-active]')?.dataset.app ?? null, open: [...document.querySelectorAll('.wf[data-app]')].filter((w) => !w.hasAttribute('inert') && getComputedStyle(w).visibility !== 'hidden').map((w) => w.dataset.app).sort().join(), dot: document.querySelector('.dock [data-dock-app="store"]').hasAttribute('data-open'), title: document.title }))
   const tabs = ctx.pages().length
   await page.click('.dock [data-dock-app="store"]')
@@ -218,7 +218,7 @@ const { chromium } = require('playwright')
   await shop.locator('.ui-prod').first().waitFor({ timeout: 20000 })
   await page.waitForTimeout(500)
   const now = await front()
-  ok('clicked, it opens a window on this desk, in front, with a dot under its icon, and no tab', now.front === 'store' && /store/.test(now.open) && now.dot && /^ArtStore/.test(now.title) && ctx.pages().length === tabs, JSON.stringify(now))
+  ok('clicked, it opens a window on this desk, in front and named in the page’s title, with a dot under its icon, and no tab', now.front === 'store' && /store/.test(now.open) && now.dot && now.title === 'Own · Shrug' && ctx.pages().length === tabs, JSON.stringify(now))
   const held = await page.evaluate(() => {
     const w = document.querySelector('.wf[data-app="store"]')
     const f = w.querySelector('iframe.storewin__frame')
@@ -227,7 +227,7 @@ const { chromium } = require('playwright')
     return { w: Math.round(r.width), h: Math.round(r.height), path: f.contentWindow.location.pathname, room: f.contentWindow.location.search, same: f.contentWindow.location.origin === location.origin, name: `${name?.textContent.trim()}${name?.getAttribute('aria-current') ? '*' : ''}`, says: w.querySelector('.storebar__says')?.textContent.trim(), wallet: !!w.querySelector('.storebar__wallet'), barH: Math.round(bar.height), under: Math.round(fr.top - bar.bottom), fills: Math.abs(fr.width - r.width) <= 2 && Math.abs(fr.bottom - r.bottom) <= 2 }
   })
   ok('the window opens at the size the store was drawn for, with the store\'s own pages in it, served by this site', held.w === 1120 && held.h === 720 && held.path === '/vip/store/' && held.same && held.fills, JSON.stringify(held))
-  ok('its bar is one row, sixty tall, with the frame straight under it: the store\'s name, nothing said in its middle, and no balance for a visitor', held.name === 'ArtStore*' && held.says === '' && held.room === '?k=art' && !held.wallet && held.barH === 60 && Math.abs(held.under) <= 1, JSON.stringify(held))
+  ok('its bar is one row, sixty tall, with the frame straight under it: the store\'s name, nothing said in its middle, and no balance for a visitor', held.name === 'Own*' && held.says === '' && held.room === '?k=art' && !held.wallet && held.barH === 60 && Math.abs(held.under) <= 1, JSON.stringify(held))
   const inside = await shop.locator('body').evaluate(() => ({ bar: !!document.querySelector('.ui-top'), demo: !!document.querySelector('.demo'), products: document.querySelectorAll('.ui-prod').length, priced: [...document.querySelectorAll('.ui-prod')].some((p) => /\$\d/.test(p.textContent)), points: [...document.querySelectorAll('.ui-prod')].some((p) => /\bpts\b|points/i.test(p.textContent)) }))
   // (No piece says its price on the shelf: a price is on the piece's own page, Dom 27 Nov)
   ok('the pages in it are drawn without a bar of their own, and no piece on the shelf says a price', !inside.bar && !inside.demo && inside.products === 6 && !inside.priced && !inside.points, JSON.stringify(inside))

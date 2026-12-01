@@ -896,7 +896,8 @@ a.mr-day:hover {
 }
 
 .mr-trends span {
-  color: #71767b;
+  /* (lighter than X's grey, which does not read on a row that is pressed or under the pointer) */
+  color: #8b98a5;
   font-size: 13px;
 }
 

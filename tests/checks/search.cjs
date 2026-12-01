@@ -37,7 +37,9 @@ const titles = (r) => r.groups.flatMap((g) => g.rows.map((x) => x.title))
   // ---- UX-13: what comes first ----
   const firsts = [
     ['portfolio', 'Contacts'], ['Portfolio', 'Contacts'], ['companies', 'Contacts'], ['contacts', 'Contacts'], ['faqs', 'Notes'], ['faq', 'Notes'], ['questions', 'Notes'],
-    ['chat', 'Messages'], ['group chat', 'Messages'], ['testimonials', 'Testimonials'], ['drops', 'ArtStore'], ['merch', 'ArtStore'], ['vip', 'My VIP'], ['VIP', 'My VIP'], ['my vip', 'My VIP'], ['points', 'My VIP'], ['updates', 'Updates'], ['workspace', 'Workspace'], ['chair', 'Workspace'], ['books', 'Books'], ['terminal', 'Case Studies'],
+    ['chat', 'Messages'], ['group chat', 'Messages'], ['testimonials', 'Testimonials'], ['drops', 'Own'], ['merch', 'Own'], ['vip', 'My VIP'], ['VIP', 'My VIP'], ['my vip', 'My VIP'], ['points', 'My VIP'], ['updates', 'Updates'], ['workspace', 'Workspace'], ['chair', 'Workspace'], ['terminal', 'Case Studies'],
+    // ArtStore is Own and Books is Read (Dom, 30 Nov): each is found by its new name, and still by the one it had
+    ['own', 'Own'], ['Own', 'Own'], ['artstore', 'Own'], ['ArtStore', 'Own'], ['art store', 'Own'], ['read', 'Read'], ['Read', 'Read'], ['books', 'Read'], ['Books', 'Read'], ['book', 'Read'], ['library', 'Read'],
     ['one-pager', 'One-pager'], ['one pager', 'One-pager'], ['onepager', 'One-pager'], ['deck', 'One-pager'],
     ['contact', 'Get in Touch'], ['email', 'Get in Touch'], ['reach', 'Get in Touch'], ['pitch', 'Get in Touch'], ['apply', 'Get in Touch'], ['intro', 'Get in Touch'],
     ['varda', 'Varda'], ['kevin', 'Kevin Olusola'], ['creator', 'Creator Brands'],
@@ -89,17 +91,27 @@ const titles = (r) => r.groups.flatMap((g) => g.rows.map((x) => x.title))
   await A.shot(t.page, 'fix-s2-search-shrug')
   await type(t, 'drops')
   r = await read(t.page)
-  // ArtStore is what VIP was: found first by its names and by the site's word for what it is about, as the app it is
+  // Own (ArtStore until 30 Nov) is what VIP was: found first by its names and by the site's word for what it is about, as the app it is
   // on the Home Screen. The drops themselves were what VIP's old app held, and with that gone there is no list of them to find
-  check('"drops": ArtStore first, the phone’s own app (no link out), with what it sells under its name', r.top?.title === 'ArtStore' && r.top.tag === 'BUTTON' && r.top.href === null && r.top.sub === 'Six pieces, fifty of each', JSON.stringify(r.top))
-  check('"drops": no drop is listed, and no group of them; the conversation of that name is under Messages', !r.groups.some((g) => g.name === 'VIP' || g.name === 'ArtStore') && !titles(r).some((title) => /Billboards|Deep Tech Mat|Shrug Calendar|VC Puzzle/.test(title)) && r.groups.find((g) => g.name === 'Messages')?.rows.some((x) => x.title === 'Drops'), r.groups.map((g) => g.name + ':' + g.rows.map((x) => x.title).join('/')).join(' '))
+  check('"drops": Own first, the phone’s own app (no link out), with what it sells under its name', r.top?.title === 'Own' && r.top.tag === 'BUTTON' && r.top.href === null && r.top.sub === 'Art for your walls', JSON.stringify(r.top))
+  check('"drops": no drop is listed, and no group of them; the conversation of that name is under Messages', !r.groups.some((g) => g.name === 'VIP' || g.name === 'ArtStore' || g.name === 'Own') && !titles(r).some((title) => /Billboards|Deep Tech Mat|Shrug Calendar|VC Puzzle/.test(title)) && r.groups.find((g) => g.name === 'Messages')?.rows.some((x) => x.title === 'Drops'), r.groups.map((g) => g.name + ':' + g.rows.map((x) => x.title).join('/')).join(' '))
+  // The two stores that were renamed on 30 Nov (Dom: ArtStore is Own, Books is Read) are found by the name each
+  // has now and by the one it had. What is found is the one app, under its new name and with the desk's line
+  // for it under that; the old name is nowhere in what is listed
+  for (const [q, title, sub] of [['own', 'Own', 'Art for your walls'], ['artstore', 'Own', 'Art for your walls'], ['read', 'Read', 'Five books from Shrug'], ['books', 'Read', 'Five books from Shrug']]) {
+    await type(t, q)
+    r = await read(t.page)
+    const all = [r.top?.title, ...titles(r)].filter(Boolean)
+    check(`"${q}": ${title} first, the phone’s own app (no link out), with what it is under its name, and nothing listed as ArtStore or Books`, r.top?.title === title && r.top.tag === 'BUTTON' && r.top.href === null && r.top.sub === sub && all.filter((found) => found === title).length === 1 && !all.some((found) => /^(ArtStore|Art Store|Books)$/.test(found)), `${JSON.stringify(r.top)} · ${all.join('/').slice(0, 120)}`)
+  }
   await type(t, 'deep')
   r = await read(t.page)
   check('"deep": the companies of that vertical, and no drop of that name', titles(r).includes('Varda') && !titles(r).includes('Deep Tech Mat') && r.top?.title !== 'Deep Tech Mat', `${r.top?.title ?? 'no top'} · ${titles(r).join('/').slice(0, 120)}`)
   for (const q of ['photos', 'videos', 'albums']) {
     await type(t, q)
     r = await read(t.page)
-    check(`"${q}": neither VIP nor a store is found by what VIP's app held`, !['VIP', 'ArtStore', 'Books', 'Workspace'].includes(r.top?.title) && !titles(r).some((title) => ['VIP', 'ArtStore', 'Books', 'Workspace'].includes(title)), `${r.top?.title ?? 'no top'} · ${titles(r).join('/').slice(0, 80)}`)
+    // (the stores by the names they have now, Own and Read, and by the ones they had)
+    check(`"${q}": neither VIP nor a store is found by what VIP's app held`, !['VIP', 'Own', 'Read', 'ArtStore', 'Books', 'Workspace'].includes(r.top?.title) && !titles(r).some((title) => ['VIP', 'Own', 'Read', 'ArtStore', 'Books', 'Workspace'].includes(title)), `${r.top?.title ?? 'no top'} · ${titles(r).join('/').slice(0, 80)}`)
   }
   await type(t, 'appl')
   r = await read(t.page)
@@ -170,6 +182,16 @@ const titles = (r) => r.groups.flatMap((g) => g.rows.map((x) => x.title))
     await t.sleep(1500)
     check('Return on "vip" opens My VIP, the app, in no tab of its own; search closes', t.ctx.pages().length === tabs && !(await t.page.$('.spot:not([data-leaving])')) && (await A.state(t.page)).place?.app === 'myvip', JSON.stringify({ tabs: t.ctx.pages().length - tabs, place: (await A.state(t.page)).place }))
     await A.at(t.page, null, [])
+    // (and the two stores asked for by their old names open as the apps they are now: Own, and Read on its Book Store)
+    for (const [q, app, title, heading] of [['artstore', 'store', 'Own', 'Own'], ['books', 'books', 'Read', 'Book Store']]) {
+      await openSearch(t)
+      await type(t, q)
+      await t.page.keyboard.press('Enter')
+      await t.sleep(1500)
+      const opened = { tabs: t.ctx.pages().length - tabs, place: (await A.state(t.page)).place, heading: await t.page.locator(`.sb-slot[data-front][data-app="${app}"] .ios-page[data-pos="top"] .ios-large`).innerText().catch(() => null) }
+      check(`Return on "${q}" opens ${title}, the app, in no tab of its own; search closes`, opened.tabs === 0 && !(await t.page.$('.spot:not([data-leaving])')) && opened.place?.app === app && opened.place.stack.length === 0 && opened.heading === heading, JSON.stringify(opened))
+      await A.at(t.page, null, [])
+    }
   }
 
   // ---- AX-11: what the field and the list say ----

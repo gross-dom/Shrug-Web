@@ -6,6 +6,7 @@ import { shotsOf } from '../../store/src/pictures'
 import { shipsWhen } from '../../store/src/words'
 import { Window } from '../kit/window'
 import { account } from '../os/account'
+import { focusFirst, focusLost, useReturnFocus } from '../os/focus'
 import { unlock, useLibrary } from '../os/library'
 import { useShelf, wantShop } from '../os/shop'
 import { useStore } from '../os/store'
@@ -109,14 +110,38 @@ function BooksToday() {
   const [unlocking, setUnlocking] = useState<'busy' | 'points' | 'failed' | null>(null)
   const asked = asking ? (EDITIONS.find((edition) => edition.of === asking) ?? null) : null
   const askedCost = asked ? costOf(asked.title) : null
+  /** They have fewer points than it costs. */
+  const short = points !== null && !!askedCost && points < askedCost.points
   const doUnlock = async () => {
-    if (!asked || !askedCost) return
+    if (!asked || !askedCost || unlocking === 'busy') return
+    // (someone not logged in is asked to log in: nothing here is waiting on anything, and the button keeps
+    // the keyboard, so that Log In gives it back to it)
+    if (points === null) return void unlock(askedCost)
     setUnlocking('busy')
     const went = await unlock(askedCost)
     if (went === 'ok') return (setUnlocking(null), setAsking(null), setOpen1(asked.of))
     setUnlocking(went === 'anon' ? null : went)
   }
   useEffect(() => setUnlocking(null), [asking])
+  // The dialog has the keyboard for as long as it is up: on its button, or on Cancel where they have too few
+  // points for the button to be pressed. What had it before gets it back when the dialog goes. (It is left
+  // alone while it is with something over the window: Log In, let down from here.)
+  const askBox = useRef<HTMLDivElement>(null)
+  useReturnFocus(!!asking)
+  useEffect(() => {
+    const box = askBox.current
+    if (!asking || !box || box.contains(document.activeElement)) return
+    if (!focusLost() && !box.closest('.wf')?.contains(document.activeElement)) return
+    focusFirst(box.querySelector('.bk-ask__go'), box.querySelector('.bk-ask__no'))
+  }, [asking, points, unlocking])
+  /** Escape puts the dialog away, and Tab goes round what is in it and nowhere else. */
+  const askKeys = (e: React.KeyboardEvent) => {
+    if (e.key === 'Escape') return (e.stopPropagation(), setAsking(null))
+    if (e.key !== 'Tab') return
+    const stops = [...(askBox.current?.querySelectorAll<HTMLElement>('button:not(:disabled)') ?? [])]
+    const to = stops[(stops.indexOf(document.activeElement as HTMLElement) + (e.shiftKey ? -1 : 1) + stops.length) % stops.length]
+    if (to) (e.preventDefault(), to.focus())
+  }
   const read = useReading(open1 ? editionOf(open1) : null)
   const shut = () => setOpen1(null)
   // Closed with a book open, the window opens on the Library again
@@ -195,7 +220,7 @@ function BooksToday() {
                         <b>{edition.title}</b>
                         <small>Made by Shrug</small>
                         <span className="sr-only">
-                          . {cost.state === 'locked' ? `Unlock it for ${cost.points} points` : 'Read the preview'}. {n + 1} of {EDITIONS.length}
+                          . {cost.state === 'locked' ? `Unlock it for ${cost.points} points` : cost.state === 'open' ? 'Unlocked. Read it' : 'Read the preview'}. {n + 1} of {EDITIONS.length}
                         </span>
                       </button>
                     </li>
@@ -256,7 +281,7 @@ function BooksToday() {
       {/* A book of the Library that costs points: what it costs and what they have, and the one button that
           unlocks it. It is theirs from then on */}
       {asked && askedCost && askedCost.state === 'locked' && (
-        <div className="bk-ask" role="dialog" aria-modal="true" aria-label={`Unlock ${asked.title}`} onKeyDown={(e) => e.key === 'Escape' && (e.stopPropagation(), setAsking(null))}>
+        <div className="bk-ask" ref={askBox} role="dialog" aria-modal="true" aria-label={`Unlock ${asked.title}`} onKeyDown={askKeys}>
           <div className="bk-ask__veil" onClick={() => setAsking(null)} />
           <div className="bk-ask__box">
             <h2>{asked.title}</h2>
@@ -264,7 +289,7 @@ function BooksToday() {
               {askedCost.points} points to unlock. It’s yours to read from then on.
               {points !== null && ` You have ${points.toLocaleString('en-US')}.`}
             </p>
-            {unlocking === 'points' && (
+            {(short || unlocking === 'points') && (
               <p className="bk-ask__said" role="alert">
                 You don’t have enough points for this one yet.
               </p>
@@ -278,7 +303,7 @@ function BooksToday() {
               <button type="button" className="bk-ask__no" onClick={() => setAsking(null)}>
                 Cancel
               </button>
-              <button type="button" className="bk-ask__go" autoFocus disabled={unlocking === 'busy' || (points !== null && points < askedCost.points)} onClick={() => void doUnlock()}>
+              <button type="button" className="bk-ask__go" disabled={short} aria-busy={unlocking === 'busy' || undefined} onClick={() => void doUnlock()}>
                 {points === null ? 'Log In to Unlock' : `Unlock for ${askedCost.points} Points`}
               </button>
             </div>

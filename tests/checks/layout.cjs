@@ -1,7 +1,8 @@
 // The icons can be dragged (src/os/layout.ts): about the desk, from the desk into the Dock, along the Dock, and
 // out of the Dock onto the desk. A file or a folder stays on the desk, and the Dock's first icon stays put, as
 // the Finder's does on a Mac. A press that became a drag opens nothing. Where everything is is kept for whoever
-// is logged in, in their browser; a visitor's desk is as it comes each time.
+// is logged in, in their browser; a visitor's desk is as it comes each time. One icon is never in the line: the
+// Bench folder, which stands by itself in the desk's bottom right corner until it is dragged out of it (Dom, 30 Nov).
 //   node layout.cjs http://127.0.0.1:4273/
 const A = require('./lib.cjs')
 const BASE = process.argv[2] || A.BASE
@@ -17,12 +18,13 @@ const check = (name, ok, detail = '') => {
   let t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty' })
   let p = t.page
   await p.waitForTimeout(1800)
-  /** Where everything is: the Dock's apps in order, the line of icons down the right, and the icons that have a place of their own. */
+  /** Where everything is: the Dock's apps in order, the line of icons down the right, and the icons that are out of
+   * the line: those that have a place of their own, and the Bench, which is in the desk's corner until it has one (`corner`). */
   const state = () =>
     p.evaluate(() => ({
       dock: [...document.querySelectorAll('.dock [data-dock-item]')].map((b) => b.dataset.dockApp).join(' '),
       line: [...document.querySelectorAll('.desk .desk__item')].map((b) => b.dataset.desk).join(' '),
-      free: [...document.querySelectorAll('.desk-free .desk__item')].map((b) => { const r = b.getBoundingClientRect(); return { id: b.dataset.desk, x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) } }),
+      free: [...document.querySelectorAll('.desk-free .desk__item')].map((b) => { const r = b.getBoundingClientRect(); return { id: b.dataset.desk, x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2), corner: b.closest('.desk__cell').hasAttribute('data-corner') } }),
       open: [...document.querySelectorAll('.wf[data-open]')].map((w) => w.dataset.app).sort().join(' '),
     }))
   const center = async (sel) => { const r = await p.locator(sel).boundingBox(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } }
@@ -38,23 +40,42 @@ const check = (name, ok, detail = '') => {
   const near = (icon, x, y) => !!icon && Math.abs(icon.x - x) <= 40 && Math.abs(icon.y - y) <= 60
   const DOCK = A.DOCK_IDS.join(' ')
   const LINE = A.DESK.map(([id]) => id).join(' ')
+  // (as it comes, nothing has a place of its own, and one icon is out of the line all the same: the Bench folder,
+  // by itself in the desk's bottom right corner. Dom, 30 Nov)
+  const VIEW = p.viewportSize()
+  const bench = (s) => s.free.find((i) => i.id === 'bench')
+  const cornered = (s) => !!bench(s) && bench(s).corner && bench(s).x > VIEW.width - 110 && bench(s).y > VIEW.height - 110
+  const asItComes = (s) => s.dock === DOCK && s.line === LINE && s.free.length === 1 && cornered(s)
 
   // ---- as it comes
   let s = await state()
-  check('as it comes: the Dock’s apps in their order, the desk’s icons in a line down the right, and none with a place of its own', s.dock === DOCK && s.line === LINE && s.free.length === 0, JSON.stringify(s))
+  check('as it comes: the Dock’s apps in their order, the desk’s icons in a line down the right, and none with a place of its own: the Bench folder alone is out of the line, in the desk’s bottom right corner', asItComes(s), JSON.stringify(s))
 
   // ---- about the desk
   await dragTo('[data-desk="spotify"]', 600, 300)
   s = await state()
   check('an icon dragged about the desk stays where it is put, and leaves the line', near(s.free.find((i) => i.id === 'spotify'), 600, 300) && !/spotify/.test(s.line) && s.dock === DOCK, JSON.stringify(s))
   check('the drag opened nothing', s.open === '', s.open)
-  await dragTo('[data-desk="updates"]', 300, 420)
+  // (Wallpapers: Updates was the folder here until it went into the Bench. Dom, 30 Nov)
+  await dragTo('[data-desk="wallpapers"]', 300, 420)
   s = await state()
-  check('a folder can be put anywhere on the desk too', near(s.free.find((i) => i.id === 'updates'), 300, 420), JSON.stringify(s.free))
+  check('a folder can be put anywhere on the desk too', near(s.free.find((i) => i.id === 'wallpapers'), 300, 420) && !/wallpapers/.test(s.line), JSON.stringify(s.free))
   await p.locator('[data-desk="spotify"]').dblclick()
   await p.waitForTimeout(900)
   check('an icon that has been moved still opens on a double-click', /spotify/.test((await state()).open), (await state()).open)
   await p.locator('.wf[data-app="spotify"] button[aria-label^="Close"]').click()
+  await p.waitForTimeout(500)
+
+  // ---- the Bench folder, out of its corner (Dom, 30 Nov)
+  const lineWas = s.line
+  await dragTo('[data-desk="bench"]', 520, 560)
+  s = await state()
+  check('the Bench can be dragged out of its corner to a place of its own, like any icon, and stays there', near(bench(s), 520, 560) && !bench(s).corner && s.line === lineWas && s.dock === DOCK, JSON.stringify(s))
+  check('that drag opened nothing either', s.open === '', s.open)
+  await p.locator('[data-desk="bench"]').dblclick()
+  await p.waitForTimeout(900)
+  check('and from there it still opens on a double-click', (await state()).open === 'bench', (await state()).open)
+  await p.locator('.wf[data-app="bench"] button[aria-label^="Close"]').click()
   await p.waitForTimeout(500)
 
   // ---- from the desk into the Dock
@@ -68,6 +89,19 @@ const check = (name, ok, detail = '') => {
   await dragTo('[data-desk="one-pager"]', finder.x + 60, finder.y)
   s = await state()
   check('a file does not go into the Dock: dropped there, it stays on the desk', !/one-pager/.test(s.dock) && (/one-pager/.test(s.line) || s.free.some((i) => i.id === 'one-pager')), JSON.stringify(s))
+  // (nor does the Bench: it is a folder, as the other files are. It is left on the desk over the Dock, where it was let go)
+  const dockWas = s.dock
+  const shelfTop = (await p.locator('.dock__shelf').boundingBox()).y
+  const books = await center('.dock [data-dock-app="books"]')
+  await dragTo('[data-desk="bench"]', books.x - 30, books.y)
+  s = await state()
+  check('nor does the Bench, which is a folder: dropped on the Dock, it stays on the desk, over the Dock where it was let go', s.dock === dockWas && !/bench/.test(s.dock) && !!bench(s) && !bench(s).corner && Math.abs(bench(s).x - (books.x - 30)) <= 40 && bench(s).y < shelfTop, JSON.stringify({ ...s, shelfTop }))
+  // (and it is never in the line: let go of over the line, it is back in its corner, and the line is as it was)
+  const lineNow = s.line
+  const inLine = await center('[data-desk="portfolio"]')
+  await dragTo('[data-desk="bench"]', inLine.x, inLine.y + 10)
+  s = await state()
+  check('let go of over the line of icons, the Bench does not join it: it is back in its corner, by itself', cornered(s) && s.line === lineNow && !/bench/.test(s.line), JSON.stringify(s))
 
   // ---- along the Dock, and out of it
   const last = await center('.dock [data-dock-app="myvip"]')
@@ -92,7 +126,7 @@ const check = (name, ok, detail = '') => {
   await p.reload({ waitUntil: 'load' })
   await p.waitForTimeout(1800)
   s = await state()
-  check('a visitor’s desk is as it comes again after a reload: nothing is kept for nobody', s.dock === DOCK && s.line === LINE && s.free.length === 0, JSON.stringify(s))
+  check('a visitor’s desk is as it comes again after a reload: nothing is kept for nobody', asItComes(s), JSON.stringify(s))
 
   // ---- logged in, it is kept
   await p.locator('.menubar__login').click()
@@ -105,12 +139,13 @@ const check = (name, ok, detail = '') => {
   const mail2 = await center('.dock [data-dock-app="mail"]')
   await dragTo('[data-desk="photobooth"]', mail2.x - 30, mail2.y)
   await dragTo('.dock [data-dock-app="terminal"]', 380, 480)
+  await dragTo('[data-desk="bench"]', 860, 520)
   const mine = await state()
-  check('logged in, the same drags work', /notes photobooth mail/.test(mine.dock) && !/terminal/.test(mine.dock) && near(mine.free.find((i) => i.id === 'spotify'), 640, 260) && near(mine.free.find((i) => i.id === 'terminal'), 380, 480), JSON.stringify(mine))
+  check('logged in, the same drags work', /notes photobooth mail/.test(mine.dock) && !/terminal/.test(mine.dock) && near(mine.free.find((i) => i.id === 'spotify'), 640, 260) && near(mine.free.find((i) => i.id === 'terminal'), 380, 480) && near(bench(mine), 860, 520) && !bench(mine).corner, JSON.stringify(mine))
   await p.reload({ waitUntil: 'load' })
   await p.waitForTimeout(2200)
   s = await state()
-  check('after a reload their desk is as they left it: the Dock, and each icon where it was put', s.dock === mine.dock && s.line === mine.line && near(s.free.find((i) => i.id === 'spotify'), 640, 260) && near(s.free.find((i) => i.id === 'terminal'), 380, 480), JSON.stringify({ before: mine, after: s }))
+  check('after a reload their desk is as they left it: the Dock, and each icon where it was put, the Bench among them', s.dock === mine.dock && s.line === mine.line && near(s.free.find((i) => i.id === 'spotify'), 640, 260) && near(s.free.find((i) => i.id === 'terminal'), 380, 480) && near(bench(s), 860, 520) && !bench(s).corner, JSON.stringify({ before: mine, after: s }))
   // a window that opens keeps clear of the line of icons that is still down the right
   await p.locator('.dock [data-dock-app="mail"]').click()
   await p.waitForSelector('.wf[data-app="mail"][data-open]', { timeout: 15000 })
@@ -124,7 +159,7 @@ const check = (name, ok, detail = '') => {
   await p.locator('.account__row', { hasText: 'Log Out' }).click()
   await p.waitForTimeout(1200)
   s = await state()
-  check('logged out, the desk is as it comes', s.dock === DOCK && s.line === LINE && s.free.length === 0, JSON.stringify(s))
+  check('logged out, the desk is as it comes, the Bench back in its corner', asItComes(s), JSON.stringify(s))
   check('nothing went wrong on the way', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
   void arranged
   await t.ctx.close()

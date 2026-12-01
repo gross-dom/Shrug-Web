@@ -324,14 +324,14 @@ function Card({ post, playing, onPlay }: { post: Post; playing: string | null; o
             </div>
           )}
           <div className="mr-acts">
-            <a href={post.url} {...out} data-act="reply" aria-label={`${post.replies} ${post.replies === 1 ? 'reply' : 'replies'}. Read them on X`}>
+            <a href={post.url} {...out} data-act="reply" aria-label={`${short(post.replies)} ${post.replies === 1 ? 'reply' : 'replies'}. Read them on X`}>
               <MessageCircle size={17} strokeWidth={1.8} aria-hidden />
               <span>{short(post.replies)}</span>
             </a>
             <a href={`https://x.com/intent/retweet?tweet_id=${post.id}`} {...out} data-act="repost" aria-label="Repost on X">
               <Repeat2 size={19} strokeWidth={1.8} aria-hidden />
             </a>
-            <a href={`https://x.com/intent/like?tweet_id=${post.id}`} {...out} data-act="like" aria-label={`${post.likes} ${post.likes === 1 ? 'like' : 'likes'}. Like on X`}>
+            <a href={`https://x.com/intent/like?tweet_id=${post.id}`} {...out} data-act="like" aria-label={`${short(post.likes)} ${post.likes === 1 ? 'like' : 'likes'}. Like on X`}>
               <Heart size={17} strokeWidth={1.8} aria-hidden />
               <span>{short(post.likes)}</span>
             </a>

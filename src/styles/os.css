@@ -1008,8 +1008,9 @@
   position: absolute;
   top: 42px;
   right: 12px;
-  /* (clear of the Dock, and of the Bench folder in the corner under the line: os/wm.ts, DESK_ICONS) */
-  bottom: 116px;
+  /* (clear of the Dock, and of the Bench folder in the corner under the line: os/wm.ts, DESK_ICONS. More
+     where Bench has had to stand over the Dock's end: Surface.tsx says how much) */
+  bottom: var(--desk-foot, 116px);
   z-index: 2;
   /* Down the right-hand side, always at the one size and the one spacing (Dom, 27 Nov: nothing on the desk
      is ever drawn smaller; they were brought closer together, and shrunk, on a screen too short for them).
@@ -2686,6 +2687,8 @@ html[data-wm-busy] .dock__item .dock__label {
   padding: 0;
   list-style: none;
   pointer-events: none;
+  /* (an icon out of the line is the size it was in it) */
+  --desk-pitch: 96px;
 }
 
 .desk-free .desk__cell {

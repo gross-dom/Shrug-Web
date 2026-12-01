@@ -16,6 +16,9 @@
 // that system's own pictures and not tiles (os/icons-2002.tsx, public/icons/2002), as is the picture on the desk. And what Dom's pictures of that system's own showed (29 Nov): the
 // Dock's pane flat and close-set, the Finder's window with its count under the toolbar, a window that is not in
 // front seen through at its bar, and Shrug's mark in blue gel where that system had its X.
+// And the desk of 30 Nov as that year has it (Dom): Bench, the folder by itself in the desk's corner, with Updates,
+// Investor Portal, QuickTime Player and Weather in it and not out on the desk; and no Hall of Fame or Write,
+// which are today's alone. That year keeps the names ArtStore, Books and Jukebox, and its weather note.
 //   node era.cjs http://127.0.0.1:4273/
 const path = require('path')
 const A = require('./lib.cjs')
@@ -280,9 +283,12 @@ const check = (name, ok, detail = '') => {
   // ---- every window wears the year: a bar across its head, 22 high, its name in the middle and the lights in it.
   //      What would have been a page then is in a browser's window; the rest are the system's own
   const PAGES = { artstore: 'artstore', books: 'books', workspace: 'workspace', myvip: 'myvip', weather: 'weather', arcade: 'arcade' }
-  const NATIVE = ['messages', 'notes', 'about', 'terminal', 'mail', 'wallpapers', 'updates', 'portal', 'preview', 'quicktime', 'photobooth', 'youtube', 'modretro', 'investors', 'spotify', 'trash']
+  // (Bench is the folder in the desk's corner, with what is no longer out on the desk in it; Hall of Fame and
+  // Write are today's alone, as ModRetro is, and say so there: Dom, 30 Nov)
+  const NATIVE = ['messages', 'notes', 'about', 'terminal', 'mail', 'wallpapers', 'updates', 'portal', 'preview', 'quicktime', 'photobooth', 'youtube', 'modretro', 'investors', 'spotify', 'trash', 'bench', 'halloffame', 'write']
   const frames = {}
   const looks = {}
+  const later = {}
   const scans = []
   for (const app of [...NATIVE, ...Object.keys(PAGES)]) {
     t = await A.open(browser, { device: 'desktop', base: BASE, query: `still&empty&era=2002&open=${app}` })
@@ -346,6 +352,24 @@ const check = (name, ok, detail = '') => {
         const w = document.querySelector('.wf[data-open]')
         return { todays: !!w.querySelector('.vip__browse, .walls__grid, .walls-auto'), pane: !!w.querySelector('.dp, .dp-strip, .dp-tools'), says: w.querySelector('.notyet__what')?.textContent.trim(), small: w.querySelector('.notyet__small')?.textContent.trim(), back: w.querySelector('.notyet__box button')?.textContent.trim() }
       })
+    // (what is today's alone: its window in 2002 says it is not there, and has nothing of today's in it)
+    if (app === 'modretro' || app === 'halloffame' || app === 'write') later[app] = await p.evaluate(() => { const w = document.querySelector('.wf[data-open]'); return { what: w.querySelector('.notyet__what')?.textContent.trim() ?? null, small: w.querySelector('.notyet__small')?.textContent.trim() ?? null, back: w.querySelector('.notyet__box button')?.textContent.trim() ?? null, todays: !!w.querySelector('.mdwin, .md-shelf, .md-tile, .hfwin, .mr-chips, .mr-post, .pgwin, .pg-side, .pg-row, iframe') } })
+    // (the folder in the desk's corner: what is in it, as that year draws it, and that one click opens a thing in it)
+    if (app === 'bench') {
+      looks.bench = await p.evaluate(() => {
+        const w = document.querySelector('.wf[data-open]')
+        const of = (svg) => (svg && svg.dataset.own && svg.querySelector('image') && !svg.querySelector('path, rect, circle, ellipse, linearGradient') ? svg.dataset.own : null)
+        const items = [...w.querySelectorAll('.bench__item')]
+        const lock = w.querySelector('.bench__item[data-bench="updates"] svg[data-own] image[data-lock]')
+        const folder = w.querySelector('.bench__item[data-bench="updates"] svg')?.getBoundingClientRect()
+        const lr = lock?.getBoundingClientRect()
+        return { says: items.map((b) => `${b.dataset.bench}=${b.getAttribute('aria-label')}`).join(' | '), names: items.map((b) => b.querySelector('.bench__name').textContent.replace(/\s+/g, ' ').trim()).join(' | '), own: Object.fromEntries(items.map((b) => [b.dataset.bench, of(b.querySelector('.bench__icon svg'))])), sizes: [...new Set(items.map((b) => Math.round(b.querySelector('.bench__icon svg').getBoundingClientRect().width)))], lock: lock ? { file: lock.getAttribute('href').split('/').pop(), lowerLeft: lr.left - folder.left < 4 && folder.bottom - lr.bottom < 4 && lr.width < folder.width * 0.6 } : null, foot: w.querySelector('.portal__foot')?.textContent.replace(/\s+/g, ' ').trim() ?? null, inside: items.every((b) => { const r = b.getBoundingClientRect(); const o = w.getBoundingClientRect(); return r.left >= o.left && r.right <= o.right && r.bottom <= o.bottom }) }
+      })
+      await p.locator('.wf[data-open] .bench__item[data-bench="weather"]').click()
+      await p.waitForSelector('.wf[data-open][data-app="weather"] .wf__title', { timeout: 8000 }).catch(() => {})
+      await p.waitForTimeout(600)
+      looks.bench.opened = await p.evaluate(() => { const w = document.querySelector('.wf[data-active]'); return { front: w?.dataset.app ?? null, titled: w?.dataset.titled ?? null, era: document.querySelector('.os').dataset.era ?? null, still: !!document.querySelector('.wf[data-open][data-app="bench"]') } })
+    }
     if (app === 'updates') looks.updates = { button: [await css('.v-btn--pill', 'height'), await css('.v-btn--pill', 'borderRadius')].join(), second: await css('.upd-row:nth-child(2)', 'backgroundColor') }
     if (app === 'quicktime') looks.quicktime = { metal: /185, 185, 185/.test(await css('.wf__title', 'backgroundImage')) && /185, 185, 185/.test(await css('.wf__content > .ss-window', 'backgroundImage')), display: /223, 230, 203/.test(await css('.qt-lcd', 'backgroundImage')) }
     if (app === 'preview') looks.preview = { page: await css('.pv-main', 'backgroundColor'), keys: await css('.v-tb', 'height') }
@@ -488,10 +512,10 @@ const check = (name, ok, detail = '') => {
   // (Terminal's bar names the program and the terminal it is on, as that system's did: the app is still Case Studies.
   //  And Mail's names the mailbox that is open, as that system's did)
   const framed = (f) => f.high === 22 && f.across && f.centred && (f.name === f.label || (f.label === 'Case Studies' && f.name === 'Terminal — ttyp1') || (f.label === 'Mail' && f.name === 'In')) && f.lights === '4,8,14' && f.kitLights === 0 && f.errors === 0
-  check('in 2002 each of the twenty-two other windows has a bar across its head, 22 high, with its own name in the middle and the three lights in it, 14 across; the lights the kit left room for are gone; and nothing goes wrong opening any', all.length === 22 && all.every(([, f]) => framed(f)), off(framed))
+  check('in 2002 each of the twenty-five other windows has a bar across its head, 22 high, with its own name in the middle and the three lights in it, 14 across; the lights the kit left room for are gone; and nothing goes wrong opening any', all.length === 25 && all.every(([, f]) => framed(f)), off(framed))
   check('the bar is on the stripes, or on brushed metal where the application was (QuickTime Player, and the player Spotify is drawn as)', all.every(([app, f]) => f.ground) && looks.quicktime.metal && looks.spotify.first.metal, JSON.stringify({ quicktime: looks.quicktime, spotify: looks.spotify.first.metal }))
   const native = (f) => f.titled === 'native' && f.under === 1 && f.foot === 0 && f.tools === null
-  check('sixteen are the system’s own windows: what they hold starts under the bar, and they have no browser’s bars', NATIVE.every((app) => native(frames[app])), NATIVE.filter((app) => !native(frames[app])).map((app) => `${app} ${JSON.stringify(frames[app])}`).join(' ; '))
+  check('nineteen are the system’s own windows: what they hold starts under the bar, and they have no browser’s bars', NATIVE.length === 19 && NATIVE.every((app) => native(frames[app])), NATIVE.filter((app) => !native(frames[app])).map((app) => `${app} ${JSON.stringify(frames[app])}`).join(' ; '))
   const paged = (app) => { const f = frames[app]; return f.titled === 'web' && f.tools === 'Back,Forward,Stop,Refresh,Home' && f.url === `@http://${f.host}/${PAGES[app]}` && f.from === 'Internet zone' && f.under === 69 && f.foot === 17 && f.hidden }
   check('six would have been pages, and are in a browser’s window: five things it could be told to do, the line with the address this site answers to for that window, the page, and at the foot where it is from. The bars are a picture: nothing in them can be pressed, and they are kept from assistive technology', Object.keys(PAGES).every(paged), Object.keys(PAGES).filter((app) => !paged(app)).map((app) => `${app} ${JSON.stringify(frames[app])}`).join(' ; '))
   check('a window is dragged by its bar', looks.dragged === '60,40', looks.dragged)
@@ -504,6 +528,11 @@ const check = (name, ok, detail = '') => {
   check('Case Studies is the Terminal of the time: black Monaco at ten on white', looks.terminal.ground === 'rgb(255, 255, 255)' && looks.terminal.ink === 'rgb(0, 0, 0)' && looks.terminal.face === 'Monaco' && looks.terminal.size === '10px', JSON.stringify(looks.terminal))
   check('and it begins as that system’s did (Dom’s picture of one, 30 Nov): the day and time of the last login on ttyp1, “Welcome to Darwin!”, and what is typed after the shell’s own prompt, the machine and the place in brackets and then who is asking', /^Last login: [A-Z][a-z]{2} [A-Z][a-z]{2} [ \d]\d \d\d:\d\d:\d\d on ttyp1$/.test(looks.terminal.lines[0] ?? '') && looks.terminal.lines[1] === 'Welcome to Darwin!' && looks.terminal.lines[2] === '[shrug:~/case-studies] guest% ls', JSON.stringify(looks.terminal))
   check('there is no Wallpapers in 2002 (Dom, 30 Nov): asked for by an address there, its window says so as that system said such things, with the way back to today, and has nothing of today’s window or of a pane for choosing a picture', !looks.wallpapers.todays && !looks.wallpapers.pane && looks.wallpapers.says === 'Wallpapers is not available in 2002.' && looks.wallpapers.small === 'To use it, go back to today.' && looks.wallpapers.back === 'Back to Today', JSON.stringify(looks.wallpapers))
+  check('nor are ModRetro, Hall of Fame or Write there, which are today’s alone (Dom, 30 Nov): asked for by an address in 2002, each says so the same way, with no year to wait for, the way back to today, and nothing of today’s window', [['modretro', 'ModRetro'], ['halloffame', 'Hall of Fame'], ['write', 'Write']].every(([app, name]) => later[app] && later[app].what === `${name} is not available in 2002.` && later[app].small === 'To use it, go back to today.' && later[app].back === 'Back to Today' && !later[app].todays), JSON.stringify(later))
+  const bench = looks.bench
+  check('Bench, the folder in the desk’s corner (Dom, 30 Nov), has in it what is no longer out on the desk: QuickTime Player, Updates (which says it is locked, to someone who is not an LP), Weather and Investor Portal, in that order, their names under them, all inside the window, and “4 items” said', bench.says === `${A.IN_BENCH.map(([id, name]) => `${id}=${name}${id === 'updates' ? ', locked' : ''}`).join(' | ')}` && bench.names === A.IN_BENCH.map(([, name]) => name).join(' | ') && bench.foot === '4 items' && bench.inside, JSON.stringify(bench))
+  check('each of the four is that system’s own picture, all one size: QuickTime Player, the Documents folder for Updates with that system’s padlock at its lower left, Network Utility for the forecast, and a plain folder', JSON.stringify(bench.own) === JSON.stringify({ quicktime: 'quicktime-player', updates: 'folder-documents', weather: 'network-utility-cut', portal: 'folder' }) && bench.lock?.file === 'emblem-lock.png' && bench.lock.lowerLeft && bench.sizes.length === 1, JSON.stringify({ own: bench.own, lock: bench.lock, sizes: bench.sizes }))
+  check('one click on a thing in it opens that thing, in 2002 still: Weather is the forecast page in a browser’s window, in front, and the folder stays open behind it', bench.opened.front === 'weather' && bench.opened.titled === 'web' && bench.opened.era === '2002' && bench.opened.still, JSON.stringify(bench.opened))
   check('Updates is a list on white and pale blue with a gel button 20 high; Preview has its page on grey and gel buttons 22 high', looks.updates.button === '20px,10px' && looks.updates.second === 'rgb(237, 243, 254)' && looks.preview.page === 'rgb(143, 143, 143)' && looks.preview.keys === '22px', JSON.stringify({ wallpapers: looks.wallpapers, updates: looks.updates, preview: looks.preview }))
   check('QuickTime Player is brushed metal with a pale green display', looks.quicktime.metal && looks.quicktime.display, JSON.stringify(looks.quicktime))
   const sp = looks.spotify
@@ -643,30 +672,44 @@ const check = (name, ok, detail = '') => {
   await t.ctx.close()
 
   // The icons of that year are that system's own pictures (os/icons-2002.tsx, public/icons/2002), wherever an icon is
-  t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty&era=2002&open=preview,weather,arcade,portfolio' })
+  // (the Bench is open here too: Updates, Investor Portal and QuickTime Player are in it and not out on the desk. Dom, 30 Nov)
+  t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty&era=2002&open=preview,weather,arcade,portfolio,bench' })
   p = t.page
   await p.waitForSelector('.wf[data-open][data-app="finder"]', { timeout: 20000 })
+  await p.waitForSelector('.wf[data-open][data-app="bench"] .bench__item', { timeout: 20000 })
   await p.waitForSelector('.dock [data-dock-app="weather"]', { timeout: 20000 })
   await p.waitForTimeout(1500)
   const own = await p.evaluate(async () => {
     const of = (svg) => (svg && svg.dataset.own && svg.querySelector('image') && !svg.querySelector('path, rect, circle, ellipse, linearGradient') ? svg.dataset.own : null)
     const dock = Object.fromEntries([...document.querySelectorAll('.dock [data-dock-item]')].map((el) => [el.dataset.dockApp ?? 'link', of(el.querySelector('svg'))]))
     const desk = Object.fromEntries([...document.querySelectorAll('[data-desk]')].map((el) => [el.dataset.desk, of(el.querySelector('.desk__icon svg'))]))
+    const bench = Object.fromEntries([...document.querySelectorAll('.wf[data-app="bench"] .bench__item')].map((el) => [el.dataset.bench, of(el.querySelector('.bench__icon svg'))]))
+    // (what the desk has, by name and in its order: the line down its right, and then the folder that is by itself in its corner)
+    const named = [...document.querySelectorAll('[data-desk]')].map((el) => `${el.querySelector('.desk__name').textContent.replace(/\s+/g, ' ').trim()}${el.closest('.desk-free') && el.closest('.desk__cell').hasAttribute('data-corner') ? ' (in the corner)' : el.closest('.desk') ? '' : ' (?)'}`)
+    const corner = (() => { const r = document.querySelector('[data-desk="bench"]').getBoundingClientRect(); const shelf = document.querySelector('.dock__shelf').getBoundingClientRect(); const line = Math.max(...[...document.querySelectorAll('.desk [data-desk]')].map((el) => el.getBoundingClientRect().bottom)); return { right: Math.round(innerWidth - r.right), foot: Math.round(innerHeight - r.bottom), clearOfDock: r.left >= shelf.right, underLine: r.top >= line } })()
     const files = [...new Set([...document.querySelectorAll('svg[data-own] image')].map((i) => i.getAttribute('href')))]
     const got = await Promise.all(files.map(async (f) => { const r = await fetch(f); const b = await r.blob(); return r.ok && /image\/png/.test(b.type) && b.size > 2000 ? null : `${f} ${r.status}` }))
     const names = [...document.querySelectorAll('[data-desk] .desk__name')].map((n) => { const range = document.createRange(); range.selectNodeContents(n); const q = range.getBoundingClientRect(); return Math.round(Math.min(q.left, innerWidth - q.right)) })
     const sizes = [...document.querySelectorAll('[data-desk] .desk__icon svg[data-own]')].map((el) => Math.round(el.getBoundingClientRect().width))
-    const lock = document.querySelector('[data-desk="updates"] svg[data-own] image[data-lock]')
-    const folder = document.querySelector('[data-desk="updates"] svg').getBoundingClientRect()
+    const each = Object.fromEntries([...document.querySelectorAll('[data-desk]')].map((el) => [el.dataset.desk, Math.round(el.querySelector('.desk__icon svg[data-own]')?.getBoundingClientRect().width ?? 0)]))
+    // (the locked folder is in the Bench: its padlock is looked for there)
+    const lock = document.querySelector('.bench__item[data-bench="updates"] svg[data-own] image[data-lock]')
+    const folder = document.querySelector('.bench__item[data-bench="updates"] svg').getBoundingClientRect()
     const lr = lock?.getBoundingClientRect()
-    return { dock, desk, files: files.length, missing: got.filter(Boolean), names: Math.min(...names), sizes: [...new Set(sizes)], lock: lock ? { file: lock.getAttribute('href').split('/').pop(), lowerLeft: lr.left - folder.left < 4 && folder.bottom - lr.bottom < 4 && lr.width < folder.width * 0.6 } : null, shadow: getComputedStyle(document.querySelector('.dock [data-dock-app="finder"] svg')).filter, drawn: document.querySelectorAll('svg[data-thing]').length, proxy: getComputedStyle(document.querySelector('.wf[data-app="finder"] .ss-window__bar .heading'), '::before').backgroundImage.split('/').pop() }
+    return { dock, desk, bench, named, corner, files: files.length, missing: got.filter(Boolean), names: Math.min(...names), sizes: [...new Set(sizes)], each, lock: lock ? { file: lock.getAttribute('href').split('/').pop(), lowerLeft: lr.left - folder.left < 4 && folder.bottom - lr.bottom < 4 && lr.width < folder.width * 0.6 } : null, shadow: getComputedStyle(document.querySelector('.dock [data-dock-app="finder"] svg')).filter, drawn: document.querySelectorAll('svg[data-thing]').length, proxy: getComputedStyle(document.querySelector('.wf[data-app="finder"] .ss-window__bar .heading'), '::before').backgroundImage.split('/').pop() }
   })
   const DOCK_OWN = { finder: 'finder-128', messages: 'ichat', notes: 'help-viewer', terminal: 'terminal', mail: 'mail', workspace: 'internet-explorer-cut', store: 'iphoto', books: 'address-book', myvip: 'system-preferences', preview: 'preview', weather: 'network-utility-cut', arcade: 'chess', link: 'web-location', trash: 'trash-empty' }
-  const DESK_OWN = { updates: 'folder-documents', investors: 'setup-assistant', portal: 'folder', portfolio: 'hard-disk', 'one-pager': 'doc-pdf', quicktime: 'quicktime-player', photobooth: 'chess', spotify: 'itunes-3-cut' }
+  const DESK_OWN = { investors: 'setup-assistant', portfolio: 'hard-disk', 'one-pager': 'doc-pdf', photobooth: 'chess', spotify: 'itunes-3-cut', bench: 'folder' }
+  const BENCH_OWN = { quicktime: 'quicktime-player', updates: 'folder-documents', weather: 'network-utility-cut', portal: 'folder' }
   const differs = (want, got) => Object.keys({ ...want, ...got }).filter((k) => want[k] !== got[k]).map((k) => `${k}: ${got[k]} (wanted ${want[k]})`)
   check('in 2002 every icon in the Dock is that system’s own picture and nothing drawn here: the Finder’s face for Portfolio, iChat, Help Viewer, Terminal, Mail, Internet Explorer for Workspace, iPhoto for ArtStore, Address Book for Books, System Preferences for My VIP; Preview, Network Utility for the forecast and Chess for the game while they are open; the “@” on its spring; and the Trash', differs(DOCK_OWN, own.dock).length === 0, differs(DOCK_OWN, own.dock).join(' ; ') || JSON.stringify(own.dock))
-  check('so is every icon on the desk: the Documents folder for Updates with that system’s padlock at its lower left, the assistant’s tuxedo, a plain folder, the disk for Portfolio, a PDF for the one-pager, QuickTime Player, Chess, and iTunes for the Jukebox; and no Wallpapers, which that year’s desk does not have', differs(DESK_OWN, own.desk).length === 0 && own.lock?.file === 'emblem-lock.png' && own.lock.lowerLeft, (differs(DESK_OWN, own.desk).join(' ; ') || JSON.stringify(own.desk)) + ' ' + JSON.stringify(own.lock))
-  check('each of those pictures is there to be had (a PNG, answered), nothing of the kind is drawn here any more, the Dock adds no shadow to an icon that has its own, the small folder in Portfolio’s bar is that system’s, and on the desk they are all one size', own.files >= 20 && own.missing.length === 0 && own.drawn === 0 && own.shadow === 'none' && /^folder\.png/.test(own.proxy) && own.sizes.length === 1, JSON.stringify({ files: own.files, missing: own.missing, drawn: own.drawn, shadow: own.shadow, proxy: own.proxy, sizes: own.sizes }))
+  check('so is every icon on the desk: the assistant’s tuxedo, the disk for Portfolio, a PDF for the one-pager, Chess, iTunes for the Jukebox, and a plain folder for Bench; and no Wallpapers, YouTube, ModRetro, Hall of Fame or Write, which that year’s desk does not have', differs(DESK_OWN, own.desk).length === 0, differs(DESK_OWN, own.desk).join(' ; ') || JSON.stringify(own.desk))
+  check('and so is what is in the Bench: QuickTime Player, the Documents folder for Updates with that system’s padlock at its lower left, Network Utility for the forecast, and a plain folder for Investor Portal', differs(BENCH_OWN, own.bench).length === 0 && own.lock?.file === 'emblem-lock.png' && own.lock.lowerLeft, (differs(BENCH_OWN, own.bench).join(' ; ') || JSON.stringify(own.bench)) + ' ' + JSON.stringify(own.lock))
+  // (Dom, 30 Nov: Updates, Investor Portal, QuickTime Player and Weather are in the Bench, which is by itself at the desk's bottom right)
+  check('that year’s desk has, down its right, Accredited Investors Only, Portfolio, One-pager, Arcade and Jukebox, under the names they had then; and by itself in its bottom right corner, beside the Dock and under the line, the Bench', own.named.join(' | ') === 'Accredited Investors Only | Portfolio | One-pager | Arcade | Jukebox | Bench (in the corner)' && own.corner.right <= 16 && own.corner.foot <= 16 && own.corner.clearOfDock && own.corner.underLine, JSON.stringify({ named: own.named, corner: own.corner }))
+  check('each of those pictures is there to be had (a PNG, answered), nothing of the kind is drawn here any more, the Dock adds no shadow to an icon that has its own, and the small folder in Portfolio’s bar is that system’s', own.files >= 20 && own.missing.length === 0 && own.drawn === 0 && own.shadow === 'none' && /^folder\.png/.test(own.proxy), JSON.stringify({ files: own.files, missing: own.missing, drawn: own.drawn, shadow: own.shadow, proxy: own.proxy }))
+  // (the Bench is on the desk as the others are, though not in their line: it is held to their size)
+  check('and on the desk they are all one size, the Bench in its corner as the five in the line', own.sizes.length === 1, JSON.stringify({ sizes: own.sizes, each: own.each }))
   check('every name under an icon on the desk is whole and clear of the screen’s edge (they are bold that year, and wider)', own.names >= 6, `nearest ${own.names}px`)
   const web = await p.evaluate(() => { const el = document.querySelector('.dock [data-dock-link]'); const file = getComputedStyle(document.querySelector('.era-file__icon')); return { tag: el.tagName, href: el.getAttribute('href'), target: el.target, rel: el.rel, says: el.getAttribute('aria-label'), label: el.querySelector('.dock__label').textContent.trim(), wide: Math.round(el.getBoundingClientRect().width), file: file.backgroundImage.split('/').pop().replace(/["')]/g, ''), prompt: getComputedStyle(document.querySelector('.era-file__prompt')).display, name: (() => { const n = getComputedStyle(document.querySelector('.era-file__name')); return `${n.color} ${n.fontWeight} ${n.textShadow === 'none' ? 'flat' : 'shadowed'}` })() } })
   check('the “@” on its spring is a link to Shrug’s place on the web, in a tab of its own, and says so; and the script’s own file is that system’s picture of a file that is run, its name under it white, bold and shadowed as the desk’s other names are', web.name === 'rgb(255, 255, 255) 700 shadowed' && web.tag === 'A' && web.href === 'https://www.shrug.vc/' && web.target === '_blank' && /noopener/.test(web.rel) && web.says === 'shrug.vc: Shrug’s place on the web, opens in a new tab' && web.label === 'shrug.vc' && web.wide === 56 && web.file === 'doc-exec.png' && web.prompt === 'none', JSON.stringify(web))

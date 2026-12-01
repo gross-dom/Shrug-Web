@@ -741,7 +741,7 @@
 /* (at the far end of the bar, the small clear button a window with a toolbar had there. It showed and hid
    the toolbar; here it is a picture of one, as a browser's bars are) */
 .os[data-era='2002'] .pf .ss-window__bar .lead::after,
-.os[data-era='2002'] .wf[data-titled='native']:is([data-app='updates'], [data-app='portal'], [data-app='trash'], [data-app='wallpapers'], [data-app='preview']) .wf__title::after {
+.os[data-era='2002'] .wf[data-titled='native']:is([data-app='updates'], [data-app='portal'], [data-app='trash'], [data-app='bench'], [data-app='wallpapers'], [data-app='preview']) .wf__title::after {
   content: '';
   position: absolute;
   top: 6px;

@@ -1,10 +1,12 @@
 // axe over fixer T's screens on both layouts: node terminal-vip-axe.cjs [base]
 // The terminal; where VIP is (a link in the phone's Dock; the Drops conversation, a group chat; on the desktop the
-// stores' windows, ArtStore, Books and My VIP, their bars and the store's own pages in their frames, to a
-// visitor and to a member, and the ways to them); Log In, which is dark glass now; the two windows laid out
-// with the classes VIP's old window had, Wallpapers and Updates, with Preview, where a document opens; Mail;
-// the desk's other apps (QuickTime Player, Spotify, YouTube, Photo Booth, Photographs, a message to Shrug);
-// and Workspace, in every one of its colors, with its photographs, BTS, Notable Owners and the chair's page.
+// stores' windows, Own, Read and My VIP (Own and Read were ArtStore and Books until 30 Nov), their bars and
+// the store's own pages in their frames, to a visitor and to a member, and the ways to them); Log In, which is
+// dark glass now; the two windows laid out with the classes VIP's old window had, Wallpapers and Updates, with
+// Preview, where a document opens; Mail; the desk's other apps (Song, YouTube, Photo Booth with its Zoom wall,
+// Write, Photographs, a message to Shrug); the Bench folder in the desk's corner and what opens from it
+// (QuickTime Player, Investor Portal; Weather and Updates are come to by their addresses); and Workspace, in
+// every one of its colors, with its photographs, BTS, Notable Owners and the chair's page.
 const A = require('./lib.cjs')
 const path = require('path')
 const AXE = (() => {
@@ -73,25 +75,28 @@ const arrived = (p) => p.waitForFunction(() => !document.getElementById('boot') 
   await F('myvip').locator('.ui-door').waitFor({ timeout: 20000 }); await p.waitForTimeout(400)
   await run(p, 'desktop My VIP, the window, its bar and the doors to the stores', '.wf[data-app="myvip"]')
   await runIn(await inside('myvip'), 'desktop My VIP, for a visitor, in its frame')
-  // ArtStore, to a visitor: the six pieces, and one of them
+  // Own, to a visitor: the six pieces, and one of them
   await p.click('[data-dock-app="store"]')
   await F('store').locator('.ui-prod').first().waitFor({ timeout: 20000 }); await p.waitForTimeout(400)
-  await run(p, 'desktop ArtStore, the window and its bar', '.wf[data-app="store"]')
-  await runIn(await inside('store'), 'desktop ArtStore, the six pieces in its frame')
+  await run(p, 'desktop Own, the window and its bar', '.wf[data-app="store"]')
+  await runIn(await inside('store'), 'desktop Own, the six pieces in its frame')
   await F('store').locator('.ui-prod').first().click(); await F('store').locator('.ui-col .ui-btn').first().waitFor({ timeout: 20000 }); await p.waitForTimeout(400)
-  await runIn(await inside('store'), 'desktop ArtStore, a piece')
+  await runIn(await inside('store'), 'desktop Own, a piece')
   await F('store').locator('.ui-col .ui-btn').first().click(); await F('store').locator('input.ui-in[type=email]').waitFor({ timeout: 20000 }); await p.waitForTimeout(400)
-  await runIn(await inside('store'), 'desktop ArtStore, a visitor\'s checkout')
-  // Books, to a visitor: the shelf, the Library, and a book's own page
+  await runIn(await inside('store'), 'desktop Own, a visitor\'s checkout')
+  // Read, to a visitor: the shelf, the Library (where a document that costs points asks before it opens: Dom, 30 Nov), and a book's own page
   await p.click('[data-dock-app="books"]')
   await p.waitForSelector('.wf[data-app="books"][data-open] .bk-open', { timeout: 20000 }); await p.waitForTimeout(400)
-  await run(p, 'desktop Books, the shelf', '.wf[data-app="books"]')
+  await run(p, 'desktop Read, the shelf', '.wf[data-app="books"]')
   await p.locator('.wf[data-app="books"] .bk-side button', { hasText: 'Library' }).click(); await p.waitForTimeout(300)
-  await run(p, 'desktop Books, the Library for a visitor', '.wf[data-app="books"]')
+  await run(p, 'desktop Read, the Library for a visitor', '.wf[data-app="books"]')
+  await p.locator('.wf[data-app="books"] .bk-open[data-reading="locked"]').first().click(); await p.waitForSelector('.wf[data-app="books"] .bk-ask', { timeout: 8000 }); await p.waitForTimeout(300)
+  await run(p, 'desktop Read, a document that costs points asked for by a visitor', '.wf[data-app="books"]')
+  await p.locator('.wf[data-app="books"] .bk-ask__no').click(); await p.waitForTimeout(300)
   await p.locator('.wf[data-app="books"] .bk-side button', { hasText: 'Book Store' }).click(); await p.waitForTimeout(300)
   await p.locator('.wf[data-app="books"] .bk-open').nth(1).click(); await F('books').locator('.ui-col .ui-btn').first().waitFor({ timeout: 20000 }); await p.waitForTimeout(400)
-  await run(p, 'desktop Books, the window with a book open', '.wf[data-app="books"]')
-  await runIn(await inside('books'), 'desktop Books, a book to pre-order, in its frame')
+  await run(p, 'desktop Read, the window with a book open', '.wf[data-app="books"]')
+  await runIn(await inside('books'), 'desktop Read, a book to pre-order, in its frame')
   await p.click('[data-menu-title="go"]'); await p.waitForTimeout(300)
   await run(p, 'desktop Go menu, the stores in it', '[data-menu="go"]')
   await p.keyboard.press('Escape'); await p.waitForTimeout(200)
@@ -109,16 +114,16 @@ const arrived = (p) => p.waitForFunction(() => !document.getElementById('boot') 
   await run(p, 'desktop, the account\'s sheet', '.account')
   await run(p, 'desktop menu bar, logged in', '.menubar')
   await p.keyboard.press('Escape'); await p.waitForTimeout(300)
-  // A member: a book's page with their points on it, the Library, and ArtStore's bar with their balance
-  await runIn(await inside('books'), 'desktop Books, a book, for a member')
-  await run(p, 'desktop Books, the bar with a balance', '.wf[data-app="books"]')
+  // A member: a book's page with their points on it, and Own's bar with their balance
+  await runIn(await inside('books'), 'desktop Read, a book, for a member')
+  await run(p, 'desktop Read, the bar with a balance', '.wf[data-app="books"]')
   await p.click('[data-dock-app="store"]'); await p.waitForTimeout(500)
-  await run(p, 'desktop ArtStore, the bar with a balance', '.wf[data-app="store"]')
+  await run(p, 'desktop Own, the bar with a balance', '.wf[data-app="store"]')
   await p.locator('.wf[data-app="store"] .storebar__name').click(); await F('store').locator('.ui-prod').first().waitFor({ timeout: 20000 })
   await F('store').locator('.ui-prod').nth(2).click(); await F('store').locator('.ui-col .ui-btn').first().waitFor({ timeout: 20000 }); await p.waitForTimeout(500)
-  await runIn(await inside('store'), 'desktop ArtStore, a piece, for a member, with points to use')
+  await runIn(await inside('store'), 'desktop Own, a piece, for a member, with points to use')
   await F('store').locator('.ui-col .ui-btn').first().click(); await F('store').locator('.ui-btn', { hasText: 'Pay with card' }).waitFor({ timeout: 20000 }); await p.waitForTimeout(400)
-  await runIn(await inside('store'), 'desktop ArtStore, a member\'s checkout')
+  await runIn(await inside('store'), 'desktop Own, a member\'s checkout')
   // My VIP, to a member: home (there is no pack to open), then the card's own page from the card on it, and home again
   await p.click('[data-dock-app="myvip"]'); await F('myvip').locator('.mc').first().waitFor({ timeout: 20000 }); await p.waitForTimeout(600)
   await runIn(await inside('myvip'), 'desktop My VIP, a member\'s home')
@@ -187,7 +192,9 @@ const arrived = (p) => p.waitForFunction(() => !document.getElementById('boot') 
   await p.locator('.wf[data-app="wallpapers"] .walls-tile').first().click(); await p.waitForTimeout(700)
   await run(p, 'desktop Wallpapers, one open large', '.wf[data-app="wallpapers"]')
   await t.ctx.close()
-  // The desk's other apps (design/v1): QuickTime Player, Spotify, YouTube, Photographs, a message to Shrug, Photo Booth
+  // The desk's other apps (design/v1): Song, YouTube, Photographs, a message to Shrug, Photo Booth; and Write,
+  // of 30 Nov. QuickTime Player is opened from the Bench, the folder in the desk's corner, where it is kept now
+  // with Updates, Weather and Investor Portal (Dom, 30 Nov)
   const W = (app) => `.wf[data-app="${app}"]`
   const fresh = async (query) => {
     t = await A.open(browser, { device: 'desktop', base: BASE, query: `still&empty${query}`, reducedMotion: true })
@@ -198,24 +205,33 @@ const arrived = (p) => p.waitForFunction(() => !document.getElementById('boot') 
     await p.locator(`[data-desk="${id}"]`).dblclick()
     await p.waitForSelector(`${W(app)}[data-open]`, { timeout: 15000 }); await p.waitForTimeout(700)
   }
+  /** One of the four in the Bench, opened from the folder's window: a double-click on the folder, then a click on its icon there. */
+  const fromBench = async (id) => {
+    await A.fromBench(p, id)
+    await p.waitForSelector(`${W(id)}[data-open]`, { timeout: 15000 }); await p.waitForTimeout(700)
+  }
   await fresh('')
   await run(p, 'desktop, the desk\'s icons', '.desk')
-  await fromDesk('quicktime')
+  await run(p, 'desktop, the Bench folder in the desk\'s corner', '.desk-free')
+  await fromBench('quicktime')
   await run(p, 'desktop QuickTime Player, on its poster', W('quicktime'))
   await p.locator('.qt-big').click(); await p.waitForTimeout(1200)
   await run(p, 'desktop QuickTime Player, playing', W('quicktime'))
   await run(p, 'desktop Dock, QuickTime Player in it after the rule', '.dock')
   await p.locator(`${W('quicktime')} button[aria-label^="Close"]`).click(); await p.waitForTimeout(400)
+  // (the folder's own window, which is left in front: its four, and how many it says there are)
+  await run(p, 'desktop Bench, the folder with its four, Updates locked', W('bench'))
+  await p.locator(`${W('bench')} button[aria-label^="Close"]`).click(); await p.waitForTimeout(400)
   await fromDesk('spotify')
-  await run(p, 'desktop Spotify, Home', W('spotify'))
+  await run(p, 'desktop Song, Home', W('spotify'))
   await p.locator(`${W('spotify')} .sp-lib .sp-item`).first().click(); await p.waitForTimeout(400)
-  await run(p, 'desktop Spotify, the podcasts', W('spotify'))
+  await run(p, 'desktop Song, the podcasts', W('spotify'))
   await p.locator(`${W('spotify')} button.sp-row`).first().click(); await p.waitForTimeout(400)
-  await run(p, 'desktop Spotify, an episode picked', W('spotify'))
+  await run(p, 'desktop Song, an episode picked', W('spotify'))
   await p.locator(`${W('spotify')} .sp-lib .sp-item`).nth(1).click(); await p.waitForTimeout(400)
-  await run(p, 'desktop Spotify, a playlist', W('spotify'))
+  await run(p, 'desktop Song, a playlist', W('spotify'))
   await p.locator(`${W('spotify')} .sp-search input`).fill('zzzz'); await p.waitForTimeout(300)
-  await run(p, 'desktop Spotify, a search that finds nothing', W('spotify'))
+  await run(p, 'desktop Song, a search that finds nothing', W('spotify'))
   await p.locator(`${W('spotify')} button[aria-label^="Close"]`).click(); await p.waitForTimeout(400)
   await fromDesk('youtube')
   await run(p, 'desktop YouTube', W('youtube'))
@@ -224,18 +240,29 @@ const arrived = (p) => p.waitForFunction(() => !document.getElementById('boot') 
   await p.locator(`${W('youtube')} .yt-search input`).fill('zzzz'); await p.waitForTimeout(300)
   await run(p, 'desktop YouTube, a search that finds nothing', W('youtube'))
   await p.locator(`${W('youtube')} button[aria-label^="Close"]`).click(); await p.waitForTimeout(400)
+  // (Photo Booth has no door now: a visitor is asked for the camera straight away, as a member was. What needs
+  // an account asks for one: the Zoom wall, at the bottom left, lets down Log In for a visitor. Dom, 30 Nov)
   await fromDesk('photobooth')
-  await run(p, 'desktop Photo Booth, the door for a visitor', W('photobooth'))
-  await p.locator(`${W('photobooth')} .pb-msg .pb-btn`).click(); await p.waitForTimeout(400)
+  await run(p, 'desktop Photo Booth, asking a visitor for the camera', W('photobooth'))
+  await p.locator(`${W('photobooth')} .pb-seg button[aria-label="The Zoom wall"]`).click(); await p.waitForSelector('.account input[type=email]', { timeout: 8000 }); await p.waitForTimeout(400)
   await run(p, 'desktop Log In, asked for by Photo Booth', '.account')
   await p.locator('.account input[type=email]').fill('riley@example.test'); await p.keyboard.press('Enter'); await p.waitForTimeout(900)
   await p.keyboard.type('4155550134'); await p.keyboard.press('Enter'); await p.waitForTimeout(900)
   await p.keyboard.type('246810'); await p.waitForTimeout(1500)
   await p.locator('.account input[type=text]').fill('Riley Chen'); await p.locator('.account__go').click(); await p.waitForTimeout(1800)
-  await run(p, 'desktop Photo Booth, asking for the camera', W('photobooth'))
+  await run(p, 'desktop Photo Booth, asking a member for the camera', W('photobooth'))
+  await p.locator(`${W('photobooth')} .pb-seg button[aria-label="The Zoom wall"]`).click(); await p.waitForSelector(`${W('photobooth')} .pb-zoom li`, { timeout: 8000 }); await p.waitForTimeout(500)
+  await run(p, 'desktop Photo Booth, the Zoom wall', W('photobooth'))
+  await p.locator(`${W('photobooth')} .pb-shutter.back`).click(); await p.waitForSelector(`${W('photobooth')} .pb-msg .pb-btn`, { timeout: 8000 }); await p.waitForTimeout(300)
   await p.locator(`${W('photobooth')} .pb-msg .pb-btn`).click(); await p.waitForTimeout(1500)
   await run(p, 'desktop Photo Booth, after the camera is asked for', W('photobooth'))
   await p.locator(`${W('photobooth')} button[aria-label^="Close"]`).click(); await p.waitForTimeout(400)
+  // Write, the notebook of pages that came to the desk on 30 Nov, as it opens from there. (ModRetro's shelf and
+  // Hall of Fame, which came with it, are looked over by their own checks: modretro.cjs, halloffame.cjs)
+  await fromDesk('write')
+  await p.waitForSelector(`${W('write')} .pg-side .pg-row`, { timeout: 15000 }); await p.waitForTimeout(500)
+  await run(p, 'desktop Write, a page open beside its list', W('write'))
+  await p.locator(`${W('write')} button[aria-label^="Close"]`).click(); await p.waitForTimeout(400)
   await fromDesk('wallpapers')
   await run(p, 'desktop Wallpapers, with its sections of pictures', W('wallpapers'))
   await p.locator(`${W('wallpapers')} .walls-photo`).first().click(); await p.waitForTimeout(700)
@@ -305,8 +332,9 @@ const arrived = (p) => p.waitForFunction(() => !document.getElementById('boot') 
   await run(p, 'desktop (touch) Wallpapers', '.wf[data-app="wallpapers"]')
   await run(p, 'desktop (touch) Dock, VIP a link in it', '.dock')
   await t.ctx.close()
-  // What Dom's notes of 27 Nov added: Accredited Investors Only (each kind of page it has), Investor Portal,
-  // the desk's line of eleven icons, a locked exchange in Mail, and Workspace's catalogue
+  // What Dom's notes of 27 Nov added: Accredited Investors Only (each kind of page it has), Investor Portal
+  // (in the Bench since 30 Nov), the desk's line of icons (ten of them now), a locked exchange in Mail, and
+  // Workspace's catalogue
   t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty', reducedMotion: true })
   p = t.page
   await arrived(p); await p.waitForTimeout(1500)
@@ -322,10 +350,12 @@ const arrived = (p) => p.waitForFunction(() => !document.getElementById('boot') 
   await p.locator(`${I} input[type=text]`).fill('Pat Example'); await p.locator(`${I} input[type=email]`).fill('pat@example.com'); await p.locator(`${I} .inv-go`).click(); await p.waitForTimeout(1500)
   await run(p, 'desktop Accredited Investors Only, its last page', I)
   await p.locator(`${I} .inv-go`).click(); await p.waitForTimeout(400)
-  await p.locator('[data-desk="portal"]').dblclick(); await p.waitForSelector(`${W('portal')}[data-open]`, { timeout: 15000 }); await p.waitForTimeout(500)
+  await fromBench('portal')
   await run(p, 'desktop Investor Portal, empty', W('portal'))
   await p.locator(`${W('portal')} button[aria-label^="Close"]`).click(); await p.waitForTimeout(400)
-  await run(p, 'desktop the line of eleven icons', '.desk')
+  await p.locator(`${W('bench')} button[aria-label^="Close"]`).click(); await p.waitForTimeout(400)
+  await run(p, 'desktop the line of ten icons', '.desk')
+  await run(p, 'desktop the Bench by itself in the corner', '.desk-free')
   await t.ctx.close()
   t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty&open=mail', reducedMotion: true })
   p = t.page

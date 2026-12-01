@@ -77,11 +77,13 @@ const out = path.join(__dirname, '..', 'audit', 'shots')
   }
 
   // ---- The stores and the one-pager are apps of the phone's own (Dom, 27 Nov: they were links that opened
-  // in a tab of their own): Workspace in the Dock, and the one-pager, ArtStore and Books on the Home Screen
-  // after Case Studies. Nothing on the Home Screen is a link out, and VIP's old link is gone ----
-  const stores = await page.evaluate(() => ({ links: document.querySelectorAll('.sb-home a.sb-icon').length, home: [...document.querySelectorAll('.sb-grid > button.sb-icon')].map((b) => b.getAttribute('aria-label')), dock: [...document.querySelectorAll('.sb-dock > button.sb-icon')].map((b) => b.getAttribute('aria-label')), drawn: [...document.querySelectorAll('.sb-home button.sb-icon')].every((b) => !!b.querySelector('.sb-icon__tile svg')) }))
-  say(stores.links === 0 && stores.home.join(' | ') === 'Case Studies | One-pager | ArtStore | Books' && stores.dock.length === 4 && /^Workspace/.test(stores.dock[3]) && stores.drawn, 'Case Studies, the one-pager, ArtStore and Books are on the Home Screen and Workspace is the last icon in the Dock, each an app under its own tile: nothing there is a link out of the site', JSON.stringify(stores))
-  for (const [label, id, inside] of [['Workspace', 'workspace', '.wsp-slab'], ['ArtStore', 'store', '.st-list'], ['Books', 'books', '.st-list'], ['One-pager', 'preview', '.pp-page']]) {
+  // in a tab of their own): Workspace in the Dock, and the one-pager, Own and Read on the Home Screen after
+  // Case Studies (Own was ArtStore and Read was Books until 30 Nov, when Dom gave them their new names).
+  // Nothing on the Home Screen is a link out, and VIP's old link is gone ----
+  const stores = await page.evaluate(() => ({ links: document.querySelectorAll('.sb-home a.sb-icon').length, home: [...document.querySelectorAll('.sb-grid > button.sb-icon')].map((b) => b.getAttribute('aria-label')), under: [...document.querySelectorAll('.sb-grid > button.sb-icon .sb-icon__name')].map((el) => el.textContent.trim()), dock: [...document.querySelectorAll('.sb-dock > button.sb-icon')].map((b) => b.getAttribute('aria-label')), drawn: [...document.querySelectorAll('.sb-home button.sb-icon')].every((b) => !!b.querySelector('.sb-icon__tile svg')) }))
+  say(stores.links === 0 && stores.home.join(' | ') === 'Case Studies | One-pager | Own | Read' && stores.dock.length === 4 && /^Workspace/.test(stores.dock[3]) && stores.drawn, 'Case Studies, the one-pager, Own and Read are on the Home Screen, the two stores under their new names (they were ArtStore and Books), and Workspace is the last icon in the Dock, each an app under its own tile: nothing there is a link out of the site', JSON.stringify(stores))
+  say(stores.under.join(' | ') === stores.home.join(' | '), 'and the name under each tile is the name it is read out by: nothing still says ArtStore or Books', stores.under.join(' | '))
+  for (const [label, id, inside] of [['Workspace', 'workspace', '.wsp-slab'], ['Own', 'store', '.st-list'], ['Read', 'books', '.st-list'], ['One-pager', 'preview', '.pp-page']]) {
     const tabs = ctx.pages().length
     await page.locator(`.sb-icon[aria-label^="${label}"]`).first().tap()
     await page.waitForSelector(`${front(id)} ${inside}`, { timeout: 8000, state: 'attached' }).catch(() => {})

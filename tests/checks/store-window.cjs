@@ -1,8 +1,10 @@
-// The stores, as windows of the desktop: ArtStore (the art), Books (the books) and My VIP (what is a member's:
+// The stores, as windows of the desktop: Own (the art), Read (the books) and My VIP (what is a member's:
 // their pack, card, points, orders and address). Each shows the store's own pages in a frame, for its own
 // room; one login, one balance and one address do for all of them. Workspace, which sells the chair, has its
 // own check (workspace.cjs). (The site is built as a demo until the store's server is live: nothing is sent
 // or charged, any six digits but 000000 are right, and an address beginning "lp" is on the list.)
+// (Own was ArtStore and Read was Books until Dom renamed them, 30 Nov; the desk of 2002 keeps the old names.
+// Their ids, `store` and `books`, are as they were.)
 //   node store-window.cjs http://127.0.0.1:4273/
 const A = require('./lib.cjs')
 const BASE = process.argv[2] || A.BASE
@@ -101,7 +103,22 @@ const check = (name, ok, detail = '') => {
       return buttons.length > 0 && buttons.every((b) => { const r = b.getBoundingClientRect(); return r.top >= c.top - 1 && r.bottom <= c.bottom + 1 })
     })
 
-  // ================= ArtStore, to a visitor: six pieces, in dollars, and nothing else of the store's
+  /** The dialog that asks before a book of the Library that costs points is unlocked, if it is up: what it is,
+   * what it is called and says, its button and whether that can be pressed, anything it has said is wrong,
+   * and what the keyboard is on if it is in the dialog. */
+  const asking = (p) =>
+    p.evaluate((W) => {
+      const ask = document.querySelector(`${W} .bk-ask`)
+      if (!ask) return null
+      const go = ask.querySelector('.bk-ask__go')
+      return { is: `${ask.getAttribute('role')}${ask.getAttribute('aria-modal') === 'true' ? ', modal' : ''}`, named: ask.getAttribute('aria-label'), says: ask.querySelector('.bk-ask__box').innerText.replace(/\s*\n\s*/g, ' | '), go: go.textContent.trim(), cannot: go.disabled, told: [...ask.querySelectorAll('[role=alert]')].map((el) => el.textContent.trim()).join(' / '), keyboard: ask.contains(document.activeElement) ? document.activeElement.textContent.trim() : null }
+    }, WIN('books'))
+  /** The book that is open in Read's reader, by the name in its bar; null if none is. */
+  const readerOn = (p) => p.evaluate((W) => (document.querySelector(`${W} .rd`) ? (document.querySelector(`${W} .rdbar__title`)?.textContent ?? '') : null), WIN('books'))
+  /** What the Library costs: free to read, and what the two that cost points say on their covers until they are unlocked. */
+  const LIBRARY = 'Frequently Asked: Preview | In Their Words: 10 points | The Portfolio: 20 points'
+
+  // ================= Own (the art), to a visitor: six pieces, in dollars, and nothing else of the store's
   let t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty' })
   let p = t.page
   await p.waitForTimeout(1600)
@@ -111,7 +128,8 @@ const check = (name, ok, detail = '') => {
   await p.waitForTimeout(400)
   let b = await bar(p, 'store')
   let at = await inFrame(p, 'store')
-  check('ArtStore opens 1120 by 720 on its own room of the store: its name in the bar, nothing said in the bar’s middle, and no balance for a visitor', (await sizeOf(p, 'store')) === '1120x720' && b.name === 'ArtStore*' && b.says === '' && b.wallet === null && at.path === '/vip/store/' && at.search === '?k=art', JSON.stringify({ b, at }))
+  const named = (p, app) => p.locator(WIN(app)).getAttribute('aria-label')
+  check('Own opens 1120 by 720 on its own room of the store: its name in the bar and on its window, nothing said in the bar’s middle, and no balance for a visitor', (await sizeOf(p, 'store')) === '1120x720' && b.name === 'Own*' && (await named(p, 'store')) === 'Own' && b.says === '' && b.wallet === null && at.path === '/vip/store/' && at.search === '?k=art', JSON.stringify({ b, at, named: await named(p, 'store') }))
   const art = await f.locator('body').evaluate(() => ({ own: !!document.querySelector('.ui-top'), demo: !!document.querySelector('.demo'), pack: !!document.querySelector('#stage'), names: [...document.querySelectorAll('.ui-prod')].map((el) => el.textContent.replace(/\s+/g, ' ').trim()) }))
   // (No price is said on the shelf, Dom 27 Nov: a piece says its price on its own page, which is looked at below)
   // (Each piece is sold two ways, on acrylic and framed, each a product: the shelf shows a piece once. And nothing
@@ -163,7 +181,7 @@ const check = (name, ok, detail = '') => {
     await f.locator('.ui-prod').first().waitFor({ timeout: 20000 })
     await p.waitForTimeout(250)
   }
-  check('no piece scrolls at the window\'s size; each has an address of its own in the frame, and the name in the bar leads back to all six', fits.every((v) => v.over <= 0 && v.wide <= 0 && /^\?k=art&p=art-\d$/.test(v.p) && v.front === 'ArtStore'), JSON.stringify(fits))
+  check('no piece scrolls at the window\'s size; each has an address of its own in the frame, and the name in the bar leads back to all six', fits.every((v) => v.over <= 0 && v.wide <= 0 && /^\?k=art&p=art-\d$/.test(v.p) && v.front === 'Own'), JSON.stringify(fits))
   check('a visitor can buy any of them: beside the button is what it costs and that it can be had now, with nothing added for shipping', fits.every((v) => v.says === 'Own today' && v.line === '$150 · Available now'), JSON.stringify(fits.map((v) => [v.says, v.line])))
 
   // ---- logging in while a piece is being looked at: still on it, no pack over it, and the price is theirs
@@ -205,6 +223,7 @@ const check = (name, ok, detail = '') => {
   check('with nowhere on file to send it, the address is asked for once, and the button says what will be paid', pay === 'Pay $130', pay)
   check('…and with the address asked for, where the column is taller than its room, the heading is still at its head and in sight: it is the rest that is scrolled under it', coHead.says === 'Checkout' && coHead.top >= 0 && coHead.top <= 4 && coHead.inView, JSON.stringify(coHead))
   check('bought: the receipt says it is theirs, which way it is made, and what was paid, with no number of an edition; the balance in the bar has come down', /It’s yours\./.test(receipt) && /Item \| America Must Win, Acrylic/.test(receipt) && !/No\. \d+ of|Edition/.test(receipt) && /\$130/.test(receipt) && b.wallet === '0', JSON.stringify({ receipt: receipt.slice(0, 300), b }))
+  check('the way back from the receipt is to the window by its name, Own, with My VIP beside it', /\| Back to Own \| View in My VIP$/.test(receipt), receipt.slice(-60))
 
   // ---- "View in My VIP" opens the other window, on what is theirs: there is no pack to open first
   await f.locator('a.ui-btn.sec', { hasText: 'My VIP' }).click()
@@ -232,25 +251,29 @@ const check = (name, ok, detail = '') => {
   b = await bar(p, 'myvip')
   let home = await words(v, 'body')
   const doors = (await p.locator(`${WIN('myvip')} .myvip__door b`).allInnerTexts()).join(' | ')
-  check('My VIP: their card, what they have, the order from ArtStore and the address they typed there', at.path === '/vip/store/' && at.search === '?k=yours' && b.says === '' && (await v.locator('.mc.m-standard').count()) === 1 && /America Must Win/.test(home) && /1 Example St/.test(home) && /Balance \| 0/.test(home), JSON.stringify({ at, b, home: home.slice(0, 500) }))
+  check('My VIP: their card, what they have, the order from Own and the address they typed there', at.path === '/vip/store/' && at.search === '?k=yours' && b.says === '' && (await v.locator('.mc.m-standard').count()) === 1 && /America Must Win/.test(home) && /1 Example St/.test(home) && /Balance \| 0/.test(home), JSON.stringify({ at, b, home: home.slice(0, 500) }))
   check('…and how their points came: awarded, and when', /Points awarded \| Member since \d{4} \| \+200/.test(home), home.slice(home.indexOf('Points awarded') - 40, home.indexOf('Points awarded') + 80))
   const vip = await v.locator('body').evaluate(() => ({ how: [...document.querySelectorAll('.ui-how h3, .ui-how b, .ui-how dt')].map((x) => x.textContent.trim()).join(' | '), out: [...document.querySelectorAll('button, a')].filter((x) => /sign out|log out/i.test(x.textContent)).length, total: document.querySelector('.mc')?.textContent.replace(/\s+/g, ' ') ?? '' }))
   const mark = await p.evaluate((W) => ({ mark: document.querySelector(`${W} .storebar__name`).textContent.trim(), left: Math.round(document.querySelector(`${W} .storebar__name`).getBoundingClientRect().left - document.querySelector(W).getBoundingClientRect().left), wallet: document.querySelectorAll(`${W} .storebar__wallet`).length }), WIN('myvip'))
-  check('its name, My VIP, is at the window’s top left, set as ArtStore sets its own, with no balance beside it (the card has it); the page has no section on how points work (what they are is said under the pointer, on Balance); the card says TOTAL POINTS; and Log Out is not in it', mark.mark === 'My VIP' && mark.left < 140 && mark.wallet === 0 && !/How points work|More details soon/.test(home) && !/Spend/.test(home) && /TOTAL POINTS/i.test(vip.total) && vip.out === 0, JSON.stringify({ mark, vip: { out: vip.out, total: vip.total.slice(0, 120) }, how: home.slice(home.indexOf('How points work'), home.indexOf('How points work') + 110) }))
-  check('three doors along its head lead into the stores', doors === 'ArtStore | Books | Workspace', doors)
+  check('its name, My VIP, is at the window’s top left, set as Own sets its own, with no balance beside it (the card has it); the page has no section on how points work (what they are is said under the pointer, on Balance); the card says TOTAL POINTS; and Log Out is not in it', mark.mark === 'My VIP' && mark.left < 140 && mark.wallet === 0 && !/How points work|More details soon/.test(home) && !/Spend/.test(home) && /TOTAL POINTS/i.test(vip.total) && vip.out === 0, JSON.stringify({ mark, vip: { out: vip.out, total: vip.total.slice(0, 120) }, how: home.slice(home.indexOf('How points work'), home.indexOf('How points work') + 110) }))
+  // (by the names the stores go by now: Dom, 30 Nov)
+  check('three doors along its head lead into the stores', doors === 'Own | Read | Workspace', doors)
   check('My VIP is not wider than its window', at.wide <= 0, JSON.stringify(at))
 
-  // ---- the door to Books: five books, and the address is not asked for again
-  await p.locator(`${WIN('myvip')} .myvip__door`, { hasText: 'Books' }).click()
+  // ---- the door to Read: five books, and the address is not asked for again
+  /** One of My VIP's doors, by the name on it. */
+  const doorTo = (p, name) => p.locator(`${WIN('myvip')} .myvip__door`, { has: p.locator('b', { hasText: new RegExp(`^${name}$`) }) })
+  await doorTo(p, 'Read').click()
   await p.waitForSelector(`${WIN('books')}[data-open] .bk-open`, { timeout: 20000 })
   await p.waitForTimeout(500)
   const shelf = async () => (await p.locator(`${WIN('books')} .bk-open`).evaluateAll((els) => els.map((el) => `${el.querySelector(':scope > b').textContent}${el.querySelector('.bk-tab') ? `: ${el.querySelector('.bk-tab').textContent.trim()}` : ''}`))).join(' | ')
-  check('a door opens that store\'s window in front: Books, at 1120 by 720, on its shelf', (await front(p)) === 'books' && (await sizeOf(p, 'books')) === '1120x720', JSON.stringify({ front: await front(p), size: await sizeOf(p, 'books') }))
+  check('a door opens that store\'s window in front: Read, at 1120 by 720, on its shelf, with its name on the window and in its bar', (await front(p)) === 'books' && (await sizeOf(p, 'books')) === '1120x720' && (await named(p, 'books')) === 'Read' && (await p.locator(`${WIN('books')} .bkbar__title`).innerText()) === 'Read', JSON.stringify({ front: await front(p), size: await sizeOf(p, 'books'), named: await named(p, 'books'), title: await p.locator(`${WIN('books')} .bkbar__title`).innerText() }))
   check('the five books, with no price on the shelf, and the two to come marked Pre-order at the cover’s corner', (await shelf()) === 'Chromatic | Build the Future: Pre-order | What is Shrug? | In Plain Sight: Pre-order | WS Catalog', await shelf())
   const cover = await p.evaluate((W) => { const o = document.querySelector(`${W} .bk-open`); const c = o.querySelector('.bk-cover').getBoundingClientRect(); const tab = document.querySelector(`${W} .bk-tab`).getBoundingClientRect(); const tc = document.querySelector(`${W} .bk-tab`).closest('.bk-cover').getBoundingClientRect(); return { wide: Math.round(c.width), by: o.querySelector(':scope > small').textContent, head: document.querySelector(`${W} .bk-head`).textContent.trim(), pills: document.querySelectorAll(`${W} .bk-pill`).length, tabRight: Math.round(tc.right - tab.right), tabTop: Math.round(tab.top - tc.top) } }, WIN('books'))
   check('the covers are large, each says Made by Shrug, the shelf has no line under its name, and the tab is at the cover’s top right', cover.wide >= 200 && cover.by === 'Made by Shrug' && cover.head === 'Book Store' && cover.pills === 0 && cover.tabRight <= 16 && cover.tabTop <= 16, JSON.stringify(cover))
   const side = await p.evaluate((W) => [...document.querySelectorAll(`${W} .bk-side button`)].map((x) => `${x.textContent.trim()}${x.getAttribute('aria-current') ? '*' : ''}`).join(' | '), WIN('books'))
-  check('its sidebar is the Book Store and the Library, as the Mac\'s Books has them', side === 'Book Store* | Library3', side)
+  // (the window is Read; the two places in it keep their names)
+  check('its sidebar is headed Read, and has the Book Store and the Library, as the Mac\'s Books has them', side === 'Book Store* | Library3' && (await p.locator(`${WIN('books')} .bk-side h2`).innerText()) === 'Read', side)
   await p.locator(`${WIN('books')} .bk-open`, { hasText: 'What is Shrug?' }).click()
   let k = frameOf(p, 'books')
   await k.locator('.ui-col .ui-btn').first().waitFor({ timeout: 20000 })
@@ -265,8 +288,8 @@ const check = (name, ok, detail = '') => {
   await k.locator('.ui-btn', { hasText: 'Pay with card' }).waitFor({ timeout: 20000 })
   const bookOut = await words(k)
   await p.waitForTimeout(700)
-  check('both ways to pay are in sight at Books’ checkout', await paysInSight(k), '')
-  check('at Books\' checkout the address from ArtStore is already there, and is not asked for', /Ship to \| Riley Chen \| 1 Example St \| San Francisco, CA 94110 \| Change/.test(bookOut) && (await k.locator('textarea.ui-area').count()) === 0, bookOut)
+  check('both ways to pay are in sight at Read’s checkout', await paysInSight(k), '')
+  check('at Read\'s checkout the address from Own is already there, and is not asked for', /Ship to \| Riley Chen \| 1 Example St \| San Francisco, CA 94110 \| Change/.test(bookOut) && (await k.locator('textarea.ui-area').count()) === 0, bookOut)
   await k.locator('.ui-btn', { hasText: 'Pay with card' }).click()
   await p.waitForTimeout(600)
   if (await k.locator('.ui-col .ui-btn', { hasText: /^Pay \$/ }).count()) await k.locator('.ui-col .ui-btn', { hasText: /^Pay \$/ }).click()
@@ -278,15 +301,34 @@ const check = (name, ok, detail = '') => {
   check('bought, and back at the shelf: the book says they own it', mine.shelf && /What is Shrug\?: You own this/.test(await shelf()), JSON.stringify({ mine, shelf: await shelf() }))
   await p.locator(`${WIN('books')} .bk-side button`, { hasText: 'Library' }).click()
   await p.waitForTimeout(400)
-  check('the Library is three titles of its own to read here, none of them one the Book Store sells', (await shelf()) === 'Frequently Asked: Preview | In Their Words: Preview | The Portfolio: Preview', await shelf())
-  // a book from it opens in the reader: two pages, read a page at a time
+  // (two of the three cost points to open, and say what on their covers; the third is free, a preview as all
+  // three were. Dom, 30 Nov: "Some digital books / PDFs are 5,10,20 points inside that part of the books app")
+  check('the Library is three titles of its own to read here, none of them one the Book Store sells: one free to read, and two that say on their covers what they cost in points', (await shelf()) === LIBRARY, await shelf())
+  // One that costs points is asked about before it opens (src/os/library.ts). Theirs went on the piece, so to
+  // them each costs more than they have: it says what it costs and what they have, and cannot be unlocked
+  await p.locator(`${WIN('books')} .bk-open`, { hasText: 'In Their Words' }).click()
+  await p.waitForTimeout(500)
+  let ask = await asking(p)
+  check('one that costs more points than they have does not open: pressed, a dialog over the Library says what it costs, what they have and that it is not enough; its button to unlock it cannot be pressed, and the keyboard is on Cancel', (await bar(p, 'books')).wallet === '0' && ask?.is === 'dialog, modal' && ask.named === 'Unlock In Their Words' && ask.says === 'In Their Words | 10 points to unlock. It’s yours to read from then on. You have 0. | You don’t have enough points for this one yet. | Cancel | Unlock for 10 Points' && ask.cannot && ask.told === 'You don’t have enough points for this one yet.' && ask.keyboard === 'Cancel' && (await readerOn(p)) === null, JSON.stringify({ wallet: (await bar(p, 'books')).wallet, ask }))
+  // (the keyboard has to be in the dialog for Escape to reach it, whether or not its button can be pressed)
+  await p.keyboard.press('Escape')
+  await p.waitForTimeout(400)
+  check('Escape puts that dialog away, and leaves the window open on the Library', (await asking(p)) === null && (await front(p)) === 'books' && (await p.locator(`${WIN('books')}[data-open]`).count()) === 1, JSON.stringify({ keyboard: ask?.keyboard ?? null, still: await asking(p) }))
+  if (await p.locator(`${WIN('books')} .bk-ask`).count()) await p.locator(`${WIN('books')} .bk-ask__no`).click()
+  await p.locator(`${WIN('books')} .bk-open`, { hasText: 'The Portfolio' }).click()
+  await p.waitForTimeout(500)
+  ask = await asking(p)
+  await p.locator(`${WIN('books')} .bk-ask__no`).click()
+  await p.waitForTimeout(400)
+  check('the other says its own price the same way; Cancel puts it away, with nothing taken and both still to be unlocked', ask?.named === 'Unlock The Portfolio' && /^The Portfolio \| 20 points to unlock\..* You have 0\. \| You don’t have enough points for this one yet\. \| Cancel \| Unlock for 20 Points$/.test(ask.says) && ask.cannot && (await asking(p)) === null && (await readerOn(p)) === null && (await bar(p, 'books')).wallet === '0' && (await shelf()) === LIBRARY, JSON.stringify({ ask, shelf: await shelf() }))
+  // a book from it opens in the reader: two pages, read a page at a time (the free one, with nothing asked first)
   await p.locator(`${WIN('books')} .bk-open`, { hasText: 'Frequently Asked' }).click()
   await p.waitForSelector(`${WIN('books')} .rd`, { timeout: 15000 })
   await p.waitForTimeout(700)
   const rd = () => p.evaluate((W) => { const w = document.querySelector(W); const clip = w.querySelector('.rd-clip').getBoundingClientRect(); const seen = [...w.querySelectorAll('.rd-flow [data-leaf]')].filter((el) => { const r = el.getBoundingClientRect(); return r.right > clip.left + 4 && r.left < clip.right - 4 }).map((el) => el.dataset.leaf); return { nums: [...w.querySelectorAll('.rd-nums span')].map((x) => x.textContent.trim()).join(' | '), title: w.querySelector('.rdbar__title')?.textContent, seen: seen.slice(0, 3).join(' '), dark: getComputedStyle(w.querySelector('.rd')).backgroundColor, serif: /serif|New York|Georgia|Palatino/i.test(getComputedStyle(w.querySelector('.rd-flow')).fontFamily), get: w.querySelector('.rd-get')?.textContent.replace(/\s+/g, ' ').trim(), left: w.querySelector('.rd-left')?.textContent.trim(), prev: !w.querySelector('.rd-prev').hidden && w.querySelector('.rd-prev').getClientRects().length > 0, next: !w.querySelector('.rd-next').hidden && w.querySelector('.rd-next').getClientRects().length > 0, shelf: w.querySelector('.bk').hidden } }, WIN('books'))
   let r = await rd()
   const pagesAll = Number(/of (\d+)/.exec(r.nums)?.[1] ?? 0)
-  check('it opens in the reader: the book’s name in the bar, two pages side by side in white serif on black, each with its number, and it begins at its title', r.title === 'Frequently Asked' && /^1 of \d+ \| 2 of \d+$/.test(r.nums) && pagesAll >= 4 && /^title/.test(r.seen) && r.dark === 'rgb(0, 0, 0)' && r.serif && r.shelf, JSON.stringify(r))
+  check('the free one opens in the reader with nothing asked: the book’s name in the bar, two pages side by side in white serif on black, each with its number, and it begins at its title', (await asking(p)) === null && r.title === 'Frequently Asked' && /^1 of \d+ \| 2 of \d+$/.test(r.nums) && pagesAll >= 4 && /^title/.test(r.seen) && r.dark === 'rgb(0, 0, 0)' && r.serif && r.shelf, JSON.stringify(r))
   check('on its first pages there is no arrow back (it could be taken for the way out), only the one on', !r.prev && r.next, JSON.stringify({ prev: r.prev, next: r.next }))
   check('nothing in its bar sends them to the store: it is not a book the store sells', r.get === undefined, String(r.get))
   await p.keyboard.press('ArrowRight'); await p.waitForTimeout(500)
@@ -310,7 +352,7 @@ const check = (name, ok, detail = '') => {
   r = await rd()
   check('on its last pages there is no arrow on, only the one back', new RegExp(`(^|\\| )${larger} of ${larger}$`).test(r.nums) && r.prev && !r.next, JSON.stringify({ nums: r.nums, prev: r.prev, next: r.next }))
   await p.keyboard.press('Escape'); await p.waitForTimeout(400)
-  check('Escape closes the book, back at the Library', (await p.locator(`${WIN('books')} .rd`).count()) === 0 && (await shelf()) === 'Frequently Asked: Preview | In Their Words: Preview | The Portfolio: Preview', await shelf())
+  check('Escape closes the book, back at the Library', (await p.locator(`${WIN('books')} .rd`).count()) === 0 && (await shelf()) === LIBRARY, await shelf())
   // ---- a book's page in the store: its pictures, and the arrows over them
   await p.locator(`${WIN('books')} .bk-side button`, { hasText: 'Book Store' }).click(); await p.waitForTimeout(300)
   await p.locator(`${WIN('books')} .bk-open`, { hasText: 'Chromatic' }).click()
@@ -339,7 +381,7 @@ const check = (name, ok, detail = '') => {
   await p.locator(`${WIN('books')} button.bkbar__back`).click(); await p.waitForTimeout(500)
   // My VIP was asked again by the desk when the book was bought: the order is there without a reload
   home = await words(v, 'body')
-  check('the book is in My VIP\'s orders at once, beside the piece from ArtStore', /What is Shrug\?/.test(home) && /America Must Win/.test(home), home.slice(home.indexOf('Purchase history'), home.indexOf('Purchase history') + 260))
+  check('the book is in My VIP\'s orders at once, beside the piece from Own', /What is Shrug\?/.test(home) && /America Must Win/.test(home), home.slice(home.indexOf('Purchase history'), home.indexOf('Purchase history') + 260))
 
   // ---- closed and opened again, and after a reload: it is where it was left
   await p.locator('.dock [data-dock-app="myvip"]').click()
@@ -379,7 +421,7 @@ const check = (name, ok, detail = '') => {
   b = await bar(p, 'myvip')
   home = await words(v, 'body')
   check('logged in there, and named, the frame shows what is theirs at once, with no pack before it: their card with their name on it, and nothing bought yet', at.path === '/vip/store/' && at.search === '?k=yours' && !samHome.pack && b.says === '' && b.wallet === null && /Balance \| 200/.test(home) && /SAM OKAFOR/i.test(home), JSON.stringify({ at, samHome, b, home: home.slice(0, 300) }))
-  // the stores are their own windows: opened now, ArtStore is the six pieces
+  // the stores are their own windows: opened now, Own is the six pieces
   await openApp(p, 'store')
   f = frameOf(p, 'store')
   await f.locator('.ui-prod').first().waitFor({ timeout: 20000 })
@@ -387,9 +429,9 @@ const check = (name, ok, detail = '') => {
   check('a store opened then is the store, with their balance', at.path === '/vip/store/' && at.search === '?k=art' && (await bar(p, 'store')).wallet === '200' && (await f.locator('#stage').count()) === 0, JSON.stringify(at))
   await p.locator(`.dock [data-dock-app="myvip"]`).click()
   await p.waitForTimeout(500)
-  await p.locator(`${WIN('myvip')} .myvip__door`, { hasText: 'ArtStore' }).click()
+  await doorTo(p, 'Own').click()
   await p.waitForTimeout(600)
-  check('the door to ArtStore brings its window to the front', (await front(p)) === 'store', String(await front(p)))
+  check('the door to Own brings its window to the front', (await front(p)) === 'store', String(await front(p)))
   // logging out from the desk: every window is a visitor's again
   await p.locator('.menubar__login').click()
   await p.locator('.account__row', { hasText: 'Log Out' }).click()
@@ -398,17 +440,38 @@ const check = (name, ok, detail = '') => {
   check('nothing went wrong on the way (My VIP)', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
   await t.ctx.close()
 
-  // ================= Books, to a visitor
+  // ================= Read, to a visitor
   t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty' })
   p = t.page
   await p.waitForTimeout(1600)
   await openApp(p, 'books')
   await p.waitForSelector(`${WIN('books')} .bk-open`, { timeout: 20000 })
-  check('a visitor to Books sees the five books', (await p.locator(`${WIN('books')} .bk-open`).count()) === 5 && (await p.locator(`${WIN('books')} .bk-open`).first().innerText()).replace(/\s*\n\s*/g, ' | ').startsWith('Chromatic | Made by Shrug'), (await p.locator(`${WIN('books')} .bk-open`).first().innerText()).replace(/\s*\n\s*/g, ' | '))
+  check('a visitor to Read sees the five books', (await p.locator(`${WIN('books')} .bk-open`).count()) === 5 && (await p.locator(`${WIN('books')} .bk-open`).first().innerText()).replace(/\s*\n\s*/g, ' | ').startsWith('Chromatic | Made by Shrug'), (await p.locator(`${WIN('books')} .bk-open`).first().innerText()).replace(/\s*\n\s*/g, ' | '))
   await p.locator(`${WIN('books')} .bk-side button`, { hasText: 'Library' }).click()
   await p.waitForTimeout(300)
   const lib = (await p.locator(`${WIN('books')} .bk-open > b`).allInnerTexts()).join(' | ')
-  check('the Library is open to a visitor too: a preview is', lib === 'Frequently Asked | In Their Words | The Portfolio' && (await p.locator(`${WIN('books')} .bk-none`).count()) === 0, lib)
+  check('the Library is open to a visitor too: the three titles, the free one a preview and the other two with what they cost', lib === 'Frequently Asked | In Their Words | The Portfolio' && (await shelf()) === LIBRARY && (await p.locator(`${WIN('books')} .bk-none`).count()) === 0, await shelf())
+  // ---- one that costs points, to a visitor: it needs an account, for the points to come from and for it to be theirs
+  await p.locator(`${WIN('books')} .bk-open`, { hasText: 'In Their Words' }).click()
+  await p.waitForTimeout(500)
+  ask = await asking(p)
+  check('pressed by a visitor, one that costs points does not open: a dialog over the Library says what it costs, with the keyboard on its one way on, “Log In to Unlock”', ask?.is === 'dialog, modal' && ask.named === 'Unlock In Their Words' && ask.says === 'In Their Words | 10 points to unlock. It’s yours to read from then on. | Cancel | Log In to Unlock' && !ask.cannot && ask.keyboard === 'Log In to Unlock' && (await readerOn(p)) === null, JSON.stringify(ask))
+  await p.keyboard.press('Escape')
+  await p.waitForTimeout(400)
+  check('Escape puts it away', (await asking(p)) === null && (await p.locator(`${WIN('books')}[data-open]`).count()) === 1 && (await shelf()) === LIBRARY, JSON.stringify(await asking(p)))
+  if (await p.locator(`${WIN('books')} .bk-ask`).count()) await p.locator(`${WIN('books')} .bk-ask__no`).click()
+  await p.locator(`${WIN('books')} .bk-open`, { hasText: 'The Portfolio' }).click()
+  await p.waitForTimeout(500)
+  ask = await asking(p)
+  // (a press beside the box, on what is behind it)
+  await p.locator(`${WIN('books')} .bk-ask__veil`).click({ position: { x: 12, y: 12 } })
+  await p.waitForTimeout(400)
+  check('the other one says its own price, 20 points, and a press beside the dialog puts it away', ask?.named === 'Unlock The Portfolio' && ask.says === 'The Portfolio | 20 points to unlock. It’s yours to read from then on. | Cancel | Log In to Unlock' && (await asking(p)) === null, JSON.stringify({ ask, still: await asking(p) }))
+  await p.locator(`${WIN('books')} .bk-open`, { hasText: 'Frequently Asked' }).click()
+  await p.waitForTimeout(700)
+  check('and the free one opens for a visitor with nothing asked', (await readerOn(p)) === 'Frequently Asked' && (await asking(p)) === null && (await p.locator('.account').count()) === 0, JSON.stringify({ reader: await readerOn(p) }))
+  await p.keyboard.press('Escape')
+  await p.waitForTimeout(400)
   await p.locator(`${WIN('books')} .bk-side button`, { hasText: 'Book Store' }).click()
   await p.locator(`${WIN('books')} .bk-open`, { hasText: 'Build the Future' }).click()
   k = frameOf(p, 'books')
@@ -420,7 +483,33 @@ const check = (name, ok, detail = '') => {
   await p.waitForTimeout(600)
   const back = await p.evaluate((W) => !document.querySelector(`${W} .bk`).hidden, WIN('books'))
   check('"View all" on a book\'s page comes back to the shelf', back, '')
-  check('nothing went wrong on the way (Books)', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
+  // ---- "Log In to Unlock": the desk's own sheet, and then the same dialog with their points in it
+  await p.locator(`${WIN('books')} .bk-side button`, { hasText: 'Library' }).click()
+  await p.waitForTimeout(300)
+  await p.locator(`${WIN('books')} .bk-open`, { hasText: 'In Their Words' }).click()
+  await p.waitForTimeout(500)
+  await p.locator(`${WIN('books')} .bk-ask__go`).click()
+  await p.waitForTimeout(600)
+  check('“Log In to Unlock” lets down the desk\'s own sheet, with the keyboard in it; nothing is unlocked meanwhile', (await p.locator('.account').count()) === 1 && (await p.evaluate(() => document.activeElement?.type)) === 'email' && (await readerOn(p)) === null && (await shelf()) === LIBRARY, await shelf())
+  await logInNew(p, 'robin@example.test', '4155550139', 'Robin Vale')
+  ask = await asking(p)
+  b = await bar(p, 'books')
+  check('logged in from there, as someone new with their 200 points, the dialog is still up for the book they pressed: it now says what they have, and its button unlocks it for its 10 points', b.wallet === '200' && ask?.named === 'Unlock In Their Words' && ask.says === 'In Their Words | 10 points to unlock. It’s yours to read from then on. You have 200. | Cancel | Unlock for 10 Points' && !ask.cannot && (await p.locator('.account').count()) === 0, JSON.stringify({ wallet: b.wallet, ask }))
+  if (!(await p.locator(`${WIN('books')} .bk-ask`).count())) await p.locator(`${WIN('books')} .bk-open`, { hasText: 'In Their Words' }).click()
+  await p.locator(`${WIN('books')} .bk-ask__go`).click()
+  await p.waitForSelector(`${WIN('books')} .rd`, { timeout: 8000 }).catch(() => {})
+  await p.waitForTimeout(900)
+  // (anyone with the points may: the Library is not an LP's alone, as an update is. An LP's unlocking of one,
+  // step by step and after a reload, is further down)
+  const robin = { reader: await readerOn(p), ask: await asking(p) }
+  await p.keyboard.press('Escape')
+  await p.waitForTimeout(400)
+  if (await p.locator(`${WIN('books')} .bk-ask`).count()) await p.locator(`${WIN('books')} .bk-ask__no`).click()
+  await p.waitForTimeout(300)
+  robin.wallet = (await bar(p, 'books')).wallet
+  robin.points = (/Points ?([\d,]+) pts/.exec(await sheet(p)) ?? [])[1] ?? null
+  check('a member who is not an LP unlocks it with their points: pressed, it takes exactly 10 of their 200, the book opens in the reader, and its cover says Unlocked from then on', robin.reader === 'In Their Words' && robin.ask === null && robin.wallet === '190' && robin.points === '190' && (await shelf()) === 'Frequently Asked: Preview | In Their Words: Unlocked | The Portfolio: 20 points', JSON.stringify({ ...robin, shelf: await shelf() }))
+  check('nothing went wrong on the way (Read)', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
   await t.ctx.close()
 
   // ================= an LP: the balance with its comma, every piece and book at the window's size, and the window's least
@@ -434,7 +523,7 @@ const check = (name, ok, detail = '') => {
   await p.waitForTimeout(500)
   b = await bar(p, 'store')
   at = await inFrame(p, 'store')
-  check('an LP: ArtStore opens on the pieces (no pack first), with their balance in the bar, set out with its comma', at.path === '/vip/store/' && b.wallet === '8,400' && b.name === 'ArtStore*', JSON.stringify({ at, b }))
+  check('an LP: Own opens on the pieces (no pack first), with their balance in the bar, set out with its comma', at.path === '/vip/store/' && b.wallet === '8,400' && b.name === 'Own*', JSON.stringify({ at, b }))
   const count = await f.locator('.ui-prod').count()
   const lpFits = []
   for (let i = 0; i < count; i++) {
@@ -475,7 +564,7 @@ const check = (name, ok, detail = '') => {
     await p.mouse.up()
     await p.waitForTimeout(500)
     at = await inFrame(p, 'store')
-    check('made as small as it goes, ArtStore is 960 by 640, and the store is not wider than it', (await sizeOf(p, 'store')) === '960x640' && at.wide <= 0, JSON.stringify({ size: await sizeOf(p, 'store'), at }))
+    check('made as small as it goes, Own is 960 by 640, and the store is not wider than it', (await sizeOf(p, 'store')) === '960x640' && at.wide <= 0, JSON.stringify({ size: await sizeOf(p, 'store'), at }))
     // (the heading that was cut off, in the smallest window there is)
     await f.locator('.ui-prod').first().click()
     await f.locator('.ui-col .ui-btn').first().waitFor({ timeout: 20000 })
@@ -484,11 +573,61 @@ const check = (name, ok, detail = '') => {
     await p.waitForTimeout(1500)
     const small = await f.locator('.co-head').evaluate((head) => { const col = head.closest('.ui-col'); const h = head.getBoundingClientRect(); const c = col.getBoundingClientRect(); return { says: head.textContent.trim(), top: Math.round(h.top - c.top), inView: h.top >= 0 && h.bottom <= innerHeight } })
     check('in that smallest window, checkout’s heading is still whole at the head of its column', small.says === 'Checkout' && small.top >= 0 && small.top <= 4 && small.inView, JSON.stringify(small))
-  } else check('made as small as it goes, ArtStore is 960 by 640', false, 'no corner to drag was found')
+  } else check('made as small as it goes, Own is 960 by 640', false, 'no corner to drag was found')
+
+  // ---- an LP in Read's Library: a book that costs points is unlocked with them, and is theirs from then on
+  // (it is unlocked as an update is: an order of the document, paid in points, which the store keeps. src/os/library.ts)
+  await openApp(p, 'books')
+  await p.waitForSelector(`${WIN('books')} .bk-open`, { timeout: 20000 })
+  await p.locator(`${WIN('books')} .bk-side button`, { hasText: 'Library' }).click()
+  await p.waitForTimeout(400)
+  check('to an LP the Library says the same of what each costs, with their balance in Read’s bar', (await shelf()) === LIBRARY && (await bar(p, 'books')).wallet === '8,400', JSON.stringify({ shelf: await shelf(), wallet: (await bar(p, 'books')).wallet }))
+  await p.locator(`${WIN('books')} .bk-open`, { hasText: 'In Their Words' }).click()
+  await p.waitForTimeout(500)
+  ask = await asking(p)
+  check('with enough points, one pressed asks first, in a dialog over the Library: what it costs, what they have, and a button that unlocks it for that many, with the keyboard on it', ask?.is === 'dialog, modal' && ask.named === 'Unlock In Their Words' && ask.says === 'In Their Words | 10 points to unlock. It’s yours to read from then on. You have 8,400. | Cancel | Unlock for 10 Points' && !ask.cannot && ask.keyboard === 'Unlock for 10 Points' && (await readerOn(p)) === null, JSON.stringify(ask))
+  await p.locator(`${WIN('books')} .bk-ask__go`).click()
+  await p.waitForSelector(`${WIN('books')} .rd`, { timeout: 8000 }).catch(() => {})
+  await p.waitForTimeout(900)
+  // (the reader's bar has no balance in it: Own's window, open behind, has, and is told at once)
+  check('unlocked, the dialog is gone and the book is open in the reader, at its beginning', (await asking(p)) === null && (await readerOn(p)) === 'In Their Words' && /^1 of \d+ \| 2 of \d+$/.test(await p.evaluate((W) => [...document.querySelectorAll(`${W} .rd-nums span`)].map((x) => x.textContent.trim()).join(' | '), WIN('books'))), JSON.stringify({ ask: await asking(p), reader: await readerOn(p) }))
+  check('it took exactly its 10 points from their balance, 8,400 to 8,390, which Own’s window behind has at once', (await bar(p, 'store')).wallet === '8,390', JSON.stringify(await bar(p, 'store')))
+  await p.keyboard.press('Escape')
+  await p.waitForTimeout(500)
+  const UNLOCKED = 'Frequently Asked: Preview | In Their Words: Unlocked | The Portfolio: 20 points'
+  check('back at the Library its cover says Unlocked, the other one is still to be unlocked, and Read’s bar and the desk’s sheet have the balance that is left', (await readerOn(p)) === null && (await shelf()) === UNLOCKED && (await bar(p, 'books')).wallet === '8,390' && /Points ?8,390 pts/.test(await sheet(p)), JSON.stringify({ shelf: await shelf(), wallet: (await bar(p, 'books')).wallet, sheet: await sheet(p) }))
+  await p.locator(`${WIN('books')} .bk-open`, { hasText: 'In Their Words' }).click()
+  await p.waitForTimeout(700)
+  check('pressed again it opens straight away: nothing is asked, and nothing more is taken', (await asking(p)) === null && (await readerOn(p)) === 'In Their Words' && (await bar(p, 'store')).wallet === '8,390', JSON.stringify({ ask: await asking(p), reader: await readerOn(p), own: (await bar(p, 'store')).wallet }))
+  await p.keyboard.press('Escape')
+  await p.waitForTimeout(400)
+  await p.locator(`${WIN('books')} .bk-open`, { hasText: 'The Portfolio' }).click()
+  await p.waitForTimeout(500)
+  ask = await asking(p)
+  await p.locator(`${WIN('books')} .bk-ask__no`).click()
+  await p.waitForTimeout(300)
+  check('the other one asks for its own 20 points of what they have now, and is left locked by Cancel', ask?.says === 'The Portfolio | 20 points to unlock. It’s yours to read from then on. You have 8,390. | Cancel | Unlock for 20 Points' && !ask.cannot && (await shelf()) === UNLOCKED && (await bar(p, 'books')).wallet === '8,390', JSON.stringify({ ask, shelf: await shelf() }))
+  // it is in My VIP among what is theirs, as an order paid in points is
+  await openApp(p, 'myvip')
+  v = frameOf(p, 'myvip')
+  await v.locator('.mc').first().waitFor({ timeout: 20000 })
+  await p.waitForTimeout(700)
+  home = await words(v, 'body')
+  check('My VIP has it: among their purchases as unlocked for 10 points, and in their points as 10 spent', /Purchase history \| In Their Words \| [^|]+ \| Unlocked \| 10 \| 10 points/.test(home) && /In Their Words \| [^|]+ \| −10 \| minus 10 points/.test(home) && /Balance \| 8,390/.test(home), home.slice(home.indexOf('Purchase history'), home.indexOf('Purchase history') + 200))
+  await p.reload({ waitUntil: 'load' })
+  await p.waitForTimeout(1800)
+  await openApp(p, 'books')
+  await p.waitForSelector(`${WIN('books')} .bk-open`, { timeout: 20000 })
+  await p.locator(`${WIN('books')} .bk-side button`, { hasText: 'Library' }).click()
+  await p.waitForTimeout(600)
+  check('after a reload it is still unlocked, and their balance is as it was left', (await shelf()) === UNLOCKED && (await bar(p, 'books')).wallet === '8,390', JSON.stringify({ shelf: await shelf(), wallet: (await bar(p, 'books')).wallet }))
+  await p.locator(`${WIN('books')} .bk-open`, { hasText: 'In Their Words' }).click()
+  await p.waitForTimeout(700)
+  check('…and opens straight away, with nothing asked', (await asking(p)) === null && (await readerOn(p)) === 'In Their Words', JSON.stringify({ ask: await asking(p), reader: await readerOn(p) }))
   check('nothing went wrong on the way (an LP)', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
   await t.ctx.close()
 
-  // ================= a visitor buys in ArtStore: an email at the checkout, and the payment makes their account
+  // ================= a visitor buys in Own: an email at the checkout, and the payment makes their account
   t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty' })
   p = t.page
   await p.waitForTimeout(1600)

@@ -100,9 +100,12 @@ exports.IN_BENCH = [
   ['weather', 'Weather'],
   ['portal', 'Investor Portal'],
 ]
-/** Opens one of the four from the Bench: the folder, by a double-click, then its icon there, by one click. */
+/** Opens one of the four from the Bench: the folder, by a double-click (which also brings it to the front if
+ * it is open behind something, as the window one of the four just opened can be), then its icon there, by one
+ * click. (Where a window lies over the folder's icon on the desk, the double-click is given to the icon itself.) */
 exports.fromBench = async (page, id) => {
-  if (!(await page.locator('.wf[data-app="bench"][data-open]').count())) await page.locator('[data-desk="bench"]').dblclick()
+  const folder = page.locator('[data-desk="bench"]')
+  await folder.dblclick({ timeout: 4000 }).catch(() => folder.dispatchEvent('dblclick'))
   await page.locator(`.wf[data-app="bench"][data-open] .bench__item[data-bench="${id}"]`).click()
 }
 

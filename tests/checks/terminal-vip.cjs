@@ -85,7 +85,8 @@ async function terminal(browser) {
   await type('cat .rules')
   const rules = (await lines()).slice(-6)
   check('cat .rules: Shrug’s rules of engagement, a line each', (await lines()).slice(-7)[0] === '> cat .rules' && /^We don’t talk about ourselves publicly$/.test(rules[0]) && /^We always come with gifts!$/.test(rules[5]), rules.join(' | '))
-  // the time where the desk's widget keeps its clock
+  // the time in San Francisco, where the desk's widget kept its clock (the widget is 2002's alone now, and
+  // today's weather an app in the Bench folder: Dom, 30 Nov. The terminal still tells the time there)
   const there = () => {
     const of = Object.fromEntries(new Intl.DateTimeFormat('en-US', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'America/Los_Angeles' }).formatToParts(new Date()).map((part) => [part.type, part.value]))
     return `${of.weekday} ${of.month} ${of.day}, ${of.hour}:${of.minute} ${of.dayPeriod} in san francisco.`.toLowerCase()

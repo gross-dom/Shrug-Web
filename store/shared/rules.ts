@@ -273,8 +273,10 @@ export function canSee(member: Pick<Member, 'roles' | 'funds'>, product: Pick<Pr
 /** Whether a member may be handed a product at all: what they can see, and for a document only if they are an LP.
  * "Everyone" on a document means every LP. It was written when everyone was on the list, and anyone can sign
  * in now, so a box ticked in Airtable cannot by itself put an LP update in front of the public. */
-export const mayHave = (member: Pick<Member, 'roles' | 'funds'>, product: Pick<Product, 'visibleTo' | 'kind'>): boolean =>
-  canSee(member, product) && (product.kind !== 'Document' || isLP(member) || forAnyone(product))
+// (the Library's documents are the exception, 30 Nov: reading put out for whoever can see it, some of it for
+// points, and not an LP's update. They are still kept to whoever they are ticked for.)
+export const mayHave = (member: Pick<Member, 'roles' | 'funds'>, product: Pick<Product, 'visibleTo' | 'kind'> & { group?: string }): boolean =>
+  canSee(member, product) && (product.kind !== 'Document' || isLP(member) || forAnyone(product) || product.group === LIBRARY)
 
 /** The groups a product is kept to, for the label on it: nothing where everyone sees it. */
 export const keptTo = (product: Pick<Product, 'visibleTo'>): string[] => (product.visibleTo.includes('Everyone') ? [] : product.visibleTo)

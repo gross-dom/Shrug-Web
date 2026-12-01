@@ -45,7 +45,7 @@ import { saver } from './saver'
 import { ScreenSaver } from './ScreenSaver'
 import { useStore } from './store'
 import { setTitle } from './title'
-import { activeApp, deskHolds, deskPlaces, deskRows, focusWindow, openApp, tileRect, wm } from './wm'
+import { activeApp, BENCH, DESK_ICONS, deskHolds, deskPlaces, deskRows, deskTall, focusWindow, openApp, tileRect, wm } from './wm'
 import { WindowFrame } from './WindowFrame'
 
 // Everything on the desktop but its wallpaper: the menu bar, the things left
@@ -195,7 +195,29 @@ function DeskIcons() {
   // How many of them to a line: all of them where the desk is tall enough, and otherwise shared evenly
   // among as many lines as it takes at their one size (wm.ts)
   const tall = useStore(wm, (s) => s.viewport.h)
-  const rows = deskRows(lined.length, tall)
+  // Bench stands in the corner, beside the Dock. Where the Dock reaches that far it stands over the Dock's
+  // end instead, and the line above it ends that much higher: on a narrow screen (wm.ts, BENCH, which the
+  // window manager goes by too), and on any screen whose Dock has had so many apps put in it that it
+  // reaches the corner, which is found by looking
+  const wide = useStore(wm, (s) => s.viewport.w)
+  const [crowded, setCrowded] = useState(false)
+  useLayoutEffect(() => {
+    const shelf = document.querySelector<HTMLElement>('.dock__shelf')
+    if (!shelf) return
+    const measure = () => setCrowded(shelf.getBoundingClientRect().right > window.innerWidth - 10 - DESK_ICONS.wide)
+    measure()
+    const seen = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null
+    seen?.observe(shelf)
+    window.addEventListener('resize', measure)
+    return () => {
+      seen?.disconnect()
+      window.removeEventListener('resize', measure)
+    }
+  }, [])
+  const lifted = wide < BENCH.under || crowded
+  /** The room kept at the desk's foot: the Dock's and Bench's, and more where Bench is over the Dock. */
+  const foot = DESK_ICONS.bottom + (lifted ? BENCH.lift : 0)
+  const rows = deskRows(lined.length, deskTall({ w: wide, h: tall }, lifted))
   const places = deskPlaces(lined.length, rows)
   // How wide the line of icons is, all told, for what lands beside it (a notification): one line of them, or
   // two on a screen too short for one (styles/os.css)
@@ -214,7 +236,7 @@ function DeskIcons() {
       window.removeEventListener('resize', measure)
       os.style.removeProperty('--desk-wide')
     }
-  }, [lined.length, tall])
+  }, [lined.length, tall, rows])
 
   /** A drag: the icon follows the pointer, and is left where it is let go: on the desk, or, for an app, in the Dock. */
   const drag = (e: ReactPointerEvent<HTMLButtonElement>, id: string) => {
@@ -269,7 +291,7 @@ function DeskIcons() {
   }
 
   const icon = (item: DeskItem, spot?: Spot, at?: { line: number; row: number }) => (
-    <li key={item.id} className="desk__cell" data-corner={!spot && !at ? '' : undefined} style={spot ? { right: Math.max(8, spot.r), top: Math.max(34, spot.t) } : at ? { gridColumn: at.line, gridRow: at.row } : undefined}>
+    <li key={item.id} className="desk__cell" data-corner={!spot && !at ? '' : undefined} style={spot ? { right: Math.max(8, spot.r), top: Math.max(34, spot.t) } : at ? { gridColumn: at.line, gridRow: at.row } : lifted ? { bottom: BENCH.lift + 13 } : undefined}>
       <button
         type="button"
         className="desk__item"
@@ -305,7 +327,7 @@ function DeskIcons() {
   )
   return (
     <>
-      <ul ref={desk} className="desk" aria-label="On the desktop" style={{ '--desk-n': Math.max(1, lined.length), '--desk-rows': rows } as CSSProperties}>
+      <ul ref={desk} className="desk" aria-label="On the desktop" style={{ '--desk-n': Math.max(1, lined.length), '--desk-rows': rows, '--desk-foot': `${foot}px` } as CSSProperties}>
         {/* (each in its line and its place down it, the lines as even as can be: wm.ts, deskPlaces) */}
         {lined.map((item, i) => icon(item, undefined, places[i]))}
       </ul>
