@@ -25,9 +25,9 @@ const check = (name, ok, detail = '') => {
   const first = await onDesk(p)
   check('a visit begins on the first wallpaper, the picture the site has always had', first?.id === 'indigo' && /\/wallpaper\.webp$/.test(first.picture) && first.layers === 1, JSON.stringify(first))
   const desk = await p.evaluate(() => [...document.querySelectorAll('.desk__item')].map((i) => i.getAttribute('aria-label')))
-  // (Updates and Investor Portal were ahead of it in the line until 30 Nov, when Dom put them in the Bench: the
+  // (Updates and Investor Portal were ahead of it in the line until 30 Nov, when Dom put them in the Bench, where Apps is now: the
   // folder that stands by itself in the desk's corner, after everything in the line)
-  check('the desk has a Wallpapers folder, the last of the files in its line: after Portfolio and the one-pager, and before the apps; Updates and Investor Portal are not out on the desk, and the Bench, which they are in, is by itself after the line', desk.filter((name) => /^(Updates|Investor Portal|Portfolio|One-pager|Wallpapers|Bench),/.test(name)).join(' | ') === 'Portfolio, desktop icon | One-pager, desktop icon | Wallpapers, desktop icon | Bench, desktop icon' && desk.join(' | ') === [...A.DESK.map(([, says]) => says), A.BENCH[1]].join(' | '), desk.join(' | '))
+  check('the desk has a Wallpapers folder, the last of the files in its line: after Portfolio and the one-pager, and before the apps; Updates and Investor Portal are not out on the desk, and Apps, which they are in, is by itself after the line', desk.filter((name) => /^(Updates|Investor Portal|Portfolio|One-pager|Wallpapers|Bench|Apps),/.test(name)).join(' | ') === 'Portfolio, desktop icon | One-pager, desktop icon | Wallpapers, desktop icon | Apps, desktop icon' && desk.join(' | ') === [...A.DESK.map(([, says]) => says), A.APPS[1]].join(' | '), desk.join(' | '))
   check('it is not in the Dock', (await p.locator('.dock [data-dock-app="wallpapers"]').count()) === 0)
 
   // ---- the folder opens a photo library of them

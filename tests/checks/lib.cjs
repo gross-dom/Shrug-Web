@@ -92,8 +92,41 @@ exports.DESK = [
   ['halloffame', 'Hall of Fame, desktop icon'],
   ['notepad', 'Notepad, desktop icon'],
 ]
-/** The folder in the desk's bottom right corner, by itself and out of the line (Dom, 30 Nov), and the four that
- * are in it and not out on the desk: each opens from its row in the folder's window. */
+/** Apps, in the desk's bottom right corner, by itself and out of the line (Dom, 1 Dec: it stands where the Bench
+ * folder stood from 30 Nov), and the four that are in it and not out on the desk, in the order it sets them
+ * out, which is by name: each opens from its icon in the panel, which then goes. */
+exports.APPS = ['apps', 'Apps, desktop icon']
+exports.IN_APPS = [
+  ['portal', 'Investor Portal'],
+  ['quicktime', 'QuickTime Player'],
+  ['updates', 'Updates'],
+  ['weather', 'Weather'],
+]
+/** The panel, and one of the apps in it. */
+exports.APPS_PANEL = '.appsp__panel'
+exports.inApps = (id) => `.appsp__panel .appsp__app[data-apps="${id}"]`
+/** Lets Apps down, if it is not up: by a double-click on its icon in the desk's corner. (Where a window lies
+ * over the icon, it is pressed as the keyboard presses it, which opens it at once.) */
+exports.apps = async (page) => {
+  if (await page.locator(exports.APPS_PANEL).count()) return
+  const icon = page.locator('[data-desk="apps"]')
+  await icon.dblclick({ timeout: 4000 }).catch(() => icon.evaluate((el) => el.click()))
+  await page.waitForSelector(`${exports.APPS_PANEL} .appsp__app`, { timeout: 15000 })
+  await page.waitForTimeout(250)
+}
+/** Puts Apps away again, if it is up, with Escape. */
+exports.appsAway = async (page) => {
+  if (!(await page.locator(exports.APPS_PANEL).count())) return
+  await page.keyboard.press('Escape')
+  await page.waitForSelector(exports.APPS_PANEL, { state: 'detached', timeout: 5000 })
+}
+/** Opens one of the four from Apps: the panel, then the app's icon in it, by one click. */
+exports.fromApps = async (page, id) => {
+  await exports.apps(page)
+  await page.locator(exports.inApps(id)).click()
+}
+/** 2002's desk, where design is paused, keeps the Bench folder that today's had until 1 Dec: a folder in the
+ * same corner, whose window has the same four in the order it was given them. */
 exports.BENCH = ['bench', 'Bench, desktop icon']
 exports.IN_BENCH = [
   ['quicktime', 'QuickTime Player'],
@@ -101,14 +134,6 @@ exports.IN_BENCH = [
   ['weather', 'Weather'],
   ['portal', 'Investor Portal'],
 ]
-/** Opens one of the four from the Bench: the folder, by a double-click (which also brings it to the front if
- * it is open behind something, as the window one of the four just opened can be), then its icon there, by one
- * click. (Where a window lies over the folder's icon on the desk, the double-click is given to the icon itself.) */
-exports.fromBench = async (page, id) => {
-  const folder = page.locator('[data-desk="bench"]')
-  await folder.dblclick({ timeout: 4000 }).catch(() => folder.dispatchEvent('dblclick'))
-  await page.locator(`.wf[data-app="bench"][data-open] .bench__item[data-bench="${id}"]`).click()
-}
 
 /** Where the store's own pages for each of the three stores are, on the site itself, by the name of the
  * desktop's window for it (`SITE.stores` in src/data/site.ts). A phone had them as links to these until

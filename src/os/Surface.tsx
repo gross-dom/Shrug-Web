@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react'
 import { AboutApp } from '../apps/About'
+import { AppsPanel } from '../apps/Apps'
 import { ArcadeApp } from '../apps/Arcade'
 import { BenchApp } from '../apps/Bench'
 import { DashboardApp } from '../apps/Dashboard'
@@ -78,6 +79,8 @@ const WINDOWS: Record<AppId, () => JSX.Element> = {
   trash: TrashApp,
   modretro: ModRetroApp,
   bench: BenchApp,
+  // (Apps is a panel over the desk, drawn once below, and has no window to draw here)
+  apps: () => <></>,
   notepad: NotepadApp,
   halloffame: HallOfFameApp,
   dashboard: DashboardApp,
@@ -85,6 +88,8 @@ const WINDOWS: Record<AppId, () => JSX.Element> = {
 
 interface DeskItem {
   id: string
+  /** What the page says it is (`data-desk`), where that is not its id. */
+  shown?: string
   name: string
   /** What it is, after its name, for assistive tech. */
   says: string
@@ -98,11 +103,12 @@ interface DeskItem {
  * Dom's of 27 and 30 Nov): Accredited Investors Only, Portfolio, the one-pager, Wallpapers, Photo Booth, Song,
  * YouTube, ModRetro, Hall of Fame, Notepad. Portfolio is a folder here as well as an icon in the Dock (Niv, 27
  * Nov: it had been taken off the desk when it went into the Dock). (One whose app has nothing real in it yet
- * is left off the live site: os/held.ts.) And by itself at the desk's bottom right, a folder, Bench: Updates,
- * Investor Portal, QuickTime Player and Weather are in it, and not out on the desk any more (Dom, 30 Nov). */
+ * is left off the live site: os/held.ts.) And by itself at the desk's bottom right, Apps (Dom, 1 Dec; the Bench
+ * folder stood there from 30 Nov, and in 2002 still does): Updates, Investor Portal, QuickTime Player and Weather
+ * are in it, and not out on the desk any more. */
 /** What the desk has besides those four, where it is not left out for now (held.ts). */
 const ALSO_ON_DESK = ['photobooth', 'spotify', 'youtube', 'modretro', 'halloffame', 'notepad'] as const
-/** How many icons that makes down the right (Bench is not among them). The window manager is told at once: a
+/** How many icons that makes down the right (Apps, in the corner, is not among them). The window manager is told at once: a
  * window can open before the desk is drawn. */
 const ON_DESK = 4 + ALSO_ON_DESK.filter((id) => !held(id)).length
 deskHolds(ON_DESK)
@@ -111,17 +117,13 @@ function useDesk(): DeskItem[] {
   const then = useStore(era, (e) => e.is === '2002')
   const onDesk = useStore(layout, (s) => s.desk)
   const files: Record<string, DeskItem> = {
-    // A folder at the desk's bottom right, with four things in it (apps/Bench.tsx)
-    bench: {
-      id: 'bench',
-      name: 'Bench',
-      says: 'desktop icon',
-      icon: <FolderIcon />,
-      open: () => {
-        openApp('bench', dockPoint('bench'))
-        focusWindow('bench')
-      },
-    },
+    // At the desk's bottom right: Apps, a panel with a field to search and the apps that are not out on the desk
+    // (apps/Apps.tsx; Dom, 1 Dec). It stands where the Bench folder stood. In 2002, where design is paused, the
+    // Bench folder still does, as it was drawn: a folder, with four things in its window (apps/Bench.tsx), and
+    // the page says `bench` of it there (`shown`), as it did
+    apps: then
+      ? { id: 'apps', shown: 'bench', name: 'Bench', says: 'desktop icon', icon: <FolderIcon />, open: () => launch('bench') }
+      : { id: 'apps', name: APPS.apps.name, says: 'desktop icon', icon: <AppIcon id="apps" />, open: () => launch('apps') },
     // Accredited Investors Only: its name takes two lines under its icon, and is kept to two (the last two
     // words are held together: left to itself it is set on three, and its place in the line is a line taller)
     investors: { id: 'investors', name: 'Accredited Investors\u00a0Only', says: 'desktop icon', icon: <AppIcon id="investors" />, open: () => launch('investors') },
@@ -177,7 +179,7 @@ function DeskIcons() {
   // An LP who has just logged in is shown their folder: it is picked, as the note beside it says it is open
   const opened = useStore(unlocked, (s) => s?.at ?? 0)
   useEffect(() => {
-    if (opened) setPicked('bench')
+    if (opened) setPicked('apps')
   }, [opened])
   /** What last pressed an icon, whether that icon was already picked when it did, and whether the press became a drag. */
   const press = useRef({ pointer: '', again: false, dragged: false })
@@ -191,13 +193,14 @@ function DeskIcons() {
     return () => document.removeEventListener('pointerdown', away)
   }, [picked])
   // Those with no place of their own are in the line down the right; one that has been dragged is where it was
-  // put. Bench is neither until it is dragged: it stands by itself at the desk's bottom right (Dom, 30 Nov)
-  const lined = items.filter((item) => !spots[item.id] && item.id !== 'bench')
-  const placed = items.filter((item) => spots[item.id] || item.id === 'bench')
+  // put. Apps is neither until it is dragged: it stands by itself at the desk's bottom right, where the Bench
+  // folder did (Dom, 30 Nov and 1 Dec)
+  const lined = items.filter((item) => !spots[item.id] && item.id !== 'apps')
+  const placed = items.filter((item) => spots[item.id] || item.id === 'apps')
   // How many of them to a line: all of them where the desk is tall enough, and otherwise shared evenly
   // among as many lines as it takes at their one size (wm.ts)
   const tall = useStore(wm, (s) => s.viewport.h)
-  // Bench stands in the corner, beside the Dock. Where the Dock reaches that far it stands over the Dock's
+  // Apps stands in the corner, beside the Dock. Where the Dock reaches that far it stands over the Dock's
   // end instead, and the line above it ends that much higher: on a narrow screen (wm.ts, BENCH, which the
   // window manager goes by too), and on any screen whose Dock has had so many apps put in it that it
   // reaches the corner, which is found by looking
@@ -217,7 +220,7 @@ function DeskIcons() {
     }
   }, [])
   const lifted = wide < BENCH.under || crowded
-  /** The room kept at the desk's foot: the Dock's and Bench's, and more where Bench is over the Dock. */
+  /** The room kept at the desk's foot: the Dock's and the corner icon's, and more where that is over the Dock. */
   const foot = DESK_ICONS.bottom + (lifted ? BENCH.lift : 0)
   const rows = deskRows(lined.length, deskTall({ w: wide, h: tall }, lifted))
   const places = deskPlaces(lined.length, rows)
@@ -281,7 +284,7 @@ function DeskIcons() {
       <button
         type="button"
         className="desk__item"
-        data-desk={item.id}
+        data-desk={item.shown ?? item.id}
         data-placed={spot ? '' : undefined}
         data-picked={picked === item.id || undefined}
         aria-label={`${item.name}, ${item.says}`}
@@ -337,7 +340,7 @@ function Unlocked() {
   if (!note) return null
   const count = ['No documents', 'One document', 'Two documents', 'Three documents', 'Four documents', 'Five documents'][note.docs] ?? `${note.docs} documents`
   return (
-    <button type="button" className="desk-note" onClick={() => (unlocked.set(null), openApp('updates', dockPoint('bench')), focusWindow('updates'))}>
+    <button type="button" className="desk-note" onClick={() => (unlocked.set(null), openApp('updates', dockPoint('updates')), focusWindow('updates'))}>
       <span className="desk-note__icon">
         <FolderIcon />
       </span>
@@ -463,7 +466,7 @@ export default function Surface() {
         <MenuBar />
         <main className="os__windows">
           <DeskIcons />
-          {/* (the weather is an app in the Bench folder now, and no widget: Dom, 30 Nov. 2002's desk keeps its
+          {/* (the weather is an app in Apps now, and no widget: Dom, 30 Nov. 2002's desk keeps its
               one note, which is that system's own) */}
           {year === '2002' && <SanFrancisco />}
           {/* (the art's widget is today's alone: 2002's desk has the one note on it. Dom, 30 Nov: "Let's remove
@@ -501,6 +504,8 @@ export default function Surface() {
           <Notifications />
         </div>
         <Dock />
+        {/* Apps: a panel over all of it, when it is asked for (apps/Apps.tsx). Today's alone */}
+        {year !== '2002' && <AppsPanel />}
       </div>
       <ScreenSaver />
     </>

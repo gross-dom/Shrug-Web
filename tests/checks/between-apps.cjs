@@ -1,7 +1,7 @@
 // What happens between apps on the iPhone, and what came with it: how an app opens and is put away, what is seen
 // while it loads, the ways out of Messages, Notes and Contacts, a message to Shrug with files (and what a
 // reload keeps of it), and the widget on the desk (the art's, since 30 Nov: what San Francisco's said is in the
-// Weather window, which opens from the Bench, and on 2002's desk, which keeps it).
+// Weather window, which opens from Apps, and on 2002's desk, which keeps it).
 //   node between-apps.cjs [base] [sections]     sections: letters to run (all by default). Exits non-zero if anything fails.
 // A opening  B put away by hand  C the ways out  D a message to Shrug  E the desk's widget  F the desktop's icons
 // G back out to the folder
@@ -362,7 +362,7 @@ const touchOf = (t) => ({
 
   // ---- E. The widget on the desk
   // (Dom, 30 Nov: San Francisco's widget is gone from today's desk, the weather being "now just a weather app",
-  // which opens from the Bench folder; the art's widget has its place at the head of the desk. What the widget
+  // which opens from Apps (the Bench folder, until 1 Dec); the art's widget has its place at the head of the desk. What the widget
   // said of San Francisco the Weather window says: the time there, on the visitor's kind of clock, and the
   // weather it was told, in the visitor's units. How far that clock is from the visitor's own it does not say
   // in words: the places are side by side, each with its time. 2002's desk keeps the widget, as that year's
@@ -389,18 +389,18 @@ const touchOf = (t) => ({
     await t.page.waitForTimeout(1200)
     let w = await read(t.page)
     let a = await art(t.page)
-    say(w === null && (await t.page.locator('.sf').count()) === 0, 'today\'s desk has no San Francisco widget: the weather is an app in the Bench folder now', JSON.stringify(w))
+    say(w === null && (await t.page.locator('.sf').count()) === 0, 'today\'s desk has no San Francisco widget: the weather is an app in Apps now', JSON.stringify(w))
     say(!!a && a.box.join() === '18,46,164,164' && a.from === 'Own' && !!a.piece && a.label === `Own: ${a.piece}, one of ${(/one of (\d+) pieces/.exec(a.label) || [])[1]} pieces. Opens Own`, 'the widget on the desk, top left under the menu bar, where San Francisco\'s was, is the art\'s: Own, and a piece\'s name', JSON.stringify(a))
-    // ---- the Weather window, from the Bench: what the widget said of San Francisco, it says
+    // ---- the Weather window, from Apps: what the widget said of San Francisco, it says
     const now = [there('America/Los_Angeles', true)]
     const here = [there('America/New_York', true)]
-    await A.fromBench(t.page, 'weather')
+    await A.fromApps(t.page, 'weather')
     await t.page.waitForSelector('.wf[data-app="weather"][data-open] .wt-head', { timeout: 15000 }).catch(() => {})
     await t.page.waitForTimeout(700)
     let f = await forecast(t.page)
     now.push(there('America/Los_Angeles', true))
     here.push(there('America/New_York', true))
-    say(!!f && f.front === 'weather' && f.title === 'Weather · Shrug' && f.on === 'San Francisco' && f.cards.map((c) => c.name).join() === 'San Francisco,Los Angeles,New York,London' && f.cards[0].on && f.cards.filter((c) => c.on).length === 1, 'Weather opens from the Bench, in front, on San Francisco, the first of its four places', JSON.stringify(f && { front: f.front, on: f.on, cards: f.cards.map((c) => `${c.name}${c.on ? '*' : ''}`) }))
+    say(!!f && f.front === 'weather' && f.title === 'Weather · Shrug' && f.on === 'San Francisco' && f.cards.map((c) => c.name).join() === 'San Francisco,Los Angeles,New York,London' && f.cards[0].on && f.cards.filter((c) => c.on).length === 1, 'Weather opens from Apps, in front, on San Francisco, the first of its four places', JSON.stringify(f && { front: f.front, on: f.on, cards: f.cards.map((c) => `${c.name}${c.on ? '*' : ''}`) }))
     say(!!f && now.includes(card(f, 'San Francisco')?.time) && /^\d{1,2}:\d{2} [AP]M$/.test(card(f, 'San Francisco')?.time || ''), 'with the time there, on the visitor\'s own kind of clock', `${card(f, 'San Francisco')?.time} (there it is ${now[0]})`)
     // (how far that is from the visitor's own was the widget's to say, "3 hours behind". The window has the visitor's own city under it with its own time, the three hours between them there to be read)
     const apart = (minutes(card(f, 'New York')?.time) - minutes(card(f, 'San Francisco')?.time) + 1440) % 1440
@@ -521,7 +521,7 @@ const touchOf = (t) => ({
       // the bubble and its tail: drawn as two shapes under one shadow
       const [bubble, tail] = chat ? [...chat.querySelectorAll('g[filter] > path')].map(box) : []
       out.bubble = bubble && tail ? { wide: Math.round(bubble[2] * 10) / 10, tall: Math.round(bubble[3] * 10) / 10, foot: Math.round((bubble[1] + bubble[3]) * 10) / 10, tailFoot: Math.round((tail[1] + tail[3]) * 10) / 10 } : null
-      // (a plain folder that is in the line: Updates, which wears a padlock, is in the Bench folder now)
+      // (a plain folder that is in the line: Updates, which wears a padlock, is in Apps now)
       const folder = document.querySelector('.desk [data-desk="wallpapers"] .folder-icon')
       const front = folder && [...folder.querySelectorAll(':scope > rect')].find((r) => /^url/.test(r.getAttribute('fill')) && !r.getAttribute('clip-path'))
       const all = folder && [...folder.querySelectorAll(':scope > path, :scope > rect')].map(box)

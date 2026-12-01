@@ -82,12 +82,12 @@ const AXE = (() => {
     await p.waitForSelector(`${D}[data-open] .dash-grid`, { timeout: 15000 })
     await p.waitForTimeout(900)
   }
-  /** Where the Dashboard is on the desk for whoever is here: its icon, its place in the Dock, its row in the Bench, its name in a menu, its window. */
+  /** Where the Dashboard is on the desk for whoever is here: its icon, its place in the Dock, its icon in Apps (or in 2002's Bench), its name in a menu, its window. */
   const whereabouts = (p) =>
     p.evaluate((D) => ({
       desk: document.querySelectorAll('[data-desk="dashboard"]').length,
       dock: document.querySelectorAll('.dock [data-dock-app="dashboard"], .dock [data-dock-min="dashboard"]').length,
-      bench: document.querySelectorAll('[data-bench="dashboard"]').length,
+      bench: document.querySelectorAll('[data-bench="dashboard"], [data-apps="dashboard"]').length,
       menus: [...document.querySelectorAll('.menubar .menu__label, .account__row')].filter((el) => /dashboard/i.test(el.textContent)).length,
       open: !!document.querySelector(`${D}[data-open]`),
       drawn: document.querySelectorAll(`${D} .dash-grid, ${D} [data-figure]`).length,
@@ -118,7 +118,7 @@ const AXE = (() => {
   let p = t.page
   await p.waitForTimeout(1800)
   let where = await whereabouts(p)
-  check('a visitor: the Dashboard is nowhere to be found: no icon on the desk, none in the Dock, no row in the Bench, no item in any menu, and its window is shut and empty', nowhere(where), JSON.stringify(where))
+  check('a visitor: the Dashboard is nowhere to be found: no icon on the desk, none in the Dock, none in Apps, no item in any menu, and its window is shut and empty', nowhere(where), JSON.stringify(where))
   let events = await kept(p)
   check('a visitor: the visit is counted as it begins, once: on the desktop, in today’s dress, by a visitor', of(events, 'visit') === 1 && of(events, 'visit', { layout: 'desktop', level: 'visitor', era: 'now' }) === 1, JSON.stringify(events))
   await p.locator('.dock [data-dock-app="finder"]').click(); await p.waitForTimeout(900)
@@ -176,7 +176,7 @@ const AXE = (() => {
   await logIn(p, TEAM)
   rows = await sheetRows(p)
   where = await whereabouts(p)
-  check('the team (in the demo, an address that begins “team”): their sheet has Open Dashboard, under Open My VIP; it is still not on the desk, in the Dock or in the Bench', rows === 'Points | Open My VIP | Open Dashboard | Edit Name and Picture… | Change Era (Beta) | Log Out' && where.desk === 0 && where.dock === 0 && where.bench === 0 && !where.open, JSON.stringify({ rows, where }))
+  check('the team (in the demo, an address that begins “team”): their sheet has Open Dashboard, under Open My VIP; it is still not on the desk, in the Dock or in Apps', rows === 'Points | Open My VIP | Open Dashboard | Edit Name and Picture… | Change Era (Beta) | Log Out' && where.desk === 0 && where.dock === 0 && where.bench === 0 && !where.open, JSON.stringify({ rows, where }))
   await fromSheet(p)
   let head = await p.evaluate((D) => ({ title: document.querySelector(`${D} .ss-window__title`)?.textContent.trim(), says: document.querySelector(`${D} .dash-says`)?.textContent.trim(), range: [...document.querySelectorAll(`${D} .dash-range button`)].map((b) => `${b.textContent.trim()}${b.getAttribute('aria-pressed') === 'true' ? '*' : ''}`).join(' | '), cards: [...document.querySelectorAll(`${D} [data-card] h2`)].map((h) => h.textContent.trim()).join(' | '), front: document.querySelector('.wf[data-active]')?.dataset.app }), D)
   check('the team: Open Dashboard opens it, in front; its first line says in plain words whose figures these are, so that nobody takes them for the site’s', head.title === 'Dashboard' && head.front === 'dashboard' && head.says === SAYS, JSON.stringify(head))

@@ -200,7 +200,7 @@ const parts = {
     const lying = (page, id, on) => page.evaluate(([id, on]) => { const a = document.querySelector(`.wf[data-app="${id}"]`).getBoundingClientRect(); return [...document.querySelectorAll(on)].filter((el) => el.getClientRects().length).map((el) => { const b = el.getBoundingClientRect(); return Math.round(Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top))) }) }, [id, on])
     // A new window keeps off the widget in the desk's corner, as it keeps off the icons: beside it or under it
     // (the widget in that corner is the art's now, 46 down and 18 in, where San Francisco's was: the weather is
-    // an app in the Bench folder, and today's desk has no widget for it. Dom, 30 Nov)
+    // an app in Apps, and today's desk has no widget for it. Dom, 30 Nov and 1 Dec)
     for (const [w, h] of [[1440, 900], [1280, 720], [1920, 1080]]) {
       t = await fresh({ w, h, dpr: 1 }, 'still')
       const on = (await lying(t.page, 'messages', '.aw'))[0] ? ['messages'] : []
@@ -220,15 +220,15 @@ const parts = {
     // three. Where that leaves less beside them than the conversation's list needs, it opens at that least
     // width against the desk's far side, and lies on the nearest of their lines: the line at the desk's edge,
     // which is the first of them, is always clear)
-    // (the icons here are the ten in the line. The Bench folder is not in it: it is by itself in the desk's
+    // (the icons here are the ten in the line. Apps is not in it: it is by itself in the desk's
     // bottom right corner, beside the Dock, and the conversation is never on it. Dom, 30 Nov)
     for (const [w, h] of [[760, 600], [900, 650], [1000, 700]]) {
       t = await fresh({ w, h, dpr: 1 }, 'still')
       const over = await lying(t.page, 'messages', '.desk .desk__item')
-      const bench = await lying(t.page, 'messages', '.desk-free [data-desk="bench"]')
+      const bench = await lying(t.page, 'messages', '.desk-free [data-desk="apps"]')
       const chat = await t.page.evaluate(() => { const el = document.querySelector('.wf[data-app="messages"]'); const side = el.querySelector('.chat-side'); const lefts = [...document.querySelectorAll('.desk .desk__item')].map((i) => Math.round(i.getBoundingClientRect().left)); const left = Math.min(...lefts); return { wide: Math.round(el.getBoundingClientRect().width), list: !!side && side.getBoundingClientRect().width > 120, room: Math.round(left - 12 - 8), edge: lefts.map((l) => l === Math.max(...lefts)) } })
-      if (chat.room >= 560) check(`windows: at ${w}x${h} the conversation opens beside the desk's icons, not on them nor on the Bench in its corner, and keeps its list`, over.length === A.DESK.length && over.every((v) => v === 0) && bench.length === 1 && bench[0] === 0 && chat.wide >= 560 && chat.list, JSON.stringify({ over, bench, ...chat }) + ' ' + JSON.stringify(await rects(t.page)))
-      else check(`windows: at ${w}x${h}, with ${chat.room}px beside the desk's lines of icons, the conversation opens at its least width, clear of the line at the desk's edge and of the Bench in its corner, and keeps its list`, over.length === A.DESK.length && over.every((v, i) => !chat.edge[i] || v === 0) && bench.length === 1 && bench[0] === 0 && chat.wide === 560 && chat.list, JSON.stringify({ over, bench, ...chat }) + ' ' + JSON.stringify(await rects(t.page)))
+      if (chat.room >= 560) check(`windows: at ${w}x${h} the conversation opens beside the desk's icons, not on them nor on Apps in its corner, and keeps its list`, over.length === A.DESK.length && over.every((v) => v === 0) && bench.length === 1 && bench[0] === 0 && chat.wide >= 560 && chat.list, JSON.stringify({ over, bench, ...chat }) + ' ' + JSON.stringify(await rects(t.page)))
+      else check(`windows: at ${w}x${h}, with ${chat.room}px beside the desk's lines of icons, the conversation opens at its least width, clear of the line at the desk's edge and of Apps in its corner, and keeps its list`, over.length === A.DESK.length && over.every((v, i) => !chat.edge[i] || v === 0) && bench.length === 1 && bench[0] === 0 && chat.wide === 560 && chat.list, JSON.stringify({ over, bench, ...chat }) + ' ' + JSON.stringify(await rects(t.page)))
       await t.ctx.close()
     }
 
@@ -371,9 +371,9 @@ const parts = {
       t = await fresh({ w, h, dpr: 1, touch: true, mouse: true }, 'still')
       // (the desk's ten icons are in two lines on the shorter of these, which leaves the conversation a little
       // less than its least width beside them on the narrowest: it lies on the edge of their line there, and on
-      // no icon's picture or name. The Bench's, in its corner, are counted with them: eleven of each)
+      // no icon's picture or name. Those of Apps, in its corner, are counted with them: eleven of each)
       const over = await t.page.evaluate(() => { const a = document.querySelector('.wf[data-app="messages"]').getBoundingClientRect(); return [...document.querySelectorAll('.desk__icon, .desk__name')].map((el) => { const b = el.getBoundingClientRect(); return Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)) }) })
-      check(`touch: at ${w}x${h} the opening window covers no desktop icon's picture or name, the Bench's among them`, over.length === (A.DESK.length + 1) * 2 && over.every((v) => v === 0), JSON.stringify(over) + ' ' + JSON.stringify(await rects(t.page)))
+      check(`touch: at ${w}x${h} the opening window covers no desktop icon's picture or name, those of Apps among them`, over.length === (A.DESK.length + 1) * 2 && over.every((v) => v === 0), JSON.stringify(over) + ' ' + JSON.stringify(await rects(t.page)))
       if (w === 768) await t.page.screenshot({ path: path.join(OUT, 'ipad-768.png') })
       await t.ctx.close()
     }
@@ -393,7 +393,7 @@ const parts = {
       dockLinks: document.querySelectorAll('.dock a').length,
       desk: [...document.querySelectorAll('.desk__item')].map((i) => i.getAttribute('aria-label')),
       deskInMain: !!document.querySelector('main .desk'),
-      benchInMain: !!document.querySelector('main .desk-free [data-desk="bench"]'),
+      benchInMain: !!document.querySelector('main .desk-free [data-desk="apps"]'),
       out: [...document.querySelectorAll('[data-desk]')].map((i) => i.dataset.desk),
       title: document.title,
       lights: [...document.querySelectorAll('.wf[data-app="finder"] .wf__light')].map((b) => b.getAttribute('aria-label')),
@@ -401,15 +401,17 @@ const parts = {
     check('menus: Pause Replies is in the mark\'s menu with Portfolio in front', names.app === 'Portfolio' && names.mark.includes('Pause Replies') && names.mark.includes('Screen Saver') && names.mark.includes('Never'), JSON.stringify(names.mark))
     // (ArtStore and Books are Own and Read on today's desk: Dom, 30 Nov. Neither old name is left in the Dock or the Go menu)
     check('copy: "Minimize", "Group Chat", Notes with "Questions about Shrug" under it (it was FAQs until 1 Dec), Own, Read and My VIP in the Dock and the Go menu, and the One-pager in the Go menu, which is no link now: it opens in Preview', names.window.includes('Minimize') && !names.window.includes('Minimise') && names.go.includes('Group Chat') && names.go.includes('One-pager') && !names.go.some((n) => /opens in a new tab/.test(n)) && names.dock.includes('Notes: Questions about Shrug') && names.go.includes('Notes') && !names.go.includes('FAQs') && names.go.includes('WS') && !names.go.includes('Workspace') && names.lights.includes('Minimize Portfolio') && ['Own', 'Read', 'My VIP'].every((n) => names.go.includes(n)) && names.dock.includes('Own: Art for your walls') && ![...names.go, ...names.dock].some((n) => /ArtStore|^Books\b/.test(n)) && !names.go.some((n) => /^VIP,/.test(n)) && names.dock.join(' | ') === A.DOCK.map(([, name, line]) => `${name}: ${line}`).join(' | '), JSON.stringify({ w: names.window, go: names.go, dock: names.dock, lights: names.lights }))
-    // (the ten in the line down the right, then the Bench folder, which is by itself in the desk's corner.
-    // Updates, the folder that is locked, is in the Bench now, with Investor Portal, QuickTime Player and
-    // Weather: none of the four is out on the desk. Dom, 30 Nov)
-    check('desk: icons are named "…, desktop icon", the ten in the line and then the Bench, they sit inside main, and nothing in the Dock is a link', names.desk.join(' | ') === [...A.DESK.map(([, says]) => says), A.BENCH[1]].join(' | ') && names.deskInMain && names.benchInMain && names.dockLinks === 0 && !A.IN_BENCH.some(([id]) => names.out.includes(id)), JSON.stringify(names.desk))
-    await t.page.dblclick(`[data-desk="${A.BENCH[0]}"]`)
-    await t.page.waitForSelector('.wf[data-app="bench"][data-open] .bench__item', { timeout: 8000 }).catch(() => {})
+    // (the ten in the line down the right, then Apps, which is by itself in the desk's corner, where the Bench
+    // folder was until 1 Dec. Updates, the folder that is locked, is in it, with Investor Portal, QuickTime
+    // Player and Weather: none of the four is out on the desk. Dom, 30 Nov and 1 Dec)
+    check('desk: icons are named "…, desktop icon", the ten in the line and then Apps, they sit inside main, and nothing in the Dock is a link', names.desk.join(' | ') === [...A.DESK.map(([, says]) => says), A.APPS[1]].join(' | ') && names.deskInMain && names.benchInMain && names.dockLinks === 0 && !A.IN_APPS.some(([id]) => names.out.includes(id)), JSON.stringify(names.desk))
+    await t.page.dblclick(`[data-desk="${A.APPS[0]}"]`)
+    await t.page.waitForSelector(`${A.APPS_PANEL} .appsp__app`, { timeout: 8000 }).catch(() => {})
     await t.page.waitForTimeout(600)
-    const inBench = await t.page.evaluate(() => { const w = document.querySelector('.wf[data-app="bench"][data-open]'); return w ? { front: document.querySelector('.wf[data-active]')?.dataset.app ?? null, name: w.getAttribute('aria-label'), says: [...w.querySelectorAll('.bench__item')].map((b) => b.getAttribute('aria-label')), ids: [...w.querySelectorAll('.bench__item')].map((b) => b.dataset.bench), lock: !!w.querySelector('.bench__item[data-bench="updates"] [data-lock]'), locks: w.querySelectorAll('.bench__item [data-lock]').length, foot: w.querySelector('.portal__foot')?.textContent.replace(/\s+/g, ' ').trim() ?? null, title: document.title } : null })
-    check('desk: the Bench opens as a folder, in front, with the four in it, each a button named for what it opens; the locked folder, Updates, says it is locked and is the one that wears a padlock; and its foot counts them', !!inBench && inBench.front === 'bench' && inBench.name === 'Bench' && inBench.title === 'Bench · Shrug' && inBench.ids.join() === A.IN_BENCH.map(([id]) => id).join() && inBench.says.join(' | ') === A.IN_BENCH.map(([id, name]) => (id === 'updates' ? `${name}, locked` : name)).join(' | ') && inBench.lock && inBench.locks === 1 && inBench.foot === '4 items', JSON.stringify(inBench))
+    const inApps = await t.page.evaluate((sel) => { const w = document.querySelector(sel); const apps = w ? [...w.querySelectorAll('.appsp__app')] : []; return w ? { front: document.querySelector('.wf[data-active]')?.dataset.app ?? null, role: w.getAttribute('role'), name: w.getAttribute('aria-label'), field: w.querySelector('input')?.getAttribute('aria-label') ?? null, caret: document.activeElement === w.querySelector('input'), says: apps.map((b) => b.getAttribute('aria-label')), ids: apps.map((b) => b.dataset.apps), lock: !!w.querySelector('.appsp__app[data-apps="updates"] [data-lock]'), locks: w.querySelectorAll('.appsp__app [data-lock]').length, title: document.title } : null }, A.APPS_PANEL)
+    check('desk: Apps is let down over the desk, a dialog of that name and no window (the one in front, and the tab, are as they were), with a field to search in which the caret is, and the four in it, each a button named for what it opens; the locked folder, Updates, says it is locked and is the one that wears a padlock', !!inApps && inApps.front === 'finder' && inApps.role === 'dialog' && inApps.name === 'Apps' && inApps.field === 'Search apps' && inApps.caret && inApps.title === 'Portfolio · Shrug' && inApps.ids.join() === A.IN_APPS.map(([id]) => id).join() && inApps.says.join(' | ') === A.IN_APPS.map(([id, name]) => (id === 'updates' ? `${name}, locked` : name)).join(' | ') && inApps.lock && inApps.locks === 1, JSON.stringify(inApps))
+    await A.appsAway(t.page)
+    check('desk: put away with Escape, the keyboard is back on its icon', (await t.page.evaluate(() => document.activeElement?.dataset?.desk ?? null)) === 'apps')
     check('title: names the window in front', names.title === 'Portfolio · Shrug', names.title)
     // The item under About Shrug is the first of the FAQs' questions, in its own words (Dom, 2 Dec: "Update this based
     // on the new FAQ items (What is Shrug.VIP?)"). It was "What’s New in Shrug V", and led to a question on the fund
@@ -501,7 +503,7 @@ const parts = {
     const none = await t.page.evaluate(() => ({ labels: [...document.querySelectorAll('.menubar__title')].map((b) => b.getAttribute('aria-label')), title: document.title }))
     check('menus: with no window open the titles\' names are all different, one "Shrug menu"', new Set(none.labels).size === none.labels.length && none.labels.filter((l) => l === 'Shrug menu').length === 1, JSON.stringify(none.labels))
     check('title: the bare desk is the site\'s own', none.title === 'Shrug', none.title)
-    // (The Wallpapers folder, which is in the line. The Bench, the folder in the desk's corner, is opened by a double-click above)
+    // (The Wallpapers folder, which is in the line. Apps, in the desk's corner, is let down by a double-click above)
     await t.page.click('[data-desk="wallpapers"]')
     await t.page.waitForTimeout(1600)
     const one = !!(await win(t.page, 'wallpapers'))?.open

@@ -1,6 +1,7 @@
 import { account, askLogIn, isTeam, logIn, type Why } from './account'
 import { isOn } from './address'
 import { APPS, APP_IDS, type AppId, type Size } from './apps'
+import { hideApps, showApps } from './apps-panel'
 import { focusFirst, focusLost } from './focus'
 import { createStore } from './store'
 import { layoutBy, track } from './track'
@@ -172,8 +173,9 @@ function shared(a: Rect, b: Rect) {
  * under the menu bar to above the Dock, always at the one size and `pitch` apart (Dom, 27 Nov: nothing on
  * the desk is ever drawn smaller). Where one line will not hold them all they are in two or more, beside
  * one another and as even as can be made. */
-// (`bottom` is the room kept at the desk's foot: the Dock's, and the Bench folder's, which stands in the
-// bottom right corner a little higher than the Dock does. The line above it ends clear of both. 30 Nov)
+// (`bottom` is the room kept at the desk's foot: the Dock's, and that of Apps (the Bench folder, until 1 Dec, and
+// in 2002 still), which stands in the bottom right corner a little higher than the Dock does. The line above
+// it ends clear of both. 30 Nov)
 export const DESK_ICONS = { top: 42, right: 12, bottom: 116, wide: 92, gap: 8, pitch: 96, tall: 17 }
 
 /** Bench stands in the desk's bottom right corner, beside the Dock. On a screen narrower than `under` the
@@ -395,6 +397,10 @@ export const least = (id: AppId): Size => (pile() ? THEN[id]?.min : undefined) ?
  * size it can be now (a shop's page sized down there is the shop's own window again today, which is never so
  * small), and kept on the desk. Only those: any other window is as it was left. */
 export function fitToYear() {
+  // (and what stands in the desk's corner is another thing in each year: Apps today, a panel, and the Bench
+  // folder in 2002, a window. Neither is left up in the other's year)
+  if (pile()) hideApps()
+  else if (wm.get().wins.bench.open) closeApp('bench')
   const s = wm.get()
   if (s.compact) return
   const box = room(s.viewport)
@@ -621,6 +627,17 @@ if (typeof window !== 'undefined') {
 
 /** Opens an app's window, or brings it back and to the front. */
 export function openApp(id: AppId, origin: Point | null = null) {
+  // Apps is a panel over the desk and no window (os/apps-panel.ts): asked for as any app is, it is let down.
+  // So is the Bench folder, whose place it took on 1 Dec, wherever that is still asked for (`?open=bench`).
+  // 2002's desk keeps its Bench, a window: there the two names are the other way about
+  if (id === 'apps' || id === 'bench') {
+    if (!pile()) {
+      if (wm.get().compact) return
+      track('app_opened', { app: 'apps' })
+      return showApps()
+    }
+    id = 'bench'
+  }
   if (shut(id, origin)) return
   const s = wm.get()
   const win = s.wins[id]
@@ -785,6 +802,8 @@ export function restoreWins(kept: unknown): boolean {
   for (const id of APP_IDS) {
     const win = (from.wins as Partial<Record<AppId, Partial<KeptWin>>>)[id]
     if (!win || !isRect(win.rect) || !isSize(win.fits)) continue
+    // (the Bench folder is 2002's: a desk kept with its window open does not bring it back today)
+    if (id === 'bench' && !pile()) continue
     // (a window that needs an account does not come back for nobody, nor one of the team's for anyone else)
     if (NEEDS_ACCOUNT[id] && nobody()) continue
     if (TEAM_ONLY.includes(id) && !isTeam(account.get()) && account.get().status !== 'checking') continue

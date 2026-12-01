@@ -4,7 +4,7 @@
 // the store's own pages in their frames, to a visitor and to a member, and the ways to them); Log In, which is
 // dark glass now; the two windows laid out with the classes VIP's old window had, Wallpapers and Updates, with
 // Preview, where a document opens; Mail; the desk's other apps (Song, YouTube, Photo Booth with its Zoom wall,
-// Notepad, Photographs, a message to Shrug); the Bench folder in the desk's corner and what opens from it
+// Notepad, Photographs, a message to Shrug); Apps, the panel let down from the desk's corner, and what opens from it
 // (QuickTime Player, Investor Portal; Weather and Updates are come to by their addresses); and Workspace, in
 // every one of its colors, with its photographs, BTS, Notable Owners and the chair's page and checkout, to a
 // visitor (who is shown its MSRP) and to a member (who is shown the VIP price under it); and, in Read, the page
@@ -219,8 +219,8 @@ const arrived = (p) => p.waitForFunction(() => !document.getElementById('boot') 
   await run(p, 'desktop Wallpapers, one open large', '.wf[data-app="wallpapers"]')
   await t.ctx.close()
   // The desk's other apps (design/v1): Song, YouTube, Photographs, a message to Shrug, Photo Booth; and Notepad,
-  // of 30 Nov. QuickTime Player is opened from the Bench, the folder in the desk's corner, where it is kept now
-  // with Updates, Weather and Investor Portal (Dom, 30 Nov)
+  // of 30 Nov. QuickTime Player is opened from Apps, in the desk's corner, where it is kept now with Updates,
+  // Weather and Investor Portal (Dom, 30 Nov; the Bench folder held them until 1 Dec)
   const W = (app) => `.wf[data-app="${app}"]`
   const fresh = async (query) => {
     t = await A.open(browser, { device: 'desktop', base: BASE, query: `still&empty${query}`, reducedMotion: true })
@@ -231,23 +231,28 @@ const arrived = (p) => p.waitForFunction(() => !document.getElementById('boot') 
     await p.locator(`[data-desk="${id}"]`).dblclick()
     await p.waitForSelector(`${W(app)}[data-open]`, { timeout: 15000 }); await p.waitForTimeout(700)
   }
-  /** One of the four in the Bench, opened from the folder's window: a double-click on the folder, then a click on its icon there. */
+  /** One of the four in Apps, opened from its panel: a double-click on Apps, then a click on the app's icon there. */
   const fromBench = async (id) => {
-    await A.fromBench(p, id)
+    await A.fromApps(p, id)
     await p.waitForSelector(`${W(id)}[data-open]`, { timeout: 15000 }); await p.waitForTimeout(700)
   }
   await fresh('')
   await run(p, 'desktop, the desk\'s icons', '.desk')
-  await run(p, 'desktop, the Bench folder in the desk\'s corner', '.desk-free')
+  await run(p, 'desktop, Apps in the desk\'s corner', '.desk-free')
   await fromBench('quicktime')
   await run(p, 'desktop QuickTime Player, on its poster', W('quicktime'))
   await p.locator('.qt-big').click(); await p.waitForTimeout(1200)
   await run(p, 'desktop QuickTime Player, playing', W('quicktime'))
   await run(p, 'desktop Dock, QuickTime Player in it after the rule', '.dock')
   await p.locator(`${W('quicktime')} button[aria-label^="Close"]`).click(); await p.waitForTimeout(400)
-  // (the folder's own window, which is left in front: its four, and how many it says there are)
-  await run(p, 'desktop Bench, the folder with its four, Updates locked', W('bench'))
-  await p.locator(`${W('bench')} button[aria-label^="Close"]`).click(); await p.waitForTimeout(400)
+  // (Apps itself, let down over the desk: its field and its four; with something found, and with nothing found)
+  await A.apps(p)
+  await run(p, 'desktop Apps, let down over the desk: its field, and its four with Updates locked', '.appsp')
+  await p.keyboard.type('we'); await p.waitForTimeout(300)
+  await run(p, 'desktop Apps, a search that finds one app, marked as what Return opens', '.appsp')
+  await p.locator('.appsp__field').fill('zebra'); await p.waitForTimeout(300)
+  await run(p, 'desktop Apps, a search that finds nothing', '.appsp')
+  await A.appsAway(p)
   await fromDesk('spotify')
   await run(p, 'desktop Song, Home', W('spotify'))
   await p.locator(`${W('spotify')} .sp-lib .sp-item`).first().click(); await p.waitForTimeout(400)
@@ -328,6 +333,12 @@ const arrived = (p) => p.waitForFunction(() => !document.getElementById('boot') 
   await p.locator(`${W('notepad')} .pg-row`, { hasText: '[Checklist]' }).click(); await p.waitForTimeout(400)
   await p.locator(`${W('notepad')} .pg-search input`).fill('zebra'); await p.waitForTimeout(400)
   await run(p, 'desktop Notepad, dark: a checklist with a box ticked, and a search that finds no page', W('notepad'))
+  // (and Apps with the desk dark: the same glass, darkened)
+  await p.goto(`${BASE}?still&empty&open=apps`, { waitUntil: 'load' })
+  await arrived(p); await p.waitForSelector('.appsp__panel .appsp__app', { timeout: 15000 }); await p.waitForTimeout(600)
+  await run(p, 'desktop Apps, dark: its field and its four', '.appsp')
+  await p.locator('.appsp__field').fill('zebra'); await p.waitForTimeout(300)
+  await run(p, 'desktop Apps, dark: a search that finds nothing', '.appsp')
   await t.ctx.close()
   await fresh('&open=messages')
   await p.waitForSelector(`${W('messages')}[data-open] .im-pencil`, { timeout: 15000 })
@@ -411,7 +422,7 @@ const arrived = (p) => p.waitForFunction(() => !document.getElementById('boot') 
   await run(p, 'desktop (touch) Dock, VIP a link in it', '.dock')
   await t.ctx.close()
   // What Dom's notes of 27 Nov added: Accredited Investors Only (each kind of page it has), Investor Portal
-  // (in the Bench since 30 Nov), the desk's line of icons (ten of them now), a locked exchange in Mail, and
+  // (in Apps, where the Bench was, since 30 Nov), the desk's line of icons (ten of them now), a locked exchange in Mail, and
   // Workspace's catalogue
   t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty', reducedMotion: true })
   p = t.page
@@ -448,9 +459,8 @@ const arrived = (p) => p.waitForFunction(() => !document.getElementById('boot') 
   await fromBench('portal')
   await run(p, 'desktop Investor Portal, empty', W('portal'))
   await p.locator(`${W('portal')} button[aria-label^="Close"]`).click(); await p.waitForTimeout(400)
-  await p.locator(`${W('bench')} button[aria-label^="Close"]`).click(); await p.waitForTimeout(400)
   await run(p, 'desktop the line of ten icons', '.desk')
-  await run(p, 'desktop the Bench by itself in the corner', '.desk-free')
+  await run(p, 'desktop Apps by itself in the corner', '.desk-free')
   await t.ctx.close()
   t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty&open=mail', reducedMotion: true })
   p = t.page

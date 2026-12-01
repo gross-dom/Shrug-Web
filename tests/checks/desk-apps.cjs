@@ -1,6 +1,6 @@
 // The apps out on the desk, and what else step 5 of design/v1 added: the Film, which QuickTime Player opens;
 // Photo Booth; Song (which was Spotify); YouTube; the sections of pictures in Wallpapers; a message to Shrug, in
-// Messages; and Weather. And the Bench (Dom, 30 Nov): the folder in the desk's corner, which QuickTime Player
+// Messages; and Weather. And Apps (Dom, 1 Dec; the Bench folder, from 30 Nov until then), in the desk's corner, which QuickTime Player
 // and Weather open from now, with Updates and Investor Portal.
 // (What goes in several of them has not been supplied yet: the films, the episodes, the videos and the
 // photographs are stand-ins or templated, as src/data says of each, and that is what these hold them to.)
@@ -25,9 +25,9 @@ const check = (name, ok, detail = '') => {
     await p.waitForSelector(`.wf[data-app="${app}"][data-open]`, { timeout: 15000 })
     await p.waitForTimeout(700)
   }
-  /** Opens one of the four that are kept in the Bench and not out on the desk (lib.cjs): the folder, then its icon there. */
+  /** Opens one of the four that are kept in Apps and not out on the desk (lib.cjs): the panel, then its icon there. */
   const openFromBench = async (p, id) => {
-    await A.fromBench(p, id)
+    await A.fromApps(p, id)
     await p.waitForSelector(`.wf[data-app="${id}"][data-open]`, { timeout: 15000 })
     await p.waitForTimeout(700)
   }
@@ -38,26 +38,26 @@ const check = (name, ok, detail = '') => {
   let p = t.page
   await p.waitForTimeout(1600)
   // (30 Nov, Dom: ten in the line down the right. Updates, Investor Portal, QuickTime and Weather are not out on
-  // the desk any more: they are in a folder, Bench, which stands by itself in the desk's bottom right corner and
-  // is not one of the line. So the line is measured without it, and the Bench where it stands)
+  // the desk any more: they are in Apps (a folder, Bench, until 1 Dec), which stands by itself in the desk's bottom right corner and
+  // is not one of the line. So the line is measured without it, and Apps where it stands)
   const desk = await p.evaluate(() => { const items = [...document.querySelectorAll('.desk .desk__item')]; const rects = items.map((i) => i.getBoundingClientRect()); const dockTop = document.querySelector('.dock__shelf').getBoundingClientRect().top; return { ids: items.map((i) => i.dataset.desk).join(' '), says: items.map((i) => i.getAttribute('aria-label')).join(' | '), clear: rects.every((r) => r.bottom <= dockTop), drawn: items.every((i) => !!i.querySelector('svg')) } })
   check('the desk has, down its right side: Accredited Investors Only, Portfolio, the one-pager, Wallpapers, Photo Booth, Song, YouTube, ModRetro, Hall of Fame, Notepad', desk.ids === A.DESK.map(([id]) => id).join(' ') && desk.says === A.DESK.map(([, says]) => says).join(' | '), desk.says)
-  const corner = await p.evaluate(([bench, inBench]) => { const b = document.querySelector(`[data-desk="${bench}"]`); return { says: b?.getAttribute('aria-label') ?? null, name: b?.querySelector('.desk__name')?.textContent ?? null, drawn: !!b?.querySelector('.desk__icon svg'), alone: !!b && !b.closest('.desk') && !!b.closest('.desk-free') && b.closest('.desk__cell').hasAttribute('data-corner'), all: [...document.querySelectorAll('.desk__item')].map((i) => i.dataset.desk).join(' '), out: inBench.filter((id) => document.querySelector(`[data-desk="${id}"]`)).join(' ') } }, [A.BENCH[0], A.IN_BENCH.map(([id]) => id)])
-  check('and one thing more, which is not in the line: a folder, Bench, under its name. Updates, Investor Portal, QuickTime and Weather are not out on the desk any more (they are in it)', corner.says === A.BENCH[1] && corner.name === 'Bench' && corner.drawn && corner.alone && corner.all === [...A.DESK.map(([id]) => id), A.BENCH[0]].join(' ') && corner.out === '', JSON.stringify(corner))
+  const corner = await p.evaluate(([bench, inBench]) => { const b = document.querySelector(`[data-desk="${bench}"]`); return { says: b?.getAttribute('aria-label') ?? null, name: b?.querySelector('.desk__name')?.textContent ?? null, drawn: !!b?.querySelector('.desk__icon svg'), alone: !!b && !b.closest('.desk') && !!b.closest('.desk-free') && b.closest('.desk__cell').hasAttribute('data-corner'), all: [...document.querySelectorAll('.desk__item')].map((i) => i.dataset.desk).join(' '), out: inBench.filter((id) => document.querySelector(`[data-desk="${id}"]`)).join(' ') } }, [A.APPS[0], A.IN_APPS.map(([id]) => id)])
+  check('and one thing more, which is not in the line: Apps, under its name. Updates, Investor Portal, QuickTime and Weather are not out on the desk any more (they are in it)', corner.says === A.APPS[1] && corner.name === 'Apps' && corner.drawn && corner.alone && corner.all === [...A.DESK.map(([id]) => id), A.APPS[0]].join(' ') && corner.out === '', JSON.stringify(corner))
   // (27 Nov: nothing on the desk is ever drawn smaller, or brought closer together. There are ten of them in the
   // line now (30 Nov), which is two lines on a screen 900 tall: five and five, beside one another, the first
   // still at the right.
   // On a screen too short for that they are in as many lines as it takes, as even as can be made.
   // The first of them, Accredited Investors Only, has its name on two lines, so its place in the line is a line
   // of its name taller: how far apart they are is measured from the second to the third.
-  // The Bench is in the corner whatever the screen: beside the Dock, never on it, and the line ends clear of it)
+  // Apps is in the corner whatever the screen: beside the Dock, never on it, and the line ends clear of it)
   const laid = () => p.evaluate(() => {
     const rects = [...document.querySelectorAll('.desk .desk__item')].map((i) => i.getBoundingClientRect())
     const dock = document.querySelector('.dock__shelf').getBoundingClientRect()
     const lefts = [...new Set(rects.map((r) => Math.round(r.left)))]
-    const folder = document.querySelector('[data-desk="bench"]')
+    const folder = document.querySelector('[data-desk="apps"]')
     const b = folder.getBoundingClientRect()
-    // (the icons over the Bench: those of the line that it stands under)
+    // (the icons over Apps: those of the line that it stands under)
     const over = rects.filter((r) => r.left < b.right && b.left < r.right)
     return {
       lines: lefts.length,
@@ -83,65 +83,65 @@ const check = (name, ok, detail = '') => {
       },
     }
   })
-  /** The Bench where it belongs: in the bottom right corner under its name, beside the Dock and not on it, and clear of the icon over it. */
+  /** Apps where it belongs: in the bottom right corner under its name, beside the Dock and not on it, and clear of the icon over it. */
   const inCorner = (b) => b.right === 10 && b.bottom === 10 && b.level && b.beside > 0 && !b.onDock && b.under >= 12 && !b.touches && b.named
   const tall = await laid()
   check('they are in two even lines on a 1440 by 900 screen, five and five, each with its icon, clear of the Dock', desk.clear && desk.drawn && tall.lines === 2 && tall.each === '5+5' && tall.firstRight && tall.pitch === 96 && tall.icon === 61 && tall.clear, JSON.stringify({ desk, tall }))
   check('the first of them, whose name is on two lines, has a line of its name more under it than the others have', tall.first === 111 && tall.named, JSON.stringify({ first: tall.first, pitch: tall.pitch }))
-  check('the Bench is by itself in the bottom right corner of the desk, beside the Dock and not on it, well clear of the line over it', inCorner(tall.bench), JSON.stringify(tall.bench))
+  check('Apps is by itself in the bottom right corner of the desk, beside the Dock and not on it, well clear of the line over it', inCorner(tall.bench), JSON.stringify(tall.bench))
   check('and it is drawn the size the icons of the line are: nothing on the desk is larger or smaller than the rest', tall.bench.icon === tall.icon, JSON.stringify({ bench: tall.bench.icon, line: tall.icon }))
   await p.setViewportSize({ width: 1440, height: 1300 })
   await p.waitForTimeout(500)
   const single = await laid()
   check('on a screen tall enough for all ten they are one line', single.lines === 1 && single.each === '10' && single.pitch === 96 && single.icon === 61 && single.named && single.clear, JSON.stringify(single))
-  check('…which ends over the Bench, still in its corner, and does not touch it', inCorner(single.bench), JSON.stringify(single.bench))
+  check('…which ends over Apps, still in its corner, and does not touch it', inCorner(single.bench), JSON.stringify(single.bench))
   await p.setViewportSize({ width: 1280, height: 600 })
   await p.waitForTimeout(500)
   const short = await laid()
   check('on a short screen the icons are the size and as far apart as they always are, in three lines beside one another as even as can be made (four, three and three), the first still at the right, each with its name, none under the Dock', short.lines === 3 && short.each === '4+3+3' && short.pitch === 96 && short.icon === 61 && short.firstRight && short.named && short.clear, JSON.stringify({ short }))
-  check('…and the Bench is in its corner under the first of those lines, beside the Dock, touching neither', inCorner(short.bench), JSON.stringify(short.bench))
+  check('…and Apps is in its corner under the first of those lines, beside the Dock, touching neither', inCorner(short.bench), JSON.stringify(short.bench))
   await p.setViewportSize({ width: 1280, height: 500 })
   await p.waitForTimeout(500)
   const shortest = await laid()
   check('and on the shortest they are still that size, in as many lines as it takes and as even as can be made (three, three, two and two), none under the Dock', shortest.lines === 4 && shortest.each === '3+3+2+2' && shortest.clear && shortest.firstRight && shortest.pitch === 96 && shortest.icon === 61, JSON.stringify(shortest))
-  check('…with the Bench still in its corner, beside the Dock, touching neither', inCorner(shortest.bench), JSON.stringify(shortest.bench))
+  check('…with Apps still in its corner, beside the Dock, touching neither', inCorner(shortest.bench), JSON.stringify(shortest.bench))
   // (a narrow screen: the Dock, which is in the middle, comes nearly to the desk's sides, and there is less
-  // beside it than the Bench is wide)
+  // beside it than Apps is wide)
   await p.setViewportSize({ width: A.DEVICES.narrow.w, height: A.DEVICES.narrow.h })
   await p.waitForTimeout(500)
   const narrow = await laid()
-  check('on a narrow screen (760 by 600), where there is not the room beside the Dock, the Bench is still not on the Dock or under it, and still clear of the line', !narrow.bench.onDock && !narrow.bench.touches && narrow.bench.named && narrow.clear, JSON.stringify(narrow))
+  check('on a narrow screen (760 by 600), where there is not the room beside the Dock, Apps is still not on the Dock or under it, and still clear of the line', !narrow.bench.onDock && !narrow.bench.touches && narrow.bench.named && narrow.clear, JSON.stringify(narrow))
   await p.setViewportSize({ width: 1440, height: 900 })
   await p.waitForTimeout(500)
 
-  // ---- the Bench (Dom, 30 Nov): a folder, opened as a folder is on a Mac. Its name is in its bar, what is in
-  //      it is set out as icons with their names under them, and how many things at its foot. Each of the four
-  //      opens, with one click, what it opened when it was out on the desk
-  await p.locator(`[data-desk="${A.BENCH[0]}"]`).dblclick()
-  await p.waitForSelector('.wf[data-app="bench"][data-open]', { timeout: 15000 })
-  await p.waitForTimeout(700)
-  const B = '.wf[data-app="bench"]'
-  const folder = await p.evaluate((B) => { const w = document.querySelector(B); const items = [...w.querySelectorAll('button.bench__item')]; return { title: w.querySelector('.ss-window__title')?.textContent ?? null, label: w.getAttribute('aria-label'), page: document.title, list: w.querySelector('.bench__items')?.getAttribute('aria-label') ?? null, ids: items.map((b) => b.dataset.bench).join(' '), names: items.map((b) => b.querySelector('.bench__name').textContent).join(' | '), says: items.map((b) => b.getAttribute('aria-label')).join(' | '), drawn: items.every((b) => !!b.querySelector('.bench__icon svg')), across: new Set(items.map((b) => Math.round(b.getBoundingClientRect().top))).size, shown: items.every((b) => { const r = b.getBoundingClientRect(); const o = w.getBoundingClientRect(); return r.left >= o.left && r.right <= o.right && r.top >= o.top && r.bottom <= o.bottom }), foot: w.querySelector('.portal__foot')?.textContent.trim() ?? null } }, B)
-  check('a double-click on the Bench opens it, a window under its name, in front: its four icons side by side, each under its name (QuickTime Player, Updates, Weather, Investor Portal), and "4 items" at its foot', (await front(p)) === 'bench' && folder.title === 'Bench' && folder.label === 'Bench' && folder.page === 'Bench · Shrug' && folder.list === 'In Bench' && folder.ids === A.IN_BENCH.map(([id]) => id).join(' ') && folder.names === A.IN_BENCH.map(([, name]) => name).join(' | ') && folder.drawn && folder.across === 1 && folder.shown && folder.foot === '4 items', JSON.stringify(folder))
-  check('each says its name, and Updates that it is locked, for someone who is not one of Shrug’s LPs', folder.says === A.IN_BENCH.map(([id, name]) => (id === 'updates' ? `${name}, locked` : name)).join(' | '), folder.says)
-  check('a folder is not an app: the Bench is not in the Dock while it is open', (await dock(p)) === A.DOCK_IDS.join(' '), await dock(p))
+  // ---- Apps (Dom, 1 Dec; it took the place of the Bench folder of 30 Nov): a panel over the desk and no window,
+  //      with the four in it set out by name as icons with their names under them. Each opens, with one click,
+  //      what it opened when it was out on the desk, and the panel goes (desk-extras.cjs holds its field, its
+  //      keys and its measures)
+  await A.apps(p)
+  const B = A.APPS_PANEL
+  const folder = await p.evaluate((B) => { const w = document.querySelector(B); const items = [...w.querySelectorAll('button.appsp__app')]; return { role: w.getAttribute('role'), label: w.getAttribute('aria-label'), page: document.title, windows: document.querySelectorAll('.wf[data-open]').length, list: w.querySelector('.appsp__grid')?.getAttribute('aria-label') ?? null, ids: items.map((b) => b.dataset.apps).join(' '), names: items.map((b) => b.querySelector('.appsp__name').textContent).join(' | '), says: items.map((b) => b.getAttribute('aria-label')).join(' | '), drawn: items.every((b) => !!b.querySelector('.appsp__icon svg')), across: new Set(items.map((b) => Math.round(b.getBoundingClientRect().top))).size, shown: items.every((b) => { const r = b.getBoundingClientRect(); const o = w.getBoundingClientRect(); return r.left >= o.left && r.right <= o.right && r.top >= o.top && r.bottom <= o.bottom }) } }, B)
+  check('a double-click on Apps lets it down, a panel under that name and no window: its four icons side by side, each under its name, in the order of their names (Investor Portal, QuickTime Player, Updates, Weather)', folder.role === 'dialog' && folder.label === 'Apps' && folder.windows === 0 && folder.page === 'Shrug' && folder.list === 'Apps' && folder.ids === A.IN_APPS.map(([id]) => id).join(' ') && folder.names === A.IN_APPS.map(([, name]) => name).join(' | ') && folder.drawn && folder.across === 1 && folder.shown, JSON.stringify(folder))
+  check('each says its name, and Updates that it is locked, for someone who is not one of Shrug’s LPs', folder.says === A.IN_APPS.map(([id, name]) => (id === 'updates' ? `${name}, locked` : name)).join(' | '), folder.says)
+  check('Apps is not in the Dock while it is up', (await dock(p)) === A.DOCK_IDS.join(' '), await dock(p))
+  // (QuickTime Player's icon in it, looked at while the panel is up: it is checked with the player, below)
+  const qtInApps = await p.evaluate((sel) => document.querySelector(`${sel} image`)?.getAttribute('href') ?? null, A.inApps('quicktime'))
   const opened = []
-  for (const [id] of A.IN_BENCH) {
-    await A.fromBench(p, id)
+  for (const [id] of A.IN_APPS) {
+    await A.fromApps(p, id)
     await p.waitForSelector(`.wf[data-app="${id}"][data-open]`, { timeout: 15000 }).catch(() => {})
     await p.waitForTimeout(700)
-    opened.push(`${id}: ${(await front(p)) === id ? await p.evaluate((id) => document.querySelector(`.wf[data-app="${id}"]`).getAttribute('aria-label'), id) : 'not opened'}`)
+    opened.push(`${id}: ${(await front(p)) === id && (await p.locator(B).count()) === 0 ? await p.evaluate((id) => document.querySelector(`.wf[data-app="${id}"]`).getAttribute('aria-label'), id) : 'not opened'}`)
     if ((await front(p)) === id) await close(p, id)
   }
-  check('one click on each of the four opens its own window, in front of the folder, which stays open behind it: QuickTime Player, Updates, Weather and Investor Portal', opened.join(' | ') === A.IN_BENCH.map(([id, name]) => `${id}: ${name}`).join(' | ') && (await front(p)) === 'bench', opened.join(' | '))
+  check('one click on each of the four opens its own window, in front, and the panel goes: Investor Portal, QuickTime Player, Updates and Weather', opened.join(' | ') === A.IN_APPS.map(([id, name]) => `${id}: ${name}`).join(' | ') && (await front(p)) === null, opened.join(' | '))
 
-  // ---- QuickTime Player, under its own icon, which is in the Bench now and not out on the desk (Dom, 30 Nov).
-  //      (The folder is open from the checks above, and stays open behind the player, as a folder does)
+  // ---- QuickTime Player, under its own icon, which is in Apps now and not out on the desk (Dom, 30 Nov and 1 Dec)
   await openFromBench(p, 'quicktime')
   const qt = (p) => p.evaluate(() => { const w = document.querySelector('.wf[data-app="quicktime"]'); const q = w.querySelector('.qt'); return { status: q.dataset.status, name: w.querySelector('.qt-name').textContent, lcd: w.querySelector('.qt-lcd').innerText.replace(/\s+/g, ' ').trim(), play: w.querySelector('.qt-b.play').getAttribute('aria-label'), big: !!w.querySelector('.qt-big'), over: w.querySelector('.qt-over')?.innerText.replace(/\s*\n\s*/g, ' / ') ?? null, list: [...w.querySelectorAll('.qt-list button')].map((b) => `${b.innerText.replace(/\s+/g, ' ').trim()}${b.getAttribute('aria-current') ? '*' : ''}`).join(' | '), lab: w.querySelector('.qt-well .lab')?.textContent ?? null, fits: q.scrollHeight <= q.clientHeight } })
   let q = await qt(p)
-  check('its icon in the Bench opens QuickTime Player: 748 across, in front, on its poster, the film’s name in its bar, and nothing written over the picture', (await sizeOf(p, 'quicktime')).startsWith('748x') && (await front(p)) === 'quicktime' && q.status === 'poster' && q.name === 'Film' && q.big && q.lab === null && q.fits, JSON.stringify(q))
-  const qtIcon = await p.evaluate(() => ({ bench: document.querySelector('.wf[data-app="bench"] [data-bench="quicktime"] image')?.getAttribute('href'), mid: (() => { const b = document.querySelector('.qt-big').getBoundingClientRect(); const g = document.querySelector('.qt-big svg').getBoundingClientRect(); return Math.round(Math.abs(g.left + g.width / 2 - (b.left + b.width / 2)) + Math.abs(g.top + g.height / 2 - (b.top + b.height / 2))) })(), grips: document.querySelectorAll('.wf[data-app="quicktime"] [data-edge], .wf[data-app="quicktime"] .wf__edge, .wf[data-app="quicktime"] [class*="grip"]').length }))
+  check('its icon in Apps opens QuickTime Player: 748 across, in front, on its poster, the film’s name in its bar, and nothing written over the picture', (await sizeOf(p, 'quicktime')).startsWith('748x') && (await front(p)) === 'quicktime' && q.status === 'poster' && q.name === 'Film' && q.big && q.lab === null && q.fits, JSON.stringify(q))
+  const qtIcon = await p.evaluate((bench) => ({ bench, mid: (() => { const b = document.querySelector('.qt-big').getBoundingClientRect(); const g = document.querySelector('.qt-big svg').getBoundingClientRect(); return Math.round(Math.abs(g.left + g.width / 2 - (b.left + b.width / 2)) + Math.abs(g.top + g.height / 2 - (b.top + b.height / 2))) })(), grips: document.querySelectorAll('.wf[data-app="quicktime"] [data-edge], .wf[data-app="quicktime"] .wf__edge, .wf[data-app="quicktime"] [class*="grip"]').length }), qtInApps)
   check('its icon is the one Dom supplied, and the large Play is in the middle of its ring', qtIcon.bench === '/icons/quicktime.webp' && qtIcon.mid <= 1, JSON.stringify(qtIcon))
   check('its window can be made larger', qtIcon.grips >= 4, JSON.stringify(qtIcon))
   check('its clock is at nothing of five minutes, and its list has the Film, picked, and the Study', q.lcd === '0:00 5:00' && q.list === 'Film 5:00* | Study 0:40' && q.play === 'Play', JSON.stringify(q))
@@ -177,9 +177,7 @@ const check = (name, ok, detail = '') => {
   check('put away, it stops playing', q.status !== 'playing', JSON.stringify({ status: q.status, wasMin }))
   if (wasMin) { await p.locator('[data-dock-app="quicktime"]').click(); await p.waitForTimeout(600); await close(p, 'quicktime') }
   check('closed, it leaves the Dock', (await dock(p)) === A.DOCK_IDS.join(' '), await dock(p))
-  // (the folder is put away, so that the desk is clear for what is opened from it next)
-  await close(p, 'bench')
-  check('and the Bench, closed, leaves nothing of itself on the desk but its icon in the corner', (await p.locator('.wf[data-open]').count()) === 0 && (await p.locator(`[data-desk="${A.BENCH[0]}"]`).count()) === 1, String(await p.locator('.wf[data-open]').count()))
+  check('and Apps, which went as the player opened, has left nothing of itself on the desk but its icon in the corner', (await p.locator('.wf[data-open]').count()) === 0 && (await p.locator(A.APPS_PANEL).count()) === 0 && (await p.locator(`[data-desk="${A.APPS[0]}"]`).count()) === 1, String(await p.locator('.wf[data-open]').count()))
 
   // ---- Song, which was Spotify (Dom, 30 Nov: "New names for apps: Song (Spotify), Own (Art), Read (Books)").
   //      The name is the app's on the desk: what is in it is laid out as Spotify is (Dom's screenshots of it
@@ -917,20 +915,20 @@ const check = (name, ok, detail = '') => {
   await t.ctx.close()
   await none.close()
 
-  // ---- Weather: the Mac's own, opened from the Bench (the forecast is the checks' stand-in for the National
+  // ---- Weather: the Mac's own, opened from Apps (the forecast is the checks' stand-in for the National
   // Weather Service's: lib.cjs). It opened from the San Francisco widget on the desk, which is gone from today's
   // desk (Dom, 30 Nov: "the Weather widget (now just a weather app)"): the art's widget is where that one stood
   const WT = '.wf[data-app="weather"]'
   const skies = await A.launch()
   const openWeather = async (weather, more = {}) => {
     const w = await A.open(skies, { device: 'desktop', base: BASE, query: 'empty', locale: 'en-US', timezoneId: 'America/Los_Angeles', weather, ...more })
-    await w.page.waitForSelector(`[data-desk="${A.BENCH[0]}"]`, { timeout: 20000 })
+    await w.page.waitForSelector(`[data-desk="${A.APPS[0]}"]`, { timeout: 20000 })
     await w.page.waitForTimeout(900)
     // (what is asked of the Norwegian service, London's, is listened for from here: its forecast is asked for
     // as the window opens, for its card among the places, and not when the card is pressed)
     w.met = []
     w.page.on('request', (r) => /api\.met\.no/.test(r.url()) && w.met.push({ url: r.url(), agent: Object.keys(r.headers()).filter((h) => !/^(accept|accept-language|accept-encoding|referer|origin|user-agent|sec-|connection|host|pragma|cache-control)/i.test(h)) }))
-    await A.fromBench(w.page, 'weather')
+    await A.fromApps(w.page, 'weather')
     await w.page.waitForSelector(`${WT}[data-open] .wt-msg, ${WT}[data-open] .wt-col`, { timeout: 15000 })
     await w.page.waitForTimeout(1200)
     return w
@@ -980,7 +978,7 @@ const check = (name, ok, detail = '') => {
   // (the forecast has been answered by now, which is what the widget waited for before it was drawn)
   const widgets = await p.evaluate(() => { const art = document.querySelector('.aw')?.getBoundingClientRect(); return { weather: document.querySelectorAll('.sf').length, said: [...document.querySelectorAll('.os__windows *')].some((el) => !el.closest('.wf') && !el.children.length && /San Francisco/.test(el.textContent)), art: art ? `${Math.round(art.left)},${Math.round(art.top)}` : null } })
   check('today’s desk has no weather widget: nothing on it says San Francisco but the Weather window, and the art’s widget is in the corner where the weather’s was (18 from the left, 46 from the top)', widgets.weather === 0 && !widgets.said && widgets.art === '18,46', JSON.stringify(widgets))
-  check('its icon in the Bench opens Weather: the window is the sky of the place, clear of the menu bar and the Dock, with the place’s name, its temperature large, how it feels, and the day’s high and low', (await front(p)) === 'weather' && s.sky && s.clear && s.place === 'San Francisco' && /^58°/.test(s.temp ?? '') && /Feels Like: 58°/.test(s.feels ?? '') && /^H:\d+° L:\d+°$/.test(s.range ?? '') && s.ink === 'rgb(255, 255, 255)', JSON.stringify({ place: s.place, temp: s.temp, feels: s.feels, range: s.range, ink: s.ink, clear: s.clear }))
+  check('its icon in Apps opens Weather: the window is the sky of the place, clear of the menu bar and the Dock, with the place’s name, its temperature large, how it feels, and the day’s high and low', (await front(p)) === 'weather' && s.sky && s.clear && s.place === 'San Francisco' && /^58°/.test(s.temp ?? '') && /Feels Like: 58°/.test(s.feels ?? '') && /^H:\d+° L:\d+°$/.test(s.range ?? '') && s.ink === 'rgb(255, 255, 255)', JSON.stringify({ place: s.place, temp: s.temp, feels: s.feels, range: s.range, ink: s.ink, clear: s.clear }))
   check('a mostly cloudy sky is clouds, and they drift', s.kind === 'cloud' && s.clouds >= 2 && s.drift && !s.canvas, JSON.stringify({ kind: s.kind, light: s.light, clouds: s.clouds, drift: s.drift, canvas: s.canvas }))
   check('under them, tiles: Feels Like first, then the wind, the hours ahead, humidity, rain, the week, the moon and the sun', s.tiles === 'Feels like | Wind | The hours ahead | Humidity | Chance of rain | Day by day | The moon | Sunset', s.tiles)
   check('Feels Like says what it feels like and what it is: at 58 with a breeze, the same', !!s.feel && s.feel.big === '58°' && s.feel.mid === 'Actual: 58°' && s.feel.gap === '=' && s.feel.says === 'Similar to the actual temperature.', JSON.stringify(s.feel))

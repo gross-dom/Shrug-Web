@@ -17,6 +17,10 @@ import '../styles/desk/investors.css'
 // at its foot. Each opens what it opened when it was out on the desk: QuickTime Player its first film, the
 // Updates folder what is theirs to read (or Log In, for someone it has nothing for), Weather the forecast,
 // and Investor Portal its empty window.
+//
+// Since 1 Dec it is 2002's alone, where design is paused and the desk is as it was drawn: on today's desk Apps
+// stands in its place and holds the same four (apps/Apps.tsx; Dom, "Add in the apps that we currently have inside
+// Bench"), and whatever asks for the Bench there is given Apps (os/wm.ts, openApp). `openUpdates` is both's.
 
 /** Opens the Updates folder: with nothing in it that anyone may read, and nobody logged in, it lets down Log
  * In, which says what it was opened for. Otherwise the window opens: what is theirs to read, and what is locked. */

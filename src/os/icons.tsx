@@ -276,6 +276,34 @@ function PreviewIcon() {
   )
 }
 
+/** Apps, after macOS 26's own (as its Dock draws it in Apple's Mac User Guide for that system, "Use the Dock on
+ * Mac"): a white tile with a search field across its head, grey, its magnifying glass at its left, and under it
+ * six apps in two rows of three: orange, pink and green, then lilac, blue and grey. Drawn here; no file of
+ * Apple's is used. */
+function AppsIcon() {
+  // (each square's place and colour was read off the guide's picture of the icon, 60 pixels across)
+  const squares: [number, number, string][] = [
+    [20, 44.5, '#f5953f'],
+    [42.5, 44.5, '#ee5aa9'],
+    [65, 44.5, '#4fcf9f'],
+    [20, 65.5, '#c892f8'],
+    [42.5, 65.5, '#69b9f9'],
+    [65, 65.5, '#a9a9a9'],
+  ]
+  return (
+    <Tile from="#ffffff" to="#ebebeb">
+      <rect x="16.5" y="20" width="67" height="17.5" rx="8.75" fill="#a6a6a6" />
+      <g fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round">
+        <circle cx="26.6" cy="28" r="3.9" />
+        <path d="M29.5 31l3.3 3.4" />
+      </g>
+      {squares.map(([x, y, fill]) => (
+        <rect key={`${x}-${y}`} x={x} y={y} width="15" height="15" rx="4" fill={fill} />
+      ))}
+    </Tile>
+  )
+}
+
 const ICONS: Record<AppId, () => ReactNode> = {
   messages: ChatIcon,
   notes: NotesIcon,
@@ -301,6 +329,7 @@ const ICONS: Record<AppId, () => ReactNode> = {
   portal: () => <FolderIcon />,
   modretro: ModRetroIcon,
   bench: () => <FolderIcon />,
+  apps: AppsIcon,
   notepad: NotepadIcon,
   halloffame: HallIcon,
   dashboard: DashboardIcon,

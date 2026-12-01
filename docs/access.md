@@ -18,7 +18,7 @@ This table is read off the code (where each rule lives is at the foot), and `tes
 | **Make an account, log in** | Yes | – | – | – |
 | **Points** | None | 200 to begin with | 200 to begin with (an account listed by its domain) | What Shrug has given them (8,400 in the demo) |
 | **My VIP** (card, points, orders, address) | Asked to log in | Standard card, says Member | Their card (silver in the demo), says their Role | Their card (gold in the demo), says LP and their funds |
-| **Updates: the folder** | Opens | Opens | Opens | Opens. Its lock in the Bench is gone, and the account menu has Open Updates |
+| **Updates: the folder** | Opens | Opens | Opens | Opens. Its lock in Apps is gone, and the account menu has Open Updates |
 | **Updates: Shrug Capital Update** (the general one) | Reads it, and may save it | The same | The same | The same |
 | **Updates: Update 1, 2, 3, 4** (each written for one fund's LPs) | Named, locked | Named, locked | Named, locked | Reads and saves their own funds'. Another fund's is named, and they may Request it |
 | **Accredited Investors Only** (desktop) | Asked to log in. It opens once they are in | Opens | Opens | Opens. The questions are the same for every level |
@@ -82,7 +82,7 @@ The Dashboard (what people do on the site, counted: `src/os/track.ts`, `src/apps
 
 | | Visitor, member, whitelisted, LP | Shrug's team |
 | --- | --- | --- |
-| **The Dashboard** (desktop) | Not on the desk, in the Dock, in the Bench or in any menu. Its address (`?open=dashboard`) does not open it: a note in the corner says "Dashboard is Shrug's own. It opens for Shrug's team." | Their account's sheet has Open Dashboard, and `?open=dashboard` opens it. It is in the Dock, after the rule, while it is open. Logged out, it is put away |
+| **The Dashboard** (desktop) | Not on the desk, in the Dock, in Apps or in any menu. Its address (`?open=dashboard`) does not open it: a note in the corner says "Dashboard is Shrug's own. It opens for Shrug's team." | Their account's sheet has Open Dashboard, and `?open=dashboard` opens it. It is in the Dock, after the rule, while it is open. Logged out, it is put away |
 
 - **On the real site the team is a member Shrug has given the Role "Team"** (Members → Role in Airtable, added 2 Dec). **In the demo, which has no Airtable, the team is an address that begins `team`**, such as `team@example.com` (six digits, a phone number, six digits, then a name, as for any new address). In every other way that account is a member's. The one place the rule is written is `isTeam` in `src/os/account.ts`, and `onTeam` in `store/api/_lib/members.ts` for the server.
 - **Whose figures it shows.** In the demo, the activity of the browser it is open in and nobody else's: its first line says "This browser's own activity. The live site will show everyone's." Nothing is sent anywhere. On the real site, everyone's: the page asks the site's own server for the range chosen (`/api/dashboard`), and its first line says "Everyone's activity on the site, the team's own included." The sums are the same code in both (`store/shared/dashboard.ts`).

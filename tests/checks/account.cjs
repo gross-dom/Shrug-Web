@@ -1,5 +1,5 @@
 // Log In, at the right of the menu bar: the one sheet (design/v1, SignIn-*), and the Updates folder, which is
-// locked to everyone but Shrug's LPs. (It was always out on the desk until 30 Nov, when Dom put it in the Bench,
+// locked to everyone but Shrug's LPs. (It was always out on the desk until 30 Nov, when Dom put it in the Bench, a folder whose place Apps took on 1 Dec;
 // the folder in the desk's corner: that is where it is opened from here, and where its lock is.) (The site is
 // built as a demo until the store's server is live: a stand-in in the browser answers by the server's own rules.
 // Nothing is sent, any six digits but 000000 are right, an address beginning "lp" is on the list as an LP, and
@@ -23,38 +23,39 @@ const check = (name, ok, detail = '') => {
 ;(async () => {
   const browser = await A.launch()
   const W = '.wf[data-app="updates"]'
-  const B = '.wf[data-app="bench"]'
+  const B = A.APPS_PANEL
   const desk = (p) => p.evaluate(() => [...document.querySelectorAll('.desk__item')].map((i) => i.dataset.desk).join(' '))
   /** What Log In says in the bar: its words, without the picture beside them (an emoji or an initial, which is not read out). */
   const bar = (p) => p.evaluate(() => [...document.querySelector('.menubar__login').childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').trim())
   const head = (p) => p.locator('.account__head').innerText()
   const lead = (p) => p.locator('.account__lead').first().innerText()
-  /** The Bench's window: opened from its folder in the desk's corner, if it is not open; and put away again. */
-  const bench = async (p) => { if (!(await p.locator(`${B}[data-open]`).count())) { await p.locator('[data-desk="bench"]').dblclick(); await p.waitForSelector(`${B}[data-open] .bench__item`, { timeout: 15000 }); await p.waitForTimeout(500) } }
-  const away = async (p) => { if (await p.locator(`${B}[data-open]`).count()) { await p.locator(`${B} button[aria-label^="Close"]`).click(); await p.waitForTimeout(400) } }
-  /** The Updates folder, where it is: in the Bench. Whether it has its lock there, and what it says of itself. */
-  const locked = async (p) => { await bench(p); return p.evaluate((B) => { const u = document.querySelector(`${B} .bench__item[data-bench="updates"]`); return { lock: !!u.querySelector('[data-lock]'), says: u.getAttribute('aria-label') } }, B) }
+  /** Apps: let down from its icon in the desk's corner, if it is not up; and put away again (it is over everything while it is up). */
+  const bench = (p) => A.apps(p)
+  const away = (p) => A.appsAway(p)
+  /** The Updates folder, where it is: in Apps. Whether it has its lock there, and what it says of itself. (Apps is put away again once it has been looked at.) */
+  const locked = async (p) => { await bench(p); const got = await p.evaluate((B) => { const u = document.querySelector(`${B} .appsp__app[data-apps="updates"]`); return { lock: !!u.querySelector('[data-lock]'), says: u.getAttribute('aria-label') } }, B); await away(p); return got }
   const boxes = (p) => p.evaluate(() => [...document.querySelectorAll('.account__boxes span')].map((s) => s.textContent).join(''))
 
-  // ---- a visitor: Log In is in the bar, and the folder is in the Bench, locked
+  // ---- a visitor: Log In is in the bar, and the folder is in Apps, locked
   let t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty' })
   let p = t.page
   await p.waitForTimeout(1600)
   check('a visitor: the bar says Log In, after the menus and before the clock', (await bar(p)) === 'Log In' && (await p.evaluate(() => { const s = document.querySelector('.menubar__status'); return s.firstElementChild.classList.contains('menubar__account') && s.lastElementChild.classList.contains('menubar__clock') })))
-  // (Updates was the first of them until 30 Nov: it is in the Bench now, the folder by itself after the line)
-  check('the desk has Accredited Investors Only first, then Portfolio, the one-pager, Wallpapers and the rest, in their order, and after them the Bench; Updates is not out on the desk', (await desk(p)) === [...A.DESK.map(([id]) => id), A.BENCH[0]].join(' ') && (await p.locator('[data-desk="updates"]').count()) === 0, await desk(p))
+  // (Updates was the first of them until 30 Nov: it is in Apps now, which is by itself after the line, where the Bench folder was)
+  check('the desk has Accredited Investors Only first, then Portfolio, the one-pager, Wallpapers and the rest, in their order, and after them Apps; Updates is not out on the desk', (await desk(p)) === [...A.DESK.map(([id]) => id), A.APPS[0]].join(' ') && (await p.locator('[data-desk="updates"]').count()) === 0, await desk(p))
   let folder = await locked(p)
-  check('in the Bench, the Updates folder is locked, and says so', folder.lock && folder.says === 'Updates, locked', JSON.stringify(folder))
-  // (on the desk, picked, it had a line under it that said who it was for. In the Bench it has its lock and its
-  // name, and its own window says who the locks are for: the next checks. The Bench is anyone's to open)
-  const drawn = await p.evaluate((B) => { const u = document.querySelector(`${B} .bench__item[data-bench="updates"]`); const lock = u.querySelector('[data-lock]').getBoundingClientRect(); const icon = u.querySelector('.bench__icon').getBoundingClientRect(); const b = document.querySelector('[data-desk="bench"]'); return { lock: [Math.round(lock.width), Math.round(lock.height)], on: lock.left >= icon.left - 1 && lock.right <= icon.right + 1 && lock.top >= icon.top - 1 && lock.bottom <= icon.bottom + 1, name: u.querySelector('.bench__name').textContent, under: u.querySelector('.bench__name').getBoundingClientRect().top >= icon.bottom, bench: b.getAttribute('aria-label'), benchLock: !!b.querySelector('[data-lock]'), benchTip: !!b.closest('.desk__cell').querySelector('.desk__tip') } }, B)
-  check('its lock is drawn on its folder there, with its name under it; the Bench itself has no lock, and no line about who it is for', drawn.lock[0] >= 12 && drawn.lock[1] >= 12 && drawn.on && drawn.name === 'Updates' && drawn.under && drawn.bench === A.BENCH[1] && !drawn.benchLock && !drawn.benchTip, JSON.stringify(drawn))
+  check('in Apps, the Updates folder is locked, and says so', folder.lock && folder.says === 'Updates, locked', JSON.stringify(folder))
+  // (on the desk, picked, it had a line under it that said who it was for. In Apps it has its lock and its
+  // name, and its own window says who the locks are for: the next checks. Apps is anyone's to open)
+  await bench(p)
+  const drawn = await p.evaluate((B) => { const u = document.querySelector(`${B} .appsp__app[data-apps="updates"]`); const lock = u.querySelector('[data-lock]').getBoundingClientRect(); const icon = u.querySelector('.appsp__icon').getBoundingClientRect(); const b = document.querySelector('[data-desk="apps"]'); return { lock: [Math.round(lock.width), Math.round(lock.height)], on: lock.left >= icon.left - 1 && lock.right <= icon.right + 1 && lock.top >= icon.top - 1 && lock.bottom <= icon.bottom + 1, name: u.querySelector('.appsp__name').textContent, under: u.querySelector('.appsp__name').getBoundingClientRect().top >= icon.bottom, bench: b.getAttribute('aria-label'), benchLock: !!b.querySelector('[data-lock]'), benchTip: !!b.closest('.desk__cell').querySelector('.desk__tip') } }, B)
+  check('its lock is drawn on its folder there, with its name under it; Apps itself has no lock, and no line about who it is for', drawn.lock[0] >= 12 && drawn.lock[1] >= 12 && drawn.on && drawn.name === 'Updates' && drawn.under && drawn.bench === A.APPS[1] && !drawn.benchLock && !drawn.benchTip, JSON.stringify(drawn))
 
   // ---- opened by a visitor, the folder opens (Dom, 27 Nov: one update is for everyone; 30 Nov: it is the
   // general Shrug Capital Update, and Updates 1 to 4 are each their own fund's): that one to read, first, the
   // rest named and locked, and under them what the locks mean and the two ways past them. Log In there lets
   // the sheet down, which says what for
-  await A.fromBench(p, 'updates')
+  await A.fromApps(p, 'updates')
   await p.waitForSelector(`${W}[data-open] .upd-row`, { timeout: 15000 })
   await p.waitForTimeout(500)
   const anyone = await p.evaluate((W) => { const w = document.querySelector(W); return { rows: [...w.querySelectorAll('.upd-row')].map((r) => `${r.querySelector('b').textContent}:${r.dataset.state}:${r.querySelector('.s').textContent.trim()}`).join(' | '), note: w.querySelector('.upd-note p')?.textContent.trim(), ways: [...w.querySelectorAll('.upd-note button')].map((b) => b.textContent.trim()).join(' | '), chip: w.querySelector('.updbar .v-chip')?.textContent.trim() ?? null, foot: w.querySelector('.upd-foot')?.innerText.replace(/\s*\n\s*/g, ' / '), sheet: document.querySelectorAll('.account').length } }, W)
@@ -175,7 +176,7 @@ const check = (name, ok, detail = '') => {
   // ---- logged in and not an LP: the folder still has its lock, and what is locked in it is still locked
   folder = await locked(p)
   check('logged in and not an LP, the folder is still locked', folder.lock && folder.says === 'Updates, locked', JSON.stringify(folder))
-  await A.fromBench(p, 'updates')
+  await A.fromApps(p, 'updates')
   await p.waitForTimeout(900)
   const standard = await p.evaluate((W) => { const w = document.querySelector(W); return { open: w.hasAttribute('data-open'), rows: [...w.querySelectorAll('.upd-row')].map((r) => `${r.querySelector('b').textContent}:${r.dataset.state}`).join(' | '), note: w.querySelector('.upd-note p')?.textContent.trim(), ways: [...w.querySelectorAll('.upd-note button')].map((b) => b.textContent.trim()).join(' | '), foot: w.querySelector('.upd-foot')?.innerText.replace(/\s*\n\s*/g, ' / '), title: document.title } }, W)
   check('opened, it shows them the update that is for everyone and the rest locked, with the way to ask about becoming an LP and no Log In', standard.open && standard.rows === 'Shrug Capital Update:open | Update 1:closed | Update 2:closed | Update 3:closed | Update 4:closed' && standard.note === 'Updates with a lock are for Shrug LPs only.' && standard.ways === 'Enquire about becoming an LP' && /^5 documents · Prepared for /.test(standard.foot) && /^Updates/.test(standard.title), JSON.stringify(standard))
@@ -242,10 +243,10 @@ const check = (name, ok, detail = '') => {
   await p.locator('.account__go').click()
   await p.waitForTimeout(1100)
   const lp = await p.evaluate(() => ({ bar: [...document.querySelector('.menubar__login').childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').trim(), note: document.querySelector('.desk-note')?.innerText.replace(/\s*\n\s*/g, ' / ') ?? '', picked: [...document.querySelectorAll('.desk__item[data-picked]')].map((i) => i.dataset.desk).join(' '), win: document.querySelectorAll('.wf[data-open]').length }))
-  // (the folder that is picked is the Bench, which Updates is in: Dom, 30 Nov. Whether Updates has lost its lock
-  // is looked at in the Bench, below, once the note has been pressed)
+  // (what is picked is Apps, which Updates is in: Dom, 30 Nov and 1 Dec. Whether Updates has lost its lock
+  // is looked at in Apps, below, once the note has been pressed)
   // (two: the updates of the two funds they are in. The Shrug Capital Update was anyone's before they logged in, and is not counted)
-  check('an LP is in: the desk says Updates is unlocked, and how many documents were written for their funds; the Bench, which it is in, is picked, and nothing opens by itself', lp.bar === 'Jordan' && lp.note === 'Updates is unlocked / Two documents written for your funds.' && lp.picked === 'bench' && lp.win === 0, JSON.stringify(lp))
+  check('an LP is in: the desk says Updates is unlocked, and how many documents were written for their funds; Apps, which it is in, is picked, and nothing opens by itself', lp.bar === 'Jordan' && lp.note === 'Updates is unlocked / Two documents written for your funds.' && lp.picked === 'apps' && lp.win === 0 && (await p.locator(A.APPS_PANEL).count()) === 0, JSON.stringify(lp))
   // The note is said where a Mac's notifications are, in the screen's top right corner (Dom, 1 Dec: it stood to the
   // left of the desk's icons until then), and it has that corner first: word of a reply that arrived while it is up
   // would come down under it, one under the other, and not over it
@@ -259,8 +260,8 @@ const check = (name, ok, detail = '') => {
   check('it holds what this LP, who is in Shrug 2 and 4, is shown: the one for everyone and the updates written for their two funds to open, and the other funds’ to ask for', win.rows.join(' | ') === 'Shrug Capital Update / Open | Update 1 / Request | Update 2 / Open | Update 3 / Request | Update 4 / Open', win.rows.join(' | '))
   check('its bar says whose it is, and its foot who it was prepared for and where a document opens', win.chip === 'LP · Shrug 2, 4' && win.foot === '5 documents · Prepared for Jordan Avery / Opens in Preview', JSON.stringify({ chip: win.chip, foot: win.foot }))
   folder = await locked(p)
-  check('in the Bench, an LP’s Updates folder has lost its lock, and no longer says it is locked', !folder.lock && folder.says === 'Updates', JSON.stringify(folder))
-  check('neither the folder nor the Bench is in the Dock', (await p.evaluate(() => document.querySelectorAll('.dock [data-dock-app="updates"], .dock [data-dock-app="bench"]').length)) === 0)
+  check('in Apps, an LP’s Updates folder has lost its lock, and no longer says it is locked', !folder.lock && folder.says === 'Updates', JSON.stringify(folder))
+  check('neither the folder nor Apps is in the Dock', (await p.evaluate(() => document.querySelectorAll('.dock [data-dock-app="updates"], .dock [data-dock-app="apps"], .dock [data-dock-app="bench"]').length)) === 0)
   await p.locator('.menubar__login').click()
   await p.waitForTimeout(300)
   acct = await p.evaluate(() => ({ who: [...document.querySelectorAll('.account__who b, .account__who small')].map((el) => el.textContent).join(' / '), rows: [...document.querySelectorAll('.account__row')].map((r) => r.firstChild.textContent.trim()), points: document.querySelector('.account__row small').textContent }))
@@ -360,11 +361,11 @@ const check = (name, ok, detail = '') => {
   check('their sheet says what they are on the list as, Investor, with no fund; they begin with what any account does; and it has no way to Updates', acct.who === 'Casey Sample / Investor' && acct.rows.join(' | ') === 'Points | Open My VIP | Edit Name and Picture… | Change Era (Beta) | Log Out' && /^200 pts · \$20/.test(acct.points), JSON.stringify(acct))
   await p.keyboard.press('Escape')
   folder = await locked(p)
-  await A.fromBench(p, 'updates')
+  await A.fromApps(p, 'updates')
   await p.waitForSelector(`${W}[data-open] .upd-row`, { timeout: 15000 })
   await p.waitForTimeout(600)
   const theirs = await p.evaluate((W) => { const w = document.querySelector(W); return { rows: [...w.querySelectorAll('.upd-row')].map((r) => `${r.querySelector('b').textContent}:${r.dataset.state}`).join(' | '), note: w.querySelector('.upd-note p')?.textContent.trim(), ways: [...w.querySelectorAll('.upd-note button')].map((b) => b.textContent.trim()).join(' | '), chip: w.querySelector('.updbar .v-chip')?.textContent.trim() ?? null } }, W)
-  check('on the list and not an LP, the Updates folder is as a member’s: locked in the Bench, the Shrug Capital Update to read and each fund’s update locked, with the way to ask about becoming an LP', folder.lock && folder.says === 'Updates, locked' && theirs.rows === 'Shrug Capital Update:open | Update 1:closed | Update 2:closed | Update 3:closed | Update 4:closed' && theirs.note === 'Updates with a lock are for Shrug LPs only.' && theirs.ways === 'Enquire about becoming an LP' && theirs.chip === null, JSON.stringify({ folder, theirs }))
+  check('on the list and not an LP, the Updates folder is as a member’s: locked in Apps, the Shrug Capital Update to read and each fund’s update locked, with the way to ask about becoming an LP', folder.lock && folder.says === 'Updates, locked' && theirs.rows === 'Shrug Capital Update:open | Update 1:closed | Update 2:closed | Update 3:closed | Update 4:closed' && theirs.note === 'Updates with a lock are for Shrug LPs only.' && theirs.ways === 'Enquire about becoming an LP' && theirs.chip === null, JSON.stringify({ folder, theirs }))
   check('nothing went wrong on the way (a listed domain)', t.errors.length === 0, t.errors.join(' | '))
   await t.ctx.close()
 
@@ -504,7 +505,7 @@ const check = (name, ok, detail = '') => {
   // ---- a phone has neither
   t = await A.open(browser, { device: 'iphone', base: BASE, query: 'still' })
   await t.page.waitForTimeout(1500)
-  check('a phone has no Log In and no folder: neither the Bench nor Updates is on a desk there', (await t.page.locator('.menubar__login, [data-desk="updates"], [data-desk="bench"]').count()) === 0)
+  check('a phone has no Log In and no folder: neither Apps nor Updates is on a desk there', (await t.page.locator('.menubar__login, [data-desk="updates"], [data-desk="apps"], [data-desk="bench"]').count()) === 0)
   await t.ctx.close()
 
   await browser.close()

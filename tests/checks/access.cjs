@@ -195,13 +195,11 @@ const TABLE = {
       await p.keyboard.press('Escape'); await p.waitForTimeout(300)
     }
 
-    // ---- Updates: the folder in the Bench, what is in it for them, and what each row does
-    await fromDesk(p, 'bench')
-    await p.waitForSelector(`${WIN('bench')}[data-open] .bench__item`, { timeout: 15000 })
-    await p.waitForTimeout(500)
-    const bench = await p.evaluate((B) => { const u = document.querySelector(`${B} .bench__item[data-bench="updates"]`); return { says: u.getAttribute('aria-label'), lock: !!u.querySelector('[data-lock]') } }, WIN('bench'))
-    check(`${T.says}: in the Bench, the Updates folder ${level === 'lp' ? 'has no lock' : 'has its lock, and says it is locked'}`, bench.says === T.bench && bench.lock === (level !== 'lp'), JSON.stringify(bench))
-    await p.locator(`${WIN('bench')} .bench__item[data-bench="updates"]`).click()
+    // ---- Updates: the folder in Apps (the Bench folder, until 1 Dec), what is in it for them, and what each row does
+    await A.apps(p)
+    const bench = await p.evaluate((sel) => { const u = document.querySelector(sel); return { says: u.getAttribute('aria-label'), lock: !!u.querySelector('[data-lock]') } }, A.inApps('updates'))
+    check(`${T.says}: in Apps, the Updates folder ${level === 'lp' ? 'has no lock' : 'has its lock, and says it is locked'}`, bench.says === T.bench && bench.lock === (level !== 'lp'), JSON.stringify(bench))
+    await A.fromApps(p, 'updates')
     await p.waitForSelector(`${U}[data-open] .upd-row`, { timeout: 15000 })
     await p.waitForTimeout(600)
     const folder = await p.evaluate((U) => { const w = document.querySelector(U); return { rows: [...w.querySelectorAll('.upd-row')].map((r) => `${r.querySelector('b').textContent}:${r.dataset.state}`).join(' | '), buttons: [...w.querySelectorAll('.upd-row')].map((r) => r.querySelector('.s button')?.textContent.trim() ?? '-').join(' | '), note: w.querySelector('.upd-note p')?.textContent.trim() ?? null, ways: [...w.querySelectorAll('.upd-note button')].map((b) => b.textContent.trim()).join(' | '), chip: w.querySelector('.updbar .v-chip')?.textContent.trim() ?? null } }, U)
@@ -237,13 +235,12 @@ const TABLE = {
     await close(p, 'updates')
 
     // ---- Investor Portal: an empty folder, for anyone
-    await p.locator(`${WIN('bench')} .bench__item[data-bench="portal"]`).click()
+    await A.fromApps(p, 'portal')
     await p.waitForSelector(`${WIN('portal')}[data-open]`, { timeout: 15000 }).catch(() => {})
     await p.waitForTimeout(500)
     const portal = await p.evaluate((W) => ({ open: !!document.querySelector(`${W}[data-open]`), foot: document.querySelector(`${W} .portal__foot`)?.textContent ?? null, sheet: document.querySelectorAll('.account').length }), WIN('portal'))
     check(`${T.says}: Investor Portal opens, as it does for anyone: a folder with nothing in it`, portal.open && portal.foot === '0 items' && portal.sheet === 0, JSON.stringify(portal))
     await close(p, 'portal')
-    await close(p, 'bench')
 
     // ---- Accredited Investors Only: it needs an account
     await fromDesk(p, 'investors')

@@ -1004,8 +1004,8 @@
   position: absolute;
   top: 42px;
   right: 12px;
-  /* (clear of the Dock, and of the Bench folder in the corner under the line: os/wm.ts, DESK_ICONS. More
-     where Bench has had to stand over the Dock's end: Surface.tsx says how much) */
+  /* (clear of the Dock, and of Apps in the corner under the line (the Bench folder, until 1 Dec, and in 2002
+     still): os/wm.ts, DESK_ICONS. More where it has had to stand over the Dock's end: Surface.tsx says how much) */
   bottom: var(--desk-foot, 116px);
   z-index: 2;
   /* Down the right-hand side, always at the one size and the one spacing (Dom, 27 Nov: nothing on the desk
@@ -2692,7 +2692,7 @@ html[data-wm-busy] .dock__item .dock__label {
   pointer-events: auto;
 }
 
-/* (Bench, until it is put somewhere: by itself at the desk's bottom right, beside the Dock) */
+/* (Apps, until it is put somewhere: by itself at the desk's bottom right, beside the Dock. In 2002, the Bench folder) */
 .desk-free .desk__cell[data-corner] {
   right: 10px;
   bottom: 10px;

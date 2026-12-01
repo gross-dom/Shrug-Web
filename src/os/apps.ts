@@ -32,6 +32,7 @@ export type AppId =
   | 'trash'
   | 'modretro'
   | 'bench'
+  | 'apps'
   | 'notepad'
   | 'halloffame'
   | 'dashboard'
@@ -383,7 +384,9 @@ export const APPS: Record<AppId, AppSpec> = {
     dock: null,
   },
   // Bench (Dom, 30 Nov): a folder at the bottom right of the desk, with what is not out on it any more: QuickTime
-  // Player, Updates, Weather and Investor Portal (src/apps/Bench.tsx)
+  // Player, Updates, Weather and Investor Portal (src/apps/Bench.tsx). Since 1 Dec it is 2002's alone: on today's
+  // desk Apps stands in its place and holds what it held, and whatever asks for the Bench there is given Apps
+  // (os/wm.ts, openApp)
   bench: {
     id: 'bench',
     name: 'Bench',
@@ -393,6 +396,21 @@ export const APPS: Record<AppId, AppSpec> = {
     nudge: { x: 60, y: 30 },
     resizable: true,
     lightsY: 26,
+    dock: null,
+  },
+  // Apps (Dom, 1 Dec: "Apps (preview) app is a new app which looks like a search screen for apps. Add in the apps
+  // that we currently have inside Bench"): after macOS 26's Apps. It is a panel over the desk and no window
+  // (src/apps/Apps.tsx, os/apps-panel.ts), so it has no size to open at: this is its name, for its icon in the
+  // desk's corner, for an address (`?open=apps`) and for the Terminal's `open apps`. Today's alone
+  apps: {
+    id: 'apps',
+    name: 'Apps',
+    blurb: 'Find an app and open it',
+    size: () => ({ w: 820, h: 562 }),
+    min: { w: 320, h: 200 },
+    nudge: { x: 0, y: 0 },
+    resizable: false,
+    lightsY: 19,
     dock: null,
   },
   // Notepad (Dom, 30 Nov; it was called Write until 1 Dec: "Change Notion app name (Write) to Notepad"): pages,
@@ -459,7 +477,7 @@ export const APP_IDS = Object.keys(APPS) as AppId[]
 export const DOCK_APPS = APP_IDS.filter((id) => APPS[id].dock !== null).sort((a, b) => APPS[a].dock! - APPS[b].dock!)
 
 /** The windows that are the desktop's alone, with nothing of theirs on a phone: an address that names one names nothing there. */
-export const DESK_ONLY: AppId[] = ['mail', 'quicktime', 'photobooth', 'spotify', 'youtube', 'weather', 'investors', 'portal', 'arcade', 'trash', 'modretro', 'bench', 'notepad', 'halloffame', 'dashboard']
+export const DESK_ONLY: AppId[] = ['mail', 'quicktime', 'photobooth', 'spotify', 'youtube', 'weather', 'investors', 'portal', 'arcade', 'trash', 'modretro', 'bench', 'apps', 'notepad', 'halloffame', 'dashboard']
 
 /** The apps that are in the Dock only while they have something open, after its rule. */
 export const GUEST_APPS = APP_IDS.filter((id) => APPS[id].guest !== undefined).sort((a, b) => APPS[a].guest! - APPS[b].guest!)
@@ -513,6 +531,9 @@ export const ALIASES: Record<string, AppId> = {
   pages: 'notepad',
   // (WS is what Workspace is called: by its letters too)
   ws: 'workspace',
+  // (Apps, by what a Mac called it before and by the word in its own field)
+  launchpad: 'apps',
+  applications: 'apps',
   // (the apps' newer names: Own was ArtStore, Read was Books, Song was Spotify)
   own: 'store',
   read: 'books',

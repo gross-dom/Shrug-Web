@@ -16,13 +16,14 @@ import { createStore } from './store'
 // Only the desktop reads this: a phone has neither a desk nor a Dock of this kind.
 
 /** What is on the desk as it comes: files and folders (which stay on the desk), then the apps that live there. */
-export const DESK_FILES = ['portfolio', 'one-pager', 'wallpapers', 'bench'] as const
+// (Apps stands where the Bench folder stood, and like a folder it stays on the desk: Dom, 1 Dec)
+export const DESK_FILES = ['portfolio', 'one-pager', 'wallpapers', 'apps'] as const
 export const DESK_APPS: AppId[] = ['investors', 'photobooth', 'spotify', 'youtube', 'modretro', 'halloffame', 'notepad']
 /** The order they come in, down the desk: what is for investors at its head (Accredited Investors Only), then
  * the files, then the apps. */
-// (Bench is a folder at the desk's bottom right, by itself: Updates, Investor Portal, QuickTime Player and
-// Weather are in it, and not out on the desk. Dom, 30 Nov)
-const DESK_ORDER = ['investors', 'portfolio', 'one-pager', 'wallpapers', 'photobooth', 'spotify', 'youtube', 'modretro', 'halloffame', 'notepad', 'bench']
+// (Apps is at the desk's bottom right, by itself, where the Bench folder was until 1 Dec: Updates, Investor
+// Portal, QuickTime Player and Weather are in it, and not out on the desk. Dom, 30 Nov and 1 Dec)
+const DESK_ORDER = ['investors', 'portfolio', 'one-pager', 'wallpapers', 'photobooth', 'spotify', 'youtube', 'modretro', 'halloffame', 'notepad', 'apps']
 /** The one Dock icon that stays where it is, as the Finder's does on a Mac. */
 export const FIXED: AppId = 'finder'
 
@@ -47,15 +48,19 @@ function sound(kept: Partial<Layout> | null): Layout {
   const base = fresh()
   if (!kept || !Array.isArray(kept.dock) || !Array.isArray(kept.desk)) return base
   const apps = new Set<string>([...base.dock, ...DESK_APPS])
+  // (a desk kept before 1 Dec has the Bench where Apps is now: wherever it was put, Apps is)
+  const was = (id: string) => (id === 'bench' ? 'apps' : id)
+  const keptDesk = kept.desk.map(was)
+  const keptAt = Object.fromEntries(Object.entries(kept.at ?? {}).map(([id, spot]) => [was(id), spot]))
   const dock = kept.dock.filter((id, i, all) => apps.has(id) && all.indexOf(id) === i)
-  const desk = kept.desk.filter((id, i, all) => (apps.has(id) || (DESK_FILES as readonly string[]).includes(id)) && all.indexOf(id) === i && !dock.includes(id as AppId))
+  const desk = keptDesk.filter((id, i, all) => (apps.has(id) || (DESK_FILES as readonly string[]).includes(id)) && all.indexOf(id) === i && !dock.includes(id as AppId))
   // Whatever is new since it was kept goes where it comes: a Dock app to the Dock's end, the rest to the desk
   for (const id of base.dock) if (!dock.includes(id) && !desk.includes(id)) dock.push(id)
   for (const id of base.desk) if (!desk.includes(id) && !dock.includes(id as AppId)) desk.push(id)
   if (!dock.includes(FIXED)) dock.unshift(FIXED)
   const at: Record<string, Spot> = {}
   for (const id of desk) {
-    const spot = kept.at?.[id]
+    const spot = keptAt[id]
     if (spot && Number.isFinite(spot.r) && Number.isFinite(spot.t)) at[id] = { r: spot.r, t: spot.t }
   }
   return { dock, desk: desk.filter((id) => id !== FIXED), at }

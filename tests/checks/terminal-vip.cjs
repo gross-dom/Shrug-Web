@@ -89,7 +89,7 @@ async function terminal(browser) {
   const rules = (await lines()).slice(-6)
   check('cat .rules: Shrug’s rules of engagement, a line each', (await lines()).slice(-7)[0] === '> cat .rules' && /^We don’t talk about ourselves publicly$/.test(rules[0]) && /^We always come with gifts!$/.test(rules[5]) && RULES.length === 6 && rules.join('|') === RULES.join('|'), rules.join(' | '))
   // the time in San Francisco, where the desk's widget kept its clock (the widget is 2002's alone now, and
-  // today's weather an app in the Bench folder: Dom, 30 Nov. The terminal still tells the time there)
+  // today's weather an app in Apps: Dom, 30 Nov and 1 Dec. The terminal still tells the time there)
   const there = () => {
     const of = Object.fromEntries(new Intl.DateTimeFormat('en-US', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'America/Los_Angeles' }).formatToParts(new Date()).map((part) => [part.type, part.value]))
     return `${of.weekday} ${of.month} ${of.day}, ${of.hour}:${of.minute} ${of.dayPeriod} in san francisco.`.toLowerCase()
@@ -162,7 +162,8 @@ async function terminal(browser) {
   // window of its own, as any of the others is
   await type('open')
   const offered = (await lines()).slice(-1)[0].replace(/^open: what\? /, '').replace(/\.$/, '').split(', ')
-  const windows = { portfolio: 'finder', faqs: 'notes', vip: 'myvip', chat: 'messages', about: 'about' }
+  // (FAQs is called Notes: Dom, 1 Dec. It is offered by that name, and still opens by the old one: below)
+  const windows = { portfolio: 'finder', notes: 'notes', vip: 'myvip', chat: 'messages', about: 'about' }
   const opened = []
   for (const name of offered) {
     await type(`open ${name}`)
@@ -171,7 +172,7 @@ async function terminal(browser) {
     await p.click('[data-dock-app="terminal"]')
     await p.waitForTimeout(500)
   }
-  check('open <app>: each of the five it offers opens its window, VIP My VIP’s', offered.join() === 'portfolio,faqs,vip,chat,about' && opened.join() === offered.map((name) => `${name}:${windows[name]}`).join(), opened.join())
+  check('open <app>: each of the five it offers opens its window, VIP My VIP’s and Notes the questions’', offered.join() === 'portfolio,notes,vip,chat,about' && opened.join() === offered.map((name) => `${name}:${windows[name]}`).join(), opened.join())
   const pagesBefore = t.ctx.pages().length
   await type('open vip')
   await p.waitForTimeout(1200)
@@ -179,6 +180,33 @@ async function terminal(browser) {
   check('open vip: says it is opening, and opens My VIP’s window on the store’s own pages: no link, and no tab', handed.said === 'opening vip.' && handed.links === 0 && handed.front === 'myvip' && handed.path === '/vip/store/' && t.ctx.pages().length === pagesBefore && (await p.locator('.wf[data-app="photos"]').count()) === 0, JSON.stringify(handed))
   await p.click('[data-dock-app="terminal"]')
   await p.waitForTimeout(500)
+  // The three names of 1 Dec (Dom: "Change FAQs to Notes", "Change Notion app name (Write) to Notepad", "Workspace
+  // app is called WS"): each opens by its new name, and still by every name it had
+  const renamed = []
+  for (const name of ['notes', 'faqs', 'faq', 'notepad', 'notion', 'ws', 'workspace', 'chair']) {
+    await type(`open ${name}`)
+    await p.waitForTimeout(900)
+    renamed.push(`${name}:${await front()}`)
+    await p.click('[data-dock-app="terminal"]')
+    await p.waitForTimeout(500)
+  }
+  check('open <app>: Notes opens by that name and still as faqs; Notepad, which was the Notion-like Write, by that name and as notion; WS by its letters and still as workspace and chair', renamed.join() === 'notes:notes,faqs:notes,faq:notes,notepad:notepad,notion:notepad,ws:workspace,workspace:workspace,chair:workspace', renamed.join())
+  // (the two that were not open before are put away again: each by its own red light, pressed where it is, behind the others)
+  for (const app of ['notepad', 'workspace']) { await p.locator(`.wf[data-app="${app}"] button[aria-label^="Close"]`).evaluate((light) => light.click()); await p.waitForTimeout(400) }
+  await p.click('[data-dock-app="terminal"]')
+  await p.waitForTimeout(500)
+  // Apps is a panel over the desk and no window (Dom, 1 Dec): asked for here, by its name or by the Bench's, whose
+  // place it took, it is let down with the caret in its field, and Escape gives the keyboard back to the terminal
+  const letDown = []
+  for (const name of ['apps', 'bench']) {
+    await type(`open ${name}`)
+    await p.waitForTimeout(700)
+    const up = await p.evaluate(() => ({ panel: document.querySelectorAll('.appsp__panel').length, caret: document.activeElement?.classList.contains('appsp__field') ?? false, bench: document.querySelectorAll('.wf[data-app="bench"][data-open]').length }))
+    await p.keyboard.press('Escape')
+    await p.waitForTimeout(400)
+    letDown.push(`${name}:${up.panel === 1 && up.caret && up.bench === 0 ? 'let down' : JSON.stringify(up)}:${await p.evaluate(() => (document.querySelectorAll('.appsp__panel').length === 0 && !!document.activeElement?.closest('.wf[data-app="terminal"]') ? 'given back' : 'not given back'))}`)
+  }
+  check('open apps, and open bench, which it took the place of: Apps is let down over the desk with the caret in its field, there is no Bench window, and Escape puts it away and gives the keyboard back to the terminal', letDown.join() === 'apps:let down:given back,bench:let down:given back' && (await front()) === 'terminal', letDown.join())
   await type('open photos')
   check('open photos: the name the VIP window had opens nothing, and says so', /^open: nothing called photos\. try portfolio, notes, vip, chat, about\.$/.test((await lines()).slice(-1)[0]) && (await front()) === 'terminal', (await lines()).slice(-1)[0])
   // The rules the terminal printed were held against the FAQs window until 2 Dec: the list under "Our rules of

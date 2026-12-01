@@ -1,7 +1,7 @@
 // What Niv's notes of 27 Nov put on the desk: the art's widget, which is the way into Own (ArtStore, until 30
 // Nov); Portfolio as a folder there as well as in the Dock; an icon let go of over the line of icons going into
 // the line; the way to ask about becoming an LP, in the locked folder; and a card that is not preceded by the
-// way to sign in. And what Dom's of 30 Nov put there: the Bench, a folder by itself in the desk's corner, with
+// way to sign in. And what Dom's of 30 Nov put there: the Bench, a folder by itself in the desk's corner (Apps, since 1 Dec), with
 // what left the desk in it (QuickTime Player, Updates, Weather, Investor Portal); and Notepad, a notebook of pages
 // (it was called Write until 1 Dec).
 //   node desk-extras.cjs http://127.0.0.1:4273/
@@ -28,7 +28,7 @@ const check = (name, ok, detail = '') => {
   const aw = await box(p, '.aw')
   const first = await p.evaluate(() => { const w = document.querySelector('.aw'); const pics = [...w.querySelectorAll('.aw__pic')]; return { label: w.getAttribute('aria-label'), name: w.querySelector('.aw__says b').textContent, sub: w.querySelector('.aw__says small').textContent, order: [...w.querySelector('.aw__says').children].map((c) => c.tagName).join(' '), fills: pics.every((i) => getComputedStyle(i).objectFit === 'cover' && Math.round(i.getBoundingClientRect().width) === Math.round(w.getBoundingClientRect().width) && Math.round(i.getBoundingClientRect().height) === Math.round(w.getBoundingClientRect().height)), ink: getComputedStyle(w.querySelector('.aw__says b')).color, size: parseFloat(getComputedStyle(w.querySelector('.aw__says b')).fontSize), pics: pics.length, on: pics.filter((i) => getComputedStyle(i).opacity === '1').length, loaded: pics.every((i) => i.complete && i.naturalWidth > 0), files: pics.map((i) => i.getAttribute('src').split('/').pop()).join(' ') } })
   // (San Francisco's widget stood over it until 30 Nov, when Dom took the weather off today's desk, "now just a
-  // weather app", which opens from the Bench: the art's widget is at the head of the desk in its place, 46 down
+  // weather app", which opens from Apps: the art's widget is at the head of the desk in its place, 46 down
   // and 18 in, the size it was. And ArtStore is Own)
   check('San Francisco’s widget is gone from the desk, and in its place at the desk’s top left is the art’s, the size it was: the art, one piece at a time, drawn as a News widget is: the artwork fills it, and over its foot in white is Own with the piece’s name under it, larger', sf === null && !!aw && aw.x === 18 && aw.y === 46 && aw.w === 164 && aw.h === 164 && first.pics === 6 && first.on === 1 && first.loaded && first.fills && first.order === 'SMALL B' && first.ink === 'rgb(255, 255, 255)' && first.size >= 15 && first.name === 'America Must Win' && first.sub === 'Own' && /^Own: America Must Win, one of 6 pieces\. Opens Own$/.test(first.label) && /^art-america-must-win-3-s\.webp /.test(first.files), JSON.stringify({ sf, aw, first }))
   await p.waitForFunction(() => document.querySelector('.aw__says b')?.textContent !== 'America Must Win', null, { timeout: 12000 }).catch(() => {})
@@ -55,9 +55,9 @@ const check = (name, ok, detail = '') => {
   await p.waitForSelector('[data-desk="portfolio"]', { timeout: 20000 })
   await p.waitForTimeout(800)
   let now = await line(p)
-  // (the line begins with Accredited Investors Only since Updates went into the Bench, which is the one icon
+  // (the line begins with Accredited Investors Only since Updates went into the Bench, where Apps is now: the one icon
   // out of the line, in the desk's corner: Dom, 30 Nov)
-  check('Portfolio is a folder on the desk, after Accredited Investors Only, as well as an icon in the Dock', now.line === LINE && /^investors portfolio /.test(now.line) && now.free === '' && now.corner === 'bench' && /^finder /.test(now.dock) && (await p.locator('[data-desk="portfolio"]').getAttribute('aria-label')) === 'Portfolio, desktop icon', JSON.stringify(now))
+  check('Portfolio is a folder on the desk, after Accredited Investors Only, as well as an icon in the Dock', now.line === LINE && /^investors portfolio /.test(now.line) && now.free === '' && now.corner === 'apps' && /^finder /.test(now.dock) && (await p.locator('[data-desk="portfolio"]').getAttribute('aria-label')) === 'Portfolio, desktop icon', JSON.stringify(now))
   await p.locator('[data-desk="portfolio"]').dblclick()
   await p.waitForSelector('.wf[data-app="finder"][data-open]', { timeout: 15000 })
   await p.waitForTimeout(700)
@@ -74,7 +74,7 @@ const check = (name, ok, detail = '') => {
   await p.mouse.up()
   await p.waitForTimeout(700)
   now = await line(p)
-  check('an app let go of over the line of icons goes into the line there, beside the one it was let go of over: nothing lies on anything', /spotify notes|notes spotify/.test(now.line) && now.free === '' && now.corner === 'bench' && now.over === 0 && !/notes/.test(now.dock), JSON.stringify(now))
+  check('an app let go of over the line of icons goes into the line there, beside the one it was let go of over: nothing lies on anything', /spotify notes|notes spotify/.test(now.line) && now.free === '' && now.corner === 'apps' && now.over === 0 && !/notes/.test(now.dock), JSON.stringify(now))
   // (and out of the line, to the middle of the desk: where it was put)
   const notes = await box(p, '[data-desk="notes"]')
   await p.mouse.move(notes.x + notes.w / 2, notes.y + notes.h / 2)
@@ -83,7 +83,7 @@ const check = (name, ok, detail = '') => {
   await p.mouse.up()
   await p.waitForTimeout(600)
   now = await line(p)
-  check('let go of anywhere else, it is where it was put', now.free === 'notes' && now.corner === 'bench' && !/notes/.test(now.line) && now.over === 0, JSON.stringify(now))
+  check('let go of anywhere else, it is where it was put', now.free === 'notes' && now.corner === 'apps' && !/notes/.test(now.line) && now.over === 0, JSON.stringify(now))
   // (and back onto the line, above Accredited Investors Only: the head of it)
   const head = await box(p, '[data-desk="investors"]')
   const put = await box(p, '[data-desk="notes"]')
@@ -94,7 +94,7 @@ const check = (name, ok, detail = '') => {
   await p.mouse.up()
   await p.waitForTimeout(600)
   now = await line(p)
-  check('and back over the head of the line, it is the first in it', /^notes investors /.test(now.line) && now.free === '' && now.corner === 'bench' && now.over === 0, JSON.stringify(now))
+  check('and back over the head of the line, it is the first in it', /^notes investors /.test(now.line) && now.free === '' && now.corner === 'apps' && now.over === 0, JSON.stringify(now))
 
   // ---- the Updates folder, to someone who is not an LP: the way to ask about becoming one. It opens
   // Accredited Investors Only (Dom, 27 Nov: it opened a message to Shrug in Messages), which needs an account
@@ -123,30 +123,37 @@ const check = (name, ok, detail = '') => {
   check('nothing went wrong on the way', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
   await t.ctx.close()
 
-  // ---- the Bench (Dom, 30 Nov: "move Quicktime, Updates, the Weather widget (now just a weather app), Investor
-  // Portal inside a folder on the bottom right of the desktop called 'Bench'"): a folder by itself in the desk's
-  // bottom right corner, out of the line, with those four in it; none of them is out on the desk any more
+  // ---- Apps (Dom, 1 Dec: "Apps (preview) app is a new app which looks like a search screen for apps. Add in the
+  // apps that we currently have inside Bench"). After macOS 26's Apps: a sheet of glass in the middle of the
+  // screen, a field to search at its head and the apps under it. It stands by itself in the desk's bottom right
+  // corner, out of the line, where the Bench folder stood from 30 Nov ("move Quicktime, Updates, the Weather
+  // widget (now just a weather app), Investor Portal inside a folder on the bottom right of the desktop called
+  // 'Bench'"), and holds those four; none of them is out on the desk
   t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty' })
   p = t.page
-  await p.waitForSelector('[data-desk="bench"]', { timeout: 20000 })
+  await p.waitForSelector('[data-desk="apps"]', { timeout: 20000 })
   await p.waitForTimeout(1200)
-  const B = '.wf[data-app="bench"]'
-  const IN = A.IN_BENCH.map(([id]) => id)
-  /** The Bench on the desk: what it says, where it is, how the line beside it is shared out, and what it lies on. */
+  const B = A.APPS_PANEL
+  const IN = A.IN_APPS.map(([id]) => id)
+  /** Apps on the desk: what it says, where it is, how the line beside it is shared out, and what it lies on. */
   const bench = (p) => p.evaluate(() => {
-    const b = document.querySelector('[data-desk="bench"]')
+    const b = document.querySelector('[data-desk="apps"]')
     const r = b.getBoundingClientRect()
     const on = (o) => r.left < o.right - 1 && o.left < r.right - 1 && r.top < o.bottom - 1 && o.top < r.bottom - 1
     const rest = [...document.querySelectorAll('.desk .desk__item')].map((i) => i.getBoundingClientRect())
     const lefts = [...new Set(rest.map((o) => Math.round(o.left)))].sort((x, y) => y - x)
-    return { says: b.getAttribute('aria-label'), name: b.querySelector('.desk__name').textContent, folder: !!b.querySelector('.desk__icon svg.folder-icon'), lock: !!b.querySelector('[data-lock]'), tip: !!b.closest('.desk__cell').querySelector('.desk__tip'), inLine: !!b.closest('.desk'), apart: !!b.closest('.desk-free'), corner: b.closest('.desk__cell').hasAttribute('data-corner'), placed: b.hasAttribute('data-placed'), right: Math.round(innerWidth - r.right), foot: Math.round(innerHeight - r.bottom), lines: lefts.map((l) => rest.filter((o) => Math.round(o.left) === l).length).join('+'), onLine: rest.filter(on).length, onDock: on(document.querySelector('.dock__shelf').getBoundingClientRect()), dock: document.querySelectorAll('.dock [data-dock-app="bench"]').length }
+    const icon = b.querySelector('.desk__icon svg.app-icon')
+    return { says: b.getAttribute('aria-label'), name: b.querySelector('.desk__name').textContent, folder: !!b.querySelector('.desk__icon svg.folder-icon'), tile: icon?.querySelector('linearGradient stop')?.getAttribute('stop-color') ?? null, field: icon ? [...icon.querySelectorAll('rect')].filter((x) => Number(x.getAttribute('width')) > 40).map((x) => x.getAttribute('fill')).join() : null, squares: icon ? [...icon.querySelectorAll('rect')].filter((x) => Number(x.getAttribute('width')) === 15).map((x) => x.getAttribute('fill')).join(' ') : null, glass: icon ? icon.querySelectorAll('circle').length : 0, pictures: icon ? icon.querySelectorAll('image').length : -1, lock: !!b.querySelector('[data-lock]'), tip: !!b.closest('.desk__cell').querySelector('.desk__tip'), inLine: !!b.closest('.desk'), apart: !!b.closest('.desk-free'), corner: b.closest('.desk__cell').hasAttribute('data-corner'), placed: b.hasAttribute('data-placed'), right: Math.round(innerWidth - r.right), foot: Math.round(innerHeight - r.bottom), lines: lefts.map((l) => rest.filter((o) => Math.round(o.left) === l).length).join('+'), onLine: rest.filter(on).length, onDock: on(document.querySelector('.dock__shelf').getBoundingClientRect()), dock: document.querySelectorAll('.dock [data-dock-app="apps"], .dock [data-dock-app="bench"]').length, benches: document.querySelectorAll('[data-desk="bench"]').length }
   })
   let corner = await bench(p)
-  check('the Bench is on the desk: a folder, under its name, with no lock on it; it is not in the Dock', corner.says === A.BENCH[1] && corner.name === 'Bench' && corner.folder && !corner.lock && !corner.tip && corner.dock === 0, JSON.stringify(corner))
+  check('Apps is on the desk, under its name, where the Bench folder was, and there is no Bench any more; it is not in the Dock, and has no lock on it', corner.says === A.APPS[1] && corner.name === 'Apps' && corner.benches === 0 && !corner.lock && !corner.tip && corner.dock === 0, JSON.stringify(corner))
+  // (macOS 26's Apps icon, as Apple's Mac User Guide for that system draws it in the Dock: a white tile, a grey
+  // search field with its magnifying glass across its head, and six apps under it in two rows. Drawn here)
+  check('its icon is drawn after macOS 26’s: a white tile, a grey search field with a magnifying glass across its head, and under it six apps in two rows, orange, pink and green over lilac, blue and grey; it is no folder, and no picture from a file', !corner.folder && corner.tile === '#ffffff' && corner.field === '#a6a6a6' && corner.glass === 1 && corner.squares === '#f5953f #ee5aa9 #4fcf9f #c892f8 #69b9f9 #a9a9a9' && corner.pictures === 0, JSON.stringify({ tile: corner.tile, field: corner.field, squares: corner.squares, glass: corner.glass }))
   check('it is by itself in the desk’s bottom right corner, ten from the desk’s right edge and from its foot: out of the line of icons, and on none of them, nor on the Dock', !corner.inLine && corner.apart && corner.corner && !corner.placed && corner.right === 10 && corner.foot === 10 && corner.onLine === 0 && !corner.onDock, JSON.stringify(corner))
   const out = await p.evaluate((IN) => IN.filter((id) => document.querySelector(`[data-desk="${id}"], .dock [data-dock-app="${id}"]`)), IN)
-  check('QuickTime Player, Updates, Weather and Investor Portal are not out on the desk any more, nor in the Dock: the line is the ten that are left', out.length === 0 && (await line(p)).line === LINE, out.join(' '))
-  // (the room kept at the desk's foot is the Bench's: the line ends over it, in as many lines as the desk's height takes)
+  check('QuickTime Player, Updates, Weather and Investor Portal are not out on the desk, nor in the Dock: the line is the ten that are left', out.length === 0 && (await line(p)).line === LINE, out.join(' '))
+  // (the room kept at the desk's foot is the corner icon's: the line ends over it, in as many lines as the desk's height takes)
   const sized = []
   for (const [w, h] of [[1440, 900], [1280, 720], [1920, 1200], [1280, 600], [1100, 520]]) {
     await p.setViewportSize({ width: w, height: h })
@@ -155,63 +162,143 @@ const check = (name, ok, detail = '') => {
     sized.push(`${w}x${h} ${c.lines} ${c.corner && c.right === 10 && c.foot === 10 && !c.onLine && !c.onDock ? 'clear' : JSON.stringify(c)}`)
   }
   check('at each size of desk it is in that corner, and the line ends clear of it: five and five at 1440 by 900 and at 1280 by 720, one line of ten on a tall desk, and three lines and four on short ones', sized.join(' | ') === '1440x900 5+5 clear | 1280x720 5+5 clear | 1920x1200 10 clear | 1280x600 4+3+3 clear | 1100x520 3+3+2+2 clear', sized.join(' | '))
-  // (a desk narrower than the Dock and the Bench side by side: 760 across, the narrowest computer these checks
-  // have. The Bench is beside the Dock, not on it)
+  // (a desk narrower than the Dock and Apps side by side: 760 across, the narrowest computer these checks
+  // have. Apps is beside the Dock, not on it)
   await p.setViewportSize({ width: A.DEVICES.narrow.w, height: A.DEVICES.narrow.h })
   await p.waitForTimeout(400)
   corner = await bench(p)
-  check('on a narrow desk too, 760 across, the Bench is clear of the Dock and of the line', corner.onLine === 0 && !corner.onDock, JSON.stringify(corner))
+  check('on a narrow desk too, 760 across, Apps is clear of the Dock and of the line', corner.onLine === 0 && !corner.onDock, JSON.stringify(corner))
+  await p.locator('[data-desk="apps"]').dblclick()
+  await p.waitForSelector(B, { timeout: 8000 })
+  await p.waitForTimeout(300)
+  const small = await p.evaluate((B) => { const r = document.querySelector(B).getBoundingClientRect(); return { left: Math.round(r.left), right: Math.round(innerWidth - r.right), wide: Math.round(r.width), inside: r.top >= 28 && r.bottom <= innerHeight } }, B)
+  check('and let down there, the panel is as wide as that desk has room for, sixteen from either edge, and wholly on it', small.left === 16 && small.right === 16 && small.wide === A.DEVICES.narrow.w - 32 && small.inside, JSON.stringify(small))
+  await A.appsAway(p)
   await p.setViewportSize({ width: A.DEVICES.desktop.w, height: A.DEVICES.desktop.h })
   await p.waitForTimeout(400)
 
-  // one click picks it, as it picks any icon on the desk; a double-click opens it, as a folder opens on a Mac
-  await p.locator('[data-desk="bench"]').click()
-  await p.waitForTimeout(300)
-  const picked = await p.evaluate(() => ({ picked: document.querySelector('[data-desk="bench"]').hasAttribute('data-picked'), open: document.querySelectorAll('.wf[data-open]').length }))
-  check('one click picks it, and opens nothing', picked.picked && picked.open === 0, JSON.stringify(picked))
+  // one click picks it, as it picks any icon on the desk; a double-click lets the panel down
+  // (it is still picked from the double-click above, and a picked icon opens at the next click: a press on the
+  // bare desk lets go of it first)
   await p.mouse.click(700, 420)
   await p.waitForTimeout(200)
-  await p.locator('[data-desk="bench"]').dblclick()
-  await p.waitForSelector(`${B}[data-open] .bench__item`, { timeout: 15000 })
-  await p.waitForTimeout(700)
-  const folder = await p.evaluate((B) => {
+  await p.locator('[data-desk="apps"]').click()
+  await p.waitForTimeout(300)
+  const picked = await p.evaluate((B) => ({ picked: document.querySelector('[data-desk="apps"]').hasAttribute('data-picked'), open: document.querySelectorAll('.wf[data-open]').length, panel: document.querySelectorAll(B).length }), B)
+  check('one click picks it, and opens nothing', picked.picked && picked.open === 0 && picked.panel === 0, JSON.stringify(picked))
+  await p.mouse.click(700, 420)
+  await p.waitForTimeout(200)
+  const tabWas = await p.title()
+  await p.locator('[data-desk="apps"]').dblclick()
+  await p.waitForSelector(`${B} .appsp__app`, { timeout: 15000 })
+  await p.waitForTimeout(500)
+  /** The panel: what it is to assistive tech, where it is and how it is drawn, its field, and the apps in it. */
+  const panel = () => p.evaluate((B) => {
     const w = document.querySelector(B)
-    const items = [...w.querySelectorAll('.bench__items button.bench__item')]
+    if (!w) return null
+    const r = w.getBoundingClientRect()
+    const cs = getComputedStyle(w)
+    const field = w.querySelector('.appsp__field')
+    const head = w.querySelector('.appsp__head').getBoundingClientRect()
+    const items = [...w.querySelectorAll('.appsp__grid button.appsp__app')]
     const tops = items.map((i) => Math.round(i.getBoundingClientRect().top))
-    const lefts = items.map((i) => Math.round(i.getBoundingClientRect().left))
-    return { front: document.querySelector('.wf[data-active]')?.dataset.app, tab: document.title, menu: document.querySelector('.menubar__menu[data-strong] .menubar__title')?.textContent, bar: w.querySelector('.ss-window__title')?.textContent, list: w.querySelector('.bench__items').getAttribute('aria-label'), ids: items.map((i) => i.dataset.bench).join(' '), names: items.map((i) => i.querySelector('.bench__name').textContent).join(' | '), says: items.map((i) => i.getAttribute('aria-label')).join(' | '), drawn: items.map((i) => (i.querySelector('.bench__icon svg.folder-icon') ? 'folder' : i.querySelector('.bench__icon svg.app-icon') ? 'app' : 'nothing')).join(' '), locks: items.filter((i) => i.querySelector('[data-lock]')).map((i) => i.dataset.bench).join(' '), under: items.every((i) => i.querySelector('.bench__name').getBoundingClientRect().top >= i.querySelector('.bench__icon').getBoundingClientRect().bottom), inOrder: tops.every((y) => y === tops[0]) && lefts.every((x, n) => n === 0 || x > lefts[n - 1]), foot: w.querySelector('.portal__foot')?.textContent.trim(), links: w.querySelectorAll('a').length }
+    const lefts = items.map((i) => i.getBoundingClientRect().left)
+    const on = document.activeElement
+    return {
+      role: w.getAttribute('role'), modal: w.getAttribute('aria-modal'), named: w.getAttribute('aria-label'), lights: w.querySelectorAll('.wf__light, .ss-window__lights').length, inWindow: !!w.closest('.wf'),
+      windows: document.querySelectorAll('.wf[data-open]').length, tab: document.title, menu: document.querySelector('.menubar__menu[data-strong] .menubar__title')?.textContent,
+      wide: Math.round(r.width), tall: Math.round(r.height), left: Math.round(r.left), right: Math.round(innerWidth - r.right), top: Math.round(r.top), round: cs.borderTopLeftRadius, glass: cs.backdropFilter || cs.webkitBackdropFilter, ground: cs.backgroundColor, ink: cs.color,
+      head: Math.round(head.height), field: { role: field.getAttribute('role'), says: field.getAttribute('aria-label'), empty: field.placeholder, has: field.value, type: getComputedStyle(field).fontSize, starts: Math.round(field.getBoundingClientRect().left - r.left), lists: field.getAttribute('aria-controls') === w.querySelector('.appsp__grid').id },
+      caret: on === field ? 'field' : on?.dataset?.apps ?? on?.className ?? null, inside: w.contains(on),
+      list: w.querySelector('.appsp__grid').getAttribute('aria-label'), ids: items.map((i) => i.dataset.apps).join(' '), names: items.map((i) => i.querySelector('.appsp__name').textContent).join(' | '), says: items.map((i) => i.getAttribute('aria-label')).join(' | '),
+      drawn: items.map((i) => (i.querySelector('.appsp__icon svg.folder-icon') ? 'folder' : i.querySelector('.appsp__icon svg.app-icon') ? 'app' : 'nothing')).join(' '), locks: items.filter((i) => i.querySelector('[data-lock]')).map((i) => i.dataset.apps).join(' '),
+      under: items.every((i) => i.querySelector('.appsp__name').getBoundingClientRect().top >= i.querySelector('.appsp__icon').getBoundingClientRect().bottom), oneLine: tops.every((y) => y === tops[0]), apart: lefts.slice(1).map((x, n) => x - lefts[n]), icon: items[0] ? Math.round(items[0].querySelector('.appsp__icon').getBoundingClientRect().width) : 0, type: items[0] ? getComputedStyle(items[0].querySelector('.appsp__name')).fontSize : null,
+      cut: items.filter((i) => { const n = i.querySelector('.appsp__name'); return n.scrollWidth > n.clientWidth + 1 }).map((i) => i.dataset.apps).join(' '),
+      top1: items.filter((i) => i.hasAttribute('data-top')).map((i) => i.dataset.apps).join(' '), none: w.querySelector('.appsp__none')?.innerText.replace(/\s*\n\s*/g, ' / ') ?? null, said: w.querySelector('[role="status"]')?.textContent.trim() ?? null, links: w.querySelectorAll('a').length,
+    }
   }, B)
-  check('a double-click opens it: a window in front, named Bench in its bar, in the menu bar and in the tab', folder.front === 'bench' && folder.bar === 'Bench' && folder.menu === 'Bench' && /^Bench · /.test(folder.tab), JSON.stringify(folder))
-  check('in it are the four, as icons with their names under them, in their order along one line: QuickTime Player, Updates, Weather and Investor Portal', folder.ids === IN.join(' ') && folder.names === A.IN_BENCH.map(([, name]) => name).join(' | ') && folder.list === 'In Bench' && folder.under && folder.inOrder, JSON.stringify(folder))
-  check('the two apps are under their own icons and the two folders are folders; Updates, which is locked to a visitor, has its lock and says so', folder.drawn === 'app folder app folder' && folder.locks === 'updates' && folder.says === 'QuickTime Player | Updates, locked | Weather | Investor Portal', JSON.stringify({ drawn: folder.drawn, locks: folder.locks, says: folder.says }))
-  check('its foot says how many things are in it: 4 items', folder.foot === '4 items' && folder.links === 0, String(folder.foot))
+  let pn = await panel()
+  check('a double-click lets Apps down: a panel over the desk and no window, as a Mac’s is. It has no lights and is in no window; no window is open; the menu bar and the tab still say what they said', !!pn && !pn.inWindow && pn.lights === 0 && pn.windows === 0 && pn.tab === tabWas && pn.menu === 'Shrug', JSON.stringify(pn && { windows: pn.windows, tab: pn.tab, menu: pn.menu }))
+  check('to assistive tech it is a dialog named Apps, with a search field named Search apps, which says Applications while it is empty, as a Mac’s does, and names the list it searches; the caret is in the field at once', pn.role === 'dialog' && pn.modal === 'true' && pn.named === 'Apps' && pn.field.role === 'searchbox' && pn.field.says === 'Search apps' && pn.field.empty === 'Applications' && pn.field.has === '' && pn.field.lists && pn.caret === 'field', JSON.stringify(pn.field))
+  // (macOS 26's own measures, read off the picture in Apple's guide: styles/desk/apps-panel.css says how)
+  check('it is drawn to macOS 26’s measures: 821 across, in the middle of the screen, its top a sixth of the way down it, corners of 26, a head 54 tall whose words are set 26 and begin 58 in; it is glass, and as tall as what it holds', pn.wide === 821 && Math.abs(pn.left - pn.right) <= 1 && pn.top === 151 && pn.round === '26px' && pn.head === 54 && pn.field.type === '26px' && pn.field.starts === 58 && /blur\(40px\)/.test(pn.glass) && /saturate/.test(pn.glass) && /rgba\(255, 255, 255, 0\.6/.test(pn.ground) && pn.tall < 562, JSON.stringify({ wide: pn.wide, left: pn.left, right: pn.right, top: pn.top, round: pn.round, head: pn.head, glass: pn.glass, ground: pn.ground, tall: pn.tall }))
+  check('in it are the four that were in the Bench, in a list named Apps, set out by name as a Mac sets them out: Investor Portal, QuickTime Player, Updates and Weather, along one line, each its icon, 59 across, over its name, set 13, and a seventh of the panel’s width from the next (111 and a half); no name is cut short', pn.ids === IN.join(' ') && pn.ids === 'portal quicktime updates weather' && pn.names === A.IN_APPS.map(([, name]) => name).join(' | ') && pn.list === 'Apps' && pn.under && pn.oneLine && pn.apart.length === 3 && pn.apart.every((d) => d > 111 && d < 112) && pn.icon === 59 && pn.type === '13px' && pn.cut === '' && pn.links === 0, JSON.stringify({ ids: pn.ids, names: pn.names, apart: pn.apart, icon: pn.icon, cut: pn.cut }))
+  check('the two apps are under their own icons and the two folders are folders; Updates, which is locked to a visitor, has its lock and says so', pn.drawn === 'folder app folder app' && pn.locks === 'updates' && pn.says === 'Investor Portal | QuickTime Player | Updates, locked | Weather' && pn.said === '4 apps.', JSON.stringify({ drawn: pn.drawn, locks: pn.locks, says: pn.says, said: pn.said }))
 
-  // each opens, with one click, what it opened when it was out on the desk; the Bench stays open behind it
-  /** One of the four, opened from the Bench: which window is in front, how it is named, and what is open. */
+  // typing narrows them as it is typed, and Return opens the first
+  await p.keyboard.type('we')
+  await p.waitForTimeout(250)
+  pn = await panel()
+  check('typing narrows them as it is typed: “we” leaves Weather, marked as what Return opens, and says so', pn.field.has === 'we' && pn.ids === 'weather' && pn.top1 === 'weather' && pn.said === '1 app. Return opens Weather.' && pn.caret === 'field', JSON.stringify({ ids: pn.ids, top: pn.top1, said: pn.said }))
+  await p.keyboard.press('Enter')
+  await p.waitForSelector('.wf[data-app="weather"][data-open]', { timeout: 15000 })
+  await p.waitForTimeout(900)
+  /** What is in front, how it is named, what is open, and whether Apps is still up. */
+  const front = () => p.evaluate((B) => ({ front: document.querySelector('.wf[data-active]')?.dataset.app, tab: document.title, menu: document.querySelector('.menubar__menu[data-strong] .menubar__title')?.textContent, open: [...document.querySelectorAll('.wf[data-open]')].map((w) => w.dataset.app).sort().join(' '), sheet: document.querySelectorAll('.account').length, panel: document.querySelectorAll(B).length, keys: document.activeElement?.closest('.wf')?.dataset.app ?? null }), B)
+  const shut = async (id) => { await p.locator(`.wf[data-app="${id}"] button[aria-label^="Close"]`).click(); await p.waitForTimeout(500) }
+  let got = await front()
+  const sky = await p.evaluate(() => { const w = document.querySelector('.wf[data-app="weather"]'); return { app: !!w.querySelector('.wt-app'), says: w.innerText.replace(/\s+/g, ' ').slice(0, 60), widget: document.querySelectorAll('.sf').length } })
+  check('Return opens it: Weather, in front, with the keyboard, the forecast with San Francisco’s first; Apps has gone, and still no widget is on the desk', got.front === 'weather' && got.menu === 'Weather' && /^Weather · /.test(got.tab) && got.open === 'weather' && got.panel === 0 && got.keys === 'weather' && sky.app && /^San Francisco .*58°/.test(sky.says) && sky.widget === 0, JSON.stringify({ got, sky }))
+  await shut('weather')
+
+  // found by another word for it, whatever the case; and what is said when nothing is found
+  await A.apps(p)
+  await p.keyboard.type('  FILM')
+  await p.waitForTimeout(250)
+  pn = await panel()
+  check('an app is found by another word an address knows it by, whatever the case and the spaces about it: “FILM” finds QuickTime Player', pn.ids === 'quicktime' && pn.top1 === 'quicktime', pn.ids)
+  await p.locator(`${B} .appsp__field`).fill('zebra')
+  await p.waitForTimeout(250)
+  pn = await panel()
+  check('a search that finds nothing says so, as the site’s other searches do, and Return opens nothing', pn.ids === '' && pn.none === 'No Results for “zebra” / Check the spelling or try a new search.' && pn.said === 'No apps for zebra.', JSON.stringify({ none: pn.none, said: pn.said }))
+  await p.keyboard.press('Enter')
+  await p.waitForTimeout(300)
+  check('…and the panel stays up', (await front()).panel === 1 && (await front()).open === '')
+  await p.locator(`${B} .appsp__field`).fill('')
+  await p.waitForTimeout(250)
+
+  // the arrows move among them, Tab stays in the panel, and Return opens the one the keyboard is on
+  const walk = []
+  for (const key of ['ArrowDown', 'ArrowRight', 'ArrowRight', 'ArrowLeft', 'End', 'Home', 'ArrowUp', 'Tab', 'Shift+Tab', 'Shift+Tab', 'Tab', 'ArrowDown', 'ArrowRight']) { await p.keyboard.press(key); walk.push((await panel()).caret) }
+  check('the arrows move among them: down from the field to the first, along the line and back, End and Home to its ends, and up into the field again; Tab goes from the field to the first and Shift Tab back, round from the field to the last and on to the field, and never out of the panel', walk.join(' ') === 'portal quicktime updates quicktime weather portal field portal field weather field portal quicktime' && (await panel()).inside, walk.join(' '))
+  await p.keyboard.press('Enter')
+  await p.waitForSelector('.wf[data-app="quicktime"][data-open]', { timeout: 15000 })
+  await p.waitForTimeout(900)
+  got = await front()
+  const film = await p.evaluate(() => { const w = document.querySelector('.wf[data-app="quicktime"]'); const list = [...w.querySelectorAll('.qt-list button')]; return { name: w.querySelector('.qt-name')?.textContent, first: list[0]?.innerText.replace(/\s+/g, ' ').trim(), on: list.findIndex((b) => b.getAttribute('aria-current')), big: w.querySelector('.qt-big')?.getAttribute('aria-label') } })
+  check('Return on an app opens it: QuickTime Player, in front, on its first film, which waits to be played; Apps has gone', got.front === 'quicktime' && got.menu === 'QuickTime Player' && /^QuickTime Player · /.test(got.tab) && got.open === 'quicktime' && got.panel === 0 && !!film.name && film.on === 0 && film.first.startsWith(film.name) && film.big === `Play ${film.name}`, JSON.stringify({ got, film }))
+  await shut('quicktime')
+  // (a letter typed with the keyboard on an app is meant for the search)
+  await A.apps(p)
+  await p.keyboard.press('ArrowDown')
+  await p.keyboard.type('up')
+  await p.waitForTimeout(250)
+  pn = await panel()
+  check('a letter typed with the keyboard on an app goes to the field, and is searched for', pn.caret === 'field' && pn.field.has === 'up' && pn.ids === 'updates', JSON.stringify({ caret: pn.caret, has: pn.field.has, ids: pn.ids }))
+  await A.appsAway(p)
+  // (its icon is still picked, and a picked icon on the desk opens at the first click of a double-click: the
+  // second, which lands beside the panel that the first let down, does not put it away again)
+  const still = await p.evaluate(() => document.querySelector('[data-desk="apps"]').hasAttribute('data-picked'))
+  await p.locator('[data-desk="apps"]').dblclick()
+  await p.waitForTimeout(500)
+  check('a double-click on its icon while the icon is still picked lets the panel down, and it stays down', still && (await p.locator(B).count()) === 1 && (await panel()).caret === 'field', JSON.stringify({ still }))
+
+  // each opens, with one click, what it opened from the Bench; the panel goes as it does
   const opens = async (id) => {
-    await A.fromBench(p, id)
+    await A.fromApps(p, id)
     await p.waitForSelector(`.wf[data-app="${id}"][data-open]`, { timeout: 15000 })
     await p.waitForTimeout(900)
-    return p.evaluate(() => ({ front: document.querySelector('.wf[data-active]')?.dataset.app, tab: document.title, menu: document.querySelector('.menubar__menu[data-strong] .menubar__title')?.textContent, open: [...document.querySelectorAll('.wf[data-open]')].map((w) => w.dataset.app).sort().join(' '), sheet: document.querySelectorAll('.account').length }))
+    return front()
   }
-  const shut = async (id) => { await p.locator(`.wf[data-app="${id}"] button[aria-label^="Close"]`).click(); await p.waitForTimeout(500) }
-  let got = await opens('quicktime')
-  const film = await p.evaluate(() => { const w = document.querySelector('.wf[data-app="quicktime"]'); const list = [...w.querySelectorAll('.qt-list button')]; return { name: w.querySelector('.qt-name')?.textContent, first: list[0]?.innerText.replace(/\s+/g, ' ').trim(), on: list.findIndex((b) => b.getAttribute('aria-current')), big: w.querySelector('.qt-big')?.getAttribute('aria-label') } })
-  check('QuickTime Player opens from it, in front, on its first film, which waits to be played', got.front === 'quicktime' && got.menu === 'QuickTime Player' && /^QuickTime Player · /.test(got.tab) && got.open === 'bench quicktime' && !!film.name && film.on === 0 && film.first.startsWith(film.name) && film.big === `Play ${film.name}`, JSON.stringify({ got, film }))
-  await shut('quicktime')
-  got = await opens('weather')
-  const sky = await p.evaluate(() => { const w = document.querySelector('.wf[data-app="weather"]'); return { app: !!w.querySelector('.wt-app'), says: w.innerText.replace(/\s+/g, ' ').slice(0, 60), widget: document.querySelectorAll('.sf').length } })
-  check('Weather opens from it, in front: the forecast, San Francisco’s first; and still no widget is on the desk', got.front === 'weather' && got.menu === 'Weather' && /^Weather · /.test(got.tab) && got.open === 'bench weather' && sky.app && /^San Francisco .*58°/.test(sky.says) && sky.widget === 0, JSON.stringify({ got, sky }))
-  await shut('weather')
   got = await opens('portal')
   const empty = await p.evaluate(() => { const w = document.querySelector('.wf[data-app="portal"]'); return { bar: w.querySelector('.ss-window__title')?.textContent, foot: w.querySelector('.portal__foot')?.textContent, things: w.querySelector('.portal__empty')?.children.length } })
-  check('Investor Portal opens from it, in front: the folder with nothing in it', got.front === 'portal' && got.menu === 'Investor Portal' && got.open === 'bench portal' && empty.bar === 'Investor Portal' && empty.foot === '0 items' && empty.things === 0, JSON.stringify({ got, empty }))
+  check('pressed with the pointer, Investor Portal opens from it, in front: the folder with nothing in it; Apps has gone', got.front === 'portal' && got.menu === 'Investor Portal' && got.open === 'portal' && got.panel === 0 && empty.bar === 'Investor Portal' && empty.foot === '0 items' && empty.things === 0, JSON.stringify({ got, empty }))
   await shut('portal')
   // (Updates, to a visitor, as its icon on the desk had it: with an update that is for everyone, its window opens,
   // and the way in is under its list. Only a folder with nothing in it that anyone may read lets Log In down at once)
   got = await opens('updates')
   const anyone = await p.evaluate(() => { const w = document.querySelector('.wf[data-app="updates"]'); return { rows: [...w.querySelectorAll('.upd-row')].map((r) => r.dataset.state).join(' '), ways: [...w.querySelectorAll('.upd-note button')].map((b) => b.textContent.trim()).join(' | ') } })
-  check('Updates opens from it for a visitor as it did from the desk: in front, the update that is for everyone to read and the rest locked, and Log In under them', got.front === 'updates' && got.menu === 'Updates' && got.open === 'bench updates' && got.sheet === 0 && anyone.rows === 'open closed closed closed closed' && anyone.ways === 'Log In | Enquire about becoming an LP', JSON.stringify({ got, anyone }))
+  check('Updates opens from it for a visitor as it did from the desk: in front, the update that is for everyone to read and the rest locked, and Log In under them', got.front === 'updates' && got.menu === 'Updates' && got.open === 'updates' && got.panel === 0 && got.sheet === 0 && anyone.rows === 'open closed closed closed closed' && anyone.ways === 'Log In | Enquire about becoming an LP', JSON.stringify({ got, anyone }))
   await p.locator('.wf[data-app="updates"] .upd-note .v-btn').click()
   await p.waitForTimeout(400)
   const asked = await p.evaluate(() => ({ head: document.querySelector('.account__head')?.textContent, lead: document.querySelector('.account__lead')?.textContent }))
@@ -219,9 +306,56 @@ const check = (name, ok, detail = '') => {
   await p.keyboard.press('Escape')
   await p.waitForTimeout(300)
   await shut('updates')
-  await shut('bench')
-  check('closed, the Bench’s window is gone and its folder is where it was, in the corner', (await p.locator('.wf[data-open]').count()) === 0 && (await bench(p)).corner && (await line(p)).corner === 'bench')
-  check('nothing went wrong on the way (the Bench)', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
+
+  // put away: by Escape, which gives the keyboard back; and by a press anywhere else, which presses nothing else
+  await p.locator('[data-desk="apps"]').focus()
+  await p.keyboard.press('Enter')
+  await p.waitForSelector(B, { timeout: 8000 })
+  await p.waitForTimeout(300)
+  const byKey = (await panel()).caret
+  await p.keyboard.press('Escape')
+  await p.waitForTimeout(300)
+  const given = await p.evaluate((B) => ({ panel: document.querySelectorAll(B).length, on: document.activeElement?.dataset?.desk ?? null, open: document.querySelectorAll('.wf[data-open]').length }), B)
+  check('opened from the keyboard, with Return on its icon, the caret is in its field; Escape puts it away, and the keyboard is back on its icon', byKey === 'field' && given.panel === 0 && given.on === 'apps' && given.open === 0, JSON.stringify({ byKey, given }))
+  await A.apps(p)
+  const dockIcon = await box(p, '.dock [data-dock-app="notes"]')
+  await p.mouse.click(dockIcon.x + dockIcon.w / 2, dockIcon.y + dockIcon.h / 2)
+  await p.waitForTimeout(600)
+  got = await front()
+  check('a press anywhere else puts it away and does nothing more: pressed over an icon in the Dock, the panel goes and that app does not open', got.panel === 0 && got.open === '', JSON.stringify(got))
+  check('put away, Apps is where it was, in the corner', (await bench(p)).corner && (await line(p)).corner === 'apps')
+
+  // every way that led to the Bench leads to it: the Go menu, an address that names it by either name
+  await p.locator('[data-menu-title="go"]').click()
+  await p.waitForTimeout(250)
+  const go = await p.evaluate(() => [...document.querySelectorAll('[data-menu="go"] [data-menu-item] .menu__label')].map((el) => el.textContent))
+  await p.locator('[data-menu="go"] [data-menu-item]', { hasText: /^Apps$/ }).click()
+  await p.waitForSelector(B, { timeout: 8000 }).catch(() => {})
+  await p.waitForTimeout(300)
+  pn = await panel()
+  check('the Go menu has Apps, after the one-pager, and it lets the panel down with the caret in its field', go.slice(-2).join(' | ') === 'One-pager | Apps' && !!pn && pn.caret === 'field', JSON.stringify({ go, caret: pn?.caret }))
+  await A.appsAway(p)
+  check('nothing went wrong on the way (Apps)', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
+  await t.ctx.close()
+  for (const named of ['apps', 'bench', 'launchpad', 'Applications']) {
+    t = await A.open(browser, { device: 'desktop', base: BASE, query: `still&empty&open=${named}` })
+    p = t.page
+    await p.waitForSelector(B, { timeout: 15000 }).catch(() => {})
+    await p.waitForTimeout(500)
+    pn = await panel()
+    check(`an address that asks for “${named}” lets Apps down as the visit begins, with the caret in its field${named === 'bench' ? ': there is no Bench window' : ''}`, !!pn && pn.caret === 'field' && pn.windows === 0 && pn.ids === IN.join(' '), JSON.stringify(pn && { caret: pn.caret, windows: pn.windows, ids: pn.ids }))
+    await t.ctx.close()
+  }
+  // the desk's dark appearance: the same glass, darkened, with white words
+  t = await A.open(browser, { device: 'desktop', base: BASE, goto: false })
+  p = t.page
+  await p.addInitScript(() => { try { localStorage.setItem('shrug:appearance.v1', 'dark') } catch {} })
+  await p.goto(`${BASE}?still&empty&open=apps`, { waitUntil: 'load' })
+  await p.waitForSelector(B, { timeout: 15000 })
+  await p.waitForTimeout(500)
+  pn = await panel()
+  check('with the desk dark it is the same glass, darkened, and its words are white', /blur\(40px\)/.test(pn.glass) && /rgba\(34, 34, 38, 0\.6\)/.test(pn.ground) && /rgba\(255, 255, 255, 0\.94\)/.test(pn.ink) && pn.wide === 821, JSON.stringify({ glass: pn.glass, ground: pn.ground, ink: pn.ink }))
+  check('nothing went wrong on the way (Apps, by its addresses and dark)', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
   await t.ctx.close()
 
   // ---- Notepad (it was called Write until Dom's of 1 Dec, "Change Notion app name (Write) to Notepad". Dom, 30 Nov: "Make a blank app called Write (Notion logo)", and then "Add a Notion app with a simple

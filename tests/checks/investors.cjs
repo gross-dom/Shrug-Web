@@ -4,7 +4,7 @@
 // folder as anyone is shown it (the Shrug Capital Update for everyone, each fund's update locked); the
 // Investor Portal folder, which is empty; the emails in Mail that are for someone logged in; Workspace's
 // catalogue; and shelves with no prices.
-// (Updates and Investor Portal were out on the desk until 30 Nov, when Dom put them in the Bench, the folder in
+// (Updates and Investor Portal were out on the desk until 30 Nov, when Dom put them in the Bench, whose place Apps took on 1 Dec: the folder in
 // the desk's corner: they are opened from there.)
 //   node investors.cjs http://127.0.0.1:4273/
 const A = require('./lib.cjs')
@@ -20,7 +20,6 @@ const check = (name, ok, detail = '') => {
   const browser = await A.launch()
   const I = '.wf[data-app="investors"]'
   const U = '.wf[data-app="updates"]'
-  const B = '.wf[data-app="bench"]'
   const P = '.wf[data-app="preview"]'
   const M = '.wf[data-app="mail"]'
   const W = '.wf[data-app="workspace"]'
@@ -56,7 +55,7 @@ const check = (name, ok, detail = '') => {
   let p = t.page
   await p.waitForTimeout(1600)
   const icon = await p.evaluate(() => { const el = document.querySelector('[data-desk="investors"]'); const name = el?.querySelector('.desk__name'); return { says: el?.getAttribute('aria-label'), first: document.querySelector('.desk .desk__item')?.dataset.desk, lines: name ? Math.round(name.getBoundingClientRect().height / 15) : 0, drawn: !!el?.querySelector('svg.app-icon'), dock: document.querySelectorAll('.dock [data-dock-app="investors"]').length } })
-  // (it was under Updates, which is in the Bench now: Dom, 30 Nov. What it says of itself has its last two
+  // (it was under Updates, which is in Apps now: Dom, 30 Nov and 1 Dec. What it says of itself has its last two
   // words held together by a space that does not break, which lib.cjs writes out: A.DESK)
   check('Accredited Investors Only is on the desk, the first of its line, its name on two lines, and is not in the Dock', icon.first === 'investors' && icon.says === A.DESK[0][1] && icon.lines === 2 && icon.drawn && icon.dock === 0, JSON.stringify(icon))
   await p.locator('[data-desk="investors"]').dblclick()
@@ -162,11 +161,11 @@ const check = (name, ok, detail = '') => {
   await t.ctx.close()
 
   // ---- the Updates folder, as anyone is shown it: the update for everyone is read with nobody logged in
-  // (the folder is in the Bench: Dom, 30 Nov)
+  // (the folder is in Apps: Dom, 30 Nov and 1 Dec)
   t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty' })
   p = t.page
   await p.waitForTimeout(1600)
-  await A.fromBench(p, 'updates')
+  await A.fromApps(p, 'updates')
   await p.waitForSelector(`${U}[data-open] .upd-row`, { timeout: 15000 })
   await p.waitForTimeout(500)
   const first = await p.evaluate((U) => { const r = document.querySelector(`${U} .upd-row`); return { doc: r.dataset.doc, name: r.querySelector('b').textContent, sub: r.querySelector('small').textContent, tag: r.querySelector('.v-chip').textContent, says: r.querySelector('.s').textContent.trim() } }, U)
@@ -227,19 +226,18 @@ const check = (name, ok, detail = '') => {
   await p.waitForTimeout(900)
   after = await p.evaluate(({ I, U }) => ({ investors: !!document.querySelector(`${I}[data-open]`), front: document.querySelector('.wf[data-active]')?.dataset.app, rows: [...document.querySelectorAll(`${U} .upd-row`)].map((r) => `${r.querySelector('b').textContent}:${r.dataset.state}`).join(' | ') }), { I, U })
   check('Open Updates opens the folder in front with what is theirs, and the questions are put away: the Shrug Capital Update and their own funds’ to open, the other funds’ to ask for', !after.investors && after.front === 'updates' && after.rows === 'Shrug Capital Update:open | Update 1:request | Update 2:open | Update 3:request | Update 4:open', JSON.stringify(after))
-  // (the folder's lock, which an LP's has not, is on its icon in the Bench)
-  await p.locator('[data-desk="bench"]').dblclick()
-  await p.waitForSelector(`${B}[data-open] .bench__item`, { timeout: 15000 })
-  await p.waitForTimeout(500)
-  const theirs = await p.evaluate((B) => { const u = document.querySelector(`${B} .bench__item[data-bench="updates"]`); return { lock: !!u.querySelector('[data-lock]'), says: u.getAttribute('aria-label') } }, B)
-  check('in the Bench, their Updates folder has no lock', !theirs.lock && theirs.says === 'Updates', JSON.stringify(theirs))
+  // (the folder's lock, which an LP's has not, is on its icon in Apps)
+  await A.apps(p)
+  const theirs = await p.evaluate((sel) => { const u = document.querySelector(sel); return { lock: !!u.querySelector('[data-lock]'), says: u.getAttribute('aria-label') } }, A.inApps('updates'))
+  check('in Apps, their Updates folder has no lock', !theirs.lock && theirs.says === 'Updates', JSON.stringify(theirs))
 
-  // ---- Investor Portal: a folder with nothing in it, in the Bench beside Updates
-  await A.fromBench(p, 'portal')
+  // ---- Investor Portal: a folder with nothing in it, in Apps with Updates
+  const inApps = await p.evaluate((sel) => { const icon = document.querySelector(sel); return { icon: icon.getAttribute('aria-label'), folder: !!icon.querySelector('.folder-icon') } }, A.inApps('portal'))
+  await A.fromApps(p, 'portal')
   await p.waitForSelector('.wf[data-app="portal"][data-open]', { timeout: 15000 })
   await p.waitForTimeout(600)
-  const portal = await p.evaluate(() => { const w = document.querySelector('.wf[data-app="portal"]'); const icon = document.querySelector('.wf[data-app="bench"] .bench__item[data-bench="portal"]'); return { icon: icon.getAttribute('aria-label'), folder: !!icon.querySelector('.folder-icon'), desk: document.querySelectorAll('[data-desk="portal"]').length, title: w.querySelector('.ss-window__title')?.textContent ?? w.querySelector('.ss-window__bar')?.textContent.trim(), foot: w.querySelector('.portal__foot')?.textContent, things: w.querySelector('.portal__empty').children.length, front: document.querySelector('.wf[data-active]')?.dataset.app } })
-  check('Investor Portal is a folder in the Bench, and not out on the desk; opened, it is an empty window that says so at its foot', portal.icon === 'Investor Portal' && portal.folder && portal.desk === 0 && /Investor Portal/.test(portal.title ?? '') && portal.foot === '0 items' && portal.things === 0 && portal.front === 'portal', JSON.stringify(portal))
+  const portal = await p.evaluate(() => { const w = document.querySelector('.wf[data-app="portal"]'); return { desk: document.querySelectorAll('[data-desk="portal"]').length, title: w.querySelector('.ss-window__title')?.textContent ?? w.querySelector('.ss-window__bar')?.textContent.trim(), foot: w.querySelector('.portal__foot')?.textContent, things: w.querySelector('.portal__empty').children.length, front: document.querySelector('.wf[data-active]')?.dataset.app } })
+  check('Investor Portal is a folder in Apps, and not out on the desk; opened, it is an empty window that says so at its foot, and Apps has gone', inApps.icon === 'Investor Portal' && inApps.folder && (await p.locator(A.APPS_PANEL).count()) === 0 && portal.desk === 0 && /Investor Portal/.test(portal.title ?? '') && portal.foot === '0 items' && portal.things === 0 && portal.front === 'portal', JSON.stringify(portal))
   check('nothing went wrong on the way (an LP)', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
   await t.ctx.close()
 

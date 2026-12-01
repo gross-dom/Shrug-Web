@@ -155,8 +155,10 @@ function useMenus(): MenuDef[] {
       id: 'go',
       label: 'Go menu',
       title: 'Go',
-      // The Dock's own row: its apps (the VIP Store last among them), then the one-pager, which opens in Preview
-      items: [...DOCK.map((id) => item(APPS[id].name, () => launch(id))), rule, item('One-pager', openOnePager)],
+      // The Dock's own row: its apps (the VIP Store last among them), then the one-pager, which opens in Preview,
+      // and Apps, for whatever is neither in the Dock nor out on the desk (as a Mac's Go menu has Applications.
+      // Dom, 1 Dec; today's alone: 2002's desk has its Bench folder for those)
+      items: [...DOCK.map((id) => item(APPS[id].name, () => launch(id))), rule, item('One-pager', openOnePager), ...(year === 'now' ? [item(APPS.apps.name, () => launch('apps'))] : [])],
     },
   ]
   if (viewItems.length) menus.push({ id: 'view', label: 'View menu', title: 'View', items: viewItems })

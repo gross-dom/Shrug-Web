@@ -1,0 +1,234 @@
+/* Apps (src/apps/Apps.tsx): the panel, after macOS 26's Apps (Dom, 1 Dec).
+
+   Where each measure was read from: Apple's Mac User Guide for macOS Tahoe 26, "View and open apps on Mac", whose
+   picture is of the app browsing window of Spotlight on a screen 1470 points across, drawn 1144 pixels across
+   (so a point of the screen is 0.778 of a pixel of the picture; the menu bar's own words bear that out). In
+   points, then: the panel is 821 by 562 with corners of 26, across the middle of the screen and its top 161
+   down a screen of 956 (a sixth of the way); its head is 54 tall, with a glyph 24 across 20 in from the left,
+   and the field's words beginning 58 in, set 26 points, grey until something is typed; a hairline 20 in from
+   either side closes the head; the apps are seven to a line, 111.4 apart and 99.4 from line to line, each a
+   tile 59 across with its name under it set 13 points and cut short with an ellipsis where it is too long. Its
+   glass is light: over a deep blue it is a pale blue, over a pale ground nearly white, with a bright edge just
+   inside it, a dark hairline just outside and a long soft shadow.
+
+   What a Mac's has and this has not: the row of categories under the field (there is nothing here to sort
+   into them) and the button at the field's right that changes grid to list. And a Mac's is one height, its
+   apps scrolling in it: this one is as tall as what it holds, up to that height, so that four apps are not
+   left at the head of an empty sheet. The guide shows it light; dark is the same glass, as that system
+   darkens its own. */
+
+.appsp {
+  position: absolute;
+  inset: 0;
+  /* (over the windows, the Dock, a notification and the menu bar; under the screen saver) */
+  z-index: 850;
+  --appsp-ink: rgba(0, 0, 0, 0.86);
+  /* (the quieter words are dark enough to be read on the glass over a wallpaper of middling depth) */
+  --appsp-dim: rgba(40, 40, 48, 0.82);
+  --appsp-glass: rgba(255, 255, 255, 0.62);
+  --appsp-rule: rgba(0, 0, 0, 0.09);
+  --appsp-pick: rgba(0, 0, 0, 0.09);
+  --appsp-edge: inset 0 0 0 1px rgba(255, 255, 255, 0.6);
+  --appsp-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.28), 0 28px 80px rgba(0, 0, 0, 0.32), 0 6px 20px rgba(0, 0, 0, 0.14);
+}
+
+.os[data-theme='dark'] .appsp {
+  --appsp-ink: rgba(255, 255, 255, 0.94);
+  --appsp-dim: rgba(235, 235, 245, 0.74);
+  --appsp-glass: rgba(34, 34, 38, 0.6);
+  --appsp-rule: rgba(255, 255, 255, 0.12);
+  --appsp-pick: rgba(255, 255, 255, 0.14);
+  --appsp-edge: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
+  --appsp-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.6), 0 28px 80px rgba(0, 0, 0, 0.5), 0 6px 20px rgba(0, 0, 0, 0.3);
+}
+
+.appsp__away {
+  position: absolute;
+  inset: 0;
+}
+
+.appsp__panel {
+  position: absolute;
+  top: max(44px, 16.8%);
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  width: min(821px, calc(100% - 32px));
+  max-height: min(562px, calc(100% - max(44px, 16.8%) - 104px));
+  border-radius: 26px;
+  background: var(--appsp-glass);
+  box-shadow: var(--appsp-edge), var(--appsp-shadow);
+  color: var(--appsp-ink);
+  -webkit-backdrop-filter: blur(40px) saturate(180%);
+  backdrop-filter: blur(40px) saturate(180%);
+  transform: translateX(-50%);
+  transform-origin: 50% 20%;
+  animation: appsp-in 0.16s cubic-bezier(0.2, 0.9, 0.3, 1);
+  overflow: hidden;
+}
+
+@keyframes appsp-in {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) scale(0.97);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .appsp__panel {
+    animation: none;
+  }
+}
+
+/* (where glass cannot be had, a sheet that can be read on) */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .appsp {
+    --appsp-glass: rgba(246, 246, 248, 0.97);
+  }
+
+  .os[data-theme='dark'] .appsp {
+    --appsp-glass: rgba(40, 40, 44, 0.97);
+  }
+}
+
+.appsp__head {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 54px;
+  padding: 2px 20px 0;
+}
+
+.appsp__head::after {
+  content: '';
+  position: absolute;
+  inset: auto 20px 0;
+  height: 1px;
+  background: var(--appsp-rule);
+}
+
+.appsp__glyph {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  color: var(--appsp-dim);
+}
+
+.appsp__field {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 26px;
+  line-height: 32px;
+  letter-spacing: -0.01em;
+  caret-color: currentColor;
+}
+
+/* (the caret is in it for as long as the panel is up, and is how it says so, as a Mac's field does) */
+.os .appsp__field:focus-visible {
+  outline: none;
+}
+
+.appsp__field::placeholder {
+  color: var(--appsp-dim);
+  opacity: 1;
+}
+
+.appsp__body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.appsp__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  row-gap: 2.4px;
+  margin: 0;
+  padding: 12px 20px 14px;
+  list-style: none;
+}
+
+.appsp__app {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  padding: 8px 0 7px;
+  border-radius: 12px;
+  color: inherit;
+}
+
+.appsp__app:hover,
+.appsp__app[data-top],
+.appsp__app:focus-visible {
+  background: var(--appsp-pick);
+}
+
+.appsp__icon {
+  display: grid;
+  place-items: center;
+  width: 59px;
+  height: 59px;
+}
+
+.appsp__icon svg {
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.2));
+}
+
+/* (a folder is wider than it is tall, and is drawn so in a tile's place) */
+.appsp__icon .folder-icon {
+  height: auto;
+}
+
+.appsp__name {
+  max-width: 100%;
+  padding: 0 3px;
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.appsp__none {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  margin: 0;
+  padding: 30px 20px 34px;
+  font-size: 13px;
+  line-height: 18px;
+  text-align: center;
+}
+
+.appsp__none span {
+  color: var(--appsp-dim);
+}
+
+@media (forced-colors: active) {
+  .appsp__panel {
+    border: 1px solid CanvasText;
+    background: Canvas;
+  }
+
+  .appsp__app:hover,
+  .appsp__app[data-top],
+  .appsp__app:focus-visible {
+    outline: 2px solid Highlight;
+  }
+}

@@ -252,7 +252,7 @@ const { chromium } = require('playwright')
   // The Go menu lists it with the Dock's apps, as the app it is; the one-pager after them, which opens in Preview (preview.cjs)
   await page.click('[data-menu-title="go"]'); await page.waitForTimeout(300)
   const go = await page.evaluate(() => [...document.querySelectorAll('[data-menu="go"] [data-menu-item]')].map((el) => `${el.tagName.toLowerCase()} ${el.getAttribute('aria-label') ?? el.textContent.trim()}${el.tagName === 'A' ? ` ${el.getAttribute('href')} ${el.target}` : ''}`))
-  ok('the Go menu has it after the apps, as one of them, and nothing in the menu is a link', go.join(' | ') === [...DOCK.map(([, name]) => `button ${name}`), 'button One-pager'].join(' | '), go.join(' | '))
+  ok('the Go menu has it after the apps, as one of them, with Apps after it (Dom, 1 Dec), and nothing in the menu is a link', go.join(' | ') === [...DOCK.map(([, name]) => `button ${name}`), 'button One-pager', 'button Apps'].join(' | '), go.join(' | '))
   await page.keyboard.press('Escape'); await page.waitForTimeout(300)
   // Closed, it leaves the desk as it was: the dot goes, and the window behind it is in front
   await page.click('.wf[data-app="store"] button[aria-label^="Close"]'); await page.waitForTimeout(600)

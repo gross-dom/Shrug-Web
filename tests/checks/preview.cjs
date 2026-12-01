@@ -1,5 +1,5 @@
 // Preview, and what opens in it (design/v1, "Updates", "Preview", "One-pager"): the one-pager, which is a
-// file on the desk and anyone's to read; and an LP's documents, from the Updates folder (which is in the Bench,
+// file on the desk and anyone's to read; and an LP's documents, from the Updates folder (which is in Apps, where the Bench was,
 // the folder in the desk's corner, since 30 Nov: it was out on the desk). Preview is in the Dock only while a
 // document is open. (The site is built as a demo until the store's server is live: an address beginning "lp"
 // is on the list, in Shrug 2 and Shrug 4, and any six digits but 000000 are right.)
@@ -19,12 +19,9 @@ const check = (name, ok, detail = '') => {
   const browser = await A.launch()
   const P = '.wf[data-app="preview"]'
   const U = '.wf[data-app="updates"]'
-  /** Opens the Updates folder, or brings it to the front again, the way there is now (Dom, 30 Nov): the Bench's
-   * folder in the desk's corner opens the Bench or brings it forward, and Updates' icon in it does the same for Updates. */
-  const updates = async (p) => {
-    await p.locator('[data-desk="bench"]').dblclick()
-    await p.locator('.wf[data-app="bench"][data-open] .bench__item[data-bench="updates"]').click()
-  }
+  /** Opens the Updates folder, or brings it to the front again, the way there is now (Dom, 30 Nov and 1 Dec): Apps,
+   * in the desk's corner, is let down, and Updates' icon in it opens Updates or brings it forward. */
+  const updates = (p) => A.fromApps(p, 'updates')
   const dock = (p) => p.evaluate(() => [...document.querySelector('.dock__shelf').children].map((el) => (el.classList.contains('dock__rule') ? '|' : `${el.dataset.dockApp}${el.hasAttribute('data-open') ? '*' : ''}`)).join(' '))
   const front = (p) => p.evaluate(() => document.querySelector('.wf[data-active]')?.dataset.app ?? null)
   /** What Preview's bar says, and which of its buttons can be pressed. */
@@ -270,7 +267,7 @@ const check = (name, ok, detail = '') => {
   await logInLP(p)
   await updates(p)
   await p.waitForSelector(`${U}[data-open] .upd-row`, { timeout: 15000 })
-  // (the folder's window comes up out of the Bench's icon, from the desk's far corner: it is let land before a row is pressed, as above)
+  // (the folder's window comes up out of Apps' icon, from the desk's far corner: it is let land before a row is pressed, as above)
   await p.waitForTimeout(600)
   await p.locator(`${U} .upd-row[data-doc="update-4"] button`).click()
   await p.waitForSelector(`${P} .v-empty`, { timeout: 15000 })
