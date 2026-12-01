@@ -14,6 +14,10 @@ export async function rowOf(email: string): Promise<Row | null> {
 /** Whether a member is on Shrug's list: someone Shrug has given a Role. Anyone else is a standard user. */
 export const listed = (row: Row) => list(row.fields[F.member.role]).length > 0
 
+/** Whether a member is one of Shrug's own team: Shrug has given them the Role "Team" (Members → Role). The
+ * Dashboard's figures are theirs alone. */
+export const onTeam = (row: Row) => list(row.fields[F.member.role]).includes('Team')
+
 /** The phone number on a member's row, as it is texted (+14155550134), or null where there is none. */
 export const phoneOn = (row: Row): string | null => phoneOf(str(row.fields[F.member.phone]))
 

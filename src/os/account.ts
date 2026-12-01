@@ -86,13 +86,12 @@ export const levelOf = (who: Account): Level | null => (who.status === 'checking
 account.subscribe(() => levelIs(levelOf(account.get())))
 
 /** Whether someone is one of Shrug's own team: the Dashboard is theirs to open, and nobody else's
- * (src/apps/Dashboard.tsx; os/wm.ts, TEAM_ONLY). There is no Role for the team yet (the Roles are Founder, LP
- * and Investor), so in the demo it is an address that begins "team" (team@example.com), as an address that
- * begins "lp" is the demo's LP. That is the demo's rule and nothing more: on the real site anyone can make an
- * account at any address, so there it is nobody, until Shrug has chosen the real rule (a Role "Team" in
- * Airtable, say, which the server would check before it hands any figure over). This is the one place the
- * rule is written (Dom, 1 Dec). */
-export const isTeam = (who: Account): boolean => !LIVE && who.status === 'member' && /^team([.+_-][^@]*)?@/i.test(who.email)
+ * (src/apps/Dashboard.tsx; os/wm.ts, TEAM_ONLY). On the real site it is a member Shrug has given the Role
+ * "Team" in Airtable (Members → Role; added 2 Dec with Dom's yes), and the server checks the same before it
+ * hands any figure over. The demo has no Airtable, so there it is an address that begins "team"
+ * (team@example.com), as an address that begins "lp" is the demo's LP. This is the one place the rule is
+ * written (Dom, 1 Dec). */
+export const isTeam = (who: Account): boolean => who.status === 'member' && (LIVE ? who.roles.includes('Team') : /^team([.+_-][^@]*)?@/i.test(who.email))
 
 // ---- The sheet: let down by Log In itself, or by something locked that needs someone logged in
 

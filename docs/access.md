@@ -74,7 +74,7 @@ The Dashboard (what people do on the site, counted: `src/os/track.ts`, `src/apps
 | --- | --- | --- |
 | **The Dashboard** (desktop) | Not on the desk, in the Dock, in the Bench or in any menu. Its address (`?open=dashboard`) does not open it: a note in the corner says "Dashboard is Shrug's own. It opens for Shrug's team." | Their account's sheet has Open Dashboard, and `?open=dashboard` opens it. It is in the Dock, after the rule, while it is open. Logged out, it is put away |
 
-- There is no Role for the team yet. **In the demo the team is an address that begins `team`**, such as `team@example.com` (a phone number, six digits, then a name, as for any new address). In every other way that account is a member's. On a live build nobody is of the team until Shrug has chosen the real rule (a Role "Team" in Airtable, say): the one place it is written is `isTeam` in `src/os/account.ts`.
+- **On the real site the team is a member Shrug has given the Role "Team"** (Members → Role in Airtable, added 2 Dec). **In the demo, which has no Airtable, the team is an address that begins `team`**, such as `team@example.com` (a phone number, six digits, then a name, as for any new address). In every other way that account is a member's. The one place the rule is written is `isTeam` in `src/os/account.ts`, and `onTeam` in `store/api/_lib/members.ts` for the server.
 - `?sample` fills the Dashboard with thirty days of made-up figures, labelled as sample at its head, to see it full. `tests/checks/dashboard.cjs` holds all of this.
 
 ## Where each rule lives
