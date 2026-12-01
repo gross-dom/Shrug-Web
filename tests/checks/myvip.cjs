@@ -453,6 +453,7 @@ const EIGHT = 'Matte Leather | Scuderia Red | Solar Orange | Alexandrite | Illus
   // bought, and a book pre-ordered. Buying each through its checkout is held in store-window.cjs and workspace.cjs)
   await p.evaluate(() => {
     const order = (n, productId, productName, status, paid) => ({ id: `demo-fixture-${n}`, reference: `SV-FIXTR${n}`, status, productId, productName, option: '', number: '', points: 0, paid, placed: new Date(Date.now() - 86400000 * n).toISOString(), who: 'robin@example.com' })
+    // (the framed piece was bought when it was called Framed Wood: what was bought is shown under its name now, Museum)
     localStorage.setItem('shrugdemo.store.v3', JSON.stringify({ orders: [order(1, 'art-3-framed', 'Outatime, Framed Wood', 'Paid', 220), order(2, 'chair-solar-orange', 'Workspace, Solar Orange', 'Paid', 1170), order(3, 'build-the-future', 'Build the Future', 'Pre-order', 50)], left: {}, shipTos: {}, scene: 'normal' }))
   })
   await p.reload({ waitUntil: 'load' })
@@ -477,7 +478,7 @@ const EIGHT = 'Matte Leather | Scuderia Red | Solar Orange | Alexandrite | Illus
   await p.waitForTimeout(600)
   l = await look(p)
   const home = await v.locator('main').evaluate(A.said)
-  check('the cog opens what My VIP was, unchanged: their card, their account at a glance, what they have bought, their address, emails and support, in the store’s own frame; “‹ My VIP” leads back', l.face === 'settings' && (await inFrame(p, 'myvip')) === '/vip/store/?k=yours' && l.back === 'Back to My VIP' && /ROBIN/i.test(home) && /Account \| Member \| Card \| VIP \|/.test(home) && /Purchase history \| Outatime, Framed Wood/.test(home) && /Workspace, Solar Orange/.test(home) && /Shipping address/.test(home) && /Emails \| New arrivals/.test(home) && /Contact Support/.test(home) && (await p.locator(`${WIN} .myvip__door`).count()) === 0, home.slice(0, 500))
+  check('the cog opens what My VIP was, unchanged: their card, their account at a glance, what they have bought, their address, emails and support, in the store’s own frame; “‹ My VIP” leads back', l.face === 'settings' && (await inFrame(p, 'myvip')) === '/vip/store/?k=yours' && l.back === 'Back to My VIP' && /ROBIN/i.test(home) && /Account \| Member \| Card \| VIP \|/.test(home) && /Purchase history \| Outatime, Museum/.test(home) && /Workspace, Solar Orange/.test(home) && /Shipping address/.test(home) && /Emails \| New arrivals/.test(home) && /Contact Support/.test(home) && (await p.locator(`${WIN} .myvip__door`).count()) === 0, home.slice(0, 500))
   await v.locator('a.mc-link').click()
   await v.locator('#stage[data-view="card"]').waitFor({ timeout: 20000 })
   await p.waitForTimeout(900)
