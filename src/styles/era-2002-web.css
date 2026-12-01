@@ -637,3 +637,9 @@
 .es .es-promo.is-on b {
   font-weight: 700;
 }
+
+/* (who referred them is an email address, and can be a long one: it is broken where it must be) */
+.es .es-promo.is-on span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

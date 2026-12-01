@@ -53,6 +53,11 @@ const TABLE = {
     chair: 'Price | $1,300',
     chairPoints: null,
     chairComes: '$1,370',
+    // (and at its checkout, with the demo's referral email entered, friend@example.com: 10% comes off what this level
+    // pays; then the points that price will take, and what it comes to with the $70)
+    referred: '−$130',
+    referredPoints: null,
+    referredComes: '$1,240',
     zoom: 'Log in to use Photo Booth',
     library: 'Log In to Unlock',
     card: null,
@@ -74,6 +79,9 @@ const TABLE = {
     chair: 'MSRP | $1,300 | VIP price | $1,100',
     chairPoints: '200 points | of your 200 | −$20',
     chairComes: '$1,150',
+    referred: '−$110',
+    referredPoints: '200 points | of your 200 | −$20',
+    referredComes: '$1,040',
     zoom: 'open',
     library: 'Unlock for 10 Points',
     card: 'standard',
@@ -95,6 +103,9 @@ const TABLE = {
     chair: 'MSRP | $1,300 | VIP price | $1,100',
     chairPoints: '200 points | of your 200 | −$20',
     chairComes: '$1,150',
+    referred: '−$110',
+    referredPoints: '200 points | of your 200 | −$20',
+    referredComes: '$1,040',
     zoom: 'open',
     library: 'Unlock for 10 Points',
     card: 'silver',
@@ -117,6 +128,10 @@ const TABLE = {
     // (points take no chair under its floor, $500: 6,000 of theirs take $1,100 down to it)
     chairPoints: '6,000 points | of your 8,400 | −$600',
     chairComes: '$570',
+    // (10% off $1,100 is $990, and points still stop at its $500 floor: 4,900 of theirs)
+    referred: '−$110',
+    referredPoints: '4,900 points | of your 8,400 | −$490',
+    referredComes: '$570',
     zoom: 'open',
     library: 'Unlock for 10 Points',
     card: 'gold',
@@ -286,6 +301,26 @@ const TABLE = {
       await p.frameLocator(`${WIN('workspace')} iframe`).locator('.ui-vip button').click(); await p.waitForTimeout(500)
       check('a visitor: pressed, it lets Log In down', (await p.locator('.account input[type=email]').count()) === 1 && (await sheet(p)).head !== null, JSON.stringify(await sheet(p)))
       await p.keyboard.press('Escape'); await p.waitForTimeout(400)
+    }
+    // ---- A code or a referral email at checkout ("Enter code or referral email": Dom, 1 Dec). It is every level's
+    // to enter, and takes its share off what that level pays. An email address works as a code does where the
+    // store keeps it (Dom, 2 Dec: the demo keeps one, friend@example.com, for 10% off), and any other is refused.
+    // (store-window.cjs holds the field at length, and an order placed with one; this holds each level's sums)
+    {
+      const co = p.frameLocator(`${WIN('workspace')} iframe`)
+      await co.locator('.ui-own .ui-btn').click()
+      await co.locator('.ui-promo__in').waitFor({ timeout: 20000 })
+      await p.waitForTimeout(500)
+      await co.locator('.ui-promo__in').fill('someone@example.com')
+      await co.locator('.ui-promo__go').click()
+      await co.locator('.ui-promo__said').waitFor({ timeout: 10000 }).catch(() => {})
+      const refusedAs = (await co.locator('.ui-promo__said').count()) ? await co.locator('.ui-promo__said').textContent() : null
+      await co.locator('.ui-promo__in').fill('friend@example.com')
+      await co.locator('.ui-promo__go').click()
+      await co.locator('.ui-promo.is-on').waitFor({ timeout: 10000 }).catch(() => {})
+      await p.waitForTimeout(500)
+      const sums = (await co.locator('.ui-col').first().innerText()).replace(/\s*\n\s*/g, ' | ')
+      check(`${T.says}: at the chair’s checkout an email address the store does not keep is refused, and the one it does takes its 10% off what they pay, ${T.referred.slice(1)} here: a row says who referred them and what that took off${T.referredPoints ? `, their points are worked out against what is left (${T.referredPoints.split(' | ')[0]})` : ', with no points'}, and with the $70 that sends it, it comes to ${T.referredComes}`, refusedAs === 'That isn’t a referral email we know.' && sums.includes(`| ${T.chair} | Referred by friend@example.com · 10% off | ${T.referred} |`) && (T.referredPoints ? sums.includes(`| ${T.referredPoints} |`) : !/points/i.test(sums)) && sums.includes(`| Shipping | $70 | Total | ${T.referredComes} | Referred by friend@example.com · 10% off | Remove |`), sums)
     }
     await close(p, 'workspace')
 

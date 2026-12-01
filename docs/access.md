@@ -30,6 +30,7 @@ This table is read off the code (where each rule lives is at the foot), and `tes
 | **Workspace: buying a chair** | Pays its MSRP by card, and the payment makes their account. No points to use | Pays the VIP price by card, less any points they use. Points take no chair under its floor ($500 in the demo) | The same | The same. In the demo their 8,400 points take a chair down to its floor |
 | **Own (art) and Read (books): shelves and prices** | Shown | Shown | Shown | Shown |
 | **Buying art or a book** | Pays by card, and the payment makes their account. No points to use | Pays by card, less any points they use | The same | The same |
+| **A code or a referral email at checkout** ("Enter code or referral email") | Takes its share off what they pay: the MSRP of a chair, the price of anything else. The address they give for their receipt is refused as their own | Takes its share off their price, before points: the points it will take and what is left to pay are worked out against what is left. The address they are logged in with is refused as their own | The same | The same |
 | **Asking for, reserving or claiming something free** | Asked to log in | Yes | Yes | Yes |
 | **Read: the Library's free previews** | Reads them | Reads them | Reads them | Reads them |
 | **Read: a Library book that costs points** | Told what it costs. Asked to log in to unlock it | Unlocks it with points | The same | The same |
@@ -47,6 +48,12 @@ Notes on the table:
 - **Only an LP is ever handed a fund's update.** A Role that is not LP opens no fund's update, whatever is ticked in Airtable.
 - **A phone** has the same Updates folder and the same rules for prices, points and My VIP. It has no Accredited Investors Only, Investor Portal, Mail or Photo Booth. **2002** (Change Era) goes by the same rules.
 - **A chair has two prices** (1 Dec): what it costs someone who is not logged in, its MSRP, and a lower one for a member, the VIP price. A visitor is never sent a member's price. On a phone a chair has no page of its own: its price is said at checkout, the MSRP to a visitor, and the VIP price under the MSRP struck through to a member. In 2002 a visitor is shown the MSRP as its price, and a member the VIP price, with the MSRP as its list price on the order form. A chair with no MSRP (the demo has none) is still priced only for someone logged in: a visitor is shown it with "Log in to enquire".
+- **A whole domain on the list** (1 Dec; the real site reads them since 2 Dec). On the real site the listed domains are the rows of the Airtable table **Domains** (Domain, Role, Active), read each time an address has to be placed, so a domain added or switched off there is so at once. Each gives the Role its row says, **Investor or Founder** (Investor where it says none): a domain makes nobody an LP, who reads a fund's updates, nor one of Shrug's team. In the demo they are five samples, each giving Investor. Either way an account at one:
+  - is asked to prove its inbox first (six digits to that address), never for a number first: a domain typed is not a domain owned;
+  - is then on the list with that one Role and no fund, with the 200 points anyone begins with and the card someone on the list has (silver, with no number on it until Shrug gives one); the real site welcomes it by email, once, as it does someone on the list;
+  - is asked for a phone number, which it logs in with from then on, and for a name.
+- **An account older than its domain's listing**, or one made by buying as a visitor (which proves no address), stays a member until it next proves its inbox: logging in by a code to its email, which is how an account with no number gets in, and what "Email me a code" does for one with a number. From then it is on the list with its domain's Role, and keeps its points, its number and its name; its card is no longer the standard one. Logging in by a text leaves it as it is. The demo and the real site do the same (`verify` in `src/os/account.ts`; `listIfDomain` in `store/api/_lib/domains.ts`).
+- **A code or a referral email at checkout** (1 Dec; an email takes something off since 2 Dec). One field, at the store's checkout, the phone's tray and 2002's order form, for anything bought that has a price. What it takes is a code of Shrug's, or the email address of whoever sent them where Shrug keeps that address as a code: on the real site both are rows of the Airtable table **Codes** (Code, Percent off, Active); in the demo they are two samples, `VIP10` and `friend@example.com`, each for 10% off. Either takes its percent off the price, and the sums say so ("Code VIP10 · 10% off", "Referred by friend@example.com · 10% off"), as does the receipt. Anything else is refused: "That isn’t a code we know." for a code, "That isn’t a referral email we know." for an address (until 2 Dec any address was taken, and kept with nothing off). Nobody's own address is their code. It is the same at every level; only what it comes off differs (a visitor's price or a member's).
 - A row marked *(changing)* or *(… is being changed)* is one that other work of 1 Dec is changing: it says what this build does, and wants reading again once that work is in.
 
 ## The demo's addresses
@@ -62,7 +69,8 @@ The deployed site is a demo: accounts live in the browser that made them, nothin
 
 - A phone number belongs to one account, so give each account in one browser a number of its own. A new address given a number that another account has is logged in to that account instead.
 - The second time, an account is asked only for six digits.
-- The five domains are samples, in `store/shared/sample.ts`. An address at a part of one (`you@mail.ramp.com`) or at a name that only looks like one (`you@notramp.com`) is a member's.
+- The five domains are samples, in `store/shared/sample.ts`, each giving the Role Investor (the real site's are in Airtable, Domains, where a row can say Founder). An address at a part of one (`you@mail.ramp.com`) or at a name that only looks like one (`you@notramp.com`) is a member's.
+- At a checkout, the demo's store takes the code `VIP10` and the referral email `friend@example.com`, each for 10% off, and refuses any other (they are samples too, in `store/shared/sample.ts`; the real site's are in Airtable, Codes).
 - `?login=link` arrives as the LP by their personal link. `?open=updates`, `?open=investors` and `?open=mail` open those windows.
 - To begin again, clear the site's data in the browser, or use a private window.
 
@@ -89,7 +97,8 @@ The Dashboard (what people do on the site, counted: `src/os/track.ts`, `src/apps
 | A chair's two prices: what a visitor is sent (its MSRP), and the MSRP a member is shown over their own price | `forVisitor`, `msrpOver` in `store/shared/rules.ts`; the demo's prices are in `store/src/demo.ts` |
 | A chair with no MSRP is priced only for someone logged in | `pricedOnlyLoggedIn` in `store/shared/rules.ts` |
 | The floor points cannot take a price under | `floorCents`, `mostPoints` in `store/shared/rules.ts` |
-| A whole domain on the list | `listedByDomain` in `store/shared/rules.ts` |
+| A whole domain on the list, and the Role it gives | `listedByDomain`, `roleOfDomain` in `store/shared/rules.ts`. The real site reads its domains in `store/api/_lib/domains.ts` (Airtable, Domains), and signs such an address in in `store/api/start.ts` and `store/api/verify.ts` |
+| A code or a referral email at checkout: what is taken, and what it takes off | `promoOf`, `discounted`, `takesPromo` in `store/shared/rules.ts`. The real site reads its codes in `store/api/_lib/promos.ts` (Airtable, Codes); the field is `store/src/promo.tsx` |
 | A window that needs an account (Accredited Investors Only) | `NEEDS_ACCOUNT` in `src/os/wm.ts` |
 | What Log In says it was opened for | `HEADS` in `src/os/Account.tsx`, `askLogIn` in `src/os/account.ts` |
 | Mail's locked exchanges | `locked` in `src/data/mail.ts`, `shut` in `src/apps/Mail.tsx` |

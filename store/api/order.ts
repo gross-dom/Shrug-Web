@@ -3,9 +3,10 @@ import { ordersFor, productOf, shelvesFor } from './_lib/catalogue.js'
 import { json, read, text } from './_lib/http.js'
 import { keepAddress, listed, phoneOn, tidied } from './_lib/members.js'
 import { request as ask, reserve, settle, withPoints } from './_lib/orders.js'
+import { promoEntered } from './_lib/promos.js'
 import { beganPayment, noPayCookie, sessionCookie, sessionOf } from './_lib/session.js'
 import { memberAsking, trouble } from './_lib/who.js'
-import { countOf, dueCents, has, manyOf, onFile, refusalOf, times, updateOf, wayOf, type Address } from '../shared/rules.js'
+import { countOf, discounted, dueCents, has, manyOf, onFile, refusalOf, takesPromo, times, updateOf, wayOf, type Address } from '../shared/rules.js'
 
 const addressOf = (given: unknown): Address | null => {
   if (!given || typeof given !== 'object') return null
@@ -72,29 +73,23 @@ export async function POST(request: Request) {
     const typed = tidied(body.shipTo)
     const shipTo = onFile(typed) ? typed : str(who.row.fields[F.member.shipTo]).trim()
     if (onFile(typed) && typed !== str(who.row.fields[F.member.shipTo]).trim()) await keepAddress(who.row, typed)
-    // (so many of it, for a book: priced as the lot. shared/rules.ts)
+    // A code or a referral email entered at checkout (Dom, 1 Dec: "Enter code or referral email"): what the
+    // page sends is only what was typed, and it is read from Codes again here, for what it is worth now. One
+    // that is not Shrug's, or is their own address, refuses the order, and nothing is taken. Only something
+    // bought has a price for it to come off (shared/rules.ts, `takesPromo`)
+    const taken = takesPromo(product) ? await promoEntered(body.promo, who.email) : null
+    if (taken && 'error' in taken) return json(taken, { status: 400 })
+    // (so many of it, for a book: priced as the lot, and at the price the code leaves it. shared/rules.ts)
     const count = countOf(product, body.count)
-    const lot = times(product, count)
+    const lot = discounted(times(product, count), taken?.promo)
     const refusal = refusalOf(who.member, lot, orders, { option, points, address, shipTo })
     if (refusal) return json({ error: refusal }, { status: 400 })
-
-    // NOT BUILT YET: a code or a referral at checkout (Dom, 1 Dec: "Enter code or referral email"), and the
-    // email a referral sends ("When someone uses your email address code to get $$ off"). The rule is written
-    // and the demo goes by it (shared/rules.ts: `promoTyped`, `discounted`, `promoLine`); the server takes
-    // neither yet, having nowhere to keep which codes there are or what was entered with an order. The email is
-    // written and waiting (_lib/emails/send.ts, `sendReferralUsed`: it goes only to an address that has an
-    // account, never says who ordered or what, and keeps to Members → No emails). Here it would be: read what
-    // was entered (`body.promo`), price `lot` by it above, keep `promoLine(promo)` with the order, and once the
-    // order stands (after `placed`, below):
-    //   const referrer = promo?.kind === 'referral' ? await rowOf(promo.email) : null
-    //   if (referrer && referrer.id !== who.row.id) await sendReferralUsed(referrer /* , what they are given for it, as a sentence, if anything */)
-    // An order with something to pay is placed from its payment instead (api/pay.ts would carry what was
-    // entered on the payment; _lib/orders.ts, `settle`, would read it back): there the two lines go in `place`,
-    // beside the receipt, which is where a payment that the page and Stripe both speak for is told of once.
     const way = wayOf(product)
     // Dollars are owed: that is /api/pay and then a payment, never this
     if (way === 'buy' && dueCents(lot, points) > 0) return json({ error: 'pay' }, { status: 400 })
-    const placed = way === 'request' ? await ask(who.row, productRow, product, option) : way === 'reserve' ? await reserve(who.row, productRow, product, option) : await withPoints(who.row, productRow, lot, manyOf(option, count), points, address ?? (onFile(shipTo) ? shipTo : null))
+    // (what was entered is kept with the order, and where it was somebody's email they are told it was used:
+    // _lib/orders.ts, `place`, which is where an order with something to pay comes to as well, from its payment)
+    const placed = way === 'request' ? await ask(who.row, productRow, product, option) : way === 'reserve' ? await reserve(who.row, productRow, product, option) : await withPoints(who.row, productRow, lot, manyOf(option, count), points, address ?? (onFile(shipTo) ? shipTo : null), taken)
     return json({ ok: true, ...placed })
   } catch (error) {
     return trouble('order', error)

@@ -1,3 +1,4 @@
+import { byDomain } from './_lib/domains.js'
 import { json, read, text } from './_lib/http.js'
 import { rowOf } from './_lib/members.js'
 import { TEXT_AGAIN_IN, textCode } from './_lib/texts.js'
@@ -17,6 +18,9 @@ export async function POST(request: Request) {
     const phone = phoneOf(body.phone)
     if (!phone) return json({ error: 'phone' }, { status: 400 })
     if (await rowOf(email)) return json({ error: 'start' }, { status: 409 })
+    // (nor for an address at a domain Shrug has listed: it is proved by its inbox, as api/start.ts says, and a
+    // number is added after. No number makes its account)
+    if (await byDomain(email)) return json({ error: 'start' }, { status: 409 })
     const sent = await textCode(phone)
     if ('error' in sent) return json({ error: sent.error }, { status: sent.error === 'phone' ? 400 : sent.error === 'wait' ? 429 : 502 })
     return json({ ok: true, step: 'text', phone, resendIn: TEXT_AGAIN_IN })

@@ -55,7 +55,8 @@ const WHY: Record<string, string> = {
   address: 'Add where to send it first.',
   email: 'Add your email for the receipt first.',
   name: 'Add your name first.',
-  promo: 'That code isn’t one we know. Remove it and try again. Nothing was taken.',
+  // (what was entered was taken when it was applied, and is not one of Shrug's now that the order is placed)
+  promo: 'That code or referral email isn’t one we know. Remove it and try again. Nothing was taken.',
   own: 'A referral is someone else’s email. Remove it and try again. Nothing was taken.',
 }
 const anEmail = (text: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text.trim())

@@ -941,6 +941,26 @@
   margin: 0 0 0 auto;
   font-variant-numeric: tabular-nums;
   text-align: right;
+  /* (an email address on a receipt, who referred them, is broken where it must be before it runs out of the tray) */
+  overflow-wrap: anywhere;
+}
+
+/* A row whose name is the long part: what a referral email took off is named by the address (Buying.tsx). The
+   name takes a second line where it has to, and the figure beside it stays whole */
+.co-row--long {
+  padding: 8px 0;
+}
+
+.co-row--long dt {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.co-row--long dd {
+  flex: none;
+  white-space: nowrap;
 }
 
 .co-total dt,
@@ -1807,6 +1827,14 @@
 .co-promo.is-on b {
   color: var(--ink);
   font-weight: 600;
+}
+
+/* (who referred them is an email address, and can be a long one: it takes a second line before Remove is pushed out) */
+.co-promo.is-on span {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 8px 0;
+  overflow-wrap: anywhere;
 }
 
 .co-promo.is-on .ui-promo__go {

@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { asksAddress, discounted, dueCents, finishOf, fitPoints, fmtCents, fmtPoints, has, MOST_AT_ONCE, mostPoints, msrpOver, numberOf, onFile, pieces, POINTS_PER_DOLLAR, postageCents, priceCents, sellsMany, soldOut, times, waysOf, wayOf, type Order, type Product } from '../shared/rules'
+import { asksAddress, discounted, dueCents, finishOf, fitPoints, fmtCents, fmtPoints, has, MOST_AT_ONCE, mostPoints, msrpOver, numberOf, onFile, pieces, POINTS_PER_DOLLAR, postageCents, priceCents, promoName, promoRow, sellsMany, soldOut, times, waysOf, wayOf, type Order, type Product } from '../shared/rules'
 import { madeToOrder } from '../shared/colors'
 import { CARD, type Backend, type Placed, type Shop } from './backend'
 import { Points, PointsMark } from './brand'
@@ -232,7 +232,7 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
   const whole = times(product, many ? count : 1)
   /** A visitor's email: where the receipt goes, and what the account their payment makes is under. */
   const [email, setEmail] = useState('')
-  // A code or a referral email, entered at checkout (promo.tsx). A code takes a share off the price, and the
+  // A code or a referral email, entered at checkout (promo.tsx). Either takes a share off the price, and the
   // lot is then the lot at that price: the points it will take, and what is left to pay, are worked out
   // against it. Taken or removed, every point the lot will now take is used, as to begin with
   const entered = usePromo(backend, (next) => setWanted(mostPoints({ points: balance }, discounted(whole, next))), email)
@@ -304,7 +304,7 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
 
   const points = way === 'buy' ? fitPoints({ points: balance }, lot, wanted) : 0
   const price = priceCents(lot)
-  /** Its price before a code, and what the code takes off it. */
+  /** Its price before a code or a referral email, and what that takes off it. */
   const list = priceCents(whole)
   const codeOff = list - price
   /** What it costs someone who is not logged in, where that is more than this member is paying. */
@@ -416,11 +416,11 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
         </dt>
         <dd>{list === 0 ? 'Free' : fmtCents(list)}</dd>
       </div>
-      {/* (a code that was entered at checkout: what it is, and what it takes off) */}
-      {way === 'buy' && codeOff > 0 && entered.promo?.kind === 'code' && (
+      {/* (a code, or a referral email, that was entered at checkout: what it is, and what it takes off) */}
+      {way === 'buy' && codeOff > 0 && entered.promo && (
         <div className="code">
           <dt>
-            Code {entered.promo.code} <span className="t-3">· {entered.promo.percent}% off</span>
+            {promoName(entered.promo)} <span className="t-3">· {entered.promo.percent}% off</span>
           </dt>
           <dd>−{fmtCents(codeOff)}</dd>
         </div>
@@ -689,8 +689,8 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
         )}
         {done.order.promo && (
           <div className="promo">
-            <dt>{/^Code /.test(done.order.promo) ? 'Code' : 'Referred by'}</dt>
-            <dd>{done.order.promo.replace(/^(Code|Referred by) /, '')}</dd>
+            <dt>{promoRow(done.order.promo)[0]}</dt>
+            <dd>{promoRow(done.order.promo)[1]}</dd>
           </div>
         )}
         {ships && (onFile(typed) || onFile(shop.member.shipTo)) && (

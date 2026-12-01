@@ -10,7 +10,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const out = mkdtempSync(join(tmpdir(), 'shrug-store-'))
-const NAMES = ['me', 'start', 'text', 'verify', 'phone', 'profile', 'link', 'signout', 'emails', 'store', 'order', 'pay', 'stripe', 'file', 'address']
+const NAMES = ['me', 'start', 'text', 'verify', 'phone', 'profile', 'link', 'signout', 'emails', 'store', 'order', 'pay', 'promo', 'stripe', 'file', 'address']
 await build({ entryPoints: NAMES.map((name) => resolve(here, `../api/${name}.ts`)), outdir: out, bundle: true, format: 'esm', platform: 'node', logLevel: 'error', outExtension: { '.js': '.mjs' } })
 const api = Object.fromEntries(await Promise.all(NAMES.map(async (name) => [name, await import(pathToFileURL(join(out, `${name}.mjs`)).href)])))
 const { T, F } = await import(pathToFileURL(join(out, 'me.mjs')).href).then(async () => {
@@ -22,6 +22,8 @@ Object.assign(process.env, { AIRTABLE_TOKEN: 'test', SESSION_SECRET: 'a-test-sec
 
 // ---- The stand-ins
 const tables = Object.fromEntries(Object.values(T).map((id) => [id, []]))
+// (how often each table has been read whole: Codes and Domains are read only when they are needed)
+const reads = {}
 let made = 0
 const rec = (table, fields) => { const row = { id: `rec${String(++made).padStart(14, '0')}`, createdTime: new Date().toISOString(), fields: { ...fields } }; tables[table].push(row); return row }
 const mail = []
@@ -40,7 +42,7 @@ globalThis.fetch = async (input, init = {}) => {
     const rows = tables[table]
     if (!rows) return answer({ error: 'NOT_FOUND' }, 404)
     if (method === 'GET' && id) { const row = rows.find((r) => r.id === id); return row ? answer(row) : answer({}, 404) }
-    if (method === 'GET') return answer({ records: rows })
+    if (method === 'GET') { reads[table] = (reads[table] ?? 0) + 1; return answer({ records: rows }) }
     if (method === 'DELETE') { const at = rows.findIndex((r) => r.id === id); if (at >= 0) rows.splice(at, 1); return answer({ deleted: true, id }) }
     const body = JSON.parse(init.body)
     if (method === 'POST') return answer({ records: body.records.map((r) => rec(table, r.fields)) })
@@ -115,6 +117,25 @@ const update4 = rec(T.products, { [P.name]: 'Shrug 4 LP Update', [P.kind]: 'Docu
 const update1 = rec(T.products, { [P.name]: 'Shrug 1 LP Update', [P.kind]: 'Document', [P.status]: 'Available', [P.visibleTo]: ['Shrug 1 LPs'], [P.points]: 0, [P.place]: 8 })
 rec(T.products, { [P.name]: 'Not out yet', [P.kind]: 'Other', [P.status]: 'Hidden', [P.visibleTo]: ['Everyone'], [P.points]: 1 })
 rec(T.products, { [P.name]: 'For nobody', [P.kind]: 'Other', [P.status]: 'Available', [P.points]: 1 })
+// Codes (Dom, 2 Dec: "We will add the emails & codes in Airtable"): what is taken under "Enter code or referral
+// email". A code of Shrug's; two email addresses that work as codes, one of somebody with an account (Rita,
+// further down) and one of nobody's; and three rows that are as if they were not there: one not ticked Active,
+// one that takes nothing off, one with no Percent off at all
+const C = F.code, D = F.domain
+const vip10 = rec(T.codes, { [C.code]: 'VIP10', [C.percent]: 10, [C.active]: true, [C.note]: 'For the launch' })
+const ritaCode = rec(T.codes, { [C.code]: 'Rita@Example.test', [C.percent]: 10, [C.active]: true })
+rec(T.codes, { [C.code]: 'nobody@example.test', [C.percent]: 15, [C.active]: true })
+rec(T.codes, { [C.code]: 'OLD20', [C.percent]: 20 })
+rec(T.codes, { [C.code]: 'NOTHING', [C.percent]: 0, [C.active]: true })
+rec(T.codes, { [C.code]: 'BLANK', [C.active]: true })
+rec(T.codes, { [C.code]: 'off@example.test', [C.percent]: 10 })
+// Domains (Dom, 1 Dec: "the ability to whitelist entire email handles"): one with no Role said, which is
+// Investor; one that gives Founder, written with its @ and in capitals; one that says a Role a domain cannot
+// give; and one that is not ticked Active
+rec(T.domains, { [D.domain]: 'ramp.test', [D.active]: true })
+rec(T.domains, { [D.domain]: '@Founders.TEST', [D.role]: 'Founder', [D.active]: true })
+rec(T.domains, { [D.domain]: 'funds.test', [D.role]: 'LP', [D.active]: true })
+rec(T.domains, { [D.domain]: 'off.test', [D.role]: 'Founder' })
 
 // ---- Asking
 let failed = 0
@@ -177,8 +198,9 @@ check('a visitor is shown the store: what is for everyone, in order, and nothing
 check('a pre-order says the day it is sent, where the catalogue names one (Products → Ships on), and nothing else has one', visitor.products.find((p) => p.name === 'Shrug 2027')?.shipsOn === '2027-02-15' && visitor.products.filter((p) => p.name !== 'Shrug 2027').every((p) => p.shipsOn === null), JSON.stringify(visitor.products.map((p) => [p.name, p.shipsOn])))
 check('and no document, hidden thing or thing for nobody', !JSON.stringify(visitor).match(/Update|Not out yet|For nobody/))
 check('a visitor can order nothing and fetch no file; and to pay, they have to say where the receipt goes', (await call('nobody', 'order', 'POST', { product: book.id })).body.error === 'anon' && (await call('nobody', 'pay', 'POST', { product: book.id, points: 0 })).body.error === 'email' && (await call('nobody', 'file', 'GET', null, `?product=${update4.id}`)).body.error === 'anon')
-// (the catalogue has no MSRP for a chair yet, so on the server every chair is still one with a price for someone
-// logged in and none for anyone else: the rule for a chair that has one is held at the foot of this file)
+// (this chair's row has no MSRP, so it is still one with a price for someone logged in and none for anyone
+// else. A chair whose row has one, Products → MSRP, is sent to a visitor at it and can be bought at it: that
+// is held at the foot of this file, with the rule on its own and with the server reading it)
 const hiddenChair = visitor.products.find((p) => p.name === 'Workspace Chair')
 check('a chair with no MSRP is sent to a visitor with no figures: not its price, its floor or its postage, only that its price is hidden; and it is not theirs to pay for', hiddenChair?.priceHidden === true && hiddenChair.points === null && hiddenChair.floor === null && hiddenChair.postage === null && !/10000|450/.test(JSON.stringify(hiddenChair)) && (await call('nobody', 'pay', 'POST', { product: chair.id, option: 'Black', email: 'vera@example.test', shipTo: 'Vera Example\n9 Example Road' })).body.error === 'anon', JSON.stringify(hiddenChair))
 
@@ -574,24 +596,29 @@ const orders = (await call('lee', 'store', 'GET')).body.orders
 check('a member is shown only their own orders', orders.map((o) => o.productName).sort().join('|') === 'Chromatic|Second Book|Shrug 4 LP Update|Shrug 5 LP Update', orders.map((o) => o.productName).sort().join('|'))
 
 // Whole domains on the list (Dom, 1 Dec: "We do want the ability to whitelist entire email handles
-// (...@ramp.com)"). The server does not go by it yet (api/start.ts says where it will); the rule itself is
-// written, and the demos go by it, so it is held here on its own
-await build({ entryPoints: [resolve(here, '../shared/rules.ts')], outfile: join(out, 'rules.mjs'), bundle: true, format: 'esm', platform: 'node', logLevel: 'error' })
-const rules = await import(pathToFileURL(join(out, 'rules.mjs')).href)
-const LISTED = ['ramp.com', 'FoundersFund.com']
+// (...@ramp.com)"). The rule is held here on its own, as the demos and the server both go by it; the server
+// reading its domains from Airtable and signing such an address in is held at the foot of this file
+const built = async (from, name) => {
+  await build({ entryPoints: [resolve(here, from)], outfile: join(out, `${name}.mjs`), bundle: true, format: 'esm', platform: 'node', logLevel: 'error' })
+  return import(pathToFileURL(join(out, `${name}.mjs`)).href)
+}
+const rules = await built('../shared/rules.ts', 'rules')
+const LISTED = [{ domain: 'ramp.com' }, { domain: 'FoundersFund.com', role: 'Investor' }, { domain: '@Anduril.com', role: 'Founder' }, { domain: 'openai.com', role: 'LP' }, { domain: 'anthropic.com', role: ' founder ' }, { domain: 'ramp.com', role: 'Founder' }]
 const listedAs = (email) => JSON.stringify(rules.listedByDomain(email, LISTED))
-check('an address at a listed domain is on the list from the start: one Role, Investor, and no fund, so it opens no fund’s update', listedAs('sam@ramp.com') === '{"roles":["Investor"],"funds":[]}' && !rules.isLP(rules.listedByDomain('sam@ramp.com', LISTED)) && rules.groupsOf(rules.listedByDomain('sam@ramp.com', LISTED)).join() === 'Investors', listedAs('sam@ramp.com'))
+check('an address at a listed domain is on the list from the start: one Role, Investor where its domain says no other, and no fund, so it opens no fund’s update', listedAs('sam@ramp.com') === '{"roles":["Investor"],"funds":[]}' && !rules.isLP(rules.listedByDomain('sam@ramp.com', LISTED)) && rules.groupsOf(rules.listedByDomain('sam@ramp.com', LISTED)).join() === 'Investors', listedAs('sam@ramp.com'))
 check('capitals do not matter, in the address or in the list', listedAs(' Sam@RAMP.com ') === listedAs('sam@ramp.com') && listedAs('pat@foundersfund.com') === listedAs('sam@ramp.com'), `${listedAs(' Sam@RAMP.com ')} ${listedAs('pat@foundersfund.com')}`)
-check('an address at a part of a listed domain, or at a name that only ends or begins as one does, is not on it; nor is anything that is not an address', ['sam@mail.ramp.com', 'sam@notramp.com', 'sam@ramp.com.example.com', 'sam@ramp.co', 'ramp.com', 'sam@', ''].every((email) => rules.listedByDomain(email, LISTED) === null) && rules.listedByDomain('sam@ramp.com', []) === null)
+check('an address at a part of a listed domain, or at a name that only ends or begins as one does, is not on it; nor is anything that is not an address', ['sam@mail.ramp.com', 'sam@notramp.com', 'sam@ramp.com.example.com', 'sam@ramp.co', 'ramp.com', 'sam@', ''].every((email) => rules.listedByDomain(email, LISTED) === null && !rules.atListedDomain(email, LISTED)) && rules.listedByDomain('sam@ramp.com', []) === null)
+// (Dom, 2 Dec: a domain's row says the Role, Investor or Founder)
+check('a domain gives the Role its row says: Founder for one that says Founder, however it is written, and in the group Founders', listedAs('ada@anduril.com') === '{"roles":["Founder"],"funds":[]}' && listedAs('ada@anthropic.com') === listedAs('ada@anduril.com') && rules.groupsOf(rules.listedByDomain('ada@anduril.com', LISTED)).join() === 'Founders', `${listedAs('ada@anduril.com')} ${listedAs('ada@anthropic.com')}`)
+check('and no other: a domain makes nobody an LP, who would be shown every update written for all LPs, nor one of Shrug’s team; a Role it cannot give is Investor', listedAs('lee@openai.com') === '{"roles":["Investor"],"funds":[]}' && rules.roleOfDomain('Team') === 'Investor' && rules.roleOfDomain('LP') === 'Investor' && rules.roleOfDomain('') === 'Investor' && rules.roleOfDomain(null) === 'Investor' && rules.roleOfDomain('Founder') === 'Founder' && rules.DOMAIN_ROLES.join() === 'Investor,Founder', listedAs('lee@openai.com'))
+check('a domain listed twice is taken as the first of the two has it', listedAs('sam@ramp.com') === '{"roles":["Investor"],"funds":[]}')
+const sample = await built('../shared/sample.ts', 'sample')
+check('the demo’s sample domains are the five, each giving Investor; and its sample codes are one code and one address, each for 10% off', sample.SAMPLE_DOMAINS.map((listed) => `${listed.domain}:${listed.role}`).join() === 'ramp.com:Investor,openai.com:Investor,anthropic.com:Investor,anduril.com:Investor,foundersfund.com:Investor' && JSON.stringify(rules.listedByDomain('you@ramp.com', sample.SAMPLE_DOMAINS)) === '{"roles":["Investor"],"funds":[]}' && rules.listedByDomain('you@mail.ramp.com', sample.SAMPLE_DOMAINS) === null && JSON.stringify(sample.SAMPLE_CODES) === '[{"code":"VIP10","percent":10},{"code":"friend@example.com","percent":10}]', JSON.stringify([sample.SAMPLE_DOMAINS, sample.SAMPLE_CODES]))
 
 // ---- The emails themselves (Dom, 1 Dec: "We need automated emails for the following …"). Each is written by
 // a function that is told plain things and answers with its subject, its HTML and its plain text
 // (api/_lib/emails/write.ts), so each is held here with nothing behind it; then the senders, against the
 // stand-ins; then the link at an email's foot that stops them
-const built = async (from, name) => {
-  await build({ entryPoints: [resolve(here, from)], outfile: join(out, `${name}.mjs`), bundle: true, format: 'esm', platform: 'node', logLevel: 'error' })
-  return import(pathToFileURL(join(out, `${name}.mjs`)).href)
-}
 const write = await built('../api/_lib/emails/write.ts', 'emails-write')
 const layout = await built('../api/_lib/emails/layout.ts', 'emails-layout')
 const send = await built('../api/_lib/emails/send.ts', 'emails-send')
@@ -611,8 +638,12 @@ const ORDERS = {
   'something that cost nothing': { order: anOrder({ status: 'Points', points: 0, paid: 0 }), thing: { kind: 'Other' } },
   'an art piece on acrylic': { order: anOrder({ productName: 'America Must Win, Acrylic', paid: 150 }), thing: { kind: 'Art' }, shipTo: HOME },
   'an art piece with no way after its name': { order: anOrder({ productName: 'America Must Win', paid: 150 }), thing: { kind: 'Art' }, shipTo: HOME },
-  'an art piece framed, one of an edition, with a code': { order: anOrder({ productName: 'America Must Win, Framed Wood', number: '3/10', points: 700, paid: 128, promo: 'Code VIP10, 10% off' }), thing: { kind: 'Art' }, shipTo: HOME },
-  'an order with a referral': { order: anOrder({ promo: 'Referred by sam.park@example.com' }), thing: { kind: 'Book' }, shipTo: HOME },
+  // (what was entered at checkout is on an order as the store's own rule writes it: shared/rules.ts, `promoLine`)
+  'an art piece framed, one of an edition, with a code': { order: anOrder({ productName: 'America Must Win, Framed Wood', number: '3/10', points: 700, paid: 128, promo: rules.promoLine({ kind: 'code', code: 'VIP10', percent: 10 }) }), thing: { kind: 'Art' }, shipTo: HOME },
+  'an order with a referral': { order: anOrder({ paid: 36, promo: rules.promoLine({ kind: 'referral', email: 'sam.park@example.com', percent: 10 }) }), thing: { kind: 'Book' }, shipTo: HOME },
+  // (and as an order's row keeps it, read back later: which code or whose address, and not what it took off)
+  'an order read back, with the code its row keeps': { order: anOrder({ paid: 36, promo: 'Code VIP10' }), thing: { kind: 'Book' }, shipTo: HOME },
+  'an order read back, with whose address its row keeps': { order: anOrder({ paid: 36, promo: 'Referred by sam.park@example.com' }), thing: { kind: 'Book' }, shipTo: HOME },
   'a document unlocked with points': { order: anOrder({ status: 'Points', productName: 'The Portfolio', points: 20, paid: 0 }), thing: { kind: 'Document' }, shipTo: HOME },
   'a pre-order with a day named': { order: anOrder({ status: 'Pre-order', productName: 'Build the Future', paid: 50 }), thing: { kind: 'Book', shipsOn: '2027-02-15' }, shipTo: HOME },
   'a pre-order with none': { order: anOrder({ status: 'Pre-order', productName: 'In Plain Sight', points: 200, paid: 40 }), thing: { kind: 'Book', shipsOn: null }, shipTo: HOME },
@@ -687,7 +718,11 @@ check('the sign-in code is what it always was: its subject, and its words to the
 const subjects = Object.fromEntries(Object.entries(orderMails).map(([name, m]) => [name, m.subject]))
 check('an order’s subject says which sort it is', subjects['a book'] === 'Chromatic is yours' && subjects['a document unlocked with points'] === 'Unlocked: The Portfolio' && subjects['a pre-order with none'] === 'Pre-ordered: In Plain Sight' && subjects['a place reserved'] === 'Reserved: In Plain Sight' && subjects['a request'] === 'Requested: Workspace, Amethyst' && subjects['one being checked'] === 'We have your payment for America Must Win, Acrylic', JSON.stringify(subjects))
 check('an art piece is named for itself, with the way it is made beside it: on acrylic, or framed wood', orderMails['an art piece on acrylic'].text.includes('Item: America Must Win\nFinish: Acrylic') && orderMails['an art piece with no way after its name'].text.includes('Item: America Must Win\nFinish: Acrylic') && orderMails['an art piece framed, one of an edition, with a code'].text.includes('Item: America Must Win\nFinish: Framed Wood\nEdition: No. 3 of 10\nPaid: $128 + 700 points\nCode: VIP10, 10% off') && !orderMails['a book'].text.includes('Finish'), orderMails['an art piece framed, one of an edition, with a code'].text)
-check('what was chosen and how many are a line each, and who sent them is kept as it was entered', orderMails['a chair with a choice made, and two of it'].text.includes('Option: Stone\nQuantity: 2') && orderMails['an order with a referral'].text.includes('Referred by: sam.park@example.com') && !orderMails['a book'].text.match(/Code|Referred|Option|Quantity|Edition/))
+check('what was chosen and how many are a line each; and whose email was entered as the code is a line, with what it took off, as a code’s is', orderMails['a chair with a choice made, and two of it'].text.includes('Option: Stone\nQuantity: 2') && orderMails['an order with a referral'].text.includes('Paid: $36\nReferred by: sam.park@example.com, 10% off\n') && !orderMails['a book'].text.match(/Code|Referred|Option|Quantity|Edition/), orderMails['an order with a referral'].text)
+// (the page's receipt has the same row, by the same rule: store/src/Product.tsx, the phone's tray and 2002's order form each draw `promoRow` of the order's line)
+const promoLines = [rules.promoLine({ kind: 'code', code: 'VIP10', percent: 10 }), rules.promoLine({ kind: 'referral', email: 'sam.park@example.com', percent: 10 })]
+check('that line is the receipt’s row on the page and in the email alike: "Code", and the code and what it took off; "Referred by", and the address and what it took off', promoLines.join(' | ') === 'Code VIP10, 10% off | Referred by sam.park@example.com, 10% off' && promoLines.map((line) => rules.promoRow(line).join(': ')).join(' | ') === 'Code: VIP10, 10% off | Referred by: sam.park@example.com, 10% off' && promoLines.every((line) => write.orderEmail({ order: anOrder({ promo: line }), thing: { kind: 'Book' }, site: SITE }).text.includes(`\n${rules.promoRow(line).join(': ')}\n`)), promoLines.map((line) => rules.promoRow(line).join(': ')).join(' | '))
+check('an order read back from its row says which code or whose address it was, and nothing of what it took off, which the row does not keep', orderMails['an order read back, with the code its row keeps'].text.includes('\nCode: VIP10\n') && orderMails['an order read back, with whose address its row keeps'].text.includes('\nReferred by: sam.park@example.com\n') && !orderMails['an order read back, with the code its row keeps'].text.includes('% off'), orderMails['an order read back, with the code its row keeps'].text)
 check('a pre-order says when it is sent: the day Shrug has named, or else what the page says', orderMails['a pre-order with a day named'].text.includes("It ships February 15, 2027. We'll email you when it is on its way.") && orderMails['a pre-order with a day named'].text.includes('Ships: February 15, 2027') && orderMails['a pre-order with none'].text.includes("It ships in 2-3 weeks. We'll email you when it is on its way.") && !orderMails['a pre-order with none'].text.includes('Ships:') && orderMails['a place reserved'].text.includes("We'll let you know when it's ready.") && orderMails['a place reserved, with a day named'].text.includes('It ships February 15, 2027.'))
 check('what it says of a pre-order, an edition and a sum is what the page’s receipt says (store/src/words.ts)', write.SHIPS_IN === words.SHIPS_IN && write.editionOf('3/10') === words.editionOf('3/10') && write.paidOf({ points: 8400, paid: 680 }) === words.paidOf({ points: 8400, paid: 680 }) && write.paidOf({ points: 0, paid: 39.5 }) === words.paidOf({ points: 0, paid: 39.5 }) && write.shipsOn({ kind: 'Book', shipsOn: '2027-02-15' }) === words.shipsOf({ status: 'Pre-order', shipsOn: '2027-02-15' }) && write.shipsOn({ kind: 'Book', shipsOn: 'soon' }) === null)
 check('nothing is promised that the order does not hold: no day for what is not a pre-order, nothing "on its way" for what is not posted, nothing paid for what was only asked for', !orderMails['a book'].text.match(/ships|weeks/i) && !orderMails['a document unlocked with points'].text.match(/on its way|Ship to/) && !orderMails['something that cost nothing'].text.includes('on its way') && orderMails['something that cost nothing'].text.includes('Paid: Free') && !orderMails['a request'].text.match(/Paid|Ship to/) && !orderMails['a place reserved'].text.includes('Paid') && !orderMails['a book'].text.includes('earned') && !orderMails['a book'].text.includes('account'))
@@ -774,9 +809,9 @@ check('answers received, and a photo approved; and nothing is sent to what is no
 check('none of them is news to "undefined": every email sent in all of this has someone to go to and something to say', mail.every((m) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(m.to[0]) && m.to.length === 1 && m.subject && m.html && m.text && ![m.subject, m.html, m.text].some((part) => /\b(undefined|null|NaN)\b|\[object /.test(part)) && ![m.subject, m.text].some((part) => part.includes('!'))))
 
 // ---- Two prices (Dom, 1 Dec: "Leather Black chair is $1,200 logged out, $1,000 logged in and has a minimum cap
-// of $500 using points. All of the other chairs are $1,300 logged out, $1,100 logged in"). The catalogue the
-// server reads has no MSRP yet (api/_lib/catalogue.ts sets none), so there a chair is still priced only for
-// someone logged in; the rule is written, and the demo goes by it, so it is held here on its own
+// of $500 using points. All of the other chairs are $1,300 logged out, $1,100 logged in"). The rule is held
+// here on its own, as the demo and the server both go by it; the server reading a chair's MSRP from its row
+// (Products → MSRP) and selling it to a visitor at that is held after, at the foot of this file
 const thing = (more) => ({ id: 'recThing', name: 'A thing', kind: 'Other', status: 'Available', visibleTo: ['Everyone'], points: null, floor: null, postage: null, description: '', picture: null, pictures: [], hasFile: false, options: [], editionOf: null, left: null, limited: false, needsAddress: false, place: 0, ...more })
 const chairAt = (dollars, msrp, more = {}) => thing({ name: 'Workspace, A Color', kind: 'Chair', points: dollars * 10, msrp, floor: 500, postage: 70, needsAddress: true, ...more })
 const matte = chairAt(1000, 1200)
@@ -809,7 +844,21 @@ check('a code takes its share off a chair’s price and leaves its floor where i
 const deep = rules.discounted(matte, { kind: 'code', code: 'HALF', percent: 60 })
 check('a code that leaves less than the floor brings the floor down with it: at $400 the floor is $400, so no points go towards it and nothing less is paid', rules.priceCents(deep) === 40000 && deep.floor === 400 && rules.floorCents(deep) === 40000 && rules.mostPoints(rich, deep) === 0 && rules.dueCents(deep, 0) === 47000, JSON.stringify(deep))
 check('a code on what a visitor is sent comes off the MSRP, and it has no floor to keep: 10% off $1,200 is $1,080', rules.priceCents(rules.discounted(sentMatte, tenOff)) === 108000 && rules.discounted(sentMatte, tenOff).floor === null)
-check('a referral, a code that takes nothing off, and no code at all each leave it as it was', rules.discounted(matte, { kind: 'referral', email: 'ada@example.test' }) === matte && rules.discounted(matte, { kind: 'code', code: 'NONE', percent: 0 }) === matte && rules.discounted(matte, null) === matte && rules.offByCode(matte, null) === 0)
+// (Dom, 2 Dec: "We will add the emails & codes in Airtable": an email address works as a code does)
+const sentBy = { kind: 'referral', email: 'ada@example.test', percent: 10 }
+check('a referral email takes its share off as a code does, by the same sums: 10% off $1,000 is $900, with the floor where it was and the points worked out against what is left', JSON.stringify(rules.discounted(matte, sentBy)) === JSON.stringify(coded) && rules.offByCode(matte, sentBy) === 10000 && rules.mostPoints(rich, rules.discounted(matte, sentBy)) === 4000 && rules.dueCents(rules.discounted(matte, sentBy), 4000) === 57000, JSON.stringify(rules.discounted(matte, sentBy)))
+check('one that takes nothing off, and nothing entered at all, each leave it as it was; and nothing takes more than the whole price', rules.discounted(matte, { kind: 'referral', email: 'ada@example.test', percent: 0 }) === matte && rules.discounted(matte, { kind: 'referral', email: 'ada@example.test' }) === matte && rules.discounted(matte, { kind: 'code', code: 'NONE', percent: 0 }) === matte && rules.discounted(matte, null) === matte && rules.offByCode(matte, null) === 0 && rules.priceCents(rules.discounted(matte, { kind: 'code', code: 'ALL', percent: 250 })) === 0)
+// What was entered, read against the codes there are (the demo's are samples, the server's are Airtable's: the reading is this one)
+const KEPT = [{ code: 'VIP10', percent: 10 }, { code: ' Friend@Example.com ', percent: 12.5 }, { code: 'ZERO', percent: 0 }, { code: 'zero@example.com', percent: 0 }, { code: 'WHOLE', percent: 400 }]
+const readAs = (typed, own) => JSON.stringify(rules.promoOf(typed, KEPT, own))
+check('a code is read whatever its capitals and the spaces round it, and is said back in capitals with what it takes off', readAs(' vip10 ') === '{"kind":"code","code":"VIP10","percent":10}' && readAs('Vip10') === readAs('VIP10'), readAs(' vip10 '))
+check('an email address that is one of the codes is read the same way, and is said back in small letters with what it takes off', readAs('FRIEND@example.com') === '{"kind":"referral","email":"friend@example.com","percent":12.5}' && readAs(' friend@example.com') === readAs('FRIEND@example.com'), readAs('FRIEND@example.com'))
+check('a code that is not one of them is refused, and so is an address that is not: neither is kept, and neither takes anything off', readAs('NOPE') === '{"error":"promo"}' && readAs('stranger@example.com') === '{"error":"promo"}' && readAs('friend@example.co') === '{"error":"promo"}' && readAs('VIP1') === '{"error":"promo"}' && readAs('not a code!') === '{"error":"promo"}')
+check('one that takes nothing off is as if it were not there, code or address; and one that says more than the whole takes the whole', readAs('ZERO') === '{"error":"promo"}' && readAs('zero@example.com') === '{"error":"promo"}' && readAs('WHOLE') === '{"kind":"code","code":"WHOLE","percent":100}')
+check('nobody’s own address is their code, whether or not it is one of them', readAs('friend@example.com', ' Friend@Example.com ') === '{"error":"own"}' && readAs('me@example.com', 'me@example.com') === '{"error":"own"}' && readAs('VIP10', 'me@example.com') === readAs('VIP10'))
+check('nothing entered is nothing: no code, and no refusal', rules.promoOf('', KEPT) === null && rules.promoOf('   ', KEPT) === null && rules.promoOf(undefined, KEPT) === null && rules.promoOf(null, KEPT) === null)
+check('what goes with an order is the code or the address as it was read, and a row of the codes is found by it as it stands', rules.promoKey(rules.promoOf('vip10', KEPT)) === 'VIP10' && rules.promoKey(rules.promoOf('Friend@Example.com', KEPT)) === 'friend@example.com' && rules.codeListed('friend@example.com', KEPT)?.code === ' Friend@Example.com ' && rules.codeListed('nope', KEPT) === undefined)
+check('a code comes off what is bought and has a price: not off a request, a reservation, something free or a document unlocked with points', rules.takesPromo(matte) && rules.takesPromo(aBook) && !rules.takesPromo(thing({ kind: 'Chair', status: 'On request', points: 15000 })) && !rules.takesPromo(thing({ kind: 'Book', status: 'Pre-order' })) && rules.takesPromo(thing({ kind: 'Book', status: 'Pre-order', points: 450 })) && !rules.takesPromo(thing({ kind: 'Other', points: 0 })) && !rules.takesPromo(thing({ kind: 'Document', points: 20 })))
 
 // ---- The two ways an art piece is sold (Dom, 1 Dec: the framed one is "Framed Wood"; a row still named "…, Framed" is that one too)
 const piece = (name) => thing({ id: `rec ${name}`, name, kind: 'Art', points: 1500, needsAddress: true })
@@ -826,6 +875,282 @@ const theirs = thing({ id: 'loved-zero-to-one', name: 'Zero to One', kind: 'Book
 check('a book with a link elsewhere is shown to everyone, a visitor included, and can be ordered by nobody: asked for, it is refused as a thing that is not there', rules.mayHave(rules.VISITOR, theirs) && rules.mayHave(rich, theirs) && rules.refusalOf(rich, theirs, [], {}) === 'hidden' && rules.refusalOf(rich, theirs, [], { points: 0, shipTo: 'Rich Example\n1 Example Street' }) === 'hidden' && rules.refusalOf(newcomerWith, theirs, [], {}) === 'hidden')
 check('it is the link that refuses it: the same book with none, and a price, can be ordered', rules.refusalOf(rich, { ...theirs, link: null, points: 400, needsAddress: true }, [], { points: 400, shipTo: 'Rich Example\n1 Example Street' }) === null && rules.refusalOf(rich, { ...theirs, link: '', points: 400 }, [], { points: 400 }) === null)
 check('a visitor is sent it as it is, with who it is by and where it is bought, and no price', rules.forVisitor(theirs) === theirs && theirs.points === null && rules.priceCents(theirs) === 0 && rules.msrpOver(theirs) === 0)
+
+// ---- Codes and referral emails at checkout, on the server (Dom, 1 Dec: "Enter code or referral email"; 2 Dec:
+// "We will add the emails & codes in Airtable"). What can be entered is a row of Codes, a code of Shrug's or an
+// email address that works as one; either takes its Percent off, by the rule held above. The rows are at the
+// head of this file
+const readsOf = async (table, doing) => { const before = reads[table] ?? 0; await doing(); return (reads[table] ?? 0) - before }
+const refused = async (who, name, body) => { const got = await call(who, name, 'POST', body); return `${got.status} ${got.body.error}` }
+const paidUp = (payment, cents, more = {}) => Object.assign(intents.get(payment), { status: 'succeeded', amount_received: cents, ...more })
+const rowOfOrder = (order) => tables[T.orders].find((o) => o.fields[F.order.reference] === order.reference)
+/** The emails that tell someone their address was entered at a checkout. */
+const referrals = (to) => mail.filter((m) => m.to[0].toLowerCase() === to && m.subject === 'Someone you sent ordered at Shrug.VIP')
+const cody = rec(T.members, { [M.name]: 'Cody Example', [M.email]: 'cody@example.test', [M.role]: ['Investor'], [M.points]: 6000, [M.shipTo]: 'Cody Example\n8 Example Row\nChicago, IL 60601' })
+const rita = rec(T.members, { [M.name]: 'Rita Example', [M.email]: 'rita@example.test', [M.role]: ['Founder'], [M.points]: 50 })
+await signIn('cody', 'cody@example.test')
+await signIn('rita', 'rita@example.test')
+// A book at $50, $5 to post; and one at $50 that is posted for nothing, which points can cover whole
+const postedAt50 = rec(T.products, { [P.name]: 'Coded Book', [P.kind]: 'Book', [P.status]: 'Available', [P.visibleTo]: ['Everyone'], [P.points]: 500, [P.postage]: 5, [P.needsAddress]: true, [P.place]: 20 })
+const pointedAt50 = rec(T.products, { [P.name]: 'Pointed Book', [P.kind]: 'Book', [P.status]: 'Available', [P.visibleTo]: ['Everyone'], [P.points]: 500, [P.needsAddress]: true, [P.place]: 21 })
+{
+  check('the store says it takes a code or a referral email at checkout, to a visitor and to a member alike: that is what puts the field there', (await call('nobody', 'store', 'GET')).body.promos === true && (await call('cody', 'store', 'GET')).body.promos === true)
+  // What was entered, read (api/promo.ts)
+  const aCode = await call('cody', 'promo', 'POST', { promo: ' vip10 ' })
+  check('a code of Shrug’s, in any capitals, is read from Codes: what it is, and what it takes off', aCode.status === 200 && JSON.stringify(aCode.body) === '{"ok":true,"promo":{"kind":"code","code":"VIP10","percent":10}}', JSON.stringify(aCode.body))
+  const anAddress = await call('cody', 'promo', 'POST', { promo: 'RITA@example.test' })
+  check('an email address that is a row of Codes works as a code does: whose it is, and what it takes off', anAddress.status === 200 && JSON.stringify(anAddress.body) === '{"ok":true,"promo":{"kind":"referral","email":"rita@example.test","percent":10}}', JSON.stringify(anAddress.body))
+  check('a visitor may enter either', (await call('nobody', 'promo', 'POST', { promo: 'VIP10' })).body.promo?.percent === 10 && (await call('nobody', 'promo', 'POST', { promo: 'nobody@example.test' })).body.promo?.percent === 15)
+  check('a code that is not in Codes is refused; and so is an address that is not: an email is no longer taken for being one', (await refused('cody', 'promo', { promo: 'NOPE' })) === '400 promo' && (await refused('cody', 'promo', { promo: 'stranger@example.test' })) === '400 promo' && (await refused('nobody', 'promo', { promo: 'lee@example.test' })) === '400 promo')
+  check('a row that is not ticked Active, takes nothing off, or has no Percent off is as if it were not there, code or address', (await refused('cody', 'promo', { promo: 'OLD20' })) === '400 promo' && (await refused('cody', 'promo', { promo: 'NOTHING' })) === '400 promo' && (await refused('cody', 'promo', { promo: 'BLANK' })) === '400 promo' && (await refused('cody', 'promo', { promo: 'off@example.test' })) === '400 promo')
+  check('nothing entered, and what is neither a code nor an address, is refused the same way', (await refused('cody', 'promo', { promo: '' })) === '400 promo' && (await refused('cody', 'promo', {})) === '400 promo' && (await refused('cody', 'promo', { promo: 'not a code!' })) === '400 promo' && (await refused('cody', 'promo', { promo: { kind: 'code', code: 'VIP10', percent: 90 } })) === '400 promo')
+  check('nobody’s own address is their code: Rita cannot enter hers, which is one, nor Cody his, which is not', (await refused('rita', 'promo', { promo: 'Rita@Example.test' })) === '400 own' && (await refused('cody', 'promo', { promo: ' CODY@example.test ' })) === '400 own')
+  vip10.fields[C.percent] = 25
+  const changed = (await call('cody', 'promo', 'POST', { promo: 'VIP10' })).body.promo?.percent
+  vip10.fields[C.active] = false
+  const switchedOff = await refused('cody', 'promo', { promo: 'VIP10' })
+  Object.assign(vip10.fields, { [C.percent]: 10, [C.active]: true })
+  check('Codes is read afresh each time: a percent Shrug changes is the percent at once, and a code switched off is gone at once', changed === 25 && switchedOff === '400 promo' && (await call('cody', 'promo', 'POST', { promo: 'VIP10' })).body.promo?.percent === 10, `${changed} ${switchedOff}`)
+
+  // A payment with a code (api/pay.ts)
+  const codedPay = await call('cody', 'pay', 'POST', { product: postedAt50.id, points: 0, promo: 'vip10', percent: 90, cents: 1 })
+  const codedIntent = intents.get(codedPay.body.payment)
+  check('a payment with a code is for the price the code leaves: 10% off $50 is $45, and the $5 postage. What was entered is written on the payment', codedPay.body.ok && codedPay.body.cents === 5000 && codedIntent.amount === 5000 && codedIntent.metadata.promo === 'VIP10', JSON.stringify(codedPay.body))
+  check('the percent is never the page’s: one sent beside the code is not read, and a code sent as the page’s own reading of it, with a percent of its choosing, takes nothing off', (await call('cody', 'pay', 'POST', { product: postedAt50.id, points: 0, promo: { kind: 'code', code: 'VIP10', percent: 90 } })).body.cents === 5500 && (await call('cody', 'order', 'POST', { product: pointedAt50.id, points: 50, promo: { kind: 'code', code: 'VIP10', percent: 90 } })).body.error === 'pay')
+  const plainPay = await call('cody', 'pay', 'POST', { product: postedAt50.id, points: 0 })
+  check('and with no code the payment says nothing of one', plainPay.body.cents === 5500 && !('promo' in intents.get(plainPay.body.payment).metadata), JSON.stringify(intents.get(plainPay.body.payment).metadata))
+  check('points are worked out against the price the code leaves: no more than it will take, and all of it leaves the postage', (await refused('cody', 'pay', { product: postedAt50.id, points: 500, promo: 'VIP10' })) === '400 points' && (await call('cody', 'pay', 'POST', { product: postedAt50.id, points: 450, promo: 'VIP10' })).body.cents === 500)
+  check('and its floor is its floor still: the chair at $900 takes 4,500 points and no more, which leaves its $450 and the $70 postage', (await refused('cody', 'pay', { product: chair.id, option: 'Black', points: 5500, promo: 'VIP10' })) === '400 points' && (await call('cody', 'pay', 'POST', { product: chair.id, option: 'Black', points: 4500, promo: 'VIP10' })).body.cents === 52000 && (await call('cody', 'pay', 'POST', { product: chair.id, option: 'Black', points: 0, promo: 'VIP10' })).body.cents === 97000)
+  paidUp(codedPay.body.payment, 5000)
+  const codedPaid = await call('cody', 'order', 'POST', { payment: codedPay.body.payment })
+  check('paid, it is an order that stands at that price, and it keeps the code as it stands in Codes: Orders → Code, and no Referred by', codedPaid.body.ok && codedPaid.body.order.status === 'Paid' && codedPaid.body.order.paid === 50 && codedPaid.body.order.promo === 'Code VIP10, 10% off' && rowOfOrder(codedPaid.body.order).fields[F.order.code] === 'VIP10' && !rowOfOrder(codedPaid.body.order).fields[F.order.referredBy], JSON.stringify(codedPaid.body))
+  check('its receipt says the code and what it took off, in the row the page’s receipt has', receipts(codedPaid.body.order).length === 1 && receipt(codedPaid.body.order).text.includes('Paid: $50\nCode: VIP10, 10% off\n'), receipt(codedPaid.body.order).text)
+
+  // Bought with points alone (api/order.ts)
+  check('with no code, 450 points leave $5 of a $50 book to pay: not an order', (await refused('cody', 'order', { product: pointedAt50.id, points: 450 })) === '400 pay')
+  check('with the code it is a $45 book: 500 points are more than it takes', (await refused('cody', 'order', { product: pointedAt50.id, points: 500, promo: 'VIP10' })) === '400 points')
+  const pointedOrder = await call('cody', 'order', 'POST', { product: pointedAt50.id, points: 450, promo: 'Vip10' })
+  check('and 450 cover it: an order, with the points taken and the code kept', pointedOrder.body.ok && pointedOrder.body.order.status === 'Points' && pointedOrder.body.order.points === 450 && pointedOrder.body.order.promo === 'Code VIP10, 10% off' && pointedOrder.body.points === 5550 && cody.fields[M.points] === 5550 && rowOfOrder(pointedOrder.body.order).fields[F.order.code] === 'VIP10', JSON.stringify(pointedOrder.body))
+  const untaken = { orders: tables[T.orders].length, intents: intents.size, points: cody.fields[M.points], mail: mail.length }
+  check('an order or a payment with a code that is not one, a row switched off, or an address that is not in Codes is refused, and nothing is taken or begun', (await refused('cody', 'order', { product: pointedAt50.id, points: 450, promo: 'NOPE' })) === '400 promo' && (await refused('cody', 'order', { product: pointedAt50.id, points: 400, promo: 'OLD20' })) === '400 promo' && (await refused('cody', 'order', { product: pointedAt50.id, points: 450, promo: 'stranger@example.test' })) === '400 promo' && (await refused('cody', 'pay', { product: postedAt50.id, points: 0, promo: 'NOPE' })) === '400 promo' && (await refused('cody', 'pay', { product: postedAt50.id, points: 0, promo: 'off@example.test' })) === '400 promo' && (await refused('nobody', 'pay', { product: postedAt50.id, email: 'vic@example.test', shipTo: home2, promo: 'stranger@example.test' })) === '400 promo' && tables[T.orders].length === untaken.orders && intents.size === untaken.intents && cody.fields[M.points] === untaken.points && mail.length === untaken.mail)
+  check('nor with their own address: a member’s, or the one a visitor gives for their receipt', (await refused('cody', 'order', { product: pointedAt50.id, points: 450, promo: 'cody@example.test' })) === '400 own' && (await refused('rita', 'pay', { product: postedAt50.id, points: 0, promo: 'rita@example.test' })) === '400 own' && (await refused('nobody', 'pay', { product: postedAt50.id, email: 'Rita@Example.test', shipTo: home2, promo: 'rita@example.test' })) === '400 own' && tables[T.orders].length === untaken.orders && intents.size === untaken.intents)
+
+  // An email address as the code, and the email it sends (Dom, 1 Dec: "When someone uses your email address code to get $$ off")
+  const sentPay = await call('cody', 'pay', 'POST', { product: postedAt50.id, points: 0, promo: 'RITA@example.test' })
+  check('an email address in Codes takes its Percent off as a code does: $45 and the postage', sentPay.body.ok && sentPay.body.cents === 5000 && intents.get(sentPay.body.payment).metadata.promo === 'rita@example.test', JSON.stringify(sentPay.body))
+  check('whoever’s address it is hears nothing until an order stands', referrals('rita@example.test').length === 0)
+  paidUp(sentPay.body.payment, 5000)
+  const sentPaid = await call('cody', 'order', 'POST', { payment: sentPay.body.payment })
+  await settledBy(sentPay.body.payment)
+  const sentTwice = await call('cody', 'order', 'POST', { payment: sentPay.body.payment })
+  const sentRow = rowOfOrder(sentPaid.body.order)
+  check('the order keeps the address as it stands in Codes, and whose it is: Orders → Code and Referred by', sentPaid.body.order.status === 'Paid' && sentPaid.body.order.promo === 'Referred by rita@example.test, 10% off' && sentRow.fields[F.order.code] === 'Rita@Example.test' && sentRow.fields[F.order.referredBy] === 'rita@example.test', JSON.stringify(sentRow.fields))
+  check('its receipt says who referred them and what that took off, as it says a code', receipt(sentPaid.body.order).text.includes('Paid: $50\nReferred by: rita@example.test, 10% off\n'), receipt(sentPaid.body.order).text)
+  const told = referrals('rita@example.test')
+  check('whoever’s address it was is emailed that it was used, once, however often the page and Stripe say the payment arrived', told.length === 1 && tables[T.orders].filter((o) => o.fields[F.order.payment] === sentPay.body.payment).length === 1 && receipts(sentPaid.body.order).length === 1 && sentTwice.body.order.reference === sentPaid.body.order.reference && sentTwice.body.order.promo === 'Referred by rita@example.test, 10% off', String(told.length))
+  check('it goes to their own address, under the order’s own name, with the way to stop such emails; and says nothing of who ordered or what', told[0]?.to[0] === 'rita@example.test' && told[0].key === `referral-${sentRow.id}` && !!told[0].headers?.['List-Unsubscribe'] && told[0].text.includes('At checkout they entered your email address as the person who sent them.') && !told[0].text.replace(/https?:\/\/\S+/g, '').match(/cody|Cody|Coded Book|SV-|\$|@/), told[0]?.text)
+  const hookFirst = await call('cody', 'pay', 'POST', { product: postedAt50.id, points: 0, promo: 'rita@example.test' })
+  paidUp(hookFirst.body.payment, 5000)
+  await settledBy(hookFirst.body.payment)
+  const hookThenPage = await call('cody', 'order', 'POST', { payment: hookFirst.body.payment })
+  check('where Stripe’s word comes first it is the same: one order, one email to them, and the page is told what the address took off', referrals('rita@example.test').length === 2 && tables[T.orders].filter((o) => o.fields[F.order.payment] === hookFirst.body.payment).length === 1 && hookThenPage.body.order.status === 'Paid' && hookThenPage.body.order.promo === 'Referred by rita@example.test, 10% off', JSON.stringify(hookThenPage.body.order))
+  const sentForPoints = await call('cody', 'order', 'POST', { product: pointedAt50.id, points: 450, promo: 'rita@example.test' })
+  check('and an order that points cover whole tells them too', sentForPoints.body.ok && sentForPoints.body.order.promo === 'Referred by rita@example.test, 10% off' && rowOfOrder(sentForPoints.body.order).fields[F.order.referredBy] === 'rita@example.test' && referrals('rita@example.test').length === 3)
+  const toNobody = await call('cody', 'order', 'POST', { product: pointedAt50.id, points: 425, promo: 'Nobody@Example.test' })
+  check('an address in Codes that has no account takes its Percent off (15% here) and is kept with the order, and nothing is ever sent to it', toNobody.body.ok && toNobody.body.order.points === 425 && rowOfOrder(toNobody.body.order).fields[F.order.code] === 'nobody@example.test' && rowOfOrder(toNobody.body.order).fields[F.order.referredBy] === 'nobody@example.test' && mail.filter((m) => m.to[0].toLowerCase() === 'nobody@example.test').length === 0, JSON.stringify(toNobody.body))
+  rita.fields[M.noEmails] = true
+  const toQuiet = await call('cody', 'order', 'POST', { product: pointedAt50.id, points: 450, promo: 'rita@example.test' })
+  rita.fields[M.noEmails] = false
+  check('Members → No emails is kept to: the order stands, and they are not told', toQuiet.body.ok && referrals('rita@example.test').length === 3)
+  const mailKey = process.env.RESEND_API_KEY
+  delete process.env.RESEND_API_KEY
+  const offBefore = resend.asked
+  const whileOff = await call('cody', 'order', 'POST', { product: pointedAt50.id, points: 450, promo: 'rita@example.test' })
+  process.env.RESEND_API_KEY = mailKey
+  check('and while email is off nothing is sent and Resend is not asked: the order stands all the same', whileOff.body.ok && rowOfOrder(whileOff.body.order).fields[F.order.referredBy] === 'rita@example.test' && referrals('rita@example.test').length === 3 && resend.asked === offBefore)
+
+  // A payment that no longer adds up is for Shrug to look at, as any mismatch is
+  const stale = await call('cody', 'pay', 'POST', { product: postedAt50.id, points: 0, promo: 'VIP10' })
+  vip10.fields[C.percent] = 5
+  paidUp(stale.body.payment, 5000)
+  const staleOrder = await call('cody', 'order', 'POST', { payment: stale.body.payment })
+  vip10.fields[C.percent] = 10
+  check('a code that is worth something else by the time the money arrives: the payment is not what the order comes to, so it is marked for Shrug, with the code kept and nothing said of what it took off', staleOrder.body.ok && staleOrder.body.order.status === 'Needs review' && staleOrder.body.order.promo === 'Code VIP10' && rowOfOrder(staleOrder.body.order).fields[F.order.code] === 'VIP10' && rowOfOrder(staleOrder.body.order).fields[F.order.paid] === 50, JSON.stringify(staleOrder.body))
+  const gone = await call('cody', 'pay', 'POST', { product: postedAt50.id, points: 0, promo: 'rita@example.test' })
+  ritaCode.fields[C.active] = false
+  paidUp(gone.body.payment, 5000)
+  const goneOrder = await call('cody', 'order', 'POST', { payment: gone.body.payment })
+  await settledBy(gone.body.payment)
+  ritaCode.fields[C.active] = true
+  check('an address switched off in Codes before the money arrives: marked for Shrug, keeping what the payment said was entered, and whoever’s address it is is not told of an order that does not yet stand', goneOrder.body.order.status === 'Needs review' && rowOfOrder(goneOrder.body.order).fields[F.order.code] === 'rita@example.test' && rowOfOrder(goneOrder.body.order).fields[F.order.referredBy] === 'rita@example.test' && referrals('rita@example.test').length === 3 && tables[T.orders].filter((o) => o.fields[F.order.payment] === gone.body.payment).length === 1, JSON.stringify(goneOrder.body))
+  const whole = await call('cody', 'pay', 'POST', { product: postedAt50.id, points: 0, promo: 'rita@example.test' })
+  paidUp(whole.body.payment, 5500)
+  const short = await call('cody', 'pay', 'POST', { product: postedAt50.id, points: 0 })
+  paidUp(short.body.payment, 5000)
+  const wholeOrder = await call('cody', 'order', 'POST', { payment: whole.body.payment })
+  check('and a sum that is not the one the server works out is marked either way: the whole price paid on a payment that says a code, or the reduced price on one that says none', wholeOrder.body.order.status === 'Needs review' && (await call('cody', 'order', 'POST', { payment: short.body.payment })).body.order.status === 'Needs review')
+  check('an order marked for Shrug keeps whose address was entered, and they are not told of it: it does not yet stand', rowOfOrder(wholeOrder.body.order).fields[F.order.code] === 'Rita@Example.test' && rowOfOrder(wholeOrder.body.order).fields[F.order.referredBy] === 'rita@example.test' && wholeOrder.body.order.promo === 'Referred by rita@example.test' && referrals('rita@example.test').length === 3)
+  check('none of which took a point', cody.fields[M.points] === 5550 - 450 - 425 - 450 - 450, String(cody.fields[M.points]))
+
+  // A visitor, with a code: the payment makes their account, and the order keeps what they entered
+  const guestPay = await call('guest', 'pay', 'POST', { product: postedAt50.id, email: 'gus@example.test', name: 'Gus Example', shipTo: 'Gus Example\n2 Example Wharf\nBoston, MA 02110', promo: 'Rita@example.test' })
+  check('a visitor’s payment with a referral email is for the reduced price, and says so on the payment', guestPay.body.ok && guestPay.body.cents === 5000 && intents.get(guestPay.body.payment).metadata.promo === 'rita@example.test' && intents.get(guestPay.body.payment).metadata.visitor === '1', JSON.stringify(guestPay.body))
+  paidUp(guestPay.body.payment, 5000)
+  const guestOrder = await call('guest', 'order', 'POST', { payment: guestPay.body.payment })
+  check('paid, it is their account’s order, standing, with whose address it was; and that person is told', guestOrder.body.ok && guestOrder.body.account === 'new' && guestOrder.body.order.status === 'Paid' && guestOrder.body.order.promo === 'Referred by rita@example.test, 10% off' && rowOfOrder(guestOrder.body.order).fields[F.order.referredBy] === 'rita@example.test' && rowOfOrder(guestOrder.body.order).fields[F.order.email] === 'gus@example.test' && referrals('rita@example.test').length === 4, JSON.stringify(guestOrder.body))
+
+  // What a code does not come off
+  const askedWith = await call('cody', 'order', 'POST', { product: red.id, promo: 'NOPE' })
+  check('a request has no price for a code to come off: whatever was sent with it is not read, and nothing of it is kept', askedWith.body.ok && askedWith.body.order.status === 'Requested' && !('promo' in askedWith.body.order) && !rowOfOrder(askedWith.body.order).fields[F.order.code])
+  const paper = rec(T.products, { [P.name]: 'Shrug 6 LP Update', [P.kind]: 'Document', [P.status]: 'Available', [P.visibleTo]: ['Shrug 1 LPs'], [P.listed]: true, [P.points]: 10, [P.file]: [{ url: 'https://files.example.test/u6.pdf', filename: 'Shrug 6.pdf', type: 'application/pdf' }], [P.place]: 22 })
+  lp.fields[M.points] = 100
+  const unlockedWith = await call('lee', 'order', 'POST', { product: paper.id, points: 10, promo: 'VIP10' })
+  check('nor does one come off a document unlocked with points: it costs its 10 points', unlockedWith.body.ok && unlockedWith.body.order.points === 10 && lp.fields[M.points] === 90 && !rowOfOrder(unlockedWith.body.order).fields[F.order.code], JSON.stringify(unlockedWith.body))
+  const readBack = (await call('cody', 'store', 'GET')).body.orders
+  const backOf = (order) => readBack.find((o) => o.reference === order.reference)
+  check('read back later, an order says which code or whose address it was placed with, as its row keeps them; and one placed with neither says nothing', backOf(codedPaid.body.order).promo === 'Code VIP10' && backOf(sentPaid.body.order).promo === 'Referred by rita@example.test' && backOf(toNobody.body.order).promo === 'Referred by nobody@example.test' && !('promo' in backOf(askedWith.body.order)), JSON.stringify(readBack.map((o) => o.promo)))
+  check('Codes is read only when something was entered: an order or a payment with no code does not read it, and one with a code reads it once', (await readsOf(T.codes, () => call('cody', 'pay', 'POST', { product: postedAt50.id, points: 0 }))) === 0 && (await readsOf(T.codes, () => call('cody', 'order', 'POST', { product: red.id }))) === 0 && (await readsOf(T.codes, () => call('cody', 'store', 'GET'))) === 0 && (await readsOf(T.codes, () => call('cody', 'pay', 'POST', { product: postedAt50.id, points: 0, promo: 'VIP10' }))) === 1)
+}
+
+// ---- Whole domains on Shrug's list, on the server (Dom, 1 Dec: "the ability to whitelist entire email handles").
+// The domains are rows of Domains, at the head of this file: an address at one, with no row in Members, signs in
+// the way someone on the list does, and is given a row on the list with its domain's Role
+{
+  const otherThan = (code) => (code === '000000' ? '000001' : '000000')
+  const stepOf = async (email, who = `at ${email}`) => (await call(who, 'start', 'POST', { email })).body.step
+  const welcomes = (email) => newsTo(email).filter((m) => m.subject === 'Welcome to Shrug.VIP')
+  const had = { members: tables[T.members].length, texts: texts.length }
+  const samStart = await call('samr', 'start', 'POST', { email: 'Sam@Ramp.test' })
+  check('an address nobody has, at a domain in Domains, is sent six digits at that address, as someone on the list is: no number is asked for, and nothing is made of it yet', samStart.body.ok && samStart.body.step === 'inbox' && codesTo('sam@ramp.test').length === 1 && tables[T.members].length === had.members && texts.length === had.texts, JSON.stringify(samStart.body))
+  check('no number can be typed onto it: none is texted', (await refused('samr', 'text', { email: 'sam@ramp.test', phone: '+14155550120' })) === '409 start' && texts.length === had.texts)
+  await call('thief2', 'text', 'POST', { email: 'anyone@elsewhere.test', phone: '+14155550121' })
+  const byNumber = await call('thief2', 'verify', 'POST', { email: 'sam@ramp.test', phone: '+14155550121', code: textIn('+14155550121') })
+  check('and no number makes its account: a code texted to someone’s number, given with that address, lets nobody in and makes no row', 'error' in byNumber.body && !rowFor('sam@ramp.test') && (await call('thief2', 'me', 'GET')).body.status === 'anon', JSON.stringify(byNumber.body))
+  check('a wrong code is wrong, and makes no account', (await call('samr', 'verify', 'POST', { email: 'sam@ramp.test', code: otherThan(codeIn('sam@ramp.test')) })).body.error === 'wrong' && !rowFor('sam@ramp.test') && tables[T.members].length === had.members)
+  const samIn = await call('samr', 'verify', 'POST', { email: 'sam@ramp.test', code: codeIn('sam@ramp.test') })
+  const samR = rowFor('sam@ramp.test')
+  check('the right one makes their account, on the list: the Role its domain gives (Investor, where its row says none), no fund, the points anyone begins with, and their email confirmed', samIn.body.status === 'member' && samIn.body.via === 'inbox' && samIn.body.existing === false && samIn.body.member.roles.join() === 'Investor' && samIn.body.member.funds.length === 0 && samIn.body.member.points === 200 && samR?.fields[M.email] === 'sam@ramp.test' && samR.fields[M.role].join() === 'Investor' && !samR.fields[M.funds] && samR.fields[M.points] === 200 && !!samR.fields[M.confirmed] && tables[T.members].length === had.members + 1, JSON.stringify(samIn.body))
+  check('their card is the one someone on the list has, not the standard one: no Tier, which is the silver card, no number until Shrug gives one, and this year', samIn.body.member.tier === '' && rules.stockOf(samIn.body.member.tier) === 'silver' && !samR.fields[M.tier] && samIn.body.member.number === '' && samIn.body.member.since === new Date().getUTCFullYear(), JSON.stringify(samIn.body.member))
+  check('it lacks a number and a name, which are asked for next', samIn.body.needs.phone === true && samIn.body.needs.profile === true)
+  check('their first time in is their sign-up: they are welcomed by email, as someone on the list is', (() => { const [m, ...more] = newsTo('sam@ramp.test'); return !!m && !more.length && m.to[0] === 'sam@ramp.test' && m.subject === 'Welcome to Shrug.VIP' && m.text.includes("You're on Shrug's list, and your account is ready.") && m.text.includes('You have 200 points.') && !m.text.includes('Updates folder') })(), JSON.stringify(newsTo('sam@ramp.test').map((m) => m.subject)))
+  check('having just proved their inbox they add a number, which is theirs to sign in with', (await call('samr', 'phone', 'POST', { phone: '+14155550120' })).body.ok && (await call('samr', 'phone', 'POST', { phone: '+14155550120', code: textIn('+14155550120') })).body.ok && samR.fields[M.phone] === '+14155550120')
+  await call('samr', 'signout', 'POST', {})
+  const samAgain = await call('samr', 'start', 'POST', { email: 'sam@ramp.test' })
+  const samByText = await call('samr', 'verify', 'POST', { email: 'sam@ramp.test', code: textIn('+14155550120') })
+  check('from then on they are texted, and are who they were: one account, on the list', samAgain.body.step === 'text' && samByText.body.via === 'text' && samByText.body.member.roles.join() === 'Investor' && tables[T.members].filter((r) => r.fields[M.email] === 'sam@ramp.test').length === 1, JSON.stringify(samByText.body))
+  await call('samr', 'signout', 'POST', {})
+  await call('samr', 'start', 'POST', { email: 'sam@ramp.test', by: 'inbox' })
+  const samByInbox = await call('samr', 'verify', 'POST', { email: 'sam@ramp.test', by: 'inbox', code: codeIn('sam@ramp.test') })
+  check('and are welcomed once, however they get in after', samByInbox.body.via === 'inbox' && welcomes('sam@ramp.test').length === 1)
+  rec(T.products, { [P.name]: 'Investors Only', [P.kind]: 'Other', [P.status]: 'Available', [P.visibleTo]: ['Investors'], [P.points]: 100, [P.place]: 30 })
+  const samShop = (await call('samr', 'store', 'GET')).body
+  check('being on the list as an Investor they are shown what Shrug keeps to Investors, which a standard member is not; and, in no fund, they are handed no update written for LPs', names(samShop).includes('Investors Only') && !names((await call('kit', 'store', 'GET')).body).includes('Investors Only') && !names((await call('nobody', 'store', 'GET')).body).includes('Investors Only') && !samShop.updates.some((u) => u.state === 'open' && u.forWhom !== 'Everyone') && (await call('samr', 'file', 'GET', null, `?product=${update4.id}`)).status === 404, JSON.stringify(samShop.updates))
+
+  await call('patf', 'start', 'POST', { email: 'pat@founders.test' })
+  const patIn = await call('patf', 'verify', 'POST', { email: 'pat@founders.test', code: codeIn('pat@founders.test') })
+  check('a domain whose row says Founder gives Founder, however the domain is written there (with its @, in capitals)', patIn.body.status === 'member' && patIn.body.member.roles.join() === 'Founder' && rowFor('pat@founders.test').fields[M.role].join() === 'Founder' && welcomes('pat@founders.test').length === 1, JSON.stringify(patIn.body))
+  await call('louf', 'start', 'POST', { email: 'lou@funds.test' })
+  const louIn = await call('louf', 'verify', 'POST', { email: 'lou@funds.test', code: codeIn('lou@funds.test') })
+  check('a domain makes nobody an LP: a row that says LP gives Investor, and no update written for every LP is theirs', louIn.body.member.roles.join() === 'Investor' && rowFor('lou@funds.test').fields[M.role].join() === 'Investor' && !JSON.stringify((await call('louf', 'store', 'GET')).body).includes('Shrug 4 LP Update') && (await call('louf', 'file', 'GET', null, `?product=${update4.id}`)).status === 404, JSON.stringify(louIn.body.member))
+
+  const others = ['sam@off.test', 'sam@mail.ramp.test', 'sam@notramp.test', 'sam@ramp.test.example.test', 'sam@ramp.tes']
+  const steps = []
+  for (const email of others) steps.push(await stepOf(email))
+  check('an address at a domain that is not ticked Active, at a part of a listed domain, or at a name that only ends or begins as one does, is anyone’s: it is asked for a number, and nothing is emailed', steps.join() === 'phone,phone,phone,phone,phone' && others.every((email) => codesTo(email).length === 0 && !rowFor(email)), steps.join())
+  const partIn = await signIn('part', 'sam@mail.ramp.test', '+14155550122')
+  check('and the account its number makes is a standard one, not on the list', partIn.body.status === 'member' && partIn.body.member.roles.length === 0 && partIn.body.member.tier === 'standard' && !rowFor('sam@mail.ramp.test').fields[M.role], JSON.stringify(partIn.body.member))
+
+  // An account older than its domain's listing
+  const early = await signIn('early', 'early@late.test', '+14155550123')
+  await call('early', 'profile', 'POST', { name: 'Early Example' })
+  const lateRow = rec(T.domains, { [D.domain]: 'late.test', [D.role]: 'Founder', [D.active]: true })
+  await call('early', 'signout', 'POST', {})
+  const earlyByText = await signIn('early', 'early@late.test')
+  check('an account made before its domain was listed gets in as it always has, by its number, and is as it was: a number is not an address proved', early.body.member.roles.length === 0 && earlyByText.body.via === 'text' && earlyByText.body.member.roles.length === 0 && earlyByText.body.member.tier === 'standard', JSON.stringify(earlyByText.body.member))
+  await call('early', 'signout', 'POST', {})
+  await call('early', 'start', 'POST', { email: 'early@late.test', by: 'inbox' })
+  const earlyByInbox = await call('early', 'verify', 'POST', { email: 'early@late.test', by: 'inbox', code: codeIn('early@late.test') })
+  const earlyRow = rowFor('early@late.test')
+  check('once it proves its inbox it is on the list from then, with its domain’s Role: it keeps its points, its number and its name, and its card is no longer the standard one', earlyByInbox.body.via === 'inbox' && earlyByInbox.body.member.roles.join() === 'Founder' && earlyByInbox.body.member.funds.length === 0 && earlyByInbox.body.member.tier === '' && earlyByInbox.body.member.points === 200 && earlyByInbox.body.member.name === 'Early Example' && earlyRow.fields[M.phone] === '+14155550123' && earlyRow.fields[M.role].join() === 'Founder' && tables[T.members].filter((r) => r.fields[M.email] === 'early@late.test').length === 1, JSON.stringify(earlyByInbox.body.member))
+  check('it was welcomed when it was made, and is not again', welcomes('early@late.test').length === 1 && welcomes('early@late.test')[0].text.includes('Your account is made.'))
+  await call('early', 'signout', 'POST', {})
+  check('and from then on its number signs it in to the account on the list, its inbox having been proved', (await signIn('early', 'early@late.test')).body.member.roles.join() === 'Founder')
+  // Someone at a listed domain who buys as a visitor: paying with an address does not prove it
+  const veePay = await call('vee', 'pay', 'POST', { product: book.id, email: 'vee@ramp.test', shipTo: home2 })
+  paidUp(veePay.body.payment, 4000)
+  const veeOrder = await call('vee', 'order', 'POST', { payment: veePay.body.payment })
+  const veeRow = rowFor('vee@ramp.test')
+  check('an address at a listed domain that buys as a visitor is given a standard account by its payment, as anyone is: paying with an address does not prove it', veeOrder.body.account === 'new' && veeRow.fields[M.tier] === 'Standard' && !veeRow.fields[M.role] && (await call('vee', 'store', 'GET')).body.member.roles.length === 0)
+  await call('vee', 'signout', 'POST', {})
+  const veeIn = await signIn('vee', 'vee@ramp.test')
+  check('with no number its way in is its inbox, and proving that puts it on the list, its order still its own', veeIn.body.via === 'inbox' && veeIn.body.member.roles.join() === 'Investor' && veeIn.body.member.tier === '' && (await call('vee', 'store', 'GET')).body.orders.length === 1 && welcomes('vee@ramp.test').length === 0, JSON.stringify(veeIn.body.member))
+
+  // Domains is read as it is, when it is needed
+  lateRow.fields[D.active] = false
+  const afterOff = await stepOf('newer@late.test')
+  lateRow.fields[D.active] = true
+  const afterOn = await stepOf('newest@late.test')
+  check('Domains is read afresh each time: a domain Shrug switches off lists nobody new at once, and switched on it does again; and whoever it listed stays on the list', afterOff === 'phone' && afterOn === 'inbox' && earlyRow.fields[M.role].join() === 'Founder', `${afterOff} ${afterOn}`)
+  check('and it is read only when an address has to be placed: not for someone who is on the list already or is texted, and once for an address nobody has', (await readsOf(T.domains, () => call('again', 'start', 'POST', { email: 'sam@ramp.test' }))) === 0 && (await readsOf(T.domains, () => call('again', 'start', 'POST', { email: 'lee@example.test' }))) === 0 && (await readsOf(T.domains, () => call('again', 'store', 'GET'))) === 0 && (await readsOf(T.domains, () => call('again', 'start', 'POST', { email: 'someone@elsewhere.test' }))) === 1)
+}
+
+// ---- Two prices, a link and an author, read from Products (Dom, 1 Dec: a chair is $1,200 logged out and $1,000
+// logged in; a book Shrug likes has "Purchase on Amazon"). The rules are held above on their own; here the
+// server reads Products → MSRP, Link and By, and sells a chair to a visitor at its MSRP
+{
+  const chairRow = rec(T.products, { [P.name]: 'Workspace, Matte Leather', [P.kind]: 'Chair', [P.status]: 'Available', [P.visibleTo]: ['Everyone'], [P.points]: 10000, [P.msrp]: 1200, [P.floor]: 500, [P.postage]: 70, [P.needsAddress]: true, [P.place]: 40 })
+  // (a liked book's row has no price; this one is given figures to see that none of them is sent)
+  const likedRow = rec(T.products, { [P.name]: 'A Liked Book', [P.kind]: 'Book', [P.status]: 'Available', [P.visibleTo]: ['Everyone'], [P.by]: ' Somebody Else ', [P.link]: ' https://books.example.test/a-liked-book ', [P.points]: 250, [P.floor]: 5, [P.postage]: 5, [P.msrp]: 30, [P.place]: 41 })
+  rec(T.products, { [P.name]: 'Linked Nowhere', [P.kind]: 'Book', [P.status]: 'Available', [P.visibleTo]: ['Everyone'], [P.link]: 'javascript:alert(1)', [P.points]: 300, [P.needsAddress]: true, [P.place]: 42 })
+  rec(T.products, { [P.name]: 'Workspace, No List Price', [P.kind]: 'Chair', [P.status]: 'Available', [P.visibleTo]: ['Everyone'], [P.points]: 11000, [P.msrp]: 0, [P.floor]: 500, [P.postage]: 70, [P.place]: 43 })
+  const toVisitor = (await call('nobody', 'store', 'GET')).body.products
+  const toMember = (await call('cody', 'store', 'GET')).body.products
+  const named = (products, name) => products.find((p) => p.name === name)
+  const vChair = named(toVisitor, 'Workspace, Matte Leather')
+  check('a chair whose row has an MSRP is sent to a visitor at it, $1,200 and $1,270 posted, to be bought at that; the member’s price and the floor, which is a matter of points, are not in what a visitor is sent', vChair?.points === 12000 && vChair.floor === null && vChair.postage === 70 && !vChair.priceHidden && rules.dueCents(vChair, 0) === 127000 && rules.msrpOver(vChair) === 0 && !/\b10000\b|\b500\b/.test(JSON.stringify({ ...vChair, id: '' })), JSON.stringify(vChair))
+  const mChair = named(toMember, 'Workspace, Matte Leather')
+  check('a member is sent it at theirs, $1,000 with its $500 floor, and the MSRP beside it, to be struck through over their price', mChair?.points === 10000 && mChair.floor === 500 && mChair.msrp === 1200 && rules.msrpOver(mChair) === 120000, JSON.stringify(mChair))
+  check('a chair with no MSRP, or one of nothing, is still priced only for someone logged in', named(toVisitor, 'Workspace, No List Price')?.priceHidden === true && named(toVisitor, 'Workspace, No List Price').points === null && named(toMember, 'Workspace, No List Price').points === 11000 && named(toMember, 'Workspace, No List Price').msrp === null && named(toVisitor, 'Workspace Chair').priceHidden === true)
+  const liked = [named(toVisitor, 'A Liked Book'), named(toMember, 'A Liked Book')]
+  check('a book with a Link is shown to a visitor and to a member alike, with who it is by and where it is bought, and no price of the store’s whatever figures its row has', liked.every((p) => p && p.link === 'https://books.example.test/a-liked-book' && p.by === 'Somebody Else' && p.points === null && p.floor === null && p.postage === null && p.msrp === null && !p.priceHidden) && rules.priceCents(liked[0]) === 0, JSON.stringify(liked[0]))
+  const visitorAsks = await call('nobody', 'pay', 'POST', { product: likedRow.id, email: 'vic@example.test', shipTo: home2 })
+  check('and is not the store’s to sell: it cannot be ordered or paid for, by a member or by a visitor', (await refused('cody', 'order', { product: likedRow.id })) === '400 hidden' && (await refused('cody', 'pay', { product: likedRow.id, points: 0 })) === '400 hidden' && visitorAsks.status === 404 && visitorAsks.body.error === 'hidden')
+  check('a Link that is not a web address is no link: the thing is sold as its row says', named(toMember, 'Linked Nowhere')?.link === null && named(toMember, 'Linked Nowhere').points === 300 && (await call('cody', 'order', 'POST', { product: named(toMember, 'Linked Nowhere').id, points: 300 })).body.ok === true)
+  check('and anything whose row has none of the three is as it was: one price, sold here, by nobody named', named(toVisitor, 'Chromatic').msrp === null && named(toVisitor, 'Chromatic').link === null && named(toVisitor, 'Chromatic').by === null && named(toVisitor, 'Chromatic').points === 400)
+
+  // A visitor pays for a chair with an MSRP
+  const vicHome = 'Vic Example\n3 Example Yard\nMiami, FL 33101'
+  const vicPay = await call('vic', 'pay', 'POST', { product: chairRow.id, email: 'vic@example.test', name: 'Vic Example', shipTo: vicHome })
+  check('a visitor’s payment for it is begun at its MSRP: $1,200 and the $70 postage', vicPay.body.ok && vicPay.body.cents === 127000 && intents.get(vicPay.body.payment).amount === 127000 && intents.get(vicPay.body.payment).metadata.visitor === '1', JSON.stringify(vicPay.body))
+  paidUp(vicPay.body.payment, 127000)
+  const vicOrder = await call('vic', 'order', 'POST', { payment: vicPay.body.payment })
+  check('and the money arriving makes it an order that stands, at what was paid: it is not marked for Shrug for not being the member’s price. Their account is made, with the 200 a chair awards', vicOrder.body.ok && vicOrder.body.order.status === 'Paid' && vicOrder.body.order.paid === 1270 && vicOrder.body.account === 'new' && vicOrder.body.awarded === 200 && vicOrder.body.points === 400 && rowOfOrder(vicOrder.body.order).fields[F.order.status] === 'Paid' && rowOfOrder(vicOrder.body.order).fields[F.order.shipTo] === vicHome, JSON.stringify(vicOrder.body))
+  const valPay = await call('val', 'pay', 'POST', { product: chairRow.id, email: 'val@example.test', name: 'Val Example', shipTo: vicHome })
+  paidUp(valPay.body.payment, 127000)
+  await settledBy(valPay.body.payment)
+  check('where Stripe’s word comes first it is the same order, standing', tables[T.orders].filter((o) => o.fields[F.order.payment] === valPay.body.payment).map((o) => o.fields[F.order.status]).join() === 'Paid' && (await call('val', 'order', 'POST', { payment: valPay.body.payment })).body.order.status === 'Paid')
+  const asCody = await call('passer', 'pay', 'POST', { product: chairRow.id, email: 'cody@example.test', shipTo: vicHome })
+  paidUp(asCody.body.payment, 127000)
+  const asCodyOrder = await call('passer', 'order', 'POST', { payment: asCody.body.payment })
+  check('someone not logged in pays the MSRP whoever’s address they pay with: paid with a member’s, it is that account’s order, standing at what was paid, with none of their points used', asCody.body.cents === 127000 && asCodyOrder.body.account === 'theirs' && asCodyOrder.body.order.status === 'Paid' && asCodyOrder.body.order.paid === 1270 && asCodyOrder.body.order.points === 0, JSON.stringify(asCodyOrder.body))
+  const under = await call('una2', 'pay', 'POST', { product: chairRow.id, email: 'under@example.test', shipTo: vicHome })
+  paidUp(under.body.payment, 107000)
+  check('a visitor’s payment that came to the member’s price is not what a visitor pays: it is marked for Shrug', (await call('una2', 'order', 'POST', { payment: under.body.payment })).body.order.status === 'Needs review')
+  const withCode = await call('vicky', 'pay', 'POST', { product: chairRow.id, email: 'vicky@example.test', shipTo: vicHome, promo: 'VIP10' })
+  paidUp(withCode.body.payment, 115000)
+  const withCodeOrder = await call('vicky', 'order', 'POST', { payment: withCode.body.payment })
+  check('a visitor’s code comes off the MSRP: 10% off $1,200 is $1,080, and the postage; paid, the order stands with the code kept', withCode.body.cents === 115000 && withCodeOrder.body.order.status === 'Paid' && withCodeOrder.body.order.paid === 1150 && rowOfOrder(withCodeOrder.body.order).fields[F.order.code] === 'VIP10', JSON.stringify(withCodeOrder.body))
+  // A member is priced as a member
+  const hadPoints = cody.fields[M.points]
+  const memberPay = await call('cody', 'pay', 'POST', { product: chairRow.id, points: 0 })
+  const memberMost = await call('cody', 'pay', 'POST', { product: chairRow.id, points: Math.min(5000, hadPoints) })
+  paidUp(memberPay.body.payment, 107000)
+  const memberOrder = await call('cody', 'order', 'POST', { payment: memberPay.body.payment })
+  check('a member is priced as a member, when the payment is begun and when it arrives: $1,000 and the postage, less their points down to its $500 floor', memberPay.body.cents === 107000 && memberMost.body.cents === 107000 - Math.min(5000, hadPoints) * 10 && (await refused('cody', 'pay', { product: chairRow.id, points: 5010 })) === '400 points' && memberOrder.body.order.status === 'Paid' && memberOrder.body.order.paid === 1070 && memberOrder.body.awarded === 200, JSON.stringify(memberOrder.body))
+  const over = await call('cody', 'pay', 'POST', { product: chairRow.id, points: 0 })
+  paidUp(over.body.payment, 127000)
+  check('and a member’s payment that came to the MSRP is not what a member pays: it is marked for Shrug', (await call('cody', 'order', 'POST', { payment: over.body.payment })).body.order.status === 'Needs review')
+}
 
 rmSync(out, { recursive: true, force: true })
 console.log(failed ? `\n${failed} failed` : '\nall passed')

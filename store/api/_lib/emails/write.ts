@@ -1,4 +1,4 @@
-import { finishOf, fmtCents, fmtPoints, pieceOf, type Kind, type Order } from '../../../shared/rules.js'
+import { finishOf, fmtCents, fmtPoints, pieceOf, promoRow, type Kind, type Order } from '../../../shared/rules.js'
 import { mailOf, type Mail, type Piece } from './layout.js'
 
 // The emails the store sends (Dom, 1 Dec: "We need automated emails for the following: 1. Confirmation emails,
@@ -120,8 +120,9 @@ export function orderEmail({ order, thing, shipTo = '', awarded = 0, account = n
         ['Reference', order.reference],
         ...itemRows(order, thing),
         ['Paid', taken ? paidOf(order) || 'Free' : ''],
-        // (what was entered at checkout, as the order keeps it: "Code VIP10, 10% off", "Referred by ada@example.com")
-        [/^Code /.test(promo) ? 'Code' : 'Referred by', promo.replace(/^(Code|Referred by) /, '')],
+        // (what was entered at checkout, as the order keeps it, "Code VIP10, 10% off" or "Referred by
+        // ada@example.com, 10% off", as the row the page's receipt has: shared/rules.ts, `promoRow`)
+        promo ? promoRow(promo) : ['Code', ''],
         ['Ships', order.status === 'Pre-order' && day ? day : ''],
         ['Ship to', posted ? shipTo : ''],
       ],

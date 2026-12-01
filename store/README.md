@@ -54,6 +54,7 @@ An email comes first, and the server says what comes next (`api/start.ts`).
 | The email | Next | Then |
 | --- | --- | --- |
 | Nobody's yet | A phone number (`api/text.ts`), which is texted six digits | The right code makes the account, with the number on it (`api/verify.ts`) |
+| Nobody's yet, at a domain Shrug has listed (Airtable, Domains) | Six digits are emailed | The right code makes the account, on the list, with the domain's Role and `Email confirmed`. They are then asked for a number (`api/phone.ts`). No number makes this account: the address is proved first |
 | Has a number on file | Six digits are texted to that number. The page is told only its last two digits | The right code signs them in |
 | On the list, and its inbox not yet confirmed; or any account with no number | Six digits are emailed | The right code signs them in and notes `Email confirmed`. They are then asked for a number (`api/phone.ts`) |
 
@@ -275,7 +276,9 @@ The base is **Shrug**. The store reads it afresh on every visit, so a change the
   other way it is a Role like the others, and whoever has it is on the list. `Ship to` is where their orders are sent. Four columns
   are the app's own: `Phone` (the number they sign in with, written once they have proved it; clear it to
   make them prove one again), `Email confirmed` (when they last proved the email; clear it to make someone
-  on the list confirm again), `Display name` and `Picture`.
+  on the list confirm again), `Display name` and `Picture`. The store adds a row itself for someone who
+  signs in or buys without one, and for someone at a listed domain (Domains, below): that one has the
+  domain's `Role`, no `Funds`, the 200 points anyone begins with, and no `Tier`, which is the silver card.
 - **Products**: one row for each thing in the store.
   - `Visible to` is who sees it. **Everyone** is every member. Otherwise a member sees it if they are
     in any group ticked: Founders, LPs and Investors go by `Role`; "Shrug 1 LPs" is anyone with
@@ -283,6 +286,16 @@ The base is **Shrug**. The store reads it afresh on every visit, so a change the
     to their browser.
   - `Points` (the price: 10 to the dollar), `Floor` (the least paid in dollars) and `Postage` are the
     cost. `Status` is Available, Pre-order, On request or Hidden.
+  - `MSRP` is what it costs someone who is not logged in, in dollars, where that is more than a member
+    pays: a chair at 10,000 `Points` with an `MSRP` of 1200 is $1,200 to a visitor and $1,000 to a
+    member, who is shown the $1,200 struck through over their price. A visitor is never sent the
+    member's price, and pays the MSRP; a member pays theirs, and the `Floor` is theirs too (it is what
+    points cannot take the price under). Left empty, a thing has one price for everyone; a chair with
+    none is still priced only for someone logged in, and a visitor is asked to log in for it.
+  - `Link` is for something Shrug shows and does not sell (a book it likes): the web address where it
+    is bought, beginning `https://`. Its page then has "Purchase on Amazon" where its button would be,
+    and it has no price here and cannot be ordered here, whatever its `Points` say. `By` is who it is
+    by, said under its name.
   - `Ships on` is for a Pre-order: the day it is sent, which the store says on its page, its receipt
     and beside the order. Left empty, the store says "Ships in 2–3 weeks".
   - `Edition of` and `Left` make a numbered edition ("Edition of 10 · 7 left", and each one sold is
@@ -301,7 +314,48 @@ The base is **Shrug**. The store reads it afresh on every visit, so a change the
   - For a Document: `Group` is the heading it is under in Updates (Funds, SPVs), and `Listed to everyone`
     shows it to every member, with Request for those it is not written for.
 - **Orders**: written by the store. Set `Status` as you deal with one: Sent, Ready (for a reservation
-  that can now be had), or Refunded. My VIP shows the member where each stands.
+  that can now be had), or Refunded. My VIP shows the member where each stands. `Code` is what was
+  entered at checkout under "Enter code or referral email", as it stands in Codes: the code, or the
+  email address that worked as one. `Referred by` is that address, where it was one: filter by it to see
+  everything one person sent. Both are empty for an order placed with neither. What the code took off is
+  not on the row (there is no column for it): `Paid` and `Points` are what the order came to with it. An
+  order marked Needs review keeps what its payment said was entered, whether or not it is still in Codes.
+- **Codes**: what can be entered at checkout under "Enter code or referral email". One row each: `Code`,
+  `Percent off` (a number: 10 is 10%), `Active` and a `Note` of Shrug's own, which nobody else is shown.
+  - **A code**: a row whose `Code` is the code (VIP10: letters, numbers, `-` and `_`, 2 to 32 of them),
+    with its `Percent off`, ticked `Active`.
+  - **An email that works as a code**: a row whose `Code` is the email address of whoever sends people,
+    with its `Percent off`, ticked `Active`. Whoever enters that address at checkout has that share
+    taken off. An email address that has no row is refused, as a code that has none is.
+  - Either takes its share off the price before points: the points an order will take, its floor and
+    what is left to pay are worked out against the reduced price, and postage is not reduced. Capitals
+    do not matter. Nobody can enter their own email address. A code comes off what is bought and has a
+    price: not a request, a reservation or a document unlocked with points.
+  - To stop one, untick `Active` (or delete the row): it is refused from then on. A row with no
+    `Percent off`, or 0, is as if it were not there. A payment begun with a code that has changed or
+    gone by the time the money arrives is marked Needs review, as any payment that does not add up is.
+  - When an order stands that was placed with someone's email, that person is emailed that it was used
+    (see Emails), if their address has an account and they have not turned such emails off. Nothing is
+    ever sent to an address that is only in Codes.
+- **Domains**: email domains whose every address is on Shrug's list. One row each: `Domain` (ramp.com,
+  with or without an @ before it), `Role` (Investor or Founder; left empty it is Investor), `Active`
+  and a `Note` of Shrug's own.
+  - **To list a domain**, add its row and tick `Active`. Someone who then logs in with an address at
+    it, and has no row in Members, is sent six digits at that address (not asked for a phone number
+    first, as a stranger is); the right code makes their row, with the domain's `Role` and no `Funds`,
+    and they are welcomed by email. They are asked for a phone number after, and log in with it from
+    then on.
+  - Only the domain itself counts: with ramp.com listed, someone@ramp.com is on the list, and
+    someone@mail.ramp.com and someone@notramp.com are not.
+  - A domain cannot make anyone an LP or one of the team: give those on the person's own row in
+    Members. To stop listing a domain, untick `Active`: whoever it has already listed keeps their row
+    and their Role (take the Role off their row to take them off the list).
+  - **An account made before its domain was listed** (or made by buying as a visitor, which does not
+    prove an address) is put on the list the next time it proves its inbox: logging in by a code to its
+    email, which is how an account with no number gets in, and what "Email me a code" does for one
+    that has a number. It keeps its points, number and name, and its card is no longer the standard
+    one. Logging in by a text leaves it as it is. To list such a person at once, give their row a
+    `Role` by hand.
 - **Opens**: written by the store. Who opened or downloaded which update, and when.
 - **Photos**: written by the store. One row for each picture posted to Photo Booth's wall or its Zoom wall
   (`Wall`), with who posted it (`Email`, `Member`), the name shown with it (`Name`), the `Picture`, when
@@ -416,7 +470,10 @@ Then give whoever is to see the Dashboard the Role **Team** in Members.
 
 Someone not signed in can buy what is paid for with money (asking, reserving and anything that costs nothing
 need an account, and the button is the way in instead). At checkout they give an email for the receipt; the
-price is the price, with no points. The payment makes their account (`api/pay.ts`, `api/order.ts`):
+price is the price for someone who is not logged in (its `MSRP`, where its row has one: the payment is begun
+at that and made into an order at that, whoever's address they pay with), with no points. A code or a
+referral email comes off it as it does for a member. The payment makes their account (`api/pay.ts`,
+`api/order.ts`):
 
 - A standard account, from the email and the address they paid with, with the starting points. They are
   signed in to it, and the receipt says so and asks for a phone number, which is how they log in from then on.
@@ -448,10 +505,10 @@ dark. When each is sent, and to whom, is in `api/_lib/emails/send.ts`.
 | --- | --- | --- |
 | The sign-in code | `123 456 is your Shrug VIP code` | By `api/start.ts`, as it always was |
 | An order's receipt | `Chromatic is yours`, `Pre-ordered: …`, `Reserved: …`, `Requested: …`, `Unlocked: …`, `We have your payment for …` | When the order is placed (`place` in `api/_lib/orders.ts`), once for a payment. It says what the receipt on the page says. A visitor's says that their payment made them an account. A document that costs nothing, or that was only asked for, sends none |
-| Welcome | `Welcome to Shrug.VIP` | When an account is made by signing in (`api/verify.ts`), and the first time someone on the list gets in (`api/verify.ts`, `api/link.ts`): it opens differently for them |
+| Welcome | `Welcome to Shrug.VIP` | When an account is made by signing in (`api/verify.ts`), and the first time someone on the list gets in (`api/verify.ts`, `api/link.ts`): it opens differently for them. Someone at a listed domain is welcomed as someone on the list, when their account is made |
 | Sent | `On its way: …` | **By nothing yet.** Orders → Status is set to Sent by hand, and the store is not told (`sendDispatched`) |
 | Points given | `+250 points` | **By nothing yet.** Members → Points is raised by hand, and the store is not told (`sendPoints`, which emails the rise since `Notified points` and then notes it) |
-| A referral used | `Someone you sent ordered at Shrug.VIP` | **By nothing yet.** The server takes no code or referral (`api/order.ts` and `api/pay.ts` say where it will be called; `sendReferralUsed`) |
+| A referral used | `Someone you sent ordered at Shrug.VIP` | When an order stands that was placed with someone's email as its code (`place` in `api/_lib/orders.ts`, beside the receipt, once for a payment; `sendReferralUsed`). Only to an address that has an account, never to the buyer, and not for an order marked Needs review. It says nothing of who ordered or what, and nothing of a reward: none is given yet |
 | A reservation ready | `Ready: …` | **By nothing yet** (Orders → Status becomes Ready; `sendReady`) |
 | An update ready | `… is ready to read` | **By nothing yet** (`sendUpdate`) |
 | Answers received | `We have your answers` | **By nothing yet** (Accredited Investors Only, whose answers go to the desktop's `api/message.js`; `sendAnswers`) |
@@ -487,7 +544,7 @@ dark. When each is sent, and to whom, is in `api/_lib/emails/send.ts`.
 - **Payments have not been run against Stripe.** The code follows Stripe's documented flow and the
   server's side of it is tested against a stand-in, but no real or test payment has been made.
 - **No email has been sent for real.** They are held to their words against a stand-in for Resend, whose
-  sending domain is still to be verified. And seven of them have nothing to send them yet: see Emails, above.
+  sending domain is still to be verified. And six of them have nothing to send them yet: see Emails, above.
 - **Points given** are shown in My VIP as one line: the balance and everything since spent, with the last
   `Reason`. Airtable keeps no record of each award or its date.
 - **Investment history** in My VIP is the funds on a member's row (`Funds`): Airtable has no dates or

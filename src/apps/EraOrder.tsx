@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { asksAddress, discounted, dueCents, fitPoints, fmtCents, fmtPoints, mostPoints, msrpOver, numberOf, onFile, postageCents, priceCents, sellsMany, soldOut, times, wayOf, type Product } from '../../store/shared/rules'
+import { asksAddress, discounted, dueCents, fitPoints, fmtCents, fmtPoints, mostPoints, msrpOver, numberOf, onFile, postageCents, priceCents, promoName, promoRow, sellsMany, soldOut, times, wayOf, type Product } from '../../store/shared/rules'
 import type { Placed, Shop } from '../../store/src/backend'
 import { Pay, whyNot } from '../../store/src/Pay'
 import { PromoField, usePromo } from '../../store/src/promo'
@@ -44,8 +44,8 @@ export function EraOrder({ product, shop, visiting, option, count, store, onBack
   const whole = times(product, many ? count : 1)
   /** A visitor's email (where the receipt goes, and what the account their payment makes is under). */
   const [email, setEmail] = useState('')
-  // A code or a referral email, entered on the form ("Enter code or referral email": store/src/promo.tsx). A
-  // code takes a share off the price, and the sums are then the lot's at that price
+  // A code or a referral email, entered on the form ("Enter code or referral email": store/src/promo.tsx).
+  // Either takes a share off the price, and the sums are then the lot's at that price
   const entered = usePromo(
     backend,
     (next) => {
@@ -160,7 +160,7 @@ export function EraOrder({ product, shop, visiting, option, count, store, onBack
             </Fact>
             {done.order.number && <Fact name="Edition">{editionOf(done.order.number)}</Fact>}
             {way === 'buy' && <Fact name="Paid">{paidOf(done.order) || 'Free'}</Fact>}
-            {done.order.promo && <Fact name={/^Code /.test(done.order.promo) ? 'Code' : 'Referred by'}>{done.order.promo.replace(/^(Code|Referred by) /, '')}</Fact>}
+            {done.order.promo && <Fact name={promoRow(done.order.promo)[0]}>{promoRow(done.order.promo)[1]}</Fact>}
             {ships && onFile(to) && (
               <Fact name="Ship to">
                 <span className="es-lines">{to}</span>
@@ -230,10 +230,10 @@ export function EraOrder({ product, shop, visiting, option, count, store, onBack
               </td>
             </tr>
           )}
-          {way === 'buy' && codeOff > 0 && entered.promo?.kind === 'code' && (
+          {way === 'buy' && codeOff > 0 && entered.promo && (
             <tr>
               <td colSpan={2}>
-                Code {entered.promo.code} ({entered.promo.percent}% off)
+                {promoName(entered.promo)} ({entered.promo.percent}% off)
               </td>
               <td className="es-num">−{fmtCents(codeOff)}</td>
             </tr>

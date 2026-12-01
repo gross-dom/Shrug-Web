@@ -1,17 +1,20 @@
 import { useId, useState } from 'react'
-import { promoTyped, type Promo } from '../shared/rules'
+import { promoKey, promoTyped, type Promo } from '../shared/rules'
 import type { Backend } from './backend'
 
 // "Enter code or referral email" (Dom, 1 Dec), at every checkout: the store's own pages, the phone's tray and
 // the order form of 2002 each draw this one field in their own dress. One field takes either: a code of
-// Shrug's, which takes a share off the price, or the email of whoever sent them, which is kept with the
-// order. What was entered is read by the store (`promo` in backend.ts), and read by it again when the order
-// is placed: the page only shows what it was told.
+// Shrug's, or the email of whoever sent them, which works as a code does (Dom, 2 Dec: "We will add the emails
+// & codes in Airtable"). Either takes a share off the price. What was entered is read by the store (`promo` in
+// backend.ts), and read by it again when the order is placed: the page only shows what it was told.
 
 /** Why what was entered was not taken. */
 const WHY: Record<string, string> = {
   shape: 'Enter a code, or the email of whoever sent you.',
   promo: 'That isn’t a code we know.',
+  // (an address that is not one of Shrug's is refused as a code that is not one is, in words of its own: what
+  // was typed was an address, and to be told it is no code would not say what is wrong with it)
+  address: 'That isn’t a referral email we know.',
   own: 'That’s your own email. Enter the email of whoever sent you.',
   offline: 'No connection. Try again.',
 }
@@ -30,8 +33,8 @@ export interface Entered {
   clear: () => void
 }
 
-/** A code or a referral, entered at one checkout. `onChange` is told when one is taken or removed: the price
- * the points are worked out against has changed. `own` is the buyer's own email where the page has it (a
+/** A code or a referral email, entered at one checkout. `onChange` is told when one is taken or removed: the
+ * price the points are worked out against has changed. `own` is the buyer's own email where the page has it (a
  * visitor's, typed for the receipt), which is nobody's referral. */
 export function usePromo(backend: Backend, onChange?: (promo: Promo | null) => void, own = ''): Entered {
   const [text, setText] = useState('')
@@ -47,7 +50,8 @@ export function usePromo(backend: Backend, onChange?: (promo: Promo | null) => v
     setSaid('')
     const got = await backend.promo(text.trim())
     setBusy(false)
-    if ('error' in got) return setSaid(WHY[got.error] ?? 'That could not be checked. Try again.')
+    // (the store says only that it is not one of Shrug's: whether it was a code or an address is how it was typed)
+    if ('error' in got) return setSaid(WHY[got.error === 'promo' && read.kind === 'referral' ? 'address' : got.error] ?? 'That could not be checked. Try again.')
     setPromo(got.promo)
     onChange?.(got.promo)
   }
@@ -57,11 +61,11 @@ export function usePromo(backend: Backend, onChange?: (promo: Promo | null) => v
     setSaid('')
     onChange?.(null)
   }
-  return { text, type: (next) => (setText(next), setSaid('')), promo, sent: promo ? (promo.kind === 'code' ? promo.code : promo.email) : undefined, said, busy, apply, clear }
+  return { text, type: (next) => (setText(next), setSaid('')), promo, sent: promo ? promoKey(promo) : undefined, said, busy, apply, clear }
 }
 
-/** The field, and in its place what was taken once something has been: a code and what it takes off, or who
- * sent them, with the way to take it back. `className` is the dress of whichever checkout it is in. */
+/** The field, and in its place what was taken once something has been: the code, or who sent them, and what
+ * it takes off, with the way to take it back. `className` is the dress of whichever checkout it is in. */
 export function PromoField({ entered, className = '' }: { entered: Entered; className?: string }) {
   const id = useId()
   const { promo } = entered
@@ -69,15 +73,7 @@ export function PromoField({ entered, className = '' }: { entered: Entered; clas
     return (
       <p className={`ui-promo is-on ${className}`.trim()} role="status" data-promo={promo.kind}>
         <span>
-          {promo.kind === 'code' ? (
-            <>
-              Code <b>{promo.code}</b> · {promo.percent}% off
-            </>
-          ) : (
-            <>
-              Referred by <b>{promo.email}</b>
-            </>
-          )}
+          {promo.kind === 'code' ? 'Code' : 'Referred by'} <b>{promoKey(promo)}</b> · {promo.percent}% off
         </span>
         <button type="button" className="ui-promo__go" aria-label={promo.kind === 'code' ? `Remove the code ${promo.code}` : 'Remove the referral'} onClick={entered.clear}>
           Remove

@@ -1,4 +1,7 @@
-// For the demos only (the store's, and the desktop's): a document's file when there is no server to fetch one from.
+import type { CodeListed, ListedDomain } from './rules'
+
+// For the demos only (the store's, and the desktop's): a document's file when there is no server to fetch one
+// from, and samples of what Shrug keeps in Airtable for the real store (the listed domains, the codes).
 
 /** A few pages that say what they are: stands in for a document's file. */
 export function samplePdf(title: string, pages = 1): string {
@@ -31,6 +34,17 @@ export function samplePdf(title: string, pages = 1): string {
 
 /** The domains the demos have on Shrug's list (Dom, 1 Dec: "We do want the ability to whitelist entire email
  * handles (...@ramp.com)"): samples, so that an account made at one can be seen to be on the list at once
- * (shared/rules.ts, `listedByDomain`). They are five companies Dom named; which domains are really listed is
- * Shrug's to say, and the real store will read them from wherever Shrug keeps them. */
-export const SAMPLE_DOMAINS = ['ramp.com', 'openai.com', 'anthropic.com', 'anduril.com', 'foundersfund.com']
+ * (shared/rules.ts, `listedByDomain`). They are five companies Dom named, each giving the Role Investor; which
+ * domains are really listed, and the Role each gives, is Shrug's to say, and the real store reads them from
+ * Airtable (Domains: api/_lib/domains.ts). */
+export const SAMPLE_DOMAINS: ListedDomain[] = ['ramp.com', 'openai.com', 'anthropic.com', 'anduril.com', 'foundersfund.com'].map((domain) => ({ domain, role: 'Investor' }))
+
+/** What the demos' store takes at checkout under "Enter code or referral email" (Dom, 1 Dec), with what each
+ * takes off: samples, so that a code and a referral email can each be entered and seen to work. One code of
+ * Shrug's, and one address that works as a code (Dom, 2 Dec: "We will add the emails & codes in Airtable");
+ * any other code, and any other address, is refused. Which there really are is Shrug's to say, and the real
+ * store reads them from Airtable (Codes: api/_lib/promos.ts). */
+export const SAMPLE_CODES: CodeListed[] = [
+  { code: 'VIP10', percent: 10 },
+  { code: 'friend@example.com', percent: 10 },
+]

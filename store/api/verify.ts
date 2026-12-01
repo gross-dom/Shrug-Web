@@ -1,8 +1,9 @@
 import { F, str } from './_lib/airtable.js'
 import { checkCode } from './_lib/codes.js'
+import { byDomain, listIfDomain } from './_lib/domains.js'
 import { json, read, text } from './_lib/http.js'
 import { sendWelcome } from './_lib/emails/send.js'
-import { answerFor, confirm, firstTime, phoneOn, rowByPhone, rowOf, wayIn, welcome } from './_lib/members.js'
+import { answerFor, confirm, firstTime, phoneOn, rowByPhone, rowFor, rowOf, wayIn, welcome } from './_lib/members.js'
 import { sessionCookie } from './_lib/session.js'
 import { checkText } from './_lib/texts.js'
 import { trouble } from './_lib/who.js'
@@ -21,6 +22,11 @@ const TEXT_LOCKED_FOR = 10 * 60
 // Someone with a row is checked the way their row says (see wayIn): against the text sent to the number on
 // file, or against the code sent to their inbox. A right inbox code confirms their email, which is what lets
 // someone on the list add a number and use it from then on.
+//
+// Someone new at a domain Shrug has listed (Airtable, Domains) is neither: their code is the one emailed to
+// them, and a right one makes their account, on the list. And an account that is not on the list, whose
+// domain is, is put on it when it proves its inbox (it was made before the domain was listed, or by paying
+// as a visitor): the address is theirs. Signing in by a text leaves an account as it is.
 export async function POST(request: Request) {
   try {
     const body = await read(request)
@@ -30,7 +36,22 @@ export async function POST(request: Request) {
     let row = await rowOf(email)
     let via: Via = 'text'
     let existing = false
-    if (!row) {
+    // (an address nobody has yet, at a domain Shrug has listed: api/start.ts sent six digits to its inbox)
+    const atDomain = row ? null : await byDomain(email)
+    if (!row && atDomain) {
+      // The right code proves the address, and that makes their account: a row in Members on the list, with
+      // the Role its domain gives and no fund, its email confirmed. A number is asked for after, as of anyone
+      // on the list. It is their sign-up, so they are welcomed by email, once. No number makes this account:
+      // whatever was sent with the code, it is the inbox's code that is checked
+      const checked = await checkCode(email, code)
+      if ('error' in checked) return json(checked, { status: 400 })
+      const made = await rowFor(email, { role: atDomain.roles[0] })
+      // (a row made for it in that moment by something else, a payment as a visitor, is put on the list as
+      // any account that proves an address at a listed domain is)
+      row = made.made ? made.row : await listIfDomain(made.row)
+      via = 'inbox'
+      if (made.made) await sendWelcome(row)
+    } else if (!row) {
       const phone = phoneOf(body.phone)
       if (!phone) return json({ error: 'expired' }, { status: 400 })
       const checked = await checkText(phone, code)
@@ -52,6 +73,9 @@ export async function POST(request: Request) {
       // (someone on the list, in for the first time: this is their sign-up, and they are welcomed too)
       const first = firstTime(row)
       row = await confirm(row)
+      // (an account that is not on the list, at a domain that is: its address is proved now, and it is on the
+      // list from here. It was welcomed when it was made, and is not again. _lib/domains.ts)
+      row = await listIfDomain(row)
       via = 'inbox'
       if (first) await sendWelcome(row)
     }

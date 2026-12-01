@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Check, ChevronRight, Minus, Plus } from 'lucide-react'
-import { asksAddress, discounted, dueCents, finishOf, fitPoints, fmtCents, fmtPoints, MOST_AT_ONCE, mostPoints, msrpOver, numberOf, onFile, pieceOf, postageCents, priceCents, sellsMany, soldOut, times, wayOf, type Product } from '../../../store/shared/rules'
+import { asksAddress, discounted, dueCents, finishOf, fitPoints, fmtCents, fmtPoints, MOST_AT_ONCE, mostPoints, msrpOver, numberOf, onFile, pieceOf, postageCents, priceCents, promoName, promoRow, sellsMany, soldOut, times, wayOf, type Product } from '../../../store/shared/rules'
 import type { Placed, Shop } from '../../../store/src/backend'
 import { PointsMark } from '../../../store/src/brand'
 import { Pay, whyNot } from '../../../store/src/Pay'
@@ -52,7 +52,7 @@ function Checkout({ product, shop, visiting, option, count: asked }: { product: 
   const whole = times(product, many ? count : 1)
   /** A visitor's email (where the receipt goes, and what the account their payment makes is under). */
   const [email, setEmail] = useState('')
-  // A code or a referral email, entered here ("Enter code or referral email": store/src/promo.tsx). A code
+  // A code or a referral email, entered here ("Enter code or referral email": store/src/promo.tsx). Either
   // takes a share off the price, and the sums are then the lot's at that price
   const entered = usePromo(backend, (next) => setWanted(mostPoints({ points: balance }, discounted(whole, next))), email)
   const lot = discounted(whole, entered.promo)
@@ -171,7 +171,7 @@ function Checkout({ product, shop, visiting, option, count: asked }: { product: 
             </Row>
             {done.order.number && <Row name="Edition">{editionOf(done.order.number)}</Row>}
             {way === 'buy' && <Row name="Paid">{paidOf(done.order) || 'Free'}</Row>}
-            {done.order.promo && <Row name={/^Code /.test(done.order.promo) ? 'Code' : 'Referred by'}>{done.order.promo.replace(/^(Code|Referred by) /, '')}</Row>}
+            {done.order.promo && <Row name={promoRow(done.order.promo)[0]}>{promoRow(done.order.promo)[1]}</Row>}
             {ships && onFile(to) && <Row name="Ship to">{brief(to)}</Row>}
           </dl>
           {(done.awarded ?? 0) > 0 && (
@@ -318,7 +318,11 @@ function Checkout({ product, shop, visiting, option, count: asked }: { product: 
               </Row>
             )}
             {msrp > 0 && <Row name="VIP price">{fmtCents(list)}</Row>}
-            {codeOff > 0 && entered.promo?.kind === 'code' && <Row name={`Code ${entered.promo.code} · ${entered.promo.percent}% off`}>−{fmtCents(codeOff)}</Row>}
+            {codeOff > 0 && entered.promo && (
+              <Row name={`${promoName(entered.promo)} · ${entered.promo.percent}% off`} long>
+                −{fmtCents(codeOff)}
+              </Row>
+            )}
             {postage > 0 && <Row name="Shipping">{fmtCents(postage)}</Row>}
             {price + postage > 0 && (
               <div className="co-row co-total">
@@ -381,8 +385,9 @@ function Checkout({ product, shop, visiting, option, count: asked }: { product: 
   )
 }
 
-const Row = ({ name, children }: { name: string; children: ReactNode }) => (
-  <div className="co-row">
+/** `long`: its name is the long part (who referred them, an email address), and takes a second line where it has to. */
+const Row = ({ name, long, children }: { name: string; long?: boolean; children: ReactNode }) => (
+  <div className={long ? 'co-row co-row--long' : 'co-row'}>
     <dt>{name}</dt>
     <dd>{children}</dd>
   </div>

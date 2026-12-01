@@ -46,11 +46,14 @@ export const wayIn = (row: Row): 'text' | 'inbox' => (phoneOn(row) && (!listed(r
 
 /** A row for someone who is not on the list: a standard user, with a few points to begin with. They have no
  * Role, so they are in no group, and are shown what is for Everyone and nothing else. They are made by a
- * proved phone number (signing in) or by a payment (buying as a visitor), never by an address alone. */
-export const welcome = (email: string, more: { phone?: string; shipTo?: string; name?: string } = {}): Promise<Row> =>
+ * proved phone number (signing in) or by a payment (buying as a visitor), never by an address alone.
+ * (`role`: for an address at a domain on Shrug's list, which has just proved its inbox: api/verify.ts,
+ * _lib/domains.ts. Its row is made on the list: the Role its domain gives, no fund, its email confirmed, and
+ * no Tier, which is the silver card. Everything else is as for anyone: the same points to begin with.) */
+export const welcome = (email: string, more: { phone?: string; shipTo?: string; name?: string; role?: string } = {}): Promise<Row> =>
   add(T.members, {
     [F.member.email]: email,
-    [F.member.tier]: STANDARD_TIER[0]!.toUpperCase() + STANDARD_TIER.slice(1),
+    ...(more.role ? { [F.member.role]: [more.role], [F.member.confirmed]: new Date().toISOString() } : { [F.member.tier]: STANDARD_TIER[0]!.toUpperCase() + STANDARD_TIER.slice(1) }),
     [F.member.points]: STARTING_POINTS,
     [F.member.reason]: 'A welcome from Shrug',
     [F.member.since]: String(new Date().getUTCFullYear()),
@@ -62,8 +65,9 @@ export const welcome = (email: string, more: { phone?: string; shipTo?: string; 
 
 /** The row for an address, made if there is none: for a payment by a visitor, which makes their account.
  * The page and Stripe may both come to say the payment arrived, at the same moment, and each would make the
- * row: each makes its own first, and only the earlier of the two is kept. `made` says whether it was made now. */
-export async function rowFor(email: string, more: { shipTo?: string; name?: string } = {}): Promise<{ row: Row; made: boolean }> {
+ * row: each makes its own first, and only the earlier of the two is kept. `made` says whether it was made now.
+ * (And for an address at a listed domain that has proved its inbox, `role`: asked twice at once, one row.) */
+export async function rowFor(email: string, more: { shipTo?: string; name?: string; role?: string } = {}): Promise<{ row: Row; made: boolean }> {
   const there = await rowOf(email)
   if (there) return { row: there, made: false }
   const mine = await welcome(email, more)

@@ -1,7 +1,7 @@
-import { awardFor, countOf, discounted, dueCents, forVisitor, manyOf, mayHave, numberOf, onFile, promoLine, promoTyped, PUBLIC, refusalOf, STARTING_POINTS, times, updateOf, VISITOR, wayOf, type Member, type Order, type OrderStatus, type Promo, type Product, type Update } from '../shared/rules'
+import { awardFor, countOf, discounted, dueCents, forVisitor, manyOf, mayHave, numberOf, onFile, promoLine, promoOf, PUBLIC, refusalOf, STARTING_POINTS, takesPromo, times, updateOf, VISITOR, wayOf, type Member, type Order, type OrderStatus, type Promo, type Product, type Update } from '../shared/rules'
 import { ART_LINES, ART_SIZE } from '../shared/art'
 import { COLOR_LINES, MORE_COLORS } from '../shared/colors'
-import { samplePdf } from '../shared/sample'
+import { SAMPLE_CODES, samplePdf } from '../shared/sample'
 import { save, type Asked, type Backend, type Failed, type Placed, type Who } from './backend'
 
 // A stand-in for the server, for the click-through demo only. It lives in the browser, sends no email, takes
@@ -192,19 +192,13 @@ const papers = (store: StoreState) => (store.scene === 'empty' ? [] : PAPERS)
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const reference = () => 'SV-' + Array.from({ length: 6 }, () => LETTERS[Math.floor(Math.random() * LETTERS.length)]).join('')
 
-// The codes the demo's store knows (Dom, 1 Dec: "Enter code or referral email"): a sample, so that a code
-// can be entered and seen to work. Which codes there are, and what each takes off, is Shrug's to say; the
-// real store will read them from wherever Shrug keeps them.
-const CODES: Record<string, number> = { VIP10: 10 }
-/** What was entered, read as the store reads it: a code it knows, an address that is not their own, or neither. */
-function promoOf(typed: string | undefined, own: string): Promo | Failed | null {
-  if (!typed?.trim()) return null
-  const read = promoTyped(typed)
-  if (!read) return { error: 'promo' }
-  if (read.kind === 'referral') return read.email === own.trim().toLowerCase() ? { error: 'own' } : read
-  const percent = CODES[read.code]
-  return percent ? { kind: 'code', code: read.code, percent } : { error: 'promo' }
-}
+// What the demo's store takes under "Enter code or referral email" (Dom, 1 Dec) is a sample (shared/sample.ts:
+// the code VIP10, and one address that works as a code, friend@example.com, each for 10% off), so that each
+// can be entered and seen to work. Any other code, and any other address, is refused (Dom, 2 Dec: "We will add
+// the emails & codes in Airtable", which is where the real store reads them: api/_lib/promos.ts).
+/** What was entered, read as the store reads it (shared/rules.ts): a code or an address it knows and what it
+ * takes off; why it is not taken; or nothing, where nothing was entered. `own` is the buyer's own address. */
+const entered = (typed: string | undefined, own: string): Promo | Failed | null => promoOf(typed, SAMPLE_CODES, own)
 
 /** `visiting`: it was bought by someone who was not logged in (their payment has just made their account), so it
  * is at the price for someone who is not: its MSRP, where it has one. */
@@ -219,12 +213,12 @@ function place(asked: Asked, paying: boolean, visiting = false): Placed | Failed
   // one (api/_lib/orders.ts). The demo has no Apple Pay to ask, so it keeps a stand-in under their own name
   const fromWallet = asked.wallet && !(asked.shipTo ?? '').trim() && !store.shipTos[me] ? `${member.name.trim() || 'Your name'}\n1 Example St\nSan Francisco, CA 94110` : ''
   const typed = (asked.shipTo ?? '').trim() || fromWallet
-  // A code or a referral entered at checkout, read again here: a code that is not one of Shrug's refuses the order
-  const entered = promoOf(asked.promo, state.session.email ?? '')
-  if (entered && 'error' in entered) return entered
-  const promo = entered
+  // A code or a referral email entered at checkout, read again here: one that is not Shrug's refuses the order
+  const read = entered(asked.promo, state.session.email ?? '')
+  if (read && 'error' in read) return read
+  const promo = read
   const ask = (product: Product, status: OrderStatus, points: number, cents: number, takes: boolean, count = 1): Placed => {
-    const order = { id: `demo-${Date.now()}`, reference: reference(), status, productId: product.id, productName: product.name, option: manyOf(asked.option ?? '', count), number: takes ? numberOf(product) : '', points, paid: cents / 100, placed: new Date().toISOString(), who: me, ...(promo ? { promo: promoLine(promo) } : {}) }
+    const order = { id: `demo-${Date.now()}`, reference: reference(), status, productId: product.id, productName: product.name, option: manyOf(asked.option ?? '', count), number: takes ? numberOf(product) : '', points, paid: cents / 100, placed: new Date().toISOString(), who: me, ...(promo && takesPromo(product) ? { promo: promoLine(promo) } : {}) }
     store.orders.unshift(order)
     if (takes && product.left !== null) store.left[product.id] = product.left - 1
     if (onFile(typed)) store.shipTos[me] = typed
@@ -252,9 +246,10 @@ function place(asked: Asked, paying: boolean, visiting = false): Placed | Failed
   const product = visiting ? forVisitor(stocked) : stocked
   if (store.scene === 'lastgone') return { error: 'sold-out' }
   // (so many of it, for a book: priced as the lot, as the real store prices it)
-  // (and at the price a code leaves it, where one was entered: only something bought has a price to take it off)
+  // (and at the price a code or a referral email leaves it, where one was entered: only something bought has a
+  // price to take it off)
   const count = countOf(product, asked.count)
-  const lot = discounted(times(product, count), wayOf(product) === 'buy' ? promo : null)
+  const lot = discounted(times(product, count), takesPromo(product) ? promo : null)
   const refusal = refusalOf(member, lot, mine, { ...asked, shipTo: onFile(typed) ? typed : store.shipTos[me] })
   if (refusal) return { error: refusal }
   const way = wayOf(product)
@@ -293,7 +288,7 @@ export const demo: Backend = {
   },
   async promo(typed) {
     await lag(350)
-    const read = promoOf(typed, card().session?.email ?? '')
+    const read = entered(typed, card().session?.email ?? '')
     if (!read) return { error: 'promo' }
     return 'error' in read ? read : { ok: true, promo: read }
   },
@@ -310,9 +305,9 @@ export const demo: Backend = {
     // the price of: api/pay.ts refuses the same)
     const product = member ? stocked : forVisitor(stocked)
     if (product.priceHidden) return { error: 'anon' }
-    const promo = promoOf(asked.promo, card().session?.email ?? asked.email ?? '')
+    const promo = entered(asked.promo, card().session?.email ?? asked.email ?? '')
     if (promo && 'error' in promo) return promo
-    return { ok: true, demo: true, cents: dueCents(discounted(times(product, countOf(product, asked.count)), promo), member ? (asked.points ?? 0) : 0) }
+    return { ok: true, demo: true, cents: dueCents(discounted(times(product, countOf(product, asked.count)), takesPromo(product) ? promo : null), member ? (asked.points ?? 0) : 0) }
   },
   async paid(_payment, asked) {
     await lag(900)

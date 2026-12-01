@@ -1,10 +1,11 @@
 import { randomInt } from 'node:crypto'
 import { add, all, change, F, list, num, one, remove, str, T, type Row } from './airtable.js'
-import { keepAddress, listed, phoneOn, rowFor } from './members.js'
+import { keepAddress, listed, phoneOn, rowFor, rowOf } from './members.js'
 import { orderOf, productOf } from './catalogue.js'
-import { sendOrder } from './emails/send.js'
+import { sendOrder, sendReferralUsed } from './emails/send.js'
+import { keptOf, promoEntered, type Taken } from './promos.js'
 import { intentOf, type Intent } from './stripe.js'
-import { awardFor, countOf, dueCents, fitPoints, manyOf, numberOf, onFile, soldOut, times, wayOf, written, type Address, type Order, type OrderStatus, type Product } from '../../shared/rules.js'
+import { awardFor, countOf, discounted, dueCents, fitPoints, forVisitor, manyOf, numberOf, onFile, soldOut, takesPromo, times, wayOf, written, type Address, type Order, type OrderStatus, type Product } from '../../shared/rules.js'
 
 // Placing an order: the row in Orders, the points off the balance, one fewer on the shelf, and its receipt
 // by email.
@@ -28,9 +29,15 @@ interface Placing {
   takes: boolean
   /** The payment made their account, with so many points on it: their receipt says so. */
   account?: { points: number } | null
+  /** The code or referral email it was placed with, read from Codes: what it takes off is already in the
+   * price the order was worked out at (`product`). The order keeps which it was, and its receipt says so. */
+  taken?: Taken | null
+  /** What the order keeps of what was entered, where that is not `taken`'s own: an order to be looked at by
+   * hand keeps what its payment said, whether or not it is one of Shrug's any more. */
+  kept?: { code: string; referredBy: string }
 }
 
-async function place({ member, productRow, product, status, option, shipTo, paid = 0, payment = '', points = 0, takes, account = null }: Placing): Promise<{ order: Order; points: number; awarded: number }> {
+async function place({ member, productRow, product, status, option, shipTo, paid = 0, payment = '', points = 0, takes, account = null, taken = null, kept = keptOf(taken) }: Placing): Promise<{ order: Order; points: number; awarded: number }> {
   const balance = num(member.fields[F.member.points]) ?? 0
   // What buying it awards (shared/rules.ts): added to the balance with the order
   const awarded = takes ? awardFor(product) : 0
@@ -47,6 +54,10 @@ async function place({ member, productRow, product, status, option, shipTo, paid
     [F.order.shipTo]: shipTo,
     [F.order.payment]: payment,
     [F.order.placed]: new Date().toISOString(),
+    // What was entered at checkout, for Shrug to read: the code, or the email that works as one, as it stands
+    // in Codes; and, where it was an email, whose
+    ...(kept.code ? { [F.order.code]: kept.code } : {}),
+    ...(kept.referredBy ? { [F.order.referredBy]: kept.referredBy } : {}),
   })
   const names = new Map([[productRow.id, product.name]])
   if (payment) {
@@ -56,7 +67,7 @@ async function place({ member, productRow, product, status, option, shipTo, paid
     const first = same[0]
     if (first && first.id !== row.id) {
       await remove(T.orders, row.id).catch(() => {})
-      return { order: orderOf(first, names), points: balance, awarded: 0 }
+      return { order: orderOf(first, names, taken?.promo), points: balance, awarded: 0 }
     }
   }
   if (points > 0 || awarded > 0) {
@@ -66,12 +77,30 @@ async function place({ member, productRow, product, status, option, shipTo, paid
     await change(T.members, member.id, { [F.member.points]: balance - points + awarded, [F.member.seenPoints]: balance - points, [F.member.notified]: balance - points + awarded })
   }
   if (takes && product.left !== null) await change(T.products, productRow.id, { [F.product.left]: Math.max(0, product.left - 1) })
-  const order = orderOf(row, names)
+  const order = orderOf(row, names, taken?.promo)
   // Its receipt, by email (Dom, 1 Dec: "Confirmation emails, after purchasing a product"). It is sent from
   // here, past the point where one of two rows for the same payment has given way, so a payment is told of
   // once. The order stands whether or not the email goes: emails/send.ts never refuses
-  await sendOrder(member, order, { product, shipTo, awarded, account })
+  const receipt = sendOrder(member, order, { product, shipTo, awarded, account })
+  // And whoever's email was entered as the code is told that it was used (Dom, 1 Dec: "When someone uses your
+  // email address code to get $$ off"), from here for the same reason: once for an order. Only where the
+  // order stands (one to be looked at by hand is not yet anybody's), only to an address that has an account
+  // (an address in Codes is not otherwise one Shrug may write to), and never to the buyer. (The two are sent
+  // side by side: the buyer's checkout waits for neither longer than it would for its receipt alone)
+  const word = takes && taken?.promo.kind === 'referral' ? tellReferrer(taken.promo.email, member, order) : null
+  await Promise.all([receipt, word])
   return { order, points: balance - points + awarded, awarded }
+}
+
+/** Tells whoever's address was entered at checkout that it was. News, like a receipt: it undoes nothing, and
+ * whatever goes wrong with it is written to the log. */
+async function tellReferrer(email: string, buyer: Row, order: Order): Promise<void> {
+  try {
+    const referrer = await rowOf(email)
+    if (referrer && referrer.id !== buyer.id) await sendReferralUsed(referrer, undefined, order.id)
+  } catch (error) {
+    console.error('referral', error)
+  }
 }
 
 /** A request for something sold on request: nothing is taken, and Shrug writes back. */
@@ -80,9 +109,10 @@ export const request = (member: Row, productRow: Row, product: Product, option: 
 /** A place kept for a pre-order that has no price yet. */
 export const reserve = (member: Row, productRow: Row, product: Product, option: string) => place({ member, productRow, product, status: 'Pre-order', option, shipTo: '', takes: false })
 
-/** Bought with nothing left to pay: the points cover it (or it costs nothing). */
-export const withPoints = (member: Row, productRow: Row, product: Product, option: string, points: number, address: Address | string | null) =>
-  place({ member, productRow, product, status: product.status === 'Pre-order' ? 'Pre-order' : 'Points', option, shipTo: !address ? '' : typeof address === 'string' ? address : written(address), points, takes: true })
+/** Bought with nothing left to pay: the points cover it (or it costs nothing). `product` is at the price it
+ * was bought at: so many of it, and less whatever a code (`taken`) took off. */
+export const withPoints = (member: Row, productRow: Row, product: Product, option: string, points: number, address: Address | string | null, taken: Taken | null = null) =>
+  place({ member, productRow, product, status: product.status === 'Pre-order' ? 'Pre-order' : 'Points', option, shipTo: !address ? '' : typeof address === 'string' ? address : written(address), points, takes: true, taken })
 
 const shipToOf = (intent: Intent) => {
   const to = intent.shipping
@@ -93,8 +123,8 @@ const shipToOf = (intent: Intent) => {
 
 /** A payment that Stripe says has arrived, made into its order. Asked twice of the same payment, it answers
  * with the same order. If the money is in but the order no longer adds up (the last one went, the points
- * were spent elsewhere meanwhile, or the price was changed), nothing more is taken and the order is marked
- * for Shrug to look at. */
+ * were spent elsewhere meanwhile, the price was changed, or the code it was begun with is not what it was),
+ * nothing more is taken and the order is marked for Shrug to look at. */
 export async function settle(paymentId: string, forMember?: string): Promise<{ order: Order; points: number; awarded: number; member: Row } | { error: 'unpaid' | 'unknown' }> {
   const intent = await intentOf(paymentId)
   if (intent.status !== 'succeeded') return { error: 'unpaid' }
@@ -109,10 +139,20 @@ export async function settle(paymentId: string, forMember?: string): Promise<{ o
   const member = visitor ? (await rowFor(intent.metadata.email!, { shipTo: typed || shipToOf(intent), name: buyer.slice(0, 80) })).row : await one(T.members, intent.metadata.member ?? '')
   if (!member || (forMember && member.id !== forMember)) return { error: 'unknown' }
   const balance = num(member.fields[F.member.points]) ?? 0
+  // What it is, at the price for whoever paid: a visitor's payment was begun at the price for someone who is
+  // not logged in (its MSRP, where it has one: api/pay.ts), and is made into an order at that, whoever's
+  // account the order then is. A member's is the member's price
+  const stocked = productOf(productRow)
+  const product = stocked && visitor ? forVisitor(stocked) : stocked
+  // A code or a referral email entered at checkout is said on the payment, as the store wrote it when the
+  // payment began, and is read from Codes again here: the order is priced by what it is worth now
+  const entered = (intent.metadata.promo ?? '').trim()
+  const read = entered && product && takesPromo(product) ? await promoEntered(entered, str(member.fields[F.member.email])) : null
+  const taken = read && !('error' in read) ? read : null
   const orders = await all(T.orders)
   const already = orders.find((row) => str(row.fields[F.order.payment]) === paymentId)
-  if (already) return { order: orderOf(already, new Map([[productRow.id, str(productRow.fields[F.product.name])]])), points: balance, awarded: 0, member }
-  const product = productOf(productRow)
+  // (asked again of an order that stands with that code, its line says what the code took off, as it did the first time)
+  if (already) return { order: orderOf(already, new Map([[productRow.id, str(productRow.fields[F.product.name])]]), taken && str(already.fields[F.order.status]) !== 'Needs review' && str(already.fields[F.order.code]) === taken.code ? taken.promo : null), points: balance, awarded: 0, member }
   // It goes to the address on file. With none, the one the payment gave is used, and kept for next time. (A
   // visitor's goes where they said this time, whatever an account of that address has on file: nobody has
   // shown the account is theirs)
@@ -125,22 +165,23 @@ export async function settle(paymentId: string, forMember?: string): Promise<{ o
   const points = Number(intent.metadata.points ?? 0)
   // How many were paid for is said on the payment too (a book can be bought several at once): the sums are the lot's
   const count = product ? countOf(product, Number(intent.metadata.count ?? 1)) : 1
-  const lot = product ? times(product, count) : null
+  // (and the lot is at the price the code leaves it)
+  const lot = product ? discounted(times(product, count), taken?.promo) : null
   const said = manyOf(option, Number.isInteger(Number(intent.metadata.count)) ? Math.max(1, Number(intent.metadata.count)) : 1)
   // Whether the payment made their account, by the rule api/order.ts lets them in to it by: nobody Shrug has
   // listed, no number on it, and nothing ordered under it before. (Not by which of the page and Stripe made
   // the row: either may be the one that goes on to place the order.) Their receipt then says they have one
   const account = visitor && !listed(member) && !phoneOn(member) && !orders.some((row) => list(row.fields[F.order.member]).includes(member.id)) ? { points: balance } : null
+  // (a code that was entered and is not Shrug's any more, or is the buyer's own address, takes nothing off:
+  // the payment is then not what the order comes to, which is what marks it)
   const sound = !!lot && wayOf(lot) === 'buy' && !soldOut(lot) && Number.isInteger(points) && points === fitPoints({ points: balance }, lot, points) && dueCents(lot, points) === intent.amount_received
   if (!lot || !sound) {
     const shown = product ?? ({ ...EMPTY, id: productRow.id, name: str(productRow.fields[F.product.name]) } as Product)
-    return { ...(await place({ member, productRow, product: shown, status: 'Needs review', option: said, shipTo, paid, payment: paymentId, takes: false, account })), member }
+    return { ...(await place({ member, productRow, product: shown, status: 'Needs review', option: said, shipTo, paid, payment: paymentId, takes: false, account, kept: keptOf(taken, entered) })), member }
   }
-  return { ...(await place({ member, productRow, product: lot, status: lot.status === 'Pre-order' ? 'Pre-order' : 'Paid', option: manyOf(option, count), shipTo, paid, payment: paymentId, points, takes: true, account })), member }
+  return { ...(await place({ member, productRow, product: lot, status: lot.status === 'Pre-order' ? 'Pre-order' : 'Paid', option: manyOf(option, count), shipTo, paid, payment: paymentId, points, takes: true, account, taken })), member }
 }
 
 const EMPTY: Omit<Product, 'id' | 'name'> = {
   kind: 'Other', status: 'Available', visibleTo: [], points: null, floor: null, postage: null, description: '', picture: null, pictures: [], hasFile: false, options: [], editionOf: null, left: null, limited: false, needsAddress: false, place: 0,
 }
-
-

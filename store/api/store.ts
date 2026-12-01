@@ -10,12 +10,15 @@ import { trouble } from './_lib/who.js'
 // ones that are for anyone, to read, and the listed ones by name, closed). A member is shown what is in the
 // store for them, the updates they are shown (documents are not for sale and are not among the products: an
 // LP's are an LP's alone), what they have ordered, and their card, balance and address.
+//
+// Either is told that the store takes a code or a referral email at checkout (`promos`: api/promo.ts reads
+// one), which is what puts the field for it there.
 export async function GET(request: Request) {
   try {
     const session = sessionOf(request)
     const row = session ? await rowOf(session.email) : null
     // Nobody signed in, or someone whose row has been taken out of Members: a visitor, with no session
-    if (!row) return json({ status: 'visitor', products: await shelvesForAVisitor(), updates: await updatesForAVisitor(), stripeKey: env.stripePublic }, { headers: { 'Set-Cookie': noSessionCookie() } })
+    if (!row) return json({ status: 'visitor', products: await shelvesForAVisitor(), updates: await updatesForAVisitor(), stripeKey: env.stripePublic, promos: true }, { headers: { 'Set-Cookie': noSessionCookie() } })
     const member = memberOf(row)
     const { products, rows } = await shelvesFor(member)
     const { orders } = await ordersFor(member.id, rows)
@@ -29,6 +32,7 @@ export async function GET(request: Request) {
       updates: updatesFor(member, rows, orders),
       orders,
       stripeKey: env.stripePublic,
+      promos: true,
     })
   } catch (error) {
     return trouble('store', error)

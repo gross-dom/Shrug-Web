@@ -1,5 +1,5 @@
 import { all, F, files, list, num, str, T, type Row } from './airtable.js'
-import { forVisitor, mayHave, updateOf, VISITOR, type Kind, type Member, type Order, type OrderStatus, type Product, type Status, type Update } from '../../shared/rules.js'
+import { forVisitor, mayHave, promoLine, updateOf, VISITOR, type Kind, type Member, type Order, type OrderStatus, type Product, type Promo, type Status, type Update } from '../../shared/rules.js'
 
 // The store's shelves and a member's orders, read from Airtable and put into the shapes the rules work with.
 
@@ -14,15 +14,28 @@ export function productOf(row: Row): Product | null {
   const kind = str(f[F.product.kind]) as Kind
   // Airtable's links to a picture last a couple of hours, which is longer than a page is looked at
   const pictured = files(f[F.product.picture])
+  // Somewhere else it is bought (Products → Link: Dom, 1 Dec, a book Shrug likes and does not sell, with
+  // "Purchase on Amazon" where its button would be). Only a web address is one. Such a thing is shown, and has
+  // no price here: whatever figures its row has are not sent, and it cannot be ordered (shared/rules.ts)
+  const said = str(f[F.product.link]).trim()
+  const link = /^https?:\/\/\S+$/i.test(said) ? said : null
+  // What it costs someone who is not logged in, in dollars, where it has such a price (Products → MSRP: Dom, 1
+  // Dec, a chair is $1,200 logged out and $1,000 logged in). A visitor is sent it at that, and a member at
+  // theirs with this beside it (`forVisitor`, `msrpOver`)
+  const msrp = num(f[F.product.msrp])
   return {
     id: row.id,
     name,
     kind: KINDS.includes(kind) ? kind : 'Other',
     status: status as Status,
     visibleTo: list(f[F.product.visibleTo]),
-    points: num(f[F.product.points]),
-    floor: num(f[F.product.floor]),
-    postage: num(f[F.product.postage]),
+    points: link ? null : num(f[F.product.points]),
+    floor: link ? null : num(f[F.product.floor]),
+    msrp: !link && msrp !== null && msrp > 0 ? msrp : null,
+    link,
+    // (who it is by, for a book that is somebody else's: Products → By)
+    by: str(f[F.product.by]).trim() || null,
+    postage: link ? null : num(f[F.product.postage]),
     description: str(f[F.product.description]).trim(),
     // The first, small, is what the display and the foot show; a product's own screen has every one, whole
     picture: pictured[0] ? (pictured[0].thumbnails?.large?.url ?? pictured[0].url ?? null) : null,
@@ -81,9 +94,15 @@ export function updatesFor(member: Pick<Member, 'roles' | 'funds'>, rows: Row[],
     .filter((update): update is Update => !!update)
 }
 
-export function orderOf(row: Row, names: Map<string, string>): Order {
+/** A row of Orders as an order. `taken` is the code or referral email it was placed with, where whoever asks
+ * has just read it (placing it): its line then says what it took off, as the receipt does. Read back later,
+ * the line is what the row keeps, Orders → Code and Referred by: which it was, and not how much. */
+export function orderOf(row: Row, names: Map<string, string>, taken?: Promo | null): Order {
   const f = row.fields
   const productId = list(f[F.order.product])[0] ?? ''
+  const code = str(f[F.order.code]).trim()
+  const referredBy = str(f[F.order.referredBy]).trim()
+  const promo = taken ? promoLine(taken) : referredBy ? `Referred by ${referredBy}` : code ? `Code ${code}` : ''
   return {
     id: row.id,
     reference: str(f[F.order.reference]),
@@ -95,6 +114,7 @@ export function orderOf(row: Row, names: Map<string, string>): Order {
     points: num(f[F.order.points]) ?? 0,
     paid: num(f[F.order.paid]) ?? 0,
     placed: str(f[F.order.placed]),
+    ...(promo ? { promo } : {}),
   }
 }
 

@@ -53,32 +53,52 @@ export function phoneOf(typed: unknown): string | null {
 
 // ---- Whole domains on the list (Dom, 1 Dec: "We do want the ability to whitelist entire email handles
 // (...@ramp.com)"). Shrug lists a domain, and an account made with an address at it is on the list from the
-// start: it is given a Role, and no fund. Which domains are listed is Shrug's to say (the demo's are samples:
+// start: it is given a Role, and no fund. Which domains are listed, and the Role each gives, is Shrug's to say
+// (the real store reads them from Airtable, Domains: api/_lib/domains.ts; the demo's are samples:
 // shared/sample.ts); what being at one means is said here, once, for the demo and the server alike.
 //
 // An address counts only once it is proved: whoever makes the account is sent six digits at that address
 // first, as anyone on the list is, and a phone number counts for them only after. A domain typed is not a
 // domain owned.
 
+/** A domain on Shrug's list, and the Role its addresses are given (Dom, 2 Dec: Domains, in Airtable). */
+export interface ListedDomain {
+  domain: string
+  /** Investor or Founder. Left out, or anything else, it is Investor (`roleOfDomain`). */
+  role?: string | null
+}
+
 /** The part of an address after its @, in small letters; nothing where it is not an address. */
 export const domainOf = (email: string): string => /^[^\s@]+@([^\s@]+\.[^\s@]+)$/.exec(email.trim().toLowerCase())?.[1] ?? ''
 
-/** Whether an address is at one of the listed domains: at that domain itself (someone@ramp.com for ramp.com).
- * An address at a part of it (someone@mail.ramp.com) or at a name that only ends or begins as it does
- * (someone@notramp.com, someone@ramp.com.example.com) is not. */
-export const atListedDomain = (email: string, domains: readonly string[]): boolean => {
+/** The listed domain an address is at, or nothing: at that domain itself (someone@ramp.com for ramp.com). An
+ * address at a part of it (someone@mail.ramp.com) or at a name that only ends or begins as it does
+ * (someone@notramp.com, someone@ramp.com.example.com) is at none. Capitals do not matter, and a domain may be
+ * written with its @ (@ramp.com). A domain listed twice is taken as the first of the two has it. */
+const listingOf = <D extends ListedDomain>(email: string, domains: readonly D[]): D | undefined => {
   const domain = domainOf(email)
-  return !!domain && domains.some((listed) => listed.trim().toLowerCase().replace(/^@/, '') === domain)
+  return domain ? domains.find((listed) => listed.domain.trim().toLowerCase().replace(/^@/, '') === domain) : undefined
 }
+/** Whether an address is at one of the listed domains. */
+export const atListedDomain = (email: string, domains: readonly ListedDomain[]): boolean => !!listingOf(email, domains)
 
-/** The Role an account is given for its domain alone. It is the least any of the three says of someone:
- * Founder says they started one of Shrug's companies, and LP that they are in a fund, which opens that fund's
- * updates to them. Investor puts them on the list, in the group Investors, and in no fund. */
+/** The Role an account is given for its domain alone, where its domain says no other. It is the least any of
+ * the three says of someone: Founder says they started one of Shrug's companies, and LP that they are in a
+ * fund, which opens that fund's updates to them. Investor puts them on the list, in the group Investors, and
+ * in no fund. */
 export const DOMAIN_ROLE = 'Investor'
+/** The Roles a domain can give (Dom, 2 Dec: Investor or Founder). A domain makes nobody an LP, who is in a
+ * fund and reads its updates, and nobody one of Shrug's team: those are said of a person, on their own row. */
+export const DOMAIN_ROLES: readonly string[] = ['Investor', 'Founder']
+/** The Role a listed domain gives: the one it says, where that is one a domain can give, and Investor otherwise. */
+export const roleOfDomain = (said: string | null | undefined): string => DOMAIN_ROLES.find((role) => role.toLowerCase() === (said ?? '').trim().toLowerCase()) ?? DOMAIN_ROLE
 
-/** What an account at a listed domain begins as: on the list, with the one Role and no fund. Null for an
- * address at no listed domain, which begins as any account does (a standard user, with no Role). */
-export const listedByDomain = (email: string, domains: readonly string[]): Pick<Member, 'roles' | 'funds'> | null => (atListedDomain(email, domains) ? { roles: [DOMAIN_ROLE], funds: [] } : null)
+/** What an account at a listed domain begins as: on the list, with the one Role its domain gives and no fund.
+ * Null for an address at no listed domain, which begins as any account does (a standard user, with no Role). */
+export const listedByDomain = (email: string, domains: readonly ListedDomain[]): Pick<Member, 'roles' | 'funds'> | null => {
+  const listing = listingOf(email, domains)
+  return listing ? { roles: [roleOfDomain(listing.role)], funds: [] } : null
+}
 
 /** The end of a number, to say where a code went without saying the number. */
 export const endOf = (phone: string): string => phone.slice(-2)
@@ -297,8 +317,9 @@ export interface Order {
   points: number
   paid: number
   placed: string
-  /** What was entered at checkout as a code or a referral, as the order keeps it: "Code VIP10, 10% off", or
-   * "Referred by ada@example.com". */
+  /** What was entered at checkout as a code or a referral email, as the order keeps it: "Code VIP10, 10% off",
+   * or "Referred by ada@example.com, 10% off" (`promoLine`). An order read back from Airtable says which it
+   * was and not how much it took off: Orders keeps the one and has no column for the other. */
   promo?: string
 }
 
@@ -357,31 +378,72 @@ export const mostPoints = (member: Pick<Member, 'points'>, product: Priced): num
 export const dueCents = (product: Priced, points: number): number => priceCents(product) - points * (100 / POINTS_PER_DOLLAR) + postageCents(product)
 
 // ---- A code, or who sent them (Dom, 1 Dec: "Enter code or referral email", at every checkout). One field
-// takes either. A code is one of Shrug's, and takes a share off the price: the thing is then priced at what
-// is left, so every sum above (the points it will take, its floor, what is left to pay) is the sum for the
-// thing at that price, on the page and on the server alike. An email address is whoever sent them: it takes
-// nothing off, and is kept with the order for Shrug to read. Which codes there are, and what each takes off,
-// is Shrug's to say: the page is told by the store it asks (`promo` in src/backend.ts).
+// takes either: a code of Shrug's (VIP10), or the email address of whoever sent them, which works as a code
+// does (Dom, 2 Dec: "We will add the emails & codes in Airtable"). Either takes a share off the price: the
+// thing is then priced at what is left, so every sum above (the points it will take, its floor, what is left
+// to pay) is the sum for the thing at that price, on the page and on the server alike. Which codes and which
+// addresses there are, and what each takes off, is Shrug's to say (the real store reads them from Airtable,
+// Codes: api/_lib/promos.ts; the demo's are samples: shared/sample.ts). An address that is not one of them is
+// refused, as a code that is not one is; and nobody's own address is their code. The page is told by the store
+// it asks (`promo` in src/backend.ts), and the store reads what was entered again when the order is placed.
 
-/** What was entered, once the store has read it. */
-export type Promo = { kind: 'code'; code: string; percent: number } | { kind: 'referral'; email: string }
+/** One of the codes Shrug keeps: a code, or an email address that works as one, and the share of the price it
+ * takes off, as a number of percent (10 is 10%). */
+export interface CodeListed {
+  code: string
+  percent: number
+}
+/** What was entered, once the store has read it: a code, or the address of whoever sent them, and what it takes off. */
+export type Promo = { kind: 'code'; code: string; percent: number } | { kind: 'referral'; email: string; percent: number }
+/** Why what was entered is not taken: `promo`, it is not one Shrug keeps; `own`, it is their own address. */
+export type PromoRefusal = { error: 'promo' | 'own' }
 /** What was typed, by its shape alone: an address is a referral, and anything else that could be a code is one. */
 export const promoTyped = (typed: string): { kind: 'code'; code: string } | { kind: 'referral'; email: string } | null => {
   const text = typed.trim()
   if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text) && text.length <= 254) return { kind: 'referral', email: text.toLowerCase() }
   return /^[A-Za-z0-9][A-Za-z0-9_-]{1,31}$/.test(text) ? { kind: 'code', code: text.toUpperCase() } : null
 }
-/** A thing at the price a code leaves it: so much of its price off, to the nearest point (ten cents), and its
- * floor no more than that. A referral, or nothing entered, leaves it as it was. */
+/** What was entered as it goes with an order, and as a row of Codes is found by: the code, or the address. */
+export const promoKey = (promo: Promo): string => (promo.kind === 'code' ? promo.code : promo.email)
+/** The one of Shrug's codes that was typed, or nothing. Capitals do not matter. One that takes nothing off
+ * (no percent above 0) is as if it were not there. */
+export const codeListed = <C extends CodeListed>(typed: string, codes: readonly C[]): C | undefined => {
+  const read = promoTyped(typed)
+  const key = read ? (read.kind === 'code' ? read.code : read.email).toLowerCase() : ''
+  return key ? codes.find((listed) => listed.code.trim().toLowerCase() === key && listed.percent > 0) : undefined
+}
+/** What was entered, read against the codes there are. Null where nothing was entered. `own` is the buyer's
+ * own address (a member's, or the one a visitor typed for their receipt): nobody is their own referral, whether
+ * or not their address is one of the codes. */
+export const promoOf = (typed: string | null | undefined, codes: readonly CodeListed[], own = ''): Promo | PromoRefusal | null => {
+  if (!typed?.trim()) return null
+  const read = promoTyped(typed)
+  if (!read) return { error: 'promo' }
+  if (read.kind === 'referral' && read.email === own.trim().toLowerCase()) return { error: 'own' }
+  const listed = codeListed(typed, codes)
+  if (!listed) return { error: 'promo' }
+  const percent = Math.min(100, listed.percent)
+  return read.kind === 'code' ? { kind: 'code', code: read.code, percent } : { kind: 'referral', email: read.email, percent }
+}
+/** Whether a code comes off it: only something bought has a price to take a share off, and a document (an
+ * update, a Library book: unlocked with points, not sold) is not one. */
+export const takesPromo = (product: Pick<Product, 'kind' | 'status' | 'points'>): boolean => product.kind !== 'Document' && wayOf(product) === 'buy' && priceCents(product) > 0
+/** A thing at the price a code, or a referral email, leaves it: so much of its price off, to the nearest
+ * point (ten cents), and its floor no more than that. Nothing entered leaves it as it was. */
 export const discounted = <P extends Priced>(product: P, promo: Promo | null | undefined): P => {
-  if (promo?.kind !== 'code' || !(promo.percent > 0) || !product.points) return product
+  if (!promo || !(promo.percent > 0) || !product.points) return product
   const points = Math.max(0, Math.round(product.points * (1 - Math.min(100, promo.percent) / 100)))
   return { ...product, points, floor: product.floor === null ? null : Math.min(product.floor, points / POINTS_PER_DOLLAR) }
 }
 /** What a code takes off, in cents. */
 export const offByCode = (product: Priced, promo: Promo | null | undefined): number => priceCents(product) - priceCents(discounted(product, promo))
-/** What the order keeps of it. */
-export const promoLine = (promo: Promo): string => (promo.kind === 'code' ? `Code ${promo.code}, ${promo.percent}% off` : `Referred by ${promo.email}`)
+/** What it is called where the sums say what it took off: "Code VIP10", "Referred by ada@example.com". */
+export const promoName = (promo: Promo): string => (promo.kind === 'code' ? `Code ${promo.code}` : `Referred by ${promo.email}`)
+/** What the order keeps of it: "Code VIP10, 10% off", "Referred by ada@example.com, 10% off". */
+export const promoLine = (promo: Promo): string => `${promoName(promo)}, ${promo.percent}% off`
+/** That line as a receipt's row, on the page and in the email alike: what the row is called, and what it says
+ * ("Code": "VIP10, 10% off"; "Referred by": "ada@example.com, 10% off"). */
+export const promoRow = (line: string): [name: string, says: string] => [/^Code /.test(line) ? 'Code' : 'Referred by', line.replace(/^(Code|Referred by) /, '')]
 
 /** The least a card payment can be. Under it, the points are eased off until the payment is this much or nothing. */
 export const LEAST_PAYMENT = 50

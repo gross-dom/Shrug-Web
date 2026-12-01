@@ -17,9 +17,10 @@ import { answersEmail, dispatchedEmail, orderEmail, photoEmail, pointsEmail, rea
 // whatever went wrong is written to the log. Until email is switched on (Resend's key and a sender set on the
 // server) nothing is sent and nothing is said of it.
 //
-// Two are sent by the store as it is (besides the sign-in code, which ../mail.ts sends): an order's receipt
-// (orders.ts), and the welcome (api/verify.ts, api/link.ts). The rest are written and held to their words, and
-// wait for something to call them: each says here what that is.
+// Three are sent by the store as it is (besides the sign-in code, which ../mail.ts sends): an order's receipt
+// (orders.ts), the welcome (api/verify.ts, api/link.ts), and word to whoever's email was entered at checkout
+// as the code that it was used (orders.ts). The rest are written and held to their words, and wait for
+// something to call them: each says here what that is.
 //
 // Members → No emails is kept to: ticked, a member is sent nothing about points, no welcome, and no word of a
 // referral or a photo. What is about an order of theirs, and the code they sign in with, they are always
@@ -76,13 +77,26 @@ export function sendOrder(member: Row, order: Order, more: { product: Pick<Produ
   return told('order', addressOf(member), () => orderEmail({ order, thing, shipTo: more.shipTo, awarded: more.awarded, account: more.account, site: env.site }), { key: `order-${order.id}` })
 }
 
-/** 5. The welcome, once: when someone's account is made by their signing in (api/verify.ts), and the first
- * time someone on Shrug's list gets in (api/verify.ts, api/link.ts). An account made by a payment is welcomed
- * in its receipt instead. */
+/** 5. The welcome, once: when someone's account is made by their signing in (api/verify.ts: with a number,
+ * or, for an address at a domain Shrug has listed, by proving its inbox, which makes it on the list), and the
+ * first time someone on Shrug's list gets in (api/verify.ts, api/link.ts). An account made by a payment is
+ * welcomed in its receipt instead. */
 export function sendWelcome(member: Row): Promise<boolean> {
   if (quiet(member)) return Promise.resolve(false)
   const to = addressOf(member)
   return told('welcome', to, () => welcomeEmail({ listed: listed(member), lp: list(member.fields[F.member.role]).includes('LP'), points: num(member.fields[F.member.points]) ?? 0, site: env.site, stop: stopLink(to) }), { key: `welcome-${member.id}`, stops: true })
+}
+
+/** 6. Someone entered a member's address at checkout as who sent them, and their order stands (orders.ts,
+ * `place`, beside the receipt: an email address works as a code where Shrug keeps it in Codes). It is told the
+ * referrer's own row, so it can only ever go to someone who has an account: an address typed at a checkout,
+ * or kept in Codes, is not otherwise one Shrug may write to. `reward` is what they are given for it, as a
+ * sentence, if anything (nothing is, yet). `order` is the order's id: the email is handed to Resend under it,
+ * so that an order is told of once. */
+export function sendReferralUsed(referrer: Row, reward?: string, order?: string): Promise<boolean> {
+  if (quiet(referrer)) return Promise.resolve(false)
+  const to = addressOf(referrer)
+  return told('referral', to, () => referralEmail({ reward, site: env.site, stop: stopLink(to) }), { key: order ? `referral-${order}` : undefined, stops: true })
 }
 
 // ---- Written, and waiting for something to call them
@@ -126,16 +140,6 @@ export async function sendPoints(member: Row): Promise<'sent' | 'noted' | 'nothi
   if (!went) return 'failed'
   await change(T.members, member.id, { [F.member.notified]: owed.balance })
   return 'sent'
-}
-
-/** 6. Someone entered a member's address at checkout as who sent them. Nothing calls this yet: the server
- * does not take a code or a referral (api/order.ts and api/pay.ts say where it will). It is told the
- * referrer's own row, so it can only ever go to someone who has an account: an address typed at a checkout is
- * not otherwise one Shrug may write to. `reward` is what they are given for it, as a sentence, if anything. */
-export function sendReferralUsed(referrer: Row, reward?: string): Promise<boolean> {
-  if (quiet(referrer)) return Promise.resolve(false)
-  const to = addressOf(referrer)
-  return told('referral', to, () => referralEmail({ reward, site: env.site, stop: stopLink(to) }), { stops: true })
 }
 
 /** A reservation can now be had. Nothing calls this yet: Orders → Status is set to Ready by hand in Airtable. */

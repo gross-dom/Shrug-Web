@@ -56,7 +56,7 @@ export interface Asked {
   /** Apple Pay will give the address (the one saved in it), so none is typed: it is kept on file, as a typed one is. */
   wallet?: boolean
   /** A code or a referral email, as it was entered at checkout and accepted (`promo`, below). The store reads
-   * it again for itself: a code it does not know refuses the order, and nothing is taken. */
+   * it again for itself: one it does not know refuses the order, and nothing is taken. */
   promo?: string
 }
 
@@ -67,8 +67,9 @@ export interface Backend {
   pay(asked: Asked): Promise<PayStart | Failed>
   /** A payment made: the order it becomes. In the demo there is no payment, only what was asked for. */
   paid(payment: string, asked: Asked): Promise<Placed | Failed>
-  /** What was entered at checkout as a code or a referral email, read: a code of Shrug's and what it takes
-   * off, or the address of whoever sent them. `promo` where it is neither, `own` where the address is their own. */
+  /** What was entered at checkout as a code or a referral email, read: a code of Shrug's, or the address of
+   * whoever sent them where Shrug keeps it as one, and what it takes off. `promo` where it is neither (any
+   * other address is refused, as any other code is), `own` where the address is their own. */
   promo(typed: string): Promise<{ ok: true; promo: Promo } | Failed>
   /** Keeps an address on file. */
   address(shipTo: string): Promise<{ ok: true; shipTo: string } | Failed>
