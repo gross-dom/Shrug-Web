@@ -67,7 +67,7 @@ const check = (name, ok, detail = '') => {
   /** A small button, as Own's "Own today" is: 38 tall, in 14px type, and no wider than a part of its row. */
   const small = (row) => row.tall === 38 && row.type === '14px' && row.wide < row.room / 2 && row.atRight && row.atLeft && row.beside
   /** What checkout has in it, from its head down, each part by a word; whether each stands under the one before; and where the keyboard is. */
-  const checkoutParts = (frame = f) => frame.locator('.ui-col').first().evaluate((col) => { const all = [...col.querySelectorAll('.co-head, .ui-item, .ui-pair input, textarea.ui-area, .ui-split, .ui-card.rows, .ui-promo, .ui-pay')]; const word = (el) => (el.matches('.co-head') ? 'heading' : el.matches('.ui-item') ? 'the chair' : el.matches('input[type=email]') ? 'email' : el.matches('.ui-pair input') ? 'name' : el.matches('textarea') ? 'address' : el.matches('.ui-split') ? 'address on file' : el.matches('.ui-card') ? 'sums' : el.matches('.ui-promo') ? 'code' : 'ways to pay'); const tops = all.filter((el) => !el.matches('.co-head')).map((el) => el.getBoundingClientRect().top); const on = document.activeElement; return { parts: all.map(word).join(' > '), down: tops.every((y, i) => i === 0 || y > tops[i - 1]), keyboard: on && col.contains(on) ? word(on) : null, pays: [...col.querySelectorAll('.ui-pay .ui-btn')].map((b) => b.textContent.trim()).join(' | ') } })
+  const checkoutParts = (frame = f) => frame.locator('.ui-col').first().evaluate((col) => { const all = [...col.querySelectorAll('.co-head, .ui-item, .ui-pair input, textarea.ui-area, .ui-split, .ui-card.rows, .ui-promo, .ui-pay')]; const word = (el) => (el.matches('.co-head') ? 'heading' : el.matches('.ui-item') ? 'the chair' : el.matches('input[type=email]') ? 'email' : el.matches('.ui-pair input') ? 'name' : el.matches('textarea') ? 'address' : el.matches('.ui-split') ? 'address on file' : el.matches('.ui-card') ? 'sums' : el.matches('.ui-promo') ? 'code' : 'ways to pay'); const tops = all.filter((el) => !el.matches('.co-head')).map((el) => el.getBoundingClientRect().top); const on = document.activeElement; return { parts: all.map(word).join(' > '), down: tops.every((y, i) => i === 0 || y > tops[i - 1] || (y === tops[i - 1] && all.filter((el) => !el.matches('.co-head'))[i].matches('input[type=email]'))), beside: (() => { const [n, e] = [col.querySelector('.ui-pair input:not([type=email])'), col.querySelector('.ui-pair input[type=email]')].map((el) => el?.getBoundingClientRect()); return n && e ? Math.round(n.top) === Math.round(e.top) && n.right <= e.left : null })(), keyboard: on && col.contains(on) ? word(on) : null, pays: [...col.querySelectorAll('.ui-pay .ui-btn')].map((b) => b.textContent.trim()).join(' | ') } })
   /** What of checkout is in sight when it has come to rest: each thing it asks for and its ways to pay, whole, between the heading at the head of its column and the column's foot; and how far the column has been scrolled. */
   const inSight = (frame = f) => frame.locator('.ui-col').first().evaluate((col) => { const head = col.querySelector('.co-head').getBoundingClientRect(); const c = col.getBoundingClientRect(); const seen = (el) => { if (!el) return null; const r = el.getBoundingClientRect(); return r.top >= head.bottom - 1 && r.bottom <= c.bottom + 1 }; return { name: seen(col.querySelector('.ui-pair input[type=text]')), email: seen(col.querySelector('.ui-pair input[type=email]')), address: seen(col.querySelector('textarea.ui-area')), pays: [...col.querySelectorAll('.ui-pay .ui-btn')].every(seen), scrolled: Math.round(col.scrollTop), taller: col.scrollHeight - col.clientHeight } })
   const logIn = async (email, phone, name) => {
@@ -238,8 +238,8 @@ const check = (name, ok, detail = '') => {
   check('a visitor is shown its price, the MSRP: $1,300 for a painted chair, $70 to send it, $1,370 in all', /\| Price \| \$1,300 \| Shipping \| \$70 \| Total \| \$1,370 \|/.test(pg.col) && pg.title === 'Scuderia Red', pg.col)
   check('nothing of a member’s price is on a visitor’s page: no MSRP struck through, no VIP price, no points, and not the figure a member pays', (await f.locator('.ui-card.rows dt').allInnerTexts()).join(' | ') === 'Price | Shipping | Total' && !/\| MSRP \||\| VIP price \||points/i.test(pg.col) && (await f.locator('.ui-card.rows .msrp, .ui-card.rows s').count()) === 0 && !/1,100|1,150/.test(await f.locator('body').innerText()), pg.col)
   check('under the sums it says that members pay less, with the way to that price: "Log in for the VIP price"; nothing asks them to "enquire"', (await f.locator('.ui-vip').innerText()).replace(/\s+/g, ' ').trim() === 'Members pay less. Log in for the VIP price' && (await f.locator('.ui-vip button').innerText()).trim() === 'Log in for the VIP price' && !/enquire/i.test(pg.col), pg.col)
-  // (the way in is a button drawn as a link, in the line it is in: `.ui-link` on a button has nothing to take the
-  // browser's own grey ground and border off it, as the page's other two such buttons have: an app bug, 1 Dec, left failing)
+  // (the way in is a button drawn as a link, in the line it is in: nothing of the browser's own grey button, its
+  // ground or its border, is left on it)
   const way = await f.locator('.ui-vip').evaluate((line) => { const b = line.querySelector('button'); const cs = getComputedStyle(b); const l = getComputedStyle(line); return { ground: cs.backgroundColor, border: cs.borderTopWidth, type: cs.fontSize, lineType: l.fontSize, hand: cs.cursor, tall: Math.round(b.getBoundingClientRect().height), oneLine: Math.abs(b.getBoundingClientRect().bottom - line.getBoundingClientRect().bottom) <= 16 } })
   check('the way to the VIP price is drawn as a link in the line that says so, in the line’s own size of type: it has no ground and no border of its own, as the browser’s own grey button has', /rgba\(0, 0, 0, 0\)|transparent/.test(way.ground) && way.border === '0px' && way.type === way.lineType, JSON.stringify(way))
   let row = await ownRow()
@@ -256,9 +256,10 @@ const check = (name, ok, detail = '') => {
   let sight = await inSight()
   pg = await page()
   at = await inFrame()
-  check('a visitor’s checkout has no reminder of the chair at its head: it asks their name, their email and where it goes, then says the sums, then has the field for a code and the two ways to pay', parts.parts === 'heading > name > email > address > sums > code > ways to pay' && parts.down && parts.pays === 'Pay with Apple Pay | Pay with card' && (await f.locator('.ui-item').count()) === 0, JSON.stringify(parts))
-  // (in the window as it opens the column is some 50 taller than its room, and is taken to its foot for the ways to
-  // pay: what is scrolled away under the heading is the first thing asked, their name. An app bug, 1 Dec, left failing)
+  check('a visitor’s checkout has no reminder of the chair at its head: it asks their name and their email, side by side, and where it goes, then says the sums, then has the field for a code and the two ways to pay; the keyboard is in the first of them, their name', parts.parts === 'heading > name > email > address > sums > code > ways to pay' && parts.down && parts.beside === true && parts.keyboard === 'name' && parts.pays === 'Pay with Apple Pay | Pay with card' && (await f.locator('.ui-item').count()) === 0, JSON.stringify(parts))
+  // (a chair's checkout is set closely, a visitor's name and email on one line, so that in the window as it opens
+  // all of it is in sight; and it is not taken to its foot, as other checkouts are: what it asks first is what they
+  // are shown first)
   check('as it opens, everything it asks a visitor for is in sight under its heading, their name first, and so are the ways to pay: nothing they have to fill in is scrolled away', sight.name && sight.email && sight.address && sight.pays, JSON.stringify(sight))
   check('its sums are the visitor’s: $1,300, $70 to send it, $1,370, with no points and no member’s price; and it fits the window', /^Checkout \| Your name \| Email for the receipt \| Ship to \| Price \| \$1,300 \| Shipping \| \$70 \| Total \| \$1,370 \| Code or referral email \| Apply \|/.test(pg.col) && !/MSRP|VIP price|points/i.test(pg.col) && at.over <= 0 && at.wide <= 0, pg.col)
   await f.locator('.co-head a[aria-label="Back to Scuderia Red"]').click()
@@ -270,8 +271,8 @@ const check = (name, ok, detail = '') => {
   await p.waitForTimeout(500)
   const sheet = await p.evaluate(() => ({ up: !!document.querySelector('.account'), head: document.querySelector('.account__head')?.textContent ?? null, lead: document.querySelector('.account__lead')?.textContent ?? null, keyboard: document.activeElement?.type ?? null }))
   check('"Log in for the VIP price" lets down the desk’s own Log In over the chair’s page, with the keyboard in it', sheet.up && sheet.keyboard === 'email' && (await studio()).view === 'buy', JSON.stringify(sheet))
-  // (the sheet is still headed as it was when a chair had no price for a visitor at all: an app bug, 1 Dec, left failing)
-  check('and the sheet does not ask them to log in "to enquire": they have been told the price, and it is the VIP price they are logging in for', !!sheet.head && !/enquire/i.test(sheet.head), JSON.stringify(sheet))
+  // (the sheet says what it was let down for: not "to enquire", as it did when a chair had no price for a visitor at all)
+  check('and the sheet does not ask them to log in "to enquire": they have been told the price, and it is the VIP price they are logging in for, which is what the sheet is headed', sheet.head === 'Log in for the VIP price' && !/enquire/i.test(`${sheet.head} ${sheet.lead}`), JSON.stringify(sheet))
   await logIn('riley@example.test', '4155550134', 'Riley Chen')
   await f.locator('.ui-card.rows .msrp').waitFor({ timeout: 20000 }).catch(() => {})
   await p.waitForTimeout(600)
@@ -330,9 +331,8 @@ const check = (name, ok, detail = '') => {
   // (Dom, 1 Dec: "Make the checkout button small to match with the checkout button in the ArtStore")
   row = await ownRow()
   check('at its foot is the row: what it comes to, with their points off and the shipping on, at the left, and the small button, "Buy", at the right; the button no longer carries the figure', /^\$1,150 · /.test(row.says) && row.button === 'Buy' && small(row) && !/Buy for/.test(pg.col), JSON.stringify(row))
-  // (the row says how the chair stands as Own's says it of a piece, by the store's own word for it; but the
-  // studio has just said this color is made to order, in two to three weeks: an app bug, 1 Dec, left failing)
-  check('the row does not say that a color made to order is "Available now": the studio they came from says "Made to Order · 2–3 weeks"', !/Available now/.test(row.says), row.says)
+  // (the row says how the chair stands, and of one of the sixteen more it says what the studio has just said of it)
+  check('the row does not say that a color made to order is "Available now": it says what the studio they came from says, "Made to Order · 2–3 weeks"', !/Available now/.test(row.says) && / · Made to Order · 2–3 weeks$/.test(row.says), row.says)
   check('the chair’s page fits the window', at.over <= 0 && at.wide <= 0, JSON.stringify(at))
   // Its pictures are the renders of the chair on a backdrop of its color, and nothing else (Dom, 27 Nov): the
   // landscape first, which fills the panel and is cut to its middle where the panel is another shape, as
@@ -417,9 +417,8 @@ const check = (name, ok, detail = '') => {
   await p.waitForTimeout(900)
   s = await studio()
   levels.lined = await level()
-  // (the button stands a fixed 8 over the foot, which is the middle of a name on one line over its tags, 66 tall,
-  // and of nothing taller: an app bug, 1 Dec, left failing. A name on two lines is 100 tall, and one with a line
-  // under it 94)
+  // (a name on one line over its tags is 66 tall, a name on two lines 100, and one with a line under it 94: the
+  // button is lifted off the foot by what each takes, measured)
   check('the button is level with the name and tags where they are taller, too: under a name on two lines (Championship Green), and under one with a line beneath it (Alexandrite, "Turn it to see it shift.")', levels.long.name === 'Championship Green' && levels.long.off <= 1 && levels.lined.name === 'Alexandrite' && levels.lined.off <= 1, JSON.stringify({ long: levels.long, lined: levels.lined }))
   check('Alexandrite is color-shifting: the cove is its colors, and it says to turn it', s.image === 'linear-gradient' && s.tags === 'Color-shifting | Available now' && /Turn it to see it shift\.$/.test(await p.locator(`${W} .fl-info p`).innerText()), JSON.stringify(s))
   check('nothing went wrong on the way', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
@@ -575,7 +574,7 @@ const check = (name, ok, detail = '') => {
   await g.locator('.ui-btn', { hasText: 'Pay with card' }).waitFor({ timeout: 20000 })
   await p.waitForTimeout(900)
   const asks = await checkoutParts(g)
-  check('its checkout asks a visitor their name, their email and where it goes, in that order, before the sums', asks.parts === 'heading > name > email > address > sums > code > ways to pay' && asks.down, JSON.stringify(asks))
+  check('its checkout asks a visitor their name, their email beside it, and where it goes, in that order, before the sums', asks.parts === 'heading > name > email > address > sums > code > ways to pay' && asks.down && asks.beside === true, JSON.stringify(asks))
   await g.locator('.ui-pair input').first().fill('Casey Morgan')
   await g.locator('input.ui-in[type=email]').fill('casey@example.test')
   await g.locator('textarea.ui-area').fill('Casey Morgan\n1 Example St\nSan Francisco, CA 94110')

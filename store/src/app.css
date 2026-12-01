@@ -915,9 +915,21 @@ html[data-tint='light'] .ui-ways button[aria-pressed='true'] {
   font: 400 13px/1.4 var(--font);
 }
 
+/* (a button, drawn as a link in the line it is in: nothing of the browser's own button is left on it) */
 .ui-vip .ui-link {
+  display: inline;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
   font: inherit;
   font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  white-space: normal;
+  cursor: pointer;
 }
 
 /* ---- Checkout, in a window (Dom, 30 Nov: pressing Buy "pushes the checkout scroll area on the next screen
@@ -1001,6 +1013,38 @@ html[data-tint='light'] .ui-ways button[aria-pressed='true'] {
   .win .co .ui-btn {
     min-height: 44px;
   }
+}
+
+/* A chair's checkout asks at its head (their name and email, where it goes: Dom, 1 Dec, "Just go straight into
+   name/address info"), so it has more in it than any other. It is set as closely as a short window's is, so
+   that in the window the desk gives it everything it asks and both ways to pay are in sight at once */
+.win .ui-col.co--asks {
+  gap: 10px;
+}
+
+.win .co--asks .ui-pair {
+  flex-direction: row;
+}
+
+.win .co--asks .ui-pair > * {
+  flex: 1;
+  min-width: 0;
+}
+
+.win .co--asks input.ui-in {
+  min-height: 40px;
+}
+
+.win .co--asks .ui-card:not(.rows) {
+  padding: 10px 14px;
+}
+
+.win .co--asks .ui-card.rows > div {
+  padding: 7px 0;
+}
+
+.win .co--asks .ui-btn {
+  min-height: 44px;
 }
 
 /* ---- In a window that shows one thing of a room's (room.ts, SOLO: ModRetro's, with a book): its page has no

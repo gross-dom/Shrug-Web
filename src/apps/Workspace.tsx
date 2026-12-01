@@ -129,7 +129,7 @@ function WorkspaceToday() {
   const tray = [...PAINTS, ...added.map((id) => MORE.find((p) => p.id === id)).filter((p): p is Paint => !!p)].map(chosenOf)
   const foot = useRef<HTMLDivElement>(null)
   /** How many dots the tray has room for (the one that lets the grid down among them), and how far it is moved to stand under the middle of the window. */
-  const [room, setRoom] = useState({ dots: 99, nudge: 0, dot: 36, gap: 10 })
+  const [room, setRoom] = useState<{ dots: number; nudge: number; dot: number; gap: number; lift?: number }>({ dots: 99, nudge: 0, dot: 36, gap: 10 })
   const all = tray.length + 1
   useLayoutEffect(() => {
     const el = foot.current
@@ -156,7 +156,20 @@ function WorkspaceToday() {
       const dots = Math.max(2, Math.min(all, fits(size)))
       const slack = Math.max(0, wide - (dots * size.dot + (dots - 1) * size.gap + PAD))
       const nudge = Math.round(Math.max(-slack / 2, Math.min(slack / 2, (buy - info) / 2)))
-      setRoom((was) => (was.dots === dots && was.nudge === nudge && was.dot === size.dot ? was : { dots, nudge, ...size }))
+      // The button stands level with the middle of the name and what is under it, at the other side (Dom, 1 Dec:
+      // "centre align the 'buy' button with the titles on the left"), however tall they are: a name on two
+      // lines, or one with a line beneath it, is taller than a name over its tags. It is lifted off the foot by
+      // as much as puts its middle on theirs
+      const words = [...(el.querySelector<HTMLElement>('.fl-info')?.children ?? [])].map((part) => part.getBoundingClientRect())
+      const side = el.querySelector<HTMLElement>('.fl-buy')
+      const button = side?.querySelector<HTMLElement>('.fl-btn')?.getBoundingClientRect()
+      let lift: number | undefined
+      if (side && button && words.length) {
+        const middle = (Math.min(...words.map((r) => r.top)) + Math.max(...words.map((r) => r.bottom))) / 2
+        const now = parseFloat(getComputedStyle(side).paddingBottom) || 0
+        lift = Math.max(0, Math.round((now + (button.top + button.bottom) / 2 - middle) * 2) / 2)
+      }
+      setRoom((was) => (was.dots === dots && was.nudge === nudge && was.dot === size.dot && was.lift === lift ? was : { dots, nudge, ...size, lift }))
     }
     measure()
     const watch = new ResizeObserver(measure)
@@ -418,7 +431,7 @@ function WorkspaceToday() {
               {/* (where nobody is said to own one, the line's room is kept, so the tray stands where it stood) */}
               {!(owners.length > 0 && !chosen.paint.more) && <span className="fl-owners" aria-hidden />}
             </div>
-            <div className="fl-buy">
+            <div className="fl-buy" style={room.lift === undefined ? undefined : { paddingBottom: room.lift }}>
               {!shelf ? (
                 <button type="button" className="fl-btn" aria-disabled="true">
                   One moment…

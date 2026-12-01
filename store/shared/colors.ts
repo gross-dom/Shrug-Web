@@ -92,3 +92,10 @@ export const COLOR_LINES: Record<string, string> = {
   'manhattan-blue': 'Manhattan Blue is a shiny turquoise blue metallic with a high gloss finish.',
   'fractured-love': 'Fractured Love is a deep blood red metallic with a “fractured”, high-gloss finish.',
 }
+
+/** Whether a chair, by the name the store sells it under ("Workspace, Neutron Star"), is one of these: made to
+ * order, where the eight the studio opens on are to be had now. */
+export const madeToOrder = (name: string): boolean => {
+  const said = name.trim().toLowerCase()
+  return MORE_COLORS.some((color) => said === `workspace, ${color.name.toLowerCase()}`)
+}

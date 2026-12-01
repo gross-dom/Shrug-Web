@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { asksAddress, discounted, dueCents, finishOf, fitPoints, fmtCents, fmtPoints, has, MOST_AT_ONCE, mostPoints, msrpOver, numberOf, onFile, pieces, POINTS_PER_DOLLAR, postageCents, priceCents, sellsMany, soldOut, times, waysOf, wayOf, type Order, type Product } from '../shared/rules'
+import { madeToOrder } from '../shared/colors'
 import { CARD, type Backend, type Placed, type Shop } from './backend'
 import { Points, PointsMark } from './brand'
 import { DESK } from './desk'
@@ -99,12 +100,12 @@ function OnFile({ shop, go }: { shop: Shop; go: Go }) {
 }
 
 /** Somewhere to type an address, when there is none on file: it is kept for next time. It is as tall as what is typed in it. */
-function AddressField({ typed, onType }: { typed: string; onType: (text: string) => void }) {
+function AddressField({ typed, onType, keyboard = true }: { typed: string; onType: (text: string) => void; keyboard?: boolean }) {
   return (
     <div className="ui-card">
       <label className="ui-field">
         <span className="t-sm t-2">Ship to</span>
-        <textarea className="ui-area" rows={Math.min(7, Math.max(3, typed.split('\n').length))} autoFocus value={typed} placeholder={'Name\nStreet address\nCity, State ZIP'} autoComplete="street-address" onChange={(e) => onType(e.target.value)} />
+        <textarea className="ui-area" rows={Math.min(7, Math.max(3, typed.split('\n').length))} autoFocus={keyboard} value={typed} placeholder={'Name\nStreet address\nCity, State ZIP'} autoComplete="street-address" onChange={(e) => onType(e.target.value)} />
       </label>
     </div>
   )
@@ -286,6 +287,10 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
   // the ways to pay are in sight and it is the heading, which they have just read, that is scrolled away
   useEffect(() => {
     if (mode !== 'checkout') return
+    // (a chair's checkout begins with what it asks: their name, where it goes. Dom, 1 Dec: "Just go straight
+    // into name/address info". That is what they are shown first, and it is set closely enough that the ways to
+    // pay are in sight with it; the column goes to its foot only once there is something new there)
+    if (product.kind === 'Chair' && (visiting || (asksAddress(product) && !onFile(shop.member.shipTo))) && !finishing && !error) return
     const toFoot = () => {
       const col = document.querySelector<HTMLElement>('.ui-col[aria-label="Checkout"], .up-sheet')
       col?.scrollTo({ top: col.scrollHeight, behavior: 'smooth' })
@@ -571,7 +576,8 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
   // An art piece: what it costs and how it stands, in one quiet line, with the button beside it. (The points a
   // member would put towards it are checkout's to ask, as the address is.)
   const art = product.kind === 'Art'
-  const stands = out ? 'Sold out' : bought ? 'You own this' : product.status === 'Pre-order' ? (sent ? `Ships ${sent}` : 'Pre-order') : 'Available now'
+  // (a color made to order says so, as the studio they came from has just said it: "Made to Order · 2–3 weeks")
+  const stands = out ? 'Sold out' : bought ? 'You own this' : product.status === 'Pre-order' ? (sent ? `Ships ${sent}` : 'Pre-order') : chair && madeToOrder(product.name) ? 'Made to Order · 2–3 weeks' : 'Available now'
   // (a chair's line says what it comes to, with the points they are using and the shipping, which the sums over it set out)
   const own = (art || chair) && (
     <div className="ui-own">
@@ -587,7 +593,7 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
   const vip = visiting && way === 'buy' && !!product.msrp && !product.priceHidden && !done && (
     <p className="ui-vip">
       Members pay less.{' '}
-      <button type="button" className="ui-link" onClick={() => (DESK ? DESK.logIn('price') : window.location.assign(`${CARD}?signin=store`))}>
+      <button type="button" className="ui-link" onClick={() => (DESK ? DESK.logIn('vip') : window.location.assign(`${CARD}?signin=store`))}>
         Log in for the VIP price
       </button>
     </p>
@@ -722,7 +728,10 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
   // Checkout: the same whether points cover it or not, with the slider again in case they would sooner not
   // use them all. First the ways to finish: with something left to pay, Apple Pay and the card; with nothing,
   // one button that places the order. Then, for a way that needs one, the address
-  const addressField = <AddressField typed={typed} onType={(text) => (setTyped(text), setError(''))} />
+  /** A chair's checkout asks at its head: a visitor's name and email, and where it goes if no address is on file. */
+  const asksFirst = chair && (visiting || needsAddress)
+  // (the keyboard goes to the first thing asked: a visitor's name, which is over the address, and otherwise the address)
+  const addressField = <AddressField typed={typed} keyboard={!(chair && visiting)} onType={(text) => (setTyped(text), setError(''))} />
   const waiting = finishing && needsAddress && !onFile(typed)
   // (a chair's checkout: Dom, 1 Dec, "We don't need a reminder of the product at the top of the checkout area on
   // the WS chair checkout page. Just go straight into name/address info")
@@ -745,7 +754,7 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
         <div className="ui-pair">
           <label className="ui-field">
             <span className="sr">Your name</span>
-            <input className="ui-in" type="text" autoComplete="name" autoCapitalize="words" spellCheck={false} placeholder="Your name" value={name} onChange={(e) => (setName(e.target.value), setError(''))} />
+            <input className="ui-in" type="text" autoComplete="name" autoCapitalize="words" spellCheck={false} placeholder="Your name" autoFocus={chair} value={name} onChange={(e) => (setName(e.target.value), setError(''))} />
           </label>
           <label className="ui-field">
             <span className="sr">Email for the receipt</span>
@@ -902,7 +911,7 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
             {after}
           </section>
         ) : mode === 'checkout' ? (
-          <section className="ui-col co" aria-label="Checkout" key="checkout">
+          <section className={`ui-col co${asksFirst ? ' co--asks' : ''}`} aria-label="Checkout" key="checkout">
             {/* Its heading, with the way back to the thing beside it, stays at the head of the column whatever
                 the column has in it: where the room is too short for all of checkout it is the rest that is
                 scrolled, under the heading, and never the heading that is cut off (Dom, 30 Nov) */}

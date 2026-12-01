@@ -892,9 +892,10 @@
   flex-direction: column;
   align-items: flex-end;
   gap: calc(10 * var(--wsu));
-  /* (the button is level with the middle of the name and its tags at the other side: they are 66 tall between
-     them and it is 50, so it stands 8 higher than they do. Dom, 1 Dec: "centre align the 'buy' button with the
-     titles on the left") */
+  /* (the button is level with the middle of the name and its tags at the other side: a name over its tags is 66
+     tall and it is 50, so it stands 8 higher than they do. Dom, 1 Dec: "centre align the 'buy' button with the
+     titles on the left". Where the name is on two lines, or has a line under it, Workspace.tsx measures them
+     and lifts it by what that takes) */
   padding-bottom: calc(18 * var(--wsu));
 }
 
