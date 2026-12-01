@@ -1,3 +1,4 @@
+import { account, askLogIn, logIn, type Why } from './account'
 import { isOn } from './address'
 import { APPS, APP_IDS, type AppId, type Size } from './apps'
 import { focusFirst, focusLost } from './focus'
@@ -529,8 +530,71 @@ function later(key: string, ms: number, fn: () => void) {
   )
 }
 
+// ---- A window that needs an account (Dom, 1 Dec: Accredited Investors Only "obviously can't be accessed
+// without an account"). Asked for with nobody logged in, it does not open: Log In is let down, saying what it
+// was let down for, and the window opens once they are in, whichever way it was asked for (its icon on the
+// desk, an address that names it, a button in another window). Should they put Log In away instead, nothing
+// opens. And it is not left open for nobody: when they log out, it is put away.
+
+/** The windows that need an account, and what Log In says it was let down for (os/Account.tsx, HEADS). */
+export const NEEDS_ACCOUNT: Partial<Record<AppId, NonNullable<Why>>> = { investors: 'invest' }
+/** The window that is waited for while they log in, and where it will open from. */
+let awaited: { id: AppId; origin: Point | null } | null = null
+/** It is known that nobody is logged in. (As a page loads it is not known yet who is.) */
+const nobody = () => account.get().status !== 'member' && account.get().status !== 'checking'
+
+/** Whether a window stays shut for now: it needs an account, and nobody is logged in. Log In is then let down for it. */
+function shut(id: AppId, origin: Point | null): boolean {
+  const why = NEEDS_ACCOUNT[id]
+  if (!why || account.get().status === 'member') return false
+  awaited = { id, origin }
+  // (while who is logged in is still being asked, nothing is let down: it is, below, if it turns out nobody is)
+  if (nobody()) askLogIn(why)
+  return true
+}
+
+/** They are in: what was waited for opens, with the keyboard. */
+function admit() {
+  if (!awaited) return
+  const { id, origin } = awaited
+  awaited = null
+  openApp(id, origin)
+  focusWindow(id)
+}
+
+if (typeof window !== 'undefined') {
+  account.subscribe(() => {
+    const who = account.get().status
+    if (who === 'checking') return
+    // Somebody is: a window asked for before that was known (by the address the page came by) opens
+    if (who === 'member') {
+      if (!logIn.get().open) admit()
+      return
+    }
+    // Nobody is: a window that needs an account is put away
+    for (const id of Object.keys(NEEDS_ACCOUNT) as AppId[]) if (wm.get().wins[id].open) closeApp(id)
+    if (!awaited || logIn.get().open) return
+    // (and one asked for before that was known is asked for now; with no answer from the server, nothing is)
+    if (who === 'anon') askLogIn(NEEDS_ACCOUNT[awaited.id]!)
+    else awaited = null
+  })
+  // Log In is put away: logged in, what was waited for opens; not logged in, it is waited for no longer
+  logIn.subscribe(() => {
+    if (!awaited) return
+    const sheet = logIn.get()
+    // (let down again for something else, a photo to post say: that is what they are logging in for now)
+    if (sheet.open) {
+      if (sheet.why !== NEEDS_ACCOUNT[awaited.id]) awaited = null
+      return
+    }
+    if (account.get().status === 'member') admit()
+    else if (nobody()) awaited = null
+  })
+}
+
 /** Opens an app's window, or brings it back and to the front. */
 export function openApp(id: AppId, origin: Point | null = null) {
+  if (shut(id, origin)) return
   const s = wm.get()
   const win = s.wins[id]
   if (win.open && !win.minimized && win.phase !== 'closing') return focusApp(id)
@@ -691,6 +755,8 @@ export function restoreWins(kept: unknown): boolean {
   for (const id of APP_IDS) {
     const win = (from.wins as Partial<Record<AppId, Partial<KeptWin>>>)[id]
     if (!win || !isRect(win.rect) || !isSize(win.fits)) continue
+    // (a window that needs an account does not come back for nobody)
+    if (NEEDS_ACCOUNT[id] && nobody()) continue
     const tile = win.tile === 'fill' || win.tile === 'left' || win.tile === 'right' ? win.tile : null
     back[id] = { ...blank(id), mounted: true, open: true, minimized: win.minimized === true, rect: win.rect, fits: win.fits, tile }
   }

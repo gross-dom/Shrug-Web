@@ -983,13 +983,6 @@
   opacity: 1;
 }
 
-.os[data-era='2002'] .wf[data-app='investors'] .inv-link {
-  color: #0000ee;
-  font-size: 12px;
-  font-weight: 400;
-  text-decoration: underline;
-}
-
 .os[data-era='2002'] .wf[data-app='investors'] .inv-said {
   color: #000;
   font-size: 11px;

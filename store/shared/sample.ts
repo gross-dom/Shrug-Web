@@ -28,3 +28,9 @@ export function samplePdf(title: string, pages = 1): string {
   out += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${at.map((n) => `${String(n).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`
   return out
 }
+
+/** The domains the demos have on Shrug's list (Dom, 1 Dec: "We do want the ability to whitelist entire email
+ * handles (...@ramp.com)"): samples, so that an account made at one can be seen to be on the list at once
+ * (shared/rules.ts, `listedByDomain`). They are five companies Dom named; which domains are really listed is
+ * Shrug's to say, and the real store will read them from wherever Shrug keeps them. */
+export const SAMPLE_DOMAINS = ['ramp.com', 'openai.com', 'anthropic.com', 'anduril.com', 'foundersfund.com']

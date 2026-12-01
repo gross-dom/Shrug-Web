@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import { Moon, Plus, Sun } from 'lucide-react'
 import { FACES } from '../../store/shared/faces'
 import { hidden, phoneOf, POINTS_PER_DOLLAR, type Picture } from '../../store/shared/rules'
-import { account, ACCOUNT_DEMO, addPhone, askLogIn, closeLogIn, demoLink, isLP, keyboardBack, logIn, logOut, provePhone, refreshAccount, saveProfile, start, textTo, unlocked, verify, type Failed, type Member, type Why } from './account'
+import { account, ACCOUNT_DEMO, addPhone, askLogIn, closeLogIn, demoLink, fundDocs, isLP, keyboardBack, logIn, logOut, provePhone, refreshAccount, saveProfile, start, textTo, unlocked, verify, type Failed, type Member, type Why } from './account'
 import { asked } from './address'
 import { Face } from './Face'
 import { launchApp } from './launch'
@@ -50,11 +50,16 @@ export const HEADS: Record<NonNullable<Why> | 'plain', { head: string; lead: str
   post: { head: 'Log in to post', lead: 'Every photo on the wall has a name behind it. Yours is kept while you log in.' },
   price: { head: 'Log in to enquire', lead: 'Log in or sign up to get started.' },
   booth: { head: 'Log in to use Photo Booth', lead: 'Log in or sign up to get started.' },
-  invest: { head: 'Log in as an LP', lead: 'Log in with your LP email to be asked which deals you want to see.' },
+  // (Accredited Investors Only needs an account, whoever they are: Dom, 1 Dec. It opens once they are in: os/wm.ts)
+  invest: { head: 'Log in to continue', lead: 'Accredited Investors Only needs an account. Log in or sign up to get started.' },
   mail: { head: 'Log in to read this', lead: 'Some of Shrug’s mail is for people who are logged in.' },
   // (let down for someone already logged in, to ask what they are called: nobody is shown these two)
   name: { head: 'Welcome to Shrug VIP', lead: 'Log in or sign up to get started.' },
 }
+
+/** What the demo says under the field an address is typed into: which addresses reach which level (docs/access.md
+ * has them in full). The domains the demo has listed are samples (store/shared/sample.ts), and are not named here. */
+export const DEMO_ADDRESSES = 'Demo: nothing is sent. An address beginning “lp” is an LP. One at a listed domain is on the list. Any other is new.'
 
 export const COUNT = ['No', 'One', 'Two', 'Three', 'Four', 'Five']
 export const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
@@ -281,7 +286,7 @@ export function Sheet({ who, why, says, hold, onDone }: { who: Member | null; wh
             {told}
           </p>
         )}
-        <Note>Demo: nothing is sent. An address beginning “lp” is on the list; any other is new.</Note>
+        <Note>{DEMO_ADDRESSES}</Note>
         <hr />
         <Appearance />
       </form>
@@ -603,7 +608,7 @@ export function AccountItem() {
   const done = () => {
     const now = account.get()
     // An LP who has just come in is told their folder is open to them
-    if (came.current && isLP(now) && now.status === 'member') unlocked.set({ at: Date.now(), docs: now.docs.filter((doc) => doc.state === 'open').length })
+    if (came.current && isLP(now) && now.status === 'member') unlocked.set({ at: Date.now(), docs: fundDocs(now) })
     came.current = false
     closeLogIn()
   }

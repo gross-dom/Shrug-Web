@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 're
 import { ChevronRight, Plus } from 'lucide-react'
 import { FACES } from '../../store/shared/faces'
 import { hidden, phoneOf, POINTS_PER_DOLLAR, type Picture } from '../../store/shared/rules'
-import { clock, COUNT, enough, HEADS, pretty, said, shaped, squared, useLeft } from '../os/Account'
+import { clock, COUNT, DEMO_ADDRESSES, enough, HEADS, pretty, said, shaped, squared, useLeft } from '../os/Account'
 import { account, ACCOUNT_DEMO, addPhone, askLogIn, closeLogIn, demoLink, isLP, logIn, logOut, provePhone, refreshAccount, saveProfile, start, textTo, verify, type Failed, type Member, type Why } from '../os/account'
 import { asked } from '../os/address'
 import { Face } from '../os/Face'
@@ -314,7 +314,7 @@ function Flow({ who, why, says, dark }: { who: Member | null; why: Why; says?: s
           {stage.at === 'picture' && who && <Pictures who={who} onSaved={() => (stage.first ? closeSheet() : go({ at: 'menu' }))} />}
           {stage.at === 'paused' && <Paused until={stage.until} onOver={() => go(who ? { at: 'menu' } : { at: 'email' })} />}
           {ACCOUNT_DEMO && (stage.at === 'email' || stage.at === 'phone' || stage.at === 'code') && (
-            <p className="lt-note">{stage.at === 'email' ? 'Demo: nothing is sent. An address beginning “lp” is on the list; any other is new.' : stage.at === 'phone' ? 'Demo: no text is sent.' : 'Demo: any six digits will do. 000000 is a wrong code.'}</p>
+            <p className="lt-note">{stage.at === 'email' ? DEMO_ADDRESSES : stage.at === 'phone' ? 'Demo: no text is sent.' : 'Demo: any six digits will do. 000000 is a wrong code.'}</p>
           )}
         </div>
       </form>

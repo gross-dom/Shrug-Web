@@ -1,5 +1,5 @@
-import { PUBLIC, STARTING_POINTS, endOf, phoneOf, updateOf, type Needs, type Picture, type Product, type Update, type Via } from '../../store/shared/rules'
-import { samplePdf } from '../../store/shared/sample'
+import { PUBLIC, STARTING_POINTS, endOf, listedByDomain, phoneOf, updateOf, type Needs, type Picture, type Product, type Update, type Via } from '../../store/shared/rules'
+import { SAMPLE_DOMAINS, samplePdf } from '../../store/shared/sample'
 import { createStore } from './store'
 
 // Who is logged in on the desktop, and what is theirs. It is the store's own system (store/): the same
@@ -14,8 +14,13 @@ import { createStore } from './store'
 //
 // Until that server is live the desktop is built as a demo (anything but VITE_ACCOUNT=live): a stand-in
 // here in the browser answers instead, by the same rules. It sends nothing. Any six digits are right and
-// 000000 is wrong; an address that begins "lp" is on the list (an LP in Shrug 2 and Shrug 4); any other is
-// not. What it knows is kept in this browser, so someone who has logged in is known the next time.
+// 000000 is wrong; an address that begins "lp" is on the list (an LP in Shrug 2 and Shrug 4); so is one at a
+// domain the demo has listed (store/shared/sample.ts: on the list, in no fund); any other is not. What it
+// knows is kept in this browser, so someone who has logged in is known the next time.
+//
+// So there are four levels of access, and the demo has an address for each (docs/access.md sets out what each
+// may open): a visitor, with nobody logged in; a member, which any new address is; someone on Shrug's list,
+// which an address at a listed domain is; and an LP, who is on the list and in a fund or two.
 
 const LIVE = import.meta.env.VITE_ACCOUNT === 'live'
 export const ACCOUNT_DEMO = !LIVE
@@ -79,6 +84,9 @@ export type Why = 'updates' | 'request' | 'post' | 'price' | 'booth' | 'name' | 
 
 /** An LP has just logged in: when, and how many documents are theirs. The desk says so once (Surface.tsx). */
 export const unlocked = createStore<{ at: number; docs: number } | null>(null)
+/** How many documents were written for someone's funds and are theirs to read. (The one that is for everyone
+ * is not among them: it was anyone's before they logged in.) */
+export const fundDocs = (who: Account): number => docsOf(who).filter((doc) => doc.state === 'open' && doc.tag !== 'Everyone').length
 
 /** `says` is a line of the opener's own under the sheet's head, in place of the usual one: what is kept while they log in. */
 export const logIn = createStore<{ open: boolean; why: Why; says?: string }>({ open: false, why: null })
@@ -183,16 +191,19 @@ interface Demo {
   held?: Record<string, number>
 }
 
-// The demo's Updates folder (Dom, 27 Nov): four updates. Updates 1, 2 and 3 were written for the LPs of Shrug
-// 1, 2 and 3, and are locked to everyone else; Update 4 is for everyone, logged in or not. They are dummy
-// files, standing where Shrug's own will (each to be called "Shrug Capital Update" when it is uploaded: a
-// document's name is its row's in Products). Who is shown what is worked out by the store's own rule
-// (updateOf, store/shared/rules.ts), as the server works it out, so the demo cannot say otherwise: the demo's
-// LP, who is in Shrug 2 and Shrug 4, reads Update 2 and Update 4 and may ask for 1 and 3.
-const dummy = (n: number, visibleTo: string[], added: string): Product => ({ id: `update-${n}`, name: `Update ${n}`, kind: 'Document', status: 'Available', visibleTo, points: 0, floor: null, postage: null, description: '', picture: null, hasFile: true, options: [], editionOf: null, left: null, limited: false, needsAddress: false, place: n, listed: true, group: 'Funds', added })
-const DEMO_UPDATES: Product[] = [dummy(1, ['Shrug 1 LPs'], '2026-08-14T17:00:00Z'), dummy(2, ['Shrug 2 LPs'], '2026-09-12T17:00:00Z'), dummy(3, ['Shrug 3 LPs'], '2026-10-11T17:00:00Z'), dummy(4, [PUBLIC], '2026-11-24T17:00:00Z')]
+// The demo's Updates folder (Dom, 30 Nov: "there are Shrug Capital Update 1, 2, 3, 4 and a general,
+// non-specific Shrug Capital Update"): five documents. The general one, Shrug Capital Update, is for everyone,
+// logged in or not, and is first. Updates 1, 2, 3 and 4 were each written for the LPs of that fund, and are
+// locked to everyone else (Update 4 was the one for everyone until 1 Dec). They are dummy files, standing where
+// Shrug's own will (a document's name is its row's in Products). Who is shown what is worked out by the
+// store's own rule (updateOf, store/shared/rules.ts), as the server works it out, so the demo cannot say
+// otherwise: the demo's LP, who is in Shrug 2 and Shrug 4, reads Update 2 and Update 4 and may ask for 1 and
+// 3. The store's own demo has the same five, by the same names (store/src/demo.ts, PAPERS).
+const dummy = (id: string, name: string, place: number, visibleTo: string[], added: string): Product => ({ id, name, kind: 'Document', status: 'Available', visibleTo, points: 0, floor: null, postage: null, description: '', picture: null, hasFile: true, options: [], editionOf: null, left: null, limited: false, needsAddress: false, place, listed: true, group: 'Funds', added })
+const ofFund = (n: number, added: string) => dummy(`update-${n}`, `Update ${n}`, n, [`Shrug ${n} LPs`], added)
+const DEMO_UPDATES: Product[] = [dummy('update-capital', 'Shrug Capital Update', 0, [PUBLIC], '2026-11-30T17:00:00Z'), ofFund(1, '2026-08-14T17:00:00Z'), ofFund(2, '2026-09-12T17:00:00Z'), ofFund(3, '2026-10-11T17:00:00Z'), ofFund(4, '2026-11-24T17:00:00Z')]
 /** The demo's fuller folder, for an LP, at an address that says ?docs=more: each of the states a document
- * can be in, which the four above do not all show (one read here and not saved, one still to come, one under
+ * can be in, which the five above do not all show (one read here and not saved, one still to come, one under
  * SPVs). It is there for the checks, which need every state to look at. */
 const MORE_DOCS = typeof window !== 'undefined' && /[?&]docs=more\b/.test(window.location.search)
 const paper = (id: string, name: string, tag: string, date: string, state: Doc['state'], more: Partial<Doc> = {}): Doc => ({ id, name, group: 'Funds', forWhom: `${tag} LPs`, tag, date, state, points: 0, download: true, ...more })
@@ -211,14 +222,18 @@ const demoDocs = (who: { roles: string[]; funds: string[] }, asked: string[] = [
     ? FULLER.map((doc) => (doc.state === 'request' && asked.includes(doc.id) ? { ...doc, state: 'requested' as const } : doc))
     : asDocs(DEMO_UPDATES.map((product) => updateOf(who, product, asked.map((productId) => ({ productId, status: 'Requested' as const })))).filter((update): update is Update => !!update))
 /** How many pages each of the demo's documents has: a stand-in is drawn with that many. */
-const DEMO_PAGES: Record<string, number> = MORE_DOCS ? { 'update-4': 4, 'update-2': 6, 'update-capital': 14 } : { 'update-1': 5, 'update-2': 6, 'update-3': 4, 'update-4': 8 }
+const DEMO_PAGES: Record<string, number> = MORE_DOCS ? { 'update-4': 4, 'update-2': 6, 'update-capital': 14 } : { 'update-capital': 7, 'update-1': 5, 'update-2': 6, 'update-3': 4, 'update-4': 8 }
 /** How long the demo pauses codes for after five wrong guesses: long enough to see, short enough to wait out. */
 const DEMO_PAUSE = 30
 const DEMO_AGAIN = 20
 /** The address the demo's personal link is for. */
 const DEMO_LP = 'lp@example.com'
 const lag = (ms: number) => new Promise((done) => setTimeout(done, ms))
+/** The demo's LP: an address that begins "lp" (lp@example.com, lp.two@example.com). */
 const onList = (email: string) => /^lp([.+_-][^@]*)?@/i.test(email)
+/** What an address is on the list as, for being at one of the domains the demo has listed (Dom, 1 Dec: whole
+ * domains may be listed); null for any other. The rule is the store's (`listedByDomain`), the list a sample. */
+const byDomain = (email: string) => listedByDomain(email, SAMPLE_DOMAINS)
 
 function demo(): Demo {
   try {
@@ -251,7 +266,9 @@ function toStore() {
   const row = s.in ? s.rows[s.in] : null
   const name = row ? row.name || row.shrugName : ''
   const lp = !!row?.roles.includes('LP')
-  const session = row ? { member: { name, first: name.split(/\s+/)[0] ?? '', roles: row.roles, tier: lp ? 'gold' : row.listed ? 'silver' : 'standard', points: row.points, number: row.listed ? '003' : '', since: row.listed ? 2021 : 2026 }, seen: row.points, emails: true, email: row.email, ...(row.phone ? { phone: row.phone } : {}) } : null
+  // (the demo's LP has a card of long standing, with a number. Someone listed for their domain has been a
+  // member since they made their account, as anyone has, and has no number until Shrug gives them one)
+  const session = row ? { member: { name, first: name.split(/\s+/)[0] ?? '', roles: row.roles, tier: lp ? 'gold' : row.listed ? 'silver' : 'standard', points: row.points, number: lp ? '003' : '', since: lp ? 2021 : 2026 }, seen: row.points, emails: true, email: row.email, ...(row.phone ? { phone: row.phone } : {}) } : null
   try {
     window.localStorage.setItem(STORE_DEMO, JSON.stringify({ pick: lp ? 'lp' : 'standard', session, wrong: 0, bumps: 0, phoned: true }))
   } catch {
@@ -289,6 +306,9 @@ function fromStore() {
   }
 }
 const listedRow = (email: string): DemoRow => ({ email, listed: true, confirmed: false, phone: null, shrugName: 'Jordan Avery', name: '', picture: null, points: 8400, roles: ['LP'], funds: ['Shrug 2', 'Shrug 4'] })
+/** An account at a listed domain: on the list from the start, with the Role its domain alone gives it and no
+ * fund. Shrug has no name for them, so they are asked theirs, and they begin with what any account does. */
+const domainRow = (email: string, as: Pick<DemoRow, 'roles' | 'funds'>): DemoRow => ({ email, listed: true, confirmed: false, phone: null, shrugName: '', name: '', picture: null, points: STARTING_POINTS, roles: as.roles, funds: as.funds })
 const standardRow = (email: string, phone: string | null): DemoRow => ({ email, listed: false, confirmed: false, phone, shrugName: '', name: '', picture: null, points: STARTING_POINTS, roles: [], funds: [] })
 const textsIn = (row: DemoRow) => !!row.phone && (!row.listed || row.confirmed)
 
@@ -380,9 +400,11 @@ export async function start(email: string, byInbox = false): Promise<Started | F
   const s = state()
   if (Date.now() < s.pausedUntil) return { error: 'locked', retryIn: Math.ceil((s.pausedUntil - Date.now()) / 1000) }
   let row = s.rows[email]
-  if (!row && !onList(email)) return { step: 'phone' }
+  // An address at a listed domain goes the way anyone on the list does: it is proved by its inbox first
+  const listed = byDomain(email)
+  if (!row && !onList(email) && !listed) return { step: 'phone' }
   if (!row) {
-    row = s.rows[email] = listedRow(email)
+    row = s.rows[email] = onList(email) ? listedRow(email) : domainRow(email, listed!)
     keep()
   }
   return !byInbox && textsIn(row) ? { step: 'text', to: endOf(row.phone!), resendIn: DEMO_AGAIN } : { step: 'inbox', resendIn: DEMO_AGAIN }
@@ -422,6 +444,10 @@ export async function verify(asked: { email: string; code: string; phone?: strin
     else {
       row.confirmed = true
       s.via = 'inbox'
+      // An account made before its address was proved (by paying as a visitor) is on the list from now, if
+      // its domain is: the address is theirs
+      const listed = row.listed ? null : byDomain(row.email)
+      if (listed) Object.assign(row, { listed: true, roles: listed.roles, funds: listed.funds })
     }
     s.in = row.email
     keep()

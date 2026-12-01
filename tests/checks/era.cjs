@@ -290,9 +290,22 @@ const check = (name, ok, detail = '') => {
   const looks = {}
   const later = {}
   const scans = []
+  /** Someone new makes an account in the sheet that is down: an address nobody has, a number, six digits and a name. */
+  const join = async (p, phone) => {
+    await p.locator('.account input[type=email]').fill('pat@example.com')
+    await p.keyboard.press('Enter'); await p.waitForTimeout(900)
+    await p.keyboard.type(phone); await p.keyboard.press('Enter'); await p.waitForTimeout(900)
+    await p.keyboard.type('246810'); await p.waitForTimeout(1500)
+    await p.keyboard.type('Pat Example'); await p.locator('.account__go').click()
+  }
   for (const app of [...NATIVE, ...Object.keys(PAGES)]) {
     t = await A.open(browser, { device: 'desktop', base: BASE, query: `still&empty&era=2002&open=${app}` })
     p = t.page
+    // (Accredited Investors Only needs an account, Dom, 1 Dec: Log In is let down for it, and it opens once someone is in)
+    if (app === 'investors') {
+      await p.waitForSelector('.account input[type=email]', { timeout: 20000 })
+      await join(p, '4155550196')
+    }
     await p.waitForSelector('.wf[data-open] .wf__title', { timeout: 20000 })
     await p.waitForTimeout(1300)
     frames[app] = await p.evaluate(() => {
@@ -760,8 +773,15 @@ const check = (name, ok, detail = '') => {
   await t.ctx.close()
 
   // Accredited Investors Only: its way back is whole, under the bar
+  // (it needs an account, in that year as in this: Dom, 1 Dec. Asked for by an address with nobody logged in, Log
+  // In is let down for it, and it opens once they are in)
   t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty&era=2002&open=investors' })
   p = t.page
+  await p.waitForSelector('.account input[type=email]', { timeout: 20000 })
+  await p.waitForTimeout(500)
+  const door = await p.evaluate(() => ({ win: document.querySelectorAll('.wf[data-open]').length, head: document.querySelector('.account__head')?.textContent ?? '' }))
+  check('asked for with nobody logged in, the assistant does not open: Log In is let down for it', door.win === 0 && door.head === 'Log in to continue', JSON.stringify(door))
+  await join(p, '4155550195')
   await p.waitForSelector('.wf[data-open] .inv-go', { timeout: 20000 })
   await p.waitForTimeout(700)
   await p.locator('.wf[data-open] .inv-go').click()
@@ -771,14 +791,15 @@ const check = (name, ok, detail = '') => {
   const assistant = await p.evaluate(() => { const w = document.querySelector('.wf[data-open]'); const r = w.getBoundingClientRect(); const h = w.querySelector('.inv h1'); const hs = getComputedStyle(h); const hr = h.getBoundingClientRect(); const keys = [...w.querySelectorAll('.inv-keys > *')]; const kr = keys.map((k) => k.getBoundingClientRect()); const first = w.querySelector('.inv-choice'); const go = getComputedStyle(keys[keys.length - 1]); return { title: `${hs.fontSize} ${hs.fontWeight} ${hs.textAlign}`, titleMid: Math.round(hr.left + hr.width / 2 - (r.left + r.width / 2)), keys: keys.map((k) => k.textContent.trim()).join(' | '), side: kr.length === 2 && Math.abs(kr[0].top - kr[1].top) < 1 && kr[1].left > kr[0].right, keysMid: kr.length === 2 ? Math.round((kr[0].left + kr[1].right) / 2 - (r.left + r.width / 2)) : null, foot: kr.length ? Math.round(r.bottom - kr[0].bottom) : null, key: `${go.height} ${go.borderTopLeftRadius}`, back: !!w.querySelector('.inv-back'), steps: !!w.querySelector('.inv-steps[role="img"]') && w.querySelector('.inv-top').getBoundingClientRect().width <= 1, choice: first ? `${getComputedStyle(first).borderTopLeftRadius} ${getComputedStyle(first).backgroundColor}` : null } })
   check('the assistant is set out as that system’s Setup Assistant was: a large light title in the middle near the window’s head, and at the foot, side by side in the middle, Go Back and Continue, two small gel buttons; nothing at its head (how far along is still said to whoever is read it)', assistant.title === '30px 400 center' && Math.abs(assistant.titleMid) <= 1 && assistant.keys === 'Go Back | Continue' && assistant.side && Math.abs(assistant.keysMid) <= 1 && assistant.foot >= 20 && assistant.foot <= 44 && assistant.key === '20px 10px' && !assistant.back && assistant.steps, JSON.stringify(assistant))
   check('its answers are that year’s boxes to tick and not pills', /^0px rgba\(0, 0, 0, 0\)$/.test(assistant.choice ?? ''), assistant.choice ?? '')
-  await p.locator('.wf[data-open] .inv-choice').first().click()
+  // (its first question is whether they have invested with Shrug before: No leads to the questions that end in its form)
+  await p.locator('.wf[data-open] .inv-choice', { hasText: 'No' }).click()
   await p.locator('.wf[data-open] .inv-keys .inv-go:not(.inv-go--back)').click(); await p.waitForTimeout(700)
   await p.locator('.wf[data-open] .inv-keys .inv-go--back').click(); await p.waitForTimeout(700)
   const wentBack = await p.evaluate(() => { const w = document.querySelector('.wf[data-open]'); return { head: w.querySelector('.inv h1').textContent, kept: [...w.querySelectorAll('.inv-choice[aria-checked="true"]')].length } })
-  check('Go Back is the question before, still answered', wentBack.head === 'What are you interested in?' && wentBack.kept === 1, JSON.stringify(wentBack))
-  for (let i = 0; i < 3; i++) { if (i) await p.locator('.wf[data-open] .inv-choice').first().click(); await p.locator('.wf[data-open] .inv-keys .inv-go:not(.inv-go--back)').click(); await p.waitForTimeout(700) }
+  check('Go Back is the question before, still answered', wentBack.head === 'Have you invested with Shrug previously?' && wentBack.kept === 1, JSON.stringify(wentBack))
+  for (let i = 0; i < 5; i++) { if (i) await p.locator('.wf[data-open] .inv-choice').first().click(); await p.locator('.wf[data-open] .inv-keys .inv-go:not(.inv-go--back)').click(); await p.waitForTimeout(700) }
   const form = await p.evaluate(() => { const w = document.querySelector('.wf[data-open]'); const fields = [...w.querySelectorAll('.inv-field')]; return { head: w.querySelector('.inv h1').textContent, names: fields.map((f) => f.querySelector('span').textContent.replace(/\s+/g, ' ').trim()).join(' | '), left: fields.every((f) => { const s = f.querySelector('span').getBoundingClientRect(); const i = f.querySelector('input, textarea').getBoundingClientRect(); return s.right <= i.left && getComputedStyle(f.querySelector('span')).textAlign === 'right' }), waiting: fields.map((f) => f.querySelector('input, textarea').getAttribute('placeholder')).filter(Boolean).length } })
-  check('its form has each field named at its left with a colon, what may be left empty saying so under its name, and no words waiting inside a field', form.head === 'Where can we reach you?' && form.names === 'Name: | Email: | Anything we should know?(optional)' && form.left && form.waiting === 0, JSON.stringify(form))
+  check('its form has each field named at its left with a colon, what may be left empty saying so under its name, and no words waiting inside a field', form.head === 'Anything we should know?' && form.names === 'Note:(optional)' && form.left && form.waiting === 0, JSON.stringify(form))
   await t.ctx.close()
 
   // The screen saver: black, no sky and no clock, what somebody said in the year's face, somewhere new each time

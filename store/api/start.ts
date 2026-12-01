@@ -20,6 +20,13 @@ export async function POST(request: Request) {
     const email = text(body.email, 254).toLowerCase()
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ error: 'email' }, { status: 400 })
     const row = await rowOf(email)
+    // NOT BUILT YET: whole domains on the list (Dom, 1 Dec: "We do want the ability to whitelist entire email
+    // handles (...@ramp.com)"). The rule is written and the demo goes by it (shared/rules.ts, `listedByDomain`;
+    // src/os/account.ts on the desk). Here it would be: read the listed domains from Airtable, and where there
+    // is no row and `listedByDomain(email, domains)` answers, send six digits to the inbox (step 'inbox') in
+    // place of asking for a number; api/verify.ts then makes their row on a right code, with the Role and no
+    // fund, confirmed, and asks for a number after. An address must be proved before its domain counts for
+    // anything: a number alone would let anyone type an address at a listed domain and be on the list.
     if (!row) return json({ ok: true, step: 'phone' })
     if (body.by !== 'inbox' && wayIn(row) === 'text') {
       const phone = phoneOn(row)!

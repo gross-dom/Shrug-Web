@@ -15,8 +15,10 @@ export const POINTS_PER_DOLLAR = 10
 //   a visitor        nobody signed in. They are shown what is for Everyone, at its price, and no points
 //   a standard user  signed in, and not on Shrug's list: a member with no Role. They are given a few points
 //                    to begin with, and see what a visitor sees
-//   someone listed   a member with a Role (Founder, LP, Investor), and for an LP the funds they are in
-// Documents are a matter apart: they are what Shrug has written to its LPs, and only an LP is ever shown one.
+//   someone listed   a member with a Role (Founder, LP, Investor), and for an LP the funds they are in.
+//                    Shrug lists a person, or a whole domain (`listedByDomain`, below)
+// Documents are a matter apart: they are what Shrug has written to its LPs, and only an LP is ever shown one
+// (but for one that is for anyone, `forAnyone`: it is everybody's to read, logged in or not).
 
 /** What someone who signs in without being on the list is given to begin with: 200 points, which is $20
  * (Niv, 27 Nov: it was 100). Someone who already has a row keeps what they have. */
@@ -48,6 +50,35 @@ export function phoneOf(typed: unknown): string | null {
   const whole = said.startsWith('+') ? digits : said.startsWith('00') ? digits.slice(2) : digits.length === 10 ? `1${digits}` : digits.length === 11 && digits.startsWith('1') ? digits : ''
   return whole.length >= 8 && whole.length <= 15 && !whole.startsWith('0') ? `+${whole}` : null
 }
+
+// ---- Whole domains on the list (Dom, 1 Dec: "We do want the ability to whitelist entire email handles
+// (...@ramp.com)"). Shrug lists a domain, and an account made with an address at it is on the list from the
+// start: it is given a Role, and no fund. Which domains are listed is Shrug's to say (the demo's are samples:
+// shared/sample.ts); what being at one means is said here, once, for the demo and the server alike.
+//
+// An address counts only once it is proved: whoever makes the account is sent six digits at that address
+// first, as anyone on the list is, and a phone number counts for them only after. A domain typed is not a
+// domain owned.
+
+/** The part of an address after its @, in small letters; nothing where it is not an address. */
+export const domainOf = (email: string): string => /^[^\s@]+@([^\s@]+\.[^\s@]+)$/.exec(email.trim().toLowerCase())?.[1] ?? ''
+
+/** Whether an address is at one of the listed domains: at that domain itself (someone@ramp.com for ramp.com).
+ * An address at a part of it (someone@mail.ramp.com) or at a name that only ends or begins as it does
+ * (someone@notramp.com, someone@ramp.com.example.com) is not. */
+export const atListedDomain = (email: string, domains: readonly string[]): boolean => {
+  const domain = domainOf(email)
+  return !!domain && domains.some((listed) => listed.trim().toLowerCase().replace(/^@/, '') === domain)
+}
+
+/** The Role an account is given for its domain alone. It is the least any of the three says of someone:
+ * Founder says they started one of Shrug's companies, and LP that they are in a fund, which opens that fund's
+ * updates to them. Investor puts them on the list, in the group Investors, and in no fund. */
+export const DOMAIN_ROLE = 'Investor'
+
+/** What an account at a listed domain begins as: on the list, with the one Role and no fund. Null for an
+ * address at no listed domain, which begins as any account does (a standard user, with no Role). */
+export const listedByDomain = (email: string, domains: readonly string[]): Pick<Member, 'roles' | 'funds'> | null => (atListedDomain(email, domains) ? { roles: [DOMAIN_ROLE], funds: [] } : null)
 
 /** The end of a number, to say where a code went without saying the number. */
 export const endOf = (phone: string): string => phone.slice(-2)

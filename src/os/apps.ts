@@ -240,10 +240,10 @@ export const APPS: Record<AppId, AppSpec> = {
     lightsY: 26,
     dock: null,
   },
-  // Accredited Investors Only (Dom, 27 Nov): a few questions, one to a page. An LP is asked which deals they
-  // want to see, and it ends by opening their Updates folder; anyone else is asked what an application to
-  // become an LP asks, and it is sent to Shrug. It is on the desk, by Updates. Its window is drawn for one
-  // size (src/apps/Investors.tsx)
+  // Accredited Investors Only (Dom, 27 Nov): a few questions, one to a page, for someone logged in (1 Dec: it
+  // needs an account, os/wm.ts). The first is whether they have invested with Shrug before; what follows goes
+  // by the answer, is sent to Shrug, and ends by opening the Updates folder. It is on the desk. Its window is
+  // drawn for one size (src/apps/Investors.tsx)
   investors: {
     id: 'investors',
     name: 'Accredited Investors Only',

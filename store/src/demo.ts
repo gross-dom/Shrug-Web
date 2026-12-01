@@ -1,4 +1,4 @@
-import { awardFor, countOf, discounted, dueCents, LIBRARY, manyOf, mayHave, numberOf, onFile, promoLine, promoTyped, refusalOf, STARTING_POINTS, times, unpriced, updateOf, VISITOR, wayOf, type Member, type Order, type OrderStatus, type Promo, type Product, type Update } from '../shared/rules'
+import { awardFor, countOf, discounted, dueCents, manyOf, mayHave, numberOf, onFile, promoLine, promoTyped, PUBLIC, refusalOf, STARTING_POINTS, times, unpriced, updateOf, VISITOR, wayOf, type Member, type Order, type OrderStatus, type Promo, type Product, type Update } from '../shared/rules'
 import { COLOR_LINES, MORE_COLORS } from '../shared/colors'
 import { samplePdf } from '../shared/sample'
 import { save, type Asked, type Backend, type Failed, type Placed, type Who } from './backend'
@@ -85,15 +85,21 @@ const SHELVES: Product[] = [
   ...MORE_COLORS.map((color) => chair(`chair-${color.id}`, color.name, 1200)),
 ].map((product, place) => ({ ...product, place }))
 
-/** An update is unlocked for 10 points by the people it was written for (Products → Points on its row). */
-const paper = (id: string, name: string, more: Partial<Product>): Product => item(id, name, { kind: 'Document', points: 10, hasFile: true, group: 'Funds', ...more })
+/** A document: free to whoever it is for, unless it is given a price in points (Products → Points on its row). */
+const paper = (id: string, name: string, more: Partial<Product>): Product => item(id, name, { kind: 'Document', points: 0, hasFile: true, group: 'Funds', ...more })
+/** An update written for the LPs of one fund: theirs to read, named to everyone else, and another fund's LPs may ask for it. */
+const ofFund = (n: number) => paper(`update-${n}`, `Update ${n}`, { visibleTo: [`Shrug ${n} LPs`], listed: true })
+// The updates (Dom, 30 Nov: "there are Shrug Capital Update 1, 2, 3, 4 and a general, non-specific Shrug
+// Capital Update"): the general one, which is anyone's to read, logged in or not, and first; and one for the
+// LPs of each of the four funds (Update 4 was for everyone until 1 Dec). They are the same five, by the same
+// names, as the desk's own demo has in its Updates folder (src/os/account.ts, DEMO_UPDATES), and who is shown
+// what is the same rule's answer in both (shared/rules.ts, updateOf).
 const PAPERS: Product[] = [
-  paper('update-4', 'Shrug 4 LP Update', {}),
-  paper('update-capital', 'Shrug Capital Update', {}),
-  paper('update-1', 'Shrug 1 LP Update', { visibleTo: ['Shrug 1 LPs'], listed: true }),
-  paper('update-2', 'Shrug 2 LP Update', { visibleTo: ['Shrug 2 LPs'], listed: true }),
-  paper('update-3', 'Shrug 3 LP Update', { visibleTo: ['Shrug 3 LPs'], listed: true }),
-  paper('update-spv', 'SPV updates', { group: 'SPVs', hasFile: false }),
+  paper('update-capital', 'Shrug Capital Update', { visibleTo: [PUBLIC], listed: true }),
+  ofFund(1),
+  ofFund(2),
+  ofFund(3),
+  ofFund(4),
   // The Library's books that cost points to open (Dom, 30 Nov: "Some digital books / PDFs are 5,10,20 points"):
   // each is a document in the group Library, by the name its book has in the reader, with what it costs in
   // its Points. These are samples, as the reader's books still are: which book costs what is Shrug's to say.
@@ -236,9 +242,10 @@ export const demo: Backend = {
     if (store.scene === 'down') return { error: 'server' }
     // Nobody signed in (or the card's "not on the list", which the demo has no account for): a visitor
     // (and sent a chair without its figures, as the server sends it: its price is for someone logged in)
-    // (and told what the Library's books cost, as anyone is)
+    // (and told the updates anyone is shown, as the server tells them, api/store.ts: the one that is for
+    // everyone, to read, and the ones for a fund's LPs by name, closed; and what the Library's books cost)
     if (!state.session || !member)
-      return { status: 'visitor', products: shelves(store).filter((p) => mayHave(VISITOR, p)).map(unpriced), updates: papers(store).filter((p) => p.group === LIBRARY).map((p) => updateOf(VISITOR, p, [])).filter((u): u is Update => !!u), stripeKey: '', promos: true }
+      return { status: 'visitor', products: shelves(store).filter((p) => mayHave(VISITOR, p)).map(unpriced), updates: papers(store).map((p) => updateOf(VISITOR, p, [])).filter((u): u is Update => !!u), stripeKey: '', promos: true }
     const me = accountOf(state)
     const orders = store.orders.filter((order) => order.who === me)
     const who: Who = { ...member, number: state.session.member?.number ?? '', since: state.session.member?.since ?? null, reason: state.session.reason ?? null, emails: state.session.emails !== false, email: state.session.email ?? 'sample@example.com', shipTo: store.shipTos[me] ?? '' }

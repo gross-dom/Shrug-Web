@@ -170,7 +170,8 @@ const check = (name, ok, detail = '') => {
 
   // ---- an LP's documents: the list, and one opened
   // (the demo's fuller folder, ?docs=more: each of the states a document can be in. As the site comes, an LP's
-  // folder is four updates, which account.cjs and investors.cjs look at)
+  // folder is five documents, the Shrug Capital Update that is everyone's and an update for each of four funds,
+  // which account.cjs, investors.cjs and access.cjs look at)
   t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty&docs=more' })
   p = t.page
   await p.waitForTimeout(1600)

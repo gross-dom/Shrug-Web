@@ -28,19 +28,14 @@
   --inv-ink-2: var(--ss-text);
   --inv-fill: color-mix(in srgb, var(--ss-text-strong) 6%, transparent);
   --inv-fill-2: color-mix(in srgb, var(--ss-text-strong) 10%, transparent);
-  /* (Apple's own blues for a button with white words on it and for a link on white: both can be read) */
+  /* (Apple's own blue for a button with white words on it: they can be read) */
   --inv-blue: #0071e3;
-  --inv-link: #0066cc;
   display: flex;
   flex: 1;
   flex-direction: column;
   min-width: 0;
   min-height: 0;
   color: var(--inv-ink);
-}
-
-.os[data-theme='dark'] .inv {
-  --inv-link: #4da3ff;
 }
 
 .inv--wait {
@@ -395,19 +390,9 @@
   }
 }
 
-.inv-link {
-  height: 26px;
-  padding: 0 10px;
-  border-radius: 8px;
-  color: var(--inv-link);
-  font-size: 13.5px;
-  font-weight: 500;
-}
-
 .inv-back:focus-visible,
 .inv-choice:focus-visible,
-.inv-go:focus-visible,
-.inv-link:focus-visible {
+.inv-go:focus-visible {
   outline: 2px solid var(--inv-blue);
   outline-offset: 2px;
 }

@@ -517,6 +517,17 @@ check('taken out of Members, someone signed in is a visitor again, and nobody to
 const orders = (await call('lee', 'store', 'GET')).body.orders
 check('a member is shown only their own orders', orders.map((o) => o.productName).sort().join('|') === 'Chromatic|Second Book|Shrug 4 LP Update|Shrug 5 LP Update', orders.map((o) => o.productName).sort().join('|'))
 
+// Whole domains on the list (Dom, 1 Dec: "We do want the ability to whitelist entire email handles
+// (...@ramp.com)"). The server does not go by it yet (api/start.ts says where it will); the rule itself is
+// written, and the demos go by it, so it is held here on its own
+await build({ entryPoints: [resolve(here, '../shared/rules.ts')], outfile: join(out, 'rules.mjs'), bundle: true, format: 'esm', platform: 'node', logLevel: 'error' })
+const rules = await import(pathToFileURL(join(out, 'rules.mjs')).href)
+const LISTED = ['ramp.com', 'FoundersFund.com']
+const listedAs = (email) => JSON.stringify(rules.listedByDomain(email, LISTED))
+check('an address at a listed domain is on the list from the start: one Role, Investor, and no fund, so it opens no fund’s update', listedAs('sam@ramp.com') === '{"roles":["Investor"],"funds":[]}' && !rules.isLP(rules.listedByDomain('sam@ramp.com', LISTED)) && rules.groupsOf(rules.listedByDomain('sam@ramp.com', LISTED)).join() === 'Investors', listedAs('sam@ramp.com'))
+check('capitals do not matter, in the address or in the list', listedAs(' Sam@RAMP.com ') === listedAs('sam@ramp.com') && listedAs('pat@foundersfund.com') === listedAs('sam@ramp.com'), `${listedAs(' Sam@RAMP.com ')} ${listedAs('pat@foundersfund.com')}`)
+check('an address at a part of a listed domain, or at a name that only ends or begins as one does, is not on it; nor is anything that is not an address', ['sam@mail.ramp.com', 'sam@notramp.com', 'sam@ramp.com.example.com', 'sam@ramp.co', 'ramp.com', 'sam@', ''].every((email) => rules.listedByDomain(email, LISTED) === null) && rules.listedByDomain('sam@ramp.com', []) === null)
+
 rmSync(out, { recursive: true, force: true })
 console.log(failed ? `\n${failed} failed` : '\nall passed')
 process.exit(failed ? 1 : 0)

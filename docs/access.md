@@ -1,0 +1,77 @@
+# Who may open what
+
+There are four levels of access. Anyone can make an account; what Shrug adds on top is its list.
+
+| Level | Who |
+| --- | --- |
+| **Visitor** | Nobody logged in |
+| **Member** | Logged in. Anyone can make an account, with an email and a phone number |
+| **Whitelisted** | A member on Shrug's list: Shrug has given them a Role (Founder, Investor or LP). Shrug lists a person, or a whole email domain (everyone at `ramp.com`). This column is someone on the list who is not an LP |
+| **LP of a fund** | Whitelisted, with the Role LP, and in one fund or more. They read the updates of the funds they are in |
+
+This table is read off the code (where each rule lives is at the foot), and `tests/checks/access.cjs` logs in at each level and holds it. If the two ever disagree, one of them is wrong.
+
+## The table
+
+| | Visitor | Member | Whitelisted | LP of a fund |
+| --- | --- | --- | --- | --- |
+| **Make an account, log in** | Yes | – | – | – |
+| **Points** | None | 200 to begin with | 200 to begin with (an account listed by its domain) | What Shrug has given them (8,400 in the demo) |
+| **My VIP** (card, points, orders, address) | Asked to log in | Standard card, says Member | Their card (silver in the demo), says their Role | Their card (gold in the demo), says LP and their funds |
+| **Updates: the folder** | Opens | Opens | Opens | Opens. Its lock in the Bench is gone, and the account menu has Open Updates |
+| **Updates: Shrug Capital Update** (the general one) | Reads it, and may save it | The same | The same | The same |
+| **Updates: Update 1, 2, 3, 4** (each written for one fund's LPs) | Named, locked | Named, locked | Named, locked | Reads and saves their own funds'. Another fund's is named, and they may Request it |
+| **Accredited Investors Only** (desktop) | Asked to log in. It opens once they are in | Opens | Opens | Opens. The questions are the same for every level |
+| **Investor Portal** (an empty folder for now) | Opens | Opens | Opens | Opens |
+| **Mail: 13 of the 20 exchanges** | Reads them | Reads them | Reads them | Reads them |
+| **Mail: the 7 about an investment** | Listed with a lock, nothing of what they say. Opened, asked to log in | Reads them | Reads them | Reads them |
+| **Workspace: the chair** | Shown | Shown | Shown | Shown |
+| **Workspace: a chair's price** *(changing)* | Not shown. The button is "Log in to enquire" | On the chair's own page, where it is bought ($1,100 or $1,200 in the demo) | The same | The same |
+| **Own (art) and Read (books): shelves and prices** | Shown | Shown | Shown | Shown |
+| **Buying art or a book** *(checkout is being changed)* | Pays by card, and the payment makes their account. No points to use | Pays by card, less any points they use | The same | The same |
+| **Asking for, reserving or claiming something free** | Asked to log in | Yes | Yes | Yes |
+| **Read: the Library's free previews** | Reads them | Reads them | Reads them | Reads them |
+| **Read: a Library book that costs points** | Told what it costs. Asked to log in to unlock it | Unlocks it with points | The same | The same |
+| **Photo Booth: the window, the camera, the wall of photos** *(Photo Booth is being changed)* | Yes | Yes | Yes | Yes |
+| **Photo Booth: taking a photo, posting, flagging, the Zoom wall** | Asked to log in | Yes | Yes | Yes |
+| **The game in 2002 (Change Era): its 300 points** | Plays. Asked to log in to collect | Collects, once | The same | The same |
+| **Something in the store that Shrug keeps to a group** (Products → Visible to) | Not shown | Not shown | Shown, if their Role's group is ticked | Shown, if LPs or their fund is ticked |
+
+Everything else is open to everyone: Portfolio, Group Chat, FAQs, Case Studies (its private ones are private to everyone alike), the one-pager, Wallpapers, Song, YouTube, ModRetro, Hall of Fame, Write, Weather, QuickTime Player.
+
+Notes on the table:
+
+- **Member and whitelisted differ very little today.** Someone on the list has their Role on their card and in their account menu, the card Shrug gives them in place of the standard one, and is shown anything Shrug keeps to their group. Nothing in the demo's store is kept to a group, so in the demo the two see the same things.
+- **Only an LP is ever handed a fund's update.** A Role that is not LP opens no fund's update, whatever is ticked in Airtable.
+- **A phone** has the same Updates folder and the same rules for prices, points and My VIP. It has no Accredited Investors Only, Investor Portal, Mail or Photo Booth. **2002** (Change Era) goes by the same rules.
+- A row marked *(changing)* or *(… is being changed)* is one that other work of 1 Dec is changing: it says what this build does, and wants reading again once that work is in.
+
+## The demo's addresses
+
+The deployed site is a demo: accounts live in the browser that made them, nothing is sent, and **any six digits are a right code except 000000**. Each level has an address that reaches it.
+
+| Level | Log in with | What it asks for |
+| --- | --- | --- |
+| Visitor | Nothing: Log Out, or a private window | |
+| Member | Any address the demo has not seen, such as `member@example.com` | A phone number (any, such as 415 555 0141), six digits, then a name |
+| Whitelisted | Any address at `ramp.com`, `openai.com`, `anthropic.com`, `anduril.com` or `foundersfund.com`, such as `you@ramp.com` | Six digits ("Check your inbox"), a phone number, six digits, then a name. They are on the list as an Investor, in no fund |
+| LP of Shrug 2 and Shrug 4 | Any address that begins `lp`, such as `lp@example.com` | Six digits ("Check your inbox"), a phone number, six digits. The name Jordan Avery is written in |
+
+- A phone number belongs to one account, so give each account in one browser a number of its own. A new address given a number that another account has is logged in to that account instead.
+- The second time, an account is asked only for six digits.
+- The five domains are samples, in `store/shared/sample.ts`. An address at a part of one (`you@mail.ramp.com`) or at a name that only looks like one (`you@notramp.com`) is a member's.
+- `?login=link` arrives as the LP by their personal link. `?open=updates`, `?open=investors` and `?open=mail` open those windows.
+- To begin again, clear the site's data in the browser, or use a private window.
+
+## Where each rule lives
+
+| Rule | In the code |
+| --- | --- |
+| Who is shown a document, and how (open, locked, request, closed) | `updateOf` in `store/shared/rules.ts` |
+| Who is shown and may have a product | `canSee`, `mayHave`, `groupsOf` in `store/shared/rules.ts` |
+| A chair's price is for someone logged in | `pricedOnlyLoggedIn`, `unpriced` in `store/shared/rules.ts` |
+| A whole domain on the list | `listedByDomain` in `store/shared/rules.ts` |
+| A window that needs an account (Accredited Investors Only) | `NEEDS_ACCOUNT` in `src/os/wm.ts` |
+| What Log In says it was opened for | `HEADS` in `src/os/Account.tsx`, `askLogIn` in `src/os/account.ts` |
+| Mail's locked exchanges | `locked` in `src/data/mail.ts`, `shut` in `src/apps/Mail.tsx` |
+| The demo's accounts, addresses and documents | `src/os/account.ts`, `store/src/demo.ts`, `store/shared/sample.ts` |

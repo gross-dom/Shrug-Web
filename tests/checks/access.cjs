@@ -1,0 +1,358 @@
+// Who may open what (docs/access.md): the table there, held, a level at a time. There are four levels (Dom,
+// 1 Dec: "Non-logged in, logged in and not whitelisted, whitelisted"; an LP is whitelisted, and in a fund):
+//   a visitor      nobody logged in
+//   a member       logged in; anyone can make an account
+//   listed         on Shrug's list (a Role), and not an LP. In the demo, an address at a listed domain
+//   an LP          on the list with the Role LP: in the demo, in Shrug 2 and Shrug 4
+// The site is built as a demo: each level has an address that reaches it (LEVELS, below, and the table in
+// docs/access.md), nothing is sent, and any six digits but 000000 are a right code. Each level is logged in
+// as, on a desk of its own, and everything the table names is tried: what opens, what asks them to log in,
+// and what is named and kept shut. Where this and the table disagree, one of them is wrong.
+//   node access.cjs http://127.0.0.1:4273/
+const A = require('./lib.cjs')
+const BASE = process.argv[2] || A.BASE
+
+let failed = 0
+const check = (name, ok, detail = '') => {
+  if (!ok) failed++
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `  (${detail})` : ''}`)
+}
+
+const WIN = (app) => `.wf[data-app="${app}"]`
+const U = WIN('updates')
+const P = WIN('preview')
+const I = WIN('investors')
+
+/** The demo's address for each level, and what logging in with it asks for. An address on the list (a person's,
+ * or at a listed domain) is proved by its inbox before a number; an address nobody has goes straight to a number. */
+const LEVELS = {
+  visitor: null,
+  member: { email: 'member@example.com', listed: false, name: 'Morgan Member', phone: '4155550141' },
+  listed: { email: 'listed@ramp.com', listed: true, name: 'Lee Listed', phone: '4155550142' },
+  // (Shrug has a name for the demo's LP, which is written in for them)
+  lp: { email: 'lp@example.com', listed: true, name: null, phone: '4155550143' },
+}
+
+/** What the table says of each level. A row here is a row there. */
+const TABLE = {
+  visitor: {
+    says: 'a visitor',
+    bar: 'Log In',
+    who: null,
+    sheet: null,
+    points: null,
+    bench: 'Updates, locked',
+    updates: 'Shrug Capital Update:open | Update 1:closed | Update 2:closed | Update 3:closed | Update 4:closed',
+    note: 'Updates with a lock are for Shrug LPs only. Log in with your LP email to open yours.',
+    ways: 'Log In | Enquire about becoming an LP',
+    chip: null,
+    investors: 'Log in to continue',
+    mailLocked: 7,
+    mailOpened: 'Log in to read this',
+    chair: 'Log in to enquire',
+    chairAsks: 'Log in to enquire',
+    zoom: 'Log in to use Photo Booth',
+    library: 'Log In to Unlock',
+    card: null,
+  },
+  member: {
+    says: 'a member',
+    bar: 'Morgan',
+    who: 'Morgan Member / Member',
+    sheet: 'Points | Open My VIP | Edit Name and Picture… | Change Era (Beta) | Log Out',
+    points: 200,
+    bench: 'Updates, locked',
+    updates: 'Shrug Capital Update:open | Update 1:closed | Update 2:closed | Update 3:closed | Update 4:closed',
+    note: 'Updates with a lock are for Shrug LPs only.',
+    ways: 'Enquire about becoming an LP',
+    chip: null,
+    investors: 'open',
+    mailLocked: 0,
+    mailOpened: 'open',
+    chair: 'priced',
+    zoom: 'open',
+    library: 'Unlock for 10 Points',
+    card: 'standard',
+  },
+  listed: {
+    says: 'someone on Shrug’s list who is not an LP',
+    bar: 'Lee',
+    who: 'Lee Listed / Investor',
+    sheet: 'Points | Open My VIP | Edit Name and Picture… | Change Era (Beta) | Log Out',
+    points: 200,
+    bench: 'Updates, locked',
+    updates: 'Shrug Capital Update:open | Update 1:closed | Update 2:closed | Update 3:closed | Update 4:closed',
+    note: 'Updates with a lock are for Shrug LPs only.',
+    ways: 'Enquire about becoming an LP',
+    chip: null,
+    investors: 'open',
+    mailLocked: 0,
+    mailOpened: 'open',
+    chair: 'priced',
+    zoom: 'open',
+    library: 'Unlock for 10 Points',
+    card: 'silver',
+  },
+  lp: {
+    says: 'an LP of Shrug 2 and Shrug 4',
+    bar: 'Jordan',
+    who: 'Jordan Avery / LP · Shrug 2, Shrug 4',
+    sheet: 'Points | Open My VIP | Open Updates | Edit Name and Picture… | Change Era (Beta) | Log Out',
+    points: 8400,
+    bench: 'Updates',
+    updates: 'Shrug Capital Update:open | Update 1:request | Update 2:open | Update 3:request | Update 4:open',
+    note: null,
+    ways: '',
+    chip: 'LP · Shrug 2, 4',
+    investors: 'open',
+    mailLocked: 0,
+    mailOpened: 'open',
+    chair: 'priced',
+    zoom: 'open',
+    library: 'Unlock for 10 Points',
+    card: 'gold',
+  },
+}
+
+;(async () => {
+  const browser = await A.launch()
+  const bar = (p) => p.evaluate(() => [...document.querySelector('.menubar__login').childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').trim())
+  const sheet = (p) => p.evaluate(() => ({ head: document.querySelector('.account__head')?.textContent ?? null, lead: document.querySelector('.account__lead')?.textContent ?? null }))
+  /** Puts a window away by its red light, wherever it is in the pile. */
+  const close = async (p, app) => {
+    if (!(await p.locator(`${WIN(app)}[data-open]`).count())) return
+    await p.evaluate((sel) => document.querySelector(`${sel} button[aria-label^="Close"]`)?.click(), WIN(app))
+    await p.waitForTimeout(450)
+  }
+  /** Opens something on the desk as two clicks on its icon do, though a window lies over the icon. */
+  const fromDesk = (p, id) => p.locator(`[data-desk="${id}"]`).dblclick({ timeout: 4000 }).catch(() => p.locator(`[data-desk="${id}"]`).dispatchEvent('dblclick'))
+  const fromDock = (p, id) => p.locator(`.dock [data-dock-app="${id}"]`).click()
+  /** The pages of the store that a window holds, once they have something in them. */
+  const inFrame = async (p, app, has) => {
+    await p.waitForSelector(`${WIN(app)}[data-open] iframe`, { timeout: 20000 })
+    await p.waitForFunction(({ sel, has }) => !!document.querySelector(`${sel} iframe`)?.contentDocument?.querySelector(has), { sel: WIN(app), has }, { timeout: 25000 }).catch(() => {})
+    await p.waitForTimeout(700)
+  }
+  const logIn = async (p, who) => {
+    await p.locator('.menubar__login').click()
+    await p.locator('.account input[type=email]').fill(who.email)
+    await p.keyboard.press('Enter'); await p.waitForTimeout(900)
+    const steps = [(await sheet(p)).head]
+    if (who.listed) { await p.keyboard.type('246810'); await p.waitForTimeout(1500); steps.push((await sheet(p)).head) }
+    await p.keyboard.type(who.phone); await p.keyboard.press('Enter'); await p.waitForTimeout(900)
+    await p.keyboard.type('246810'); await p.waitForTimeout(1500)
+    steps.push((await sheet(p)).head)
+    if (who.name) await p.keyboard.type(who.name)
+    await p.locator('.account__go').click(); await p.waitForTimeout(1300)
+    return steps.join(' > ')
+  }
+
+  for (const [level, who] of Object.entries(LEVELS)) {
+    const T = TABLE[level]
+    const t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty' })
+    const p = t.page
+    await p.waitForTimeout(1600)
+
+    // ---- getting to the level: the address the demo has for it, and what it is asked for
+    if (who) {
+      const steps = await logIn(p, who)
+      check(`${T.says}: the demo’s address for it (${who.email}) logs in ${who.listed ? 'as an address on the list does, its inbox first and then a number' : 'as an address nobody has does, with a number'}, and then their name`, steps === (who.listed ? 'Check your inbox > Email confirmed > What’s your name?' : 'What’s your number? > What’s your name?'), steps)
+    }
+    // (an LP who has just logged in is told their folder is unlocked: the note goes by itself, and is in the way of nothing here)
+    check(`${T.says}: the menu bar says ${who ? 'who they are' : 'Log In'}`, (await bar(p)) === T.bar, await bar(p))
+    if (who) {
+      await p.locator('.menubar__login').click(); await p.waitForTimeout(350)
+      const acct = await p.evaluate(() => ({ who: [...document.querySelectorAll('.account__who b, .account__who small')].map((el) => el.textContent).join(' / '), rows: [...document.querySelectorAll('.account__row')].map((r) => r.firstChild.textContent.trim()).join(' | '), points: document.querySelector('.account__row small')?.textContent ?? '' }))
+      check(`${T.says}: their sheet says what they are (${T.who.split(' / ')[1]}), with their points${level === 'lp' ? ' and the way to Updates' : ', and no row for Updates'}`, acct.who === T.who && acct.rows === T.sheet && new RegExp(`^${T.points.toLocaleString('en-US')} pts`).test(acct.points), JSON.stringify(acct))
+      await p.keyboard.press('Escape'); await p.waitForTimeout(300)
+    }
+
+    // ---- Updates: the folder in the Bench, what is in it for them, and what each row does
+    await fromDesk(p, 'bench')
+    await p.waitForSelector(`${WIN('bench')}[data-open] .bench__item`, { timeout: 15000 })
+    await p.waitForTimeout(500)
+    const bench = await p.evaluate((B) => { const u = document.querySelector(`${B} .bench__item[data-bench="updates"]`); return { says: u.getAttribute('aria-label'), lock: !!u.querySelector('[data-lock]') } }, WIN('bench'))
+    check(`${T.says}: in the Bench, the Updates folder ${level === 'lp' ? 'has no lock' : 'has its lock, and says it is locked'}`, bench.says === T.bench && bench.lock === (level !== 'lp'), JSON.stringify(bench))
+    await p.locator(`${WIN('bench')} .bench__item[data-bench="updates"]`).click()
+    await p.waitForSelector(`${U}[data-open] .upd-row`, { timeout: 15000 })
+    await p.waitForTimeout(600)
+    const folder = await p.evaluate((U) => { const w = document.querySelector(U); return { rows: [...w.querySelectorAll('.upd-row')].map((r) => `${r.querySelector('b').textContent}:${r.dataset.state}`).join(' | '), buttons: [...w.querySelectorAll('.upd-row')].map((r) => r.querySelector('.s button')?.textContent.trim() ?? '-').join(' | '), note: w.querySelector('.upd-note p')?.textContent.trim() ?? null, ways: [...w.querySelectorAll('.upd-note button')].map((b) => b.textContent.trim()).join(' | '), chip: w.querySelector('.updbar .v-chip')?.textContent.trim() ?? null } }, U)
+    check(`${T.says}: the folder opens, with the Shrug Capital Update first, which is theirs to read, and ${level === 'lp' ? 'their two funds’ updates to open and the other two funds’ to ask for' : 'each fund’s update named and locked'}`, folder.rows === T.updates && folder.buttons === (level === 'lp' ? 'Open | Request | Open | Request | Open' : 'Open | - | - | - | -'), JSON.stringify({ rows: folder.rows, buttons: folder.buttons }))
+    check(`${T.says}: under the list ${level === 'lp' ? 'nothing is said of locks, and its bar says which funds they are in' : level === 'visitor' ? 'it says who the locks are for, with Log In and the way to ask about becoming an LP' : 'it says who the locks are for, with the way to ask about becoming an LP and no Log In'}`, folder.note === T.note && folder.ways === T.ways && folder.chip === T.chip, JSON.stringify({ note: folder.note, ways: folder.ways, chip: folder.chip }))
+    // (the one that is for everyone, read)
+    await p.locator(`${U} .upd-row[data-doc="update-capital"] button`).click()
+    await p.waitForSelector(`${P}[data-open] .pv-canvas[data-drawn]`, { timeout: 30000 }).catch(() => {})
+    await p.waitForTimeout(700)
+    const general = await p.evaluate((P) => { const w = document.querySelector(P); return { name: w?.querySelector('.pvbar__title b')?.textContent ?? null, tag: w?.querySelector('.pvbar__private')?.textContent.trim() ?? null, drawn: w?.querySelectorAll('.pv-canvas[data-drawn]').length ?? 0, forWhom: w?.querySelector('.pv-for')?.textContent ?? null, asked: document.querySelectorAll('.account').length } }, P)
+    check(`${T.says}: the Shrug Capital Update opens in Preview, its pages drawn; it is nobody’s in particular, so it is not tagged Private and has no name under it`, general.name === 'Shrug Capital Update.pdf' && general.tag === null && general.drawn >= 1 && general.forWhom === null && general.asked === 0, JSON.stringify(general))
+    await close(p, 'preview')
+    if (level === 'lp') {
+      // (their own fund's: private, and theirs)
+      await p.locator(`${U} .upd-row[data-doc="update-4"] button`).click()
+      await p.waitForFunction((P) => document.querySelector(`${P} .pvbar__title b`)?.textContent === 'Update 4.pdf' && !!document.querySelector(`${P} .pv-canvas[data-drawn]`), P, { timeout: 30000 }).catch(() => {})
+      await p.waitForTimeout(700)
+      const own = await p.evaluate((P) => { const w = document.querySelector(P); return { name: w.querySelector('.pvbar__title b')?.textContent, tag: w.querySelector('.pvbar__private')?.textContent.trim() ?? null, drawn: w.querySelectorAll('.pv-canvas[data-drawn]').length, forWhom: w.querySelector('.pv-for')?.textContent ?? null } }, P)
+      check('an LP of Shrug 2 and Shrug 4: Update 4, written for Shrug 4’s LPs, opens for them, tagged Private, with their name under its pages', own.name === 'Update 4.pdf' && own.tag === 'Private' && own.drawn >= 1 && own.forWhom === 'Prepared for Jordan Avery', JSON.stringify(own))
+      await close(p, 'preview')
+      // (another fund's: not shown, and asked for)
+      await p.locator(`${U} .upd-row[data-doc="update-1"] button`).click()
+      await p.waitForTimeout(1300)
+      const other = await p.evaluate(({ U, P }) => ({ row: document.querySelector(`${U} .upd-row[data-doc="update-1"] .s`).textContent.trim(), state: document.querySelector(`${U} .upd-row[data-doc="update-1"]`).dataset.state, pages: document.querySelectorAll(`${P}[data-open] .pv-page`).length }), { U, P })
+      check('an LP of Shrug 2 and Shrug 4: Update 1, written for Shrug 1’s LPs, is not theirs to read; Request asks Shrug for it, and its row then says Requested', other.row === 'Requested' && other.state === 'requested' && other.pages === 0, JSON.stringify(other))
+    } else {
+      // (a locked one has nothing to press: two clicks on its row open nothing)
+      await p.evaluate((U) => document.querySelector(`${U} .upd-row[data-doc="update-4"]`).dispatchEvent(new MouseEvent('dblclick', { bubbles: true })), U)
+      await p.waitForTimeout(700)
+      const shut = await p.evaluate(({ U, P }) => ({ says: document.querySelector(`${U} .upd-row[data-doc="update-4"] .s`).textContent.trim(), sub: document.querySelector(`${U} .upd-row[data-doc="update-4"] small`).textContent, preview: !!document.querySelector(`${P}[data-open]`), sheet: document.querySelectorAll('.account').length }), { U, P })
+      check(`${T.says}: Update 4, written for Shrug 4’s LPs, is named and kept shut: “LPs only”, nothing to press, and two clicks on it open nothing (it was the one for everyone until 1 Dec)`, shut.says === 'LPs only' && shut.sub === 'Written for Shrug 4 LPs' && !shut.preview && shut.sheet === 0, JSON.stringify(shut))
+    }
+    await close(p, 'updates')
+
+    // ---- Investor Portal: an empty folder, for anyone
+    await p.locator(`${WIN('bench')} .bench__item[data-bench="portal"]`).click()
+    await p.waitForSelector(`${WIN('portal')}[data-open]`, { timeout: 15000 }).catch(() => {})
+    await p.waitForTimeout(500)
+    const portal = await p.evaluate((W) => ({ open: !!document.querySelector(`${W}[data-open]`), foot: document.querySelector(`${W} .portal__foot`)?.textContent ?? null, sheet: document.querySelectorAll('.account').length }), WIN('portal'))
+    check(`${T.says}: Investor Portal opens, as it does for anyone: a folder with nothing in it`, portal.open && portal.foot === '0 items' && portal.sheet === 0, JSON.stringify(portal))
+    await close(p, 'portal')
+    await close(p, 'bench')
+
+    // ---- Accredited Investors Only: it needs an account
+    await fromDesk(p, 'investors')
+    await p.waitForTimeout(1100)
+    const door = await p.evaluate((I) => ({ open: !!document.querySelector(`${I}[data-open]`), head: document.querySelector(`${I}[data-open] .inv-page h1`)?.textContent ?? null, sheet: document.querySelector('.account__head')?.textContent ?? null }), I)
+    if (who) {
+      check(`${T.says}: Accredited Investors Only opens, on its first page, and its first question is the same for every level`, door.open && door.head === 'Accredited Investors Only' && door.sheet === null, JSON.stringify(door))
+      await p.locator(`${I} .inv-go`).click(); await p.waitForTimeout(650)
+      const first = await p.evaluate((I) => ({ head: document.querySelector(`${I} .inv-page h1`)?.textContent, choices: [...document.querySelectorAll(`${I} .inv-choice`)].map((c) => c.textContent).join(' | ') }), I)
+      check(`${T.says}: “Have you invested with Shrug previously?”, Yes or No`, first.head === 'Have you invested with Shrug previously?' && first.choices === 'Yes | No', JSON.stringify(first))
+      await close(p, 'investors')
+    } else {
+      check('a visitor: Accredited Investors Only does not open: Log In is let down for it', !door.open && door.sheet === T.investors, JSON.stringify(door))
+      await p.keyboard.press('Escape'); await p.waitForTimeout(400)
+    }
+
+    // ---- Mail: the seven exchanges that are for someone logged in
+    await fromDock(p, 'mail')
+    await p.waitForSelector(`${WIN('mail')}[data-open] .ml-row`, { timeout: 20000 })
+    await p.waitForTimeout(800)
+    const rows = await p.evaluate((M) => ({ all: document.querySelectorAll(`${M} .ml-row`).length, locked: document.querySelectorAll(`${M} .ml-row.locked`).length }), WIN('mail'))
+    check(`${T.says}: Mail lists its twenty exchanges, ${T.mailLocked ? 'seven of them with a lock' : 'none of them with a lock'}`, rows.all === 20 && rows.locked === T.mailLocked, JSON.stringify(rows))
+    // (one of the seven: the first of the exchanges about an investment)
+    await p.locator(`${WIN('mail')} .ml-row`, { has: p.locator('.ml-chip', { hasText: /^investment$/i }) }).first().click()
+    await p.waitForTimeout(900)
+    const letter = await p.evaluate((M) => ({ thread: document.querySelectorAll(`${M} .ml-thread .ml-col`).length, shut: document.querySelectorAll(`${M} .ml-shut__in`).length, sheet: document.querySelector('.account__head')?.textContent ?? null }), WIN('mail'))
+    if (who) check(`${T.says}: one of the seven opens, and is there to read`, letter.thread >= 1 && letter.shut === 0 && letter.sheet === null, JSON.stringify(letter))
+    else {
+      check('a visitor: one of the seven, opened, shows none of its emails and lets Log In down, which says what for', letter.thread === 0 && letter.shut === 1 && letter.sheet === T.mailOpened, JSON.stringify(letter))
+      await p.keyboard.press('Escape'); await p.waitForTimeout(400)
+    }
+    await close(p, 'mail')
+
+    // ---- Workspace: what the chair costs is for someone logged in. (Dom is changing what each level is shown
+    // of a chair's price, 1 Dec: when that lands, this block and the row "A chair's price" in docs/access.md
+    // are the two places to bring up to date)
+    await fromDock(p, 'workspace')
+    await p.waitForSelector(`${WIN('workspace')}[data-open] .fl-slab`, { timeout: 30000 })
+    await p.waitForTimeout(600)
+    // (a color picked: Scuderia Red, a painted chair, in its studio, where the button to have one is)
+    await p.locator(`${WIN('workspace')} .fl-slab`).nth(1).click()
+    await p.waitForSelector(`${WIN('workspace')} .fl.st`, { timeout: 8000 })
+    await p.waitForFunction((W) => { const b = document.querySelector(`${W} .fl-buy .fl-btn`); return !!b && !/One moment/.test(b.textContent) }, WIN('workspace'), { timeout: 20000 }).catch(() => {})
+    await p.waitForTimeout(600)
+    const chair = await p.evaluate((W) => ({ button: document.querySelector(`${W} .fl-buy .fl-btn`)?.textContent.trim() ?? null, priced: /\$\s?\d/.test(document.querySelector(W).innerText) }), WIN('workspace'))
+    if (who) {
+      check(`${T.says}: the chair has a button to buy it, and no price is said beside the chair itself`, /^(Buy|Order)$/.test(chair.button ?? '') && !chair.priced, JSON.stringify(chair))
+      await p.locator(`${WIN('workspace')} .fl-buy .fl-btn`).click()
+      await inFrame(p, 'workspace', '.ui-col')
+      const page = await p.evaluate((W) => document.querySelector(`${W} iframe`)?.contentDocument?.querySelector('.ui-col')?.innerText.replace(/\s+/g, ' ') ?? '', WIN('workspace'))
+      check(`${T.says}: its own page, where it is bought, says what it costs, the same for every level that is logged in: $1,200 for a painted chair`, /\$1,200\b/.test(page), page.slice(0, 160))
+    } else {
+      check('a visitor: the chair is shown, and its price is not: the one button is “Log in to enquire”', chair.button === T.chair && !chair.priced, JSON.stringify(chair))
+      await p.locator(`${WIN('workspace')} .fl-buy .fl-btn`).click(); await p.waitForTimeout(500)
+      check('a visitor: pressed, it lets Log In down, which says what for', (await sheet(p)).head === T.chairAsks, JSON.stringify(await sheet(p)))
+      await p.keyboard.press('Escape'); await p.waitForTimeout(400)
+    }
+    await close(p, 'workspace')
+
+    // ---- Photo Booth: the Zoom wall is for someone logged in. (The camera is anyone's to turn on, and taking
+    // a photo is for someone logged in: desk-apps.cjs holds those, with a camera to hand. Photo Booth is being
+    // changed by other work, 1 Dec: if who may open what in it changes, this block and its two rows in
+    // docs/access.md are what to bring up to date)
+    await fromDesk(p, 'photobooth')
+    await p.waitForSelector(`${WIN('photobooth')}[data-open] .pb-seg`, { timeout: 15000 })
+    await p.waitForTimeout(700)
+    await p.locator(`${WIN('photobooth')} .pb-seg button[aria-label="The Zoom wall"]`).click()
+    await p.waitForTimeout(900)
+    const zoom = await p.evaluate((W) => ({ wall: !!document.querySelector(`${W} .pb-zoom`), sheet: document.querySelector('.account__head')?.textContent ?? null }), WIN('photobooth'))
+    if (who) check(`${T.says}: Photo Booth’s Zoom wall opens`, zoom.wall && zoom.sheet === null, JSON.stringify(zoom))
+    else {
+      check('a visitor: Photo Booth opens, and its Zoom wall does not: Log In is let down, which says what for', !zoom.wall && zoom.sheet === T.zoom, JSON.stringify(zoom))
+      await p.keyboard.press('Escape'); await p.waitForTimeout(400)
+    }
+    await close(p, 'photobooth')
+
+    // ---- Read: a book of the Library that costs points
+    await fromDock(p, 'books')
+    await p.waitForSelector(`${WIN('books')}[data-open] .bk-side`, { timeout: 20000 })
+    await p.locator(`${WIN('books')} .bk-side button`, { hasText: 'Library' }).click()
+    await p.waitForFunction((W) => !!document.querySelector(`${W} .bk-open[data-reading="locked"]`), WIN('books'), { timeout: 20000 }).catch(() => {})
+    await p.waitForTimeout(500)
+    const shelf = await p.evaluate((W) => [...document.querySelectorAll(`${W} .bk-shelf .bk-open`)].map((b) => `${b.querySelector('b').textContent}:${b.querySelector('.bk-tab')?.textContent.trim()}`).join(' | '), WIN('books'))
+    await p.locator(`${WIN('books')} .bk-open[data-reading="locked"]`).first().click()
+    await p.waitForTimeout(500)
+    const ask = await p.evaluate((W) => ({ says: document.querySelector(`${W} .bk-ask__box p`)?.textContent ?? null, go: document.querySelector(`${W} .bk-ask__go`)?.textContent.trim() ?? null }), WIN('books'))
+    check(`${T.says}: the Library says what each book costs to anyone; one that costs points ${who ? 'is unlocked with theirs, and says how many they have' : 'asks them to log in to unlock it'}`, /:\d+ points/.test(shelf) && ask.go === T.library && (who ? new RegExp(`You have ${T.points.toLocaleString('en-US')}\\.`).test(ask.says ?? '') : !/You have/.test(ask.says ?? '')), JSON.stringify({ shelf, ask }))
+    await p.locator(`${WIN('books')} .bk-ask__no`).click(); await p.waitForTimeout(300)
+    await close(p, 'books')
+
+    // ---- My VIP: a card and points are a member's
+    await fromDock(p, 'myvip')
+    await inFrame(p, 'myvip', 'main, .ui-page, body > *')
+    await p.waitForTimeout(900)
+    const vip = await p.evaluate((W) => { const d = document.querySelector(`${W} iframe`)?.contentDocument; const words = d?.body.innerText.replace(/\s+/g, ' ') ?? ''; const card = d?.querySelector('[class*="m-gold"], [class*="m-silver"], [class*="m-black"], [class*="m-standard"]'); return { words: words.slice(0, 400), stock: card ? (/m-(gold|silver|black|standard)/.exec(card.className)?.[1] ?? null) : null, front: document.querySelector('.wf[data-active]')?.dataset.app } }, WIN('myvip'))
+    if (who) check(`${T.says}: My VIP has their card, on ${T.card === 'standard' ? 'the standard stock' : T.card}, and their points`, vip.stock === T.card && new RegExp(`\\b${T.points.toLocaleString('en-US')}\\b`).test(vip.words), JSON.stringify(vip))
+    else check('a visitor: My VIP has no card and no points: it asks them to log in for what is theirs', vip.stock === null && /log in/i.test(vip.words) && !/\bpoints?\b.*\d{3}/i.test(vip.words), JSON.stringify(vip))
+    await close(p, 'myvip')
+
+    check(`${T.says}: nothing went wrong on the way`, A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
+    await t.ctx.close()
+  }
+
+  // ---- a phone: Updates there is the same folder, by the same rule (the phone has no Accredited Investors Only)
+  for (const level of ['visitor', 'lp']) {
+    const T = TABLE[level]
+    const t = await A.open(browser, { device: 'iphone', base: BASE, query: 'still&open=updates' })
+    const p = t.page
+    const top = '.sb-slot[data-front][data-app="updates"]'
+    await p.waitForSelector(`${top} .upp-row`, { timeout: 20000 })
+    await p.waitForTimeout(900)
+    if (level === 'lp') {
+      // (the phone's own Log In, a tray: it is followed by what its head says, a step at a time, as phone-native.cjs follows it)
+      await p.locator(`${top} .ios-bar button[aria-label="Log In"]`).tap(); await p.waitForTimeout(900)
+      const head = () => p.locator('.ios-tray .lt-head').innerText().catch(() => '')
+      const next = async (was) => { for (let i = 0; i < 50; i++) { await p.waitForTimeout(150); const now = await head(); if (now !== was) { await p.waitForTimeout(350); return head() } } return was }
+      const first = await head()
+      await p.keyboard.type(LEVELS.lp.email); await p.locator('.ios-tray .lt-go').tap()
+      let at = await next(first)
+      for (let i = 0; i < 8 && at; i++) {
+        if (at === 'Pick a picture') { await p.locator('.ios-tray .lt-go').tap(); at = await next(at); continue }
+        if (/^(Enter the code|Check your inbox)$/.test(at)) await p.keyboard.type('246810')
+        else if (/name/i.test(at)) { await p.locator('.ios-tray .lt-field input').fill('Jordan Avery'); await p.locator('.ios-tray .lt-go').tap() }
+        else { await p.keyboard.type('4155550144'); await p.locator('.ios-tray .lt-go').tap() }
+        at = await next(at)
+      }
+      await p.waitForTimeout(900)
+    }
+    const rows = await p.evaluate((top) => [...document.querySelectorAll(`${top} .upp-row`)].map((r) => `${r.querySelector('.ios-cell__title')?.textContent}:${r.querySelector('.ios-cell__value')?.textContent ?? r.querySelector('.upp-act')?.textContent ?? 'open'}`).join(' | '), top)
+    check(`a phone, ${T.says}: Updates lists the same five, the Shrug Capital Update first and theirs to open, ${level === 'lp' ? 'their funds’ to open and the others’ to ask for' : 'each fund’s named and kept for its LPs'}`, rows === (level === 'lp' ? 'Shrug Capital Update:open | Update 1:Request | Update 2:open | Update 3:Request | Update 4:open' : 'Shrug Capital Update:open | Update 1:LPs only | Update 2:LPs only | Update 3:LPs only | Update 4:LPs only'), rows)
+    await t.ctx.close()
+  }
+
+  await browser.close()
+  console.log(failed ? `${failed} FAILED` : 'all ok')
+  process.exit(failed ? 1 : 0)
+})().catch((e) => {
+  console.error('FAILED', e.message.split('\n').slice(0, 10).join('\n'))
+  process.exit(1)
+})

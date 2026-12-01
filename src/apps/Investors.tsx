@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { Check, ChevronLeft } from 'lucide-react'
-import { APPLICATION, PREFERENCES, type Question, type Survey } from '../data/investors'
+import { countOf, INVESTORS, pathOf, type Question, type Survey } from '../data/investors'
 import { Window } from '../kit/window'
-import { account, askLogIn, isLP } from '../os/account'
+import { account, type Member } from '../os/account'
 import { useThen } from '../os/era'
 import { AppIcon } from '../os/icons'
 import { launchApp } from '../os/launch'
@@ -12,11 +12,16 @@ import { CAN_POST, mailtoShrug, postToShrug } from '../phone/apps/outbox'
 import '../styles/desk/investors.css'
 
 // Accredited Investors Only (Dom, 27 Nov): a few questions, one to a page, set out as Apple sets a setup
-// out: a large question, its choices as rows to press, one button. There are two sets (data/investors.ts).
-// Someone logged in as one of Shrug's LPs is asked which deals they want to see, and its last page opens
-// their Updates folder. Anyone else is asked what an application to become an LP, or to receive SPVs, asks;
-// it is sent to Shrug, and ends "Thank you, we’ll be in touch." The Updates folder's "Enquire about becoming
-// an LP" opens this (it opened a message to Shrug in Messages).
+// out: a large question, its choices as rows to press, one button.
+//
+// It needs an account (Dom, 1 Dec: "Obviously can't be accessed without an account"): asked for by nobody
+// logged in, Log In is let down and this opens once they are in (os/wm.ts, NEEDS_ACCOUNT). So nothing here is
+// written for someone logged out. There is one set of questions for whoever is logged in, whatever their
+// level (data/investors.ts). The first is "Have you invested with Shrug previously?", and what follows goes
+// by the answer: someone who has not is asked what, how much and how often; someone who has is asked about
+// SPVs and which deals they want to see. Its last page opens the Updates folder, where they see what they
+// have access to, or the Shrug Capital Update, which is everyone's. The Updates folder's "Enquire about
+// becoming an LP" opens this.
 //
 // What is sent goes where a letter written in Mail goes (src/phone/apps/outbox.ts): Shrug's inbox takes it
 // as a form, with who to answer. The demo sends nothing and says so; a live site with no inbox yet hands it
@@ -33,9 +38,9 @@ function answered(q: Question, answers: Answers, typed: Typed): boolean {
   return (q.fields ?? []).every((field) => field.optional || (field.kind === 'email' ? ADDRESS.test(typed[field.id].trim()) : typed[field.id].trim().length > 0))
 }
 
-/** What is sent to Shrug: each question by its name and what was answered, a line each. */
-export function written(survey: Survey, answers: Answers, typed: Typed): string {
-  return survey.questions
+/** What is sent to Shrug: each question they were asked by its name and what was answered, a line each. */
+export function written(questions: Question[], answers: Answers, typed: Typed): string {
+  return questions
     .map((q) => (q.kind === 'fields' ? (q.fields ?? []).filter((field) => typed[field.id].trim()).map((field) => `${field.label}: ${typed[field.id].trim()}`) : [`${q.label}: ${(answers[q.id] ?? []).join(', ')}`]))
     .flat()
     .join('\n')
@@ -99,21 +104,33 @@ function Fields({ q, typed, onType, then }: { q: Question; typed: Typed; onType:
   )
 }
 
-/** One of the two sets of questions, gone through. `first` is who is asked, by their first name; `from` is what is known of them already. */
-function Flow({ survey, first, from, anon }: { survey: Survey; first: string; from: { name: string; email: string }; anon: boolean }) {
+/** How long the last page is left up before the Updates folder opens by itself: long enough to read it. */
+const THEN_UPDATES = 2400
+/** Where it ends (Dom, 1 Dec): the Updates folder opens, in front, and the questions are put away. There they
+ * see the documents they have access to, or the Shrug Capital Update, which is everyone's. */
+const toUpdates = () => (launchApp('updates'), closeApp('investors'))
+
+/** What their account is, as it is said to Shrug with their answers: "LP · Shrug 2, Shrug 4", "Investor", or "Member" for someone not on the list. */
+const levelOf = (who: Member) => (who.roles.length ? `${who.roles.join(' · ')}${who.funds.length ? ` · ${who.funds.join(', ')}` : ''}` : 'Member')
+
+/** The questions, gone through by whoever is logged in. */
+function Flow({ survey, who }: { survey: Survey; who: Member }) {
   // -1 is its first page, the questions are 0 and up, and the last is the page after them
   const [step, setStep] = useState(-1)
   const [dir, setDir] = useState<1 | -1>(1)
   /** In 2002 it is set out as that system's Setup Assistant was (Dom's pictures of it, 30 Nov): styles/era-2002-apps.css. */
   const then = useThen()
   const [answers, setAnswers] = useState<Answers>({})
-  const [typed, setTyped] = useState<Typed>({ name: from.name, email: from.email, note: '' })
+  const [typed, setTyped] = useState<Typed>({ name: who.name, email: who.email, note: '' })
   const [state, setState] = useState<'asking' | 'sending' | 'failed'>('asking')
   const [how, setHow] = useState<'sent' | 'demo' | 'handed' | null>(null)
-  const total = survey.questions.length
-  const q = step >= 0 && step < total ? survey.questions[step]! : null
+  // The first question, and then the ones its answer leads to (none, until it is answered)
+  const path = pathOf(survey, answers)
+  const questions = [survey.first, ...(path?.questions ?? [])]
+  const total = countOf(survey, answers)
+  const q = step >= 0 && step < total ? (questions[step] ?? null) : null
   const done = step >= total
-  const last = step === total - 1
+  const last = step === total - 1 && !!path
   const ready = !q || answered(q, answers, typed)
   const go = (to: number) => (setDir(to > step ? 1 : -1), setStep(to), setState('asking'))
   const page = useRef<HTMLDivElement>(null)
@@ -127,18 +144,20 @@ function Flow({ survey, first, from, anon }: { survey: Survey; first: string; fr
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step])
 
-  // The LP's last page opens their Updates folder, which is what the questions were the way to
+  // Its last page opens the Updates folder, by its button or by itself after a moment
   useEffect(() => {
-    if (!done || survey.id !== 'preferences') return
-    const timer = setTimeout(() => (launchApp('updates'), closeApp('investors')), 1600)
+    if (!done) return
+    const timer = setTimeout(toUpdates, THEN_UPDATES)
     return () => clearTimeout(timer)
-  }, [done, survey.id])
+  }, [done])
 
-  const text = written(survey, answers, typed)
+  const subject = path?.subject ?? ''
+  const text = written(questions, answers, typed)
   const send = () => {
-    if (state === 'sending') return
+    if (state === 'sending' || !path) return
     setState('sending')
-    void postToShrug({ via: 'accredited', kind: survey.id, from: (typed.name || from.name).trim(), email: (typed.email || from.email).trim(), subject: survey.subject, text }).then((went) => {
+    // (who to answer is who is logged in; what their account is goes with it, so that Shrug can tell an LP's answers from anyone's)
+    void postToShrug({ via: 'accredited', kind: path.id, from: (typed.name || who.name).trim(), email: (typed.email || who.email).trim(), account: levelOf(who), subject, text }).then((went) => {
       if (went === 'failed') return setState('failed')
       setHow(went)
       go(total)
@@ -146,7 +165,7 @@ function Flow({ survey, first, from, anon }: { survey: Survey; first: string; fr
   }
   const onSubmit = (e: FormEvent) => {
     e.preventDefault()
-    if (done) return survey.id === 'preferences' ? (launchApp('updates'), closeApp('investors')) : closeApp('investors')
+    if (done) return toUpdates()
     if (!ready) return
     if (!last) return go(step + 1)
     // (a live site with no inbox yet: the button is a link to their own mail app, and this is not reached)
@@ -164,8 +183,8 @@ function Flow({ survey, first, from, anon }: { survey: Survey; first: string; fr
         )}
         {q && (
           <div className="inv-steps" role="img" aria-label={`Question ${step + 1} of ${total}`}>
-            {survey.questions.map((one, i) => (
-              <i key={one.id} data-on={i <= step || undefined} />
+            {Array.from({ length: total }, (_, i) => (
+              <i key={i} data-on={i <= step || undefined} />
             ))}
           </div>
         )}
@@ -177,7 +196,7 @@ function Flow({ survey, first, from, anon }: { survey: Survey; first: string; fr
             <span className="inv-icon" aria-hidden>
               <AppIcon id="investors" />
             </span>
-            <h1 tabIndex={-1}>{survey.intro.title.replace('{first}', first || 'there')}</h1>
+            <h1 tabIndex={-1}>{survey.intro.title}</h1>
             <p>{survey.intro.says}</p>
           </>
         ) : q ? (
@@ -206,12 +225,12 @@ function Flow({ survey, first, from, anon }: { survey: Survey; first: string; fr
           const key =
             last && !CAN_POST ? (
               // No inbox on this site yet: it is handed to their own mail app, written out
-              <a className="inv-go" aria-disabled={!ready || undefined} href={ready ? mailtoShrug(survey.subject, text) : undefined} onClick={() => ready && (setHow('handed'), go(total))}>
+              <a className="inv-go" aria-disabled={!ready || undefined} href={ready ? mailtoShrug(subject, text) : undefined} onClick={() => ready && (setHow('handed'), go(total))}>
                 Send from your mail app
               </a>
             ) : (
               <button type="submit" className="inv-go" aria-disabled={!ready || state === 'sending' || undefined}>
-                {done ? (survey.id === 'preferences' ? 'Open Updates' : 'Done') : step < 0 ? survey.intro.go : last ? (state === 'sending' ? 'Sending…' : survey.id === 'preferences' ? 'Save' : 'Submit') : 'Continue'}
+                {done ? survey.done.go : step < 0 ? survey.intro.go : last ? (state === 'sending' ? 'Sending…' : 'Submit') : 'Continue'}
               </button>
             )
           if (!then) return key
@@ -226,11 +245,6 @@ function Flow({ survey, first, from, anon }: { survey: Survey; first: string; fr
             </div>
           )
         })()}
-        {step < 0 && anon && (
-          <button type="button" className="inv-link" onClick={() => askLogIn('invest')}>
-            Already an LP? Log In
-          </button>
-        )}
       </div>
     </form>
   )
@@ -238,18 +252,16 @@ function Flow({ survey, first, from, anon }: { survey: Survey; first: string; fr
 
 export function InvestorsApp() {
   const who = useStore(account, (s) => s)
-  const lp = isLP(who)
-  const member = who.status === 'member' ? who : null
-  const survey = lp ? PREFERENCES : APPLICATION
   return (
     <Window className="app invwin" lightsSize="large" body={{ className: 'invwin__body' }}>
-      {who.status === 'checking' ? (
+      {who.status !== 'member' ? (
+        // (it is open only for someone logged in: os/wm.ts. This is what a reload shows until it is known who is)
         <div className="inv inv--wait" role="status">
           One moment…
         </div>
       ) : (
-        // (whoever is asked is asked from the start: logging in part-way begins the questions that are theirs)
-        <Flow key={`${survey.id}:${member?.email ?? ''}`} survey={survey} first={member?.first ?? ''} from={{ name: member?.name ?? '', email: member?.email ?? '' }} anon={!member} />
+        // (whoever is asked is asked from the start: another account begins the questions again)
+        <Flow key={who.email} survey={INVESTORS} who={who} />
       )}
     </Window>
   )

@@ -23,9 +23,11 @@ export const SOME_LOCKED = 'Updates with a lock are for Shrug LPs only.'
 // A document opens in Preview.
 //
 // It opens for anyone (Dom, 27 Nov: it was shut to all but LPs, who alone were shown what was in it). An
-// update may be for everyone, and that one anyone reads, logged in or not. An update written for a fund's
-// LPs is named to anyone else with a lock on it, and is not theirs to open: the way in is to log in as an
-// LP, or to ask about becoming one, which opens Accredited Investors Only (src/apps/Investors.tsx).
+// update may be for everyone, and that one anyone reads, logged in or not: the general Shrug Capital Update is
+// (Dom, 30 Nov), and it is first in the list. An update written for a fund's LPs is named to anyone else with
+// a lock on it, and is not theirs to open, whether they are logged out, a member, or on Shrug's list without
+// being an LP: the way in is to log in as an LP, or to ask about becoming one, which opens Accredited
+// Investors Only (src/apps/Investors.tsx; it asks someone logged out to log in first).
 
 /** The day a document is dated: Nov 14, 2026, as the desk writes its days. One still to come says when in words. */
 export function dayOf(date: string) {
@@ -210,7 +212,8 @@ export function UpdatesApp() {
                 <p>
                   <Lock size={12} strokeWidth={2.4} aria-hidden />
                   {SOME_LOCKED}
-                  {anon ? ' Log in with your LP email to open them.' : ''}
+                  {/* (each is one fund's: an LP opens their own fund's, and may ask for another's) */}
+                  {anon ? ' Log in with your LP email to open yours.' : ''}
                 </p>
                 <span className="upd-note__ways">
                   {anon && (

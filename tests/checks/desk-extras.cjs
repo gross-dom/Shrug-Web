@@ -96,17 +96,27 @@ const check = (name, ok, detail = '') => {
   check('and back over the head of the line, it is the first in it', /^notes investors /.test(now.line) && now.free === '' && now.corner === 'bench' && now.over === 0, JSON.stringify(now))
 
   // ---- the Updates folder, to someone who is not an LP: the way to ask about becoming one. It opens
-  // Accredited Investors Only (Dom, 27 Nov: it opened a message to Shrug in Messages)
+  // Accredited Investors Only (Dom, 27 Nov: it opened a message to Shrug in Messages), which needs an account
+  // (1 Dec): a visitor who presses it is asked to log in, and it opens once they are in
   await p.goto(new URL('?still&empty&open=updates', BASE).href)
   await p.waitForSelector('.wf[data-app="updates"][data-open] .upd-note', { timeout: 20000 })
   await p.waitForTimeout(600)
   const locked = await p.evaluate(() => [...document.querySelectorAll('.wf[data-app="updates"] .upd-note button')].map((b) => b.textContent.trim()).join(' | '))
   check('under its list the folder has, beside Log In, the way to ask about becoming an LP', locked === 'Log In | Enquire about becoming an LP', locked)
   await p.locator('.updates__enquire').click()
+  await p.waitForSelector('.account input[type=email]', { timeout: 8000 })
+  await p.waitForTimeout(400)
+  const door = await p.evaluate(() => ({ head: document.querySelector('.account__head')?.textContent, win: !!document.querySelector('.wf[data-app="investors"][data-open]'), messages: !!document.querySelector('.wf[data-app="messages"] .im-to') }))
+  check('pressed by a visitor, it lets Log In down for Accredited Investors Only, which does not open for nobody; no message to Shrug is begun', door.head === 'Log in to continue' && !door.win && !door.messages, JSON.stringify(door))
+  await p.locator('.account input[type=email]').fill('drew@example.com')
+  await p.keyboard.press('Enter'); await p.waitForTimeout(900)
+  await p.keyboard.type('4155550194'); await p.keyboard.press('Enter'); await p.waitForTimeout(900)
+  await p.keyboard.type('246810'); await p.waitForTimeout(1500)
+  await p.keyboard.type('Drew Example'); await p.locator('.account__go').click()
   await p.waitForSelector('.wf[data-app="investors"][data-open] .inv-page', { timeout: 15000 })
   await p.waitForTimeout(900)
   const asking = await p.evaluate(() => ({ front: document.querySelector('.wf[data-active]')?.dataset.app, head: document.querySelector('.wf[data-app="investors"] .inv-page h1')?.textContent ?? '', messages: !!document.querySelector('.wf[data-app="messages"] .im-to') }))
-  check('pressed, it opens Accredited Investors Only, in front, on its first page; no message to Shrug is begun', asking.front === 'investors' && asking.head === 'Accredited Investors Only' && !asking.messages, JSON.stringify(asking))
+  check('once they are logged in it opens, in front, on its first page', asking.front === 'investors' && asking.head === 'Accredited Investors Only' && !asking.messages, JSON.stringify(asking))
   check('nothing went wrong on the way', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
   await t.ctx.close()
 
@@ -198,7 +208,7 @@ const check = (name, ok, detail = '') => {
   // and the way in is under its list. Only a folder with nothing in it that anyone may read lets Log In down at once)
   got = await opens('updates')
   const anyone = await p.evaluate(() => { const w = document.querySelector('.wf[data-app="updates"]'); return { rows: [...w.querySelectorAll('.upd-row')].map((r) => r.dataset.state).join(' '), ways: [...w.querySelectorAll('.upd-note button')].map((b) => b.textContent.trim()).join(' | ') } })
-  check('Updates opens from it for a visitor as it did from the desk: in front, the update that is for everyone to read and the rest locked, and Log In under them', got.front === 'updates' && got.menu === 'Updates' && got.open === 'bench updates' && got.sheet === 0 && anyone.rows === 'closed closed closed open' && anyone.ways === 'Log In | Enquire about becoming an LP', JSON.stringify({ got, anyone }))
+  check('Updates opens from it for a visitor as it did from the desk: in front, the update that is for everyone to read and the rest locked, and Log In under them', got.front === 'updates' && got.menu === 'Updates' && got.open === 'bench updates' && got.sheet === 0 && anyone.rows === 'open closed closed closed closed' && anyone.ways === 'Log In | Enquire about becoming an LP', JSON.stringify({ got, anyone }))
   await p.locator('.wf[data-app="updates"] .upd-note .v-btn').click()
   await p.waitForTimeout(400)
   const asked = await p.evaluate(() => ({ head: document.querySelector('.account__head')?.textContent, lead: document.querySelector('.account__lead')?.textContent }))
