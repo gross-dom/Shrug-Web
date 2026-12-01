@@ -29,12 +29,13 @@ This table is read off the code (where each rule lives is at the foot), and `tes
 | **Workspace: a chair's price** | Its MSRP, on the chair's own page, which "Learn More" opens: $1,200 for Matte Leather and $1,300 for any other color in the demo. The page says that members pay less, with the way to log in for that price | The VIP price, on the chair's own page, under the MSRP struck through: $1,000 for Matte Leather and $1,100 for any other color in the demo | The same | The same |
 | **Workspace: buying a chair** | Pays its MSRP by card, and the payment makes their account. No points to use | Pays the VIP price by card, less any points they use. Points take no chair under its floor ($500 in the demo) | The same | The same. In the demo their 8,400 points take a chair down to its floor |
 | **Own (art) and Read (books): shelves and prices** | Shown | Shown | Shown | Shown |
-| **Buying art or a book** *(checkout is being changed)* | Pays by card, and the payment makes their account. No points to use | Pays by card, less any points they use | The same | The same |
+| **Buying art or a book** | Pays by card, and the payment makes their account. No points to use | Pays by card, less any points they use | The same | The same |
 | **Asking for, reserving or claiming something free** | Asked to log in | Yes | Yes | Yes |
 | **Read: the Library's free previews** | Reads them | Reads them | Reads them | Reads them |
 | **Read: a Library book that costs points** | Told what it costs. Asked to log in to unlock it | Unlocks it with points | The same | The same |
-| **Photo Booth: the window, the camera, the wall of photos** *(Photo Booth is being changed)* | Yes | Yes | Yes | Yes |
-| **Photo Booth: taking a photo, posting, flagging, the Zoom wall** | Asked to log in | Yes | Yes | Yes |
+| **Photo Booth: the window, the camera, the wall of photos** | Yes | Yes | Yes | Yes |
+| **Photo Booth: taking a photo, flagging, opening the Zoom wall** | Asked to log in | Yes | Yes | Yes |
+| **Photo Booth: what they post** (a photo, or a Zoom screenshot of their own) | Nothing: asked to log in | Waits for Shrug. They see it among the others, marked "Awaiting approval"; nobody else sees it until Shrug approves it | On the wall for everyone at once | The same |
 | **The game in 2002 (Change Era): its 300 points** | Plays. Asked to log in to collect | Collects, once | The same | The same |
 | **Something in the store that Shrug keeps to a group** (Products → Visible to) | Not shown | Not shown | Shown, if their Role's group is ticked | Shown, if LPs or their fund is ticked |
 
