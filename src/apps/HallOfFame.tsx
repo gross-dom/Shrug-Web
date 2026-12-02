@@ -128,6 +128,53 @@ function Mark() {
   )
 }
 
+/** Someone's own page on X, where the data has their handle; null where it has none, and then nothing of them is a link. */
+const pageOf = (by: Poster) => (by.handle ? `https://x.com/${by.handle}` : null)
+
+/** What a link to someone's page says to a screen reader after their name, once, as every link here opens in a tab of its own. */
+const NEW_TAB = ', on X (opens in a new tab)'
+
+/** Someone's picture before what they said: a link to their page on X, as their name is (Dom, 2 Dec: "profiles
+ * should be clickable in Hall of Fame (opening their account in a new window)"). Their name is the one stop for
+ * the keyboard and the one a screen reader is told of, so the picture is a second way to the same page for the
+ * pointer alone. With no handle it is the picture and no more. */
+function Who({ by, size }: { by: Poster; size: number }) {
+  const to = pageOf(by)
+  return to ? (
+    <a className="mr-who" href={to} {...out} tabIndex={-1} aria-hidden>
+      <Face by={by} size={size} />
+    </a>
+  ) : (
+    <span className="mr-who">
+      <Face by={by} size={size} />
+    </span>
+  )
+}
+
+/** Someone's name and its mark, and their handle after it: the name a link to their page on X, in a tab of its
+ * own, and the handle the same link again for the pointer alone. With no handle, their name and nothing to press. */
+function Named({ by }: { by: Poster }) {
+  const to = pageOf(by)
+  const name = (
+    <>
+      <b>{by.name}</b>
+      {by.badge && <Badge kind={by.badge} />}
+    </>
+  )
+  if (!to) return <span className="mr-name">{name}</span>
+  return (
+    <>
+      <a className="mr-name" href={to} {...out}>
+        {name}
+        <span className="sr-only">{NEW_TAB}</span>
+      </a>
+      <a className="mr-handle" href={to} {...out} tabIndex={-1} aria-hidden>
+        @{by.handle}
+      </a>
+    </>
+  )
+}
+
 function Face({ by, size }: { by: Poster; size: number }) {
   return <img className="mr-face" data-square={by.square || undefined} src={by.picture} alt="" width={size} height={size} loading="lazy" draggable={false} />
 }
@@ -216,13 +263,7 @@ function Pictures({ post, playing, onPlay, small }: { post: Quoted; playing: str
 function Byline({ post, children }: { post: Quoted; children?: ReactNode }) {
   return (
     <div className="mr-by">
-      <a className="mr-name" href={`https://x.com/${post.by.handle}`} {...out}>
-        <b>{post.by.name}</b>
-        {post.by.badge && <Badge kind={post.by.badge} />}
-      </a>
-      <a className="mr-handle" href={`https://x.com/${post.by.handle}`} {...out} tabIndex={-1} aria-hidden>
-        @{post.by.handle}
-      </a>
+      <Named by={post.by} />
       <span className="mr-dot" aria-hidden>
         ·
       </span>
@@ -253,13 +294,10 @@ function Article({ post }: { post: Quoted }) {
 function Inside({ post, playing, onPlay }: { post: Quoted; playing: string | null; onPlay: (key: string | null) => void }) {
   return (
     <div className="mr-quoted" data-post={post.id}>
+      {/* (the account of the post it quotes is a link to their page too: Dom, 2 Dec) */}
       <div className="mr-by">
-        <Face by={post.by} size={20} />
-        <span className="mr-name">
-          <b>{post.by.name}</b>
-          {post.by.badge && <Badge kind={post.by.badge} />}
-        </span>
-        <span className="mr-handle">@{post.by.handle}</span>
+        <Who by={post.by} size={20} />
+        <Named by={post.by} />
         <span className="mr-dot" aria-hidden>
           ·
         </span>
@@ -310,9 +348,7 @@ function Card({ post, playing, onPlay }: { post: Famed; playing: string | null; 
       {/* The post it answers, over it, the two joined by a line down from one picture to the other */}
       {above && (
         <div className="mr-row mr-row--above" onClick={(e) => toPost(e, above.url)}>
-          <a className="mr-who" href={`https://x.com/${above.by.handle}`} {...out} aria-label={`${above.by.name} on X`}>
-            <Face by={above.by} size={40} />
-          </a>
+          <Who by={above.by} size={40} />
           <div className="mr-said">
             <Byline post={above} />
             <Words runs={above.text} more={above.more} url={above.url} />
@@ -321,9 +357,7 @@ function Card({ post, playing, onPlay }: { post: Famed; playing: string | null; 
         </div>
       )}
       <div className="mr-row" onClick={(e) => toPost(e, post.url)}>
-        <a className="mr-who" href={`https://x.com/${post.by.handle}`} {...out} aria-label={`${post.by.name} on X`}>
-          <Face by={post.by} size={40} />
-        </a>
+        <Who by={post.by} size={40} />
         <div className="mr-said">
           <Byline post={post}>
             <a className="mr-on" href={post.url} {...out} aria-label="View on X">
@@ -625,7 +659,7 @@ function HallToday() {
             <ul className="mr-voices">
               {VOICES.slice(0, 5).map((voice) => (
                 <li key={voice.handle}>
-                  <a href={`https://x.com/${voice.handle}`} {...out}>
+                  <a href={`https://x.com/${voice.handle}`} {...out} aria-label={`${voice.name}, @${voice.handle}${NEW_TAB}`}>
                     <Face by={voice} size={40} />
                     <span>
                       <span className="mr-name">

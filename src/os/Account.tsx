@@ -177,6 +177,36 @@ type Stage =
   | { at: 'profile'; first: boolean }
   | { at: 'menu' }
 
+/** Where a log-in had got to when the sheet was put away part of the way through, and what had been typed: the
+ * step it was on, the address, the number and the digits in the boxes (Dom, 2 Dec: "If I tap away on the enter
+ * phone number step of this flow, and re-click on log in // it should take me back to that step of the process
+ * rather than having to restart entirely"). Let down again, the sheet is there, with the keyboard in that step's
+ * field. It is kept for the page's life and nowhere else: a reload begins again, and nothing half done is
+ * written down. What was said of a wrong try is not kept, so nothing stale is said again; a code's "send it
+ * again" is a moment on the clock, and is as near as it was. Logged in, or out, it is forgotten. */
+type Kept = { stage: Extract<Stage, { at: 'email' | 'phone' | 'code' | 'paused' }>; email: string; phone: string; code: string; wrongs: number }
+let kept: Kept | null = null
+/** The steps of a log-in that are kept: those of someone not logged in yet. */
+const keepable = (stage: Stage): stage is Kept['stage'] => stage.at === 'email' || stage.at === 'phone' || (stage.at === 'code' && stage.kind !== 'add') || stage.at === 'paused'
+/** The caret at the end of what is in a field, with nothing chosen. (A field for an address does not let its
+ * selection be set: for that moment it is a plain field, which does, and then it is an address's again.) */
+export function caretAtEnd(el: HTMLInputElement) {
+  const end = el.value.length
+  try {
+    el.setSelectionRange(end, end)
+  } catch {
+    const type = el.type
+    el.type = 'text'
+    el.setSelectionRange(end, end)
+    el.type = type
+  }
+}
+
+/** Nothing kept: the next time the sheet is let down it begins at the address. */
+export const forgetLogIn = () => {
+  kept = null
+}
+
 /** The sheet's steps and what each says and asks. The desk lets it down from the menu bar; a phone brings it
  * up as a sheet of its own (src/phone/LogIn.tsx). */
 export function Sheet({ who, why, says, hold, onDone }: { who: Member | null; why: Why; says?: string; hold: { current: boolean }; onDone: () => void }) {
@@ -186,8 +216,10 @@ export function Sheet({ who, why, says, hold, onDone }: { who: Member | null; wh
     const now = account.get()
     return !who && now.status === 'anon' && now.proved?.by === 'link' ? now.proved.email : null
   })
+  /** Where it was put away part of the way through, for someone not logged in: it goes on from there. */
+  const [from] = useState(() => (!who ? kept : null))
   // (someone logged in who has not yet said what they are called is asked that first, when it is let down for it)
-  const [at, setStage] = useState<Stage>(() => (who ? (why === 'name' && who.needs.profile ? { at: 'profile', first: true } : { at: 'menu' }) : linked ? { at: 'phone' } : { at: 'email' }))
+  const [at, setStage] = useState<Stage>(() => (who ? (why === 'name' && who.needs.profile ? { at: 'profile', first: true } : { at: 'menu' }) : from ? from.stage : linked ? { at: 'phone' } : { at: 'email' }))
   // What is only for someone logged in is not shown to nobody: should they be logged out under it, it begins again
   const stage: Stage = !who && (at.at === 'menu' || at.at === 'profile' || at.at === 'addphone') ? { at: 'email' } : at
   // What someone is called is the one thing the sheet waits for: while it is asking for it the first time,
@@ -196,17 +228,27 @@ export function Sheet({ who, why, says, hold, onDone }: { who: Member | null; wh
   hold.current = stage.at === 'profile' && stage.first
   // (an address they gave My VIP on this visit is offered again here, to go on with or to type over: giving it
   // there was not a log-in, and this is. os/forwhom.ts; Dom, 1 Dec)
-  const [email, setEmail] = useState(() => linked ?? givenAddress())
-  const [phone, setPhone] = useState('')
-  const [code, setCode] = useState('')
+  const [email, setEmail] = useState(() => from?.email ?? linked ?? givenAddress())
+  const [phone, setPhone] = useState(() => from?.phone ?? '')
+  // (six digits that were all there were tried already, and were wrong, or it would not be here: the boxes begin empty)
+  const [code, setCode] = useState(() => (from && from.code.length < 6 ? from.code : ''))
   const [busy, setBusy] = useState(false)
   const [told, setTold] = useState('')
   /** Wrong guesses at the code that is out, where the server does not count them for the page (a texted code has five). */
-  const [wrongs, setWrongs] = useState(0)
+  const [wrongs, setWrongs] = useState(() => from?.wrongs ?? 0)
   const field = useRef<HTMLInputElement>(null)
   useEffect(() => {
-    field.current?.focus()
+    const el = field.current
+    if (!el) return
+    el.focus()
+    // (what is in the field was typed there before it was put away: the caret goes on from its end)
+    caretAtEnd(el)
   }, [stage.at])
+  // What a log-in has got to is kept as it goes, for the sheet to be let down on again; logged in, it is forgotten
+  useEffect(() => {
+    if (who) kept = null
+    else if (keepable(at)) kept = { stage: at, email, phone, code, wrongs }
+  }, [who, at, email, phone, code, wrongs])
   /** The address that is logging in: whoever is logged in already, or the one typed. */
   const address = () => (who?.email ?? email).trim()
 
@@ -215,6 +257,8 @@ export function Sheet({ who, why, says, hold, onDone }: { who: Member | null; wh
     setCode('')
     setWrongs(0)
     setStage(next)
+    // (a step reached after the sheet was put away, an answer that came back late, is the one it opens on)
+    if (!who && kept && keepable(next)) kept = { ...kept, stage: next, code: '', wrongs: 0 }
   }
   const fail = (failed: Failed, what: 'number' | 'address') => {
     if (failed.error === 'locked') return go({ at: 'paused', until: Date.now() + (failed.retryIn ?? 600) * 1000, what })
@@ -389,10 +433,12 @@ export function Sheet({ who, why, says, hold, onDone }: { who: Member | null; wh
 
   // (someone texted at the number on file may ask for the six digits by email in its place: their number is lost.
   // And someone asked for the six digits in their inbox may go back to give another address: it is the step
-  // straight after the address for everyone now, where until 1 Dec someone new had that way back at the number)
-  if (stage.at === 'code') return <CodeStep stage={stage} who={who} email={email} code={code} busy={busy} told={told} onTyped={typed} onAgain={again} onEmail={stage.kind === 'text' ? () => sendEmail(undefined, true) : undefined} onOther={stage.kind === 'inbox' && !who ? () => go({ at: 'email' }) : undefined} />
+  // straight after the address for everyone now, where until 1 Dec someone new had that way back at the number.
+  // Since the sheet keeps its place when it is put away (Dom, 2 Dec), every step of someone not logged in has that
+  // way back, so that beginning again is a press away: the texted codes and the pause too)
+  if (stage.at === 'code') return <CodeStep stage={stage} who={who} email={email} code={code} busy={busy} told={told} onTyped={typed} onAgain={again} onEmail={stage.kind === 'text' ? () => sendEmail(undefined, true) : undefined} onOther={stage.kind !== 'add' && !who ? () => go({ at: 'email' }) : undefined} />
 
-  if (stage.at === 'paused') return <Paused until={stage.until} what={stage.what} onOver={() => go(who ? { at: 'menu' } : { at: 'email' })} onHelp={onDone} />
+  if (stage.at === 'paused') return <Paused until={stage.until} what={stage.what} onOver={() => go(who ? { at: 'menu' } : { at: 'email' })} onHelp={onDone} onOther={!who ? () => go({ at: 'email' }) : undefined} />
 
   if (stage.at === 'profile') return <Profile who={who!} first={stage.first} onSaved={() => (stage.first ? onDone() : go({ at: 'menu' }))} />
 
@@ -449,6 +495,7 @@ export function Sheet({ who, why, says, hold, onDone }: { who: Member | null; wh
         onClick={async () => {
           onDone()
           closeApp('updates')
+          forgetLogIn()
           await logOut()
         }}
       >
@@ -528,7 +575,7 @@ function CodeStep({ stage, who, email, code, busy, told, onTyped, onAgain, onEma
   )
 }
 
-function Paused({ until, what, onOver, onHelp }: { until: number; what: 'number' | 'address'; onOver: () => void; onHelp: () => void }) {
+function Paused({ until, what, onOver, onHelp, onOther }: { until: number; what: 'number' | 'address'; onOver: () => void; onHelp: () => void; /** For someone not logged in: the way back to the address, to begin again with it or another. */ onOther?: () => void }) {
   const left = useLeft(until)
   return (
     <div className="account__form">
@@ -540,6 +587,11 @@ function Paused({ until, what, onOver, onHelp }: { until: number; what: 'number'
       <button type="button" className="account__link" onClick={() => (onHelp(), launchApp('messages'))}>
         Message Shrug for help
       </button>
+      {onOther && (
+        <button type="button" className="account__link" onClick={onOther}>
+          Use a different email
+        </button>
+      )}
     </div>
   )
 }
@@ -669,6 +721,10 @@ export function AccountItem() {
   }, [sheet.open])
 
   const member = who.status === 'member' ? who : null
+  // (logged in, however it came about, nothing of a log-in part of the way through is kept for the sheet)
+  useEffect(() => {
+    if (member) forgetLogIn()
+  }, [member])
   useEffect(() => {
     if (sheet.open) came.current = !member
     // Only as it opens: who they are by the time it closes is the point

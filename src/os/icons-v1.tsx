@@ -1,5 +1,6 @@
 import { useId, type ReactNode } from 'react'
 import { MOV, set } from '../data/lettering'
+import { MARK, onGround } from '../data/logo'
 import { W_S } from '../data/ws-mark'
 import { useStore } from './store'
 import { picked } from './workspace'
@@ -72,12 +73,13 @@ export function QuickTimeIcon() {
   )
 }
 
-/** Accredited Investors Only: a white padlock on black (Dom, 30 Nov): what is for them is behind it. */
+/** Accredited Investors Only: Shrug's wordmark, SHRUG, in white across black (Dom, 2 Dec: "Use the SHRUG logo in
+ * white for the accredited investors only app". It was a white padlock on black). The wordmark is the one the
+ * site draws everywhere (src/data/logo.ts), set across the tile as About Shrug's is. */
 export function InvestorsIcon() {
   return (
     <Tile fill="#000">
-      <path d="M38.5 47V37.5a11.5 11.5 0 0 1 23 0V47" fill="none" stroke="#fff" strokeWidth="6.2" strokeLinecap="round" />
-      <rect x="29" y="45" width="42" height="32" rx="7.5" fill="#fff" />
+      <path d={MARK} fill="#fff" transform={onGround(0.74)} />
     </Tile>
   )
 }

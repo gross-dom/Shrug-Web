@@ -92,9 +92,18 @@ const check = (name, ok, detail = '') => {
   // (it was under Updates, which is in Apps now: Dom, 30 Nov and 1 Dec. What it says of itself has its last two
   // words held together by a space that does not break, which lib.cjs writes out: A.DESK)
   check('Accredited Investors Only is on the desk, the first of its line, its name on two lines, and is not in the Dock', icon.first === 'investors' && icon.says === A.DESK[0][1] && icon.lines === 2 && icon.drawn && icon.dock === 0, JSON.stringify(icon))
+  // (Dom, 2 Dec: "Use the SHRUG logo in white for the accredited investors only app". It was a white padlock on black.
+  // The wordmark is the site's own, store/shared/wordmark.ts (src/data/logo.ts's MARK): it is read from there, and not drawn again)
+  const SHRUG = /export const SHRUG\s*=\s*'([^']+)'/.exec(require('fs').readFileSync(path.join(__dirname, '..', '..', 'store', 'shared', 'wordmark.ts'), 'utf8'))?.[1] ?? null
+  /** An icon of the app's, wherever it is drawn: its tile's colour, what is drawn on it and in what, and whether a padlock is there. */
+  const markOf = (sel) => p.evaluate(([sel, SHRUG]) => { const svg = document.querySelector(`${sel} svg.app-icon`); if (!svg) return null; const paths = [...svg.querySelectorAll('path')]; const tile = paths.find((path) => !path.closest('defs') && !path.closest('g')); const on = paths.filter((path) => path.closest('g')); return { tile: tile?.getAttribute('fill'), marks: on.map((path) => `${path.getAttribute('fill')}:${path.getAttribute('d') === SHRUG ? 'SHRUG' : (path.getAttribute('d') ?? '').slice(0, 12)}`), lock: svg.querySelectorAll('rect').length, wide: (() => { const g = on[0]?.getBoundingClientRect(); const r = svg.getBoundingClientRect(); return g ? Math.round((g.width / r.width) * 100) : 0 })() } }, [sel, SHRUG])
+  const onDesk = await markOf('[data-desk="investors"]')
+  check('its icon on the desk is Shrug’s wordmark, SHRUG, in white across a black tile, as wide as About Shrug’s is, and no padlock', !!SHRUG && onDesk?.tile === '#000' && onDesk.marks.join() === '#fff:SHRUG' && onDesk.lock === 0 && onDesk.wide >= 70 && onDesk.wide <= 78, JSON.stringify(onDesk))
   await p.locator('[data-desk="investors"]').dblclick()
   await p.waitForSelector(`${I}[data-open] .inv-page`, { timeout: 15000 })
   await p.waitForTimeout(900)
+  const inWindow = await markOf(`${I} .inv-icon`)
+  check('and the app’s first page, which shows its icon, shows the same', inWindow?.tile === '#000' && inWindow.marks.join() === '#fff:SHRUG' && inWindow.lock === 0, JSON.stringify(inWindow))
   let at = await page(p)
   const shape = await p.evaluate((I) => { const w = document.querySelector(I); const r = w.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height), grips: document.querySelectorAll(`${I} .wf__grip`).length, title: document.title, menu: document.querySelector('.menubar__menu[data-strong] .menubar__title')?.textContent, sheet: !!document.querySelector('.account'), front: document.querySelector('.wf[data-active]')?.dataset.app, held: w.contains(document.activeElement), words: w.innerText } }, I)
   check('opened by a visitor, it opens: no Log In is let down for it, and nobody is logged in. A window of its one size, in front and with the keyboard, named in the bar and the tab, that cannot be sized', !shape.sheet && (await bar(p)) === 'Log In' && shape.front === 'investors' && shape.held && shape.w >= 520 && shape.w <= 560 && shape.h >= 560 && shape.grips === 0 && /^Accredited Investors Only/.test(shape.title) && shape.menu === 'Accredited Investors Only', JSON.stringify({ ...shape, words: undefined }))

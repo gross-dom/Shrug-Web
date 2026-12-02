@@ -80,14 +80,15 @@ const viewing = (p) =>
       title: b?.getAttribute('title') ?? null,
       expanded: b?.getAttribute('aria-expanded') ?? null,
       cut: b ? b.querySelector('.mv-as__who').scrollWidth > b.querySelector('.mv-as__who').clientWidth + 1 : null,
-      pop: pop ? { role: pop.getAttribute('role'), field: input?.value ?? null, label: pop.querySelector(`label[for="${input?.id}"]`)?.textContent ?? null, has: !!input && document.activeElement === input, asleep: go?.disabled ?? null, target: go ? box(go) : null, ring: ring ? box(ring) : null, ways: [...pop.querySelectorAll('.mv-pop__way')].map((w) => w.textContent.trim()).join(' | '), note: pop.querySelector('.mv-pop__note')?.textContent ?? null, told: pop.querySelector('[role="alert"]')?.textContent ?? null } : null,
+      pop: pop ? { role: pop.getAttribute('role'), field: input?.value ?? null, label: pop.querySelector(`label[for="${input?.id}"]`)?.textContent ?? null, has: !!input && document.activeElement === input, onPop: document.activeElement === pop, ring: input ? getComputedStyle(input).boxShadow : null, asleep: go?.disabled ?? null, target: go ? box(go) : null, arrow: ring ? box(ring) : null, ways: [...pop.querySelectorAll('.mv-pop__way')].map((w) => w.textContent.trim()).join(' | '), note: pop.querySelector('.mv-pop__note')?.textContent ?? null, told: pop.querySelector('[role="alert"]')?.textContent ?? null } : null,
     }
   }, WIN)
 /** Gives another address by "Viewing as": pressed, typed over, Return. */
 const switchTo = async (p, address) => {
   await p.locator(`${WIN} button.mv-as`).click()
   await p.waitForSelector(`${WIN} .mv-pop input`, { timeout: 5000 })
-  await p.keyboard.type(address)
+  // (pressed by the pointer the popover has nothing chosen in its field: the field is pressed into and typed over)
+  await p.locator(`${WIN} .mv-pop input`).fill(address)
   await p.keyboard.press('Enter')
   await settled(p)
 }
@@ -418,9 +419,38 @@ const ART_N = ART.split(' | ').length
   await p.waitForSelector(`${WIN} .mv-pop input`, { timeout: 5000 })
   await p.waitForTimeout(200)
   va = await viewing(p)
-  check('“Viewing as”, pressed, lets a popover down under it: a field named Email with the address in it, chosen, and the keyboard; under it “Reset View”, and in the demo one line that nothing is sent', va.expanded === 'true' && va.pop?.role === 'dialog' && va.pop.label === 'Email' && va.pop.field === 'pat@example.com' && va.pop.has && va.pop.asleep === false && va.pop.ways === 'Reset View' && va.pop.note === 'Demo: nothing is sent.', JSON.stringify(va))
+  // (Dom, 2 Dec: "Don't highlight on click". Until then the address was chosen, in the field's heavy blue ring)
+  check('“Viewing as”, pressed with the pointer, lets a popover down under it: a field named Email with the address in it, nothing of it chosen and no ring round it, the keyboard on the popover itself; under it “Reset View”, and in the demo one line that nothing is sent', va.expanded === 'true' && va.pop?.role === 'dialog' && va.pop.label === 'Email' && va.pop.field === 'pat@example.com' && !va.pop.has && va.pop.onPop && va.pop.ring === 'none' && va.pop.asleep === false && va.pop.ways === 'Reset View' && va.pop.note === 'Demo: nothing is sent.', JSON.stringify(va))
+  const popRing = await p.evaluate((W) => { const pop = document.querySelector(`${W} .mv-pop`); const s = getComputedStyle(pop); return `${s.outlineStyle} ${s.outlineWidth}` }, WIN)
+  check('…and the popover, with the keyboard, shows no ring of its own', /^none |0px$/.test(popRing), popRing)
+  await p.locator(`${WIN} .mv-pop input`).click()
+  const pressedIn = await viewing(p)
+  check('the field pressed has the keyboard, and its ordinary ring', pressedIn.pop?.has && pressedIn.pop.ring !== 'none', JSON.stringify(pressedIn.pop))
+  await p.keyboard.press('Escape')
+  await p.waitForTimeout(250)
+  // (from the keyboard: Return on "Viewing as" lets it down with the keyboard in the field, its caret at the end, nothing chosen)
+  await p.keyboard.press('Enter')
+  await p.waitForSelector(`${WIN} .mv-pop input`, { timeout: 5000 })
+  await p.waitForTimeout(200)
+  const byKeys = await viewing(p)
+  await p.keyboard.type('x')
+  const typedOn = (await viewing(p)).pop?.field
+  await p.keyboard.press('Backspace')
+  check('let down from the keyboard (Return on it), the keyboard is in the field, with its ring, and the caret at the end of the address with nothing chosen: what is typed goes on after it', byKeys.pop?.has && byKeys.pop.ring !== 'none' && byKeys.pop.field === 'pat@example.com' && typedOn === 'pat@example.comx', JSON.stringify({ pop: byKeys.pop, typedOn }))
+  await p.keyboard.press('Escape')
+  await p.waitForTimeout(250)
+  await p.keyboard.press('Space')
+  await p.waitForSelector(`${WIN} .mv-pop input`, { timeout: 5000 })
+  await p.waitForTimeout(200)
+  const bySpace = await viewing(p)
+  check('and so does the space bar on it', bySpace.pop?.has && bySpace.pop.field === 'pat@example.com', JSON.stringify(bySpace.pop))
+  await p.keyboard.press('Escape')
+  await p.waitForTimeout(250)
+  await p.locator(`${WIN} button.mv-as`).click()
+  await p.waitForSelector(`${WIN} .mv-pop input`, { timeout: 5000 })
+  await p.waitForTimeout(200)
   // (Dom, 2 Dec: "Make this arrow button smaller")
-  check('its round arrow is smaller, a ring of 20 where it was 24, and still a target of 28', JSON.stringify(va.pop.ring) === '[20,20]' && JSON.stringify(va.pop.target) === '[28,28]', JSON.stringify({ ring: va.pop.ring, target: va.pop.target }))
+  check('its round arrow is smaller, a ring of 20 where it was 24, and still a target of 28', JSON.stringify(va.pop.arrow) === '[20,20]' && JSON.stringify(va.pop.target) === '[28,28]', JSON.stringify({ ring: va.pop.arrow, target: va.pop.target }))
   await axe(p, 'the popover of “Viewing as” (light desk)')
   await p.keyboard.press('Escape')
   await p.waitForTimeout(250)
@@ -432,7 +462,7 @@ const ART_N = ART.split(' | ').length
   check('and so does a press anywhere else', (await viewing(p)).pop === null)
   await p.locator(`${WIN} button.mv-as`).click()
   await p.waitForSelector(`${WIN} .mv-pop input`, { timeout: 5000 })
-  await p.keyboard.type('pat@example')
+  await p.locator(`${WIN} .mv-pop input`).fill('pat@example')
   await p.keyboard.press('Enter')
   await p.waitForTimeout(200)
   va = await viewing(p)

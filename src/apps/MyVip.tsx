@@ -9,6 +9,7 @@ import { ESSAYS, type Essay } from '../data/essays'
 import { VIP_LETTERS } from '../data/logo'
 import { Window } from '../kit/window'
 import { account, ACCOUNT_DEMO, askLogIn, logIn } from '../os/account'
+import { caretAtEnd } from '../os/Account'
 import { APPS } from '../os/apps'
 import { formatter } from '../os/dates'
 import { CARD_PAGE, doors, knock, libraryDoor, SETTINGS_PAGE, shows, useDoor, type Door } from '../os/doors'
@@ -532,7 +533,9 @@ function Ask() {
 /** "Viewing as", at the bar's right end before the cog: who the store is picked for, pressed for a popover (a
  * Mac's: a small panel let down under what was pressed, with its point to it) that takes another (Dom, 1 Dec:
  * "they should see in the top right a 'Viewing as 'email''. This can be clicked to switch, and they can enter a
- * new email"). Its field has the address in it, chosen, so that what is typed takes its place; the round arrow
+ * new email"). Its field has the address in it, and nothing of it chosen or lit as it opens (Dom, 2 Dec: "Don't
+ * highlight on click"): by the pointer the keyboard is on the popover until the field is pressed, from the
+ * keyboard it is in the field with the caret at the address's end; the round arrow
  * wakes when it is an address; Return gives it; Escape, or a press anywhere else, puts it away. Under the field is
  * "Reset View" (Dom, 2 Dec: "Change 'view as a visitor' to 'Reset View' and return them to the add email page"):
  * for someone not logged in it forgets the address, and the window is the pane again; for someone logged in
@@ -576,10 +579,19 @@ function ViewingAs() {
     watch.observe(bar)
     return () => watch.disconnect()
   }, [as, me])
+  /** Whether the popover was let down from the keyboard (Return or the space bar on "Viewing as"), and not by the pointer. */
+  const byKeys = useRef(false)
   useEffect(() => {
     if (!open) return
-    field.current?.focus()
-    field.current?.select()
+    // Nothing is lit as it opens (Dom, 2 Dec: "Don't highlight on click". The address was chosen, in the field's
+    // heavy ring). Let down by the pointer, the keyboard goes to the popover itself, and the field is the
+    // pointer's to press into; let down from the keyboard, it goes into the field, the caret at the end of the
+    // address and nothing of it chosen
+    const input = field.current
+    if (byKeys.current && input) {
+      input.focus()
+      caretAtEnd(input)
+    } else pop.current?.focus()
     // A press anywhere else puts it away (and leaves the keyboard where that press puts it)
     const down = (e: PointerEvent) => {
       const at = e.target as Node
@@ -603,7 +615,7 @@ function ViewingAs() {
   const said = `Viewing as ${as}`
   return (
     <div className="mv-as-at">
-      <button ref={button} type="button" className="mv-as" aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? 'mv-as-pop' : undefined} aria-label={said} title={said} data-open={open || undefined} data-short={narrow || undefined} style={{ maxWidth: room }} onClick={() => (open ? away(false) : (setTyped(as), setTold(''), setOpen(true)))}>
+      <button ref={button} type="button" className="mv-as" aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? 'mv-as-pop' : undefined} aria-label={said} title={said} data-open={open || undefined} data-short={narrow || undefined} style={{ maxWidth: room }} onClick={(e) => (open ? away(false) : ((byKeys.current = e.detail === 0), setTyped(as), setTold(''), setOpen(true)))}>
         <span className="mv-as__lead">Viewing as</span> <span className="mv-as__who">{narrow ? shortOf(as) : as}</span>
         <ChevronDown size={14} strokeWidth={2.2} aria-hidden />
       </button>
@@ -619,6 +631,7 @@ function ViewingAs() {
           className="mv-pop"
           role="dialog"
           aria-label="View .VIP as"
+          tabIndex={-1}
           onKeyDown={(e) => {
             if (e.key !== 'Escape') return
             e.preventDefault()

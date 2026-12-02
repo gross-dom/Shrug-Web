@@ -152,6 +152,12 @@
   text-align: left;
 }
 
+/* (let down by the pointer the keyboard is on the popover itself, which shows no ring of its own: nothing is lit
+   as it opens. Dom, 2 Dec: "Don't highlight on click") */
+.mv-pop:focus {
+  outline: none;
+}
+
 .mv-pop::before {
   content: '';
   position: absolute;

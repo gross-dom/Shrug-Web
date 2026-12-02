@@ -156,7 +156,7 @@ const check = (name, ok, detail = '') => {
   await p.keyboard.type('0')
   await p.waitForTimeout(1100)
   const wrong = await p.evaluate(() => ({ said: document.querySelector('.account__said')?.textContent ?? '', bad: document.querySelector('.account__code').hasAttribute('data-bad'), links: [...document.querySelectorAll('.account__link')].map((l) => l.textContent.trim()).join('|') }))
-  check('a wrong code says so and how many tries are left, stays in its boxes, and a new one can be sent', wrong.said === 'That code isn’t right. Four tries left.' && wrong.bad && (await boxes(p)) === '000000' && wrong.links === 'Send a new code' && (await bar(p)) === 'Log In', JSON.stringify(wrong))
+  check('a wrong code says so and how many tries are left, stays in its boxes, and a new one can be sent', wrong.said === 'That code isn’t right. Four tries left.' && wrong.bad && (await boxes(p)) === '000000' && wrong.links === 'Send a new code|Use a different email' && (await bar(p)) === 'Log In', JSON.stringify(wrong))
 
   // ---- the right code, and then a name, and nothing after it (Dom, 1 Dec: "Remove emojis from sign up flow.
   // Just have them enter a name and randomly choose an emoji")
@@ -210,7 +210,7 @@ const check = (name, ok, detail = '') => {
   await p.keyboard.press('Enter')
   await p.waitForTimeout(900)
   check('the next time, they are texted at their number, and told only where it ends', (await head(p)) === 'Enter the code' && (await lead(p)) === 'Texted to your number ending in 34.')
-  check('under the six boxes is the way to have the code by email in place of the text, for a number that is lost', (await p.evaluate(() => [...document.querySelectorAll('.account__link')].map((l) => l.textContent.trim()).join('|'))) === 'Email me a code')
+  check('under the six boxes is the way to have the code by email in place of the text, for a number that is lost, and the way back to another address', (await p.evaluate(() => [...document.querySelectorAll('.account__link')].map((l) => l.textContent.trim()).join('|'))) === 'Email me a code|Use a different email')
   await p.keyboard.type('135790')
   await p.waitForTimeout(1500)
   check('and the code alone lets them in: nothing more is asked', (await bar(p)).trim() === 'Riley' && (await p.locator('.account').count()) === 0)
@@ -237,12 +237,10 @@ const check = (name, ok, detail = '') => {
   folder = await locked(p)
   check('an address on the list is not logged in until its number is proved: with its inbox’s six digits right, the bar says Log In and nothing says a folder is unlocked; and with the sheet put away there, it still says Log In and their Updates folder still has its lock', notYet.bar === 'Log In' && notYet.in === null && notYet.rows === 0 && notYet.note === 0 && (await bar(p)) === 'Log In' && folder.lock && folder.says === 'Updates, locked', JSON.stringify({ notYet, folder }))
   await away(p)
+  // (let down again, it is where it was put away: at the number, with the keyboard in its field. Dom, 2 Dec)
   await p.locator('.menubar__login').click()
-  await p.locator('.account input[type=email]').fill('lp@example.test')
-  await p.keyboard.press('Enter')
-  await p.waitForTimeout(900)
-  await p.keyboard.type('246810')
-  await p.waitForTimeout(1500)
+  await p.waitForTimeout(400)
+  check('let down again, the sheet is where it was put away, at the number, with the keyboard in its field', (await head(p)) === 'Email confirmed' && (await p.evaluate(() => document.activeElement?.type)) === 'tel', await head(p))
   await p.keyboard.type('4155550177')
   await p.keyboard.press('Enter')
   await p.waitForTimeout(900)
@@ -442,8 +440,87 @@ const check = (name, ok, detail = '') => {
     await p.keyboard.type('000000')
     await p.waitForTimeout(1000)
   }
-  const paused = await p.evaluate(() => ({ head: document.querySelector('.account__head').textContent, lead: document.querySelector('.account__lead').textContent, go: document.querySelector('.account__go').textContent.trim(), off: document.querySelector('.account__go').disabled, help: document.querySelector('.account__link')?.textContent.trim() }))
-  check('five wrong codes: too many tries, with how long until another, and a way to ask Shrug', paused.head === 'Too many tries' && /new codes are paused for this number/.test(paused.lead) && /^Try again in 0:\d\d$/.test(paused.go) && paused.off && paused.help === 'Message Shrug for help', JSON.stringify(paused))
+  const paused = await p.evaluate(() => ({ head: document.querySelector('.account__head').textContent, lead: document.querySelector('.account__lead').textContent, go: document.querySelector('.account__go').textContent.trim(), off: document.querySelector('.account__go').disabled, help: document.querySelector('.account__link')?.textContent.trim(), links: [...document.querySelectorAll('.account__link')].map((l) => l.textContent.trim()).join('|') }))
+  check('five wrong codes: too many tries, with how long until another, and a way to ask Shrug; and the way back to give another address', paused.head === 'Too many tries' && /new codes are paused for this number/.test(paused.lead) && /^Try again in 0:\d\d$/.test(paused.go) && paused.off && paused.help === 'Message Shrug for help' && paused.links === 'Message Shrug for help|Use a different email', JSON.stringify(paused))
+  // (put away there and let down again, it is still paused, as long as it was: the pause is a moment on the clock)
+  await p.keyboard.press('Escape'); await p.waitForTimeout(300)
+  await p.locator('.menubar__login').click(); await p.waitForTimeout(400)
+  const stillPaused = { head: await head(p), go: await p.locator('.account__go').innerText() }
+  await p.locator('.account__link', { hasText: 'Use a different email' }).click(); await p.waitForTimeout(400)
+  const fromPause = { head: await head(p), field: await p.locator('.account input[type=email]').inputValue() }
+  check('put away while paused and let down again, it is still paused; and its way back is to the address, which is still given', stillPaused.head === 'Too many tries' && /^Try again in 0:\d\d$/.test(stillPaused.go) && fromPause.head === 'Welcome to Shrug VIP' && fromPause.field === 'sam@example.test', JSON.stringify({ stillPaused, fromPause }))
+  await t.ctx.close()
+
+  // ---- the sheet keeps its place (Dom, 2 Dec: "If I tap away on the enter phone number step of this flow, and
+  // re-click on log in // it should take me back to that step of the process rather than having to restart
+  // entirely"): put away part of the way through, by a press outside it, by Escape or by Log In in the bar, and let
+  // down again, it is on the step it was on, what was typed still in its field, with the keyboard there and no
+  // old error; each step after the address has the way back to it; and a reload begins again
+  t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty' })
+  p = t.page
+  await p.waitForTimeout(1600)
+  /** The sheet as it stands: its head, what is in its field, whether the keyboard is in that field, anything it says is wrong, and its links. */
+  const where = () => p.evaluate(() => { const a = document.querySelector('.account'); if (!a) return null; const f = a.querySelector('.account__code input, input[type=email], input[type=tel]'); return { head: a.querySelector('.account__head')?.textContent ?? null, field: f?.value ?? null, typing: !!f && document.activeElement === f, said: a.querySelector('.account__said')?.textContent ?? null, wait: a.querySelector('.account__wait')?.textContent ?? null, links: [...a.querySelectorAll('.account__link')].map((l) => l.textContent.trim()).join('|') } })
+  const putAway = { outside: async () => p.mouse.click(700, 600), escape: async () => p.keyboard.press('Escape'), bar: async () => p.locator('.menubar__login').click() }
+  /** Puts the sheet away one way, and lets it down again from the bar: what it was before, and what it is after. */
+  const awayAndBack = async (how) => { const before = await where(); await putAway[how](); await p.waitForTimeout(350); const gone = (await p.locator('.account').count()) === 0; await p.locator('.menubar__login').click(); await p.waitForTimeout(450); return { how, gone, before, after: await where() } }
+  const same = (r) => r.gone && !!r.after && r.after.head === r.before.head && r.after.field === r.before.field && r.after.typing
+  await p.locator('.menubar__login').click(); await p.waitForTimeout(300)
+  await p.keyboard.type('kim@example.test')
+  const atEmail = await awayAndBack('escape')
+  check('put away at the address with one typed (Escape), and let down again: the address is still in its field, with the keyboard', same(atEmail) && atEmail.after.head === 'Welcome to Shrug VIP' && atEmail.after.field === 'kim@example.test', JSON.stringify(atEmail))
+  // (the keyboard goes on from the end of what is there, and nothing of it is chosen: a key typed adds to it)
+  await p.keyboard.type('x'); const added = (await where()).field; await p.keyboard.press('Backspace')
+  check('…and the caret is at its end, nothing chosen: what is typed next goes on after it', added === 'kim@example.testx', added)
+  await p.keyboard.press('Enter'); await p.waitForTimeout(900)
+  await p.keyboard.type('24')
+  const atInbox = await awayAndBack('outside')
+  check('put away at the inbox’s six digits with two typed (a press outside it), and let down again: “Check your inbox”, the two digits still in the boxes, the keyboard in them, and the way back to another address', same(atInbox) && atInbox.after.head === 'Check your inbox' && atInbox.after.field === '24' && atInbox.after.links.split('|').includes('Use a different email'), JSON.stringify(atInbox))
+  // (any six digits but 000000 are right in the demo: the two typed are taken back, and the wrong six typed)
+  await p.keyboard.press('Backspace'); await p.keyboard.press('Backspace')
+  await p.keyboard.type('000000'); await p.waitForTimeout(1100)
+  const wrongThere = (await where()).said
+  const afterWrong = await awayAndBack('bar')
+  check('a wrong code, then put away (Log In in the bar) and let down again: still “Check your inbox”, with the keyboard in the boxes, and nothing said of the wrong one and nothing left of it', /isn’t right/.test(wrongThere ?? '') && afterWrong.gone && afterWrong.after?.head === 'Check your inbox' && afterWrong.after.typing && afterWrong.after.said === null && afterWrong.after.field === '', JSON.stringify({ wrongThere, afterWrong }))
+  await p.keyboard.type('246810'); await p.waitForTimeout(1500)
+  await p.keyboard.type('415555')
+  const atNumber = await awayAndBack('outside')
+  check('put away at the number, part typed (a press outside it), and let down again: “Email confirmed”, the number as far as it went, the keyboard in its field, and the way back to another address', same(atNumber) && atNumber.after.head === 'Email confirmed' && atNumber.after.field === '+1 (415) 555' && atNumber.after.links === 'Use a different email', JSON.stringify(atNumber))
+  await p.keyboard.type('0134')
+  const numberDone = (await where()).field
+  check('…and what is typed next goes on at its end', numberDone === '+1 (415) 555 0134', numberDone)
+  const byEscape = await awayAndBack('escape')
+  const byBar = await awayAndBack('bar')
+  check('the same at the number by Escape, and by Log In in the bar', same(byEscape) && same(byBar) && byBar.after.field === '+1 (415) 555 0134', JSON.stringify({ byEscape, byBar }))
+  await p.keyboard.press('Enter'); await p.waitForTimeout(900)
+  await p.keyboard.type('1')
+  const atText = await awayAndBack('escape')
+  check('put away at the texted six digits (Escape), and let down again: “Enter the code”, still to the number given, the digit in the boxes, when another can be sent, and the way back to another address', same(atText) && atText.after.head === 'Enter the code' && atText.after.field === '1' && /^Send it again in 0:\d\d$/.test(atText.after.wait ?? '') && atText.after.links === 'Use a different email' && (await lead(p)) === 'Texted to +1 (415) 555 0134.', JSON.stringify(atText))
+  await p.locator('.account__link', { hasText: 'Use a different email' }).click(); await p.waitForTimeout(400)
+  const backToAddress = await where()
+  check('its way back is to the address, which is still given, with the keyboard in it', backToAddress?.head === 'Welcome to Shrug VIP' && backToAddress.field === 'kim@example.test' && backToAddress.typing, JSON.stringify(backToAddress))
+  check('none of it logged anyone in', (await bar(p)) === 'Log In' && (await kept(p)).in === null)
+  // (kept for the page's life alone: a reload begins again)
+  await p.keyboard.press('Enter'); await p.waitForTimeout(900)
+  await p.keyboard.type('246810'); await p.waitForTimeout(1500)
+  const beforeReload = await head(p)
+  await p.keyboard.press('Escape'); await p.waitForTimeout(300)
+  await p.reload({ waitUntil: 'load' }); await p.waitForTimeout(1800)
+  await p.locator('.menubar__login').click(); await p.waitForTimeout(450)
+  const reloaded = await where()
+  check('put away at the number and the page reloaded, the sheet begins again at the address, with nothing in its field', beforeReload === 'Email confirmed' && reloaded?.head === 'Welcome to Shrug VIP' && reloaded.field === '' && reloaded.typing, JSON.stringify({ beforeReload, reloaded }))
+  // (logged in all the way, nothing of it is kept: logged out again, the sheet begins at the address)
+  await p.keyboard.type('kim@example.test'); await p.keyboard.press('Enter'); await p.waitForTimeout(900)
+  await p.keyboard.type('246810'); await p.waitForTimeout(1500)
+  await p.keyboard.type('4155550191'); await p.keyboard.press('Enter'); await p.waitForTimeout(900)
+  await p.keyboard.type('246810'); await p.waitForTimeout(1500)
+  await p.keyboard.type('Kim Lee'); await p.locator('.account__go').click(); await p.waitForTimeout(1100)
+  await p.locator('.menubar__login').click(); await p.waitForTimeout(300)
+  await p.locator('.account__row', { hasText: 'Log Out' }).click(); await p.waitForTimeout(900)
+  await p.locator('.menubar__login').click(); await p.waitForTimeout(450)
+  const afterOut = await where()
+  check('logged in and out again, the sheet begins at the address', (await bar(p)) === 'Log In' && afterOut?.head === 'Welcome to Shrug VIP' && afterOut.field === '', JSON.stringify(afterOut))
+  check('nothing went wrong on the way (the sheet kept)', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
   await t.ctx.close()
 
   // ---- arriving by a personal link: the link has proved the email, as six digits from its inbox would, so only a

@@ -313,7 +313,8 @@ const frameSearch = (p, app) => p.evaluate((S) => { try { return document.queryS
   await p.waitForTimeout(500)
   await p.locator(`${V} button.mv-as`).click()
   await p.waitForSelector(`${V} .mv-pop input`, { timeout: 5000 })
-  await p.keyboard.type('pat@ramp.com')
+  // (pressed by the pointer, nothing in the field is chosen: it is pressed into and typed over. Dom, 2 Dec)
+  await p.locator(`${V} .mv-pop input`).fill('pat@ramp.com')
   await p.keyboard.press('Enter')
   await p.waitForTimeout(1500)
   const memberIn = { ...(await where(p)), as: await p.evaluate((V) => document.querySelector(`${V} button.mv-as`)?.getAttribute('aria-label') ?? null, V) }
