@@ -68,9 +68,16 @@ const check = (name, ok, detail = '') => {
   let p = t.page
   await p.waitForSelector('.desk__item', { timeout: 20000 })
   await p.waitForTimeout(800)
-  const desk = await p.evaluate(() => { const item = document.querySelector('[data-desk="halloffame"]'); const all = [...document.querySelectorAll('.desk__item')].map((el) => el.dataset.desk); const at = all.indexOf('halloffame'); const marks = [...(item?.querySelectorAll('svg.app-icon path') ?? [])].map((mark) => `${mark.getAttribute('fill')}:${(mark.getAttribute('d') ?? '').slice(0, 24)}`); return { there: !!item, before: all[at - 1] ?? null, name: item?.textContent.trim() ?? null, marks, picture: item?.querySelectorAll('image').length ?? null, dock: !!document.querySelector('.dock [data-dock-app="halloffame"]') } })
+  const desk = await p.evaluate(() => {
+    const item = document.querySelector('[data-desk="halloffame"]')
+    const at = (id) => { const r = document.querySelector(`[data-desk="${id}"]`)?.getBoundingClientRect(); return r ? { left: Math.round(r.left), top: Math.round(r.top) } : null }
+    const marks = [...(item?.querySelectorAll('svg.app-icon path') ?? [])].map((mark) => `${mark.getAttribute('fill')}:${(mark.getAttribute('d') ?? '').slice(0, 24)}`)
+    return { there: !!item, at: at('halloffame'), photobooth: at('photobooth'), apps: at('apps'), name: item?.textContent.trim() ?? null, marks, picture: item?.querySelectorAll('image').length ?? null, dock: !!document.querySelector('.dock [data-dock-app="halloffame"]') }
+  })
+  // (it stands up the left now, right over Apps and under Photo Booth: Dom, 2 Dec; what the column does on a short desk is desk-apps')
+  const upTheLeft = !!(desk.at && desk.photobooth && desk.apps) && [desk.photobooth, desk.apps].every((other) => Math.abs(other.left - desk.at.left) <= 1) && desk.photobooth.top < desk.at.top && desk.at.top < desk.apps.top
   // (X's own mark, white on black, as its app's icon is: "the Twitter (X) logo". Dom, 30 Nov)
-  check('today’s desk has Hall of Fame on it, after ModRetro, under X’s mark, white on black; it is not in the Dock', desk.there && desk.before === 'modretro' && desk.name === 'Hall of Fame' && desk.marks.some((mark) => mark.startsWith('#000:')) && desk.marks.includes('#fff:M14.234 10.162 22.977 0h') && desk.picture === 0 && !desk.dock, JSON.stringify(desk))
+  check('today’s desk has Hall of Fame on it, up the left between Photo Booth and Apps, under X’s mark, white on black; it is not in the Dock', desk.there && upTheLeft && desk.name === 'Hall of Fame' && desk.marks.some((mark) => mark.startsWith('#000:')) && desk.marks.includes('#fff:M14.234 10.162 22.977 0h') && desk.picture === 0 && !desk.dock, JSON.stringify(desk))
   await p.locator('[data-desk="halloffame"]').dblclick()
   await p.waitForSelector(`${W}[data-open] .mr-post`, { timeout: 20000 })
   await p.waitForTimeout(900)

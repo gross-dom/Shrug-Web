@@ -37,9 +37,14 @@ const check = (name, ok, detail = '') => {
   let p = t.page
   await p.waitForSelector('.desk__item', { timeout: 20000 })
   await p.waitForTimeout(800)
-  const desk = await p.evaluate(() => { const item = document.querySelector('[data-desk="modretro"]'); const all = [...document.querySelectorAll('.desk__item')].map((el) => el.dataset.desk); const at = all.indexOf('modretro'); return { there: !!item, before: all[at - 1] ?? null, after: all[at + 1] ?? null, name: item?.textContent.trim() ?? null, logo: item?.querySelector('image')?.getAttribute('href') ?? null, dock: !!document.querySelector('.dock [data-dock-app="modretro"]') } })
-  // (Hall of Fame and Notepad come after it now: Dom, 30 Nov)
-  check('today’s desk has ModRetro on it, after YouTube and before Hall of Fame, under ModRetro’s own logo; it is not in the Dock', desk.there && desk.before === 'youtube' && desk.after === 'halloffame' && desk.name === 'ModRetro' && desk.logo === '/logos/large/modretro.webp' && !desk.dock, JSON.stringify(desk))
+  const desk = await p.evaluate(() => {
+    const item = document.querySelector('[data-desk="modretro"]')
+    const at = (id) => { const r = document.querySelector(`[data-desk="${id}"]`)?.getBoundingClientRect(); return r ? { left: Math.round(r.left), top: Math.round(r.top) } : null }
+    return { there: !!item, at: at('modretro'), photobooth: at('photobooth'), halloffame: at('halloffame'), apps: at('apps'), name: item?.textContent.trim() ?? null, logo: item?.querySelector('image')?.getAttribute('href') ?? null, dock: !!document.querySelector('.dock [data-dock-app="modretro"]') }
+  })
+  // (it stands up the left now, the first of the three over Apps: Dom, 2 Dec; what the column does on a short desk is desk-apps')
+  const upTheLeft = !!(desk.at && desk.photobooth && desk.halloffame && desk.apps) && [desk.photobooth, desk.halloffame, desk.apps].every((other) => Math.abs(other.left - desk.at.left) <= 1) && desk.at.top < desk.photobooth.top && desk.photobooth.top < desk.halloffame.top && desk.halloffame.top < desk.apps.top
+  check('today’s desk has ModRetro on it, up the left over Photo Booth, Hall of Fame and Apps, under ModRetro’s own logo; it is not in the Dock', desk.there && upTheLeft && desk.name === 'ModRetro' && desk.logo === '/logos/large/modretro.webp' && !desk.dock, JSON.stringify(desk))
   await p.locator('[data-desk="modretro"]').dblclick()
   await p.waitForSelector(`${W}[data-open] .md-tile`, { timeout: 20000 })
   await p.waitForTimeout(900)
