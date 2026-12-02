@@ -130,7 +130,11 @@ export const APPS: Record<AppId, AppSpec> = {
     nudge: { x: -120, y: 40 },
     resizable: true,
     lightsY: 19,
-    dock: 3,
+    // (it is in Apps, and out of the Dock: Dom, 2 Dec, "Put Case Studies within the Apps app". It stands in the
+    // Dock after the rule while it is open, and 2002's Dock, where design is paused, still keeps it in its place
+    // there, after FAQs: os/layout.ts, dockOf)
+    dock: null,
+    guest: 6,
   },
   about: {
     id: 'about',
@@ -422,7 +426,7 @@ export const APPS: Record<AppId, AppSpec> = {
   },
   // Notepad (Dom, 30 Nov; it was called Write until 1 Dec: "Change Notion app name (Write) to Notepad"): pages,
   // set out as Notion sets them out, a list of them down the left and the one that is open beside it
-  // (src/apps/Notepad.tsx). On the desk, under Notion's own mark; today's alone. (Its lights are level with the
+  // (src/apps/Notepad.tsx). In Apps, under Notion's own mark (it was on the desk until 2 Dec); today's alone. (Its lights are level with the
   // middle of Notion's bar, which is 44 tall: Dom, 1 Dec, "Match the design of Notion exactly")
   notepad: {
     id: 'notepad',
@@ -433,11 +437,14 @@ export const APPS: Record<AppId, AppSpec> = {
     nudge: { x: 10, y: 0 },
     resizable: true,
     lightsY: 22,
+    // (in Apps, and not out on the desk: Dom, 2 Dec, "Put Notepad within the Apps app". In the Dock after the
+    // rule while it is open)
     dock: null,
+    guest: 7,
   },
   // Write (Dom, 1 Dec: "New app called Write which is the actual mac app 'Pages' to contain Essays, change the
   // background app colour to blue"): Pages' own window, with a page to write on and Shrug's essays to read
-  // (src/apps/Essays.tsx). On the desk beside Notepad, under Pages' icon on blue; today's alone. (It is not the
+  // (src/apps/Essays.tsx). In Apps, under Pages' icon on blue (it was on the desk beside Notepad until 2 Dec); today's alone. (It is not the
   // Write of 30 Nov, which is Notepad now. Its lights are 14 down, level with the name in Pages' bar)
   write: {
     id: 'write',
@@ -448,7 +455,10 @@ export const APPS: Record<AppId, AppSpec> = {
     nudge: { x: -6, y: 0 },
     resizable: true,
     lightsY: 14,
+    // (in Apps, and not out on the desk: Dom, 2 Dec, "Move Write app to inside the Apps folder". In the Dock
+    // after the rule while it is open)
     dock: null,
+    guest: 8,
   },
   // Hall of Fame (Dom, 30 Nov): what people have said on X about the companies Shrug has backed, as a feed set
   // out after X's own (src/apps/HallOfFame.tsx). On the desk, under X's own mark; today's alone

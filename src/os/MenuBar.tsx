@@ -7,6 +7,7 @@ import { SITE } from '../data/site'
 import { Popover } from '../kit/motion/Popover'
 import { APPS, APP_IDS, type AppId } from './apps'
 import { DOCK } from './held'
+import { dockOf } from './layout'
 import { formatter, shortDay } from './dates'
 import { dockPoint, minPoint } from './dom'
 import { focusLost } from './focus'
@@ -159,7 +160,8 @@ function useMenus(): MenuDef[] {
       // The Dock's own row: its apps (the VIP Store last among them), then the one-pager, which opens in Preview,
       // and Apps, for whatever is neither in the Dock nor out on the desk (as a Mac's Go menu has Applications.
       // Dom, 1 Dec; today's alone: 2002's desk has its Bench folder for those)
-      items: [...DOCK.map((id) => item(APPS[id].name, () => launch(id))), rule, item('One-pager', openOnePager), ...(year === 'now' ? [item(APPS.apps.name, () => launch('apps'))] : [])],
+      // (today's Dock has no Case Studies, which is in Apps; 2002's still has it: os/layout.ts, dockOf)
+      items: [...dockOf(DOCK, year === '2002').map((id) => item(APPS[id].name, () => launch(id))), rule, item('One-pager', openOnePager), ...(year === 'now' ? [item(APPS.apps.name, () => launch('apps'))] : [])],
     },
   ]
   // Write has a File menu, as Pages has: a new document, and the list of them to open one from (os/write-docs.ts)

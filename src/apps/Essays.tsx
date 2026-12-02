@@ -30,6 +30,8 @@ import '../styles/desk/essays.css'
  * the grey shows between one page and the next. */
 const PAGE = { wide: 612, tall: 792, margin: 72, gap: 14 }
 const PITCH = PAGE.tall + PAGE.gap
+/** The tallest a picture in an essay is set, in points. */
+const PICTURE_MOST = 360
 const ZOOMS = [50, 75, 100, 125, 150, 200]
 
 // ---- The toolbar's glyphs, drawn here after Pages' own (a 20-point box, a line 1.3 thick)
@@ -65,19 +67,26 @@ const dayOf = (at: number | string) => {
 
 const esc = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
+/** The small line in capitals over a heading ("PART I", a section's name), as a caption of its own: it is a line of
+ * the document, and moves to the next page with what it is over. */
+const over = (words?: string) => (words ? `<p data-style="caption" data-over>${esc(words)}</p>` : '')
+
 function blockHtml(block: EssayBlock): string {
-  if (block.kind === 'heading') return `<p data-style="heading">${esc(block.text)}</p>`
-  if (block.kind === 'subheading') return `<p data-style="heading2">${esc(block.text)}</p>`
+  if (block.kind === 'heading') return `${over(block.over)}<p data-style="heading"${block.over ? ' data-under' : ''}>${esc(block.text)}</p>${block.line ? `<p data-style="body" data-deck>${esc(block.line)}</p>` : ''}`
+  if (block.kind === 'subheading') return `${over(block.over)}<p data-style="heading2"${block.over ? ' data-under' : ''}>${esc(block.text)}</p>`
   if (block.kind === 'paragraph') return `<p data-style="body">${esc(block.text)}</p>`
-  if (block.kind === 'quote') return `<p data-style="body" data-quote>${esc(block.text)}${block.by ? `<span class="wr-by">${esc(block.by)}</span>` : ''}</p>`
+  // (a quotation pulled out of the essay has its small line in capitals under it, as the edition sets it)
+  if (block.kind === 'quote') return `<p data-style="body" data-quote>${esc(block.text)}${block.by ? `<span class="wr-by">${esc(block.by)}</span>` : ''}${block.label ? `<br><span class="wr-label">${esc(block.label)}</span>` : ''}</p>`
   // (a picture is in a line of its own, so that the line is what moves to the next page when it will not fit;
   //  it is never taller than a page has room for)
   const wide = Math.min(PAGE.wide - PAGE.margin * 2, block.wide)
-  const tall = Math.min(PAGE.tall - PAGE.margin * 2 - 40, (block.tall / block.wide) * wide)
+  // (and never taller than half a page and a little more, so that an upright photograph shares its page with the words
+  // round it, and does not push them to the next and leave a page all but empty: the Manifesto's, 2 Dec)
+  const tall = Math.min(PAGE.tall - PAGE.margin * 2 - 40, PICTURE_MOST, (block.tall / block.wide) * wide)
   return `<p data-style="body" data-picture><img src="${esc(block.src)}" alt="${esc(block.alt)}" width="${Math.round((tall / block.tall) * block.wide)}" height="${Math.round(tall)}" draggable="false" />${block.caption ? `<span class="wr-under">${esc(block.caption)}</span>` : ''}</p>`
 }
 
-const essayHtml = (essay: Essay) => [`<p data-style="title">${esc(essay.title)}</p>`, essay.subtitle ? `<p data-style="subtitle">${esc(essay.subtitle)}</p>` : '', `<p data-style="caption" data-byline>${esc(essay.by)}${dayOf(essay.date) ? ` · ${dayOf(essay.date)}` : ''}</p>`, ...essay.body.map(blockHtml)].join('')
+const essayHtml = (essay: Essay) => [`<p data-style="title">${esc(essay.title)}</p>`, essay.subtitle ? `<p data-style="subtitle">${esc(essay.subtitle)}</p>` : '', `<p data-style="caption" data-byline>by ${esc(essay.by)}${dayOf(essay.date) ? ` · ${dayOf(essay.date)}` : ''}</p>`, ...essay.body.map(blockHtml)].join('')
 
 // ---- A small menu, as a toolbar's button or a pop-up lets one down
 
@@ -192,7 +201,9 @@ function Browser({ docs }: { docs: Doc[] }) {
               <li key={essay.id}>
                 {/* (it says what is under it, its title and its date, and between them who wrote it) */}
                 <button type="button" className="wr-file" data-file={`essay:${essay.id}`} onClick={() => openEssay(essay.id)}>
-                  <Thumb html={essayHtml(essay)} />
+                  {/* (its first page is all the small one shows: the head of it, and not every picture in it, which would
+                      all be fetched to draw one page) */}
+                  <Thumb html={essayHtml({ ...essay, body: essay.body.slice(0, 3) })} />
                   <span className="wr-file__name">{essay.title}</span>
                   <span className="sr-only">, by {essay.by}, </span>
                   <span className="wr-file__date">{dayOf(essay.date)}</span>
@@ -344,6 +355,15 @@ function Document({ doc, essay }: { doc: Doc | null; essay: Essay | null }) {
     const align = block.getAttribute('data-align')
     setAt({ style: style.id, align: (ALIGNS as readonly string[]).includes(align ?? '') ? (align as Align) : 'left', size, bold: on('bold'), italic: on('italic'), underline: on('underline'), struck: on('strikeThrough') })
   }
+  // A document of the visitor's opened from the list (New Document, or one of theirs) has the caret on its page, as
+  // Pages gives a document it opens: the button that opened it has gone, and the keyboard with it. (Write opens on
+  // its list since it has an essay in it, the Manifesto: Dom, 2 Dec)
+  useEffect(() => {
+    if (locked) return
+    const held = document.activeElement
+    if (!held || held === document.body) text.current?.focus({ preventScroll: true })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   useEffect(() => {
     if (locked) return
     document.addEventListener('selectionchange', read)

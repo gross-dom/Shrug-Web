@@ -1,5 +1,6 @@
 import { account } from './account'
 import type { AppId } from './apps'
+import { INTO_APPS } from './apps-panel'
 import { DOCK } from './held'
 import { createStore } from './store'
 
@@ -17,13 +18,38 @@ import { createStore } from './store'
 
 /** What is on the desk as it comes: files and folders (which stay on the desk), then the apps that live there. */
 // (Apps stands where the Bench folder stood, and like a folder it stays on the desk: Dom, 1 Dec)
-export const DESK_FILES = ['portfolio', 'one-pager', 'wallpapers', 'apps'] as const
-export const DESK_APPS: AppId[] = ['investors', 'photobooth', 'spotify', 'youtube', 'modretro', 'halloffame', 'notepad', 'write']
+// (the one-pager, Notepad and Write are in Apps, and not out on the desk: Dom, 2 Dec. Nor is Case Studies in the
+// Dock: os/apps.ts. 2002's desk and Dock, where design is paused, keep what they had: dockOf and deskOf, below)
+export const DESK_FILES = ['portfolio', 'wallpapers', 'apps'] as const
+export const DESK_APPS: AppId[] = ['investors', 'photobooth', 'spotify', 'youtube', 'modretro', 'halloffame']
 /** The order they come in, down the desk: what is for investors at its head (Accredited Investors Only), then
  * the files, then the apps. */
 // (Apps is at the desk's bottom right, by itself, where the Bench folder was until 1 Dec: Updates, Investor
 // Portal, QuickTime Player and Weather are in it, and not out on the desk. Dom, 30 Nov and 1 Dec)
-const DESK_ORDER = ['investors', 'portfolio', 'one-pager', 'wallpapers', 'photobooth', 'spotify', 'youtube', 'modretro', 'halloffame', 'notepad', 'write', 'apps']
+const DESK_ORDER = ['investors', 'portfolio', 'wallpapers', 'photobooth', 'spotify', 'youtube', 'modretro', 'halloffame', 'apps']
+/** The files that stay on the desk and never go into the Dock: today's, and the one-pager, which 2002's desk still has. */
+const FILES: readonly string[] = [...DESK_FILES, 'one-pager']
+
+/** The Dock as it is drawn. Today, what is in Apps is not drawn in it (where Case Studies has been moved into
+ * it in 2002, that is 2002's). In 2002, where design is paused, Case Studies is
+ * in its place there as it was, after FAQs, wherever the rest have been moved to. */
+export function dockOf(dock: readonly AppId[], then: boolean, desk: readonly string[] = []): AppId[] {
+  if (!then) return dock.filter((id) => !INTO_APPS.includes(id))
+  // (nor where it has been taken out of that Dock onto that desk)
+  if (dock.includes('terminal') || desk.includes('terminal')) return [...dock]
+  const after = dock.indexOf('notes')
+  const at = after < 0 ? Math.min(3, dock.length) : after + 1
+  return [...dock.slice(0, at), 'terminal', ...dock.slice(at)]
+}
+
+/** The desk as it is drawn: today without what is in Apps; in 2002 with the one-pager's file after Portfolio, as it was. */
+export function deskOf(desk: readonly string[], then: boolean): string[] {
+  if (!then) return desk.filter((id) => !INTO_APPS.includes(id))
+  if (desk.includes('one-pager')) return [...desk]
+  const after = desk.indexOf('portfolio')
+  const at = after < 0 ? Math.min(2, desk.length) : after + 1
+  return [...desk.slice(0, at), 'one-pager', ...desk.slice(at)]
+}
 /** The one Dock icon that stays where it is, as the Finder's does on a Mac. */
 export const FIXED: AppId = 'finder'
 
@@ -47,13 +73,16 @@ const fresh = (): Layout => ({ dock: [...DOCK], desk: [...DESK_FILES, ...DESK_AP
 function sound(kept: Partial<Layout> | null): Layout {
   const base = fresh()
   if (!kept || !Array.isArray(kept.dock) || !Array.isArray(kept.desk)) return base
+  // (what is in Apps since 2 Dec is let go of in a layout kept before then, wherever it had been put, and nothing
+  // else that was kept is moved: Case Studies out of the Dock, Notepad and Write off the desk. The one-pager is a
+  // file, and is kept where it was for 2002's desk, which still has it; today's desk does not draw it: deskOf)
   const apps = new Set<string>([...base.dock, ...DESK_APPS])
   // (a desk kept before 1 Dec has the Bench where Apps is now: wherever it was put, Apps is)
   const was = (id: string) => (id === 'bench' ? 'apps' : id)
   const keptDesk = kept.desk.map(was)
   const keptAt = Object.fromEntries(Object.entries(kept.at ?? {}).map(([id, spot]) => [was(id), spot]))
   const dock = kept.dock.filter((id, i, all) => apps.has(id) && all.indexOf(id) === i)
-  const desk = keptDesk.filter((id, i, all) => (apps.has(id) || (DESK_FILES as readonly string[]).includes(id)) && all.indexOf(id) === i && !dock.includes(id as AppId))
+  const desk = keptDesk.filter((id, i, all) => (apps.has(id) || FILES.includes(id)) && all.indexOf(id) === i && !dock.includes(id as AppId))
   // Whatever is new since it was kept goes where it comes: a Dock app to the Dock's end, the rest to the desk
   for (const id of base.dock) if (!dock.includes(id) && !desk.includes(id)) dock.push(id)
   for (const id of base.desk) if (!desk.includes(id) && !dock.includes(id as AppId)) desk.push(id)
@@ -172,4 +201,4 @@ export function resetLayout() {
 }
 
 /** Whether something may go into the Dock: an app may; a file or a folder stays on the desk. */
-export const dockable = (id: string): id is AppId => !(DESK_FILES as readonly string[]).includes(id)
+export const dockable = (id: string): id is AppId => !FILES.includes(id)

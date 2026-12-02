@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react'
 import { AboutApp } from '../apps/About'
 import { AppsPanel } from '../apps/Apps'
 import { ArcadeApp } from '../apps/Arcade'
@@ -35,7 +35,7 @@ import { Dock } from './Dock'
 import { dockPoint } from './dom'
 import { focusFirst } from './focus'
 import { held } from './held'
-import { dockable, dropOnDesk, layout, toDock, type Spot } from './layout'
+import { deskOf, dockable, dropOnDesk, layout, toDock, type Spot } from './layout'
 import { AppIcon, FolderIcon, OnePagerIcon } from './icons'
 import { MenuBar } from './MenuBar'
 import { Notifications } from './Notifications'
@@ -102,22 +102,26 @@ interface DeskItem {
 }
 
 /** What is left out on the desk, down its right-hand side, in this order (design/v1/DESIGN.md, section 3, and
- * Dom's of 27 and 30 Nov): Accredited Investors Only, Portfolio, the one-pager, Wallpapers, Photo Booth, Song,
- * YouTube, ModRetro, Hall of Fame, Notepad, Write. Portfolio is a folder here as well as an icon in the Dock (Niv, 27
+ * Dom's of 27 and 30 Nov): Accredited Investors Only, Portfolio, Wallpapers, Photo Booth, Song, YouTube,
+ * ModRetro, Hall of Fame. (The one-pager, Notepad and Write were in the line too until 2 Dec: they are in Apps.) Portfolio is a folder here as well as an icon in the Dock (Niv, 27
  * Nov: it had been taken off the desk when it went into the Dock). (One whose app has nothing real in it yet
  * is left off the live site: os/held.ts.) And by itself at the desk's bottom right, Apps (Dom, 1 Dec; the Bench
  * folder stood there from 30 Nov, and in 2002 still does): Updates, Investor Portal, QuickTime Player and Weather
  * are in it, and not out on the desk any more. */
-/** What the desk has besides those four, where it is not left out for now (held.ts). */
-const ALSO_ON_DESK = ['photobooth', 'spotify', 'youtube', 'modretro', 'halloffame', 'notepad', 'write'] as const
+/** What the desk has besides those three, where it is not left out for now (held.ts). */
+// (Notepad and Write are in Apps, and not out on the desk: Dom, 2 Dec)
+const ALSO_ON_DESK = ['photobooth', 'spotify', 'youtube', 'modretro', 'halloffame'] as const
 /** How many icons that makes down the right (Apps, in the corner, is not among them). The window manager is told at once: a
  * window can open before the desk is drawn. */
-const ON_DESK = 4 + ALSO_ON_DESK.filter((id) => !held(id)).length
+// (Accredited Investors Only, Portfolio and Wallpapers, and the apps: the one-pager is in Apps since 2 Dec)
+const ON_DESK = 3 + ALSO_ON_DESK.filter((id) => !held(id)).length
 deskHolds(ON_DESK)
 
 function useDesk(): DeskItem[] {
   const then = useStore(era, (e) => e.is === '2002')
-  const onDesk = useStore(layout, (s) => s.desk)
+  // (what is in Apps is not on today's desk; 2002's has the one-pager where it was: os/layout.ts, deskOf)
+  const kept = useStore(layout, (s) => s.desk)
+  const onDesk = useMemo(() => deskOf(kept, then), [kept, then])
   const files: Record<string, DeskItem> = {
     // At the desk's bottom right: Apps, a panel with a field to search and the apps that are not out on the desk
     // (apps/Apps.tsx; Dom, 1 Dec). It stands where the Bench folder stood. In 2002, where design is paused, the

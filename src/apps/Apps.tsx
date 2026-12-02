@@ -1,11 +1,12 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { account } from '../os/account'
 import { ALIASES, APPS, type AppId } from '../os/apps'
-import { appsPanel, hideApps, IN_APPS } from '../os/apps-panel'
+import { appsPanel, hideApps, IN_APPS, ONE_PAGER_FILE, type InApps } from '../os/apps-panel'
 import { dockPoint } from '../os/dom'
 import { takesFocus } from '../os/focus'
 import { held } from '../os/held'
-import { AppIcon, FolderIcon } from '../os/icons'
+import { AppIcon, FolderIcon, OnePagerIcon } from '../os/icons'
+import { openOnePager } from '../os/papers'
 import { useStore } from '../os/store'
 import { focusWindow, openApp } from '../os/wm'
 import { openUpdates } from './Bench'
@@ -32,14 +33,20 @@ import '../styles/desk/apps-panel.css'
 const launch = (id: AppId) => (openApp(id, dockPoint(id)), focusWindow(id))
 
 /** The apps that do not simply open their window: the Updates folder lets Log In down for someone it has
- * nothing for, and QuickTime Player opens on its first film (as each did from the Bench folder). */
-const OPENS: Partial<Record<AppId, () => void>> = {
+ * nothing for, and QuickTime Player opens on its first film (as each did from the Bench folder). And the
+ * one-pager, which is a document: it opens in Preview, as it did from its file on the desk. */
+const OPENS: Partial<Record<InApps, () => void>> = {
   updates: openUpdates,
   quicktime: () => (showFilm(), launch('quicktime')),
+  [ONE_PAGER_FILE]: openOnePager,
 }
 
-/** What an app is found by besides its name: the names an address knows it by (`film` finds QuickTime Player). */
-const alsoCalled = (id: AppId) => Object.keys(ALIASES).filter((word) => ALIASES[word] === id)
+/** Its name: an app's own, and the one-pager's as its file on the desk was named. */
+const nameOf = (id: InApps) => (id === ONE_PAGER_FILE ? 'One-pager' : APPS[id].name)
+
+/** What an app is found by besides its name: the names an address knows it by (`film` finds QuickTime Player;
+ * the one-pager is found by the words an address asks Preview for it by). */
+const alsoCalled = (id: InApps) => Object.keys(ALIASES).filter((word) => (id === ONE_PAGER_FILE ? /^one-?pager$/.test(word) : ALIASES[word] === id))
 
 /** The glyph at the field's left, where a Mac has its Applications glyph: an A of three strokes. */
 const Glyph = () => (
@@ -67,8 +74,8 @@ function Panel() {
 
   const all = useMemo(
     () =>
-      IN_APPS.filter((id) => !held(id))
-        .map((id) => ({ id, name: APPS[id].name, words: [APPS[id].name, ...alsoCalled(id)].map(folded) }))
+      IN_APPS.filter((id) => id === ONE_PAGER_FILE || !held(id))
+        .map((id) => ({ id, name: nameOf(id), words: [nameOf(id), ...alsoCalled(id)].map(folded) }))
         .sort((a, b) => a.name.localeCompare(b.name)),
     [],
   )
@@ -112,10 +119,10 @@ function Panel() {
     }
   }, [])
 
-  const choose = (id: AppId) => {
+  const choose = (id: InApps) => {
     chose.current = true
     hideApps()
-    ;(OPENS[id] ?? (() => launch(id)))()
+    ;(OPENS[id] ?? (() => launch(id as AppId)))()
   }
 
   const apps = () => Array.from(panel.current?.querySelectorAll<HTMLElement>('.appsp__app') ?? [])
@@ -179,7 +186,7 @@ function Panel() {
     }
   }
 
-  const icon = (id: AppId): ReactNode => (id === 'updates' ? <FolderIcon locked={locked} kind="documents" /> : <AppIcon id={id} />)
+  const icon = (id: InApps): ReactNode => (id === ONE_PAGER_FILE ? <OnePagerIcon /> : id === 'updates' ? <FolderIcon locked={locked} kind="documents" /> : <AppIcon id={id} />)
   const count = shown.length === 1 ? '1 app' : `${shown.length} apps`
 
   return (

@@ -87,13 +87,14 @@ const check = (name, ok, detail = '') => {
   const mail = await center('.dock [data-dock-app="mail"]')
   await dragTo('[data-desk="youtube"]', mail.x - 30, mail.y)
   s = await state()
-  check('an app’s icon dropped on the Dock goes into it, where it was dropped, and leaves the desk', /terminal youtube mail/.test(s.dock) && !/youtube/.test(s.line) && !s.free.some((i) => i.id === 'youtube'), JSON.stringify(s))
+  check('an app’s icon dropped on the Dock goes into it, where it was dropped, and leaves the desk', /notes youtube mail/.test(s.dock) && !/youtube/.test(s.line) && !s.free.some((i) => i.id === 'youtube'), JSON.stringify(s))
   const name = await p.evaluate(() => document.querySelector('.dock [data-dock-app="youtube"]').getAttribute('aria-label'))
   check('in the Dock it is an app as the others are, under its name', /^YouTube/.test(name ?? ''), String(name))
   const finder = await center('.dock [data-dock-app="finder"]')
-  await dragTo('[data-desk="one-pager"]', finder.x + 60, finder.y)
+  // (a folder: the one-pager, the desk's file, is in Apps since 2 Dec: Dom)
+  await dragTo('[data-desk="wallpapers"]', finder.x + 60, finder.y)
   s = await state()
-  check('a file does not go into the Dock: dropped there, it stays on the desk', !/one-pager/.test(s.dock) && (/one-pager/.test(s.line) || s.free.some((i) => i.id === 'one-pager')), JSON.stringify(s))
+  check('a folder does not go into the Dock: dropped there, it stays on the desk', !/wallpapers/.test(s.dock) && (/wallpapers/.test(s.line) || s.free.some((i) => i.id === 'wallpapers')), JSON.stringify(s))
   // (nor does Apps: it stays on the desk, as the files and folders do. It is left on the desk over the Dock, where it was let go)
   const dockWas = s.dock
   const shelfTop = (await p.locator('.dock__shelf').boundingBox()).y
@@ -145,14 +146,23 @@ const check = (name, ok, detail = '') => {
   await dragTo('[data-desk="spotify"]', 640, 260)
   const mail2 = await center('.dock [data-dock-app="mail"]')
   await dragTo('[data-desk="photobooth"]', mail2.x - 30, mail2.y)
-  await dragTo('.dock [data-dock-app="terminal"]', 380, 480)
+  await dragTo('.dock [data-dock-app="workspace"]', 380, 480)
   await dragTo('[data-desk="apps"]', 860, 520)
   const mine = await state()
-  check('logged in, the same drags work', /notes photobooth mail/.test(mine.dock) && !/terminal/.test(mine.dock) && near(mine.free.find((i) => i.id === 'spotify'), 640, 260) && near(mine.free.find((i) => i.id === 'terminal'), 380, 480) && near(bench(mine), 860, 520) && !bench(mine).corner, JSON.stringify(mine))
+  check('logged in, the same drags work', /notes photobooth mail/.test(mine.dock) && !/workspace/.test(mine.dock) && near(mine.free.find((i) => i.id === 'spotify'), 640, 260) && near(mine.free.find((i) => i.id === 'workspace'), 380, 480) && near(bench(mine), 860, 520) && !bench(mine).corner, JSON.stringify(mine))
   await p.reload({ waitUntil: 'load' })
   await p.waitForTimeout(2200)
   s = await state()
-  check('after a reload their desk is as they left it: the Dock, and each icon where it was put, Apps among them', s.dock === mine.dock && s.line === mine.line && near(s.free.find((i) => i.id === 'spotify'), 640, 260) && near(s.free.find((i) => i.id === 'terminal'), 380, 480) && near(bench(s), 860, 520) && !bench(s).corner, JSON.stringify({ before: mine, after: s }))
+  check('after a reload their desk is as they left it: the Dock, and each icon where it was put, Apps among them', s.dock === mine.dock && s.line === mine.line && near(s.free.find((i) => i.id === 'spotify'), 640, 260) && near(s.free.find((i) => i.id === 'workspace'), 380, 480) && near(bench(s), 860, 520) && !bench(s).corner, JSON.stringify({ before: mine, after: s }))
+  // A desk kept before 2 Dec: Case Studies in the Dock, where it came, and Notepad dragged in after .VIP; the
+  // one-pager and Notepad's neighbour Write on the desk, Write put somewhere of its own. They are in Apps now (Dom,
+  // 2 Dec): none of the four is drawn in the Dock or on the desk, and everything else is where it was kept
+  const keptThen = { dock: ['finder', 'messages', 'notes', 'terminal', 'mail', 'store', 'books', 'myvip', 'notepad'], desk: ['investors', 'portfolio', 'one-pager', 'wallpapers', 'photobooth', 'spotify', 'youtube', 'modretro', 'halloffame', 'workspace', 'write', 'apps'], at: { workspace: { r: 960, t: 440 }, write: { r: 700, t: 300 } } }
+  await p.evaluate((kept) => localStorage.setItem('shrug:layout.v1:riley@example.test', JSON.stringify(kept)), keptThen)
+  await p.reload({ waitUntil: 'load' })
+  await p.waitForTimeout(2200)
+  s = await state()
+  check('a desk kept before 2 Dec, with Case Studies in its Dock and Notepad dragged in, and the one-pager and Write on it: none of the four is in the Dock or on the desk (they are in Apps), and the rest is as it was kept', s.dock === 'finder messages notes mail store books myvip' && s.line === 'investors portfolio wallpapers photobooth spotify youtube modretro halloffame' && s.free.map((i) => i.id).sort().join(' ') === 'apps workspace' && cornered(s), JSON.stringify(s))
   // a window that opens keeps clear of the line of icons that is still down the right
   await p.locator('.dock [data-dock-app="mail"]').click()
   await p.waitForSelector('.wf[data-app="mail"][data-open]', { timeout: 15000 })

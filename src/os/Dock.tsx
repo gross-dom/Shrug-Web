@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { useNewReplies } from '../apps/state'
 import { SITE } from '../data/site'
 import { APPS, APP_IDS, GUEST_APPS, type AppId } from './apps'
-import { FIXED, dropOnDesk, layout, offDock, toDock } from './layout'
+import { FIXED, dockOf, dropOnDesk, layout, offDock, toDock } from './layout'
 import { dockPoint, minPoint, prefersReducedMotion } from './dom'
 import { appThen, nameThen, useThen } from './era'
 import { AppIcon } from './icons'
@@ -94,7 +94,10 @@ const WEB = new URL(SITE.url).host.replace(/^www\./, '')
 export function Dock() {
   const compact = useStore(wm, (s) => s.compact)
   const then = useThen()
-  const DOCK = useStore(layout, (s) => s.dock)
+  // (what is in Apps is not in today's Dock; 2002's has Case Studies where it was: os/layout.ts, dockOf)
+  const kept = useStore(layout, (s) => s.dock)
+  const keptDesk = useStore(layout, (s) => s.desk)
+  const DOCK = useMemo(() => dockOf(kept, then, keptDesk), [kept, then, keptDesk])
   const trashOpen = useStore(wm, (s) => s.wins.trash.open)
   /** The windows that are put away. In 2002 each stands in the Dock by itself, before the Trash. */
   const away = useStore(wm, (s) => APP_IDS.filter((id) => s.wins[id].open && s.wins[id].minimized).join(' '))

@@ -55,15 +55,16 @@ const check = (name, ok, detail = '') => {
     await p.waitForTimeout(1100)
   }
 
-  // ---- the one-pager: a file on the desk, and it opens in Preview
+  // ---- the one-pager: a file in Apps (it was on the desk until 2 Dec: Dom, "Put One-Pager within the Apps app"), and it opens in Preview
   let t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty' })
   let p = t.page
   await p.waitForTimeout(1600)
   check('at rest the Dock has its apps, no rule after them and no Preview', (await dock(p)) === A.DOCK_IDS.join(' '), await dock(p))
-  const file = await p.evaluate(() => { const b = document.querySelector('[data-desk="one-pager"]'); return { tag: b.tagName, says: b.getAttribute('aria-label'), links: document.querySelectorAll('.desk a').length } })
-  check('the one-pager on the desk is a file, and no link: nothing says it opens anywhere else', file.tag === 'BUTTON' && file.says === 'One-pager, desktop icon' && file.links === 0, JSON.stringify(file))
+  await A.apps(p)
+  const file = await p.evaluate((sel) => { const b = document.querySelector(sel); return { tag: b?.tagName ?? null, says: b?.getAttribute('aria-label') ?? null, page: !!b?.querySelector('.appsp__icon svg'), links: document.querySelectorAll('.appsp__panel a, .desk a').length, onDesk: !!document.querySelector('[data-desk="one-pager"]') } }, A.inApps('one-pager'))
+  check('the one-pager is in Apps, under its name and the picture of its page, a button and no link: nothing says it opens anywhere else; and it is not out on the desk', file.tag === 'BUTTON' && file.says === 'One-pager' && file.page && file.links === 0 && !file.onDesk, JSON.stringify(file))
   const tabs = t.ctx.pages().length
-  await p.locator('[data-desk="one-pager"]').dblclick()
+  await p.locator(A.inApps('one-pager')).click()
   await p.waitForSelector(`${P}[data-open] .pv-pages .op`, { timeout: 20000 })
   await p.waitForTimeout(900)
   const size = await p.evaluate((P) => { const r = document.querySelector(P).getBoundingClientRect(); return `${Math.round(r.width)}x${Math.round(r.height)}` }, P)
@@ -141,7 +142,7 @@ const check = (name, ok, detail = '') => {
   check('One-pager in the Go menu is an item like the apps, and opens it in Preview', go.tag === 'BUTTON' && go.says === 'One-pager' && (await front(p)) === 'preview' && t.ctx.pages().length === tabs, JSON.stringify(go))
   await p.locator(`${P} button[aria-label^="Close"]`).click()
   await p.waitForTimeout(500)
-  await p.click('[data-dock-app="terminal"]')
+  await A.fromApps(p, 'terminal')
   await p.waitForTimeout(600)
   await p.locator('.wf[data-app="terminal"] .term__input').click()
   await p.keyboard.type('open one-pager')
@@ -361,7 +362,7 @@ const check = (name, ok, detail = '') => {
     b = await bar(p)
     check('a reload brings Preview back on it, and not on the one-pager', (await front(p)) === 'preview' && b.name === 'Notable Owners.pdf' && (await pages(p)).n === KEPT.length, JSON.stringify(b))
     // The one-pager, opened after it, is the one-pager: its file can be saved, and the address names no document
-    await p.locator(`[data-desk="one-pager"]`).dblclick()
+    await A.fromApps(p, 'one-pager')
     await p.waitForSelector(`${P}[data-open] .pv-pages .op`, { timeout: 20000 }).catch(() => {})
     await p.waitForTimeout(900)
     b = await bar(p)

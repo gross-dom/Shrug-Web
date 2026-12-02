@@ -750,7 +750,7 @@ const check = (name, ok, detail = '') => {
   await p.waitForSelector('.wf[data-open][data-app="finder"]', { timeout: 20000 })
   await p.waitForTimeout(1200)
   const tiles = await p.evaluate(() => ({ own: document.querySelectorAll('svg[data-own]').length, icons: document.querySelectorAll('.dock svg.app-icon').length, picture: getComputedStyle([...document.querySelectorAll('.os__picture')].pop()).backgroundImage }))
-  check('today none of that system’s pictures is on the desk: the Dock’s tiles and the wallpaper are as they were', tiles.own === 0 && tiles.icons >= 9 && !/jaguar/.test(tiles.picture), JSON.stringify({ own: tiles.own, icons: tiles.icons }))
+  check('today none of that system’s pictures is on the desk: the Dock’s tiles and the wallpaper are as they were', tiles.own === 0 && tiles.icons >= A.DOCK.length && !/jaguar/.test(tiles.picture), JSON.stringify({ own: tiles.own, icons: tiles.icons }))
   await t.ctx.close()
 
   // That year's desk wears its own picture and no other (Dom, 30 Nov: "Remove Wallpapers app from 2002 desktop.
@@ -960,7 +960,7 @@ const check = (name, ok, detail = '') => {
   const awayToday = await p.evaluate(() => ({ away: document.querySelectorAll('[data-dock-min]').length, items: document.querySelectorAll('.dock [data-dock-item]').length }))
   await p.locator('.dock [data-dock-app="notes"]').click()
   await p.waitForTimeout(1200)
-  check('today a window put away goes into its own icon as it did, and comes back from it', awayToday.away === 0 && awayToday.items === 9 && (await p.evaluate(() => document.querySelector('.wf[data-active]')?.dataset.app === 'notes')), JSON.stringify(awayToday))
+  check('today a window put away goes into its own icon as it did, and comes back from it', awayToday.away === 0 && awayToday.items === A.DOCK.length && (await p.evaluate(() => document.querySelector('.wf[data-active]')?.dataset.app === 'notes')), JSON.stringify(awayToday))
   await t.ctx.close()
 
   // ---- Someone logged in orders in 2002 (Dom, 30 Nov): a book three times over, which is then

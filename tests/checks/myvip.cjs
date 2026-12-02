@@ -672,7 +672,7 @@ const ART_N = ART.split(' | ').length
   await p.waitForSelector(`${WIN}[data-open] .mv-ask`, { timeout: 30000 })
   await give(p, 'kit@example.com')
   l = await look(p)
-  check('an address that names a part of .VIP (`?open=vip&at=write`) opens the store on that part once there is an address; with essays, Write holds each by its page, its name, who wrote it and its date, and still offers Write', l.tabs === 'Read | Write* | Own' && l.shelves.length === 1 && l.shelves[0].things.map((x) => `${x.name}/${x.by}`).join(' | ') === 'A First Essay/A Writer · Dec 1, 2026 | A Second Essay/Another Writer · Nov 20, 2026' && l.shelves[0].none === null && (await p.locator(`${WIN} #mv-panel .mv-door`).count()) === 1, JSON.stringify(l.shelves))
+  check('an address that names a part of .VIP (`?open=vip&at=write`) opens the store on that part once there is an address; with essays, Write holds each by its page, its name, who wrote it and its date, and still offers Write', l.tabs === 'Read | Write* | Own' && l.shelves.length === 1 && l.shelves[0].things.map((x) => `${x.name}/${x.by}`).join(' | ') === 'Tech Cultural Infrastructure/Niv · Aug 14, 2026 | A First Essay/A Writer · Dec 1, 2026 | A Second Essay/Another Writer · Nov 20, 2026' && l.shelves[0].none === null && (await p.locator(`${WIN} #mv-panel .mv-door`).count()) === 1, JSON.stringify(l.shelves))
   await axe(p, 'the store, Write, with essays (light desk)')
   await thing(p, 'a-second-essay').click()
   await p.waitForSelector(`${W('write')}[data-open]`, { timeout: 15000 })

@@ -453,6 +453,37 @@
   font-style: normal;
 }
 
+/* The small line in capitals over a heading ("PART I", a section's name) and under a quotation pulled out of the
+   essay ("THE PREMISE"), spaced out as the Manifesto's reading edition sets them; and a part's own sentence under its
+   heading. The page is white in both appearances, as a Pages document is: the grey reads at 6 to 1 on it */
+.wr-text [data-over] {
+  padding: 14px 0 0;
+  color: #5c5c5c;
+  letter-spacing: 0.12em;
+}
+
+.wr-text [data-under] {
+  padding-top: 2px;
+}
+
+.wr-text [data-deck] {
+  padding-bottom: 12px;
+  color: #3a3a3a;
+  font-size: 12px;
+  font-style: italic;
+}
+
+/* (a line of its own after a break, and no block: a block's box would reach over the band between two pages where
+   the quotation runs on to the next, as a line does not) */
+.wr-label {
+  display: inline-block;
+  padding-top: 5px;
+  color: #5c5c5c;
+  font-size: 9px;
+  font-style: normal;
+  letter-spacing: 0.12em;
+}
+
 .wr-text [data-picture] {
   text-align: center;
 }

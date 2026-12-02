@@ -13,9 +13,19 @@ import { createStore } from './store'
 // an address that names it, `open apps` in the Terminal, the Go menu) comes through `openApp('apps')`
 // (os/wm.ts), which lets it down.
 
+/** The one thing in Apps that is a document and not an app: the one-pager, which opens in Preview. */
+export const ONE_PAGER_FILE = 'one-pager'
+export type InApps = AppId | typeof ONE_PAGER_FILE
+
 /** What Apps holds. To list another app in it, add its id here, and that is all: its name, its icon and what
  * opens are the app's own (os/apps.ts, os/icons.tsx). The panel sets them out by name, as a Mac does. */
-export const IN_APPS: AppId[] = ['quicktime', 'updates', 'weather', 'portal']
+// (Case Studies, Notepad, Write and the one-pager are in it, and out of the Dock and off the desk: Dom, 2 Dec, "Move
+// Write app to inside the Apps folder", "Put Case Studies within the Apps app", "Put One-Pager within the Apps app",
+// "Put Notepad within the Apps app". The one-pager wears the icon it had on the desk, and opens in Preview as it did)
+export const IN_APPS: InApps[] = ['quicktime', 'updates', 'weather', 'portal', 'terminal', 'notepad', 'write', ONE_PAGER_FILE]
+
+/** What was in the Dock or out on the desk until 2 Dec, and is in Apps now (os/layout.ts keeps it out of both). */
+export const INTO_APPS: string[] = ['terminal', 'notepad', 'write', ONE_PAGER_FILE]
 
 export const appsPanel = createStore<{ open: boolean }>({ open: false })
 

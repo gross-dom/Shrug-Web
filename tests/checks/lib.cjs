@@ -64,7 +64,7 @@ exports.DOCK = [
   ['messages', 'Group Chat', 'What people say'],
   // (FAQs is Notes and Workspace is WS on today's desk and phone: Dom, 1 Dec. 2002 keeps their old names)
   ['notes', 'Notes', 'Questions about Shrug'],
-  ['terminal', 'Case Studies', 'Private. Ask nicely.'],
+  // (Case Studies is in Apps, and out of the Dock: Dom, 2 Dec. 2002's Dock still has it after FAQs)
   ['mail', 'Mail', 'Twenty exchanges that led to something'],
   ['workspace', 'WS', 'The chair, in every color'],
   // (ArtStore and Books are Own and Read on today's desk and phone: Dom, 30 Nov. 2002 keeps their old names)
@@ -81,29 +81,33 @@ exports.DESK = [
   // its last two words held together. Dom, 27 Nov)
   ['investors', 'Accredited Investors\u00a0Only, desktop icon'],
   ['portfolio', 'Portfolio, desktop icon'],
-  ['one-pager', 'One-pager, desktop icon'],
+  // (the one-pager, Notepad and Write are in Apps, and not out on the desk: Dom, 2 Dec. 2002's desk still has the one-pager)
   ['wallpapers', 'Wallpapers, desktop icon'],
   ['photobooth', 'Photo Booth, desktop icon'],
   // (Spotify is Song: Dom, 30 Nov)
   ['spotify', 'Song, desktop icon'],
   ['youtube', 'YouTube, desktop icon'],
   // (ModRetro: a shelf of what ModRetro makes. What people have said on X about it and the rest of the
-  // portfolio is Hall of Fame; Notepad, which was called Write until 1 Dec, is a notebook of pages. Dom, 30 Nov)
+  // portfolio is Hall of Fame, the last of the line. Dom, 30 Nov)
   ['modretro', 'ModRetro, desktop icon'],
   ['halloffame', 'Hall of Fame, desktop icon'],
-  // (Write, of 1 Dec, is Apple's Pages on blue, for essays: beside Notepad, and the last of the line)
-  ['notepad', 'Notepad, desktop icon'],
-  ['write', 'Write, desktop icon'],
 ]
 /** Apps, in the desk's bottom right corner, by itself and out of the line (Dom, 1 Dec: it stands where the Bench
- * folder stood from 30 Nov), and the four that are in it and not out on the desk, in the order it sets them
- * out, which is by name: each opens from its icon in the panel, which then goes. */
+ * folder stood from 30 Nov), and the eight that are in it and not out on the desk or in the Dock, in the order it
+ * sets them out, which is by name: each opens from its icon in the panel, which then goes. (Case Studies, Notepad,
+ * the one-pager and Write are in it since 2 Dec: Dom, "Move Write app to inside the Apps folder", "Put Case Studies
+ * within the Apps app", "Put One-Pager within the Apps app", "Put Notepad within the Apps app". The one-pager opens
+ * in Preview, as it did from its file on the desk) */
 exports.APPS = ['apps', 'Apps, desktop icon']
 exports.IN_APPS = [
+  ['terminal', 'Case Studies'],
   ['portal', 'Investor Portal'],
+  ['notepad', 'Notepad'],
+  ['one-pager', 'One-pager'],
   ['quicktime', 'QuickTime Player'],
   ['updates', 'Updates'],
   ['weather', 'Weather'],
+  ['write', 'Write'],
 ]
 /** The panel, and one of the apps in it. */
 exports.APPS_PANEL = '.appsp__panel'
@@ -123,7 +127,7 @@ exports.appsAway = async (page) => {
   await page.keyboard.press('Escape')
   await page.waitForSelector(exports.APPS_PANEL, { state: 'detached', timeout: 5000 })
 }
-/** Opens one of the four from Apps: the panel, then the app's icon in it, by one click. */
+/** Opens one of those in Apps from it: the panel, then the app's icon in it, by one click. */
 exports.fromApps = async (page, id) => {
   await exports.apps(page)
   await page.locator(exports.inApps(id)).click()

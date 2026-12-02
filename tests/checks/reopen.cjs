@@ -36,6 +36,11 @@ const dock = async (p, app, ms) => {
   await p.locator(`.dock [data-dock-app="${app}"]`).click()
   await opened(p, app, ms)
 }
+/** Opened from Apps, where Case Studies, Notepad, Write and the one-pager are since 2 Dec (Dom). */
+const apps = async (p, app, ms) => {
+  await A.fromApps(p, app)
+  await opened(p, app, ms)
+}
 /** Opened by its icon on the desk. */
 const desk = async (p, app, ms) => {
   await p.locator(`[data-desk="${app}"]`).dblclick()
@@ -86,14 +91,14 @@ const frameSearch = (p, app) => p.evaluate((S) => { try { return document.queryS
   await shut(p, 'finder')
 
   // ---- Case Studies: something typed in it
-  await dock(p, 'terminal')
+  await apps(p, 'terminal')
   const termFirst = await p.evaluate((S) => document.querySelector(`${S} .term__log`).innerText, W('terminal'))
   await p.locator(`${W('terminal')} input`).first().fill('help')
   await p.keyboard.press('Enter')
   await p.waitForTimeout(500)
   const termIn = await p.evaluate((S) => document.querySelector(`${S} .term__log`).innerText, W('terminal'))
   await shut(p, 'terminal')
-  await dock(p, 'terminal')
+  await apps(p, 'terminal')
   const termAgain = await p.evaluate((S) => document.querySelector(`${S} .term__log`).innerText, W('terminal'))
   check('Case Studies with something typed in it, closed and opened again, is a fresh prompt with its opening lines', termIn !== termFirst && termAgain === termFirst, JSON.stringify({ first: termFirst.length, typed: termIn.length, again: termAgain.length }))
   await shut(p, 'terminal')
@@ -188,18 +193,18 @@ const frameSearch = (p, app) => p.evaluate((S) => { try { return document.queryS
   check('Hall of Fame on Portfolio, one company and a search, closed and opened again, is on For You, every company, the top of the feed and no search', hall.tab === 'mr-tab-foryou' && hall.company === '' && hall.search === '' && hall.top === 0, JSON.stringify(hall))
   await shut(p, 'halloffame')
 
-  // ---- Write: a document typed; closed and opened again it is on a blank one, and the typed one is kept
-  await desk(p, 'write', 1200)
+  // ---- Write: a document typed; closed and opened again it is on its list, as a first visit is, and the typed one is
+  // kept there. (With an essay in it, the Manifesto, Write opens on its list: Dom, 2 Dec. A document is begun there)
+  await apps(p, 'write', 1200)
+  await p.locator(`${W('write')} .wr-file[data-file="new"]`).click()
+  await p.waitForSelector(`${W('write')} .wr-text`, { timeout: 8000 })
   await p.locator(`${W('write')} .wr-text`).click()
   await p.keyboard.type('[A line of my own.]')
   await p.waitForTimeout(700)
   await shut(p, 'write')
-  await desk(p, 'write', 1200)
-  const wrAgain = await p.evaluate((S) => ({ words: document.querySelector(`${S} .wr-text`)?.innerText.trim() ?? null, kept: (JSON.parse(localStorage.getItem('shrug:write.v1') ?? 'null')?.docs ?? []).map((d) => d.html).join(' ') }), W('write'))
-  await p.locator(`${W('write')} .wr-back`).click()
-  await p.waitForTimeout(500)
-  const wrList = await p.evaluate((S) => [...document.querySelectorAll(`${S} .wr-file .wr-file__name`)].map((f) => f.textContent).join(' | '), W('write'))
-  check('Write with a document typed in, closed and opened again, is on a blank document, as a first visit is; the document they wrote is kept, and is in the list of their documents', wrAgain.words === '' && /A line of my own/.test(wrAgain.kept) && /Untitled/.test(wrList), JSON.stringify({ wrAgain, wrList }))
+  await apps(p, 'write', 1200)
+  const wrAgain = await p.evaluate((S) => ({ text: !!document.querySelector(`${S} .wr-sheet`), list: [...document.querySelectorAll(`${S} .wr-file .wr-file__name`)].map((f) => f.textContent).join(' | '), kept: (JSON.parse(localStorage.getItem('shrug:write.v1') ?? 'null')?.docs ?? []).map((d) => d.html).join(' ') }), W('write'))
+  check('Write with a document typed in, closed and opened again, is on its list of documents, as a first visit is: the essay, and the document they wrote, which is kept', !wrAgain.text && /^New Document \| Tech Cultural Infrastructure \| Untitled$/.test(wrAgain.list) && /A line of my own/.test(wrAgain.kept), JSON.stringify(wrAgain))
   await shut(p, 'write')
 
   // ---- Preview: Notable Owners from WS, closed, opened again by name (Case Studies' `open preview`): the one-pager
@@ -211,7 +216,7 @@ const frameSearch = (p, app) => p.evaluate((S) => { try { return document.queryS
   const pvIn = await where(p)
   await shut(p, 'preview')
   await shut(p, 'workspace')
-  await dock(p, 'terminal')
+  await apps(p, 'terminal')
   await p.locator(`${W('terminal')} input`).first().fill('open preview')
   await p.keyboard.press('Enter')
   await opened(p, 'preview', 1200)

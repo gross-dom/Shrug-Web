@@ -509,9 +509,11 @@ const touchOf = (t) => ({
   await section('F', 'the desktop\'s icons', async () => {
     const t = await fresh('desktop', 'still&empty')
     await t.page.waitForTimeout(900)
+    // (Case Studies' tile is in Apps since 2 Dec, and not in the Dock: Dom. The panel is let down to look at it)
+    await A.apps(t.page)
     const icons = await t.page.evaluate(() => {
       const fills = (el) => [...el.querySelectorAll('stop')].map((s) => s.getAttribute('stop-color').toLowerCase())
-      const of = (id) => document.querySelector(`.dock [data-dock-app="${id}"] svg.app-icon`)
+      const of = (id) => document.querySelector(`.dock [data-dock-app="${id}"] svg.app-icon, .appsp__app[data-apps="${id}"] svg.app-icon`)
       const out = {}
       // (rim: an outline stroked round the tile itself, over what is drawn on it: the lit edge the tiles used to wear)
       // (the tiles drawn after the Mac's own, and the stores')

@@ -83,7 +83,8 @@ export function openPaper(paper: Paper) {
 export function openOnePager() {
   if (wm.get().compact) return launchApp('preview')
   preview.set({ paper: null, wanted: null })
-  show('[data-desk="one-pager"] .desk__icon')
+  // (today it is in Apps, and opens out of Apps' icon in the corner: Dom, 2 Dec. 2002's desk still has its file)
+  show(document.querySelector('[data-desk="one-pager"]') ? '[data-desk="one-pager"] .desk__icon' : '[data-desk="apps"] .desk__icon')
 }
 
 /** Workspace's Notable Owners, by the name Preview keeps it under, which is also its name in an address

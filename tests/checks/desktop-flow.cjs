@@ -45,9 +45,11 @@ const { chromium } = require('playwright')
     const icons = [...document.querySelectorAll('.dock__item .dock__icon')].map((el) => el.getBoundingClientRect())
     const apps = icons.slice(0, 5)
     const gaps = apps.slice(1).map((r, i) => Math.round(r.left - apps[i].right))
-    return { gaps, icons: icons.length, sheet: !!document.querySelector('.dock__icon--doc'), rule: !!document.querySelector('.dock__rule'), onDesk: !!document.querySelector('[data-desk="one-pager"] svg') }
+    return { gaps, icons: icons.length, sheet: !!document.querySelector('.dock__icon--doc'), rule: !!document.querySelector('.dock__rule'), onDesk: !!document.querySelector('[data-desk="one-pager"] svg'), last: [...document.querySelectorAll('.dock [data-dock-app]')].at(-1)?.dataset.dockApp ?? null }
   })
-  ok('the Dock keeps a quarter of an icon between two, and the one-pager has left it for the desk, the rule with it', dock.gaps.every((g) => g >= 12 && g <= 18) && dock.icons === DOCK.length && !dock.sheet && !dock.rule && dock.onDesk, JSON.stringify(dock))
+  // (the one-pager and Case Studies are in Apps since 2 Dec, Dom: neither is kept in the Dock nor out on the desk, and
+  // Case Studies, which this address opened, stands in the Dock after its rule for as long as it is open)
+  ok('the Dock keeps a quarter of an icon between two; the one-pager is neither in it nor on the desk; and Case Studies, open, is after the rule at its end', dock.gaps.every((g) => g >= 12 && g <= 18) && dock.icons === DOCK.length + 1 && !dock.sheet && dock.rule && !dock.onDesk && dock.last === 'terminal', JSON.stringify(dock))
   // every reply is written, then sent, at one pace
   const times = await page.evaluate(() => new Promise((done) => {
     const seen = new Map(); const typed = new Set(); const t0 = performance.now()
@@ -205,7 +207,8 @@ const { chromium } = require('playwright')
   // and My VIP after it, and an app like the others. Where VIP was a link to the points site there are the
   // stores in windows now, the store's own pages in a frame under each window's bar (store-window.cjs walks them)
   const vip = await page.evaluate(() => {
-    const items = [...document.querySelectorAll('.dock [data-dock-item]')]
+    // (the apps kept in the Dock: Case Studies, open from the address and in Apps since 2 Dec, stands after the rule)
+    const items = [...document.querySelectorAll('.dock [data-dock-item]:not([data-guest])')]
     const b = document.querySelector('.dock [data-dock-app="store"]')
     return b && { tag: b.tagName, at: items.indexOf(b), of: items.length, last: items[items.length - 1].getAttribute('data-dock-app'), afterApps: b.previousElementSibling?.getAttribute('data-dock-app'), next: b.nextElementSibling?.querySelector('.dock__label')?.textContent.trim() ?? null, name: b.getAttribute('aria-label'), label: b.querySelector('.dock__label').textContent.trim(), tile: !!b.querySelector('.dock__icon svg.app-icon'), links: document.querySelectorAll('.dock a').length, open: b.hasAttribute('data-open') }
   })

@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react'
 import { APPS, DOCK_APPS, type AppId } from './apps'
+import { dockOf } from './layout'
 import { AppIcon } from './icons'
 
 // What opens on the desk of 2002 once the script is running (os/EraReboot.tsx): the windows a machine of that
@@ -251,7 +252,7 @@ export function Popup({ pop, copies }: { pop: Pop; copies: number }) {
           <div className="era-force">
             <p>If an application doesn’t respond for a while, select its name and click Force Quit.</p>
             <ul>
-              {DOCK_APPS.slice(0, 6).map((id, i) => (
+              {dockOf(DOCK_APPS, true).slice(0, 6).map((id, i) => (
                 <li key={id} data-picked={i === 2 || undefined}>
                   <span className="era-force__icon">
                     <AppIcon id={id} />

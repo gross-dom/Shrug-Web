@@ -27,7 +27,8 @@ const check = (name, ok, detail = '') => {
   const desk = await p.evaluate(() => [...document.querySelectorAll('.desk__item')].map((i) => i.getAttribute('aria-label')))
   // (Updates and Investor Portal were ahead of it in the line until 30 Nov, when Dom put them in the Bench, where Apps is now: the
   // folder that stands by itself in the desk's corner, after everything in the line)
-  check('the desk has a Wallpapers folder, the last of the files in its line: after Portfolio and the one-pager, and before the apps; Updates and Investor Portal are not out on the desk, and Apps, which they are in, is by itself after the line', desk.filter((name) => /^(Updates|Investor Portal|Portfolio|One-pager|Wallpapers|Bench|Apps),/.test(name)).join(' | ') === 'Portfolio, desktop icon | One-pager, desktop icon | Wallpapers, desktop icon | Apps, desktop icon' && desk.join(' | ') === [...A.DESK.map(([, says]) => says), A.APPS[1]].join(' | '), desk.join(' | '))
+  // (the one-pager, which was between them, is in Apps since 2 Dec: Dom)
+  check('the desk has a Wallpapers folder, the last of the files in its line: after Portfolio, and before the apps; Updates, Investor Portal and the one-pager are not out on the desk, and Apps, which they are in, is by itself after the line', desk.filter((name) => /^(Updates|Investor Portal|Portfolio|One-pager|Wallpapers|Bench|Apps),/.test(name)).join(' | ') === 'Portfolio, desktop icon | Wallpapers, desktop icon | Apps, desktop icon' && desk.join(' | ') === [...A.DESK.map(([, says]) => says), A.APPS[1]].join(' | '), desk.join(' | '))
   check('it is not in the Dock', (await p.locator('.dock [data-dock-app="wallpapers"]').count()) === 0)
 
   // ---- the folder opens a photo library of them
