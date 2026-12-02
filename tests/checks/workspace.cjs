@@ -69,9 +69,10 @@ const check = (name, ok, detail = '') => {
    * is the color's name, any line under it and its tags, and the middle of the button, in px. */
   const level = () => p.evaluate((W) => { const w = document.querySelector(W); const parts = [...w.querySelector('.fl-info').children].map((el) => el.getBoundingClientRect()); const top = Math.min(...parts.map((r) => r.top)); const foot = Math.max(...parts.map((r) => r.bottom)); const b = w.querySelector('.fl-btn').getBoundingClientRect(); const info = w.querySelector('.fl-info').getBoundingClientRect(); return { name: w.querySelector('.fl-info h2').textContent, block: +((top + foot) / 2).toFixed(1), button: +((b.top + b.bottom) / 2).toFixed(1), off: +Math.abs((top + foot) / 2 - (b.top + b.bottom) / 2).toFixed(1), tall: Math.round(foot - top), sides: info.right < b.left } }, W)
   /** The row at the foot of a chair's page: what it comes to and how it stands at its left, and its button at its right. */
-  const ownRow = (frame = f) => frame.locator('.ui-own').evaluate((row) => { const b = row.querySelector('.ui-btn'); const says = row.querySelector('.ui-own__says'); const r = row.getBoundingClientRect(); const br = b.getBoundingClientRect(); const sr = says.getBoundingClientRect(); return { says: says.innerText.replace(/\s+/g, ' ').trim(), button: b.textContent.trim(), tall: Math.round(br.height), wide: Math.round(br.width), type: getComputedStyle(b).fontSize, atRight: Math.abs(r.right - br.right) <= 1, atLeft: Math.abs(sr.left - r.left) <= 1, beside: sr.right <= br.left && Math.abs((sr.top + sr.bottom) / 2 - (br.top + br.bottom) / 2) <= 2, room: Math.round(r.width) } })
-  /** A small button, as Own’s “Own” is: 38 tall, in 14px type, and no wider than a part of its row. */
-  const small = (row) => row.tall === 38 && row.type === '14px' && row.wide < row.room / 2 && row.atRight && row.atLeft && row.beside
+  const ownRow = (frame = f) => frame.locator('.ui-own').evaluate((row) => { const b = row.querySelector('.ui-btn'); const says = row.querySelector('.ui-own__says'); const r = row.getBoundingClientRect(); const br = b.getBoundingClientRect(); const sr = says.getBoundingClientRect(); const word = document.createRange(); word.selectNodeContents(b); return { says: says.innerText.replace(/\s+/g, ' ').trim(), button: b.textContent.trim(), word: word.getBoundingClientRect().width, pad: [getComputedStyle(b).paddingLeft, getComputedStyle(b).paddingRight].join(' '), tall: Math.round(br.height), wide: Math.round(br.width), type: getComputedStyle(b).fontSize, atRight: Math.abs(r.right - br.right) <= 1, atLeft: Math.abs(sr.left - r.left) <= 1, beside: sr.right <= br.left && Math.abs((sr.top + sr.bottom) / 2 - (br.top + br.bottom) / 2) <= 2, room: Math.round(r.width) } })
+  /** A small button, as Own’s “Own” is: at the measures of Apple’s Buy button (36 tall, 16 of room at each side of its
+   * word, no wider: Dom, 2 Dec, lib.cjs `applesBuy`), in 14px type, and no wider than a part of its row. */
+  const small = (row) => A.applesBuy(row) && row.wide < row.room / 2 && row.atRight && row.atLeft && row.beside
   /** Checkout, as it stands in the frame: its parts from its head down, its one sum and what that is made of, the points (of which there are none now), the field for a code, the buttons that pay and whether each is in sight, the address on file or the fields for one, and where the keyboard is (lib.cjs, `checkout`). */
   const checkoutOf = (frame = f) => frame.locator('.ui-col.co').evaluate(A.checkout)
   /** What a visitor is asked at checkout's head, their name and their email: whether each is whole in sight under the heading that stays at the column's head, whether they are side by side, and which of them the keyboard is in. */
@@ -212,11 +213,16 @@ const check = (name, ok, detail = '') => {
   // (Dom, 1 Dec: "Simple back button within all stores. Niv didn't know that clicking the name would take him back…
   // Unify." In a color's studio the only way back to the colors was Workspace's name itself)
   check('in a color’s studio the bar’s left is the way back to the colors, “‹ WS”, where the W/S mark stands on the colors: the name is not there to be the way back', s.back === 'Back to WS' && s.backFirst === true && s.home === null, JSON.stringify({ back: s.back, first: s.backFirst, home: s.home }))
+  const wsInside = await A.barStart(p, W)
   await p.locator(`${W} .wxbar .storeback`).focus()
   await p.keyboard.press('Enter')
   await p.waitForTimeout(700)
   s = await studio()
   check('pressed (by the keyboard here), it is the colors again, which are its front: its W/S mark is in the bar (read out as WS), and no way back', s.view === 'first' && s.back === null && s.home === 'WS: all the colors', JSON.stringify({ view: s.view, back: s.back, home: s.home }))
+  // (Dom, 2 Dec: "Left align the arrow so that it matches with the left alignment of Own on the previous screen and
+  // correct this throughout the apps": WS's name is its mark)
+  const wsFront = await A.barStart(p, W)
+  check('the way back’s chevron, in the studio, begins exactly where the W/S mark begins on the colors, to within half a pixel; the button is still 32 tall', wsFront.name !== null && wsInside.chevron !== null && Math.abs(wsInside.chevron - wsFront.name) <= 0.5 && wsInside.back.tall >= 28, JSON.stringify({ front: wsFront, inside: wsInside }))
   await p.locator(`${W} .fl-slab`, { hasText: 'Scuderia Red' }).click()
   await p.waitForSelector(`${W} .fl.st .fl-btn`, { timeout: 15000 })
   await p.waitForTimeout(1200)
@@ -281,7 +287,7 @@ const check = (name, ok, detail = '') => {
   const way = await f.locator('.ui-vip').evaluate((line) => { const b = line.querySelector('button'); const cs = getComputedStyle(b); const l = getComputedStyle(line); return { ground: cs.backgroundColor, border: cs.borderTopWidth, type: cs.fontSize, lineType: l.fontSize, hand: cs.cursor, tall: Math.round(b.getBoundingClientRect().height), oneLine: Math.abs(b.getBoundingClientRect().bottom - line.getBoundingClientRect().bottom) <= 16 } })
   check('the way to the VIP price is drawn as a link in the line that says so, in the line’s own size of type: it has no ground and no border of its own, as the browser’s own grey button has', /rgba\(0, 0, 0, 0\)|transparent/.test(way.ground) && way.border === '0px' && way.type === way.lineType, JSON.stringify(way))
   let row = await ownRow()
-  check('at the foot of the page is a row: what it comes to and that it is available now at its left, "$1,370 · Available now", and a small button, "Buy", at its right (38 tall, as Own’s is)', row.says === '$1,370 · Available now' && row.button === 'Buy' && small(row) && /\| \$1,370 · Available now \| Buy$/.test(pg.col), JSON.stringify(row))
+  check('at the foot of the page is a row: what it comes to and that it is available now at its left, "$1,370 · Available now", and a small button, "Buy", at its right (36 tall, as Own’s is)', row.says === '$1,370 · Available now' && row.button === 'Buy' && small(row) && /\| \$1,370 · Available now \| Buy$/.test(pg.col), JSON.stringify(row))
   check('the chair’s page fits the window, for a visitor', at.over <= 0 && at.wide <= 0, JSON.stringify(at))
   // Its checkout (Dom, 1 Dec: "We don't need a reminder of the product at the top of the checkout area on the WS
   // chair checkout page"; and, of this very screen, later that day: "this can be simplified on the final purchase

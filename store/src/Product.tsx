@@ -42,8 +42,12 @@ import { badgeOf, editionOf, keptOf, offCents, owned, pointsOf, readyOf, shipsOf
 // way's: its price is over the thumb, the button under the slider leads to its checkout, and the pictures
 // beside the slider are that stop's own (pictures.ts, `stopsOf`). Between two stops nothing is priced and
 // nothing can be bought, and the picture crosses from the one stop's to the next's as far as the thumb has
-// travelled. (The switch between the two ways, the line that said what is in the piece, and the rows for what
-// it is made of and its size, which were here until then, are gone.)
+// travelled. (The rows for what it is made of and its size, which were here until then, are gone.)
+// On 2 Dec Dom had two things back: the line that says what is in the piece, over its size ("Re-add the
+// description for this product"), and the switch between its two ways, over the slider, saying Acrylic | Museum
+// ("Re-add the acrylic/Framed Wood toggle"), which moves the thumb and is moved by it. The slider is narrower
+// than the column, with its price-and-Own row exactly as wide ("Reduce the width of the scroller… bring the Own
+// button in line with it": app.css, .ui-slide).
 
 export type Go = (to: { view: 'store' } | { view: 'product'; id: string } | { view: 'yours' }) => void
 
@@ -690,6 +694,22 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
   const slider = art && !collected && stops.length > 1 && (
     <Slide name="How it is made" stops={stops.map((stop) => ({ label: stop.label, at: stop.at, price: stop.way && wayOf(stop.way) === 'buy' && !stop.way.priceHidden ? (priceCents(stop.way) === 0 ? 'Free' : fmtCents(priceCents(stop.way))) : '' }))} slid={{ ...slid, stop: on }} onSlide={slide} />
   )
+  // …and over it, the switch between the ways it is sold, back where it stood before the slider came (Dom, 2 Dec:
+  // "Re-add the acrylic/Framed Wood toggle (switching Framed Wood for Museum)"): Acrylic | Museum, Apple's small
+  // segmented control. It and the slider are one control seen twice: a press on a way takes the thumb to that
+  // way's stop, as if it had been slid there, and the way the thumb is on is the one lit here. At VIP, and
+  // between two stops, neither is. (Each keeps its own role and name; neither speaks for the other.)
+  const finishes = art && !collected && stops.length > 2 && (
+    <div className="ui-ways" role="group" aria-label="Acrylic or Museum">
+      {stops.map((stop, n) =>
+        n === 0 ? null : (
+          <button key={stop.label} type="button" aria-pressed={on === n} disabled={mode === 'checkout'} onClick={() => on !== n && slide({ stop: n, at: stop.at, held: false })}>
+            {stop.label}
+          </button>
+        ),
+      )}
+    </div>
+  )
   /** What it is made of and how large it is, where Shrug has said (Dom, 30 Nov: "so that people know the details"). */
   // (not of an art piece: its size is under its name, and which way it is made is the slider's to say)
   const details = !art && (product.material || product.size) && (
@@ -858,9 +878,20 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
 
   /** What is said under a thing's name: the line that says what it is (of a book that is somebody else's, a
    * paragraph to read: Dom, 1 Dec, "use the short description of the book found on Amazon"; shared/loved.ts).
-   * Under an art piece's it is its size and nothing else, set as the line was (Dom, 1 Dec, evening: "Replace
-   * size for description. Remove description"). Nothing, where it has neither. */
-  const about = art ? product.size ? <p className="t-words ui-size">{product.size}</p> : null : product.description ? <p className={elsewhere ? 'ui-about' : 't-words'}>{product.description}</p> : null
+   * Under an art piece's it is its line, where the catalogue has one, and then its size (Dom, 2 Dec: "Re-add the
+   * description for this product. (Some products are going to have descriptions)", with his example, "Celebrating
+   * Steve on a scatter of photographs, washed in deep blue with a flash of red. 11 × 17 inches"; from 1 Dec,
+   * evening, until then it was the size alone). Nothing, where it has neither. */
+  const about = art ? (
+    product.description || product.size ? (
+      <>
+        {product.description && <p className="t-words ui-said">{product.description}</p>}
+        {product.size && <p className="t-words ui-size">{product.size}</p>}
+      </>
+    ) : null
+  ) : product.description ? (
+    <p className={elsewhere ? 'ui-about' : 't-words'}>{product.description}</p>
+  ) : null
 
   const page = pages[seen] ?? null
   const shot = page?.[0] ?? null
@@ -1179,6 +1210,7 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
                 {product.by && <p className="t-words ui-by">by {product.by}</p>}
                 {about}
               </div>
+              {finishes}
               {slider}
               {details}
               {!art && preorder}
@@ -1303,6 +1335,7 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
               {product.by && <p className="t-words ui-by">by {product.by}</p>}
               {about}
             </div>
+            {finishes}
             {slider}
             {details}
             {!art && preorder}

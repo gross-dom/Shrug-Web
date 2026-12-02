@@ -193,7 +193,7 @@
    #a1a1a8), so that it sits beside the book's page without a seam: a 28px edge and a 22px foot, the picture's
    column and the words' (360 to 400 across) 36 apart, the words in the middle of the height; the picture on
    the shelf's own ground for ModRetro's pictures (.md-pic), rounded 22; the name at 30 in 600, what it is
-   under it in the page's quiet 15; and the button the plain white one, at Own's size (store/src/app.css,
+   under it in the page's quiet 15; and the button the plain white one, at Own's size, Apple's Buy button's (store/src/app.css,
    .ui-btn.plain and .ui-btn.out: "Go to Amazon" is it too) */
 .mdwin .md-ware {
   position: absolute;
@@ -267,15 +267,19 @@
   color: #a1a1a8;
 }
 
-/* The way out: the plain white button, solid white with near-black words and a soft shadow, no glass; 38 tall in 14px type, as wide as its words */
+/* The way out: the plain white button, solid white with near-black words and a soft shadow, no glass; at the
+   measures of Apple's Buy button, as it is everywhere (Dom, 2 Dec: "Do this everywhere"): 36 tall in 14px type,
+   16 of room each side of its words, and no wider */
 .md-ware__go {
   display: inline-flex;
   flex: none;
+  box-sizing: border-box;
   align-items: center;
   align-self: flex-start;
   justify-content: center;
-  min-height: 38px;
-  padding: 0 22px;
+  height: 36px;
+  min-height: 36px;
+  padding: 0 16px;
   border-radius: 999px;
   background: #fff;
   box-shadow: 0 6px 18px -6px rgba(0, 0, 0, 0.45);

@@ -3755,14 +3755,22 @@ button.storebar__name:not([aria-current]):hover {
    store's name stands on its front. It is the one Read had on a book's page, and this is its only rule: Own,
    ModRetro, Read, Workspace and My VIP all draw this, as far from the lights in each as it was in Read. A
    window whose bar is on a ground of its own (Workspace's color) says what ink it is in (--storeback-ink and
-   the three beside it), and nothing else. */
+   the three beside it), and nothing else.
+   Its chevron begins exactly where the store's name begins on its front (Dom, 2 Dec: "Left align the arrow so that
+   it matches with the left alignment of Own on the previous screen and correct this throughout the apps"): the
+   name's words start at the left of the place they share, and the chevron's ink starts 4 (the button's padding)
+   and 5.925 (the room inside Lucide's 24-square drawing, scaled to 18: its point at 9, less half its 2.2 stroke)
+   further in, so the button hangs that far out to the left. Its target and its ring are whole: only where it
+   stands moves. */
 .storeback {
+  --storeback-in: calc(4px + 18px * (9 - 1.1) / 24);
   display: inline-flex;
   flex: none;
   align-items: center;
   justify-self: start;
   gap: 2px;
   min-height: 32px;
+  margin-left: calc(var(--storeback-in) * -1);
   padding: 0 10px 0 4px;
   border-radius: 8px;
   color: var(--storeback-ink, #a1a1a8);

@@ -157,7 +157,7 @@ const check = (name, ok, detail = '') => {
         left: f.left < col.left && f.right <= col.left - 30,
         large: Math.round(f.width) >= Math.round(win.width * 0.5) && f.height >= win.height * 0.8,
         turns: page.querySelectorAll('.ui-dots, .ui-round, [aria-label*="picture" i]').length,
-        go: { says: go.textContent.trim(), to: go.href, tab: go.target, rel: go.rel.split(/\s+/).sort().join(' '), tall: Math.round(g.height), type: set.fontSize, wide: Math.round(g.width), room: Math.round(col.width), atLeft: Math.abs(g.left - col.left) <= 1, bg: set.backgroundColor, words: set.color, image: set.backgroundImage },
+        go: { says: go.textContent.trim(), to: go.href, tab: go.target, rel: go.rel.split(/\s+/).sort().join(' '), tall: Math.round(g.height), type: set.fontSize, wide: Math.round(g.width), word: (() => { const t = [...go.childNodes].find((n) => n.nodeType === 3 && n.textContent.trim()); const r = document.createRange(); r.selectNodeContents(t); return r.getBoundingClientRect().width })(), pad: [set.paddingLeft, set.paddingRight].join(' '), room: Math.round(col.width), atLeft: Math.abs(g.left - col.left) <= 1, bg: set.backgroundColor, words: set.color, image: set.backgroundImage },
         // (anything else that can be pressed on the page, and anything of a price)
         others: page.querySelectorAll('button, a, input, select').length - 1,
         money: /[$€£]\s?\d|\bUSD\b|\bprice|\bpoints?\b|shipping|sold out|pre-order/i.test(page.innerText),
@@ -181,7 +181,19 @@ const check = (name, ok, detail = '') => {
   check('then one button, “Go to ModRetro”, and nothing else: no price, and no line about it, which ModRetro’s shop was not asked for', ware.says === `${M64.name} | ${kindOf(M64)} · From ModRetro | Go to ModRetro` && ware.others === 0 && !ware.money, ware.says)
   check('the button opens the thing’s own page on modretro.com in a tab of its own, with no way back to this one, and says so to a screen reader as “Go to Amazon” does, “(opens in a new tab)”', ware.go.to === M64.url && ware.go.tab === '_blank' && ware.go.rel === 'noopener noreferrer' && ware.heard === `${M64.name} | ${kindOf(M64)} · From ModRetro | Go to ModRetro | (opens in a new tab)`, JSON.stringify({ go: ware.go, heard: ware.heard }))
   // (the button is Read's "Go to Amazon": store/src/app.css, .ui-btn.plain and .ui-btn.out, on the store's dark page)
-  check('it is the plain white button “Go to Amazon” is, at its size: solid white with near-black words, no glass, 38 tall in 14px type, as wide as its words want, at the column’s left', ware.go.bg === 'rgb(255, 255, 255)' && ware.go.words === 'rgb(20, 20, 20)' && ware.go.image === 'none' && ware.go.tall === 38 && ware.go.type === '14px' && ware.go.wide < ware.go.room / 2 && ware.go.atLeft, JSON.stringify(ware.go))
+  // (Dom, 2 Dec, of Own's button: "match this Buy button from Apple. Do this everywhere")
+  check('it is the plain white button “Go to Amazon” is, at its measures, Apple’s Buy button’s: solid white with near-black words, no glass, 36 tall, 16 of room at each side of its words and no wider, in 14px type, at the column’s left', ware.go.bg === 'rgb(255, 255, 255)' && ware.go.words === 'rgb(20, 20, 20)' && ware.go.image === 'none' && A.applesBuy(ware.go) && ware.go.wide < ware.go.room / 2 && ware.go.atLeft, JSON.stringify(ware.go))
+  {
+    // (Dom, 2 Dec: "Left align the arrow so that it matches with the left alignment of Own on the previous screen and
+    // correct this throughout the apps")
+    const inside = await A.barStart(p, W)
+    await p.locator(`${W} .storeback`).click()
+    await p.waitForTimeout(400)
+    const front = await A.barStart(p, W)
+    check('the way back’s chevron begins exactly where the name “ModRetro” begins on the shelf, to within half a pixel; the button is still 32 tall', front.name !== null && inside.chevron !== null && Math.abs(inside.chevron - front.name) <= 0.5 && inside.back.tall >= 28, JSON.stringify({ front, inside }))
+    await p.locator(`${W} .md-tile[data-ware="m64"]`).click()
+    await p.waitForTimeout(450)
+  }
   check('the page is on the store’s dark ground and fits the window, nothing scrolled', ware.ground === 'rgb(12, 12, 13)' && ware.over <= 0 && ware.within, JSON.stringify({ ground: ware.ground, over: ware.over, within: ware.within }))
   check('the bar has the one way back, “‹ ModRetro”, read out as “Back to ModRetro”, where the name stood, and “Visit in the Hall of Fame” where it was', b.name === null && b.back === 'Back to ModRetro' && b.backSeen === 'ModRetro' && b.backFirst === true && b.hall === 'Visit in the Hall of Fame' && b.atEnd, JSON.stringify(b))
   check('the address names the page: `?open=modretro&at=m64`', /[?&]open=modretro&at=m64$/.test(tail()), tail())

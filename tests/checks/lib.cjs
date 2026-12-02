@@ -565,3 +565,49 @@ exports.kept = (file, name) => {
   if (from < 0) throw new Error(`${name} is not in store/shared/${file}.ts`)
   return new Function(`return (${src.slice(from, src.lastIndexOf('}') + 1)})`)()
 }
+/** Whether a plain white button is at the measures of Apple's own Buy button (Dom, 2 Dec: "Change the size of the
+ * spacing within the Own button as well as the width to match this Buy button from Apple. Do this everywhere"):
+ * 36 tall, 16 of room at each side of its words, and no wider than its words and that room; in our own type, 14px.
+ * `b` is what a check has measured of it: `tall`, `wide`, `word` (the width of its words), `pad` ("16px 16px",
+ * its left and right padding) and `type`. */
+exports.applesBuy = (b) => !!b && b.tall === 36 && b.type === '14px' && b.pad === '16px 16px' && Math.abs(b.wide - (b.word + 32)) <= 1
+/** Where a store's window begins its words at the left of its bar, in pixels from the window's left edge: on its
+ * front, where the first letter of its name begins (`.storebar__name`, Read's `.bkbar__title[data-name]`; WS has
+ * its mark W/S, whose drawing begins at its box); inside, where the ink of the back button's chevron begins
+ * (`.storeback`: the drawing's leftmost point, less half its stroke, as it is drawn on the screen), with the
+ * button's own box, how tall it is, and its ring. Dom, 2 Dec: "Left align the arrow so that it matches with the
+ * left alignment of Own on the previous screen and correct this throughout the apps". `win` is the window's
+ * selector. Each is null where the window has none of it showing. */
+exports.barStart = (page, win) =>
+  page.evaluate((W) => {
+    const w = document.querySelector(W)
+    if (!w) return { name: null, chevron: null, back: null }
+    const left = w.getBoundingClientRect().left
+    const round = (x) => Math.round(x * 100) / 100
+    let name = null
+    const named = w.querySelector('.storebar__name, .bkbar__title[data-name]')
+    const mark = w.querySelector('.wxbar__home svg')
+    if (named) {
+      const t = [...named.childNodes].find((n) => n.nodeType === 3 && n.textContent.trim())
+      if (t) {
+        const r = document.createRange()
+        const at = t.textContent.search(/\S/)
+        r.setStart(t, at)
+        r.setEnd(t, at + 1)
+        name = round(r.getBoundingClientRect().left - left)
+      }
+    } else if (mark) name = round(mark.getBoundingClientRect().left - left)
+    const back = w.querySelector('.storeback')
+    let chevron = null
+    let box = null
+    if (back) {
+      const svg = back.querySelector('svg')
+      const line = svg.querySelector('path, polyline')
+      const s = svg.getBoundingClientRect()
+      const scale = s.width / svg.viewBox.baseVal.width
+      chevron = round(s.left + (line.getBBox().x - parseFloat(getComputedStyle(line).strokeWidth) / 2) * scale - left)
+      const b = back.getBoundingClientRect()
+      box = { left: round(b.left - left), tall: Math.round(b.height), ring: getComputedStyle(back).outlineOffset }
+    }
+    return { name, chevron, back: box }
+  }, win)

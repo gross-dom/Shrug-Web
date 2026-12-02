@@ -885,6 +885,78 @@ html[data-tint] .ui-badge.on {
 
 /* ---- A piece's page: its size under its name, and its slider (Dom, 1 Dec, evening) ---- */
 
+/* Under the name, the piece's line, where it has one, and its size under that (Dom, 2 Dec): one quiet paragraph
+   and its last line, close together */
+.ui-name > .ui-said + .ui-size {
+  margin-top: -6px;
+}
+
+/* The two ways a piece is sold, over the slider (Dom, 2 Dec: "Re-add the acrylic/Framed Wood toggle (switching
+   Framed Wood for Museum)"). It is the switch that was here before the slider (Dom, 1 Dec: "a bit more subtle
+   using Apple style UI"): Apple's small segmented control, no wider than its words, a grey track with a lighter
+   chip on the one that is chosen, in small type. It is the slider seen another way: the way the thumb is on is
+   the lit one, and at VIP neither is */
+.ui-ways {
+  display: inline-flex;
+  align-self: flex-start;
+  gap: 0;
+  padding: 2px;
+  border-radius: 9px;
+  background: rgba(118, 118, 128, 0.24);
+}
+
+.ui-ways button {
+  flex: none;
+  min-width: 76px;
+  height: 28px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--text-2);
+  font: 500 13px/1 var(--font);
+  letter-spacing: -0.005em;
+  cursor: pointer;
+  transition: background-color 0.15s, color 0.15s;
+}
+
+.ui-ways button[aria-pressed='true'] {
+  background: #636366;
+  color: #fff;
+  box-shadow:
+    0 3px 8px rgba(0, 0, 0, 0.12),
+    0 3px 1px rgba(0, 0, 0, 0.04);
+  cursor: default;
+}
+
+.ui-ways button:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 1px;
+}
+
+html[data-tint='light'] .ui-ways,
+html[data-look='light'] .ui-ways {
+  background: rgba(118, 118, 128, 0.12);
+}
+
+/* (the way not chosen is a shade darker than the page's quiet grey here: on the pale track that grey is under 4.5:1) */
+html[data-tint='light'] .ui-ways button,
+html[data-look='light'] .ui-ways button {
+  color: #636366;
+}
+
+html[data-tint='light'] .ui-ways button[aria-pressed='true'],
+html[data-look='light'] .ui-ways button[aria-pressed='true'] {
+  background: #fff;
+  color: #1d1d1f;
+}
+
+@media (hover: hover) {
+  .ui-ways button[aria-pressed='false']:not(:disabled):hover {
+    color: var(--text);
+  }
+}
+
 /* The slider: a Mac's volume slider. A thin track, filled behind a round thumb that stays inside it; the words
    for its stops under it, each where its stop stands (--p, from 0 to 1 along the thumb's travel), the first
    at the track's left end and the last at its right; and over the thumb, while it is on a stop that has one,
@@ -899,6 +971,20 @@ html[data-tint] .ui-badge.on {
   -webkit-user-select: none;
   user-select: none;
   cursor: default;
+}
+
+/* In a window of the desk the slider is four fifths of the column, with clear room at its right, and the row
+   under it, the price and Own, is exactly as wide: Own's right edge is on the track's right end. That row stands
+   8 further under the stops' words than the column's gap (Dom, 2 Dec: "Reduce the width of the scroller so that
+   there's more space to the right of it, and bring the Own button in line with it. Slightly increase the spacing
+   between the bottom of Acrylic/Museum and the top of the Own button") */
+.win .ui-col > .ui-slide,
+.win .ui-col > .ui-own--slid {
+  width: 80%;
+}
+
+.win .ui-col > .ui-own--slid {
+  margin-top: 8px;
 }
 
 .ui-slide__run {
@@ -994,10 +1080,11 @@ html[data-tint] .ui-badge.on {
 }
 
 /* (it rises into its place as the thumb locks: "the price goes above the slider when it 'locks' onto a price point") */
+/* (a little smaller than the name's line, 15: Dom, 2 Dec, "Slightly decrease the size of the hovering price above the scroller") */
 .ui-slide__price {
   display: block;
   color: var(--text);
-  font: 600 17px/1.2 var(--font);
+  font: 600 15px/1.2 var(--font);
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.012em;
   animation: slide-price 0.24s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
@@ -1150,7 +1237,7 @@ html[data-tint] .ui-badge.on {
 /* An art piece's row is under its slider, and has something in it only while the slider is on a way the piece
    is sold: its room is kept meanwhile, the height of its button */
 .ui-own--slid {
-  min-height: 38px;
+  min-height: 36px;
   padding-top: 0;
 }
 
@@ -1172,14 +1259,18 @@ html[data-tint] .ui-badge.on {
   min-height: 52px;
 }
 
-/* (its button is a small one: Dom, 1 Dec, "make the button smaller", and a chair's is made to match it) */
+/* (its button is a small one: Dom, 1 Dec, "make the button smaller", and a chair's is made to match it. Since
+   2 Dec it is at the measures of Apple's own Buy button, as the plain white button is everywhere, below) */
 .ui-own .ui-btn,
-.win .ui-own .ui-btn {
+.win .ui-own .ui-btn,
+.ui .ui-btn.plain,
+.win .ui-btn.plain {
   flex: none;
   width: auto;
   min-width: 0;
-  min-height: 38px;
-  padding: 0 22px;
+  height: 36px;
+  min-height: 36px;
+  padding: 0 16px;
   font-size: 14px;
 }
 
@@ -1187,7 +1278,13 @@ html[data-tint] .ui-badge.on {
    is the desk's own: WS's Learn More over a dark color (src/styles/desk/workspace.css, `.fl.dark .fl-btn`), and
    this store's button wherever a page is drawn on a dark color (`html[data-tint='dark'] .ui-btn`, below): solid
    white, near-black words, a soft shadow under it, and no glass. On a white page it is the same button turned
-   over, near-black with white words, as WS's is over a pale color (`.fl-btn`). An art piece's button is it. */
+   over, near-black with white words, as WS's is over a pale color (`.fl-btn`). An art piece's button is it.
+   Its measures are Apple's Buy button's (Dom, 2 Dec: "Change the size of the spacing within the Own button as well
+   as the width to match this Buy button from Apple. Do this everywhere"): 36 tall, 16 of room at each side of its
+   word, and as wide as its word with that room, no wider (above, with the row's button; in our own type, Inter,
+   600 at 14). Everywhere it is drawn: Own, Request, Go to Amazon, and ModRetro's Go to ModRetro on the desk's side
+   (src/styles/desk/modretro.css, .md-ware__go), to these measures. (A phone's page has its one button across its
+   foot, .up-dock, and keeps it so.) */
 .ui-btn.plain:not(.off) {
   background: #fff;
   color: #141414;
@@ -1204,17 +1301,11 @@ html[data-tint] .ui-badge.on {
 }
 
 /* The way out to where somebody else's thing is bought (a book Shrug loves: "Go to Amazon"). It is the plain
-   white button at Own's size, alone under what the page says, at the column's left (Dom, 2 Dec: "a better
+   white button at Own's size, above, alone under what the page says, at the column's left (Dom, 2 Dec: "a better
    looking colour (white)… Smaller button") */
 .ui-btn.out,
 .win .ui-btn.out {
-  flex: none;
   align-self: flex-start;
-  width: auto;
-  min-width: 0;
-  min-height: 38px;
-  padding: 0 22px;
-  font-size: 14px;
 }
 
 /* What it costs someone who is not logged in, over a member's own price: quiet, and struck through */
@@ -1863,14 +1954,16 @@ html[data-tint] .co-select {
 /* Gallery: one wall, seen straight on, the pieces hung along it in a line a little above the middle, as eye
    level is on a wall, with room between them. It runs the window's whole width and height, and is walked along
    sideways (Wall.tsx); each end has half a window of wall, so that the first and the last can stand in the
-   middle. A deep warm grey in the dark, lit in a pool over each piece */
+   middle. In the dark it is near the window's own black, with a little warmth kept in it, and lit in a warm pool
+   over each piece, so that the frames stand off it (Dom, 2 Dec: "Darken this background"; until then it was a
+   deep warm grey, #26221f) */
 .ui-wall {
   position: absolute;
   inset: 0;
-  --wall: #26221f;
+  --wall: #151210;
   --pool: rgba(255, 236, 212, 0.15);
   --art-h: clamp(150px, 38vh, 360px);
-  background: radial-gradient(140% 90% at 50% 120%, #1b1816, transparent 60%), var(--wall);
+  background: radial-gradient(140% 90% at 50% 120%, #0c0a09, transparent 60%), var(--wall);
 }
 
 .ui-wall__row {
@@ -2130,7 +2223,7 @@ html[data-look='light'] .ui-hung__frame {
 .ui-own--kept .ui-btn,
 .win .ui-own--kept .ui-btn {
   display: block;
-  line-height: 38px;
+  line-height: 36px;
 }
 
 /* One field for an email, in the manner of My VIP's pane (src/styles/desk/myvip.css, .mv-ask): its label inside
