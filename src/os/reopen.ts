@@ -14,7 +14,8 @@ import type { AppId } from './apps'
 //   here, once, what putting it back is (`onClosed`), and is told when the window has closed (`closed`).
 //
 // What is the visitor's and not the window's is never put back by this: who is logged in, the appearance, the
-// wallpaper, a document they wrote, what they bought, the color WS wears in the Dock.
+// wallpaper, a document they wrote, what they bought, the color WS wears in the Dock, and Mail let in by its
+// password (os/mail.ts: closed and opened again, Mail does not ask again; a reload does).
 //
 // .VIP is the one window with something more kept over a close: the address it is viewing as, whether given by
 // someone not logged in or looked as by someone who is (os/forwhom.ts). Closed and opened again it is still

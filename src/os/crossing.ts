@@ -6,7 +6,7 @@ import { APP_IDS } from './apps'
 import { hasDoor, knock, showing } from './doors'
 import { dockPoint } from './dom'
 import { atCompany, atConversation, atQuestion, companyAt, conversationAt, personAt, questionAt, type Spot } from './place'
-import { exchangeAt, mail, openExchange } from './mail'
+import { exchangeAt, mail, openExchange, pickSplit, splitAddress, splitAt } from './mail'
 import { paperNamed, preview } from './papers'
 import { activeApp, openApp, wm } from './wm'
 
@@ -72,8 +72,9 @@ export function spotOfDesk(): Spot | null {
   if (front === 'finder') return { app: front, at: atCompany(finder.get().picked) }
   // The FAQs window always shows a question; the first is where it opens anyway
   if (front === 'notes') return { app: front, at: notes.get().note > 0 ? atQuestion(notes.get().note) : null }
-  // Mail, on a conversation: the address names it, which is the link Share hands on
-  if (front === 'mail') return { app: front, at: mail.get().open }
+  // Mail, on a conversation: the address names it, which is the link Share hands on; on one of its two
+  // splits with nothing open, the address names the split
+  if (front === 'mail') return { app: front, at: mail.get().open ?? splitAddress(mail.get().split) }
   // A store, on a thing of its own (a piece, a book, a chair's page; My VIP on the card's): the address names
   // it, as the links in the store's own pages do (os/doors.ts)
   if (hasDoor(front)) return { app: front, at: showing.get()[front] ?? null }
@@ -94,6 +95,7 @@ export function showOnDesk(spot: Spot) {
   if (spot.app === 'finder' && companyAt(spot.at)) pickCompany(companyAt(spot.at))
   if (spot.app === 'notes' && questionAt(spot.at) !== null) showNote(questionAt(spot.at)!)
   if (spot.app === 'mail' && exchangeAt(spot.at)) openExchange(exchangeAt(spot.at))
+  if (spot.app === 'mail' && splitAt(spot.at)) (pickSplit(splitAt(spot.at)!), openExchange(null))
   // A store's window opens on the thing the address names: it is asked at its door (os/doors.ts), and shows
   // its front where it has no such thing
   if (hasDoor(spot.app) && spot.at) knock(spot.app, spot.at)

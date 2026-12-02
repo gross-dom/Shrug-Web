@@ -279,6 +279,7 @@ const TABLE = {
 
     // ---- Mail: the seven exchanges that are for someone logged in
     await fromDock(p, 'mail')
+    await A.unlockMail(p)
     await p.waitForSelector(`${WIN('mail')}[data-open] .ml-row`, { timeout: 20000 })
     await p.waitForTimeout(800)
     const rows = await p.evaluate((M) => ({ all: document.querySelectorAll(`${M} .ml-row`).length, locked: document.querySelectorAll(`${M} .ml-row.locked`).length }), WIN('mail'))

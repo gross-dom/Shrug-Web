@@ -308,6 +308,21 @@ exports.applePay = (ctx, as) => ctx.route('https://applepay.cdn-apple.com/**', (
  * locale, timezoneId, userAgent, network ('slow3g' | 'fast3g' | '4g' | 'offline'), cpu (slowdown factor), js (false to
  * turn scripts off), goto (false to open nothing yet), applePay (Apple's script: its stand-in by default; 'down' to
  * answer nothing, false to leave it to the check). */
+/** The checks' own password for Mail, and its hash by the site's rule: sha256("shrug-mail-v1:" + password). The
+ * site's own password is in no file; `A.open` hands every page this hash in its place. */
+exports.MAIL_LOCK = { password: 'open-sesame-check', hash: '62140bf9323cf70697a91cc35fd101676223625b4467e2496b4a2e86d64c9f69' }
+
+/** Lets Mail in, if it is asking: its window's password, typed and entered, and Mail's own page waited for. */
+exports.unlockMail = async (page) => {
+  const field = page.locator('.wf[data-app="mail"] .ml-gate input')
+  await page.waitForSelector('.wf[data-app="mail"] :is(.ml-gate input, .ml, .m2)', { timeout: 15000 }).catch(() => {})
+  if (!(await field.count())) return
+  await field.fill(exports.MAIL_LOCK.password)
+  await field.press('Enter')
+  await page.waitForSelector('.wf[data-app="mail"] :is(.ml, .m2)', { timeout: 10000 })
+  await page.waitForTimeout(200)
+}
+
 exports.open = async (browser, opts = {}) => {
   const d = typeof opts.device === 'string' ? exports.DEVICES[opts.device] : opts.device || exports.DEVICES.iphone
   if (!d) throw new Error('no such device: ' + opts.device)
@@ -329,6 +344,9 @@ exports.open = async (browser, opts = {}) => {
   if (opts.spotify !== false) await exports.spotify(ctx, opts.spotify)
   await exports.youtube(ctx)
   if (opts.applePay !== false) await exports.applePay(ctx, opts.applePay)
+  // (Mail asks for a password before it shows anything, os/mail.ts. Every page is handed the checks' own lock, so
+  // that no check needs the site's password: `A.unlockMail` gives the checks' one)
+  if (opts.mailLock !== false) await ctx.addInitScript((hash) => { window.__shrugMailLock = { hash } }, exports.MAIL_LOCK.hash)
   const page = await ctx.newPage()
   const errors = []
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))

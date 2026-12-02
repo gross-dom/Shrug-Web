@@ -1,11 +1,11 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
-import { ArrowLeft, Check, ChevronDown, ChevronUp, CircleHelp, CornerDownLeft, Flame, Inbox, Keyboard, Lightbulb, Link2, Lock, Mail as MailGlyph, MailOpen, Menu, MessageCircle, Reply, Search, Share, Sparkles, SquarePen, Star, Trash2, Undo2, X, Zap } from 'lucide-react'
-import { EXCHANGES, SPLITS, ZERO_LINE, type Exchange, type Led } from '../data/mail'
+import { ArrowLeft, ArrowUpRight, Check, ChevronDown, ChevronUp, CircleHelp, CornerDownLeft, Eye, EyeOff, Flame, Inbox, Keyboard, Lightbulb, Link2, Lock, Mail as MailGlyph, MailOpen, Menu, MessageCircle, Reply, Search, Share, Sparkles, SquarePen, Star, Trash2, Undo2, X, Zap } from 'lucide-react'
+import { EXCHANGES, SPLITS, ZERO_LINE, type Exchange } from '../data/mail'
 import { Window } from '../kit/window'
 import { DEMO, SITE } from '../data/site'
 import { LogoDisc } from '../os/icons'
 import { launchApp, showCompany } from '../os/launch'
-import { mail, markDone, markUnread, openExchange, star } from '../os/mail'
+import { mail, mailLock, markDone, markUnread, openExchange, pickSplit, star, unlockMail, type MailSplit } from '../os/mail'
 import { linkTo } from '../os/place'
 import { useStore } from '../os/store'
 import { track } from '../os/track'
@@ -31,8 +31,8 @@ import { EraMailApp } from './EraMailApp'
 // here. The sheet that ? opens lists them all; the command palette (Cmd K, or the lightning bolt) lists only
 // what can be done.
 
-/** The splits along the bar: the inbox's five, then Done, and Starred once anything is. */
-type Split = 'all' | Led | 'done' | 'starred'
+/** The splits along the bar: All, Niv’s Emails and Hall of Fame, then Done, and Starred once anything is. */
+type Split = MailSplit
 
 /** What a command does here. A string is what a read-only one says instead of doing anything. */
 type Does = 'next' | 'previous' | 'open' | 'back' | 'next-split' | 'previous-split' | 'top' | 'bottom' | 'inbox' | 'search' | 'command' | 'shortcuts' | 'reply' | 'led' | 'next-message' | 'previous-message' | 'expand' | 'zero' | 'undo' | 'done' | 'not-done' | 'star' | 'unread' | 'read' | 'share' | 'go-done' | 'go-starred' | 'compose' | { says: string }
@@ -169,13 +169,64 @@ const ICON: Partial<Record<string, ReactNode>> = {
 }
 
 export function MailApp() {
+  const then = useThen()
+  // Nothing of Mail is shown until its password is given (os/mail.ts, the lock), whichever way it was opened
+  const open = useStore(mailLock, (s) => s.open)
+  if (!open) return <MailLocked />
   // (in 2002, Change Era, it is drawn as that year would have had it)
-  return useThen() ? <EraMailApp /> : <MailToday />
+  return then ? <EraMailApp /> : <MailToday />
+}
+
+/** Mail, locked (Dom, 2 Dec: "Superhuman app should be password protected"): one quiet page in its window in
+ * place of the inbox. A lock, what this is, the password's field (its letters hidden, and the eye at its end to
+ * show them), and Unlock; Return unlocks too. A wrong one says so in one line, and the field is emptied with the
+ * keyboard still in it: no count of tries, and no hint. The right one shows Mail where the way in was going (the
+ * inbox, or the conversation an address named, which is kept outside the window: os/mail.ts). */
+function MailLocked() {
+  const [typed, setTyped] = useState('')
+  const [shown, setShown] = useState(false)
+  const [wrong, setWrong] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const field = useRef<HTMLInputElement>(null)
+  useEffect(() => field.current?.focus(), [])
+  const unlock = async () => {
+    if (busy || !typed) return
+    setBusy(true)
+    const right = await unlockMail(typed)
+    if (right) return
+    setBusy(false)
+    setWrong(true)
+    setTyped('')
+    field.current?.focus()
+  }
+  return (
+    <Window className="app mailwin mailwin--locked" lightsSize="large" lead={<div className="mlbar"><span className="mlbar__pill"><i aria-hidden />Mail</span></div>} body={{ className: 'mailwin__body' }}>
+      <form className="ml-gate" data-autofocus noValidate onSubmit={(e) => (e.preventDefault(), void unlock())}>
+        <Lock className="ml-gate__mark" size={30} strokeWidth={1.6} aria-hidden />
+        <h1>Mail is locked</h1>
+        <label className="ml-gate__field" data-bad={wrong || undefined}>
+          <span className="sr-only">Password</span>
+          <input ref={field} type={shown ? 'text' : 'password'} value={typed} placeholder="Password" autoComplete="current-password" spellCheck={false} autoCapitalize="none" aria-invalid={wrong || undefined} aria-describedby={wrong ? 'ml-gate-said' : undefined} onChange={(e) => (setTyped(e.target.value), setWrong(false))} />
+          <button type="button" className="ml-gate__eye" aria-label={shown ? 'Hide password' : 'Show password'} aria-pressed={shown} onClick={() => (setShown((on) => !on), field.current?.focus())}>
+            {shown ? <EyeOff size={15} strokeWidth={1.8} aria-hidden /> : <Eye size={15} strokeWidth={1.8} aria-hidden />}
+          </button>
+        </label>
+        <button type="submit" className="ml-gate__go" disabled={!typed || busy}>
+          Unlock
+        </button>
+        <p className="ml-gate__said" id="ml-gate-said" role="alert">
+          {wrong ? 'That password isn’t right.' : ''}
+        </p>
+      </form>
+    </Window>
+  )
 }
 
 function MailToday() {
   const root = useRef<HTMLDivElement>(null)
-  const [split, setSplit] = useState<Split>('all')
+  // (which split the list is on is kept where the desk can reach it: the address names Niv’s Emails or Hall of Fame)
+  const split = useStore(mail, (s) => s.split)
+  const setSplit = pickSplit
   const [query, setQuery] = useState<string | null>(null)
   const [at, setAt] = useState(0)
   // Which conversation is open, and what has been done with the twenty, are kept where the desk can reach
@@ -216,7 +267,7 @@ function MailToday() {
 
   const q = (query ?? '').trim().toLowerCase()
   /** Which split an exchange is under: Done once it is marked done (it has left the inbox), Starred if it is starred, or its own. */
-  const under = (x: Exchange, id: Split) => (id === 'done' ? done.includes(x.id) : id === 'starred' ? starred.includes(x.id) : !done.includes(x.id) && (id === 'all' || x.led === id))
+  const under = (x: Exchange, id: Split) => (id === 'done' ? done.includes(x.id) : id === 'starred' ? starred.includes(x.id) : !done.includes(x.id) && (id === 'all' || x.shelf === id))
   // Some of the twenty are for someone logged in (data/mail.ts, `locked`). To anyone else one of those is a
   // row with a lock on it: who it was from and its subject, and none of what it says. Opened, it asks them to
   // log in, and is there to read once they have.
@@ -224,7 +275,7 @@ function MailToday() {
   const shut = (x: Exchange) => !!x.locked && !member && !ALL_OPEN
   const rows = useMemo(
     // (a search looks through all twenty, wherever they are; and through no more of a locked one than its row shows)
-    () => EXCHANGES.filter((x) => (q ? [x.from, x.subject, x.led, ...(shut(x) ? [] : [x.first, x.ledTo])].some((text) => text.toLowerCase().includes(q)) : under(x, split))),
+    () => EXCHANGES.filter((x) => (q ? [x.from, x.subject, x.led ?? '', ...(shut(x) ? [] : [x.first, x.ledTo ?? ''])].some((text) => text.toLowerCase().includes(q)) : under(x, split))),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [split, q, done, starred, member],
   )
@@ -410,6 +461,8 @@ function MailToday() {
         const x = thread ?? rows[cursor]
         if (!x) return
         if (!thread) show(x)
+        // (an email of the Hall of Fame's led to nothing here: where it was made public is under its subject)
+        if (!x.led) return
         // Where the desktop has what it led to, that opens: the company in the Portfolio, or the store
         if (x.opens && 'company' in x.opens) return showCompany(x.opens.company)
         if (x.opens) return launchApp('store')
@@ -576,7 +629,7 @@ function MailToday() {
               </b>
               <span className="s">
                 {starred.includes(x.id) && <Star className="ml-star" size={12} strokeWidth={0} fill="currentColor" aria-label="Starred" role="img" />}
-                <span className={`ml-chip ${x.led.toLowerCase()}`}>{x.led.toLowerCase()}</span>
+                {x.led && <span className={`ml-chip ${x.led.toLowerCase()}`}>{x.led.toLowerCase()}</span>}
                 <em>
                   {shut(x) && <Lock className="ml-lock" size={11} strokeWidth={2.4} aria-label="Locked" role="img" />}
                   {x.subject}
@@ -668,18 +721,20 @@ function MailToday() {
               <small>With {about.people.filter((person) => person.name !== about.from).map((person) => person.name).join(' and ')}</small>
             </span>
           </div>
-          <div className="ml-refer">
-            <button type="button" className="ml-outline" onClick={() => run('led')}>
-              {about.led}
-            </button>
-            <span>What it led to</span>
-          </div>
+          {about.led && (
+            <div className="ml-refer">
+              <button type="button" className="ml-outline" onClick={() => run('led')}>
+                {about.led}
+              </button>
+              <span>What it led to</span>
+            </div>
+          )}
           <h3>
             <MailGlyph size={13} strokeWidth={1.7} aria-hidden />
             Mail
           </h3>
           <ul className="ml-more">
-            {EXCHANGES.filter((x) => x.led === about.led && x.id !== about.id)
+            {EXCHANGES.filter((x) => x.shelf === about.shelf && (about.led ? x.led === about.led : true) && x.id !== about.id)
               .slice(0, 4)
               .map((x) => (
                 <li key={x.id}>
@@ -847,7 +902,7 @@ function MailToday() {
               list(rows)
             ) : (
               <div className="ml-none" role="status">
-                {split === 'done' ? 'Nothing is marked done. Press E on a conversation and it comes here.' : split === 'starred' ? 'Nothing is starred. Press S on a conversation and it is.' : 'Nothing here: every one of these is in Done.'}
+                {split === 'done' ? 'Nothing is marked done. Press E on a conversation and it comes here.' : split === 'starred' ? 'Nothing is starred. Press S on a conversation and it is.' : split === 'fame' && !EXCHANGES.some((x) => x.shelf === 'fame') ? 'Nothing here yet.' : 'Nothing here: every one of these is in Done.'}
               </div>
             )}
           </div>
@@ -900,11 +955,24 @@ function Thread({ x, message, unfolded, lit, done, starred, onFold, onBack, onRe
             </button>
           </span>
         </header>
-        {/* One line on what it led to, where Superhuman sets its one line on what a conversation is */}
-        <p className="ml-led" data-lit={lit || undefined}>
-          <span className={`ml-chip ${x.led.toLowerCase()}`}>{x.led.toLowerCase()}</span>
-          <span>{x.ledTo}</span>
-        </p>
+        {/* One line on what it led to, where Superhuman sets its one line on what a conversation is; for one of
+            the Hall of Fame's, where it was made public, and the page */}
+        {x.led && (
+          <p className="ml-led" data-lit={lit || undefined}>
+            <span className={`ml-chip ${x.led.toLowerCase()}`}>{x.led.toLowerCase()}</span>
+            <span>{x.ledTo}</span>
+          </p>
+        )}
+        {x.source && (
+          <p className="ml-led ml-source">
+            <span>{x.source.says}</span>
+            <a href={x.source.url} target="_blank" rel="noopener noreferrer">
+              Where it was published
+              <ArrowUpRight size={12} strokeWidth={2} aria-hidden />
+              <span className="sr-only"> (opens in a new tab)</span>
+            </a>
+          </p>
+        )}
         <div className="ml-msgs">
           {x.emails.map((email, i) =>
             !unfolded.includes(i) ? (

@@ -178,14 +178,60 @@ function Thumb({ html }: { html: string }) {
   )
 }
 
+/** An essay as the catalog shows it (Dom, 2 Dec: "Improve the display of Essays inside the write app (5 essays
+ * across, similar design to the books app 'catalog' without the title"): its first page, large, as a cover is on
+ * Read's Catalog, and nothing written under it. The page is drawn at its own size, a US Letter page, and brought
+ * down to the tile's width as a whole (zoom, which draws its letters at the size they are shown, so they are
+ * sharp). Named for a screen reader by its title and who wrote it, its title shown under the pointer. */
+function EssayTile({ essay }: { essay: Essay }) {
+  const page = useRef<HTMLSpanElement>(null)
+  useEffect(() => {
+    const el = page.current
+    const tile = el?.parentElement
+    if (!el || !tile) return
+    const fit = () => (el.style.zoom = String(tile.clientWidth / 612))
+    fit()
+    const watch = new ResizeObserver(fit)
+    watch.observe(tile)
+    return () => watch.disconnect()
+  }, [])
+  // (its first page is what the tile shows: the head of it, and not every picture in it, which would all be
+  // fetched to draw one page)
+  const html = useMemo(() => essayHtml({ ...essay, body: essay.body.slice(0, 3) }), [essay])
+  // (the page is a picture of the essay, and the button over it is what is pressed and named: the words on the page
+  // are not the button's own words, which a screen reader would read as its name)
+  return (
+    <span className="wr-essay">
+      <span ref={page} className="wr-essay__page wr-text" aria-hidden dangerouslySetInnerHTML={{ __html: html }} />
+      <button type="button" className="wr-essay__open" data-file={`essay:${essay.id}`} aria-label={`${essay.title}, by ${essay.by}`} title={essay.title} onClick={() => openEssay(essay.id)} />
+    </span>
+  )
+}
+
 function Browser({ docs }: { docs: Doc[] }) {
   const mine = useMemo(() => [...docs].filter((doc) => doc.html !== BLANK).sort((a, b) => b.at - a.at), [docs])
   const bar = <span className="wr-name wr-name--alone">{APPS.write.name}</span>
   return (
     <Window className="app wrwin wrwin--list" lightsSize="large" lead={bar} body={{ className: 'wrwin__body' }}>
       <div className="wr-list scrolls" data-autofocus tabIndex={-1} role="group" aria-label="Documents">
-        <section className="wr-shelf" aria-label={ESSAYS.length ? 'Essays' : 'New'}>
-          {ESSAYS.length > 0 && <h2 className="wr-shelf__head">Essays</h2>}
+        {/* The essays, as Read's Catalog sets out its books: five across, each its first page, large, with nothing
+            written under it. One essay is one tile at the head of a row made for five */}
+        {ESSAYS.length > 0 && (
+          <section className="wr-shelf wr-shelf--essays" aria-label="Essays">
+            <h2 className="wr-shelf__head">Essays</h2>
+            <ul className="wr-catalog">
+              {ESSAYS.map((essay) => (
+                <li key={essay.id}>
+                  <EssayTile essay={essay} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {/* (a new document, and the visitor's own, which are kept in the browser they were written in, and the
+            list says so: as Pages lists documents, each small over its name and its day) */}
+        <section className="wr-shelf" aria-label={mine.length ? 'In This Browser' : 'New'}>
+          {mine.length > 0 && <h2 className="wr-shelf__head">In This Browser</h2>}
           <ul className="wr-files">
             <li>
               <button type="button" className="wr-file" data-file="new" onClick={newDoc}>
@@ -197,26 +243,6 @@ function Browser({ docs }: { docs: Doc[] }) {
                 <span className="wr-file__name">New Document</span>
               </button>
             </li>
-            {ESSAYS.map((essay) => (
-              <li key={essay.id}>
-                {/* (it says what is under it, its title and its date, and between them who wrote it) */}
-                <button type="button" className="wr-file" data-file={`essay:${essay.id}`} onClick={() => openEssay(essay.id)}>
-                  {/* (its first page is all the small one shows: the head of it, and not every picture in it, which would
-                      all be fetched to draw one page) */}
-                  <Thumb html={essayHtml({ ...essay, body: essay.body.slice(0, 3) })} />
-                  <span className="wr-file__name">{essay.title}</span>
-                  <span className="sr-only">, by {essay.by}, </span>
-                  <span className="wr-file__date">{dayOf(essay.date)}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-        {mine.length > 0 && (
-          <section className="wr-shelf" aria-label="In This Browser">
-            {/* (the visitor's own: they are kept in the browser they were written in, and the list says so) */}
-            <h2 className="wr-shelf__head">In This Browser</h2>
-            <ul className="wr-files">
               {mine.map((doc) => (
                 <li key={doc.id}>
                   <button type="button" className="wr-file" data-file={`doc:${doc.id}`} onClick={() => openDoc(doc.id)}>
@@ -234,7 +260,6 @@ function Browser({ docs }: { docs: Doc[] }) {
               ))}
             </ul>
           </section>
-        )}
       </div>
     </Window>
   )

@@ -926,3 +926,99 @@
     outline-offset: -2px;
   }
 }
+
+/* ---- The essays, as a catalog (apps/Essays.tsx, EssayTile; Dom, 2 Dec: "Improve the display of Essays inside the
+   write app (5 essays across, similar design to the books app 'catalog' without the title"). Set out as Read's
+   Catalog sets its books (styles/desk/books.css, .bk-shelf and .bk-cover): large tiles in rows, a cover's rounding
+   and shadow, the tile coming up a little under the pointer, and nothing written under one. Five across at the
+   window's usual size, some 205 wide each, about as small as a cover on Read's shelf is let go; four, three and
+   two as the window narrows. A tile is a page of US Letter, the essay's first, drawn whole. One essay is one tile
+   at the head of a row made for five. */
+.wr-list {
+  container: wr-list / inline-size;
+}
+
+.wr-catalog {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 34px 18px;
+  margin: 0;
+  padding: 6px 0 8px;
+  list-style: none;
+}
+
+@container wr-list (max-width: 1000px) {
+  .wr-catalog {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@container wr-list (max-width: 820px) {
+  .wr-catalog {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@container wr-list (max-width: 600px) {
+  .wr-catalog {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.wr-essay {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 612 / 792;
+  overflow: hidden;
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: 0 12px 26px -10px rgba(0, 0, 0, 0.45), 0 0 0 0.5px rgba(0, 0, 0, 0.18);
+  transition: transform 0.18s ease;
+}
+
+.wr-essay:hover {
+  transform: translateY(-3px);
+}
+
+/* (what is pressed: the whole tile, over the page) */
+.wr-essay__open {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+
+.wr-essay:has(.wr-essay__open:focus-visible) {
+  outline: 3px solid var(--wr-blue);
+  outline-offset: 3px;
+}
+
+.wr-essay__open:focus-visible {
+  outline: none;
+}
+
+/* (the page at its own measures, 612 across with an inch of margin; the tile brings it down to its width) */
+.wr-essay__page {
+  display: block;
+  width: 468px;
+  margin: 0;
+  padding: 72px;
+  box-sizing: content-box;
+  text-align: left;
+  pointer-events: none;
+}
+
+.wr-shelf--essays + .wr-shelf {
+  margin-top: 26px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wr-essay {
+    transition: none;
+  }
+}

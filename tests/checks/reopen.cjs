@@ -103,15 +103,16 @@ const frameSearch = (p, app) => p.evaluate((S) => { try { return document.queryS
   check('Case Studies with something typed in it, closed and opened again, is a fresh prompt with its opening lines', termIn !== termFirst && termAgain === termFirst, JSON.stringify({ first: termFirst.length, typed: termIn.length, again: termAgain.length }))
   await shut(p, 'terminal')
 
-  // ---- Mail: a conversation open
+  // ---- Mail: a conversation open (let in by its password first, lib.cjs; closed, it does not ask again)
   await dock(p, 'mail')
+  await A.unlockMail(p)
   await p.locator(`${W('mail')} .ml-row`).first().click()
   await p.waitForTimeout(700)
   const mailIn = await where(p)
   await shut(p, 'mail')
   await dock(p, 'mail')
-  const mailAgain = { ...(await where(p)), rows: await p.locator(`${W('mail')} .ml-row`).count(), reading: await p.locator(`${W('mail')} article.ml-msg`).count() }
-  check('Mail with a conversation open, closed and opened again, is on its inbox with nothing open', /^mail@/.test(said(mailIn)) && said(mailAgain) === 'mail' && mailAgain.rows > 0 && mailAgain.reading === 0, JSON.stringify({ mailIn, mailAgain }))
+  const mailAgain = { ...(await where(p)), rows: await p.locator(`${W('mail')} .ml-row`).count(), reading: await p.locator(`${W('mail')} article.ml-msg`).count(), asks: await p.locator(`${W('mail')} .ml-gate`).count() }
+  check('Mail with a conversation open, closed and opened again, is on its inbox with nothing open, and does not ask for its password again', /^mail@/.test(said(mailIn)) && said(mailAgain) === 'mail' && mailAgain.rows > 0 && mailAgain.reading === 0 && mailAgain.asks === 0, JSON.stringify({ mailIn, mailAgain }))
   await shut(p, 'mail')
 
   // ---- Read: Catalog
@@ -203,8 +204,8 @@ const frameSearch = (p, app) => p.evaluate((S) => { try { return document.queryS
   await p.waitForTimeout(700)
   await shut(p, 'write')
   await apps(p, 'write', 1200)
-  const wrAgain = await p.evaluate((S) => ({ text: !!document.querySelector(`${S} .wr-sheet`), list: [...document.querySelectorAll(`${S} .wr-file .wr-file__name`)].map((f) => f.textContent).join(' | '), kept: (JSON.parse(localStorage.getItem('shrug:write.v1') ?? 'null')?.docs ?? []).map((d) => d.html).join(' ') }), W('write'))
-  check('Write with a document typed in, closed and opened again, is on its list of documents, as a first visit is: the essay, and the document they wrote, which is kept', !wrAgain.text && /^New Document \| Tech Cultural Infrastructure \| Untitled$/.test(wrAgain.list) && /A line of my own/.test(wrAgain.kept), JSON.stringify(wrAgain))
+  const wrAgain = await p.evaluate((S) => ({ text: !!document.querySelector(`${S} .wr-sheet`), list: [...document.querySelectorAll(`${S} .wr-file .wr-file__name, ${S} .wr-essay__open`)].map((f) => f.getAttribute('aria-label') ?? f.textContent).join(' | '), kept: (JSON.parse(localStorage.getItem('shrug:write.v1') ?? 'null')?.docs ?? []).map((d) => d.html).join(' ') }), W('write'))
+  check('Write with a document typed in, closed and opened again, is on its list of documents, as a first visit is: the essay, and the document they wrote, which is kept', !wrAgain.text && /^Tech Cultural Infrastructure, by Niv \| New Document \| Untitled$/.test(wrAgain.list) && /A line of my own/.test(wrAgain.kept), JSON.stringify(wrAgain))
   await shut(p, 'write')
 
   // ---- Preview: Notable Owners from WS, closed, opened again by name (Case Studies' `open preview`): the one-pager

@@ -455,6 +455,8 @@ const check = (name, ok, detail = '') => {
       looks.weather = await p.evaluate(() => { const w = document.querySelector('.wf[data-open]'); return { places: [...w.querySelectorAll('.es-table tbody th')].map((th) => th.textContent.trim()), heads: [...w.querySelectorAll('.es-table thead th')].map((th) => th.textContent.trim()).join(), now: [...w.querySelectorAll('.es-table .es-price')].map((td) => td.textContent.trim()), skies: w.querySelectorAll('.es-table .es-sky').length, foot: w.querySelector('.es-foot').textContent.replace(/\s+/g, ' ').trim(), glass: !!w.querySelector('.wx, canvas, .weather'), lines: [...w.querySelectorAll('.es-table tbody tr')].map((tr) => [...tr.children].filter((c) => !c.matches('.es-price')).map((c) => { const walk = document.createTreeWalker(c, NodeFilter.SHOW_TEXT); let n; let last = null; while ((n = walk.nextNode())) if (n.textContent.trim()) last = n; if (!last) return null; const r = document.createRange(); r.selectNodeContents(last); return Math.round(r.getBoundingClientRect().bottom) }).filter((y) => y !== null)) } })
     }
     if (app === 'mail') {
+      // (Mail asks for its password in that year too, before it shows anything: lib.cjs, unlockMail)
+      await A.unlockMail(p)
       const inbox = await p.evaluate(() => {
         const w = document.querySelector('.wf[data-open]')
         const r = (el) => el.getBoundingClientRect()

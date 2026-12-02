@@ -413,6 +413,7 @@ const check = (name, ok, detail = '') => {
   // ---- Mail: the exchanges that are for someone logged in
   t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty&open=mail' })
   p = t.page
+  await A.unlockMail(p)
   await p.waitForSelector(`${M}[data-open] .ml-row`, { timeout: 20000 })
   await p.waitForTimeout(900)
   const rows = await p.evaluate((M) => { const all = [...document.querySelectorAll(`${M} .ml-row`)]; const shut = all.filter((r) => r.classList.contains('locked')); return { all: all.length, shut: shut.length, chips: [...new Set(shut.map((r) => r.querySelector('.ml-chip').textContent))].join(), says: [...new Set(shut.map((r) => r.querySelector('.s').lastChild.textContent.trim()))].join(), locks: shut.every((r) => !!r.querySelector('.ml-lock')), open: all.filter((r) => !r.classList.contains('locked')).every((r) => !r.querySelector('.ml-lock') && !/Log in to read/.test(r.textContent)) } }, M)

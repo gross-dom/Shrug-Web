@@ -534,11 +534,20 @@ const check = (name, ok, detail = '') => {
       first: text?.firstElementChild ? { size: getComputedStyle(text.firstElementChild).fontSize, weight: getComputedStyle(text.firstElementChild).fontWeight, align: getComputedStyle(text.firstElementChild).textAlign, face: getComputedStyle(text.firstElementChild).fontFamily.split(',')[0].replace(/"/g, '') } : null,
       side: side ? { says: side.getAttribute('aria-label'), head: side.querySelector('.wr-side__head').textContent, wide: Math.round(side.getBoundingClientRect().width), right: Math.round(o.right - side.getBoundingClientRect().right), style: side.querySelector('.wr-style')?.getAttribute('aria-label') ?? null, tabs: [...side.querySelectorAll('.wr-tabs__tab')].map((el) => `${el.textContent.trim()}${el.getAttribute('aria-current') ? '*' : ''}${el.getAttribute('aria-disabled') === 'true' ? '-' : ''}`).join(' | '), size: side.querySelector('[data-size-field]')?.value ?? null, marks: [...side.querySelectorAll('.wr-seg--marks .wr-seg__key')].map((el) => `${el.getAttribute('aria-label')}${el.getAttribute('aria-pressed') === 'true' ? '*' : ''}`).join(' | '), aligns: [...side.querySelectorAll('.wr-seg--align .wr-seg__key')].map((el) => `${el.getAttribute('aria-label')}${el.getAttribute('aria-pressed') === 'true' ? '*' : ''}`).join(' | '), off: [...side.querySelectorAll('[aria-disabled="true"]')].map((el) => el.getAttribute('aria-label') ?? el.textContent.trim()).join(' | '), facts: [...side.querySelectorAll('.wr-facts dt')].map((el) => `${el.textContent}: ${el.nextElementSibling.textContent}`).join(' | ') } : null,
       count: w.querySelector('[data-count]')?.innerText.replace(/\s+/g, ' ').trim() ?? null, countAt: (() => { const c = box(w.querySelector('[data-count]')); const g = box(w.querySelector('.wr-canvas')); return c && g ? { middle: Math.abs(c.x + c.w / 2 - (g.x + g.w / 2)) <= 12, foot: g.y + g.h - (c.y + c.h) } : null })(),
-      list: w.querySelector('.wr-list') ? [...w.querySelectorAll('.wr-shelf')].map((s) => `${s.getAttribute('aria-label')}: ${[...s.querySelectorAll('.wr-file')].map((f) => `${f.querySelector('.wr-file__name').textContent}${f.querySelector('.wr-file__date') ? ' (' + f.querySelector('.wr-file__date').textContent + ')' : ''}`).join(', ')}`).join(' / ') : null,
+      // (an essay is a tile with nothing written under it, named by its title and who wrote it: it is listed here [by that name])
+      list: w.querySelector('.wr-list') ? [...w.querySelectorAll('.wr-shelf')].map((s) => `${s.getAttribute('aria-label')}: ${[...s.querySelectorAll('.wr-file, .wr-essay__open')].map((f) => (f.classList.contains('wr-essay__open') ? `[${f.getAttribute('aria-label')}]` : `${f.querySelector('.wr-file__name').textContent}${f.querySelector('.wr-file__date') ? ' (' + f.querySelector('.wr-file__date').textContent + ')' : ''}`)).join(', ')}`).join(' / ') : null,
     }
   }, WR)
   let wr = await write()
-  check('opened, it is on the list of documents, as Pages opens with something to open: under “Essays”, New Document and the Manifesto, Tech Cultural Infrastructure, dated Aug 14, 2026', wr.front === 'write' && wr.list === 'Essays: New Document, Tech Cultural Infrastructure (Aug 14, 2026)', JSON.stringify({ front: wr.front, list: wr.list }))
+  // (Dom, 2 Dec: "Improve the display of Essays inside the write app (5 essays across, similar design to the books app
+  // 'catalog' without the title". Until then an essay was a small page over its title and its date, beside New Document)
+  check('opened, it is on the list of documents: under “Essays”, the Manifesto as a tile named “Tech Cultural Infrastructure, by Niv”; and under that, New Document', wr.front === 'write' && wr.list === 'Essays: [Tech Cultural Infrastructure, by Niv] / New: New Document', JSON.stringify({ front: wr.front, list: wr.list }))
+  /** The catalog of essays: its tiles, how wide each is against the row, what is written in a tile apart from its page, and whether its page is drawn whole and sharp. */
+  const catalog = () => p.evaluate((WR) => { const w = document.querySelector(WR); const ul = w.querySelector('.wr-catalog'); if (!ul) return null; const row = ul.getBoundingClientRect(); const cols = getComputedStyle(ul).gridTemplateColumns.split(' ').length; return { cols, row: Math.round(row.width), tiles: [...ul.querySelectorAll('li')].map((li) => { const tile = li.querySelector('.wr-essay'); const r = tile.getBoundingClientRect(); const page = tile.querySelector('.wr-essay__page'); const open = tile.querySelector('.wr-essay__open'); const head = page.querySelector('[data-style="title"]'); return { wide: Math.round(r.width), tall: Math.round(r.height), left: Math.round(r.left - row.left), named: open?.getAttribute('aria-label') ?? null, tip: open?.getAttribute('title') ?? null, written: [...li.querySelectorAll('*')].filter((el) => !el.closest('.wr-essay__page') && el.childElementCount === 0 && el.textContent.trim()).length, under: li.getBoundingClientRect().bottom - r.bottom, head: head?.textContent ?? null, headSize: head ? Math.round(head.getBoundingClientRect().height) : 0, zoom: Number(getComputedStyle(page).zoom), whole: Math.abs(page.getBoundingClientRect().width - r.width) <= 2, ground: getComputedStyle(tile).backgroundColor, round: getComputedStyle(tile).borderTopLeftRadius } }) } }, WR)
+  let cat = await catalog()
+  check('the essays are a catalog, as Read’s is: five to a row at the window’s usual size, each tile its first page, large (some 200 across), white, rounded as a cover, its page drawn whole to the tile’s width, with nothing written under it', !!cat && cat.cols === 5 && cat.tiles.length === 1 && cat.tiles[0].wide >= 196 && Math.abs(cat.tiles[0].tall / cat.tiles[0].wide - 792 / 612) < 0.02 && cat.tiles[0].written === 0 && cat.tiles[0].under <= 1 && cat.tiles[0].whole && cat.tiles[0].head === 'Tech Cultural Infrastructure' && cat.tiles[0].ground === 'rgb(255, 255, 255)' && cat.tiles[0].round === '6px', JSON.stringify(cat))
+  check('one essay is one tile at the head of a row made for five, not stretched across it', !!cat && cat.tiles[0].left === 0 && cat.tiles[0].wide < cat.row / 4, JSON.stringify(cat))
+  check('a tile is named for a screen reader by its title and who wrote it, and shows its title under the pointer', !!cat && cat.tiles[0].named === 'Tech Cultural Infrastructure, by Niv' && cat.tiles[0].tip === 'Tech Cultural Infrastructure', JSON.stringify(cat?.tiles[0]))
   await p.locator(`${WR} .wr-file[data-file="new"]`).click()
   await p.waitForSelector(`${WR} .wr-text`, { timeout: 8000 })
   await p.waitForTimeout(900)
@@ -676,7 +685,7 @@ const check = (name, ok, detail = '') => {
   wr = await write()
   const tiles = await p.evaluate((WR) => [...document.querySelectorAll(`${WR} .wr-file`)].map((f) => { const th = f.querySelector('.wr-thumb'); const r = th.getBoundingClientRect(); return { name: f.querySelector('.wr-file__name').textContent, says: [...f.children].filter((el) => !el.classList.contains('wr-thumb')).map((el) => el.textContent).join(''), named: f.getAttribute('aria-label'), thumb: `${Math.round(r.width)}x${Math.round(r.height)}`, page: !!th.querySelector('.wr-thumb__page'), words: th.querySelector('.wr-thumb__page')?.textContent.slice(0, 16) ?? '', under: f.querySelector('.wr-file__name').getBoundingClientRect().top >= r.bottom } }), WR)
   const today = await p.evaluate(() => new Intl.DateTimeFormat('en-US', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date()))
-  check('“Documents”, at the window’s head, leads to the list of them, as Pages lists documents: New Document first and the essay with it, and then the visitor’s own under “In This Browser”, the one last changed first, each the first page of the document, small, over its name and the day it was changed, which are what it says of itself', wr.list === `Essays: New Document, Tech Cultural Infrastructure (Aug 14, 2026) / In This Browser: Untitled 2 (${today}), Untitled (${today})` && tiles.length === 4 && tiles.every((x) => x.thumb === '88x114' && x.under) && tiles[2].page && tiles[2].words === '[A second sample' && tiles[3].words === '[A sample title]' && tiles[2].says === `Untitled 2, ${today}` && tiles[2].named === null, JSON.stringify({ list: wr.list, tiles }))
+  check('“Documents”, at the window’s head, leads to the list of them: the essays’ catalog, and under it, under “In This Browser”, New Document and then the visitor’s own, the one last changed first, each the first page of the document, small, over its name and the day it was changed, which are what it says of itself', wr.list === `Essays: [Tech Cultural Infrastructure, by Niv] / In This Browser: New Document, Untitled 2 (${today}), Untitled (${today})` && tiles.length === 3 && tiles.every((x) => x.thumb === '88x114' && x.under) && tiles[1].page && tiles[1].words === '[A second sample' && tiles[2].words === '[A sample title]' && tiles[1].says === `Untitled 2, ${today}` && tiles[1].named === null, JSON.stringify({ list: wr.list, tiles }))
   await p.locator(`${WR} .wr-file[data-file^="doc:"]`).nth(1).click()
   await p.waitForSelector(`${WR} .wr-text`, { timeout: 8000 })
   await p.waitForTimeout(600)
@@ -705,9 +714,21 @@ const check = (name, ok, detail = '') => {
   await p.waitForSelector(`${WR}[data-open] .wr-list`, { timeout: 20000 })
   await p.waitForTimeout(900)
   wr = await write()
-  const essayTile = await p.evaluate((WR) => { const f = document.querySelector(`${WR} .wr-file[data-file="essay:sample"]`); const th = f.querySelector('.wr-thumb'); return { says: [...f.children].filter((el) => !el.classList.contains('wr-thumb')).map((el) => el.textContent).join(''), page: th.querySelector('.wr-thumb__page [data-style="title"]')?.textContent ?? null, thumb: `${Math.round(th.getBoundingClientRect().width)}x${Math.round(th.getBoundingClientRect().height)}` } }, WR)
-  check('with essays in the data, Write opens on the list, the way Pages lists documents: under “Essays”, New Document and then each essay (the Manifesto, and the sample after it), the first page of it, small, over its title and its date', wr.front === 'write' && wr.name === 'Write' && wr.list === 'Essays: New Document, Tech Cultural Infrastructure (Aug 14, 2026), [Sample essay] (Nov 30, 2026)' && essayTile.says === '[Sample essay], by [Author], Nov 30, 2026' && essayTile.page === '[Sample essay]' && essayTile.thumb === '88x114', JSON.stringify({ list: wr.list, essayTile }))
-  await p.locator(`${WR} .wr-file[data-file="essay:sample"]`).click()
+  cat = await catalog()
+  check('with essays in the data, Write opens on the list: under “Essays”, each essay a tile of the catalog, in the data’s order (the Manifesto, and the sample after it), side by side in one row, each named, each its first page with nothing under it, and one size', wr.front === 'write' && wr.name === 'Write' && wr.list === 'Essays: [Tech Cultural Infrastructure, by Niv], [[Sample essay], by [Author]] / New: New Document' && !!cat && cat.tiles.length === 2 && cat.tiles[1].head === '[Sample essay]' && cat.tiles[1].left > cat.tiles[0].left + cat.tiles[0].wide && cat.tiles.every((x) => x.written === 0 && x.wide === cat.tiles[0].wide), JSON.stringify({ list: wr.list, cat }))
+  // (as the window narrows the row has fewer, and never smaller tiles than five across at its usual size have)
+  const usual = cat?.tiles[0].wide ?? 0
+  const narrowed = []
+  for (const wide of [950, 800, 600]) {
+    await p.evaluate(([WR, wide]) => (document.querySelector(`${WR} .wr-list`).style.maxWidth = `${wide}px`), [WR, wide])
+    await p.waitForTimeout(400)
+    const now = await catalog()
+    narrowed.push({ wide, cols: now?.cols, tile: now?.tiles[0].wide })
+  }
+  await p.evaluate((WR) => (document.querySelector(`${WR} .wr-list`).style.maxWidth = ''), WR)
+  await p.waitForTimeout(400)
+  check('as the window narrows, the row has fewer tiles in it and no tile is smaller than at its usual size', narrowed.every((x) => x.cols < 5 && x.tile >= usual - 12), JSON.stringify({ usual, narrowed }))
+  await p.locator(`${WR} [data-file="essay:sample"]`).click()
   await p.waitForSelector(`${WR} .wr-text`, { timeout: 8000 })
   await p.waitForFunction((WR) => [...document.querySelectorAll(`${WR} .wr-text img`)].every((img) => img.complete), WR, { timeout: 8000 }).catch(() => {})
   await p.waitForTimeout(900)
@@ -718,7 +739,7 @@ const check = (name, ok, detail = '') => {
   check('an essay is not to be changed: Add Page and Insert are dim with the rest, and so are the sidebar’s style, marks and alignments', /^View \| Zoom \| Add Page- \| Insert- \|/.test(wr.tools) && /Bold \| Italic \| Underline \| Strikethrough \| /.test(wr.side.off) && /Align left/.test(wr.side.off) && /Paragraph style: Body|Body/.test(wr.side.off), JSON.stringify({ tools: wr.tools, off: wr.side.off }))
   await p.locator(`${WR} [data-back]`).click()
   await p.waitForSelector(`${WR} .wr-list`, { timeout: 8000 })
-  check('“Documents” leads back to the list', (await write()).list === 'Essays: New Document, Tech Cultural Infrastructure (Aug 14, 2026), [Sample essay] (Nov 30, 2026)')
+  check('“Documents” leads back to the list', (await write()).list === 'Essays: [Tech Cultural Infrastructure, by Niv], [[Sample essay], by [Author]] / New: New Document')
   check('nothing went wrong on the way (Write, with a sample essay)', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
   await t.ctx.close()
 
@@ -729,9 +750,9 @@ const check = (name, ok, detail = '') => {
   p = t.page
   await p.waitForSelector(`${WR}[data-open] .wr-list`, { timeout: 20000 })
   await p.waitForTimeout(700)
-  const shelf = await p.evaluate((WR) => { const f = document.querySelector(`${WR} .wr-file[data-file="essay:tech-cultural-infrastructure"]`); return f ? { says: [...f.children].filter((el) => !el.classList.contains('wr-thumb')).map((el) => el.textContent).join(''), first: f.closest('ul').querySelectorAll('.wr-file')[1] === f } : null }, WR)
-  check('Write opens on its list, and the Manifesto is in it, the first of the essays, by its own title, who wrote it and the day of its reading edition', !!shelf && shelf.first && shelf.says === 'Tech Cultural Infrastructure, by Niv, Aug 14, 2026', JSON.stringify(shelf))
-  await p.locator(`${WR} .wr-file[data-file="essay:tech-cultural-infrastructure"]`).click()
+  const shelf = await p.evaluate((WR) => { const f = document.querySelector(`${WR} [data-file="essay:tech-cultural-infrastructure"]`); return f ? { says: f.getAttribute('aria-label'), first: f.closest('ul').querySelector('[data-file]') === f } : null }, WR)
+  check('Write opens on its list, and the Manifesto is in it, the first of the essays, named by its own title and who wrote it', !!shelf && shelf.first && shelf.says === 'Tech Cultural Infrastructure, by Niv', JSON.stringify(shelf))
+  await p.locator(`${WR} [data-file="essay:tech-cultural-infrastructure"]`).click()
   await p.waitForSelector(`${WR} .wr-text`, { timeout: 8000 })
   await p.waitForFunction((WR) => [...document.querySelectorAll(`${WR} .wr-text img`)].every((img) => img.complete), WR, { timeout: 20000 }).catch(() => {})
   await p.waitForTimeout(1200)
@@ -771,7 +792,11 @@ const check = (name, ok, detail = '') => {
   await p.goto(`${BASE}?still&empty&open=write`, { waitUntil: 'load' })
   // (on its list, and then the Manifesto: Dom's own screenshots are of the dark desk)
   await p.waitForSelector(`${WR}[data-open] .wr-list`, { timeout: 20000 })
-  await p.locator(`${WR} .wr-file[data-file="essay:tech-cultural-infrastructure"]`).click()
+  await p.waitForTimeout(500)
+  // (the catalog on the dark desk: the list's ground darkens, and the page in a tile is still white, as paper is)
+  const darkCat = await catalog()
+  check('with the desk dark, the essays’ catalog is five across still, each tile its white page', !!darkCat && darkCat.cols === 5 && darkCat.tiles[0].ground === 'rgb(255, 255, 255)' && darkCat.tiles[0].written === 0, JSON.stringify(darkCat))
+  await p.locator(`${WR} [data-file="essay:tech-cultural-infrastructure"]`).click()
   await p.waitForSelector(`${WR} .wr-text`, { timeout: 8000 })
   await p.waitForTimeout(900)
   wr = await write()

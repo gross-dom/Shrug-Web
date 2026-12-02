@@ -1494,3 +1494,126 @@ article.ml-msg[data-at] .ml-mini,
     width: min(566px, calc(100% - 80px));
   }
 }
+
+/* ---- Mail, locked (apps/Mail.tsx, MailLocked; Dom, 2 Dec: "Superhuman app should be password protected"): one
+   quiet page in the window's white, in the manner of a locked exchange's (above): a lock, what this is, the
+   password's field with the eye at its end that shows what was typed, and Unlock in Mail's violet. A wrong one is
+   said in one line under it. */
+.ml-gate {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 40px 40px 80px;
+  color: var(--ml-ink-3);
+  text-align: center;
+}
+
+.ml-gate h1 {
+  margin: 10px 0 10px;
+  color: var(--ml-ink);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.ml-gate__field {
+  position: relative;
+  display: block;
+  width: 260px;
+}
+
+.ml-gate__field input {
+  display: block;
+  width: 100%;
+  height: 34px;
+  padding: 0 38px 0 12px;
+  border: 1px solid #d2d2d7;
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ml-ink);
+  font: inherit;
+  font-size: 13.5px;
+  text-align: left;
+  outline: none;
+  transition: border-color 0.12s ease, box-shadow 0.12s ease;
+}
+
+.ml-gate__field input::placeholder {
+  color: var(--ml-ink-3);
+}
+
+.ml-gate__field input:focus {
+  border-color: var(--ml-violet);
+  box-shadow: 0 0 0 3px rgba(106, 79, 217, 0.22);
+}
+
+.ml-gate__field[data-bad] input {
+  border-color: #d70015;
+}
+
+.ml-gate__eye {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  color: var(--ml-ink-2);
+  transform: translateY(-50%);
+}
+
+.ml-gate__eye:hover {
+  background: #f2f2f4;
+}
+
+.ml-gate__eye:focus-visible,
+.ml-gate__go:focus-visible {
+  outline: 2px solid var(--ml-violet);
+  outline-offset: 2px;
+}
+
+.ml-gate__go {
+  width: 260px;
+  height: 32px;
+  margin-top: 6px;
+  border-radius: 8px;
+  background: var(--ml-violet);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.ml-gate__go:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.ml-gate__go:not(:disabled):hover {
+  filter: brightness(1.08);
+}
+
+.ml-gate__said {
+  min-height: 18px;
+  margin: 4px 0 0;
+  color: #c4000f;
+  font-size: 12.5px;
+}
+
+/* (a Hall of Fame email's line on where it was made public, set as the line on what an exchange led to) */
+.ml-source a {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: 6px;
+  color: var(--ml-violet);
+  font-weight: 500;
+}
+
+.ml-source a:hover {
+  text-decoration: underline;
+}
