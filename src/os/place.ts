@@ -6,6 +6,7 @@ import { SITE } from '../data/site'
 import { ALL_PAINTS } from '../data/workspace'
 import { bookView, contactsFor, conversationView, FAQS_FOLDER, MY_CARD, noteView, pieceView, STUDIO } from '../phone/apps/routes'
 import { ALIASES, APP_IDS, type AppId } from './apps'
+import { BOOK_CATALOG } from './doors'
 
 // Where a visitor is, as an address says it: `?open=portfolio&at=varda` is the
 // portfolio with Varda open, `?open=faqs&at=4` the fourth question, and
@@ -21,6 +22,8 @@ import { ALIASES, APP_IDS, type AppId } from './apps'
 // Workspace on that chair, `?open=vip&at=card` My VIP on the card's own page. They are the addresses the links
 // in the store's own pages carry (store/src/desk.ts, `onDesk`), so that one opened in a tab or a window of
 // its own lands here, on the desk or the phone, and not on the store's pages alone (Dom, 1 Dec).
+// (A face of a store that is not its front goes by a name of its own: `?open=books&at=all` is Read's Book
+// Store on its Catalog. os/doors.ts, BOOK_CATALOG.)
 
 /** An app, and what is open in it: a company, a question, a conversation. */
 export interface Spot {
@@ -119,7 +122,9 @@ export function placeOfSpot(spot: Spot): { stack?: string[]; sheet: string | nul
   // a chair the studio (whoever arrives has had its color picked for them: os/Desktop.tsx). My VIP has no
   // screen of its own for the card, and opens as it does
   if (spot.app === 'store' && spot.at) return { stack: [pieceView(spot.at)], sheet: null }
-  if (spot.app === 'books' && spot.at) return { stack: [bookView(spot.at)], sheet: null }
+  // (the desk's Book Store has two faces, and an address may name the second, Catalog: a phone's Book Store is
+  // one shelf with everything on it, so that is its front: os/doors.ts, BOOK_CATALOG)
+  if (spot.app === 'books' && spot.at && spot.at !== BOOK_CATALOG) return { stack: [bookView(spot.at)], sheet: null }
   if (spot.app === 'workspace' && chairAt(spot.at)) return { stack: [STUDIO], sheet: null }
   return { sheet: null }
 }

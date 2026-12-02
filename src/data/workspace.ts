@@ -103,6 +103,9 @@ export const CHIP = 0.14
 export const shadedOn = (color: string) => inkOn(color) === '#fff' && 1.05 / (lightOf(color, CHIP) + 0.05) < READ
 
 // ---- Notable Owners: people who own one, with their words. Only owners who have agreed to be named appear.
+// (On the desk, Notable Owners in Workspace's bar is Dom's document now, which opens in Preview: Dom, 1 Dec;
+// data/notable-owners.ts. The page of cards these made in the window is gone. They are still read by the line
+// under a color's dots in the studio, which names two of them, and by the phone's own Notable Owners screen.)
 
 export interface Owner {
   name: string

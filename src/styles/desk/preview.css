@@ -92,6 +92,10 @@
 
 /* The sidebar: each page small, its number under it, and the one it is on lying on a rounded ground */
 .pv-thumbs {
+  /* (what is in it that is set out of the flow, the word "Page" a screen reader is given before each number, is
+     set from here and scrolls with it: a document of seventy pages has thumbnails far below the window's foot,
+     and those words would otherwise lie there, under the window, and let the whole window be scrolled to them) */
+  position: relative;
   display: flex;
   flex: none;
   flex-direction: column;
@@ -199,6 +203,19 @@ aside.pv-thumbs {
 
 .pv-canvas {
   display: block;
+}
+
+/* A page that is a picture of itself (Workspace's Notable Owners): the picture fills it, and until it has
+   come the page is the deck's own dark, so that a page being fetched is not a white card among black ones */
+.pv-picture {
+  display: block;
+  background: #0b0b0c;
+}
+
+.pv-picture img {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
 /* "Prepared for" and the reader's name: under the pages, and there however far down they are read */

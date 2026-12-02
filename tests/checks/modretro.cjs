@@ -207,8 +207,12 @@ const check = (name, ok, detail = '') => {
   b = await bar()
   check('…and it is the shelf again, with no balance in its bar', b.shelf && !b.page && b.name === 'ModRetro*' && b.wallet === null, JSON.stringify({ name: b.name, shelf: b.shelf, page: b.page }))
   // (it is the one store's book, sold from two windows: Read, which has it too, was told)
+  // (Read opens on Home, its books as photographs with nothing written on them: how a book stands is said on
+  // Catalog, the other of its Book Store's two faces. Dom, 1 Dec)
   await p.locator('.dock [data-dock-app="books"]').click()
-  await p.waitForSelector(`${R}[data-open] .bk-open`, { timeout: 20000 })
+  await p.waitForSelector(`${R}[data-open] button.bk-photo`, { timeout: 20000 })
+  await p.locator(`${R} .ss-window__bar [role="tab"]`, { hasText: 'Catalog' }).click()
+  await p.waitForSelector(`${R} .bk-open`, { timeout: 20000 })
   await p.waitForTimeout(700)
   const inRead = await p.locator(`${R} .bk-open`).first().evaluate((el) => `${el.querySelector(':scope > b').textContent}: ${el.querySelector('.bk-tab')?.textContent.trim() ?? ''}`)
   check('bought here, it is theirs in Read as well: its cover there says they own it', inRead === 'Chromatic: You own this', inRead)

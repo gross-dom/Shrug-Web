@@ -43,7 +43,7 @@ This table is read off the code (where each rule lives is at the foot), and `tes
 | **The game in 2002 (Change Era)** | Plays | Plays | Plays | Plays. Getting through it was worth 300 points to an account until 1 Dec; it awards nothing now |
 | **Something in the store that Shrug keeps to a group** (Products → Visible to) | Not shown | Not shown | Shown, if their Role's group is ticked | Shown, if LPs or their fund is ticked |
 
-Everything else is open to everyone: Portfolio, Group Chat, Notes (the FAQs), Case Studies (its private ones are private to everyone alike), the one-pager, Wallpapers, Song, YouTube, ModRetro, Hall of Fame, Notepad, Weather, QuickTime Player.
+Everything else is open to everyone: Portfolio, Group Chat, Notes (the FAQs), Case Studies (its private ones are private to everyone alike), the one-pager, Workspace's Notable Owners (a document that opens in Preview, from WS's bar), Wallpapers, Song, YouTube, ModRetro, Hall of Fame, Notepad, Weather, QuickTime Player.
 
 Notes on the table:
 

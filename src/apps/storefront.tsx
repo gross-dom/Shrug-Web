@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState, type KeyboardEvent } from 'react'
 import { ChevronLeft } from 'lucide-react'
 import { POINTS } from '../../store/shared/rules'
 import { PointsMark } from '../../store/src/brand'
@@ -201,6 +201,39 @@ export function StoreBack({ to, onBack, className }: { to: string; onBack: () =>
       <span className="sr-only">Back to </span>
       {to}
     </button>
+  )
+}
+
+/** The faces of a store, in the middle of its bar: one control of two or three parts, which changes what the
+ * window holds (Dom, 1 Dec: Read's Book Store has Home and Catalog, Own is to have Cinematic, Gallery and
+ * Catalog, and "This design system is consistent throughout the product"). It is the control My VIP has for
+ * Read, Write and Own, made the stores' one: a Mac's segmented control, a track with one lit segment that
+ * slides from the part that was picked to the one that is. To the keyboard it is a list of tabs: one stop,
+ * Left and Right along the parts, Home and End to their ends, and what the keyboard lands on is picked, as a
+ * Mac's control picks it. Its look is one rule (styles/apps.css, .storeparts), which also sets it in the
+ * middle of the window, and not of what the bar has left after the window's lights: a window whose bar is
+ * not the stores' black says only what it is drawn in (--storeparts-track and the three beside it).
+ * `name` is the window's own short name for it: each part's id is `<name>-tab-<part's id>`, which is what the
+ * panel the parts change (`panel`, its id) is labelled by. */
+export function StoreParts<Part extends string>({ label, parts, at, onPick, name, panel, className }: { /** What the control is, read out: "What My VIP shows". */ label: string; /** The parts, in their order: what each goes by, and the word on it. */ parts: readonly { id: Part; name: string }[]; /** The part that is picked. */ at: Part; onPick: (part: Part) => void; name: string; panel: string; /** A name of the window's own for it, beside the one it has everywhere. */ className?: string }) {
+  const on = Math.max(0, parts.findIndex((part) => part.id === at))
+  const keys = (e: KeyboardEvent<HTMLDivElement>) => {
+    const to = e.key === 'ArrowRight' ? (on + 1) % parts.length : e.key === 'ArrowLeft' ? (on - 1 + parts.length) % parts.length : e.key === 'Home' ? 0 : e.key === 'End' ? parts.length - 1 : -1
+    if (to < 0) return
+    e.preventDefault()
+    onPick(parts[to]!.id)
+    e.currentTarget.querySelector<HTMLElement>(`[data-part="${parts[to]!.id}"]`)?.focus()
+  }
+  return (
+    <div className={className ? `storeparts ${className}` : 'storeparts'} role="tablist" aria-label={label} style={{ ['--n' as string]: parts.length, ['--at' as string]: on }} onKeyDown={keys}>
+      {/* (the lit segment has the window's own name too, where the control has one: `mv-seg__lit` in My VIP) */}
+      <span className={className ? `storeparts__lit ${className}__lit` : 'storeparts__lit'} aria-hidden />
+      {parts.map((part) => (
+        <button key={part.id} type="button" role="tab" id={`${name}-tab-${part.id}`} data-part={part.id} aria-selected={at === part.id} aria-controls={panel} tabIndex={at === part.id ? 0 : -1} onClick={() => onPick(part.id)}>
+          {part.name}
+        </button>
+      ))}
+    </div>
   )
 }
 

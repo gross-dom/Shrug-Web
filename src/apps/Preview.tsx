@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronRight, Download, FileQuestion, Lock, Maximize2, Pan
 import { ONE_PAGER as PAGE } from '../data/onepager'
 import { Window } from '../kit/window'
 import { docsOf, account, askLogIn } from '../os/account'
-import { ONE_PAGER, paperOf, preview, type Paper, type Sheet } from '../os/papers'
+import { ONE_PAGER, paperOf, preview, type Paper, type Picture, type Sheet } from '../os/papers'
 import { useStore } from '../os/store'
 import { closeApp, wm } from '../os/wm'
 import { ONE_PAGER_SHEETS } from './preview/OnePager'
@@ -111,6 +111,40 @@ function PdfPage({ pdf, n, w, h, scale, seen }: { pdf: Pdf; n: number; w: number
   return <canvas ref={canvas} className="pv-canvas" style={{ width: Math.round(w * scale), height: Math.round(h * scale) }} />
 }
 
+/** A page that is a picture of itself (Workspace's Notable Owners: os/papers.ts), at any size. Its picture is
+ * fetched when the page is near enough to be seen, and not before: a document of seventy such pages opens by
+ * fetching the two or three in the window. The browser is told how wide the page is drawn and takes the
+ * smallest file that is sharp there; in the sidebar, where a page is 98 wide, it is the small one. Until its
+ * picture has come a page is the plain dark of the deck. */
+function PicturePage({ picture, n, scale, seen }: { picture: Picture; n: number; scale: number; seen: Element | null }) {
+  const wide = Math.round(picture.w * scale)
+  const tall = Math.round(picture.h * scale)
+  const thumb = wide <= SMALL_AT
+  const holder = useRef<HTMLSpanElement>(null)
+  // (a thumbnail is left to the browser, which fetches it as the sidebar is scrolled to it)
+  const [near, setNear] = useState(thumb)
+  useEffect(() => {
+    const el = holder.current
+    if (near || !el) return
+    if (typeof IntersectionObserver === 'undefined') return setNear(true)
+    const watch = new IntersectionObserver((entries) => entries.some((entry) => entry.isIntersecting) && setNear(true), { root: seen, rootMargin: '100% 0px' })
+    watch.observe(el)
+    return () => watch.disconnect()
+  }, [seen, near])
+  return (
+    <span ref={holder} className="pv-picture" data-picture={n} style={{ width: wide, height: tall }}>
+      {near &&
+        (thumb ? (
+          <img src={picture.small} alt="" width={wide} height={tall} loading="lazy" decoding="async" draggable={false} />
+        ) : (
+          <img src={picture.src} srcSet={picture.set} sizes={`${wide}px`} alt={picture.says ? `Page ${n}: ${picture.says}` : `Page ${n}`} width={wide} height={tall} decoding="async" draggable={false} />
+        ))}
+    </span>
+  )
+}
+/** How wide a page is drawn, at most, for it to be shown by its small picture: the sidebar's thumbnail is 98. */
+const SMALL_AT = 110
+
 /** What a paper's pages are, once they can be drawn. A PDF is fetched and opened here. */
 export function useShown(paper: Paper | null, again: number): Shown {
   const [shown, setShown] = useState<Shown>({ is: 'loading' })
@@ -119,6 +153,10 @@ export function useShown(paper: Paper | null, again: number): Shown {
     if (paper.pages.kind === 'sheets') {
       const sheets = paper.pages.sheets
       return setShown({ is: 'pages', leaves: sheets.map((sheet) => ({ w: sheet.w, h: sheet.h, draw: (scale) => <SheetPage sheet={sheet} scale={scale} /> })) })
+    }
+    if (paper.pages.kind === 'pictures') {
+      const pictures = paper.pages.pictures
+      return setShown({ is: 'pages', leaves: pictures.map((picture, at) => ({ w: picture.w, h: picture.h, draw: (scale, seen) => <PicturePage picture={picture} n={at + 1} scale={scale} seen={seen} /> })) })
     }
     // One that is not theirs is not asked for at all: the server would only say so
     if (paper.ask) return setShown({ is: 'not-yours' })
@@ -227,6 +265,19 @@ export function PreviewApp() {
     el.scrollTo({ top: Math.max(0, page.offsetTop - 24) })
     setAt(n)
   }, [])
+  // The sidebar keeps the page that is being read in sight, as a Mac's does: a document of seventy pages has more
+  // thumbnails than the sidebar holds, and the one picked would otherwise be left behind as the pages are read.
+  // (Only the sidebar is moved, and only as far as brings the thumbnail in.)
+  const sidebar = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const nav = sidebar.current
+    const cell = nav?.querySelector<HTMLElement>('.pv-thumbcell[aria-current]')
+    if (!nav || !cell) return
+    const room = nav.getBoundingClientRect()
+    const r = cell.getBoundingClientRect()
+    if (r.top < room.top + 8) nav.scrollTop += r.top - room.top - 8
+    else if (r.bottom > room.bottom - 8) nav.scrollTop += r.bottom - room.bottom + 8
+  }, [at, thumbs, leaves])
   const step = (by: number) => leaves && goTo(Math.max(0, Math.min(leaves.length - 1, at + by)))
   const zoomBy = (by: number) => setZoom(Math.max(LEAST, Math.min(MOST, scale * by)))
 
@@ -334,7 +385,7 @@ export function PreviewApp() {
         {paper && leaves && (
           <>
             {thumbs && (
-              <nav className="pv-thumbs" aria-label="Pages">
+              <nav ref={sidebar} className="pv-thumbs" aria-label="Pages">
                 {leaves.map((leaf, n) => {
                   const wide = leaf.w > leaf.h
                   const small = 98 / leaf.w

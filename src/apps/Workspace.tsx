@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from
 import { Play, Rotate3d, X } from 'lucide-react'
 import { catalogOf, galleryOf, type Slide } from '../../store/src/pictures'
 import { W_S } from '../data/ws-mark'
+import { NOTABLE_OWNERS_PAGES } from '../data/notable-owners'
 import { ALL_PAINTS, inkOn, MORE, PAINTS, PAPER, shadedOn, type Making, type Paint } from '../data/workspace'
 import { FINISH_WORDS } from '../../store/shared/colors'
 import { Window } from '../kit/window'
@@ -10,6 +11,7 @@ import { isOn } from '../os/address'
 import { shows, useDoor } from '../os/doors'
 import { prefersReducedMotion } from '../os/dom'
 import { launchApp } from '../os/launch'
+import { openNotableOwners } from '../os/papers'
 import { REBUILT } from '../os/rebuilt'
 import { loadShop, useShelf, wantShop } from '../os/shop'
 import { useStore } from '../os/store'
@@ -36,17 +38,22 @@ import { EraShop } from './EraShop'
 // that chair inside this window (storefront.tsx), dark, as ArtStore's is (Dom, 27 Nov): the same checkout as
 // everywhere, in dollars, with their points to bring it down and their address already on file.
 //
-// Two more things are in its bar: BTS, a wall of how a chair is made, and Notable Owners. Each has a way back.
+// Three more things are in its bar: Catalog, every color by a photograph; BTS, a wall of how a chair is made;
+// and Notable Owners, which is no page of this window but a document: its pill opens it in Preview, in front,
+// and this window stays as it was behind (Dom, 1 Dec: "Notable owners button in WS opens the Notable owners
+// PDF in a preview style app, rather than the current web-page that shows up". os/papers.ts,
+// `openNotableOwners`; data/notable-owners.ts. The page it was, six cards of words, is gone from the window;
+// the line under a color's dots that names two owners is as it was, and opens the document too.)
 // (The way back is the one every store's bar has, storefront.tsx: Dom, 1 Dec, "Simple back button within all
 // stores… Unify". On the colors the bar's head is Workspace's name. Anywhere else it is the way back, saying
-// where it leads: "‹ Workspace" from a color's studio, the color from Catalog, BTS, Notable Owners and the
+// where it leads: "‹ Workspace" from a color's studio, the color from Catalog and BTS and the
 // page a chair is bought on, and "‹ Catalog" from a page come to from the catalogue. Until then the studio's
 // only way back was the name itself, and the others had a pill of their own that said "Back to …".)
 //
 // The chair is a 3D model, turned by dragging (workspace/stage.ts). Until it has loaded, and wherever a
 // browser cannot draw in 3D, a drawing of the chair in the same paint stands where it will be.
 
-type View = 'first' | 'studio' | 'owners' | 'bts' | 'catalog' | 'buy'
+type View = 'first' | 'studio' | 'bts' | 'catalog' | 'buy'
 
 /** The catalogue (Dom, 27 Nov): every color by one upright photograph of it, in the colors' own order. A color
  * with no photograph is left out of it. */
@@ -356,8 +363,12 @@ function WorkspaceToday() {
                 BTS
               </button>
             )}
-            {OWNERS_SHOWN.length > 0 && (
-              <button type="button" className="pill" aria-pressed={view === 'owners'} onClick={() => setView(view === 'owners' ? home : 'owners')}>
+            {/* (Notable Owners is a document, and opens in Preview, in front, with this window left as it is behind:
+                Dom, 1 Dec, "Notable owners button in WS opens the Notable owners PDF in a preview style app, rather
+                than the current web-page that shows up". So the pill is a plain button, and is never pressed in: it
+                was a page of cards in this window. os/papers.ts) */}
+            {NOTABLE_OWNERS_PAGES.length > 0 && (
+              <button type="button" className="pill" data-owners onClick={() => openNotableOwners('.wf[data-app="workspace"] .pill[data-owners]')}>
                 Notable Owners
               </button>
             )}
@@ -478,8 +489,9 @@ function WorkspaceToday() {
                 <button type="button" className="fl-dot more" style={{ color: ink }} aria-label="More colors" aria-haspopup="dialog" onClick={() => setMore(true)} />
               </div>
               {/* Who owns one, under the colors: on the way to buying it. (Nobody is said to own one of the sixteen more.) */}
+              {/* (pressed, it opens what the bar's pill opens: the document, in Preview. It led to the page of cards) */}
               {owners.length > 0 && !chosen.paint.more && (
-                <button type="button" className="fl-owners" style={{ ['--nudge' as string]: `${room.nudge}px` }} onClick={() => setView('owners')}>
+                <button type="button" className="fl-owners" style={{ ['--nudge' as string]: `${room.nudge}px` }} onClick={() => openNotableOwners('.wf[data-app="workspace"] .fl-owners')}>
                   {/* (words alone: the dots of color that stood before them read as more colors to pick, Niv, 27 Nov) */}
                   <span>
                     Notable Owners: <b>{owners.slice(0, 2).map((owner) => owner.name).join(', ')}</b>
@@ -517,25 +529,6 @@ function WorkspaceToday() {
                 </button>
               )}
             </div>
-          </div>
-        </div>
-      )}
-      {view === 'owners' && (
-        <div className="ow">
-          <h1 className="sr-only">Notable Owners</h1>
-          <div className="ow-grid">
-            {OWNERS_SHOWN.map((owner, i) => {
-              const paint = ALL_PAINTS.find((p) => p.id === owner.paint) ?? PAINTS[0]!
-              return (
-                <article key={i} className="ow-card" style={{ background: ground(paint), color: inkOn(paint.color) }}>
-                  <q>“{owner.words}”</q>
-                  <footer>
-                    <b>{owner.name}</b>
-                    {owner.of} · {paint.name}
-                  </footer>
-                </article>
-              )
-            })}
           </div>
         </div>
       )}

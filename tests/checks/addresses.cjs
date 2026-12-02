@@ -76,6 +76,9 @@ const check = (name, ok, detail = '') => {
     ['?open=vip', 'myvip', ''],
     ['?open=artstore', 'store', ''],
     ['?open=books', 'books', ''],
+    // (the desk's Book Store has two faces, and Catalog has an address of its own: a phone's Book Store is one
+    // shelf with everything on it, so that address is Read's front there, and names no book)
+    ['?open=books&at=all', 'books', ''],
     ['?open=workspace', 'workspace', ''],
     ['?open=preview', 'preview', ''],
     ['?open=updates', 'updates', ''],

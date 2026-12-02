@@ -391,6 +391,19 @@ const TABLE = {
     await p.waitForTimeout(300)
     await close(p, 'books')
 
+    // ---- WS: Notable Owners, a document that opens in Preview, is anyone's (Dom, 1 Dec: "Notable owners button in
+    //      WS opens the Notable owners PDF in a preview style app". preview.cjs holds what the document is)
+    await fromDock(p, 'workspace')
+    await p.waitForSelector(`${WIN('workspace')}[data-open] .wxbar .pill`, { timeout: 20000 })
+    await p.waitForTimeout(600)
+    await p.locator(`${WIN('workspace')} .wxbar .pill`, { hasText: 'Notable Owners' }).click()
+    await p.waitForSelector(`${P}[data-open] .pv-pages .pv-picture`, { timeout: 20000 }).catch(() => {})
+    await p.waitForTimeout(900)
+    const deck = await p.evaluate((P) => { const w = document.querySelector(P); return { front: document.querySelector('.wf[data-active]')?.dataset.app ?? null, name: w?.querySelector('.pvbar__title b')?.textContent ?? null, tag: w?.querySelector('.pvbar__private')?.textContent.trim() ?? null, pages: w?.querySelectorAll('.pv-pages .pv-page').length ?? 0, asks: (w?.querySelectorAll('.v-empty').length ?? 0) + document.querySelectorAll('.account').length } }, P)
+    check(`${T.says}: WS’s Notable Owners opens in Preview, in front, every page of it, with no Private tag on it and nothing asked of them`, deck.front === 'preview' && deck.name === 'Notable Owners.pdf' && deck.tag === null && deck.pages >= 60 && deck.asks === 0, JSON.stringify(deck))
+    await close(p, 'preview')
+    await close(p, 'workspace')
+
     // ---- My VIP: a store picked for whoever is looking (myvip.cjs holds it in full); behind its cog, a card,
     // which is a member's (and nobody has points)
     await fromDock(p, 'myvip')

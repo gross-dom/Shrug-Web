@@ -284,6 +284,106 @@ const check = (name, ok, detail = '') => {
   check('a phone asked for the one-pager by an address arrives in it, the phone’s own app: its two pages, and no window of the desk’s', !phone.locked && phone.app === 'preview' && phone.windows === 0 && phone.pages === 2 && !!phone.headline, JSON.stringify(phone))
   await t.ctx.close()
 
+  // ---- Workspace's Notable Owners (Dom, 1 Dec: "Notable owners button in WS opens the Notable owners PDF in a
+  // preview style app, rather than the current web-page that shows up"). A document of Preview's that is anyone's:
+  // nobody is asked to log in. Dom's PDF is seventy pages of photographs and 19 MB, and is not kept in the site:
+  // the document is a picture of each page (src/data/notable-owners.ts; tools/notable-owners.py makes them), and
+  // a page's picture is fetched as the page comes into view. There being no file of it, Download is switched off.
+  // A page is left out by its number in "leftOut" in src/data/notable-owners.json: what is held here is held of
+  // whatever pages are not.
+  {
+    const DECK = require('../../src/data/notable-owners.json')
+    const KEPT = DECK.pages.filter((page) => !DECK.leftOut.includes(page.n))
+    const two = (n) => String(n).padStart(2, '0')
+    const WS = '.wf[data-app="workspace"]'
+    const AT = 'workspace/notable-owners/'
+    t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty' })
+    p = t.page
+    /** Every picture of the document the page has asked for, by its file's name: 03.webp, 03-m.webp, 03-s.webp. */
+    const asked = []
+    p.on('request', (request) => request.url().includes(AT) && asked.push(request.url().split('/').pop()))
+    await p.waitForTimeout(1600)
+    await p.locator('.dock [data-dock-app="workspace"]').click()
+    await p.waitForSelector(`${WS}[data-open] .wxbar .pill`, { timeout: 20000 })
+    await p.waitForTimeout(900)
+    check('the document has its pages, some seventy of them, each with its size and its words, and nothing of it is fetched while it is shut', KEPT.length >= 60 && KEPT.length === DECK.pages.length - DECK.leftOut.length && KEPT.every((page) => page.w > page.h && page.w >= 1800 && typeof page.says === 'string') && asked.length === 0, JSON.stringify({ pages: KEPT.length, leftOut: DECK.leftOut, asked: asked.length }))
+    await p.locator(`${WS} .wxbar .pill`, { hasText: 'Notable Owners' }).click()
+    await p.waitForSelector(`${P}[data-open] .pv-pages .pv-picture img`, { timeout: 20000 })
+    await p.waitForTimeout(1500)
+    b = await bar(p)
+    pg = await pages(p)
+    const wsBehind = await p.evaluate((WS) => ({ open: document.querySelector(WS).hasAttribute('data-open'), front: document.querySelector(WS).hasAttribute('data-active'), first: !!document.querySelector(`${WS} .wx-first`) }), WS)
+    check('WS’s pill opens it in Preview, in front, at Preview’s own size, with nobody asked to log in; WS is open behind it, on its colors as it was; and Preview is in the Dock after the rule', (await front(p)) === 'preview' && (await p.evaluate((P) => { const r = document.querySelector(P).getBoundingClientRect(); return `${Math.round(r.width)}x${Math.round(r.height)}` }, P)) === '980x720' && (await p.locator(`.account, ${P} .v-empty`).count()) === 0 && wsBehind.open && !wsBehind.front && wsBehind.first && (await dock(p)) === `${A.DOCK_IDS.map((id) => (id === 'workspace' ? 'workspace*' : id)).join(' ')} | preview*`, JSON.stringify({ front: await front(p), wsBehind, dock: await dock(p) }))
+    check(`its bar has its name, “Notable Owners.pdf”, over which page it is on of ${KEPT.length}, with no Private tag and Full Screen to press; and Download is switched off, there being no file of it to save, which the button says`, b.name === 'Notable Owners.pdf' && b.tag === null && b.sub === `Page 1 of ${KEPT.length}` && !b.noFull && b.noDownload && b.download === 'Download: switched off for this document', JSON.stringify(b))
+    // (a page is 1920 by 1080 points, wider than it is tall: it is fitted to the window's width, so the first is
+    // whole in the window with the head of the second under it, and the sidebar has every page small)
+    const deck = await p.evaluate((P) => { const w = document.querySelector(P); const main = w.querySelector('.pv-main').getBoundingClientRect(); const all = [...w.querySelectorAll('.pv-pages .pv-page')]; const r = all.map((page) => page.getBoundingClientRect()); const thumb = w.querySelector('.pv-thumb').getBoundingClientRect(); return { pages: all.length, first: `${Math.round(r[0].width)}x${Math.round(r[0].height)}`, shape: +(r[0].width / r[0].height).toFixed(2), fills: Math.round(main.width - r[0].width), second: r[1].top < main.bottom && r[1].top > r[0].bottom, wideOver: w.querySelector('.pv-main').scrollWidth - w.querySelector('.pv-main').clientWidth, thumb: `${Math.round(thumb.width)}x${Math.round(thumb.height)}`, thumbsIn: [...w.querySelectorAll('.pv-thumbcell')].every((cell) => cell.getBoundingClientRect().right <= w.querySelector('.pv-thumbs').getBoundingClientRect().right) } }, P)
+    check('every page is there and each has its thumbnail down the side, the first picked; a page is as wide as the window lets it be and whole in it, sixteen by nine, with the next page beginning under it; nothing is wider than the window', pg.n === KEPT.length && pg.thumbs === KEPT.length && pg.on === 0 && pg.whole && pg.forWhom === null && deck.shape === 1.78 && deck.fills >= 40 && deck.fills <= 70 && deck.second && deck.wideOver <= 0 && deck.thumb === '98x55' && deck.thumbsIn, JSON.stringify({ pg, deck }))
+    // What a page is: a picture, named by its number and its words; the first is the first page of Dom's file that is not left out
+    const shown = await p.evaluate(async (P) => { const w = document.querySelector(P); const imgs = [...w.querySelectorAll('.pv-pages .pv-picture img')]; await Promise.all(imgs.map((img) => (img.complete ? null : new Promise((done) => { img.addEventListener('load', done, { once: true }); img.addEventListener('error', done, { once: true }); setTimeout(done, 8000) })))); return { held: w.querySelectorAll('.pv-pages .pv-picture').length, drawn: imgs.map((img) => ({ of: img.closest('.pv-picture').dataset.picture, file: (img.currentSrc || img.src).split('/').pop(), there: img.complete && img.naturalWidth > 300, alt: img.alt, sharp: img.naturalWidth >= img.getBoundingClientRect().width * Math.min(devicePixelRatio, 2) - 1, whole: Math.abs(img.naturalWidth / img.naturalHeight - img.getBoundingClientRect().width / img.getBoundingClientRect().height) < 0.02 })), canvases: w.querySelectorAll('.pv-pages canvas').length } }, P)
+    check('a page is a picture of itself, whole and sharp at the size it is drawn, and is named to a screen reader by its number and its words; the first is the first page of Dom’s file', shown.canvases === 0 && shown.held === KEPT.length && shown.drawn.length >= 1 && shown.drawn.every((d) => d.there && d.sharp && d.whole && /^\d\d(-m)?\.webp$/.test(d.file)) && shown.drawn[0].file.startsWith(two(KEPT[0].n)) && shown.drawn[0].alt === (KEPT[0].says ? `Page 1: ${KEPT[0].says}` : 'Page 1'), JSON.stringify(shown.drawn.slice(0, 3)))
+    // (opening it does not fetch seventy pictures: the pages in the window and a window's height beyond it, and the
+    // thumbnails the sidebar has in sight or near it)
+    const large = () => [...new Set(asked.filter((name) => /^\d\d(-m)?\.webp$/.test(name)).map((name) => name.slice(0, 2)))]
+    const opened = large()
+    check('opening it fetches the pages that are in the window or near it, a handful, and not the seventy: the last page has not been asked for, in any size but perhaps its thumbnail', opened.length >= 1 && opened.length <= 6 && !opened.includes(two(KEPT[KEPT.length - 1].n)) && shown.drawn.length === opened.length, JSON.stringify({ pages: opened, thumbs: asked.filter((name) => /-s\.webp$/.test(name)).length }))
+    // The last page, from its thumbnail: it is turned to, and its picture is fetched then
+    await p.locator(`${P} .pv-thumbcell`).last().click()
+    await p.waitForFunction((P) => !![...document.querySelectorAll(`${P} .pv-pages .pv-picture`)].pop()?.querySelector('img')?.complete, P, { timeout: 15000 }).catch(() => {})
+    await p.waitForTimeout(900)
+    b = await bar(p)
+    const last = await p.evaluate((P) => { const img = [...document.querySelectorAll(`${P} .pv-pages .pv-picture`)].pop().querySelector('img'); return img ? { file: (img.currentSrc || img.src).split('/').pop(), there: img.complete && img.naturalWidth > 300, alt: img.alt } : null }, P)
+    check('the last page’s thumbnail turns to it: the bar says so, and its picture is fetched then, and not the pages passed over on the way', b.sub === `Page ${KEPT.length} of ${KEPT.length}` && !!last && last.there && last.file.startsWith(two(KEPT[KEPT.length - 1].n)) && last.alt.startsWith(`Page ${KEPT.length}`) && large().length <= opened.length + 6, JSON.stringify({ sub: b.sub, last, pages: large().length }))
+    // (seventy thumbnails are more than the sidebar holds: it keeps the one that is being read in sight, as a Mac's does)
+    const side = () => p.evaluate((P) => { const nav = document.querySelector(`${P} .pv-thumbs`); const cells = [...nav.querySelectorAll('.pv-thumbcell')]; const on = nav.querySelector('.pv-thumbcell[aria-current]'); const a = nav.getBoundingClientRect(); const r = on.getBoundingClientRect(); return { on: cells.indexOf(on), seen: r.top >= a.top - 1 && r.bottom <= a.bottom + 1, window: Math.round(document.querySelector(P).getBoundingClientRect().top) } }, P)
+    await p.locator(`${P} .pv-main`).focus()
+    await p.keyboard.press('Home')
+    await p.waitForTimeout(600)
+    const atFirst = await side()
+    await p.keyboard.press('End')
+    await p.waitForTimeout(600)
+    const atLast = await side()
+    await p.keyboard.press('ArrowLeft')
+    await p.waitForTimeout(500)
+    const before = await side()
+    check('the sidebar keeps the page being read in sight: with the keyboard in the pages, Home turns to the first and its thumbnail is picked and in sight, End to the last and so is its, and Left to the one before; the window itself does not move', atFirst.on === 0 && atFirst.seen && atLast.on === KEPT.length - 1 && atLast.seen && before.on === KEPT.length - 2 && before.seen && atFirst.window === atLast.window, JSON.stringify({ atFirst, atLast, before }))
+    // A page left out is no page of the document, and none of its pictures is in the site
+    const strays = []
+    for (const n of DECK.leftOut) for (const tail of ['', '-m', '-s']) if ((await p.request.get(new URL(`${AT}${two(n)}${tail}.webp`, BASE).href)).status() !== 404) strays.push(`${two(n)}${tail}.webp`)
+    const kept = (await p.request.get(new URL(`${AT}${two(KEPT[0].n)}.webp`, BASE).href)).status()
+    check('no picture of a page that is left out is in the site, and no page that is left out has been asked for; a page that is shown has its picture', strays.length === 0 && kept === 200 && !asked.some((name) => DECK.leftOut.includes(Number(name.slice(0, 2)))), JSON.stringify({ leftOut: DECK.leftOut, strays, kept }))
+    // The address names it while it is in front, and a reload comes back to it
+    const tail = () => p.url().replace(/^https?:\/\/[^/]+/, '')
+    check('the desk’s address names it while Preview is in front: ?open=preview&at=notable-owners', /[?&]open=preview&at=notable-owners$/.test(tail()), tail())
+    await p.reload({ waitUntil: 'load' })
+    await p.waitForSelector(`${P}[data-open] .pv-pages .pv-picture`, { timeout: 20000 }).catch(() => {})
+    await p.waitForTimeout(1500)
+    b = await bar(p)
+    check('a reload brings Preview back on it, and not on the one-pager', (await front(p)) === 'preview' && b.name === 'Notable Owners.pdf' && (await pages(p)).n === KEPT.length, JSON.stringify(b))
+    // The one-pager, opened after it, is the one-pager: its file can be saved, and the address names no document
+    await p.locator(`[data-desk="one-pager"]`).dblclick()
+    await p.waitForSelector(`${P}[data-open] .pv-pages .op`, { timeout: 20000 }).catch(() => {})
+    await p.waitForTimeout(900)
+    b = await bar(p)
+    check('the one-pager opened after it takes its place in Preview, as it always opened: two pages, Download to press, and the address names no document', b.name === 'One-pager.pdf' && b.sub === 'Page 1 of 2' && !b.noDownload && (await pages(p)).n === 2 && /[?&]open=preview$/.test(tail()), JSON.stringify({ b, at: tail() }))
+    check('nothing went wrong on the way (Notable Owners)', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
+    await t.ctx.close()
+    // An address that names it opens it, for a visitor, with nothing else asked
+    t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty&open=preview&at=notable-owners' })
+    p = t.page
+    await p.waitForSelector(`${P}[data-open] .pv-pages .pv-picture img`, { timeout: 30000 }).catch(() => {})
+    await p.waitForTimeout(1500)
+    b = await bar(p)
+    check('an address that names it, ?open=preview&at=notable-owners, opens Preview in front on it for a visitor: every page, no log-in asked, and the address stays', (await front(p)) === 'preview' && b.name === 'Notable Owners.pdf' && b.sub === `Page 1 of ${KEPT.length}` && (await pages(p)).n === KEPT.length && (await p.locator(`.account, ${P} .v-empty`).count()) === 0 && p.url().endsWith('?still&empty&open=preview&at=notable-owners'), JSON.stringify({ b, at: p.url() }))
+    await t.ctx.close()
+    // (a phone has no screen for it: its WS keeps its own Notable Owners, and the address is the phone's One-pager)
+    t = await A.open(browser, { device: 'iphone', base: BASE, query: 'still&open=preview&at=notable-owners' })
+    await t.page.waitForTimeout(2600)
+    const onPhone = await t.page.evaluate(() => ({ locked: !!document.querySelector('.sb-lock:not([data-leaving])'), app: history.state?.shrug?.app ?? null, pages: document.querySelectorAll('.sb-slot[data-front][data-app="preview"] .pp-page').length, asked: performance.getEntriesByType('resource').filter((entry) => entry.name.includes('workspace/notable-owners/')).length }))
+    check('on a phone that address is the phone’s own One-pager, as ?open=preview always was: its two pages, and nothing of the deck fetched', !onPhone.locked && onPhone.app === 'preview' && onPhone.pages === 2 && onPhone.asked === 0, JSON.stringify(onPhone))
+    await t.ctx.close()
+  }
+
   await browser.close()
   console.log(failed ? `${failed} FAILED` : 'all ok')
   process.exit(failed ? 1 : 0)

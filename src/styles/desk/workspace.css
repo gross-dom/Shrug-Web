@@ -971,59 +971,11 @@
   }
 }
 
-/* ---- Notable Owners */
-
-.ow {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 16px;
-  min-height: 0;
-  padding: 6px 28px 24px;
-}
-
-.ow-grid {
-  display: grid;
-  flex: 1;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  grid-auto-rows: minmax(0, 1fr);
-  gap: 12px;
-  min-height: 0;
-}
-
-.ow-card {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  padding: 20px;
-  overflow: hidden;
-  border-radius: 18px;
-}
-
-.ow-card q {
-  position: relative;
-  z-index: 1;
-  font-size: 18px;
-  font-weight: 600;
-  line-height: 1.28;
-  letter-spacing: -0.015em;
-  quotes: none;
-}
-
-.ow-card footer {
-  position: relative;
-  z-index: 1;
-  font-size: 12.5px;
-}
-
-.ow-card footer b {
-  display: block;
-  font-size: 14px;
-}
+/* ---- Notable Owners is a document now, and opens in Preview (Dom, 1 Dec; apps/Workspace.tsx). It was a page
+   of this window, six cards of words in a grid, and its rules stood here */
 
 /* ---- BTS: how a chair is made, as a wall of pictures and films. Columns of tiles of different heights,
-   each with one line under it: laid out as a wall, where Notable Owners is a grid of cards */
+   each with one line under it */
 
 /* The catalogue (Dom, 27 Nov, after a catalogue of his own): every color by one upright photograph, four to a
    line in a grid that is the same all the way down, on the store's dark ground. Nothing is written on a

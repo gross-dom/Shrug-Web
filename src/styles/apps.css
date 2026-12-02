@@ -3788,6 +3788,77 @@ button.storeback:focus-visible {
   outline-offset: 2px;
 }
 
+/* The faces of a store, in the middle of its bar (apps/storefront.tsx, StoreParts; Dom, 1 Dec: Read's Book
+   Store has Home and Catalog, and "This design system is consistent throughout the product"). It is the
+   control My VIP drew for Read, Write and Own, and this is its only rule: a Mac's segmented control in its
+   dark dress (Apple's Human Interface Guidelines, "Segmented controls": a track with a lit segment, the labels
+   at 13): a 28-high track of rgba(118,118,128,.24) rounded 9, the lit segment #636366 rounded 7 with its soft
+   shadow, inset 2. --n is how many parts it has and --at which of them is lit, counted from nought.
+   It stands in the middle of the window, and not of what the bar has left after the window's lights: so it is
+   set by the bar itself, and takes no room in the row. A window whose bar is not the stores' black says what
+   the control is drawn in there (--storeparts-track, -lit, -ink, -shadow and -ring), and nothing else. */
+.ss-window__bar:has(.storeparts) {
+  position: relative;
+}
+
+.storeparts {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  grid-template-columns: repeat(var(--n, 2), minmax(78px, 1fr));
+  padding: 2px;
+  transform: translate(-50%, -50%);
+  border-radius: 9px;
+  background: var(--storeparts-track, rgba(118, 118, 128, 0.24));
+  font-family: 'Inter Variable', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+}
+
+/* The lit segment: it is one thing, and slides from the part that was picked to the one that is */
+.storeparts__lit {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: 2px;
+  width: calc((100% - 4px) / var(--n, 2));
+  border-radius: 7px;
+  background: var(--storeparts-lit, #636366);
+  box-shadow: var(--storeparts-shadow, 0 3px 8px rgba(0, 0, 0, 0.12), 0 3px 1px rgba(0, 0, 0, 0.04), inset 0 0 0 0.5px rgba(255, 255, 255, 0.06));
+  transform: translateX(calc(var(--at, 0) * 100%));
+  transition: transform 0.26s cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+
+.storeparts button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 28px;
+  padding: 0 16px;
+  border-radius: 7px;
+  color: var(--storeparts-ink, #f5f5f7);
+  font: 500 13px/1 inherit;
+  font-family: inherit;
+  letter-spacing: -0.006em;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.storeparts button[aria-selected='true'] {
+  font-weight: 600;
+}
+
+.storeparts button:focus-visible {
+  outline: 2px solid var(--storeparts-ring, #fff);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .storeparts__lit {
+    transition: none;
+  }
+}
+
 /* A line in the middle of the bar: what the store is, or where in My VIP this is */
 .storebar__says {
   overflow: hidden;

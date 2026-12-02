@@ -107,9 +107,17 @@ const arrived = (p) => p.waitForFunction(() => !document.getElementById('boot') 
   await runIn(await inside('store'), 'desktop Own, a visitor\'s checkout with the address wanting: its fields marked, and what is wrong said over them')
   // Read, to a visitor: the shelf, the Library (where a book that is for members asks a visitor to log in before it
   // opens: Dom, 1 Dec. It asked what the book cost in points, from 30 Nov until points were taken out), and a book's own page
+  // (its Book Store has two faces, chosen by one control of two parts in the middle of the bar: Dom, 1 Dec, "Book
+  // Store to have Home toggle… + Catalog". Home, which it opens on, is Shrug's books as photographs with nothing
+  // written on them, each named to a screen reader; Catalog is the shelf, under its two titles)
   await p.click('[data-dock-app="books"]')
-  await p.waitForSelector('.wf[data-app="books"][data-open] .bk-open', { timeout: 20000 }); await p.waitForTimeout(400)
-  await run(p, 'desktop Read, the shelf', '.wf[data-app="books"]')
+  await p.waitForSelector('.wf[data-app="books"][data-open] button.bk-photo', { timeout: 20000 }); await p.waitForTimeout(400)
+  await run(p, 'desktop Read, Home: Shrug\'s books as their photographs, under the control of two parts', '.wf[data-app="books"]')
+  await p.locator('.wf[data-app="books"] .ss-window__bar [role="tab"]', { hasText: 'Catalog' }).focus(); await p.waitForTimeout(200)
+  await run(p, 'desktop Read, the control with the keyboard on the part that is not picked', '.wf[data-app="books"]')
+  await p.locator('.wf[data-app="books"] .ss-window__bar [role="tab"]', { hasText: 'Catalog' }).click()
+  await p.waitForSelector('.wf[data-app="books"] .bk-main[data-face="catalog"] .bk-open', { timeout: 20000 }); await p.waitForTimeout(500)
+  await run(p, 'desktop Read, Catalog: the shelf, under its two titles', '.wf[data-app="books"]')
   await p.locator('.wf[data-app="books"] .bk-side button', { hasText: 'Library' }).click(); await p.waitForTimeout(300)
   await run(p, 'desktop Read, the Library for a visitor', '.wf[data-app="books"]')
   await p.locator('.wf[data-app="books"] .bk-open[data-reading="locked"]').first().click(); await p.waitForSelector('.wf[data-app="books"] .bk-ask', { timeout: 8000 }); await p.waitForTimeout(300)
@@ -447,9 +455,14 @@ const arrived = (p) => p.waitForFunction(() => !document.getElementById('boot') 
   await p.locator(`${W('workspace')} .bts-tile button`).first().click(); await p.waitForTimeout(500)
   await run(p, 'desktop Workspace, a picture from BTS open large', W('workspace'))
   await p.keyboard.press('Escape'); await p.waitForTimeout(300)
+  // (Notable Owners is a document, which the pill opens in Preview, in front: Dom, 1 Dec. It was a page of cards in
+  // this window. Its pages are pictures, each given its words for someone who cannot see it)
   if (await p.locator(`${W('workspace')} .wxbar .pill`, { hasText: 'Notable Owners' }).count()) {
-    await p.locator(`${W('workspace')} .wxbar .pill`, { hasText: 'Notable Owners' }).click(); await p.waitForTimeout(500)
-    await run(p, 'desktop Workspace, Notable Owners', W('workspace'))
+    await p.locator(`${W('workspace')} .wxbar .pill`, { hasText: 'Notable Owners' }).click()
+    await p.waitForSelector(`${W('preview')}[data-open] .pv-pages .pv-picture img`, { timeout: 20000 }); await p.waitForTimeout(900)
+    await run(p, 'desktop Preview, Workspace’s Notable Owners: a deck whose pages are pictures', W('preview'))
+    await run(p, 'desktop Workspace, behind Preview, with the pill that opened it', W('workspace'))
+    await p.locator(`${W('preview')} .wf__light[data-kind="close"]`).click({ force: true }); await p.waitForTimeout(700)
   }
   await p.locator(`${W('workspace')} .wxbar__back`).click(); await p.waitForTimeout(500)
   await p.locator(`${W('workspace')} .fl-dot[aria-label="Matte Leather"]`).click(); await p.waitForTimeout(700)

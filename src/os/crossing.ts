@@ -7,6 +7,7 @@ import { hasDoor, knock, showing } from './doors'
 import { dockPoint } from './dom'
 import { atCompany, atConversation, atQuestion, companyAt, conversationAt, personAt, questionAt, type Spot } from './place'
 import { exchangeAt, mail, openExchange } from './mail'
+import { paperNamed, preview } from './papers'
 import { activeApp, openApp, wm } from './wm'
 
 // The site changes layout under a visit that is already going: a tablet is
@@ -76,6 +77,9 @@ export function spotOfDesk(): Spot | null {
   // A store, on a thing of its own (a piece, a book, a chair's page; My VIP on the card's): the address names
   // it, as the links in the store's own pages do (os/doors.ts)
   if (hasDoor(front)) return { app: front, at: showing.get()[front] ?? null }
+  // Preview, on a document that is kept with the site and is anyone's (Workspace's Notable Owners): the address
+  // names it. The one-pager is what Preview has when nothing is named; a document of someone's own is never named
+  if (front === 'preview') return { app: front, at: paperNamed(preview.get().paper?.id ?? null)?.id ?? null }
   return { app: front, at: null }
 }
 
@@ -93,6 +97,9 @@ export function showOnDesk(spot: Spot) {
   // A store's window opens on the thing the address names: it is asked at its door (os/doors.ts), and shows
   // its front where it has no such thing
   if (hasDoor(spot.app) && spot.at) knock(spot.app, spot.at)
+  // Preview opens on the document the address names, where it names one that is anyone's (`?open=preview&at=notable-owners`)
+  const paper = spot.app === 'preview' ? paperNamed(spot.at) : null
+  if (paper) preview.set({ paper, wanted: null })
 }
 
 /** The layout has just changed to the iPhone (`compact`) or to the desktop. */

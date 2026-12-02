@@ -3,7 +3,7 @@ import { finder, inbox, notes, openConversation, pickCompany, setFinderView, sho
 import { ROOMS } from '../data/rooms'
 import { FAQS } from '../data/faqs'
 import { COMPANIES, VERTICALS } from '../data/portfolio'
-import { ONE_PAGER, paperKept, preview } from './papers'
+import { ONE_PAGER, paperKept, paperNamed, preview } from './papers'
 import { keptWins, restoreWins, wm, type KeptWins } from './wm'
 
 // The desktop, kept for the tab. A reload (or Back to the page from somewhere
@@ -87,6 +87,8 @@ export function restoreDesk(): boolean {
   // A document of someone's own that Preview had open is gone back to once it is known who is logged in
   // (src/apps/Preview.tsx); with none kept, Preview has the one-pager
   if (typeof kept.paper === 'string' && kept.paper !== ONE_PAGER && /^update:[\w-]+$/.test(kept.paper)) preview.set({ paper: null, wanted: kept.paper })
+  // (and one that is kept with the site and is anyone's, Workspace's Notable Owners, is gone back to at once)
+  else if (typeof kept.paper === 'string' && paperNamed(kept.paper)) preview.set({ paper: paperNamed(kept.paper), wanted: null })
   // A desk with every window closed is a desk too: it comes back empty, not with the conversation opened again
   const had = kept.windows && typeof kept.windows === 'object'
   restoreWins(kept.windows)

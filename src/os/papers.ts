@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { NOTABLE_OWNERS_NAME, NOTABLE_OWNERS_PAGES } from '../data/notable-owners'
 import { account, docsOf, downloadDoc, readDoc, requestDoc, type Doc, type NotHere } from './account'
 import { dockPoint } from './dom'
 import { launchApp } from './launch'
@@ -20,6 +21,18 @@ export interface Sheet {
   draw: () => ReactNode
 }
 
+/** A page that is a picture of itself: its size at 100% (96 to the inch, as a sheet's is), the picture at the
+ * widest it is kept with every size there is (as the browser is told of them), the small one the sidebar
+ * shows, and its words, for someone who cannot see it. */
+export interface Picture {
+  w: number
+  h: number
+  src: string
+  set: string
+  small: string
+  says: string
+}
+
 export interface Paper {
   /** What tells one document from another. */
   id: string
@@ -27,8 +40,10 @@ export interface Paper {
   name: string
   /** Kept to the person it was prepared for: tagged Private, and their name is under its pages. */
   preparedFor: string | null
-  /** Where its pages come from: drawn by the site, or a PDF that is fetched when it is opened. */
-  pages: { kind: 'sheets'; sheets: Sheet[] } | { kind: 'pdf'; read: () => Promise<Uint8Array | NotHere> }
+  /** Where its pages come from: drawn by the site; a PDF that is fetched when it is opened; or a picture of each
+   * page, kept with the site, each fetched as its page comes into view (a deck of photographs too large to
+   * send whole: Workspace's Notable Owners). */
+  pages: { kind: 'sheets'; sheets: Sheet[] } | { kind: 'pdf'; read: () => Promise<Uint8Array | NotHere> } | { kind: 'pictures'; pictures: Picture[] }
   /** Saves it. Null where it is to be read here and not saved. */
   download: (() => unknown) | null
   /** For one that is not theirs to open: whose it is ("Shrug 3": it was written for the LPs of that), and how to ask for it. */
@@ -66,6 +81,36 @@ export function openOnePager() {
   preview.set({ paper: null, wanted: null })
   show('[data-desk="one-pager"] .desk__icon')
 }
+
+/** Workspace's Notable Owners, by the name Preview keeps it under, which is also its name in an address
+ * (`?open=preview&at=notable-owners`). */
+export const NOTABLE_OWNERS = 'notable-owners'
+
+/** A PDF's point is a 72nd of an inch, and a page here is measured at 96 to the inch. */
+const PER_POINT = 96 / 72
+
+/** Notable Owners, as a paper (Dom, 1 Dec: "Notable owners button in WS opens the Notable owners PDF in a
+ * preview style app"): anyone's to read, with nobody asked to log in. It is a picture of each page of Dom's
+ * PDF (src/data/notable-owners.ts says where they come from, and how a page is left out). The PDF is not kept
+ * in the site, so there is nothing to save, and Preview's Download is switched off for it. */
+export const notableOwners: Paper = {
+  id: NOTABLE_OWNERS,
+  name: NOTABLE_OWNERS_NAME,
+  preparedFor: null,
+  pages: { kind: 'pictures', pictures: NOTABLE_OWNERS_PAGES.map((page) => ({ w: page.w * PER_POINT, h: page.h * PER_POINT, src: page.src, set: page.set, small: page.small, says: page.says })) },
+  download: null,
+}
+
+/** Opens it: in Preview, in front, its window coming out of whatever was pressed for it (Workspace's pill, or
+ * the line under a color's dots). Workspace is left as it was, behind. */
+export function openNotableOwners(from: string | null = null) {
+  preview.set({ paper: notableOwners, wanted: null })
+  show(from)
+}
+
+/** A document that is kept with the site and is anyone's, by the name it goes by: what an address that names
+ * one opens, and what a reload goes back to (os/crossing.ts, os/deskmemory.ts). Null for any other name. */
+export const paperNamed = (name: string | null): Paper | null => (name === NOTABLE_OWNERS ? notableOwners : null)
 
 /** A document of the Updates folder, as Preview has it. One that is theirs is fetched and read; one written
  * for others says so, and can be asked for from there. */

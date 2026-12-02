@@ -34,6 +34,12 @@ export const SETTINGS_PAGE = 'settings'
  * Read.) */
 export const libraryDoor = (of: string) => `library:${of.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-')}`
 
+/** …and to open its Book Store on Catalog, the second of its two faces (Dom, 1 Dec: "Book Store to have Home
+ * toggle… + Catalog"; Home is its front, and is not said: apps/Books.tsx). `?open=books&at=all` is Read on
+ * everything that can be had. It is not `catalog`, the word on the control, because that is a book: the store
+ * has WS Catalog under that very name, and `?open=books&at=catalog` is, and stays, that book's page. */
+export const BOOK_CATALOG = 'all'
+
 const shut = { at: null, n: 0 }
 /** What each has been asked to open on, and how many times it has been asked: asked for the same thing twice, it opens on it twice. */
 export const doors = createStore<Record<Door, { at: string | null; n: number }>>({ store: shut, books: shut, workspace: shut, myvip: shut, modretro: shut })

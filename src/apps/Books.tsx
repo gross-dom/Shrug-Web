@@ -6,14 +6,14 @@ import { shotsOf } from '../../store/src/pictures'
 import { shipsWhen } from '../../store/src/words'
 import { Window } from '../kit/window'
 import { account, askLogIn, logIn } from '../os/account'
-import { libraryDoor, shows, useDoor } from '../os/doors'
+import { BOOK_CATALOG, doors, libraryDoor, shows, useDoor } from '../os/doors'
 import { focusFirst, focusLost, useReturnFocus } from '../os/focus'
 import { unlock, useLibrary } from '../os/library'
 import { useShelf, wantShop } from '../os/shop'
 import { useStore } from '../os/store'
 import { wm } from '../os/wm'
 import { ReaderBar, ReaderPages, useReading } from './Reader'
-import { Balance, StoreBack, StoreFrame, type FrameHandle } from './storefront'
+import { Balance, StoreBack, StoreFrame, StoreParts, type FrameHandle } from './storefront'
 import { PointsMark } from '../../store/src/brand'
 import '../styles/desk/books.css'
 import { useThen } from '../os/era'
@@ -25,6 +25,19 @@ import { EraShop } from './EraShop'
 // page, which is the store's (store/, in a frame: storefront.tsx): its photographs, what it costs in
 // dollars, their points to bring that down, and the same checkout as everywhere, with the address already
 // on file. Nothing else is sold here: art is in ArtStore and the chair in Workspace.
+//
+// The Book Store has two faces, chosen by one control of two parts in the middle of the window's bar (Dom, 1
+// Dec: "Book Store to have Home toggle (our books without titles like in the ArtStore) + Catalog. Catalog =
+// Images w/ info beneath. Home/Other = No images -> Beautiful photos that you need to click in. This design
+// system is consistent throughout the product"). The control is the one My VIP has for Read, Write and Own,
+// and every store's (storefront.tsx, StoreParts). Home, which it opens on, is Shrug's own books as their
+// photographs and nothing else: no name, no price and no tag is written on one or under it, as nothing is on
+// Own's front; each is whole, in a tile of its own shape, and is named to a screen reader. Catalog is
+// everything that can be had, each a cover with what is known of it beneath: Shrug's books under "Books from
+// Shrug", then the ones it loves, bought on Amazon, under "Books we love". A book opens on its page from
+// either, and the way back from that page leads to the face it was opened from. The address follows the face
+// (`?open=books&at=all` is Catalog: os/doors.ts, BOOK_CATALOG). The control is in the bar on those two faces
+// and nowhere else: not in the Library, on a book's page or in the reader.
 //
 // The Library is the books that can be read here (src/data/editions.ts): a book there opens in the reader
 // (Reader.tsx), a page at a time, as the Mac's Books reads one. It is open to anyone: a preview is.
@@ -71,6 +84,25 @@ function Cover({ book, n }: { book: Product; n: number }) {
   )
 }
 
+/** A book as Home shows it: its own photograph, whole (the tile is the photograph's shape, so nothing of it is
+ * cut off and nothing is left round it); or, for a book with no photograph yet, its cover drawn from its
+ * title, which is all there is to show of it. */
+function Photograph({ book, n }: { book: Product; n: number }) {
+  const shot = shotsOf(book)[0]
+  // (a row of Home is up to some 520 high, and a photograph as wide as that makes it: the file is chosen for that width)
+  if (shot) return <img src={shot.small} srcSet={shot.set} sizes={shot.set && shot.aspect ? `${Math.round(520 * shot.aspect)}px` : undefined} alt="" loading="lazy" decoding="async" draggable={false} style={shot.at && !shot.aspect ? { objectPosition: shot.at } : undefined} />
+  return <Cover book={book} n={n} />
+}
+/** How wide a book's photograph is for its height. A book with none, or one whose shape is not known, has an upright tile. */
+const shapeOf = (book: Product) => shotsOf(book)[0]?.aspect ?? 0.8
+
+/** The Book Store's two faces, as its control names them. */
+type Face = 'home' | 'catalog'
+const FACES: { id: Face; name: string }[] = [
+  { id: 'home', name: 'Home' },
+  { id: 'catalog', name: 'Catalog' },
+]
+
 /** A cover for a book the store does not list (or has not answered about yet): its title, as above. */
 const Plain = ({ title, n }: { title: string; n: number }) => (
   <span className="bk-drawn" aria-hidden style={{ background: `linear-gradient(160deg, ${TONES[n % TONES.length]}, #101114)` }}>
@@ -91,6 +123,8 @@ function BooksToday() {
   }, [open])
   const shelf = useShelf('books')
   const [side, setSide] = useState<'store' | 'library'>('store')
+  /** Which face the Book Store shows: Home, unless an address asked for Catalog as the window was made (its door, below). */
+  const [face, setFace] = useState<Face>(() => (doors.get().books.at === BOOK_CATALOG ? 'catalog' : 'home'))
   /** The book whose page is open, if one is: the store's own page for it, in the frame. */
   const [reading, setReading] = useState<string | null>(null)
   // The frame is made the first time a book is opened, and kept
@@ -105,9 +139,9 @@ function BooksToday() {
   // Its door (os/doors.ts): asked from outside to open on a book, an address that names one, it opens the Book
   // Store on that book's page. And what it is showing is said, for the desk's address to follow
   // (asked for a book of the Library, `library:in-their-words`, which is what My VIP asks for one, it opens that
-  // book in the reader: below, once the store has said how its books stand)
-  useDoor('books', (id) => (EDITIONS.some((edition) => libraryDoor(edition.of) === id) ? setWanted(id) : (setOpen1(null), setSide('store'), openBook(id))))
-  useEffect(() => shows('books', reading), [reading])
+  // book in the reader: below, once the store has said how its books stand. And asked for Catalog, the Book
+  // Store's second face, it opens the Book Store on it, with no book open)
+  useDoor('books', (id) => (id === BOOK_CATALOG ? (setOpen1(null), setReading(null), setSide('store'), setFace('catalog')) : EDITIONS.some((edition) => libraryDoor(edition.of) === id) ? setWanted(id) : (setOpen1(null), setSide('store'), openBook(id))))
 
   const books = shelf?.products ?? []
   const orderOf = (book: Product) => shelf?.orders.find((order) => order.productId === book.id && order.status !== 'Refunded')
@@ -181,6 +215,16 @@ function BooksToday() {
   }, [wanted, shelf]) // eslint-disable-line react-hooks/exhaustive-deps
   const read = useReading(open1 ? editionOf(open1) : null)
   const shut = () => setOpen1(null)
+  /** The Book Store is on one of its two faces, with nothing over it: the control is in the bar. */
+  const faced = side === 'store' && !reading && !read
+  // (a book's page is named by the book; Catalog by its own name; Home, the front, and the Library by nothing)
+  useEffect(() => shows('books', reading ?? (faced && face === 'catalog' ? BOOK_CATALOG : null)), [reading, faced, face])
+  // A face, or a place, that is turned to begins at its top. (Coming back from a book's page is not that: the
+  // shelf is where it was left)
+  const scroller = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (scroller.current) scroller.current.scrollTop = 0
+  }, [side, face])
   // Closed with a book open, the window opens on the Library again
   useEffect(() => {
     if (!open) setOpen1(null)
@@ -241,6 +285,8 @@ function BooksToday() {
           Read
         </b>
       )}
+      {/* (the Book Store's two faces, in the middle of the window: the control sets itself there, and takes no room in the row) */}
+      {faced && <StoreParts label="What the Book Store shows" parts={FACES} at={face} onPick={setFace} name="bk" panel="bk-panel" />}
       {reading ? <b className="bkbar__title">{book ? book.name : 'Read'}</b> : <span aria-hidden />}
       <Balance className="storebar__wallet bkbar__wallet" />
     </div>
@@ -262,10 +308,17 @@ function BooksToday() {
             {EDITIONS.length > 0 && <small>{EDITIONS.length}</small>}
           </button>
         </nav>
-        <section className="bk-main" aria-label={side === 'library' ? 'Library' : 'Book Store'} data-autofocus tabIndex={-1}>
-          <header className="bk-head">
-            <h1>{side === 'library' ? 'Library' : 'Book Store'}</h1>
-          </header>
+        {/* (the Book Store is what its control's two parts change: it is their panel, and is named by the one that is picked) */}
+        <section className="bk-main" ref={scroller} data-face={side === 'store' ? face : undefined} {...(faced ? { id: 'bk-panel', role: 'tabpanel', 'aria-labelledby': `bk-tab-${face}` } : { 'aria-label': side === 'library' ? 'Library' : 'Book Store' })} data-autofocus tabIndex={-1}>
+          {side === 'library' ? (
+            <header className="bk-head">
+              <h1>Library</h1>
+            </header>
+          ) : (
+            // (neither face has the place's name written over it: Home is photographs and nothing else, and
+            // Catalog's two shelves each have a title of their own)
+            <h1 className="sr-only">Book Store</h1>
+          )}
           {side === 'library' ? (
             // The books that can be read here. They are the reader's own, so they are here whatever the store says
             EDITIONS.length === 0 ? (
@@ -298,29 +351,65 @@ function BooksToday() {
               </ol>
             )
           ) : !shelf ? (
-            <ol className="bk-shelf" aria-busy="true" aria-label="Opening the Book Store">
-              {[0, 1, 2, 3, 4].map((n) => (
-                <li key={n} className="bk-book bk-book--wait" aria-hidden>
-                  <span className="bk-cover" />
-                </li>
-              ))}
-            </ol>
+            face === 'home' ? (
+              <ol className="bk-home" aria-busy="true" aria-label="Opening the Book Store">
+                {[0.93, 0.78].map((shape, n) => (
+                  <li key={n} aria-hidden style={{ ['--a' as string]: shape }}>
+                    <span className="bk-photo" />
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <ol className="bk-shelf" aria-busy="true" aria-label="Opening the Book Store">
+                {[0, 1, 2, 3, 4].map((n) => (
+                  <li key={n} className="bk-book bk-book--wait" aria-hidden>
+                    <span className="bk-cover" />
+                  </li>
+                ))}
+              </ol>
+            )
           ) : shelf.down ? (
             <p className="bk-none" role="status">
               The Book Store isn’t answering. Nothing was charged. Close this window and open it again in a moment.
             </p>
-          ) : books.length === 0 ? (
+          ) : (face === 'home' ? ours : books).length === 0 ? (
             <p className="bk-none">No books just now. New ones land here first.</p>
+          ) : face === 'home' ? (
+            // Home: Shrug's own books and nothing of anyone else's, each its photograph, whole, with nothing
+            // written on it or under it (Dom, 1 Dec: "our books without titles like in the ArtStore… Beautiful
+            // photos that you need to click in"). The tiles run in rows, and those of a row are one height, as
+            // Own's do. A book is named to a screen reader, and pressed, opens on its own page
+            <ol className="bk-home" aria-label="Books from Shrug">
+              {ours.map((b, n) => (
+                <li key={b.id} style={{ ['--a' as string]: shapeOf(b).toFixed(3) }}>
+                  <button type="button" className="bk-photo" aria-label={b.name} onClick={() => openBook(b.id)}>
+                    <Photograph book={b} n={n} />
+                  </button>
+                </li>
+              ))}
+            </ol>
           ) : (
-            // Shrug's own first, and after them, under a heading of their own, the books it likes, which are bought
-            // on Amazon (Dom, 1 Dec: "We should prioritise ours at the top, but also share theirs")
+            // Catalog: everything that can be had, each a cover with what is known of it beneath. Shrug's own
+            // first, and after them the books it likes, which are bought on Amazon (Dom, 1 Dec: "We should
+            // prioritise ours at the top, but also share theirs"), each shelf under a title of its own, and the
+            // two titles one size, which is the Library's (Dom, 1 Dec: "Increase size of Books we love title".
+            // It was a small grey label, and Shrug's own shelf had the place's name over it)
             <>
-              <ol className="bk-shelf">{ours.map((b, n) => tile(b, n, ours.length))}</ol>
+              {ours.length > 0 && (
+                <>
+                  <header className="bk-head">
+                    <h2 id="bk-ours">Books from Shrug</h2>
+                  </header>
+                  <ol className="bk-shelf" aria-labelledby="bk-ours">
+                    {ours.map((b, n) => tile(b, n, ours.length))}
+                  </ol>
+                </>
+              )}
               {theirs.length > 0 && (
                 <>
-                  <h2 className="bk-sub" id="bk-loved">
-                    Books we love
-                  </h2>
+                  <header className="bk-head">
+                    <h2 id="bk-loved">Books we love</h2>
+                  </header>
                   <ol className="bk-shelf" aria-labelledby="bk-loved">
                     {theirs.map((b, n) => tile(b, n, theirs.length))}
                   </ol>

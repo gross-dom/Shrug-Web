@@ -8,6 +8,8 @@
 // shown and can buy it at, and a member's, the VIP price, which a member is shown under the MSRP struck
 // through. The Dock's icon takes the color and keeps it.
 // (The 3D is drawn where the browser can; the demo shows templated owners and film tiles.)
+// (Notable Owners is a document, which the bar's pill and the line under a color's dots open in Preview, in front,
+// with WS left as it was behind: Dom, 1 Dec. It was a page of six cards in this window. preview.cjs holds the document.)
 //   node workspace.cjs http://127.0.0.1:4273/
 const A = require('./lib.cjs')
 const BASE = process.argv[2] || A.BASE
@@ -179,16 +181,34 @@ const check = (name, ok, detail = '') => {
   // ---- who owns one, under the colors
   const owned = await p.evaluate((W) => { const o = document.querySelector(`${W} .fl-owners`); if (!o) return null; const d = document.querySelector(`${W} .fl-dock`).getBoundingClientRect(); return { says: o.innerText.replace(/\s+/g, ' ').trim(), faces: o.querySelectorAll('i, img, .face, span[aria-hidden]').length, under: o.getBoundingClientRect().top >= d.bottom - 2 } }, W)
   check('under the colors is who owns one, on the way to buying it: in words alone, with no dots of color before them', !!owned && /^Notable Owners: .+ and \d+ more$/.test(owned.says) && owned.under && owned.faces === 0, JSON.stringify(owned))
+  // (Notable Owners is a document, and opens in Preview: Dom, 1 Dec, "Notable owners button in WS opens the Notable
+  // owners PDF in a preview style app, rather than the current web-page that shows up". The page of six cards that
+  // was in this window is gone. What the document is, page by page, is held in preview.cjs)
+  const DECK = require('../../src/data/notable-owners.json')
+  const PAGES = DECK.pages.filter((page) => !DECK.leftOut.includes(page.n)).length
+  const PV = '.wf[data-app="preview"]'
+  /** Preview, if it is open: the window in front, the document's name and what its bar says of it, how many pages it has, and anything that asks for a log-in. */
+  const inPreview = async () => {
+    await p.waitForSelector(`${PV}[data-open] .pv-pages .pv-page`, { timeout: 20000 }).catch(() => {})
+    await p.waitForTimeout(900)
+    return p.evaluate((PV) => { const w = document.querySelector(PV); return w?.hasAttribute('data-open') ? { front: document.querySelector('.wf[data-active]')?.dataset.app ?? null, name: w.querySelector('.pvbar__title b')?.textContent ?? null, says: w.querySelector('.pvbar__sub')?.textContent.trim() ?? null, pages: w.querySelectorAll('.pv-pages .pv-page').length, asks: w.querySelectorAll('.v-empty').length + document.querySelectorAll('.account').length } : null }, PV)
+  }
   await p.locator(`${W} .fl-owners`).click()
-  await p.waitForTimeout(700)
+  let deck = await inPreview()
   s = await studio()
-  const ow = await p.evaluate((W) => { const o = document.querySelector(`${W} .ow`); return { cards: o.querySelectorAll('.ow-card').length, seen: [...o.querySelectorAll('h1, h2, p')].filter((e) => !e.closest('.ow-card') && !e.classList.contains('sr-only') && e.getClientRects().length && getComputedStyle(e).position !== 'absolute').map((e) => e.textContent.trim()), text: o.innerText } }, W)
-  check('it opens Notable Owners: a grid of cards, each in its owner’s color, with a way back to the color being looked at, and no heading or note over the cards', s.view === 'owners' && ow.cards === 6 && s.back === 'Back to Scuderia Red' && s.pills === 'Catalog | BTS | Notable Owners*' && ow.seen.length === 0 && !/People who own one|Only owners who have agreed/i.test(ow.text), JSON.stringify({ s: s.pills, ow: { cards: ow.cards, seen: ow.seen } }))
-  check('an owner’s card is their words, their name and their color: no picture of the chair on it', (await p.locator(`${W} .ow-card`).count()) === 6 && (await p.locator(`${W} .ow-card img, ${W} .ow-card canvas`).count()) === 0)
-  await p.locator(`${W} .wxbar__back`).click()
-  await p.waitForTimeout(600)
+  check('pressed, it opens Notable Owners, the document, in Preview, in front: every page of it, with nobody asked to log in; WS is behind it as it was, in the studio of the color being looked at, with no page of cards in it', deck?.front === 'preview' && deck.name === 'Notable Owners.pdf' && deck.says === `Page 1 of ${PAGES}` && deck.pages === PAGES && PAGES >= 60 && deck.asks === 0 && s.view === 'studio' && s.name === 'Scuderia Red' && s.back === 'Back to WS' && (await p.locator(`${W} .ow, ${W} .ow-card`).count()) === 0, JSON.stringify({ deck, view: s.view, name: s.name, back: s.back }))
+  await p.locator(`${PV} .wf__light[data-kind="close"]`).click({ force: true })
+  await p.waitForTimeout(800)
+  const pill = () => p.locator(`${W} .wxbar .pill`, { hasText: 'Notable Owners' })
+  check('Preview closed, WS is in front again, in that studio; its bar has Catalog, BTS and Notable Owners, and Notable Owners is a plain button: it says nothing of being pressed, as a pill that turns the window to a view of its own does', (await p.evaluate(() => document.querySelector('.wf[data-active]')?.dataset.app ?? null)) === 'workspace' && (await studio()).view === 'studio' && (await studio()).pills === 'Catalog | BTS | Notable Owners' && (await pill().getAttribute('aria-pressed')) === null && (await p.locator(`${W} .wxbar .pill`, { hasText: 'BTS' }).getAttribute('aria-pressed')) === 'false', JSON.stringify({ pills: (await studio()).pills, pressed: await pill().getAttribute('aria-pressed') }))
+  await pill().click()
+  deck = await inPreview()
   s = await studio()
-  check('Back returns to the chair, in the color it was', s.view === 'studio' && s.name === 'Scuderia Red', JSON.stringify({ view: s.view, name: s.name, back: s.back }))
+  check('the pill opens the same document in Preview, in front, on its first page, and leaves WS behind it as it was: the same studio, the same color, and the pill still not pressed in', deck?.front === 'preview' && deck.name === 'Notable Owners.pdf' && deck.says === `Page 1 of ${PAGES}` && deck.pages === PAGES && deck.asks === 0 && s.view === 'studio' && s.name === 'Scuderia Red' && s.pills === 'Catalog | BTS | Notable Owners' && (await pill().getAttribute('aria-pressed')) === null, JSON.stringify({ deck, view: s.view, name: s.name, pills: s.pills }))
+  await p.locator(`${PV} .wf__light[data-kind="close"]`).click({ force: true })
+  await p.waitForTimeout(800)
+  s = await studio()
+  check('and with Preview closed again it is the chair, in the color it was', s.view === 'studio' && s.name === 'Scuderia Red', JSON.stringify({ view: s.view, name: s.name, back: s.back }))
   // (Dom, 1 Dec: "Simple back button within all stores. Niv didn't know that clicking the name would take him back…
   // Unify." In a color's studio the only way back to the colors was Workspace's name itself)
   check('in a color’s studio the bar’s left is the way back to the colors, “‹ WS”, where the W/S mark stands on the colors: the name is not there to be the way back', s.back === 'Back to WS' && s.backFirst === true && s.home === null, JSON.stringify({ back: s.back, first: s.backFirst, home: s.home }))
@@ -222,7 +242,7 @@ const check = (name, ok, detail = '') => {
   // (Dom, 27 Nov: fourteen photographs of the chairs being made, and no films. Nothing is written on the wall;
   // what each shows is said to someone who cannot see it)
   check('BTS is in the bar, and opens a wall of how a chair is made: fourteen photographs, each its own and whole at its own shape, no films, with no title over it and no line under any; each is named by what it shows', s.view === 'bts' && s.pills === 'Catalog | BTS* | Notable Owners' && wall.tiles === 14 && wall.photos === 14 && wall.films === 0 && wall.says === 0 && wall.files === 14 && wall.whole === 14 && wall.named === 14 && wall.loaded && wall.seen.length === 0, JSON.stringify({ s: s.pills, wall }))
-  check('it is laid out as a wall, not as Notable Owners’ grid of cards: columns of pictures of different heights', wall.display !== 'grid' && wall.columns >= 3 && wall.heights >= 2, JSON.stringify(wall))
+  check('it is laid out as a wall: columns of pictures of different heights', wall.display !== 'grid' && wall.columns >= 3 && wall.heights >= 2, JSON.stringify(wall))
   // (scrolled down first: the viewer is the window's, wherever the wall has been scrolled to)
   await p.evaluate((W) => { document.querySelector(`${W} .bts`).scrollTop = 300 }, W)
   await p.waitForTimeout(300)

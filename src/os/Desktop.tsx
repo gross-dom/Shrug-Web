@@ -12,6 +12,7 @@ import { keepDesk, restoreDesk, returning } from './deskmemory'
 import { mail } from './mail'
 import { showing as storesShowing } from './doors'
 import { dockPoint } from './dom'
+import { preview } from './papers'
 import { addressable, addressOf, chairAt, movedAt, personAt, placeOfSpot } from './place'
 import { saver, startSaver } from './saver'
 import { Arriving, Stalled, unfetched } from './Stalled'
@@ -220,7 +221,7 @@ export function Desktop() {
         // An address the page may not write: it keeps the one it has
       }
     }
-    const stops = [wm, finder, notes, inbox, mail, storesShowing].map((store) => store.subscribe(tell))
+    const stops = [wm, finder, notes, inbox, mail, storesShowing, preview].map((store) => store.subscribe(tell))
     tell()
     return () => {
       stopKeeping()
