@@ -1,4 +1,4 @@
-import { awardFor, countOf, discounted, dueCents, fmtPoints, forVisitor, listingOfViewer, manyOf, mayHave, numberOf, onFile, POINTS, priceFor, promoLine, promoOf, PUBLIC, refusalOf, STARTING_POINTS, takesPromo, times, updateOf, VISITOR, wayOf, type Listing, type Member, type Order, type OrderStatus, type Price, type Promo, type Product, type Update, type Viewer } from '../shared/rules'
+import { asksAddress, awardFor, countOf, discounted, dueCents, fmtPoints, forVisitor, listingOfViewer, manyOf, mayHave, numberOf, onFile, POINTS, priceFor, promoLine, promoOf, PUBLIC, refusalOf, STARTING_POINTS, takesPromo, times, updateOf, VISITOR, wayOf, type Listing, type Member, type Order, type OrderStatus, type Price, type Promo, type Product, type Update, type Viewer } from '../shared/rules'
 import { ART_LINES, ART_SIZE } from '../shared/art'
 import { PRIVATE_COLLECTION } from '../shared/collection'
 import { NEW_ART } from '../shared/new-art'
@@ -6,7 +6,7 @@ import { BOOK_LINES } from '../shared/books'
 import { COLOR_LINES, MORE_COLORS } from '../shared/colors'
 import { LOVED_LINES } from '../shared/loved'
 import { SAMPLE_CODES, SAMPLE_DOMAINS, samplePdf } from '../shared/sample'
-import { save, type Asked, type Backend, type Failed, type Placed, type Who } from './backend'
+import { save, storeBase, type Asked, type Backend, type Failed, type Placed, type Who } from './backend'
 
 // A stand-in for the server, for the click-through demo only. It lives in the browser, sends no email, takes
 // no money and talks to nothing. It shares the card page's own demo (the same people, the same balance, kept
@@ -200,6 +200,41 @@ const write = (key: string, value: unknown) => {
 }
 
 const card = () => read<CardState>(CARD, { pick: 'founder', session: null })
+
+// ---- The demo's stand-in for Stripe's checkout page (Dom, 2 Dec: "pop open a Stripe checkout page"). The demo
+// has no server and no Stripe: "Pay with card" opens the store's own page in their place (stripe.tsx), which is
+// told what is being paid for by the session kept here, places the demo's order with what it was given, and
+// keeps that order with the session, for the page that opened it to be handed (`paid`).
+const CHECKOUTS = 'shrugdemo.checkout.v1'
+/** A session on the stand-in's page: what was asked, what it is and what it comes to, whether it is posted, the
+ * member's email and name it begins with (none for a visitor), how the page is drawn, and once it is paid, the order. */
+export interface StandIn {
+  asked: Asked
+  what: string
+  cents: number
+  ships: boolean
+  email: string
+  name: string
+  look: 'dark' | 'light'
+  done?: Placed | Failed
+}
+/** A session on the stand-in's page, as it is kept. */
+export const standIn = (session: string): StandIn | null => read<Record<string, StandIn>>(CHECKOUTS, {})[session] ?? null
+/** Pays a session on the stand-in's page: the demo's order is placed with what that page was given (the email, and
+ * where it goes and whose name it is under, for a thing that is posted), and kept with the session. */
+export async function payStandIn(session: string, given: { email: string; name: string; shipTo: string }): Promise<Placed | Failed> {
+  const was = standIn(session)
+  if (!was) return { error: 'unknown' }
+  if (was.done && 'ok' in was.done) return was.done
+  const placed = await demo.paid('demo', { ...was.asked, email: given.email, name: given.name, ...(given.shipTo ? { shipTo: given.shipTo } : {}) })
+  // (one that did not go through is said on that page, and nothing is kept: it can be tried again there)
+  if ('error' in placed) return placed
+  const done: Placed = { ...placed, ...(given.shipTo ? { shipTo: given.shipTo } : {}) }
+  const all = read<Record<string, StandIn>>(CHECKOUTS, {})
+  if (all[session]) all[session]!.done = done
+  write(CHECKOUTS, all)
+  return done
+}
 /** An order of a framed piece kept in this browser from before it was called Museum (1 Dec, evening) goes by
  * its name now: "Outatime, Framed Wood" is "Outatime, Museum", in My VIP as on its page. */
 const named = <O extends { productId: string; productName: string }>(order: O): O => (/^art-\d+-framed$/.test(order.productId) ? { ...order, productName: order.productName.replace(/,\s*Framed(?:\s+Wood)?\s*$/i, ', Museum') } : order)
@@ -368,7 +403,25 @@ export const demo: Backend = {
     if (promo && 'error' in promo) return promo
     return { ok: true, demo: true, cents: dueCents(discounted(times(product, countOf(product, asked.count)), takesPromo(product) ? promo : null), member ? (asked.points ?? 0) : 0) }
   },
-  async paid(_payment, asked) {
+  async checkout(asked, look) {
+    // (what it costs is worked out as a payment's is, and refused as one is: a code it does not know, a thing
+    // they may not see)
+    const started = await demo.pay(asked)
+    if ('error' in started) return started
+    const { member, state } = now()
+    const product = shelves(kept()).find((p) => p.id === asked.product)!
+    const session = `cs_demo_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`
+    const all = read<Record<string, StandIn>>(CHECKOUTS, {})
+    all[session] = { asked, what: product.name + (asked.option ? `, ${asked.option.replace(/\s#[0-9a-f]{3,8}$/i, '')}` : '') + ((asked.count ?? 1) > 1 ? ` × ${asked.count}` : ''), cents: started.cents, ships: asksAddress(product), email: member ? (state.session?.email ?? '') : (asked.email ?? ''), name: member?.name || (asked.name ?? ''), look }
+    write(CHECKOUTS, all)
+    return { ok: true, url: `${storeBase()}?checkout=${session}&look=${look}`, session, cents: started.cents }
+  },
+  async paid(payment, asked) {
+    // A session on the demo's stand-in for Stripe's page: the order it placed there, once it has (stripe.tsx)
+    if (payment.startsWith('cs_demo_')) {
+      await lag(200)
+      return read<Record<string, StandIn>>(CHECKOUTS, {})[payment]?.done ?? { error: 'unpaid' }
+    }
     await lag(900)
     const state = card()
     if (state.session?.member) return place(asked, true)

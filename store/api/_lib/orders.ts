@@ -4,7 +4,7 @@ import { keepAddress, listed, phoneOn, rowFor, rowOf } from './members.js'
 import { orderOf, productOf } from './catalogue.js'
 import { sendOrder, sendReferralUsed } from './emails/send.js'
 import { keptOf, promoEntered, type Taken } from './promos.js'
-import { intentOf, type Intent } from './stripe.js'
+import { paymentOf, type Intent } from './stripe.js'
 import { awardFor, countOf, discounted, dueCents, fitPoints, forVisitor, manyOf, numberOf, onFile, soldOut, takesPromo, times, wayOf, written, type Address, type Order, type OrderStatus, type Product } from '../../shared/rules.js'
 
 // Placing an order: the row in Orders, the points off the balance, one fewer on the shelf, and its receipt
@@ -126,9 +126,13 @@ const shipToOf = (intent: Intent) => {
  * were spent elsewhere meanwhile, the price was changed, or the code it was begun with is not what it was),
  * nothing more is taken and the order is marked for Shrug to look at. */
 export async function settle(paymentId: string, forMember?: string): Promise<{ order: Order; points: number; awarded: number; member: Row } | { error: 'unpaid' | 'unknown' }> {
-  const intent = await intentOf(paymentId)
+  // (a payment, or a session paid on Stripe's own page: either is read as a payment is, _lib/stripe.ts, `paymentOf`)
+  const intent = await paymentOf(paymentId)
   if (intent.status !== 'succeeded') return { error: 'unpaid' }
-  const productRow = await one(T.products, intent.metadata.product ?? '')
+  // (a payment with nothing written on it is not one the store began: the one Stripe makes under a session, whose
+  // order is the session's)
+  if (!intent.metadata?.product) return { error: 'unknown' }
+  const productRow = await one(T.products, intent.metadata.product)
   if (!productRow) return { error: 'unknown' }
   // A visitor's payment (api/pay.ts): the email and address they paid with make their account, a standard
   // one, unless that address has one already, and the order is that account's

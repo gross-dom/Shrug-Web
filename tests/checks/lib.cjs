@@ -269,9 +269,30 @@ exports.youtube = (ctx) =>
     ctx.route('https://www.youtube-nocookie.com/**', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>YouTube player (stand-in)</title><body style="margin:0;background:#000"></body>' })),
   ])
 
+/** Apple's script for its Apple Pay button (store/src/Pay.tsx: Dom, 2 Dec, "we should be using Apple Design system
+ * for the Pay with apple pay button"), as the checks have it: never fetched from Apple. Answered with a stand-in
+ * (`APPLE_PAY`), which defines `<apple-pay-button>` as a plain capsule in the style it is given (black or white),
+ * with a button inside it that says "Pay with Apple Pay" to a reader, as Apple's own says it; or, with
+ * `as: 'down'`, not answered at all (the store then draws its own button of that shape, in words). What Apple's
+ * own button draws is Apple's, and is not held here (nor can it be). */
+exports.APPLE_PAY = `
+customElements.define('apple-pay-button', class extends HTMLElement {
+  connectedCallback() {
+    if (this.shadowRoot) return
+    const root = this.attachShadow({ mode: 'open' })
+    const dark = this.getAttribute('buttonstyle') === 'black'
+    root.innerHTML = '<style>:host{display:inline-block}div{box-sizing:border-box;width:var(--apple-pay-button-width,140px);height:var(--apple-pay-button-height,30px);border-radius:var(--apple-pay-button-border-radius,4px);background:' + (dark ? '#000' : '#fff') + '}</style><div role="button" tabindex="0" aria-label="Pay with Apple Pay"></div>'
+    root.firstElementChild.nextElementSibling.addEventListener('keydown', (e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), this.click()))
+    window.__applePay = (window.__applePay || 0) + 1
+  }
+})
+`
+exports.applePay = (ctx, as) => ctx.route('https://applepay.cdn-apple.com/**', (route) => (as === 'down' ? route.fulfill({ status: 503, contentType: 'text/plain', body: '' }) : route.fulfill({ status: 200, contentType: 'text/javascript', body: exports.APPLE_PAY })))
+
 /** Opens the site as a device. opts: device | {w,h,touch,dpr}, query, base, reducedMotion, colorScheme, forcedColors,
  * locale, timezoneId, userAgent, network ('slow3g' | 'fast3g' | '4g' | 'offline'), cpu (slowdown factor), js (false to
- * turn scripts off), goto (false to open nothing yet). */
+ * turn scripts off), goto (false to open nothing yet), applePay (Apple's script: its stand-in by default; 'down' to
+ * answer nothing, false to leave it to the check). */
 exports.open = async (browser, opts = {}) => {
   const d = typeof opts.device === 'string' ? exports.DEVICES[opts.device] : opts.device || exports.DEVICES.iphone
   if (!d) throw new Error('no such device: ' + opts.device)
@@ -292,6 +313,7 @@ exports.open = async (browser, opts = {}) => {
   if (opts.weather !== false) await exports.weather(ctx, opts.weather)
   if (opts.spotify !== false) await exports.spotify(ctx, opts.spotify)
   await exports.youtube(ctx)
+  if (opts.applePay !== false) await exports.applePay(ctx, opts.applePay)
   const page = await ctx.newPage()
   const errors = []
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
@@ -439,32 +461,56 @@ exports.realErrors = (errors) => [...new Set(errors)].filter((e) => !/\[vite\]|f
 /** The address the checks type at a checkout: its parts, each for its own field, and the lines it is kept as. */
 exports.ADDRESS = { name: 'Riley Chen', line1: '1 Example St', line2: '', city: 'San Francisco', state: 'CA', zip: '94110' }
 exports.ADDRESS_LINES = 'Riley Chen\n1 Example St\nSan Francisco, CA 94110'
-/** Types an address into checkout's fields for where a thing goes, a part at a time (store/src/address.tsx):
- * the checks' own address, with whatever parts are given in place of its own. `frame` is the store's frame. */
+/** The address `A.address` was last asked to give where checkout itself does not ask one: it is typed on Stripe's
+ * page (the demo's stand-in for it) by the next `A.card`. */
+let toGive = null
+/** Gives an address for where a thing goes: the checks' own, with whatever parts are given in place of its own.
+ * Where checkout asks it itself, a part at a time (store/src/address.tsx: with nothing left to pay), it is typed
+ * there; anywhere else it is Stripe's page that asks it (Dom, 2 Dec: "pop open a Stripe checkout page"), and it is
+ * typed there by the next `A.card`. `frame` is the store's frame. */
 exports.address = async (frame, parts = {}) => {
   const to = { ...exports.ADDRESS, ...parts }
-  // (where it goes is asked at the card step, since Dom, 1 Dec, late: "Pay with card" is pressed first, where it is the way)
-  if (!(await frame.locator('.co-addr').count()) || !(await frame.locator('.co-addr').first().isVisible())) await exports.byCard(frame)
-  const box = frame.locator('.co-addr')
-  await box.waitFor({ timeout: 20000 })
+  if (!(await frame.locator('.co-addr').first().isVisible().catch(() => false))) {
+    toGive = to
+    return
+  }
+  const box = frame.locator('.co-addr').first()
   for (const [field, typed] of [['name', to.name], ['address-line1', to.line1], ['address-line2', to.line2], ['city', to.city], ['state', to.state], ['postal-code', to.zip]]) await box.locator(`input[name="${field}"]`).fill(typed)
 }
-/** Checkout's card step (store/src/Pay.tsx: Dom, 1 Dec, late, "the main page with Pay with Apple button and pay
- * with card"): presses "Pay with card" on its first page, where it is not open already, and waits for it. */
+/** "Pay with card" (store/src/Pay.tsx: Dom, 2 Dec, "once the user clicks 'pay with card' we should pop open a Stripe
+ * checkout page"): presses it, and waits for the window it opens and for checkout's column to wait on it, "Complete
+ * on Stripe". The window is given back (a Playwright page: in the demo, its stand-in for Stripe's page, stripe.tsx).
+ * `frame` is the store's frame (a FrameLocator), or a page whose own checkout it is (the phone's tray). */
 exports.byCard = async (frame) => {
-  if (await frame.locator('.pay-step:not([hidden])').count()) return
-  await frame.locator('.pay-ways .ui-btn', { hasText: /^Pay with card$/ }).click()
-  await frame.locator('.pay-step:not([hidden])').waitFor({ timeout: 10000 })
+  const page = typeof frame.owner === 'function' ? frame.owner().page() : frame
+  const opened = page.context().waitForEvent('page', { timeout: 20000 })
+  await frame.locator('.pay-ways .pay-by-card').click()
+  const win = await opened
+  await win.waitForLoadState('domcontentloaded')
+  await frame.locator('.pay-waiting').waitFor({ timeout: 10000 })
+  return win
 }
-/** A card, as the checks give one to the demo's stand-in for Stripe's card fields (Stripe's own take it on the live site). */
-exports.CARD = { number: '4242 4242 4242 4242', expiry: '12 / 34', code: '123' }
-/** Gives the card step the checks' card (and, where it is given, an email in place of the one it begins with). */
+/** The email the checks give Stripe's page where it begins with none (a visitor's). */
+exports.PAYER = 'payer@example.test'
+/** Pays by card, as the demo has it: "Pay with card", and on its stand-in for Stripe's page the email (the one given
+ * here, or the one it begins with, or `A.PAYER` where it begins with none) and, for a thing that is posted, where it
+ * goes (the one `A.address` was asked to give, or the checks' own); then its one button, and the window closes
+ * itself. Gives back the window, closed. */
 exports.card = async (frame, email) => {
-  await exports.byCard(frame)
-  if (email !== undefined) await frame.locator('.pay-step input[name="email"]').fill(email)
-  await frame.locator('.pay-step input[name="card-number"]').fill(exports.CARD.number)
-  await frame.locator('.pay-step input[name="card-expiry"]').fill(exports.CARD.expiry)
-  await frame.locator('.pay-step input[name="card-code"]').fill(exports.CARD.code)
+  const win = await exports.byCard(frame)
+  const mail = win.locator('input[name="email"]')
+  await mail.waitFor({ timeout: 20000 })
+  if (email !== undefined) await mail.fill(email)
+  else if (!(await mail.inputValue())) await mail.fill(exports.PAYER)
+  if (await win.locator('.co-addr').count()) {
+    const to = toGive ?? exports.ADDRESS
+    for (const [field, typed] of [['name', to.name], ['address-line1', to.line1], ['address-line2', to.line2], ['city', to.city], ['state', to.state], ['postal-code', to.zip]]) await win.locator(`.co-addr input[name="${field}"]`).fill(typed)
+  }
+  toGive = null
+  const closed = win.waitForEvent('close', { timeout: 20000 })
+  await win.locator('.sx .ui-btn').click()
+  await closed
+  return win
 }
 /** Takes the slider on a piece's page in Own to one of its stops, by name (VIP, Acrylic, Museum), with the
  * keyboard: Home, and then a step to the right for each stop until it is there (store/src/slide.tsx). A
@@ -488,55 +534,54 @@ exports.said = (el) => {
   for (const list of el.querySelectorAll('select')) said = said.replace(list.innerText, list.selectedOptions[0]?.textContent ?? '')
   return said.replace(/\s*\n\s*/g, ' | ')
 }
-/** Checkout, as the store's pages set it out (Dom, 1 Dec: the final purchase screen, made simpler; and, late
- * that day, its two pages: the two ways to pay, and the card step), for
- * `frame.locator('.ui-col.co').evaluate(A.checkout)`. Only the page that is shown is read: which it is
- * (`step`), its heading and the way back beside it; Its parts from its head down, a word for each, and
- * whether each stands under the one before; the one line for the sum, the figure, and the quiet line under
- * them that says what the sum is made of (`rows`: how many tables of sums it has, which is none); the points
- * that are being used, their slider, and how tall the two are together; the field for a code; the buttons
- * that pay, in their order, with how tall each is, its type, and whether it is whole in sight under the heading
- * that stays at the column's head; the address on file, where it is said in a line; the fields for an address,
- * each with what it is called, what it tells a browser it is, the keyboard it asks for and what is in it; what
- * is said to be wrong with the address; where the keyboard is; and how far the column runs past its room. */
+/** Checkout, as the store's pages set it out (Dom, 2 Dec: one page, with nothing to fill in, the sum and the code
+ * small, and the two ways to pay on one line; and while "Pay with card"'s window is open, the page that waits for
+ * it, "Complete on Stripe"), for `frame.locator('.ui-col.co').evaluate(A.checkout)`. Which page is shown (`step`:
+ * the ways to pay, or waiting), its heading and the way back beside it; its parts from its head down, a word for
+ * each, and whether each stands under the one before; the quiet line for the sum (`line`, its figure `sum`, and how
+ * it stands, `stands`), what the sum is made of under it (`made`), and how many tables of sums there are (`rows`,
+ * which is none), and how many fields there are to fill in (`inputs`); the points being used and their slider, where there are points; the line for a code (`code`: what
+ * it says, whether its field is open, and that field); the buttons that pay, in their order, Apple's button among
+ * them (`apple`), each with what it says, its size, its corners, its type, its top, and whether it is whole in sight
+ * under the heading; the address on file, where it is said in a line; the fields for an address (where nothing is
+ * left to pay), each with what it is called, what it tells a browser it is, the keyboard it asks for and what is in
+ * it; what is said to be wrong with the address; what is said, quietly, of a payment not completed (`missed`); the
+ * waiting page's words (`waits`); where the keyboard is; and how far the column runs past its room. */
 exports.checkout = (col) => {
   const c = col.getBoundingClientRect()
   const head = col.querySelector('.co-head')?.getBoundingClientRect()
-  // (only what is drawn: the page of checkout that is not shown, the two ways or the card step, is kept, out of sight)
   const shown = (el) => el.getClientRects().length > 0
-  const parts = [...col.querySelectorAll('.co-head, .ui-item, .ui-pair, .co-sum, .ui-promo, .ui-btn, .co-to, .pay-email, .co-addr, .pay-ship, .pay-card')].filter(shown).filter((el) => !el.closest('.pay-probe'))
-  const word = (el) => (el.matches('.co-head') ? 'heading' : el.matches('.ui-item') ? 'what it is' : el.matches('.ui-pair') ? 'name and email' : el.matches('.co-sum') ? 'the sum' : el.matches('.ui-promo') ? 'code' : el.matches('.co-to') ? 'address on file' : el.matches('.pay-email') ? 'email' : el.matches('.co-addr') ? 'address fields' : el.matches('.pay-ship') ? 'address' : el.matches('.pay-card') ? 'card' : el.textContent.trim())
-  // (the demo's stand-in asks where it goes in the page's own fields, inside the part for it: said once, as the fields)
-  const said = parts.filter((el) => !(el.matches('.pay-ship') && el.querySelector('.co-addr')))
-  const tops = said.map((el) => el.getBoundingClientRect().top)
+  const parts = [...col.querySelectorAll('.co-head, .ui-item, .ui-pair, .co-sum, .co-line > .ui-own__says, .co-code, .pay-missed, .pay-apple, .ui-btn, .co-to, .co-addr, .pay-waiting > .t-words, .pay-spin, .pay-cancel')].filter(shown)
+  const word = (el) => (el.matches('.co-head') ? 'heading' : el.matches('.ui-item') ? 'what it is' : el.matches('.ui-pair') ? 'name and email' : el.matches('.co-sum') ? 'points' : el.matches('.ui-own__says') ? 'the sum' : el.matches('.co-code') ? 'code' : el.matches('.pay-missed') ? 'not completed' : el.matches('apple-pay-button') ? 'Apple Pay' : el.matches('.co-to') ? 'address on file' : el.matches('.co-addr') ? 'address fields' : el.matches('.t-words') ? 'what to do' : el.matches('.pay-spin') ? 'spinner' : el.textContent.trim())
+  const tops = parts.map((el) => el.getBoundingClientRect().top)
   const seen = (el) => { const r = el.getBoundingClientRect(); return r.top >= (head?.bottom ?? c.top) - 1 && r.bottom <= c.bottom + 1 }
   const text = (el) => el?.innerText.replace(/\s*\n\s*/g, ' | ').trim() ?? null
-  const field = col.querySelector('.ui-promo__in')
-  const go = col.querySelector('.ui-promo__go')
+  const field = col.querySelector('.co-code__in')
   const on = document.activeElement
-  const step = col.querySelector('.pay-step')
+  const says = (b) => (b.matches('apple-pay-button') ? (b.shadowRoot?.querySelector('[aria-label]')?.getAttribute('aria-label') ?? 'Apple Pay') : b.textContent.trim())
   return {
-    parts: said.map(word).join(' > '),
+    parts: parts.map(word).join(' > '),
     down: tops.every((top, i) => i === 0 || top >= tops[i - 1] - 0.5),
-    /** Which page of checkout is shown: the two ways, or the card step. */
-    step: step && shown(step) ? 'card' : 'ways',
+    /** Which page of checkout is shown: the ways to pay, or waiting on the card's window. */
+    step: [...col.querySelectorAll('.pay-waiting')].some(shown) ? 'waiting' : 'ways',
     heading: col.querySelector('.co-head h1')?.textContent.trim() ?? null,
     back: col.querySelector('.co-head .ui-round')?.getAttribute('aria-label') ?? null,
-    total: text(col.querySelector('.co-total dt')),
-    sum: text(col.querySelector('.co-total dd')),
+    line: text(col.querySelector('.co-line > .ui-own__says')),
+    sum: text(col.querySelector('.co-line > .ui-own__says b')),
+    stands: text(col.querySelector('.co-line > .ui-own__says span')),
+    lineType: (() => { const b = col.querySelector('.co-line > .ui-own__says'); return b ? getComputedStyle(b).fontSize : null })(),
     made: text(col.querySelector('.co-made')),
     rows: col.querySelectorAll('.ui-card.rows').length,
+    inputs: [...col.querySelectorAll('input, select, textarea')].filter(shown).length,
     points: text(col.querySelector('.co-pts__says')),
     slider: !!col.querySelector('.co-pts input[type=range]'),
-    pointsTall: Math.round(col.querySelector('.co-pts')?.getBoundingClientRect().height ?? 0),
-    code: field ? { says: field.placeholder, tall: Math.round(field.getBoundingClientRect().height), edged: ['Top', 'Right', 'Bottom', 'Left'].every((side) => parseFloat(getComputedStyle(field)[`border${side}Width`]) >= 1), round: parseFloat(getComputedStyle(field).borderTopLeftRadius), ground: getComputedStyle(field).backgroundColor, apply: go?.textContent.trim() ?? null, beside: !!go && Math.abs(go.getBoundingClientRect().top - field.getBoundingClientRect().top) <= 2 && go.getBoundingClientRect().left >= field.getBoundingClientRect().right } : null,
-    pays: [...col.querySelectorAll('.ui-btn')].filter(shown).map((b) => ({ says: b.textContent.trim(), tall: Math.round(b.getBoundingClientRect().height), wide: Math.round(b.getBoundingClientRect().width), type: getComputedStyle(b).fontSize, seen: seen(b), off: b.disabled })),
+    code: (() => { const line = col.querySelector('.co-code'); return line ? { says: text(line), open: !!field, field: field ? { says: field.placeholder, tall: Math.round(field.getBoundingClientRect().height), bad: field.getAttribute('aria-invalid') === 'true' } : null, told: text(col.querySelector('.co-code__said')) } : null })(),
+    pays: [...col.querySelectorAll('.ui-btn, .pay-apple')].filter(shown).map((b) => { const r = b.getBoundingClientRect(); return { says: says(b), apple: b.matches('apple-pay-button'), style: b.getAttribute('data-style'), tall: Math.round(r.height), wide: Math.round(r.width), top: Math.round(r.top), left: Math.round(r.left), round: parseFloat(getComputedStyle(b).borderTopLeftRadius), type: getComputedStyle(b).fontSize, ground: getComputedStyle(b).backgroundColor, ink: getComputedStyle(b).color, seen: seen(b), off: !!b.disabled } }),
     onFile: text(col.querySelector('.co-to')),
     fields: [...col.querySelectorAll('.co-addr input, .co-addr select')].filter(shown).map((el) => ({ name: el.name, said: el.closest('label')?.querySelector('.sr')?.textContent ?? '', fills: el.getAttribute('autocomplete'), keys: el.getAttribute('inputmode') ?? '', has: el.tagName === 'SELECT' ? (el.selectedOptions[0]?.textContent ?? '') : el.value, bad: el.getAttribute('aria-invalid') === 'true', seen: seen(el) })),
-    /** The card step's own fields, other than where it goes: the email and the card's (the demo's stand-ins for Stripe's). */
-    asks: [...col.querySelectorAll('.pay-email input, .pay-card input')].filter(shown).map((el) => ({ name: el.name, says: el.placeholder, has: el.value, fills: el.getAttribute('autocomplete'), keys: el.getAttribute('inputmode') ?? '' })),
-    demo: text([...col.querySelectorAll('.pay-demo')].find(shown)),
     told: text(col.querySelector('.co-addr__said')) || null,
+    missed: text([...col.querySelectorAll('.pay-missed')].find(shown)),
+    waits: text([...col.querySelectorAll('.pay-waiting')].find(shown)),
     keyboard: on && col.contains(on) ? on.getAttribute('name') || on.textContent.trim().slice(0, 40) : null,
     over: col.scrollHeight - col.clientHeight,
     scrolled: Math.round(col.scrollTop),

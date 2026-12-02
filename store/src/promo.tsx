@@ -1,5 +1,5 @@
-import { useId, useState } from 'react'
-import { promoKey, promoTyped, type Promo } from '../shared/rules'
+import { useEffect, useId, useRef, useState } from 'react'
+import { fmtCents, promoKey, promoTyped, type Promo } from '../shared/rules'
 import type { Backend } from './backend'
 
 // "Enter code or referral email" (Dom, 1 Dec), at every checkout: the store's own pages, the phone's tray and
@@ -62,6 +62,92 @@ export function usePromo(backend: Backend, onChange?: (promo: Promo | null) => v
     onChange?.(null)
   }
   return { text, type: (next) => (setText(next), setSaid('')), promo, sent: promo ? promoKey(promo) : undefined, said, busy, apply, clear }
+}
+
+/** The same, set quietly, under the one line that says what checkout comes to (the store's own checkout: Dom, 2 Dec,
+ * "Rework the price / code email display so that it's small and subtile, similar to the $340 · Ships in 2–3 weeks
+ * / own display"). A line of text to press, "Add a code or referral email", which opens one small field in its
+ * place: Return (or the quiet Apply beside it) applies what is typed, and Escape, or leaving it empty, puts it
+ * away again. Once one is taken, the line says what it was and what it took off (`off`, in cents), with a quiet
+ * Remove. Every rule about what is taken is the store's, as for the field above: only the look is its own. */
+export function QuietPromo({ entered, off }: { entered: Entered; off: number }) {
+  const id = useId()
+  const [open, setOpen] = useState(false)
+  const field = useRef<HTMLInputElement>(null)
+  const adder = useRef<HTMLButtonElement>(null)
+  const wasOpen = useRef(false)
+  useEffect(() => {
+    if (open) field.current?.focus()
+    // (put away, the keyboard goes back to the line it was opened from)
+    else if (wasOpen.current) adder.current?.focus()
+    wasOpen.current = open
+  }, [open])
+  const { promo } = entered
+  if (promo)
+    return (
+      <p className="co-code is-on" role="status" data-promo={promo.kind}>
+        <span>
+          {promo.kind === 'code' ? 'Code' : 'Referred by'} <b>{promoKey(promo)}</b>
+          {off > 0 ? ` · −${fmtCents(off)}` : ` · ${promo.percent}% off`}
+        </span>
+        <button type="button" className="co-text" aria-label={promo.kind === 'code' ? `Remove the code ${promo.code}` : 'Remove the referral'} onClick={() => (entered.clear(), setOpen(false))}>
+          Remove
+        </button>
+      </p>
+    )
+  if (!open)
+    return (
+      <p className="co-code">
+        <button type="button" className="co-text co-code__add" ref={adder} onClick={() => setOpen(true)}>
+          Add a code or referral email
+        </button>
+      </p>
+    )
+  return (
+    <div className="co-code is-open">
+      <label className="sr" htmlFor={id}>
+        Code or referral email
+      </label>
+      <input
+        id={id}
+        ref={field}
+        name="promo"
+        className="co-code__in"
+        type="text"
+        inputMode="email"
+        autoComplete="off"
+        autoCapitalize="none"
+        autoCorrect="off"
+        spellCheck={false}
+        maxLength={254}
+        placeholder="Code or referral email"
+        enterKeyHint="done"
+        value={entered.text}
+        aria-invalid={entered.said ? true : undefined}
+        aria-describedby={entered.said ? `${id}-said` : undefined}
+        onChange={(e) => entered.type(e.target.value)}
+        onBlur={(e) => !entered.text.trim() && !e.currentTarget.parentElement?.contains(e.relatedTarget as Node | null) && setOpen(false)}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') {
+            e.preventDefault()
+            entered.type('')
+            setOpen(false)
+          }
+          if (e.key !== 'Enter') return
+          e.preventDefault()
+          void entered.apply()
+        }}
+      />
+      <button type="button" className="co-text" disabled={!entered.text.trim() || entered.busy} onClick={() => void entered.apply()}>
+        {entered.busy ? 'Checking…' : 'Apply'}
+      </button>
+      {entered.said && (
+        <p className="co-code__said" role="alert" id={`${id}-said`}>
+          {entered.said}
+        </p>
+      )}
+    </div>
+  )
 }
 
 /** The field, and in its place what was taken once something has been: the code, or who sent them, and what

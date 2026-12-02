@@ -210,25 +210,59 @@ Whatever is bought goes through the same checkout. The button on a product says 
 out simply (Dom, 1 Dec: "this can be simplified on the final purchase screen"), the same for a piece, a
 book and a chair, from its head down:
 
-- a visitor's name and their email, side by side (a member is asked neither);
-- one card with the points being used, theirs to ease off with the slider, and **one line for the sum**:
-  "Total using 200 points" and what is paid ("Total", with no points put towards it). Quietly under it is
-  what that sum is made of, since shipping is charged: the price (a member's is "VIP price"; the MSRP,
-  struck through, is on the thing's own page and is not said again), what a code took off it, and the
-  shipping. A thing that costs nothing to send has no shipping said, and one whose sum is its price has no
-  line under it at all;
-- "Enter code or referral email", a field with **Apply** beside it;
-- **the quick way to pay first**: Apple Pay (Google Pay or Link where a device has those), which brings
-  its own address and asks for nothing; then a line, "or pay by card"; and only then where it goes and
-  the card, with a button that says what will be paid. With nothing left to pay there is no Apple Pay and
-  no line: where it goes, and **Confirm order**.
+Since Dom's page of 2 Dec it is **one page with nothing to fill in** (no name, no email: "We can ask in the
+next step"):
 
-The buttons that pay are small ones, 40 tall in 14px type, in one family with the button that leads to
-checkout ("Own", "Buy"); 40 is the least Stripe's own Apple Pay button can be. In the window the
-desk gives a store, a member with an address on file has the whole of checkout in sight, and a visitor
-sees down to Apple Pay and into the fields under it (`tests/checks/workspace.cjs` holds both).
+- what it is (a chair's checkout has no reminder of the chair);
+- **one quiet line for the sum**, set as a piece's own page sets its price ("$340 · Ships in 2–3 weeks",
+  the same type and greys). Quietly under it is what that sum is made of, where it is more than the price:
+  the price (a member's is "VIP price"; the MSRP is on the thing's own page and is not said again) and the
+  shipping. (With points on, the card with the points being used and the slider stands over it.)
+- **"Add a code or referral email"**, a line to press, which opens one small field in its place (Return, or
+  the quiet Apply, applies it; Escape puts it away). Taken, the line says the code (or who referred them) and
+  what it took off, with a quiet **Remove**;
+- **the two ways to pay on one line**, as wide and as tall as each other with the same corners: **Apple Pay**
+  at the left, Apple's own button (`<apple-pay-button>` from Apple's `apple-pay-sdk.js`, fetched only once a
+  checkout is drawn; type `pay`, `en-US`, black on a pale page and white on a dark one, sized and rounded by
+  Apple's own CSS properties; where the script cannot be had, a button of its shape and colour says "Pay with
+  Apple Pay" in words, with no mark drawn), and **Pay with card** at the right, the lesser of the two. With
+  nothing left to pay there is neither: where it goes, and **Confirm order**.
 
-**Where it goes.** With an address on file it is said in a line under "or pay by card", with **Change**
+**Pay with card** opens a window in the press itself (about 500 by 760, in the middle of the screen, named so
+that a second press finds the same one) where **Stripe Checkout**, Stripe's own hosted page, takes the card,
+and asks the email and, for a thing that is posted, the name and address it goes to. Checkout's column waits
+meanwhile on **"Complete on Stripe"**: one line, a quiet spinner, **Open the window again** and **Cancel** (the
+arrow beside the heading, and Escape, are Cancel too). Paid, the window closes itself and the column is the
+receipt, "It's yours."; closed without paying, the column is checkout again and says, quietly, that the
+payment was not completed; where the browser would not open a window, the column says so, with a button that
+opens it. (`src/Pay.tsx`, `useCardWindow`; the window's pages are `src/stripe.tsx`, and what it tells the page
+that opened it, by a BroadcastChannel and `postMessage`, is `src/told.ts`.)
+
+On the live site: `api/pay.ts` makes a Checkout Session (`mode: 'payment'`) for what the store works out is
+owed (the same rules, codes and referral emails as a payment; Shipping as Stripe's own line), beginning with a
+member's email, asking where a posted thing goes, with what the order is read from written on the session. Its
+`success_url` is the store's own page (`?returned=paid&session_id={CHECKOUT_SESSION_ID}`), which asks the store
+whether the session is paid (`GET /api/pay?session=…`: paid, it is made into its order there and then), tells
+the page that opened it, and closes; `cancel_url` (`?returned=cancelled`) does the same for "not paid". The order
+is made once, by whichever of that check and Stripe's webhook (`checkout.session.completed`) comes first, from
+what Stripe says was paid and where it ships (`_lib/orders.ts`, `settle`, which reads a session as it reads a
+payment: `_lib/stripe.ts`, `paymentOf`); the page that opened the window is then handed it by `POST /api/order`
+with the session. Apple Pay on the live site is a Stripe payment request on Apple Pay alone, shown by Apple's
+button: the payment is begun by the store (`api/pay.ts`) once the sheet has a card, as before.
+
+**The demo** has no server: its window is the store's own **stand-in for Stripe's page**, which says so in its
+first line (no card is asked for, nothing is charged), shows what is paid for and what it comes to, asks the
+email and, where it ships, the name and address, and has one button, "Pay $…". Pressed, the demo's order is
+placed with what was given, the page that opened it is told, and the window closes. Its Apple Pay is the
+demo's stand-in for a wallet, as it always was (for a visitor, the demo's sample member's name, email and an
+address are what the "wallet" gives).
+
+The buttons that pay are small ones, 40 tall, "Pay with card" in 14px type, in one family with the button that
+leads to checkout ("Own", "Buy"). In the window the desk gives a store, the whole of checkout is in sight as it
+opens (`tests/checks/workspace.cjs`, `tests/checks/stripe-checkout.cjs`). The receipt has no buttons under it
+(Dom, 2 Dec: "Please remove both buttons"): the window's own back button is the way back.
+
+**Where it goes**, where checkout asks it itself (with nothing left to pay; and the demo's stand-in for Stripe's page asks it the same way). With an address on file it is said in a line, with **Change**
 beside it, and nothing is asked. With none, or once Change is pressed, there is **a field for each part of
 it** (Dom, 1 Dec: to improve delivery accuracy; it was one box): full name, street address, apartment or
 suite (optional), city, state, ZIP code and country (`src/address.tsx`). Each field tells the browser
@@ -618,7 +652,7 @@ Set on the Vercel project (Settings → Environment Variables). None is kept in 
 | `SITE_URL` | Where the site is, for the links an email carries: `https://…`, with nothing after it. Left unset, the address Vercel has for the project is used |
 | `STRIPE_SECRET_KEY` | Stripe, for the dollars |
 | `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` | Stripe's key for the page (not a secret) |
-| `STRIPE_WEBHOOK_SECRET` | From a Stripe webhook pointed at `/api/stripe` for `payment_intent.succeeded` |
+| `STRIPE_WEBHOOK_SECRET` | From a Stripe webhook pointed at `/api/stripe` for `payment_intent.succeeded`, `checkout.session.completed` and `checkout.session.async_payment_succeeded` |
 | `DATABASE_URL` | The Postgres the site's events are kept in (see The events store). It is not typed in: Vercel sets it when Neon is added to the project. Left unset, events are kept nowhere and the Dashboard has no figures; nothing else is affected |
 
 For Apple Pay, the site's domain has to be added in Stripe (Settings → Payment method domains).
@@ -632,7 +666,7 @@ Then give whoever is to see the Dashboard the Role **Team** in Members.
 ## A visitor buys
 
 Someone not signed in can buy what is paid for with money (asking, reserving and anything that costs nothing
-need an account, and the button is the way in instead). At checkout they give an email for the receipt; the
+need an account, and the button is the way in instead). Their email is given where they pay (Stripe's page asks it; a wallet gives it: nothing is asked at checkout itself since 2 Dec); the
 price is the price for someone who is not logged in (its `MSRP`, where its row has one: the payment is begun
 at that and made into an order at that, whoever's address they pay with), with no points. A code or a
 referral email comes off it as it does for a member. The payment makes their account (`api/pay.ts`,

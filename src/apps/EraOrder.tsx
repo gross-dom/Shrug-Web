@@ -357,13 +357,10 @@ export function EraOrder({ product, shop, visiting, option, count, store, onBack
                 stripeKey={shop.stripeKey}
                 shipTo={needsAddress && onFile(typed) ? typed : ''}
                 needsAddress={needsAddress}
+                visiting={visiting}
                 email={visiting ? email : undefined}
                 name={visiting ? name : undefined}
                 // (a card, as that year paid: the form has no other way to offer)
-                byCard
-                onCard={() => {}}
-                onOptions={() => {}}
-                address={null}
                 ownAddress
                 onDone={finish}
                 onError={setError}

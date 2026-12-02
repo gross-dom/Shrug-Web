@@ -330,23 +330,25 @@ const TABLE = {
     {
       const co = p.frameLocator(`${WIN('workspace')} iframe`)
       await co.locator('.ui-own .ui-btn').click()
-      await co.locator('.ui-promo__in').waitFor({ timeout: 20000 })
+      await co.locator('.co-code__add').waitFor({ timeout: 20000 })
       await p.waitForTimeout(500)
-      await co.locator('.ui-promo__in').fill('someone@example.com')
-      await co.locator('.ui-promo__go').click()
-      await co.locator('.ui-promo__said').waitFor({ timeout: 10000 }).catch(() => {})
-      const refusedAs = (await co.locator('.ui-promo__said').count()) ? await co.locator('.ui-promo__said').textContent() : null
-      await co.locator('.ui-promo__in').fill('friend@example.com')
-      await co.locator('.ui-promo__go').click()
-      await co.locator('.ui-promo.is-on').waitFor({ timeout: 10000 }).catch(() => {})
+      // (the line for a code is pressed to open its field: Dom, 2 Dec, "small and subtile")
+      await co.locator('.co-code__add').click()
+      await co.locator('.co-code__in').fill('someone@example.com')
+      await co.locator('.co-code__in').press('Enter')
+      await co.locator('.co-code__said').waitFor({ timeout: 10000 }).catch(() => {})
+      const refusedAs = (await co.locator('.co-code__said').count()) ? await co.locator('.co-code__said').textContent() : null
+      await co.locator('.co-code__in').fill('friend@example.com')
+      await co.locator('.co-code__in').press('Enter')
+      await co.locator('.co-code.is-on').waitFor({ timeout: 10000 }).catch(() => {})
       await p.waitForTimeout(500)
-      // (a list to choose from, the country, is said as the one that is chosen: lib.cjs, `said`)
       const sums = await co.locator('.ui-col').first().evaluate(A.said)
-      // Checkout comes to one line since 1 Dec, "Total", with what the sum is made of said quietly under it: this
-      // level's price, what the referral took off it, and the shipping. (No row of points is over it, at any level.)
+      // Checkout comes to one quiet line since 2 Dec, with what the sum is made of said quietly under it (this
+      // level's price, and the shipping) and, under that, the referral and what it took off. (No row of points is
+      // over it, at any level.)
       const price = T.chair.split(' | ').slice(-2).join(' ')
-      const comesTo = `| Total | ${T.referredComes} | ${price} · Referred by friend@example.com ${T.referred} · Shipping $70 | Referred by friend@example.com · 10% off | Remove |`
-      check(`${T.says}: at the chair’s checkout an email address the store does not keep is refused, and the one it does takes its 10% off what they pay, ${T.referred.slice(1)} here: the line under the sum says who referred them and what that took off, with no points at any level, and with the $70 that sends it, it comes to ${T.referredComes}`, refusedAs === 'That isn’t a referral email we know.' && sums.includes(comesTo) && !/points?\b|\bpts\b/i.test(sums) && !/\| MSRP \|/.test(sums), sums)
+      const comesTo = `| ${price} · Shipping $70 | Referred by friend@example.com · ${T.referred} | Remove |`
+      check(`${T.says}: at the chair’s checkout an email address the store does not keep is refused, and the one it does takes its 10% off what they pay, ${T.referred.slice(1)} here: the line under the sum says who referred them and what that took off, with no points at any level, and with the $70 that sends it, it comes to ${T.referredComes}`, refusedAs === 'That isn’t a referral email we know.' && sums.includes(`| ${T.referredComes} · `) && sums.includes(comesTo) && !/points?\b|\bpts\b/i.test(sums) && !/\| MSRP \|/.test(sums), sums)
     }
     await close(p, 'workspace')
 

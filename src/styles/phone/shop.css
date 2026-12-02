@@ -1254,89 +1254,82 @@
   display: none;
 }
 
-/* The two ways, and the card step in their place (store/src/Pay.tsx): set as the tray sets its buttons, the step
-   coming in from the side as the tray grows to it. The demo's card is drawn with the tray's own fields. */
-.co .pay-ways,
-.co .pay-step,
-.co .pay-part {
+/* The two ways (store/src/Pay.tsx), set as the tray sets its buttons: one under the other, each the width of the
+   tray. Apple Pay is Apple's own button, black on the pale tray, at the tray's height and corners (Apple's own
+   properties for it); where Apple's script cannot be had, a black button of that shape says it in words. While
+   "Pay with card"'s tab is open the tray waits for it, under "Complete on Stripe". */
+.co .pay-ways {
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
 
-.co .pay-part {
-  gap: 8px;
+.co .pay-apple {
+  --apple-pay-button-width: 100%;
+  --apple-pay-button-height: 50px;
+  --apple-pay-button-border-radius: 14px;
+  --apple-pay-button-padding: 0px;
+  --apple-pay-button-box-sizing: border-box;
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: 50px;
+  border: 0;
+  border-radius: 14px;
+  background: #000;
+  color: #fff;
+  font: inherit;
+  font-size: 17px;
+  letter-spacing: -0.02em;
 }
 
-.co .pay-ways[hidden],
-.co .pay-step[hidden],
-.co .pay-express[hidden] {
-  display: none;
+.co .pay-apple--words:disabled:not([data-busy]) {
+  opacity: 1;
 }
 
-.co .pay-express {
-  min-height: 50px;
+.co .pay-apple[aria-disabled='true'],
+.co .pay-apple--words[data-busy] {
+  opacity: 0.5;
+  pointer-events: none;
 }
 
-.co .pay-step:not([hidden]) {
-  animation: co-step-in 0.26s cubic-bezier(0.2, 0.7, 0.2, 1);
+.co .pay-missed {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 15px;
+  line-height: 1.3;
 }
 
-.co .pay-ways[data-back]:not([hidden]) {
-  animation: co-step-back 0.26s cubic-bezier(0.2, 0.7, 0.2, 1);
-}
-
-@keyframes co-step-in {
-  from {
-    opacity: 0;
-    transform: translateX(28px);
-  }
-}
-
-@keyframes co-step-back {
-  from {
-    opacity: 0;
-    transform: translateX(-28px);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .co .pay-step:not([hidden]),
-  .co .pay-ways[data-back]:not([hidden]) {
-    animation: none;
-  }
-}
-
-.co [data-stand-in] .pay-card {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 8px;
-}
-
-.co [data-stand-in] .pay-card__number {
-  grid-column: 1 / -1;
-}
-
-.co .pay-wait {
+.co .pay-waiting {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  align-items: stretch;
+  gap: 12px;
 }
 
-.co .pay-wait i {
-  display: block;
-  height: 52px;
-  border-radius: 14px;
-  background: var(--field);
-}
-
-
-.co .pay-demo {
+.co .pay-waiting .t-words {
   margin: 0;
-  color: var(--ink-3);
-  font-size: 13px;
-  line-height: 1.35;
-  text-align: center;
+  color: var(--ink-2);
+  line-height: 1.36;
+}
+
+.co .pay-spin {
+  align-self: center;
+  width: 22px;
+  height: 22px;
+  border: 2.5px solid rgb(0 0 0 / 0.12);
+  border-top-color: var(--ink-2);
+  border-radius: 50%;
+  animation: co-spin 0.9s linear infinite;
+}
+
+.co .pay-cancel {
+  min-height: 44px;
+  border: 0;
+  background: none;
+  color: var(--buy);
+  font: inherit;
+  font-size: 17px;
 }
 
 .co .ui-btn {

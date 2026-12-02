@@ -45,7 +45,7 @@ run "arcade: the game of 2002"       node arcade.cjs $BASE
 run "log in and LP Updates"          node account.cjs $BASE
 run "ArtStore, Books and My VIP"     node store-window.cjs $BASE
 run "My VIP, the store picked for you" node myvip.cjs $BASE
-run "the card step as Stripe's own (skips without a key)" node stripe-step.cjs $BASE
+run "checkout: one page, Apple Pay, the card on Stripe Checkout in its own window" node stripe-checkout.cjs $BASE
 run "a window closed and opened again"  node reopen.cjs $BASE
 run "icons dragged, layout kept"     node layout.cjs $BASE
 run "Updates, Preview, the one-pager" node preview.cjs $BASE

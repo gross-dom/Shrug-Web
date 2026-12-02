@@ -695,13 +695,10 @@ const ART_N = ART.split(' | ').length
   await payFrame.locator('section[aria-label="Checkout"]').waitFor({ timeout: 20000 })
   await p.waitForTimeout(500)
   check('on a piece’s page inside .VIP, its button begins checkout in the same frame, inside .VIP, and Own is not opened', (await front(p)) === 'myvip' && (await payFrame.locator('section[aria-label="Checkout"]').count()) === 1 && (await p.locator(`${W('store')}[data-open]`).count()) === 0)
-  // (what checkout asks of a visitor is checkout's own, and is held in store-window.cjs and stripe-step.cjs: here it
-  // is given whatever it asks, and is seen through to its end)
-  for (const [said, typed] of [['Your name', 'Pat Example'], ['Email for the receipt', 'pat@example.com']]) if (await payFrame.getByLabel(said, { exact: true }).count()) await payFrame.getByLabel(said, { exact: true }).fill(typed)
+  // (what checkout asks of a visitor is checkout's own, and is held in store-window.cjs and stripe-checkout.cjs:
+  // here it is paid by card, in the window that opens for it, and seen through to its end)
   await A.address(payFrame)
-  if (await payFrame.locator('.pay-step input[name="email"]').count()) await payFrame.locator('.pay-step input[name="email"]').fill('pat@example.com')
-  await A.card(payFrame)
-  await payFrame.locator('.pay-go').click()
+  await A.card(payFrame, 'pat@example.com')
   await payFrame.locator('.ui-check').waitFor({ timeout: 30000 }).catch(() => {})
   await p.waitForTimeout(900)
   const yours = (await payFrame.locator('main').innerText().catch(() => '')).replace(/\s+/g, ' ')

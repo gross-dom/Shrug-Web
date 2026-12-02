@@ -15,6 +15,8 @@ const base = process.argv[2] || 'http://127.0.0.1:5173/'
   const browser = await chromium.launch()
   const found = new Map()
   const ctx = await browser.newContext({ viewport: { width: 393, height: 760 }, hasTouch: true, isMobile: true, reducedMotion: 'reduce' })
+  // (Apple's script for its Apple Pay button is the checks' stand-in for it, and is never fetched from Apple: lib.cjs, `applePay`)
+  await require('./lib.cjs').applePay(ctx)
   const page = await ctx.newPage()
   const errors = []
   page.on('pageerror', (e) => errors.push(String(e)))
@@ -91,7 +93,7 @@ const base = process.argv[2] || 'http://127.0.0.1:5173/'
   await must('a photograph, whole', async () => { await top().locator('.pd-slide').first().tap({ timeout: 8000 }); await sleep(500) }); await run('artstore: a photograph whole')
   await must('the photograph put away', async () => { await top().locator('.ios-bar button[aria-label="Back to the page"]').tap({ timeout: 8000 }); await sleep(400) })
   await must('checkout', async () => { await top().locator('.pd-buy__go').tap({ timeout: 8000 }); await sleep(900) }); await run('checkout, nobody logged in')
-  await must('a purchase', async () => { await page.locator('.ios-tray .co-fields input').first().fill('Axe Guest', { timeout: 8000 }); await page.locator('.ios-tray .co-fields input').nth(1).fill('axe.guest@example.com'); await page.locator('.ios-tray .co-pay .ui-btn').first().tap(); await page.waitForSelector('.ios-tray .co[data-at="done"]', { timeout: 8000 }) }); await sleep(500); await run('the receipt')
+  await must('a purchase', async () => { await page.locator('.ios-tray .co-fields input').first().fill('Axe Guest', { timeout: 8000 }); await page.locator('.ios-tray .co-fields input').nth(1).fill('axe.guest@example.com'); await page.locator('.ios-tray .co-pay .pay-apple').first().tap(); await page.waitForSelector('.ios-tray .co[data-at="done"]', { timeout: 8000 }) }); await sleep(500); await run('the receipt')
   await must('the number asked for', async () => { await page.locator('.ios-tray .ui-btn', { hasText: 'Add Phone Number' }).tap({ timeout: 8000 }); await sleep(900) }); await run('log in: a number')
   await must('that tray put away', async () => { await page.locator('.ios-sheet.ios-tray button[aria-label="Close"]').tap({ timeout: 8000 }); await sleep(700) })
   await must('checkout, logged in', async () => { await at('store', ['p:art-2']); await sleep(500); await top().locator('.pd-buy__go').tap({ timeout: 8000 }); await sleep(900) }); await run('checkout, logged in')

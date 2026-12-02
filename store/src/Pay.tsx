@@ -1,38 +1,35 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { flushSync } from 'react-dom'
-import { fmtCents, POINTS, postageCents, type Address, type Product } from '../shared/rules'
-import { linesOf, partsOf } from '../shared/address'
-import type { Asked, Backend, Failed, Placed } from './backend'
+import { useEffect, useRef, useState } from 'react'
+import { fmtCents, POINTS, postageCents, type Product } from '../shared/rules'
+import type { Asked, Backend, Placed } from './backend'
+import { CHANNEL, type Told } from './told'
 
-// Taking the dollars (Dom, 1 Dec, late: "In all of the product checkout experiences, we are going for the main
-// page with Pay with Apple button and pay with card. If the user chooses pay with card we should use a Stripe
-// Optimised Checkout Suite (within the product) so that we're relying on their checkout system and also their
-// design system. Make this as seamless as possible within the existing interface.")
+// Taking the dollars (Dom, 2 Dec: "Pay with Apple Pay / Pay with card should be on one line, and we should be
+// using Apple Design system for the Pay with apple pay button… Obviously use dark/light mode where relevant";
+// and "once the user clicks 'pay with card' we should pop open a Stripe checkout page. The screen on the right
+// will show a 'Complete on Stripe' page (like when a 3DS verification is happening) and wait for completion
+// before showing the It's yours payment completed step").
 //
-// So every checkout has two pages, in the one place. The first is the two ways and nothing to fill in: Apple
-// Pay (for real, Stripe's Express Checkout Element: Apple Pay, or Google Pay or Link where a device has those),
-// and under it "Pay with card", a plain button as wide. "Pay with card" turns the same panel to the card step,
-// with the page's one back button leading back to the two ways. The card step is Stripe's own, all of it, in
-// the order Stripe sets its pieces out: its Link Authentication Element (the email, and their Link account's
-// address and card where they have one), its Address Element in shipping mode for a thing that is posted, and
-// its Payment Element; then one button of ours that says what it will charge, asleep until Stripe says the
-// form is complete. Stripe's pieces are dressed (its Appearance API) from the page they are on, read from the
-// page itself as they are made, so that they sit in a dark store or a pale tray as if drawn for it. What its
-// Address Element collects is where the order goes: it is `shipping` on the payment, which the store reads
-// back when the payment arrives, as it reads Apple Pay's (api/_lib/orders.ts, `settle`).
+// So checkout is one page, with nothing to fill in, and its two ways to pay on one line, as wide and as tall as
+// each other, with the same corners: Apple Pay at the left, "Pay with card" at the right.
 //
-// Three ways it is drawn, by what it is given:
-// - a publishable key from the store (`stripeKey`): the live site. Stripe takes the money.
-// - none from the store, but one given to the build (VITE_STRIPE_PUBLISHABLE_KEY): the demo, showing Stripe's
-//   real card step. Stripe's pieces are made in its deferred mode (an amount and a currency, no payment yet,
-//   which needs no server), checked with `elements.submit()` when the button is pressed, and then nothing more:
-//   nothing is confirmed and nothing is charged, and the demo's order is placed as the demo places it. (Its
-//   Apple Pay stays the demo's stand-in: a wallet's sheet is finished only by a payment a server has begun.)
-// - neither: the demo as it is. A stand-in for the card step, the same three parts in the same order drawn
-//   with the page's own fields, so that its size, its way back, its button and its finish can be seen.
+// - Apple Pay is Apple's own button (`<apple-pay-button>`, from Apple's apple-pay-sdk.js, fetched only once a
+//   checkout is drawn), as Apple's guidelines ask: never a drawing of the mark. It is black on a pale page and
+//   white on a dark one, type "pay", in US English, as tall as the button beside it, to Apple's least size and
+//   with its corners. Where Apple's script cannot be had (offline, blocked, a browser it does not serve), a
+//   button of the same shape and colour says "Pay with Apple Pay" in type, with no mark drawn. On the live site
+//   pressing it shows the wallet's sheet by Stripe (a payment request on Apple Pay alone, and the payment
+//   begun by the store, api/pay.ts); on a device with no Apple Pay it is not shown, and the card is the one way.
+//   In the demo it is the demo's stand-in for a wallet (a wallet's sheet is finished only by a payment a server
+//   has begun): the order is placed as the wallet would place it.
+// - "Pay with card" opens a window, in the press itself (so that no browser stops it), where Stripe's own
+//   checkout page takes the card (a Checkout Session the store makes: api/pay.ts), and the column waits on a
+//   page of its own, "Complete on Stripe" (`useCardWindow`, `Waiting`), until the window says it is done
+//   (stripe.tsx). In the demo the window is the store's own stand-in for Stripe's page.
 //
-// The order form of 2002 (src/apps/EraOrder.tsx, `ownAddress`) asks for everything itself, and pays by card
-// with no step: there it is one button that says what is to be paid.
+// The order form of 2002 (src/apps/EraOrder.tsx, `ownAddress`) asks for everything itself: there it is one
+// button that says what is to be paid, which in the demo places the order, and on the live site opens the same
+// window. (The card step that was here, with Stripe's Elements in place, is gone: Stripe's script is fetched
+// now only for the live site's Apple Pay.)
 
 interface Props {
   backend: Backend
@@ -45,39 +42,29 @@ interface Props {
   promo?: string
   /** What is to be paid, in cents. The server works it out again for itself; this is only what is shown. */
   cents: number
+  /** The live site's publishable key, for its Apple Pay (Stripe's payment request). None in the demo. */
   stripeKey: string
-  /** It is posted: the card step asks where it goes. */
+  /** It is posted: the wallet's sheet, and Stripe's page, ask where it goes. */
   ships?: boolean
-  /** The address typed in the stand-in's fields for where it goes ('' until it is a whole one); in 2002, its own field's. */
-  shipTo: string
-  /** It is posted and there is no address on file. (Apple Pay gives its own, and the first one given is kept.) */
-  needsAddress: boolean
-  /** The address on file, which Stripe's own fields for where it goes begin with. */
-  onFile?: string
-  /** A visitor's email, for the receipt and for the account the payment makes. Not given for a member. */
+  /** Nobody is logged in: the payment makes their account, from the email it is given. */
+  visiting?: boolean
+  /** A visitor's email and name, where the page asks them itself (the phone's tray, 2002's form). Not given on
+   * the desk's checkout, which asks nothing: Stripe's page asks them, and a wallet gives them. */
   email?: string
-  /** A visitor's name, which that account is under. */
   name?: string
-  /** A member's email: the card step's email begins with it. */
-  knownEmail?: string
-  /** A member's name: Stripe's fields for where it goes begin with it, where there is no address on file. */
-  knownName?: string
-  /** The card step is open. */
-  byCard: boolean
-  onCard: () => void
-  /** Back to the ways to pay. */
-  onOptions: () => void
-  /** The stand-in's fields for where it goes, as the page draws its own (address.tsx; the phone's box). */
-  address: ReactNode
-  /** What the page has to say over the card step's button (a payment that did not go through). */
-  note?: ReactNode
+  /** The page's own handle on the card's window, where the page draws the waiting itself (its heading and its way
+   * back are the page's). Without one, the waiting is drawn here, with a heading of its own. */
+  card?: CardWindow
   onDone: (placed: Placed) => void
   onError: (said: string) => void
-  /** It is drawn on a pale ground (the phone's tray, and 2002's form): Apple Pay's button in black, and the stand-in's fields as the tray draws its own. */
+  /** It is drawn on a pale ground (the phone's tray, and 2002's form): Apple Pay's button in black. */
   pale?: boolean
-  /** The page asks for the address itself, in a field of its own (the order form of 2002: apps/EraOrder.tsx):
-   * one button that says what is to be paid, and pressed with no address typed it says that one is needed. */
+  /** The page asks for the address itself, in a field of its own (the order form of 2002: apps/EraOrder.tsx): one
+   * button that says what is to be paid, and pressed with no address typed it says that one is needed. */
   ownAddress?: boolean
+  /** That field's address, once it is one. */
+  shipTo?: string
+  needsAddress?: boolean
 }
 
 const WHY: Record<string, string> = {
@@ -98,162 +85,97 @@ const WHY: Record<string, string> = {
 const anEmail = (text: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text.trim())
 export const whyNot = (error: string) => WHY[error] ?? 'That did not work. Nothing was taken.'
 
-/** The publishable key the demo is built with, to show Stripe's real card step (see above). Read here and
- * nowhere else. Only a publishable key is taken: anything else given there is not used. */
-const REHEARSAL_KEY = (() => {
-  const given = ((import.meta as { env?: Record<string, string | undefined> }).env?.VITE_STRIPE_PUBLISHABLE_KEY ?? '').trim()
-  return /^pk_(test|live)_[A-Za-z0-9]+$/.test(given) ? given : ''
-})()
-
-/** What the demo says once, under the card step's button: in its usual quiet manner, and no more. */
-const DEMO_SAYS = 'Demo: nothing is charged. On the live site, card details are taken by Stripe.'
-
-/** A visitor is asked their name and their email over the ways to pay: either way needs both (whose account it
- * is, and where the receipt goes). What is missing is said in the order the page asks for it. */
+/** A visitor is asked their name and their email over the ways to pay, where the page asks them itself: a wallet
+ * needs both (whose account it is, and where the receipt goes). What is missing is said in the order the page
+ * asks for it. */
 const visitorWants = (email: string | undefined, name: string | undefined): string => (email === undefined ? '' : !(name ?? '').trim() ? whyNot('name') : !anEmail(email) ? whyNot('email') : '')
 
-/** A field of the page's own, as the page draws its fields: the store's (`ui-in`), or the phone's tray's. */
-function Field({ pale, says, more, value, onValue, box }: { pale?: boolean; says: string; more: React.InputHTMLAttributes<HTMLInputElement>; value: string; onValue: (text: string) => void; box?: string }) {
-  return (
-    <label className={`${pale ? 'co-field' : 'ui-field'}${box ? ` ${box}` : ''}`}>
-      <span className={pale ? 'sr-only' : 'sr'}>{says}</span>
-      <input className={pale ? undefined : 'ui-in'} placeholder={says} spellCheck={false} value={value} onChange={(e) => onValue(e.target.value)} {...more} />
-    </label>
-  )
-}
+/** What the demo's stand-in for a wallet gives, for a visitor on a page that asks nothing (the desk's checkout):
+ * the demo's sample member's name and address (demo.ts), as Apple Pay would give the buyer's own. */
+const WALLET = { email: 'sample@example.com', name: 'Sample Member' }
 
-/** The two ways, set out on the first page: Apple Pay (`wallet`: Stripe's own button, mounted in it; or the
- * stand-in's), and "Pay with card", as wide. With no wallet on this device, the card is the one way. */
-function Ways({ hidden, back, wallet, busy, onWallet, onCard }: { hidden: boolean; back: boolean; wallet: ReactNode; busy: boolean; onWallet?: () => void; onCard: () => void }) {
-  return (
-    // (`data-back`: come back to from the card step, from the other side)
-    <div className="pay-ways" hidden={hidden} data-back={back || undefined}>
-      {wallet ?? (
-        <button type="button" className="ui-btn" data-busy={busy || undefined} disabled={busy} onClick={onWallet}>
-          Pay with Apple Pay
-        </button>
-      )}
-      <button type="button" className="ui-btn sec" disabled={busy} onClick={onCard}>
-        Pay with card
-      </button>
-    </div>
-  )
-}
+// ---- The page it is on: dark or pale
 
-/** The card step's button: what it will charge, asleep until the step is complete. */
-const PayButton = ({ cents, ready, busy, onPay }: { cents: number; ready: boolean; busy: boolean; onPay: () => void }) => (
-  <button type="button" className={`ui-btn pay-go${ready ? '' : ' off'}`} data-busy={busy || undefined} disabled={!ready || busy} onClick={onPay}>
-    Pay {fmtCents(cents)}
-  </button>
-)
-
-/** Opens the card step and, in the same press, puts the keyboard in the first thing it asks that is empty (on a
- * phone the keyboard stays up only for a field focused in the press itself). */
-function openStep(onCard: () => void, step: { current: HTMLElement | null }) {
-  flushSync(onCard)
-  // (an apartment or suite is asked for, not wanted: it is passed over)
-  const fields = [...(step.current?.querySelectorAll<HTMLInputElement>('input:not([name="address-line2"]), textarea, select') ?? [])]
-  ;(fields.find((field) => !field.value) ?? fields[0])?.focus({ preventScroll: true })
-}
-
-// ---- The demo, with no Stripe: stand-ins
-
-/** A card number as it is printed: in fours. */
-const inFours = (typed: string) =>
-  typed
-    .replace(/\D/g, '')
-    .slice(0, 19)
-    .replace(/(\d{4})(?=\d)/g, '$1 ')
-/** An expiry as MM / YY, from whatever digits are typed. */
-const asExpiry = (typed: string) => {
-  const digits = typed.replace(/\D/g, '').slice(0, 4)
-  return digits.length > 2 ? `${digits.slice(0, 2)} / ${digits.slice(2)}` : digits
-}
-const cardWhole = (card: { number: string; expiry: string; code: string }) => {
-  const [month, year] = card.expiry.split(' / ').map(Number)
-  return card.number.replace(/\D/g, '').length >= 13 && !!month && month <= 12 && (year ?? 0) >= 0 && /^\d{2}$/.test(card.expiry.split(' / ')[1] ?? '') && /^\d{3,4}$/.test(card.code)
-}
-
-function DemoPay({ backend, product, option, count, points, promo, cents, ships, shipTo, needsAddress, email, name, knownEmail, byCard, onCard, address, note, onDone, onError, pale, ownAddress }: Props) {
-  const [busy, setBusy] = useState(false)
-  const step = useRef<HTMLDivElement>(null)
-  // (the card step is drawn the first time it is opened, and kept from then: Back and on again finds it as it was left)
-  const [opened, setOpened] = useState(byCard)
-  if (byCard && !opened) setOpened(true)
-  /** The card step's email: what was given over the ways to pay (a visitor's) or the member's own, until it is changed here. */
-  const [mail, setMail] = useState<string | null>(null)
-  const mailIs = mail ?? email ?? knownEmail ?? ''
-  const [card, setCard] = useState({ number: '', expiry: '', code: '' })
-  const visitor = email !== undefined
-  const whole = anEmail(mailIs) && (!ships || !!shipTo) && cardWhole(card)
-
-  /** `byCardNow`: it is the card that is paying, from the card step. Otherwise the stand-in for Apple Pay. */
-  const pay = async (byCardNow: boolean) => {
-    const wants = visitorWants(email, name)
-    if (wants) return onError(wants)
-    // (2002's form: the address is its own field's, and a card is the one way)
-    if (ownAddress && needsAddress && !shipTo) return onError(whyNot('address'))
-    setBusy(true)
-    onError('')
-    // (Apple Pay brings the address saved in it: the demo's stand-in for it says so, and the demo's store
-    // makes one up to keep, as the real one keeps Apple Pay's own)
-    const placed = await backend.paid('demo', {
-      product: product.id,
-      option,
-      count,
-      points,
-      promo,
-      shipTo: (byCardNow || ownAddress) && shipTo ? shipTo : undefined,
-      ...(!byCardNow && !ownAddress ? { wallet: true } : {}),
-      ...(visitor ? { email: (byCardNow ? mailIs : email!).trim(), name: (name ?? '').trim() } : {}),
-    })
-    setBusy(false)
-    if ('error' in placed) onError(whyNot(placed.error))
-    else onDone(placed)
+/** Whether the page the buttons are on is dark: the store's own look (dark, unless the desk is light:
+ * html[data-look='light']), or the colour it is drawn in (a chair's: html[data-tint]). A pale tray is pale. It is
+ * followed as it changes (the desk turned light or dark while checkout is open). */
+export function useDark(pale?: boolean): boolean {
+  const read = () => {
+    if (pale || typeof document === 'undefined') return false
+    const root = document.documentElement
+    const tint = root.getAttribute('data-tint')
+    return tint ? tint === 'dark' : root.getAttribute('data-look') !== 'light'
   }
+  const [dark, setDark] = useState(read)
+  useEffect(() => {
+    if (pale) return
+    const watch = new MutationObserver(() => setDark(read()))
+    watch.observe(document.documentElement, { attributes: true, attributeFilter: ['data-look', 'data-tint'] })
+    setDark(read())
+    return () => watch.disconnect()
+  }, [pale]) // eslint-disable-line react-hooks/exhaustive-deps
+  return dark
+}
 
-  if (ownAddress)
-    return (
-      <button type="button" className="ui-btn" data-busy={busy || undefined} disabled={busy} onClick={() => pay(true)}>
-        Pay {fmtCents(cents)}
-      </button>
-    )
-  const open = () => {
-    const wants = visitorWants(email, name)
-    if (wants) return onError(wants)
-    onError('')
-    setOpened(true)
-    openStep(onCard, step)
+// ---- Apple's button
+
+declare global {
+  // eslint-disable-next-line @typescript-eslint/no-namespace
+  namespace JSX {
+    interface IntrinsicElements {
+      'apple-pay-button': React.DetailedHTMLProps<React.HTMLAttributes<HTMLElement>, HTMLElement> & { class?: string; buttonstyle?: string; type?: string; locale?: string }
+    }
   }
+}
+
+/** Apple's script for its button (Apple: "Displaying Apple Pay buttons using JavaScript"). */
+export const APPLE_SDK = 'https://applepay.cdn-apple.com/jsapi/1.latest/apple-pay-sdk.js'
+let apple: Promise<boolean> | null = null
+/** Apple's button, once Apple's script has defined it: true; false where the script cannot be had, or does not
+ * define it within a few seconds. (Where it could not be had, the next checkout asks again.) */
+const appleButton = () =>
+  (apple ??= new Promise<boolean>((resolve) => {
+    if (typeof customElements === 'undefined') return resolve(false)
+    if (customElements.get('apple-pay-button')) return resolve(true)
+    const script = Object.assign(document.createElement('script'), { src: APPLE_SDK, async: true })
+    const late = setTimeout(() => resolve(false), 5000)
+    script.onload = () => void customElements.whenDefined('apple-pay-button').then(() => (clearTimeout(late), resolve(true)))
+    script.onerror = () => {
+      clearTimeout(late)
+      apple = null
+      script.remove()
+      resolve(false)
+    }
+    document.head.append(script)
+  }))
+
+/** Apple Pay: Apple's own button, or, where it cannot be had, one of its shape and colour in words. Until Apple's
+ * script has answered, the button's room is kept, in its colour, with nothing in it. */
+function ApplePay({ dark, busy, onPress }: { dark: boolean; busy: boolean; onPress: () => void }) {
+  const [is, setIs] = useState<'coming' | 'apple' | 'words'>(() => (typeof customElements !== 'undefined' && customElements.get('apple-pay-button') ? 'apple' : 'coming'))
+  useEffect(() => {
+    let gone = false
+    void appleButton().then((ok) => !gone && setIs(ok ? 'apple' : 'words'))
+    return () => {
+      gone = true
+    }
+  }, [])
+  // (white on a dark page, black on a pale one: Apple's own rule for its button's style)
+  const style = dark ? 'white' : 'black'
+  if (is === 'apple') return <apple-pay-button class="pay-apple" buttonstyle={style} type="pay" locale="en-US" data-style={style} aria-disabled={busy || undefined} onClick={busy ? undefined : onPress} />
   return (
-    <>
-      <Ways hidden={byCard} back={opened} wallet={null} busy={busy} onWallet={() => pay(false)} onCard={open} />
-      {opened && (
-        <div className="pay-step" ref={step} hidden={!byCard} data-stand-in>
-          <div className="pay-part pay-email">
-            <Field pale={pale} says="Email" value={mailIs} onValue={setMail} more={{ type: 'email', name: 'email', inputMode: 'email', autoComplete: 'email', autoCapitalize: 'none', enterKeyHint: 'next' }} />
-          </div>
-          {ships && <div className="pay-part pay-ship">{address}</div>}
-          <div className="pay-part pay-card" role="group" aria-label="Card">
-            <Field pale={pale} says="Card number" box="pay-card__number" value={card.number} onValue={(text) => setCard({ ...card, number: inFours(text) })} more={{ name: 'card-number', inputMode: 'numeric', autoComplete: 'off', enterKeyHint: 'next' }} />
-            <Field pale={pale} says="MM / YY" box="pay-card__expiry" value={card.expiry} onValue={(text) => setCard({ ...card, expiry: asExpiry(text) })} more={{ name: 'card-expiry', inputMode: 'numeric', autoComplete: 'off', enterKeyHint: 'next', 'aria-label': 'Expiry, month and year' }} />
-            <Field pale={pale} says="CVC" box="pay-card__code" value={card.code} onValue={(text) => setCard({ ...card, code: text.replace(/\D/g, '').slice(0, 4) })} more={{ name: 'card-code', inputMode: 'numeric', autoComplete: 'off', enterKeyHint: 'done', 'aria-label': 'Security code' }} />
-          </div>
-          {note}
-          <PayButton cents={cents} ready={whole} busy={busy} onPay={() => pay(true)} />
-          <p className="pay-demo">{DEMO_SAYS}</p>
-        </div>
-      )}
-    </>
+    <button type="button" className="pay-apple pay-apple--words" data-style={style} data-busy={busy || undefined} disabled={busy || is === 'coming'} aria-label={is === 'coming' ? 'Pay with Apple Pay' : undefined} onClick={onPress}>
+      {is === 'words' ? 'Pay with Apple Pay' : ''}
+    </button>
   )
 }
 
-// ---- Stripe
+// ---- Stripe, for the live site's Apple Pay
 
 type StripeJs = (key: string) => any
 let loading: Promise<StripeJs> | null = null
-/** Stripe's own script, fetched from Stripe the first time something is paid for. (Where it cannot be had, the
- * next try fetches it afresh.) */
+/** Stripe's own script, fetched from Stripe the first time it is wanted. (Where it cannot be had, the next try
+ * fetches it afresh.) */
 const stripeJs = () =>
   (loading ??= new Promise<StripeJs>((resolve, reject) => {
     const script = Object.assign(document.createElement('script'), { src: 'https://js.stripe.com/v3/', async: true })
@@ -266,404 +188,355 @@ const stripeJs = () =>
     document.head.append(script)
   }))
 
-/** A colour as the browser computes it, as red, green, blue and how opaque it is; null for none. */
-const rgbaOf = (css: string): [number, number, number, number] | null => {
-  const m = /rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)(?:[\s,/]+([\d.]+%?))?\s*\)/.exec(css)
-  if (!m) return null
-  const a = m[4] === undefined ? 1 : m[4].endsWith('%') ? parseFloat(m[4]) / 100 : parseFloat(m[4])
-  return [Number(m[1]), Number(m[2]), Number(m[3]), a]
-}
-const hex = ([r, g, b]: number[]) => `#${[r, g, b].map((n) => Math.round(n!).toString(16).padStart(2, '0')).join('')}`
-/** One colour laid over another: what is seen (Stripe takes its colours whole, with no see-through). */
-const over = (top: [number, number, number, number], under: number[]) => top.slice(0, 3).map((n, i) => n * top[3] + under[i]! * (1 - top[3]))
-/** What is seen behind an element: its own ground and those under it, down to the first that is whole. */
-function groundOf(el: Element | null): number[] {
-  const layers: [number, number, number, number][] = []
-  for (let at = el; at; at = at.parentElement) {
-    const c = rgbaOf(getComputedStyle(at).backgroundColor)
-    if (c && c[3] > 0) layers.push(c)
-    if (c && c[3] >= 1) break
-  }
-  let seen = [255, 255, 255]
-  for (const layer of layers.reverse()) seen = over(layer, seen)
-  return seen
-}
-const light = (c: number[]) => (0.2126 * c[0]! + 0.7152 * c[1]! + 0.0722 * c[2]!) / 255
-
-/** Stripe's pieces dressed as the page's own fields are (its Appearance API), read from the page as they are
- * made: one of the page's fields, drawn out of sight (`probe`), gives the fields' ground, ink, corners, height
- * and type; the page's ground says whether Stripe starts from its dark dress or its pale one; the page's note
- * gives the colour things that are wrong are said in. So a store that turns light (Own, being given a light
- * look) is followed with nothing more said here. Stripe's labels float in the field, as the page's own say
- * what they are in the field itself. */
-function dressOf(probe: HTMLElement | null) {
-  const input = probe?.querySelector('input')
-  const note = probe?.querySelector('p')
-  if (!probe || !input) return { appearance: { theme: 'stripe', labels: 'floating' }, fonts: [] }
-  const ground = groundOf(probe.parentElement)
-  const field = getComputedStyle(input)
-  const fieldGround = rgbaOf(field.backgroundColor)
-  const fill = fieldGround ? over(fieldGround, ground) : ground
-  const ink = rgbaOf(field.color) ?? [0, 0, 0, 1]
-  const placeholder = rgbaOf(getComputedStyle(input, '::placeholder').color) ?? ink
-  const danger = rgbaOf(note ? getComputedStyle(note).color : '') ?? [255, 105, 97, 1]
-  const dark = light(ground) < 0.5
-  const tall = input.offsetHeight || 44
-  const size = parseFloat(field.fontSize) || 15
-  const radius = field.borderTopLeftRadius || '12px'
-  const family = field.fontFamily
-  // A face the page loads for itself (Inter, here) is handed to Stripe by its file, where the page says where it is
-  const first = family.split(',')[0]!.trim().replace(/^['"]|['"]$/g, '')
-  const fonts: { family: string; src: string; weight?: string }[] = []
-  try {
-    for (const sheet of [...document.styleSheets])
-      for (const rule of [...sheet.cssRules])
-        if (rule instanceof CSSFontFaceRule && rule.style.getPropertyValue('font-family').replace(/['"]/g, '').trim() === first) {
-          const url = /url\(["']?([^"')]+)["']?\)/.exec(rule.style.getPropertyValue('src'))?.[1]
-          if (url) fonts.push({ family: first, src: `url(${new URL(url, sheet.href ?? location.href).href})`, weight: rule.style.getPropertyValue('font-weight') || '400' })
-        }
-  } catch {
-    // (a sheet from elsewhere cannot be read: Stripe uses the faces the device has, in the order the page names them)
-  }
-  const fieldHex = hex(fill)
-  const inkHex = hex(over(ink, fill))
-  const softHex = hex(over(placeholder, fill))
-  const dangerHex = hex(over(danger, ground))
-  return {
-    fonts: fonts.slice(0, 4),
-    appearance: {
-      theme: dark ? 'night' : 'stripe',
-      labels: 'floating',
-      variables: {
-        colorPrimary: inkHex,
-        colorBackground: fieldHex,
-        colorText: inkHex,
-        colorTextSecondary: softHex,
-        colorTextPlaceholder: softHex,
-        colorDanger: dangerHex,
-        colorIcon: softHex,
-        fontFamily: family,
-        fontSizeBase: `${size}px`,
-        borderRadius: radius,
-        spacingUnit: '4px',
-        gridRowSpacing: '8px',
-        gridColumnSpacing: '8px',
-      },
-      rules: {
-        // (no second border or box round Stripe's fields: the page's own have none, only their ground)
-        '.Input': { border: 'none', boxShadow: 'none', backgroundColor: fieldHex, paddingTop: `${Math.max(8, Math.round((tall - size * 1.3) / 2) - 4)}px`, paddingBottom: `${Math.max(8, Math.round((tall - size * 1.3) / 2) - 4)}px` },
-        '.Input:focus': { boxShadow: `inset 0 0 0 2px ${inkHex}`, outline: 'none' },
-        '.Input--invalid': { boxShadow: `inset 0 0 0 1.5px ${dangerHex}`, color: inkHex },
-        '.Label': { color: softHex },
-        '.Error': { color: dangerHex, fontSize: '12.5px' },
-        '.Tab, .Block, .PickerItem': { border: 'none', boxShadow: 'none', backgroundColor: fieldHex },
-        '.Tab--selected, .PickerItem--selected': { boxShadow: `inset 0 0 0 2px ${inkHex}` },
-      },
-    },
-  }
-}
-
-/** Stripe's address, as the store keeps one: a few lines (shared/address.ts). */
-const addressOf = (value: { name?: string; address?: Record<string, string | null | undefined> } | null): string => {
-  if (!value?.address) return ''
-  const a = value.address
-  const parts: Address = { name: value.name ?? '', line1: a.line1 ?? '', line2: a.line2 ?? '', city: a.city ?? '', region: a.state ?? '', postcode: a.postal_code ?? '', country: a.country ?? '' }
-  return linesOf(parts)
-}
-
-function StripePay({ backend, product, option, count, points, promo, cents, stripeKey, rehearsal, ships, shipTo, needsAddress, onFile, email, name, knownEmail, knownName, byCard, onCard, note, onDone, onError, pale, ownAddress }: Props & { rehearsal: boolean }) {
-  const probe = useRef<HTMLSpanElement>(null)
-  const express = useRef<HTMLDivElement>(null)
-  const step = useRef<HTMLDivElement>(null)
-  const mailBox = useRef<HTMLDivElement>(null)
-  const shipBox = useRef<HTMLDivElement>(null)
-  const cardBox = useRef<HTMLDivElement>(null)
-  /** Stripe, once its script is here; the wallet's group of pieces, and the card step's. */
-  const kit = useRef<{ stripe: any; wallet: any | null; card: any | null; made: any[] } | null>(null)
-  /** Stripe's email field, which the keyboard goes to as the step opens. */
-  const mailPiece = useRef<any>(null)
-  // What changes while the step stands is read as it is when the payment is made
-  const now = useRef({ cents, email, name, points, promo, option, count })
-  now.current = { cents, email, name, points, promo, option, count }
-  /** What Stripe's pieces in the card step hold, as their `change` events say. */
-  const held = useRef<{ email: string; address: { name?: string; address?: Record<string, string | null | undefined> } | null }>({ email: '', address: null })
-  const [script, setScript] = useState<'loading' | 'ready' | 'failed'>('loading')
-  const [tries, setTries] = useState(0)
-  /** A wallet this device has (Stripe's button says so once it is ready). The rehearsal has the stand-in's. */
-  const [wallet, setWallet] = useState(true)
-  const [opened, setOpened] = useState(byCard || !!ownAddress)
-  if ((byCard || ownAddress) && !opened) setOpened(true)
-  /** Each of the card step's pieces: drawn (`ready`), and filled in as Stripe wants it (`complete`). */
-  const none = { email: false, address: !ships, payment: false }
-  const [ready, setReady] = useState(none)
-  const [complete, setComplete] = useState(none)
-  const [busy, setBusy] = useState(false)
-  const visitor = email !== undefined
-
-  // Stripe's script, and the wallet's button on the first page
+/** The live site's Apple Pay: a payment request of Stripe's on Apple Pay alone, made as checkout is drawn, and
+ * shown by Apple's button (Stripe: "use your own button"; the button is Apple's). `can` is whether this device has
+ * Apple Pay (null until Stripe has said). The payment is begun by the store, at the store's price, once the sheet
+ * has a card; what the sheet gives (the payer's email and name, where it goes) goes with it. */
+function useWallet(props: Props, stripeKey: string) {
+  const [can, setCan] = useState<boolean | null>(stripeKey ? null : false)
+  const request = useRef<any>(null)
+  const now = useRef(props)
+  now.current = props
+  const label = (p: Props) => p.product.name + (p.option ? `, ${p.option.replace(/\s#[0-9a-f]{3,8}$/i, '')}` : '') + (p.count > 1 ? ` × ${p.count}` : '')
   useEffect(() => {
+    if (!stripeKey) return
     let gone = false
-    setScript('loading')
     stripeJs()
       .then((Stripe) => {
         if (gone) return
         const stripe = Stripe(stripeKey)
-        kit.current = { stripe, wallet: null, card: null, made: [] }
-        if (!rehearsal && !ownAddress) {
-          const { appearance, fonts } = dressOf(probe.current)
-          const group = stripe.elements({ mode: 'payment', amount: now.current.cents, currency: 'usd', appearance, fonts })
-          kit.current.wallet = group
-          const button = group.create('expressCheckout', {
-            buttonType: { applePay: 'plain', googlePay: 'plain' },
-            // (black on a pale ground, white on a dark one: the phone's tray is pale, and so is a store's page in the
-            // light appearance, which the page's own ground says: dressOf)
-            buttonTheme: pale || appearance.theme !== 'night' ? { applePay: 'black', googlePay: 'black' } : { applePay: 'white', googlePay: 'white' },
-            // (the store's buttons are small: Dom, 1 Dec, "purchase buttons in a smaller, luxury way". 40 is the
-            // least Stripe's own button can be, and "Pay with card" under it is made the same; the tray's are 50)
-            buttonHeight: pale ? 50 : 40,
-            paymentMethods: { link: 'never' },
-          })
-          button.on('ready', (event: any) => !gone && setWallet(!!event.availablePaymentMethods && Object.values(event.availablePaymentMethods).some(Boolean)))
-          // What the wallet's sheet shows: what it is and the shipping, as lines that come to the amount; and,
-          // for a thing that is posted, where it goes, which the wallet gives
-          button.on('click', (event: any) => {
-            const wants = visitorWants(now.current.email, now.current.name)
-            if (wants) {
-              onError(wants)
-              return
-            }
-            onError('')
-            const postage = postageCents(product)
-            const { cents: due, option: opt, count: many } = now.current
-            event.resolve({
-              lineItems: [{ name: product.name + (opt ? `, ${opt}` : '') + (many > 1 ? ` × ${many}` : ''), amount: due - postage }, ...(postage ? [{ name: 'Shipping', amount: postage }] : [])],
-              ...(ships ? { shippingAddressRequired: true, shippingRates: [{ id: 'post', displayName: 'Shipping', amount: 0 }] } : {}),
-            })
-          })
-          button.on('confirm', async (event: any) => {
-            const to = event.shippingAddress
-            const failed = await take(group, 'wallet', to ? { name: to.name, address: to.address } : undefined)
-            if (failed) {
-              event.paymentFailed?.({ reason: 'fail' })
-              if (!gone) onError(failed)
-            }
-          })
-          button.mount(express.current!)
-          kit.current.made.push(button)
-        }
-        setScript('ready')
+        const p = now.current
+        const postage = postageCents(p.product)
+        const pr = stripe.paymentRequest({
+          country: 'US',
+          currency: 'usd',
+          total: { label: 'Shrug', amount: p.cents },
+          displayItems: [{ label: label(p), amount: p.cents - postage }, ...(postage ? [{ label: 'Shipping', amount: postage }] : [])],
+          requestPayerEmail: !!p.visiting,
+          requestPayerName: !!p.visiting,
+          requestShipping: !!p.ships,
+          ...(p.ships ? { shippingOptions: [{ id: 'post', label: 'Shipping', detail: '', amount: 0 }] } : {}),
+          disableWallets: ['googlePay', 'link', 'browserCard'],
+        })
+        pr.on('paymentmethod', async (ev: any) => {
+          const q = now.current
+          const started = await q.backend.pay({ product: q.product.id, option: q.option, count: q.count, points: q.points, promo: q.promo, ...(q.visiting ? { email: (ev.payerEmail ?? '').trim(), name: (ev.payerName ?? '').trim(), wallet: true } : {}) })
+          if ('error' in started || !('clientSecret' in started)) return ev.complete('fail'), q.onError(whyNot('error' in started ? started.error : 'server'))
+          // (the price was changed between the page being drawn and now: nothing is taken at a price that was not shown)
+          if (started.cents !== q.cents) return ev.complete('fail'), q.onError(whyNot('points'))
+          const to = ev.shippingAddress
+          const shipping = to ? { name: to.recipient ?? '', address: { line1: to.addressLine?.[0] ?? '', line2: to.addressLine?.[1] ?? '', city: to.city ?? '', state: to.region ?? '', postal_code: to.postalCode ?? '', country: to.country ?? '' } } : undefined
+          const first = await stripe.confirmCardPayment(started.clientSecret, { payment_method: ev.paymentMethod.id, ...(shipping ? { shipping } : {}) }, { handleActions: false })
+          if (first.error) return ev.complete('fail'), q.onError(first.error.message ?? whyNot('unpaid'))
+          ev.complete('success')
+          let intent = first.paymentIntent
+          // (a bank that asks for more is asked by Stripe, after the sheet)
+          if (intent?.status === 'requires_action') {
+            const more = await stripe.confirmCardPayment(started.clientSecret)
+            if (more.error) return q.onError(more.error.message ?? whyNot('unpaid'))
+            intent = more.paymentIntent
+          }
+          const placed = await q.backend.paid(intent?.id ?? started.payment, { product: q.product.id, option: q.option, count: q.count, points: q.points, promo: q.promo })
+          if ('error' in placed) q.onError(whyNot(placed.error))
+          else q.onDone(placed)
+        })
+        void pr.canMakePayment().then((has: any) => !gone && setCan(!!has?.applePay))
+        request.current = pr
       })
-      .catch(() => !gone && setScript('failed'))
+      .catch(() => !gone && setCan(false))
     return () => {
       gone = true
-      for (const element of kit.current?.made ?? []) element.destroy()
-      kit.current = null
-      mailPiece.current = null
-      setReady(none)
-      setComplete(none)
+      request.current = null
     }
-  }, [stripeKey, tries, pale, ships, rehearsal, ownAddress]) // eslint-disable-line react-hooks/exhaustive-deps
-
-  // The card step's pieces, the first time it is opened: Stripe's email (Link's), where it goes, and the card
+  }, [stripeKey, props.ships, props.visiting]) // eslint-disable-line react-hooks/exhaustive-deps
+  // (a code taken or removed changes the sum: the sheet is told, while it is not showing)
   useEffect(() => {
-    const got = kit.current
-    if (!opened || script !== 'ready' || !got || got.card) return
-    const { appearance, fonts } = dressOf(probe.current)
-    const group = got.stripe.elements({ mode: 'payment', amount: now.current.cents, currency: 'usd', appearance, fonts })
-    got.card = group
-    const mark = (part: keyof typeof none) => ({ ready: () => setReady((was) => ({ ...was, [part]: true })), complete: (is: boolean) => setComplete((was) => (was[part] === is ? was : { ...was, [part]: is })) })
-    const pieces: [keyof typeof none, any, HTMLElement | null][] = []
-    if (!ownAddress) {
-      const mail = group.create('linkAuthentication', { defaultValues: { email: (now.current.email ?? knownEmail ?? '').trim() } })
-      mail.on('change', (event: any) => ((held.current.email = event.value?.email ?? ''), mark('email').complete(!!event.complete)))
-      mailPiece.current = mail
-      pieces.push(['email', mail, mailBox.current])
-    } else setComplete((was) => ({ ...was, email: true }))
-    if (ships && !ownAddress) {
-      const kept = onFile ? partsOf(onFile) : null
-      const whose = (kept?.name || now.current.name || knownName || '').trim()
-      const to = group.create('address', {
-        mode: 'shipping',
-        ...(kept || whose ? { defaultValues: { name: whose, ...(kept ? { address: { line1: kept.line1, line2: kept.line2, city: kept.city, state: kept.region, postal_code: kept.postcode, country: kept.country || 'US' } } : {}) } } : {}),
-      })
-      to.on('change', (event: any) => ((held.current.address = event.value ?? null), mark('address').complete(!!event.complete)))
-      pieces.push(['address', to, shipBox.current])
-    } else setComplete((was) => ({ ...was, address: true }))
-    // (the wallets are the first page's; here it is a card, and whatever else Shrug's account has switched on)
-    const card = group.create('payment', { layout: 'tabs', wallets: { applePay: 'never', googlePay: 'never' } })
-    card.on('change', (event: any) => mark('payment').complete(!!event.complete))
-    pieces.push(['payment', card, cardBox.current])
-    for (const [part, piece, box] of pieces) {
-      piece.on('ready', mark(part).ready)
-      piece.on('loaderror', () => setScript('failed'))
-      if (box) piece.mount(box)
-      got.made.push(piece)
+    const p = now.current
+    const postage = postageCents(p.product)
+    try {
+      request.current?.update({ total: { label: 'Shrug', amount: p.cents }, displayItems: [{ label: label(p), amount: p.cents - postage }, ...(postage ? [{ label: 'Shipping', amount: postage }] : [])] })
+    } catch {
+      // (it is showing: what it shows was begun with, and the store checks the sum again before anything is taken)
     }
-  }, [opened, script]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [props.cents]) // eslint-disable-line react-hooks/exhaustive-deps
+  /** Shows the wallet's sheet: in the press itself, as Apple asks. */
+  const show = () => request.current?.show()
+  return { can, show }
+}
 
-  // A code taken or removed changes the amount: Stripe's pieces are told, and keep what is in them
+// ---- The card's window
+
+/** How the card's payment stands: the two ways to pay (`pay`), waiting on the window (`waiting`), or waiting on
+ * a window the browser would not open (`blocked`). `missed`: the window was closed, or left by Stripe's own way
+ * back, without paying. */
+export interface CardWindow {
+  at: 'pay' | 'waiting' | 'blocked'
+  missed: boolean
+  /** Opens the window, in the press, and begins the payment on Stripe's page. */
+  open: (asked: Asked) => void
+  /** "Open the window again": brings it forward, or opens it afresh where it was closed or never opened. */
+  again: () => void
+  /** "Cancel": closes the window and goes back to the two ways. */
+  cancel: () => void
+}
+
+/** The window's name: a second press brings the same one forward. */
+const NAME = 'shrug-stripe'
+/** About 500 by 760, in the middle of the screen. */
+const features = () => {
+  const s = window.screen as Screen & { availLeft?: number; availTop?: number }
+  const w = 500
+  const h = 760
+  const left = Math.max(0, Math.round((s.availLeft ?? 0) + (s.availWidth - w) / 2))
+  const top = Math.max(0, Math.round((s.availTop ?? 0) + (s.availHeight - h) / 2))
+  return `popup=yes,width=${w},height=${h},left=${left},top=${top}`
+}
+/** What an empty window says while Stripe's page is asked for. */
+function waitIn(win: Window, dark: boolean) {
+  try {
+    win.document.title = 'Checkout'
+    const body = win.document.body
+    body.style.cssText = `margin:0;height:100vh;display:grid;place-items:center;font:400 15px/1.4 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:${dark ? '#0c0c0d' : '#fff'};color:${dark ? '#a1a1a8' : '#6e6e73'}`
+    body.textContent = 'One moment…'
+  } catch {
+    // (it is on Stripe's page already, which is not this site's to write in)
+  }
+}
+
+/** The card's window, and the waiting for it. `look`: how the page that opens it is drawn. */
+export function useCardWindow(backend: Backend, onDone: (placed: Placed) => void, onError: (said: string) => void, dark: boolean): CardWindow {
+  const [at, setAt] = useState<CardWindow['at']>('pay')
+  const [missed, setMissed] = useState(false)
+  const win = useRef<Window | null>(null)
+  const url = useRef('')
+  const session = useRef('')
+  const asked = useRef<Asked>({ product: '' })
+  const asking = useRef(false)
+  const live = useRef(true)
+  const told = useRef({ onDone, onError })
+  told.current = { onDone, onError }
   useEffect(() => {
-    kit.current?.wallet?.update({ amount: cents })
-    kit.current?.card?.update({ amount: cents })
-  }, [cents])
-
-  /** The payment itself: the store says how much (never the page), Stripe takes it, and the store checks with
-   * Stripe that it came. Gives back what is to be said where it did not go through, or nothing. */
-  const take = async (group: any, how: 'wallet' | 'card', shipping?: unknown): Promise<string | null> => {
-    const { stripe } = kit.current!
-    const { email: given, name: who, points: pts, promo: code, option: opt, count: many, cents: shown } = now.current
-    // (what is wrong in Stripe's own fields is said by Stripe, under the field)
-    const { error: unfinished } = await group.submit()
-    if (unfinished) return unfinished.type === 'validation_error' ? '' : (unfinished.message ?? whyNot('unpaid'))
-    /** Where the receipt goes: for a card, the email in Stripe's own field. */
-    const mail = how === 'card' ? held.current.email || given || '' : (given ?? '')
-    // The demo with a key: Stripe has looked the card over, and that is all. Nothing is confirmed, nothing is
-    // charged, and the demo's order is placed as the demo places it, to where Stripe's fields say it goes
-    if (rehearsal) {
-      const placed = await backend.paid('demo', { product: product.id, option: opt, count: many, points: pts, promo: code, shipTo: ships ? addressOf(held.current.address) || undefined : undefined, ...(visitor ? { email: mail.trim(), name: (who ?? '').trim() } : {}) })
-      if ('error' in placed) return whyNot(placed.error)
-      onDone(placed)
-      return null
+    live.current = true
+    return () => {
+      live.current = false
     }
-    // A visitor has no account yet: the payment makes it, from their email and where it goes, which the payment
-    // carries (Apple Pay's own, or Stripe's fields'), so nothing is kept on file beforehand. 2002's form types its own.
-    const asked: Asked = visitor
-      ? { product: product.id, option: opt, count: many, points: 0, email: mail.trim(), name: (who ?? '').trim(), promo: code, ...(ownAddress ? { shipTo: shipTo || undefined } : how === 'wallet' ? { wallet: true } : { shipping: ships }) }
-      : { product: product.id, option: opt, count: many, points: pts, promo: code, ...(how === 'card' && anEmail(mail) ? { receipt: mail.trim() } : {}) }
-    // (2002's form: an address typed there is kept on file first, so that the order is sent to it)
-    if (ownAddress && shipTo && !visitor) {
-      const kept = await backend.address(shipTo)
-      if ('error' in kept) return whyNot(kept.error)
+  }, [])
+
+  /** Back to the two ways, saying (quietly) where the window went without paying. */
+  const back = (wasMissed: boolean) => {
+    session.current = ''
+    url.current = ''
+    setAt('pay')
+    setMissed(wasMissed)
+  }
+  /** The store is asked for the session's order: paid, it is the receipt; not, the window was left without paying.
+   * Asked once at a time; and only for the session that is being waited on. */
+  const check = async (said: 'paid' | 'closed') => {
+    const id = session.current
+    if (!id || asking.current) return
+    asking.current = true
+    const placed = await backend.paid(id, asked.current)
+    asking.current = false
+    if (!live.current || session.current !== id) return
+    if (!('error' in placed)) {
+      session.current = ''
+      url.current = ''
+      if (win.current && !win.current.closed) win.current.close()
+      win.current = null
+      setAt('pay')
+      setMissed(false)
+      return told.current.onDone(placed)
     }
-    const started = await backend.pay(asked)
-    if ('error' in started) return whyNot(started.error)
-    if (!('clientSecret' in started)) return whyNot('server')
-    // The price was changed between the page being drawn and now: nothing is taken at a price that was not shown
-    if (started.cents !== shown) return whyNot('points')
-    // (the Address Element puts where it goes on the payment itself, as `shipping`; Apple Pay's is given here)
-    const { error: refused, paymentIntent } = await stripe.confirmPayment({
-      elements: group,
-      clientSecret: started.clientSecret,
-      confirmParams: { return_url: window.location.href, ...(shipping ? { shipping } : {}) },
-      redirect: 'if_required',
-    })
-    // (a card that is refused is said in Stripe's own words: "Your card was declined.")
-    if (refused) return refused.message ?? whyNot('unpaid')
-    const placed = await backend.paid(paymentIntent?.id ?? started.payment, { product: product.id, option: opt, count: many, points: pts, promo: code })
-    if ('error' in placed) return whyNot(placed.error)
-    onDone(placed)
-    return null
+    // (Stripe said it was paid, and the store cannot say so: what the store says is said. Closed without paying, quietly)
+    if (said === 'paid' && placed.error !== 'unpaid') {
+      back(false)
+      return told.current.onError(whyNot(placed.error))
+    }
+    if (said === 'closed' || (win.current?.closed ?? true)) back(true)
   }
 
-  const payByCard = async () => {
-    const got = kit.current
-    if (!got?.card) return
-    const wants = visitorWants(email, name)
-    if (wants) return onError(wants)
-    if (ownAddress && needsAddress && !shipTo) return onError(whyNot('address'))
-    setBusy(true)
-    onError('')
-    const failed = await take(got.card, 'card')
-    setBusy(false)
-    if (failed) onError(failed)
-  }
-  const open = () => {
-    const wants = visitorWants(email, name)
-    if (wants) return onError(wants)
-    onError('')
-    setOpened(true)
-    flushSync(onCard)
-    // (Stripe's email is the first thing the step asks: the keyboard goes there once it is drawn)
-    mailPiece.current?.focus?.()
-  }
-  const whole = complete.email && complete.address && complete.payment
-  const failed = script === 'failed'
-  /** Where a piece is still coming: a quiet field-shaped place, as tall as it will be, so that nothing jumps. */
-  const waiting = (part: keyof typeof none, rows: number) =>
-    !ready[part] &&
-    !failed && (
-      <span className="pay-wait" aria-hidden="true">
-        {Array.from({ length: rows }, (_, n) => (
-          <i key={n} />
-        ))}
-      </span>
-    )
+  // What the window says, by the channel and by a message to this page (this site's alone)
+  useEffect(() => {
+    const heard = (said: Told | undefined) => {
+      if (said?.kind !== 'shrug:pay' || !session.current) return
+      if (said.session && said.session !== session.current) return
+      if (said.paid) void check('paid')
+      // (Stripe's own way back, or a payment that did not go through: the store is asked all the same)
+      else void check('closed')
+    }
+    let channel: BroadcastChannel | null = null
+    try {
+      channel = new BroadcastChannel(CHANNEL)
+      channel.onmessage = (e) => heard(e.data)
+    } catch {
+      channel = null
+    }
+    const message = (e: MessageEvent) => e.origin === window.location.origin && heard(e.data)
+    window.addEventListener('message', message)
+    // A window closed by whoever is paying, with or without paying: the store is asked which
+    const watch = setInterval(() => {
+      if (session.current && win.current?.closed) void check('closed')
+    }, 400)
+    return () => {
+      channel?.close()
+      window.removeEventListener('message', message)
+      clearInterval(watch)
+    }
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
+  /** Begins the payment on Stripe's page, and sends the window there. */
+  const begin = async (wanted: Asked) => {
+    const started = await backend.checkout(wanted, dark ? 'dark' : 'light')
+    if (!live.current) return
+    if ('error' in started) {
+      if (win.current && !win.current.closed) win.current.close()
+      win.current = null
+      back(false)
+      return told.current.onError(whyNot(started.error))
+    }
+    session.current = started.session
+    url.current = started.url
+    if (win.current && !win.current.closed) win.current.location.replace(started.url)
+  }
+  const open = (wanted: Asked) => {
+    told.current.onError('')
+    setMissed(false)
+    asked.current = wanted
+    session.current = ''
+    url.current = ''
+    // (opened at once, in the press, with nothing in it: a browser stops a window opened after an answer has been waited for)
+    const opened = window.open('', NAME, features())
+    win.current = opened
+    if (opened) waitIn(opened, dark)
+    setAt(opened ? 'waiting' : 'blocked')
+    void begin(wanted)
+  }
+  const again = () => {
+    if (win.current && !win.current.closed) return win.current.focus()
+    const opened = window.open(url.current || '', NAME, features())
+    win.current = opened
+    if (opened && !url.current) waitIn(opened, dark)
+    setAt(opened ? 'waiting' : 'blocked')
+  }
+  const cancel = () => {
+    if (win.current && !win.current.closed) win.current.close()
+    win.current = null
+    back(false)
+  }
+  return { at, missed, open, again, cancel }
+}
+
+/** The column while the window is open: what to do there, a quiet spinner, and the two ways out. Its heading is
+ * the page's ("Complete on Stripe"), or, where `titled`, its own. */
+export function Waiting({ card, titled }: { card: CardWindow; titled?: boolean }) {
   return (
-    <>
-      {/* (one of the page's own fields and its note, out of sight: what Stripe's pieces are dressed from) */}
-      <span className="pay-probe" ref={probe} aria-hidden="true" style={{ position: 'absolute', width: 240, height: 0, overflow: 'hidden', visibility: 'hidden', pointerEvents: 'none' }}>
-        <Field pale={pale} says="" value="" onValue={() => {}} more={{ tabIndex: -1, readOnly: true }} />
-        {/* (what is wrong is said in the page's red: the store's `--red`, which its light look sets too; the tray's own note's) */}
-        <p className={pale ? 'co-said' : 'ui-note'} style={pale ? undefined : { color: 'var(--red)' }}>
-          .
-        </p>
-      </span>
-      {!ownAddress && (
-        <Ways
-          hidden={byCard}
-          back={opened}
-          busy={busy}
-          // (with no wallet on this device Stripe draws none, and the card is the one way)
-          wallet={rehearsal ? null : <div ref={express} className="pay-express" hidden={!wallet} />}
-          onWallet={rehearsal ? () => void rehearseWallet() : undefined}
-          onCard={open}
-        />
+    <div className="pay-waiting" data-at={card.at}>
+      {titled && <h2 className="t-h2">Complete on Stripe</h2>}
+      {card.at === 'blocked' ? (
+        <>
+          <p className="t-words" role="status">
+            Your browser didn’t open the window to pay in.
+          </p>
+          <button type="button" className="ui-btn" onClick={card.again}>
+            Open the window
+          </button>
+        </>
+      ) : (
+        <>
+          <p className="t-words" role="status">
+            Finish paying in the window that opened. This page moves on once you have.
+          </p>
+          <span className="pay-spin" aria-hidden="true" />
+          <button type="button" className="ui-btn sec" onClick={card.again}>
+            Open the window again
+          </button>
+        </>
       )}
-      {opened && (
-        <div className="pay-step" ref={step} hidden={!byCard && !ownAddress} data-stripe>
-          {failed ? (
-            <>
-              <p className="ui-note pay-failed" role="alert">
-                The card form didn’t load. Check your connection and try again.
-              </p>
-              <button type="button" className="ui-btn sec" onClick={() => setTries((n) => n + 1)}>
-                Try again
-              </button>
-            </>
-          ) : (
-            <>
-              {!ownAddress && (
-                <div className="pay-part pay-email" data-waiting={!ready.email || undefined}>
-                  {waiting('email', 1)}
-                  <div ref={mailBox} />
-                </div>
-              )}
-              {ships && !ownAddress && (
-                <div className="pay-part pay-ship" data-waiting={!ready.address || undefined}>
-                  {waiting('address', 5)}
-                  <div ref={shipBox} />
-                </div>
-              )}
-              <div className="pay-part pay-card" data-waiting={!ready.payment || undefined}>
-                {waiting('payment', 3)}
-                <div ref={cardBox} />
-              </div>
-              {note}
-              <PayButton cents={cents} ready={whole && script === 'ready'} busy={busy} onPay={() => void payByCard()} />
-              {rehearsal && <p className="pay-demo">Demo: nothing is charged. Stripe checks the card, and nothing more.</p>}
-            </>
-          )}
-        </div>
-      )}
-    </>
+      <button type="button" className="ui-link quiet pay-cancel" onClick={card.cancel}>
+        Cancel
+      </button>
+    </div>
   )
+}
 
-  /** The rehearsal's Apple Pay: the demo's stand-in, as with no key (a wallet's sheet is finished only by a
-   * payment a server has begun). */
-  async function rehearseWallet() {
-    const wants = visitorWants(email, name)
+// ---- The two ways to pay
+
+export function Pay(props: Props) {
+  const { backend, product, option, count, points, promo, cents, stripeKey, visiting, email, name, onDone, onError, pale, ownAddress, shipTo, needsAddress } = props
+  const dark = useDark(pale)
+  const own = useCardWindow(backend, onDone, onError, dark)
+  const card = props.card ?? own
+  const wallet = useWallet(props, stripeKey)
+  const [busy, setBusy] = useState(false)
+  // (the demo's: Apple Pay is its stand-in, and the card's window is its stand-in for Stripe's page)
+  const demo = !stripeKey
+  // Back from the waiting, however (Cancel, the arrow, the window closed), the keyboard is on "Pay with card",
+  // where it was when the window was opened
+  const cardButton = useRef<HTMLButtonElement>(null)
+  const was = useRef(card.at)
+  useEffect(() => {
+    if (was.current !== 'pay' && card.at === 'pay') cardButton.current?.focus({ preventScroll: true })
+    was.current = card.at
+  }, [card.at])
+
+  /** What is asked of the store, for either way. */
+  const asked = (): Asked => ({ product: product.id, option, count, points, promo, ...(visiting && email !== undefined ? { email: email.trim(), name: (name ?? '').trim() } : {}), ...(ownAddress && shipTo ? { shipTo } : {}) })
+
+  /** Apple Pay. In the demo, the stand-in's order; on the live site, the wallet's sheet. */
+  const byWallet = async () => {
+    const wants = visiting ? visitorWants(email, name) : ''
     if (wants) return onError(wants)
+    if (!demo) return wallet.show()
     setBusy(true)
     onError('')
-    const placed = await backend.paid('demo', { product: product.id, option, count, points, promo, wallet: true, ...(visitor ? { email: email!.trim(), name: (name ?? '').trim() } : {}) })
+    // (Apple Pay brings the address saved in it: the demo's store makes one up to keep, as the real one keeps Apple Pay's own)
+    const placed = await backend.paid('demo', { ...asked(), wallet: true, ...(visiting && email === undefined ? WALLET : {}) })
     setBusy(false)
     if ('error' in placed) onError(whyNot(placed.error))
     else onDone(placed)
   }
-}
+  /** "Pay with card": the window, opened in the press. */
+  const byCard = () => card.open(asked())
 
-export function Pay(props: Props) {
-  const key = props.stripeKey || REHEARSAL_KEY
-  return key ? <StripePay {...props} stripeKey={key} rehearsal={!props.stripeKey} /> : <DemoPay {...props} />
+  if (ownAddress) {
+    // 2002's form: one button, which in the demo places the order with the address typed there
+    const pay = async () => {
+      const wants = visiting ? visitorWants(email, name) : ''
+      if (wants) return onError(wants)
+      if (needsAddress && !shipTo) return onError(whyNot('address'))
+      if (!demo) return byCard()
+      setBusy(true)
+      onError('')
+      const placed = await backend.paid('demo', asked())
+      setBusy(false)
+      if ('error' in placed) onError(whyNot(placed.error))
+      else onDone(placed)
+    }
+    return card.at !== 'pay' ? (
+      <Waiting card={card} titled />
+    ) : (
+      <button type="button" className="ui-btn" data-busy={busy || undefined} disabled={busy} onClick={() => void pay()}>
+        Pay {fmtCents(cents)}
+      </button>
+    )
+  }
+
+  if (card.at !== 'pay') return <Waiting card={card} titled={!props.card} />
+  // (on the live site, a device with no Apple Pay has no Apple Pay button: the card is the one way)
+  const withWallet = demo || wallet.can !== false
+  return (
+    <>
+      {card.missed && (
+        <p className="pay-missed" role="status">
+          The payment wasn’t completed. Nothing was taken.
+        </p>
+      )}
+      <div className="pay-ways" data-one={!withWallet || undefined}>
+        {withWallet && <ApplePay dark={dark} busy={busy || wallet.can === null} onPress={() => void byWallet()} />}
+        <button type="button" className="ui-btn sec pay-by-card" ref={cardButton} disabled={busy} onClick={byCard}>
+          Pay with card
+        </button>
+      </div>
+    </>
+  )
 }

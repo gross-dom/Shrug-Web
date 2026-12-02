@@ -3,7 +3,7 @@ import { Check, ChevronLeft, Minus, Plus } from 'lucide-react'
 import { asksAddress, discounted, dueCents, finishOf, fitPoints, fmtCents, fmtPoints, MOST_AT_ONCE, mostPoints, msrpOver, numberOf, onFile, pieceOf, POINTS, postageCents, priceCents, promoName, promoRow, sellsMany, soldOut, times, wayOf, type Product } from '../../../store/shared/rules'
 import type { Placed, Shop } from '../../../store/src/backend'
 import { PointsMark } from '../../../store/src/brand'
-import { Pay, whyNot } from '../../../store/src/Pay'
+import { Pay, useCardWindow, whyNot } from '../../../store/src/Pay'
 import { PromoField, usePromo } from '../../../store/src/promo'
 import { editionOf, offCents, paidOf, shipsOf, shipsWhen } from '../../../store/src/words'
 import { refreshAccount } from '../../os/account'
@@ -28,9 +28,9 @@ import '../../styles/phone/shop.css'
 //
 // Nobody is taken anywhere to buy: the tray comes up over the page they were on, and put away leaves them
 // on it. Its first page is the two ways to pay and nothing to fill in (Dom, 1 Dec, late): Apple Pay, which
-// brings its own address, and "Pay with card", which turns the same tray to the card step (Pay.tsx: Stripe's
-// own email, address and card, or the demo's stand-ins for them, the address in the tray's own box), with the
-// tray's back arrow leading back to the two ways. Points alone ask for an address only if there is none on file.
+// brings its own address, and "Pay with card", which opens Stripe's own checkout page in a tab of its own (Pay.tsx,
+// as the desk's checkout does since Dom's page of 2 Dec; the demo's stand-in for it), while the tray waits under
+// "Complete on Stripe", its back arrow being Cancel. Points alone ask for an address only if there is none on file.
 //
 // With points off (store/shared/rules.ts, `POINTS`: Dom, 1 Dec, "Remove points within the product entirely")
 // the tray has no row of points and no knob, and its receipt says neither points spent nor points given.
@@ -79,12 +79,14 @@ function Checkout({ product, shop, visiting, option, count: asked }: { product: 
   const [typed, setTyped] = useState('')
   /** A visitor's name, which that account is under. */
   const [name, setName] = useState('')
-  /** A way to finish that needs an address has been chosen (the card step, or points alone). */
+  /** A way to finish that needs an address has been chosen (points alone). */
   const [finishing, setFinishing] = useState(false)
   /** Where a finished order went, where it was typed here. */
   const [sentTo, setSentTo] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  /** The card's window (store/src/Pay.tsx: Dom, 2 Dec, the card is paid on Stripe's own page), which the tray waits on. */
+  const card = useCardWindow(backend, (placed) => finish(placed), (said) => setError(said), false)
 
   useEffect(() => {
     if (done || busy || shop.member.points === balance) return
@@ -114,7 +116,7 @@ function Checkout({ product, shop, visiting, option, count: asked }: { product: 
   const settledDue = way === 'buy' ? dueCents(lot, settled) : 0
 
   const finish = (placed: Placed) => {
-    setSentTo(finishing && onFile(typed) ? typed : '')
+    setSentTo(placed.shipTo && onFile(placed.shipTo) ? placed.shipTo : finishing && onFile(typed) ? typed : '')
     setDone(placed)
     setError('')
     // The balance and the orders are the same ones everywhere: the phone's own figures are asked for again
@@ -179,7 +181,7 @@ function Checkout({ product, shop, visiting, option, count: asked }: { product: 
           )}
           {done.account === 'new' ? (
             <>
-              <p className="co-words">You have an account now. It uses the email you just checked out with. Please add your phone number for order updates.</p>
+              <p className="co-words">You have an account now. Please add your phone number for order updates.</p>
               <button type="button" className="ui-btn" onClick={addPhoneNext}>
                 Add Phone Number
               </button>
@@ -213,26 +215,22 @@ function Checkout({ product, shop, visiting, option, count: asked }: { product: 
   const addressField = area(typed, setTyped)
   const waiting = finishing && needsAddress && !onFile(typed)
   const verb = way === 'request' ? 'Request' : way === 'reserve' ? 'Reserve' : null
-  /** At the card step (Pay.tsx): only it is in the tray, under the tray's back arrow. */
-  const byCard = finishing && way === 'buy' && due > 0
-  /** "Pay with card": the card step, beginning with the address on file in the tray's box. */
-  const toCard = () => {
-    if (ships && !onFile(typed) && onFile(shop.member.shipTo)) setTyped(shop.member.shipTo)
-    setFinishing(true)
-  }
+  /** "Pay with card" has opened the window Stripe's page is in (Pay.tsx; on a phone it is a tab of its own): only
+   * the waiting for it is in the tray, under "Complete on Stripe", and the tray's back arrow is Cancel. */
+  const byCard = card.at !== 'pay'
   const toWays = () => {
     setError('')
-    setFinishing(false)
+    card.cancel()
   }
   return (
     <Tray
       label="Checkout"
-      // (one step for both pages: the tray grows or shrinks to the next, and what is in Stripe's fields is kept)
+      // (one step for both pages: the tray grows or shrinks to the next)
       step="review"
-      title={<span className="co-head">{byCard ? 'Pay with card' : (verb ?? 'Checkout')}</span>}
+      title={<span className="co-head">{byCard ? 'Complete on Stripe' : (verb ?? 'Checkout')}</span>}
       leading={
         byCard ? (
-          <GlassButton label="Back to the ways to pay" onClick={toWays}>
+          <GlassButton label="Cancel, and back to checkout" onClick={toWays}>
             <ChevronLeft size={22} strokeWidth={2.4} aria-hidden />
           </GlassButton>
         ) : undefined
@@ -304,7 +302,7 @@ function Checkout({ product, shop, visiting, option, count: asked }: { product: 
             />
           </div>
         )}
-        {/* (where it goes is not said here: Apple Pay gives its own, and the card step asks it, beginning with the one on file) */}
+        {/* (where it goes is not said here: Apple Pay gives its own, and Stripe's page asks it) */}
         {way === 'buy' && (postage > 0 || price + postage > 0) && (
           <dl className="co-rows">
             {msrp > 0 && (
@@ -351,18 +349,10 @@ function Checkout({ product, shop, visiting, option, count: asked }: { product: 
                 cents={settledDue}
                 stripeKey={shop.stripeKey}
                 ships={ships}
-                shipTo={ships && onFile(typed) ? typed : ''}
-                needsAddress={needsAddress}
-                onFile={shop.member.shipTo}
+                visiting={visiting}
                 email={visiting ? email : undefined}
                 name={visiting ? name : undefined}
-                knownEmail={visiting ? undefined : shop.member.email}
-                knownName={visiting ? undefined : shop.member.name}
-                byCard={finishing}
-                onCard={toCard}
-                onOptions={toWays}
-                address={addressField}
-                note={byCard ? said : null}
+                card={card}
                 onDone={finish}
                 onError={setError}
                 pale

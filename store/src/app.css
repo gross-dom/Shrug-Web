@@ -177,103 +177,193 @@ body {
   background: #f5f5f7;
 }
 
-/* ---- The ways to pay, and the card step (Pay.tsx: Dom, 1 Dec, late, "the main page with Pay with Apple
-   button and pay with card… a Stripe Optimised Checkout Suite (within the product)… as seamless as possible
-   within the existing interface") ----
-   The first page is the two ways, one under the other and as wide; the card step comes in its place with a
-   short move sideways, and the two ways come back the same way from the other side. Stripe's pieces are drawn
-   in frames of Stripe's, dressed from this page's own fields as they are made: nothing here draws a box or a
-   border round them. While a piece is coming its room is kept by quiet field-shaped places, so the step does
-   not jump as it arrives. */
-.pay-ways,
-.pay-step,
-.pay-part {
+/* ---- The ways to pay (Pay.tsx: Dom, 2 Dec, "Pay with Apple Pay / Pay with card should be on one line, and we
+   should be using Apple Design system for the Pay with apple pay button… Obviously use dark/light mode where
+   relevant"). Side by side, as wide and as tall as each other, with the same corners: Apple Pay at the left,
+   "Pay with card" at the right, the lesser of the two. Apple's button takes its size and its corners from Apple's
+   own properties for it (Apple: "Displaying Apple Pay buttons using JavaScript"), at least Apple's least size
+   (140 by 30 for a button that says "Pay with"); where Apple's script cannot be had, a button of its shape and
+   colour says it in words. Its colour is Apple's to choose, by the style the page gives it: black on a pale page,
+   white on a dark one. */
+.pay-ways {
+  --pay-tall: 40px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+}
+
+/* (on the live site, a device with no Apple Pay: the card is the one way, across) */
+.pay-ways[data-one] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.pay-apple {
+  --apple-pay-button-width: 100%;
+  --apple-pay-button-height: var(--pay-tall);
+  --apple-pay-button-border-radius: calc(var(--pay-tall) / 2);
+  --apple-pay-button-padding: 0px;
+  --apple-pay-button-box-sizing: border-box;
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 140px;
+  height: var(--pay-tall);
+  border-radius: calc(var(--pay-tall) / 2);
+  cursor: pointer;
+}
+
+apple-pay-button.pay-apple[aria-disabled='true'] {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+/* Its stand-in, in words: Apple's colours for the style it would have, and the store's type */
+.pay-apple--words {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 12px;
+  border: 0;
+  font: 600 14px/1 var(--font);
+  letter-spacing: -0.005em;
+  white-space: nowrap;
+}
+
+.pay-apple--words[data-style='black'] {
+  background: #000;
+  color: #fff;
+}
+
+.pay-apple--words[data-style='white'] {
+  background: #fff;
+  color: #000;
+}
+
+.pay-apple--words:disabled:not([data-busy]) {
+  cursor: default;
+}
+
+.pay-apple--words[data-busy] {
+  opacity: 0.6;
+}
+
+.pay-apple--words:focus-visible,
+apple-pay-button.pay-apple:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 3px;
+}
+
+.ui-pay .pay-by-card,
+.ui-col.co .ui-pay .pay-by-card {
+  min-height: var(--pay-tall);
+  height: var(--pay-tall);
+  padding: 0 12px;
+  border-radius: calc(var(--pay-tall) / 2);
+}
+
+/* The window was closed, or left by Stripe's own way back, without paying: said quietly, over the two ways */
+.pay-missed {
+  margin: 0;
+  color: var(--text-2);
+  font: 400 13px/1.35 var(--font);
+}
+
+/* While the card's window is open: what to do there, a quiet spinner, and the two ways out (Dom, 2 Dec: "a
+   'Complete on Stripe' page (like when a 3DS verification is happening)") */
+.pay-waiting {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  align-items: stretch;
+  gap: 14px;
 }
 
-.pay-part {
-  gap: 8px;
+.pay-waiting .t-words {
+  margin: 0;
 }
 
-.pay-ways[hidden],
-.pay-step[hidden],
-.pay-express[hidden] {
-  display: none;
+.pay-spin {
+  width: 22px;
+  height: 22px;
+  align-self: center;
+  margin: 4px 0;
+  border: 2px solid var(--surface-3);
+  border-top-color: var(--text-2);
+  border-radius: 50%;
+  animation: pay-spin 0.9s linear infinite;
 }
 
-/* (Stripe's Apple Pay button is 40 tall here, as the store's buttons are: its room is kept while it comes) */
-.pay-express {
-  min-height: 40px;
-}
-
-.pay-step:not([hidden]) {
-  animation: pay-in 0.24s cubic-bezier(0.2, 0.7, 0.2, 1);
-}
-
-.pay-ways[data-back]:not([hidden]) {
-  animation: pay-back 0.24s cubic-bezier(0.2, 0.7, 0.2, 1);
-}
-
-@keyframes pay-in {
-  from {
-    opacity: 0;
-    transform: translateX(24px);
-  }
-}
-
-@keyframes pay-back {
-  from {
-    opacity: 0;
-    transform: translateX(-24px);
+@keyframes pay-spin {
+  to {
+    transform: rotate(360deg);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .pay-step:not([hidden]),
-  .pay-ways[data-back]:not([hidden]) {
-    animation: none;
+  .pay-spin {
+    animation-duration: 2.4s;
   }
 }
 
-/* The demo's card, drawn with the page's own fields: its number across, the expiry and the code under it */
-[data-stand-in] .pay-card {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 8px;
+.pay-waiting .ui-btn {
+  min-height: var(--pay-tall, 40px);
+  font-size: 14px;
 }
 
-[data-stand-in] .pay-card__number {
-  grid-column: 1 / -1;
+.pay-cancel {
+  align-self: center;
+  min-height: 36px;
+  padding: 0 8px;
+  border: 0;
+  background: none;
+  cursor: pointer;
 }
 
-[data-stand-in] .pay-card .ui-field {
-  gap: 0;
-}
-
-/* Where one of Stripe's pieces is still coming: as many fields as it will have, quietly */
-.pay-wait {
+/* ---- The demo's stand-in for Stripe's checkout page, in the window "Pay with card" opens (stripe.tsx): the
+   store's own look, light or dark as the page that opened it, and nothing of Stripe's */
+.up.sx {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 14px;
+  box-sizing: border-box;
+  min-height: 100vh;
+  padding: 28px 28px 32px;
+  overflow: visible;
 }
 
-.pay-wait i {
-  display: block;
-  height: 52px;
-  border-radius: 12px;
-  background: var(--surface-2);
-  opacity: 0.55;
-}
-
-
-/* What the demo says, once, under the card step's button */
-.pay-demo {
+.sx-demo {
   margin: 0;
-  color: var(--text-3);
-  font: 400 12.5px/1.4 var(--font);
-  text-align: center;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text-2);
+  font: 400 13px/1.4 var(--font);
+}
+
+.sx-what {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 0 6px;
+  border-bottom: 1px solid var(--line);
+}
+
+/* (what is paid for is the page's heading, said quietly, as Stripe's own page says it) */
+.sx-name {
+  min-width: 0;
+  margin: 0;
+  color: var(--text-2);
+  font: 400 15px/1.4 var(--font);
+}
+
+.sx-sum {
+  font: 600 22px/1.2 var(--font);
+  font-variant-numeric: tabular-nums;
+}
+
+.up.sx .ui-btn {
+  min-height: 44px;
+  font-size: 15px;
 }
 
 /* ---- Under the pointer, and with the keyboard ---- */
@@ -1753,6 +1843,93 @@ html[data-tint='light'] .ui-promo__said {
   font: 400 13px/1.4 var(--font);
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
+}
+
+/* What it comes to, at checkout's head (Dom, 2 Dec: "small and subtile, similar to the $340 · Ships in 2–3 weeks /
+   own display from the previous screen"): that line, in its own type and greys (.ui-own__says), what it is made
+   of under it, and under both the line for a code. Nothing here is a card or a field until a code is asked for */
+.co-line {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 2px 0 4px;
+}
+
+.co-line .ui-own__says {
+  white-space: normal;
+}
+
+.co-line .co-made {
+  margin: 0;
+}
+
+.co-code {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin: 2px 0 0;
+  color: var(--text-2);
+  font: 400 13px/1.4 var(--font);
+}
+
+.co-code__add.co-text {
+  color: var(--text-2);
+  font-weight: 500;
+}
+
+.co-code.is-on b {
+  color: var(--text);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.co-code__in {
+  flex: 1 1 180px;
+  min-width: 0;
+  height: 32px;
+  box-sizing: border-box;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font: 400 13px/1 var(--font);
+}
+
+.co-code__in::placeholder {
+  color: var(--text-3);
+}
+
+/* (the ring is drawn inside the field, as every field's is: the column it is in scrolls) */
+.co-code__in:focus-visible {
+  border-color: transparent;
+  outline: 2px solid var(--text);
+  outline-offset: -2px;
+}
+
+.co-code__in[aria-invalid='true'] {
+  border-color: var(--red);
+}
+
+.co-code .co-text:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.co-code__said {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--red);
+  font: 400 12.5px/1.35 var(--font);
+}
+
+/* A column that is taller than its room (checkout, and a receipt with the way to add a phone number, in a small
+   window) scrolls to a foot that stands clear of the row along the window's foot: its last button was cut by
+   that row's line (Dom, 2 Dec: "This section doesn't scroll properly") */
+.ui-col.co,
+.ui-col.co-done {
+  padding-bottom: 24px;
 }
 
 /* "Enter code or referral email": a field one can see is a field, with the word that applies it beside it
