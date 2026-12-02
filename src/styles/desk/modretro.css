@@ -184,3 +184,144 @@
     transition: none;
   }
 }
+
+/* One of ModRetro's own things, on a page of its own (ModRetro.tsx, WarePage; Dom, 2 Dec: "Create product
+   'landing' page for ModRetro products like we do for third-party Books"). It is drawn here, and not by the
+   store's pages, which have nothing of ModRetro's to draw; so it is drawn to their measures in a window
+   (store/src/app.css, "In a window of the desk", and html[data-solo] .win, the book's page in this window) and
+   in their colors (store/src/styles.css, .ui: --bg #0c0c0d, --surface #17171a, --text #f5f5f7, --text-2
+   #a1a1a8), so that it sits beside the book's page without a seam: a 28px edge and a 22px foot, the picture's
+   column and the words' (360 to 400 across) 36 apart, the words in the middle of the height; the picture on
+   the shelf's own ground for ModRetro's pictures (.md-pic), rounded 22; the name at 30 in 600, what it is
+   under it in the page's quiet 15; and the button the plain white one, at Own's size (store/src/app.css,
+   .ui-btn.plain and .ui-btn.out: "Go to Amazon" is it too) */
+.mdwin .md-ware {
+  position: absolute;
+  inset: 0;
+  container-type: size;
+  overflow: hidden;
+  outline: 0;
+  background: #0c0c0d;
+  color: #f5f5f7;
+  font-family: 'Inter Variable', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  font-size: 15px;
+  line-height: 1.47;
+  letter-spacing: -0.006em;
+  -webkit-font-smoothing: antialiased;
+}
+
+.md-ware__in {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(360px, 400px);
+  gap: 36px;
+  align-items: center;
+  height: 100%;
+  padding: 0 28px 22px;
+}
+
+.md-ware__media {
+  position: relative;
+  align-self: stretch;
+  margin: 2px 0 16px;
+  overflow: hidden;
+  border-radius: 22px;
+  background: radial-gradient(120% 90% at 50% 26%, #26262b 0%, #17171a 60%, #111113 100%);
+  box-shadow: inset 0 0 0 0.5px rgb(255 255 255 / 0.08);
+}
+
+/* (ModRetro's pictures have no ground of their own: each is whole on the tile, with room about it, as on the shelf) */
+.md-ware__media img {
+  position: absolute;
+  inset: 9%;
+  width: 82%;
+  height: 82%;
+  object-fit: contain;
+}
+
+.md-ware__col {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  min-width: 0;
+}
+
+.md-ware__name {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.md-ware__name h1 {
+  margin: 0;
+  font-size: 30px;
+  font-weight: 600;
+  line-height: 1.12;
+  letter-spacing: -0.022em;
+  text-wrap: balance;
+}
+
+.md-ware__name p {
+  max-width: 48ch;
+  margin: 0;
+  color: #a1a1a8;
+}
+
+/* The way out: the plain white button, solid white with near-black words and a soft shadow, no glass; 38 tall in 14px type, as wide as its words */
+.md-ware__go {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  align-self: flex-start;
+  justify-content: center;
+  min-height: 38px;
+  padding: 0 22px;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 6px 18px -6px rgba(0, 0, 0, 0.45);
+  color: #141414;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: filter 0.15s, transform 0.15s;
+}
+
+@media (hover: hover) {
+  .md-ware__go:hover {
+    filter: brightness(0.94);
+  }
+}
+
+.md-ware__go:active {
+  transform: scale(0.985);
+}
+
+.md-ware__go:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
+
+/* (in a window too narrow for the two side by side, the store's pages turn to their phone's layout, picture over
+   words: so does this, under 740 across) */
+@container (max-width: 739px) {
+  .md-ware__in {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+    gap: 18px;
+    align-items: start;
+    padding: 0 20px 22px;
+  }
+
+  .md-ware__media {
+    margin: 2px 0 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .md-ware__go {
+    transition: none;
+  }
+}

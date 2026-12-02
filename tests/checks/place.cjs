@@ -211,6 +211,21 @@ const windows = (page) =>
   check('phone link ?open=books&at=all: Read, on its Book Store, with no book’s screen opened for it; the address is Read’s own', !onPhone.locked && onPhone.place?.app === 'books' && onPhone.place.stack.join() === '' && tail(t.page) === '/?open=books', `${tail(t.page)} ${JSON.stringify(onPhone.place)}`)
   await t.ctx.close()
 
+  // ---- ModRetro's own things each have a page in its window (Dom, 2 Dec), and the page an address:
+  // `?open=modretro&at=` and the thing's name on modretro.com. (The phone has no ModRetro: modretro.cjs)
+  t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty&open=modretro&at=m64' })
+  await arrived(t.page)
+  await t.page.waitForSelector('.wf[data-app="modretro"][data-open] .md-ware', { timeout: 20000 }).catch(() => {})
+  await settle(t.page, 1500)
+  const ware = await t.page.evaluate(() => ({ front: document.querySelector('.wf[data-active]')?.getAttribute('data-app') ?? null, page: document.querySelector('.wf[data-app="modretro"] .md-ware h1')?.textContent ?? null }))
+  check('desktop link ?open=modretro&at=m64: ModRetro in front on the M64’s page, and the address stays', ware.front === 'modretro' && ware.page === 'M64' && tail(t.page) === '/?still&empty&open=modretro&at=m64', `${tail(t.page)} ${JSON.stringify(ware)}`)
+  await t.page.locator('.wf[data-app="modretro"] .storeback').click(); await settle(t.page, 700)
+  check('desktop, ModRetro back on its shelf: ?open=modretro', tail(t.page) === '/?still&empty&open=modretro', tail(t.page))
+  await t.page.locator('.wf[data-app="modretro"] .md-tile[data-ware="croc"]').click(); await settle(t.page, 700)
+  check('desktop, ModRetro on another of its own: &at=croc', tail(t.page) === '/?still&empty&open=modretro&at=croc', tail(t.page))
+  check('desktop, ModRetro: no errors', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | ').slice(0, 300))
+  await t.ctx.close()
+
   await browser.close()
   console.log(failed ? `${failed} FAILED` : 'place: all ok')
   process.exit(failed ? 1 : 0)

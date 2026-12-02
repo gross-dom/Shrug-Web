@@ -1,8 +1,10 @@
 // ModRetro (Dom, 30 Nov): a small shop, set out as the art's is in Own. On today's desk under ModRetro's own
 // logo; a shelf with Shrug's book about the Chromatic first, which opens here on the store's own page for it
-// and is bought there as art is, and then eleven of ModRetro's own things, each the way to its page on
-// modretro.com, with no price said; a small button to what people have said about it, in Hall of Fame; and
-// none of it in 2002 or on a phone. (What this window was until then, a feed of posts set out after X's own,
+// and is bought there as art is, and then eleven of ModRetro's own things, each of which opens here on a page
+// of its own, set out as a book Shrug loves is in Read, whose one button, "Go to ModRetro", is the way to its
+// page on modretro.com (Dom, 2 Dec), with no price said; each page has an address, which a reload and a link
+// opened in a tab of its own come back to; a small button to what people have said about it, in Hall of Fame;
+// and none of it in 2002 or on a phone. (What this window was until then, a feed of posts set out after X's own,
 // is Hall of Fame's now, for the whole portfolio: halloffame.cjs.)
 //   node modretro.cjs http://127.0.0.1:4273/
 const path = require('path')
@@ -106,12 +108,109 @@ const check = (name, ok, detail = '') => {
   const theirs = shelf.tiles.slice(1)
   check('the shelf is twelve things: Shrug’s book about the Chromatic first, and then eleven of ModRetro’s own, in the order Shrug saved them', WARES.length === 11 && shelf.tiles.length === WARES.length + 1 && book?.ware === 'book' && theirs.every((tile, i) => tile.ware === WARES[i].handle), JSON.stringify(shelf.tiles.map((tile) => tile.ware)))
   check('the book is a button (it opens here), under its name and what it is, a book from Shrug, with its own photograph', book?.is === 'button' && book.to === null && book.name === 'Chromatic' && book.kind === 'Book · From Shrug' && book.loaded && /^\/vip\/store\/pictures\/chromatic-/.test(book.src ?? ''), JSON.stringify(book))
-  check('each of ModRetro’s has its picture, its name as ModRetro has it, and what kind of thing it is', theirs.every((tile, i) => tile.loaded && tile.src === WARES[i].picture && tile.name === WARES[i].name && tile.kind === `${kindOf(WARES[i])} · modretro.com`) && ['Console', 'Controller', 'Game', 'Accessory', 'Headphones'].every((kind) => theirs.some((tile) => tile.kind.startsWith(kind))), JSON.stringify(theirs.filter((tile, i) => !(tile.loaded && tile.src === WARES[i].picture && tile.name === WARES[i].name && tile.kind === `${kindOf(WARES[i])} · modretro.com`))))
-  check('each is a link to its own page on modretro.com, which opens in a tab of its own with no way back to this one, and says so', theirs.every((tile, i) => tile.is === 'a' && tile.to === WARES[i].url && /^https:\/\/modretro\.com\/products\/[a-z0-9-]+$/.test(tile.to) && tile.tab === '_blank' && /\bnoopener\b/.test(tile.rel ?? '') && /, opens on modretro\.com in a new tab$/.test(tile.says)) && new Set(theirs.map((tile) => tile.to)).size === WARES.length, JSON.stringify(theirs.map((tile) => [tile.to, tile.tab, tile.rel])))
+  // (what is ModRetro's is said as the book's tile says what is Shrug's, "Book · From Shrug". What said that a
+  // tile left the site, the arrow and "modretro.com", is the button's on its page now: Dom, 2 Dec)
+  check('each of ModRetro’s has its picture, its name as ModRetro has it, what kind of thing it is, and that it is from ModRetro, with nothing on it that says it leaves the site', theirs.every((tile, i) => tile.loaded && tile.src === WARES[i].picture && tile.name === WARES[i].name && tile.kind === `${kindOf(WARES[i])} · From ModRetro` && !/modretro\.com|new tab/i.test(tile.says)) && ['Console', 'Controller', 'Game', 'Accessory', 'Headphones'].every((kind) => theirs.some((tile) => tile.kind.startsWith(kind))), JSON.stringify(theirs.filter((tile, i) => !(tile.loaded && tile.src === WARES[i].picture && tile.name === WARES[i].name && tile.kind === `${kindOf(WARES[i])} · From ModRetro`))))
+  // (Dom, 2 Dec: "Create product 'landing' page for ModRetro products like we do for third-party Books. (Which then click 'out' to the Modretro store.")
+  check('each is a link to the desk’s own address for its page in this window, `?open=modretro&at=` and its name on modretro.com, and not to modretro.com: it opens here, in this tab', theirs.every((tile, i) => tile.is === 'a' && tile.to === `${new URL(BASE).origin}/?open=modretro&at=${WARES[i].handle}` && tile.tab === null) && new Set(theirs.map((tile) => tile.to)).size === WARES.length, JSON.stringify(theirs.map((tile) => [tile.to, tile.tab])))
   check('no price is said anywhere on the shelf: ModRetro’s are ModRetro’s to say, and the book’s is on its own page', !/[$€£]\s?\d|\bUSD\b|\bprice|\bpoints?\b/i.test(shelf.words), shelf.words.replace(/\s*\n\s*/g, ' | '))
   const rows = [...new Set(shelf.tiles.map((tile) => tile.top))].map((top) => shelf.tiles.filter((tile) => tile.top === top).length)
   check('they are set out as the art is: four to a row on a dark ground, every tile a square of one size, and nothing runs off the window’s side', rows.join() === '4,4,4' && shelf.tiles.every((tile) => Math.abs(tile.wide - tile.tall) <= 1 && Math.abs(tile.wide - shelf.tiles[0].wide) <= 1 && tile.wide >= 180) && shelf.ground === 'rgb(12, 12, 13)' && shelf.over <= 0, JSON.stringify({ rows, wide: shelf.tiles[0]?.wide, ground: shelf.ground, over: shelf.over }))
   check('under them is the way to everything else, at modretro.com, in a tab of its own', shelf.foot.length === 1 && /^Everything else is at modretro\.com, opens in a new tab>https:\/\/modretro\.com\/>_blank>.*\bnoopener\b/.test(shelf.foot[0]), shelf.foot.join(' | '))
+
+  // ---- one of ModRetro's own: a page of its own in the window (Dom, 2 Dec), set out as the page of a book Shrug
+  //      loves is in Read (store-window.cjs, "a book that is somebody else's"), whose one button is the way out
+  /** ModRetro's own page for a thing, as it stands in the window: what it says and how, its picture against the
+   * window, the button and where it leads, how it is drawn, and what else is on the page. */
+  const warePage = () =>
+    p.evaluate((W) => {
+      const w = document.querySelector(W)
+      const page = w.querySelector('.md-ware')
+      if (!page) return null
+      const win = w.querySelector('.storewin__body').getBoundingClientRect()
+      const fig = page.querySelector('.md-ware__media')
+      const img = fig?.querySelector('img')
+      const f = fig.getBoundingClientRect()
+      const h1 = page.querySelector('h1')
+      const under = h1?.nextElementSibling
+      const col = page.querySelector('.md-ware__col').getBoundingClientRect()
+      const go = page.querySelector('a.md-ware__go')
+      const g = go.getBoundingClientRect()
+      const set = getComputedStyle(go)
+      // (what is seen: the page's words less those for a screen reader alone, which are put out of the way for the moment it is read)
+      const heard = page.innerText.replace(/\s*\n\s*/g, ' | ')
+      const alone = [...page.querySelectorAll('.sr-only')]
+      alone.forEach((el) => (el.style.display = 'none'))
+      const seen = page.innerText.replace(/\s*\n\s*/g, ' | ')
+      alone.forEach((el) => (el.style.display = ''))
+      return {
+        named: page.getAttribute('aria-label'),
+        name: h1?.textContent ?? null,
+        nameType: h1 ? `${getComputedStyle(h1).fontSize} ${getComputedStyle(h1).fontWeight}` : null,
+        under: under?.textContent ?? null,
+        says: seen,
+        heard,
+        src: img?.getAttribute('src') ?? null,
+        alt: img?.getAttribute('alt') ?? null,
+        loaded: !!img && img.complete && img.naturalWidth > 0,
+        // (the picture at the left, the words at its right, as a book's page in Read has them)
+        left: f.left < col.left && f.right <= col.left - 30,
+        large: Math.round(f.width) >= Math.round(win.width * 0.5) && f.height >= win.height * 0.8,
+        turns: page.querySelectorAll('.ui-dots, .ui-round, [aria-label*="picture" i]').length,
+        go: { says: go.textContent.trim(), to: go.href, tab: go.target, rel: go.rel.split(/\s+/).sort().join(' '), tall: Math.round(g.height), type: set.fontSize, wide: Math.round(g.width), room: Math.round(col.width), atLeft: Math.abs(g.left - col.left) <= 1, bg: set.backgroundColor, words: set.color, image: set.backgroundImage },
+        // (anything else that can be pressed on the page, and anything of a price)
+        others: page.querySelectorAll('button, a, input, select').length - 1,
+        money: /[$€£]\s?\d|\bUSD\b|\bprice|\bpoints?\b|shipping|sold out|pre-order/i.test(page.innerText),
+        ground: getComputedStyle(page).backgroundColor,
+        over: page.scrollHeight - page.clientHeight,
+        within: f.top >= win.top - 1 && f.bottom <= win.bottom + 1 && g.bottom <= win.bottom + 1,
+        keyboard: page.contains(document.activeElement) ? (document.activeElement === page ? 'the page' : document.activeElement.textContent.trim()) : null,
+        shelf: !w.querySelector('.md').hidden,
+      }
+    }, W)
+  const M64 = WARES.find((ware) => ware.handle === 'm64')
+  const tail = () => { const u = new URL(p.url()); return u.search }
+  await p.locator(`${W} .md-tile[data-ware="m64"]`).click()
+  await p.waitForSelector(`${W} .md-ware`, { timeout: 20000 })
+  await p.waitForTimeout(600)
+  let ware = await warePage()
+  b = await bar()
+  check('one of ModRetro’s, pressed, opens its own page in the window, in this tab: the shelf is put away under it, and nothing opens on modretro.com', !!ware && !ware.shelf && t.ctx.pages().length === 1 && ware.named === M64.name, JSON.stringify({ named: ware?.named, shelf: ware?.shelf, tabs: t.ctx.pages().length }))
+  check('its page has its picture, large, at the left (the one it has, so nothing to turn through), and at the right its name, and under it what it is and that it is from ModRetro, as its tile said', ware.loaded && ware.src === M64.picture && ware.alt === M64.name && ware.left && ware.large && ware.turns === 0 && ware.name === M64.name && ware.nameType === '30px 600' && ware.under === `${kindOf(M64)} · From ModRetro`, JSON.stringify(ware))
+  // (no price: the shop's was never kept, it is ModRetro's to say. And no line about it: none was kept, and none is made up)
+  check('then one button, “Go to ModRetro”, and nothing else: no price, and no line about it, which ModRetro’s shop was not asked for', ware.says === `${M64.name} | ${kindOf(M64)} · From ModRetro | Go to ModRetro` && ware.others === 0 && !ware.money, ware.says)
+  check('the button opens the thing’s own page on modretro.com in a tab of its own, with no way back to this one, and says so to a screen reader as “Go to Amazon” does, “(opens in a new tab)”', ware.go.to === M64.url && ware.go.tab === '_blank' && ware.go.rel === 'noopener noreferrer' && ware.heard === `${M64.name} | ${kindOf(M64)} · From ModRetro | Go to ModRetro | (opens in a new tab)`, JSON.stringify({ go: ware.go, heard: ware.heard }))
+  // (the button is Read's "Go to Amazon": store/src/app.css, .ui-btn.plain and .ui-btn.out, on the store's dark page)
+  check('it is the plain white button “Go to Amazon” is, at its size: solid white with near-black words, no glass, 38 tall in 14px type, as wide as its words want, at the column’s left', ware.go.bg === 'rgb(255, 255, 255)' && ware.go.words === 'rgb(20, 20, 20)' && ware.go.image === 'none' && ware.go.tall === 38 && ware.go.type === '14px' && ware.go.wide < ware.go.room / 2 && ware.go.atLeft, JSON.stringify(ware.go))
+  check('the page is on the store’s dark ground and fits the window, nothing scrolled', ware.ground === 'rgb(12, 12, 13)' && ware.over <= 0 && ware.within, JSON.stringify({ ground: ware.ground, over: ware.over, within: ware.within }))
+  check('the bar has the one way back, “‹ ModRetro”, read out as “Back to ModRetro”, where the name stood, and “Visit in the Hall of Fame” where it was', b.name === null && b.back === 'Back to ModRetro' && b.backSeen === 'ModRetro' && b.backFirst === true && b.hall === 'Visit in the Hall of Fame' && b.atEnd, JSON.stringify(b))
+  check('the address names the page: `?open=modretro&at=m64`', /[?&]open=modretro&at=m64$/.test(tail()), tail())
+  // (pressed, the button asks the browser for a tab of its own: the tab is stood in for, so that nothing here depends on ModRetro's site)
+  await t.ctx.route('https://modretro.com/**', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<title>ModRetro</title>' }))
+  const [tab] = await Promise.all([t.ctx.waitForEvent('page', { timeout: 10000 }), p.locator(`${W} a.md-ware__go`).click()])
+  await tab.waitForLoadState('load').catch(() => {})
+  const outside = { at: tab.url(), opener: await tab.evaluate(() => window.opener === null) }
+  await tab.close()
+  await t.ctx.unroute('https://modretro.com/**')
+  check('pressed, it opens one tab, on that page of modretro.com, with no way back to the desk; the desk is still on the page', outside.at === M64.url && outside.opener && !!(await warePage()) && /[?&]at=m64$/.test(tail()), JSON.stringify(outside))
+  // Each of the eleven: its own page, with its own name, kind and button
+  const every = []
+  for (const one of WARES) {
+    await p.locator(`${W} .storeback`).click()
+    await p.waitForTimeout(250)
+    await p.locator(`${W} .md-tile[data-ware="${one.handle}"]`).click()
+    await p.waitForTimeout(450)
+    const seen = await warePage()
+    every.push({ handle: one.handle, ok: !!seen && seen.name === one.name && seen.under === `${kindOf(one)} · From ModRetro` && seen.src === one.picture && seen.go.says === 'Go to ModRetro (opens in a new tab)' && seen.go.to === one.url && seen.others === 0 && !seen.money && seen.over <= 0 && seen.within && tail().endsWith(`&at=${one.handle}`), seen: seen && { name: seen.name, under: seen.under, to: seen.go.to, over: seen.over, within: seen.within } })
+  }
+  check('each of the eleven opens on its own page, with its own picture, its name, what it is, and its own button to its page on modretro.com, at its own address; each fits the window', every.length === 11 && every.every((one) => one.ok), JSON.stringify(every.filter((one) => !one.ok)))
+  // The way back, by the keyboard: the shelf, with the keyboard on the tile the page was opened from
+  await p.locator(`${W} .storeback`).focus()
+  await p.keyboard.press('Enter')
+  await p.waitForTimeout(500)
+  b = await bar()
+  const after = await p.evaluate(() => document.activeElement?.dataset?.ware ?? null)
+  check('the way back (by the keyboard here) puts the shelf there again, the name back in the bar, the keyboard on the tile it was opened from, and the address back to the window’s own', b.shelf && !b.page && b.name === 'ModRetro*' && b.back === null && after === WARES[WARES.length - 1].handle && /[?&]open=modretro$/.test(tail()), JSON.stringify({ name: b.name, shelf: b.shelf, after, at: tail() }))
 
   // ---- the book: the store's own page for it, in the window
   const f = p.frameLocator(`${W} iframe.storewin__frame`)
@@ -255,6 +354,11 @@ const check = (name, ok, detail = '') => {
   await p.addScriptTag({ path: require.resolve('axe-core/axe.min.js') }).catch(() => p.addScriptTag({ path: path.join(__dirname, '..', '..', 'node_modules', 'axe-core', 'axe.min.js') }))
   const scan = await p.evaluate(async (W) => { const r = await window.axe.run(document.querySelector(W), { runOnly: ['wcag2a', 'wcag2aa'] }); return r.violations.map((v) => `${v.id}: ${v.nodes.slice(0, 2).map((n) => n.target.join(' ')).join(' ; ')}`) }, W)
   check('axe finds nothing wrong with the window', scan.length === 0, scan.join(' | '))
+  await p.locator(`${W} .md-tile[data-ware="chromatic-case"]`).click()
+  await p.waitForSelector(`${W} .md-ware`, { timeout: 20000 })
+  await p.waitForTimeout(400)
+  const onWare = await p.evaluate(async (W) => { const r = await window.axe.run(document.querySelector(W), { runOnly: ['wcag2a', 'wcag2aa'] }); return r.violations.map((v) => `${v.id}: ${v.nodes.slice(0, 2).map((n) => n.target.join(' ')).join(' ; ')}`) }, W)
+  check('…nor with it on one of ModRetro’s own pages', onWare.length === 0, onWare.join(' | '))
   check('nothing went wrong', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
   await t.ctx.close()
 
@@ -274,6 +378,46 @@ const check = (name, ok, detail = '') => {
   await p.keyboard.press('Enter')
   await p.frameLocator(`${W} iframe.storewin__frame`).locator('.ui-col .ui-btn').first().waitFor({ timeout: 20000 })
   check('and Return on the book opens its page', (await p.evaluate((W) => document.querySelector(`${W} iframe.storewin__frame`).contentWindow.location.search, W)) === BOOK_AT)
+  await p.locator(`${W} .storeback`).click()
+  await p.waitForTimeout(400)
+  await p.locator(`${W} .md-tile[data-ware="tetris"]`).focus()
+  await p.keyboard.press('Enter')
+  await p.waitForSelector(`${W} .md-ware`, { timeout: 20000 })
+  await p.waitForTimeout(300)
+  const onPage = await p.evaluate(() => (document.activeElement?.classList.contains('md-ware') ? 'the page' : document.activeElement?.textContent.trim() ?? null))
+  await p.keyboard.press('Tab')
+  const nextKey = await p.evaluate(() => document.activeElement?.textContent.trim() ?? null)
+  check('Return on one of ModRetro’s opens its page with the keyboard brought to it, and Tab goes on to its button', onPage === 'the page' && nextKey === 'Go to ModRetro (opens in a new tab)', JSON.stringify({ onPage, nextKey }))
+  await t.ctx.close()
+
+  // ---- a page's address: a link to it, a reload, a link opened in a tab of its own
+  t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty&open=modretro&at=rayman' })
+  p = t.page
+  await p.waitForSelector(`${W}[data-open] .md-ware`, { timeout: 20000 })
+  await p.waitForTimeout(900)
+  const RAYMAN = WARES.find((one) => one.handle === 'rayman')
+  const linked = await p.evaluate((W) => ({ front: document.querySelector('.wf[data-active]')?.dataset.app ?? null, name: document.querySelector(`${W} .md-ware h1`)?.textContent ?? null, shelf: !document.querySelector(`${W} .md`).hidden, at: location.search }), W)
+  check('an address that names one of ModRetro’s, `?open=modretro&at=rayman`, opens the window in front on that thing’s page', linked.front === 'modretro' && linked.name === RAYMAN.name && !linked.shelf && /[?&]open=modretro&at=rayman$/.test(linked.at), JSON.stringify(linked))
+  await p.reload({ waitUntil: 'load' })
+  await p.waitForSelector(`${W}[data-open] .md-ware`, { timeout: 20000 }).catch(() => {})
+  await p.waitForTimeout(900)
+  const reloaded = await p.evaluate((W) => ({ front: document.querySelector('.wf[data-active]')?.dataset.app ?? null, name: document.querySelector(`${W} .md-ware h1`)?.textContent ?? null, at: location.search }), W)
+  check('a reload comes back to it: the window in front, on the same page, at the same address', reloaded.front === 'modretro' && reloaded.name === RAYMAN.name && /[?&]open=modretro&at=rayman$/.test(reloaded.at), JSON.stringify(reloaded))
+  // (a tile's link, opened in a tab of its own: with a key held, as a Mac opens one)
+  await p.locator(`${W} .storeback`).click()
+  await p.waitForTimeout(400)
+  const [own] = await Promise.all([t.ctx.waitForEvent('page', { timeout: 10000 }), p.locator(`${W} .md-tile[data-ware="porta-pro"]`).click({ modifiers: [process.platform === 'darwin' ? 'Meta' : 'Control'] })])
+  await own.waitForLoadState('load')
+  await own.waitForFunction(() => !document.getElementById('boot') && !!document.querySelector('.os[data-booted]'), null, { timeout: 30000 })
+  await own.waitForSelector(`${W}[data-open] .md-ware`, { timeout: 20000 }).catch(() => {})
+  await own.waitForTimeout(900)
+  const PORTA = WARES.find((one) => one.handle === 'porta-pro')
+  const there = await own.evaluate((W) => ({ path: location.pathname, at: location.search, front: document.querySelector('.wf[data-active]')?.dataset.app ?? null, name: document.querySelector(`${W} .md-ware h1`)?.textContent ?? null }), W)
+  const here = await p.evaluate((W) => ({ shelf: !document.querySelector(`${W} .md`).hidden, at: location.search }), W)
+  check('a tile’s link opened in a tab of its own lands on the desk with ModRetro in front on that thing’s page; this tab stays on the shelf', there.front === 'modretro' && there.name === PORTA.name && /^\?open=modretro&at=porta-pro$/.test(there.at) && here.shelf && /[?&]open=modretro$/.test(here.at), JSON.stringify({ there, here }))
+  await own.close()
+  // (closed, it opens on its shelf: what it does when opened again is the window's, wm.ts; here only that it is not left on the page)
+  check('nothing went wrong', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
   await t.ctx.close()
 
   // ---- a narrow window has them three to a row

@@ -593,6 +593,21 @@ const arrived = (p) => p.waitForFunction(() => !document.getElementById('boot') 
     await runIn(await inside('store'), `desktop Own, ${look}: its checkout`)
     await t.ctx.close()
   }
+  // ModRetro's page for one of its own things (Dom, 2 Dec: "Create product 'landing' page for ModRetro products like
+  // we do for third-party Books"), drawn by the desk, with its way back in the bar and "Go to ModRetro", on the
+  // desk dark and light (the window is the stores' dark either way), as its address opens it
+  for (const look of ['dark', 'light']) {
+    t = await A.open(browser, { device: 'desktop', base: BASE, goto: false, reducedMotion: true })
+    await t.ctx.addInitScript((l) => localStorage.setItem('shrug:appearance.v1', l), look)
+    p = t.page
+    await p.goto(BASE + '?still&empty&open=modretro&at=m64', { waitUntil: 'load' })
+    await arrived(p)
+    await p.waitForSelector(`${W('modretro')}[data-open] .md-ware`, { timeout: 20000 }); await p.waitForTimeout(600)
+    await run(p, `desktop ModRetro, ${look} desk: one of ModRetro's own on its page, with "Go to ModRetro"`, W('modretro'))
+    await p.locator(`${W('modretro')} .storeback`).click(); await p.waitForTimeout(500)
+    await run(p, `desktop ModRetro, ${look} desk: the shelf, each of ModRetro's own a link to its page`, W('modretro'))
+    await t.ctx.close()
+  }
   await browser.close()
   console.log(bad ? `${bad} violations` : 'no violations')
   process.exit(bad ? 1 : 0)

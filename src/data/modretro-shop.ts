@@ -3,7 +3,8 @@ import saved from './modretro-shop.json'
 // ModRetro, the window (src/apps/ModRetro.tsx): some of what ModRetro sells, as its own shop lists it. The
 // names and pictures are read from modretro.com by tools/modretro-products.mjs (the list of which products,
 // and their order, is at the head of that tool), and nothing here is typed in. No price is kept: it is
-// ModRetro's to say, on its own page, which is where each of these leads.
+// ModRetro's to say, on its own page, which is where each of these leads (from a page of its own in the
+// window, which says what is here and no more: Dom, 2 Dec). Nor is any line about it: its page has none.
 
 export interface Ware {
   /** The last part of its address on modretro.com. */
@@ -20,6 +21,9 @@ export interface Ware {
 }
 
 export const WARES = saved as Ware[]
+
+/** A ware by its handle, as an address names its page in the window (`?open=modretro&at=m64`); null for anything else. */
+export const wareOf = (handle: string | null | undefined): Ware | null => (handle ? (WARES.find((ware) => ware.handle === handle) ?? null) : null)
 
 /** What a ware is, in a word, as its tile says it. */
 export const kindOf = (ware: Ware) => (ware.kind === 'Chromatic' || ware.kind === 'M64' ? 'Console' : ware.kind)
