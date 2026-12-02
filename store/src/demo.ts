@@ -302,7 +302,7 @@ const pricedFor = (viewer: Viewer, stocked: Product[]): { prices: Record<string,
 })
 
 export const demo: Backend = {
-  async store(given) {
+  async store(given, visiting) {
     await lag(350)
     const { state, member } = now()
     const store = kept()
@@ -313,7 +313,8 @@ export const demo: Backend = {
     // everyone, to read, and the ones for a fund's LPs by name, closed; and what the Library's books cost)
     // (an address they gave My VIP, and have not proved, changes nothing here but what each thing is said to
     // cost them: `pricedFor`)
-    if (!state.session || !member) {
+    // (and so for someone signed in who asks as a visitor would: My VIP's view of the store as another address)
+    if (!state.session || !member || visiting) {
       const shown = shelves(store).filter((p) => mayHave(VISITOR, p))
       const typed = (given ?? '').trim().toLowerCase()
       return { status: 'visitor', products: shown.map(forVisitor), updates: papers(store).map((p) => updateOf(VISITOR, p, [])).filter((u): u is Update => !!u), stripeKey: '', promos: true, ...pricedFor(typed ? { is: 'given', email: typed } : { is: 'visitor' }, shown) }

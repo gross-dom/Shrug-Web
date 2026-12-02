@@ -12,20 +12,31 @@ import { createStore } from './store'
 // only by someone who has logged in.
 //
 // It is kept for the visit, in this tab (it is still there after a reload, and gone with the tab), and
-// nowhere else: the demo sends it nowhere. "Not you?" in My VIP's head forgets it, and so does logging out.
-// When they go on to log in, it is offered as the address in Log In's field (os/Account.tsx). "Not Now" is
-// kept the same way: someone who would rather look round as a visitor is not asked again each time the
-// window is opened.
+// nowhere else: the demo sends it nowhere. Logging out forgets it. When they go on to log in, it is offered as
+// the address in Log In's field (os/Account.tsx). "Not Now" is kept the same way: someone who would rather look
+// round as a visitor is not asked again each time the window is opened.
+//
+// Once there is an address, or a visitor, My VIP says at its top right who it is "Viewing as", and that is
+// pressed to give another (Dom, 1 Dec: "This can be clicked to switch, and they can enter a new email. This is
+// important because they can view the half-logged in state as a range of different users and they'll see
+// different price points and different products based on the personalisation that we've set up. They can do
+// this all logged out"). Giving one is `giveAddress` again; "View as a visitor" is `notNow`.
+//
+// Someone logged in may look at My VIP as another address would, or as a visitor (`as`: an address, or '' for
+// a visitor; null for themselves). That is My VIP's view and nothing else: it proves nothing, logs nobody in
+// or out, and changes nothing of what they buy or what any store's window shows them (os/shop.ts, `lens`).
 
 export interface ForWhom {
   /** The address they gave, in small letters; none, where they gave none. */
   email: string | null
   /** They would rather look round as a visitor: "Not Now". */
   later: boolean
+  /** Someone logged in, looking at My VIP as another would: that address, or '' for a visitor; null for themselves. */
+  as: string | null
 }
 
 const KEPT = 'shrug:myvip-for.v1'
-const NOBODY: ForWhom = { email: null, later: false }
+const NOBODY: ForWhom = { email: null, later: false, as: null }
 
 /** Whether what was typed is an address, by its shape: a name, an @, and a domain with a dot in it. It is the
  * shape Log In asks of one (os/account.ts), and no more is known of it than that. */
@@ -34,8 +45,10 @@ export const wellFormed = (typed: string): boolean => typed.trim().length <= 254
 function kept(): ForWhom {
   try {
     const was = JSON.parse(window.sessionStorage.getItem(KEPT) ?? 'null') as Partial<ForWhom> | null
-    if (was && typeof was.email === 'string' && wellFormed(was.email)) return { email: was.email.trim().toLowerCase(), later: false }
-    if (was?.later === true) return { email: null, later: true }
+    const as = typeof was?.as === 'string' && (was.as === '' || wellFormed(was.as)) ? was.as.trim().toLowerCase() : null
+    if (was && typeof was.email === 'string' && wellFormed(was.email)) return { email: was.email.trim().toLowerCase(), later: false, as }
+    if (was?.later === true) return { email: null, later: true, as }
+    if (as !== null) return { ...NOBODY, as }
   } catch {
     // No storage, or nothing kept: nobody yet
   }
@@ -47,7 +60,7 @@ export const forWhom = createStore<ForWhom>(typeof window === 'undefined' ? NOBO
 function keep(next: ForWhom) {
   forWhom.set(next)
   try {
-    if (next.email || next.later) window.sessionStorage.setItem(KEPT, JSON.stringify(next))
+    if (next.email || next.later || next.as !== null) window.sessionStorage.setItem(KEPT, JSON.stringify(next))
     else window.sessionStorage.removeItem(KEPT)
   } catch {
     // No storage: kept for as long as the page is open
@@ -57,24 +70,38 @@ function keep(next: ForWhom) {
 /** An address given to My VIP. Says whether it was one. */
 export function giveAddress(typed: string): boolean {
   if (!wellFormed(typed)) return false
-  keep({ email: typed.trim().toLowerCase(), later: false })
+  keep({ ...forWhom.get(), email: typed.trim().toLowerCase(), later: false })
   return true
 }
 
-/** "Not Now": they look round as a visitor, and are not asked again on this visit. */
-export const notNow = () => keep({ email: null, later: true })
+/** "Not Now", and "View as a visitor": they look round as a visitor (what they gave is forgotten), and are not
+ * asked again on this visit. */
+export const notNow = () => keep({ ...forWhom.get(), email: null, later: true })
 
-/** "Not you?", and the way back to being asked: what was given is forgotten, and My VIP asks again. */
+/** The way back to being asked: what was given is forgotten, and My VIP asks again. */
 export const forget = () => keep(NOBODY)
+
+/** Someone logged in looks at My VIP as another address would ('' for a visitor), or as themselves (null). Says
+ * whether it was an address. Their own address is themselves. */
+export function lookAs(typed: string | null, mine = ''): boolean {
+  if (typed === null || typed === '') return (keep({ ...forWhom.get(), as: typed }), true)
+  if (!wellFormed(typed)) return false
+  const as = typed.trim().toLowerCase()
+  keep({ ...forWhom.get(), as: as === mine.trim().toLowerCase() ? null : as })
+  return true
+}
 
 /** The address given on this visit, if one was: what Log In offers in its field. */
 export const givenAddress = (): string => forWhom.get().email ?? ''
 
-// Logging out forgets it: whoever was here has gone, and the next person is nobody the desk knows
-let wasIn = account.get().status === 'member'
+// Logging out forgets it: whoever was here has gone, and the next person is nobody the desk knows. (And someone
+// who logs in is shown My VIP as themselves: whoever it was looked at as before is not kept for them)
+// (null: not known yet, as the page opens. Someone found to be logged in then has not just logged in)
+let wasIn: boolean | null = account.get().status === 'checking' ? null : account.get().status === 'member'
 account.subscribe(() => {
   const now = account.get().status
   if (now === 'checking') return
-  if (wasIn && now !== 'member') forget()
+  if (wasIn === true && now !== 'member') forget()
+  else if (wasIn === false && now === 'member' && forWhom.get().as !== null) keep({ ...forWhom.get(), as: null })
   wasIn = now === 'member'
 })

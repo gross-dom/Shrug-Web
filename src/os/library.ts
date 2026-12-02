@@ -1,6 +1,7 @@
+import { useContext } from 'react'
 import { LIBRARY, type Update } from '../../store/shared/rules'
 import { account, askLogIn, refreshAccount } from './account'
-import { backend, loadShop, shop } from './shop'
+import { backend, loadShop, shop, ShopSource } from './shop'
 import { useStore } from './store'
 
 // What a book of the Library costs to open (Dom, 30 Nov: "Some digital books / PDFs are 5,10,20 points inside
@@ -42,7 +43,8 @@ const readingOf = (updates: Update[], title: string): Reading => {
 
 /** What each book of the Library costs whoever is looking, by its title. */
 export function useLibrary(): (title: string) => Reading {
-  const updates = useStore(shop, (s) => (s.status === 'ready' ? s.updates : null))
+  // (inside My VIP, looked at as somebody else, what that somebody would be told: os/shop.ts, `ShopSource`)
+  const updates = useStore(useContext(ShopSource)?.store ?? shop, (s) => (s.status === 'ready' ? s.updates : null))
   return (title) => (updates ? readingOf(updates, title) : FREE)
 }
 

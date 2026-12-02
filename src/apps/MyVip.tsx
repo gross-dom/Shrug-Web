@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
-import { ArrowRight, Lock, Settings } from 'lucide-react'
+import { useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
+import { ArrowRight, ChevronDown, Lock, Settings } from 'lucide-react'
 import { fmtCents, pieceOf, pieces, POINTS, soldOut, wayOf, type Listing, type Order, type Price, type Product } from '../../store/shared/rules'
 import { faceOf, shotsOf } from '../../store/src/pictures'
 import { badgeOf, ownedAny, shelfBadge, shipsWhen } from '../../store/src/words'
@@ -7,17 +7,17 @@ import { EDITIONS } from '../data/editions'
 import { ESSAYS, type Essay } from '../data/essays'
 import { ALL_PAINTS, type Paint } from '../data/workspace'
 import { Window } from '../kit/window'
-import { account, askLogIn, logIn } from '../os/account'
+import { account, ACCOUNT_DEMO, askLogIn, logIn } from '../os/account'
 import { APPS } from '../os/apps'
 import { formatter } from '../os/dates'
 import { CARD_PAGE, doors, knock, libraryDoor, SETTINGS_PAGE, shows, useDoor, type Door } from '../os/doors'
 import { prefersReducedMotion } from '../os/dom'
 import { focusFirst, focusLost } from '../os/focus'
-import { forget, forWhom, giveAddress, notNow, wellFormed } from '../os/forwhom'
+import { forWhom, giveAddress, lookAs, notNow, wellFormed } from '../os/forwhom'
 import { AppIcon } from '../os/icons'
 import { launchApp } from '../os/launch'
 import { useLibrary } from '../os/library'
-import { useListing, usePrices, useSettled, useShelf, wantShop } from '../os/shop'
+import { lens, shop, ShopSource, useListing, usePrices, useSettled, useShelf, wantShop } from '../os/shop'
 import { useStore } from '../os/store'
 import { activeApp, wm } from '../os/wm'
 import { openEssay } from '../os/write-docs'
@@ -47,7 +47,8 @@ import '../styles/desk/myvip.css'
 // what the window holds. Read is the books: Shrug's own, the Library's, and the ones it loves. Write is the
 // essays (data/essays.ts: none yet, which it says, and offers Write). Own is the art and the chair in its
 // colors. Each thing is drawn as its own store draws it, and pressed, opens that store's own window on it:
-// there is no checkout here. Over them a head says who it is picked for. What is picked is what is honestly
+// there is no checkout here. Over them a head says who it is picked for, and at the bar's right end, before the
+// cog, "Viewing as" says it again, and is pressed to give another address (ViewingAs, below). What is picked is what is honestly
 // known, and nothing else: what they own is marked and comes last on its shelf; a pre-order says so; a price
 // that being who they are brings (a member's, a listed domain's) is shown; and a thing that needs them to log
 // in has a lock and the words for what unlocks it, lets Log In down, and is gone on to once they are in.
@@ -171,6 +172,9 @@ function MyVipToday() {
 
   /** Someone the desk does not know, who has not said they would rather look round: the pane asks who they are. */
   const unknown = who === '' && !whom.email && !whom.later
+  // Someone logged in who is looking at it as somebody else: what is drawn is that somebody's (os/shop.ts, `lens`)
+  const lookingAs = who ? whom.as : null
+  const source = useMemo(() => (lookingAs === null ? null : { store: lens, as: `out:${lookingAs}` }), [lookingAs])
   const view: 'wait' | 'ask' | 'store' | 'settings' = face === 'settings' ? 'settings' : who === null ? 'wait' : unknown ? 'ask' : 'store'
 
   // Someone who logs out is nobody the desk knows: the window is its pane again (what they gave is forgotten
@@ -220,7 +224,9 @@ function MyVipToday() {
     if (account.get().status === 'member') open(way)
   }, [loggingIn, who])
   const press = (thing: Thing) => {
-    if (!thing.lock) return open(thing.way)
+    // (someone logged in, looking as somebody else, is shown that somebody's locks, and is not asked to log in
+    // for them: what is pressed opens in its own store, for them as they are)
+    if (!thing.lock || lookingAs !== null) return open(thing.way)
     waiting.current = thing.way
     askLogIn(null, thing.lock.asks)
   }
@@ -240,6 +246,22 @@ function MyVipToday() {
   useEffect(() => {
     if (scroller.current) scroller.current.scrollTop = 0
   }, [part])
+  // ---- Who it is picked for changes (a new address, "View as a visitor", logging in or out): what was shown
+  // stays, dimmed, until the store has answered for the new one, which then comes in with the short fade the
+  // three parts give way by. Nothing is loaded again
+  const seenAs = useStore(source?.store ?? shop, (s) => (s.status === 'ready' ? s.as : s.status))
+  const seenWas = useRef(seenAs)
+  const [fresh, setFresh] = useState(false)
+  useEffect(() => {
+    if (seenWas.current === seenAs) return
+    const first = seenWas.current === 'loading'
+    seenWas.current = seenAs
+    if (first || prefersReducedMotion()) return
+    setFresh(true)
+    const done = setTimeout(() => setFresh(false), FADE)
+    return () => clearTimeout(done)
+  }, [seenAs])
+  const settled = useSettled(source)
   /** Left and Right go along the three, Home and End to their ends: what the keyboard lands on is picked, as a Mac's control picks it. */
   const segKeys = (e: KeyboardEvent<HTMLDivElement>) => {
     const at = PARTS.findIndex((p) => p.id === part)
@@ -299,10 +321,13 @@ function MyVipToday() {
         <span className="storebar__says" />
       )}
       {view === 'store' && (
-        // (Dom, 1 Dec: "Put a settings cog top right inside My VIP for the existing page")
-        <button type="button" className="mv-cog" aria-label="Settings: your card, orders and address" title="Settings" onClick={() => setFace('settings')}>
-          <Settings size={18} strokeWidth={1.8} aria-hidden />
-        </button>
+        <div className="mv-end">
+          <ViewingAs />
+          {/* (Dom, 1 Dec: "Put a settings cog top right inside My VIP for the existing page". It is the last thing in the bar) */}
+          <button type="button" className="mv-cog" aria-label="Settings: your card, orders and address" title="Settings" onClick={() => setFace('settings')}>
+            <Settings size={18} strokeWidth={1.8} aria-hidden />
+          </button>
+        </div>
       )}
     </div>
   )
@@ -312,19 +337,21 @@ function MyVipToday() {
       {view === 'ask' && <Ask />}
       {view === 'store' && (
         // (it takes the keyboard as the window opens, as Read's shelf does, and wears no ring for it)
-        <section className="mv" ref={scroller} data-autofocus tabIndex={-1} aria-label="My VIP’s store">
-          <Who />
-          <div className="mv-parts">
-            {moving && (
-              <div key={`gone-${moving.from}`} className="mv-part" data-leave={moving.dir} aria-hidden {...({ inert: '' } as object)}>
-                <PartOf part={moving.from} press={press} />
+        <ShopSource.Provider value={source}>
+          <section className="mv" ref={scroller} data-autofocus tabIndex={-1} aria-label="My VIP’s store">
+            <Who />
+            <div className="mv-parts" aria-busy={!settled || undefined}>
+              {moving && (
+                <div key={`gone-${moving.from}`} className="mv-part" data-leave={moving.dir} aria-hidden {...({ inert: '' } as object)}>
+                  <PartOf part={moving.from} press={press} />
+                </div>
+              )}
+              <div key={`${part}:${seenAs}`} className="mv-part" id="mv-panel" role="tabpanel" aria-labelledby={`mv-tab-${part}`} data-part={part} data-enter={moving ? moving.dir : fresh ? 0 : undefined}>
+                <PartOf part={part} press={press} />
               </div>
-            )}
-            <div key={part} className="mv-part" id="mv-panel" role="tabpanel" aria-labelledby={`mv-tab-${part}`} data-part={part} data-enter={moving ? moving.dir : undefined}>
-              <PartOf part={part} press={press} />
             </div>
-          </div>
-        </section>
+          </section>
+        </ShopSource.Provider>
       )}
       {/* Behind the cog: the store's own page for what is a member's, as it always was, and the card's own page
           behind the card on it. It is kept while the store is looked at, so that it is where it was left */}
@@ -396,42 +423,181 @@ function brings(listing: Listing, roles: string[] | null): string {
 }
 
 /** The head of the store: who it is picked for. Their name, or the address they gave; and, where that address
- * is at a domain on Shrug's list, the domain and what it brings. */
+ * is at a domain on Shrug's list, the domain and what it brings. Someone not logged in has Log In here, which
+ * would bring them more. (Who it is picked for is changed at the bar's right, "Viewing as": ViewingAs, below.) */
 function Who() {
   const me = useStore(account, (s) => (s.status === 'member' ? s : null))
   const given = useStore(forWhom, (s) => s.email)
+  const as = useStore(forWhom, (s) => s.as)
   const listing = useListing()
   // (what their address brings is the store's to say: its line waits for the store's answer for them)
   const settled = useSettled()
+  // Someone logged in, looking at it as somebody else, is told so plainly, and that what they buy is still theirs
+  if (me && as !== null) {
+    const says = !settled ? '\u00a0' : `As ${as ? 'that address' : 'a visitor'} would see it, not logged in.${listing ? ` ${listing.domain} is on Shrug’s list, so its price is shown, to be paid once they log in.` : ''} What you buy is still at your own price.`
+    return (
+      <header className="mv-who" data-as="">
+        <div>
+          <small>Picked for</small>
+          <h1 title={as || undefined}>{as || 'A visitor'}</h1>
+          <p>{says}</p>
+        </div>
+        <div className="mv-who__keys">
+          <button type="button" className="mv-key" onClick={() => lookAs(null)}>
+            Back to my own
+          </button>
+        </div>
+      </header>
+    )
+  }
   const name = me ? me.name.trim() || me.email : (given ?? 'A visitor')
-  const says = !settled ? '\u00a0' : me ? (listing ? brings(listing, me.roles) : me.name.trim() ? me.email : 'Logged in.') : given ? (listing ? brings(listing, null) : 'Not logged in. Log in for the VIP price, and for what is kept for members.') : 'Enter your email to have My VIP picked for you.'
+  const says = !settled ? '\u00a0' : me ? (listing ? brings(listing, me.roles) : me.name.trim() ? me.email : 'Logged in.') : given && listing ? brings(listing, null) : 'Not logged in. Log in for the VIP price, and for what is kept for members.'
   return (
     <header className="mv-who">
       <div>
         <small>Picked for</small>
-        <h1>{name}</h1>
+        <h1 title={given && !me ? given : undefined}>{name}</h1>
         <p>{says}</p>
       </div>
       {!me && (
         <div className="mv-who__keys">
-          {given ? (
-            <>
-              <button type="button" className="mv-key" onClick={() => askLogIn(null)}>
-                Log In
-              </button>
-              {/* (it forgets the address they gave, and My VIP asks again) */}
-              <button type="button" className="mv-key mv-key--quiet" onClick={forget}>
-                Not you?
-              </button>
-            </>
-          ) : (
-            <button type="button" className="mv-key" onClick={forget}>
-              Enter Email
-            </button>
-          )}
+          <button type="button" className="mv-key" onClick={() => askLogIn(null)}>
+            Log In
+          </button>
         </div>
       )}
     </header>
+  )
+}
+
+/** "Viewing as", at the bar's right end before the cog: who the store is picked for, an address or a visitor,
+ * pressed for a popover (a Mac's: a small panel let down under what was pressed, with its point to it) that
+ * takes another (Dom, 1 Dec: "they should see in the top right a 'Viewing as 'email''. This can be clicked to
+ * switch, and they can enter a new email"). Its field has the address in it, chosen, so that what is typed
+ * takes its place; the round arrow wakes when it is an address; Return gives it; Escape, or a press anywhere
+ * else, puts it away. Under the field are the plain ways out: "View as a visitor", which forgets the address,
+ * and, for someone logged in looking as somebody else, "Back to my own". None of it logs anyone in or proves
+ * anything (os/forwhom.ts). A long address is cut at its end in the bar, and is whole in what it is called. */
+function ViewingAs() {
+  const me = useStore(account, (s) => (s.status === 'member' ? s.email : null))
+  const whom = useStore(forWhom, (s) => s)
+  /** Who it is picked for now: an address, or '' for a visitor. */
+  const as = me !== null ? (whom.as ?? me) : (whom.email ?? '')
+  const [open, setOpen] = useState(false)
+  const [typed, setTyped] = useState('')
+  const [told, setTold] = useState('')
+  const button = useRef<HTMLButtonElement>(null)
+  const pop = useRef<HTMLDivElement>(null)
+  const field = useRef<HTMLInputElement>(null)
+  const away = (refocus = true) => {
+    setOpen(false)
+    if (refocus) button.current?.focus()
+  }
+  useEffect(() => {
+    if (!open) return
+    field.current?.focus()
+    field.current?.select()
+    // A press anywhere else puts it away (and leaves the keyboard where that press puts it)
+    const down = (e: PointerEvent) => {
+      const at = e.target as Node
+      if (!pop.current?.contains(at) && !button.current?.contains(at)) setOpen(false)
+    }
+    document.addEventListener('pointerdown', down, true)
+    return () => document.removeEventListener('pointerdown', down, true)
+  }, [open])
+  const go = () => {
+    if (!wellFormed(typed)) return setTold(typed.trim() ? 'That doesn’t look like an email address.' : 'Enter an email address.')
+    if (me !== null) lookAs(typed, me)
+    else giveAddress(typed)
+    away()
+  }
+  const visitor = () => {
+    if (me !== null) lookAs('')
+    else notNow()
+    away()
+  }
+  const who = as ? `Viewing as ${as}` : 'Viewing as a visitor'
+  return (
+    <div className="mv-as-at">
+      <button
+        ref={button}
+        type="button"
+        className="mv-as"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-controls={open ? 'mv-as-pop' : undefined}
+        aria-label={who}
+        title={who}
+        data-open={open || undefined}
+        onClick={() => (open ? away(false) : (setTyped(as), setTold(''), setOpen(true)))}
+      >
+        <span className="mv-as__lead">Viewing as</span>{' '}
+        <span className="mv-as__who">{as || 'a visitor'}</span>
+        <ChevronDown size={14} strokeWidth={2.2} aria-hidden />
+      </button>
+      {open && (
+        <div
+          ref={pop}
+          id="mv-as-pop"
+          className="mv-pop"
+          role="dialog"
+          aria-label="View My VIP as"
+          onKeyDown={(e) => {
+            if (e.key !== 'Escape') return
+            e.preventDefault()
+            e.stopPropagation()
+            away()
+          }}
+        >
+          <form noValidate onSubmit={(e) => (e.preventDefault(), go())}>
+            <label className="mv-pop__label" htmlFor="mv-as-email">
+              Email
+            </label>
+            <div className="mv-pop__field" data-bad={told ? '' : undefined}>
+              <input
+                ref={field}
+                id="mv-as-email"
+                type="email"
+                inputMode="email"
+                autoComplete="email"
+                autoCapitalize="none"
+                spellCheck={false}
+                value={typed}
+                aria-invalid={told ? true : undefined}
+                aria-describedby={told ? 'mv-as-told' : undefined}
+                onChange={(e) => (setTyped(e.target.value), setTold(''))}
+                // (Return gives it, and says what is wrong with an address that is not one: a form whose button is
+                // asleep is not sent by it)
+                onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), go())}
+              />
+              <button type="submit" className="mv-pop__go" aria-label="Continue" disabled={!wellFormed(typed)}>
+                <ArrowRight size={14} strokeWidth={2.2} aria-hidden />
+              </button>
+            </div>
+            {told && (
+              <p className="mv-pop__told" id="mv-as-told" role="alert">
+                {told}
+              </p>
+            )}
+            <div className="mv-pop__ways">
+              {as !== '' && (
+                <button type="button" className="mv-pop__way" onClick={visitor}>
+                  View as a visitor
+                </button>
+              )}
+              {me !== null && whom.as !== null && (
+                <button type="button" className="mv-pop__way" onClick={() => (lookAs(null), away())}>
+                  Back to my own
+                </button>
+              )}
+            </div>
+            {/* (in the demo only, in the manner of Log In's own line: what an address does here. Which domains are on
+                Shrug's list is not said: a visitor of the real site is never told whose they are) */}
+            {ACCOUNT_DEMO && <p className="mv-pop__note">Demo: nothing is sent. An address at a listed domain is shown its price.</p>}
+          </form>
+        </div>
+      )}
+    </div>
   )
 }
 
@@ -529,8 +695,8 @@ function Read({ press }: { press: (thing: Thing) => void }) {
   const shelf = useShelf('books')
   const priceOf = usePrices()
   const costOf = useLibrary()
-  const settled = useSettled()
-  if (!shelf || !settled) return <Waiting says="Opening Read" />
+  // (while the store answers for somebody new, what was there stays, dimmed: the window says it is busy)
+  if (!shelf) return <Waiting says="Opening Read" />
   const books = shelf.products
   const orderOf = (book: Product) => shelf.orders.find((order) => order.productId === book.id && order.status !== 'Refunded')
   const sold = (book: Product, n: number): Thing => {
@@ -588,8 +754,9 @@ function Own({ press }: { press: (thing: Thing) => void }) {
   const art = useShelf('art')
   const chairs = useShelf('chairs')
   const priceOf = usePrices()
-  const settled = useSettled()
-  if (!art || !chairs || !settled) return <Waiting says="Opening Own" />
+  // (someone logged in, looking as somebody else, is already logged in: the note has no way to log in)
+  const looking = !!useContext(ShopSource)
+  if (!art || !chairs) return <Waiting says="Opening Own" />
   const pieceThings = pieces(art.products).map((piece): Thing => {
     const face = faceOf(piece)
     const badge = shelfBadge(art.products, piece, art.orders)
@@ -643,12 +810,16 @@ function Own({ press }: { press: (thing: Thing) => void }) {
         title="The Workspace chair"
         note={
           less ? (
-            <p>
-              Members pay less.{' '}
-              <button type="button" className="mv-link" onClick={() => askLogIn('vip')}>
-                Log in for the VIP price
-              </button>
-            </p>
+            looking ? (
+              <p>Members pay less.</p>
+            ) : (
+              <p>
+                Members pay less.{' '}
+                <button type="button" className="mv-link" onClick={() => askLogIn('vip')}>
+                  Log in for the VIP price
+                </button>
+              </p>
+            )
           ) : undefined
         }
         kind="chair"

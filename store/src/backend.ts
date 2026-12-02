@@ -71,8 +71,10 @@ export interface Asked {
 export interface Backend {
   /** `given`: an address given to My VIP and not proved, where the desk has one and nobody is logged in. It
    * changes nothing of what is sent but `prices` and `listing`. The demo's stand-in reads it where it is, in
-   * the browser; the real server is not sent it (it has no answer for one yet: see `server`, below). */
-  store(given?: string): Promise<StoreAnswer | Failed>
+   * the browser; the real server is not sent it (it has no answer for one yet: see `server`, below).
+   * `visiting`: the answer a visitor would have, whoever is signed in: My VIP's view for someone logged in who
+   * looks at it as another address would, or as a visitor (os/forwhom.ts). Nothing is bought by it. */
+  store(given?: string, visiting?: boolean): Promise<StoreAnswer | Failed>
   order(asked: Asked): Promise<Placed | Failed>
   /** The start of a payment, for whatever the points asked for leave to pay. */
   pay(asked: Asked): Promise<PayStart | Failed>
@@ -94,9 +96,9 @@ export interface Backend {
   signout(): Promise<void>
 }
 
-async function call<T>(method: string, path: string, body?: unknown): Promise<T | Failed> {
+async function call<T>(method: string, path: string, body?: unknown, credentials: RequestCredentials = 'same-origin'): Promise<T | Failed> {
   try {
-    const res = await fetch(path, { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined, credentials: 'same-origin', cache: 'no-store' })
+    const res = await fetch(path, { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined, credentials, cache: 'no-store' })
     const answer = await res.json().catch(() => null)
     return answer && typeof answer === 'object' ? (answer as T) : { error: 'server' }
   } catch {
@@ -109,7 +111,8 @@ const fileAt = (update: Update, view: boolean) => `/api/file?product=${encodeURI
 export const server: Backend = {
   // (an address given to My VIP is not sent: the server does not read one yet. When it does, it is to be
   // asked with the address's domain alone, which is all a price goes by)
-  store: () => call<StoreAnswer>('GET', '/api/store'),
+  // (asked as a visitor, it is asked without the session's cookie: the server answers as it answers anyone)
+  store: (_given, visiting) => call<StoreAnswer>('GET', '/api/store', undefined, visiting ? 'omit' : 'same-origin'),
   order: (asked) => call<Placed>('POST', '/api/order', asked),
   pay: (asked) => call<PayStart>('POST', '/api/pay', asked),
   paid: (payment) => call<Placed>('POST', '/api/order', { payment }),

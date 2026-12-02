@@ -68,7 +68,7 @@ const TABLE = {
     foot: null,
     // (My VIP's store: who its head says it is picked for; what a painted chair, Scuderia Red, shows there, and
     // what is said over the chairs; and how a Library book for members stands)
-    vipWho: 'A visitor / Enter your email to have My VIP picked for you.',
+    vipWho: 'A visitor / Not logged in. Log in for the VIP price, and for what is kept for members.',
     vipChair: 'no price, no lock / Members pay less. Log in for the VIP price',
     vipLibrary: 'Log in to read',
   },
@@ -418,7 +418,7 @@ const TABLE = {
     /** (its shelves are drawn, for whoever is looking now, and no part is still on its way out) */
     const drawn = async () => {
       await p.waitForSelector(`${M} #mv-panel .mv-shelf`, { timeout: 20000 })
-      await p.waitForFunction((M) => !document.querySelector(`${M} [data-leave]`) && !document.querySelector(`${M} [data-enter]`) && !document.querySelector(`${M} #mv-panel [aria-busy]`), M, { timeout: 20000 })
+      await p.waitForFunction((M) => !document.querySelector(`${M} [data-leave]`) && !document.querySelector(`${M} [data-enter]`) && !document.querySelector(`${M} #mv-panel [aria-busy], ${M} .mv-parts[aria-busy]`), M, { timeout: 20000 })
       await p.waitForTimeout(200)
     }
     await drawn()

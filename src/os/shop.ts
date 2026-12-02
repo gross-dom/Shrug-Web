@@ -1,9 +1,10 @@
 import { soldAs, type Sold } from '../../store/shared/events'
 import { LIBRARY, onShelf, POINTS, priceFor, type Listing, type Order, type Price, type Product, type Shelf, type Update, type Viewer } from '../../store/shared/rules'
 import { server, shopOf, type Backend, type Shop as StoreShop, type StoreAnswer, type Who } from '../../store/src/backend'
+import { createContext, useContext } from 'react'
 import { account } from './account'
 import { forWhom, givenAddress } from './forwhom'
-import { createStore, useStore } from './store'
+import { createStore, useStore, type Store } from './store'
 import { track } from './track'
 
 // The catalogue, as the desk's own windows read it.
@@ -30,7 +31,7 @@ const behind: Promise<Backend> | null = LIVE ? Promise.resolve(server) : null
 let stood: Promise<Backend> | null = null
 const real = (): Promise<Backend> => behind ?? (stood ??= import('../../store/src/demo').then((m) => m.demo))
 export const backend: Backend = {
-  store: async (given) => (await real()).store(given),
+  store: async (given, visiting) => (await real()).store(given, visiting),
   order: async (asked) => (await real()).order(asked),
   pay: async (asked) => (await real()).pay(asked),
   paid: async (payment, asked) => (await real()).paid(payment, asked),
@@ -98,9 +99,49 @@ export function wantShop() {
   if (shop.get().status === 'loading' && account.get().status === 'checking') void loadShop()
 }
 
+// ---- My VIP, looked at as somebody else by someone logged in (os/forwhom.ts, `as`): the store's answer for a
+// visitor with that address (or with none), asked for and kept apart from `shop`, so that nothing else on the
+// desk is drawn from it. Checkout, a store's window and what is theirs all go on reading `shop`, which is
+// whoever is really logged in. (Dom, 1 Dec: "they can view the half-logged in state as a range of different users")
+
+/** The answer for whoever someone logged in is looking at My VIP as. */
+export const lens = createStore<Shop>({ status: 'loading' })
+/** Who `lens` is to be asked as: '' for a visitor, an address, or null where they are looking as themselves. */
+const lensAs = () => (account.get().status === 'member' ? forWhom.get().as : null)
+let lensAsking = 0
+let lensFor: string | null = null
+async function loadLens() {
+  const as = lensAs()
+  if (as === null || `out:${as}` === lensFor) return
+  lensFor = `out:${as}`
+  const n = ++lensAsking
+  let answer: StoreAnswer | { error: string } | null = null
+  try {
+    answer = await backend.store(as || undefined, true)
+  } catch {
+    answer = null
+  }
+  if (n !== lensAsking) return
+  if (!answer || 'error' in answer || !Array.isArray(answer.products)) return lens.set({ status: 'down' })
+  lens.set({ status: 'ready', visiting: true, products: answer.products, orders: [], member: null, updates: answer.updates ?? [], stripeKey: '', promos: answer.promos, prices: answer.prices ?? null, listing: answer.listing ?? null, as: `out:${as}` })
+}
+// (asked again when who they look as changes, and dropped when they log out: a store change while they look,
+// an order of theirs, is no part of what another address would be shown)
+forWhom.subscribe(() => void loadLens())
+account.subscribe(() => {
+  if (account.get().status === 'member') return void loadLens()
+  lensFor = null
+  lensAsking++
+})
+
+/** Where the hooks below read the store's answer from: `shop`, or, inside My VIP while someone logged in looks
+ * at it as somebody else, `lens` and who it is for (apps/MyVip.tsx). */
+export const ShopSource = createContext<{ store: Store<Shop>; as: string } | null>(null)
+const useSource = () => useContext(ShopSource)?.store ?? shop
+
 /** What one of the three stores sells, of what whoever is asking is shown; null until the store has answered. */
 export function useShelf(shelf: Shelf): { products: Product[]; orders: Order[]; visiting: boolean; down: boolean } | null {
-  const now = useStore(shop, (s) => s)
+  const now = useStore(useSource(), (s) => s)
   if (now.status === 'loading') return null
   if (now.status === 'down') return { products: [], orders: [], visiting: true, down: true }
   return { products: onShelf(now.products, shelf), orders: now.orders, visiting: now.visiting, down: false }
@@ -121,7 +162,7 @@ export function useShop(): { shop: StoreShop; visiting: boolean } | null {
  * an address given to My VIP brings is the one thing only the store can say: without its word, such an address
  * is shown a visitor's prices.) */
 export function usePrices(): (product: Product) => Price {
-  const now = useStore(shop, (s) => s)
+  const now = useStore(useSource(), (s) => s)
   const viewer: Viewer = now.status === 'ready' && now.member ? { is: 'member', email: now.member.email, roles: now.member.roles } : { is: 'visitor' }
   return (product) => (now.status === 'ready' ? now.prices?.[product.id] : undefined) ?? priceFor(product, viewer)
 }
@@ -129,16 +170,19 @@ export function usePrices(): (product: Product) => Price {
 /** Whether what the store last answered is for whoever is looking now: someone who has just logged in or out,
  * or just given My VIP an address, is shown the last answer for a moment, which was for somebody else. (A
  * store that is not answering has nothing to wait for.) */
-export function useSettled(): boolean {
-  const as = useStore(shop, (s) => (s.status === 'ready' ? s.as : s.status))
+export function useSettled(from?: { store: Store<Shop>; as: string } | null): boolean {
+  // (`from`: where it is read from, for a component outside the source it asks about: My VIP's own window)
+  const context = useContext(ShopSource)
+  const source = from === undefined ? context : from
+  const as = useStore(source?.store ?? shop, (s) => (s.status === 'ready' ? s.as : s.status))
   const member = useStore(account, (s) => (s.status === 'member' ? s.email : null))
   const given = useStore(forWhom, (s) => s.email ?? '')
-  return as === 'down' || as === (member !== null ? `in:${member}` : `out:${given}`)
+  return as === 'down' || as === (source ? source.as : member !== null ? `in:${member}` : `out:${given}`)
 }
 
 /** The listed domain their address is at, where the store has said it is at one: the address they are logged
- * in with, or the one they gave My VIP. */
-export const useListing = (): Listing | null => useStore(shop, (s) => (s.status === 'ready' ? s.listing : null))
+ * in with, or the one they gave My VIP (or the one someone logged in looks at it as). */
+export const useListing = (): Listing | null => useStore(useSource(), (s) => (s.status === 'ready' ? s.listing : null))
 
 /** A product's photographs live with the store's pages. */
 export const PICTURES = '/vip/store/'

@@ -36,6 +36,8 @@
 
 .ss-window.myvip > .ss-window__bar {
   position: relative;
+  /* (over the store under it: "Viewing as" lets its popover down over the shelves) */
+  z-index: 3;
 }
 
 .mvbar {
@@ -101,6 +103,193 @@
     background: rgba(255, 255, 255, 0.08);
     color: #f5f5f7;
   }
+}
+
+/* ---- "Viewing as", at the bar's right end before the cog (Dom, 1 Dec: "they should see in the top right a
+   'Viewing as 'email''. This can be clicked to switch"). A toolbar button in the control's own dress (its track's
+   gray, 28 high, rounded 7), the address in white after "Viewing as" in gray, and a chevron that says it opens.
+   It is never wider than 260: at the window's smallest (960) that leaves more than 30 between it and the three
+   parts, which stay in the middle. A longer address is cut at its end, and is whole in what it is called. */
+.mv-end {
+  display: flex;
+  align-items: center;
+  justify-self: end;
+  gap: 8px;
+  min-width: 0;
+}
+
+.mv-as-at {
+  position: relative;
+  min-width: 0;
+}
+
+.mv-as {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 260px;
+  min-height: 28px;
+  padding: 0 9px 0 11px;
+  border-radius: 7px;
+  background: rgba(118, 118, 128, 0.24);
+  color: #f5f5f7;
+  font: 500 13px/1 inherit;
+  font-family: inherit;
+  letter-spacing: -0.006em;
+  white-space: nowrap;
+}
+
+.mv-as__lead {
+  flex: none;
+  color: #a1a1a8;
+}
+
+.mv-as__who {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+
+.mv-as svg {
+  flex: none;
+  color: #a1a1a8;
+}
+
+.mv-as[data-open] {
+  background: rgba(118, 118, 128, 0.4);
+}
+
+@media (hover: hover) {
+  .mv-as:hover {
+    background: rgba(118, 118, 128, 0.34);
+  }
+}
+
+/* Its popover, as a Mac lets one down: a small dark panel under what was pressed, its point to it, rounded 12,
+   with one field and the plain ways out under it */
+.mv-pop {
+  position: absolute;
+  top: calc(100% + 12px);
+  right: 0;
+  z-index: 30;
+  width: 300px;
+  padding: 14px 14px 12px;
+  border-radius: 12px;
+  background: #2a2a2d;
+  box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.16), 0 18px 48px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.3);
+  color: #f5f5f7;
+  text-align: left;
+}
+
+.mv-pop::before {
+  content: '';
+  position: absolute;
+  top: -6px;
+  right: 22px;
+  width: 12px;
+  height: 12px;
+  border-radius: 2px 0 0;
+  background: #2a2a2d;
+  box-shadow: -0.5px -0.5px 0 rgba(255, 255, 255, 0.16);
+  transform: rotate(45deg);
+}
+
+.mv-pop__label {
+  display: block;
+  color: #a1a1a8;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.mv-pop__field {
+  position: relative;
+  margin-top: 6px;
+}
+
+.mv-pop__field input {
+  display: block;
+  width: 100%;
+  height: 36px;
+  padding: 0 40px 0 10px;
+  border: 1px solid #6e6e73;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+  color: #f5f5f7;
+  font: 400 14px/1.2 inherit;
+  font-family: inherit;
+  outline: none;
+  transition: border-color 0.12s ease, box-shadow 0.12s ease;
+}
+
+.mv-pop__field input:focus {
+  border-color: #0071e3;
+  box-shadow: 0 0 0 3px rgba(0, 125, 250, 0.6);
+}
+
+.mv-pop__field[data-bad] input {
+  border-color: #ff6961;
+}
+
+.mv-pop__go {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  color: #f5f5f7;
+  transition: opacity 0.12s ease, background 0.12s ease;
+}
+
+.mv-pop__go:disabled {
+  cursor: default;
+  opacity: 0.32;
+}
+
+.mv-pop__told {
+  margin-top: 6px;
+  color: #ff7b74;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.mv-pop__ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-top: 10px;
+}
+
+.mv-pop__ways:empty {
+  display: none;
+}
+
+.mv-pop__way {
+  min-height: 24px;
+  padding: 0;
+  color: #4aa3ff;
+  font: 400 13px/1 inherit;
+  font-family: inherit;
+}
+
+.mv-pop__way:hover {
+  text-decoration: underline;
+}
+
+.mv-pop__note {
+  margin-top: 10px;
+  color: #a1a1a8;
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+.mv-pop :where(button):focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
 }
 
 /* ---- The pane: one field, as Apple asks for an Apple Account */
@@ -376,6 +565,12 @@
 .mv-part {
   grid-area: 1 / 1;
   min-width: 0;
+  transition: opacity 0.2s ease;
+}
+
+/* While the store answers for somebody new, what was there stays, dimmed, until the new comes in by fading */
+.mv-parts[aria-busy] .mv-part {
+  opacity: 0.5;
 }
 
 .mv-part[data-enter] {
@@ -801,7 +996,10 @@
   .mv-pic,
   .mv-ask__field input,
   .mv-ask__field label,
-  .mv-ask__go {
+  .mv-ask__go,
+  .mv-part,
+  .mv-pop__field input,
+  .mv-pop__go {
     transition: none;
   }
 
