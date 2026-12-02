@@ -1235,8 +1235,7 @@
 
 /* The ways to pay: the store's own (store/src/Pay.tsx), drawn as that store's two buttons are: Apple Pay's in
    black, the other in blue, each the width of the tray with its corners rounded */
-.co-pay,
-.co .pay-card:not([hidden]) {
+.co-pay {
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -1253,6 +1252,91 @@
 
 .co [hidden] {
   display: none;
+}
+
+/* The two ways, and the card step in their place (store/src/Pay.tsx): set as the tray sets its buttons, the step
+   coming in from the side as the tray grows to it. The demo's card is drawn with the tray's own fields. */
+.co .pay-ways,
+.co .pay-step,
+.co .pay-part {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.co .pay-part {
+  gap: 8px;
+}
+
+.co .pay-ways[hidden],
+.co .pay-step[hidden],
+.co .pay-express[hidden] {
+  display: none;
+}
+
+.co .pay-express {
+  min-height: 50px;
+}
+
+.co .pay-step:not([hidden]) {
+  animation: co-step-in 0.26s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.co .pay-ways[data-back]:not([hidden]) {
+  animation: co-step-back 0.26s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+@keyframes co-step-in {
+  from {
+    opacity: 0;
+    transform: translateX(28px);
+  }
+}
+
+@keyframes co-step-back {
+  from {
+    opacity: 0;
+    transform: translateX(-28px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .co .pay-step:not([hidden]),
+  .co .pay-ways[data-back]:not([hidden]) {
+    animation: none;
+  }
+}
+
+.co [data-stand-in] .pay-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+}
+
+.co [data-stand-in] .pay-card__number {
+  grid-column: 1 / -1;
+}
+
+.co .pay-wait {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.co .pay-wait i {
+  display: block;
+  height: 52px;
+  border-radius: 14px;
+  background: var(--field);
+}
+
+
+.co .pay-demo {
+  margin: 0;
+  color: var(--ink-3);
+  font-size: 13px;
+  line-height: 1.35;
+  text-align: center;
 }
 
 .co .ui-btn {

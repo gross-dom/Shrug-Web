@@ -120,7 +120,7 @@ globalThis.fetch = async (input, init = {}) => {
       const form = new URLSearchParams(init.body)
       const metadata = {}
       for (const [k, v] of form) { const m = /^metadata\[(.+)\]$/.exec(k); if (m) metadata[m[1]] = v }
-      const intent = { id: `pi_${intents.size + 1}`, client_secret: `pi_${intents.size + 1}_secret`, status: 'requires_payment_method', amount: Number(form.get('amount')), amount_received: 0, metadata, shipping: null }
+      const intent = { id: `pi_${intents.size + 1}`, client_secret: `pi_${intents.size + 1}_secret`, status: 'requires_payment_method', amount: Number(form.get('amount')), amount_received: 0, metadata, shipping: null, receipt_email: form.get('receipt_email'), automatic: form.get('automatic_payment_methods[enabled]') === 'true' }
       intents.set(intent.id, intent)
       return answer(intent)
     }
@@ -424,7 +424,17 @@ check('one typed with an order is where it goes, and is kept for next time', fir
 const artHome = await call('ada', 'pay', 'POST', { product: art.id, points: 2050 })
 Object.assign(intents.get(artHome.body.payment), { status: 'succeeded', amount_received: 8000, shipping: { name: 'Someone Else', address: { line1: '1 Other Street', city: 'Elsewhere', state: 'NY', postal_code: '10001', country: 'US' } } })
 await call('ada', 'order', 'POST', { payment: artHome.body.payment })
-check('a paid order goes to the address on file, not the payment\'s', tables[T.orders].at(-1).fields[F.order.shipTo] === home && founder.fields[M.shipTo] === home)
+// (Dom, 1 Dec, late: the card step is Stripe's own, and where its Address Element says is where it goes. It was
+// the address on file until then, whatever the payment said)
+check('a paid order goes where the payment says, and the address on file is kept as it was', tables[T.orders].at(-1).fields[F.order.shipTo].includes('1 Other Street') && founder.fields[M.shipTo] === home, tables[T.orders].at(-1).fields[F.order.shipTo])
+const plain = await call('ada', 'pay', 'POST', { product: second.id, points: 0 })
+Object.assign(intents.get(plain.body.payment), { status: 'succeeded', amount_received: plain.body.cents })
+await call('ada', 'order', 'POST', { payment: plain.body.payment })
+check('a payment that says nowhere (Apple Pay, for something it was not asked to post) goes to the address on file', tables[T.orders].at(-1).fields[F.order.shipTo] === home)
+// The card step: a card's receipt goes to the email in Stripe's own field, and the payment is one Stripe's Payment Element can take any way Shrug's account has switched on
+const byCard = await call('ada', 'pay', 'POST', { product: second.id, points: 0, receipt: 'Ada.Elsewhere@example.test' })
+check('a member\'s card: the receipt goes to the email given at the card step, and the payment takes the account\'s automatic payment methods', byCard.body.ok && intents.get(byCard.body.payment).receipt_email === 'ada.elsewhere@example.test' && intents.get(byCard.body.payment).automatic === true, JSON.stringify(byCard.body))
+check('…and with none given, or one that is no email, to their own', intents.get((await call('ada', 'pay', 'POST', { product: second.id, points: 0 })).body.payment).receipt_email === 'ada@example.test' && intents.get((await call('ada', 'pay', 'POST', { product: second.id, points: 0, receipt: 'not one' })).body.payment).receipt_email === 'ada@example.test')
 const newcomer = rec(T.members, { [M.name]: 'New Example', [M.email]: 'new@example.test', [M.role]: ['Investor'], [M.points]: 0 })
 await signIn('new', 'new@example.test')
 const newPay = await call('new', 'pay', 'POST', { product: second.id, points: 0 })
@@ -661,6 +671,14 @@ await settledBy(walPay.body.payment)
 const wal = rowFor('wal@example.test')
 const walOrder = await call('wal', 'order', 'POST', { payment: walPay.body.payment })
 check('paid by Apple Pay, no address is typed: the one the payment gives is used and kept', walPay.body.ok && !!wal && wal.fields[M.shipTo].includes('3 Example Quay'))
+// A visitor's card, at the card step: where it goes is in Stripe's Address Element, which puts it on the payment, so none is typed
+check('a visitor paying by card with no address typed and none said to come with the payment is refused, and nothing is begun', (await call('cardless', 'pay', 'POST', { product: posted.id, email: 'card@example.test', name: 'Cass Card' })).body.error === 'address')
+const cardPay = await call('cardvis', 'pay', 'POST', { product: posted.id, email: 'card@example.test', name: 'Cass Card', shipping: true })
+check('with the address said to come with the payment (Stripe\'s Address Element), the payment is begun, to the email from Stripe\'s own field, with no address on it yet', cardPay.body.ok && intents.get(cardPay.body.payment).metadata.shipTo === '' && intents.get(cardPay.body.payment).receipt_email === 'card@example.test', JSON.stringify(cardPay.body))
+Object.assign(intents.get(cardPay.body.payment), { status: 'succeeded', amount_received: cardPay.body.cents, shipping: { name: 'Cass Card', address: { line1: '5 Example Row', line2: 'Apt 2', city: 'Boston', state: 'MA', postal_code: '02108', country: 'US' } } })
+const cardOrder = await call('cardvis', 'order', 'POST', { payment: cardPay.body.payment })
+const cass = rowFor('card@example.test')
+check('paid, the order goes where Stripe\'s fields said, and the account it makes keeps that address, under the name given', cardOrder.body.ok && cardOrder.body.account === 'new' && tables[T.orders].at(-1).fields[F.order.shipTo] === 'Cass Card\n5 Example Row\nApt 2\nBoston, MA, 02108\nUS' && !!cass && cass.fields[M.shipTo].includes('5 Example Row'), JSON.stringify({ order: cardOrder.body, to: tables[T.orders].at(-1).fields[F.order.shipTo] }))
 check('where Stripe\'s word came first, the account was made then, and the browser that paid is still signed in to it', walOrder.body.ok && walOrder.body.account === 'new' && (await call('wal', 'me', 'GET')).body.via === 'pay' && tables[T.members].filter((r) => r.fields[M.email] === 'wal@example.test').length === 1 && tables[T.orders].filter((r) => r.fields[F.order.payment] === walPay.body.payment).length === 1)
 // An account made by a payment and left without a number is opened only by its inbox, and by no second payment
 const again2 = await call('wal2', 'pay', 'POST', { product: book.id, email: 'wal@example.test', shipTo: home2 })

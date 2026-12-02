@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { Check, ChevronRight, Minus, Plus } from 'lucide-react'
+import { Check, ChevronLeft, Minus, Plus } from 'lucide-react'
 import { asksAddress, discounted, dueCents, finishOf, fitPoints, fmtCents, fmtPoints, MOST_AT_ONCE, mostPoints, msrpOver, numberOf, onFile, pieceOf, POINTS, postageCents, priceCents, promoName, promoRow, sellsMany, soldOut, times, wayOf, type Product } from '../../../store/shared/rules'
 import type { Placed, Shop } from '../../../store/src/backend'
 import { PointsMark } from '../../../store/src/brand'
@@ -11,7 +11,7 @@ import { backend, checkingOut, loadShop, useShop } from '../../os/shop'
 import { createStore, useStore } from '../../os/store'
 import { addPhoneNext, LOGIN, LogInSheet } from '../LogIn'
 import { closeSheet, openSheet } from '../system'
-import { SheetHost, Tray } from '../ui'
+import { GlassButton, SheetHost, Tray } from '../ui'
 import { MyVipSheet } from './MyVip'
 import { brief, drawnOn, optionName, Thumb } from './storebits'
 import { VIP } from './Wallet'
@@ -27,8 +27,10 @@ import '../../styles/phone/shop.css'
 // worked out there.
 //
 // Nobody is taken anywhere to buy: the tray comes up over the page they were on, and put away leaves them
-// on it. An address is asked for only once a way to finish is chosen that needs one (a card, or points
-// alone: Apple Pay brings its own), and only if there is none on file.
+// on it. Its first page is the two ways to pay and nothing to fill in (Dom, 1 Dec, late): Apple Pay, which
+// brings its own address, and "Pay with card", which turns the same tray to the card step (Pay.tsx: Stripe's
+// own email, address and card, or the demo's stand-ins for them, the address in the tray's own box), with the
+// tray's back arrow leading back to the two ways. Points alone ask for an address only if there is none on file.
 //
 // With points off (store/shared/rules.ts, `POINTS`: Dom, 1 Dec, "Remove points within the product entirely")
 // the tray has no row of points and no knob, and its receipt says neither points spent nor points given.
@@ -77,10 +79,10 @@ function Checkout({ product, shop, visiting, option, count: asked }: { product: 
   const [typed, setTyped] = useState('')
   /** A visitor's name, which that account is under. */
   const [name, setName] = useState('')
-  /** A way to finish that needs an address has been chosen (a card, or points alone). */
+  /** A way to finish that needs an address has been chosen (the card step, or points alone). */
   const [finishing, setFinishing] = useState(false)
-  /** The address on file is being changed: what is typed of the new one. */
-  const [changing, setChanging] = useState<string | null>(null)
+  /** Where a finished order went, where it was typed here. */
+  const [sentTo, setSentTo] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -112,6 +114,7 @@ function Checkout({ product, shop, visiting, option, count: asked }: { product: 
   const settledDue = way === 'buy' ? dueCents(lot, settled) : 0
 
   const finish = (placed: Placed) => {
+    setSentTo(finishing && onFile(typed) ? typed : '')
     setDone(placed)
     setError('')
     // The balance and the orders are the same ones everywhere: the phone's own figures are asked for again
@@ -126,15 +129,6 @@ function Checkout({ product, shop, visiting, option, count: asked }: { product: 
     if ('error' in placed) setError(whyNot(placed.error))
     else finish(placed)
   }
-  const keep = async () => {
-    setBusy(true)
-    setError('')
-    const kept = await backend.address(changing ?? '')
-    setBusy(false)
-    if ('error' in kept) return setError(kept.error === 'address' ? 'A name and an address, on a line each.' : kept.error === 'offline' ? 'No connection.' : 'That did not save. Try again.')
-    setChanging(null)
-    void loadShop()
-  }
 
   const said = error && (
     <p className="co-said" role="alert">
@@ -144,7 +138,7 @@ function Checkout({ product, shop, visiting, option, count: asked }: { product: 
   const area = (value: string, onType: (text: string) => void) => (
     <label className="co-field co-address">
       <span>Ship to</span>
-      <textarea rows={Math.min(6, Math.max(3, value.split('\n').length))} autoFocus value={value} placeholder={'Name\nStreet address\nCity, State ZIP'} autoComplete="street-address" onChange={(e) => (onType(e.target.value), setError(''))} />
+      <textarea rows={Math.min(6, Math.max(3, value.split('\n').length))} value={value} placeholder={'Name\nStreet address\nCity, State ZIP'} autoComplete="street-address" onChange={(e) => (onType(e.target.value), setError(''))} />
     </label>
   )
 
@@ -161,7 +155,7 @@ function Checkout({ product, shop, visiting, option, count: asked }: { product: 
             ? `It ships ${done.order.paid || done.order.points ? sent : dated}. We’ll email you when it is on its way.`
             : 'We’ll let you know when it’s ready.'
           : 'We’ll email you when it is on its way.'
-    const to = onFile(typed) ? typed : shop.member.shipTo
+    const to = onFile(sentTo) ? sentTo : shop.member.shipTo
     return (
       <Tray label="Receipt" step="done" title={<span className="co-head">{head}</span>} leading={<Tick />}>
         <div className="co" data-at="done">
@@ -212,23 +206,6 @@ function Checkout({ product, shop, visiting, option, count: asked }: { product: 
     )
   }
 
-  // ---- The address on file, being changed
-  if (changing !== null)
-    return (
-      <Tray label="Shipping address" step="address" title={<span className="co-head">Ship to</span>}>
-        <div className="co" data-at="address">
-          {area(changing, setChanging)}
-          {said}
-          <button type="button" className="ui-btn" data-busy={busy || undefined} disabled={busy || !onFile(changing)} onClick={() => void keep()}>
-            Save
-          </button>
-          <button type="button" className="ui-link" disabled={busy} onClick={() => (setError(''), setChanging(null))}>
-            Cancel
-          </button>
-        </div>
-      </Tray>
-    )
-
   // ---- What it is, where it goes, what it comes to, and the ways to finish
   const total = price + postage === 0 ? 'Free' : fmtCents(due)
   // (which way an art piece is made, which colour, which of an edition, and how many at what each: whichever there are)
@@ -236,9 +213,34 @@ function Checkout({ product, shop, visiting, option, count: asked }: { product: 
   const addressField = area(typed, setTyped)
   const waiting = finishing && needsAddress && !onFile(typed)
   const verb = way === 'request' ? 'Request' : way === 'reserve' ? 'Reserve' : null
+  /** At the card step (Pay.tsx): only it is in the tray, under the tray's back arrow. */
+  const byCard = finishing && way === 'buy' && due > 0
+  /** "Pay with card": the card step, beginning with the address on file in the tray's box. */
+  const toCard = () => {
+    if (ships && !onFile(typed) && onFile(shop.member.shipTo)) setTyped(shop.member.shipTo)
+    setFinishing(true)
+  }
+  const toWays = () => {
+    setError('')
+    setFinishing(false)
+  }
   return (
-    <Tray label="Checkout" step="review" title={<span className="co-head">{verb ?? 'Checkout'}</span>}>
-      <div className="co" data-at="review">
+    <Tray
+      label="Checkout"
+      // (one step for both pages: the tray grows or shrinks to the next, and what is in Stripe's fields is kept)
+      step="review"
+      title={<span className="co-head">{byCard ? 'Pay with card' : (verb ?? 'Checkout')}</span>}
+      leading={
+        byCard ? (
+          <GlassButton label="Back to the ways to pay" onClick={toWays}>
+            <ChevronLeft size={22} strokeWidth={2.4} aria-hidden />
+          </GlassButton>
+        ) : undefined
+      }
+    >
+      <div className="co" data-at={byCard ? 'card' : 'review'}>
+        {!byCard && (
+        <>
         <div className="co-item">
           <Thumb product={product} drawn={drawnOn(shop.products, product)} />
           <span className="co-what">
@@ -302,19 +304,9 @@ function Checkout({ product, shop, visiting, option, count: asked }: { product: 
             />
           </div>
         )}
-        {way === 'buy' && ((ships && onFile(shop.member.shipTo)) || postage > 0 || price + postage > 0) && (
+        {/* (where it goes is not said here: Apple Pay gives its own, and the card step asks it, beginning with the one on file) */}
+        {way === 'buy' && (postage > 0 || price + postage > 0) && (
           <dl className="co-rows">
-            {ships && onFile(shop.member.shipTo) && (
-              <div className="co-row">
-                <dt>Ship to</dt>
-                <dd>
-                  <button type="button" className="co-change" aria-label={`Ship to ${brief(shop.member.shipTo)}. Change`} onClick={() => (setError(''), setChanging(shop.member.shipTo))}>
-                    <span>{brief(shop.member.shipTo)}</span>
-                    <ChevronRight size={16} strokeWidth={2.6} aria-hidden />
-                  </button>
-                </dd>
-              </div>
-            )}
             {msrp > 0 && (
               <Row name="MSRP">
                 <s>{fmtCents(msrp)}</s>
@@ -339,6 +331,8 @@ function Checkout({ product, shop, visiting, option, count: asked }: { product: 
         {shop.promos && way === 'buy' && list > 0 && <PromoField entered={entered} className="co-promo" />}
         {way !== 'buy' && <p className="co-words">{way === 'request' ? 'We’ll write to you about it.' : `We’ll let you know when it’s ready.${shipsOf(product) ? ` It ships ${shipsOf(product)}.` : ''}`}</p>}
         {said}
+        </>
+        )}
 
         {way !== 'buy' ? (
           <button type="button" className="ui-btn" data-busy={busy || undefined} disabled={busy} onClick={() => void order()}>
@@ -356,14 +350,19 @@ function Checkout({ product, shop, visiting, option, count: asked }: { product: 
                 promo={entered.sent}
                 cents={settledDue}
                 stripeKey={shop.stripeKey}
-                shipTo={needsAddress && onFile(typed) ? typed : ''}
+                ships={ships}
+                shipTo={ships && onFile(typed) ? typed : ''}
                 needsAddress={needsAddress}
+                onFile={shop.member.shipTo}
                 email={visiting ? email : undefined}
                 name={visiting ? name : undefined}
+                knownEmail={visiting ? undefined : shop.member.email}
+                knownName={visiting ? undefined : shop.member.name}
                 byCard={finishing}
-                onCard={() => setFinishing(true)}
-                onOptions={() => (setError(''), setFinishing(false))}
+                onCard={toCard}
+                onOptions={toWays}
                 address={addressField}
+                note={byCard ? said : null}
                 onDone={finish}
                 onError={setError}
                 pale

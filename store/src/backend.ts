@@ -63,6 +63,11 @@ export interface Asked {
   name?: string
   /** Apple Pay will give the address (the one saved in it), so none is typed: it is kept on file, as a typed one is. */
   wallet?: boolean
+  /** A visitor's card: where it goes is on the payment itself (Stripe's Address Element puts it there as
+   * `shipping`), so none is typed here. */
+  shipping?: boolean
+  /** A member's card: the email in Stripe's own field at the card step, where the receipt goes. */
+  receipt?: string
   /** A code or a referral email, as it was entered at checkout and accepted (`promo`, below). The store reads
    * it again for itself: one it does not know refuses the order, and nothing is taken. */
   promo?: string

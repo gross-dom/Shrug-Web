@@ -443,9 +443,28 @@ exports.ADDRESS_LINES = 'Riley Chen\n1 Example St\nSan Francisco, CA 94110'
  * the checks' own address, with whatever parts are given in place of its own. `frame` is the store's frame. */
 exports.address = async (frame, parts = {}) => {
   const to = { ...exports.ADDRESS, ...parts }
+  // (where it goes is asked at the card step, since Dom, 1 Dec, late: "Pay with card" is pressed first, where it is the way)
+  if (!(await frame.locator('.co-addr').count()) || !(await frame.locator('.co-addr').first().isVisible())) await exports.byCard(frame)
   const box = frame.locator('.co-addr')
   await box.waitFor({ timeout: 20000 })
   for (const [field, typed] of [['name', to.name], ['address-line1', to.line1], ['address-line2', to.line2], ['city', to.city], ['state', to.state], ['postal-code', to.zip]]) await box.locator(`input[name="${field}"]`).fill(typed)
+}
+/** Checkout's card step (store/src/Pay.tsx: Dom, 1 Dec, late, "the main page with Pay with Apple button and pay
+ * with card"): presses "Pay with card" on its first page, where it is not open already, and waits for it. */
+exports.byCard = async (frame) => {
+  if (await frame.locator('.pay-step:not([hidden])').count()) return
+  await frame.locator('.pay-ways .ui-btn', { hasText: /^Pay with card$/ }).click()
+  await frame.locator('.pay-step:not([hidden])').waitFor({ timeout: 10000 })
+}
+/** A card, as the checks give one to the demo's stand-in for Stripe's card fields (Stripe's own take it on the live site). */
+exports.CARD = { number: '4242 4242 4242 4242', expiry: '12 / 34', code: '123' }
+/** Gives the card step the checks' card (and, where it is given, an email in place of the one it begins with). */
+exports.card = async (frame, email) => {
+  await exports.byCard(frame)
+  if (email !== undefined) await frame.locator('.pay-step input[name="email"]').fill(email)
+  await frame.locator('.pay-step input[name="card-number"]').fill(exports.CARD.number)
+  await frame.locator('.pay-step input[name="card-expiry"]').fill(exports.CARD.expiry)
+  await frame.locator('.pay-step input[name="card-code"]').fill(exports.CARD.code)
 }
 /** Takes the slider on a piece's page in Own to one of its stops, by name (VIP, Acrylic, Museum), with the
  * keyboard: Home, and then a step to the right for each stop until it is there (store/src/slide.tsx). A
@@ -469,8 +488,10 @@ exports.said = (el) => {
   for (const list of el.querySelectorAll('select')) said = said.replace(list.innerText, list.selectedOptions[0]?.textContent ?? '')
   return said.replace(/\s*\n\s*/g, ' | ')
 }
-/** Checkout, as the store's pages set it out (Dom, 1 Dec: the final purchase screen, made simpler), for
- * `frame.locator('.ui-col.co').evaluate(A.checkout)`. Its parts from its head down, a word for each, and
+/** Checkout, as the store's pages set it out (Dom, 1 Dec: the final purchase screen, made simpler; and, late
+ * that day, its two pages: the two ways to pay, and the card step), for
+ * `frame.locator('.ui-col.co').evaluate(A.checkout)`. Only the page that is shown is read: which it is
+ * (`step`), its heading and the way back beside it; Its parts from its head down, a word for each, and
  * whether each stands under the one before; the one line for the sum, the figure, and the quiet line under
  * them that says what the sum is made of (`rows`: how many tables of sums it has, which is none); the points
  * that are being used, their slider, and how tall the two are together; the field for a code; the buttons
@@ -481,17 +502,26 @@ exports.said = (el) => {
 exports.checkout = (col) => {
   const c = col.getBoundingClientRect()
   const head = col.querySelector('.co-head')?.getBoundingClientRect()
-  const parts = [...col.querySelectorAll('.co-head, .ui-item, .ui-pair, .co-sum, .ui-promo, .ui-btn, .co-or, .co-to, .co-addr')]
-  const word = (el) => (el.matches('.co-head') ? 'heading' : el.matches('.ui-item') ? 'what it is' : el.matches('.ui-pair') ? 'name and email' : el.matches('.co-sum') ? 'the sum' : el.matches('.ui-promo') ? 'code' : el.matches('.co-to') ? 'address on file' : el.matches('.co-addr') ? 'address fields' : el.textContent.trim())
-  const tops = parts.map((el) => el.getBoundingClientRect().top)
+  // (only what is drawn: the page of checkout that is not shown, the two ways or the card step, is kept, out of sight)
+  const shown = (el) => el.getClientRects().length > 0
+  const parts = [...col.querySelectorAll('.co-head, .ui-item, .ui-pair, .co-sum, .ui-promo, .ui-btn, .co-to, .pay-email, .co-addr, .pay-ship, .pay-card')].filter(shown).filter((el) => !el.closest('.pay-probe'))
+  const word = (el) => (el.matches('.co-head') ? 'heading' : el.matches('.ui-item') ? 'what it is' : el.matches('.ui-pair') ? 'name and email' : el.matches('.co-sum') ? 'the sum' : el.matches('.ui-promo') ? 'code' : el.matches('.co-to') ? 'address on file' : el.matches('.pay-email') ? 'email' : el.matches('.co-addr') ? 'address fields' : el.matches('.pay-ship') ? 'address' : el.matches('.pay-card') ? 'card' : el.textContent.trim())
+  // (the demo's stand-in asks where it goes in the page's own fields, inside the part for it: said once, as the fields)
+  const said = parts.filter((el) => !(el.matches('.pay-ship') && el.querySelector('.co-addr')))
+  const tops = said.map((el) => el.getBoundingClientRect().top)
   const seen = (el) => { const r = el.getBoundingClientRect(); return r.top >= (head?.bottom ?? c.top) - 1 && r.bottom <= c.bottom + 1 }
   const text = (el) => el?.innerText.replace(/\s*\n\s*/g, ' | ').trim() ?? null
   const field = col.querySelector('.ui-promo__in')
   const go = col.querySelector('.ui-promo__go')
   const on = document.activeElement
+  const step = col.querySelector('.pay-step')
   return {
-    parts: parts.map(word).join(' > '),
+    parts: said.map(word).join(' > '),
     down: tops.every((top, i) => i === 0 || top >= tops[i - 1] - 0.5),
+    /** Which page of checkout is shown: the two ways, or the card step. */
+    step: step && shown(step) ? 'card' : 'ways',
+    heading: col.querySelector('.co-head h1')?.textContent.trim() ?? null,
+    back: col.querySelector('.co-head .ui-round')?.getAttribute('aria-label') ?? null,
     total: text(col.querySelector('.co-total dt')),
     sum: text(col.querySelector('.co-total dd')),
     made: text(col.querySelector('.co-made')),
@@ -500,9 +530,12 @@ exports.checkout = (col) => {
     slider: !!col.querySelector('.co-pts input[type=range]'),
     pointsTall: Math.round(col.querySelector('.co-pts')?.getBoundingClientRect().height ?? 0),
     code: field ? { says: field.placeholder, tall: Math.round(field.getBoundingClientRect().height), edged: ['Top', 'Right', 'Bottom', 'Left'].every((side) => parseFloat(getComputedStyle(field)[`border${side}Width`]) >= 1), round: parseFloat(getComputedStyle(field).borderTopLeftRadius), ground: getComputedStyle(field).backgroundColor, apply: go?.textContent.trim() ?? null, beside: !!go && Math.abs(go.getBoundingClientRect().top - field.getBoundingClientRect().top) <= 2 && go.getBoundingClientRect().left >= field.getBoundingClientRect().right } : null,
-    pays: [...col.querySelectorAll('.ui-btn')].map((b) => ({ says: b.textContent.trim(), tall: Math.round(b.getBoundingClientRect().height), type: getComputedStyle(b).fontSize, seen: seen(b) })),
+    pays: [...col.querySelectorAll('.ui-btn')].filter(shown).map((b) => ({ says: b.textContent.trim(), tall: Math.round(b.getBoundingClientRect().height), wide: Math.round(b.getBoundingClientRect().width), type: getComputedStyle(b).fontSize, seen: seen(b), off: b.disabled })),
     onFile: text(col.querySelector('.co-to')),
-    fields: [...col.querySelectorAll('.co-addr input, .co-addr select')].map((el) => ({ name: el.name, said: el.closest('label')?.querySelector('.sr')?.textContent ?? '', fills: el.getAttribute('autocomplete'), keys: el.getAttribute('inputmode') ?? '', has: el.tagName === 'SELECT' ? (el.selectedOptions[0]?.textContent ?? '') : el.value, bad: el.getAttribute('aria-invalid') === 'true', seen: seen(el) })),
+    fields: [...col.querySelectorAll('.co-addr input, .co-addr select')].filter(shown).map((el) => ({ name: el.name, said: el.closest('label')?.querySelector('.sr')?.textContent ?? '', fills: el.getAttribute('autocomplete'), keys: el.getAttribute('inputmode') ?? '', has: el.tagName === 'SELECT' ? (el.selectedOptions[0]?.textContent ?? '') : el.value, bad: el.getAttribute('aria-invalid') === 'true', seen: seen(el) })),
+    /** The card step's own fields, other than where it goes: the email and the card's (the demo's stand-ins for Stripe's). */
+    asks: [...col.querySelectorAll('.pay-email input, .pay-card input')].filter(shown).map((el) => ({ name: el.name, says: el.placeholder, has: el.value, fills: el.getAttribute('autocomplete'), keys: el.getAttribute('inputmode') ?? '' })),
+    demo: text([...col.querySelectorAll('.pay-demo')].find(shown)),
     told: text(col.querySelector('.co-addr__said')) || null,
     keyboard: on && col.contains(on) ? on.getAttribute('name') || on.textContent.trim().slice(0, 40) : null,
     over: col.scrollHeight - col.clientHeight,

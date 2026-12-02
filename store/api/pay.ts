@@ -19,7 +19,8 @@ import { asksAddress, countOf, discounted, dueCents, onFile, promoKey, refusalOf
 // _lib/orders.ts, which reads Codes again).
 //
 // A visitor can pay too. Nobody is signed in, so they say where the receipt goes (their email) and, for
-// something that is posted, where to send it (unless Apple Pay will say: `wallet`). They pay the price as it
+// something that is posted, where to send it (unless the payment will say: Apple Pay's, `wallet`, or the
+// card step's Address Element, `shipping`). They pay the price as it
 // stands for someone who is not logged in: its MSRP, where it has one (`shelvesForAVisitor` sends them
 // nothing else), and points are a member's. The payment, once made, makes their account (api/order.ts). Only
 // what is bought with money can be had this way: asking, reserving and anything that costs nothing need an
@@ -38,7 +39,10 @@ async function fromAVisitor(body: Record<string, unknown>) {
   const option = text(body.option, 60)
   if (product.options.length && !product.options.includes(option)) return json({ error: 'option' }, { status: 400 })
   const shipTo = tidied(body.shipTo)
-  if (asksAddress(product) && !onFile(shipTo) && body.wallet !== true) return json({ error: 'address' }, { status: 400 })
+  // (where it goes may come with the payment instead: Apple Pay's own (`wallet`), or, for a card, Stripe's
+  // Address Element at the card step (`shipping`), which puts it on the payment as `shipping`. Either is read
+  // from the payment once it has arrived: _lib/orders.ts, `settle`)
+  if (asksAddress(product) && !onFile(shipTo) && body.wallet !== true && body.shipping !== true) return json({ error: 'address' }, { status: 400 })
   // (a code or a referral email: their own address, the one the receipt goes to, is nobody's referral)
   const taken = takesPromo(product) ? await promoEntered(body.promo, email) : null
   if (taken && 'error' in taken) return json(taken, { status: 400 })
@@ -76,7 +80,9 @@ export async function POST(request: Request) {
     const due = dueCents(lot, points)
     // Nothing left to pay is an order, not a payment
     if (due <= 0) return json({ error: 'pay' }, { status: 400 })
-    const intent = await newIntent(due, { member: who.row.id, email: who.email, product: product.id, option, count: String(count), points: String(points), name: product.name, ...(taken ? { promo: promoKey(taken.promo) } : {}) })
+    // (a card's receipt goes to the email in Stripe's own field at the card step, where it is one; their own otherwise)
+    const receipt = text(body.receipt, 254).toLowerCase()
+    const intent = await newIntent(due, { member: who.row.id, email: who.email, ...(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(receipt) && receipt !== who.email ? { receipt } : {}), product: product.id, option, count: String(count), points: String(points), name: product.name, ...(taken ? { promo: promoKey(taken.promo) } : {}) })
     return json({ ok: true, clientSecret: intent.client_secret, payment: intent.id, cents: due })
   } catch (error) {
     return trouble('pay', error)

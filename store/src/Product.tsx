@@ -315,7 +315,11 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
   // To begin with every point it will take is used: that is its best price, and the member can ease them off
   const [wanted, setWanted] = useState(most)
   const [mode, setMode] = useState<'product' | 'checkout'>('product')
+  /** Checkout is at its card step (Pay.tsx): "Pay with card" was pressed, in place of the two ways to pay. */
+  const [byCard, setByCard] = useState(false)
   const [done, setDone] = useState<Placed | null>(null)
+  /** Where a finished order went, where it was typed here (the card step's fields, or the address asked with points alone). */
+  const [sentTo, setSentTo] = useState('')
   /** Where it goes, a part at a time (address.tsx): asked for where there is no address on file, or where the
    * one on file is being changed. It begins as theirs: under their own name. */
   const [parts, setParts] = useState<Address>(() => ({ ...NO_ADDRESS, name: shop.member.name }))
@@ -353,6 +357,7 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
     setWanted(mostPoints({ points: balance }, product))
     setOption(product.options.length === 1 ? product.options[0]! : '')
     setMode('product')
+    setByCard(false)
     setError('')
     // …and where it was turned from outside the page (the desk's own address, a link along the foot), and not
     // by the slider, the slider goes to where that way is: its own stop, or for the first way, whose address
@@ -446,7 +451,8 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
   // It is posted, and there is nowhere on file to post it: an address is wanted before a card is taken or points alone are used
   const needsAddress = ships && !onFile(shop.member.shipTo)
   /** Its fields are open: there is no address on file, or the one there is is being changed. */
-  const asking = ships && (needsAddress || changing)
+  // (and at the card step, where the demo's stand-in asks it in the page's own fields, beginning with the one on file: Pay.tsx)
+  const asking = ships && (needsAddress || changing || byCard)
   /** What they hold, once it is an address, as it is kept on file and sent with the order: a few lines
    * (shared/address.ts). Nothing, until it is one. */
   const typed = asking && wholeAddress(parts) ? linesOf(parts) : ''
@@ -487,13 +493,15 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
   // The arrow keys page through this product's pictures; Escape leaves checkout
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
+      // (at the card step, Escape is the way back to the two ways, as the heading's arrow is, from its fields too)
+      if (e.key === 'Escape' && mode === 'checkout' && byCard && !e.defaultPrevented) return toWays()
       if ((e.target as HTMLElement).closest?.('input, textarea, select, iframe, [role="slider"]') || e.metaKey || e.ctrlKey || e.altKey) return
       if (e.key === 'Escape' && mode === 'checkout') setMode('product')
       else if (pages.length > 1 && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) turn(e.key === 'ArrowRight' ? 1 : -1)
     }
     window.addEventListener('keydown', keys)
     return () => window.removeEventListener('keydown', keys)
-  }, [mode, pages.length]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [mode, byCard, pages.length]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // The next picture is fetched while this one is looked at, so that turning to it is at once
   useEffect(() => {
@@ -501,6 +509,7 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
   }, [seen, home, product.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const finish = (placed: Placed) => {
+    setSentTo(onFile(typed) && (byCard || due <= 0) ? typed : '')
     setDone(placed)
     setMode('product')
     setError('')
@@ -701,7 +710,19 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
   )
 
   /** The one white button, and what it does. Anything bought goes on to checkout; asking and reserving are one press. */
-  const checkOut = () => (setError(''), setPressed(false), setMode('checkout'))
+  const checkOut = () => (setError(''), setPressed(false), setByCard(false), setMode('checkout'))
+  /** The card step (Pay.tsx), opened: where it goes is asked there, beginning with the address on file. */
+  const toCard = () => {
+    if (ships && onFile(shop.member.shipTo) && !changing && !wholeAddress(parts)) setParts(partsOf(shop.member.shipTo))
+    setPressed(false)
+    setByCard(true)
+  }
+  /** Back from the card step to the two ways, where the keyboard was: on "Pay with card". The code and the sum are as they were. */
+  const toWays = () => {
+    setByCard(false)
+    setError('')
+    requestAnimationFrame(() => [...document.querySelectorAll<HTMLElement>('.ui-col.co .pay-ways .ui-btn')].pop()?.focus())
+  }
   const button = (() => {
     if (way !== 'buy' && asked) return { text: way === 'request' ? 'Requested' : 'Reserved', off: true }
     if (out) return { text: 'Sold out', off: true }
@@ -972,10 +993,10 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
             <dd>{promoRow(done.order.promo)[1]}</dd>
           </div>
         )}
-        {ships && (onFile(typed) || onFile(shop.member.shipTo)) && (
+        {ships && (onFile(sentTo) || onFile(shop.member.shipTo)) && (
           <div>
             <dt>Ship to</dt>
-            <dd>{brief(onFile(typed) ? typed : shop.member.shipTo)}</dd>
+            <dd>{brief(onFile(sentTo) ? sentTo : shop.member.shipTo)}</dd>
           </div>
         )}
       </dl>
@@ -1032,7 +1053,7 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
   // the WS chair checkout page")
   const checkout = (
     <>
-      {!chair && (
+      {!chair && !byCard && (
         <div className="ui-item">
           <span className="ui-thumb lg">
             <Picture product={product} size={20} />
@@ -1044,7 +1065,7 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
           </div>
         </div>
       )}
-      {visiting && (
+      {visiting && !byCard && (
         <div className="ui-pair">
           <label className="ui-field">
             <span className="sr">Your name</span>
@@ -1071,10 +1092,10 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
           </label>
         </div>
       )}
-      {tally}
+      {!byCard && tally}
       {/* "Enter code or referral email" (Dom, 1 Dec): for something bought, at a store that takes them */}
-      {shop.promos && way === 'buy' && list > 0 && <PromoField entered={entered} />}
-      {said}
+      {!byCard && shop.promos && way === 'buy' && list > 0 && <PromoField entered={entered} />}
+      {!byCard && said}
       {due > 0 ? (
         settledDue > 0 ? (
           <div className="ui-pay" data-moving={settled !== points || undefined}>
@@ -1087,19 +1108,20 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
               promo={entered.sent}
               cents={settledDue}
               stripeKey={shop.stripeKey}
-              // (on a page drawn light, Own's in the light appearance: Stripe's buttons in their pale dress. app.css, html[data-look='light'])
-              pale={document.documentElement.getAttribute('data-look') === 'light'}
+              ships={ships}
               shipTo={typed}
               needsAddress={needsAddress}
+              onFile={shop.member.shipTo}
               email={visiting ? email : undefined}
               name={visiting ? name : undefined}
-              // (both ways at once, the quick one first: nothing is chosen before either is shown)
-              together
-              byCard={false}
-              onCard={() => {}}
-              onOptions={() => {}}
+              knownEmail={visiting ? undefined : shop.member.email}
+              knownName={visiting ? undefined : shop.member.name}
+              // (the two ways first; "Pay with card" turns this column to the card step, and its heading's arrow back)
+              byCard={byCard}
+              onCard={toCard}
+              onOptions={toWays}
               address={where}
-              check={addressGood}
+              note={byCard ? said : null}
               onDone={finish}
               onError={setError}
             />
@@ -1216,8 +1238,17 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
         {mode === 'checkout' && !done && (
           <>
             <div className="up-veil" onClick={() => setMode('product')} />
-            <section className="up-sheet" aria-label="Checkout">
-              <h1 className="t-h2">Checkout</h1>
+            <section className="up-sheet" aria-label="Checkout" data-step={byCard ? 'card' : 'ways'}>
+              {byCard ? (
+                <div className="co-head">
+                  <button type="button" className="ui-round sm" aria-label="Back to the ways to pay" onClick={toWays}>
+                    <Left size={16} />
+                  </button>
+                  <h1 className="t-h2">Pay with card</h1>
+                </div>
+              ) : (
+                <h1 className="t-h2">Checkout</h1>
+              )}
               {checkout}
             </section>
           </>
@@ -1237,15 +1268,22 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
             {after}
           </section>
         ) : mode === 'checkout' ? (
-          <section className="ui-col co" aria-label="Checkout" key="checkout">
+          <section className="ui-col co" aria-label="Checkout" key="checkout" data-step={byCard ? 'card' : 'ways'}>
             {/* Its heading, with the way back to the thing beside it, stays at the head of the column whatever
                 the column has in it: where the room is too short for all of checkout it is the rest that is
                 scrolled, under the heading, and never the heading that is cut off (Dom, 30 Nov) */}
+            {/* (at the card step the one way back leads to the two ways to pay: Dom, 1 Dec, late) */}
             <div className="co-head">
-              <a className="ui-round sm" href={linkTo({ view: 'product', id: product.id })} aria-label={`Back to ${titleOf(product)}`} onClick={(e) => ownTab(e) || (e.preventDefault(), setMode('product'))}>
-                <Left size={16} />
-              </a>
-              <h1 className="t-title">Checkout</h1>
+              {byCard ? (
+                <button type="button" className="ui-round sm" aria-label="Back to the ways to pay" onClick={toWays}>
+                  <Left size={16} />
+                </button>
+              ) : (
+                <a className="ui-round sm" href={linkTo({ view: 'product', id: product.id })} aria-label={`Back to ${titleOf(product)}`} onClick={(e) => ownTab(e) || (e.preventDefault(), setMode('product'))}>
+                  <Left size={16} />
+                </a>
+              )}
+              <h1 className="t-title">{byCard ? 'Pay with card' : 'Checkout'}</h1>
             </div>
             {checkout}
           </section>

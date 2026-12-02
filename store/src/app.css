@@ -177,18 +177,103 @@ body {
   background: #f5f5f7;
 }
 
-/* ---- Stripe's own button and form, in the places the design draws them ---- */
+/* ---- The ways to pay, and the card step (Pay.tsx: Dom, 1 Dec, late, "the main page with Pay with Apple
+   button and pay with card… a Stripe Optimised Checkout Suite (within the product)… as seamless as possible
+   within the existing interface") ----
+   The first page is the two ways, one under the other and as wide; the card step comes in its place with a
+   short move sideways, and the two ways come back the same way from the other side. Stripe's pieces are drawn
+   in frames of Stripe's, dressed from this page's own fields as they are made: nothing here draws a box or a
+   border round them. While a piece is coming its room is kept by quiet field-shaped places, so the step does
+   not jump as it arrives. */
+.pay-ways,
+.pay-step,
+.pay-part {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
 
-.pay-express:empty,
-.pay-express[hidden],
-.pay-card[hidden] {
+.pay-part {
+  gap: 8px;
+}
+
+.pay-ways[hidden],
+.pay-step[hidden],
+.pay-express[hidden] {
   display: none;
 }
 
-.pay-card {
+/* (Stripe's Apple Pay button is 40 tall here, as the store's buttons are: its room is kept while it comes) */
+.pay-express {
+  min-height: 40px;
+}
+
+.pay-step:not([hidden]) {
+  animation: pay-in 0.24s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.pay-ways[data-back]:not([hidden]) {
+  animation: pay-back 0.24s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+@keyframes pay-in {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+
+@keyframes pay-back {
+  from {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pay-step:not([hidden]),
+  .pay-ways[data-back]:not([hidden]) {
+    animation: none;
+  }
+}
+
+/* The demo's card, drawn with the page's own fields: its number across, the expiry and the code under it */
+[data-stand-in] .pay-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+}
+
+[data-stand-in] .pay-card__number {
+  grid-column: 1 / -1;
+}
+
+[data-stand-in] .pay-card .ui-field {
+  gap: 0;
+}
+
+/* Where one of Stripe's pieces is still coming: as many fields as it will have, quietly */
+.pay-wait {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 8px;
+}
+
+.pay-wait i {
+  display: block;
+  height: 52px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  opacity: 0.55;
+}
+
+
+/* What the demo says, once, under the card step's button */
+.pay-demo {
+  margin: 0;
+  color: var(--text-3);
+  font: 400 12.5px/1.4 var(--font);
+  text-align: center;
 }
 
 /* ---- Under the pointer, and with the keyboard ---- */
@@ -1627,24 +1712,6 @@ html[data-tint='light'] .ui-promo__said {
 
 .ui-pay {
   gap: 12px;
-}
-
-/* Between the quick way and the card: a hairline with the words in the middle of it */
-.co-or {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  color: var(--text-2);
-  font: 500 12px/1.3 var(--font);
-  letter-spacing: 0.01em;
-}
-
-.co-or::before,
-.co-or::after {
-  content: '';
-  flex: 1;
-  height: 1px;
-  background: var(--line);
 }
 
 /* Where it goes, when there is an address on file: in a line, with the way to change it */

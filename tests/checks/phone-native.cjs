@@ -304,6 +304,21 @@ const FACE_IDS = [...require('fs').readFileSync(path.join(__dirname, '../../stor
   // (the tray had a slider, which eased their points off the total and put them back: with it at nought the total was
   // the whole price. There is nothing to ease off now, and the whole price is what the total is)
   say((await page.locator('.ios-tray :is(.co-range, .co-points)').count()) === 0 && (await page.evaluate(() => document.querySelector('.ios-tray .co-total dd')?.textContent)) === '$150', 'there is nothing in the tray to put points towards the piece with, and the total is the whole price', await page.evaluate(() => document.querySelector('.ios-tray .co-total dd')?.textContent))
+  // "Pay with card" (Dom, 1 Dec, late): the card step, in the same tray, under the tray's own back arrow. In the demo,
+  // stand-ins for Stripe's email, address and card, in the tray's own fields; the keyboard is up in the first empty one
+  const cardTray = () => page.evaluate(() => { const el = document.querySelector('.ios-sheet.ios-tray'); const shown = (x) => x.getClientRects().length > 0; const on = document.activeElement; return { title: el?.querySelector('.ios-sheet__title')?.textContent.trim(), back: el?.querySelector('.ios-sheet__bar button')?.getAttribute('aria-label'), at: el?.querySelector('.co')?.getAttribute('data-at'), parts: [...(el?.querySelectorAll('.pay-email, .pay-ship, .pay-card, .pay-go, .co-item, .co-rows, .co-promo, .pay-ways') ?? [])].filter(shown).map((x) => [...x.classList].find((c) => /^(pay-email|pay-ship|pay-card|pay-go|co-item|co-rows|co-promo|pay-ways)$/.test(c))), fields: [...(el?.querySelectorAll('.pay-step input, .pay-step textarea') ?? [])].filter(shown).map((x) => `${x.name || 'address'}=${x.value.split('\n')[0]}`), pay: [...(el?.querySelectorAll('.pay-go') ?? [])].filter(shown).map((b) => `${b.textContent}${b.disabled ? ' (asleep)' : ''}`).join(), keyboard: on && el?.contains(on) && /^(INPUT|TEXTAREA)$/.test(on.tagName) ? on.name || 'address' : null, demo: el?.querySelector('.pay-demo')?.textContent ?? null, ways: [...(el?.querySelectorAll('.co-pay .ui-btn') ?? [])].filter(shown).map((b) => b.textContent) } })
+  await page.locator('.ios-tray .co-pay .ui-btn', { hasText: 'Pay with card' }).tap(); await sleep(900)
+  const carding = await cardTray()
+  say(carding.title === 'Pay with card' && carding.back === 'Back to the ways to pay' && carding.at === 'card' && carding.parts.join() === 'pay-email,pay-ship,pay-card,pay-go' && /^email=.+@/.test(carding.fields[0] ?? '') && carding.pay === 'Pay $150 (asleep)' && carding.keyboard !== null && /Demo: nothing is charged/.test(carding.demo ?? ''), '“Pay with card” turns the same tray to the card step, under the tray’s back arrow: the email (theirs), where it goes, the card, and one button that says what it will charge, asleep until it is all given; the keyboard is up in the first thing still to give', JSON.stringify(carding))
+  await page.locator('.ios-tray .pay-step input[name="card-number"]').tap(); await page.keyboard.type('4242424242424242')
+  await page.locator('.ios-tray .pay-step input[name="card-expiry"]').tap(); await page.keyboard.type('1234')
+  await page.locator('.ios-tray .pay-step input[name="card-code"]').tap(); await page.keyboard.type('123')
+  if (!(await page.locator('.ios-tray .pay-step textarea').inputValue())) { await page.locator('.ios-tray .pay-step textarea').tap(); await page.keyboard.type('Pat Phone\n1 Example St\nSan Francisco, CA 94110') }
+  await sleep(300)
+  const carded = await cardTray()
+  await page.locator('.ios-tray .ios-sheet__bar button[aria-label="Back to the ways to pay"]').tap(); await sleep(800)
+  const backAgain = await cardTray()
+  say(carded.pay === 'Pay $150' && backAgain.at === 'review' && backAgain.title === 'Checkout' && backAgain.ways.join() === 'Pay with Apple Pay,Pay with card' && backAgain.parts.includes('co-rows') && (await page.evaluate(() => document.querySelector('.ios-tray .co-total dd')?.textContent)) === '$150', 'given the card, the button wakes; the back arrow is the two ways again, with the sum as it was', JSON.stringify({ carded: carded.pay, backAgain }))
   await page.locator('.ios-tray .co-pay .ui-btn').first().tap()
   await page.waitForSelector('.ios-tray .co[data-at="done"]', { timeout: 8000 }).catch(() => {}); await sleep(600)
   s = await st()

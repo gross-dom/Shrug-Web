@@ -153,11 +153,13 @@ export async function settle(paymentId: string, forMember?: string): Promise<{ o
   const already = orders.find((row) => str(row.fields[F.order.payment]) === paymentId)
   // (asked again of an order that stands with that code, its line says what the code took off, as it did the first time)
   if (already) return { order: orderOf(already, new Map([[productRow.id, str(productRow.fields[F.product.name])]]), taken && str(already.fields[F.order.status]) !== 'Needs review' && str(already.fields[F.order.code]) === taken.code ? taken.promo : null), points: balance, awarded: 0, member }
-  // It goes to the address on file. With none, the one the payment gave is used, and kept for next time. (A
-  // visitor's goes where they said this time, whatever an account of that address has on file: nobody has
-  // shown the account is theirs)
+  // It goes where the payment says (Dom, 1 Dec, late: the card step is Stripe's own, and what its Address
+  // Element collects is where the order goes; Apple Pay's is the wallet's). Where the payment says nowhere, it
+  // goes where was typed, or else to the address on file. The address on file is kept as it is, unless there
+  // was none: then the one used is kept for next time. (A visitor's goes where they said this time, whatever
+  // an account of that address has on file: nobody has shown the account is theirs)
   const kept = visitor ? '' : str(member.fields[F.member.shipTo]).trim()
-  const shipTo = kept || typed || shipToOf(intent)
+  const shipTo = shipToOf(intent) || typed || kept
   if (!kept && shipTo && !str(member.fields[F.member.shipTo]).trim()) await keepAddress(member, shipTo).catch(() => {})
   const paid = intent.amount_received / 100
   const option = intent.metadata.option ?? ''

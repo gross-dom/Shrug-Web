@@ -29,13 +29,16 @@ export interface Intent {
 /** A payment to be made: so many cents, for one product, by one member; or by a visitor, who has no row yet
  * (`visitor`), with the address they typed (`shipTo`). The account is made from the payment once it arrives.
  * `promo` is the code or referral email the amount was worked out with, where one was entered. */
-export function newIntent(cents: number, says: { member: string; email: string; product: string; option: string; count?: string; points: string; name: string; visitor?: string; buyer?: string; shipTo?: string; promo?: string }): Promise<Intent> {
+/** `receipt`: a member's, where the card step's email (Stripe's own field) is another than their account's. */
+export function newIntent(cents: number, says: { member: string; email: string; receipt?: string; product: string; option: string; count?: string; points: string; name: string; visitor?: string; buyer?: string; shipTo?: string; promo?: string }): Promise<Intent> {
+  // (automatic payment methods: the card step's Payment Element offers whatever Shrug's account has switched
+  // on, and it and the intent agree on what that is, as Stripe's deferred mode asks)
   const form: Record<string, string> = {
     amount: String(cents),
     currency: 'usd',
     'automatic_payment_methods[enabled]': 'true',
     description: `Shrug VIP: ${says.name}${says.option ? ` (${says.option})` : ''}`,
-    receipt_email: says.email,
+    receipt_email: says.receipt ?? says.email,
   }
   for (const [key, value] of Object.entries(says)) if (value !== undefined) form[`metadata[${key}]`] = value
   return ask('POST', 'payment_intents', form)
