@@ -19,9 +19,12 @@ import { linkTo, ownTab, titleOf } from './room'
 // picture; black with a wide white mat; pale wood with a mat (app.css, .ui-hung[data-frame]). They are drawn in
 // CSS: there is no photograph of a frame to use.
 //
-// It is walked along sideways as it was: a trackpad's or a wheel's scroll goes along it, it can be dragged, the
-// arrow keys go from piece to piece in the order they are seen, and when it comes to rest it settles with a piece
-// in the middle of the window. A press on a piece opens its page. And while nobody touches it, it drifts along by
+// It opens full, as his videos show a wall: the hang begins a frame's air in from the window's left edge and runs
+// on past its right one, and ends the same way at the far end (it began with half a window of bare wall before the
+// first piece, to stand it in the middle: an empty wall to open on). It is walked along sideways as it was: a
+// trackpad's or a wheel's scroll goes along it, it can be dragged, the arrow keys go from piece to piece in the
+// order they are seen, and when it comes to rest it settles with a piece in the middle of the window, as far as
+// the wall's two ends allow. A press on a piece opens its page. And while nobody touches it, it drifts along by
 // itself, a few pixels a second, as the screen saver does: the first wheel, pointer or key stops that for good
 // until Gallery is opened again. It does not drift for someone who has asked for less motion, nor while its
 // window is not the one in front. Nothing is written on it: each piece is named to assistive tech. Its pictures
@@ -137,8 +140,8 @@ export function Wall({ products, open }: { products: Product[]; open: (id: strin
   const [at, setAt] = useState(() => wallAt)
   const shots = products.map((product) => faceOf(product))
   const { hung, span } = hang(shots.map((shot) => shot?.aspect ?? 0.8))
-  /** Where the hang begins along the wall, in heights: so the first piece can stand in the middle of the window. */
-  const first = hung[0] ? hung[0].w / 2 : 0
+  /** The wall before the first frame and after the last, in heights: the air there is between two frames. */
+  const lead = AIR
 
   /** The piece nearest the middle of the window, by its place along the wall. */
   const nearest = (row: HTMLElement): number => {
@@ -152,7 +155,7 @@ export function Wall({ products, open }: { products: Product[]; open: (id: strin
     })
     return best
   }
-  /** Brings a piece to the middle of the window. */
+  /** Brings a piece to the middle of the window (as near it as the wall's ends allow: the browser keeps the scroll within them). */
   const bring = (row: HTMLElement, n: number, smooth = true) => {
     const li = row.children[n] as HTMLElement | undefined
     if (!li) return
@@ -309,12 +312,12 @@ export function Wall({ products, open }: { products: Product[]; open: (id: strin
     <main className="ui-wall">
       <h1 className="sr">Own: Gallery</h1>
       {/* (one stop for the keyboard: the piece in the middle of the window, and the arrow keys along the wall) */}
-      <ol ref={wall} className="ui-wall__row" aria-label="The pieces, hung on a wall" style={{ ['--span' as string]: `calc(50cqw + ${u(span - first)} + 50cqw)` }} onKeyDown={keys} onFocus={(e) => wall.current && bring(wall.current, [...wall.current.children].findIndex((li) => li.contains(e.target)))}>
+      <ol ref={wall} className="ui-wall__row" aria-label="The pieces, hung on a wall" style={{ ['--span' as string]: u(lead + span + lead) }} onKeyDown={keys} onFocus={(e) => wall.current && bring(wall.current, [...wall.current.children].findIndex((li) => li.contains(e.target)))}>
         {products.map((product, n) => {
           const shot = shots[n]
           const one = hung[n]!
           return (
-            <li key={product.id} className="ui-hung" data-frame={one.frame.kind} data-row={one.row} style={{ left: `calc(50cqw + ${u(one.x - first)})`, top: u(one.y), width: u(one.w), height: u(one.h), ['--f' as string]: u(one.frame.frame), ['--m' as string]: u(one.frame.mat) }}>
+            <li key={product.id} className="ui-hung" data-frame={one.frame.kind} data-row={one.row} style={{ left: u(lead + one.x), top: u(one.y), width: u(one.w), height: u(one.h), ['--f' as string]: u(one.frame.frame), ['--m' as string]: u(one.frame.mat) }}>
               <a href={linkTo({ view: 'product', id: product.id })} aria-label={titleOf(product)} tabIndex={n === Math.min(at, products.length - 1) ? 0 : -1} draggable={false} onClick={(e) => ownTab(e) || (e.preventDefault(), (toPiece = true), open(product.id))}>
                 <span className="ui-hung__frame">
                   <span className="ui-hung__mat">{shot ? <img src={shot.full} srcSet={shot.set} sizes={tileSizes(shot)} alt="" decoding="async" loading="lazy" draggable={false} /> : <span className="ui-hung__none" />}</span>

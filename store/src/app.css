@@ -2117,8 +2117,8 @@ html[data-tint] .co-select {
 
 /* Gallery: one wall, seen straight on, hung salon-style after Apple's "Photo Wall" (Dom, 2 Dec; Wall.tsx works the
    hang out): two loose rows of framed pieces of different sizes, with even air between the frames. It runs the
-   window's whole width and height, and is walked along sideways; each end has half a window of wall, so that the
-   first and the last can stand in the middle. Everything on it is measured in heights of the wall: the row is a
+   window's whole width and height, and is walked along sideways; it opens full, the first frame a frame's air in
+   from the window's edge, and ends the same way. Everything on it is measured in heights of the wall: the row is a
    container of its own size, and a piece's place and frame are in its units (cqh), so the hang fills the wall's
    height at any size of window. In the dark it is near the window's own black, with a little warmth kept in it
    (Dom, 2 Dec, morning: "Darken this background"), lit in a warm pool over each piece; in the light it is a
@@ -2145,7 +2145,7 @@ html[data-tint] .co-select {
   cursor: grab;
 }
 
-/* (the wall's far end: half a window of wall after the last piece, so that it too can stand in the middle) */
+/* (the wall's far end: a frame's air of wall after the last piece, as before the first) */
 .ui-wall__row::after {
   content: '';
   position: absolute;

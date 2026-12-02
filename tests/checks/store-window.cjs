@@ -1769,10 +1769,10 @@ const check = (name, ok, detail = '') => {
           const lr = li.getBoundingClientRect()
           // (where it hangs, in heights of the wall, measured from the wall's own start: the same on every visit)
           const H = row.clientHeight
-          return { name: a.getAttribute('aria-label'), written: a.innerText.trim(), src: img.getAttribute('src'), lazy: img.loading === 'lazy', tall: Math.round(r.height), shape: +(r.width / r.height).toFixed(2), file: img.naturalWidth ? +(img.naturalWidth / img.naturalHeight).toFixed(2) : null, fit: getComputedStyle(img).objectFit, kind: li.dataset.frame, row: li.dataset.row, frame: `${frame.backgroundImage.slice(0, 40)} ${frame.paddingTop}`, mat: `${mat.backgroundColor} ${mat.paddingTop}`, matPad: parseFloat(mat.paddingTop), shadow: frame.boxShadow, off: Math.round((lr.left + lr.right) / 2 - mid), top: Math.round(lr.top), at: { x: +((lr.left - box.left + row.scrollLeft) / H).toFixed(3), y: +((lr.top - box.top) / H).toFixed(3), w: +(lr.width / H).toFixed(3), h: +(lr.height / H).toFixed(3) }, box: { left: lr.left, right: lr.right, top: lr.top, bottom: lr.bottom }, inside: lr.top >= box.top && lr.bottom <= box.bottom, stop: a.tabIndex }
+          return { name: a.getAttribute('aria-label'), written: a.innerText.trim(), src: img.getAttribute('src'), lazy: img.loading === 'lazy', tall: Math.round(r.height), shape: +(r.width / r.height).toFixed(2), file: img.naturalWidth ? +(img.naturalWidth / img.naturalHeight).toFixed(2) : null, fit: getComputedStyle(img).objectFit, kind: li.dataset.frame, row: li.dataset.row, frame: `${frame.backgroundImage.slice(0, 40)} ${frame.paddingTop}`, mat: `${mat.backgroundColor} ${mat.paddingTop}`, matPad: parseFloat(mat.paddingTop), shadow: frame.boxShadow, off: Math.round((lr.left + lr.right) / 2 - mid), top: Math.round(lr.top), at: { x: +((lr.left - box.left + row.scrollLeft) / H).toFixed(3), y: +((lr.top - box.top) / H).toFixed(3), w: +(lr.width / H).toFixed(3), h: +(lr.height / H).toFixed(3) }, box: { left: lr.left, right: lr.right, top: lr.top, bottom: lr.bottom }, inside: lr.top >= box.top && lr.bottom <= box.bottom, edge: Math.round(lr.left - box.left), seen: lr.left >= box.left - 1 && lr.right <= box.right + 1, stop: a.tabIndex }
         })
         const near = pieces.map((x, n) => [Math.abs(x.off), n]).sort((p, q) => p[0] - q[0])[0]
-        return { pieces, left: Math.round(row.scrollLeft), exact: row.scrollLeft, centred: pieces.map((x, n) => (Math.abs(x.off) <= 2 ? n : -1)).filter((n) => n >= 0), nearest: near ? { n: near[1], off: near[0] } : null, drifting: row.hasAttribute('data-drifting'), focus: document.activeElement?.getAttribute('aria-label') ?? null, wall: getComputedStyle(wall).backgroundColor, overflowY: row.scrollHeight - row.clientHeight, persp: [...wall.querySelectorAll('*')].some((el) => getComputedStyle(el).perspective !== 'none' || /matrix3d|rotate/.test(getComputedStyle(el).transform)) }
+        return { pieces, wide: Math.round(box.width), most: Math.round(row.scrollWidth - row.clientWidth), left: Math.round(row.scrollLeft), exact: row.scrollLeft, centred: pieces.map((x, n) => (Math.abs(x.off) <= 2 ? n : -1)).filter((n) => n >= 0), nearest: near ? { n: near[1], off: near[0] } : null, drifting: row.hasAttribute('data-drifting'), focus: document.activeElement?.getAttribute('aria-label') ?? null, wall: getComputedStyle(wall).backgroundColor, overflowY: row.scrollHeight - row.clientHeight, persp: [...wall.querySelectorAll('*')].some((el) => getComputedStyle(el).perspective !== 'none' || /matrix3d|rotate/.test(getComputedStyle(el).transform)) }
       })
     let wall = await wallOf()
     const loaded = wall.pieces.filter((x) => x.file !== null)
@@ -1798,7 +1798,13 @@ const check = (name, ok, detail = '') => {
       check('three kinds of frame are given out in turn, as in the videos: a dark red-brown wood straight on the picture (no mat), black with a wide white mat, pale wood with a mat; each throws a small shadow on the wall', ps.every((x, i) => x.kind === ['wood', 'black', 'pale'][i % 3]) && new Set(ps.map((x) => x.frame.split(' ').slice(0, 6).join(' '))).size >= 3 && ps.filter((x) => x.kind === 'wood').every((x) => x.matPad === 0) && ps.filter((x) => x.kind !== 'wood').every((x) => x.matPad > 0) && ps.filter((x) => x.kind === 'black').every((x) => x.matPad > ps.find((y) => y.kind === 'pale').matPad) && ps.every((x) => /\d+px \d+px/.test(x.shadow)), JSON.stringify(ps.slice(0, 3).map((x) => [x.kind, x.frame, x.matPad])))
       check('each is its artwork, the file the front shows, whole at its own proportions, upright or lying, never cropped; nothing on the wall is drawn in perspective or turned', ps.every((x, i) => x.src === cine.srcs[i]) && loaded.length >= 2 && loaded.every((x) => Math.abs(x.shape - x.file) <= 0.02 && x.fit === 'contain') && loaded.some((x) => x.file > 1.1) && loaded.some((x) => x.file < 0.9) && !wall.persp, JSON.stringify(loaded.map((x) => [x.name, x.shape, x.file])))
     }
-    check('it opens on the first piece, in the middle of the window (the wall has begun to drift from there), and the keyboard is given that one piece', wall.nearest?.n === 0 && wall.nearest.off <= 40 && wall.pieces.map((x) => x.stop).filter((s) => s === 0).length === 1 && wall.pieces[0].stop === 0, JSON.stringify({ nearest: wall.nearest, stops: wall.pieces.map((x) => x.stop) }))
+    // (it opened with half a window of bare wall before the first piece, to stand it in the middle, until the lead's
+    // look at it beside Dom's videos, where the wall is full: it opens full now)
+    {
+      const air = Math.round(wall.pieces.reduce((least, x) => Math.min(least, x.edge), Infinity) + wall.exact)
+      const reach = Math.max(...wall.pieces.filter((x) => x.box.left < wall.pieces[0].box.left - wall.pieces[0].edge + wall.wide).map((x) => x.edge + (x.box.right - x.box.left)))
+      check('it opens full, as a wall is: at its beginning (it has begun to drift from there), the first frame a frame’s air in from the window’s left edge and frames on across the whole window to its right one; the keyboard is given the first piece', wall.exact < 40 && air >= 20 && air <= 0.12 * wall.wide && reach >= wall.wide - 0.12 * wall.wide && wall.pieces.filter((x) => x.seen).length >= 4 && wall.pieces.map((x) => x.stop).filter((s) => s === 0).length === 1 && wall.pieces[0].stop === 0, JSON.stringify({ left: wall.exact, air, reach, wide: wall.wide, seen: wall.pieces.filter((x) => x.seen).length, stops: wall.pieces.map((x) => x.stop) }))
+    }
     // (the drift: while nobody touches it, the wall goes along by itself, a few pixels a second, as the screen saver does)
     const driftFrom = await wallOf()
     await fp.waitForTimeout(2500)
@@ -1810,16 +1816,22 @@ const check = (name, ok, detail = '') => {
     await fp.keyboard.press('ArrowRight')
     await fp.waitForTimeout(900)
     wall = await wallOf()
-    const right = { centred: wall.centred, focus: wall.focus }
+    const right = { seen: wall.pieces[1].seen, focus: wall.focus }
     await fp.keyboard.press('End')
     await fp.waitForTimeout(1400)
     wall = await wallOf()
-    const end = { centred: wall.centred, focus: wall.focus }
+    const end = { seen: wall.pieces[OWN.length - 1].seen, atEnd: wall.most - wall.left <= 1, focus: wall.focus }
+    // (back along it to a piece in the middle of the wall: that one can stand in the middle of the window)
+    const MID = Math.floor(OWN.length / 2)
+    for (let n = OWN.length - 1; n > MID; n--) { await fp.keyboard.press('ArrowLeft'); await fp.waitForTimeout(250) }
+    await fp.waitForTimeout(1200)
+    wall = await wallOf()
+    const middle = { centred: wall.centred, focus: wall.focus }
     await fp.keyboard.press('Home')
     await fp.waitForTimeout(1400)
     wall = await wallOf()
-    const home = { centred: wall.centred, focus: wall.focus }
-    check('the arrow keys go along it piece to piece, in the order they are seen (down a pair, then on), and Home and End to its ends: each time the piece the keyboard is on is brought to the middle of the window', right.centred.includes(1) && right.focus === OWN[1] && end.centred.includes(OWN.length - 1) && end.focus === OWN[OWN.length - 1] && home.centred.includes(0) && home.focus === OWN[0], JSON.stringify({ right, end, home }))
+    const home = { seen: wall.pieces[0].seen, left: wall.left, focus: wall.focus }
+    check('the arrow keys go along it piece to piece, in the order they are seen (down a pair, then on), and Home and End to its ends: each time the piece the keyboard is on is brought into sight, whole, and to the middle of the window where the wall’s ends allow it (a piece in the middle of the wall is in the middle of the window; at Home and End the wall is at its beginning and its end)', right.seen && right.focus === OWN[1] && end.seen && end.atEnd && end.focus === OWN[OWN.length - 1] && middle.centred.includes(MID) && middle.focus === OWN[MID] && home.seen && home.left === 0 && home.focus === OWN[0], JSON.stringify({ right, end, middle, home }))
     {
       // (the first key stopped the drift for good)
       const a = await wallOf()
@@ -1915,13 +1927,20 @@ const check = (name, ok, detail = '') => {
       await fp.waitForTimeout(400)
       const backOne = await showNow()
       check('the arrows and the left and right keys go through its pictures, each a different one, and no further than its ends: the first has no way back, the last no way on', second.count === '2 of 3' && second.arrows === 'Previous picture | Next picture' && third.count === '3 of 3' && third.arrows === 'Previous picture' && stays.count === '3 of 3' && backOne.count === '2 of 3' && new Set([opened.src, second.src, third.src]).size === 3, JSON.stringify([opened.src, second.src, third.src, stays.count, backOne.count]))
-      // "Own" puts that thing in the cart (store/src/cart.ts; what the cart does then, opening .VIP on it, is the cart's)
+      // "Own" puts that thing in the cart (store/src/cart.ts), and the cart opens in .VIP, in front (what the cart
+      // does from there is stripe-checkout.cjs's). .VIP is closed again here, and Own is in front as it was
       await ff.locator('body').evaluate(() => localStorage.removeItem('shrug:cart.v1'))
       await ff.locator('.ui-show .ui-own .ui-btn').click()
-      await fp.waitForTimeout(600)
+      await A.cartOf(fp).locator('.cx-line').first().waitFor({ timeout: 20000 }).catch(() => {})
+      await fp.waitForTimeout(400)
       const cart = await ff.locator('body').evaluate(() => JSON.parse(localStorage.getItem('shrug:cart.v1') ?? '[]'))
+      const inVip = { front: await front(fp), address: new URL(fp.url()).search, lines: await A.cartOf(fp).locator('.cx-line .cx-what b').allTextContents().catch(() => []) }
       check('Own puts that thing in the cart: one line, the piece on acrylic (the way the tile is of, art-2), one of it', cart.length === 1 && cart[0].product === 'art-2' && cart[0].option === 'Acrylic' && cart[0].count === 1, JSON.stringify(cart))
+      check('…and the cart opens in .VIP, in front, with that piece in it', inVip.front === 'myvip' && /[?&]open=vip&at=cart$/.test(inVip.address) && inVip.lines.join(' | ') === forSale[1], JSON.stringify(inVip))
       await ff.locator('body').evaluate(() => localStorage.removeItem('shrug:cart.v1'))
+      await fp.locator(`${WIN('myvip')} button[aria-label^="Close"]`).click()
+      await fp.waitForTimeout(600)
+      if ((await front(fp)) !== 'store') { await fp.locator(`${WIN('store')} .storebar`).click({ position: { x: 200, y: 10 } }).catch(() => {}); await fp.waitForTimeout(300) }
       // Escape, and the way back in the bar, put it away: Catalog, where it was
       if (await ff.locator('.ui-show').count()) {
         await ff.locator('.ui-show').focus()
