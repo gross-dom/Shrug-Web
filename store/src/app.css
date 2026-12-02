@@ -1063,14 +1063,27 @@ html[data-look='light'] .ui-ways button[aria-pressed='true'] {
   cursor: default;
 }
 
-/* In a window of the desk the slider is four fifths of the column, with clear room at its right, and the row
-   under it, the price and Own, is exactly as wide: Own's right edge is on the track's right end. That row stands
-   8 further under the stops' words than the column's gap (Dom, 2 Dec: "Reduce the width of the scroller so that
-   there's more space to the right of it, and bring the Own button in line with it. Slightly increase the spacing
-   between the bottom of Acrylic/Museum and the top of the Own button") */
+/* In a window of the desk a piece's words, its slider and the row under it share ONE right edge, a little in
+   from the column's own (Dom, 2 Dec, first: "Reduce the width of the scroller so that there's more space to the
+   right of it, and bring the Own button in line with it"; and then, looking at it: "The right alignment of the
+   textbox containing the product description needs to be locked, and the slider should match, as should the
+   right side of the own button. 'over' on the Kobe one is a good mark for the right sided indent": the first
+   line of An Extraordinary Life's words ends 387 from the column's left, and that is the measure). The words
+   wrap inside it, the track ends on it, and Own's right edge is on it. The row stands 8 further under the stops'
+   words than the column's gap ("Slightly increase the spacing between the bottom of Acrylic/Museum and the top of
+   the Own button") */
+.win .ui-col {
+  --ui-measure: 388px;
+}
+
 .win .ui-col > .ui-slide,
 .win .ui-col > .ui-own--slid {
-  width: 80%;
+  width: min(100%, var(--ui-measure));
+}
+
+.win .ui-col .ui-name > .ui-said,
+.win .ui-col .ui-name > .ui-size {
+  max-width: min(100%, var(--ui-measure));
 }
 
 .win .ui-col > .ui-own--slid {

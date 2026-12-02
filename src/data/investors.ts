@@ -105,7 +105,7 @@ export const INVESTORS: Survey = {
     ],
   },
   // (its line is Dom's, of 1 Dec; the folder is opened by the button and not by itself)
-  done: { title: 'Thank you, we’ll be in touch.', says: 'Head to our Updates to learn more about investing with Shrug Capital.', go: 'Open Updates' },
+  done: { title: 'Thank you, we’ll be in touch.', says: 'Head to Updates to learn more about Shrug.', go: 'Open Updates' },
 }
 
 /** The questions someone is asked, given what they have answered: the first, and then the path its answer
