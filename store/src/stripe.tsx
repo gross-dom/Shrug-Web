@@ -94,8 +94,19 @@ function StandIn({ session }: { session: string }) {
     <main className="up sx" aria-label="Checkout">
       {/* (its first line says what it is: Dom's page asks for Stripe's own, which the demo has none of) */}
       <p className="sx-demo">This is the demo’s stand-in for Stripe’s checkout page. No card is asked for, and nothing is charged.</p>
-      <div className="sx-what">
-        <h1 className="sx-name">{kept.what}</h1>
+      {/* What is being bought, as the store's checkout page drew it: its small picture, its name, and which one it is
+          under the name, with what it comes to at the row's right (Dom, 2 Dec: "This should include the image of the
+          product at the top, in a similar way to how we have it designed in the current 'checkout' page") */}
+      <div className="sx-what ui-item">
+        {kept.shown?.picture && (
+          <span className="ui-thumb lg">
+            <img src={kept.shown.picture} alt="" />
+          </span>
+        )}
+        <div className="sx-names">
+          <h1 className="sx-name">{kept.shown?.name ?? kept.what}</h1>
+          {kept.shown?.sub && <span className="t-sm t-2">{kept.shown.sub}</span>}
+        </div>
         <b className="sx-sum">{fmtCents(kept.cents)}</b>
       </div>
       {paid ? (

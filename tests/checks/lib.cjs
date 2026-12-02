@@ -274,19 +274,30 @@ exports.youtube = (ctx) =>
   ])
 
 /** Apple's script for its Apple Pay button (store/src/Pay.tsx: Dom, 2 Dec, "we should be using Apple Design system
- * for the Pay with apple pay button"), as the checks have it: never fetched from Apple. Answered with a stand-in
- * (`APPLE_PAY`), which defines `<apple-pay-button>` as a plain capsule in the style it is given (black or white),
- * with a button inside it that says "Pay with Apple Pay" to a reader, as Apple's own says it; or, with
- * `as: 'down'`, not answered at all (the store then draws its own button of that shape, in words). What Apple's
- * own button draws is Apple's, and is not held here (nor can it be). */
+ * for the Pay with apple pay button"; "The simple 'plain' option here will work"), as the checks have it: never
+ * fetched from Apple. Answered with a stand-in (`APPLE_PAY`) that behaves as Apple's own element was seen to behave
+ * in Chromium (the lead, 2 Dec, with Apple's real script): it defines `<apple-pay-button>`, draws a capsule in the
+ * style it is given (black or white) inside an open shadow root with a button in it named "Pay with Apple Pay", and
+ * sets on its own host `hidden`, `disabled`, `aria-hidden="true"` and a tabIndex of -1; and a click on it STOPS
+ * THERE: the host hears it, in capture and bubble, and nothing above it hears it bubble. (Apple's element did just
+ * that, and so a press heard only as it bubbled, React's `onClick`, did nothing on the live demo.) It counts the
+ * clicks it hears (`window.__appleHeard`) and how many it was drawn (`window.__applePay`). With `as: 'down'` it is
+ * not answered at all (the store then draws its own button of that shape, in words). What Apple's own button draws is
+ * Apple's, and is not held here (nor can it be). */
 exports.APPLE_PAY = `
 customElements.define('apple-pay-button', class extends HTMLElement {
   connectedCallback() {
     if (this.shadowRoot) return
     const root = this.attachShadow({ mode: 'open' })
-    const dark = this.getAttribute('buttonstyle') === 'black'
-    root.innerHTML = '<style>:host{display:inline-block}div{box-sizing:border-box;width:var(--apple-pay-button-width,140px);height:var(--apple-pay-button-height,30px);border-radius:var(--apple-pay-button-border-radius,4px);background:' + (dark ? '#000' : '#fff') + '}</style><div role="button" tabindex="0" aria-label="Pay with Apple Pay"></div>'
-    root.firstElementChild.nextElementSibling.addEventListener('keydown', (e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), this.click()))
+    const style = this.getAttribute('buttonstyle') === 'black' ? 'black' : 'white'
+    root.innerHTML = '<style>:host{display:inline-block}.apple-pay-btn{box-sizing:border-box;width:var(--apple-pay-button-width,100px);height:var(--apple-pay-button-height,30px);border:0;border-radius:var(--apple-pay-button-border-radius,4px);background:' + (style === 'black' ? '#000' : '#fff') + '}</style><div class="apple-pay-btn-wrapper en-US"><button aria-label="Pay with Apple Pay" class="apple-pay-btn ' + style + ' ' + (this.getAttribute('type') || 'plain') + '"></button></div>'
+    this.setAttribute('hidden', '')
+    this.setAttribute('disabled', '')
+    this.setAttribute('aria-hidden', 'true')
+    this.tabIndex = -1
+    const stop = (e) => { window.__appleHeard = (window.__appleHeard || 0) + 1; e.stopPropagation() }
+    this.addEventListener('click', stop, true)
+    this.addEventListener('click', stop)
     window.__applePay = (window.__applePay || 0) + 1
   }
 })
@@ -481,18 +492,56 @@ exports.address = async (frame, parts = {}) => {
   const box = frame.locator('.co-addr').first()
   for (const [field, typed] of [['name', to.name], ['address-line1', to.line1], ['address-line2', to.line2], ['city', to.city], ['state', to.state], ['postal-code', to.zip]]) await box.locator(`input[name="${field}"]`).fill(typed)
 }
+/** The selector of what is shown and can be pressed: not hidden, and not in the face of a row that has turned away. */
+const SEEN = ':not(.ui-own__face[inert] *):not(.ui-own__pay[inert] *)'
+/** Presses a product's button to pay for it (store/src/Product.tsx): on a piece's page or a book's, on the desk, its
+ * row turns into the two ways to pay in place (Dom, 2 Dec: "after I click 'own' that space animates simply into
+ * the two buttons above… removing the 'checkout' step"), and this waits for them; a chair's "Buy" (left as it was)
+ * leads to its checkout page, and this waits for the two ways there. `frame` is the store's frame. */
+exports.buy = async (frame) => {
+  if (await frame.locator(`.pay-ways .pay-by-card${SEEN}`).count()) return
+  await frame.locator('.ui-own__face .ui-btn, .ui-own > .ui-btn, .ui-col .ui-btn').first().click()
+  await frame.locator(`.pay-ways .pay-by-card${SEEN}`).first().waitFor({ timeout: 20000 })
+  await frame.locator('.ui-own--turns[data-paying], .ui-col.co').first().waitFor({ timeout: 10000 })
+}
 /** "Pay with card" (store/src/Pay.tsx: Dom, 2 Dec, "once the user clicks 'pay with card' we should pop open a Stripe
- * checkout page"): presses it, and waits for the window it opens and for checkout's column to wait on it, "Complete
- * on Stripe". The window is given back (a Playwright page: in the demo, its stand-in for Stripe's page, stripe.tsx).
- * `frame` is the store's frame (a FrameLocator), or a page whose own checkout it is (the phone's tray). */
+ * checkout page"): turns the row to the two ways first where it is not (`buy`), presses it, and waits for the window
+ * it opens and for the column to wait on it, "Complete on Stripe". The window is given back (a Playwright page: in the
+ * demo, its stand-in for Stripe's page, stripe.tsx). `frame` is the store's frame (a FrameLocator), or a page whose
+ * own checkout it is (the phone's tray, where there is no row to turn). */
 exports.byCard = async (frame) => {
   const page = typeof frame.owner === 'function' ? frame.owner().page() : frame
+  if (typeof frame.owner === 'function' && !(await frame.locator(`.pay-ways .pay-by-card${SEEN}`).count())) await exports.buy(frame)
   const opened = page.context().waitForEvent('page', { timeout: 20000 })
-  await frame.locator('.pay-ways .pay-by-card').click()
+  await frame.locator(`.pay-ways .pay-by-card${SEEN}`).first().click()
   const win = await opened
   await win.waitForLoadState('domcontentloaded')
   await frame.locator('.pay-waiting').waitFor({ timeout: 10000 })
   return win
+}
+/** A product's row as it stands (Product.tsx, `Turn`), for `frame.locator('.ui-own--turns').evaluate(A.row)`: whether
+ * it has turned to the two ways (`paying`); what its face says and its button; the two ways, each with what it says
+ * (Apple Pay by its name), whether it is Apple's own element, its words where it is not, its style, its box, its
+ * corners; whether the face that is not showing can be reached (`hiddenReached`: it never should); the quiet line
+ * under it where the card's window was closed without paying; the row's box; and where the keyboard is. */
+exports.row = (row) => {
+  const box = (el) => { const r = el.getBoundingClientRect(); return { left: Math.round(r.left), top: Math.round(r.top), wide: Math.round(r.width), tall: Math.round(r.height) } }
+  const face = row.querySelector('.ui-own__face')
+  const pay = row.querySelector('.ui-own__pay')
+  const on = document.activeElement
+  const showing = (el) => !!el && getComputedStyle(el).visibility === 'visible' && !el.hasAttribute('inert')
+  const ways = [...row.querySelectorAll('.pay-ways > .pay-apple, .pay-ways > .ui-btn')].map((b) => ({ says: b.matches('.pay-apple') ? b.getAttribute('aria-label') : b.textContent.trim(), role: b.getAttribute('role') ?? b.tagName.toLowerCase(), apple: !!b.querySelector('apple-pay-button'), type: b.querySelector('apple-pay-button')?.getAttribute('type') ?? null, words: b.matches('.pay-apple') && !b.querySelector('apple-pay-button') ? b.textContent.trim() : null, style: b.getAttribute('data-style'), stop: b.tabIndex, ...box(b), round: parseFloat(getComputedStyle(b).borderTopLeftRadius), ground: getComputedStyle(b).backgroundColor, ink: getComputedStyle(b).color }))
+  return {
+    paying: row.hasAttribute('data-paying'),
+    face: face ? { says: face.querySelector('.ui-own__says')?.innerText.replace(/\s+/g, ' ').trim() ?? null, button: face.querySelector('.ui-btn')?.textContent.trim() ?? null, plain: !!face.querySelector('.ui-btn.plain'), showing: showing(face), ...box(face.querySelector('.ui-btn') ?? face) } : null,
+    showing: showing(pay),
+    ways,
+    paysLine: pay?.querySelector('.pay-paying')?.textContent.trim() ?? null,
+    hiddenReached: [face, pay].filter((el) => el && !showing(el)).some((el) => el.contains(on)),
+    missed: row.parentElement?.querySelector(':scope > .pay-missed')?.textContent.trim() ?? null,
+    ...box(row),
+    keyboard: on && row.contains(on) ? (on.getAttribute('aria-label') || on.textContent.trim()) : null,
+  }
 }
 /** The email the checks give Stripe's page where it begins with none (a visitor's). */
 exports.PAYER = 'payer@example.test'
@@ -556,13 +605,13 @@ exports.checkout = (col) => {
   const head = col.querySelector('.co-head')?.getBoundingClientRect()
   const shown = (el) => el.getClientRects().length > 0
   const parts = [...col.querySelectorAll('.co-head, .ui-item, .ui-pair, .co-sum, .co-line > .ui-own__says, .co-code, .pay-missed, .pay-apple, .ui-btn, .co-to, .co-addr, .pay-waiting > .t-words, .pay-spin, .pay-cancel')].filter(shown)
-  const word = (el) => (el.matches('.co-head') ? 'heading' : el.matches('.ui-item') ? 'what it is' : el.matches('.ui-pair') ? 'name and email' : el.matches('.co-sum') ? 'points' : el.matches('.ui-own__says') ? 'the sum' : el.matches('.co-code') ? 'code' : el.matches('.pay-missed') ? 'not completed' : el.matches('apple-pay-button') ? 'Apple Pay' : el.matches('.co-to') ? 'address on file' : el.matches('.co-addr') ? 'address fields' : el.matches('.t-words') ? 'what to do' : el.matches('.pay-spin') ? 'spinner' : el.textContent.trim())
+  const word = (el) => (el.matches('.co-head') ? 'heading' : el.matches('.ui-item') ? 'what it is' : el.matches('.ui-pair') ? 'name and email' : el.matches('.co-sum') ? 'points' : el.matches('.ui-own__says') ? 'the sum' : el.matches('.co-code') ? 'code' : el.matches('.pay-missed') ? 'not completed' : el.matches('.pay-apple') ? 'Apple Pay' : el.matches('.co-to') ? 'address on file' : el.matches('.co-addr') ? 'address fields' : el.matches('.t-words') ? 'what to do' : el.matches('.pay-spin') ? 'spinner' : el.textContent.trim())
   const tops = parts.map((el) => el.getBoundingClientRect().top)
   const seen = (el) => { const r = el.getBoundingClientRect(); return r.top >= (head?.bottom ?? c.top) - 1 && r.bottom <= c.bottom + 1 }
   const text = (el) => el?.innerText.replace(/\s*\n\s*/g, ' | ').trim() ?? null
   const field = col.querySelector('.co-code__in')
   const on = document.activeElement
-  const says = (b) => (b.matches('apple-pay-button') ? (b.shadowRoot?.querySelector('[aria-label]')?.getAttribute('aria-label') ?? 'Apple Pay') : b.textContent.trim())
+  const says = (b) => (b.matches('.pay-apple') ? (b.getAttribute('aria-label') ?? 'Apple Pay') : b.textContent.trim())
   return {
     parts: parts.map(word).join(' > '),
     down: tops.every((top, i) => i === 0 || top >= tops[i - 1] - 0.5),
@@ -580,7 +629,7 @@ exports.checkout = (col) => {
     points: text(col.querySelector('.co-pts__says')),
     slider: !!col.querySelector('.co-pts input[type=range]'),
     code: (() => { const line = col.querySelector('.co-code'); return line ? { says: text(line), open: !!field, field: field ? { says: field.placeholder, tall: Math.round(field.getBoundingClientRect().height), bad: field.getAttribute('aria-invalid') === 'true' } : null, told: text(col.querySelector('.co-code__said')) } : null })(),
-    pays: [...col.querySelectorAll('.ui-btn, .pay-apple')].filter(shown).map((b) => { const r = b.getBoundingClientRect(); return { says: says(b), apple: b.matches('apple-pay-button'), style: b.getAttribute('data-style'), tall: Math.round(r.height), wide: Math.round(r.width), top: Math.round(r.top), left: Math.round(r.left), round: parseFloat(getComputedStyle(b).borderTopLeftRadius), type: getComputedStyle(b).fontSize, ground: getComputedStyle(b).backgroundColor, ink: getComputedStyle(b).color, seen: seen(b), off: !!b.disabled } }),
+    pays: [...col.querySelectorAll('.ui-btn, .pay-apple')].filter(shown).map((b) => { const r = b.getBoundingClientRect(); return { says: says(b), apple: !!b.querySelector('apple-pay-button'), words: b.matches('.pay-apple') && !b.querySelector('apple-pay-button') ? b.textContent.trim() : null, style: b.getAttribute('data-style'), tall: Math.round(r.height), wide: Math.round(r.width), top: Math.round(r.top), left: Math.round(r.left), round: parseFloat(getComputedStyle(b).borderTopLeftRadius), type: getComputedStyle(b).fontSize, ground: getComputedStyle(b).backgroundColor, ink: getComputedStyle(b).color, seen: seen(b), off: !!b.disabled || b.getAttribute('aria-disabled') === 'true' } }),
     onFile: text(col.querySelector('.co-to')),
     fields: [...col.querySelectorAll('.co-addr input, .co-addr select')].filter(shown).map((el) => ({ name: el.name, said: el.closest('label')?.querySelector('.sr')?.textContent ?? '', fills: el.getAttribute('autocomplete'), keys: el.getAttribute('inputmode') ?? '', has: el.tagName === 'SELECT' ? (el.selectedOptions[0]?.textContent ?? '') : el.value, bad: el.getAttribute('aria-invalid') === 'true', seen: seen(el) })),
     told: text(col.querySelector('.co-addr__said')) || null,

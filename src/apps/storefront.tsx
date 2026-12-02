@@ -77,8 +77,10 @@ const desk: Desk = {
 }
 if (typeof window !== 'undefined') (window as Window & { shrugDesk?: Desk }).shrugDesk = desk
 
-/** Checkout, as the store's pages draw it (store/src/Product.tsx): a section of that name, in the column or as a sheet. */
-const CHECKOUT = 'section[aria-label="Checkout"]'
+/** Checkout, as the store's pages draw it (store/src/Product.tsx): since Dom's second page of 2 Dec, a product's row
+ * turned into the two ways to pay, or the column waiting on the card's window ("Complete on Stripe"); and the sheet
+ * of that name on a phone's page. */
+const CHECKOUT = '.ui-own--turns[data-paying], section[aria-label="Complete on Stripe"], section[aria-label="Checkout"]'
 /** Counts a checkout begun (os/shop.ts). Beginning one is the page's own business, and it does not tell the
  * desk, so it is seen from here: its section coming onto a page of the store that did not have it. */
 function watchCheckout(within: Window, room: Room, tell?: (on: boolean) => void) {
@@ -92,7 +94,8 @@ function watchCheckout(within: Window, room: Room, tell?: (on: boolean) => void)
     // show over a checkout)
     if (now !== on) tell?.(now)
     on = now
-  }).observe(within.document.body, { childList: true, subtree: true })
+    // (a row turning is an attribute of it changing, and not a thing coming or going)
+  }).observe(within.document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-paying'] })
 }
 
 export interface FrameHandle {

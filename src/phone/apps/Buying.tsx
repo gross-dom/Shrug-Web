@@ -1,10 +1,9 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Check, ChevronLeft, Minus, Plus } from 'lucide-react'
-import { asksAddress, discounted, dueCents, finishOf, fitPoints, fmtCents, fmtPoints, MOST_AT_ONCE, mostPoints, msrpOver, numberOf, onFile, pieceOf, POINTS, postageCents, priceCents, promoName, promoRow, sellsMany, soldOut, times, wayOf, type Product } from '../../../store/shared/rules'
+import { asksAddress, discounted, dueCents, finishOf, fitPoints, fmtCents, fmtPoints, MOST_AT_ONCE, mostPoints, msrpOver, numberOf, onFile, pieceOf, POINTS, postageCents, priceCents, promoName, promoRow, sellsMany, soldOut, times, wayOf, type Product, type Promo } from '../../../store/shared/rules'
 import type { Placed, Shop } from '../../../store/src/backend'
 import { PointsMark } from '../../../store/src/brand'
 import { Pay, useCardWindow, whyNot } from '../../../store/src/Pay'
-import { PromoField, usePromo } from '../../../store/src/promo'
 import { editionOf, offCents, paidOf, shipsOf, shipsWhen } from '../../../store/src/words'
 import { refreshAccount } from '../../os/account'
 import { backend, checkingOut, loadShop, useShop } from '../../os/shop'
@@ -57,9 +56,9 @@ function Checkout({ product, shop, visiting, option, count: asked }: { product: 
   const whole = times(product, many ? count : 1)
   /** A visitor's email (where the receipt goes, and what the account their payment makes is under). */
   const [email, setEmail] = useState('')
-  // A code or a referral email, entered here ("Enter code or referral email": store/src/promo.tsx). Either
-  // takes a share off the price, and the sums are then the lot's at that price
-  const entered = usePromo(backend, (next) => setWanted(mostPoints({ points: balance }, discounted(whole, next))), email)
+  // (a code or a referral email is entered nowhere any more: Dom, 2 Dec, "Fine to kill the add a code thingy
+  // entirely". The store's rules and server keep them, for the day they are wanted again)
+  const entered: { promo: Promo | null; sent: string | undefined } = { promo: null, sent: undefined }
   const lot = discounted(whole, entered.promo)
   // What the member has to spend. It stays as it was once something is bought, so that the receipt's sums
   // are the ones that were paid
@@ -326,7 +325,6 @@ function Checkout({ product, shop, visiting, option, count: asked }: { product: 
           </dl>
         )}
         {/* "Enter code or referral email" (Dom, 1 Dec): for something bought, at a store that takes them */}
-        {shop.promos && way === 'buy' && list > 0 && <PromoField entered={entered} className="co-promo" />}
         {way !== 'buy' && <p className="co-words">{way === 'request' ? 'We’ll write to you about it.' : `We’ll let you know when it’s ready.${shipsOf(product) ? ` It ships ${shipsOf(product)}.` : ''}`}</p>}
         {said}
         </>

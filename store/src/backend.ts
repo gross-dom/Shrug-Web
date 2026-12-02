@@ -51,6 +51,9 @@ export type PayStart = { ok: true; clientSecret: string; payment: string; cents:
 /** A card's payment begun on Stripe's own page (Dom, 2 Dec): where the window goes (`url`), and the session it
  * is, which the order is asked for by once it is paid (`paid`). The demo's `url` is its own stand-in's page. */
 export type CheckoutStart = { ok: true; url: string; session: string; cents: number }
+/** What is being bought, as the page that pays for it draws it: its small picture, its name, and which one it is
+ * ("Museum"). Given to the card's window, where the demo's stand-in for Stripe's page draws it at its head. */
+export type Shown = { picture?: string; name: string; sub?: string }
 /** Where the store's own pages are served from, as a full path: the store's base, or under the desk's site (the
  * phone's pages are the desk's, which carries the store at /vip/store/). Stripe's page comes back to it. */
 export const storeBase = (): string => {
@@ -95,7 +98,7 @@ export interface Backend {
   pay(asked: Asked): Promise<PayStart | Failed>
   /** A card's payment, begun on Stripe's own page, in a window of its own: a Checkout Session (api/pay.ts). `look`
    * is how the page is drawn, for the demo's stand-in for Stripe's page to be drawn the same. */
-  checkout(asked: Asked, look: 'dark' | 'light'): Promise<CheckoutStart | Failed>
+  checkout(asked: Asked, look: 'dark' | 'light', shown?: Shown): Promise<CheckoutStart | Failed>
   /** A payment made (or a session paid on Stripe's page): the order it becomes. In the demo there is no
    * payment, only what was asked for; and a session is the order its stand-in for Stripe's page placed. */
   paid(payment: string, asked: Asked): Promise<Placed | Failed>

@@ -205,62 +205,67 @@ points are used: the page says so as "You can use a maximum of 9,500 points agai
 So nobody is told they have too few points: they pay the difference. All of this is in `shared/rules.ts`,
 which both the server and the pages go by.
 
-Whatever is bought goes through the same checkout. The button on a product says what it will come to
-("Claim for 400 points", "Claim for 8,400 points + $680", "Buy for $285") and opens checkout. It is set
-out simply (Dom, 1 Dec: "this can be simplified on the final purchase screen"), the same for a piece, a
-book and a chair, from its head down:
+**There is no checkout page on the desk** (Dom's second page of 2 Dec: "after I click 'own' that space animates
+simply into the two buttons above, using a simple sliding motion and then I can just click on one of them within
+the same page — removing the 'checkout' step in the process"; and of the chair, "It's just the second page
+(checkout) that's being removed"). A piece's row under its slider, a book's row under its words and a chair's row
+under its sums say what it comes to and how it stands ("$340 · Ships in 2–3 weeks", "$60 · Ships in 2–3 weeks",
+"$1,370 · Available now") with the button beside it; pressed, **that row turns into the two ways to pay**, in the
+same place, with one short slide (a quarter of a second, easing out; at once where less motion is asked for), and
+nothing else on the page moves. The keyboard goes to the first of the two. Escape, or another way of the piece
+(the switch, the slider), turns it back. (`src/Product.tsx`, `Turn` and `turnRow`; the desk hears a turned row as a
+checkout begun: `src/apps/storefront.tsx`, in the desktop's folder.) On a phone-sized page of the store's own
+site the button still brings a checkout sheet up, as it did.
 
-Since Dom's page of 2 Dec it is **one page with nothing to fill in** (no name, no email: "We can ask in the
-next step"):
-
-- what it is (a chair's checkout has no reminder of the chair);
-- **one quiet line for the sum**, set as a piece's own page sets its price ("$340 · Ships in 2–3 weeks",
-  the same type and greys). Quietly under it is what that sum is made of, where it is more than the price:
-  the price (a member's is "VIP price"; the MSRP is on the thing's own page and is not said again) and the
-  shipping. (With points on, the card with the points being used and the slider stands over it.)
-- **"Add a code or referral email"**, a line to press, which opens one small field in its place (Return, or
-  the quiet Apply, applies it; Escape puts it away). Taken, the line says the code (or who referred them) and
-  what it took off, with a quiet **Remove**;
-- **the two ways to pay on one line**, as wide and as tall as each other with the same corners: **Apple Pay**
-  at the left, Apple's own button (`<apple-pay-button>` from Apple's `apple-pay-sdk.js`, fetched only once a
-  checkout is drawn; type `pay`, `en-US`, black on a pale page and white on a dark one, sized and rounded by
-  Apple's own CSS properties; where the script cannot be had, a button of its shape and colour says "Pay with
-  Apple Pay" in words, with no mark drawn), and **Pay with card** at the right, the lesser of the two. With
-  nothing left to pay there is neither: where it goes, and **Confirm order**.
+- **A book of Shrug's** is set out as a piece is: its tag ("Pre-order"), its name, its words and the row, whose
+  price is what will be paid, the book and its postage, for one copy. No quantity and no table of sums (the
+  store's rules still take a number of copies). A chair's page keeps its sums and the line about members' prices.
+- **No code or referral email is entered anywhere** ("Fine to kill the add a code thingy entirely"). The rules
+  (`shared/rules.ts`), the server and `tests/run.mjs` keep codes and referral emails, and `src/promo.tsx` keeps the
+  controls (2002's order form still draws `PromoField`), for the day they are wanted again.
+- **The two ways**, on one line, as wide and as tall as each other with the same corners, filling the row: **Apple
+  Pay** at the left, Apple's own button (`<apple-pay-button>` from Apple's `apple-pay-sdk.js`, fetched once a page
+  can be paid for; type `plain`, Apple's mark alone, `en-US`, black on a pale page and white on a dark one), and
+  **Pay with card**. The button a press and the keyboard reach is a wrapper of ours (`role="button"`, named "Pay
+  with Apple Pay"), with Apple's element inert inside it and taking no pointer, and the press heard in the capture
+  phase: in Chrome Apple's script hides its element from the keyboard and from a reader and stops a click's
+  propagation at it, so a press listened for as it bubbled did nothing. Where Apple's script cannot be had, the
+  wrapper says "Apple Pay" in words, in Apple's colours, with no mark drawn.
 
 **Pay with card** opens a window in the press itself (about 500 by 760, in the middle of the screen, named so
 that a second press finds the same one) where **Stripe Checkout**, Stripe's own hosted page, takes the card,
-and asks the email and, for a thing that is posted, the name and address it goes to. Checkout's column waits
-meanwhile on **"Complete on Stripe"**: one line, a quiet spinner, **Open the window again** and **Cancel** (the
-arrow beside the heading, and Escape, are Cancel too). Paid, the window closes itself and the column is the
-receipt, "It's yours."; closed without paying, the column is checkout again and says, quietly, that the
-payment was not completed; where the browser would not open a window, the column says so, with a button that
-opens it. (`src/Pay.tsx`, `useCardWindow`; the window's pages are `src/stripe.tsx`, and what it tells the page
-that opened it, by a BroadcastChannel and `postMessage`, is `src/told.ts`.)
+and asks the email and, for a thing that is posted, the name and address it goes to. The column waits meanwhile
+on **"Complete on Stripe"**: one line, a quiet spinner, **Open the window again** and **Cancel** (the arrow beside
+the heading, and Escape, are Cancel too). Paid, the window closes itself and the column is the receipt, "It's
+yours."; Cancel, or the window closed without paying, is the product's page again with the two ways in its row
+(and, where the window was closed, a quiet line under them that the payment was not completed); where the browser
+would not open a window, the column says so, with a button that opens it. (`src/Pay.tsx`, `useCardWindow`; the
+window's pages are `src/stripe.tsx`, and what it tells the page that opened it, by a BroadcastChannel and
+`postMessage`, is `src/told.ts`.)
 
 On the live site: `api/pay.ts` makes a Checkout Session (`mode: 'payment'`) for what the store works out is
-owed (the same rules, codes and referral emails as a payment; Shipping as Stripe's own line), beginning with a
-member's email, asking where a posted thing goes, with what the order is read from written on the session. Its
-`success_url` is the store's own page (`?returned=paid&session_id={CHECKOUT_SESSION_ID}`), which asks the store
-whether the session is paid (`GET /api/pay?session=…`: paid, it is made into its order there and then), tells
-the page that opened it, and closes; `cancel_url` (`?returned=cancelled`) does the same for "not paid". The order
-is made once, by whichever of that check and Stripe's webhook (`checkout.session.completed`) comes first, from
-what Stripe says was paid and where it ships (`_lib/orders.ts`, `settle`, which reads a session as it reads a
-payment: `_lib/stripe.ts`, `paymentOf`); the page that opened the window is then handed it by `POST /api/order`
-with the session. Apple Pay on the live site is a Stripe payment request on Apple Pay alone, shown by Apple's
-button: the payment is begun by the store (`api/pay.ts`) once the sheet has a card, as before.
+owed (the same rules as a payment; Shipping as Stripe's own line), beginning with a member's email, asking where a
+posted thing goes, with what the order is read from written on the session. Its `success_url` is the store's own
+page (`?returned=paid&session_id={CHECKOUT_SESSION_ID}`), which asks the store whether the session is paid (`GET
+/api/pay?session=…`: paid, it is made into its order there and then), tells the page that opened it, and closes;
+`cancel_url` (`?returned=cancelled`) does the same for "not paid". The order is made once, by whichever of that
+check and Stripe's webhook (`checkout.session.completed`) comes first, from what Stripe says was paid and where it
+ships (`_lib/orders.ts`, `settle`, which reads a session as it reads a payment: `_lib/stripe.ts`, `paymentOf`); the
+page that opened the window is then handed it by `POST /api/order` with the session. Apple Pay on the live site
+is a Stripe payment request on Apple Pay alone, shown by Apple's button: the payment is begun by the store
+(`api/pay.ts`) once the sheet has a card.
 
 **The demo** has no server: its window is the store's own **stand-in for Stripe's page**, which says so in its
-first line (no card is asked for, nothing is charged), shows what is paid for and what it comes to, asks the
-email and, where it ships, the name and address, and has one button, "Pay $…". Pressed, the demo's order is
-placed with what was given, the page that opened it is told, and the window closes. Its Apple Pay is the
-demo's stand-in for a wallet, as it always was (for a visitor, the demo's sample member's name, email and an
-address are what the "wallet" gives).
+first line (no card is asked for, nothing is charged), then shows what is bought as checkout drew it (its small
+picture, its name, which one it is, and what it comes to), asks the email and, where it ships, the name and
+address, and has one button, "Pay $…". Pressed, the demo's order is placed with what was given, the page that
+opened it is told, and the window closes. Its **Apple Pay** is the demo's stand-in for a wallet: pressed, the two
+ways give way in the row to "Paying with Apple Pay…" and a spinner for about a second, and then "It's yours.",
+with the demo's sample name, email and address as what the "wallet" gives (nothing of Apple's sheet is drawn).
 
-The buttons that pay are small ones, 40 tall, "Pay with card" in 14px type, in one family with the button that
-leads to checkout ("Own", "Buy"). In the window the desk gives a store, the whole of checkout is in sight as it
-opens (`tests/checks/workspace.cjs`, `tests/checks/stripe-checkout.cjs`). The receipt has no buttons under it
+The buttons that pay are 36 tall in the row, as the button they came out of. The receipt has no buttons under it
 (Dom, 2 Dec: "Please remove both buttons"): the window's own back button is the way back.
+(`tests/checks/stripe-checkout.cjs` holds all of this; `workspace.cjs` the chair's.)
 
 **Where it goes**, where checkout asks it itself (with nothing left to pay; and the demo's stand-in for Stripe's page asks it the same way). With an address on file it is said in a line, with **Change**
 beside it, and nothing is asked. With none, or once Change is pressed, there is **a field for each part of

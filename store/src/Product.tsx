@@ -1,5 +1,6 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { asksAddress, discounted, dueCents, finishOf, fitPoints, fmtCents, fmtPoints, has, MOST_AT_ONCE, mostPoints, msrpOver, numberOf, onFile, pieces, POINTS, postageCents, priceCents, promoName, promoRow, sellsMany, soldOut, times, waysOf, wayOf, type Address, type Order, type Product } from '../shared/rules'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
+import { asksAddress, discounted, dueCents, finishOf, fitPoints, fmtCents, fmtPoints, has, MOST_AT_ONCE, mostPoints, msrpOver, numberOf, onFile, pieces, POINTS, postageCents, priceCents, promoName, promoRow, sellsMany, soldOut, times, waysOf, wayOf, type Address, type Order, type Product, type Promo } from '../shared/rules'
 import { linesOf, NO_ADDRESS, partsOf, whole as wholeAddress } from '../shared/address'
 import { crossed, placesOf } from '../shared/slide'
 import { madeToOrder } from '../shared/colors'
@@ -8,9 +9,9 @@ import { CARD, type Backend, type Placed, type Shop } from './backend'
 import { Points, PointsMark } from './brand'
 import { DESK } from './desk'
 import { KindIcon, Left, Right, Tick } from './icons'
-import { Pay, useCardWindow, useDark, whyNot } from './Pay'
+import { appleButton, Missed, Pay, useCardWindow, useDark, Waiting, whyNot } from './Pay'
 import { aboutOf, faceOf, pagesOf, shotsOf, sidesOf, stopsOf, tileSizes, wholeSizes, type Shot } from './pictures'
-import { QuietPromo, usePromo } from './promo'
+
 import { linkTo, nameIn, ownTab, SOLO, titleOf } from './room'
 import { Slide, type Slid } from './slide'
 import { AskDone, AskField, useRequest } from './collection'
@@ -50,6 +51,9 @@ import { badgeOf, editionOf, keptOf, offCents, owned, pointsOf, readyOf, shipsOf
 // button in line with it": app.css, .ui-slide).
 
 export type Go = (to: { view: 'store' } | { view: 'product'; id: string } | { view: 'yours' }) => void
+
+/** No code or referral email: none is entered at checkout any more (Dom, 2 Dec). */
+const NO_CODE: { promo: Promo | null; sent: string | undefined } = { promo: null, sent: undefined }
 
 /** The colours a thing comes in, as they are drawn. An option may carry its own ("Sand #c8b89a"); these are known without. */
 const COLORS: Record<string, string> = { black: '#1b1c1f', stone: '#b9b2a3', white: '#f4f4f1' }
@@ -308,18 +312,22 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
   const many = sellsMany(product)
   /** So many of it, at its own price. */
   const whole = times(product, many ? count : 1)
-  // A code or a referral email, entered at checkout (promo.tsx). Either takes a share off the price, and the
-  // lot is then the lot at that price: the points it will take, and what is left to pay, are worked out
-  // against it. Taken or removed, every point the lot will now take is used, as to begin with. (A visitor's own
-  // email is not asked here any more, Dom, 2 Dec: it is given where they pay, and a referral that is their own
-  // is found by the store when the order is placed)
-  const entered = usePromo(backend, (next) => setWanted(mostPoints({ points: balance }, discounted(whole, next))))
+  // (a code or a referral email is entered nowhere any more: Dom, 2 Dec, "Fine to kill the add a code thingy
+  // entirely". The store's rules, its server and their tests keep codes and referral emails, for the day they are
+  // wanted again, and so does promo.tsx; only the control and what it passed along are gone from here)
+  const entered = NO_CODE
   const lot = discounted(whole, entered.promo)
   const most = mostPoints({ points: balance }, lot)
   const [option, setOption] = useState(product.options.length === 1 ? product.options[0]! : '')
   // To begin with every point it will take is used: that is its best price, and the member can ease them off
   const [wanted, setWanted] = useState(most)
   const [mode, setMode] = useState<'product' | 'checkout'>('product')
+  /** The row under a piece's slider (or a book's words) is the two ways to pay, which "Own" turned it into, in place
+   * (Dom, 2 Dec: "after I click 'own' that space animates simply into the two buttons above, using a simple sliding
+   * motion… removing the 'checkout' step in the process"). */
+  const [paying, setPaying] = useState(false)
+  /** The two ways have been drawn in the row (the first time it was turned): they are kept, out of sight, from then. */
+  const [armed, setArmed] = useState(false)
   const [done, setDone] = useState<Placed | null>(null)
   /** Where a finished order went, where it was given (Stripe's page, the demo's stand-in for it), or typed here (with points alone). */
   const [sentTo, setSentTo] = useState('')
@@ -362,6 +370,8 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
     setWanted(mostPoints({ points: balance }, product))
     setOption(product.options.length === 1 ? product.options[0]! : '')
     setMode('product')
+    setPaying(false)
+    setArmed(false)
     setError('')
     // …and where it was turned from outside the page (the desk's own address, a link along the foot), and not
     // by the slider, the slider goes to where that way is: its own stop, or for the first way, whose address
@@ -446,6 +456,12 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
   const msrp = way === 'buy' ? msrpOver(whole) : 0
   /** A chair: its page and its checkout are set out its own way (Dom, 1 Dec). */
   const chair = product.kind === 'Chair'
+  /** A book of Shrug's (not one somebody else sells): on the desk its page is set out as a piece's is, its price and
+   * how it stands in Own's row with the plain white button (Dom, 2 Dec: "refine to just show pre-order / title /
+   * description / and then show $60 (.) Ships in 2-3 weeks (pre-order) and use the same styling as in the ArtStore") */
+  const shelfBook = product.kind === 'Book' && !product.link
+  /** Its row turns into the two ways to pay where it is: a piece's, a book's or a chair's, on the desk's layout. */
+  const inPlace = !phone && (art || shelfBook || chair)
   const postage = postageCents(lot)
   const due = way === 'buy' ? dueCents(lot, points) : 0
   const asked = has(shop.orders, product)
@@ -493,18 +509,28 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
   // taken for the way back to the shelf, nor one on from the last)
   const turn = (by: number) => setSeen((n) => Math.min(pages.length - 1, Math.max(0, n + by)))
 
-  // The arrow keys page through this product's pictures; Escape leaves checkout
+  // The arrow keys page through this product's pictures; Escape leaves checkout, or puts the two ways to pay back
+  // into the row they came out of
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
       // (while the card's window is open, Escape is Cancel, as the heading's arrow is)
-      if (e.key === 'Escape' && mode === 'checkout' && card.at !== 'pay' && !e.defaultPrevented) return card.cancel()
+      if (e.key === 'Escape' && card.at !== 'pay' && !e.defaultPrevented) return toWays()
       if ((e.target as HTMLElement).closest?.('input, textarea, select, iframe, [role="slider"]') || e.metaKey || e.ctrlKey || e.altKey) return
+      if (e.key === 'Escape' && paying) return unPay()
       if (e.key === 'Escape' && mode === 'checkout') setMode('product')
       else if (pages.length > 1 && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) turn(e.key === 'ArrowRight' ? 1 : -1)
     }
     window.addEventListener('keydown', keys)
     return () => window.removeEventListener('keydown', keys)
-  }, [mode, card.at, pages.length]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [mode, card.at, paying, pages.length]) // eslint-disable-line react-hooks/exhaustive-deps
+  // The slider moved, or the switch pressed (what is being bought is another way of it, or nothing): the row is its own again
+  useEffect(() => setPaying(false), [on])
+  // (the window come back from without paying, or closed: the keyboard is on "Pay with card" again, where it was)
+  const cardWas = useRef(card.at)
+  useEffect(() => {
+    if (cardWas.current !== 'pay' && card.at === 'pay' && paying) requestAnimationFrame(() => document.querySelector<HTMLElement>('.ui-own__pay .pay-by-card')?.focus({ preventScroll: true }))
+    cardWas.current = card.at
+  }, [card.at]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // The next picture is fetched while this one is looked at, so that turning to it is at once
   useEffect(() => {
@@ -726,13 +752,33 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
   )
 
   /** The one white button, and what it does. Anything bought goes on to checkout; asking and reserving are one press. */
-  const checkOut = () => (setError(''), setPressed(false), card.cancel(), setMode('checkout'))
-  /** Cancel, while the card's window is open: it is closed, and checkout is the two ways again, with the keyboard
-   * on "Pay with card", where it was. The code and the sum are as they were. */
+  // On the desk's pages, a piece's row, a book's and a chair's turn into the two ways to pay where they are (Dom, 2
+  // Dec); on a phone's page (the store's own site, narrow) the button still brings checkout up in its sheet
+  const checkOut = () => {
+    setError('')
+    setPressed(false)
+    card.cancel()
+    if (!inPlace) return setMode('checkout')
+    // (the two ways are drawn, out of sight, the first time; and turned to a frame later, so that they slide in)
+    flushSync(() => setArmed(true))
+    requestAnimationFrame(() => {
+      flushSync(() => setPaying(true))
+      // (the keyboard goes to the first of the two)
+      document.querySelector<HTMLElement>('.ui-own__pay .pay-apple, .ui-own__pay .pay-by-card')?.focus({ preventScroll: true })
+    })
+  }
+  /** Escape: the two ways go back into the row they came out of, with the keyboard on its button again. */
+  const unPay = () => {
+    setPaying(false)
+    setError('')
+    requestAnimationFrame(() => document.querySelector<HTMLElement>('.ui-own__face .ui-btn')?.focus({ preventScroll: true }))
+  }
+  /** Cancel, while the card's window is open: it is closed, and the two ways are there again, with the keyboard
+   * on "Pay with card", where it was. The sum is as it was. */
   const toWays = () => {
     card.cancel()
     setError('')
-    requestAnimationFrame(() => document.querySelector<HTMLElement>('.ui-col.co .pay-by-card, .up-sheet .pay-by-card')?.focus())
+    requestAnimationFrame(() => document.querySelector<HTMLElement>('.ui-col.co .pay-by-card, .up-sheet .pay-by-card, .ui-own__pay .pay-by-card')?.focus())
   }
   const button = (() => {
     if (way !== 'buy' && asked) return { text: way === 'request' ? 'Requested' : 'Reserved', off: true }
@@ -757,6 +803,8 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
     // A chair's is small too, beside what it comes to (Dom, 1 Dec: "Make the checkout button small to match with
     // the checkout button in the ArtStore")
     if (chair) return { text: verb, act: checkOut }
+    // A book of Shrug's, on the desk, says its word alone, as Own's does: what it comes to is beside it (Dom, 2 Dec)
+    if (inPlace && due > 0) return { text: verb, act: checkOut }
     // In dollars, as everything is: what is left to pay once the points they are using have come off
     if (due > 0) return { text: `${verb} for ${fmtCents(due)}`, act: checkOut }
     return { text: POINTS && points > 0 ? `${verb} with ${fmtPoints(points)} points` : price + postage === 0 ? `${verb === 'Buy' ? 'Claim' : verb} for free` : `${verb} for ${fmtCents(0)}`, act: checkOut }
@@ -773,7 +821,7 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
     </a>
   ) : (
     // (an art piece's is the plain white button the desk has elsewhere, WS's Learn More: app.css, .ui-btn.plain. Dom, 1 Dec, late)
-    <button type="button" className={`ui-btn${art ? ' plain' : ''}${button.off ? ' off' : ''}`} data-busy={busy || undefined} disabled={button.off || busy} onClick={button.act}>
+    <button type="button" className={`ui-btn${art || (shelfBook && !phone) ? ' plain' : ''}${button.off ? ' off' : ''}`} data-busy={busy || undefined} disabled={button.off || busy} onClick={button.act}>
       {button.text}
     </button>
   )
@@ -804,37 +852,56 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
    * they've slid to a price"). */
   const sells = art && on !== null && on > 0 && stops[on]?.way?.id === product.id
   /** Its price, as the line beside its button says it. */
-  const figure = way === 'buy' && !product.priceHidden ? (price === 0 ? 'Free' : fmtCents(priceCents(product))) : ''
+  // (a book's is what will be paid, the book and the postage together, as the sums it had said in all: Dom's "$60",
+  // $55 and $5)
+  const figure = way === 'buy' && !product.priceHidden ? (shelfBook || chair ? total : price === 0 ? 'Free' : fmtCents(priceCents(product))) : ''
+  /** The row can turn into the two ways to pay: on the desk, where its button leads on to paying for it. */
+  const paysHere = inPlace && button.act === checkOut && due > 0 && settledDue > 0
+  // (Apple's script is had as soon as the page can be paid for, so that Apple's button is ready when the row turns)
+  useEffect(() => {
+    if (paysHere) void appleButton()
+  }, [paysHere])
+  /** What is being bought, as checkout drew it: the card's window draws it at its head (stripe.tsx). */
+  const asShown = { picture: faceOf(product)?.small, name: titleOf(product), sub: [finishOf(product) ?? '', option ? swatchOf(option).name : '', editionOf(number)].filter(Boolean).join(' · ') }
+  /** A piece's row, or a book's, with what it turns into: the two ways to pay (Pay.tsx), in the same place. */
+  const turnRow = (show: boolean, slid = true) => (
+    <div className={`ui-own${slid ? ' ui-own--slid' : ''} ui-own--turns`} data-paying={(paying && paysHere) || undefined}>
+      {show && (
+        <Turn
+          paying={paying && paysHere}
+          face={
+            <>
+              <p className="ui-own__says">
+                {figure && <b>{figure}</b>}
+                {figure && <i aria-hidden="true"> · </i>}
+                <span>{stands}</span>
+              </p>
+              {press}
+            </>
+          }
+          pay={
+            paysHere && armed && (
+              <Pay backend={backend} product={product} option={option} count={many ? count : 1} points={settled} promo={entered.sent} cents={settledDue} stripeKey={shop.stripeKey} ships={ships} visiting={visiting} card={card} shown={asShown} row onDone={finish} onError={setError} />
+            )
+          }
+        />
+      )}
+    </div>
+  )
   const own = art ? (
     // An art piece's row is under its slider: its price and how it stands, set as the line was before the
     // slider ("$150 · Available now": Dom, 1 Dec, late, "keep the price and available now styling next to the
     // newly coloured simple white button"), and the button beside it. (The price is over the thumb as well, as
     // Dom asked of the slider.) The row's room is kept while it is empty, so that the slider does not move
-    // under the hand that is dragging it when the button comes and goes
-    <div className="ui-own ui-own--slid">
-      {sells && (
-        <>
-          <p className="ui-own__says">
-            {figure && <b>{figure}</b>}
-            {figure && <i aria-hidden="true"> · </i>}
-            <span>{stands}</span>
-          </p>
-          {press}
-        </>
-      )}
-    </div>
+    // under the hand that is dragging it when the button comes and goes. Pressed, it is the two ways to pay
+    turnRow(sells)
+  ) : shelfBook ? (
+    turnRow(true)
   ) : (
-    // (a chair's line says what it comes to, with the points they are using and the shipping, which the sums over it set out)
-    chair && (
-      <div className="ui-own">
-        <p className="ui-own__says">
-          {way === 'buy' && !product.priceHidden && <b>{total}</b>}
-          {way === 'buy' && !product.priceHidden && <i aria-hidden="true"> · </i>}
-          <span>{stands}</span>
-        </p>
-        {press}
-      </div>
-    )
+    // (a chair's line says what it comes to, with the points they are using and the shipping, which the sums over it
+    // set out; across its column, as it always was. Dom, 2 Dec, of the chair: "It's just the second page (checkout)
+    // that's being removed": its "Buy" turns the row as Own does)
+    chair && turnRow(true, false)
   )
   // A piece of the .VIP Private Collection: in place of its price, how it stands and Own, the collection's name,
   // set as that line is (".VIP" firm, the rest quiet), and Request, the same plain white button (collection.tsx)
@@ -881,7 +948,7 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
       </>
     ) : null
   ) : product.description ? (
-    <p className={elsewhere ? 'ui-about' : 't-words'}>{product.description}</p>
+    <p className={elsewhere ? 'ui-about' : shelfBook && !phone ? 't-words ui-said' : 't-words'}>{product.description}</p>
   ) : null
 
   const page = pages[seen] ?? null
@@ -1097,8 +1164,6 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
             <span>{stands}</span>
           </p>
           {(madeOf.length > 1 || msrp > 0 || (POINTS && points > 0) || (many && count > 1)) && <p className="co-made">{madeOf.join(' · ')}</p>}
-          {/* A code or a referral email (Dom, 1 Dec), for something bought, at a store that takes them: a line to press, quietly */}
-          {shop.promos && list > 0 && <QuietPromo entered={entered} off={codeOff} />}
         </div>
       )}
       {!waiting && said}
@@ -1118,6 +1183,7 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
               visiting={visiting}
               // (the window's waiting is this column's: its heading and its arrow back are checkout's own, above)
               card={card}
+              shown={asShown}
               onDone={finish}
               onError={setError}
             />
@@ -1286,6 +1352,18 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
             </div>
             {checkout}
           </section>
+        ) : waiting ? (
+          // "Pay with card" pressed in a product's row: the column waits on the card's window, as checkout's did,
+          // and Cancel (or the window closed) is the product's page again, with the two ways in its row
+          <section className="ui-col co" aria-label="Complete on Stripe" key="waiting" data-step="waiting">
+            <div className="co-head">
+              <button type="button" className="ui-round sm" aria-label={`Cancel, and back to ${titleOf(product)}`} onClick={toWays}>
+                <Left size={16} />
+              </button>
+              <h1 className="t-title">Complete on Stripe</h1>
+            </div>
+            <Waiting card={card} />
+          </section>
         ) : (
           <section className="ui-col" aria-label={titleOf(product)} key="product">
             {((badge && !bought && !art) || keptOf(product)) && (
@@ -1301,13 +1379,18 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
             </div>
             {finishes}
             {slider}
-            {details}
-            {!art && preorder}
+            {/* (a book of Shrug's is its tag, its name, its words and its row, and nothing else: Dom, 2 Dec. Its
+                sums, how many of it and when it is sent are in the row now; a reservation keeps the line that says
+                what reserving it does) */}
+            {!shelfBook && details}
+            {!art && (!shelfBook || way === 'reserve') && preorder}
             {swatches}
-            {!art && !elsewhere && way !== 'reserve' && !product.priceHidden && sums(true, true)}
+            {!art && !shelfBook && !elsewhere && way !== 'reserve' && !product.priceHidden && sums(true, true)}
             {said}
             {vip}
-            {collected ? keptRow : art || chair ? own : press}
+            {collected ? keptRow : art || chair || shelfBook ? own : press}
+            {/* (the card's window closed without paying: said quietly, under the two ways) */}
+            {paying && paysHere && card.missed && <Missed />}
             {caption && <p className="t-sm t-3">{caption}</p>}
           </section>
         )}
@@ -1346,6 +1429,30 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
 }
 
 /** An address in a few words, for a receipt: who, and which city. */
+/** A row's two faces, one over the other in the same place: what it says with its button (`face`), and the two
+ * ways to pay (`pay`), which it turns into with one short slide, the one out as the other comes in (app.css,
+ * .ui-own--turns). The face that is not showing can be neither reached nor read (`inert`). */
+function Turn({ paying, face, pay }: { paying: boolean; face: ReactNode; pay: ReactNode }) {
+  const front = useRef<HTMLDivElement>(null)
+  const back = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    front.current?.toggleAttribute('inert', paying)
+    back.current?.toggleAttribute('inert', !paying)
+  }, [paying, !!pay])
+  return (
+    <>
+      <div className="ui-own__face" ref={front}>
+        {face}
+      </div>
+      {pay && (
+        <div className="ui-own__pay ui-pay" ref={back}>
+          {pay}
+        </div>
+      )}
+    </>
+  )
+}
+
 const brief = (shipTo: string) => {
   const lines = shipTo.split('\n').filter((line) => line.trim())
   const city = (lines.length > 2 ? lines[lines.length - 1]! : '').split(',')[0]!.trim()

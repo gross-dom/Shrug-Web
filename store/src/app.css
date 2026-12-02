@@ -182,7 +182,7 @@ body {
    relevant"). Side by side, as wide and as tall as each other, with the same corners: Apple Pay at the left,
    "Pay with card" at the right, the lesser of the two. Apple's button takes its size and its corners from Apple's
    own properties for it (Apple: "Displaying Apple Pay buttons using JavaScript"), at least Apple's least size
-   (140 by 30 for a button that says "Pay with"); where Apple's script cannot be had, a button of its shape and
+   (100 by 30 for its plain type); where Apple's script cannot be had, a button of its shape and
    colour says it in words. Its colour is Apple's to choose, by the style the page gives it: black on a pale page,
    white on a dark one. */
 .pay-ways {
@@ -197,62 +197,85 @@ body {
   grid-template-columns: minmax(0, 1fr);
 }
 
+/* The button a press and the keyboard reach is ours (Pay.tsx, `ApplePay`): a wrapper in Apple's colours for the
+   style it is given, with Apple's own element drawn inside it, taking no pointer (Apple's script sets `hidden` on
+   it in Chrome, which is shown all the same), so that a press lands on the wrapper itself */
 .pay-apple {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 100px;
+  height: var(--pay-tall);
+  border-radius: calc(var(--pay-tall) / 2);
+  font: 600 14px/1 var(--font);
+  letter-spacing: -0.005em;
+  white-space: nowrap;
+  cursor: pointer;
+  -webkit-user-select: none;
+  user-select: none;
+  transition: opacity 0.15s ease;
+}
+
+.pay-apple[data-style='black'] {
+  background: #000;
+  color: #fff;
+}
+
+.pay-apple[data-style='white'] {
+  background: #fff;
+  color: #000;
+}
+
+.pay-apple__mark {
   --apple-pay-button-width: 100%;
   --apple-pay-button-height: var(--pay-tall);
   --apple-pay-button-border-radius: calc(var(--pay-tall) / 2);
   --apple-pay-button-padding: 0px;
   --apple-pay-button-box-sizing: border-box;
-  display: block;
-  box-sizing: border-box;
+  display: block !important;
   width: 100%;
-  min-width: 140px;
-  height: var(--pay-tall);
-  border-radius: calc(var(--pay-tall) / 2);
-  cursor: pointer;
-}
-
-apple-pay-button.pay-apple[aria-disabled='true'] {
-  opacity: 0.5;
+  height: 100%;
+  border-radius: inherit;
   pointer-events: none;
 }
 
-/* Its stand-in, in words: Apple's colours for the style it would have, and the store's type */
-.pay-apple--words {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0 12px;
-  border: 0;
-  font: 600 14px/1 var(--font);
-  letter-spacing: -0.005em;
-  white-space: nowrap;
-}
-
-.pay-apple--words[data-style='black'] {
-  background: #000;
-  color: #fff;
-}
-
-.pay-apple--words[data-style='white'] {
-  background: #fff;
-  color: #000;
-}
-
-.pay-apple--words:disabled:not([data-busy]) {
+.pay-apple[aria-disabled='true'] {
   cursor: default;
 }
 
-.pay-apple--words[data-busy] {
+.pay-apple[data-busy] {
   opacity: 0.6;
 }
 
-.pay-apple--words:focus-visible,
-apple-pay-button.pay-apple:focus-visible {
+@media (hover: hover) {
+  .pay-apple:not([aria-disabled='true']):hover {
+    opacity: 0.85;
+  }
+}
+
+.pay-apple:focus-visible {
   outline: 2px solid var(--text);
   outline-offset: 3px;
 }
 
+/* The demo's Apple Pay, while its "wallet" takes the order: a quiet line, with the spinner, in the buttons' place */
+.pay-paying {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--pay-tall, 36px);
+  margin: 0;
+  color: var(--text-2);
+  font: 400 14px/1.3 var(--font);
+}
+
+.pay-paying .pay-spin {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
 .ui-pay .pay-by-card,
 .ui-col.co .ui-pay .pay-by-card {
   min-height: var(--pay-tall);
@@ -339,21 +362,30 @@ apple-pay-button.pay-apple:focus-visible {
   font: 400 13px/1.4 var(--font);
 }
 
+/* What is being bought, at the window's head, as the store's checkout page drew it (Dom, 2 Dec: "This should include
+   the image of the product at the top"): its small picture, its name over which one it is, and what it comes to */
 .sx-what {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 4px 0 6px;
+  align-items: center;
+  gap: 14px;
+  padding: 4px 0 12px;
   border-bottom: 1px solid var(--line);
 }
 
-/* (what is paid for is the page's heading, said quietly, as Stripe's own page says it) */
+.sx-names {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+/* (what is paid for is the page's heading) */
 .sx-name {
   min-width: 0;
   margin: 0;
-  color: var(--text-2);
-  font: 400 15px/1.4 var(--font);
+  color: var(--text);
+  font: 600 15px/1.35 var(--font);
 }
 
 .sx-sum {
@@ -1346,6 +1378,75 @@ html[data-look='light'] .ui-ways button[aria-pressed='true'] {
 
 .ui-own--slid > * {
   animation: fade 0.24s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+}
+
+/* The row turns into the two ways to pay where it is (Product.tsx, `Turn`: Dom, 2 Dec, "after I click 'own' that
+   space animates simply into the two buttons above, using a simple sliding motion"): its two faces stand one over
+   the other in the one place, and the row is as tall as the taller always, so nothing over or under it moves. The
+   one showing slides out to the left as the other slides in from the right, over a quarter of a second, easing out;
+   and back the other way. Someone who has asked for less motion sees the one give way to the other at once */
+.ui-own--turns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+}
+
+/* (the two ways fill the row, each as wide as the other: not the row's own button's measure) */
+.ui-own--turns .pay-ways .pay-by-card {
+  width: 100%;
+  padding: 0 12px;
+}
+
+.ui-own--turns > .ui-own__face,
+.ui-own--turns > .ui-own__pay {
+  grid-area: 1 / 1;
+  min-width: 0;
+  /* (the face going away is hidden once it has gone; the face coming is there at once, to take the keyboard) */
+  transition:
+    transform 0.25s cubic-bezier(0.2, 0.7, 0.2, 1),
+    opacity 0.25s cubic-bezier(0.2, 0.7, 0.2, 1),
+    visibility 0s linear 0.25s;
+}
+
+.ui-own--turns:not([data-paying]) > .ui-own__face,
+.ui-own--turns[data-paying] > .ui-own__pay {
+  transition-delay: 0s;
+}
+
+.ui-own--turns > .ui-own__face {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.ui-own--turns > .ui-own__pay {
+  transform: translateX(32px);
+  opacity: 0;
+  visibility: hidden;
+}
+
+.ui-own--turns > .ui-own__pay .pay-ways {
+  --pay-tall: 36px;
+}
+
+.ui-own--turns[data-paying] > .ui-own__face {
+  transform: translateX(-32px);
+  opacity: 0;
+  visibility: hidden;
+}
+
+.ui-own--turns[data-paying] > .ui-own__pay {
+  transform: none;
+  opacity: 1;
+  visibility: visible;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-own--turns > .ui-own__face,
+  .ui-own--turns > .ui-own__pay {
+    transition: none;
+  }
 }
 
 /* (and on a phone, where the button is at the screen's foot, its line and the button's place are kept the same way) */

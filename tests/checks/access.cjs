@@ -323,32 +323,19 @@ const TABLE = {
       check('a visitor: pressed, it lets Log In down', (await p.locator('.account input[type=email]').count()) === 1 && (await sheet(p)).head !== null, JSON.stringify(await sheet(p)))
       await p.keyboard.press('Escape'); await p.waitForTimeout(400)
     }
-    // ---- A code or a referral email at checkout ("Enter code or referral email": Dom, 1 Dec). It is every level's
-    // to enter, and takes its share off what that level pays. An email address works as a code does where the
-    // store keeps it (Dom, 2 Dec: the demo keeps one, friend@example.com, for 10% off), and any other is refused.
-    // (store-window.cjs holds the field at length, and an order placed with one; this holds each level's sums)
+    // ---- Paying for the chair: every level's "Buy" turns the row into the two ways to pay, where it is (Dom, 2 Dec,
+    // second page: no checkout page, and "Fine to kill the add a code thingy entirely"). No code or referral email is
+    // entered at any level any more: the store's rules and server keep them (store/tests/run.mjs holds each level's
+    // price with one), and this holds that nothing on the page asks for one, and what the row says this level pays.
     {
       const co = p.frameLocator(`${WIN('workspace')} iframe`)
-      await co.locator('.ui-own .ui-btn').click()
-      await co.locator('.co-code__add').waitFor({ timeout: 20000 })
-      await p.waitForTimeout(500)
-      // (the line for a code is pressed to open its field: Dom, 2 Dec, "small and subtile")
-      await co.locator('.co-code__add').click()
-      await co.locator('.co-code__in').fill('someone@example.com')
-      await co.locator('.co-code__in').press('Enter')
-      await co.locator('.co-code__said').waitFor({ timeout: 10000 }).catch(() => {})
-      const refusedAs = (await co.locator('.co-code__said').count()) ? await co.locator('.co-code__said').textContent() : null
-      await co.locator('.co-code__in').fill('friend@example.com')
-      await co.locator('.co-code__in').press('Enter')
-      await co.locator('.co-code.is-on').waitFor({ timeout: 10000 }).catch(() => {})
-      await p.waitForTimeout(500)
+      await A.buy(co)
+      await p.waitForTimeout(600)
+      const turned = await co.locator('.ui-own--turns').evaluate(A.row)
       const sums = await co.locator('.ui-col').first().evaluate(A.said)
-      // Checkout comes to one quiet line since 2 Dec, with what the sum is made of said quietly under it (this
-      // level's price, and the shipping) and, under that, the referral and what it took off. (No row of points is
-      // over it, at any level.)
-      const price = T.chair.split(' | ').slice(-2).join(' ')
-      const comesTo = `| ${price} · Shipping $70 | Referred by friend@example.com · ${T.referred} | Remove |`
-      check(`${T.says}: at the chair’s checkout an email address the store does not keep is refused, and the one it does takes its 10% off what they pay, ${T.referred.slice(1)} here: the line under the sum says who referred them and what that took off, with no points at any level, and with the $70 that sends it, it comes to ${T.referredComes}`, refusedAs === 'That isn’t a referral email we know.' && sums.includes(`| ${T.referredComes} · `) && sums.includes(comesTo) && !/points?\b|\bpts\b/i.test(sums) && !/\| MSRP \|/.test(sums), sums)
+      check(`${T.says}: “Buy” turns the chair’s row into the two ways to pay, and nothing asks for a code or a referral email, at this level as at every one; nothing is said of points`, turned.paying && turned.ways.map((w) => w.says).join(' | ') === 'Pay with Apple Pay | Pay with card' && (await co.locator('.co-code, .ui-promo, input[name="promo"]').count()) === 0 && !/code or referral|points?\b|\bpts\b/i.test(sums), JSON.stringify({ ways: turned.ways, sums: sums.slice(-160) }))
+      await p.keyboard.press('Escape')
+      await p.waitForTimeout(400)
     }
     await close(p, 'workspace')
 

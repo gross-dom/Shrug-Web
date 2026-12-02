@@ -6,7 +6,7 @@ import { BOOK_LINES } from '../shared/books'
 import { COLOR_LINES, MORE_COLORS } from '../shared/colors'
 import { LOVED_LINES } from '../shared/loved'
 import { SAMPLE_CODES, SAMPLE_DOMAINS, samplePdf } from '../shared/sample'
-import { save, storeBase, type Asked, type Backend, type Failed, type Placed, type Who } from './backend'
+import { save, storeBase, type Asked, type Backend, type Failed, type Placed, type Shown, type Who } from './backend'
 
 // A stand-in for the server, for the click-through demo only. It lives in the browser, sends no email, takes
 // no money and talks to nothing. It shares the card page's own demo (the same people, the same balance, kept
@@ -216,6 +216,8 @@ export interface StandIn {
   email: string
   name: string
   look: 'dark' | 'light'
+  /** What is bought, as the page that opened the window drew it: its small picture, its name, which one it is. */
+  shown?: Shown
   done?: Placed | Failed
 }
 /** A session on the stand-in's page, as it is kept. */
@@ -403,7 +405,7 @@ export const demo: Backend = {
     if (promo && 'error' in promo) return promo
     return { ok: true, demo: true, cents: dueCents(discounted(times(product, countOf(product, asked.count)), takesPromo(product) ? promo : null), member ? (asked.points ?? 0) : 0) }
   },
-  async checkout(asked, look) {
+  async checkout(asked, look, shown) {
     // (what it costs is worked out as a payment's is, and refused as one is: a code it does not know, a thing
     // they may not see)
     const started = await demo.pay(asked)
@@ -412,7 +414,7 @@ export const demo: Backend = {
     const product = shelves(kept()).find((p) => p.id === asked.product)!
     const session = `cs_demo_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`
     const all = read<Record<string, StandIn>>(CHECKOUTS, {})
-    all[session] = { asked, what: product.name + (asked.option ? `, ${asked.option.replace(/\s#[0-9a-f]{3,8}$/i, '')}` : '') + ((asked.count ?? 1) > 1 ? ` × ${asked.count}` : ''), cents: started.cents, ships: asksAddress(product), email: member ? (state.session?.email ?? '') : (asked.email ?? ''), name: member?.name || (asked.name ?? ''), look }
+    all[session] = { asked, what: product.name + (asked.option ? `, ${asked.option.replace(/\s#[0-9a-f]{3,8}$/i, '')}` : '') + ((asked.count ?? 1) > 1 ? ` × ${asked.count}` : ''), cents: started.cents, ships: asksAddress(product), email: member ? (state.session?.email ?? '') : (asked.email ?? ''), name: member?.name || (asked.name ?? ''), look, shown }
     write(CHECKOUTS, all)
     return { ok: true, url: `${storeBase()}?checkout=${session}&look=${look}`, session, cents: started.cents }
   },

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { fmtCents, POINTS, postageCents, type Product } from '../shared/rules'
-import type { Asked, Backend, Placed } from './backend'
+import type { Asked, Backend, Placed, Shown } from './backend'
 import { CHANNEL, type Told } from './told'
 
 // Taking the dollars (Dom, 2 Dec: "Pay with Apple Pay / Pay with card should be on one line, and we should be
@@ -65,6 +65,12 @@ interface Props {
   /** That field's address, once it is one. */
   shipTo?: string
   needsAddress?: boolean
+  /** What is being bought, as the page draws it: its small picture, its name and which one it is. The demo's stand-in
+   * for Stripe's page shows it at its head (Dom, 2 Dec: "This should include the image of the product at the top"). */
+  shown?: Shown
+  /** It is drawn in a product's own row, which the page turns to it (Product.tsx): what is said under the row is
+   * the page's, and not drawn here. */
+  row?: boolean
 }
 
 const WHY: Record<string, string> = {
@@ -133,7 +139,7 @@ export const APPLE_SDK = 'https://applepay.cdn-apple.com/jsapi/1.latest/apple-pa
 let apple: Promise<boolean> | null = null
 /** Apple's button, once Apple's script has defined it: true; false where the script cannot be had, or does not
  * define it within a few seconds. (Where it could not be had, the next checkout asks again.) */
-const appleButton = () =>
+export const appleButton = () =>
   (apple ??= new Promise<boolean>((resolve) => {
     if (typeof customElements === 'undefined') return resolve(false)
     if (customElements.get('apple-pay-button')) return resolve(true)
@@ -149,10 +155,29 @@ const appleButton = () =>
     document.head.append(script)
   }))
 
-/** Apple Pay: Apple's own button, or, where it cannot be had, one of its shape and colour in words. Until Apple's
- * script has answered, the button's room is kept, in its colour, with nothing in it. */
+/** Apple Pay: Apple's own button, type "plain" (Apple's mark alone: Dom, 2 Dec, "The simple 'plain' option here
+ * will work for the apple pay button"), or, where Apple's script cannot be had, a button of its shape and colour
+ * that says "Apple Pay" in words. Until Apple's script has answered, the button's room is kept, in its colour.
+ *
+ * The button a press and the keyboard reach is a wrapper of ours round Apple's element, and never the element:
+ * in Chrome Apple's script sets `hidden`, `disabled` and `aria-hidden` on the element, takes it out of the tab
+ * order, and stops a click's propagation at it, so a listener that waits for the click to bubble (React's
+ * `onClick`) never hears it. That is why a press did nothing on the live demo (Dom, 2 Dec, with Apple's real
+ * script: the checks' stand-in for it let the click through). So the wrapper is the button (`role="button"`, in
+ * the tab order, named "Pay with Apple Pay", its own focus ring), Apple's element inside it takes no pointer
+ * (app.css: a press lands on the wrapper itself), and the press is heard in the capture phase, on the way down,
+ * before anything inside can stop it; Enter and Space on the wrapper press it too. */
 function ApplePay({ dark, busy, onPress }: { dark: boolean; busy: boolean; onPress: () => void }) {
   const [is, setIs] = useState<'coming' | 'apple' | 'words'>(() => (typeof customElements !== 'undefined' && customElements.get('apple-pay-button') ? 'apple' : 'coming'))
+  const wrap = useRef<HTMLSpanElement>(null)
+  /** Apple's element: inert, so that nothing inside it (Apple's own button, in its shadow root) can be reached by the
+   * keyboard or read twice; the wrapper is the one button. */
+  const mark = useRef<HTMLElement>(null)
+  useEffect(() => {
+    mark.current?.setAttribute('inert', '')
+  }, [is])
+  const now = useRef({ busy, onPress, is })
+  now.current = { busy, onPress, is }
   useEffect(() => {
     let gone = false
     void appleButton().then((ok) => !gone && setIs(ok ? 'apple' : 'words'))
@@ -160,13 +185,30 @@ function ApplePay({ dark, busy, onPress }: { dark: boolean; busy: boolean; onPre
       gone = true
     }
   }, [])
+  useEffect(() => {
+    const el = wrap.current
+    if (!el) return
+    const press = (e: Event) => {
+      e.preventDefault()
+      e.stopPropagation()
+      const { busy: waiting, is: shown, onPress: act } = now.current
+      if (!waiting && shown !== 'coming') act()
+    }
+    const keys = (e: KeyboardEvent) => (e.key === 'Enter' || e.key === ' ') && press(e)
+    el.addEventListener('click', press, true)
+    el.addEventListener('keydown', keys)
+    return () => {
+      el.removeEventListener('click', press, true)
+      el.removeEventListener('keydown', keys)
+    }
+  }, [])
   // (white on a dark page, black on a pale one: Apple's own rule for its button's style)
   const style = dark ? 'white' : 'black'
-  if (is === 'apple') return <apple-pay-button class="pay-apple" buttonstyle={style} type="pay" locale="en-US" data-style={style} aria-disabled={busy || undefined} onClick={busy ? undefined : onPress} />
+  const off = busy || is === 'coming'
   return (
-    <button type="button" className="pay-apple pay-apple--words" data-style={style} data-busy={busy || undefined} disabled={busy || is === 'coming'} aria-label={is === 'coming' ? 'Pay with Apple Pay' : undefined} onClick={onPress}>
-      {is === 'words' ? 'Pay with Apple Pay' : ''}
-    </button>
+    <span ref={wrap} className="pay-apple" role="button" tabIndex={0} aria-label="Pay with Apple Pay" aria-disabled={off || undefined} data-style={style} data-is={is} data-busy={busy || undefined}>
+      {is === 'apple' ? <apple-pay-button ref={mark} class="pay-apple__mark" buttonstyle={style} type="plain" locale="en-US" aria-hidden="true" tabIndex={-1} /> : is === 'words' ? <span aria-hidden="true">Apple Pay</span> : null}
+    </span>
   )
 }
 
@@ -272,8 +314,9 @@ function useWallet(props: Props, stripeKey: string) {
 export interface CardWindow {
   at: 'pay' | 'waiting' | 'blocked'
   missed: boolean
-  /** Opens the window, in the press, and begins the payment on Stripe's page. */
-  open: (asked: Asked) => void
+  /** Opens the window, in the press, and begins the payment on Stripe's page. `shown`: what is being bought, as the
+   * page draws it (the demo's stand-in for Stripe's page draws it the same). */
+  open: (asked: Asked, shown?: Shown) => void
   /** "Open the window again": brings it forward, or opens it afresh where it was closed or never opened. */
   again: () => void
   /** "Cancel": closes the window and goes back to the two ways. */
@@ -385,8 +428,8 @@ export function useCardWindow(backend: Backend, onDone: (placed: Placed) => void
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   /** Begins the payment on Stripe's page, and sends the window there. */
-  const begin = async (wanted: Asked) => {
-    const started = await backend.checkout(wanted, dark ? 'dark' : 'light')
+  const begin = async (wanted: Asked, shown?: Shown) => {
+    const started = await backend.checkout(wanted, dark ? 'dark' : 'light', shown)
     if (!live.current) return
     if ('error' in started) {
       if (win.current && !win.current.closed) win.current.close()
@@ -398,7 +441,7 @@ export function useCardWindow(backend: Backend, onDone: (placed: Placed) => void
     url.current = started.url
     if (win.current && !win.current.closed) win.current.location.replace(started.url)
   }
-  const open = (wanted: Asked) => {
+  const open = (wanted: Asked, shown?: Shown) => {
     told.current.onError('')
     setMissed(false)
     asked.current = wanted
@@ -409,7 +452,7 @@ export function useCardWindow(backend: Backend, onDone: (placed: Placed) => void
     win.current = opened
     if (opened) waitIn(opened, dark)
     setAt(opened ? 'waiting' : 'blocked')
-    void begin(wanted)
+    void begin(wanted, shown)
   }
   const again = () => {
     if (win.current && !win.current.closed) return win.current.focus()
@@ -489,14 +532,16 @@ export function Pay(props: Props) {
     if (!demo) return wallet.show()
     setBusy(true)
     onError('')
-    // (Apple Pay brings the address saved in it: the demo's store makes one up to keep, as the real one keeps Apple Pay's own)
-    const placed = await backend.paid('demo', { ...asked(), wallet: true, ...(visiting && email === undefined ? WALLET : {}) })
+    // (Apple Pay brings the address saved in it: the demo's store makes one up to keep, as the real one keeps Apple
+    // Pay's own. Dom, 2 Dec: "Add a demo experience for 'pay with apple pay' even if it just goes to the success
+    // screen": it takes about a second, as a wallet's sheet would)
+    const [placed] = await Promise.all([backend.paid('demo', { ...asked(), wallet: true, ...(visiting && email === undefined ? WALLET : {}) }), new Promise((done) => setTimeout(done, 1100))])
     setBusy(false)
     if ('error' in placed) onError(whyNot(placed.error))
     else onDone(placed)
   }
   /** "Pay with card": the window, opened in the press. */
-  const byCard = () => card.open(asked())
+  const byCard = () => card.open(asked(), props.shown)
 
   if (ownAddress) {
     // 2002's form: one button, which in the demo places the order with the address typed there
@@ -526,17 +571,29 @@ export function Pay(props: Props) {
   const withWallet = demo || wallet.can !== false
   return (
     <>
-      {card.missed && (
-        <p className="pay-missed" role="status">
-          The payment wasn’t completed. Nothing was taken.
+      {card.missed && !props.row && <Missed />}
+      {busy && demo ? (
+        // (the demo's Apple Pay, while its "wallet" takes the order: a quiet line in the buttons' place, as long as a
+        // wallet's sheet would take. Nothing of Apple's sheet is drawn)
+        <p className="pay-paying" role="status">
+          <span className="pay-spin" aria-hidden="true" />
+          Paying with Apple Pay…
         </p>
+      ) : (
+        <div className="pay-ways" data-one={!withWallet || undefined}>
+          {withWallet && <ApplePay dark={dark} busy={busy || wallet.can === null} onPress={() => void byWallet()} />}
+          <button type="button" className="ui-btn sec pay-by-card" ref={cardButton} disabled={busy} onClick={byCard}>
+            Pay with card
+          </button>
+        </div>
       )}
-      <div className="pay-ways" data-one={!withWallet || undefined}>
-        {withWallet && <ApplePay dark={dark} busy={busy || wallet.can === null} onPress={() => void byWallet()} />}
-        <button type="button" className="ui-btn sec pay-by-card" ref={cardButton} disabled={busy} onClick={byCard}>
-          Pay with card
-        </button>
-      </div>
     </>
   )
 }
+
+/** Said quietly, where the card's window was closed (or left by Stripe's own way back) without paying. */
+export const Missed = () => (
+  <p className="pay-missed" role="status">
+    The payment wasn’t completed. Nothing was taken.
+  </p>
+)

@@ -351,6 +351,10 @@ const ART_N = ART.split(' | ').length
   const vipFrame = p.frameLocator(`${WIN} iframe.storewin__frame`)
   const bookInVip = await figures(vipFrame)
   const bookWords = (await vipFrame.locator('main').innerText().catch(() => '')).replace(/\s+/g, ' ')
+  // (a book's page in Own's style since Dom's second page of 2 Dec: "The button is broken here", of the same page in
+  // .VIP, cut off at the window's foot. With no quantity and no table of sums it fits, its row whole in sight)
+  const vipBook = await vipFrame.locator('section.ui-col').first().evaluate((col) => { const c = col.getBoundingClientRect(); const row = col.querySelector('.ui-own--turns')?.getBoundingClientRect(); return { row: col.querySelector('.ui-own__says')?.innerText.replace(/\s+/g, ' ').trim() ?? null, button: col.querySelector('.ui-own__face .ui-btn')?.textContent.trim() ?? null, inSight: !!row && row.top >= c.top - 1 && row.bottom <= c.bottom + 1 && row.bottom <= innerHeight, over: col.scrollHeight - col.clientHeight, slab: col.querySelectorAll('.ui-qty, .ui-card.rows').length } })
+  check('a book’s page inside .VIP is set out as Own’s are: its row, “$45 · Available now” with “Buy”, whole in sight with nothing to scroll, and no quantity or table of sums', vipBook.row === '$45 · Available now' && vipBook.button === 'Buy' && vipBook.inSight && vipBook.over <= 1 && vipBook.slab === 0, JSON.stringify(vipBook))
   check('a book of Shrug’s pressed opens its page inside .VIP, in .VIP’s own window and nowhere else: the store’s page for it in a frame, with no row of other books along its foot, and Read is not opened', (await front(p)) === 'myvip' && at === '/vip/store/?k=books&p=chromatic&solo=.VIP' && l.face === 'thing' && (await p.locator(`${W('books')}[data-open]`).count()) === 0 && (await vipFrame.locator('.ui-rail').count()) === 0 && /Chromatic/.test(bookWords), JSON.stringify({ front: await front(p), at, face: l.face }))
   check('on a thing’s page the bar’s head is the way back, “‹ .VIP”, and the three parts and “Viewing as” give way to it; the desk’s address names the book', l.back === 'Back to .VIP' && l.name === null && l.tabs === '' && !l.as && (await p.evaluate(() => location.search)).includes('open=vip&at=chromatic'), JSON.stringify({ back: l.back, tabs: l.tabs, as: l.as, search: await p.evaluate(() => location.search) }))
   await axe(p, 'a book’s page inside .VIP (light desk)')
@@ -362,7 +366,7 @@ const ART_N = ART.split(' | ').length
   await p.goto(BASE + '?still&empty&open=books&at=chromatic', { waitUntil: 'load' })
   await frameAt(p, 'books', '/vip/store/?k=books&p=chromatic')
   const bookInRead = await figures(p.frameLocator(`${W('books')} iframe.storewin__frame`))
-  check('the price on the book’s page inside .VIP is the one Read’s own page shows the same visitor ($40, and $45 with its shipping)', bookInVip !== '' && bookInVip === bookInRead && /\$40/.test(bookInVip), `${bookInVip} / ${bookInRead}`)
+  check('the price on the book’s page inside .VIP is the one Read’s own page shows the same visitor ($45 with its shipping, in Own’s row, since 2 Dec)', bookInVip !== '' && bookInVip === bookInRead && bookInVip === '$45', `${bookInVip} / ${bookInRead}`)
   await close(p, 'books')
   // ---- a book it loves: its page inside, with "Go to Amazon"
   await openVip(p)
@@ -721,10 +725,10 @@ const ART_N = ART.split(' | ').length
   await p.goto(BASE + '?still&empty&open=vip&at=art-2', { waitUntil: 'load' })
   await frameAt(p, 'myvip', '/vip/store/?k=art&p=art-2&solo=.VIP')
   await A.slideTo(payFrame, 'Acrylic')
-  await payFrame.locator('.ui-own .ui-btn').first().click()
-  await payFrame.locator('section[aria-label="Checkout"]').waitFor({ timeout: 20000 })
+  await A.buy(payFrame)
+  await payFrame.locator('.ui-own--turns[data-paying]').waitFor({ timeout: 20000 })
   await p.waitForTimeout(500)
-  check('on a piece’s page inside .VIP, its button begins checkout in the same frame, inside .VIP, and Own is not opened', (await front(p)) === 'myvip' && (await payFrame.locator('section[aria-label="Checkout"]').count()) === 1 && (await p.locator(`${W('store')}[data-open]`).count()) === 0)
+  check('on a piece’s page inside .VIP, “Own” turns its row into the two ways to pay there, inside .VIP (no checkout page), and Own is not opened', (await front(p)) === 'myvip' && (await payFrame.locator('.ui-own--turns[data-paying] .pay-by-card').count()) === 1 && (await payFrame.locator('section[aria-label="Checkout"]').count()) === 0 && (await p.locator(`${W('store')}[data-open]`).count()) === 0)
   // (what checkout asks of a visitor is checkout's own, and is held in store-window.cjs and stripe-checkout.cjs:
   // here it is paid by card, in the window that opens for it, and seen through to its end)
   await A.address(payFrame)
