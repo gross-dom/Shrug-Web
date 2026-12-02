@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { fmtPoints, onShelf, pieces, POINTS, waysOf } from '../shared/rules'
+import { fmtPoints, onShelf, pieces, POINTS, soldOut, waysOf, wayOf, type Product } from '../shared/rules'
 import { CARD, DEMO, server, shopOf, type Backend, type Placed, type Shop, type StoreAnswer } from './backend'
 import { PointsMark, Wordmark } from './brand'
 import { demo, demoAddPoints, demoPick, demoReset, demoScene, demoSetScene, demoSignIn, PEOPLE, SCENES } from './demo'
-import { DESK, type StoreInWindow } from './desk'
+import { DESK, type Dress, type Face, type StoreInWindow } from './desk'
 import { Lock, NoCloud } from './icons'
 import { faceOf } from './pictures'
 import { Picture, ProductView, type Go } from './Product'
 import { linkTo, NAMES, ownTab, ROOM, SHELF, SOLO, tint, titleOf } from './room'
+import { Wall } from './Wall'
 import { Visiting } from './visiting'
 import { shelfBadge } from './words'
 import { YoursView } from './Yours'
@@ -26,6 +27,16 @@ import { YoursView } from './Yours'
 
 const backend: Backend = DEMO ? demo : server
 
+/** Whether this way of a thing can be bought now, as Own's Catalog asks: sold, not sold out, not only kept or
+ * asked for, at a price they may see, and not a piece of a collection that is not for sale (Product.tsx). */
+const buysNow = (product: Product): boolean => wayOf(product) === 'buy' && product.status !== 'Pre-order' && !soldOut(product) && !product.priceHidden && !!product.points && !product.collection
+
+/** Draws these pages light or dark, as the window they are in asks (desk.ts, Dress): dark is as they were
+ * drawn; light is app.css's `html[data-look='light']`. */
+const lookAs = (look: Dress['look']) => {
+  if (look === 'light') document.documentElement.setAttribute('data-look', 'light')
+  else document.documentElement.removeAttribute('data-look')
+}
 
 type Section = 'store' | 'yours'
 interface Place {
@@ -119,9 +130,26 @@ function Sections({ at, go }: { at: Section; go: (section: Section) => void }) {
 }
 
 /** The display: everything in the store, pictures first. Nothing is bought from here; each is a way in to its own screen. */
-function Display({ shop, phone, open }: { shop: Shop; phone: boolean; open: (id: string) => void }) {
+function Display({ shop, phone, open, face = 'cinematic' }: { shop: Shop; phone: boolean; open: (id: string) => void; /** Which face of Own's front (desk.ts, FACES): asked for by its window. */ face?: Face }) {
   // (an art piece is sold two ways, each a product: the display shows it once, and its page is where the way is chosen)
-  const products = pieces(shop.products)
+  const all = pieces(shop.products)
+  // Own's front has three faces, chosen in its window's bar (Dom, 1 Dec, late: "Cinematic shows the products as
+  // they are now without titles. Gallery shows them as framed art on a wall. Catalog shows just the products that
+  // are in-stock and available to buy with the titles"). In a window of the desk; a phone's shelf is as it was
+  const faced = SHELF === 'art' && !phone && !!DESK
+  const catalog = faced && face === 'catalog'
+  // (Catalog: only what can be bought now, each piece by any way it is sold: nothing sold out, nothing kept for
+  // later or only asked for, nothing whose price is not theirs to see, and nothing that is not sold at all)
+  const products = catalog ? all.filter((product) => waysOf(shop.products, product).some(buysNow)) : all
+  if (faced && face === 'gallery' && products.length) return <Wall products={products} open={open} />
+  if (catalog && !products.length)
+    return (
+      <main className="ui-door">
+        <h1 className="sr">Own: Catalog</h1>
+        <h2 className="t-h2">Nothing to buy just now</h2>
+        <p className="t-words">New pieces land here first.</p>
+      </main>
+    )
   if (!products.length)
     return DESK ? (
       <main className="ui-door">
@@ -145,9 +173,11 @@ function Display({ shop, phone, open }: { shop: Shop; phone: boolean; open: (id:
   // front is the six artworks, and the room their names took is the pictures'. Each is still named to a screen
   // reader, with how it stands where a badge on it says so. A phone's shelf keeps the names, and so does the
   // whole store's page, where a piece is among books and chairs
-  const bare = art && !phone
+  // (Catalog has them with their titles under them, in a grid: each artwork whole in a tile of one shape, its
+  // name and nothing else beneath it, no price, by Dom's rule of 27 Nov that a price is seen once a thing is opened)
+  const bare = art && !phone && !catalog
   const list = (
-    <ol className={`ui-shop${art ? ' art' : ''}${bare ? ' bare' : ''}`}>
+    <ol className={`ui-shop${art && !catalog ? ' art' : ''}${bare ? ' bare' : ''}${catalog ? ' catalog' : ''}`}>
       {products.map((product) => {
         const badge = shelfBadge(shop.products, product, shop.orders)
         const shape = art ? (faceOf(product)?.aspect ?? 0.8) : null
@@ -248,6 +278,14 @@ export function App() {
   const phone = usePhone()
   const [answer, setAnswer] = useState<StoreAnswer | { status: 'loading' } | { status: 'down' }>({ status: 'loading' })
   const [place, setPlace] = useState<Place>(() => placeOf(window.location.search))
+  /** How the window these pages are in asks them to be dressed (desk.ts): asked as they are first drawn, so that
+   * they come light where the window is, and told again whenever it changes. */
+  const [dress, setDress] = useState<Dress>(() => {
+    const asked = (ROOM && DESK?.dressOf?.(ROOM)) || {}
+    lookAs(asked.look)
+    return asked
+  })
+  useEffect(() => lookAs(dress.look), [dress.look])
   /** Points spent this visit, shown beside the balance. */
   const [spent, setSpent] = useState(0)
 
@@ -283,7 +321,7 @@ export function App() {
   useEffect(() => {
     if (!DESK) return
     const here = window as Window & { shrugStore?: StoreInWindow }
-    here.shrugStore = { go: (to) => mover.current({ section: ROOM === 'yours' || (to.section === 'yours' && !ROOM) ? 'yours' : 'store', product: to.product }), reload: load, tint }
+    here.shrugStore = { go: (to) => mover.current({ section: ROOM === 'yours' || (to.section === 'yours' && !ROOM) ? 'yours' : 'store', product: to.product }), reload: load, tint, dress: setDress }
     return () => {
       delete here.shrugStore
     }
@@ -373,7 +411,7 @@ export function App() {
         // (made afresh for each thing, but not for the other way an art piece is sold: its page is turned to that by its slider, and keeps where the slider is)
         <ProductView key={`${waysOf(shop.products, product)[0]?.id ?? product.id}:${outs}`} shop={shop} visiting={visiting} product={product} phone={phone} backend={backend} go={go} onPlaced={placed} />
       ) : (
-        <Display shop={shop} phone={phone} open={(id) => go({ view: 'product', id })} />
+        <Display shop={shop} phone={phone} face={dress.face} open={(id) => go({ view: 'product', id })} />
       )
   } else {
     const gate =

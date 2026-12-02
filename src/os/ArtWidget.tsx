@@ -56,9 +56,9 @@ export function ArtWidget() {
   return (
     <button type="button" className="aw" aria-label={`Own: ${piece.name}, one of ${ART.length} pieces. Opens Own`} onClick={open}>
       <span className="aw__wall" aria-hidden>
-        {ART.map((one, i) => (
-          <img key={one.name} className="aw__pic" data-on={i === at % ART.length || undefined} src={one.flat.small} alt="" draggable={false} decoding="async" />
-        ))}
+        {/* (only the one showing, the one before it, which fades away, and the next, fetched ahead: with thirty-five
+            pieces, Dom's new ones of 1 Dec, the desk does not fetch every picture as it opens) */}
+        {ART.map((one, i) => (Math.abs(i - (at % ART.length)) <= 1 || (at % ART.length === ART.length - 1 && i === 0) || (at % ART.length === 0 && i === ART.length - 1) ? <img key={one.name} className="aw__pic" data-on={i === at % ART.length || undefined} src={one.flat.small} alt="" draggable={false} decoding="async" /> : null))}
       </span>
       <span className="aw__says" aria-hidden>
         <small>Own</small>

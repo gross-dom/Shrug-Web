@@ -3943,6 +3943,65 @@ button.storeback:focus-visible {
   color-scheme: dark;
 }
 
+/* Own (apps/Store.tsx) follows the desk's appearance (Dom, 1 Dec, late: "This app needs to work in dark and light mode, with
+   light mode showing the app with a white background style"): dark is the stores' black window, as above, with Cinematic | Gallery | Catalog in its bar's middle (the stores' control, .storeparts); light
+   is the same window in white, as a Mac draws a window in its light appearance, its bar and its ground white with
+   dark words, and the control of three parts in its light dress (Apple's: a pale grey track, the picked part
+   white, lifted by its shadow). The pages in the frame are told, and draw themselves light (store/src/app.css,
+   html[data-look='light']). (Another store's window would follow by the same `data-look` on its window and
+   `dress={{ look }}` on its frame.) */
+.ss-window.ownwin[data-look='light'] {
+  --ss-canvas: #fff;
+  color-scheme: light;
+  background: #fff;
+  box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.18), 0 32px 70px -12px rgba(2, 4, 30, 0.45), 0 10px 24px rgba(2, 4, 30, 0.18);
+}
+
+.ss-window.ownwin[data-look='light'] > .ss-window__bar,
+.ss-window.ownwin[data-look='light'] .storewin__body,
+.ss-window.ownwin[data-look='light'] .storewin__frame {
+  background: #fff;
+  color-scheme: light;
+}
+
+.ss-window.ownwin[data-look='light'] .storebar,
+.ss-window.ownwin[data-look='light'] .storebar__name {
+  color: #1d1d1f;
+}
+
+.ss-window.ownwin[data-look='light'] {
+  --storeback-ink: #6e6e73;
+  --storeback-ink-lit: #1d1d1f;
+  --storeback-lit: rgba(0, 0, 0, 0.06);
+  --storeback-ring: #1d1d1f;
+  /* (the control of three parts, the stores' one, apps/storefront.tsx StoreParts, in its light dress: Apple's pale grey
+     track, the picked part white and lifted by its shadow, dark words) */
+  --storeparts-track: rgba(118, 118, 128, 0.12);
+  --storeparts-lit: #fff;
+  --storeparts-ink: #1d1d1f;
+  --storeparts-shadow: 0 3px 8px rgba(0, 0, 0, 0.12), 0 3px 1px rgba(0, 0, 0, 0.04), inset 0 0 0 0.5px rgba(0, 0, 0, 0.04);
+  --storeparts-ring: #1d1d1f;
+}
+
+.ss-window.ownwin[data-look='light'] button.storebar__name:not([aria-current]):hover {
+  background: rgba(0, 0, 0, 0.06);
+}
+
+.ss-window.ownwin[data-look='light'] .storebar :where(button):focus-visible {
+  outline-color: #1d1d1f;
+}
+
+
+/* (where the system draws everything in its own few colours, the lit part, a ground, is gone: the picked part
+   is the system's highlight instead) */
+@media (forced-colors: active) {
+  .ss-window.ownwin .storeparts button[aria-selected='true'] {
+    background: Highlight;
+    color: HighlightText;
+    forced-color-adjust: none;
+  }
+}
+
 /* My VIP (apps/MyVip.tsx): the store's black window again. What is in it is drawn in styles/desk/myvip.css
    (the three doors to the stores that stood along its head went when it became a store itself: Dom, 1 Dec) */
 .myvip__body {

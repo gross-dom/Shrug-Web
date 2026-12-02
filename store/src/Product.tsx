@@ -13,6 +13,7 @@ import { aboutOf, faceOf, pagesOf, shotsOf, sidesOf, stopsOf, tileSizes, wholeSi
 import { PromoField, usePromo } from './promo'
 import { linkTo, NAMES, nameIn, ownTab, ROOM, SOLO, titleOf } from './room'
 import { Slide, type Slid } from './slide'
+import { AskDone, AskField, useRequest } from './collection'
 import { badgeOf, editionOf, keptOf, offCents, owned, pointsOf, readyOf, shipsOf, shipsWhen, shortOf } from './words'
 
 // One product to a screen: its pictures, then what it is and what it costs this member. The arrows on the
@@ -268,6 +269,10 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
   const way = wayOf(product)
   /** An art piece: its page has the slider, and is set out about it. */
   const art = product.kind === 'Art'
+  /** A piece of the .VIP Private Collection (shared/collection.ts): not sold. Its page has no slider, there being no
+   * price to slide to, and says the collection where the price, how it stands and the button were, with Request
+   * (collection.tsx). Its pictures and their switchers, its name and its size are as any piece's. */
+  const collected = art && !!product.collection
   // ---- An art piece's slider: its stops, where the thumb is, and which stop's pictures are showing
   /** Its stops, from the left: VIP, where it starts and nothing is sold, and then each way the piece is sold,
    * where its price falls on the track (shared/slide.ts). Each has its own pictures (pictures.ts); a piece
@@ -281,11 +286,11 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
   const stopOf = (id: string) => (id === ways[0]?.id ? 0 : Math.max(0, stops.findIndex((stop) => stop.way?.id === id)))
   /** Where the thumb is. It starts at the left end ("Starts on the first image and the slider"), but for a
    * page opened at the address of another way of the piece ("…, Museum"), which starts on that way's stop. */
-  const [slid, setSlid] = useState<Slid>(() => ({ stop: stopOf(product.id), at: 0, held: false }))
+  const [slid, setSlid] = useState<Slid>(() => ({ stop: collected ? 0 : stopOf(product.id), at: 0, held: false }))
   /** The stop the thumb is on; none, while it is between two. */
   const on = !art || slid.stop === null ? null : Math.min(slid.stop, stops.length - 1)
   /** The stop it was last on: its pictures are the ones that are paged through. */
-  const [home, setHome] = useState(() => stopOf(product.id))
+  const [home, setHome] = useState(() => (collected ? 0 : stopOf(product.id)))
   const shots = art ? (stops[Math.min(home, stops.length - 1)]?.shots ?? []) : shotsOf(product)
   /** Its pictures as they are paged through: one to a page, but for two tall photographs, which share one.
    * (An art piece's are each on a page of their own.) */
@@ -353,7 +358,7 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
     // by the slider, the slider goes to where that way is: its own stop, or for the first way, whose address
     // is the piece's own, the start
     const want = stopOf(product.id)
-    if (art && !slid.held && (want === 0 ? on === null || on > 1 : on !== want)) {
+    if (art && !collected && !slid.held && (want === 0 ? on === null || on > 1 : on !== want)) {
       setSlid({ stop: want, at: 0, held: false })
       setHome(want)
       setSeen(0)
@@ -673,7 +678,7 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
   // An art piece: its slider (Dom, 1 Dec, evening), where the switch between the two ways was (Dom, 30 Nov: "we
   // default to Acrylic + have a toggle switcher to Framed"). Each way is still its own product, at its own
   // price: on a way's stop the page is turned to it. The price over the thumb is the stop's own way's
-  const slider = art && stops.length > 1 && (
+  const slider = art && !collected && stops.length > 1 && (
     <Slide name="How it is made" stops={stops.map((stop) => ({ label: stop.label, at: stop.at, price: stop.way && wayOf(stop.way) === 'buy' && !stop.way.priceHidden ? (priceCents(stop.way) === 0 ? 'Free' : fmtCents(priceCents(stop.way))) : '' }))} slid={{ ...slid, stop: on }} onSlide={slide} />
   )
   /** What it is made of and how large it is, where Shrug has said (Dom, 30 Nov: "so that people know the details"). */
@@ -795,6 +800,27 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
         {press}
       </div>
     )
+  )
+  // A piece of the .VIP Private Collection: in place of its price, how it stands and Own, the collection's name,
+  // set as that line is (".VIP" firm, the rest quiet), and Request, the same plain white button (collection.tsx)
+  const ask = useRequest(titleOf(product))
+  const [mark, ...named] = (product.collection ?? '').split(' ')
+  const keptPress = (
+    <button type="button" className={`ui-btn plain${ask.step === 'done' ? ' off' : ''}`} data-busy={ask.step === 'sending' || undefined} disabled={ask.step === 'done' || ask.step === 'sending'} onClick={ask.press}>
+      {ask.button}
+    </button>
+  )
+  const keptRow = (
+    <>
+      <div className="ui-own ui-own--kept">
+        <p className="ui-own__says">
+          <b>{mark}</b> <span>{named.join(' ')}</span>
+        </p>
+        {ask.step === 'typing' ? null : keptPress}
+      </div>
+      <AskField ask={ask} />
+      <AskDone ask={ask} />
+    </>
   )
   /** For a visitor looking at something a member pays less for: the way to that price. */
   const vip = visiting && way === 'buy' && !!product.msrp && !product.priceHidden && !done && (
@@ -1061,6 +1087,8 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
               promo={entered.sent}
               cents={settledDue}
               stripeKey={shop.stripeKey}
+              // (on a page drawn light, Own's in the light appearance: Stripe's buttons in their pale dress. app.css, html[data-look='light'])
+              pale={document.documentElement.getAttribute('data-look') === 'light'}
               shipTo={typed}
               needsAddress={needsAddress}
               email={visiting ? email : undefined}
@@ -1133,7 +1161,16 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
               {!art && !elsewhere && way !== 'reserve' && !product.priceHidden && sums(true, true)}
               {/* (how an art piece stands, on a stop that sells it: its price is over the slider's thumb. The
                   line's room is kept while there is nothing to say) */}
-              {art && (
+              {collected && (
+                <>
+                  <p className="ui-own__says">
+                    <b>{mark}</b> <span>{named.join(' ')}</span>
+                  </p>
+                  <AskField ask={ask} />
+                  <AskDone ask={ask} />
+                </>
+              )}
+              {art && !collected && (
                 <p className="ui-own__says ui-own__says--slid">
                   {sells && figure && <b>{figure}</b>}
                   {sells && figure && <i aria-hidden="true"> · </i>}
@@ -1151,7 +1188,7 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
           ) : (
             <>
               {/* (an art piece's button is there once the slider is on a way it is sold: its room is kept meanwhile) */}
-              {art && !sells ? <span className="up-dock__room" /> : press}
+              {collected ? keptPress : art && !sells ? <span className="up-dock__room" /> : press}
               <div className="up-pager">
                 {all.length > 1 ? (
                   <span className="up-step">
@@ -1232,7 +1269,7 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
             {!art && !elsewhere && way !== 'reserve' && !product.priceHidden && sums(true, true)}
             {said}
             {vip}
-            {art || chair ? own : press}
+            {collected ? keptRow : art || chair ? own : press}
             {caption && <p className="t-sm t-3">{caption}</p>}
           </section>
         )}

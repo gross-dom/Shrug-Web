@@ -28,10 +28,38 @@ export interface Desk {
   /** The desk is a phone's: these pages are in one of the phone's apps, under its bar, and what the desk's
    * window draws around them (My VIP's doors to the stores) is theirs to draw. */
   readonly phone?: boolean
+  /** How the window a room's pages are in asks them to be dressed, as they are first drawn (`Dress`, below). */
+  dressOf?(room: Room): Dress | undefined
+  /** The address the desk knows them by: whoever is logged in, or else the one they gave My VIP this visit
+   * (src/os/forwhom.ts, in the desktop's folder: given, not proved). None, where it knows neither. */
+  known?(): string | null
+  /** Sends Shrug a request (the .VIP Private Collection's: collection.tsx) by the site's one way of writing to
+   * Shrug (src/phone/apps/outbox.ts, `postToShrug`, and api/message.js): 'demo' where the site is the demo and
+   * nothing is sent, 'failed' where it did not go. */
+  ask?(fields: Record<string, string>): Promise<'sent' | 'demo' | 'failed'>
+}
+
+/** The faces of Own's front (Dom, 1 Dec, late: "At the top of the 'Own' app in the nav, we should have a centre
+ * aligned Cinematic | Gallery | Catalog"): the artworks large with nothing written on them, as it was; the pieces
+ * framed and hung along one wall; and what can be bought now, with its titles. Chosen in the window's bar, and
+ * said in the desk's address (`?open=artstore&at=gallery`). */
+export const FACES = ['cinematic', 'gallery', 'catalog'] as const
+export type Face = (typeof FACES)[number]
+export const isFace = (at: string | null | undefined): at is Face => (FACES as readonly string[]).includes(at ?? '')
+
+/** How the window the pages are in asks them to be dressed: which face its front shows (Own's), and whether
+ * they are drawn light or dark, as the desk's appearance is (Own's follows it: Dom, 1 Dec, late, "This app needs
+ * to work in dark and light mode, with light mode showing the app with a white background style"). A window
+ * that asks for nothing has its pages dark, as they were drawn. */
+export interface Dress {
+  face?: Face
+  look?: 'light' | 'dark'
 }
 
 /** What the store leaves for the desk to ask of it. */
 export interface StoreInWindow {
+  /** Dress these pages so (above). */
+  dress?(dress: Dress): void
   go(place: { section: 'store' | 'yours'; product: string | null }): void
   /** Whoever is logged in has changed, or what they have: ask the server again. */
   reload(): void

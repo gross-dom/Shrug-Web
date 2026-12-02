@@ -564,6 +564,31 @@ const arrived = (p) => p.waitForFunction(() => !document.getElementById('boot') 
   await p.locator('.sb-slot[data-front] .wsp-chip', { hasText: 'Catalog' }).tap(); await p.waitForTimeout(1500)
   await run(p, 'phone Workspace, the catalogue', '.sb-slot[data-front]')
   await t.ctx.close()
+  // Own's three faces, a piece at Museum and its checkout, in the desk's dark appearance and in its light one, where
+  // Own is white (Dom, 1 Dec, late: "Cinematic | Gallery | Catalog… This app needs to work in dark and light mode,
+  // with light mode showing the app with a white background style")
+  for (const look of ['dark', 'light']) {
+    t = await A.open(browser, { device: 'desktop', base: BASE, goto: false, reducedMotion: true })
+    await t.ctx.addInitScript((l) => localStorage.setItem('shrug:appearance.v1', l), look)
+    p = t.page
+    await p.goto(BASE + '?still&open=artstore', { waitUntil: 'load' })
+    await arrived(p)
+    await F('store').locator('.ui-prod').first().waitFor({ timeout: 20000 }); await p.waitForTimeout(600)
+    await run(p, `desktop Own, ${look}: the window and its bar with Cinematic | Gallery | Catalog`, W('store'))
+    await runIn(await inside('store'), `desktop Own, ${look}: Cinematic`)
+    for (const face of ['Gallery', 'Catalog']) {
+      await p.locator(`${W('store')} [role=tab]`, { hasText: face }).click()
+      await F('store').locator(face === 'Gallery' ? '.ui-wall .ui-hung' : '.ui-shop.catalog .ui-prod').first().waitFor({ timeout: 20000 }); await p.waitForTimeout(600)
+      await runIn(await inside('store'), `desktop Own, ${look}: ${face}`)
+    }
+    await F('store').locator('.ui-prod').first().click(); await F('store').locator('.ui-slide').waitFor({ timeout: 20000 }); await p.waitForTimeout(400)
+    await A.slideTo(F('store'), 'Museum'); await p.waitForTimeout(500)
+    await run(p, `desktop Own, ${look}: the bar on a piece's page`, W('store'))
+    await runIn(await inside('store'), `desktop Own, ${look}: a piece at Museum, its price and "Ships in 2–3 weeks" beside the white button`)
+    await F('store').locator('.ui-own .ui-btn').click(); await F('store').locator('.ui-col.co').waitFor({ timeout: 20000 }); await p.waitForTimeout(700)
+    await runIn(await inside('store'), `desktop Own, ${look}: its checkout`)
+    await t.ctx.close()
+  }
   await browser.close()
   console.log(bad ? `${bad} violations` : 'no violations')
   process.exit(bad ? 1 : 0)

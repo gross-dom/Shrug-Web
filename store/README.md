@@ -452,7 +452,16 @@ The base is **Shrug**. The store reads it afresh on every visit, so a change the
     stop for each row, standing where the row's price falls on a scale of $0 to $500, and the last
     at the end whatever it costs (`shared/slide.ts`); each row has its own price, and an order is of
     the row that was bought. The photographs each stop shows are named on the piece's line in
-    `src/pictures.ts` (`PIECES`).
+    `src/pictures.ts` (`PIECES`). The line beside the button says the price and how it stands:
+    "Available now", or for Museum "Ships in 2–3 weeks" (the demo's `shipsIn`; the live catalogue would
+    need a text field, `Ships in`, on the Museum rows: it has none yet, so the live store says
+    "Available now" of Museum until it does).
+  - The .VIP Private Collection (`shared/collection.ts`): one piece, named there, is not sold. Its page
+    has no slider and says ".VIP Private Collection" with **Request**, which asks only for an email and
+    sends it to Shrug by the site's message function (`api/message.js`, closed until it is configured;
+    in the demo nothing is sent). The live catalogue would need a `Collection` field on the piece's rows.
+  - The twenty-nine pieces that came after the six are named in `shared/new-art.ts` (file → name: rename
+    one there). Each is its artwork alone; in the demo each is sold as the six are, with no size said.
   - `Options` is a list to choose one from, separated by commas.
   - `Description` is the one line under its name.
   - `Picture` is shown in the store, and can hold several: the first is the one in the display. (The
@@ -658,6 +667,12 @@ sends whoever opened it on to the same place before anything is drawn (`src/main
 and `/vip/store/` with no room (the store standing by itself, with its own bar) are as they were. The desk
 is told what the frame is showing (`showing` in `src/App.tsx`, once the shelf has that product), so the
 desk's own address names it too.
+
+**How a window asks its pages to be dressed** (`Dress` in `src/desk.ts`): which face of Own's front to show
+(Cinematic, Gallery or Catalog: `/?open=artstore&at=gallery`) and whether to be drawn light or dark. The
+pages ask as they are drawn (`shrugDesk.dressOf`) and are told when it changes (`shrugStore.dress`). Light is
+`html[data-look='light']` in `src/app.css`: the same variables given Apple's light values. Own asks for the
+desk's appearance; any other window could, by passing `dress={{ look }}` to its frame.
 
 ## Emails
 

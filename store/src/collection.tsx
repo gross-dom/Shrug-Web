@@ -1,0 +1,114 @@
+import { useEffect, useRef, useState } from 'react'
+import { domainOf } from '../shared/rules'
+import { DESK } from './desk'
+
+// The .VIP Private Collection's request (Dom, 1 Dec, late: "Inside 'Own' add: .VIP (dot) Private Collection
+// (Request) <- Instead of price/available now/own. For one product so that we can see how it looks. They will
+// need to add their email to do this"). The piece in it (shared/collection.ts) is not sold: its page says the
+// collection's name where a price and a button were, and Request.
+//
+// Request needs their email, and only that: it is not a log-in. Someone the desk knows (logged in, or who gave
+// My VIP an address this visit: the desk is asked, desk.ts `known`) is asked nothing more and is shown "Request as
+// <their address>" to confirm. Anyone else is asked for an address in place, in one field, in the manner of My
+// VIP's own pane (the label inside it, a round arrow at its end, Return). Then it says once, plainly, that it was
+// requested, and the button rests as "Requested" for the rest of the visit. It reaches Shrug by the site's one way
+// of writing to it (desk.ts `ask`: src/phone/apps/outbox.ts and api/message.js, in the desktop's folder). In the
+// demo nothing is sent, and the line under it says so, as the demo's own lines do.
+
+/** The pieces requested this visit: their buttons rest as "Requested". */
+const requested = new Set<string>()
+
+export type Asking = 'idle' | 'confirm' | 'typing' | 'sending' | 'done'
+
+/** Whether what was typed is an address, by its shape (as My VIP's pane and Log In ask). */
+const isAddress = (typed: string) => typed.trim().length <= 254 && !!domainOf(typed.trim())
+
+export function useRequest(piece: string, send: ((fields: Record<string, string>) => Promise<'sent' | 'demo' | 'failed'>) | null = DESK?.ask ?? null, knownAs: () => string | null = () => DESK?.known?.() ?? null) {
+  const [step, setStep] = useState<Asking>(() => (requested.has(piece) ? 'done' : 'idle'))
+  /** Requested on this page just now: the line that says so is shown (once; not on coming back to the piece). */
+  const [just, setJust] = useState<'sent' | 'demo' | null>(null)
+  const [typed, setTyped] = useState('')
+  const [said, setSaid] = useState('')
+  const [as, setAs] = useState<string | null>(null)
+  /** They are typing an address (and not confirming one the desk knows). */
+  const [byField, setByField] = useState(false)
+  const field = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    if (step === 'typing') field.current?.focus()
+  }, [step])
+
+  const go = async (email: string) => {
+    setStep('sending')
+    setSaid('')
+    const answer = send ? await send({ via: 'private-collection', email, from: email, subject: `.VIP Private Collection: ${piece}`, text: `A request for ${piece}, in the .VIP Private Collection, from ${email}.` }) : 'failed'
+    if (answer === 'failed') {
+      setStep(byField ? 'typing' : 'confirm')
+      setSaid('That didn’t go through. Try again.')
+      return
+    }
+    requested.add(piece)
+    setJust(answer)
+    setStep('done')
+  }
+  /** Request, pressed: someone known is asked to confirm; anyone else is asked for an address. */
+  const press = () => {
+    if (step === 'confirm' && as) return void go(as)
+    if (step !== 'idle') return
+    const known = knownAs()
+    setAs(known)
+    setByField(!known)
+    setStep(known ? 'confirm' : 'typing')
+  }
+  /** The address typed, sent with the arrow or Return. */
+  const submit = () => {
+    if (step !== 'typing') return
+    if (!isAddress(typed)) return setSaid(typed.trim() ? 'That isn’t an email address.' : 'Enter your email.')
+    setAs(typed.trim().toLowerCase())
+    void go(typed.trim().toLowerCase())
+  }
+  const button = step === 'done' ? 'Requested' : step === 'confirm' || (step === 'sending' && !byField) ? `Request as ${as}` : 'Request'
+  return { step, just, typed, said, field, button, byField, press, submit, type: (next: string) => (setTyped(next), setSaid('')) }
+}
+
+/** The field an address is typed into, in place, and what it says when what was typed is not one. */
+export function AskField({ ask, label = 'Email' }: { ask: ReturnType<typeof useRequest>; label?: string }) {
+  if (!ask.byField || (ask.step !== 'typing' && ask.step !== 'sending')) return null
+  return (
+    <form className="ui-ask" onSubmit={(e) => (e.preventDefault(), ask.submit())} noValidate>
+      <label className="ui-ask__field">
+        <input ref={ask.field} type="email" inputMode="email" autoComplete="email" autoCapitalize="none" spellCheck={false} placeholder=" " value={ask.typed} aria-invalid={!!ask.said || undefined} aria-describedby={ask.said ? 'ui-ask-said' : undefined} onChange={(e) => ask.type(e.target.value)} disabled={ask.step === 'sending'} />
+        <span>{label}</span>
+        <button type="submit" className="ui-ask__go" aria-label="Request" disabled={!ask.typed.trim() || ask.step === 'sending'}>
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M3 8h9M8.5 4l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </button>
+      </label>
+      <p className="ui-ask__said" id="ui-ask-said" role="alert">
+        {ask.said}
+      </p>
+    </form>
+  )
+}
+
+/** What is said once it is requested: plainly, once; and in the demo, that nothing was sent. */
+export function AskDone({ ask }: { ask: ReturnType<typeof useRequest> }) {
+  return (
+    <>
+      <p className="ui-ask__done" role="status">
+        {ask.just ? (
+          <>
+            Requested. We’ll write to you about it.
+            {ask.just === 'demo' && <small>Demo: nothing was sent.</small>}
+          </>
+        ) : null}
+      </p>
+      {/* (a request that did not go, from someone who was confirming: said here, since there is no field to say it under) */}
+      {ask.said && !ask.byField && (
+        <p className="ui-note" role="alert">
+          {ask.said}
+        </p>
+      )}
+    </>
+  )
+}

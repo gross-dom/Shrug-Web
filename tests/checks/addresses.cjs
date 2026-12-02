@@ -75,6 +75,8 @@ const check = (name, ok, detail = '') => {
     ['?open=portfolio+vip', 'myvip', ''],
     ['?open=vip', 'myvip', ''],
     ['?open=artstore', 'store', ''],
+    // (a face of Own's front on the desk, Dom, 1 Dec, late: the phone's Own has its one shelf, and opens on it)
+    ['?open=artstore&at=gallery', 'store', ''],
     ['?open=books', 'books', ''],
     // (the desk's Book Store has two faces, and Catalog has an address of its own: a phone's Book Store is one
     // shelf with everything on it, so that address is Read's front there, and names no book)

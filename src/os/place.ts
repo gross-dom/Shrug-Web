@@ -6,6 +6,7 @@ import { SITE } from '../data/site'
 import { ALL_PAINTS } from '../data/workspace'
 import { bookView, contactsFor, conversationView, FAQS_FOLDER, MY_CARD, noteView, pieceView, STUDIO } from '../phone/apps/routes'
 import { ALIASES, APP_IDS, type AppId } from './apps'
+import { isFace } from '../../store/src/desk'
 import { BOOK_CATALOG } from './doors'
 
 // Where a visitor is, as an address says it: `?open=portfolio&at=varda` is the
@@ -121,7 +122,8 @@ export function placeOfSpot(spot: Spot): { stack?: string[]; sheet: string | nul
   // A store, on a thing of its own: the piece's page over Own's shelf, the book's over the Book Store, and for
   // a chair the studio (whoever arrives has had its color picked for them: os/Desktop.tsx). My VIP has no
   // screen of its own for the card, and opens as it does
-  if (spot.app === 'store' && spot.at) return { stack: [pieceView(spot.at)], sheet: null }
+  // (Own's faces, `?open=artstore&at=gallery`, are the desk's window's: the phone's Own has its one shelf, and opens on it)
+  if (spot.app === 'store' && spot.at && !isFace(spot.at)) return { stack: [pieceView(spot.at)], sheet: null }
   // (the desk's Book Store has two faces, and an address may name the second, Catalog: a phone's Book Store is
   // one shelf with everything on it, so that is its front: os/doors.ts, BOOK_CATALOG)
   if (spot.app === 'books' && spot.at && spot.at !== BOOK_CATALOG) return { stack: [bookView(spot.at)], sheet: null }

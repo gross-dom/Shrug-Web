@@ -1,5 +1,6 @@
 import { MORE_COLORS } from '../shared/colors'
 import { finishOf, pieceOf, type Finish, type Product } from '../shared/rules'
+import { NEW_ART } from '../shared/new-art'
 import CHAIR_PHOTOS from './chair-photos.json'
 
 // A product's photographs. The ones Shrug has supplied are kept with the pages (store/public/pictures), each
@@ -87,6 +88,37 @@ const SIZES: Record<string, number[][]> = {
   // (the sixth, as Dom supplied it on 1 Dec: "Main Image", the artwork itself, and "Framed", the piece framed, on
   // a shelf; and a third, of the evening, the piece framed on a plain wall)
   'art-an-extraordinary-life': [[580, 1374, 1800, 1832], [760, 1800, 1013, 2400], [760, 1800, 1012, 2400]],
+  // (the twenty-nine that came after the six, as Dom supplied them late on 1 Dec, each its artwork alone: the branch
+  // assets/art-new, shared/new-art.ts. Only these web sizes are kept here, not his originals)
+  'art-sam-altman': [[760, 1800, 1200, 2400]],
+  'art-geek-power': [[507, 1200, 1800, 1600]],
+  'art-dr-elon': [[760, 1800, 1200, 2400]],
+  'art-future-of-war': [[507, 1200, 1800, 1600]],
+  'art-channeling-mcluhan': [[507, 1200, 1800, 1600]],
+  'art-walter-wriston': [[507, 1200, 1800, 1600]],
+  'art-charge': [[507, 1200, 1800, 1600]],
+  'art-george-gilder': [[507, 1200, 1800, 1600]],
+  'art-media-company': [[760, 1800, 1200, 2400]],
+  'art-free': [[507, 1200, 1800, 1600]],
+  'art-steph-curry': [[507, 1200, 1800, 1600]],
+  'art-michael-jordan': [[507, 1200, 1800, 1600]],
+  'art-get-rich-quick': [[507, 1200, 1800, 1600]],
+  'art-goes-hollywood': [[760, 1800, 1200, 2400]],
+  'art-something-s-off': [[581, 1377, 1800, 1835]],
+  'art-rocket-launch': [[581, 1377, 1800, 1835]],
+  'art-rocket-woman': [[551, 1305, 1800, 1740]],
+  'art-boardroom': [[533, 1262, 1800, 1683]],
+  'art-alex-karp': [[608, 1440, 1800, 1920]],
+  'art-populist-capitalist': [[580, 1374, 1800, 1832]],
+  'art-tesla-roadster': [[581, 1377, 1800, 1835]],
+  'art-winning': [[608, 1440, 1800, 1920]],
+  'art-pattern-breakers': [[608, 1440, 1800, 1920]],
+  'art-ronnie-fieg': [[597, 1414, 1800, 1886]],
+  'art-elon-musk': [[608, 1440, 1800, 1920]],
+  'art-philanthropists': [[608, 1440, 1800, 1920]],
+  'art-self-made-women': [[608, 1440, 1800, 1920]],
+  'art-self-made-americans': [[608, 1440, 1800, 1920]],
+  'art-ride-of-a-lifetime': [[597, 1414, 1800, 1886]],
   'ws-catalog': [[760, 1734, 1220], [760, 1800, 1012, 2400], [760, 1800, 1008, 2400], [760, 1800, 1011, 2400]],
   'shrug-2027': [[608, 1122, 1402], [608, 1122, 1402]],
   // (Build the Future, as Dom supplied it on 1 Dec: its cover on a grey ground, which leads, and four of its spreads.
@@ -286,6 +318,9 @@ const PIECES: Piece[] = [
   { name: 'Return of the Jedi', slug: 'art-return-of-the-jedi', artwork: 3, acrylic: [1, 2], museum: [] },
   { name: 'Tesla Flying', slug: 'art-tesla-flying', artwork: 3, acrylic: [1, 2], museum: [{ file: 4, shows: 'framed, on a shelf' }] },
   { name: 'An Extraordinary Life', slug: 'art-an-extraordinary-life', artwork: 1, acrylic: [], museum: [{ file: 2, shows: 'framed, on a shelf' }, { file: 3, shows: 'framed, on a wall', fills: true }] },
+  // (the pieces that came after the six, shared/new-art.ts: each its artwork and nothing else, so that every stop
+  // of its page shows the artwork, as the three with no photograph of them framed do at Museum)
+  ...Object.values(NEW_ART).map((name): Piece => ({ name, slug: `art-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')}`, artwork: 1, acrylic: [], museum: [] })),
 ]
 
 /** A piece's pictures at each stop, as they are drawn. Each says what it shows. */

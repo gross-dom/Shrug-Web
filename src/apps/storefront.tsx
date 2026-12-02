@@ -2,7 +2,7 @@ import { forwardRef, useEffect, useImperativeHandle, useRef, useState, type Keyb
 import { ChevronLeft } from 'lucide-react'
 import { POINTS } from '../../store/shared/rules'
 import { PointsMark } from '../../store/src/brand'
-import type { Desk, Room, StoreInWindow } from '../../store/src/desk'
+import type { Desk, Dress, Room, StoreInWindow } from '../../store/src/desk'
 import { account, askLogIn, refreshAccount } from '../os/account'
 import type { AppId } from '../os/apps'
 import { knock, SETTINGS_PAGE } from '../os/doors'
@@ -10,6 +10,8 @@ import { launchApp } from '../os/launch'
 import { checkingOut, loadShop, looked } from '../os/shop'
 import { useStore } from '../os/store'
 import { focusApp, wm } from '../os/wm'
+import { forWhom } from '../os/forwhom'
+import { postToShrug } from '../phone/apps/outbox'
 
 // The store's own pages, in a frame, for whichever of the desk's windows sells something.
 //
@@ -37,7 +39,7 @@ export const addressOf = (room: Room, product?: string | null) => `${SHELVES}?k=
 
 // ---- What the desk leaves for the pages in a frame to ask of it
 
-const rooms: Partial<Record<Room, { at: (place: Place) => void; reload: () => void }>> = {}
+const rooms: Partial<Record<Room, { at: (place: Place) => void; reload: () => void; dress?: () => Dress | undefined }>> = {}
 /** And the windows that show one thing of a room's and sell it there (ModRetro's, which has a book), by name. */
 const hosts: Record<string, { at: (place: Place) => void; reload: () => void } | undefined> = {}
 const desk: Desk = {
@@ -63,6 +65,14 @@ const desk: Desk = {
   get phone() {
     return wm.get().compact
   },
+  // (how the window a room's pages are in asks them to be dressed: Own's face, and its appearance)
+  dressOf: (room) => rooms[room]?.dress?.(),
+  // (who the desk knows them as, and the way a request reaches Shrug: the .VIP Private Collection's, store/src/collection.tsx)
+  known: () => {
+    const now = account.get()
+    return now.status === 'member' ? now.email : forWhom.get().email
+  },
+  ask: (fields) => postToShrug(fields),
 }
 if (typeof window !== 'undefined') (window as Window & { shrugDesk?: Desk }).shrugDesk = desk
 
@@ -95,8 +105,8 @@ export interface FrameHandle {
 
 /** A room's pages, in a frame that fills what it is put in. The window it is in is told where the pages are
  * (`onAt`: a product, or the front) and which page the frame has come to (`onPage`: the card's, or the store's). */
-export const StoreFrame = forwardRef<FrameHandle, { room: Room; title: string; first?: string; /** The window is not the room's own: its name (as the pages are told it, ?solo=) and which app it is. */ host?: { name: string; app: AppId }; onAt?: (place: Place) => void; onPage?: (page: 'card' | 'store') => void; /** Told when the pages come to a checkout, and when they leave it. */ onCheckout?: (on: boolean) => void }>(
-  function StoreFrame({ room, title, first, host, onAt, onPage, onCheckout }, handle) {
+export const StoreFrame = forwardRef<FrameHandle, { room: Room; title: string; first?: string; /** The window is not the room's own: its name (as the pages are told it, ?solo=) and which app it is. */ host?: { name: string; app: AppId }; onAt?: (place: Place) => void; onPage?: (page: 'card' | 'store') => void; /** Told when the pages come to a checkout, and when they leave it. */ onCheckout?: (on: boolean) => void; /** How the pages are asked to be dressed: a face of the front, light or dark (store/src/desk.ts, Dress). Own asks; a window that does not has them as they were drawn. */ dress?: Dress }>(
+  function StoreFrame({ room, title, first, host, onAt, onPage, onCheckout, dress }, handle) {
     const solo = host ? `&solo=${encodeURIComponent(host.name)}` : ''
     const frame = useRef<HTMLIFrameElement>(null)
     // (who is logged in, and what they are called: the pages show both, a name on a card for one, so they ask
@@ -104,8 +114,8 @@ export const StoreFrame = forwardRef<FrameHandle, { room: Room; title: string; f
     const who = useStore(account, (s) => (s.status === 'member' ? `${s.email}|${s.name.trim()}` : s.status === 'anon' ? '' : null))
     const [src] = useState(() => first ?? addressOf(room))
     const page = useRef<'card' | 'store'>('store')
-    const heard = useRef({ onAt, onPage, onCheckout })
-    heard.current = { onAt, onPage, onCheckout }
+    const heard = useRef({ onAt, onPage, onCheckout, dress })
+    heard.current = { onAt, onPage, onCheckout, dress }
 
     const inside = () => {
       try {
@@ -132,6 +142,7 @@ export const StoreFrame = forwardRef<FrameHandle, { room: Room; title: string; f
       const mine = {
         at: (place: Place) => heard.current.onAt?.(place),
         reload: () => inside()?.shrugStore?.reload(),
+        dress: () => heard.current.dress,
       }
       if (host) hosts[host.name] = mine
       else rooms[room] = mine
@@ -140,6 +151,10 @@ export const StoreFrame = forwardRef<FrameHandle, { room: Room; title: string; f
         else delete rooms[room]
       }
     }, [room, host?.name]) // eslint-disable-line react-hooks/exhaustive-deps
+    // (the pages ask how they are dressed as they are drawn, `desk.dressOf`; told again whenever it changes)
+    useEffect(() => {
+      if (dress) inside()?.shrugStore?.dress?.(dress)
+    }, [dress?.face, dress?.look]) // eslint-disable-line react-hooks/exhaustive-deps
 
     // Each page the frame comes to: which it is, and what the window needs of it. A press inside the frame is a
     // press on this window, and anything done in there keeps the screen saver away

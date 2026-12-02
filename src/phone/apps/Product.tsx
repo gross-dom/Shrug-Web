@@ -2,7 +2,10 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { dueCents, finishOf, fmtCents, has, mostPoints, pieceOf, POINTS, postageCents, priceCents, soldOut, waysOf, wayOf, type Product } from '../../../store/shared/rules'
 import { shotsOf, type Shot } from '../../../store/src/pictures'
 import { keptOf, owned, readyOf, shipsOf, shipsWhen } from '../../../store/src/words'
-import { askLogIn } from '../../os/account'
+import { account, askLogIn } from '../../os/account'
+import { forWhom } from '../../os/forwhom'
+import { useRequest } from '../../../store/src/collection'
+import { postToShrug } from './outbox'
 import { looked, useShop } from '../../os/shop'
 import { haptic } from '../native'
 import { BackButton, Screen } from '../ui'
@@ -169,6 +172,11 @@ export function ProductPage({ id, back }: { id: string; back: string }) {
   useEffect(() => {
     if (showing) looked(showing)
   }, [showing])
+  // (a request for a piece of the .VIP Private Collection, below: asked for here, before anything is returned early, as every hook is)
+  const ask = useRequest(product ? pieceOf(product) : '', postToShrug, () => {
+    const now = account.get()
+    return now.status === 'member' ? now.email : forWhom.get().email
+  })
 
   if (!got || !product)
     return (
@@ -239,12 +247,15 @@ export function ProductPage({ id, back }: { id: string; back: string }) {
   const name = pieceOf(product)
   /** Beside an art piece's price at the foot: how it stands, in a word or two. */
   const stands = product.kind !== 'Art' || way !== 'buy' ? '' : out ? 'Sold out' : product.status === 'Pre-order' ? (sent ? `Ships ${sent}` : 'Pre-order') : readyOf(product)
+  // A piece of the .VIP Private Collection is not sold (store/shared/collection.ts; Dom, 1 Dec, late): the collection is said
+  // where its price and how it stands are, its button is Request, and it asks only for an email (store/src/collection.tsx)
+  const collected = product.kind === 'Art' && !!product.collection
 
   return (
     <Screen
       title={name}
       large
-      subtitle={[each, said].filter(Boolean).join(' · ')}
+      subtitle={collected ? (product.collection ?? '') : [each, said].filter(Boolean).join(' · ')}
       tone="grouped"
       // (a photograph looked at whole is on white, to the screen's every edge, and the bar's arrow puts it away)
       ground={looking ? '#ffffff' : undefined}
@@ -255,7 +266,13 @@ export function ProductPage({ id, back }: { id: string; back: string }) {
       foot={
         <div className="ios-glass pd-buy" role="region" aria-label={`Buy ${name}`}>
           <span className="pd-buy__price">
-            {figure && (
+            {collected && (
+              <b>
+                {(product.collection ?? '').split(' ')[0]}
+                <i> {(product.collection ?? '').split(' ').slice(1).join(' ')}</i>
+              </b>
+            )}
+            {!collected && figure && (
               <b>
                 {figure}
                 {stands && <i> · {stands}</i>}
@@ -263,13 +280,19 @@ export function ProductPage({ id, back }: { id: string; back: string }) {
             )}
             {under && <small>{under}</small>}
           </span>
-          <button type="button" className="pd-buy__go" disabled={button.off} onClick={() => (haptic(), button.act?.())}>
-            {button.text}
-          </button>
+          {collected ? (
+            <button type="button" className="pd-buy__go pd-buy__go--ask" disabled={ask.step === 'done' || ask.step === 'sending' || ask.step === 'typing'} onClick={() => (haptic(), ask.press())}>
+              {ask.button}
+            </button>
+          ) : (
+            <button type="button" className="pd-buy__go" disabled={button.off} onClick={() => (haptic(), button.act?.())}>
+              {button.text}
+            </button>
+          )}
         </div>
       }
     >
-      {ways.length > 1 && (
+      {ways.length > 1 && !collected && (
         <div className="pd-ways" role="group" aria-label="How it is made">
           {ways.map((way) => (
             <button key={way.id} type="button" aria-pressed={way.id === product.id} onClick={() => (haptic(), setChosen(way.id))}>
@@ -281,6 +304,23 @@ export function ProductPage({ id, back }: { id: string; back: string }) {
       {/* (made afresh for each way an art piece is sold: each has its own photographs, and begins at its first) */}
       <Gallery key={product.id} product={product} name={name} shots={shots} drawn={drawnOn(shop.products, opened ?? product)} onWhole={setWhole} />
       <div className="pd-info">
+        {/* (a request for a piece of the .VIP Private Collection: the address, where nobody is known, and what is said once it is asked for) */}
+        {collected && ask.byField && (ask.step === 'typing' || ask.step === 'sending') && (
+          <form className="pd-ask" onSubmit={(e) => (e.preventDefault(), ask.submit())} noValidate>
+            <input ref={ask.field} type="email" inputMode="email" autoComplete="email" autoCapitalize="none" spellCheck={false} placeholder="Email" aria-label="Email" value={ask.typed} aria-invalid={!!ask.said || undefined} disabled={ask.step === 'sending'} onChange={(e) => ask.type(e.target.value)} />
+            <button type="submit" aria-label="Request" disabled={!ask.typed.trim() || ask.step === 'sending'}>
+              <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M3 8h9M8.5 4l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </button>
+          </form>
+        )}
+        {collected && ask.said && <p className="pd-words pd-ask__said" role="alert">{ask.said}</p>}
+        {collected && (
+          <p className="pd-words" role="status">
+            {ask.just ? `Requested. We’ll write to you about it.${ask.just === 'demo' ? ' Demo: nothing was sent.' : ''}` : ''}
+          </p>
+        )}
         {product.description && <p className="pd-words">{product.description}</p>}
         {kept && <p className="pd-words">{kept}</p>}
         {product.status === 'Pre-order' && way === 'reserve' && !asked && !bought && <p className="pd-words">Reserve a copy and we’ll let you know when it’s ready.{dated ? ` It ships ${dated}.` : ''}</p>}

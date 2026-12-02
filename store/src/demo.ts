@@ -1,5 +1,7 @@
 import { awardFor, countOf, discounted, dueCents, fmtPoints, forVisitor, listingOfViewer, manyOf, mayHave, numberOf, onFile, POINTS, priceFor, promoLine, promoOf, PUBLIC, refusalOf, STARTING_POINTS, takesPromo, times, updateOf, VISITOR, wayOf, type Listing, type Member, type Order, type OrderStatus, type Price, type Promo, type Product, type Update, type Viewer } from '../shared/rules'
 import { ART_LINES, ART_SIZE } from '../shared/art'
+import { PRIVATE_COLLECTION } from '../shared/collection'
+import { NEW_ART } from '../shared/new-art'
 import { BOOK_LINES } from '../shared/books'
 import { COLOR_LINES, MORE_COLORS } from '../shared/colors'
 import { LOVED_LINES } from '../shared/loved'
@@ -86,7 +88,9 @@ const LOVED: Product[] = [
 ]
 
 /** The pieces, by the names Shrug gives them (Dom, 26 Nov; the sixth, 1 Dec: "Call it An Extraordinary Life"). One with no name here would go by its number. */
-const PIECES = ['America Must Win', 'Becoming Steve Jobs', 'Outatime', 'Return of the Jedi', 'Tesla Flying', 'An Extraordinary Life']
+const SIX = 6
+/** …and after them the new pieces, in their order (shared/new-art.ts). */
+const PIECES = ['America Must Win', 'Becoming Steve Jobs', 'Outatime', 'Return of the Jedi', 'Tesla Flying', 'An Extraordinary Life', ...Object.values(NEW_ART)]
 /** What a piece costs each way it is sold, in dollars: the one place the two prices are kept. On acrylic it is
  * $150. Museum, the framed one, is $340 (Dom, 1 Dec: "Museum costs $340"; it was $220 from 30 Nov until then).
  * The slider on a piece's page runs from $0 to $500 and has Museum at its end whatever it costs (shared/slide.ts),
@@ -101,11 +105,17 @@ const ART_SHIPS: Partial<Record<keyof typeof ART_DOLLARS, string>> = { Museum: '
  * ("Remove 50 of 50 left from ArtStore completely"), and nothing is charged to send one ("Remove shipping from
  * Art pieces"): it is still posted, so an address is asked for. What each is made of is the way it is sold,
  * and each is 11 by 17 inches (Dom, 1 Dec). */
+// (The pieces that came after the six, shared/new-art.ts, are sold the same two ways at the same prices, which is
+// the lead's reading, to be confirmed with Dom: he named neither. They have no line, "no descriptions", and no
+// size is said of them: nothing has said how large they are)
 const art = (n: number): Product[] => {
   const name = PIECES[n - 1] ?? `Art No. ${n}`
+  const first = n <= SIX
   // (its line says what is in it, and its size is every piece's: Dom, 1 Dec, shared/art.ts. Its line is not on
   // its page in Own any more, "Replace size for description": the phone's own page and 2002's still say it)
-  const one = (id: string, finish: keyof typeof ART_DOLLARS) => item(id, `${name}, ${finish}`, { kind: 'Art', points: ART_DOLLARS[finish] * 10, needsAddress: true, description: ART_LINES[name.toLowerCase()] ?? '', material: finish, size: ART_SIZE, shipsIn: ART_SHIPS[finish] ?? null })
+  // (the one piece in the .VIP Private Collection, shared/collection.ts, is kept there and not sold)
+  const kept = name === PRIVATE_COLLECTION.piece ? { collection: PRIVATE_COLLECTION.name } : {}
+  const one = (id: string, finish: keyof typeof ART_DOLLARS) => item(id, `${name}, ${finish}`, { kind: 'Art', points: ART_DOLLARS[finish] * 10, needsAddress: true, description: first ? (ART_LINES[name.toLowerCase()] ?? '') : '', material: finish, ...(first ? { size: ART_SIZE } : {}), shipsIn: ART_SHIPS[finish] ?? null, ...kept })
   return [one(`art-${n}`, 'Acrylic'), one(`art-${n}-framed`, 'Museum')]
 }
 
@@ -122,7 +132,7 @@ const SHELVES: Product[] = [
   book('catalog', 'WS Catalog', 100),
   // (after Shrug's own: the books it likes, which are bought on Amazon)
   ...LOVED,
-  ...[1, 2, 3, 4, 5, 6].flatMap(art),
+  ...PIECES.map((_, n) => n + 1).flatMap(art),
   chair('chair-matte-black', 'Matte Leather', 1000, 1200),
   chair('chair-scuderia-red', 'Scuderia Red', 1100, 1300),
   chair('chair-solar-orange', 'Solar Orange', 1100, 1300),

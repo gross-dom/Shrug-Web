@@ -1775,3 +1775,388 @@ html[data-tint] .co-select {
   background-color: var(--surface-2);
   color: var(--tint-ink);
 }
+
+/* ---- Own's front, its three faces (Dom, 1 Dec, late: "Cinematic | Gallery | Catalog"; App.tsx, Wall.tsx).
+   Cinematic is the mosaic above (.ui-shop.art.bare). ---- */
+
+/* Gallery: one wall, seen straight on, the pieces hung along it in a line a little above the middle, as eye
+   level is on a wall, with room between them. It runs the window's whole width and height, and is walked along
+   sideways (Wall.tsx); each end has half a window of wall, so that the first and the last can stand in the
+   middle. A deep warm grey in the dark, lit in a pool over each piece */
+.ui-wall {
+  position: absolute;
+  inset: 0;
+  --wall: #26221f;
+  --pool: rgba(255, 236, 212, 0.15);
+  --art-h: clamp(150px, 38vh, 360px);
+  background: radial-gradient(140% 90% at 50% 120%, #1b1816, transparent 60%), var(--wall);
+}
+
+.ui-wall__row {
+  display: flex;
+  align-items: center;
+  gap: clamp(72px, 10vw, 150px);
+  height: 100%;
+  padding: 0 50vw 7vh;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+  cursor: grab;
+}
+
+.ui-wall__row::-webkit-scrollbar {
+  display: none;
+}
+
+.ui-wall__row[data-dragging] {
+  cursor: grabbing;
+}
+
+.ui-hung {
+  position: relative;
+  flex: none;
+}
+
+/* (its light, from above: a pool on the wall over and round the piece, which moves with it along the wall) */
+.ui-hung::before {
+  content: '';
+  position: absolute;
+  top: -60vh;
+  right: -45%;
+  bottom: -18%;
+  left: -45%;
+  background: radial-gradient(closest-side at 50% 62%, var(--pool), transparent);
+  pointer-events: none;
+}
+
+.ui-hung a {
+  position: relative;
+  display: block;
+  border-radius: 2px;
+  -webkit-user-drag: none;
+}
+
+.ui-hung a:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 10px;
+}
+
+/* The frame: a thin dark wood moulding, a white mat, and the artwork, whole, at its own proportions (--a), all
+   the pieces at one height; a soft shadow thrown on the wall under it */
+.ui-hung__frame {
+  display: block;
+  padding: 9px;
+  background: linear-gradient(135deg, #4b3627, #2b1d13 45%, #3e2c1f 70%, #24180f);
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 0, 0, 0.35),
+    inset 1px 1px 0 rgba(255, 255, 255, 0.1),
+    0 26px 44px -22px rgba(0, 0, 0, 0.7),
+    0 8px 16px -8px rgba(0, 0, 0, 0.45);
+}
+
+.ui-hung__mat {
+  display: block;
+  padding: calc(var(--art-h) * 0.12);
+  background: #f8f6f1;
+  box-shadow:
+    inset 0 2px 5px rgba(0, 0, 0, 0.22),
+    inset 0 0 0 1px rgba(0, 0, 0, 0.06);
+}
+
+.ui-hung__mat img,
+.ui-hung__none {
+  display: block;
+  width: auto;
+  height: var(--art-h);
+  aspect-ratio: var(--a, 0.8);
+  object-fit: contain;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.12);
+  -webkit-user-drag: none;
+}
+
+.ui-hung__none {
+  background: var(--surface-2);
+}
+
+/* Catalog: what can be bought now, a grid of pictures with each piece's title under it. Each artwork is whole
+   in its tile, on the tile's ground, all the tiles one shape */
+.ui-shop.catalog {
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 30px 22px;
+}
+
+.ui-shop.catalog .ui-prod-pic img {
+  inset: 9%;
+  width: 82%;
+  height: 82%;
+  object-fit: contain;
+}
+
+.ui-shop.catalog .ui-prod-cap b {
+  font-size: 15px;
+  font-weight: 500;
+}
+
+/* ---- Light (Dom, 1 Dec, late: "This app needs to work in dark and light mode, with light mode showing the app
+   with a white background style"). The window these pages are in asks for it (desk.ts, Dress; Own does, as the
+   desk's appearance is: os/theme.ts in the desktop's folder), and the page is then html[data-look='light']. It is
+   the same pages on white with dark words: the store's own colours are its variables, and here they are given
+   their light values, Apple's light greys, as the pale stores of the phone have them. What is drawn in a colour of
+   its own and not a variable (the glass of a button, a ring, a red) is given its light counterpart beside them.
+   Checkout's own step reads the same variables. (Any other window could ask for it by one line: StoreFrame's
+   `dress={{ look }}`, apps/storefront.tsx.) ---- */
+html[data-look='light'],
+html[data-look='light'] body {
+  background: #fff;
+  color-scheme: light;
+}
+
+html[data-look='light'] .ui,
+html[data-look='light'] .up {
+  --bg: #fff;
+  --surface: #f5f5f7;
+  --surface-2: #e8e8ed;
+  --surface-3: #d2d2d7;
+  --line: rgba(0, 0, 0, 0.1);
+  --text: #1d1d1f;
+  --text-2: #6e6e73;
+  --text-3: #6e6e73;
+  --gold: #7a5c12;
+  --red: #c4281c;
+}
+
+html[data-look='light'] .ui-col {
+  scrollbar-color: rgba(0, 0, 0, 0.25) transparent;
+}
+
+/* The one thing to press is near-black with white words, as WS's is on a pale ground; and the plain white
+   button is the same button turned over */
+html[data-look='light'] .ui-btn:not(.sec):not(.off),
+html[data-look='light'] .ui-btn.plain:not(.off) {
+  background: #141414;
+  color: #fff;
+  text-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: 0 6px 18px -6px rgba(0, 0, 0, 0.4);
+}
+
+@media (hover: hover) {
+  html[data-look='light'] .ui-btn:not(.sec):not(.off):not(:disabled):hover {
+    filter: brightness(1.35);
+  }
+}
+
+html[data-look='light'] .ui-btn.sec {
+  background: var(--surface-2);
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+html[data-look='light'] .ui-btn.off {
+  background: var(--surface);
+  color: var(--text-3);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+/* (a round button on the page is a grey one; over a picture it stays the dark glass it is, with a white mark) */
+html[data-look='light'] .ui-round {
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+html[data-look='light'] .ui-media .ui-round,
+html[data-look='light'] .up-media .ui-round {
+  background: rgba(12, 12, 13, 0.45);
+  box-shadow: none;
+  color: #f5f5f7;
+}
+
+/* (a picture's ground, made of itself out of focus, is light too) */
+html[data-look='light'] .ui-media-bg {
+  filter: blur(44px) saturate(1.2) brightness(1.08);
+  opacity: 0.55;
+}
+
+/* (each of a piece's stops is a layer of its tile, and one that is seen covers the one under it: on its own ground) */
+html[data-look='light'] .ui-media-layer {
+  background: var(--surface);
+}
+
+html[data-look='light'] .ui-badge.on,
+html[data-look='light'] .ui-prod-pic .ui-badge.on,
+html[data-look='light'] .ui-check {
+  color: #fff;
+}
+
+html[data-look='light'] .ui-note {
+  background: rgba(196, 40, 28, 0.08);
+  color: #b3261e;
+}
+
+html[data-look='light'] input.ui-in[aria-invalid='true'] {
+  box-shadow: inset 0 0 0 1.5px #c4281c;
+}
+
+html[data-look='light'] .ui-slide__thumb {
+  box-shadow:
+    0 1px 4px rgba(0, 0, 0, 0.3),
+    0 0 0 0.5px rgba(0, 0, 0, 0.2);
+}
+
+html[data-look='light'] .co-select option {
+  background: #fff;
+  color: #1d1d1f;
+}
+
+/* Gallery's wall, light: white, with a soft fall of light from above to the foot of the wall, and a soft shadow
+   under each frame */
+html[data-look='light'] .ui-wall {
+  --pool: rgba(255, 255, 255, 0.9);
+  background: linear-gradient(#fff 0%, #fbfaf8 45%, #efedea 100%);
+}
+
+/* (where the system draws everything in its own few colours, each frame is still drawn: an edge round it) */
+@media (forced-colors: active) {
+  .ui-hung__frame {
+    border: 2px solid CanvasText;
+  }
+}
+
+html[data-look='light'] .ui-hung__frame {
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 0, 0, 0.35),
+    inset 1px 1px 0 rgba(255, 255, 255, 0.1),
+    0 24px 40px -22px rgba(0, 0, 0, 0.45),
+    0 6px 14px -8px rgba(0, 0, 0, 0.3);
+}
+
+/* ---- The .VIP Private Collection (collection.tsx; Dom, 1 Dec, late). On its piece's page, where the price, how it
+   stands and Own are: the collection's name, set as that line is, and Request, the plain white button. A long
+   address on "Request as …" is cut short, and the words beside it give way first ---- */
+.ui-own--kept .ui-own__says {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ui-own--kept .ui-btn {
+  max-width: 70%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ui-own--kept .ui-btn,
+.win .ui-own--kept .ui-btn {
+  display: block;
+  line-height: 38px;
+}
+
+/* One field for an email, in the manner of My VIP's pane (src/styles/desk/myvip.css, .mv-ask): its label inside
+   it, rising as it is typed in; a round arrow at its end, dim until there is something to send; Return sends */
+.ui-ask {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ui-ask__field {
+  position: relative;
+  display: block;
+}
+
+.ui-ask__field input {
+  display: block;
+  width: 100%;
+  height: 52px;
+  padding: 18px 52px 4px 14px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--surface-2);
+  color: var(--text);
+  font: 400 15px/1.2 var(--font);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.ui-ask__field input:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px #0a84ff;
+}
+
+.ui-ask__field input[aria-invalid='true'] {
+  box-shadow: inset 0 0 0 1.5px var(--red);
+}
+
+.ui-ask__field > span {
+  position: absolute;
+  top: 50%;
+  left: 14px;
+  color: var(--text-2);
+  font: 400 15px/1 var(--font);
+  transform: translateY(-50%);
+  transition:
+    top 0.15s,
+    font-size 0.15s;
+  pointer-events: none;
+}
+
+.ui-ask__field input:focus + span,
+.ui-ask__field input:not(:placeholder-shown) + span {
+  top: 15px;
+  font-size: 11.5px;
+}
+
+.ui-ask__go {
+  position: absolute;
+  top: 50%;
+  right: 10px;
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--text);
+  color: var(--bg);
+  transform: translateY(-50%);
+  cursor: pointer;
+}
+
+.ui-ask__go:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.ui-ask__go:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+.ui-ask__said {
+  min-height: 18px;
+  color: var(--red);
+  font-size: 13px;
+}
+
+.ui-ask__done {
+  color: var(--text);
+  font-size: 14px;
+}
+
+.ui-ask__done small {
+  display: block;
+  margin-top: 2px;
+  color: var(--text-3);
+  font-size: 12.5px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-ask__field > span {
+    transition: none;
+  }
+}
+
+html[data-look='light'] .ui-ask__field input:focus-visible {
+  box-shadow: inset 0 0 0 2px #0071e3;
+}

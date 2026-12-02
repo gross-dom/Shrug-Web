@@ -271,6 +271,21 @@ const booted = (page) => page.waitForFunction(() => !document.getElementById('bo
     await t.ctx.close()
   }
 
+  // Own's bar, Cinematic | Gallery | Catalog, and Gallery's wall (Dom, 1 Dec, late), with forced colours: the picked
+  // part of the control is the system's highlight, and each frame on the wall has an edge
+  {
+    const t = await A.open(browser, { device: 'laptop', base: BASE, query: 'still&open=artstore&at=gallery', forcedColors: true })
+    const page = t.page
+    await page.waitForSelector('.wf[data-app="store"] [role=tab][aria-selected="true"]', { timeout: 30000 })
+    await page.frameLocator('.wf[data-app="store"] iframe.storewin__frame').locator('.ui-hung__frame').first().waitFor({ timeout: 30000 })
+    await page.evaluate(kit)
+    const tab = await page.evaluate(() => ({ paint: window.__paint('.wf[data-app="store"] [role=tab][aria-selected="true"]'), other: window.__paint('.wf[data-app="store"] [role=tab][aria-selected="false"]'), sys: window.__sys }))
+    const edge = await page.frameLocator('.wf[data-app="store"] iframe.storewin__frame').locator('.ui-hung__frame').first().evaluate((el) => { const c = getComputedStyle(el); return { w: parseFloat(c.borderTopWidth), style: c.borderTopStyle } })
+    check('forced colours: Own’s picked face (Gallery) fills with the system’s Highlight, and the others do not', tab.paint?.bg === tab.sys.Highlight && tab.other?.bg !== tab.sys.Highlight, JSON.stringify(tab))
+    check('forced colours: each frame on Own’s wall has an edge', edge.w >= 1 && edge.style === 'solid', JSON.stringify(edge))
+    await t.ctx.close()
+  }
+
   await browser.close()
   console.log(failed ? `${failed} FAILED` : 'all ok')
   process.exit(failed ? 1 : 0)

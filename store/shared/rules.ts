@@ -396,6 +396,9 @@ export interface Product {
    * Said where "Available now" would be. (The live catalogue would carry it as Products → Ships in, a line of
    * text, as it carries Ships on; it has no such field yet, and the server says nothing of it until it does.) */
   shipsIn?: string | null
+  /** For a piece that is kept in a collection and not sold (the .VIP Private Collection: shared/collection.ts):
+   * the collection's name. Its page says it in place of a price, and asks only to be told of it (Request). */
+  collection?: string | null
   /** For a document: every member is shown it in Updates, and those it is not written for may ask for it. */
   listed?: boolean
   /** For a document: the heading it is listed under in Updates. */
