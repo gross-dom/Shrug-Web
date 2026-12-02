@@ -430,7 +430,8 @@ The base is **Shrug**. The store reads it afresh on every visit, so a change the
     points cannot take the price under). Left empty, a thing has one price for everyone; a chair with
     none is still priced only for someone logged in, and a visitor is asked to log in for it.
   - `Link` is for something Shrug shows and does not sell (a book it likes): the web address where it
-    is bought, beginning `https://`. Its page then has "Purchase on Amazon" where its button would be,
+    is bought, beginning `https://`. Its page then has "Go to Amazon" where its button would be (the
+    plain white button, at Own's size: Dom, 2 Dec),
     and it has no price here and cannot be ordered here, whatever its `Points` say. `By` is who it is
     by, said under its name. Its `Description` is what its page says of it under that, set as a
     paragraph to read (Dom, 1 Dec: "use the short description of the book found on Amazon"): the store

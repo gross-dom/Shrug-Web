@@ -215,7 +215,8 @@ export function ProductPage({ id, back }: { id: string; back: string }) {
    * have a 'Purchase on Amazon' button that takes them to the Amazon link for the product"). */
   const elsewhere = !!product.link
   const button: { text: string; off?: boolean; act?: () => void } = (() => {
-    if (product.link) return { text: 'Purchase on Amazon', act: () => void window.open(product.link!, '_blank', 'noopener,noreferrer') }
+    // (it says where it goes: Dom, 2 Dec, "Called Go to Amazon". It is the phone's one button, as Own's is)
+    if (product.link) return { text: 'Go to Amazon', act: () => void window.open(product.link!, '_blank', 'noopener,noreferrer') }
     if (way !== 'buy' && asked) return { text: way === 'request' ? 'Requested' : 'Reserved', off: true }
     if (out) return { text: 'Sold Out', off: true }
     if (bought && product.left === null && !product.editionOf && price === 0) return { text: 'Yours', off: true }

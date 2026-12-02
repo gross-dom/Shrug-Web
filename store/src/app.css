@@ -1203,6 +1203,20 @@ html[data-tint] .ui-badge.on {
   }
 }
 
+/* The way out to where somebody else's thing is bought (a book Shrug loves: "Go to Amazon"). It is the plain
+   white button at Own's size, alone under what the page says, at the column's left (Dom, 2 Dec: "a better
+   looking colour (white)… Smaller button") */
+.ui-btn.out,
+.win .ui-btn.out {
+  flex: none;
+  align-self: flex-start;
+  width: auto;
+  min-width: 0;
+  min-height: 38px;
+  padding: 0 22px;
+  font-size: 14px;
+}
+
 /* What it costs someone who is not logged in, over a member's own price: quiet, and struck through */
 .ui-card.rows > .msrp dt,
 .ui-card.rows > .msrp dd {

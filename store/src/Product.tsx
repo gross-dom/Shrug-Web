@@ -752,9 +752,12 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
   })()
   /** It is somebody else's, and is bought where its own page is (a book Shrug likes: Dom, 1 Dec). */
   const elsewhere = !!product.link
+  // (its way there is the plain white button Own's is, at that button's size, and says where it goes: Dom, 2 Dec,
+  // "Grey Purchase on Amazon needs to be a better looking colour (white). Called Go to Amazon. Smaller button".
+  // app.css, .ui-btn.out)
   const press = elsewhere ? (
-    <a className="ui-btn" href={product.link!} target="_blank" rel="noopener noreferrer">
-      Purchase on Amazon
+    <a className="ui-btn plain out" href={product.link!} target="_blank" rel="noopener noreferrer">
+      Go to Amazon
       <span className="sr"> (opens in a new tab)</span>
     </a>
   ) : (
