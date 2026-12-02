@@ -454,7 +454,11 @@ const lot = await call('lee', 'pay', 'POST', { product: posted.id, count: 2, poi
 check('points go towards the lot: two at $40 less 800 points leaves the $5 postage', lot.body.ok && lot.body.cents === 500 && intents.get(lot.body.payment).metadata.points === '800', JSON.stringify(lot.body))
 check('more points than the lot costs cannot be used, and for one book no more than one book costs', (await call('lee', 'pay', 'POST', { product: posted.id, count: 2, points: 900 })).body.error === 'points' && (await call('lee', 'pay', 'POST', { product: posted.id, points: 800 })).body.error === 'points')
 const tooMany = await call('new', 'pay', 'POST', { product: posted.id, count: 99, points: 0 })
-check('no more than ten at once, and a number that is not whole is one', tooMany.body.cents === 40500 && (await call('new', 'pay', 'POST', { product: posted.id, count: 2.5, points: 0 })).body.cents === 4500 && (await call('new', 'pay', 'POST', { product: posted.id, count: -4, points: 0 })).body.cents === 4500, JSON.stringify(tooMany.body))
+// (no more than nineteen copies at once: twenty is a business's order, which is asked for, Dom, 2 Dec; and from 10
+// copies each is 10% less, $36 for a $40 book, by the placeholder table in shared/rules.ts, COPY_STEPS)
+const five = await call('new', 'pay', 'POST', { product: posted.id, count: 5, points: 0 })
+check('the price goes down with more copies, by the one table the pages read (a placeholder until Dom gives numbers): five at $38 each, 5% off, with the postage once', five.body.ok && five.body.cents === 5 * 3800 + 500, JSON.stringify(five.body))
+check('no more than nineteen at once (twenty is a business’s order, asked for), each then 10% off, and a number that is not whole is one', tooMany.body.cents === 19 * 3600 + 500 && (await call('new', 'pay', 'POST', { product: posted.id, count: 2.5, points: 0 })).body.cents === 4500 && (await call('new', 'pay', 'POST', { product: posted.id, count: -4, points: 0 })).body.cents === 4500, JSON.stringify(tooMany.body))
 const oneArt = await call('new', 'pay', 'POST', { product: art.id, count: 3, points: 0 })
 check('only a book is sold several at once: three of an art piece is one', oneArt.body.ok ? oneArt.body.cents === 28500 && intents.get(oneArt.body.payment).metadata.count === '1' : oneArt.body.error === 'sold-out', JSON.stringify(oneArt.body))
 const underpaid = await call('new', 'pay', 'POST', { product: posted.id, count: 3, points: 0 })

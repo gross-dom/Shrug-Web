@@ -647,15 +647,46 @@ export function fitPoints(member: Pick<Member, 'points'>, product: Priced, wante
 // postage is charged once. The order says how many in its option ("Quantity: 3"), which is where whoever
 // packs it reads what was chosen.
 
-/** The most of one thing in one order. */
-export const MOST_AT_ONCE = 10
+// How many copies of a book of Shrug's can be had at once, and what each costs when more are had (Dom, 2 Dec: "The
+// slider that we have inside ArtStore to choose the type of art piece can function as a quantity slider within the
+// books app. Max is enterprise, which changes the button to contact us. Max is 20 books." and "Slider can function
+// as the quantity within the books app and the price can go down. Max is enterprise (contact us)"). One table, read
+// by the store's pages, the demo and the server alike (`times`, below), so that what a page says a lot costs is what
+// is charged for it.
+// PLACEHOLDER: Dom has given no numbers for the lower prices. Until he does, the steps in COPY_STEPS are the lead's
+// stand-ins, to be put to him: from 5 copies each is 5% less, and from 10 copies 10% less. Change them there, and
+// only there.
+
+/** At this many copies a book is for a business, and is asked for rather than bought ("Max is enterprise, which
+ * changes the button to contact us. Max is 20 books"): the most in one order is one fewer. */
+export const ENTERPRISE = 20
+/** PLACEHOLDER (above): from how many copies, how much less each copy is, as a share of its price; the smallest
+ * count first. A copy's lower price is kept to the store's ten cents (its prices are in points of ten cents). */
+export const COPY_STEPS: readonly { from: number; off: number }[] = [
+  { from: 5, off: 0.05 },
+  { from: 10, off: 0.1 },
+]
+/** How much less each copy is, at this many copies: a share of its price (none, below the first step). */
+export const offFor = (count: number): number => COPY_STEPS.reduce((off, step) => (count >= step.from ? step.off : off), 0)
+
+/** The most of one thing in one order: a book's copies up to one short of a business's order (ENTERPRISE). It was
+ * 10 until Dom's slider of 2 Dec. */
+export const MOST_AT_ONCE = ENTERPRISE - 1
 /** Whether it can be bought several at once. */
 export const sellsMany = (product: Pick<Product, 'kind' | 'status' | 'points' | 'editionOf'>): boolean => product.kind === 'Book' && wayOf(product) === 'buy' && !product.editionOf
 /** How many were asked for, made good: a whole number from one to the most, and one of anything not sold in numbers. */
 export const countOf = (product: Pick<Product, 'kind' | 'status' | 'points' | 'editionOf'>, asked: unknown): number =>
   sellsMany(product) && typeof asked === 'number' && Number.isInteger(asked) ? Math.max(1, Math.min(MOST_AT_ONCE, asked)) : 1
-/** So many of a thing, priced as one thing is. */
-export const times = <P extends Priced>(product: P, count: number): P => (count > 1 ? { ...product, points: (product.points ?? 0) * count, floor: product.floor === null ? null : product.floor * count } : product)
+/** So many of a thing, priced as one thing is: but so many copies of a book, each at its lower price where the
+ * count has one (COPY_STEPS, above; a copy's price kept to whole points). */
+export const times = <P extends Priced & Partial<Pick<Product, 'kind'>>>(product: P, count: number): P => {
+  if (count <= 1) return product
+  const off = product.kind === 'Book' ? offFor(count) : 0
+  const each = off > 0 && product.points !== null ? Math.round(product.points * (1 - off)) : product.points
+  return { ...product, points: (each ?? 0) * count, floor: product.floor === null ? null : product.floor * count }
+}
+/** What one copy costs, at this many copies, in cents: its price, or its lower price where the count has one. */
+export const eachCents = (product: Pick<Product, 'points' | 'kind'>, count: number): number => priceCents({ points: product.kind === 'Book' && offFor(count) > 0 && product.points !== null ? Math.round(product.points * (1 - offFor(count))) : product.points })
 /** What an order's option says where there is more than one: what was chosen, and how many. */
 export const manyOf = (option: string, count: number): string => (count > 1 ? [option, `Quantity: ${count}`].filter(Boolean).join(', ') : option)
 

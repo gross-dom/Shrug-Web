@@ -264,6 +264,20 @@ const check = (name, ok, detail = '') => {
   // (Dom, 1 Dec: "Simple back button within all stores. Niv didn't know that clicking the name would take him back. We have it inside Books but not ModRetro. Unify.")
   check('on the book’s page the bar’s left is the way back, where the name stood: a button that says where it leads, “ModRetro”, after a chevron, and is read out as “Back to ModRetro”; the name is not there to be the way back', b.name === null && b.back === 'Back to ModRetro' && b.backSeen === 'ModRetro' && b.backFirst === true, JSON.stringify({ name: b.name, back: b.back, seen: b.backSeen, first: b.backFirst }))
   check('the page is that book’s: its name, what it costs in dollars with its postage, and the button that buys it', /^Chromatic \|/.test(page) && /\| \$45 · Available now \| Buy$/.test(page), page)
+  {
+    // (the copies' slider is on the book's page here too, as in Read: Dom, 2 Dec, "Max is enterprise, which changes the
+    // button to contact us. Max is 20 books". store-window.cjs holds it count by count)
+    const thumb = f.locator('.ui-slide__thumb')
+    const read = async () => ({ text: await thumb.getAttribute('aria-valuetext'), row: (await f.locator('.ui-own__says').first().innerText()).replace(/\s+/g, ' ').trim(), button: (await f.locator('.ui-own .ui-btn').first().innerText()).trim() })
+    const first = await read()
+    await thumb.focus(); await thumb.press('ArrowRight'); await p.waitForTimeout(200)
+    const second = await read()
+    await thumb.press('End'); await p.waitForTimeout(300)
+    const last = await read()
+    await thumb.press('Home'); await p.waitForTimeout(300)
+    check('its slider counts copies here too: one, $45; two, $85; at twenty “20 or more copies” and “Contact us”; and back at one', first.text === '1 copy, $45' && second.text === '2 copies, $85' && second.row === '$85 · Available now' && last.text === '20 or more copies' && last.row === '20 or more copies' && last.button === 'Contact us' && (await thumb.getAttribute('aria-valuetext')) === '1 copy, $45', JSON.stringify({ first, second, last }))
+    await f.locator('body').evaluate(() => document.activeElement?.blur())
+  }
   const others = (await f.locator('body').innerText()).replace(/\s*\n\s*/g, ' | ')
   check('it has no row of Read’s other books along its foot and no “View all”: there is one thing of Shrug’s here', at.rail === 0 && at.all === 0 && !/Build the Future|What is Shrug|In Plain Sight|WS Catalog|Zero to One/.test(others), JSON.stringify({ rail: at.rail, all: at.all, others: others.slice(0, 200) }))
   check('the book’s page fits its window, and has no bar of its own', at.over <= 0 && at.wide <= 0 && !at.own, JSON.stringify(at))

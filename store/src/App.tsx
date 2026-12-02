@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { fmtPoints, onShelf, pieces, POINTS, soldOut, waysOf, wayOf, type Product } from '../shared/rules'
 import { CARD, DEMO, server, shopOf, type Backend, type Placed, type Shop, type StoreAnswer } from './backend'
 import { PointsMark, Wordmark } from './brand'
@@ -8,6 +8,7 @@ import { Lock, NoCloud } from './icons'
 import { faceOf } from './pictures'
 import { CartView } from './Cart'
 import { Picture, ProductView, type Go } from './Product'
+import { Slideshow } from './Slideshow'
 import { linkTo, NAMES, ownTab, ROOM, SHELF, SOLO, tint, titleOf } from './room'
 import { Wall } from './Wall'
 import { Visiting } from './visiting'
@@ -30,7 +31,13 @@ const backend: Backend = DEMO ? demo : server
 
 /** Whether this way of a thing can be bought now, as Own's Catalog asks: sold, not sold out, not only kept or
  * asked for, at a price they may see, and not a piece of a collection that is not for sale (Product.tsx). */
-const buysNow = (product: Product): boolean => wayOf(product) === 'buy' && product.status !== 'Pre-order' && !soldOut(product) && !product.priceHidden && !!product.points && !product.collection
+export const buysNow = (product: Product): boolean => wayOf(product) === 'buy' && product.status !== 'Pre-order' && !soldOut(product) && !product.priceHidden && !!product.points && !product.collection
+
+/** Own's Catalog opens a thing's pictures as a slideshow (Slideshow.tsx), at an address of its own: the thing's id
+ * after this, where a thing's page has its id alone (`?p=show-art-2`; on the desk `?open=artstore&at=show-art-2`). */
+export const SHOW = 'show-'
+/** Where Catalog was scrolled to when a slideshow was opened from it: back from the slideshow it is there again. */
+let catalogTop = 0
 
 /** Draws these pages light or dark, as the window they are in asks (desk.ts, Dress): dark is as they were
  * drawn; light is app.css's `html[data-look='light']`. */
@@ -133,7 +140,7 @@ function Sections({ at, go }: { at: Section; go: (section: Section) => void }) {
 }
 
 /** The display: everything in the store, pictures first. Nothing is bought from here; each is a way in to its own screen. */
-function Display({ shop, phone, open, face = 'cinematic' }: { shop: Shop; phone: boolean; open: (id: string) => void; /** Which face of Own's front (desk.ts, FACES): asked for by its window. */ face?: Face }) {
+function Display({ shop, phone, open, show, face = 'cinematic' }: { shop: Shop; phone: boolean; open: (id: string) => void; /** Opens a thing's slideshow (Own's Catalog). */ show?: (id: string) => void; /** Which face of Own's front (desk.ts, FACES): asked for by its window. */ face?: Face }) {
   // (an art piece is sold two ways, each a product: the display shows it once, and its page is where the way is chosen)
   const all = pieces(shop.products)
   // Own's front has three faces, chosen in its window's bar (Dom, 1 Dec, late: "Cinematic shows the products as
@@ -144,6 +151,13 @@ function Display({ shop, phone, open, face = 'cinematic' }: { shop: Shop; phone:
   // (Catalog: only what can be bought now, each piece by any way it is sold: nothing sold out, nothing kept for
   // later or only asked for, nothing whose price is not theirs to see, and nothing that is not sold at all)
   const products = catalog ? all.filter((product) => waysOf(shop.products, product).some(buysNow)) : all
+  // (back from a slideshow, Catalog is scrolled to where it was)
+  const shelf = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    if (!catalog || !shelf.current) return
+    shelf.current.scrollTop = catalogTop
+    catalogTop = 0
+  }, [catalog])
   if (faced && face === 'gallery' && products.length) return <Wall products={products} open={open} />
   if (catalog && !products.length)
     return (
@@ -176,8 +190,11 @@ function Display({ shop, phone, open, face = 'cinematic' }: { shop: Shop; phone:
   // front is the six artworks, and the room their names took is the pictures'. Each is still named to a screen
   // reader, with how it stands where a badge on it says so. A phone's shelf keeps the names, and so does the
   // whole store's page, where a piece is among books and chairs
-  // (Catalog has them with their titles under them, in a grid: each artwork whole in a tile of one shape, its
-  // name and nothing else beneath it, no price, by Dom's rule of 27 Nov that a price is seen once a thing is opened)
+  // (Catalog has them with their titles under them, in a grid of tiles of one shape, its name and nothing else
+  // beneath it, no price, by Dom's rule of 27 Nov that a price is seen once a thing is opened. Since 2 Dec each
+  // picture fills its tile edge to edge, "full screen within their frame", and a press opens the thing's pictures
+  // as a slideshow, where it can be owned, and not its page: Dom, "Clicking on them brings up full screen preview
+  // images of the product inside the app". Its page is still reached from Cinematic and Gallery)
   const bare = art && !phone && !catalog
   const list = (
     <ol className={`ui-shop${art && !catalog ? ' art' : ''}${bare ? ' bare' : ''}${catalog ? ' catalog' : ''}`}>
@@ -187,7 +204,7 @@ function Display({ shop, phone, open, face = 'cinematic' }: { shop: Shop; phone:
         return (
           <li key={product.id} className={product.kind === 'Art' ? 'is-art' : undefined} style={shape ? { ['--a' as string]: shape.toFixed(3) } : undefined}>
             {/* (the link carries where it lands in a tab of its own, which in a window of the desk is the desk: room.ts) */}
-            <a className="ui-prod" href={linkTo({ view: 'product', id: product.id })} aria-label={bare ? [titleOf(product), badge?.text].filter(Boolean).join(', ') : undefined} onClick={(e) => ownTab(e) || (e.preventDefault(), open(product.id))}>
+            <a className="ui-prod" href={linkTo({ view: 'product', id: catalog && show ? SHOW + product.id : product.id })} aria-label={bare ? [titleOf(product), badge?.text].filter(Boolean).join(', ') : undefined} onClick={(e) => ownTab(e) || (e.preventDefault(), catalog && show ? ((catalogTop = shelf.current?.scrollTop ?? 0), show(product.id)) : open(product.id))}>
               <span className="ui-prod-pic">
                 <Picture product={product} size={phone ? 26 : 44} tile />
                 {badge && <span className={`ui-badge${badge.tone ? ` ${badge.tone}` : ''}`}>{badge.text}</span>}
@@ -213,7 +230,7 @@ function Display({ shop, phone, open, face = 'cinematic' }: { shop: Shop; phone:
       {list}
     </main>
   ) : (
-    <main className="ui-display">
+    <main ref={shelf} className="ui-display">
       <h1 className="sr">{SHELF ? NAMES[SHELF] : 'Shrug VIP Store'}</h1>
       {list}
     </main>
@@ -361,18 +378,22 @@ export function App() {
   // is of whatever it was, from whichever store)
   const shop = all && { ...all, products: onShelf(all.products, SHELF) }
   const product = shop && place.section === 'store' ? (shop.products.find((p) => p.id === place.product) ?? null) : null
+  // (a slideshow of Own's Catalog: the way of the piece that can be bought now, whose pictures and price it shows)
+  const showId = place.section === 'store' && place.product?.startsWith(SHOW) ? place.product.slice(SHOW.length) : null
+  const showPiece = shop && showId ? (shop.products.find((p) => p.id === showId) ?? null) : null
+  const shown = shop && showPiece ? (waysOf(shop.products, showPiece).find(buysNow) ?? showPiece) : null
   // (told where the store is: the thing on its screen, or its front. Until the shelf has arrived that is what
   // the address names; once it has, it is what is really there, so that an address that names a thing this
   // shelf does not have, one since taken out of the store, is the front to the window too, and not a thing)
-  const showing = !shop ? place.product : (product?.id ?? null)
+  const showing = !shop ? place.product : (product?.id ?? (shown && showPiece ? SHOW + showPiece.id : null))
   useEffect(() => {
     if (ROOM && place.section !== 'cart') DESK?.at({ section: place.section, product: showing }, ROOM, SOLO ?? undefined)
   }, [place.section, showing])
   const storeName = SHELF ? NAMES[SHELF] : 'Store'
   useEffect(() => {
-    const names: Record<Section, string> = { store: product ? titleOf(product) : storeName, yours: '.VIP', cart: 'Cart' }
+    const names: Record<Section, string> = { store: product ? titleOf(product) : shown ? titleOf(shown) : storeName, yours: '.VIP', cart: 'Cart' }
     document.title = `${names[place.section]} · Shrug VIP`
-  }, [place.section, product, storeName])
+  }, [place.section, product, shown, storeName])
 
   let body: JSX.Element
   /** What a visitor is told where only a member's things are: My VIP. */
@@ -418,8 +439,10 @@ export function App() {
       ) : product ? (
         // (made afresh for each thing, but not for the other way an art piece is sold: its page is turned to that by its slider, and keeps where the slider is)
         <ProductView key={`${waysOf(shop.products, product)[0]?.id ?? product.id}:${outs}`} shop={shop} visiting={visiting} product={product} phone={phone} backend={backend} go={go} onPlaced={placed} />
+      ) : shown ? (
+        <Slideshow key={shown.id} product={shown} onClose={() => move({ section: 'store', product: null })} />
       ) : (
-        <Display shop={shop} phone={phone} face={dress.face} open={(id) => go({ view: 'product', id })} />
+        <Display shop={shop} phone={phone} face={dress.face} open={(id) => go({ view: 'product', id })} show={(id) => move({ section: 'store', product: SHOW + id })} />
       )
   } else {
     const gate =

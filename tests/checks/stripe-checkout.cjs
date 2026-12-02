@@ -305,6 +305,23 @@ const cartFrame = async (t) => {
   check('nothing went wrong on the way (light)', A.wrong(t).length === 0, A.wrong(t).join(' | '))
   await t.ctx.close()
 
+  // ---- A book's copies (its slider, since Dom's third list of 2 Dec; store-window.cjs holds the slider itself): the
+  // count goes into the cart with the book, at the sum its row said
+  t = await desk(browser, 'dark', 'open=books&at=in-plain-sight')
+  p = t.page
+  const many = frameOf(p, 'books')
+  await many.locator('.ui-slide__thumb').waitFor({ timeout: 30000 })
+  await many.locator('.ui-slide__thumb').focus()
+  for (let n = 1; n < 5; n++) { await many.locator('.ui-slide__thumb').press('ArrowRight'); await p.waitForTimeout(120) }
+  row = await many.locator('.ui-own').first().evaluate(A.row)
+  cart = await A.buy(many)
+  await p.waitForTimeout(500)
+  c = await read(t)
+  const rowSum = /^\$([\d,]+(?:\.\d\d)?)/.exec(row.says ?? '')?.[1] ?? ''
+  const asDue = rowSum ? `$${rowSum.includes('.') ? rowSum : rowSum + '.00'}` : null
+  check('a book at five copies on its slider: Pre-order puts five in the cart as one line, Qty 5, and what is due is the sum its row said (each copy at the lower price for five, its postage once)', row.button === 'Pre-order' && /each/.test(row.says ?? '') && c.lines.length === 1 && c.lines[0].qty === 'Qty 5' && (await inCart(p))[0]?.count === 5 && !!asDue && c.sums['Total due'] === asDue, JSON.stringify({ row: row.says, line: c.lines[0], sums: c.sums }))
+  await t.ctx.close()
+
   // ---- Empty, and narrow
   t = await desk(browser, 'dark', 'open=vip&at=cart')
   p = t.page

@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { asksAddress, discounted, dueCents, finishOf, fitPoints, fmtCents, fmtPoints, has, MOST_AT_ONCE, mostPoints, msrpOver, numberOf, onFile, pieces, POINTS, postageCents, priceCents, promoName, promoRow, sellsMany, soldOut, times, waysOf, wayOf, type Address, type Order, type Product, type Promo } from '../shared/rules'
+import { flushSync } from 'react-dom'
+import { asksAddress, discounted, dueCents, eachCents, ENTERPRISE, finishOf, fitPoints, fmtCents, fmtPoints, has, MOST_AT_ONCE, mostPoints, msrpOver, numberOf, offFor, onFile, pieces, POINTS, postageCents, priceCents, promoName, promoRow, sellsMany, soldOut, times, waysOf, wayOf, type Address, type Order, type Product, type Promo } from '../shared/rules'
 import { linesOf, NO_ADDRESS, partsOf, whole as wholeAddress } from '../shared/address'
 import { crossed, placesOf } from '../shared/slide'
 import { madeToOrder } from '../shared/colors'
@@ -228,6 +229,11 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
   /** How many of it: a book can be bought several at once (shared/rules.ts), and the sums are then the lot's. */
   const [count, setCount] = useState(1)
   const many = sellsMany(product)
+  /** A book of Shrug's, on the desk: its slider counts copies, one to twenty, twenty being a business's order, which
+   * is asked for (Dom, 2 Dec: "Max is enterprise, which changes the button to contact us. Max is 20 books"). Below
+   * twenty the count is `count`, above: the one piece of state the row's button and the way to pay are handed. */
+  const [copies, setCopies] = useState(1)
+  const [copySlid, setCopySlid] = useState<Slid>({ stop: 0, at: 0, held: false })
   /** So many of it, at its own price. */
   const whole = times(product, many ? count : 1)
   // (a code or a referral email is entered nowhere any more: Dom, 2 Dec, "Fine to kill the add a code thingy
@@ -611,13 +617,44 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
   const slider = art && !collected && stops.length > 1 && (
     <Slide name="How it is made" stops={stops.map((stop) => ({ label: stop.label, at: stop.at, price: stop.way && wayOf(stop.way) === 'buy' && !stop.way.priceHidden ? (priceCents(stop.way) === 0 ? 'Free' : fmtCents(priceCents(stop.way))) : '' }))} slid={{ ...slid, stop: on }} onSlide={slide} />
   )
+  // A book of Shrug's: the same slider, counting copies (Dom, 2 Dec: "The slider that we have inside ArtStore to choose
+  // the type of art piece can function as a quantity slider within the books app. Max is enterprise, which changes
+  // the button to contact us. Max is 20 books", and "the price can go down"). A stop for each count from one at its
+  // left to twenty at its right; over the thumb the count and what that many come to, postage and all; under the
+  // track "1", a mark with its number where each copy's price goes down (shared/rules.ts, COPY_STEPS: a PLACEHOLDER
+  // until Dom gives the numbers), and "Enterprise" at the end. To a screen reader "3 copies, $125"
+  const countsCopies = !phone && product.kind === 'Book' && !product.link && many && way === 'buy' && !out && !done && !product.priceHidden
+  const copyStops = countsCopies
+    ? Array.from({ length: ENTERPRISE }, (_, i) => {
+        const n = i + 1
+        const sum = dueCents(discounted(times(product, n), entered.promo), 0)
+        const said = sum === 0 ? 'Free' : fmtCents(sum)
+        const stepped = n > 1 && n < ENTERPRISE && offFor(n) !== offFor(n - 1)
+        return n < ENTERPRISE
+          ? { label: `${n} ${n === 1 ? 'copy' : 'copies'}`, at: i / (ENTERPRISE - 1), price: said, over: `${n} · ${said}`, word: n === 1 ? '1' : stepped ? String(n) : undefined, quiet: n !== 1 && !stepped }
+          : { label: `${ENTERPRISE} or more copies`, at: 1, price: '', over: `${ENTERPRISE}+`, word: 'Enterprise' }
+      })
+    : []
+  /** The slider moved: on a count, that many (and at twenty, a business's order). */
+  const countBy = (next: Slid) => {
+    setCopySlid(next)
+    if (next.stop === null) return
+    const n = next.stop + 1
+    setCopies(n)
+    if (n < ENTERPRISE) howMany(n)
+  }
+  const copySlider = countsCopies && <Slide name="How many copies" stops={copyStops} slid={copySlid} onSlide={countBy} />
+  /** Twenty or more: no price, and "Contact us", which begins the store's request (collection.tsx) for so many. */
+  const enterprise = countsCopies && copies >= ENTERPRISE
   // …and over it, the switch between the ways it is sold, back where it stood before the slider came (Dom, 2 Dec:
   // "Re-add the acrylic/Framed Wood toggle (switching Framed Wood for Museum)"): Acrylic | Museum, Apple's small
   // segmented control. It and the slider are one control seen twice: a press on a way takes the thumb to that
   // way's stop, as if it had been slid there, and the way the thumb is on is the one lit here. At VIP, and
   // between two stops, neither is. (Each keeps its own role and name; neither speaks for the other.)
   const finishes = art && !collected && stops.length > 2 && (
-    <div className="ui-ways" role="group" aria-label="Acrylic or Museum">
+    // (its chosen part is one capsule of glass that slides to the way chosen, and is not there while neither is: app.css, .ui-ways__lit)
+    <div className="ui-ways" role="group" aria-label="Acrylic or Museum" style={{ ['--n' as string]: stops.length - 1, ['--at' as string]: on !== null && on > 0 ? on - 1 : 0 }} data-chosen={on !== null && on > 0 ? '' : undefined}>
+      <span className="ui-ways__lit" aria-hidden="true" />
       {stops.map((stop, n) =>
         n === 0 ? null : (
           <button key={stop.label} type="button" aria-pressed={on === n} disabled={mode === 'checkout'} onClick={() => on !== n && slide({ stop: n, at: stop.at, held: false })}>
@@ -740,6 +777,8 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
   // (a book's is what will be paid, the book and the postage together, as the sums it had said in all: Dom's "$60",
   // $55 and $5)
   const figure = way === 'buy' && !product.priceHidden ? (shelfBook || chair ? total : price === 0 ? 'Free' : fmtCents(priceCents(product))) : ''
+  /** What each copy comes to, where so many have a lower price (a book of Shrug's). */
+  const each = countsCopies && !enterprise && offFor(count) > 0 ? `${fmtCents(eachCents(product, count))} each` : ''
   /** A piece's row, or a book's, or a chair's: its price and how it stands, with its button beside it. (Pressed, the
    * thing goes in the cart: the row stays as it is.) */
   const turnRow = (show: boolean, slid = true) => (
@@ -749,6 +788,9 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
           <p className="ui-own__says">
             {figure && <b>{figure}</b>}
             {figure && <i aria-hidden="true"> · </i>}
+            {/* (where so many copies have a lower price, what each comes to, quietly beside what is paid) */}
+            {each && <span className="ui-own__each">{each}</span>}
+            {each && <i aria-hidden="true"> · </i>}
             <span>{stands}</span>
           </p>
           {press}
@@ -756,6 +798,8 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
       )}
     </div>
   )
+  // (and a business's order of a book, twenty copies or more)
+  const bulk = useRequest(`${titleOf(product)}, ${ENTERPRISE} or more copies`, undefined, undefined, { via: 'enterprise', subject: `${ENTERPRISE} or more copies: ${titleOf(product)}`, text: (email) => `A request for ${ENTERPRISE} or more copies of ${titleOf(product)}, from ${email}.`, idle: 'Contact us' })
   const own = art ? (
     // An art piece's row is under its slider: its price and how it stands, set as the line was before the
     // slider ("$150 · Available now": Dom, 1 Dec, late, "keep the price and available now styling next to the
@@ -764,7 +808,28 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
     // under the hand that is dragging it when the button comes and goes. Pressed, it is the two ways to pay
     turnRow(sells)
   ) : shelfBook ? (
-    turnRow(true)
+    enterprise ? (
+      // (twenty or more: the row says so, with no price, and its button is "Contact us": the request, as the Private
+      // Collection's is, for so many copies of this book. In the demo nothing is sent)
+      <>
+        <div className="ui-own ui-own--slid ui-own--kept ui-own--bulk">
+          <p className="ui-own__says">
+            <span>
+              {ENTERPRISE} or more copies
+            </span>
+          </p>
+          {bulk.step === 'typing' ? null : (
+            <button type="button" className={`ui-btn plain${bulk.step === 'done' ? ' off' : ''}`} data-busy={bulk.step === 'sending' || undefined} disabled={bulk.step === 'done' || bulk.step === 'sending'} onClick={bulk.press}>
+              {bulk.button}
+            </button>
+          )}
+        </div>
+        <AskField ask={bulk} />
+        <AskDone ask={bulk} />
+      </>
+    ) : (
+      turnRow(true)
+    )
   ) : (
     // (a chair's line says what it comes to, with the points they are using and the shipping, which the sums over it
     // set out; across its column, as it always was. Dom, 2 Dec, of the chair: "It's just the second page (checkout)
@@ -1189,6 +1254,7 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
             </div>
             {finishes}
             {slider}
+            {copySlider}
             {/* (a book of Shrug's is its tag, its name, its words and its row, and nothing else: Dom, 2 Dec. Its
                 sums, how many of it and when it is sent are in the row now; a reservation keeps the line that says
                 what reserving it does) */}

@@ -61,7 +61,8 @@ function StoreToday() {
   const frame = useRef<FrameHandle>(null)
   const [at, setAt] = useState<string | null>(null)
   /** The face the front shows: Cinematic, as it was, to begin with, or the one an address names. */
-  const [face, setFace] = useState<Face>(() => (isFace(doors.get().store.at) ? doors.get().store.at as Face : 'cinematic'))
+  // (a slideshow of Catalog's, `show-<id>`, is Catalog's: store/src/Slideshow.tsx)
+  const [face, setFace] = useState<Face>(() => { const asked = doors.get().store.at; return isFace(asked) ? asked : asked?.startsWith('show-') ? 'catalog' : 'cinematic' })
   const look = useStore(theme, (s) => s.is)
 
   // Its door: asked from outside to open on a piece, it does; asked for a face, its front shows that face.
@@ -70,7 +71,10 @@ function StoreToday() {
     if (isFace(asked)) {
       setFace(asked)
       frame.current?.go(null)
-    } else frame.current?.go(asked)
+    } else {
+      if (asked.startsWith('show-')) setFace('catalog')
+      frame.current?.go(asked)
+    }
   })
   // …and what it is showing is said, for the desk's address to follow: a piece, or a face that is not the first
   useEffect(() => shows('store', at ?? (face === 'cinematic' ? null : face)), [at, face])

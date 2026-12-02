@@ -733,9 +733,12 @@ const check = (name, ok, detail = '') => {
   // need to click in. This design system is consistent throughout the product"). Read opens on Home.
   const tail = (page) => page.url().replace(/^https?:\/\/[^/]+/, '')
   let parts = await partsOf(p)
-  // (the control is My VIP's, made every store's: apps/storefront.tsx, StoreParts. A Mac's segmented control in
-  // its dark dress: a track of rgba(118,118,128,.24) rounded 9, the lit segment #636366 rounded 7, parts 28 high at 13)
-  check('in the middle of Read’s bar is one control of two parts, Home and Catalog, with Home picked: in the middle of the window and of the bar’s height, drawn as .VIP’s control of three is, with its lit segment under Home', !!parts && parts.named === 'What the Book Store shows' && parts.says === 'Home* | Catalog' && Math.abs(parts.middle) <= 1 && Math.abs(parts.level) <= 1 && parts.track === 'rgba(118, 118, 128, 0.24) 9px' && parts.part === '28 13px' && parts.lit === 'rgb(99, 99, 102) 7px' && parts.under === 0, JSON.stringify(parts))
+  // (the control is My VIP's, made every store's: apps/storefront.tsx, StoreParts. Since 2 Dec it is Apple's glass
+  // control (Dom: "Use the glass style switcher within apps that Apple has, rather than solid opacity throughout
+  // apps"): a capsule of clear glass, the chosen part a lighter capsule of glass that slides to it, parts 28 high at 13)
+  const readGlass = await p.locator(`${WIN('books')} .ss-window__bar .storeparts`).evaluate(A.glass)
+  check('in the middle of Read’s bar is one control of two parts, Home and Catalog, with Home picked: in the middle of the window and of the bar’s height, drawn as .VIP’s control of three is, with its chosen capsule under Home', !!parts && parts.named === 'What the Book Store shows' && parts.says === 'Home* | Catalog' && Math.abs(parts.middle) <= 1 && Math.abs(parts.level) <= 1 && parts.part === '28 13px' && parts.under === 0, JSON.stringify(parts))
+  check('…and it is Apple’s glass control, not a solid grey one: a capsule of clear glass (what is behind it blurred and saturated through it), a bright hairline rim and a soft shadow; the chosen part, Home, a lighter capsule of glass under it, which slides; the words not chosen at 4.5:1 or better on it over black, over white and over a bright picture, and the chosen one too (dark: Read keeps the stores’ black)', A.isGlass(readGlass) && readGlass.chosen === 'Home' && readGlass.ink === 'rgb(255, 255, 255)', JSON.stringify(readGlass))
   check('it is a list of tabs with one stop for the Tab key, the part that is picked, and what it changes is the Book Store under it: a panel that part names', !!parts && parts.stops === 'Home' && parts.panel?.is === 'tabpanel' && parts.panel.named && parts.panel.here && parts.panel.face === 'home', JSON.stringify(parts))
   let onHome = await homeOf(p)
   // (Dom, 2 Dec: "Home tab should include images from all of the books (including the ones we love from others),
@@ -992,11 +995,87 @@ const check = (name, ok, detail = '') => {
   for (let n = 2; n < shotsAll; n++) { await k.locator('.ui-round.next').first().click(); await p.waitForTimeout(200) }
   shotAt = await arrows()
   check('and on its last picture there is no arrow on', shotAt.at === `Picture ${shotsAll} of ${shotsAll}` && shotAt.prev === 1 && shotAt.next === 0, JSON.stringify(shotAt))
-  // How many of a book: one, since Dom's second page of 2 Dec ("refine to just show pre-order / title / description /
-  // and then show $60 (.) Ships in 2-3 weeks"): its page has no picker, and its row says what one copy comes to, with
-  // its postage. (The store's rules still take a number of them: store/tests/run.mjs holds that)
+  // How many of a book: the slider, since Dom's third list of 2 Dec ("The slider that we have inside ArtStore to choose
+  // the type of art piece can function as a quantity slider within the books app. Max is enterprise, which changes the
+  // button to contact us. Max is 20 books", and "the price can go down"). It opens at one copy, and its row says what
+  // one copy comes to, with its postage. (There is no picker or table of sums, as since his second page of 2 Dec)
   const oneOf = await k.locator('.ui-own').first().evaluate(A.row)
-  check('a book’s page asks no number of copies: no picker and no table of sums, and its row says what one copy comes to with its postage, $45, and that it is available', (await k.locator('.ui-qty, .ui-card.rows').count()) === 0 && oneOf.says === '$45 · Available now' && oneOf.button === 'Buy', JSON.stringify(oneOf.face))
+  check('a book’s page has no picker and no table of sums, and its row says what one copy comes to with its postage, $45, and that it is available', (await k.locator('.ui-qty, .ui-card.rows').count()) === 0 && oneOf.says === '$45 · Available now' && oneOf.button === 'Buy', JSON.stringify(oneOf))
+  {
+    /** The copies' slider on a book's page, and the row under it. */
+    const copiesNow = () =>
+      k.locator('.ui-col').first().evaluate((col) => {
+        const slide = col.querySelector('.ui-slide')
+        if (!slide) return null
+        const thumb = slide.querySelector('[role=slider]')
+        const own = col.querySelector('.ui-own')
+        const name = col.querySelector('.ui-name').getBoundingClientRect()
+        return {
+          named: thumb.getAttribute('aria-label'), range: `${thumb.getAttribute('aria-valuemin')}-${thumb.getAttribute('aria-valuemax')}`, now: +thumb.getAttribute('aria-valuenow'), text: thumb.getAttribute('aria-valuetext'),
+          over: slide.querySelector('.ui-slide__price')?.textContent ?? null, words: [...slide.querySelectorAll('.ui-slide__words span')].map((el) => el.textContent).join(' | '), beads: slide.querySelectorAll('.ui-slide__track i').length,
+          between: slide.getBoundingClientRect().top >= name.bottom && !!own && own.getBoundingClientRect().top >= slide.getBoundingClientRect().bottom,
+          row: own?.querySelector('.ui-own__says')?.innerText.replace(/\s+/g, ' ').trim() ?? null, button: own?.querySelector('.ui-btn')?.textContent.trim() ?? null,
+        }
+      })
+    // (the table the store's rules keep, read from where it is kept: a PLACEHOLDER until Dom gives the numbers)
+    const RULES = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'store', 'shared', 'rules.ts'), 'utf8')
+    const STEPS = [...RULES.slice(RULES.indexOf('export const COPY_STEPS'), RULES.indexOf('export const offFor')).matchAll(/\{ from: (\d+), off: ([\d.]+) \}/g)].map((m) => ({ from: +m[1], off: +m[2] }))
+    const offAt = (n) => STEPS.reduce((off, step) => (n >= step.from ? step.off : off), 0)
+    const dollars = (cents) => `$${(cents / 100).toFixed(cents % 100 ? 2 : 0)}`
+    const opens = await copiesNow()
+    check('between its words and its row is the slider a piece has, counting copies: “How many copies”, twenty stops from one, at one to begin with; under its track “1”, a mark with its number where each copy’s price goes down, and “Enterprise” at the end; over the thumb the count and what it comes to; read out as “1 copy, $45”', !!opens && opens.named === 'How many copies' && opens.range === '0-19' && opens.now === 0 && opens.text === '1 copy, $45' && opens.over === '1 · $45' && opens.words === ['1', ...STEPS.map((x) => String(x.from)), 'Enterprise'].join(' | ') && opens.beads === STEPS.length + 2 && opens.between, JSON.stringify({ opens, STEPS }))
+    const thumb = k.locator('.ui-slide__thumb')
+    await thumb.focus()
+    const said = []
+    for (let n = 2; n <= 19; n++) { await thumb.press('ArrowRight'); await p.waitForTimeout(120); said.push(await copiesNow()) }
+    // (what one copy is and what the post is, from one copy and two: the rest are held to the table)
+    const two = said[0]
+    const each1 = 4000
+    const post = 500
+    const expected = (n) => n * Math.round((each1 * (1 - offAt(n))) / 10) * 10 + post
+    const wrong = said.map((x, i) => ({ n: i + 2, x })).filter(({ n, x }) => x.text !== `${n} copies, ${dollars(expected(n))}` || x.over !== `${n} · ${dollars(expected(n))}` || !x.row.startsWith(`${dollars(expected(n))} · `) || (offAt(n) > 0) !== /each/.test(x.row) || x.button !== 'Buy')
+    check('the right arrow counts up a copy at a time to nineteen, and what they come to goes down by the table, postage once: two are $85; from 5 each is 5% less, from 10, 10% less (the placeholder table, store/shared/rules.ts); the row says what will be paid and, where the price for each copy is lower, that price beside it ("$271 · $38 each · Available now")', two?.text === '2 copies, $85' && wrong.length === 0 && said[5].row === `${dollars(expected(7))} · ${dollars(Math.round((each1 * (1 - offAt(7))) / 10) * 10)} each · Available now`, JSON.stringify({ two: two?.text, wrong: wrong.slice(0, 3), seven: said[5]?.row }))
+    await thumb.press('ArrowRight'); await p.waitForTimeout(400)
+    const twenty = await copiesNow()
+    check('at twenty, “Enterprise”, the row has no price: it says “20 or more copies”, and its button is “Contact us”; read out as “20 or more copies”', twenty.text === '20 or more copies' && twenty.over === '20+' && twenty.row === '20 or more copies' && twenty.button === 'Contact us' && !/\$/.test(twenty.row), JSON.stringify(twenty))
+    // (Page Up and Page Down go five at a time, and Home and End to the ends)
+    const keyed = []
+    for (const key of ['Home', 'PageUp', 'PageUp', 'PageDown', 'End', 'PageDown', 'Home', 'PageDown']) { await thumb.press(key); await p.waitForTimeout(150); keyed.push(`${key}: ${(await copiesNow()).now + 1}`) }
+    check('Page Up and Page Down go five copies at a time, Home and End to one and to twenty, and no further than either', keyed.join(' | ') === 'Home: 1 | PageUp: 6 | PageUp: 11 | PageDown: 6 | End: 20 | PageDown: 15 | Home: 1 | PageDown: 1', keyed.join(' | '))
+    // …and by the pointer: a press on the track takes it to the count there, and it can be dragged
+    const box = await k.locator('.ui-slide__run').boundingBox()
+    const xOf = (n) => box.x + 11 + ((n - 1) / 19) * (box.width - 22)
+    await p.mouse.click(xOf(20), box.y + box.height / 2); await p.waitForTimeout(400)
+    const pressedEnd = await copiesNow()
+    await p.mouse.move(xOf(20), box.y + box.height / 2)
+    await p.mouse.down()
+    await p.mouse.move(xOf(3), box.y + box.height / 2, { steps: 8 })
+    await p.mouse.up()
+    await p.waitForTimeout(400)
+    const draggedTo = await copiesNow()
+    check('by the pointer: pressed at its end it is twenty, “Contact us”; dragged back to the third stop it is three copies, $125, with Buy', pressedEnd.now === 19 && pressedEnd.button === 'Contact us' && draggedTo.now === 2 && draggedTo.text === '3 copies, $125' && draggedTo.button === 'Buy', JSON.stringify({ pressedEnd, draggedTo }))
+    // ("Contact us" begins the store's request, the Private Collection's, for so many copies of this book: an address,
+    // and it says once that it is requested; in the demo nothing is sent)
+    await thumb.focus(); await thumb.press('End'); await p.waitForTimeout(300)
+    await k.locator('.ui-own--bulk .ui-btn').click(); await p.waitForTimeout(400)
+    const asked = await k.locator('.ui-col').first().evaluate((col) => ({ field: !!col.querySelector('.ui-ask input[type=email]'), focused: document.activeElement?.type === 'email', button: col.querySelector('.ui-own--bulk .ui-btn')?.textContent.trim() ?? null }))
+    let requested = null
+    if (asked.field) {
+      await k.locator('.ui-ask input[type=email]').fill('sam@example.com')
+      await k.locator('.ui-ask input[type=email]').press('Enter')
+      await k.locator('.ui-ask__done:has-text("Requested")').waitFor({ timeout: 10000 }).catch(() => {})
+      requested = await k.locator('.ui-col').first().evaluate((col) => ({ done: col.querySelector('.ui-ask__done')?.innerText.replace(/\s+/g, ' ').trim() ?? '', button: col.querySelector('.ui-own--bulk .ui-btn')?.textContent.trim() ?? null }))
+    } else {
+      // (someone the desk knows is asked to confirm the address it has)
+      await k.locator('.ui-own--bulk .ui-btn').click()
+      await k.locator('.ui-ask__done:has-text("Requested")').waitFor({ timeout: 10000 }).catch(() => {})
+      requested = await k.locator('.ui-col').first().evaluate((col) => ({ done: col.querySelector('.ui-ask__done')?.innerText.replace(/\s+/g, ' ').trim() ?? '', button: col.querySelector('.ui-own--bulk .ui-btn')?.textContent.trim() ?? null }))
+    }
+    check('“Contact us” begins the store’s request for twenty or more copies: an address is asked for (or the one the desk knows confirmed), and then it says once, plainly, that it is requested, and in the demo that nothing was sent; the button rests as Requested', (asked.field || /^Contact us as /.test(asked.button ?? '')) && /^Requested\. We’ll write to you about it\./.test(requested.done) && /Demo: nothing was sent/.test(requested.done) && requested.button === 'Requested', JSON.stringify({ asked, requested }))
+    // (the count is handed on to the cart: stripe-checkout.cjs holds three copies going in as three, at the sum the
+    // row said. The slider is left at one copy here)
+    await thumb.focus(); await thumb.press('Home'); await p.waitForTimeout(300)
+  }
   await p.locator(`${WIN('books')} button.bkbar__back`).click(); await p.waitForTimeout(500)
   home = await words(v, 'body')
   check('the book is in .VIP\'s orders at once, beside the piece from Own', /WS Catalog/.test(home) && /America Must Win/.test(home), home.slice(home.indexOf('Purchase history'), home.indexOf('Purchase history') + 260))
@@ -1652,6 +1731,11 @@ const check = (name, ok, detail = '') => {
     await fp.waitForSelector(`${WIN('myvip')} .storeparts`, { timeout: 20000 })
     const theirs = await segOf(fp, `${WIN('myvip')} .storeparts`)
     check('it is .VIP’s control of three parts, the same element drawn by the same rules: its track, its lit part, its words and its height', own.cls && theirs?.cls && own.track === theirs.track && own.lit === theirs.lit && own.label === theirs.label && own.tall === theirs.tall, JSON.stringify({ own, theirs }))
+    {
+      // (Dom, 2 Dec: "Use the glass style switcher within apps that Apple has, rather than solid opacity throughout apps")
+      const vipGlass = await fp.locator(`${WIN('myvip')} .storeparts`).evaluate(A.glass)
+      check('.VIP’s control is Apple’s glass control: clear glass with its rim and shadow, the chosen part, Read, a lighter capsule of glass under it that slides, and every word on it at 4.5:1 over black, white and a bright picture', A.isGlass(vipGlass) && vipGlass.chosen === 'Read', JSON.stringify(vipGlass))
+    }
     // (Own brought to the front again from the Dock)
     await openApp(fp, 'store')
     // ---- Cinematic: the front as it was, every piece, nothing written
@@ -1664,7 +1748,10 @@ const check = (name, ok, detail = '') => {
     let after = await segOf(fp, `${WIN('store')} .storebar [role=tablist]`)
     const focused = await fp.evaluate(() => document.activeElement?.textContent?.trim() ?? null)
     check('the Right arrow on it picks Gallery and the keyboard goes with it, and the desk’s address says so: ?open=artstore&at=gallery', after.tabs === 'Cinematic | Gallery* | Catalog' && focused === 'Gallery' && after.stops === '-1,0,-1' && new URL(fp.url()).search.includes('open=artstore&at=gallery'), JSON.stringify({ after, focused, url: fp.url() }))
-    // ---- Gallery: one wall, the pieces hung along it, framed alike, none cropped, nothing written
+    // ---- Gallery: one wall, hung salon-style after Apple's Photo Wall (Dom, 2 Dec: "Same scrolling functionality, but
+    // we should mirror the style that Apple has inside Wallpapers/Screensavers called "Photo Wall""; his videos show
+    // the pieces in two loose rows, of different sizes, in three kinds of frame, the wall drifting slowly sideways).
+    // Until then they hung in one line, framed alike, and nothing moved by itself
     await ff.locator('.ui-wall .ui-hung').first().waitFor({ timeout: 10000 })
     await fp.waitForTimeout(900)
     const wallOf = () =>
@@ -1679,18 +1766,45 @@ const check = (name, ok, detail = '') => {
           const r = img.getBoundingClientRect()
           const frame = getComputedStyle(li.querySelector('.ui-hung__frame'))
           const mat = getComputedStyle(li.querySelector('.ui-hung__mat'))
-          return { name: a.getAttribute('aria-label'), written: a.innerText.trim(), src: img.getAttribute('src'), lazy: img.loading === 'lazy', tall: Math.round(r.height), shape: +(r.width / r.height).toFixed(2), file: img.naturalWidth ? +(img.naturalWidth / img.naturalHeight).toFixed(2) : null, fit: getComputedStyle(img).objectFit, frame: `${frame.backgroundImage.slice(0, 40)} ${frame.paddingTop}`, mat: `${mat.backgroundColor} ${mat.paddingTop}`, off: Math.round((li.getBoundingClientRect().left + li.getBoundingClientRect().right) / 2 - mid), top: Math.round(li.getBoundingClientRect().top), stop: a.tabIndex }
+          const lr = li.getBoundingClientRect()
+          // (where it hangs, in heights of the wall, measured from the wall's own start: the same on every visit)
+          const H = row.clientHeight
+          return { name: a.getAttribute('aria-label'), written: a.innerText.trim(), src: img.getAttribute('src'), lazy: img.loading === 'lazy', tall: Math.round(r.height), shape: +(r.width / r.height).toFixed(2), file: img.naturalWidth ? +(img.naturalWidth / img.naturalHeight).toFixed(2) : null, fit: getComputedStyle(img).objectFit, kind: li.dataset.frame, row: li.dataset.row, frame: `${frame.backgroundImage.slice(0, 40)} ${frame.paddingTop}`, mat: `${mat.backgroundColor} ${mat.paddingTop}`, matPad: parseFloat(mat.paddingTop), shadow: frame.boxShadow, off: Math.round((lr.left + lr.right) / 2 - mid), top: Math.round(lr.top), at: { x: +((lr.left - box.left + row.scrollLeft) / H).toFixed(3), y: +((lr.top - box.top) / H).toFixed(3), w: +(lr.width / H).toFixed(3), h: +(lr.height / H).toFixed(3) }, box: { left: lr.left, right: lr.right, top: lr.top, bottom: lr.bottom }, inside: lr.top >= box.top && lr.bottom <= box.bottom, stop: a.tabIndex }
         })
-        return { pieces, left: Math.round(row.scrollLeft), centred: pieces.findIndex((x) => Math.abs(x.off) <= 2), focus: document.activeElement?.getAttribute('aria-label') ?? null, wall: getComputedStyle(wall).backgroundColor, overflowY: row.scrollHeight - row.clientHeight, persp: [...wall.querySelectorAll('*')].some((el) => getComputedStyle(el).perspective !== 'none' || /matrix3d|rotate/.test(getComputedStyle(el).transform)) }
+        const near = pieces.map((x, n) => [Math.abs(x.off), n]).sort((p, q) => p[0] - q[0])[0]
+        return { pieces, left: Math.round(row.scrollLeft), exact: row.scrollLeft, centred: pieces.map((x, n) => (Math.abs(x.off) <= 2 ? n : -1)).filter((n) => n >= 0), nearest: near ? { n: near[1], off: near[0] } : null, drifting: row.hasAttribute('data-drifting'), focus: document.activeElement?.getAttribute('aria-label') ?? null, wall: getComputedStyle(wall).backgroundColor, overflowY: row.scrollHeight - row.clientHeight, persp: [...wall.querySelectorAll('*')].some((el) => getComputedStyle(el).perspective !== 'none' || /matrix3d|rotate/.test(getComputedStyle(el).transform)) }
       })
     let wall = await wallOf()
     const loaded = wall.pieces.filter((x) => x.file !== null)
-    check(`Gallery is one wall with every piece hung along it in one line, at one height, each named to assistive tech and none named in writing: ${OWN.length}`, wall.pieces.map((x) => x.name).join('|') === OWN.join('|') && wall.pieces.every((x) => x.written === '' && x.lazy) && new Set(wall.pieces.map((x) => x.tall)).size === 1 && new Set(wall.pieces.map((x) => x.top)).size === 1 && wall.overflowY <= 0, JSON.stringify(wall.pieces.map((x) => [x.name, x.tall, x.top])))
-    check('every piece is framed alike, the same dark wood and the same white mat, and is its artwork, the file the front shows, at its own proportions and never cropped; nothing on the wall is drawn in perspective or turned', new Set(wall.pieces.map((x) => x.frame)).size === 1 && new Set(wall.pieces.map((x) => x.mat)).size === 1 && wall.pieces.every((x, i) => x.src === cine.srcs[i]) && loaded.length >= 2 && loaded.every((x) => Math.abs(x.shape - x.file) <= 0.02 && x.fit === 'contain') && !wall.persp, JSON.stringify({ frames: [...new Set(wall.pieces.map((x) => x.frame))], mats: [...new Set(wall.pieces.map((x) => x.mat))], loaded: loaded.map((x) => [x.name, x.shape, x.file]) }))
-    check('it opens settled on the first piece, in the middle of the window, and the keyboard is given that one piece', wall.centred === 0 && wall.pieces.map((x) => x.stop).filter((s) => s === 0).length === 1 && wall.pieces[0].stop === 0, JSON.stringify({ centred: wall.centred, stops: wall.pieces.map((x) => x.stop) }))
-    await fp.waitForTimeout(2000)
-    const still = await wallOf()
-    check('nothing on it moves by itself', still.left === wall.left, JSON.stringify({ was: wall.left, now: still.left }))
+    const firstHang = wall.pieces.map((x) => x.at)
+    {
+      const ps = wall.pieces
+      const rows = new Set(ps.map((x) => x.row))
+      const sizes = new Set(ps.map((x) => Math.round(x.at.h * 50)))
+      // (no two frames touch: between any two there is air)
+      let overlap = 0
+      let tight = Infinity
+      for (let i = 0; i < ps.length; i++) for (let j = i + 1; j < ps.length; j++) {
+        const a = ps[i].box
+        const b = ps[j].box
+        const apartX = Math.max(b.left - a.right, a.left - b.right)
+        const apartY = Math.max(b.top - a.bottom, a.top - b.bottom)
+        if (apartX < 0 && apartY < 0) overlap++
+        else tight = Math.min(tight, Math.max(apartX, apartY))
+      }
+      const pairs = ps.filter((x) => x.row === 'top').length
+      check(`Gallery is one wall with every piece on it once, in the store’s order, each named to assistive tech and none named in writing: ${OWN.length}`, ps.map((x) => x.name).join('|') === OWN.join('|') && ps.every((x) => x.written === '' && x.lazy) && wall.overflowY <= 0, JSON.stringify(ps.map((x) => x.name)))
+      check('it is hung salon-style, as Apple’s Photo Wall is: in two loose rows (pieces one over another, and large ones that take both rows), of three sizes or more, their tops not on one line, every frame within the wall’s height, none touching another, with air between them', rows.has('top') && rows.has('foot') && rows.has('both') && pairs >= 5 && ps.filter((x) => x.row === 'foot').length === pairs && sizes.size >= 3 && new Set(ps.map((x) => Math.round(x.at.y * 100))).size >= 5 && ps.every((x) => x.inside) && overlap === 0 && tight >= 30, JSON.stringify({ rows: [...rows], pairs, sizes: [...sizes], overlap, tight, hang: ps.slice(0, 8).map((x) => [x.row, x.at]) }))
+      check('three kinds of frame are given out in turn, as in the videos: a dark red-brown wood straight on the picture (no mat), black with a wide white mat, pale wood with a mat; each throws a small shadow on the wall', ps.every((x, i) => x.kind === ['wood', 'black', 'pale'][i % 3]) && new Set(ps.map((x) => x.frame.split(' ').slice(0, 6).join(' '))).size >= 3 && ps.filter((x) => x.kind === 'wood').every((x) => x.matPad === 0) && ps.filter((x) => x.kind !== 'wood').every((x) => x.matPad > 0) && ps.filter((x) => x.kind === 'black').every((x) => x.matPad > ps.find((y) => y.kind === 'pale').matPad) && ps.every((x) => /\d+px \d+px/.test(x.shadow)), JSON.stringify(ps.slice(0, 3).map((x) => [x.kind, x.frame, x.matPad])))
+      check('each is its artwork, the file the front shows, whole at its own proportions, upright or lying, never cropped; nothing on the wall is drawn in perspective or turned', ps.every((x, i) => x.src === cine.srcs[i]) && loaded.length >= 2 && loaded.every((x) => Math.abs(x.shape - x.file) <= 0.02 && x.fit === 'contain') && loaded.some((x) => x.file > 1.1) && loaded.some((x) => x.file < 0.9) && !wall.persp, JSON.stringify(loaded.map((x) => [x.name, x.shape, x.file])))
+    }
+    check('it opens on the first piece, in the middle of the window (the wall has begun to drift from there), and the keyboard is given that one piece', wall.nearest?.n === 0 && wall.nearest.off <= 40 && wall.pieces.map((x) => x.stop).filter((s) => s === 0).length === 1 && wall.pieces[0].stop === 0, JSON.stringify({ nearest: wall.nearest, stops: wall.pieces.map((x) => x.stop) }))
+    // (the drift: while nobody touches it, the wall goes along by itself, a few pixels a second, as the screen saver does)
+    const driftFrom = await wallOf()
+    await fp.waitForTimeout(2500)
+    const driftTo = await wallOf()
+    const drift = (driftTo.exact - driftFrom.exact) / 2.5
+    check('while nobody touches it, the wall drifts slowly sideways by itself: a few pixels a second', driftFrom.drifting && drift >= 4 && drift <= 20, JSON.stringify({ from: driftFrom.exact, to: driftTo.exact, perSecond: drift }))
     // the keys: piece to piece, and to the ends
     await ff.locator('.ui-hung a[tabindex="0"]').focus()
     await fp.keyboard.press('ArrowRight')
@@ -1705,7 +1819,14 @@ const check = (name, ok, detail = '') => {
     await fp.waitForTimeout(1400)
     wall = await wallOf()
     const home = { centred: wall.centred, focus: wall.focus }
-    check('the arrow keys go along it piece to piece, and Home and End to its ends: each time the piece the keyboard is on is brought to the middle of the window', right.centred === 1 && right.focus === OWN[1] && end.centred === OWN.length - 1 && end.focus === OWN[OWN.length - 1] && home.centred === 0 && home.focus === OWN[0], JSON.stringify({ right, end, home }))
+    check('the arrow keys go along it piece to piece, in the order they are seen (down a pair, then on), and Home and End to its ends: each time the piece the keyboard is on is brought to the middle of the window', right.centred.includes(1) && right.focus === OWN[1] && end.centred.includes(OWN.length - 1) && end.focus === OWN[OWN.length - 1] && home.centred.includes(0) && home.focus === OWN[0], JSON.stringify({ right, end, home }))
+    {
+      // (the first key stopped the drift for good)
+      const a = await wallOf()
+      await fp.waitForTimeout(2000)
+      const b = await wallOf()
+      check('…and the first key stopped the drift, for good: the wall stays where the keyboard put it', !a.drifting && Math.abs(b.exact - a.exact) < 1, JSON.stringify({ was: a.exact, now: b.exact, drifting: a.drifting }))
+    }
     // a wheel, or a trackpad, walks along it, and it settles on a piece
     const wbox = await ff.locator('.ui-wall').boundingBox()
     await fp.mouse.move(wbox.x + wbox.width / 2, wbox.y + 40)
@@ -1713,7 +1834,7 @@ const check = (name, ok, detail = '') => {
     await fp.waitForTimeout(1400)
     wall = await wallOf()
     const wheeled = { left: wall.left, centred: wall.centred }
-    check('a wheel’s scroll down walks along the wall, and when it stops the wall settles with a piece in the middle', wheeled.left > 0 && wheeled.centred > 0, JSON.stringify(wheeled))
+    check('a wheel’s scroll down walks along the wall, and when it stops the wall settles with a piece in the middle', wheeled.left > 0 && wheeled.centred.length > 0 && Math.max(...wheeled.centred) > 0, JSON.stringify(wheeled))
     // dragged
     await fp.mouse.move(wbox.x + wbox.width * 0.7, wbox.y + 40)
     await fp.mouse.down()
@@ -1722,9 +1843,9 @@ const check = (name, ok, detail = '') => {
     await fp.waitForTimeout(1400)
     wall = await wallOf()
     const dragged = { left: wall.left, centred: wall.centred, search: (await inFrame(fp, 'store')).search }
-    check('dragged, it follows the hand, settles on a piece, and the drag is not taken for a press on one', dragged.left > wheeled.left && dragged.centred > wheeled.centred && dragged.search === '?k=art', JSON.stringify(dragged))
+    check('dragged, it follows the hand, settles on a piece, and the drag is not taken for a press on one', dragged.left > wheeled.left && dragged.centred.length > 0 && Math.max(...dragged.centred) > Math.max(...wheeled.centred) && dragged.search === '?k=art', JSON.stringify(dragged))
     // pressing a piece opens its page; back from it, the wall is where it was
-    const pressed = wall.pieces[wall.centred].name
+    const pressed = wall.pieces[wall.centred[0]].name
     await ff.locator(`.ui-hung a[aria-label="${pressed}"]`).click()
     await ff.locator('.ui-slide, .ui-col').first().waitFor({ timeout: 10000 })
     await fp.waitForTimeout(700)
@@ -1735,7 +1856,8 @@ const check = (name, ok, detail = '') => {
     await fp.waitForTimeout(900)
     wall = await wallOf()
     after = await segOf(fp, `${WIN('store')} .storebar [role=tablist]`)
-    check('back from it, Own is on Gallery again, settled where it was, and the address says Gallery', after?.tabs === 'Cinematic | Gallery* | Catalog' && wall.pieces[wall.centred]?.name === pressed && new URL(fp.url()).search.includes('at=gallery'), JSON.stringify({ tabs: after?.tabs, centred: wall.pieces[wall.centred]?.name, url: fp.url() }))
+    check('back from it, Own is on Gallery again, settled where it was, and the address says Gallery', after?.tabs === 'Cinematic | Gallery* | Catalog' && wall.centred.some((n) => wall.pieces[n]?.name === pressed) && new URL(fp.url()).search.includes('at=gallery'), JSON.stringify({ tabs: after?.tabs, centred: wall.centred.map((n) => wall.pieces[n]?.name), url: fp.url() }))
+    check('…hung exactly as it was the first time: every piece in the same place on the wall, at the same size', JSON.stringify(wall.pieces.map((x) => x.at)) === JSON.stringify(firstHang), JSON.stringify({ first: firstHang.slice(0, 4), now: wall.pieces.slice(0, 4).map((x) => x.at) }))
     // ---- Catalog: what can be bought now, with titles
     await fp.locator(`${WIN('store')} [role=tab]:has-text("Catalog")`).click()
     await ff.locator('.ui-shop.catalog').waitFor({ timeout: 10000 })
@@ -1744,6 +1866,78 @@ const check = (name, ok, detail = '') => {
     const forSale = OWN.filter((name) => name !== PRIVATE)
     check(`Catalog is a grid of the pieces that can be bought now, each its picture with its title under it and nothing else, no price: ${forSale.length}, without the one in the .VIP Private Collection, ${PRIVATE}`, cat.items.map((x) => x.cap).join('|') === forSale.join('|') && cat.items.every((x) => x.img && x.lazy && !/\$/.test(x.cap)) && cat.cols >= 3 && !cat.items.some((x) => x.cap === PRIVATE), JSON.stringify(cat))
     check('and the address says Catalog', new URL(fp.url()).search.includes('open=artstore&at=catalog'), fp.url())
+    // (Dom, 2 Dec: "Changes to Catalog within the Art Store. Images on the first page should be full screen within
+    // their frame. Clicking on them brings up full screen preview images of the product inside the app (slideshow
+    // with arrows to navigate), with an own button bottom right that adds it to cart in .VIP")
+    const fills = await ff.locator('.ui-shop.catalog .ui-prod-pic').evaluateAll((tiles) => tiles.slice(0, 8).map((tile) => { const img = tile.querySelector('img'); const a = tile.getBoundingClientRect(); const b = img.getBoundingClientRect(); return { fit: getComputedStyle(img).objectFit, edge: Math.max(Math.abs(a.left - b.left), Math.abs(a.right - b.right), Math.abs(a.top - b.top), Math.abs(a.bottom - b.bottom)) } }))
+    check('each picture in Catalog fills its tile edge to edge: no margin round it and nothing letterboxed (cut about its middle where its shape is not the tile’s)', fills.length === 8 && fills.every((x) => x.fit === 'cover' && x.edge <= 1), JSON.stringify(fills))
+    {
+      /** The slideshow as it stands: its name, which picture of how many, the picture, its arrows, its row and button, where the bar's way back is, and where the frame is. */
+      const showNow = async () => ({
+        ...(await ff.locator('body').evaluate(() => {
+          const show = document.querySelector('.ui-show')
+          if (!show) return { show: false }
+          const img = show.querySelector('.ui-show__pic img')
+          const pic = show.querySelector('.ui-show__pic').getBoundingClientRect()
+          const r = img?.getBoundingClientRect()
+          const b = show.querySelector('.ui-own .ui-btn')
+          const br = b.getBoundingClientRect()
+          const word = document.createRange()
+          word.selectNodeContents(b)
+          const sr = show.getBoundingClientRect()
+          const set = getComputedStyle(b)
+          return { show: true, name: show.querySelector('h1')?.textContent ?? null, count: show.querySelector('.ui-show__count')?.textContent ?? null, src: img ? img.getAttribute('src').split('/').pop().replace(/(-s|-l)?\.webp$/, '') : null, alt: img?.alt ?? null, whole: !!img && getComputedStyle(img).objectFit === 'contain', large: pic.width >= sr.width * 0.9 && pic.height >= sr.height * 0.7, arrows: [...show.querySelectorAll('.ui-round')].map((x) => x.getAttribute('aria-label')).join(' | '), says: show.querySelector('.ui-own__says')?.innerText.replace(/\s+/g, ' ').trim() ?? null, button: { says: b.textContent.trim(), plain: b.classList.contains('plain'), tall: Math.round(br.height), wide: Math.round(br.width), word: word.getBoundingClientRect().width, pad: [set.paddingLeft, set.paddingRight].join(' '), type: set.fontSize, corner: br.right >= sr.right - 40 && br.bottom >= sr.bottom - 60 }, keyboard: show.contains(document.activeElement) }
+        })),
+        back: (await bar(fp, 'store')).back,
+        frame: (await inFrame(fp, 'store')).search,
+        address: new URL(fp.url()).search,
+      })
+      await ff.locator('.ui-display').evaluate((el) => (el.scrollTop = 120))
+      const was = await ff.locator('.ui-display').evaluate((el) => el.scrollTop)
+      // (pressed where it stands, without the page being scrolled to bring it whole into sight first)
+      await ff.locator('.ui-shop.catalog .ui-prod').nth(1).evaluate((a) => a.click())
+      await ff.locator('.ui-show').waitFor({ timeout: 10000 })
+      await fp.waitForTimeout(600)
+      const opened = await showNow()
+      check('a press on a piece in Catalog opens its pictures as a slideshow over the whole window, not its page: its name, the first of its three pictures whole and as large as the room allows, an arrow to the next, and the keyboard in it', opened.show && opened.name === forSale[1] && opened.count === '1 of 3' && opened.whole && opened.large && opened.arrows === 'Next picture' && opened.keyboard && (await ff.locator('.ui-slide').count()) === 0, JSON.stringify(opened))
+      check('…the bar has the way back, “‹ Own”, and the slideshow has an address of its own: ?open=artstore&at=show-art-2', opened.back === 'Back to Own' && opened.frame === '?k=art&p=show-art-2' && opened.address.includes('open=artstore&at=show-art-2'), JSON.stringify({ back: opened.back, frame: opened.frame, address: opened.address }))
+      check('at its foot, at the right, are its price and how it stands, set as a piece’s row is, “$150 · Available now”, and Own, the plain white button at Apple’s Buy measures, in the bottom right corner', opened.says === '$150 · Available now' && opened.button.says === 'Own' && opened.button.plain && A.applesBuy(opened.button) && opened.button.corner, JSON.stringify({ says: opened.says, button: opened.button }))
+      await ff.locator('.ui-show .ui-round.next').click()
+      await fp.waitForTimeout(400)
+      const second = await showNow()
+      await fp.keyboard.press('ArrowRight')
+      await fp.waitForTimeout(400)
+      const third = await showNow()
+      await fp.keyboard.press('ArrowRight')
+      await fp.waitForTimeout(300)
+      const stays = await showNow()
+      await fp.keyboard.press('ArrowLeft')
+      await fp.waitForTimeout(400)
+      const backOne = await showNow()
+      check('the arrows and the left and right keys go through its pictures, each a different one, and no further than its ends: the first has no way back, the last no way on', second.count === '2 of 3' && second.arrows === 'Previous picture | Next picture' && third.count === '3 of 3' && third.arrows === 'Previous picture' && stays.count === '3 of 3' && backOne.count === '2 of 3' && new Set([opened.src, second.src, third.src]).size === 3, JSON.stringify([opened.src, second.src, third.src, stays.count, backOne.count]))
+      // "Own" puts that thing in the cart (store/src/cart.ts; what the cart does then, opening .VIP on it, is the cart's)
+      await ff.locator('body').evaluate(() => localStorage.removeItem('shrug:cart.v1'))
+      await ff.locator('.ui-show .ui-own .ui-btn').click()
+      await fp.waitForTimeout(600)
+      const cart = await ff.locator('body').evaluate(() => JSON.parse(localStorage.getItem('shrug:cart.v1') ?? '[]'))
+      check('Own puts that thing in the cart: one line, the piece on acrylic (the way the tile is of, art-2), one of it', cart.length === 1 && cart[0].product === 'art-2' && cart[0].option === 'Acrylic' && cart[0].count === 1, JSON.stringify(cart))
+      await ff.locator('body').evaluate(() => localStorage.removeItem('shrug:cart.v1'))
+      // Escape, and the way back in the bar, put it away: Catalog, where it was
+      if (await ff.locator('.ui-show').count()) {
+        await ff.locator('.ui-show').focus()
+        await fp.keyboard.press('Escape')
+      }
+      await ff.locator('.ui-shop.catalog').waitFor({ timeout: 10000 })
+      await fp.waitForTimeout(500)
+      const closed = { top: await ff.locator('.ui-display').evaluate((el) => el.scrollTop), tabs: (await segOf(fp, `${WIN('store')} .storebar [role=tablist]`))?.tabs ?? null, address: new URL(fp.url()).search }
+      check('Escape puts it away: Own is on Catalog again, scrolled where it was, and the address says Catalog', closed.tabs === 'Cinematic | Gallery | Catalog*' && Math.abs(closed.top - was) <= 2 && was > 0 && closed.address.includes('at=catalog'), JSON.stringify({ was, closed }))
+      await ff.locator('.ui-shop.catalog .ui-prod').nth(1).click()
+      await ff.locator('.ui-show').waitFor({ timeout: 10000 })
+      await goBack(fp, 'store')
+      await ff.locator('.ui-shop.catalog').waitFor({ timeout: 10000 })
+      await fp.waitForTimeout(400)
+      check('…and so does the way back in the bar, “‹ Own”', (await segOf(fp, `${WIN('store')} .storebar [role=tablist]`))?.tabs === 'Cinematic | Gallery | Catalog*' && (await ff.locator('.ui-show').count()) === 0, '')
+    }
     check('nothing went wrong on the way (Own’s faces)', A.wrong(ft).length === 0, A.wrong(ft).join(' | '))
     await ft.ctx.close()
     // ---- an address that names a face opens Own on it
@@ -1753,6 +1947,19 @@ const check = (name, ok, detail = '') => {
     const opened = await segOf(at.page, `${WIN('store')} .storebar [role=tablist]`)
     check('an address that names a face, ?open=artstore&at=catalog, opens Own on it', opened?.tabs === 'Cinematic | Gallery | Catalog*' && (await frameOf(at.page, 'store').locator('.ui-shop.catalog .ui-prod').count()) === forSale.length, JSON.stringify(opened))
     await at.ctx.close()
+    // ---- a slideshow's address, opened by itself (a reload stays on it), and back from it to Catalog
+    const shown = A.keeping(await A.open(browser, { device: 'desktop', base: BASE, query: 'open=artstore&at=show-art-3' }))
+    const sf = frameOf(shown.page, 'store')
+    await sf.locator('.ui-show').waitFor({ timeout: 30000 }).catch(() => {})
+    await shown.page.waitForTimeout(600)
+    const reloaded = { name: await sf.locator('.ui-show h1').textContent().catch(() => null), back: (await bar(shown.page, 'store')).back }
+    await goBack(shown.page, 'store')
+    await sf.locator('.ui-shop.catalog').waitFor({ timeout: 10000 }).catch(() => {})
+    await shown.page.waitForTimeout(400)
+    const thence = (await segOf(shown.page, `${WIN('store')} .storebar [role=tablist]`))?.tabs ?? null
+    check('the address of a slideshow, ?open=artstore&at=show-art-3, opens Own on it, and its way back goes to Catalog', reloaded.name === forSale[2] && reloaded.back === 'Back to Own' && thence === 'Cinematic | Gallery | Catalog*', JSON.stringify({ reloaded, thence }))
+    check('nothing went wrong on the way (a slideshow’s address)', A.wrong(shown).length === 0, A.wrong(shown).join(' | '))
+    await shown.ctx.close()
   }
   // ==== end of Own's faces
 
@@ -1770,6 +1977,7 @@ const check = (name, ok, detail = '') => {
       await lp.waitForTimeout(700)
       const colour = (el) => (el ? getComputedStyle(el).color : null)
       const ground = (el) => (el ? getComputedStyle(el).backgroundColor : null)
+      const barGlass = await lp.locator(`${WIN('store')} .storeparts`).evaluate(A.glass)
       const win = await lp.evaluate((W) => { const w = document.querySelector(`${W}.ss-window, ${W} .ss-window`); return { look: w.getAttribute('data-look'), win: getComputedStyle(w).backgroundColor, bar: getComputedStyle(w.querySelector('.ss-window__bar')).backgroundColor, name: getComputedStyle(w.querySelector('.storebar__name')).color, lit: getComputedStyle(w.querySelector('.storeparts__lit')).backgroundColor, tab: getComputedStyle(w.querySelector('.storeparts button')).color } }, WIN('store'))
       const page = (sel) => lf.locator('body').evaluate((body, S) => { const html = document.documentElement; const ui = document.querySelector('.ui'); const el = document.querySelector(S); return { look: html.getAttribute('data-look'), ground: getComputedStyle(ui).backgroundColor, words: getComputedStyle(ui).color, el: el ? { ground: getComputedStyle(el).backgroundColor, image: getComputedStyle(el).backgroundImage.slice(0, 60), words: getComputedStyle(el).color } : null } }, sel)
       const cinematic = await page('.ui-prod-pic')
@@ -1781,17 +1989,20 @@ const check = (name, ok, detail = '') => {
       await lf.locator('.ui-shop.catalog').waitFor({ timeout: 10000 })
       await lp.waitForTimeout(400)
       const catalog = await page('.ui-prod-cap b')
+      // (a press in Catalog opens a slideshow since 2 Dec: a piece's page is reached from Cinematic)
+      await lp.locator(`${WIN('store')} [role=tab]`, { hasText: 'Cinematic' }).click()
+      await lp.waitForTimeout(400)
       await lf.locator('.ui-prod').first().click()
       await lf.locator('.ui-slide').waitFor({ timeout: 10000 })
       await A.slideTo(lf, 'Museum')
       await lp.waitForTimeout(500)
-      const piece = { ...(await page('.ui-name h1')), words: await lf.locator('.ui-slide__words').evaluate((el) => getComputedStyle(el).color), row: await ownRow(lf), rail: await lf.locator('.ui-rail').evaluate((el) => getComputedStyle(el.querySelector('a span:last-child')).color), ways: await lf.locator('.ui-ways').evaluate((el) => { const on = el.querySelector('[aria-pressed="true"]'); const off = el.querySelector('[aria-pressed="false"]'); return { track: getComputedStyle(el).backgroundColor, on: `${on?.textContent} ${getComputedStyle(on).backgroundColor} ${getComputedStyle(on).color}`, off: getComputedStyle(off).color } }) }
+      const piece = { ...(await page('.ui-name h1')), words: await lf.locator('.ui-slide__words').evaluate((el) => getComputedStyle(el).color), row: await ownRow(lf), rail: await lf.locator('.ui-rail').evaluate((el) => getComputedStyle(el.querySelector('a span:last-child')).color), ways: await lf.locator('.ui-ways').evaluate(A.glass) }
       const lcart = await A.buy(lf)
       await lp.waitForTimeout(500)
       const checkout = await lcart.locator('body').evaluate(() => { const ui = document.querySelector('.ui'); return { ground: getComputedStyle(ui).backgroundColor, el: { ground: getComputedStyle(document.querySelector('.cx-group')).backgroundColor, words: getComputedStyle(document.querySelector('.cx-head')).color } } })
       const wrong = A.wrong(lt)
       await lt.ctx.close()
-      return { win, cinematic, gallery, catalog, piece, checkout, wrong }
+      return { win, barGlass, cinematic, gallery, catalog, piece, checkout, wrong }
     }
     const dark = await lookOf('dark')
     const light = await lookOf('light')
@@ -1799,18 +2010,52 @@ const check = (name, ok, detail = '') => {
     const INKY = (c) => { const [r, g, b] = c.match(/\d+/g).map(Number); return r < 120 && g < 120 && b < 120 }
     const PALE = (c) => { const [r, g, b] = c.match(/\d+/g).map(Number); return r > 200 && g > 200 && b > 200 }
     check('dark, Own is as it was drawn: its window and bar black, its words light; the pages in its frame are not told to be light', dark.win.look === 'dark' && dark.win.win === 'rgb(12, 12, 13)' && dark.win.bar === 'rgb(12, 12, 13)' && PALE(dark.win.name) && dark.cinematic.look === null && dark.cinematic.ground === 'rgb(12, 12, 13)' && PALE(dark.cinematic.words), JSON.stringify({ win: dark.win, cinematic: dark.cinematic }))
-    check('light, its window and its bar are white with dark words, and the control of three parts is in its light dress: its picked part white, its words dark', light.win.look === 'light' && light.win.win === WHITE && light.win.bar === WHITE && INKY(light.win.name) && light.win.lit === WHITE && INKY(light.win.tab), JSON.stringify(light.win))
-    check('light, the pages in its frame are white with dark words: Cinematic, Gallery’s wall (white, with a soft fall of light down it), Catalog with its titles dark', light.cinematic.look === 'light' && light.cinematic.ground === WHITE && INKY(light.cinematic.words) && /^linear-gradient\(rgb\(255, 255, 255\)/.test(light.gallery.el.image) && INKY(light.catalog.el.words), JSON.stringify({ cinematic: light.cinematic, gallery: light.gallery.el, catalog: light.catalog.el }))
+    check('light, its window and its bar are white with dark words, and the control of three parts is in its light dress: its picked part white, its words dark', light.win.look === 'light' && light.win.win === WHITE && light.win.bar === WHITE && INKY(light.win.name) && INKY(light.win.tab), JSON.stringify(light.win))
+    // (Dom, 2 Dec: "Use the glass style switcher within apps that Apple has, rather than solid opacity throughout apps")
+    check('the control of three parts is Apple’s glass in both: dark, a smoked clear glass with white words; light, a pale clear glass with near-black words; the chosen part a lighter capsule of glass that slides under it; every word at 4.5:1 over black, white and a bright picture', A.isGlass(dark.barGlass) && A.isGlass(light.barGlass) && dark.barGlass.ink === 'rgb(255, 255, 255)' && INKY(light.barGlass.ink) && dark.barGlass.track !== light.barGlass.track, JSON.stringify({ dark: dark.barGlass, light: light.barGlass }))
+    check('light, the pages in its frame are white with dark words: Cinematic, Gallery’s wall (a wall’s white, as in Dom’s videos of Apple’s Photo Wall, the faintest warmth in it, with a soft fall of light down it), Catalog with its titles dark', light.cinematic.look === 'light' && light.cinematic.ground === WHITE && INKY(light.cinematic.words) && /^linear-gradient\(rgb\(253, 252, 250\)/.test(light.gallery.el.image) && INKY(light.catalog.el.words), JSON.stringify({ cinematic: light.cinematic, gallery: light.gallery.el, catalog: light.catalog.el }))
     // (Dom, 2 Dec: "Darken this background". It was a deep warm grey, #26221f, until then)
     check('dark, Gallery’s wall is near the window’s own black, a little warm still (its red over its blue), and darker by far than the deep warm grey it was; Catalog’s titles are light', dark.gallery.el.ground === 'rgb(21, 18, 16)' && PALE(dark.catalog.el.words), JSON.stringify({ gallery: dark.gallery.el, catalog: dark.catalog.el }))
     check('light, a piece’s page is white with its name, the slider’s words, its line and the row along its foot in dark words; its button is the white button turned over, near-black with white words, and the line beside it still says “$340 · Ships in 2–3 weeks”, the price firm and the rest quiet', light.piece.ground === WHITE && INKY(light.piece.el.words) && INKY(light.piece.words) && INKY(light.piece.rail) && light.piece.row.look.bg === 'rgb(20, 20, 20)' && light.piece.row.look.words === WHITE && light.piece.row.says === '$340 · Ships in 2–3 weeks' && light.piece.row.quiet !== light.piece.row.ink && light.piece.row.tall === dark.piece.row.tall, JSON.stringify({ light: light.piece, dark: dark.piece.row }))
     check('dark, the same page is as it was, its button white with near-black words', dark.piece.ground === 'rgb(12, 12, 13)' && dark.piece.row.look.bg === WHITE && dark.piece.row.says === '$340 · Ships in 2–3 weeks', JSON.stringify(dark.piece.row))
     check('the button is at Apple’s Buy measures in both, 36 tall with 16 at each side of its word', A.applesBuy(dark.piece.row) && A.applesBuy(light.piece.row), JSON.stringify([dark.piece.row, light.piece.row]))
-    check('the switch over the slider is Apple’s segmented control in each: dark, a grey track with its chosen way, Museum, on a lighter grey chip in white words; light, a pale track with the chosen way on a white chip in near-black words; the other way quiet in both', dark.piece.ways.on === 'Museum rgb(99, 99, 102) rgb(255, 255, 255)' && dark.piece.ways.track === 'rgba(118, 118, 128, 0.24)' && PALE(dark.piece.ways.off) === false && light.piece.ways.on === 'Museum rgb(255, 255, 255) rgb(29, 29, 31)' && light.piece.ways.track === 'rgba(118, 118, 128, 0.12)' && INKY(light.piece.ways.off), JSON.stringify({ dark: dark.piece.ways, light: light.piece.ways }))
+    check('the switch over the slider, Acrylic | Museum, is the same glass in each: its chosen way, Museum, a lighter capsule of glass that slides to it; white words in dark and near-black in light, every one at 4.5:1 over black, white and a bright picture', A.isGlass(dark.piece.ways) && A.isGlass(light.piece.ways) && dark.piece.ways.chosen === 'Museum' && light.piece.ways.chosen === 'Museum' && dark.piece.ways.ink === 'rgb(255, 255, 255)' && INKY(light.piece.ways.ink) && dark.piece.ways.track === dark.barGlass.track && light.piece.ways.track === light.barGlass.track, JSON.stringify({ dark: dark.piece.ways, light: light.piece.ways }))
     check('light, the cart Own’s button opens in .VIP is on white, its headings in dark words; dark, on black in light words', light.checkout.ground === WHITE && INKY(light.checkout.el.words) && dark.checkout.ground === 'rgb(12, 12, 13)' && PALE(dark.checkout.el.words), JSON.stringify({ light: light.checkout, dark: dark.checkout }))
     check('nothing went wrong on the way (Own, light and dark)', !dark.wrong.length && !light.wrong.length, [...dark.wrong, ...light.wrong].join(' | '))
   }
   // ==== end of Own, light and dark
+
+  // ==== Gallery's drift (Dom, 2 Dec, after Apple's Photo Wall): none for someone who has asked for less motion, and
+  // none while Own's window is not the one in front
+  {
+    const ofWall = (frame) => frame.locator('.ui-wall__row').evaluate((row) => ({ left: row.scrollLeft, drifting: row.hasAttribute('data-drifting') }))
+    const calm = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty&open=artstore&at=gallery', reducedMotion: true })
+    const cf = frameOf(calm.page, 'store')
+    await cf.locator('.ui-wall .ui-hung').first().waitFor({ timeout: 30000 })
+    await calm.page.waitForTimeout(800)
+    const c0 = await ofWall(cf)
+    await calm.page.waitForTimeout(2500)
+    const c1 = await ofWall(cf)
+    check('Gallery does not drift for someone who has asked for less motion', !c0.drifting && Math.abs(c1.left - c0.left) < 1, JSON.stringify({ c0, c1 }))
+    await calm.ctx.close()
+    const moving = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty&open=artstore&at=gallery' })
+    const mf = frameOf(moving.page, 'store')
+    await mf.locator('.ui-wall .ui-hung').first().waitFor({ timeout: 30000 })
+    await moving.page.waitForTimeout(800)
+    // (another window brought in front, from the Dock, by the keyboard-free way: Notes)
+    await moving.page.locator('.dock [data-dock-app="faqs"], .dock [data-dock-app="notes"]').first().click()
+    await moving.page.waitForTimeout(800)
+    const b0 = await ofWall(mf)
+    await moving.page.waitForTimeout(2500)
+    const b1 = await ofWall(mf)
+    const front = await moving.page.evaluate(() => document.querySelector('.wf[data-active]')?.dataset.app ?? null)
+    check('…and none while Own’s window is behind another: it waits, and goes on when Own is in front again', front !== 'store' && b0.drifting && Math.abs(b1.left - b0.left) < 1, JSON.stringify({ front, b0, b1 }))
+    await moving.page.locator('.dock [data-dock-app="store"]').click()
+    await moving.page.waitForTimeout(2500)
+    const b2 = await ofWall(mf)
+    check('…brought to the front again, it drifts on from where it was', b2.left - b1.left >= 8, JSON.stringify({ b1, b2 }))
+    await moving.ctx.close()
+  }
 
   // ==== The .VIP Private Collection (Dom, 1 Dec, late: "Inside 'Own' add: .VIP (dot) Private Collection (Request)
   // <- Instead of price/available now/own. For one product so that we can see how it looks. They will need to add

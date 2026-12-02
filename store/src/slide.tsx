@@ -12,6 +12,12 @@ import { caughtBy, nearestTo } from '../shared/slide'
 //
 // It keeps nothing itself: where it is belongs to the page it is on (Product.tsx), which shows the pictures of
 // the stop it is on and sells the way that stop is.
+//
+// Since 2 Dec it also counts copies on a book's page (Dom: "The slider that we have inside ArtStore to choose the
+// type of art piece can function as a quantity slider within the books app"): a stop for each count, one to twenty.
+// So a stop can say something else over the thumb than its price (`over`: "3 · $125"), a word of its own under the
+// track (`word`: "1", "Enterprise"), or nothing there at all and no bead (`quiet`: most counts have neither). Page Up
+// and Page Down step it five stops at a time.
 
 /** How near a stop the thumb is caught by it, in pixels along the track. */
 const CATCH = 14
@@ -26,6 +32,12 @@ export interface SlideStop {
   at: number
   /** What is paid there, as it is said over the thumb ("$150"); nothing, for a stop with nothing to buy. */
   price: string
+  /** What is said over the thumb on it, where it is not the price ("3 · $125", "Enterprise"). */
+  over?: string
+  /** Its word under the track, where it is not its label ("1" for "1 copy"). */
+  word?: string
+  /** It has no word under the track and no bead on it: the thumb still stops there. */
+  quiet?: boolean
 }
 
 /** Where the thumb is: on a stop (`stop`, counted from 0), or between two (`at`, from 0 to 1 along the track);
@@ -74,7 +86,7 @@ export function Slide({ name, stops, slid, onSlide }: { /** What it is called to
   const keys = (e: React.KeyboardEvent) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return
     const from = on ?? nearestTo(at, places)
-    const to = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? from + 1 : e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? from - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? stops.length - 1 : null
+    const to = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? from + 1 : e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? from - 1 : e.key === 'PageUp' ? from + 5 : e.key === 'PageDown' ? from - 5 : e.key === 'Home' ? 0 : e.key === 'End' ? stops.length - 1 : null
     if (to === null) return
     // (the page's own arrow keys turn its pictures: on the slider they are the slider's)
     e.preventDefault()
@@ -83,6 +95,8 @@ export function Slide({ name, stops, slid, onSlide }: { /** What it is called to
     onSlide({ stop, at: places[stop]!, held: false })
   }
   const price = on !== null ? stops[on]!.price : ''
+  /** What stands over the thumb: the stop's own words for it, or its price. */
+  const over = on !== null ? (stops[on]!.over ?? price) : ''
   // (between two stops it is said to be between them: nothing is chosen there)
   const between = () => {
     const after = places.findIndex((place) => place > at)
@@ -93,19 +107,19 @@ export function Slide({ name, stops, slid, onSlide }: { /** What it is called to
       <div ref={run} className="ui-slide__run">
         {/* The price, over the thumb, while it is on a stop that has one. (It is in the slider's own value for
             a screen reader, which is told it once.) */}
-        {price && (
+        {over && (
           <span className="ui-slide__over" aria-hidden="true">
             <b key={on} className="ui-slide__price">
-              {price}
+              {over}
             </b>
           </span>
         )}
         <span className="ui-slide__track" aria-hidden="true">
           <span className="ui-slide__fill" />
           {/* (a bead for each stop, where the thumb will catch: the ones it has reached are lit as the fill is) */}
-          {stops.map((stop) => (
-            <i key={stop.label} className={stop.at <= at ? 'in' : undefined} style={{ ['--p' as string]: stop.at.toFixed(4) }} />
-          ))}
+          {stops.map((stop) =>
+            stop.quiet ? null : <i key={stop.label} className={stop.at <= at ? 'in' : undefined} style={{ ['--p' as string]: stop.at.toFixed(4) }} />,
+          )}
         </span>
         <span
           ref={thumb}
@@ -122,11 +136,13 @@ export function Slide({ name, stops, slid, onSlide }: { /** What it is called to
         />
       </div>
       <div className="ui-slide__words">
-        {stops.map((stop, n) => (
-          <span key={stop.label} className={n === on ? 'on' : undefined} style={{ ['--p' as string]: stop.at.toFixed(4) }}>
-            {stop.label}
-          </span>
-        ))}
+        {stops.map((stop, n) =>
+          stop.quiet ? null : (
+            <span key={stop.label} className={n === on ? 'on' : undefined} style={{ ['--p' as string]: stop.at.toFixed(4) }}>
+              {stop.word ?? stop.label}
+            </span>
+          ),
+        )}
       </div>
     </div>
   )

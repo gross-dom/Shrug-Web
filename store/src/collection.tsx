@@ -23,7 +23,17 @@ export type Asking = 'idle' | 'confirm' | 'typing' | 'sending' | 'done'
 /** Whether what was typed is an address, by its shape (as My VIP's pane and Log In ask). */
 const isAddress = (typed: string) => typed.trim().length <= 254 && !!domainOf(typed.trim())
 
-export function useRequest(piece: string, send: ((fields: Record<string, string>) => Promise<'sent' | 'demo' | 'failed'>) | null = DESK?.ask ?? null, knownAs: () => string | null = () => DESK?.known?.() ?? null) {
+/** What a request says, where it is not for the Private Collection: what it goes by to Shrug, its subject, its words
+ * from whoever asks, and what its button says before it is pressed (a book's twenty or more copies: Product.tsx). */
+export interface RequestWords {
+  via: string
+  subject: string
+  text: (email: string) => string
+  /** The button, before it is pressed ("Contact us"); "… as <address>" to confirm. */
+  idle: string
+}
+
+export function useRequest(piece: string, send: ((fields: Record<string, string>) => Promise<'sent' | 'demo' | 'failed'>) | null = DESK?.ask ?? null, knownAs: () => string | null = () => DESK?.known?.() ?? null, words?: RequestWords) {
   const [step, setStep] = useState<Asking>(() => (requested.has(piece) ? 'done' : 'idle'))
   /** Requested on this page just now: the line that says so is shown (once; not on coming back to the piece). */
   const [just, setJust] = useState<'sent' | 'demo' | null>(null)
@@ -40,7 +50,7 @@ export function useRequest(piece: string, send: ((fields: Record<string, string>
   const go = async (email: string) => {
     setStep('sending')
     setSaid('')
-    const answer = send ? await send({ via: 'private-collection', email, from: email, subject: `.VIP Private Collection: ${piece}`, text: `A request for ${piece}, in the .VIP Private Collection, from ${email}.` }) : 'failed'
+    const answer = send ? await send(words ? { via: words.via, email, from: email, subject: words.subject, text: words.text(email) } : { via: 'private-collection', email, from: email, subject: `.VIP Private Collection: ${piece}`, text: `A request for ${piece}, in the .VIP Private Collection, from ${email}.` }) : 'failed'
     if (answer === 'failed') {
       setStep(byField ? 'typing' : 'confirm')
       setSaid('That didn’t go through. Try again.')
@@ -66,7 +76,8 @@ export function useRequest(piece: string, send: ((fields: Record<string, string>
     setAs(typed.trim().toLowerCase())
     void go(typed.trim().toLowerCase())
   }
-  const button = step === 'done' ? 'Requested' : step === 'confirm' || (step === 'sending' && !byField) ? `Request as ${as}` : 'Request'
+  const idle = words?.idle ?? 'Request'
+  const button = step === 'done' ? 'Requested' : step === 'confirm' || (step === 'sending' && !byField) ? `${idle} as ${as}` : idle
   return { step, just, typed, said, field, button, byField, press, submit, type: (next: string) => (setTyped(next), setSaid('')) }
 }
 

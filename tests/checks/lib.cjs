@@ -687,3 +687,47 @@ exports.barStart = (page, win) =>
     }
     return { name, chevron, back: box }
   }, win)
+/** A segmented control in Apple's glass (Dom, 2 Dec: "Use the glass style switcher within apps that Apple has, rather
+ * than solid opacity throughout apps"), as it is drawn, for `locator.evaluate(A.glass)` on the control (a store's
+ * `.storeparts`, a piece's `.ui-ways`): its backdrop (blur and saturation), whether its ground lets what is behind
+ * show (alpha under 1), its shape, its rim (an inset hairline among its shadows), the chosen capsule (its ground,
+ * whether it is lighter than the track, its shape, its slide, and whether it stands under the chosen part), and the
+ * contrast of the words not chosen and of the chosen word on the glass, laid over black, over white and over a
+ * bright picture's colours (a yellow and a cyan): the least of each. */
+exports.glass = (el) => {
+  const rgba = (c) => { const m = c.match(/[\d.]+/g)?.map(Number) ?? [0, 0, 0, 0]; return { r: m[0], g: m[1], b: m[2], a: m.length > 3 ? m[3] : 1 } }
+  const over = (top, under) => ({ r: top.r * top.a + under.r * (1 - top.a), g: top.g * top.a + under.g * (1 - top.a), b: top.b * top.a + under.b * (1 - top.a), a: 1 })
+  const lum = (c) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4) }; return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b) }
+  const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05) }
+  const set = getComputedStyle(el)
+  const parts = [...el.querySelectorAll('button')]
+  const chosen = parts.find((b) => b.getAttribute('aria-selected') === 'true' || b.getAttribute('aria-pressed') === 'true') ?? null
+  const others = parts.filter((b) => b !== chosen)
+  const lit = el.querySelector('.storeparts__lit, .ui-ways__lit')
+  const litSet = lit ? getComputedStyle(lit) : null
+  const track = rgba(set.backgroundColor)
+  const litBg = litSet ? rgba(litSet.backgroundColor) : null
+  const behind = [{ r: 0, g: 0, b: 0, a: 1 }, { r: 255, g: 255, b: 255, a: 1 }, { r: 255, g: 214, b: 10, a: 1 }, { r: 0, g: 200, b: 255, a: 1 }]
+  const least = (ink, layers) => Math.min(...behind.map((b) => ratio(rgba(ink), layers.reduce((under, top) => over(top, under), b))))
+  const lr = lit?.getBoundingClientRect()
+  const cr = chosen?.getBoundingClientRect()
+  const black = { r: 0, g: 0, b: 0, a: 1 }
+  return {
+    backdrop: set.backdropFilter,
+    clear: track.a > 0 && track.a < 1,
+    round: parseFloat(set.borderTopLeftRadius) >= el.getBoundingClientRect().height / 2 - 0.5,
+    rim: /inset/.test(set.boxShadow),
+    shadow: set.boxShadow.split(/,(?![^(]*\))/).some((one) => !/inset/.test(one) && /\d+px \d+px/.test(one.replace(/rgba?\([^)]*\)/g, '')) && !/^\s*0px 0px 0px/.test(one.replace(/rgba?\([^)]*\)/g, ''))),
+    track: set.backgroundColor,
+    chosen: chosen?.textContent.trim() ?? null,
+    lit: lit ? { ground: litSet.backgroundColor, lighter: !!litBg && litBg.a > 0 && lum(over(litBg, over(track, black))) > lum(over(track, black)), round: parseFloat(litSet.borderTopLeftRadius) >= lr.height / 2 - 0.5, glassy: /inset/.test(litSet.boxShadow), slides: litSet.transitionProperty.includes('transform') ? litSet.transitionDuration.split(',')[litSet.transitionProperty.split(',').map((x) => x.trim()).indexOf('transform')].trim() : 'none', seen: +litSet.opacity > 0 && litSet.display !== 'none', under: !!cr && Math.abs(lr.left + lr.width / 2 - (cr.left + cr.width / 2)) <= 1.5 } : null,
+    ink: others[0] ? getComputedStyle(others[0]).color : null,
+    others: others.length ? +Math.min(...others.map((b) => least(getComputedStyle(b).color, [track]))).toFixed(2) : null,
+    picked: chosen && litBg ? +least(getComputedStyle(chosen).color, [track, litBg]).toFixed(2) : null,
+  }
+}
+/** Whether a control's glass, as `glass` reads it, is Apple's newest segmented control: a capsule of clear glass with
+ * a blur and saturation behind it, a bright rim and a shadow; the chosen part a lighter capsule of glass that slides
+ * and stands under it; the words not chosen at 4.5:1 or better over black, white and a bright picture, and the chosen
+ * one too. */
+exports.isGlass = (g) => !!g && /blur\(14px\)/.test(g.backdrop) && /saturate\(1\.8\)/.test(g.backdrop) && g.clear && g.round && g.rim && g.shadow && !!g.lit && g.lit.lighter && g.lit.round && g.lit.glassy && g.lit.slides !== 'none' && g.lit.slides !== '0s' && g.lit.seen && g.lit.under && g.others >= 4.5 && g.picked >= 4.5

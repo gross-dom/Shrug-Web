@@ -3798,42 +3798,66 @@ button.storeback:focus-visible {
 
 /* The faces of a store, in the middle of its bar (apps/storefront.tsx, StoreParts; Dom, 1 Dec: Read's Book
    Store has Home and Catalog, and "This design system is consistent throughout the product"). It is the
-   control My VIP drew for Read, Write and Own, and this is its only rule: a Mac's segmented control in its
-   dark dress (Apple's Human Interface Guidelines, "Segmented controls": a track with a lit segment, the labels
-   at 13): a 28-high track of rgba(118,118,128,.24) rounded 9, the lit segment #636366 rounded 7 with its soft
-   shadow, inset 2. --n is how many parts it has and --at which of them is lit, counted from nought.
+   control My VIP drew for Read, Write and Own, and this is its only rule. --n is how many parts it has and --at
+   which of them is lit, counted from nought.
+   Since 2 Dec it is Apple's newest segmented control, clear glass (Dom: "Use the glass style switcher within apps
+   that Apple has, rather than solid opacity throughout apps"): one capsule of glass, whatever is behind it showing
+   through softened (the desk's clear glass, the Dock's tray: a blur of 14 and a saturation of 1.8, styles/os.css
+   .dock__shelf), a bright hairline rim and a soft shadow under it; the chosen part a second, lighter capsule of
+   glass inside it, which slides to the part chosen. The glass is tinted enough that the words on it keep 4.5:1
+   whatever is behind it, black, white or a bright picture (held in store-window.cjs): dark, a smoked glass of
+   rgba(28, 28, 30, .68) with white words; light, a pale glass of rgba(242, 242, 247, .72) with near-black words.
    It stands in the middle of the window, and not of what the bar has left after the window's lights: so it is
-   set by the bar itself, and takes no room in the row. A window whose bar is not the stores' black says what
-   the control is drawn in there (--storeparts-track, -lit, -ink, -shadow and -ring), and nothing else. */
+   set by the bar itself, and takes no room in the row. Light windows (Own's, .VIP's) wear its light dress, below. */
 .ss-window__bar:has(.storeparts) {
   position: relative;
 }
 
 .storeparts {
+  --storeparts-track: rgba(28, 28, 30, 0.68);
+  --storeparts-rim: inset 0 0 0 0.5px rgba(255, 255, 255, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 0 0 0.5px rgba(0, 0, 0, 0.5), 0 8px 22px -8px rgba(0, 0, 0, 0.55);
+  --storeparts-lit: rgba(255, 255, 255, 0.1);
+  --storeparts-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 2px 8px rgba(0, 0, 0, 0.3);
+  --storeparts-ink: #fff;
+  --storeparts-ring: #fff;
   position: absolute;
   top: 50%;
   left: 50%;
   display: grid;
   grid-template-columns: repeat(var(--n, 2), minmax(78px, 1fr));
-  padding: 2px;
+  padding: 3px;
   transform: translate(-50%, -50%);
-  border-radius: 9px;
-  background: var(--storeparts-track, rgba(118, 118, 128, 0.24));
+  border-radius: 999px;
+  background: var(--storeparts-track);
+  box-shadow: var(--storeparts-rim);
+  -webkit-backdrop-filter: blur(14px) saturate(1.8);
+  backdrop-filter: blur(14px) saturate(1.8);
   font-family: 'Inter Variable', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
 }
 
-/* The lit segment: it is one thing, and slides from the part that was picked to the one that is */
+/* The light dress: pale glass, the chosen part a whiter capsule lifted by its shadow, near-black words (Own's
+   window and .VIP's, each when the desk is light) */
+.ss-window[data-look='light'] .storeparts {
+  --storeparts-track: rgba(242, 242, 247, 0.72);
+  --storeparts-rim: inset 0 0 0 0.5px rgba(255, 255, 255, 0.9), inset 0 1px 0 #fff, 0 0 0 0.5px rgba(0, 0, 0, 0.1), 0 8px 22px -10px rgba(0, 0, 0, 0.22);
+  --storeparts-lit: rgba(255, 255, 255, 0.92);
+  --storeparts-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.06), 0 1px 1px rgba(0, 0, 0, 0.06), 0 3px 9px rgba(0, 0, 0, 0.12);
+  --storeparts-ink: #1d1d1f;
+  --storeparts-ring: #1d1d1f;
+}
+
+/* The chosen part: one capsule of glass, which slides from the part that was picked to the one that is */
 .storeparts__lit {
   position: absolute;
-  top: 2px;
-  bottom: 2px;
-  left: 2px;
-  width: calc((100% - 4px) / var(--n, 2));
-  border-radius: 7px;
-  background: var(--storeparts-lit, #636366);
-  box-shadow: var(--storeparts-shadow, 0 3px 8px rgba(0, 0, 0, 0.12), 0 3px 1px rgba(0, 0, 0, 0.04), inset 0 0 0 0.5px rgba(255, 255, 255, 0.06));
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  width: calc((100% - 6px) / var(--n, 2));
+  border-radius: 999px;
+  background: var(--storeparts-lit);
+  box-shadow: var(--storeparts-shadow);
   transform: translateX(calc(var(--at, 0) * 100%));
-  transition: transform 0.26s cubic-bezier(0.3, 0.7, 0.2, 1);
+  transition: transform 0.3s cubic-bezier(0.3, 0.7, 0.2, 1);
 }
 
 .storeparts button {
@@ -3843,8 +3867,8 @@ button.storeback:focus-visible {
   justify-content: center;
   min-height: 28px;
   padding: 0 16px;
-  border-radius: 7px;
-  color: var(--storeparts-ink, #f5f5f7);
+  border-radius: 999px;
+  color: var(--storeparts-ink);
   font: 500 13px/1 inherit;
   font-family: inherit;
   letter-spacing: -0.006em;
@@ -3857,13 +3881,34 @@ button.storeback:focus-visible {
 }
 
 .storeparts button:focus-visible {
-  outline: 2px solid var(--storeparts-ring, #fff);
+  outline: 2px solid var(--storeparts-ring);
   outline-offset: 2px;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .storeparts__lit {
     transition: none;
+  }
+}
+
+/* (where the system draws everything in its own few colours there is no glass: a plain bordered control, the
+   picked part the system's highlight) */
+@media (forced-colors: active) {
+  .storeparts {
+    border: 1px solid ButtonText;
+    background: Canvas;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  .storeparts__lit {
+    display: none;
+  }
+
+  .storeparts button[aria-selected='true'] {
+    background: Highlight;
+    color: HighlightText;
+    forced-color-adjust: none;
   }
 }
 
@@ -3982,13 +4027,7 @@ button.storeback:focus-visible {
   --storeback-ink-lit: #1d1d1f;
   --storeback-lit: rgba(0, 0, 0, 0.06);
   --storeback-ring: #1d1d1f;
-  /* (the control of three parts, the stores' one, apps/storefront.tsx StoreParts, in its light dress: Apple's pale grey
-     track, the picked part white and lifted by its shadow, dark words) */
-  --storeparts-track: rgba(118, 118, 128, 0.12);
-  --storeparts-lit: #fff;
-  --storeparts-ink: #1d1d1f;
-  --storeparts-shadow: 0 3px 8px rgba(0, 0, 0, 0.12), 0 3px 1px rgba(0, 0, 0, 0.04), inset 0 0 0 0.5px rgba(0, 0, 0, 0.04);
-  --storeparts-ring: #1d1d1f;
+  /* (the control of three parts wears its light dress from its own rule: .ss-window[data-look='light'] .storeparts) */
 }
 
 .ss-window.ownwin[data-look='light'] button.storebar__name:not([aria-current]):hover {
@@ -4000,15 +4039,6 @@ button.storeback:focus-visible {
 }
 
 
-/* (where the system draws everything in its own few colours, the lit part, a ground, is gone: the picked part
-   is the system's highlight instead) */
-@media (forced-colors: active) {
-  .ss-window.ownwin .storeparts button[aria-selected='true'] {
-    background: Highlight;
-    color: HighlightText;
-    forced-color-adjust: none;
-  }
-}
 
 /* My VIP (apps/MyVip.tsx): the store's black window again. What is in it is drawn in styles/desk/myvip.css
    (the three doors to the stores that stood along its head went when it became a store itself: Dom, 1 Dec) */

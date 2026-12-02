@@ -282,7 +282,21 @@ const booted = (page) => page.waitForFunction(() => !document.getElementById('bo
     const tab = await page.evaluate(() => ({ paint: window.__paint('.wf[data-app="store"] [role=tab][aria-selected="true"]'), other: window.__paint('.wf[data-app="store"] [role=tab][aria-selected="false"]'), sys: window.__sys }))
     const edge = await page.frameLocator('.wf[data-app="store"] iframe.storewin__frame').locator('.ui-hung__frame').first().evaluate((el) => { const c = getComputedStyle(el); return { w: parseFloat(c.borderTopWidth), style: c.borderTopStyle } })
     check('forced colours: Own’s picked face (Gallery) fills with the system’s Highlight, and the others do not', tab.paint?.bg === tab.sys.Highlight && tab.other?.bg !== tab.sys.Highlight, JSON.stringify(tab))
+    // (the glass of Apple's control, Dom, 2 Dec, is not drawn where the system draws in its own colours: the control is
+    // a plain bordered one, with nothing blurred behind it and no capsule of glass in it)
+    const plain = await page.evaluate(() => { const seg = document.querySelector('.wf[data-app="store"] .storeparts'); const c = getComputedStyle(seg); return { border: c.borderTopStyle === 'none' ? 0 : parseFloat(c.borderTopWidth), backdrop: c.backdropFilter, lit: getComputedStyle(seg.querySelector('.storeparts__lit')).display } })
+    check('forced colours: Own’s control of three parts is a plain bordered control, with no glass behind it and no capsule in it', plain.border >= 1 && plain.backdrop === 'none' && plain.lit === 'none', JSON.stringify(plain))
     check('forced colours: each frame on Own’s wall has an edge', edge.w >= 1 && edge.style === 'solid', JSON.stringify(edge))
+    await t.ctx.close()
+  }
+
+  // Less motion: the glass control's chosen capsule does not slide, it is there (Dom, 2 Dec: the glass switcher)
+  {
+    const t = await A.open(browser, { device: 'laptop', base: BASE, query: 'still&open=artstore', reducedMotion: true })
+    const page = t.page
+    await page.waitForSelector('.wf[data-app="store"] .storeparts', { timeout: 30000 })
+    const still = await page.evaluate(() => getComputedStyle(document.querySelector('.wf[data-app="store"] .storeparts__lit')).transitionDuration)
+    check('less motion: the chosen capsule of Own’s glass control does not slide between parts', still === '0s', still)
     await t.ctx.close()
   }
 
