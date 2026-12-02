@@ -96,7 +96,9 @@ window.Stripe = function (key) {
   check('“Pay with card” opens Stripe’s card step in the same column: one group of Stripe’s pieces, in its deferred mode, for what is to be paid in dollars ($150), with the key the build was given', s.keys.length === 1 && /^pk_test_/.test(s.keys[0]) && s.groups.length === 1 && group.options.mode === 'payment' && group.options.amount === 15000 && group.options.currency === 'usd' && card.step === 'card' && card.heading === 'Pay with card', JSON.stringify({ keys: s.keys.length, options: { mode: group.options.mode, amount: group.options.amount, currency: group.options.currency } }))
   check('its pieces are Stripe’s own, in Stripe’s order: Link’s email (with the email they gave), the address in shipping mode (under the name they gave), and the card; the card’s wallets are left to the first page', group.pieces.map((x) => x.type).join() === 'linkAuthentication,address,payment' && group.pieces.every((x) => x.mounted) && group.pieces[0].opts.defaultValues.email === 'sam@example.test' && group.pieces[1].opts.mode === 'shipping' && group.pieces[1].opts.defaultValues?.name === 'Sam Stripe' && group.pieces[2].opts.wallets.applePay === 'never', JSON.stringify(group.pieces.map((x) => [x.type, x.opts])))
   const look = group.options.appearance
-  check('they are dressed from the page: Stripe’s dark dress on the dark store, labels that float in the field, the field’s own ground and corners, the store’s type, and no border or second box round a field', look.theme === 'night' && look.labels === 'floating' && look.variables.colorBackground === '#222226' && look.variables.borderRadius === field.radius && /Inter/.test(look.variables.fontFamily) && look.rules['.Input'].border === 'none' && look.rules['.Input'].boxShadow === 'none' && /^#[0-9a-f]{6}$/.test(look.variables.colorText) && /^#[0-9a-f]{6}$/.test(look.variables.colorDanger), JSON.stringify(look.variables))
+  // (Own is white unless the desk is dark, since Dom's list of 1 Dec: the dress is read from the page, so it is Stripe's light one here. The dark one is held below)
+  const lit = (h) => { const n = parseInt(h.slice(1), 16); return (0.2126 * (n >> 16) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255 }
+  check('they are dressed from the page: Stripe’s light dress on the white store, with dark ink on a pale field, labels that float in the field, the field’s own ground and corners, the store’s type, and no border or second box round a field', look.theme === 'stripe' && look.labels === 'floating' && /^#[0-9a-f]{6}$/.test(look.variables.colorBackground) && lit(look.variables.colorBackground) > 0.8 && lit(look.variables.colorText) < 0.2 && look.variables.borderRadius === field.radius && /Inter/.test(look.variables.fontFamily) && look.rules['.Input'].border === 'none' && look.rules['.Input'].boxShadow === 'none' && /^#[0-9a-f]{6}$/.test(look.variables.colorText) && /^#[0-9a-f]{6}$/.test(look.variables.colorDanger), JSON.stringify(look.variables))
   check('the step’s parts stand in that order, and the one button says what it will charge, asleep until Stripe says every piece is complete; the demo says Stripe checks the card and nothing more', card.parts === 'heading > email > address > card > Pay $150' && card.down && card.pays.length === 1 && card.pays[0].off && /Stripe checks the card/.test(card.demo ?? ''), JSON.stringify({ parts: card.parts, pays: card.pays, demo: card.demo }))
   await f.locator('.fake-stripe--linkAuthentication').fill('sam.card@example.test')
   await f.locator('.fake-stripe--address').fill('5 Example Row')
@@ -124,8 +126,11 @@ window.Stripe = function (key) {
   await t.ctx.close()
 
   // Stripe's script cannot be had (blocked, or offline): the step says so, plainly, with a way to try again; Apple Pay is as it was
-  const u = A.keeping(await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty' }))
+  // (on a dark desk, so that the dark dress is held too)
+  const u = A.keeping(await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty', goto: false }))
   const q = u.page
+  await q.addInitScript(() => localStorage.setItem('shrug:appearance.v1', 'dark'))
+  await q.goto(BASE + '?still&empty', { waitUntil: 'load', timeout: 90000 })
   reachable = false
   await q.context().route('https://js.stripe.com/**', (route) => (reachable ? route.fulfill({ status: 200, contentType: 'text/javascript', body: FAKE }) : route.abort('internetdisconnected')))
   await q.waitForTimeout(1600)
@@ -149,6 +154,9 @@ window.Stripe = function (key) {
   await g.locator('.pay-step .ui-btn', { hasText: 'Try again' }).click()
   await g.locator('.fake-stripe--payment').waitFor({ timeout: 20000 })
   check('once it can be had, “Try again” brings Stripe’s pieces', (await g.locator('.fake-stripe').count()) === 3 && (await g.locator('.pay-failed').count()) === 0, String(await g.locator('.fake-stripe').count()))
+  await q.waitForTimeout(400)
+  const night = (await g.locator('body').evaluate(() => JSON.parse(JSON.stringify(window.__stripe ?? null)))).groups.at(-1).options.appearance
+  check('on a dark desk the same step wears Stripe’s dark dress, on the dark store’s own field', night.theme === 'night' && night.labels === 'floating' && night.variables.colorBackground === '#222226' && lit(night.variables.colorText) > 0.8 && night.rules['.Input'].border === 'none', JSON.stringify(night.variables))
   await browser.close()
   console.log(failed ? `${failed} FAILED` : 'all ok')
   process.exit(failed ? 1 : 0)
