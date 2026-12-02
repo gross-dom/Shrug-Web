@@ -6,11 +6,13 @@
 // (Nine of his ten: points were taken out of the product on 1 Dec, and with them his fourth question, "What
 // are points, and what can I do with them?". The second answer lost ", a pack of points" and the seventh
 // ", or when their points go up", and not one other word of his is changed. Nothing here says points.)
+// (And the first no longer begins "Firstly, welcome!": Dom, 2 Dec, "Remove 'Firstly, welcome!' from What is
+// Shrug.VIP in Notes". The rest of it is as he wrote it.)
 exports.FAQS = [
   {
     question: 'What is Shrug.VIP?',
     answer:
-      'Firstly, welcome! Shrug.VIP is a love letter to technology, culture and infrastructure. Every app is something we’ve made or collected over the years: stories, writing, artefacts, chairs, books, art, emails, and more. The best way to get started is by clicking around. We’re sure you’ll find something interesting.',
+      'Shrug.VIP is a love letter to technology, culture and infrastructure. Every app is something we’ve made or collected over the years: stories, writing, artefacts, chairs, books, art, emails, and more. The best way to get started is by clicking around. We’re sure you’ll find something interesting.',
   },
   {
     question: 'Who is it for, and do I need an invite?',

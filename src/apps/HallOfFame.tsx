@@ -25,8 +25,10 @@ export { hallDoor, openHall } from './hall-door'
 // called Calendar which features all of the tweets inside the Shrug calendar.")
 //
 // It was ModRetro's window, which is a shop now (apps/ModRetro.tsx): the same page, set out as X's own is with
-// its lights out. Black, a column of posts 600 wide between two hairlines with its tabs along the head, and
-// beside it what this is, the companies, and who is speaking. A post is as X shows one: the person's picture,
+// its lights out. Black, a column of posts with its tabs along the head, and beside it, past a hairline, what
+// this is, the companies, and who is speaking. (The posts begin at the window's left edge and take all the room
+// the column beside leaves: Dom, 2 Dec, "Remove the left line and use that space for the for you/portfolio/tweets
+// entirely". They were 600 wide between two hairlines, in the middle of an empty band.) A post is as X shows one: the person's picture,
 // their name and its mark, their handle and the day; what they said, with the people, tags and pages in it in
 // blue; its photographs in X's grids and its video; a post it quotes, or the one it answers; and under it how
 // many answered and liked it.
@@ -46,7 +48,7 @@ export { hallDoor, openHall } from './hall-door'
 //
 // The companies are the list in the column beside, and that list is the one way to narrow the posts to a
 // company (Dom, 1 Dec: "Remove top horizontal scroll and keep the right sided Companies list inside Hall of
-// Fame — make it clear which one I'm clicked on"): the one chosen is the lit row, with a tick at its end, and
+// Fame — make it clear which one I'm clicked on"): the one chosen is the row with a white tick at its end, and
 // the posts' own head says whose they are, with the way back to everyone's. A window too narrow for the
 // column has the list behind a button in that head. The field searches whichever tab is showing. It is on
 // today's desk only: in 2002 (Change Era) there is no such window, and one asked for by an address says so.
@@ -467,22 +469,12 @@ const postsOf = (n: number) => `${n} ${n === 1 ? 'post' : 'posts'}`
 
 /** The companies, as a list to choose from: All at its head, then each company that has a post, the most
  * spoken of first, with its logo and how many posts it has. It is the one way to narrow the posts to a
- * company (Dom, 1 Dec), so every company is in it, and the one chosen cannot be missed: its row is the lit
- * one, its name heavier, a tick at its end, and it is the row the list says is current. Pressed again, the
+ * company (Dom, 1 Dec), so every company is in it, all of it showing (Dom, 2 Dec: "Remove the scroll inside,
+ * just display all of the companies"), and the one chosen is the row with a white tick at its end, the row
+ * the list says is current (Dom, 2 Dec: "Remove the white background, just use a white check"). Pressed again, the
  * chosen row gives way to All. From the keyboard the list is one stop, on the chosen row; the arrows go along
  * it, Home and End to its ends, and Return or the space bar chooses. */
 function Companies({ about, onPick }: { about: string | null; onPick: (name: string | null) => void }) {
-  const list = useRef<HTMLUListElement>(null)
-  // The row chosen is where the list can be seen, however it came to be chosen (another app, the way back)
-  useEffect(() => {
-    const box = list.current
-    const row = box?.querySelector<HTMLElement>('[aria-current="true"]')
-    if (!box || !row) return
-    const r = row.getBoundingClientRect()
-    const b = box.getBoundingClientRect()
-    if (r.top < b.top) box.scrollTop -= b.top - r.top
-    else if (r.bottom > b.bottom) box.scrollTop += r.bottom - b.bottom
-  }, [about])
   const onKey = (e: KeyboardEvent<HTMLUListElement>) => {
     if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return
     const rows = [...e.currentTarget.querySelectorAll<HTMLElement>('button')]
@@ -507,7 +499,7 @@ function Companies({ about, onPick }: { about: string | null; onPick: (name: str
     )
   }
   return (
-    <ul className="mr-trends" ref={list} onKeyDown={onKey}>
+    <ul className="mr-trends" onKeyDown={onKey}>
       {/* (All is under Shrug's own mark, as the box over this one is) */}
       {row(
         null,
@@ -541,6 +533,21 @@ function HallToday() {
     if (!shown) setPlaying(null)
   }, [shown])
   const toTop = () => document.querySelector('.hfwin .mr')?.scrollTo({ top: 0 })
+  // The column beside has no scroll of its own: the window has one, and the column goes along with the posts
+  // until its foot is in sight, then holds there while the posts go on, as X's own column does (Dom, 2 Dec: "The
+  // entire right sided section should scroll with the user as they scroll through the tweets"). It holds by
+  // sticking at a top as far above the window's as it is taller than the window (styles/desk/hall.css), so
+  // how tall it is is told to the page as it changes
+  const side = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const aside = side.current
+    if (!aside) return
+    const tell = () => aside.parentElement?.style.setProperty('--hf-side', `${aside.offsetHeight}px`)
+    tell()
+    const watch = new ResizeObserver(tell)
+    watch.observe(aside)
+    return () => watch.disconnect()
+  }, [])
   // Asked for by another app: the posts about that company, under the tab it names
   const door = useStore(hallDoor, (s) => s)
   const knocked = useRef(door.n)
@@ -591,7 +598,7 @@ function HallToday() {
       <div className="mr scrolls" data-autofocus tabIndex={-1}>
         {/* The column beside comes first for the keyboard, though it is drawn at the right: the companies are the
             way to narrow the posts, and nobody should have to go through every post to reach them */}
-        <aside className="mr-side" aria-label="About these posts">
+        <aside className="mr-side" ref={side} aria-label="About these posts">
           <section className="mr-box mr-about">
             {/* (Shrug's own mark, as it is its face in Messages: the feed is Shrug's, where X's mark stood. Dom, 2 Dec) */}
             <span className="mr-about__mark" aria-hidden>
@@ -599,7 +606,9 @@ function HallToday() {
             </span>
             <h2>Hall of Fame</h2>
             <p>
-              {FAMED.length} posts about {COMPANIES.length} companies Shrug has backed. A post opens on X, where its replies are.
+              {/* (Dom, 2 Dec: "Remove the first sentence in the subtitle below 'Hall of Fame' replace with. Welcome to
+                  the Hall of Fame, celebrating the companies and founders Shrug has backed." It said how many posts) */}
+              Welcome to the Hall of Fame, celebrating the companies and founders Shrug has backed. A post opens on X, where its replies are.
             </p>
             <p className="mr-ways">
               <a className="mr-pill" href={SHRUG_ON_X} {...out}>

@@ -137,12 +137,13 @@
 .mr {
   display: grid;
   flex: 1;
-  grid-template-columns: minmax(0, 600px) 320px;
+  /* (the posts begin at the window's left edge and have all the room the column beside leaves them: Dom, 2 Dec,
+     "Remove the left line and use that space for the for you/portfolio/tweets entirely") */
+  grid-template-columns: minmax(0, 1fr) 320px;
   align-items: start;
-  justify-content: center;
   gap: 0 28px;
   min-width: 0;
-  padding: 0 16px;
+  padding: 0 16px 0 0;
   outline: none;
   scrollbar-color: #3e4144 transparent;
 }
@@ -154,7 +155,6 @@
   min-width: 0;
   min-height: 100%;
   border-right: 1px solid var(--mr-line);
-  border-left: 1px solid var(--mr-line);
 }
 
 /* ---- The tabs */
@@ -621,22 +621,20 @@ a.mr-day:hover {
 
 /* ---- Beside the posts: who this is about, and who is speaking */
 
+/* It has no scroll of its own (Dom, 2 Dec: "The entire right sided section should scroll with the user as they
+   scroll through the tweets"): the window's one scroll takes it along with the posts until its foot is in sight,
+   and there it holds while the posts go on, as X's own column does. It sticks at a top as far above the window's
+   as it is taller than the window (--hf-side, its height: apps/HallOfFame.tsx), and at the window's top where it
+   is no taller. Every part of it is in sight at some point of the scroll. */
 .mr-side {
   position: sticky;
-  top: 0;
+  top: min(0px, calc(100cqh - var(--hf-side, 0px)));
   grid-row: 1;
   grid-column: 2;
   display: grid;
   gap: 16px;
   min-width: 0;
-  max-height: 100cqh;
   padding: 12px 0 24px;
-  overflow-y: auto;
-  scrollbar-width: none;
-}
-
-.mr-side::-webkit-scrollbar {
-  display: none;
 }
 
 .mr-box {
@@ -747,9 +745,17 @@ a.mr-day:hover {
 /* ---- A narrow window */
 
 /* (a window too narrow for both has the posts alone, edge to edge) */
+/* (there the posts are 600 wide in its middle between two hairlines, as they were: with nothing beside them
+   there is no band at their left to take) */
 @container (max-width: 900px) {
   .mr {
     grid-template-columns: minmax(0, 600px);
+    justify-content: center;
+    padding: 0 16px;
+  }
+
+  .mr-feed {
+    border-left: 1px solid var(--mr-line);
   }
 
   .mr-side {
@@ -899,18 +905,14 @@ a.mr-day:hover {
 }
 
 /* The companies, in the column beside, as X lists what is being talked of: a logo, a name, and how many posts.
-   It is the one way to narrow the posts to a company, so every company is in it: the list is as tall as the
-   window has room for and is drawn along inside its box, a part of a row at its foot saying there is more. */
+   It is the one way to narrow the posts to a company, so every company is in it, all of it showing, with no
+   scroll of its own (Dom, 2 Dec: "Remove the scroll inside, just display all of the companies"). */
 .mr-trends {
-  max-height: clamp(176px, 52cqh, 456px);
   margin: 0 -16px -12px;
   padding: 0;
-  overflow-y: auto;
-  /* (a hairline under the box's heading, for the rows to be drawn along under) */
+  /* (a hairline under the box's heading) */
   border-top: 1px solid var(--mr-line);
   list-style: none;
-  scrollbar-width: thin;
-  scrollbar-color: #3e4144 transparent;
 }
 
 .mr-firms h2 {
@@ -971,25 +973,13 @@ a.mr-day:hover {
   font-size: 13px;
 }
 
-/* The one chosen (Dom, 1 Dec: "make it clear which one I'm clicked on") is the lit row, as the lit pill was the
-   one pressed in the row of pills this list took over from: X's near-white with its near-black on it, the name
-   a weight heavier, and a tick at its end. */
-.mr-trends button[aria-current='true'],
-.mr-trends button[aria-current='true']:hover {
-  background: #eff3f4;
-  color: #0f1419;
-}
-
-.mr-trends button[aria-current='true'] b {
-  font-weight: 800;
-}
-
-.mr-trends button[aria-current='true'] b + span {
-  color: #536471;
-}
-
+/* The one chosen (Dom, 1 Dec: "make it clear which one I'm clicked on") is a row like the others, with a tick at
+   its end in the page's near-white (Dom, 2 Dec: "Remove the white background, just use a white check". It was
+   the lit row, near-white with near-black on it). The page is X's with its lights out in either appearance of
+   the desk, so the tick is near-white in both. */
 .mr-trends__on {
   flex: none;
+  color: var(--mr-ink);
 }
 
 /* (a logo here is a disc, as the faces under it are; on this black it has a hairline round it and no shadow,

@@ -40,6 +40,7 @@ const check = (name, ok, detail = '') => {
       front: document.querySelector('.wf[data-active]')?.dataset.app,
       title: document.title,
       heading: w?.querySelector('.vip__title')?.textContent,
+      underHeading: [...(w?.querySelectorAll('.vip__head > :not(.vip__title)') ?? [])].map((el) => el.textContent.trim()),
       names: tiles.map((tile) => tile.querySelector('.vip-tile__cap b')?.firstChild?.textContent),
       pictures: tiles.filter((tile) => /^\/wallpapers\/[a-z]+-small\.webp$/.test(tile.querySelector('img')?.getAttribute('src') ?? '') && tile.querySelector('img').naturalWidth > 0).length,
       on: tiles.filter((tile) => tile.hasAttribute('data-on')).map((tile) => tile.textContent.replace(/\s+/g, ' ').trim()),
@@ -48,6 +49,8 @@ const check = (name, ok, detail = '') => {
     }
   }, W)
   check('a double-click on it opens the Wallpapers window, in front', lib.front === 'wallpapers' && lib.heading === 'Wallpapers' && lib.title === 'Wallpapers · Shrug', JSON.stringify({ front: lib.front, heading: lib.heading, title: lib.title }))
+  // (Dom, 2 Dec: "Remove subtitle underneath Wallpapers". It said "Each visit opens on the next one. Open one to keep it on the desktop.")
+  check('under its heading there is no line: the first of its sections comes next', lib.underHeading.length === 0 && !/Each visit opens on the next one/.test(await p.locator(W).innerText()), JSON.stringify(lib.underHeading))
   check('it has the five wallpapers, each with its picture and its name', lib.names.join(' | ') === 'Indigo | Dusk | Ember | Lagoon | Graphite' && lib.pictures === 5, JSON.stringify({ names: lib.names, pictures: lib.pictures }))
   check('the one on the desk says so, and the desk is set to change each visit', lib.on.length === 1 && /^Indigo, wallpaper, on the desktop now\. Open it\. ?On the Desktop$/.test(lib.on[0]) && lib.auto === 'true', JSON.stringify({ on: lib.on, auto: lib.auto }))
 

@@ -167,17 +167,19 @@
 
 /* A title over a shelf: the Library's, and each of Catalog's two, "Books from Shrug" and "Books we love". There
    is one size of title in Read, and this is it (Dom, 1 Dec: "Increase size of Books we love title". That one
-   was a small grey label, 13 against the 34 of the title over Shrug's own shelf) */
+   was a small grey label, 13 against the 34 of the title over Shrug's own shelf). It is set in the product's
+   own face, Inter, as the window is (Dom, 2 Dec: "Match this font to the one we're using elsewhere throughout
+   the product". It was a serif), and keeps the size he asked for the day before: 34 and bold is a Mac's own
+   large title */
 .bk-head {
   padding-bottom: 18px;
   border-bottom: 1px solid var(--bk-line);
 }
 
 .bk-head :where(h1, h2) {
-  font-family: 'New York', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
   font-size: 34px;
   font-weight: 700;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.022em;
   line-height: 1.1;
 }
 
@@ -186,9 +188,10 @@
   margin-top: 52px;
 }
 
-/* ---- Home, the face the Book Store opens on: Shrug's own books as their photographs, and nothing written on
-   one or under it (Dom, 1 Dec: "our books without titles like in the ArtStore… Beautiful photos that you need
-   to click in"). It is set out as Own's front is (store/src/app.css, .ui-shop.art): each photograph whole, in
+/* ---- Home, the face the Book Store opens on: every book as its photograph, Shrug's own and then the ones it
+   loves, and nothing written on one or under it (Dom, 1 Dec: "our books without titles like in the ArtStore…
+   Beautiful photos that you need to click in"; 2 Dec: "Home tab should include images from all of the books
+   (including the ones we love from others)"). It is set out as Own's front is (store/src/app.css, .ui-shop.art): each photograph whole, in
    a tile of its own shape (--a: how wide it is for its height), the tiles in rows and those of a row made one
    height: each is given room in the measure of its shape, and what is over in a row is shared out in the same
    measure. The tiles are Own's too: rounded 20, 20 apart, and the photograph comes a little closer under the

@@ -258,7 +258,9 @@ const frameSearch = (p, app) => p.evaluate((S) => { try { return document.queryS
   await t.ctx.close()
 
   // ---- .VIP, for a visitor who gave an address: still viewing as it, on Read, its beginning (Dom, 2 Dec)
-  t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty' })
+  // (Read's Home has every book's photograph since 2 Dec: a window closed while one far down it is still on its way
+  // has the browser give that request up, which is not something gone wrong. lib.cjs, keeping)
+  t = A.keeping(await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty' }))
   p = t.page
   await p.waitForSelector('.dock [data-dock-app="myvip"]', { timeout: 20000 })
   await p.waitForTimeout(1200)
@@ -325,7 +327,7 @@ const frameSearch = (p, app) => p.evaluate((S) => { try { return document.queryS
   await opened(p, 'books', 1500)
   const bookAgain = await p.evaluate((S) => document.querySelector(`${S} .ss-window`)?.hasAttribute('data-reading') ?? false, W('books'))
   check('a book of the Library pressed in .VIP opens Read on it, in the reader, and again after Read was closed: a way in that names a place is not reopening', bookIn && bookAgain, JSON.stringify({ bookIn, bookAgain }))
-  check('nothing went wrong on the way (.VIP)', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
+  check('nothing went wrong on the way (.VIP)', A.wrong(t).length === 0, A.wrong(t).join(' | '))
   await t.ctx.close()
 
   await browser.close()

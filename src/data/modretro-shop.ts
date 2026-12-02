@@ -1,10 +1,12 @@
 import saved from './modretro-shop.json'
 
 // ModRetro, the window (src/apps/ModRetro.tsx): some of what ModRetro sells, as its own shop lists it. The
-// names and pictures are read from modretro.com by tools/modretro-products.mjs (the list of which products,
-// and their order, is at the head of that tool), and nothing here is typed in. No price is kept: it is
-// ModRetro's to say, on its own page, which is where each of these leads (from a page of its own in the
-// window, which says what is here and no more: Dom, 2 Dec). Nor is any line about it: its page has none.
+// names, the descriptions and the pictures are read from modretro.com by tools/modretro-products.mjs (the list
+// of which products, and their order, is at the head of that tool), and nothing here is typed in. No price is
+// kept: it is ModRetro's to say, on its own page, which is where each of these leads (from a page of its own in
+// the window, which says what is here and no more: Dom, 2 Dec). What is said of it is how ModRetro's own
+// description of it begins, in its words, unchanged (Dom, 2 Dec: "Add simple product descriptions from ModRetro
+// into the product view page").
 
 export interface Ware {
   /** The last part of its address on modretro.com. */
@@ -13,6 +15,8 @@ export interface Ware {
   name: string
   /** What kind of thing ModRetro files it under: Chromatic, M64, Game, Controller, Accessory, Headphones. */
   kind: string
+  /** How ModRetro's description of it begins: one or two whole sentences, as its page has them. None where its page has none. */
+  about?: string
   picture: string
   w: number
   h: number

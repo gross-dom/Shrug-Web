@@ -94,12 +94,13 @@ export function waysOn(question: string): WayOn[] {
 // "What are points, and what can I do with them?", is not shown; the second says "with a card and first look
 // at what drops next" where it said "with a card, a pack of points and first look at what drops next"; and
 // the seventh says "when something new lands in the store" where it went on ", or when their points go up".
-// Not one other word of his is changed.
+// Not one other word of his is changed, but for his own later note: the first no longer begins "Firstly,
+// welcome!" (Dom, 2 Dec: "Remove 'Firstly, welcome!' from What is Shrug.VIP in Notes").
 export const FAQS: Faq[] = [
   {
     question: 'What is Shrug.VIP?',
     answer:
-      'Firstly, welcome! Shrug.VIP is a love letter to technology, culture and infrastructure. Every app is something we’ve made or collected over the years: stories, writing, artefacts, chairs, books, art, emails, and more. The best way to get started is by clicking around. We’re sure you’ll find something interesting.',
+      'Shrug.VIP is a love letter to technology, culture and infrastructure. Every app is something we’ve made or collected over the years: stories, writing, artefacts, chairs, books, art, emails, and more. The best way to get started is by clicking around. We’re sure you’ll find something interesting.',
   },
   {
     question: 'Who is it for, and do I need an invite?',

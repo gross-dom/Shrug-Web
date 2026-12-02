@@ -267,6 +267,18 @@
   color: #a1a1a8;
 }
 
+/* How ModRetro's description of the thing begins (Dom, 2 Dec), under its name and kind: set as a loved book's
+   page sets the words about it (store/src/app.css, .ui-about), 15 on 1.6 in the quieter ink, a measure of 46 */
+.md-ware__about {
+  max-width: 46ch;
+  margin: 0;
+  color: rgb(235 235 245 / 0.7);
+  font-size: 15px;
+  line-height: 1.6;
+  letter-spacing: -0.003em;
+  text-wrap: pretty;
+}
+
 /* The way out: the plain white button, solid white with near-black words and a soft shadow, no glass; at the
    measures of Apple's Buy button, as it is everywhere (Dom, 2 Dec: "Do this everywhere"): 36 tall in 14px type,
    16 of room each side of its words, and no wider */

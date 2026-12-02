@@ -141,14 +141,15 @@ exports.vipChecks = async ({ A, browser, BASE, check, shot, arrived }) => {
     const media = first.querySelector('.vip-tile__media')
     return {
       body: { display: cs('.vip__body').display, way: cs('.vip__body').flexDirection, wide: body.scrollWidth <= body.clientWidth },
-      head: { pad: cs('.vip__head').padding, title: `${cs('.vip__title').fontSize} ${cs('.vip__title').fontWeight}`, sub: `${cs('.vip__sub').fontSize} ${cs('.vip__sub').marginTop}`, titleAt: box(w.querySelector('.vip__title')), subAt: box(w.querySelector('.vip__sub')), gridAt: box(w.querySelector('.walls__grid')) },
+      head: { pad: cs('.vip__head').padding, title: `${cs('.vip__title').fontSize} ${cs('.vip__title').fontWeight}`, subs: w.querySelectorAll('.vip__head > :not(.vip__title)').length, titleAt: box(w.querySelector('.vip__title')), nextAt: box(w.querySelector('.vip__head').nextElementSibling), gridAt: box(w.querySelector('.walls__grid')) },
       tiles: tiles.map((tile) => { const b = box(tile); return { ...b, shape: +(b.w / b.h).toFixed(2), radius: getComputedStyle(tile).borderRadius, clip: getComputedStyle(tile).overflow, how: getComputedStyle(tile).display } }),
       media: { ...box(media), fit: getComputedStyle(media).objectFit, loaded: media.complete && media.naturalWidth > 0, tile: box(first) },
       cap: { ...box(cap), ground: getComputedStyle(cap).backgroundColor, radius: getComputedStyle(cap).borderRadius, weight: getComputedStyle(cap.querySelector('b')).fontWeight, tile: box(first) },
     }
   }, W)
   check('Wallpapers: the window’s body is a column that does not scroll sideways', walls.body.display === 'flex' && walls.body.way === 'column' && walls.body.wide, JSON.stringify(walls.body))
-  check('Wallpapers: its head is set as the library’s is: a 30px title in the heaviest weight, the line under it at 14px, and room round them', walls.head.pad === '4px 22px 18px' && walls.head.title === '30px 800' && walls.head.sub === '14px 6px' && walls.head.subAt.y >= walls.head.titleAt.b && walls.head.gridAt.y >= walls.head.subAt.b + 18, JSON.stringify(walls.head))
+  // (Dom, 2 Dec: "Remove subtitle underneath Wallpapers". It said "Each visit opens on the next one. Open one to keep it on the desktop.")
+  check('Wallpapers: its head is set as the library’s is: a 30px title in the heaviest weight with room round it, and nothing under it', walls.head.pad === '4px 22px 18px' && walls.head.title === '30px 800' && walls.head.subs === 0 && walls.head.nextAt.y >= walls.head.titleAt.b + 18 && walls.head.gridAt.y >= walls.head.titleAt.b + 18, JSON.stringify(walls.head))
   const row = walls.tiles.filter((tile) => tile.y === walls.tiles[0].y)
   check('Wallpapers: the five tiles are rounded pictures the shape of a screen, side by side with air between, none over another', walls.tiles.length === 5 && walls.tiles.every((tile) => tile.radius === '16px' && tile.clip === 'hidden' && tile.how === 'block' && Math.abs(tile.shape - 1.78) <= 0.02 && tile.w >= 220) && row.length >= 2 && row.slice(1).every((tile, i) => tile.x - row[i].r === 12), JSON.stringify(walls.tiles))
   check('Wallpapers: a tile’s picture fills it, cut to cover', walls.media.loaded && walls.media.fit === 'cover' && walls.media.x === walls.media.tile.x && walls.media.y === walls.media.tile.y && walls.media.w === walls.media.tile.w && walls.media.h === walls.media.tile.h, JSON.stringify(walls.media))

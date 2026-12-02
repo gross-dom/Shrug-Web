@@ -43,7 +43,7 @@ const KEY = { ArrowDown: '', Enter: '', Escape: '' }
     const faq = await b.js(`const w = document.querySelector('.wf[data-app="notes"]'); return { text: (w.querySelector('.faq__answer')?.textContent ?? '').slice(0, 80), pending: !!w.querySelector('.faq__pending, .faq__todo'), page: w.querySelector('.faq__body')?.tabIndex }`)
     // (the first of Dom's ten about Shrug.VIP, of 2 Dec, as far as the first eighty letters of its answer, which is what
     // is read here; and words that only the eighth of his answers has)
-    check('WebKit: a question is drawn with its answer, and its page takes the keyboard', faq.text === 'Firstly, welcome! Shrug.VIP is a love letter to technology, culture and infrastr' && !faq.pending && faq.page === 0, JSON.stringify(faq))
+    check('WebKit: a question is drawn with its answer, and its page takes the keyboard', faq.text === 'Shrug.VIP is a love letter to technology, culture and infrastructure. Every app ' && !/Firstly|welcome!/.test(faq.text) && !faq.pending && faq.page === 0, JSON.stringify(faq))
     await b.tap('.wf[data-app="notes"] .search__input')
     await b.type('venture firm')
     await wk.sleep(500)

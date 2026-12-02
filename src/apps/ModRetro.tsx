@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type MouseEvent } from 'react'
+import { Fragment, useEffect, useRef, useState, type MouseEvent } from 'react'
 import { ArrowUpRight } from 'lucide-react'
 import { faceOf } from '../../store/src/pictures'
 import { kindOf, MODRETRO_SITE, WARES, wareOf, type Ware } from '../data/modretro-shop'
@@ -37,8 +37,10 @@ import '../styles/desk/modretro.css'
 // These things are not in Shrug's catalogue (they are not Shrug's to sell), so the store's pages have nothing
 // to draw for them: the page is drawn here, on the desk's side (`WarePage`), to the store's page's measures and
 // in its colors (styles/desk/modretro.css), so that it sits beside the book's page without a seam. It says only
-// what ModRetro's shop said of the thing when it was saved (its name, its kind, its picture, its address):
-// that has no price and no line about it, so the page has neither.
+// what ModRetro's shop said of the thing when it was saved (its name, its kind, how its description begins, its
+// picture, its address): that has no price, so the page has none. The description is ModRetro's own words, a
+// sentence or two of them under the kind (Dom, 2 Dec: "Add simple product descriptions from ModRetro into the
+// product view page of the products within the ModRetro app").
 //
 // What people have said about ModRetro was this window, as a feed. It is in Hall of Fame now, among the other
 // companies, and a small button in the bar goes to it there (Dom: "include a button 'Visit in the Hall of
@@ -46,6 +48,8 @@ import '../styles/desk/modretro.css'
 
 /** The book, by the name Shrug's catalogue has it under. */
 const BOOK = 'chromatic'
+/** How many of ModRetro's things stand on the shelf before the book: it is the seventh (Dom, 2 Dec). */
+const BEFORE_BOOK = 6
 
 /** Where the page the window is on is kept for the tab, for a reload to come back to. */
 const KEPT = 'shrug:modretro-at'
@@ -130,6 +134,19 @@ function ModRetroToday() {
   }, [])
   useEffect(() => keepPage(at), [at])
 
+  /** Shrug's own book, on the shelf among ModRetro's things: it opens here, on the store's page for it. */
+  const bookTile = book && (
+    <li>
+      <button type="button" className="md-tile" data-ware="book" onClick={show}>
+        <span className="md-pic md-pic--photo">{cover && <img src={cover.full} srcSet={cover.set} sizes="320px" alt="" loading="lazy" draggable={false} />}</span>
+        <span className="md-cap">
+          <b>{book.name}</b>
+          <small>Book · From Shrug</small>
+        </span>
+      </button>
+    </li>
+  )
+
   const bar = (
     <div className="storebar">
       {/* On the book's page, and at its checkout, the bar's head is the way back to the shelf, as every store's
@@ -162,34 +179,28 @@ function ModRetroToday() {
       <div className="md scrolls" hidden={!!at} data-autofocus tabIndex={-1}>
         <h1 className="sr-only">ModRetro</h1>
         <ul className="md-shelf">
-          {book && (
-            <li>
-              <button type="button" className="md-tile" data-ware="book" onClick={show}>
-                <span className="md-pic md-pic--photo">{cover && <img src={cover.full} srcSet={cover.set} sizes="320px" alt="" loading="lazy" draggable={false} />}</span>
-                <span className="md-cap">
-                  <b>{book.name}</b>
-                  <small>Book · From Shrug</small>
-                </span>
-              </button>
-            </li>
-          )}
           {/* Each opens its page here (Dom, 2 Dec). It is a link to the desk's address for that page, so that
               opened in a tab or a window of its own it lands on the desk with this window in front on that page;
               a plain press is answered here. (What said it left the site, the arrow and "modretro.com", is the
-              page's button's to say now) */}
-          {WARES.map((one) => (
-            <li key={one.handle}>
-              <a className="md-tile" data-ware={one.handle} href={linkTo({ app: 'modretro', at: one.handle })} onClick={(e) => ownTab(e) || (e.preventDefault(), see(one.handle))}>
-                <span className="md-pic">
-                  <img src={one.picture} alt="" width={one.w} height={one.h} loading="lazy" draggable={false} />
-                </span>
-                <span className="md-cap">
-                  <b>{one.name}</b>
-                  <small>{kindOf(one)} · From ModRetro</small>
-                </span>
-              </a>
-            </li>
+              page's button's to say now). Shrug's own book is the seventh, after six of these (Dom, 2 Dec: "Move
+              the Chromatic book to 7th position within the ModRetro app". It was the first) */}
+          {WARES.map((one, n) => (
+            <Fragment key={one.handle}>
+              {n === BEFORE_BOOK && bookTile}
+              <li>
+                <a className="md-tile" data-ware={one.handle} href={linkTo({ app: 'modretro', at: one.handle })} onClick={(e) => ownTab(e) || (e.preventDefault(), see(one.handle))}>
+                  <span className="md-pic">
+                    <img src={one.picture} alt="" width={one.w} height={one.h} loading="lazy" draggable={false} />
+                  </span>
+                  <span className="md-cap">
+                    <b>{one.name}</b>
+                    <small>{kindOf(one)} · From ModRetro</small>
+                  </span>
+                </a>
+              </li>
+            </Fragment>
           ))}
+          {WARES.length <= BEFORE_BOOK && bookTile}
         </ul>
         <p className="md-foot">
           <a href={MODRETRO_SITE} target="_blank" rel="noopener noreferrer">
@@ -218,8 +229,9 @@ const ownTab = (e: MouseEvent) => e.metaKey || e.ctrlKey || e.shiftKey || e.altK
  * and does not sell (store/src/Product.tsx, where `elsewhere`), to its measures. Its picture, large, at the
  * left (it has the one: there is nothing to turn through); at the right its name, what it is and where it is
  * from, and the one button, "Go to ModRetro", which opens the thing's own page on modretro.com in a tab of its
- * own, as "Go to Amazon" opens a book's on Amazon, and is said the same way to a screen reader. No price (the
- * shop's was not kept: it is ModRetro's to say, and would go stale here) and no line about it (none was kept). */
+ * own, as "Go to Amazon" opens a book's on Amazon, and is said the same way to a screen reader. Under its name,
+ * how ModRetro's own description of it begins, where its page has one. No price (the shop's was not kept: it
+ * is ModRetro's to say, and would go stale here). */
 function WarePage({ ware }: { ware: Ware }) {
   const page = useRef<HTMLElement>(null)
   // (the keyboard is brought to the page as it opens, so that the next Tab is its button)
@@ -235,6 +247,8 @@ function WarePage({ ware }: { ware: Ware }) {
             <h1>{ware.name}</h1>
             <p>{kindOf(ware)} · From ModRetro</p>
           </div>
+          {/* (ModRetro's own words for it, how its description begins, where its page has one) */}
+          {ware.about && <p className="md-ware__about">{ware.about}</p>}
           <a className="md-ware__go" href={ware.url} target="_blank" rel="noopener noreferrer">
             Go to ModRetro
             <span className="sr-only"> (opens in a new tab)</span>

@@ -203,7 +203,7 @@ const BRACKET = '[Shrug’s answer goes here'
     const body = async () => (await win.locator('.faq__note').innerText()).replace(/\s+/g, ' ')
     const text = await body()
     // Every question has Shrug's answer now: nothing is on its way, and nothing is left for the editor to fill in
-    check('UX-4 FAQs: a question is answered in Shrug’s own words, with nothing left to come', text.includes(DOMS[0].answer) && /^Firstly, welcome! Shrug\.VIP is a love letter /.test(DOMS[0].answer) && !text.includes(PENDING) && !(await win.innerText()).includes(BRACKET) && (await win.locator('.faq__pending, .faq__todo, .faq__way').count()) === 0, text.slice(0, 140))
+    check('UX-4 FAQs: a question is answered in Shrug’s own words, with nothing left to come', text.includes(DOMS[0].answer) && /^Shrug\.VIP is a love letter /.test(DOMS[0].answer) && !/Firstly, welcome!/.test(text) && !text.includes(PENDING) && !(await win.innerText()).includes(BRACKET) && (await win.locator('.faq__pending, .faq__todo, .faq__way').count()) === 0, text.slice(0, 140))
     const previews = await win.locator('.faq-row .ss-row__preview').allInnerTexts()
     check('UX-4 FAQs: each row says how its answer begins', previews.length === 9 && previews.every((p) => p.trim().length > 12 && p.trim() !== 'Answer on its way'), previews.map((p) => p.trim().slice(0, 18)).join(' | '))
     check('AX-15 FAQs: "Question 1 of 9" is the readable grey', /^Question 1 of 9$/.test((await win.locator('.faq__meta').innerText()).trim()) && (await win.locator('.faq__meta').evaluate((el) => getComputedStyle(el).color)) === 'rgb(99, 100, 107)', await win.locator('.faq__meta').innerText())

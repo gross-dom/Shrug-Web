@@ -30,9 +30,11 @@ import { EraShop } from './EraShop'
 // Dec: "Book Store to have Home toggle (our books without titles like in the ArtStore) + Catalog. Catalog =
 // Images w/ info beneath. Home/Other = No images -> Beautiful photos that you need to click in. This design
 // system is consistent throughout the product"). The control is the one My VIP has for Read, Write and Own,
-// and every store's (storefront.tsx, StoreParts). Home, which it opens on, is Shrug's own books as their
-// photographs and nothing else: no name, no price and no tag is written on one or under it, as nothing is on
-// Own's front; each is whole, in a tile of its own shape, and is named to a screen reader. Catalog is
+// and every store's (storefront.tsx, StoreParts). Home, which it opens on, is every book as its photograph and
+// nothing else, Shrug's own and after them the ones it loves (Dom, 2 Dec: "Home tab should include images from
+// all of the books (including the ones we love from others), displayed how we currently have it"): no name, no
+// price and no tag is written on one or under it, as nothing is on Own's front; each is whole, in a tile of its
+// own shape, and is named to a screen reader. Catalog is
 // everything that can be had, each a cover with what is known of it beneath: Shrug's books under "Books from
 // Shrug", then the ones it loves, bought on Amazon, under "Books we love". A book opens on its page from
 // either, and the way back from that page leads to the face it was opened from. The address follows the face
@@ -372,15 +374,15 @@ function BooksToday() {
             <p className="bk-none" role="status">
               The Book Store isn’t answering. Nothing was charged. Close this window and open it again in a moment.
             </p>
-          ) : (face === 'home' ? ours : books).length === 0 ? (
+          ) : books.length === 0 ? (
             <p className="bk-none">No books just now. New ones land here first.</p>
           ) : face === 'home' ? (
-            // Home: Shrug's own books and nothing of anyone else's, each its photograph, whole, with nothing
-            // written on it or under it (Dom, 1 Dec: "our books without titles like in the ArtStore… Beautiful
-            // photos that you need to click in"). The tiles run in rows, and those of a row are one height, as
-            // Own's do. A book is named to a screen reader, and pressed, opens on its own page
-            <ol className="bk-home" aria-label="Books from Shrug">
-              {ours.map((b, n) => (
+            // Home: every book, Shrug's own first and then the ones it loves (Dom, 2 Dec), each its photograph,
+            // whole, with nothing written on it or under it (Dom, 1 Dec: "our books without titles like in the
+            // ArtStore… Beautiful photos that you need to click in"). The tiles run in rows, and those of a row
+            // are one height, as Own's do. A book is named to a screen reader, and pressed, opens on its own page
+            <ol className="bk-home" aria-label="Books">
+              {[...ours, ...theirs].map((b, n) => (
                 <li key={b.id} style={{ ['--a' as string]: shapeOf(b).toFixed(3) }}>
                   <button type="button" className="bk-photo" aria-label={b.name} onClick={() => openBook(b.id)}>
                     <Photograph book={b} n={n} />

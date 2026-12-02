@@ -113,6 +113,7 @@ const check = (name, ok, detail = '') => {
       size: `${getComputedStyle(words).fontSize}/${getComputedStyle(words).lineHeight}`,
       face: `${Math.round(face.width)}x${Math.round(face.height)} ${getComputedStyle(round).borderRadius}`,
       column: Math.round(feed.width),
+      feed: { left: Math.round(feed.left - w.querySelector('.mrwin__body').getBoundingClientRect().left), ruleL: getComputedStyle(w.querySelector('.mr-feed')).borderLeftWidth, ruleR: getComputedStyle(w.querySelector('.mr-feed')).borderRightWidth, gap: Math.round(w.querySelector('.mr-side').getBoundingClientRect().left - feed.right), side: Math.round(w.querySelector('.mr-side').getBoundingClientRect().width), rest: Math.round(w.querySelector('.mrwin__body').getBoundingClientRect().right - w.querySelector('.mr-side').getBoundingClientRect().right), tabs: (() => { const t = w.querySelector('.mr-tabs').getBoundingClientRect(); return Math.round(t.left - feed.left) === 0 && Math.round(t.width) === Math.round(feed.width - 1) })(), postAt: Math.round(w.querySelector('.mr-post .mr-who').getBoundingClientRect().left - feed.left), media: [...w.querySelectorAll('.mr-post .mr-said > .mr-media')].slice(0, 6).every((m) => m.getBoundingClientRect().right <= feed.right - 15 && m.getBoundingClientRect().height <= 512) },
       tabs: tabs.map((tab) => tab.textContent.trim()).join(),
       on: on?.textContent.trim() ?? null,
       bar: getComputedStyle(on.querySelector('span'), '::after').backgroundColor,
@@ -122,7 +123,10 @@ const check = (name, ok, detail = '') => {
       pictures: [...w.querySelectorAll('.mr-post')].slice(0, 3).flatMap((post) => [...post.querySelectorAll('img')]).every((img) => img.complete && img.naturalWidth > 0),
     }
   }, W)
-  check('it is set out as X’s own page is with its lights out: black, the posts in a column 600 wide, what is said in near-white at 15 on 20, a person’s picture a circle 40 across, their mark blue, links blue', look.ground === 'rgb(0, 0, 0)' && look.ink === 'rgb(231, 233, 234)' && look.size === '15px/20px' && look.face === '40x40 50%' && look.column === 600 && look.badge === 'rgb(29, 155, 240)' && look.link === 'rgb(25, 135, 211)' && look.pictures, JSON.stringify(look))
+  check('it is set out as X’s own page is with its lights out: black, what is said in near-white at 15 on 20, a person’s picture a circle 40 across, their mark blue, links blue', look.ground === 'rgb(0, 0, 0)' && look.ink === 'rgb(231, 233, 234)' && look.size === '15px/20px' && look.face === '40x40 50%' && look.badge === 'rgb(29, 155, 240)' && look.link === 'rgb(25, 135, 211)' && look.pictures, JSON.stringify(look))
+  // (Dom, 2 Dec: "Remove the left line and use that space for the for you/portfolio/tweets entirely". The posts were
+  // 600 wide between two hairlines, in the middle of an empty band)
+  check('the posts begin at the window’s left edge with no line there, and take all the room the column beside leaves them: their tabs as wide as they are, a post’s picture 16 in, its photographs inside the column; the column beside is 320 wide, past a hairline', look.feed.left === 0 && look.feed.ruleL === '0px' && look.feed.ruleR === '1px' && look.feed.side === 320 && look.feed.gap === 28 && look.feed.rest === 16 && look.column > 600 && look.feed.tabs && look.feed.postAt === 16 && look.feed.media, JSON.stringify({ column: look.column, ...look.feed }))
   // (ModRetro's name was in the bar when the window was ModRetro's: it is the whole portfolio's now)
   check('in the bar is X’s own mark, which leads to Shrug on X in a tab of its own, and no company’s name', look.logo?.to === 'https://x.com/ShrugCap' && look.logo.tab === '_blank' && /noopener/.test(look.logo.rel) && look.logo.says === 'Shrug on X' && look.logo.mark === 'M18.244 2.25h3' && look.logo.picture === 0, JSON.stringify(look.logo))
   // ("Remove Calendar from Hall of Fame, Portfolio (in messages) should replace it": Dom, 1 Dec. It was For You and Calendar)
@@ -223,20 +227,35 @@ const check = (name, ok, detail = '') => {
   check('there is no row of pills: nothing under the tabs to press for a company, and nothing in the column that is drawn along sideways', gone.pills === 0 && gone.pressed === 0 && gone.sideways.length === 0 && (await head()) === null, JSON.stringify(gone))
   check('the Companies list has every company that has a post, the most spoken of first, each with how many posts; All is at its head with how many there are in all, and is the one chosen to begin with', COMPANIES.length >= 20 && (await rows()).join(' | ') === [`All: ${posts(ALL.length)}*`, ...COMPANIES.map((company) => `${company.name}: ${posts(company.posts)}`)].join(' | '), (await rows()).join(' | '))
   check('between them the companies have everything, each thing under one company', COMPANIES.reduce((sum, company) => sum + company.posts, 0) === ALL.length && ALL.every((thing) => typeof thing.about === 'string' && thing.about.length > 0), String(COMPANIES.reduce((sum, company) => sum + company.posts, 0)))
-  // (it must hold all of them now that the pills are gone: the box is drawn along inside itself, and its last row can be reached)
-  const box = await p.evaluate((L) => { const ul = document.querySelector(L); return { tall: ul.scrollHeight, shows: ul.clientHeight, along: getComputedStyle(ul).overflowY, rows: ul.querySelectorAll('button').length } }, L)
-  await row(COMPANIES[COMPANIES.length - 1].name).scrollIntoViewIfNeeded()
-  await p.waitForTimeout(300)
-  const reached = await p.evaluate((L) => { const ul = document.querySelector(L); const last = ul.querySelector('li:last-child button').getBoundingClientRect(); const b = ul.getBoundingClientRect(); const w = ul.closest('.wf').getBoundingClientRect(); return last.top >= b.top - 1 && last.bottom <= b.bottom + 1 && last.bottom <= w.bottom + 1 }, L)
-  check('the list is all there in a box that is drawn along inside itself, to its last company', box.rows === COMPANIES.length + 1 && (box.tall <= box.shows || box.along === 'auto') && reached, JSON.stringify({ ...box, reached }))
-  await p.locator(`${W} .mr-side`).evaluate((el) => (el.scrollTop = 0))
-  await p.locator(L).evaluate((el) => (el.scrollTop = 0))
+  // (Dom, 2 Dec: "Remove the scroll inside, just display all of the companies. The entire right sided section should
+  // scroll with the user as they scroll through the tweets". The list was a box drawn along inside itself)
+  const box = await p.evaluate(([W, L]) => { const ul = document.querySelector(L); const side = document.querySelector(`${W} .mr-side`); return { tall: ul.scrollHeight, shows: ul.clientHeight, rows: ul.querySelectorAll('button').length, scrolling: [side, ...side.querySelectorAll('*')].filter((el) => /auto|scroll/.test(getComputedStyle(el).overflowY)).map((el) => el.className) } }, [W, L])
+  check('the list shows every company, all of it, and nothing in the column beside scrolls by itself', box.rows === COMPANIES.length + 1 && box.tall <= box.shows + 1 && box.scrolling.length === 0, JSON.stringify(box))
+  // (the window has one scroll: the column goes along with the posts until its foot is in sight, and holds there)
+  const travel = await p.evaluate(async (W) => {
+    const mr = document.querySelector(`${W} .mr`)
+    const body = document.querySelector(`${W} .mrwin__body`).getBoundingClientRect()
+    const side = document.querySelector(`${W} .mr-side`)
+    const at = async (y) => { mr.scrollTop = y; await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))); const r = side.getBoundingClientRect(); return { top: Math.round(r.top - body.top), foot: Math.round(body.bottom - r.bottom) } }
+    const tall = Math.round(side.getBoundingClientRect().height)
+    const room = Math.round(body.height)
+    const start = await at(0)
+    const some = await at(150)
+    const far = await at(tall)
+    const further = await at(tall + 2000)
+    const back = await at(0)
+    return { tall, room, start, some, far, further, back, scrolls: mr.scrollHeight > mr.clientHeight }
+  }, W)
+  check('the window has one scroll, which takes the column beside along with the posts until its foot is in sight, holds it there as the posts go on, and brings it back going up', travel.scrolls && travel.tall > travel.room && travel.start.top === 0 && travel.some.top === -150 && travel.far.foot === 0 && travel.further.foot === 0 && travel.back.top === 0, JSON.stringify(travel))
 
   // (which one is chosen cannot be missed: its row is the lit one, its name heavier, a tick at its end, and it is the list's current row)
   await row('Hadrian').click()
   await p.waitForTimeout(300)
-  const lit = await p.evaluate((L) => { const on = document.querySelector(`${L} button[aria-current="true"]`); const off = document.querySelector(`${L} button:not([aria-current])`); const s = getComputedStyle(on); return { on: on.dataset.company, ground: s.backgroundColor, ink: s.color, weight: getComputedStyle(on.querySelector('b')).fontWeight, tick: on.querySelectorAll('svg.mr-trends__on').length, others: { n: document.querySelectorAll(`${L} button[aria-current]`).length, ground: getComputedStyle(off).backgroundColor, weight: getComputedStyle(off.querySelector('b')).fontWeight, tick: document.querySelectorAll(`${L} button:not([aria-current]) svg.mr-trends__on`).length, pressed: document.querySelectorAll(`${L} [aria-pressed]`).length } } }, L)
-  check('the company chosen is unmistakably chosen: its row is the lit one, near-white with near-black on it, its name a weight heavier, a tick at its end, and it is the list’s current row; no other row is any of these', lit.on === 'Hadrian' && lit.ground === 'rgb(239, 243, 244)' && lit.ink === 'rgb(15, 20, 25)' && lit.weight === '800' && lit.tick === 1 && lit.others.n === 1 && lit.others.ground === 'rgba(0, 0, 0, 0)' && lit.others.weight === '700' && lit.others.tick === 0 && lit.others.pressed === 0, JSON.stringify(lit))
+  await p.mouse.move(0, 0)
+  await p.waitForTimeout(300)
+  const lit = await p.evaluate((L) => { const on = document.querySelector(`${L} button[aria-current="true"]`); const off = document.querySelector(`${L} button:not([aria-current])`); const s = getComputedStyle(on); const tick = on.querySelector('svg.mr-trends__on'); return { on: on.dataset.company, ground: s.backgroundColor, ink: s.color, weight: getComputedStyle(on.querySelector('b')).fontWeight, tick: on.querySelectorAll('svg.mr-trends__on').length, tickInk: tick ? getComputedStyle(tick).color : null, tickEnd: tick ? Math.round(on.getBoundingClientRect().right - tick.getBoundingClientRect().right) : null, others: { n: document.querySelectorAll(`${L} button[aria-current]`).length, ground: getComputedStyle(off).backgroundColor, ink: getComputedStyle(off).color, weight: getComputedStyle(off.querySelector('b')).fontWeight, tick: document.querySelectorAll(`${L} button:not([aria-current]) svg.mr-trends__on`).length, pressed: document.querySelectorAll(`${L} [aria-pressed]`).length } } }, L)
+  // (Dom, 2 Dec: "Remove the white background, just use a white check". It was the lit row, near-white with near-black on it)
+  check('the company chosen is marked by a white tick at its row’s end, and is the list’s current row; its row has no ground of its own and is set as the others are; no other row has a tick', lit.on === 'Hadrian' && lit.ground === 'rgba(0, 0, 0, 0)' && lit.ink === lit.others.ink && lit.weight === lit.others.weight && lit.tick === 1 && lit.tickInk === 'rgb(231, 233, 234)' && lit.tickEnd === 16 && lit.others.n === 1 && lit.others.ground === 'rgba(0, 0, 0, 0)' && lit.others.tick === 0 && lit.others.pressed === 0, JSON.stringify(lit))
   const hadrian = await head()
   check('and the posts’ own head says whose they are, with how many, and has the way back to everyone’s', hadrian?.name === 'Hadrian' && hadrian.n === posts(about('Hadrian').length) && hadrian.back === 'All companies' && (await keys()).join() === about('Hadrian').join(), JSON.stringify(hadrian))
   const headAt = await p.evaluate((W) => { const w = document.querySelector(W); const h = w.querySelector('.mr-head').getBoundingClientRect(); const tabs = w.querySelector('.mr-tabs').getBoundingClientRect(); const first = w.querySelector('#mr-posts .mr-post').getBoundingClientRect(); return { underTabs: Math.abs(h.top - tabs.bottom) <= 1, overPosts: h.bottom <= first.top + 1 } }, W)
@@ -387,9 +406,11 @@ const check = (name, ok, detail = '') => {
   check('and cleared, they are all back', (await feed()).length === ALL.length)
 
   // ---- beside the posts
-  const side = await p.evaluate((W) => { const w = document.querySelector(W); const s = w.querySelector('.mr-side'); const box = s.getBoundingClientRect(); const feed = w.querySelector('.mr-feed').getBoundingClientRect(); return { beside: box.left >= feed.right, heads: [...s.querySelectorAll('.mr-box h2')].map((h) => h.textContent.trim()), about: s.querySelector('.mr-about p')?.textContent ?? null, ways: [...s.querySelectorAll('.mr-ways a')].map((a) => `${a.textContent.trim()}>${a.href}>${a.target}`), logos: [...s.querySelectorAll('.mr-trends button')].map((b) => { const logo = b.querySelector('.logo, .mr-trends__all'); const img = logo?.querySelector('img'); const r = logo?.getBoundingClientRect(); return { name: b.dataset.company, src: img?.getAttribute('src') ?? null, letter: logo?.hasAttribute('data-empty') ? logo.textContent.trim() : null, shrug: !!logo?.querySelector('svg circle'), drawn: !!img && img.complete && img.naturalWidth > 0, size: r ? Math.round(r.width) : 0, before: !!r && r.right <= b.querySelector('b').getBoundingClientRect().left, round: logo ? getComputedStyle(logo).borderRadius : null } }), faceSize: Math.round(s.querySelector('.mr-voices img, .mr-voices .mr-face')?.getBoundingClientRect().width ?? 0), mark: { disc: !!s.querySelector('.mr-about__mark svg circle'), x: [...s.querySelectorAll('.mr-about__mark svg path')].some((path) => (path.getAttribute('d') ?? '').startsWith('M18.244 2.25')), wide: Math.round(s.querySelector('.mr-about__mark svg')?.getBoundingClientRect().width ?? 0) }, voices: [...s.querySelectorAll('.mr-voices a')].map((a) => `${a.href}>${a.target}`), faces: [...s.querySelectorAll('.mr-voices img')].every((img) => img.complete && img.naturalWidth > 0), within: box.bottom <= w.getBoundingClientRect().bottom + 1, more: s.scrollHeight - s.clientHeight } }, W)
-  check('beside them are three boxes, within the window: what this is, the companies, and who is talking', side.beside && side.within && side.heads.join(' | ') === 'Hall of Fame | Companies | Who’s talking', JSON.stringify({ beside: side.beside, within: side.within, heads: side.heads }))
-  check('the first says what this is and how many there are, with the way to Shrug on X', new RegExp(`^${ALL.length} posts about ${COMPANIES.length} companies Shrug has backed\\.`).test(side.about ?? '') && side.ways.join(' | ') === 'Follow Shrug on X>https://x.com/ShrugCap>_blank', JSON.stringify({ about: side.about, ways: side.ways }))
+  const side = await p.evaluate((W) => { const w = document.querySelector(W); const s = w.querySelector('.mr-side'); const box = s.getBoundingClientRect(); const feed = w.querySelector('.mr-feed').getBoundingClientRect(); return { beside: box.left >= feed.right, heads: [...s.querySelectorAll('.mr-box h2')].map((h) => h.textContent.trim()), about: s.querySelector('.mr-about p')?.textContent ?? null, ways: [...s.querySelectorAll('.mr-ways a')].map((a) => `${a.textContent.trim()}>${a.href}>${a.target}`), logos: [...s.querySelectorAll('.mr-trends button')].map((b) => { const logo = b.querySelector('.logo, .mr-trends__all'); const img = logo?.querySelector('img'); const r = logo?.getBoundingClientRect(); return { name: b.dataset.company, src: img?.getAttribute('src') ?? null, letter: logo?.hasAttribute('data-empty') ? logo.textContent.trim() : null, shrug: !!logo?.querySelector('svg circle'), drawn: !!img && img.complete && img.naturalWidth > 0, size: r ? Math.round(r.width) : 0, before: !!r && r.right <= b.querySelector('b').getBoundingClientRect().left, round: logo ? getComputedStyle(logo).borderRadius : null } }), faceSize: Math.round(s.querySelector('.mr-voices img, .mr-voices .mr-face')?.getBoundingClientRect().width ?? 0), mark: { disc: !!s.querySelector('.mr-about__mark svg circle'), x: [...s.querySelectorAll('.mr-about__mark svg path')].some((path) => (path.getAttribute('d') ?? '').startsWith('M18.244 2.25')), wide: Math.round(s.querySelector('.mr-about__mark svg')?.getBoundingClientRect().width ?? 0) }, voices: [...s.querySelectorAll('.mr-voices a')].map((a) => `${a.href}>${a.target}`), faces: [...s.querySelectorAll('.mr-voices img')].every((img) => img.complete && img.naturalWidth > 0), } }, W)
+  check('beside them are three boxes: what this is, the companies, and who is talking', side.beside && side.heads.join(' | ') === 'Hall of Fame | Companies | Who’s talking', JSON.stringify({ beside: side.beside, heads: side.heads }))
+  // (Dom, 2 Dec: "Remove the first sentence in the subtitle below 'Hall of Fame' replace with. Welcome to the Hall of
+  // Fame, celebrating the companies and founders Shrug has backed." The first said how many posts there were)
+  check('the first welcomes them and says what this is, in two sentences, with the way to Shrug on X', side.about === 'Welcome to the Hall of Fame, celebrating the companies and founders Shrug has backed. A post opens on X, where its replies are.' && side.ways.join(' | ') === 'Follow Shrug on X>https://x.com/ShrugCap>_blank', JSON.stringify({ about: side.about, ways: side.ways }))
   // (Dom, 2 Dec: “Change this to Shrug logo instead of X one”, and “Add logos here to match with ‘who’s talking’”)
   check('the first box is under Shrug’s own mark, its wordmark on a black disc, where X’s mark stood', side.mark.disc && !side.mark.x && side.mark.wide === 56, JSON.stringify(side.mark))
   // (the brands are companies in the list like any other, with the portfolio's logo where it has one. Feastables
@@ -399,15 +420,13 @@ const check = (name, ok, detail = '') => {
   const logosDrawn = await p.evaluate((L) => [...document.querySelectorAll(`${L} img`)].filter((img) => !(img.complete && img.naturalWidth > 0)).map((img) => img.getAttribute('src')), L)
   check('each company has its logo before its name, drawn, a disc the size a face is under “Who’s talking”: the portfolio’s own for it, W’s being W Labs’ and Atoms’ the shoemaker’s; All is under Shrug’s mark; and Feastables, which the portfolio does not list, has its letter', side.logos.length === COMPANIES.length + 1 && side.logos.every((logo) => logo.before && logo.round === '50%' && logo.size === 40) && side.faceSize === 40 && logoOf[''].shrug && COMPANIES.filter((company) => company.name !== 'Feastables').every((company) => /^\/logos\/[a-z0-9-]+\.webp$/.test(logoOf[company.name].src ?? '')) && logosDrawn.length === 0 && logoOf.W.src === '/logos/w-labs.webp' && logoOf.Atoms.src === '/logos/atoms.webp' && logoOf.Feastables.src === null && logoOf.Feastables.letter === 'F', JSON.stringify({ missing: logosDrawn, w: logoOf.W, feastables: logoOf.Feastables }))
   check('Who’s talking is the five people whose posts here were liked most, each with their picture, a link to them on X', side.voices.join() === VOICES.slice(0, 5).map((voice) => `https://x.com/${voice.handle}>_blank`).join() && side.faces, JSON.stringify(side.voices))
-  // (the column beside is as tall as the window and no taller: what does not fit in it is drawn up under the wheel)
-  if (side.more > 0) {
-    const last = p.locator(`${W} .mr-voices a`).last()
-    await last.scrollIntoViewIfNeeded()
-    await p.waitForTimeout(300)
-    const reachedLast = await last.evaluate((el) => { const r = el.getBoundingClientRect(); const w = el.closest('.wf').getBoundingClientRect(); return r.top >= w.top && r.bottom <= w.bottom + 1 })
-    check('where the three are taller than the window, the column beside is drawn along by itself to its last name', reachedLast, String(side.more))
-    await p.locator(`${W} .mr-side`).evaluate((el) => (el.scrollTop = 0))
-  }
+  // (the column's foot, its last name under Who's talking, is brought into sight by the window's one scroll)
+  const last = p.locator(`${W} .mr-voices a`).last()
+  await last.scrollIntoViewIfNeeded()
+  await p.waitForTimeout(300)
+  const reachedLast = await last.evaluate((el) => { const r = el.getBoundingClientRect(); const w = el.closest('.wf').querySelector('.mrwin__body').getBoundingClientRect(); return r.top >= w.top - 1 && r.bottom <= w.bottom + 1 })
+  check('the column’s foot, its last name, is brought into sight by the window’s scroll', reachedLast)
+  await p.locator(`${W} .mr`).evaluate((el) => (el.scrollTop = 0))
 
   // ---- from the keyboard
   // (the list is the way to narrow the posts, so it comes before them: nobody goes through every post to reach
@@ -429,11 +448,11 @@ const check = (name, ok, detail = '') => {
   check('Return on a row chooses it: the posts are that company’s, it is the list’s current row and named over the posts, and the keyboard stays on it with its ring showing', byReturn.on === COMPANIES[1].name && byReturn.keys && byReturn.head === COMPANIES[1].name && byReturn.held === `company:${COMPANIES[1].name}` && byReturn.ring === 'solid', JSON.stringify(byReturn))
   await p.keyboard.press('End')
   await p.waitForTimeout(300)
-  const far = await p.evaluate((L) => { const el = document.activeElement; const r = el.getBoundingClientRect(); const b = document.querySelector(L).getBoundingClientRect(); return { on: el.dataset.company, seen: r.top >= b.top - 1 && r.bottom <= b.bottom + 1 } }, L)
+  const far = await p.evaluate((W) => { const el = document.activeElement; const r = el.getBoundingClientRect(); const b = document.querySelector(`${W} .mrwin__body`).getBoundingClientRect(); return { on: el.dataset.company, seen: r.top >= b.top - 1 && r.bottom <= b.bottom + 1 } }, W)
   await p.keyboard.press('Space')
   await p.waitForTimeout(300)
   const lastFirm = COMPANIES[COMPANIES.length - 1].name
-  check('End goes to the last row, which is drawn into sight in its box, and the space bar chooses it', far.on === lastFirm && far.seen && (await keys()).join() === about(lastFirm).join() && (await current()) === lastFirm, JSON.stringify(far))
+  check('End goes to the last row, which the window’s scroll brings into sight, and the space bar chooses it', far.on === lastFirm && far.seen && (await keys()).join() === about(lastFirm).join() && (await current()) === lastFirm, JSON.stringify(far))
   await p.keyboard.press('Space')
   await p.waitForTimeout(300)
   const toggled = { on: await current(), all: (await keys()).length === ALL.length }
@@ -543,6 +562,43 @@ const check = (name, ok, detail = '') => {
   check('axe finds nothing wrong with the narrow window, its list showing', scanNarrow.length === 0, scanNarrow.join(' | '))
   check('nothing went wrong (a narrow window)', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
   await t.ctx.close()
+
+  // ---- in either appearance of the desk, the chosen row's tick is white on the page's black; and at the window's
+  // smallest height the column beside can still be read to its foot, by the wheel and by the keyboard
+  for (const appearance of ['dark', 'light']) {
+    t = await A.open(browser, { device: 'desktop', base: BASE, goto: false })
+    p = t.page
+    await t.ctx.addInitScript((look) => localStorage.setItem('shrug:appearance.v1', look), appearance)
+    await p.goto(`${BASE}?still&empty&open=halloffame`, { waitUntil: 'load', timeout: 90000 })
+    await p.waitForSelector(`${W}[data-open] .mr-post`, { timeout: 20000 })
+    await p.waitForTimeout(900)
+    await p.locator(`${L} button[data-company="Opal"]`).click()
+    await p.mouse.move(0, 0)
+    await p.waitForTimeout(400)
+    const tick = await p.evaluate((L) => { const on = document.querySelector(`${L} button[aria-current="true"]`); return { theme: document.querySelector('.os')?.dataset.theme ?? null, on: on.dataset.company, ground: getComputedStyle(on).backgroundColor, page: getComputedStyle(on.closest('.mrwin')).backgroundColor, tick: getComputedStyle(on.querySelector('svg.mr-trends__on')).color } }, L)
+    check(`in the desk’s ${appearance} appearance the chosen company has a white tick and no ground of its own, on the page’s black`, tick.theme === appearance && tick.on === 'Opal' && tick.ground === 'rgba(0, 0, 0, 0)' && tick.page === 'rgb(0, 0, 0)' && tick.tick === 'rgb(231, 233, 234)', JSON.stringify(tick))
+    if (appearance === 'light') {
+      // (its bottom edge drawn up as far as it goes: the window is as short as it can be made)
+      const grip = await p.locator(`${W} .wf__grip[data-edge="s"]`).boundingBox()
+      await p.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2)
+      await p.mouse.down()
+      await p.mouse.move(grip.x + grip.width / 2, grip.y - 900, { steps: 12 })
+      await p.mouse.up()
+      await p.waitForTimeout(500)
+      const small = await p.evaluate((W) => { const w = document.querySelector(W); const body = w.querySelector('.mrwin__body').getBoundingClientRect(); return { h: Math.round(w.getBoundingClientRect().height), body: Math.round(body.height), side: getComputedStyle(w.querySelector('.mr-side')).display } }, W)
+      const foot = await p.evaluate(async (W) => { const mr = document.querySelector(`${W} .mr`); mr.scrollTop = mr.scrollHeight; await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))); const body = document.querySelector(`${W} .mrwin__body`).getBoundingClientRect(); const last = document.querySelector(`${W} .mr-voices li:last-child a`).getBoundingClientRect(); return last.top >= body.top - 1 && last.bottom <= body.bottom + 1 }, W)
+      await p.locator(`${W} .mr`).evaluate((el) => (el.scrollTop = 0))
+      await p.locator(`${W} .mr-search input`).focus()
+      const stops = []
+      for (let i = 0; i < 9; i++) {
+        await p.keyboard.press('Tab')
+        stops.push(await p.evaluate((W) => { const el = document.activeElement; const r = el.getBoundingClientRect(); const body = document.querySelector(`${W} .mrwin__body`).getBoundingClientRect(); return `${el.closest('.mr-trends') ? 'company' : el.closest('.mr-voices') ? 'voice' : el.closest('.mr-about') ? 'about' : el.closest('.mr-tabs') ? 'tab' : 'other'}:${r.top >= body.top - 1 && r.bottom <= body.bottom + 1 ? 'seen' : 'unseen'}` }, W))
+      }
+      check('at the window’s smallest height, with the column beside showing, its foot is brought into sight by the window’s scroll, and the keyboard going through it finds each stop in sight', small.h <= 440 && small.side !== 'none' && foot && stops.slice(0, 7).join() === ['about', 'company', 'voice', 'voice', 'voice', 'voice', 'voice'].map((k) => `${k}:seen`).join() && stops[7] === 'tab:seen', JSON.stringify({ small, foot, stops }))
+    }
+    check(`nothing went wrong (${appearance})`, A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
+    await t.ctx.close()
+  }
 
   // ---- 2002 has none of it
   t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty&era=2002' })

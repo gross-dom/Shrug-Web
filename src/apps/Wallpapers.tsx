@@ -230,8 +230,8 @@ function WallpapersToday() {
     >
       <div ref={browse} className="vip__browse" style={look !== null || shot !== null ? { display: 'none' } : undefined}>
         <div className="vip__head">
+          {/* (its name and no line under it: Dom, 2 Dec, "Remove subtitle underneath Wallpapers") */}
           <h2 className="vip__title">Wallpapers</h2>
-          <p className="vip__sub">Each visit opens on the next one. Open one to keep it on the desktop.</p>
         </div>
         {SET_OUT.map((n) => {
           if (n === COLORWAYS)
