@@ -66,9 +66,9 @@ const TABLE = {
     library: 'Log In',
     card: null,
     foot: null,
-    // (My VIP's store: who its head says it is picked for; what a painted chair, Scuderia Red, shows there, and
-    // what is said over the chairs; and how a Library book for members stands)
-    vipWho: 'A visitor / Not logged in. Log in for what is kept for members.',
+    // (.VIP's store: who it is "Viewing as", at its bar's right (a visitor gives it an address: there is no way in
+    // without one, Dom, 2 Dec); and how a Library book for members stands, as it is named to a reader)
+    vipWho: 'Viewing as visitor@example.com',
     vipLibrary: 'Log in to read',
   },
   member: {
@@ -93,7 +93,7 @@ const TABLE = {
     card: 'standard',
     // (what their card prints large at its foot, where its points were: the year they joined, having no number)
     foot: 'MEMBER SINCE 2026',
-    vipWho: 'Morgan Member / member@example.com',
+    vipWho: 'Viewing as member@example.com',
     vipLibrary: 'Members',
   },
   listed: {
@@ -120,7 +120,7 @@ const TABLE = {
     foot: 'MEMBER SINCE 2026',
     // (their price is named for the domain that brings it: in the demo, where no domain has a share of its own, it
     // is the member's price)
-    vipWho: 'Lee Listed / ramp.com is on Shrug’s list. You’re on it as an Investor.',
+    vipWho: 'Viewing as listed@ramp.com',
     vipLibrary: 'Members',
   },
   lp: {
@@ -146,7 +146,7 @@ const TABLE = {
     card: 'gold',
     // (the demo's LP has a number)
     foot: 'MEMBER NO. 003',
-    vipWho: 'Jordan Avery / lp@example.com',
+    vipWho: 'Viewing as lp@example.com',
     vipLibrary: 'Members',
   },
 }
@@ -404,34 +404,42 @@ const TABLE = {
     // which is a member's (and nobody has points)
     await fromDock(p, 'myvip')
     const M = WIN('myvip')
-    await p.waitForSelector(`${M}[data-open] .mv-ask, ${M}[data-open] .mv-who`, { timeout: 20000 })
+    await p.waitForSelector(`${M}[data-open] .mv-ask, ${M}[data-open] #mv-panel`, { timeout: 20000 })
     const asks = await p.locator(`${M} .mv-ask`).count()
     if (who) check(`${T.says}: .VIP opens on its store, and never on the pane that asks for an address`, asks === 0, String(asks))
     else {
-      check('a visitor: .VIP opens on one pane that asks for an email address, which is no log-in; Not Now puts it away', asks === 1 && (await p.locator(`${M} .mv-ask input[type=email]`).count()) === 1, String(asks))
-      await p.locator(`${M} .mv-ask__later`).click()
+      check('a visitor: .VIP opens on one pane that asks for an email address, which is no log-in, and there is no way past it without one', asks === 1 && (await p.locator(`${M} .mv-ask input[type=email]`).count()) === 1 && (await p.locator(`${M} .mv-ask__later, ${M} .mv-seg`).count()) === 0, String(asks))
+      await p.locator(`${M} .mv-ask input`).fill('visitor@example.com')
+      await p.keyboard.press('Enter')
     }
     /** (its shelves are drawn, for whoever is looking now, and no part is still on its way out) */
     const drawn = async () => {
-      await p.waitForSelector(`${M} #mv-panel .mv-shelf`, { timeout: 20000 })
+      await p.waitForSelector(`${M} #mv-panel .mv-home`, { timeout: 20000 })
       await p.waitForFunction((M) => !document.querySelector(`${M} [data-leave]`) && !document.querySelector(`${M} [data-enter]`) && !document.querySelector(`${M} #mv-panel [aria-busy], ${M} .mv-parts[aria-busy]`), M, { timeout: 20000 })
       await p.waitForTimeout(200)
     }
     await drawn()
-    const picked = await p.evaluate((M) => `${document.querySelector(`${M} .mv-who h1`).textContent} / ${document.querySelector(`${M} .mv-who p`).textContent}`, M)
+    const picked = await p.evaluate((M) => document.querySelector(`${M} button.mv-as`)?.getAttribute('aria-label') ?? null, M)
     await p.locator(`${M} .mv-seg [data-part="own"]`).click()
     await p.waitForSelector(`${M} #mv-panel[data-part="own"]`, { timeout: 10000 })
     await drawn()
-    // (Own is the art alone since Dom's note of 2 Dec, "remove Workspace": no chair, and no line over the shelf. The
-    // art has one price for everyone, so it shows none to anybody, and no lock)
-    const own = await p.evaluate((M) => ({ shelves: [...document.querySelectorAll(`${M} #mv-panel .mv-shelf`)].map((s) => s.dataset.shelf).join(), things: document.querySelectorAll(`${M} #mv-panel .mv-thing`).length, priced: document.querySelectorAll(`${M} #mv-panel .mv-price, ${M} #mv-panel .mv-lock`).length, note: document.querySelectorAll(`${M} #mv-panel .mv-shelf header p`).length }), M)
+    // (Own is the art alone since Dom's note of 2 Dec, "remove Workspace": no chair. The art has one price for
+    // everyone, so it carries none for anybody, and no lock; and it is the pictures alone, with nothing written)
+    const own = await p.evaluate((M) => ({ shelves: [...document.querySelectorAll(`${M} #mv-panel .mv-home`)].map((s) => s.dataset.shelf).join(), things: document.querySelectorAll(`${M} #mv-panel .mv-thing`).length, priced: [...document.querySelectorAll(`${M} #mv-panel .mv-open`)].filter((b) => /\$/.test(b.getAttribute('aria-label') ?? '')).length + document.querySelectorAll(`${M} #mv-panel .mv-locked`).length, note: document.querySelectorAll(`${M} #mv-panel h2, ${M} #mv-panel header p`).length }), M)
     const seat = own.shelves === 'art' && own.things === 35 && own.priced === 0 && own.note === 0
     await p.locator(`${M} .mv-seg [data-part="read"]`).click()
     await p.waitForSelector(`${M} #mv-panel[data-part="read"]`, { timeout: 10000 })
     await drawn()
-    const members = await p.evaluate((M) => { const li = document.querySelector(`${M} #mv-panel .mv-thing[data-thing="library:in-their-words"]`); const lock = li.querySelector('.mv-lock'); return lock ? [...lock.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').trim() : (li.querySelector('.mv-tab')?.textContent.trim() ?? null) }, M)
-    check(`${T.says}: .VIP’s store says who it is picked for (${T.vipWho}); its Own is the art alone, thirty-five pieces, with no chair, no price and no lock; and a Library book for members says “${T.vipLibrary}”`, picked === T.vipWho && seat && members === T.vipLibrary, JSON.stringify({ picked, own, members }))
-    await p.locator(`${M} .mv-cog`).click()
+    const members = await p.evaluate((M) => (document.querySelector(`${M} #mv-panel .mv-thing[data-thing="library:in-their-words"] .mv-open`)?.getAttribute('aria-label') ?? '').split(', ').pop(), M)
+    check(`${T.says}: .VIP’s store says who it is picked for (“${T.vipWho}”); its Own is the art alone, thirty-five pieces, with no chair, no price and no lock; and a Library book for members says “${T.vipLibrary}”`, picked === T.vipWho && seat && members === T.vipLibrary, JSON.stringify({ picked, own, members }))
+    // (the cog is for someone logged in, Dom, 2 Dec; the page behind it still answers a visitor who is sent there,
+    // as a store's receipt sends them)
+    const cogs = await p.locator(`${M} .mv-cog`).count()
+    if (who) await p.locator(`${M} .mv-cog`).click()
+    else {
+      check('a visitor: .VIP has no cog', cogs === 0, String(cogs))
+      await p.evaluate(() => window.shrugDesk.open('yours'))
+    }
     await inFrame(p, 'myvip', 'main, .ui-page, body > *')
     await p.waitForTimeout(900)
     const vip = await p.evaluate((W) => { const d = document.querySelector(`${W} iframe`)?.contentDocument; const words = d?.body.innerText.replace(/\s+/g, ' ') ?? ''; const card = d?.querySelector('[class*="m-gold"], [class*="m-silver"], [class*="m-black"], [class*="m-standard"]'); return { words: words.slice(0, 400), stock: card ? (/m-(gold|silver|black|standard)/.exec(card.className)?.[1] ?? null) : null, front: document.querySelector('.wf[data-active]')?.dataset.app } }, WIN('myvip'))

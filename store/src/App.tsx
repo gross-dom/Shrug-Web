@@ -281,7 +281,7 @@ export function App() {
   /** How the window these pages are in asks them to be dressed (desk.ts): asked as they are first drawn, so that
    * they come light where the window is, and told again whenever it changes. */
   const [dress, setDress] = useState<Dress>(() => {
-    const asked = (ROOM && DESK?.dressOf?.(ROOM)) || {}
+    const asked = (ROOM && DESK?.dressOf?.(ROOM, SOLO ?? undefined)) || {}
     lookAs(asked.look)
     return asked
   })

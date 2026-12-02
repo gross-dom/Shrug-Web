@@ -41,7 +41,7 @@ export const addressOf = (room: Room, product?: string | null) => `${SHELVES}?k=
 
 const rooms: Partial<Record<Room, { at: (place: Place) => void; reload: () => void; dress?: () => Dress | undefined }>> = {}
 /** And the windows that show one thing of a room's and sell it there (ModRetro's, which has a book), by name. */
-const hosts: Record<string, { at: (place: Place) => void; reload: () => void } | undefined> = {}
+const hosts: Record<string, { at: (place: Place) => void; reload: () => void; dress?: () => Dress | undefined } | undefined> = {}
 const desk: Desk = {
   // Log In is the desk's one sheet, and on a phone the phone's (src/phone/LogIn.tsx): asked for, either comes
   logIn: (why) => askLogIn(why === 'request' ? 'request' : why === 'price' ? 'price' : why === 'vip' ? 'vip' : null),
@@ -66,7 +66,8 @@ const desk: Desk = {
     return wm.get().compact
   },
   // (how the window a room's pages are in asks them to be dressed: Own's face, and its appearance)
-  dressOf: (room) => rooms[room]?.dress?.(),
+  // (and a window that shows one thing of a room's, .VIP's, dresses the pages it shows as it is dressed itself)
+  dressOf: (room, host) => (host ? hosts[host] : rooms[room])?.dress?.(),
   // (who the desk knows them as, and the way a request reaches Shrug: the .VIP Private Collection's, store/src/collection.tsx)
   known: () => {
     const now = account.get()

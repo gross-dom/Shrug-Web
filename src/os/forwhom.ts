@@ -1,6 +1,5 @@
 import { domainOf } from '../../store/shared/rules'
 import { account } from './account'
-import { onClosed } from './reopen'
 import { createStore } from './store'
 
 // Who My VIP is picked for, where nobody is logged in (Dom, 1 Dec: "First step is enter your email in a classic
@@ -14,33 +13,33 @@ import { createStore } from './store'
 //
 // It is kept for the visit, in this tab (it is still there after a reload, and gone with the tab), and
 // nowhere else: the demo sends it nowhere. Logging out forgets it. When they go on to log in, it is offered as
-// the address in Log In's field (os/Account.tsx). "Not Now" is kept the same way: someone who would rather look
-// round as a visitor is not asked again each time the window is opened.
+// the address in Log In's field (os/Account.tsx).
 //
-// Once there is an address, or a visitor, My VIP says at its top right who it is "Viewing as", and that is
-// pressed to give another (Dom, 1 Dec: "This can be clicked to switch, and they can enter a new email. This is
-// important because they can view the half-logged in state as a range of different users and they'll see
-// different price points and different products based on the personalisation that we've set up. They can do
-// this all logged out"). Giving one is `giveAddress` again; "View as a visitor" is `notNow`.
+// There is no looking round without one (Dom, 2 Dec: "Never let them view this experience without an email"):
+// "Not Now" and "View as a visitor", and the state that stood behind them, are gone. Once there is an address
+// My VIP says at its top right who it is "Viewing as", and that is pressed to give another (Dom, 1 Dec: "This
+// can be clicked to switch, and they can enter a new email. This is important because they can view the
+// half-logged in state as a range of different users and they'll see different price points and different
+// products based on the personalisation that we've set up. They can do this all logged out"). Giving one is
+// `giveAddress` again; "Reset View" is `forget`, and My VIP asks for one again.
 //
-// Someone logged in may look at My VIP as another address would, or as a visitor (`as`: an address, or '' for
-// a visitor; null for themselves). That is My VIP's view and nothing else: it proves nothing, logs nobody in
-// or out, and changes nothing of what they buy or what any store's window shows them (os/shop.ts, `lens`).
+// Someone logged in may look at My VIP as another address would (`as`: an address; null for themselves). That
+// is My VIP's view and nothing else: it proves nothing, logs nobody in or out, and changes nothing of what they
+// buy or what any store's window shows them (os/shop.ts, `lens`). Their "Reset View" is themselves again.
+//
+// Both are kept when .VIP is closed and opened again: it is the one window that does not begin again (Dom, 2
+// Dec: "Closing the app and re-opening it should keep them 'viewing' as the email user, rather than resetting
+// to the home page. This is the only app with this interaction"; os/reopen.ts).
 
 export interface ForWhom {
   /** The address they gave, in small letters; none, where they gave none. */
   email: string | null
-  /** They would rather look round as a visitor: "Not Now". */
-  later: boolean
-  /** Someone logged in, looking at My VIP as another would: that address, or '' for a visitor; null for themselves. */
+  /** Someone logged in, looking at My VIP as another would: that address; null for themselves. */
   as: string | null
-  /** The window was closed with nobody logged in: it opens again on its pane, with the address they gave (if
-   * they gave one) in its field, until they give one or say Not Now again (Dom, 2 Dec; below). */
-  again: boolean
 }
 
 const KEPT = 'shrug:myvip-for.v1'
-const NOBODY: ForWhom = { email: null, later: false, as: null, again: false }
+const NOBODY: ForWhom = { email: null, as: null }
 
 /** Whether what was typed is an address, by its shape: a name, an @, and a domain with a dot in it. It is the
  * shape Log In asks of one (os/account.ts), and no more is known of it than that. */
@@ -49,11 +48,10 @@ export const wellFormed = (typed: string): boolean => typed.trim().length <= 254
 function kept(): ForWhom {
   try {
     const was = JSON.parse(window.sessionStorage.getItem(KEPT) ?? 'null') as Partial<ForWhom> | null
-    const as = typeof was?.as === 'string' && (was.as === '' || wellFormed(was.as)) ? was.as.trim().toLowerCase() : null
-    const again = was?.again === true
-    if (was && typeof was.email === 'string' && wellFormed(was.email)) return { email: was.email.trim().toLowerCase(), later: false, as, again }
-    if (was?.later === true) return { email: null, later: true, as, again }
-    if (as !== null) return { ...NOBODY, as }
+    // (a visitor's view, '', and "Not Now", which were kept until 2 Dec, are not kept now: there is none)
+    const as = typeof was?.as === 'string' && wellFormed(was.as) ? was.as.trim().toLowerCase() : null
+    const email = typeof was?.email === 'string' && wellFormed(was.email) ? was.email.trim().toLowerCase() : null
+    return { email, as }
   } catch {
     // No storage, or nothing kept: nobody yet
   }
@@ -65,7 +63,7 @@ export const forWhom = createStore<ForWhom>(typeof window === 'undefined' ? NOBO
 function keep(next: ForWhom) {
   forWhom.set(next)
   try {
-    if (next.email || next.later || next.as !== null) window.sessionStorage.setItem(KEPT, JSON.stringify(next))
+    if (next.email || next.as !== null) window.sessionStorage.setItem(KEPT, JSON.stringify(next))
     else window.sessionStorage.removeItem(KEPT)
   } catch {
     // No storage: kept for as long as the page is open
@@ -75,21 +73,17 @@ function keep(next: ForWhom) {
 /** An address given to My VIP. Says whether it was one. */
 export function giveAddress(typed: string): boolean {
   if (!wellFormed(typed)) return false
-  keep({ ...forWhom.get(), email: typed.trim().toLowerCase(), later: false, again: false })
+  keep({ ...forWhom.get(), email: typed.trim().toLowerCase() })
   return true
 }
 
-/** "Not Now", and "View as a visitor": they look round as a visitor (what they gave is forgotten), and are not
- * asked again on this visit. */
-export const notNow = () => keep({ ...forWhom.get(), email: null, later: true, again: false })
-
-/** The way back to being asked: what was given is forgotten, and My VIP asks again. */
+/** "Reset View", for someone not logged in: what was given is forgotten, and My VIP asks for an address again. */
 export const forget = () => keep(NOBODY)
 
-/** Someone logged in looks at My VIP as another address would ('' for a visitor), or as themselves (null). Says
+/** Someone logged in looks at My VIP as another address would, or as themselves (null: "Reset View"). Says
  * whether it was an address. Their own address is themselves. */
 export function lookAs(typed: string | null, mine = ''): boolean {
-  if (typed === null || typed === '') return (keep({ ...forWhom.get(), as: typed }), true)
+  if (typed === null) return (keep({ ...forWhom.get(), as: null }), true)
   if (!wellFormed(typed)) return false
   const as = typed.trim().toLowerCase()
   keep({ ...forWhom.get(), as: as === mine.trim().toLowerCase() ? null : as })
@@ -111,14 +105,5 @@ account.subscribe(() => {
   wasIn = now === 'member'
 })
 
-// .VIP closed opens again at its beginning (Dom, 2 Dec: "Reopening an app after closing it should open at the
-// beginning step"; os/reopen.ts). For someone not logged in that is its pane, even where they gave an address
-// before: the address is still theirs, and is in the pane's field, chosen, so that Return takes them straight back
-// in as it and another can be typed over it. (So is someone who said Not Now asked again: the pane is where .VIP
-// begins.) For someone logged in it is Read, as themselves: looking at it as another address ends with the window.
-onClosed('myvip', () => {
-  const now = forWhom.get()
-  if (account.get().status === 'member') {
-    if (now.as !== null) keep({ ...now, as: null })
-  } else if ((now.email || now.later) && !now.again) keep({ ...now, again: true })
-})
+// (.VIP closed is not put back, as every other window is: os/reopen.ts. Until 2 Dec it opened again on its pane;
+// now the address it was viewing as, given or looked as, is kept over a close, Dom's words above.)

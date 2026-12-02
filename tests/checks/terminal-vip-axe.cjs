@@ -74,18 +74,26 @@ const arrived = (p) => p.waitForFunction(() => !document.getElementById('boot') 
   /** The page a store's window holds in its frame. */
   const inside = async (app) => (await (await p.$(`.wf[data-app="${app}"] iframe.storewin__frame`)).contentFrame())
   // My VIP, opened by the terminal, to someone the desk does not know: the pane that asks for an address; then,
-  // with Not Now, its store as a visitor has it, each of its three parts; and behind its cog the store's door
-  // in its frame (Dom, 1 Dec: My VIP is a store picked for whoever is looking. myvip.cjs holds it, and runs
+  // with an address given (there is no way in without one: Dom, 2 Dec), its store, each of its three parts, and
+  // a piece's page inside it; and the page behind its cog, which a visitor reaches by its address, the store's
+  // door in its frame (Dom, 1 Dec: My VIP is a store picked for whoever is looking. myvip.cjs holds it, and runs
   // axe over it on the dark desk too)
   await p.waitForSelector('.wf[data-app="myvip"] .mv-ask input', { timeout: 20000 }); await p.waitForTimeout(400)
   await run(p, 'desktop .VIP, the pane that asks someone unknown for an address', '.wf[data-app="myvip"]')
-  await p.click('.wf[data-app="myvip"] .mv-ask__later'); await p.waitForSelector('.wf[data-app="myvip"] #mv-panel .mv-shelf', { timeout: 20000 }); await p.waitForTimeout(700)
-  await run(p, 'desktop .VIP, its store for a visitor: Read', '.wf[data-app="myvip"]')
+  await p.fill('.wf[data-app="myvip"] .mv-ask input', 'kit@example.com'); await p.waitForTimeout(300)
+  await run(p, 'desktop .VIP, the pane with an address and Continue', '.wf[data-app="myvip"]')
+  await p.click('.wf[data-app="myvip"] .mv-ask__go'); await p.waitForSelector('.wf[data-app="myvip"] #mv-panel .mv-home', { timeout: 20000 }); await p.waitForTimeout(700)
+  await run(p, 'desktop .VIP, its store for an address: Read', '.wf[data-app="myvip"]')
   for (const part of ['write', 'own']) {
-    await p.click(`.wf[data-app="myvip"] .mv-seg [data-part="${part}"]`); await p.waitForSelector(`.wf[data-app="myvip"] #mv-panel[data-part="${part}"] .mv-shelf`, { timeout: 20000 }); await p.waitForTimeout(700)
-    await run(p, `desktop .VIP, its store for a visitor: ${part === 'own' ? 'Own' : 'Write'}`, '.wf[data-app="myvip"]')
+    await p.click(`.wf[data-app="myvip"] .mv-seg [data-part="${part}"]`); await p.waitForSelector(`.wf[data-app="myvip"] #mv-panel[data-part="${part}"] :is(.mv-home, .mv-shelf)`, { timeout: 20000 }); await p.waitForTimeout(700)
+    await run(p, `desktop .VIP, its store for an address: ${part === 'own' ? 'Own' : 'Write'}`, '.wf[data-app="myvip"]')
   }
-  await p.click('.wf[data-app="myvip"] .mv-cog')
+  await p.click('.wf[data-app="myvip"] #mv-panel .mv-thing[data-thing="art-1"] .mv-open')
+  await F('myvip').locator('.ui-slide__thumb').waitFor({ timeout: 20000 }); await p.waitForTimeout(600)
+  await run(p, 'desktop .VIP, a piece’s page inside it: the window and its bar', '.wf[data-app="myvip"]')
+  await runIn(await inside('myvip'), 'desktop .VIP, a piece’s page inside it, in its frame')
+  await p.click('.wf[data-app="myvip"] .storeback'); await p.waitForSelector('.wf[data-app="myvip"] #mv-panel .mv-home', { timeout: 20000 })
+  await p.evaluate(() => window.shrugDesk.open('yours'))
   await F('myvip').locator('.ui-door').waitFor({ timeout: 20000 }); await p.waitForTimeout(400)
   await run(p, 'desktop .VIP, behind its cog: the window and its bar', '.wf[data-app="myvip"]')
   await runIn(await inside('myvip'), 'desktop .VIP, behind its cog, for a visitor, in its frame')
@@ -188,8 +196,8 @@ const arrived = (p) => p.waitForFunction(() => !document.getElementById('boot') 
   await p.click('[data-dock-app="myvip"]'); await p.waitForTimeout(500)
   // (it was left behind its cog, above: the way back is to its store)
   if (await p.locator('.wf[data-app="myvip"] .storeback').count()) await p.click('.wf[data-app="myvip"] .storeback')
-  await p.waitForSelector('.wf[data-app="myvip"] #mv-panel .mv-shelf', { timeout: 20000 })
-  await p.click('.wf[data-app="myvip"] .mv-seg [data-part="own"]'); await p.waitForSelector('.wf[data-app="myvip"] #mv-panel[data-part="own"] .mv-shelf[data-shelf="art"]', { timeout: 20000 }); await p.waitForTimeout(700)
+  await p.waitForSelector('.wf[data-app="myvip"] #mv-panel .mv-home', { timeout: 20000 })
+  await p.click('.wf[data-app="myvip"] .mv-seg [data-part="own"]'); await p.waitForSelector('.wf[data-app="myvip"] #mv-panel[data-part="own"] .mv-home[data-shelf="art"]', { timeout: 20000 }); await p.waitForTimeout(700)
   await run(p, 'desktop .VIP, its store for a member: Own, the art', '.wf[data-app="myvip"]')
   await p.click('.wf[data-app="myvip"] .mv-cog'); await F('myvip').locator('.mc').first().waitFor({ timeout: 20000 }); await p.waitForTimeout(600)
   await runIn(await inside('myvip'), 'desktop .VIP, a member\'s home')

@@ -1,20 +1,17 @@
 /* My VIP (apps/MyVip.tsx): a store of everything sold and read here, picked for whoever is looking (Dom, 1
-   Dec). It is the stores' black window (styles/apps.css, .storewin), in light and dark alike, with their bar:
-   60 tall, the name at its left where Own and Read have theirs. In the bar's middle is one control of three
-   parts, Read, Write and Own, and at its right a cog. Under it: a pane that asks for an email, for someone
-   the desk does not know; or the store, a head that says who it is picked for over the shelves of the part
-   that is picked; or, behind the cog, the store's own page for what is a member's, in a frame.
+   Dec). It is the stores' window (styles/apps.css, .storewin), with their bar: 60 tall, the name at its left where
+   Own and Read have theirs. It follows the desk's appearance as Own does: the stores' black on the dark desk, and
+   white on the light one (data-look='light', at the end). In the bar's middle is one control of three parts, Read,
+   Write and Own, and at its right "Viewing as" and, for someone logged in, a cog. Under it: a pane that asks for
+   an email, for someone not logged in who has given none; or the store, the pictures of the part that is picked;
+   or a thing's own page, in a frame; or, behind the cog, the store's own page for what is a member's.
 
-   The control of three parts is a Mac's segmented control in its dark dress (Apple's Human Interface
-   Guidelines, "Segmented controls": a track with a lit segment, the labels at 13): a 28-high track of
-   rgba(118,118,128,.24) rounded 9, the lit segment #636366 rounded 7 with its soft shadow, inset 2.
-
-   The pane is set out as Apple asks for an Apple Account (the sign-in sheet of System Settings and of the App
-   Store on macOS: support.apple.com/111001 names both): the mark, the name large under it, one line, one field
-   56 high rounded 12 whose label is inside it and rises as it is typed in, a round arrow at the field's right
-   end that is dim until there is something to send, Apple's blue ring on the field while it has the keyboard,
-   and one small blue link under it. (Apple's own pictures of the sheet could not be fetched to this machine,
-   so its measures are set from the sheet as it is known, and are to be checked against a Mac.) */
+   The pane is after the "Get Started" step Dom pointed to (Family's, 2 Dec: "Sizing/etc should all match"), its
+   measures read off his pictures, which are at twice the size: the word logo 58 across, the title at 17 and
+   semibold, the field 380 by 48 rounded 16 on a soft filled ground with no border, its words 16 in from its left,
+   a plain outline of 2 round it while it has the keyboard, and Continue, the field's size, 24 under it. Its
+   colours are the store's own greys and ink, not Family's lilac; Continue is the plain white button's (white with
+   dark words on the dark, turned over on the light: store/src/app.css, .ui-btn.plain). */
 
 .myvip {
   font-family: 'Inter Variable', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
@@ -67,9 +64,9 @@
 
 /* ---- "Viewing as", at the bar's right end before the cog (Dom, 1 Dec: "they should see in the top right a
    'Viewing as 'email''. This can be clicked to switch"). A toolbar button in the control's own dress (its track's
-   gray, 28 high, rounded 7), the address in white after "Viewing as" in gray, and a chevron that says it opens.
-   It is never wider than 260: at the window's smallest (960) that leaves more than 30 between it and the three
-   parts, which stay in the middle. A longer address is cut at its end, and is whole in what it is called. */
+   gray, 28 high, rounded 7), the address after "Viewing as" in gray, and a chevron that says it opens. The whole
+   address is shown where the bar has room for it, and its short form where it has not (Dom, 2 Dec: "Full width this
+   should be viewable / Collapsed screen it should be trae @ founders fund"), measured, not by a fixed width. */
 .mv-end {
   display: flex;
   align-items: center;
@@ -83,11 +80,12 @@
   min-width: 0;
 }
 
-.mv-as {
+.mv-as,
+.mv-as-whole {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  max-width: 260px;
+  max-width: 100%;
   min-height: 28px;
   padding: 0 9px 0 11px;
   border-radius: 7px;
@@ -97,6 +95,17 @@
   font-family: inherit;
   letter-spacing: -0.006em;
   white-space: nowrap;
+}
+
+/* (the same button with the whole address in it, unseen: what is measured to know whether the whole address has
+   room, apps/MyVip.tsx) */
+.mv-as-whole {
+  position: absolute;
+  top: 0;
+  right: 0;
+  max-width: none;
+  visibility: hidden;
+  pointer-events: none;
 }
 
 .mv-as__lead {
@@ -111,7 +120,8 @@
   text-overflow: ellipsis;
 }
 
-.mv-as svg {
+.mv-as svg,
+.mv-as-whole svg {
   flex: none;
   color: #a1a1a8;
 }
@@ -191,23 +201,39 @@
   border-color: #ff6961;
 }
 
+/* Its round arrow: a ring of 20 (Dom, 2 Dec: "Make this arrow button smaller"; it was 24), in a target of 28 */
 .mv-pop__go {
   position: absolute;
-  top: 6px;
-  right: 6px;
+  top: 4px;
+  right: 4px;
   display: grid;
   place-items: center;
-  width: 24px;
-  height: 24px;
-  border: 1.5px solid currentColor;
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
   color: #f5f5f7;
-  transition: opacity 0.12s ease, background 0.12s ease;
+  transition: opacity 0.12s ease;
+}
+
+.mv-pop__ring {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  transition: background 0.12s ease;
 }
 
 .mv-pop__go:disabled {
   cursor: default;
   opacity: 0.32;
+}
+
+@media (hover: hover) {
+  .mv-pop__go:not(:disabled):hover .mv-pop__ring {
+    background: rgba(255, 255, 255, 0.12);
+  }
 }
 
 .mv-pop__told {
@@ -252,7 +278,7 @@
   outline-offset: 2px;
 }
 
-/* ---- The pane: one field, as Apple asks for an Apple Account */
+/* ---- The pane: the three apps, the word logo, "Enter your email", one field, and Continue once it has an address */
 
 .mv-ask {
   display: flex;
@@ -261,15 +287,15 @@
   align-items: center;
   justify-content: center;
   min-height: 0;
-  /* (the bar over it is 60 tall: the pane stands in the middle of the window, not of what is under the bar) */
+  /* (the bar over it is 60 tall: the pane stands in the middle of the window, not of what is under the bar; and
+     Continue's room under the field is kept, so the pane is set about the field and its button together) */
   padding: 0 24px 60px;
   color: #f5f5f7;
   text-align: center;
 }
 
-/* Its head: the three apps .VIP brings together, Read, Write and Own, as the Dock and the desk draw them (Dom, 2
-   Dec: "Read/Write/Own at the beginning of My VIP (apps)"). One size, on one line, nothing round them, each name
-   small under its icon, as Apple sets apps out in a row. Each is pressed to go in on its part */
+/* Its head: the three apps .VIP brings together, Read, Write and Own, as the Dock and the desk draw them. One
+   size, on one line, nothing round them, each name small under its icon. Each opens that app */
 .mv-ask__apps {
   display: flex;
   justify-content: center;
@@ -317,145 +343,124 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .mv-ask__icon {
-    transition: none;
-  }
+/* The word logo: the letters of .VIP's app icon, in the page's ink, as wide as Family's mark */
+.mv-ask__mark {
+  display: block;
+  flex: none;
+  width: 58px;
+  height: auto;
+  margin-top: 44px;
+  color: #f5f5f7;
 }
 
 .mv-ask h1 {
   margin-top: 24px;
-  font-size: 26px;
-  font-weight: 700;
-  letter-spacing: -0.022em;
-  line-height: 1.15;
-}
-
-.mv-ask > p:first-of-type {
-  max-width: 340px;
-  margin-top: 8px;
-  color: #a1a1a8;
-  font-size: 14px;
-  line-height: 1.45;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
 }
 
 .mv-ask__field {
   position: relative;
-  width: min(360px, 100%);
-  margin-top: 26px;
+  width: min(380px, 100%);
+  margin-top: 28px;
 }
 
+/* A soft filled ground and no border at rest; a plain outline of 2 at its corners while it has the keyboard, and
+   nothing else moves (Dom, 2 Dec: "Simple outline when completing") */
 .mv-ask__field input {
   display: block;
   width: 100%;
-  height: 56px;
-  padding: 18px 52px 0 16px;
-  border: 1px solid #6e6e73;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.04);
+  height: 48px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 16px;
+  background: #222226;
   color: #f5f5f7;
-  font: 400 17px/1.2 inherit;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.2;
   font-family: inherit;
-  letter-spacing: -0.02em;
-  /* (the pane is set about its middle; what is typed begins at the field's left, under its name) */
+  letter-spacing: -0.011em;
   text-align: left;
-  outline: none;
-  transition: border-color 0.12s ease, box-shadow 0.12s ease;
+  outline: 2px solid transparent;
+  outline-offset: 0;
 }
 
-/* The field's name is in it, at the size of what is typed, and rises to its top once it has the keyboard or
-   anything in it */
-.mv-ask__field label {
-  position: absolute;
-  top: 0;
-  left: 17px;
-  display: flex;
-  align-items: center;
-  height: 56px;
+.mv-ask__field input::placeholder {
   color: #a1a1a8;
-  font-size: 17px;
-  letter-spacing: -0.02em;
-  pointer-events: none;
-  transform-origin: left top;
-  transition: transform 0.12s ease;
+  opacity: 1;
 }
 
-.mv-ask__field input:focus + label,
-.mv-ask__field[data-filled] label {
-  transform: translateY(-11px) scale(0.706);
+/* (the desk's own ring for a field with the keyboard is wider: here it is Dom's plain outline of 2) */
+.myvip .mv-ask__field input:focus,
+.myvip .mv-ask__field input:focus-visible {
+  outline: 2px solid #f5f5f7;
+  outline-offset: 0;
 }
 
-.mv-ask__field input:focus {
-  border-color: #0071e3;
-  box-shadow: 0 0 0 4px rgba(0, 125, 250, 0.6);
+.myvip .mv-ask__field[data-bad] input {
+  outline-color: #ff6961;
 }
 
-.mv-ask__field[data-bad] input {
-  border-color: #ff6961;
-  background: rgba(255, 105, 97, 0.08);
+/* Under the field: the room Continue comes into, 24 under it and the field's size, kept while it is empty; or the
+   line that says what is wrong with what was typed */
+.mv-ask__next {
+  width: min(380px, 100%);
+  height: 48px;
+  margin-top: 24px;
 }
 
-.mv-ask__field[data-bad] input:focus {
-  box-shadow: 0 0 0 4px rgba(255, 105, 97, 0.36);
-}
-
-/* The round arrow at the field's right end: asleep until the address is one */
 .mv-ask__go {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border: 1.5px solid currentColor;
-  border-radius: 50%;
-  color: #f5f5f7;
-  transition: opacity 0.12s ease, background 0.12s ease;
+  display: block;
+  width: 100%;
+  height: 48px;
+  border-radius: 16px;
+  background: #fff;
+  color: #141414;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1;
+  font-family: inherit;
+  letter-spacing: -0.011em;
+  animation: mv-ask-go 0.22s cubic-bezier(0.3, 0.7, 0.2, 1) both;
 }
 
-.mv-ask__go:disabled {
-  cursor: default;
-  opacity: 0.32;
-}
-
-.mv-ask__go:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 4px rgba(0, 125, 250, 0.6);
-}
-
-@media (hover: hover) {
-  .mv-ask__go:not(:disabled):hover {
-    background: rgba(255, 255, 255, 0.12);
+@keyframes mv-ask-go {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
   }
 }
 
+@media (hover: hover) {
+  .mv-ask__go:hover {
+    filter: brightness(0.94);
+  }
+}
+
+.myvip .mv-ask .mv-ask__go:focus-visible {
+  outline: 2px solid #f5f5f7;
+  outline-offset: 3px;
+}
+
 .mv-ask__told {
-  width: min(360px, 100%);
-  margin-top: 8px;
+  margin-top: -14px;
   color: #ff6961;
   font-size: 12.5px;
   line-height: 1.35;
   text-align: left;
 }
 
-.mv-ask__later {
-  min-height: 28px;
-  margin-top: 22px;
-  padding: 0 8px;
-  border-radius: 6px;
-  color: #2997ff;
-  font: 400 14px/1 inherit;
-  font-family: inherit;
-}
+@media (prefers-reduced-motion: reduce) {
+  .mv-ask__icon {
+    transition: none;
+  }
 
-.mv-ask__later:hover {
-  text-decoration: underline;
-}
-
-.mv-ask__later:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 4px rgba(0, 125, 250, 0.6);
+  .mv-ask__go {
+    animation: none;
+  }
 }
 
 /* ---- The store */
@@ -473,87 +478,13 @@
   scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
 }
 
+.mv[hidden] {
+  display: none;
+}
+
 .myvip :where(.mv, .mv-ask) :where(button):focus-visible {
   outline: 2px solid #fff;
   outline-offset: 2px;
-}
-
-/* The head: who it is picked for */
-.mv-who {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 24px;
-  padding-bottom: 18px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-}
-
-.mv-who > div:first-child {
-  min-width: 0;
-}
-
-.mv-who small {
-  display: block;
-  color: #a1a1a8;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.mv-who h1 {
-  margin-top: 4px;
-  overflow: hidden;
-  font-size: 28px;
-  font-weight: 700;
-  letter-spacing: -0.022em;
-  line-height: 1.15;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.mv-who p {
-  max-width: 640px;
-  margin-top: 5px;
-  color: #a1a1a8;
-  font-size: 13px;
-  line-height: 1.45;
-}
-
-.mv-who__keys {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 8px;
-}
-
-.mv-key {
-  display: inline-flex;
-  align-items: center;
-  min-height: 30px;
-  padding: 0 14px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.12);
-  color: #f5f5f7;
-  font: 600 13px/1 inherit;
-  font-family: inherit;
-  white-space: nowrap;
-}
-
-.mv-key--quiet {
-  background: none;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.24);
-  color: #c7c7cc;
-}
-
-@media (hover: hover) {
-  .mv-key:hover {
-    background: rgba(255, 255, 255, 0.2);
-  }
-
-  .mv-key--quiet:hover {
-    background: rgba(255, 255, 255, 0.08);
-  }
 }
 
 /* The part that is picked, and for a moment the one it takes the place of: the two share the one place, and
@@ -630,52 +561,44 @@
   font-size: 13px;
 }
 
-.mv-link {
-  border-radius: 4px;
-  color: #2997ff;
-  font: inherit;
-}
-
-.mv-link:hover {
-  text-decoration: underline;
-}
-
 .mv-grid {
   display: grid;
   gap: 30px 26px;
   padding-top: 16px;
 }
 
-/* Books, as Read's shelf has them: upright covers, a name and who it is by under each */
-.mv-grid--book {
-  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
-}
-
-.mv-grid--book .mv-pic {
-  aspect-ratio: 3 / 4;
-  border-radius: 6px;
-  background: #1d1d20;
-  box-shadow: 0 12px 26px -8px rgba(0, 0, 0, 0.7), inset 0 0 0 0.5px rgba(255, 255, 255, 0.1);
-}
-
-/* Art, as Own's shelf has it: each piece's artwork, flat and whole, in a tile of the artwork's own shape (--a),
-   the tiles of a row made one height */
-.mv-grid--art {
+/* Read's books and Own's art, as Read's Home and Own's Cinematic show them: each its picture, whole, in a tile of
+   its own shape (--a), the tiles of a row made one height, and nothing written on them or under them. Read's
+   Home's measures (styles/desk/books.css, .bk-home): tiles some 345 high, at most 520, 20 apart, rounded 20; and
+   Own's Cinematic's for the art (store/src/app.css, .ui-shop.art): some 250 high, at most 470 */
+.mv-home {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
-  gap: 26px 20px;
+  gap: 20px;
+  padding-top: 20px;
 }
 
-.mv-grid--art .mv-thing {
-  flex: var(--a) 1 calc(var(--a) * 150px);
-  /* (a piece left alone on the last row is not blown up to fill it) */
-  max-width: calc(var(--a) * 280px);
+.mv-home > .mv-thing {
+  flex: var(--a) 1 calc(var(--a) * 345px);
+  min-width: 0;
+  /* (a picture left alone on the last row is not blown up to fill it) */
+  max-width: calc(var(--a) * 520px);
 }
 
-.mv-grid--art .mv-pic {
+.mv-home[data-shelf='art'] > .mv-thing {
+  flex-basis: calc(var(--a) * 250px);
+  max-width: calc(var(--a) * 470px);
+}
+
+.mv-home .mv-open {
+  width: 100%;
+  border-radius: 20px;
+}
+
+.mv-home .mv-pic {
   aspect-ratio: var(--a);
-  border-radius: 14px;
+  border-radius: 20px;
   background: #18181a;
 }
 
@@ -784,39 +707,15 @@
   opacity: 0.8;
 }
 
-/* The mark at a picture's top right: Pre-order, Members, You own this */
-.mv-tab {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  padding: 3px 9px;
-  border-radius: 999px;
-  background: rgba(12, 12, 13, 0.78);
-  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.22);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
-  color: #fff;
-  font-size: 11px;
-  font-style: normal;
-  font-weight: 700;
-  line-height: 15px;
-}
-
-.mv-tab[data-mine] {
-  background: #fff;
-  box-shadow: none;
-  color: #0c0c0d;
-}
-
-/* …and the lock on one that needs them to log in, at its top left */
+/* The lock on the picture of one that needs them to log in, at its top left: still seen (Dom, 2 Dec) */
 .mv-locked {
   position: absolute;
-  top: 8px;
-  left: 8px;
+  top: 12px;
+  left: 12px;
   display: grid;
   place-items: center;
-  width: 24px;
-  height: 24px;
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
   background: rgba(12, 12, 13, 0.78);
   box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.22);
@@ -838,64 +737,6 @@
   color: #a1a1a8;
   font-size: 12px;
   line-height: 1.3;
-}
-
-/* (when a pre-order is sent: in the gold Read says it in) */
-.mv-open > small.mv-ships {
-  margin-top: 1px;
-  color: #d9b86a;
-}
-
-/* A price that is theirs for being who they are: the figure, what it would have cost struck through after it,
-   and what the price is called under them */
-.mv-price {
-  display: block;
-  margin-top: 6px;
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-  line-height: 1.3;
-}
-
-.mv-price b {
-  font-weight: 700;
-}
-
-.mv-price s {
-  color: #a1a1a8;
-}
-
-.mv-price em {
-  display: block;
-  margin-top: 1px;
-  color: #a1a1a8;
-  font-size: 12px;
-  font-style: normal;
-}
-
-/* A piece of the .VIP Private Collection: the collection's name where a price would be, quiet, as a price's name is */
-.mv-kept {
-  display: block;
-  margin-top: 6px;
-  color: #a1a1a8;
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.01em;
-}
-
-/* What a thing that needs them to log in says, with its lock */
-.mv-lock {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  margin-top: 6px;
-  color: #d9b86a;
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1.3;
-}
-
-.mv-lock svg {
-  flex: none;
 }
 
 .mv-thing--wait .mv-pic {
@@ -968,8 +809,10 @@
   }
 }
 
-/* ---- Behind the cog: the store's own page for what is a member's, in its frame */
+/* ---- A thing's own page, inside (Dom, 2 Dec), and behind the cog the store's own page for what is a member's: each
+   the store's pages in a frame that fills the window under the bar */
 
+.mv-inside,
 .mv-settings {
   display: flex;
   flex: 1;
@@ -983,9 +826,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .mv-pic,
-  .mv-ask__field input,
-  .mv-ask__field label,
-  .mv-ask__go,
   .mv-part,
   .mv-pop__field input,
   .mv-pop__go {
@@ -996,4 +836,187 @@
   .mv-part[data-leave] {
     animation: none;
   }
+}
+
+/* ---- Light: the window on the light desk, white with dark words, as Own's is (styles/apps.css, .ownwin[data-look]);
+   the store's own light greys (store/src/app.css, html[data-look='light']), and its pages in the frames are dressed
+   the same (apps/MyVip.tsx, `dress`) ---- */
+
+.ss-window.myvip[data-look='light'] {
+  --ss-canvas: #fff;
+  --storeback-ink: #6e6e73;
+  --storeback-ink-lit: #1d1d1f;
+  --storeback-lit: rgba(0, 0, 0, 0.06);
+  --storeback-ring: #1d1d1f;
+  --storeparts-track: rgba(118, 118, 128, 0.12);
+  --storeparts-lit: #fff;
+  --storeparts-ink: #1d1d1f;
+  --storeparts-shadow: 0 3px 8px rgba(0, 0, 0, 0.12), 0 3px 1px rgba(0, 0, 0, 0.04), inset 0 0 0 0.5px rgba(0, 0, 0, 0.04);
+  --storeparts-ring: #1d1d1f;
+  color-scheme: light;
+  background: #fff;
+  box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.18), 0 32px 70px -12px rgba(2, 4, 30, 0.45), 0 10px 24px rgba(2, 4, 30, 0.18);
+}
+
+.ss-window.myvip[data-look='light'] > .ss-window__bar,
+.ss-window.myvip[data-look='light'] .storewin__body,
+.ss-window.myvip[data-look='light'] .storewin__frame {
+  background: #fff;
+  color-scheme: light;
+}
+
+.ss-window.myvip[data-look='light'] .storebar,
+.ss-window.myvip[data-look='light'] .storebar__name {
+  color: #1d1d1f;
+}
+
+.ss-window.myvip[data-look='light'] .storebar :where(button):focus-visible,
+.ss-window.myvip[data-look='light'] :where(.mv, .mv-ask, .mv-pop) :where(button):focus-visible,
+.myvip[data-look='light'] .mv-ask .mv-ask__go:focus-visible {
+  outline-color: #1d1d1f;
+}
+
+.myvip[data-look='light'] .mv-cog {
+  color: #6e6e73;
+}
+
+@media (hover: hover) {
+  .myvip[data-look='light'] .mv-cog:hover {
+    background: rgba(0, 0, 0, 0.06);
+    color: #1d1d1f;
+  }
+
+  .myvip[data-look='light'] .mv-as:hover {
+    background: rgba(118, 118, 128, 0.2);
+  }
+
+  .myvip[data-look='light'] .mv-pop__go:not(:disabled):hover .mv-pop__ring {
+    background: rgba(0, 0, 0, 0.06);
+  }
+
+  .myvip[data-look='light'] .mv-ask__app:hover {
+    color: #1d1d1f;
+  }
+
+  .myvip[data-look='light'] .mv-door:hover {
+    background: rgba(0, 0, 0, 0.07);
+  }
+}
+
+.myvip[data-look='light'] .mv-as {
+  background: rgba(118, 118, 128, 0.12);
+  color: #1d1d1f;
+}
+
+.myvip[data-look='light'] .mv-as[data-open] {
+  background: rgba(118, 118, 128, 0.24);
+}
+
+.myvip[data-look='light'] :where(.mv-as__lead, .mv-as svg) {
+  /* (a shade darker than the light's usual grey: on the button's own grey it is still read at 4.5:1) */
+  color: #57575c;
+}
+
+/* (the popover in a Mac's light dress: a pale panel, its field white) */
+.myvip[data-look='light'] .mv-pop,
+.myvip[data-look='light'] .mv-pop::before {
+  background: #f6f6f6;
+}
+
+.myvip[data-look='light'] .mv-pop {
+  box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.16), 0 18px 48px rgba(0, 0, 0, 0.2), 0 2px 8px rgba(0, 0, 0, 0.08);
+  color: #1d1d1f;
+}
+
+.myvip[data-look='light'] .mv-pop::before {
+  box-shadow: -0.5px -0.5px 0 rgba(0, 0, 0, 0.16);
+}
+
+.myvip[data-look='light'] :where(.mv-pop__label, .mv-pop__note) {
+  color: #6e6e73;
+}
+
+.myvip[data-look='light'] .mv-pop__field input {
+  border-color: #c7c7cc;
+  background: #fff;
+  color: #1d1d1f;
+}
+
+.myvip[data-look='light'] .mv-pop__field input:focus {
+  border-color: #0071e3;
+  box-shadow: 0 0 0 3px rgba(0, 113, 227, 0.35);
+}
+
+.myvip[data-look='light'] .mv-pop__go {
+  color: #1d1d1f;
+}
+
+.myvip[data-look='light'] .mv-pop__way {
+  color: #0066cc;
+}
+
+.myvip[data-look='light'] :where(.mv-pop__told, .mv-ask__told) {
+  color: #d70015;
+}
+
+/* (the pane: dark words, the field on the store's palest grey with its words in its grey, the outline in ink, and
+   Continue the plain button turned over, near-black with white words) */
+.myvip[data-look='light'] .mv-ask,
+.myvip[data-look='light'] .mv-ask__mark {
+  color: #1d1d1f;
+}
+
+.myvip[data-look='light'] .mv-ask__app {
+  color: #3a3a3c;
+}
+
+.myvip[data-look='light'] .mv-ask__icon {
+  box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.1), 0 8px 20px rgba(0, 0, 0, 0.16);
+}
+
+.myvip[data-look='light'] .mv-ask__field input {
+  background: #f5f5f7;
+  color: #1d1d1f;
+}
+
+.myvip[data-look='light'] .mv-ask__field input::placeholder {
+  color: #6e6e73;
+}
+
+.myvip[data-look='light'] .mv-ask__field input:focus,
+.myvip[data-look='light'] .mv-ask__field input:focus-visible {
+  outline-color: #1d1d1f;
+}
+
+.myvip[data-look='light'] .mv-ask__field[data-bad] input {
+  outline-color: #d70015;
+}
+
+.myvip[data-look='light'] .mv-ask__go {
+  background: #141414;
+  color: #fff;
+}
+
+/* (the store: the pictures on the palest grey while they come, and the few words of Write in the light's inks) */
+.myvip[data-look='light'] .mv {
+  color: #1d1d1f;
+  scrollbar-color: rgba(0, 0, 0, 0.24) transparent;
+}
+
+.myvip[data-look='light'] .mv-home .mv-pic {
+  background: #f5f5f7;
+}
+
+.myvip[data-look='light'] .mv-open {
+  color: #1d1d1f;
+}
+
+.myvip[data-look='light'] :where(.mv-open > small, .mv-shelf > header p, .mv-none, .mv-door small, .mv-door > svg) {
+  color: #6e6e73;
+}
+
+.myvip[data-look='light'] .mv-door {
+  background: rgba(0, 0, 0, 0.04);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.06);
+  color: #1d1d1f;
 }

@@ -29,7 +29,9 @@ export interface Desk {
    * window draws around them (My VIP's doors to the stores) is theirs to draw. */
   readonly phone?: boolean
   /** How the window a room's pages are in asks them to be dressed, as they are first drawn (`Dress`, below). */
-  dressOf?(room: Room): Dress | undefined
+  /** (`host`: asked by pages in a window that is not the room's own, by that window's name: .VIP's, which dresses
+   * them as it is dressed itself) */
+  dressOf?(room: Room, host?: string): Dress | undefined
   /** The address the desk knows them by: whoever is logged in, or else the one they gave My VIP this visit
    * (src/os/forwhom.ts, in the desktop's folder: given, not proved). None, where it knows neither. */
   known?(): string | null
@@ -87,7 +89,8 @@ const NAMED: Record<Room, string> = { art: 'artstore', books: 'books', chairs: '
 
 /** The address on ShrugOS itself of a room's window, open on a thing of it (`product`) or on its front: where
  * a link of these pages lands in a tab of its own. `host` is the window, where it is not the room's own but
- * another that shows one thing of it (ModRetro's: its name, written small, is its name in an address). Null
+ * another that shows one thing of it (ModRetro's: its name, written small, is its name in an address; .VIP's is
+ * `vip`, its point dropped). Null
  * where there is no desk above these pages. */
 /* (My VIP's room is these pages for what is a member's, and since 1 Dec that is not the front of My VIP's
  * window, which is a store itself, but the page behind its cog: so the room goes by a name of its own in the
@@ -97,7 +100,7 @@ const YOURS = 'settings'
 export const onDesk = (room: Room, product?: string | null, host?: string | null): string | null => {
   if (DESK_AT === null) return null
   const at = product || (room === 'yours' && !host ? YOURS : '')
-  return `${DESK_AT}?open=${host ? encodeURIComponent(host.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-')) : NAMED[room]}${at ? `&at=${encodeURIComponent(at)}` : ''}`
+  return `${DESK_AT}?open=${host ? encodeURIComponent(host.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')) : NAMED[room]}${at ? `&at=${encodeURIComponent(at)}` : ''}`
 }
 
 export const DESK: Desk | null = (() => {

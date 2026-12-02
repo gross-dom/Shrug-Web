@@ -83,13 +83,14 @@ exports.vipChecks = async ({ A, browser, BASE, check, shot, arrived }) => {
   await p.locator('[data-menu="go"] [data-menu-item]', { hasText: '.VIP' }).click()
   await p.waitForTimeout(1500)
   // (three doors to the stores stood along its head until 1 Dec, when the window became a store itself: for
-  // someone the desk does not know it opens on the pane that asks for an address, and with Not Now its store
-  // is there, whose three parts are the doors now. myvip.cjs holds it)
+  // someone the desk does not know it opens on the pane that asks for an address, and with an address given its
+  // store is there, whose three parts are the doors now: there is no way in without one, Dom, 2 Dec. myvip.cjs holds it)
   const mine = await p.evaluate(() => ({ front: document.querySelector('.wf[data-active]')?.dataset.app ?? null, doors: document.querySelectorAll('.wf[data-app="myvip"] .myvip__door').length, face: document.querySelector('.wf[data-app="myvip"] [data-face]')?.dataset.face ?? null }))
-  await p.locator('.wf[data-app="myvip"] .mv-ask__later').click()
+  await p.locator('.wf[data-app="myvip"] .mv-ask input').fill('kit@example.com')
+  await p.locator('.wf[data-app="myvip"] .mv-ask input').press('Enter')
   await p.waitForSelector('.wf[data-app="myvip"] .mv-seg [role="tab"]', { timeout: 10000 })
   mine.parts = await p.evaluate(() => [...document.querySelectorAll('.wf[data-app="myvip"] .mv-seg [role="tab"]')].map((b) => b.textContent.replace(/\s+/g, ' ').trim()).join(' | '))
-  check('desktop: the Go menu’s .VIP opens its window: the pane that asks someone unknown for an address, and with Not Now its store, whose three parts read Read, Write and Own; no doors to the stores stand along its head', mine.front === 'myvip' && mine.face === 'ask' && mine.doors === 0 && mine.parts === 'Read | Write | Own', JSON.stringify(mine))
+  check('desktop: the Go menu’s .VIP opens its window: the pane that asks someone unknown for an address, and with one given its store, whose three parts read Read, Write and Own; no doors to the stores stand along its head', mine.front === 'myvip' && mine.face === 'ask' && mine.doors === 0 && mine.parts === 'Read | Write | Own', JSON.stringify(mine))
   await p.locator('.wf[data-app="myvip"] .wf__light[data-kind="close"]').click(); await p.waitForTimeout(500)
 
   // A desk kept by the site as it was long ago, with a window it no longer has (a tab left open over a change,

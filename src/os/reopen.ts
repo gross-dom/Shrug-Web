@@ -14,7 +14,14 @@ import type { AppId } from './apps'
 //   here, once, what putting it back is (`onClosed`), and is told when the window has closed (`closed`).
 //
 // What is the visitor's and not the window's is never put back by this: who is logged in, the appearance, the
-// wallpaper, a document they wrote, what they bought, the color WS wears in the Dock, the address they gave .VIP.
+// wallpaper, a document they wrote, what they bought, the color WS wears in the Dock.
+//
+// .VIP is the one window with something more kept over a close: the address it is viewing as, whether given by
+// someone not logged in or looked as by someone who is (os/forwhom.ts). Closed and opened again it is still
+// viewing as that address, on its first part, Read, and not on its pane (Dom, 2 Dec: "Closing the app and
+// re-opening it should keep them 'viewing' as the email user, rather than resetting to the home page. This is the
+// only app with this interaction"). Everything else in it begins again, as in any window.
+//
 // And nothing else is closing: a window put in the Dock, hidden, behind another, under the screen saver, or
 // brought back by a reload (os/deskmemory.ts) is where it was left.
 //

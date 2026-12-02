@@ -258,15 +258,15 @@ const check = (name, ok, detail = '') => {
   const goBack = (p, app) => p.locator(`${WIN(app)} .storeback`).click()
   /** My VIP, on what is a member's: their card, orders and address, the store's own page in a frame. It is
    * behind My VIP's cog since the window became a store itself (Dom, 1 Dec; myvip.cjs holds the store): the
-   * window is opened if it is not, someone the desk does not know says Not Now to the pane that asks for an
-   * address, and the cog is pressed. Where the window is on that page already, it is left there. */
+   * window is opened if it is not, and someone logged in presses the cog. Someone who is not has no cog (Dom, 2
+   * Dec: "The cog should only show if they're logged in"), and is sent to that page as a store's receipt sends
+   * them, by its address (`?open=vip&at=settings`). Where the window is on that page already, it is left there. */
   const yoursOf = async (p) => {
     const M = WIN('myvip')
     if (!(await p.locator(`${M}[data-open]`).count())) await openApp(p, 'myvip')
-    await p.waitForSelector(`${M} .mv-ask, ${M} .mv-cog, ${M} .storeback`, { timeout: 20000 })
-    if (await p.locator(`${M} .mv-ask`).count()) await p.locator(`${M} .mv-ask__later`).click()
-    await p.waitForSelector(`${M} .mv-cog, ${M} .storeback`, { timeout: 20000 })
+    await p.waitForSelector(`${M} .mv-ask, ${M} #mv-panel, ${M} .storeback`, { timeout: 20000 })
     if (await p.locator(`${M} .mv-cog`).count()) await p.locator(`${M} .mv-cog`).click()
+    else if (!(await p.locator(`${M} .storeback`).count())) await p.evaluate(() => window.shrugDesk.open('yours'))
     await p.waitForSelector(`${M} iframe.storewin__frame`, { timeout: 20000 })
     await p.waitForTimeout(400)
   }
@@ -1802,7 +1802,9 @@ const check = (name, ok, detail = '') => {
     // (the same control as My VIP's Read | Write | Own: the same element and the same rules, read off both)
     await openApp(fp, 'myvip')
     await fp.waitForSelector(`${WIN('myvip')} .mv-ask, ${WIN('myvip')} .storeparts`, { timeout: 20000 })
-    if (await fp.locator(`${WIN('myvip')} .mv-ask`).count()) await fp.locator(`${WIN('myvip')} .mv-ask__later`).click()
+    // (.VIP has no way in without an address: one is given, Dom, 2 Dec)
+    if (await fp.locator(`${WIN('myvip')} .mv-ask`).count()) await fp.locator(`${WIN('myvip')} .mv-ask input`).fill('kit@example.com')
+    if (await fp.locator(`${WIN('myvip')} .mv-ask`).count()) await fp.keyboard.press('Enter')
     await fp.waitForSelector(`${WIN('myvip')} .storeparts`, { timeout: 20000 })
     const theirs = await segOf(fp, `${WIN('myvip')} .storeparts`)
     check('it is .VIP’s control of three parts, the same element drawn by the same rules: its track, its lit part, its words and its height', own.cls && theirs?.cls && own.track === theirs.track && own.lit === theirs.lit && own.label === theirs.label && own.tall === theirs.tall, JSON.stringify({ own, theirs }))

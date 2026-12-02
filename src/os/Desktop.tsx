@@ -173,7 +173,11 @@ export function Desktop() {
           started.current = true
           // A reload brings the desk back as it was left (src/os/deskmemory.ts). A visit beginning opens the
           // conversation, and the windows its link names, the last of them showing what the link says
-          if (!wm.get().compact && !(returning() && restoreDesk())) {
+          const restored = !wm.get().compact && returning() && restoreDesk()
+          // (.VIP on a thing's page inside it is loaded again on that page: the address names it, Dom, 2 Dec,
+          // "Users should be able to view products on the details page + checkout within My VIP")
+          if (restored && named === 'myvip' && at) showOnDesk({ app: named, at })
+          if (!wm.get().compact && !restored) {
             if (!isOn('empty')) openApp('messages', dockPoint('messages'))
             if (named) showOnDesk({ app: named, at })
             extra.forEach((id) => openApp(id, dockPoint(id)))
