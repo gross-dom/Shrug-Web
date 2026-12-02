@@ -39,6 +39,9 @@ export interface Desk {
    * Shrug (src/phone/apps/outbox.ts, `postToShrug`, and api/message.js): 'demo' where the site is the demo and
    * nothing is sent, 'failed' where it did not go. */
   ask?(fields: Record<string, string>): Promise<'sent' | 'demo' | 'failed'>
+  /** Opens the cart (cart.ts): .VIP's window, on its cart, whoever is or is not known to it (Dom, 2 Dec: "This
+   * bypasses the 'enter your email' stage of the VIP app"). */
+  cart?(): void
 }
 
 /** The faces of Own's front (Dom, 1 Dec, late: "At the top of the 'Own' app in the nav, we should have a centre
