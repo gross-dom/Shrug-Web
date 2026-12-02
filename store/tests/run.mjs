@@ -59,7 +59,6 @@ const mail = []
 // (Resend can be made to refuse an email, or not to answer at all: an order has to stand all the same)
 const resend = { refuses: false, down: false, asked: 0 }
 const intents = new Map()
-const sessions = new Map()
 // Twilio's Verify: every text it was asked to send, and the code waiting for each number (five guesses, as there)
 const texts = []
 const waiting = new Map()
@@ -124,21 +123,6 @@ globalThis.fetch = async (input, init = {}) => {
       const intent = { id: `pi_${intents.size + 1}`, client_secret: `pi_${intents.size + 1}_secret`, status: 'requires_payment_method', amount: Number(form.get('amount')), amount_received: 0, metadata, shipping: null, receipt_email: form.get('receipt_email'), automatic: form.get('automatic_payment_methods[enabled]') === 'true' }
       intents.set(intent.id, intent)
       return answer(intent)
-    }
-    // Stripe Checkout: a session made with what it was asked (kept whole, to be read back by the checks), and read
-    if (method === 'POST' && url.pathname === '/v1/checkout/sessions') {
-      const form = Object.fromEntries(new URLSearchParams(init.body))
-      const metadata = {}
-      for (const [k, v] of Object.entries(form)) { const m = /^metadata\[(.+)\]$/.exec(k); if (m) metadata[m[1]] = v }
-      const id = `cs_test_${sessions.size + 1}`
-      const postage = Number(form['shipping_options[0][shipping_rate_data][fixed_amount][amount]'] ?? 0)
-      const session = { id, object: 'checkout.session', url: `https://checkout.stripe.test/c/pay/${id}`, status: 'open', payment_status: 'unpaid', amount_total: Number(form['line_items[0][price_data][unit_amount]']) + postage, metadata, customer_details: null, collected_information: null, asked: form }
-      sessions.set(id, session)
-      return answer(session)
-    }
-    if (method === 'GET' && url.pathname.startsWith('/v1/checkout/sessions/')) {
-      const session = sessions.get(decodeURIComponent(url.pathname.split('/').pop()))
-      return session ? answer(session) : answer({ error: {} }, 404)
     }
     const intent = intents.get(url.pathname.split('/').pop())
     return intent ? answer(intent) : answer({ error: {} }, 404)
@@ -1402,59 +1386,65 @@ check('the standard card is called VIP, and a metal one its metal and VIP (the b
   check('each of the thirteen books Shrug likes has its line, a sentence or two that ends as a sentence does', lines.length === 13 && lines.every(([id, line]) => /^[a-z-]+$/.test(id) && line.length > 80 && line.length < 320 && /[.!?][”’]?$/.test(line) && !/["']/.test(line) && line === line.trim()), lines.filter(([, line]) => !/[.!?][”’]?$/.test(line)).map(([id]) => id).join())
 }
 
-// ---- A card, paid on Stripe's own page (Dom, 2 Dec: "once the user clicks 'pay with card' we should pop open a
-// Stripe checkout page… and wait for completion before showing the It's yours payment completed step"). The store
-// makes a Checkout Session for what it works out is owed, asking Stripe's page for the email and where a posted
-// thing goes; the window comes back to the store's own page, which asks whether the session is paid (GET
-// /api/pay), and that, or Stripe's webhook, whichever comes first, makes the order, once, from what Stripe says
-// was paid and where it goes. The page that opened the window is then handed the order (POST /api/order).
+// ---- A cart (Dom, 2 Dec: "Commerce should now happen exclusively in the VIP app… clicking 'Own' or 'Buy' adds it
+// to cart within the VIP app", whose page is "a simple, reskinned version of Stripe checkout"). The cart's page sends
+// its lines; the store prices each by its own rules for whoever is paying, adds them up with each line's postage, and
+// asks Stripe for ONE payment of that, with the cart written on it. The page takes it with Stripe's own fields (or
+// Apple Pay), and the payment, once Stripe says it arrived, is made into an order for each line, once, by whichever
+// of the page and Stripe's webhook comes first. (Stripe's hosted Checkout page, which this replaced, is gone.)
 {
   const hookSays = (type, object) => {
     const said = JSON.stringify({ type, data: { object } })
     const when = Math.floor(Date.now() / 1000)
     return api.stripe.POST(new Request('https://store.test/api/stripe', { method: 'POST', headers: { 'stripe-signature': `t=${when},v1=${createHmac('sha256', 'whsec_test').update(`${when}.${said}`).digest('hex')}` }, body: said }))
   }
-  const paidOn = (id, details, shipping) => Object.assign(sessions.get(id), { status: 'complete', payment_status: 'paid', customer_details: details, collected_information: shipping ? { shipping_details: shipping } : null })
-  const ordersOf = (id) => tables[T.orders].filter((o) => o.fields[F.order.payment] === id)
-  const print = rec(T.products, { [P.name]: 'Checkout Print', [P.kind]: 'Art', [P.status]: 'Available', [P.visibleTo]: ['Everyone'], [P.points]: 1500, [P.postage]: 5, [P.needsAddress]: true, [P.place]: 60 })
+  const ordersOf = (id) => tables[T.orders].filter((o) => String(o.fields[F.order.payment] ?? '').startsWith(`${id}#`)).sort((a, b) => a.fields[F.order.payment].localeCompare(b.fields[F.order.payment]))
+  const print = rec(T.products, { [P.name]: 'Cart Print', [P.kind]: 'Art', [P.status]: 'Available', [P.visibleTo]: ['Everyone'], [P.points]: 1500, [P.postage]: 5, [P.needsAddress]: true, [P.place]: 60 })
+  const novel = rec(T.products, { [P.name]: 'Cart Novel', [P.kind]: 'Book', [P.status]: 'Available', [P.visibleTo]: ['Everyone'], [P.points]: 400, [P.needsAddress]: true, [P.place]: 61 })
   const before = { intents: intents.size, orders: tables[T.orders].length }
+  const lines = [{ product: print.id, count: 1 }, { product: novel.id, count: 2 }]
+  const vis = await call('cartvis', 'pay', 'POST', { lines, email: 'Cara.Cart@Example.test', name: 'Cara Cart', shipping: true })
+  const vi = intents.get(vis.body.payment)
+  check('a visitor’s cart of two things is one payment, of what the store works out they come to: $150 and $5 to send it, and two of a $40 book', vis.body.ok && vis.body.cents === 23500 && vi?.amount === 23500 && intents.size === before.intents + 1 && /^shrug_pay=/.test(jar.cartvis ?? ''), JSON.stringify(vis.body))
+  check('the cart is written on the payment, line by line, as the orders will be read from it; with the visitor’s email and name, and no one product of it named as the payment’s', vi.metadata.cart === JSON.stringify([[print.id, '', 1], [novel.id, '', 2]]) && vi.metadata.visitor === '1' && vi.metadata.email === 'cara.cart@example.test' && vi.metadata.buyer === 'Cara Cart' && vi.metadata.count === '2' && !('product' in vi.metadata) && vi.automatic === true, JSON.stringify(vi.metadata))
+  const priced = await call('cartvis2', 'pay', 'POST', { lines: [{ product: print.id, count: 3 }], email: 'cara@example.test', shipping: true })
+  check('only a book is sold several at once: three of a piece in a cart is one of it', priced.body.cents === 15500, JSON.stringify(priced.body))
+  const many = Array.from({ length: 13 }, () => ({ product: novel.id, count: 1 }))
+  const refused = {
+    empty: (await call('cartno', 'pay', 'POST', { lines: [], email: 'no@example.test', shipping: true })).body.error,
+    long: (await call('cartno', 'pay', 'POST', { lines: many, email: 'no@example.test', shipping: true })).body.error,
+    unknown: (await call('cartno', 'pay', 'POST', { lines: [{ product: 'recNOTHING', count: 1 }], email: 'no@example.test', shipping: true })).body.error,
+    hiddenPrice: (await call('cartno', 'pay', 'POST', { lines: [{ product: chair.id, option: 'Black', count: 1 }], email: 'no@example.test', shipping: true })).body.error,
+    onRequest: (await call('cartno', 'pay', 'POST', { lines: [{ product: red.id, count: 1 }], email: 'no@example.test', shipping: true })).body.error,
+    noEmail: (await call('cartno', 'pay', 'POST', { lines, shipping: true })).body.error,
+    noAddress: (await call('cartno', 'pay', 'POST', { lines, email: 'no@example.test' })).body.error,
+  }
+  check('a cart is refused whole, and nothing is begun, where it is empty or longer than one payment carries, has something the store does not sell to them for money (a chair priced only for members, a thing sold on request), or has no email, or nothing to say where a posted thing goes', JSON.stringify(refused) === JSON.stringify({ empty: 'cart', long: 'cart', unknown: 'hidden', hiddenPrice: 'anon', onRequest: 'anon', noEmail: 'email', noAddress: 'address' }) && intents.size === before.intents + 2, JSON.stringify(refused))
+  check('until Stripe says it arrived, nothing is made of it', (await call('cartvis', 'order', 'POST', { payment: vis.body.payment })).body.error === 'unpaid' && ordersOf(vis.body.payment).length === 0)
+  Object.assign(vi, { status: 'succeeded', amount_received: 23500, shipping: { name: 'Cara Cart', address: { line1: '8 Example Lane', city: 'Austin', state: 'TX', postal_code: '78701', country: 'US' } } })
+  const handed = await call('cartvis', 'order', 'POST', { payment: vis.body.payment })
+  const made = ordersOf(vis.body.payment)
+  const cara = rowFor('cara.cart@example.test')
+  check('paid, it is an order for each line, in the cart’s order, each at its own price and paid, posted to where the payment says; under the account the payment made, which the page is signed in to', handed.body.ok && handed.body.account === 'new' && handed.body.email === 'cara.cart@example.test' && handed.body.orders?.length === 2 && handed.body.order.reference === handed.body.orders[0].reference && made.length === 2 && made.map((o) => o.fields[F.order.payment]).join() === `${vis.body.payment}#1,${vis.body.payment}#2` && made[0].fields[F.order.paid] === 155 && made[1].fields[F.order.paid] === 80 && made.every((o) => o.fields[F.order.status] === 'Paid' && o.fields[F.order.shipTo].includes('8 Example Lane') && o.fields[F.order.member][0] === cara?.id) && made[1].fields[F.order.option] === 'Quantity: 2' && cara?.fields[M.displayName] === 'Cara Cart' && (await call('cartvis', 'me', 'GET')).body.via === 'pay', JSON.stringify({ body: handed.body, made: made.map((o) => o.fields) }))
+  await hookSays('payment_intent.succeeded', { id: vis.body.payment })
+  const again = await call('cartvis', 'order', 'POST', { payment: vis.body.payment })
+  check('asked again, by Stripe’s webhook or by the page, it is the same orders, and no second receipt for either', ordersOf(vis.body.payment).length === 2 && again.body.orders?.map((o) => o.reference).join() === handed.body.orders.map((o) => o.reference).join() && made.every((o) => mail.filter((m) => m.text.includes(o.fields[F.order.reference])).length === 1), JSON.stringify(again.body))
+  check('nobody else’s browser is handed them', (await call('nobody3', 'order', 'POST', { payment: vis.body.payment })).status === 401)
 
-  // A visitor: no email is asked first, and none is needed to begin
-  const vis = await call('stripevis', 'pay', 'POST', { product: print.id, checkout: true, back: '/vip/store/' })
-  const vs = sessions.get(vis.body.session)
-  check('a visitor’s “Pay with card” begins a session on Stripe’s page, with no email given first and no address typed, at the price the store works out ($150 and $5 to send it), with no payment begun beside it', vis.body.ok && /^cs_/.test(vis.body.session) && vis.body.url === vs.url && vis.body.cents === 15500 && vs.amount_total === 15500 && intents.size === before.intents, JSON.stringify(vis.body))
-  check('the session is a payment of that sum (the thing, and Shipping as Stripe’s own line), it asks where it goes, and it carries what the order will be read from, as a payment does', vs.asked.mode === 'payment' && vs.asked['line_items[0][price_data][unit_amount]'] === '15000' && vs.asked['line_items[0][price_data][currency]'] === 'usd' && vs.asked['line_items[0][price_data][product_data][name]'] === 'Checkout Print' && vs.asked['shipping_options[0][shipping_rate_data][display_name]'] === 'Shipping' && vs.asked['shipping_options[0][shipping_rate_data][fixed_amount][amount]'] === '500' && vs.asked['shipping_address_collection[allowed_countries][0]'] && Object.values(vs.asked).includes('US') && !Object.values(vs.asked).includes('KP') && vs.metadata.visitor === '1' && vs.metadata.product === print.id && vs.metadata.email === '' && !('customer_email' in vs.asked), JSON.stringify(vs.asked))
-  check('the window comes back to the store’s own page on this site, saying the session when it was paid and nothing when it was not', vs.asked.success_url === 'https://site.example.test/vip/store/?returned=paid&session_id={CHECKOUT_SESSION_ID}' && vs.asked.cancel_url === 'https://site.example.test/vip/store/?returned=cancelled', JSON.stringify([vs.asked.success_url, vs.asked.cancel_url]))
-  const elsewhere = await call('stripevis2', 'pay', 'POST', { product: print.id, checkout: true, back: 'https://elsewhere.example/' })
-  check('where the page says it is somewhere else, the window comes back to the store’s own address all the same', sessions.get(elsewhere.body.session).asked.success_url.startsWith('https://site.example.test/store/?'), sessions.get(elsewhere.body.session).asked.success_url)
-  const unpaidCheck = await call('anyone', 'pay', 'GET', null, `?session=${vis.body.session}`)
-  check('until Stripe says it is paid, the page the window comes back to is told so, and nothing is made of it', unpaidCheck.body.ok && unpaidCheck.body.paid === false && ordersOf(vis.body.session).length === 0 && (await call('stripevis', 'order', 'POST', { payment: vis.body.session })).body.error === 'unpaid')
-  check('what is not a session is not asked of Stripe', (await call('anyone', 'pay', 'GET', null, '?session=pi_1')).status === 400)
-  paidOn(vis.body.session, { email: 'Sia.Stripe@Example.test', name: 'Sia Stripe' }, { name: 'Sia Stripe', address: { line1: '8 Example Lane', line2: null, city: 'Austin', state: 'TX', postal_code: '78701', country: 'US' } })
-  const paidCheck = await call('anyone', 'pay', 'GET', null, `?session=${vis.body.session}`)
-  const sia = rowFor('sia.stripe@example.test')
-  check('paid, the page the window comes back to is told so, and the order is made there and then: from the email and the address Stripe’s page was given, under the name given there, for what Stripe says was paid', paidCheck.body.paid === true && ordersOf(vis.body.session).length === 1 && ordersOf(vis.body.session)[0].fields[F.order.status] === 'Paid' && ordersOf(vis.body.session)[0].fields[F.order.paid] === 155 && ordersOf(vis.body.session)[0].fields[F.order.shipTo].includes('8 Example Lane') && !!sia && sia.fields[M.displayName] === 'Sia Stripe' && sia.fields[M.shipTo].includes('Austin'), JSON.stringify(ordersOf(vis.body.session)[0]?.fields))
-  check('the page that told it nothing but “paid” is told no more: asked again, still only that', JSON.stringify((await call('anyone', 'pay', 'GET', null, `?session=${vis.body.session}`)).body) === '{"ok":true,"paid":true}')
-  await hookSays('checkout.session.completed', sessions.get(vis.body.session))
-  check('Stripe’s webhook saying so afterwards makes no second order, and no second receipt', ordersOf(vis.body.session).length === 1 && mail.filter((m) => m.text.includes(ordersOf(vis.body.session)[0].fields[F.order.reference])).length === 1)
-  intents.set('pi_made_by_checkout', { id: 'pi_made_by_checkout', status: 'succeeded', amount: 15500, amount_received: 15500, metadata: {}, shipping: null })
-  check('nor does the word of the payment Stripe made under the session, which has succeeded and has nothing written on it', (await hookSays('payment_intent.succeeded', { id: 'pi_made_by_checkout' })).status === 200 && tables[T.orders].length === before.orders + 1)
-  const handed = await call('stripevis', 'order', 'POST', { payment: vis.body.session })
-  check('the page that opened the window is handed that order, and its new account, and is signed in to it; nobody else is', handed.body.ok && handed.body.account === 'new' && handed.body.order.reference === ordersOf(vis.body.session)[0].fields[F.order.reference] && handed.body.email === 'sia.stripe@example.test' && (await call('stripevis', 'me', 'GET')).body.via === 'pay' && (await call('nobody2', 'order', 'POST', { payment: vis.body.session })).status === 401, JSON.stringify(handed.body))
-
-  // A member: Stripe's page begins with their email; their address on file is theirs to give again there
-  await signIn('stripemem', 'stripe.member@example.test')
-  const mem = await call('stripemem', 'pay', 'POST', { product: print.id, checkout: true, promo: 'VIP10', back: '/store/' })
-  const ms = sessions.get(mem.body.session)
-  check('a member’s session begins with their email, and is for what is owed with a code taken off ($135 and $5 to send it), with the code written on it', mem.body.ok && ms.asked.customer_email === 'stripe.member@example.test' && mem.body.cents === 14000 && ms.amount_total === 14000 && ms.metadata.promo === 'VIP10' && ms.metadata.member === rowFor('stripe.member@example.test').id, JSON.stringify({ body: mem.body, meta: ms.metadata }))
-  check('a code Shrug does not have begins no session', (await call('stripemem', 'pay', 'POST', { product: print.id, checkout: true, promo: 'NOPE' })).body.error === 'promo' && sessions.size === 3)
-  paidOn(mem.body.session, { email: 'stripe.member@example.test', name: 'Stripe Member' }, { name: 'Stripe Member', address: { line1: '9 Example Way', city: 'Denver', state: 'CO', postal_code: '80202', country: 'US' } })
-  await hookSays('checkout.session.completed', sessions.get(mem.body.session))
-  check('where Stripe’s webhook comes first, it makes the order, at the price with the code, to where Stripe’s page said', ordersOf(mem.body.session).length === 1 && ordersOf(mem.body.session)[0].fields[F.order.paid] === 140 && ordersOf(mem.body.session)[0].fields[F.order.code] === 'VIP10' && ordersOf(mem.body.session)[0].fields[F.order.shipTo].includes('Denver'), JSON.stringify(ordersOf(mem.body.session)[0]?.fields))
-  const memCheck = await call('anyone', 'pay', 'GET', null, `?session=${mem.body.session}`)
-  const memHanded = await call('stripemem', 'order', 'POST', { payment: mem.body.session })
-  check('and the page’s check and the member’s page after it are the same one order', memCheck.body.paid && memHanded.body.ok && memHanded.body.order.reference === ordersOf(mem.body.session)[0].fields[F.order.reference] && ordersOf(mem.body.session).length === 1, JSON.stringify(memHanded.body))
-  check('another member is not handed it', (await call('lee', 'order', 'POST', { payment: mem.body.session })).body.error === 'unknown')
+  // A member's cart: at their own price, to their own address on file, the receipt where the cart's email says
+  const leeRow = rowFor('lee@example.test')
+  const onFileBefore = leeRow.fields[M.shipTo]
+  const mem = await call('lee', 'pay', 'POST', { lines: [{ product: print.id, count: 1 }, { product: novel.id, count: 1 }], receipt: 'Lee.Elsewhere@Example.test', shipping: true })
+  const mi = intents.get(mem.body.payment)
+  check('a member’s cart is one payment for the member, with no points in it, its receipt to the email the cart’s field was given, and no visitor’s cookie', mem.body.ok && mem.body.cents === 19500 && mi.metadata.member === leeRow.id && mi.metadata.points === '0' && mi.receipt_email === 'lee.elsewhere@example.test' && !mem.headers.getSetCookie().some((c) => c.startsWith('shrug_pay=')), JSON.stringify({ body: mem.body, meta: mi.metadata }))
+  check('a member who may not buy a thing in it is refused, as for one thing', (await call('lee', 'pay', 'POST', { lines: [{ product: chair.id, option: 'Purple', count: 1 }], shipping: true })).body.error === 'option')
+  // (money arrives that the cart no longer comes to: nothing more is taken, every line is marked, and the money said once)
+  Object.assign(mi, { status: 'succeeded', amount_received: 999 })
+  await hookSays('payment_intent.succeeded', { id: mem.body.payment })
+  const off = ordersOf(mem.body.payment)
+  check('where what arrived is not what the cart comes to, every line is made and marked for Shrug to look at, the money on the first alone', off.length === 2 && off.every((o) => o.fields[F.order.status] === 'Needs review') && off[0].fields[F.order.paid] === 9.99 && off[1].fields[F.order.paid] === 0 && leeRow.fields[M.shipTo] === onFileBefore, JSON.stringify(off.map((o) => o.fields)))
+  const notAda = await call('cody', 'order', 'POST', { payment: mem.body.payment })
+  check('and another member is not handed a member’s cart', notAda.body.error === 'unknown', JSON.stringify(notAda.body))
 }
 
 // ---- Points, switched off (Dom, 1 Dec: "Remove points within the product entirely"). Everything above is the

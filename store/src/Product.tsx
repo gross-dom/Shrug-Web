@@ -1,5 +1,4 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { flushSync } from 'react-dom'
 import { asksAddress, discounted, dueCents, finishOf, fitPoints, fmtCents, fmtPoints, has, MOST_AT_ONCE, mostPoints, msrpOver, numberOf, onFile, pieces, POINTS, postageCents, priceCents, promoName, promoRow, sellsMany, soldOut, times, waysOf, wayOf, type Address, type Order, type Product, type Promo } from '../shared/rules'
 import { linesOf, NO_ADDRESS, partsOf, whole as wholeAddress } from '../shared/address'
 import { crossed, placesOf } from '../shared/slide'
@@ -9,7 +8,8 @@ import { CARD, type Backend, type Placed, type Shop } from './backend'
 import { Points, PointsMark } from './brand'
 import { DESK } from './desk'
 import { KindIcon, Left, Right, Tick } from './icons'
-import { appleButton, Missed, Pay, useCardWindow, useDark, Waiting, whyNot } from './Pay'
+import { addToCart } from './cart'
+import { whyNot } from './Pay'
 import { aboutOf, faceOf, pagesOf, shotsOf, sidesOf, stopsOf, tileSizes, wholeSizes, type Shot } from './pictures'
 
 import { linkTo, nameIn, ownTab, SOLO, titleOf } from './room'
@@ -50,7 +50,7 @@ import { badgeOf, editionOf, keptOf, offCents, owned, pointsOf, readyOf, shipsOf
 // than the column, with its price-and-Own row exactly as wide ("Reduce the width of the scroller… bring the Own
 // button in line with it": app.css, .ui-slide).
 
-export type Go = (to: { view: 'store' } | { view: 'product'; id: string } | { view: 'yours' }) => void
+export type Go = (to: { view: 'store' } | { view: 'product'; id: string } | { view: 'yours' } | { view: 'cart' }) => void
 
 /** No code or referral email: none is entered at checkout any more (Dom, 2 Dec). */
 const NO_CODE: { promo: Promo | null; sent: string | undefined } = { promo: null, sent: undefined }
@@ -147,88 +147,6 @@ function ShipTo({ shipTo, onChange }: { shipTo: string; onChange: () => void }) 
   )
 }
 
-/** After a visitor has paid: their payment made them an account, under the email they checked out with.
- * They are told so and asked for a phone number, for news of the order (and it is how they log in from then
- * on: it is texted six digits, and the six digits make it theirs). A number or a code that cannot be one is
- * said to be so where it was typed. With the number added they are taken to My VIP, where the order is;
- * what is left here says so, for when they come back to this window. */
-function NewAccount({ backend, email, onLater, onYours }: { backend: Backend; email: string; onLater: () => void; onYours: () => void }) {
-  const [phone, setPhone] = useState('')
-  const [code, setCode] = useState('')
-  const [step, setStep] = useState<'phone' | 'code' | 'done'>('phone')
-  const [busy, setBusy] = useState(false)
-  const [said, setSaid] = useState('')
-  const WHY: Record<string, string> = { phone: 'That doesn’t look like a phone number. Include the area code.', wrong: 'That code isn’t right. Try again.', taken: 'That number is on another account. Use a different number, or log in with that account’s email.', locked: 'Too many tries. Try again in a few minutes.', expired: 'That code has run out. Send a new one.', wait: 'One was sent a moment ago. Give it a minute.' }
-  /** What is wrong with what was typed, before anything is asked of the server; nothing, if it could be right. */
-  const wrong = (): string => {
-    if (step === 'phone') {
-      if (/[a-z]/i.test(phone)) return 'A phone number is digits only.'
-      const digits = phone.replace(/\D/g, '')
-      if (digits.length < 10) return 'That number is too short. Include the area code.'
-      if (digits.length > 15) return 'That number is too long.'
-      return ''
-    }
-    return /^\d{6}$/.test(code) ? '' : 'The code is six digits.'
-  }
-  const ask = async (given?: string) => {
-    const before = wrong()
-    if (before) return setSaid(before)
-    setBusy(true)
-    setSaid('')
-    const answer = await backend.phone(phone, given)
-    setBusy(false)
-    if ('error' in answer) return setSaid(WHY[answer.error] ?? 'That didn’t work. Try again.')
-    if (!given) return setStep('code')
-    setStep('done')
-    // The desk shows who is logged in: it is told there is someone now. And they are taken straight to
-    // My VIP, where their order is: nothing more is said here first
-    DESK?.changed()
-    onYours()
-  }
-  if (step === 'done')
-    return (
-      <>
-        <div className="ui-card" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <h2 className="t-h2">You’re all set.</h2>
-          <p className="t-sm t-2">Order updates will come to that number. Open .VIP to track this order.</p>
-        </div>
-        <button type="button" className="ui-btn" onClick={onYours}>
-          Open .VIP
-        </button>
-      </>
-    )
-  return (
-    <>
-      <div className="ui-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <h2 className="t-h2">You have an account now.</h2>
-        {/* (Dom, 2 Dec: "It uses the email you just checked out with. Please add your phone number for order updates." → the second sentence alone) */}
-        <p className="t-sm t-2">Please add your phone number for order updates.</p>
-        {step === 'phone' ? (
-          <input className="ui-in" type="tel" inputMode="tel" autoComplete="tel" placeholder="+1 (___) ___ ____" aria-label="Phone number" aria-invalid={!!said || undefined} value={phone} onChange={(e) => (setPhone(e.target.value), setSaid(''))} onKeyDown={(e) => e.key === 'Enter' && !busy && void ask()} />
-        ) : (
-          <input className="ui-in" inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="The six digits we texted" aria-label="Six-digit code" aria-invalid={!!said || undefined} value={code} onChange={(e) => (setCode(e.target.value.slice(0, 6)), setSaid(''))} onKeyDown={(e) => e.key === 'Enter' && !busy && void ask(code)} />
-        )}
-        {said && (
-          <p className="ui-note" role="alert">
-            {said}
-          </p>
-        )}
-        <button type="button" className="ui-btn" data-busy={busy || undefined} disabled={busy || (step === 'phone' ? !phone.trim() : !code.trim())} onClick={() => ask(step === 'code' ? code : undefined)}>
-          {step === 'phone' ? 'Text Me a Code' : 'Confirm'}
-        </button>
-      </div>
-      <button type="button" className="ui-link quiet ui-other" onClick={onLater}>
-        Not now
-      </button>
-      {email && (
-        <p className="t-sm t-3" style={{ textAlign: 'center' }}>
-          Your receipt is on its way to {email} either way.
-        </p>
-      )}
-    </>
-  )
-}
-
 /** Where the row of everything along the foot was scrolled to. A product's page is made afresh for each product
  * (App keys it by product), so the row would start again from its left each time one of it is picked; it is
  * kept where it was instead, as a shelf is when one browses along it (Dom, 27 Nov). */
@@ -321,15 +239,11 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
   const [option, setOption] = useState(product.options.length === 1 ? product.options[0]! : '')
   // To begin with every point it will take is used: that is its best price, and the member can ease them off
   const [wanted, setWanted] = useState(most)
+  /** Checkout, which is left only for what costs nothing to pay (points cover it, or it is free): anything with
+   * money to pay goes in the cart (Cart.tsx), and is paid for there. */
   const [mode, setMode] = useState<'product' | 'checkout'>('product')
-  /** The row under a piece's slider (or a book's words) is the two ways to pay, which "Own" turned it into, in place
-   * (Dom, 2 Dec: "after I click 'own' that space animates simply into the two buttons above, using a simple sliding
-   * motion… removing the 'checkout' step in the process"). */
-  const [paying, setPaying] = useState(false)
-  /** The two ways have been drawn in the row (the first time it was turned): they are kept, out of sight, from then. */
-  const [armed, setArmed] = useState(false)
   const [done, setDone] = useState<Placed | null>(null)
-  /** Where a finished order went, where it was given (Stripe's page, the demo's stand-in for it), or typed here (with points alone). */
+  /** Where a finished order went, where it was typed here (with points alone). */
   const [sentTo, setSentTo] = useState('')
   /** Where it goes, a part at a time (address.tsx): asked for where there is no address on file, or where the
    * one on file is being changed. It begins as theirs: under their own name. */
@@ -342,17 +256,11 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
   const fields = useRef<HTMLFormElement>(null)
   /** The address has been given a name of its own: it no longer follows the member's. */
   const ownName = useRef(false)
-  /** A visitor whose payment made them an account has put off giving it a phone number. */
-  const [later, setLater] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   /** Which of its pictures is on show. */
   const [seen, setSeen] = useState(0)
   const swipe = useRef<number | null>(null)
-  /** The card's window (Pay.tsx: Dom, 2 Dec, "pop open a Stripe checkout page"): while it is open, checkout's
-   * column is the page that waits for it, "Complete on Stripe", and its heading's arrow is Cancel. */
-  const dark = useDark()
-  const card = useCardWindow(backend, (placed) => finish(placed), (said) => setError(said), dark)
 
   // Someone who logs in while they are looking at this, or spends points in another of the desk's stores,
   // is shown their own sums: every point they have now, to begin with
@@ -370,8 +278,6 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
     setWanted(mostPoints({ points: balance }, product))
     setOption(product.options.length === 1 ? product.options[0]! : '')
     setMode('product')
-    setPaying(false)
-    setArmed(false)
     setError('')
     // …and where it was turned from outside the page (the desk's own address, a link along the foot), and not
     // by the slider, the slider goes to where that way is: its own stop, or for the first way, whose address
@@ -460,7 +366,8 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
    * how it stands in Own's row with the plain white button (Dom, 2 Dec: "refine to just show pre-order / title /
    * description / and then show $60 (.) Ships in 2-3 weeks (pre-order) and use the same styling as in the ArtStore") */
   const shelfBook = product.kind === 'Book' && !product.link
-  /** Its row turns into the two ways to pay where it is: a piece's, a book's or a chair's, on the desk's layout. */
+  /** Its row is a piece's: its price and how it stands, with its button beside it (a piece's, a book's or a chair's,
+   * on the desk's layout). */
   const inPlace = !phone && (art || shelfBook || chair)
   const postage = postageCents(lot)
   const due = way === 'buy' ? dueCents(lot, points) : 0
@@ -509,28 +416,16 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
   // taken for the way back to the shelf, nor one on from the last)
   const turn = (by: number) => setSeen((n) => Math.min(pages.length - 1, Math.max(0, n + by)))
 
-  // The arrow keys page through this product's pictures; Escape leaves checkout, or puts the two ways to pay back
-  // into the row they came out of
+  // The arrow keys page through this product's pictures; Escape leaves checkout
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
-      // (while the card's window is open, Escape is Cancel, as the heading's arrow is)
-      if (e.key === 'Escape' && card.at !== 'pay' && !e.defaultPrevented) return toWays()
       if ((e.target as HTMLElement).closest?.('input, textarea, select, iframe, [role="slider"]') || e.metaKey || e.ctrlKey || e.altKey) return
-      if (e.key === 'Escape' && paying) return unPay()
       if (e.key === 'Escape' && mode === 'checkout') setMode('product')
       else if (pages.length > 1 && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) turn(e.key === 'ArrowRight' ? 1 : -1)
     }
     window.addEventListener('keydown', keys)
     return () => window.removeEventListener('keydown', keys)
-  }, [mode, card.at, paying, pages.length]) // eslint-disable-line react-hooks/exhaustive-deps
-  // The slider moved, or the switch pressed (what is being bought is another way of it, or nothing): the row is its own again
-  useEffect(() => setPaying(false), [on])
-  // (the window come back from without paying, or closed: the keyboard is on "Pay with card" again, where it was)
-  const cardWas = useRef(card.at)
-  useEffect(() => {
-    if (cardWas.current !== 'pay' && card.at === 'pay' && paying) requestAnimationFrame(() => document.querySelector<HTMLElement>('.ui-own__pay .pay-by-card')?.focus({ preventScroll: true }))
-    cardWas.current = card.at
-  }, [card.at]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [mode, pages.length]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // The next picture is fetched while this one is looked at, so that turning to it is at once
   useEffect(() => {
@@ -751,35 +646,25 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
     </dl>
   )
 
-  /** The one white button, and what it does. Anything bought goes on to checkout; asking and reserving are one press. */
-  // On the desk's pages, a piece's row, a book's and a chair's turn into the two ways to pay where they are (Dom, 2
-  // Dec); on a phone's page (the store's own site, narrow) the button still brings checkout up in its sheet
+  /** The one white button, and what it does. Anything with money to pay goes in the cart, and the cart opens (Dom, 2
+   * Dec: "clicking 'Own' or 'Buy' adds it to cart within the VIP app. This should automatically open the VIP app
+   * 'cart'"): on the desk, .VIP's window, in front, on its cart, with this page left where it was; on the store's
+   * own site, the cart's page. What costs nothing to pay (points cover it, or it is free) is still checkout's, here;
+   * asking and reserving are one press. */
+  /** How many of it go in the cart: THE one place the cart's count is read from. A book's page says how many (its
+   * quantity: piece K's slider sets it); anything else is one. */
+  const cartCount = many ? count : 1
+  const toCart = () => {
+    setError('')
+    if (!addToCart({ product: product.id, ...(option ? { option } : {}), count: cartCount })) go({ view: 'cart' })
+  }
   const checkOut = () => {
     setError('')
     setPressed(false)
-    card.cancel()
-    if (!inPlace) return setMode('checkout')
-    // (the two ways are drawn, out of sight, the first time; and turned to a frame later, so that they slide in)
-    flushSync(() => setArmed(true))
-    requestAnimationFrame(() => {
-      flushSync(() => setPaying(true))
-      // (the keyboard goes to the first of the two)
-      document.querySelector<HTMLElement>('.ui-own__pay .pay-apple, .ui-own__pay .pay-by-card')?.focus({ preventScroll: true })
-    })
+    setMode('checkout')
   }
-  /** Escape: the two ways go back into the row they came out of, with the keyboard on its button again. */
-  const unPay = () => {
-    setPaying(false)
-    setError('')
-    requestAnimationFrame(() => document.querySelector<HTMLElement>('.ui-own__face .ui-btn')?.focus({ preventScroll: true }))
-  }
-  /** Cancel, while the card's window is open: it is closed, and the two ways are there again, with the keyboard
-   * on "Pay with card", where it was. The sum is as it was. */
-  const toWays = () => {
-    card.cancel()
-    setError('')
-    requestAnimationFrame(() => document.querySelector<HTMLElement>('.ui-col.co .pay-by-card, .up-sheet .pay-by-card, .ui-own__pay .pay-by-card')?.focus())
-  }
+  /** Bought: what has money to pay goes in the cart; what has none is checkout's. */
+  const buy = due > 0 ? toCart : checkOut
   const button = (() => {
     if (way !== 'buy' && asked) return { text: way === 'request' ? 'Requested' : 'Reserved', off: true }
     if (out) return { text: 'Sold out', off: true }
@@ -799,14 +684,14 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
     const verb = product.status === 'Pre-order' ? 'Pre-order' : 'Buy'
     // An art piece's button says what pressing it leads to and no figure (Dom, 30 Nov: "Own today + on the left
     // 'Price (dot) Available now'"; 1 Dec, late: "The button should be own, rather than own today")
-    if (product.kind === 'Art') return { text: verb === 'Buy' ? 'Own' : verb, act: checkOut }
+    if (product.kind === 'Art') return { text: verb === 'Buy' ? 'Own' : verb, act: buy }
     // A chair's is small too, beside what it comes to (Dom, 1 Dec: "Make the checkout button small to match with
     // the checkout button in the ArtStore")
-    if (chair) return { text: verb, act: checkOut }
+    if (chair) return { text: verb, act: buy }
     // A book of Shrug's, on the desk, says its word alone, as Own's does: what it comes to is beside it (Dom, 2 Dec)
-    if (inPlace && due > 0) return { text: verb, act: checkOut }
+    if (inPlace && due > 0) return { text: verb, act: toCart }
     // In dollars, as everything is: what is left to pay once the points they are using have come off
-    if (due > 0) return { text: `${verb} for ${fmtCents(due)}`, act: checkOut }
+    if (due > 0) return { text: `${verb} for ${fmtCents(due)}`, act: toCart }
     return { text: POINTS && points > 0 ? `${verb} with ${fmtPoints(points)} points` : price + postage === 0 ? `${verb === 'Buy' ? 'Claim' : verb} for free` : `${verb} for ${fmtCents(0)}`, act: checkOut }
   })()
   /** It is somebody else's, and is bought where its own page is (a book Shrug likes: Dom, 1 Dec). */
@@ -855,36 +740,19 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
   // (a book's is what will be paid, the book and the postage together, as the sums it had said in all: Dom's "$60",
   // $55 and $5)
   const figure = way === 'buy' && !product.priceHidden ? (shelfBook || chair ? total : price === 0 ? 'Free' : fmtCents(priceCents(product))) : ''
-  /** The row can turn into the two ways to pay: on the desk, where its button leads on to paying for it. */
-  const paysHere = inPlace && button.act === checkOut && due > 0 && settledDue > 0
-  // (Apple's script is had as soon as the page can be paid for, so that Apple's button is ready when the row turns)
-  useEffect(() => {
-    if (paysHere) void appleButton()
-  }, [paysHere])
-  /** What is being bought, as checkout drew it: the card's window draws it at its head (stripe.tsx). */
-  const asShown = { picture: faceOf(product)?.small, name: titleOf(product), sub: [finishOf(product) ?? '', option ? swatchOf(option).name : '', editionOf(number)].filter(Boolean).join(' · ') }
-  /** A piece's row, or a book's, with what it turns into: the two ways to pay (Pay.tsx), in the same place. */
+  /** A piece's row, or a book's, or a chair's: its price and how it stands, with its button beside it. (Pressed, the
+   * thing goes in the cart: the row stays as it is.) */
   const turnRow = (show: boolean, slid = true) => (
-    <div className={`ui-own${slid ? ' ui-own--slid' : ''} ui-own--turns`} data-paying={(paying && paysHere) || undefined}>
+    <div className={`ui-own${slid ? ' ui-own--slid' : ''}`}>
       {show && (
-        <Turn
-          paying={paying && paysHere}
-          face={
-            <>
-              <p className="ui-own__says">
-                {figure && <b>{figure}</b>}
-                {figure && <i aria-hidden="true"> · </i>}
-                <span>{stands}</span>
-              </p>
-              {press}
-            </>
-          }
-          pay={
-            paysHere && armed && (
-              <Pay backend={backend} product={product} option={option} count={many ? count : 1} points={settled} promo={entered.sent} cents={settledDue} stripeKey={shop.stripeKey} ships={ships} visiting={visiting} card={card} shown={asShown} row onDone={finish} onError={setError} />
-            )
-          }
-        />
+        <>
+          <p className="ui-own__says">
+            {figure && <b>{figure}</b>}
+            {figure && <i aria-hidden="true"> · </i>}
+            <span>{stands}</span>
+          </p>
+          {press}
+        </>
       )}
     </div>
   )
@@ -1100,15 +968,9 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
       )}
     </>
   )
-  const after =
-    done?.account === 'new' && !later ? (
-      // A visitor's payment made them an account: they are told so, and asked for the number they will log in with
-      <NewAccount backend={backend} email={done.email ?? ''} onLater={() => setLater(true)} onYours={() => go({ view: 'yours' })} />
-    ) : (
-      // (no buttons under a receipt: Dom, 2 Dec, "Please remove both buttons". The window's own back button is the
-      // way back, and the order is in .VIP. On its own site, with no window round it, the store's bar is)
-      done?.account === 'theirs' && <p className="t-sm t-2">That email already has an account, so this order is kept with it. Log in and open .VIP to see it.</p>
-    )
+  // (no buttons under a receipt here: Dom, 2 Dec, "Please remove both buttons". What is paid for with money is paid
+  // for in the cart, whose receipt has the one button, "Go to my VIP": Cart.tsx. This one is for what cost nothing)
+  const after = null
 
   // Checkout: the same whether points cover it or not, and the same for everything that is bought (Dom, 1
   // Dec: the final purchase screen, simpler; 2 Dec, one page with nothing to fill in). What it is; the one sum it
@@ -1133,13 +995,11 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
   ) : (
     <ShipTo shipTo={shop.member.shipTo} onChange={() => (setParts(partsOf(shop.member.shipTo)), setPressed(false), setError(''), setChanging(true))} />
   )
-  /** The card's window is open: checkout's column is the page that waits for it (Pay.tsx, `Waiting`). */
-  const waiting = card.at !== 'pay'
   // (a chair's checkout: Dom, 1 Dec, "We don't need a reminder of the product at the top of the checkout area on
   // the WS chair checkout page")
   const checkout = (
     <>
-      {!chair && !waiting && (
+      {!chair && (
         <div className="ui-item">
           <span className="ui-thumb lg">
             <Picture product={product} size={20} />
@@ -1153,10 +1013,10 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
       )}
       {/* (nothing to fill in: Dom, 2 Dec, "Remove your name and email for the receipt on this page. We can ask in
           the next step". Stripe's page asks them, and a wallet gives them) */}
-      {!waiting && tally}
+      {tally}
       {/* What it comes to, in one quiet line, as a piece's own page says its price ("$340 · Ships in 2–3 weeks"),
           with what it is made of under it where there is more to it than its price */}
-      {!waiting && way === 'buy' && (
+      {way === 'buy' && (
         <div className="co-line">
           <p className="ui-own__says">
             <b>{total}</b>
@@ -1166,33 +1026,12 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
           {(madeOf.length > 1 || msrp > 0 || (POINTS && points > 0) || (many && count > 1)) && <p className="co-made">{madeOf.join(' · ')}</p>}
         </div>
       )}
-      {!waiting && said}
+      {said}
       {due > 0 ? (
-        settledDue > 0 ? (
-          <div className="ui-pay" data-moving={settled !== points || undefined}>
-            <Pay
-              backend={backend}
-              product={product}
-              option={option}
-              count={many ? count : 1}
-              points={settled}
-              promo={entered.sent}
-              cents={settledDue}
-              stripeKey={shop.stripeKey}
-              ships={ships}
-              visiting={visiting}
-              // (the window's waiting is this column's: its heading and its arrow back are checkout's own, above)
-              card={card}
-              shown={asShown}
-              onDone={finish}
-              onError={setError}
-            />
-          </div>
-        ) : (
-          <button type="button" className="ui-btn off" disabled>
-            Pay {fmtCents(due)}
-          </button>
-        )
+        // (money to pay is the cart's: Cart.tsx)
+        <button type="button" className="ui-btn" onClick={toCart}>
+          Add to cart
+        </button>
       ) : (
         <>
           {/* Points alone give no address: it goes to the one on file, or to the one typed here */}
@@ -1301,17 +1140,8 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
         {mode === 'checkout' && !done && (
           <>
             <div className="up-veil" onClick={() => setMode('product')} />
-            <section className="up-sheet" aria-label="Checkout" data-step={waiting ? 'waiting' : 'ways'}>
-              {waiting ? (
-                <div className="co-head">
-                  <button type="button" className="ui-round sm" aria-label="Cancel, and back to checkout" onClick={toWays}>
-                    <Left size={16} />
-                  </button>
-                  <h1 className="t-h2">Complete on Stripe</h1>
-                </div>
-              ) : (
-                <h1 className="t-h2">Checkout</h1>
-              )}
+            <section className="up-sheet" aria-label="Checkout">
+              <h1 className="t-h2">Checkout</h1>
               {checkout}
             </section>
           </>
@@ -1332,37 +1162,17 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
             {after}
           </section>
         ) : mode === 'checkout' ? (
-          <section className="ui-col co" aria-label="Checkout" key="checkout" data-step={waiting ? 'waiting' : 'ways'}>
+          <section className="ui-col co" aria-label="Checkout" key="checkout">
             {/* Its heading, with the way back to the thing beside it, stays at the head of the column whatever
                 the column has in it: where the room is too short for all of checkout it is the rest that is
                 scrolled, under the heading, and never the heading that is cut off (Dom, 30 Nov) */}
-            {/* (while the card's window is open the one way back is Cancel: it closes the window, and checkout is
-                the two ways to pay again. Dom, 2 Dec, "a 'Complete on Stripe' page… and wait for completion") */}
             <div className="co-head">
-              {waiting ? (
-                <button type="button" className="ui-round sm" aria-label="Cancel, and back to checkout" onClick={toWays}>
-                  <Left size={16} />
-                </button>
-              ) : (
-                <a className="ui-round sm" href={linkTo({ view: 'product', id: product.id })} aria-label={`Back to ${titleOf(product)}`} onClick={(e) => ownTab(e) || (e.preventDefault(), setMode('product'))}>
-                  <Left size={16} />
-                </a>
-              )}
-              <h1 className="t-title">{waiting ? 'Complete on Stripe' : 'Checkout'}</h1>
+              <a className="ui-round sm" href={linkTo({ view: 'product', id: product.id })} aria-label={`Back to ${titleOf(product)}`} onClick={(e) => ownTab(e) || (e.preventDefault(), setMode('product'))}>
+                <Left size={16} />
+              </a>
+              <h1 className="t-title">Checkout</h1>
             </div>
             {checkout}
-          </section>
-        ) : waiting ? (
-          // "Pay with card" pressed in a product's row: the column waits on the card's window, as checkout's did,
-          // and Cancel (or the window closed) is the product's page again, with the two ways in its row
-          <section className="ui-col co" aria-label="Complete on Stripe" key="waiting" data-step="waiting">
-            <div className="co-head">
-              <button type="button" className="ui-round sm" aria-label={`Cancel, and back to ${titleOf(product)}`} onClick={toWays}>
-                <Left size={16} />
-              </button>
-              <h1 className="t-title">Complete on Stripe</h1>
-            </div>
-            <Waiting card={card} />
           </section>
         ) : (
           <section className="ui-col" aria-label={titleOf(product)} key="product">
@@ -1389,8 +1199,6 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
             {said}
             {vip}
             {collected ? keptRow : art || chair || shelfBook ? own : press}
-            {/* (the card's window closed without paying: said quietly, under the two ways) */}
-            {paying && paysHere && card.missed && <Missed />}
             {caption && <p className="t-sm t-3">{caption}</p>}
           </section>
         )}
@@ -1429,30 +1237,6 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
 }
 
 /** An address in a few words, for a receipt: who, and which city. */
-/** A row's two faces, one over the other in the same place: what it says with its button (`face`), and the two
- * ways to pay (`pay`), which it turns into with one short slide, the one out as the other comes in (app.css,
- * .ui-own--turns). The face that is not showing can be neither reached nor read (`inert`). */
-function Turn({ paying, face, pay }: { paying: boolean; face: ReactNode; pay: ReactNode }) {
-  const front = useRef<HTMLDivElement>(null)
-  const back = useRef<HTMLDivElement>(null)
-  useLayoutEffect(() => {
-    front.current?.toggleAttribute('inert', paying)
-    back.current?.toggleAttribute('inert', !paying)
-  }, [paying, !!pay])
-  return (
-    <>
-      <div className="ui-own__face" ref={front}>
-        {face}
-      </div>
-      {pay && (
-        <div className="ui-own__pay ui-pay" ref={back}>
-          {pay}
-        </div>
-      )}
-    </>
-  )
-}
-
 const brief = (shipTo: string) => {
   const lines = shipTo.split('\n').filter((line) => line.trim())
   const city = (lines.length > 2 ? lines[lines.length - 1]! : '').split(',')[0]!.trim()

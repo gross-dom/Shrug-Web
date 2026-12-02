@@ -254,7 +254,7 @@ function Shelves() {
               Unlock “{asked.title}” for {askedCost.points} Points.
             </h2>
             {(unlocking === 'points' || short) && <p role="alert">You don’t have enough points for this one yet.</p>}
-            {unlocking === 'failed' && <p role="alert">That didn’t go through. Nothing was taken. Try again.</p>}
+            {unlocking === 'failed' && <p role="alert">That didn’t go through. Try again.</p>}
             <button type="button" className="bkp-ask__go" disabled={short} aria-busy={unlocking === 'busy' || undefined} aria-label={points === null ? undefined : `Unlock for ${askedCost.points} Points`} onClick={() => void doUnlock()}>
               {points === null ? (
                 'Log In to Unlock'

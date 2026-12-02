@@ -31,10 +31,11 @@ async function forAVisitor(request: Request, payment: string) {
   const { member, order } = settled
   const email = str(member.fields[F.member.email]).trim().toLowerCase()
   const theirs = (await all(T.orders)).filter((row) => list(row.fields[F.order.member]).includes(member.id))
-  const fresh = !listed(member) && !phoneOn(member) && theirs.length === 1 && str(theirs[0]!.fields[F.order.payment]) === payment
+  // (a cart's payment is several orders, `pi_…#1` and on: all of them this payment's is as new as one)
+  const fresh = !listed(member) && !phoneOn(member) && theirs.length > 0 && theirs.every((row) => str(row.fields[F.order.payment]) === payment || str(row.fields[F.order.payment]).startsWith(`${payment}#`))
   const headers = new Headers({ 'Set-Cookie': noPayCookie() })
   if (fresh) headers.append('Set-Cookie', sessionCookie(email, 'pay'))
-  return json({ ok: true, order, points: fresh ? settled.points : 0, awarded: fresh ? settled.awarded : 0, account: fresh ? 'new' : 'theirs', email }, { headers })
+  return json({ ok: true, order, ...(settled.orders ? { orders: settled.orders } : {}), points: fresh ? settled.points : 0, awarded: fresh ? settled.awarded : 0, account: fresh ? 'new' : 'theirs', email }, { headers })
 }
 
 export async function POST(request: Request) {
@@ -48,7 +49,7 @@ export async function POST(request: Request) {
     if (payment) {
       const settled = await settle(payment, who.row.id)
       if ('error' in settled) return json(settled, { status: 400 })
-      return json({ ok: true, order: settled.order, points: settled.points, awarded: settled.awarded })
+      return json({ ok: true, order: settled.order, ...(settled.orders ? { orders: settled.orders } : {}), points: settled.points, awarded: settled.awarded })
     }
 
     const { products, rows } = await shelvesFor(who.member)

@@ -464,7 +464,7 @@ function BooksToday() {
             )}
             {unlocking === 'failed' && (
               <p className="bk-ask__said" role="alert">
-                That didn’t go through. Nothing was taken. Try again.
+                That didn’t go through. Try again.
               </p>
             )}
             <div className="bk-ask__keys">

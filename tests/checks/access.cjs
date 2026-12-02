@@ -324,19 +324,17 @@ const TABLE = {
       check('a visitor: pressed, it lets Log In down', (await p.locator('.account input[type=email]').count()) === 1 && (await sheet(p)).head !== null, JSON.stringify(await sheet(p)))
       await p.keyboard.press('Escape'); await p.waitForTimeout(400)
     }
-    // ---- Paying for the chair: every level's "Buy" turns the row into the two ways to pay, where it is (Dom, 2 Dec,
-    // second page: no checkout page, and "Fine to kill the add a code thingy entirely"). No code or referral email is
-    // entered at any level any more: the store's rules and server keep them (store/tests/run.mjs holds each level's
-    // price with one), and this holds that nothing on the page asks for one, and what the row says this level pays.
+    // ---- Paying for the chair: every level's "Buy" puts it in .VIP's cart (Dom's third list of 2 Dec), at what this
+    // level pays. No code or referral email is entered at any level any more: the store's rules and server keep them
+    // (store/tests/run.mjs holds each level's price with one), and this holds that nothing asks for one
     {
       const co = p.frameLocator(`${WIN('workspace')} iframe`)
-      await A.buy(co)
+      const cart = await A.buy(co)
       await p.waitForTimeout(600)
-      const turned = await co.locator('.ui-own--turns').evaluate(A.row)
-      const sums = await co.locator('.ui-col').first().evaluate(A.said)
-      check(`${T.says}: “Buy” turns the chair’s row into the two ways to pay, and nothing asks for a code or a referral email, at this level as at every one; nothing is said of points`, turned.paying && turned.ways.map((w) => w.says).join(' | ') === 'Pay with Apple Pay | Pay with card' && (await co.locator('.co-code, .ui-promo, input[name="promo"]').count()) === 0 && !/code or referral|points?\b|\bpts\b/i.test(sums), JSON.stringify({ ways: turned.ways, sums: sums.slice(-160) }))
-      await p.keyboard.press('Escape')
-      await p.waitForTimeout(400)
+      const c = await cart.locator('.cx').evaluate(A.checkout)
+      check(`${T.says}: “Buy” puts the chair in .VIP’s cart at what this level pays, ${T.chair.match(/\$[\d,]+$/)[0]}, and nothing asks for a code or a referral email, at this level as at every one; nothing is said of points`, c.lines.at(-1)?.price === `${T.chair.match(/\$[\d,]+$/)[0]}.00` && !c.fields.some((x) => /promo|referral/.test(x.name)) && !/code or referral|points?\b|\bpts\b/i.test(JSON.stringify(c)), JSON.stringify({ lines: c.lines }))
+      await p.evaluate(() => localStorage.removeItem('shrug:cart.v1'))
+      await close(p, 'myvip')
     }
     await close(p, 'workspace')
 

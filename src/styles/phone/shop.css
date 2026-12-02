@@ -1293,26 +1293,6 @@
   pointer-events: none;
 }
 
-.co .pay-missed {
-  margin: 0;
-  color: var(--ink-2);
-  font-size: 15px;
-  line-height: 1.3;
-}
-
-.co .pay-waiting {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 12px;
-}
-
-.co .pay-waiting .t-words {
-  margin: 0;
-  color: var(--ink-2);
-  line-height: 1.36;
-}
-
 .co .pay-spin {
   align-self: center;
   width: 22px;
@@ -1321,15 +1301,6 @@
   border-top-color: var(--ink-2);
   border-radius: 50%;
   animation: co-spin 0.9s linear infinite;
-}
-
-.co .pay-cancel {
-  min-height: 44px;
-  border: 0;
-  background: none;
-  color: var(--buy);
-  font: inherit;
-  font-size: 17px;
 }
 
 .co .ui-btn {

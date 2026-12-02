@@ -1,16 +1,16 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { Check, ChevronLeft, Minus, Plus } from 'lucide-react'
+import { Check, Minus, Plus } from 'lucide-react'
 import { asksAddress, discounted, dueCents, finishOf, fitPoints, fmtCents, fmtPoints, MOST_AT_ONCE, mostPoints, msrpOver, numberOf, onFile, pieceOf, POINTS, postageCents, priceCents, promoName, promoRow, sellsMany, soldOut, times, wayOf, type Product, type Promo } from '../../../store/shared/rules'
 import type { Placed, Shop } from '../../../store/src/backend'
 import { PointsMark } from '../../../store/src/brand'
-import { Pay, useCardWindow, whyNot } from '../../../store/src/Pay'
+import { Pay, whyNot } from '../../../store/src/Pay'
 import { editionOf, offCents, paidOf, shipsOf, shipsWhen } from '../../../store/src/words'
 import { refreshAccount } from '../../os/account'
 import { backend, checkingOut, loadShop, useShop } from '../../os/shop'
 import { createStore, useStore } from '../../os/store'
 import { addPhoneNext, LOGIN, LogInSheet } from '../LogIn'
 import { closeSheet, openSheet } from '../system'
-import { GlassButton, SheetHost, Tray } from '../ui'
+import { SheetHost, Tray } from '../ui'
 import { MyVipSheet } from './MyVip'
 import { brief, drawnOn, optionName, Thumb } from './storebits'
 import { VIP } from './Wallet'
@@ -26,10 +26,10 @@ import '../../styles/phone/shop.css'
 // worked out there.
 //
 // Nobody is taken anywhere to buy: the tray comes up over the page they were on, and put away leaves them
-// on it. Its first page is the two ways to pay and nothing to fill in (Dom, 1 Dec, late): Apple Pay, which
-// brings its own address, and "Pay with card", which opens Stripe's own checkout page in a tab of its own (Pay.tsx,
-// as the desk's checkout does since Dom's page of 2 Dec; the demo's stand-in for it), while the tray waits under
-// "Complete on Stripe", its back arrow being Cancel. Points alone ask for an address only if there is none on file.
+// on it. Its first page is the two ways to pay (Dom, 1 Dec, late): Apple Pay, which brings its own address, and
+// "Pay with card", which puts the thing in the cart and opens the cart's page in a tab of its own (Pay.tsx): the
+// cart is the checkout since Dom's third list of 2 Dec, and its card form is there (store/src/Cart.tsx). The tray
+// stays as it was. Points alone ask for an address only if there is none on file.
 //
 // With points off (store/shared/rules.ts, `POINTS`: Dom, 1 Dec, "Remove points within the product entirely")
 // the tray has no row of points and no knob, and its receipt says neither points spent nor points given.
@@ -84,8 +84,6 @@ function Checkout({ product, shop, visiting, option, count: asked }: { product: 
   const [sentTo, setSentTo] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  /** The card's window (store/src/Pay.tsx: Dom, 2 Dec, the card is paid on Stripe's own page), which the tray waits on. */
-  const card = useCardWindow(backend, (placed) => finish(placed), (said) => setError(said), false)
 
   useEffect(() => {
     if (done || busy || shop.member.points === balance) return
@@ -214,30 +212,14 @@ function Checkout({ product, shop, visiting, option, count: asked }: { product: 
   const addressField = area(typed, setTyped)
   const waiting = finishing && needsAddress && !onFile(typed)
   const verb = way === 'request' ? 'Request' : way === 'reserve' ? 'Reserve' : null
-  /** "Pay with card" has opened the window Stripe's page is in (Pay.tsx; on a phone it is a tab of its own): only
-   * the waiting for it is in the tray, under "Complete on Stripe", and the tray's back arrow is Cancel. */
-  const byCard = card.at !== 'pay'
-  const toWays = () => {
-    setError('')
-    card.cancel()
-  }
   return (
     <Tray
       label="Checkout"
       // (one step for both pages: the tray grows or shrinks to the next)
       step="review"
-      title={<span className="co-head">{byCard ? 'Complete on Stripe' : (verb ?? 'Checkout')}</span>}
-      leading={
-        byCard ? (
-          <GlassButton label="Cancel, and back to checkout" onClick={toWays}>
-            <ChevronLeft size={22} strokeWidth={2.4} aria-hidden />
-          </GlassButton>
-        ) : undefined
-      }
+      title={<span className="co-head">{verb ?? 'Checkout'}</span>}
     >
-      <div className="co" data-at={byCard ? 'card' : 'review'}>
-        {!byCard && (
-        <>
+      <div className="co" data-at="review">
         <div className="co-item">
           <Thumb product={product} drawn={drawnOn(shop.products, product)} />
           <span className="co-what">
@@ -327,8 +309,6 @@ function Checkout({ product, shop, visiting, option, count: asked }: { product: 
         {/* "Enter code or referral email" (Dom, 1 Dec): for something bought, at a store that takes them */}
         {way !== 'buy' && <p className="co-words">{way === 'request' ? 'We’ll write to you about it.' : `We’ll let you know when it’s ready.${shipsOf(product) ? ` It ships ${shipsOf(product)}.` : ''}`}</p>}
         {said}
-        </>
-        )}
 
         {way !== 'buy' ? (
           <button type="button" className="ui-btn" data-busy={busy || undefined} disabled={busy} onClick={() => void order()}>
@@ -350,7 +330,6 @@ function Checkout({ product, shop, visiting, option, count: asked }: { product: 
                 visiting={visiting}
                 email={visiting ? email : undefined}
                 name={visiting ? name : undefined}
-                card={card}
                 onDone={finish}
                 onError={setError}
                 pale

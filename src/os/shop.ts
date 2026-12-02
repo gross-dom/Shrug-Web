@@ -34,7 +34,6 @@ export const backend: Backend = {
   store: async (given, visiting) => (await real()).store(given, visiting),
   order: async (asked) => (await real()).order(asked),
   pay: async (asked) => (await real()).pay(asked),
-  checkout: async (asked, look, shown) => (await real()).checkout(asked, look, shown),
   paid: async (payment, asked) => (await real()).paid(payment, asked),
   promo: async (typed) => (await real()).promo(typed),
   address: async (shipTo) => (await real()).address(shipTo),

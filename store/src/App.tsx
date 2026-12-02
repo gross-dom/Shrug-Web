@@ -6,6 +6,7 @@ import { demo, demoAddPoints, demoPick, demoReset, demoScene, demoSetScene, demo
 import { DESK, type Dress, type Face, type StoreInWindow } from './desk'
 import { Lock, NoCloud } from './icons'
 import { faceOf } from './pictures'
+import { CartView } from './Cart'
 import { Picture, ProductView, type Go } from './Product'
 import { linkTo, NAMES, ownTab, ROOM, SHELF, SOLO, tint, titleOf } from './room'
 import { Wall } from './Wall'
@@ -38,7 +39,8 @@ const lookAs = (look: Dress['look']) => {
   else document.documentElement.removeAttribute('data-look')
 }
 
-type Section = 'store' | 'yours'
+/** (the cart, `?s=cart`, is a section of its own: Cart.tsx. On the desk it is in .VIP's window, `?k=yours&s=cart`) */
+type Section = 'store' | 'yours' | 'cart'
 interface Place {
   section: Section
   /** The product on screen, in the store. */
@@ -49,11 +51,12 @@ interface Place {
 function placeOf(search: string): Place {
   const asked = new URLSearchParams(search)
   const section = asked.get('s')
+  if (section === 'cart') return { section: 'cart', product: null }
   return { section: ROOM === 'yours' || (section === 'yours' && !ROOM) ? 'yours' : 'store', product: asked.get('p') }
 }
 /** (a window's address keeps which window it is) */
 const addressOf = (place: Place) => {
-  const said = [ROOM ? `k=${ROOM}` : '', place.section !== 'store' && !ROOM ? `s=${place.section}` : '', place.section === 'store' && place.product ? `p=${encodeURIComponent(place.product)}` : '', SOLO ? `solo=${encodeURIComponent(SOLO)}` : ''].filter(Boolean).join('&')
+  const said = [ROOM ? `k=${ROOM}` : '', (place.section !== 'store' && !ROOM) || place.section === 'cart' ? `s=${place.section}` : '', place.section === 'store' && place.product ? `p=${encodeURIComponent(place.product)}` : '', SOLO ? `solo=${encodeURIComponent(SOLO)}` : ''].filter(Boolean).join('&')
   return said ? `?${said}` : './'
 }
 
@@ -329,6 +332,7 @@ export function App() {
   const go: Go = (to) => {
     // From a store's window, My VIP is another window; from My VIP's, the store is (the desk opens it)
     if (DESK && ROOM && ROOM !== 'yours' && to.view === 'yours') return DESK.open('yours')
+    if (to.view === 'cart') return DESK?.cart ? DESK.cart() : move({ section: 'cart', product: null })
     if (DESK && ROOM === 'yours' && to.view !== 'yours') return DESK.open('art')
     move(to.view === 'product' ? { section: 'store', product: to.id } : { section: to.view === 'yours' ? 'yours' : 'store', product: null })
   }
@@ -362,11 +366,11 @@ export function App() {
   // shelf does not have, one since taken out of the store, is the front to the window too, and not a thing)
   const showing = !shop ? place.product : (product?.id ?? null)
   useEffect(() => {
-    if (ROOM) DESK?.at({ section: place.section, product: showing }, ROOM, SOLO ?? undefined)
+    if (ROOM && place.section !== 'cart') DESK?.at({ section: place.section, product: showing }, ROOM, SOLO ?? undefined)
   }, [place.section, showing])
   const storeName = SHELF ? NAMES[SHELF] : 'Store'
   useEffect(() => {
-    const names: Record<Section, string> = { store: product ? titleOf(product) : storeName, yours: '.VIP' }
+    const names: Record<Section, string> = { store: product ? titleOf(product) : storeName, yours: '.VIP', cart: 'Cart' }
     document.title = `${names[place.section]} · Shrug VIP`
   }, [place.section, product, storeName])
 
@@ -386,7 +390,11 @@ export function App() {
       </div>
     </div>
   )
-  if (shop && visiting && place.section !== 'store') {
+  if (all && place.section === 'cart') {
+    // The cart (Cart.tsx): everything in it, from whichever store, for whoever is or is not logged in (a visitor
+    // pays too: the payment makes their account). Its one button after paying is .VIP, viewing as who paid
+    body = <CartView shop={all} visiting={visiting} backend={backend} onPlaced={placed} onVip={() => move({ section: 'yours', product: null })} />
+  } else if (shop && visiting && place.section !== 'store') {
     body = DESK ? (
       // In a window: My VIP is a door to the desk's Log In
       <main className="ui-door">
@@ -485,7 +493,7 @@ export function App() {
           )}
           {!DESK && shop && (
             <div className="up-tabs">
-              <Sections at={place.section} go={(section) => move({ section, product: null })} />
+              <Sections at={place.section === 'cart' ? 'store' : place.section} go={(section) => move({ section, product: null })} />
             </div>
           )}
           {body}
@@ -494,7 +502,7 @@ export function App() {
         <div className="ui">
           <header className="ui-top">
             {mark}
-            {shop ? <Sections at={place.section} go={(section) => move({ section, product: null })} /> : <span />}
+            {shop ? <Sections at={place.section === 'cart' ? 'store' : place.section} go={(section) => move({ section, product: null })} /> : <span />}
             {shop ? visiting ? <SignIn /> : POINTS ? <Wallet shop={shop} spent={spent} onOpen={() => move({ section: 'yours', product: null })} /> : <span /> : <span />}
           </header>
           {body}

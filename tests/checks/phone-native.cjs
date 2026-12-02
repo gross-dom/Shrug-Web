@@ -296,20 +296,18 @@ const FACE_IDS = [...require('fs').readFileSync(path.join(__dirname, '../../stor
   // (the tray had a slider, which eased their points off the total and put them back: with it at nought the total was
   // the whole price. There is nothing to ease off now, and the whole price is what the total is)
   say((await page.locator('.ios-tray :is(.co-range, .co-points)').count()) === 0 && (await page.evaluate(() => document.querySelector('.ios-tray .co-total dd')?.textContent)) === '$150', 'there is nothing in the tray to put points towards the piece with, and the total is the whole price', await page.evaluate(() => document.querySelector('.ios-tray .co-total dd')?.textContent))
-  // "Pay with card" (Dom, 2 Dec, of the desk; the phone follows, as the store's own checkout is the phone's too):
-  // Stripe's page in a tab of its own (the demo's stand-in for it), while the tray waits under "Complete on Stripe",
-  // its back arrow being Cancel
-  const cardTray = () => page.evaluate(() => { const el = document.querySelector('.ios-sheet.ios-tray'); const shown = (x) => x.getClientRects().length > 0; return { title: el?.querySelector('.ios-sheet__title')?.textContent.trim(), back: el?.querySelector('.ios-sheet__bar button')?.getAttribute('aria-label'), at: el?.querySelector('.co')?.getAttribute('data-at'), parts: [...(el?.querySelectorAll('.co-item, .co-rows, .co-promo, .pay-ways, .pay-waiting') ?? [])].filter(shown).map((x) => [...x.classList].find((c) => /^(co-item|co-rows|co-promo|pay-ways|pay-waiting)$/.test(c))), waits: el?.querySelector('.pay-waiting')?.innerText.replace(/\s*\n\s*/g, ' | ') ?? null, ways: [...(el?.querySelectorAll('.co-pay .ui-btn, .co-pay .pay-apple') ?? [])].filter(shown).map((b) => (b.matches('.pay-apple') ? b.getAttribute('aria-label') : b.textContent)) } })
-  let opening = ctx.waitForEvent('page', { timeout: 15000 })
+  // "Pay with card": since the cart became the checkout (Dom's third list of 2 Dec), the thing goes in the cart and the
+  // cart's page opens in a tab of its own, where the card is taken (store/src/Cart.tsx); the tray stays as it was
+  const cardTray = () => page.evaluate(() => { const el = document.querySelector('.ios-sheet.ios-tray'); return { title: el?.querySelector('.ios-sheet__title')?.textContent.trim(), at: el?.querySelector('.co')?.getAttribute('data-at'), ways: [...(el?.querySelectorAll('.pay-ways > *') ?? [])].map((b) => b.getAttribute('aria-label') ?? b.textContent.trim()) } })
+  const opening = ctx.waitForEvent('page', { timeout: 15000 })
   await page.locator('.ios-tray .co-pay .ui-btn', { hasText: 'Pay with card' }).tap()
   const tab = await opening
-  await tab.locator('.sx .ui-btn').waitFor({ timeout: 15000 }); await sleep(600)
+  await tab.locator('.cx-line').first().waitFor({ timeout: 15000 }); await sleep(600)
   const carding = await cardTray()
-  const tabAsks = await tab.evaluate(() => [...document.querySelectorAll('input, select')].map((el) => `${el.name}=${el.tagName === 'SELECT' ? el.selectedOptions[0]?.textContent : el.value}`).join(' | '))
-  say(carding.title === 'Complete on Stripe' && carding.back === 'Cancel, and back to checkout' && carding.parts.join() === 'pay-waiting' && carding.waits === 'Finish paying in the window that opened. This page moves on once you have. | Open the window again | Cancel' && /^email=.+@/.test(tabAsks) && /\| name=Pat Phone \| address-line1= \|/.test(tabAsks), '“Pay with card” opens Stripe’s page (the demo’s stand-in) in a tab of its own, beginning with their email and asking where it goes, and the tray waits for it under “Complete on Stripe”, its back arrow being Cancel', JSON.stringify({ carding, tabAsks }))
-  await page.locator('.ios-tray .ios-sheet__bar button[aria-label="Cancel, and back to checkout"]').tap(); await sleep(800)
-  const backAgain = await cardTray()
-  say(tab.isClosed() && backAgain.at === 'review' && backAgain.title === 'Checkout' && backAgain.ways.join() === 'Pay with Apple Pay,Pay with card' && backAgain.parts.includes('co-rows') && (await page.evaluate(() => document.querySelector('.ios-tray .co-total dd')?.textContent)) === '$150', 'the back arrow closes the tab, and the tray is the two ways again, with the sum as it was', JSON.stringify({ closed: tab.isClosed(), backAgain }))
+  const tabAsks = await tab.locator('.cx').evaluate((main) => ({ at: location.search, lines: [...main.querySelectorAll('.cx-line b')].map((b) => b.textContent), email: main.querySelector('input[name="email"]')?.value, name: main.querySelector('input[name="name"]')?.value, pay: main.querySelector('.cx-go')?.textContent.trim() }))
+  say(tabAsks.at === '?s=cart' && tabAsks.lines.join() === 'America Must Win' && /@/.test(tabAsks.email ?? '') && tabAsks.name === 'Pat Phone' && tabAsks.pay === 'Pay $150.00' && carding.at === 'review' && carding.title === 'Checkout' && carding.ways.join() === 'Pay with Apple Pay,Pay with card', '“Pay with card” puts the piece in the cart and opens the cart’s page in a tab of its own, beginning with their email and their name, for $150; the tray stays as it was, with its two ways', JSON.stringify({ carding, tabAsks }))
+  await tab.close(); await sleep(300)
+  await page.evaluate(() => localStorage.removeItem('shrug:cart.v1'))
   await page.locator('.ios-tray .co-pay .pay-apple').first().tap()
   await page.waitForSelector('.ios-tray .co[data-at="done"]', { timeout: 8000 }).catch(() => {}); await sleep(600)
   s = await st()

@@ -1,4 +1,5 @@
 import type { Listing, Member, Needs, Order, Picture, Price, Product, Promo, Update, Via } from '../shared/rules'
+import type { CartLine } from '../shared/cart'
 
 // What the pages ask of the server, and the answers they can get. Built as the demo, a stand-in in the
 // browser answers instead (demo.ts), in exactly these shapes.
@@ -45,17 +46,12 @@ export type Failed = { error: string }
  * one (`new`: they are signed in to it, and are asked for a phone number) or the email already had one
  * (`theirs`: the order is that account's, and nobody is signed in), and `email` is where the receipt went. */
 /** `awarded`: the points this order was awarded, which are in the balance (`points`) already. */
-/** `shipTo`: where it goes, where that was given with the payment (the demo's stand-in for Stripe's page says it). */
-export type Placed = { ok: true; order: Order; points: number; awarded?: number; account?: 'new' | 'theirs'; email?: string; shipTo?: string }
+/** `shipTo`: where it goes, where that was given with the payment (the cart's address fields, or a wallet's). */
+/** `orders`: a cart's, one order for each of its lines, in its order (`order` is the first of them). */
+export type Placed = { ok: true; order: Order; orders?: Order[]; points: number; awarded?: number; account?: 'new' | 'theirs'; email?: string; shipTo?: string }
 export type PayStart = { ok: true; clientSecret: string; payment: string; cents: number } | { ok: true; demo: true; cents: number }
-/** A card's payment begun on Stripe's own page (Dom, 2 Dec): where the window goes (`url`), and the session it
- * is, which the order is asked for by once it is paid (`paid`). The demo's `url` is its own stand-in's page. */
-export type CheckoutStart = { ok: true; url: string; session: string; cents: number }
-/** What is being bought, as the page that pays for it draws it: its small picture, its name, and which one it is
- * ("Museum"). Given to the card's window, where the demo's stand-in for Stripe's page draws it at its head. */
-export type Shown = { picture?: string; name: string; sub?: string }
 /** Where the store's own pages are served from, as a full path: the store's base, or under the desk's site (the
- * phone's pages are the desk's, which carries the store at /vip/store/). Stripe's page comes back to it. */
+ * phone's pages are the desk's, which carries the store at /vip/store/). The cart's page is there (`?s=cart`). */
 export const storeBase = (): string => {
   const base = import.meta.env.BASE_URL
   return /store\/$/.test(base) ? base : `${base.replace(/\/?$/, '/')}vip/store/`
@@ -84,6 +80,9 @@ export interface Asked {
   /** A code or a referral email, as it was entered at checkout and accepted (`promo`, below). The store reads
    * it again for itself: one it does not know refuses the order, and nothing is taken. */
   promo?: string
+  /** A cart (shared/cart.ts): the payment is for all of its lines, and is made into an order for each. `product`,
+   * `option` and `count` are then not read. */
+  lines?: CartLine[]
 }
 
 export interface Backend {
@@ -96,11 +95,8 @@ export interface Backend {
   order(asked: Asked): Promise<Placed | Failed>
   /** The start of a payment, for whatever the points asked for leave to pay. */
   pay(asked: Asked): Promise<PayStart | Failed>
-  /** A card's payment, begun on Stripe's own page, in a window of its own: a Checkout Session (api/pay.ts). `look`
-   * is how the page is drawn, for the demo's stand-in for Stripe's page to be drawn the same. */
-  checkout(asked: Asked, look: 'dark' | 'light', shown?: Shown): Promise<CheckoutStart | Failed>
-  /** A payment made (or a session paid on Stripe's page): the order it becomes. In the demo there is no
-   * payment, only what was asked for; and a session is the order its stand-in for Stripe's page placed. */
+  /** A payment made: the order it becomes (a cart's: the orders, `Placed.orders`). In the demo there is no
+   * payment, only what was asked for. */
   paid(payment: string, asked: Asked): Promise<Placed | Failed>
   /** What was entered at checkout as a code or a referral email, read: a code of Shrug's, or the address of
    * whoever sent them where Shrug keeps it as one, and what it takes off. `promo` where it is neither (any
@@ -137,8 +133,6 @@ export const server: Backend = {
   store: (_given, visiting) => call<StoreAnswer>('GET', '/api/store', undefined, visiting ? 'omit' : 'same-origin'),
   order: (asked) => call<Placed>('POST', '/api/order', asked),
   pay: (asked) => call<PayStart>('POST', '/api/pay', asked),
-  // (the store's own address, for Stripe's page to send the window back to: api/pay.ts takes only a path of it)
-  checkout: (asked) => call<CheckoutStart>('POST', '/api/pay', { ...asked, checkout: true, back: storeBase() }),
   paid: (payment) => call<Placed>('POST', '/api/order', { payment }),
   promo: (typed) => call<{ ok: true; promo: Promo }>('POST', '/api/promo', { promo: typed }),
   address: (shipTo) => call<{ ok: true; shipTo: string }>('POST', '/api/address', { shipTo }),

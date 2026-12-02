@@ -5,12 +5,13 @@ import { PointsMark } from '../../store/src/brand'
 import type { Desk, Dress, Room, StoreInWindow } from '../../store/src/desk'
 import { account, askLogIn, refreshAccount } from '../os/account'
 import type { AppId } from '../os/apps'
-import { knock, SETTINGS_PAGE } from '../os/doors'
+import { CART_PAGE, knock, SETTINGS_PAGE } from '../os/doors'
 import { launchApp } from '../os/launch'
 import { checkingOut, loadShop, looked } from '../os/shop'
 import { useStore } from '../os/store'
 import { focusApp, wm } from '../os/wm'
-import { forWhom } from '../os/forwhom'
+import { forWhom, giveAddress, lookAs } from '../os/forwhom'
+import { cartLines } from '../../store/src/cart'
 import { postToShrug } from '../phone/apps/outbox'
 
 // The store's own pages, in a frame, for whichever of the desk's windows sells something.
@@ -74,13 +75,35 @@ const desk: Desk = {
     return now.status === 'member' ? now.email : forWhom.get().email
   },
   ask: (fields) => postToShrug(fields),
+  // The cart (store/src/cart.ts, Cart.tsx: Dom, 2 Dec, "clicking 'Own' or 'Buy' adds it to cart within the VIP
+  // app. This should automatically open the VIP app 'cart'"): .VIP's window, in front, on its cart, whoever is or is
+  // not known to it. (Counted, os/shop.ts: a checkout begun, of the thing just put in it. A phone's store is the
+  // phone's own, and buys in its tray: src/phone/apps/Buying.tsx)
+  cart: () => {
+    const last = cartLines().at(-1)
+    if (last) checkingOut(last.product)
+    knock('myvip', CART_PAGE)
+    launchApp('myvip')
+  },
+  // The address that has just paid for the cart is the one .VIP views as from now on ("auto selects the email
+  // address"), kept as .VIP keeps the address it is given (os/forwhom.ts): for someone logged in, as their view of
+  // .VIP (their own address is themselves); for anyone else, as the address they gave it. With `open`, "Go to my
+  // VIP": .VIP's window on its Read part
+  viewAs: (email, open) => {
+    const now = account.get()
+    if (now.status === 'member') lookAs(email, now.email)
+    else giveAddress(email)
+    if (open) {
+      knock('myvip', 'read')
+      launchApp('myvip')
+    }
+  },
 }
 if (typeof window !== 'undefined') (window as Window & { shrugDesk?: Desk }).shrugDesk = desk
 
-/** Checkout, as the store's pages draw it (store/src/Product.tsx): since Dom's second page of 2 Dec, a product's row
- * turned into the two ways to pay, or the column waiting on the card's window ("Complete on Stripe"); and the sheet
- * of that name on a phone's page. */
-const CHECKOUT = '.ui-own--turns[data-paying], section[aria-label="Complete on Stripe"], section[aria-label="Checkout"]'
+/** Checkout, as the store's pages draw it (store/src/Product.tsx): since Dom's third list of 2 Dec only what costs
+ * nothing to pay has one there (what has money to pay goes in the cart, in .VIP: `desk.cart`, above, counts it). */
+const CHECKOUT = 'section[aria-label="Checkout"]'
 /** Counts a checkout begun (os/shop.ts). Beginning one is the page's own business, and it does not tell the
  * desk, so it is seen from here: its section coming onto a page of the store that did not have it. */
 function watchCheckout(within: Window, room: Room, tell?: (on: boolean) => void) {
@@ -94,8 +117,7 @@ function watchCheckout(within: Window, room: Room, tell?: (on: boolean) => void)
     // show over a checkout)
     if (now !== on) tell?.(now)
     on = now
-    // (a row turning is an attribute of it changing, and not a thing coming or going)
-  }).observe(within.document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-paying'] })
+  }).observe(within.document.body, { childList: true, subtree: true })
 }
 
 export interface FrameHandle {

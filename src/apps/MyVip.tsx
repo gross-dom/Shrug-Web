@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { ArrowRight, ChevronDown, Lock, Settings } from 'lucide-react'
+import { ArrowRight, ChevronDown, Lock, Settings, ShoppingBag } from 'lucide-react'
 import { fmtCents, onShelf, pieceOf, pieces, POINTS, soldOut, wayOf, type Order, type Price, type Product } from '../../store/shared/rules'
 import { faceOf, shotsOf } from '../../store/src/pictures'
 import { ownedAny, shelfBadge, shipsWhen } from '../../store/src/words'
@@ -13,7 +13,7 @@ import { account, ACCOUNT_DEMO, askLogIn, logIn } from '../os/account'
 import { caretAtEnd } from '../os/Account'
 import { APPS } from '../os/apps'
 import { formatter } from '../os/dates'
-import { CARD_PAGE, doors, knock, libraryDoor, SETTINGS_PAGE, shows, useDoor, type Door } from '../os/doors'
+import { CARD_PAGE, CART_PAGE, doors, knock, libraryDoor, SETTINGS_PAGE, shows, useDoor, type Door } from '../os/doors'
 import { prefersReducedMotion } from '../os/dom'
 import { focusFirst, focusLost } from '../os/focus'
 import { forget, forWhom, giveAddress, lookAs, wellFormed } from '../os/forwhom'
@@ -29,6 +29,7 @@ import { openEssay } from '../os/write-docs'
 import { addressOf, CARD, StoreBack, StoreFrame, StoreParts, type FrameHandle } from './storefront'
 import { useThen } from '../os/era'
 import { EraShop } from './EraShop'
+import { useCart } from '../../store/src/cart'
 import '../styles/desk/myvip.css'
 
 // My VIP: a store of everything sold and read in ShrugOS, picked for whoever is looking (Dom, 1 Dec: "My VIP
@@ -229,13 +230,24 @@ function MyVipToday() {
   const [page, setPage] = useState<'card' | 'store'>('store')
   /** The address a welcome is being said for, over the window (Welcome, below), while it is up. */
   const [welcome, setWelcome] = useState<string | null>(null)
+  // ---- The cart (store/src/Cart.tsx: Dom, 2 Dec, "clicking 'Own' or 'Buy' adds it to cart within the VIP app. This
+  // should automatically open the VIP app 'cart'… This bypasses the 'enter your email' stage of the VIP app"): a state
+  // of its own, the store's cart page in a frame, shown whoever is or is not known (it asks no address first: its
+  // Email field does). Its address is the desk's `?open=vip&at=cart`; the desk opens it (storefront.tsx, `cart`).
+  // The bar's one back button leads to where .VIP would otherwise be: the part they were on, or the pane. Gone from
+  // and come back to, the cart's page is made afresh (no old message: "If payment wasn't completed and I go
+  // back/forward, it should reset the view"); its lines are kept (store/src/cart.ts). Closed, .VIP opens again at
+  // its beginning (os/reopen.ts): the window is drawn afresh, and the cart is not where it opens.
+  const [cart, setCart] = useState(() => doors.get().myvip.at === CART_PAGE)
+  /** What is in the cart, for the bar's cart button: how many things. */
+  const inCart = useCart().reduce((sum, line) => sum + line.count, 0)
 
   /** Someone not logged in who has given no address: the pane asks for one. There is no way in without one. */
   const unknown = who === '' && !whom.email
   // Someone logged in who is looking at it as somebody else: what is drawn is that somebody's (os/shop.ts, `lens`)
   const lookingAs = who ? whom.as : null
   const source = useMemo(() => (lookingAs === null ? null : { store: lens, as: `out:${lookingAs}` }), [lookingAs])
-  const view: 'wait' | 'ask' | 'store' | 'thing' | 'settings' = face === 'settings' ? 'settings' : who === null ? 'wait' : unknown ? 'ask' : inside ? 'thing' : 'store'
+  const view: 'wait' | 'ask' | 'store' | 'thing' | 'settings' | 'cart' = cart ? 'cart' : face === 'settings' ? 'settings' : who === null ? 'wait' : unknown ? 'ask' : inside ? 'thing' : 'store'
   /** A thing's page is shown inside, and the part it was opened from goes to it. */
   const show = (thing: Inside) => {
     setFace('store')
@@ -270,6 +282,9 @@ function MyVipToday() {
   useDoor(
     'myvip',
     (at) => {
+      // (the cart, asked for by a store's Own, Buy or Pre-order; anything else asked for is not the cart)
+      setCart(at === CART_PAGE)
+      if (at === CART_PAGE) return
       const named = partAt(at)
       if (named) return (setFace('store'), setInside(null), setMoving(null), setPart(named))
       if (at === CARD_PAGE || at === SETTINGS_PAGE) {
@@ -284,7 +299,7 @@ function MyVipToday() {
     },
     known,
   )
-  useEffect(() => shows('myvip', view === 'settings' ? (page === 'card' ? CARD_PAGE : SETTINGS_PAGE) : view === 'thing' && inside ? inside.id : view === 'store' && part !== 'read' ? part : null), [view, page, part, inside])
+  useEffect(() => shows('myvip', view === 'cart' ? CART_PAGE : view === 'settings' ? (page === 'card' ? CARD_PAGE : SETTINGS_PAGE) : view === 'thing' && inside ? inside.id : view === 'store' && part !== 'read' ? part : null), [view, page, part, inside])
 
   // A card has a name on it: someone logged in who has not yet said what they are called is asked, as My VIP
   // opens, before their card is anything to look at
@@ -359,7 +374,7 @@ function MyVipToday() {
       // (or on the window itself, which had nothing in it yet to hand the keyboard to as it opened)
       if (!root || !(focusLost() || document.activeElement === root)) return
       if (view === 'ask') focusFirst(root.querySelector('.mv-ask input'))
-      else if (view === 'settings' || view === 'thing') focusFirst(root.querySelector('.storeback'))
+      else if (view === 'settings' || view === 'thing' || view === 'cart') focusFirst(root.querySelector('.storeback'))
       else if (before === 'settings') focusFirst(root.querySelector('.mv-cog'))
       else focusFirst(root.querySelector('.mv'))
     })
@@ -382,7 +397,9 @@ function MyVipToday() {
       {/* (behind the cog, and on a thing's page, the bar's head is the way back, as a store's is from a thing's
           page: Dom, 1 Dec, "Simple back button within all stores". From the card's own page it leads to the page
           the card is on) */}
-      {view === 'settings' ? (
+      {view === 'cart' ? (
+        <StoreBack to={APPS.myvip.name} onBack={() => setCart(false)} />
+      ) : view === 'settings' ? (
         page === 'card' ? (
           <StoreBack to="Settings" onBack={() => frame.current?.to(addressOf('yours'))} />
         ) : (
@@ -400,8 +417,15 @@ function MyVipToday() {
       ) : (
         <span className="storebar__says" />
       )}
+      {/* (while the cart has anything in it, a small button with how many, by "Viewing as", and on the pane too) */}
+      {view === 'ask' && inCart > 0 && (
+        <div className="mv-end">
+          <CartButton n={inCart} onOpen={() => setCart(true)} />
+        </div>
+      )}
       {view === 'store' && (
         <div className="mv-end">
+          {inCart > 0 && <CartButton n={inCart} onOpen={() => setCart(true)} />}
           <ViewingAs onGiven={setWelcome} />
           {/* (Dom, 1 Dec: "Put a settings cog top right inside My VIP for the existing page"; 2 Dec: "The cog should
               only show if they're logged in". It is the last thing in the bar) */}
@@ -459,6 +483,13 @@ function MyVipToday() {
               if (reached.current) setInside(null)
             }}
           />
+        </div>
+      )}
+      {/* The cart: the store's own page for it, in a frame, as a thing's page is shown inside (?solo=.VIP), dressed as
+          the window is. It is made afresh each time the cart is shown */}
+      {view === 'cart' && (
+        <div className="mv-inside mv-cart">
+          <StoreFrame room="yours" host={HOST} title="Cart, in .VIP" first={`${addressOf('yours')}&s=cart&solo=${encodeURIComponent(HOST.name)}`} dress={{ look }} />
         </div>
       )}
       {/* Behind the cog: the store's own page for what is a member's, as it always was, and the card's own page
@@ -519,6 +550,16 @@ function Welcome({ email, onDone }: { email: string; onDone: () => void }) {
         </button>
       </div>
     </div>
+  )
+}
+
+/** The cart's button in .VIP's bar: a bag and how many things are in the cart. It opens the cart. */
+function CartButton({ n, onOpen }: { n: number; onOpen: () => void }) {
+  return (
+    <button type="button" className="mv-cart-btn" aria-label={`Cart, ${n} ${n === 1 ? 'item' : 'items'}`} title="Cart" onClick={onOpen}>
+      <ShoppingBag size={16} strokeWidth={1.9} aria-hidden />
+      <span aria-hidden>{n}</span>
+    </button>
   )
 }
 

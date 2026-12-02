@@ -28,6 +28,8 @@ export const CARD_PAGE = 'card'
  * where a store's receipt leads ("View in My VIP"); and on one of the three parts of its store, which go by
  * their own names in small letters (`read` is its front, and is not said: apps/MyVip.tsx). */
 export const SETTINGS_PAGE = 'settings'
+/** …and on its cart (store/src/Cart.tsx: Dom, 2 Dec), which is where a store's Own, Buy and Pre-order lead. */
+export const CART_PAGE = 'cart'
 
 /** What Read's door is asked for, to open a book of its Library in the reader: `library:` and the book's name
  * as an address writes one (`library:in-their-words`). Anything else it is asked for is a book of the Book

@@ -494,94 +494,63 @@ exports.realErrors = (errors) => [...new Set(errors)].filter((e) => !/\[vite\]|f
 /** The address the checks type at a checkout: its parts, each for its own field, and the lines it is kept as. */
 exports.ADDRESS = { name: 'Riley Chen', line1: '1 Example St', line2: '', city: 'San Francisco', state: 'CA', zip: '94110' }
 exports.ADDRESS_LINES = 'Riley Chen\n1 Example St\nSan Francisco, CA 94110'
-/** The address `A.address` was last asked to give where checkout itself does not ask one: it is typed on Stripe's
- * page (the demo's stand-in for it) by the next `A.card`. */
-let toGive = null
-/** Gives an address for where a thing goes: the checks' own, with whatever parts are given in place of its own.
- * Where checkout asks it itself, a part at a time (store/src/address.tsx: with nothing left to pay), it is typed
- * there; anywhere else it is Stripe's page that asks it (Dom, 2 Dec: "pop open a Stripe checkout page"), and it is
- * typed there by the next `A.card`. `frame` is the store's frame. */
-exports.address = async (frame, parts = {}) => {
-  const to = { ...exports.ADDRESS, ...parts }
-  if (!(await frame.locator('.co-addr').first().isVisible().catch(() => false))) {
-    toGive = to
-    return
-  }
-  const box = frame.locator('.co-addr').first()
-  for (const [field, typed] of [['name', to.name], ['address-line1', to.line1], ['address-line2', to.line2], ['city', to.city], ['state', to.state], ['postal-code', to.zip]]) await box.locator(`input[name="${field}"]`).fill(typed)
-}
-/** The selector of what is shown and can be pressed: not hidden, and not in the face of a row that has turned away. */
-const SEEN = ':not(.ui-own__face[inert] *):not(.ui-own__pay[inert] *)'
-/** Presses a product's button to pay for it (store/src/Product.tsx): on a piece's page or a book's, on the desk, its
- * row turns into the two ways to pay in place (Dom, 2 Dec: "after I click 'own' that space animates simply into
- * the two buttons above… removing the 'checkout' step"), and this waits for them; a chair's "Buy" (left as it was)
- * leads to its checkout page, and this waits for the two ways there. `frame` is the store's frame. */
+/** .VIP's cart (store/src/Cart.tsx, in .VIP's window: apps/MyVip.tsx), as a frame of the page: where every Own, Buy
+ * and Pre-order leads since Dom's third list of 2 Dec ("clicking 'Own' or 'Buy' adds it to cart within the VIP app.
+ * This should automatically open the VIP app 'cart'"). `page` is the desk's page. */
+exports.cartOf = (page) => page.frameLocator('.wf[data-app="myvip"] .mv-cart iframe.storewin__frame')
+/** Presses a product's button to buy it (store/src/Product.tsx): Own, Buy or Pre-order puts it in the cart, and the
+ * desk opens .VIP's window, in front, on its cart; this waits for the cart's page to have it, and gives back the
+ * cart's frame (`A.cartOf`). `frame` is the store's frame (a FrameLocator) whose page's button is pressed. */
 exports.buy = async (frame) => {
-  if (await frame.locator(`.pay-ways .pay-by-card${SEEN}`).count()) return
-  await frame.locator('.ui-own__face .ui-btn, .ui-own > .ui-btn, .ui-col .ui-btn').first().click()
-  await frame.locator(`.pay-ways .pay-by-card${SEEN}`).first().waitFor({ timeout: 20000 })
-  await frame.locator('.ui-own--turns[data-paying], .ui-col.co').first().waitFor({ timeout: 10000 })
+  const page = frame.owner().page()
+  const before = await page.evaluate(() => { try { return JSON.parse(localStorage.getItem('shrug:cart.v1') ?? '[]').reduce((n, line) => n + line.count, 0) } catch { return 0 } })
+  const row = frame.locator('.ui-own .ui-btn')
+  await ((await row.count()) ? row : frame.locator('.ui-col .ui-btn')).first().click()
+  await page.waitForFunction((had) => { try { return JSON.parse(localStorage.getItem('shrug:cart.v1') ?? '[]').reduce((n, line) => n + line.count, 0) > had } catch { return false } }, before, { timeout: 10000 })
+  const cart = exports.cartOf(page)
+  await cart.locator('.cx-line').first().waitFor({ timeout: 20000 })
+  return cart
 }
-/** "Pay with card" (store/src/Pay.tsx: Dom, 2 Dec, "once the user clicks 'pay with card' we should pop open a Stripe
- * checkout page"): turns the row to the two ways first where it is not (`buy`), presses it, and waits for the window
- * it opens and for the column to wait on it, "Complete on Stripe". The window is given back (a Playwright page: in the
- * demo, its stand-in for Stripe's page, stripe.tsx). `frame` is the store's frame (a FrameLocator), or a page whose
- * own checkout it is (the phone's tray, where there is no row to turn). */
-exports.byCard = async (frame) => {
-  const page = typeof frame.owner === 'function' ? frame.owner().page() : frame
-  if (typeof frame.owner === 'function' && !(await frame.locator(`.pay-ways .pay-by-card${SEEN}`).count())) await exports.buy(frame)
-  const opened = page.context().waitForEvent('page', { timeout: 20000 })
-  await frame.locator(`.pay-ways .pay-by-card${SEEN}`).first().click()
-  const win = await opened
-  await win.waitForLoadState('domcontentloaded')
-  await frame.locator('.pay-waiting').waitFor({ timeout: 10000 })
-  return win
-}
-/** A product's row as it stands (Product.tsx, `Turn`), for `frame.locator('.ui-own--turns').evaluate(A.row)`: whether
- * it has turned to the two ways (`paying`); what its face says and its button; the two ways, each with what it says
- * (Apple Pay by its name), whether it is Apple's own element, its words where it is not, its style, its box, its
- * corners; whether the face that is not showing can be reached (`hiddenReached`: it never should); the quiet line
- * under it where the card's window was closed without paying; the row's box; and where the keyboard is. */
+/** A product's row as it stands (Product.tsx: a piece's, a book's or a chair's price and how it stands, with its
+ * button beside it), for `frame.locator('.ui-own').first().evaluate(A.row)`: what it says and its button, whether that
+ * is the plain white button, its box, and whether anything in it is a way to pay (`pays`: never, since the cart). */
 exports.row = (row) => {
   const box = (el) => { const r = el.getBoundingClientRect(); return { left: Math.round(r.left), top: Math.round(r.top), wide: Math.round(r.width), tall: Math.round(r.height) } }
-  const face = row.querySelector('.ui-own__face')
-  const pay = row.querySelector('.ui-own__pay')
-  const on = document.activeElement
-  const showing = (el) => !!el && getComputedStyle(el).visibility === 'visible' && !el.hasAttribute('inert')
-  const ways = [...row.querySelectorAll('.pay-ways > .pay-apple, .pay-ways > .ui-btn')].map((b) => ({ says: b.matches('.pay-apple') ? b.getAttribute('aria-label') : b.textContent.trim(), role: b.getAttribute('role') ?? b.tagName.toLowerCase(), apple: !!b.querySelector('apple-pay-button'), type: b.querySelector('apple-pay-button')?.getAttribute('type') ?? null, words: b.matches('.pay-apple') && !b.querySelector('apple-pay-button') ? b.textContent.trim() : null, style: b.getAttribute('data-style'), stop: b.tabIndex, ...box(b), round: parseFloat(getComputedStyle(b).borderTopLeftRadius), ground: getComputedStyle(b).backgroundColor, ink: getComputedStyle(b).color }))
+  const button = row.querySelector('.ui-btn')
   return {
-    paying: row.hasAttribute('data-paying'),
-    face: face ? { says: face.querySelector('.ui-own__says')?.innerText.replace(/\s+/g, ' ').trim() ?? null, button: face.querySelector('.ui-btn')?.textContent.trim() ?? null, plain: !!face.querySelector('.ui-btn.plain'), showing: showing(face), ...box(face.querySelector('.ui-btn') ?? face) } : null,
-    showing: showing(pay),
-    ways,
-    paysLine: pay?.querySelector('.pay-paying')?.textContent.trim() ?? null,
-    hiddenReached: [face, pay].filter((el) => el && !showing(el)).some((el) => el.contains(on)),
-    missed: row.parentElement?.querySelector(':scope > .pay-missed')?.textContent.trim() ?? null,
+    says: row.querySelector('.ui-own__says')?.innerText.replace(/\s+/g, ' ').trim() ?? null,
+    button: button?.textContent.trim() ?? null,
+    plain: !!row.querySelector('.ui-btn.plain'),
+    pays: !!row.querySelector('.pay-ways, .pay-apple, apple-pay-button'),
+    buttonBox: button ? box(button) : null,
     ...box(row),
-    keyboard: on && row.contains(on) ? (on.getAttribute('aria-label') || on.textContent.trim()) : null,
   }
 }
-/** The email the checks give Stripe's page where it begins with none (a visitor's). */
+/** The email the checks give the cart where its Email field begins empty (nobody known). */
 exports.PAYER = 'payer@example.test'
-/** Pays by card, as the demo has it: "Pay with card", and on its stand-in for Stripe's page the email (the one given
- * here, or the one it begins with, or `A.PAYER` where it begins with none) and, for a thing that is posted, where it
- * goes (the one `A.address` was asked to give, or the checks' own); then its one button, and the window closes
- * itself. Gives back the window, closed. */
-exports.card = async (frame, email) => {
-  const win = await exports.byCard(frame)
-  const mail = win.locator('input[name="email"]')
+/** Types an address in the cart's Shipping address fields: the checks' own, with whatever parts are given in place
+ * of its own. `cart` is the cart's frame (`A.cartOf`, `A.buy`), or a page whose own cart it is. */
+exports.address = async (cart, parts = {}) => {
+  const to = { ...exports.ADDRESS, ...parts }
+  for (const [field, typed] of [['name', to.name], ['address-line1', to.line1], ['address-line2', to.line2], ['city', to.city], ['postal-code', to.zip]]) await cart.locator(`.cx-pay input[name="${field}"]`).fill(typed)
+  await cart.locator('.cx-pay select[name="state"]').selectOption(to.state)
+}
+/** Pays for the cart by card, as the demo has it: Email (the one given here, or the one it begins with, or `A.PAYER`
+ * where it begins empty), where it goes for a posted thing (the checks' own address, where its fields are empty),
+ * the test card it begins with, and Pay; and waits for the receipt, "It’s yours.". Gives back the receipt's words. */
+exports.card = async (cart, email) => {
+  const mail = cart.locator('.cx-pay input[name="email"]')
   await mail.waitFor({ timeout: 20000 })
   if (email !== undefined) await mail.fill(email)
   else if (!(await mail.inputValue())) await mail.fill(exports.PAYER)
-  if (await win.locator('.co-addr').count()) {
-    const to = toGive ?? exports.ADDRESS
-    for (const [field, typed] of [['name', to.name], ['address-line1', to.line1], ['address-line2', to.line2], ['city', to.city], ['state', to.state], ['postal-code', to.zip]]) await win.locator(`.co-addr input[name="${field}"]`).fill(typed)
-  }
-  toGive = null
-  const closed = win.waitForEvent('close', { timeout: 20000 })
-  await win.locator('.sx .ui-btn').click()
-  await closed
-  return win
+  const name = cart.locator('.cx-pay input[name="name"]')
+  if ((await name.count()) && !(await cart.locator('.cx-pay input[name="address-line1"]').inputValue())) await exports.address(cart, (await name.inputValue()) ? { name: await name.inputValue() } : {})
+  const pay = cart.locator('.cx-go')
+  await pay.waitFor({ timeout: 10000 })
+  await cart.locator('.cx-go:not([disabled])').waitFor({ timeout: 10000 })
+  await pay.click()
+  await cart.locator('.cx-done').waitFor({ timeout: 20000 })
+  return cart.locator('.cx-done').evaluate((el) => el.innerText.replace(/\s*\n\s*/g, ' | '))
 }
 /** Takes the slider on a piece's page in Own to one of its stops, by name (VIP, Acrylic, Museum), with the
  * keyboard: Home, and then a step to the right for each stop until it is there (store/src/slide.tsx). A
@@ -605,57 +574,48 @@ exports.said = (el) => {
   for (const list of el.querySelectorAll('select')) said = said.replace(list.innerText, list.selectedOptions[0]?.textContent ?? '')
   return said.replace(/\s*\n\s*/g, ' | ')
 }
-/** Checkout, as the store's pages set it out (Dom, 2 Dec: one page, with nothing to fill in, the sum and the code
- * small, and the two ways to pay on one line; and while "Pay with card"'s window is open, the page that waits for
- * it, "Complete on Stripe"), for `frame.locator('.ui-col.co').evaluate(A.checkout)`. Which page is shown (`step`:
- * the ways to pay, or waiting), its heading and the way back beside it; its parts from its head down, a word for
- * each, and whether each stands under the one before; the quiet line for the sum (`line`, its figure `sum`, and how
- * it stands, `stands`), what the sum is made of under it (`made`), and how many tables of sums there are (`rows`,
- * which is none), and how many fields there are to fill in (`inputs`); the points being used and their slider, where there are points; the line for a code (`code`: what
- * it says, whether its field is open, and that field); the buttons that pay, in their order, Apple's button among
- * them (`apple`), each with what it says, its size, its corners, its type, its top, and whether it is whole in sight
- * under the heading; the address on file, where it is said in a line; the fields for an address (where nothing is
- * left to pay), each with what it is called, what it tells a browser it is, the keyboard it asks for and what is in
- * it; what is said to be wrong with the address; what is said, quietly, of a payment not completed (`missed`); the
- * waiting page's words (`waits`); where the keyboard is; and how far the column runs past its room. */
-exports.checkout = (col) => {
-  const c = col.getBoundingClientRect()
-  const head = col.querySelector('.co-head')?.getBoundingClientRect()
-  const shown = (el) => el.getClientRects().length > 0
-  const parts = [...col.querySelectorAll('.co-head, .ui-item, .ui-pair, .co-sum, .co-line > .ui-own__says, .co-code, .pay-missed, .pay-apple, .ui-btn, .co-to, .co-addr, .pay-waiting > .t-words, .pay-spin, .pay-cancel')].filter(shown)
-  const word = (el) => (el.matches('.co-head') ? 'heading' : el.matches('.ui-item') ? 'what it is' : el.matches('.ui-pair') ? 'name and email' : el.matches('.co-sum') ? 'points' : el.matches('.ui-own__says') ? 'the sum' : el.matches('.co-code') ? 'code' : el.matches('.pay-missed') ? 'not completed' : el.matches('.pay-apple') ? 'Apple Pay' : el.matches('.co-to') ? 'address on file' : el.matches('.co-addr') ? 'address fields' : el.matches('.t-words') ? 'what to do' : el.matches('.pay-spin') ? 'spinner' : el.textContent.trim())
-  const tops = parts.map((el) => el.getBoundingClientRect().top)
-  const seen = (el) => { const r = el.getBoundingClientRect(); return r.top >= (head?.bottom ?? c.top) - 1 && r.bottom <= c.bottom + 1 }
+/** The cart's page (store/src/Cart.tsx), as it is set out, for `cart.locator('.cx').evaluate(A.checkout)`: its lines
+ * (each with its name, which one it is, its Qty, its price, whether − and + can be pressed, and whether it has its
+ * picture), its sums (Subtotal, Shipping, Total due), whether the summary is beside the form or over it (`columns`),
+ * the form's fields in their order, each with its group's heading and label, what it is called, its placeholder,
+ * what is in it, and which group box it is in (`box`: fields in the same box share one rounded box), Apple Pay and
+ * the line under it, the one button (what it says, whether it is asleep), the demo's line by it, what is said where
+ * it did not go through (`said`), the receipt where there is one, and whether the cart is empty (`empty`). */
+exports.checkout = (main) => {
   const text = (el) => el?.innerText.replace(/\s*\n\s*/g, ' | ').trim() ?? null
-  const field = col.querySelector('.co-code__in')
-  const on = document.activeElement
-  const says = (b) => (b.matches('.pay-apple') ? (b.getAttribute('aria-label') ?? 'Apple Pay') : b.textContent.trim())
+  const shown = (el) => el.getClientRects().length > 0
+  const sum = main.querySelector('.cx-sum')?.getBoundingClientRect()
+  const pay = main.querySelector('.cx-pay')?.getBoundingClientRect()
+  const boxes = [...main.querySelectorAll('.cx-group')]
+  const go = main.querySelector('.cx-go')
+  const apple = main.querySelector('.cx-pay .pay-apple')
   return {
-    parts: parts.map(word).join(' > '),
-    down: tops.every((top, i) => i === 0 || top >= tops[i - 1] - 0.5),
-    /** Which page of checkout is shown: the ways to pay, or waiting on the card's window. */
-    step: [...col.querySelectorAll('.pay-waiting')].some(shown) ? 'waiting' : 'ways',
-    heading: col.querySelector('.co-head h1')?.textContent.trim() ?? null,
-    back: col.querySelector('.co-head .ui-round')?.getAttribute('aria-label') ?? null,
-    line: text(col.querySelector('.co-line > .ui-own__says')),
-    sum: text(col.querySelector('.co-line > .ui-own__says b')),
-    stands: text(col.querySelector('.co-line > .ui-own__says span')),
-    lineType: (() => { const b = col.querySelector('.co-line > .ui-own__says'); return b ? getComputedStyle(b).fontSize : null })(),
-    made: text(col.querySelector('.co-made')),
-    rows: col.querySelectorAll('.ui-card.rows').length,
-    inputs: [...col.querySelectorAll('input, select, textarea')].filter(shown).length,
-    points: text(col.querySelector('.co-pts__says')),
-    slider: !!col.querySelector('.co-pts input[type=range]'),
-    code: (() => { const line = col.querySelector('.co-code'); return line ? { says: text(line), open: !!field, field: field ? { says: field.placeholder, tall: Math.round(field.getBoundingClientRect().height), bad: field.getAttribute('aria-invalid') === 'true' } : null, told: text(col.querySelector('.co-code__said')) } : null })(),
-    pays: [...col.querySelectorAll('.ui-btn, .pay-apple')].filter(shown).map((b) => { const r = b.getBoundingClientRect(); return { says: says(b), apple: !!b.querySelector('apple-pay-button'), words: b.matches('.pay-apple') && !b.querySelector('apple-pay-button') ? b.textContent.trim() : null, style: b.getAttribute('data-style'), tall: Math.round(r.height), wide: Math.round(r.width), top: Math.round(r.top), left: Math.round(r.left), round: parseFloat(getComputedStyle(b).borderTopLeftRadius), type: getComputedStyle(b).fontSize, ground: getComputedStyle(b).backgroundColor, ink: getComputedStyle(b).color, seen: seen(b), off: !!b.disabled || b.getAttribute('aria-disabled') === 'true' } }),
-    onFile: text(col.querySelector('.co-to')),
-    fields: [...col.querySelectorAll('.co-addr input, .co-addr select')].filter(shown).map((el) => ({ name: el.name, said: el.closest('label')?.querySelector('.sr')?.textContent ?? '', fills: el.getAttribute('autocomplete'), keys: el.getAttribute('inputmode') ?? '', has: el.tagName === 'SELECT' ? (el.selectedOptions[0]?.textContent ?? '') : el.value, bad: el.getAttribute('aria-invalid') === 'true', seen: seen(el) })),
-    told: text(col.querySelector('.co-addr__said')) || null,
-    missed: text([...col.querySelectorAll('.pay-missed')].find(shown)),
-    waits: text([...col.querySelectorAll('.pay-waiting')].find(shown)),
-    keyboard: on && col.contains(on) ? on.getAttribute('name') || on.textContent.trim().slice(0, 40) : null,
-    over: col.scrollHeight - col.clientHeight,
-    scrolled: Math.round(col.scrollTop),
+    empty: text(main.querySelector('.cx-empty')),
+    lines: [...main.querySelectorAll('.cx-line')].map((li) => ({ name: text(li.querySelector('.cx-what b')), which: text(li.querySelector('.cx-which:not(.cx-unavailable)')), qty: text(li.querySelector('.cx-qty > span')), price: text(li.querySelector('.cx-price')), fewer: !li.querySelector('.cx-step button:first-child')?.disabled, more: !li.querySelector('.cx-step button:last-child')?.disabled, picture: !!li.querySelector('.cx-pic img'), off: li.hasAttribute('data-off') })),
+    sums: Object.fromEntries([...main.querySelectorAll('.cx-sums > div')].map((row) => [text(row.querySelector('dt')), text(row.querySelector('dd'))])),
+    totalStronger: (() => { const t = main.querySelector('.cx-sums .cx-total dt'); const s = main.querySelector('.cx-sums > div:first-child dt'); return !!t && !!s && Number(getComputedStyle(t).fontWeight) > Number(getComputedStyle(s).fontWeight) })(),
+    columns: sum && pay ? (pay.left >= sum.right - 1 ? 'side by side' : pay.top >= sum.bottom - 1 ? 'summary first' : 'overlapping') : null,
+    apple: apple ? { says: apple.getAttribute('aria-label'), type: apple.querySelector('apple-pay-button')?.getAttribute('type') ?? null, wide: Math.round(apple.getBoundingClientRect().width), formWide: Math.round(pay?.width ?? 0), first: main.querySelector('.cx-pay')?.firstElementChild?.contains(apple) ?? false } : null,
+    or: text(main.querySelector('.cx-or')),
+    heads: [...main.querySelectorAll('.cx-pay .cx-head, .cx-pay .cx-label')].filter(shown).map((el) => el.textContent.trim()),
+    fields: [...main.querySelectorAll('.cx-pay input:not([type=checkbox]):not([tabindex="-1"]), .cx-pay select')].filter(shown).map((el) => ({
+      name: el.name,
+      label: el.closest('label')?.querySelector('.sr')?.textContent ?? (el.id ? main.querySelector(`label[for="${el.id}"]`)?.textContent.trim() : '') ?? '',
+      placeholder: el.tagName === 'SELECT' ? null : el.placeholder,
+      has: el.tagName === 'SELECT' ? (el.selectedOptions[0]?.textContent ?? '') : el.value,
+      first: el.tagName === 'SELECT' ? (el.options[0]?.value === '' ? el.options[1]?.textContent : el.options[0]?.textContent) ?? null : null,
+      box: boxes.findIndex((box) => box.contains(el)),
+      beside: (() => { const pair = el.closest('.cx-pair'); return pair ? [...pair.querySelectorAll('input, select')].map((one) => one.name) : null })(),
+      remembers: el.getAttribute('autocomplete'),
+    })),
+    same: (() => { const box = main.querySelector('.cx-check'); return box ? { says: text(box), checked: box.querySelector('input').checked } : null })(),
+    button: go ? { says: go.textContent.trim(), asleep: go.disabled, ground: getComputedStyle(go).backgroundColor, ink: getComputedStyle(go).color, wide: Math.round(go.getBoundingClientRect().width) } : null,
+    demo: text(main.querySelector('.cx-demo')),
+    said: text(main.querySelector('.cx-said:not(.cx-probe *)')),
+    stripe: !!main.querySelector('iframe[name^="__privateStripe"], .cx-stripe iframe'),
+    marks: /Powered by Stripe|\bLink\b|Save my information/i.test(main.querySelector('.cx-pay')?.innerText ?? ''),
+    paying: text(main.querySelector('.pay-paying')),
+    receipt: main.querySelector('.cx-done') ? { head: text(main.querySelector('.cx-done h1')), words: text(main.querySelector('.cx-done .t-words')), rows: [...main.querySelectorAll('.cx-paid > div')].map((row) => [text(row.querySelector('dt')), text(row.querySelector('dd'))]), buttons: [...main.querySelectorAll('.cx-done button, .cx-done a')].map((b) => b.textContent.trim()) } : null,
   }
 }
 // A photograph of the store's is kept at three sizes, and the browser asks for the one that suits where it is

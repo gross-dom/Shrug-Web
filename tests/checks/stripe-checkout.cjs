@@ -1,255 +1,318 @@
-// Paying for a piece or a book where it is: no checkout page (store/src/Product.tsx, store/src/Pay.tsx,
-// store/src/stripe.tsx: Dom, 2 Dec, second page). "Instead of moving to this page, can we build it so that after I
-// click 'own' that space animates simply into the two buttons above, using a simple sliding motion and then I can
-// just click on one of them within the same page — removing the 'checkout' step in the process? Fine to kill the
-// add a code thingy entirely." So the row under a piece's slider (and under a book's words) turns into Apple Pay and
-// "Pay with card", in place, with one short slide, and nothing else on the page moves; Escape, or another way of the
-// piece, turns it back. "Pay with card" opens Stripe's page in a window of its own while the column waits, "Complete
-// on Stripe"; the window's stand-in shows what is bought, with its picture ("This should include the image of the
-// product at the top"). Apple Pay is Apple's own button, type plain ("The simple 'plain' option here will work"),
-// and pressing it does something in the demo ("Add a demo experience for 'pay with apple pay' even if it just goes
-// to the success screen"): it takes a moment, as a wallet would, and is "It's yours." A book of Shrug's is set out as
-// a piece is ("just show pre-order / title / description / and then show $60 (.) Ships in 2-3 weeks (pre-order) and
-// use the same styling as in the ArtStore"), and its row turns the same way. And the receipt, with no buttons under
-// it, runs to its foot in the smallest window.
+// The cart, which is the checkout (store/src/Cart.tsx, store/src/cart.ts, the cart's state in src/apps/MyVip.tsx;
+// Dom's third list of 2 Dec): "Commerce should now happen exclusively in the VIP app. Keep existing pages as they
+// are, but clicking 'Own' or 'Buy' adds it to cart within the VIP app. This should automatically open the VIP app
+// 'cart', which is a simple, reskinned version of Stripe checkout… This bypasses the 'enter your email' stage of the
+// VIP app, and auto selects the email address as part of the checkout experience. Make sure we're copying the fields
+// from Stripe checkout exactly. Once checkout is completed, they can then return to the VIP experience 'Go to my VIP'
+// which is viewing as the email they just gave us." / "Remove 'Nothing was taken.' after 'The payment wasn’t
+// completed.'" / "If payment wasn't completed and I go back/forward, it should reset the view."
 //
-// The checks never reach Apple or Stripe. Apple's script is answered by the checks' stand-in for it (lib.cjs,
-// `APPLE_PAY`), which behaves as awkwardly as Apple's own was seen to (it hides itself from the keyboard and from a
-// reader, and a click on it goes no further than it), or is not answered at all; the window is the demo's own
-// stand-in for Stripe's page, which says so.
+// (The file keeps its name, from when it held Stripe's hosted page in a window of its own: the cart replaced it.)
+// What it holds:
+// - each kind of page's button (a piece in Own, a book of Shrug's in Read, ModRetro's Chromatic book, a chair in WS,
+//   a piece's page inside .VIP) puts its thing in the cart and opens .VIP, in front, on the cart, with nobody known,
+//   the page behind left as it was; and nothing on a product's page turns into ways to pay any more;
+// - things from different stores in one cart, a Qty changed, one removed, and the sums;
+// - the form's fields in Stripe's order, with Stripe's labels, placeholders and groups (`FORM`, below: a change to it
+//   is a deliberate one), dark and light; the one button asleep until the form is whole; Stripe's test card in it,
+//   typed over, and nothing of a card in any storage after paying; no Link, no "Save my information", no Stripe mark;
+// - Pay, and Apple Pay, each to one receipt for the whole cart, the cart empty after, and "Go to my VIP" viewing as
+//   the address that paid; Email begun with an address .VIP knows;
+// - the cart's button in .VIP's bar, with how many; an old message gone after leaving the cart and coming back; no
+//   "Nothing was taken." anywhere; the cart kept over closing .VIP, which opens again at its beginning; axe.
+// The checks never reach Apple or Stripe: Apple's script is the checks' stand-in for it (lib.cjs, `APPLE_PAY`).
 //   node stripe-checkout.cjs http://127.0.0.1:4312/
 const A = require('./lib.cjs')
+const path = require('path')
 const BASE = process.argv[2] || A.BASE
+const AXE = (() => {
+  try {
+    return require.resolve('axe-core/axe.min.js')
+  } catch {
+    return path.join(__dirname, '..', 'axe', 'node_modules', 'axe-core', 'axe.min.js')
+  }
+})()
 
 let failed = 0
 const check = (name, ok, detail = '') => {
   if (!ok) failed++
-  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `  (${detail})` : ''}`)
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail && !ok ? `  (${detail})` : ''}`)
 }
 
-const WIN = '.wf[data-app="store"]'
-/** The desk, light or dark, open in Own on Becoming Steve Jobs at Museum ($340), or wherever `at` says. */
-async function openAt(browser, look, opts = {}) {
-  const t = A.keeping(await A.open(browser, { device: 'desktop', base: BASE, goto: false, applePay: opts.applePay, reducedMotion: opts.reducedMotion }))
-  t.apple = []
-  t.page.on('request', (r) => r.url().includes('applepay.cdn-apple.com') && t.apple.push(r.url()))
+/** The cart's form, as Stripe Checkout sets it out for a posted thing paid by card: each field's name (as the page
+ * names it), what it is to a reader, its placeholder (none for a select: what it begins on), and which group it is in
+ * (fields of one group share one rounded box). Held here, so that a change to the form is a deliberate one. */
+const FORM = [
+  ['email', 'Email', 'email@example.com', 'email'],
+  ['name', 'Full name', 'Full name', 'address'],
+  ['country', 'Country or region', null, 'address'],
+  ['address-line1', 'Address', 'Address', 'address'],
+  ['address-line2', 'Address line 2', 'Address line 2', 'address'],
+  ['city', 'City', 'City', 'address'],
+  ['postal-code', 'ZIP', 'ZIP', 'address'],
+  ['state', 'State', null, 'address'],
+  ['cardnumber', 'Card number', '1234 1234 1234 1234', 'card'],
+  ['exp-date', 'Expiration date', 'MM / YY', 'card'],
+  ['cvc', 'Security code', 'CVC', 'card'],
+]
+/** The headings and labels over the form's groups, in their order. */
+const HEADS = ['Shipping information', 'Email', 'Shipping address', 'Payment details', 'Card information']
+/** …and where the billing is not the shipping: the card's holder, and the billing country and ZIP. */
+const BILLING = [
+  ['ccname', 'Cardholder name', 'Full name on card'],
+  ['billing-country', 'Country or region', null],
+  ['billing-postal-code', 'ZIP', 'ZIP'],
+]
+
+const VIP = '.wf[data-app="myvip"]'
+/** The desk, light or dark, opened at an address (`at`), with whatever the session already says. */
+async function desk(browser, look, at, before) {
+  const t = A.keeping(await A.open(browser, { device: 'desktop', base: BASE, goto: false }))
   await t.page.addInitScript((look) => localStorage.setItem('shrug:appearance.v1', look), look)
-  await t.page.goto(BASE + `?still&empty&${opts.at ?? 'open=artstore&at=art-2-framed'}`, { waitUntil: 'load', timeout: 90000 })
-  const app = opts.app ?? 'store'
-  await t.page.waitForSelector(`.wf[data-app="${app}"][data-open]`, { timeout: 30000 })
-  t.f = t.page.frameLocator(`.wf[data-app="${app}"] iframe.storewin__frame`)
-  await t.f.locator('.ui-own .ui-btn').first().waitFor({ timeout: 30000 })
-  await t.page.waitForTimeout(900)
+  if (before) await t.page.addInitScript(before)
+  await t.page.goto(BASE + `?still&empty&${at}`, { waitUntil: 'load', timeout: 90000 })
   return t
 }
-const rowOf = (f) => f.locator('.ui-own--turns').evaluate(A.row)
-/** Where each thing on a product's page stands: what must not move when its row turns. */
-const placesOf = (f) => f.locator('section.ui-col').first().evaluate((col) => [...col.querySelectorAll('.ui-name h1, .ui-name .ui-said, .ui-ways, .ui-slide, .ui-own--turns')].map((el) => { const r = el.getBoundingClientRect(); return `${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.width)}x${Math.round(r.height)}` }).join(' '))
-/** Keeps what `window.open` is asked in the store's frame, and lets a check make the browser refuse it. */
-const spyOnOpen = (f) =>
-  f.locator('body').evaluate(() => {
-    if (window.__opened) return
-    const real = window.open
-    window.__opened = []
-    window.__refuse = false
-    window.open = function (...asked) {
-      window.__opened.push(asked)
-      return window.__refuse ? null : real.apply(this, asked)
-    }
-  })
-const opened = (f) => f.locator('body').evaluate(() => window.__opened)
-/** The two ways side by side, filling the row: one line, as wide and as tall as each other, the same corners. */
-const filling = (row) => row.ways.length === 2 && Math.abs(row.ways[0].top - row.ways[1].top) <= 1 && Math.abs(row.ways[0].wide - row.ways[1].wide) <= 1 && row.ways[0].tall === row.ways[1].tall && row.ways[0].round === row.ways[1].round && row.ways[0].left === row.left && Math.abs(row.ways[1].left + row.ways[1].wide - (row.left + row.wide)) <= 1
-const receiptOf = (f) => f.locator('section.ui-col[aria-label="Receipt"]').evaluate((col) => ({ said: col.innerText.replace(/\s*\n\s*/g, ' | '), checks: col.querySelectorAll('.ui-check').length, heads: [...col.querySelectorAll('h1')].map((h) => h.textContent), buttons: [...col.querySelectorAll('.ui-btn')].map((b) => b.textContent.trim()) }))
-const ordersIn = (f) => f.locator('body').evaluate(() => JSON.parse(localStorage.getItem('shrugdemo.store.v3') ?? '{}').orders?.length ?? 0)
+/** Goes to another address on the same desk (the cart, kept in this browser, is kept). */
+const goTo = async (t, at) => {
+  await t.page.goto(BASE + `?still&empty&${at}`, { waitUntil: 'load', timeout: 90000 })
+}
+const frameOf = (p, app, inside = 'iframe.storewin__frame') => p.frameLocator(`.wf[data-app="${app}"] ${inside}`)
+/** Which window is in front, and the desk's address. */
+const front = (p) => p.evaluate(() => ({ app: document.querySelector('.wf[data-active]')?.getAttribute('data-app') ?? null, at: location.search }))
+/** .VIP's bar: the way back, the cart's button and what it says, "Viewing as", and the face it is on. */
+const barOf = (p) =>
+  p.evaluate((W) => {
+    const w = document.querySelector(W)
+    const text = (el) => (el ? el.textContent.replace(/\s+/g, ' ').trim() : null)
+    return { face: w?.querySelector('.myvip')?.getAttribute('data-face') ?? null, back: text(w?.querySelector('.mvbar .storeback')), cart: w?.querySelector('.mv-cart-btn')?.getAttribute('aria-label') ?? null, count: text(w?.querySelector('.mv-cart-btn')), as: text(w?.querySelector('.mv-as__who')), beside: (() => { const c = w?.querySelector('.mv-cart-btn'); const v = w?.querySelector('.mv-as'); return !!c && !!v && c.parentElement === v.closest('.mv-end') && c.getBoundingClientRect().right <= v.getBoundingClientRect().left })(), tab: text(w?.querySelector('[role=tab][aria-selected=true]')) }
+  }, VIP)
+const cartOf = (t) => A.cartOf(t.page)
+const read = (t) => cartOf(t).locator('.cx').evaluate(A.checkout)
+const inCart = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('shrug:cart.v1') ?? '[]'))
+/** Everything kept in the browser's storages, the desk's and each frame's, as one text. */
+const stored = (p) => p.evaluate(() => { const all = (s) => Object.keys(s).map((k) => `${k}=${s.getItem(k)}`).join('\n'); const frames = [...document.querySelectorAll('iframe')].map((f) => { try { return all(f.contentWindow.localStorage) + all(f.contentWindow.sessionStorage) } catch { return '' } }); return [all(localStorage), all(sessionStorage), ...frames].join('\n') })
+const axeIn = async (frame, name) => {
+  await frame.addScriptTag({ path: AXE }).catch(() => {})
+  const res = await frame.evaluate(async () => (await window.axe.run(document, { resultTypes: ['violations'] })).violations.map((v) => `${v.id}: ${v.nodes.slice(0, 2).map((n) => n.target.join(' ')).join(', ')}`))
+  check(`axe: ${name}`, res.length === 0, res.join(' | '))
+}
+const axeOn = async (p, name, scope) => {
+  await p.addScriptTag({ path: AXE }).catch(() => {})
+  const res = await p.evaluate(async (scope) => (await window.axe.run(document.querySelector(scope), { resultTypes: ['violations'] })).violations.map((v) => `${v.id}: ${v.nodes.slice(0, 2).map((n) => n.target.join(' ')).join(', ')}`), scope)
+  check(`axe: ${name}`, res.length === 0, res.join(' | '))
+}
+/** The cart's frame, once its page is there. */
+const cartFrame = async (t) => {
+  const page = t.page.frames().find((f) => f.url().includes('s=cart'))
+  return page
+}
 
 ;(async () => {
   const browser = await A.launch()
 
-  // ---- A piece, on a dark desk, as a visitor: Apple's script is the checks' stand-in
-  let t = await openAt(browser, 'dark')
+  // ---- Dark, nobody known: each kind of page's button
+  let t = await desk(browser, 'dark', 'open=artstore&at=art-2-framed')
   let p = t.page
-  let f = t.f
-  let row = await rowOf(f)
-  const before = await placesOf(f)
-  check('a piece’s row says its price and how it stands, with Own beside it, the plain white button; nothing of a checkout page is anywhere', !row.paying && row.face?.says === '$340 · Ships in 2–3 weeks' && row.face.button === 'Own' && row.face.plain && row.face.showing && !row.showing && (await f.locator('.co-head, .co-code, .ui-promo').count()) === 0, JSON.stringify(row.face))
-  check('Apple’s script is had from Apple, once a page can be paid for (and never from anywhere else)', t.apple.length >= 1 && t.apple.every((u) => u.startsWith('https://applepay.cdn-apple.com/jsapi/')), t.apple.join())
-  // Own pressed: the row turns, with one short slide, into the two ways
-  await f.locator('.ui-own__face .ui-btn').click()
-  await p.waitForTimeout(110)
-  const sliding = await f.locator('.ui-own--turns').evaluate((el) => { const of = (s) => { const c = getComputedStyle(el.querySelector(s)); return { t: c.transform, o: Number(c.opacity), d: c.transitionDuration } }; return { face: of('.ui-own__face'), pay: of('.ui-own__pay'), moving: el.querySelector('.ui-own__face').getAnimations().length > 0 && el.querySelector('.ui-own__pay').getAnimations().length > 0 } })
-  check('pressed, the price line and Own slide out to the left as the two ways slide in from the right, over the same ground, in a quarter of a second', sliding.moving && sliding.face.o < 1 && sliding.pay.o > 0 && /0\.25s/.test(sliding.face.d) && /0\.25s/.test(sliding.pay.d), JSON.stringify(sliding))
-  await p.waitForTimeout(600)
-  row = await rowOf(f)
-  const after = await placesOf(f)
-  check('…and the row is the two ways: Apple Pay at the left, “Pay with card” at the right, on one line, as wide and as tall as each other with the same corners, filling the row', row.paying && row.showing && !row.face.showing && filling(row) && row.ways.map((w) => w.says).join(' | ') === 'Pay with Apple Pay | Pay with card' && row.ways[0].tall === 36, JSON.stringify(row))
-  check('nothing else on the page moved: the name, the words, the switch, the slider and the row itself are where they were, the row as tall as it was', after === before, JSON.stringify({ before, after }))
-  check('the keyboard is on the first of the two, Apple Pay; the price line and Own, out of sight, cannot be reached', row.keyboard === 'Pay with Apple Pay' && !row.hiddenReached && (await f.locator('.ui-own__face[inert]').count()) === 1, JSON.stringify({ keyboard: row.keyboard }))
-  check('Apple Pay is Apple’s own element, type plain, white on the dark page, inside a button of ours named “Pay with Apple Pay” that is in the tab order once; Apple’s element is not', row.ways[0].apple && row.ways[0].type === 'plain' && row.ways[0].style === 'white' && row.ways[0].role === 'button' && row.ways[0].stop === 0 && (await f.locator('apple-pay-button').evaluate((el) => el.tabIndex === -1 && el.getAttribute('aria-hidden') === 'true')), JSON.stringify(row.ways[0]))
-  check('there is no code or referral email to add, here or anywhere on the page', (await f.locator('.co-code, .ui-promo, input[name="promo"]').count()) === 0 && !/code or referral/i.test(await f.locator('body').innerText()))
-  // Escape turns it back; and another way of the piece does too
-  await p.keyboard.press('Escape')
-  await p.waitForTimeout(500)
-  row = await rowOf(f)
-  check('Escape turns the row back, sliding the other way: the price line and Own, with the keyboard on Own', !row.paying && row.face.showing && !row.showing && row.keyboard === 'Own' && (await placesOf(f)) === before, JSON.stringify({ paying: row.paying, keyboard: row.keyboard }))
-  await f.locator('.ui-own__face .ui-btn').click()
-  await p.waitForTimeout(500)
-  await f.locator('.ui-ways button', { hasText: 'Acrylic' }).click()
-  await p.waitForTimeout(700)
-  row = await rowOf(f)
-  check('another way of the piece chosen (Acrylic, on the switch) turns the row back, to that way’s price and Own', !row.paying && row.face.says === '$150 · Available now' && row.face.button === 'Own', JSON.stringify(row.face))
-  await f.locator('.ui-ways button', { hasText: 'Museum' }).click()
-  await p.waitForTimeout(700)
-  await f.locator('.ui-own__face .ui-btn').click()
-  await p.waitForTimeout(500)
-
-  // "Pay with card": the window, opened in the press, and the column waiting on it
-  await spyOnOpen(f)
-  let win = await A.byCard(f)
-  const asked = await opened(f)
-  let co = await f.locator('.ui-col.co').evaluate(A.checkout)
-  check('“Pay with card” opens a window in the press itself, with nothing in it yet, named so that a second press finds the same one, about 500 by 760 in the middle of the screen', asked.length === 1 && asked[0][0] === '' && asked[0][1] === 'shrug-stripe' && /popup=yes/.test(asked[0][2]) && /width=500/.test(asked[0][2]) && /height=760/.test(asked[0][2]), JSON.stringify(asked))
-  await win.waitForURL(/\?checkout=cs_demo_/, { timeout: 15000 })
-  await win.locator('.sx .ui-btn').waitFor({ timeout: 15000 })
-  check('the column waits on it: “Complete on Stripe”, the one line, a quiet spinner, “Open the window again” and “Cancel”; the arrow beside the heading is Cancel too', co.step === 'waiting' && co.heading === 'Complete on Stripe' && co.back === 'Cancel, and back to Becoming Steve Jobs' && co.parts === 'heading > what to do > spinner > Open the window again > Cancel', JSON.stringify({ parts: co.parts, back: co.back }))
-  const page = await win.evaluate(() => { const what = document.querySelector('.sx-what'); const img = what?.querySelector('.ui-thumb img'); return { first: document.querySelector('.sx > p')?.textContent, name: what?.querySelector('h1')?.textContent, sub: what?.querySelector('.sx-names .t-2')?.textContent ?? null, sum: what?.querySelector('.sx-sum')?.textContent, picture: !!img && img.complete && img.naturalWidth > 0, round: img ? getComputedStyle(img.parentElement).borderRadius : null, firstOnPage: what === document.querySelector('.sx > p')?.nextElementSibling, asks: [...document.querySelectorAll('input, select')].map((el) => el.name), buttons: [...document.querySelectorAll('button')].map((b) => b.textContent.trim()), ground: getComputedStyle(document.querySelector('.sx')).backgroundColor, logos: document.querySelectorAll('svg').length } })
-  check('the window is the demo’s stand-in for Stripe’s page and says so first; under that, what is bought as the checkout page drew it: the piece’s small picture, rounded, its name, which way it is made under the name, and the price at the row’s right', page.first === 'This is the demo’s stand-in for Stripe’s checkout page. No card is asked for, and nothing is charged.' && page.firstOnPage && page.picture && page.round === '14px' && page.name === 'Becoming Steve Jobs' && page.sub === 'Museum' && page.sum === '$340', JSON.stringify(page))
-  check('…then the email and where it goes, and its one button, “Pay $340”, in the store’s own dark look, with nothing of Stripe’s drawn', page.asks.join() === 'email,name,address-line1,address-line2,city,state,postal-code,country' && page.buttons.join() === 'Pay $340' && page.ground === 'rgb(12, 12, 13)' && page.logos === 0, JSON.stringify(page))
-  await f.locator('.pay-cancel').click()
-  await p.waitForTimeout(600)
-  row = await rowOf(f)
-  check('“Cancel” closes the window, and the page is the piece’s again with the two ways still in its row, saying nothing, the keyboard on “Pay with card”', win.isClosed() && row.paying && row.showing && row.missed === null && row.keyboard === 'Pay with card', JSON.stringify({ closed: win.isClosed(), paying: row.paying, keyboard: row.keyboard }))
-  win = await A.byCard(f)
-  await win.locator('.sx .ui-btn').waitFor({ timeout: 15000 })
-  await win.close()
-  await f.locator('.pay-missed').waitFor({ timeout: 10000 })
-  row = await rowOf(f)
-  const missedInk = await f.locator('.pay-missed').evaluate((el) => getComputedStyle(el).color)
-  const grey = await f.locator('.ui-name .ui-said').evaluate((el) => getComputedStyle(el).color)
-  check('the window closed without paying: the piece’s page again, the two ways in its row, and under them, quietly, that the payment was not completed', row.paying && row.missed === 'The payment wasn’t completed. Nothing was taken.' && missedInk === grey && (await f.locator('.ui-check').count()) === 0, JSON.stringify({ missed: row.missed, missedInk, grey }))
-  // paid by card: the window closes itself, and "It's yours", once
-  await A.address(f)
-  win = await A.card(f, 'riley@example.test')
-  await f.locator('.ui-check').waitFor({ timeout: 20000 })
-  await p.waitForTimeout(1200)
-  let receipt = await receiptOf(f)
-  check('paid on the stand-in for Stripe’s page, the window closes itself, and the column shows “It’s yours.”, once: one order, sent where that page was told', win.isClosed() && receipt.checks === 1 && receipt.heads.join() === 'It’s yours.' && (await ordersIn(f)) === 1 && /Ship to \| Riley Chen, San Francisco/.test(receipt.said), receipt.said.slice(0, 300))
-  check('the receipt has no buttons under it but the way to add a number: the window’s own back button is the way back', !/Back to Own|View in \.VIP/.test(receipt.said) && receipt.buttons.join() === 'Text Me a Code', receipt.buttons.join())
-  // The smallest window: the receipt scrolls to its foot, clear of the row along the window's foot
-  const grip = await p.evaluate((W) => { const g = document.querySelector(`${W} .wf__grip[data-edge="se"]`)?.getBoundingClientRect(); return g ? { x: g.left + g.width / 2, y: g.top + g.height / 2 } : null }, WIN)
-  await p.mouse.move(grip.x, grip.y)
-  await p.mouse.down()
-  await p.mouse.move(grip.x - 600, grip.y - 500, { steps: 8 })
-  await p.mouse.up()
-  await p.waitForTimeout(600)
-  await f.locator('section.ui-col[aria-label="Receipt"]').evaluate((col) => col.scrollTo({ top: col.scrollHeight }))
-  await p.waitForTimeout(500)
-  const foot = await f.locator('section.ui-col[aria-label="Receipt"]').evaluate((col) => { const c = col.getBoundingClientRect(); const last = [...col.children].pop().getBoundingClientRect(); const rail = document.querySelector('.ui-rail')?.getBoundingClientRect(); return { over: col.scrollHeight - col.clientHeight, at: Math.round(col.scrollTop), colFoot: Math.round(c.bottom), lastFoot: Math.round(last.bottom), rail: Math.round(rail?.top ?? 0) } })
-  check('in the smallest window the receipt scrolls to its foot: its last line is whole, clear of the row along the window’s foot', foot.over > 0 && Math.abs(foot.at - foot.over) <= 1 && foot.lastFoot <= foot.colFoot - 16 && foot.colFoot <= foot.rail + 1, JSON.stringify(foot))
-  check('nothing went wrong on the way', A.wrong(t).length === 0, A.wrong(t).join(' | '))
-  await t.ctx.close()
-
-  // ---- On a light desk: Apple's button is black, and a press on it reaches us though it goes no further than Apple's element
-  t = await openAt(browser, 'light')
-  p = t.page
-  f = t.f
-  await A.buy(f)
-  await p.waitForTimeout(500)
-  row = await rowOf(f)
-  check('on a light desk the two are the same: one line, filling the row; Apple’s is black, type plain, and “Pay with card” is not black', filling(row) && row.ways[0].apple && row.ways[0].type === 'plain' && row.ways[0].style === 'black' && row.ways[1].ground !== 'rgb(0, 0, 0)', JSON.stringify(row.ways))
-  const box = await f.locator('.ui-own__pay .pay-apple').boundingBox()
-  await p.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
-  await p.waitForTimeout(250)
-  row = await rowOf(f)
-  check('a press in the middle of Apple’s button reaches us (Apple’s element, as the stand-in for it does, lets no click go past it): the two ways give way, in the same row, to a quiet line and a spinner, “Paying with Apple Pay…”', row.paysLine === 'Paying with Apple Pay…' && (await f.locator('.ui-own__pay .pay-paying .pay-spin').count()) === 1 && (await f.locator('.ui-check').count()) === 0, JSON.stringify(row))
-  await f.locator('.ui-check').waitFor({ timeout: 20000 })
+  const own = frameOf(p, 'store')
+  await own.locator('.ui-own .ui-btn').first().waitFor({ timeout: 30000 })
   await p.waitForTimeout(900)
-  receipt = await receiptOf(f)
-  check('…and after a moment, as a wallet’s sheet would take, “It’s yours.”, once, sent to the address the demo’s wallet gives, with nothing of Apple’s sheet drawn', receipt.checks === 1 && receipt.heads.join() === 'It’s yours.' && (await ordersIn(f)) === 1 && /Ship to \| Sample Member, San Francisco/.test(receipt.said), receipt.said.slice(0, 300))
-  check('nothing went wrong on the way', A.wrong(t).length === 0, A.wrong(t).join(' | '))
-  await t.ctx.close()
+  let row = await own.locator('.ui-own').first().evaluate(A.row)
+  check('a piece’s page is as it was: its price and how it stands, “Own” on the plain white button, and no way to pay in it', row.says === '$340 · Ships in 2–3 weeks' && row.button === 'Own' && row.plain && !row.pays, JSON.stringify(row))
+  let cart = await A.buy(own)
+  await p.waitForTimeout(700)
+  let fr = await front(p)
+  let bar = await barOf(p)
+  let c = await read(t)
+  check('Own puts the piece in the cart and opens .VIP in front, on its cart, at the desk’s address `?open=vip&at=cart`, with nobody known: no address asked first', fr.app === 'myvip' && /[?&]open=vip&at=cart$/.test(fr.at) && bar.face === 'cart' && (await p.locator(`${VIP} .mv-ask`).count()) === 0 && JSON.stringify(c.lines.map((l) => [l.name, l.which, l.qty, l.price])) === JSON.stringify([['Becoming Steve Jobs', 'Museum', 'Qty 1', '$340.00']]) && c.lines[0].picture, JSON.stringify({ fr, bar, lines: c.lines }))
+  check('.VIP’s bar on the cart has its one way back, “‹ .VIP”', bar.back === 'Back to .VIP', JSON.stringify(bar))
+  row = await own.locator('.ui-own').first().evaluate(A.row)
+  check('the piece’s page behind is where it was, as it was: its row has not turned into anything', row.says === '$340 · Ships in 2–3 weeks' && row.button === 'Own' && !row.pays && (await own.locator('.pay-ways, .co-head').count()) === 0, JSON.stringify(row))
+  check('with nobody known, Email begins empty', c.fields.find((f) => f.name === 'email')?.has === '', JSON.stringify(c.fields[0]))
+  check('the cart is the page that pays: Stripe’s two columns, the summary at the left and the form at the right', c.columns === 'side by side', String(c.columns))
+  // The form, in Stripe's order
+  check('the form begins with Apple Pay, Apple’s plain button in a button of ours, as wide as the form, and then a hairline with “Or pay with card”', c.apple?.says === 'Pay with Apple Pay' && c.apple.type === 'plain' && c.apple.first && Math.abs(c.apple.wide - c.apple.formWide) <= 1 && c.or === 'Or pay with card', JSON.stringify({ apple: c.apple, or: c.or }))
+  check('its headings and labels are Stripe’s, in Stripe’s order: Shipping information, Email, Shipping address, Payment details, Card information', JSON.stringify(c.heads) === JSON.stringify(HEADS), JSON.stringify(c.heads))
+  const fields = c.fields.map((f) => [f.name, f.label, f.placeholder])
+  check('its fields are Stripe’s, in Stripe’s order, with Stripe’s labels and placeholders (held in this check)', JSON.stringify(fields) === JSON.stringify(FORM.map(([n, l, ph]) => [n, l, ph])), JSON.stringify(fields))
+  const box = (name) => c.fields.find((f) => f.name === name)?.box
+  check('grouped as Stripe groups them: Email alone, the address in one box, the card in one box; ZIP beside State, and MM / YY beside CVC', FORM.every(([n, , , g]) => FORM.filter(([, , , h]) => h === g).every(([m]) => box(m) === box(n))) && new Set(['email', 'name', 'cardnumber'].map(box)).size === 3 && JSON.stringify(c.fields.find((f) => f.name === 'postal-code').beside) === '["postal-code","state"]' && JSON.stringify(c.fields.find((f) => f.name === 'exp-date').beside) === '["exp-date","cvc"]', JSON.stringify(c.fields.map((f) => [f.name, f.box])))
+  check('Country or region is a list, the United States first; State a list of the states', c.fields.find((f) => f.name === 'country').first === 'United States' && c.fields.find((f) => f.name === 'country').has === 'United States' && c.fields.find((f) => f.name === 'state').first === 'Alabama', JSON.stringify(c.fields.filter((f) => !f.placeholder)))
+  check('the card begins with Stripe’s public test card, and the browser is asked to remember none of it', c.fields.find((f) => f.name === 'cardnumber').has === '4242 4242 4242 4242' && /^12 \/ \d\d$/.test(c.fields.find((f) => f.name === 'exp-date').has) && c.fields.find((f) => f.name === 'cvc').has === '123' && ['cardnumber', 'exp-date', 'cvc'].every((n) => c.fields.find((f) => f.name === n).remembers === 'off'), JSON.stringify(c.fields.slice(-3)))
+  check('“Billing info is same as shipping”, checked', c.same?.says === 'Billing info is same as shipping' && c.same.checked, JSON.stringify(c.same))
+  check('one button, “Pay $340.00”, asleep while the form is not whole; under it, quietly, that the demo charges nothing and keeps no card', c.button?.says === 'Pay $340.00' && c.button.asleep && c.demo === 'Demo: nothing is charged, and card details are not kept.', JSON.stringify({ button: c.button, demo: c.demo }))
+  check('it is Shrug’s page: no Link, no “Save my information”, no “Powered by Stripe”, nothing of Stripe’s own', !c.marks && !c.stripe, '')
+  await cart.locator('.cx-check input').uncheck()
+  c = await read(t)
+  check('unchecked, the billing is asked as Stripe asks it: Cardholder name (“Full name on card”), and Country or region with ZIP', JSON.stringify(c.fields.slice(-3).map((f) => [f.name, f.label, f.placeholder])) === JSON.stringify(BILLING) && c.heads.includes('Cardholder name'), JSON.stringify(c.fields.slice(-3)))
+  await cart.locator('.cx-check input').check()
+  await axeIn(await cartFrame(t), 'the cart, dark, a piece in it, nothing typed')
+  await axeOn(p, '.VIP’s window on the cart, dark', VIP)
 
-  // ---- With the keyboard, and less motion asked for: Return on Apple's button; and a window the browser will not open
-  t = await openAt(browser, 'dark', { reducedMotion: true })
-  p = t.page
-  f = t.f
-  await f.locator('.ui-own__face .ui-btn').focus()
-  await p.keyboard.press('Enter')
-  await p.waitForTimeout(80)
-  const still = await f.locator('.ui-own--turns').evaluate((el) => ({ d: getComputedStyle(el.querySelector('.ui-own__pay')).transitionDuration, t: getComputedStyle(el.querySelector('.ui-own__pay')).transform, o: getComputedStyle(el.querySelector('.ui-own__pay')).opacity }))
-  row = await rowOf(f)
-  check('where less motion is asked for, Return on Own gives way to the two ways at once, with no slide, and the keyboard is on Apple Pay', row.paying && /^0s/.test(still.d) && still.t === 'none' && still.o === '1' && row.keyboard === 'Pay with Apple Pay', JSON.stringify({ still, keyboard: row.keyboard }))
-  await spyOnOpen(f)
-  await f.locator('body').evaluate(() => (window.__refuse = true))
-  await f.locator('.ui-own__pay .pay-by-card').click()
-  await f.locator('.pay-waiting[data-at="blocked"]').waitFor({ timeout: 10000 })
-  co = await f.locator('.ui-col.co').evaluate(A.checkout)
-  check('where the browser will not open the window, the column says so, with a button that opens it, and Cancel', co.heading === 'Complete on Stripe' && co.waits === 'Your browser didn’t open the window to pay in. | Open the window | Cancel', co.waits)
-  await f.locator('.pay-cancel').click()
-  await p.waitForTimeout(400)
-  await f.locator('.ui-own__pay .pay-apple').focus()
-  await p.keyboard.press('Enter')
-  await f.locator('.ui-check').waitFor({ timeout: 20000 })
-  check('Return on Apple’s button pays, as a press does', (await receiptOf(f)).heads.join() === 'It’s yours.')
-  await t.ctx.close()
-
-  // ---- Apple's script cannot be had: a button of its shape and colour, saying "Apple Pay"
-  for (const look of ['dark', 'light']) {
-    t = await openAt(browser, look, { applePay: 'down' })
-    p = t.page
-    f = t.f
-    await A.buy(f)
-    await f.locator('.ui-own__pay .pay-apple[data-is="words"]').waitFor({ timeout: 20000 })
-    await p.waitForTimeout(500)
-    row = await rowOf(f)
-    const dark = look === 'dark'
-    check(`where Apple’s script cannot be had (${look} desk), Apple Pay is a button of the same shape, ${dark ? 'white with black' : 'black with white'} words, “Apple Pay”, named “Pay with Apple Pay”, with no mark drawn, beside “Pay with card” and filling the row with it`, filling(row) && !row.ways[0].apple && row.ways[0].words === 'Apple Pay' && row.ways[0].says === 'Pay with Apple Pay' && row.ways[0].ground === (dark ? 'rgb(255, 255, 255)' : 'rgb(0, 0, 0)') && row.ways[0].ink === (dark ? 'rgb(0, 0, 0)' : 'rgb(255, 255, 255)') && (await f.locator('.ui-own__pay .pay-apple svg, .ui-own__pay .pay-apple img').count()) === 0, JSON.stringify(row.ways))
-    await f.locator('.ui-own__pay .pay-apple').click()
-    await f.locator('.ui-check').waitFor({ timeout: 20000 })
-    check(`…and pressed (${look}), it pays as Apple’s does`, (await receiptOf(f)).heads.join() === 'It’s yours.')
-    await t.ctx.close()
-  }
-
-  // ---- A book of Shrug's, set out as a piece is: a pre-order, and one in stock
-  const bookOf = (f) => f.locator('section.ui-col').first().evaluate((col) => { const c = col.getBoundingClientRect(); const r = (s) => col.querySelector(s)?.getBoundingClientRect() ?? null; const rowBox = r('.ui-own--turns'); const words = r('.ui-name .ui-said'); return { said: col.innerText.replace(/\s*\n\s*/g, ' | '), parts: [...col.children].map((el) => el.className.split(' ')[0]).join(' > '), picker: col.querySelectorAll('.ui-qty, .ui-card.rows, .co-total').length, words: words ? Math.round(words.right) : null, wordsMax: col.querySelector('.ui-name .ui-said') ? getComputedStyle(col.querySelector('.ui-name .ui-said')).maxWidth : null, rowRight: rowBox ? Math.round(rowBox.right) : null, rowWide: rowBox ? Math.round(rowBox.width) : null, measure: getComputedStyle(col).getPropertyValue('--ui-measure').trim(), inSight: !!rowBox && rowBox.bottom <= c.bottom + 1 && rowBox.top >= c.top - 1, over: col.scrollHeight - col.clientHeight } })
-  t = await openAt(browser, 'dark', { at: 'open=books&at=in-plain-sight', app: 'books' })
-  p = t.page
-  f = t.f
-  let book = await bookOf(f)
-  row = await rowOf(f)
-  check('a book of Shrug’s to be pre-ordered is its tag, its name, its words and Own’s row, and nothing else: no quantity, no table of price, shipping and total, no line of its own for when it ships', book.said === 'Pre-order | In Plain Sight | A book exploring the founders and companies pushing boundaries in tech, culture and beyond: the people building what comes next, in plain sight. | $60 · Ships in 2–3 weeks | Pre-order' && book.picker === 0, JSON.stringify(book))
-  check('its row says what will be paid, the book and its shipping, $60, and when it ships, in Own’s type and greys, with “Pre-order” on the plain white button', row.face.says === '$60 · Ships in 2–3 weeks' && row.face.button === 'Pre-order' && row.face.plain, JSON.stringify(row.face))
-  check('its words and its row end on the page’s one measure, as a piece’s do', book.measure === '388px' && book.rowWide === 388 && book.wordsMax === 'min(100%, 388px)' && book.words <= book.rowRight, JSON.stringify(book))
-  check('the whole of it is in sight in Read’s window as it opens, the row and its button too: nothing to scroll', book.inSight && book.over <= 1, JSON.stringify(book))
-  await A.buy(f)
-  await p.waitForTimeout(500)
-  row = await rowOf(f)
-  check('“Pre-order” turns its row into the two ways, as Own does', row.paying && filling(row) && row.keyboard === 'Pay with Apple Pay', JSON.stringify(row))
-  win = await A.byCard(f)
-  await win.locator('.sx .ui-btn').waitFor({ timeout: 15000 })
-  const bookWin = await win.evaluate(() => ({ name: document.querySelector('.sx-what h1')?.textContent, sub: document.querySelector('.sx-names .t-2')?.textContent ?? null, picture: !!document.querySelector('.sx-what .ui-thumb img'), pay: document.querySelector('.sx .ui-btn')?.textContent.trim() }))
-  check('Stripe’s page for it (its stand-in) shows the book’s picture and name, and is for $60', bookWin.name === 'In Plain Sight' && bookWin.sub === null && bookWin.picture && bookWin.pay === 'Pay $60', JSON.stringify(bookWin))
-  await f.locator('.pay-cancel').click()
-  await p.waitForTimeout(400)
-  // the smallest window: the row is reached by scrolling to the column's foot
-  const grip2 = await p.evaluate(() => { const g = document.querySelector('.wf[data-app="books"] .wf__grip[data-edge="se"]')?.getBoundingClientRect(); return g ? { x: g.left + g.width / 2, y: g.top + g.height / 2 } : null })
-  await p.keyboard.press('Escape')
-  await p.mouse.move(grip2.x, grip2.y)
-  await p.mouse.down()
-  await p.mouse.move(grip2.x - 600, grip2.y - 500, { steps: 8 })
-  await p.mouse.up()
-  await p.waitForTimeout(600)
-  await f.locator('section.ui-col').first().evaluate((col) => col.scrollTo({ top: col.scrollHeight }))
+  // A book of Shrug's in Read (a pre-order), ModRetro's Chromatic book, and a chair in WS: each into the same cart
+  await goTo(t, 'open=books&at=in-plain-sight')
+  const read_ = frameOf(p, 'books')
+  await read_.locator('.ui-own .ui-btn').first().waitFor({ timeout: 30000 })
+  row = await read_.locator('.ui-own').first().evaluate(A.row)
+  cart = await A.buy(read_)
+  fr = await front(p)
+  c = await read(t)
+  check('a book of Shrug’s in Read: Pre-order puts it in the same cart, with the piece from Own, and opens .VIP on it', row.button === 'Pre-order' && !row.pays && fr.app === 'myvip' && c.lines.map((l) => l.name).join(' | ') === 'Becoming Steve Jobs | In Plain Sight', JSON.stringify({ row, lines: c.lines }))
+  await goTo(t, 'open=modretro')
+  await p.locator('.wf[data-app="modretro"] .md-tile[data-ware="book"]').click()
+  const md = frameOf(p, 'modretro')
+  await md.locator('.ui-own .ui-btn').first().waitFor({ timeout: 30000 })
+  row = await md.locator('.ui-own').first().evaluate(A.row)
+  cart = await A.buy(md)
+  fr = await front(p)
+  c = await read(t)
+  check('ModRetro’s Chromatic book: Buy puts it in the cart, and opens .VIP on it', row.button === 'Buy' && fr.app === 'myvip' && c.lines.map((l) => l.name).join(' | ') === 'Becoming Steve Jobs | In Plain Sight | Chromatic', JSON.stringify({ row, lines: c.lines.map((l) => l.name) }))
+  await goTo(t, 'open=workspace&at=chair-scuderia-red')
+  const ws = frameOf(p, 'workspace', '.wx-buy iframe')
+  await ws.locator('.ui-own .ui-btn').first().waitFor({ timeout: 30000 })
+  row = await ws.locator('.ui-own').first().evaluate(A.row)
+  cart = await A.buy(ws)
+  fr = await front(p)
+  c = await read(t)
+  check('a chair in WS: Buy puts it in the cart (at its price for a visitor, its MSRP), and opens .VIP on it', row.button === 'Buy' && !row.pays && fr.app === 'myvip' && c.lines.at(-1)?.name === 'Workspace, Scuderia Red' && c.lines.at(-1)?.price === '$1,300.00', JSON.stringify({ row, line: c.lines.at(-1) }))
+  check('four things from four places in one cart, each with its picture and its price ($340, $55, $40, $1,300); Subtotal, Shipping and Total due add them up, the total stronger', c.lines.length === 4 && c.lines.every((l) => l.picture) && c.sums.Subtotal === '$1,735.00' && c.sums.Shipping === '$80.00' && c.sums['Total due'] === '$1,815.00' && c.totalStronger && c.button.says === 'Pay $1,815.00', JSON.stringify({ lines: c.lines.map((l) => [l.name, l.price]), sums: c.sums }))
+  // Qty: a book can be had several at once; one taken out
+  await cart.locator('.cx-line', { hasText: 'In Plain Sight' }).locator('button[aria-label^="One more"]').click()
   await p.waitForTimeout(300)
-  book = await bookOf(f)
-  check('in Read’s smallest window its row is whole at the column’s foot, scrolled to where it must be', book.inSight, JSON.stringify(book))
-  check('nothing went wrong on the way (a book)', A.wrong(t).length === 0, A.wrong(t).join(' | '))
+  c = await read(t)
+  const plain = c.lines.find((l) => l.name === 'In Plain Sight')
+  check('“+” on a book makes it Qty 2, at twice its price, and the sums follow; a piece and a chair are one of each (their “+” is asleep)', plain.qty === 'Qty 2' && plain.price === '$110.00' && c.sums.Subtotal === '$1,790.00' && c.sums['Total due'] === '$1,870.00' && !c.lines[0].more && !c.lines.at(-1).more && (await inCart(p)).find((l) => l.product === 'in-plain-sight')?.count === 2, JSON.stringify({ plain, sums: c.sums }))
+  await cart.locator('.cx-line', { hasText: 'Chromatic' }).locator('.cx-remove').click()
+  await cart.locator('.cx-line', { hasText: 'Workspace' }).locator('.cx-remove').click()
+  await p.waitForTimeout(300)
+  c = await read(t)
+  bar = await barOf(p)
+  check('Remove takes a line out, and the sums follow it: Becoming Steve Jobs at $340 and two of In Plain Sight at $110, $5 to send, $455 due', c.lines.map((l) => l.name).join(' | ') === 'Becoming Steve Jobs | In Plain Sight' && c.sums.Subtotal === '$450.00' && c.sums.Shipping === '$5.00' && c.sums['Total due'] === '$455.00' && (await inCart(p)).length === 2, JSON.stringify(c.sums))
+  // The cart's button, in the bar, while there is anything in the cart: on the pane (nobody known), and back again
+  await cart.locator('body').evaluate(() => 0)
+  await p.locator(`${VIP} .mvbar .storeback`).click()
+  await p.waitForTimeout(500)
+  bar = await barOf(p)
+  check('“‹ .VIP” leads to where .VIP otherwise is (for nobody known, its pane), and the bar has the cart’s button there, with how many things are in it: 3', bar.face === 'ask' && bar.cart === 'Cart, 3 items' && bar.count === '3', JSON.stringify(bar))
+  await p.locator(`${VIP} .mv-cart-btn`).click()
+  await cart.locator('.cx-line').first().waitFor({ timeout: 20000 })
+  check('the cart’s button opens the cart', (await barOf(p)).face === 'cart', '')
+  // Asleep until whole, the test card typed over, and paid
+  await cart.locator('input[name="email"]').fill('payer@example.test')
+  await p.waitForTimeout(150)
+  const sleeping = (await read(t)).button.asleep
+  await A.address(cart)
+  await p.waitForTimeout(150)
+  const awake = !(await read(t)).button.asleep
+  await cart.locator('input[name="cardnumber"]').fill('4000 12')
+  await p.waitForTimeout(150)
+  const typedOver = (await read(t)).button.asleep
+  await cart.locator('input[name="cardnumber"]').fill('5555555555554444')
+  await p.waitForTimeout(150)
+  c = await read(t)
+  check('the button sleeps until the form is whole (an email alone is not enough; with the address it wakes), and sleeps again while the card cannot be a card; the test card can be typed over', sleeping && awake && typedOver && !c.button.asleep && c.fields.find((f) => f.name === 'cardnumber').has === '5555 5555 5555 4444', JSON.stringify({ sleeping, awake, typedOver, button: c.button }))
+  await axeIn(await cartFrame(t), 'the cart, dark, two things in it, the form whole')
+  await cart.locator('.cx-go').click()
+  await cart.locator('.cx-done').waitFor({ timeout: 20000 })
+  await p.waitForTimeout(500)
+  c = await read(t)
+  check('Pay: one receipt for the whole cart, “It’s yours.”, each thing and what was paid, where it ships, and the one button, “Go to my VIP”', c.receipt?.head === 'It’s yours.' && c.receipt.rows.slice(0, 2).map((r) => r.join(' ')).join(' | ') === 'Becoming Steve Jobs, Museum $340.00 | In Plain Sight, Quantity: 2 $115.00' && c.receipt.rows.some(([k, v]) => k === 'Paid' && v === '$455.00') && c.receipt.rows.some(([k, v]) => k === 'Ship to' && v === 'Riley Chen, San Francisco') && JSON.stringify(c.receipt.buttons) === '["Go to my VIP"]' && (await cart.locator('.cx-check, .ui-check').count()) === 1, JSON.stringify(c.receipt))
+  const orders = await p.evaluate(() => JSON.parse(localStorage.getItem('shrugdemo.store.v3') ?? '{}').orders ?? [])
+  check('the demo placed an order for each line, and the cart is empty', orders.length === 2 && (await inCart(p)).length === 0 && (await barOf(p)).cart === null, JSON.stringify(orders.map((o) => o.productName)))
+  const kept = await stored(p)
+  check('nothing of the card is in any of the browser’s storages after paying, the desk’s or a frame’s', !/4242|5555 ?5555|4444|\b123\b/.test(kept.replace(/"ts":\d+|\d{10,}/g, '')), kept.match(/.{0,40}(4242|5555|4444).{0,40}/)?.[0])
+  await axeIn(await cartFrame(t), 'the receipt, dark')
+  await cart.locator('.cx-vip').click()
+  await p.waitForTimeout(1200)
+  bar = await barOf(p)
+  fr = await front(p)
+  check('“Go to my VIP” is .VIP on its Read part, viewing as the address that paid (their payment made them an account, and they are logged in to it)', fr.app === 'myvip' && bar.face === 'store' && bar.tab === 'Read' && bar.as === 'payer@example.test', JSON.stringify({ fr, bar }))
+  check('nothing went wrong on the way (dark)', A.wrong(t).length === 0, A.wrong(t).join(' | '))
   await t.ctx.close()
-  t = await openAt(browser, 'light', { at: 'open=books&at=chromatic', app: 'books' })
-  f = t.f
-  book = await bookOf(f)
-  row = await rowOf(f)
-  check('a book in stock (Chromatic) is the same: its name, its words and the row, “$45 · Available now”, with “Buy” on the plain button (on a light desk, the same button turned over); no picker and no table', /^Chromatic \| .+ \| \$45 · Available now \| Buy$/.test(book.said) && book.picker === 0 && row.face.button === 'Buy' && row.face.plain, book.said)
+
+  // ---- Light, someone who gave .VIP an address: a piece's page inside .VIP, an error, leaving and coming back,
+  // closing .VIP, and Apple Pay
+  t = await desk(browser, 'light', 'open=vip&at=art-2', () => sessionStorage.setItem('shrug:myvip-for.v1', JSON.stringify({ email: 'sam@example.com', as: null })))
+  p = t.page
+  const inside = p.frameLocator(`${VIP} .mv-inside iframe.storewin__frame`)
+  await inside.locator('.ui-slide__thumb').waitFor({ timeout: 30000 })
+  await A.slideTo(inside, 'Acrylic')
+  cart = await A.buy(inside)
+  await p.waitForTimeout(600)
+  c = await read(t)
+  bar = await barOf(p)
+  check('a piece’s page inside .VIP: Own puts it in the cart, and .VIP turns to its cart', bar.face === 'cart' && c.lines.map((l) => `${l.name} ${l.which} ${l.price}`).join() === 'Becoming Steve Jobs Acrylic $150.00', JSON.stringify(c.lines))
+  check('Email begins with the address .VIP knows (the one given to it)', c.fields.find((f) => f.name === 'email').has === 'sam@example.com', '')
+  check('light: the form on white, its one button near-black (the plain button turned over) once it is whole, dark words on pale fields', c.button.asleep && /rgb\(232, 232, 237\)/.test(c.button.ground), JSON.stringify(c.button))
+  await A.address(cart, { name: 'Sam Example' })
+  await p.waitForTimeout(200)
+  c = await read(t)
+  check('…and awake, near-black with white words', !c.button.asleep && c.button.ground === 'rgb(20, 20, 20)' && c.button.ink === 'rgb(255, 255, 255)', JSON.stringify(c.button))
+  await axeIn(await cartFrame(t), 'the cart, light')
+  // The payment does not go through (the demo's "declined"): one plain line under the button
+  await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('shrugdemo.store.v3') ?? '{}'); localStorage.setItem('shrugdemo.store.v3', JSON.stringify({ orders: [], left: {}, shipTos: {}, ...s, scene: 'declined' })) })
+  await cart.locator('.cx-go').click()
+  await cart.locator('.cx-said').waitFor({ timeout: 20000 })
+  c = await read(t)
+  check('a payment that does not go through says so under the button, “The payment wasn’t completed.”, and no more; the lines stay', c.said === 'The payment wasn’t completed.' && c.lines.length === 1, JSON.stringify({ said: c.said }))
+  await axeIn(await cartFrame(t), 'the cart, light, with the payment not completed')
+  // Back to .VIP, and to the cart again by its button: fresh, with no old message
+  await p.locator(`${VIP} .mvbar .storeback`).click()
+  await p.waitForTimeout(600)
+  bar = await barOf(p)
+  check('“‹ .VIP” leads back to the piece’s page inside .VIP, where they came from', bar.face === 'thing', JSON.stringify(bar))
+  await p.locator(`${VIP} .mvbar .storeback`).click()
+  await p.waitForTimeout(800)
+  bar = await barOf(p)
+  check('on .VIP’s store, the cart’s button is beside “Viewing as”, with how many: 1', bar.face === 'store' && bar.cart === 'Cart, 1 item' && bar.count === '1' && bar.beside && bar.as === 'sam@example.com', JSON.stringify(bar))
+  await axeOn(p, '.VIP’s bar with the cart’s button, light', VIP)
+  await p.locator(`${VIP} .mv-cart-btn`).click()
+  await cart.locator('.cx-line').first().waitFor({ timeout: 20000 })
+  c = await read(t)
+  check('come back to, the cart is fresh: no old message, nothing half done; its line is kept, and Email is the address .VIP knows', c.said === null && c.lines.length === 1 && c.button.asleep && c.fields.find((f) => f.name === 'email').has === 'sam@example.com', JSON.stringify({ said: c.said, button: c.button }))
+  // Closed with its red light, .VIP opens again at its beginning; the cart is kept
+  await p.locator(`${VIP} button[aria-label^="Close"]`).click({ force: true })
+  await p.waitForTimeout(600)
+  await p.locator('.dock [data-dock-app="myvip"]').click()
+  await p.waitForSelector(`${VIP}[data-open]`, { timeout: 20000 })
+  await p.waitForTimeout(1200)
+  bar = await barOf(p)
+  check('closed and opened again, .VIP opens at its beginning (its store, viewing as the address it was given), not on the cart; the cart is kept, and its button says so', bar.face === 'store' && bar.cart === 'Cart, 1 item' && (await inCart(p)).length === 1, JSON.stringify(bar))
+  const anywhere = await p.evaluate(() => [document.body.innerText, ...[...document.querySelectorAll('iframe')].map((f) => { try { return f.contentDocument.body.innerText } catch { return '' } })].join(' '))
+  check('“Nothing was taken.” is nowhere', !/Nothing was taken/.test(anywhere), '')
+  // Apple Pay: a moment, then the receipt, with the address typed in Email
+  await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('shrugdemo.store.v3') ?? '{}'); localStorage.setItem('shrugdemo.store.v3', JSON.stringify({ ...s, scene: 'normal' })) })
+  await p.locator(`${VIP} .mv-cart-btn`).click()
+  await cart.locator('.cx-line').first().waitFor({ timeout: 20000 })
+  await cart.locator('input[name="email"]').fill('sam.paid@example.com')
+  await cart.locator('.cx-pay .pay-apple').click()
+  await p.waitForTimeout(250)
+  const moment = (await read(t)).paying
+  await cart.locator('.cx-done').waitFor({ timeout: 20000 })
+  c = await read(t)
+  check('Apple Pay: “Paying with Apple Pay…” for a moment, then one receipt, “It’s yours.”, its receipt to the address typed in Email; the cart empty', moment === 'Paying with Apple Pay…' && c.receipt?.head === 'It’s yours.' && /sam\.paid@example\.com/.test(c.receipt.words) && (await inCart(p)).length === 0 && JSON.stringify(c.receipt.buttons) === '["Go to my VIP"]', JSON.stringify({ moment, receipt: c.receipt }))
+  await cart.locator('.cx-vip').click()
+  await p.waitForTimeout(1200)
+  bar = await barOf(p)
+  check('“Go to my VIP”: .VIP on Read, viewing as the address that paid', bar.face === 'store' && bar.tab === 'Read' && bar.as === 'sam.paid@example.com' && bar.cart === null, JSON.stringify(bar))
+  check('nothing went wrong on the way (light)', A.wrong(t).length === 0, A.wrong(t).join(' | '))
+  await t.ctx.close()
+
+  // ---- Empty, and narrow
+  t = await desk(browser, 'dark', 'open=vip&at=cart')
+  p = t.page
+  await cartOf(t).locator('.cx').waitFor({ timeout: 30000 })
+  c = await read(t)
+  check('an empty cart says “Your cart is empty.” and has no form', c.empty === 'Your cart is empty.' && c.fields.length === 0 && c.button === null, JSON.stringify(c))
+  await t.ctx.close()
+  t = A.keeping(await A.open(browser, { device: 'iphone', base: BASE, goto: false }))
+  p = t.page
+  await p.goto(BASE + 'vip/store/', { waitUntil: 'load' })
+  await p.evaluate(() => localStorage.setItem('shrug:cart.v1', JSON.stringify([{ product: 'art-2-framed', count: 1 }])))
+  await p.goto(BASE + 'vip/store/?s=cart', { waitUntil: 'load' })
+  await p.locator('.cx-line').first().waitFor({ timeout: 30000 })
+  c = await p.locator('.cx').evaluate(A.checkout)
+  check('where it is narrow (the store’s own page on a phone), it is one column, the summary first', c.columns === 'summary first' && c.lines.length === 1, String(c.columns))
   await t.ctx.close()
 
   await browser.close()

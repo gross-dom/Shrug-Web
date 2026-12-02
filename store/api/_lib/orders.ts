@@ -5,6 +5,7 @@ import { orderOf, productOf } from './catalogue.js'
 import { sendOrder, sendReferralUsed } from './emails/send.js'
 import { keptOf, promoEntered, type Taken } from './promos.js'
 import { paymentOf, type Intent } from './stripe.js'
+import { priced, unpacked } from '../../shared/cart.js'
 import { awardFor, countOf, discounted, dueCents, fitPoints, forVisitor, manyOf, numberOf, onFile, soldOut, takesPromo, times, wayOf, written, type Address, type Order, type OrderStatus, type Product } from '../../shared/rules.js'
 
 // Placing an order: the row in Orders, the points off the balance, one fewer on the shelf, and its receipt
@@ -114,6 +115,80 @@ export const reserve = (member: Row, productRow: Row, product: Product, option: 
 export const withPoints = (member: Row, productRow: Row, product: Product, option: string, points: number, address: Address | string | null, taken: Taken | null = null) =>
   place({ member, productRow, product, status: product.status === 'Pre-order' ? 'Pre-order' : 'Points', option, shipTo: !address ? '' : typeof address === 'string' ? address : written(address), points, takes: true, taken })
 
+/** A payment made into its orders: the first (`order`), and for a cart every one, in the cart's order (`orders`). */
+export type Settled = { order: Order; orders?: Order[]; points: number; awarded: number; member: Row }
+
+/** Whose a payment is: a member's, by the row it was begun for, or a visitor's, whose email and address make their
+ * account (a standard one) unless that address has one already. */
+async function payerOf(intent: Intent): Promise<{ member: Row | null; visitor: boolean; typed: string }> {
+  // A visitor's payment (api/pay.ts): the email and address they paid with make their account, a standard
+  // one, unless that address has one already, and the order is that account's
+  const visitor = intent.metadata.visitor === '1' && !!intent.metadata.email
+  const typed = (intent.metadata.shipTo ?? '').trim()
+  // (their name: the one they gave at checkout, or else the one the parcel is addressed to)
+  const buyer = (intent.metadata.buyer ?? '').trim() || (intent.shipping?.name ?? '').trim() || (onFile(typed) ? typed.split('\n')[0]!.trim() : '')
+  const member = visitor ? (await rowFor(intent.metadata.email!, { shipTo: typed || shipToOf(intent), name: buyer.slice(0, 80) })).row : await one(T.members, intent.metadata.member ?? '')
+  return { member, visitor, typed }
+}
+
+/** A cart's payment (api/pay.ts, `forACart`), made into its orders: one for each line, in the cart's order, each
+ * with the payment's id and its line's number (`pi_…#1`, `pi_…#2`), so that asked again, by the page or by Stripe's
+ * webhook, each line is found and none is made twice. Each is priced again as the payment was begun (at the price
+ * for whoever paid), and the lot must come to what Stripe says arrived: where it does not (the last one went, the
+ * price was changed meanwhile), nothing more is taken and every line is marked for Shrug to look at, the money said
+ * once, on the first. Where it goes is where the payment says, or was typed, or is on file, as for one thing. */
+async function settleCart(intent: Intent, paymentId: string, forMember?: string): Promise<Settled | { error: 'unknown' }> {
+  const lines = unpacked(intent.metadata.cart)
+  if (!lines.length) return { error: 'unknown' }
+  const { member, visitor, typed } = await payerOf(intent)
+  if (!member || (forMember && member.id !== forMember)) return { error: 'unknown' }
+  const balance = num(member.fields[F.member.points]) ?? 0
+  const mark = (n: number) => `${paymentId}#${n + 1}`
+  const rows = await Promise.all(lines.map((line) => one(T.products, line.product)))
+  if (rows.some((row) => !row)) return { error: 'unknown' }
+  const names = new Map(rows.map((row) => [row!.id, str(row!.fields[F.product.name])]))
+  const orders = await all(T.orders)
+  const already = lines.map((_, n) => orders.find((row) => str(row.fields[F.order.payment]) === mark(n)))
+  if (already.every(Boolean)) {
+    const made = already.map((row) => orderOf(row!, names))
+    return { order: made[0]!, orders: made, points: balance, awarded: 0, member }
+  }
+  const kept = visitor ? '' : str(member.fields[F.member.shipTo]).trim()
+  const shipTo = shipToOf(intent) || typed || kept
+  if (!kept && shipTo && !str(member.fields[F.member.shipTo]).trim()) await keepAddress(member, shipTo).catch(() => {})
+  // (the payment made their account, by the rule for one thing: nobody listed, no number, nothing ordered before but this cart)
+  const account = visitor && !listed(member) && !phoneOn(member) && !orders.some((row) => list(row.fields[F.order.member]).includes(member.id) && !str(row.fields[F.order.payment]).startsWith(`${paymentId}#`)) ? { points: balance } : null
+  const each = lines.map((line, n) => {
+    const stocked = productOf(rows[n]!)
+    const product = stocked && visitor ? forVisitor(stocked) : stocked
+    if (!product) return null
+    const { lot, due, count } = priced(product, line)
+    const fits = wayOf(lot) === 'buy' && !product.priceHidden && !soldOut(lot) && (!product.options.length || product.options.includes(line.option ?? '')) && due > 0
+    return { lot, due, count, fits, product }
+  })
+  const sound = each.every((one) => one?.fits) && each.reduce((sum, one) => sum + (one?.due ?? 0), 0) === intent.amount_received
+  const made: Order[] = []
+  let points = balance
+  let awarded = 0
+  for (const [n, line] of lines.entries()) {
+    const was = already[n]
+    if (was) {
+      made.push(orderOf(was, names))
+      continue
+    }
+    const one = each[n]
+    const option = manyOf(line.option ?? '', one?.count ?? line.count)
+    const placed =
+      sound && one
+        ? await place({ member, productRow: rows[n]!, product: one.lot, status: one.lot.status === 'Pre-order' ? 'Pre-order' : 'Paid', option, shipTo, paid: one.due / 100, payment: mark(n), takes: true, account: n === 0 ? account : null })
+        : await place({ member, productRow: rows[n]!, product: one?.product ?? ({ ...EMPTY, id: rows[n]!.id, name: names.get(rows[n]!.id) ?? '' } as Product), status: 'Needs review', option, shipTo, paid: n === 0 ? intent.amount_received / 100 : 0, payment: mark(n), takes: false, account: n === 0 ? account : null })
+    made.push(placed.order)
+    points = placed.points
+    awarded += placed.awarded
+  }
+  return { order: made[0]!, orders: made, points, awarded, member }
+}
+
 const shipToOf = (intent: Intent) => {
   const to = intent.shipping
   if (!to) return ''
@@ -125,22 +200,16 @@ const shipToOf = (intent: Intent) => {
  * with the same order. If the money is in but the order no longer adds up (the last one went, the points
  * were spent elsewhere meanwhile, the price was changed, or the code it was begun with is not what it was),
  * nothing more is taken and the order is marked for Shrug to look at. */
-export async function settle(paymentId: string, forMember?: string): Promise<{ order: Order; points: number; awarded: number; member: Row } | { error: 'unpaid' | 'unknown' }> {
-  // (a payment, or a session paid on Stripe's own page: either is read as a payment is, _lib/stripe.ts, `paymentOf`)
+export async function settle(paymentId: string, forMember?: string): Promise<Settled | { error: 'unpaid' | 'unknown' }> {
   const intent = await paymentOf(paymentId)
   if (intent.status !== 'succeeded') return { error: 'unpaid' }
-  // (a payment with nothing written on it is not one the store began: the one Stripe makes under a session, whose
-  // order is the session's)
+  // (a cart's payment is several orders: `settleCart`, below)
+  if (intent.metadata?.cart) return settleCart(intent, paymentId, forMember)
+  // (a payment with nothing written on it is not one the store began)
   if (!intent.metadata?.product) return { error: 'unknown' }
   const productRow = await one(T.products, intent.metadata.product)
   if (!productRow) return { error: 'unknown' }
-  // A visitor's payment (api/pay.ts): the email and address they paid with make their account, a standard
-  // one, unless that address has one already, and the order is that account's
-  const visitor = intent.metadata.visitor === '1' && !!intent.metadata.email
-  const typed = (intent.metadata.shipTo ?? '').trim()
-  // (their name: the one they gave at checkout, or else the one the parcel is addressed to)
-  const buyer = (intent.metadata.buyer ?? '').trim() || (intent.shipping?.name ?? '').trim() || (onFile(typed) ? typed.split('\n')[0]!.trim() : '')
-  const member = visitor ? (await rowFor(intent.metadata.email!, { shipTo: typed || shipToOf(intent), name: buyer.slice(0, 80) })).row : await one(T.members, intent.metadata.member ?? '')
+  const { member, visitor, typed } = await payerOf(intent)
   if (!member || (forMember && member.id !== forMember)) return { error: 'unknown' }
   const balance = num(member.fields[F.member.points]) ?? 0
   // What it is, at the price for whoever paid: a visitor's payment was begun at the price for someone who is

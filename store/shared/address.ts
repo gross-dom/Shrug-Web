@@ -67,6 +67,9 @@ const STATES: Record<string, string> = Object.fromEntries(
     .map((state) => [state.slice(0, 2), state.slice(3)]),
 )
 
+/** The states, by their two letters and their names, in the post office's order: what a select of them offers. */
+export const US_STATES: [string, string][] = Object.entries(STATES)
+
 /** A state's two letters, from its two letters or its name however they are typed ("ca", "California", "D.C.");
  * nothing, for what is no state. */
 export const stateOf = (typed: string): string | null => {

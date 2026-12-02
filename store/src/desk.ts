@@ -42,6 +42,11 @@ export interface Desk {
   /** Opens the cart (cart.ts): .VIP's window, on its cart, whoever is or is not known to it (Dom, 2 Dec: "This
    * bypasses the 'enter your email' stage of the VIP app"). */
   cart?(): void
+  /** The address that has just paid for the cart: .VIP is viewing as it from now on (Dom, 2 Dec: "auto selects the
+   * email address as part of the checkout experience… 'Go to my VIP' which is viewing as the email they just gave
+   * us"), kept as .VIP keeps the address it is given (src/os/forwhom.ts). With `open`, .VIP's window is turned to
+   * its Read part as well ("Go to my VIP"). */
+  viewAs?(email: string, open?: boolean): void
 }
 
 /** The faces of Own's front (Dom, 1 Dec, late: "At the top of the 'Own' app in the nav, we should have a centre
