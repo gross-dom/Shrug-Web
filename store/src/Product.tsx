@@ -782,16 +782,17 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
   /** A piece's row, or a book's, or a chair's: its price and how it stands, with its button beside it. (Pressed, the
    * thing goes in the cart: the row stays as it is.) */
   const turnRow = (show: boolean, slid = true) => (
-    <div className={`ui-own${slid ? ' ui-own--slid' : ''}`}>
+    <div className={`ui-own${slid ? ' ui-own--slid' : ''}${countsCopies ? ' ui-own--counts' : ''}`}>
       {show && (
         <>
           <p className="ui-own__says">
             {figure && <b>{figure}</b>}
             {figure && <i aria-hidden="true"> · </i>}
-            {/* (where so many copies have a lower price, what each comes to, quietly beside what is paid) */}
-            {each && <span className="ui-own__each">{each}</span>}
-            {each && <i aria-hidden="true"> · </i>}
             <span>{stands}</span>
+            {/* (where so many copies have a lower price, what each comes to, quietly under what is paid: beside it the
+                line was longer than the row has room for, and ran under the button. The row of a book that is counted
+                keeps that line's room at every count, app.css, so nothing moves as the count goes up and down) */}
+            {each && <span className="ui-own__each">{each}</span>}
           </p>
           {press}
         </>
@@ -812,7 +813,7 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
       // (twenty or more: the row says so, with no price, and its button is "Contact us": the request, as the Private
       // Collection's is, for so many copies of this book. In the demo nothing is sent)
       <>
-        <div className="ui-own ui-own--slid ui-own--kept ui-own--bulk">
+        <div className="ui-own ui-own--slid ui-own--kept ui-own--bulk ui-own--counts">
           <p className="ui-own__says">
             <span>
               {ENTERPRISE} or more copies

@@ -1311,6 +1311,29 @@ html[data-look='light'] .ui-ways {
   font-style: normal;
 }
 
+/* What each copy comes to, where so many of a book have a lower price (Product.tsx): a quiet line under what is paid.
+   The row of a book that is counted keeps that line's room at every count (and at twenty, where it has no price), so
+   that the row keeps its height, and the line and the button their places, as the count goes up and down: the line
+   that is paid stays level with the button's middle, 8 down as it is in a row 36 tall */
+.ui-own--counts {
+  align-items: flex-start;
+}
+
+.ui-own--counts .ui-own__says {
+  box-sizing: border-box;
+  min-height: 46px;
+  padding-top: 8px;
+}
+
+.ui-own__each {
+  display: block;
+  margin-top: 1px;
+  color: var(--text-3);
+  font-size: 13px;
+  line-height: 17px;
+  font-variant-numeric: tabular-nums;
+}
+
 /* An art piece's row is under its slider, and has something in it only while the slider is on a way the piece
    is sold: its room is kept meanwhile, the height of its button */
 .ui-own--slid {

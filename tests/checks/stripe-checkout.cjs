@@ -314,6 +314,9 @@ const cartFrame = async (t) => {
   await many.locator('.ui-slide__thumb').focus()
   for (let n = 1; n < 5; n++) { await many.locator('.ui-slide__thumb').press('ArrowRight'); await p.waitForTimeout(120) }
   row = await many.locator('.ui-own').first().evaluate(A.row)
+  // (this is the longest row there is: a pre-order's, with a price for each copy. Its words are whole, none under its button)
+  const rowWhole = await many.locator('.ui-own .ui-own__says').first().evaluate((says) => ({ whole: says.scrollWidth <= says.clientWidth + 1, under: (() => { const each = says.querySelector('.ui-own__each'); return !!each && each.getBoundingClientRect().top >= says.querySelector('b').getBoundingClientRect().bottom - 2 && each.getBoundingClientRect().bottom <= says.closest('.ui-col').getBoundingClientRect().bottom + 1 })() }))
+  check('its row at five copies says what is due and when it ships, whole, with nothing under its button, and what each copy comes to on a quiet line under that', /^\$[\d,.]+ · Ships in 2–3 weeks \$[\d.]+ each$/.test(row.says ?? '') && rowWhole.whole && rowWhole.under, JSON.stringify({ says: row.says, rowWhole }))
   cart = await A.buy(many)
   await p.waitForTimeout(500)
   c = await read(t)

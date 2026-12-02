@@ -1015,6 +1015,10 @@ const check = (name, ok, detail = '') => {
           over: slide.querySelector('.ui-slide__price')?.textContent ?? null, words: [...slide.querySelectorAll('.ui-slide__words span')].map((el) => el.textContent).join(' | '), beads: slide.querySelectorAll('.ui-slide__track i').length,
           between: slide.getBoundingClientRect().top >= name.bottom && !!own && own.getBoundingClientRect().top >= slide.getBoundingClientRect().bottom,
           row: own?.querySelector('.ui-own__says')?.innerText.replace(/\s+/g, ' ').trim() ?? null, button: own?.querySelector('.ui-btn')?.textContent.trim() ?? null,
+          // (the row's words are whole, none under its button; and the price for each copy, where there is one, is a line under what is paid)
+          whole: (() => { const says = own?.querySelector('.ui-own__says'); return !says || says.scrollWidth <= says.clientWidth + 1 })(),
+          eachUnder: (() => { const says = own?.querySelector('.ui-own__says'); const each = says?.querySelector('.ui-own__each'); return each ? each.getBoundingClientRect().top >= says.querySelector('b').getBoundingClientRect().bottom - 2 && Math.abs(each.getBoundingClientRect().left - says.getBoundingClientRect().left) <= 1 : null })(),
+          rowTall: own ? Math.round(own.getBoundingClientRect().height) : null, buttonTop: own?.querySelector('.ui-btn') ? Math.round(own.querySelector('.ui-btn').getBoundingClientRect().top - own.getBoundingClientRect().top) : null,
         }
       })
     // (the table the store's rules keep, read from where it is kept: a PLACEHOLDER until Dom gives the numbers)
@@ -1033,8 +1037,9 @@ const check = (name, ok, detail = '') => {
     const each1 = 4000
     const post = 500
     const expected = (n) => n * Math.round((each1 * (1 - offAt(n))) / 10) * 10 + post
-    const wrong = said.map((x, i) => ({ n: i + 2, x })).filter(({ n, x }) => x.text !== `${n} copies, ${dollars(expected(n))}` || x.over !== `${n} · ${dollars(expected(n))}` || !x.row.startsWith(`${dollars(expected(n))} · `) || (offAt(n) > 0) !== /each/.test(x.row) || x.button !== 'Buy')
-    check('the right arrow counts up a copy at a time to nineteen, and what they come to goes down by the table, postage once: two are $85; from 5 each is 5% less, from 10, 10% less (the placeholder table, store/shared/rules.ts); the row says what will be paid and, where the price for each copy is lower, that price beside it ("$271 · $38 each · Available now")', two?.text === '2 copies, $85' && wrong.length === 0 && said[5].row === `${dollars(expected(7))} · ${dollars(Math.round((each1 * (1 - offAt(7))) / 10) * 10)} each · Available now`, JSON.stringify({ two: two?.text, wrong: wrong.slice(0, 3), seven: said[5]?.row }))
+    const wrong = said.map((x, i) => ({ n: i + 2, x })).filter(({ n, x }) => x.text !== `${n} copies, ${dollars(expected(n))}` || x.over !== `${n} · ${dollars(expected(n))}` || !x.row.startsWith(`${dollars(expected(n))} · `) || (offAt(n) > 0) !== /each/.test(x.row) || (offAt(n) > 0) !== (x.eachUnder === true) || !x.whole || x.button !== 'Buy')
+    check('the right arrow counts up a copy at a time to nineteen, and what they come to goes down by the table, postage once: two are $85; from 5 each is 5% less, from 10, 10% less (the placeholder table, store/shared/rules.ts); the row says what will be paid and how it stands and, where the price for each copy is lower, that price on a quiet line under it ("$271 · Available now", "$38 each"); the row’s words are whole at every count, none under its button', two?.text === '2 copies, $85' && wrong.length === 0 && said[5].row === `${dollars(expected(7))} · Available now ${dollars(Math.round((each1 * (1 - offAt(7))) / 10) * 10)} each`, JSON.stringify({ two: two?.text, wrong: wrong.slice(0, 3), seven: said[5]?.row }))
+    check('…and nothing moves as the count goes up and down: the row is one height at every count, its button in one place, with or without a price for each copy', new Set([opens, ...said].map((x) => `${x.rowTall}/${x.buttonTop}`)).size === 1, JSON.stringify([...new Set([opens, ...said].map((x) => `${x.rowTall}/${x.buttonTop}`))]))
     await thumb.press('ArrowRight'); await p.waitForTimeout(400)
     const twenty = await copiesNow()
     check('at twenty, “Enterprise”, the row has no price: it says “20 or more copies”, and its button is “Contact us”; read out as “20 or more copies”', twenty.text === '20 or more copies' && twenty.over === '20+' && twenty.row === '20 or more copies' && twenty.button === 'Contact us' && !/\$/.test(twenty.row), JSON.stringify(twenty))
