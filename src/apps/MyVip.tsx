@@ -6,6 +6,7 @@ import { ownedAny, shelfBadge, shipsWhen } from '../../store/src/words'
 import { companyOf } from '../data/company-wallpapers'
 import { EDITIONS } from '../data/editions'
 import { ESSAYS, type Essay } from '../data/essays'
+import { knownFace } from '../data/known-faces'
 import { VIP_LETTERS } from '../data/logo'
 import { Window } from '../kit/window'
 import { account, ACCOUNT_DEMO, askLogIn, logIn } from '../os/account'
@@ -16,6 +17,7 @@ import { CARD_PAGE, doors, knock, libraryDoor, SETTINGS_PAGE, shows, useDoor, ty
 import { prefersReducedMotion } from '../os/dom'
 import { focusFirst, focusLost } from '../os/focus'
 import { forget, forWhom, giveAddress, lookAs, wellFormed } from '../os/forwhom'
+import { Face } from '../os/Face'
 import { AppIcon } from '../os/icons'
 import { launchApp } from '../os/launch'
 import { useLibrary } from '../os/library'
@@ -225,6 +227,8 @@ function MyVipToday() {
     if (!inside) reached.current = false
   }, [inside])
   const [page, setPage] = useState<'card' | 'store'>('store')
+  /** The address a welcome is being said for, over the window (Welcome, below), while it is up. */
+  const [welcome, setWelcome] = useState<string | null>(null)
 
   /** Someone not logged in who has given no address: the pane asks for one. There is no way in without one. */
   const unknown = who === '' && !whom.email
@@ -362,8 +366,19 @@ function MyVipToday() {
     return () => cancelAnimationFrame(frameOf)
   }, [view])
 
+  // While the welcome is up, the window under it is out of reach (of the pointer, the keyboard and a reader); the rest
+  // of the desk is not. Put away, the keyboard goes to what the window shows: the store, or a thing's way back
+  const behind = welcome && (view === 'store' || view === 'thing') ? ({ inert: '' } as object) : {}
+  const welcomed = () => {
+    setWelcome(null)
+    requestAnimationFrame(() => focusFirst(win.current?.closest('.wf')?.querySelector(view === 'thing' ? '.storeback' : '.mv') ?? null))
+  }
+  useEffect(() => {
+    if (view === 'ask' || view === 'settings') setWelcome(null)
+  }, [view])
+
   const bar = (
-    <div className="storebar mvbar" ref={win}>
+    <div className="storebar mvbar" ref={win} {...behind}>
       {/* (behind the cog, and on a thing's page, the bar's head is the way back, as a store's is from a thing's
           page: Dom, 1 Dec, "Simple back button within all stores". From the card's own page it leads to the page
           the card is on) */}
@@ -387,7 +402,7 @@ function MyVipToday() {
       )}
       {view === 'store' && (
         <div className="mv-end">
-          <ViewingAs />
+          <ViewingAs onGiven={setWelcome} />
           {/* (Dom, 1 Dec: "Put a settings cog top right inside My VIP for the existing page"; 2 Dec: "The cog should
               only show if they're logged in". It is the last thing in the bar) */}
           {who && (
@@ -402,12 +417,12 @@ function MyVipToday() {
 
   return (
     <Window className="app storewin myvip" data-face={view} data-look={look} lightsSize="large" lead={bar} body={{ className: 'storewin__body myvip__body' }}>
-      {view === 'ask' && <Ask />}
+      {view === 'ask' && <Ask onGiven={setWelcome} />}
       {(view === 'store' || view === 'thing') && (
         // (it takes the keyboard as the window opens, as Read's shelf does, and wears no ring for it. It is kept,
         // hidden, while a thing's page is in front of it, so that the way back finds it where it was left)
         <ShopSource.Provider value={source}>
-          <section className="mv" ref={scroller} data-autofocus={view === 'store' || undefined} tabIndex={-1} aria-label="The store, picked for you" hidden={view === 'thing'}>
+          <section className="mv" ref={scroller} data-autofocus={view === 'store' || undefined} tabIndex={-1} aria-label="The store, picked for you" hidden={view === 'thing'} {...behind}>
             <div className="mv-parts" aria-busy={!settled || undefined}>
               {moving && (
                 <div key={`gone-${moving.from}`} className="mv-part" data-leave={moving.dir} aria-hidden {...({ inert: '' } as object)}>
@@ -425,7 +440,7 @@ function MyVipToday() {
           (?solo=.VIP: no row of the room's other things along its foot), dressed as the window is. Gone back from
           to the room's front, inside it (a link of the page's own), the window is its part again */}
       {view === 'thing' && inside && (
-        <div className="mv-inside">
+        <div className="mv-inside" {...behind}>
           <StoreFrame
             key={inside.room}
             ref={thingFrame}
@@ -453,7 +468,57 @@ function MyVipToday() {
           <StoreFrame ref={frame} room="yours" title="Settings: your card, orders and address" first={doors.get().myvip.at === CARD_PAGE ? CARD : undefined} onPage={setPage} dress={{ look }} />
         </div>
       )}
+      {/* (the welcome, over the window, once an address is given: Dom, 2 Dec) */}
+      {welcome && (view === 'store' || view === 'thing') && <Welcome email={welcome} onDone={welcomed} />}
     </Window>
+  )
+}
+
+/** The first name a welcome calls them by, made from the address alone (Dom, 2 Dec: "We can grab the first name
+ * from the email. If it's not a first name, just display it as one"): what is before its @, up to its first dot,
+ * underscore, hyphen, plus or digit, with a capital first letter and the rest small. Nothing, where nothing is left. */
+export function firstNameOf(email: string): string | null {
+  const before = email.trim().split('@')[0] ?? ''
+  const name = before.split(/[._\-+0-9]/)[0] ?? ''
+  return name ? name[0]!.toUpperCase() + name.slice(1).toLowerCase() : null
+}
+/** What the welcome says: "You’re now viewing Trae’s VIP Store." (’s after an s too: "James’s"). */
+export const welcomeOf = (email: string): string => {
+  const name = firstNameOf(email)
+  return `You’re now viewing ${name ? `${name}’s` : 'your'} VIP Store.`
+}
+
+/** The welcome, the first time .VIP is viewed as an address (Dom, 2 Dec: "We need a simple modal pop-up when you
+ * first enter an email in the .VIP app, aka "You're now viewing "First Name's" VIP Store. (Ok)""): a small sheet
+ * over .VIP's window, in the desk's own glass (the glass Log In and the desk's menus are drawn in: styles/os.css,
+ * --sheet-glass), one line and OK. It is .VIP's alone: the window under it is out of reach until it is put away,
+ * and nothing else on the desk is. OK has the keyboard; Return, Escape and OK put it away. */
+function Welcome({ email, onDone }: { email: string; onDone: () => void }) {
+  const ok = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    ok.current?.focus()
+  }, [])
+  return (
+    <div
+      className="mv-welcome"
+      onKeyDown={(e) => {
+        if (e.key === 'Escape' || e.key === 'Enter') {
+          e.preventDefault()
+          e.stopPropagation()
+          onDone()
+        }
+        // (the keyboard stays on OK, the one thing in it)
+        if (e.key === 'Tab') e.preventDefault()
+      }}
+      onPointerDown={(e) => e.target === e.currentTarget && (e.preventDefault(), ok.current?.focus())}
+    >
+      <div className="mv-welcome__sheet" role="alertdialog" aria-labelledby="mv-welcome-says">
+        <p id="mv-welcome-says">{welcomeOf(email)}</p>
+        <button ref={ok} type="button" className="mv-welcome__ok" onClick={onDone}>
+          OK
+        </button>
+      </div>
+    </div>
   )
 }
 
@@ -461,12 +526,13 @@ function MyVipToday() {
  * three apps .VIP brings together, each opening its own window; .VIP's letters; "Enter your email"; one soft
  * field, outlined while it has the keyboard; and Continue, which comes in under it once what is typed is an
  * address. Giving one is not logging in (os/forwhom.ts). */
-function Ask() {
+function Ask({ onGiven }: { onGiven: (email: string) => void }) {
   const [typed, setTyped] = useState('')
   const [told, setTold] = useState('')
   const ok = wellFormed(typed)
   const go = () => {
-    if (!giveAddress(typed)) setTold(typed.trim() ? 'That doesn’t look like an email address.' : 'Enter your email address.')
+    if (giveAddress(typed)) onGiven(typed.trim().toLowerCase())
+    else setTold(typed.trim() ? 'That doesn’t look like an email address.' : 'Enter your email address.')
   }
   return (
     <form className="mv-ask" noValidate aria-labelledby="mv-ask-head" onSubmit={(e) => (e.preventDefault(), go())}>
@@ -542,7 +608,7 @@ function Ask() {
  * looking as another, it is themselves again (and it is not there when they are). None of it logs anyone in.
  * The whole address is shown where the bar has room for it, and its short form where it has not ("trae @ Founders
  * Fund": `shortOf`), by measuring; the whole address is always what it is called and its title. */
-function ViewingAs() {
+function ViewingAs({ onGiven }: { onGiven: (email: string) => void }) {
   const me = useStore(account, (s) => (s.status === 'member' ? s.email : null))
   const whom = useStore(forWhom, (s) => s)
   /** Who it is picked for now. */
@@ -562,22 +628,43 @@ function ViewingAs() {
     if (refocus) button.current?.focus()
   }
   // Whether the whole address has room: what the bar leaves between the three parts and the cog (or the bar's
-  // end), against the button as it would be with the whole address in it (a copy of it, unseen)
+  // end), against the button as it would be with the whole address in it (a copy of it, unseen).
+  // (Dom, 2 Dec: "There's a bug… when I view the store and then X out of the app". A window opened from the Dock
+  // is drawn scaled as it grows out of it, and what is measured on the screen then is a fraction of its size: the
+  // room was taken as some 60 across, the address cut to nothing and the cog over the button's end. A window that
+  // grows that way does not change its own size, so nothing measured it again. What is measured now is put back to
+  // the window's own scale, and a window with no size yet is not measured at all)
   useLayoutEffect(() => {
-    const bar = button.current?.closest('.mvbar')
+    const bar = button.current?.closest<HTMLElement>('.mvbar')
     if (!bar) return
     const fit = () => {
-      const seg = bar.querySelector('.mv-seg')?.getBoundingClientRect()
       const end = bar.getBoundingClientRect()
+      if (!bar.offsetWidth || !end.width) return
+      const scale = end.width / bar.offsetWidth
+      const seg = bar.querySelector('.mv-seg')?.getBoundingClientRect()
       const cog = bar.querySelector('.mv-cog')?.getBoundingClientRect()
-      const room = (cog ? cog.left - 8 : end.right) - (seg ? seg.right + 16 : end.left)
+      // (the distances on the screen are put back to the window's own scale; the 8 before the cog and the 16 after
+      // the three parts are the window's own)
+      const room = ((cog ? cog.left : end.right) - (seg ? seg.right : end.left)) / scale - (cog ? 8 : 0) - (seg ? 16 : 0)
       setRoom(Math.max(0, Math.floor(room)))
-      setNarrow((whole.current?.getBoundingClientRect().width ?? 0) > room)
+      setNarrow((whole.current?.offsetWidth ?? 0) > room)
     }
     fit()
     const watch = new ResizeObserver(fit)
     watch.observe(bar)
-    return () => watch.disconnect()
+    // (and measured again once the window has come to rest: as it grows out of the Dock it is not drawn at one
+    // scale throughout, so what is measured on the way is only a first guess)
+    const win = bar.closest('.wf')
+    const settle = () => requestAnimationFrame(fit)
+    win?.addEventListener('transitionend', settle)
+    win?.addEventListener('animationend', settle)
+    win?.addEventListener('animationcancel', settle)
+    return () => {
+      watch.disconnect()
+      win?.removeEventListener('transitionend', settle)
+      win?.removeEventListener('animationend', settle)
+      win?.removeEventListener('animationcancel', settle)
+    }
   }, [as, me])
   /** Whether the popover was let down from the keyboard (Return or the space bar on "Viewing as"), and not by the pointer. */
   const byKeys = useRef(false)
@@ -602,8 +689,11 @@ function ViewingAs() {
   }, [open])
   const go = () => {
     if (!wellFormed(typed)) return setTold(typed.trim() ? 'That doesn’t look like an email address.' : 'Enter an email address.')
+    // (a new address is a new store to be welcomed to; someone logged in typing their own is themselves again)
+    const given = typed.trim().toLowerCase()
     if (me !== null) lookAs(typed, me)
     else giveAddress(typed)
+    if (me === null || given !== me.trim().toLowerCase()) onGiven(given)
     away()
   }
   const reset = () => {
@@ -613,14 +703,20 @@ function ViewingAs() {
     away(me !== null)
   }
   const said = `Viewing as ${as}`
+  /** Their picture, at the left of "Viewing as", where Shrug knows them (data/known-faces.ts. Dom, 2 Dec: "Whitelisted
+   * people's emails should include a small avatar on the left of "Viewing""). It is decoration: what the button is
+   * called is still the address. */
+  const face = knownFace(as)
   return (
     <div className="mv-as-at">
       <button ref={button} type="button" className="mv-as" aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? 'mv-as-pop' : undefined} aria-label={said} title={said} data-open={open || undefined} data-short={narrow || undefined} style={{ maxWidth: room }} onClick={(e) => (open ? away(false) : ((byKeys.current = e.detail === 0), setTyped(as), setTold(''), setOpen(true)))}>
+        {face && <Face picture={{ url: face }} size={18} />}
         <span className="mv-as__lead">Viewing as</span> <span className="mv-as__who">{narrow ? shortOf(as) : as}</span>
         <ChevronDown size={14} strokeWidth={2.2} aria-hidden />
       </button>
       {/* (the same button with the whole address in it, unseen, to be measured) */}
       <span ref={whole} className="mv-as-whole" aria-hidden>
+        {face && <span className="face" style={{ width: 18, height: 18 }} />}
         <span className="mv-as__lead">Viewing as</span> <span className="mv-as__who">{as}</span>
         <ChevronDown size={14} strokeWidth={2.2} />
       </span>

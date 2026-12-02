@@ -1703,6 +1703,8 @@ const check = (name, ok, detail = '') => {
     // (.VIP has no way in without an address: one is given, Dom, 2 Dec)
     if (await fp.locator(`${WIN('myvip')} .mv-ask`).count()) await fp.locator(`${WIN('myvip')} .mv-ask input`).fill('kit@example.com')
     if (await fp.locator(`${WIN('myvip')} .mv-ask`).count()) await fp.keyboard.press('Enter')
+    // (and the welcome an address given brings, put away: Dom, 2 Dec. myvip.cjs holds it)
+    await fp.locator(`${WIN('myvip')} .mv-welcome__ok`).click({ timeout: 5000 }).catch(() => {})
     await fp.waitForSelector(`${WIN('myvip')} .storeparts`, { timeout: 20000 })
     const theirs = await segOf(fp, `${WIN('myvip')} .storeparts`)
     check('it is .VIP’s control of three parts, the same element drawn by the same rules: its track, its lit part, its words and its height', own.cls && theirs?.cls && own.track === theirs.track && own.lit === theirs.lit && own.label === theirs.label && own.tall === theirs.tall, JSON.stringify({ own, theirs }))
@@ -1873,12 +1875,22 @@ const check = (name, ok, detail = '') => {
   {
     const KEPT = A.kept('collection', 'PRIVATE_COLLECTION')
     /** Own, opened on the piece in the collection, for whoever `before` makes the desk know (nobody, by default). */
-    const keptPage = async (before) => {
+    // (`given`: an address given to .VIP's pane first, in the same page: it is kept in memory for the page's life
+    // and nowhere else, os/forwhom.ts. It was put in the tab's storage here until Dom's note of 2 Dec, "Hard refresh
+    // should clear who I'm viewing as")
+    const keptPage = async (before, given) => {
       const kt = A.keeping(await A.open(browser, { device: 'desktop', base: BASE, goto: false }))
       if (before) await kt.ctx.addInitScript(before)
       const posted = []
       kt.page.on('request', (r) => r.method() === 'POST' && posted.push(r.url()))
-      await kt.page.goto(BASE + '?still&empty&open=artstore', { waitUntil: 'load' })
+      if (given) {
+        await kt.page.goto(BASE + '?still&empty&open=vip', { waitUntil: 'load' })
+        await kt.page.locator(`${WIN('myvip')} .mv-ask input`).fill(given)
+        await kt.page.keyboard.press('Enter')
+        await kt.page.waitForSelector(`${WIN('myvip')} #mv-panel`, { timeout: 20000 })
+        await kt.page.locator(`${WIN('myvip')} .mv-welcome__ok`).click({ timeout: 10000 })
+        await openApp(kt.page, 'store')
+      } else await kt.page.goto(BASE + '?still&empty&open=artstore', { waitUntil: 'load' })
       const kf = frameOf(kt.page, 'store')
       await kf.locator('.ui-prod').first().waitFor({ timeout: 30000 })
       await kf.locator(`.ui-prod[aria-label="${KEPT.piece}"]`).click()
@@ -1930,7 +1942,7 @@ const check = (name, ok, detail = '') => {
       check('nothing went wrong on the way (a request from someone the desk did not know)', A.wrong(kt).length === 0, A.wrong(kt).join(' | '))
       await kt.ctx.close()
       // someone who gave My VIP their address this visit (os/forwhom.ts): asked nothing more
-      ;({ kt, kp, kf, posted } = await keptPage(() => sessionStorage.setItem('shrug:myvip-for.v1', JSON.stringify({ email: 'riley@example.test', later: false }))))
+      ;({ kt, kp, kf, posted } = await keptPage(null, 'riley@example.test'))
       await kf.locator('.ui-own .ui-btn').click()
       await kp.waitForTimeout(400)
       const known = await keptNow(kf)

@@ -401,6 +401,8 @@ const TABLE = {
       check('a visitor: .VIP opens on one pane that asks for an email address, which is no log-in, and there is no way past it without one', asks === 1 && (await p.locator(`${M} .mv-ask input[type=email]`).count()) === 1 && (await p.locator(`${M} .mv-ask__later, ${M} .mv-seg`).count()) === 0, String(asks))
       await p.locator(`${M} .mv-ask input`).fill('visitor@example.com')
       await p.keyboard.press('Enter')
+      // (and the welcome an address given brings, put away: Dom, 2 Dec. myvip.cjs holds it)
+      await p.locator(`${M} .mv-welcome__ok`).click({ timeout: 10000 })
     }
     /** (its shelves are drawn, for whoever is looking now, and no part is still on its way out) */
     const drawn = async () => {

@@ -91,12 +91,29 @@ const switchTo = async (p, address) => {
   await p.locator(`${WIN} .mv-pop input`).fill(address)
   await p.keyboard.press('Enter')
   await settled(p)
+  await shut(p)
 }
 const give = async (p, address) => {
   await field(p).fill(address)
   await p.keyboard.press('Enter')
   await settled(p)
+  await shut(p)
 }
+/** The bar's right end, measured: "Viewing as" (what it shows, how much of it is seen), the cog and the three parts.
+ * (Dom, 2 Dec: "There's a bug… when I view the store and then X out of the app": closed and opened again, "Viewing
+ * as" was squeezed to its two words, with no address, and the cog was over its end.) */
+const barEnd = (p) =>
+  p.evaluate((W) => {
+    const b = document.querySelector(`${W} button.mv-as`)
+    const who = b?.querySelector('.mv-as__who')
+    const a = b?.getBoundingClientRect()
+    const c = document.querySelector(`${W} .mv-cog`)?.getBoundingClientRect()
+    const s = document.querySelector(`${W} .mv-seg`)?.getBoundingClientRect()
+    return { who: who?.textContent ?? null, seen: who ? Math.round(who.clientWidth) : 0, wants: who ? Math.round(who.scrollWidth) : 0, wide: a ? Math.round(a.width) : 0, clearOfCog: !c || (a && a.right <= c.left), gap: a && s ? Math.round(a.left - s.right) : null }
+  }, WIN)
+/** "Viewing as" is whole as it should be: an address in it, seen (whole, or short with at most its end cut), clear of
+ * the cog and of the three parts. */
+const sound = (e, as) => !!e.who && (e.who === as || / @ /.test(e.who)) && e.seen >= Math.min(e.wants, 120) && e.clearOfCog && e.gap >= 16
 /** What the window is: its face, its bar, and its pictures with what each is called. */
 const look = (p) =>
   p.evaluate((W) => {
@@ -151,6 +168,20 @@ const close = async (p, app) => {
   await p.locator(`${W(app)} button[aria-label^="Close"]`).click({ force: true })
   await p.waitForTimeout(450)
 }
+/** Whatever of an address any storage of the page's holds: the tab's and the browser's (Dom, 2 Dec: "Hard refresh
+ * should clear who I'm viewing as": it is kept in memory alone, os/forwhom.ts). */
+const stored = (p, address) => p.evaluate((a) => [sessionStorage, localStorage].flatMap((s) => Object.keys(s).filter((k) => (s.getItem(k) ?? '').includes(a) || k.includes(a))).join(), address)
+/** Gives an address on the pane, and waits for nothing after it. */
+const submit = async (p, address) => {
+  await field(p).fill(address)
+  await p.keyboard.press('Enter')
+}
+/** The welcome sheet, where it is up (Dom, 2 Dec: "You're now viewing … VIP Store"): put away with OK. */
+const shut = async (p) => {
+  await p.waitForTimeout(300)
+  if (await p.locator(`${WIN} .mv-welcome`).count()) await p.locator(`${WIN} .mv-welcome button`).click()
+  await p.waitForTimeout(300)
+}
 const kept = (p) => p.evaluate(() => Object.keys(sessionStorage).filter((k) => /myvip/.test(k)).map((k) => sessionStorage.getItem(k)).join())
 /** Log In, once the sheet is down with an address in its field: its inbox's six digits, a number, its six
  * digits, and a name (someone the demo's list has a name for is not asked). */
@@ -192,7 +223,10 @@ const paneOf = (p) =>
     return {
       order: [...a.children].map((el) => el.getAttribute('class')?.split(' ')[0] || el.tagName.toLowerCase()).join(' > '),
       apps: [...a.querySelectorAll('.mv-ask__app')].map((b) => ({ part: b.dataset.part, said: b.textContent.trim(), drawn: !!b.querySelector('.mv-ask__icon svg.app-icon'), box: (() => { const r = b.querySelector('.mv-ask__icon').getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height), Math.round(r.top)] })() })),
-      mark: mark ? { w: Math.round(box(mark).w), path: !!mark.querySelector('path'), label: mark.getAttribute('aria-label'), ink: getComputedStyle(mark).color } : null,
+      mark: mark ? { w: Math.round(box(mark).w), h: Math.round(box(mark).h * 2) / 2, path: !!mark.querySelector('path'), label: mark.getAttribute('aria-label'), ink: getComputedStyle(mark).color } : null,
+      // (the spaces between them, the boxes' edges: Family's, read off Dom's pictures, less what of each line's box lies outside its letters)
+      gaps: mark && h1 ? { appsToMark: Math.round(box(mark).y - box(a.querySelector('.mv-ask__apps')).b), markToTitle: Math.round((box(h1).y - box(mark).b) * 2) / 2, titleToField: Math.round((f.y - box(h1).b) * 2) / 2 } : null,
+      headInk: h1 ? getComputedStyle(h1).color : null,
       head: h1?.textContent ?? null,
       headType: h1 ? `${getComputedStyle(h1).fontSize} ${getComputedStyle(h1).fontWeight}` : null,
       lines: [...a.querySelectorAll('p')].map((el) => el.textContent),
@@ -249,7 +283,12 @@ const ART_N = ART.split(' | ').length
   // from App Icon) / Title: Enter your email / Email in box styled like this")
   check('the pane is, from the top: the three apps, Read, Write and Own; the VIP word logo; “Enter your email”; the field; and the room Continue comes into: no subtitle, no “Not Now”, nothing else', pane.order === 'mv-ask__apps > mv-ask__mark > h1 > mv-ask__field > mv-ask__next' && pane.head === 'Enter your email' && pane.lines.length === 0 && pane.buttons === '' && pane.fields === 1 && pane.label === 'Email' && pane.type === 'email' && pane.apps.map((x) => `${x.part}:${x.said}`).join(' | ') === 'read:Read | write:Write | own:Own' && pane.apps.every((x) => x.drawn && x.box[0] === 64 && x.box[1] === 64 && x.box[2] === pane.apps[0].box[2]), JSON.stringify(pane))
   // (the measures are Family's "Get Started", read off Dom's pictures, which are at twice the size)
-  check('the word logo is the letters on .VIP’s app icon, drawn in the page’s ink, 58 across, and is called .VIP; the title is 17 and semibold', !!pane.mark && pane.mark.path && pane.mark.w === 58 && pane.mark.label === '.VIP' && pane.headType === '17px 600', JSON.stringify({ mark: pane.mark, head: pane.headType }))
+  // (Dom, 2 Dec: "Please improve the spacing in the attached VIP / Enter your email… Start by checking sizing against
+  // Family onboarding and changing the VIP text colouring to higher opacity". Family's, at twice the size in his
+  // pictures: the mark 60 tall; its foot to the title's capitals 53; the title's capitals 27 tall; the last line's foot
+  // to the field 50)
+  check('the word logo is the letters on .VIP’s app icon, as tall as Family’s mark (30), in the page’s full ink, and is called .VIP; the title is at Family’s size, 18.5 and semibold', !!pane.mark && pane.mark.path && pane.mark.h === 30 && pane.mark.w === 66 && pane.mark.label === '.VIP' && pane.mark.ink === pane.headInk && pane.headType === '18.5px 600', JSON.stringify({ mark: pane.mark, head: pane.headType, ink: pane.headInk }))
+  check('spaced as Family’s first step is: the mark 56 under the three apps (it heads the form, and is no fourth icon); the title’s box 21 under the mark (its capitals 26.5 under it); the field 24.5 under the title’s box (25 under its last letters)', pane.gaps?.appsToMark === 56 && pane.gaps.markToTitle === 21 && pane.gaps.titleToField === 24.5, JSON.stringify(pane.gaps))
   check('the field is 380 by 48 with corners of 16, in the middle of the window, a soft filled ground and no border, “Email” in grey in it at its text size, its words 16 in, and it has the keyboard', pane.field.w === 380 && pane.field.h === 48 && pane.field.radius === '16px' && pane.field.border === '0px' && pane.field.ground !== 'rgba(0, 0, 0, 0)' && pane.field.ground !== pane.ground && pane.placeholder === 'Email' && pane.field.from === '16px' && pane.centred && pane.has, JSON.stringify(pane.field))
   check('while it has the keyboard it wears a plain outline of 2 round it, at its corners', pane.field.outlined && / 2px /.test(pane.field.outline), pane.field.outline)
   await p.locator(`${WIN} .mv-ask h1`).click()
@@ -305,6 +344,7 @@ const ART_N = ART.split(' | ').length
   await p.waitForSelector(`${WIN} [data-face="thing"]`, { timeout: 15000 }).catch(() => {})
   let at = await frameAt(p, 'myvip', '/vip/store/?k=art&p=art-2&solo=.VIP')
   check('Continue gives it, and a piece the address named is opened as soon as there is an address: its page, inside .VIP', at === '/vip/store/?k=art&p=art-2&solo=.VIP', String(at))
+  await shut(p)
   await p.locator(`${WIN} .storeback`).click()
   await settled(p)
   l = await look(p)
@@ -368,9 +408,9 @@ const ART_N = ART.split(' | ').length
   const bookInRead = await figures(p.frameLocator(`${W('books')} iframe.storewin__frame`))
   check('the price on the book’s page inside .VIP is the one Read’s own page shows the same visitor ($45 with its shipping, in Own’s row, since 2 Dec)', bookInVip !== '' && bookInVip === bookInRead && bookInVip === '$45', `${bookInVip} / ${bookInRead}`)
   await close(p, 'books')
-  // ---- a book it loves: its page inside, with "Go to Amazon"
+  // ---- a book it loves: its page inside, with "Go to Amazon" (a page loaded anew has forgotten the address: it is given again)
   await openVip(p)
-  await settled(p)
+  await give(p, 'pat@example.com')
   await thing(p, 'loved-zero-to-one').click()
   await frameAt(p, 'myvip', '/vip/store/?k=books&p=loved-zero-to-one&solo=.VIP')
   const amazon = await vipFrame.locator('a.ui-btn', { hasText: 'Go to Amazon' }).count()
@@ -391,19 +431,35 @@ const ART_N = ART.split(' | ').length
   await thing(p, 'art-2').click()
   at = await frameAt(p, 'myvip', '/vip/store/?k=art&p=art-2&solo=.VIP')
   check('a piece pressed opens its page inside .VIP, and Own is not opened; the address names it, `?open=vip&at=art-2`', at === '/vip/store/?k=art&p=art-2&solo=.VIP' && (await p.locator(`${W('store')}[data-open]`).count()) === 0 && (await p.evaluate(() => location.search)).includes('open=vip&at=art-2'), JSON.stringify({ at, search: await p.evaluate(() => location.search) }))
+  // (Dom, 2 Dec: "Hard refresh should clear who I'm viewing as in the VIP store": any reload, a page cannot tell them apart)
+  check('the address given is in no storage of the page’s: not the tab’s, not the browser’s', (await stored(p, 'pat@example.com')) === '', await stored(p, 'pat@example.com'))
   await p.reload({ waitUntil: 'load' })
-  await p.waitForSelector(`${WIN}[data-open]`, { timeout: 30000 })
-  at = await frameAt(p, 'myvip', '/vip/store/?k=art&p=art-2&solo=.VIP')
+  await p.waitForSelector(`${WIN}[data-open] .mv-ask input`, { timeout: 30000 })
+  await p.waitForTimeout(600)
   l = await look(p)
-  check('loaded again, it is still on that piece’s page inside .VIP, with the way back', at === '/vip/store/?k=art&p=art-2&solo=.VIP' && l.face === 'thing' && l.back === 'Back to .VIP', JSON.stringify({ at, face: l.face }))
+  check('loaded again, .VIP has forgotten who it was viewing as: it is the pane, with its field empty and nothing in any storage', l.face === 'ask' && l.frames === 0 && (await field(p).inputValue()) === '' && (await stored(p, 'pat@example.com')) === '', JSON.stringify({ face: l.face, frames: l.frames }))
+  await submit(p, 'pat@example.com')
+  await frameAt(p, 'myvip', '/vip/store/?k=art&p=art-2&solo=.VIP')
+  await shut(p)
+  at = await inFrame(p, 'myvip')
+  l = await look(p)
+  check('an address given again, it is that piece’s page inside .VIP, with the way back, as a link to it would be', at === '/vip/store/?k=art&p=art-2&solo=.VIP' && l.face === 'thing' && l.back === 'Back to .VIP', JSON.stringify({ at, face: l.face }))
   // (a link of the page, opened in a window of its own, lands on the desk at the same place: store/src/desk.ts, onDesk)
   const link = await vipFrame.locator('a[href*="open="]').first().getAttribute('href').catch(() => null)
+  // (it lands at the piece's address; a page loaded anew has no address to view as, so .VIP is on its pane and the
+  // desk's address then names .VIP alone: the piece is shown once an address is given, as a link to it is)
   const alone = await t.ctx.newPage()
+  const went = []
+  alone.on('framenavigated', (f) => f === alone.mainFrame() && went.push(f.url()))
   await alone.goto(BASE.replace(/\/$/, '') + '/vip/store/?k=art&p=art-2&solo=.VIP', { waitUntil: 'load' })
-  await alone.waitForURL(/open=vip&at=art-2/, { timeout: 20000 }).catch(() => {})
-  const landed = alone.url()
+  await alone.waitForSelector(`${WIN}[data-open] .mv-ask input`, { timeout: 20000 }).catch(() => {})
+  await alone.locator(`${WIN} .mv-ask input`).fill('pat@example.com')
+  await alone.keyboard.press('Enter')
+  await alone.waitForFunction((W) => { try { return document.querySelector(`${W} .mv-inside iframe`)?.contentWindow.location.search === '?k=art&p=art-2&solo=.VIP' } catch { return false } }, WIN, { timeout: 20000 }).catch(() => {})
+  const landed = went.find((u) => /[?&]open=vip&at=art-2/.test(u)) ?? went.join(' ')
+  const aloneAt = await alone.evaluate((W) => document.querySelector(`${W} .mv-inside iframe`)?.contentWindow.location.search ?? null, WIN)
   await alone.close()
-  check('the page opened by itself, as “open in new window” would, lands on the desk with .VIP open on that piece (`?open=vip&at=art-2`); a link on it says the same', /[?&]open=vip&at=art-2/.test(landed) && (link === null || /open=vip&at=/.test(link)), JSON.stringify({ landed, link }))
+  check('the page opened by itself, as “open in new window” would, lands on the desk at that piece’s address (`?open=vip&at=art-2`), and with an address given .VIP is on it; a link on it says the same', /[?&]open=vip&at=art-2/.test(landed) && aloneAt === '?k=art&p=art-2&solo=.VIP' && (link === null || /open=vip&at=/.test(link)), JSON.stringify({ landed, link }))
   // the price, as Own's own page has it
   await A.slideTo(vipFrame, 'Acrylic')
   const pieceInVip = await figures(vipFrame)
@@ -415,8 +471,8 @@ const ART_N = ART.split(' | ').length
   check('the price on the piece’s page inside .VIP is the one Own’s own page shows the same visitor', pieceInVip !== '' && pieceInVip === pieceInOwn, `${pieceInVip} / ${pieceInOwn}`)
   await close(p, 'store')
   await p.goto(BASE + '?still&empty&open=vip', { waitUntil: 'load' })
-  await p.waitForSelector(`${WIN}[data-open] #mv-panel`, { timeout: 30000 })
-  await settled(p)
+  await p.waitForSelector(`${WIN}[data-open] .mv-ask input`, { timeout: 30000 })
+  await give(p, 'pat@example.com')
 
   // ================= "Viewing as": whole, short, its popover, and Reset View
   await p.locator(`${WIN} button.mv-as`).click()
@@ -504,7 +560,21 @@ const ART_N = ART.split(' | ').length
   await openVip(p)
   await settled(p)
   l = await look(p)
-  check('closed and opened again, .VIP is still viewing as that address, on its beginning, Read, and not on the pane', l.face === 'store' && l.tabs === 'Read* | Write | Own' && (await viewing(p)).says === 'Viewing as sam@ramp.com', JSON.stringify({ face: l.face, tabs: l.tabs }))
+  let end = await barEnd(p)
+  check('closed and opened again, .VIP is still viewing as that address, on its beginning, Read, and not on the pane; and “Viewing as” shows the whole address, as it did before the close', l.face === 'store' && l.tabs === 'Read* | Write | Own' && (await viewing(p)).says === 'Viewing as sam@ramp.com' && end.who === 'sam@ramp.com' && end.seen === end.wants && sound(end, 'sam@ramp.com'), JSON.stringify({ face: l.face, tabs: l.tabs, end }))
+  // (the bug, at the window's smallest with an address too long for it: closed with the red light and opened again)
+  await switchTo(p, 'trae.stephens.for.the.checks@foundersfund.com')
+  await resize(false)
+  await p.waitForTimeout(400)
+  const beforeShut = await barEnd(p)
+  await close(p, 'myvip')
+  await openVip(p)
+  await settled(p)
+  end = await barEnd(p)
+  check('narrow, with a long address, closed and opened again (at the window’s own size again): “Viewing as” has its address in it, whole or short, measured afresh, never squeezed to its two words, and clear of the three parts', sound(beforeShut, '') && sound(end, '') && beforeShut.who === 'trae.stephens.for.the.checks @ Founders Fund', JSON.stringify({ beforeShut, end }))
+  await resize(true)
+  await p.waitForTimeout(400)
+  await switchTo(p, 'sam@ramp.com')
   await p.locator('.menubar__login').click()
   await p.waitForSelector('.account input[type=email]', { timeout: 5000 })
   const offered = await p.locator('.account input[type=email]').inputValue()
@@ -566,7 +636,21 @@ const ART_N = ART.split(' | ').length
   await close(p, 'myvip')
   await openVip(p)
   await settled(p)
-  check('closed and opened again, they are still looking as that address', (await viewing(p)).says === 'Viewing as kit@openai.com')
+  let ends = await barEnd(p)
+  check('closed and opened again, they are still looking as that address, the whole of it seen, and the cog beside “Viewing as” and not over it', (await viewing(p)).says === 'Viewing as kit@openai.com' && ends.who === 'kit@openai.com' && ends.seen === ends.wants && sound(ends, 'kit@openai.com'), JSON.stringify(ends))
+  // (Dom's bug, as he met it: logged in, so with the cog; narrow, and a long address)
+  await switchTo(p, 'trae.stephens.for.the.checks@foundersfund.com')
+  await p.evaluate((W) => { const w = document.querySelector(W); w.dataset.was = `${w.style.width}|${w.style.height}`; w.style.width = '960px'; w.style.height = '640px' }, WIN)
+  await p.waitForTimeout(400)
+  const was = await barEnd(p)
+  await close(p, 'myvip')
+  await openVip(p)
+  await settled(p)
+  ends = await barEnd(p)
+  check('logged in (with the cog), narrow and with a long address, closed with the red light and opened again: “Viewing as” keeps its address (whole or short, measured afresh) and the cog stands beside it, not on it', sound(was, '') && sound(ends, '') && was.who === 'trae.stephens.for.the.checks @ Founders Fund', JSON.stringify({ was, ends }))
+  await p.evaluate((W) => { const w = document.querySelector(W); if (w.dataset.was) { const [a, b] = w.dataset.was.split('|'); w.style.width = a; w.style.height = b } }, WIN)
+  await p.waitForTimeout(300)
+  await switchTo(p, 'kit@openai.com')
   await p.locator(`${WIN} button.mv-as`).click()
   await p.waitForSelector(`${WIN} .mv-pop input`, { timeout: 5000 })
   va = await viewing(p)
@@ -647,6 +731,15 @@ const ART_N = ART.split(' | ').length
   check('the pane, by the keyboard: the field has it as the window opens; Shift+Tab goes back to the apps; with an address in the field, Tab goes to Continue', keys.join(' > ') === 'field > app:own > field > continue', keys.join(' > '))
   await p.keyboard.press('Enter')
   await settled(p)
+  // (the welcome has the keyboard, on OK; Return puts it away and gives it to the store)
+  await p.waitForSelector(`${WIN} .mv-welcome__ok`, { timeout: 10000 })
+  await p.waitForTimeout(300)
+  const onOk = await p.evaluate((W) => document.activeElement === document.querySelector(`${W} .mv-welcome__ok`), WIN)
+  await p.keyboard.press('Tab')
+  const stillOk = await p.evaluate((W) => document.activeElement === document.querySelector(`${W} .mv-welcome__ok`), WIN)
+  check('the welcome takes the keyboard, on OK, and Tab does not leave it', onOk && stillOk)
+  await p.keyboard.press('Enter')
+  await p.waitForTimeout(400)
   const trail = [await has()]
   const ring = await p.evaluate((W) => getComputedStyle(document.querySelector(`${W} .mv`)).outlineStyle, WIN)
   await p.keyboard.press('Tab'); trail.push(await has())
@@ -680,6 +773,130 @@ const ART_N = ART.split(' | ').length
   check('nothing went wrong on the way (the keyboard)', A.wrong(t).length === 0, A.wrong(t).join(' | '))
   await t.ctx.close()
 
+  // ================= The welcome, once an address is given (Dom, 2 Dec: "We need a simple modal pop-up when you first
+  // enter an email in the .VIP app, aka "You're now viewing "First Name's" VIP Store. (Ok)"), and the faces in
+  // "Viewing as" (Dom, 2 Dec: "Start with trae@foundersfund.com and niv@shrug.vc because we have their images")
+  t = A.keeping(await A.open(browser, { device: DESK, base: BASE, query: 'still&empty&open=vip' }))
+  p = t.page
+  await p.waitForSelector(`${WIN}[data-open] .mv-ask input`, { timeout: 30000 })
+  await p.waitForTimeout(600)
+  /** The welcome, where it is up: what it says, what has the keyboard, what it is drawn in, and what is out of reach. */
+  const sheetOf = () =>
+    p.evaluate((W) => {
+      const w = document.querySelector(W)
+      const s = w.querySelector('.mv-welcome__sheet')
+      if (!s) return null
+      const cs = getComputedStyle(s)
+      const os = getComputedStyle(document.querySelector('.os'))
+      const flat = (v) => v.replace(/\s+/g, '')
+      return {
+        role: s.getAttribute('role'),
+        says: s.querySelector('p')?.textContent ?? null,
+        named: document.getElementById(s.getAttribute('aria-labelledby'))?.textContent ?? null,
+        buttons: [...s.querySelectorAll('button')].map((b) => b.textContent.trim()).join(' | '),
+        onOk: document.activeElement === s.querySelector('button'),
+        // (the desk's glass, as Log In's sheet is drawn in it: read off a pane painted with the desk's own glass)
+        glass: (() => { const ref = document.createElement('div'); ref.style.cssText = 'background: var(--sheet-glass); box-shadow: var(--sheet-edge)'; document.querySelector('.os').append(ref); const r = getComputedStyle(ref); const same = r.backgroundColor === cs.backgroundColor && r.boxShadow === cs.boxShadow; ref.remove(); return same && /blur\(40px\)/.test(cs.backdropFilter || cs.webkitBackdropFilter) })(),
+        press: getComputedStyle(s.querySelector('button')).backgroundColor === 'rgb(10, 109, 230)' && getComputedStyle(s.querySelector('button')).borderRadius === '999px',
+        behind: ['.mvbar', '.mv', '.mv-inside'].filter((sel) => w.querySelector(sel)?.hasAttribute('inert')).join(),
+        outside: [...document.querySelectorAll('.os [inert]')].filter((el) => !w.contains(el)).length,
+        inWindow: w.contains(s),
+      }
+    }, WIN)
+  const outsideBefore = await p.evaluate((W) => [...document.querySelectorAll('.os [inert]')].filter((el) => !document.querySelector(W).contains(el)).length, WIN)
+  await submit(p, 'trae.stephens@foundersfund.com')
+  await p.waitForSelector(`${WIN} .mv-welcome__sheet`, { timeout: 10000 })
+  await p.waitForTimeout(400)
+  let welcomeSheet = await sheetOf()
+  check('an address given on the pane: a small sheet comes over .VIP’s window, saying “You’re now viewing Trae’s VIP Store.” (the first name from the address, up to its dot), with one button, OK, which has the keyboard; it is read out as an alert, by its line', !!welcomeSheet && welcomeSheet.role === 'alertdialog' && welcomeSheet.says === 'You’re now viewing Trae’s VIP Store.' && welcomeSheet.named === welcomeSheet.says && welcomeSheet.buttons === 'OK' && welcomeSheet.onOk && welcomeSheet.inWindow, JSON.stringify(welcomeSheet))
+  check('it is the desk’s own sheet: the glass and edge Log In’s sheet and the menus are drawn in, and a blue capsule for OK, as theirs is', welcomeSheet?.glass && welcomeSheet.press, JSON.stringify(welcomeSheet))
+  check('it is .VIP’s alone: the window under it (its bar, its store) is out of reach while it is up, and nothing else on the desk is dimmed or blocked', welcomeSheet?.behind === '.mvbar,.mv' && welcomeSheet.outside === outsideBefore, JSON.stringify({ behind: welcomeSheet?.behind, outside: welcomeSheet?.outside, outsideBefore }))
+  await axe(p, 'the welcome, over .VIP (light desk)')
+  await p.locator('.dock [data-dock-app="notes"]').click()
+  await p.waitForSelector(`${W('notes')}[data-open]`, { timeout: 10000 })
+  check('…so the Dock still opens another window while it is up', (await front(p)) === 'notes')
+  await close(p, 'notes')
+  await p.locator(`${WIN} .mv-welcome button`).focus()
+  await p.keyboard.press('Enter')
+  await p.waitForTimeout(400)
+  const afterOk = await p.evaluate((W) => ({ sheet: !!document.querySelector(`${W} .mv-welcome`), has: document.activeElement === document.querySelector(`${W} .mv`), inert: ['.mvbar', '.mv', '.mv-inside'].filter((sel) => document.querySelector(`${W} ${sel}`)?.hasAttribute('inert')).length }), WIN)
+  check('Return puts it away, and the keyboard is on the store', !afterOk.sheet && afterOk.has && afterOk.inert === 0, JSON.stringify(afterOk))
+  // (the name, made from the address alone: "If it's not a first name, just display it as one")
+  const NAMES = [
+    ['james.smith@ramp.com', 'You’re now viewing James’s VIP Store.', 'Escape'],
+    ['sam_lee@example.com', 'You’re now viewing Sam’s VIP Store.', 'OK'],
+    ['info@example.com', 'You’re now viewing Info’s VIP Store.', 'Enter'],
+    ['ANNA-maria@example.com', 'You’re now viewing Anna’s VIP Store.', 'OK'],
+    ['kim+vip@example.com', 'You’re now viewing Kim’s VIP Store.', 'OK'],
+    ['2024team@example.com', 'You’re now viewing your VIP Store.', 'OK'],
+  ]
+  const says = []
+  for (const [address, line, away] of NAMES) {
+    await p.locator(`${WIN} button.mv-as`).click()
+    await p.waitForSelector(`${WIN} .mv-pop input`, { timeout: 5000 })
+    await p.locator(`${WIN} .mv-pop input`).fill(address)
+    await p.keyboard.press('Enter')
+    await p.waitForSelector(`${WIN} .mv-welcome__sheet`, { timeout: 10000 }).catch(() => {})
+    await p.waitForTimeout(300)
+    welcomeSheet = await sheetOf()
+    says.push(`${welcomeSheet?.says ?? null}${welcomeSheet?.says === line ? '' : ` (wanted ${line})`}`)
+    if (away === 'OK') await p.locator(`${WIN} .mv-welcome button`).click()
+    else await p.keyboard.press(away)
+    await p.waitForTimeout(350)
+    if (await p.locator(`${WIN} .mv-welcome`).count()) says.push(`still up after ${away}`)
+  }
+  check('each new address given in “Viewing as” is welcomed too, by its own name: up to its first dot, underscore, hyphen, plus or digit, a capital and the rest small (James, Sam, Info, Anna, Kim), with ’s after an s too (“James’s”); and an address that leaves no name is “your VIP Store”; Escape, Return and OK each put it away', says.join(' | ') === NAMES.map(([, line]) => line).join(' | '), says.join(' | '))
+  // (not when .VIP is opened again already viewing as an address)
+  await close(p, 'myvip')
+  await openVip(p)
+  await settled(p)
+  await p.waitForTimeout(400)
+  check('closed and opened again, still viewing as the address: no welcome', (await p.locator(`${WIN} .mv-welcome`).count()) === 0)
+  // ---- the faces
+  const faceOf = () =>
+    p.evaluate((W) => {
+      const b = document.querySelector(`${W} button.mv-as`)
+      const img = b?.querySelector('img')
+      const lead = b?.querySelector('.mv-as__lead')?.getBoundingClientRect()
+      const r = img?.getBoundingClientRect()
+      return { src: img ? new URL(img.src).pathname : null, alt: img?.getAttribute('alt') ?? null, size: r ? [Math.round(r.width), Math.round(r.height)] : null, leftOfViewing: !!r && !!lead && r.right <= lead.left, round: img ? getComputedStyle(img).borderRadius : null, ring: img ? getComputedStyle(img).boxShadow : null, label: b?.getAttribute('aria-label') ?? null, who: b?.querySelector('.mv-as__who')?.textContent ?? null, inPop: document.querySelectorAll(`${W} .mv-pop img`).length }
+    }, WIN)
+  await switchTo(p, 'trae@foundersfund.com')
+  let face = await faceOf()
+  check('viewing as trae@foundersfund.com, “Viewing as” has his picture at its left, the one the site’s data ties to Trae Stephens by name (people/trae-stephens.webp), 18 across and round, with a hairline ring; it is decoration, and the button is still called by the address', face.src === '/people/trae-stephens.webp' && face.alt === '' && JSON.stringify(face.size) === '[18,18]' && face.leftOfViewing && face.round === '50%' && /1px/.test(face.ring ?? '') && face.label === 'Viewing as trae@foundersfund.com', JSON.stringify(face))
+  await axe(p, '“Viewing as” with a face (light desk)')
+  await p.locator(`${WIN} button.mv-as`).click()
+  await p.waitForSelector(`${WIN} .mv-pop input`, { timeout: 5000 })
+  check('the popover’s field has no picture', (await faceOf()).inPop === 0)
+  await p.keyboard.press('Escape')
+  await p.evaluate((W) => { const w = document.querySelector(W); w.dataset.was = `${w.style.width}|${w.style.height}`; w.style.width = '820px'; w.style.height = '640px' }, WIN)
+  await p.waitForTimeout(400)
+  face = await faceOf()
+  check('narrow, in the short form (“trae @ Founders Fund”), the picture stays', face.who === 'trae @ Founders Fund' && face.src === '/people/trae-stephens.webp' && face.leftOfViewing, JSON.stringify(face))
+  await p.evaluate((W) => { const w = document.querySelector(W); const [a, b] = w.dataset.was.split('|'); w.style.width = a; w.style.height = b }, WIN)
+  await p.waitForTimeout(300)
+  await switchTo(p, 'niv@shrug.vc')
+  face = await faceOf()
+  check('viewing as niv@shrug.vc, the picture Dom supplied as Niv’s (people/niv.webp)', face.src === '/people/niv.webp' && face.alt === '' && face.leftOfViewing, JSON.stringify(face))
+  await switchTo(p, 'sam@example.com')
+  face = await faceOf()
+  check('viewing as anyone else, no picture', face.src === null, JSON.stringify(face))
+  // ---- after a reload: the pane, and a welcome only once an address is given again; over a piece an address named
+  await p.goto(BASE + '?still&empty&open=vip&at=art-2', { waitUntil: 'load' })
+  await p.waitForSelector(`${WIN}[data-open] .mv-ask input`, { timeout: 30000 })
+  await p.waitForTimeout(600)
+  check('a page loaded anew is on the pane, with no welcome until an address is given', (await p.locator(`${WIN} .mv-welcome`).count()) === 0)
+  await submit(p, 'sam@example.com')
+  await frameAt(p, 'myvip', '/vip/store/?k=art&p=art-2&solo=.VIP')
+  welcomeSheet = await sheetOf()
+  check('given to reach the piece the address named, the welcome is over that piece’s page inside .VIP, the same way: the page and the bar are out of reach until it is put away', welcomeSheet?.says === 'You’re now viewing Sam’s VIP Store.' && welcomeSheet.behind === '.mvbar,.mv,.mv-inside' && (await look(p)).face === 'thing', JSON.stringify(welcomeSheet))
+  await axe(p, 'the welcome over a piece’s page inside .VIP (light desk)')
+  await p.locator(`${WIN} .mv-welcome button`).click()
+  await p.waitForTimeout(400)
+  check('put away, the keyboard is on the way back', await p.evaluate((W) => document.activeElement === document.querySelector(`${W} .storeback`), WIN))
+  check('nothing went wrong on the way (the welcome and the faces)', A.wrong(t).length === 0, A.wrong(t).join(' | '))
+  await t.ctx.close()
+
   // ================= For someone who has asked for less motion, nothing moves
   t = await A.open(browser, { device: DESK, base: BASE, query: 'still&empty&open=vip', reducedMotion: true })
   p = t.page
@@ -688,6 +905,7 @@ const ART_N = ART.split(' | ').length
   const still = await p.evaluate((W) => getComputedStyle(document.querySelector(`${W} .mv-ask__go`)).animationName, WIN)
   await p.keyboard.press('Enter')
   await settled(p)
+  await shut(p)
   await p.locator(`${WIN} .mv-seg [data-part="own"]`).click()
   const quiet = await p.evaluate((W) => { const w = document.querySelector(W); return { parts: w.querySelectorAll('.mv-part').length, leaving: w.querySelectorAll('[data-leave], [data-enter]').length, lit: getComputedStyle(w.querySelector('.mv-seg__lit')).transitionDuration, part: w.querySelector('#mv-panel')?.dataset.part } }, WIN)
   check('with less motion asked for, Continue is simply there, with no ease; a part pressed is there at once, and the control’s lit part does not slide', still === 'none' && quiet.parts === 1 && quiet.leaving === 0 && quiet.lit === '0s' && quiet.part === 'own', JSON.stringify({ still, quiet }))
@@ -720,10 +938,12 @@ const ART_N = ART.split(' | ').length
   t = A.keeping(await A.open(browser, { device: DESK, base: BASE, query: 'still&empty&open=vip' }))
   p = t.page
   await p.waitForSelector(`${WIN}[data-open] .mv-ask input`, { timeout: 30000 })
-  await give(p, 'pat@example.com')
   const payFrame = p.frameLocator(`${WIN} iframe.storewin__frame`)
   await p.goto(BASE + '?still&empty&open=vip&at=art-2', { waitUntil: 'load' })
+  await p.waitForSelector(`${WIN}[data-open] .mv-ask input`, { timeout: 30000 })
+  await submit(p, 'pat@example.com')
   await frameAt(p, 'myvip', '/vip/store/?k=art&p=art-2&solo=.VIP')
+  await shut(p)
   await A.slideTo(payFrame, 'Acrylic')
   await A.buy(payFrame)
   await payFrame.locator('.ui-own--turns[data-paying]').waitFor({ timeout: 20000 })
@@ -751,10 +971,16 @@ const ART_N = ART.split(' | ').length
   await field(p).fill('kit@ramp.com')
   await p.waitForTimeout(400)
   const dark = await paneOf(p)
-  check('on the dark desk the window is the stores’ black, the field the store’s dark grey with “Email” in a lighter grey, the outline white, and Continue the plain white button with near-black words', dark.ground === 'rgb(12, 12, 13)' && dark.field.ground === 'rgb(34, 34, 38)' && /rgb\(245, 245, 247\)/.test(dark.field.outline) && dark.go?.ground === 'rgb(255, 255, 255)' && dark.go.ink === 'rgb(20, 20, 20)' && dark.mark?.ink === 'rgb(245, 245, 247)', JSON.stringify({ ground: dark.ground, field: dark.field, go: dark.go, mark: dark.mark }))
+  check('on the dark desk the window is the stores’ black, the field the store’s dark grey with “Email” in a lighter grey, the outline white, and Continue the plain white button with near-black words', dark.ground === 'rgb(12, 12, 13)' && dark.field.ground === 'rgb(34, 34, 38)' && /rgb\(245, 245, 247\)/.test(dark.field.outline) && dark.go?.ground === 'rgb(255, 255, 255)' && dark.go.ink === 'rgb(20, 20, 20)' && dark.mark?.ink === 'rgb(255, 255, 255)', JSON.stringify({ ground: dark.ground, field: dark.field, go: dark.go, mark: dark.mark }))
   await axe(p, 'the pane, with Continue (dark desk)')
   await p.keyboard.press('Enter')
   await settled(p)
+  await p.waitForSelector(`${WIN} .mv-welcome__sheet`, { timeout: 10000 })
+  await p.waitForTimeout(400)
+  const darkSheet = await p.evaluate((W) => { const s = document.querySelector(`${W} .mv-welcome__sheet`); return { says: s.querySelector('p').textContent, ink: getComputedStyle(s).color, glass: getComputedStyle(s).backgroundColor } }, WIN)
+  check('on the dark desk the welcome is the desk’s dark glass with white words: “You’re now viewing Kit’s VIP Store.”', darkSheet.says === 'You’re now viewing Kit’s VIP Store.' && /^rgba\(255, 255, 255/.test(darkSheet.ink) && /^rgba\(28, 28, 32/.test(darkSheet.glass), JSON.stringify(darkSheet))
+  await axe(p, 'the welcome, over .VIP (dark desk)')
+  await shut(p)
   await axe(p, 'the store, Read, for an address at a listed domain (dark desk)')
   await p.locator(`${WIN} button.mv-as`).click()
   await p.waitForSelector(`${WIN} .mv-pop input`, { timeout: 5000 })

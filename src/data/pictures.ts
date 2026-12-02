@@ -83,6 +83,8 @@ export const SUPPLIED_PHOTOS: Record<string, string> = {
   'Michael Dubin': 'michael-dubin.webp',
   'Michael Guirguis': 'michael-guirguis.webp',
   'Michael Kives': 'michael-kives.webp',
+  // (Dom supplied it, 2 Dec, as Niv's: it is used only for his address in .VIP's "Viewing as", data/known-faces.ts)
+  Niv: 'niv.webp',
   'Rahul Sengottuvelu': 'rahul-sengottuvelu.webp',
   'Reed Duchscher': 'reed-duchscher.webp',
   'Rus Yusupov': 'rus-yusupov.webp',

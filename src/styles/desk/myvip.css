@@ -47,6 +47,8 @@
 
 .mv-cog {
   display: inline-grid;
+  /* (never squeezed by "Viewing as" beside it, and never under it: Dom's bug of 2 Dec) */
+  flex: none;
   justify-self: end;
   place-items: center;
   width: 32px;
@@ -349,28 +351,36 @@
   }
 }
 
-/* The word logo: the letters of .VIP's app icon, in the page's ink, as wide as Family's mark */
+/* The word logo: the letters of .VIP's app icon, in the page's full ink (Dom, 2 Dec: "changing the VIP text
+   colouring to higher opacity": pure white on the dark page, where it was the softer #f5f5f7), as TALL as Family's
+   mark (30, read off Dom's pictures at twice the size: 60 there): the letters are wider than Family's mark for their
+   height, and it is the height that makes them read as heavy as it. They head the form, and stand clear of the three
+   apps over them (56, where it was 44) so as not to read as a fourth.
+   Family's measures, and ours (Dom, 2 Dec: "Start by checking sizing against Family onboarding"): the mark's foot to
+   the title's capitals 26.5 (ours was 28.5); the title's capitals 13.5 tall, some 18.5 in its type (ours was 17);
+   the last line of words' foot to the field's top 25 (ours was 29). The margins below are those, less what of each
+   line's box lies outside its letters */
 .mv-ask__mark {
   display: block;
   flex: none;
-  width: 58px;
-  height: auto;
-  margin-top: 44px;
-  color: #f5f5f7;
+  width: auto;
+  height: 30px;
+  margin-top: 56px;
+  color: #fff;
 }
 
 .mv-ask h1 {
-  margin-top: 24px;
-  font-size: 17px;
+  margin-top: 21px;
+  font-size: 18.5px;
   font-weight: 600;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.012em;
   line-height: 1.3;
 }
 
 .mv-ask__field {
   position: relative;
   width: min(380px, 100%);
-  margin-top: 28px;
+  margin-top: 24.5px;
 }
 
 /* A soft filled ground and no border at rest; a plain outline of 2 at its corners while it has the keyboard, and
@@ -1025,4 +1035,82 @@
   background: rgba(0, 0, 0, 0.04);
   box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.06);
   color: #1d1d1f;
+}
+
+/* ---- The welcome, once an address is given (Dom, 2 Dec: "You're now viewing "First Name's" VIP Store. (Ok)").
+   A small sheet over .VIP's window, let down from under its bar as a Mac's sheet is, in the desk's own glass: the
+   glass, edge and inks of Log In's sheet and the desk's menus (styles/os.css, --sheet-glass and its fellows), which
+   follow the desk's appearance; and the one thing to press, the blue capsule those sheets have. Over the window and
+   nothing else: the window under it is out of reach (MyVip.tsx), and not dimmed */
+.mv-welcome {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding-top: 18px;
+}
+
+.mv-welcome__sheet {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  width: 280px;
+  padding: 20px 18px 16px;
+  border-radius: 16px;
+  background: var(--sheet-glass);
+  -webkit-backdrop-filter: blur(40px) saturate(1.7);
+  backdrop-filter: blur(40px) saturate(1.7);
+  box-shadow: var(--sheet-edge);
+  color: var(--glass-ink);
+  color-scheme: var(--glass-scheme);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: center;
+  animation: mv-welcome-in 0.2s cubic-bezier(0.3, 0.7, 0.2, 1) both;
+}
+
+.mv-welcome__ok {
+  width: 100%;
+  height: 32px;
+  border-radius: 999px;
+  /* (the light glass's blue, on the dark glass too: the dark one's brighter blue holds white words at 3.6:1 only) */
+  background: #0a6de6;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  font-family: inherit;
+}
+
+.myvip .mv-welcome__ok:focus-visible {
+  outline: 3px solid rgba(10, 132, 255, 0.7);
+  outline-offset: 1px;
+}
+
+@keyframes mv-welcome-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mv-welcome__sheet {
+    animation: none;
+  }
+}
+
+/* ---- Their picture, at the left of "Viewing as", for someone Shrug knows (data/known-faces.ts): 18 across, with
+   the hairline ring the desk's small pictures have (the menu bar's, styles/os.css) */
+.mv-as .face,
+.mv-as-whole .face {
+  margin-left: -4px;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.7);
+}
+
+.myvip[data-look='light'] .mv-as .face {
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.12);
 }

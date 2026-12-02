@@ -11,8 +11,10 @@ import { createStore } from './store'
 // nothing is unlocked by it, and nothing in a checkout reads it: a price it brings is to be seen, and is paid
 // only by someone who has logged in.
 //
-// It is kept for the visit, in this tab (it is still there after a reload, and gone with the tab), and
-// nowhere else: the demo sends it nowhere. Logging out forgets it. When they go on to log in, it is offered as
+// It is kept for the page's life, in memory, and nowhere else: not in any storage, so a reload begins again at
+// the pane (Dom, 2 Dec: "Hard refresh should clear who I'm viewing as in the VIP store". A page cannot tell a hard
+// reload from a soft one, so any reload forgets it; until then it was kept in the tab's storage). The demo sends
+// it nowhere. Logging out forgets it. When they go on to log in, it is offered as
 // the address in Log In's field (os/Account.tsx).
 //
 // There is no looking round without one (Dom, 2 Dec: "Never let them view this experience without an email"):
@@ -38,37 +40,26 @@ export interface ForWhom {
   as: string | null
 }
 
-const KEPT = 'shrug:myvip-for.v1'
 const NOBODY: ForWhom = { email: null, as: null }
+/** Where it was kept across a reload until Dom's note of 2 Dec: a tab that still has it from then has it taken out,
+ * so that nothing of an address is left behind in the tab's storage. */
+const KEPT_BEFORE = 'shrug:myvip-for.v1'
 
 /** Whether what was typed is an address, by its shape: a name, an @, and a domain with a dot in it. It is the
  * shape Log In asks of one (os/account.ts), and no more is known of it than that. */
 export const wellFormed = (typed: string): boolean => typed.trim().length <= 254 && !!domainOf(typed)
 
-function kept(): ForWhom {
+if (typeof window !== 'undefined') {
   try {
-    const was = JSON.parse(window.sessionStorage.getItem(KEPT) ?? 'null') as Partial<ForWhom> | null
-    // (a visitor's view, '', and "Not Now", which were kept until 2 Dec, are not kept now: there is none)
-    const as = typeof was?.as === 'string' && wellFormed(was.as) ? was.as.trim().toLowerCase() : null
-    const email = typeof was?.email === 'string' && wellFormed(was.email) ? was.email.trim().toLowerCase() : null
-    return { email, as }
+    window.sessionStorage.removeItem(KEPT_BEFORE)
   } catch {
-    // No storage, or nothing kept: nobody yet
-  }
-  return NOBODY
-}
-
-export const forWhom = createStore<ForWhom>(typeof window === 'undefined' ? NOBODY : kept())
-
-function keep(next: ForWhom) {
-  forWhom.set(next)
-  try {
-    if (next.email || next.as !== null) window.sessionStorage.setItem(KEPT, JSON.stringify(next))
-    else window.sessionStorage.removeItem(KEPT)
-  } catch {
-    // No storage: kept for as long as the page is open
+    // No storage: nothing was kept in it
   }
 }
+
+export const forWhom = createStore<ForWhom>(NOBODY)
+
+const keep = (next: ForWhom) => forWhom.set(next)
 
 /** An address given to My VIP. Says whether it was one. */
 export function giveAddress(typed: string): boolean {

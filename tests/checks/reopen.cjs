@@ -271,11 +271,20 @@ const frameSearch = (p, app) => p.evaluate((S) => { try { return document.queryS
   await p.waitForSelector('.dock [data-dock-app="myvip"]', { timeout: 20000 })
   await p.waitForTimeout(1200)
   const V = W('myvip')
-  const vipNow = (p) => p.evaluate((V) => ({ face: document.querySelector(`${V} [data-face]`)?.dataset.face ?? null, part: document.querySelector(`${V} .mv-seg [aria-selected="true"]`)?.dataset.part ?? null, as: document.querySelector(`${V} button.mv-as`)?.getAttribute('aria-label') ?? null, pane: document.querySelectorAll(`${V} .mv-ask`).length, frames: document.querySelectorAll(`${V} iframe`).length }), V)
+  // (and how "Viewing as" stands: the address in it seen, and clear of the cog. Dom, 2 Dec: "There's a bug… when I view
+  // the store and then X out of the app": opened again it was squeezed to its two words, the cog over its end)
+  const vipNow = (p) => p.evaluate((V) => { const b = document.querySelector(`${V} button.mv-as`); const who = b?.querySelector('.mv-as__who'); const a = b?.getBoundingClientRect(); const c = document.querySelector(`${V} .mv-cog`)?.getBoundingClientRect(); return { face: document.querySelector(`${V} [data-face]`)?.dataset.face ?? null, part: document.querySelector(`${V} .mv-seg [aria-selected="true"]`)?.dataset.part ?? null, as: b?.getAttribute('aria-label') ?? null, shown: who ? (who.clientWidth >= who.scrollWidth ? who.textContent : '(cut)') : null, clear: !c || (!!a && a.right <= c.left), pane: document.querySelectorAll(`${V} .mv-ask`).length, frames: document.querySelectorAll(`${V} iframe`).length } }, V)
+  /** The welcome sheet an address given brings, put away (Dom, 2 Dec: "You're now viewing … VIP Store"). */
+  const welcomed = async (p) => {
+    await p.waitForTimeout(400)
+    if (await p.locator(`${V} .mv-welcome`).count()) await p.locator(`${V} .mv-welcome button`).click()
+    await p.waitForTimeout(300)
+  }
   await dock(p, 'myvip', 1200)
   await p.locator(`${V} .mv-ask input`).fill('pat@ramp.com')
   await p.keyboard.press('Enter')
   await p.waitForSelector(`${V} #mv-panel .mv-home`, { timeout: 20000 })
+  await welcomed(p)
   await p.locator(`${V} .mv-seg [data-part="own"]`).click()
   await p.waitForTimeout(700)
   const vipIn = await where(p)
@@ -289,9 +298,18 @@ const frameSearch = (p, app) => p.evaluate((S) => { try { return document.queryS
   await p.waitForSelector(`${V} #mv-panel .mv-home`, { timeout: 20000 })
   const vipAgain = { ...(await where(p)), ...(await vipNow(p)) }
   check('.VIP, given an address by someone not logged in, on Own and then on a piece’s page inside it, closed and opened again from the Dock, is still viewing as that address, on its beginning, Read, and not on its pane or the piece; the address names .VIP and no part', said(vipIn) === 'vip@own' && said(pieceIn) === 'vip@art-2' && said(vipAgain) === 'vip' && vipAgain.face === 'store' && vipAgain.part === 'read' && vipAgain.as === 'Viewing as pat@ramp.com' && vipAgain.pane === 0 && vipAgain.frames === 0, JSON.stringify({ vipIn, pieceIn, vipAgain }))
+  check('…and its “Viewing as” shows the address whole, as before the close: not squeezed to its two words', vipAgain.shown === 'pat@ramp.com', JSON.stringify(vipAgain))
+  // (a reload is not closing, and is not this: it forgets who .VIP was viewing as. Dom, 2 Dec: "Hard refresh should
+  // clear who I'm viewing as in the VIP store")
+  await p.reload({ waitUntil: 'load' })
+  await p.waitForSelector(`${V}[data-open] .mv-ask input`, { timeout: 30000 })
+  await p.waitForTimeout(600)
+  const reloaded = { ...(await vipNow(p)), stored: await p.evaluate(() => [sessionStorage, localStorage].flatMap((s) => Object.keys(s).filter((k) => /pat@ramp\.com/.test(s.getItem(k) ?? ''))).join()) }
+  check('a reload with .VIP open brings the window back on its pane: who it was viewing as is forgotten, and kept in no storage', reloaded.face === 'ask' && reloaded.pane === 1 && reloaded.stored === '', JSON.stringify(reloaded))
   await shut(p, 'myvip')
 
-  // ---- .VIP, for a member looking as another address: still looking as it, on Read
+  // ---- .VIP, for a member looking as another address: still looking as it, on Read (an address that has room to be
+  // whole in the bar, with the cog beside it, only where the bar is measured right after the window is opened again)
   await p.locator('.menubar__login').click()
   await p.locator('.account input[type=email]').fill('riley@shrug.vip')
   await p.locator('.account input[type=email]').press('Enter')
@@ -315,15 +333,17 @@ const frameSearch = (p, app) => p.evaluate((S) => { try { return document.queryS
   await p.locator(`${V} button.mv-as`).click()
   await p.waitForSelector(`${V} .mv-pop input`, { timeout: 5000 })
   // (pressed by the pointer, nothing in the field is chosen: it is pressed into and typed over. Dom, 2 Dec)
-  await p.locator(`${V} .mv-pop input`).fill('pat@ramp.com')
+  await p.locator(`${V} .mv-pop input`).fill('trae.stephens@foundersfund.com')
   await p.keyboard.press('Enter')
   await p.waitForTimeout(1500)
+  await welcomed(p)
   const memberIn = { ...(await where(p)), as: await p.evaluate((V) => document.querySelector(`${V} button.mv-as`)?.getAttribute('aria-label') ?? null, V) }
   await shut(p, 'myvip')
   await dock(p, 'myvip', 1500)
   await p.waitForSelector(`${V} #mv-panel .mv-home`, { timeout: 20000 })
   const memberAgain = { ...(await where(p)), ...(await vipNow(p)) }
-  check('.VIP, for a member on Own looking as another address, closed and opened again, is on Read, still looking as that address', said(memberIn) === 'vip@own' && memberIn.as === 'Viewing as pat@ramp.com' && said(memberAgain) === 'vip' && memberAgain.part === 'read' && memberAgain.as === 'Viewing as pat@ramp.com' && memberAgain.pane === 0, JSON.stringify({ memberIn, memberAgain }))
+  check('.VIP, for a member on Own looking as another address, closed and opened again, is on Read, still looking as that address', said(memberIn) === 'vip@own' && memberIn.as === 'Viewing as trae.stephens@foundersfund.com' && said(memberAgain) === 'vip' && memberAgain.part === 'read' && memberAgain.as === 'Viewing as trae.stephens@foundersfund.com' && memberAgain.pane === 0 && memberAgain.shown === 'trae.stephens@foundersfund.com' && memberAgain.clear, JSON.stringify({ memberIn, memberAgain }))
+  check('…its “Viewing as” shows the address whole, and the cog stands beside it, not on it', memberAgain.shown === 'trae.stephens@foundersfund.com' && memberAgain.clear, JSON.stringify(memberAgain))
   // (and a way in that names a place goes there after a close: a book of the Library pressed in .VIP opens Read on it)
   const libraryBook = `${V} #mv-panel .mv-thing[data-thing="library:frequently-asked"] .mv-open`
   await p.locator(libraryBook).click()
@@ -334,6 +354,13 @@ const frameSearch = (p, app) => p.evaluate((S) => { try { return document.queryS
   await opened(p, 'books', 1500)
   const bookAgain = await p.evaluate((S) => document.querySelector(`${S} .ss-window`)?.hasAttribute('data-reading') ?? false, W('books'))
   check('a book of the Library pressed in .VIP opens Read on it, in the reader, and again after Read was closed: a way in that names a place is not reopening', bookIn && bookAgain, JSON.stringify({ bookIn, bookAgain }))
+  await shut(p, 'books')
+  // (and a reload, for someone logged in: themselves again, not the address they were looking as)
+  await p.reload({ waitUntil: 'load' })
+  await p.waitForSelector(`${V}[data-open] #mv-panel`, { timeout: 30000 })
+  await p.waitForTimeout(900)
+  const memberReloaded = await vipNow(p)
+  check('a reload, for a member looking as another address: .VIP is theirs again, viewing as themselves', memberReloaded.as === 'Viewing as riley@shrug.vip' && memberReloaded.pane === 0, JSON.stringify(memberReloaded))
   check('nothing went wrong on the way (.VIP)', A.wrong(t).length === 0, A.wrong(t).join(' | '))
   await t.ctx.close()
 
