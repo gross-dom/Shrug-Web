@@ -190,7 +190,7 @@ function Checkout({ product, shop, visiting, option, count: asked }: { product: 
             </>
           ) : (
             <>
-              {done.account === 'theirs' && <p className="co-words">That email already has an account, so this order is in its My VIP. Log in to see it.</p>}
+              {done.account === 'theirs' && <p className="co-words">That email already has an account, so this order is kept with it. Log in and open .VIP to see it.</p>}
               <button type="button" className="ui-btn" onClick={() => closeSheet()}>
                 Done
               </button>

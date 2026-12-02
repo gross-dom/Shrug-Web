@@ -182,7 +182,7 @@ function NewAccount({ backend, email, onLater, onYours }: { backend: Backend; em
       <>
         <div className="ui-card" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <h2 className="t-h2">You’re all set.</h2>
-          <p className="t-sm t-2">Order updates will come to that number. Track this order in My VIP.</p>
+          <p className="t-sm t-2">Order updates will come to that number. Open .VIP to track this order.</p>
         </div>
         <button type="button" className="ui-btn" onClick={onYours}>
           Open .VIP
@@ -763,7 +763,7 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
       {button.text}
     </button>
   )
-  const caption = elsewhere ? '' : way !== 'buy' && asked ? `${way === 'request' ? 'We’ll write to you about it.' : 'We’ll let you know when it’s ready.'} It is in My VIP.` : ''
+  const caption = elsewhere ? '' : way !== 'buy' && asked ? `${way === 'request' ? 'We’ll write to you about it.' : 'We’ll let you know when it’s ready.'} It is kept in .VIP for you.` : ''
   // A pre-order says when it is sent, where Shrug has said. One with a price is paid for now, so it is not
   // "reserved"; one with none yet is only kept for them
   // (one that is paid for now says when it is sent: the day Shrug has named, or in two to three weeks. One only
@@ -1014,7 +1014,7 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
       <NewAccount backend={backend} email={done.email ?? email} onLater={() => setLater(true)} onYours={() => go({ view: 'yours' })} />
     ) : (
     <>
-      {done?.account === 'theirs' && <p className="t-sm t-2">That email already has an account, so this order is in its My VIP. Log in to see it.</p>}
+      {done?.account === 'theirs' && <p className="t-sm t-2">That email already has an account, so this order is kept with it. Log in and open .VIP to see it.</p>}
       <a className="ui-btn" {...toStore}>
         {/* (in a window of the desk, by the window's own name) */}
         Back to {SOLO ?? (ROOM && ROOM !== 'yours' ? NAMES[ROOM] : 'the store')}
