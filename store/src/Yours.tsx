@@ -376,7 +376,7 @@ export function YoursView({ shop, phone, backend, onChange, onSignOut }: { shop:
     return (
       <main className="up-body" style={{ gap: 0, paddingBottom: 28 }}>
         {/* (in the phone's app the bar over these pages says My VIP: here it is only read out) */}
-        <h1 className={DESK ? 'sr-only' : 't-title'}>My VIP</h1>
+        <h1 className={DESK ? 'sr-only' : 't-title'}>.VIP</h1>
         <div className="mc-row" style={DESK ? { marginTop: 6 } : undefined}>
           {card}
         </div>
@@ -398,10 +398,10 @@ export function YoursView({ shop, phone, backend, onChange, onSignOut }: { shop:
       <div>
         {/* (in My VIP's window the window's own bar says what this is, as ArtStore's does: the page says it to a reader only) */}
         {DESK ? (
-          <h1 className="sr-only">My VIP</h1>
+          <h1 className="sr-only">.VIP</h1>
         ) : (
           <div className="ui-head" style={{ paddingBottom: 14 }}>
-            <h1 className="t-title">My VIP</h1>
+            <h1 className="t-title">.VIP</h1>
           </div>
         )}
         {stats}

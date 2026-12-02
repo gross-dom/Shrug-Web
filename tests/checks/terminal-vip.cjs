@@ -172,12 +172,12 @@ async function terminal(browser) {
     await p.click('[data-dock-app="terminal"]')
     await p.waitForTimeout(500)
   }
-  check('open <app>: each of the five it offers opens its window, VIP My VIP’s and Notes the questions’', offered.join() === 'portfolio,notes,vip,chat,about' && opened.join() === offered.map((name) => `${name}:${windows[name]}`).join(), opened.join())
+  check('open <app>: each of the five it offers opens its window, VIP .VIP’s and Notes the questions’', offered.join() === 'portfolio,notes,vip,chat,about' && opened.join() === offered.map((name) => `${name}:${windows[name]}`).join(), opened.join())
   const pagesBefore = t.ctx.pages().length
   await type('open vip')
   await p.waitForTimeout(1200)
   const handed = { said: (await lines()).slice(-1)[0], links: await p.locator('.wf[data-app="terminal"] .term__link', { hasText: 'open vip' }).count(), front: await front(), face: await p.evaluate(() => document.querySelector('.wf[data-app="myvip"] [data-face]')?.dataset.face ?? null), frames: await p.locator('.wf[data-app="myvip"] iframe').count() }
-  check('open vip: says it is opening, and opens My VIP’s window, which for someone the desk does not know is the pane that asks for an address (myvip.cjs): no link, and no tab', handed.said === 'opening vip.' && handed.links === 0 && handed.front === 'myvip' && handed.face === 'ask' && handed.frames === 0 && t.ctx.pages().length === pagesBefore && (await p.locator('.wf[data-app="photos"]').count()) === 0, JSON.stringify(handed))
+  check('open vip: says it is opening, and opens .VIP’s window, which for someone the desk does not know is the pane that asks for an address (myvip.cjs): no link, and no tab', handed.said === 'opening vip.' && handed.links === 0 && handed.front === 'myvip' && handed.face === 'ask' && handed.frames === 0 && t.ctx.pages().length === pagesBefore && (await p.locator('.wf[data-app="photos"]').count()) === 0, JSON.stringify(handed))
   await p.click('[data-dock-app="terminal"]')
   await p.waitForTimeout(500)
   // The three names of 1 Dec (Dom: "Change FAQs to Notes", "Change Notion app name (Write) to Notepad", "Workspace
@@ -388,7 +388,7 @@ async function terminal(browser) {
   await app.locator('.term__input').press('Enter')
   await p.waitForTimeout(1600)
   const vipAt = (await A.state(p)).place
-  check('phone: open vip opens My VIP, the phone’s own app and a screen of the phone’s own (no frame): no link, and no tab', vipAt?.app === 'myvip' && t.ctx.pages().length === tabsBefore && (await p.locator('.sb-slot[data-front][data-app="myvip"] .vp').count()) === 1 && (await p.locator('.sb-slot[data-front][data-app="myvip"] iframe').count()) === 0 && (await p.locator('.sb-slot[data-app="photos"]').count()) === 0, JSON.stringify({ place: vipAt, tabs: t.ctx.pages().length - tabsBefore }))
+  check('phone: open vip opens .VIP, the phone’s own app and a screen of the phone’s own (no frame): no link, and no tab', vipAt?.app === 'myvip' && t.ctx.pages().length === tabsBefore && (await p.locator('.sb-slot[data-front][data-app="myvip"] .vp').count()) === 1 && (await p.locator('.sb-slot[data-front][data-app="myvip"] iframe').count()) === 0 && (await p.locator('.sb-slot[data-app="photos"]').count()) === 0, JSON.stringify({ place: vipAt, tabs: t.ctx.pages().length - tabsBefore }))
   await A.at(p, 'terminal', [])
   // every app help offers opens something. The phone has no About Shrug: Shrug's own card in Contacts opens
   const term = p.locator('.sb-slot[data-app="terminal"]')

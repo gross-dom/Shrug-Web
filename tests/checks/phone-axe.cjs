@@ -71,7 +71,7 @@ const base = process.argv[2] || 'http://127.0.0.1:5173/'
   await must('contacts search ending', async () => { await top().locator('button[aria-label="Cancel"]').tap({ timeout: 8000 }); await sleep(500) })
   // What search finds for "vip": My VIP, the app
   await at(null, [])
-  await must('search, VIP found', async () => { await page.locator('.sb-search').tap({ timeout: 8000 }); await sleep(700); await page.locator('.ph input[aria-label*="Search" i]').last().fill('vip', { timeout: 8000 }); await sleep(600); if (!(await page.locator('.ph button[data-top]').count())) throw new Error('My VIP was not found as an app') }); await run('search, VIP found')
+  await must('search, VIP found', async () => { await page.locator('.sb-search').tap({ timeout: 8000 }); await sleep(700); await page.locator('.ph input[aria-label*="Search" i]').last().fill('vip', { timeout: 8000 }); await sleep(600); if (!(await page.locator('.ph button[data-top]').count())) throw new Error('.VIP was not found as an app') }); await run('search, VIP found')
   await page.keyboard.press('Escape'); await sleep(300); await page.keyboard.press('Escape'); await sleep(500)
   // The longest of the group chats
   await at('messages', ['c:drops']); await run('the Drops conversation')

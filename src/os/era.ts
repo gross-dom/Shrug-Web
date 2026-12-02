@@ -53,9 +53,9 @@ export const changeEra = () => setEra(era.get().is === 'now' ? '2002' : 'now')
 /** What an app is called in 2002, where what it is called today is a name of a later year. (Spotify began in
  * 2008: the player it is drawn as then is a jukebox, as such players were called.) */
 // (the shops keep the names a shop of that year had over its door: today they are Own and Read. And that desk
-// keeps the names it was drawn with for the two that were renamed on 1 Dec, FAQs and Workspace, which are
-// Notes and WS today: design on 2002 is paused, and nothing of it is changed)
-const NAMES_2002: Record<string, string> = { spotify: 'Jukebox', store: 'ArtStore', books: 'Books', notes: 'FAQs', workspace: 'Workspace' }
+// keeps the names it was drawn with for those renamed since, FAQs, Workspace and My VIP, which are Notes, WS
+// and .VIP today: design on 2002 is paused, and nothing of it is changed)
+const NAMES_2002: Record<string, string> = { spotify: 'Jukebox', store: 'ArtStore', books: 'Books', notes: 'FAQs', workspace: 'Workspace', myvip: 'My VIP' }
 /** Whether the desk is 2002's just now: the year is, and it is a desktop (a phone has no era). */
 export function useThen() {
   const year = useStore(era, (e) => e.is)

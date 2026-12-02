@@ -20,7 +20,7 @@ export function Wallet() {
   const points = useStore(account, (s) => (s.status === 'member' ? s.points : null))
   if (points !== null)
     return !POINTS ? null : (
-      <GlassButton label={`Your balance: ${points.toLocaleString('en-US')} points. My VIP`} wide onClick={() => openSheet(VIP)}>
+      <GlassButton label={`Your balance: ${points.toLocaleString('en-US')} points, in .VIP`} wide onClick={() => openSheet(VIP)}>
         <span className="shop-ios__points">
           <PointsMark size={15} />
           {points.toLocaleString('en-US')}

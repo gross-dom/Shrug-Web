@@ -106,6 +106,9 @@ interface Thing {
   ships?: string | null
   /** What it costs them, where being who they are brings a better price than its list price. */
   price?: Price | null
+  /** A piece kept in a collection and not sold (the .VIP Private Collection: store/shared/collection.ts): the
+   * collection's name, said where a price would be. It has no price and no lock. */
+  kept?: string
   /** It needs them to log in: the words that say what for, and what Log In says when it is let down for it. */
   lock?: { says: string; asks: string }
   way: Way
@@ -294,17 +297,17 @@ function MyVipToday() {
         page === 'card' ? (
           <StoreBack to="Settings" onBack={() => frame.current?.to(addressOf('yours'))} />
         ) : (
-          <StoreBack to="My VIP" onBack={() => setFace('store')} />
+          <StoreBack to={APPS.myvip.name} onBack={() => setFace('store')} />
         )
       ) : (
-        <span className="storebar__name">My VIP</span>
+        <span className="storebar__name">{APPS.myvip.name}</span>
       )}
       {view === 'store' ? (
         // Read, Write and Own: one control of three parts, as a Mac sets a window's views out in its toolbar, in
         // the middle of the window's head. The lit part slides from the one to the other
         // (it is the stores' one control now, drawn and keyed in one place: storefront.tsx, StoreParts. Read's Book
         // Store has it for Home and Catalog. It was drawn here, and this was the only one)
-        <StoreParts className="mv-seg" label="What My VIP shows" parts={PARTS} at={part} onPick={choose} name="mv" panel="mv-panel" />
+        <StoreParts className="mv-seg" label="What .VIP shows" parts={PARTS} at={part} onPick={choose} name="mv" panel="mv-panel" />
       ) : (
         <span className="storebar__says" />
       )}
@@ -326,7 +329,7 @@ function MyVipToday() {
       {view === 'store' && (
         // (it takes the keyboard as the window opens, as Read's shelf does, and wears no ring for it)
         <ShopSource.Provider value={source}>
-          <section className="mv" ref={scroller} data-autofocus tabIndex={-1} aria-label="My VIP’s store">
+          <section className="mv" ref={scroller} data-autofocus tabIndex={-1} aria-label="The store, picked for you">
             <Who />
             <div className="mv-parts" aria-busy={!settled || undefined}>
               {moving && (
@@ -345,7 +348,7 @@ function MyVipToday() {
           behind the card on it. It is kept while the store is looked at, so that it is where it was left */}
       {made && (
         <div className="mv-settings" hidden={view !== 'settings'}>
-          <StoreFrame ref={frame} room="yours" title="My VIP: your card, orders and address" first={doors.get().myvip.at === CARD_PAGE ? CARD : undefined} onPage={setPage} />
+          <StoreFrame ref={frame} room="yours" title="Settings: your card, orders and address" first={doors.get().myvip.at === CARD_PAGE ? CARD : undefined} onPage={setPage} />
         </div>
       )}
     </Window>
@@ -365,7 +368,7 @@ function Ask() {
       <span className="mv-ask__mark" aria-hidden>
         <AppIcon id="myvip" />
       </span>
-      <h1 id="mv-ask-head">My VIP</h1>
+      <h1 id="mv-ask-head">{APPS.myvip.name}</h1>
       <p id="mv-ask-says">Enter your email to see Shrug’s store picked for you. It doesn’t log you in.</p>
       <div className="mv-ask__field" data-filled={typed ? '' : undefined} data-bad={told ? '' : undefined}>
         <input
@@ -529,7 +532,7 @@ function ViewingAs() {
           id="mv-as-pop"
           className="mv-pop"
           role="dialog"
-          aria-label="View My VIP as"
+          aria-label="View .VIP as"
           onKeyDown={(e) => {
             if (e.key !== 'Escape') return
             e.preventDefault()
@@ -643,6 +646,8 @@ function Shelf({ id, title, note, kind, things, press }: { id: string; title: st
                   <em>{thing.price.name}</em>
                 </span>
               )}
+              {thing.kept && <span className="sr-only">. </span>}
+              {thing.kept && <span className="mv-kept">{thing.kept}</span>}
               {thing.lock && <span className="sr-only">. </span>}
               {thing.lock && (
                 <span className="mv-lock">
@@ -751,6 +756,9 @@ function Own({ press }: { press: (thing: Thing) => void }) {
     const mine = ownedAny(art.products, piece, art.orders)
     const price = priceOf(piece)
     const name = pieceOf(piece)
+    // (a piece of the .VIP Private Collection is not sold: no price and no lock, whoever is looking, and its
+    // collection's name where a price would be. Pressed, it opens on its page in Own, as any piece does. Dom, 1 Dec)
+    const kept = art.products.find((way) => way.kind === 'Art' && pieceOf(way) === name && way.collection)?.collection ?? undefined
     return {
       key: piece.id,
       kind: 'art',
@@ -759,8 +767,9 @@ function Own({ press }: { press: (thing: Thing) => void }) {
       shape: face?.aspect ?? 0.8,
       tab: badge ? { text: badge.text, mine: badge.tone === 'on' } : undefined,
       owned: mine,
-      price: mine ? null : better(price),
-      lock: mine ? undefined : priceLock(price, name),
+      kept,
+      price: mine || kept ? null : better(price),
+      lock: mine || kept ? undefined : priceLock(price, name),
       way: { app: 'store', at: piece.id },
     }
   })

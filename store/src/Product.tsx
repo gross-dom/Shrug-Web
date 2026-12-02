@@ -185,7 +185,7 @@ function NewAccount({ backend, email, onLater, onYours }: { backend: Backend; em
           <p className="t-sm t-2">Order updates will come to that number. Track this order in My VIP.</p>
         </div>
         <button type="button" className="ui-btn" onClick={onYours}>
-          Open My VIP
+          Open .VIP
         </button>
       </>
     )
@@ -1020,7 +1020,7 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
         Back to {SOLO ?? (ROOM && ROOM !== 'yours' ? NAMES[ROOM] : 'the store')}
       </a>
       <a className="ui-btn sec" {...toYours}>
-        View in My VIP
+        View in .VIP
       </a>
     </>
     )

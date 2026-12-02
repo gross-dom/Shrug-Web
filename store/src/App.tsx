@@ -95,7 +95,7 @@ function Wallet({ shop, spent, onOpen }: { shop: Shop; spent: number; onOpen: ()
   const me = shop.member
   const points = useCount(me.points)
   return (
-    <a className="ui-wallet" href="?s=yours" aria-label={`Your balance: ${fmtPoints(me.points)} points. My VIP`} onClick={(e) => (e.preventDefault(), onOpen())}>
+    <a className="ui-wallet" href="?s=yours" aria-label={`Your balance: ${fmtPoints(me.points)} points, in .VIP`} onClick={(e) => (e.preventDefault(), onOpen())}>
       <span className="pts-n">
         <PointsMark size={16} />
         {fmtPoints(points)}
@@ -124,7 +124,7 @@ function Sections({ at, go }: { at: Section; go: (section: Section) => void }) {
   return (
     <nav className="ui-seg" aria-label="Sections">
       {link('store', 'Store')}
-      {link('yours', 'My VIP')}
+      {link('yours', '.VIP')}
     </nav>
   )
 }
@@ -366,7 +366,7 @@ export function App() {
   }, [place.section, showing])
   const storeName = SHELF ? NAMES[SHELF] : 'Store'
   useEffect(() => {
-    const names: Record<Section, string> = { store: product ? titleOf(product) : storeName, yours: 'My VIP' }
+    const names: Record<Section, string> = { store: product ? titleOf(product) : storeName, yours: '.VIP' }
     document.title = `${names[place.section]} · Shrug VIP`
   }, [place.section, product, storeName])
 
@@ -390,16 +390,16 @@ export function App() {
     body = DESK ? (
       // In a window: My VIP is a door to the desk's Log In
       <main className="ui-door">
-        <h1 className="sr">Shrug VIP: My VIP</h1>
+        <h1 className="sr">.VIP</h1>
         <Lock />
-        <h2 className="t-h2">Log in to see My VIP</h2>
+        <h2 className="t-h2">Log in to see .VIP</h2>
         <button type="button" className="ui-btn fit" onClick={() => DESK!.logIn('store')}>
           Log In
         </button>
       </main>
     ) : (
       <main className={phone ? 'up-body' : 'ui-display'}>
-        <h1 className="sr">Shrug VIP: My VIP</h1>
+        <h1 className="sr">.VIP</h1>
         {door}
       </main>
     )

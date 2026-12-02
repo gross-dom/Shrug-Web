@@ -46,12 +46,12 @@ const base = process.argv[2] || 'http://127.0.0.1:5173/'
   await page.locator('.sb-search').tap(); await sleep(800)
   await page.locator('.ph input[aria-label*="Search" i]').last().fill('vip'); await sleep(700)
   const vip = await page.locator('.ph [data-top]').evaluate((a) => ({ tag: a.tagName, title: a.querySelector('.spot-row__title').textContent, href: a.getAttribute('href'), says: a.textContent.replace(/\s+/g, ' ').trim(), tile: !!a.querySelector('svg') })).catch(() => null)
-  say(!!vip && vip.tag === 'BUTTON' && vip.title === 'My VIP' && vip.href === null && !/new tab/.test(vip.says) && vip.tile, 'search for "vip" finds My VIP first, under its tile: an app of the phone’s, not a link out', JSON.stringify(vip))
+  say(!!vip && vip.tag === 'BUTTON' && vip.title === '.VIP' && vip.href === null && !/new tab/.test(vip.says) && vip.tile, 'search for "vip" finds .VIP first, under its tile: an app of the phone’s, not a link out', JSON.stringify(vip))
   const tabs = ctx.pages().length
   await page.locator('.ph [data-top]').tap()
   await sleep(1600)
   s = await st()
-  say(ctx.pages().length === tabs && s?.app === 'myvip' && (await page.locator('.sb-slot[data-front][data-app="myvip"] .vp').count()) === 1 && (await page.locator('.sb-slot[data-front][data-app="myvip"] iframe').count()) === 0 && (await page.locator('.ph [data-spot-item]').count()) === 0, 'pressed, it opens My VIP on the phone, in no tab of its own, and search closes', JSON.stringify({ tabs: ctx.pages().length - tabs, app: s?.app ?? null, rows: await page.locator('.ph [data-spot-item]').count() }))
+  say(ctx.pages().length === tabs && s?.app === 'myvip' && (await page.locator('.sb-slot[data-front][data-app="myvip"] .vp').count()) === 1 && (await page.locator('.sb-slot[data-front][data-app="myvip"] iframe').count()) === 0 && (await page.locator('.ph [data-spot-item]').count()) === 0, 'pressed, it opens .VIP on the phone, in no tab of its own, and search closes', JSON.stringify({ tabs: ctx.pages().length - tabs, app: s?.app ?? null, rows: await page.locator('.ph [data-spot-item]').count() }))
   await home()
   // The drops were what the VIP app held: search no longer lists them, since there is nowhere on the phone to open one
   await page.locator('.sb-search').tap(); await sleep(800)

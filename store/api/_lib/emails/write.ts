@@ -140,10 +140,10 @@ export function orderEmail({ order, thing, shipTo = '', awarded = 0, account = n
     ...(account
       ? ([
           { is: 'head', text: 'You have an account now.' },
-          { is: 'words', text: `It uses this email address${POINTS && sum(account.points) > 0 ? `, and has ${pointsOf(sum(account.points))} on it` : ''}. Log in with it to see this order in My VIP.` },
+          { is: 'words', text: `It uses this email address${POINTS && sum(account.points) > 0 ? `, and has ${pointsOf(sum(account.points))} on it` : ''}. Log in with it, and this order is waiting in .VIP for you.` },
         ] satisfies Piece[])
       : []),
-    { is: 'button', text: 'View in My VIP', to: myVip(site) },
+    { is: 'button', text: 'View in .VIP', to: myVip(site) },
   ]
   return mailOf({ subject, preheader: [`Order ${order.reference}.`, lead].filter(Boolean).join(' '), pieces, why: ORDER_WHY, site: at(site) })
 }
@@ -184,7 +184,7 @@ export function dispatchedEmail({ order, thing, shipTo = '', tracking, site }: D
       { is: 'words', text: 'Your order has been sent.' },
       { is: 'rows', rows: [['Reference', order.reference], ...itemRows(order, thing), ['Ship to', shipTo]] },
       // (a link that is not one is no button, and the way to My VIP stands in its place)
-      /^https?:\/\/\S+$/i.test(String(tracking ?? '').trim()) ? { is: 'button', text: 'Track it', to: String(tracking).trim() } : { is: 'button', text: 'View in My VIP', to: myVip(site) },
+      /^https?:\/\/\S+$/i.test(String(tracking ?? '').trim()) ? { is: 'button', text: 'Track it', to: String(tracking).trim() } : { is: 'button', text: 'View in .VIP', to: myVip(site) },
     ],
     why: ORDER_WHY,
     site: at(site),
@@ -217,7 +217,7 @@ export function pointsEmail({ added, reason, balance, site, stop }: PointsData):
       { is: 'title', text: 'You’ve been given points.' },
       { is: 'words', text: line },
       { is: 'rows', rows: [['Your balance', pointsOf(sum(balance))]] },
-      { is: 'button', text: 'Open My VIP', to: myVip(site) },
+      { is: 'button', text: 'Open .VIP', to: myVip(site) },
     ],
     why: ACCOUNT_WHY,
     site: at(site),
@@ -244,11 +244,11 @@ export function welcomeEmail({ listed = false, lp = false, points = 0, site, sto
     { is: 'title', text: 'Welcome to Shrug.VIP.' },
     { is: 'words', text: opening },
     { is: 'words', text: POINTS && sum(points) > 0 ? `You have ${pointsOf(sum(points))}. Points take dollars off what you buy in the stores: 10 points are $1.` : '' },
-    { is: 'words', text: POINTS ? 'Your card, your points and what you order are kept in My VIP.' : 'Your card and what you order are kept in My VIP.' },
+    { is: 'words', text: POINTS ? 'Your card, your points and what you order are kept in .VIP, for you to see any time.' : 'Your card and what you order are kept in .VIP, for you to see any time.' },
     { is: 'words', text: lp ? 'Updates written for the funds you are in are in the Updates folder.' : '' },
     { is: 'button', text: 'Open Shrug.VIP', to: at(site) },
   ]
-  return mailOf({ subject: 'Welcome to Shrug.VIP', preheader: `${opening} Your card is in My VIP.`, pieces, why: ACCOUNT_WHY, site: at(site), stop: stopOf(stop) })
+  return mailOf({ subject: 'Welcome to Shrug.VIP', preheader: `${opening} Your card is waiting in .VIP for you.`, pieces, why: ACCOUNT_WHY, site: at(site), stop: stopOf(stop) })
 }
 
 // ---- 6. A referral used (Dom: "When someone uses your email address code to get $$ off"). It goes to
@@ -268,7 +268,7 @@ export function referralEmail({ reward, site, stop }: ReferralData): Mail {
     { is: 'title', text: 'Someone you sent just ordered.' },
     { is: 'words', text: 'At checkout they entered your email address as the person who sent them.' },
     { is: 'words', text: given },
-    { is: 'button', text: 'Open My VIP', to: myVip(site) },
+    { is: 'button', text: 'Open .VIP', to: myVip(site) },
   ]
   return mailOf({ subject: 'Someone you sent ordered at Shrug.VIP', preheader: 'At checkout they entered your email address as the person who sent them.', pieces, why: ACCOUNT_WHY, site: at(site), stop: stopOf(stop) })
 }
@@ -286,7 +286,7 @@ export function readyEmail({ order, thing, site }: { order: Pick<Order, 'referen
       { is: 'title', text: 'It’s ready.' },
       { is: 'words', text: 'What you reserved can be had now.' },
       { is: 'rows', rows: [['Reference', order.reference], ...itemRows(order, thing)] },
-      { is: 'button', text: 'View in My VIP', to: myVip(site) },
+      { is: 'button', text: 'View in .VIP', to: myVip(site) },
     ],
     why: ORDER_WHY,
     site: at(site),

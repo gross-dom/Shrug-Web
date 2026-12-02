@@ -50,7 +50,7 @@ export const PHONE: Record<PhoneApp, PhoneAppSpec> = {
   store: { label: 'Own', Root: ArtStoreApp, first: () => ({ tone: 'grouped' }) },
   // (the reader's pages are dark; the shelf and a book's page are the stores' pale gray)
   books: { label: 'Read', Root: BooksApp, first: (top) => ({ tone: top?.startsWith('r:') ? 'dark' : 'grouped' }) },
-  myvip: { label: 'My VIP', Root: MyVipApp, first: () => ({ tone: 'dark' }) },
+  myvip: { label: '.VIP', Root: MyVipApp, first: () => ({ tone: 'dark' }) },
   // Documents, on the gray they lie on: the one-pager (the desk's Preview: here the app is the document), and
   // the folder kept for Shrug's LPs (apps/Papers.tsx)
   preview: { label: 'One-pager', Root: OnePagerApp, first: () => ({ tone: 'grouped' }) },

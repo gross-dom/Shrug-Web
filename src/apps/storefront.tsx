@@ -285,7 +285,7 @@ function Wallet({ className = 'storebar__wallet' }: { className?: string }) {
   const shown = useCount(points ?? 0)
   if (points === null) return <span />
   return (
-    <button type="button" className={className} aria-label={`Your balance: ${points.toLocaleString('en-US')} points. My VIP`} onClick={() => launchApp('myvip')}>
+    <button type="button" className={className} aria-label={`Your balance: ${points.toLocaleString('en-US')} points, in .VIP`} onClick={() => launchApp('myvip')}>
       <PointsMark size={16} />
       <span aria-hidden>{shown.toLocaleString('en-US')}</span>
     </button>

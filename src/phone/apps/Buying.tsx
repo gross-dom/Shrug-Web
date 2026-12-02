@@ -196,7 +196,7 @@ function Checkout({ product, shop, visiting, option, count: asked }: { product: 
               </button>
               {done.account !== 'theirs' && (
                 <button type="button" className="ui-btn sec" onClick={() => openSheet(VIP)}>
-                  View in My VIP
+                  View in .VIP
                 </button>
               )}
             </>

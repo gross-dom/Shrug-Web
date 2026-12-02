@@ -21,8 +21,8 @@ function page(state: 'ask' | 'done' | 'bad', email = ''): Response {
   const said = {
     // (with points off, shared/rules.ts, there are no emails about points to stop: it is the news that stops)
     ask: { title: 'Stop these emails?', words: `${POINTS ? 'Emails about points, and other news from Shrug.VIP,' : 'News from Shrug.VIP'} will stop coming to ${hidden(email)}. What is about an order of yours, and the codes you sign in with, will still come.` },
-    done: { title: 'Done.', words: POINTS ? 'No more emails about points, or other news from Shrug.VIP. You can turn them back on in My VIP.' : 'No more news from Shrug.VIP. You can turn it back on in My VIP.' },
-    bad: { title: 'This link doesn’t work.', words: 'You can turn emails off in My VIP instead.' },
+    done: { title: 'Done.', words: POINTS ? 'No more emails about points, or other news from Shrug.VIP. You can turn them back on in .VIP, under Settings.' : 'No more news from Shrug.VIP. You can turn it back on in .VIP, under Settings.' },
+    bad: { title: 'This link doesn’t work.', words: 'You can turn emails off in .VIP’s Settings instead.' },
   }[state]
   const html = `<!doctype html>
 <html lang="en">
@@ -48,7 +48,7 @@ button:focus-visible,a:focus-visible{outline:3px solid ${LIGHT.quiet};outline-of
 <p class="name"><b>SHRUG</b> <span>VIP</span></p>
 <h1>${esc(said.title)}</h1>
 <p>${esc(said.words)}</p>
-${state === 'ask' ? '<form method="post"><button type="submit">Stop these emails</button></form>' : '<a class="go" href="/?open=vip&amp;at=settings">Open My VIP</a>'}
+${state === 'ask' ? '<form method="post"><button type="submit">Stop these emails</button></form>' : '<a class="go" href="/?open=vip&amp;at=settings">Open .VIP</a>'}
 </main>
 </body>
 </html>`

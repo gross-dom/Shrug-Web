@@ -11,7 +11,7 @@ everything else here.) Two pages and a small server:
   more, and their code goes when this page's sign-in is redrawn.) Under the card is one button, **Go to the
   store**.
 - **The store** (`/store/`, `src/`): two sections under one bar. **Store** is a display of everything in
-  it, pictures first, and a screen for each product, with checkout and the receipt in its panel. **My VIP**
+  it, pictures first, and a screen for each product, with checkout and the receipt in its panel. **.VIP**
   is the member's card, their account at a glance, what they have bought, the funds they are in, their
   points and their address. (Updates, what Shrug writes to its LPs, are no longer shown here: they are
   being given a place of their own elsewhere. The server still has them: see below.)
@@ -44,14 +44,14 @@ store does with the switch on.** With it off:
 - **Prices.** A price is what is paid. `mostPoints` is 0, so an order takes no points whatever the request
   says (a request that names some is refused, `points`), and `awardFor` is 0, so nothing is given for an
   order. A product's page and checkout have no row of points and no slider: "Total", what is paid, and the one
-  quiet line under it. A receipt and an order in My VIP say what was paid in dollars and nothing else.
+  quiet line under it. A receipt and an order in .VIP say what was paid in dollars and nothing else.
 - **An account.** `STARTING_POINTS` is 0: a new member is written with no points and no `Reason`. What a
   member has in Airtable from before is left exactly as it is, **the columns are not touched**, and it is
-  nowhere read out: no balance in a bar, no Balance or Points section in My VIP, no Points row in the
+  nowhere read out: no balance in a bar, no Balance or Points section in .VIP, no Points row in the
   account sheet, no figure in the Dashboard.
 - **The card.** Its foot printed "Total points" over the balance. It prints **Member No.** over their number
   where they have one (003) and **Member since** over the year they joined where they have none (`cardFoot`
-  in `shared/rules.ts`, which My VIP, the phone and the card's own page all go by). What the foot says is not
+  in `shared/rules.ts`, which .VIP, the phone and the card's own page all go by). What the foot says is not
   said twice: the head drops "· No. 003" and the band drops "Member since 2026" when the foot has it. The
   card's own page (`card/index.html`, which is not bundled) is told the switch as the site is built:
   `build.mjs` reads the line above out of `shared/rules.ts` and writes `window.SHRUG_POINTS = false;` into the
@@ -62,7 +62,7 @@ store does with the switch on.** With it off:
   to anyone, as before. `/api/file` hands a members' document to someone logged in and to nobody else. A
   priced document outside the Library (an LP update) is simply its LPs' to read. No document can be ordered
   or paid for: a request to is answered `already`.
-- **Emails.** None mentions points. The welcome says "Your card and what you order are kept in My VIP.", a
+- **Emails.** None mentions points. The welcome says "Your card and what you order are kept in .VIP, for you to see any time.", a
   receipt says dollars, and "points given" is not sent: `sendPoints` answers `nothing` (`pointsOwed` is null).
   The page that stops the emails says "News from Shrug.VIP".
 - **The Dashboard's counts.** `book_unlocked` is no longer one of the events that are read
@@ -92,7 +92,7 @@ There are three kinds of person, and one set of rules (`shared/rules.ts`) answer
   pricing that's attached to the domain"). It answers for a visitor (the MSRP, where a thing has one, and
   that someone logged in pays less), for a member (the member's price, the VIP price), for someone on the
   list whose address is at a listed domain (the price for that domain, by name: "Price for ramp.com"), and
-  for an address that was given to My VIP and not proved. That last is no kind of account: at a listed
+  for an address that was given to .VIP and not proved. That last is no kind of account: at a listed
   domain it is shown the domain's price and told it is not theirs to pay until they log in (`logIn`), and
   at any other domain it is a visitor. A listed domain's price is the member's price less a share of the
   domain's own, where it has one (`ListedDomain.percent`, `forDomain`). **None has one today**, so the price
@@ -103,7 +103,7 @@ There are three kinds of person, and one set of rules (`shared/rules.ts`) answer
     only `products`: a typed address is never trusted with a price.
   - **The real server does not say it yet.** `api/store.ts` answers a visitor and a member as it always
     did, and the desk then works a visitor's and a member's price out from what it was sent, by the same
-    rule: so on the real site an address given to My VIP is shown a visitor's prices, and My VIP's head
+    rule: so on the real site an address given to .VIP is shown a visitor's prices, and .VIP's head
     does not say its domain is listed. To finish it the server has to be asked with the domain of the
     address given (the domain alone: it is all a price goes by), read Domains, and answer with `prices`
     and `listing`. And if a domain is ever given a share of its own (a column in Domains, below), an order
@@ -119,9 +119,9 @@ There are three kinds of person, and one set of rules (`shared/rules.ts`) answer
 - **A standard user's card is the black one.** Their tier is `standard`, and their card is the placeholder's
   black stock and steel outline type, printed with what they have: their points, and their name once they
   have given one ("Your name here" until then). It comes out of the pack as a metal card does. The card page
-  (`standardCard`) and My VIP (`.mc.m-standard`) draw it; `stockOf` in `shared/rules.ts` says which card a
+  (`standardCard`) and .VIP (`.mc.m-standard`) draw it; `stockOf` in `shared/rules.ts` says which card a
   tier is. The placeholder itself ("you're not on the list. yet.") is no longer anybody's.
-- **What a card is called.** At its top right, and beside "Card" in My VIP, the standard card says **VIP**,
+- **What a card is called.** At its top right, and beside "Card" in .VIP, the standard card says **VIP**,
   and a metal one its metal and VIP: **SILVER VIP**, **GOLD VIP**, **BLACK VIP** (Dom, 1 Dec; `stockName` in
   `shared/rules.ts`, and `cardSays` on the card's own page, which stands alone). Only what is read changed:
   the tier in Airtable is still `Standard`, `Gold`, `Black` or nothing, and `stockOf` is as it was.
@@ -273,7 +273,7 @@ The design is in `design/`: `DESIGN.md`, and every screen as a still page in `de
 were built from it, and have since moved on from it (`DESIGN.md` says where, at its head): the still pages
 show the store as it was first drawn. `src/styles.css` **is** `design/screens/store.css`, kept the same: to
 change how the store looks, change that file and copy it across. The markup is in `src/App.tsx` (the bar,
-the display, the gates), `src/Product.tsx` (a product, checkout, the receipt) and `src/Yours.tsx` (My VIP). `src/app.css` holds what a still page cannot say: the size of a real window and
+the display, the gates), `src/Product.tsx` (a product, checkout, the receipt) and `src/Yours.tsx` (.VIP). `src/app.css` holds what a still page cannot say: the size of a real window and
 phone, where a long page scrolls, how checkout and the fields of an address are set out, what is under the
 pointer, and how things move.
 
@@ -307,18 +307,18 @@ pointer, and how things move.
   the tile's edges; one shot alone has no arrows and no dots. On a shelf the hero is whole in its tile the
   same way. All twenty-four colors have their folder.
 - **More than one of a book.** A book that is bought can be bought several at once, up to ten (Niv, 27 Nov): its page has a Quantity row (one fewer, the number, one more), the price is said as "3 × $40", points go towards the lot, and it is posted once, so the postage is charged once. Nothing else is sold in numbers (an art piece is one of an edition, a chair is a chair). The rule is in `shared/rules.ts` (`sellsMany`, `countOf`, `times`, `manyOf`), which the page, the demo and the server all price by; the server reads the number from the request, puts it on the payment, and checks the payment against the lot's price. The order says how many in its option ("Quantity: 3"), which is where whoever packs it reads it: there is no column for it in Airtable.
-- **The card's page, for someone already signed in.** Opened for the first time in a browser (from My VIP on the desk, by pressing the card), it shows the card and nothing before it: the way to sign in is held back until the server has said that nobody is signed in (or, after 900ms, has been too long about it). It used to be drawn at once and replaced a moment later.
+- **The card's page, for someone already signed in.** Opened for the first time in a browser (from .VIP on the desk, by pressing the card), it shows the card and nothing before it: the way to sign in is held back until the server has said that nobody is signed in (or, after 900ms, has been too long about it). It used to be drawn at once and replaced a moment later.
 - **A product's pictures** are paged through with the arrows on the picture, the arrow keys, the dots, or
   a finger drawn across it. Another product is reached from the foot (on a phone, the two arrows by
   "2 of 6").
 - **A product's one line** is its `Description` in Airtable, shown under its name.
-- **The balance** in the bar goes to My VIP. The card at the head of My VIP goes to the card page.
-- **My VIP lists what was bought apart from what was only asked for:** "Purchase history" is orders that
+- **The balance** in the bar goes to the .VIP page. The card at the head of that page goes to the card page.
+- **The page behind .VIP's cog lists what was bought apart from what was only asked for:** "Purchase history" is orders that
   something was taken for; "Requests and reservations" is requests, and places kept with nothing taken.
 - A phone's layout is used under 740px across. There a product's button stays at the foot and what is
   above it scrolls.
 - A product is in the address (`/store/?p=<id>`), so a link from an email lands on it; `?s=yours` is
-  My VIP. An old link to `?s=updates` lands on the store.
+  the .VIP page. An old link to `?s=updates` lands on the store.
 - Where a product has `Options`, they are drawn as swatches. Black, Stone and White are known; any other
   is given its color after its name ("Sand #c8b89a"). The chairs are now a product for each color
   ("Workspace, Matte Leather"), so none has options at present.
@@ -351,7 +351,7 @@ the same list.
 
 **The address** a member's orders go to is kept on their row (`Members → Ship to`), as a few lines of text.
 It is saved the first time one is given (typed at checkout or with a claim, or given by Apple Pay when there
-is none), shown from then on, and changed in My VIP or at checkout (Change, beside it: the changed one is
+is none), shown from then on, and changed in .VIP or at checkout (Change, beside it: the changed one is
 kept once something is bought with it).
 
 ## The walls
@@ -470,7 +470,7 @@ The base is **Shrug**. The store reads it afresh on every visit, so a change the
   - For a Document: `Group` is the heading it is under in Updates (Funds, SPVs), and `Listed to everyone`
     shows it to every member, with Request for those it is not written for.
 - **Orders**: written by the store. Set `Status` as you deal with one: Sent, Ready (for a reservation
-  that can now be had), or Refunded. My VIP shows the member where each stands. `Code` is what was
+  that can now be had), or Refunded. The .VIP page shows the member where each stands. `Code` is what was
   entered at checkout under "Enter code or referral email", as it stands in Codes: the code, or the
   email address that worked as one. `Referred by` is that address, where it was one: filter by it to see
   everything one person sent. Both are empty for an order placed with neither. What the code took off is
@@ -651,13 +651,13 @@ referral email comes off it as it does for a member. The payment makes their acc
 On Shrug's own site the store is the VIP Store window (`src/apps/Store.tsx`, in the desktop's folder): these
 pages in a frame, served by the same site at `/vip/` (the desktop's build puts them there: `tools/store.mjs`).
 The window draws the bar; here it is not drawn, the layout is sized to the window, Log In is the desk's
-sheet, and moving about adds nothing to the browser's history (`src/desk.ts`). My VIP's frame shows the card's page only when the card on it is pressed: their card, at once, with no pack and no
+sheet, and moving about adds nothing to the browser's history (`src/desk.ts`). The .VIP window's frame shows the card's page only when the card on it is pressed: their card, at once, with no pack and no
 code asked for. A visitor's prices are in dollars, in a window and out of one.
 
 **A page of a store's, opened in a tab or a window of its own, lands on the desk** (Dom, 1 Dec). In a desk's
-frame every link to a product, to the store's front and to My VIP carries the desk's own address for that
+frame every link to a product, to the store's front and to .VIP carries the desk's own address for that
 thing (`linkTo` in `src/room.ts`, `onDesk` in `src/desk.ts`): `/?open=artstore&at=art-2`, `/?open=books`,
-`/?open=workspace&at=<chair>`, `/?open=vip&at=settings` for My VIP's page (which is behind the cog of My
+`/?open=workspace&at=<chair>`, `/?open=vip&at=settings` for .VIP's page (which is behind the cog of My
 VIP's window since that window became a store itself, 1 Dec), and `/?open=vip&at=card` for the card. A plain click is the
 frame's own, as it always was (`ownTab` leaves a click with a modifier key, or with another button, to the
 browser). So Command-click, "Open Link in New Tab" and "Copy Link Address" all give ShrugOS with that
@@ -731,9 +731,9 @@ dark. When each is sent, and to whom, is in `api/_lib/emails/send.ts`.
   server's side of it is tested against a stand-in, but no real or test payment has been made.
 - **No email has been sent for real.** They are held to their words against a stand-in for Resend, whose
   sending domain is still to be verified. And six of them have nothing to send them yet: see Emails, above.
-- **Points given** are shown in My VIP as one line: the balance and everything since spent, with the last
+- **Points given** are shown in .VIP as one line: the balance and everything since spent, with the last
   `Reason`. Airtable keeps no record of each award or its date.
-- **Investment history** in My VIP is the funds on a member's row (`Funds`): Airtable has no dates or
+- **Investment history** in .VIP is the funds on a member's row (`Funds`): Airtable has no dates or
   amounts for them, so none are shown.
 - The design's "Owned by" line on a product, and the address a one-off delivery is emailed to, are left out:
   both are open questions in `design/DESIGN.md`.

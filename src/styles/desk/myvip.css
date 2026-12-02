@@ -852,6 +852,16 @@
   font-style: normal;
 }
 
+/* A piece of the .VIP Private Collection: the collection's name where a price would be, quiet, as a price's name is */
+.mv-kept {
+  display: block;
+  margin-top: 6px;
+  color: #a1a1a8;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
 /* What a thing that needs them to log in says, with its lock */
 .mv-lock {
   display: inline-flex;

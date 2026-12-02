@@ -542,7 +542,7 @@ const check = (name, ok, detail = '') => {
   await v.locator('.mc').first().waitFor({ timeout: 20000 })
   await p.waitForTimeout(600)
   const mine = (await v.locator('body').innerText()).replace(/\s*\n\s*/g, ' | ')
-  check('the chair is in My VIP, among their purchases at what was paid for it, and nothing there says it earned anything: no points awarded, and no balance', /Purchase history \| Workspace, Championship Green \| [^|]+ \| Ordered \| \$1,170 \|/.test(mine) && !/Awarded|Balance|points?\b|\bpts\b|\+200/i.test(mine), mine.slice(mine.indexOf('Purchase history'), mine.indexOf('Purchase history') + 420))
+  check('the chair is in .VIP, among their purchases at what was paid for it, and nothing there says it earned anything: no points awarded, and no balance', /Purchase history \| Workspace, Championship Green \| [^|]+ \| Ordered \| \$1,170 \|/.test(mine) && !/Awarded|Balance|points?\b|\bpts\b|\+200/i.test(mine), mine.slice(mine.indexOf('Purchase history'), mine.indexOf('Purchase history') + 420))
   // ---- loaded again, the studio's tray is the eight: what was added to it on the last visit is not on it (Dom, 27 Nov)
   await p.click('.dock [data-dock-app="workspace"]')
   await p.waitForSelector(`${W}[data-open] .fl-slab`, { timeout: 15000 })
@@ -680,7 +680,7 @@ const check = (name, ok, detail = '') => {
   await theirs.locator('.mc').first().waitFor({ timeout: 20000 })
   await p.waitForTimeout(700)
   const had = (await theirs.locator('body').innerText()).replace(/\s*\n\s*/g, ' | ')
-  check('the chair is in their My VIP at what they paid, $1,270, with the address they gave, and nothing of points awarded or a balance', /Purchase history \| Workspace, Matte Leather \| [^|]+ \| [^|]+ \| \$1,270 \|/.test(had) && !/Awarded|Balance|points?\b|\bpts\b|\+200/i.test(had) && /1 Example St/.test(had), had.slice(had.indexOf('Purchase history'), had.indexOf('Purchase history') + 300))
+  check('the chair is in their .VIP at what they paid, $1,270, with the address they gave, and nothing of points awarded or a balance', /Purchase history \| Workspace, Matte Leather \| [^|]+ \| [^|]+ \| \$1,270 \|/.test(had) && !/Awarded|Balance|points?\b|\bpts\b|\+200/i.test(had) && /1 Example St/.test(had), had.slice(had.indexOf('Purchase history'), had.indexOf('Purchase history') + 300))
   check('nothing went wrong on the way (a visitor buys a chair)', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
   await t.ctx.close()
 

@@ -71,7 +71,7 @@ exports.DOCK = [
   ['store', 'Own', 'Art for your walls'],
   ['books', 'Read', 'Books from Shrug'],
   // (My VIP is a store picked for whoever is looking since 1 Dec, with their card and orders behind its cog)
-  ['myvip', 'My VIP', 'The store, picked for you'],
+  ['myvip', '.VIP', 'The store, picked for you'],
 ]
 exports.DOCK_IDS = exports.DOCK.map(([id]) => id)
 

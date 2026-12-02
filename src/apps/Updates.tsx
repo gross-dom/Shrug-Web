@@ -84,7 +84,7 @@ function Row({ doc, picked, onPick }: { doc: Doc; picked: boolean; onPick: () =>
           </button>
         ) : doc.state === 'locked' ? (
           // One with a price in points: what is a member's is in My VIP, so that is where it is unlocked
-          <button type="button" className="v-btn v-btn--grey v-btn--pill" aria-label={`Unlock ${doc.name} in My VIP`} onClick={() => (onPick(), launchApp('myvip'))}>
+          <button type="button" className="v-btn v-btn--grey v-btn--pill" aria-label={`Unlock ${doc.name} in .VIP`} onClick={() => (onPick(), launchApp('myvip'))}>
             Unlock
           </button>
         ) : doc.state === 'closed' ? (

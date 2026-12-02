@@ -119,6 +119,7 @@ const look = (p) =>
           mine: li.hasAttribute('data-owned'),
           price: li.querySelector('.mv-price') ? [seen(li.querySelector('.mv-price b')), seen(li.querySelector('.mv-price s')), seen(li.querySelector('.mv-price em'))].join(' / ') : null,
           lock: seen(li.querySelector('.mv-lock')),
+          kept: text(li.querySelector('.mv-kept')),
           locked: !!li.querySelector('.mv-locked svg'),
           drawn: !!li.querySelector('.mv-pic img, .mv-pic .mv-drawn, .mv-pic .mv-sheet'),
           says: text(li.querySelector('.mv-open')),
@@ -226,8 +227,8 @@ const EIGHT = 'Matte Leather | Scuderia Red | Solar Orange | Alexandrite | Illus
     }
   }, WIN)
   check('its line in the Dock says what it is now: “The store, picked for you”', /The store, picked for you/.test(dockSays), dockSays)
-  check('for someone the desk does not know, My VIP opens at the stores’ size on one pane: its name in the bar, and no three parts, no cog and no page of the store behind it', (await sizeOf(p, 'myvip')) === '1120x720' && l.face === 'ask' && l.name === 'My VIP' && l.tabs === '' && l.cog === null && l.frames === 0 && l.who === null, JSON.stringify({ size: await sizeOf(p, 'myvip'), face: l.face, name: l.name, tabs: l.tabs, cog: l.cog, frames: l.frames }))
-  check('the pane is set out as Apple asks for an Apple Account: its mark, “My VIP”, one line that says what the address is for and that it is no log-in, one field named Email, and a small “Not Now”: nothing else', pane.mark && pane.head === 'My VIP' && pane.lines.length === 1 && /^Enter your email to see Shrug’s store picked for you\. It doesn’t log you in\.$/.test(pane.lines[0]) && pane.fields === 1 && pane.label === 'Email' && pane.type === 'email' && pane.buttons === 'Continue- | Not Now' && pane.links === 0 && /^mv-ask__mark > h1 > p > mv-ask__field > mv-ask__later$/.test(pane.order), JSON.stringify(pane))
+  check('for someone the desk does not know, .VIP opens at the stores’ size on one pane: its name in the bar, and no three parts, no cog and no page of the store behind it', (await sizeOf(p, 'myvip')) === '1120x720' && l.face === 'ask' && l.name === '.VIP' && l.tabs === '' && l.cog === null && l.frames === 0 && l.who === null, JSON.stringify({ size: await sizeOf(p, 'myvip'), face: l.face, name: l.name, tabs: l.tabs, cog: l.cog, frames: l.frames }))
+  check('the pane is set out as Apple asks for an Apple Account: its mark, “.VIP”, one line that says what the address is for and that it is no log-in, one field named Email, and a small “Not Now”: nothing else', pane.mark && pane.head === '.VIP' && pane.lines.length === 1 && /^Enter your email to see Shrug’s store picked for you\. It doesn’t log you in\.$/.test(pane.lines[0]) && pane.fields === 1 && pane.label === 'Email' && pane.type === 'email' && pane.buttons === 'Continue- | Not Now' && pane.links === 0 && /^mv-ask__mark > h1 > p > mv-ask__field > mv-ask__later$/.test(pane.order), JSON.stringify(pane))
   check('the field is 360 by 56 with corners of 12, in the middle of the window, and has the keyboard, and what is typed in it begins at its left; the round arrow is 32 across, inside the field at its right end, in the middle of its height, and asleep while there is no address', pane.field.w === 360 && pane.field.h === 56 && pane.field.radius === '12px' && pane.field.from === 'left' && pane.centred && pane.has && pane.arrow.w === 32 && pane.arrow.h === 32 && pane.arrow.round === '50%' && pane.arrow.inside && pane.arrow.fromRight === 12 && pane.arrow.middle && pane.arrow.drawn && pane.later.under, JSON.stringify(pane))
   await axe(p, 'the pane, for someone unknown (light desk)')
 
@@ -263,7 +264,7 @@ const EIGHT = 'Matte Leather | Scuderia Red | Solar Orange | Alexandrite | Illus
     const on = seg.querySelector('[aria-selected="true"]').getBoundingClientRect()
     return { role: seg.getAttribute('role'), middle: Math.abs(s.x + s.width / 2 - (w.x + w.width / 2)) <= 1, top: Math.round(s.y + s.height / 2 - w.y), parts: [...seg.querySelectorAll('[role="tab"]')].map((b) => Math.round(b.getBoundingClientRect().width)), one: seg.querySelectorAll('.mv-seg__lit').length, litOn: Math.abs(lit.x - on.x) <= 1 && Math.abs(lit.width - on.width) <= 1, cogRight: Math.round(w.right - cog.right), cogTop: Math.round(cog.y + cog.height / 2 - w.y), controls: document.querySelector(`${W} [role="tabpanel"]`)?.getAttribute('aria-labelledby') }
   }, WIN)
-  check('Not Now puts the pane away for the visit: the window is the store, with Read, Write and Own in the middle of its bar as one control of three equal parts (Read lit, at its front), and a cog at the bar’s right', l.face === 'store' && l.name === 'My VIP' && l.tabs === 'Read* | Write | Own' && bar.role === 'tablist' && bar.middle && bar.top === 30 && new Set(bar.parts).size === 1 && bar.one === 1 && bar.litOn && /^Settings/.test(l.cog ?? '') && bar.cogRight === 28 && bar.cogTop === 30 && bar.controls === 'mv-tab-read', JSON.stringify({ l: { face: l.face, tabs: l.tabs, cog: l.cog }, bar }))
+  check('Not Now puts the pane away for the visit: the window is the store, with Read, Write and Own in the middle of its bar as one control of three equal parts (Read lit, at its front), and a cog at the bar’s right', l.face === 'store' && l.name === '.VIP' && l.tabs === 'Read* | Write | Own' && bar.role === 'tablist' && bar.middle && bar.top === 30 && new Set(bar.parts).size === 1 && bar.one === 1 && bar.litOn && /^Settings/.test(l.cog ?? '') && bar.cogRight === 28 && bar.cogTop === 30 && bar.controls === 'mv-tab-read', JSON.stringify({ l: { face: l.face, tabs: l.tabs, cog: l.cog }, bar }))
   check('its head says who it is picked for: a visitor, not logged in, with Log In, which would bring more', !!l.who && l.who.label === 'Picked for' && l.who.name === 'A visitor' && l.who.says === 'Not logged in. Log in for the VIP price, and for what is kept for members.' && l.who.keys === 'Log In', JSON.stringify(l.who))
   // (Dom, 1 Dec: "they should see in the top right a 'Viewing as 'email''. This can be clicked to switch")
   let va = await viewing(p)
@@ -310,7 +311,7 @@ const EIGHT = 'Matte Leather | Scuderia Red | Solar Orange | Alexandrite | Illus
   await pick(p, 'own')
   await thing(p, 'art-2').click()
   let at = await frameAt(p, 'store', '/vip/store/?k=art&p=art-2')
-  check('a piece pressed opens Own, in front, on that piece’s own page, and the desk’s address names it; nothing is bought in My VIP, which has no checkout', (await front(p)) === 'store' && at === '/vip/store/?k=art&p=art-2' && (await p.evaluate(() => location.search)).includes('open=artstore&at=art-2') && (await p.locator(`${WIN} iframe, ${WIN} [aria-label="Checkout"]`).count()) === 0, JSON.stringify({ front: await front(p), at, search: await p.evaluate(() => location.search) }))
+  check('a piece pressed opens Own, in front, on that piece’s own page, and the desk’s address names it; nothing is bought in .VIP, which has no checkout', (await front(p)) === 'store' && at === '/vip/store/?k=art&p=art-2' && (await p.evaluate(() => location.search)).includes('open=artstore&at=art-2') && (await p.locator(`${WIN} iframe, ${WIN} [aria-label="Checkout"]`).count()) === 0, JSON.stringify({ front: await front(p), at, search: await p.evaluate(() => location.search) }))
   await close(p, 'store')
   await p.locator('.dock [data-dock-app="myvip"]').click()
   await p.waitForTimeout(400)
@@ -346,12 +347,12 @@ const EIGHT = 'Matte Leather | Scuderia Red | Solar Orange | Alexandrite | Illus
   await p.waitForTimeout(400)
   l = await look(p)
   const door = await p.frameLocator(`${WIN} iframe.storewin__frame`).locator('.ui-door').evaluate(A.said)
-  check('the cog opens what My VIP was: the store’s own page for what is a member’s, in its frame, which asks a visitor to log in as it always did; the bar’s head is the way back, “‹ My VIP”, and the three parts and the cog are put away', l.face === 'settings' && (await inFrame(p, 'myvip')) === '/vip/store/?k=yours' && /Log in to see My VIP/.test(door) && l.back === 'Back to My VIP' && l.name === null && l.tabs === '' && l.cog === null && (await p.evaluate(() => location.search)).includes('open=vip&at=settings'), JSON.stringify({ face: l.face, at: await inFrame(p, 'myvip'), door, back: l.back, search: await p.evaluate(() => location.search) }))
+  check('the cog opens what .VIP was: the store’s own page for what is a member’s, in its frame, which asks a visitor to log in as it always did; the bar’s head is the way back, “‹ .VIP”, and the three parts and the cog are put away', l.face === 'settings' && (await inFrame(p, 'myvip')) === '/vip/store/?k=yours' && /Log in to see .VIP/.test(door) && l.back === 'Back to .VIP' && l.name === null && l.tabs === '' && l.cog === null && (await p.evaluate(() => location.search)).includes('open=vip&at=settings'), JSON.stringify({ face: l.face, at: await inFrame(p, 'myvip'), door, back: l.back, search: await p.evaluate(() => location.search) }))
   await axe(p, 'behind the cog, for a visitor: the window and its bar (light desk)')
   await p.locator(`${WIN} .storeback`).click()
   await settled(p)
   l = await look(p)
-  check('the way back leads to the store, on the part it was left on', l.face === 'store' && l.tabs === 'Read* | Write | Own' && l.back === null && l.name === 'My VIP', JSON.stringify({ face: l.face, tabs: l.tabs }))
+  check('the way back leads to the store, on the part it was left on', l.face === 'store' && l.tabs === 'Read* | Write | Own' && l.back === null && l.name === '.VIP', JSON.stringify({ face: l.face, tabs: l.tabs }))
 
   // ================= An address given: at a domain that is not on the list
   await p.locator(`${WIN} .mv-as`).click()
@@ -395,7 +396,7 @@ const EIGHT = 'Matte Leather | Scuderia Red | Solar Orange | Alexandrite | Illus
   if (!(await p.locator(`${WIN}[data-open]`).count())) await openVip(p)
   await settled(p)
   l = await look(p)
-  check('the address is kept for the visit: with the page loaded again, My VIP is the store, picked for the same address, and the pane is not shown', l.face === 'store' && l.who?.name === 'pat@example.com' && (await viewing(p)).says === 'Viewing as pat@example.com', JSON.stringify(l.who))
+  check('the address is kept for the visit: with the page loaded again, .VIP is the store, picked for the same address, and the pane is not shown', l.face === 'store' && l.who?.name === 'pat@example.com' && (await viewing(p)).says === 'Viewing as pat@example.com', JSON.stringify(l.who))
   await p.locator(`${WIN} .mv-who button`, { hasText: 'Log In' }).click()
   await p.waitForSelector('.account input[type=email]', { timeout: 5000 })
   const offered = await p.locator('.account input[type=email]').inputValue()
@@ -448,6 +449,18 @@ const EIGHT = 'Matte Leather | Scuderia Red | Solar Orange | Alexandrite | Illus
   const lockLines = await p.evaluate((W) => [...document.querySelectorAll(`${W} [data-shelf="chairs"] .mv-lock`)].map((el) => Math.round(el.getBoundingClientRect().height)), WIN)
   check('what a chair says under its lock is on one line, in the window as it opens', lockLines.length === 24 && lockLines.every((h) => h <= 18), [...new Set(lockLines)].join())
   check('the art, which has one price for everyone, shows none and has no lock: the domain brings nothing on it', shelfOf(l, 'art').things.every((x) => x.price === null && x.lock === null && !x.locked))
+  // (Dom, 1 Dec: ".VIP (dot) Private Collection (Request) <- Instead of price/available now/own. For one product")
+  const rocket = shelfOf(l, 'art').things.find((x) => x.name === 'Rocket Launch')
+  check('Rocket Launch, the piece in the .VIP Private Collection, has no price and no lock for an address at a listed domain: “.VIP Private Collection” is said where a price would be, and nothing else of the collection is on the shelf', !!rocket && rocket.price === null && rocket.lock === null && !rocket.locked && rocket.kept === '.VIP Private Collection' && shelfOf(l, 'art').things.filter((x) => x.kept).length === 1, JSON.stringify(rocket))
+  // (the art wraps into rows, as the other shelves do: nothing runs off the window's right, and the window scrolls down, not sideways)
+  const rows = await p.evaluate((W) => { const s = document.querySelector(`${W} [data-shelf="art"]`); const mv = document.querySelector(`${W} .mv`); const r = s.getBoundingClientRect(); const items = [...s.querySelectorAll('.mv-thing')].map((li) => li.getBoundingClientRect()); return { rows: new Set(items.map((b) => Math.round(b.top))).size, inside: items.every((b) => b.left >= r.left - 1 && b.right <= r.right + 1), sideways: mv.scrollWidth > mv.clientWidth + 1 } }, WIN)
+  check('with all the pieces, the Art shelf wraps into rows inside the window: none runs off its right, and nothing scrolls sideways', rows.rows > 1 && rows.inside && !rows.sideways, JSON.stringify(rows))
+  await thing(p, rocket.key).click()
+  at = await frameAt(p, 'store', `/vip/store/?k=art&p=${rocket.key}`)
+  check('pressed, it opens Own on its own page, as any piece does; Log In is not let down', (await front(p)) === 'store' && at === `/vip/store/?k=art&p=${rocket.key}` && (await p.locator('.account').count()) === 0, JSON.stringify({ front: await front(p), at }))
+  await close(p, 'store')
+  await p.locator('.dock [data-dock-app="myvip"]').click()
+  await settled(p)
   await axe(p, 'the store, Own, for an address at a listed domain: prices and locks (light desk)')
   await pick(p, 'read')
   l = await look(p)
@@ -483,7 +496,7 @@ const EIGHT = 'Matte Leather | Scuderia Red | Solar Orange | Alexandrite | Illus
   await settled(p)
   l = await look(p)
   const mine = shelfOf(l, 'chairs').things
-  check('logged in, and on the list for their domain, My VIP is picked for them by name: the head says who, and that ramp.com is on the list and what it brings them; the price for ramp.com is on each chair with no lock; the bar says “Viewing as” their own address', l.who?.name === 'Sam Okafor' && l.who.says === 'ramp.com is on Shrug’s list. You’re on it as an Investor, with the price for ramp.com.' && l.who.keys === '' && mine[1].price === '$1,100 / $1,300 / Price for ramp.com' && mine.every((x) => x.lock === null && !x.locked) && shelfOf(l, 'chairs').note === null && (await viewing(p)).says === 'Viewing as sam@ramp.com', JSON.stringify({ who: l.who, chair: mine[1] }))
+  check('logged in, and on the list for their domain, .VIP is picked for them by name: the head says who, and that ramp.com is on the list and what it brings them; the price for ramp.com is on each chair with no lock; the bar says “Viewing as” their own address', l.who?.name === 'Sam Okafor' && l.who.says === 'ramp.com is on Shrug’s list. You’re on it as an Investor, with the price for ramp.com.' && l.who.keys === '' && mine[1].price === '$1,100 / $1,300 / Price for ramp.com' && mine.every((x) => x.lock === null && !x.locked) && shelfOf(l, 'chairs').note === null && (await viewing(p)).says === 'Viewing as sam@ramp.com', JSON.stringify({ who: l.who, chair: mine[1] }))
 
   // ---- someone logged in looks as somebody else (Dom, 1 Dec: "view … as a range of different users")
   await switchTo(p, 'kit@openai.com')
@@ -527,7 +540,7 @@ const EIGHT = 'Matte Leather | Scuderia Red | Solar Orange | Alexandrite | Illus
   await logOut(p)
   await p.waitForSelector(`${WIN} .mv-ask input`, { timeout: 10000 })
   const out = await p.evaluate(() => ({ kept: Object.keys(sessionStorage).filter((k) => /myvip/.test(k)).length, field: document.querySelector('.wf[data-app="myvip"] .mv-ask input').value }))
-  check('logged out, My VIP is the pane again, and the address they gave before is not kept', (await look(p)).face === 'ask' && out.kept === 0 && out.field === '', JSON.stringify(out))
+  check('logged out, .VIP is the pane again, and the address they gave before is not kept', (await look(p)).face === 'ask' && out.kept === 0 && out.field === '', JSON.stringify(out))
   check('nothing went wrong on the way', A.wrong(t).length === 0, A.wrong(t).join(' | '))
   await t.ctx.close()
 
@@ -552,9 +565,11 @@ const EIGHT = 'Matte Leather | Scuderia Red | Solar Orange | Alexandrite | Illus
   await p.locator('.dock [data-dock-app="myvip"]').click()
   await settled(p)
   l = await look(p)
-  check('someone logged in is never shown the pane: My VIP is the store, picked for them by name, with their address under it and nothing to press in its head', l.face === 'store' && l.who?.name === 'Robin Vale' && l.who.says === 'robin@example.com' && l.who.keys === '', JSON.stringify(l.who))
+  check('someone logged in is never shown the pane: .VIP is the store, picked for them by name, with their address under it and nothing to press in its head', l.face === 'store' && l.who?.name === 'Robin Vale' && l.who.says === 'robin@example.com' && l.who.keys === '', JSON.stringify(l.who))
   await pick(p, 'own')
   l = await look(p)
+  const theirRocket = shelfOf(l, 'art').things.find((x) => x.name === 'Rocket Launch')
+  check('for a member too, Rocket Launch has no price and no lock, only “.VIP Private Collection”', !!theirRocket && theirRocket.price === null && theirRocket.lock === null && theirRocket.kept === '.VIP Private Collection', JSON.stringify(theirRocket))
   check('a member is shown the VIP price on each chair, under its MSRP, with no lock: theirs to pay; and nothing over the chairs', shelfOf(l, 'chairs').things[0].price === '$1,000 / $1,200 / VIP price' && shelfOf(l, 'chairs').things.slice(1).every((x) => x.price === '$1,100 / $1,300 / VIP price' && !x.lock) && shelfOf(l, 'chairs').note === null && shelfOf(l, 'art').things.every((x) => x.price === null), JSON.stringify(shelfOf(l, 'chairs').things.slice(0, 2).map((x) => x.price)))
   // (three orders are put in the demo's store for them, as it keeps them: a piece bought framed, a chair
   // bought, and a book pre-ordered. Buying each through its checkout is held in store-window.cjs and workspace.cjs)
@@ -585,7 +600,7 @@ const EIGHT = 'Matte Leather | Scuderia Red | Solar Orange | Alexandrite | Illus
   await p.waitForTimeout(600)
   l = await look(p)
   const home = await v.locator('main').evaluate(A.said)
-  check('the cog opens what My VIP was, unchanged: their card, their account at a glance, what they have bought, their address, emails and support, in the store’s own frame; “‹ My VIP” leads back', l.face === 'settings' && (await inFrame(p, 'myvip')) === '/vip/store/?k=yours' && l.back === 'Back to My VIP' && /ROBIN/i.test(home) && /Account \| Member \| Card \| VIP \|/.test(home) && /Purchase history \| Outatime, Museum/.test(home) && /Workspace, Solar Orange/.test(home) && /Shipping address/.test(home) && /Emails \| New arrivals/.test(home) && /Contact Support/.test(home) && (await p.locator(`${WIN} .myvip__door`).count()) === 0, home.slice(0, 500))
+  check('the cog opens what .VIP was, unchanged: their card, their account at a glance, what they have bought, their address, emails and support, in the store’s own frame; “‹ .VIP” leads back', l.face === 'settings' && (await inFrame(p, 'myvip')) === '/vip/store/?k=yours' && l.back === 'Back to .VIP' && /ROBIN/i.test(home) && /Account \| Member \| Card \| VIP \|/.test(home) && /Purchase history \| Outatime, Museum/.test(home) && /Workspace, Solar Orange/.test(home) && /Shipping address/.test(home) && /Emails \| New arrivals/.test(home) && /Contact Support/.test(home) && (await p.locator(`${WIN} .myvip__door`).count()) === 0, home.slice(0, 500))
   await v.locator('a.mc-link').click()
   await v.locator('#stage[data-view="card"]').waitFor({ timeout: 20000 })
   await p.waitForTimeout(900)
@@ -595,7 +610,7 @@ const EIGHT = 'Matte Leather | Scuderia Red | Solar Orange | Alexandrite | Illus
   await v.locator('.mc').first().waitFor({ timeout: 20000 })
   await p.waitForTimeout(500)
   l = await look(p)
-  check('pressed, it is the page behind the cog again, with “‹ My VIP” in the bar', (await inFrame(p, 'myvip')) === '/vip/store/?k=yours' && l.back === 'Back to My VIP' && l.face === 'settings')
+  check('pressed, it is the page behind the cog again, with “‹ .VIP” in the bar', (await inFrame(p, 'myvip')) === '/vip/store/?k=yours' && l.back === 'Back to .VIP' && l.face === 'settings')
   await p.locator(`${WIN} .storeback`).click()
   await settled(p)
   l = await look(p)
@@ -605,7 +620,7 @@ const EIGHT = 'Matte Leather | Scuderia Red | Solar Orange | Alexandrite | Illus
   await p.evaluate(() => window.shrugDesk.open('yours'))
   await p.waitForTimeout(700)
   l = await look(p)
-  check('asked for from a store’s receipt (“View in My VIP”), My VIP comes to the front on what is theirs, the page behind the cog, where the order is', (await front(p)) === 'myvip' && l.face === 'settings' && (await inFrame(p, 'myvip')) === '/vip/store/?k=yours', JSON.stringify({ face: l.face, at: await inFrame(p, 'myvip') }))
+  check('asked for from a store’s receipt (“View in .VIP”), .VIP comes to the front on what is theirs, the page behind the cog, where the order is', (await front(p)) === 'myvip' && l.face === 'settings' && (await inFrame(p, 'myvip')) === '/vip/store/?k=yours', JSON.stringify({ face: l.face, at: await inFrame(p, 'myvip') }))
   await p.locator(`${WIN} .storeback`).click()
   await settled(p)
   check('nothing went wrong on the way (a member)', A.wrong(t).length === 0, A.wrong(t).join(' | '))
@@ -695,7 +710,7 @@ const EIGHT = 'Matte Leather | Scuderia Red | Solar Orange | Alexandrite | Illus
   await p.locator(`${WIN} .mv-ask__later`).click()
   await settled(p)
   l = await look(p)
-  check('an address that names a part of My VIP (`?open=vip&at=write`) opens the store on that part, after the pane; with essays, Write holds each by its page, its name, who wrote it and its date, and still offers Write', l.tabs === 'Read | Write* | Own' && l.shelves.length === 1 && l.shelves[0].things.map((x) => `${x.name}/${x.by}`).join(' | ') === 'A First Essay/A Writer · Dec 1, 2026 | A Second Essay/Another Writer · Nov 20, 2026' && l.shelves[0].none === null && l.shelves[0].things.every((x) => x.drawn) && (await p.locator(`${WIN} #mv-panel .mv-door`).count()) === 1, JSON.stringify(l.shelves))
+  check('an address that names a part of .VIP (`?open=vip&at=write`) opens the store on that part, after the pane; with essays, Write holds each by its page, its name, who wrote it and its date, and still offers Write', l.tabs === 'Read | Write* | Own' && l.shelves.length === 1 && l.shelves[0].things.map((x) => `${x.name}/${x.by}`).join(' | ') === 'A First Essay/A Writer · Dec 1, 2026 | A Second Essay/Another Writer · Nov 20, 2026' && l.shelves[0].none === null && l.shelves[0].things.every((x) => x.drawn) && (await p.locator(`${WIN} #mv-panel .mv-door`).count()) === 1, JSON.stringify(l.shelves))
   await axe(p, 'the store, Write, with essays (light desk)')
   await thing(p, 'a-second-essay').click()
   await p.waitForSelector(`${W('write')}[data-open]`, { timeout: 15000 })

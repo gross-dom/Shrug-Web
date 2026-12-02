@@ -128,14 +128,14 @@ export function VipBody({ doors }: { doors?: boolean }) {
     return (
       <div className="vp vp-door">
         <Lock size={30} strokeWidth={1.8} aria-hidden />
-        <h3>Log in to see My VIP</h3>
+        <h3>Log in to see .VIP</h3>
         <p>{POINTS ? 'Your card, your points and your orders are kept here.' : 'Your card and your orders are kept here.'}</p>
         <button type="button" className="vp-go" onClick={() => askLogIn()}>
           Log In
         </button>
       </div>
     )
-  if (!got || got.visiting) return <div className="vp vp-wait" aria-busy="true" aria-label="Opening My VIP" />
+  if (!got || got.visiting) return <div className="vp vp-wait" aria-busy="true" aria-label="Opening .VIP" />
 
   const shop = got.shop
   const me = shop.member
@@ -355,8 +355,8 @@ export function MyVipSheet() {
   useEffect(() => wantShop(), [])
   return (
     <Sheet
-      label="My VIP"
-      title="My VIP"
+      label=".VIP"
+      title=".VIP"
       ground="#1c1c1e"
       // (black behind it: over a pale store its page stood above the sheet as a pale band. Dom, 30 Nov)
       black
@@ -374,7 +374,7 @@ export function MyVipSheet() {
 
 function Front() {
   return (
-    <Screen title="My VIP" large tone="dark" trailing={<Me />} className="vp-screen">
+    <Screen title=".VIP" large tone="dark" trailing={<Me />} className="vp-screen">
       <VipBody doors />
     </Screen>
   )

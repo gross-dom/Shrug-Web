@@ -182,7 +182,7 @@ export const APPS: Record<AppId, AppSpec> = {
   // the Dock
   myvip: {
     id: 'myvip',
-    name: 'My VIP',
+    name: '.VIP',
     // (it said "Your card and orders" while it was a member's page and nothing else: that page is behind its cog now)
     blurb: 'The store, picked for you',
     size: fit({ w: 0.78, h: 0.95 }, { w: 960, h: 640 }, { w: 1120, h: 720 }),

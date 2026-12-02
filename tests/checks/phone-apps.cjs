@@ -189,7 +189,7 @@ const out = path.join(__dirname, '..', 'audit', 'shots')
     for (const tail of ['?open=vip', '?OPEN=VIP&at=billboards', '#vip']) {
       const { ctx, page } = await fresh(tail)
       const at = await where(page)
-      say(!at.locked && at.app === 'myvip' && at.front === 'myvip' && at.slots === 'myvip' && at.address === '?open=vip', `${tail} opens My VIP, the phone’s own app, and the address says only that`, JSON.stringify(at))
+      say(!at.locked && at.app === 'myvip' && at.front === 'myvip' && at.slots === 'myvip' && at.address === '?open=vip', `${tail} opens .VIP, the phone’s own app, and the address says only that`, JSON.stringify(at))
       await ctx.close()
     }
     // The old app's other name (an old link) asks for nothing the phone has: the visit begins as any visit
@@ -223,7 +223,7 @@ const out = path.join(__dirname, '..', 'audit', 'shots')
       await page.locator('.sb-search').tap(); await sleep(800)
       const offered = await page.locator('.ph .spot-apps .spot-app__name').allTextContents()
       const rows = await page.locator('.ph .spot-apps .spot-app').evaluateAll((els) => new Set(els.map((el) => Math.round(el.getBoundingClientRect().top))).size)
-      say(offered.join(' | ') === 'Messages | WS | Case Studies | One-pager | Own | Read | My VIP | Updates' && rows === 2, 'search suggests eight apps in two rows (Dom, 30 Nov: "2 rows of apps is fine"), Own and Read under their new names, and My VIP and Updates, which have no icon, among them', JSON.stringify({ offered, rows }))
+      say(offered.join(' | ') === 'Messages | WS | Case Studies | One-pager | Own | Read | .VIP | Updates' && rows === 2, 'search suggests eight apps in two rows (Dom, 30 Nov: "2 rows of apps is fine"), Own and Read under their new names, and .VIP and Updates, which have no icon, among them', JSON.stringify({ offered, rows }))
       await ctx.close()
     }
   })

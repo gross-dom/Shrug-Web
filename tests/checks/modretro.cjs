@@ -202,7 +202,7 @@ const check = (name, ok, detail = '') => {
   b = await bar()
   check('with nowhere on file to send it, the address is asked for at the card step, a part to each field, and the card’s button is in sight and says what will be paid', pay === 'Pay $45' && co.parts === 'heading > email > address fields > card > Pay $45' && co.fields.map((x) => x.has).join(' | ') === 'Riley Chen | 1 Example St |  | San Francisco | CA | 94110 | United States' && co.pays[co.pays.length - 1].seen && co.told === null, JSON.stringify({ pay, fields: co.fields.map((x) => x.has), pays: co.pays }))
   check('bought: the receipt says it is theirs, what it is and what was paid, in dollars, and nothing of points spent or given', /It’s yours\./.test(receipt) && /\| Item \| Chromatic \|/.test(receipt) && /\| Paid \| \$45 \| Ship to \| Riley Chen/.test(receipt) && !/points?\b|\bpts\b|earned/i.test(receipt) && b.wallet === null, JSON.stringify({ receipt: receipt.slice(0, 300), wallet: b.wallet }))
-  check('the way back from the receipt is to ModRetro, by name (and not to Read, whose book it is), with My VIP beside it', /\| Back to ModRetro \| View in My VIP$/.test(receipt) && !/Back to (Read|Books|the store)/.test(receipt), receipt.slice(-80))
+  check('the way back from the receipt is to ModRetro, by name (and not to Read, whose book it is), with .VIP beside it', /\| Back to ModRetro \| View in .VIP$/.test(receipt) && !/Back to (Read|Books|the store)/.test(receipt), receipt.slice(-80))
   await f.locator('a.ui-btn', { hasText: 'Back to ModRetro' }).click()
   await p.waitForTimeout(800)
   b = await bar()

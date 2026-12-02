@@ -484,7 +484,7 @@ function Menu({ who, onEdit, onPhone }: { who: Member; onEdit: () => void; onPho
         )}
         {app !== 'myvip' && (
           <button type="button" className="lt-row" onClick={() => to('myvip')}>
-            My VIP
+            .VIP
             <ChevronRight size={17} strokeWidth={2.6} aria-hidden />
           </button>
         )}

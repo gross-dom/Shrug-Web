@@ -72,7 +72,7 @@ exports.vipChecks = async ({ A, browser, BASE, check, shot, arrived }) => {
   const links = Object.values(menus).flat().filter((item) => item && /^link .*VIP|Photos|Videos/.test(item))
   // (under the names they have on today's desk, and not under the ones they had: Dom, 30 Nov)
   const old = Object.values(menus).flat().filter((item) => item && /ArtStore|\bBooks\b/.test(item))
-  check('desktop: in the menus the stores are apps like the others: Own, Read and My VIP in the Go menu, in the Dock’s order, Own in the Window menu while open and in the menu under its own name, and nowhere a link or either of their old names', menus.go.join(' | ') === [...A.DOCK.map(([, name]) => `item ${name}`), 'item One-pager', 'item Apps'].join(' | ') && ['item Own', 'item Read', 'item My VIP'].every((item) => menus.go.includes(item)) && menus.window.includes('item Own') && menus.app.join(' | ') === 'item Hide Own | item Quit Own' && links.length === 0 && old.length === 0, JSON.stringify(menus))
+  check('desktop: in the menus the stores are apps like the others: Own, Read and .VIP in the Go menu, in the Dock’s order, Own in the Window menu while open and in the menu under its own name, and nowhere a link or either of their old names', menus.go.join(' | ') === [...A.DOCK.map(([, name]) => `item ${name}`), 'item One-pager', 'item Apps'].join(' | ') && ['item Own', 'item Read', 'item .VIP'].every((item) => menus.go.includes(item)) && menus.window.includes('item Own') && menus.app.join(' | ') === 'item Hide Own | item Quit Own' && links.length === 0 && old.length === 0, JSON.stringify(menus))
   await shut(p)
   await p.click('[data-menu-title="go"]'); await p.waitForTimeout(250)
   await p.locator('[data-menu="go"] [data-menu-item]').filter({ has: p.locator('.menu__label', { hasText: /^Own$/ }) }).click()
@@ -80,7 +80,7 @@ exports.vipChecks = async ({ A, browser, BASE, check, shot, arrived }) => {
   now = await store(p)
   check('desktop: the Go menu’s Own opens the window', now.open && now.front === 'store', JSON.stringify(now))
   await p.click('[data-menu-title="go"]'); await p.waitForTimeout(250)
-  await p.locator('[data-menu="go"] [data-menu-item]', { hasText: 'My VIP' }).click()
+  await p.locator('[data-menu="go"] [data-menu-item]', { hasText: '.VIP' }).click()
   await p.waitForTimeout(1500)
   // (three doors to the stores stood along its head until 1 Dec, when the window became a store itself: for
   // someone the desk does not know it opens on the pane that asks for an address, and with Not Now its store
@@ -89,7 +89,7 @@ exports.vipChecks = async ({ A, browser, BASE, check, shot, arrived }) => {
   await p.locator('.wf[data-app="myvip"] .mv-ask__later').click()
   await p.waitForSelector('.wf[data-app="myvip"] .mv-seg [role="tab"]', { timeout: 10000 })
   mine.parts = await p.evaluate(() => [...document.querySelectorAll('.wf[data-app="myvip"] .mv-seg [role="tab"]')].map((b) => b.textContent.replace(/\s+/g, ' ').trim()).join(' | '))
-  check('desktop: the Go menu’s My VIP opens its window: the pane that asks someone unknown for an address, and with Not Now its store, whose three parts read Read, Write and Own; no doors to the stores stand along its head', mine.front === 'myvip' && mine.face === 'ask' && mine.doors === 0 && mine.parts === 'Read | Write | Own', JSON.stringify(mine))
+  check('desktop: the Go menu’s .VIP opens its window: the pane that asks someone unknown for an address, and with Not Now its store, whose three parts read Read, Write and Own; no doors to the stores stand along its head', mine.front === 'myvip' && mine.face === 'ask' && mine.doors === 0 && mine.parts === 'Read | Write | Own', JSON.stringify(mine))
   await p.locator('.wf[data-app="myvip"] .wf__light[data-kind="close"]').click(); await p.waitForTimeout(500)
 
   // A desk kept by the site as it was long ago, with a window it no longer has (a tab left open over a change,

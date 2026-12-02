@@ -8,10 +8,10 @@ import { Face } from './Face'
 import { givenAddress } from './forwhom'
 import { launchApp } from './launch'
 import { useStore } from './store'
-import { changeEra, era } from './era'
+import { changeEra, era, nameThen } from './era'
 import { setTheme, theme } from './theme'
 import { onPhone } from '../phone/system'
-import type { AppId } from './apps'
+import { APPS, type AppId } from './apps'
 import { closeApp, wm } from './wm'
 
 /** Whether an app can be opened from here: any of them on the desk, and on a phone the ones it has. */
@@ -419,7 +419,7 @@ export function Sheet({ who, why, says, hold, onDone }: { who: Member | null; wh
         </div>
       )}
       <button type="button" className="account__row" onClick={() => (onDone(), launchApp('myvip'))}>
-        Open My VIP
+        {`Open ${nameThen('myvip', APPS.myvip.name, era.get().is !== 'now')}`}
       </button>
       {isLP(account.get()) && reachable('updates') && (
         <button type="button" className="account__row" onClick={() => (onDone(), launchApp('updates'))}>

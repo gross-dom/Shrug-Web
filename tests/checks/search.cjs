@@ -37,7 +37,7 @@ const titles = (r) => r.groups.flatMap((g) => g.rows.map((x) => x.title))
   // ---- UX-13: what comes first ----
   const firsts = [
     ['portfolio', 'Contacts'], ['Portfolio', 'Contacts'], ['companies', 'Contacts'], ['contacts', 'Contacts'], ['faqs', 'Notes'], ['faq', 'Notes'], ['questions', 'Notes'],
-    ['chat', 'Messages'], ['group chat', 'Messages'], ['testimonials', 'Testimonials'], ['drops', 'Own'], ['merch', 'Own'], ['vip', 'My VIP'], ['VIP', 'My VIP'], ['my vip', 'My VIP'], ['updates', 'Updates'], ['ws', 'WS'], ['WS', 'WS'], ['workspace', 'WS'], ['Workspace', 'WS'], ['chair', 'WS'], ['terminal', 'Case Studies'],
+    ['chat', 'Messages'], ['group chat', 'Messages'], ['testimonials', 'Testimonials'], ['drops', 'Own'], ['merch', 'Own'], ['vip', '.VIP'], ['VIP', '.VIP'], ['my vip', '.VIP'], ['.vip', '.VIP'], ['updates', 'Updates'], ['ws', 'WS'], ['WS', 'WS'], ['workspace', 'WS'], ['Workspace', 'WS'], ['chair', 'WS'], ['terminal', 'Case Studies'],
     // ArtStore is Own and Books is Read (Dom, 30 Nov), and Workspace is WS (1 Dec): each is found by its new name, and
     // still by the one it had; Notes, which the desk called FAQs until then, is still found by that too
     ['own', 'Own'], ['Own', 'Own'], ['artstore', 'Own'], ['ArtStore', 'Own'], ['art store', 'Own'], ['read', 'Read'], ['Read', 'Read'], ['books', 'Read'], ['Books', 'Read'], ['book', 'Read'], ['library', 'Read'],
@@ -64,7 +64,7 @@ const titles = (r) => r.groups.flatMap((g) => g.rows.map((x) => x.title))
     await type(t, q)
     const r = await read(t.page)
     const all = [r.top, ...r.groups.flatMap((g) => g.rows)].filter(Boolean)
-    check(`"${q}" does not find My VIP: there are no points in the product, and nothing found says them`, !all.some((row) => row.title === 'My VIP' || /\bpoints\b|\bpts\b|balance/i.test(`${row.title} ${row.sub}`)), all.map((row) => `${row.title} (${row.sub})`).join(' / ').slice(0, 300) || (r.none ?? ''))
+    check(`"${q}" does not find .VIP: there are no points in the product, and nothing found says them`, !all.some((row) => row.title === '.VIP' || /\bpoints\b|\bpts\b|balance/i.test(`${row.title} ${row.sub}`)), all.map((row) => `${row.title} (${row.sub})`).join(' / ').slice(0, 300) || (r.none ?? ''))
   }
   // What is new. "what's new", "new" and "shrug v" were set aside for the question that says what is different about
   // the fund, which was put first for them. The FAQs are Dom's ten about Shrug.VIP now (2 Dec) and none of them is that
@@ -218,7 +218,7 @@ const titles = (r) => r.groups.flatMap((g) => g.rows.map((x) => x.title))
     await type(t, 'vip')
     await t.page.keyboard.press('Enter')
     await t.sleep(1500)
-    check('Return on "vip" opens My VIP, the app, in no tab of its own; search closes', t.ctx.pages().length === tabs && !(await t.page.$('.spot:not([data-leaving])')) && (await A.state(t.page)).place?.app === 'myvip', JSON.stringify({ tabs: t.ctx.pages().length - tabs, place: (await A.state(t.page)).place }))
+    check('Return on "vip" opens .VIP, the app, in no tab of its own; search closes', t.ctx.pages().length === tabs && !(await t.page.$('.spot:not([data-leaving])')) && (await A.state(t.page)).place?.app === 'myvip', JSON.stringify({ tabs: t.ctx.pages().length - tabs, place: (await A.state(t.page)).place }))
     await A.at(t.page, null, [])
     // (and the two stores asked for by their old names open as the apps they are now: Own, and Read on its Book Store)
     for (const [q, app, title, heading] of [['artstore', 'store', 'Own', 'Own'], ['books', 'books', 'Read', 'Book Store']]) {

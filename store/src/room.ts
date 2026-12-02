@@ -32,7 +32,7 @@ export function linkTo(to: { view: 'store' } | { view: 'product'; id: string } |
 export const ownTab = (e: { metaKey: boolean; ctrlKey: boolean; shiftKey: boolean; altKey: boolean; button: number }): boolean => e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0
 /** What each window calls itself. */
 // (Workspace's window is called WS: Dom, 1 Dec. A chair is still "Workspace, Scuderia Red")
-export const NAMES: Record<Room, string> = { art: 'Own', books: 'Read', chairs: 'WS', yours: 'My VIP' }
+export const NAMES: Record<Room, string> = { art: 'Own', books: 'Read', chairs: 'WS', yours: '.VIP' }
 
 /** A product's name, as this window says it. Inside Workspace a chair goes by its color alone ("Championship
  * Green"): the window says whose chair it is. Anywhere else it has its whole name ("Workspace, Championship

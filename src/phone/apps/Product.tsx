@@ -324,7 +324,7 @@ export function ProductPage({ id, back }: { id: string; back: string }) {
         {product.description && <p className="pd-words">{product.description}</p>}
         {kept && <p className="pd-words">{kept}</p>}
         {product.status === 'Pre-order' && way === 'reserve' && !asked && !bought && <p className="pd-words">Reserve a copy and we’ll let you know when it’s ready.{dated ? ` It ships ${dated}.` : ''}</p>}
-        {way !== 'buy' && asked && <p className="pd-words">{way === 'request' ? 'We’ll write to you about it.' : 'We’ll let you know when it’s ready.'} It is in My VIP.</p>}
+        {way !== 'buy' && asked && <p className="pd-words">{way === 'request' ? 'We’ll write to you about it.' : 'We’ll let you know when it’s ready.'} It is kept in .VIP, with your orders.</p>}
 
         {product.options.length > 0 && (
           <div className="pd-choice">
