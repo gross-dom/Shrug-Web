@@ -44,49 +44,9 @@
   grid-template-columns: 1fr auto;
 }
 
-.mv-seg {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(78px, 1fr));
-  padding: 2px;
-  transform: translate(-50%, -50%);
-  border-radius: 9px;
-  background: rgba(118, 118, 128, 0.24);
-}
-
-/* The lit segment: it is one thing, and slides from the part that was picked to the one that is */
-.mv-seg__lit {
-  position: absolute;
-  top: 2px;
-  bottom: 2px;
-  left: 2px;
-  width: calc((100% - 4px) / 3);
-  border-radius: 7px;
-  background: #636366;
-  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.12), 0 3px 1px rgba(0, 0, 0, 0.04), inset 0 0 0 0.5px rgba(255, 255, 255, 0.06);
-  transform: translateX(calc(var(--at, 0) * 100%));
-  transition: transform 0.26s cubic-bezier(0.3, 0.7, 0.2, 1);
-}
-
-.mv-seg button {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 28px;
-  padding: 0 16px;
-  border-radius: 7px;
-  color: #f5f5f7;
-  font: 500 13px/1 inherit;
-  font-family: inherit;
-  letter-spacing: -0.006em;
-}
-
-.mv-seg button[aria-selected='true'] {
-  font-weight: 600;
-}
+/* (the control of three parts is the stores' one, and its rules are in one place: styles/apps.css, .storeparts;
+   apps/storefront.tsx, StoreParts. They were here, when My VIP's was the only one. Dom, 1 Dec: "This design
+   system is consistent throughout the product") */
 
 .mv-cog {
   display: inline-grid;
@@ -992,7 +952,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .mv-seg__lit,
   .mv-pic,
   .mv-ask__field input,
   .mv-ask__field label,

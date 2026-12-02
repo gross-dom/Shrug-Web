@@ -1,4 +1,4 @@
-import { useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
+import { useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { ArrowRight, ChevronDown, Lock, Settings } from 'lucide-react'
 import { fmtCents, pieceOf, pieces, POINTS, soldOut, wayOf, type Listing, type Order, type Price, type Product } from '../../store/shared/rules'
 import { faceOf, shotsOf } from '../../store/src/pictures'
@@ -21,7 +21,7 @@ import { lens, shop, ShopSource, useListing, usePrices, useSettled, useShelf, wa
 import { useStore } from '../os/store'
 import { activeApp, wm } from '../os/wm'
 import { openEssay } from '../os/write-docs'
-import { addressOf, CARD, StoreBack, StoreFrame, type FrameHandle } from './storefront'
+import { addressOf, CARD, StoreBack, StoreFrame, StoreParts, type FrameHandle } from './storefront'
 import { ground, stockOf } from './workspace/parts'
 import { ChairStill } from './workspace/Still'
 import { useThen } from '../os/era'
@@ -262,15 +262,8 @@ function MyVipToday() {
     return () => clearTimeout(done)
   }, [seenAs])
   const settled = useSettled(source)
-  /** Left and Right go along the three, Home and End to their ends: what the keyboard lands on is picked, as a Mac's control picks it. */
-  const segKeys = (e: KeyboardEvent<HTMLDivElement>) => {
-    const at = PARTS.findIndex((p) => p.id === part)
-    const to = e.key === 'ArrowRight' ? (at + 1) % PARTS.length : e.key === 'ArrowLeft' ? (at - 1 + PARTS.length) % PARTS.length : e.key === 'Home' ? 0 : e.key === 'End' ? PARTS.length - 1 : -1
-    if (to < 0) return
-    e.preventDefault()
-    choose(PARTS[to]!.id)
-    e.currentTarget.querySelector<HTMLElement>(`[data-part="${PARTS[to]!.id}"]`)?.focus()
-  }
+  // (Left and Right go along the three, Home and End to their ends, and what the keyboard lands on is picked:
+  // the control's own doing, storefront.tsx)
 
   // The keyboard is not left nowhere as the window turns from one face to another: the store takes it from the
   // pane (as it has it when the window opens on it), the way back from the cog, and the cog from the way back.
@@ -309,14 +302,9 @@ function MyVipToday() {
       {view === 'store' ? (
         // Read, Write and Own: one control of three parts, as a Mac sets a window's views out in its toolbar, in
         // the middle of the window's head. The lit part slides from the one to the other
-        <div className="mv-seg" role="tablist" aria-label="What My VIP shows" style={{ ['--at' as string]: PARTS.findIndex((p) => p.id === part) }} onKeyDown={segKeys}>
-          <span className="mv-seg__lit" aria-hidden />
-          {PARTS.map((one) => (
-            <button key={one.id} type="button" role="tab" id={`mv-tab-${one.id}`} data-part={one.id} aria-selected={part === one.id} aria-controls="mv-panel" tabIndex={part === one.id ? 0 : -1} onClick={() => choose(one.id)}>
-              {one.name}
-            </button>
-          ))}
-        </div>
+        // (it is the stores' one control now, drawn and keyed in one place: storefront.tsx, StoreParts. Read's Book
+        // Store has it for Home and Catalog. It was drawn here, and this was the only one)
+        <StoreParts className="mv-seg" label="What My VIP shows" parts={PARTS} at={part} onPick={choose} name="mv" panel="mv-panel" />
       ) : (
         <span className="storebar__says" />
       )}
