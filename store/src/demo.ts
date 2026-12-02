@@ -92,6 +92,10 @@ const PIECES = ['America Must Win', 'Becoming Steve Jobs', 'Outatime', 'Return o
  * The slider on a piece's page runs from $0 to $500 and has Museum at its end whatever it costs (shared/slide.ts),
  * so a price changed here is all that changes. */
 const ART_DOLLARS = { Acrylic: 150, Museum: 340 } as const
+/** How long a way takes to be sent, where it is made once it is bought: Museum ships in two to three weeks
+ * (Dom, 1 Dec, late: "We need to add 'Ships in 2-3 weeks' on all Museum products, where it currently says
+ * Available now"). Acrylic is available now. Written with the dash Read's pre-orders have (words.ts, SHIPS_IN). */
+const ART_SHIPS: Partial<Record<keyof typeof ART_DOLLARS, string>> = { Museum: '2–3 weeks' }
 /** One of the six art pieces, the two ways it is sold, each a product (Dom, 30 Nov): on acrylic, and framed,
  * which is called Museum (Dom, 1 Dec, evening; it is still `art-N-framed`). Neither is numbered or counted down
  * ("Remove 50 of 50 left from ArtStore completely"), and nothing is charged to send one ("Remove shipping from
@@ -101,7 +105,7 @@ const art = (n: number): Product[] => {
   const name = PIECES[n - 1] ?? `Art No. ${n}`
   // (its line says what is in it, and its size is every piece's: Dom, 1 Dec, shared/art.ts. Its line is not on
   // its page in Own any more, "Replace size for description": the phone's own page and 2002's still say it)
-  const one = (id: string, finish: keyof typeof ART_DOLLARS) => item(id, `${name}, ${finish}`, { kind: 'Art', points: ART_DOLLARS[finish] * 10, needsAddress: true, description: ART_LINES[name.toLowerCase()] ?? '', material: finish, size: ART_SIZE })
+  const one = (id: string, finish: keyof typeof ART_DOLLARS) => item(id, `${name}, ${finish}`, { kind: 'Art', points: ART_DOLLARS[finish] * 10, needsAddress: true, description: ART_LINES[name.toLowerCase()] ?? '', material: finish, size: ART_SIZE, shipsIn: ART_SHIPS[finish] ?? null })
   return [one(`art-${n}`, 'Acrylic'), one(`art-${n}-framed`, 'Museum')]
 }
 

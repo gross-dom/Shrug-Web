@@ -391,6 +391,11 @@ export interface Product {
   /** For a pre-order: the day it is sent (YYYY-MM-DD), where Shrug has said. It is written on the product, on
    * its receipt and beside the order in My VIP. */
   shipsOn?: string | null
+  /** For something made once it is bought and sent when it is made (an art piece at Museum: Dom, 1 Dec, "Ships
+   * in 2-3 weeks on all Museum products"): how long that takes, as the words after "Ships in" ("2–3 weeks").
+   * Said where "Available now" would be. (The live catalogue would carry it as Products → Ships in, a line of
+   * text, as it carries Ships on; it has no such field yet, and the server says nothing of it until it does.) */
+  shipsIn?: string | null
   /** For a document: every member is shown it in Updates, and those it is not written for may ask for it. */
   listed?: boolean
   /** For a document: the heading it is listed under in Updates. */

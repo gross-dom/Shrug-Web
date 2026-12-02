@@ -13,7 +13,7 @@ import { aboutOf, faceOf, pagesOf, shotsOf, sidesOf, stopsOf, tileSizes, wholeSi
 import { PromoField, usePromo } from './promo'
 import { linkTo, NAMES, nameIn, ownTab, ROOM, SOLO, titleOf } from './room'
 import { Slide, type Slid } from './slide'
-import { badgeOf, editionOf, keptOf, offCents, owned, pointsOf, shipsOf, shipsWhen, shortOf } from './words'
+import { badgeOf, editionOf, keptOf, offCents, owned, pointsOf, readyOf, shipsOf, shipsWhen, shortOf } from './words'
 
 // One product to a screen: its pictures, then what it is and what it costs this member. The arrows on the
 // picture (and the arrow keys, and a finger drawn across it) page through that product's own pictures; the
@@ -714,9 +714,9 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
     if (way === 'request') return { text: 'Request', act: order }
     if (way === 'reserve') return { text: 'Reserve', act: order }
     const verb = product.status === 'Pre-order' ? 'Pre-order' : 'Buy'
-    // An art piece's button says what pressing it leads to and no figure: its price is over the slider's thumb
-    // (Dom, 30 Nov: "Change Buy For button layout so that it's Own today + on the left 'Price (dot) Available now'")
-    if (product.kind === 'Art') return { text: verb === 'Buy' ? 'Own today' : verb, act: checkOut }
+    // An art piece's button says what pressing it leads to and no figure (Dom, 30 Nov: "Own today + on the left
+    // 'Price (dot) Available now'"; 1 Dec, late: "The button should be own, rather than own today")
+    if (product.kind === 'Art') return { text: verb === 'Buy' ? 'Own' : verb, act: checkOut }
     // A chair's is small too, beside what it comes to (Dom, 1 Dec: "Make the checkout button small to match with
     // the checkout button in the ArtStore")
     if (chair) return { text: verb, act: checkOut }
@@ -732,7 +732,8 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
       <span className="sr"> (opens in a new tab)</span>
     </a>
   ) : (
-    <button type="button" className={`ui-btn${button.off ? ' off' : ''}`} data-busy={busy || undefined} disabled={button.off || busy} onClick={button.act}>
+    // (an art piece's is the plain white button the desk has elsewhere, WS's Learn More: app.css, .ui-btn.plain. Dom, 1 Dec, late)
+    <button type="button" className={`ui-btn${art ? ' plain' : ''}${button.off ? ' off' : ''}`} data-busy={busy || undefined} disabled={button.off || busy} onClick={button.act}>
       {button.text}
     </button>
   )
@@ -755,19 +756,27 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
   // A chair: what it comes to and how it stands, in one quiet line, with the button beside it. (The points a
   // member would put towards it are checkout's to ask, as the address is.)
   // (a color made to order says so, as the studio they came from has just said it: "Made to Order · 2–3 weeks")
-  const stands = out ? 'Sold out' : bought ? 'You own this' : product.status === 'Pre-order' ? (sent ? `Ships ${sent}` : 'Pre-order') : chair && madeToOrder(product.name) ? 'Made to Order · 2–3 weeks' : 'Available now'
+  // (a piece at Museum is made once it is bought, and says when it is sent where the rest say "Available now":
+  // Dom, 1 Dec, late, "Ships in 2-3 weeks". words.ts, `readyOf`)
+  const stands = out ? 'Sold out' : bought ? 'You own this' : product.status === 'Pre-order' ? (sent ? `Ships ${sent}` : 'Pre-order') : chair && madeToOrder(product.name) ? 'Made to Order · 2–3 weeks' : readyOf(product)
   /** An art piece can be bought where the slider is: on the stop of a way it is sold, once the page is that
    * way's. At VIP, and between two stops, nothing is priced and there is no button ("Buy button appears once
    * they've slid to a price"). */
   const sells = art && on !== null && on > 0 && stops[on]?.way?.id === product.id
+  /** Its price, as the line beside its button says it. */
+  const figure = way === 'buy' && !product.priceHidden ? (price === 0 ? 'Free' : fmtCents(priceCents(product))) : ''
   const own = art ? (
-    // An art piece's row is under its slider: how it stands, and the button beside it. (Its price is over the
-    // thumb, and is not said again here.) The row's room is kept while it is empty, so that the slider does
-    // not move under the hand that is dragging it when the button comes and goes
+    // An art piece's row is under its slider: its price and how it stands, set as the line was before the
+    // slider ("$150 · Available now": Dom, 1 Dec, late, "keep the price and available now styling next to the
+    // newly coloured simple white button"), and the button beside it. (The price is over the thumb as well, as
+    // Dom asked of the slider.) The row's room is kept while it is empty, so that the slider does not move
+    // under the hand that is dragging it when the button comes and goes
     <div className="ui-own ui-own--slid">
       {sells && (
         <>
           <p className="ui-own__says">
+            {figure && <b>{figure}</b>}
+            {figure && <i aria-hidden="true"> · </i>}
             <span>{stands}</span>
           </p>
           {press}
@@ -1124,7 +1133,13 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
               {!art && !elsewhere && way !== 'reserve' && !product.priceHidden && sums(true, true)}
               {/* (how an art piece stands, on a stop that sells it: its price is over the slider's thumb. The
                   line's room is kept while there is nothing to say) */}
-              {art && <p className="ui-own__says ui-own__says--slid">{sells && <span>{stands}</span>}</p>}
+              {art && (
+                <p className="ui-own__says ui-own__says--slid">
+                  {sells && figure && <b>{figure}</b>}
+                  {sells && figure && <i aria-hidden="true"> · </i>}
+                  {sells && <span>{stands}</span>}
+                </p>
+              )}
               {caption && <p className="t-sm t-3">{caption}</p>}
               {mode === 'product' && said}
             </>

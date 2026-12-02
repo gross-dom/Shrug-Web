@@ -1098,6 +1098,26 @@ html[data-tint] .ui-badge.on {
   font-size: 14px;
 }
 
+/* The plain white button (Dom, 1 Dec, late: "it should match the simple white button we've got elsewhere"). It
+   is the desk's own: WS's Learn More over a dark color (src/styles/desk/workspace.css, `.fl.dark .fl-btn`), and
+   this store's button wherever a page is drawn on a dark color (`html[data-tint='dark'] .ui-btn`, below): solid
+   white, near-black words, a soft shadow under it, and no glass. On a white page it is the same button turned
+   over, near-black with white words, as WS's is over a pale color (`.fl-btn`). An art piece's button is it. */
+.ui-btn.plain:not(.off) {
+  background: #fff;
+  color: #141414;
+  text-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: 0 6px 18px -6px rgba(0, 0, 0, 0.45);
+}
+
+@media (hover: hover) {
+  .ui-btn.plain:not(.off):not(:disabled):hover {
+    filter: brightness(0.94);
+  }
+}
+
 /* What it costs someone who is not logged in, over a member's own price: quiet, and struck through */
 .ui-card.rows > .msrp dt,
 .ui-card.rows > .msrp dd {

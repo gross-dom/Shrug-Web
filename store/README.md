@@ -224,7 +224,7 @@ book and a chair, from its head down:
   no line: where it goes, and **Confirm order**.
 
 The buttons that pay are small ones, 40 tall in 14px type, in one family with the button that leads to
-checkout ("Own today", "Buy"); 40 is the least Stripe's own Apple Pay button can be. In the window the
+checkout ("Own", "Buy"); 40 is the least Stripe's own Apple Pay button can be. In the window the
 desk gives a store, a member with an address on file has the whole of checkout in sight, and a visitor
 sees down to Apple Pay and into the fields under it (`tests/checks/workspace.cjs` holds both).
 

@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { dueCents, finishOf, fmtCents, has, mostPoints, pieceOf, POINTS, postageCents, priceCents, soldOut, waysOf, wayOf, type Product } from '../../../store/shared/rules'
 import { shotsOf, type Shot } from '../../../store/src/pictures'
-import { keptOf, owned, shipsOf, shipsWhen } from '../../../store/src/words'
+import { keptOf, owned, readyOf, shipsOf, shipsWhen } from '../../../store/src/words'
 import { askLogIn } from '../../os/account'
 import { looked, useShop } from '../../os/shop'
 import { haptic } from '../native'
@@ -221,8 +221,9 @@ export function ProductPage({ id, back }: { id: string; back: string }) {
     const go = () => checkOut(product, option, 1)
     if (way === 'request') return { text: 'Request', act: go }
     if (way === 'reserve') return { text: 'Reserve', act: go }
-    // (an art piece's button: Dom, 30 Nov, "Own today + on the left 'Price (dot) Available now'")
-    return { text: product.status === 'Pre-order' ? 'Pre-order' : price + postage === 0 ? 'Claim' : product.kind === 'Art' ? 'Own Today' : 'Buy', act: go }
+    // (an art piece's button: Dom, 30 Nov, "Own today + on the left 'Price (dot) Available now'"; 1 Dec, late, "The
+    // button should be own, rather than own today", as it is on the desk)
+    return { text: product.status === 'Pre-order' ? 'Pre-order' : price + postage === 0 ? 'Claim' : product.kind === 'Art' ? 'Own' : 'Buy', act: go }
   })()
 
   /** What one of it costs, as the head of the page says it. */
@@ -237,7 +238,7 @@ export function ProductPage({ id, back }: { id: string; back: string }) {
   const looking = whole !== null && shots.length > 0
   const name = pieceOf(product)
   /** Beside an art piece's price at the foot: how it stands, in a word or two. */
-  const stands = product.kind !== 'Art' || way !== 'buy' ? '' : out ? 'Sold out' : product.status === 'Pre-order' ? (sent ? `Ships ${sent}` : 'Pre-order') : 'Available now'
+  const stands = product.kind !== 'Art' || way !== 'buy' ? '' : out ? 'Sold out' : product.status === 'Pre-order' ? (sent ? `Ships ${sent}` : 'Pre-order') : readyOf(product)
 
   return (
     <Screen

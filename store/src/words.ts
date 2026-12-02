@@ -17,6 +17,10 @@ const SHIPS_SHORT = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'num
 /** How long a pre-order takes to be sent, where Shrug has not named a day (Dom, 26 Nov): the words after "Ships". */
 export const SHIPS_IN = 'in 2–3 weeks'
 
+/** How something that is bought now stands, in a word or two beside its price: "Available now", or for one
+ * that is made once it is bought (a piece at Museum: shared/rules.ts, `shipsIn`), "Ships in 2–3 weeks". */
+export const readyOf = (product: Pick<Product, 'shipsIn'>): string => (product.shipsIn ? `Ships in ${product.shipsIn}` : 'Available now')
+
 /** The day a pre-order is sent, as it is written: "February 15, 2027" (or, where there is little room, "Feb 15, 2027").
  * Nothing where Shrug has not named a day (Products → Ships on). */
 export function shipsOf(product: Pick<Product, 'status' | 'shipsOn'> | null | undefined, short = false): string | null {
