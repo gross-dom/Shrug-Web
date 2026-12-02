@@ -974,7 +974,9 @@ const check = (name, ok, detail = '') => {
   home = await words(v, 'body')
   check('the book is in .VIP\'s orders at once, beside the piece from Own', /WS Catalog/.test(home) && /America Must Win/.test(home), home.slice(home.indexOf('Purchase history'), home.indexOf('Purchase history') + 260))
 
-  // ---- closed and opened again, and after a reload: it is where it was left
+  // ---- closed and opened again: at its beginning (Dom, 2 Dec: "Reopening an app after closing it should open at the
+  // beginning step"), which for someone logged in is its store on Read; and after a reload, what is theirs is still
+  // behind the cog. (It came back where it was left, behind the cog, until then)
   await p.locator('.dock [data-dock-app="myvip"]').click()
   await p.waitForTimeout(500)
   await p.locator(`${WIN('myvip')} button[aria-label^="Close"]`).click()
@@ -982,8 +984,8 @@ const check = (name, ok, detail = '') => {
   await p.locator('.menubar__login').click()
   await p.locator('.account__row', { hasText: 'Open .VIP' }).click()
   await p.waitForTimeout(900)
-  at = await inFrame(p, 'myvip')
-  check('closed and opened again from the desk\'s sheet: .VIP is in front, where it was left, and the sheet is put away', (await front(p)) === 'myvip' && (await p.locator('.account').count()) === 0 && at.path === '/vip/store/' && at.search === '?k=yours', JSON.stringify({ front: await front(p), at }))
+  const begun = await p.evaluate((M) => ({ face: document.querySelector(`${M} [data-face]`)?.dataset.face ?? null, part: document.querySelector(`${M} .mv-seg [aria-selected="true"]`)?.dataset.part ?? null, frames: document.querySelectorAll(`${M} iframe`).length }), WIN('myvip'))
+  check('closed and opened again from the desk\'s sheet: .VIP is in front, at its beginning, its store on Read (no longer behind the cog where it was left), and the sheet is put away', (await front(p)) === 'myvip' && (await p.locator('.account').count()) === 0 && begun.face === 'store' && begun.part === 'read' && begun.frames === 0, JSON.stringify({ front: await front(p), begun }))
   check('nothing went wrong on the way', A.wrong(t).length === 0, A.wrong(t).join(' | '))
   await p.reload({ waitUntil: 'load' })
   await p.waitForTimeout(1800)

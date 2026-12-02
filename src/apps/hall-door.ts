@@ -1,3 +1,4 @@
+import { onClosed } from '../os/reopen'
 import { createStore } from '../os/store'
 
 // The way into Hall of Fame from outside it: which company its window is asked to open on (ModRetro's "Visit
@@ -11,3 +12,6 @@ export const hallDoor = createStore<{ about: string | null; tab: HallTab; n: num
 
 /** Asks Hall of Fame to show one company's posts (none: everyone's), under For You unless another tab is asked for. */
 export const openHall = (about: string | null, tab: HallTab = 'foryou') => hallDoor.set((s) => ({ about, tab, n: s.n + 1 }))
+
+// Closed, it opens again on For You and every company (os/reopen.ts): what it was last asked for is not asked again
+onClosed('halloffame', () => hallDoor.set((s) => (s.about === null && s.tab === 'foryou' ? s : { ...s, about: null, tab: 'foryou' })))

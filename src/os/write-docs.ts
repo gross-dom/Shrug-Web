@@ -1,4 +1,5 @@
 import { ESSAYS } from '../data/essays'
+import { onClosed } from './reopen'
 import { createStore } from './store'
 
 // What Write has open, and the documents a visitor has written in it (src/apps/Essays.tsx). An essay is Shrug's
@@ -183,3 +184,8 @@ export function removeDoc(id: string) {
   writeDocs.set({ docs, showing: s.showing.kind === 'doc' && s.showing.id === id ? { kind: 'browser' } : s.showing })
   keep()
 }
+
+// Closed, Write opens again where it opens on a first visit (os/reopen.ts): with essays to read, the list of them;
+// with none, a blank document (the one still blank, if there is one: no second is made). The visitor's own
+// documents are theirs and are all kept, in the list; only where the window is looking is put back
+onClosed('write', () => (ESSAYS.length ? showBrowser() : newDoc()))

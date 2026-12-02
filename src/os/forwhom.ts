@@ -1,5 +1,6 @@
 import { domainOf } from '../../store/shared/rules'
 import { account } from './account'
+import { onClosed } from './reopen'
 import { createStore } from './store'
 
 // Who My VIP is picked for, where nobody is logged in (Dom, 1 Dec: "First step is enter your email in a classic
@@ -33,10 +34,13 @@ export interface ForWhom {
   later: boolean
   /** Someone logged in, looking at My VIP as another would: that address, or '' for a visitor; null for themselves. */
   as: string | null
+  /** The window was closed with nobody logged in: it opens again on its pane, with the address they gave (if
+   * they gave one) in its field, until they give one or say Not Now again (Dom, 2 Dec; below). */
+  again: boolean
 }
 
 const KEPT = 'shrug:myvip-for.v1'
-const NOBODY: ForWhom = { email: null, later: false, as: null }
+const NOBODY: ForWhom = { email: null, later: false, as: null, again: false }
 
 /** Whether what was typed is an address, by its shape: a name, an @, and a domain with a dot in it. It is the
  * shape Log In asks of one (os/account.ts), and no more is known of it than that. */
@@ -46,8 +50,9 @@ function kept(): ForWhom {
   try {
     const was = JSON.parse(window.sessionStorage.getItem(KEPT) ?? 'null') as Partial<ForWhom> | null
     const as = typeof was?.as === 'string' && (was.as === '' || wellFormed(was.as)) ? was.as.trim().toLowerCase() : null
-    if (was && typeof was.email === 'string' && wellFormed(was.email)) return { email: was.email.trim().toLowerCase(), later: false, as }
-    if (was?.later === true) return { email: null, later: true, as }
+    const again = was?.again === true
+    if (was && typeof was.email === 'string' && wellFormed(was.email)) return { email: was.email.trim().toLowerCase(), later: false, as, again }
+    if (was?.later === true) return { email: null, later: true, as, again }
     if (as !== null) return { ...NOBODY, as }
   } catch {
     // No storage, or nothing kept: nobody yet
@@ -70,13 +75,13 @@ function keep(next: ForWhom) {
 /** An address given to My VIP. Says whether it was one. */
 export function giveAddress(typed: string): boolean {
   if (!wellFormed(typed)) return false
-  keep({ ...forWhom.get(), email: typed.trim().toLowerCase(), later: false })
+  keep({ ...forWhom.get(), email: typed.trim().toLowerCase(), later: false, again: false })
   return true
 }
 
 /** "Not Now", and "View as a visitor": they look round as a visitor (what they gave is forgotten), and are not
  * asked again on this visit. */
-export const notNow = () => keep({ ...forWhom.get(), email: null, later: true })
+export const notNow = () => keep({ ...forWhom.get(), email: null, later: true, again: false })
 
 /** The way back to being asked: what was given is forgotten, and My VIP asks again. */
 export const forget = () => keep(NOBODY)
@@ -104,4 +109,16 @@ account.subscribe(() => {
   if (wasIn === true && now !== 'member') forget()
   else if (wasIn === false && now === 'member' && forWhom.get().as !== null) keep({ ...forWhom.get(), as: null })
   wasIn = now === 'member'
+})
+
+// .VIP closed opens again at its beginning (Dom, 2 Dec: "Reopening an app after closing it should open at the
+// beginning step"; os/reopen.ts). For someone not logged in that is its pane, even where they gave an address
+// before: the address is still theirs, and is in the pane's field, chosen, so that Return takes them straight back
+// in as it and another can be typed over it. (So is someone who said Not Now asked again: the pane is where .VIP
+// begins.) For someone logged in it is Read, as themselves: looking at it as another address ends with the window.
+onClosed('myvip', () => {
+  const now = forWhom.get()
+  if (account.get().status === 'member') {
+    if (now.as !== null) keep({ ...now, as: null })
+  } else if ((now.email || now.later) && !now.again) keep({ ...now, again: true })
 })

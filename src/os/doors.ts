@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { onClosed } from './reopen'
 import { createStore, useStore } from './store'
 
 // A door into one of the stores' windows: what it has been asked to open on, from outside it.
@@ -66,4 +67,14 @@ export const showing = createStore<Partial<Record<Door, string | null>>>({})
 /** Said by the window, whenever what it shows changes. */
 export function shows(app: Door, at: string | null) {
   if ((showing.get()[app] ?? null) !== at) showing.set((s) => ({ ...s, [app]: at }))
+}
+
+// A window with a door that is closed opens again at its front (Dom, 2 Dec; os/reopen.ts): what it was last asked
+// for is not asked again of the window drawn afresh, and it shows nothing of its own until it says so. (What it
+// is asked for after that, by a way in that names a place, it opens on.)
+for (const app of DOORS) {
+  onClosed(app, () => {
+    if (doors.get()[app].at !== null) doors.set((s) => ({ ...s, [app]: { at: null, n: s[app].n } }))
+    shows(app, null)
+  })
 }

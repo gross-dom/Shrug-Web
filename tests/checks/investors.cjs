@@ -212,8 +212,10 @@ const check = (name, ok, detail = '') => {
   await p.waitForSelector(`${I}[data-open] .inv-page`, { timeout: 8000 }).catch(() => {})
   await p.waitForTimeout(700)
   const enquired = await p.evaluate((I) => ({ open: !!document.querySelector(`${I}[data-open] .inv-page`), on: document.querySelector(`${I}[data-open] .inv-page`)?.dataset.kind ?? null, sheet: !!document.querySelector('.account'), front: document.querySelector('.wf[data-active]')?.dataset.app }), I)
-  // (they have only just answered, so the window comes back on its thanks, as it does for anyone who has)
-  check('the Updates folder’s “Enquire about becoming an LP” opens the questions’ window for a visitor, in front, with no Log In let down', enquired.open && enquired.on === 'done' && !enquired.sheet && enquired.front === 'investors', JSON.stringify(enquired))
+  // (its button closed the questions' window, so it opens again at its first page, every answer cleared, to be gone
+  // through again: Dom, 2 Dec, "Reopening an app after closing it should open at the beginning step". Until then it
+  // came back on its thanks)
+  check('the Updates folder’s “Enquire about becoming an LP” opens the questions’ window for a visitor, in front, with no Log In let down, at its first page: it was closed, and opens again at its beginning', enquired.open && enquired.on === 'intro' && !enquired.sheet && enquired.front === 'investors', JSON.stringify(enquired))
   check('nothing went wrong on the way (a visitor)', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
   await t.ctx.close()
 

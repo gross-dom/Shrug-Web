@@ -3,6 +3,7 @@ import { isOn } from './address'
 import { APPS, APP_IDS, type AppId, type Size } from './apps'
 import { hideApps, showApps } from './apps-panel'
 import { focusFirst, focusLost } from './focus'
+import { closed } from './reopen'
 import { createStore } from './store'
 import { layoutBy, track } from './track'
 
@@ -28,8 +29,8 @@ export type Tile = 'fill' | 'left' | 'right'
 
 export interface Win {
   id: AppId
-  /** Opened at least once. Its contents stay mounted from then on, so a
-   * closed window comes back as it was left. */
+  /** Opened at least once: it has a place on the desk, and opens again there. (Its contents are drawn only
+   * while it is open: closed, it opens again at its beginning. os/reopen.ts) */
   mounted: boolean
   open: boolean
   minimized: boolean
@@ -680,6 +681,8 @@ export function closeApp(id: AppId) {
   patch(id, { phase: 'closing' })
   later(`close:${id}`, 190, () => {
     patch(id, { open: false, minimized: false, phase: null })
+    // Closing ends what it was doing: opened again, it is at its beginning (Dom, 2 Dec; os/reopen.ts)
+    closed(id)
     settleFocus(id)
   })
 }

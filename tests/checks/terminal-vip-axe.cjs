@@ -183,14 +183,14 @@ const arrived = (p) => p.waitForFunction(() => !document.getElementById('boot') 
   await runIn(await inside('store'), 'desktop Own, a piece, for a member, with its slider on Museum: its price and its button')
   await F('store').locator('.ui-col .ui-btn').first().click(); await F('store').locator('.pay-ways .ui-btn', { hasText: /^Pay with card$/ }).waitFor({ timeout: 20000 }); await p.waitForTimeout(400)
   await runIn(await inside('store'), 'desktop Own, a member\'s checkout: the one sum, with no points and no slider over it')
-  // My VIP, to a member: its store, with the price that is theirs on each chair; then, behind its cog, home (there
+  // My VIP, to a member: its store, Own (the art alone: the chair left .VIP on 2 Dec); then, behind its cog, home (there
   // is no pack to open), the card's own page from the card on it, and home again
   await p.click('[data-dock-app="myvip"]'); await p.waitForTimeout(500)
   // (it was left behind its cog, above: the way back is to its store)
   if (await p.locator('.wf[data-app="myvip"] .storeback').count()) await p.click('.wf[data-app="myvip"] .storeback')
   await p.waitForSelector('.wf[data-app="myvip"] #mv-panel .mv-shelf', { timeout: 20000 })
-  await p.click('.wf[data-app="myvip"] .mv-seg [data-part="own"]'); await p.waitForSelector('.wf[data-app="myvip"] #mv-panel[data-part="own"] .mv-price', { timeout: 20000 }); await p.waitForTimeout(700)
-  await run(p, 'desktop .VIP, its store for a member: Own, with the VIP price on each chair', '.wf[data-app="myvip"]')
+  await p.click('.wf[data-app="myvip"] .mv-seg [data-part="own"]'); await p.waitForSelector('.wf[data-app="myvip"] #mv-panel[data-part="own"] .mv-shelf[data-shelf="art"]', { timeout: 20000 }); await p.waitForTimeout(700)
+  await run(p, 'desktop .VIP, its store for a member: Own, the art', '.wf[data-app="myvip"]')
   await p.click('.wf[data-app="myvip"] .mv-cog'); await F('myvip').locator('.mc').first().waitFor({ timeout: 20000 }); await p.waitForTimeout(600)
   await runIn(await inside('myvip'), 'desktop .VIP, a member\'s home')
   await run(p, 'desktop .VIP, behind its cog, for a member: the window and its bar', '.wf[data-app="myvip"]')

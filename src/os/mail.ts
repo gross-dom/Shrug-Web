@@ -1,4 +1,5 @@
 import { EXCHANGES } from '../data/mail'
+import { onClosed } from './reopen'
 import { createStore } from './store'
 
 // Mail's own state, kept where the desk can reach it.
@@ -31,6 +32,8 @@ function kept(): Pick<MailState, 'done' | 'starred' | 'unread'> {
 }
 
 export const mail = createStore<MailState>({ open: null, ...(typeof window === 'undefined' ? { done: [], starred: [], unread: [] } : kept()) })
+// Closed, it opens again on the inbox with nothing open (os/reopen.ts). What was done to the twenty is the visitor's, and kept
+onClosed('mail', () => mail.set((s) => (s.open === null ? s : { ...s, open: null })))
 
 function keep() {
   const { done, starred, unread } = mail.get()

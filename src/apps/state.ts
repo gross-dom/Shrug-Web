@@ -1,8 +1,10 @@
+import { onClosed } from '../os/reopen'
 import { createStore, useStore } from '../os/store'
 import { chat, keepFor, keptFor } from './chat'
 
 // What each app is showing. Kept outside the windows so the menu bar's View
-// menu can change it, and so a closed window comes back the way it was left.
+// menu can change it, and the address can say it. A window that is closed opens
+// again at its beginning (Dom, 2 Dec): each is put back below as it closes (os/reopen.ts).
 
 // ---- Searches (Portfolio, FAQs) ----
 
@@ -27,7 +29,10 @@ export interface FinderState {
   picked: string | null
 }
 
-export const finder = createStore<FinderState>({ vertical: -1, view: 'icons', query: '', trail: [-1], at: 0, picked: null })
+const FINDER: FinderState = { vertical: -1, view: 'icons', query: '', trail: [-1], at: 0, picked: null }
+export const finder = createStore<FinderState>(FINDER)
+// (closed, it opens again on every company, in icons, with no search and nothing picked)
+onClosed('finder', () => finder.set(FINDER))
 
 export function showVertical(vertical: number) {
   finder.set((s) => {
@@ -52,6 +57,8 @@ export const pickCompany = (picked: string | null) => finder.set((s) => (s.picke
 // ---- FAQs (the notes window) ----
 
 export const notes = createStore<{ note: number; query: string }>({ note: 0, query: '' })
+// (closed, it opens again on the first question, with no search)
+onClosed('notes', () => notes.set({ note: 0, query: '' }))
 
 export const showNote = (note: number) => notes.set((s) => ({ ...s, note }))
 export const setNotesQuery = (query: string) => notes.set((s) => ({ ...s, query }))
@@ -80,6 +87,10 @@ const seenBefore = () => {
 }
 
 export const inbox = createStore<Inbox>({ open: 'group', groupSeen: seenBefore(), query: '', jump: null })
+// (closed, it opens again on Testimonials, with no search: at its newest reply, as it always has, and not played
+// again from its first line, which is the conversation's own pace and not the window's. What has been seen of
+// it stays seen)
+onClosed('messages', () => inbox.set((s) => ({ ...s, open: 'group', query: '', jump: null })))
 
 export const openConversation = (open: Conversation) => inbox.set((s) => (s.open === open && s.jump === null ? s : { ...s, open, jump: null }))
 

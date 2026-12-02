@@ -68,8 +68,7 @@ const TABLE = {
     foot: null,
     // (My VIP's store: who its head says it is picked for; what a painted chair, Scuderia Red, shows there, and
     // what is said over the chairs; and how a Library book for members stands)
-    vipWho: 'A visitor / Not logged in. Log in for the VIP price, and for what is kept for members.',
-    vipChair: 'no price, no lock / Members pay less. Log in for the VIP price',
+    vipWho: 'A visitor / Not logged in. Log in for what is kept for members.',
     vipLibrary: 'Log in to read',
   },
   member: {
@@ -95,7 +94,6 @@ const TABLE = {
     // (what their card prints large at its foot, where its points were: the year they joined, having no number)
     foot: 'MEMBER SINCE 2026',
     vipWho: 'Morgan Member / member@example.com',
-    vipChair: '$1,100 / $1,300 / VIP price, no lock / nothing',
     vipLibrary: 'Members',
   },
   listed: {
@@ -122,8 +120,7 @@ const TABLE = {
     foot: 'MEMBER SINCE 2026',
     // (their price is named for the domain that brings it: in the demo, where no domain has a share of its own, it
     // is the member's price)
-    vipWho: 'Lee Listed / ramp.com is on Shrug’s list. You’re on it as an Investor, with the price for ramp.com.',
-    vipChair: '$1,100 / $1,300 / Price for ramp.com, no lock / nothing',
+    vipWho: 'Lee Listed / ramp.com is on Shrug’s list. You’re on it as an Investor.',
     vipLibrary: 'Members',
   },
   lp: {
@@ -150,7 +147,6 @@ const TABLE = {
     // (the demo's LP has a number)
     foot: 'MEMBER NO. 003',
     vipWho: 'Jordan Avery / lp@example.com',
-    vipChair: '$1,100 / $1,300 / VIP price, no lock / nothing',
     vipLibrary: 'Members',
   },
 }
@@ -426,17 +422,15 @@ const TABLE = {
     await p.locator(`${M} .mv-seg [data-part="own"]`).click()
     await p.waitForSelector(`${M} #mv-panel[data-part="own"]`, { timeout: 10000 })
     await drawn()
-    const seat = await p.evaluate((M) => {
-      const seen = (el) => { if (!el) return null; const copy = el.cloneNode(true); copy.querySelectorAll('.sr-only').forEach((x) => x.remove()); return copy.textContent.replace(/\s+/g, ' ').trim() }
-      const li = document.querySelector(`${M} #mv-panel .mv-thing[data-thing="chair-scuderia-red"]`)
-      const price = li.querySelector('.mv-price')
-      return `${price ? [seen(price.querySelector('b')), seen(price.querySelector('s')), seen(price.querySelector('em'))].join(' / ') : 'no price'}, ${seen(li.querySelector('.mv-lock')) ?? 'no lock'} / ${seen(document.querySelector(`${M} [data-shelf="chairs"] header p`)) ?? 'nothing'}`
-    }, M)
+    // (Own is the art alone since Dom's note of 2 Dec, "remove Workspace": no chair, and no line over the shelf. The
+    // art has one price for everyone, so it shows none to anybody, and no lock)
+    const own = await p.evaluate((M) => ({ shelves: [...document.querySelectorAll(`${M} #mv-panel .mv-shelf`)].map((s) => s.dataset.shelf).join(), things: document.querySelectorAll(`${M} #mv-panel .mv-thing`).length, priced: document.querySelectorAll(`${M} #mv-panel .mv-price, ${M} #mv-panel .mv-lock`).length, note: document.querySelectorAll(`${M} #mv-panel .mv-shelf header p`).length }), M)
+    const seat = own.shelves === 'art' && own.things === 35 && own.priced === 0 && own.note === 0
     await p.locator(`${M} .mv-seg [data-part="read"]`).click()
     await p.waitForSelector(`${M} #mv-panel[data-part="read"]`, { timeout: 10000 })
     await drawn()
     const members = await p.evaluate((M) => { const li = document.querySelector(`${M} #mv-panel .mv-thing[data-thing="library:in-their-words"]`); const lock = li.querySelector('.mv-lock'); return lock ? [...lock.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').trim() : (li.querySelector('.mv-tab')?.textContent.trim() ?? null) }, M)
-    check(`${T.says}: .VIP’s store says who it is picked for (${T.vipWho}); a chair there shows ${T.vipChair.replace(/ \/ nothing$/, ', and nothing over the chairs').replace(/ \/ Members pay less.*$/, ', and that members pay less')}; and a Library book for members says “${T.vipLibrary}”`, picked === T.vipWho && seat === T.vipChair && members === T.vipLibrary, JSON.stringify({ picked, seat, members }))
+    check(`${T.says}: .VIP’s store says who it is picked for (${T.vipWho}); its Own is the art alone, thirty-five pieces, with no chair, no price and no lock; and a Library book for members says “${T.vipLibrary}”`, picked === T.vipWho && seat && members === T.vipLibrary, JSON.stringify({ picked, own, members }))
     await p.locator(`${M} .mv-cog`).click()
     await inFrame(p, 'myvip', 'main, .ui-page, body > *')
     await p.waitForTimeout(900)

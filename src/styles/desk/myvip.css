@@ -267,23 +267,64 @@
   text-align: center;
 }
 
-.mv-ask__mark {
-  display: block;
-  width: 76px;
-  height: 76px;
-  /* (the mark is a black tile on a black window: an edge of light tells it from the ground) */
-  border-radius: 22.37%;
-  box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.22), 0 10px 24px rgba(0, 0, 0, 0.5);
+/* Its head: the three apps .VIP brings together, Read, Write and Own, as the Dock and the desk draw them (Dom, 2
+   Dec: "Read/Write/Own at the beginning of My VIP (apps)"). One size, on one line, nothing round them, each name
+   small under its icon, as Apple sets apps out in a row. Each is pressed to go in on its part */
+.mv-ask__apps {
+  display: flex;
+  justify-content: center;
+  gap: 30px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-.mv-ask__mark svg {
+.mv-ask__app {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 4px 2px;
+  border-radius: 14px;
+  color: #d1d1d6;
+  font: 500 12px/1.2 inherit;
+  font-family: inherit;
+  letter-spacing: -0.005em;
+}
+
+.mv-ask__icon {
+  display: block;
+  width: 64px;
+  height: 64px;
+  /* (each icon is drawn on a black window: an edge of light tells a dark tile from the ground) */
+  border-radius: 22.37%;
+  box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.18), 0 8px 20px rgba(0, 0, 0, 0.45);
+  transition: transform 0.16s ease;
+}
+
+.mv-ask__icon svg {
   display: block;
   width: 100%;
   height: 100%;
 }
 
+@media (hover: hover) {
+  .mv-ask__app:hover .mv-ask__icon {
+    transform: translateY(-2px);
+  }
+  .mv-ask__app:hover {
+    color: #f5f5f7;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mv-ask__icon {
+    transition: none;
+  }
+}
+
 .mv-ask h1 {
-  margin-top: 18px;
+  margin-top: 24px;
   font-size: 26px;
   font-weight: 700;
   letter-spacing: -0.022em;
@@ -636,27 +677,6 @@
   aspect-ratio: var(--a);
   border-radius: 14px;
   background: #18181a;
-}
-
-/* The chair in a color, as WS's slabs have it: the color, with the chair standing on it */
-/* (five to a line in the window as it opens: wide enough for what a chair may say under it, "Log in to buy at
-   this price", to be said on one line) */
-.mv-grid--chair {
-  grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
-  gap: 26px 20px;
-}
-
-.mv-grid--chair .mv-pic {
-  aspect-ratio: 4 / 5;
-  border-radius: 14px;
-  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.12);
-}
-
-.mv-pic .mv-chair {
-  width: auto;
-  height: 86%;
-  margin: 8% auto 0;
-  object-fit: contain;
 }
 
 /* An essay, as Write lists a document: its first page, small, with its name and its date under it */

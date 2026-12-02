@@ -384,7 +384,9 @@ export function WindowFrame({ id, children }: { id: AppId; children: ReactNode }
         </div>
       )}
       {page && <BrowserBars id={id} />}
-      <div className="wf__content">{children}</div>
+      {/* (what is in it is drawn only while it is open: a window that has closed is drawn afresh when it is
+          opened again, at its beginning. Dom, 2 Dec; os/reopen.ts. Put in the Dock it is still open, and kept) */}
+      <div className="wf__content">{win.open && children}</div>
       {page && <BrowserFoot />}
       {!compact && spec.resizable && (
         <Popover

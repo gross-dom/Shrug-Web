@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { FILMS, type Film } from '../data/films'
 import { Window } from '../kit/window'
+import { onClosed } from '../os/reopen'
 import { createStore, useStore } from '../os/store'
 import { wm } from '../os/wm'
 import '../styles/desk/quicktime.css'
@@ -15,6 +16,8 @@ type Status = 'poster' | 'loading' | 'playing' | 'paused' | 'ended' | 'failed'
 /** Which film the player is on. The desk's Film file asks for the first. */
 export const reel = createStore<{ id: string; n: number }>({ id: FILMS[0]!.id, n: 0 })
 export const showFilm = (id: string = FILMS[0]!.id) => reel.set((s) => ({ id, n: s.n + 1 }))
+// (closed, it opens again on the first film, at its poster: os/reopen.ts)
+onClosed('quicktime', () => reel.set((s) => (s.id === FILMS[0]!.id ? s : { ...s, id: FILMS[0]!.id })))
 
 const clock = (seconds: number | null) => (seconds === null ? '–:––' : `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`)
 /** How long the player waits at a film's end before going on to the next. */

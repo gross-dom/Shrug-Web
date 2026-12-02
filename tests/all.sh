@@ -46,6 +46,7 @@ run "log in and LP Updates"          node account.cjs $BASE
 run "ArtStore, Books and My VIP"     node store-window.cjs $BASE
 run "My VIP, the store picked for you" node myvip.cjs $BASE
 run "the card step as Stripe's own (skips without a key)" node stripe-step.cjs $BASE
+run "a window closed and opened again"  node reopen.cjs $BASE
 run "icons dragged, layout kept"     node layout.cjs $BASE
 run "Updates, Preview, the one-pager" node preview.cjs $BASE
 run "Mail"                           node mail.cjs $BASE

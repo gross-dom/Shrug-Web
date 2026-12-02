@@ -22,6 +22,7 @@ import { clearJump, inbox, openConversation, setInboxQuery, showInGroup, type Co
 import { SearchField, ShrugAvatar } from './ui'
 import { formatter } from '../os/dates'
 import { useThen } from '../os/era'
+import { onClosed } from '../os/reopen'
 
 // The parts of the group chat that the Mac window and the phone screen share:
 // the conversation itself, the message field, the list of conversations and
@@ -430,6 +431,9 @@ interface ScrollerProps {
  * and then click on another message chat and return - we should still be on the bottom"): how far down, and
  * whether that was its end, where it goes on following what is said. Kept for the visit, as the windows are. */
 const LEFT_AT = new Map<string, { top: number; end: boolean }>()
+// (and forgotten, for the desk's, when Messages is closed: opened again, each conversation is at its newest
+// message, as Messages opens one. Dom, 2 Dec; os/reopen.ts)
+onClosed('messages', () => [...LEFT_AT.keys()].filter((key) => key.startsWith('desk:')).forEach((key) => LEFT_AT.delete(key)))
 
 /** A conversation's messages: they scroll, and the view stays on the newest
  * one the way a chat does, until the reader scrolls back to read. The desktop's

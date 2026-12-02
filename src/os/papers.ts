@@ -3,6 +3,7 @@ import { NOTABLE_OWNERS_NAME, NOTABLE_OWNERS_PAGES } from '../data/notable-owner
 import { account, docsOf, downloadDoc, readDoc, requestDoc, type Doc, type NotHere } from './account'
 import { dockPoint } from './dom'
 import { launchApp } from './launch'
+import { onClosed } from './reopen'
 import { createStore } from './store'
 import { closeApp, focusWindow, openApp, wm } from './wm'
 
@@ -54,6 +55,9 @@ export interface Paper {
  * shows when it is asked for by name. `wanted` is a document to go back to (a reload with one open): it is
  * found again once it is known who is logged in, and if it is not theirs any more the window closes. */
 export const preview = createStore<{ paper: Paper | null; wanted: string | null }>({ paper: null, wanted: null })
+// Closed, Preview closes its document (os/reopen.ts): opened again by its own icon it has what it has when nothing
+// is named, the one-pager. A document asked for by name is opened in it as ever
+onClosed('preview', () => preview.set((s) => (s.paper === null && s.wanted === null ? s : { paper: null, wanted: null })))
 
 /** The one-pager, by the name Preview keeps it under. */
 export const ONE_PAGER = 'one-pager'

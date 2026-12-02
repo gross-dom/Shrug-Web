@@ -6,6 +6,7 @@ import { Window } from '../kit/window'
 import { useThen } from '../os/era'
 import { doors, knock, shows, useDoor } from '../os/doors'
 import { returning } from '../os/deskmemory'
+import { onClosed } from '../os/reopen'
 import { linkTo } from '../os/place'
 import { launchApp } from '../os/launch'
 import { useShelf, wantShop } from '../os/shop'
@@ -63,6 +64,9 @@ const keepPage = (at: string | null) => {
     // (nowhere to keep it: a reload has the window on its shelf)
   }
 }
+// (closed, the window has no page to come back to: opened again it is on its shelf, after a reload too. Dom,
+// 2 Dec, "Reopening an app after closing it should open at the beginning step"; os/reopen.ts)
+onClosed('modretro', () => keepPage(null))
 
 export function ModRetroApp() {
   return useThen() ? <EraNotYet name="ModRetro" /> : <ModRetroToday />

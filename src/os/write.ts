@@ -1,4 +1,5 @@
 import { launchApp } from './launch'
+import { onClosed } from './reopen'
 import { createStore } from './store'
 
 // Writing to Shrug. Nothing on the desktop sends mail of its own: a reply in Mail, and Message Shrug in a
@@ -26,3 +27,7 @@ export const stopWriting = () => writing.set((s) => (s.on ? { ...s, on: false } 
 
 /** The new message is put away: it is no longer in the list. (What was typed is the caller's to clear.) */
 export const discardWriting = () => writing.set({ on: false, kept: false, about: null })
+
+// Messages closed opens again on its conversation (os/reopen.ts): a message that was begun is kept, as it was,
+// at the head of the list (what is typed in it is the visitor's own), and is not what the window opens on
+onClosed('messages', stopWriting)

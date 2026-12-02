@@ -53,7 +53,7 @@ export function StoreApp() {
 
 function StoreToday() {
   const open = useStore(wm, (s) => s.wins.store.open)
-  // The frame is made when the window is first opened, and kept: closing the window does not lose their place
+  // The frame is made as the window opens, and kept while it is open (closed, it opens again on its front: os/reopen.ts)
   const [made, setMade] = useState(false)
   useEffect(() => {
     if (open) setMade(true)

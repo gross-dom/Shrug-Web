@@ -10,6 +10,7 @@ import { ALIASES, APP_IDS, type AppId } from '../os/apps'
 import { formatter } from '../os/dates'
 import { dockPoint } from '../os/dom'
 import { shrug } from '../os/shrug'
+import { onClosed } from '../os/reopen'
 import { createStore, useStore } from '../os/store'
 import { useThen } from '../os/era'
 import { openApp, wm } from '../os/wm'
@@ -99,6 +100,8 @@ export const term = createStore<Term>({ step: 'ask', log: [], typed: [] })
 
 /** Back to the listing and the question, as the terminal opens. */
 export const startOver = () => term.set((t) => ({ step: 'ask', log: [], typed: t.typed }))
+// (closed, it opens again on a fresh prompt with its opening lines: os/reopen.ts)
+onClosed('terminal', startOver)
 
 const isEmail = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)
 
