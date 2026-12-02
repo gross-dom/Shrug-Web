@@ -25,7 +25,9 @@ const check = (name, ok, detail = '') => {
     p.evaluate(() => ({
       dock: [...document.querySelectorAll('.dock [data-dock-item]')].map((b) => b.dataset.dockApp).join(' '),
       line: [...document.querySelectorAll('.desk .desk__item')].map((b) => b.dataset.desk).join(' '),
-      free: [...document.querySelectorAll('.desk-free .desk__item')].map((b) => { const r = b.getBoundingClientRect(); return { id: b.dataset.desk, x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2), corner: b.closest('.desk__cell').hasAttribute('data-corner') } }),
+      // (the three that stand up the left over Apps where they have no place of their own are `up`, from the top down)
+      up: [...document.querySelectorAll('.desk-free [data-column] .desk__item')].map((b) => b.dataset.desk).join(' '),
+      free: [...document.querySelectorAll('.desk-free .desk__cell:not([data-column]) .desk__item')].map((b) => { const r = b.getBoundingClientRect(); return { id: b.dataset.desk, x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2), corner: b.closest('.desk__cell').hasAttribute('data-corner') } }),
       open: [...document.querySelectorAll('.wf[data-open]')].map((w) => w.dataset.app).sort().join(' '),
     }))
   const center = async (sel) => { const r = await p.locator(sel).boundingBox(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } }
@@ -51,25 +53,27 @@ const check = (name, ok, detail = '') => {
   const bench = (s) => s.free.find((i) => i.id === 'apps')
   // (the bottom left since 2 Dec: Dom, "Can you put the Apps app in the other bottom corner?")
   const cornered = (s) => !!bench(s) && bench(s).corner && bench(s).x < 110 && bench(s).y > VIEW.height - 110
-  const asItComes = (s) => s.dock === DOCK && s.line === LINE && s.free.length === 1 && cornered(s)
+  const UP = A.UP_LEFT.map(([id]) => id).join(' ')
+  const asItComes = (s) => s.dock === DOCK && s.line === LINE && s.up === UP && s.free.length === 1 && cornered(s)
 
   // ---- as it comes
   let s = await state()
   check('as it comes: the Dock’s apps in their order, the desk’s icons in a line down the right, and none with a place of its own: Apps alone is out of the line, in the desk’s bottom left corner', asItComes(s), JSON.stringify(s))
 
   // ---- about the desk
-  await dragTo('[data-desk="spotify"]', 600, 300)
+  // (Hall of Fame, out of the column up the left: Song, which was dragged here until 2 Dec, is in Apps)
+  await dragTo('[data-desk="halloffame"]', 600, 300)
   s = await state()
-  check('an icon dragged about the desk stays where it is put, and leaves the line', near(s.free.find((i) => i.id === 'spotify'), 600, 300) && !/spotify/.test(s.line) && s.dock === DOCK, JSON.stringify(s))
+  check('an icon dragged about the desk stays where it is put, and leaves the line', near(s.free.find((i) => i.id === 'halloffame'), 600, 300) && !/halloffame/.test(s.line + ' ' + s.up) && s.dock === DOCK, JSON.stringify(s))
   check('the drag opened nothing', s.open === '', s.open)
   // (Wallpapers: Updates was the folder here until it went into the Bench, which is Apps now. Dom, 30 Nov)
   await dragTo('[data-desk="wallpapers"]', 300, 420)
   s = await state()
   check('a folder can be put anywhere on the desk too', near(s.free.find((i) => i.id === 'wallpapers'), 300, 420) && !/wallpapers/.test(s.line), JSON.stringify(s.free))
-  await p.locator('[data-desk="spotify"]').dblclick()
+  await p.locator('[data-desk="halloffame"]').dblclick()
   await p.waitForTimeout(900)
-  check('an icon that has been moved still opens on a double-click', /spotify/.test((await state()).open), (await state()).open)
-  await p.locator('.wf[data-app="spotify"] button[aria-label^="Close"]').click()
+  check('an icon that has been moved still opens on a double-click', /halloffame/.test((await state()).open), (await state()).open)
+  await p.locator('.wf[data-app="halloffame"] button[aria-label^="Close"]').click()
   await p.waitForTimeout(500)
 
   // ---- Apps, out of its corner, as the Bench folder was (Dom, 30 Nov and 1 Dec)
@@ -144,17 +148,17 @@ const check = (name, ok, detail = '') => {
   await p.keyboard.type('4155550134'); await p.keyboard.press('Enter'); await p.waitForTimeout(900)
   await p.keyboard.type('246810'); await p.waitForTimeout(1500)
   await p.locator('.account input[type=text]').fill('Riley Chen'); await p.locator('.account__go').click(); await p.waitForTimeout(1800)
-  await dragTo('[data-desk="spotify"]', 640, 260)
+  await dragTo('[data-desk="halloffame"]', 640, 260)
   const mail2 = await center('.dock [data-dock-app="mail"]')
   await dragTo('[data-desk="photobooth"]', mail2.x - 30, mail2.y)
   await dragTo('.dock [data-dock-app="workspace"]', 380, 480)
   await dragTo('[data-desk="apps"]', 860, 520)
   const mine = await state()
-  check('logged in, the same drags work', /notes photobooth mail/.test(mine.dock) && !/workspace/.test(mine.dock) && near(mine.free.find((i) => i.id === 'spotify'), 640, 260) && near(mine.free.find((i) => i.id === 'workspace'), 380, 480) && near(bench(mine), 860, 520) && !bench(mine).corner, JSON.stringify(mine))
+  check('logged in, the same drags work', /notes photobooth mail/.test(mine.dock) && !/workspace/.test(mine.dock) && near(mine.free.find((i) => i.id === 'halloffame'), 640, 260) && near(mine.free.find((i) => i.id === 'workspace'), 380, 480) && near(bench(mine), 860, 520) && !bench(mine).corner, JSON.stringify(mine))
   await p.reload({ waitUntil: 'load' })
   await p.waitForTimeout(2200)
   s = await state()
-  check('after a reload their desk is as they left it: the Dock, and each icon where it was put, Apps among them', s.dock === mine.dock && s.line === mine.line && near(s.free.find((i) => i.id === 'spotify'), 640, 260) && near(s.free.find((i) => i.id === 'workspace'), 380, 480) && near(bench(s), 860, 520) && !bench(s).corner, JSON.stringify({ before: mine, after: s }))
+  check('after a reload their desk is as they left it: the Dock, and each icon where it was put, Apps among them', s.dock === mine.dock && s.line === mine.line && near(s.free.find((i) => i.id === 'halloffame'), 640, 260) && near(s.free.find((i) => i.id === 'workspace'), 380, 480) && near(bench(s), 860, 520) && !bench(s).corner, JSON.stringify({ before: mine, after: s }))
   // A desk kept before 2 Dec: Case Studies in the Dock, where it came, and Notepad dragged in after .VIP; the
   // one-pager and Notepad's neighbour Write on the desk, Write put somewhere of its own. They are in Apps now (Dom,
   // 2 Dec): none of the four is drawn in the Dock or on the desk, and everything else is where it was kept
@@ -163,7 +167,7 @@ const check = (name, ok, detail = '') => {
   await p.reload({ waitUntil: 'load' })
   await p.waitForTimeout(2200)
   s = await state()
-  check('a desk kept before 2 Dec, with Case Studies in its Dock and Notepad dragged in, and the one-pager and Write on it: none of the four is in the Dock or on the desk (they are in Apps), and the rest is as it was kept', s.dock === 'finder messages notes mail store books myvip' && s.line === 'investors portfolio wallpapers photobooth spotify youtube modretro halloffame' && s.free.map((i) => i.id).sort().join(' ') === 'apps workspace' && cornered(s), JSON.stringify(s))
+  check('a desk kept before 2 Dec, with Case Studies in its Dock and Notepad dragged in, and the one-pager and Write on it: none of the four is in the Dock or on the desk (they are in Apps), and the rest is as it was kept (Song, which is in Apps since that evening, is let go of too; ModRetro, Photo Booth and Hall of Fame, which had no place of their own, stand up the left)', s.dock === 'finder messages notes mail store books myvip' && s.line === 'investors portfolio wallpapers youtube' && s.up === UP && s.free.map((i) => i.id).sort().join(' ') === 'apps workspace' && cornered(s), JSON.stringify(s))
   // a window that opens keeps clear of the line of icons that is still down the right
   await p.locator('.dock [data-dock-app="mail"]').click()
   await p.waitForSelector('.wf[data-app="mail"][data-open]', { timeout: 15000 })

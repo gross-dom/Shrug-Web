@@ -338,7 +338,10 @@ export const APPS: Record<AppId, AppSpec> = {
     nudge: { x: -10, y: 10 },
     resizable: true,
     lightsY: 32,
+    // (in Apps, and not out on the desk: Dom, 2 Dec, "Please put Spotify inside the Apps folder". In the Dock after
+    // the rule while it is open. 2002's desk still has its Jukebox: os/layout.ts, deskOf)
     dock: null,
+    guest: 9,
   },
   // YouTube: one playlist, videos the team loves, played by YouTube's own player (src/apps/YouTube.tsx). On the desk
   youtube: {

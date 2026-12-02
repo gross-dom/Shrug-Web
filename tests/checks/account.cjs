@@ -44,7 +44,7 @@ const check = (name, ok, detail = '') => {
   await p.waitForTimeout(1600)
   check('a visitor: the bar says Log In, after the menus and before the clock', (await bar(p)) === 'Log In' && (await p.evaluate(() => { const s = document.querySelector('.menubar__status'); return s.firstElementChild.classList.contains('menubar__account') && s.lastElementChild.classList.contains('menubar__clock') })))
   // (Updates was the first of them until 30 Nov: it is in Apps now, which is by itself after the line, where the Bench folder was)
-  check('the desk has Accredited Investors Only first, then Portfolio, Wallpapers and the rest, in their order, and after them Apps; Updates is not out on the desk', (await desk(p)) === [...A.DESK.map(([id]) => id), A.APPS[0]].join(' ') && (await p.locator('[data-desk="updates"]').count()) === 0, await desk(p))
+  check('the desk has Accredited Investors Only first, then Portfolio, Wallpapers and the rest, in their order, then the three up the left and Apps under them; Updates is not out on the desk', (await desk(p)) === [...A.DESK.map(([id]) => id), ...A.UP_LEFT.map(([id]) => id), A.APPS[0]].join(' ') && (await p.locator('[data-desk="updates"]').count()) === 0, await desk(p))
   let folder = await locked(p)
   check('in Apps, the Updates folder is locked, and says so', folder.lock && folder.says === 'Updates, locked', JSON.stringify(folder))
   // (on the desk, picked, it had a line under it that said who it was for. In Apps it has its lock and its

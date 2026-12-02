@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { AboutApp } from '../apps/About'
 import { AppsPanel } from '../apps/Apps'
 import { ArcadeApp } from '../apps/Arcade'
@@ -36,7 +36,10 @@ import { dockPoint } from './dom'
 import { focusFirst } from './focus'
 import { held } from './held'
 import { carrying, pickUp, type Carry } from './carry'
-import { deskOf, dockable, dropOnDesk, layout, toDock, type Spot } from './layout'
+import { DeskMenu, type DeskChoice } from './DeskMenu'
+import { deskMenu, makeFolder, naming } from './desk-things'
+import { showFolder } from './apps-panel'
+import { deleteFolder, deskOf, dockable, dropOnDesk, isFolder, layout, renameFolder, toDock, type Spot } from './layout'
 import { AppIcon, FolderIcon, OnePagerIcon } from './icons'
 import { MenuBar } from './MenuBar'
 import { Notifications } from './Notifications'
@@ -49,7 +52,7 @@ import { saver } from './saver'
 import { ScreenSaver } from './ScreenSaver'
 import { useStore } from './store'
 import { setTitle } from './title'
-import { activeApp, BENCH, DESK_ICONS, deskHolds, deskPlaces, deskRows, deskTall, focusWindow, openApp, tileRect, turnedAway, wm } from './wm'
+import { activeApp, BENCH, DESK_ICONS, leftPlaces, UP_THE_LEFT, deskHolds, deskPlaces, deskRows, deskTall, focusWindow, openApp, tileRect, turnedAway, wm } from './wm'
 import { WindowFrame } from './WindowFrame'
 
 // Everything on the desktop but its wallpaper: the menu bar, the things left
@@ -110,18 +113,21 @@ interface DeskItem {
  * folder stood there from 30 Nov, and in 2002 still does): Updates, Investor Portal, QuickTime Player and Weather
  * are in it, and not out on the desk any more. */
 /** What the desk has besides those three, where it is not left out for now (held.ts). */
-// (Notepad and Write are in Apps, and not out on the desk: Dom, 2 Dec)
+// (Notepad and Write are in Apps, and not out on the desk: Dom, 2 Dec. Nor Song, since that evening; 2002's desk
+// still has its Jukebox, which is why it is here)
 const ALSO_ON_DESK = ['photobooth', 'spotify', 'youtube', 'modretro', 'halloffame'] as const
-/** How many icons that makes down the right (Apps, in the corner, is not among them). The window manager is told at once: a
- * window can open before the desk is drawn. */
-// (Accredited Investors Only, Portfolio and Wallpapers, and the apps: the one-pager is in Apps since 2 Dec)
-const ON_DESK = 3 + ALSO_ON_DESK.filter((id) => !held(id)).length
+/** How many icons that makes down the right (Apps, in the corner, is not among them, nor the three that stand over it
+ * up the left: wm.ts, UP_THE_LEFT). The window manager is told at once: a window can open before the desk is drawn. */
+// (Accredited Investors Only, Portfolio and Wallpapers, and YouTube: the one-pager is in Apps since 2 Dec, Song since
+// that evening, and ModRetro, Photo Booth and Hall of Fame stand up the left)
+const ON_DESK = 3 + (['youtube'] as const).filter((id) => !held(id)).length
 deskHolds(ON_DESK)
 
 function useDesk(): DeskItem[] {
   const then = useStore(era, (e) => e.is === '2002')
   // (what is in Apps is not on today's desk; 2002's has the one-pager where it was: os/layout.ts, deskOf)
   const kept = useStore(layout, (s) => s.desk)
+  const folders = useStore(layout, (s) => s.folders)
   const onDesk = useMemo(() => deskOf(kept, then), [kept, then])
   const files: Record<string, DeskItem> = {
     // At the desk's bottom right: Apps, a panel with a field to search and the apps that are not out on the desk
@@ -167,7 +173,11 @@ function useDesk(): DeskItem[] {
   // (nor are ModRetro, Hall of Fame, Notepad and Write, which are today's alone).
   // Nor was there a Photo Booth: in its place is the game (Arcade), which is on that year's desk alone.
   if (then) files.photobooth = { id: 'photobooth', name: 'Arcade', says: 'desktop icon', icon: <AppIcon id="arcade" />, open: () => (openApp('arcade', dockPoint('photobooth')), focusWindow('arcade')) }
+  // The folders made on the desk (Dom, 2 Dec, evening), each a folder under its name, opening as Apps does. Today's
+  // alone: 2002's desk, where design is paused, has none
+  for (const folder of folders) files[folder.id] = { id: folder.id, name: folder.name, says: 'folder', icon: <FolderIcon />, open: () => showFolder(folder.id) }
   return onDesk
+    .filter((id) => !(then && isFolder(id)))
     .filter((id) => !ALSO_ON_DESK.includes(id as (typeof ALSO_ON_DESK)[number]) || !held(id as AppId))
     .filter((id) => !(then && (id === 'youtube' || id === 'modretro' || id === 'wallpapers' || id === 'halloffame' || id === 'notepad' || id === 'write')))
     .map((id) => files[id] ?? (id in APPS ? { id, name: nameThen(id, APPS[id as AppId].name, then), says: 'desktop icon', icon: <AppIcon id={id as AppId} />, open: () => launch(id as AppId) } : null))
@@ -183,6 +193,21 @@ function launch(id: AppId) {
 function DeskIcons() {
   const [picked, setPicked] = useState<string | null>(null)
   const then = useStore(era, (e) => e.is === '2002')
+  const named = useStore(naming, (s) => s)
+  const menu = useStore(deskMenu, (s) => s)
+  // A right click on the bare desk (its wallpaper, or the ground the icons stand on) lets the desk's menu down, with New
+  // Folder in it, as a Mac's does. Today's alone
+  useEffect(() => {
+    if (then) return
+    const asked = (e: MouseEvent) => {
+      const at = e.target as HTMLElement | null
+      if (!at?.matches?.('.os__wallpaper, .os__windows, .desk, .desk-free')) return
+      e.preventDefault()
+      deskMenu.set({ x: e.clientX, y: e.clientY, on: null })
+    }
+    document.addEventListener('contextmenu', asked)
+    return () => document.removeEventListener('contextmenu', asked)
+  }, [then])
   const items = useDesk()
   // An LP who has just logged in is shown their folder: it is picked, as the note beside it says it is open
   const opened = useStore(unlocked, (s) => s?.at ?? 0)
@@ -206,7 +231,12 @@ function DeskIcons() {
   // 30 Nov). 2002's Bench folder is still at the bottom right. Where it stands is the stylesheet's (styles/os.css,
   // .desk-free [data-corner]), so a layout kept before has it in its new corner, unless it was dragged somewhere
   // of its own, which is kept
-  const lined = items.filter((item) => !spots[item.id] && item.id !== 'apps')
+  // ModRetro, Photo Booth and Hall of Fame, where they have no place of their own, stand up the left over Apps (Dom, 2 Dec,
+  // evening: "Please move ModRetro, Photo Booth, Hall of Fame to the left side of the screen, vertically above the Apps
+  // icon"; wm.ts, UP_THE_LEFT and leftPlaces). Today's alone: 2002's game, where Photo Booth is, stays in the line
+  const upLeft = (id: string) => !then && (UP_THE_LEFT as readonly string[]).includes(id)
+  const column = UP_THE_LEFT.flatMap((id) => items.filter((item) => item.id === id && !spots[item.id] && upLeft(item.id)))
+  const lined = items.filter((item) => !spots[item.id] && item.id !== 'apps' && !upLeft(item.id))
   const placed = items.filter((item) => spots[item.id] || item.id === 'apps')
   // How many of them to a line: all of them where the desk is tall enough, and otherwise shared evenly
   // among as many lines as it takes at their one size (wm.ts)
@@ -237,6 +267,9 @@ function DeskIcons() {
   const foot = DESK_ICONS.bottom + (lifted ? BENCH.lift : 0)
   const rows = deskRows(lined.length, deskTall({ w: wide, h: tall }, lifted))
   const places = deskPlaces(lined.length, rows)
+  const columnAt = leftPlaces(column.length, { w: wide, h: tall }, lifted)
+  /** Where Apps stands from the foot: in the corner, or over the Dock's end where the Dock reaches that far. */
+  const base = lifted ? BENCH.lift + 13 : 10
   // (How wide the line of icons stood was measured here, for a notification to land beside it. A notification
   // lands in the screen's corner now, over the icons, as a Mac's does: Dom, 1 Dec. styles/os.css, .notices)
 
@@ -300,16 +333,40 @@ function DeskIcons() {
     window.addEventListener('pointercancel', up)
   }
 
-  const icon = (item: DeskItem, spot?: Spot, at?: { line: number; row: number }) => (
-    <li key={item.id} className="desk__cell" data-corner={!spot && !at ? (then ? '' : 'left') : undefined} style={spot ? { right: Math.max(8, spot.r), top: Math.max(34, spot.t) } : at ? { gridColumn: at.line, gridRow: at.row } : lifted ? { bottom: BENCH.lift + 13 } : undefined}>
+  const icon = (item: DeskItem, spot?: Spot, at?: { line: number; row: number }, up?: { line: number; row: number }) => (
+    <li
+      key={item.id}
+      className="desk__cell"
+      data-corner={!spot && !at && !up ? (then ? '' : 'left') : undefined}
+      data-column={up ? `${up.line}:${up.row}` : undefined}
+      style={spot ? { right: Math.max(8, spot.r), top: Math.max(34, spot.t) } : at ? { gridColumn: at.line, gridRow: at.row } : up ? { left: 10 + (up.line - 1) * (DESK_ICONS.wide + DESK_ICONS.gap), bottom: base + up.row * DESK_ICONS.pitch } : lifted ? { bottom: base } : undefined}
+    >
+      {named === item.id ? (
+        <NameField id={item.id} name={item.name} icon={item.icon} />
+      ) : (
       <button
         type="button"
         className="desk__item"
         data-desk={item.shown ?? item.id}
+        data-folder={isFolder(item.id) ? item.id : undefined}
         data-placed={spot ? '' : undefined}
         data-picked={picked === item.id || undefined}
         aria-label={`${item.name}, ${item.says}`}
         aria-describedby={item.tip ? `desk-tip-${item.id}` : undefined}
+        // (its menu: a right click, or the menu key, as on a Mac's desk. Today's alone)
+        onContextMenu={(e) => {
+          if (then) return
+          e.preventDefault()
+          e.stopPropagation()
+          const r = e.currentTarget.getBoundingClientRect()
+          deskMenu.set({ x: e.clientX || r.left + r.width / 2, y: e.clientY || r.top + r.height / 2, on: item.id })
+        }}
+        onKeyDown={(e) => {
+          if (then || !(e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10'))) return
+          e.preventDefault()
+          const r = e.currentTarget.getBoundingClientRect()
+          deskMenu.set({ x: r.left + r.width / 2, y: r.top + r.height / 2, on: item.id })
+        }}
         onPointerDown={(e) => {
           press.current = { pointer: e.pointerType, again: picked === item.id, dragged: false }
           if (e.pointerType === 'mouse') setPicked(item.id)
@@ -328,6 +385,7 @@ function DeskIcons() {
         <span className="desk__icon">{item.icon}</span>
         <span className="desk__name">{item.name}</span>
       </button>
+      )}
       {item.tip && (
         <span className="desk__tip" id={`desk-tip-${item.id}`} role="tooltip">
           {item.tip}
@@ -341,12 +399,72 @@ function DeskIcons() {
         {/* (each in its line and its place down it, the lines as even as can be: wm.ts, deskPlaces) */}
         {lined.map((item, i) => icon(item, undefined, places[i]))}
       </ul>
-      {placed.length > 0 && (
+      {(placed.length > 0 || column.length > 0) && (
         <ul className="desk-free" aria-label="On the desktop, where you put them">
+          {/* (up the left over Apps, from the top down as they are read: wm.ts, leftPlaces) */}
+          {[...column].reverse().map((item) => icon(item, undefined, undefined, columnAt[column.indexOf(item)]))}
           {placed.map((item) => icon(item, spots[item.id]))}
         </ul>
       )}
+      {menu && !then && (() => {
+        const on = menu.on ? items.find((item) => item.id === menu.on) : null
+        const folder = on && isFolder(on.id) ? on : null
+        const choices: DeskChoice[] = on
+          ? [{ label: 'Open', does: on.open }, ...(folder ? [{ label: 'Rename', does: () => naming.set(folder.id) }, { label: 'Delete Folder', does: () => deleteFolder(folder.id) }] : []), { label: 'New Folder', does: () => makeFolder(), apart: true }]
+          : [{ label: 'New Folder', does: () => makeFolder(menu) }]
+        return (
+          <DeskMenu
+            x={menu.x}
+            y={menu.y}
+            label={on ? on.name : 'Desktop'}
+            choices={choices}
+            onClose={(refocus) => {
+              deskMenu.set(null)
+              if (refocus && on) setTimeout(() => document.querySelector<HTMLElement>(`[data-desk="${on.shown ?? on.id}"]`)?.focus(), 0)
+            }}
+          />
+        )
+      })()}
     </>
+  )
+}
+
+/** A folder's name as a field: chosen to be typed over; Return keeps what is typed, Escape what it was ("untitled
+ * folder", for one just made), and so does going elsewhere. An empty name is "untitled folder". */
+function NameField({ id, name, icon }: { id: string; name: string; icon: ReactNode }) {
+  const field = useRef<HTMLInputElement>(null)
+  const done = useRef(false)
+  useEffect(() => {
+    field.current?.focus({ preventScroll: true })
+    field.current?.select()
+  }, [])
+  const end = (keep: boolean) => {
+    if (done.current) return
+    done.current = true
+    if (keep) renameFolder(id, field.current?.value ?? name)
+    naming.set(null)
+    setTimeout(() => document.querySelector<HTMLElement>(`[data-desk="${id}"]`)?.focus({ preventScroll: true }), 0)
+  }
+  return (
+    <div className="desk__item" data-desk={id} data-folder={id} data-naming="">
+      <span className="desk__icon">{icon}</span>
+      <input
+        ref={field}
+        className="desk__rename"
+        type="text"
+        defaultValue={name}
+        aria-label="Folder name"
+        autoComplete="off"
+        spellCheck={false}
+        maxLength={80}
+        onKeyDown={(e) => {
+          e.stopPropagation()
+          if (e.key === 'Enter') (e.preventDefault(), end(true))
+          else if (e.key === 'Escape') (e.preventDefault(), end(false))
+        }}
+        onBlur={() => end(true)}
+      />
+    </div>
   )
 }
 

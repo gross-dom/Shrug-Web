@@ -1174,14 +1174,16 @@
   left: 18px;
   z-index: 2;
   box-sizing: border-box;
-  width: 164px;
-  height: 164px;
+  /* (half as big again as it was, 164 square, its type and corners with it, and its place from the corner the same:
+     Dom, 2 Dec, evening, "Please make the Art widget 1.5x bigger". os/wm.ts, ART_WIDGET, says the same) */
+  width: 246px;
+  height: 246px;
   overflow: hidden;
-  border-radius: 24px;
+  border-radius: 36px;
   background: #16161a;
   box-shadow:
-    0 0 0 0.5px rgb(255 255 255 / 0.14) inset,
-    0 10px 30px rgb(8 12 60 / 0.24);
+    0 0 0 0.75px rgb(255 255 255 / 0.14) inset,
+    0 15px 45px rgb(8 12 60 / 0.24);
   color: #fff;
   font-family: var(--font-ui);
   letter-spacing: -0.01em;
@@ -1230,17 +1232,17 @@
 /* Where it is from, and under that its name, as a headline is under its paper's */
 .aw__says {
   position: absolute;
-  right: 13px;
-  bottom: 12px;
-  left: 14px;
+  right: 19.5px;
+  bottom: 18px;
+  left: 21px;
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  text-shadow: 0 1px 6px rgb(0 0 0 / 0.5);
+  gap: 3px;
+  text-shadow: 0 1.5px 9px rgb(0 0 0 / 0.5);
 }
 
 .aw__says small {
-  font-size: 11.5px;
+  font-size: 17.25px;
   font-weight: 800;
   line-height: 1.2;
   letter-spacing: 0.01em;
@@ -1249,7 +1251,7 @@
 .aw__says b {
   display: -webkit-box;
   overflow: hidden;
-  font-size: 15.5px;
+  font-size: 23.25px;
   font-weight: 700;
   line-height: 1.17;
   letter-spacing: -0.015em;
@@ -2430,7 +2432,9 @@ html[data-wm-busy] .dock__item .dock__label {
   --glass-field: rgba(255, 255, 255, 0.09);
   --glass-ring: rgba(255, 255, 255, 0.14);
   --glass-knob: rgba(70, 70, 74, 0.96);
-  --glass-blue: #3478f6;
+  /* (the blue a chosen menu row is drawn on, white words on it: the light glass's own, which reads at 4.6 to 1; the
+     brighter one it was read at 4.1, short of 4.5. Found by the desk's own menu, 2 Dec, evening) */
+  --glass-blue: #2f6fe8;
   --glass-press: #0a84ff;
   --glass-link: #5eb0ff;
   --glass-bad: #ff8a80;
@@ -2736,6 +2740,43 @@ html[data-wm-busy] .dock__item .dock__label {
 
 .desk__item[data-carried-from] {
   opacity: 0.4;
+}
+
+/* A folder made on the desk that an icon is carried over: lit, as a Mac lights a folder that will take what is
+   let go on it (Dom, 2 Dec, evening) */
+.desk__item[data-drop-target] .desk__icon {
+  background: rgb(255 255 255 / 0.28);
+  box-shadow: inset 0 0 0 2px rgb(255 255 255 / 0.7);
+}
+
+/* A folder's name as a field, while it is being named: in the name's own place under its icon, the words chosen */
+.desk__rename {
+  width: 92px;
+  height: 20px;
+  margin-top: 1px;
+  padding: 0 5px;
+  border: 0;
+  border-radius: 5px;
+  background: #fff;
+  box-shadow: 0 0 0 3px var(--ss-accent);
+  color: #111;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+  outline: none;
+}
+
+/* The desk's own menu, let down where it was asked for: the Dock's menus' glass, with no point */
+.desk-menu {
+  bottom: auto;
+  z-index: 900;
+  transform: none;
+  animation: none;
+}
+
+.desk-menu::after {
+  display: none;
 }
 
 .dock__item[data-away] {

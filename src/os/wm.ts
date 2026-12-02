@@ -236,6 +236,29 @@ function deskIcons(viewport: Size): Rect {
   return { x: viewport.w - right - w, y: top, w, h: each * pitch - gap + DESK_ICONS.tall }
 }
 
+/** The art's widget at the head of the desk, on the left: where it stands and how big it is (Dom, 2 Dec, evening:
+ * "Please make the Art widget 1.5x bigger": it was 164 square). The stylesheet says the same (styles/os.css, .aw). */
+export const ART_WIDGET = { x: 18, y: 46, size: 246 }
+
+/** What stands up the desk's left side over Apps, from the foot up (Dom, 2 Dec, evening: "Please move ModRetro, Photo
+ * Booth, Hall of Fame to the left side of the screen, vertically above the Apps icon"): from the top, ModRetro, Photo
+ * Booth, Hall of Fame, then Apps in the corner. Today's alone. */
+export const UP_THE_LEFT = ['halloffame', 'photobooth', 'modretro'] as const
+
+/** Where each of so many icons stands in the column over Apps: its column (1 is over Apps, 2 beside it) and its row
+ * counted up from the foot (Apps is row 0 of column 1), as far up as the desk's height allows under the art's widget
+ * (or the menu bar where the widget is not shown). Where the first column has not the height for them all, the rest
+ * stand in a second column to the right of the first, filled from the foot, rather than smaller or on the widget. */
+export function leftPlaces(count: number, viewport: Size, lifted = viewport.w < BENCH.under): { line: number; row: number }[] {
+  const { pitch, gap } = DESK_ICONS
+  const tall = pitch - gap
+  const widget = viewport.w >= WIDGET_FROM.w && viewport.h >= WIDGET_FROM.h
+  const ceiling = widget ? ART_WIDGET.y + ART_WIDGET.size + 12 : 34 + gap
+  const foot = lifted ? BENCH.lift + 13 : 10
+  const rows = Math.max(0, Math.floor((viewport.h - foot - tall - ceiling) / pitch))
+  return Array.from({ length: count }, (_, i) => (i < rows ? { line: 1, row: i + 1 } : { line: 2, row: i - rows }))
+}
+
 /** Apps, by itself in the desk's bottom left corner (Dom, 2 Dec: "Can you put the Apps app in the other bottom
  * corner?"): where it is drawn, or where the stylesheet puts it (10 from the left and the foot, higher over the
  * Dock's end on a narrow screen: Surface.tsx) if the desk has not been drawn yet. Null in 2002, whose Bench folder
@@ -253,6 +276,31 @@ function deskCorner(viewport: Size): Rect | null {
   return { x: 10, y: viewport.h - foot - tall, w: DESK_ICONS.wide, h: tall }
 }
 
+/** Apps and the three that stand over it up the left (UP_THE_LEFT), as one ground, where they are drawn: a window that
+ * would open on them is moved beside them or made shorter to end over them where it can be (placed, offCorner). They
+ * are not counted as Apps is when the places a window may open are weighed: with them on the left and the line on
+ * the right, a desk under about 1100 across has not the room between them for the conversation at its least width,
+ * and it would be pushed onto the line instead; there it may lie over them, as a window on a Mac lies over the
+ * desk's icons. (On a desk 1440 across nothing opens over them.) */
+function deskLeft(viewport: Size): Rect | null {
+  if (pile() || typeof document === 'undefined') return null
+  const drawn = [...document.querySelectorAll<HTMLElement>('.desk-free .desk__cell:is([data-corner="left"], [data-column]) .desk__item')].map((el) => el.getBoundingClientRect()).filter((r) => r.width > 0 && r.height > 0)
+  if (!drawn.length) {
+    // (not drawn yet: where Apps and the column will be, as Surface.tsx puts them; or nothing, where Apps has a place of its own)
+    if (document.querySelector('.desk-free [data-desk="apps"]')) return null
+    const tall = DESK_ICONS.pitch - DESK_ICONS.gap
+    const foot = 10 + (viewport.w < BENCH.under ? BENCH.lift + 3 : 0)
+    const places = leftPlaces(UP_THE_LEFT.length, viewport)
+    const lines = Math.max(1, ...places.map((at) => at.line))
+    const rows = Math.max(0, ...places.filter((at) => at.line === 1).map((at) => at.row))
+    const y = viewport.h - foot - tall - rows * DESK_ICONS.pitch
+    return { x: 10, y, w: lines * DESK_ICONS.wide + (lines - 1) * DESK_ICONS.gap, h: viewport.h - foot - y }
+  }
+  const x = Math.min(...drawn.map((r) => r.left))
+  const y = Math.min(...drawn.map((r) => r.top))
+  return { x, y, w: Math.max(...drawn.map((r) => r.right)) - x, h: Math.max(...drawn.map((r) => r.bottom)) - y }
+}
+
 /** The smallest screen the desk's widget is shown on: under it the room is the
  * windows' (the stylesheet says the same: styles/os.css, .sf). It is as wide
  * as leaves the widget clear of the conversation where that first opens. */
@@ -266,10 +314,12 @@ function deskWidget(viewport: Size): Rect | null {
   // window moved beside this one is beside that one too, and a window that opens lower down may lie over it,
   // as a window on a Mac lies over a widget. Kept clear of as well, it took the left of the desk from new
   // windows, which then opened on one another)
-  const el = typeof document === 'undefined' ? null : document.querySelector<HTMLElement>('.sf')
+  // (today the art's widget stands where San Francisco's did, 2002's note there still: either, where it is drawn)
+  const el = typeof document === 'undefined' ? null : (document.querySelector<HTMLElement>('.sf') ?? document.querySelector<HTMLElement>('.aw'))
   const r = el?.getBoundingClientRect()
   if (r) return r.width > 0 && r.height > 0 ? { x: r.left, y: r.top, w: r.width, h: r.height } : null
-  return viewport.w >= WIDGET_FROM.w && viewport.h >= WIDGET_FROM.h ? { x: 18, y: 46, w: 164, h: 164 } : null
+  const size = pile() ? 164 : ART_WIDGET.size
+  return viewport.w >= WIDGET_FROM.w && viewport.h >= WIDGET_FROM.h ? { x: ART_WIDGET.x, y: ART_WIDGET.y, w: size, h: size } : null
 }
 
 /** Where a window opens for the first time: the app's own size for this desk,
@@ -302,6 +352,7 @@ function placed(id: AppId, s: WM): Rect {
   const icons = deskIcons(s.viewport)
   const widget = deskWidget(s.viewport)
   const corner = deskCorner(s.viewport)
+  const left = deskLeft(s.viewport)
   const things = [icons, ...(widget ? [widget] : []), ...(corner ? [corner] : [])]
   /** How much of a place is on other windows, how much on what is kept on the desk, and how much of its size the window gives up for it. */
   const over = (r: Rect) => others.reduce((sum, other) => sum + shared(r, other), 0)
@@ -347,18 +398,33 @@ function placed(id: AppId, s: WM): Rect {
     // (and on a desk with no room even for that, a small one whose icons are in two lines, at that least width
     // against the far side: on the icons by as little as it can be, where its full width would cover them)
     const least: Rect | null = on.includes(icons) && spec.slim && spec.slim < w ? { ...spot, x: box.x, w: spec.slim } : null
-    return offCorner(pick(whole) ?? pick(shorter) ?? pick(narrower) ?? (least && kept(least) < kept(spot) ? least : spot))
+    // (and where no way is clear of everything, the whole one that covers least of what is kept on the desk, if it
+    // covers less than where it was: Own's window, 1120 across, on a desk 1440 across with the art's widget half as big
+    // again (Dom, 2 Dec) lies against the line of icons and over the widget's edge, not over half the widget)
+    const fewer = (widget && on.includes(widget) ? whole : []).filter((way) => kept(way) < kept(spot)).sort((a, b) => kept(a) - kept(b) || price(a) - price(b))[0]
+    return offCorner(pick(whole) ?? pick(shorter) ?? pick(narrower) ?? (least && kept(least) < kept(spot) ? least : fewer ?? spot))
   }
 
   /** A place on Apps in the desk's bottom left corner, moved clear of it: beside it, where that is clear of the
    * rest, or else made shorter to end over it (a window that cannot be sized is left as it is). */
+  // (first the whole of what stands up the left, then, where that cannot be cleared, Apps alone. Beside it is taken
+  // where it lies on no more of the rest than the place did: of the line's icons, their pictures and names, not
+  // the empty edge of their places, 14 either side)
   const offCorner = (spot: Rect): Rect => {
-    if (!corner || shared(spot, corner) === 0) return spot
-    const rest = things.filter((thing) => thing !== corner)
-    const beside = { ...spot, x: Math.round(corner.x + corner.w + gap) }
-    if (beside.x + beside.w <= box.x + box.w && rest.every((thing) => shared(beside, thing) <= shared(spot, thing))) return beside
-    const above = Math.floor(corner.y - gap - spot.y)
-    return spec.resizable && !spec.whole && above >= Math.min(spec.min.h, h) && above >= h * 0.75 ? { ...spot, h: above } : spot
+    const rest = things.filter((thing) => thing !== corner).map((thing) => (thing === icons ? { ...thing, x: thing.x + 14, w: Math.max(0, thing.w - 28) } : thing))
+    for (const block of [left, corner]) {
+      if (!block || shared(spot, block) === 0) continue
+      // (beside the column, against the edge of its places: their pictures and names are narrower than the places)
+      const beside = { ...spot, x: Math.round(block.x + block.w + (block === left ? 0 : gap)) }
+      if (beside.x + beside.w <= box.x + box.w && rest.every((thing) => shared(beside, thing) <= shared(spot, thing))) return beside
+      // (or there and a little narrower, to the desk's far side, where it can be sized and keeps most of its width)
+      const room = Math.min(spot.x + spot.w, box.x + box.w) - beside.x
+      const slimmer = { ...spot, x: beside.x, w: room }
+      if (spec.resizable && !spec.whole && room >= Math.max(spec.slim ?? spec.min.w, spec.min.w) && room >= w * 0.75 && rest.every((thing) => shared(slimmer, thing) <= shared(spot, thing))) return slimmer
+      const above = Math.floor(block.y - gap - spot.y)
+      if (spec.resizable && !spec.whole && above >= Math.min(spec.min.h, h) && above >= h * 0.75) return { ...spot, h: above }
+    }
+    return spot
   }
 
   const edge = 16

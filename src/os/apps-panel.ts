@@ -22,12 +22,16 @@ export type InApps = AppId | typeof ONE_PAGER_FILE
 // (Case Studies, Notepad, Write and the one-pager are in it, and out of the Dock and off the desk: Dom, 2 Dec, "Move
 // Write app to inside the Apps folder", "Put Case Studies within the Apps app", "Put One-Pager within the Apps app",
 // "Put Notepad within the Apps app". The one-pager wears the icon it had on the desk, and opens in Preview as it did)
-export const IN_APPS: InApps[] = ['quicktime', 'updates', 'weather', 'portal', 'terminal', 'notepad', 'write', ONE_PAGER_FILE]
+// (and Song since the evening of 2 Dec: Dom, "Please put Spotify inside the Apps folder")
+export const IN_APPS: InApps[] = ['quicktime', 'updates', 'weather', 'portal', 'terminal', 'notepad', 'write', ONE_PAGER_FILE, 'spotify']
 
 /** What was in the Dock or out on the desk until 2 Dec, and is in Apps now (os/layout.ts keeps it out of both). */
-export const INTO_APPS: string[] = ['terminal', 'notepad', 'write', ONE_PAGER_FILE]
+export const INTO_APPS: string[] = ['terminal', 'notepad', 'write', ONE_PAGER_FILE, 'spotify']
 
-export const appsPanel = createStore<{ open: boolean }>({ open: false })
+/** Whether the panel is up, and for what: Apps, or a folder made on the desk (its id), which opens as Apps does, the
+ * same panel headed by the folder's name with what is in it (apps/Apps.tsx, FolderPanel; Dom, 2 Dec, evening). */
+export const appsPanel = createStore<{ open: boolean; folder?: string }>({ open: false })
 
-export const showApps = () => appsPanel.set((s) => (s.open ? s : { open: true }))
+export const showApps = () => appsPanel.set((s) => (s.open && !s.folder ? s : { open: true }))
+export const showFolder = (folder: string) => appsPanel.set((s) => (s.open && s.folder === folder ? s : { open: true, folder }))
 export const hideApps = () => appsPanel.set((s) => (s.open ? { open: false } : s))

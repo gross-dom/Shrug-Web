@@ -8,6 +8,7 @@ import { Popover } from '../kit/motion/Popover'
 import { APPS, APP_IDS, type AppId } from './apps'
 import { DOCK } from './held'
 import { dockOf } from './layout'
+import { makeFolder } from './desk-things'
 import { formatter, shortDay } from './dates'
 import { dockPoint, minPoint } from './dom'
 import { focusLost } from './focus'
@@ -151,7 +152,8 @@ function useMenus(): MenuDef[] {
       label: named ? `${named} menu` : `${SITE.name} desktop menu`,
       title: named ?? SITE.name,
       strong: true,
-      items: spec && active ? [item(`Hide ${named}`, () => minimizeApp(active, minPoint(active)), { disabled: !spec.resizable }), item(`Quit ${named}`, () => closeApp(active))] : [item('About Shrug', () => launch('about'))],
+      // (with no window in front it is the desk's menu: About Shrug, and today New Folder, as a Mac's Finder has it. Dom, 2 Dec, evening)
+      items: spec && active ? [item(`Hide ${named}`, () => minimizeApp(active, minPoint(active)), { disabled: !spec.resizable }), item(`Quit ${named}`, () => closeApp(active))] : [item('About Shrug', () => launch('about')), ...(year === 'now' ? [rule, item('New Folder', () => makeFolder())] : [])],
     },
     {
       id: 'go',

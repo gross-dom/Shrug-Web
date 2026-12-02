@@ -21,12 +21,13 @@ import { createStore } from './store'
 // (the one-pager, Notepad and Write are in Apps, and not out on the desk: Dom, 2 Dec. Nor is Case Studies in the
 // Dock: os/apps.ts. 2002's desk and Dock, where design is paused, keep what they had: dockOf and deskOf, below)
 export const DESK_FILES = ['portfolio', 'wallpapers', 'apps'] as const
-export const DESK_APPS: AppId[] = ['investors', 'photobooth', 'spotify', 'youtube', 'modretro', 'halloffame']
+// (Song is in Apps since the evening of 2 Dec: Dom. 2002's desk still has its Jukebox: deskOf)
+export const DESK_APPS: AppId[] = ['investors', 'photobooth', 'youtube', 'modretro', 'halloffame']
 /** The order they come in, down the desk: what is for investors at its head (Accredited Investors Only), then
  * the files, then the apps. */
 // (Apps is at the desk's bottom right, by itself, where the Bench folder was until 1 Dec: Updates, Investor
 // Portal, QuickTime Player and Weather are in it, and not out on the desk. Dom, 30 Nov and 1 Dec)
-const DESK_ORDER = ['investors', 'portfolio', 'wallpapers', 'photobooth', 'spotify', 'youtube', 'modretro', 'halloffame', 'apps']
+const DESK_ORDER = ['investors', 'portfolio', 'wallpapers', 'photobooth', 'youtube', 'modretro', 'halloffame', 'apps']
 /** The files that stay on the desk and never go into the Dock: today's, and the one-pager, which 2002's desk still has. */
 const FILES: readonly string[] = [...DESK_FILES, 'one-pager']
 
@@ -42,13 +43,19 @@ export function dockOf(dock: readonly AppId[], then: boolean, desk: readonly str
   return [...dock.slice(0, at), 'terminal', ...dock.slice(at)]
 }
 
-/** The desk as it is drawn: today without what is in Apps; in 2002 with the one-pager's file after Portfolio, as it was. */
+/** The desk as it is drawn: today without what is in Apps; in 2002 with what that desk had and today's has given to
+ * Apps, each where it was: the one-pager's file after Portfolio, and the Jukebox (Song) after the game (Photo
+ * Booth's place). */
 export function deskOf(desk: readonly string[], then: boolean): string[] {
   if (!then) return desk.filter((id) => !INTO_APPS.includes(id))
-  if (desk.includes('one-pager')) return [...desk]
-  const after = desk.indexOf('portfolio')
-  const at = after < 0 ? Math.min(2, desk.length) : after + 1
-  return [...desk.slice(0, at), 'one-pager', ...desk.slice(at)]
+  let out = [...desk]
+  for (const [id, after, or] of [['one-pager', 'portfolio', 2], ['spotify', 'photobooth', 4]] as const) {
+    if (out.includes(id)) continue
+    const i = out.indexOf(after)
+    const at = i < 0 ? Math.min(or, out.length) : i + 1
+    out = [...out.slice(0, at), id, ...out.slice(at)]
+  }
+  return out
 }
 /** The one Dock icon that stays where it is, as the Finder's does on a Mac. */
 export const FIXED: AppId = 'finder'
@@ -59,19 +66,92 @@ export interface Spot {
   t: number
 }
 
+/** A folder someone has made on the desk (Dom, 2 Dec, evening: "Add create folder functionality on desktop with the
+ * ability to name it, and then allow users to drag/drop files into these folders (should save on front-end even without
+ * an account)"): its name, and what has been put in it, in the order it was put there. Its id is `folder-…`, and it is
+ * on the desk (in `desk`, and in `at` where it has a place of its own) as any icon there is. */
+export interface Folder {
+  id: string
+  name: string
+  items: string[]
+}
+
 export interface Layout {
   /** The apps in the Dock, in order. */
   dock: AppId[]
   /** What is out on the desk, in the order it was put there. Something with no spot of its own is in the line down the right. */
   desk: string[]
   at: Record<string, Spot>
+  /** The folders made on the desk; what is in one is neither in the Dock nor out on the desk. */
+  folders: Folder[]
 }
 
-const fresh = (): Layout => ({ dock: [...DOCK], desk: [...DESK_FILES, ...DESK_APPS].sort((a, b) => DESK_ORDER.indexOf(a) - DESK_ORDER.indexOf(b)), at: {} })
+/** The name a folder is given, as a Mac gives it, and that an empty name falls back to. */
+export const UNTITLED = 'untitled folder'
+export const isFolder = (id: string) => id.startsWith('folder-')
+/** What may be put in a folder: any icon on the desk or in the Dock, but Apps, the Trash, the Finder's own place in the
+ * Dock, and another folder (no folders in folders). */
+export const mayGoIn = (id: string) => id !== 'apps' && id !== 'trash' && id !== 'bench' && id !== FIXED && !isFolder(id)
+
+/** The desk and the Dock as they come, with no folder. */
+const plain = (): Layout => ({ dock: [...DOCK], desk: [...DESK_FILES, ...DESK_APPS].sort((a, b) => DESK_ORDER.indexOf(a) - DESK_ORDER.indexOf(b)), at: {}, folders: [] })
+
+// A visitor's folders are kept in this browser too, with their names, their places and what is in each, under a key of
+// their own (Dom: "should save on front-end even without an account"); the rest of a visitor's arrangement is as it
+// was, theirs for as long as the page is open. Someone logged in keeps theirs as part of their layout.
+const VISITOR = 'shrug:folders.v1'
+interface Kept {
+  folders: Folder[]
+  at: Record<string, Spot>
+}
+
+/** Folders as they were kept, made good: each with an id, a name, and only what may be in one, each thing in one alone. */
+function goodFolders(list: unknown, known: (id: string) => boolean): Folder[] {
+  if (!Array.isArray(list)) return []
+  const seen = new Set<string>()
+  const out: Folder[] = []
+  for (const one of list as Partial<Folder>[]) {
+    if (!one || typeof one.id !== 'string' || !isFolder(one.id) || out.some((f) => f.id === one.id)) continue
+    const items = (Array.isArray(one.items) ? one.items : []).filter((id): id is string => typeof id === 'string' && mayGoIn(id) && known(id) && !seen.has(id))
+    items.forEach((id) => seen.add(id))
+    out.push({ id: one.id, name: typeof one.name === 'string' && one.name.trim() ? one.name.trim().slice(0, 80) : UNTITLED, items })
+  }
+  return out
+}
+
+/** Some folders put on a layout: each on the desk (where it was put, or at the end of the line), and what is in them
+ * out of the Dock and off the desk. */
+function withFolders(base: Layout, folders: Folder[], at: Record<string, Spot>): Layout {
+  if (!folders.length) return base
+  const inside = new Set(folders.flatMap((f) => f.items))
+  const desk = [...base.desk.filter((id) => !inside.has(id)), ...folders.map((f) => f.id).filter((id) => !base.desk.includes(id))]
+  const spots = { ...base.at }
+  for (const f of folders) if (at[f.id] && Number.isFinite(at[f.id]!.r) && Number.isFinite(at[f.id]!.t)) spots[f.id] = { r: at[f.id]!.r, t: at[f.id]!.t }
+  for (const id of inside) delete spots[id]
+  return { dock: base.dock.filter((id) => !inside.has(id)), desk, at: spots, folders }
+}
+
+/** Anything that is on today's desk or in today's Dock, by its id. */
+const known = (id: string) => (DOCK as readonly string[]).includes(id) || (DESK_APPS as readonly string[]).includes(id) || FILES.includes(id)
+
+function visitorFolders(): Kept {
+  try {
+    const kept = JSON.parse(window.localStorage.getItem(VISITOR) ?? 'null') as Partial<Kept> | null
+    return { folders: goodFolders(kept?.folders, known), at: kept?.at && typeof kept.at === 'object' ? kept.at : {} }
+  } catch {
+    return { folders: [], at: {} }
+  }
+}
+
+/** The desk as it comes for someone not logged in: as it comes, with the folders they have made in this browser. */
+const fresh = (): Layout => {
+  const kept = typeof window === 'undefined' ? { folders: [], at: {} } : visitorFolders()
+  return withFolders(plain(), kept.folders, kept.at)
+}
 
 /** A layout that was kept, made good: nothing in it that is not here any more, and nothing here left out of it. */
 function sound(kept: Partial<Layout> | null): Layout {
-  const base = fresh()
+  const base = plain()
   if (!kept || !Array.isArray(kept.dock) || !Array.isArray(kept.desk)) return base
   // (what is in Apps since 2 Dec is let go of in a layout kept before then, wherever it had been put, and nothing
   // else that was kept is moved: Case Studies out of the Dock, Notepad and Write off the desk. The one-pager is a
@@ -81,18 +161,22 @@ function sound(kept: Partial<Layout> | null): Layout {
   const was = (id: string) => (id === 'bench' ? 'apps' : id)
   const keptDesk = kept.desk.map(was)
   const keptAt = Object.fromEntries(Object.entries(kept.at ?? {}).map(([id, spot]) => [was(id), spot]))
-  const dock = kept.dock.filter((id, i, all) => apps.has(id) && all.indexOf(id) === i)
-  const desk = keptDesk.filter((id, i, all) => (apps.has(id) || FILES.includes(id)) && all.indexOf(id) === i && !dock.includes(id as AppId))
+  // (their folders, and what is in each, which is neither in the Dock nor on the desk)
+  const folders = goodFolders(kept.folders, (id) => apps.has(id) || FILES.includes(id))
+  const inside = new Set(folders.flatMap((f) => f.items))
+  const dock = kept.dock.filter((id, i, all) => apps.has(id) && all.indexOf(id) === i && !inside.has(id))
+  const desk = keptDesk.filter((id, i, all) => ((apps.has(id) || FILES.includes(id)) && !inside.has(id)) || folders.some((f) => f.id === id)).filter((id, i, all) => all.indexOf(id) === i && !dock.includes(id as AppId))
+  for (const f of folders) if (!desk.includes(f.id)) desk.push(f.id)
   // Whatever is new since it was kept goes where it comes: a Dock app to the Dock's end, the rest to the desk
-  for (const id of base.dock) if (!dock.includes(id) && !desk.includes(id)) dock.push(id)
-  for (const id of base.desk) if (!desk.includes(id) && !dock.includes(id as AppId)) desk.push(id)
+  for (const id of base.dock) if (!dock.includes(id) && !desk.includes(id) && !inside.has(id)) dock.push(id)
+  for (const id of base.desk) if (!desk.includes(id) && !dock.includes(id as AppId) && !inside.has(id)) desk.push(id)
   if (!dock.includes(FIXED)) dock.unshift(FIXED)
   const at: Record<string, Spot> = {}
   for (const id of desk) {
     const spot = keptAt[id]
     if (spot && Number.isFinite(spot.r) && Number.isFinite(spot.t)) at[id] = { r: spot.r, t: spot.t }
   }
-  return { dock, desk: desk.filter((id) => id !== FIXED), at }
+  return { dock, desk: desk.filter((id) => id !== FIXED), at, folders }
 }
 
 const KEY = (email: string) => `shrug:layout.v1:${email.toLowerCase()}`
@@ -114,13 +198,17 @@ let touched = false
 function change(next: Layout) {
   touched = true
   layout.set(next)
-  if (!whose) return
   try {
-    window.localStorage.setItem(KEY(whose), JSON.stringify(next))
+    if (whose) window.localStorage.setItem(KEY(whose), JSON.stringify(next))
+    // (someone not logged in: their folders, where each is and what is in it, and nothing else)
+    else window.localStorage.setItem(VISITOR, JSON.stringify({ folders: next.folders, at: Object.fromEntries(next.folders.filter((f) => next.at[f.id]).map((f) => [f.id, next.at[f.id]])) }))
   } catch {
     // No storage: it is as they left it for as long as the page is open
   }
 }
+
+/** The folders, less one thing in any of them: it has been taken out (to the desk, or into the Dock, or another folder). */
+const outOf = (folders: Folder[], id: string) => (folders.some((f) => f.items.includes(id)) ? folders.map((f) => (f.items.includes(id) ? { ...f, items: f.items.filter((item) => item !== id) } : f)) : folders)
 
 // Whoever logs in gets their desk as they left it; whoever logs out leaves a desk as it comes
 if (typeof window !== 'undefined')
@@ -143,7 +231,7 @@ if (typeof window !== 'undefined')
 /** Puts something on the desk where it was dropped. */
 export function placeOnDesk(id: string, spot: Spot) {
   const now = layout.get()
-  change({ dock: now.dock.filter((app) => app !== id), desk: now.desk.includes(id) ? now.desk : [...now.desk, id], at: { ...now.at, [id]: spot } })
+  change({ dock: now.dock.filter((app) => app !== id), desk: now.desk.includes(id) ? now.desk : [...now.desk, id], at: { ...now.at, [id]: spot }, folders: outOf(now.folders, id) })
 }
 
 /** Puts something into the line of icons down the right, beside one that is in it: before it, or after. */
@@ -154,7 +242,7 @@ function joinLine(id: string, beside: string, before: boolean) {
   desk.splice(there < 0 ? desk.length : there + (before ? 0 : 1), 0, id)
   const at = { ...now.at }
   delete at[id]
-  change({ dock: now.dock.filter((app) => app !== id), desk, at })
+  change({ dock: now.dock.filter((app) => app !== id), desk, at, folders: outOf(now.folders, id) })
 }
 
 /** Something let go of over the desk: it is put where it was dropped, as `placeOnDesk` puts it; but where
@@ -183,7 +271,7 @@ export function toDock(id: AppId, index: number) {
   dock.splice(Math.max(dock[0] === FIXED ? 1 : 0, Math.min(dock.length, index)), 0, id)
   const at = { ...now.at }
   delete at[id]
-  change({ dock, desk: now.desk.filter((item) => item !== id), at })
+  change({ dock, desk: now.desk.filter((item) => item !== id), at, folders: outOf(now.folders, id) })
 }
 
 /** Takes an app out of the Dock (its menu's Remove from Dock): it is on the desk, at the end of the line down the right. */
@@ -192,12 +280,55 @@ export function offDock(id: AppId) {
   if (id === FIXED || !now.dock.includes(id)) return
   const at = { ...now.at }
   delete at[id]
-  change({ dock: now.dock.filter((app) => app !== id), desk: [...now.desk.filter((item) => item !== id), id], at })
+  change({ dock: now.dock.filter((app) => app !== id), desk: [...now.desk.filter((item) => item !== id), id], at, folders: now.folders })
 }
 
-/** Everything back where it comes. */
+/** Everything back where it comes. (Folders that were made are kept, with what is in them: nothing in one is lost.) */
 export function resetLayout() {
-  change(fresh())
+  const now = layout.get()
+  change(withFolders(plain(), now.folders, now.at))
+}
+
+// ---- Folders made on the desk (Dom, 2 Dec, evening). A Mac's: "New Folder" puts one where it was asked for, named
+// "untitled folder"; it can be named again, and deleted, when what was in it goes back on the desk; an icon carried
+// onto it goes in (os/carry.ts), and one carried out of its panel comes out (apps/FolderPanel.tsx)
+
+/** A new folder, where it was asked for (or at the end of the line, asked for from the menu bar). Its id. */
+export function newFolder(spot?: Spot): string {
+  const now = layout.get()
+  const id = `folder-${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`
+  change({ ...now, desk: [...now.desk, id], at: spot ? { ...now.at, [id]: spot } : now.at, folders: [...now.folders, { id, name: UNTITLED, items: [] }] })
+  return id
+}
+
+/** Names a folder: what was typed, or "untitled folder" where nothing was. (Two may have one name, as on a Mac's desk
+ * two can only where one is "untitled folder 2": here a name is a name, and they may repeat.) */
+export function renameFolder(id: string, name: string) {
+  const now = layout.get()
+  const named = name.replace(/\s+/g, ' ').trim().slice(0, 80) || UNTITLED
+  change({ ...now, folders: now.folders.map((f) => (f.id === id ? { ...f, name: named } : f)) })
+}
+
+/** Deletes a folder: what was in it goes back on the desk, into the line down the right, and nothing is lost. */
+export function deleteFolder(id: string) {
+  const now = layout.get()
+  const gone = now.folders.find((f) => f.id === id)
+  if (!gone) return
+  const at = { ...now.at }
+  delete at[id]
+  const desk = [...now.desk.filter((item) => item !== id), ...gone.items.filter((item) => !now.desk.includes(item))]
+  change({ dock: now.dock, desk, at, folders: now.folders.filter((f) => f.id !== id) })
+}
+
+/** Puts something into a folder: out of the Dock, off the desk, or out of another folder. False where it may not go. */
+export function putInFolder(folder: string, id: string): boolean {
+  const now = layout.get()
+  if (!mayGoIn(id) || !now.folders.some((f) => f.id === folder)) return false
+  const at = { ...now.at }
+  delete at[id]
+  const folders = outOf(now.folders, id).map((f) => (f.id === folder ? { ...f, items: [...f.items, id] } : f))
+  change({ dock: now.dock.filter((app) => app !== id), desk: now.desk.filter((item) => item !== id), at, folders })
+  return true
 }
 
 /** Whether something may go into the Dock: an app may; a file or a folder stays on the desk. */

@@ -83,21 +83,24 @@ exports.DESK = [
   ['portfolio', 'Portfolio, desktop icon'],
   // (the one-pager, Notepad and Write are in Apps, and not out on the desk: Dom, 2 Dec. 2002's desk still has the one-pager)
   ['wallpapers', 'Wallpapers, desktop icon'],
-  ['photobooth', 'Photo Booth, desktop icon'],
-  // (Spotify is Song: Dom, 30 Nov)
-  ['spotify', 'Song, desktop icon'],
+  // (Song is in Apps since the evening of 2 Dec, and ModRetro, Photo Booth and Hall of Fame stand up the desk's
+  // left side over Apps (UP_LEFT): Dom. YouTube is the last of the line)
   ['youtube', 'YouTube, desktop icon'],
-  // (ModRetro: a shelf of what ModRetro makes. What people have said on X about it and the rest of the
-  // portfolio is Hall of Fame, the last of the line. Dom, 30 Nov)
+]
+/** What stands up the desk's left side, over Apps in its corner, from the top down (Dom, 2 Dec, evening: "Please move
+ * ModRetro, Photo Booth, Hall of Fame to the left side of the screen, vertically above the Apps icon"). */
+exports.UP_LEFT = [
   ['modretro', 'ModRetro, desktop icon'],
+  ['photobooth', 'Photo Booth, desktop icon'],
   ['halloffame', 'Hall of Fame, desktop icon'],
 ]
-/** Apps, in the desk's bottom right corner, by itself and out of the line (Dom, 1 Dec: it stands where the Bench
- * folder stood from 30 Nov), and the eight that are in it and not out on the desk or in the Dock, in the order it
+/** Apps, in the desk's bottom left corner (the right until 2 Dec), out of the line (Dom, 1 Dec: it stood where the
+ * Bench folder stood from 30 Nov), and the nine that are in it and not out on the desk or in the Dock, in the order it
  * sets them out, which is by name: each opens from its icon in the panel, which then goes. (Case Studies, Notepad,
  * the one-pager and Write are in it since 2 Dec: Dom, "Move Write app to inside the Apps folder", "Put Case Studies
  * within the Apps app", "Put One-Pager within the Apps app", "Put Notepad within the Apps app". The one-pager opens
- * in Preview, as it did from its file on the desk) */
+ * in Preview, as it did from its file on the desk. And Song, since that evening: "Please put Spotify inside the Apps
+ * folder") */
 exports.APPS = ['apps', 'Apps, desktop icon']
 exports.IN_APPS = [
   ['terminal', 'Case Studies'],
@@ -105,6 +108,7 @@ exports.IN_APPS = [
   ['notepad', 'Notepad'],
   ['one-pager', 'One-pager'],
   ['quicktime', 'QuickTime Player'],
+  ['spotify', 'Song'],
   ['updates', 'Updates'],
   ['weather', 'Weather'],
   ['write', 'Write'],

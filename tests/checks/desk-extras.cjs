@@ -26,11 +26,13 @@ const check = (name, ok, detail = '') => {
   await p.waitForFunction(() => [...document.querySelectorAll('.aw__pic')].every((i) => i.complete && i.naturalWidth > 0), null, { timeout: 15000 }).catch(() => {})
   const sf = await box(p, '.sf')
   const aw = await box(p, '.aw')
-  const first = await p.evaluate(() => { const w = document.querySelector('.aw'); const pics = [...w.querySelectorAll('.aw__pic')]; return { label: w.getAttribute('aria-label'), name: w.querySelector('.aw__says b').textContent, sub: w.querySelector('.aw__says small').textContent, order: [...w.querySelector('.aw__says').children].map((c) => c.tagName).join(' '), fills: pics.every((i) => getComputedStyle(i).objectFit === 'cover' && Math.round(i.getBoundingClientRect().width) === Math.round(w.getBoundingClientRect().width) && Math.round(i.getBoundingClientRect().height) === Math.round(w.getBoundingClientRect().height)), ink: getComputedStyle(w.querySelector('.aw__says b')).color, size: parseFloat(getComputedStyle(w.querySelector('.aw__says b')).fontSize), pics: pics.length, on: pics.filter((i) => getComputedStyle(i).opacity === '1').length, loaded: pics.every((i) => i.complete && i.naturalWidth > 0), files: pics.map((i) => i.getAttribute('src').split('/').pop()).join(' ') } })
+  const first = await p.evaluate(() => { const w = document.querySelector('.aw'); const pics = [...w.querySelectorAll('.aw__pic')]; return { label: w.getAttribute('aria-label'), name: w.querySelector('.aw__says b').textContent, sub: w.querySelector('.aw__says small').textContent, order: [...w.querySelector('.aw__says').children].map((c) => c.tagName).join(' '), fills: pics.every((i) => getComputedStyle(i).objectFit === 'cover' && Math.round(i.getBoundingClientRect().width) === Math.round(w.getBoundingClientRect().width) && Math.round(i.getBoundingClientRect().height) === Math.round(w.getBoundingClientRect().height)), ink: getComputedStyle(w.querySelector('.aw__says b')).color, size: parseFloat(getComputedStyle(w.querySelector('.aw__says b')).fontSize), from: parseFloat(getComputedStyle(w.querySelector('.aw__says small')).fontSize), round: getComputedStyle(w).borderTopLeftRadius, sharp: pics.every((i) => i.sizes === '246px' && /-s\.webp \d+w, .+\.webp \d+w/.test(i.srcset)), pics: pics.length, on: pics.filter((i) => getComputedStyle(i).opacity === '1').length, loaded: pics.every((i) => i.complete && i.naturalWidth > 0), files: pics.map((i) => i.getAttribute('src').split('/').pop()).join(' ') } })
   // (San Francisco's widget stood over it until 30 Nov, when Dom took the weather off today's desk, "now just a
   // weather app", which opens from Apps: the art's widget is at the head of the desk in its place, 46 down
-  // and 18 in, the size it was. And ArtStore is Own)
-  check('San Francisco’s widget is gone from the desk, and in its place at the desk’s top left is the art’s, the size it was: the art, one piece at a time, drawn as a News widget is: the artwork fills it, and over its foot in white is Own with the piece’s name under it, larger', sf === null && !!aw && aw.x === 18 && aw.y === 46 && aw.w === 164 && aw.h === 164 && first.pics === 3 && first.on === 1 && first.loaded && first.fills && first.order === 'SMALL B' && first.ink === 'rgb(255, 255, 255)' && first.size >= 15 && first.name === 'America Must Win' && first.sub === 'Own' && /^Own: America Must Win, one of 35 pieces\. Opens Own$/.test(first.label) && /^art-america-must-win-3-s\.webp /.test(first.files), JSON.stringify({ sf, aw, first }))
+  // and 18 in. And ArtStore is Own. It is half as big again since the evening of 2 Dec, Dom: "Please make the Art
+  // widget 1.5x bigger": 246 square where it was 164, its corners 36 where they were 24, its words 17.25 and 23.25
+  // where they were 11.5 and 15.5; its picture asked for at the size it is drawn, from the sizes there are)
+  check('San Francisco’s widget is gone from the desk, and in its place at the desk’s top left is the art’s, half as big again as it was (246 square, its corners and words with it): the art, one piece at a time, drawn as a News widget is: the artwork fills it, and over its foot in white is Own with the piece’s name under it, larger', sf === null && !!aw && aw.x === 18 && aw.y === 46 && aw.w === 246 && aw.h === 246 && first.round === '36px' && first.from === 17.25 && first.size === 23.25 && first.sharp && first.pics === 3 && first.on === 1 && first.loaded && first.fills && first.order === 'SMALL B' && first.ink === 'rgb(255, 255, 255)' && first.name === 'America Must Win' && first.sub === 'Own' && /^Own: America Must Win, one of 35 pieces\. Opens Own$/.test(first.label) && /^art-america-must-win-3-s\.webp /.test(first.files), JSON.stringify({ sf, aw, first }))
   await p.waitForFunction(() => document.querySelector('.aw__says b')?.textContent !== 'America Must Win', null, { timeout: 12000 }).catch(() => {})
   await p.waitForTimeout(1400)
   const turned = await p.evaluate(() => ({ name: document.querySelector('.aw__says b').textContent, on: [...document.querySelectorAll('.aw__pic')].map((i) => getComputedStyle(i).opacity).join(' ') }))
@@ -42,10 +44,10 @@ const check = (name, ok, detail = '') => {
   await p.waitForTimeout(900)
   const opened = await p.evaluate(() => { const f = document.querySelector('.wf[data-app="store"] iframe'); return { search: f.contentWindow.location.search, title: f.contentDocument.querySelector('.ui-col h1, .ui-col .t-title')?.textContent ?? '', front: document.querySelector('.wf[data-active]')?.dataset.app, named: document.querySelector('.menubar__menu[data-strong] .menubar__title')?.textContent } })
   check('pressed, it opens Own on the piece that was showing', opened.front === 'store' && opened.named === 'Own' && /^\?k=art&p=art-2$/.test(opened.search) && opened.title === 'Becoming Steve Jobs', JSON.stringify(opened))
-  // (Own's window is drawn 1120 across. With the desk's icons in two lines, a desk 1440 across has 1030
-  // between the widget and the icons, so the window lies on the edge of each: a sliver of the widget, not it)
+  // (Own's window is drawn 1120 across. A desk 1440 across has 1072 between the widget, half as big again since 2 Dec,
+  // and the line of icons, so the window lies against the line and over the widget's edge: a quarter of it, not it)
   const clear = await p.evaluate(() => { const w = document.querySelector('.wf[data-app="store"]').getBoundingClientRect(); const a = document.querySelector('.aw').getBoundingClientRect(); const over = Math.max(0, Math.min(w.right, a.right) - Math.max(w.left, a.left)) * Math.max(0, Math.min(w.bottom, a.bottom) - Math.max(w.top, a.top)); return { share: Math.round((over / (a.width * a.height)) * 100), wide: Math.round(w.width) } })
-  check('the window opens beside it: on no more than its edge (a fifth of it at most)', clear.share <= 20 && clear.wide === 1120, JSON.stringify(clear))
+  check('the window opens beside it: on no more than its edge (a quarter of it at most)', clear.share <= 25 && clear.wide === 1120, JSON.stringify(clear))
   check('nothing went wrong on the way', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
   await t.ctx.close()
 
@@ -65,9 +67,9 @@ const check = (name, ok, detail = '') => {
   check('opened, it is the portfolio’s own window', (await p.evaluate(() => document.querySelector('.wf[data-active]')?.dataset.app)) === 'finder')
   await p.locator('.wf[data-app="finder"] button[aria-label^="Close"]').click()
   await p.waitForTimeout(500)
-  // (Notes, out of the Dock and let go of over Spotify in the line)
+  // (Notes, out of the Dock and let go of over YouTube in the line: Song is in Apps since 2 Dec)
   const from = await box(p, '.dock__shelf [data-dock-app="notes"]')
-  const onto = await box(p, '[data-desk="spotify"]')
+  const onto = await box(p, '[data-desk="youtube"]')
   await p.mouse.move(from.x + from.w / 2, from.y + from.h / 2)
   await p.mouse.down()
   await p.mouse.move(from.x + from.w / 2, from.y - 60, { steps: 4 })
@@ -75,7 +77,7 @@ const check = (name, ok, detail = '') => {
   await p.mouse.up()
   await p.waitForTimeout(700)
   now = await line(p)
-  check('an app let go of over the line of icons goes into the line there, beside the one it was let go of over: nothing lies on anything', /spotify notes|notes spotify/.test(now.line) && now.free === '' && now.corner === 'apps' && now.over === 0 && !/notes/.test(now.dock), JSON.stringify(now))
+  check('an app let go of over the line of icons goes into the line there, beside the one it was let go of over: nothing lies on anything', /youtube notes|notes youtube/.test(now.line) && now.free === '' && now.corner === 'apps' && now.over === 0 && !/notes/.test(now.dock), JSON.stringify(now))
   // (and out of the line, to the middle of the desk: where it was put)
   const notes = await box(p, '[data-desk="notes"]')
   await p.mouse.move(notes.x + notes.w / 2, notes.y + notes.h / 2)
@@ -154,7 +156,7 @@ const check = (name, ok, detail = '') => {
     const c = await bench(p)
     sized.push(`${w}x${h} ${c.lines} ${c.corner && c.left === 10 && c.foot === 10 && !c.onLine && !c.onDock ? 'clear' : JSON.stringify(c)}`)
   }
-  check('at each size of desk it is in that corner, at the left, and clear of the line of eight down the right: four and four at 1440 by 900 and at 1280 across, one line on a tall desk, and three on a short one', sized.join(' | ') === '1440x900 4+4 clear | 1280x720 4+4 clear | 1920x1200 8 clear | 1280x600 4+4 clear | 1100x520 3+3+2 clear', sized.join(' | '))
+  check('at each size of desk it is in that corner, at the left, and clear of the line of four down the right: one line, and two on the shortest', sized.join(' | ') === '1440x900 4 clear | 1280x720 4 clear | 1920x1200 4 clear | 1280x600 4 clear | 1100x520 2+2 clear', sized.join(' | '))
   // (a desk narrower than the Dock and Apps side by side: 760 across, the narrowest computer these checks
   // have. Apps is beside the Dock, not on it)
   await p.setViewportSize({ width: A.DEVICES.narrow.w, height: A.DEVICES.narrow.h })
@@ -218,8 +220,9 @@ const check = (name, ok, detail = '') => {
   // (Case Studies, Notepad, the one-pager and Write are in it since 2 Dec, with the four that were in the Bench: Dom,
   // "Move Write app to inside the Apps folder", "Put Case Studies within the Apps app", "Put One-Pager within the Apps
   // app", "Put Notepad within the Apps app". Seven fit along a line of it; the eighth begins the next, under the first)
-  check('in it are the eight, in a list named Apps, set out by name as a Mac sets them out: Case Studies, Investor Portal, Notepad, the One-pager, QuickTime Player, Updates, Weather and Write, seven along a line and Write under the first, each its icon, 59 across, over its name, set 13, and a seventh of the panel’s width from the next (111 and a half); no name is cut short, nor within three points of being (a sharper screen sets the same words a little wider)', pn.ids === IN.join(' ') && pn.ids === 'terminal portal notepad one-pager quicktime updates weather write' && pn.names === A.IN_APPS.map(([, name]) => name).join(' | ') && pn.list === 'Apps' && pn.under && pn.rows === '7 1' && pn.firstUnder && pn.apart.length === 6 && pn.apart.every((d) => d > 111 && d < 112) && pn.icon === 59 && pn.type === '13px' && pn.cut === '' && pn.links === 0, JSON.stringify({ ids: pn.ids, names: pn.names, rows: pn.rows, apart: pn.apart, icon: pn.icon, cut: pn.cut }))
-  check('the apps are under their own icons, the two folders are folders and the one-pager is the page it was on the desk; Updates, which is locked to a visitor, has its lock and says so', pn.drawn === 'app folder app file app folder app app' && pn.locks === 'updates' && pn.says === 'Case Studies | Investor Portal | Notepad | One-pager | QuickTime Player | Updates, locked | Weather | Write' && pn.said === '8 apps.', JSON.stringify({ drawn: pn.drawn, locks: pn.locks, says: pn.says, said: pn.said }))
+  // (and Song since that evening: "Please put Spotify inside the Apps folder")
+  check('in it are the nine, in a list named Apps, set out by name as a Mac sets them out: Case Studies, Investor Portal, Notepad, the One-pager, QuickTime Player, Song, Updates, Weather and Write, seven along a line and Weather and Write under the first, each its icon, 59 across, over its name, set 13, and a seventh of the panel’s width from the next (111 and a half); no name is cut short, nor within three points of being (a sharper screen sets the same words a little wider)', pn.ids === IN.join(' ') && pn.ids === 'terminal portal notepad one-pager quicktime spotify updates weather write' && pn.names === A.IN_APPS.map(([, name]) => name).join(' | ') && pn.list === 'Apps' && pn.under && pn.rows === '7 2' && pn.firstUnder && pn.apart.length === 7 && pn.apart.every((d) => d > 111 && d < 112) && pn.icon === 59 && pn.type === '13px' && pn.cut === '' && pn.links === 0, JSON.stringify({ ids: pn.ids, names: pn.names, rows: pn.rows, apart: pn.apart, icon: pn.icon, cut: pn.cut }))
+  check('the apps are under their own icons, the two folders are folders and the one-pager is the page it was on the desk; Updates, which is locked to a visitor, has its lock and says so', pn.drawn === 'app folder app file app app folder app app' && pn.locks === 'updates' && pn.says === 'Case Studies | Investor Portal | Notepad | One-pager | QuickTime Player | Song | Updates, locked | Weather | Write' && pn.said === '9 apps.', JSON.stringify({ drawn: pn.drawn, locks: pn.locks, says: pn.says, said: pn.said }))
 
   // typing narrows them as it is typed, and Return opens the first
   await p.keyboard.type('we')
@@ -256,7 +259,7 @@ const check = (name, ok, detail = '') => {
   // the arrows move among them, Tab stays in the panel, and Return opens the one the keyboard is on
   const walk = []
   for (const key of ['ArrowDown', 'ArrowRight', 'ArrowRight', 'ArrowLeft', 'End', 'Home', 'ArrowDown', 'ArrowUp', 'ArrowUp', 'Tab', 'Shift+Tab', 'Shift+Tab', 'Tab', 'ArrowDown', 'ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowRight']) { await p.keyboard.press(key); walk.push((await panel()).caret) }
-  check('the arrows move among them: down from the field to the first, along the line and back, End and Home to its ends, down to the line under and up again, and up into the field from the first line; Tab goes from the field to the first and Shift Tab back, round from the field to the last and on to the field, and never out of the panel', walk.join(' ') === 'terminal portal notepad portal write terminal write terminal field terminal field write field terminal portal notepad one-pager quicktime' && (await panel()).inside, walk.join(' '))
+  check('the arrows move among them: down from the field to the first, along the line and back, End and Home to its ends, down to the line under and up again, and up into the field from the first line; Tab goes from the field to the first and Shift Tab back, round from the field to the last and on to the field, and never out of the panel', walk.join(' ') === 'terminal portal notepad portal write terminal weather terminal field terminal field write field terminal portal notepad one-pager quicktime' && (await panel()).inside, walk.join(' '))
   await p.keyboard.press('Enter')
   await p.waitForSelector('.wf[data-app="quicktime"][data-open]', { timeout: 15000 })
   await p.waitForTimeout(900)

@@ -1,6 +1,6 @@
 import type { AppId } from './apps'
 import { prefersReducedMotion } from './dom'
-import { FIXED, toDock } from './layout'
+import { FIXED, mayGoIn, putInFolder, toDock } from './layout'
 import { createStore } from './store'
 
 // An icon carried to the Dock, as a Mac's Dock takes one (Dom, 2 Dec: "Dropping an app into the tray doesn't work
@@ -98,7 +98,7 @@ function ghostOf(el: HTMLElement, id: string): HTMLElement {
 export interface Carry {
   /** The pointer has moved: the picture follows it, and the Dock parts where it would land. */
   move(ev: PointerEvent): void
-  /** Let go of: into the Dock where the gap is (true), or not over the Dock (false; the caller puts it on the desk). */
+  /** Let go of: into the Dock where the gap is, or into a folder it is over (true), or neither (false; the caller puts it on the desk). */
   drop(ev: PointerEvent): boolean
   /** The drag came to nothing: everything as it was. */
   cancel(): void
@@ -116,15 +116,32 @@ export function pickUp(el: HTMLElement, id: string, from: { x: number; y: number
   } else carrying.set({ id, fromDock: false, at: null })
   el.setAttribute('data-carried-from', '')
 
+  // A folder made on the desk that it is over, lit to say it would take it (Dom, 2 Dec, evening: "allow users to
+  // drag/drop files into these folders"): what is under the pointer, past the picture of what is carried
+  let over: HTMLElement | null = null
+  const folderAt = (x: number, y: number) => {
+    if (!mayGoIn(id)) return null
+    const under = document.elementsFromPoint(x, y).find((hit) => !ghost.contains(hit) && hit.closest('.desk__item[data-folder]'))
+    const folder = under?.closest<HTMLElement>('.desk__item[data-folder]') ?? null
+    return folder && folder !== el ? folder : null
+  }
+
   const follow = (x: number, y: number) => {
     ghost.style.transform = `translate(${x - from.x}px, ${y - from.y}px)`
-    const at = opts.dockable ? placeAt(x, y, el) : null
+    const folder = folderAt(x, y)
+    if (folder !== over) {
+      over?.removeAttribute('data-drop-target')
+      folder?.setAttribute('data-drop-target', '')
+      over = folder
+    }
+    const at = opts.dockable && !folder ? placeAt(x, y, el) : null
     const now = carrying.get()
     if (now && now.at !== at) carrying.set({ ...now, at })
   }
 
   const done = () => {
     el.removeAttribute('data-carried-from')
+    over?.removeAttribute('data-drop-target')
     ghost.remove()
   }
 
@@ -132,6 +149,13 @@ export function pickUp(el: HTMLElement, id: string, from: { x: number; y: number
     move: (ev) => follow(ev.clientX, ev.clientY),
     drop(ev) {
       follow(ev.clientX, ev.clientY)
+      // (into the folder it is over: it goes in, and leaves the desk, or the Dock)
+      const folder = over?.dataset.folder
+      if (folder) {
+        carrying.set(null)
+        done()
+        return putInFolder(folder, id)
+      }
       const at = carrying.get()?.at ?? null
       if (at === null) {
         carrying.set(null)

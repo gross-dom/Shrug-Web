@@ -42,12 +42,13 @@ const check = (name, ok, detail = '') => {
   // is not one of the line. So the line is measured without it, and Apps where it stands)
   const desk = await p.evaluate(() => { const items = [...document.querySelectorAll('.desk .desk__item')]; const rects = items.map((i) => i.getBoundingClientRect()); const dockTop = document.querySelector('.dock__shelf').getBoundingClientRect().top; return { ids: items.map((i) => i.dataset.desk).join(' '), says: items.map((i) => i.getAttribute('aria-label')).join(' | '), clear: rects.every((r) => r.bottom <= dockTop), drawn: items.every((i) => !!i.querySelector('svg')) } })
   // (the one-pager, Notepad and Write are in Apps since 2 Dec, and not out on the desk: Dom)
-  check('the desk has, down its right side: Accredited Investors Only, Portfolio, Wallpapers, Photo Booth, Song, YouTube, ModRetro, Hall of Fame', desk.ids === A.DESK.map(([id]) => id).join(' ') && desk.says === A.DESK.map(([, says]) => says).join(' | '), desk.says)
+  // (Song is in Apps since the evening of 2 Dec, and ModRetro, Photo Booth and Hall of Fame stand up the left over Apps: Dom)
+  check('the desk has, down its right side: Accredited Investors Only, Portfolio, Wallpapers, YouTube', desk.ids === A.DESK.map(([id]) => id).join(' ') && desk.says === A.DESK.map(([, says]) => says).join(' | '), desk.says)
   const corner = await p.evaluate(([bench, inBench]) => { const b = document.querySelector(`[data-desk="${bench}"]`); return { says: b?.getAttribute('aria-label') ?? null, name: b?.querySelector('.desk__name')?.textContent ?? null, drawn: !!b?.querySelector('.desk__icon svg'), alone: !!b && !b.closest('.desk') && !!b.closest('.desk-free') && b.closest('.desk__cell').hasAttribute('data-corner'), all: [...document.querySelectorAll('.desk__item')].map((i) => i.dataset.desk).join(' '), out: inBench.filter((id) => document.querySelector(`[data-desk="${id}"]`)).join(' ') } }, [A.APPS[0], A.IN_APPS.map(([id]) => id)])
-  check('and one thing more, which is not in the line: Apps, under its name. Updates, Investor Portal, QuickTime and Weather, Case Studies, Notepad, the one-pager and Write are not out on the desk (they are in it)', corner.says === A.APPS[1] && corner.name === 'Apps' && corner.drawn && corner.alone && corner.all === [...A.DESK.map(([id]) => id), A.APPS[0]].join(' ') && corner.out === '', JSON.stringify(corner))
-  // (27 Nov: nothing on the desk is ever drawn smaller, or brought closer together. There are eight of them in the
-  // line now (the one-pager, Notepad and Write went into Apps on 2 Dec), which is two lines on a screen 900 tall: four
-  // and four, beside one another, the first still at the right.
+  check('and, not in the line: Apps, under its name, with the three that stand over it. Updates, Investor Portal, QuickTime and Weather, Case Studies, Notepad, the one-pager, Write and Song are not out on the desk (they are in it)', corner.says === A.APPS[1] && corner.name === 'Apps' && corner.drawn && corner.alone && corner.all === [...A.DESK.map(([id]) => id), ...A.UP_LEFT.map(([id]) => id), A.APPS[0]].join(' ') && corner.out === '', JSON.stringify(corner))
+  // (27 Nov: nothing on the desk is ever drawn smaller, or brought closer together. There are four of them in the
+  // line now (the one-pager, Notepad and Write went into Apps on 2 Dec, and that evening Song too, and ModRetro, Photo
+  // Booth and Hall of Fame went up the left), which is one line on a screen 900 tall, and two on the shortest.
   // On a screen too short for that they are in as many lines as it takes, as even as can be made.
   // The first of them, Accredited Investors Only, has its name on two lines, so its place in the line is a line
   // of its name taller: how far apart they are is measured from the second to the third.
@@ -67,7 +68,8 @@ const check = (name, ok, detail = '') => {
       clear: rects.every((r) => r.bottom <= dock.top && r.left >= 0),
       firstRight: rects[0].left >= Math.max(...rects.map((r) => r.left)) - 1,
       first: Math.round(rects[1].top - rects[0].top),
-      pitch: Math.round(rects[2].top - rects[1].top),
+      // (two after the first in one line: the first's name is on two lines)
+      pitch: (() => { const i = rects.findIndex((r, n) => n > 0 && rects[n + 1] && Math.round(rects[n + 1].left) === Math.round(r.left)); return i < 0 ? null : Math.round(rects[i + 1].top - rects[i].top) })(),
       icon: Math.round(document.querySelector('.desk .desk__icon').getBoundingClientRect().height),
       named: [...document.querySelectorAll('.desk .desk__name')].every((n) => n.getBoundingClientRect().height >= 14),
       bench: {
@@ -85,32 +87,56 @@ const check = (name, ok, detail = '') => {
         icon: Math.round(folder.querySelector('.desk__icon').getBoundingClientRect().height),
         named: folder.querySelector('.desk__name').getBoundingClientRect().height >= 14,
       },
+      // The three up the left over Apps, from the top down: each one's middle across, its top, which column it is in,
+      // and whether any of them, or Apps, is on the art's widget or another of them
+      up: (() => {
+        const els = [...document.querySelectorAll('.desk-free [data-column] .desk__item')]
+        const rs = els.map((el) => el.getBoundingClientRect())
+        const widget = document.querySelector('.aw')
+        const w = widget && widget.getClientRects().length ? widget.getBoundingClientRect() : null
+        const all = [...rs, b]
+        const on = (x, y) => x.left < y.right && y.left < x.right && x.top < y.bottom && y.top < x.bottom
+        const order = els.map((el, i) => ({ id: el.dataset.desk, mid: Math.round(rs[i].left + rs[i].width / 2), top: Math.round(rs[i].top), left: Math.round(rs[i].left), bottom: Math.round(innerHeight - rs[i].bottom) })).sort((x, y) => x.left - y.left || x.top - y.top)
+        return { order, apps: { mid: Math.round(b.left + b.width / 2), top: Math.round(b.top) }, onWidget: !!w && all.some((r) => on(r, w)), onEachOther: all.some((x, i) => all.some((y, j) => i < j && on(x, y))), underBar: all.every((r) => r.top >= 34) }
+      })(),
     }
   })
+  /** The three up the left in one column over Apps, from the top ModRetro, Photo Booth and Hall of Fame: each on Apps'
+   * own middle, at the line's own spacing (96 from one's top to the next), the last 96 over Apps; on nothing. */
+  const upOver = (l) => l.up.order.map((x) => x.id).join(' ') === A.UP_LEFT.map(([id]) => id).join(' ') && l.up.order.every((x) => x.mid === l.up.apps.mid) && l.up.order.every((x, i) => (l.up.order[i + 1]?.top ?? l.up.apps.top) - x.top === 96) && !l.up.onWidget && !l.up.onEachOther && l.up.underBar
   /** Apps where it belongs: in the bottom left corner under its name, as far from the left edge and the foot as it
    * stood from the right and the foot until 2 Dec (10 and 10), beside the Dock and not on it, and with nothing of the
    * line over it or near it (the line is down the right). */
   const inCorner = (b) => b.left === 10 && b.bottom === 10 && b.level && b.besideLeft > 0 && !b.onDock && b.under === null && !b.touches && b.named
   const tall = await laid()
-  check('they are in two lines on a 1440 by 900 screen, as even as eight can be made, four and four, each with its icon, clear of the Dock', desk.clear && desk.drawn && tall.lines === 2 && tall.each === '4+4' && tall.firstRight && tall.pitch === 96 && tall.icon === 61 && tall.clear, JSON.stringify({ desk, tall }))
+  check('they are in one line on a 1440 by 900 screen, each with its icon, clear of the Dock', desk.clear && desk.drawn && tall.lines === 1 && tall.each === '4' && tall.firstRight && tall.pitch === 96 && tall.icon === 61 && tall.clear, JSON.stringify({ desk, tall }))
   check('the first of them, whose name is on two lines, has a line of its name more under it than the others have', tall.first === 111 && tall.named, JSON.stringify({ first: tall.first, pitch: tall.pitch }))
-  check('Apps is by itself in the bottom left corner of the desk, 10 from the left edge and 10 from the foot, beside the Dock and not on it, and nothing of the line is over it', inCorner(tall.bench), JSON.stringify(tall.bench))
+  check('Apps is in the bottom left corner of the desk, 10 from the left edge and 10 from the foot, beside the Dock and not on it, and nothing of the line is over it', inCorner(tall.bench), JSON.stringify(tall.bench))
+  check('up the left over it, in one column on its middle, at the line’s spacing: from the top ModRetro, Photo Booth and Hall of Fame, Hall of Fame 96 over Apps; none on another, nor on the art’s widget over them', upOver(tall), JSON.stringify(tall.up))
   check('and it is drawn the size the icons of the line are: nothing on the desk is larger or smaller than the rest', tall.bench.icon === tall.icon, JSON.stringify({ bench: tall.bench.icon, line: tall.icon }))
   await p.setViewportSize({ width: 1440, height: 1300 })
   await p.waitForTimeout(500)
   const single = await laid()
-  check('on a screen tall enough for all eight they are one line', single.lines === 1 && single.each === '8' && single.pitch === 96 && single.icon === 61 && single.named && single.clear, JSON.stringify(single))
-  check('…and Apps is still in its corner at the left, touching nothing', inCorner(single.bench), JSON.stringify(single.bench))
+  check('on a tall screen they are one line', single.lines === 1 && single.each === '4' && single.pitch === 96 && single.icon === 61 && single.named && single.clear, JSON.stringify(single))
+  check('…and Apps is still in its corner at the left, touching nothing, with the three in their column over it', inCorner(single.bench) && upOver(single), JSON.stringify({ bench: single.bench, up: single.up }))
   await p.setViewportSize({ width: 1280, height: 600 })
   await p.waitForTimeout(500)
   const short = await laid()
-  check('on a short screen the icons are the size and as far apart as they always are, in two lines beside one another as even as can be made (four and four), the first still at the right, each with its name, none under the Dock', short.lines === 2 && short.each === '4+4' && short.pitch === 96 && short.icon === 61 && short.firstRight && short.named && short.clear, JSON.stringify({ short }))
-  check('…and Apps is in its corner at the left, beside the Dock, touching nothing', inCorner(short.bench), JSON.stringify(short.bench))
+  check('on a short screen the icons are the size and as far apart as they always are, in one line, the first still at the right, each with its name, none under the Dock', short.lines === 1 && short.each === '4' && short.pitch === 96 && short.icon === 61 && short.firstRight && short.named && short.clear, JSON.stringify({ short }))
+  check('…and Apps is in its corner at the left, beside the Dock, touching nothing, the three in their column over it (the art’s widget is not shown on a screen this short)', inCorner(short.bench) && upOver(short), JSON.stringify({ bench: short.bench, up: short.up }))
   await p.setViewportSize({ width: 1280, height: 500 })
   await p.waitForTimeout(500)
   const shortest = await laid()
-  check('and on the shortest they are still that size, in as many lines as it takes and as even as can be made (three, three and two), none under the Dock', shortest.lines === 3 && shortest.each === '3+3+2' && shortest.clear && shortest.firstRight && shortest.pitch === 96 && shortest.icon === 61, JSON.stringify(shortest))
+  check('and on the shortest they are still that size, in as many lines as it takes and as even as can be made (two and two, the second line on the first’s rows), none under the Dock', shortest.lines === 2 && shortest.each === '2+2' && shortest.clear && shortest.firstRight && shortest.pitch === shortest.first && shortest.icon === 61, JSON.stringify(shortest))
   check('…with Apps still in its corner, beside the Dock, touching neither', inCorner(shortest.bench), JSON.stringify(shortest.bench))
+  // Where the column has not the height under the art's widget for all three, the rest stand in a second column to the
+  // right of the first, filled from the foot, rather than smaller or on the widget: 1280 by 660 shows the widget, and
+  // has room over Apps for two
+  await p.setViewportSize({ width: 1280, height: 660 })
+  await p.waitForTimeout(500)
+  const two = await laid()
+  const second = two.up.order
+  check('on a screen with the art’s widget and not the height for the three over Apps (1280 by 660), Hall of Fame and Photo Booth stand over Apps and ModRetro beside it in a second column, filled from the foot: at Apps’ foot, a place and the line’s air to its right; nothing on the widget or on another', second.map((x) => x.id).join(' ') === 'photobooth halloffame modretro' && second[0].mid === two.up.apps.mid && second[1].mid === two.up.apps.mid && second[2].left === 110 && second[2].bottom === 10 && !two.up.onWidget && !two.up.onEachOther, JSON.stringify(two.up))
   // (a narrow screen: the Dock, which is in the middle, comes nearly to the desk's sides, and there is less
   // beside it than Apps is wide)
   await p.setViewportSize({ width: A.DEVICES.narrow.w, height: A.DEVICES.narrow.h })
@@ -127,7 +153,7 @@ const check = (name, ok, detail = '') => {
   await A.apps(p)
   const B = A.APPS_PANEL
   const folder = await p.evaluate((B) => { const w = document.querySelector(B); const items = [...w.querySelectorAll('button.appsp__app')]; return { role: w.getAttribute('role'), label: w.getAttribute('aria-label'), page: document.title, windows: document.querySelectorAll('.wf[data-open]').length, list: w.querySelector('.appsp__grid')?.getAttribute('aria-label') ?? null, ids: items.map((b) => b.dataset.apps).join(' '), names: items.map((b) => b.querySelector('.appsp__name').textContent).join(' | '), says: items.map((b) => b.getAttribute('aria-label')).join(' | '), drawn: items.every((b) => !!b.querySelector('.appsp__icon svg')), across: new Set(items.map((b) => Math.round(b.getBoundingClientRect().top))).size, shown: items.every((b) => { const r = b.getBoundingClientRect(); const o = w.getBoundingClientRect(); return r.left >= o.left && r.right <= o.right && r.top >= o.top && r.bottom <= o.bottom }) } }, B)
-  check('a double-click on Apps lets it down, a panel under that name and no window: its eight icons, each under its name, in the order of their names (Case Studies, Investor Portal, Notepad, One-pager, QuickTime Player, Updates, Weather, Write), in two lines: seven along the first, and Write under them', folder.role === 'dialog' && folder.label === 'Apps' && folder.windows === 0 && folder.page === 'Shrug' && folder.list === 'Apps' && folder.ids === A.IN_APPS.map(([id]) => id).join(' ') && folder.names === A.IN_APPS.map(([, name]) => name).join(' | ') && folder.drawn && folder.across === 2 && folder.shown, JSON.stringify(folder))
+  check('a double-click on Apps lets it down, a panel under that name and no window: its nine icons, each under its name, in the order of their names (Case Studies, Investor Portal, Notepad, One-pager, QuickTime Player, Song, Updates, Weather, Write), in two lines: seven along the first, and Weather and Write under them', folder.role === 'dialog' && folder.label === 'Apps' && folder.windows === 0 && folder.page === 'Shrug' && folder.list === 'Apps' && folder.ids === A.IN_APPS.map(([id]) => id).join(' ') && folder.names === A.IN_APPS.map(([, name]) => name).join(' | ') && folder.drawn && folder.across === 2 && folder.shown, JSON.stringify(folder))
   check('each says its name, and Updates that it is locked, for someone who is not one of Shrug’s LPs', folder.says === A.IN_APPS.map(([id, name]) => (id === 'updates' ? `${name}, locked` : name)).join(' | '), folder.says)
   check('Apps is not in the Dock while it is up', (await dock(p)) === A.DOCK_IDS.join(' '), await dock(p))
   // (QuickTime Player's icon in it, looked at while the panel is up: it is checked with the player, below)
@@ -142,18 +168,18 @@ const check = (name, ok, detail = '') => {
     opened.push(`${id}: ${(await front(p)) === windowOf(id) && (await p.locator(B).count()) === 0 ? await p.evaluate((id) => document.querySelector(`.wf[data-app="${id}"]`).getAttribute('aria-label'), windowOf(id)) : 'not opened'}`)
     if ((await front(p)) === windowOf(id)) await close(p, windowOf(id))
   }
-  check('one click on each of the eight opens its own window, in front, and the panel goes: Case Studies, Investor Portal, Notepad, the one-pager in Preview, QuickTime Player, Updates, Weather and Write', opened.join(' | ') === A.IN_APPS.map(([id, name]) => `${id}: ${id === 'one-pager' ? 'Preview' : name}`).join(' | ') && (await front(p)) === null, opened.join(' | '))
+  check('one click on each of the nine opens its own window, in front, and the panel goes: Case Studies, Investor Portal, Notepad, the one-pager in Preview, QuickTime Player, Song, Updates, Weather and Write', opened.join(' | ') === A.IN_APPS.map(([id, name]) => `${id}: ${id === 'one-pager' ? 'Preview' : name}`).join(' | ') && (await front(p)) === null, opened.join(' | '))
 
   // (Case Studies, Notepad and Write, which were in the Dock or out on the desk until 2 Dec, stand in the Dock after
   // its rule while they are open, as any app does that is not kept there, and leave it when they are closed)
   const guests = []
-  for (const id of ['terminal', 'notepad', 'write']) {
+  for (const id of ['terminal', 'notepad', 'write', 'spotify']) {
     await openFromBench(p, id)
     guests.push(`${id}: ${await dock(p)}`)
     await close(p, id)
     guests.push(`${id} closed: ${await dock(p)}`)
   }
-  check('Case Studies, Notepad and Write, opened from Apps, are in the Dock after its rule while they are open, with the mark of something running, and leave it when closed', guests.join(' / ') === ['terminal', 'notepad', 'write'].map((id) => `${id}: ${A.DOCK_IDS.join(' ')} | ${id}* / ${id} closed: ${A.DOCK_IDS.join(' ')}`).join(' / '), guests.join(' / '))
+  check('Case Studies, Notepad, Write and Song, opened from Apps, are in the Dock after its rule while they are open, with the mark of something running, and leave it when closed', guests.join(' / ') === ['terminal', 'notepad', 'write', 'spotify'].map((id) => `${id}: ${A.DOCK_IDS.join(' ')} | ${id}* / ${id} closed: ${A.DOCK_IDS.join(' ')}`).join(' / '), guests.join(' / '))
 
   // ---- QuickTime Player, under its own icon, which is in Apps now and not out on the desk (Dom, 30 Nov and 1 Dec)
   await openFromBench(p, 'quicktime')
@@ -201,10 +227,13 @@ const check = (name, ok, detail = '') => {
   // ---- Song, which was Spotify (Dom, 30 Nov: "New names for apps: Song (Spotify), Own (Art), Read (Books)").
   //      The name is the app's on the desk: what is in it is laid out as Spotify is (Dom's screenshots of it
   //      are the look), and it plays through Spotify's own player, which is still called Spotify's
-  await openFromDesk(p, 'spotify')
+  // (it is in Apps since the evening of 2 Dec: Dom, "Please put Spotify inside the Apps folder". Its name there is read first)
+  await A.apps(p)
+  const songInApps = await p.locator(`${A.inApps('spotify')} .appsp__name`).textContent()
+  await openFromBench(p, 'spotify')
   const S = '.wf[data-app="spotify"]'
-  const named = await p.evaluate((S) => ({ icon: document.querySelector('[data-desk="spotify"] .desk__name').textContent, window: document.querySelector(S).getAttribute('aria-label'), lights: [...document.querySelectorAll(`${S} .wf__light`)].map((b) => b.getAttribute('aria-label')).join(' | '), page: document.title, menu: document.querySelector('.menubar .menubar__title[aria-label="Song menu"]')?.textContent.trim() ?? null, items: [...document.querySelectorAll('.menubar .menu__item')].map((b) => b.textContent.trim()).filter((x) => /Song|Spotify|Jukebox/.test(x)).join(' | '), bar: document.querySelector('.menubar').textContent }), S)
-  check('it is called Song wherever the desk names it: under its icon, on its window and its three lights, in the page’s title, at the head of the menu bar and in the menus there (Hide Song, Quit Song, and Song among the windows); nothing in the menu bar says Spotify', named.icon === 'Song' && named.window === 'Song' && named.lights === 'Close Song | Minimize Song | Zoom Song' && named.page === 'Song · Shrug' && named.menu === 'Song' && named.items === 'Hide Song | Quit Song | Song' && !/Spotify/.test(named.bar), JSON.stringify({ ...named, bar: undefined }))
+  const named = await p.evaluate((S) => ({ icon: document.querySelector('[data-desk="spotify"] .desk__name')?.textContent ?? null, window: document.querySelector(S).getAttribute('aria-label'), lights: [...document.querySelectorAll(`${S} .wf__light`)].map((b) => b.getAttribute('aria-label')).join(' | '), page: document.title, menu: document.querySelector('.menubar .menubar__title[aria-label="Song menu"]')?.textContent.trim() ?? null, items: [...document.querySelectorAll('.menubar .menu__item')].map((b) => b.textContent.trim()).filter((x) => /Song|Spotify|Jukebox/.test(x)).join(' | '), bar: document.querySelector('.menubar').textContent }), S)
+  check('it is called Song wherever the desk names it: under its icon in Apps (and it is not out on the desk), on its window and its three lights, in the page’s title, at the head of the menu bar and in the menus there (Hide Song, Quit Song, and Song among the windows); nothing in the menu bar says Spotify', named.icon === null && songInApps === 'Song' && named.window === 'Song' && named.lights === 'Close Song | Minimize Song | Zoom Song' && named.page === 'Song · Shrug' && named.menu === 'Song' && named.items === 'Hide Song | Quit Song | Song' && !/Spotify/.test(named.bar), JSON.stringify({ ...named, bar: undefined }))
   const sp = () =>
     p.evaluate((S) => {
       const w = document.querySelector(S)
