@@ -236,6 +236,23 @@ function deskIcons(viewport: Size): Rect {
   return { x: viewport.w - right - w, y: top, w, h: each * pitch - gap + DESK_ICONS.tall }
 }
 
+/** Apps, by itself in the desk's bottom left corner (Dom, 2 Dec: "Can you put the Apps app in the other bottom
+ * corner?"): where it is drawn, or where the stylesheet puts it (10 from the left and the foot, higher over the
+ * Dock's end on a narrow screen: Surface.tsx) if the desk has not been drawn yet. Null in 2002, whose Bench folder
+ * is at the bottom right under the line of icons, and where it has been dragged somewhere of its own (a window on a
+ * Mac does not keep clear of an icon put somewhere). A window keeps off it as it keeps off the icons. */
+function deskCorner(viewport: Size): Rect | null {
+  if (pile() || typeof document === 'undefined') return null
+  const el = document.querySelector<HTMLElement>('.desk-free .desk__cell[data-corner="left"] .desk__item')
+  const r = el?.getBoundingClientRect()
+  if (r) return r.width > 0 && r.height > 0 ? { x: r.left, y: r.top, w: r.width, h: r.height } : null
+  if (document.querySelector('.desk-free [data-desk="apps"]')) return null
+  // (an icon and its name on one line, as Apps' is: its place in the line less the air under it)
+  const tall = DESK_ICONS.pitch - DESK_ICONS.gap
+  const foot = 10 + (viewport.w < BENCH.under ? BENCH.lift + 3 : 0)
+  return { x: 10, y: viewport.h - foot - tall, w: DESK_ICONS.wide, h: tall }
+}
+
 /** The smallest screen the desk's widget is shown on: under it the room is the
  * windows' (the stylesheet says the same: styles/os.css, .sf). It is as wide
  * as leaves the widget clear of the conversation where that first opens. */
@@ -284,7 +301,8 @@ function placed(id: AppId, s: WM): Rect {
   const others = APP_IDS.filter((other) => other !== id && isShowing(s.wins[other])).map((other) => geometry(s.wins[other], s.viewport, false))
   const icons = deskIcons(s.viewport)
   const widget = deskWidget(s.viewport)
-  const things = widget ? [icons, widget] : [icons]
+  const corner = deskCorner(s.viewport)
+  const things = [icons, ...(widget ? [widget] : []), ...(corner ? [corner] : [])]
   /** How much of a place is on other windows, how much on what is kept on the desk, and how much of its size the window gives up for it. */
   const over = (r: Rect) => others.reduce((sum, other) => sum + shared(r, other), 0)
   const kept = (r: Rect) => things.reduce((sum, thing) => sum + shared(r, thing), 0)
@@ -308,10 +326,12 @@ function placed(id: AppId, s: WM): Rect {
     const narrower: Rect[] = []
     if (on.includes(icons) && icons.x - gap - w >= box.x) whole.push({ ...spot, x: Math.round(icons.x - gap - w) })
     if (widget && on.includes(widget) && widget.x + widget.w + gap + w <= box.x + box.w) whole.push({ ...spot, x: Math.round(widget.x + widget.w + gap) })
-    const y = Math.round(Math.max(...on.map((thing) => thing.y + thing.h)) + gap)
+    // (under what is at the desk's head; Apps, at its foot, is kept clear of below: offCorner)
+    const high = on.filter((thing) => thing !== corner)
+    const y = Math.round(Math.max(...high.map((thing) => thing.y + thing.h)) + gap)
     const left = Math.min(h, box.y + box.h - y)
-    if (left === h) whole.push({ ...spot, y })
-    else if (spec.resizable && !spec.whole && left >= spec.min.h && left >= h * 0.75) shorter.push({ ...spot, y, h: left })
+    if (high.length && left === h) whole.push({ ...spot, y })
+    else if (high.length && spec.resizable && !spec.whole && left >= spec.min.h && left >= h * 0.75) shorter.push({ ...spot, y, h: left })
     const slim = Math.floor(icons.x - gap - box.x)
     if (on.includes(icons) && spec.slim && slim < w && slim >= spec.slim) narrower.push({ ...spot, x: box.x, w: slim })
     // (or between the widget and the icons, where the two leave less than its width between them and as much
@@ -327,7 +347,18 @@ function placed(id: AppId, s: WM): Rect {
     // (and on a desk with no room even for that, a small one whose icons are in two lines, at that least width
     // against the far side: on the icons by as little as it can be, where its full width would cover them)
     const least: Rect | null = on.includes(icons) && spec.slim && spec.slim < w ? { ...spot, x: box.x, w: spec.slim } : null
-    return pick(whole) ?? pick(shorter) ?? pick(narrower) ?? (least && kept(least) < kept(spot) ? least : spot)
+    return offCorner(pick(whole) ?? pick(shorter) ?? pick(narrower) ?? (least && kept(least) < kept(spot) ? least : spot))
+  }
+
+  /** A place on Apps in the desk's bottom left corner, moved clear of it: beside it, where that is clear of the
+   * rest, or else made shorter to end over it (a window that cannot be sized is left as it is). */
+  const offCorner = (spot: Rect): Rect => {
+    if (!corner || shared(spot, corner) === 0) return spot
+    const rest = things.filter((thing) => thing !== corner)
+    const beside = { ...spot, x: Math.round(corner.x + corner.w + gap) }
+    if (beside.x + beside.w <= box.x + box.w && rest.every((thing) => shared(beside, thing) <= shared(spot, thing))) return beside
+    const above = Math.floor(corner.y - gap - spot.y)
+    return spec.resizable && !spec.whole && above >= Math.min(spec.min.h, h) && above >= h * 0.75 ? { ...spot, h: above } : spot
   }
 
   const edge = 16

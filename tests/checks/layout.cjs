@@ -49,12 +49,13 @@ const check = (name, ok, detail = '') => {
   // by itself in the desk's bottom right corner. Dom, 30 Nov)
   const VIEW = p.viewportSize()
   const bench = (s) => s.free.find((i) => i.id === 'apps')
-  const cornered = (s) => !!bench(s) && bench(s).corner && bench(s).x > VIEW.width - 110 && bench(s).y > VIEW.height - 110
+  // (the bottom left since 2 Dec: Dom, "Can you put the Apps app in the other bottom corner?")
+  const cornered = (s) => !!bench(s) && bench(s).corner && bench(s).x < 110 && bench(s).y > VIEW.height - 110
   const asItComes = (s) => s.dock === DOCK && s.line === LINE && s.free.length === 1 && cornered(s)
 
   // ---- as it comes
   let s = await state()
-  check('as it comes: the Dock’s apps in their order, the desk’s icons in a line down the right, and none with a place of its own: Apps alone is out of the line, in the desk’s bottom right corner', asItComes(s), JSON.stringify(s))
+  check('as it comes: the Dock’s apps in their order, the desk’s icons in a line down the right, and none with a place of its own: Apps alone is out of the line, in the desk’s bottom left corner', asItComes(s), JSON.stringify(s))
 
   // ---- about the desk
   await dragTo('[data-desk="spotify"]', 600, 300)
@@ -179,6 +180,145 @@ const check = (name, ok, detail = '') => {
   check('logged out, the desk is as it comes, Apps back in its corner', asItComes(s), JSON.stringify(s))
   check('nothing went wrong on the way', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
   void arranged
+  await t.ctx.close()
+
+  // ---- Carried as a Mac carries an icon to its Dock (Dom, 2 Dec: "Dropping an app into the tray doesn't work
+  // properly. The icons should move around it as you move past them and it should be raised/shown in front of the
+  // tray rather than behind"; src/os/carry.ts). Whatever is carried is in front of everything for the whole of the
+  // drag, what is pressed at its middle included: the Dock's tray and an open window. Over the Dock, or a little
+  // above it, the Dock's icons part where it would land, the tray grows by one icon and its air and stays in the
+  // middle, and the gap follows the pointer; carried away, the gap closes. Let go, it is put exactly where the gap
+  // was. Taken out of the Dock, its place is the gap at once, and the same parting follows it along the Dock. With
+  // less motion nothing slides. Logged in, each is kept over a reload
+  t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty' })
+  p = t.page
+  await p.waitForTimeout(1800)
+  await p.locator('.menubar__login').click()
+  await p.locator('.account input[type=email]').fill('sam@example.test')
+  await p.keyboard.press('Enter'); await p.waitForTimeout(900)
+  await p.keyboard.type('246810'); await p.waitForTimeout(1500)
+  await p.keyboard.type('4155550135'); await p.keyboard.press('Enter'); await p.waitForTimeout(900)
+  await p.keyboard.type('246810'); await p.waitForTimeout(1500)
+  await p.locator('.account input[type=text]').fill('Sam Ortiz'); await p.locator('.account__go').click(); await p.waitForTimeout(1800)
+  // (a window open, which the icon is carried over on its way)
+  await p.locator('.dock [data-dock-app="finder"]').click()
+  await p.waitForSelector('.wf[data-app="finder"][data-open]', { timeout: 15000 })
+  await p.waitForTimeout(900)
+  /** The Dock as it is drawn while something is carried: its kept icons, the gap if one is open (`_`), the tray's
+   * width and how far its middle is from the screen's, the open gap's box, and what is carried and what is pressed
+   * at the carried picture's middle. */
+  const carriedNow = () => p.evaluate(() => {
+    const shelf = document.querySelector('.dock__shelf')
+    const r = shelf.getBoundingClientRect()
+    const order = [...shelf.children].filter((el) => (el.matches('.dock__gap') && el.getBoundingClientRect().width > 1) || (el.matches('[data-dock-item]:not([data-guest]):not([data-away])'))).map((el) => (el.matches('.dock__gap') ? '_' : el.dataset.dockApp)).join(' ')
+    const gap = shelf.querySelector('.dock__gap[data-open]')?.getBoundingClientRect() ?? null
+    const ghost = document.querySelector('.carried')
+    const g = ghost?.getBoundingClientRect()
+    const hit = g ? document.elementFromPoint(g.left + g.width / 2, g.top + Math.min(g.height, 64) / 2) : null
+    return { order, wide: Math.round(r.width), off: Math.round(r.left + r.width / 2 - innerWidth / 2), gap: gap ? { left: Math.round(gap.left), wide: Math.round(gap.width), mid: Math.round(gap.left + gap.width / 2) } : null, carried: ghost?.dataset.carried ?? null, front: !!hit && !!ghost && ghost.contains(hit) }
+  })
+  const at = async (sel) => { const r = await p.locator(sel).boundingBox(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } }
+  // (the pointer away from the Dock first, where it would swell its icons, so that each is measured at its own size)
+  const away_ = async () => { await p.mouse.move(700, 120); await p.waitForTimeout(600) }
+  const KEPT = 'finder messages notes mail workspace store books myvip'
+  await away_()
+  const rest = await carriedNow()
+  // From the desk's line: Hall of Fame, over the open window, over the Dock between Mail and WS, along it, away
+  const hall = await at('[data-desk="halloffame"] .desk__icon')
+  const mailAt = await at('.dock [data-dock-app="mail"]')
+  const wsAt = await at('.dock [data-dock-app="workspace"]')
+  const bookAt = await at('.dock [data-dock-app="books"]')
+  await p.mouse.move(hall.x, hall.y)
+  await p.mouse.down()
+  await p.mouse.move(hall.x - 30, hall.y + 10, { steps: 4 })
+  const onDesk = await carriedNow()
+  const win = await p.locator('.wf[data-app="finder"]').boundingBox()
+  await p.mouse.move(win.x + win.width / 2, win.y + win.height / 2, { steps: 12 })
+  const onWindow = await carriedNow()
+  const between = (mailAt.x + wsAt.x) / 2
+  await p.mouse.move(between, mailAt.y - 4, { steps: 16 })
+  await p.waitForTimeout(450)
+  const overDock = await carriedNow()
+  check('an icon carried from the desk is in front of everything for the whole of the drag: on the desk, over an open window and over the Dock’s tray, it is what is pressed at its middle', onDesk.carried === 'halloffame' && onDesk.front && onWindow.front && overDock.front, JSON.stringify({ desk: onDesk.front, window: onWindow.front, dock: overDock.front }))
+  check('over the Dock, its icons part where it would land, between Mail and WS: the gap is one icon and its air wide (66), under the pointer, the tray is that much wider and still in the middle of the screen', overDock.order === 'finder messages notes mail _ workspace store books myvip' && overDock.gap?.wide === 66 && Math.abs(overDock.gap.mid - between) <= 33 && overDock.wide === rest.wide + 66 && Math.abs(overDock.off) <= 1, JSON.stringify({ rest: rest.wide, overDock }))
+  // (over Read's left half: the gap opens before it)
+  await p.mouse.move(bookAt.x - 20, bookAt.y - 4, { steps: 12 })
+  await p.waitForTimeout(450)
+  const along = await carriedNow()
+  check('carried along the Dock, the gap follows the pointer: past Own and the store, it is before Read, under the pointer, and the tray is still one icon wider and in the middle', along.order === 'finder messages notes mail workspace store _ books myvip' && Math.abs(along.gap.mid - (bookAt.x - 20)) <= 33 && along.wide === rest.wide + 66 && Math.abs(along.off) <= 1, JSON.stringify(along))
+  await p.mouse.move(bookAt.x, bookAt.y - 240, { steps: 10 })
+  await p.waitForTimeout(450)
+  const away = await carriedNow()
+  check('carried away from the Dock again, the gap closes and the tray is as it was; it is still carried, in front', away.order === KEPT && away.gap === null && away.wide === rest.wide && away.front, JSON.stringify(away))
+  await p.mouse.move(between, mailAt.y - 4, { steps: 12 })
+  await p.waitForTimeout(450)
+  const gapWas = (await carriedNow()).gap
+  await p.mouse.up()
+  await p.waitForTimeout(700)
+  const landed = await p.evaluate(() => { const el = document.querySelector('.dock [data-dock-app="halloffame"]'); const r = el?.getBoundingClientRect(); return { left: r ? Math.round(r.left) : null, ghost: document.querySelectorAll('.carried').length, gaps: document.querySelectorAll('.dock__gap').length, desk: !!document.querySelector('[data-desk="halloffame"]'), order: [...document.querySelectorAll('.dock [data-dock-item]:not([data-guest])')].map((b) => b.dataset.dockApp).join(' ') } })
+  check('let go, it is put in the gap, exactly where the gap was (its place in the Dock is where the gap stood), and leaves the desk; nothing carried is left over', landed.order === 'finder messages notes mail halloffame workspace store books myvip' && !!gapWas && Math.abs(landed.left - gapWas.left) <= 1 && landed.ghost === 0 && landed.gaps === 0 && !landed.desk, JSON.stringify({ gapWas, landed }))
+  // Along the Dock itself: Messages, taken out of its place and put between Read and .VIP
+  await away_()
+  const before = await carriedNow()
+  const msg = await at('.dock [data-dock-app="messages"]')
+  await p.mouse.move(msg.x, msg.y)
+  await p.mouse.down()
+  await p.mouse.move(msg.x + 8, msg.y - 2, { steps: 2 })
+  const lifted = await carriedNow()
+  check('taken out of the Dock, its place is the gap at once: nothing else moves, the tray is as wide as it was, and it is in front of the tray', lifted.carried === 'messages' && lifted.order === 'finder _ notes mail halloffame workspace store books myvip' && lifted.wide === before.wide && lifted.front, JSON.stringify({ before: before.wide, lifted }))
+  const vipAt = await at('.dock [data-dock-app="myvip"]')
+  const readAt = await at('.dock [data-dock-app="books"]')
+  // (over Read's right half: the gap opens after it, before .VIP)
+  const mid = readAt.x + 20 + 0 * vipAt.x
+  await p.mouse.move(mid, msg.y - 6, { steps: 20 })
+  await p.waitForTimeout(450)
+  const moving = await carriedNow()
+  check('carried along the Dock, the same parting follows it: the gap is between Read and .VIP, and the tray as wide as with it in its place', moving.order === 'finder notes mail halloffame workspace store books _ myvip' && moving.wide === before.wide && moving.front, JSON.stringify(moving))
+  const gapThen = moving.gap
+  await p.mouse.up()
+  await p.waitForTimeout(700)
+  const moved = await p.evaluate(() => { const r = document.querySelector('.dock [data-dock-app="messages"]').getBoundingClientRect(); return { left: Math.round(r.left), order: [...document.querySelectorAll('.dock [data-dock-item]:not([data-guest])')].map((b) => b.dataset.dockApp).join(' ') } })
+  check('let go, it takes that place, exactly where the gap was', moved.order === 'finder notes mail halloffame workspace store books messages myvip' && Math.abs(moved.left - gapThen.left) <= 1, JSON.stringify({ gapThen, moved }))
+  const keptNow = (await state()).dock
+  await p.reload({ waitUntil: 'load' })
+  await p.waitForTimeout(2200)
+  check('after a reload, both are as they were put: their Dock is kept', (await state()).dock === keptNow && keptNow === 'finder notes mail halloffame workspace store books messages myvip', `${keptNow} / ${(await state()).dock}`)
+  check('nothing went wrong on the way (carried)', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
+  await t.ctx.close()
+
+  // With less motion: the gap opens and moves at once, with nothing sliding, and the icon is put at once
+  t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty', reducedMotion: true })
+  p = t.page
+  await p.waitForTimeout(1800)
+  const yt = await at('[data-desk="youtube"] .desk__icon')
+  const mail3 = await at('.dock [data-dock-app="mail"]')
+  await p.mouse.move(yt.x, yt.y)
+  await p.mouse.down()
+  await p.mouse.move(yt.x - 20, yt.y + 10, { steps: 3 })
+  await p.mouse.move(mail3.x - 30, mail3.y - 4, { steps: 10 })
+  await p.waitForTimeout(40)
+  const still = await p.evaluate(() => { const gap = document.querySelector('.dock__gap[data-open]'); return { wide: gap ? Math.round(gap.getBoundingClientRect().width) : null, ease: gap ? getComputedStyle(gap).transitionDuration : null } })
+  await p.mouse.up()
+  await p.waitForTimeout(120)
+  const putNow = await p.evaluate(() => ({ dock: [...document.querySelectorAll('.dock [data-dock-item]:not([data-guest])')].map((b) => b.dataset.dockApp).join(' '), ghost: document.querySelectorAll('.carried').length }))
+  check('with less motion the gap is open at once, with nothing sliding, and let go the icon is in its place at once', still.wide === 66 && still.ease === '0s' && putNow.dock === 'finder messages notes youtube mail workspace store books myvip' && putNow.ghost === 0, JSON.stringify({ still, putNow }))
+  await t.ctx.close()
+
+  // A file stays on the desk: carried over the Dock it is in front of it, and the Dock does not part for it
+  t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty' })
+  p = t.page
+  await p.waitForTimeout(1800)
+  const walls = await at('[data-desk="wallpapers"] .desk__icon')
+  const mail4 = await at('.dock [data-dock-app="mail"]')
+  await p.mouse.move(walls.x, walls.y)
+  await p.mouse.down()
+  await p.mouse.move(walls.x - 20, walls.y + 10, { steps: 3 })
+  await p.mouse.move(mail4.x, mail4.y - 4, { steps: 14 })
+  await p.waitForTimeout(400)
+  const folder = await carriedNow()
+  await p.mouse.up()
+  await p.waitForTimeout(600)
+  check('a folder carried over the Dock is in front of it, and the Dock does not part for it: a folder stays on the desk', folder.front && folder.gap === null && folder.order === KEPT && (await state()).dock === DOCK, JSON.stringify(folder))
   await t.ctx.close()
 
   await browser.close()

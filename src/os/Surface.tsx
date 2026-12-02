@@ -35,6 +35,7 @@ import { Dock } from './Dock'
 import { dockPoint } from './dom'
 import { focusFirst } from './focus'
 import { held } from './held'
+import { carrying, pickUp, type Carry } from './carry'
 import { deskOf, dockable, dropOnDesk, layout, toDock, type Spot } from './layout'
 import { AppIcon, FolderIcon, OnePagerIcon } from './icons'
 import { MenuBar } from './MenuBar'
@@ -181,6 +182,7 @@ function launch(id: AppId) {
 
 function DeskIcons() {
   const [picked, setPicked] = useState<string | null>(null)
+  const then = useStore(era, (e) => e.is === '2002')
   const items = useDesk()
   // An LP who has just logged in is shown their folder: it is picked, as the note beside it says it is open
   const opened = useStore(unlocked, (s) => s?.at ?? 0)
@@ -199,8 +201,11 @@ function DeskIcons() {
     return () => document.removeEventListener('pointerdown', away)
   }, [picked])
   // Those with no place of their own are in the line down the right; one that has been dragged is where it was
-  // put. Apps is neither until it is dragged: it stands by itself at the desk's bottom right, where the Bench
-  // folder did (Dom, 30 Nov and 1 Dec)
+  // put. Apps is neither until it is dragged: it stands by itself in the desk's bottom left corner (Dom, 2 Dec: "Can
+  // you put the Apps app in the other bottom corner?"; it stood at the bottom right, where the Bench folder did, from
+  // 30 Nov). 2002's Bench folder is still at the bottom right. Where it stands is the stylesheet's (styles/os.css,
+  // .desk-free [data-corner]), so a layout kept before has it in its new corner, unless it was dragged somewhere
+  // of its own, which is kept
   const lined = items.filter((item) => !spots[item.id] && item.id !== 'apps')
   const placed = items.filter((item) => spots[item.id] || item.id === 'apps')
   // How many of them to a line: all of them where the desk is tall enough, and otherwise shared evenly
@@ -215,7 +220,9 @@ function DeskIcons() {
   useLayoutEffect(() => {
     const shelf = document.querySelector<HTMLElement>('.dock__shelf')
     if (!shelf) return
-    const measure = () => setCrowded(shelf.getBoundingClientRect().right > window.innerWidth - 10 - DESK_ICONS.wide)
+    // (the Dock is in the middle of the screen's foot, so it reaches the left corner as it reaches the right. Not
+    // while it has parted for an icon being carried to it: os/carry.ts)
+    const measure = () => !carrying.get() && setCrowded(shelf.getBoundingClientRect().right > window.innerWidth - 10 - DESK_ICONS.wide)
     measure()
     const seen = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null
     seen?.observe(shelf)
@@ -245,6 +252,9 @@ function DeskIcons() {
       return !!r && dockable(id) && ev.clientX >= r.left - 12 && ev.clientX <= r.right + 12 && ev.clientY >= r.top - 14
     }
     let moved = false
+    // (today it is carried as a Mac carries an icon: in front of everything, and the Dock parts for an app where it
+    // would land: os/carry.ts, Dom, 2 Dec. 2002's desk keeps the drag it had)
+    let lifted: Carry | null = null
     const move = (ev: PointerEvent) => {
       const dx = ev.clientX - from.x
       const dy = ev.clientY - from.y
@@ -252,9 +262,11 @@ function DeskIcons() {
       if (!moved) {
         moved = true
         press.current.dragged = true
-        el.setAttribute('data-dragging', '')
         document.documentElement.setAttribute('data-wm-busy', '')
+        if (then) el.setAttribute('data-dragging', '')
+        else lifted = pickUp(el, id, from, { fromDock: false, dockable: dockable(id) })
       }
+      if (lifted) return lifted.move(ev)
       el.style.transform = `translate(${dx}px, ${dy}px)`
       shelf()?.toggleAttribute('data-drop', overDock(ev))
     }
@@ -267,8 +279,11 @@ function DeskIcons() {
       el.removeAttribute('data-dragging')
       document.documentElement.removeAttribute('data-wm-busy')
       shelf()?.removeAttribute('data-drop')
+      if (lifted && ev.type === 'pointercancel') return lifted.cancel()
       if (ev.type === 'pointercancel') return
-      if (overDock(ev)) {
+      // (let go over the Dock where it has parted, it is put in the gap)
+      if (lifted && lifted.drop(ev)) return
+      if (!lifted && overDock(ev)) {
         // Into the Dock, before whichever of its icons is to the right of where it was dropped
         const before = [...(shelf()?.querySelectorAll<HTMLElement>('[data-dock-item]:not([data-guest])') ?? [])].filter((icon) => icon.getBoundingClientRect().left + icon.getBoundingClientRect().width / 2 < ev.clientX).length
         return toDock(id as AppId, before)
@@ -286,7 +301,7 @@ function DeskIcons() {
   }
 
   const icon = (item: DeskItem, spot?: Spot, at?: { line: number; row: number }) => (
-    <li key={item.id} className="desk__cell" data-corner={!spot && !at ? '' : undefined} style={spot ? { right: Math.max(8, spot.r), top: Math.max(34, spot.t) } : at ? { gridColumn: at.line, gridRow: at.row } : lifted ? { bottom: BENCH.lift + 13 } : undefined}>
+    <li key={item.id} className="desk__cell" data-corner={!spot && !at ? (then ? '' : 'left') : undefined} style={spot ? { right: Math.max(8, spot.r), top: Math.max(34, spot.t) } : at ? { gridColumn: at.line, gridRow: at.row } : lifted ? { bottom: BENCH.lift + 13 } : undefined}>
       <button
         type="button"
         className="desk__item"

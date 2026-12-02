@@ -2692,10 +2692,17 @@ html[data-wm-busy] .dock__item .dock__label {
   pointer-events: auto;
 }
 
-/* (Apps, until it is put somewhere: by itself at the desk's bottom right, beside the Dock. In 2002, the Bench folder) */
+/* (Apps, until it is put somewhere: by itself at the desk's bottom left, beside the Dock, as far from the left and
+   the foot as it stood from the right and the foot until 2 Dec (Dom: "Can you put the Apps app in the other bottom
+   corner?"). In 2002, the Bench folder, still at the bottom right) */
 .desk-free .desk__cell[data-corner] {
   right: 10px;
   bottom: 10px;
+}
+
+.desk-free .desk__cell[data-corner='left'] {
+  right: auto;
+  left: 10px;
 }
 
 /* (an icon being carried is over everything, the Dock it may be on its way to included: the desk it
@@ -2711,6 +2718,54 @@ html[data-wm-busy] .dock__item .dock__label {
   opacity: 0.86;
   pointer-events: none;
   transition: none;
+}
+
+/* An icon carried today (os/carry.ts; Dom, 2 Dec: "it should be raised/shown in front of the tray rather than
+   behind"): a picture of it follows the pointer at the top of the desktop, in front of the Dock and of every window,
+   and the icon itself stays where it was, faded, as a Mac leaves it. One carried out of the Dock leaves its place
+   there at once: its place is the gap */
+.carried {
+  position: fixed;
+  z-index: 2147483000;
+  margin: 0;
+  opacity: 0.9;
+  cursor: default;
+  transition: none;
+  will-change: transform;
+}
+
+.desk__item[data-carried-from] {
+  opacity: 0.4;
+}
+
+.dock__item[data-away] {
+  width: 0;
+  visibility: hidden;
+}
+
+/* The Dock parting for it: a gap before each of its icons, the one where it would land open by one icon and its
+   air; the tray grows by as much and, being in the middle, stays there. The gap follows the pointer with a short
+   ease, as a Mac's does (about a fifth of a second), and none with less motion */
+.dock__gap {
+  flex: none;
+  width: 0;
+  height: var(--dock-size);
+  transition: width 0.2s var(--ease-out);
+}
+
+.dock__gap[data-open] {
+  width: calc(var(--dock-size) + var(--dock-gap));
+}
+
+.dock__shelf[data-still] .dock__gap,
+.dock__shelf[data-still] .dock__item {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dock__gap {
+    transition: none;
+  }
 }
 
 .desk__item {

@@ -223,7 +223,8 @@ const parts = {
     // width against the desk's far side, and lies on the nearest of their lines: the line at the desk's edge,
     // which is the first of them, is always clear)
     // (the icons here are the eight in the line. Apps is not in it: it is by itself in the desk's
-    // bottom right corner, beside the Dock, and the conversation is never on it. Dom, 30 Nov)
+    // bottom left corner (the right until 2 Dec), beside the Dock, and the conversation is never on it: where it would
+    // be, it opens shorter, ending over it. Dom, 30 Nov and 2 Dec)
     for (const [w, h] of [[760, 600], [900, 650], [1000, 700]]) {
       t = await fresh({ w, h, dpr: 1 }, 'still')
       const over = await lying(t.page, 'messages', '.desk .desk__item')

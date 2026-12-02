@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerE
 import { useNewReplies } from '../apps/state'
 import { SITE } from '../data/site'
 import { APPS, APP_IDS, GUEST_APPS, type AppId } from './apps'
+import { carrying, pickUp, type Carry } from './carry'
 import { FIXED, dockOf, dropOnDesk, layout, offDock, toDock } from './layout'
 import { dockPoint, minPoint, prefersReducedMotion } from './dom'
 import { appThen, nameThen, useThen } from './era'
@@ -98,6 +99,8 @@ export function Dock() {
   const kept = useStore(layout, (s) => s.dock)
   const keptDesk = useStore(layout, (s) => s.desk)
   const DOCK = useMemo(() => dockOf(kept, then, keptDesk), [kept, then, keptDesk])
+  /** An icon being carried today, and where in the Dock it would land (os/carry.ts). */
+  const carried = useStore(carrying, (c) => c)
   const trashOpen = useStore(wm, (s) => s.wins.trash.open)
   /** The windows that are put away. In 2002 each stands in the Dock by itself, before the Trash. */
   const away = useStore(wm, (s) => APP_IDS.filter((id) => s.wins[id].open && s.wins[id].minimized).join(' '))
@@ -159,13 +162,16 @@ export function Dock() {
 
   /** A press that became a drag has moved the icon: the click that ends it opens nothing. */
   const dragged = useRef(false)
-  /** A drag: the icon follows the pointer. Let go along the Dock, it takes that place; let go above it, it is out on the desk. */
+  /** A drag: the icon follows the pointer. Let go along the Dock, it takes that place; let go above it, it is out on the desk.
+   * Today it is carried as a Mac's Dock carries one (os/carry.ts: in front of everything, its place the gap at once,
+   * and the Dock parting where it would land: Dom, 2 Dec); 2002's Dock keeps the drag it had. */
   const drag = (e: ReactPointerEvent<HTMLButtonElement>, id: AppId) => {
     dragged.current = false
     if (e.pointerType === 'touch' || e.button !== 0 || compact || id === FIXED || !DOCK.includes(id)) return
     const el = e.currentTarget
     const from = { x: e.clientX, y: e.clientY }
     let moved = false
+    let lifted: Carry | null = null
     const move = (ev: PointerEvent) => {
       const dx = ev.clientX - from.x
       const dy = ev.clientY - from.y
@@ -173,11 +179,15 @@ export function Dock() {
       if (!moved) {
         moved = true
         dragged.current = true
-        el.setAttribute('data-dragging', '')
         document.documentElement.setAttribute('data-wm-busy', '')
+        // (today the icons are their own size again at once: the Dock's places are measured from it, os/carry.ts)
+        if (!then) shelf.current?.removeAttribute('data-settling')
         swell(null)
+        if (then) el.setAttribute('data-dragging', '')
+        else lifted = pickUp(el, id, from, { fromDock: true, dockable: true })
       }
-      el.style.transform = `translate(${dx}px, ${dy}px)`
+      if (lifted) lifted.move(ev)
+      else el.style.transform = `translate(${dx}px, ${dy}px)`
     }
     const up = (ev: PointerEvent) => {
       window.removeEventListener('pointermove', move)
@@ -187,9 +197,12 @@ export function Dock() {
       el.style.transform = ''
       el.removeAttribute('data-dragging')
       document.documentElement.removeAttribute('data-wm-busy')
+      if (lifted && ev.type === 'pointercancel') return lifted.cancel()
+      // (let go over the Dock, or a little above it, it is put where the gap was)
+      if (lifted && lifted.drop(ev)) return
       const bar = shelf.current?.getBoundingClientRect()
       if (ev.type === 'pointercancel' || !bar) return
-      if (ev.clientY < bar.top - 28) {
+      if (lifted || ev.clientY < bar.top - 28) {
         // Up out of the Dock: on the desk, where it was let go
         const left = Math.max(8, Math.min(window.innerWidth - 100, ev.clientX - 46))
         const top = Math.max(34, Math.min(bar.top - 100, ev.clientY - 40))
@@ -218,6 +231,7 @@ export function Dock() {
         data-dock-item
         data-dock-app={as}
         data-guest={!DOCK.includes(id) || undefined}
+        data-away={(carried?.fromDock && carried.id === id && !then) || undefined}
         data-open={open.includes(as) || undefined}
         aria-current={active === as || undefined}
         data-hop={hopping === as || undefined}
@@ -284,7 +298,16 @@ export function Dock() {
           swell(null)
         }}
       >
-        {DOCK.map(tile)}
+        {/* (while an icon is being carried today, the Dock parts where it would land: a gap before each of its kept
+            icons and one after the last, the one where it would land open. One carried out of it is not drawn in
+            it meanwhile: its place is the gap. os/carry.ts) */}
+        {carried && !then
+          ? (() => {
+              let n = 0
+              const gap = (i: number) => <span key={`gap-${i}`} className="dock__gap" data-open={carried.at === i || undefined} aria-hidden />
+              return [...DOCK.flatMap((id) => (carried.fromDock && id === carried.id ? [tile(id)] : [gap(n++), tile(id)])), gap(n)]
+            })()
+          : DOCK.map(tile)}
         {/* (today, what is open and not kept here is after a line. The Dock of 2002 had its applications,
             kept or only open, before its line, and after it the Trash, which is where that Dock ended: it
             stays where it is, and opens empty) */}
