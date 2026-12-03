@@ -247,11 +247,11 @@ exports.vipChecks = async ({ A, browser, BASE, check, shot, arrived }) => {
   const said = await p.evaluate((front) => ({ name: document.querySelector(`${front} .msg-head__name`)?.textContent.trim(), ways: document.querySelectorAll(`${front} .chat__thread button.chat-link`).length, said: document.querySelectorAll(`${front} .chat__thread .ss-bubble`).length }), front)
   // (it was a short thread whose link opened ArtStore: it is one of the group chats now, Dom, 30 Nov)
   check('phone: the Drops conversation is a group chat now, and nothing in it is a way to the store; no app opens by VIP’s old name', said.name === 'Drops' && said.ways === 0 && said.said >= 60 && (await noVip(p)), JSON.stringify(said))
-  // The Home Screen: Workspace where VIP was, an app as the others are
+  // The Home Screen: the Dock's four are apps, as the others are (Contacts went to the second page with Dom's phone pass of 3 Dec)
   await A.at(p, null, [])
   const dock = await p.evaluate(() => { const items = [...document.querySelectorAll('.sb-dock > .sb-icon')]; const tile = (el) => { const r = el.querySelector('.sb-icon__tile').getBoundingClientRect(); return { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) } }; return { names: items.map((el) => `${el.tagName === 'A' ? 'link' : 'app'} ${el.getAttribute('aria-label').replace(/, \d+ unread$/, '')}`), tiles: items.map(tile), full: document.querySelector('.sb-dock').hasAttribute('data-full'), named: getComputedStyle(items.at(-1).querySelector('.sb-icon__name')).display } })
   const gaps = dock.tiles.slice(1).map((tile, i) => tile.x - dock.tiles[i].x)
-  check('phone: the Dock is Messages, Contacts and Notes, then WS, each an app (VIP’s link is gone from it)', dock.names.join(' | ') === 'app Messages | app Contacts | app Notes | app WS', dock.names.join(' | '))
+  check('phone: the Dock is Messages, Notes, WS and .VIP (Dom, 3 Dec), each an app and none a link out', dock.names.join(' | ') === 'app Messages | app Notes | app WS | app .VIP', dock.names.join(' | '))
   check('phone: its tile is the size of theirs, on their line and as far from the last of them as they are from each other, the four from end to end of the Dock', dock.full && dock.tiles.every((tile) => tile.w === dock.tiles[0].w && tile.h === dock.tiles[0].h && tile.y === dock.tiles[0].y) && Math.max(...gaps) - Math.min(...gaps) <= 1 && dock.named === 'none', JSON.stringify(dock.tiles))
   await shot(p, 'vip-phone-home')
   check('phone: no errors', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
