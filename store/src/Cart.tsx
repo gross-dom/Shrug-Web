@@ -132,28 +132,54 @@ interface Done {
   shipTo: string
 }
 
-export function CartView({ shop, visiting, backend, onPlaced, onVip }: { shop: Shop; visiting: boolean; backend: Backend; onPlaced: (placed: Placed) => void; /** "Go to my VIP", where there is no desk to ask. */ onVip: () => void }) {
+/** What the page the cart is drawn in tells it, where it is not the store's own page in a frame of the desk's but
+ * a screen of the phone's .VIP (src/phone/apps/MyVip.tsx, in the desktop's folder), which has no desk to ask:
+ * that it is pale; the address the phone knows them by (what `DESK.known` answers on the desk); and what is done
+ * with the address that has just paid (`DESK.viewAs` there). */
+export interface CartHost {
+  pale?: boolean
+  known?: string
+  onPaidAs?: (email: string) => void
+}
+
+/** What the cart is drawn in: the page's `<main>`, with the page's own heading, where it is the page; where it is
+ * a screen of something else (`host`), which has a main part and a heading of its own, a plain part with neither. */
+function Page({ host, className, busy, heading, children }: { host?: CartHost; className: string; busy?: boolean; heading?: boolean; children: ReactNode }) {
+  if (host)
+    return (
+      <div className={className} aria-busy={busy ? true : undefined}>
+        {children}
+      </div>
+    )
+  return (
+    <main className={className} aria-busy={busy ? true : undefined}>
+      {heading && <h1 className="sr">Cart</h1>}
+      {children}
+    </main>
+  )
+}
+
+export function CartView({ shop, visiting, backend, onPlaced, onVip, host }: { shop: Shop; visiting: boolean; backend: Backend; onPlaced: (placed: Placed) => void; /** "Go to my VIP", where there is no desk to ask. */ onVip: () => void; host?: CartHost }) {
   const kept = useCart()
   const lines = useMemo(() => linesOfCart(kept, shop.products), [kept, shop.products])
   const [done, setDone] = useState<Done | null>(null)
-  const dark = useDark()
+  const dark = useDark(host?.pale)
   // (Apple's script is had as soon as there is something to pay for, so that Apple's button is ready)
   useEffect(() => {
     if (lines.length) void appleButton()
   }, [lines.length])
 
-  if (done) return <Receipt done={done} onVip={onVip} />
+  if (done) return <Receipt done={done} onVip={onVip} host={host} />
   if (!lines.length)
     return (
-      <main className="cx cx--empty">
-        <h1 className="sr">Cart</h1>
+      <Page host={host} className="cx cx--empty" heading>
         <p className="t-words cx-empty">Your cart is empty.</p>
-      </main>
+      </Page>
     )
-  return <Checkout lines={lines} shop={shop} visiting={visiting} backend={backend} dark={dark} onDone={(paid) => (setDone(paid), onPlaced(paid.placed))} />
+  return <Checkout lines={lines} shop={shop} visiting={visiting} backend={backend} dark={dark} host={host} onDone={(paid) => (setDone(paid), onPlaced(paid.placed))} />
 }
 
-function Checkout({ lines, shop, visiting, backend, dark, onDone }: { lines: Line[]; shop: Shop; visiting: boolean; backend: Backend; dark: boolean; onDone: (done: Done) => void }) {
+function Checkout({ lines, shop, visiting, backend, dark, host, onDone }: { lines: Line[]; shop: Shop; visiting: boolean; backend: Backend; dark: boolean; host?: CartHost; onDone: (done: Done) => void }) {
   const subtotal = lines.reduce((sum, one) => sum + one.cents, 0)
   const shipping = lines.reduce((sum, one) => sum + one.postage, 0)
   const total = lines.reduce((sum, one) => sum + one.due, 0)
@@ -162,7 +188,7 @@ function Checkout({ lines, shop, visiting, backend, dark, onDone }: { lines: Lin
   const asked = lines.map((one) => one.line)
 
   /** The address they are known by: whoever is logged in, or the one given to .VIP. Email begins with it. */
-  const known = (DESK?.known?.() ?? '') || shop.member.email || ''
+  const known = (DESK?.known?.() ?? '') || host?.known || shop.member.email || ''
   const [email, setEmail] = useState(known)
   const [to, setTo] = useState<Address>(() => (onFile(shop.member.shipTo) ? partsOf(shop.member.shipTo) : { ...NO_ADDRESS, name: shop.member.name }))
   const [card, setCard] = useState(TEST_CARD)
@@ -193,7 +219,7 @@ function Checkout({ lines, shop, visiting, backend, dark, onDone }: { lines: Lin
     emptyCart()
     const as = (placed.email ?? paidAs).trim().toLowerCase()
     onDone({ placed, email: as, shipTo })
-    if (anEmail(as)) DESK?.viewAs?.(as)
+    if (anEmail(as)) (DESK?.viewAs?.(as), host?.onPaidAs?.(as))
   }
 
   const pay = async () => {
@@ -232,8 +258,7 @@ function Checkout({ lines, shop, visiting, backend, dark, onDone }: { lines: Lin
   const part = (name: keyof Address) => (value: string) => (setTo((was) => ({ ...was, [name]: value })), setError(''))
 
   return (
-    <main className="cx" aria-busy={busy ? true : undefined}>
-      <h1 className="sr">Cart</h1>
+    <Page host={host} className="cx" busy={!!busy} heading>
       <section className="cx-sum" aria-label="Order summary">
         <ul className="cx-lines">
           {lines.map((one) => (
@@ -361,7 +386,7 @@ function Checkout({ lines, shop, visiting, backend, dark, onDone }: { lines: Lin
         )}
         {(ours || rehearsal) && <p className="cx-demo">{DEMO_SAYS}</p>}
       </section>
-    </main>
+    </Page>
   )
 }
 
@@ -432,19 +457,19 @@ function Country({ name, label, value, onValue, auto }: { name: string; label: s
 
 /** The receipt, for the whole cart: "It’s yours.", each thing and what was paid for it, where it goes, and the one
  * button, "Go to my VIP" (Dom, 2 Dec). */
-function Receipt({ done, onVip }: { done: Done; onVip: () => void }) {
+function Receipt({ done, onVip, host }: { done: Done; onVip: () => void; host?: CartHost }) {
   const orders = done.placed.orders ?? [done.placed.order]
   const paid = orders.reduce((sum, order) => sum + Math.round(order.paid * 100), 0)
   const lines = done.shipTo.split('\n').filter((line) => line.trim())
   const shipTo = lines.length ? [lines[0], (lines.length > 2 ? lines[lines.length - 1]! : '').split(',')[0]!.trim()].filter(Boolean).join(', ') : ''
   const go = () => (DESK?.viewAs ? DESK.viewAs(done.email, true) : onVip())
   return (
-    <main className="cx cx--done">
+    <Page host={host} className="cx cx--done">
       <section className="cx-done" aria-label="Receipt">
         <span className="ui-check">
           <Tick />
         </span>
-        <h1 className="t-title">It’s yours.</h1>
+        {host ? <h3 className="t-title">It’s yours.</h3> : <h1 className="t-title">It’s yours.</h1>}
         <p className="t-words">We’ll email you when it is on its way.{done.email ? ` Your receipt is on its way to ${done.email}.` : ''}</p>
         <dl className="ui-card rows cx-paid">
           {orders.map((order) => (
@@ -475,7 +500,7 @@ function Receipt({ done, onVip }: { done: Done; onVip: () => void }) {
           Go to my VIP
         </button>
       </section>
-    </main>
+    </Page>
   )
 }
 

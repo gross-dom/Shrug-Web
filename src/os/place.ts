@@ -4,10 +4,10 @@ import { PEOPLE } from '../data/people'
 import { COMPANIES } from '../data/portfolio'
 import { SITE } from '../data/site'
 import { ALL_PAINTS } from '../data/workspace'
-import { bookView, contactsFor, conversationView, FAQS_FOLDER, MY_CARD, noteView, pieceView, STUDIO } from '../phone/apps/routes'
+import { bookView, contactsFor, conversationView, FAQS_FOLDER, MY_CARD, noteView, pieceView, STUDIO, thingView, VIP_CART, VIP_SETTINGS } from '../phone/apps/routes'
 import { ALIASES, APP_IDS, type AppId } from './apps'
 import { isFace } from '../../store/src/desk'
-import { BOOK_CATALOG } from './doors'
+import { BOOK_CATALOG, CARD_PAGE, CART_PAGE, SETTINGS_PAGE } from './doors'
 
 // Where a visitor is, as an address says it: `?open=portfolio&at=varda` is the
 // portfolio with Varda open, `?open=faqs&at=4` the fourth question, and
@@ -105,6 +105,12 @@ export function spotOfPlace(place: PhonePlace): Spot | null {
   // A piece's page in Own, a book's in Read: the thing, by the name the store has it under
   if (app === 'store') return { app, at: innermost(stack, pieceView('')) }
   if (app === 'books') return { app, at: innermost(stack, bookView('')) }
+  // .VIP: its checkout, the screen behind its cog, or a thing's page inside it, by the names the desk's .VIP has
+  // them under (os/doors.ts)
+  if (app === 'myvip') {
+    const top = stack[stack.length - 1]
+    return { app, at: top === VIP_CART ? CART_PAGE : top === VIP_SETTINGS ? SETTINGS_PAGE : innermost(stack, thingView('')) }
+  }
   return { app, at: null }
 }
 
@@ -128,6 +134,10 @@ export function placeOfSpot(spot: Spot): { stack?: string[]; sheet: string | nul
   // one shelf with everything on it, so that is its front: os/doors.ts, BOOK_CATALOG)
   if (spot.app === 'books' && spot.at && spot.at !== BOOK_CATALOG) return { stack: [bookView(spot.at)], sheet: null }
   if (spot.app === 'workspace' && chairAt(spot.at)) return { stack: [STUDIO], sheet: null }
+  // .VIP: its checkout (`at=cart`), the screen behind its cog (`at=settings`, and `at=card`, which on the desk is
+  // the card's own page behind that one), a thing's page inside it (`at=art-2`), or, for a part of its front
+  // (`at=own`), its front
+  if (spot.app === 'myvip' && spot.at) return { stack: spot.at === CART_PAGE ? [VIP_CART] : spot.at === SETTINGS_PAGE || spot.at === CARD_PAGE ? [VIP_SETTINGS] : ['read', 'write', 'own'].includes(spot.at) ? [] : [thingView(spot.at)], sheet: null }
   return { sheet: null }
 }
 

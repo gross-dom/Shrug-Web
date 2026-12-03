@@ -45,12 +45,13 @@ export const PHONE: Record<PhoneApp, PhoneAppSpec> = {
   terminal: { label: 'Case Studies', Root: TerminalApp, first: () => ({ tone: 'dark' }), eager: true },
   // WS (it was called Workspace until 1 Dec) is the studio: paper, then whichever color is picked (apps/Workspace.tsx)
   workspace: { label: 'WS', Root: WorkspaceApp, first: workspaceFirst },
-  // The stores are set on the pale gray Apple's own store is (apps/Shop.tsx, Product.tsx, Books.tsx); My VIP
-  // is the one dark screen, as their card is (apps/MyVip.tsx)
+  // The stores are set on the pale gray Apple's own store is (apps/Shop.tsx, Product.tsx, Books.tsx)
   store: { label: 'Own', Root: ArtStoreApp, first: () => ({ tone: 'grouped' }) },
   // (the reader's pages are dark; the shelf and a book's page are the stores' pale gray)
   books: { label: 'Read', Root: BooksApp, first: (top) => ({ tone: top?.startsWith('r:') ? 'dark' : 'grouped' }) },
-  myvip: { label: '.VIP', Root: MyVipApp, first: () => ({ tone: 'dark' }) },
+  // (.VIP is a store of everything, pale as the stores are; its checkout and its pane are white pages; what is a
+  // member's, behind its cog, is the one dark screen, as their card is: apps/MyVip.tsx, Member.tsx)
+  myvip: { label: '.VIP', Root: MyVipApp, first: (top) => ({ tone: top === 'settings' ? 'dark' : top === 'cart' ? 'plain' : 'grouped' }) },
   // Documents, on the gray they lie on: the one-pager (the desk's Preview: here the app is the document), and
   // the folder kept for Shrug's LPs (apps/Papers.tsx)
   preview: { label: 'One-pager', Root: OnePagerApp, first: () => ({ tone: 'grouped' }) },

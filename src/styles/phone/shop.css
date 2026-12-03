@@ -1346,6 +1346,23 @@
   animation: co-spin 0.9s linear infinite;
 }
 
+/* (the demo's Apple Pay, while its "wallet" takes the order: a quiet line, with the wheel, in the buttons' place) */
+.co .pay-paying {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 50px;
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 15px;
+}
+
+.co .pay-paying .pay-spin {
+  width: 18px;
+  height: 18px;
+}
+
 .co .ui-btn {
   display: grid;
   flex: none;

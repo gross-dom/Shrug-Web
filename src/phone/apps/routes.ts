@@ -39,6 +39,13 @@ export const pieceView = (id: string) => `p:${id}`
 export const bookView = (id: string) => `b:${id}`
 export const STUDIO = 'studio'
 
+/** .VIP: a thing's own page inside it, over its front (`t:art-2`: a book's or a piece's, by the name the store
+ * has it under); its checkout, which is the cart (cart.tsx); and the screen behind its cog, for what is a
+ * member's (Member.tsx). */
+export const thingView = (id: string) => `t:${id}`
+export const VIP_CART = 'cart'
+export const VIP_SETTINGS = 'settings'
+
 /** Notes: the folder the questions are kept in, and one of them as a note inside it (`['f:faqs', 'n:3']`). */
 export const FAQS_FOLDER = 'f:faqs'
 export const noteView = (index: number) => `n:${index}`

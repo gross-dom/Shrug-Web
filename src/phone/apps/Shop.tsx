@@ -27,61 +27,67 @@ const PIECE = pieceView('')
 // flat and whole, to the card's own edges and in the artwork's own shape (Dom, 30 Nov: "Use full image on the
 // view all ArtStore page. No renders out there"); its page is where the way is chosen.
 
-function Shelf() {
+/** Own's pieces, in single file: the shelf itself, with what is said while it is on its way or not answering.
+ * It is Own's front, and .VIP's Own part (MyVip.tsx): `onOpen` is what a piece pressed does there. */
+export function Pieces({ onOpen }: { onOpen: (id: string) => void }) {
   const shelf = useShelf('art')
   const all = shelf?.products ?? []
   const pieces = shown(all)
+  return !shelf ? (
+    <ol className="st-list" aria-busy="true" aria-label="Opening Own">
+      {[0, 1].map((n) => (
+        <li key={n} aria-hidden>
+          <span className="st-card st-card--wait">
+            <span className="st-card__pic" />
+          </span>
+        </li>
+      ))}
+    </ol>
+  ) : shelf.down ? (
+    <p className="st-none" role="status">
+      Own isn’t answering. Nothing was charged. Close it and open it again in a moment.
+    </p>
+  ) : pieces.length === 0 ? (
+    <p className="st-none">Nothing here yet. New pieces land here first.</p>
+  ) : (
+    <ol className="st-list">
+      {pieces.map((piece, n) => {
+        const shot = faceOf(piece)
+        const badge = shelfBadge(all, piece, shelf.orders)
+        const out = goneAll(all, piece)
+        const name = pieceOf(piece)
+        return (
+          <li key={piece.id}>
+            <StoreCard
+              pic={
+                shot ? (
+                  <Pic src={shot.small} srcSet={shot.set} sizes="92vw" alt="" loading={n < 2 ? 'eager' : 'lazy'} decoding="async" draggable={false} data-whole={shot.ground ? '' : undefined} style={shot.at && !shot.ground ? { objectPosition: shot.at } : undefined} />
+                ) : (
+                  <span className="st-drawn" style={{ background: drawnOn(pieces, piece) }} aria-hidden>
+                    {name}
+                  </span>
+                )
+              }
+              note={badge?.text}
+              tone={badge?.tone}
+              // (the artwork's own shape: the picture is as wide as the card, and as tall as that makes it)
+              shape={shot?.aspect && !shot.ground ? shot.aspect : undefined}
+              name={name}
+              // (no button on a card: Dom, 3 Dec. What it said, a screen reader is still told)
+              more={`. ${out ? 'Sold out. ' : piece.status === 'Pre-order' && !ownedAny(all, piece, shelf.orders) ? 'Pre-order. ' : ''}${n + 1} of ${pieces.length}`}
+              onOpen={() => onOpen(piece.id)}
+            />
+          </li>
+        )
+      })}
+    </ol>
+  )
+}
+
+function Shelf() {
   return (
     <Screen title="Own" large tone="grouped" trailing={<Wallet />} className="st">
-      {!shelf ? (
-        <ol className="st-list" aria-busy="true" aria-label="Opening Own">
-          {[0, 1].map((n) => (
-            <li key={n} aria-hidden>
-              <span className="st-card st-card--wait">
-                <span className="st-card__pic" />
-              </span>
-            </li>
-          ))}
-        </ol>
-      ) : shelf.down ? (
-        <p className="st-none" role="status">
-          Own isn’t answering. Nothing was charged. Close it and open it again in a moment.
-        </p>
-      ) : pieces.length === 0 ? (
-        <p className="st-none">Nothing here yet. New pieces land here first.</p>
-      ) : (
-        <ol className="st-list">
-          {pieces.map((piece, n) => {
-            const shot = faceOf(piece)
-            const badge = shelfBadge(all, piece, shelf.orders)
-            const out = goneAll(all, piece)
-            const name = pieceOf(piece)
-            return (
-              <li key={piece.id}>
-                <StoreCard
-                  pic={
-                    shot ? (
-                      <Pic src={shot.small} srcSet={shot.set} sizes="92vw" alt="" loading={n < 2 ? 'eager' : 'lazy'} decoding="async" draggable={false} data-whole={shot.ground ? '' : undefined} style={shot.at && !shot.ground ? { objectPosition: shot.at } : undefined} />
-                    ) : (
-                      <span className="st-drawn" style={{ background: drawnOn(pieces, piece) }} aria-hidden>
-                        {name}
-                      </span>
-                    )
-                  }
-                  note={badge?.text}
-                  tone={badge?.tone}
-                  // (the artwork's own shape: the picture is as wide as the card, and as tall as that makes it)
-                  shape={shot?.aspect && !shot.ground ? shot.aspect : undefined}
-                  name={name}
-                  // (no button on a card: Dom, 3 Dec. What it said, a screen reader is still told)
-                  more={`. ${out ? 'Sold out. ' : piece.status === 'Pre-order' && !ownedAny(all, piece, shelf.orders) ? 'Pre-order. ' : ''}${n + 1} of ${pieces.length}`}
-                  onOpen={() => push(PIECE + piece.id)}
-                />
-              </li>
-            )
-          })}
-        </ol>
-      )}
+      <Pieces onOpen={(id) => push(PIECE + id)} />
     </Screen>
   )
 }

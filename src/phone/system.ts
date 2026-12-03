@@ -360,6 +360,14 @@ export function launchAt(app: PhoneApp, stack: string[], origin: string | null =
   go({ app, stacks: { ...s.stacks, [app]: stack }, sheet }, origin)
 }
 
+/** Leaves the app in front for another, which comes to the front as it was left; the one left is put back at
+ * its beginning (.VIP's checkout, gone back from to the store it was come to from: apps/cart.tsx). */
+export function leaveFor(app: PhoneApp) {
+  const s = sys.get()
+  if (!s.app || s.app === app) return
+  go({ app, stacks: { ...s.stacks, [s.app]: noStacks()[s.app] }, sheet: null })
+}
+
 /** Back to the Home Screen. The app stays as it is. */
 export function goHome() {
   const s = sys.get()

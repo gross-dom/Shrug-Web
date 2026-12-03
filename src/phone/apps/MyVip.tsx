@@ -1,381 +1,257 @@
-import { useEffect, useState, type ReactNode } from 'react'
-import { ChevronRight, Lock } from 'lucide-react'
-import { awardFor, cardFoot, fmtPoints, onFile, POINTS, stockName, stockOf, totalPoints, type Order } from '../../../store/shared/rules'
-import type { Shop } from '../../../store/src/backend'
-import { PointsMark, Wordmark } from '../../../store/src/brand'
-import { CardName } from '../../../store/src/cardname'
-import { editionOf, paidOf, shipsOf } from '../../../store/src/words'
-import { account, askLogIn } from '../../os/account'
+import { useEffect, useState } from 'react'
+import { ChevronRight, Settings } from 'lucide-react'
+import { CartView } from '../../../store/src/Cart'
+import { ESSAYS } from '../../data/essays'
+import { VIP_LETTERS } from '../../data/logo'
+import { account, askLogIn, refreshAccount } from '../../os/account'
+import { APPS } from '../../os/apps'
+import { formatter } from '../../os/dates'
+import { forget, forWhom, giveAddress, wellFormed } from '../../os/forwhom'
 import { launchApp } from '../../os/launch'
 import { backend, loadShop, useShop, wantShop } from '../../os/shop'
-import { useStore } from '../../os/store'
-import { LOGIN, LogInSheet } from '../LogIn'
-import { closeSheet } from '../system'
-import { NavStack, Screen, Sheet, SheetHost, Switch, useApp } from '../ui'
-import { drawnOn, optionName, Thumb } from './storebits'
-import { Me } from './Wallet'
+import { createStore, useStore } from '../../os/store'
+import { openEssay } from '../../os/write-docs'
+import { haptic } from '../native'
+import { launchAt, leaveFor, onPhone, push } from '../system'
+import { BackButton, GlassButton, NavStack, Screen, useApp } from '../ui'
+import { BookShelf } from './Books'
+import { StoreSheets } from './Buying'
+import { cameFrom, CartButton } from './cart'
+import { Me, VipBody } from './Member'
+import { ProductPage } from './Product'
+import { thingView, VIP_CART, VIP_SETTINGS } from './routes'
+import { Pieces } from './Shop'
 import '../../styles/phone/shop.css'
+import '../../styles/phone/login.css'
+import '../../styles/phone/vip.css'
 
-// My VIP, on the phone: what is a member's. Their card, their account at a glance (a word and a figure
-// each), then the history behind each figure: what they have bought and where each order stands; what they
-// have only asked for; the funds they are in; the points awarded and spent; and where things are sent,
-// emails, and where to write for help. It is the store's own My VIP (store/src/Yours.tsx) drawn as the
-// phone's, from the same answer: nothing is worked out here that the store does not say.
+// .VIP, on the phone (Dom, 3 Dec, of the phone: "Create the VIP app for iOS"; "Log in shouldn't show on every page,
+// just inside the VIP app"; "Pay with card should open the VIP checkout and host checkout there. We don't need
+// sign in on this screen as we want to drive them to checkout. We also don't need the store/VIP toggle, we'll
+// need a cart button top right if they keep shopping, and VIP (once it's an app) needs to have back buttons/etc
+// so that it functions properly as a checkout but also as an app").
 //
-// It comes two ways. From a store (the balance in its bar) it is a sheet over the store, put away with a
-// pull or its Done: nobody is taken out of what they were buying to look at their points. As an app of its
-// own (from search, or a link) it is the same thing as a screen, with the ways in to the three stores.
+// It is the desk's .VIP (src/apps/MyVip.tsx) as an iPhone app: a store of everything sold and read in ShrugOS,
+// for whoever is looking. The desk's one rule holds (Dom, 2 Dec: "Never let them view this experience without an
+// email"): someone logged in is their own address; someone who is not gives one (which is not logging in:
+// os/forwhom.ts) before there is a store to look at. Its screens:
 //
-// With points off (store/shared/rules.ts, `POINTS`: Dom, 1 Dec, "Remove points within the product entirely")
-// it has no Balance and no Points section, its emails are "New arrivals", and the card prints the member's
-// number where its points were (or the year they joined), as the store's own does.
+// - The pane, for someone not logged in who has given no address: .VIP's letters, "Enter your email", one field,
+//   and Continue once what is typed is an address (the desk's pane, after Family's; set as the phone's own Log In
+//   is: LogIn.tsx).
+// - Its front: Read | Write | Own in one control under its name, which changes what the screen holds. Read is the
+//   Book Store's shelf (Shrug's books, then "Books we love") and Own is Own's (each piece once), the very lists
+//   those apps show (Books.tsx, Shop.tsx); Write is the essays, each opening Write on itself. At its foot it says
+//   who it is "Viewing as"; someone not logged in can "Reset View", and is asked for an address again.
+// - A thing's own page, inside (`t:art-2`): the page Read or Own shows (Product.tsx), with the way back to .VIP
+//   and the same tray to buy from.
+// - Checkout (`cart`): the store's own cart, which is its checkout (store/src/Cart.tsx: Stripe Checkout's page in
+//   the store's dress), drawn here as a screen of the app, not in a frame and not in a tab of its own. It asks
+//   nobody to log in, and it is shown whoever is or is not known (its Email field asks). Its way back is to the
+//   store it was come to from, as that was left (cart.tsx, `cameFrom`), or to .VIP's front. Paid for, its
+//   receipt's "Go to my VIP" is .VIP's front, viewing as the address that paid.
+// - Behind the cog, for someone logged in only: what is a member's (Member.tsx: their card, orders, address,
+//   emails, support), the one dark screen, as their card is.
+//
+// At the end of its bar: the cart's button while there is anything in the cart; then, for someone logged in, the
+// cog, and for anyone else Log In, which is offered here and nowhere else in a bar. Log In is the phone's full
+// screen (LogIn.tsx), and closes back onto the screen it was asked from.
+//
+// What the desk's has that this has not: looking at .VIP as another address while logged in (its "Viewing as"
+// popover), and the locks on a price that an address's domain would bring. Neither is drawn on the phone yet.
 
-/** What points are, in the one line there is of it for now (Dom, 26 Nov). */
-const POINTS_EXPLAINED = 'Earn points and use them across the Shrug VIP experience.'
-/** Where a member writes for help (Dom, 26 Nov). */
-const SUPPORT = 'support@vip.labs'
+type Part = 'read' | 'write' | 'own'
+const NAME = APPS.myvip.name
+const THING = thingView('')
 
-const WHEN = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
-const when = (iso: string) => (Number.isFinite(Date.parse(iso)) ? WHEN.format(Date.parse(iso)) : '')
+/** Write is offered where the phone has Write. */
+const WRITES = onPhone('write')
+const PARTS: { id: Part; name: string }[] = [{ id: 'read', name: 'Read' }, ...(WRITES ? [{ id: 'write' as const, name: 'Write' }] : []), { id: 'own', name: 'Own' }]
 
-/** Where an order stands, as its badge says it. A request for an update that has since been opened to them says Open. */
-function standOf(order: Order, shop: Shop): string {
-  const update = shop.updates.some((u) => u.id === order.productId)
-  if (order.status === 'Requested') return shop.updates.some((u) => u.id === order.productId && u.state === 'open') ? 'Open' : 'Requested'
-  if (update && (order.status === 'Points' || order.status === 'Paid')) return 'Unlocked'
-  if (order.status === 'Pre-order' && (order.points || order.paid)) return 'Pre-ordered'
-  return ({ Paid: 'Ordered', Points: 'Ordered', Sent: 'Sent', 'Pre-order': 'Reserved', Ready: 'Ready', 'Needs review': 'Being checked', Refunded: 'Refunded' } as Record<string, string>)[order.status] ?? order.status
+/** Which part the front is on: kept while a thing's page or the checkout is over it, and while another app is in front. */
+const partAt = createStore<Part>('read')
+
+/** Who is logged in: their address; nobody (''); or not known yet (null). */
+const useWho = () => useStore(account, (s) => (s.status === 'member' ? s.email : s.status === 'checking' ? null : ''))
+
+/** A date as a list of documents says it: Dec 1, 2026. */
+let dayFormat: Intl.DateTimeFormat | undefined
+const dayOf = (date: string) => {
+  const day = new Date(`${date}T12:00:00`)
+  return Number.isNaN(day.getTime()) ? '' : (dayFormat ??= formatter({ day: 'numeric', month: 'short', year: 'numeric' })).format(day)
 }
-const nameOf = (order: Order) => `${order.productName}${order.option ? `, ${optionName(order.option)}` : ''}`
-/** A purchase: something was taken for it, points or dollars, or it was claimed for nothing. A request, and a
- * place kept with nothing taken, are not: they are listed apart, so that neither is read as something bought. */
-const purchased = (order: Order) => order.status !== 'Requested' && order.status !== 'Ready' && !(order.status === 'Pre-order' && !order.points && !order.paid)
-const WORDS: Record<string, string> = { Founder: 'Founder', LP: 'Limited partner', Investor: 'Investor' }
-/** The three stores, as My VIP leads to them, each in Dom's line for it (27 Nov). */
-const DOORS = [
-  { app: 'store', name: 'Own', says: 'Tech Culture art for your walls' },
-  { app: 'books', name: 'Read', says: 'Beautifully designed reading material' },
-  { app: 'workspace', name: 'WS', says: 'Your new daily driver' },
-] as const
 
-const Pts = ({ n, sign = '' }: { n: number; sign?: string }) => (
-  <span className="vp-pts">
-    <PointsMark size={14} />
-    {sign}
-    {fmtPoints(n)}
-  </span>
-)
-
-/** Where things are sent: shown, and changed in its place. */
-function Address({ shop }: { shop: Shop }) {
-  const [typing, setTyping] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
-  const [said, setSaid] = useState('')
-  const save = async () => {
-    setBusy(true)
-    setSaid('')
-    const kept = await backend.address(typing ?? '')
-    setBusy(false)
-    if ('error' in kept) return setSaid(kept.error === 'address' ? 'A name and an address, on a line each.' : kept.error === 'offline' ? 'No connection.' : 'That did not save. Try again.')
-    setTyping(null)
-    void loadShop()
-  }
-  if (typing !== null)
-    return (
-      <div className="vp-group vp-edit">
-        <label>
-          <span className="sr-only">Shipping address</span>
-          <textarea rows={4} autoFocus value={typing} placeholder={'Name\nStreet address\nCity, State ZIP'} autoComplete="street-address" onChange={(e) => setTyping(e.target.value)} />
-        </label>
-        {said && (
-          <p className="vp-said" role="alert">
-            {said}
-          </p>
-        )}
-        <div className="vp-edit__acts">
-          <button type="button" disabled={busy} onClick={() => setTyping(null)}>
-            Cancel
-          </button>
-          <button type="button" data-go disabled={busy || !onFile(typing)} onClick={() => void save()}>
-            {busy ? 'Saving…' : 'Save'}
-          </button>
-        </div>
-      </div>
-    )
+/** The end of .VIP's bar: the cart, and then the cog (someone logged in) or Log In (anyone else). */
+function BarEnd() {
+  const who = useWho()
   return (
-    <div className="vp-group">
-      <button type="button" className="vp-row" onClick={() => (setSaid(''), setTyping(shop.member.shipTo))}>
-        <span className="vp-who">
-          {onFile(shop.member.shipTo) ? (
-            shop.member.shipTo.split('\n').map((line, n) => (n === 0 ? <b key={n}>{line}</b> : <small key={n}>{line}</small>))
-          ) : (
-            <b className="vp-quiet">None yet</b>
-          )}
-        </span>
-        <span className="vp-act">{onFile(shop.member.shipTo) ? 'Change' : 'Add'}</span>
-      </button>
-    </div>
+    <>
+      <CartButton />
+      {who ? (
+        <GlassButton label="Settings: your card, orders and address" onClick={() => push(VIP_SETTINGS)}>
+          <Settings size={22} strokeWidth={1.9} aria-hidden />
+        </GlassButton>
+      ) : who === '' ? (
+        <GlassButton label="Log In" wide onClick={() => askLogIn()}>
+          <span className="shop-ios__login">Log In</span>
+        </GlassButton>
+      ) : null}
+    </>
   )
 }
 
-/** Everything that is a member's. `doors`: with the ways in to the three stores (the app has them; over a store, the sheet does not). */
-export function VipBody({ doors }: { doors?: boolean }) {
-  const got = useShop()
-  const who = useStore(account, (s) => s.status)
-  const [emails, setEmails] = useState<boolean | null>(null)
-
-  if (who === 'anon' || (got && got.visiting && who !== 'checking'))
-    return (
-      <div className="vp vp-door">
-        <Lock size={30} strokeWidth={1.8} aria-hidden />
-        <h3>Log in to see .VIP</h3>
-        <p>{POINTS ? 'Your card, your points and your orders are kept here.' : 'Your card and your orders are kept here.'}</p>
-        <button type="button" className="vp-go" onClick={() => askLogIn()}>
-          Log In
+/** The pane: one address asked for, and nothing else. Giving one is not logging in, and goes straight to that
+ * address's .VIP. */
+function Ask() {
+  const [typed, setTyped] = useState('')
+  const [told, setTold] = useState('')
+  const go = () => {
+    if (!giveAddress(typed)) setTold(typed.trim() ? 'That doesn’t look like an email address.' : 'Enter your email address.')
+  }
+  return (
+    <form className="lt vx-ask" noValidate aria-labelledby="vx-ask-head" onSubmit={(e) => (e.preventDefault(), go())}>
+      {/* .VIP's word logo: the letters drawn on its app icon (data/logo.ts), in the page's ink */}
+      <svg className="lt-mark" viewBox="17.25 35 65.5 30" role="img" aria-label={NAME}>
+        <path d={VIP_LETTERS} fill="currentColor" fillRule="evenodd" />
+      </svg>
+      <h3 className="lt-head" id="vx-ask-head">
+        Enter your email
+      </h3>
+      <label className="lt-field" data-bad={told ? '' : undefined}>
+        <span className="sr-only">Email</span>
+        <input type="email" inputMode="email" autoComplete="email" autoCapitalize="none" enterKeyHint="go" spellCheck={false} placeholder="Email" value={typed} aria-invalid={told ? true : undefined} aria-describedby={told ? 'vx-ask-told' : undefined} onChange={(e) => (setTyped(e.target.value), setTold(''))} />
+      </label>
+      {told && (
+        <p className="lt-said" id="vx-ask-told" role="alert">
+          {told}
+        </p>
+      )}
+      <div className="lt-acts">
+        <button type="submit" className="lt-go" disabled={!wellFormed(typed)}>
+          Continue
         </button>
       </div>
-    )
-  if (!got || got.visiting) return <div className="vp vp-wait" aria-busy="true" aria-label="Opening .VIP" />
+    </form>
+  )
+}
 
-  const shop = got.shop
-  const me = shop.member
-  const stock = stockOf(me.tier)
-  // What their card is called, on it and beside "Card": VIP, Silver VIP, Gold VIP (Dom, 1 Dec: store/shared/rules.ts)
-  const Stock = stockName(stock)
-  const live = shop.orders.filter((order) => order.status !== 'Refunded')
-  const bought = live.filter(purchased)
-  const spent = live.filter((order) => order.points > 0)
-  /** What each purchase awarded (store/shared/rules.ts says what buying a thing awards). */
-  const awards = bought.map((order) => ({ order, points: awardFor(shop.products.find((p) => p.id === order.productId) ?? { kind: 'Other', status: 'Available', points: null }) })).filter((award) => award.points > 0)
-  /** Every point they have been awarded: it is what their card shows, and it only goes up. */
-  const total = totalPoints(me, shop.orders)
-  const given = Math.max(0, total - awards.reduce((sum, award) => sum + award.points, 0))
-  // What the card prints large at its foot (store/shared/rules.ts, `cardFoot`), which it then says once
-  const foot = cardFoot(me, total)
-  const purchases = shop.orders.filter(purchased)
-  const asks = shop.orders.filter((order) => !purchased(order))
-  const on = emails ?? me.emails
-  const flip = async (next: boolean) => {
-    setEmails(next)
-    const told = await backend.emails(next)
-    if ('error' in told) setEmails(!next)
-  }
-
-  const rows = (list: Order[]) => (
-    <ol className="vp-group">
-      {list.map((order) => {
-        const product = shop.products.find((p) => p.id === order.productId)
-        // (a pre-order that has not been sent says when it will be, where Shrug has said)
-        const ships = order.status === 'Pre-order' ? shipsOf(product, true) : null
-        const taken = paidOf(order)
-        return (
-          <li key={order.id} className="vp-row">
-            <Thumb product={product} size={44} drawn={drawnOn(shop.products, product)} />
-            <span className="vp-who">
-              <b>{nameOf(order)}</b>
-              <small>{[editionOf(order.number), when(order.placed), ships && `Ships ${ships}`].filter(Boolean).join(' · ')}</small>
-              {taken && <small>{taken}</small>}
+/** Write's essays, as a list: each opens Write on itself. */
+function Essays() {
+  if (!ESSAYS.length) return <p className="st-none">No essays yet. When Shrug publishes one, it will be here to read.</p>
+  return (
+    <ol className="vx-essays">
+      {ESSAYS.map((essay) => (
+        <li key={essay.id}>
+          <button type="button" className="vx-essay" onClick={() => (haptic(), openEssay(essay.id), launchApp('write'))}>
+            <span className="vx-essay__words">
+              <b>{essay.title}</b>
+              <small>{[essay.by, dayOf(essay.date)].filter(Boolean).join(' · ')}</small>
             </span>
-            <span className="vp-badge">{standOf(order, shop)}</span>
-          </li>
-        )
-      })}
+            <ChevronRight size={17} strokeWidth={2.6} aria-hidden />
+          </button>
+        </li>
+      ))}
     </ol>
-  )
-  const Stat = ({ name, children }: { name: string; children: ReactNode }) => (
-    <div>
-      <dt>{name}</dt>
-      <dd>{children}</dd>
-    </div>
-  )
-
-  return (
-    <div className="vp">
-      <div className="vp-card">
-        <div className={`mc m-${stock}`} role="img" aria-label={`Your card: ${[me.name || 'no name yet', me.roles[0] ?? 'Member', POINTS ? `${fmtPoints(total)} total points` : foot.label && `${foot.label} ${foot.figure}`].filter(Boolean).join(', ')}`}>
-          <div className="mc-top">
-            <Wordmark lockup="shrug" height={15} />
-            <small>
-              {Stock}
-              {me.number && foot.at !== 'number' ? ` · No. ${me.number}` : ''}
-            </small>
-          </div>
-          <div className="mc-win">
-            {/* Their name, as large as the window holds with room round it, or the card's own words until they
-                have given one: the store's own, so that the two cards are set alike (store/src/cardname.tsx) */}
-            <CardName name={me.name} />
-          </div>
-          <div className="mc-band">
-            <b>{me.roles[0] ?? 'Member'}</b>
-            <small>{me.since && foot.at !== 'since' ? `Member since ${me.since}` : ''}</small>
-          </div>
-          <div className="mc-pts">
-            <div>
-              <small>{foot.label}</small>
-              <b>{foot.figure}</b>
-            </div>
-            <i>
-              Series 01
-              <br />1 of 1
-            </i>
-          </div>
-        </div>
-      </div>
-
-      <dl className="vp-stats">
-        <Stat name="Account">{me.roles.length ? me.roles.join(' · ') : 'Member'}</Stat>
-        <Stat name="Card">{Stock}</Stat>
-        {POINTS && (
-          <Stat name="Balance">
-            <Pts n={me.points} />
-          </Stat>
-        )}
-        <Stat name="Member since">{me.since ?? '—'}</Stat>
-        <Stat name="Purchases">{bought.length}</Stat>
-        <Stat name="Investments">{me.funds.length}</Stat>
-      </dl>
-      {POINTS && <p className="vp-fine">{POINTS_EXPLAINED}</p>}
-
-      {doors && <h3 className="vp-sect">Our Shops</h3>}
-      {doors && (
-        <nav className="vp-group" aria-label="Our Shops">
-          {DOORS.map((door) => (
-            <button key={door.app} type="button" className="vp-row" onClick={() => launchApp(door.app)}>
-              <span className="vp-who">
-                <b>{door.name}</b>
-                <small>{door.says}</small>
-              </span>
-              <ChevronRight size={17} strokeWidth={2.6} aria-hidden />
-            </button>
-          ))}
-        </nav>
-      )}
-
-      <h3 className="vp-sect">Purchase history</h3>
-      {purchases.length > 0 ? rows(purchases) : <p className="vp-none">Nothing yet. What you buy in our stores is kept here.</p>}
-      {asks.length > 0 && (
-        <>
-          <h3 className="vp-sect">Requests and reservations</h3>
-          {rows(asks)}
-        </>
-      )}
-
-      {me.funds.length > 0 && (
-        <>
-          <h3 className="vp-sect">Investment history</h3>
-          <ol className="vp-group">
-            {me.funds.map((fund) => (
-              <li key={fund} className="vp-row">
-                <span className="vp-who">
-                  <b>{fund}</b>
-                  <small>{me.roles.includes('LP') ? 'Limited partner' : (WORDS[me.roles[0] ?? ''] ?? 'Member')}</small>
-                </span>
-                <span className="vp-act vp-quiet">Fund</span>
-              </li>
-            ))}
-          </ol>
-        </>
-      )}
-
-      {POINTS && (
-        <h3 className="vp-sect">
-          Points
-          <span>
-            Balance <Pts n={me.points} />
-          </span>
-        </h3>
-      )}
-      {!POINTS ? null : spent.length + awards.length > 0 || given > 0 ? (
-        <ol className="vp-group">
-          {spent.map((order) => (
-            <li key={order.id} className="vp-row">
-              <span className="vp-who">
-                <b>{nameOf(order)}</b>
-                <small>{when(order.placed)}</small>
-              </span>
-              <Pts n={order.points} sign="−" />
-            </li>
-          ))}
-          {awards.map(({ order, points }) => (
-            <li key={`award-${order.id}`} className="vp-row" data-gold>
-              <span className="vp-who">
-                <b>Awarded for {nameOf(order)}</b>
-                <small>{when(order.placed)}</small>
-              </span>
-              <Pts n={points} sign="+" />
-            </li>
-          ))}
-          {given > 0 && (
-            <li className="vp-row" data-gold>
-              <span className="vp-who">
-                <b>{me.reason ? `For ${me.reason}` : 'Points awarded'}</b>
-                {me.since && <small>Member since {me.since}</small>}
-              </span>
-              <Pts n={given} sign="+" />
-            </li>
-          )}
-        </ol>
-      ) : (
-        <p className="vp-none">No points yet.</p>
-      )}
-
-      <h3 className="vp-sect">Shipping address</h3>
-      <Address shop={shop} />
-
-      <h3 className="vp-sect">Account</h3>
-      <div className="vp-group">
-        <div className="vp-row">
-          <span className="vp-who">
-            <b>Emails</b>
-            <small>{POINTS ? 'Points and new arrivals' : 'New arrivals'}</small>
-          </span>
-          <Switch on={on} label={POINTS ? 'Emails about points and new arrivals' : 'Emails about new arrivals'} onChange={(next) => void flip(next)} />
-        </div>
-        <button type="button" className="vp-row" onClick={() => askLogIn()}>
-          <span className="vp-who">
-            <b>Logged in as</b>
-            <small>{me.email}</small>
-          </span>
-          <ChevronRight size={17} strokeWidth={2.6} aria-hidden />
-        </button>
-        <a className="vp-row" href={`mailto:${SUPPORT}`}>
-          <span className="vp-who">
-            <b>Need help?</b>
-            <small>We’ll write back.</small>
-          </span>
-          <span className="vp-act">Contact Support</span>
-        </a>
-      </div>
-    </div>
-  )
-}
-
-/** My VIP over a store: a sheet, put away with a pull or Done. Drawn by an app's sheets for the name `VIP`. */
-export function MyVipSheet() {
-  useEffect(() => wantShop(), [])
-  return (
-    <Sheet
-      label=".VIP"
-      title=".VIP"
-      ground="#1c1c1e"
-      // (black behind it: over a pale store its page stood above the sheet as a pale band. Dom, 30 Nov)
-      black
-      className="ios-sheet--dark vp-sheet"
-      trailing={
-        <button type="button" className="vp-done" onClick={() => closeSheet()}>
-          Done
-        </button>
-      }
-    >
-      <VipBody />
-    </Sheet>
   )
 }
 
 function Front() {
+  const who = useWho()
+  const given = useStore(forWhom, (s) => s.email)
+  const part = useStore(partAt, (s) => s)
+  const at = PARTS.some((one) => one.id === part) ? part : 'read'
+  // (who is logged in is not known yet: nothing is asked of them, and nothing is shown, until it is)
+  if (who === null)
+    return (
+      <Screen title={NAME} tone="plain" className="vx">
+        <div className="vx-wait" aria-busy="true" aria-label={`Opening ${NAME}`} />
+      </Screen>
+    )
+  if (who === '' && !given)
+    return (
+      <Screen title={NAME} tone="plain" trailing={<BarEnd />} className="vx">
+        <Ask />
+      </Screen>
+    )
+  const as = who || given || ''
   return (
-    <Screen title=".VIP" large tone="dark" trailing={<Me />} className="vp-screen">
-      <VipBody doors />
+    <Screen
+      title={NAME}
+      large
+      tone="grouped"
+      trailing={<BarEnd />}
+      className="st vx"
+      header={
+        // (the stores' capsule of equal parts, shop.css: the white pane under the part chosen slides to the next)
+        <div className="pd-ways vx-parts" role="tablist" aria-label={`What ${NAME} shows`} style={{ ['--ways' as string]: PARTS.length, ['--at' as string]: PARTS.findIndex((one) => one.id === at) }}>
+          {PARTS.map((one) => (
+            <button key={one.id} type="button" role="tab" id={`vx-tab-${one.id}`} aria-selected={one.id === at} aria-controls="vx-panel" onClick={() => (haptic(), partAt.set(one.id))}>
+              {one.name}
+            </button>
+          ))}
+        </div>
+      }
+    >
+      <div id="vx-panel" role="tabpanel" aria-labelledby={`vx-tab-${at}`} data-part={at}>
+        {at === 'read' ? <BookShelf onOpen={(id) => push(THING + id)} /> : at === 'own' ? <Pieces onOpen={(id) => push(THING + id)} /> : <Essays />}
+      </div>
+      <p className="vx-as">
+        Viewing as <b>{as}</b>
+        {!who && (
+          <button type="button" onClick={() => (haptic(), forget())}>
+            Reset View
+          </button>
+        )}
+      </p>
+    </Screen>
+  )
+}
+
+/** Checkout: the store's cart, drawn as a screen of the app. */
+function Checkout() {
+  const got = useShop()
+  const from = useStore(cameFrom, (s) => s)
+  const given = useStore(forWhom, (s) => s.email)
+  /** "Go to my VIP", once the thing is paid for: .VIP's front. */
+  const toFront = () => (cameFrom.set(null), launchAt('myvip', []))
+  return (
+    <Screen
+      title="Checkout"
+      large
+      tone="plain"
+      className="vx vx-checkout"
+      // (from a store, the way back is to that store as it was left, and .VIP is then at its beginning again; come
+      // to inside .VIP, it is the screen under this one: the thing's page, or the front)
+      leading={from && from !== 'myvip' ? <BackButton label={APPS[from].name} onClick={() => (cameFrom.set(null), leaveFor(from))} /> : <BackButton label={NAME} />}
+    >
+      {!got ? (
+        <div className="vx-wait" aria-busy="true" aria-label="Opening checkout" />
+      ) : (
+        <div className="co vx-cart">
+          <CartView
+            shop={got.shop}
+            visiting={got.visiting}
+            backend={backend}
+            onPlaced={() => (void refreshAccount(), void loadShop())}
+            onVip={toFront}
+            host={{
+              pale: true,
+              known: given ?? undefined,
+              // (.VIP is viewing as the address that paid from now on, for someone who is not logged in: Dom, 2 Dec)
+              onPaidAs: (email) => void (got.visiting && giveAddress(email)),
+            }}
+          />
+        </div>
+      )}
+    </Screen>
+  )
+}
+
+/** Behind the cog: what is a member's. */
+function Yours() {
+  return (
+    <Screen title="Settings" large tone="dark" leading={<BackButton label={NAME} />} trailing={<Me />} className="vp-screen">
+      <VipBody />
     </Screen>
   )
 }
@@ -392,8 +268,11 @@ export function MyVipApp() {
   }, [active, nameless])
   return (
     <>
-      <NavStack>{() => <Front />}</NavStack>
-      <SheetHost>{(name) => (name === LOGIN ? <LogInSheet /> : null)}</SheetHost>
+      <NavStack>{(view) => (view === VIP_CART ? <Checkout /> : view === VIP_SETTINGS ? <Yours /> : view?.startsWith(THING) ? <ProductPage id={view.slice(THING.length)} back={NAME} /> : <Front />)}</NavStack>
+      <StoreSheets />
     </>
   )
 }
+
+// (Workspace's sheets still ask for it by this file's name)
+export { MyVipSheet } from './Member'

@@ -11,7 +11,8 @@ import { createStore, useStore } from '../../os/store'
 import { addPhoneNext, LOGIN, LogInSheet } from '../LogIn'
 import { closeSheet, openSheet } from '../system'
 import { SheetHost, Tray } from '../ui'
-import { MyVipSheet } from './MyVip'
+import { openCart } from './cart'
+import { MyVipSheet } from './Member'
 import { brief, drawnOn, optionName, Thumb } from './storebits'
 import { VIP } from './Wallet'
 import '../../styles/phone/shop.css'
@@ -25,11 +26,17 @@ import '../../styles/phone/shop.css'
 // and the payment is the store's own (store/src/Pay.tsx): nothing about money is worked out here that is not
 // worked out there.
 //
-// Nobody is taken anywhere to buy: the tray comes up over the page they were on, and put away leaves them
-// on it. Its first page is the two ways to pay (Dom, 1 Dec, late): Apple Pay, which brings its own address, and
-// "Pay with card", which puts the thing in the cart and opens the cart's page in a tab of its own (Pay.tsx): the
-// cart is the checkout since Dom's third list of 2 Dec, and its card form is there (store/src/Cart.tsx). The tray
-// stays as it was. Points alone ask for an address only if there is none on file.
+// The tray comes up over the page they were on, and put away leaves them on it. It is as simple as it can be
+// (Dom, 3 Dec, of the phone: "iOS should use simple checkout. So the tray should be checkout/product/apple pay +
+// pay with card buttons. Apple Pay should go straight to checkout (we don't need name/email). Pay with card should
+// open the VIP checkout and host checkout there"): its name, the thing, and the two ways to pay. Nobody is asked
+// who they are here: Apple Pay brings its own name, address and email, and goes straight through (in the demo,
+// as the wallet's sample person: store/src/Pay.tsx, `WALLET`); "Pay with card" puts the thing in the cart and
+// opens .VIP on its checkout, a screen of the app (cart.tsx, MyVip.tsx: the cart is the checkout since Dom's third
+// list of 2 Dec, and its card form is there, store/src/Cart.tsx), which asks what Stripe's page asks. A line of
+// sums is shown only where there is more to say than the thing's price (shipping, or a member's price beside the
+// list price); how many, for a book, is still asked here, since Apple Pay pays for them here. Points alone ask for
+// an address only if there is none on file.
 //
 // With points off (store/shared/rules.ts, `POINTS`: Dom, 1 Dec, "Remove points within the product entirely")
 // the tray has no row of points and no knob, and its receipt says neither points spent nor points given.
@@ -54,8 +61,6 @@ function Checkout({ product, shop, visiting, option, count: asked }: { product: 
   const [count, setCount] = useState(asked)
   /** So many of it, at its own price. */
   const whole = times(product, many ? count : 1)
-  /** A visitor's email (where the receipt goes, and what the account their payment makes is under). */
-  const [email, setEmail] = useState('')
   // (a code or a referral email is entered nowhere any more: Dom, 2 Dec, "Fine to kill the add a code thingy
   // entirely". The store's rules and server keep them, for the day they are wanted again)
   const entered: { promo: Promo | null; sent: string | undefined } = { promo: null, sent: undefined }
@@ -76,8 +81,6 @@ function Checkout({ product, shop, visiting, option, count: asked }: { product: 
   const greatest = Math.max(1, Math.min(MOST_AT_ONCE, product.left ?? MOST_AT_ONCE))
   const [done, setDone] = useState<Placed | null>(null)
   const [typed, setTyped] = useState('')
-  /** A visitor's name, which that account is under. */
-  const [name, setName] = useState('')
   /** A way to finish that needs an address has been chosen (points alone). */
   const [finishing, setFinishing] = useState(false)
   /** Where a finished order went, where it was typed here. */
@@ -185,7 +188,7 @@ function Checkout({ product, shop, visiting, option, count: asked }: { product: 
               <button type="button" className="ui-link" onClick={() => closeSheet()}>
                 Not now
               </button>
-              {(done.email ?? email) && <p className="co-fine">Your receipt is on its way to {done.email ?? email} either way.</p>}
+              {done.email && <p className="co-fine">Your receipt is on its way to {done.email} either way.</p>}
             </>
           ) : (
             <>
@@ -246,19 +249,6 @@ function Checkout({ product, shop, visiting, option, count: asked }: { product: 
           </div>
         )}
 
-        {visiting && way === 'buy' && (
-          <div className="co-fields">
-            <label className="co-field">
-              <span className="sr-only">Your name</span>
-              <input type="text" autoComplete="name" autoCapitalize="words" enterKeyHint="next" spellCheck={false} placeholder="Your name" value={name} onChange={(e) => (setName(e.target.value), setError(''))} />
-            </label>
-            <label className="co-field">
-              <span className="sr-only">Email for the receipt</span>
-              <input type="email" inputMode="email" autoComplete="email" autoCapitalize="none" enterKeyHint="done" spellCheck={false} placeholder="Email for the receipt" value={email} onChange={(e) => (setEmail(e.target.value), setError(''))} />
-            </label>
-          </div>
-        )}
-
         {/* The points they would use, theirs to ease off: said, with the knob under it */}
         {POINTS && choosing && (
           <div className="co-points">
@@ -283,8 +273,9 @@ function Checkout({ product, shop, visiting, option, count: asked }: { product: 
             />
           </div>
         )}
-        {/* (where it goes is not said here: Apple Pay gives its own, and Stripe's page asks it) */}
-        {way === 'buy' && (postage > 0 || price + postage > 0) && (
+        {/* (where it goes is not said here: Apple Pay gives its own, and .VIP's checkout asks it. And the sums are
+            said only where they say more than the thing's own price, at its right above) */}
+        {way === 'buy' && (postage > 0 || msrp > 0 || codeOff > 0 || points > 0) && (
           <dl className="co-rows">
             {msrp > 0 && (
               <Row name="MSRP">
@@ -328,10 +319,10 @@ function Checkout({ product, shop, visiting, option, count: asked }: { product: 
                 stripeKey={shop.stripeKey}
                 ships={ships}
                 visiting={visiting}
-                email={visiting ? email : undefined}
-                name={visiting ? name : undefined}
+                // (nobody is asked who they are in the tray: a visitor's Apple Pay brings it, and the card's page asks it)
                 onDone={finish}
                 onError={setError}
+                onCard={openCart}
                 pale
               />
             </div>
