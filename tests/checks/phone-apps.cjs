@@ -1,5 +1,5 @@
 // Inside each iPhone app, as a phone in the hand (touch, 393x760). Prints PASS/FAIL per check.
-//   node phone-apps.cjs [base url] [only: contacts|notes|vip|terminal|settings|messages]
+//   node phone-apps.cjs [base url] [only: contacts|notes|vip|settings|messages|write|mail]
 const { chromium } = require('playwright')
 const path = require('path')
 const base = process.argv[2] || 'http://127.0.0.1:5173/'
@@ -217,29 +217,20 @@ const out = path.join(__dirname, '..', 'audit', 'shots')
       await sleep(900)
       at = await page.evaluate(() => ({ front: document.querySelector('.sb-slot[data-front]')?.getAttribute('data-app') ?? null, slots: document.querySelectorAll('.sb-slot').length, home: !!document.querySelector('.sb-home:not([inert])'), title: document.title }))
       say(at.front === null && at.slots === 0 && at.home && at.title === 'Shrug', 'a step in history that names the old VIP app is the Home Screen: there is no such app to show', JSON.stringify(at))
-      // The App Switcher has nothing of it, and search offers every app the phone has: the Dock's, the Home
-      // Screen's, and the two that have no icon there (My VIP and Updates). The two stores among them go by
+      // The App Switcher has nothing of it, and search offers the apps of the Dock and the first page, and the one
+      // that has no icon there (Updates); Notes is a press away in the Dock and the second page's five a swipe away,
+      // and all are found by name (Dom, 3 Dec: the Dock and the row of four are his). The two stores among them go by
       // their new names (Dom, 30 Nov: ArtStore is Own, Books is Read)
       await page.locator('.sb-search').tap(); await sleep(800)
       const offered = await page.locator('.ph .spot-apps .spot-app__name').allTextContents()
       const rows = await page.locator('.ph .spot-apps .spot-app').evaluateAll((els) => new Set(els.map((el) => Math.round(el.getBoundingClientRect().top))).size)
-      say(offered.join(' | ') === 'Messages | WS | Case Studies | One-pager | Own | Read | .VIP | Updates' && rows === 2, 'search suggests eight apps in two rows (Dom, 30 Nov: "2 rows of apps is fine"), Own and Read under their new names, and .VIP and Updates, which have no icon, among them', JSON.stringify({ offered, rows }))
+      say(offered.join(' | ') === 'Messages | WS | .VIP | Read | Write | Own | One-pager | Updates' && rows === 2, 'search suggests eight apps in two rows (Dom, 30 Nov: "2 rows of apps is fine"): the Dock\'s but Notes, the row of four, and Updates, which has no icon', JSON.stringify({ offered, rows }))
       await ctx.close()
     }
   })
 
-  // ---- Case Studies (the terminal) ----
-  await run('terminal', async () => {
-    const { ctx, page, sleep, app } = await open('open=case-studies')
-    say((await app.getByText('permission denied', { exact: false }).count()) >= 1, 'the terminal lists the case studies and refuses')
-    await app.getByRole('button', { name: /^y/i }).first().tap(); await sleep(700)
-    say((await app.getByText('two are public', { exact: false }).count()) >= 1 && (await app.locator('.term__link').count()) === 3, 'the y key answers the question: what can be read now, and the one-pager')
-    await app.locator('input').first().fill('someone@example.com'); await sleep(300)
-    await app.locator('input').first().press('Enter'); await sleep(800)
-    const text = await app.locator('.ios-screen').innerText()
-    say(/we don’t take addresses here\. that one stays with you\./.test(text) && !/request noted/.test(text), 'an email typed anyway is not taken: it says addresses are not taken here, and that one stays with whoever typed it', text.split('\n').slice(-3).join(' / ').slice(0, 90))
-    await ctx.close()
-  })
+  // (Case Studies, the terminal, was an app here until 3 Dec: Dom, "Remove the Case Studies app". That it is gone
+  // from the phone, and where an address that names it lands, is held by phone-shell.cjs, Q)
 
   // ---- Settings: the phone has no such app ----
   await run('settings', async () => {
@@ -252,7 +243,7 @@ const out = path.join(__dirname, '..', 'audit', 'shots')
     await page.goto(base + '?open=settings'); await sleep(2200)
     const at = await page.evaluate(() => ({ locked: !!document.querySelector('.sb-lock:not([data-leaving])'), app: history.state?.shrug?.app ?? null, front: document.querySelector('.sb-slot[data-front]')?.getAttribute('data-app') ?? null, icons: [...document.querySelectorAll('.sb-home .sb-icon__name')].map((el) => el.textContent.trim()) }))
     say(!at.locked && at.app === null && at.front === null, 'an address that asks for Settings opens the phone on its Home Screen: there is no such app', JSON.stringify({ locked: at.locked, app: at.app }))
-    say(!at.icons.some((name) => /Settings/.test(name)) && !at.icons.some((name) => /^VIP/.test(name)) && ['WS', 'Own', 'Read', 'Case Studies'].every((store) => at.icons.includes(store)) && !at.icons.includes('Workspace') && !at.icons.some((name) => /^(ArtStore|Books)$/.test(name)), 'and the Home Screen has no Settings icon among its apps (nor VIP: the three stores are there, Own and Read by the names Dom gave them on 30 Nov and no longer as ArtStore and Books)', at.icons.join(' | '))
+    say(!at.icons.some((name) => /Settings/.test(name)) && !at.icons.some((name) => /^VIP/.test(name)) && ['WS', 'Own', 'Read', '.VIP'].every((store) => at.icons.includes(store)) && !at.icons.includes('Case Studies') && !at.icons.includes('Workspace') && !at.icons.some((name) => /^(ArtStore|Books)$/.test(name)), 'and the Home Screen has no Settings icon among its apps (nor Case Studies, since 3 Dec: the three stores and .VIP are there, Own and Read by the names Dom gave them on 30 Nov and no longer as ArtStore and Books)', at.icons.join(' | '))
     await page.locator('.sb-search').tap(); await sleep(800)
     await page.locator('.ph input[aria-label*="Search" i]').last().fill('settings'); await sleep(700)
     const hits = await page.locator('.ph .spot-row').allTextContents()
