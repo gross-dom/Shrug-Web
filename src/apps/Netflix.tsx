@@ -1,14 +1,20 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { UPDATE_GROUPS } from '../../store/shared/rules'
-import { ROWS, UPDATE_PICTURES, type Opens, type Title } from '../data/netflix'
+import { EDITIONS, editionOf } from '../data/editions'
+import { LIBRARY_TONES, ROWS, UPDATE_PICTURES, type Opens, type Title } from '../data/netflix'
 import { Window } from '../kit/window'
-import { account, docsOf, type Account, type Doc } from '../os/account'
+import { account, askLogIn, docsOf, type Account, type Doc } from '../os/account'
 import { NetflixN } from '../os/icons-v1'
+import { useLibrary } from '../os/library'
 import { notableOwners, openPaperFrom, paperOf, type Paper } from '../os/papers'
 import { useStore } from '../os/store'
 import { useThen } from '../os/era'
+import { wm } from '../os/wm'
 import { EraNotYet } from './EraNotYet'
+import { ReaderBar, ReaderPages, useReading } from './Reader'
+// (the reader's own styles are at the foot of Read's)
+import '../styles/desk/books.css'
 import '../styles/desk/netflix.css'
 
 // Netflix (Dom, 3 Dec: "Create a Netflix app called Netflix that will contain the PDFs. Can use Apple TV styling or
@@ -30,6 +36,11 @@ import '../styles/desk/netflix.css'
 // The bar has the N and nothing else: Netflix's own has search, profiles and My List, and none of those would do
 // anything here. Netflix's words are white on its own ground in the desk's light and dark alike, as YouTube keeps
 // YouTube's (os/theme.ts). Its type is the site's own face: Netflix Sans is not the site's to use.
+//
+// And the Library (Dom, 3 Dec: "Remove Library from Read and keep this to books only", and this app "will contain the
+// PDFs"): the three that were read in Read are a row here, and are not files for Preview: a tile of that row opens
+// its edition in the reader they always had (Reader.tsx), which takes Netflix's window, as a title that is played
+// takes Netflix's, with "‹ Netflix" in its bar and Escape as the ways back to the rows.
 
 /** A tile, as the window has it: the title, and the document it opens. */
 interface Tile {
@@ -37,6 +48,9 @@ interface Tile {
   title: string
   picture: string | null
   paper: () => Paper | null
+  /** One of the Library's: the edition that is read here, in this window, and the colour of its tile. */
+  edition?: string
+  tone?: string
 }
 
 const base = import.meta.env.BASE_URL
@@ -78,10 +92,41 @@ function NetflixToday() {
     tiles:
       row.titles === 'updates'
         ? updatesOf(who).map((doc): Tile => ({ id: `update:${doc.id}`, title: doc.name, picture: UPDATE_PICTURES[doc.id] ?? null, paper: () => paperOf(doc) }))
-        : row.titles.map((title: Title): Tile => ({ id: title.id, title: title.title, picture: title.picture, paper: paperFor(title.opens, title.title, title.id) })),
+        : row.titles === 'library'
+          ? EDITIONS.map((edition, n): Tile => ({ id: `library:${edition.of.replace(/\s+/g, '-')}`, title: edition.title, picture: null, paper: () => null, edition: edition.of, tone: LIBRARY_TONES[n % LIBRARY_TONES.length] }))
+          : row.titles.map((title: Title): Tile => ({ id: title.id, title: title.title, picture: title.picture, paper: paperFor(title.opens, title.title, title.id) })),
   })).filter((row) => row.tiles.length > 0)
 
-  const bar = (
+  // One of the Library's, being read: the reader has the window until it is shut (its bar's way back, or Escape)
+  const [reading, setReading] = useState<string | null>(null)
+  const read = useReading(reading ? editionOf(reading) : null)
+  const costOf = useLibrary()
+  /** The tile the reader was opened from: shut, the keyboard is back on it. */
+  const from = useRef<string | null>(null)
+  const home = useRef<HTMLDivElement>(null)
+  const shut = () => setReading(null)
+  useEffect(() => {
+    if (reading || !from.current) return
+    home.current?.querySelector<HTMLElement>(`[data-title="${CSS.escape(from.current)}"]`)?.focus({ preventScroll: true })
+    from.current = null
+  }, [reading])
+  // (closed with one open, the window opens on its rows again: os/reopen.ts)
+  const open = useStore(wm, (s) => s.wins.netflix.open)
+  useEffect(() => {
+    if (!open) (from.current = null), setReading(null)
+  }, [open])
+  /** A tile pressed: a document opens in Preview, out of the tile; one of the Library's is read here. */
+  const press = (tile: Tile) => {
+    if (!tile.edition) return openPaperFrom(tile.paper(), `.wf[data-app="netflix"] [data-title="${CSS.escape(tile.id)}"] .nf-pic`)
+    // (one the store says is for members, to someone who is not logged in: they are asked to log in, as Read asked)
+    if (costOf(tile.title).state === 'locked') return askLogIn(null)
+    from.current = tile.id
+    setReading(tile.edition)
+  }
+
+  const bar = read ? (
+    <ReaderBar reading={read} onBack={shut} back="Netflix" />
+  ) : (
     <div className="nfbar">
       <span className="nfbar__mark" role="img" aria-label="Netflix">
         <NetflixN size={30} />
@@ -89,11 +134,12 @@ function NetflixToday() {
     </div>
   )
   return (
-    <Window className="app nfwin" lightsSize="large" lead={bar} body={{ className: 'nfwin__body' }}>
-      <div className="nf" data-autofocus tabIndex={-1}>
+    <Window className="app nfwin" data-reading={read ? '' : undefined} lightsSize="large" lead={bar} body={{ className: 'nfwin__body' }}>
+      {read && <ReaderPages reading={read} onBack={shut} />}
+      <div className="nf" data-autofocus tabIndex={-1} ref={home} hidden={!!read}>
         <h1 className="sr-only">Netflix</h1>
         {rows.map((row, n) => (
-          <Rail key={row.name} n={n} name={row.name} tiles={row.tiles} />
+          <Rail key={row.name} n={n} name={row.name} tiles={row.tiles} onPress={press} />
         ))}
       </div>
     </Window>
@@ -101,7 +147,7 @@ function NetflixToday() {
 }
 
 /** A row: its heading, and its one line of tiles, with a chevron at either end where there is more that way. */
-function Rail({ n, name, tiles }: { n: number; name: string; tiles: Tile[] }) {
+function Rail({ n, name, tiles, onPress }: { n: number; name: string; tiles: Tile[]; onPress: (tile: Tile) => void }) {
   const line = useRef<HTMLOListElement>(null)
   const [more, setMore] = useState({ back: false, on: false })
   /** The tile of the row that the keyboard comes to: one stop for the row, and the arrows go along it. */
@@ -153,14 +199,14 @@ function Rail({ n, name, tiles }: { n: number; name: string; tiles: Tile[] }) {
         <ol className="nf-line" ref={line} onKeyDown={keys} aria-labelledby={head}>
           {tiles.map((tile, i) => (
             <li key={tile.id}>
-              <button type="button" className="nf-tile" data-title={tile.id} tabIndex={i === here ? 0 : -1} onFocus={() => setAt(i)} onClick={() => openPaperFrom(tile.paper(), `.wf[data-app="netflix"] [data-title="${CSS.escape(tile.id)}"] .nf-pic`)}>
+              <button type="button" className="nf-tile" data-title={tile.id} tabIndex={i === here ? 0 : -1} onFocus={() => setAt(i)} onClick={() => onPress(tile)}>
                 <span className="nf-pic" data-plain={tile.picture ? undefined : ''}>
                   {tile.picture ? (
                     <img src={`${base}${tile.picture}`} alt="" width={240} height={135} loading="lazy" decoding="async" draggable={false} />
                   ) : (
                     // (a document with no picture that can be shown before it is opened: its title, set on the dark
                     // ground, as Netflix sets a title it has no artwork for)
-                    <span className="nf-plain" aria-hidden>
+                    <span className="nf-plain" aria-hidden data-tone={tile.tone ? '' : undefined} style={tile.tone ? ({ '--nf-tone': tile.tone } as CSSProperties) : undefined}>
                       <NetflixN size={16} className="nf-plain__n" />
                       <b>{tile.title}</b>
                     </span>
@@ -168,7 +214,7 @@ function Rail({ n, name, tiles }: { n: number; name: string; tiles: Tile[] }) {
                 </span>
                 <span className="nf-name">{tile.title}</span>
                 <span className="sr-only">
-                  , {i + 1} of {tiles.length}. Opens in Preview
+                  , {i + 1} of {tiles.length}. {tile.edition ? 'Opens here, to read' : 'Opens in Preview'}
                 </span>
               </button>
             </li>

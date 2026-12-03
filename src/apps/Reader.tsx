@@ -115,14 +115,14 @@ const words = (parts: Inline[]): ReactNode[] =>
   )
 
 /** The reader's bar: back to the Library and the contents; the book's name; the size of the letters, and `end` (what the book costs, and the way to it). */
-export function ReaderBar({ reading, onBack, end }: { reading: Reading; onBack: () => void; end?: ReactNode }) {
+export function ReaderBar({ reading, onBack, end, back = 'Library' }: { reading: Reading; onBack: () => void; end?: ReactNode; /** Where the way back leads, as its button says. */ back?: string }) {
   const chapters = reading.edition.leaves.filter((leaf) => leaf.kind === 'chapter')
   return (
     <div className="rdbar">
       {/* The way back is the one every store's bar has (storefront.tsx; Dom, 1 Dec: "Unify"), at the bar's
           left: "‹ Library". It was a chevron alone, in the capsule with the contents */}
       <span className="rd-lead">
-        <StoreBack to="Library" className="rd-back" onBack={onBack} />
+        <StoreBack to={back} className="rd-back" onBack={onBack} />
         {chapters.length > 1 && (
           <span className="rd-tools">
             <button type="button" className="rd-tool" aria-label="Contents" aria-expanded={reading.toc} aria-haspopup="dialog" onClick={() => reading.setToc(!reading.toc)}>

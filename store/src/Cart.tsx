@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { asksAddress, finishOf, MOST_AT_ONCE, notOurs, onFile, ordersMany, soldOut, wayOf, type Address, type Product } from '../shared/rules'
 import { COUNTRIES, linesOf, NO_ADDRESS, partsOf, stateOf, US, US_STATES, whole as wholeAddress, zipOf } from '../shared/address'
 import { priced, type CartLine } from '../shared/cart'
@@ -499,7 +499,15 @@ function Receipt({ done, onVip, host }: { done: Done; onVip: () => void; host?: 
           )}
           <div>
             <dt>Reference</dt>
-            <dd>{orders.map((order) => order.reference).join(', ')}</dd>
+            {/* (each reference is kept whole: with three, the last was broken at its hyphen, "SV-" at the line's end) */}
+            <dd>
+              {orders.map((order, n) => (
+                <Fragment key={order.reference}>
+                  {n > 0 && ', '}
+                  <span className="cx-ref">{order.reference}</span>
+                </Fragment>
+              ))}
+            </dd>
           </div>
         </dl>
         <button type="button" className="ui-btn cx-vip" onClick={go}>

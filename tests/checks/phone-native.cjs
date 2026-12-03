@@ -253,9 +253,9 @@ const FACE_IDS = [...require('fs').readFileSync(path.join(__dirname, '../../stor
   const library = await page.evaluate((sel) => ({ title: document.querySelector(`${sel} .ios-large`)?.textContent, books: document.querySelectorAll(`${sel} .st-card`).length, app: history.state?.shrug?.app }), top('books'))
   say(library.title === 'Library' && library.app === 'books', 'Library is the other place, in the same screen', JSON.stringify(library))
   // (two of its books cost points to open, 10 and 20, from 30 Nov until points were taken out of the product on
-  // 1 Dec. They are for whoever is logged in now, and their tiles say Members. What one of those asks of a
-  // visitor is looked at further down, logged out)
-  say((await inLibrary()).join(' | ') === 'Frequently Asked: Preview | In Their Words: Members | The Portfolio: Members' && (await page.locator(`${top('books')} .st-card__go`).count()) === 0, 'each of its three books says on its tile what it is: Frequently Asked a preview, which anyone reads, In Their Words and The Portfolio for members; none has a button of its own (Dom, 3 Dec: “Same with Read in the Library”), and none says a number of points', (await inLibrary()).join(' | '))
+  // 1 Dec, and were for whoever was logged in, their tiles saying Members, until 3 Dec, Dom, of that lock: "Remove
+  // this. We're keeping all PDFs public at launch". All three are anyone's to read now, and say Preview)
+  say((await inLibrary()).join(' | ') === 'Frequently Asked: Preview | In Their Words: Preview | The Portfolio: Preview' && (await page.locator(`${top('books')} .st-card__go`).count()) === 0, 'each of its three books says on its tile what it is, a preview, which anyone reads: none says Members (Dom, 3 Dec: “We’re keeping all PDFs public at launch”), none has a button of its own (Dom, 3 Dec: “Same with Read in the Library”), and none says a number of points', (await inLibrary()).join(' | '))
   if (library.books > 0) {
     // (the one that costs nothing: it opens as every book of the Library did)
     await page.locator(`${top('books')} .st-card`, { hasText: 'Frequently Asked' }).tap(); await sleep(1400)
@@ -407,7 +407,7 @@ const FACE_IDS = [...require('fs').readFileSync(path.join(__dirname, '../../stor
   await page.locator(`${top('books')} .st-card`, { hasText: 'In Their Words' }).tap(); await sleep(1400)
   {
     const open = { stack: (await st())?.stacks?.books?.join(), asked: await ask(), reading: await page.locator(`${top('books')} .rd`).getAttribute('aria-label', { timeout: 1500 }).catch(() => null), sheets: await page.locator('.ios-sheet:not([data-closing])').count() }
-    say(open.stack === 'r:in their words' && open.asked === null && /^In Their Words: page 1 of \d+$/.test(open.reading ?? '') && open.sheets === 0, 'a book of the Library that is for members opens for someone logged in when it is pressed, in the reader at its first page: no sheet asks them anything, and nothing is taken for it', JSON.stringify(open))
+    say(open.stack === 'r:in their words' && open.asked === null && /^In Their Words: page 1 of \d+$/.test(open.reading ?? '') && open.sheets === 0, 'a book of the Library opens for someone logged in when it is pressed, as it does for anyone, in the reader at its first page: no sheet asks them anything, and nothing is taken for it', JSON.stringify(open))
   }
   await arrive('vip')
   await page.locator(`${top('myvip')} .ios-bar button[aria-label^="Settings"]`).tap(); await sleep(1300)
@@ -451,16 +451,16 @@ const FACE_IDS = [...require('fs').readFileSync(path.join(__dirname, '../../stor
   // (logged out again, for what follows)
   await logOut()
 
-  // ---- Read's Library: Frequently Asked is free to anyone, and the other two, In Their Words and The Portfolio,
-  // are for someone logged in (Dom, 1 Dec, with points taken out of the product; from 30 Nov they cost 10 and 20
-  // points to open, "Some digital books / PDFs are 5,10,20 points inside that part of the books app"). Nobody is
-  // logged in: first what a visitor is shown and asked, then that the book opens once they are in ----
+  // ---- Read's Library: its three books are anyone's to read (Dom, 3 Dec, of the lock In Their Words and The
+  // Portfolio had: "Remove this. We're keeping all PDFs public at launch". From 30 Nov they cost 10 and 20 points to
+  // open, "Some digital books / PDFs are 5,10,20 points inside that part of the books app", and from 1 Dec, with
+  // points out of the product, they were for someone logged in: a visitor who pressed one was asked to log in, in a
+  // sheet. The rule is still the store's, store/shared/rules.ts `forMembers`, for a Library row that has Points;
+  // the demo has none now, so that sheet is not come to here). Nobody is logged in ----
   {
-    const LIBRARY = 'Frequently Asked: Preview | In Their Words: Members | The Portfolio: Members'
+    const LIBRARY = 'Frequently Asked: Preview | In Their Words: Preview | The Portfolio: Preview'
     const book = (name) => page.locator(`${top('books')} .st-card`, { hasText: name })
     const reading = () => page.locator(`${top('books')} .rd`).getAttribute('aria-label', { timeout: 1500 }).catch(() => null)
-    // (a press on the veil, over the sheet and under anything that drops in at the head of the screen)
-    const outside = async () => { await page.touchscreen.tap(196, 300); await sleep(600) }
     // (and Read asked for by its new name)
     await arrive('read')
     const named = await page.evaluate((sel) => ({ app: history.state?.shrug?.app, title: document.querySelector(`${sel} .ios-large`)?.textContent, tab: document.title, address: new URLSearchParams(location.search).get('open') }), top('books'))
@@ -472,74 +472,16 @@ const FACE_IDS = [...require('fs').readFileSync(path.join(__dirname, '../../stor
     say(named.app === 'books' && named.title === 'Book Store' && named.tab === 'Read · Shrug' && named.address === 'books', 'an address that asks for `read` opens Read, which is what the tab is called, on its Book Store, and is written the one way it always was (`books`)', JSON.stringify(named))
     await page.locator(`${top('books')} .bkp-tabs [role=tab]`, { hasText: 'Library' }).tap(); await sleep(600)
     const tall = await page.evaluate((sel) => [...new Set([...document.querySelectorAll(`${sel} .st-card`)].map((card) => Math.round(card.getBoundingClientRect().height)))], top('books'))
-    say((await inLibrary()).join(' | ') === LIBRARY && tall.length === 1 && (await bar('books')).join() === 'Home Screen', 'a visitor is shown the Library as anyone is, each book saying on its tile what it is: Frequently Asked a preview, In Their Words and The Portfolio for members; no tile says a number of points, and the tiles are all the one height', JSON.stringify({ shelf: await inLibrary(), tall }))
-    // Frequently Asked is free: it opens, and nothing is asked
-    await book('Frequently Asked').tap(); await sleep(1400)
-    s = await st()
-    say(s?.stacks?.books?.join() === 'r:frequently asked' && /^Frequently Asked: page 1 of \d+$/.test((await reading()) ?? '') && s?.sheet === null && (await page.locator('.bkp-ask, .ios-sheet:not([data-closing])').count()) === 0, 'Frequently Asked is free: it opens in the reader for a visitor, who is not asked to log in', JSON.stringify({ stack: s?.stacks?.books, reading: await reading() }))
-    await page.goBack(); await sleep(900)
-    // One that is for members is asked about first, in a sheet: 'Log in to read “In Their Words”.', with Log In and Back
-    await book('In Their Words').tap(); await sleep(900)
-    s = await st()
-    const asked = await ask()
-    say(!!asked && asked.dialog && asked.label === 'Log in to read In Their Words' && asked.head === 'Log in to read “In Their Words”.' && asked.says === '' && asked.alert === null && asked.buttons.join() === 'Log In,Back' && asked.cannot === false && !/points?\b|unlock/i.test(`${asked.label} ${asked.head} ${asked.buttons.join(' ')}`) && asked.foot && s?.stacks?.books?.length === 0 && (await reading()) === null, 'a book that is for members does not open for a visitor when it is pressed: a sheet comes up at the screen’s foot, named for what it asks, with one heading, “Log in to read “In Their Words”.”, and Log In over Back; nothing in it is of points or of unlocking', JSON.stringify(asked))
-    // (Cancel is pressed only where a finger on it would land on it: with something of the screen over it, the
-    // press would be that thing's, so the sheet is put away from outside it and the check goes on)
-    const cancelled = !!asked && asked.over[1] === 'clear' && (await page.locator('.bkp-ask__no').tap().then(() => sleep(600)).then(ask)) === null
-    say(!!asked && asked.over.join() === 'clear,clear' && cancelled && (await st())?.stacks?.books?.length === 0 && (await st())?.sheet === null, 'both of its buttons are there to be pressed, with nothing of the screen over either, and Cancel puts the sheet away: nothing has opened, and nothing is asked of them', JSON.stringify({ over: asked?.over, cancelled }))
-    // (the phone's own sheets, Log In's tray among them, leave nothing behind them to be pressed)
-    say(!!asked && asked.behind.length === 0, 'while it asks, nothing of the screen behind it can be pressed, as behind any sheet of the phone’s: not the bar’s buttons, and not the two places at the foot, where a press would change the shelf under a sheet still asking about a book of the Library', `can be pressed: ${(asked?.behind ?? []).join(', ') || 'nothing'}`)
-    if (!cancelled) await outside()
-    await book('In Their Words').tap(); await sleep(900)
-    const up = !!(await ask())
-    await outside()
-    say(up && (await ask()) === null && (await st())?.stacks?.books?.length === 0 && (await inLibrary()).join(' | ') === LIBRARY, 'a press outside the sheet puts it away too, and the Library is as it was')
-    // Log In is the phone's own Log In
-    await book('In Their Words').tap(); await sleep(900)
-    await page.locator('.bkp-ask__go').tap(); await sleep(1000)
-    s = await st()
-    const tray = await page.evaluate(() => { const el = document.querySelector('.ios-sheet.ios-cover'); return { sheet: el?.getAttribute('aria-label'), head: el?.querySelector('.lt-head')?.textContent, ready: document.activeElement?.tagName === 'INPUT' && !!document.activeElement.closest('.lt-field'), asking: document.querySelectorAll('.bkp-ask').length } })
-    say(s?.sheet === 'login' && tray.sheet === 'Log in' && tray.head === 'Welcome to Shrug VIP' && tray.ready && tray.asking === 0 && s?.stacks?.books?.length === 0, 'Log In puts the sheet away for the phone’s own Log In, over the whole screen, with its field ready to type in', JSON.stringify(tray))
-    // (a number of their own, as the LP further down has: a number is one account's)
-    const joined = await logIn('robin.reader@example.com', 'Robin Reader', '4155550158')
-    // Once they are in, the book they asked for opens: nobody presses it a second time. (It was theirs to unlock with
-    // ten of the 200 points an account began with, from a second sheet; logging in took nothing and opened nothing)
-    await page.waitForSelector(`${top('books')} .rd`, { timeout: 8000 }).catch(() => {}); await sleep(900)
-    s = await st()
-    const opened = { steps: joined.join(' > '), stack: s?.stacks?.books?.join(), reading: await reading(), sheet: await ask(), sheets: await page.locator('.ios-sheet:not([data-closing])').count(), bar: (await bar('books')).filter(Boolean) }
-    const theirs = opened.stack === 'r:in their words' && /^In Their Words: page 1 of \d+$/.test(opened.reading ?? '') && opened.sheet === null
-    say(opened.steps === 'Check your inbox > Email confirmed > Enter the code > What’s your name?' && opened.sheets === 0 && theirs && opened.bar[0] === 'Library', 'logged in there, someone new has the book they asked for: Log In is put away and it opens in the reader, at its first page, with the way back to the Library in its bar. Nothing more is asked of them, and nothing is pressed twice', JSON.stringify(opened))
-    await page.goBack(); await sleep(900)
-    say((await page.locator(`${top('books')} .ios-large`).textContent()) === 'Library' && (await inLibrary()).join(' | ') === LIBRARY && (await bar('books')).join() === 'Home Screen', 'back in the Library its tiles say what they said, Members; the bar has the way to the Home Screen and no balance (and no longer says Log In)', JSON.stringify({ shelf: await inLibrary(), bar: await bar('books') }))
-    await book('In Their Words').tap(); await sleep(1400)
-    say((await st())?.stacks?.books?.join() === 'r:in their words' && (await ask()) === null && /^In Their Words: page \d+ of \d+$/.test((await reading()) ?? ''), 'it is theirs to read from then on: pressed again it opens, and nothing is asked')
-    await page.goBack(); await sleep(900)
-    // The other one is theirs the same way: it opens, and no sheet asks anything (it asked for 20 points)
-    await book('The Portfolio').tap(); await sleep(1400)
-    const other = { stack: (await st())?.stacks?.books?.join(), asked: await ask(), reading: await reading() }
-    say(other.stack === 'r:the portfolio' && other.asked === null && /^The Portfolio: page 1 of \d+$/.test(other.reading ?? ''), 'The Portfolio opens for them too, at its first page, with nothing asked', JSON.stringify(other))
-    // (it is their being logged in that opens these, which the store knows on another visit)
-    await arrive('read')
-    await page.locator(`${top('books')} .bkp-tabs [role=tab]`, { hasText: 'Library' }).tap(); await sleep(600)
-    await book('In Their Words').tap(); await sleep(1400)
-    say((await st())?.stacks?.books?.join() === 'r:in their words' && (await ask()) === null && /^In Their Words: page \d+ of \d+$/.test((await reading()) ?? ''), 'loaded again, they are still logged in and the book still opens: nothing was bought, so there is nothing to have been kept or lost', JSON.stringify({ stack: (await st())?.stacks?.books, reading: await reading() }))
-    // My VIP has nothing of it: a book read is not a purchase, and there is no account of points for it to be in.
-    // And (for what follows) they are logged out there
-    await arrive('vip')
-    await page.locator(`${top('myvip')} .ios-bar button[aria-label^="Settings"]`).tap(); await sleep(1300)
-    {
-      const kept = await page.evaluate((sel) => ({ stats: [...document.querySelectorAll(`${sel} .vp-stats > *`)].map((el) => el.textContent.replace(/\s+/g, ' ').trim()), rows: [...document.querySelectorAll(`${sel} ol.vp-group .vp-row`)].map((row) => row.innerText.replace(/\s+/g, ' ').trim()), says: (document.querySelector(`${sel} .vp`)?.innerText.match(/[^\n]*(points?\b|\bpts\b|balance|unlocked)[^\n]*/gi) ?? []).join(' | ') }), top('myvip'))
-      say(!kept.stats.some((text) => /^Balance/.test(text)) && kept.stats.includes('Purchases0') && !kept.rows.some((row) => /In Their Words|The Portfolio/.test(row)) && kept.says === '', '.VIP has no Balance, and the books they read are not among what they have bought (they have bought nothing): nothing there says points, or that anything was unlocked', JSON.stringify(kept))
+    say((await inLibrary()).join(' | ') === LIBRARY && tall.length === 1 && (await bar('books')).join() === 'Home Screen', 'a visitor is shown the Library as anyone is, each of its three books a preview: no tile says Members or a number of points, and the tiles are all the one height', JSON.stringify({ shelf: await inLibrary(), tall }))
+    // Each opens for a visitor, and nothing is asked: no sheet about logging in, and not the phone's Log In
+    for (const name of ['Frequently Asked', 'In Their Words', 'The Portfolio']) {
+      await book(name).tap(); await sleep(1400)
+      s = await st()
+      const open = { stack: s?.stacks?.books?.join(), reading: await reading(), sheet: s?.sheet ?? null, asked: await ask(), sheets: await page.locator('.bkp-ask, .ios-sheet:not([data-closing])').count() }
+      say(open.stack === `r:${name.toLowerCase()}` && new RegExp(`^${name}: page 1 of \\d+$`).test(open.reading ?? '') && open.sheet === null && open.asked === null && open.sheets === 0, `${name} opens in the reader for a visitor, at its first page: nobody is asked to log in, and no sheet comes up`, JSON.stringify(open))
+      await page.goBack(); await sleep(900)
     }
-    // Logged out, the book is a visitor's to be asked about again, and its own address says so in the reader's place
-    await page.locator(`${top('myvip')} .ios-bar button[aria-label="Your account"]`).tap(); await sleep(900)
-    await page.locator('.ios-cover .lt-out').tap(); await sleep(1500)
-    await arrive('read')
-    await page.locator(`${top('books')} .bkp-tabs [role=tab]`, { hasText: 'Library' }).tap(); await sleep(600)
-    await book('The Portfolio').tap(); await sleep(900)
-    const again = await ask()
-    say(!!again && again.label === 'Log in to read The Portfolio' && again.head === 'Log in to read “The Portfolio”.' && again.buttons.join() === 'Log In,Back' && (await st())?.stacks?.books?.length === 0 && (await reading()) === null, 'logged out again, a book for members asks a visitor to log in again: it does not stay open to the screen that read it', JSON.stringify(again))
-    await outside()
+    say((await page.locator(`${top('books')} .ios-large`).textContent()) === 'Library' && (await inLibrary()).join(' | ') === LIBRARY && (await bar('books')).join() === 'Home Screen' && (await st())?.sheet === null, 'back in the Library its tiles say what they said, and the bar has the way to the Home Screen: reading one changed nothing, and nobody was logged in', JSON.stringify({ shelf: await inLibrary(), bar: await bar('books') }))
   }
 
   // ---- The one-pager: an app, the document itself ----

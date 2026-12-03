@@ -3118,6 +3118,11 @@ html[data-look='light'] .cx .cx-go:disabled {
 }
 
 /* The receipt, in the cart's place: "It’s yours.", each thing and what it was, where it goes, and "Go to my VIP" */
+/* (a reference is one word: it is not broken at its hyphen where several share the line) */
+.cx-ref {
+  white-space: nowrap;
+}
+
 .cx-done {
   display: flex;
   flex-direction: column;

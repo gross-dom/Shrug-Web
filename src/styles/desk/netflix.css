@@ -69,6 +69,24 @@
   background: var(--nf-ground);
 }
 
+/* One of the Library's, being read (apps/Reader.tsx, whose styles are at the foot of books.css): the reader has the
+   window, black as it is in Read, its own bar in place of the N, and the rows are put away under it. */
+.ss-window.nfwin[data-reading],
+.ss-window.nfwin[data-reading] > .ss-window__bar,
+.nfwin[data-reading] .nfwin__body {
+  background: #000;
+}
+
+.nf[hidden] {
+  display: none;
+}
+
+/* (the pages hold the keyboard so that the arrows turn them: there is nothing to ring) */
+.nfwin .rd:focus,
+.nfwin .rd:focus-visible {
+  outline: none;
+}
+
 .nf {
   flex: 1;
   min-width: 0;
@@ -185,6 +203,11 @@
   justify-content: flex-end;
   padding: 12px 14px;
   background: linear-gradient(160deg, #303030, #181818 70%);
+}
+
+/* (one of the Library's: the colour its cover had on Read's shelf, deepening to the tile's foot) */
+.nf-plain[data-tone] {
+  background: linear-gradient(160deg, var(--nf-tone), color-mix(in srgb, var(--nf-tone) 55%, #000) 78%);
 }
 
 .nf-plain__n {

@@ -4049,9 +4049,13 @@ button.storeback:focus-visible {
 }
 
 /* (the way back is on a capsule of the dark glass the slideshow's arrows are, so that it is read on any picture, a
-   pale one too) */
+   pale one too. A capsule has an edge of its own, which a bare chevron has not: it does not hang out to the left as
+   the way back does on a page, where that brought it hard up against the window's lights, but stands clear of them
+   by as much as the lights are apart from the window's corner. Dom, 3 Dec: "Budge the Own button to the right a bit
+   so that it's better designed") */
 .ss-window.storewin[data-show] .storeback,
 .ss-window.storewin[data-show] button.storeback:hover {
+  margin-left: 8px;
   padding: 0 12px 0 6px;
   border-radius: 16px;
   background: rgba(12, 12, 13, 0.45);

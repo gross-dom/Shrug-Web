@@ -142,7 +142,7 @@ const KEPT = 'shrug:events.v1'
     JSON.stringify(win),
   )
   let all = await rows(p)
-  check('to a visitor it has two rows: Documents, the One-pager and Notable Owners; and Updates, the one for everyone, Shrug Capital Update. Each row is named by its heading', said(all) === 'Documents: One-pager, Notable Owners / Updates: Shrug Capital Update' && all.every((row) => row.named === row.name), said(all))
+  check('to a visitor it has three rows: Documents, the One-pager and Notable Owners; Updates, the one for everyone, Shrug Capital Update; and Library, what Read’s Library held, Frequently Asked, In Their Words and The Portfolio. Each row is named by its heading', said(all) === 'Documents: One-pager, Notable Owners / Updates: Shrug Capital Update / Library: Frequently Asked, In Their Words, The Portfolio' && all.every((row) => row.named === row.name), said(all))
   const tiles = all.flatMap((row) => row.tiles)
   check(
     'each tile is a picture sixteen by nine, 240 by 135, rounded, with its title written under it',
@@ -233,6 +233,72 @@ const KEPT = 'shrug:events.v1'
   const entered = await preview(p)
   check('Enter on a tile opens its document in Preview, in front', entered.name === 'Notable Owners.pdf' && entered.front === 'preview' && entered.behind, JSON.stringify(entered))
   await shut(p, 'preview')
+  // ---- the Library (Dom, 3 Dec: "Remove Library from Read and keep this to books only", and Netflix "will contain the
+  // PDFs"; and, of the lock one of them had in Read, "Remove this. We're keeping all PDFs public at launch"): the three
+  // that were read in Read are a row here, anyone's to read, in the reader they had, which takes Netflix's own window
+  const lib = all[2]?.tiles ?? []
+  const tones = await p.evaluate((N) => [...document.querySelectorAll(`${N} [data-title^="library:"] .nf-plain`)].map((el) => (getComputedStyle(el).backgroundImage.match(/rgb\([^)]+\)/) ?? [''])[0]), N)
+  check(
+    'its Library tiles are their titles, each on the colour its cover had on Read’s shelf (navy, maroon, green), and say that they open here',
+    lib.length === 3 && lib.every((x) => x.plain && x.src === null && x.size === '240x135') && lib.map((x) => x.id).join() === 'library:frequently-asked,library:in-their-words,library:the-portfolio' && lib[1].says === 'In Their Words, 2 of 3. Opens here, to read' && tones.join() === 'rgb(31, 58, 95),rgb(90, 42, 60),rgb(47, 74, 58)',
+    JSON.stringify({ lib: lib.map((x) => [x.id, x.says, x.plain]), tones }),
+  )
+  const reader = () =>
+    p.evaluate(
+      ([N, P]) => {
+        const w = document.querySelector(N)
+        return {
+          reading: w.hasAttribute('data-reading'),
+          back: w.querySelector('.rd-back')?.textContent.replace(/\s+/g, ' ').trim() ?? null,
+          title: w.querySelector('.rdbar__title')?.textContent ?? null,
+          page: w.querySelector('.rd')?.getAttribute('aria-label') ?? null,
+          rows: [...w.querySelectorAll('.nf-row')].filter((row) => row.getClientRects().length).length,
+          mark: !!w.querySelector('.nfbar__mark'),
+          ground: getComputedStyle(w).backgroundColor,
+          front: document.querySelector('.wf[data-active]')?.dataset.app ?? null,
+          preview: !!document.querySelector(`${P}[data-open]`),
+          login: !!document.querySelector('.account'),
+          on: document.activeElement?.dataset.title ?? null,
+        }
+      },
+      [N, P],
+    )
+  await p.locator(`${N} [data-title="library:in-their-words"]`).click()
+  await p.waitForSelector(`${N}[data-reading] .rd`, { timeout: 20000 }).catch(() => {})
+  await p.waitForTimeout(900)
+  let rd = await reader()
+  check(
+    'In Their Words, pressed by a visitor, opens to read in Netflix’s own window, at its first page: nobody is asked to log in, Preview is not opened, and the window is the reader’s black, with the book’s name in its bar and “Netflix” as the way back, where the N was',
+    rd.reading && rd.back === 'Netflix' && rd.title === 'In Their Words' && /^In Their Words: page 1 of \d+$/.test(rd.page ?? '') && rd.rows === 0 && !rd.mark && rd.ground === 'rgb(0, 0, 0)' && rd.front === 'netflix' && !rd.preview && !rd.login,
+    JSON.stringify(rd),
+  )
+  await axe(p, 'Netflix, one of the Library’s being read')
+  await p.keyboard.press('Escape')
+  await p.waitForTimeout(600)
+  rd = await reader()
+  check('Escape shuts the book: the rows are there again, as they were, and the keyboard is on the tile it was opened from', !rd.reading && rd.rows === 3 && rd.mark && rd.on === 'library:in-their-words' && rd.front === 'netflix', JSON.stringify(rd))
+  // (with the keyboard: Enter on the tile opens it; the bar's way back shuts it)
+  await p.keyboard.press('ArrowRight')
+  await p.keyboard.press('Enter')
+  await p.waitForSelector(`${N}[data-reading] .rd`, { timeout: 20000 }).catch(() => {})
+  await p.waitForTimeout(900)
+  rd = await reader()
+  const portfolio = rd.reading && rd.title === 'The Portfolio' && !rd.login
+  await p.locator(`${N} .rd-back`).click()
+  await p.waitForTimeout(600)
+  rd = await reader()
+  check('The Portfolio opens the same way, by Enter on its tile, with nothing asked; “Netflix” in its bar leads back to the rows, the keyboard on its tile', portfolio && !rd.reading && rd.rows === 3 && rd.on === 'library:the-portfolio', JSON.stringify({ portfolio, rd }))
+  // (closed with a book open, the window opens on its rows again, as every window opens at its beginning)
+  await p.locator(`${N} [data-title="library:frequently-asked"]`).click()
+  await p.waitForSelector(`${N}[data-reading] .rd`, { timeout: 20000 }).catch(() => {})
+  await p.waitForTimeout(700)
+  const third = await reader()
+  await shut(p, 'netflix')
+  await p.locator('[data-desk="netflix"]').dblclick()
+  await p.waitForSelector(`${N}[data-open] .nf-row`, { timeout: 20000 }).catch(() => {})
+  await p.waitForTimeout(900)
+  rd = await reader()
+  check('Frequently Asked opens too; and closed with a book open, Netflix opens on its rows again', third.reading && third.title === 'Frequently Asked' && !rd.reading && rd.rows === 3 && rd.front === 'netflix', JSON.stringify({ third: [third.reading, third.title], rd }))
   // ---- reopened, and kept with the desk
   await shut(p, 'netflix')
   await p.goto(BASE + '?still&empty&open=documents', { waitUntil: 'load' })
@@ -257,7 +323,7 @@ const KEPT = 'shrug:events.v1'
   all = await rows(p)
   check(
     'to an LP, Updates is theirs and the one for everyone: Shrug Capital Update, then Update 1 to 4, in the folder’s order (one of another fund’s they may ask for there is in it; one closed to them is not)',
-    said(all) === 'Documents: One-pager, Notable Owners / Updates: Shrug Capital Update, Update 1, Update 2, Update 3, Update 4',
+    said(all) === 'Documents: One-pager, Notable Owners / Updates: Shrug Capital Update, Update 1, Update 2, Update 3, Update 4 / Library: Frequently Asked, In Their Words, The Portfolio',
     said(all),
   )
   check(
@@ -333,7 +399,7 @@ const KEPT = 'shrug:events.v1'
     })
   await p.waitForTimeout(1200)
   all = await rows(p)
-  check('logged out, theirs are gone from it at once: Updates is the one for everyone again', said(all) === 'Documents: One-pager, Notable Owners / Updates: Shrug Capital Update', said(all))
+  check('logged out, theirs are gone from it at once: Updates is the one for everyone again', said(all) === 'Documents: One-pager, Notable Owners / Updates: Shrug Capital Update / Library: Frequently Asked, In Their Words, The Portfolio', said(all))
   check('nothing went wrong on the way (an LP)', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | ').slice(0, 300))
   await t.ctx.close()
 

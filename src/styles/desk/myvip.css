@@ -371,11 +371,13 @@
 
 .mv-ask h1 {
   margin-top: 21px;
-  /* (Dom, 3 Dec: "Increase the opacity on Enter your email here a bit": the pane's line is the white of the letters
-     over it, where it was the pane's softer white, and a step heavier) */
+  /* (Dom, 3 Dec, of this line in the light look: "Increase the opacity on Enter your email here a bit". It is the
+     page's full ink, as the letters over it are: pure white on the dark page, where it was the pane's softer
+     #f5f5f7, and pure black on the white one, below, where it was #1d1d1f; and half a step heavier, 650 where it was
+     600, which is what makes a line of this size read as solid.) */
   color: #fff;
   font-size: 18.5px;
-  font-weight: 600;
+  font-weight: 650;
   letter-spacing: -0.012em;
   line-height: 1.3;
 }
@@ -919,9 +921,12 @@
 /* (the pane: dark words, the field on the store's palest grey with its words in its grey, the outline in ink, and
    Continue the plain button turned over, near-black with white words) */
 .myvip[data-look='light'] .mv-ask,
-.myvip[data-look='light'] .mv-ask h1,
 .myvip[data-look='light'] .mv-ask__mark {
   color: #1d1d1f;
+}
+
+.myvip[data-look='light'] .mv-ask h1 {
+  color: #000;
 }
 
 .myvip[data-look='light'] .mv-ask__app {
