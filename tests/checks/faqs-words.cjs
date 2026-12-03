@@ -8,6 +8,8 @@
 // ", or when their points go up", and not one other word of his is changed. Nothing here says points.)
 // (And the first no longer begins "Firstly, welcome!": Dom, 2 Dec, "Remove 'Firstly, welcome!' from What is
 // Shrug.VIP in Notes". The rest of it is as he wrote it.)
+// (And the second's question is his shorter one of 3 Dec, "Who’s it for?", where it was "Who is it for, and do I
+// need an invite?". Its answer is as it was.)
 exports.FAQS = [
   {
     question: 'What is Shrug.VIP?',
@@ -15,7 +17,7 @@ exports.FAQS = [
       'Shrug.VIP is a love letter to technology, culture and infrastructure. Every app is something we’ve made or collected over the years: stories, writing, artefacts, chairs, books, art, emails, and more. The best way to get started is by clicking around. We’re sure you’ll find something interesting.',
   },
   {
-    question: 'Who is it for, and do I need an invite?',
+    question: 'Who’s it for?',
     answer:
       'Anyone can come in, look around and get involved without creating an account. Sign in and you become a member, with a card and first look at what drops next. If you’re a founder, co-investor or a friend of Shrug, then you’re already on the list and we’ve got an account waiting for you. Just use the email address we have saved.',
   },

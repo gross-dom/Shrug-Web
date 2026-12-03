@@ -550,7 +550,7 @@ function WorkspaceToday() {
       )}
       {view === 'bts' && (
         <div className="bts" data-autofocus tabIndex={-1}>
-          <h1 className="sr-only">BTS: how a chair is made</h1>
+          <h1 className="sr-only">BTS: how our chairs are made</h1>
           <ol className="bts-wall">
             {MAKING_SHOWN.map((piece, i) => (
               <li key={piece.id} className={`bts-tile ${piece.shape}`}>

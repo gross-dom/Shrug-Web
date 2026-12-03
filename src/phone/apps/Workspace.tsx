@@ -439,7 +439,7 @@ function Bts() {
     if (look) x.current?.focus()
   }, [look])
   return (
-    <Screen title="BTS" subtitle="How a chair is made" large tone="dark" className="wsp wsp-bts">
+    <Screen title="BTS" subtitle="How our chairs are made" large tone="dark" className="wsp wsp-bts">
       <ol className="wsp-wall">
         {WALL.map(({ piece, wide }, i) => (
           <li key={piece.id} className={`wsp-tile ${wide ? 'wide' : piece.shape}`}>
