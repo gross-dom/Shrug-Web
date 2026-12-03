@@ -1999,6 +1999,36 @@
   outline-offset: -2px;
 }
 
+/* A folder made on the desk, in this window (apps/Finder.tsx, FolderApp; Dom, 3 Dec): what is in it is each its icon
+   as the desk draws it, at a company's size; a folder wider than it is tall, as on the desk */
+.pf-file__thing {
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+}
+
+.pf-file__thing svg {
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.2));
+}
+
+.pf-file__thing .folder-icon {
+  height: auto;
+}
+
+/* (one carried out of it is left faded where it was, as on the desk) */
+.pf-file[data-carried-from] {
+  opacity: 0.4;
+}
+
+/* An icon carried over the window, which it would go into if let go (os/carry.ts): the window's ground is lit, as a
+   Mac lights a folder's window that will take what is let go in it */
+.wf[data-drop-target] .pf__main {
+  box-shadow: inset 0 0 0 2px var(--ss-accent);
+}
+
 .pf__list {
   flex: 1;
   min-width: 0;

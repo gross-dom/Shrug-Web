@@ -4,11 +4,18 @@
 // New Folder; it comes where it was asked for, named "untitled folder" with the name chosen to be typed over; Return
 // keeps a name, Escape the one it had, and an empty name is "untitled folder". Its own menu has Rename and Delete
 // Folder (what was in it goes back on the desk). An icon carried over it lights it, and let go there goes in: from the
-// desk or the Dock; not Apps, nor another folder. It opens as Apps does, headed by its name, with what is in it; an
-// icon carried out of that panel comes out. A visitor's folders, their names, places and contents are kept in the
-// browser over a reload, the rest of a visitor's arrangement as before is not; a member's are part of their layout.
-// axe is clean over the menu, the name field and the panel, light and dark. (src/os/layout.ts, Surface.tsx, carry.ts,
-// desk-things.tsx, DeskMenu.tsx, apps/Apps.tsx)
+// desk or the Dock; not Apps, nor another folder. It opens in a window in Portfolio's design, the Finder's (Dom, 3 Dec:
+// "Clicking on a folder in the desktop should open the folder app (aka portfolio style design), rather than the finder
+// app"; it was a panel like Apps' until then): titled with its name, what is in it each its icon over its name, the
+// keyboard on the first; a click picks one, a double-click or Return opens it and the window stays; an empty one shows
+// nothing, no words. One carried out of the window comes out of the folder, onto the desk or into the Dock; one let go
+// in the window stays; one carried in from the desk and let go in the window goes in. Renamed while it is open, the
+// window takes the new name; deleted, it closes. Its sidebar has the desk's folders, Back and Forward walk those it has
+// shown, and closed it opens again at its beginning. It comes back over a reload. A visitor's folders, their names,
+// places and contents are kept in the browser over a reload, the rest of a visitor's arrangement as before is not; a
+// member's are part of their layout. axe is clean over the menu, the name field and the window, light and dark.
+// Portfolio's and Wallpapers' own folders open what they always did. (src/os/layout.ts, Surface.tsx, carry.ts,
+// desk-things.tsx, DeskMenu.tsx, folder-window.ts, apps/Finder.tsx)
 //   node desk-folders.cjs http://127.0.0.1:4315/
 const A = require('./lib.cjs')
 const path = require('path')
@@ -61,6 +68,42 @@ const check = (name, ok, detail = '') => {
     return mid
   }
   const lit = () => p.evaluate(() => [...document.querySelectorAll('.desk__item[data-drop-target]')].map((el) => el.dataset.folder).join(' '))
+  const FW = '.wf[data-app="folder"]'
+  /** The folder's window as it is drawn: what it is called, what is in it, what has the keyboard. */
+  const win = () => p.evaluate((FW) => {
+    const w = document.querySelector(`${FW}[data-open]`)
+    if (!w) return null
+    const list = w.querySelector('[role="listbox"]')
+    return {
+      named: w.getAttribute('aria-label'), heading: w.querySelector('.heading')?.textContent ?? null, close: w.querySelector('.wf__light[data-kind="close"]')?.getAttribute('aria-label') ?? null,
+      design: !!w.querySelector('.ss-window.app.pf[data-side="floating"] .pf__main .pf__icons'),
+      list: list ? { role: list.getAttribute('role'), named: list.getAttribute('aria-label') } : null,
+      items: [...w.querySelectorAll('.pf-file')].map((b) => `${b.getAttribute('role')}:${b.querySelector('.pf-file__name')?.textContent}`).join(' | '),
+      picked: [...w.querySelectorAll('.pf-file[aria-selected="true"]')].map((b) => b.dataset.thing).join(' '),
+      keys: document.activeElement?.dataset?.thing ?? null,
+      side: [...w.querySelectorAll('.side-item')].map((b) => `${b.querySelector('.side-item__name')?.textContent}${b.getAttribute('aria-current') ? '*' : ''}`).join(' | '),
+      back: w.querySelector('[aria-label="Back"]')?.getAttribute('aria-disabled') !== 'true', forward: w.querySelector('[aria-label="Forward"]')?.getAttribute('aria-disabled') !== 'true',
+      words: w.querySelector('.pf__main')?.textContent.trim() ?? null, foot: w.querySelector('.pf__foot')?.textContent.trim() ?? null,
+      front: document.querySelector('.wf[data-active]')?.dataset.app ?? null,
+      portfolio: !!document.querySelector('.wf[data-app="finder"][data-open]'),
+      lit: w.hasAttribute('data-drop-target'),
+    }
+  }, FW)
+  /** A folder opened from the keyboard on its icon (which may be under the window by now). */
+  const openFolder = async (sel) => {
+    await p.locator(sel).focus()
+    await p.keyboard.press('Enter')
+    await p.waitForSelector(`${FW}[data-open]`, { timeout: 5000 })
+    await p.waitForTimeout(700)
+  }
+  /** A place on the bare desk, clear of the windows, the icons, the widget and the Dock. */
+  const bare = () => p.evaluate(() => {
+    for (const [x, y] of [[640, 300], [560, 640], [980, 640], [380, 420], [1100, 300], [760, 160]]) {
+      const hit = document.elementFromPoint(x, y)
+      if (hit && !hit.closest('.wf, .desk__item, .dock, .aw, .menubar')) return { x, y }
+    }
+    return null
+  })
   const away = async () => { await p.mouse.move(700, 120); await p.waitForTimeout(300) }
 
   for (const look of ['light', 'dark']) {
@@ -76,7 +119,8 @@ const check = (name, ok, detail = '') => {
     await p.mouse.click(700, 420, { button: 'right' })
     await p.waitForSelector('.desk-menu', { timeout: 5000 })
     const menu = await p.evaluate(() => { const m = document.querySelector('.desk-menu'); return { role: m.getAttribute('role'), named: m.getAttribute('aria-label'), items: [...m.querySelectorAll('[role="menuitem"]')].map((b) => b.textContent).join(' | '), keys: document.activeElement?.textContent ?? null } })
-    check(`${look}: a right click on the bare desk lets the desk’s menu down where it was pressed: a menu, with New Folder, and the keyboard on it`, menu.role === 'menu' && menu.items === 'New Folder' && menu.keys === 'New Folder', JSON.stringify(menu))
+    // (and, under a rule, a Mac's next two: Dom, 3 Dec, "Add Get Info (About Shrug) and Change Wallpaper options to right click")
+    check(`${look}: a right click on the bare desk lets the desk’s menu down where it was pressed: a menu, with New Folder, Get Info and Change Wallpaper, and the keyboard on its first`, menu.role === 'menu' && menu.items === 'New Folder | Get Info | Change Wallpaper' && menu.keys === 'New Folder', JSON.stringify(menu))
     await axe(`${look}: the desk’s menu`, '.desk-menu')
     await p.keyboard.press('Enter')
     await p.waitForSelector('.desk__rename', { timeout: 5000 })
@@ -154,26 +198,99 @@ const check = (name, ok, detail = '') => {
       await away()
     }
 
-    // ---- Opened: Apps' panel, headed by its name, with what is in it; one pressed opens and the panel goes
+    // ---- Opened: a window in Portfolio's design (the Finder's), titled with its name, with what is in it; not Portfolio
     await p.locator(`${reading}`).dblclick()
-    await p.waitForSelector('[data-folder-panel] .appsp__app', { timeout: 5000 })
-    const panel = await p.evaluate(() => { const w = document.querySelector('[data-folder-panel] .appsp__panel'); const head = document.getElementById(w.getAttribute('aria-labelledby')); return { role: w.getAttribute('role'), named: head?.textContent ?? null, items: [...w.querySelectorAll('.appsp__app')].map((b) => b.getAttribute('aria-label')).join(' | '), keys: document.activeElement?.dataset?.apps ?? null } })
-    check(`${look}: opened, it is Apps’ panel over the desk, a dialog named for it (Papers), with what is in it as icons in the order put there, YouTube and Mail, and the keyboard on the first`, panel.role === 'dialog' && panel.named === 'Papers' && panel.items === 'YouTube | Mail' && panel.keys === 'youtube', JSON.stringify(panel))
-    await axe(`${look}: a folder’s panel`, '[data-folder-panel]')
-    await p.locator('[data-folder-panel] .appsp__app[data-apps="youtube"]').click()
+    await p.waitForSelector(`${FW}[data-open] .pf-file`, { timeout: 5000 })
+    await p.waitForTimeout(700)
+    let w = await win()
+    check(`${look}: opened (a double-click on its icon), it is a window in Portfolio’s own design (the Finder’s: its floating sidebar, its tall bar, its icons), in front, named Papers in its frame, its head and its lights, and Portfolio is not opened`, !!w && w.design && w.named === 'Papers' && w.heading === 'Papers' && w.close === 'Close Papers' && w.front === 'folder' && !w.portfolio, JSON.stringify(w))
+    check(`${look}: what is in it is a list named for it of YouTube and Mail, in the order they were put in, each its icon over its name, the first selected with the keyboard on it; the desk’s folders down its sidebar, Papers the one shown`, w.list?.role === 'listbox' && w.list.named === 'Papers' && w.items === 'option:YouTube | option:Mail' && w.picked === 'youtube' && w.keys === 'youtube' && /^(untitled folder \| )?Papers\*( \| untitled folder)?$/.test(w.side), JSON.stringify(w))
+    await axe(`${look}: a folder’s window`, FW)
+
+    // ---- Picked and opened as the Finder's are: a click picks, a double-click or Return opens, and the window stays
+    await p.keyboard.press('ArrowRight')
+    const arrowed = (await win()).picked
+    await p.keyboard.press('Home')
+    await p.keyboard.press('Enter')
     await p.waitForSelector('.wf[data-app="youtube"][data-open]', { timeout: 15000 })
     await p.waitForTimeout(600)
-    check(`${look}: YouTube pressed in it opens, in front, and the panel goes`, (await p.evaluate(() => document.querySelector('.wf[data-active]')?.dataset.app)) === 'youtube' && (await p.locator('[data-folder-panel]').count()) === 0)
+    w = await win()
+    check(`${look}: the arrows walk what is in it (→ Mail), Home goes back to YouTube, and Return opens it, in front; the folder’s window stays open`, arrowed === 'mail' && w?.front === 'youtube' && !!w, JSON.stringify({ arrowed, w }))
     await p.locator('.wf[data-app="youtube"] button[aria-label^="Close"]').click()
-    await p.waitForTimeout(500)
+    await p.waitForTimeout(600)
+    await p.locator(`${FW} [data-thing="mail"]`).click()
+    await p.waitForTimeout(400)
+    const clicked = await win()
+    await p.locator(`${FW} [data-thing="youtube"]`).dblclick()
+    await p.waitForSelector('.wf[data-app="youtube"][data-open]', { timeout: 15000 })
+    await p.waitForTimeout(600)
+    check(`${look}: a click on Mail picks it and opens nothing; a double-click on YouTube opens it, in front`, clicked.picked === 'mail' && clicked.front === 'folder' && (await win())?.front === 'youtube', JSON.stringify(clicked))
+    await p.locator('.wf[data-app="youtube"] button[aria-label^="Close"]').click()
+    await p.waitForTimeout(600)
 
-    // ---- Carried out of the panel onto the desk: the panel goes as the carry begins, and it is out of the folder
-    await p.locator(`${reading}`).dblclick()
-    await p.waitForSelector('[data-folder-panel] .appsp__app[data-apps="mail"]', { timeout: 5000 })
-    const gone = await carry('[data-folder-panel] .appsp__app[data-apps="mail"] .appsp__icon', { x: 640, y: 300 }, () => p.locator('[data-folder-panel]').count())
+    // ---- Renamed while it is open: the window takes the new name
+    await p.locator(reading).focus()
+    await p.keyboard.press('Shift+F10')
+    await p.locator('.desk-menu [role="menuitem"]', { hasText: 'Rename' }).click()
+    await p.waitForSelector('.desk__rename', { timeout: 5000 })
+    await p.keyboard.type('Letters')
+    await p.keyboard.press('Enter')
+    await p.waitForTimeout(400)
+    w = await win()
+    check(`${look}: renamed Letters from the desk’s menu while it is open, the window is called Letters, in its frame, its head and its lights`, w?.named === 'Letters' && w.heading === 'Letters' && w.close === 'Close Letters' && /Letters\*/.test(w.side), JSON.stringify(w))
+    await p.locator(reading).focus()
+    await p.keyboard.press('Shift+F10')
+    await p.locator('.desk-menu [role="menuitem"]', { hasText: 'Rename' }).click()
+    await p.waitForSelector('.desk__rename', { timeout: 5000 })
+    await p.keyboard.type('Papers')
+    await p.keyboard.press('Enter')
+    await p.waitForTimeout(400)
+
+    // ---- The desk's other folders down the sidebar; Back and Forward; and closed, it opens again at its beginning
+    if (first) {
+      await p.locator(`${FW} .side-item`, { hasText: 'untitled folder' }).click()
+      await p.waitForTimeout(500)
+      const empty = await win()
+      check('the other folder pressed in the sidebar is shown in the same window: called “untitled folder”, and empty it shows nothing at all, no words (only its name at its foot, where the path is), as Dom’s picture of an empty folder; Back is lit', empty?.named === 'untitled folder' && empty.items === '' && empty.list === null && empty.words === '' && empty.foot === 'untitled folder' && empty.back && !empty.forward, JSON.stringify(empty))
+      await axe('an empty folder’s window', FW)
+      await p.locator(`${FW} [aria-label="Back"]`).click()
+      await p.waitForTimeout(400)
+      const back = await win()
+      check('Back shows Papers again, and Forward is lit', back?.named === 'Papers' && back.items === 'option:YouTube | option:Mail' && !back.back && back.forward, JSON.stringify(back))
+      await p.locator(`${FW} [data-thing="mail"]`).click()
+      await p.locator(`${FW} .wf__light[data-kind="close"]`).click()
+      await p.waitForTimeout(800)
+      await openFolder(reading)
+      const again = await win()
+      check('closed and opened again it begins again (os/reopen.ts): on Papers with nothing behind it or ahead, the first thing selected', again?.named === 'Papers' && !again.back && !again.forward && again.picked === 'youtube' && again.keys === 'youtube', JSON.stringify(again))
+    }
+
+    // ---- Carried out of the window: it comes out of the folder, and the window stays. Let go in the window, it stays in
+    const inside = await p.evaluate((FW) => { const r = document.querySelector(`${FW} .pf__icons`).getBoundingClientRect(); return { x: Math.round(r.right - 40), y: Math.round(r.bottom - 30) } }, FW)
+    await carry(`${FW} [data-thing="youtube"] .pf-file__icon`, inside)
+    w = await win()
     f = await folders()
+    check(`${look}: YouTube carried about inside the window and let go there stays in the folder`, w?.items === 'option:YouTube | option:Mail' && !f.desk.includes('youtube'), JSON.stringify({ w, desk: f.desk }))
+    const spot = await bare()
+    const during = await carry(`${FW} [data-thing="mail"] .pf-file__icon`, spot, () => p.locator(`${FW}[data-open]`).count())
+    f = await folders()
+    w = await win()
     const mail = await p.evaluate(() => { const r = document.querySelector('.desk-free [data-desk="mail"]')?.getBoundingClientRect(); return r ? { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) } : null })
-    check(`${look}: Mail carried out of the panel: the panel goes as the carry begins, and Mail is on the desk where it was let go, out of the folder`, gone === 0 && !!mail && Math.abs(mail.x - 640) <= 40 && Math.abs(mail.y - 300) <= 50, JSON.stringify({ gone, mail }))
+    check(`${look}: Mail carried out of the window onto the bare desk is on the desk where it was let go, out of the folder; the window stayed open all the while, and shows YouTube alone`, during === 1 && !!spot && !!mail && Math.abs(mail.x - spot.x) <= 40 && Math.abs(mail.y - spot.y) <= 50 && w?.items === 'option:YouTube', JSON.stringify({ spot, during, mail, w }))
+    await away()
+
+    // ---- Carried in from the desk and let go in the window: it goes in, as onto the folder's icon
+    const into = await p.evaluate((FW) => { const r = document.querySelector(`${FW} .pf__main`).getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height - 40) } }, FW)
+    const winLit = await carry('.desk-free [data-desk="mail"] .desk__icon', into, () => win().then((x) => x?.lit))
+    f = await folders()
+    w = await win()
+    check(`${look}: Mail carried from the desk over the open window lights it, and let go there goes into the folder: in the window, and off the desk`, winLit === true && w?.items === 'option:YouTube | option:Mail' && !f.desk.includes('mail') && (await p.evaluate(() => !document.querySelector('[data-drop-target]'))), JSON.stringify({ winLit, w, desk: f.desk }))
+    await away()
+    // (and out of it again into the Dock, as from the panel before)
+    const dockAt = await p.evaluate(() => { const r = document.querySelector('.dock [data-dock-app="messages"]').getBoundingClientRect(); return { x: Math.round(r.right + 4), y: Math.round(r.top + r.height / 2) } })
+    await carry(`${FW} [data-thing="mail"] .pf-file__icon`, dockAt)
+    f = await folders()
+    check(`${look}: Mail carried out of the window into the Dock is in the Dock, out of the folder`, /mail/.test(f.dock) && (await win())?.items === 'option:YouTube', JSON.stringify({ dock: f.dock }))
     await away()
 
     // ---- Kept, for a visitor: over a reload the folders are where they were, named, with what is in them
@@ -182,27 +299,66 @@ const check = (name, ok, detail = '') => {
     await p.waitForSelector('[data-desk="apps"]', { timeout: 20000 })
     await p.waitForTimeout(1500)
     const after = await folders()
-    check(`${look}: for a visitor, after a reload, the folders are as they were: their names, their places, and YouTube still in Papers and not on the desk (the rest of a visitor’s arrangement is as it comes, as before: Mail is back in the Dock)`, JSON.stringify(after.drawn) === JSON.stringify(before.drawn) && !after.desk.includes('youtube') && after.kept.folders.find((k) => k.id === made.id)?.items.join(' ') === 'youtube' && /mail/.test(after.dock), JSON.stringify({ before: before.drawn, after: after.drawn, kept: after.kept }))
+    check(`${look}: for a visitor, after a reload, the folders are as they were: their names, their places, and YouTube still in Papers and not on the desk (the rest of a visitor’s arrangement is as it comes, as before: Mail is in the Dock)`, JSON.stringify(after.drawn) === JSON.stringify(before.drawn) && !after.desk.includes('youtube') && after.kept.folders.find((k) => k.id === made.id)?.items.join(' ') === 'youtube' && /mail/.test(after.dock), JSON.stringify({ before: before.drawn, after: after.drawn, kept: after.kept }))
+    w = await win()
+    check(`${look}: and the folder’s window is back as it was left, open on Papers`, w?.named === 'Papers' && w.items === 'option:YouTube', JSON.stringify(w))
 
-    // ---- Deleted: what was in it goes back on the desk, in the line; nothing is lost
-    await p.locator(reading).click({ button: 'right' })
+    // ---- Deleted: the window closes; what was in it goes back on the desk, in the line; nothing is lost
+    await p.locator(reading).focus()
+    await p.keyboard.press('Shift+F10')
     await p.locator('.desk-menu [role="menuitem"]', { hasText: 'Delete Folder' }).click()
-    await p.waitForTimeout(500)
+    await p.waitForTimeout(900)
     f = await folders()
-    check(`${look}: Delete Folder takes the folder away, and YouTube, which was in it, is back on the desk, in the line`, !f.drawn.some((d) => d.id === made.id) && (await p.locator('.desk [data-desk="youtube"]').count()) === 1, JSON.stringify(f))
-    // (an empty folder's panel says so, quietly)
+    check(`${look}: Delete Folder while its window is open closes the window, takes the folder away, and YouTube, which was in it, is back on the desk, in the line`, (await p.locator(`${FW}[data-open]`).count()) === 0 && !f.drawn.some((d) => d.id === made.id) && (await p.locator('.desk [data-desk="youtube"]').count()) === 1, JSON.stringify(f))
+    // (and the desk's own folders open what they always did: Portfolio the Finder on the portfolio, Wallpapers its window)
     if (first) {
-      const other = f.drawn[0]
-      await p.locator(`[data-folder="${other.id}"]`).dblclick()
-      await p.waitForSelector('[data-folder-panel]', { timeout: 5000 })
-      const empty = await p.evaluate(() => document.querySelector('[data-folder-panel] .appsp__none')?.textContent ?? null)
-      check('an empty folder’s panel says that it is empty, and no more', empty === 'This folder is empty.', String(empty))
-      await p.keyboard.press('Escape')
-      await p.waitForTimeout(300)
+      await p.locator('[data-desk="portfolio"]').focus()
+      await p.keyboard.press('Enter')
+      await p.waitForSelector('.wf[data-app="finder"][data-open]', { timeout: 10000 })
+      await p.locator('[data-desk="wallpapers"]').focus()
+      await p.keyboard.press('Enter')
+      await p.waitForSelector('.wf[data-app="wallpapers"][data-open]', { timeout: 10000 })
+      await p.waitForTimeout(600)
+      check('Portfolio’s own folder on the desk still opens Portfolio, and Wallpapers’ its own window; neither is a folder’s window', (await p.locator(`${FW}[data-open]`).count()) === 0)
     }
     check(`${look}: nothing went wrong on the way`, A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
     await t.ctx.close()
   }
+
+  // ---- The bare desk's menu, under New Folder: Get Info, which is About Shrug, and Change Wallpaper, which is Wallpapers
+  // (Dom, 3 Dec: "Add Get Info (About Shrug) and Change Wallpaper options to right click")
+  t = await A.open(browser, { device: 'desktop', base: BASE, goto: false, colorScheme: 'dark' })
+  p = t.page
+  await p.goto(`${BASE}?still&empty`, { waitUntil: 'load' })
+  await p.waitForSelector('[data-desk="apps"]', { timeout: 20000 })
+  await p.waitForTimeout(1500)
+  const inFront = () => p.evaluate(() => ({ app: document.querySelector('.wf[data-active]')?.dataset.app ?? null, menu: document.querySelectorAll('.desk-menu').length }))
+  await p.mouse.click(700, 420, { button: 'right' })
+  await p.waitForSelector('.desk-menu', { timeout: 5000 })
+  const ruled = await p.evaluate(() => [...document.querySelector('.desk-menu').children].map((el) => (el.getAttribute('role') === 'separator' ? '—' : el.textContent)).join(' | '))
+  await p.keyboard.press('ArrowDown')
+  const second = await p.evaluate(() => document.activeElement?.textContent ?? null)
+  await p.keyboard.press('Enter')
+  await p.waitForTimeout(900)
+  const info = await inFront()
+  check('the bare desk’s menu has a rule under New Folder, then Get Info and Change Wallpaper; the arrow goes to Get Info, and Enter on it opens About Shrug in front and puts the menu away', ruled === 'New Folder | — | Get Info | Change Wallpaper' && second === 'Get Info' && info.app === 'about' && info.menu === 0 && (await p.locator('.wf[data-app="about"][data-open]').count()) === 1, JSON.stringify({ ruled, second, info }))
+  await p.locator('.wf[data-app="about"] button[aria-label^="Close"]').click({ force: true })
+  await p.waitForTimeout(600)
+  await p.mouse.click(700, 420, { button: 'right' })
+  await p.locator('.desk-menu [role="menuitem"]', { hasText: 'Change Wallpaper' }).click()
+  await p.waitForTimeout(900)
+  const paper = await inFront()
+  check('Change Wallpaper opens Wallpapers in front and puts the menu away', paper.app === 'wallpapers' && paper.menu === 0 && (await p.locator('.wf[data-app="wallpapers"][data-open]').count()) === 1, JSON.stringify(paper))
+  // (an icon's own menu is as it was: these two are the desk's)
+  await p.locator('.wf[data-app="wallpapers"] button[aria-label^="Close"]').click({ force: true })
+  await p.waitForTimeout(600)
+  await p.locator('[data-desk="apps"]').click({ button: 'right' })
+  await p.waitForSelector('.desk-menu', { timeout: 5000 })
+  const onIcon = await p.evaluate(() => [...document.querySelectorAll('.desk-menu [role="menuitem"]')].map((b) => b.textContent).join(' | '))
+  check('an icon’s own menu does not have them: Open, and New Folder', onIcon === 'Open | New Folder', onIcon)
+  await p.keyboard.press('Escape')
+  check('nothing went wrong on the way (the desk’s menu)', A.wrong(t).length === 0, A.wrong(t).join(' | '))
+  await t.ctx.close()
 
   // ---- Kept, for a member: their folders are part of the layout they keep
   t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty' })

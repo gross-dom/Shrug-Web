@@ -97,7 +97,7 @@ const check = (name, ok, detail = '') => {
         const all = [...rs, b]
         const on = (x, y) => x.left < y.right && y.left < x.right && x.top < y.bottom && y.top < x.bottom
         const order = els.map((el, i) => ({ id: el.dataset.desk, mid: Math.round(rs[i].left + rs[i].width / 2), top: Math.round(rs[i].top), left: Math.round(rs[i].left), bottom: Math.round(innerHeight - rs[i].bottom) })).sort((x, y) => x.left - y.left || x.top - y.top)
-        return { order, apps: { mid: Math.round(b.left + b.width / 2), top: Math.round(b.top) }, onWidget: !!w && all.some((r) => on(r, w)), onEachOther: all.some((x, i) => all.some((y, j) => i < j && on(x, y))), underBar: all.every((r) => r.top >= 34) }
+        return { order, apps: { mid: Math.round(b.left + b.width / 2), top: Math.round(b.top) }, widget: !!w, onWidget: !!w && all.some((r) => on(r, w)), onEachOther: all.some((x, i) => all.some((y, j) => i < j && on(x, y))), underBar: all.every((r) => r.top >= 34) }
       })(),
     }
   })
@@ -129,14 +129,20 @@ const check = (name, ok, detail = '') => {
   const shortest = await laid()
   check('and on the shortest they are still that size, in as many lines as it takes and as even as can be made (two and two, the second line on the first’s rows), none under the Dock', shortest.lines === 2 && shortest.each === '2+2' && shortest.clear && shortest.firstRight && shortest.pitch === shortest.first && shortest.icon === 61, JSON.stringify(shortest))
   check('…with Apps still in its corner, beside the Dock, touching neither', inCorner(shortest.bench), JSON.stringify(shortest.bench))
-  // Where the column has not the height under the art's widget for all three, the rest stand in a second column to the
-  // right of the first, filled from the foot, rather than smaller or on the widget: 1280 by 660 shows the widget, and
-  // has room over Apps for two
+  // 1280 by 660 shows the art's widget, 205 square since 3 Dec (between its small size and its large one: Dom), and has
+  // the height under it for all three over Apps (with the widget at 246, 2 Dec, it had room for two)
   await p.setViewportSize({ width: 1280, height: 660 })
+  await p.waitForTimeout(500)
+  const short660 = await laid()
+  check('on a short screen with the art’s widget (1280 by 660), the three stand in their one column over Apps, under the widget and on nothing', inCorner(short660.bench) && upOver(short660) && short660.up.widget, JSON.stringify({ bench: short660.bench, up: short660.up }))
+  // Where the column has not the height under the art's widget for all three, the rest stand in a second column to the
+  // right of the first, filled from the foot, rather than smaller or on the widget: 1280 by 641, the shortest screen
+  // that shows the widget, has room over Apps for two
+  await p.setViewportSize({ width: 1280, height: 641 })
   await p.waitForTimeout(500)
   const two = await laid()
   const second = two.up.order
-  check('on a screen with the art’s widget and not the height for the three over Apps (1280 by 660), Hall of Fame and Photo Booth stand over Apps and ModRetro beside it in a second column, filled from the foot: at Apps’ foot, a place and the line’s air to its right; nothing on the widget or on another', second.map((x) => x.id).join(' ') === 'photobooth halloffame modretro' && second[0].mid === two.up.apps.mid && second[1].mid === two.up.apps.mid && second[2].left === 110 && second[2].bottom === 10 && !two.up.onWidget && !two.up.onEachOther, JSON.stringify(two.up))
+  check('on a screen with the art’s widget and not the height for the three over Apps (1280 by 641), Hall of Fame and Photo Booth stand over Apps and ModRetro beside it in a second column, filled from the foot: at Apps’ foot, a place and the line’s air to its right; nothing on the widget or on another', second.map((x) => x.id).join(' ') === 'photobooth halloffame modretro' && second[0].mid === two.up.apps.mid && second[1].mid === two.up.apps.mid && second[2].left === 110 && second[2].bottom === 10 && two.up.widget && !two.up.onWidget && !two.up.onEachOther, JSON.stringify(two.up))
   // (a narrow screen: the Dock, which is in the middle, comes nearly to the desk's sides, and there is less
   // beside it than Apps is wide)
   await p.setViewportSize({ width: A.DEVICES.narrow.w, height: A.DEVICES.narrow.h })

@@ -248,13 +248,13 @@ const cartFrame = async (t) => {
   // ---- Light, someone who gave .VIP an address: a piece's page inside .VIP, an error, leaving and coming back,
   // closing .VIP, and Apple Pay
   // (an address is given on .VIP's pane, in this page's life: none is kept over a load since 2 Dec, "Hard refresh
-  // should clear who I'm viewing as". The piece the address named opens once one is given, under a welcome)
+  // should clear who I'm viewing as". The piece the address named opens once one is given: the welcome that stood
+  // over it went on 3 Dec)
   t = await desk(browser, 'light', 'open=vip&at=art-2')
   p = t.page
   await p.locator(`${VIP} .mv-ask input`).first().waitFor({ timeout: 30000 })
   await p.locator(`${VIP} .mv-ask input`).first().fill('sam@example.com')
   await p.keyboard.press('Enter')
-  await p.locator(`${VIP} .mv-welcome button`).click({ timeout: 15000 })
   await p.waitForTimeout(300)
   const inside = p.frameLocator(`${VIP} .mv-inside iframe.storewin__frame`)
   await inside.locator('.ui-slide__thumb').waitFor({ timeout: 30000 })

@@ -1,13 +1,19 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { ArrowUpRight, ChevronLeft, ChevronRight, Folder, LayoutGrid, List } from 'lucide-react'
 import { peopleOf } from '../data/founders'
 import { PEOPLE } from '../data/people'
 import { COMPANY_COUNT, VERTICALS } from '../data/portfolio'
 import { Window } from '../kit/window'
+import { account } from '../os/account'
+import { carryOut } from '../os/carry'
+import { deskThing } from '../os/desk-things'
+import { canStep, folderWindow, showFolderIn, stepFolder, useShownFolder } from '../os/folder-window'
 import { FolderIcon } from '../os/icons'
+import { layout } from '../os/layout'
 import { showReply } from '../os/launch'
 import { shrug } from '../os/shrug'
 import { useStore } from '../os/store'
+import { closeApp } from '../os/wm'
 import { GROUP_NAME, PersonAvatar } from './chat-ui'
 import { companiesIn, CompanyLogo, fateOf, hostOf, openCompany, tellApart, visitLabel, type Listed } from './portfolio-ui'
 import { finder, pickCompany, setFinderQuery, setFinderView, showVertical, sought, stepVertical } from './state'
@@ -105,6 +111,41 @@ function Preview({ company, nudge }: { company: Listed; nudge: number }) {
   )
 }
 
+/** The Finder's window, as Portfolio has it and as a folder made on the desk has it (FolderApp, below: Dom, 3 Dec):
+ * its sidebar floating at its left, Back and Forward and what it shows at the head of its tall bar, and its body. One
+ * design in one place: what differs between the two is what each shows in it. */
+function FinderWindow({ sidebar, heading, back, forward, toolbar, children, ...rest }: { sidebar: ReactNode; heading: string; back: { can: boolean; go: () => void }; forward: { can: boolean; go: () => void }; toolbar?: ReactNode; children: ReactNode } & Record<`data-${string}`, unknown>) {
+  return (
+    <Window
+      {...rest}
+      className="app pf"
+      sidebar={sidebar}
+      // Wide enough for the longest vertical's name (“Social is Hard” — Evan) beside its count
+      sidebarWidth={226}
+      sidebarStyle="floating"
+      lightsSize="large"
+      barSize="tall"
+      lead={
+        <span className="lead">
+          <ToolSet label="Back/Forward">
+            <ToolSetButton label="Back" disabled={!back.can} onClick={back.go}>
+              <ChevronLeft size={17} strokeWidth={1.9} aria-hidden />
+            </ToolSetButton>
+            <ToolSetButton label="Forward" disabled={!forward.can} onClick={forward.go}>
+              <ChevronRight size={17} strokeWidth={1.9} aria-hidden />
+            </ToolSetButton>
+          </ToolSet>
+          <span className="heading">{heading}</span>
+        </span>
+      }
+      toolbar={toolbar}
+      body={{ className: 'pf__body' }}
+    >
+      {children}
+    </Window>
+  )
+}
+
 export function FinderApp() {
   const { vertical, view, query, at, trail, picked } = useStore(finder, (s) => s)
   const name = vertical === -1 ? 'All' : VERTICALS[vertical]!.name
@@ -174,27 +215,11 @@ export function FinderApp() {
   }
 
   return (
-    <Window
-      className="app pf"
+    <FinderWindow
       sidebar={<Sidebar />}
-      // Wide enough for the longest vertical's name (“Social is Hard” — Evan) beside its count
-      sidebarWidth={226}
-      sidebarStyle="floating"
-      lightsSize="large"
-      barSize="tall"
-      lead={
-        <span className="lead">
-          <ToolSet label="Back/Forward">
-            <ToolSetButton label="Back" disabled={at === 0} onClick={() => stepVertical(-1)}>
-              <ChevronLeft size={17} strokeWidth={1.9} aria-hidden />
-            </ToolSetButton>
-            <ToolSetButton label="Forward" disabled={at >= trail.length - 1} onClick={() => stepVertical(1)}>
-              <ChevronRight size={17} strokeWidth={1.9} aria-hidden />
-            </ToolSetButton>
-          </ToolSet>
-          <span className="heading">{name}</span>
-        </span>
-      }
+      heading={name}
+      back={{ can: at > 0, go: () => stepVertical(-1) }}
+      forward={{ can: at < trail.length - 1, go: () => stepVertical(1) }}
       toolbar={
         <span className="tools">
           <ToolSet label="View">
@@ -213,7 +238,6 @@ export function FinderApp() {
           </span>
         </span>
       }
-      body={{ className: 'pf__body' }}
     >
       {/* With the sidebar folded away, the verticals ride along the top */}
       <div className="pf__chips" role="group" aria-label="Verticals">
@@ -320,6 +344,139 @@ export function FinderApp() {
           {chosen && nudge && fateOf(chosen) ? `${chosen.name}: ${fateOf(chosen)}.` : ''}
         </span>
       </div>
-    </Window>
+    </FinderWindow>
+  )
+}
+
+// ---- A folder made on the desk, opened (Dom, 3 Dec: "Clicking on a folder in the desktop should open the folder app
+// (aka portfolio style design), rather than the finder app", over a picture of a Finder window on his Mac of an empty
+// folder). It is the Finder's window above, shown the folder: titled with its name, with the desk's folders down its
+// sidebar (Back and Forward retrace those it has shown), and what is in it each its icon over its name, as Portfolio's
+// companies are. Empty, it shows nothing, as his picture does. One is picked as a company is, at a click; it opens at a
+// double-click, or Return, or a finger's tap, as a Finder's does, and the window stays. One carried out of the window
+// comes out of the folder (os/carry.ts): onto the desk where it is let go, or into the Dock or another folder; and an
+// icon carried in from the desk or the Dock and let go in the window goes into the folder, as onto its icon. A folder
+// renamed while it is open: the window is called by its new name; deleted: the window closes. There is one such
+// window, showing the folder opened last (os/folder-window.ts).
+
+function FolderSidebar({ shown }: { shown: string }) {
+  const folders = useStore(layout, (s) => s.folders)
+  return (
+    <nav className="side scrolls" aria-label="Folders">
+      <SideLabel>Desktop</SideLabel>
+      {folders.map((f) => (
+        <button key={f.id} type="button" className="side-item" aria-current={f.id === shown || undefined} onClick={() => showFolderIn(f.id)}>
+          <span className="side-item__icon">
+            <Folder {...glyph} aria-hidden />
+          </span>
+          <span className="side-item__name">{f.name}</span>
+          <span className="side-item__count">{f.items.filter((item) => deskThing(item)).length}</span>
+        </button>
+      ))}
+    </nav>
+  )
+}
+
+export function FolderApp() {
+  const folder = useShownFolder()
+  const steps = useStore(folderWindow, (s) => s)
+  const folders = useStore(layout, (s) => s.folders)
+  // (a member's layout, folders and all, is theirs once it is known who is here: till then a folder kept open over a
+  // reload is not yet missing)
+  const waiting = useStore(account, (s) => s.status === 'checking')
+  const [picked, setPicked] = useState<string | null>(null)
+  const files = useRef<HTMLDivElement>(null)
+  /** The last press was a finger's: a tap opens at once, as a tap on the desk does. */
+  const finger = useRef(false)
+
+  // Deleted while it is open (or never there): the window closes
+  useEffect(() => {
+    if (!folder && !waiting) closeApp('folder')
+  }, [folder, waiting])
+  if (!folder) return null
+
+  const things = folder.items.flatMap((item) => {
+    const thing = deskThing(item)
+    return thing ? [{ id: item, ...thing }] : []
+  })
+  // Something is always selected, as in Portfolio: the one picked, or the first
+  const chosen = things.find((thing) => thing.id === picked) ?? things[0] ?? null
+
+  /** Arrows walk what is in it, the way they walk a Finder window; Home and End to its ends; Return opens the one selected. */
+  const onKey = (e: KeyboardEvent) => {
+    const box = files.current
+    if (!box || !chosen) return
+    if (e.key === 'Enter') return void (e.preventDefault(), chosen.open())
+    const tiles = Array.from(box.querySelectorAll<HTMLElement>('[data-thing]'))
+    const here = things.indexOf(chosen)
+    const perRow = Math.max(1, tiles.filter((t) => t.offsetTop === tiles[0]!.offsetTop).length)
+    const moves: Record<string, number> = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: perRow, ArrowUp: -perRow, Home: -here, End: things.length - 1 - here }
+    const step = moves[e.key]
+    if (step === undefined) return
+    e.preventDefault()
+    const next = here + step
+    if (next < 0 || next >= things.length) return
+    setPicked(things[next]!.id)
+    tiles[next]?.focus()
+  }
+
+  return (
+    <FinderWindow
+      data-folder-window={folder.id}
+      sidebar={<FolderSidebar shown={folder.id} />}
+      heading={folder.name}
+      back={{ can: canStep(-1, steps, folders), go: () => stepFolder(-1) }}
+      forward={{ can: canStep(1, steps, folders), go: () => stepFolder(1) }}
+    >
+      <div className="pf__main" data-view="icons">
+        {things.length > 0 ? (
+          <div key={folder.id} ref={files} className="pf__icons scrolls" role="listbox" aria-label={folder.name} aria-orientation="horizontal" onKeyDown={onKey}>
+            {things.map((thing) => {
+              const on = thing === chosen
+              return (
+                <button
+                  key={thing.id}
+                  type="button"
+                  className="pf-file"
+                  role="option"
+                  aria-selected={on}
+                  tabIndex={on ? 0 : -1}
+                  data-thing={thing.id}
+                  data-autofocus={on || undefined}
+                  onPointerDown={(e) => {
+                    finger.current = e.pointerType === 'touch'
+                    carryOut(e, thing.id, folder.id)
+                  }}
+                  onClick={() => (setPicked(thing.id), finger.current && thing.open())}
+                  onDoubleClick={() => !finger.current && thing.open()}
+                >
+                  <span className="pf-file__icon">
+                    <span className="pf-file__thing">{thing.icon}</span>
+                  </span>
+                  <span className="pf-file__name">{thing.name}</span>
+                </button>
+              )
+            })}
+          </div>
+        ) : (
+          // (empty: nothing, and no words, as Dom's picture of an empty folder has it)
+          <div className="pf__icons" />
+        )}
+      </div>
+      <div className="pf__foot" data-view="icons">
+        <span className="pf__path">
+          <span className="pf__path-icon">
+            <FolderIcon />
+          </span>
+          <b>{folder.name}</b>
+          {chosen && (
+            <>
+              <ChevronRight size={11} strokeWidth={2} aria-hidden />
+              <b>{chosen.name}</b>
+            </>
+          )}
+        </span>
+      </div>
+    </FinderWindow>
   )
 }

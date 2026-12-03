@@ -3,6 +3,7 @@ import { useNewReplies } from '../apps/state'
 import { SITE } from '../data/site'
 import { APPS, APP_IDS, GUEST_APPS, type AppId } from './apps'
 import { carrying, pickUp, type Carry } from './carry'
+import { useWindowName } from './folder-window'
 import { FIXED, dockOf, dropOnDesk, layout, offDock, toDock } from './layout'
 import { dockPoint, minPoint, prefersReducedMotion } from './dom'
 import { appThen, nameThen, useThen } from './era'
@@ -107,6 +108,9 @@ export function Dock() {
   const inDock = DOCK.join(' ')
   const openApps = useStore(wm, (s) => [...(inDock.split(' ') as AppId[]), ...GUEST_APPS].filter((id) => s.wins[id].open).join(' '))
   const active = useStore(wm, activeApp)
+  // (a folder's window is called by the folder it shows, here as in its frame: os/folder-window.ts)
+  const folderName = useWindowName('folder')
+  const named = (id: AppId) => (id === 'folder' && folderName ? folderName : nameThen(id, APPS[id].name, then))
   const unread = useNewReplies()
   const shelf = useRef<HTMLDivElement>(null)
   const [hopping, setHopping] = useState<AppId | null>(null)
@@ -235,7 +239,7 @@ export function Dock() {
         data-open={open.includes(as) || undefined}
         aria-current={active === as || undefined}
         data-hop={hopping === as || undefined}
-        aria-label={`${nameThen(as, APPS[as].name, then)}: ${APPS[as].blurb}${as === 'messages' && unread ? `, ${unread} unread` : ''}`}
+        aria-label={`${named(as)}: ${APPS[as].blurb}${as === 'messages' && unread ? `, ${unread} unread` : ''}`}
         aria-haspopup="menu"
         aria-expanded={menu?.id === as || undefined}
         onPointerDown={(e) => drag(e, id)}
@@ -249,7 +253,7 @@ export function Dock() {
         }}
       >
         <span className="dock__label" aria-hidden>
-          {nameThen(as, APPS[as].name, then)}
+          {named(as)}
         </span>
         <span className="dock__icon">
           <AppIcon id={as} />

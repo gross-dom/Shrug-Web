@@ -291,7 +291,8 @@ export function resetLayout() {
 
 // ---- Folders made on the desk (Dom, 2 Dec, evening). A Mac's: "New Folder" puts one where it was asked for, named
 // "untitled folder"; it can be named again, and deleted, when what was in it goes back on the desk; an icon carried
-// onto it goes in (os/carry.ts), and one carried out of its panel comes out (apps/FolderPanel.tsx)
+// onto it (or into its window) goes in (os/carry.ts), and one carried out of its window comes out (apps/Finder.tsx,
+// FolderApp: a window in Portfolio's design since Dom's note of 3 Dec, where it was a panel like Apps')
 
 /** A new folder, where it was asked for (or at the end of the line, asked for from the menu bar). Its id. */
 export function newFolder(spot?: Spot): string {

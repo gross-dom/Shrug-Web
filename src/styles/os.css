@@ -1174,16 +1174,18 @@
   left: 18px;
   z-index: 2;
   box-sizing: border-box;
-  /* (half as big again as it was, 164 square, its type and corners with it, and its place from the corner the same:
-     Dom, 2 Dec, evening, "Please make the Art widget 1.5x bigger". os/wm.ts, ART_WIDGET, says the same) */
-  width: 246px;
-  height: 246px;
+  /* (205 square: between its small size, 164, and its large one, 246, a quarter bigger than the small one, its type,
+     corners and insets with it, and its place from the corner the same. Dom, 2 Dec, evening, "Please make the Art
+     widget 1.5x bigger"; 3 Dec, "Art widget should be somewhere in the middle size wise of small + large". os/wm.ts,
+     ART_WIDGET, says the same) */
+  width: 205px;
+  height: 205px;
   overflow: hidden;
-  border-radius: 36px;
+  border-radius: 30px;
   background: #16161a;
   box-shadow:
-    0 0 0 0.75px rgb(255 255 255 / 0.14) inset,
-    0 15px 45px rgb(8 12 60 / 0.24);
+    0 0 0 0.625px rgb(255 255 255 / 0.14) inset,
+    0 12.5px 37.5px rgb(8 12 60 / 0.24);
   color: #fff;
   font-family: var(--font-ui);
   letter-spacing: -0.01em;
@@ -1232,17 +1234,17 @@
 /* Where it is from, and under that its name, as a headline is under its paper's */
 .aw__says {
   position: absolute;
-  right: 19.5px;
-  bottom: 18px;
-  left: 21px;
+  right: 16.25px;
+  bottom: 15px;
+  left: 17.5px;
   display: flex;
   flex-direction: column;
-  gap: 3px;
-  text-shadow: 0 1.5px 9px rgb(0 0 0 / 0.5);
+  gap: 2.5px;
+  text-shadow: 0 1.25px 7.5px rgb(0 0 0 / 0.5);
 }
 
 .aw__says small {
-  font-size: 17.25px;
+  font-size: 14.375px;
   font-weight: 800;
   line-height: 1.2;
   letter-spacing: 0.01em;
@@ -1251,7 +1253,7 @@
 .aw__says b {
   display: -webkit-box;
   overflow: hidden;
-  font-size: 23.25px;
+  font-size: 19.375px;
   font-weight: 700;
   line-height: 1.17;
   letter-spacing: -0.015em;

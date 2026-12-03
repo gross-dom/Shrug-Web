@@ -334,6 +334,7 @@ const ICONS: Record<AppId, () => ReactNode> = {
   write: WriteIcon,
   halloffame: HallIcon,
   dashboard: DashboardIcon,
+  folder: () => <FolderIcon />,
 }
 
 export function AppIcon({ id }: { id: AppId }) {

@@ -1,15 +1,12 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { account } from '../os/account'
 import { ALIASES, APPS, type AppId } from '../os/apps'
 import { appsPanel, hideApps, IN_APPS, ONE_PAGER_FILE, type InApps } from '../os/apps-panel'
-import { pickUp, type Carry } from '../os/carry'
-import { deskThing } from '../os/desk-things'
 import { dockPoint } from '../os/dom'
 import { takesFocus } from '../os/focus'
 import { held } from '../os/held'
 import { AppIcon, FolderIcon, OnePagerIcon } from '../os/icons'
 import { openOnePager } from '../os/papers'
-import { dockable, dropOnDesk, layout } from '../os/layout'
 import { useStore } from '../os/store'
 import { focusWindow, openApp } from '../os/wm'
 import { openUpdates } from './Bench'
@@ -60,8 +57,8 @@ const Glyph = () => (
 
 export function AppsPanel() {
   const open = useStore(appsPanel, (s) => s.open)
-  const folder = useStore(appsPanel, (s) => s.folder)
-  return open ? folder ? <FolderPanel key={folder} id={folder} /> : <Panel /> : null
+  // (a folder made on the desk opened as this panel until 3 Dec; it is a window now: apps/Finder.tsx, FolderApp)
+  return open ? <Panel /> : null
 }
 
 function Panel() {
@@ -240,143 +237,6 @@ function Panel() {
         <p id={saidId} className="sr-only" role="status">
           {!shown.length ? `No apps for ${sought(query)}.` : q ? `${count}. Return opens ${shown[0]!.name}.` : `${count}.`}
         </p>
-      </div>
-    </div>
-  )
-}
-
-// ---- A folder made on the desk, opened (Dom, 2 Dec, evening: "Add create folder functionality on desktop with the
-// ability to name it, and then allow users to drag/drop files into these folders"). It opens as Apps does: the same
-// glass in the middle of the desk, headed by the folder's name in place of the field, with what is in it as icons
-// that open at a press. An icon carried out of it comes out of the folder: the panel puts itself away as the carry
-// begins, so that the desk is there to put it on (os/carry.ts, os/layout.ts). An empty one says so, quietly.
-
-function FolderPanel({ id }: { id: string }) {
-  const folder = useStore(layout, (s) => s.folders.find((f) => f.id === id) ?? null)
-  const panel = useRef<HTMLDivElement>(null)
-  const headId = useId()
-  const from = useRef<Element | null>(null)
-  const chose = useRef(false)
-
-  // The keyboard is on the first thing in it at once (or the panel, where it is empty); given back when it goes
-  useLayoutEffect(() => {
-    from.current = document.activeElement
-    ;(panel.current?.querySelector<HTMLElement>('.appsp__app') ?? panel.current)?.focus({ preventScroll: true })
-    return () => {
-      if (chose.current) return
-      const back = [from.current, document.querySelector(`[data-desk="${id}"]`)].find((el): el is HTMLElement => el instanceof HTMLElement && takesFocus(el))
-      back?.focus({ preventScroll: true })
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
-  useEffect(() => {
-    window.addEventListener('blur', hideApps)
-    return () => window.removeEventListener('blur', hideApps)
-  }, [])
-
-  // (a folder deleted while it is open: the panel goes with it)
-  useEffect(() => {
-    if (!folder) hideApps()
-  }, [folder])
-  if (!folder) return null
-
-  const things = folder.items.flatMap((item) => {
-    const thing = deskThing(item)
-    return thing ? [{ id: item, ...thing }] : []
-  })
-
-  const choose = (open: () => void) => {
-    chose.current = true
-    hideApps()
-    open()
-  }
-
-  /** Carried out of the panel: picked up as any icon on the desk is, the panel put away, and let go on the desk (or
-   * in the Dock, or another folder), where it comes out of this one. */
-  const carryOut = (e: ReactPointerEvent<HTMLButtonElement>, item: string) => {
-    if (e.pointerType === 'touch' || e.button !== 0) return
-    const el = e.currentTarget
-    const start = { x: e.clientX, y: e.clientY }
-    let lifted: Carry | null = null
-    const move = (ev: PointerEvent) => {
-      if (!lifted && Math.hypot(ev.clientX - start.x, ev.clientY - start.y) < 5) return
-      if (!lifted) {
-        lifted = pickUp(el, item, start, { fromDock: false, dockable: dockable(item) })
-        chose.current = true
-        document.documentElement.setAttribute('data-wm-busy', '')
-        hideApps()
-      }
-      lifted.move(ev)
-    }
-    const up = (ev: PointerEvent) => {
-      window.removeEventListener('pointermove', move)
-      window.removeEventListener('pointerup', up)
-      window.removeEventListener('pointercancel', up)
-      if (!lifted) return
-      document.documentElement.removeAttribute('data-wm-busy')
-      if (ev.type === 'pointercancel') return lifted.cancel()
-      if (lifted.drop(ev)) return
-      // On the desk, where it was let go: kept on the screen, under the menu bar and over the Dock
-      const wide = 92
-      const tall = 88
-      const dockTop = document.querySelector('.dock__shelf')?.getBoundingClientRect().top ?? window.innerHeight - 96
-      const left = Math.max(8, Math.min(window.innerWidth - wide - 8, ev.clientX - wide / 2))
-      const top = Math.max(34, Math.min(dockTop - tall - 8, ev.clientY - tall / 2))
-      dropOnDesk(item, { r: Math.round(window.innerWidth - left - wide), t: Math.round(top) }, wide, tall)
-    }
-    window.addEventListener('pointermove', move)
-    window.addEventListener('pointerup', up)
-    window.addEventListener('pointercancel', up)
-  }
-
-  /** Along them with the arrows, Home and End to their ends; Escape puts it away; Tab stays in it. */
-  const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
-    e.stopPropagation()
-    const list = Array.from(panel.current?.querySelectorAll<HTMLElement>('.appsp__app') ?? [])
-    const at = list.indexOf(document.activeElement as HTMLElement)
-    if (e.key === 'Escape') return (e.preventDefault(), hideApps())
-    if (e.key === 'Tab') {
-      e.preventDefault()
-      if (list.length) list[(at + (e.shiftKey ? -1 : 1) + list.length) % list.length]?.focus()
-      return
-    }
-    const to = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? at + 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? at - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? list.length - 1 : null
-    if (to === null || !list.length) return
-    e.preventDefault()
-    list[Math.max(0, Math.min(list.length - 1, to))]?.focus()
-  }
-
-  return (
-    <div className="appsp" data-folder-panel={id}>
-      <div className="appsp__away" aria-hidden onMouseDown={(e) => e.preventDefault()} onClick={(e) => e.detail < 2 && hideApps()} />
-      <div ref={panel} className="appsp__panel" role="dialog" aria-modal="true" aria-labelledby={headId} tabIndex={-1} onKeyDown={onKey} onMouseDown={(e) => !(e.target as HTMLElement).closest('button') && e.preventDefault()}>
-        <div className="appsp__head">
-          <span className="appsp__glyph" aria-hidden>
-            <FolderIcon />
-          </span>
-          <h2 id={headId} className="appsp__title">
-            {folder.name}
-          </h2>
-        </div>
-        <div className="appsp__body scrolls">
-          {things.length > 0 ? (
-            <ul className="appsp__grid" aria-label={`In ${folder.name}`}>
-              {things.map((thing) => (
-                <li key={thing.id}>
-                  <button type="button" className="appsp__app" data-apps={thing.id} aria-label={thing.name} onPointerDown={(e) => carryOut(e, thing.id)} onClick={() => choose(thing.open)}>
-                    <span className="appsp__icon">{thing.icon}</span>
-                    <span className="appsp__name">{thing.name}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="appsp__none">
-              <span>This folder is empty.</span>
-            </p>
-          )}
-        </div>
       </div>
     </div>
   )

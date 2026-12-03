@@ -390,7 +390,7 @@ const touchOf = (t) => ({
     let w = await read(t.page)
     let a = await art(t.page)
     say(w === null && (await t.page.locator('.sf').count()) === 0, 'today\'s desk has no San Francisco widget: the weather is an app in Apps now', JSON.stringify(w))
-    say(!!a && a.box.join() === '18,46,246,246' && a.from === 'Own' && !!a.piece && a.label === `Own: ${a.piece}, one of ${(/one of (\d+) pieces/.exec(a.label) || [])[1]} pieces. Opens Own`, 'the widget on the desk (half as big again since 2 Dec, evening: Dom), top left under the menu bar, where San Francisco\'s was, is the art\'s: Own, and a piece\'s name', JSON.stringify(a))
+    say(!!a && a.box.join() === '18,46,205,205' && a.from === 'Own' && !!a.piece && a.label === `Own: ${a.piece}, one of ${(/one of (\d+) pieces/.exec(a.label) || [])[1]} pieces. Opens Own`, 'the widget on the desk (205 square since 3 Dec, between its small size and its large one: Dom), top left under the menu bar, where San Francisco\'s was, is the art\'s: Own, and a piece\'s name', JSON.stringify(a))
     // ---- the Weather window, from Apps: what the widget said of San Francisco, it says
     const now = [there('America/Los_Angeles', true)]
     const here = [there('America/New_York', true)]

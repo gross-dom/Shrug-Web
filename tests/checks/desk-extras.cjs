@@ -26,13 +26,14 @@ const check = (name, ok, detail = '') => {
   await p.waitForFunction(() => [...document.querySelectorAll('.aw__pic')].every((i) => i.complete && i.naturalWidth > 0), null, { timeout: 15000 }).catch(() => {})
   const sf = await box(p, '.sf')
   const aw = await box(p, '.aw')
-  const first = await p.evaluate(() => { const w = document.querySelector('.aw'); const pics = [...w.querySelectorAll('.aw__pic')]; return { label: w.getAttribute('aria-label'), name: w.querySelector('.aw__says b').textContent, sub: w.querySelector('.aw__says small').textContent, order: [...w.querySelector('.aw__says').children].map((c) => c.tagName).join(' '), fills: pics.every((i) => getComputedStyle(i).objectFit === 'cover' && Math.round(i.getBoundingClientRect().width) === Math.round(w.getBoundingClientRect().width) && Math.round(i.getBoundingClientRect().height) === Math.round(w.getBoundingClientRect().height)), ink: getComputedStyle(w.querySelector('.aw__says b')).color, size: parseFloat(getComputedStyle(w.querySelector('.aw__says b')).fontSize), from: parseFloat(getComputedStyle(w.querySelector('.aw__says small')).fontSize), round: getComputedStyle(w).borderTopLeftRadius, sharp: pics.every((i) => i.sizes === '246px' && /-s\.webp \d+w, .+\.webp \d+w/.test(i.srcset)), pics: pics.length, on: pics.filter((i) => getComputedStyle(i).opacity === '1').length, loaded: pics.every((i) => i.complete && i.naturalWidth > 0), files: pics.map((i) => i.getAttribute('src').split('/').pop()).join(' ') } })
+  const first = await p.evaluate(() => { const w = document.querySelector('.aw'); const pics = [...w.querySelectorAll('.aw__pic')]; return { label: w.getAttribute('aria-label'), name: w.querySelector('.aw__says b').textContent, sub: w.querySelector('.aw__says small').textContent, order: [...w.querySelector('.aw__says').children].map((c) => c.tagName).join(' '), fills: pics.every((i) => getComputedStyle(i).objectFit === 'cover' && Math.round(i.getBoundingClientRect().width) === Math.round(w.getBoundingClientRect().width) && Math.round(i.getBoundingClientRect().height) === Math.round(w.getBoundingClientRect().height)), ink: getComputedStyle(w.querySelector('.aw__says b')).color, size: parseFloat(getComputedStyle(w.querySelector('.aw__says b')).fontSize), from: parseFloat(getComputedStyle(w.querySelector('.aw__says small')).fontSize), round: getComputedStyle(w).borderTopLeftRadius, sharp: pics.every((i) => i.sizes === '205px' && /-s\.webp \d+w, .+\.webp \d+w/.test(i.srcset)), pics: pics.length, on: pics.filter((i) => getComputedStyle(i).opacity === '1').length, loaded: pics.every((i) => i.complete && i.naturalWidth > 0), files: pics.map((i) => i.getAttribute('src').split('/').pop()).join(' ') } })
   // (San Francisco's widget stood over it until 30 Nov, when Dom took the weather off today's desk, "now just a
   // weather app", which opens from Apps: the art's widget is at the head of the desk in its place, 46 down
-  // and 18 in. And ArtStore is Own. It is half as big again since the evening of 2 Dec, Dom: "Please make the Art
-  // widget 1.5x bigger": 246 square where it was 164, its corners 36 where they were 24, its words 17.25 and 23.25
-  // where they were 11.5 and 15.5; its picture asked for at the size it is drawn, from the sizes there are)
-  check('San Francisco’s widget is gone from the desk, and in its place at the desk’s top left is the art’s, half as big again as it was (246 square, its corners and words with it): the art, one piece at a time, drawn as a News widget is: the artwork fills it, and over its foot in white is Own with the piece’s name under it, larger', sf === null && !!aw && aw.x === 18 && aw.y === 46 && aw.w === 246 && aw.h === 246 && first.round === '36px' && first.from === 17.25 && first.size === 23.25 && first.sharp && first.pics === 3 && first.on === 1 && first.loaded && first.fills && first.order === 'SMALL B' && first.ink === 'rgb(255, 255, 255)' && first.name === 'America Must Win' && first.sub === 'Own' && /^Own: America Must Win, one of 35 pieces\. Opens Own$/.test(first.label) && /^art-america-must-win-3-s\.webp /.test(first.files), JSON.stringify({ sf, aw, first }))
+  // and 18 in. And ArtStore is Own. It was half as big again on the evening of 2 Dec, Dom: "Please make the Art
+  // widget 1.5x bigger", 246 square where it had been 164; and since 3 Dec it is between the two, "somewhere in the
+  // middle size wise of small + large": 205 square, a quarter bigger than 164, its corners 30 where they were 24, its
+  // words 14.375 and 19.375 where they were 11.5 and 15.5; its picture asked for at the size it is drawn, from the sizes there are)
+  check('San Francisco’s widget is gone from the desk, and in its place at the desk’s top left is the art’s, between its small size and its large one (205 square, a quarter bigger than 164, its corners and words with it): the art, one piece at a time, drawn as a News widget is: the artwork fills it, and over its foot in white is Own with the piece’s name under it, larger', sf === null && !!aw && aw.x === 18 && aw.y === 46 && aw.w === 205 && aw.h === 205 && first.round === '30px' && first.from === 14.375 && first.size === 19.375 && first.sharp && first.pics === 3 && first.on === 1 && first.loaded && first.fills && first.order === 'SMALL B' && first.ink === 'rgb(255, 255, 255)' && first.name === 'America Must Win' && first.sub === 'Own' && /^Own: America Must Win, one of 35 pieces\. Opens Own$/.test(first.label) && /^art-america-must-win-3-s\.webp /.test(first.files), JSON.stringify({ sf, aw, first }))
   await p.waitForFunction(() => document.querySelector('.aw__says b')?.textContent !== 'America Must Win', null, { timeout: 12000 }).catch(() => {})
   await p.waitForTimeout(1400)
   const turned = await p.evaluate(() => ({ name: document.querySelector('.aw__says b').textContent, on: [...document.querySelectorAll('.aw__pic')].map((i) => getComputedStyle(i).opacity).join(' ') }))
@@ -44,7 +45,7 @@ const check = (name, ok, detail = '') => {
   await p.waitForTimeout(900)
   const opened = await p.evaluate(() => { const f = document.querySelector('.wf[data-app="store"] iframe'); return { search: f.contentWindow.location.search, title: f.contentDocument.querySelector('.ui-col h1, .ui-col .t-title')?.textContent ?? '', front: document.querySelector('.wf[data-active]')?.dataset.app, named: document.querySelector('.menubar__menu[data-strong] .menubar__title')?.textContent } })
   check('pressed, it opens Own on the piece that was showing', opened.front === 'store' && opened.named === 'Own' && /^\?k=art&p=art-2$/.test(opened.search) && opened.title === 'Becoming Steve Jobs', JSON.stringify(opened))
-  // (Own's window is drawn 1120 across. A desk 1440 across has 1072 between the widget, half as big again since 2 Dec,
+  // (Own's window is drawn 1120 across. A desk 1440 across has 1113 between the widget, 205 square since 3 Dec,
   // and the line of icons, so the window lies against the line and over the widget's edge: a quarter of it, not it)
   const clear = await p.evaluate(() => { const w = document.querySelector('.wf[data-app="store"]').getBoundingClientRect(); const a = document.querySelector('.aw').getBoundingClientRect(); const over = Math.max(0, Math.min(w.right, a.right) - Math.max(w.left, a.left)) * Math.max(0, Math.min(w.bottom, a.bottom) - Math.max(w.top, a.top)); return { share: Math.round((over / (a.width * a.height)) * 100), wide: Math.round(w.width) } })
   check('the window opens beside it: on no more than its edge (a quarter of it at most)', clear.share <= 25 && clear.wide === 1120, JSON.stringify(clear))
@@ -557,7 +558,55 @@ const check = (name, ok, detail = '') => {
   wr = await write()
   check('it is a window in front, named Write in the menu bar and in the tab, with a File menu as Pages has; New Document there begins a new blank document, “Untitled”, with the caret on its page', wr.front === 'write' && wr.menu === 'Write' && /^Write · /.test(wr.tab) && wr.menus === 'mark app file go window' && wr.name === 'Untitled' && wr.list === null && wr.role === 'textbox' && wr.editable && wr.says === 'Untitled, the document' && wr.caret && wr.words === '', JSON.stringify({ front: wr.front, menu: wr.menu, tab: wr.tab, menus: wr.menus, name: wr.name, caret: wr.caret }))
   // (Pages' own measures, read off the pictures in Apple's Pages User Guide for Mac: styles/desk/essays.css says which)
-  check('its head is Pages’ own: 69 tall on Pages’ pale grey, the lights 14 down it, and the toolbar’s buttons each under its glyph with its name set 11: View, Zoom and Add Page at the left; Insert, Table, Chart, Text, Shape, Media and Comment in the middle; Share, Format and Document at the right. What this page cannot do (a table, a chart, a text box, a shape, a picture, a comment, sharing) is dim and says it is unavailable, and Format is on', wr.bar === 69 && wr.barGround === 'rgb(249, 249, 249)' && wr.lights === 14 && wr.tools === 'View | Zoom | Add Page | Insert | Table- | Chart- | Text- | Shape- | Media- | Comment- | Share- | Format* | Document' && wr.glyphs && wr.named, JSON.stringify({ bar: wr.bar, ground: wr.barGround, lights: wr.lights, tools: wr.tools, glyphs: wr.glyphs, named: wr.named }))
+  check('its head is Pages’ own: 70 tall on Pages’ pale grey, the lights 13 down it, and the toolbar’s buttons each under its glyph with its name set 11, in one row: View, Zoom, Add Page, Insert, Table, Chart, Text, Shape, Media, Comment, Share, Format and Document. What this page cannot do (a table, a chart, a text box, a shape, a picture, a comment, sharing) is dim and says it is unavailable, and Format is on', wr.bar === 70 && wr.barGround === 'rgb(249, 249, 249)' && wr.lights === 13 && wr.tools === 'View | Zoom | Add Page | Insert | Table- | Chart- | Text- | Shape- | Media- | Comment- | Share- | Format* | Document' && wr.glyphs && wr.named, JSON.stringify({ bar: wr.bar, ground: wr.barGround, lights: wr.lights, tools: wr.tools, glyphs: wr.glyphs, named: wr.named }))
+  // The toolbar spaced as Pages' own (Dom, 3 Dec: "Improve the spacing here to match", his Pages beside ours). Measured
+  // from the window's top left, as his picture was (its pixels halved): the lights and the document's name 13 down,
+  // the glyphs 39 and the names 60, the band's foot at 70; View's glyph 28 in; and the buttons one row, every
+  // neighbour as far from the next, from the band's left inset to its right (12 each), never closer than Pages' 20
+  // between one name and the next; Zoom's box 61 by 20, outlined, rounded 5 and not filled; a hairline halfway
+  // between Format and Document. In a window as narrow as Dom's Pages (706), the same, and Add Page, which has no
+  // room there, is in Insert's menu, as Pages moves what has no room into a menu
+  const toolbar = () => p.evaluate((WR) => {
+    const w = document.querySelector(WR)
+    const o = w.getBoundingClientRect()
+    const mid = (r) => Math.round((r.top + r.height / 2 - o.top) * 2) / 2
+    const bar = w.querySelector('.ss-window__bar').getBoundingClientRect()
+    const row = w.querySelector('.wr-tools')
+    const tools = [...row.querySelectorAll('.wr-tool')].map((t) => t.getBoundingClientRect())
+    const names = [...row.querySelectorAll('.wr-tool__name')].map((n) => { const range = document.createRange(); range.selectNodeContents(n); return range.getBoundingClientRect() })
+    const gaps = tools.slice(1).map((r, i) => r.left - tools[i].right)
+    const zoom = w.querySelector('.wr-zoom')
+    const zs = getComputedStyle(zoom)
+    const rule = getComputedStyle(w.querySelector('[data-tool="document"]'), '::before')
+    const fmt = w.querySelector('[data-tool="format"]').getBoundingClientRect()
+    const doc = w.querySelector('[data-tool="document"]').getBoundingClientRect()
+    return {
+      wide: Math.round(o.width),
+      lights: mid(w.querySelector('.wf__lights .wf__light').getBoundingClientRect()), name: mid(w.querySelector('.wr-name').getBoundingClientRect()),
+      glyphs: [...new Set([...row.querySelectorAll('.wr-tool__glyph')].map((g) => mid(g.getBoundingClientRect())))].join(), names: [...new Set([...row.querySelectorAll('.wr-tool__name')].map((n) => mid(n.getBoundingClientRect())))].join(), foot: Math.round(bar.bottom - o.top),
+      view: Math.round(w.querySelector('[data-tool="view"] .wr-tool__glyph').getBoundingClientRect().left + 16 - o.left),
+      left: Math.round(tools[0].left - o.left), right: Math.round(o.right - tools[tools.length - 1].right),
+      even: Math.max(...gaps) - Math.min(...gaps) <= 1, least: Math.round(Math.min(...names.slice(1).map((r, i) => r.left - names[i].right)) * 10) / 10,
+      oneRow: new Set(tools.map((r) => Math.round(r.top))).size === 1,
+      tools: [...row.querySelectorAll('.wr-tool__name')].map((n) => n.textContent.trim()).join(' '),
+      zoom: { w: Math.round(zoom.getBoundingClientRect().width), h: Math.round(zoom.getBoundingClientRect().height), round: zs.borderTopLeftRadius, fill: zs.backgroundColor, ring: /inset/.test(zs.boxShadow) },
+      rule: rule.content !== 'none' && rule.width === '1px' && Math.abs(fmt.right + (doc.left - fmt.right) / 2 - (doc.left + parseFloat(rule.left))) <= 1,
+    }
+  }, WR)
+  const usualBar = await toolbar()
+  const pagesLike = (t) => t.lights === 13 && t.name === 13 && t.glyphs === '39' && t.names === '60' && t.foot === 70 && t.view === 28 && t.left === 12 && t.right === 12 && t.even && t.least >= 20 && t.oneRow && t.zoom.w === 61 && t.zoom.h === 20 && t.zoom.round === '5px' && t.zoom.fill === 'rgba(0, 0, 0, 0)' && t.zoom.ring && t.rule
+  check(`the toolbar is spaced as Pages’ own: at its usual width (${usualBar.wide}) the lights and the name 13 down, the glyphs 39 and their names 60, the band’s foot at 70; one row from 12 in at the left to 12 in at the right, every neighbour as far from the next and no two names closer than 20; Zoom’s box 61 by 20, outlined, rounded 5, not filled; a hairline halfway between Format and Document`, pagesLike(usualBar) && usualBar.tools === 'View Zoom Add Page Insert Table Chart Text Shape Media Comment Share Format Document', JSON.stringify(usualBar))
+  await p.evaluate((WR) => { const w = document.querySelector(WR); w.dataset.was = w.style.width; w.style.width = '706px' }, WR)
+  await p.waitForTimeout(500)
+  const narrowBar = await toolbar()
+  await p.locator(`${WR} [data-tool="insert"]`).click()
+  await p.waitForTimeout(250)
+  const insertMenu = await p.evaluate((WR) => [...document.querySelectorAll(`${WR} .wr-menu [role^="menuitem"]`)].map((b) => b.textContent.trim()).join(' | '), WR)
+  await p.keyboard.press('Escape')
+  check('in a window as narrow as Dom’s Pages (706) it is still that: one even row edge to edge, no two names closer than 20; Add Page, with no room in it, is the first thing in Insert’s menu', pagesLike(narrowBar) && narrowBar.tools === 'View Zoom Insert Table Chart Text Shape Media Comment Share Format Document' && insertMenu === 'Add Page | Page Break | Date & Time', JSON.stringify({ narrowBar, insertMenu }))
+  await p.evaluate((WR) => { const w = document.querySelector(WR); w.style.width = w.dataset.was }, WR)
+  await p.waitForTimeout(500)
+  check('and at its usual width again, Add Page is back in the row', (await toolbar()).tools === usualBar.tools)
   check('under it is one white page on Pages’ grey: US Letter, 612 by 792 points, shown at Pages’ 125%, with an inch of margin, so the words are set 468 across', wr.bodyGround === 'rgb(236, 236, 236)' && wr.pages === 1 && wr.sheet.w === 612 && wr.sheet.h === 792 && wr.sheet.white === 'rgb(255, 255, 255)' && wr.zoom === 125 && wr.zoomed === '125' && wr.margins.left === 72 && wr.margins.top === 72 && wr.margins.wide === 468, JSON.stringify({ ground: wr.bodyGround, sheet: wr.sheet, zoom: wr.zoom, margins: wr.margins }))
   check('at its right is the Format sidebar, 262 across: “Text” at its head, the paragraph’s style (Body), Style, Layout and More, the font, the size (11 pt), bold, italic, underline and strikethrough, and the four alignments, the left one on. What cannot work here is dim and says it is unavailable: Layout and More, the font and typeface, the character styles, the colour, the indents, the spacing and the lists', wr.side.says === 'Format' && wr.side.head === 'Text' && wr.side.wide === 262 && wr.side.right === 0 && wr.side.style === 'Paragraph style: Body' && wr.side.tabs === 'Style* | Layout- | More-' && wr.side.size === '11 pt' && wr.side.marks === 'Bold | Italic | Underline | Strikethrough' && wr.side.aligns === 'Align left* | Align center | Align right | Justify' && wr.side.off === 'Layout | More | Font: Helvetica Neue | Typeface: Regular | Advanced options | Character style: None | Text color: black | Decrease indent | Increase indent | Line spacing: 1.0 | Bullets and lists: None', JSON.stringify(wr.side))
   check('and at the foot of the page’s ground, in its middle, the word count: 0 words', wr.count === '0 words' && wr.countAt.middle && wr.countAt.foot >= 0 && wr.countAt.foot <= 40, JSON.stringify({ count: wr.count, at: wr.countAt }))
@@ -803,7 +852,9 @@ const check = (name, ok, detail = '') => {
   await p.waitForSelector(`${WR} .wr-text`, { timeout: 8000 })
   await p.waitForTimeout(900)
   wr = await write()
-  check('with the desk dark, Write’s window is dark as Pages’ is, its toolbar and the ground the page lies on, and the page is still white, as paper is', wr.barGround === 'rgb(46, 46, 48)' && wr.bodyGround === 'rgb(30, 30, 32)' && wr.sheet.white === 'rgb(255, 255, 255)' && wr.bar === 69, JSON.stringify({ bar: wr.barGround, ground: wr.bodyGround, sheet: wr.sheet }))
+  check('with the desk dark, Write’s window is dark as Pages’ is, its toolbar and the ground the page lies on, and the page is still white, as paper is', wr.barGround === 'rgb(46, 46, 48)' && wr.bodyGround === 'rgb(30, 30, 32)' && wr.sheet.white === 'rgb(255, 255, 255)' && wr.bar === 70, JSON.stringify({ bar: wr.barGround, ground: wr.bodyGround, sheet: wr.sheet }))
+  const darkBar = await toolbar()
+  check('with the desk dark the toolbar is spaced the same, Zoom’s box outlined and not filled', pagesLike(darkBar), JSON.stringify(darkBar))
   for (const [named, app] of [['write', 'write'], ['pages', 'write'], ['essays', 'write'], ['notepad', 'notepad'], ['notion', 'notepad']]) {
     await p.goto(`${BASE}?still&empty&open=${named}`, { waitUntil: 'load' })
     await p.waitForSelector(`.wf[data-app="${app}"][data-open]`, { timeout: 20000 }).catch(() => {})

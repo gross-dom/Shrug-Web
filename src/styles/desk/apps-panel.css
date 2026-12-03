@@ -206,24 +206,6 @@
   white-space: nowrap;
 }
 
-/* A folder's name, where Apps has its field (Dom, 2 Dec, evening: a folder made on the desk opens as Apps does) */
-.appsp__title {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  margin: 0;
-  font-size: 26px;
-  font-weight: 400;
-  line-height: 32px;
-  letter-spacing: -0.01em;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.appsp__panel[tabindex]:focus-visible {
-  outline: none;
-}
-
 .appsp__none {
   display: flex;
   flex-direction: column;

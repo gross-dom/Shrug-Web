@@ -28,10 +28,9 @@ export const IN_APPS: InApps[] = ['quicktime', 'updates', 'weather', 'portal', '
 /** What was in the Dock or out on the desk until 2 Dec, and is in Apps now (os/layout.ts keeps it out of both). */
 export const INTO_APPS: string[] = ['terminal', 'notepad', 'write', ONE_PAGER_FILE, 'spotify']
 
-/** Whether the panel is up, and for what: Apps, or a folder made on the desk (its id), which opens as Apps does, the
- * same panel headed by the folder's name with what is in it (apps/Apps.tsx, FolderPanel; Dom, 2 Dec, evening). */
-export const appsPanel = createStore<{ open: boolean; folder?: string }>({ open: false })
+/** Whether the panel is up. (A folder made on the desk opened as this panel too, headed by its name, until Dom asked on
+ * 3 Dec for it to open in the design of Portfolio's window: it is a window now, apps/Finder.tsx, FolderApp) */
+export const appsPanel = createStore<{ open: boolean }>({ open: false })
 
-export const showApps = () => appsPanel.set((s) => (s.open && !s.folder ? s : { open: true }))
-export const showFolder = (folder: string) => appsPanel.set((s) => (s.open && s.folder === folder ? s : { open: true, folder }))
+export const showApps = () => appsPanel.set((s) => (s.open ? s : { open: true }))
 export const hideApps = () => appsPanel.set((s) => (s.open ? { open: false } : s))

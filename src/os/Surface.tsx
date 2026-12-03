@@ -7,7 +7,7 @@ import { DashboardApp } from '../apps/Dashboard'
 import { WriteApp } from '../apps/Essays'
 import { HallOfFameApp } from '../apps/HallOfFame'
 import { NotepadApp } from '../apps/Notepad'
-import { FinderApp } from '../apps/Finder'
+import { FinderApp, FolderApp } from '../apps/Finder'
 import { BooksApp } from '../apps/Books'
 import { MailApp } from '../apps/Mail'
 import { MyVipApp } from '../apps/MyVip'
@@ -38,7 +38,7 @@ import { held } from './held'
 import { carrying, pickUp, type Carry } from './carry'
 import { DeskMenu, type DeskChoice } from './DeskMenu'
 import { deskMenu, makeFolder, naming } from './desk-things'
-import { showFolder } from './apps-panel'
+import { showFolderIn } from './folder-window'
 import { deleteFolder, deskOf, dockable, dropOnDesk, isFolder, layout, renameFolder, toDock, type Spot } from './layout'
 import { AppIcon, FolderIcon, OnePagerIcon } from './icons'
 import { MenuBar } from './MenuBar'
@@ -90,6 +90,7 @@ const WINDOWS: Record<AppId, () => JSX.Element> = {
   write: WriteApp,
   halloffame: HallOfFameApp,
   dashboard: DashboardApp,
+  folder: () => <FolderApp />,
 }
 
 interface DeskItem {
@@ -173,9 +174,10 @@ function useDesk(): DeskItem[] {
   // (nor are ModRetro, Hall of Fame, Notepad and Write, which are today's alone).
   // Nor was there a Photo Booth: in its place is the game (Arcade), which is on that year's desk alone.
   if (then) files.photobooth = { id: 'photobooth', name: 'Arcade', says: 'desktop icon', icon: <AppIcon id="arcade" />, open: () => (openApp('arcade', dockPoint('photobooth')), focusWindow('arcade')) }
-  // The folders made on the desk (Dom, 2 Dec, evening), each a folder under its name, opening as Apps does. Today's
-  // alone: 2002's desk, where design is paused, has none
-  for (const folder of folders) files[folder.id] = { id: folder.id, name: folder.name, says: 'folder', icon: <FolderIcon />, open: () => showFolder(folder.id) }
+  // The folders made on the desk (Dom, 2 Dec, evening), each a folder under its name, opening in a window in the design
+  // of Portfolio's (Dom, 3 Dec: apps/Finder.tsx, FolderApp), in front. Today's alone: 2002's desk, where design is
+  // paused, has none
+  for (const folder of folders) files[folder.id] = { id: folder.id, name: folder.name, says: 'folder', icon: <FolderIcon />, open: () => (showFolderIn(folder.id), launch('folder')) }
   return onDesk
     .filter((id) => !(then && isFolder(id)))
     .filter((id) => !ALSO_ON_DESK.includes(id as (typeof ALSO_ON_DESK)[number]) || !held(id as AppId))
@@ -411,7 +413,13 @@ function DeskIcons() {
         const folder = on && isFolder(on.id) ? on : null
         const choices: DeskChoice[] = on
           ? [{ label: 'Open', does: on.open }, ...(folder ? [{ label: 'Rename', does: () => naming.set(folder.id) }, { label: 'Delete Folder', does: () => deleteFolder(folder.id) }] : []), { label: 'New Folder', does: () => makeFolder(), apart: true }]
-          : [{ label: 'New Folder', does: () => makeFolder(menu) }]
+          : // (on the bare desk, a Mac's own next two as well: Dom, 3 Dec, "Add Get Info (About Shrug) and Change Wallpaper
+            // options to right click". Get Info is About Shrug, and Change Wallpaper is Wallpapers, each in front)
+            [
+              { label: 'New Folder', does: () => makeFolder(menu) },
+              { label: 'Get Info', does: () => (openApp('about', dockPoint('about')), focusWindow('about')), apart: true },
+              { label: 'Change Wallpaper', does: () => (openApp('wallpapers', dockPoint('wallpapers')), focusWindow('wallpapers')) },
+            ]
         return (
           <DeskMenu
             x={menu.x}

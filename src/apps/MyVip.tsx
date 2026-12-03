@@ -57,8 +57,9 @@ import '../styles/desk/myvip.css'
 // what the window holds. Read is the books, Shrug's own, the Library's and the ones it loves, shown as Read's
 // Home shows its books; Own is the art, shown as Own's Cinematic front shows it: the pictures alone, large,
 // with nothing written on them or under them, each named to a screen reader (Dom, 2 Dec: "This page should be
-// displayed like 'home' in books. 'Cinematic' style… Same for this"). Write is the essays (data/essays.ts: none
-// yet, which it says, and offers Write). At the bar's right end "Viewing as" says who it is picked for, and is
+// displayed like 'home' in books. 'Cinematic' style… Same for this"). Write is the essays (data/essays.ts), each
+// opening Write on itself (Write itself is not offered there: Dom, 3 Dec, "Remove the 'Open Write' button from inside
+// Write inside VIP"). At the bar's right end "Viewing as" says who it is picked for, and is
 // pressed to give another (ViewingAs, below). The head that said "Picked for" over the shelves is gone (Dom, 2
 // Dec: "Remove this entire section"). What is picked is what is honestly known: what they own comes last; a
 // thing that needs them to log in keeps its lock on its picture, and lets Log In down. What a thing costs them,
@@ -228,8 +229,6 @@ function MyVipToday() {
     if (!inside) reached.current = false
   }, [inside])
   const [page, setPage] = useState<'card' | 'store'>('store')
-  /** The address a welcome is being said for, over the window (Welcome, below), while it is up. */
-  const [welcome, setWelcome] = useState<string | null>(null)
   // ---- The cart (store/src/Cart.tsx: Dom, 2 Dec, "clicking 'Own' or 'Buy' adds it to cart within the VIP app. This
   // should automatically open the VIP app 'cart'… This bypasses the 'enter your email' stage of the VIP app"): a state
   // of its own, the store's cart page in a frame, shown whoever is or is not known (it asks no address first: its
@@ -381,19 +380,8 @@ function MyVipToday() {
     return () => cancelAnimationFrame(frameOf)
   }, [view])
 
-  // While the welcome is up, the window under it is out of reach (of the pointer, the keyboard and a reader); the rest
-  // of the desk is not. Put away, the keyboard goes to what the window shows: the store, or a thing's way back
-  const behind = welcome && (view === 'store' || view === 'thing') ? ({ inert: '' } as object) : {}
-  const welcomed = () => {
-    setWelcome(null)
-    requestAnimationFrame(() => focusFirst(win.current?.closest('.wf')?.querySelector(view === 'thing' ? '.storeback' : '.mv') ?? null))
-  }
-  useEffect(() => {
-    if (view === 'ask' || view === 'settings') setWelcome(null)
-  }, [view])
-
   const bar = (
-    <div className="storebar mvbar" ref={win} {...behind}>
+    <div className="storebar mvbar" ref={win}>
       {/* (behind the cog, and on a thing's page, the bar's head is the way back, as a store's is from a thing's
           page: Dom, 1 Dec, "Simple back button within all stores". From the card's own page it leads to the page
           the card is on) */}
@@ -415,7 +403,11 @@ function MyVipToday() {
         // the middle of the window's head (the stores' one control: storefront.tsx, StoreParts)
         <StoreParts className="mv-seg" label="What .VIP shows" parts={PARTS} at={part} onPick={choose} name="mv" panel="mv-panel" />
       ) : (
-        <span className="storebar__says" />
+        // (.VIP's bar is two cells, its head and its end (myvip.css, .mvbar); the three parts take no cell, and where
+        // there is no end this empty line holds it. Never beside an end: a third thing in two cells went to a second
+        // row, which made the bar taller than its band and pushed ".VIP" up over the window's top edge, above the
+        // lights. That was the pane with something in the cart, as after "back" from the cart: Dom, 3 Dec)
+        !(view === 'ask' && inCart > 0) && <span className="storebar__says" />
       )}
       {/* (while the cart has anything in it, a small button with how many, by "Viewing as", and on the pane too) */}
       {view === 'ask' && inCart > 0 && (
@@ -426,7 +418,7 @@ function MyVipToday() {
       {view === 'store' && (
         <div className="mv-end">
           {inCart > 0 && <CartButton n={inCart} onOpen={() => setCart(true)} />}
-          <ViewingAs onGiven={setWelcome} />
+          <ViewingAs />
           {/* (Dom, 1 Dec: "Put a settings cog top right inside My VIP for the existing page"; 2 Dec: "The cog should
               only show if they're logged in". It is the last thing in the bar) */}
           {who && (
@@ -441,12 +433,12 @@ function MyVipToday() {
 
   return (
     <Window className="app storewin myvip" data-face={view} data-look={look} lightsSize="large" lead={bar} body={{ className: 'storewin__body myvip__body' }}>
-      {view === 'ask' && <Ask onGiven={setWelcome} />}
+      {view === 'ask' && <Ask />}
       {(view === 'store' || view === 'thing') && (
         // (it takes the keyboard as the window opens, as Read's shelf does, and wears no ring for it. It is kept,
         // hidden, while a thing's page is in front of it, so that the way back finds it where it was left)
         <ShopSource.Provider value={source}>
-          <section className="mv" ref={scroller} data-autofocus={view === 'store' || undefined} tabIndex={-1} aria-label="The store, picked for you" hidden={view === 'thing'} {...behind}>
+          <section className="mv" ref={scroller} data-autofocus={view === 'store' || undefined} tabIndex={-1} aria-label="The store, picked for you" hidden={view === 'thing'}>
             <div className="mv-parts" aria-busy={!settled || undefined}>
               {moving && (
                 <div key={`gone-${moving.from}`} className="mv-part" data-leave={moving.dir} aria-hidden {...({ inert: '' } as object)}>
@@ -464,7 +456,7 @@ function MyVipToday() {
           (?solo=.VIP: no row of the room's other things along its foot), dressed as the window is. Gone back from
           to the room's front, inside it (a link of the page's own), the window is its part again */}
       {view === 'thing' && inside && (
-        <div className="mv-inside" {...behind}>
+        <div className="mv-inside">
           <StoreFrame
             key={inside.room}
             ref={thingFrame}
@@ -499,57 +491,7 @@ function MyVipToday() {
           <StoreFrame ref={frame} room="yours" title="Settings: your card, orders and address" first={doors.get().myvip.at === CARD_PAGE ? CARD : undefined} onPage={setPage} dress={{ look }} />
         </div>
       )}
-      {/* (the welcome, over the window, once an address is given: Dom, 2 Dec) */}
-      {welcome && (view === 'store' || view === 'thing') && <Welcome email={welcome} onDone={welcomed} />}
     </Window>
-  )
-}
-
-/** The first name a welcome calls them by, made from the address alone (Dom, 2 Dec: "We can grab the first name
- * from the email. If it's not a first name, just display it as one"): what is before its @, up to its first dot,
- * underscore, hyphen, plus or digit, with a capital first letter and the rest small. Nothing, where nothing is left. */
-export function firstNameOf(email: string): string | null {
-  const before = email.trim().split('@')[0] ?? ''
-  const name = before.split(/[._\-+0-9]/)[0] ?? ''
-  return name ? name[0]!.toUpperCase() + name.slice(1).toLowerCase() : null
-}
-/** What the welcome says: "You’re now viewing Trae’s VIP Store." (’s after an s too: "James’s"). */
-export const welcomeOf = (email: string): string => {
-  const name = firstNameOf(email)
-  return `You’re now viewing ${name ? `${name}’s` : 'your'} VIP Store.`
-}
-
-/** The welcome, the first time .VIP is viewed as an address (Dom, 2 Dec: "We need a simple modal pop-up when you
- * first enter an email in the .VIP app, aka "You're now viewing "First Name's" VIP Store. (Ok)""): a small sheet
- * over .VIP's window, in the desk's own glass (the glass Log In and the desk's menus are drawn in: styles/os.css,
- * --sheet-glass), one line and OK. It is .VIP's alone: the window under it is out of reach until it is put away,
- * and nothing else on the desk is. OK has the keyboard; Return, Escape and OK put it away. */
-function Welcome({ email, onDone }: { email: string; onDone: () => void }) {
-  const ok = useRef<HTMLButtonElement>(null)
-  useEffect(() => {
-    ok.current?.focus()
-  }, [])
-  return (
-    <div
-      className="mv-welcome"
-      onKeyDown={(e) => {
-        if (e.key === 'Escape' || e.key === 'Enter') {
-          e.preventDefault()
-          e.stopPropagation()
-          onDone()
-        }
-        // (the keyboard stays on OK, the one thing in it)
-        if (e.key === 'Tab') e.preventDefault()
-      }}
-      onPointerDown={(e) => e.target === e.currentTarget && (e.preventDefault(), ok.current?.focus())}
-    >
-      <div className="mv-welcome__sheet" role="alertdialog" aria-labelledby="mv-welcome-says">
-        <p id="mv-welcome-says">{welcomeOf(email)}</p>
-        <button ref={ok} type="button" className="mv-welcome__ok" onClick={onDone}>
-          OK
-        </button>
-      </div>
-    </div>
   )
 }
 
@@ -566,14 +508,14 @@ function CartButton({ n, onOpen }: { n: number; onOpen: () => void }) {
 /** The pane for someone not logged in who has given no address, after Family's "Get Started" (Dom, 2 Dec): the
  * three apps .VIP brings together, each opening its own window; .VIP's letters; "Enter your email"; one soft
  * field, outlined while it has the keyboard; and Continue, which comes in under it once what is typed is an
- * address. Giving one is not logging in (os/forwhom.ts). */
-function Ask({ onGiven }: { onGiven: (email: string) => void }) {
+ * address. Giving one is not logging in (os/forwhom.ts), and goes straight to that address's .VIP (the sheet that
+ * said whose store it was is gone: Dom, 3 Dec, "Remove the modal"). */
+function Ask() {
   const [typed, setTyped] = useState('')
   const [told, setTold] = useState('')
   const ok = wellFormed(typed)
   const go = () => {
-    if (giveAddress(typed)) onGiven(typed.trim().toLowerCase())
-    else setTold(typed.trim() ? 'That doesn’t look like an email address.' : 'Enter your email address.')
+    if (!giveAddress(typed)) setTold(typed.trim() ? 'That doesn’t look like an email address.' : 'Enter your email address.')
   }
   return (
     <form className="mv-ask" noValidate aria-labelledby="mv-ask-head" onSubmit={(e) => (e.preventDefault(), go())}>
@@ -649,7 +591,7 @@ function Ask({ onGiven }: { onGiven: (email: string) => void }) {
  * looking as another, it is themselves again (and it is not there when they are). None of it logs anyone in.
  * The whole address is shown where the bar has room for it, and its short form where it has not ("trae @ Founders
  * Fund": `shortOf`), by measuring; the whole address is always what it is called and its title. */
-function ViewingAs({ onGiven }: { onGiven: (email: string) => void }) {
+function ViewingAs() {
   const me = useStore(account, (s) => (s.status === 'member' ? s.email : null))
   const whom = useStore(forWhom, (s) => s)
   /** Who it is picked for now. */
@@ -730,11 +672,9 @@ function ViewingAs({ onGiven }: { onGiven: (email: string) => void }) {
   }, [open])
   const go = () => {
     if (!wellFormed(typed)) return setTold(typed.trim() ? 'That doesn’t look like an email address.' : 'Enter an email address.')
-    // (a new address is a new store to be welcomed to; someone logged in typing their own is themselves again)
-    const given = typed.trim().toLowerCase()
+    // (someone logged in typing their own is themselves again)
     if (me !== null) lookAs(typed, me)
     else giveAddress(typed)
-    if (me === null || given !== me.trim().toLowerCase()) onGiven(given)
     away()
   }
   const reset = () => {
@@ -1025,7 +965,7 @@ const Sheet = ({ essay }: { essay: Essay }) => (
   </span>
 )
 
-/** Write: the essays. With none (Shrug has supplied none yet) it says so, and offers Write itself. */
+/** Write: the essays, each opening Write on itself. With none it says so. */
 function Write({ press }: { press: (thing: Thing) => void }) {
   const things = ESSAYS.map(
     (essay): Thing => ({ key: essay.id, kind: 'essay', name: essay.title, by: [essay.by, dayOf(essay.date)].filter(Boolean).join(' · '), picture: <Sheet essay={essay} />, way: { app: 'write', essay: essay.id } }),
@@ -1041,19 +981,6 @@ function Write({ press }: { press: (thing: Thing) => void }) {
           <p className="mv-none">No essays yet. When Shrug publishes one, it will be here to read.</p>
         </section>
       )}
-      {/* Write itself: its icon, its name and what it is, as a way in */}
-      <button type="button" className="mv-door" onClick={() => launchApp('write')}>
-        <span className="mv-door__icon" aria-hidden>
-          <AppIcon id="write" />
-        </span>
-        <span>
-          <b>Open {APPS.write.name}</b>
-          <small>{APPS.write.blurb}</small>
-        </span>
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-          <path d="M6 3.5 10.5 8 6 12.5" />
-        </svg>
-      </button>
     </>
   )
 }

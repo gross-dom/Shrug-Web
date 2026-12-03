@@ -33,6 +33,8 @@ const PITCH = PAGE.tall + PAGE.gap
 /** The tallest a picture in an essay is set, in points. */
 const PICTURE_MOST = 360
 const ZOOMS = [50, 75, 100, 125, 150, 200]
+/** The least distance between one of the toolbar's buttons and the next: Pages' own, between one name and the next. */
+const TOOL_GAP = 20
 
 // ---- The toolbar's glyphs, drawn here after Pages' own (a 20-point box, a line 1.3 thick)
 
@@ -279,6 +281,42 @@ function Document({ doc, essay }: { doc: Doc | null; essay: Essay | null }) {
   const [words, setWords] = useState(0)
   const [at, setAt] = useState<At>(NOWHERE)
   const [menu, setMenu] = useState<'view' | 'insert' | 'style' | null>(null)
+  // ---- The toolbar, spaced as Pages' own (Dom, 3 Dec: "Improve the spacing here to match", his Pages beside ours): one
+  // row from the bar's left inset to its right, every neighbour the same distance apart, and never closer than Pages'
+  // own 20 between one name and the next. In a wide window the same even rhythm, wider; where the window is too narrow
+  // for every button at that least distance, Add Page leaves the row, as Pages moves what has no room into a menu, and
+  // is in Insert's menu instead (Pages' own window, at Dom's size, has no Add Page in its row)
+  const tools = useRef<HTMLDivElement>(null)
+  const [roomy, setRoomy] = useState(true)
+  /** Add Page's width, as it was last drawn in the row (to know whether it would fit again). */
+  const addWide = useRef(56)
+  useLayoutEffect(() => {
+    const el = tools.current
+    if (!el) return
+    const fit = () => {
+      // (measured to the fraction of a pixel, and put back to the window's own scale: a window opening from the Dock is
+      // drawn scaled as it grows)
+      const scale = el.offsetWidth ? el.getBoundingClientRect().width / el.offsetWidth : 0
+      const pad = parseFloat(getComputedStyle(el).paddingLeft) + parseFloat(getComputedStyle(el).paddingRight)
+      const room = el.getBoundingClientRect().width / scale - pad
+      if (!scale || room <= 0) return
+      const wide = (kid: HTMLElement) => kid.getBoundingClientRect().width / scale
+      const kids = Array.from(el.children) as HTMLElement[]
+      const add = el.querySelector<HTMLElement>('[data-tool="add"]')
+      if (add) addWide.current = wide(add)
+      const rest = kids.filter((kid) => kid !== add)
+      const used = rest.reduce((sum, kid) => sum + wide(kid), 0)
+      const all = (room - used - addWide.current) / rest.length
+      const fits = all >= TOOL_GAP
+      const gap = fits ? all : (room - used) / Math.max(1, rest.length - 1)
+      el.style.setProperty('--wr-gap', `${Math.max(0, gap)}px`)
+      setRoomy(fits)
+    }
+    fit()
+    const seen = typeof ResizeObserver === 'function' ? new ResizeObserver(fit) : null
+    seen?.observe(el)
+    return () => seen?.disconnect()
+  }, [roomy])
   const ids = useId()
   /** What the page was given to begin with: it is set once, and from then on the page itself is what is true. */
   const began = useMemo(() => (essay ? essayHtml(essay) : clean(doc!.html)), [doc?.id, essay?.id]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -547,54 +585,51 @@ function Document({ doc, essay }: { doc: Doc | null; essay: Essay | null }) {
         </svg>
         {name}
       </span>
-      <div className="wr-tools" role="toolbar" aria-label="Toolbar">
-        <span className="wr-tools__set">
-          <span className="wr-pop">
-            {tool('view', 'View', { popup: true, open: menu === 'view', onClick: () => setMenu(menu === 'view' ? null : 'view') })}
-            {menu === 'view' && <Menu label="View" onClose={(refocus) => (setMenu(null), refocus && document.querySelector<HTMLElement>('.wrwin [data-tool="view"]')?.focus())} choices={[{ id: 'count', label: counted ? 'Hide Word Count' : 'Show Word Count', run: () => setCounted(!counted) }]} />}
+      <div ref={tools} className="wr-tools" role="toolbar" aria-label="Toolbar">
+        <span className="wr-pop">
+          {tool('view', 'View', { popup: true, open: menu === 'view', onClick: () => setMenu(menu === 'view' ? null : 'view') })}
+          {menu === 'view' && <Menu label="View" onClose={(refocus) => (setMenu(null), refocus && document.querySelector<HTMLElement>('.wrwin [data-tool="view"]')?.focus())} choices={[{ id: 'count', label: counted ? 'Hide Word Count' : 'Show Word Count', run: () => setCounted(!counted) }]} />}
+        </span>
+        <label className="wr-tool wr-tool--zoom" data-tool="zoom">
+          <span className="wr-tool__glyph">
+            <select className="wr-zoom" value={zoom} aria-label="Zoom" onChange={(e) => setZoom(Number(e.target.value))}>
+              {ZOOMS.map((z) => (
+                <option key={z} value={z}>
+                  {z}%
+                </option>
+              ))}
+            </select>
           </span>
-          <label className="wr-tool wr-tool--zoom" data-tool="zoom">
-            <span className="wr-tool__glyph">
-              <select className="wr-zoom" value={zoom} aria-label="Zoom" onChange={(e) => setZoom(Number(e.target.value))}>
-                {ZOOMS.map((z) => (
-                  <option key={z} value={z}>
-                    {z}%
-                  </option>
-                ))}
-              </select>
-            </span>
-            <span className="wr-tool__name" aria-hidden>
-              Zoom
-            </span>
-          </label>
-          {tool('add', 'Add Page', { off: locked, onClick: () => breakPage(true) })}
-        </span>
-        <span className="wr-tools__set wr-tools__set--mid">
-          <span className="wr-pop">
-            {tool('insert', 'Insert', { popup: true, open: menu === 'insert', off: locked, onClick: () => setMenu(menu === 'insert' ? null : 'insert') })}
-            {menu === 'insert' && (
-              <Menu
-                label="Insert"
-                onClose={(refocus) => (setMenu(null), refocus && document.querySelector<HTMLElement>('.wrwin [data-tool="insert"]')?.focus())}
-                choices={[
-                  { id: 'break', label: 'Page Break', run: () => breakPage() },
-                  { id: 'date', label: 'Date & Time', run: insertDate },
-                ]}
-              />
-            )}
+          <span className="wr-tool__name" aria-hidden>
+            Zoom
           </span>
-          {tool('table', 'Table')}
-          {tool('chart', 'Chart')}
-          {tool('text', 'Text')}
-          {tool('shape', 'Shape')}
-          {tool('media', 'Media')}
-          {tool('comment', 'Comment')}
+        </label>
+        {roomy && tool('add', 'Add Page', { off: locked, onClick: () => breakPage(true) })}
+        <span className="wr-pop">
+          {tool('insert', 'Insert', { popup: true, open: menu === 'insert', off: locked, onClick: () => setMenu(menu === 'insert' ? null : 'insert') })}
+          {menu === 'insert' && (
+            <Menu
+              label="Insert"
+              onClose={(refocus) => (setMenu(null), refocus && document.querySelector<HTMLElement>('.wrwin [data-tool="insert"]')?.focus())}
+              choices={[
+                // (Add Page, where the row has no room for it)
+                ...(roomy ? [] : [{ id: 'add', label: 'Add Page', run: () => breakPage(true) }]),
+                { id: 'break', label: 'Page Break', run: () => breakPage() },
+                { id: 'date', label: 'Date & Time', run: insertDate },
+              ]}
+            />
+          )}
         </span>
-        <span className="wr-tools__set wr-tools__set--end">
-          {tool('share', 'Share')}
-          {tool('format', 'Format', { pressed: side === 'format', onClick: () => setSide(side === 'format' ? null : 'format') })}
-          {tool('document', 'Document', { pressed: side === 'document', onClick: () => setSide(side === 'document' ? null : 'document') })}
-        </span>
+        {tool('table', 'Table')}
+        {tool('chart', 'Chart')}
+        {tool('text', 'Text')}
+        {tool('shape', 'Shape')}
+        {tool('media', 'Media')}
+        {tool('comment', 'Comment')}
+        {tool('share', 'Share')}
+        {tool('format', 'Format', { pressed: side === 'format', onClick: () => setSide(side === 'format' ? null : 'format') })}
+        {/* (a hairline before Document, as Pages has, halfway between it and Format: styles/desk/essays.css) */}
+        {tool('document', 'Document', { pressed: side === 'document', onClick: () => setSide(side === 'document' ? null : 'document') })}
       </div>
     </div>
   )

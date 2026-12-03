@@ -4,6 +4,7 @@ import { APPS, type AppId, type Size } from './apps'
 import { minPoint } from './dom'
 import { barSaid, titleThen, era, nameThen } from './era'
 import { BrowserBars, BrowserFoot, PAGES } from './EraBrowser'
+import { useWindowName } from './folder-window'
 import { useStore } from './store'
 import { activeApp, clampRect, closeApp, focusApp, freeRect, geometry, least, metrics, minimizeApp, placeApp, setPreview, tileApp, toggleZoom, wm, type Rect, type Tile } from './wm'
 
@@ -75,6 +76,8 @@ export function WindowFrame({ id, children }: { id: AppId; children: ReactNode }
   const viewport = useStore(wm, (s) => s.viewport)
   const ref = useRef<HTMLElement>(null)
   const spec = APPS[id]
+  // (what it is called: its app's name, or for a folder's window the folder it shows, Dom, 3 Dec: os/folder-window.ts)
+  const name = useWindowName(id) ?? spec.name
   const geo = geometry(win, viewport, compact)
   const hidden = !win.open || win.minimized
   const live = useRef({ geo, win, viewport, compact })
@@ -300,7 +303,7 @@ export function WindowFrame({ id, children }: { id: AppId; children: ReactNode }
     <section
       ref={ref}
       className="wf"
-      aria-label={nameThen(id, spec.name, titled || (id === 'finder' && year === '2002' && !compact))}
+      aria-label={nameThen(id, name, titled || (id === 'finder' && year === '2002' && !compact))}
       tabIndex={-1}
       data-app={id}
       data-active={active || undefined}
@@ -325,12 +328,12 @@ export function WindowFrame({ id, children }: { id: AppId; children: ReactNode }
       {/* (pressed with the pointer, a light does what it does and leaves the keyboard where it was, in the
           window, as a Mac's lights do: Tab still reaches them) */}
       <div className="wf__lights" data-nodrag onMouseDown={(e) => e.preventDefault()}>
-        <button type="button" className="wf__light" data-kind="close" aria-label={`Close ${spec.name}`} onClick={() => closeApp(id)}>
+        <button type="button" className="wf__light" data-kind="close" aria-label={`Close ${name}`} onClick={() => closeApp(id)}>
           <svg viewBox="0 0 12 12" aria-hidden>
             <path d="M3.6 3.6l4.8 4.8M8.4 3.6L3.6 8.4" />
           </svg>
         </button>
-        <button type="button" className="wf__light" data-kind="min" aria-label={`Minimize ${spec.name}`} disabled={!spec.resizable} onClick={() => minimizeApp(id, minPoint(id))}>
+        <button type="button" className="wf__light" data-kind="min" aria-label={`Minimize ${name}`} disabled={!spec.resizable} onClick={() => minimizeApp(id, minPoint(id))}>
           <svg viewBox="0 0 12 12" aria-hidden>
             <path d="M2.8 6h6.4" />
           </svg>
@@ -339,7 +342,7 @@ export function WindowFrame({ id, children }: { id: AppId; children: ReactNode }
           type="button"
           className="wf__light"
           data-kind="zoom"
-          aria-label={win.tile ? `Restore ${spec.name}` : `Zoom ${spec.name}`}
+          aria-label={win.tile ? `Restore ${name}` : `Zoom ${name}`}
           disabled={!spec.resizable || compact}
           onPointerEnter={(e) => {
             if (e.pointerType === 'mouse') tilesSoon(true, 520)
@@ -380,7 +383,7 @@ export function WindowFrame({ id, children }: { id: AppId; children: ReactNode }
           dragged by it, and the lights sit in it. Portfolio's is its own, since it is named for what it shows) */}
       {titled && (
         <div className="wf__title" data-drag aria-hidden>
-          <span>{said ?? titleThen(id, spec.name)}</span>
+          <span>{said ?? titleThen(id, name)}</span>
         </div>
       )}
       {page && <BrowserBars id={id} />}

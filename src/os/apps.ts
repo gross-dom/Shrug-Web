@@ -37,6 +37,7 @@ export type AppId =
   | 'write'
   | 'halloffame'
   | 'dashboard'
+  | 'folder'
 
 export interface Size {
   w: number
@@ -457,7 +458,8 @@ export const APPS: Record<AppId, AppSpec> = {
     min: { w: 700, h: 460 },
     nudge: { x: -6, y: 0 },
     resizable: true,
-    lightsY: 14,
+    // (13 down, as Dom's Pages has its lights and its document's name: Dom, 3 Dec. styles/desk/essays.css)
+    lightsY: 13,
     // (in Apps, and not out on the desk: Dom, 2 Dec, "Move Write app to inside the Apps folder". In the Dock
     // after the rule while it is open)
     dock: null,
@@ -493,6 +495,24 @@ export const APPS: Record<AppId, AppSpec> = {
     dock: null,
     guest: 5,
   },
+  // A folder made on the desk, opened (Dom, 3 Dec: "Clicking on a folder in the desktop should open the folder app (aka
+  // portfolio style design)"): Portfolio's window, the Finder's, shown the folder (src/apps/Finder.tsx, FolderApp;
+  // os/folder-window.ts). There is one, showing the folder opened last. It is called by the folder it shows (its
+  // frame, its lights, the Dock); this is its name where it shows none. In the Dock after the rule while it is open,
+  // so that it can be put there and taken out again; opened from a folder's icon on the desk and from nowhere else.
+  // Today's alone, and the desktop's alone
+  folder: {
+    id: 'folder',
+    name: 'Folder',
+    blurb: 'A folder on the desk',
+    size: fit({ w: 0.5, h: 0.56 }, { w: 660, h: 400 }, { w: 860, h: 560 }),
+    min: { w: 420, h: 300 },
+    nudge: { x: 40, y: 20 },
+    resizable: true,
+    lightsY: 26,
+    dock: null,
+    guest: 10,
+  },
   // Trash: the last thing in the Dock of 2002, and in no other (src/apps/Trash.tsx): an empty folder
   trash: {
     id: 'trash',
@@ -512,7 +532,7 @@ export const APP_IDS = Object.keys(APPS) as AppId[]
 export const DOCK_APPS = APP_IDS.filter((id) => APPS[id].dock !== null).sort((a, b) => APPS[a].dock! - APPS[b].dock!)
 
 /** The windows that are the desktop's alone, with nothing of theirs on a phone: an address that names one names nothing there. */
-export const DESK_ONLY: AppId[] = ['mail', 'quicktime', 'photobooth', 'spotify', 'youtube', 'weather', 'investors', 'portal', 'arcade', 'trash', 'modretro', 'bench', 'apps', 'notepad', 'write', 'halloffame', 'dashboard']
+export const DESK_ONLY: AppId[] = ['mail', 'quicktime', 'photobooth', 'spotify', 'youtube', 'weather', 'investors', 'portal', 'arcade', 'trash', 'modretro', 'bench', 'apps', 'notepad', 'write', 'halloffame', 'dashboard', 'folder']
 
 /** The apps that are in the Dock only while they have something open, after its rule. */
 export const GUEST_APPS = APP_IDS.filter((id) => APPS[id].guest !== undefined).sort((a, b) => APPS[a].guest! - APPS[b].guest!)

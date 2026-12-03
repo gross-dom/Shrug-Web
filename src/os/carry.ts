@@ -1,6 +1,6 @@
 import type { AppId } from './apps'
 import { prefersReducedMotion } from './dom'
-import { FIXED, mayGoIn, putInFolder, toDock } from './layout'
+import { dockable, dropOnDesk, FIXED, mayGoIn, putInFolder, toDock } from './layout'
 import { createStore } from './store'
 
 // An icon carried to the Dock, as a Mac's Dock takes one (Dom, 2 Dec: "Dropping an app into the tray doesn't work
@@ -35,6 +35,10 @@ const BESIDE = 12
 const SETTLE = 160
 
 const shelf = () => document.querySelector<HTMLElement>('.dock__shelf')
+
+/** The folder a folder's icon on the desk, or its window, is. (What is drawn in a window takes no pointer while
+ * something is carried, styles/os.css, so the window is found by its frame) */
+const folderOf = (el: HTMLElement) => el.dataset.folder ?? el.querySelector<HTMLElement>('[data-folder-window]')?.dataset.folderWindow
 
 /** The Dock's kept icons as they are drawn, less the one being carried out of it. */
 const keptTiles = () => [...(shelf()?.querySelectorAll<HTMLElement>('[data-dock-item]:not([data-guest]):not([data-away])') ?? [])]
@@ -105,8 +109,8 @@ export interface Carry {
 }
 
 /** Picks an icon up: `el` is it as drawn, `from` where the pointer pressed it. `dockable` says whether it may go
- * into the Dock at all (os/layout.ts). */
-export function pickUp(el: HTMLElement, id: string, from: { x: number; y: number }, opts: { fromDock: boolean; dockable: boolean }): Carry {
+ * into the Dock at all (os/layout.ts); `outOf`, the folder it is being carried out of, which does not take it. */
+export function pickUp(el: HTMLElement, id: string, from: { x: number; y: number }, opts: { fromDock: boolean; dockable: boolean; outOf?: string }): Carry {
   const ghost = ghostOf(el, id)
   if (opts.fromDock) {
     // (its place in the Dock is the gap at once, and nothing slides)
@@ -117,13 +121,15 @@ export function pickUp(el: HTMLElement, id: string, from: { x: number; y: number
   el.setAttribute('data-carried-from', '')
 
   // A folder made on the desk that it is over, lit to say it would take it (Dom, 2 Dec, evening: "allow users to
-  // drag/drop files into these folders"): what is under the pointer, past the picture of what is carried
+  // drag/drop files into these folders"): what is under the pointer, past the picture of what is carried. Its icon on
+  // the desk, or its window where that is open on it, as a Mac's folder window takes what is let go in it (Dom, 3 Dec)
   let over: HTMLElement | null = null
+  const FOLDERS = '.desk__item[data-folder], .wf[data-app="folder"][data-open]:not([data-min])'
   const folderAt = (x: number, y: number) => {
     if (!mayGoIn(id)) return null
-    const under = document.elementsFromPoint(x, y).find((hit) => !ghost.contains(hit) && hit.closest('.desk__item[data-folder]'))
-    const folder = under?.closest<HTMLElement>('.desk__item[data-folder]') ?? null
-    return folder && folder !== el ? folder : null
+    const under = document.elementsFromPoint(x, y).find((hit) => !ghost.contains(hit) && hit.closest(FOLDERS))
+    const folder = under?.closest<HTMLElement>(FOLDERS) ?? null
+    return folder && folder !== el && folderOf(folder) !== opts.outOf ? folder : null
   }
 
   const follow = (x: number, y: number) => {
@@ -150,7 +156,7 @@ export function pickUp(el: HTMLElement, id: string, from: { x: number; y: number
     drop(ev) {
       follow(ev.clientX, ev.clientY)
       // (into the folder it is over: it goes in, and leaves the desk, or the Dock)
-      const folder = over?.dataset.folder
+      const folder = over ? folderOf(over) : undefined
       if (folder) {
         carrying.set(null)
         done()
@@ -190,4 +196,46 @@ export function pickUp(el: HTMLElement, id: string, from: { x: number; y: number
       done()
     },
   }
+}
+
+/** An icon in a folder's window, pressed (apps/Finder.tsx, FolderApp): carried as any icon on the desk is, once the
+ * pointer has moved a little with it held, and let go of out of the window it comes out of the folder (Dom, 2 Dec,
+ * evening, as it came out of the panel the folder opened as until 3 Dec): on the desk where it was let go, or into the
+ * Dock, or into another folder. Let go of in the folder's own window, it stays in the folder. `lifted` is told when
+ * the carry begins (a press that does not become one is a press, and the window's own). */
+export function carryOut(e: { pointerType: string; button: number; clientX: number; clientY: number; currentTarget: HTMLElement }, item: string, folder: string, lifted?: () => void) {
+  if (e.pointerType === 'touch' || e.button !== 0) return
+  const el = e.currentTarget
+  const start = { x: e.clientX, y: e.clientY }
+  let carry: Carry | null = null
+  const move = (ev: PointerEvent) => {
+    if (!carry && Math.hypot(ev.clientX - start.x, ev.clientY - start.y) < 5) return
+    if (!carry) {
+      carry = pickUp(el, item, start, { fromDock: false, dockable: dockable(item), outOf: folder })
+      document.documentElement.setAttribute('data-wm-busy', '')
+      lifted?.()
+    }
+    carry.move(ev)
+  }
+  const up = (ev: PointerEvent) => {
+    window.removeEventListener('pointermove', move)
+    window.removeEventListener('pointerup', up)
+    window.removeEventListener('pointercancel', up)
+    if (!carry) return
+    document.documentElement.removeAttribute('data-wm-busy')
+    if (ev.type === 'pointercancel') return carry.cancel()
+    if (carry.drop(ev)) return
+    // (let go of in its own window: it is where it was)
+    if (document.elementsFromPoint(ev.clientX, ev.clientY).some((hit) => hit.closest(`[data-folder-window="${folder}"]`) && !hit.closest('[data-carried]'))) return
+    // On the desk, where it was let go: kept on the screen, under the menu bar and over the Dock
+    const wide = 92
+    const tall = 88
+    const dockTop = shelf()?.getBoundingClientRect().top ?? window.innerHeight - 96
+    const left = Math.max(8, Math.min(window.innerWidth - wide - 8, ev.clientX - wide / 2))
+    const top = Math.max(34, Math.min(dockTop - tall - 8, ev.clientY - tall / 2))
+    dropOnDesk(item, { r: Math.round(window.innerWidth - left - wide), t: Math.round(top) }, wide, tall)
+  }
+  window.addEventListener('pointermove', move)
+  window.addEventListener('pointerup', up)
+  window.addEventListener('pointercancel', up)
 }

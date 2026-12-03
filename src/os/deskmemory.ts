@@ -3,6 +3,7 @@ import { finder, inbox, notes, openConversation, pickCompany, setFinderView, sho
 import { ROOMS } from '../data/rooms'
 import { FAQS } from '../data/faqs'
 import { COMPANIES, VERTICALS } from '../data/portfolio'
+import { folderWindow } from './folder-window'
 import { ONE_PAGER, paperKept, paperNamed, preview } from './papers'
 import { keptWins, restoreWins, wm, type KeptWins } from './wm'
 
@@ -20,6 +21,8 @@ interface Kept {
   inbox: { open: string }
   /** The document Preview has open, by what it goes by (os/papers.ts). */
   paper?: string | null
+  /** The folders a folder's window has shown, and which it shows (os/folder-window.ts). */
+  folder?: { trail: string[]; at: number }
 }
 
 const NAME = 'desk'
@@ -30,6 +33,7 @@ const now = (): Kept => ({
   notes: { note: notes.get().note },
   inbox: { open: inbox.get().open },
   paper: paperKept(),
+  folder: folderWindow.get(),
 })
 
 /** Keeps the desk as it changes, from now on. Returns what stops it. */
@@ -47,7 +51,7 @@ export function keepDesk() {
     clearTimeout(timer)
     timer = setTimeout(save, 250)
   }
-  const stops = [wm, finder, notes, inbox, preview].map((store) => store.subscribe(soon))
+  const stops = [wm, finder, notes, inbox, preview, folderWindow].map((store) => store.subscribe(soon))
   // A reload within that quarter of a second still finds the last move kept
   window.addEventListener('pagehide', save)
   soon()
@@ -89,6 +93,10 @@ export function restoreDesk(): boolean {
   if (typeof kept.paper === 'string' && kept.paper !== ONE_PAGER && /^update:[\w-]+$/.test(kept.paper)) preview.set({ paper: null, wanted: kept.paper })
   // (and one that is kept with the site and is anyone's, Workspace's Notable Owners, is gone back to at once)
   else if (typeof kept.paper === 'string' && paperNamed(kept.paper)) preview.set({ paper: paperNamed(kept.paper), wanted: null })
+  // The folders a folder's window had shown, and the one it showed (whether each is still a folder is the window's to
+  // say, once it is known whose desk this is: apps/Finder.tsx, FolderApp)
+  const fw = kept.folder
+  if (fw && Array.isArray(fw.trail) && fw.trail.every((id) => typeof id === 'string') && Number.isInteger(fw.at) && fw.at >= 0 && fw.at < fw.trail.length) folderWindow.set({ trail: fw.trail, at: fw.at })
   // A desk with every window closed is a desk too: it comes back empty, not with the conversation opened again
   const had = kept.windows && typeof kept.windows === 'object'
   restoreWins(kept.windows)

@@ -107,6 +107,13 @@
   background: rgba(255, 255, 255, 0.05);
 }
 
+/* The name of what is selected among Portfolio's icons, and a folder's (apps/Finder.tsx): white on the dark system
+   blue is 3.6 to 1, under what 12px words need, so it stands on the deeper blue a Mac's dark Finder selects a name
+   with (6.3 to 1). (Found as a folder made on the desk came to open in this design: Dom, 3 Dec) */
+.os[data-theme='dark'] .wf[data-active] .pf-file[aria-selected='true'] .pf-file__name {
+  background: #0058d0;
+}
+
 /* The v1 controls (Updates, Preview) */
 .os[data-theme='dark'] .v1 {
   --v-accent: #0a84ff;

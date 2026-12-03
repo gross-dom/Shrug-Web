@@ -274,12 +274,8 @@ const frameSearch = (p, app) => p.evaluate((S) => { try { return document.queryS
   // (and how "Viewing as" stands: the address in it seen, and clear of the cog. Dom, 2 Dec: "There's a bug… when I view
   // the store and then X out of the app": opened again it was squeezed to its two words, the cog over its end)
   const vipNow = (p) => p.evaluate((V) => { const b = document.querySelector(`${V} button.mv-as`); const who = b?.querySelector('.mv-as__who'); const a = b?.getBoundingClientRect(); const c = document.querySelector(`${V} .mv-cog`)?.getBoundingClientRect(); return { face: document.querySelector(`${V} [data-face]`)?.dataset.face ?? null, part: document.querySelector(`${V} .mv-seg [aria-selected="true"]`)?.dataset.part ?? null, as: b?.getAttribute('aria-label') ?? null, shown: who ? (who.clientWidth >= who.scrollWidth ? who.textContent : '(cut)') : null, clear: !c || (!!a && a.right <= c.left), pane: document.querySelectorAll(`${V} .mv-ask`).length, frames: document.querySelectorAll(`${V} iframe`).length } }, V)
-  /** The welcome sheet an address given brings, put away (Dom, 2 Dec: "You're now viewing … VIP Store"). */
-  const welcomed = async (p) => {
-    await p.waitForTimeout(400)
-    if (await p.locator(`${V} .mv-welcome`).count()) await p.locator(`${V} .mv-welcome button`).click()
-    await p.waitForTimeout(300)
-  }
+  /** A moment for the store to come in once an address is given (nothing comes over it: Dom, 3 Dec, "Remove the modal"). */
+  const welcomed = (p) => p.waitForTimeout(700)
   await dock(p, 'myvip', 1200)
   await p.locator(`${V} .mv-ask input`).fill('pat@ramp.com')
   await p.keyboard.press('Enter')

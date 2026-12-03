@@ -1,7 +1,8 @@
 import { useEffect, useRef, type KeyboardEvent } from 'react'
 
 // The desk's own menu, as a right click on a Mac's desktop lets it down (Dom, 2 Dec, evening: folders made on the
-// desk): on the bare desk, New Folder; on an icon, Open, and on a folder made there, Rename and Delete Folder too. It is
+// desk): on the bare desk, New Folder, and under a rule Get Info (About Shrug) and Change Wallpaper (Wallpapers), which
+// Dom asked for on 3 Dec; on an icon, Open, and on a folder made there, Rename and Delete Folder too. It is
 // the Dock's menus' glass, let down where it was asked for, and a menu to assistive tech: the keyboard is on its first
 // item, the arrows go along it, Escape and Tab put it away and give the keyboard back to what had it.
 

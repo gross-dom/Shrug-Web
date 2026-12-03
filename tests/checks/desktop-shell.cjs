@@ -200,8 +200,8 @@ const parts = {
     const lying = (page, id, on) => page.evaluate(([id, on]) => { const a = document.querySelector(`.wf[data-app="${id}"]`).getBoundingClientRect(); return [...document.querySelectorAll(on)].filter((el) => el.getClientRects().length).map((el) => { const b = el.getBoundingClientRect(); return Math.round(Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top))) }) }, [id, on])
     // A new window keeps off the widget in the desk's corner, as it keeps off the icons: beside it or under it
     // (the widget in that corner is the art's now, 46 down and 18 in, where San Francisco's was: the weather is
-    // an app in Apps, and today's desk has no widget for it. Dom, 30 Nov and 1 Dec. Half as big again, 246 square,
-    // since the evening of 2 Dec: Dom, "Please make the Art widget 1.5x bigger")
+    // an app in Apps, and today's desk has no widget for it. Dom, 30 Nov and 1 Dec. 205 square since 3 Dec,
+    // between its small size and its large one: Dom, "somewhere in the middle size wise of small + large")
     for (const [w, h] of [[1440, 900], [1280, 720], [1920, 1080]]) {
       t = await fresh({ w, h, dpr: 1 }, 'still')
       const on = (await lying(t.page, 'messages', '.aw'))[0] ? ['messages'] : []
@@ -215,7 +215,7 @@ const parts = {
         await t.page.waitForTimeout(650)
         if ((await lying(t.page, id, '.aw'))[0]) on.push(id)
       }
-      check(`windows: at ${w}x${h} no window opens over the widget in the desk's corner, which is the art's, where San Francisco's was`, widget.art === '18,46,246,246' && widget.weather === 0 && on.length === 0, `over it: ${on.join(', ') || 'none'} ${JSON.stringify(widget)} ` + JSON.stringify(await rects(t.page)))
+      check(`windows: at ${w}x${h} no window opens over the widget in the desk's corner, which is the art's, where San Francisco's was`, widget.art === '18,46,205,205' && widget.weather === 0 && on.length === 0, `over it: ${on.join(', ') || 'none'} ${JSON.stringify(widget)} ` + JSON.stringify(await rects(t.page)))
       await t.ctx.close()
     }
     // A small desk: the conversation, which opens by itself, opens narrower rather than on the desk's icons, its list still beside it

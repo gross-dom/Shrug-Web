@@ -3,6 +3,7 @@ import { isOn } from './address'
 import { APPS, APP_IDS, type AppId, type Size } from './apps'
 import { hideApps, showApps } from './apps-panel'
 import { focusFirst, focusLost } from './focus'
+import { shownFolder } from './folder-window'
 import { closed } from './reopen'
 import { createStore } from './store'
 import { layoutBy, track } from './track'
@@ -237,8 +238,9 @@ function deskIcons(viewport: Size): Rect {
 }
 
 /** The art's widget at the head of the desk, on the left: where it stands and how big it is (Dom, 2 Dec, evening:
- * "Please make the Art widget 1.5x bigger": it was 164 square). The stylesheet says the same (styles/os.css, .aw). */
-export const ART_WIDGET = { x: 18, y: 46, size: 246 }
+ * "Please make the Art widget 1.5x bigger": it was 164 square, and was 246; 3 Dec: "somewhere in the middle size wise
+ * of small + large"). The stylesheet says the same (styles/os.css, .aw). */
+export const ART_WIDGET = { x: 18, y: 46, size: 205 }
 
 /** What stands up the desk's left side over Apps, from the foot up (Dom, 2 Dec, evening: "Please move ModRetro, Photo
  * Booth, Hall of Fame to the left side of the screen, vertically above the Apps icon"): from the top, ModRetro, Photo
@@ -499,6 +501,8 @@ export function fitToYear() {
   // folder in 2002, a window. Neither is left up in the other's year)
   if (pile()) hideApps()
   else if (wm.get().wins.bench.open) closeApp('bench')
+  // (nor a folder's window, which is today's: 2002's desk has no folders made on it)
+  if (pile() && wm.get().wins.folder.open) closeApp('folder')
   const s = wm.get()
   if (s.compact) return
   const box = room(s.viewport)
@@ -741,6 +745,8 @@ export function openApp(id: AppId, origin: Point | null = null) {
     id = 'bench'
   }
   if (shut(id, origin)) return
+  // (a folder's window shows a folder: asked for with none to show, there is nothing to open. os/folder-window.ts)
+  if (id === 'folder' && (!shownFolder() || pile())) return
   const s = wm.get()
   const win = s.wins[id]
   if (win.open && !win.minimized && win.phase !== 'closing') return focusApp(id)
@@ -748,8 +754,9 @@ export function openApp(id: AppId, origin: Point | null = null) {
   const fresh = !win.mounted
   const restoring = win.open && win.minimized
   // (counted, os/track.ts: a window opened, which one brought back out of the Dock is not. Nor is the team's
-  // own window: looking at the count is not something to count)
-  if (!restoring && !TEAM_ONLY.includes(id)) track('app_opened', { app: id })
+  // own window: looking at the count is not something to count. Nor yet a folder's window, which the events the
+  // site counts do not name: store/shared/events.ts)
+  if (!restoring && !TEAM_ONLY.includes(id) && id !== 'folder') track('app_opened', { app: id })
   wm.set({
     ...s,
     order: raise(s.order, id),
@@ -908,6 +915,8 @@ export function restoreWins(kept: unknown): boolean {
     if (!win || !isRect(win.rect) || !isSize(win.fits)) continue
     // (the Bench folder is 2002's: a desk kept with its window open does not bring it back today)
     if (id === 'bench' && !pile()) continue
+    // (nor a folder's window with no folder kept for it to show, nor in 2002)
+    if (id === 'folder' && (!shownFolder() || pile())) continue
     // (a window that needs an account does not come back for nobody, nor one of the team's for anyone else)
     if (NEEDS_ACCOUNT[id] && nobody()) continue
     if (TEAM_ONLY.includes(id) && !isTeam(account.get()) && account.get().status !== 'checking') continue

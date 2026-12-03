@@ -9,7 +9,7 @@ import { openOnePager } from './papers'
 import { DESK_ICONS, focusWindow, openApp } from './wm'
 import { newFolder } from './layout'
 
-// What a folder made on the desk holds, as its panel shows it (apps/Apps.tsx, FolderPanel): each thing by its name,
+// What a folder made on the desk holds, as its window shows it (apps/Finder.tsx, FolderApp): each thing by its name,
 // its picture and what it opens, as its icon on the desk or in the Dock has them. And which folder is being named.
 
 /** The folder whose name is a field just now: one just made, or one being renamed (Surface.tsx draws the field). */
