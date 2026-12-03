@@ -1,7 +1,7 @@
-import { Fragment, useMemo, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { ArrowUpRight, Check } from 'lucide-react'
 import { MARK, onGround } from '../data/logo'
-import { PAGES, plain, type Block, type Page, type Words } from '../data/pages'
+import { PAGES, freshPages, plain, withFresh, type Block, type Page, type Words } from '../data/pages'
 import { SITE } from '../data/site'
 import { Window } from '../kit/window'
 import { useThen } from '../os/era'
@@ -19,7 +19,8 @@ import '../styles/desk/notepad.css'
 // picture and its name; and beside it the page that is open: its name in the bar over it, then its picture
 // large, its title, and its blocks in the column Notion sets a page in.
 //
-// The first page is Shrug's own, read from Notion (data/pages.ts, tools/write-pages.mjs); the rest are
+// The first pages are Shrug's own, read from Notion (data/pages.ts, tools/write-pages.mjs): the FAQs, and every
+// page Shrug's Backend page links to, which the site reads again each day (api/notepad-pages.js); the rest are
 // templates, one of each kind of page there will be, their words in [square brackets] until Shrug writes them.
 // A page that is kept somewhere else has the way to it in the bar. Nothing here is typed into but the search:
 // it is for reading. Notion's sidebar and bar have more on them (a menu of workspaces, Home, Inbox, sharing):
@@ -59,13 +60,26 @@ function Say({ words }: { words: Words }) {
   )
 }
 
+/** A page's own small picture, or, for a page that has none, the page Notion draws in its place (in the list and the bar; over the title there is nothing, as in Notion). */
+function IconOf({ page }: { page: Page }) {
+  if (page.icon) return <>{page.icon}</>
+  return (
+    <svg className="pg-glyph" viewBox="0 0 20 20" width="18" height="18">
+      <path fill="none" stroke="currentColor" strokeWidth="1.25" strokeLinejoin="round" d="M5.25 2.625h6.25l3.875 3.875v10.25a.625.625 0 0 1-.625.625H5.25a.625.625 0 0 1-.625-.625V3.25a.625.625 0 0 1 .625-.625Z M11.5 2.625V6.5h3.875" />
+    </svg>
+  )
+}
+
 function BlockOf({ block }: { block: Block }) {
-  if (block.kind === 'heading')
+  if (block.kind === 'heading') {
+    // (Notion's three headings, under the page's title: the first is the largest. A template's says none, and is set as the third)
+    const Tag = block.level === 2 ? 'h3' : block.level === 3 ? 'h4' : 'h2'
     return (
-      <h2 className="pg-h">
+      <Tag className="pg-h" data-level={block.level}>
         <Say words={block.text} />
-      </h2>
+      </Tag>
     )
+  }
   if (block.kind === 'text')
     // (a block left empty in the page is an empty line here, as tall as a line of words: it says nothing)
     return plain(block.text) ? (
@@ -117,11 +131,22 @@ export function NotepadApp() {
 }
 
 function PagesToday() {
+  // (the pages the build saved, until the site's own reading of the Backend page today answers: then its pages in their place)
+  const [all, setAll] = useState(PAGES)
+  useEffect(() => {
+    let open = true
+    freshPages().then((fresh) => {
+      if (open && fresh) setAll(withFresh(fresh))
+    })
+    return () => {
+      open = false
+    }
+  }, [])
   const [at, setAt] = useState(PAGES[0]?.id ?? '')
   const [query, setQuery] = useState('')
   const q = folded(query.trim().replace(/\s+/g, ' '))
-  const shown = useMemo(() => PAGES.filter((page) => !q || words(page).includes(q)), [q])
-  const page = PAGES.find((one) => one.id === at) ?? PAGES[0]
+  const shown = useMemo(() => all.filter((page) => !q || words(page).includes(q)), [q, all])
+  const page = all.find((one) => one.id === at) ?? all[0]
 
   const side = (
     <nav className="pg-side" aria-label="Pages">
@@ -154,7 +179,7 @@ function PagesToday() {
             <li key={one.id}>
               <button type="button" className="pg-row" aria-current={one.id === page?.id ? 'page' : undefined} onClick={() => setAt(one.id)}>
                 <span className="pg-row__icon" aria-hidden>
-                  {one.icon}
+                  <IconOf page={one} />
                 </span>
                 <span className="pg-row__name">{one.title}</span>
               </button>
@@ -180,7 +205,7 @@ function PagesToday() {
         page ? (
           <span className="pg-crumb">
             <span className="pg-crumb__icon" aria-hidden>
-              {page.icon}
+              <IconOf page={page} />
             </span>
             <span className="pg-crumb__name">{page.title}</span>
           </span>
@@ -201,10 +226,14 @@ function PagesToday() {
         <article key={page.id} className="pg scrolls" aria-label={page.title} data-autofocus tabIndex={-1}>
           <div className="pg-page">
             <div className="pg-col">
-              <span className="pg-icon" aria-hidden>
-                {page.icon}
-              </span>
-              <h1 className="pg-title">{page.title}</h1>
+              {page.icon && (
+                <span className="pg-icon" aria-hidden>
+                  {page.icon}
+                </span>
+              )}
+              <h1 className="pg-title" data-alone={!page.icon || undefined}>
+                {page.title}
+              </h1>
               <div className="pg-blocks">
                 {page.blocks.map((block, i) => (
                   <BlockOf key={i} block={block} />

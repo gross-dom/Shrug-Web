@@ -402,6 +402,28 @@
   word-break: break-word;
 }
 
+/* (Notion's first and second headings, 30 and 24, as its three step down; with the room over each a little more
+   than the third's, in the same proportion. A template's heading says no level, and is the third) */
+.pg-h[data-level='1'] {
+  padding-top: 32px;
+  font-size: 30px;
+}
+
+.pg-h[data-level='2'] {
+  padding-top: 28px;
+  font-size: 24px;
+}
+
+/* (a page with no picture of its own: its title is where the picture would have begun, and Notion's grey page
+   stands for it in the list and the bar) */
+.pg-title[data-alone] {
+  margin-top: 96px;
+}
+
+.pg-glyph {
+  color: rgb(145, 145, 142);
+}
+
 /* A list: each line 28 tall and 2 apart, with 6 over the first and under the last. Its mark has a box 24
    wide, and its words come 6 after */
 .pg-list,
