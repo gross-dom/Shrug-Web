@@ -1,6 +1,6 @@
 import { finder, inbox, notes, openConversation, pickCompany, showInGroup, showNote } from '../apps/state'
 import { FAQS } from '../data/faqs'
-import { companyOf, contactsFor, conversationView, essayView, FAQS_FOLDER, noteView, wareView } from '../phone/apps/routes'
+import { companyOf, contactsFor, conversationView, essayView, exchangeView, FAQS_FOLDER, noteView, wareView } from '../phone/apps/routes'
 import { arriveIn, onPhone, sys, topOf, unlock } from '../phone/system'
 import { APP_IDS } from './apps'
 import { hasDoor, knock, showing } from './doors'
@@ -35,6 +35,11 @@ function fromDesk(app: (typeof APP_IDS)[number]): { stack?: string[]; sheet?: st
   // (ModRetro, on a thing's page)
   const ware = app === 'modretro' ? showing.get().modretro : null
   if (ware) return { stack: [wareView(ware)] }
+  // (Mail, on the conversation it has open; its split is kept where both read it: os/mail.ts)
+  if (app === 'mail') {
+    const open = mail.get().open
+    return { stack: open ? [exchangeView(open)] : [] }
+  }
   return {}
 }
 
@@ -70,6 +75,8 @@ function toDesk() {
     }
     // (ModRetro's window opens on the thing whose page the phone was on)
     if (app === 'modretro' && top?.startsWith(wareView(''))) knock('modretro', top.slice(wareView('').length))
+    // (and the conversation open on the phone is the one Mail's window has open; on the phone's list, none is)
+    if (app === 'mail') openExchange(top?.startsWith(exchangeView('')) ? exchangeAt(top.slice(exchangeView('').length)) : null)
     return openApp(app, dockPoint(app))
   }
   // A desktop that has never had a window opens the conversation, as an arrival does

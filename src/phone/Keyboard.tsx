@@ -35,10 +35,12 @@ export function SoftKeyboard({ screen }: { screen: RefObject<HTMLDivElement> }) 
     const el = screen.current
     // Only where the typing is done on a real keyboard: a touch screen brings up its own
     if (!el || !matchMedia('(pointer: fine)').matches) return
+    // (what is typed into a password's field is not offered back over the keys, as an iPhone offers none: Mail's lock, Dom, 3 Dec)
+    const said = (el: Field) => (el instanceof HTMLInputElement && el.type === 'password' ? '' : el.value)
     const onIn = (e: FocusEvent) => {
       if (!isField(e.target)) return
       field.current = e.target
-      setTyped(e.target.value)
+      setTyped(said(e.target))
       setUp(true)
     }
     const onOut = () => {
@@ -51,7 +53,7 @@ export function SoftKeyboard({ screen }: { screen: RefObject<HTMLDivElement> }) 
       }, 0)
     }
     const onInput = (e: Event) => {
-      if (e.target === field.current) setTyped(field.current!.value)
+      if (e.target === field.current) setTyped(said(field.current!))
     }
     el.addEventListener('focusin', onIn)
     el.addEventListener('focusout', onOut)

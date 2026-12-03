@@ -17,6 +17,8 @@ const base = process.argv[2] || 'http://127.0.0.1:5173/'
   const ctx = await browser.newContext({ viewport: { width: 393, height: 760 }, hasTouch: true, isMobile: true, reducedMotion: 'reduce' })
   // (Apple's script for its Apple Pay button is the checks' stand-in for it, and is never fetched from Apple: lib.cjs, `applePay`)
   await require('./lib.cjs').applePay(ctx)
+  // (Mail's lock takes the checks' own password, never the site's: lib.cjs, MAIL_LOCK)
+  await ctx.addInitScript((hash) => { window.__shrugMailLock = { hash } }, require('./lib.cjs').MAIL_LOCK.hash)
   const page = await ctx.newPage()
   const errors = []
   page.on('pageerror', (e) => errors.push(String(e)))
@@ -83,6 +85,15 @@ const base = process.argv[2] || 'http://127.0.0.1:5173/'
   await at('notes', ['f:faqs']); await top().locator('button[aria-label="More"]').first().tap(); await sleep(500); await run('notes menu'); await page.keyboard.press('Escape'); await sleep(300)
   await top().locator('input[aria-label*="Search" i]').fill('drop'); await sleep(500); await run('notes search')
   await at('notes', []); await top().locator('button[aria-label="New Note"]').first().tap(); await sleep(900); await page.keyboard.type('Mine'); await run('own note')
+  // Mail (since 3 Dec): its lock, a wrong password said, then the list, a conversation, and one that is for someone
+  // logged in, with Log In over it (before anyone is logged in, below)
+  await at('mail', []); await sleep(500); await run('mail: locked')
+  await must('mail: a wrong password', async () => { await top().locator('.mlp-gate__field input').fill('not-it', { timeout: 8000 }); await page.keyboard.press('Enter'); await sleep(700) }); await run('mail: a wrong password')
+  await must('mail: unlocked', async () => { await top().locator('.mlp-gate__field input').fill(require('./lib.cjs').MAIL_LOCK.password, { timeout: 8000 }); await page.keyboard.press('Enter'); await sleep(1000) }); await run('mail: the list')
+  await at('mail', ['m:exchange-2']); await sleep(500); await run('mail: a conversation')
+  await at('mail', ['m:exchange-1']); await sleep(500); await run('mail: one for someone logged in')
+  await at('mail', ['m:exchange-1'], 'login'); await sleep(700); await run('mail: log in, over it')
+  await at('mail', []); await sleep(400)
   // A chair, which a visitor is shown at its MSRP and can buy (Dom, 1 Dec): checkout's tray, over its studio
   await at('workspace', ['studio']); await sleep(900)
   await must('checkout for a chair', async () => { await top().locator('.wsp-btn').tap({ timeout: 8000 }); await sleep(1000); if (!(await page.locator('.ios-tray .co-fields input').count())) throw new Error('checkout did not come up for a visitor') }); await run('checkout for a chair, nobody logged in')

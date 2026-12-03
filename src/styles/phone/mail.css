@@ -1,0 +1,448 @@
+/* Mail on the phone (src/phone/apps/Mail.tsx): as the iPhone's Mail shows mail. The lock, as an app asks for a
+   passcode; the list under its splits, a row to an exchange; and a conversation, its emails one under another. The
+   tags on a row are the desk's, in the desk's colors (desk/mail.css, .ml-chip). */
+
+/* ---- The lock: in the middle of what the keyboard leaves */
+
+.mlp-locked .ios-screen__scroll {
+  display: flex;
+  flex-direction: column;
+}
+
+.mlp-gate {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 360px;
+  margin: 0 auto;
+  padding: 12px 28px 24px;
+  text-align: center;
+}
+
+.mlp-gate__mark {
+  color: var(--label-2);
+}
+
+.mlp-gate__title {
+  margin: 14px 0 22px;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 28px;
+}
+
+.mlp-gate__field {
+  position: relative;
+  display: block;
+  width: 100%;
+}
+
+.mlp-gate__field input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 50px;
+  padding: 0 48px 0 16px;
+  border: 0;
+  border-radius: 12px;
+  outline: none;
+  background: var(--fill);
+  color: var(--label);
+  font: inherit;
+  font-size: 17px;
+}
+
+.mlp-gate__field input:focus-visible {
+  box-shadow: 0 0 0 2px var(--blue);
+}
+
+.mlp-gate__field[data-bad] input {
+  box-shadow: 0 0 0 1.5px var(--red);
+}
+
+.mlp-gate__eye {
+  position: absolute;
+  top: 0;
+  right: 2px;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 50px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--label-2);
+  cursor: pointer;
+}
+
+.mlp-gate__go {
+  width: 100%;
+  height: 50px;
+  margin-top: 14px;
+  border: 0;
+  border-radius: 25px;
+  background: var(--blue);
+  color: #fff;
+  font: inherit;
+  font-size: 17px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mlp-gate__go:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.mlp-gate__said {
+  min-height: 20px;
+  margin: 12px 0 0;
+  color: var(--red);
+  font-size: 15px;
+}
+
+/* ---- The splits, as a segmented control under the large title */
+
+.mlp-seg {
+  display: flex;
+  gap: 2px;
+  margin: 4px 16px 10px;
+  padding: 2px;
+  border-radius: 10px;
+  background: var(--fill);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.mlp-seg::-webkit-scrollbar {
+  display: none;
+}
+
+.mlp-seg button {
+  flex: 1 0 auto;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--label);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.mlp-seg button[data-on] {
+  background: var(--surface);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.12), 0 0 0 0.5px rgb(0 0 0 / 0.04);
+  font-weight: 600;
+}
+
+.mlp-seg small {
+  margin-left: 4px;
+  color: var(--label-2);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.mlp-seg--place {
+  background: none;
+  padding: 0;
+}
+
+.mlp-seg .mlp-seg__back {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  color: var(--blue);
+  font-size: 16px;
+}
+
+/* ---- The list: a row to an exchange, as Mail's rows are */
+
+.mlp-list {
+  margin: 0;
+  padding: 0 0 12px;
+  list-style: none;
+}
+
+.mlp-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 26px 1fr;
+  width: 100%;
+  margin: 0;
+  padding: 11px 16px 11px 0;
+  border: 0;
+  background: none;
+  color: var(--label);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.mlp-row:active {
+  background: var(--fill);
+}
+
+/* (the rule between two rows starts where the words do, as an inset list's does) */
+.mlp-list li + li .mlp-row::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 26px;
+  border-top: 0.5px solid var(--sep);
+}
+
+.mlp-row__mark {
+  grid-row: 1 / span 3;
+  display: flex;
+  justify-content: center;
+  padding-top: 6px;
+}
+
+.mlp-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--blue);
+}
+
+.mlp-star {
+  color: #f4b400;
+}
+
+.mlp-row__head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.mlp-row__from {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 22px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mlp-row__day {
+  flex: none;
+  color: var(--label-2);
+  font-size: 15px;
+}
+
+.mlp-row__subject {
+  overflow: hidden;
+  font-size: 15px;
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mlp-lock {
+  margin-right: 5px;
+  vertical-align: -1px;
+  color: var(--label-2);
+}
+
+.mlp-row__first {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--label-2);
+  font-size: 15px;
+  line-height: 20px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.mlp-row[data-shut] .mlp-row__first {
+  font-style: italic;
+}
+
+.mlp-chip {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 0 5px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 600;
+  line-height: 17px;
+  vertical-align: 1px;
+}
+
+.mlp-chip--investment {
+  background: #dff1e3;
+  color: #1c5e33;
+}
+
+.mlp-chip--intro {
+  background: #fdf1c7;
+  color: #6b5608;
+}
+
+.mlp-chip--hire {
+  background: #e6e4fb;
+  color: #45319c;
+}
+
+.mlp-chip--drop {
+  background: #fbe2d5;
+  color: #8a3f1e;
+}
+
+/* ---- A conversation */
+
+.mlp-subject {
+  margin: 8px 20px 10px;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 30px;
+}
+
+.mlp-subject .mlp-star {
+  margin-left: 8px;
+  vertical-align: 1px;
+}
+
+.mlp-led {
+  margin: 0 20px 14px;
+  color: var(--label-2);
+  font-size: 15px;
+  line-height: 21px;
+}
+
+.mlp-led a {
+  color: var(--blue);
+}
+
+.mlp-emails {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mlp-email {
+  padding: 14px 20px 6px;
+  border-top: 0.5px solid var(--sep);
+}
+
+.mlp-email__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.mlp-face {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: linear-gradient(#a5abb8, #858b98);
+  color: #fff;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.mlp-email__who {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.mlp-email__who b {
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mlp-email__who small,
+.mlp-email__head time {
+  color: var(--label-2);
+  font-size: 13px;
+}
+
+.mlp-email__head time {
+  flex: none;
+  align-self: flex-start;
+  padding-top: 2px;
+}
+
+.mlp-email p {
+  margin: 0 0 12px;
+  font-size: 17px;
+  line-height: 24px;
+}
+
+/* (what Done, Star or Share did, said for a moment over the foot) */
+.mlp-said {
+  position: absolute;
+  bottom: calc(var(--foot-gap) + 70px);
+  left: 50%;
+  z-index: 6;
+  padding: 8px 14px;
+  border-radius: 18px;
+  background: rgb(30 30 32 / 0.86);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 500;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+/* ---- Locked to whoever is not logged in */
+
+.mlp-shut {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 80px 32px 24px;
+  color: var(--label-2);
+  font-size: 15px;
+  line-height: 21px;
+  text-align: center;
+}
+
+.mlp-shut p {
+  margin: 8px 0 0;
+}
+
+.mlp-shut .mlp-shut__subject {
+  margin-top: 16px;
+  color: var(--label);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 26px;
+}
+
+.mlp-shut__go {
+  height: 44px;
+  margin-top: 22px;
+  padding: 0 22px;
+  border: 0;
+  border-radius: 22px;
+  background: var(--blue);
+  color: #fff;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+}
