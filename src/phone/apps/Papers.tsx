@@ -304,13 +304,6 @@ function Folder() {
       tone="grouped"
       className="upp"
       subtitle={lp && who.status === 'member' ? `LP${who.funds.length ? ` · ${fundsOf(who.funds)}` : ''}` : undefined}
-      trailing={
-        who.status === 'anon' ? (
-          <GlassButton label="Log In" wide onClick={() => askLogIn('updates')}>
-            <span className="upp-login">Log In</span>
-          </GlassButton>
-        ) : undefined
-      }
     >
       {who.status === 'checking' ? (
         <Empty title="One moment…" />
@@ -331,9 +324,17 @@ function Folder() {
                 ))}
             </Section>
           ))}
-          {/* Someone who is not an LP: the way to ask about becoming one, under what they are shown */}
+          {/* Someone who is not an LP: the way in, for an LP who is not logged in (it was at the end of the bar until
+              3 Dec. Dom, of the phone: "Log in shouldn't show on every page, just inside the VIP app"; here it is the
+              one thing that opens what is locked, so it is asked for where the locks are), and the way to ask about
+              becoming one, under what they are shown */}
           {!lp && docs.some((doc) => doc.state === 'closed') && (
             <div className="upp-locked upp-locked--under">
+              {who.status === 'anon' && (
+                <button type="button" className="pp-go" onClick={() => askLogIn('updates')}>
+                  Log In
+                </button>
+              )}
               <button type="button" className="pp-link" onClick={() => writeToShrug({ subject: 'Becoming an LP' })}>
                 Enquire about becoming an LP
               </button>

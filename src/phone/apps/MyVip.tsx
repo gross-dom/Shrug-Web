@@ -7,19 +7,17 @@ import { account, askLogIn, refreshAccount } from '../../os/account'
 import { APPS } from '../../os/apps'
 import { formatter } from '../../os/dates'
 import { forget, forWhom, giveAddress, wellFormed } from '../../os/forwhom'
-import { launchApp } from '../../os/launch'
 import { backend, loadShop, useShop, wantShop } from '../../os/shop'
 import { createStore, useStore } from '../../os/store'
-import { openEssay } from '../../os/write-docs'
 import { haptic } from '../native'
-import { launchAt, leaveFor, onPhone, push } from '../system'
+import { launchAt, leaveFor, push } from '../system'
 import { BackButton, GlassButton, NavStack, Screen, useApp } from '../ui'
 import { BookShelf } from './Books'
 import { StoreSheets } from './Buying'
 import { cameFrom, CartButton } from './cart'
 import { Me, VipBody } from './Member'
 import { ProductPage } from './Product'
-import { thingView, VIP_CART, VIP_SETTINGS } from './routes'
+import { essayView, thingView, VIP_CART, VIP_SETTINGS } from './routes'
 import { Pieces } from './Shop'
 import '../../styles/phone/shop.css'
 import '../../styles/phone/login.css'
@@ -41,14 +39,15 @@ import '../../styles/phone/vip.css'
 //   is: LogIn.tsx).
 // - Its front: Read | Write | Own in one control under its name, which changes what the screen holds. Read is the
 //   Book Store's shelf (Shrug's books, then "Books we love") and Own is Own's (each piece once), the very lists
-//   those apps show (Books.tsx, Shop.tsx); Write is the essays, each opening Write on itself. At its foot it says
+//   those apps show (Books.tsx, Shop.tsx); Write is the essays, each opening Write on itself (Write.tsx). At its foot it says
 //   who it is "Viewing as"; someone not logged in can "Reset View", and is asked for an address again.
 // - A thing's own page, inside (`t:art-2`): the page Read or Own shows (Product.tsx), with the way back to .VIP
 //   and the same tray to buy from.
 // - Checkout (`cart`): the store's own cart, which is its checkout (store/src/Cart.tsx: Stripe Checkout's page in
 //   the store's dress), drawn here as a screen of the app, not in a frame and not in a tab of its own. It asks
 //   nobody to log in, and it is shown whoever is or is not known (its Email field asks). Its way back is to the
-//   store it was come to from, as that was left (cart.tsx, `cameFrom`), or to .VIP's front. Paid for, its
+//   store it was come to from, as that was left (cart.tsx, `cameFrom`), or to the screen of .VIP's under it (the
+//   thing's page, or the front). Paid for, its
 //   receipt's "Go to my VIP" is .VIP's front, viewing as the address that paid.
 // - Behind the cog, for someone logged in only: what is a member's (Member.tsx: their card, orders, address,
 //   emails, support), the one dark screen, as their card is.
@@ -64,9 +63,11 @@ type Part = 'read' | 'write' | 'own'
 const NAME = APPS.myvip.name
 const THING = thingView('')
 
-/** Write is offered where the phone has Write. */
-const WRITES = onPhone('write')
-const PARTS: { id: Part; name: string }[] = [{ id: 'read', name: 'Read' }, ...(WRITES ? [{ id: 'write' as const, name: 'Write' }] : []), { id: 'own', name: 'Own' }]
+const PARTS: { id: Part; name: string }[] = [
+  { id: 'read', name: 'Read' },
+  { id: 'write', name: 'Write' },
+  { id: 'own', name: 'Own' },
+]
 
 /** Which part the front is on: kept while a thing's page or the checkout is over it, and while another app is in front. */
 const partAt = createStore<Part>('read')
@@ -142,7 +143,7 @@ function Essays() {
     <ol className="vx-essays">
       {ESSAYS.map((essay) => (
         <li key={essay.id}>
-          <button type="button" className="vx-essay" onClick={() => (haptic(), openEssay(essay.id), launchApp('write'))}>
+          <button type="button" className="vx-essay" onClick={() => (haptic(), launchAt('write', [essayView(essay.id)]))}>
             <span className="vx-essay__words">
               <b>{essay.title}</b>
               <small>{[essay.by, dayOf(essay.date)].filter(Boolean).join(' · ')}</small>

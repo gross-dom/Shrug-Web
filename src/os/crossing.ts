@@ -1,6 +1,6 @@
 import { finder, inbox, notes, openConversation, pickCompany, showInGroup, showNote } from '../apps/state'
 import { FAQS } from '../data/faqs'
-import { companyOf, contactsFor, conversationView, essayView, FAQS_FOLDER, noteView } from '../phone/apps/routes'
+import { companyOf, contactsFor, conversationView, essayView, FAQS_FOLDER, noteView, wareView } from '../phone/apps/routes'
 import { arriveIn, onPhone, sys, topOf, unlock } from '../phone/system'
 import { APP_IDS } from './apps'
 import { hasDoor, knock, showing } from './doors'
@@ -32,6 +32,9 @@ function fromDesk(app: (typeof APP_IDS)[number]): { stack?: string[]; sheet?: st
     const showing = writeDocs.get().showing
     return { stack: showing.kind === 'essay' ? [essayView(showing.id)] : [] }
   }
+  // (ModRetro, on a thing's page)
+  const ware = app === 'modretro' ? showing.get().modretro : null
+  if (ware) return { stack: [wareView(ware)] }
   return {}
 }
 
@@ -65,6 +68,8 @@ function toDesk() {
       if (essay) openEssay(essay)
       else showBrowser()
     }
+    // (ModRetro's window opens on the thing whose page the phone was on)
+    if (app === 'modretro' && top?.startsWith(wareView(''))) knock('modretro', top.slice(wareView('').length))
     return openApp(app, dockPoint(app))
   }
   // A desktop that has never had a window opens the conversation, as an arrival does

@@ -5,6 +5,7 @@ import { Window } from '../kit/window'
 import { useStore } from '../os/store'
 import { wm } from '../os/wm'
 import { YouTubeMark } from './youtube-mark'
+import { hearPlayer, HOST, keep, kept, LISTENING, playerSrc, type Said } from './youtube-player'
 import '../styles/desk/youtube.css'
 import { useThen } from '../os/era'
 import { EraNotYet } from './EraNotYet'
@@ -21,25 +22,8 @@ import { EraNotYet } from './EraNotYet'
 // the first of the list; a video that is picked plays with its sound. When one ends the next begins, as a
 // playlist does, and Play all starts the list from its top.
 
-/** Where YouTube's player is served from: the address it has for sites that set no cookies until it plays. */
-const HOST = 'https://www.youtube-nocookie.com'
-/** What YouTube's player says when a video may not be played off its own site (or is gone). */
-const REFUSED = [100, 101, 150, 153]
-
-/** What YouTube's player has said each video is called, and whose it is: kept for the visit, by the video's id. */
-interface Said {
-  title: string
-  channel: string
-}
-const KEPT = 'shrug:videos.v1'
-function kept(): Record<string, Said> {
-  try {
-    const was = JSON.parse(window.sessionStorage.getItem(KEPT) ?? '{}') as Record<string, Said>
-    return was && typeof was === 'object' ? was : {}
-  } catch {
-    return {}
-  }
-}
+// (How the player is listened to, and what it has said is kept, is in apps/youtube-player.ts: the phone's YouTube
+// hears it the same way, Dom, 3 Dec)
 
 export function YouTubeApp() {
   // (in 2002, Change Era, it is drawn as that year would have had it)
@@ -59,8 +43,6 @@ function YouTubeToday() {
   const [theater, setTheater] = useState(false)
   const wide = !theater
   const frame = useRef<HTMLIFrameElement>(null)
-  const answered = useRef(false)
-  const ended = useRef<string | null>(null)
   const video = VIDEOS[at]!
   const [said, setSaid] = useState<Record<string, Said>>(kept)
   /** A video's title and channel: as written on its row, or as YouTube's player has said, or its place in the list. */
@@ -84,56 +66,23 @@ function YouTubeToday() {
   const next = useRef(() => {})
   next.current = () => setAt((was) => (was + 1 < VIDEOS.length ? was + 1 : was))
 
-  // YouTube's player says what happens in it, to whoever asks: it is asked, and listened to for a refusal
+  // YouTube's player says what happens in it, to whoever asks: it is asked, and listened to for a refusal; a video
+  // that has ended has the next in the list begin; and what it says it is playing (its title, whose it is) is what
+  // the window calls it from then on
   useEffect(() => {
     if (!started || !video.id) return
-    const heard = (e: MessageEvent) => {
-      if (e.origin !== HOST || e.source !== frame.current?.contentWindow || typeof e.data !== 'string') return
-      try {
-        const told = JSON.parse(e.data) as { event?: string; info?: unknown }
-        // (the player has answered: it is now asked to say when a video ends, and when one may not be played)
-        if (!answered.current) {
-          answered.current = true
-          for (const what of ['onStateChange', 'onError']) frame.current?.contentWindow?.postMessage(JSON.stringify({ event: 'command', func: 'addEventListener', args: [what], id: 1, channel: 'widget' }), HOST)
-        }
-        if (told.event === 'onError' && REFUSED.includes(Number(told.info))) setRefused(true)
-        // A video that has ended: the next one in the list begins
-        const state = told.event === 'onStateChange' ? told.info : told.event === 'infoDelivery' ? (told.info as { playerState?: unknown } | null)?.playerState : undefined
-        if (state === 0 && ended.current !== video.id) {
-          ended.current = video.id
-          next.current()
-        }
-        // The player says what it is playing: its title, and whose it is. That is what the window calls it from then on
-        const data = (told.info as { videoData?: { video_id?: unknown; title?: unknown; author?: unknown } } | null)?.videoData
-        if (data && data.video_id === video.id && typeof data.title === 'string' && data.title.trim()) {
-          const now = { title: data.title.trim().slice(0, 200), channel: typeof data.author === 'string' ? data.author.trim().slice(0, 120) : '' }
-          setSaid((all) => {
-            if (all[video.id!]?.title === now.title && all[video.id!]?.channel === now.channel) return all
-            const next = { ...all, [video.id!]: now }
-            try {
-              window.sessionStorage.setItem(KEPT, JSON.stringify(next))
-            } catch {
-              // No storage: it is told again the next time it is played
-            }
-            return next
-          })
-        }
-      } catch {
-        // Not something of the player's
-      }
-    }
-    answered.current = false
-    ended.current = null
-    window.addEventListener('message', heard)
-    // (the player is told it is listened to, until it answers: it may not be ready the moment its page loads)
-    const ask = setInterval(() => {
-      if (answered.current) return clearInterval(ask)
-      frame.current?.contentWindow?.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), HOST)
-    }, 500)
-    return () => {
-      window.removeEventListener('message', heard)
-      clearInterval(ask)
-    }
+    const id = video.id
+    return hearPlayer(() => frame.current, id, {
+      refused: () => setRefused(true),
+      ended: () => next.current(),
+      said: (now) =>
+        setSaid((all) => {
+          if (all[id]?.title === now.title && all[id]?.channel === now.channel) return all
+          const next = { ...all, [id]: now }
+          keep(next)
+          return next
+        }),
+    })
   }, [started, video.id])
 
   // The keyboard stays in the window: when what held it is taken away (the list, in Theater mode; the
@@ -210,12 +159,12 @@ function YouTubeToday() {
               <iframe
                 ref={frame}
                 key={`${video.id}${muted ? '-quiet' : ''}`}
-                src={`${HOST}/embed/${video.id}?autoplay=1${muted ? '&mute=1' : ''}&rel=0&playsinline=1&enablejsapi=1&origin=${encodeURIComponent(window.location.origin)}`}
+                src={playerSrc(video.id, muted)}
                 title={`${titleOf(video, at)}, in YouTube’s player`}
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                 allowFullScreen
                 referrerPolicy="strict-origin-when-cross-origin"
-                onLoad={(e) => e.currentTarget.contentWindow?.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), HOST)}
+                onLoad={(e) => e.currentTarget.contentWindow?.postMessage(LISTENING, HOST)}
               />
             ) : video.id ? (
               // Nothing of YouTube's is fetched until a video is asked for: its still, and a button

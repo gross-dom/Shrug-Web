@@ -2,7 +2,8 @@
 // after X's own. It is what ModRetro's window was until then, now for the whole portfolio (ModRetro's is a
 // shop: modretro.cjs). On today's desk under X's mark; For You is everything, in an order of its own each
 // visit, each post with who said it, when and what, its pictures, and the way to it on X; a video played where
-// it is; a field to search whichever tab is showing; and none of it in 2002 or on a phone.
+// it is; a field to search whichever tab is showing; and none of it in 2002. (A phone has Hall of Fame as an app
+// of its own since 3 Dec: phone-more.cjs.)
 //
 // And since Dom's notes of 1 Dec: no row of pills ("Remove top horizontal scroll and keep the right sided
 // Companies list … make it clear which one I'm clicked on"): the list beside the posts is the one way to narrow
@@ -667,13 +668,14 @@ const check = (name, ok, detail = '') => {
   check('in 2002 a link that names one of those conversations opens Messages, and no Hall of Fame', thenLink.front === 'messages' && !thenLink.hall, JSON.stringify(thenLink))
   await t.ctx.close()
 
-  // ---- nor has a phone
+  // ---- and a phone has its own (Dom, 3 Dec: "Add… Hall of Fame… on the second page"): the address opens the
+  // phone's Hall of Fame, which is the phone's own screens and none of this window (phone-more.cjs looks inside it)
   t = await A.open(browser, { device: 'iphone', base: BASE, query: 'still&open=halloffame' })
   p = t.page
-  await A.unlock(p)
+  await p.waitForSelector('.sb-slot[data-front] .ios-screen', { timeout: 20000 }).catch(() => {})
   await p.waitForTimeout(600)
-  const phone = await p.evaluate(() => ({ front: document.querySelector('.sb-slot[data-front]')?.getAttribute('data-app') ?? null, feed: !!document.querySelector('.mr, .mrwin, .hfwin') }))
-  check('on a phone there is no Hall of Fame: an address that names it opens the Home Screen', phone.front === null && !phone.feed, JSON.stringify(phone))
+  const phone = await p.evaluate(() => ({ front: document.querySelector('.sb-slot[data-front]')?.getAttribute('data-app') ?? null, window: !!document.querySelector('.mr, .mrwin, .hfwin'), posts: document.querySelectorAll('.sb-slot[data-front] .hfi .mr-post').length }))
+  check('on a phone the address opens Hall of Fame, the phone’s own app, with its posts, and nothing of the desk’s window', phone.front === 'halloffame' && !phone.window && phone.posts > 0, JSON.stringify(phone))
   await t.ctx.close()
 
   await browser.close()

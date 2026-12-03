@@ -1,0 +1,56 @@
+/* ModRetro on the phone (src/phone/apps/ModRetro.tsx): a store as the phone's stores are, so it is drawn with
+   their parts (shop.css: the shelf's cards, a thing's page) and only what is its own is here. */
+
+/* Under the shelf: the rest of ModRetro's shop, and its posts in Hall of Fame, as two rows of a grouped list */
+.mdi .mdi-more {
+  padding-top: 26px;
+  padding-bottom: 40px;
+}
+
+/* (a cover not yet photographed: its name, on the stores' dark ground for one) */
+.mdi-drawn {
+  background: linear-gradient(160deg, #1f3a5f, #101114);
+}
+
+/* A thing's one picture, whole, on the card's white (ModRetro's own photographs are on white) */
+.mdi .mdi-pic {
+  margin: 0;
+  aspect-ratio: 1;
+}
+
+/* "Go to ModRetro": the phone's filled button, standing by itself under the words, not a bar across the foot
+   (Dom, 3 Dec, of "Go to Amazon": "just be a small button rather than being inside a container") */
+.mdi-go {
+  margin: 6px 0 40px;
+}
+
+.mdi-go__button {
+  display: inline-flex;
+  align-items: center;
+  height: 44px;
+  padding: 0 22px;
+  border-radius: 22px;
+  background: var(--buy);
+  color: #fff;
+  font-size: 17px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.16s ease;
+}
+
+.mdi-go__button:active {
+  transform: scale(0.96);
+}
+
+.mdi-go__button:focus-visible {
+  outline: 2px solid var(--buy);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mdi-go__button {
+    transition: none;
+  }
+}

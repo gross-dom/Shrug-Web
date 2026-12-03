@@ -3,6 +3,7 @@ import type { Ground, Tone } from '../chrome'
 import type { PhoneApp } from '../system'
 import { BooksApp } from './Books'
 import { ContactsApp, contactsFirst } from './Contacts'
+import { HallOfFameApp } from './HallOfFame'
 import { MessagesApp } from './Messages'
 import { NotesApp } from './Notes'
 import { OnePagerApp, UpdatesApp } from './Papers'
@@ -10,33 +11,15 @@ import { MyVipApp } from './MyVip'
 import { ArtStoreApp } from './Shop'
 import { WorkspaceApp, workspaceFirst } from './Workspace'
 import { MailApp } from './Mail'
+import { ModRetroApp } from './ModRetro'
 import { WriteApp } from './Write'
-import { Screen } from '../ui'
+import { YouTubeApp } from './YouTube'
 
 // The apps on the phone: each of the desktop's windows, as the iPhone app it
 // corresponds to, under that app's own name. What is in each (the portfolio,
 // the FAQs) is named on its widget: the portfolio is kept in Contacts, a
 // company to a row and a section to a vertical. (Case Studies is the desk's
 // alone since 3 Dec: Dom, "Remove the Case Studies app", of the phone.)
-
-// ---- STAND-INS: ModRetro, Hall of Fame and YouTube ----
-// Helper APPS is drawing these three as phone apps in another worktree (src/phone/apps/ModRetro.tsx,
-// HallOfFame.tsx, YouTube.tsx: `ModRetroApp`, `HallOfFameApp`, `YouTubeApp`). Until theirs is merged each is
-// a plain screen with its name and nothing more, so that the Home Screen's second page, search, the addresses
-// and the crossing can be built and held now. AT MERGE: delete these three and import the real ones; the
-// roster below names them in one line each.
-const standIn = (title: string) =>
-  function StandIn() {
-    return (
-      <Screen title={title} large>
-        {null}
-      </Screen>
-    )
-  }
-const ModRetroApp = standIn('ModRetro')
-const HallOfFameApp = standIn('Hall of Fame')
-const YouTubeApp = standIn('YouTube')
-// ---- end of the stand-ins ----
 
 /** What a screen is drawn on, as the status bar and the browser's bars are told it (src/phone/chrome.ts). */
 export interface FirstScreen {
@@ -79,10 +62,11 @@ export const PHONE: Record<PhoneApp, PhoneAppSpec> = {
   write: { label: 'Write', Root: WriteApp, first: (top) => ({ tone: top ? 'plain' : 'grouped' }) },
   // Mail asks for its passcode first, as an iPhone's own lock does; its lists are white (apps/Mail.tsx)
   mail: { label: 'Mail', Root: MailApp, first: () => ({ tone: 'plain' }), eager: true },
-  // (the three helper APPS is drawing: names as the desk has them)
-  modretro: { label: 'ModRetro', Root: ModRetroApp },
-  halloffame: { label: 'Hall of Fame', Root: HallOfFameApp },
-  youtube: { label: 'YouTube', Root: YouTubeApp },
+  // ModRetro is a store, on the stores' pale gray; Hall of Fame is X with its lights out, and YouTube is on the
+  // black its window is on the desk (apps/ModRetro.tsx, HallOfFame.tsx, YouTube.tsx)
+  modretro: { label: 'ModRetro', Root: ModRetroApp, first: () => ({ tone: 'grouped' }) },
+  halloffame: { label: 'Hall of Fame', Root: HallOfFameApp, first: () => ({ tone: 'dark' }) },
+  youtube: { label: 'YouTube', Root: YouTubeApp, first: () => ({ tone: 'dark' }) },
 }
 
 /** In the Dock, left to right (Dom, 3 Dec: "Tray should be Messages, Notes, WS, VIP"). VIP is .VIP, under its

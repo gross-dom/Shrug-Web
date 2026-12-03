@@ -5,7 +5,7 @@ import { PEOPLE } from '../data/people'
 import { COMPANIES } from '../data/portfolio'
 import { SITE } from '../data/site'
 import { ALL_PAINTS } from '../data/workspace'
-import { bookView, contactsFor, conversationView, essayView, FAQS_FOLDER, MY_CARD, noteView, pieceView, STUDIO, thingView, VIP_CART, VIP_SETTINGS } from '../phone/apps/routes'
+import { bookView, contactsFor, conversationView, essayView, FAQS_FOLDER, hallView, MY_CARD, noteView, pieceView, STUDIO, thingView, videoView, VIP_CART, VIP_SETTINGS, wareView } from '../phone/apps/routes'
 import { ALIASES, APP_IDS, type AppId } from './apps'
 import { isFace } from '../../store/src/desk'
 import { BOOK_CATALOG, CARD_PAGE, CART_PAGE, SETTINGS_PAGE } from './doors'
@@ -118,6 +118,10 @@ export function spotOfPlace(place: PhonePlace): Spot | null {
     return { app, at: top === VIP_CART ? CART_PAGE : top === VIP_SETTINGS ? SETTINGS_PAGE : innermost(stack, thingView('')) }
   }
   if (app === 'write') return { app, at: essayAt(innermost(stack, essayView(''))) }
+  // (ModRetro on a thing's page, YouTube on a video, Hall of Fame on one company's posts)
+  if (app === 'modretro') return { app, at: innermost(stack, wareView('')) }
+  if (app === 'youtube') return { app, at: innermost(stack, videoView('')) }
+  if (app === 'halloffame') return { app, at: innermost(stack, hallView('')) }
   return { app, at: null }
 }
 
@@ -147,6 +151,11 @@ export function placeOfSpot(spot: Spot): { stack?: string[]; sheet: string | nul
   if (spot.app === 'myvip' && spot.at) return { stack: spot.at === CART_PAGE ? [VIP_CART] : spot.at === SETTINGS_PAGE || spot.at === CARD_PAGE ? [VIP_SETTINGS] : ['read', 'write', 'own'].includes(spot.at) ? [] : [thingView(spot.at)], sheet: null }
   // (Write, on the essay named, over the list of them; one that is not Shrug's opens the list)
   if (spot.app === 'write') return { stack: essayAt(spot.at) ? [essayView(spot.at!)] : [], sheet: null }
+  // (each of these says for itself whether what is named is one of its own, and opens on its front where it is
+  // not: the lists are not read here, which is in every visit's first download)
+  if (spot.app === 'modretro' && spot.at) return { stack: [wareView(spot.at)], sheet: null }
+  if (spot.app === 'youtube' && spot.at) return { stack: [videoView(spot.at)], sheet: null }
+  if (spot.app === 'halloffame' && spot.at) return { stack: [hallView(slug(spot.at))], sheet: null }
   return { sheet: null }
 }
 

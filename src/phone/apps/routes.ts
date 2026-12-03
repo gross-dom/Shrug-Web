@@ -46,6 +46,16 @@ export const thingView = (id: string) => `t:${id}`
 export const VIP_CART = 'cart'
 export const VIP_SETTINGS = 'settings'
 
+/** ModRetro: a thing's own page over the shelf (`m:m64`), by the name the desk's window has it under in an address
+ * (`?open=modretro&at=m64`): one of ModRetro's by its handle, or Shrug's book about the Chromatic by the store's id. */
+export const wareView = (at: string) => `m:${at}`
+
+/** YouTube: a video, in the player, over the list (`v:PUv66718DII`), by its id on YouTube. */
+export const videoView = (id: string) => `v:${id}`
+
+/** Hall of Fame: one company's posts, over everyone's (`hf:modretro`), by its name as an address writes it. */
+export const hallView = (at: string) => `hf:${at}`
+
 /** Write: one of Shrug's essays, open to read (`?open=write&at=tech-cultural-infrastructure`: os/place.ts). */
 export const essayView = (id: string) => `e:${id}`
 

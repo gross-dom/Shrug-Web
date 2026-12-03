@@ -164,13 +164,6 @@
   letter-spacing: -0.02em;
 }
 
-.upp-login {
-  padding: 0 4px;
-  font-size: 16px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .pp-page--wait {
     animation: none;

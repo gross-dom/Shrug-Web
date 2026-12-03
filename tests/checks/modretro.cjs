@@ -4,7 +4,7 @@
 // of its own, set out as a book Shrug loves is in Read, with how ModRetro's own description of it begins, and one
 // button, "Go to ModRetro", the way to its page on modretro.com (Dom, 2 Dec), with no price said; each page has an address, which a reload and a link
 // opened in a tab of its own come back to; a small button to what people have said about it, in Hall of Fame;
-// and none of it in 2002 or on a phone. (What this window was until then, a feed of posts set out after X's own,
+// and none of it in 2002. (A phone has ModRetro as an app of its own since 3 Dec: phone-more.cjs.) (What this window was until then, a feed of posts set out after X's own,
 // is Hall of Fame's now, for the whole portfolio: halloffame.cjs.)
 //   node modretro.cjs http://127.0.0.1:4273/
 const path = require('path')
@@ -492,13 +492,14 @@ const check = (name, ok, detail = '') => {
   check('and its button puts the desk back to today with ModRetro open on its shelf', today.era === null && today.tiles === WARES.length + 1, JSON.stringify(today))
   await t.ctx.close()
 
-  // ---- nor has a phone
+  // ---- and a phone has its own (Dom, 3 Dec: "Add ModRetro… on the second page"): the address opens the phone's
+  // ModRetro, which is the phone's own screens and none of this window (phone-more.cjs looks inside it)
   t = await A.open(browser, { device: 'iphone', base: BASE, query: 'still&open=modretro' })
   p = t.page
-  await A.unlock(p)
+  await p.waitForSelector('.sb-slot[data-front] .ios-screen', { timeout: 20000 }).catch(() => {})
   await p.waitForTimeout(600)
-  const phone = await p.evaluate(() => ({ front: document.querySelector('.sb-slot[data-front]')?.getAttribute('data-app') ?? null, shop: !!document.querySelector('.md, .mdwin, .mr, .mrwin') }))
-  check('on a phone there is no ModRetro: an address that names it opens the Home Screen', phone.front === null && !phone.shop, JSON.stringify(phone))
+  const phone = await p.evaluate(() => ({ front: document.querySelector('.sb-slot[data-front]')?.getAttribute('data-app') ?? null, window: !!document.querySelector('.mdwin, .md-tile, .mrwin'), shelf: document.querySelectorAll('.sb-slot[data-front] .mdi .st-card').length }))
+  check('on a phone the address opens ModRetro, the phone’s own app, on its shelf, and nothing of the desk’s window', phone.front === 'modretro' && !phone.window && phone.shelf === WARES.length + 1, JSON.stringify(phone))
   await t.ctx.close()
 
   await browser.close()
