@@ -1,4 +1,5 @@
-# Write's own pages (src/apps/Pages.tsx): pages Shrug keeps in Notion and has published to the web
+# Notepad's own pages (src/apps/Notepad.tsx): pages Shrug keeps in Notion and has published to the web
 # (Dom, 1 Dec 2026: "add this page alongside the current template ones").
-# One link to a line, in the order the window lists them, before the templates. tools/write-pages.mjs reads this.
+# One link to a line, in the order the window lists them, before the templates. tools/write-pages.mjs reads this,
+# and after these, every page the Backend page links to (BACKEND in api/_lib/notion-pages.js: Dom, 3 Dec).
 https://daisie.notion.site/FAQs-41c7cfa68aec802db557d5dd0cef34af

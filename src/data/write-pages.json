@@ -262,5 +262,3438 @@
     "text": "Rarely. We look to be the second-largest check in an early round, and the one the founder made room for. We don't usually sit on boards, so founders tell us more. We want to be the first call when something goes wrong, and when something goes right."
    }
   ]
+ },
+ {
+  "id": "tech-hall-of-fame-the-roundup",
+  "icon": "",
+  "title": "Tech Hall of Fame - The Roundup",
+  "link": "https://vanilla-dodo-3d7.notion.site/Tech-Hall-of-Fame-The-Roundup-597605a90372826ca01501c9267cdc6f",
+  "blocks": [
+   {
+    "kind": "heading",
+    "level": 1,
+    "text": "Tech Hall of Fame"
+   },
+   {
+    "kind": "text",
+    "text": [
+     {
+      "t": "The Roundup · Review Edition",
+      "b": true
+     }
+    ]
+   },
+   {
+    "kind": "text",
+    "text": "100 essays · 50 papers and documents · 50 startup decks"
+   },
+   {
+    "kind": "text",
+    "text": [
+     {
+      "t": "Open any title to read its source. The original order is preserved; the long annotations stay in the "
+     },
+     {
+      "t": "original Google Doc",
+      "to": "https://docs.google.com/document/d/1zWNs4JQptJwluDsC_-GA-5kJC-Q8Wp7ZPKN9hnqfTSA/edit?tab=t.0"
+     },
+     {
+      "t": "."
+     }
+    ]
+   },
+   {
+    "kind": "heading",
+    "level": 2,
+    "text": "Three readings to start with"
+   },
+   {
+    "kind": "bullets",
+    "items": [
+     [
+      {
+       "t": "From paper to company:",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Bitcoin",
+       "to": "https://bitcoin.org/bitcoin.pdf"
+      },
+      {
+       "t": " and "
+      },
+      {
+       "t": "Coinbase’s seed deck",
+       "to": "https://barmstrong.medium.com/the-coinbase-seed-round-pitch-deck-50c8ec91d40b"
+      },
+      {
+       "t": ". Protocol first, pitch second."
+      }
+     ],
+     [
+      {
+       "t": "A concept in two forms:",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Balaji’s lecture",
+       "to": "https://gwern.net/doc/economics/2013-srinivasan.pdf"
+      },
+      {
+       "t": " and "
+      },
+      {
+       "t": "Chris Dixon’s essay",
+       "to": "https://cdixon.org/2013/08/04/the-idea-maze/"
+      },
+      {
+       "t": ". The idea maze as a diagram and as a question."
+      }
+     ],
+     [
+      {
+       "t": "A market before it had a name:",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "The Facebook media kit",
+       "to": "https://digiday.com/media/how-eduardo-saverin-sold-facebook-ads-in-2004/"
+      },
+      {
+       "t": " and "
+      },
+      {
+       "t": "Aggregation Theory",
+       "to": "https://stratechery.com/2015/aggregation-theory/"
+      },
+      {
+       "t": ". A young platform selling access, then a theory for why that access matters."
+      }
+     ]
+    ]
+   },
+   {
+    "kind": "heading",
+    "level": 2,
+    "text": "The 100 essays"
+   },
+   {
+    "kind": "heading",
+    "level": 3,
+    "text": "01–25"
+   },
+   {
+    "kind": "bullets",
+    "items": [
+     [
+      {
+       "t": "01",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Why Software Is Eating the World",
+       "to": "https://a16z.com/why-software-is-eating-the-world/"
+      },
+      {
+       "t": " · Marc Andreessen · 2011"
+      }
+     ],
+     [
+      {
+       "t": "02",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Do Things that Don’t Scale",
+       "to": "https://paulgraham.com/ds.html"
+      },
+      {
+       "t": " · Paul Graham · 2013"
+      }
+     ],
+     [
+      {
+       "t": "03",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "1,000 True Fans",
+       "to": "https://kk.org/thetechnium/1000-true-fans/"
+      },
+      {
+       "t": " · Kevin Kelly · 2008"
+      }
+     ],
+     [
+      {
+       "t": "04",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "The Only Thing That Matters",
+       "to": "https://pmarchive.com/guide_to_startups_part4.html"
+      },
+      {
+       "t": " · Marc Andreessen · 2007"
+      }
+     ],
+     [
+      {
+       "t": "05",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "The next big thing will start out looking like a toy",
+       "to": "https://cdixon.org/2010/01/03/the-next-big-thing-will-start-out-looking-like-a-toy/"
+      },
+      {
+       "t": " · Chris Dixon · 2010"
+      }
+     ],
+     [
+      {
+       "t": "06",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Welcome to the Unicorn Club: Learning from Billion-Dollar Startups",
+       "to": "https://techcrunch.com/2013/11/02/welcome-to-the-unicorn-club/"
+      },
+      {
+       "t": " · Aileen Lee · 2013"
+      }
+     ],
+     [
+      {
+       "t": "07",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "The idea maze",
+       "to": "https://cdixon.org/2013/08/04/the-idea-maze/"
+      },
+      {
+       "t": " · Chris Dixon · 2013"
+      }
+     ],
+     [
+      {
+       "t": "08",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Aggregation Theory",
+       "to": "https://stratechery.com/2015/aggregation-theory/"
+      },
+      {
+       "t": " · Ben Thompson · 2015"
+      }
+     ],
+     [
+      {
+       "t": "09",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "It’s Time to Build",
+       "to": "https://a16z.com/its-time-to-build/"
+      },
+      {
+       "t": " · Marc Andreessen · 2020"
+      }
+     ],
+     [
+      {
+       "t": "10",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Startup = Growth",
+       "to": "https://paulgraham.com/growth.html"
+      },
+      {
+       "t": " · Paul Graham · 2012"
+      }
+     ],
+     [
+      {
+       "t": "11",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "A Declaration of the Independence of Cyberspace",
+       "to": "https://www.eff.org/cyberspace-independence"
+      },
+      {
+       "t": " · John Perry Barlow · 1996"
+      }
+     ],
+     [
+      {
+       "t": "12",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "The Long Tail",
+       "to": "https://www.wired.com/2004/10/tail/"
+      },
+      {
+       "t": " · Chris Anderson · 2004"
+      }
+     ],
+     [
+      {
+       "t": "13",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "The Cathedral and the Bazaar",
+       "to": "https://nakamotoinstitute.org/library/the-cathedral-and-the-bazaar/"
+      },
+      {
+       "t": " · Eric S. Raymond · 1997"
+      }
+     ],
+     [
+      {
+       "t": "14",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "How to Get Startup Ideas",
+       "to": "https://paulgraham.com/startupideas.html"
+      },
+      {
+       "t": " · Paul Graham · 2012"
+      }
+     ],
+     [
+      {
+       "t": "15",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "What Is Web 2.0",
+       "to": "https://www.oreilly.com/pub/a/web2/archive/what-is-web-20.html"
+      },
+      {
+       "t": " · Tim O’Reilly · 2005"
+      }
+     ],
+     [
+      {
+       "t": "16",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Maker’s Schedule, Manager’s Schedule",
+       "to": "https://paulgraham.com/makersschedule.html"
+      },
+      {
+       "t": " · Paul Graham · 2009"
+      }
+     ],
+     [
+      {
+       "t": "17",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "How to Get Rich (without getting lucky)",
+       "to": "https://nav.al/rich"
+      },
+      {
+       "t": " · Naval Ravikant · 2018 / annotated"
+      }
+     ],
+     [
+      {
+       "t": "18",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Building American Dynamism",
+       "to": "https://a16z.com/building-american-dynamism/"
+      },
+      {
+       "t": " · Katherine Boyle · 2022"
+      }
+     ],
+     [
+      {
+       "t": "19",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "The Bitter Lesson",
+       "to": "https://www.cs.utexas.edu/~eunsol/courses/data/bitter_lesson.pdf"
+      },
+      {
+       "t": " · Rich Sutton · 2019"
+      }
+     ],
+     [
+      {
+       "t": "20",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "How to Do What You Love",
+       "to": "https://paulgraham.com/love.html"
+      },
+      {
+       "t": " · Paul Graham · 2006"
+      }
+     ],
+     [
+      {
+       "t": "21",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Power Law and the Long Tail",
+       "to": "https://avc.com/2015/11/power-law-and-the-long-tail/"
+      },
+      {
+       "t": " · Fred Wilson · 2015"
+      }
+     ],
+     [
+      {
+       "t": "22",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "1000 True Fans? Try 100",
+       "to": "https://a16z.com/1000-true-fans-try-100/"
+      },
+      {
+       "t": " · Li Jin · 2020"
+      }
+     ],
+     [
+      {
+       "t": "23",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "The Law of Shitty Clickthroughs",
+       "to": "https://andrewchen.com/the-law-of-shitty-clickthroughs/"
+      },
+      {
+       "t": " · Andrew Chen · 2012"
+      }
+     ],
+     [
+      {
+       "t": "24",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "The Unreasonable Effectiveness of Recurrent Neural Networks",
+       "to": "https://karpathy.github.io/2015/05/21/rnn-effectiveness/"
+      },
+      {
+       "t": " · Andrej Karpathy · 2015"
+      }
+     ],
+     [
+      {
+       "t": "25",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "How Superhuman Built an Engine to Find Product Market Fit",
+       "to": "https://review.firstround.com/how-superhuman-built-an-engine-to-find-product-market-fit/"
+      },
+      {
+       "t": " · Rahul Vohra · 2018"
+      }
+     ]
+    ]
+   },
+   {
+    "kind": "heading",
+    "level": 3,
+    "text": "26–50"
+   },
+   {
+    "kind": "bullets",
+    "items": [
+     [
+      {
+       "t": "26",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Good Product Manager Bad Product Manager",
+       "to": "https://a16z.com/good-product-manager-bad-product-manager/"
+      },
+      {
+       "t": " · Ben Horowitz and David Weiden · 1990s"
+      }
+     ],
+     [
+      {
+       "t": "27",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "The Secret Tesla Motors Master Plan (just between you and me)",
+       "to": "https://www.tesla.com/secret-master-plan"
+      },
+      {
+       "t": " · Elon Musk · 2006"
+      }
+     ],
+     [
+      {
+       "t": "28",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "The First Rule of Usability? Don’t Listen to Users",
+       "to": "https://www.nngroup.com/articles/first-rule-of-usability-dont-listen-to-users/"
+      },
+      {
+       "t": " · Jakob Nielsen · 2001"
+      }
+     ],
+     [
+      {
+       "t": "29",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "The Joel Test",
+       "to": "https://www.joelonsoftware.com/2000/08/09/the-joel-test-12-steps-to-better-code/"
+      },
+      {
+       "t": " · Joel Spolsky · 2000"
+      }
+     ],
+     [
+      {
+       "t": "30",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "The Web We Lost",
+       "to": "https://www.anildash.com/2012/12/13/the_web_we_lost/"
+      },
+      {
+       "t": " · Anil Dash · 2012"
+      }
+     ],
+     [
+      {
+       "t": "31",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "The End of Theory",
+       "to": "https://www.wired.com/2008/06/pb-theory/"
+      },
+      {
+       "t": " · Chris Anderson · 2008"
+      }
+     ],
+     [
+      {
+       "t": "32",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "A Message to Our Customers",
+       "to": "https://www.apple.com/customer-letter/"
+      },
+      {
+       "t": " · Tim Cook · 2016"
+      }
+     ],
+     [
+      {
+       "t": "33",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "The Struggle",
+       "to": "https://a16z.com/the-struggle/"
+      },
+      {
+       "t": " · Ben Horowitz · 2012"
+      }
+     ],
+     [
+      {
+       "t": "34",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "The Refragmentation",
+       "to": "https://paulgraham.com/re.html"
+      },
+      {
+       "t": " · Paul Graham · 2016"
+      }
+     ],
+     [
+      {
+       "t": "35",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "The Conscience of a Hacker",
+       "to": "https://phrack.org/issues/7/3"
+      },
+      {
+       "t": " · The Mentor (Loyd Blankenship) · 1986"
+      }
+     ],
+     [
+      {
+       "t": "36",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "The Twelve-Factor App",
+       "to": "https://12factor.net/"
+      },
+      {
+       "t": " · Adam Wiggins · 2011"
+      }
+     ],
+     [
+      {
+       "t": "37",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "The Free Software Definition",
+       "to": "https://www.gnu.org/philosophy/free-sw.html"
+      },
+      {
+       "t": " · Richard Stallman and the GNU Project · 1986 / revised"
+      }
+     ],
+     [
+      {
+       "t": "38",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "The GNU Manifesto",
+       "to": "https://www.gnu.org/gnu/manifesto.html"
+      },
+      {
+       "t": " · Richard Stallman · 1985"
+      }
+     ],
+     [
+      {
+       "t": "39",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "A Cypherpunk’s Manifesto",
+       "to": "https://www.activism.net/cypherpunk/manifesto.html"
+      },
+      {
+       "t": " · Eric Hughes · 1993"
+      }
+     ],
+     [
+      {
+       "t": "40",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "The Rise of Worse is Better",
+       "to": "https://www.dreamsongs.com/RiseOfWorseIsBetter.html"
+      },
+      {
+       "t": " · Richard P. Gabriel · 1989"
+      }
+     ],
+     [
+      {
+       "t": "41",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "In the Beginning was the Command Line",
+       "to": "https://nealstephenson.com/index.php"
+      },
+      {
+       "t": " · Neal Stephenson · 1999"
+      }
+     ],
+     [
+      {
+       "t": "42",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "As We May Think",
+       "to": "https://www.theatlantic.com/magazine/archive/1945/07/as-we-may-think/303881/"
+      },
+      {
+       "t": " · Vannevar Bush · 1945"
+      }
+     ],
+     [
+      {
+       "t": "43",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "The Enshittification of TikTok",
+       "to": "https://www.wired.com/story/tiktok-platforms-cory-doctorow/"
+      },
+      {
+       "t": " · Cory Doctorow · 2023"
+      }
+     ],
+     [
+      {
+       "t": "44",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "The Tail End",
+       "to": "https://waitbutwhy.com/2015/12/the-tail-end.html"
+      },
+      {
+       "t": " · Tim Urban · 2015"
+      }
+     ],
+     [
+      {
+       "t": "45",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "The AI Revolution Road to Superintelligence",
+       "to": "https://waitbutwhy.com/2015/01/artificial-intelligence-revolution-1.html"
+      },
+      {
+       "t": " · Tim Urban · 2015"
+      }
+     ],
+     [
+      {
+       "t": "46",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "The Venture Capital Math Problem",
+       "to": "https://avc.com/2009/04/the-venture-capital-math-problem/"
+      },
+      {
+       "t": " · Fred Wilson · 2009"
+      }
+     ],
+     [
+      {
+       "t": "47",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "App Constellations",
+       "to": "https://avc.com/2014/05/app-constellations/"
+      },
+      {
+       "t": " · Fred Wilson · 2014"
+      }
+     ],
+     [
+      {
+       "t": "48",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Minimum Viable Product a guide",
+       "to": "https://www.startuplessonslearned.com/2009/08/minimum-viable-product-guide.html"
+      },
+      {
+       "t": " · Eric Ries · 2009"
+      }
+     ],
+     [
+      {
+       "t": "49",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "What’s a Startup? First Principles.",
+       "to": "https://steveblank.com/2010/01/25/whats-a-startup-first-principles/"
+      },
+      {
+       "t": " · Steve Blank · 2010"
+      }
+     ],
+     [
+      {
+       "t": "50",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Why the Lean Start-Up Changes Everything",
+       "to": "https://hbr.org/2013/05/why-the-lean-start-up-changes-everything"
+      },
+      {
+       "t": " · Steve Blank · 2013"
+      }
+     ]
+    ]
+   },
+   {
+    "kind": "heading",
+    "level": 3,
+    "text": "51–75"
+   },
+   {
+    "kind": "bullets",
+    "items": [
+     [
+      {
+       "t": "51",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Ramen Profitable",
+       "to": "https://www.paulgraham.com/ramenprofitable.html"
+      },
+      {
+       "t": " · Paul Graham · 2009"
+      }
+     ],
+     [
+      {
+       "t": "52",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Strategy Letter V",
+       "to": "https://www.joelonsoftware.com/2002/06/12/strategy-letter-v/"
+      },
+      {
+       "t": " · Joel Spolsky · 2002"
+      }
+     ],
+     [
+      {
+       "t": "53",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "The Californian Ideology",
+       "to": "https://www.wired.com/2014/01/california-ideology-andy-cameron-richard-barbrook/"
+      },
+      {
+       "t": " · Richard Barbrook and Andy Cameron · 1995"
+      }
+     ],
+     [
+      {
+       "t": "54",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "The Gervais Principle",
+       "to": "https://www.ribbonfarm.com/2009/10/07/the-gervais-principle-or-the-office-according-to-the-office/"
+      },
+      {
+       "t": " · Venkatesh Rao · 2009"
+      }
+     ],
+     [
+      {
+       "t": "55",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Choose Boring Technology",
+       "to": "https://mcfunley.com/choose-boring-technology"
+      },
+      {
+       "t": " · Dan McKinley · 2015"
+      }
+     ],
+     [
+      {
+       "t": "56",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "The New Moats",
+       "to": "https://greylock.com/greymatter/the-new-moats/"
+      },
+      {
+       "t": " · Jerry Chen · 2017"
+      }
+     ],
+     [
+      {
+       "t": "57",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "How Netflix Reinvented HR",
+       "to": "https://hbr.org/2014/01/how-netflix-reinvented-hr"
+      },
+      {
+       "t": " · Patty McCord · 2014"
+      }
+     ],
+     [
+      {
+       "t": "58",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "All Markets Are Not Created Equal: 10 Factors To Consider When Evaluating Digital Marketplaces",
+       "to": "https://abovethecrowd.com/2012/11/13/all-markets-are-not-created-equal-10-factors-to-consider-when-evaluating-digital-marketplaces/"
+      },
+      {
+       "t": " · Bill Gurley · 2012"
+      }
+     ],
+     [
+      {
+       "t": "59",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "All Revenue Is Not Created Equal",
+       "to": "https://abovethecrowd.com/2011/05/24/all-revenue-is-not-created-equal-the-keys-to-the-10x-revenue-club/"
+      },
+      {
+       "t": " · Bill Gurley · 2011"
+      }
+     ],
+     [
+      {
+       "t": "60",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "On the Road to Recap",
+       "to": "https://abovethecrowd.com/2016/04/21/on-the-road-to-recap/"
+      },
+      {
+       "t": " · Bill Gurley · 2016"
+      }
+     ],
+     [
+      {
+       "t": "61",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "The Dangerous Seduction of the Lifetime Value (LTV) Formula",
+       "to": "https://abovethecrowd.com/2012/09/04/the-dangerous-seduction-of-the-lifetime-value-ltv-formula/"
+      },
+      {
+       "t": " · Bill Gurley · 2012"
+      }
+     ],
+     [
+      {
+       "t": "62",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Don’t Call Yourself a Programmer, and Other Career Advice",
+       "to": "https://www.kalzumeus.com/2011/10/28/dont-call-yourself-a-programmer/"
+      },
+      {
+       "t": " · Patrick McKenzie · 2011"
+      }
+     ],
+     [
+      {
+       "t": "63",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Why Product Market Fit Isn’t Enough",
+       "to": "https://brianbalfour.com/essays/product-market-fit-isnt-enough"
+      },
+      {
+       "t": " · Brian Balfour · 2017"
+      }
+     ],
+     [
+      {
+       "t": "64",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "The Hierarchy of Marketplaces",
+       "to": "https://sarahtavel.medium.com/the-hierarchy-of-marketplaces-introduction-and-level-1-983995aa218e"
+      },
+      {
+       "t": " · Sarah Tavel · 2020"
+      }
+     ],
+     [
+      {
+       "t": "65",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "The Hierarchy of Engagement",
+       "to": "https://sarahtavel.medium.com/the-hierarchy-of-engagement-5803bf4e6cfa"
+      },
+      {
+       "t": " · Sarah Tavel · 2016"
+      }
+     ],
+     [
+      {
+       "t": "66",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Before Growth",
+       "to": "https://blog.samaltman.com/before-growth"
+      },
+      {
+       "t": " · Sam Altman · 2016"
+      }
+     ],
+     [
+      {
+       "t": "67",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Default Alive or Default Dead?",
+       "to": "https://paulgraham.com/aord.html"
+      },
+      {
+       "t": " · Paul Graham · 2015"
+      }
+     ],
+     [
+      {
+       "t": "68",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "How to Start a Startup",
+       "to": "https://paulgraham.com/start.html"
+      },
+      {
+       "t": " · Paul Graham · 2005"
+      }
+     ],
+     [
+      {
+       "t": "69",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "How to Raise Money",
+       "to": "https://paulgraham.com/fr.html"
+      },
+      {
+       "t": " · Paul Graham · 2013"
+      }
+     ],
+     [
+      {
+       "t": "70",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Founder Mode",
+       "to": "https://paulgraham.com/foundermode.html"
+      },
+      {
+       "t": " · Paul Graham · 2024"
+      }
+     ],
+     [
+      {
+       "t": "71",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "The Perils of Bad Strategy",
+       "to": "https://www.mckinsey.com/capabilities/strategy-and-corporate-finance/our-insights/the-perils-of-bad-strategy"
+      },
+      {
+       "t": " · Richard Rumelt · 2011"
+      }
+     ],
+     [
+      {
+       "t": "72",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Seven Questions with Alfred Lin",
+       "to": "https://sequoiacap.com/article/seven-questions-with-alfred-lin"
+      },
+      {
+       "t": " · Alfred Lin in conversation with Sequoia · 2018"
+      }
+     ],
+     [
+      {
+       "t": "73",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Peacetime CEO/Wartime CEO",
+       "to": "https://a16z.com/peacetime-ceo-wartime-ceo/"
+      },
+      {
+       "t": " · Ben Horowitz · 2011"
+      }
+     ],
+     [
+      {
+       "t": "74",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Give Away Your Legos",
+       "to": "https://review.firstround.com/give-away-your-legos-and-other-commandments-for-scaling-startups/"
+      },
+      {
+       "t": " · Molly Graham · 2015"
+      }
+     ],
+     [
+      {
+       "t": "75",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "The Engineer/Manager Pendulum",
+       "to": "https://charity.wtf/p/the-engineer-manager-pendulum"
+      },
+      {
+       "t": " · Charity Majors · 2017"
+      }
+     ]
+    ]
+   },
+   {
+    "kind": "heading",
+    "level": 3,
+    "text": "76–100"
+   },
+   {
+    "kind": "bullets",
+    "items": [
+     [
+      {
+       "t": "76",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Being Glue",
+       "to": "https://www.noidea.dog/glue"
+      },
+      {
+       "t": " · Tanya Reilly · 2018"
+      }
+     ],
+     [
+      {
+       "t": "77",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "We Don’t Sell Saddles Here",
+       "to": "https://medium.com/@stewart/we-dont-sell-saddles-here-4c59524d650d"
+      },
+      {
+       "t": " · Stewart Butterfield · 2013"
+      }
+     ],
+     [
+      {
+       "t": "78",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Things You Should Never Do, Part I",
+       "to": "https://www.joelonsoftware.com/2000/04/06/things-you-should-never-do-part-i/"
+      },
+      {
+       "t": " · Joel Spolsky · 2000"
+      }
+     ],
+     [
+      {
+       "t": "79",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "The Law of Leaky Abstractions",
+       "to": "https://www.joelonsoftware.com/2002/11/11/the-law-of-leaky-abstractions/"
+      },
+      {
+       "t": " · Joel Spolsky · 2002"
+      }
+     ],
+     [
+      {
+       "t": "80",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "The Dark Forest Theory of the Internet",
+       "to": "https://onezero.medium.com/the-dark-forest-theory-of-the-internet-7dc3e68a7cb1"
+      },
+      {
+       "t": " · Yancey Strickler · 2019"
+      }
+     ],
+     [
+      {
+       "t": "81",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Falsehoods Programmers Believe About Names",
+       "to": "https://www.kalzumeus.com/2010/06/17/falsehoods-programmers-believe-about-names/"
+      },
+      {
+       "t": " · Patrick McKenzie · 2010"
+      }
+     ],
+     [
+      {
+       "t": "82",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "The Grug Brained Developer",
+       "to": "https://grugbrain.dev/"
+      },
+      {
+       "t": " · Anonymous (grug) · 2022"
+      }
+     ],
+     [
+      {
+       "t": "83",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "The Web Is Dead. Long Live the Internet",
+       "to": "https://www.wired.com/2010/08/ff-webrip/"
+      },
+      {
+       "t": " · Chris Anderson and Michael Wolff · 2010"
+      }
+     ],
+     [
+      {
+       "t": "84",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "The Web’s Grain",
+       "to": "https://frankchimero.com/blog/2015/the-webs-grain/"
+      },
+      {
+       "t": " · Frank Chimero · 2015"
+      }
+     ],
+     [
+      {
+       "t": "85",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "A Dao of Web Design",
+       "to": "https://alistapart.com/article/dao/"
+      },
+      {
+       "t": " · John Allsopp · 2000"
+      }
+     ],
+     [
+      {
+       "t": "86",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Responsive Web Design",
+       "to": "https://alistapart.com/article/responsive-web-design/"
+      },
+      {
+       "t": " · Ethan Marcotte · 2010"
+      }
+     ],
+     [
+      {
+       "t": "87",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "The $300 Million Button",
+       "to": "https://articles.centercentre.com/three_hund_million_button/"
+      },
+      {
+       "t": " · Jared Spool · 2009"
+      }
+     ],
+     [
+      {
+       "t": "88",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "The Internet of Beefs",
+       "to": "https://ribbonfarm.com/2020/01/16/the-internet-of-beefs/"
+      },
+      {
+       "t": " · Venkatesh Rao · 2020"
+      }
+     ],
+     [
+      {
+       "t": "89",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "The Tyranny of Convenience",
+       "to": "https://www.nytimes.com/2018/02/16/opinion/sunday/tyranny-of-convenience.html"
+      },
+      {
+       "t": " · Tim Wu · 2018"
+      }
+     ],
+     [
+      {
+       "t": "90",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Status as a Service",
+       "to": "https://www.eugenewei.com/blog/2019/2/19/status-as-a-service"
+      },
+      {
+       "t": " · Eugene Wei · 2019"
+      }
+     ],
+     [
+      {
+       "t": "91",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "TikTok and the Sorting Hat",
+       "to": "https://www.eugenewei.com/blog/2020/8/3/tiktok-and-the-sorting-hat"
+      },
+      {
+       "t": " · Eugene Wei · 2020"
+      }
+     ],
+     [
+      {
+       "t": "92",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Why Decentralization Matters",
+       "to": "https://cdixon.org/2018/02/18/why-decentralization-matters/"
+      },
+      {
+       "t": " · Chris Dixon · 2018"
+      }
+     ],
+     [
+      {
+       "t": "93",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Fat Protocols",
+       "to": "https://www.usv.com/writing/2016/08/fat-protocols/"
+      },
+      {
+       "t": " · Joel Monegro · 2016"
+      }
+     ],
+     [
+      {
+       "t": "94",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Come for the Tool, Stay for the Network",
+       "to": "https://cdixon.org/2015/01/31/come-for-the-tool-stay-for-the-network/"
+      },
+      {
+       "t": " · Chris Dixon · 2015"
+      }
+     ],
+     [
+      {
+       "t": "95",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "How to Kickstart and Scale a Marketplace Business",
+       "to": "https://www.lennysnewsletter.com/p/how-to-kickstart-and-scale-a-marketplace"
+      },
+      {
+       "t": " · Lenny Rachitsky · 2019"
+      }
+     ],
+     [
+      {
+       "t": "96",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "How to Disagree",
+       "to": "https://paulgraham.com/disagree.html"
+      },
+      {
+       "t": " · Paul Graham · 2008"
+      }
+     ],
+     [
+      {
+       "t": "97",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "What Is a Tech Company?",
+       "to": "https://stratechery.com/2019/what-is-a-tech-company/"
+      },
+      {
+       "t": " · Ben Thompson · 2019"
+      }
+     ],
+     [
+      {
+       "t": "98",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Competition Is for Losers",
+       "to": "https://www.wsj.com/articles/peter-thiel-competition-is-for-losers-1410535536"
+      },
+      {
+       "t": " · Peter Thiel · 2014"
+      }
+     ],
+     [
+      {
+       "t": "99",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Software 2.0",
+       "to": "https://karpathy.medium.com/software-2-0-a64152b37c35"
+      },
+      {
+       "t": " · Andrej Karpathy · 2017"
+      }
+     ],
+     [
+      {
+       "t": "100",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "The Intelligence Age",
+       "to": "https://ia.samaltman.com/"
+      },
+      {
+       "t": " · Sam Altman · 2024"
+      }
+     ]
+    ]
+   },
+   {
+    "kind": "heading",
+    "level": 2,
+    "text": "The 50 papers and documents"
+   },
+   {
+    "kind": "heading",
+    "level": 3,
+    "text": "01–25"
+   },
+   {
+    "kind": "bullets",
+    "items": [
+     [
+      {
+       "t": "01",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Bitcoin: A Peer-to-Peer Electronic Cash System",
+       "to": "https://bitcoin.org/bitcoin.pdf"
+      },
+      {
+       "t": " · Satoshi Nakamoto · 2008"
+      }
+     ],
+     [
+      {
+       "t": "02",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Attention Is All You Need",
+       "to": "https://arxiv.org/abs/1706.03762"
+      },
+      {
+       "t": " · Ashish Vaswani et al. · 2017"
+      }
+     ],
+     [
+      {
+       "t": "03",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "The Anatomy of a Large-Scale Hypertextual Web Search Engine",
+       "to": "https://research.google/pubs/the-anatomy-of-a-large-scale-hypertextual-web-search-engine/"
+      },
+      {
+       "t": " · Sergey Brin and Lawrence Page · 1998"
+      }
+     ],
+     [
+      {
+       "t": "04",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "MapReduce: Simplified Data Processing on Large Clusters",
+       "to": "https://research.google/pubs/mapreduce-simplified-data-processing-on-large-clusters/"
+      },
+      {
+       "t": " · Jeffrey Dean and Sanjay Ghemawat · 2004"
+      }
+     ],
+     [
+      {
+       "t": "05",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "The Google File System",
+       "to": "https://research.google/pubs/the-google-file-system/"
+      },
+      {
+       "t": " · Sanjay Ghemawat, Howard Gobioff and Shun-Tak Leung · 2003"
+      }
+     ],
+     [
+      {
+       "t": "06",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Dynamo: Amazon’s Highly Available Key-value Store",
+       "to": "https://www.amazon.science/publications/dynamo-amazons-highly-available-key-value-store"
+      },
+      {
+       "t": " · Giuseppe DeCandia et al. · 2007"
+      }
+     ],
+     [
+      {
+       "t": "07",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "ImageNet Classification with Deep Convolutional Neural Networks",
+       "to": "https://proceedings.neurips.cc/paper_files/paper/2012/hash/c399862d3b9d6b76c8436e924a68c45b-Abstract.html"
+      },
+      {
+       "t": " · Alex Krizhevsky, Ilya Sutskever and Geoffrey Hinton · 2012"
+      }
+     ],
+     [
+      {
+       "t": "08",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Language Models are Few-Shot Learners",
+       "to": "https://arxiv.org/abs/2005.14165"
+      },
+      {
+       "t": " · Tom B. Brown et al. · 2020"
+      }
+     ],
+     [
+      {
+       "t": "09",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "The Datacenter as a Computer",
+       "to": "https://research.google/pubs/the-datacenter-as-a-computer-an-introduction-to-the-design-of-warehouse-scale-machines/"
+      },
+      {
+       "t": " · Luiz André Barroso and Urs Hölzle · 2009"
+      }
+     ],
+     [
+      {
+       "t": "10",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Bigtable: A Distributed Storage System for Structured Data",
+       "to": "https://research.google/pubs/bigtable-a-distributed-storage-system-for-structured-data/"
+      },
+      {
+       "t": " · Fay Chang et al. · 2006"
+      }
+     ],
+     [
+      {
+       "t": "11",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "R.I.P. Good Times",
+       "to": "https://articles.sequoiacap.com/rip-good-times"
+      },
+      {
+       "t": " · Sequoia Capital · 2008"
+      }
+     ],
+     [
+      {
+       "t": "12",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Market Research, Wireframing, and Design",
+       "to": "https://gwern.net/doc/economics/2013-srinivasan.pdf"
+      },
+      {
+       "t": " · Balaji S. Srinivasan · 2013"
+      }
+     ],
+     [
+      {
+       "t": "13",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Situational Awareness: The Decade Ahead",
+       "to": "https://situational-awareness.ai/wp-content/uploads/2024/06/situationalawareness.pdf"
+      },
+      {
+       "t": " · Leopold Aschenbrenner · 2024"
+      }
+     ],
+     [
+      {
+       "t": "14",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Internet Trends 2019",
+       "to": "https://www.bondcap.com/report/pdf/Internet_Trends_2019.pdf"
+      },
+      {
+       "t": " · Mary Meeker and Bond · 2019"
+      }
+     ],
+     [
+      {
+       "t": "15",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Culture: Freedom & Responsibility",
+       "to": "https://www.slideshare.net/slideshow/culture-1798664/1798664"
+      },
+      {
+       "t": " · Reed Hastings, Patty McCord and Netflix colleagues · 2009"
+      }
+     ],
+     [
+      {
+       "t": "16",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Deep Residual Learning for Image Recognition",
+       "to": "https://arxiv.org/abs/1512.03385"
+      },
+      {
+       "t": " · Kaiming He et al. · 2015"
+      }
+     ],
+     [
+      {
+       "t": "17",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding",
+       "to": "https://arxiv.org/abs/1810.04805"
+      },
+      {
+       "t": " · Jacob Devlin et al. · 2018"
+      }
+     ],
+     [
+      {
+       "t": "18",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Denoising Diffusion Probabilistic Models",
+       "to": "https://arxiv.org/abs/2006.11239"
+      },
+      {
+       "t": " · Jonathan Ho, Ajay Jain and Pieter Abbeel · 2020"
+      }
+     ],
+     [
+      {
+       "t": "19",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "High-Resolution Image Synthesis with Latent Diffusion Models",
+       "to": "https://arxiv.org/abs/2112.10752"
+      },
+      {
+       "t": " · Robin Rombach et al. · 2021"
+      }
+     ],
+     [
+      {
+       "t": "20",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Scaling Laws for Neural Language Models",
+       "to": "https://arxiv.org/abs/2001.08361"
+      },
+      {
+       "t": " · Jared Kaplan et al. · 2020"
+      }
+     ],
+     [
+      {
+       "t": "21",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Amazon’s 1997 Letter to Shareholders",
+       "to": "https://www.aboutamazon.com/news/company-news/amazons-original-1997-letter-to-shareholders"
+      },
+      {
+       "t": " · Jeff Bezos · 1997"
+      }
+     ],
+     [
+      {
+       "t": "22",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Training language models to follow instructions with human feedback",
+       "to": "https://arxiv.org/abs/2203.02155"
+      },
+      {
+       "t": " · Long Ouyang et al. · 2022"
+      }
+     ],
+     [
+      {
+       "t": "23",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "GPT-4 Technical Report",
+       "to": "https://arxiv.org/abs/2303.08774"
+      },
+      {
+       "t": " · OpenAI · 2023"
+      }
+     ],
+     [
+      {
+       "t": "24",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning",
+       "to": "https://arxiv.org/abs/2501.12948"
+      },
+      {
+       "t": " · DeepSeek-AI · 2025"
+      }
+     ],
+     [
+      {
+       "t": "25",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "The Llama 3 Herd of Models",
+       "to": "https://arxiv.org/abs/2407.21783"
+      },
+      {
+       "t": " · Llama Team, Meta · 2024"
+      }
+     ]
+    ]
+   },
+   {
+    "kind": "heading",
+    "level": 3,
+    "text": "26–50"
+   },
+   {
+    "kind": "bullets",
+    "items": [
+     [
+      {
+       "t": "26",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "The Tail at Scale",
+       "to": "https://www.barroso.org/publications/TheTailAtScale.pdf"
+      },
+      {
+       "t": " · Jeffrey Dean and Luiz André Barroso · 2013"
+      }
+     ],
+     [
+      {
+       "t": "27",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Spanner: Google’s Globally-Distributed Database",
+       "to": "https://research.google/pubs/spanner-googles-globally-distributed-database-2/"
+      },
+      {
+       "t": " · James C. Corbett et al. · 2012"
+      }
+     ],
+     [
+      {
+       "t": "28",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "In Search of an Understandable Consensus Algorithm",
+       "to": "https://raft.github.io/raft.pdf"
+      },
+      {
+       "t": " · Diego Ongaro and John Ousterhout · 2014"
+      }
+     ],
+     [
+      {
+       "t": "29",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "The Part-Time Parliament",
+       "to": "https://lamport.azurewebsites.net/pubs/lamport-paxos.pdf"
+      },
+      {
+       "t": " · Leslie Lamport · 1998"
+      }
+     ],
+     [
+      {
+       "t": "30",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Amazon Aurora: Design Considerations for High Throughput Cloud-Native Relational Databases",
+       "to": "https://www.amazon.science/publications/amazon-aurora-design-considerations-for-high-throughput-cloud-native-relational-databases"
+      },
+      {
+       "t": " · Alexandre Verbitski et al. · 2017"
+      }
+     ],
+     [
+      {
+       "t": "31",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Large-scale cluster management at Google with Borg",
+       "to": "https://research.google.com/pubs/archive/43438.pdf"
+      },
+      {
+       "t": " · Abhishek Verma et al. · 2015"
+      }
+     ],
+     [
+      {
+       "t": "32",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "The Internet Tidal Wave",
+       "to": "https://www.justice.gov/sites/default/files/atr/legacy/2006/03/03/20.pdf"
+      },
+      {
+       "t": " · Bill Gates · 1995"
+      }
+     ],
+     [
+      {
+       "t": "33",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Dremel: Interactive Analysis of Web-Scale Datasets",
+       "to": "https://research.google.com/pubs/archive/36632.pdf"
+      },
+      {
+       "t": " · Sergey Melnik et al. · 2010"
+      }
+     ],
+     [
+      {
+       "t": "34",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Above the Clouds: A Berkeley View of Cloud Computing",
+       "to": "https://www2.eecs.berkeley.edu/Pubs/TechRpts/2009/EECS-2009-28.html"
+      },
+      {
+       "t": " · Michael Armbrust et al. · 2009"
+      }
+     ],
+     [
+      {
+       "t": "35",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Ethereum: A Secure Decentralised Generalised Transaction Ledger",
+       "to": "https://ethereum.github.io/yellowpaper/paper.pdf"
+      },
+      {
+       "t": " · Gavin Wood · 2014"
+      }
+     ],
+     [
+      {
+       "t": "36",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "The Bitcoin Lightning Network: Scalable Off-Chain Instant Payments",
+       "to": "https://lightning.network/lightning-network-paper.pdf"
+      },
+      {
+       "t": " · Joseph Poon and Thaddeus Dryja · 2016"
+      }
+     ],
+     [
+      {
+       "t": "37",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Uniswap v2 Core",
+       "to": "https://blog.uniswap.org/whitepaper.pdf"
+      },
+      {
+       "t": " · Hayden Adams, Noah Zinsmeister and Dan Robinson · 2020"
+      }
+     ],
+     [
+      {
+       "t": "38",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Shopify investment recommendation",
+       "to": "https://greatmemos.com/memos/bessemer-shopify.pdf"
+      },
+      {
+       "t": " · Bessemer Venture Partners · 2010"
+      }
+     ],
+     [
+      {
+       "t": "39",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "The PageRank Citation Ranking: Bringing Order to the Web",
+       "to": "https://storm.cis.fordham.edu/~gweiss/selected-papers/classic-pagerank-paper.pdf"
+      },
+      {
+       "t": " · Lawrence Page et al. · 1998"
+      }
+     ],
+     [
+      {
+       "t": "40",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Generative Adversarial Nets",
+       "to": "https://arxiv.org/abs/1406.2661"
+      },
+      {
+       "t": " · Ian Goodfellow et al. · 2014"
+      }
+     ],
+     [
+      {
+       "t": "41",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Adapting to Endure",
+       "to": "https://sequoiacap.com/article/adapting-to-endure"
+      },
+      {
+       "t": " · Sequoia Capital · 2022"
+      }
+     ],
+     [
+      {
+       "t": "42",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Human-level control through deep reinforcement learning",
+       "to": "https://storage.googleapis.com/deepmind-data/assets/papers/DeepMindNature14236Paper.pdf"
+      },
+      {
+       "t": " · Volodymyr Mnih et al. · 2015"
+      }
+     ],
+     [
+      {
+       "t": "43",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Mastering the game of Go with deep neural networks and tree search",
+       "to": "https://research.google/pubs/mastering-the-game-of-go-with-deep-neural-networks-and-tree-search/"
+      },
+      {
+       "t": " · David Silver et al. · 2016"
+      }
+     ],
+     [
+      {
+       "t": "44",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "LoRA: Low-Rank Adaptation of Large Language Models",
+       "to": "https://arxiv.org/abs/2106.09685"
+      },
+      {
+       "t": " · Edward J. Hu et al. · 2021"
+      }
+     ],
+     [
+      {
+       "t": "45",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks",
+       "to": "https://arxiv.org/abs/2005.11401"
+      },
+      {
+       "t": " · Patrick Lewis et al. · 2020"
+      }
+     ],
+     [
+      {
+       "t": "46",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "The RISC-V Instruction Set Manual, Volume I",
+       "to": "https://people.eecs.berkeley.edu/~krste/papers/EECS-2011-62.pdf"
+      },
+      {
+       "t": " · Andrew Waterman and colleagues · 2011"
+      }
+     ],
+     [
+      {
+       "t": "47",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "On the Opportunities and Risks of Foundation Models",
+       "to": "https://arxiv.org/abs/2108.07258"
+      },
+      {
+       "t": " · Rishi Bommasani et al. · 2021"
+      }
+     ],
+     [
+      {
+       "t": "48",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "The Landscape of Parallel Computing Research: A View from Berkeley",
+       "to": "https://www2.eecs.berkeley.edu/Pubs/TechRpts/2006/EECS-2006-183.html"
+      },
+      {
+       "t": " · Krste Asanović et al. · 2006"
+      }
+     ],
+     [
+      {
+       "t": "49",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "FlashAttention: Fast and Memory-Efficient Exact Attention with IO-Awareness",
+       "to": "https://arxiv.org/abs/2205.14135"
+      },
+      {
+       "t": " · Tri Dao et al. · 2022"
+      }
+     ],
+     [
+      {
+       "t": "50",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Artificial Intelligence Index Report 2025",
+       "to": "https://hai.stanford.edu/ai-index/2025-ai-index-report"
+      },
+      {
+       "t": " · Stanford Institute for Human-Centered AI · 2025"
+      }
+     ]
+    ]
+   },
+   {
+    "kind": "heading",
+    "level": 2,
+    "text": "The 50 startup decks"
+   },
+   {
+    "kind": "heading",
+    "level": 3,
+    "text": "01–25"
+   },
+   {
+    "kind": "bullets",
+    "items": [
+     [
+      {
+       "t": "01",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "AirBed & Breakfast",
+       "to": "https://www.slideshare.net/slideshow/embed_code/key/wRAoQ1XPenELOM"
+      },
+      {
+       "t": " · Airbnb · 2008–09"
+      }
+     ],
+     [
+      {
+       "t": "02",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "LinkedIn",
+       "to": "https://www.reidhoffman.org/linkedin-pitch-to-greylock/"
+      },
+      {
+       "t": " · Reid Hoffman and LinkedIn · 2004"
+      }
+     ],
+     [
+      {
+       "t": "03",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "UberCab",
+       "to": "https://medium.com/%40gc/the-beginning-of-uber-7fb17e544851"
+      },
+      {
+       "t": " · Garrett Camp and UberCab · 2008"
+      }
+     ],
+     [
+      {
+       "t": "04",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "YouTube",
+       "to": "https://www.slideshare.net/slideshow/embed_code/key/BJuf3qBYilAVCb"
+      },
+      {
+       "t": " · YouTube founders · 2005"
+      }
+     ],
+     [
+      {
+       "t": "05",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Buffer",
+       "to": "https://buffer.com/resources/the-slide-deck-we-used-to-raise-half-a-million-dollars/"
+      },
+      {
+       "t": " · Joel Gascoigne and Leo Widrich · 2011"
+      }
+     ],
+     [
+      {
+       "t": "06",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "The Facebook",
+       "to": "https://digiday.com/media/how-eduardo-saverin-sold-facebook-ads-in-2004/"
+      },
+      {
+       "t": " · Eduardo Saverin and The Facebook · 2004"
+      }
+     ],
+     [
+      {
+       "t": "07",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Intercom",
+       "to": "https://www.intercom.com/blog/first-pitch-deck/"
+      },
+      {
+       "t": " · Eoghan McCabe and Intercom · 2011"
+      }
+     ],
+     [
+      {
+       "t": "08",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Foursquare",
+       "to": "https://www.slideshare.net/slideshow/foursquare-1stpitch2009/10620782"
+      },
+      {
+       "t": " · Dennis Crowley, Naveen Selvadurai and Foursquare · 2009"
+      }
+     ],
+     [
+      {
+       "t": "09",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Tinder (Matchbox)",
+       "to": "https://pitchmagic.ai/decks/tinder"
+      },
+      {
+       "t": " · Matchbox team · 2012"
+      }
+     ],
+     [
+      {
+       "t": "10",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "DoorDash (Palo Alto Delivery)",
+       "to": "https://www.youtube.com/watch?v=YNAOXokK--o"
+      },
+      {
+       "t": " · DoorDash founders · 2013"
+      }
+     ],
+     [
+      {
+       "t": "11",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Coinbase",
+       "to": "https://barmstrong.medium.com/the-coinbase-seed-round-pitch-deck-50c8ec91d40b"
+      },
+      {
+       "t": " · Brian Armstrong and Coinbase · 2012"
+      }
+     ],
+     [
+      {
+       "t": "12",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Square",
+       "to": "https://www.slideshare.net/slideshow/embed_code/key/4ZJPRImzxDVHsv"
+      },
+      {
+       "t": " · Square team · 2012"
+      }
+     ],
+     [
+      {
+       "t": "13",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Dropbox",
+       "to": "https://www.slideshare.net/slideshow/embed_code/key/sKLXx6y2xYnhSm"
+      },
+      {
+       "t": " · Drew Houston and Dropbox · 2007"
+      }
+     ],
+     [
+      {
+       "t": "14",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Front",
+       "to": "https://front.com/blog/inside-fronts-series-a-slide-deck"
+      },
+      {
+       "t": " · Mathilde Collin and Front · 2016"
+      }
+     ],
+     [
+      {
+       "t": "15",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Canva (Canvas Chef)",
+       "to": "https://nbt.substack.com/p/canva-original-deck"
+      },
+      {
+       "t": " · Melanie Perkins and Canva · 2011"
+      }
+     ],
+     [
+      {
+       "t": "16",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Pitch",
+       "to": "https://www.pitch.com/blog/how-we-built-the-pitch-deck-for-our-85m-series-b"
+      },
+      {
+       "t": " · Christian Reber and Pitch · 2021"
+      }
+     ],
+     [
+      {
+       "t": "17",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "BuzzFeed",
+       "to": "https://www.slideshare.net/slideshow/embed_code/key/qMOagKZmeTHun1"
+      },
+      {
+       "t": " · Jonah Peretti and BuzzFeed · 2008"
+      }
+     ],
+     [
+      {
+       "t": "18",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Mint",
+       "to": "https://www.slideshare.net/slideshow/embed_code/key/8EQvmv1EdpdoHH"
+      },
+      {
+       "t": " · Aaron Patzer and Mint · 2007"
+      }
+     ],
+     [
+      {
+       "t": "19",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Moz (SEOmoz)",
+       "to": "https://sparktoro.com/blog/misadventures-venture-capital-funding/"
+      },
+      {
+       "t": " · Rand Fishkin and SEOmoz · 2011"
+      }
+     ],
+     [
+      {
+       "t": "20",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Mattermark",
+       "to": "https://mattermark.com/welcoming-brad-feld-to-the-mattermark-team-announcing-mattermarks-6-5m-series-a/"
+      },
+      {
+       "t": " · Danielle Morrill and Mattermark · 2014"
+      }
+     ],
+     [
+      {
+       "t": "21",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "WeWork",
+       "to": "https://www.slideshare.net/slideshow/embed_code/key/peDgvutKWr2kae"
+      },
+      {
+       "t": " · WeWork team · 2014"
+      }
+     ],
+     [
+      {
+       "t": "22",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Airbyte",
+       "to": "https://airbyte.com/blog/the-deck-we-used-to-raise-our-150m-series-b"
+      },
+      {
+       "t": " · John Lafleur, Michel Tricot and Airbyte · 2021"
+      }
+     ],
+     [
+      {
+       "t": "23",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Reddit",
+       "to": "https://digiday.com/media/reddits-pitch-to-advertisers/"
+      },
+      {
+       "t": " · Mike Cole and Reddit · 2013"
+      }
+     ],
+     [
+      {
+       "t": "24",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "AppNexus",
+       "to": "https://www.slideshare.net/slideshow/embed_code/key/A8Cfodobt4fOkO"
+      },
+      {
+       "t": " · AppNexus founders · 2007"
+      }
+     ],
+     [
+      {
+       "t": "25",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Mixpanel",
+       "to": "https://mixpanel.com/blog/open-sourcing-our-pitch-deck-that-helped-us-get-our-865m-valuation/"
+      },
+      {
+       "t": " · Suhail Doshi and Mixpanel · 2014"
+      }
+     ]
+    ]
+   },
+   {
+    "kind": "heading",
+    "level": 3,
+    "text": "26–50"
+   },
+   {
+    "kind": "bullets",
+    "items": [
+     [
+      {
+       "t": "26",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Pendo",
+       "to": "https://www.slideshare.net/slideshow/embed_code/key/gGSGIJfw579dB4"
+      },
+      {
+       "t": " · Todd Olson and Pendo · 2016"
+      }
+     ],
+     [
+      {
+       "t": "27",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Five Flute",
+       "to": "https://techcrunch.com/2022/08/11/sample-pre-seed-pitch-deck-five-flute/"
+      },
+      {
+       "t": " · Five Flute team · 2022"
+      }
+     ],
+     [
+      {
+       "t": "28",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "SendGrid",
+       "to": "https://www.slideshare.net/slideshow/embed_code/key/4MRhF8dVwtzaOG"
+      },
+      {
+       "t": " · SendGrid founders · 2009"
+      }
+     ],
+     [
+      {
+       "t": "29",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "LaunchRock",
+       "to": "https://www.slideshare.net/slideshow/embed_code/key/2S76SQ7Lws9CfZ"
+      },
+      {
+       "t": " · LaunchRock team · 2011"
+      }
+     ],
+     [
+      {
+       "t": "30",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Dwolla",
+       "to": "https://www.slideshare.net/slideshow/embed_code/key/zFbZtFVKAiuiEG"
+      },
+      {
+       "t": " · Ben Milne and Dwolla · 2013"
+      }
+     ],
+     [
+      {
+       "t": "31",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Contently",
+       "to": "https://www.slideshare.net/slideshow/embed_code/key/JLAbOBX5smG4Nn"
+      },
+      {
+       "t": " · Contently team · 2014"
+      }
+     ],
+     [
+      {
+       "t": "32",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Cloudera",
+       "to": "https://www.slideshare.net/slideshow/embed_code/key/hRjg8qhdwGCsAK"
+      },
+      {
+       "t": " · Cloudera founders · 2008"
+      }
+     ],
+     [
+      {
+       "t": "33",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "WayRay",
+       "to": "https://techcrunch.com/2022/06/23/sample-growth-pitch-deck-wayray/"
+      },
+      {
+       "t": " · WayRay team · 2018"
+      }
+     ],
+     [
+      {
+       "t": "34",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "GitLab",
+       "to": "https://about.gitlab.com/blog/our-y-combinator-experience/"
+      },
+      {
+       "t": " · Sid Sijbrandij and GitLab · 2015"
+      }
+     ],
+     [
+      {
+       "t": "35",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Carta (eShares)",
+       "to": "https://carta.com/learn/resources/series-a-pitch-deck/"
+      },
+      {
+       "t": " · Henry Ward and eShares · 2014"
+      }
+     ],
+     [
+      {
+       "t": "36",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Minut",
+       "to": "https://techcrunch.com/2022/04/28/example-series-b-pitch-deck-minut/"
+      },
+      {
+       "t": " · Minut team · 2022"
+      }
+     ],
+     [
+      {
+       "t": "37",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Brex",
+       "to": "https://www.slideshare.net/slideshow/embed_code/key/sGUrgfIZR1MM9v"
+      },
+      {
+       "t": " · Henrique Dubugras, Pedro Franceschi and Brex · 2018"
+      }
+     ],
+     [
+      {
+       "t": "38",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Monzo (Mondo)",
+       "to": "https://s3-eu-west-1.amazonaws.com/mondodownloads/Mondo_Investment_Crowdcube.pdf"
+      },
+      {
+       "t": " · Mondo team · 2016"
+      }
+     ],
+     [
+      {
+       "t": "39",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Revolut",
+       "to": "https://www.failory.com/pitch-deck/revolut"
+      },
+      {
+       "t": " · Revolut team · 2015"
+      }
+     ],
+     [
+      {
+       "t": "40",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "N26 (Number26)",
+       "to": "https://www.slideshare.net/slideshow/embed_code/key/FQ1Ukr5sKNoz5f"
+      },
+      {
+       "t": " · Number26 team · 2016"
+      }
+     ],
+     [
+      {
+       "t": "41",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Gable",
+       "to": "https://techcrunch.com/2023/03/02/sample-series-a-pitch-deck-gable/"
+      },
+      {
+       "t": " · Gable team · 2023"
+      }
+     ],
+     [
+      {
+       "t": "42",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Peloton",
+       "to": "https://www.slideshare.net/slideshow/embed_code/key/iLTpm2Umxn4ohO"
+      },
+      {
+       "t": " · John Foley and Peloton · 2012"
+      }
+     ],
+     [
+      {
+       "t": "43",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Dutch",
+       "to": "https://techcrunch.com/2022/05/12/sample-series-a-pitch-deck-dutch/"
+      },
+      {
+       "t": " · Dutch team · 2022"
+      }
+     ],
+     [
+      {
+       "t": "44",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Manpacks",
+       "to": "https://www.slideshare.net/slideshow/embed_code/key/IktyqOKa4qVPAT"
+      },
+      {
+       "t": " · Manpacks team · 2011"
+      }
+     ],
+     [
+      {
+       "t": "45",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Orange",
+       "to": "https://techcrunch.com/2023/01/26/sample-seed-pitch-deck-orange/"
+      },
+      {
+       "t": " · Orange Charger team · 2023"
+      }
+     ],
+     [
+      {
+       "t": "46",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "BusRight",
+       "to": "https://techcrunch.com/2023/08/25/sample-series-a-pitch-deck-busright/"
+      },
+      {
+       "t": " · BusRight team · 2023"
+      }
+     ],
+     [
+      {
+       "t": "47",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "AdPushup",
+       "to": "https://www.slideshare.net/slideshow/embed_code/key/HbjwAKSaXJryZ3"
+      },
+      {
+       "t": " · AdPushup team · 2014"
+      }
+     ],
+     [
+      {
+       "t": "48",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Chewse",
+       "to": "https://www.slideshare.net/slideshow/embed_code/key/f78lOqV8j8Cod7"
+      },
+      {
+       "t": " · Chewse team · 2013"
+      }
+     ],
+     [
+      {
+       "t": "49",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Castle",
+       "to": "https://www.slideshare.net/slideshow/embed_code/key/koqnM4T1vXt3k2"
+      },
+      {
+       "t": " · Castle founders · c. 2015"
+      }
+     ],
+     [
+      {
+       "t": "50",
+       "b": true
+      },
+      {
+       "t": " "
+      },
+      {
+       "t": "Fyre Media / Fyre Festival",
+       "to": "https://www.vanityfair.com/news/2017/05/fyre-festival-pitch-deck"
+      },
+      {
+       "t": " · Fyre Media · 2017"
+      }
+     ]
+    ]
+   },
+   {
+    "kind": "heading",
+    "level": 2,
+    "text": "Source notes"
+   },
+   {
+    "kind": "text",
+    "text": [
+     {
+      "t": "Original roundup",
+      "to": "https://docs.google.com/document/d/1zWNs4JQptJwluDsC_-GA-5kJC-Q8Wp7ZPKN9hnqfTSA/edit?tab=t.0"
+     },
+     {
+      "t": " has the full annotations, edition distinctions, and alternate sources. This page is a reading and commenting copy, not a claim that every deck is an original scan."
+     }
+    ]
+   }
+  ],
+  "from": "https://daisie.notion.site/Shrug-VIP-Notion-Backend-42b605a90372805b93f3cd2c76868d1c"
  }
 ]
