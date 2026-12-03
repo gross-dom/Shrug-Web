@@ -584,8 +584,7 @@
   .notes-name,
   .notes-name__clear,
   .notes-minus,
-  .notes-way,
-  .term-ios-key {
+  .notes-way {
     outline: 1px solid ButtonText;
   }
 

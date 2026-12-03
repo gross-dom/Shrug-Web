@@ -56,11 +56,11 @@ const base = process.argv[2] || 'http://127.0.0.1:5173/'
     ['messages', 'messages', []], ['conversation', 'messages', ['c:group']], ['details', 'messages', ['c:group'], 'details'], ['group chat', 'messages', ['c:drops']], ['portfolio folder', null, [], 'folder:portfolio'], ['faqs folder', null, [], 'folder:faqs'],
     ['contacts', 'finder', []], ['company', 'finder', ['co:Varda']], ['company with no site', 'finder', ['co:HQ Trivia']], ['my card', 'finder', ['me']],
     ['notes list', 'notes', ['f:faqs']], ['note', 'notes', ['f:faqs', 'n:4']], ['note with a link to one of the site’s apps (WS Store)', 'notes', ['f:faqs', 'n:4']], ['note with a link out (shrug.vc)', 'notes', ['f:faqs', 'n:6']], ['folders', 'notes', []], ['new folder', 'notes', [], 'new-folder'], ['notes folder', 'notes', ['f:notes']],
-    ['terminal', 'terminal', []],
+    // (Case Studies was looked at here until 3 Dec, when it left the phone: Dom)
     // (the phone's own apps for the stores, the one-pager and Updates, since 27 Nov: every screen of them is
     // the phone's own now, with no frame, so all of them are looked at here)
     ['workspace: the colors', 'workspace', []], ['workspace: a studio', 'workspace', ['studio']], ['workspace: the sixteen more', 'workspace', [], 'more'], ['workspace: owners', 'workspace', ['owners']], ['workspace: BTS', 'workspace', ['bts']],
-    ['books: the shelf', 'books', []], ['books: a book', 'books', ['b:chromatic']], ['books: a book that is somebody else’s, with the way to Amazon', 'books', ['b:loved-zero-to-one']], ['books: the reader', 'books', ['r:frequently asked']], ['artstore', 'store', []], ['artstore: a piece', 'store', ['p:art-1']], ['my vip', 'myvip', []], ['the one-pager', 'preview', []], ['updates, locked', 'updates', []], ['log in', 'updates', [], 'login'],
+    ['books: the shelf', 'books', []], ['books: a book', 'books', ['b:chromatic']], ['books: a book that is somebody else’s, with the way to Amazon', 'books', ['b:loved-zero-to-one']], ['books: the reader', 'books', ['r:frequently asked']], ['artstore', 'store', []], ['artstore: a piece', 'store', ['p:art-1']], ['my vip', 'myvip', []], ['the one-pager', 'preview', []], ['write: the essays', 'write', []], ['write: an essay', 'write', ['e:tech-cultural-infrastructure']], ['updates, locked', 'updates', []], ['log in', 'updates', [], 'login'],
   ]) { await at(app, stack, sheet ?? null); if (app === 'workspace' || app === 'preview') await sleep(900); await run(where) }
   // Screens reached by their own controls
   const must = async (what, step) => { try { await step() } catch (e) { errors.push(`could not reach ${what}: ${e.message.split('\n')[0]}`) } }

@@ -864,6 +864,32 @@ html:not([data-input='touch']) :is(.sb-lock, .sb-home, .sb-apps[data-switcher]) 
   }
 }
 
+/* The Home Screen's two pages (Dom, 3 Dec), side by side: they move sideways under a finger with the browser's
+   own scrolling and settle on one, as an iPhone's do. A drag down is still the pull that brings up search: the
+   strip takes only sideways drags (Springboard.tsx, `usePages`). Each page holds its grid where the one page did */
+.sb-pages {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  touch-action: pan-x;
+}
+
+.sb-pages::-webkit-scrollbar {
+  display: none;
+}
+
+.sb-page {
+  position: relative;
+  flex: 0 0 100%;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+
 .sb-grid {
   position: absolute;
   top: calc(var(--status) + var(--grid-top));
@@ -1192,6 +1218,45 @@ html:not([data-input='touch']) :is(.sb-lock, .sb-home, .sb-apps[data-switcher]) 
 
 .sb-search:active {
   filter: brightness(0.8);
+}
+
+.sb-search__words {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  transition: opacity 0.2s ease;
+}
+
+/* While the pages move the pill says which is showing, in dots where its word was (iOS 26), and is Search again
+   once they have settled */
+.sb-search__dots {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.sb-search__dots i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.45);
+}
+
+.sb-search__dots i[data-on] {
+  background: #fff;
+}
+
+.sb-search[data-dots] .sb-search__words {
+  opacity: 0;
+}
+
+.sb-search[data-dots] .sb-search__dots {
+  opacity: 1;
 }
 
 /* 44 points tall under a finger */
@@ -1874,6 +1939,12 @@ html:not([data-input='touch']) :is(.sb-lock, .sb-home, .sb-apps[data-switcher]) 
     touch-action: pan-y;
   }
 
+  /* (both pages, one after the other, in the one column) */
+  .sb-pages,
+  .sb-page {
+    display: contents;
+  }
+
   .sb-grid {
     position: static;
     flex: none;
@@ -1892,7 +1963,9 @@ html:not([data-input='touch']) :is(.sb-lock, .sb-home, .sb-apps[data-switcher]) 
   }
 
   .sb-search {
-    position: static;
+    position: relative;
+    bottom: auto;
+    left: auto;
     flex: none;
     align-self: center;
     transform: none;

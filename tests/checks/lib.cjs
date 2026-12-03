@@ -419,7 +419,6 @@ exports.PHONE_SCREENS = [
   ['notes-folders', 'notes', []],
   ['notes-newfolder', 'notes', [], 'new-folder'],
   ['notes-own', 'notes', ['f:notes']],
-  ['terminal', 'terminal', []],
   // (the stores, My VIP, the one-pager and Updates, which are apps of the phone's own since 27 Nov)
   ['workspace', 'workspace', []],
   ['workspace-studio', 'workspace', ['studio']],
@@ -432,6 +431,9 @@ exports.PHONE_SCREENS = [
   ['books-reader', 'books', ['r:frequently asked']],
   ['myvip', 'myvip', []],
   ['one-pager', 'preview', []],
+  // (Write, Pages for iPhone, since 3 Dec: its essays, and one open to read)
+  ['write', 'write', []],
+  ['write-essay', 'write', ['e:tech-cultural-infrastructure']],
   ['updates', 'updates', []],
 ]
 

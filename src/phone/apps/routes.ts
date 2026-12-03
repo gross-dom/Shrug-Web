@@ -46,6 +46,9 @@ export const thingView = (id: string) => `t:${id}`
 export const VIP_CART = 'cart'
 export const VIP_SETTINGS = 'settings'
 
+/** Write: one of Shrug's essays, open to read (`?open=write&at=tech-cultural-infrastructure`: os/place.ts). */
+export const essayView = (id: string) => `e:${id}`
+
 /** Notes: the folder the questions are kept in, and one of them as a note inside it (`['f:faqs', 'n:3']`). */
 export const FAQS_FOLDER = 'f:faqs'
 export const noteView = (index: number) => `n:${index}`

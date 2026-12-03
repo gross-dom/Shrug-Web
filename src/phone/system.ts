@@ -18,13 +18,16 @@ import { ZOOM } from './Zoom'
 
 /** The apps on the phone are the desktop's windows, each redrawn as its iPhone counterpart. Not all of
  * them yet: About Shrug is a window of the desktop's own (a Mac has one; an iPhone has no such app), and
- * the phone has nothing in its place; and Mail, the players, Photo Booth, Weather and Wallpapers are still
- * the desktop's alone. The three stores, My VIP, the one-pager (Preview there: the app is the document
- * here) and Updates are apps here as they are windows there (Dom, 27 Nov: the stores and the one-pager were
- * links that opened in a tab of their own). */
-export type PhoneApp = Exclude<AppId, 'about' | 'wallpapers' | 'mail' | 'quicktime' | 'photobooth' | 'spotify' | 'youtube' | 'weather' | 'investors' | 'portal' | 'arcade' | 'trash' | 'modretro' | 'bench' | 'apps' | 'notepad' | 'write' | 'halloffame' | 'dashboard' | 'folder'>
+ * the phone has nothing in its place; and the players, Photo Booth, Weather and Wallpapers are still the
+ * desktop's alone. The three stores, My VIP, the one-pager (Preview there: the app is the document here)
+ * and Updates are apps here as they are windows there (Dom, 27 Nov: the stores and the one-pager were links
+ * that opened in a tab of their own). Write, Mail, ModRetro, Hall of Fame and YouTube are apps here too since
+ * 3 Dec (Dom: "At the bottom the four apps should be Read, Write, Own + One-pager", and "Add ModRetro, Hall of
+ * Fame, YouTube, Mail, Contacts on the second page"). Case Studies is the desk's alone again: "Remove the Case
+ * Studies app" (Dom, 3 Dec), of the phone. */
+export type PhoneApp = Exclude<AppId, 'about' | 'wallpapers' | 'terminal' | 'quicktime' | 'photobooth' | 'spotify' | 'weather' | 'investors' | 'portal' | 'arcade' | 'trash' | 'bench' | 'apps' | 'notepad' | 'dashboard' | 'folder'>
 
-export const PHONE_APPS: PhoneApp[] = ['messages', 'finder', 'notes', 'terminal', 'workspace', 'store', 'books', 'myvip', 'preview', 'updates']
+export const PHONE_APPS: PhoneApp[] = ['messages', 'finder', 'notes', 'workspace', 'store', 'books', 'myvip', 'preview', 'updates', 'write', 'mail', 'modretro', 'halloffame', 'youtube']
 
 /** Whether an app of the site's is one the phone has. */
 export const onPhone = (app: AppId | null | undefined): app is PhoneApp => (PHONE_APPS as unknown[]).includes(app)
@@ -64,7 +67,7 @@ export interface Sys extends Place {
 /** Where each app is when it is first opened. An iPhone's apps come back to
  * where they were last used: Notes inside FAQs, a step in from its first
  * screen, with the way back out showing. Contacts opens on its list. */
-const noStacks = (): Record<PhoneApp, string[]> => ({ messages: [], finder: [], notes: [FAQS_FOLDER], terminal: [], workspace: [], store: [], books: [], myvip: [], preview: [], updates: [] })
+const noStacks = (): Record<PhoneApp, string[]> => ({ messages: [], finder: [], notes: [FAQS_FOLDER], workspace: [], store: [], books: [], myvip: [], preview: [], updates: [], write: [], mail: [], modretro: [], halloffame: [], youtube: [] })
 
 export const sys = createStore<Sys>({ app: null, stacks: noStacks(), sheet: null, locked: true, recents: [], switcher: false, spotlight: false, motion: false, prev: null, origin: null })
 

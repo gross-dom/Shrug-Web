@@ -159,7 +159,7 @@ const FACE_IDS = [...require('fs').readFileSync(path.join(__dirname, '../../stor
   const chips = await page.locator(`${top('workspace')} .wsp-chip`).allTextContents()
   if (chips.includes('Notable Owners')) {
     await page.locator(`${top('workspace')} .wsp-chip`, { hasText: 'Notable Owners' }).tap(); await sleep(900)
-    say((await st())?.stacks?.workspace?.join() === 'owners' && (await page.locator(`${top('workspace')} .wsp-card`).count()) >= 1, 'Notable Owners, from the colors, is a screen of cards, each in its owner’s color')
+    say((await st())?.stacks?.workspace?.join() === 'owners' && (await page.locator(`${top('workspace')} .pp-page`).count()) >= 2, 'Notable Owners, from the colors, is the document itself, its pages in the reader')
     await page.goBack(); await sleep(800)
   }
   if (chips.includes('BTS')) {

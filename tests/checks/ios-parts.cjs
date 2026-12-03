@@ -190,9 +190,10 @@ const ringOf = (page) =>
     // PH-4: on its side, a menu fits the screen and sits over the foot bar
     t = await fresh('se1-land', 'still', { quiet: true })
     page = t.page
-    for (const [name, app, stack] of [['Notes More', 'notes', ['f:faqs']], ['Case Studies More', 'terminal', []]]) {
+    for (const [name, app, stack] of [['Notes More', 'notes', ['f:faqs']], ['Read Contents', 'books', ['r:frequently asked']]]) {
       await A.at(page, app, stack, null, 800)
-      // (each hangs from its bar: Notes' over a list, the terminal's over its log)
+      // (each hangs from its bar: Notes' over a list, a book's contents over its page. It was Case Studies' over its
+      // log until 3 Dec, when Case Studies left the phone)
       await page.locator(`${TOP} .ios-menu > button`).first().tap()
       await t.sleep(600)
       const menu = await page.evaluate(async (TOP) => {

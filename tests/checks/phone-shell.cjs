@@ -5,6 +5,7 @@
 // A frame  B lock over an app, reading  C back to the tab  D Lock Screen  E keyboard focus  F title
 // G App Switcher  H one press, one move  I history  J home bar  K lingering  L reload  M small things  N fit
 // O the edges (what a phone's browser paints its bars from)  P the glass (nothing see-through over a pane of it)
+// Q the Home Screen's two pages and the Dock (Dom, 3 Dec)
 const A = require('./lib.cjs')
 const path = require('path')
 const BASE = process.argv[2] && /^https?:/.test(process.argv[2]) ? process.argv[2] : process.env.BASE || 'http://127.0.0.1:5173/'
@@ -52,8 +53,8 @@ const touchOf = (t) => ({
       const lay = await A.layout(p)
       const lock = await p.evaluate(() => { const r = document.querySelector('.sb-lock__hint').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight + 0.5 && r.left >= 0 && r.right <= innerWidth + 0.5 })
       await A.unlock(p)
-      // everything on the Home Screen can be got to (where it scrolls, by scrolling)
-      const home = await p.evaluate(() => [...document.querySelectorAll('.sb-home .sb-icon, .sb-home .sb-widget, .sb-home .sb-search')].filter((el) => getComputedStyle(el).display !== 'none').map((el) => { el.scrollIntoView({ block: 'nearest' }); const r = el.getBoundingClientRect(); return r.top >= -0.5 && r.bottom <= innerHeight + 0.5 && r.left >= -0.5 && r.right <= innerWidth + 0.5 ? null : (el.getAttribute('aria-label') || el.textContent).trim().slice(0, 14) }).filter(Boolean))
+      // everything on the Home Screen can be got to (where it scrolls, by scrolling; on the second page, by bringing that page into view)
+      const home = await p.evaluate(() => [...document.querySelectorAll('.sb-home .sb-icon, .sb-home .sb-widget, .sb-home .sb-search')].filter((el) => getComputedStyle(el).display !== 'none').map((el) => { const page = el.closest('.sb-page'); (page && getComputedStyle(page).display !== 'contents' ? page : el).scrollIntoView({ block: 'nearest', inline: 'start' }); const r = el.getBoundingClientRect(); return r.top >= -0.5 && r.bottom <= innerHeight + 0.5 && r.left >= -0.5 && r.right <= innerWidth + 0.5 ? null : (el.getAttribute('aria-label') || el.textContent).trim().slice(0, 14) }).filter(Boolean))
       await A.at(p, 'messages', ['c:group'])
       const chat = await p.evaluate(() => { const f = document.querySelector('.sb-slot[data-front] textarea, .sb-slot[data-front] input'); const b = document.querySelector('.sb-homebar'); const inside = (el) => { const r = el.getBoundingClientRect(); return r.height > 0 && r.top >= 0 && r.bottom <= innerHeight + 0.5 }; f?.focus(); return { field: !!f && inside(f), bar: inside(b), page: document.scrollingElement.scrollTop + window.scrollY } })
       say(lay === 'phone-bleed' && lock && home.length === 0 && chat.field && chat.bar && chat.page === 0, `${w}x${h}: edge to edge, nothing below the window, nothing out of reach`, JSON.stringify({ lay, lock, home, chat }))
@@ -263,9 +264,9 @@ const touchOf = (t) => ({
     await A.at(p, 'finder', ['co:Varda']); titles.company = await p.title()
     await A.at(p, 'finder', ['me']); titles.mine = await p.title()
     await A.at(p, 'notes', ['f:faqs', 'n:3']); titles.note = await p.title()
-    await A.at(p, 'terminal', []); titles.terminal = await p.title()
+    await A.at(p, 'write', []); titles.write = await p.title()
     // No emoticon in the tab: the name alone on the Lock and Home Screens
-    const want = { lock: 'Shrug', home: 'Shrug', chat: 'Testimonials · Messages · Shrug', contacts: 'Portfolio · Contacts · Shrug', company: 'Varda · Contacts · Shrug', mine: 'Shrug Capital · Contacts · Shrug', note: 'Where do the products come from? · Notes · Shrug', terminal: 'Case Studies · Shrug' }
+    const want = { lock: 'Shrug', home: 'Shrug', chat: 'Testimonials · Messages · Shrug', contacts: 'Portfolio · Contacts · Shrug', company: 'Varda · Contacts · Shrug', mine: 'Shrug Capital · Contacts · Shrug', note: 'Where do the products come from? · Notes · Shrug', write: 'Write · Shrug' }
     say(Object.keys(want).every((k) => titles[k] === want[k]), 'the page is titled by where the phone is', JSON.stringify(titles))
     say(Object.values(titles).every((title) => !/ツ/.test(title)), 'and no title has the shrug emoticon in it')
     await t.ctx.close()
@@ -276,7 +277,7 @@ const touchOf = (t) => ({
     const t = await fresh('iphone')
     const p = t.page
     await A.unlock(p)
-    for (const [app, stack] of [['notes', ['f:faqs']], ['terminal', []], ['finder', ['co:Varda']]]) await A.at(p, app, stack, null, 700)
+    for (const [app, stack] of [['notes', ['f:faqs']], ['write', []], ['finder', ['co:Varda']]]) await A.at(p, app, stack, null, 700)
     const key = p.locator('.sb-homebar__key', { hasText: 'App Switcher' })
     await key.focus()
     await p.keyboard.press('Shift'); await p.waitForTimeout(150)
@@ -313,7 +314,7 @@ const touchOf = (t) => ({
     const pan = await p.evaluate(() => { const a = document.querySelector('.sb-apps'); return { at: a.dataset.at, pan: parseFloat(a.dataset.pan), stride: a.offsetWidth * 0.76 } })
     say(pan.at === '1' && Math.abs(pan.pan - pan.stride) < 1, 'panned to the second card and turned, it still rests on that card', JSON.stringify(pan))
     const second = await mine()
-    say(second.closes.join() === 'Close Case Studies' && second.names.join() === 'Case Studies', 'and the name and the ✕ showing are that card\'s', JSON.stringify(second))
+    say(second.closes.join() === 'Close Write' && second.names.join() === 'Write', 'and the name and the ✕ showing are that card\'s', JSON.stringify(second))
     await p.setViewportSize({ width: 393, height: 760 }); await p.waitForTimeout(600)
     // Delete closes the card that has the keyboard; the close button closes another
     const before = await p.evaluate(() => document.querySelectorAll('.sb-card__hit').length)
@@ -348,7 +349,7 @@ const touchOf = (t) => ({
       document.addEventListener('pointerdown', on, true)
     }), [points, times])
     const cases = [
-      ['Contacts in the Dock', '.sb-dock .sb-icon[aria-label^="Contacts"]', async () => {}],
+      ['WS in the Dock', '.sb-dock .sb-icon[aria-label^="WS"]', async () => {}],
       ['the Portfolio folder', '.sb-folder', async () => {}],
       ['Back in a note', '.sb-slot[data-front] .ios-page[data-pos="top"] button[aria-label="Back"]', async () => { await A.at(p, 'notes', ['f:faqs', 'n:1']) }],
     ]
@@ -408,7 +409,7 @@ const touchOf = (t) => ({
       const took = await apart; await q.waitForTimeout(1300); return took
     }
     const landed = () => q.evaluate(() => { const a = document.activeElement; const place = history.state.shrug; return { app: place.app, depth: place.app ? place.stacks[place.app].length : -1, typing: !!a?.matches?.('input, textarea'), on: (a?.className ?? '').toString().slice(0, 24) } })
-    for (const [name, sel, gap, depth] of [['Notes', '.sb-dock .sb-icon[aria-label^="Notes"]', 300, 1], ['Contacts', '.sb-dock .sb-icon[aria-label^="Contacts"]', 480, 0], ['Case Studies', '.sb-grid > .sb-icon[aria-label^="Case Studies"]', 300, 0]]) {
+    for (const [name, sel, gap, depth] of [['Notes', '.sb-dock .sb-icon[aria-label^="Notes"]', 300, 1], ['WS', '.sb-dock .sb-icon[aria-label^="WS"]', 480, 0], ['Write', '.sb-grid > .sb-icon[aria-label^="Write"]', 300, 0]]) {
       await A.at(q, null, [], null, 800)
       const took = await twice(await mid(q, sel), gap)
       const got = await landed()
@@ -426,17 +427,17 @@ const touchOf = (t) => ({
     const f = await fresh({ w: 1280, h: 900, dpr: 1 }, 'still&phone')
     await f.page.addStyleTag({ content: '.sb-banner{display:none!important}' })
     await A.unlock(f.page); await f.page.waitForTimeout(700)
-    const icon = await mid(f.page, '.sb-dock .sb-icon[aria-label^="Contacts"]')
+    const icon = await mid(f.page, '.sb-dock .sb-icon[aria-label^="Notes"]')
     await f.page.mouse.move(...icon); await f.page.mouse.down(); await f.page.mouse.up(); await f.page.waitForTimeout(220)
     await f.page.mouse.down({ clickCount: 2 }); await f.page.mouse.up({ clickCount: 2 }); await f.page.waitForTimeout(1400)
     const framed = await f.page.evaluate(() => ({ lay: document.querySelector('.ph')?.className, app: history.state.shrug.app, keyboard: !!document.querySelector('.ph[data-softkb]'), typing: !!document.activeElement?.matches?.('input, textarea') }))
-    say(/ph--framed/.test(framed.lay || '') && framed.app === 'finder' && !framed.keyboard && !framed.typing, 'in its frame on a computer, a double-click on an app opens it and does not bring the keyboard up', JSON.stringify(framed))
+    say(/ph--framed/.test(framed.lay || '') && framed.app === 'notes' && !framed.keyboard && !framed.typing, 'in its frame on a computer, a double-click on an app opens it and does not bring the keyboard up', JSON.stringify(framed))
     await f.ctx.close()
 
     // with motion turned down too
     const r = await fresh('iphone', 'still', { reducedMotion: true })
     await A.unlock(r.page); await r.page.waitForTimeout(700)
-    const at = await mid(r.page, '.sb-dock .sb-icon[aria-label^="Contacts"]')
+    const at = await mid(r.page, '.sb-dock .sb-icon[aria-label^="WS"]')
     const watching = r.page.evaluate(() => new Promise((done) => { document.addEventListener('pointerdown', () => setTimeout(() => done(document.querySelector('.ph').hasAttribute('data-moving')), 70), { capture: true, once: true }) }))
     await r.touch.tap(...at)
     say(await watching, 'with motion turned down the same holds')
@@ -630,7 +631,8 @@ const touchOf = (t) => ({
     const one = await p.evaluate(() => { const links = document.querySelectorAll('.sb-home a.sb-icon').length; const b = [...document.querySelectorAll('.sb-grid > button.sb-icon')].find((el) => /^One-pager/.test(el.getAttribute('aria-label') ?? '')); return { links, name: b?.getAttribute('aria-label') ?? null, says: b?.textContent.replace(/\s+/g, ' ').trim() ?? null } })
     say(one.links === 0 && one.name === 'One-pager' && !/new tab/.test(one.says ?? ''), 'the One-pager icon is an app’s: it says nothing of a new tab, and nothing on the Home Screen is a link out', JSON.stringify(one))
     const vip = await p.evaluate(() => { const b = document.querySelector('.sb-dock > button.sb-icon:last-child'); return b && { name: b.getAttribute('aria-label'), shown: getComputedStyle(b.querySelector('.sb-icon__name')).display } })
-    say(!!vip && /^WS\b/.test(vip.name ?? '') && vip.shown === 'none', 'WS, the last icon in the Dock, is an app too, named on the button itself (the Dock shows no names)', JSON.stringify(vip))
+    // (.VIP is the last in the Dock since 3 Dec: Dom, "Tray should be Messages, Notes, WS, VIP")
+    say(!!vip && /^\.VIP\b/.test(vip.name ?? '') && vip.shown === 'none', '.VIP, the last icon in the Dock, is an app too, named on the button itself (the Dock shows no names)', JSON.stringify(vip))
     const words = await p.evaluate(() => document.querySelector('.sb-chat__count .sr-only').textContent)
     say(/No one has replied yet|\d+ of 80 ha(s|ve) replied/.test(words) && !/^1 of 80 have/.test(words), 'the widget counts in a sentence', words)
     // the first banner of a visit is not held back
@@ -687,7 +689,7 @@ const touchOf = (t) => ({
     // the only open app flicked away: Back is not left a step that changes nothing
     const q = await fresh('iphone')
     await A.unlock(q.page); await q.page.waitForTimeout(600)
-    await q.touch.tap(...(await mid(q.page, '.sb-dock .sb-icon[aria-label^="Contacts"]'))); await q.page.waitForTimeout(1200)
+    await q.touch.tap(...(await mid(q.page, '.sb-dock .sb-icon[aria-label^="WS"]'))); await q.page.waitForTimeout(1200)
     await q.page.locator('.sb-homebar__key', { hasText: 'App Switcher' }).focus(); await q.page.keyboard.press('Enter'); await q.page.waitForTimeout(900)
     await q.page.evaluate(() => document.querySelector('.sb-slot__close').click()); await q.page.waitForTimeout(1300)
     const h = await q.page.evaluate(() => ({ n: history.state.n, app: history.state.shrug.app, over: history.state.shrug.over ?? null, on: !!document.querySelector('.sb-apps[data-switcher]') }))
@@ -707,7 +709,7 @@ const touchOf = (t) => ({
     say(clock[0] >= 0 && clock[1] <= 280, 'at 280 wide the clock fits', JSON.stringify(clock))
     await A.unlock(p)
     const names = await p.evaluate(() => { const els = [...document.querySelectorAll('.sb-grid > .sb-icon .sb-icon__name')].map((n) => n.getBoundingClientRect()).sort((a, b) => a.top - b.top || a.left - b.left); const bad = []; for (let i = 1; i < els.length; i++) if (Math.abs(els[i].top - els[i - 1].top) < 4 && els[i].left < els[i - 1].right - 0.5) bad.push(i); return { n: els.length, bad } })
-    // (two names on the grid, with VIP in the Dock: Case Studies and the one-pager)
+    // (the row of four on the first page: Read, Write, Own and the one-pager)
     say(names.n >= 2 && names.bad.length === 0, 'and no icon name runs into the next', JSON.stringify(names))
     await t.ctx.close()
 
@@ -752,7 +754,7 @@ const touchOf = (t) => ({
     try { await s.cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 0, bottom: 21, left: 59, right: 59 } }) } catch { inset = false }
     await s.page.waitForTimeout(500)
     await A.unlock(s.page); await s.page.waitForTimeout(700)
-    const edge = await s.page.evaluate(() => { const out = []; for (const el of document.querySelectorAll('.sb-home .sb-icon, .sb-home .sb-widget, .sb-home .sb-search, .sb-homebar')) { if (el.closest('[inert]') || getComputedStyle(el).display === 'none') continue; const r = el.getBoundingClientRect(); if (r.width && (r.left < 58.5 || r.right > innerWidth - 58.5)) out.push((el.getAttribute('aria-label') || el.className).toString().slice(0, 16)) } const dock = document.querySelector('.sb-dock').getBoundingClientRect(); const over = [...document.querySelectorAll('.sb-grid > *')].filter((el) => { const r = el.getBoundingClientRect(); return r.width && r.right > dock.left + 0.5 }).length; return { out, over } })
+    const edge = await s.page.evaluate(() => { const out = []; for (const el of document.querySelectorAll('.sb-home .sb-icon, .sb-home .sb-widget, .sb-home .sb-search, .sb-homebar')) { if (el.closest('[inert]') || el.closest('.sb-page:not([data-on])') || getComputedStyle(el).display === 'none') continue; const r = el.getBoundingClientRect(); if (r.width && (r.left < 58.5 || r.right > innerWidth - 58.5)) out.push((el.getAttribute('aria-label') || el.className).toString().slice(0, 16)) } const dock = document.querySelector('.sb-dock').getBoundingClientRect(); const over = [...document.querySelectorAll('.sb-page[data-on] .sb-grid > *')].filter((el) => { const r = el.getBoundingClientRect(); return r.width && r.right > dock.left + 0.5 }).length; return { out, over } })
     say(!inset || (edge.out.length === 0 && edge.over === 0), 'on its side, the Home Screen keeps inside the bands at the ends and the Dock covers nothing', inset ? JSON.stringify(edge) : 'insets cannot be emulated here')
     await s.page.screenshot({ path: path.join(OUT, 'fix-safe-side.png') })
     await s.ctx.close()
@@ -787,10 +789,11 @@ const touchOf = (t) => ({
     await A.at(p, 'messages', ['c:group'], null, 900)
     e = await read()
     say(side(e, 'top').colour === 'rgb(255, 255, 255)' && side(e, 'foot').colour === 'rgb(255, 255, 255)' && e.html === 'rgb(255, 255, 255)' && e.meta === '#ffffff', 'in a white app both are white, at once', JSON.stringify([side(e, 'top').colour, side(e, 'foot').colour, e.html, e.meta]))
-    await A.at(p, 'terminal', [], null, 900)
+    // (in .VIP, which is dark: Case Studies, which this was held to, is not on the phone since 3 Dec)
+    await A.at(p, 'myvip', [], null, 900)
     e = await read()
     const dark = side(e, 'top').colour
-    say(dark === side(e, 'foot').colour && !['rgb(255, 255, 255)', 'rgb(15, 17, 48)'].includes(dark) && dark.match(/\d+/g).every((c) => +c < 40), 'in the terminal both are its dark ground', dark)
+    say(dark === side(e, 'foot').colour && !['rgb(255, 255, 255)', 'rgb(15, 17, 48)'].includes(dark) && dark.match(/\d+/g).every((c) => +c < 40), 'in .VIP both are its dark ground', dark)
     await A.at(p, 'messages', ['c:group'], 'details', 1000)
     e = await read()
     say(side(e, 'top').colour !== 'rgb(255, 255, 255)' && side(e, 'top').colour.match(/\d+/g).every((c) => +c < 255 && +c > 150), 'under a sheet the top is the app\'s ground with the sheet\'s shade over it', `${side(e, 'top').colour} / ${side(e, 'foot').colour}`)
@@ -862,6 +865,98 @@ const touchOf = (t) => ({
     say((await st(p)).place?.sheet === 'folder:portfolio' && showing.length > 3 && showing.every(([, blur]) => blur >= 11.9), 'Back from a company to its folder: the Home Screen behind is out of focus from the first frame it is seen', JSON.stringify(showing.slice(0, 5)))
     say(A.realErrors(t.errors).length === 0, 'no errors', A.realErrors(t.errors).slice(0, 2).join(' | '))
     await t.ctx.close()
+  })
+
+  // ---- Q. The Home Screen's two pages, the row of four and the Dock (Dom, 3 Dec: "At the bottom the four apps should
+  // be Read, Write, Own + One-pager", "Add ModRetro, Hall of Fame, YouTube, Mail, Contacts on the second page (a swipe
+  // away)", "Tray should be Messages, Notes, WS, VIP", and "Remove the Case Studies app")
+  await section('Q', 'the pages', async () => {
+    const t = await fresh('iphone')
+    const p = t.page
+    await p.addStyleTag({ content: '.sb-banner{display:none!important}' })
+    await A.unlock(p); await p.waitForTimeout(600)
+    const home = () => p.evaluate(() => {
+      const strip = document.querySelector('.sb-pages')
+      const names = (sel) => [...document.querySelectorAll(sel)].map((el) => el.getAttribute('aria-label').replace(/, \d+ unread$/, ''))
+      const pages = [...document.querySelectorAll('.sb-page')].map((pg) => ({ label: pg.getAttribute('aria-label'), role: pg.getAttribute('role'), left: Math.round(pg.getBoundingClientRect().left), apps: names(`.sb-page[data-page="${pg.dataset.page}"] .sb-grid > .sb-icon`), widgets: pg.querySelectorAll('.sb-widget, .sb-folder').length }))
+      const pill = document.querySelector('.sb-search')
+      const dock = document.querySelector('.sb-dock').getBoundingClientRect()
+      return { at: Math.round(strip.scrollLeft / strip.clientWidth * 100) / 100, pages, dock: names('.sb-dock > .sb-icon'), dockNames: [...document.querySelectorAll('.sb-dock .sb-icon__name')].filter((n) => getComputedStyle(n).display !== 'none').length, dockAt: [Math.round(dock.left), Math.round(dock.top)], pill: { dots: pill.hasAttribute('data-dots'), name: pill.textContent.trim(), on: [...pill.querySelectorAll('.sb-search__dots i')].map((i) => (i.hasAttribute('data-on') ? 1 : 0)).join('') }, caseStudies: document.querySelectorAll('.sb-home [aria-label^="Case Studies"]').length }
+    })
+    let h = await home()
+    say(h.pages.length === 2 && h.pages[0].label === 'Page 1 of 2' && h.pages[1].label === 'Page 2 of 2' && h.pages.every((pg) => pg.role === 'group') && h.at === 0, 'the Home Screen has two pages, side by side, each a group a screen reader names ("Page 1 of 2"), and opens on the first', JSON.stringify(h.pages.map((pg) => [pg.label, pg.left])))
+    say(h.pages[0].widgets === 3 && h.pages[0].apps.join() === 'Read,Write,Own,One-pager', 'the first page keeps its widget and its two folders, and its row of four is Read, Write, Own and the One-pager, in that order', JSON.stringify(h.pages[0]))
+    say(h.pages[1].widgets === 0 && h.pages[1].apps.join() === 'ModRetro,Hall of Fame,YouTube,Mail,Contacts', 'the second page is ModRetro, Hall of Fame, YouTube, Mail and Contacts, in that order', JSON.stringify(h.pages[1]))
+    say(h.dock.join() === 'Messages,Notes,WS,.VIP' && h.dockNames === 0, 'the Dock is Messages, Notes, WS and .VIP, with no names under them', JSON.stringify(h.dock))
+    say(h.caseStudies === 0, 'and Case Studies is nowhere on the Home Screen')
+    const second = await p.evaluate(() => { const a = document.querySelector('.sb-page[data-page="1"] .sb-grid').getBoundingClientRect(); const b = document.querySelector('.sb-page[data-page="0"] .sb-grid').getBoundingClientRect(); const first = document.querySelector('.sb-page[data-page="1"] .sb-icon').getBoundingClientRect(); return { top: Math.round(a.top - b.top), icon: Math.round(first.top - a.top), left: Math.round(first.left - a.left - innerWidth) } })
+    say(second.top === 0 && second.icon === 0, 'the second page\'s icons are in the grid from its top, where the first page\'s widget begins', JSON.stringify(second))
+    say(!h.pill.dots && h.pill.name === 'Search', 'at rest the pill over the Dock says Search', JSON.stringify(h.pill))
+    // a finger swipes the pages sideways and lets go: they settle on the second, and the Dock does not move
+    const dockBefore = h.dockAt
+    await t.touch.path(Array.from({ length: 13 }, (_, i) => [330 - i * 22, 560 + i * 0.3]), 18)
+    await p.waitForTimeout(500)
+    h = await home()
+    say(h.at === 1 && JSON.stringify(h.dockAt) === JSON.stringify(dockBefore), 'swiped from right to left, the pages settle on the second, and the Dock stays where it was', JSON.stringify({ at: h.at, dock: h.dockAt, dockBefore }))
+    say(h.pill.dots && h.pill.on === '01' && h.pill.name === 'Search', 'while the pages move the pill shows the dots, the second lit, and is still named Search', JSON.stringify(h.pill))
+    await p.waitForTimeout(1600)
+    h = await home()
+    say(!h.pill.dots, 'and once they have settled it says Search again', JSON.stringify(h.pill))
+    // a short drag, held still and let go, goes back (a quick one is a flick, and turns the page, as on an iPhone)
+    await t.touch.path([...Array.from({ length: 6 }, (_, i) => [120 + i * 12, 560]), ...Array(10).fill([180, 560])], 30)
+    await p.waitForTimeout(900)
+    h = await home()
+    say(h.at === 1, 'a short drag let go goes back to the page it was on', JSON.stringify(h.at))
+    // an app opened from the second page is put away onto the second page
+    await t.touch.tap(...(await mid(p, '.sb-page[data-page="1"] .sb-icon[aria-label^="Contacts"]'))); await p.waitForTimeout(1300)
+    const opened = (await st(p)).place?.app
+    await t.touch.path([[196, 752], [196, 700], [196, 620], [196, 560]], 16); await p.waitForTimeout(1200)
+    h = await home()
+    say(opened === 'finder' && h.at === 1, 'Contacts opens from the second page, and put away it goes back to the second page', JSON.stringify({ opened, at: h.at }))
+    // a flick up the home indicator on the Home Screen itself goes back to the first page
+    await t.touch.path([[196, 752], [196, 700], [196, 620], [196, 560]], 16); await p.waitForTimeout(1000)
+    say((await home()).at === 0, 'a flick up the home indicator with nothing open takes it back to the first page, as an iPhone does')
+    // the keyboard reaches the second page: what on it takes the keyboard brings it into view
+    await p.focus('.sb-page[data-page="1"] .sb-icon[aria-label^="Mail"]'); await p.waitForTimeout(900)
+    say((await home()).at === 1, 'the keyboard reaches the second page, and brings it into view')
+    await p.focus('.sb-page[data-page="0"] .sb-icon[aria-label^="Read"]'); await p.waitForTimeout(900)
+    say((await home()).at === 0, 'and back on the first')
+    // a reload is the phone starting over: the first page
+    await p.focus('.sb-page[data-page="1"] .sb-icon[aria-label^="Mail"]'); await p.waitForTimeout(900)
+    await p.reload({ waitUntil: 'load' }); await p.waitForTimeout(1800)
+    if (await p.$('.sb-lock:not([data-leaving])')) await A.unlock(p)
+    say((await home()).at === 0, 'a reload opens the phone on its first page')
+    say(A.realErrors(t.errors).length === 0, 'no errors', A.realErrors(t.errors).slice(0, 2).join(' | '))
+    await t.ctx.close()
+
+    // with less motion asked for, the keyboard takes it to the second page at once
+    const r = await fresh('iphone', 'still', { reducedMotion: true })
+    await A.unlock(r.page); await r.page.waitForTimeout(600)
+    await r.page.focus('.sb-page[data-page="1"] .sb-icon[aria-label^="YouTube"]'); await r.page.waitForTimeout(60)
+    say(await r.page.evaluate(() => { const s = document.querySelector('.sb-pages'); return s.scrollLeft === s.clientWidth }), 'with less motion asked for, the second page is there at once, with no glide')
+    await r.ctx.close()
+
+    // on its side, the pages are there too, the second page's icons in the grid at its top
+    const s = await fresh({ w: 852, h: 393, touch: true, dpr: 1 })
+    await A.unlock(s.page); await s.page.waitForTimeout(600)
+    await s.page.focus('.sb-page[data-page="1"] .sb-icon[aria-label^="Contacts"]'); await s.page.waitForTimeout(900)
+    const side = await s.page.evaluate(() => { const strip = document.querySelector('.sb-pages'); const icons = [...document.querySelectorAll('.sb-page[data-page="1"] .sb-icon')].map((i) => i.getBoundingClientRect()); const dock = document.querySelector('.sb-dock').getBoundingClientRect(); return { at: strip.scrollLeft / strip.clientWidth, row: new Set(icons.map((r) => Math.round(r.top))).size, inside: icons.every((r) => r.left >= 0 && r.right <= dock.left) } })
+    say(side.at === 1 && side.row === 1 && side.inside, 'on its side the second page is a swipe away too, its five in one row clear of the Dock', JSON.stringify(side))
+    await s.ctx.close()
+
+    // Case Studies is not on the phone: search does not find it as an app, and an address that names it lands where
+    // one that names an app the phone does not have does (Photo Booth's), the desk keeping it
+    const c = await fresh('iphone')
+    await A.unlock(c.page)
+    await c.page.locator('.sb-search').click(); await c.page.waitForSelector('.spot-input'); await c.page.waitForTimeout(400)
+    await c.page.fill('.spot-input', 'case studies'); await c.page.waitForTimeout(400)
+    const found = await c.page.evaluate(() => [...document.querySelectorAll('.spot-row__title')].map((r) => r.textContent.trim()))
+    say(!found.includes('Case Studies'), 'search finds no Case Studies app', JSON.stringify(found))
+    await c.ctx.close()
+    const land = async (open) => { const u = await fresh('iphone', `still&open=${open}`); await u.page.waitForTimeout(1200); const at = await st(u.page); await u.ctx.close(); return { app: at.place?.app ?? null, locked: at.locked } }
+    const cs = await land('case-studies')
+    const pb = await land('photo-booth')
+    say(JSON.stringify(cs) === JSON.stringify(pb) && cs.app === null, 'an address that names Case Studies lands where one that names Photo Booth does', JSON.stringify({ cs, pb }))
   })
 
   await browser.close()

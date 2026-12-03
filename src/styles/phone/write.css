@@ -1,0 +1,238 @@
+/* Write on the phone (src/phone/apps/Write.tsx): Pages for iPhone. Its document browser, each essay's first page
+   small over its name and its day, on the gray Pages lays its documents on; and an essay open to read, its words the
+   width of the screen. The page's letters are the desk's (desk/essays.css: Helvetica Neue, its sizes in the same
+   proportion to one another), at the size a phone is read at. */
+
+.wrp-files {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 26px 22px;
+  margin: 0;
+  padding: 10px var(--edge, 16px) 24px;
+  list-style: none;
+}
+
+.wrp-file {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--label);
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.wrp-file:active .wrp-thumb {
+  filter: brightness(0.9);
+}
+
+/* (a US Letter page, 8.5 by 11, as Pages draws a document's first page) */
+.wrp-thumb {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 612 / 792;
+  overflow: hidden;
+  border-radius: 3px;
+  background: #fff;
+  box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.14), 0 3px 10px rgb(0 0 0 / 0.1);
+}
+
+.wrp-thumb__page {
+  position: absolute;
+  text-align: left;
+  top: 0;
+  left: 0;
+  box-sizing: border-box;
+  width: 612px;
+  height: 792px;
+  padding: 72px;
+  font-size: 11px;
+  pointer-events: none;
+}
+
+.wrp-file__name {
+  margin-top: 9px;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.wrp-file__date {
+  margin-top: 2px;
+  color: var(--label-2);
+  font-size: 13px;
+  line-height: 1.25;
+}
+
+/* ---- The words, on a page (the first page's, and an essay's open to read) */
+
+.wrp-text {
+  color: #111;
+  font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  line-height: 1.3;
+  overflow-wrap: break-word;
+}
+
+.wrp-text p,
+.wrp-text h2,
+.wrp-text h3,
+.wrp-text h4,
+.wrp-text blockquote,
+.wrp-text figure {
+  margin: 0;
+}
+
+.wrp-title {
+  display: block;
+  font-size: 2.73em;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+}
+
+.wrp-thumb__page .wrp-title {
+  padding-bottom: 6px;
+}
+
+.wrp-subtitle {
+  padding-bottom: 1.27em;
+  color: #5c5c5c;
+  font-size: 1.9em;
+  line-height: 1.2;
+}
+
+.wrp-byline {
+  padding-bottom: 1.6em;
+  color: #6a6a6a;
+  font-size: 0.82em;
+}
+
+.wrp-over {
+  display: block;
+  margin-bottom: 0.4em;
+  color: #6a6a6a;
+  font-size: 0.5em;
+  font-weight: 400;
+  letter-spacing: 0.06em;
+}
+
+.wrp-part {
+  padding: 1.2em 0 0.3em;
+  font-size: 1.64em;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.wrp-section {
+  padding: 1em 0 0.4em;
+  font-size: 1.45em;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.wrp-section .wrp-over {
+  font-size: 0.56em;
+}
+
+.wrp-deck {
+  padding-bottom: 0.8em;
+  color: #5c5c5c;
+  font-style: italic;
+}
+
+.wrp-body {
+  padding-bottom: 0.8em;
+}
+
+.wrp-quote {
+  margin: 0.4em 0 1.2em;
+  padding-left: 0.9em;
+  border-left: 3px solid #111;
+  font-size: 1.25em;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.wrp-quote__by {
+  margin-top: 0.3em;
+  font-size: 0.8em;
+  font-weight: 400;
+}
+
+.wrp-quote__label {
+  margin-top: 0.5em;
+  color: #6a6a6a;
+  font-size: 0.55em;
+  font-weight: 400;
+  letter-spacing: 0.06em;
+}
+
+.wrp-picture {
+  padding: 0.4em 0 1.2em;
+}
+
+.wrp-picture img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 2px;
+  background: #ececec;
+}
+
+.wrp-picture figcaption {
+  margin-top: 0.5em;
+  color: #6a6a6a;
+  font-size: 0.82em;
+}
+
+/* (on the small first page a picture is no taller than the desk sets one, 360 points: src/apps/Essays.tsx) */
+.wrp-thumb__page .wrp-picture img {
+  width: auto;
+  max-width: 100%;
+  max-height: 360px;
+}
+
+/* ---- An essay, open to read: on white, its words the width of the screen and at a phone's size */
+
+.wrp-essay {
+  display: block;
+  padding: 0 20px 24px;
+  font-size: 17px;
+  line-height: 1.45;
+}
+
+.wrp-essay .wrp-subtitle {
+  font-size: 20px;
+  line-height: 1.3;
+}
+
+.wrp-essay .wrp-byline {
+  font-size: 14px;
+}
+
+.wrp-essay .wrp-part {
+  font-size: 26px;
+}
+
+.wrp-essay .wrp-section {
+  font-size: 21px;
+}
+
+.wrp-essay .wrp-over {
+  font-size: 11px;
+}
+
+.wrp-essay .wrp-quote {
+  font-size: 21px;
+}
+
+.wrp-essay .wrp-quote__label {
+  font-size: 11px;
+}

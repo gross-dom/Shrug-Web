@@ -8,15 +8,35 @@ import { NotesApp } from './Notes'
 import { OnePagerApp, UpdatesApp } from './Papers'
 import { MyVipApp } from './MyVip'
 import { ArtStoreApp } from './Shop'
-import { TerminalApp } from './Terminal'
 import { WorkspaceApp, workspaceFirst } from './Workspace'
+import { MailApp } from './Mail'
+import { WriteApp } from './Write'
+import { Screen } from '../ui'
 
 // The apps on the phone: each of the desktop's windows, as the iPhone app it
 // corresponds to, under that app's own name. What is in each (the portfolio,
 // the FAQs) is named on its widget: the portfolio is kept in Contacts, a
-// company to a row and a section to a vertical. Case Studies is Shrug's own
-// app and keeps its own name. (VIP is in the Dock beside these and is not one
-// of them: it is a link to the points site, drawn by Springboard.tsx.)
+// company to a row and a section to a vertical. (Case Studies is the desk's
+// alone since 3 Dec: Dom, "Remove the Case Studies app", of the phone.)
+
+// ---- STAND-INS: ModRetro, Hall of Fame and YouTube ----
+// Helper APPS is drawing these three as phone apps in another worktree (src/phone/apps/ModRetro.tsx,
+// HallOfFame.tsx, YouTube.tsx: `ModRetroApp`, `HallOfFameApp`, `YouTubeApp`). Until theirs is merged each is
+// a plain screen with its name and nothing more, so that the Home Screen's second page, search, the addresses
+// and the crossing can be built and held now. AT MERGE: delete these three and import the real ones; the
+// roster below names them in one line each.
+const standIn = (title: string) =>
+  function StandIn() {
+    return (
+      <Screen title={title} large>
+        {null}
+      </Screen>
+    )
+  }
+const ModRetroApp = standIn('ModRetro')
+const HallOfFameApp = standIn('Hall of Fame')
+const YouTubeApp = standIn('YouTube')
+// ---- end of the stand-ins ----
 
 /** What a screen is drawn on, as the status bar and the browser's bars are told it (src/phone/chrome.ts). */
 export interface FirstScreen {
@@ -42,7 +62,6 @@ export const PHONE: Record<PhoneApp, PhoneAppSpec> = {
   finder: { label: 'Contacts', Root: ContactsApp, first: contactsFirst },
   // A note is a white page; the lists of them are on the gray that inset lists sit on
   notes: { label: 'Notes', Root: NotesApp, first: (top) => ({ tone: top && /^[nu]:/.test(top) ? 'plain' : 'grouped' }) },
-  terminal: { label: 'Case Studies', Root: TerminalApp, first: () => ({ tone: 'dark' }), eager: true },
   // WS (it was called Workspace until 1 Dec) is the studio: paper, then whichever color is picked (apps/Workspace.tsx)
   workspace: { label: 'WS', Root: WorkspaceApp, first: workspaceFirst },
   // The stores are set on the pale gray Apple's own store is (apps/Shop.tsx, Product.tsx, Books.tsx)
@@ -56,16 +75,28 @@ export const PHONE: Record<PhoneApp, PhoneAppSpec> = {
   // the folder kept for Shrug's LPs (apps/Papers.tsx)
   preview: { label: 'One-pager', Root: OnePagerApp, first: () => ({ tone: 'grouped' }) },
   updates: { label: 'Updates', Root: UpdatesApp, first: () => ({ tone: 'grouped' }) },
+  // Write is Pages for iPhone: the essays as documents to browse, and one opened to read (apps/Write.tsx)
+  write: { label: 'Write', Root: WriteApp, first: (top) => ({ tone: top ? 'plain' : 'grouped' }) },
+  // Mail asks for its passcode first, as an iPhone's own lock does; its lists are white (apps/Mail.tsx)
+  mail: { label: 'Mail', Root: MailApp, first: () => ({ tone: 'plain' }), eager: true },
+  // (the three helper APPS is drawing: names as the desk has them)
+  modretro: { label: 'ModRetro', Root: ModRetroApp },
+  halloffame: { label: 'Hall of Fame', Root: HallOfFameApp },
+  youtube: { label: 'YouTube', Root: YouTubeApp },
 }
 
-/** In the Dock, left to right: the apps that are always to hand. Workspace is the fourth (where VIP's link was). */
-export const DOCKED: PhoneApp[] = ['messages', 'finder', 'notes', 'workspace']
+/** In the Dock, left to right (Dom, 3 Dec: "Tray should be Messages, Notes, WS, VIP"). VIP is .VIP, under its
+ * icon from the desk's Dock; a Dock shows no names. Contacts is on the second page now. */
+export const DOCKED: PhoneApp[] = ['messages', 'notes', 'workspace', 'myvip']
 
-/** On the Home Screen itself, under the widgets: Case Studies, the one-pager, ArtStore and Books, which fill the row. */
-export const ON_HOME: PhoneApp[] = ['terminal', 'preview', 'store', 'books']
+/** On the Home Screen's first page, under the widgets, the row of four (Dom, 3 Dec: "At the bottom the four apps
+ * should be Read, Write, Own + One-pager"), in his order. */
+export const ON_HOME: PhoneApp[] = ['books', 'write', 'store', 'preview']
 
-/** The apps with no icon on the Home Screen: My VIP and Updates. It has no place left for them on a phone as
- * short as most are with a browser's bars about them (a sixth row runs into the Dock), so they are opened from
- * where they are wanted: search, which has every app at its head as an iPhone's does; the balance in a
- * store's bar, for My VIP; and the account's sheet, which leads to both. */
-export const OFF_HOME: PhoneApp[] = ['myvip', 'updates']
+/** The Home Screen's second page, a swipe away, from the top of the grid (Dom, 3 Dec: "Add ModRetro, Hall of
+ * Fame, YouTube, Mail, Contacts on the second page"), in his order. */
+export const SECOND_PAGE: PhoneApp[] = ['modretro', 'halloffame', 'youtube', 'mail', 'finder']
+
+/** The one app with no icon on the Home Screen: Updates, the folder kept for Shrug's LPs. It is opened from
+ * where it is wanted: search, which has every app at its head as an iPhone's does, and the account's sheet. */
+export const OFF_HOME: PhoneApp[] = ['updates']

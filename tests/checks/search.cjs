@@ -50,7 +50,7 @@ const titles = (r) => r.groups.flatMap((g) => g.rows.map((x) => x.title))
     // a question is found by its own words: the one the desktop's menu leads to (What is Shrug.VIP?, Dom, 2 Dec) as any other
     ['what is shrug.vip', 'What is Shrug.VIP?'], ['What is Shrug.VIP?', 'What is Shrug.VIP?'], ['shrug.vip', 'What is Shrug.VIP?'], ['what is', 'What is Shrug.VIP?'],
     // …and "new" finds the one on what drops next, which has the word (it is no longer the way to a note on what is new: see below)
-    ['new', 'How will I know when something new drops?'], ['invite', 'Who is it for, and do I need an invite?'], ['building something', 'I’m building something. How do I tell you about it?'],
+    ['new', 'How will I know when something new drops?'], ['who’s it for', 'Who’s it for?'], ['building something', 'I’m building something. How do I tell you about it?'],
   ]
   for (const [q, want] of firsts) {
     await type(t, q)

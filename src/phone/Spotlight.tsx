@@ -15,7 +15,7 @@ import { LogoDisc } from '../os/icons'
 import { useStore } from '../os/store'
 import { track } from '../os/track'
 import { PhoneIcon } from './icons'
-import { OFF_HOME, DOCKED, ON_HOME, PHONE } from './apps'
+import { OFF_HOME, DOCKED, ON_HOME, PHONE, SECOND_PAGE } from './apps'
 import { contactsFor, conversationView, FAQS_FOLDER, GROUP_VIEW, MY_CARD, noteView } from './apps/routes'
 import { launch, launchAt, showSpotlight, sys, type PhoneApp } from './system'
 import '../styles/phone/spotlight.css'
@@ -129,25 +129,25 @@ const glyph = (icon: ReactNode) => (size: number) => (
   </span>
 )
 
-/** The apps, in the order the Home Screen has them: the Dock's, then the rest. */
-const APP_ORDER: PhoneApp[] = [...DOCKED, ...ON_HOME, ...OFF_HOME]
+/** The apps, in the order the Home Screen has them: the Dock's, then the first page's, then the second's, then the rest. */
+const APP_ORDER: PhoneApp[] = [...DOCKED, ...ON_HOME, ...SECOND_PAGE, ...OFF_HOME]
 /** The apps suggested before anything is typed: two rows of four (Dom, 30 Nov: "2 rows of apps is fine in
- * here. Don't need three"). The two with no icon on the Home Screen keep their places, search being how they
- * are come to; Contacts and Notes, which are a press away in the Dock, give up theirs, and are still found by name. */
-const SUGGESTED: PhoneApp[] = APP_ORDER.filter((id) => id !== 'finder' && id !== 'notes').slice(0, 8)
+ * here. Don't need three"). They are the first page's and the Dock's, and Updates, which has no icon on the Home
+ * Screen and keeps its place, search being how it is come to. Notes, a press away in the Dock, gives up its
+ * place, and the second page's five are a swipe away: all are still found by name. */
+const SUGGESTED: PhoneApp[] = APP_ORDER.filter((id) => id !== 'notes' && !SECOND_PAGE.includes(id)).slice(0, 8)
 
 /** The site's own word for what an app is, where that is neither of its names (the one here, the one
  * on the desktop): it counts as a name. */
 // (Own and Read were ArtStore and Books until 30 Nov, and are still found by those names; and so are Notes and
 // WS, which the desk called FAQs and Workspace until 1 Dec)
-const NOUN: Partial<Record<PhoneApp, string[]>> = { messages: ['chat'], notes: ['FAQs'], terminal: ['terminal'], workspace: ['Workspace', 'W/S', 'chair'], store: ['ArtStore', 'Art Store', 'drops'], books: ['Books'], myvip: POINTS ? ['VIP', 'My VIP', 'card', 'points'] : ['VIP', 'My VIP', 'card'], preview: ['one pager', 'onepager'], updates: ['LP updates'] }
+const NOUN: Partial<Record<PhoneApp, string[]>> = { messages: ['chat'], notes: ['FAQs'], workspace: ['Workspace', 'W/S', 'chair'], store: ['ArtStore', 'Art Store', 'drops'], books: ['Books'], myvip: POINTS ? ['VIP', 'My VIP', 'card', 'points'] : ['VIP', 'My VIP', 'card'], preview: ['one pager', 'onepager'], updates: ['LP updates'], write: ['Pages'], halloffame: ['Hall'], modretro: ['Mod Retro'] }
 
 /** What else each app answers to, a little less surely: the words for what it holds. */
 const ALSO: Record<PhoneApp, string[]> = {
   messages: ['group chat', 'testimonials', 'what people say', 'replies', 'texts'],
   finder: ['portfolio', 'companies', 'backed', 'investments', 'startups'],
   notes: ['faq', 'faqs', 'questions', 'answers'],
-  terminal: ['access', 'case study'],
   // (the three stores, which are apps here as they are on the desk, and My VIP)
   workspace: ['chairs', 'store', 'seat', 'desk'],
   store: ['art', 'store', 'merch', 'pieces'],
@@ -157,11 +157,18 @@ const ALSO: Record<PhoneApp, string[]> = {
   // (the one-pager, which is an app here, and the folder kept for Shrug's LPs)
   preview: ['deck', 'summary', 'overview', 'pdf', 'memo', 'document'],
   updates: ['lp', 'limited partner', 'fund', 'report', 'documents', 'letters'],
+  // (the five that came to the phone on 3 Dec. Mail is not found by "email", which is a word for getting hold of Shrug)
+  write: ['essays', 'essay', 'writing'],
+  mail: ['inbox', 'exchanges'],
+  modretro: ['retro'],
+  halloffame: ['twitter', 'tweets', 'posts'],
+  youtube: ['videos', 'video', 'watch'],
 }
 
 /** What is said under an app's name where the desk's own words for its window would not say it: the one-pager
  * is Preview there, a viewer of documents, and here it is the document. */
-const LINE: Partial<Record<PhoneApp, string>> = { preview: 'PDF · 2 pages' }
+// (and Write is the essays here, to read: the desk's "and a page to write on" is not on the phone)
+const LINE: Partial<Record<PhoneApp, string>> = { preview: 'PDF · 2 pages', write: 'Essays' }
 
 /** What someone types who wants to get hold of Shrug. */
 const REACH = ['contact', 'get in touch', 'touch', 'email', 'e-mail', 'mail', 'reach', 'reach out', 'pitch', 'apply', 'application', 'intro', 'introduction', 'talk', 'call', 'phone', 'meet', 'meeting', 'hello', 'submit', 'raise', 'raising', 'fundraise', 'fundraising']

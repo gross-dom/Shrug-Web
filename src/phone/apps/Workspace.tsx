@@ -16,6 +16,8 @@ import { addToBar, onBar, pick, picked } from '../../os/workspace'
 import { LOGIN, LogInSheet } from '../LogIn'
 import { closeSheet, openSheet, pop, push, sys } from '../system'
 import { STUDIO } from './routes'
+import { Reader } from './Papers'
+import { notableOwners } from '../../os/papers'
 import { BackButton, NavStack, Screen, Sheet, SheetHost, useApp } from '../ui'
 import { CHECKOUT, checkOut, CheckoutTray } from './Buying'
 import { MyVipSheet } from './MyVip'
@@ -397,25 +399,17 @@ function Catalog() {
 
 // ---- Notable Owners, and BTS
 
+/** Notable Owners (Dom, 3 Dec: "Notable Owners should load the PDF in a new window"): the document itself, every
+ * page of it, as the desk's Preview opens it in front (os/papers.ts, `notableOwners`), here in the phone's own
+ * reader (Papers.tsx), a screen of its own over WS with the way back to where it was opened from, which is left as
+ * it was. Its pages are fetched as they come into view. (It was a screen of cards, each an owner's words, until then) */
 function Owners() {
-  return (
-    <Screen title="Notable Owners" large readable ground={PAPER} className="wsp wsp-owners-page">
-      <div className="wsp-cards">
-        {OWNERS_SHOWN.map((owner, i) => {
-          const paint = ALL_PAINTS.find((p) => p.id === owner.paint) ?? PAINTS[0]!
-          return (
-            <article key={i} className="wsp-card" style={{ background: ground(paint), color: inkOn(paint.color) }}>
-              <q>“{owner.words}”</q>
-              <footer>
-                <b>{owner.name}</b>
-                {owner.of} · {paint.name}
-              </footer>
-            </article>
-          )
-        })}
-      </div>
-    </Screen>
-  )
+  const { app } = useApp()
+  // (back to the screen it was opened from: WS's first screen, or the color whose line named two owners)
+  const from = useStore(sys, (s) => s.stacks[app][s.stacks[app].length - 2] ?? null)
+  const kept = useStore(picked, (k) => k)
+  const back = from === STUDIO ? (chosenNow(kept)?.name ?? 'Back') : 'WS'
+  return <Reader paper={notableOwners} lead={<BackButton label={back} />} />
 }
 
 /** The wall, laid out: its pictures are one to a row or two (Dom, 30 Nov: "Should never be a single image,
@@ -439,7 +433,7 @@ function Bts() {
     if (look) x.current?.focus()
   }, [look])
   return (
-    <Screen title="BTS" subtitle="How a chair is made" large tone="dark" className="wsp wsp-bts">
+    <Screen title="BTS" subtitle="How our chairs are made" large tone="dark" className="wsp wsp-bts">
       <ol className="wsp-wall">
         {WALL.map(({ piece, wide }, i) => (
           <li key={piece.id} className={`wsp-tile ${wide ? 'wide' : piece.shape}`}>
@@ -489,10 +483,12 @@ function Bts() {
   )
 }
 
-/** What the app is drawn on at the screen it opens at: paper for the colors and the owners, the color picked
+/** What the app is drawn on at the screen it opens at: paper for the colors, the reader's gray for the owners, the color picked
  * for its studio, and black for the wall and for the store's page. */
-export function workspaceFirst(top: string | null): { tone: 'plain' | 'dark'; ground?: string } {
+export function workspaceFirst(top: string | null): { tone: 'plain' | 'grouped' | 'dark'; ground?: string } {
   if (top === BTS || top === CATALOG) return { tone: 'dark' }
+  // (Notable Owners is the document, on the gray the reader lays its pages on)
+  if (top === OWNERS) return { tone: 'grouped' }
   const chosen = top === STUDIO ? chosenNow(picked.get()) : null
   return chosen ? { tone: inkOn(chosen.color) === '#fff' ? 'dark' : 'plain', ground: chosen.color } : { tone: 'plain', ground: PAPER }
 }

@@ -403,7 +403,7 @@ const BRACKET = '[Shrug’s answer goes here'
     // (the second question: its answer is the longest of the nine)
     await A.at(t.page, 'notes', ['f:faqs', 'n:1'])
     const note = (await t.page.locator(`${front} .notes-note`).innerText()).replace(/\s+/g, ' ')
-    check('UX-4 Notes: a question is answered in Shrug’s own words, with nothing left to come', note.includes('Who is it for, and do I need an invite?') && note.includes(DOMS[1].answer) && note.length > 200 && !note.includes(PENDING) && !note.includes(BRACKET) && (await t.page.locator(`${front} .notes-slot, ${front} .notes-way`).count()) === 0 && (await t.page.locator(`${front} .notes-note .answer > p`).count()) >= 1, note.slice(0, 160))
+    check('UX-4 Notes: a question is answered in Shrug’s own words, with nothing left to come', note.includes('Who’s it for?') && note.includes(DOMS[1].answer) && note.length > 200 && !note.includes(PENDING) && !note.includes(BRACKET) && (await t.page.locator(`${front} .notes-slot, ${front} .notes-way`).count()) === 0 && (await t.page.locator(`${front} .notes-note .answer > p`).count()) >= 1, note.slice(0, 160))
     // The nine are Dom's there too (his message of 2 Dec, less the one about points), to the letter and in his order: each as a row of the list, and
     // each as a note with his answer. (The fund's ten, which they replace, had lists and words crossed out; none of his
     // has, so what is held is that every word of his is drawn and nothing else: a link is its words, without its marks.)
@@ -710,7 +710,7 @@ const BRACKET = '[Shrug’s answer goes here'
       await w.page.keyboard.press('End')
       await w.sleep(500)
       const read = await pane.evaluate((el) => ({ top: Math.round(el.scrollTop), end: el.scrollHeight - el.clientHeight, ring: el.matches(':focus-visible') ? getComputedStyle(el).outlineStyle : 'none' }))
-      check('the desktop: the page of an answer longer than it takes the keyboard, is named by its question, and End reads it to its foot', said.tab === 0 && said.role === 'group' && said.name === 'Who is it for, and do I need an invite?' && said.scrolls && read.top > 20 && Math.abs(read.top - read.end) <= 2 && read.ring === 'solid', JSON.stringify({ said, read }))
+      check('the desktop: the page of an answer longer than it takes the keyboard, is named by its question, and End reads it to its foot', said.tab === 0 && said.role === 'group' && said.name === 'Who’s it for?' && said.scrolls && read.top > 20 && Math.abs(read.top - read.end) <= 2 && read.ring === 'solid', JSON.stringify({ said, read }))
       await w.ctx.close()
 
       const ph = await A.open(browser, { device: { w: 320, h: 480, dpr: 1 }, base: BASE, query: 'still' })
@@ -723,7 +723,7 @@ const BRACKET = '[Shrug’s answer goes here'
       await ph.page.keyboard.press('End')
       await ph.sleep(500)
       const pread = await page.evaluate((el) => ({ top: Math.round(el.scrollTop), end: el.scrollHeight - el.clientHeight }))
-      check('the phone: a question\'s note takes Tab first, is named by its question, and End reads it to its foot', psaid.tab === 0 && psaid.role === 'group' && psaid.name === 'Who is it for, and do I need an invite?' && psaid.scrolls && onPage && pread.top > 40 && Math.abs(pread.top - pread.end) <= 2, JSON.stringify({ psaid, onPage, pread }))
+      check('the phone: a question\'s note takes Tab first, is named by its question, and End reads it to its foot', psaid.tab === 0 && psaid.role === 'group' && psaid.name === 'Who’s it for?' && psaid.scrolls && onPage && pread.top > 40 && Math.abs(pread.top - pread.end) <= 2, JSON.stringify({ psaid, onPage, pread }))
       // a note of the visitor's own has a field in it, which is what takes the keyboard there
       await A.at(ph.page, 'notes', [])
       await ph.page.locator(`${front} button[aria-label="New Note"]`).first().click()

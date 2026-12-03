@@ -18,7 +18,7 @@ import { shop, wantShop } from '../os/shop'
 import { createStore, useStore } from '../os/store'
 import { faceOf } from '../../store/src/pictures'
 import { setTitle } from '../os/title'
-import { DOCKED, ON_HOME, PHONE } from './apps'
+import { DOCKED, ON_HOME, PHONE, SECOND_PAGE } from './apps'
 import { companyOf, GROUP_VIEW, MY_CARD } from './apps/routes'
 import { COLOR, carried, chrome, grounds, setTone } from './chrome'
 import { HomeFolder, OpenFolder, useOpenFolder } from './Folder'
@@ -56,6 +56,8 @@ function originRect(name: string): Rect | null {
   const r = el.getBoundingClientRect()
   if (!r.width) return null
   const s = stage.getBoundingClientRect()
+  // An icon on the Home Screen's other page, out of sight: there is nothing in sight to grow out of
+  if (el.closest('.sb-page') && (r.right <= s.left + 1 || r.left >= s.right - 1)) return null
   let rect = { x: r.left, y: r.top, width: r.width, height: r.height }
   const home = el.closest<HTMLElement>('.sb-home')
   if (home) {
@@ -443,6 +445,86 @@ function ChatWidget() {
   )
 }
 
+// ---- The Home Screen's pages ----
+
+/** How many pages the Home Screen has: the first (the widgets and the row of four) and the second, a swipe away. */
+const PAGES = 2
+
+/** How long after the pages have stopped moving the Search pill is Search again, and not the dots that say which
+ * page is showing (iOS 26 turns the pill into the dots while the pages are moved, and back once they have settled). */
+const DOTS = 1100
+
+/** The page the Home Screen is on. Kept while the phone is on, as an iPhone keeps it (an app opened from the
+ * second page is put away onto the second page), and not across a reload, which is the phone starting over:
+ * it opens on the first page. */
+const page = createStore(0)
+
+/** The Home Screen's pages, side by side, and the one showing: they move sideways under a finger, with the
+ * browser's own scrolling, and settle on one (scroll-snap). Off the screen a page is still there to be gone
+ * to by the keyboard and read by a screen reader: whatever on it takes the keyboard brings it into view. */
+function usePages() {
+  const strip = useRef<HTMLDivElement>(null)
+  const on = useStore(page, (n) => n)
+  const [moving, setMoving] = useState(false)
+  const settle = useRef<ReturnType<typeof setTimeout>>()
+  useEffect(() => () => clearTimeout(settle.current), [])
+
+  // Put back on the page it was on when it is drawn again (the phone turned, the Home Screen shown afresh)
+  useLayoutEffect(() => {
+    const el = strip.current
+    if (el && page.get()) el.scrollLeft = page.get() * el.clientWidth
+    const turned = () => el && (el.scrollLeft = page.get() * el.clientWidth)
+    window.addEventListener('resize', turned)
+    return () => window.removeEventListener('resize', turned)
+  }, [])
+
+  const onScroll = () => {
+    const el = strip.current
+    if (!el || !el.clientWidth) return
+    const at = Math.max(0, Math.min(PAGES - 1, Math.round(el.scrollLeft / el.clientWidth)))
+    if (at !== page.get()) page.set(at)
+    // While the pages are moving the pill shows the dots, and is Search again once they have settled for a moment
+    setMoving(true)
+    clearTimeout(settle.current)
+    settle.current = setTimeout(() => setMoving(false), DOTS)
+  }
+
+  /** Brings a page into view: gliding to it, or there at once for someone who has asked for less motion. */
+  const show = (n: number) => {
+    const el = strip.current
+    if (!el) return
+    page.set(n)
+    el.scrollTo({ left: n * el.clientWidth, behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
+  }
+
+  /** Something on a page took the keyboard: that page is brought into view. */
+  const onFocus = (e: { target: EventTarget }) => {
+    const on = (e.target as HTMLElement).closest<HTMLElement>('.sb-page')
+    const n = Number(on?.dataset.page ?? -1)
+    if (n >= 0 && n !== page.get()) show(n)
+  }
+
+  return { strip, on, moving, show, onScroll, onFocus }
+}
+
+/** The pill over the Dock: Search, which brings up search; and while the pages are being moved, the dots that
+ * say which is showing, in its place, as iOS 26 draws them. A press on it is Search whichever it is showing. */
+function SearchPill({ dots, on }: { dots: boolean; on: number }) {
+  return (
+    <button type="button" className="sb-search" data-dots={dots || undefined} onClick={() => showSpotlight(true)}>
+      <span className="sb-search__words">
+        <Search size={12} strokeWidth={3} aria-hidden />
+        Search
+      </span>
+      <span className="sb-search__dots" aria-hidden>
+        {Array.from({ length: PAGES }, (_, n) => (
+          <i key={n} data-on={n === on || undefined} />
+        ))}
+      </span>
+    </button>
+  )
+}
+
 function Home() {
   const covered = useStore(sys, (s) => s.app !== null || s.switcher)
   const locked = useStore(sys, (s) => s.locked)
@@ -460,6 +542,13 @@ function Home() {
   /** The folder that was last open over it. */
   const wasOpen = useRef<string | null>(null)
   if (open) wasOpen.current = open
+  const pages = usePages()
+  // Home pressed on the Home Screen itself, on its second page: back to the first, as an iPhone does
+  useEffect(() => {
+    const first = () => pages.show(0)
+    window.addEventListener('shrug:home-again', first)
+    return () => window.removeEventListener('shrug:home-again', first)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   // The Home Screen is back in front (an app has been put away, a folder shut, the phone opened) and the
   // keyboard was on what has gone: it goes to what that came out of (the folder, the app's icon, the
@@ -472,7 +561,11 @@ function Home() {
       const el = root.current
       if (!el || !focusLost()) return
       const tile = shut ? el.querySelector<HTMLElement>(`[data-origin="folder:${shut}"]`)?.closest<HTMLElement>('button') : null
-      refocus(tile, opener(el, sys.get().prev), firstControl(el))
+      // (on the page that is showing: an app that was opened from search is put away onto the page the Home Screen
+      // was left on, as an iPhone's is, and the keyboard is not to turn the page to where that app's icon is)
+      const showing = el.querySelector('.sb-page[data-on]')
+      const inSight = (it: HTMLElement | null) => (it && (!it.closest('.sb-page') || it.closest('.sb-page') === showing) ? it : null)
+      refocus(inSight(tile ?? null), inSight(opener(el, sys.get().prev)), firstControl(showing), firstControl(el))
     })
     return () => cancelAnimationFrame(frame)
   }, [hidden])
@@ -504,20 +597,30 @@ function Home() {
       onPointerCancel={() => (pull.current = null)}
       {...(hidden ? ({ inert: '' } as object) : null)}
     >
-      <div className="sb-grid">
-        <ChatWidget />
-        <HomeFolder id="portfolio" />
-        <HomeFolder id="faqs" />
-        {/* Case Studies, the one-pager, ArtStore and Books: a row of four */}
-        {ON_HOME.map((id) => (
-          <HomeIcon key={id} id={id} />
-        ))}
+      {/* Two pages, side by side, a swipe apart (Dom, 3 Dec: "on the second page (a swipe away)") */}
+      <div ref={pages.strip} className="sb-pages" onScroll={pages.onScroll} onFocus={pages.onFocus}>
+        <div className="sb-page" data-page={0} data-on={pages.on === 0 || undefined} role="group" aria-label={`Page 1 of ${PAGES}`}>
+          <div className="sb-grid">
+            <ChatWidget />
+            <HomeFolder id="portfolio" />
+            <HomeFolder id="faqs" />
+            {/* Read, Write, Own and the one-pager: a row of four (Dom, 3 Dec) */}
+            {ON_HOME.map((id) => (
+              <HomeIcon key={id} id={id} />
+            ))}
+          </div>
+        </div>
+        {/* ModRetro, Hall of Fame, YouTube, Mail and Contacts, in the grid from its top (Dom, 3 Dec) */}
+        <div className="sb-page" data-page={1} data-on={pages.on === 1 || undefined} role="group" aria-label={`Page 2 of ${PAGES}`}>
+          <div className="sb-grid">
+            {SECOND_PAGE.map((id) => (
+              <HomeIcon key={id} id={id} />
+            ))}
+          </div>
+        </div>
       </div>
-      <button type="button" className="sb-search" onClick={() => showSpotlight(true)}>
-        <Search size={12} strokeWidth={3} aria-hidden />
-        Search
-      </button>
-      {/* The apps that are always to hand: Messages, Contacts, Notes, and Workspace (where VIP's link was) */}
+      <SearchPill dots={pages.moving} on={pages.on} />
+      {/* The apps that are always to hand: Messages, Notes, WS and .VIP (Dom, 3 Dec: "Tray should be Messages, Notes, WS, VIP") */}
       <nav className="sb-dock" aria-label="Dock" data-full={DOCKED.length >= 4 || undefined}>
         {DOCKED.map((id) => (
           <HomeIcon key={id} id={id} />
@@ -1301,8 +1404,9 @@ function HomeBar({ drawn }: { drawn: boolean }) {
     if (e.type === 'pointercancel') return
     if (at === 'switcher') return tap || flick ? goHome() : undefined
     // On the bare Home Screen there is nothing to carry off: only the hold means anything. With a folder
-    // open over it, or search, a tap or a flick up puts that away
-    if (at === 'home') return away && (tap || flick) ? goHome() : undefined
+    // open over it, or search, a tap or a flick up puts that away. With nothing over it, on its second page, a
+    // flick up goes back to the first, as going home does on an iPhone already home
+    if (at === 'home') return away && (tap || flick) ? goHome() : !away && flick ? void window.dispatchEvent(new Event('shrug:home-again')) : undefined
     // A tap on the bar goes home too: a mouse has no swipe to speak of
     if (tap) return goHome()
     if (flick) {

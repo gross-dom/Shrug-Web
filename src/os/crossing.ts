@@ -1,16 +1,17 @@
 import { finder, inbox, notes, openConversation, pickCompany, showInGroup, showNote } from '../apps/state'
 import { FAQS } from '../data/faqs'
-import { companyOf, contactsFor, conversationView, FAQS_FOLDER, noteView } from '../phone/apps/routes'
+import { companyOf, contactsFor, conversationView, essayView, FAQS_FOLDER, noteView } from '../phone/apps/routes'
 import { arriveIn, onPhone, sys, topOf, unlock } from '../phone/system'
 import { APP_IDS } from './apps'
 import { hasDoor, knock, showing } from './doors'
 import { dockPoint } from './dom'
-import { atCompany, atConversation, atQuestion, companyAt, conversationAt, personAt, questionAt, type Spot } from './place'
+import { atCompany, atConversation, atQuestion, companyAt, conversationAt, essayAt, personAt, questionAt, type Spot } from './place'
 import { shownFolder, showFolderIn } from './folder-window'
 import { isFolder, layout } from './layout'
 import { exchangeAt, mail, openExchange, pickSplit, splitAddress, splitAt } from './mail'
 import { paperNamed, preview } from './papers'
 import { activeApp, openApp, wm } from './wm'
+import { openEssay, showBrowser, writeDocs } from './write-docs'
 
 // The site changes layout under a visit that is already going: a tablet is
 // turned, a window is dragged across the line, a split view opens. The visitor
@@ -25,6 +26,11 @@ function fromDesk(app: (typeof APP_IDS)[number]): { stack?: string[]; sheet?: st
   if (app === 'finder') {
     const { picked } = finder.get()
     return { stack: contactsFor(picked) }
+  }
+  // (Write, on the essay it has open; on the list or a document of the visitor's own, which the phone has none of: the list)
+  if (app === 'write') {
+    const showing = writeDocs.get().showing
+    return { stack: showing.kind === 'essay' ? [essayView(showing.id)] : [] }
   }
   return {}
 }
@@ -53,6 +59,12 @@ function toDesk() {
     // The company whose card is open in Contacts is the one picked in the window
     const company = app === 'finder' ? companyOf(top) : null
     if (company) pickCompany(company)
+    // (the essay open on the phone is the one Write's window has open; the phone's list of them is the window's)
+    if (app === 'write') {
+      const essay = top?.startsWith(essayView('')) ? essayAt(top.slice(essayView('').length)) : null
+      if (essay) openEssay(essay)
+      else showBrowser()
+    }
     return openApp(app, dockPoint(app))
   }
   // A desktop that has never had a window opens the conversation, as an arrival does
@@ -85,6 +97,11 @@ export function spotOfDesk(): Spot | null {
   // Preview, on a document that is kept with the site and is anyone's (Workspace's Notable Owners): the address
   // names it. The one-pager is what Preview has when nothing is named; a document of someone's own is never named
   if (front === 'preview') return { app: front, at: paperNamed(preview.get().paper?.id ?? null)?.id ?? null }
+  // Write, on one of Shrug's essays: the address names it (Dom, 3 Dec). A document of the visitor's own is never named
+  if (front === 'write') {
+    const showing = writeDocs.get().showing
+    return { app: front, at: showing.kind === 'essay' ? essayAt(showing.id) : null }
+  }
   return { app: front, at: null }
 }
 
@@ -109,6 +126,8 @@ export function showOnDesk(spot: Spot) {
   // Preview opens on the document the address names, where it names one that is anyone's (`?open=preview&at=notable-owners`)
   const paper = spot.app === 'preview' ? paperNamed(spot.at) : null
   if (paper) preview.set({ paper, wanted: null })
+  // Write opens on the essay the address names (`?open=write&at=tech-cultural-infrastructure`)
+  if (spot.app === 'write' && essayAt(spot.at)) openEssay(essayAt(spot.at)!)
 }
 
 /** The layout has just changed to the iPhone (`compact`) or to the desktop. */

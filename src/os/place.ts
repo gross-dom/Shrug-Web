@@ -1,10 +1,11 @@
 import { MOVED, ROOMS } from '../data/rooms'
+import { ESSAYS } from '../data/essays'
 import { FAQS } from '../data/faqs'
 import { PEOPLE } from '../data/people'
 import { COMPANIES } from '../data/portfolio'
 import { SITE } from '../data/site'
 import { ALL_PAINTS } from '../data/workspace'
-import { bookView, contactsFor, conversationView, FAQS_FOLDER, MY_CARD, noteView, pieceView, STUDIO, thingView, VIP_CART, VIP_SETTINGS } from '../phone/apps/routes'
+import { bookView, contactsFor, conversationView, essayView, FAQS_FOLDER, MY_CARD, noteView, pieceView, STUDIO, thingView, VIP_CART, VIP_SETTINGS } from '../phone/apps/routes'
 import { ALIASES, APP_IDS, type AppId } from './apps'
 import { isFace } from '../../store/src/desk'
 import { BOOK_CATALOG, CARD_PAGE, CART_PAGE, SETTINGS_PAGE } from './doors'
@@ -25,6 +26,8 @@ import { BOOK_CATALOG, CARD_PAGE, CART_PAGE, SETTINGS_PAGE } from './doors'
 // its own lands here, on the desk or the phone, and not on the store's pages alone (Dom, 1 Dec).
 // (A face of a store that is not its front goes by a name of its own: `?open=books&at=all` is Read's Book
 // Store on its Catalog. os/doors.ts, BOOK_CATALOG.)
+// Write is named with the essay it has open, `?open=write&at=tech-cultural-infrastructure`, on the desk and the
+// phone alike (Dom, 3 Dec: an address that names an essay on the desk opens it on the phone).
 
 /** An app, and what is open in it: a company, a question, a conversation. */
 export interface Spot {
@@ -88,6 +91,9 @@ interface PhonePlace {
   sheet: string | null
 }
 
+/** One of Shrug's essays, by its id as an address writes it (data/essays.ts): null where there is no such essay. */
+export const essayAt = (at: string | null) => (at && ESSAYS.some((essay) => essay.id === at) ? at : null)
+
 const innermost = (stack: string[], kind: string) => [...stack].reverse().find((view) => view.startsWith(kind))?.slice(kind.length) ?? null
 
 export function spotOfPlace(place: PhonePlace): Spot | null {
@@ -111,6 +117,7 @@ export function spotOfPlace(place: PhonePlace): Spot | null {
     const top = stack[stack.length - 1]
     return { app, at: top === VIP_CART ? CART_PAGE : top === VIP_SETTINGS ? SETTINGS_PAGE : innermost(stack, thingView('')) }
   }
+  if (app === 'write') return { app, at: essayAt(innermost(stack, essayView(''))) }
   return { app, at: null }
 }
 
@@ -138,6 +145,8 @@ export function placeOfSpot(spot: Spot): { stack?: string[]; sheet: string | nul
   // the card's own page behind that one), a thing's page inside it (`at=art-2`), or, for a part of its front
   // (`at=own`), its front
   if (spot.app === 'myvip' && spot.at) return { stack: spot.at === CART_PAGE ? [VIP_CART] : spot.at === SETTINGS_PAGE || spot.at === CARD_PAGE ? [VIP_SETTINGS] : ['read', 'write', 'own'].includes(spot.at) ? [] : [thingView(spot.at)], sheet: null }
+  // (Write, on the essay named, over the list of them; one that is not Shrug's opens the list)
+  if (spot.app === 'write') return { stack: essayAt(spot.at) ? [essayView(spot.at!)] : [], sheet: null }
   return { sheet: null }
 }
 
