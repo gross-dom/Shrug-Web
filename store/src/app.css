@@ -2507,6 +2507,11 @@ html[data-look='light'] .ui-media-layer {
   background: var(--surface);
 }
 
+/* (a book's "Pre-order" on its page, now that Read is light on a light desk too: Dom, 3 Dec. The pale gold is for a dark page) */
+html[data-look='light']:not([data-tint]) .ui-badge.gold {
+  color: #8a6510;
+}
+
 html[data-look='light'] .ui-badge.on,
 html[data-look='light'] .ui-prod-pic .ui-badge.on,
 html[data-look='light'] .ui-check {
