@@ -167,9 +167,12 @@ const PAPERS: Product[] = [
   // its Points. These are samples, as the reader's books still are: which book costs what is Shrug's to say.
   // (Frequently Asked has no row, and is free.)
   // (With points off, Dom, 1 Dec, a book with a price here is one for someone logged in, and nothing is paid
-  // for it: shared/rules.ts, `forMembers`. So these two are the Library's two books for members.)
-  paper('read-in-their-words', 'In Their Words', { group: 'Library', points: 10 }),
-  paper('read-the-portfolio', 'The Portfolio', { group: 'Library', points: 20 }),
+  // for it: shared/rules.ts, `forMembers`. These two had prices, 10 and 20, and so were the Library's two books
+  // for members, each with a lock for anyone not logged in. Dom, 3 Dec, of that lock: "Remove this. We're keeping
+  // all PDFs public at launch". So neither has a price now, and both are anyone's to read, as Frequently Asked is.
+  // The rule is as it was: a Library row in Airtable with something in Points is still one for members.)
+  paper('read-in-their-words', 'In Their Words', { group: 'Library' }),
+  paper('read-the-portfolio', 'The Portfolio', { group: 'Library' }),
 ].map((product, place) => ({ ...product, place: 100 + place }))
 
 interface CardState {

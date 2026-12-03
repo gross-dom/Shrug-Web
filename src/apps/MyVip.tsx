@@ -16,7 +16,7 @@ import { formatter } from '../os/dates'
 import { CARD_PAGE, CART_PAGE, doors, knock, libraryDoor, SETTINGS_PAGE, shows, useDoor, type Door } from '../os/doors'
 import { prefersReducedMotion } from '../os/dom'
 import { focusFirst, focusLost } from '../os/focus'
-import { forget, forWhom, giveAddress, lookAs, wellFormed } from '../os/forwhom'
+import { askAgain, forget, forWhom, giveAddress, lookAs, wellFormed } from '../os/forwhom'
 import { Face } from '../os/Face'
 import { AppIcon } from '../os/icons'
 import { launchApp } from '../os/launch'
@@ -241,8 +241,9 @@ function MyVipToday() {
   /** What is in the cart, for the bar's cart button: how many things. */
   const inCart = useCart().reduce((sum, line) => sum + line.count, 0)
 
-  /** Someone not logged in who has given no address: the pane asks for one. There is no way in without one. */
-  const unknown = who === '' && !whom.email
+  /** Someone not logged in who has given no address: the pane asks for one. There is no way in without one. And
+   * someone logged in who has pressed "Reset View" (os/forwhom.ts, `afresh`: Dom, 3 Dec) is asked again, as anyone is. */
+  const unknown = who === '' ? !whom.email : !!who && whom.afresh
   // Someone logged in who is looking at it as somebody else: what is drawn is that somebody's (os/shop.ts, `lens`)
   const lookingAs = who ? whom.as : null
   const source = useMemo(() => (lookingAs === null ? null : { store: lens, as: `out:${lookingAs}` }), [lookingAs])
@@ -514,8 +515,10 @@ function Ask() {
   const [typed, setTyped] = useState('')
   const [told, setTold] = useState('')
   const ok = wellFormed(typed)
+  /** Someone logged in, come here by "Reset View": the address they give is looked as (their own is themselves). */
+  const me = useStore(account, (s) => (s.status === 'member' ? s.email : null))
   const go = () => {
-    if (!giveAddress(typed)) setTold(typed.trim() ? 'That doesn’t look like an email address.' : 'Enter your email address.')
+    if (!(me !== null ? lookAs(typed, me) : giveAddress(typed))) setTold(typed.trim() ? 'That doesn’t look like an email address.' : 'Enter your email address.')
   }
   return (
     <form className="mv-ask" noValidate aria-labelledby="mv-ask-head" onSubmit={(e) => (e.preventDefault(), go())}>
@@ -587,8 +590,9 @@ function Ask() {
  * keyboard it is in the field with the caret at the address's end; the round arrow
  * wakes when it is an address; Return gives it; Escape, or a press anywhere else, puts it away. Under the field is
  * "Reset View" (Dom, 2 Dec: "Change 'view as a visitor' to 'Reset View' and return them to the add email page"):
- * for someone not logged in it forgets the address, and the window is the pane again; for someone logged in
- * looking as another, it is themselves again (and it is not there when they are). None of it logs anyone in.
+ * for someone not logged in it forgets the address, and the window is the pane again; and for someone logged in
+ * the same, looking as another or as themselves (Dom, 3 Dec: "I should be able to reset this view, even when logged
+ * in". Until then theirs was themselves again, and was not there when they were). None of it logs anyone in or out.
  * The whole address is shown where the bar has room for it, and its short form where it has not ("trae @ Founders
  * Fund": `shortOf`), by measuring; the whole address is always what it is called and its title. */
 function ViewingAs() {
@@ -679,9 +683,9 @@ function ViewingAs() {
   }
   const reset = () => {
     // (the window turns to its pane, which takes the keyboard: it is not given back to this button, which goes)
-    if (me !== null) lookAs(null)
+    if (me !== null) askAgain()
     else forget()
-    away(me !== null)
+    away(false)
   }
   const said = `Viewing as ${as}`
   /** Their picture, at the left of "Viewing as", where Shrug knows them (data/known-faces.ts. Dom, 2 Dec: "Whitelisted
@@ -749,13 +753,11 @@ function ViewingAs() {
                 {told}
               </p>
             )}
-            {(me === null || whom.as !== null) && (
-              <div className="mv-pop__ways">
-                <button type="button" className="mv-pop__way" onClick={reset}>
-                  Reset View
-                </button>
-              </div>
-            )}
+            <div className="mv-pop__ways">
+              <button type="button" className="mv-pop__way" onClick={reset}>
+                Reset View
+              </button>
+            </div>
             {/* (in the demo only, in the manner of Log In's own line: what an address does here) */}
             {ACCOUNT_DEMO && <p className="mv-pop__note">Demo: nothing is sent.</p>}
           </form>

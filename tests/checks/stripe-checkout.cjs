@@ -264,7 +264,10 @@ const cartFrame = async (t) => {
   c = await read(t)
   bar = await barOf(p)
   check('a piece’s page inside .VIP: Own puts it in the cart, and .VIP turns to its cart', bar.face === 'cart' && c.lines.map((l) => `${l.name} ${l.which} ${l.price}`).join() === 'Becoming Steve Jobs Acrylic $150.00', JSON.stringify(c.lines))
-  check('Email begins with the address .VIP knows (the one given to it)', c.fields.find((f) => f.name === 'email').has === 'sam@example.com', '')
+  // (Dom, 3 Dec: "The email shouldn't be taken from viewing as - again as it may not be theirs, so just keep this field
+  // empty". Until then Email began with the address .VIP was given)
+  check('Email begins empty for someone not logged in, whoever .VIP is viewing as: the address given to it is not put in it', c.fields.find((f) => f.name === 'email').has === '' && (await barOf(p)).face === 'cart', JSON.stringify(c.fields.find((f) => f.name === 'email')))
+  await cart.locator('input[name="email"]').fill('sam@example.com')
   check('light: the form on white, its one button near-black (the plain button turned over) once it is whole, dark words on pale fields', c.button.asleep && /rgb\(232, 232, 237\)/.test(c.button.ground), JSON.stringify(c.button))
   await A.address(cart, { name: 'Sam Example' })
   await p.waitForTimeout(200)
@@ -291,7 +294,7 @@ const cartFrame = async (t) => {
   await p.locator(`${VIP} .mv-cart-btn`).click()
   await cart.locator('.cx-line').first().waitFor({ timeout: 20000 })
   c = await read(t)
-  check('come back to, the cart is fresh: no old message, nothing half done; its line is kept, and Email is the address .VIP knows', c.said === null && c.lines.length === 1 && c.button.asleep && c.fields.find((f) => f.name === 'email').has === 'sam@example.com', JSON.stringify({ said: c.said, button: c.button }))
+  check('come back to, the cart is fresh: no old message, nothing half done; its line is kept, and Email is empty again', c.said === null && c.lines.length === 1 && c.button.asleep && c.fields.find((f) => f.name === 'email').has === '', JSON.stringify({ said: c.said, button: c.button }))
   // Closed with its red light, .VIP opens again at its beginning; the cart is kept
   await p.locator(`${VIP} button[aria-label^="Close"]`).click({ force: true })
   await p.waitForTimeout(600)
@@ -306,7 +309,11 @@ const cartFrame = async (t) => {
   await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('shrugdemo.store.v3') ?? '{}'); localStorage.setItem('shrugdemo.store.v3', JSON.stringify({ ...s, scene: 'normal' })) })
   await p.locator(`${VIP} .mv-cart-btn`).click()
   await cart.locator('.cx-line').first().waitFor({ timeout: 20000 })
+  // (Dom, 3 Dec: "Sample member is shown after checking out on a product - instead we should take the first/second
+  // name they added during checkout": the demo's wallet takes the name typed in the form, and its sample person's
+  // only where none was typed)
   await cart.locator('input[name="email"]').fill('sam.paid@example.com')
+  await cart.locator('.cx-pay input[name="name"]').fill('Sam Example')
   await cart.locator('.cx-pay .pay-apple').click()
   await p.waitForTimeout(250)
   const moment = (await read(t)).paying
@@ -317,6 +324,14 @@ const cartFrame = async (t) => {
   await p.waitForTimeout(1200)
   bar = await barOf(p)
   check('“Go to my VIP”: .VIP on Read, viewing as the address that paid', bar.face === 'store' && bar.tab === 'Read' && bar.as === 'sam.paid@example.com' && bar.cart === null, JSON.stringify(bar))
+  const paidAs = await p.evaluate(() => JSON.parse(localStorage.getItem('shrugdemo.v1') ?? '{}').session ?? null)
+  check('the account the demo’s Apple Pay made is under the name typed in the form and the address typed in Email, not its sample person’s', paidAs?.member?.name === 'Sam Example' && paidAs?.email === 'sam.paid@example.com' && /Sam/.test(await p.locator('.menubar__login').innerText()) && !/Sample/.test(await p.locator('.menubar__login').innerText()), JSON.stringify({ name: paidAs?.member?.name, email: paidAs?.email }))
+  // Someone logged in now, they can still reset the view (Dom, 3 Dec: "I should be able to reset this view, even when
+  // logged in"): the pane again, and they are still logged in
+  await p.locator(`${VIP} button.mv-as`).click()
+  await p.locator(`${VIP} .mv-pop__way`, { hasText: 'Reset View' }).click()
+  await p.locator(`${VIP} .mv-ask input`).first().waitFor({ timeout: 10000 })
+  check('logged in by their payment, “Reset View” is still theirs: the pane again, and they are still logged in', (await barOf(p)).face === 'ask' && /Sam/.test(await p.locator('.menubar__login').innerText()), JSON.stringify(await barOf(p)))
   check('nothing went wrong on the way (light)', A.wrong(t).length === 0, A.wrong(t).join(' | '))
   await t.ctx.close()
 

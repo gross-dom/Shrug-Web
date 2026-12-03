@@ -789,11 +789,12 @@ const touchOf = (t) => ({
     await A.at(p, 'messages', ['c:group'], null, 900)
     e = await read()
     say(side(e, 'top').colour === 'rgb(255, 255, 255)' && side(e, 'foot').colour === 'rgb(255, 255, 255)' && e.html === 'rgb(255, 255, 255)' && e.meta === '#ffffff', 'in a white app both are white, at once', JSON.stringify([side(e, 'top').colour, side(e, 'foot').colour, e.html, e.meta]))
-    // (in .VIP, which is dark: Case Studies, which this was held to, is not on the phone since 3 Dec)
-    await A.at(p, 'myvip', [], null, 900)
+    // (in Hall of Fame, which is dark: Case Studies, which this was held to, is not on the phone since 3 Dec, and
+    // .VIP's front is white since it became an app)
+    await A.at(p, 'halloffame', [], null, 900)
     e = await read()
     const dark = side(e, 'top').colour
-    say(dark === side(e, 'foot').colour && !['rgb(255, 255, 255)', 'rgb(15, 17, 48)'].includes(dark) && dark.match(/\d+/g).every((c) => +c < 40), 'in .VIP both are its dark ground', dark)
+    say(dark === side(e, 'foot').colour && !['rgb(255, 255, 255)', 'rgb(15, 17, 48)'].includes(dark) && dark.match(/\d+/g).every((c) => +c < 40), 'in a dark app both are its dark ground', dark)
     await A.at(p, 'messages', ['c:group'], 'details', 1000)
     e = await read()
     say(side(e, 'top').colour !== 'rgb(255, 255, 255)' && side(e, 'top').colour.match(/\d+/g).every((c) => +c < 255 && +c > 150), 'under a sheet the top is the app\'s ground with the sheet\'s shade over it', `${side(e, 'top').colour} / ${side(e, 'foot').colour}`)

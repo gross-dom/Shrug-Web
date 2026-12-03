@@ -48,6 +48,10 @@ export const stockOf = (tier: string): Stock => (tier === 'gold' || tier === 'bl
  * is read only: the tier as it is kept (STANDARD_TIER, `stockOf`) is as it was. The card's own page writes the
  * same words for itself (card/index.html, `cardSays`), having no way to ask here. */
 export const stockName = (stock: Stock): string => (stock === STANDARD_TIER ? 'VIP' : `${stock[0]!.toUpperCase()}${stock.slice(1)} VIP`)
+/** A member's account and their card as the one figure My VIP says them in, under "VIP" (Dom, 3 Dec: "Merge Account
+ * + Card, call it VIP"): what they are to Shrug, and their card's metal where it has one ("Member"; "LP · Gold").
+ * The word VIP is the tile's own name, and is not said again in it. */
+export const vipLine = (roles: readonly string[], stock: Stock): string => [roles.length ? roles.join(' · ') : 'Member', ...(stock === STANDARD_TIER ? [] : [`${stock[0]!.toUpperCase()}${stock.slice(1)}`])].join(' · ')
 /** What a member's card prints large at its foot, and the small words over it. With points it is every point
  * they have been awarded. With points off (Dom, 1 Dec) it is what the card already knows that is worth the
  * size: their number ("Member No." over 003), where they have one, and the year they joined where they have

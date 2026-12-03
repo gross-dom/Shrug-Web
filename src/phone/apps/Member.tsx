@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { ChevronRight, Lock } from 'lucide-react'
-import { awardFor, cardFoot, fmtPoints, onFile, POINTS, stockName, stockOf, totalPoints, type Order } from '../../../store/shared/rules'
+import { awardFor, cardFoot, fmtPoints, onFile, POINTS, stockName, stockOf, totalPoints, vipLine, type Order } from '../../../store/shared/rules'
 import type { Shop } from '../../../store/src/backend'
 import { PointsMark, Wordmark } from '../../../store/src/brand'
 import { CardName } from '../../../store/src/cardname'
@@ -214,9 +214,10 @@ export function VipBody() {
         </div>
       </div>
 
+      {/* (Dom, 3 Dec, of the desk's: "Merge Account + Card, call it VIP, Member since, Purchases. Remove the other
+          items from the squares". The same three here, the first the screen across) */}
       <dl className="vp-stats">
-        <Stat name="Account">{me.roles.length ? me.roles.join(' · ') : 'Member'}</Stat>
-        <Stat name="Card">{Stock}</Stat>
+        <Stat name="VIP">{vipLine(me.roles, stock)}</Stat>
         {POINTS && (
           <Stat name="Balance">
             <Pts n={me.points} />
@@ -224,7 +225,6 @@ export function VipBody() {
         )}
         <Stat name="Member since">{me.since ?? '—'}</Stat>
         <Stat name="Purchases">{bought.length}</Stat>
-        <Stat name="Investments">{me.funds.length}</Stat>
       </dl>
       {POINTS && <p className="vp-fine">{POINTS_EXPLAINED}</p>}
 

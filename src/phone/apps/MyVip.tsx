@@ -212,7 +212,6 @@ function Front() {
 function Checkout() {
   const got = useShop()
   const from = useStore(cameFrom, (s) => s)
-  const given = useStore(forWhom, (s) => s.email)
   /** "Go to my VIP", once the thing is paid for: .VIP's front. */
   const toFront = () => (cameFrom.set(null), launchAt('myvip', []))
   return (
@@ -237,7 +236,6 @@ function Checkout() {
             onVip={toFront}
             host={{
               pale: true,
-              known: given ?? undefined,
               // (.VIP is viewing as the address that paid from now on, for someone who is not logged in: Dom, 2 Dec)
               onPaidAs: (email) => void (got.visiting && giveAddress(email)),
             }}

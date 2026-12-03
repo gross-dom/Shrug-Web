@@ -134,11 +134,9 @@ interface Done {
 
 /** What the page the cart is drawn in tells it, where it is not the store's own page in a frame of the desk's but
  * a screen of the phone's .VIP (src/phone/apps/MyVip.tsx, in the desktop's folder), which has no desk to ask:
- * that it is pale; the address the phone knows them by (what `DESK.known` answers on the desk); and what is done
- * with the address that has just paid (`DESK.viewAs` there). */
+ * that it is pale; and what is done with the address that has just paid (`DESK.viewAs` there). */
 export interface CartHost {
   pale?: boolean
-  known?: string
   onPaidAs?: (email: string) => void
 }
 
@@ -187,8 +185,11 @@ function Checkout({ lines, shop, visiting, backend, dark, host, onDone }: { line
   const all = lines.every((one) => one.buys)
   const asked = lines.map((one) => one.line)
 
-  /** The address they are known by: whoever is logged in, or the one given to .VIP. Email begins with it. */
-  const known = (DESK?.known?.() ?? '') || host?.known || shop.member.email || ''
+  /** Email begins with their own address where they are logged in (their account's, which is theirs), and empty
+   * for anyone else: an address given to .VIP, "Viewing as", only says who the store is shown for, and may not be
+   * theirs (Dom, 3 Dec: "The email shouldn't be taken from viewing as - again as it may not be theirs, so just keep
+   * this field empty". Until then it began with whatever address the desk knew them by, given or proved). */
+  const known = visiting ? '' : shop.member.email || ''
   const [email, setEmail] = useState(known)
   const [to, setTo] = useState<Address>(() => (onFile(shop.member.shipTo) ? partsOf(shop.member.shipTo) : { ...NO_ADDRESS, name: shop.member.name }))
   const [card, setCard] = useState(TEST_CARD)
@@ -238,10 +239,15 @@ function Checkout({ lines, shop, visiting, backend, dark, host, onDone }: { line
     if (!all) return setError(whyNot('hidden'))
     if (!ours) return wallet.show()
     setBusy('apple')
-    // (the demo's wallet: about a second, as a wallet's sheet would take, and then the orders; with the address
-    // typed in Email where there is one, and the wallet's own otherwise)
+    // (the demo's wallet: about a second, as a wallet's sheet would take, and then the orders. A real wallet gives
+    // the payer's own name and email: the live store asks Apple's sheet for both where nobody is logged in (Pay.tsx,
+    // `useWallet`), and nothing of who .VIP is "Viewing as" goes with a payment. The demo has no wallet to ask, so
+    // it takes what was typed in the form, the address in Email and the name (Dom, 3 Dec: "Sample member is shown
+    // after checking out on a product - instead we should take the first/second name they added during checkout"),
+    // and its own sample person's for whichever was not typed)
     const typed = anEmail(email) ? email.trim() : ''
-    await Promise.all([placeDemo({ wallet: true, email: typed || (visiting ? WALLET.email : shop.member.email), name: visiting ? WALLET.name : shop.member.name }), new Promise((ok) => setTimeout(ok, 1100))])
+    const named = (ships ? to.name : holder).trim() || holder.trim()
+    await Promise.all([placeDemo({ wallet: true, email: typed || (visiting ? WALLET.email : shop.member.email), name: visiting ? named || WALLET.name : shop.member.name }), new Promise((ok) => setTimeout(ok, 1100))])
     setBusy(null)
   }
   const wallet = useWallet(shop.stripeKey, backend, {

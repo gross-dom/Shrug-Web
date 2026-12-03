@@ -86,12 +86,15 @@ const desk: Desk = {
     launchApp('myvip')
   },
   // The address that has just paid for the cart is the one .VIP views as from now on ("auto selects the email
-  // address"), kept as .VIP keeps the address it is given (os/forwhom.ts): for someone logged in, as their view of
-  // .VIP (their own address is themselves); for anyone else, as the address they gave it. With `open`, "Go to my
-  // VIP": .VIP's window on its Read part
+  // address"), kept as .VIP keeps the address it is given (os/forwhom.ts): for someone not logged in, as the
+  // address they gave it (their payment makes their account, and they are logged in to it). Someone logged in
+  // paid as themselves, wherever their receipt went and whoever .VIP was being looked at as: it is themselves
+  // again, where their order is (Dom, 3 Dec, of who .VIP is viewing as after checking out. Until then .VIP was
+  // left looking as the address typed in Email, which for someone logged in is only where the receipt goes).
+  // With `open`, "Go to my VIP": .VIP's window on its Read part
   viewAs: (email, open) => {
     const now = account.get()
-    if (now.status === 'member') lookAs(email, now.email)
+    if (now.status === 'member') lookAs(null)
     else giveAddress(email)
     if (open) {
       knock('myvip', 'read')

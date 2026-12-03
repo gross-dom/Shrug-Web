@@ -188,11 +188,24 @@ const { MAIL_LOCK } = require('./lib.cjs')
       return { ctx, page, sleep: (ms) => page.waitForTimeout(ms) }
     }
     const where = (page) => page.evaluate(() => ({ locked: !!document.querySelector('.sb-lock:not([data-leaving])'), app: history.state?.shrug?.app ?? null, front: document.querySelector('.sb-slot[data-front]')?.getAttribute('data-app') ?? null, slots: [...document.querySelectorAll('.sb-slot')].map((el) => el.dataset.app).join(), address: location.search + location.hash }))
-    // An address that asks for My VIP arrives in it, the phone open, and is written the one way
-    for (const tail of ['?open=vip', '?OPEN=VIP&at=billboards', '#vip']) {
+    // An address that asks for .VIP arrives in it, the phone open, and is written the one way. (.VIP has addresses
+    // inside it since 3 Dec, when it became an app with a checkout and things' pages in it: `at=cart`, `at=settings`,
+    // `at=<thing>`. A part of its front, `at=own`, is its front; what is not a thing of the store's, `at=billboards`,
+    // is told so on a page with the way back, as a store tells it, and was dropped from the address until then)
+    for (const tail of ['?open=vip', '?OPEN=VIP&at=own', '#vip']) {
       const { ctx, page } = await fresh(tail)
       const at = await where(page)
       say(!at.locked && at.app === 'myvip' && at.front === 'myvip' && at.slots === 'myvip' && at.address === '?open=vip', `${tail} opens .VIP, the phone’s own app, and the address says only that`, JSON.stringify(at))
+      await ctx.close()
+    }
+    {
+      const { ctx, page } = await fresh('?open=vip&at=billboards')
+      await page.waitForTimeout(1200)
+      const at = await where(page)
+      const told = await page.evaluate(() => { const el = document.querySelector('.sb-slot[data-front][data-app="myvip"] .ios-page[data-pos="top"]'); return { says: el?.querySelector('.st-none')?.textContent ?? null, back: el?.querySelector('.ios-bar button')?.getAttribute('aria-label') ?? null } })
+      await page.locator('.sb-slot[data-front][data-app="myvip"] .ios-page[data-pos="top"] .ios-bar button').first().tap(); await page.waitForTimeout(900)
+      const after = await where(page)
+      say(!at.locked && at.app === 'myvip' && told.says === 'That is not in the store just now.' && told.back === '.VIP' && after.app === 'myvip' && after.address === '?open=vip', '?open=vip&at=billboards, which names nothing the store has, opens .VIP on a page that says so, with the way back to .VIP’s front', JSON.stringify({ at, told, after }))
       await ctx.close()
     }
     // The old app's other name (an old link) asks for nothing the phone has: the visit begins as any visit

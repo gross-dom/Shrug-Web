@@ -63,11 +63,14 @@ const out = path.join(__dirname, '..', 'audit', 'shots')
   await touch.swipe([note.x + note.width / 2, note.y + note.height / 2], [note.x + note.width / 2, note.y - 260], 150); await sleep(900)
   let s = await at()
   say(!s.locked && s.app === null, 'a swipe up opens it onto the Home Screen, even one that starts on a notification')
-  say((await page.locator('.sb-dock button.sb-icon').count()) === 4 && (await page.locator('.sb-dock a.sb-icon').count()) === 0 && s.replies >= 1 && s.badge === String(s.replies), 'the Dock holds four apps, WS the last of them, and the badge on Messages counts the replies that have come in', `badge ${s.badge}, ${s.replies} replies`)
+  say((await page.locator('.sb-dock button.sb-icon').count()) === 4 && (await page.locator('.sb-dock a.sb-icon').count()) === 0 && s.replies >= 1 && s.badge === String(s.replies), 'the Dock holds four apps, and the badge on Messages counts the replies that have come in', `badge ${s.badge}, ${s.replies} replies`)
   say((await page.locator('.sb-widget--wide').count()) === 1 && (await page.locator('.sb-folder').count()) === 2, 'the newest reply as a widget, and the Portfolio and FAQs folders')
 
   // ---- Every app opens out of its icon and goes home on a flick ----
-  for (const [label, id] of [['Messages', 'messages'], ['Contacts', 'finder'], ['Notes', 'notes'], ['Case Studies', 'terminal']]) {
+  // (Case Studies was the fourth of these until 3 Dec, when Dom took it off the phone: "Remove the Case Studies app".
+  // Contacts is on the second page since then, and is the last of them here: put away, the Home Screen is on that
+  // page, and is brought back to its first for what follows)
+  for (const [label, id] of [['Messages', 'messages'], ['Notes', 'notes'], ['Write', 'write'], ['.VIP', 'myvip'], ['Contacts', 'finder']]) {
     await page.locator(`.sb-icon[aria-label^="${label}"]`).first().tap()
     await page.waitForSelector(`${front(id)} .ios-page[data-pos="top"] .ios-screen, ${front(id)} .ios-screen`, { timeout: 8000, state: 'attached' }).catch(() => {})
     await sleep(900)
@@ -75,13 +78,15 @@ const out = path.join(__dirname, '..', 'audit', 'shots')
     await flickHome()
     say(open && (await at()).app === null, `${label} opens out of its icon, and a flick of the home bar sends it back`)
   }
+  await page.evaluate(() => document.querySelector('.sb-pages')?.scrollTo({ left: 0, behavior: 'instant' })); await sleep(600)
 
   // ---- The stores and the one-pager are apps of the phone's own (Dom, 27 Nov: they were links that opened
-  // in a tab of their own): Workspace in the Dock, and the one-pager, Own and Read on the Home Screen after
-  // Case Studies (Own was ArtStore and Read was Books until 30 Nov, when Dom gave them their new names).
-  // Nothing on the Home Screen is a link out, and VIP's old link is gone ----
-  const stores = await page.evaluate(() => ({ links: document.querySelectorAll('.sb-home a.sb-icon').length, home: [...document.querySelectorAll('.sb-grid > button.sb-icon')].map((b) => b.getAttribute('aria-label')), under: [...document.querySelectorAll('.sb-grid > button.sb-icon .sb-icon__name')].map((el) => el.textContent.trim()), dock: [...document.querySelectorAll('.sb-dock > button.sb-icon')].map((b) => b.getAttribute('aria-label')), drawn: [...document.querySelectorAll('.sb-home button.sb-icon')].every((b) => !!b.querySelector('.sb-icon__tile svg')) }))
-  say(stores.links === 0 && stores.home.join(' | ') === 'Case Studies | One-pager | Own | Read' && stores.dock.length === 4 && /^WS\b/.test(stores.dock[3]) && stores.drawn, 'Case Studies, the one-pager, Own and Read are on the Home Screen, the two stores under their new names (they were ArtStore and Books), and WS (it was Workspace until 1 Dec) is the last icon in the Dock, each an app under its own tile: nothing there is a link out of the site', JSON.stringify(stores))
+  // in a tab of their own). Since 3 Dec (Dom: "At the bottom the four apps should be Read, Write, Own + One-pager.
+  // Add ModRetro, Hall of Fame, YouTube, Mail, Contacts on the second page (a swipe away). Tray should be Messages,
+  // Notes, WS, VIP") the row of four is Read, Write, Own and the One-pager, the Dock ends in WS and .VIP, and a
+  // second page has the other five. Nothing on the Home Screen is a link out ----
+  const stores = await page.evaluate(() => ({ links: document.querySelectorAll('.sb-home a.sb-icon').length, home: [...document.querySelectorAll('.sb-page[data-page="0"] .sb-grid > button.sb-icon')].map((b) => b.getAttribute('aria-label')), under: [...document.querySelectorAll('.sb-page[data-page="0"] .sb-grid > button.sb-icon .sb-icon__name')].map((el) => el.textContent.trim()), second: [...document.querySelectorAll('.sb-page[data-page="1"] .sb-grid > button.sb-icon .sb-icon__name')].map((el) => el.textContent.trim()), dock: [...document.querySelectorAll('.sb-dock > button.sb-icon')].map((b) => b.getAttribute('aria-label')), drawn: [...document.querySelectorAll('.sb-home button.sb-icon')].every((b) => !!b.querySelector('.sb-icon__tile svg')) }))
+  say(stores.links === 0 && stores.under.join(' | ') === 'Read | Write | Own | One-pager' && stores.second.join(' | ') === 'ModRetro | Hall of Fame | YouTube | Mail | Contacts' && stores.dock.length === 4 && /^WS\b/.test(stores.dock[2]) && /^\.VIP\b/.test(stores.dock[3]) && stores.drawn, 'Read, Write, Own and the One-pager are the row of four on the Home Screen; ModRetro, Hall of Fame, YouTube, Mail and Contacts are on its second page; and the Dock ends in WS and .VIP, each an app under its own tile: nothing there is a link out of the site, and Case Studies is not on the phone', JSON.stringify(stores))
   say(stores.under.join(' | ') === stores.home.join(' | '), 'and the name under each tile is the name it is read out by: nothing still says ArtStore or Books', stores.under.join(' | '))
   for (const [label, id, inside] of [['WS', 'workspace', '.wsp-slab'], ['Own', 'store', '.st-list'], ['Read', 'books', '.st-list'], ['One-pager', 'preview', '.pp-page']]) {
     const tabs = ctx.pages().length
@@ -101,11 +106,11 @@ const out = path.join(__dirname, '..', 'audit', 'shots')
   await sleep(420)
   await touch.up(); await sleep(900)
   s = await at()
-  say(s.switcher && s.cards === 8 && (await page.locator('.sb-slot[data-app="photos"]').count()) === 0, 'a swipe up and a pause opens the App Switcher with every app that has been opened (eight)', `${s.cards} cards`)
+  say(s.switcher && s.cards === 9 && (await page.locator('.sb-slot[data-app="photos"]').count()) === 0, 'a swipe up and a pause opens the App Switcher with every app that has been opened (nine)', `${s.cards} cards`)
   await page.screenshot({ path: path.join(out, 'flow-switcher.png') })
   await touch.swipe([W * 0.5, H * 0.55], [W * 0.5, H * 0.08], 130); await sleep(900)
   s = await at()
-  say(s.switcher && s.cards === 7, 'flicking a card up closes that app', `${s.cards} cards left`)
+  say(s.switcher && s.cards === 8, 'flicking a card up closes that app', `${s.cards} cards left`)
   await page.touchscreen.tap(W / 2, H / 2); await sleep(900)
   s = await at()
   say(!s.switcher && !!s.app, 'tapping a card goes to that app', s.app)

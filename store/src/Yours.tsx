@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { awardFor, cardFoot, onFile, POINTS, stockName, stockOf, totalPoints, type Order } from '../shared/rules'
+import { awardFor, cardFoot, onFile, POINTS, stockName, stockOf, totalPoints, vipLine, type Order } from '../shared/rules'
 import { CARD, type Backend, type Shop } from './backend'
 import { Points, Wordmark } from './brand'
 import { CardName } from './cardname'
@@ -129,15 +129,14 @@ export function YoursView({ shop, phone, backend, onChange, onSignOut }: { shop:
   }
 
   // The account at a glance: a word and a figure each. Each figure is one the lists below it account for
+  // (Dom, 3 Dec: "Merge Account + Card, call it VIP, Member since, Purchases. Remove the other items from the
+  // squares": three tiles, where there were Account, Card, Member since, Purchases and Investments. What they have
+  // invested in is still said under them, in its own list)
   const stats = (
     <dl className="ui-stats">
       <div>
-        <dt>Account</dt>
-        <dd>{me.roles.length ? me.roles.join(' · ') : 'Member'}</dd>
-      </div>
-      <div>
-        <dt>Card</dt>
-        <dd>{Stock}</dd>
+        <dt>VIP</dt>
+        <dd>{vipLine(me.roles, stock)}</dd>
       </div>
       {/* What points are, said where the balance is: under the pointer, and to the keyboard and a reader
           (Dom, 26 Nov: this is all that is said of it for now, and it is said here and not in a section) */}
@@ -159,10 +158,6 @@ export function YoursView({ shop, phone, backend, onChange, onSignOut }: { shop:
       <div>
         <dt>Purchases</dt>
         <dd>{bought.length}</dd>
-      </div>
-      <div>
-        <dt>Investments</dt>
-        <dd>{me.funds.length}</dd>
       </div>
     </dl>
   )

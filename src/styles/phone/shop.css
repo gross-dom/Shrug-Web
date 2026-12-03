@@ -1668,6 +1668,11 @@
   background: var(--cell);
 }
 
+/* (three tiles since 3 Dec: the first, "VIP", is the screen across, and the two figures stand side by side under it) */
+.vp-stats > div:first-child {
+  grid-column: 1 / -1;
+}
+
 .vp-stats dt {
   color: var(--label-2);
   font-size: 13px;

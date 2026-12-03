@@ -27,7 +27,10 @@ import { createStore } from './store'
 //
 // Someone logged in may look at My VIP as another address would (`as`: an address; null for themselves). That
 // is My VIP's view and nothing else: it proves nothing, logs nobody in or out, and changes nothing of what they
-// buy or what any store's window shows them (os/shop.ts, `lens`). Their "Reset View" is themselves again.
+// buy or what any store's window shows them (os/shop.ts, `lens`). Their "Reset View" is the pane too (Dom, 3 Dec:
+// "I should be able to reset this view, even when logged in"; until then it was themselves again, and was not
+// offered to someone looking as themselves): `askAgain`, which logs nobody out. An address given there is looked
+// as, and their own is themselves; a reload is themselves again, since none of this is kept.
 //
 // Both are kept when .VIP is closed and opened again: it is the one window that does not begin again (Dom, 2
 // Dec: "Closing the app and re-opening it should keep them 'viewing' as the email user, rather than resetting
@@ -38,9 +41,11 @@ export interface ForWhom {
   email: string | null
   /** Someone logged in, looking at My VIP as another would: that address; null for themselves. */
   as: string | null
+  /** Someone logged in who pressed "Reset View": My VIP asks for an address again, as it does of anyone, until one is given. */
+  afresh: boolean
 }
 
-const NOBODY: ForWhom = { email: null, as: null }
+const NOBODY: ForWhom = { email: null, as: null, afresh: false }
 /** Where it was kept across a reload until Dom's note of 2 Dec: a tab that still has it from then has it taken out,
  * so that nothing of an address is left behind in the tab's storage. */
 const KEPT_BEFORE = 'shrug:myvip-for.v1'
@@ -71,13 +76,17 @@ export function giveAddress(typed: string): boolean {
 /** "Reset View", for someone not logged in: what was given is forgotten, and My VIP asks for an address again. */
 export const forget = () => keep(NOBODY)
 
-/** Someone logged in looks at My VIP as another address would, or as themselves (null: "Reset View"). Says
- * whether it was an address. Their own address is themselves. */
+/** "Reset View", for someone logged in: whoever it was looked at as is forgotten, and My VIP asks for an address
+ * again. They are still logged in. */
+export const askAgain = () => keep({ ...forWhom.get(), as: null, afresh: true })
+
+/** Someone logged in looks at My VIP as another address would, or as themselves (null). Says whether it was an
+ * address. Their own address is themselves. Either way the pane, if it was asking, has its answer. */
 export function lookAs(typed: string | null, mine = ''): boolean {
-  if (typed === null) return (keep({ ...forWhom.get(), as: null }), true)
+  if (typed === null) return (keep({ ...forWhom.get(), as: null, afresh: false }), true)
   if (!wellFormed(typed)) return false
   const as = typed.trim().toLowerCase()
-  keep({ ...forWhom.get(), as: as === mine.trim().toLowerCase() ? null : as })
+  keep({ ...forWhom.get(), as: as === mine.trim().toLowerCase() ? null : as, afresh: false })
   return true
 }
 
@@ -92,7 +101,7 @@ account.subscribe(() => {
   const now = account.get().status
   if (now === 'checking') return
   if (wasIn === true && now !== 'member') forget()
-  else if (wasIn === false && now === 'member' && forWhom.get().as !== null) keep({ ...forWhom.get(), as: null })
+  else if (wasIn === false && now === 'member' && (forWhom.get().as !== null || forWhom.get().afresh)) keep({ ...forWhom.get(), as: null, afresh: false })
   wasIn = now === 'member'
 })
 
