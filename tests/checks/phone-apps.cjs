@@ -325,7 +325,6 @@ const { MAIL_LOCK } = require('./lib.cjs')
   // ---- Mail: behind its lock, then as the iPhone's Mail shows mail (Dom, 3 Dec: Mail is on the second page) ----
   await run('mail', async () => {
     const { ctx, page, sleep, app, top, st, title } = await open('open=mail')
-    // (the lock is the app's one screen, before any of its stack)
     const MAIL = require('fs').readFileSync(path.join(__dirname, '..', '..', 'src', 'data', 'mail.ts'), 'utf8')
     const field = app.locator('.mlp-gate__field input')
     const gate = () => app.evaluate((el) => ({ heading: el.querySelector('h2')?.textContent, field: !!el.querySelector('.mlp-gate__field input'), type: el.querySelector('.mlp-gate__field input')?.type, focused: document.activeElement === el.querySelector('.mlp-gate__field input'), value: el.querySelector('.mlp-gate__field input')?.value, said: el.querySelector('.mlp-gate__said')?.textContent, rows: document.querySelectorAll('.mlp-row').length, words: document.querySelector('.ph')?.textContent.includes('[First line') }))

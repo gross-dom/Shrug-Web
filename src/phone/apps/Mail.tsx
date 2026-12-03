@@ -295,7 +295,8 @@ function Conversation({ x }: { x: Exchange }) {
       <ol className="mlp-emails">
         {x.emails.map((email, i) => (
           <li key={i} className="mlp-email" data-email={i}>
-            <header className="mlp-email__head">
+            {/* (not a <header>: inside a list's item that would be a banner landmark, one to an email) */}
+            <div className="mlp-email__head">
               <span className="mlp-face" aria-hidden>
                 {email.from.replace(/^\[/, '').slice(0, 1).toUpperCase()}
               </span>
@@ -304,7 +305,7 @@ function Conversation({ x }: { x: Exchange }) {
                 <small>To: {email.to}</small>
               </span>
               <time>{whenOf(email.at)}</time>
-            </header>
+            </div>
             {email.body.map((paragraph, n) => (
               <p key={n}>{paragraph}</p>
             ))}
@@ -339,14 +340,17 @@ export function MailApp() {
   return (
     <>
       {open ? (
-        <NavStack>
+        <NavStack key="mail">
           {(view) => {
             const x = view?.startsWith(VIEW) ? EXCHANGES.find((one) => one.id === view.slice(VIEW.length)) : null
             return x ? <Conversation x={x} /> : <List />
           }}
         </NavStack>
       ) : (
-        <Locked />
+        // (the lock is a page as any first screen is, named by its heading; what the address named waits under it)
+        <NavStack key="lock" alone>
+          {() => <Locked />}
+        </NavStack>
       )}
       <SheetHost>{(sheet) => (sheet === LOGIN ? <LogInSheet /> : null)}</SheetHost>
     </>

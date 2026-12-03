@@ -288,9 +288,12 @@ interface Gone {
  * right over the last, and goes back out that way. `children` draws the screen
  * for a view (null is the app's first screen). The stack itself is the app's
  * in `sys`: `push`, `pop`. */
-export function NavStack({ children }: { children: (view: string | null, depth: number) => ReactNode }) {
+/** (`alone`: the app's first screen only, whatever its stack holds, as Mail's lock is until it is opened: Dom, 3 Dec) */
+const ALONE: string[] = []
+export function NavStack({ children, alone }: { children: (view: string | null, depth: number) => ReactNode; alone?: boolean }) {
   const { app, active } = useApp()
-  const theirs = useStore(sys, (s) => s.stacks[app])
+  const kept = useStore(sys, (s) => s.stacks[app])
+  const theirs = alone ? ALONE : kept
   const front = useStore(sys, (s) => s.app === app)
   const moves = useStore(sys, (s) => s.motion)
   const [seen, setSeen] = useState<{ stack: string[]; gone: Gone[] }>({ stack: theirs, gone: [] })

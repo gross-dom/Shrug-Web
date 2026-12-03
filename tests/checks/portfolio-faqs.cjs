@@ -695,11 +695,13 @@ const BRACKET = '[Shrug’s answer goes here'
     // An answer longer than its page can be read to its end from the keyboard: the page of a note takes the keyboard
     // itself, and is named by its question (an answer may have nothing in it to press, so nothing else in it could).
     // Dom's of 2 Dec are short, and none runs past the page on a laptop: this is looked at where the longest of
-    // them does, on a screen short enough that its window is too (900 by 500), and on a small phone (320 by 480).
+    // them does, on a screen short enough that its window is too (900 by 480), and on a small phone (320 by 440).
+    // (Both were 20 taller until 3 Dec, when that question became "Who’s it for?" (Dom) and its title a line shorter:
+    // the answer's words are the same, and these are the sizes it runs past its page at by more than a line again)
     // (That answer lost its words about points on 1 Dec and is a line shorter for it: it runs 34 past its page
     // there, where it ran more, so what is asked is that it runs past by more than a line, 20)
     {
-      const w = await A.open(browser, { device: { w: 900, h: 500, dpr: 1 }, base: BASE, query: 'still&open=faqs' })
+      const w = await A.open(browser, { device: { w: 900, h: 480, dpr: 1 }, base: BASE, query: 'still&open=faqs' })
       await up(w.page)
       await w.sleep(1300)
       await w.page.locator('.wf[data-app="notes"] .faq-row').nth(1).click()
@@ -713,7 +715,7 @@ const BRACKET = '[Shrug’s answer goes here'
       check('the desktop: the page of an answer longer than it takes the keyboard, is named by its question, and End reads it to its foot', said.tab === 0 && said.role === 'group' && said.name === 'Who’s it for?' && said.scrolls && read.top > 20 && Math.abs(read.top - read.end) <= 2 && read.ring === 'solid', JSON.stringify({ said, read }))
       await w.ctx.close()
 
-      const ph = await A.open(browser, { device: { w: 320, h: 480, dpr: 1 }, base: BASE, query: 'still' })
+      const ph = await A.open(browser, { device: { w: 320, h: 440, dpr: 1 }, base: BASE, query: 'still' })
       await A.unlock(ph.page)
       await A.at(ph.page, 'notes', ['f:faqs', 'n:1'])
       const page = ph.page.locator(`${front} [data-scroller]`)

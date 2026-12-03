@@ -95,8 +95,10 @@ const touchOf = (t) => ({
     const p = t.page
     await A.unlock(p); await p.waitForTimeout(800)
     const W = 393
-    const icon = await mid(p, '.sb-dock .sb-icon[aria-label^="Contacts"]')
-    const tile = await p.evaluate(() => document.querySelector('.sb-dock .sb-icon[aria-label^="Contacts"] .sb-icon__tile').getBoundingClientRect().width)
+    // (Contacts is on the Home Screen's second page since 3 Dec, Dom: the pages are swiped to it first)
+    await p.locator('.sb-pages').evaluate((el) => (el.scrollLeft = el.clientWidth)); await p.waitForTimeout(700)
+    const icon = await mid(p, '.sb-page[data-on] .sb-icon[aria-label^="Contacts"]')
+    const tile = await p.evaluate(() => document.querySelector('.sb-page[data-on] .sb-icon[aria-label^="Contacts"] .sb-icon__tile').getBoundingClientRect().width)
     let watching = watch(p, 900)
     // Whether its own screens were in it at the moment it was let go from its icon. Read as the page changes, not
     // frame by frame: its screens are put together within a frame or two of that, and on a machine that is late
@@ -128,10 +130,12 @@ const touchOf = (t) => ({
     seen = frames.filter((f) => f[3])
     say(seen.length > 4 && seen.every((f) => f[4]), 'opened again, it is drawn whole from the first frame', JSON.stringify(seen.slice(0, 2)))
     // the icon's picture keeps its own shape over the window as it grows: a terminal's prompt is not drawn tall and thin
-    // (Case Studies: its icon is Shrug's own drawing, as VIP's letters are, and VIP, which this was tried on, opens no app now)
+    // (Write: its icon is the desk's drawing, a page and a pen. It was tried on Case Studies until 3 Dec, when that left
+    // the phone: Dom, "Remove the Case Studies app")
     await A.at(p, null, [], null, 900)
+    await p.locator('.sb-pages').evaluate((el) => (el.scrollLeft = 0)); await p.waitForTimeout(700)
     let pictured = picture(p, 40)
-    await t.touch.tap(...(await mid(p, '.sb-grid > .sb-icon[aria-label^="Case Studies"]')))
+    await t.touch.tap(...(await mid(p, '.sb-page[data-on] .sb-grid > .sb-icon[aria-label^="Write"]')))
     let shape = await pictured
     say(shape.length > 3 && shape.every(([w, h, across, off]) => Math.abs(w - h) <= 2 && Math.abs(w - across) <= 2 && Math.abs(off) <= 2), 'the icon\'s picture keeps its shape as the app opens: square, as wide as the window, in the middle of its height', JSON.stringify(shape.filter((_, i) => i % 3 === 0).map((f) => f.slice(0, 4))))
     await p.waitForTimeout(900)
@@ -246,7 +250,7 @@ const touchOf = (t) => ({
     const p = t.page
     await A.unlock(p); await p.waitForTimeout(700)
     const dock = await p.evaluate(() => [...document.querySelectorAll('.sb-dock .sb-icon')].map((el) => `${el.tagName === 'A' ? 'link' : 'app'} ${el.getAttribute('aria-label').replace(/,.*/, '')}`))
-    say(JSON.stringify(dock) === '["app Messages","app Contacts","app Notes","app WS"]', 'the Dock holds Messages, Contacts and Notes, and WS (Workspace, until 1 Dec), each an app of the phone’s (it was a link to its store until 27 Nov)', JSON.stringify(dock))
+    say(JSON.stringify(dock) === '["app Messages","app Notes","app WS","app .VIP"]', 'the Dock holds Messages, Notes, WS and .VIP (Dom, 3 Dec: Contacts is on the second page), each an app of the phone’s (it was a link to its store until 27 Nov)', JSON.stringify(dock))
     const TOP = '.sb-slot[data-front] .ios-page[data-pos="top"]'
     await A.at(p, 'messages', [], null, 900)
     // (27 Nov: every app's first screen has the way back to the Home Screen in its bar's first corner, the
