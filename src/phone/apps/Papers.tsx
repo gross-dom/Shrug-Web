@@ -32,8 +32,8 @@ const DOC = 'd:'
 const CLOSE = 2.6
 const MOST = 5
 
-/** A document, read: its pages one under the other, fitted to the screen's width. */
-function Reader({ paper, lead }: { paper: Paper; lead?: ReactNode }) {
+/** A document, read: its pages one under the other, fitted to the screen's width. (WS's Notable Owners is read in it too.) */
+export function Reader({ paper, lead }: { paper: Paper; lead?: ReactNode }) {
   const [again, setAgain] = useState(0)
   const shown = useShown(paper, again)
   const leaves = shown.is === 'pages' ? shown.leaves : null

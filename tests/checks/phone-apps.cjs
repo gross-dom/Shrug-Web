@@ -1,5 +1,5 @@
 // Inside each iPhone app, as a phone in the hand (touch, 393x760). Prints PASS/FAIL per check.
-//   node phone-apps.cjs [base url] [only: contacts|notes|vip|settings|messages|write|mail]
+//   node phone-apps.cjs [base url] [only: contacts|notes|vip|owners|settings|messages|write|mail]
 const { chromium } = require('playwright')
 const path = require('path')
 const base = process.argv[2] || 'http://127.0.0.1:5173/'
@@ -231,6 +231,38 @@ const out = path.join(__dirname, '..', 'audit', 'shots')
 
   // (Case Studies, the terminal, was an app here until 3 Dec: Dom, "Remove the Case Studies app". That it is gone
   // from the phone, and where an address that names it lands, is held by phone-shell.cjs, Q)
+
+  // ---- WS's Notable Owners: the document itself (Dom, 3 Dec: "Notable Owners should load the PDF in a new window") ----
+  await run('owners', async () => {
+    const { ctx, page, sleep, top, st } = await open('open=workspace')
+    const DECK = require('../../src/data/notable-owners.json')
+    const pages = DECK.pages.filter((pg) => !(DECK.leftOut ?? []).includes(pg.n)).length
+    await top.locator('.wsp-chip', { hasText: 'Notable Owners' }).tap(); await sleep(1200)
+    const seen = () => top.evaluate((el) => ({ title: el.querySelector('.ios-bar__heading')?.textContent ?? el.querySelector('h2')?.textContent, sub: el.querySelector('.ios-bar__sub')?.textContent ?? null, pages: el.querySelectorAll('.pp-page').length, back: el.querySelector('.ios-bar__side button')?.getAttribute('aria-label'), cards: el.querySelectorAll('.wsp-card').length, fetched: [...el.querySelectorAll('.pp-page img')].filter((i) => i.currentSrc || i.getAttribute('src')).length }))
+    let d = await seen()
+    let s = await st()
+    say(s.app === 'workspace' && s.stacks.workspace.join() === 'owners' && d.title === 'Notable Owners' && d.pages === pages && d.cards === 0, `Notable Owners, pressed on WS's first screen, brings the document itself up in front, every page of it (${pages}), as a screen of its own over WS: no cards`, JSON.stringify(d))
+    say(d.sub === `Page 1 of ${pages}` && d.back === 'WS', 'its bar says which page is showing, and its way back is to WS', JSON.stringify(d))
+    say(d.fetched > 0 && d.fetched < pages, 'its pages are fetched as they come into view, not all at once', `${d.fetched} of ${pages}`)
+    await top.locator('.pp-main').evaluate((el) => (el.scrollTop = el.scrollHeight / 2)); await sleep(700)
+    d = await seen()
+    say(/^Page (3[0-9]|[2-4][0-9]) of /.test(d.sub ?? ''), 'scrolled half way down, it says so', d.sub)
+    await top.locator('.ios-bar button[aria-label="WS"]').tap(); await sleep(1000)
+    s = await st()
+    say(s.stacks.workspace.length === 0 && (await top.locator('.wsp-first, .wsp-slabs').count()) >= 1, 'Back is WS, as it was', JSON.stringify(s.stacks.workspace))
+    // the line under a color that names two owners leads to the same place, with the way back to that color
+    await top.locator('.wsp-slab').first().tap(); await sleep(1600)
+    const color = await top.evaluate((el) => el.querySelector('h2')?.textContent ?? '')
+    const line = top.locator('.wsp-owners')
+    if (await line.count()) {
+      await line.tap(); await sleep(1200)
+      d = await seen()
+      s = await st()
+      say(s.stacks.workspace.join() === 'studio,owners' && d.title === 'Notable Owners' && d.pages === pages && d.back === color, 'the line under a color that names two owners opens the same document, with the way back to that color', JSON.stringify({ stack: s.stacks.workspace, back: d.back, color }))
+      await page.screenshot({ path: path.join(out, 'apps-owners.png') })
+    } else say(false, 'no line naming owners under the first color')
+    await ctx.close()
+  })
 
   // ---- Settings: the phone has no such app ----
   await run('settings', async () => {
