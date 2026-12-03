@@ -217,6 +217,41 @@ export function WriteIcon() {
   )
 }
 
+/** Netflix's N (Dom, 3 Dec: "Create a Netflix app called Netflix"), drawn here. Netflix's own files could not be
+ * fetched when it was made (the App Store's icon and Wikimedia Commons' "Netflix 2015 N logo.svg" were both refused
+ * by the network), so it is a plain drawing of the N as its icon has it: two stems in a deeper red, and over them
+ * the ribbon from the top of the left one to the foot of the right one in Netflix's red, #E50914. Put the real file
+ * in its place when there is one. */
+function NetflixPaths() {
+  return (
+    <>
+      <path d="M0 0h12v64l-12-1.6z" fill="#b1060f" />
+      <path d="M26 0h12v62.4l-12 1.6z" fill="#b1060f" />
+      <path d="M0 0h12l26 62.4-12 1.6z" fill="#e50914" />
+    </>
+  )
+}
+
+/** The N by itself, so tall: Netflix's mark at the head of its window. */
+export function NetflixN({ size = 24, className }: { size?: number; className?: string }) {
+  return (
+    <svg viewBox="0 0 38 64" width={(size * 38) / 64} height={size} className={className} aria-hidden>
+      <NetflixPaths />
+    </svg>
+  )
+}
+
+/** Netflix: its N, on black, as its app's icon has it. */
+export function NetflixIcon() {
+  return (
+    <Tile fill="#000">
+      <g transform="translate(31 18)">
+        <NetflixPaths />
+      </g>
+    </Tile>
+  )
+}
+
 /** Hall of Fame: X's own mark (Dom, 30 Nov: "the Twitter (X) logo"), white on black, as its app's icon is. */
 export function HallIcon() {
   return (

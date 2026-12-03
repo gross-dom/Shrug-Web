@@ -33,7 +33,7 @@ export const soldAs = (kind: string | undefined): Sold => (kind === 'Chair' ? 'c
 
 const ERAS = ['now', '2002'] as const
 /** Every window the desk has, by its id (src/os/apps.ts, AppId: a new one is added here too, or the site does not build). */
-const APPS = ['messages', 'notes', 'terminal', 'finder', 'about', 'wallpapers', 'updates', 'store', 'preview', 'mail', 'quicktime', 'photobooth', 'spotify', 'youtube', 'workspace', 'books', 'myvip', 'weather', 'investors', 'portal', 'arcade', 'trash', 'modretro', 'bench', 'apps', 'write', 'notepad', 'halloffame', 'dashboard'] as const
+const APPS = ['messages', 'notes', 'terminal', 'finder', 'about', 'wallpapers', 'updates', 'store', 'preview', 'mail', 'quicktime', 'photobooth', 'spotify', 'youtube', 'netflix', 'workspace', 'books', 'myvip', 'weather', 'investors', 'portal', 'arcade', 'trash', 'modretro', 'bench', 'apps', 'write', 'notepad', 'halloffame', 'dashboard'] as const
 
 const WHOLE = 'a whole number'
 const YES_NO = 'yes or no'

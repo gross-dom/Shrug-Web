@@ -31,11 +31,10 @@ export const SETTINGS_PAGE = 'settings'
 /** …and on its cart (store/src/Cart.tsx: Dom, 2 Dec), which is where a store's Own, Buy and Pre-order lead. */
 export const CART_PAGE = 'cart'
 
-/** What Read's door is asked for, to open a book of its Library in the reader: `library:` and the book's name
- * as an address writes one (`library:in-their-words`). Anything else it is asked for is a book of the Book
- * Store, by the name the store has it under. (My VIP asks it: a book of the Library pressed there is read in
- * Read.) */
-export const libraryDoor = (of: string) => `library:${of.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-')}`
+/** What Read's door is asked for is a book of the Book Store, by the name the store has it under. (It was also asked
+ * for a book of its Library, `library:in-their-words`, which My VIP asked for one by. The desk's Read has no Library
+ * since Dom's note of 3 Dec, "Remove Library from Read and keep this to books only": an address that still names
+ * one opens Read on its front, apps/Books.tsx.) */
 
 /** …and to open its Book Store on Catalog, the second of its two faces (Dom, 1 Dec: "Book Store to have Home
  * toggle… + Catalog"; Home is its front, and is not said: apps/Books.tsx). `?open=books&at=all` is Read on

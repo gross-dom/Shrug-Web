@@ -257,7 +257,6 @@ const axe = async (p, name, scope = WIN) => {
 const figures = async (frame) => ((await frame.locator('main').innerText().catch(() => '')).match(/\$[\d,]+(?:\.\d\d)?/g) ?? []).join(' ')
 
 const BOOKS = 'Chromatic | Build the Future | In Plain Sight | WS Catalog'
-const LIBRARY = 'Frequently Asked | In Their Words | The Portfolio'
 const LOVED = 'Zero to One | The Almanack of Naval Ravikant | The Anthology of Balaji | Read Write Own | The Messy Middle | Secrets of Sand Hill Road | Measure What Matters | The Beginning of Infinity | The Everything Store | Who Is Michael Ovitz? | Runnin’ Down a Dream | Life at the Speed of Play | Incorruptible'
 const ART = ['America Must Win', 'Becoming Steve Jobs', 'Outatime', 'Return of the Jedi', 'Tesla Flying', 'An Extraordinary Life', ...Object.values(A.kept('new-art', 'NEW_ART'))].join(' | ')
 // (the six, and the twenty-nine that came after them: store/shared/new-art.ts, Dom, 1 Dec, late)
@@ -379,9 +378,8 @@ const ART_N = ART.split(' | ').length
   // ---- Read: the books, as Read's Home shows its own
   await pick(p, 'read')
   l = await look(p)
-  check('Read is the books as Read’s Home shows its own, the pictures alone: Shrug’s four, then the three of the Library, then the thirteen it loves, with no heading over any and nothing written on or under them', l.part === 'read' && l.shelves.map((s) => `${s.label}:${s.things.length}`).join(' | ') === 'Books from Shrug:4 | Library:3 | Books we love:13' && names(l, 'ours') === BOOKS && names(l, 'library') === LIBRARY && names(l, 'loved') === LOVED && l.headings === '' && l.shelves.every((s) => s.things.every((x) => x.drawn && x.written === '' && x.marks === 0)), JSON.stringify(l.shelves.map((s) => `${s.label}:${s.things.map((x) => x.written || x.name).join(',')}`)))
+  check('Read is the books as Read’s Home shows its own, the pictures alone: Shrug’s four, then the thirteen it loves, with no heading over any and nothing written on or under them; and no Library (Dom, 3 Dec: “Remove Library from Read and keep this to books only”)', l.part === 'read' && l.shelves.map((s) => `${s.label}:${s.things.length}`).join(' | ') === 'Books from Shrug:4 | Books we love:13' && names(l, 'ours') === BOOKS && names(l, 'loved') === LOVED && l.headings === '' && l.shelves.every((s) => s.things.every((x) => x.drawn && x.written === '' && x.marks === 0)), JSON.stringify(l.shelves.map((s) => `${s.label}:${s.things.map((x) => x.written || x.name).join(',')}`)))
   check('each is named to a reader with what is known of it: a book of Shrug’s that can be pre-ordered says so, and when it is sent; one it loves who it is by', shelfOf(l, 'ours').things[1].label === 'Build the Future, Made by Shrug, Pre-order, Ships in 2–3 weeks' && shelfOf(l, 'ours').things[0].label === 'Chromatic, Made by Shrug' && shelfOf(l, 'loved').things[0].label === 'Zero to One, by Peter Thiel with Blake Masters, bought on Amazon', JSON.stringify([shelfOf(l, 'ours').things[0].label, shelfOf(l, 'ours').things[1].label, shelfOf(l, 'loved').things[0].label]))
-  check('a book of the Library that is for members still has its lock seen on its picture, and says what unlocks it; the one that is anyone’s has none', shelfOf(l, 'library').things.map((x) => `${x.locked}/${x.label}`).join(' | ') === 'false/Frequently Asked, in the Library, read here, Preview | true/In Their Words, in the Library, read here, Log in to read | true/The Portfolio, in the Library, read here, Log in to read', JSON.stringify(shelfOf(l, 'library').things.map((x) => [x.locked, x.label])))
   await axe(p, 'the store, Read, for an address (light desk)')
 
   // ---- a book inside .VIP: its page, the price as Read's own page has it, and its address
@@ -418,13 +416,6 @@ const ART_N = ART.split(' | ').length
   check('a book it loves opens its page inside .VIP too, with “Go to Amazon”', amazon === 1 && (await front(p)) === 'myvip', String(amazon))
   await p.locator(`${WIN} .storeback`).click()
   await settled(p)
-  // ---- a book of the Library still opens in Read's reader: it is no page of the store
-  await thing(p, 'library:frequently-asked').click()
-  await p.waitForSelector(`${W('books')} .ss-window[data-reading]`, { timeout: 15000 }).catch(() => {})
-  await p.waitForTimeout(500)
-  const reading = await p.evaluate((W) => ({ reading: document.querySelector(`${W} .ss-window`)?.hasAttribute('data-reading') ?? false, says: document.querySelector(`${W} .ss-window__bar`)?.textContent.replace(/\s+/g, ' ').trim() ?? '' }), W('books'))
-  check('a book of the Library that is anyone’s opens Read on it, in the reader, as it did', (await front(p)) === 'books' && reading.reading && /Frequently Asked/.test(reading.says), JSON.stringify(reading))
-  await close(p, 'books')
 
   // ---- a piece inside .VIP: its page, its address, a reload, a link opened by itself, and checkout to "It's yours"
   await openVip(p)
@@ -594,22 +585,21 @@ const ART_N = ART.split(' | ').length
   check('nothing went wrong on the way', A.wrong(t).length === 0, A.wrong(t).join(' | '))
   await t.ctx.close()
 
-  // ================= A book of the Library that is for members: the lock, and where it leads
+  // ================= Someone logging in from the desk with .VIP open on their address. (Until Dom's note of 3 Dec,
+  //      "Remove Library from Read", they logged in from a book of the Library that was for members)
   t = A.keeping(await A.open(browser, { device: DESK, base: BASE, query: 'still&empty' }))
   p = t.page
   await p.waitForSelector('.dock [data-dock-app="myvip"]', { timeout: 30000 })
   await openVip(p)
   await give(p, 'robin@example.com')
-  await thing(p, 'library:in-their-words').click()
+  await pick(p, 'read')
+  l = await look(p)
+  check('.VIP’s Read has no Library for an address either: its books, and nothing of the Library’s', l.shelves.map((s) => s.label).join(' | ') === 'Books from Shrug | Books we love' && (await p.locator(`${WIN} .mv-thing[data-thing^="library:"]`).count()) === 0, JSON.stringify(l.shelves.map((s) => s.label)))
+  await p.locator('.menubar__login').click()
   await p.waitForSelector('.account input[type=email]', { timeout: 5000 })
-  const sheet = await p.evaluate(() => ({ lead: document.querySelector('.account__lead')?.textContent ?? null, field: document.querySelector('.account input[type=email]')?.value ?? null }))
-  check('a book for members, pressed by someone not logged in, is not opened: Log In is let down, saying “Log in to read “In Their Words”. It opens once you’re in.”, with their address in its field', sheet.lead === 'Log in to read “In Their Words”. It opens once you’re in.' && sheet.field === 'robin@example.com' && (await p.locator(`${W('books')}[data-open]`).count()) === 0, JSON.stringify(sheet))
+  await p.locator('.account input[type=email]').fill('robin@example.com')
   await finishLogIn(p, '415 555 0162', 'Robin Vale')
-  await p.waitForSelector(`${W('books')} .ss-window[data-reading]`, { timeout: 20000 }).catch(() => {})
   await p.waitForTimeout(700)
-  const opened = await p.evaluate((W) => ({ reading: document.querySelector(`${W} .ss-window`)?.hasAttribute('data-reading') ?? false, says: document.querySelector(`${W} .ss-window__bar`)?.textContent.replace(/\s+/g, ' ').trim() ?? '' }), W('books'))
-  check('once they are in, Read opens in front on that book, in the reader, with nothing more asked', (await front(p)) === 'books' && opened.reading && /In Their Words/.test(opened.says), JSON.stringify(opened))
-  await close(p, 'books')
 
   // ================= A member: never the pane; their own address; the cog; what they own, last
   await p.locator('.dock [data-dock-app="myvip"]').click()
@@ -625,11 +615,11 @@ const ART_N = ART.split(' | ').length
   check('as themselves they have “Reset View” too, under their own address in its field', va.pop?.ways === 'Reset View' && va.pop.field === 'robin@example.com', JSON.stringify(va.pop))
   await pick(p, 'read')
   l = await look(p)
-  check('and a book for members is theirs to read: it is named Members, and has no lock', shelfOf(l, 'library').things.map((x) => `${x.locked}/${x.label}`).join(' | ') === 'false/Frequently Asked, in the Library, read here, Preview | false/In Their Words, in the Library, read here, Members | false/The Portfolio, in the Library, read here, Members', JSON.stringify(shelfOf(l, 'library').things.map((x) => x.label)))
+  check('and Read is the same books for them, with nothing locked and no Library', l.shelves.map((s) => `${s.label}:${s.things.length}`).join(' | ') === 'Books from Shrug:4 | Books we love:13' && l.shelves.every((s) => s.things.every((x) => !x.locked)), JSON.stringify(l.shelves.map((s) => s.label)))
   // looking as another, and back by Reset View
   await switchTo(p, 'kit@openai.com')
   l = await look(p)
-  check('logged in, they may type another address: the store is as that address would see it, and the bar says so; they are still logged in as themselves', (await viewing(p)).says === 'Viewing as kit@openai.com' && shelfOf(l, 'library').things.filter((x) => x.locked).length === 2 && /Robin/.test(await p.locator('.menubar__login').innerText()), JSON.stringify(shelfOf(l, 'library').things.map((x) => x.locked)))
+  check('logged in, they may type another address: the store is as that address would see it, and the bar says so; they are still logged in as themselves', (await viewing(p)).says === 'Viewing as kit@openai.com' && /Robin/.test(await p.locator('.menubar__login').innerText()), JSON.stringify(l.shelves.map((s) => s.label)))
   await axe(p, 'the store, Read, for someone logged in looking as another address (light desk)')
   await pick(p, 'own')
   await thing(p, 'art-2').click()

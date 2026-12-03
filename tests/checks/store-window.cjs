@@ -230,22 +230,6 @@ const check = (name, ok, detail = '') => {
   /** The way to Amazon on a book's page, as it is drawn: its words, how tall it is and in what type, how wide against the column, where it stands in the column, and its colors, with whether the page is drawn light. */
   const outButton = (frame) => frame.locator('.ui-col a.ui-btn').evaluate((b) => { const col = b.closest('.ui-col'); const r = b.getBoundingClientRect(); const c = col.getBoundingClientRect(); const pad = parseFloat(getComputedStyle(col).paddingLeft) || 0; const set = getComputedStyle(b); const word = document.createRange(); word.selectNodeContents(b.childNodes[0]); return { says: b.childNodes[0].textContent.trim(), plain: b.classList.contains('plain'), tall: Math.round(r.height), type: set.fontSize, wide: Math.round(r.width), word: word.getBoundingClientRect().width, pad: [set.paddingLeft, set.paddingRight].join(' '), room: Math.round(c.width), atLeft: Math.abs(r.left - (c.left + pad)) <= 1, look: { bg: set.backgroundColor, image: set.backgroundImage, words: set.color, glass: set.backdropFilter, light: document.documentElement.getAttribute('data-look') === 'light' } } })
 
-  /** The dialog that asks a visitor to log in before a book of the Library that is for members, if it is up: what it is,
-   * what it is called and says, its button and whether that can be pressed, anything it has said is wrong,
-   * and what the keyboard is on if it is in the dialog. */
-  const asking = (p) =>
-    p.evaluate((W) => {
-      const ask = document.querySelector(`${W} .bk-ask`)
-      if (!ask) return null
-      const go = ask.querySelector('.bk-ask__go')
-      return { is: `${ask.getAttribute('role')}${ask.getAttribute('aria-modal') === 'true' ? ', modal' : ''}`, named: ask.getAttribute('aria-label'), says: ask.querySelector('.bk-ask__box').innerText.replace(/\s*\n\s*/g, ' | '), go: go.textContent.trim(), coin: !!go.querySelector('svg.pm'), label: go.getAttribute('aria-label'), cannot: go.disabled, told: [...ask.querySelectorAll('[role=alert]')].map((el) => el.textContent.trim()).join(' / '), keyboard: ask.contains(document.activeElement) ? document.activeElement.textContent.trim() : null }
-    }, WIN('books'))
-  /** The book that is open in Read's reader, by the name in its bar; null if none is. */
-  const readerOn = (p) => p.evaluate((W) => (document.querySelector(`${W} .rd`) ? (document.querySelector(`${W} .rdbar__title`)?.textContent ?? '') : null), WIN('books'))
-  /** The Library's three, as their covers say them: one free to read, and two that are for members (Dom, 1 Dec:
-   * "Some of these are going to be locked behind the log-in flow". They cost 10 and 20 points to open until
-   * points were taken out of the product). The covers say the same whoever is looking. */
-  const LIBRARY = 'Frequently Asked: Preview | In Their Words: Members | The Portfolio: Members'
   /** The way back in a store's bar, pressed. */
   const goBack = (p, app) => p.locator(`${WIN(app)} .storeback`).click()
   /** My VIP, on what is a member's: their card, orders and address, the store's own page in a frame. It is
@@ -738,7 +722,8 @@ const check = (name, ok, detail = '') => {
   // apps"): a capsule of clear glass, the chosen part a lighter capsule of glass that slides to it, parts 28 high at 13)
   const readGlass = await p.locator(`${WIN('books')} .ss-window__bar .storeparts`).evaluate(A.glass)
   check('in the middle of Read’s bar is one control of two parts, Home and Catalog, with Home picked: in the middle of the window and of the bar’s height, drawn as .VIP’s control of three is, with its chosen capsule under Home', !!parts && parts.named === 'What the Book Store shows' && parts.says === 'Home* | Catalog' && Math.abs(parts.middle) <= 1 && Math.abs(parts.level) <= 1 && parts.part === '28 13px' && parts.under === 0, JSON.stringify(parts))
-  check('…and it is Apple’s glass control, not a solid grey one: a capsule of clear glass (what is behind it blurred and saturated through it), a bright hairline rim and a soft shadow; the chosen part, Home, a lighter capsule of glass under it, which slides; the words not chosen at 4.5:1 or better on it over black, over white and over a bright picture, and the chosen one too (dark: Read keeps the stores’ black)', A.isGlass(readGlass) && readGlass.chosen === 'Home' && readGlass.ink === 'rgb(255, 255, 255)', JSON.stringify(readGlass))
+  const readInk = await p.evaluate((W) => { const w = document.querySelector(`${W} .ss-window`); return { look: w.dataset.look ?? null, words: getComputedStyle(w).color } }, WIN('books'))
+  check('…and it is Apple’s glass control, not a solid grey one: a capsule of clear glass (what is behind it blurred and saturated through it), a bright hairline rim and a soft shadow; the chosen part, Home, a lighter capsule of glass under it, which slides; the words not chosen at 4.5:1 or better on it over black, over white and over a bright picture, and the chosen one too (Read follows the desk’s light and dark as Own does, since Dom’s note of 3 Dec: its words are the window’s)', A.isGlass(readGlass) && readGlass.chosen === 'Home' && readGlass.ink === readInk.words && (readInk.look === 'light' ? readInk.words === 'rgb(29, 29, 31)' : readInk.words === 'rgb(255, 255, 255)'), JSON.stringify({ readGlass, readInk }))
   check('it is a list of tabs with one stop for the Tab key, the part that is picked, and what it changes is the Book Store under it: a panel that part names', !!parts && parts.stops === 'Home' && parts.panel?.is === 'tabpanel' && parts.panel.named && parts.panel.here && parts.panel.face === 'home', JSON.stringify(parts))
   let onHome = await homeOf(p)
   // (Dom, 2 Dec: "Home tab should include images from all of the books (including the ones we love from others),
@@ -749,8 +734,10 @@ const check = (name, ok, detail = '') => {
   // (each is whole, in a tile of its own shape, the tiles of a row one height, as Own's front sets its art out;
   // and they are large: the smallest is some 370 high in the window as it opens)
   const rows = onHome ? [...new Set(onHome.books.map((b) => b.top))].map((top) => onHome.books.filter((b) => b.top === top)) : []
-  check('each is the book’s own photograph, whole, in a tile of the photograph’s own shape rounded as Own’s are; the tiles of a row are one height, and all of them are large', !!onHome && onHome.books.length === OURS.length + LOVED.length && onHome.books.every((b, i) => b.there && b.own && b.round === '20px' && b.tall >= 300 && (i >= OURS.length || b.src === ['chromatic-1', 'build-the-future-1', 'shrug-2027-1', 'ws-catalog-1'][i]) && b.alt === '') && rows.length >= 1 && rows.every((row) => row.every((b) => Math.abs(b.tall - row[0].tall) <= 1)), JSON.stringify(onHome?.books.map((b) => [b.name, b.src, b.there, b.own, `${b.wide}x${b.tall}`, b.top])))
-  check('the Library is a press from Home, in the sidebar, and the desk’s address is Read’s own, with nothing after it', (await p.locator(`${WIN('books')} .bk-side button`, { hasText: 'Library' }).isVisible()) && /[?&]open=books$/.test(tail(p)), tail(p))
+  check('each is the book’s own photograph, whole, in a tile of the photograph’s own shape rounded as Own’s are; the tiles of a row are one height, and they are of Own’s front’s measures (Dom, 3 Dec: “can match closely with the ArtStore”), none less than 200 high', !!onHome && onHome.books.length === OURS.length + LOVED.length && onHome.books.every((b, i) => b.there && b.own && b.round === '20px' && b.tall >= 200 && (i >= OURS.length || b.src === ['chromatic-1', 'build-the-future-1', 'shrug-2027-1', 'ws-catalog-1'][i]) && b.alt === '') && rows.length >= 1 && rows.every((row) => row.every((b) => Math.abs(b.tall - row[0].tall) <= 1)), JSON.stringify(onHome?.books.map((b) => [b.name, b.src, b.there, b.own, `${b.wide}x${b.tall}`, b.top])))
+  // (Dom, 3 Dec: "Remove Library from Read and keep this to books only (remove the left container, can match closely with the ArtStore)")
+  const room = await p.evaluate((W) => { const w = document.querySelector(W); const m = w.querySelector('.bk-main'); const wr = w.getBoundingClientRect(); const mr = m.getBoundingClientRect(); return { side: w.querySelectorAll('.bk-side, nav').length, library: /Library/.test(w.innerText), pad: `${getComputedStyle(m).paddingLeft} ${getComputedStyle(m).paddingRight}`, whole: Math.round(mr.left - wr.left) === 0 && Math.round(wr.right - mr.right) === 0 } }, WIN('books'))
+  check('Read is books only: no sidebar and no Library, nothing in the window says Library, and the Book Store is the whole window under the bar, its books 28 in from either side as Own’s pieces are; the desk’s address is Read’s own, with nothing after it', room.side === 0 && !room.library && room.pad === '28px 28px' && room.whole && /[?&]open=books$/.test(tail(p)), JSON.stringify({ room, at: tail(p) }))
   // The keyboard: Left and Right along the two, Home and End to their ends, and what it lands on is picked
   await p.locator(`${WIN('books')} .ss-window__bar [role="tab"][aria-selected="true"]`).focus()
   const keyed = []
@@ -797,15 +784,15 @@ const check = (name, ok, detail = '') => {
   // the one we're using elsewhere throughout the product": the two were a serif. They are Inter now, bold, at the 34px
   // he asked for the day before)
   check('“Books we love” is a title of the page and not a small label: set as “Books from Shrug” over Shrug’s own shelf is, in the product’s own letters, Inter, 34px and bold, larger than a book’s name under its cover', !!store.head && !!store.first && store.head.size === '34px' && store.head.weight === '700' && store.head.family === 'Inter Variable' && store.head.size === store.first.size && store.head.weight === store.first.weight && store.head.family === store.first.family && parseFloat(store.head.size) > parseFloat(store.name), JSON.stringify({ loved: store.head, ours: store.first, name: store.name }))
-  const serifs = await p.evaluate((W) => [...document.querySelectorAll(`${W} .bk-main *, ${W} .bk-side *, ${W} .bkbar *`)].filter((el) => el.childElementCount === 0 && el.textContent.trim() && !el.closest('.bk-drawn') && /serif|New York|Georgia|Palatino|Iowan/i.test(getComputedStyle(el).fontFamily.split(',')[0])).map((el) => el.textContent.trim().slice(0, 30)), WIN('books'))
+  const serifs = await p.evaluate((W) => [...document.querySelectorAll(`${W} .bk-main *, ${W} .bkbar *`)].filter((el) => el.childElementCount === 0 && el.textContent.trim() && !el.closest('.bk-drawn') && /serif|New York|Georgia|Palatino|Iowan/i.test(getComputedStyle(el).fontFamily.split(',')[0])).map((el) => el.textContent.trim().slice(0, 30)), WIN('books'))
   check('no words of the Book Store are in a serif', serifs.length === 0, JSON.stringify({ serifs }))
   check('on Home each book Shrug loves is the photograph Catalog has for it', homeFirst.books.slice(OURS.length).every((b, i) => !!b.src && b.src === store.theirs[i]?.photo) && homeFirst.books.slice(0, OURS.length).every((b, i) => b.src === store.ours[i]?.photo), JSON.stringify(homeFirst.books.map((b, i) => [b.src, [...store.ours, ...store.theirs][i]?.photo])))
   check('each book of theirs is under Shrug’s own photograph of it (Dom, 1 Dec): none has a cover drawn from its title', store.theirs.length === 13 && store.theirs.every((b) => b.cover === 'a photograph'), JSON.stringify(store.theirs.map((b) => b.cover)))
   const cover = await p.evaluate((W) => { const o = document.querySelector(`${W} .bk-open`); const c = o.querySelector('.bk-cover').getBoundingClientRect(); const tab = document.querySelector(`${W} .bk-tab`).getBoundingClientRect(); const tc = document.querySelector(`${W} .bk-tab`).closest('.bk-cover').getBoundingClientRect(); return { wide: Math.round(c.width), by: o.querySelector(':scope > small').textContent, head: document.querySelector(`${W} .bk-head`).textContent.trim(), pills: document.querySelectorAll(`${W} .bk-pill`).length, tabRight: Math.round(tc.right - tab.right), tabTop: Math.round(tab.top - tc.top) } }, WIN('books'))
-  check('the covers are large, each says Made by Shrug, the shelf has no line under its title, and the tab is at the cover’s top right', cover.wide >= 200 && cover.by === 'Made by Shrug' && cover.head === 'Books from Shrug' && cover.pills === 0 && cover.tabRight <= 16 && cover.tabTop <= 16, JSON.stringify(cover))
-  const side = await p.evaluate((W) => [...document.querySelectorAll(`${W} .bk-side button`)].map((x) => `${x.textContent.trim()}${x.getAttribute('aria-current') ? '*' : ''}`).join(' | '), WIN('books'))
-  // (the window is Read; the two places in it keep their names)
-  check('its sidebar is headed Read, and has the Book Store and the Library, as the Mac\'s Books has them', side === 'Book Store* | Library3' && (await p.locator(`${WIN('books')} .bk-side h2`).innerText()) === 'Read', side)
+  check('the covers are of Own’s Catalog’s size, some 190 wide or more, each says Made by Shrug, the shelf has no line under its title, and the tab is at the cover’s top right', cover.wide >= 190 && cover.by === 'Made by Shrug' && cover.head === 'Books from Shrug' && cover.pills === 0 && cover.tabRight <= 16 && cover.tabTop <= 16, JSON.stringify(cover))
+  const catalogTiles = await p.evaluate((W) => { const c = document.querySelector(`${W} .bk-cover`); const r = c.getBoundingClientRect(); const name = document.querySelector(`${W} .bk-open > b`); return { shape: Math.round((r.width / r.height) * 100) / 100, round: getComputedStyle(c).borderRadius, name: `${getComputedStyle(name).fontSize} ${getComputedStyle(name).fontWeight}`, side: document.querySelectorAll(`${W} .bk-side`).length } }, WIN('books'))
+  // (Own’s Catalog, store/src/app.css: tiles four by five, rounded 20, the name under each at 15 and medium)
+  check('Catalog’s tiles are Own’s Catalog’s: four by five, rounded 20, the name under each at 15px and medium; and there is no sidebar', catalogTiles.shape === 0.8 && catalogTiles.round === '20px' && catalogTiles.name === '15px 500' && catalogTiles.side === 0, JSON.stringify(catalogTiles))
   await p.locator(`${WIN('books')} .bk-open`, { hasText: 'WS Catalog' }).click()
   let k = frameOf(p, 'books')
   await k.locator('.ui-col .ui-btn').first().waitFor({ timeout: 20000 })
@@ -840,7 +827,7 @@ const check = (name, ok, detail = '') => {
   await p.waitForTimeout(900)
   await p.locator(`${WIN('books')} button.bkbar__back`).click()
   await p.waitForTimeout(700)
-  const mine = await p.evaluate((W) => ({ shelf: !document.querySelector(`${W} .bk`).hidden, library: document.querySelector(`${W} .bk-side button:nth-of-type(2)`).textContent.replace(/\s+/g, ' ').trim() }), WIN('books'))
+  const mine = await p.evaluate((W) => ({ shelf: !document.querySelector(`${W} .bk`).hidden }), WIN('books'))
   check('bought, and back at the shelf: the book says they own it', mine.shelf && /WS Catalog: You own this/.test(await shelf()), JSON.stringify({ mine, shelf: await shelf() }))
   parts = await partsOf(p)
   check('the way back from a book opened on Catalog leads to Catalog, the face it was opened from: the control is in the bar again with Catalog picked, and the address is Catalog’s', parts?.says === 'Home | Catalog*' && parts.panel?.face === 'catalog' && /[?&]open=books&at=all$/.test(tail(p)), JSON.stringify({ parts: parts?.says, at: tail(p) }))
@@ -891,94 +878,18 @@ const check = (name, ok, detail = '') => {
   await p.waitForTimeout(600)
   store = await bookStore(p)
   check('back at the shelf, the book they looked at is as it was: nothing says it is theirs, or anything else of how it stands', lovedAll(store) && store.ours.find((b) => b.name === 'WS Catalog')?.tab === 'You own this', JSON.stringify(store.theirs.slice(0, 2)))
-  await p.locator(`${WIN('books')} .bk-side button`, { hasText: 'Library' }).click()
-  await p.waitForTimeout(400)
-  // (two of the three are for members, and say so on their covers; the third is free, a preview as all three were.
-  // Dom, 1 Dec: "Some of these are going to be locked behind the log-in flow". Until then the two cost 10 and 20 points)
-  check('the Library is three titles of its own to read here, none of them one the Book Store sells: one free to read, and two that say on their covers that they are for members', (await shelf()) === LIBRARY && (await bar(p, 'books')).wallet === null, await shelf())
-  // (the Library is its own place in the sidebar, as it was: the control is the Book Store's, and is not in the bar
-  // here; and its title is the one size of title Read has, which Catalog's two are set in)
-  const library = await p.evaluate((W) => { const w = document.querySelector(W); const h = w.querySelector('.bk-head h1'); return { title: h?.textContent.trim() ?? null, size: h ? getComputedStyle(h).fontSize : null, family: h ? getComputedStyle(h).fontFamily.split(',')[0].replace(/["']/g, '') : null, named: w.querySelector('.bk-main').getAttribute('aria-label'), face: w.querySelector('.bk-main').dataset.face ?? null, side: [...w.querySelectorAll('.bk-side button')].map((x) => `${x.textContent.trim()}${x.getAttribute('aria-current') ? '*' : ''}`).join(' | ') } }, WIN('books'))
-  check('in the Library the Book Store’s control is not in the bar, the address is Read’s own, and its title, “Library”, is set as Catalog’s two titles are: the same letters at the same size', (await partsOf(p)) === null && library.title === 'Library' && library.size === store.head?.size && library.family === store.head?.family && library.named === 'Library' && library.face === null && library.side === 'Book Store | Library3*' && /[?&]open=books$/.test(tail(p)), JSON.stringify({ library, at: tail(p) }))
-  const tabs = await p.evaluate((W) => [...document.querySelectorAll(`${W} .bk-shelf .bk-tab`)].map((tab) => getComputedStyle(tab).backgroundColor), WIN('books'))
-  check('“Members” is said in the plain tab “Preview” is said in: gold was the points’ own, and is on none of them', tabs.length === 3 && new Set(tabs).size === 1 && !/217, 184, 98/.test(tabs.join()), tabs.join(' | '))
-  // Someone logged in opens one that is for members straight away: nothing is asked, and nothing is taken
-  await p.locator(`${WIN('books')} .bk-open`, { hasText: 'In Their Words' }).click()
-  await p.waitForSelector(`${WIN('books')} .rd`, { timeout: 8000 }).catch(() => {})
-  await p.waitForTimeout(700)
-  let ask = await asking(p)
-  check('logged in, one that is for members opens in the reader straight away: no dialog asks anything first', ask === null && (await readerOn(p)) === 'In Their Words' && (await p.locator('.account').count()) === 0, JSON.stringify({ ask, reader: await readerOn(p) }))
-  check('the reader’s bar has no control of the Book Store’s in it either', (await partsOf(p)) === null, JSON.stringify(await partsOf(p)))
-  // (the reader's bar has the way back every store's has, at its left: it was a chevron alone, in the capsule with the contents)
-  b = await bar(p, 'books')
-  check('the reader’s bar has the same way back at its left, “‹ Library”', b.back === 'Back to Library', JSON.stringify(b))
-  await goBack(p, 'books')
-  await p.waitForTimeout(500)
-  check('pressed, the book is closed and it is the Library again, as it was', (await readerOn(p)) === null && (await shelf()) === LIBRARY && (await front(p)) === 'books', JSON.stringify({ reader: await readerOn(p), shelf: await shelf() }))
-  await p.locator(`${WIN('books')} .bk-open`, { hasText: 'The Portfolio' }).click()
-  await p.waitForSelector(`${WIN('books')} .rd`, { timeout: 8000 }).catch(() => {})
-  await p.waitForTimeout(700)
-  const other = { ask: await asking(p), reader: await readerOn(p) }
-  await p.keyboard.press('Escape')
-  await p.waitForTimeout(400)
-  check('the other one opens the same way; Escape closes it, and both covers say what they said', other.ask === null && other.reader === 'The Portfolio' && (await readerOn(p)) === null && (await shelf()) === LIBRARY, JSON.stringify({ other, shelf: await shelf() }))
-  // a book from it opens in the reader: two pages, read a page at a time (the free one, with nothing asked first)
-  await p.locator(`${WIN('books')} .bk-open`, { hasText: 'Frequently Asked' }).click()
-  await p.waitForSelector(`${WIN('books')} .rd`, { timeout: 15000 })
-  await p.waitForTimeout(700)
-  const rd = () => p.evaluate((W) => { const w = document.querySelector(W); const clip = w.querySelector('.rd-clip').getBoundingClientRect(); const seen = [...w.querySelectorAll('.rd-flow [data-leaf]')].filter((el) => { const r = el.getBoundingClientRect(); return r.right > clip.left + 4 && r.left < clip.right - 4 }).map((el) => el.dataset.leaf); return { nums: [...w.querySelectorAll('.rd-nums span')].map((x) => x.textContent.trim()).join(' | '), title: w.querySelector('.rdbar__title')?.textContent, seen: seen.slice(0, 3).join(' '), dark: getComputedStyle(w.querySelector('.rd')).backgroundColor, serif: /serif|New York|Georgia|Palatino/i.test(getComputedStyle(w.querySelector('.rd-flow')).fontFamily), get: w.querySelector('.rd-get')?.textContent.replace(/\s+/g, ' ').trim(), left: w.querySelector('.rd-left')?.textContent.trim(), prev: !w.querySelector('.rd-prev').hidden && w.querySelector('.rd-prev').getClientRects().length > 0, next: !w.querySelector('.rd-next').hidden && w.querySelector('.rd-next').getClientRects().length > 0, shelf: w.querySelector('.bk').hidden } }, WIN('books'))
-  let r = await rd()
-  const pagesAll = Number(/of (\d+)/.exec(r.nums)?.[1] ?? 0)
-  check('the free one opens in the reader with nothing asked: the book’s name in the bar, two pages side by side in white serif on black, each with its number, and it begins at its title', (await asking(p)) === null && r.title === 'Frequently Asked' && /^1 of \d+ \| 2 of \d+$/.test(r.nums) && pagesAll >= 4 && /^title/.test(r.seen) && r.dark === 'rgb(0, 0, 0)' && r.serif && r.shelf, JSON.stringify(r))
-  check('on its first pages there is no arrow back (it could be taken for the way out), only the one on', !r.prev && r.next, JSON.stringify({ prev: r.prev, next: r.next }))
-  check('nothing in its bar sends them to the store: it is not a book the store sells', r.get === undefined, String(r.get))
-  // (The letters are made larger here, before the pages are turned, and not after as they were until 2 Dec. The book
-  // is set from the FAQs, which are nine of Dom's ten about Shrug.VIP now (the one about points went with them, 1 Dec), and they are short: four pages of it in the letters
-  // it opens in, which is two to turn between. In the larger ones it runs to a fifth, and so has a page to turn on to
-  // from its third and fourth, which is what the turning below needs)
-  await p.locator(`${WIN('books')} .rd-tool[aria-label^="Text size"]`).click(); await p.waitForTimeout(500)
-  r = await rd()
-  const larger = Number(/of (\d+)/.exec(r.nums)?.[1] ?? 0)
-  check('larger letters make more pages of it, and it is still at its title', larger > pagesAll && new RegExp(`^1 of ${larger} \\| 2 of ${larger}$`).test(r.nums) && /^title/.test(r.seen), `${pagesAll} then ${larger}: ${r.nums}`)
-  await p.keyboard.press('ArrowRight'); await p.waitForTimeout(500)
-  r = await rd()
-  check('the right arrow turns the page: the next two, and now there is an arrow back', /^3 of \d+ \| 4 of \d+$/.test(r.nums) && !/^title/.test(r.seen) && r.prev && r.next, JSON.stringify(r))
-  await p.locator(`${WIN('books')} .rd-next`).click(); await p.waitForTimeout(500)
-  check('so does the chevron at the side', /^5 of \d+/.test((await rd()).nums), (await rd()).nums)
-  await p.locator(`${WIN('books')} .rd-prev`).click(); await p.waitForTimeout(500)
-  check('and the other one turns back', /^3 of \d+/.test((await rd()).nums), (await rd()).nums)
-  await p.locator(`${WIN('books')} .rd-tool[aria-label="Contents"]`).click(); await p.waitForTimeout(300)
-  const toc = await p.locator(`${WIN('books')} .rd-toc button`).allInnerTexts()
-  await p.locator(`${WIN('books')} .rd-toc button`).first().click(); await p.waitForTimeout(500)
-  r = await rd()
-  // (its chapters are the FAQs' questions: nine of Dom's ten about Shrug.VIP, of 2 Dec, in his order. tests/checks/faqs-words.cjs)
-  const asked = require('./faqs-words.cjs').FAQS.map((faq) => faq.question)
-  check('the contents lists its chapters, and one picked is turned to', toc.length >= 5 && toc[0] === 'What is Shrug.VIP?' && toc.map((line) => line.trim()).join(' | ') === asked.join(' | ') && /q1/.test(r.seen) && (await p.locator(`${WIN('books')} .rd-toc`).count()) === 0, JSON.stringify({ toc: toc.length, first: toc[0], r }))
-  // to its last pages: no arrow on from there
-  // (A press on the page first, which puts the keyboard back in the book. Picking a chapter from the Contents leaves
-  // the keyboard nowhere: the row that was pressed goes with the list, and the arrows and Escape, which are the
-  // window's, are not heard again until something in it is pressed. Until 2 Dec the letters were made larger at this
-  // point, and that press did as much. The fault is the reader's own, src/apps/Reader.tsx; it is reported and not
-  // put right here, and nothing below says the keyboard is kept through the Contents)
-  await p.locator(`${WIN('books')} .rd-clip`).click({ position: { x: 60, y: 60 } }); await p.waitForTimeout(200)
-  for (let n = 0; n < larger; n++) { await p.keyboard.press('ArrowRight'); await p.waitForTimeout(60) }
-  await p.waitForTimeout(500)
-  r = await rd()
-  // (its last page is on the right of the two, or, where there is an odd number of them as there is now, by itself on the left with nothing beside it)
-  check('on its last pages there is no arrow on, only the one back', new RegExp(`(^|\\| )${larger} of ${larger}$|^${larger} of ${larger} \\| $`).test(r.nums) && r.prev && !r.next, JSON.stringify({ nums: r.nums, prev: r.prev, next: r.next }))
-  await p.keyboard.press('Escape'); await p.waitForTimeout(400)
-  check('Escape closes the book, back at the Library', (await p.locator(`${WIN('books')} .rd`).count()) === 0 && (await shelf()) === LIBRARY, await shelf())
   // ---- a book's page in the store: its pictures, and the arrows over them
-  await p.locator(`${WIN('books')} .bk-side button`, { hasText: 'Book Store' }).click(); await p.waitForTimeout(300)
+  // (the Library and its reader were here until Dom's note of 3 Dec, "Remove Library from Read": the desk's Read has
+  // neither. The phone's Read keeps its Library, and its checks hold it: phone-native, phone-apps)
   parts = await partsOf(p)
-  check('back at the Book Store from the Library, it is on the face it was left on, Catalog, with its control in the bar and its address', parts?.says === 'Home | Catalog*' && parts.panel?.face === 'catalog' && /[?&]open=books&at=all$/.test(tail(p)), JSON.stringify({ parts: parts?.says, at: tail(p) }))
-  // (The shelf is drawn afresh after the reader. Each of the thirteen has had its own page open by now, with a
+  check('back at the Book Store from a book’s page, it is on the face it was left on, Catalog, with its control in the bar and its address', parts?.says === 'Home | Catalog*' && parts.panel?.face === 'catalog' && /[?&]open=books&at=all$/.test(tail(p)), JSON.stringify({ parts: parts?.says, at: tail(p) }))
+  // (The shelf is drawn afresh. Each of the thirteen has had its own page open by now, with a
   // larger size of its photograph than its cover wants: the browser begins to ask for that size again and gives
   // it up for the cover's own, which `A.wrong` does not count as something gone wrong. What is held here is that
   // nothing is missing for it: every cover on the shelf has its photograph)
   const covers = await p.evaluate(async (W) => { const all = [...document.querySelectorAll(`${W} .bk-shelf .bk-cover img`)]; for (const img of all) { img.scrollIntoView({ block: 'center' }); if (!img.complete) await new Promise((done) => { img.addEventListener('load', done, { once: true }); img.addEventListener('error', done, { once: true }); setTimeout(done, 6000) }) } document.querySelector(`${W} .bk-shelf .bk-cover`)?.scrollIntoView({ block: 'center' }); return all.map((img) => ({ src: (img.currentSrc || img.src).split('/').pop(), there: img.complete && img.naturalWidth > 100 })) }, WIN('books'))
   await p.waitForTimeout(300)
-  check('back at the Book Store after the reader, every cover on the shelf has its photograph: Shrug’s own that have one, and each of the thirteen', covers.length >= 15 && covers.every((c) => c.there) && covers.filter((c) => /^loved-/.test(c.src)).length === 13, JSON.stringify(covers.filter((c) => !c.there)))
+  check('back at the Book Store, after each book’s page, every cover on the shelf has its photograph: Shrug’s own that have one, and each of the thirteen', covers.length >= 15 && covers.every((c) => c.there) && covers.filter((c) => /^loved-/.test(c.src)).length === 13, JSON.stringify(covers.filter((c) => !c.there)))
   await p.locator(`${WIN('books')} .bk-open`, { hasText: 'Chromatic' }).click()
   k = frameOf(p, 'books')
   await k.locator('.ui-media-pic').first().waitFor({ timeout: 20000 }); await p.waitForTimeout(500)
@@ -1224,33 +1135,7 @@ const check = (name, ok, detail = '') => {
   check('along its foot are the seventeen books, Shrug’s four first, with nothing under the name of one of theirs (not that it is to be pre-ordered, having no price), and the one open marked', lovedRail.length === 17 && lovedRail.slice(0, 4).join(' | ') === 'Chromatic | Build the Future | In Plain Sight | WS Catalog' && lovedRail.slice(4).join(' | ') === LOVED.map(([name]) => `${name}${name === 'The Almanack of Naval Ravikant' ? '*' : ''}`).join(' | '), lovedRail.join(' | '))
   await p.locator(`${WIN('books')} button.bkbar__back`).click()
   await p.waitForTimeout(600)
-  await p.locator(`${WIN('books')} .bk-side button`, { hasText: 'Library' }).click()
-  await p.waitForTimeout(300)
-  const lib = (await p.locator(`${WIN('books')} .bk-open > b`).allInnerTexts()).join(' | ')
-  check('the Library is open to a visitor too: the three titles, the free one a preview and the other two marked for members, as they are to anyone', lib === 'Frequently Asked | In Their Words | The Portfolio' && (await shelf()) === LIBRARY && (await p.locator(`${WIN('books')} .bk-none`).count()) === 0, await shelf())
-  // ---- one that is for members, to a visitor: they are asked to log in, in the sheet that asked for its points
-  //      (Dom, 1 Dec: "Some of these are going to be locked behind the log-in flow")
-  await p.locator(`${WIN('books')} .bk-open`, { hasText: 'In Their Words' }).click()
-  await p.waitForTimeout(500)
-  ask = await asking(p)
-  check('pressed by a visitor, one that is for members does not open: a dialog over the Library says, in one heading, “Log in to read “In Their Words”.”, with Back and Log In, and the keyboard on Log In; nothing in it is a price, a coin or the word points', ask?.is === 'dialog, modal' && ask.named === 'Log in to read In Their Words' && ask.says === 'Log in to read “In Their Words”. | Back | Log In' && ask.go === 'Log In' && !ask.coin && ask.label === null && !ask.cannot && ask.told === '' && ask.keyboard === 'Log In' && (await readerOn(p)) === null, JSON.stringify(ask))
-  await p.keyboard.press('Escape')
-  await p.waitForTimeout(400)
-  check('Escape puts it away', (await asking(p)) === null && (await p.locator(`${WIN('books')}[data-open]`).count()) === 1 && (await shelf()) === LIBRARY, JSON.stringify(await asking(p)))
-  if (await p.locator(`${WIN('books')} .bk-ask`).count()) await p.locator(`${WIN('books')} .bk-ask__no`).click()
-  await p.locator(`${WIN('books')} .bk-open`, { hasText: 'The Portfolio' }).click()
-  await p.waitForTimeout(500)
-  ask = await asking(p)
-  // (a press beside the box, on what is behind it)
-  await p.locator(`${WIN('books')} .bk-ask__veil`).click({ position: { x: 12, y: 12 } })
-  await p.waitForTimeout(400)
-  check('the other one asks the same of itself, and a press beside the dialog puts it away', ask?.named === 'Log in to read The Portfolio' && ask.says === 'Log in to read “The Portfolio”. | Back | Log In' && (await asking(p)) === null, JSON.stringify({ ask, still: await asking(p) }))
-  await p.locator(`${WIN('books')} .bk-open`, { hasText: 'Frequently Asked' }).click()
-  await p.waitForTimeout(700)
-  check('and the free one opens for a visitor with nothing asked', (await readerOn(p)) === 'Frequently Asked' && (await asking(p)) === null && (await p.locator('.account').count()) === 0, JSON.stringify({ reader: await readerOn(p) }))
-  await p.keyboard.press('Escape')
-  await p.waitForTimeout(400)
-  await p.locator(`${WIN('books')} .bk-side button`, { hasText: 'Book Store' }).click()
+  check('to a visitor Read is books only too: no sidebar and no Library', (await p.locator(`${WIN('books')} .bk-side`).count()) === 0 && !/Library/.test(await p.locator(WIN('books')).innerText()), '')
   await p.locator(`${WIN('books')} .bk-open`, { hasText: 'Build the Future' }).click()
   k = frameOf(p, 'books')
   await k.locator('.ui-col .ui-btn').first().waitFor({ timeout: 20000 })
@@ -1296,30 +1181,16 @@ const check = (name, ok, detail = '') => {
   landed.all = await gone.locator(`${WIN('books')} .bk-open > b`).allInnerTexts()
   await gone.close()
   check('What is Shrug? is on no shelf, and the address its page had lands on the desk, in Read, on the books that are: the seventeen on Home and on Catalog, Shrug’s four first, with no page of a book that is not there, no way back in the bar, and nothing gone wrong', landed.at === '/?open=books' && landed.front === 'books' && landed.names.length === 17 && landed.names.slice(0, 4).join(' | ') === 'Chromatic | Build the Future | In Plain Sight | WS Catalog' && !landed.names.some((name) => /What is Shrug/i.test(name)) && landed.all.length === 17 && landed.all.slice(0, 4).join(' | ') === 'Chromatic | Build the Future | In Plain Sight | WS Catalog' && !landed.all.some((name) => /What is Shrug/i.test(name)) && !landed.page && landed.back === null && !/What is Shrug|not found|error|undefined/i.test(landed.says) && goneErrors.length === 0, JSON.stringify({ ...landed, all: landed.all.slice(0, 6), goneErrors }))
-  // ---- "Log In", from that dialog: the desk's own sheet, and the book opens once they are in
-  await p.locator(`${WIN('books')} .bk-side button`, { hasText: 'Library' }).click()
-  await p.waitForTimeout(300)
-  await p.locator(`${WIN('books')} .bk-open`, { hasText: 'In Their Words' }).click()
-  await p.waitForTimeout(500)
-  await p.locator(`${WIN('books')} .bk-ask__go`).click()
-  await p.waitForTimeout(600)
-  check('“Log In” lets down the desk\'s own sheet, with the keyboard in it; nothing is opened meanwhile', (await p.locator('.account').count()) === 1 && (await p.evaluate(() => document.activeElement?.type)) === 'email' && (await readerOn(p)) === null && (await shelf()) === LIBRARY, await shelf())
-  await logInNew(p, 'robin@example.test', '4155550139', 'Robin Vale')
-  await p.waitForSelector(`${WIN('books')} .rd`, { timeout: 8000 }).catch(() => {})
-  await p.waitForTimeout(900)
-  // (anyone logged in may read it: the Library is not an LP's alone, as an update is)
-  const robin = { reader: await readerOn(p), ask: await asking(p), sheetUp: await p.locator('.account').count(), wallet: (await bar(p, 'books')).wallet }
-  check('logged in from there, as someone new, the book they pressed opens in the reader once they are in: the dialog is gone, Log In is put away, and nothing more is asked', robin.reader === 'In Their Words' && robin.ask === null && robin.sheetUp === 0 && robin.wallet === null, JSON.stringify(robin))
-  await p.keyboard.press('Escape')
-  await p.waitForTimeout(400)
-  robin.rows = await sheet(p)
-  check('nothing was taken for it, there being nothing to take: its cover says Members as it did, the other book’s too, and the desk’s sheet has no row for points', (await readerOn(p)) === null && (await shelf()) === LIBRARY && /^Open .VIP \|/.test(robin.rows) && !/points?\b|\bpts\b/i.test(robin.rows), JSON.stringify({ rows: robin.rows, shelf: await shelf() }))
-  await p.locator(`${WIN('books')} .bk-open`, { hasText: 'The Portfolio' }).click()
-  await p.waitForSelector(`${WIN('books')} .rd`, { timeout: 8000 }).catch(() => {})
-  await p.waitForTimeout(600)
-  check('and the other one, pressed now that they are logged in, opens straight away', (await asking(p)) === null && (await readerOn(p)) === 'The Portfolio', JSON.stringify({ ask: await asking(p), reader: await readerOn(p) }))
-  await p.keyboard.press('Escape')
-  await p.waitForTimeout(400)
+  // ---- an address of the Library's, sent before it went (Dom, 3 Dec): it opens Read, on its books, with nothing gone wrong
+  const was = await t.ctx.newPage()
+  const wasErrors = []
+  was.on('pageerror', (e) => wasErrors.push(String(e)))
+  await was.goto(new URL('?still&empty&open=books&at=library:in-their-words', BASE).href, { waitUntil: 'load' })
+  await was.waitForSelector(`${WIN('books')}[data-open] button.bk-photo`, { timeout: 30000 }).catch(() => {})
+  await was.waitForTimeout(1500)
+  const fromLibrary = await was.evaluate((W) => { const w = document.querySelector(W); return { front: document.querySelector('.wf[data-active]')?.dataset.app ?? null, books: w?.querySelectorAll('button.bk-photo').length ?? 0, library: /Library|In Their Words/.test(w?.innerText ?? ''), reader: !!w?.querySelector('.rd'), at: location.search } }, WIN('books'))
+  await was.close()
+  check('an address of the Library’s that was sent before it went, ?open=books&at=library:in-their-words, opens Read in front on Home, its seventeen books, with no reader, no word of the Library, and nothing gone wrong', fromLibrary.front === 'books' && fromLibrary.books === 17 && !fromLibrary.library && !fromLibrary.reader && wasErrors.length === 0, JSON.stringify({ fromLibrary, wasErrors }))
   check('nothing went wrong on the way (Read)', A.wrong(t).length === 0, A.wrong(t).join(' | '))
   await t.ctx.close()
 
@@ -1384,21 +1255,12 @@ const check = (name, ok, detail = '') => {
     check('in that smallest window, the row with “Own” is whole in sight in the piece’s column', small.own === 'Own' && small.inView, JSON.stringify(small))
   } else check('made as small as it goes, Own is 960 by 640', false, 'no corner to drag was found')
 
-  // ---- an LP in Read's Library: a book for members is theirs to read, as it is any member's, and nothing is
-  //      taken for it. (Until 1 Dec it was unlocked with 10 of their points: an order of the document, which
-  //      the store kept, and which My VIP listed among their purchases)
+  // ---- an LP in Read: the Book Store and nothing else (Dom, 3 Dec: "Remove Library from Read and keep this to books
+  //      only"). Until then the Library was here, its two books for members theirs to read
   await openApp(p, 'books')
   await p.waitForSelector(`${WIN('books')} :is(.bk-open, button.bk-photo)`, { timeout: 20000 })
-  await p.locator(`${WIN('books')} .bk-side button`, { hasText: 'Library' }).click()
   await p.waitForTimeout(400)
-  check('to an LP the Library says the same of each, and Read’s bar has no balance', (await shelf()) === LIBRARY && (await bar(p, 'books')).wallet === null, JSON.stringify({ shelf: await shelf(), wallet: (await bar(p, 'books')).wallet }))
-  await p.locator(`${WIN('books')} .bk-open`, { hasText: 'In Their Words' }).click()
-  await p.waitForSelector(`${WIN('books')} .rd`, { timeout: 8000 }).catch(() => {})
-  await p.waitForTimeout(900)
-  check('one that is for members, pressed, opens in the reader at its beginning with nothing asked first', (await asking(p)) === null && (await readerOn(p)) === 'In Their Words' && /^1 of \d+ \| 2 of \d+$/.test(await p.evaluate((W) => [...document.querySelectorAll(`${W} .rd-nums span`)].map((x) => x.textContent.trim()).join(' | '), WIN('books'))), JSON.stringify({ ask: await asking(p), reader: await readerOn(p) }))
-  await p.keyboard.press('Escape')
-  await p.waitForTimeout(500)
-  check('back at the Library its cover says Members as it did, and the desk’s sheet has no row for points', (await readerOn(p)) === null && (await shelf()) === LIBRARY && !/points?\b|\bpts\b|8,4\d0/i.test(await sheet(p)), JSON.stringify({ shelf: await shelf(), sheet: await sheet(p) }))
+  check('to an LP Read is books only, as it is to anyone: no sidebar, no Library, and no balance in its bar; and the desk’s sheet has no row for points', (await p.locator(`${WIN('books')} .bk-side`).count()) === 0 && !/Library/.test(await p.locator(WIN('books')).innerText()) && (await bar(p, 'books')).wallet === null && !/points?\b|\bpts\b|8,4\d0/i.test(await sheet(p)), JSON.stringify({ wallet: (await bar(p, 'books')).wallet, sheet: await sheet(p) }))
   // nothing was ordered for it: My VIP has no purchase of it, and nothing of points
   await yoursOf(p)
   v = frameOf(p, 'myvip')
@@ -1410,14 +1272,8 @@ const check = (name, ok, detail = '') => {
   await p.waitForTimeout(1800)
   await openApp(p, 'books')
   await p.waitForSelector(`${WIN('books')} :is(.bk-open, button.bk-photo)`, { timeout: 20000 })
-  await p.locator(`${WIN('books')} .bk-side button`, { hasText: 'Library' }).click()
   await p.waitForTimeout(600)
-  check('after a reload, still logged in, the Library is as it was', (await shelf()) === LIBRARY && (await bar(p, 'books')).wallet === null, JSON.stringify({ shelf: await shelf(), wallet: (await bar(p, 'books')).wallet }))
-  await p.locator(`${WIN('books')} .bk-open`, { hasText: 'In Their Words' }).click()
-  await p.waitForTimeout(700)
-  check('…and the book opens straight away, with nothing asked', (await asking(p)) === null && (await readerOn(p)) === 'In Their Words', JSON.stringify({ ask: await asking(p), reader: await readerOn(p) }))
-  await p.keyboard.press('Escape')
-  await p.waitForTimeout(400)
+  check('after a reload, still logged in, Read is books only as it was: no Library, and no balance in its bar', (await p.locator(`${WIN('books')} .bk-side`).count()) === 0 && !/Library/.test(await p.locator(WIN('books')).innerText()) && (await bar(p, 'books')).wallet === null, JSON.stringify({ wallet: (await bar(p, 'books')).wallet }))
   // ---- an LP's order, paid by card: at the piece's price, with no code or referral row (none is entered any more:
   // Dom, 2 Dec, "Fine to kill the add a code thingy entirely". store/tests/run.mjs holds codes on the server)
   await openApp(p, 'store')

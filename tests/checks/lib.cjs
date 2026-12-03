@@ -86,6 +86,8 @@ exports.DESK = [
   // (Song is in Apps since the evening of 2 Dec, and ModRetro, Photo Booth and Hall of Fame stand up the desk's
   // left side over Apps (UP_LEFT): Dom. YouTube is the last of the line)
   ['youtube', 'YouTube, desktop icon'],
+  // (and Netflix after it, beside it: Dom, 3 Dec, "Create a Netflix app called Netflix that will contain the PDFs")
+  ['netflix', 'Netflix, desktop icon'],
 ]
 /** What stands up the desk's left side, over Apps in its corner, from the top down (Dom, 2 Dec, evening: "Please move
  * ModRetro, Photo Booth, Hall of Fame to the left side of the screen, vertically above the Apps icon"). */

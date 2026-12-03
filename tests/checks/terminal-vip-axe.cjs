@@ -125,8 +125,8 @@ const arrived = (p) => p.waitForFunction(() => !document.getElementById('boot') 
   await cart.locator('input[name="postal-code"]').fill('9411'); await p.waitForTimeout(300)
   await runIn(await cartIn(), 'desktop .VIP, the cart with an address half typed, its button asleep')
   await leaveCart()
-  // Read, to a visitor: the shelf, the Library (where a book that is for members asks a visitor to log in before it
-  // opens: Dom, 1 Dec. It asked what the book cost in points, from 30 Nov until points were taken out), and a book's own page
+  // Read, to a visitor: the shelf and a book's own page (its Library went on 3 Dec, Dom: "Remove Library from Read and
+  // keep this to books only")
   // (its Book Store has two faces, chosen by one control of two parts in the middle of the bar: Dom, 1 Dec, "Book
   // Store to have Home toggle… + Catalog". Home, which it opens on, is Shrug's books as photographs with nothing
   // written on them, each named to a screen reader; Catalog is the shelf, under its two titles)
@@ -138,12 +138,6 @@ const arrived = (p) => p.waitForFunction(() => !document.getElementById('boot') 
   await p.locator('.wf[data-app="books"] .ss-window__bar [role="tab"]', { hasText: 'Catalog' }).click()
   await p.waitForSelector('.wf[data-app="books"] .bk-main[data-face="catalog"] .bk-open', { timeout: 20000 }); await p.waitForTimeout(500)
   await run(p, 'desktop Read, Catalog: the shelf, under its two titles', '.wf[data-app="books"]')
-  await p.locator('.wf[data-app="books"] .bk-side button', { hasText: 'Library' }).click(); await p.waitForTimeout(300)
-  await run(p, 'desktop Read, the Library for a visitor', '.wf[data-app="books"]')
-  await p.locator('.wf[data-app="books"] .bk-open[data-reading="locked"]').first().click(); await p.waitForSelector('.wf[data-app="books"] .bk-ask', { timeout: 8000 }); await p.waitForTimeout(300)
-  await run(p, 'desktop Read, a book for members asked for by a visitor: Log in to read it, with Back and Log In', '.wf[data-app="books"]')
-  await p.locator('.wf[data-app="books"] .bk-ask__no').click(); await p.waitForTimeout(300)
-  await p.locator('.wf[data-app="books"] .bk-side button', { hasText: 'Book Store' }).click(); await p.waitForTimeout(300)
   // (a book that is somebody else's, from under "Books we love": its page has who it is by and a link to Amazon
   // where a book of Shrug's has its button. Dom, 1 Dec)
   await p.locator('.wf[data-app="books"] .bk-open', { hasText: 'Zero to One' }).click(); await F('books').locator('.ui-col a.ui-btn', { hasText: 'Go to Amazon' }).waitFor({ timeout: 20000 }); await p.waitForTimeout(400)

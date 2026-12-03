@@ -167,7 +167,7 @@ const check = (name, ok, detail = '') => {
   await p.reload({ waitUntil: 'load' })
   await p.waitForTimeout(2200)
   s = await state()
-  check('a desk kept before 2 Dec, with Case Studies in its Dock and Notepad dragged in, and the one-pager and Write on it: none of the four is in the Dock or on the desk (they are in Apps), and the rest is as it was kept (Song, which is in Apps since that evening, is let go of too; ModRetro, Photo Booth and Hall of Fame, which had no place of their own, stand up the left)', s.dock === 'finder messages notes mail store books myvip' && s.line === 'investors portfolio wallpapers youtube' && s.up === UP && s.free.map((i) => i.id).sort().join(' ') === 'apps workspace' && cornered(s), JSON.stringify(s))
+  check('a desk kept before 2 Dec, with Case Studies in its Dock and Notepad dragged in, and the one-pager and Write on it: none of the four is in the Dock or on the desk (they are in Apps), and the rest is as it was kept (Song, which is in Apps since that evening, is let go of too; ModRetro, Photo Booth and Hall of Fame, which had no place of their own, stand up the left; and Netflix, which came on 3 Dec, is put after YouTube, where a new desk has it)', s.dock === 'finder messages notes mail store books myvip' && s.line === 'investors portfolio wallpapers youtube netflix' && s.up === UP && s.free.map((i) => i.id).sort().join(' ') === 'apps workspace' && cornered(s), JSON.stringify(s))
   // a window that opens keeps clear of the line of icons that is still down the right
   await p.locator('.dock [data-dock-app="mail"]').click()
   await p.waitForSelector('.wf[data-app="mail"][data-open]', { timeout: 15000 })

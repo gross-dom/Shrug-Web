@@ -22,12 +22,13 @@ import { createStore } from './store'
 // Dock: os/apps.ts. 2002's desk and Dock, where design is paused, keep what they had: dockOf and deskOf, below)
 export const DESK_FILES = ['portfolio', 'wallpapers', 'apps'] as const
 // (Song is in Apps since the evening of 2 Dec: Dom. 2002's desk still has its Jukebox: deskOf)
-export const DESK_APPS: AppId[] = ['investors', 'photobooth', 'youtube', 'modretro', 'halloffame']
+// (Netflix beside YouTube: Dom, 3 Dec)
+export const DESK_APPS: AppId[] = ['investors', 'photobooth', 'youtube', 'netflix', 'modretro', 'halloffame']
 /** The order they come in, down the desk: what is for investors at its head (Accredited Investors Only), then
  * the files, then the apps. */
 // (Apps is at the desk's bottom right, by itself, where the Bench folder was until 1 Dec: Updates, Investor
 // Portal, QuickTime Player and Weather are in it, and not out on the desk. Dom, 30 Nov and 1 Dec)
-const DESK_ORDER = ['investors', 'portfolio', 'wallpapers', 'photobooth', 'youtube', 'modretro', 'halloffame', 'apps']
+const DESK_ORDER = ['investors', 'portfolio', 'wallpapers', 'photobooth', 'youtube', 'netflix', 'modretro', 'halloffame', 'apps']
 /** The files that stay on the desk and never go into the Dock: today's, and the one-pager, which 2002's desk still has. */
 const FILES: readonly string[] = [...DESK_FILES, 'one-pager']
 
