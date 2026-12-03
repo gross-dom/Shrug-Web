@@ -280,7 +280,7 @@ const check = (name, ok, detail = '') => {
     await thumb.press('End'); await p.waitForTimeout(300)
     const last = await read()
     await thumb.press('Home'); await p.waitForTimeout(300)
-    check('its slider counts copies here too: one, $45; two, $85; at twenty “20 or more copies” and “Contact us”; and back at one', first.text === '1 copy, $45' && second.text === '2 copies, $85' && second.row === '$85 · Available now' && last.text === '20 or more copies' && last.row === '20 or more copies' && last.button === 'Contact us' && (await thumb.getAttribute('aria-valuetext')) === '1 copy, $45', JSON.stringify({ first, second, last }))
+    check('its slider counts copies here too: one, $45; two, $85; at twenty “20 or more copies” and “Contact us”; and back at one', first.text === '1 copy, $45' && second.text === '2 copies, $85' && second.row === '$85 · 2 copies' && last.text === '20 or more copies' && last.row === '20 or more copies' && last.button === 'Contact us' && (await thumb.getAttribute('aria-valuetext')) === '1 copy, $45', JSON.stringify({ first, second, last }))
     await f.locator('body').evaluate(() => document.activeElement?.blur())
   }
   const others = (await f.locator('body').innerText()).replace(/\s*\n\s*/g, ' | ')
