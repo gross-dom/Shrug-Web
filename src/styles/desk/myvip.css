@@ -920,11 +920,12 @@
 
 /* (the pane: dark words, the field on the store's palest grey with its words in its grey, the outline in ink, and
    Continue the plain button turned over, near-black with white words) */
-.myvip[data-look='light'] .mv-ask,
-.myvip[data-look='light'] .mv-ask__mark {
+.myvip[data-look='light'] .mv-ask {
   color: #1d1d1f;
 }
 
+/* (the letters and the line under them are the page's full ink, as they are pure white on the dark page) */
+.myvip[data-look='light'] .mv-ask__mark,
 .myvip[data-look='light'] .mv-ask h1 {
   color: #000;
 }

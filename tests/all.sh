@@ -28,6 +28,7 @@ run "phone: lock, home, apps"        node phone-flow.cjs $BASE
 run "phone: each app"                node phone-apps.cjs $BASE
 run "phone: links between apps"      node phone-links.cjs $BASE
 run "phone: stores, documents, Log In" node phone-native.cjs $BASE
+run "phone: ModRetro, Hall of Fame, YouTube" node phone-more.cjs $BASE
 run "phone: folders"                 node phone-folders.cjs $BASE
 run "phone: the badge"               node badge.cjs $BASE
 run "desktop: windows and apps"      node desktop-flow.cjs $BASE
@@ -49,6 +50,7 @@ run "checkout: one page, Apple Pay, the card on Stripe Checkout in its own windo
 run "a window closed and opened again"  node reopen.cjs $BASE
 run "icons dragged, layout kept"     node layout.cjs $BASE
 run "Updates, Preview, the one-pager" node preview.cjs $BASE
+run "Netflix, the documents"          node netflix.cjs $BASE
 run "Mail"                           node mail.cjs $BASE
 run "the desk's apps, and a message" node desk-apps.cjs $BASE
 run "the desk: widget, folder, line"  node desk-extras.cjs $BASE

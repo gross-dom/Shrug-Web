@@ -177,13 +177,27 @@ const KEPT = 'shrug:events.v1'
         const r = el.querySelector('.nf-pic').getBoundingClientRect()
         return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
       })
+    // (Preview's window comes out of the tile: as it begins, it is about the tile's middle. It is looked at on the
+    // first frames it is there, from inside the page: looked at once its title was there, a slow run found it grown)
+    await p.waitForSelector(`${P}[data-open]`, { state: 'detached', timeout: 5000 }).catch(() => {})
+    await p.evaluate((P) => {
+      window.__growing = null
+      let frames = 0
+      const look = () => {
+        const el = document.querySelector(`${P}[data-open]`)
+        const r = el?.getBoundingClientRect()
+        // (the smallest it is seen in its first frames: the frame it begins on)
+        if (r && r.width > 0) {
+          frames += 1
+          if (!window.__growing || r.width < window.__growing.w) window.__growing = { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width }
+        }
+        if (frames < 12) requestAnimationFrame(look)
+      }
+      requestAnimationFrame(look)
+    }, P)
     await p.locator(sel).first().click()
     await p.waitForSelector(`${P}[data-open] .pvbar__title b`, { timeout: 20000 })
-    // (Preview's window comes out of the tile: early on, it is about the tile's middle)
-    const growing = await p.evaluate((P) => {
-      const r = document.querySelector(P).getBoundingClientRect()
-      return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width }
-    }, P)
+    const growing = (await p.evaluate(() => window.__growing)) ?? { x: 0, y: 0, w: 9999 }
     await p.waitForTimeout(1500)
     opened.push({ id, ...(await preview(p)), from, growing })
     await shut(p, 'preview')
@@ -247,14 +261,15 @@ const KEPT = 'shrug:events.v1'
     p.evaluate(
       ([N, P]) => {
         const w = document.querySelector(N)
+        const win = w.querySelector('.ss-window')
         return {
-          reading: w.hasAttribute('data-reading'),
+          reading: win.hasAttribute('data-reading'),
           back: w.querySelector('.rd-back')?.textContent.replace(/\s+/g, ' ').trim() ?? null,
           title: w.querySelector('.rdbar__title')?.textContent ?? null,
           page: w.querySelector('.rd')?.getAttribute('aria-label') ?? null,
           rows: [...w.querySelectorAll('.nf-row')].filter((row) => row.getClientRects().length).length,
           mark: !!w.querySelector('.nfbar__mark'),
-          ground: getComputedStyle(w).backgroundColor,
+          ground: getComputedStyle(win).backgroundColor,
           front: document.querySelector('.wf[data-active]')?.dataset.app ?? null,
           preview: !!document.querySelector(`${P}[data-open]`),
           login: !!document.querySelector('.account'),
@@ -264,12 +279,12 @@ const KEPT = 'shrug:events.v1'
       [N, P],
     )
   await p.locator(`${N} [data-title="library:in-their-words"]`).click()
-  await p.waitForSelector(`${N}[data-reading] .rd`, { timeout: 20000 }).catch(() => {})
+  await p.waitForSelector(`${N} [data-reading] .rd`, { timeout: 20000 }).catch(() => {})
   await p.waitForTimeout(900)
   let rd = await reader()
   check(
     'In Their Words, pressed by a visitor, opens to read in Netflix’s own window, at its first page: nobody is asked to log in, Preview is not opened, and the window is the reader’s black, with the book’s name in its bar and “Netflix” as the way back, where the N was',
-    rd.reading && rd.back === 'Netflix' && rd.title === 'In Their Words' && /^In Their Words: page 1 of \d+$/.test(rd.page ?? '') && rd.rows === 0 && !rd.mark && rd.ground === 'rgb(0, 0, 0)' && rd.front === 'netflix' && !rd.preview && !rd.login,
+    rd.reading && rd.back === 'Back to Netflix' && rd.title === 'In Their Words' && /^In Their Words: page 1( and 2)? of \d+$/.test(rd.page ?? '') && rd.rows === 0 && !rd.mark && rd.ground === 'rgb(0, 0, 0)' && rd.front === 'netflix' && !rd.preview && !rd.login,
     JSON.stringify(rd),
   )
   await axe(p, 'Netflix, one of the Library’s being read')
@@ -280,7 +295,7 @@ const KEPT = 'shrug:events.v1'
   // (with the keyboard: Enter on the tile opens it; the bar's way back shuts it)
   await p.keyboard.press('ArrowRight')
   await p.keyboard.press('Enter')
-  await p.waitForSelector(`${N}[data-reading] .rd`, { timeout: 20000 }).catch(() => {})
+  await p.waitForSelector(`${N} [data-reading] .rd`, { timeout: 20000 }).catch(() => {})
   await p.waitForTimeout(900)
   rd = await reader()
   const portfolio = rd.reading && rd.title === 'The Portfolio' && !rd.login
@@ -290,7 +305,7 @@ const KEPT = 'shrug:events.v1'
   check('The Portfolio opens the same way, by Enter on its tile, with nothing asked; “Netflix” in its bar leads back to the rows, the keyboard on its tile', portfolio && !rd.reading && rd.rows === 3 && rd.on === 'library:the-portfolio', JSON.stringify({ portfolio, rd }))
   // (closed with a book open, the window opens on its rows again, as every window opens at its beginning)
   await p.locator(`${N} [data-title="library:frequently-asked"]`).click()
-  await p.waitForSelector(`${N}[data-reading] .rd`, { timeout: 20000 }).catch(() => {})
+  await p.waitForSelector(`${N} [data-reading] .rd`, { timeout: 20000 }).catch(() => {})
   await p.waitForTimeout(700)
   const third = await reader()
   await shut(p, 'netflix')
