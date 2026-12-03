@@ -2,8 +2,7 @@
 // open at the beginning step"). Closing ends what a window was doing: opened again by a way in that names only the
 // app (its icon in the Dock or on the desk), it is where a first visit finds it, and the address names the app and
 // no place in it. What is NOT closing keeps the place: a window put in the Dock and brought back, and a reload with
-// the window open. And a way in that names a place (the art's widget on the desk, Read asked for a book of its
-// Library by .VIP) still goes there after a close. What is the visitor's own is kept through it: a document they
+// the window open. And a way in that names a place (the art's widget on the desk) still goes there after a close. What is the visitor's own is kept through it: a document they
 // wrote in Write. And .VIP is the one window that keeps more: the address it is viewing as (Dom, 2 Dec: "Closing the
 // app and re-opening it should keep them 'viewing' as the email user… This is the only app with this interaction").
 // (The mechanism is one rule: src/os/reopen.ts.)
@@ -340,17 +339,6 @@ const frameSearch = (p, app) => p.evaluate((S) => { try { return document.queryS
   const memberAgain = { ...(await where(p)), ...(await vipNow(p)) }
   check('.VIP, for a member on Own looking as another address, closed and opened again, is on Read, still looking as that address', said(memberIn) === 'vip@own' && memberIn.as === 'Viewing as trae.stephens@foundersfund.com' && said(memberAgain) === 'vip' && memberAgain.part === 'read' && memberAgain.as === 'Viewing as trae.stephens@foundersfund.com' && memberAgain.pane === 0 && memberAgain.shown === 'trae.stephens@foundersfund.com' && memberAgain.clear, JSON.stringify({ memberIn, memberAgain }))
   check('…its “Viewing as” shows the address whole, and the cog stands beside it, not on it', memberAgain.shown === 'trae.stephens@foundersfund.com' && memberAgain.clear, JSON.stringify(memberAgain))
-  // (and a way in that names a place goes there after a close: a book of the Library pressed in .VIP opens Read on it)
-  const libraryBook = `${V} #mv-panel .mv-thing[data-thing="library:frequently-asked"] .mv-open`
-  await p.locator(libraryBook).click()
-  await opened(p, 'books', 1500)
-  const bookIn = await p.evaluate((S) => document.querySelector(`${S} .ss-window`)?.hasAttribute('data-reading') ?? false, W('books'))
-  await shut(p, 'books')
-  await p.locator(libraryBook).click()
-  await opened(p, 'books', 1500)
-  const bookAgain = await p.evaluate((S) => document.querySelector(`${S} .ss-window`)?.hasAttribute('data-reading') ?? false, W('books'))
-  check('a book of the Library pressed in .VIP opens Read on it, in the reader, and again after Read was closed: a way in that names a place is not reopening', bookIn && bookAgain, JSON.stringify({ bookIn, bookAgain }))
-  await shut(p, 'books')
   // (and a reload, for someone logged in: themselves again, not the address they were looking as)
   await p.reload({ waitUntil: 'load' })
   await p.waitForSelector(`${V}[data-open] #mv-panel`, { timeout: 30000 })

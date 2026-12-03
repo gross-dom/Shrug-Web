@@ -38,8 +38,8 @@ const LEVELS = {
 /** What the table says of each level. A row here is a row there. */
 // (Points were taken out of the product on 1 Dec, Dom: "Remove points within the product entirely". The table had
 // a row for what each level has of them, and what they took off a chair; it has neither now. What a level pays
-// is its price and the shipping, a Library book that cost points is for whoever is logged in, and the account
-// sheet has no row for them.)
+// is its price and the shipping, and the account sheet has no row for them. Read's Library went on 3 Dec, Dom:
+// "Remove Library from Read and keep this to books only": Read is the same to everyone, and the table has no row for it.)
 const TABLE = {
   visitor: {
     says: 'a visitor',
@@ -62,14 +62,13 @@ const TABLE = {
     referred: '−$130',
     referredComes: '$1,240',
     zoom: 'Log in to use Photo Booth',
-    // (a book of the Library that is for members: what its dialog offers a visitor, or that it opens)
-    library: 'Log In',
+    // (Netflix's row of Updates (Dom, 3 Dec): the Updates folder's documents that this level may open in Preview)
+    netflix: 'Shrug Capital Update',
     card: null,
     foot: null,
     // (.VIP's store: who it is "Viewing as", at its bar's right (a visitor gives it an address: there is no way in
-    // without one, Dom, 2 Dec); and how a Library book for members stands, as it is named to a reader)
+    // without one, Dom, 2 Dec))
     vipWho: 'Viewing as visitor@example.com',
-    vipLibrary: 'Log in to read',
   },
   member: {
     says: 'a member',
@@ -89,12 +88,11 @@ const TABLE = {
     referred: '−$110',
     referredComes: '$1,060',
     zoom: 'open',
-    library: 'open',
+    netflix: 'Shrug Capital Update',
     card: 'standard',
     // (what their card prints large at its foot, where its points were: the year they joined, having no number)
     foot: 'MEMBER SINCE 2026',
     vipWho: 'Viewing as member@example.com',
-    vipLibrary: 'Members',
   },
   listed: {
     says: 'someone on Shrug’s list who is not an LP',
@@ -114,14 +112,13 @@ const TABLE = {
     referred: '−$110',
     referredComes: '$1,060',
     zoom: 'open',
-    library: 'open',
+    netflix: 'Shrug Capital Update',
     card: 'silver',
     // (an account listed by its domain has no number until Shrug gives it one)
     foot: 'MEMBER SINCE 2026',
     // (their price is named for the domain that brings it: in the demo, where no domain has a share of its own, it
     // is the member's price)
     vipWho: 'Viewing as listed@ramp.com',
-    vipLibrary: 'Members',
   },
   lp: {
     says: 'an LP of Shrug 2 and Shrug 4',
@@ -142,12 +139,12 @@ const TABLE = {
     referred: '−$110',
     referredComes: '$1,060',
     zoom: 'open',
-    library: 'open',
+    // (theirs, and the two of another fund's that they may ask for there; not one that is closed to them)
+    netflix: 'Shrug Capital Update | Update 1 | Update 2 | Update 3 | Update 4',
     card: 'gold',
     // (the demo's LP has a number)
     foot: 'MEMBER NO. 003',
     vipWho: 'Viewing as lp@example.com',
-    vipLibrary: 'Members',
   },
 }
 
@@ -353,25 +350,22 @@ const TABLE = {
     }
     await close(p, 'photobooth')
 
-    // ---- Read: a book of the Library that is for members (Dom, 1 Dec: "Some of these are going to be locked behind
-    //      the log-in flow". Until points were taken out of the product it cost 10 of them to open)
+    // ---- Read is books only, the same to everyone (Dom, 3 Dec: "Remove Library from Read and keep this to books only").
+    //      Until then its Library had two books for members, which asked a visitor to log in
     await fromDock(p, 'books')
-    await p.waitForSelector(`${WIN('books')}[data-open] .bk-side`, { timeout: 20000 })
-    await p.locator(`${WIN('books')} .bk-side button`, { hasText: 'Library' }).click()
-    await p.waitForFunction((W) => !!document.querySelector(`${W} .bk-open[data-members]`), WIN('books'), { timeout: 20000 }).catch(() => {})
+    await p.waitForSelector(`${WIN('books')}[data-open] button.bk-photo`, { timeout: 20000 })
     await p.waitForTimeout(500)
-    const shelf = await p.evaluate((W) => [...document.querySelectorAll(`${W} .bk-shelf .bk-open`)].map((b) => `${b.querySelector('b').textContent}:${b.querySelector('.bk-tab')?.textContent.trim()}`).join(' | '), WIN('books'))
-    await p.locator(`${WIN('books')} .bk-open[data-members]`).first().click()
-    await p.waitForTimeout(900)
-    // (a visitor is asked to log in, in a dialog whose heading says what for; anyone logged in has the book open in the reader)
-    const ask = await p.evaluate((W) => ({ says: document.querySelector(`${W} .bk-ask__box h2`)?.textContent.trim() ?? null, go: document.querySelector(`${W} .bk-ask__go`)?.textContent.trim() ?? null, reading: document.querySelector(`${W} .rd`) ? (document.querySelector(`${W} .rdbar__title`)?.textContent ?? '') : null }), WIN('books'))
-    const SHELF = 'Frequently Asked:Preview | In Their Words:Members | The Portfolio:Members'
-    if (who) check(`${T.says}: the Library says which books are for members, to anyone; one of them, pressed by someone logged in, opens in the reader with nothing asked`, shelf === SHELF && T.library === 'open' && ask.says === null && ask.reading === 'In Their Words', JSON.stringify({ shelf, ask }))
-    else check('a visitor: the Library says which books are for members, to anyone; one of them asks a visitor to log in to read it, and does not open', shelf === SHELF && ask.go === T.library && ask.says === 'Log in to read “In Their Words”.' && ask.reading === null, JSON.stringify({ shelf, ask }))
-    if (who) await p.keyboard.press('Escape')
-    else await p.locator(`${WIN('books')} .bk-ask__no`).click()
-    await p.waitForTimeout(300)
+    const read = await p.evaluate((W) => { const w = document.querySelector(W); return { side: w.querySelectorAll('.bk-side').length, library: /Library/.test(w.innerText), books: w.querySelectorAll('button.bk-photo').length } }, WIN('books'))
+    check(`${T.says}: Read is its books and nothing else, as it is to anyone: seventeen on Home, no sidebar, no Library`, read.side === 0 && !read.library && read.books === 17, JSON.stringify(read))
     await close(p, 'books')
+
+    // ---- Netflix: every document that opens in Preview (Dom, 3 Dec); its Updates row is what this level may open
+    await fromDesk(p, 'netflix')
+    await p.waitForSelector(`${WIN('netflix')}[data-open] .nf-row`, { timeout: 20000 })
+    await p.waitForTimeout(500)
+    const shows = await p.evaluate((W) => Object.fromEntries([...document.querySelectorAll(`${W} .nf-row`)].map((row) => [row.querySelector('h2').textContent, [...row.querySelectorAll('.nf-name')].map((x) => x.textContent).join(' | ')])), WIN('netflix'))
+    check(`${T.says}: Netflix has the One-pager and Notable Owners for anyone, and its Updates are what this level may open: ${T.netflix}`, shows.Documents === 'One-pager | Notable Owners' && shows.Updates === T.netflix, JSON.stringify(shows))
+    await close(p, 'netflix')
 
     // ---- WS: Notable Owners, a document that opens in Preview, is anyone's (Dom, 1 Dec: "Notable owners button in
     //      WS opens the Notable owners PDF in a preview style app". preview.cjs holds what the document is)
@@ -417,8 +411,8 @@ const TABLE = {
     await p.locator(`${M} .mv-seg [data-part="read"]`).click()
     await p.waitForSelector(`${M} #mv-panel[data-part="read"]`, { timeout: 10000 })
     await drawn()
-    const members = await p.evaluate((M) => (document.querySelector(`${M} #mv-panel .mv-thing[data-thing="library:in-their-words"] .mv-open`)?.getAttribute('aria-label') ?? '').split(', ').pop(), M)
-    check(`${T.says}: .VIP’s store says who it is picked for (“${T.vipWho}”); its Own is the art alone, thirty-five pieces, with no chair, no price and no lock; and a Library book for members says “${T.vipLibrary}”`, picked === T.vipWho && seat && members === T.vipLibrary, JSON.stringify({ picked, own, members }))
+    const members = await p.evaluate((M) => document.querySelectorAll(`${M} #mv-panel .mv-thing[data-thing^="library:"]`).length, M)
+    check(`${T.says}: .VIP’s store says who it is picked for (“${T.vipWho}”); its Own is the art alone, thirty-five pieces, with no chair, no price and no lock; and its Read has no Library (Dom, 3 Dec)`, picked === T.vipWho && seat && members === 0, JSON.stringify({ picked, own, members }))
     // (the cog is for someone logged in, Dom, 2 Dec; the page behind it still answers a visitor who is sent there,
     // as a store's receipt sends them)
     const cogs = await p.locator(`${M} .mv-cog`).count()

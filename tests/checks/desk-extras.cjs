@@ -157,7 +157,7 @@ const check = (name, ok, detail = '') => {
     const c = await bench(p)
     sized.push(`${w}x${h} ${c.lines} ${c.corner && c.left === 10 && c.foot === 10 && !c.onLine && !c.onDock ? 'clear' : JSON.stringify(c)}`)
   }
-  check('at each size of desk it is in that corner, at the left, and clear of the line of four down the right: one line, and two on the shortest', sized.join(' | ') === '1440x900 4 clear | 1280x720 4 clear | 1920x1200 4 clear | 1280x600 4 clear | 1100x520 2+2 clear', sized.join(' | '))
+  check('at each size of desk it is in that corner, at the left, and clear of the line of five down the right (Netflix after YouTube since 3 Dec): one line, and two on the two shortest', sized.join(' | ') === '1440x900 5 clear | 1280x720 5 clear | 1920x1200 5 clear | 1280x600 3+2 clear | 1100x520 3+2 clear', sized.join(' | '))
   // (a desk narrower than the Dock and Apps side by side: 760 across, the narrowest computer these checks
   // have. Apps is beside the Dock, not on it)
   await p.setViewportSize({ width: A.DEVICES.narrow.w, height: A.DEVICES.narrow.h })
