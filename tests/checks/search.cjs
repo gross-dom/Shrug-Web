@@ -37,7 +37,7 @@ const titles = (r) => r.groups.flatMap((g) => g.rows.map((x) => x.title))
   // ---- UX-13: what comes first ----
   const firsts = [
     ['portfolio', 'Contacts'], ['Portfolio', 'Contacts'], ['companies', 'Contacts'], ['contacts', 'Contacts'], ['faqs', 'Notes'], ['faq', 'Notes'], ['questions', 'Notes'],
-    ['chat', 'Messages'], ['group chat', 'Messages'], ['testimonials', 'Testimonials'], ['drops', 'Own'], ['merch', 'Own'], ['vip', '.VIP'], ['VIP', '.VIP'], ['my vip', '.VIP'], ['.vip', '.VIP'], ['updates', 'Updates'], ['ws', 'WS'], ['WS', 'WS'], ['workspace', 'WS'], ['Workspace', 'WS'], ['chair', 'WS'], ['terminal', 'Case Studies'],
+    ['chat', 'Messages'], ['group chat', 'Messages'], ['testimonials', 'Testimonials'], ['drops', 'Own'], ['merch', 'Own'], ['vip', '.VIP'], ['VIP', '.VIP'], ['my vip', '.VIP'], ['.vip', '.VIP'], ['updates', 'Updates'], ['ws', 'WS'], ['WS', 'WS'], ['workspace', 'WS'], ['Workspace', 'WS'], ['chair', 'WS'], ['essays', 'Write'], ['inbox', 'Mail'],
     // ArtStore is Own and Books is Read (Dom, 30 Nov), and Workspace is WS (1 Dec): each is found by its new name, and
     // still by the one it had; Notes, which the desk called FAQs until then, is still found by that too
     ['own', 'Own'], ['Own', 'Own'], ['artstore', 'Own'], ['ArtStore', 'Own'], ['art store', 'Own'], ['read', 'Read'], ['Read', 'Read'], ['books', 'Read'], ['Books', 'Read'], ['book', 'Read'], ['library', 'Read'],

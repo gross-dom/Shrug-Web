@@ -34,7 +34,9 @@ const windows = (page) =>
   await arrived(t.page)
   await A.unlock(t.page)
   check('phone, Home Screen: the address names no app', tail(t.page) === '/?still', tail(t.page))
-  await t.page.locator('.sb-dock [data-app="finder"], .sb-dock .sb-icon >> nth=1').first().tap()
+  // (Contacts is on the Home Screen's second page since 3 Dec: Dom. The pages are swiped to it first)
+  await t.page.locator('.sb-pages').evaluate((el) => (el.scrollLeft = el.clientWidth)); await settle(t.page, 700)
+  await t.page.locator('.sb-page[data-page="1"] .sb-icon[aria-label^="Contacts"]').tap()
   await settle(t.page, 1100)
   check('phone, Contacts: ?open=portfolio, the other switch kept', tail(t.page) === '/?still&open=portfolio', tail(t.page))
   // The index brings up a vertical without leaving the list: the address names a company, when one is open
