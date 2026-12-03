@@ -704,7 +704,12 @@ const BRACKET = '[Shrug’s answer goes here'
       const w = await A.open(browser, { device: { w: 900, h: 480, dpr: 1 }, base: BASE, query: 'still&open=faqs' })
       await up(w.page)
       await w.sleep(1300)
-      await w.page.locator('.wf[data-app="notes"] .faq-row').nth(1).click()
+      // (the second question: by its row in the window's list, or, where a window this small is in its narrow form with
+      // the list under the answer, by Next in its bar. It is narrow here since 3 Dec: with Netflix the desk's line is
+      // five, which takes a second line on a desk this short, and the window is given less of it)
+      const second = w.page.locator('.wf[data-app="notes"] .faq-row').nth(1)
+      if (await second.isVisible()) await second.click()
+      else await w.page.locator('.wf[data-app="notes"] button[aria-label="Next question"]').click()
       await w.sleep(300)
       const pane = w.page.locator('.wf[data-app="notes"] .faq__body')
       const said = await pane.evaluate((el) => ({ tab: el.tabIndex, role: el.getAttribute('role'), name: document.getElementById(el.getAttribute('aria-labelledby') || '')?.textContent?.trim() ?? null, scrolls: el.scrollHeight > el.clientHeight + 20 }))

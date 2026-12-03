@@ -79,8 +79,13 @@ function words(title, where, origin) {
     for (const [mark, value] of marks) {
       if (mark === 'b') run.b = true
       else if (mark === 'i') run.i = true
-      // (a link to another of Notion's pages may be written from the site's root: it is to the site the page is on)
-      else if (mark === 'a' && typeof value === 'string') run.to = value.startsWith('/') ? `${origin}${value}` : value
+      // (a link to another of Notion's pages may be written from the site's root: it is to the site the page is on.
+      //  Only an address of the web's is a link here: these pages are anyone's who is linked from the Backend page,
+      //  and one that led to a script or anywhere else that is not the web keeps its words, as plain words)
+      else if (mark === 'a' && typeof value === 'string') {
+        const to = value.startsWith('/') ? `${origin}${value}` : value
+        if (/^https?:\/\//i.test(to)) run.to = to
+      }
       else if (!['h', '_', 's', 'c'].includes(mark)) throw new Error(`${where}: “${t}” is marked “${mark}” (a person, a date or a page named in the line), which Notepad has no way to show yet`)
     }
     const last = runs[runs.length - 1]

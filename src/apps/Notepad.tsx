@@ -37,6 +37,10 @@ const words = (page: Page) => folded([page.title, ...page.blocks.flatMap(lines).
 // question or a colon is kept, and so is an empty line)
 const runOn = (said: string) => said.replace(/([^.?!:;\n])\n(?=\S)/g, '$1 ')
 
+/** An address of the web's: the only kind a page's words or its bar lead to (the pages are read from Notion, some of
+ *  them each day, and are whoever's the Backend page links to: api/notepad-pages.js). */
+const onWeb = (to?: string): to is string => !!to && /^https?:\/\//i.test(to)
+
 function Say({ words }: { words: Words }) {
   if (typeof words === 'string') return <>{runOn(words)}</>
   return (
@@ -47,7 +51,7 @@ function Say({ words }: { words: Words }) {
         if (run.b) said = <strong>{said}</strong>
         // (the words are a shade paler than the page's, as Notion has a link's; the link itself is not, so that the
         //  keyboard's ring round it is as strong as it is anywhere)
-        if (run.to)
+        if (onWeb(run.to))
           said = (
             <a className="pg-link" href={run.to} target="_blank" rel="noopener noreferrer">
               <span className="pg-link__words">{said}</span>
@@ -212,7 +216,7 @@ function PagesToday() {
         ) : undefined
       }
       toolbar={
-        page?.link ? (
+        page && onWeb(page.link) ? (
           <a className="pg-out" href={page.link} target="_blank" rel="noopener noreferrer">
             Open in Notion
             <ArrowUpRight size={16} strokeWidth={1.75} aria-hidden />

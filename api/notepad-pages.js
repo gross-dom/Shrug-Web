@@ -14,7 +14,10 @@ import { BACKEND, backendPages } from './_lib/notion-pages.js'
 
 const DAY = 24 * 60 * 60
 
-export async function GET() {
+export async function GET(request) {
+  // (asked for as it is, with nothing after it: to Vercel's network an address with a question after it is another
+  //  address, kept apart, and each would have Notion read again. There is no such address here)
+  if (request?.url && new URL(request.url, 'https://shrug.invalid').search) return new Response(JSON.stringify({ error: 'address' }), { status: 404, headers: { 'content-type': 'application/json', 'cache-control': `public, max-age=0, s-maxage=${DAY}` } })
   try {
     const { pages, skipped } = await backendPages()
     return new Response(JSON.stringify({ from: BACKEND, read: new Date().toISOString(), pages, skipped }), {
