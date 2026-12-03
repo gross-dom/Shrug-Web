@@ -5,8 +5,8 @@ import type { PhoneApp } from './system'
 
 // The iPhone's app icons. Each is drawn here, after the icon of the iOS app it
 // stands for (Messages, Contacts, Notes), in the continuous-corner tile
-// iOS cuts its icons to; Case Studies and VIP, which are Shrug's own, have
-// icons of their own. No file from an operating system is used.
+// iOS cuts its icons to; VIP and the others that are Shrug's own wear the
+// desk's icons. No file from an operating system is used.
 
 /** A continuous-corner square (a superellipse), 100 units across. */
 const SQUIRCLE = (() => {
@@ -140,18 +140,6 @@ export function VipIcon() {
   )
 }
 
-/** Case Studies: a terminal, which iOS has none of its own of. */
-function Terminal() {
-  return (
-    <Tile from="#3c3c42" to="#101012" sheen={0.3}>
-      <g fill="none" strokeWidth="6.500" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M25 34l16 14.500L25 63" stroke="#f4f4f6" />
-        <path d="M49 65h25" stroke="#6ee7a8" />
-      </g>
-    </Tile>
-  )
-}
-
 /** Updates: the folder the desk keeps for Shrug's LPs, with its lock, as an iPhone's Files draws a folder. */
 function Updates() {
   const id = useId().replace(/:/g, '')
@@ -175,7 +163,6 @@ const ICONS: Record<PhoneApp, () => ReactNode> = {
   messages: Messages,
   finder: Contacts,
   notes: Notes,
-  terminal: Terminal,
   // The stores and My VIP wear the icons the desktop's Dock has them in: they are Shrug's own apps, with no
   // counterpart of the iPhone's to be redrawn as
   workspace: () => <AppIcon id="workspace" />,
@@ -184,6 +171,14 @@ const ICONS: Record<PhoneApp, () => ReactNode> = {
   myvip: () => <AppIcon id="myvip" />,
   preview: OnePagerIcon,
   updates: Updates,
+  // And so do the five that came to the phone on 3 Dec: Write's is Pages' on blue, Mail's an envelope on
+  // Superhuman's violet, ModRetro's its own logo, Hall of Fame's X's mark and YouTube's its own, each as the desk's
+  // Apps and Dock have it (src/os/icons-v1.tsx), on the same tile, at the Home Screen's size
+  write: () => <AppIcon id="write" />,
+  mail: () => <AppIcon id="mail" />,
+  modretro: () => <AppIcon id="modretro" />,
+  halloffame: () => <AppIcon id="halloffame" />,
+  youtube: () => <AppIcon id="youtube" />,
 }
 
 /** An app's icon on the iPhone. */

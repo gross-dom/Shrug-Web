@@ -531,8 +531,10 @@ export const APP_IDS = Object.keys(APPS) as AppId[]
 
 export const DOCK_APPS = APP_IDS.filter((id) => APPS[id].dock !== null).sort((a, b) => APPS[a].dock! - APPS[b].dock!)
 
-/** The windows that are the desktop's alone, with nothing of theirs on a phone: an address that names one names nothing there. */
-export const DESK_ONLY: AppId[] = ['mail', 'quicktime', 'photobooth', 'spotify', 'youtube', 'weather', 'investors', 'portal', 'arcade', 'trash', 'modretro', 'bench', 'apps', 'notepad', 'write', 'halloffame', 'dashboard', 'folder']
+/** The windows that are the desktop's alone, with nothing of theirs on a phone: an address that names one names nothing there.
+ * (Case Studies is among them since 3 Dec, Dom: "Remove the Case Studies app", of the phone; and Write, Mail, ModRetro,
+ * Hall of Fame and YouTube, which were, are phone apps now: src/phone/system.ts) */
+export const DESK_ONLY: AppId[] = ['terminal', 'quicktime', 'photobooth', 'spotify', 'weather', 'investors', 'portal', 'arcade', 'trash', 'bench', 'apps', 'notepad', 'dashboard', 'folder']
 
 /** The apps that are in the Dock only while they have something open, after its rule. */
 export const GUEST_APPS = APP_IDS.filter((id) => APPS[id].guest !== undefined).sort((a, b) => APPS[a].guest! - APPS[b].guest!)

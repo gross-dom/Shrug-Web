@@ -508,7 +508,7 @@ function Home() {
         <ChatWidget />
         <HomeFolder id="portfolio" />
         <HomeFolder id="faqs" />
-        {/* Case Studies, the one-pager, ArtStore and Books: a row of four */}
+        {/* Read, Write, Own and the one-pager: a row of four (Dom, 3 Dec) */}
         {ON_HOME.map((id) => (
           <HomeIcon key={id} id={id} />
         ))}
@@ -517,7 +517,7 @@ function Home() {
         <Search size={12} strokeWidth={3} aria-hidden />
         Search
       </button>
-      {/* The apps that are always to hand: Messages, Contacts, Notes, and Workspace (where VIP's link was) */}
+      {/* The apps that are always to hand: Messages, Notes, WS and .VIP (Dom, 3 Dec: "Tray should be Messages, Notes, WS, VIP") */}
       <nav className="sb-dock" aria-label="Dock" data-full={DOCKED.length >= 4 || undefined}>
         {DOCKED.map((id) => (
           <HomeIcon key={id} id={id} />
