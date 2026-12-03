@@ -1,0 +1,269 @@
+/* Netflix (apps/Netflix.tsx): Netflix's home rows, in a window of the desk. Its near-black ground (#141414), its N at
+   the head of the bar, and rows: a heading in white bold at the left, and under it one line of tiles, sixteen by nine,
+   rounded, a little apart, the line running off the window's right edge, with a round chevron at either end where
+   there is more that way. A tile is a document's picture with its title under it. The site's own face, in Netflix's
+   colours: its ground, its red (#E50914), white words. Dark in the desk's light and dark alike. */
+
+.ss-window.nfwin {
+  --ss-lights-y: 32px;
+  --ss-canvas: #141414;
+  --nf-ground: #141414;
+  --nf-red: #e50914;
+  --nf-ink: #fff;
+  --nf-ink-2: #d2d2d2;
+  /* (how far in a row's heading and its first tile are from the window's left: Netflix's gutter, which its chevrons stand in) */
+  --nf-edge: 48px;
+  color-scheme: dark;
+  background: var(--nf-ground);
+  color: var(--nf-ink);
+  box-shadow:
+    0 0 0 0.5px rgba(255, 255, 255, 0.16),
+    inset 0 0 0 0.5px rgba(255, 255, 255, 0.08),
+    0 32px 70px -12px rgba(2, 4, 30, 0.7),
+    0 10px 24px rgba(2, 4, 30, 0.3);
+  font-family:
+    'Inter Variable',
+    Inter,
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    Roboto,
+    'Helvetica Neue',
+    Arial,
+    sans-serif;
+}
+
+.ss-window.nfwin > .ss-window__bar {
+  height: 64px;
+  padding-right: 16px;
+  border-bottom: 0;
+  background: var(--nf-ground);
+  gap: 0;
+}
+
+.ss-window.nfwin > .ss-window__bar > .ss-window__spacer {
+  display: none;
+}
+
+/* The bar: the N, after the lights, and nothing else (nothing that does nothing: no search, no profiles) */
+.nfbar {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+  margin-left: 18px;
+}
+
+.nfbar__mark {
+  display: inline-flex;
+  align-items: center;
+}
+
+.nfbar__mark svg {
+  display: block;
+}
+
+.nfwin__body {
+  display: flex;
+  min-height: 0;
+  background: var(--nf-ground);
+}
+
+.nf {
+  flex: 1;
+  min-width: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: 6px 0 36px;
+  outline: none;
+}
+
+.nf :where(h1, h2, ol) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nf-row + .nf-row {
+  margin-top: 18px;
+}
+
+/* A row's heading: white, bold, at the left (Netflix's "TV Dramas") */
+.nf-row h2 {
+  padding: 0 var(--nf-edge);
+  color: var(--nf-ink);
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+}
+
+.nf-rail {
+  position: relative;
+}
+
+/* The line of tiles: one row, run off the right edge, scrolled sideways (by the chevrons, the trackpad and the
+   arrows). It has room above and below for a tile that comes forward under the pointer */
+.nf-line {
+  display: grid;
+  grid-auto-columns: 240px;
+  grid-auto-flow: column;
+  column-gap: 8px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 14px var(--nf-edge) 12px;
+  scroll-padding: 0 var(--nf-edge);
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+
+.nf-line::-webkit-scrollbar {
+  display: none;
+}
+
+.nf-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.28s cubic-bezier(0.2, 0.7, 0.2, 1);
+  transform-origin: 50% 40%;
+}
+
+/* A tile comes forward under the pointer, as Netflix's do */
+@media (hover: hover) {
+  .nf-tile:hover {
+    transform: scale(1.06);
+  }
+
+  .nf-tile:hover .nf-pic {
+    box-shadow: 0 14px 28px -10px rgba(0, 0, 0, 0.85);
+  }
+}
+
+.nf-tile:focus-visible {
+  outline: none;
+}
+
+.nf-tile:focus-visible .nf-pic {
+  outline: 2px solid var(--nf-ink);
+  outline-offset: 2px;
+}
+
+.nf-pic {
+  position: relative;
+  display: block;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 6px;
+  background: #2a2a2a;
+  transition: box-shadow 0.28s ease;
+}
+
+.nf-pic img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* A document with no picture: its title, set on the dark ground, with the N at its corner */
+.nf-plain {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 12px 14px;
+  background: linear-gradient(160deg, #303030, #181818 70%);
+}
+
+.nf-plain__n {
+  position: absolute;
+  top: 10px;
+  left: 12px;
+}
+
+.nf-plain b {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--nf-ink);
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+}
+
+/* Its title, under it, always written */
+.nf-name {
+  overflow: hidden;
+  margin-top: 8px;
+  padding: 0 2px;
+  color: var(--nf-ink-2);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nf-tile:hover .nf-name,
+.nf-tile:focus-visible .nf-name {
+  color: var(--nf-ink);
+}
+
+/* The chevrons: round, in the gutters, level with the pictures, where there is more of the row that way */
+.nf-chev {
+  position: absolute;
+  top: calc(14px + 135px / 2 - 20px);
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(20, 20, 20, 0.72);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.22),
+    0 4px 14px rgba(0, 0, 0, 0.5);
+  color: var(--nf-ink);
+  cursor: pointer;
+}
+
+.nf-chev[hidden] {
+  display: none;
+}
+
+.nf-chev:hover {
+  background: rgba(50, 50, 50, 0.92);
+}
+
+.nf-chev--back {
+  left: 4px;
+}
+
+.nf-chev--on {
+  right: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nf-tile,
+  .nf-pic {
+    transition: none;
+  }
+
+  .nf-tile:hover {
+    transform: none;
+  }
+}

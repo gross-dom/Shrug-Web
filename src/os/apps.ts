@@ -22,6 +22,7 @@ export type AppId =
   | 'photobooth'
   | 'spotify'
   | 'youtube'
+  | 'netflix'
   | 'workspace'
   | 'books'
   | 'myvip'
@@ -356,6 +357,22 @@ export const APPS: Record<AppId, AppSpec> = {
     lightsY: 28,
     dock: null,
   },
+  // Netflix (Dom, 3 Dec: "Create a Netflix app called Netflix that will contain the PDFs… Titles + Landscape display
+  // images, click and view in the PDF viewer we already have"): every document the site has that opens in Preview, set
+  // out as Netflix's home sets out its rows (src/apps/Netflix.tsx). On the desk beside YouTube, and sized as YouTube is;
+  // today's alone, and the desktop's alone
+  netflix: {
+    id: 'netflix',
+    name: 'Netflix',
+    blurb: 'Every document, to open in Preview',
+    size: fit({ w: 0.77, h: 0.85 }, { w: 860, h: 540 }, { w: 1100, h: 664 }),
+    min: { w: 860, h: 540 },
+    nudge: { x: -10, y: 2 },
+    resizable: true,
+    // (in the middle of its bar's 64, as Netflix's lights would be in its own bar's height)
+    lightsY: 32,
+    dock: null,
+  },
   // Weather, after the Mac's own: the widget on the desk opens it (src/apps/Weather.tsx). Like Preview it
   // has no icon of its own to open from: it is in the Dock, after the rule, while it is open
   weather: {
@@ -532,7 +549,7 @@ export const APP_IDS = Object.keys(APPS) as AppId[]
 export const DOCK_APPS = APP_IDS.filter((id) => APPS[id].dock !== null).sort((a, b) => APPS[a].dock! - APPS[b].dock!)
 
 /** The windows that are the desktop's alone, with nothing of theirs on a phone: an address that names one names nothing there. */
-export const DESK_ONLY: AppId[] = ['mail', 'quicktime', 'photobooth', 'spotify', 'youtube', 'weather', 'investors', 'portal', 'arcade', 'trash', 'modretro', 'bench', 'apps', 'notepad', 'write', 'halloffame', 'dashboard', 'folder']
+export const DESK_ONLY: AppId[] = ['mail', 'quicktime', 'photobooth', 'spotify', 'youtube', 'netflix', 'weather', 'investors', 'portal', 'arcade', 'trash', 'modretro', 'bench', 'apps', 'notepad', 'write', 'halloffame', 'dashboard', 'folder']
 
 /** The apps that are in the Dock only while they have something open, after its rule. */
 export const GUEST_APPS = APP_IDS.filter((id) => APPS[id].guest !== undefined).sort((a, b) => APPS[a].guest! - APPS[b].guest!)
@@ -570,6 +587,9 @@ export const ALIASES: Record<string, AppId> = {
   runway: 'arcade',
   podcasts: 'spotify',
   videos: 'youtube',
+  // (Netflix holds the documents: by those words too)
+  documents: 'netflix',
+  pdfs: 'netflix',
   forecast: 'weather',
   accredited: 'investors',
   'accredited-investors': 'investors',
