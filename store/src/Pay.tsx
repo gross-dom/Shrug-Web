@@ -24,7 +24,9 @@ import { addToCart } from './cart'
 //   was taken.' after 'The payment wasn’t completed.'").
 //
 // The phone's tray and 2002's form keep their two ways (`Pay`, below). Their "Pay with card" puts the thing in the
-// cart and opens the cart's page in a tab of its own, where the card is taken as on the desk; 2002's one button,
+// cart and opens the cart: on the phone, .VIP's own checkout, a screen of the app (`onCard`; src/phone/apps/MyVip.tsx,
+// which draws the cart itself, with no frame); for 2002, the cart's page in a tab of its own, where the card is
+// taken as on the desk; 2002's one button,
 // which asks the address itself, places the demo's order at once, as it always did.
 
 interface Props {
@@ -57,6 +59,10 @@ interface Props {
   /** That field's address, once it is one. */
   shipTo?: string
   needsAddress?: boolean
+  /** Where the page has its own way to the cart, what "Pay with card" does once the thing is in it, in place of
+   * opening the cart's page in a tab of its own (the phone: .VIP's own checkout, in the app. Dom, 3 Dec: "Pay with
+   * card should open the VIP checkout and host checkout there"). */
+  onCard?: () => void
 }
 
 const WHY: Record<string, string> = {
@@ -452,11 +458,13 @@ export function Pay(props: Props) {
     if ('error' in placed) onError(whyNot(placed.error))
     else onDone(placed)
   }
-  /** "Pay with card": the thing goes in the cart, and the cart's page (the checkout: Cart.tsx) opens in a tab of its
-   * own, in the press itself, where the card is taken as it is on the desk. */
+  /** "Pay with card": the thing goes in the cart, and the cart (the checkout: Cart.tsx) opens: where the page has
+   * its own way to it, that (`onCard`: the phone's .VIP); otherwise the cart's page in a tab of its own, in the press
+   * itself, where the card is taken as it is on the desk. */
   const byCard = () => {
     onError('')
     addToCart({ product: product.id, option: option || undefined, count })
+    if (props.onCard) return props.onCard()
     window.open(cartPage(), '_blank', 'noopener')
   }
 

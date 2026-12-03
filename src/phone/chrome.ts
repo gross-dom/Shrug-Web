@@ -49,5 +49,7 @@ export const carried = createStore(false)
 
 /** A sheet is up over the app in front: how dark the shade it lays over the app is (0 with none), and,
  * for a sheet that runs to the foot of the screen, the ground it is drawn on (the screen's foot is the
- * sheet's then). The sheet says so itself (ui.tsx), and the edges of the screen follow (edges.ts). */
-export const sheeted = createStore<{ shade: number; foot: string | null }>({ shade: 0, foot: null })
+ * sheet's then). The sheet says so itself (ui.tsx), and the edges of the screen follow (edges.ts).
+ * A cover (ui.tsx, `Cover`) is over the whole screen: the top of the screen is its ground as well (`top`), and
+ * the status bar's ink and the home indicator's go by the cover (`dark`), not by the app under it. */
+export const sheeted = createStore<{ shade: number; foot: string | null; top?: string | null; dark?: boolean | null }>({ shade: 0, foot: null })

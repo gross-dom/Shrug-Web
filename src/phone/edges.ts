@@ -34,17 +34,19 @@ export function useEdges() {
   const app = useStore(sys, (s) => (s.locked || s.switcher || s.spotlight ? null : s.app))
   // The wallpaper as it is showing: plain, behind the App Switcher's cards, or under search
   const wall = useStore(sys, (s) => (s.locked ? 'plain' : s.switcher ? 'switcher' : s.spotlight ? 'search' : 'plain'))
+  /** A cover is over the whole of the app in front: both inks go by it. */
+  const covered = app && !lifted && sheet.shade && sheet.dark != null ? sheet.dark : null
   /** The status bar's ink is light: over the wallpaper, over a dark app, or over a dark picture at the top of a pale one. */
-  const dark = !app || lifted || (over[app] ?? tones[app]) === 'dark'
+  const dark = covered ?? (!app || lifted || (over[app] ?? tones[app]) === 'dark')
   /** And the home indicator's, which is at the foot of the screen: there it is the screen's own tone that counts. */
-  const darkFoot = !app || lifted || tones[app] === 'dark'
+  const darkFoot = covered ?? (!app || lifted || tones[app] === 'dark')
   if (app && !lifted) {
     // A screen in a colour of its own gives the browser that; the rest give it their tone's
     const ground = own[app] ?? COLOR[tones[app]]
     const top = typeof ground === 'string' ? ground : ground.top
     const foot = typeof ground === 'string' ? ground : ground.foot
     if (!sheet.shade) return { dark, darkFoot, top, foot }
-    return { dark, darkFoot, top: shaded(top, sheet.shade), foot: sheet.foot ?? shaded(foot, sheet.shade) }
+    return { dark, darkFoot, top: sheet.top ?? shaded(top, sheet.shade), foot: sheet.foot ?? shaded(foot, sheet.shade) }
   }
   return wall === 'plain' ? { dark, darkFoot, top: WALLPAPER_TOP, foot: WALLPAPER_FOOT } : { dark, darkFoot, ...WALLPAPER_DIMMED[wall] }
 }

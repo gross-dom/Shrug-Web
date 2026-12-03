@@ -1,6 +1,7 @@
-/* Log In, on a phone (src/phone/LogIn.tsx): a tray (ios.css, "Trays"), dark over a dark app and pale over a
-   pale one. One step at a time: what it asks in large words, the one field under them, and one button the
-   width of the tray. The field is the same field at every step that is typed (it is what keeps the
+/* Log In, on a phone (src/phone/LogIn.tsx): a page over the whole screen (ios.css, "Covers"; Dom, 3 Dec: "a full
+   screen experience"), dark over a dark screen and pale over a pale one. One step at a time, at the head of the
+   page, so that all of it is over the keyboard: .VIP's letters, what the step asks in large words, the one field
+   under them, and one button the width of the page. The field is the same field at every step that is typed (it is what keeps the
    keyboard), so it is drawn the same at each: a filled, rounded field; for six digits it is laid, unseen,
    over six boxes that show what it holds. */
 .lt {
@@ -12,12 +13,27 @@
   letter-spacing: -0.02em;
 }
 
-/* What the step asks is the tray's title, large, beside its x; a line under it says the rest */
+/* The page itself: its column, under the cover's bar */
+.lt-page {
+  padding: 4px 24px 24px;
+}
+
+.lt-mark {
+  display: block;
+  width: auto;
+  height: 22px;
+  margin: 0 0 6px;
+  align-self: flex-start;
+  color: var(--label);
+}
+
+/* What the step asks, large; a line under it says the rest */
 .lt-head {
   display: block;
-  font-size: 24px;
+  margin: 0;
+  font-size: 30px;
   font-weight: 700;
-  line-height: 1.14;
+  line-height: 1.12;
   letter-spacing: -0.03em;
   white-space: normal;
   text-wrap: balance;
@@ -56,12 +72,12 @@
 }
 
 /* (an address the browser has filled in keeps the tray's colours, and is not turned pale yellow) */
-.ios-tray--dark .lt-field input:-webkit-autofill {
+:is(.ios-tray--dark, .ios-cover--dark) .lt-field input:-webkit-autofill {
   box-shadow: inset 0 0 0 100px #2c2c2e;
   -webkit-text-fill-color: #fff;
 }
 
-.ios-tray:not(.ios-tray--dark) .lt-field input:-webkit-autofill {
+:is(.ios-tray:not(.ios-tray--dark), .ios-cover:not(.ios-cover--dark)) .lt-field input:-webkit-autofill {
   box-shadow: inset 0 0 0 100px #ececf0;
   -webkit-text-fill-color: #000;
 }
@@ -204,7 +220,7 @@
   line-height: 1.3;
 }
 
-.ios-tray:not(.ios-tray--dark) .lt-said {
+:is(.ios-tray:not(.ios-tray--dark), .ios-cover:not(.ios-cover--dark)) .lt-said {
   color: #d70015;
 }
 
@@ -217,7 +233,7 @@
   text-wrap: balance;
 }
 
-.ios-tray:not(.ios-tray--dark) .lt-note {
+:is(.ios-tray:not(.ios-tray--dark), .ios-cover:not(.ios-cover--dark)) .lt-note {
   color: rgb(60 60 67 / 0.56);
 }
 
@@ -340,7 +356,7 @@ button.lt-row:active {
   color: #ff453a;
 }
 
-.ios-tray:not(.ios-tray--dark) .lt-out {
+:is(.ios-tray:not(.ios-tray--dark), .ios-cover:not(.ios-cover--dark)) .lt-out {
   color: #ff3b30;
 }
 

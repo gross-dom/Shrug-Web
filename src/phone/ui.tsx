@@ -763,7 +763,11 @@ export interface SheetProps {
   /** large: nearly the whole screen. medium: about half of it, floating clear of the edges. tray: a card
    * floating at the foot of the screen that is as tall as what it holds and no taller (after Family's
    * trays): it grows and shrinks with what is in it, and sits over the keyboard when that is up. */
-  detent?: 'large' | 'medium' | 'tray'
+  /** full: the whole screen, a page of its own over the app (`Cover`, below): no grabber, and it is not pulled
+   * away: its x puts it away. */
+  detent?: 'large' | 'medium' | 'tray' | 'full'
+  /** A cover's own tone, which the status bar's ink goes by while it is up (`full` only). */
+  dark?: boolean
   /** The colour the sheet itself is drawn in, where that is not its tone's (a dark tray over a dark app):
    * the browser's bar under a sheet that runs to the foot is painted to match it. */
   ground?: string
@@ -780,8 +784,10 @@ export interface SheetProps {
 }
 
 /** A sheet over the app: a grabber to drag it away by, a close button, and what it holds. */
-export function Sheet({ label, title, detent = 'large', ground, black, leading, trailing, tone = 'grouped', className, children }: SheetProps) {
+export function Sheet({ label, title, detent = 'large', ground, black, dark, leading, trailing, tone = 'grouped', className, children }: SheetProps) {
   const closing = useContext(SheetContext)
+  /** It is over the whole screen: a page, not a card, and nothing pulls it away. */
+  const full = detent === 'full'
   const motion = useStore(sys, (s) => s.motion)
   const sheet = useRef<HTMLDivElement>(null)
   const panel = useRef<HTMLDivElement>(null)
@@ -822,7 +828,7 @@ export function Sheet({ label, title, detent = 'large', ground, black, leading, 
   }
 
   const down = (e: ReactPointerEvent) => {
-    if (closing || (e.target as HTMLElement).closest('button, a, input')) return
+    if (full || closing || (e.target as HTMLElement).closest('button, a, input')) return
     hold(e.clientY, e.timeStamp)
     e.currentTarget.setPointerCapture(e.pointerId)
   }
@@ -855,7 +861,7 @@ export function Sheet({ label, title, detent = 'large', ground, black, leading, 
   const holding = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const el = holding.current
-    if (!el || closing) return
+    if (!el || closing || full) return
     let from: { x: number; y: number } | null = null
     let pulling = false
     const start = (e: TouchEvent) => {
@@ -901,9 +907,11 @@ export function Sheet({ label, title, detent = 'large', ground, black, leading, 
     if (closing) return
     const half = detent === 'medium'
     // (a tray floats clear of the foot: what is under it there is the app, under the tray's deeper shade)
-    sheeted.set({ shade: black ? 1 : detent === 'tray' ? 0.4 : half ? 0.12 : 0.26, foot: half || detent === 'tray' ? null : (ground ?? COLOR[tone]) })
+    // (a cover is the whole screen: its top is its own ground too, and the inks at both edges go by it)
+    if (full) sheeted.set({ shade: 1, foot: ground ?? COLOR[tone], top: ground ?? COLOR[tone], dark: !!dark })
+    else sheeted.set({ shade: black ? 1 : detent === 'tray' ? 0.4 : half ? 0.12 : 0.26, foot: half || detent === 'tray' ? null : (ground ?? COLOR[tone]) })
     return () => sheeted.set({ shade: 0, foot: null })
-  }, [closing, detent, tone, ground, black])
+  }, [closing, detent, tone, ground, black, full, dark])
 
   // Escape closes it, as it closes any dialog
   useEffect(() => {
@@ -946,7 +954,7 @@ export function Sheet({ label, title, detent = 'large', ground, black, leading, 
       <div ref={panel} className="ios-sheet__panel" tabIndex={-1}>
         <h2 className="sr-only">{label}</h2>
         <div className="ios-sheet__bar" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
-          <span className="ios-sheet__grabber" aria-hidden />
+          {!full && <span className="ios-sheet__grabber" aria-hidden />}
           <span className="ios-sheet__side">{leading}</span>
           <span className="ios-sheet__title" dir="auto">
             {title}
@@ -1014,6 +1022,24 @@ export function Tray({ label, title, dark, step, leading, trailing, className, c
 
 /** What a tray is drawn in: an iPhone's own elevated dark, or white. */
 export const TRAY = { dark: '#1c1c1e', pale: '#ffffff' }
+
+// ---- Covers ----
+
+/** A cover: a page of its own over the whole screen, come up from its foot, for something that is gone through
+ * from start to finish before the app is gone back to. Logging in is one (Dom, 3 Dec: "Log in experience should be
+ * a full screen experience to make it more seamless that takes the user back to the screen they were initially
+ * at"). Its x, or Escape, puts it away, and the app under it is where it was: the same screen, as it was left.
+ * Dark over a dark app and pale over a pale one. Draw it from the app's `SheetHost`, as a sheet is. */
+export function Cover({ label, dark, leading, trailing, className, children }: { label: string; dark?: boolean; leading?: ReactNode; trailing?: ReactNode; className?: string; children: ReactNode }) {
+  return (
+    <Sheet label={label} detent="full" ground={dark ? COVER.dark : COVER.pale} dark={dark} leading={leading} trailing={trailing} tone="plain" className={`ios-cover${dark ? ' ios-sheet--dark ios-cover--dark' : ''}${className ? ` ${className}` : ''}`}>
+      {children}
+    </Sheet>
+  )
+}
+
+/** What a cover is drawn in: black, or white. */
+export const COVER = { dark: '#000000', pale: '#ffffff' }
 
 // ---- Small things ----
 

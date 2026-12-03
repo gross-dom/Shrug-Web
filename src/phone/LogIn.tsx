@@ -12,11 +12,17 @@ import { wm } from '../os/wm'
 import { chrome } from './chrome'
 import { haptic } from './native'
 import { closeSheet, launchAt, onPhone, openSheet, sys } from './system'
-import { Tray, useApp } from './ui'
+import { Cover, useApp } from './ui'
+import { VIP_LETTERS } from '../data/logo'
 import '../styles/phone/login.css'
 
-// Logging in, on a phone: a tray (ui.tsx, after Family's), up over whichever app asked, so that nobody is
-// taken out of what they were doing. The steps are the desk's own (os/Account.tsx: an email; six digits by
+// Logging in, on a phone: a page of its own over the whole screen (ui.tsx, `Cover`), come up over whichever screen
+// asked for it and, put away or finished, gone from over that same screen, left as it was (Dom, 3 Dec: "Log in
+// experience should be a full screen experience to make it more seamless that takes the user back to the screen
+// they were initially at". It was a tray, after Family's, until then). Nothing offers it on every page any more
+// ("Log in shouldn't show on every page, just inside the VIP app"): .VIP's bar has it (apps/MyVip.tsx), and a
+// thing that cannot be done without an account still leads to it (a request, a chair's price, a member's book).
+// The steps are the desk's own (os/Account.tsx: an email; six digits by
 // text for an account that has a number; for every other address six digits to its inbox, which prove it and
 // log nobody in, and then a number and its six digits by text, which finish the log-in; a name, the first time,
 // and nothing after it: the account is given one of Shrug's faces by chance, as on the desk. Dom, 1 Dec: "Remove
@@ -31,7 +37,7 @@ import '../styles/phone/login.css'
 // Picture"), the picture is a step of its own after the name, with the keyboard gone, so that the faces are all
 // in sight; signing up has no such step.
 //
-// An app that can ask puts the tray in its `SheetHost` under the name `LOGIN`. Anything that asks the desk
+// An app that can ask puts the cover in its `SheetHost` under the name `LOGIN`. Anything that asks the desk
 // for Log In (`askLogIn`) gets this one here.
 
 export const LOGIN = 'login'
@@ -257,26 +263,27 @@ function Flow({ who, why, says, dark }: { who: Member | null; why: Why; says?: s
 
   if (stage.at === 'menu' && who)
     return (
-      <Tray label="Your account" title="Account" dark={dark}>
-        <Menu who={who} onEdit={() => (setName(who.name), go({ at: 'name', first: false }))} onPhone={() => go({ at: 'phone', adding: true })} />
-      </Tray>
+      <Cover label="Your account" dark={dark}>
+        <div className="lt-page">
+          <Menu who={who} onEdit={() => (setName(who.name), go({ at: 'name', first: false }))} onPhone={() => go({ at: 'phone', adding: true })} />
+        </div>
+      </Cover>
     )
 
   const key = stage.at === 'code' ? `code:${stage.kind}` : stage.at === 'phone' ? `phone:${stage.adding}` : stage.at
   return (
-    <Tray
-      label={who ? 'Your account' : 'Log in'}
-      dark={dark}
-      // (what the step asks is the tray's own title, as each of Family's trays is headed)
-      title={
-        head && (
-          <span key={`head:${key}`} className="lt-head ios-tray__step">
+    <Cover label={who ? 'Your account' : 'Log in'} dark={dark}>
+      <form className="lt lt-page" data-at={stage.at} onSubmit={submit} noValidate>
+        {/* .VIP's letters, as its icon has them, at the head of the page: whose account it is */}
+        <svg className="lt-mark" viewBox="17.25 35 65.5 30" aria-hidden>
+          <path d={VIP_LETTERS} fill="currentColor" fillRule="evenodd" />
+        </svg>
+        {/* (what the step asks, large, at the head of the page) */}
+        {head && (
+          <h3 key={`head:${key}`} className="lt-head ios-tray__step">
             {head.head}
-          </span>
-        )
-      }
-    >
-      <form className="lt" data-at={stage.at} onSubmit={submit} noValidate>
+          </h3>
+        )}
         {head && (
           <p key={`lead:${key}`} className="lt-lead ios-tray__step">
             {head.lead}
@@ -367,7 +374,7 @@ function Flow({ who, why, says, dark }: { who: Member | null; why: Why; says?: s
           )}
         </div>
       </form>
-    </Tray>
+    </Cover>
   )
 }
 
@@ -520,21 +527,21 @@ function Menu({ who, onEdit, onPhone }: { who: Member; onEdit: () => void; onPho
 }
 const onPhone_ = onPhone
 
-/** The tray itself: draw it from the app's `SheetHost` for the name `LOGIN`. */
+/** The cover itself: draw it from the app's `SheetHost` for the name `LOGIN`. */
 export function LogInSheet() {
   const who = useStore(account, (s) => s)
   const why = useStore(logIn, (s) => s.why)
   const says = useStore(logIn, (s) => s.says)
   const member = who.status === 'member' ? who : null
-  // It is as dark or as light as the app it is over: dark over a store, pale over the folder of updates
+  // It is as dark or as light as the screen it is over: dark over a dark one, pale over a pale one
   const { app } = useApp()
   // (never dark over a store, whatever colour Workspace has on its stage: checkout's tray there is pale, and the two are a pair)
   const dark = useStore(chrome, (c) => c[app] === 'dark' && app !== 'workspace' && app !== 'store' && app !== 'books')
   if (who.status === 'checking')
     return (
-      <Tray label="Log in" dark={dark}>
-        <div className="lt" aria-busy="true" />
-      </Tray>
+      <Cover label="Log in" dark={dark}>
+        <div className="lt lt-page" aria-busy="true" />
+      </Cover>
     )
   return <Flow who={member} why={why} says={says} dark={dark} />
 }

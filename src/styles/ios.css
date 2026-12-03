@@ -1037,6 +1037,43 @@ html[data-input='touch'] .ios-search:has(:focus-visible) {
   display: none;
 }
 
+/* ---- Covers ----
+   A page of its own over the whole screen (ui.tsx, `Cover`): it comes up from the foot and covers the app to its
+   every edge, the status bar's line included; its bar holds its x and nothing else. */
+.ios-sheet[data-detent='full'] .ios-sheet__shade {
+  background: none;
+}
+
+.ios-sheet[data-detent='full'] .ios-sheet__panel {
+  top: 0;
+  padding-top: var(--status);
+  border-radius: 0;
+  background: #fff;
+  box-shadow: none;
+  --surface: #fff;
+  --grouped: #fff;
+  --cell: #f2f2f7;
+  --field: rgb(118 118 128 / 0.12);
+}
+
+.ios-sheet[data-detent='full'].ios-cover--dark .ios-sheet__panel {
+  --surface: #000;
+  --grouped: #000;
+  --cell: #1c1c1e;
+  background: #000;
+  box-shadow: none;
+}
+
+.ios-sheet[data-detent='full'] .ios-sheet__bar {
+  min-height: 56px;
+  padding: 6px 12px;
+  touch-action: auto;
+}
+
+.ios-cover:not(.ios-cover--dark) .ios-glass {
+  --glass: rgb(120 120 128 / 0.14);
+}
+
 /* ---- Trays ----
    A card floating at the foot of the screen, as tall as what it holds (ui.tsx, `Tray`; after Family's). It
    sits clear of the edges all round; with the keyboard up the screen ends at the keyboard, and the tray
