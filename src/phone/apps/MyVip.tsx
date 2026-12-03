@@ -10,7 +10,7 @@ import { forget, forWhom, giveAddress, wellFormed } from '../../os/forwhom'
 import { backend, loadShop, useShop, wantShop } from '../../os/shop'
 import { createStore, useStore } from '../../os/store'
 import { haptic } from '../native'
-import { launchAt, leaveFor, push } from '../system'
+import { launchAt, leaveFor, pop, push, sys } from '../system'
 import { BackButton, GlassButton, NavStack, Screen, useApp } from '../ui'
 import { BookShelf } from './Books'
 import { StoreSheets } from './Buying'
@@ -250,6 +250,13 @@ function Checkout() {
 
 /** Behind the cog: what is a member's. */
 function Yours() {
+  const out = useStore(account, (s) => s.status === 'anon')
+  const top = useStore(sys, (s) => s.app === 'myvip' && !s.sheet && s.stacks.myvip[s.stacks.myvip.length - 1] === VIP_SETTINGS)
+  // Logged out from here (Log Out is in the account's cover, which is over this screen): nothing on it is theirs any
+  // more, and .VIP is at its front again, asking for an address. (The cover has gone by then: one move at a time.)
+  useEffect(() => {
+    if (out && top) pop()
+  }, [out, top])
   return (
     <Screen title="Settings" large tone="dark" leading={<BackButton label={NAME} />} trailing={<Me />} className="vp-screen">
       <VipBody />

@@ -404,6 +404,11 @@
   width: 100%;
 }
 
+/* (and the next one waits wholly off the page: a sliver of it at the edge would come and go with the switch) */
+.pd-gallery[data-steady] .pd-track {
+  gap: 16px;
+}
+
 .pd-gallery[data-steady] .pd-track::after {
   content: none;
 }
