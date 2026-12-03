@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { asksAddress, finishOf, MOST_AT_ONCE, onFile, ordersMany, soldOut, wayOf, type Address, type Product } from '../shared/rules'
+import { asksAddress, finishOf, MOST_AT_ONCE, notOurs, onFile, ordersMany, soldOut, wayOf, type Address, type Product } from '../shared/rules'
 import { COUNTRIES, linesOf, NO_ADDRESS, partsOf, stateOf, US, US_STATES, whole as wholeAddress, zipOf } from '../shared/address'
 import { priced, type CartLine } from '../shared/cart'
 import type { Asked, Backend, Placed, Shop } from './backend'
@@ -116,7 +116,7 @@ function linesOfCart(lines: CartLine[], products: Product[]): Line[] {
     const product = products.find((p) => p.id === line.product) ?? null
     if (!product) return { line, product, count: line.count, cents: 0, postage: 0, due: 0, buys: false, ships: false }
     const { count, cents, postage, due } = priced(product, line)
-    const buys = wayOf(product) === 'buy' && !product.priceHidden && !product.link && !soldOut(product) && (!product.options.length || product.options.includes(line.option ?? '')) && due > 0
+    const buys = wayOf(product) === 'buy' && !product.priceHidden && !notOurs(product) && !soldOut(product) && (!product.options.length || product.options.includes(line.option ?? '')) && due > 0
     return { line, product, count, cents, postage, due, buys, ships: asksAddress(product) }
   })
 }

@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { BookOpen, Library, List } from 'lucide-react'
-import { POINTS, soldOut, wayOf, type Order, type Product } from '../../../store/shared/rules'
+import { notOurs, POINTS, soldOut, wayOf, type Order, type Product } from '../../../store/shared/rules'
 import { PointsMark } from '../../../store/src/brand'
 import { shotsOf } from '../../../store/src/pictures'
 import { ReaderPages, useReading } from '../../apps/Reader'
@@ -41,8 +41,9 @@ const READ = 'r:'
 
 /** What a book's cover is marked with: nothing for a book that is simply for sale, and otherwise how it stands. */
 function tabOf(book: Product, mine: Order | undefined): string | null {
-  // (a book that is somebody else's, bought on Amazon, has nothing to say of how it stands here)
-  if (book.link) return null
+  // (a book that is somebody else's, bought on Amazon or nowhere this store knows, has nothing to say of how it
+  // stands here)
+  if (notOurs(book)) return null
   if (mine) return mine.status === 'Pre-order' ? 'Pre-ordered' : mine.status === 'Requested' ? 'Requested' : 'You own this'
   if (soldOut(book)) return 'Sold out'
   return book.status === 'Pre-order' || wayOf(book) === 'reserve' ? 'Pre-order' : null
@@ -189,7 +190,7 @@ function Shelves() {
           // Shrug's own first, and after them the books it likes that are other people's, under a heading of their
           // own as on the desk (Dom, 1 Dec: "We should prioritise ours at the top, but also share theirs")
           <>
-            {[books.filter((b) => !b.link), books.filter((b) => !!b.link)].map((part, which) =>
+            {[books.filter((b) => !notOurs(b)), books.filter((b) => notOurs(b))].map((part, which) =>
               part.length === 0 ? null : (
                 <Fragment key={which}>
                   {which === 1 && (
@@ -212,8 +213,8 @@ function Shelves() {
                             note={mine ? tab : null}
                             tone={mine ? 'on' : undefined}
                             name={b.name}
-                            action={b.link ? 'View' : out ? 'Sold Out' : mine ? 'View' : tab === 'Pre-order' ? 'Pre-order' : 'Buy'}
-                            quiet={out && !b.link}
+                            action={notOurs(b) ? 'View' : out ? 'Sold Out' : mine ? 'View' : tab === 'Pre-order' ? 'Pre-order' : 'Buy'}
+                            quiet={out && !notOurs(b)}
                             more={`. ${n + 1} of ${part.length}`}
                             onOpen={() => push(BOOK + b.id)}
                           />

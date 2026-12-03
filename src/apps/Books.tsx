@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { BookOpen, Library } from 'lucide-react'
-import { fmtCents, POINTS, priceCents, soldOut, wayOf, type Order, type Product } from '../../store/shared/rules'
+import { fmtCents, notOurs, POINTS, priceCents, soldOut, wayOf, type Order, type Product } from '../../store/shared/rules'
 import { editionOf, EDITIONS } from '../data/editions'
 import { shotsOf } from '../../store/src/pictures'
 import { shipsWhen } from '../../store/src/words'
@@ -54,8 +54,9 @@ import { EraShop } from './EraShop'
 /** What a book's cover is marked with, at its top right: nothing for a book that is simply for sale (its
  * price is on its own page), and otherwise how it stands: to be pre-ordered, or already theirs. */
 function tabOf(book: Product, mine: Order | undefined): string | null {
-  // (a book that is somebody else's, bought on Amazon, has nothing to say of how it stands here)
-  if (book.link) return null
+  // (a book that is somebody else's, bought on Amazon or nowhere this store knows, has nothing to say of how it
+  // stands here)
+  if (notOurs(book)) return null
   if (mine) return mine.status === 'Pre-order' ? 'Pre-ordered' : mine.status === 'Requested' ? 'Requested' : 'You own this'
   if (soldOut(book)) return 'Sold out'
   return book.status === 'Pre-order' || wayOf(book) === 'reserve' ? 'Pre-order' : null
@@ -233,9 +234,10 @@ function BooksToday() {
   }, [open])
   const inStore = read ? bookOf(read.edition.of) : null
 
-  /** The store's shelf: Shrug's own books, and the ones that are somebody else's (which have a `link`). */
-  const ours = books.filter((b) => !b.link)
-  const theirs = books.filter((b) => !!b.link)
+  /** The store's shelf: Shrug's own books, and the ones that are somebody else's (store/shared/rules.ts, `notOurs`:
+   * most have a `link`, their page on Amazon, and one with no such page has none). */
+  const ours = books.filter((b) => !notOurs(b))
+  const theirs = books.filter((b) => notOurs(b))
   /** A book on the shelf: its cover, its name, and who made it. */
   const tile = (b: Product, n: number, of: number) => {
     const tab = tabOf(b, orderOf(b))
@@ -251,9 +253,9 @@ function BooksToday() {
             )}
           </span>
           <b>{b.name}</b>
-          <small>{b.link ? b.by : 'Made by Shrug'}</small>
+          <small>{notOurs(b) ? b.by : 'Made by Shrug'}</small>
           {/* (a pre-order says when it is sent: the day Shrug has named, or in two to three weeks) */}
-          {!b.link && shipsWhen(b, true) && <small className="bk-ships">Ships {shipsWhen(b, true)}</small>}
+          {!notOurs(b) && shipsWhen(b, true) && <small className="bk-ships">Ships {shipsWhen(b, true)}</small>}
           <span className="sr-only">
             {n + 1} of {of}
           </span>

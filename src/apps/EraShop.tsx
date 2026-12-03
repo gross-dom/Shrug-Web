@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { finishOf, fmtCents, fmtPoints, MOST_AT_ONCE, pieceOf, pieces, POINTS, postageCents, priceCents, sellsMany, soldOut, waysOf, wayOf, type Order, type Product, type Shelf } from '../../store/shared/rules'
+import { finishOf, fmtCents, fmtPoints, MOST_AT_ONCE, notOurs, pieceOf, pieces, POINTS, postageCents, priceCents, sellsMany, soldOut, waysOf, wayOf, type Order, type Product, type Shelf } from '../../store/shared/rules'
 import { faceOf, shotsOf } from '../../store/src/pictures'
 import { shipsWhen } from '../../store/src/words'
 import { Window } from '../kit/window'
@@ -75,7 +75,7 @@ export function EraShop({ room }: { room: Room }) {
   // (the books that are somebody else's, bought on Amazon, were all written after 2002, and are not on that year's shelf)
   // (and the twenty-nine pieces of today's Own that came after the six, Dom's of 1 Dec, late, are not on it either: the
   // year is paused, and its shop keeps the six it was drawn with, the pieces that have a size said)
-  const listed = pieces(shelf?.products ?? []).filter((p) => !p.link && (p.kind !== 'Art' || !!p.size))
+  const listed = pieces(shelf?.products ?? []).filter((p) => !notOurs(p) && (p.kind !== 'Art' || !!p.size))
   const got = useShop()
 
   return (

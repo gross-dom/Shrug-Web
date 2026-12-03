@@ -321,10 +321,11 @@ export const forDomain = <P extends Pick<Product, 'points' | 'floor' | 'postage'
  * the demo's stand-in's), since only they hold a member's price: a page has what its viewer was sent. A page
  * may ask it of what a visitor was sent, for a visitor, and of what a member was sent, for that member: the
  * answer is the same as for the thing itself. */
-export function priceFor(product: Pick<Product, 'kind' | 'status' | 'points' | 'floor' | 'postage' | 'msrp' | 'link' | 'priceHidden'>, viewer: Viewer, domains: readonly ListedDomain[] = []): Price {
+export function priceFor(product: Pick<Product, 'kind' | 'status' | 'points' | 'floor' | 'postage' | 'msrp' | 'link' | 'by' | 'priceHidden'>, viewer: Viewer, domains: readonly ListedDomain[] = []): Price {
   const none: Price = { cents: null, over: 0, name: 'Price', domain: null, logIn: false, less: false }
-  // Nothing to price: it is bought somewhere else, it is asked for or reserved, or it is a document
-  if (product.link || product.kind === 'Document' || wayOf(product) !== 'buy') return none
+  // Nothing to price: it is somebody else's (bought somewhere else, or nowhere this store knows), it is asked for
+  // or reserved, or it is a document
+  if (notOurs(product) || product.kind === 'Document' || wayOf(product) !== 'buy') return none
   // (a thing already sent to a visitor without its figures is still one priced only for someone logged in)
   const hidden = !!product.priceHidden || pricedOnlyLoggedIn(product)
   const msrp = Math.max(0, Math.round((product.msrp ?? 0) * 100))
@@ -363,7 +364,8 @@ export interface Product {
   msrp?: number | null
   /** Where it is bought, for something Shrug shows and does not sell (a book it likes: Dom, 1 Dec, "they
    * should have a 'Purchase on Amazon' button that takes them to the Amazon link for the product"): its page
-   * elsewhere. Such a thing has no price here and cannot be ordered here. */
+   * elsewhere. Such a thing has no price here and cannot be ordered here. (A book of somebody else's with no
+   * such page has none, and no button: `notOurs`.) */
   link?: string | null
   /** Who it is by, for a book that is somebody else's. */
   by?: string | null
@@ -727,6 +729,17 @@ export function asksAddress(product: Pick<Product, 'kind' | 'status' | 'points' 
 
 export const soldOut = (product: Pick<Product, 'left'>): boolean => product.left !== null && product.left <= 0
 
+/** Whether a thing is somebody else's, which Shrug shows and does not sell (a book it likes: Dom, 1 Dec). Either
+ * it has somewhere else it is bought, its Link; or it is a book by somebody named, with no price here and no such
+ * page (Dom, 3 Dec: "Check for Amazon links - if they don't exist (like for the Virgil one) you can just avoid
+ * adding any button"). Either way it has no price here and cannot be ordered here. Only the first has a way out,
+ * which is the one thing still asked of `link` itself: whether there is a button to draw. */
+// (a book by somebody named that HAS a price is sold as its row says, as it always was: only one with nothing to
+// pay and nowhere to go is read this way, which was "free" before, and never meant)
+export function notOurs(product: Pick<Product, 'kind' | 'link' | 'by' | 'points'>): boolean {
+  return !!product.link || (product.kind === 'Book' && !!product.by && product.points == null)
+}
+
 /** Which of an edition the next one sold is: the 3rd of 10 when 8 remain. Empty for anything not numbered. */
 export function numberOf(product: Pick<Product, 'editionOf' | 'left'>): string {
   if (!product.editionOf) return ''
@@ -758,8 +771,8 @@ export interface Asking {
 }
 
 export function refusalOf(member: Member, product: Product, orders: Order[], asked: Asking): Refusal | null {
-  // (something sold elsewhere is not the store's to sell)
-  if (!mayHave(member, product) || product.link) return 'hidden'
+  // (something that is somebody else's is not the store's to sell: `notOurs`)
+  if (!mayHave(member, product) || notOurs(product)) return 'hidden'
   const way = wayOf(product)
   // One request, one reservation and one copy of a document each
   if ((way !== 'buy' || product.kind === 'Document') && has(orders, product)) return 'already'

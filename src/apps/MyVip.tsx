@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { ArrowRight, ChevronDown, Lock, Settings, ShoppingBag } from 'lucide-react'
-import { fmtCents, onShelf, pieceOf, pieces, POINTS, soldOut, wayOf, type Order, type Price, type Product } from '../../store/shared/rules'
+import { fmtCents, notOurs, onShelf, pieceOf, pieces, POINTS, soldOut, wayOf, type Order, type Price, type Product } from '../../store/shared/rules'
 import { faceOf, shotsOf } from '../../store/src/pictures'
 import { ownedAny, shelfBadge, shipsWhen } from '../../store/src/words'
 import { companyOf } from '../data/company-wallpapers'
@@ -148,7 +148,7 @@ interface Thing {
 
 /** What a book's cover is marked with, as Read marks it (apps/Books.tsx): how it stands for them, or that it is a pre-order. */
 function bookTab(book: Product, mine: Order | undefined): Thing['tab'] {
-  if (book.link) return undefined
+  if (notOurs(book)) return undefined
   if (mine) return { text: mine.status === 'Pre-order' ? 'Pre-ordered' : mine.status === 'Requested' ? 'Requested' : 'You own this', mine: true }
   if (soldOut(book)) return { text: 'Sold out' }
   return book.status === 'Pre-order' || wayOf(book) === 'reserve' ? { text: 'Pre-order' } : undefined
@@ -875,12 +875,13 @@ function Read({ press }: { press: (thing: Thing) => void }) {
       key: book.id,
       kind: 'book',
       name: book.name,
-      by: book.link ? (book.by ? `by ${book.by}, bought on Amazon` : 'Bought on Amazon') : 'Made by Shrug',
+      // (one with no page on Amazon says only who it is by: Dom, 3 Dec)
+      by: book.link ? (book.by ? `by ${book.by}, bought on Amazon` : 'Bought on Amazon') : notOurs(book) ? `by ${book.by}` : 'Made by Shrug',
       picture: <Cover book={book} title={book.name} n={n} />,
       shape: bookShape(book),
       tab: bookTab(book, mine),
       owned: !!mine,
-      ships: book.link || mine ? null : shipsWhen(book, true),
+      ships: notOurs(book) || mine ? null : shipsWhen(book, true),
       price: mine ? null : better(price),
       lock: mine ? undefined : priceLock(price, book.name),
       way: { inside: { room: 'books', id: book.id } },
@@ -904,8 +905,8 @@ function Read({ press }: { press: (thing: Thing) => void }) {
       way: { app: 'books', at: libraryDoor(edition.of) },
     }
   })
-  const ours = books.filter((book) => !book.link)
-  const theirs = books.filter((book) => !!book.link)
+  const ours = books.filter((book) => !notOurs(book))
+  const theirs = books.filter((book) => notOurs(book))
   return (
     <>
       {shelf.down && <Down />}

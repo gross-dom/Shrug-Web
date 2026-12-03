@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { dueCents, finishOf, fmtCents, has, mostPoints, pieceOf, POINTS, postageCents, priceCents, soldOut, waysOf, wayOf, type Product } from '../../../store/shared/rules'
+import { dueCents, finishOf, fmtCents, has, mostPoints, notOurs, pieceOf, POINTS, postageCents, priceCents, soldOut, waysOf, wayOf, type Product } from '../../../store/shared/rules'
 import { shotsOf, type Shot } from '../../../store/src/pictures'
 import { keptOf, owned, readyOf, shipsOf, shipsWhen } from '../../../store/src/words'
 import { account, askLogIn } from '../../os/account'
@@ -213,7 +213,10 @@ export function ProductPage({ id, back }: { id: string; back: string }) {
   /** The one button, and what it does. Anything bought, asked for or reserved goes through checkout's tray. */
   /** It is somebody else's, and is bought where its own page is (a book Shrug likes: Dom, 1 Dec, "they should
    * have a 'Purchase on Amazon' button that takes them to the Amazon link for the product"). */
-  const elsewhere = !!product.link
+  // (one with no page on Amazon has no button, and so no bar at its foot: Dom, 3 Dec, "if they don't exist (like for
+  // the Virgil one) you can just avoid adding any button". store/shared/rules.ts, `notOurs`)
+  const elsewhere = notOurs(product)
+  const noWayOut = elsewhere && !product.link
   const button: { text: string; off?: boolean; act?: () => void } = (() => {
     // (it says where it goes: Dom, 2 Dec, "Called Go to Amazon". It is the phone's one button, as Own's is)
     if (product.link) return { text: 'Go to Amazon', act: () => void window.open(product.link!, '_blank', 'noopener,noreferrer') }
@@ -264,7 +267,7 @@ export function ProductPage({ id, back }: { id: string; back: string }) {
       leading={looking ? <BackButton label="Back to the page" onClick={() => setWhole(null)} /> : <BackButton label={back} />}
       trailing={<Wallet />}
       cover={looking ? <Whole name={name} shots={shots} at={whole} onClose={() => setWhole(null)} /> : undefined}
-      foot={
+      foot={noWayOut ? undefined : (
         <div className="ios-glass pd-buy" role="region" aria-label={`Buy ${name}`}>
           <span className="pd-buy__price">
             {collected && (
@@ -291,7 +294,7 @@ export function ProductPage({ id, back }: { id: string; back: string }) {
             </button>
           )}
         </div>
-      }
+      )}
     >
       {ways.length > 1 && !collected && (
         <div className="pd-ways" role="group" aria-label="How it is made">

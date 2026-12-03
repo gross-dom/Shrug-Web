@@ -1,4 +1,4 @@
-import { fmtCents, fmtPoints, has, keptTo, pieceOf, POINTS, POINTS_PER_DOLLAR, priceCents, soldOut, waysOf, wayOf, type Order, type Product } from '../shared/rules'
+import { fmtCents, fmtPoints, has, keptTo, notOurs, pieceOf, POINTS, POINTS_PER_DOLLAR, priceCents, soldOut, waysOf, wayOf, type Order, type Product } from '../shared/rules'
 
 // What the store says about a product, in the design's own words: its badge, its price, and the short name
 // it goes by along the foot. A price is said in dollars everywhere. Points are a member's balance, and what
@@ -43,7 +43,7 @@ export const owned = (orders: Order[], product: Product) => orders.some((order) 
 /** The badge in the corner of a product: what is scarce or different about it, and that they own it once they do. */
 export function badgeOf(product: Product, orders: Order[]): Badge | null {
   // (something sold elsewhere has nothing to say of how it stands here)
-  if (product.link) return null
+  if (notOurs(product)) return null
   if (owned(orders, product)) return { text: 'You own this', tone: 'on' }
   if (product.status === 'Pre-order') return { text: 'Pre-order', tone: 'gold' }
   if (product.status === 'On request') return { text: 'Made to order', tone: 'gold' }

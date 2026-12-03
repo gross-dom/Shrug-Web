@@ -7,7 +7,7 @@ import { newIntent } from './_lib/stripe.js'
 import { F, str, type Row } from './_lib/airtable.js'
 import { cartOf, packed, priced } from '../shared/cart.js'
 import { memberAsking, trouble } from './_lib/who.js'
-import { asksAddress, countOf, discounted, dueCents, onFile, promoKey, refusalOf, soldOut, takesPromo, times, wayOf, type Member, type Order, type Product } from '../shared/rules.js'
+import { asksAddress, countOf, discounted, dueCents, notOurs, onFile, promoKey, refusalOf, soldOut, takesPromo, times, wayOf, type Member, type Order, type Product } from '../shared/rules.js'
 
 // The start of a payment. The page says which product and how many points to use; the store works out
 // what is then left to pay (the price less those points, never under the floor, and the postage), asks
@@ -34,7 +34,7 @@ async function fromAVisitor(body: Record<string, unknown>) {
   if (body.lines !== undefined) return forACart(body, email, null)
   const product = (await shelvesForAVisitor()).find((p) => p.id === text(body.product, 40))
   // (something Shrug shows and does not sell, a book with a link to where it is bought, is not the store's to take money for)
-  if (!product || product.link) return json({ error: 'hidden' }, { status: 404 })
+  if (!product || notOurs(product)) return json({ error: 'hidden' }, { status: 404 })
   // (so many of it, for a book: the price of the lot)
   const count = countOf(product, body.count)
   const whole = times(product, count)
@@ -78,7 +78,7 @@ async function forACart(body: Record<string, unknown>, email: string, who: { mem
   const names: string[] = []
   for (const line of lines) {
     const product = products.find((p) => p.id === line.product)
-    if (!product || product.link) return json({ error: 'hidden' }, { status: 404 })
+    if (!product || notOurs(product)) return json({ error: 'hidden' }, { status: 404 })
     if (wayOf(product) !== 'buy' || product.priceHidden) return json({ error: who ? 'pay' : 'anon' }, { status: who ? 400 : 401 })
     const { lot, due: owed, count } = priced(product, line)
     if (who) {

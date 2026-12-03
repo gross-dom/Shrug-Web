@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
-import { asksAddress, discounted, dueCents, ENTERPRISE, finishOf, fitPoints, fmtCents, fmtPoints, has, MOST_AT_ONCE, mostPoints, msrpOver, numberOf, onFile, pieces, POINTS, postageCents, priceCents, promoName, promoRow, sellsMany, soldOut, times, waysOf, wayOf, type Address, type Order, type Product, type Promo } from '../shared/rules'
+import { asksAddress, discounted, dueCents, ENTERPRISE, finishOf, fitPoints, fmtCents, fmtPoints, has, MOST_AT_ONCE, mostPoints, msrpOver, notOurs, numberOf, onFile, pieces, POINTS, postageCents, priceCents, promoName, promoRow, sellsMany, soldOut, times, waysOf, wayOf, type Address, type Order, type Product, type Promo } from '../shared/rules'
 import { linesOf, NO_ADDRESS, partsOf, whole as wholeAddress } from '../shared/address'
 import { crossed, placesOf } from '../shared/slide'
 import { madeToOrder } from '../shared/colors'
@@ -371,7 +371,7 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
   /** A book of Shrug's (not one somebody else sells): on the desk its page is set out as a piece's is, its price and
    * how it stands in Own's row with the plain white button (Dom, 2 Dec: "refine to just show pre-order / title /
    * description / and then show $60 (.) Ships in 2-3 weeks (pre-order) and use the same styling as in the ArtStore") */
-  const shelfBook = product.kind === 'Book' && !product.link
+  const shelfBook = product.kind === 'Book' && !notOurs(product)
   /** Its row is a piece's: its price and how it stands, with its button beside it (a piece's, a book's or a chair's,
    * on the desk's layout). */
   const inPlace = !phone && (art || shelfBook || chair)
@@ -625,7 +625,7 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
   // what they come to, postage and all, is said in the row under it, where the price already was: "$125 · 3 copies";
   // at twenty, "20 or more copies". Each copy's price goes down at the counts shared/rules.ts names (COPY_STEPS: a
   // PLACEHOLDER until Dom gives the numbers). To a screen reader the slider says "3 copies, $125"
-  const countsCopies = !phone && product.kind === 'Book' && !product.link && many && way === 'buy' && !out && !done && !product.priceHidden
+  const countsCopies = !phone && product.kind === 'Book' && !notOurs(product) && many && way === 'buy' && !out && !done && !product.priceHidden
   const copyStops = countsCopies
     ? Array.from({ length: ENTERPRISE }, (_, i) => {
         const n = i + 1
@@ -730,18 +730,24 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
     return { text: POINTS && points > 0 ? `${verb} with ${fmtPoints(points)} points` : price + postage === 0 ? `${verb === 'Buy' ? 'Claim' : verb} for free` : `${verb} for ${fmtCents(0)}`, act: checkOut }
   })()
   /** It is somebody else's, and is bought where its own page is (a book Shrug likes: Dom, 1 Dec). */
-  const elsewhere = !!product.link
+  const elsewhere = notOurs(product)
   // (its way there is the plain white button Own's is, at that button's size, and says where it goes: Dom, 2 Dec,
   // "Grey Purchase on Amazon needs to be a better looking colour (white). Called Go to Amazon. Smaller button".
   // app.css, .ui-btn.out)
+  // (one with no page of its own on Amazon has no button at all: Dom, 3 Dec, "if they don't exist (like for the
+  // Virgil one) you can just avoid adding any button". Its page is its pictures, its name, who it is by and its words)
   const press = elsewhere ? (
-    <a className="ui-btn plain out" href={product.link!} target="_blank" rel="noopener noreferrer">
-      Go to Amazon
-      <span className="sr"> (opens in a new tab)</span>
-    </a>
+    product.link ? (
+      <a className="ui-btn plain out" href={product.link} target="_blank" rel="noopener noreferrer">
+        Go to Amazon
+        <span className="sr"> (opens in a new tab)</span>
+      </a>
+    ) : null
   ) : (
     // (an art piece's is the plain white button the desk has elsewhere, WS's Learn More: app.css, .ui-btn.plain. Dom, 1 Dec, late)
-    <button type="button" className={`ui-btn${art || (shelfBook && !phone) ? ' plain' : ''}${button.off ? ' off' : ''}`} data-busy={busy || undefined} disabled={button.off || busy} onClick={button.act}>
+    // (and a chair's is it too, where it was the store's grey glass one: Dom, 3 Dec, "Make sure the buy button in the WS
+    // app matches the white button elsewhere")
+    <button type="button" className={`ui-btn${art || ((shelfBook || chair) && !phone) ? ' plain' : ''}${button.off ? ' off' : ''}`} data-busy={busy || undefined} disabled={button.off || busy} onClick={button.act}>
       {button.text}
     </button>
   )

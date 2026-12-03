@@ -65,12 +65,14 @@ const book = (id: string, name: string, dollars: number, more: Partial<Product> 
 // (their names are read from the covers in Dom's folder of 1 Dec; a picture is named for its book in
 // src/pictures.ts). The way to each is its own page on Amazon, by the number Amazon gives the book
 // (amazon.com/dp/…: read off each book's page on 1 Dec, the page its line in shared/loved.ts is from). A book
-// with no number yet has a search of Amazon's books for its title and who it is by in its place, which is
-// honest about where it leads.
-const amazon = (title: string, by: string, dp?: string) => (dp ? `https://www.amazon.com/dp/${dp}` : `https://www.amazon.com/s?k=${encodeURIComponent(`${title} ${by}`)}&i=stripbooks`)
+// with no page there has no way out at all, and so no button: it is on the shelf with its pictures, its name, who
+// it is by and its words (Dom, 3 Dec: "Check for Amazon links - if they don't exist (like for the Virgil one) you
+// can just avoid adding any button"; shared/rules.ts, `notOurs`). (Until then such a book had a search of Amazon's
+// books for its title in its place.)
+const amazon = (dp?: string) => (dp ? `https://www.amazon.com/dp/${dp}` : null)
 // (what its page says of it under who it is by is its line in shared/loved.ts: Dom, 1 Dec, "use the short
 // description of the book found on Amazon". One with no line there has none)
-const loved = (id: string, name: string, by: string, dp?: string): Product => item(`loved-${id}`, name, { kind: 'Book', by, link: amazon(name, by, dp), description: LOVED_LINES[id] ?? '' })
+const loved = (id: string, name: string, by: string, dp?: string): Product => item(`loved-${id}`, name, { kind: 'Book', by, link: amazon(dp), description: LOVED_LINES[id] ?? '' })
 const LOVED: Product[] = [
   loved('zero-to-one', 'Zero to One', 'Peter Thiel with Blake Masters', '0804139296'),
   loved('the-almanack-of-naval-ravikant', 'The Almanack of Naval Ravikant', 'Eric Jorgenson', '1544514212'),
