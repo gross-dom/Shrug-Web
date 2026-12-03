@@ -4,7 +4,6 @@ import { fmtCents, notOurs, onShelf, pieceOf, pieces, POINTS, soldOut, wayOf, ty
 import { faceOf, shotsOf } from '../../store/src/pictures'
 import { ownedAny, shelfBadge, shipsWhen } from '../../store/src/words'
 import { companyOf } from '../data/company-wallpapers'
-import { EDITIONS } from '../data/editions'
 import { ESSAYS, type Essay } from '../data/essays'
 import { knownFace } from '../data/known-faces'
 import { VIP_LETTERS } from '../data/logo'
@@ -13,14 +12,13 @@ import { account, ACCOUNT_DEMO, askLogIn, logIn } from '../os/account'
 import { caretAtEnd } from '../os/Account'
 import { APPS } from '../os/apps'
 import { formatter } from '../os/dates'
-import { CARD_PAGE, CART_PAGE, doors, knock, libraryDoor, SETTINGS_PAGE, shows, useDoor, type Door } from '../os/doors'
+import { CARD_PAGE, CART_PAGE, doors, knock, SETTINGS_PAGE, shows, useDoor, type Door } from '../os/doors'
 import { prefersReducedMotion } from '../os/dom'
 import { focusFirst, focusLost } from '../os/focus'
 import { forget, forWhom, giveAddress, lookAs, wellFormed } from '../os/forwhom'
 import { Face } from '../os/Face'
 import { AppIcon } from '../os/icons'
 import { launchApp } from '../os/launch'
-import { useLibrary } from '../os/library'
 import { lens, shop, ShopSource, usePrices, useSettled, useShelf, wantShop } from '../os/shop'
 import { useStore } from '../os/store'
 import { theme } from '../os/theme'
@@ -54,7 +52,7 @@ import '../styles/desk/myvip.css'
 // then .VIP's letters from its icon, "Enter your email", one soft field, and Continue once there is an address.
 //
 // The store, with Read, Write and Own in the middle of its bar as one control of three parts, which changes
-// what the window holds. Read is the books, Shrug's own, the Library's and the ones it loves, shown as Read's
+// what the window holds. Read is the books, Shrug's own and the ones it loves (Dom, 3 Dec: no Library), shown as Read's
 // Home shows its books; Own is the art, shown as Own's Cinematic front shows it: the pictures alone, large,
 // with nothing written on them or under them, each named to a screen reader (Dom, 2 Dec: "This page should be
 // displayed like 'home' in books. 'Cinematic' style… Same for this"). Write is the essays (data/essays.ts), each
@@ -69,8 +67,8 @@ import '../styles/desk/myvip.css'
 // + checkout within My VIP rather than being taken outside the experience into another app"): the same page
 // Read or Own shows, the store's own, in a frame (storefront.tsx, StoreFrame, as a window that shows one thing
 // of a room's: `?solo=.VIP`), with its checkout, through to "It's yours". The bar's head is the way back, to the
-// part it was opened from. Its address is the desk's (`?open=vip&at=art-2`). A book of the Library still opens
-// Read's reader, and an essay Write: neither is a thing's page.
+// part it was opened from. Its address is the desk's (`?open=vip&at=art-2`). An essay opens Write: it is no
+// thing's page.
 //
 // And, behind the cog, for someone logged in only (Dom, 2 Dec: "The cog should only show if they're logged
 // in"): the store's own page for what is a member's (store/src/Yours.tsx, in a frame: their card, account,
@@ -98,8 +96,7 @@ const HOST = { name: '.VIP', app: 'myvip' } as const
 
 /** A thing's own page, shown inside .VIP: the room of the store it is in, and the thing. */
 type Inside = { room: 'books' | 'art'; id: string }
-/** Where a thing is opened: its own page inside .VIP; a store's own window on it (a book of the Library, in Read's
- * reader); or Write, on an essay or as it is. */
+/** Where a thing is opened: its own page inside .VIP; a store's own window on it; or Write, on an essay or as it is. */
 type Way = { inside: Inside } | { app: Door; at: string } | { app: 'write'; essay?: string }
 function open(way: Way, inside: (thing: Inside) => void) {
   if ('inside' in way) return inside(way.inside)
@@ -857,13 +854,12 @@ const Down = () => (
   </p>
 )
 
-/** Read: the books, as Read's Home shows its own. Shrug's own first, then the Library's, which are read here, then
- * the ones it loves, which are bought on Amazon. A book of Shrug's, or one it loves, opens on its page inside
- * .VIP; one of the Library, in Read's reader. */
+/** Read: the books, as Read's Home shows its own. Shrug's own first, then the ones it loves, which are bought on
+ * Amazon. A book opens on its page inside .VIP. (The Library's three were between them until Dom's note of 3 Dec,
+ * "Remove Library from Read": they are no longer on the desk.) */
 function Read({ press }: { press: (thing: Thing) => void }) {
   const shelf = useShelf('books')
   const priceOf = usePrices()
-  const costOf = useLibrary()
   // (while the store answers for somebody new, what was there stays, dimmed: the window says it is busy)
   if (!shelf) return <Waiting says="Opening Read" />
   const books = shelf.products
@@ -887,31 +883,12 @@ function Read({ press }: { press: (thing: Thing) => void }) {
       way: { inside: { room: 'books', id: book.id } },
     }
   }
-  // The Library's books are the reader's own, so they are here whatever the store says. One for members is
-  // locked to someone not logged in, and says so
-  const library = EDITIONS.map((edition, n): Thing => {
-    const cost = costOf(edition.title)
-    const of = books.find((book) => book.name.trim().toLowerCase() === edition.of) ?? null
-    const locked = cost.state === 'locked'
-    return {
-      key: libraryDoor(edition.of),
-      kind: 'book',
-      name: edition.title,
-      by: 'in the Library, read here',
-      picture: <Cover book={of} title={edition.title} n={of ? books.indexOf(of) : n} />,
-      shape: bookShape(of),
-      tab: locked ? (cost.members ? undefined : POINTS ? { text: `${cost.points} points` } : undefined) : { text: cost.members ? 'Members' : cost.state === 'open' ? 'Unlocked' : 'Preview' },
-      lock: locked && cost.members ? { says: 'Log in to read', asks: `Log in to read “${edition.title}”. It opens once you’re in.` } : undefined,
-      way: { app: 'books', at: libraryDoor(edition.of) },
-    }
-  })
   const ours = books.filter((book) => !notOurs(book))
   const theirs = books.filter((book) => notOurs(book))
   return (
     <>
       {shelf.down && <Down />}
       <Pictures id="ours" label="Books from Shrug" things={ours.map((book) => sold(book, books.indexOf(book)))} press={press} />
-      <Pictures id="library" label="Library" things={library} press={press} />
       <Pictures id="loved" label="Books we love" things={theirs.map((book) => sold(book, books.indexOf(book)))} press={press} />
     </>
   )
