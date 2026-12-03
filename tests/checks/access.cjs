@@ -441,17 +441,17 @@ const TABLE = {
     await p.waitForSelector(`${top} .upp-row`, { timeout: 20000 })
     await p.waitForTimeout(900)
     if (level === 'lp') {
-      // (the phone's own Log In, a tray: it is followed by what its head says, a step at a time, as phone-native.cjs follows it)
-      await p.locator(`${top} .ios-bar button[aria-label="Log In"]`).tap(); await p.waitForTimeout(900)
-      const head = () => p.locator('.ios-tray .lt-head').innerText().catch(() => '')
+      // (the phone's own Log In, up over the whole screen since 3 Dec, and asked for under Updates' list, where its bar has no Log In any more: Dom, 3 Dec, the mobile pass. It is followed by what its head says, a step at a time, as phone-native.cjs follows it)
+      await p.locator(`${top} .upp-locked .pp-go`).tap(); await p.waitForTimeout(900)
+      const head = () => p.locator('.ios-cover .lt-head').innerText().catch(() => '')
       const next = async (was) => { for (let i = 0; i < 50; i++) { await p.waitForTimeout(150); const now = await head(); if (now !== was) { await p.waitForTimeout(350); return head() } } return was }
       const first = await head()
-      await p.keyboard.type(LEVELS.lp.email); await p.locator('.ios-tray .lt-go').tap()
+      await p.keyboard.type(LEVELS.lp.email); await p.locator('.ios-cover .lt-go').tap()
       let at = await next(first)
       for (let i = 0; i < 8 && at; i++) {
         if (/^(Enter the code|Check your inbox)$/.test(at)) await p.keyboard.type('246810')
-        else if (/name/i.test(at)) { await p.locator('.ios-tray .lt-field input').fill('Jordan Avery'); await p.locator('.ios-tray .lt-go').tap() }
-        else { await p.keyboard.type('4155550144'); await p.locator('.ios-tray .lt-go').tap() }
+        else if (/name/i.test(at)) { await p.locator('.ios-cover .lt-field input').fill('Jordan Avery'); await p.locator('.ios-cover .lt-go').tap() }
+        else { await p.keyboard.type('4155550144'); await p.locator('.ios-cover .lt-go').tap() }
         at = await next(at)
       }
       await p.waitForTimeout(900)

@@ -540,8 +540,9 @@ const check = (name, ok, detail = '') => {
   check('and they are in, as the LP: the desk says their folder is unlocked', linkedIn.bar === 'Jordan' && linkedIn.note === 'Updates is unlocked / Two documents written for your funds.', JSON.stringify(linkedIn))
   await t.ctx.close()
 
-  // ---- a phone: the same steps, in its tray (phone-native.cjs holds the tray itself, and that one field keeps the
-  // keyboard through them). Its Log In is asked for from Updates there. An account is in this browser already,
+  // ---- a phone: the same steps, on its Log In, which is up over the whole screen since 3 Dec (phone-native.cjs holds
+  // that screen itself, and that one field keeps the keyboard through them). Its Log In is asked for from Updates there,
+  // under the list: the bar has no Log In any more (Dom, 3 Dec, the mobile pass). An account is in this browser already,
   // with a number: the number an LP's address then gives
   t = await A.open(browser, { device: 'iphone', base: BASE, query: 'still&open=updates', goto: false })
   await t.ctx.addInitScript(() => { if (!localStorage.getItem('shrug:account-demo.v2')) localStorage.setItem('shrug:account-demo.v2', JSON.stringify({ rows: { 'sam@example.test': { email: 'sam@example.test', listed: false, confirmed: true, phone: '+14155550172', shrugName: '', name: 'Sam Okafor', picture: null, points: 200, roles: [], funds: [] } }, in: null, via: 'text', wrong: 0, pausedUntil: 0 })) })
@@ -550,18 +551,18 @@ const check = (name, ok, detail = '') => {
   const top = '.sb-slot[data-front][data-app="updates"]'
   await p.waitForSelector(`${top} .upp-row`, { timeout: 20000 })
   await p.waitForTimeout(900)
-  await p.locator(`${top} .ios-bar button[aria-label="Log In"]`).tap(); await p.waitForTimeout(900)
-  const tray = () => p.evaluate(() => { const el = document.querySelector('.ios-sheet.ios-tray'); const f = el?.querySelector('.lt-field input'); return { head: el?.querySelector('.lt-head')?.textContent ?? null, lead: el?.querySelector('.lt-lead')?.textContent ?? null, said: el?.querySelector('.lt-said')?.textContent ?? null, links: [...(el?.querySelectorAll('.lt-link') ?? [])].map((l) => l.textContent.trim()).join('|'), asks: f?.getAttribute('inputmode') ?? null, typing: !!f && document.activeElement === f, field: f?.value ?? null } })
+  await p.locator(`${top} .upp-locked .pp-go`).tap(); await p.waitForTimeout(900)
+  const tray = () => p.evaluate(() => { const el = document.querySelector('.ios-sheet.ios-cover'); const f = el?.querySelector('.lt-field input'); return { head: el?.querySelector('.lt-head')?.textContent ?? null, lead: el?.querySelector('.lt-lead')?.textContent ?? null, said: el?.querySelector('.lt-said')?.textContent ?? null, links: [...(el?.querySelectorAll('.lt-link') ?? [])].map((l) => l.textContent.trim()).join('|'), asks: f?.getAttribute('inputmode') ?? null, typing: !!f && document.activeElement === f, field: f?.value ?? null } })
   /** Waits for the tray's head to change from what it was, and for the step to settle. */
   const stepFrom = async (was) => { for (let i = 0; i < 50; i++) { await p.waitForTimeout(150); if ((await tray()).head !== was) break } await p.waitForTimeout(450); return tray() }
-  await p.keyboard.type('lp@example.com'); await p.locator('.ios-tray .lt-go').tap()
+  await p.keyboard.type('lp@example.com'); await p.locator('.ios-cover .lt-go').tap()
   let step = await stepFrom('Log in to open Updates')
-  check('a phone: an address is asked for the six digits its inbox was sent, in the tray, with the way to another address', step.head === 'Check your inbox' && step.lead === 'We emailed six digits to l•••••@example.com to confirm it’s you.' && step.asks === 'numeric' && step.typing && /(^|\|)Use a different email$/.test(step.links), JSON.stringify(step))
+  check('a phone: an address is asked for the six digits its inbox was sent, on Log In’s own screen, with the way to another address', step.head === 'Check your inbox' && step.lead === 'We emailed six digits to l•••••@example.com to confirm it’s you.' && step.asks === 'numeric' && step.typing && /(^|\|)Use a different email$/.test(step.links), JSON.stringify(step))
   await p.keyboard.type('246810')
   step = await stepFrom('Check your inbox')
   const rowsOf = () => p.evaluate((top) => [...document.querySelectorAll(`${top} .upp-row`)].map((r) => `${r.querySelector('.ios-cell__title')?.textContent}:${r.querySelector('.ios-cell__value')?.textContent ?? r.querySelector('.upp-act')?.textContent ?? 'open'}`).join(' | '), top)
-  check('a phone: then a number, to finish, in the same field; nobody is logged in yet, and the folder under the tray is as a visitor’s', step.head === 'Email confirmed' && step.lead === 'Add a phone number to finish. It’s how you’ll log in next time, with a texted code.' && step.asks === 'tel' && step.typing && step.links === 'Use a different email' && (await kept(p)).in === null && (await rowsOf()) === 'Shrug Capital Update:open | Update 1:LPs only | Update 2:LPs only | Update 3:LPs only | Update 4:LPs only', JSON.stringify({ step, rows: await rowsOf() }))
-  await p.keyboard.type('4155550172'); await p.locator('.ios-tray .lt-go').tap()
+  check('a phone: then a number, to finish, in the same field; nobody is logged in yet, and the folder behind it is as a visitor’s', step.head === 'Email confirmed' && step.lead === 'Add a phone number to finish. It’s how you’ll log in next time, with a texted code.' && step.asks === 'tel' && step.typing && step.links === 'Use a different email' && (await kept(p)).in === null && (await rowsOf()) === 'Shrug Capital Update:open | Update 1:LPs only | Update 2:LPs only | Update 3:LPs only | Update 4:LPs only', JSON.stringify({ step, rows: await rowsOf() }))
+  await p.keyboard.type('4155550172'); await p.locator('.ios-cover .lt-go').tap()
   step = await stepFrom('Email confirmed')
   const textedTo = step.lead
   await p.keyboard.type('246810')
@@ -569,8 +570,8 @@ const check = (name, ok, detail = '') => {
   await p.waitForTimeout(450)
   step = await tray()
   check('a phone: a number that is on another account is refused in the same words, at the number, which is still in the field with the keyboard; and nobody is logged in', textedTo === 'Texted to +1 (415) 555 0172.' && step.head === 'Email confirmed' && step.said === 'That number is on another account. Use a different number, or log in with that account’s email.' && step.asks === 'tel' && step.typing && step.field === '+1 (415) 555 0172' && step.links === 'Use a different email' && (await kept(p)).in === null && (await rowsOf()) === 'Shrug Capital Update:open | Update 1:LPs only | Update 2:LPs only | Update 3:LPs only | Update 4:LPs only', JSON.stringify({ textedTo, step }))
-  await p.locator('.ios-tray .lt-field input').fill('')
-  await p.keyboard.type('4155550173'); await p.locator('.ios-tray .lt-go').tap()
+  await p.locator('.ios-cover .lt-field input').fill('')
+  await p.keyboard.type('4155550173'); await p.locator('.ios-cover .lt-go').tap()
   step = await stepFrom('Email confirmed')
   await p.keyboard.type('246810')
   step = await stepFrom('Enter the code')

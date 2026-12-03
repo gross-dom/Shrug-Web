@@ -46,19 +46,13 @@ const arrived = (p) => p.waitForFunction(() => !document.getElementById('boot') 
 ;(async () => {
   const browser = await A.launch()
   // ---- phone
-  let t = await A.open(browser, { device: 'iphone', base: BASE, query: 'still&open=case-studies', reducedMotion: true })
+  // (the phone has no Case Studies since 3 Dec, Dom: "Remove the Case Studies app"; its Terminal's screens went with it)
+  let t = await A.open(browser, { device: 'iphone', base: BASE, query: 'still&open=messages', reducedMotion: true })
   let p = t.page
   await arrived(p); await p.waitForTimeout(1200)
   const front = '.sb-slot[data-front]'
-  await run(p, 'phone terminal, question waiting', front)
-  await p.locator(front + ' .term-ios-key', { hasText: /^y$/ }).tap(); await p.waitForTimeout(500)
-  await run(p, 'phone terminal, after y', front)
-  await p.locator(front + ' .term-ios-key', { hasText: 'help' }).tap(); await p.waitForTimeout(300)
-  await run(p, 'phone terminal, after help', front)
-  await p.locator(front + ' .term__input').fill('open vip'); await p.locator(front + ' .term__input').press('Enter'); await p.waitForTimeout(500)
-  await run(p, 'phone terminal, the link to VIP handed over', front)
   await A.at(p, 'messages', ['c:drops']); await run(p, 'phone, the Drops conversation', front)
-  await A.at(p, null, []); await run(p, 'phone Home Screen, VIP in its Dock', '.sb-home')
+  await A.at(p, null, []); await run(p, 'phone Home Screen', '.sb-home')
   await t.ctx.close()
   // ---- desktop
   t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&open=case-studies', reducedMotion: true })

@@ -171,7 +171,7 @@ const check = (name, ok, detail = '') => {
       await p.keyboard.press('Enter')
       await p.waitForTimeout(300)
       f = await folders()
-      check('the desk’s own menu in the bar has New Folder too (with no window open): another, “untitled folder”, at the end of the line down the right; names may repeat', f.drawn.length === 2 && f.drawn.some((d) => d.name === 'untitled folder' && d.inLine) && f.desk.indexOf(f.drawn.find((d) => d.inLine).id) === f.desk.indexOf('youtube') + 1, JSON.stringify(f))
+      check('the desk’s own menu in the bar has New Folder too (with no window open): another, “untitled folder”, at the end of the line down the right; names may repeat', f.drawn.length === 2 && f.drawn.some((d) => d.name === 'untitled folder' && d.inLine) && f.desk.indexOf(f.drawn.find((d) => d.inLine).id) === f.desk.indexOf(A.DESK[A.DESK.length - 1][0]) + 1, JSON.stringify(f))
     }
     await away()
 

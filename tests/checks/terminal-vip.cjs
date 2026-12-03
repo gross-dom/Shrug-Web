@@ -342,98 +342,19 @@ async function terminal(browser) {
   check('touch: no errors', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
   await t.ctx.close()
 
-  // ---- the iPhone
+  // ---- the iPhone: Case Studies is the desk's alone again (Dom, 3 Dec, the mobile pass: "Remove the Case Studies
+  // app"). The phone has no Terminal any more: no icon for it on its Home Screen, and its address opens no app there
+  // (what was checked of the phone's own Terminal here, its keys at the foot and what it opened, went with it)
   t = await A.open(browser, { device: 'iphone', base: BASE, query: 'still&open=case-studies' })
   p = t.page
   await arrived(p)
-  const app = p.locator('.sb-slot[data-front]')
-  await app.locator('.term-ios-screen').waitFor({ timeout: 15000 })
-  await p.waitForTimeout(900)
-  const names = () => app.locator('.term-ios-key').evaluateAll((els) => els.map((e) => e.textContent.trim()))
-  check('phone: y, n and help at the foot', (await names()).join() === 'y,n,help', (await names()).join())
-  check('phone: the way Home is in the corner, as it is in Contacts', (await app.locator('.ios-bar button[aria-label="Home Screen"]').count()) === 1)
-  await app.locator('.term-ios-key', { hasText: /^y$/ }).tap()
-  await p.waitForTimeout(700)
-  text = await app.locator('.term__log').innerText()
-  check('phone: y asks for nothing and gives the public ones and the one-pager', /two are public:/.test(text) && /the rest aren’t\./.test(text) && /alt\//.test(text) && /lula\//.test(text) && /one-pager/.test(text) && !/email|by hand/i.test(text), text.slice(-200))
-  check('phone: no email keyboard, no keys for one', (await app.locator('.term__input').getAttribute('inputmode')) === null && !(await names()).includes('@'), (await names()).join())
-  check('phone: then help, ls and clear at the foot', (await names()).join() === 'help,ls,clear', (await names()).join())
-  const tall = await app.locator('.term__link').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)))
-  check('phone: links tall enough for a finger', tall.length === 3 && tall.every((h) => h >= 40), tall.join())
-  await shot(p, 'term-phone-y')
-  await app.locator('.term-ios-key', { hasText: 'help' }).tap()
-  await p.waitForTimeout(400)
-  check('phone: the help key', /cat <name>/.test(await app.locator('.term__log').innerText()))
-  const fits = await app.locator('.term__log').evaluate((el) => [...el.children].every((c) => c.scrollWidth <= c.clientWidth + 1))
-  check('phone: nothing in the log runs off the side', fits)
-  await app.locator('.term-ios-key', { hasText: 'clear' }).tap()
-  await p.waitForTimeout(500)
-  check('phone: clear starts over', (await app.locator('.term__log > *').count()) === 5 && (await names()).join() === 'y,n,help')
-  await app.locator('button[aria-haspopup="menu"]').first().tap()
-  await p.waitForTimeout(450)
-  // (With no address to write to, the menu does not offer a request that cannot be made: it offers what can be read)
-  const offers = await app.locator('[role^="menuitem"]').evaluateAll((els) => els.map((e) => e.textContent.trim()))
-  await app.locator('[role^="menuitem"]', { hasText: 'Public Case Studies' }).first().tap()
-  await p.waitForTimeout(700)
-  check('phone: More › Public Case Studies hands them over; no request is offered that cannot be made', offers.join() === 'Public Case Studies,Clear' && /since you asked nicely\. two are public:/.test(await app.locator('.term__log').innerText()), offers.join())
-  // typed, with Escape: the line first (the phone's own Escape leaves the app only once it is empty)
-  await app.locator('.term__input').fill('half a thought')
-  await app.locator('.term__input').press('Escape')
-  await p.waitForTimeout(300)
-  const still = await A.state(p)
-  check('phone: Escape empties the line and stays in the app', (await app.locator('.term__input').inputValue()) === '' && still.place?.app === 'terminal', JSON.stringify(still.place))
-  // My VIP is an app of the phone's own (27 Nov): open vip opens it, as it opens its window on the desk, and
-  // nothing is handed to a tab
-  const tabsBefore = t.ctx.pages().length
-  await app.locator('.term__input').fill('open vip')
-  await app.locator('.term__input').press('Enter')
-  await p.waitForTimeout(1600)
-  const vipAt = (await A.state(p)).place
-  check('phone: open vip opens .VIP, the phone’s own app and a screen of the phone’s own (no frame): no link, and no tab', vipAt?.app === 'myvip' && t.ctx.pages().length === tabsBefore && (await p.locator('.sb-slot[data-front][data-app="myvip"] .vp').count()) === 1 && (await p.locator('.sb-slot[data-front][data-app="myvip"] iframe').count()) === 0 && (await p.locator('.sb-slot[data-app="photos"]').count()) === 0, JSON.stringify({ place: vipAt, tabs: t.ctx.pages().length - tabsBefore }))
-  await A.at(p, 'terminal', [])
-  // every app help offers opens something. The phone has no About Shrug: Shrug's own card in Contacts opens
-  const term = p.locator('.sb-slot[data-app="terminal"]')
-  const reached = []
-  for (const name of ['portfolio', 'faqs', 'chat', 'about']) {
-    await term.locator('.term__input').fill(`open ${name}`)
-    await term.locator('.term__input').press('Enter')
-    await p.waitForTimeout(1200)
-    const at = (await A.state(p)).place
-    reached.push(`${name}:${at?.app}/${at?.stack.join()}`)
-    await A.at(p, 'terminal', [])
-  }
-  check('phone: open portfolio, faqs and chat launch their apps, and open about Shrug’s card in Contacts', reached.join(' ') === 'portfolio:finder/ faqs:notes/f:faqs chat:messages/ about:finder/me', reached.join(' '))
-  check('phone: …and the terminal said so each time', /opening about\./.test(await term.locator('.term__log').innerText()))
-  await term.locator('.term__input').fill('cat .rules')
-  await term.locator('.term__input').press('Enter')
-  await p.waitForTimeout(400)
-  const said = await term.locator('.term__log > *').evaluateAll((els) => els.slice(-6).map((e) => e.textContent))
-  check('phone: cat .rules prints the six rules there too, and none runs off the side', /^We don’t talk about ourselves publicly$/.test(said[0]) && /^We always come with gifts!$/.test(said[5]) && said.join('|') === RULES.join('|') && (await term.locator('.term__log').evaluate((el) => [...el.children].every((c) => c.scrollWidth <= c.clientWidth + 1))), said.join(' | '))
-  check('phone: a line is capped at 120 too (MK-17)', (await p.locator('.sb-slot[data-app="terminal"] .term__input').getAttribute('maxlength')) === '120')
+  await p.waitForTimeout(1500)
+  const asked = await A.state(p)
+  if (asked.locked) await A.unlock(p)
+  const phone = await p.evaluate(() => ({ icons: [...document.querySelectorAll('.sb-icon')].map((i) => i.getAttribute('aria-label') ?? ''), term: document.querySelectorAll('.term__log, .term-ios-screen').length }))
+  check('phone: Case Studies is not on the phone (Dom, 3 Dec): its address opens no app, nothing of the Terminal is drawn, and no icon on the Home Screen is named for it', (asked.place?.app ?? null) === null && asked.front === null && phone.term === 0 && phone.icons.length >= 8 && !phone.icons.some((label) => /case studies|terminal/i.test(label)), JSON.stringify({ place: asked.place, front: asked.front, locked: asked.locked, ...phone }))
   check('phone: no errors', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
   await t.ctx.close()
-
-  // ---- typed the instant the app is opened from the Home Screen: the first letter lands too (MK-17)
-  for (const device of ['iphone', { w: 600, h: 900, dpr: 1 }]) {
-    const got = []
-    for (let i = 0; i < 3; i++) {
-      t = await A.open(browser, { device, base: BASE, query: '' })
-      p = t.page
-      await arrived(p)
-      await A.unlock(p)
-      const box = await p.locator('.sb-icon[aria-label^="Case Studies"]').boundingBox()
-      const [x, y] = [box.x + box.width / 2, box.y + box.height / 2]
-      if (t.device.touch) {
-        await t.cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] })
-        await t.cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
-      } else await p.mouse.click(x, y)
-      await p.keyboard.type('hello world', { delay: 12 })
-      await p.waitForTimeout(1100)
-      got.push(await p.evaluate(() => document.querySelector('.term-ios-input')?.value ?? '(no field)'))
-      await t.ctx.close()
-    }
-    check(`typed the instant Case Studies opens (${typeof device === 'string' ? 'in the hand' : 'in its frame'}, three goes): nothing dropped`, got.every((v) => v === 'hello world'), JSON.stringify(got))
-  }
 
   // ---- with an address to write to (dev server only: the address is swapped in under the page)
   if (!DEV) return console.log('skip the checks with a contact address: they need the dev server')
