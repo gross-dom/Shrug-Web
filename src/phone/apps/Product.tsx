@@ -28,6 +28,16 @@ import { Wallet } from './Wallet'
 // framed one, nor a frame as the piece on acrylic. store/src/pictures.ts.)
 // The button brings checkout up over this page (Buying.tsx): nobody leaves the page to buy.
 //
+// Turned from one way to the other, nothing on the page changes size or place (Dom, 3 Dec: "Size of image + toggles
+// shouldn't change when I tap between Acrylic and Museum inside ArtStore, even if there's just one image it should
+// fit the frame"): a piece's cards are the page's width across and one height whichever way is shown, the dots'
+// line is kept where a way has one photograph, and the switch's two parts are equal, their words one weight. The
+// switch is the phone's own capsule of two, its white pane sliding to the way chosen ("Improve design of
+// acrylic/museum toggles"). At the foot, the price and how it stands are in the middle of the bar's room, on one
+// middle line ("Centre align available now / ships in 2-3 weeks inside the button"). A book that is somebody else's
+// has no bar at its foot at all: "Go to Amazon" is a small button under its words ("just be a small button rather
+// than being inside a container").
+//
 // It is the thing and what is said of it, and nothing else (Dom, 30 Nov: "make this page really simple (just
 // the product and its description)"): what it costs to send, and how many of it, are checkout's to say and to
 // ask, once someone is buying it.
@@ -80,7 +90,7 @@ function Whole({ name, shots, at, onClose }: { name: string; shots: Shot[]; at: 
 }
 
 /** A product's photographs, each in a card, side by side: a finger draws the next across, and it comes to rest. */
-function Gallery({ product, name, shots, drawn, onWhole }: { product: Product; /** What it goes by here: an art piece's own name, without the way it is made. */ name: string; shots: Shot[]; drawn: string; onWhole: (n: number) => void }) {
+function Gallery({ product, name, shots, drawn, steady, onWhole }: { product: Product; /** What it goes by here: an art piece's own name, without the way it is made. */ name: string; shots: Shot[]; drawn: string; /** It is one of the ways a piece is sold, and the page is turned between them: its cards are one size whichever way is shown and however many photographs that way has (below). */ steady?: boolean; onWhole: (n: number) => void }) {
   const track = useRef<HTMLDivElement>(null)
   const [seen, setSeen] = useState(0)
   /** How far it is from one card to the next. */
@@ -107,7 +117,7 @@ function Gallery({ product, name, shots, drawn, onWhole }: { product: Product; /
       </div>
     )
   return (
-    <div className="pd-gallery">
+    <div className="pd-gallery" data-steady={steady || undefined}>
       <div
         ref={track}
         className="pd-track"
@@ -140,11 +150,11 @@ function Gallery({ product, name, shots, drawn, onWhole }: { product: Product; /
           </button>
         ))}
       </div>
-      {shots.length > 1 && (
+      {/* (where the page is turned between two ways, the dots' line is kept for a way with one photograph, empty:
+          nothing under it moves) */}
+      {(shots.length > 1 || steady) && (
         <div className="pd-dots" aria-hidden>
-          {shots.map((shot, n) => (
-            <i key={shot.full} data-at={n === seen || undefined} />
-          ))}
+          {shots.length > 1 && shots.map((shot, n) => <i key={shot.full} data-at={n === seen || undefined} />)}
         </div>
       )}
     </div>
@@ -213,13 +223,12 @@ export function ProductPage({ id, back }: { id: string; back: string }) {
   /** The one button, and what it does. Anything bought, asked for or reserved goes through checkout's tray. */
   /** It is somebody else's, and is bought where its own page is (a book Shrug likes: Dom, 1 Dec, "they should
    * have a 'Purchase on Amazon' button that takes them to the Amazon link for the product"). */
-  // (one with no page on Amazon has no button, and so no bar at its foot: Dom, 3 Dec, "if they don't exist (like for
-  // the Virgil one) you can just avoid adding any button". store/shared/rules.ts, `notOurs`)
+  // (it says where it goes: Dom, 2 Dec, "Called Go to Amazon"; and it is a small button under the book's words, with
+  // no bar at the page's foot: Dom, 3 Dec, "just be a small button rather than being inside a container". One with no
+  // page on Amazon has no button at all: "if they don't exist (like for the Virgil one) you can just avoid adding any
+  // button". store/shared/rules.ts, `notOurs`)
   const elsewhere = notOurs(product)
-  const noWayOut = elsewhere && !product.link
   const button: { text: string; off?: boolean; act?: () => void } = (() => {
-    // (it says where it goes: Dom, 2 Dec, "Called Go to Amazon". It is the phone's one button, as Own's is)
-    if (product.link) return { text: 'Go to Amazon', act: () => void window.open(product.link!, '_blank', 'noopener,noreferrer') }
     if (way !== 'buy' && asked) return { text: way === 'request' ? 'Requested' : 'Reserved', off: true }
     if (out) return { text: 'Sold Out', off: true }
     if (bought && product.left === null && !product.editionOf && price === 0) return { text: 'Yours', off: true }
@@ -267,7 +276,7 @@ export function ProductPage({ id, back }: { id: string; back: string }) {
       leading={looking ? <BackButton label="Back to the page" onClick={() => setWhole(null)} /> : <BackButton label={back} />}
       trailing={<Wallet />}
       cover={looking ? <Whole name={name} shots={shots} at={whole} onClose={() => setWhole(null)} /> : undefined}
-      foot={noWayOut ? undefined : (
+      foot={elsewhere ? undefined : (
         <div className="ios-glass pd-buy" role="region" aria-label={`Buy ${name}`}>
           <span className="pd-buy__price">
             {collected && (
@@ -297,7 +306,8 @@ export function ProductPage({ id, back }: { id: string; back: string }) {
       )}
     >
       {ways.length > 1 && !collected && (
-        <div className="pd-ways" role="group" aria-label="How it is made">
+        // (a capsule of equal parts; the white pane under the way chosen slides to the other, shop.css)
+        <div className="pd-ways" role="group" aria-label="How it is made" style={{ ['--ways' as string]: ways.length, ['--at' as string]: Math.max(0, ways.findIndex((way) => way.id === product.id)) }}>
           {ways.map((way) => (
             <button key={way.id} type="button" aria-pressed={way.id === product.id} onClick={() => (haptic(), setChosen(way.id))}>
               {finishOf(way)}
@@ -306,7 +316,7 @@ export function ProductPage({ id, back }: { id: string; back: string }) {
         </div>
       )}
       {/* (made afresh for each way an art piece is sold: each has its own photographs, and begins at its first) */}
-      <Gallery key={product.id} product={product} name={name} shots={shots} drawn={drawnOn(shop.products, opened ?? product)} onWhole={setWhole} />
+      <Gallery key={product.id} product={product} name={name} shots={shots} drawn={drawnOn(shop.products, opened ?? product)} steady={ways.length > 1 && !collected} onWhole={setWhole} />
       <div className="pd-info">
         {/* (a request for a piece of the .VIP Private Collection: the address, where nobody is known, and what is said once it is asked for) */}
         {collected && ask.byField && (ask.step === 'typing' || ask.step === 'sending') && (
@@ -327,6 +337,11 @@ export function ProductPage({ id, back }: { id: string; back: string }) {
           </p>
         )}
         {product.description && <p className="pd-words">{product.description}</p>}
+        {product.link && (
+          <a className="pd-out" href={product.link} target="_blank" rel="noopener noreferrer" onClick={() => haptic()}>
+            Go to Amazon
+          </a>
+        )}
         {kept && <p className="pd-words">{kept}</p>}
         {product.status === 'Pre-order' && way === 'reserve' && !asked && !bought && <p className="pd-words">Reserve a copy and we’ll let you know when it’s ready.{dated ? ` It ships ${dated}.` : ''}</p>}
         {way !== 'buy' && asked && <p className="pd-words">{way === 'request' ? 'We’ll write to you about it.' : 'We’ll let you know when it’s ready.'} It is kept in .VIP, with your orders.</p>}

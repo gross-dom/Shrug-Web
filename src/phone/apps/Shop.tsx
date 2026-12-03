@@ -73,9 +73,8 @@ function Shelf() {
                   // (the artwork's own shape: the picture is as wide as the card, and as tall as that makes it)
                   shape={shot?.aspect && !shot.ground ? shot.aspect : undefined}
                   name={name}
-                  action={out ? 'Sold Out' : piece.collection ? 'View' : ownedAny(all, piece, shelf.orders) ? 'View' : piece.status === 'Pre-order' ? 'Pre-order' : 'Buy'}
-                  quiet={out}
-                  more={`. ${n + 1} of ${pieces.length}`}
+                  // (no button on a card: Dom, 3 Dec. What it said, a screen reader is still told)
+                  more={`. ${out ? 'Sold out. ' : piece.status === 'Pre-order' && !ownedAny(all, piece, shelf.orders) ? 'Pre-order. ' : ''}${n + 1} of ${pieces.length}`}
                   onOpen={() => push(PIECE + piece.id)}
                 />
               </li>

@@ -161,7 +161,6 @@ function Shelves() {
                       note={cost.members ? 'Members' : POINTS && cost.state === 'locked' ? `${cost.points} points` : cost.state === 'open' ? 'Unlocked' : 'Preview'}
                       tone={cost.state === 'open' && !cost.members ? 'on' : undefined}
                       name={edition.title}
-                      action={cost.state === 'locked' && !cost.members ? 'Unlock' : 'Read'}
                       more={`. ${cost.members ? (cost.state === 'locked' ? 'For members. Log in to read it' : 'For members. Read it') : POINTS && cost.state === 'locked' ? `Unlock it for ${cost.points} points` : cost.state === 'open' ? 'Unlocked. Read it' : 'Read the preview'}. ${n + 1} of ${EDITIONS.length}`}
                       onOpen={() => (cost.state === 'locked' ? setAsking(edition.of) : push(READ + edition.of))}
                     />
@@ -209,13 +208,11 @@ function Shelves() {
                             small
                             pic={<Cover book={b} n={n} title={b.name} />}
                             // (that it is a pre-order, and when it ships, are on the book's own page: Dom, 30 Nov. Here every
-                            // tile is a cover, a name and a button, and so every tile is the same height)
-                            note={mine ? tab : null}
+                            // tile is a cover and a name, with no button: Dom, 3 Dec. One that is sold out says so over its name)
+                            note={mine ? tab : out && !notOurs(b) ? 'Sold out' : null}
                             tone={mine ? 'on' : undefined}
                             name={b.name}
-                            action={notOurs(b) ? 'View' : out ? 'Sold Out' : mine ? 'View' : tab === 'Pre-order' ? 'Pre-order' : 'Buy'}
-                            quiet={out && !notOurs(b)}
-                            more={`. ${n + 1} of ${part.length}`}
+                            more={`. ${!mine && !out && !notOurs(b) && tab === 'Pre-order' ? 'Pre-order. ' : ''}${n + 1} of ${part.length}`}
                             onOpen={() => push(BOOK + b.id)}
                           />
                         </li>

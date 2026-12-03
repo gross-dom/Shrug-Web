@@ -49,9 +49,12 @@ export function Pic(props: ImgHTMLAttributes<HTMLImageElement>) {
 
 /** One thing on a shelf, as Apple's own store sets one out (Dom, 27 Nov: its listing is the basis for ours):
  * a white card on the gray, its picture in the middle on its own ground, a quiet line where there is
- * something to say of it (how many are left, that it is a pre-order), its name, what it costs, and a small
- * blue button. The whole card is the way to its page. `small`: two to a row. */
-export function StoreCard({ small, pic, shape, note, tone, name, price, under, action, quiet, more, onOpen }: { small?: boolean; pic: ReactNode; /** How wide its picture is for its height, where the picture is to be shown whole, the card's width across (an art piece's artwork). */ shape?: number; note?: string | null; tone?: string; name: string; price?: string | null; under?: string | null; action: string; quiet?: boolean; more?: string; onOpen: () => void }) {
+ * something to say of it (how many are left, that it is a pre-order, that it is sold out), its name, and what it
+ * costs where a shelf says so. The whole card is the way to its page, and there is no button on it (Dom, 3 Dec, of
+ * the phone: "Remove buy buttons from thumbnails of products inside ArtStore. Do the same inside Book Store and
+ * remove 'view' buttons too. Same with Read in the Library and anywhere else this button shows on the 'outside'"):
+ * the one button is on the thing's own page. `small`: two to a row. */
+export function StoreCard({ small, pic, shape, note, tone, name, price, under, more, onOpen }: { small?: boolean; pic: ReactNode; /** How wide its picture is for its height, where the picture is to be shown whole, the card's width across (an art piece's artwork). */ shape?: number; note?: string | null; tone?: string; name: string; price?: string | null; under?: string | null; /** What a screen reader is told after its name: what pressing it does, and which of how many it is. */ more?: string; onOpen: () => void }) {
   return (
     <button type="button" className={`st-card${small ? ' st-card--small' : ''}`} data-flush={shape ? '' : undefined} onClick={onOpen}>
       <span className="st-card__pic" style={shape ? { aspectRatio: String(shape) } : undefined}>
@@ -65,10 +68,6 @@ export function StoreCard({ small, pic, shape, note, tone, name, price, under, a
       <b className="st-card__name">{name}</b>
       {price && <span className="st-card__price">{price}</span>}
       {under && <small className="st-card__under">{under}</small>}
-      <span className="st-card__gap" aria-hidden />
-      <span className="st-card__go" data-quiet={quiet || undefined}>
-        {action}
-      </span>
       {more && <span className="sr-only">{more}</span>}
     </button>
   )
