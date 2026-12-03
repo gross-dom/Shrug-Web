@@ -431,6 +431,9 @@ exports.PHONE_SCREENS = [
   ['books-reader', 'books', ['r:frequently asked']],
   ['myvip', 'myvip', []],
   ['one-pager', 'preview', []],
+  // (Write, Pages for iPhone, since 3 Dec: its essays, and one open to read)
+  ['write', 'write', []],
+  ['write-essay', 'write', ['e:tech-cultural-infrastructure']],
   ['updates', 'updates', []],
 ]
 

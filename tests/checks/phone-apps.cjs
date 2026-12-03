@@ -264,6 +264,48 @@ const out = path.join(__dirname, '..', 'audit', 'shots')
     await ctx.close()
   })
 
+  // ---- Write: Pages for iPhone (Dom, 3 Dec: Write is in the row of four) ----
+  await run('write', async () => {
+    const { ctx, page, sleep, top, st, title } = await open('open=write')
+    const ESSAY = 'tech-cultural-infrastructure'
+    let s = await st()
+    const files = await top.locator('.wrp-file').evaluateAll((els) => els.map((el) => ({ file: el.dataset.file, name: el.querySelector('.wrp-file__name')?.textContent, date: el.querySelector('.wrp-file__date')?.textContent, said: [...el.children].filter((c) => c.getAttribute('aria-hidden') !== 'true').map((c) => c.textContent).join('').replace(/\s+/g, ' ').trim(), page: el.querySelector('.wrp-thumb__page')?.textContent ?? '', hidden: el.querySelector('.wrp-thumb')?.getAttribute('aria-hidden'), w: el.querySelector('.wrp-thumb').getBoundingClientRect().width, h: el.querySelector('.wrp-thumb').getBoundingClientRect().height })))
+    say(s.stacks.write.length === 0 && (await title()) === 'Write' && files.length >= 1 && files[0].file === `essay:${ESSAY}`, "Write opens on its documents, Shrug's essays, the desk's first first", JSON.stringify(files.map((f) => f.file)))
+    const f = files[0] ?? {}
+    say(f.name === 'Tech Cultural Infrastructure' && f.date === 'Aug 14, 2026' && /^Tech Cultural Infrastructure, by Niv, Aug 14, 2026$/.test(f.said), 'each is named, with its day under its name, and is read as its name, who wrote it and its day', JSON.stringify({ name: f.name, date: f.date, said: f.said }))
+    say(/^Tech Cultural Infrastructure\s*The physical identity layer tech never built\./.test(f.page) && f.hidden === 'true' && Math.abs(f.h / f.w - 792 / 612) < 0.02, 'over its name is its first page, small, a US Letter page with the head of the essay on it (a picture of it, not read out)', `${f.w.toFixed(0)}x${f.h.toFixed(0)} "${f.page.slice(0, 60)}"`)
+    await top.locator(`.wrp-file[data-file="essay:${ESSAY}"]`).tap(); await sleep(900)
+    s = await st()
+    const read = await top.evaluate((el) => ({ h: el.querySelector('.ios-large')?.textContent, sub: el.querySelector('.wrp-subtitle')?.textContent, by: el.querySelector('.wrp-byline')?.textContent, parts: [...el.querySelectorAll('h3')].map((h) => h.textContent), sections: el.querySelectorAll('h4').length, paras: el.querySelectorAll('.wrp-body').length, pics: el.querySelectorAll('.wrp-picture img').length, alts: [...el.querySelectorAll('.wrp-picture img')].every((i) => i.alt.length > 10), quotes: el.querySelectorAll('blockquote').length, back: el.querySelector('.ios-bar__side button')?.getAttribute('aria-label'), editable: el.querySelectorAll('[contenteditable], input, textarea').length, wide: el.querySelector('.wrp-essay').getBoundingClientRect().width, size: parseFloat(getComputedStyle(el.querySelector('.wrp-body')).fontSize), keyboard: el.querySelector('[data-scroller]').tabIndex }))
+    const ESSAYS = (() => { const src = require('fs').readFileSync(path.join(__dirname, '..', '..', 'src', 'data', 'manifesto.ts'), 'utf8'); return { paras: (src.match(/kind: 'paragraph'/g) ?? []).length, pics: (src.match(/kind: 'picture'/g) ?? []).length, quotes: (src.match(/kind: 'quote'/g) ?? []).length, parts: (src.match(/kind: 'heading'/g) ?? []).length, sections: (src.match(/kind: 'subheading'/g) ?? []).length } })()
+    say(s.stacks.write.join() === `e:${ESSAY}` && read.h === 'Tech Cultural Infrastructure' && read.sub === 'The physical identity layer tech never built.' && read.by === 'by Niv · Aug 14, 2026', 'pressed, the essay opens to read over the list, its title the screen\'s, its line and who wrote it and when under it', JSON.stringify({ stack: s.stacks.write, h: read.h, by: read.by }))
+    say(read.paras === ESSAYS.paras && read.pics === ESSAYS.pics && read.quotes === ESSAYS.quotes && read.parts.length === ESSAYS.parts && read.sections === ESSAYS.sections && read.alts, 'every paragraph, picture (each with its words for who cannot see it), pulled quotation, part and section of the essay is there, as the desk has them', JSON.stringify({ read, ESSAYS }))
+    say(read.parts[0] === 'PART I: The Gap', "a part's small line over its heading is read with it", read.parts[0])
+    say(read.wide >= 393 - 2 && read.size >= 16 && read.editable === 0 && read.keyboard === 0, 'its words run the width of the screen at a size a phone is read at, nothing on it pretends to be written in, and the page takes the keyboard to be scrolled', JSON.stringify({ wide: read.wide, size: read.size, editable: read.editable }))
+    say(read.back === 'Write', 'its way back is to Write', read.back)
+    // as it is read, its title goes up into the bar
+    await top.locator('[data-scroller]').evaluate((el) => (el.scrollTop = 1200)); await sleep(500)
+    say((await top.evaluate((el) => el.closest('.ios-screen, .ios-page').querySelector('.ios-screen')?.hasAttribute('data-folded'))) === true, 'scrolled, its title is the bar\'s')
+    await page.screenshot({ path: path.join(out, 'apps-write.png') })
+    // the address names the essay, and one opened with it lands there, over the list
+    const address = await page.evaluate(() => location.search)
+    say(new URLSearchParams(address).get('open') === 'write' && new URLSearchParams(address).get('at') === ESSAY, 'the address names the essay open', address)
+    await top.locator('.ios-bar button[aria-label="Write"]').tap(); await sleep(800)
+    s = await st()
+    say(s.stacks.write.length === 0 && (await title()) === 'Write' && new URLSearchParams(await page.evaluate(() => location.search)).get('at') === null, 'Back is the list, and the address names Write alone', JSON.stringify(s.stacks.write))
+    await ctx.close()
+    const again = await open(`open=write&at=${ESSAY}`)
+    s = await again.st()
+    say(s.app === 'write' && s.stacks.write.join() === `e:${ESSAY}` && (await again.top.locator('.ios-large').textContent()) === 'Tech Cultural Infrastructure', 'an address that names an essay opens it on the phone, over the list', JSON.stringify(s.stacks.write))
+    await again.top.locator('.ios-bar button[aria-label="Write"]').tap(); await again.sleep(800)
+    say((await again.st()).stacks.write.length === 0, '…and Back from it is the list of them')
+    await again.ctx.close()
+    const none = await open('open=write&at=no-such-essay')
+    s = await none.st()
+    say(s.app === 'write' && s.stacks.write.length === 0, 'an address naming an essay there is none of opens the list', JSON.stringify(s.stacks.write))
+    await none.ctx.close()
+  })
+
   // ---- Settings: the phone has no such app ----
   await run('settings', async () => {
     const ctx = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 1, hasTouch: true, isMobile: true })
