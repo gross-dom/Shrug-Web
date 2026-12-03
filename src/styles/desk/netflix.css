@@ -140,6 +140,8 @@
 /* A tile comes forward under the pointer, as Netflix's do */
 @media (hover: hover) {
   .nf-tile:hover {
+    position: relative;
+    z-index: 1;
     transform: scale(1.06);
   }
 

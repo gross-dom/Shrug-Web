@@ -1,5 +1,12 @@
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { UPDATE_GROUPS } from '../../store/shared/rules'
+import { ROWS, UPDATE_PICTURES, type Opens, type Title } from '../data/netflix'
 import { Window } from '../kit/window'
+import { account, docsOf, type Account, type Doc } from '../os/account'
 import { NetflixN } from '../os/icons-v1'
+import { notableOwners, openPaperFrom, paperOf, type Paper } from '../os/papers'
+import { useStore } from '../os/store'
 import { useThen } from '../os/era'
 import { EraNotYet } from './EraNotYet'
 import '../styles/desk/netflix.css'
@@ -24,12 +31,56 @@ import '../styles/desk/netflix.css'
 // anything here. Netflix's words are white on its own ground in the desk's light and dark alike, as YouTube keeps
 // YouTube's (os/theme.ts). Its type is the site's own face: Netflix Sans is not the site's to use.
 
+/** A tile, as the window has it: the title, and the document it opens. */
+interface Tile {
+  id: string
+  title: string
+  picture: string | null
+  paper: () => Paper | null
+}
+
+const base = import.meta.env.BASE_URL
+
+/** What a title of the list opens in Preview. (Null is the one-pager: it is what Preview has when given no other.) */
+function paperFor(opens: Opens, title: string, id: string): () => Paper | null {
+  if (opens.kind === 'one-pager') return () => null
+  if (opens.kind === 'notable-owners') return () => notableOwners
+  const url = `${base}${opens.file.split('/').map(encodeURIComponent).join('/')}`
+  // (a PDF kept with the site: anyone's, fetched when it is opened, and saved from Preview as it is)
+  const read = async () => {
+    try {
+      const res = await fetch(url)
+      return res.ok ? new Uint8Array(await res.arrayBuffer()) : { error: 'missing' as const }
+    } catch {
+      return { error: 'offline' as const }
+    }
+  }
+  return () => ({ id: `file:${id}`, name: opens.file.split('/').pop() ?? `${title}.pdf`, preparedFor: null, pages: { kind: 'pdf', read }, download: () => window.open(url, '_blank', 'noopener') })
+}
+
+/** The Updates folder's documents that whoever is looking may open in Preview: theirs, the one for everyone, and one
+ * of another fund's that they may ask for there. In the folder's order: under its headings, in theirs. */
+function updatesOf(who: Account): Doc[] {
+  const docs = docsOf(who).filter((doc) => doc.state === 'open' || doc.state === 'request' || doc.state === 'requested')
+  const groups = [...UPDATE_GROUPS, ...docs.map((doc) => doc.group)].filter((group, i, all) => all.indexOf(group) === i)
+  return groups.flatMap((group) => docs.filter((doc) => doc.group === group))
+}
+
 export function NetflixApp() {
   // (in 2002, Change Era, where design is paused, it is not there: asked for by an address, it says so)
   return useThen() ? <EraNotYet name="Netflix" /> : <NetflixToday />
 }
 
 function NetflixToday() {
+  const who = useStore(account, (s) => s)
+  const rows = ROWS.map((row) => ({
+    name: row.name,
+    tiles:
+      row.titles === 'updates'
+        ? updatesOf(who).map((doc): Tile => ({ id: `update:${doc.id}`, title: doc.name, picture: UPDATE_PICTURES[doc.id] ?? null, paper: () => paperOf(doc) }))
+        : row.titles.map((title: Title): Tile => ({ id: title.id, title: title.title, picture: title.picture, paper: paperFor(title.opens, title.title, title.id) })),
+  })).filter((row) => row.tiles.length > 0)
+
   const bar = (
     <div className="nfbar">
       <span className="nfbar__mark" role="img" aria-label="Netflix">
@@ -41,7 +92,96 @@ function NetflixToday() {
     <Window className="app nfwin" lightsSize="large" lead={bar} body={{ className: 'nfwin__body' }}>
       <div className="nf" data-autofocus tabIndex={-1}>
         <h1 className="sr-only">Netflix</h1>
+        {rows.map((row, n) => (
+          <Rail key={row.name} n={n} name={row.name} tiles={row.tiles} />
+        ))}
       </div>
     </Window>
+  )
+}
+
+/** A row: its heading, and its one line of tiles, with a chevron at either end where there is more that way. */
+function Rail({ n, name, tiles }: { n: number; name: string; tiles: Tile[] }) {
+  const line = useRef<HTMLOListElement>(null)
+  const [more, setMore] = useState({ back: false, on: false })
+  /** The tile of the row that the keyboard comes to: one stop for the row, and the arrows go along it. */
+  const [at, setAt] = useState(0)
+  const here = Math.min(at, tiles.length - 1)
+
+  // Whether there is more of the row to either side: what the chevrons are there for
+  useEffect(() => {
+    const el = line.current
+    if (!el) return
+    const look = () => setMore({ back: el.scrollLeft > 2, on: el.scrollLeft + el.clientWidth < el.scrollWidth - 2 })
+    look()
+    el.addEventListener('scroll', look, { passive: true })
+    const seen = typeof ResizeObserver === 'function' ? new ResizeObserver(look) : null
+    seen?.observe(el)
+    return () => {
+      el.removeEventListener('scroll', look)
+      seen?.disconnect()
+    }
+  }, [tiles.length])
+
+  const still = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  /** A chevron brings the next tiles across: as many as are whole in the window, as Netflix's does. */
+  const page = (way: 1 | -1) => {
+    const el = line.current
+    if (!el) return
+    const first = el.querySelector<HTMLElement>('li')
+    const step = first ? first.getBoundingClientRect().width + parseFloat(getComputedStyle(el).columnGap || '0') : 248
+    const whole = Math.max(1, Math.floor((el.clientWidth - 96) / step))
+    el.scrollBy({ left: way * whole * step, behavior: still() ? 'auto' : 'smooth' })
+  }
+  /** The arrows go along the row, Home and End to its ends; the tile that is come to is brought into the window. */
+  const keys = (e: KeyboardEvent<HTMLOListElement>) => {
+    const to = e.key === 'ArrowRight' ? here + 1 : e.key === 'ArrowLeft' ? here - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? tiles.length - 1 : null
+    if (to === null || e.altKey || e.ctrlKey || e.metaKey) return
+    e.preventDefault()
+    const next = Math.max(0, Math.min(tiles.length - 1, to))
+    setAt(next)
+    const button = line.current?.querySelectorAll<HTMLElement>('.nf-tile')[next]
+    button?.focus({ preventScroll: true })
+    button?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: still() ? 'auto' : 'smooth' })
+  }
+
+  const head = `nf-row-${n}`
+  return (
+    <section className="nf-row" aria-labelledby={head}>
+      <h2 id={head}>{name}</h2>
+      <div className="nf-rail">
+        <ol className="nf-line" ref={line} onKeyDown={keys} aria-labelledby={head}>
+          {tiles.map((tile, i) => (
+            <li key={tile.id}>
+              <button type="button" className="nf-tile" data-title={tile.id} tabIndex={i === here ? 0 : -1} onFocus={() => setAt(i)} onClick={() => openPaperFrom(tile.paper(), `.wf[data-app="netflix"] [data-title="${CSS.escape(tile.id)}"] .nf-pic`)}>
+                <span className="nf-pic" data-plain={tile.picture ? undefined : ''}>
+                  {tile.picture ? (
+                    <img src={`${base}${tile.picture}`} alt="" width={240} height={135} loading="lazy" decoding="async" draggable={false} />
+                  ) : (
+                    // (a document with no picture that can be shown before it is opened: its title, set on the dark
+                    // ground, as Netflix sets a title it has no artwork for)
+                    <span className="nf-plain" aria-hidden>
+                      <NetflixN size={16} className="nf-plain__n" />
+                      <b>{tile.title}</b>
+                    </span>
+                  )}
+                </span>
+                <span className="nf-name">{tile.title}</span>
+                <span className="sr-only">
+                  , {i + 1} of {tiles.length}. Opens in Preview
+                </span>
+              </button>
+            </li>
+          ))}
+        </ol>
+        {/* (the chevrons are for the pointer: the keyboard goes along the row with its arrows) */}
+        <button type="button" className="nf-chev nf-chev--back" tabIndex={-1} aria-label={`Back along ${name}`} hidden={!more.back} onClick={() => page(-1)}>
+          <ChevronLeft size={26} strokeWidth={2.4} aria-hidden />
+        </button>
+        <button type="button" className="nf-chev nf-chev--on" tabIndex={-1} aria-label={`More of ${name}`} hidden={!more.on} onClick={() => page(1)}>
+          <ChevronRight size={26} strokeWidth={2.4} aria-hidden />
+        </button>
+      </div>
+    </section>
   )
 }
