@@ -17,7 +17,7 @@ export type Room = Shelf | 'yours'
 
 export interface Desk {
   /** Lets down the desk's Log In, which says what it was opened for. */
-  logIn(why: 'store' | 'request' | 'price' | 'vip'): void
+  logIn(why: 'store' | 'request' | 'price'): void
   /** Something happened here that the desk shows: points were spent, or someone signed out. */
   changed(): void
   /** Where these pages are now, for the window they are in. */

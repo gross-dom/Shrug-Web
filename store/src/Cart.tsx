@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { asksAddress, finishOf, MOST_AT_ONCE, onFile, sellsMany, soldOut, wayOf, type Address, type Product } from '../shared/rules'
+import { asksAddress, finishOf, MOST_AT_ONCE, onFile, ordersMany, soldOut, wayOf, type Address, type Product } from '../shared/rules'
 import { COUNTRIES, linesOf, NO_ADDRESS, partsOf, stateOf, US, US_STATES, whole as wholeAddress, zipOf } from '../shared/address'
 import { priced, type CartLine } from '../shared/cart'
 import type { Asked, Backend, Placed, Shop } from './backend'
@@ -122,7 +122,8 @@ function linesOfCart(lines: CartLine[], products: Product[]): Line[] {
 }
 
 /** Which one it is, under its name: a piece's way ("Museum"), a chair's color. */
-const whichOf = (line: Line) => [line.product ? (finishOf(line.product) ?? '') : '', (line.line.option ?? '').replace(/\s#[0-9a-f]{3,8}$/i, '')].filter(Boolean).join(' · ')
+// (said once: a line that names its way as its option too is that way's piece, not "Acrylic · Acrylic")
+const whichOf = (line: Line) => [line.product ? (finishOf(line.product) ?? '') : '', (line.line.option ?? '').replace(/\s#[0-9a-f]{3,8}$/i, '')].filter((part, n, all) => part && all.indexOf(part) === n).join(' · ')
 
 /** A paid cart, as its receipt says it: the orders, and where they go and where the receipt went. */
 interface Done {
@@ -367,7 +368,9 @@ function Checkout({ lines, shop, visiting, backend, dark, onDone }: { lines: Lin
 /** One line of the summary. */
 function LineRow({ one }: { one: Line }) {
   const { product, line } = one
-  const most = product && sellsMany(product) ? Math.min(MOST_AT_ONCE, product.left ?? MOST_AT_ONCE) : 1
+  // (how many of it one order can hold: shared/rules.ts, `ordersMany`. Dom, 3 Dec, of a piece's line: "Quantity should be
+  // editable here")
+  const most = product && ordersMany(product) ? Math.min(MOST_AT_ONCE, product.left ?? MOST_AT_ONCE) : 1
   const which = whichOf(one)
   const name = product ? titleOf(product) : 'No longer in the store'
   const face = product ? faceOf(product) : null

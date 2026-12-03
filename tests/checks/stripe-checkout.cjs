@@ -181,7 +181,22 @@ const cartFrame = async (t) => {
   await p.waitForTimeout(300)
   c = await read(t)
   const plain = c.lines.find((l) => l.name === 'In Plain Sight')
-  check('“+” on a book makes it Qty 2, at twice its price, and the sums follow; a piece and a chair are one of each (their “+” is asleep)', plain.qty === 'Qty 2' && plain.price === '$110.00' && c.sums.Subtotal === '$1,790.00' && c.sums['Total due'] === '$1,870.00' && !c.lines[0].more && !c.lines.at(-1).more && (await inCart(p)).find((l) => l.product === 'in-plain-sight')?.count === 2, JSON.stringify({ plain, sums: c.sums }))
+  check('“+” on a book makes it Qty 2, at twice its price, and the sums follow; a piece’s “+” and a chair’s are awake too', plain.qty === 'Qty 2' && plain.price === '$110.00' && c.sums.Subtotal === '$1,790.00' && c.sums['Total due'] === '$1,870.00' && c.lines[0].more && c.lines.at(-1).more && (await inCart(p)).find((l) => l.product === 'in-plain-sight')?.count === 2, JSON.stringify({ plain, sums: c.sums }))
+  // (Dom, 3 Dec, of a piece's line in the cart: "Quantity should be editable here". A piece, and a chair, can be had
+  // several at once: the pieces are posted together, and each chair is sent on its own: store/shared/rules.ts, `ordersMany`)
+  await cart.locator('.cx-line', { hasText: 'Becoming Steve Jobs' }).locator('button[aria-label^="One more"]').click()
+  await p.waitForTimeout(300)
+  c = await read(t)
+  const piece = c.lines[0]
+  check('“+” on a piece makes it Qty 2, at twice its price ($680), and the sums follow; what it costs to send does not change', piece.qty === 'Qty 2' && piece.price === '$680.00' && piece.fewer && c.sums.Subtotal === '$2,130.00' && c.sums.Shipping === '$80.00' && c.sums['Total due'] === '$2,210.00' && (await inCart(p))[0]?.count === 2, JSON.stringify({ piece, sums: c.sums }))
+  await cart.locator('.cx-line', { hasText: 'Becoming Steve Jobs' }).locator('button[aria-label^="One fewer"]').click()
+  await cart.locator('.cx-line', { hasText: 'Workspace' }).locator('button[aria-label^="One more"]').click()
+  await p.waitForTimeout(300)
+  c = await read(t)
+  const seat = c.lines.at(-1)
+  check('“−” takes the piece back to one; “+” on a chair makes it Qty 2 at twice its price ($2,600), and each chair’s shipping is charged ($80 becomes $150)', c.lines[0].qty === 'Qty 1' && c.lines[0].price === '$340.00' && !c.lines[0].fewer && seat.qty === 'Qty 2' && seat.price === '$2,600.00' && c.sums.Subtotal === '$3,090.00' && c.sums.Shipping === '$150.00' && c.sums['Total due'] === '$3,240.00', JSON.stringify({ first: c.lines[0], seat, sums: c.sums }))
+  await cart.locator('.cx-line', { hasText: 'Workspace' }).locator('button[aria-label^="One fewer"]').click()
+  await p.waitForTimeout(300)
   await cart.locator('.cx-line', { hasText: 'Chromatic' }).locator('.cx-remove').click()
   await cart.locator('.cx-line', { hasText: 'Workspace' }).locator('.cx-remove').click()
   await p.waitForTimeout(300)
@@ -314,15 +329,16 @@ const cartFrame = async (t) => {
   await many.locator('.ui-slide__thumb').focus()
   for (let n = 1; n < 5; n++) { await many.locator('.ui-slide__thumb').press('ArrowRight'); await p.waitForTimeout(120) }
   row = await many.locator('.ui-own').first().evaluate(A.row)
-  // (this is the longest row there is: a pre-order's, with a price for each copy. Its words are whole, none under its button)
-  const rowWhole = await many.locator('.ui-own .ui-own__says').first().evaluate((says) => ({ whole: says.scrollWidth <= says.clientWidth + 1, under: (() => { const each = says.querySelector('.ui-own__each'); return !!each && each.getBoundingClientRect().top >= says.querySelector('b').getBoundingClientRect().bottom - 2 && each.getBoundingClientRect().bottom <= says.closest('.ui-col').getBoundingClientRect().bottom + 1 })() }))
-  check('its row at five copies says what is due and when it ships, whole, with nothing under its button, and what each copy comes to on a quiet line under that', /^\$[\d,.]+ · Ships in 2–3 weeks \$[\d.]+ each$/.test(row.says ?? '') && rowWhole.whole && rowWhole.under, JSON.stringify({ says: row.says, rowWhole }))
+  // (Dom, 3 Dec: "a standard quantity selection slider without any of the bottom labels (or top labels)". The row says
+  // what is due and how many copies that is for; its words are whole)
+  const rowWhole = await many.locator('.ui-own .ui-own__says').first().evaluate((says) => ({ whole: says.scrollWidth <= says.clientWidth + 1, each: !!says.closest('.ui-own').querySelector('.ui-own__each') }))
+  check('its row at five copies says what is due and how many copies that is for, whole, and nothing more', /^\$[\d,.]+ · 5 copies$/.test(row.says ?? '') && rowWhole.whole && !rowWhole.each, JSON.stringify({ says: row.says, rowWhole }))
   cart = await A.buy(many)
   await p.waitForTimeout(500)
   c = await read(t)
   const rowSum = /^\$([\d,]+(?:\.\d\d)?)/.exec(row.says ?? '')?.[1] ?? ''
   const asDue = rowSum ? `$${rowSum.includes('.') ? rowSum : rowSum + '.00'}` : null
-  check('a book at five copies on its slider: Pre-order puts five in the cart as one line, Qty 5, and what is due is the sum its row said (each copy at the lower price for five, its postage once)', row.button === 'Pre-order' && /each/.test(row.says ?? '') && c.lines.length === 1 && c.lines[0].qty === 'Qty 5' && (await inCart(p))[0]?.count === 5 && !!asDue && c.sums['Total due'] === asDue, JSON.stringify({ row: row.says, line: c.lines[0], sums: c.sums }))
+  check('a book at five copies on its slider: Pre-order puts five in the cart as one line, Qty 5, and what is due is the sum its row said (each copy at the lower price for five, its postage once)', row.button === 'Pre-order' && c.lines.length === 1 && c.lines[0].qty === 'Qty 5' && (await inCart(p))[0]?.count === 5 && !!asDue && c.sums['Total due'] === asDue, JSON.stringify({ row: row.says, line: c.lines[0], sums: c.sums }))
   await t.ctx.close()
 
   // ---- Empty, and narrow

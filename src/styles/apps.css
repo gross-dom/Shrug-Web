@@ -3996,6 +3996,44 @@ button.storeback:focus-visible {
   color-scheme: dark;
 }
 
+/* A slideshow in Own (apps/Store.tsx, `data-show`; store/src/Slideshow.tsx) is the whole window, as a picture is on
+   an Apple TV (Dom, 3 Dec: "This should be full screen (aka apple tv style). The labels can go over the top of it"):
+   the pages are the window's full height, and the bar is over the picture's head, clear, with the lights and the way
+   back in white on the picture's own shade, in either look. (The bar is still where the window is taken hold of.) */
+.ss-window.storewin[data-show] > .ss-window__bar,
+.ss-window.ownwin[data-look='light'][data-show] > .ss-window__bar {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 1;
+  background: none;
+}
+
+.ss-window.storewin[data-show],
+.ss-window.ownwin[data-look='light'][data-show] {
+  --storeback-ink: #fff;
+  --storeback-ink-lit: #fff;
+  --storeback-lit: rgba(255, 255, 255, 0.16);
+  --storeback-ring: #fff;
+}
+
+/* (the way back is on a capsule of the dark glass the slideshow's arrows are, so that it is read on any picture, a
+   pale one too) */
+.ss-window.storewin[data-show] .storeback,
+.ss-window.storewin[data-show] button.storeback:hover {
+  padding: 0 12px 0 6px;
+  border-radius: 16px;
+  background: rgba(12, 12, 13, 0.45);
+  -webkit-backdrop-filter: blur(16px) saturate(180%);
+  backdrop-filter: blur(16px) saturate(180%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), inset 0 0 0 1px rgba(255, 255, 255, 0.1), 0 4px 14px rgba(0, 0, 0, 0.3);
+}
+
+.ss-window.storewin[data-show] button.storeback:hover {
+  background: rgba(12, 12, 13, 0.6);
+}
+
 /* Own (apps/Store.tsx) follows the desk's appearance (Dom, 1 Dec, late: "This app needs to work in dark and light mode, with
    light mode showing the app with a white background style"): dark is the stores' black window, as above, with Cinematic | Gallery | Catalog in its bar's middle (the stores' control, .storeparts); light
    is the same window in white, as a Mac draws a window in its light appearance, its bar and its ground white with

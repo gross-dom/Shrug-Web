@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { domainOf } from '../shared/rules'
 import { DESK } from './desk'
 
@@ -10,8 +10,8 @@ import { DESK } from './desk'
 // Request needs their email, and only that: it is not a log-in. Someone the desk knows (logged in, or who gave
 // My VIP an address this visit: the desk is asked, desk.ts `known`) is asked nothing more and is shown "Request as
 // <their address>" to confirm. Anyone else is asked for an address in place, in one field, in the manner of My
-// VIP's own pane (the label inside it, a round arrow at its end, Return). Then it says once, plainly, that it was
-// requested, and the button rests as "Requested" for the rest of the visit. It reaches Shrug by the site's one way
+// VIP's own pane (the label inside it, a round arrow at its end, Return). Then it says once, plainly, "Thanks. We'll be
+// in touch!" (Dom, 3 Dec), and the button rests as "Requested" for the rest of the visit. It reaches Shrug by the site's one way
 // of writing to it (desk.ts `ask`: src/phone/apps/outbox.ts and api/message.js, in the desktop's folder). In the
 // demo nothing is sent, and the line under it says so, as the demo's own lines do.
 
@@ -81,19 +81,35 @@ export function useRequest(piece: string, send: ((fields: Record<string, string>
   return { step, just, typed, said, field, button, byField, press, submit, type: (next: string) => (setTyped(next), setSaid('')) }
 }
 
-/** The field an address is typed into, in place, and what it says when what was typed is not one. */
-export function AskField({ ask, label = 'Email' }: { ask: ReturnType<typeof useRequest>; label?: string }) {
+/** The field an address is typed into, in place, and what it says when what was typed is not one.
+ *
+ * On a page of the desk it is in the row itself (`inRow`): where the row's words and its button were, at the row's
+ * own height, so that the page keeps its place while it is asked and answered (Dom, 3 Dec: "The right sided panel
+ * shouldn't move up/down based on selections"). What is wrong with what was typed is then said in the row's one line
+ * of notes (AskNote). */
+export function AskField({ ask, label = 'Email', inRow = false }: { ask: ReturnType<typeof useRequest>; label?: string; inRow?: boolean }) {
   if (!ask.byField || (ask.step !== 'typing' && ask.step !== 'sending')) return null
+  const go = (
+    <button type="submit" className="ui-ask__go" aria-label="Request" disabled={!ask.typed.trim() || ask.step === 'sending'}>
+      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+        <path d="M3 8h9M8.5 4l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    </button>
+  )
+  const field = { ref: ask.field, type: 'email', inputMode: 'email', autoComplete: 'email', autoCapitalize: 'none', spellCheck: false, value: ask.typed, 'aria-invalid': !!ask.said || undefined, 'aria-describedby': ask.said ? 'ui-ask-said' : undefined, onChange: (e: ChangeEvent<HTMLInputElement>) => ask.type(e.target.value), disabled: ask.step === 'sending' } as const
+  if (inRow)
+    return (
+      <form className="ui-ask ui-ask--row" onSubmit={(e) => (e.preventDefault(), ask.submit())} noValidate>
+        <input {...field} placeholder={label} aria-label={label} />
+        {go}
+      </form>
+    )
   return (
     <form className="ui-ask" onSubmit={(e) => (e.preventDefault(), ask.submit())} noValidate>
       <label className="ui-ask__field">
-        <input ref={ask.field} type="email" inputMode="email" autoComplete="email" autoCapitalize="none" spellCheck={false} placeholder=" " value={ask.typed} aria-invalid={!!ask.said || undefined} aria-describedby={ask.said ? 'ui-ask-said' : undefined} onChange={(e) => ask.type(e.target.value)} disabled={ask.step === 'sending'} />
+        <input {...field} placeholder=" " />
         <span>{label}</span>
-        <button type="submit" className="ui-ask__go" aria-label="Request" disabled={!ask.typed.trim() || ask.step === 'sending'}>
-          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-            <path d="M3 8h9M8.5 4l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-        </button>
+        {go}
       </label>
       <p className="ui-ask__said" id="ui-ask-said" role="alert">
         {ask.said}
@@ -102,14 +118,32 @@ export function AskField({ ask, label = 'Email' }: { ask: ReturnType<typeof useR
   )
 }
 
-/** What is said once it is requested: plainly, once; and in the demo, that nothing was sent. */
+/** What is said once it is requested (Dom, 3 Dec: "Thanks. We'll be in touch!"). */
+export const THANKS = 'Thanks. We’ll be in touch!'
+
+/** The row's one line of notes, on a page of the desk: what is wrong with what was typed, or that it did not go; and,
+ * once it is requested in the demo, that nothing was sent. Its room is the row's own (app.css, .ui-own--noted), so
+ * nothing moves when it has something to say. */
+export function AskNote({ ask }: { ask: ReturnType<typeof useRequest> }) {
+  return (
+    <p className="ui-ask__note">
+      <span id="ui-ask-said" role="alert">
+        {ask.said}
+      </span>
+      {!ask.said && ask.just === 'demo' && <span>Demo: nothing was sent.</span>}
+    </p>
+  )
+}
+
+/** What is said once it is requested: plainly, once; and in the demo, that nothing was sent. (Where the page is the
+ * store's own on a phone; a page of the desk says it in the row.) */
 export function AskDone({ ask }: { ask: ReturnType<typeof useRequest> }) {
   return (
     <>
       <p className="ui-ask__done" role="status">
         {ask.just ? (
           <>
-            Requested. We’ll write to you about it.
+            {THANKS}
             {ask.just === 'demo' && <small>Demo: nothing was sent.</small>}
           </>
         ) : null}

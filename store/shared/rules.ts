@@ -640,12 +640,15 @@ export function fitPoints(member: Pick<Member, 'points'>, product: Priced, wante
   return points
 }
 
-// ---- More than one of a thing (Niv, 27 Nov: a quantity on books). A book that is bought can be bought
-// several at once; nothing else can (an art piece is one of a numbered edition, and a chair is a chair).
+// ---- More than one of a thing (Niv, 27 Nov: a quantity on books; Dom, 3 Dec, of an art piece in the cart:
+// "Quantity should be editable here"). Anything that is bought outright can be had several at once in one order,
+// unless it is one of a numbered edition (each of those is its own piece). A book's own page asks how many
+// (`sellsMany`); of anything else the cart does, on its line (`ordersMany`).
 // So many of a thing are priced as one thing is, with the price and its floor so many times over: every sum
-// above is then the sum for the lot, on the page and on the server alike. They are posted together, so the
-// postage is charged once. The order says how many in its option ("Quantity: 3"), which is where whoever
-// packs it reads what was chosen.
+// above is then the sum for the lot, on the page and on the server alike. Books and pieces are posted together, so
+// their postage is charged once; a chair is sent on its own, so each chair's shipping is charged, as it would be
+// were they ordered one after another. The order says how many in its option ("Quantity: 3"), which is where
+// whoever packs it reads what was chosen.
 
 // How many copies of a book of Shrug's can be had at once, and what each costs when more are had (Dom, 2 Dec: "The
 // slider that we have inside ArtStore to choose the type of art piece can function as a quantity slider within the
@@ -669,21 +672,24 @@ export const COPY_STEPS: readonly { from: number; off: number }[] = [
 /** How much less each copy is, at this many copies: a share of its price (none, below the first step). */
 export const offFor = (count: number): number => COPY_STEPS.reduce((off, step) => (count >= step.from ? step.off : off), 0)
 
-/** The most of one thing in one order: a book's copies up to one short of a business's order (ENTERPRISE). It was
- * 10 until Dom's slider of 2 Dec. */
+/** The most of one thing in one order: a book's copies up to one short of a business's order (ENTERPRISE), and the
+ * same of anything else. It was 10 until Dom's slider of 2 Dec. */
 export const MOST_AT_ONCE = ENTERPRISE - 1
-/** Whether it can be bought several at once. */
-export const sellsMany = (product: Pick<Product, 'kind' | 'status' | 'points' | 'editionOf'>): boolean => product.kind === 'Book' && wayOf(product) === 'buy' && !product.editionOf
+/** Whether an order can be for several of it: whatever is bought outright and is not one of a numbered edition. */
+export const ordersMany = (product: Pick<Product, 'status' | 'points' | 'editionOf'>): boolean => wayOf(product) === 'buy' && !product.editionOf
+/** Whether its own page asks how many: a book. (Of anything else that can be had in numbers, the cart asks.) */
+export const sellsMany = (product: Pick<Product, 'kind' | 'status' | 'points' | 'editionOf'>): boolean => product.kind === 'Book' && ordersMany(product)
 /** How many were asked for, made good: a whole number from one to the most, and one of anything not sold in numbers. */
 export const countOf = (product: Pick<Product, 'kind' | 'status' | 'points' | 'editionOf'>, asked: unknown): number =>
-  sellsMany(product) && typeof asked === 'number' && Number.isInteger(asked) ? Math.max(1, Math.min(MOST_AT_ONCE, asked)) : 1
+  ordersMany(product) && typeof asked === 'number' && Number.isInteger(asked) ? Math.max(1, Math.min(MOST_AT_ONCE, asked)) : 1
 /** So many of a thing, priced as one thing is: but so many copies of a book, each at its lower price where the
- * count has one (COPY_STEPS, above; a copy's price kept to whole points). */
+ * count has one (COPY_STEPS, above; a copy's price kept to whole points), and so many chairs each with its own
+ * shipping. */
 export const times = <P extends Priced & Partial<Pick<Product, 'kind'>>>(product: P, count: number): P => {
   if (count <= 1) return product
   const off = product.kind === 'Book' ? offFor(count) : 0
   const each = off > 0 && product.points !== null ? Math.round(product.points * (1 - off)) : product.points
-  return { ...product, points: (each ?? 0) * count, floor: product.floor === null ? null : product.floor * count }
+  return { ...product, points: (each ?? 0) * count, floor: product.floor === null ? null : product.floor * count, ...(product.kind === 'Chair' && product.postage ? { postage: product.postage * count } : {}) }
 }
 /** What one copy costs, at this many copies, in cents: its price, or its lower price where the count has one. */
 export const eachCents = (product: Pick<Product, 'points' | 'kind'>, count: number): number => priceCents({ points: product.kind === 'Book' && offFor(count) > 0 && product.points !== null ? Math.round(product.points * (1 - offFor(count))) : product.points })

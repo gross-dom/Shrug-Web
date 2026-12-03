@@ -47,8 +47,9 @@ export function unpacked(note: string | undefined): CartLine[] {
   }
 }
 
-/** One line at the price of the thing as whoever is paying is sent it: so many of it (only a book is sold several
- * at once: `countOf`), its price, its postage, and what is owed for it. */
+/** One line at the price of the thing as whoever is paying is sent it: so many of it (whatever is bought outright and
+ * is not one of a numbered edition can be had several at once: `countOf`), its price, its postage, and what is owed
+ * for it. */
 export function priced(product: Product, line: CartLine) {
   const count = countOf(product, line.count)
   const lot = times(product, count)

@@ -1050,6 +1050,14 @@ html[data-look='light'] .ui-ways {
   --ui-measure: 388px;
 }
 
+/* A panel that scrolls in its place cuts whatever is drawn past its edge, and the slider's thumb starts on its left
+   edge: the ring the keyboard puts round it was cut there. The panel has a little room of its own at each side for
+   such things, taken back from the room beside it, so that everything in it stands exactly where it did */
+.ui-col:not(.co):not(.co-done) {
+  margin-inline: -6px;
+  padding-inline: 6px;
+}
+
 .win .ui-col > .ui-slide,
 .win .ui-col > .ui-own--slid {
   width: min(100%, var(--ui-measure));
@@ -1125,9 +1133,17 @@ html[data-look='light'] .ui-ways {
   outline: none;
 }
 
-.ui-slide__thumb:focus-visible {
+/* (ringed while the keyboard has it, slide.tsx, and not for being pressed: a Mac's slider is not. Dom, 3 Dec, of the
+   ring a press left on it, which the column's edge cut: "This slider is cut off on the left") */
+.ui-slide[data-keyed] .ui-slide__thumb:focus {
   outline: 2px solid var(--text);
   outline-offset: 3px;
+}
+
+/* Counting a book's copies it is the track and the thumb alone (Dom, 3 Dec: "It's just a standard quantity selection
+   slider without any of the bottom labels (or top labels)"): there is no price over it to keep room for */
+.ui-slide--plain {
+  padding-top: 0;
 }
 
 /* Let go, or stepped by a key, the thumb goes to its stop; dragged, it is under the pointer at once */
@@ -1311,27 +1327,39 @@ html[data-look='light'] .ui-ways {
   font-style: normal;
 }
 
-/* What each copy comes to, where so many of a book have a lower price (Product.tsx): a quiet line under what is paid.
-   The row of a book that is counted keeps that line's room at every count (and at twenty, where it has no price), so
-   that the row keeps its height, and the line and the button their places, as the count goes up and down: the line
-   that is paid stays level with the button's middle, 8 down as it is in a row 36 tall */
-.ui-own--counts {
-  align-items: flex-start;
+/* A row with a line of notes under it (Product.tsx: a book that is counted, whose row at twenty asks to be written
+   to; a piece of the Private Collection): what is wrong with an address typed there, or, in the demo, that nothing
+   was sent. The line's room is the row's own at every count and every step, so that nothing on the page moves when
+   it has something to say (Dom, 3 Dec: "The right sided panel shouldn't move up/down based on selections"). */
+.ui-own--noted {
+  position: relative;
+  padding-bottom: 22px;
 }
 
-.ui-own--counts .ui-own__says {
-  box-sizing: border-box;
-  min-height: 46px;
-  padding-top: 8px;
+.ui-own--slid.ui-own--noted {
+  min-height: 58px;
 }
 
-.ui-own__each {
-  display: block;
-  margin-top: 1px;
+.ui-ask__note {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 16px;
+  overflow: hidden;
   color: var(--text-3);
-  font-size: 13px;
-  line-height: 17px;
-  font-variant-numeric: tabular-nums;
+  font: 400 12.5px/16px var(--font);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.ui-ask__note [role='alert'] {
+  color: var(--red);
+}
+
+/* (thanks, where the row's words were, once it is asked) */
+.ui-own__thanks {
+  color: var(--text);
 }
 
 /* An art piece's row is under its slider, and has something in it only while the slider is on a way the piece
@@ -1419,31 +1447,6 @@ html[data-look='light'] .ui-ways {
   text-decoration-thickness: 1px;
 }
 
-/* For a visitor, under the sums: that members pay less, and the way to that price */
-.ui-vip {
-  margin: 0;
-  padding: 0 2px;
-  color: var(--text-2);
-  font: 400 13px/1.4 var(--font);
-}
-
-/* (a button, drawn as a link in the line it is in: nothing of the browser's own button is left on it) */
-.ui-vip .ui-link {
-  display: inline;
-  min-height: 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--text);
-  font: inherit;
-  font-weight: 600;
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 3px;
-  white-space: normal;
-  cursor: pointer;
-}
-
 /* ---- Checkout, in a window (Dom, 30 Nov: pressing Buy "pushes the checkout scroll area on the next screen
    down and cuts off the title") ----
    Its heading, and the way back beside it, stay at the head of the column: where the window is too short for
@@ -1516,10 +1519,6 @@ html[data-look='light'] .ui-ways {
 
   .win .co .ui-card.rows > div {
     padding: 7px 0;
-  }
-
-  .win .co .ui-card.rows .total dd {
-    font-size: 18px;
   }
 
   .win .co .ui-btn {
@@ -2295,27 +2294,28 @@ html[data-tint] .co-select {
   object-fit: cover;
 }
 
-/* A thing's slideshow, from Catalog (Slideshow.tsx; Dom, 2 Dec): it fills the window's pages. Its picture is whole
-   and as large as the room over the foot allows, on the page's own ground, with a round arrow at each side; at the
-   foot the thing's name and which picture of how many at the left, and its row, the price and Own, at the right */
+/* A thing's slideshow, from Catalog (Slideshow.tsx). It is the whole window, as a picture is on an Apple TV (Dom,
+   3 Dec: "This should be full screen (aka apple tv style). The labels can go over the top of it"): the picture covers
+   the window from edge to edge, and everything else is over it. At the foot, on a shade that lets words be read on any
+   picture, the thing's name and which picture of how many at the left, and its row, the price and Own, at the right;
+   a round arrow of dark glass at each side. Its words are white whatever the window's look: they are on a picture,
+   not on the page. (The window's own bar is over the picture's head: src/styles/apps.css, .storewin[data-show].) */
 .ui-show {
+  --text: #fff;
+  --text-2: rgba(255, 255, 255, 0.84);
+  --text-3: rgba(255, 255, 255, 0.62);
   position: absolute;
   inset: 0;
-  display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
-  gap: 18px;
-  padding: 8px var(--edge, 28px) 22px;
-  background: var(--bg);
+  overflow: hidden;
+  background: #000;
+  color-scheme: dark;
   outline: 0;
 }
 
 .ui-show__pic {
-  position: relative;
-  min-height: 0;
+  position: absolute;
+  inset: 0;
   margin: 0;
-  overflow: hidden;
-  border-radius: 22px;
-  background: var(--surface);
 }
 
 .ui-show__pic img {
@@ -2323,27 +2323,53 @@ html[data-tint] .co-select {
   inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: contain;
+  object-fit: cover;
   animation: fade 0.24s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
 }
 
-.ui-show__pic .ui-round {
+/* (the shade: a little at the head, under the window's bar, and more at the foot, under the words) */
+.ui-show__pic::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(to bottom, rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0) 128px),
+    linear-gradient(to top, rgba(0, 0, 0, 0.8), rgba(0, 0, 0, 0.5) 88px, rgba(0, 0, 0, 0) 250px);
+  pointer-events: none;
+}
+
+.ui-show__pic .ui-round,
+html[data-look='light'] .ui-show__pic .ui-round {
   position: absolute;
   top: 50%;
+  z-index: 1;
   margin-top: -22px;
+  background: rgba(12, 12, 13, 0.45);
+  -webkit-backdrop-filter: blur(16px) saturate(180%);
+  backdrop-filter: blur(16px) saturate(180%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.1),
+    0 4px 14px rgba(0, 0, 0, 0.3);
+  color: #f5f5f7;
 }
 
 .ui-show__pic .ui-round.prev {
-  left: 16px;
+  left: 20px;
 }
 
 .ui-show__pic .ui-round.next {
-  right: 16px;
+  right: 20px;
 }
 
 .ui-show__foot {
+  position: absolute;
+  right: var(--edge, 28px);
+  bottom: 24px;
+  left: var(--edge, 28px);
+  z-index: 1;
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: space-between;
   gap: 24px;
 }
@@ -2351,16 +2377,17 @@ html[data-tint] .co-select {
 .ui-show__name {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
   min-width: 0;
+  text-shadow: 0 1px 12px rgba(0, 0, 0, 0.45);
 }
 
 .ui-show__name h1 {
   margin: 0;
   overflow: hidden;
   color: var(--text);
-  font: 600 20px/1.2 var(--font);
-  letter-spacing: -0.016em;
+  font: 600 24px/1.2 var(--font);
+  letter-spacing: -0.02em;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -2375,6 +2402,18 @@ html[data-tint] .co-select {
 .ui-show .ui-own {
   flex: none;
   padding-top: 0;
+}
+
+.ui-show .ui-own__says {
+  text-shadow: 0 1px 12px rgba(0, 0, 0, 0.45);
+}
+
+/* (Own is the white button on a picture in either look) */
+.ui-show .ui-btn.plain:not(.off),
+html[data-look='light'] .ui-show .ui-btn.plain:not(.off) {
+  background: #fff;
+  color: #141414;
+  box-shadow: 0 6px 18px -6px rgba(0, 0, 0, 0.45);
 }
 
 .ui-shop.catalog .ui-prod-cap b {
@@ -2615,6 +2654,53 @@ html[data-look='light'] .ui-hung__frame {
 .ui-ask__go:focus-visible {
   outline: 2px solid var(--text);
   outline-offset: 2px;
+}
+
+/* In a row of the desk's pages (collection.tsx, `inRow`) the field is the row: where its words and its button were,
+   at the button's height and in its shape, the arrow at its end. Nothing under it: what is wrong is said in the
+   row's line of notes (.ui-ask__note) */
+.ui-ask--row {
+  position: relative;
+  flex: 1;
+  flex-direction: row;
+  min-width: 0;
+}
+
+.ui-ask--row input {
+  display: block;
+  width: 100%;
+  height: 36px;
+  padding: 0 42px 0 14px;
+  border: 0;
+  border-radius: 18px;
+  background: var(--surface-2);
+  color: var(--text);
+  font: 400 15px/1.2 var(--font);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.ui-ask--row input::placeholder {
+  color: var(--text-2);
+  opacity: 1;
+}
+
+.ui-ask--row input:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px #0a84ff;
+}
+
+.ui-ask--row input[aria-invalid='true'] {
+  box-shadow: inset 0 0 0 1.5px var(--red);
+}
+
+.ui-ask--row .ui-ask__go {
+  right: 5px;
+  width: 26px;
+  height: 26px;
+}
+
+html[data-look='light'] .ui-ask--row input:focus-visible {
+  box-shadow: inset 0 0 0 2px #0071e3;
 }
 
 .ui-ask__said {

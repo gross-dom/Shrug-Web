@@ -159,7 +159,8 @@ a{color:inherit}
 .ui-qty button:focus-visible{outline:2px solid var(--text); outline-offset:1px}
 .ui-qty output{min-width:26px; text-align:center; font-weight:600; font-variant-numeric:tabular-nums}
 .ui-card.rows .total dt{color:var(--text); font-weight:600}
-.ui-card.rows .total dd{font:600 20px/1.2 var(--font); letter-spacing:-.015em}
+/* (the total's amount is at the size of the amounts over it, and firmer: Dom, 3 Dec, "Make the total price ($$ amount) the same font size as $70 above") */
+.ui-card.rows .total dd{font-weight:600}
 /* How many points to use: a plain range under the Your points row, full by default */
 .ui-card.rows > .range{display:block; padding:0 0 12px; margin-top:-4px}
 .ui-card.rows > .pts:has(+ .range){border-bottom:0}

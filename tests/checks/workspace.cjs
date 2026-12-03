@@ -267,8 +267,8 @@ const check = (name, ok, detail = '') => {
   await p.waitForTimeout(500)
 
   // ---- the chair's own page, to a visitor (Dom, 1 Dec): "Learn More" opens it, and it says what the chair costs
-  // someone who is not logged in, its MSRP, at which they can buy it; that members pay less, with the way to that
-  // price; and at its foot what it comes to and how it stands, beside a small button
+  // someone who is not logged in, its MSRP, at which they can buy it; and at its foot what it comes to and how it
+  // stands, beside a small button. (It said that members pay less, with the way to that price, until 3 Dec.)
   await p.locator(`${W} .fl-btn`).click()
   await f.locator('.ui-col .ui-btn').first().waitFor({ timeout: 20000 })
   await p.waitForTimeout(900)
@@ -278,34 +278,35 @@ const check = (name, ok, detail = '') => {
   check('"Learn More" opens the chair’s own page inside Workspace, for a visitor too: no other window, nothing asked first, a Back to the color, and no balance in the bar', s.view === 'buy' && (await p.evaluate(() => document.querySelector('.wf[data-active]')?.dataset.app)) === 'workspace' && at.path === '/vip/store/' && at.search === '?k=chairs&p=chair-scuderia-red' && s.back === 'Back to Scuderia Red' && s.wallet === null && (await p.locator('.account').count()) === 0, JSON.stringify({ view: s.view, at, back: s.back, wallet: s.wallet }))
   check('a visitor is shown its price, the MSRP: $1,300 for a painted chair, $70 to send it, $1,370 in all', /\| Price \| \$1,300 \| Shipping \| \$70 \| Total \| \$1,370 \|/.test(pg.col) && pg.title === 'Scuderia Red', pg.col)
   check('nothing of a member’s price is on a visitor’s page: no MSRP struck through, no VIP price, no points, and not the figure a member pays', (await f.locator('.ui-card.rows dt').allInnerTexts()).join(' | ') === 'Price | Shipping | Total' && !/\| MSRP \||\| VIP price \||points/i.test(pg.col) && (await f.locator('.ui-card.rows .msrp, .ui-card.rows s').count()) === 0 && !/1,100|1,150/.test(await f.locator('body').innerText()), pg.col)
-  check('under the sums it says that members pay less, with the way to that price: "Log in for the VIP price"; nothing asks them to "enquire"', (await f.locator('.ui-vip').innerText()).replace(/\s+/g, ' ').trim() === 'Members pay less. Log in for the VIP price' && (await f.locator('.ui-vip button').innerText()).trim() === 'Log in for the VIP price' && !/enquire/i.test(pg.col), pg.col)
-  // (the way in is a button drawn as a link, in the line it is in: nothing of the browser's own grey button, its
-  // ground or its border, is left on it)
-  const way = await f.locator('.ui-vip').evaluate((line) => { const b = line.querySelector('button'); const cs = getComputedStyle(b); const l = getComputedStyle(line); return { ground: cs.backgroundColor, border: cs.borderTopWidth, type: cs.fontSize, lineType: l.fontSize, hand: cs.cursor, tall: Math.round(b.getBoundingClientRect().height), oneLine: Math.abs(b.getBoundingClientRect().bottom - line.getBoundingClientRect().bottom) <= 16 } })
-  check('the way to the VIP price is drawn as a link in the line that says so, in the line’s own size of type: it has no ground and no border of its own, as the browser’s own grey button has', /rgba\(0, 0, 0, 0\)|transparent/.test(way.ground) && way.border === '0px' && way.type === way.lineType, JSON.stringify(way))
+  // (Dom, 3 Dec, of the line that stood under the sums, "Members pay less. Log in for the VIP price": "Remove this from
+  // the WS checkout page")
+  check('nothing under the sums says that members pay less, and nothing asks them to log in or to "enquire": the page is the chair’s name, its sums and its row', (await f.locator('.ui-vip').count()) === 0 && !/members pay less|log in|VIP price|enquire/i.test(pg.col), pg.col)
+  // (and of the sums: "Make the total price ($$ amount) the same font size as $70 above")
+  const sumsType = await f.locator('.ui-card.rows').first().evaluate((card) => { const of = (el) => { const cs = getComputedStyle(el); return `${cs.fontSize}/${cs.fontWeight}` }; const dds = [...card.querySelectorAll('dd')]; return { each: dds.map(of), total: of(card.querySelector('.total dd')), shipping: of(dds[dds.length - 2]) } })
+  check('the total’s amount is at the size of the amounts over it, the shipping’s and the price’s, and firmer than they are', sumsType.each.length === 3 && new Set(sumsType.each.map((one) => one.split('/')[0])).size === 1 && sumsType.total.split('/')[1] === '600' && sumsType.shipping.split('/')[1] !== '600', JSON.stringify(sumsType))
   let row = await ownRow()
   check('at the foot of the page is a row: what it comes to and that it is available now at its left, "$1,370 · Available now", and a small button, "Buy", at its right (36 tall, as Own’s is)', row.says === '$1,370 · Available now' && row.button === 'Buy' && small(row) && /\| \$1,370 · Available now \| Buy$/.test(pg.col), JSON.stringify(row))
   check('the chair’s page fits the window, for a visitor', at.over <= 0 && at.wide <= 0, JSON.stringify(at))
   // "Buy" puts the chair in the cart and opens .VIP on it (Dom's third list of 2 Dec: "clicking 'Own' or 'Buy' adds it
   // to cart within the VIP app"): the chair's page is as it was. (stripe-checkout.cjs holds the cart at length)
-  const placesOf = () => f.locator('section.ui-col').first().evaluate((col) => [...col.querySelectorAll('h1, .ui-card.rows, .ui-vip, .ui-own')].map((el) => { const r = el.getBoundingClientRect(); return `${Math.round(r.top)}:${Math.round(r.height)}` }).join(' '))
+  const placesOf = () => f.locator('section.ui-col').first().evaluate((col) => [...col.querySelectorAll('h1, .ui-card.rows, .ui-own')].map((el) => { const r = el.getBoundingClientRect(); return `${Math.round(r.top)}:${Math.round(r.height)}` }).join(' '))
   const placed = await placesOf()
   const chairCart = await A.buy(f)
   await p.waitForTimeout(600)
   let co = await chairCart.locator('.cx').evaluate(A.checkout)
   check('“Buy” puts the chair in the cart and opens .VIP in front, on its cart: the chair by its color, at its price for a visitor, $1,300, with $70 to send it, $1,370 due', (await p.evaluate(() => document.querySelector('.wf[data-active]')?.dataset.app)) === 'myvip' && JSON.stringify(co.lines.map((l) => [l.name, l.price])) === '[["Workspace, Scuderia Red","$1,300.00"]]' && co.sums.Shipping === '$70.00' && co.sums['Total due'] === '$1,370.00', JSON.stringify({ lines: co.lines, sums: co.sums }))
-  check('nothing on the chair’s page moved or turned: its name, the price with the shipping and the total, the way to the VIP price and its row with “Buy” are where they were', (await placesOf()) === placed && (await ownRow()).button === 'Buy' && (await f.locator('.pay-ways').count()) === 0, JSON.stringify({ placed, now: await placesOf() }))
+  check('nothing on the chair’s page moved or turned: its name, the price with the shipping and the total, and its row with “Buy” are where they were', (await placesOf()) === placed && (await ownRow()).button === 'Buy' && (await f.locator('.pay-ways').count()) === 0, JSON.stringify({ placed, now: await placesOf() }))
   await p.evaluate(() => localStorage.removeItem('shrug:cart.v1'))
   await p.locator('.wf[data-app="myvip"] button[aria-label^="Close"]').click({ force: true })
   await p.waitForTimeout(600)
 
-  // ---- the way to the VIP price: the desk's Log In, over the chair's page, and a member's page after it
-  await f.locator('.ui-vip button').click()
+  // ---- the way to the VIP price: the desk's own Log In, in the menu bar, over the chair's page, and a member's page
+  // after it. (The page's own line for it, "Members pay less. Log in for the VIP price", is gone: Dom, 3 Dec)
+  await p.locator('.menubar__login').click()
   await p.waitForTimeout(500)
   const sheet = await p.evaluate(() => ({ up: !!document.querySelector('.account'), head: document.querySelector('.account__head')?.textContent ?? null, lead: document.querySelector('.account__lead')?.textContent ?? null, keyboard: document.activeElement?.type ?? null }))
-  check('"Log in for the VIP price" lets down the desk’s own Log In over the chair’s page, with the keyboard in it', sheet.up && sheet.keyboard === 'email' && (await studio()).view === 'buy', JSON.stringify(sheet))
-  // (the sheet says what it was let down for: not "to enquire", as it did when a chair had no price for a visitor at all)
-  check('and the sheet does not ask them to log in "to enquire": they have been told the price, and it is the VIP price they are logging in for, which is what the sheet is headed', sheet.head === 'Log in for the VIP price' && !/enquire/i.test(`${sheet.head} ${sheet.lead}`), JSON.stringify(sheet))
+  check('the menu bar’s Log In lets down the desk’s own Log In over the chair’s page, with the keyboard in it', sheet.up && sheet.keyboard === 'email' && (await studio()).view === 'buy', JSON.stringify(sheet))
+  check('and the sheet is the desk’s plain one, “Welcome to Shrug VIP”: it does not ask them to log in "to enquire", nor for a price', sheet.head === 'Welcome to Shrug VIP' && !/enquire|price/i.test(`${sheet.head} ${sheet.lead}`), JSON.stringify(sheet))
   await logIn('riley@example.test', '4155550134', 'Riley Chen')
   await f.locator('.ui-card.rows .msrp').waitFor({ timeout: 20000 }).catch(() => {})
   await p.waitForTimeout(600)
@@ -582,7 +583,7 @@ const check = (name, ok, detail = '') => {
   // (Dom, 1 Dec: a store's page opened in a window of its own "shows an old version of the product". It lands on the desk now)
   check('the address of a chair’s page in the frame, opened by itself, lands on the desk with Workspace in front on the page that chair is bought on, in that chair’s color with the way back to its studio; the desk’s address names the chair', ['scuderia-red', 'smurf', 'dazzling-pink'].every((color) => landed[color].at === `/?open=workspace&at=chair-${color}` && landed[color].front === 'workspace' && landed[color].frame === `?k=chairs&p=chair-${color}` && landed[color].back === `Back to ${NAMED[color]}`), JSON.stringify(landed))
   // (nobody is logged in here: the page is a visitor's)
-  check('there too a visitor is shown what each of them costs someone who is not logged in, $1,300, of the eight and of the sixteen alike, with the way to the VIP price and the small button', ['scuderia-red', 'smurf', 'dazzling-pink'].every((color) => /\| Price \| \$1,300 \| Shipping \| \$70 \| Total \| \$1,370 \| Members pay less\. Log in for the VIP price \| \$1,370 · [^|]+ \| Buy$/.test(bought[color].says) && !/\| MSRP \||\| VIP price \||enquire|1,100/i.test(bought[color].says)), JSON.stringify(Object.fromEntries(Object.entries(bought).map(([color, b]) => [color, b.says]))))
+  check('there too a visitor is shown what each of them costs someone who is not logged in, $1,300, of the eight and of the sixteen alike, with the small button, and nothing about what members pay', ['scuderia-red', 'smurf', 'dazzling-pink'].every((color) => /\| Price \| \$1,300 \| Shipping \| \$70 \| Total \| \$1,370 \| \$1,370 · [^|]+ \| Buy$/.test(bought[color].says) && !/\| MSRP \||\| VIP price \||Members pay less|enquire|1,100/i.test(bought[color].says)), JSON.stringify(Object.fromEntries(Object.entries(bought).map(([color, b]) => [color, b.says]))))
   await t.ctx.close()
 
   // ---- a visitor buys a chair (Dom, 1 Dec): at its MSRP, which for Matte Leather is $1,200. The payment makes
@@ -608,7 +609,7 @@ const check = (name, ok, detail = '') => {
   await p.waitForTimeout(900)
   let seen = await page()
   let foot = await ownRow(g)
-  check('Matte Leather, to a visitor, is $1,200, its MSRP: $70 to send it, $1,270 in all, said again at the foot beside the small button, with the way to the VIP price over it', /^Matte Leather \|.*\| Price \| \$1,200 \| Shipping \| \$70 \| Total \| \$1,270 \| Members pay less\. Log in for the VIP price \| \$1,270 · Available now \| Buy$/.test(seen.col) && foot.says === '$1,270 · Available now' && foot.button === 'Buy' && small(foot) && !/1,000|1,050|\| MSRP \||\| VIP price \|/.test(seen.col), seen.col)
+  check('Matte Leather, to a visitor, is $1,200, its MSRP: $70 to send it, $1,270 in all, said again at the foot beside the small button, and nothing about what members pay', /^Matte Leather \|.*\| Price \| \$1,200 \| Shipping \| \$70 \| Total \| \$1,270 \| \$1,270 · Available now \| Buy$/.test(seen.col) && foot.says === '$1,270 · Available now' && foot.button === 'Buy' && small(foot) && !/1,000|1,050|\| MSRP \||\| VIP price \||Members pay less/.test(seen.col), seen.col)
   // ("Buy" puts it in the cart, for a visitor too, asking nothing on the chair's page: the cart asks the email, and who
   // the parcel is for, and where it goes, as Stripe's page does)
   const visitorCart = await A.buy(g)

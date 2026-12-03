@@ -45,7 +45,7 @@ const rooms: Partial<Record<Room, { at: (place: Place) => void; reload: () => vo
 const hosts: Record<string, { at: (place: Place) => void; reload: () => void; dress?: () => Dress | undefined } | undefined> = {}
 const desk: Desk = {
   // Log In is the desk's one sheet, and on a phone the phone's (src/phone/LogIn.tsx): asked for, either comes
-  logIn: (why) => askLogIn(why === 'request' ? 'request' : why === 'price' ? 'price' : why === 'vip' ? 'vip' : null),
+  logIn: (why) => askLogIn(why === 'request' ? 'request' : why === 'price' ? 'price' : null),
   // Points were spent in one room, or someone logged out there: the desk's own figures are asked for again,
   // and so is every other room's, since the balance and the orders are the same ones everywhere
   changed: () => {

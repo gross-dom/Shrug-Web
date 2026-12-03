@@ -4,7 +4,7 @@ import { shotsOf, type Shot } from '../../../store/src/pictures'
 import { keptOf, owned, readyOf, shipsOf, shipsWhen } from '../../../store/src/words'
 import { account, askLogIn } from '../../os/account'
 import { forWhom } from '../../os/forwhom'
-import { useRequest } from '../../../store/src/collection'
+import { THANKS, useRequest } from '../../../store/src/collection'
 import { postToShrug } from './outbox'
 import { looked, useShop } from '../../os/shop'
 import { haptic } from '../native'
@@ -319,7 +319,8 @@ export function ProductPage({ id, back }: { id: string; back: string }) {
         {collected && ask.said && <p className="pd-words pd-ask__said" role="alert">{ask.said}</p>}
         {collected && (
           <p className="pd-words" role="status">
-            {ask.just ? `Requested. We’ll write to you about it.${ask.just === 'demo' ? ' Demo: nothing was sent.' : ''}` : ''}
+            {/* (the store's own words for it, Dom, 3 Dec: "Thanks. We'll be in touch!": store/src/collection.tsx) */}
+            {ask.just ? `${THANKS}${ask.just === 'demo' ? ' Demo: nothing was sent.' : ''}` : ''}
           </p>
         )}
         {product.description && <p className="pd-words">{product.description}</p>}

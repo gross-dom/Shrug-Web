@@ -460,7 +460,7 @@ const five = await call('new', 'pay', 'POST', { product: posted.id, count: 5, po
 check('the price goes down with more copies, by the one table the pages read (a placeholder until Dom gives numbers): five at $38 each, 5% off, with the postage once', five.body.ok && five.body.cents === 5 * 3800 + 500, JSON.stringify(five.body))
 check('no more than nineteen at once (twenty is a business’s order, asked for), each then 10% off, and a number that is not whole is one', tooMany.body.cents === 19 * 3600 + 500 && (await call('new', 'pay', 'POST', { product: posted.id, count: 2.5, points: 0 })).body.cents === 4500 && (await call('new', 'pay', 'POST', { product: posted.id, count: -4, points: 0 })).body.cents === 4500, JSON.stringify(tooMany.body))
 const oneArt = await call('new', 'pay', 'POST', { product: art.id, count: 3, points: 0 })
-check('only a book is sold several at once: three of an art piece is one', oneArt.body.ok ? oneArt.body.cents === 28500 && intents.get(oneArt.body.payment).metadata.count === '1' : oneArt.body.error === 'sold-out', JSON.stringify(oneArt.body))
+check('one of a numbered edition is one order (each has its own number): three of an art piece of an edition is one', oneArt.body.ok ? oneArt.body.cents === 28500 && intents.get(oneArt.body.payment).metadata.count === '1' : oneArt.body.error === 'sold-out', JSON.stringify(oneArt.body))
 const underpaid = await call('new', 'pay', 'POST', { product: posted.id, count: 3, points: 0 })
 Object.assign(intents.get(underpaid.body.payment), { status: 'succeeded', amount_received: 4500 })
 const looked = await call('new', 'order', 'POST', { payment: underpaid.body.payment })
@@ -1412,7 +1412,10 @@ check('the standard card is called VIP, and a metal one its metal and VIP (the b
   check('a visitor’s cart of two things is one payment, of what the store works out they come to: $150 and $5 to send it, and two of a $40 book', vis.body.ok && vis.body.cents === 23500 && vi?.amount === 23500 && intents.size === before.intents + 1 && /^shrug_pay=/.test(jar.cartvis ?? ''), JSON.stringify(vis.body))
   check('the cart is written on the payment, line by line, as the orders will be read from it; with the visitor’s email and name, and no one product of it named as the payment’s', vi.metadata.cart === JSON.stringify([[print.id, '', 1], [novel.id, '', 2]]) && vi.metadata.visitor === '1' && vi.metadata.email === 'cara.cart@example.test' && vi.metadata.buyer === 'Cara Cart' && vi.metadata.count === '2' && !('product' in vi.metadata) && vi.automatic === true, JSON.stringify(vi.metadata))
   const priced = await call('cartvis2', 'pay', 'POST', { lines: [{ product: print.id, count: 3 }], email: 'cara@example.test', shipping: true })
-  check('only a book is sold several at once: three of a piece in a cart is one of it', priced.body.cents === 15500, JSON.stringify(priced.body))
+  // (Dom, 3 Dec, of a piece's line in the cart: "Quantity should be editable here". Whatever is bought outright and is
+  // not one of a numbered edition can be had several at once, shared/rules.ts `ordersMany`; a chair's shipping is each
+  // chair's own)
+  check('a piece that is not of a numbered edition can be had several at once: three in a cart are three times its price, posted once, 3 × $150 and $5', priced.body.cents === 45500, JSON.stringify(priced.body))
   const many = Array.from({ length: 13 }, () => ({ product: novel.id, count: 1 }))
   const refused = {
     empty: (await call('cartno', 'pay', 'POST', { lines: [], email: 'no@example.test', shipping: true })).body.error,
@@ -1424,6 +1427,11 @@ check('the standard card is called VIP, and a metal one its metal and VIP (the b
     noAddress: (await call('cartno', 'pay', 'POST', { lines, email: 'no@example.test' })).body.error,
   }
   check('a cart is refused whole, and nothing is begun, where it is empty or longer than one payment carries, has something the store does not sell to them for money (a chair priced only for members, a thing sold on request), or has no email, or nothing to say where a posted thing goes', JSON.stringify(refused) === JSON.stringify({ empty: 'cart', long: 'cart', unknown: 'hidden', hiddenPrice: 'anon', onRequest: 'anon', noEmail: 'email', noAddress: 'address' }) && intents.size === before.intents + 2, JSON.stringify(refused))
+  const numbered = rec(T.products, { [P.name]: 'Cart Edition', [P.kind]: 'Art', [P.status]: 'Available', [P.visibleTo]: ['Everyone'], [P.points]: 1500, [P.postage]: 5, [P.editionOf]: 50, [P.left]: 50, [P.needsAddress]: true, [P.place]: 62 })
+  const seat = rec(T.products, { [P.name]: 'Cart Chair', [P.kind]: 'Chair', [P.status]: 'Available', [P.visibleTo]: ['Everyone'], [P.points]: 10000, [P.msrp]: 1200, [P.postage]: 70, [P.needsAddress]: true, [P.place]: 63 })
+  const oneOfAn = await call('cartvis3', 'pay', 'POST', { lines: [{ product: numbered.id, count: 3 }], email: 'cara@example.test', shipping: true })
+  const twoSeats = await call('cartvis4', 'pay', 'POST', { lines: [{ product: seat.id, count: 2 }], email: 'cara@example.test', shipping: true })
+  check('one of a numbered edition is still one, however many the cart says; and two chairs are two prices and two shippings, 2 × $1,200 and 2 × $70', oneOfAn.body.cents === 15500 && twoSeats.body.cents === 254000, JSON.stringify([oneOfAn.body, twoSeats.body]))
   check('until Stripe says it arrived, nothing is made of it', (await call('cartvis', 'order', 'POST', { payment: vis.body.payment })).body.error === 'unpaid' && ordersOf(vis.body.payment).length === 0)
   Object.assign(vi, { status: 'succeeded', amount_received: 23500, shipping: { name: 'Cara Cart', address: { line1: '8 Example Lane', city: 'Austin', state: 'TX', postal_code: '78701', country: 'US' } } })
   const handed = await call('cartvis', 'order', 'POST', { payment: vis.body.payment })

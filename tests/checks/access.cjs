@@ -319,10 +319,8 @@ const TABLE = {
       check(`${T.says}: nothing is taken off it for points, whatever their account has: with the $70 that sends it, it comes to ${T.chairComes}, which is said again beside the button, “Buy”, and no row of the page says points`, !/points?\b|\bpts\b/i.test(page.says) && page.says.includes(`| ${T.chair} | Shipping | $70 | Total | ${T.chairComes} |`) && page.foot === `${T.chairComes} · Available now` && page.button === 'Buy', JSON.stringify(page))
     } else {
       check('a visitor: its own page says what it costs someone who is not logged in, its MSRP: $1,300 for a painted chair and $70 to send it, $1,370, which they can buy it at; nothing of a member’s price or of points is on it', page.says.includes(`| ${T.chair} | Shipping | $70 | Total | ${T.chairComes} |`) && page.struck === '' && !/\| MSRP \||\| VIP price \||points|1,100|enquire/i.test(page.says) && page.foot === `${T.chairComes} · Available now` && page.button === 'Buy', JSON.stringify(page))
-      check('a visitor: it says that members pay less, with the way to that price, “Log in for the VIP price”', page.vip === 'Members pay less. Log in for the VIP price', String(page.vip))
-      await p.frameLocator(`${WIN('workspace')} iframe`).locator('.ui-vip button').click(); await p.waitForTimeout(500)
-      check('a visitor: pressed, it lets Log In down', (await p.locator('.account input[type=email]').count()) === 1 && (await sheet(p)).head !== null, JSON.stringify(await sheet(p)))
-      await p.keyboard.press('Escape'); await p.waitForTimeout(400)
+      // (Dom, 3 Dec, of "Members pay less. Log in for the VIP price": "Remove this from the WS checkout page")
+      check('a visitor: nothing on it says that members pay less, or asks them to log in', page.vip === null && !/members pay less|log in/i.test(page.says), page.says)
     }
     // ---- Paying for the chair: every level's "Buy" puts it in .VIP's cart (Dom's third list of 2 Dec), at what this
     // level pays. No code or referral email is entered at any level any more: the store's rules and server keep them

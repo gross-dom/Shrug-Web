@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
-import { asksAddress, discounted, dueCents, eachCents, ENTERPRISE, finishOf, fitPoints, fmtCents, fmtPoints, has, MOST_AT_ONCE, mostPoints, msrpOver, numberOf, offFor, onFile, pieces, POINTS, postageCents, priceCents, promoName, promoRow, sellsMany, soldOut, times, waysOf, wayOf, type Address, type Order, type Product, type Promo } from '../shared/rules'
+import { asksAddress, discounted, dueCents, ENTERPRISE, finishOf, fitPoints, fmtCents, fmtPoints, has, MOST_AT_ONCE, mostPoints, msrpOver, numberOf, onFile, pieces, POINTS, postageCents, priceCents, promoName, promoRow, sellsMany, soldOut, times, waysOf, wayOf, type Address, type Order, type Product, type Promo } from '../shared/rules'
 import { linesOf, NO_ADDRESS, partsOf, whole as wholeAddress } from '../shared/address'
 import { crossed, placesOf } from '../shared/slide'
 import { madeToOrder } from '../shared/colors'
@@ -15,7 +15,7 @@ import { aboutOf, faceOf, pagesOf, shotsOf, sidesOf, stopsOf, tileSizes, wholeSi
 
 import { linkTo, nameIn, ownTab, SOLO, titleOf } from './room'
 import { Slide, type Slid } from './slide'
-import { AskDone, AskField, useRequest } from './collection'
+import { AskDone, AskField, AskNote, THANKS, useRequest } from './collection'
 import { badgeOf, editionOf, keptOf, offCents, owned, pointsOf, readyOf, shipsOf, shipsWhen, shortOf } from './words'
 
 // One product to a screen: its pictures, then what it is and what it costs this member. The arrows on the
@@ -620,19 +620,17 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
   // A book of Shrug's: the same slider, counting copies (Dom, 2 Dec: "The slider that we have inside ArtStore to choose
   // the type of art piece can function as a quantity slider within the books app. Max is enterprise, which changes
   // the button to contact us. Max is 20 books", and "the price can go down"). A stop for each count from one at its
-  // left to twenty at its right; over the thumb the count and what that many come to, postage and all; under the
-  // track "1", a mark with its number where each copy's price goes down (shared/rules.ts, COPY_STEPS: a PLACEHOLDER
-  // until Dom gives the numbers), and "Enterprise" at the end. To a screen reader "3 copies, $125"
+  // left to twenty at its right, and that is all of it: the track and the thumb (Dom, 3 Dec: "Simply this massively.
+  // It's just a standard quantity selection slider without any of the bottom labels (or top labels)"). How many, and
+  // what they come to, postage and all, is said in the row under it, where the price already was: "$125 · 3 copies";
+  // at twenty, "20 or more copies". Each copy's price goes down at the counts shared/rules.ts names (COPY_STEPS: a
+  // PLACEHOLDER until Dom gives the numbers). To a screen reader the slider says "3 copies, $125"
   const countsCopies = !phone && product.kind === 'Book' && !product.link && many && way === 'buy' && !out && !done && !product.priceHidden
   const copyStops = countsCopies
     ? Array.from({ length: ENTERPRISE }, (_, i) => {
         const n = i + 1
         const sum = dueCents(discounted(times(product, n), entered.promo), 0)
-        const said = sum === 0 ? 'Free' : fmtCents(sum)
-        const stepped = n > 1 && n < ENTERPRISE && offFor(n) !== offFor(n - 1)
-        return n < ENTERPRISE
-          ? { label: `${n} ${n === 1 ? 'copy' : 'copies'}`, at: i / (ENTERPRISE - 1), price: said, over: `${n} · ${said}`, word: n === 1 ? '1' : stepped ? String(n) : undefined, quiet: n !== 1 && !stepped }
-          : { label: `${ENTERPRISE} or more copies`, at: 1, price: '', over: `${ENTERPRISE}+`, word: 'Enterprise' }
+        return n < ENTERPRISE ? { label: `${n} ${n === 1 ? 'copy' : 'copies'}`, at: i / (ENTERPRISE - 1), price: sum === 0 ? 'Free' : fmtCents(sum) } : { label: `${ENTERPRISE} or more copies`, at: 1, price: '' }
       })
     : []
   /** The slider moved: on a count, that many (and at twenty, a business's order). */
@@ -643,7 +641,7 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
     setCopies(n)
     if (n < ENTERPRISE) howMany(n)
   }
-  const copySlider = countsCopies && <Slide name="How many copies" stops={copyStops} slid={copySlid} onSlide={countBy} />
+  const copySlider = countsCopies && <Slide name="How many copies" stops={copyStops} slid={copySlid} onSlide={countBy} plain />
   /** Twenty or more: no price, and "Contact us", which begins the store's request (collection.tsx) for so many. */
   const enterprise = countsCopies && copies >= ENTERPRISE
   // …and over it, the switch between the ways it is sold, back where it stood before the slider came (Dom, 2 Dec:
@@ -777,26 +775,40 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
   // (a book's is what will be paid, the book and the postage together, as the sums it had said in all: Dom's "$60",
   // $55 and $5)
   const figure = way === 'buy' && !product.priceHidden ? (shelfBook || chair ? total : price === 0 ? 'Free' : fmtCents(priceCents(product))) : ''
-  /** What each copy comes to, where so many have a lower price (a book of Shrug's). */
-  const each = countsCopies && !enterprise && offFor(count) > 0 ? `${fmtCents(eachCents(product, count))} each` : ''
   /** A piece's row, or a book's, or a chair's: its price and how it stands, with its button beside it. (Pressed, the
-   * thing goes in the cart: the row stays as it is.) */
+   * thing goes in the cart: the row stays as it is.) Of a book that is counted the row says how many, once it is more
+   * than one, where it says how it stands: "$125 · 3 copies" (the slider over it says nothing itself: Dom, 3 Dec). */
   const turnRow = (show: boolean, slid = true) => (
-    <div className={`ui-own${slid ? ' ui-own--slid' : ''}${countsCopies ? ' ui-own--counts' : ''}`}>
+    <div className={`ui-own${slid ? ' ui-own--slid' : ''}${countsCopies ? ' ui-own--noted' : ''}`}>
       {show && (
         <>
           <p className="ui-own__says">
             {figure && <b>{figure}</b>}
             {figure && <i aria-hidden="true"> · </i>}
-            <span>{stands}</span>
-            {/* (where so many copies have a lower price, what each comes to, quietly under what is paid: beside it the
-                line was longer than the row has room for, and ran under the button. The row of a book that is counted
-                keeps that line's room at every count, app.css, so nothing moves as the count goes up and down) */}
-            {each && <span className="ui-own__each">{each}</span>}
+            <span>{countsCopies && count > 1 ? `${count} copies` : stands}</span>
           </p>
           {press}
         </>
       )}
+    </div>
+  )
+  /** A row that asks (a business's order of a book; a piece of the Private Collection): what it says, and its button;
+   * while an address is typed, the field for it where both were, at the row's own height; once it is asked, thanks
+   * where its words were. And its one line of notes, in room that is the row's own at every step, so that nothing on
+   * the page moves for any of it (Dom, 3 Dec: "The right sided panel shouldn't move up/down based on selections"). */
+  const askRow = (asking: ReturnType<typeof useRequest>, says: ReactNode, button: ReactNode, classes = '') => (
+    <div className={`ui-own ui-own--kept ui-own--noted${classes}`}>
+      {asking.byField && (asking.step === 'typing' || asking.step === 'sending') ? (
+        <AskField ask={asking} inRow />
+      ) : (
+        <>
+          <p className="ui-own__says" role="status">
+            {asking.just ? <span className="ui-own__thanks">{THANKS}</span> : says}
+          </p>
+          {button}
+        </>
+      )}
+      <AskNote ask={asking} />
     </div>
   )
   // (and a business's order of a book, twenty copies or more)
@@ -812,22 +824,16 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
     enterprise ? (
       // (twenty or more: the row says so, with no price, and its button is "Contact us": the request, as the Private
       // Collection's is, for so many copies of this book. In the demo nothing is sent)
-      <>
-        <div className="ui-own ui-own--slid ui-own--kept ui-own--bulk ui-own--counts">
-          <p className="ui-own__says">
-            <span>
-              {ENTERPRISE} or more copies
-            </span>
-          </p>
-          {bulk.step === 'typing' ? null : (
-            <button type="button" className={`ui-btn plain${bulk.step === 'done' ? ' off' : ''}`} data-busy={bulk.step === 'sending' || undefined} disabled={bulk.step === 'done' || bulk.step === 'sending'} onClick={bulk.press}>
-              {bulk.button}
-            </button>
-          )}
-        </div>
-        <AskField ask={bulk} />
-        <AskDone ask={bulk} />
-      </>
+      askRow(
+        bulk,
+        <span>
+          {ENTERPRISE} or more copies
+        </span>,
+        <button type="button" className={`ui-btn plain${bulk.step === 'done' ? ' off' : ''}`} data-busy={bulk.step === 'sending' || undefined} disabled={bulk.step === 'done' || bulk.step === 'sending'} onClick={bulk.press}>
+          {bulk.button}
+        </button>,
+        ' ui-own--slid ui-own--bulk',
+      )
     ) : (
       turnRow(true)
     )
@@ -846,28 +852,13 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
       {ask.button}
     </button>
   )
-  const keptRow = (
+  const keptRow = askRow(
+    ask,
     <>
-      <div className="ui-own ui-own--kept">
-        <p className="ui-own__says">
-          <b>{mark}</b> <span>{named.join(' ')}</span>
-        </p>
-        {ask.step === 'typing' ? null : keptPress}
-      </div>
-      <AskField ask={ask} />
-      <AskDone ask={ask} />
-    </>
+      <b>{mark}</b> <span>{named.join(' ')}</span>
+    </>,
+    keptPress,
   )
-  /** For a visitor looking at something a member pays less for: the way to that price. */
-  const vip = visiting && way === 'buy' && !!product.msrp && !product.priceHidden && !done && (
-    <p className="ui-vip">
-      Members pay less.{' '}
-      <button type="button" className="ui-link" onClick={() => (DESK ? DESK.logIn('vip') : window.location.assign(`${CARD}?signin=store`))}>
-        Log in for the VIP price
-      </button>
-    </p>
-  )
-
   /** What is said under a thing's name: the line that says what it is (of a book that is somebody else's, a
    * paragraph to read: Dom, 1 Dec, "use the short description of the book found on Amazon"; shared/loved.ts).
    * Under an art piece's it is its line, where the catalogue has one, and then its size (Dom, 2 Dec: "Re-add the
@@ -1264,7 +1255,6 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
             {swatches}
             {!art && !shelfBook && !elsewhere && way !== 'reserve' && !product.priceHidden && sums(true, true)}
             {said}
-            {vip}
             {collected ? keptRow : art || chair || shelfBook ? own : press}
             {caption && <p className="t-sm t-3">{caption}</p>}
           </section>

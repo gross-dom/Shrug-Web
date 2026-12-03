@@ -1010,15 +1010,19 @@ const check = (name, ok, detail = '') => {
         const thumb = slide.querySelector('[role=slider]')
         const own = col.querySelector('.ui-own')
         const name = col.querySelector('.ui-name').getBoundingClientRect()
+        const at = (el) => { const r = el.getBoundingClientRect(); return `${Math.round(r.top * 2) / 2}+${Math.round(r.height * 2) / 2}` }
         return {
           named: thumb.getAttribute('aria-label'), range: `${thumb.getAttribute('aria-valuemin')}-${thumb.getAttribute('aria-valuemax')}`, now: +thumb.getAttribute('aria-valuenow'), text: thumb.getAttribute('aria-valuetext'),
-          over: slide.querySelector('.ui-slide__price')?.textContent ?? null, words: [...slide.querySelectorAll('.ui-slide__words span')].map((el) => el.textContent).join(' | '), beads: slide.querySelectorAll('.ui-slide__track i').length,
+          // (it is the track and the thumb alone: no price over the thumb, no words under the track, no beads on it)
+          plain: slide.classList.contains('ui-slide--plain'), over: slide.querySelector('.ui-slide__over, .ui-slide__price')?.textContent ?? null, words: [...slide.querySelectorAll('.ui-slide__words span')].map((el) => el.textContent).join(' | '), beads: slide.querySelectorAll('.ui-slide__track i').length, tall: Math.round(slide.getBoundingClientRect().height),
           between: slide.getBoundingClientRect().top >= name.bottom && !!own && own.getBoundingClientRect().top >= slide.getBoundingClientRect().bottom,
           row: own?.querySelector('.ui-own__says')?.innerText.replace(/\s+/g, ' ').trim() ?? null, button: own?.querySelector('.ui-btn')?.textContent.trim() ?? null,
-          // (the row's words are whole, none under its button; and the price for each copy, where there is one, is a line under what is paid)
+          // (the row's words are whole, none under its button)
           whole: (() => { const says = own?.querySelector('.ui-own__says'); return !says || says.scrollWidth <= says.clientWidth + 1 })(),
-          eachUnder: (() => { const says = own?.querySelector('.ui-own__says'); const each = says?.querySelector('.ui-own__each'); return each ? each.getBoundingClientRect().top >= says.querySelector('b').getBoundingClientRect().bottom - 2 && Math.abs(each.getBoundingClientRect().left - says.getBoundingClientRect().left) <= 1 : null })(),
-          rowTall: own ? Math.round(own.getBoundingClientRect().height) : null, buttonTop: own?.querySelector('.ui-btn') ? Math.round(own.querySelector('.ui-btn').getBoundingClientRect().top - own.getBoundingClientRect().top) : null,
+          // (where everything stands: the panel, its name, the slider and the row; and the row's button in it)
+          place: [col, col.querySelector('.ui-name'), slide, own].map((el) => (el ? at(el) : '-')).join(' ') + ` scrolls:${col.scrollHeight > col.clientHeight}`, buttonTop: own?.querySelector('.ui-btn') ? Math.round(own.querySelector('.ui-btn').getBoundingClientRect().top - own.getBoundingClientRect().top) : null,
+          // (the ring: only while the keyboard has it, and whole inside the panel, which cuts whatever is past its edge)
+          ringed: slide.hasAttribute('data-keyed') && getComputedStyle(thumb).outlineStyle !== 'none', ringRoom: Math.round((thumb.getBoundingClientRect().left - col.getBoundingClientRect().left) * 2) / 2,
         }
       })
     // (the table the store's rules keep, read from where it is kept: a PLACEHOLDER until Dom gives the numbers)
@@ -1027,8 +1031,18 @@ const check = (name, ok, detail = '') => {
     const offAt = (n) => STEPS.reduce((off, step) => (n >= step.from ? step.off : off), 0)
     const dollars = (cents) => `$${(cents / 100).toFixed(cents % 100 ? 2 : 0)}`
     const opens = await copiesNow()
-    check('between its words and its row is the slider a piece has, counting copies: “How many copies”, twenty stops from one, at one to begin with; under its track “1”, a mark with its number where each copy’s price goes down, and “Enterprise” at the end; over the thumb the count and what it comes to; read out as “1 copy, $45”', !!opens && opens.named === 'How many copies' && opens.range === '0-19' && opens.now === 0 && opens.text === '1 copy, $45' && opens.over === '1 · $45' && opens.words === ['1', ...STEPS.map((x) => String(x.from)), 'Enterprise'].join(' | ') && opens.beads === STEPS.length + 2 && opens.between, JSON.stringify({ opens, STEPS }))
+    // (Dom, 3 Dec, of the slider as it was, with "1 · $45" over its thumb and "1 5 10 Enterprise" under its track: "Simply
+    // this massively. It's just a standard quantity selection slider without any of the bottom labels (or top labels)")
+    check('between its words and its row is a plain slider, counting copies: “How many copies”, twenty stops from one, at one to begin with; it is the track and the thumb and nothing else, no words under it, nothing over the thumb and no beads, 28 tall; read out as “1 copy, $45”', !!opens && opens.named === 'How many copies' && opens.range === '0-19' && opens.now === 0 && opens.text === '1 copy, $45' && opens.plain && opens.over === null && opens.words === '' && opens.beads === 0 && opens.tall === 28 && opens.between, JSON.stringify({ opens, STEPS }))
     const thumb = k.locator('.ui-slide__thumb')
+    // ("This slider is cut off on the left": the ring a press left round the thumb, which the panel's edge cut. A press
+    // of the pointer leaves no ring; the keyboard's ring is whole, the panel having room for it at its side)
+    const run0 = await k.locator('.ui-slide__run').boundingBox()
+    await p.mouse.click(run0.x + 11, run0.y + run0.height / 2); await p.waitForTimeout(300)
+    const pressed = await copiesNow()
+    await thumb.press('ArrowRight'); await thumb.press('ArrowLeft'); await p.waitForTimeout(350)
+    const keyedAtOne = await copiesNow()
+    check('pressed with the pointer the thumb has the keys and no ring; moved by a key it is ringed, and at one copy, at the panel’s left, the ring is whole: the panel has 6 of room there for its 5', pressed.now === 0 && !pressed.ringed && (await thumb.evaluate((el) => el === document.activeElement)) && keyedAtOne.now === 0 && keyedAtOne.ringed && keyedAtOne.ringRoom >= 5, JSON.stringify({ pressed: [pressed.ringed, pressed.ringRoom], keyed: [keyedAtOne.ringed, keyedAtOne.ringRoom] }))
     await thumb.focus()
     const said = []
     for (let n = 2; n <= 19; n++) { await thumb.press('ArrowRight'); await p.waitForTimeout(120); said.push(await copiesNow()) }
@@ -1037,12 +1051,11 @@ const check = (name, ok, detail = '') => {
     const each1 = 4000
     const post = 500
     const expected = (n) => n * Math.round((each1 * (1 - offAt(n))) / 10) * 10 + post
-    const wrong = said.map((x, i) => ({ n: i + 2, x })).filter(({ n, x }) => x.text !== `${n} copies, ${dollars(expected(n))}` || x.over !== `${n} · ${dollars(expected(n))}` || !x.row.startsWith(`${dollars(expected(n))} · `) || (offAt(n) > 0) !== /each/.test(x.row) || (offAt(n) > 0) !== (x.eachUnder === true) || !x.whole || x.button !== 'Buy')
-    check('the right arrow counts up a copy at a time to nineteen, and what they come to goes down by the table, postage once: two are $85; from 5 each is 5% less, from 10, 10% less (the placeholder table, store/shared/rules.ts); the row says what will be paid and how it stands and, where the price for each copy is lower, that price on a quiet line under it ("$271 · Available now", "$38 each"); the row’s words are whole at every count, none under its button', two?.text === '2 copies, $85' && wrong.length === 0 && said[5].row === `${dollars(expected(7))} · Available now ${dollars(Math.round((each1 * (1 - offAt(7))) / 10) * 10)} each`, JSON.stringify({ two: two?.text, wrong: wrong.slice(0, 3), seven: said[5]?.row }))
-    check('…and nothing moves as the count goes up and down: the row is one height at every count, its button in one place, with or without a price for each copy', new Set([opens, ...said].map((x) => `${x.rowTall}/${x.buttonTop}`)).size === 1, JSON.stringify([...new Set([opens, ...said].map((x) => `${x.rowTall}/${x.buttonTop}`))]))
+    const wrong = said.map((x, i) => ({ n: i + 2, x })).filter(({ n, x }) => x.text !== `${n} copies, ${dollars(expected(n))}` || x.over !== null || x.row !== `${dollars(expected(n))} · ${n} copies` || !x.whole || x.button !== 'Buy')
+    check('the right arrow counts up a copy at a time to nineteen, and what they come to goes down by the table, postage once: two are $85; from 5 each is 5% less, from 10, 10% less (the placeholder table, store/shared/rules.ts); the row says what will be paid and how many, "$271 · 7 copies", where at one copy it says how it stands; the row’s words are whole at every count, none under its button', two?.text === '2 copies, $85' && two?.row === '$85 · 2 copies' && wrong.length === 0 && said[5].row === `${dollars(expected(7))} · 7 copies`, JSON.stringify({ two: two?.text, wrong: wrong.slice(0, 3), seven: said[5]?.row }))
     await thumb.press('ArrowRight'); await p.waitForTimeout(400)
     const twenty = await copiesNow()
-    check('at twenty, “Enterprise”, the row has no price: it says “20 or more copies”, and its button is “Contact us”; read out as “20 or more copies”', twenty.text === '20 or more copies' && twenty.over === '20+' && twenty.row === '20 or more copies' && twenty.button === 'Contact us' && !/\$/.test(twenty.row), JSON.stringify(twenty))
+    check('at twenty the row has no price: it says “20 or more copies”, and its button is “Contact us”; read out as “20 or more copies”', twenty.text === '20 or more copies' && twenty.over === null && twenty.row === '20 or more copies' && twenty.button === 'Contact us' && !/\$/.test(twenty.row), JSON.stringify(twenty))
     // (Page Up and Page Down go five at a time, and Home and End to the ends)
     const keyed = []
     for (const key of ['Home', 'PageUp', 'PageUp', 'PageDown', 'End', 'PageDown', 'Home', 'PageDown']) { await thumb.press(key); await p.waitForTimeout(150); keyed.push(`${key}: ${(await copiesNow()).now + 1}`) }
@@ -1058,25 +1071,39 @@ const check = (name, ok, detail = '') => {
     await p.mouse.up()
     await p.waitForTimeout(400)
     const draggedTo = await copiesNow()
-    check('by the pointer: pressed at its end it is twenty, “Contact us”; dragged back to the third stop it is three copies, $125, with Buy', pressedEnd.now === 19 && pressedEnd.button === 'Contact us' && draggedTo.now === 2 && draggedTo.text === '3 copies, $125' && draggedTo.button === 'Buy', JSON.stringify({ pressedEnd, draggedTo }))
+    check('by the pointer: pressed at its end it is twenty, “Contact us”; dragged back to the third stop it is three copies, $125, with Buy', pressedEnd.now === 19 && pressedEnd.button === 'Contact us' && draggedTo.now === 2 && draggedTo.text === '3 copies, $125' && draggedTo.row === '$125 · 3 copies' && draggedTo.button === 'Buy', JSON.stringify({ pressedEnd, draggedTo }))
     // ("Contact us" begins the store's request, the Private Collection's, for so many copies of this book: an address,
-    // and it says once that it is requested; in the demo nothing is sent)
+    // typed where the row's words and button were; then thanks, where its words were, Dom, 3 Dec: "Requested. We'll
+    // write to you about it. → Thanks. We'll be in touch!"; in the demo nothing is sent, and its one line of notes says so)
     await thumb.focus(); await thumb.press('End'); await p.waitForTimeout(300)
     await k.locator('.ui-own--bulk .ui-btn').click(); await p.waitForTimeout(400)
-    const asked = await k.locator('.ui-col').first().evaluate((col) => ({ field: !!col.querySelector('.ui-ask input[type=email]'), focused: document.activeElement?.type === 'email', button: col.querySelector('.ui-own--bulk .ui-btn')?.textContent.trim() ?? null }))
+    const bulkNow = () => k.locator('.ui-col').first().evaluate((col) => { const row = col.querySelector('.ui-own--bulk'); const field = row?.querySelector('.ui-ask input[type=email]'); return { field: field ? { in: 'the row', tall: Math.round(field.getBoundingClientRect().height), focused: document.activeElement === field, named: field.getAttribute('aria-label'), invalid: field.getAttribute('aria-invalid') === 'true' } : null, says: row?.querySelector('.ui-own__says')?.innerText.replace(/\s+/g, ' ').trim() ?? null, note: row?.querySelector('.ui-ask__note')?.innerText.replace(/\s+/g, ' ').trim() ?? null, alert: row?.querySelector('.ui-ask__note [role=alert]')?.textContent.trim() ?? null, button: row?.querySelector('.ui-btn')?.textContent.trim() ?? null, under: col.querySelectorAll('.ui-ask__done, .ui-ask__said').length } })
+    const asked = await bulkNow()
+    const stood = [(await copiesNow()).place]
+    let mistyped = null
     let requested = null
     if (asked.field) {
-      await k.locator('.ui-ask input[type=email]').fill('sam@example.com')
-      await k.locator('.ui-ask input[type=email]').press('Enter')
-      await k.locator('.ui-ask__done:has-text("Requested")').waitFor({ timeout: 10000 }).catch(() => {})
-      requested = await k.locator('.ui-col').first().evaluate((col) => ({ done: col.querySelector('.ui-ask__done')?.innerText.replace(/\s+/g, ' ').trim() ?? '', button: col.querySelector('.ui-own--bulk .ui-btn')?.textContent.trim() ?? null }))
+      await k.locator('.ui-own--bulk .ui-ask input[type=email]').fill('nope')
+      await k.locator('.ui-own--bulk .ui-ask input[type=email]').press('Enter'); await p.waitForTimeout(300)
+      mistyped = await bulkNow()
+      stood.push((await copiesNow()).place)
+      await k.locator('.ui-own--bulk .ui-ask input[type=email]').fill('sam@example.com')
+      await k.locator('.ui-own--bulk .ui-ask input[type=email]').press('Enter')
     } else {
       // (someone the desk knows is asked to confirm the address it has)
       await k.locator('.ui-own--bulk .ui-btn').click()
-      await k.locator('.ui-ask__done:has-text("Requested")').waitFor({ timeout: 10000 }).catch(() => {})
-      requested = await k.locator('.ui-col').first().evaluate((col) => ({ done: col.querySelector('.ui-ask__done')?.innerText.replace(/\s+/g, ' ').trim() ?? '', button: col.querySelector('.ui-own--bulk .ui-btn')?.textContent.trim() ?? null }))
     }
-    check('“Contact us” begins the store’s request for twenty or more copies: an address is asked for (or the one the desk knows confirmed), and then it says once, plainly, that it is requested, and in the demo that nothing was sent; the button rests as Requested', (asked.field || /^Contact us as /.test(asked.button ?? '')) && /^Requested\. We’ll write to you about it\./.test(requested.done) && /Demo: nothing was sent/.test(requested.done) && requested.button === 'Requested', JSON.stringify({ asked, requested }))
+    await k.locator('.ui-own--bulk .ui-own__thanks').waitFor({ timeout: 10000 }).catch(() => {})
+    await p.waitForTimeout(300)
+    requested = await bulkNow()
+    stood.push((await copiesNow()).place)
+    check('“Contact us” begins the store’s request for twenty or more copies: an address is asked for in the row itself, a field 36 tall where its words and button were, named “Email”, with the keys (or the one the desk knows is confirmed); what is not an address is said in the row’s line of notes, and nothing is put under the row for it', (asked.field ? asked.field.tall === 36 && asked.field.focused && asked.field.named === 'Email' && asked.says === null && asked.button === null && mistyped?.field?.invalid === true && mistyped.alert === 'That isn’t an email address.' : /^Contact us as /.test(asked.button ?? '')) && asked.under === 0 && requested.under === 0, JSON.stringify({ asked, mistyped }))
+    check('…and then it says “Thanks. We’ll be in touch!” where the row’s words were, once, and in the demo that nothing was sent; the button rests as Requested', requested.says === 'Thanks. We’ll be in touch!' && requested.note === 'Demo: nothing was sent.' && requested.button === 'Requested' && requested.field === null, JSON.stringify(requested))
+    // ("The right sided panel shouldn't move up/down based on selections": Dom, 3 Dec. The panel, its name, the slider
+    // and the row stand where they stood at one copy, at every count, at twenty, while an address is typed, when it is
+    // not one, and once it is asked; and the panel never has to be scrolled)
+    const places = [...new Set([opens, ...said, twenty, pressedEnd, draggedTo].map((x) => x.place).concat(stood))]
+    check('nothing in the panel moves, whatever is picked: the panel, the book’s name, the slider and the row stand in one place at every count from one to twenty, while an address is typed for twenty or more, when it is not one, and once it is asked; the row’s button is in one place too', places.length === 1 && /scrolls:false$/.test(places[0]) && new Set([opens, ...said, twenty].map((x) => x.buttonTop)).size === 1, JSON.stringify(places))
     // (the count is handed on to the cart: stripe-checkout.cjs holds three copies going in as three, at the sum the
     // row said. The slider is left at one copy here)
     await thumb.focus(); await thumb.press('Home'); await p.waitForTimeout(300)
@@ -1903,11 +1930,13 @@ const check = (name, ok, detail = '') => {
           word.selectNodeContents(b)
           const sr = show.getBoundingClientRect()
           const set = getComputedStyle(b)
-          return { show: true, name: show.querySelector('h1')?.textContent ?? null, count: show.querySelector('.ui-show__count')?.textContent ?? null, src: img ? img.getAttribute('src').split('/').pop().replace(/(-s|-l)?\.webp$/, '') : null, alt: img?.alt ?? null, whole: !!img && getComputedStyle(img).objectFit === 'contain', large: pic.width >= sr.width * 0.9 && pic.height >= sr.height * 0.7, arrows: [...show.querySelectorAll('.ui-round')].map((x) => x.getAttribute('aria-label')).join(' | '), says: show.querySelector('.ui-own__says')?.innerText.replace(/\s+/g, ' ').trim() ?? null, button: { says: b.textContent.trim(), plain: b.classList.contains('plain'), tall: Math.round(br.height), wide: Math.round(br.width), word: word.getBoundingClientRect().width, pad: [set.paddingLeft, set.paddingRight].join(' '), type: set.fontSize, corner: br.right >= sr.right - 40 && br.bottom >= sr.bottom - 60 }, keyboard: show.contains(document.activeElement) }
+          return { show: true, name: show.querySelector('h1')?.textContent ?? null, count: show.querySelector('.ui-show__count')?.textContent ?? null, src: img ? img.getAttribute('src').split('/').pop().replace(/(-s|-l)?\.webp$/, '') : null, alt: img?.alt ?? null, covers: !!img && getComputedStyle(img).objectFit === 'cover', edges: [pic.left, pic.top, innerWidth - pic.right, innerHeight - pic.bottom, r ? Math.abs(r.left - pic.left) + Math.abs(r.top - pic.top) + Math.abs(r.right - pic.right) + Math.abs(r.bottom - pic.bottom) : 99].map((x) => Math.round(Math.abs(x))), over: (() => { const inPic = (el) => { const e = el.getBoundingClientRect(); return e.left >= pic.left && e.right <= pic.right && e.top >= pic.top && e.bottom <= pic.bottom }; return inPic(show.querySelector('h1')) && inPic(b) && inPic(show.querySelector('.ui-own__says')) })(), ink: getComputedStyle(show.querySelector('h1')).color, arrows: [...show.querySelectorAll('.ui-round')].map((x) => x.getAttribute('aria-label')).join(' | '), says: show.querySelector('.ui-own__says')?.innerText.replace(/\s+/g, ' ').trim() ?? null, button: { says: b.textContent.trim(), plain: b.classList.contains('plain'), tall: Math.round(br.height), wide: Math.round(br.width), word: word.getBoundingClientRect().width, pad: [set.paddingLeft, set.paddingRight].join(' '), type: set.fontSize, corner: br.right >= sr.right - 40 && br.bottom >= sr.bottom - 60 }, keyboard: show.contains(document.activeElement) }
         })),
         back: (await bar(fp, 'store')).back,
         frame: (await inFrame(fp, 'store')).search,
         address: new URL(fp.url()).search,
+        // (the window: whether it is marked as showing pictures, and where its bar and its pages stand in it)
+        win: await fp.evaluate((W) => { const w = document.querySelector(`${W} .ss-window`); const barEl = w.querySelector('.ss-window__bar'); const fr = w.querySelector('iframe').getBoundingClientRect(); const wr = w.getBoundingClientRect(); const br = barEl.getBoundingClientRect(); return { show: w.hasAttribute('data-show'), pagesFrom: Math.round(fr.top - wr.top), pagesTall: Math.round(wr.height - fr.height), barOver: br.top <= fr.top + 1 && br.bottom > fr.top + 1, barGround: getComputedStyle(barEl).backgroundColor, backInk: getComputedStyle(barEl.querySelector('.storeback') ?? barEl).color, lights: barEl.querySelectorAll('.ss-window__dot, .wf__light').length } }, WIN('store')),
       })
       await ff.locator('.ui-display').evaluate((el) => (el.scrollTop = 120))
       const was = await ff.locator('.ui-display').evaluate((el) => el.scrollTop)
@@ -1916,7 +1945,10 @@ const check = (name, ok, detail = '') => {
       await ff.locator('.ui-show').waitFor({ timeout: 10000 })
       await fp.waitForTimeout(600)
       const opened = await showNow()
-      check('a press on a piece in Catalog opens its pictures as a slideshow over the whole window, not its page: its name, the first of its three pictures whole and as large as the room allows, an arrow to the next, and the keyboard in it', opened.show && opened.name === forSale[1] && opened.count === '1 of 3' && opened.whole && opened.large && opened.arrows === 'Next picture' && opened.keyboard && (await ff.locator('.ui-slide').count()) === 0, JSON.stringify(opened))
+      check('a press on a piece in Catalog opens its pictures as a slideshow, not its page: its name, the first of its three pictures, an arrow to the next, and the keyboard in it', opened.show && opened.name === forSale[1] && opened.count === '1 of 3' && opened.arrows === 'Next picture' && opened.keyboard && (await ff.locator('.ui-slide').count()) === 0, JSON.stringify(opened))
+      // (Dom, 3 Dec: "This should be full screen (aka apple tv style). The labels can go over the top of it")
+      check('the picture is the whole window, as on an Apple TV: it covers the pages from edge to edge with no margin round it, cut to the window’s shape, and the pages are the window’s full height, the bar over the picture’s head, clear, with the way back in white', opened.covers && opened.edges.every((x) => x <= 1) && opened.win.show && opened.win.pagesFrom === 0 && opened.win.pagesTall === 0 && opened.win.barOver && /rgba\(0, 0, 0, 0\)|transparent/.test(opened.win.barGround) && opened.win.backInk === 'rgb(255, 255, 255)', JSON.stringify({ covers: opened.covers, edges: opened.edges, win: opened.win }))
+      check('…and its labels are over the picture, in white: its name, its price and how it stands, and Own', opened.over && opened.ink === 'rgb(255, 255, 255)', JSON.stringify({ over: opened.over, ink: opened.ink }))
       check('…the bar has the way back, “‹ Own”, and the slideshow has an address of its own: ?open=artstore&at=show-art-2', opened.back === 'Back to Own' && opened.frame === '?k=art&p=show-art-2' && opened.address.includes('open=artstore&at=show-art-2'), JSON.stringify({ back: opened.back, frame: opened.frame, address: opened.address }))
       check('at its foot, at the right, are its price and how it stands, set as a piece’s row is, “$150 · Available now”, and Own, the plain white button at Apple’s Buy measures, in the bottom right corner', opened.says === '$150 · Available now' && opened.button.says === 'Own' && opened.button.plain && A.applesBuy(opened.button) && opened.button.corner, JSON.stringify({ says: opened.says, button: opened.button }))
       await ff.locator('.ui-show .ui-round.next').click()
@@ -1940,7 +1972,7 @@ const check = (name, ok, detail = '') => {
       await fp.waitForTimeout(400)
       const cart = await ff.locator('body').evaluate(() => JSON.parse(localStorage.getItem('shrug:cart.v1') ?? '[]'))
       const inVip = { front: await front(fp), address: new URL(fp.url()).search, lines: await A.cartOf(fp).locator('.cx-line .cx-what b').allTextContents().catch(() => []) }
-      check('Own puts that thing in the cart: one line, the piece on acrylic (the way the tile is of, art-2), one of it', cart.length === 1 && cart[0].product === 'art-2' && cart[0].option === 'Acrylic' && cart[0].count === 1, JSON.stringify(cart))
+      check('Own puts that thing in the cart: one line, the piece on acrylic (the way the tile is of, art-2, which is that product: it is not said again as a choice of it), one of it', cart.length === 1 && cart[0].product === 'art-2' && cart[0].option === undefined && cart[0].count === 1, JSON.stringify(cart))
       check('…and the cart opens in .VIP, in front, with that piece in it', inVip.front === 'myvip' && /[?&]open=vip&at=cart$/.test(inVip.address) && inVip.lines.join(' | ') === forSale[1], JSON.stringify(inVip))
       await ff.locator('body').evaluate(() => localStorage.removeItem('shrug:cart.v1'))
       await fp.locator(`${WIN('myvip')} button[aria-label^="Close"]`).click()
@@ -1961,6 +1993,8 @@ const check = (name, ok, detail = '') => {
       await ff.locator('.ui-shop.catalog').waitFor({ timeout: 10000 })
       await fp.waitForTimeout(400)
       check('…and so does the way back in the bar, “‹ Own”', (await segOf(fp, `${WIN('store')} .storebar [role=tablist]`))?.tabs === 'Cinematic | Gallery | Catalog*' && (await ff.locator('.ui-show').count()) === 0, '')
+      const winAfter = await fp.evaluate((W) => { const w = document.querySelector(`${W} .ss-window`); const barEl = w.querySelector('.ss-window__bar'); return { show: w.hasAttribute('data-show'), pagesFrom: Math.round(w.querySelector('iframe').getBoundingClientRect().top - w.getBoundingClientRect().top), barGround: getComputedStyle(barEl).backgroundColor } }, WIN('store'))
+      check('back on Catalog the window is as it was: its bar over its pages, 60 tall, on the window’s own ground', !winAfter.show && winAfter.pagesFrom === 60 && !/rgba\(0, 0, 0, 0\)|transparent/.test(winAfter.barGround), JSON.stringify(winAfter))
     }
     check('nothing went wrong on the way (Own’s faces)', A.wrong(ft).length === 0, A.wrong(ft).join(' | '))
     await ft.ctx.close()
@@ -2100,7 +2134,8 @@ const check = (name, ok, detail = '') => {
         await kt.page.locator(`${WIN('myvip')} .mv-ask input`).fill(given)
         await kt.page.keyboard.press('Enter')
         await kt.page.waitForSelector(`${WIN('myvip')} #mv-panel`, { timeout: 20000 })
-        await kt.page.locator(`${WIN('myvip')} .mv-welcome__ok`).click({ timeout: 10000 })
+        // (.VIP's sheet of welcome, while there is one, is put away)
+        await kt.page.locator(`${WIN('myvip')} .mv-welcome__ok`).click({ timeout: 2500 }).catch(() => {})
         await openApp(kt.page, 'store')
       } else await kt.page.goto(BASE + '?still&empty&open=artstore', { waitUntil: 'load' })
       const kf = frameOf(kt.page, 'store')
@@ -2120,9 +2155,14 @@ const check = (name, ok, detail = '') => {
           button: b ? `${b.textContent.trim()}${b.disabled ? ' (cannot be pressed)' : ''}` : null, plain: !!b?.classList.contains('plain'), tall: b ? Math.round(b.getBoundingClientRect().height) : null,
           size: b ? (() => { const r = document.createRange(); r.selectNodeContents(b); const set = getComputedStyle(b); return { tall: Math.round(b.getBoundingClientRect().height), wide: Math.round(b.getBoundingClientRect().width), word: r.getBoundingClientRect().width, pad: [set.paddingLeft, set.paddingRight].join(' '), type: set.fontSize } })() : null,
           slider: col.querySelectorAll('.ui-slide').length, priced: /\$\d/.test(col.innerText), own: [...col.querySelectorAll('.ui-btn')].some((x) => x.textContent.trim() === 'Own'),
-          field: field ? { label: field.parentElement.querySelector('span')?.textContent ?? null, type: field.type, focused: document.activeElement === field, invalid: field.getAttribute('aria-invalid'), go: field.parentElement.querySelector('.ui-ask__go')?.disabled ?? null } : null,
-          told: col.querySelector('.ui-ask__said')?.textContent.trim() || col.querySelector('.ui-note[role=alert]')?.textContent.trim() || '',
-          done: col.querySelector('.ui-ask__done')?.innerText.replace(/\s+/g, ' ').trim() ?? '',
+          // (the field is in the row itself, where its words and button were; what is wrong, and that the demo sent nothing, in the row's line of notes)
+          field: field ? { label: field.getAttribute('aria-label'), shown: field.getAttribute('placeholder'), type: field.type, focused: document.activeElement === field, invalid: field.getAttribute('aria-invalid'), go: field.parentElement.querySelector('.ui-ask__go')?.disabled ?? null, inRow: !!field.closest('.ui-own'), tall: Math.round(field.getBoundingClientRect().height) } : null,
+          told: row?.querySelector('.ui-ask__note [role=alert]')?.textContent.trim() || '',
+          note: row?.querySelector('.ui-ask__note')?.innerText.replace(/\s+/g, ' ').trim() ?? '',
+          thanks: row?.querySelector('.ui-own__thanks')?.textContent.trim() ?? '',
+          under: col.querySelectorAll('.ui-ask__done, .ui-ask__said').length,
+          // (where the panel, the name and the row stand)
+          place: [col, col.querySelector('.ui-name'), row].map((el) => { if (!el) return '-'; const r = el.getBoundingClientRect(); return `${Math.round(r.top * 2) / 2}+${Math.round(r.height * 2) / 2}` }).join(' ') + ` scrolls:${col.scrollHeight > col.clientHeight}`,
           pictures: document.querySelectorAll('.ui-media .ui-media-pic').length,
         }
       })
@@ -2134,23 +2174,27 @@ const check = (name, ok, detail = '') => {
       await kf.locator('.ui-own .ui-btn').click()
       await kp.waitForTimeout(400)
       const asked = await keptNow(kf)
-      check('to someone the desk does not know, Request asks for an email in place: one field, its label inside it, the keyboard in it, a round arrow that cannot be pressed until something is typed; it is not Log In', !!asked.field && asked.field.label === 'Email' && asked.field.type === 'email' && asked.field.focused && asked.field.go === true && (await kp.locator('.account').count()) === 0, JSON.stringify(asked))
+      check('to someone the desk does not know, Request asks for an email in the row itself, where its words and its button were: one field at the button’s height, 36, named “Email” and saying so until it is typed in, the keyboard in it, a round arrow that cannot be pressed until something is typed; it is not Log In', !!asked.field && asked.field.inRow && asked.field.tall === 36 && asked.field.label === 'Email' && asked.field.shown === 'Email' && asked.field.type === 'email' && asked.field.focused && asked.field.go === true && asked.says === null && asked.button === null && (await kp.locator('.account').count()) === 0, JSON.stringify(asked))
       await kp.keyboard.type('not an address')
       await kp.keyboard.press('Enter')
       await kp.waitForTimeout(400)
       const wrong = await keptNow(kf)
-      check('what is not an address is said to be so, under the field, and nothing is sent', wrong.told === 'That isn’t an email address.' && wrong.field?.invalid === 'true' && wrong.done === '', JSON.stringify(wrong))
+      check('what is not an address is said to be so, in the row’s line of notes, and nothing is sent', wrong.told === 'That isn’t an email address.' && wrong.field?.invalid === 'true' && wrong.thanks === '', JSON.stringify(wrong))
       await kf.locator('.ui-ask input').fill('casey@example.test')
       await kp.keyboard.press('Enter')
-      await kf.locator('.ui-ask__done:has-text("Requested")').waitFor({ timeout: 10000 })
+      await kf.locator('.ui-own__thanks').waitFor({ timeout: 10000 })
+      await kp.waitForTimeout(300)
       const done = await keptNow(kf)
-      check('an address, and Return: it says once, plainly, that it is requested, and in the demo that nothing was sent; the button rests as Requested; nothing was posted anywhere', done.done === 'Requested. We’ll write to you about it. Demo: nothing was sent.' && done.button === 'Requested (cannot be pressed)' && !done.field && posted.filter((u) => /\/api\/message/.test(u)).length === 0, JSON.stringify({ done, posted }))
+      // (Dom, 3 Dec: "Requested. We'll write to you about it. → Thanks. We'll be in touch!")
+      check('an address, and Return: where the row’s words were it says “Thanks. We’ll be in touch!”, and in the demo, in its line of notes, that nothing was sent; the button rests as Requested; nothing was posted anywhere', done.says === 'Thanks. We’ll be in touch!' && done.thanks === 'Thanks. We’ll be in touch!' && done.note === 'Demo: nothing was sent.' && done.button === 'Requested (cannot be pressed)' && !done.field && posted.filter((u) => /\/api\/message/.test(u)).length === 0, JSON.stringify({ done, posted }))
+      // (Dom, 3 Dec: "The right sided panel shouldn't move up/down based on selections")
+      check('nothing in the panel moved for any of it: the panel, the piece’s name and the row stand where they stood before Request was pressed, while the address is typed, when it is not one and once it is asked; nothing is put under the row, and the panel never scrolls', new Set([first, asked, wrong, done].map((x) => x.place)).size === 1 && /scrolls:false$/.test(first.place) && [first, asked, wrong, done].every((x) => x.under === 0), JSON.stringify([first, asked, wrong, done].map((x) => x.place)))
       await goBack(kp, 'store')
       await kf.locator(`.ui-prod[aria-label="${KEPT.piece}"]`).click()
       await kf.locator('.ui-name h1').waitFor({ timeout: 20000 })
       await kp.waitForTimeout(500)
       const again = await keptNow(kf)
-      check('come back to it in the same visit, its button still rests as Requested, and the line is not said again', again.button === 'Requested (cannot be pressed)' && again.done === '', JSON.stringify(again))
+      check('come back to it in the same visit, its button still rests as Requested, and the thanks are not said again: the row says the collection’s name', again.button === 'Requested (cannot be pressed)' && again.thanks === '' && again.says === '.VIP Private Collection' && again.note === '', JSON.stringify(again))
       check('nothing went wrong on the way (a request from someone the desk did not know)', A.wrong(kt).length === 0, A.wrong(kt).join(' | '))
       await kt.ctx.close()
       // someone who gave My VIP their address this visit (os/forwhom.ts): asked nothing more
@@ -2160,9 +2204,9 @@ const check = (name, ok, detail = '') => {
       const known = await keptNow(kf)
       check('to someone who gave .VIP their address this visit, Request asks nothing more: the button is “Request as riley@example.test”, to confirm, and there is no field', known.button === 'Request as riley@example.test' && !known.field, JSON.stringify(known))
       await kf.locator('.ui-own .ui-btn').click()
-      await kf.locator('.ui-ask__done:has-text("Requested")').waitFor({ timeout: 10000 })
+      await kf.locator('.ui-own__thanks').waitFor({ timeout: 10000 })
       const sure = await keptNow(kf)
-      check('…and confirmed, it is requested, as before', sure.done === 'Requested. We’ll write to you about it. Demo: nothing was sent.' && sure.button === 'Requested (cannot be pressed)' && posted.filter((u) => /\/api\/message/.test(u)).length === 0, JSON.stringify(sure))
+      check('…and confirmed, it is requested, as before', sure.thanks === 'Thanks. We’ll be in touch!' && sure.note === 'Demo: nothing was sent.' && sure.button === 'Requested (cannot be pressed)' && posted.filter((u) => /\/api\/message/.test(u)).length === 0, JSON.stringify(sure))
       check('nothing went wrong on the way (a request from someone known)', A.wrong(kt).length === 0, A.wrong(kt).join(' | '))
       await kt.ctx.close()
     }

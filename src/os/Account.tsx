@@ -63,8 +63,6 @@ export const HEADS: Record<NonNullable<Why> | 'plain', { head: string; lead: str
   request: { head: 'Log in to request', lead: 'Log in or sign up to get started.' },
   post: { head: 'Log in to post', lead: 'Every photo on the wall has a name behind it. Yours is kept while you log in.' },
   price: { head: 'Log in to enquire', lead: 'Log in or sign up to get started.' },
-  // (a chair's page tells a visitor its price and that members pay less: Dom, 1 Dec. This is the way to that price)
-  vip: { head: 'Log in for the VIP price', lead: 'Members pay less. Log in or sign up to get started.' },
   booth: { head: 'Log in to use Photo Booth', lead: 'Log in or sign up to get started.' },
   mail: { head: 'Log in to read this', lead: 'Some of Shrug’s mail is for people who are logged in.' },
   // (let down for someone already logged in, to ask what they are called: nobody is shown these two)

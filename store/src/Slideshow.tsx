@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { finishOf, fmtCents, priceCents, type Product } from '../shared/rules'
 import { addToCart } from './cart'
 import { Left, Right } from './icons'
-import { faceOf, shotsOf, wholeSizes, type Shot } from './pictures'
+import { faceOf, shotsOf, type Shot } from './pictures'
 import { titleOf } from './room'
 import { readyOf } from './words'
 
@@ -11,14 +11,17 @@ import { readyOf } from './words'
 // up full screen preview images of the product inside the app (slideshow with arrows to navigate), with an own
 // button bottom right that adds it to cart in .VIP").
 //
-// It covers the whole of the window's pages: the thing's own pictures, one at a time, each whole and as large as
-// the window allows, with an arrow at each side (and the left and right keys, and a finger's swipe), and under
-// them which of how many it is. At the foot, at the left, the thing's name; at the right, its price and how it
-// stands, set as a piece's row is ("$150 · Available now"), and Own, the plain white button, which puts THAT thing
-// (the tile's own product: a piece made one way) in the cart, and the cart opens in .VIP (cart.ts; what happens
-// there is the cart's). The window's bar has the way back, "‹ Own", as it has on a piece's page, and Escape is the
-// way back too: to Catalog, where it was. Its address is its own (`?open=artstore&at=show-<id>`: App.tsx), so a
-// reload stays on it. A picture not yet arrived keeps its room, and the next is fetched while this one is seen.
+// It is the whole of the window, as a picture is on an Apple TV (Dom, 3 Dec: "This should be full screen (aka apple
+// tv style). The labels can go over the top of it"): the thing's own pictures, one at a time, each covering the
+// window from edge to edge (cut to the window's shape, about its middle), with everything else over it. An arrow of
+// dark glass at each side (and the left and right keys, and a finger's swipe). At the foot, on a shade that lets words
+// be read on any picture: at the left the thing's name and which picture of how many it is; at the right its price
+// and how it stands, set as a piece's row is ("$150 · Available now"), and Own, the plain white button, which puts
+// THAT thing (the tile's own product: a piece made one way) in the cart, and the cart opens in .VIP (cart.ts; what
+// happens there is the cart's). The window's bar is over the picture's head (src/apps/Store.tsx; styles/apps.css,
+// .storewin[data-show]) with the way back, "‹ Own", as it has on a piece's page, and Escape is the way back too: to
+// Catalog, where it was. Its address is its own (`?open=artstore&at=show-<id>`: App.tsx), so a reload stays on it. A
+// picture not yet arrived keeps its room, and the next is fetched while this one is seen.
 
 /** The thing's pictures: what its tile shows first, then the rest of its own, each once. */
 export const showOf = (product: Product): Shot[] => {
@@ -58,7 +61,8 @@ export function Slideshow({ product, onClose }: { product: Product; onClose: () 
   const shot = shots[seen]
   const price = priceCents(product)
   const own = () => {
-    addToCart({ product: product.id, ...(finishOf(product) ? { option: finishOf(product)! } : {}), count: 1 })
+    // (the tile's own product is the piece made that way: it is not said again as an option of it)
+    addToCart({ product: product.id, count: 1 })
     setAdded(true)
   }
   return (
@@ -76,8 +80,8 @@ export function Slideshow({ product, onClose }: { product: Product; onClose: () 
       }}
     >
       <figure className="ui-show__pic">
-        {/* (each picture whole, as large as the room allows; its room is kept while it arrives) */}
-        {shot && <img key={shot.full} src={shot.full} srcSet={shot.set} sizes={wholeSizes(shot)} alt={shot.alt ?? (shots.length > 1 ? `${name}: picture ${seen + 1} of ${shots.length}` : name)} decoding="async" />}
+        {/* (each picture covers the window: as wide as it, or wider where the window is the wider shape) */}
+        {shot && <img key={shot.full} src={shot.full} srcSet={shot.set} sizes={shot.set && shot.aspect ? `max(100vw, calc(100vh * ${shot.aspect.toFixed(3)}))` : undefined} alt={shot.alt ?? (shots.length > 1 ? `${name}: picture ${seen + 1} of ${shots.length}` : name)} decoding="async" />}
         {seen > 0 && (
           <button type="button" className="ui-round prev" aria-label="Previous picture" onClick={() => turn(-1)}>
             <Left />

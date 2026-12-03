@@ -19,6 +19,9 @@ import { EraShop } from './EraShop'
 // What the window adds is its bar, where a Mac app keeps such things: one row with the traffic lights, the
 // store's name at its head, and the member's balance at the far end, which opens My VIP. (A Mac's unified
 // toolbar.)
+// (A thing's slideshow, from Catalog, is the whole window, as a picture is on an Apple TV: Dom, 3 Dec, "This should be
+// full screen (aka apple tv style). The labels can go over the top of it". The bar is then over the picture's head,
+// clear, with the lights and the way back in white: store/src/Slideshow.tsx.)
 // (On a piece's page, and at its checkout, the bar's head is the way back, "‹ Own", where the name stands on
 // the shelf: Dom, 1 Dec, "Simple back button within all stores". The name was the way back, and nothing said
 // so. With points off there is no balance at its end: store/shared/rules.ts.)
@@ -99,7 +102,8 @@ function StoreToday() {
   )
   const first = doors.get().store.at
   return (
-    <Window className="app storewin ownwin" data-look={look} lightsSize="large" lead={bar} body={{ className: 'storewin__body', id: PANEL }}>
+    // (a slideshow is the whole window, the bar over its picture: styles/apps.css, .storewin[data-show])
+    <Window className="app storewin ownwin" data-look={look} data-show={at?.startsWith('show-') || undefined} lightsSize="large" lead={bar} body={{ className: 'storewin__body', id: PANEL }}>
       {made && <StoreFrame ref={frame} room="art" title="Own" first={first && !isFace(first) ? `/vip/store/?k=art&p=${encodeURIComponent(first)}` : undefined} dress={{ face, look }} onAt={(place) => setAt(place.product)} />}
     </Window>
   )
