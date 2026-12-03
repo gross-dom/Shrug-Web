@@ -42,6 +42,9 @@ export const STUDIO = 'studio'
 /** Write: one of Shrug's essays, open to read (`?open=write&at=tech-cultural-infrastructure`: os/place.ts). */
 export const essayView = (id: string) => `e:${id}`
 
+/** Mail: one of its conversations, open to read (`?open=mail&at=exchange-3`: os/place.ts). */
+export const exchangeView = (id: string) => `m:${id}`
+
 /** Notes: the folder the questions are kept in, and one of them as a note inside it (`['f:faqs', 'n:3']`). */
 export const FAQS_FOLDER = 'f:faqs'
 export const noteView = (index: number) => `n:${index}`

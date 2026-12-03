@@ -5,10 +5,11 @@ import { PEOPLE } from '../data/people'
 import { COMPANIES } from '../data/portfolio'
 import { SITE } from '../data/site'
 import { ALL_PAINTS } from '../data/workspace'
-import { bookView, contactsFor, conversationView, essayView, FAQS_FOLDER, MY_CARD, noteView, pieceView, STUDIO } from '../phone/apps/routes'
+import { bookView, contactsFor, conversationView, essayView, exchangeView, FAQS_FOLDER, MY_CARD, noteView, pieceView, STUDIO } from '../phone/apps/routes'
 import { ALIASES, APP_IDS, type AppId } from './apps'
 import { isFace } from '../../store/src/desk'
 import { BOOK_CATALOG } from './doors'
+import { exchangeAt, mail, pickSplit, splitAddress, splitAt } from './mail'
 
 // Where a visitor is, as an address says it: `?open=portfolio&at=varda` is the
 // portfolio with Varda open, `?open=faqs&at=4` the fourth question, and
@@ -112,6 +113,8 @@ export function spotOfPlace(place: PhonePlace): Spot | null {
   if (app === 'store') return { app, at: innermost(stack, pieceView('')) }
   if (app === 'books') return { app, at: innermost(stack, bookView('')) }
   if (app === 'write') return { app, at: essayAt(innermost(stack, essayView(''))) }
+  // Mail, on a conversation; on the list, the split it is on, as the desk's address says them (os/crossing.ts)
+  if (app === 'mail') return { app, at: exchangeAt(innermost(stack, exchangeView(''))) ?? splitAddress(mail.get().split) }
   return { app, at: null }
 }
 
@@ -137,6 +140,12 @@ export function placeOfSpot(spot: Spot): { stack?: string[]; sheet: string | nul
   if (spot.app === 'workspace' && chairAt(spot.at)) return { stack: [STUDIO], sheet: null }
   // (Write, on the essay named, over the list of them; one that is not Shrug's opens the list)
   if (spot.app === 'write') return { stack: essayAt(spot.at) ? [essayView(spot.at!)] : [], sheet: null }
+  // (Mail, on the conversation named, over its list; or on the split named, which is kept where the desk keeps it:
+  // os/mail.ts. Either is behind its lock until that is opened)
+  if (spot.app === 'mail') {
+    if (splitAt(spot.at)) pickSplit(splitAt(spot.at)!)
+    return { stack: exchangeAt(spot.at) ? [exchangeView(exchangeAt(spot.at)!)] : [], sheet: null }
+  }
   return { sheet: null }
 }
 

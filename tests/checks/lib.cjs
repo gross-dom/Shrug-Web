@@ -434,6 +434,8 @@ exports.PHONE_SCREENS = [
   // (Write, Pages for iPhone, since 3 Dec: its essays, and one open to read)
   ['write', 'write', []],
   ['write-essay', 'write', ['e:tech-cultural-infrastructure']],
+  // (Mail, since 3 Dec: behind its lock, which is what any screen of it is until the password is given)
+  ['mail', 'mail', []],
   ['updates', 'updates', []],
 ]
 
