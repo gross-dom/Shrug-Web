@@ -35,7 +35,7 @@ const { chromium } = require('playwright')
   const opened = await page.evaluate(() => [...document.querySelectorAll('.wf')].map((w) => w.dataset.app).sort().join())
   ok('an address that names three windows opens them with the conversation, and nothing else', opened === 'finder,messages,notes,terminal', opened)
   const list = await page.evaluate(() => ({ rows: document.querySelectorAll('.conv').length, first: document.querySelector('.conv .ss-row__title')?.textContent, replies: document.querySelectorAll('.chat__thread [data-person]').length }))
-  ok('the left panel has Testimonials and the group chat beside it, Drops, before anyone has replied', list.rows === 2 && list.first === 'Testimonials' && list.replies === 0, JSON.stringify(list))
+  ok('the left panel has Testimonials and the two group chats beside it, What Intelligence Doesn’t Buy and Drops, before anyone has replied', list.rows === 3 && list.first === 'Testimonials' && list.replies === 0, JSON.stringify(list))
   // The shrug is drawn in one place on the desktop: the corner of the menu bar. It is the emoticon there, not the logo
   const mark = await page.evaluate(() => { const el = document.querySelector('[data-menu-mark]'); const shrug = '¯\\_(ツ)_/¯'; const rest = document.body.innerText.split(shrug).length - 1; return { text: el?.textContent.trim(), drawn: !!el?.querySelector('svg'), times: rest } })
   ok('the corner of the menu bar is the shrug emoticon, and that is the only place it is', mark.text === '¯\\_(ツ)_/¯' && !mark.drawn && mark.times === 1, JSON.stringify(mark))
@@ -92,7 +92,7 @@ const { chromium } = require('playwright')
   // the list: keyboard moves between conversations
   await page.focus('.conv-list'); await page.keyboard.press('ArrowDown'); await page.waitForTimeout(500)
   const open1 = await page.evaluate(() => ({ selected: document.querySelector('.conv[data-selected]')?.getAttribute('data-conversation'), name: document.querySelector('.chat-id__name span')?.textContent, bubbles: document.querySelectorAll('.chat__thread .ss-bubble').length }))
-  ok('arrow keys open the next conversation', open1.selected === 'drops' && open1.name === 'Drops' && open1.bubbles >= 60, JSON.stringify(open1))
+  ok('arrow keys open the next conversation, What Intelligence Doesn’t Buy, with every message of it there', open1.selected === 'intelligence' && open1.name === 'What Intelligence Doesn’t Buy' && open1.bubbles >= 48, JSON.stringify(open1))
   // away from the group, its replies are new: the row is marked and the Dock counts them
   await page.waitForTimeout(3600)
   const away = await page.evaluate(() => ({ unread: !!document.querySelector('.conv[data-conversation="group"][data-unread]'), badge: document.querySelector('.dock__badge')?.textContent ?? null }))
@@ -115,7 +115,7 @@ const { chromium } = require('playwright')
     const box = row.getBoundingClientRect(); const face = row.querySelector('.ss-row__lead > *').getBoundingClientRect(); const head = row.querySelector('.ss-row__head').getBoundingClientRect()
     return [Math.round(Math.abs((face.top + face.bottom) / 2 - (box.top + box.bottom) / 2) * 10) / 10, Math.round((head.top - box.top) * 10) / 10]
   }))
-  ok('in the list, a face is at the middle of its row, and the name and its last message are set from the row’s top', rows.length === 2 && rows.every(([mid, top]) => mid <= 1 && Math.abs(top - 16) <= 1), `face off the middle by, and name down by: ${rows.map((r) => r.join('/')).join(', ')}`)
+  ok('in the list, a face is at the middle of its row, and the name and its last message are set from the row’s top', rows.length === 3 && rows.every(([mid, top]) => mid <= 1 && Math.abs(top - 16) <= 1), `face off the middle by, and name down by: ${rows.map((r) => r.join('/')).join(', ')}`)
   // details of the group: a person's card, and show in group
   await page.click('.chat-id'); await page.waitForTimeout(400)
   await page.click('.details__person'); await page.waitForTimeout(400)

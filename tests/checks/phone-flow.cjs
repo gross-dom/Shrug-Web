@@ -119,7 +119,7 @@ const out = path.join(__dirname, '..', 'audit', 'shots')
   // ---- Messages ----
   await page.locator('.sb-icon[aria-label^="Messages"]').first().tap(); await sleep(1100)
   const rows = await page.locator(`${front('messages')} [data-conversation]`).count()
-  say(rows === 2, 'Messages lists Testimonials and the group chat beside it, Drops: two conversations (Creator Brands and Portfolio are posts in the desktop’s Hall of Fame now. Dom, 1 Dec)', `${rows} rows`)
+  say(rows === 3, 'Messages lists Testimonials and the two group chats beside it, What Intelligence Doesn’t Buy and Drops: three conversations (Creator Brands and Portfolio are posts in the desktop’s Hall of Fame now. Dom, 1 Dec; the third is from the post Dom kept, 3 Dec)', `${rows} rows`)
   await page.locator(`${front('messages')} [data-conversation="group"]`).tap(); await sleep(1000)
   s = await at()
   const bubbles = await page.locator(`${front('messages')} .ss-bubble`).count()
