@@ -300,11 +300,41 @@ function answered(room: Room, re: Answered): { by: number; text: string; shot?: 
 /** Whether two lines answer the same message. */
 const sameAnswer = (a: Answered | undefined, b: Answered | undefined) => !!a && !!b && ('line' in a ? 'line' in b && a.line === b.line : !('line' in b) && a.by === b.by && a.text === b.text)
 
+/** X's own mark, on the card of a post there (as the Hall of Fame has it on the way to one: hall-posts.tsx). */
+const XMark = () => (
+  <svg className="chat-card__x" viewBox="0 0 24 24" width="14" height="14" aria-hidden>
+    <path fill="currentColor" d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
+  </svg>
+)
+
+/** A message that was a post on X: where it is there, and whose it is (their name on X, from its address). */
+const postOf = (line: Line) => {
+  const found = line.from?.match(/^https:\/\/(?:x|twitter)\.com\/([A-Za-z0-9_]{1,15})\/status\/\d+$/)
+  return found ? { at: line.from!, handle: found[1]! } : null
+}
+
+/** The first of a post's words, as a preview of it gives them, and that there is more: its opening paragraph, whole,
+ * where that is no longer than the 280 letters X's own feed gives of a long post; otherwise as far as the last whole
+ * word within them. A post that is no longer than that is all there. */
+const firstWords = (text: string, most = 280) => {
+  const all = text.trim()
+  if (all.length <= most) return all
+  const opening = all.indexOf('\n\n')
+  if (opening >= 80 && opening <= most) return `${all.slice(0, opening).trimEnd()} …`
+  const cut = all.slice(0, most + 1)
+  return `${cut.slice(0, cut.lastIndexOf(' ')).replace(/[\s,;:—-]+$/, '')}…`
+}
+
 /** One of the group chats: everything said in it, all there from the start, and after that whatever the
  * visitor has typed into it. A message is its sender's name (and what it is about), over their pictures and
  * their words, with their face beside the last of them. One that answers another has that other over it,
  * faint and small, and a line down the side from it, as Messages shows a reply; an answer that comes
- * straight after what it answers, or after another answer to the same thing, has only the line. */
+ * straight after what it answers, or after another answer to the same thing, has only the line.
+ *
+ * A message that was a post on X has its sender's picture as the way to it there (Dom, 4 Dec: "Clicking on the photos
+ * inside the iMessage app should load their reply within x.com"), in a new tab. And one that is marked as a link (the
+ * post a conversation is about: "the embedded preview of the Tweet") is the card Messages makes of a link that is
+ * sent: whose it is, its first words, where it is, and View; all of it leads to the post on x.com. */
 function roomNodes(room: Room, direct: Written[], source: string) {
   const nodes: ReactElement[] = [
     <Stamp key="named" className="chat-note">
@@ -357,12 +387,47 @@ function roomNodes(room: Room, direct: Written[], source: string) {
         </div>,
       )
     const from = mine ? 'me' : 'them'
-    const face = <MemberAvatar member={member} />
+    const post = postOf(line)
+    const face =
+      post && !mine ? (
+        <a className="chat-face-link" href={post.at} target="_blank" rel="noreferrer" aria-label={`${name}’s ${line.re ? 'reply' : 'post'} on X, opens in a new tab`}>
+          <MemberAvatar member={member} />
+        </a>
+      ) : (
+        <MemberAvatar member={member} />
+      )
+    /** (a face that is a link is not hidden from assistive tech, as a plain one is) */
+    const faced = post && !mine ? undefined : true
+    if (line.link && post && line.text) {
+      nodes.push(
+        <div key={`link-${n}`} className="ss-bubble-row chat-card-row" data-from={from} data-avatar={mine ? undefined : ''} data-line={n} {...label}>
+          {!mine && (
+            <span className="ss-bubble__avatar" aria-hidden={faced}>
+              {face}
+            </span>
+          )}
+          <a className="chat-card" href={post.at} target="_blank" rel="noreferrer">
+            <span className="chat-card__head">
+              <XMark />
+              <b>{name}</b>
+              <span className="chat-card__at">@{post.handle}</span>
+            </span>
+            <span className="chat-card__text">{firstWords(wordsOf(line))}</span>
+            <span className="chat-card__foot">
+              <span className="chat-card__site">x.com</span>
+              <span className="chat-card__view">View</span>
+            </span>
+            <span className="sr-only">, opens in a new tab</span>
+          </a>
+        </div>,
+      )
+      return
+    }
     if (line.shots?.length)
       nodes.push(
         <div key={`shots-${n}`} className="ss-bubble-row chat-shots" data-from={from} data-avatar={mine ? undefined : ''} data-re={line.re ? (line.text ? 'through' : '') : undefined} data-line={line.text ? undefined : n} {...label}>
           {!mine && (
-            <span className="ss-bubble__avatar" aria-hidden>
+            <span className="ss-bubble__avatar" aria-hidden={line.text ? true : faced}>
               {line.text ? <span className="chat-shots__gap" /> : face}
             </span>
           )}
@@ -371,7 +436,7 @@ function roomNodes(room: Room, direct: Written[], source: string) {
       )
     if (line.text)
       nodes.push(
-        <Bubble key={`said-${n}`} from={from} tail avatar={mine ? undefined : face} data-line={n} data-re={line.re ? (line.shots?.length ? 'on' : '') : undefined} {...label}>
+        <Bubble key={`said-${n}`} from={from} tail avatar={mine ? undefined : face} avatarLive={!faced} data-line={n} data-re={line.re ? (line.shots?.length ? 'on' : '') : undefined} {...label}>
           <Said runs={line.text} />
         </Bubble>,
       )

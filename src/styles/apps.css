@@ -794,6 +794,125 @@
   animation-play-state: paused;
 }
 
+/* The picture beside a message that was a post on X is the way to that post there (Dom, 4 Dec: "Clicking on the
+   photos inside the iMessage app should load their reply within x.com") */
+.chat-face-link {
+  display: inline-flex;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.chat-face-link:focus-visible {
+  outline: 2px solid #0a84ff;
+  outline-offset: 2px;
+}
+
+@media (hover: hover) {
+  .chat-face-link:hover {
+    filter: brightness(1.12);
+  }
+}
+
+/* A post that is sent as a link (Dom, 4 Dec: "the embedded preview of the Tweet"): the card Messages makes of a
+   link, in a received message's gray. Whose post it is, with X's mark; its first words; and at its foot, a
+   little darker, where it is and View. All of it is the link */
+.chat__thread .chat-card-row {
+  margin-top: 1px;
+}
+
+.chat-card {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: min(75%, 340px);
+  overflow: hidden;
+  border-radius: 1.2em;
+  background: var(--ss-them);
+  color: var(--ss-them-text);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.chat-card:focus-visible {
+  outline: 2px solid #0a84ff;
+  outline-offset: 2px;
+}
+
+.chat-card__head {
+  display: flex;
+  align-items: center;
+  gap: 0.45em;
+  min-width: 0;
+  padding: 0.8em 0.95em 0;
+  font-size: 0.87em;
+  line-height: 1.3;
+}
+
+.chat-card__x {
+  flex: none;
+}
+
+.chat-card__head b {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-card__at,
+.chat-card__site {
+  color: color-mix(in srgb, currentColor 62%, transparent);
+}
+
+.chat-card__at {
+  flex: none;
+}
+
+.chat-card__text {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 0.5em 0 0.8em;
+  padding: 0 0.83em;
+  overflow-wrap: break-word;
+  white-space: pre-line;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 9;
+  line-clamp: 9;
+}
+
+.chat-card__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0.55em 0.7em 0.55em 0.83em;
+  background: rgba(120, 120, 128, 0.14);
+}
+
+.chat-card__site {
+  font-size: 0.8em;
+}
+
+/* (Messages' own capsule on a link that has something to do: white on its blue) */
+.chat-card__view {
+  flex: none;
+  padding: 0.28em 1.05em;
+  border-radius: 999px;
+  background: #0a67d6;
+  color: #fff;
+  font-size: 0.87em;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+@media (hover: hover) {
+  .chat-card:hover .chat-card__view {
+    background: #0b6fe4;
+  }
+}
+
 /* A bubble that goes somewhere: its words are the link, underlined, in the
    bubble's own ink on Shrug's blue and in a blue of its own on a gray one */
 .chat-link {

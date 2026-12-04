@@ -117,6 +117,8 @@ export interface BubbleProps {
   tapback?: { emoji: ReactNode; show?: boolean }
   /** A small `Avatar` beside a received bubble, as a group chat shows who is speaking. */
   avatar?: ReactNode
+  /** The avatar is a control of its own (a link to where the message was said), so it is not hidden from assistive tech as a plain face is. */
+  avatarLive?: boolean
   className?: string
   style?: CSSProperties
   children?: ReactNode
@@ -129,7 +131,7 @@ export interface BubbleProps {
  * picture and don't animate; only later arrivals rise in. In minimal
  * fidelity a string message becomes a bar.
  */
-export function Bubble({ avatar, from, typing = false, tail, source, tapback, className, style, children, ...data }: BubbleProps) {
+export function Bubble({ avatar, avatarLive, from, typing = false, tail, source, tapback, className, style, children, ...data }: BubbleProps) {
   const { fidelity } = useLook()
   const arrived = useRef(useContext(Ready).current).current
   const ref = useRef<HTMLDivElement>(null)
@@ -213,7 +215,7 @@ export function Bubble({ avatar, from, typing = false, tail, source, tapback, cl
   if (fidelity === 'minimal' && typeof children === 'string') body = <span className="ss-bar ss-bubble__bar" style={{ width: Math.min(180, children.length * 5.5) }} />
   return (
     <div className={`ss-bubble-row${className ? ` ${className}` : ''}`} data-from={from} data-avatar={avatar ? '' : undefined} style={style}>
-      {avatar && from !== 'me' && <span className="ss-bubble__avatar" aria-hidden>{avatar}</span>}
+      {avatar && from !== 'me' && <span className="ss-bubble__avatar" aria-hidden={avatarLive ? undefined : true}>{avatar}</span>}
       <div {...data} ref={ref} className="ss-bubble" data-arrived={arrived || undefined} data-source={source ? '' : undefined} data-tail={tail || undefined} data-typing={typing || undefined} data-grew={grew.current || undefined} data-tapback={tapback && tapback.show !== false ? '' : undefined}>
         {tapback && (
           <span className="ss-tapback" data-show={tapback.show !== false || undefined} aria-hidden>

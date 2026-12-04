@@ -15,7 +15,10 @@
 //       (cdn.syndication.twimg.com: no account, no key): who said it, their picture, the words, the
 //       photographs and videos, and the post it answers or quotes, which is shown over it as Messages shows
 //       the message a reply is to. "re": false leaves that out; "name" names the sender as a contact would be
-//       named where their name on X is not a name ("delian").
+//       named where their name on X is not a name ("delian"). "as": "link" has it shown as Messages shows a
+//       link that is sent: a card with who posted it and its first words, that leads to the post on X (Dom,
+//       4 Dec, of the post a conversation is about: "the embedded preview of the Tweet"). Its words are kept
+//       whole all the same: what answers it quotes them.
 //   { "by": "Garry Tan", "face": "drops/a-garrytan.jpg", "text": "LOL THANKS @SHRUGCAP", "shots": [...] }
 //       a message typed in here: one Shrug kept as a screenshot (shrug.vc/drops), or one on a wall of its own
 //       (eightsleep.vip/love). "face" and a shot's "src" are files under public/rooms, or an address to copy
@@ -284,6 +287,8 @@ for (const file of readdirSync(scripts)
       }
       where.set(post.id_str, lines.length)
       line.from = `https://x.com/${post.user.screen_name}/status/${post.id_str}`
+      if (entry.as === 'link') line.link = true
+      else if (entry.as) throw new Error(`${file}: a post is shown "as" a link or as itself: ${JSON.stringify(entry)}`)
     } else {
       line.by = entry.me ? -1 : person(entry.by, kept(entry.face))
       if (entry.text) line.text = typed(entry.text)

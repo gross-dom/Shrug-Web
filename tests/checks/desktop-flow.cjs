@@ -91,7 +91,7 @@ const { chromium } = require('playwright')
 
   // the list: keyboard moves between conversations
   await page.focus('.conv-list'); await page.keyboard.press('ArrowDown'); await page.waitForTimeout(500)
-  const open1 = await page.evaluate(() => ({ selected: document.querySelector('.conv[data-selected]')?.getAttribute('data-conversation'), name: document.querySelector('.chat-id__name span')?.textContent, bubbles: document.querySelectorAll('.chat__thread .ss-bubble').length }))
+  const open1 = await page.evaluate(() => ({ selected: document.querySelector('.conv[data-selected]')?.getAttribute('data-conversation'), name: document.querySelector('.chat-id__name span')?.textContent, bubbles: document.querySelectorAll('.chat__thread .ss-bubble, .chat__thread a.chat-card').length }))
   ok('arrow keys open the next conversation, What Intelligence Doesn’t Buy, with every message of it there', open1.selected === 'intelligence' && open1.name === 'What Intelligence Doesn’t Buy' && open1.bubbles >= 48, JSON.stringify(open1))
   // away from the group, its replies are new: the row is marked and the Dock counts them
   await page.waitForTimeout(3600)

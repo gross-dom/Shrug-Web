@@ -16,6 +16,12 @@ import intelligence from './rooms/intelligence.json'
 // posts that quote it, each one an answer to hers as Messages shows an answer, in the order of the page Dom
 // kept them on (the answers it says to read first lead, and the posts that quote it follow them).
 //
+// Since Dom's note of 4 Dec ("Change this first message from the full text to the embedded preview of the Tweet. The
+// replies should stay as they are! Clicking view will load in external browser x.com. Clicking on the photos inside
+// the iMessage app should load their reply within x.com"), her post is shown as a link to it is: a card with her name,
+// its first words and View, which opens the post on x.com in a new tab (`link`, below). The answers are as they were.
+// And in every conversation the picture beside a message that was a post on X leads to that post there.
+//
 // A conversation is written as a script (tools/rooms/<id>.json) that tools/rooms.mjs turns into the file read
 // here, with everyone's picture and every photograph under public/rooms. To add a message, take one out or
 // move one, change the script and run the tool; nothing here is typed in. Messages follows what is here: the
@@ -67,6 +73,9 @@ export interface Line {
   when?: string
   /** Where it was first said. */
   from?: string
+  /** It is shown as Messages shows a link that is sent: a card with who posted it and its first words, that leads to
+   * where it was said (`from`). Its words are whole here all the same: what answers it quotes them, and search finds them. */
+  link?: boolean
 }
 
 export interface Room {
