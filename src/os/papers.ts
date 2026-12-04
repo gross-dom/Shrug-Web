@@ -78,13 +78,6 @@ export function openPaper(paper: Paper) {
   show('.wf[data-app="updates"] .upd-row.on')
 }
 
-/** Opens a document in Preview out of what was pressed for it (a tile of Netflix's: apps/Netflix.tsx), and to the
- * front. Null is the one-pager, which is what Preview has when it is given no other. */
-export function openPaperFrom(paper: Paper | null, from: string) {
-  preview.set({ paper, wanted: null })
-  show(from)
-}
-
 /** Opens the one-pager: in Preview, out of its file on the desk; on a phone, in the app it is there
  * (src/phone/apps/Papers.tsx). Nothing leaves for a tab of its own on either. */
 export function openOnePager() {

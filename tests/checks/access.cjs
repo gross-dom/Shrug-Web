@@ -62,8 +62,6 @@ const TABLE = {
     referred: '−$130',
     referredComes: '$1,240',
     zoom: 'Log in to use Photo Booth',
-    // (Netflix's row of Updates (Dom, 3 Dec): the Updates folder's documents that this level may open in Preview)
-    netflix: 'Shrug Capital Update',
     card: null,
     foot: null,
     // (.VIP's store: who it is "Viewing as", at its bar's right (a visitor gives it an address: there is no way in
@@ -88,7 +86,6 @@ const TABLE = {
     referred: '−$110',
     referredComes: '$1,060',
     zoom: 'open',
-    netflix: 'Shrug Capital Update',
     card: 'standard',
     // (what their card prints large at its foot, where its points were: the year they joined, having no number)
     foot: 'MEMBER SINCE 2026',
@@ -112,7 +109,6 @@ const TABLE = {
     referred: '−$110',
     referredComes: '$1,060',
     zoom: 'open',
-    netflix: 'Shrug Capital Update',
     card: 'silver',
     // (an account listed by its domain has no number until Shrug gives it one)
     foot: 'MEMBER SINCE 2026',
@@ -140,7 +136,6 @@ const TABLE = {
     referredComes: '$1,060',
     zoom: 'open',
     // (theirs, and the two of another fund's that they may ask for there; not one that is closed to them)
-    netflix: 'Shrug Capital Update | Update 1 | Update 2 | Update 3 | Update 4',
     card: 'gold',
     // (the demo's LP has a number)
     foot: 'MEMBER NO. 003',
@@ -359,12 +354,13 @@ const TABLE = {
     check(`${T.says}: Read is its books and nothing else, as it is to anyone: forty-five on Home, no sidebar, no Library`, read.side === 0 && !read.library && read.books === 45, JSON.stringify(read))
     await close(p, 'books')
 
-    // ---- Netflix: every document that opens in Preview (Dom, 3 Dec); its Updates row is what this level may open
+    // ---- Netflix: the Library, and nothing else, the same at every level (Dom, 4 Dec: "Remove Documents from this
+    // app. Just keep the Library"). The Updates folder's documents, which a level decides, are not in it any more
     await fromDesk(p, 'netflix')
     await p.waitForSelector(`${WIN('netflix')}[data-open] .nf-row`, { timeout: 20000 })
     await p.waitForTimeout(500)
     const shows = await p.evaluate((W) => Object.fromEntries([...document.querySelectorAll(`${W} .nf-row`)].map((row) => [row.querySelector('h2').textContent, [...row.querySelectorAll('.nf-name')].map((x) => x.textContent).join(' | ')])), WIN('netflix'))
-    check(`${T.says}: Netflix has the One-pager and Notable Owners for anyone, and its Updates are what this level may open: ${T.netflix}`, shows.Documents === 'One-pager | Notable Owners' && shows.Updates === T.netflix, JSON.stringify(shows))
+    check(`${T.says}: Netflix has the Library and nothing else, the same as at every level: no Documents, and none of the Updates folder’s`, Object.keys(shows).join() === 'Library' && shows.Library === 'Frequently Asked | In Their Words | The Portfolio', JSON.stringify(shows))
     await close(p, 'netflix')
 
     // ---- WS: Notable Owners, a document that opens in Preview, is anyone's (Dom, 1 Dec: "Notable owners button in

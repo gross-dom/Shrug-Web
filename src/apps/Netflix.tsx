@@ -1,13 +1,11 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { UPDATE_GROUPS } from '../../store/shared/rules'
 import { EDITIONS, editionOf } from '../data/editions'
-import { LIBRARY_TONES, ROWS, UPDATE_PICTURES, type Opens, type Title } from '../data/netflix'
+import { LIBRARY, LIBRARY_TONES } from '../data/netflix'
 import { Window } from '../kit/window'
-import { account, askLogIn, docsOf, type Account, type Doc } from '../os/account'
-import { NetflixN } from '../os/icons-v1'
+import { askLogIn } from '../os/account'
+import { APPS } from '../os/apps'
 import { useLibrary } from '../os/library'
-import { notableOwners, openPaperFrom, paperOf, type Paper } from '../os/papers'
 import { useStore } from '../os/store'
 import { useThen } from '../os/era'
 import { wm } from '../os/wm'
@@ -18,66 +16,36 @@ import '../styles/desk/books.css'
 import '../styles/desk/netflix.css'
 
 // Netflix (Dom, 3 Dec: "Create a Netflix app called Netflix that will contain the PDFs. Can use Apple TV styling or
-// Netflix (they're very similar). Titles + Landscape display images, click and view in the PDF viewer we already
-// have"). Netflix's home, in a window of the desk: its near-black ground, its N at the head, and rows, each a heading
-// in white and one line of tiles, sixteen by nine, rounded, a little apart, the line running off the window's right
-// edge, with Netflix's round chevrons to bring the rest across (and the trackpad, and the keyboard). A tile is a
-// document's landscape picture and its title under it, as Apple TV sets its titles: the pictures are pages, whose own
-// words are too small to be read at a tile's size, so the title is always written. Under the pointer a tile comes
-// forward as Netflix's do (with reduced motion it does not move).
+// Netflix (they're very similar). Titles + Landscape display images"). A window of the desk on a near-black ground,
+// with a row: a heading in white and one line of tiles, sixteen by nine, rounded, a little apart, the line running off
+// the window's right edge when there is more than fits, with round chevrons to bring the rest across (and the
+// trackpad, and the keyboard). Under the pointer a tile comes forward (with reduced motion it does not move).
 //
-// What is in it is every document the site has that opens in Preview, from the one list in data/netflix.ts: the
-// One-pager and Notable Owners, which anyone may read, and the Updates folder's documents, as the folder shows them to
-// whoever is looking. A tile pressed opens its document in Preview (apps/Preview.tsx, the one viewer there is), in
-// front, its window coming out of the tile; Netflix is left as it was behind it. Pressing another changes Preview's
-// document. Nothing new is built for reading. (A document opened is counted where it always is: os/account.ts,
-// readDoc, for an update. The window itself is counted as any window is: os/wm.ts.)
+// As Dom had it on 4 Dec: "Remove the Netflix logo everywhere. Call this app Netflix by word in the top left like all
+// the other apps. Remove Documents from this app. Just keep the Library - everything should open in-app rather than
+// in a new window." So:
+//   - nothing here is Netflix's mark. The bar has the app's name as a word at its left, after the window's lights,
+//     set as the stores set theirs (styles/apps.css, .storebar__name), and nothing else; a tile has no mark at its
+//     corner; and the app's icon is not the N (os/icons-v1.tsx, NetflixIcon).
+//   - what is in it is the Library and nothing else: the editions that were read in Read until 3 Dec (data/editions.ts:
+//     Frequently Asked, In Their Words, The Portfolio). The rows it had of documents that opened in Preview, a window
+//     of its own (Documents: the One-pager and Notable Owners; Updates: the Updates folder's), are gone from it. Those
+//     documents are where they always were: the One-pager in Apps, Notable Owners in Workspace, the updates in the
+//     Updates folder.
+//   - a tile pressed is read here: the reader there already was (Reader.tsx) takes this window, as a title that is
+//     played takes Netflix's, with "‹ Netflix" in its bar and Escape as the ways back to the row. Nothing opens
+//     another window.
 //
-// The bar has the N and nothing else: Netflix's own has search, profiles and My List, and none of those would do
-// anything here. Netflix's words are white on its own ground in the desk's light and dark alike, as YouTube keeps
-// YouTube's (os/theme.ts). Its type is the site's own face: Netflix Sans is not the site's to use.
-//
-// And the Library (Dom, 3 Dec: "Remove Library from Read and keep this to books only", and this app "will contain the
-// PDFs"): the three that were read in Read are a row here, and are not files for Preview: a tile of that row opens
-// its edition in the reader they always had (Reader.tsx), which takes Netflix's window, as a title that is played
-// takes Netflix's, with "‹ Netflix" in its bar and Escape as the ways back to the rows.
+// Its words are white on its own ground in the desk's light and dark alike, as YouTube keeps YouTube's (os/theme.ts).
+// Its type is the site's own face.
 
-/** A tile, as the window has it: the title, and the document it opens. */
+/** A tile, as the window has it: one of the Library's. */
 interface Tile {
   id: string
   title: string
-  picture: string | null
-  paper: () => Paper | null
-  /** One of the Library's: the edition that is read here, in this window, and the colour of its tile. */
-  edition?: string
-  tone?: string
-}
-
-const base = import.meta.env.BASE_URL
-
-/** What a title of the list opens in Preview. (Null is the one-pager: it is what Preview has when given no other.) */
-function paperFor(opens: Opens, title: string, id: string): () => Paper | null {
-  if (opens.kind === 'one-pager') return () => null
-  if (opens.kind === 'notable-owners') return () => notableOwners
-  const url = `${base}${opens.file.split('/').map(encodeURIComponent).join('/')}`
-  // (a PDF kept with the site: anyone's, fetched when it is opened, and saved from Preview as it is)
-  const read = async () => {
-    try {
-      const res = await fetch(url)
-      return res.ok ? new Uint8Array(await res.arrayBuffer()) : { error: 'missing' as const }
-    } catch {
-      return { error: 'offline' as const }
-    }
-  }
-  return () => ({ id: `file:${id}`, name: opens.file.split('/').pop() ?? `${title}.pdf`, preparedFor: null, pages: { kind: 'pdf', read }, download: () => window.open(url, '_blank', 'noopener') })
-}
-
-/** The Updates folder's documents that whoever is looking may open in Preview: theirs, the one for everyone, and one
- * of another fund's that they may ask for there. In the folder's order: under its headings, in theirs. */
-function updatesOf(who: Account): Doc[] {
-  const docs = docsOf(who).filter((doc) => doc.state === 'open' || doc.state === 'request' || doc.state === 'requested')
-  const groups = [...UPDATE_GROUPS, ...docs.map((doc) => doc.group)].filter((group, i, all) => all.indexOf(group) === i)
-  return groups.flatMap((group) => docs.filter((doc) => doc.group === group))
+  /** The edition that is read here, in this window, and the colour of its tile. */
+  edition: string
+  tone: string
 }
 
 export function NetflixApp() {
@@ -86,16 +54,7 @@ export function NetflixApp() {
 }
 
 function NetflixToday() {
-  const who = useStore(account, (s) => s)
-  const rows = ROWS.map((row) => ({
-    name: row.name,
-    tiles:
-      row.titles === 'updates'
-        ? updatesOf(who).map((doc): Tile => ({ id: `update:${doc.id}`, title: doc.name, picture: UPDATE_PICTURES[doc.id] ?? null, paper: () => paperOf(doc) }))
-        : row.titles === 'library'
-          ? EDITIONS.map((edition, n): Tile => ({ id: `library:${edition.of.replace(/\s+/g, '-')}`, title: edition.title, picture: null, paper: () => null, edition: edition.of, tone: LIBRARY_TONES[n % LIBRARY_TONES.length] }))
-          : row.titles.map((title: Title): Tile => ({ id: title.id, title: title.title, picture: title.picture, paper: paperFor(title.opens, title.title, title.id) })),
-  })).filter((row) => row.tiles.length > 0)
+  const tiles = EDITIONS.map((edition, n): Tile => ({ id: `library:${edition.of.replace(/\s+/g, '-')}`, title: edition.title, edition: edition.of, tone: LIBRARY_TONES[n % LIBRARY_TONES.length] }))
 
   // One of the Library's, being read: the reader has the window until it is shut (its bar's way back, or Escape)
   const [reading, setReading] = useState<string | null>(null)
@@ -115,9 +74,8 @@ function NetflixToday() {
   useEffect(() => {
     if (!open) (from.current = null), setReading(null)
   }, [open])
-  /** A tile pressed: a document opens in Preview, out of the tile; one of the Library's is read here. */
+  /** A tile pressed: it is read here, in this window. */
   const press = (tile: Tile) => {
-    if (!tile.edition) return openPaperFrom(tile.paper(), `.wf[data-app="netflix"] [data-title="${CSS.escape(tile.id)}"] .nf-pic`)
     // (one the store says is for members, to someone who is not logged in: they are asked to log in, as Read asked)
     if (costOf(tile.title).state === 'locked') return askLogIn(null)
     from.current = tile.id
@@ -127,10 +85,9 @@ function NetflixToday() {
   const bar = read ? (
     <ReaderBar reading={read} onBack={shut} back="Netflix" />
   ) : (
+    // (the app's name, as a word, where every store has its own: Dom, 4 Dec)
     <div className="nfbar">
-      <span className="nfbar__mark" role="img" aria-label="Netflix">
-        <NetflixN size={30} />
-      </span>
+      <b className="nfbar__name">{APPS.netflix.name}</b>
     </div>
   )
   return (
@@ -138,9 +95,7 @@ function NetflixToday() {
       {read && <ReaderPages reading={read} onBack={shut} />}
       <div className="nf" data-autofocus tabIndex={-1} ref={home} hidden={!!read}>
         <h1 className="sr-only">Netflix</h1>
-        {rows.map((row, n) => (
-          <Rail key={row.name} n={n} name={row.name} tiles={row.tiles} onPress={press} />
-        ))}
+        <Rail n={0} name={LIBRARY} tiles={tiles} onPress={press} />
       </div>
     </Window>
   )
@@ -200,21 +155,15 @@ function Rail({ n, name, tiles, onPress }: { n: number; name: string; tiles: Til
           {tiles.map((tile, i) => (
             <li key={tile.id}>
               <button type="button" className="nf-tile" data-title={tile.id} tabIndex={i === here ? 0 : -1} onFocus={() => setAt(i)} onClick={() => onPress(tile)}>
-                <span className="nf-pic" data-plain={tile.picture ? undefined : ''}>
-                  {tile.picture ? (
-                    <img src={`${base}${tile.picture}`} alt="" width={240} height={135} loading="lazy" decoding="async" draggable={false} />
-                  ) : (
-                    // (a document with no picture that can be shown before it is opened: its title, set on the dark
-                    // ground, as Netflix sets a title it has no artwork for)
-                    <span className="nf-plain" aria-hidden data-tone={tile.tone ? '' : undefined} style={tile.tone ? ({ '--nf-tone': tile.tone } as CSSProperties) : undefined}>
-                      <NetflixN size={16} className="nf-plain__n" />
-                      <b>{tile.title}</b>
-                    </span>
-                  )}
+                {/* (its title, set on the colour its cover had on Read's shelf: it has no picture) */}
+                <span className="nf-pic" data-plain="">
+                  <span className="nf-plain" aria-hidden data-tone="" style={{ '--nf-tone': tile.tone } as CSSProperties}>
+                    <b>{tile.title}</b>
+                  </span>
                 </span>
                 <span className="nf-name">{tile.title}</span>
                 <span className="sr-only">
-                  , {i + 1} of {tiles.length}. {tile.edition ? 'Opens here, to read' : 'Opens in Preview'}
+                  , {i + 1} of {tiles.length}. Opens here, to read
                 </span>
               </button>
             </li>

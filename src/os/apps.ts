@@ -357,20 +357,20 @@ export const APPS: Record<AppId, AppSpec> = {
     lightsY: 28,
     dock: null,
   },
-  // Netflix (Dom, 3 Dec: "Create a Netflix app called Netflix that will contain the PDFs… Titles + Landscape display
-  // images, click and view in the PDF viewer we already have"): every document the site has that opens in Preview, set
-  // out as Netflix's home sets out its rows (src/apps/Netflix.tsx). On the desk beside YouTube, and sized as YouTube is;
-  // today's alone, and the desktop's alone
+  // Netflix (Dom, 3 Dec: "Create a Netflix app called Netflix that will contain the PDFs"; and 4 Dec: "Just keep the
+  // Library - everything should open in-app rather than in a new window"): the Library, a row of tiles, each read in
+  // this window (src/apps/Netflix.tsx). On the desk beside YouTube, and sized as YouTube is; today's alone, and the
+  // desktop's alone
   netflix: {
     id: 'netflix',
     name: 'Netflix',
-    blurb: 'Every document, to open in Preview',
+    blurb: 'The Library, to read',
     size: fit({ w: 0.77, h: 0.85 }, { w: 860, h: 540 }, { w: 1100, h: 664 }),
     min: { w: 860, h: 540 },
     nudge: { x: -10, y: 2 },
     resizable: true,
-    // (in the middle of its bar's 64, as Netflix's lights would be in its own bar's height)
-    lightsY: 32,
+    // (in the middle of its bar's 60, where the stores' lights are in theirs)
+    lightsY: 30,
     dock: null,
   },
   // Weather, after the Mac's own: the widget on the desk opens it (src/apps/Weather.tsx). Like Preview it
@@ -590,8 +590,9 @@ export const ALIASES: Record<string, AppId> = {
   runway: 'arcade',
   podcasts: 'spotify',
   videos: 'youtube',
-  // (Netflix holds the documents: by those words too)
-  documents: 'netflix',
+  // (Netflix holds the Library, which Dom calls the PDFs: by those words too. Until 4 Dec, when the documents that
+  // open in Preview went from it, "documents" was one of them)
+  library: 'netflix',
   pdfs: 'netflix',
   forecast: 'weather',
   accredited: 'investors',

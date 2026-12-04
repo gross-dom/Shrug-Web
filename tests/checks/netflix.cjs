@@ -1,11 +1,12 @@
 // Netflix (Dom, 3 Dec: "Create a Netflix app called Netflix that will contain the PDFs. Can use Apple TV styling or
-// Netflix (they're very similar). Titles + Landscape display images, click and view in the PDF viewer we already
-// have"). A window of the desk (src/apps/Netflix.tsx), its icon out on the desk after YouTube's, beside it. What is in
-// it is every document that opens in Preview, from one list (src/data/netflix.ts): the One-pager and Notable Owners,
-// anyone's, and the Updates folder's documents, as the folder shows them to whoever is looking. Each is a tile: a
-// landscape picture, sixteen by nine, and its title under it. A tile pressed opens its document in Preview, in front,
-// with Netflix left behind it. Here: the icon, the window, the rows for a visitor and for an LP, a tile opening the
-// right document, the keyboard, the chevrons, less motion, what is counted, 2002, a phone, and axe.
+// Netflix (they're very similar)"; and 4 Dec: "Remove the Netflix logo everywhere. Call this app Netflix by word in the
+// top left like all the other apps. Remove Documents from this app. Just keep the Library - everything should open
+// in-app rather than in a new window"). A window of the desk (src/apps/Netflix.tsx), its icon out on the desk after
+// YouTube's, beside it. What is in it is the Library and nothing else: the three editions that were read in Read
+// (src/data/editions.ts), each a tile, sixteen by nine, its title on its colour and under it. A tile pressed is read
+// in Netflix's own window, with the way back to the row; no other window opens. Nothing of it is Netflix's mark: the
+// icon, the bar, the tiles. Here: the icon, the window, the row for a visitor and for an LP, the keyboard, reading,
+// less motion, what is counted, 2002, a phone, and axe.
 // (The site is built as a demo: an address beginning "lp" is on the list, and any six digits but 000000 are right.)
 //   node netflix.cjs http://127.0.0.1:4303/
 const A = require('./lib.cjs')
@@ -43,14 +44,13 @@ const KEPT = 'shrug:events.v1'
           tiles: [...row.querySelectorAll('.nf-tile')].map((tile) => {
             const pic = tile.querySelector('.nf-pic')
             const r = pic.getBoundingClientRect()
-            const img = pic.querySelector('img')
             return {
               id: tile.dataset.title,
               title: tile.querySelector('.nf-name').textContent,
               size: `${Math.round(r.width)}x${Math.round(r.height)}`,
               round: getComputedStyle(pic).borderRadius,
-              src: img ? img.getAttribute('src').split('/').slice(-2).join('/') : null,
-              shown: !!img && img.complete && img.naturalWidth >= 2 * Math.round(r.width) && Math.abs(img.naturalWidth / img.naturalHeight - 16 / 9) < 0.01,
+              // (nothing drawn in a tile but its title: no picture, and no mark at its corner)
+              drawn: pic.querySelectorAll('img, svg').length,
               plain: pic.hasAttribute('data-plain'),
               says: (() => {
                 const c = tile.cloneNode(true)
@@ -63,8 +63,6 @@ const KEPT = 'shrug:events.v1'
       N,
     )
   const said = (all) => all.map((row) => `${row.name}: ${row.tiles.map((x) => x.title).join(', ')}`).join(' / ')
-  /** What Preview has open, and whether Netflix is still open behind it. */
-  const preview = (p) => p.evaluate(([P, N]) => ({ front: document.querySelector('.wf[data-active]')?.dataset.app ?? null, name: document.querySelector(`${P}[data-open] .pvbar__title b`)?.textContent ?? null, behind: !!document.querySelector(`${N}[data-open]`) }), [P, N])
   const shut = async (p, app) => {
     await p.evaluate((sel) => document.querySelector(`${sel} button[aria-label^="Close"]`)?.click(), `.wf[data-app="${app}"]`)
     await p.waitForTimeout(500)
@@ -94,7 +92,8 @@ const KEPT = 'shrug:events.v1'
     await p.waitForTimeout(1500)
   }
 
-  // ================= a visitor: the icon, the window, and its rows
+  const LIBRARY = 'Library: Frequently Asked, In Their Words, The Portfolio'
+  // ================= a visitor: the icon, the window, and its row
   let t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty' })
   let p = t.page
   await p.waitForTimeout(1600)
@@ -105,6 +104,7 @@ const KEPT = 'shrug:events.v1'
     const yt = document.querySelector('[data-desk="youtube"]')
     const a = me?.getBoundingClientRect()
     const b = yt?.getBoundingClientRect()
+    const fills = [...(me?.querySelectorAll('svg path') ?? [])].filter((x) => !x.closest('clipPath, defs')).map((x) => (x.getAttribute('fill') ?? '').toLowerCase())
     return {
       after: items[at - 1]?.dataset.desk ?? null,
       says: me?.getAttribute('aria-label') ?? null,
@@ -112,9 +112,14 @@ const KEPT = 'shrug:events.v1'
       name: me?.textContent.trim() ?? null,
       beside: !!a && !!b && (Math.abs(a.left - b.left) < 2 || Math.abs(a.top - b.top) < 2) && Math.hypot(a.left - b.left, a.top - b.top) < 160,
       dock: !!document.querySelector('.dock [data-dock-app="netflix"]'),
+      // (what it is: one red shape, a triangle, on its black tile. The N was three: two stems in a deeper red, #b1060f, and the ribbon)
+      play: me?.querySelectorAll('svg path[data-play]').length ?? 0,
+      shapes: fills.length,
+      fills: [...new Set(fills)].join(' '),
     }
   })
   check('Netflix’s icon is out on the desk, after YouTube’s and beside it, called “Netflix, desktop icon”, drawn, with its name under it; it is not in the Dock', icon.after === 'youtube' && icon.says === 'Netflix, desktop icon' && icon.drawn && icon.name === 'Netflix' && icon.beside && !icon.dock, JSON.stringify(icon))
+  check('its icon is not Netflix’s N: a black tile with one red triangle on it, and nothing in the N’s deeper red', icon.play === 1 && icon.shapes === 2 && icon.fills === '#000 #e50914', JSON.stringify(icon))
   await p.locator('[data-desk="netflix"]').dblclick()
   await p.waitForSelector(`${N}[data-open] .nf-row`, { timeout: 20000 })
   await p.waitForTimeout(1200)
@@ -122,14 +127,24 @@ const KEPT = 'shrug:events.v1'
     const w = document.querySelector(N)
     const r = w.getBoundingClientRect()
     const bar = w.querySelector('.ss-window__bar')
-    const mark = w.querySelector('.nfbar__mark')
+    const name = w.querySelector('.nfbar__name')
+    const lights = w.querySelector('.wf__lights, .ss-window__lights')?.getBoundingClientRect() ?? null
+    const n = name?.getBoundingClientRect() ?? null
+    const b = bar.getBoundingClientRect()
     return {
       size: `${Math.round(r.width)}x${Math.round(r.height)}`,
       ground: getComputedStyle(w.querySelector('.ss-window')).backgroundColor,
       ink: getComputedStyle(w.querySelector('.nf-row h2')).color,
       face: getComputedStyle(w.querySelector('.nf-row h2')).fontFamily.split(',')[0].replace(/["']/g, ''),
-      mark: mark?.getAttribute('aria-label') ?? null,
-      red: [...(mark?.querySelectorAll('path') ?? [])].map((x) => x.getAttribute('fill')).includes('#e50914'),
+      name: name?.textContent ?? null,
+      type: name ? `${getComputedStyle(name).fontSize} ${getComputedStyle(name).fontWeight} ${getComputedStyle(name).color}` : null,
+      // (at the bar's left, after the lights, in the middle of its height)
+      left: !!n && n.left - b.left < 140 && (!lights || n.left > lights.right),
+      level: !!n && Math.abs(n.top + n.height / 2 - (b.top + b.height / 2)) < 1.5,
+      bar: Math.round(b.height),
+      // (nothing drawn in the bar but the window's lights; and no mark anywhere in the window)
+      drawn: [...bar.querySelectorAll('svg, img')].filter((x) => !x.closest('.wf__lights, .ss-window__lights, [class*="light"]')).length,
+      mark: w.querySelectorAll('.nfbar__mark, .nf-plain__n, [role="img"][aria-label="Netflix"]').length,
       presses: [...bar.querySelectorAll('button, a, input, [role=button]')].filter((x) => !x.closest('.wf__lights') && !x.classList.contains('wf__light')).length,
       title: document.title,
       at: location.search,
@@ -137,93 +152,73 @@ const KEPT = 'shrug:events.v1'
   }, N)
   check('pressed twice, it opens in front, 1100 by 664 as YouTube’s does, under its name, with its own address', win.size === '1100x664' && (await front(p)) === 'netflix' && /^Netflix/.test(win.title) && /[?&]open=netflix$/.test(win.at), JSON.stringify(win))
   check(
-    'it is Netflix’s near-black, #141414, with white words in the site’s own face; its bar has the N, in Netflix’s red, called Netflix, and nothing to press but the lights',
-    win.ground === 'rgb(20, 20, 20)' && win.ink === 'rgb(255, 255, 255)' && win.face === 'Inter Variable' && win.mark === 'Netflix' && win.red && win.presses === 0,
+    'it is a near-black, #141414, with white words in the site’s own face; its bar, 60 high as a store’s is, has the app’s name as a word, “Netflix”, at its left after the lights, level with them, in the letters the stores’ names have (17px, bold, #f5f5f7), and nothing to press but the lights',
+    win.ground === 'rgb(20, 20, 20)' && win.ink === 'rgb(255, 255, 255)' && win.face === 'Inter Variable' && win.name === 'Netflix' && win.type === '17px 700 rgb(245, 245, 247)' && win.left && win.level && win.bar === 60 && win.presses === 0,
     JSON.stringify(win),
   )
+  check('nothing in the window is Netflix’s mark: nothing is drawn in its bar, and no N is anywhere in it', win.drawn === 0 && win.mark === 0, JSON.stringify({ drawn: win.drawn, mark: win.mark }))
+  // (the stores' own names, to hold this one to: Own's is where and how this one is. Own follows the desk's light and
+  // dark and Netflix is dark in both, so it is the letters that are held to, and not their ink)
+  await p.goto(BASE + '?still&empty&open=artstore', { waitUntil: 'load' })
+  await p.waitForSelector('.wf[data-app="store"][data-open] .storebar__name', { timeout: 20000 })
+  await p.waitForTimeout(900)
+  const own = await p.evaluate(() => {
+    const w = document.querySelector('.wf[data-app="store"]')
+    const name = w.querySelector('.storebar__name')
+    const cs = getComputedStyle(name)
+    const range = document.createRange()
+    range.selectNodeContents(name)
+    const ink = range.getBoundingClientRect()
+    const wr = w.getBoundingClientRect()
+    return { type: `${cs.fontSize} ${cs.fontWeight} ${cs.letterSpacing} ${cs.fontFamily.split(',')[0]}`, x: Math.round((ink.left - wr.left) * 2) / 2, y: Math.round((ink.top + ink.height / 2 - wr.top) * 2) / 2 }
+  })
+  await p.goto(BASE + '?still&empty&open=netflix', { waitUntil: 'load' })
+  await p.waitForSelector(`${N}[data-open] .nf-row`, { timeout: 20000 })
+  await p.waitForTimeout(900)
+  const mine = await p.evaluate((N) => {
+    const w = document.querySelector(N)
+    const name = w.querySelector('.nfbar__name')
+    const cs = getComputedStyle(name)
+    const range = document.createRange()
+    range.selectNodeContents(name)
+    const ink = range.getBoundingClientRect()
+    const wr = w.getBoundingClientRect()
+    return { type: `${cs.fontSize} ${cs.fontWeight} ${cs.letterSpacing} ${cs.fontFamily.split(',')[0]}`, x: Math.round((ink.left - wr.left) * 2) / 2, y: Math.round((ink.top + ink.height / 2 - wr.top) * 2) / 2 }
+  }, N)
+  check('its name is where and how Own’s is in Own’s bar: the same letters, as far from the window’s left and as far down', mine.type === own.type && Math.abs(mine.x - own.x) <= 1 && Math.abs(mine.y - own.y) <= 1, JSON.stringify({ mine, own }))
   let all = await rows(p)
-  check('to a visitor it has three rows: Documents, the One-pager and Notable Owners; Updates, the one for everyone, Shrug Capital Update; and Library, what Read’s Library held, Frequently Asked, In Their Words and The Portfolio. Each row is named by its heading', said(all) === 'Documents: One-pager, Notable Owners / Updates: Shrug Capital Update / Library: Frequently Asked, In Their Words, The Portfolio' && all.every((row) => row.named === row.name), said(all))
-  const tiles = all.flatMap((row) => row.tiles)
+  check('it has one row, Library: what Read’s Library held, Frequently Asked, In Their Words and The Portfolio. There is no Documents and no Updates; the row is named by its heading', said(all) === LIBRARY && all.every((row) => row.named === row.name), said(all))
+  const lib = all[0]?.tiles ?? []
   check(
-    'each tile is a picture sixteen by nine, 240 by 135, rounded, with its title written under it',
-    tiles.every((x) => x.size === '240x135' && x.round === '6px' && x.says.startsWith(x.title)),
-    JSON.stringify(tiles.map((x) => [x.title, x.size, x.round])),
+    'each tile is sixteen by nine, 240 by 135, rounded, with its title written under it',
+    lib.length === 3 && lib.every((x) => x.size === '240x135' && x.round === '6px' && x.says.startsWith(x.title)),
+    JSON.stringify(lib.map((x) => [x.title, x.size, x.round])),
   )
+  const tones = await p.evaluate((N) => [...document.querySelectorAll(`${N} [data-title^="library:"] .nf-plain`)].map((el) => (getComputedStyle(el).backgroundImage.match(/rgb\([^)]+\)/) ?? [''])[0]), N)
   check(
-    'the One-pager and Notable Owners are pictures of their own pages, at twice the tile’s size and sixteen by nine; the update, a document that is fetched only when it is opened, is a plain dark tile with its title',
-    tiles[0].src === 'netflix/one-pager.webp' && tiles[0].shown && tiles[1].src === 'netflix/notable-owners.webp' && tiles[1].shown && tiles[2].src === null && tiles[2].plain,
-    JSON.stringify(tiles.map((x) => [x.title, x.src, x.shown, x.plain])),
+    'the tiles are their titles, each on the colour its cover had on Read’s shelf (navy, maroon, green), with nothing else drawn in them; each says to a screen reader where it is in the row and that it opens here',
+    lib.every((x) => x.plain && x.drawn === 0) && lib.map((x) => x.id).join() === 'library:frequently-asked,library:in-their-words,library:the-portfolio' && lib[0].says === 'Frequently Asked, 1 of 3. Opens here, to read' && lib[1].says === 'In Their Words, 2 of 3. Opens here, to read' && tones.join() === 'rgb(31, 58, 95),rgb(90, 42, 60),rgb(47, 74, 58)',
+    JSON.stringify({ lib: lib.map((x) => [x.id, x.says, x.plain, x.drawn]), tones }),
   )
-  check('a tile says to a screen reader where it is in its row and that it opens in Preview', tiles[0].says === 'One-pager, 1 of 2. Opens in Preview' && tiles[2].says === 'Shrug Capital Update, 1 of 1. Opens in Preview', JSON.stringify(tiles.map((x) => x.says)))
   // (a row whose things all fit has no chevrons; under the pointer a tile comes forward)
-  check('a row that fits the window has no chevrons', (await p.locator(`${N} .nf-chev:visible`).count()) === 0, String(await p.locator(`${N} .nf-chev:visible`).count()))
-  await p.hover(`${N} [data-title="notable-owners"]`)
+  check('the row fits the window, and has no chevrons', (await p.locator(`${N} .nf-chev:visible`).count()) === 0, String(await p.locator(`${N} .nf-chev:visible`).count()))
+  await p.hover(`${N} [data-title="library:in-their-words"]`)
   await p.waitForTimeout(500)
   const lifted = await p.evaluate((N) => {
-    const tile = document.querySelector(`${N} [data-title="notable-owners"]`)
+    const tile = document.querySelector(`${N} [data-title="library:in-their-words"]`)
     const m = new DOMMatrix(getComputedStyle(tile).transform)
     return { scale: Math.round(m.a * 100) / 100, over: getComputedStyle(tile).zIndex }
   }, N)
   check('under the pointer a tile comes forward, a little larger, over its neighbours', lifted.scale === 1.06 && lifted.over === '1', JSON.stringify(lifted))
+  await p.mouse.move(5, 5)
   await axe(p, 'Netflix, a visitor')
-  // ---- a tile pressed: its document in Preview, in front, Netflix behind it
-  const opened = []
-  for (const id of ['one-pager', 'notable-owners', 'update:update-capital']) {
-    const sel = `${N} [data-title="${id}"]`
-    const from = await p
-      .locator(sel)
-      .first()
-      .evaluate((el) => {
-        const r = el.querySelector('.nf-pic').getBoundingClientRect()
-        return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
-      })
-    // (Preview's window comes out of the tile: as it begins, it is about the tile's middle. It is looked at on the
-    // first frames it is there, from inside the page: looked at once its title was there, a slow run found it grown)
-    await p.waitForSelector(`${P}[data-open]`, { state: 'detached', timeout: 5000 }).catch(() => {})
-    await p.evaluate((P) => {
-      window.__growing = null
-      let frames = 0
-      const look = () => {
-        const el = document.querySelector(`${P}[data-open]`)
-        const r = el?.getBoundingClientRect()
-        // (the smallest it is seen in its first frames: the frame it begins on)
-        if (r && r.width > 0) {
-          frames += 1
-          if (!window.__growing || r.width < window.__growing.w) window.__growing = { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width }
-        }
-        if (frames < 12) requestAnimationFrame(look)
-      }
-      requestAnimationFrame(look)
-    }, P)
-    await p.locator(sel).first().click()
-    await p.waitForSelector(`${P}[data-open] .pvbar__title b`, { timeout: 20000 })
-    const growing = (await p.evaluate(() => window.__growing)) ?? { x: 0, y: 0, w: 9999 }
-    await p.waitForTimeout(1500)
-    opened.push({ id, ...(await preview(p)), from, growing })
-    await shut(p, 'preview')
-  }
-  check('pressed, the One-pager opens in Preview, in front, with Netflix left open behind it', opened[0].name === 'One-pager.pdf' && opened[0].front === 'preview' && opened[0].behind, JSON.stringify(opened[0]))
-  check('Notable Owners opens in Preview, in front, with Netflix behind it', opened[1].name === 'Notable Owners.pdf' && opened[1].front === 'preview' && opened[1].behind, JSON.stringify(opened[1]))
-  check('Shrug Capital Update opens in Preview, in front, with Netflix behind it', opened[2].name === 'Shrug Capital Update.pdf' && opened[2].front === 'preview' && opened[2].behind, JSON.stringify(opened[2]))
-  check(
-    'Preview’s window grows out of the tile pressed: as it begins, it is smaller than it will be and nearer the tile than its own middle',
-    opened.every((x) => x.growing.w < 600 && Math.hypot(x.growing.x - x.from.x, x.growing.y - x.from.y) < 260),
-    JSON.stringify(opened.map((x) => [x.from, x.growing])),
-  )
-  let events = await kept(p)
-  check(
-    'what was opened is counted where the desk counts it: Netflix once, as an app opened; Preview as an app opened; the update as an update opened',
-    events.filter((e) => e.event === 'app_opened' && (e.app ?? e.props?.app) === 'netflix').length === 1 && events.filter((e) => e.event === 'app_opened' && (e.app ?? e.props?.app) === 'preview').length >= 1 && events.filter((e) => e.event === 'update_opened').length === 1,
-    JSON.stringify(events.map((e) => `${e.event}:${e.app ?? e.props?.app ?? ''}`)),
-  )
-  // ---- the keyboard: one stop for a row; the arrows along it; Tab to the next row; Enter opens
+  // ---- the keyboard: one stop for the row; the arrows along it; Home and End to its ends
   await p.locator(`${N} .nf`).focus()
   await p.keyboard.press('Tab')
   const keys = []
   const on = () => p.evaluate(() => document.activeElement?.dataset.title ?? document.activeElement?.className ?? null)
-  // (a row's one stop is the tile it was last on: Notable Owners, pressed above. Home goes to the row's first)
   keys.push(await on())
-  await p.keyboard.press('Home')
+  await p.keyboard.press('ArrowRight')
   keys.push(await on())
   await p.keyboard.press('ArrowRight')
   keys.push(await on())
@@ -231,32 +226,20 @@ const KEPT = 'shrug:events.v1'
   keys.push(await on())
   await p.keyboard.press('ArrowLeft')
   keys.push(await on())
-  await p.keyboard.press('Tab')
+  await p.keyboard.press('Home')
   keys.push(await on())
-  await p.keyboard.press('Shift+Tab')
+  await p.keyboard.press('End')
+  keys.push(await on())
+  await p.keyboard.press('ArrowLeft')
   keys.push(await on())
   check(
-    'with the keyboard: Tab comes to the tile the row was last on, and Home to its first; Right goes along it and stops at its end, Left comes back; Tab goes to the next row, and Shift+Tab back to the tile that was left',
-    keys.join(' ') === 'notable-owners one-pager notable-owners notable-owners one-pager update:update-capital one-pager',
+    'with the keyboard: Tab comes to the row’s first tile; Right goes along it and stops at its end, Left comes back; Home and End go to its ends',
+    keys.join(' ') === 'library:frequently-asked library:in-their-words library:the-portfolio library:the-portfolio library:in-their-words library:frequently-asked library:the-portfolio library:in-their-words',
     keys.join(' '),
   )
-  await p.keyboard.press('ArrowRight')
-  await p.keyboard.press('Enter')
-  await p.waitForSelector(`${P}[data-open] .pvbar__title b`, { timeout: 20000 })
-  await p.waitForTimeout(1200)
-  const entered = await preview(p)
-  check('Enter on a tile opens its document in Preview, in front', entered.name === 'Notable Owners.pdf' && entered.front === 'preview' && entered.behind, JSON.stringify(entered))
-  await shut(p, 'preview')
-  // ---- the Library (Dom, 3 Dec: "Remove Library from Read and keep this to books only", and Netflix "will contain the
-  // PDFs"; and, of the lock one of them had in Read, "Remove this. We're keeping all PDFs public at launch"): the three
-  // that were read in Read are a row here, anyone's to read, in the reader they had, which takes Netflix's own window
-  const lib = all[2]?.tiles ?? []
-  const tones = await p.evaluate((N) => [...document.querySelectorAll(`${N} [data-title^="library:"] .nf-plain`)].map((el) => (getComputedStyle(el).backgroundImage.match(/rgb\([^)]+\)/) ?? [''])[0]), N)
-  check(
-    'its Library tiles are their titles, each on the colour its cover had on Read’s shelf (navy, maroon, green), and say that they open here',
-    lib.length === 3 && lib.every((x) => x.plain && x.src === null && x.size === '240x135') && lib.map((x) => x.id).join() === 'library:frequently-asked,library:in-their-words,library:the-portfolio' && lib[1].says === 'In Their Words, 2 of 3. Opens here, to read' && tones.join() === 'rgb(31, 58, 95),rgb(90, 42, 60),rgb(47, 74, 58)',
-    JSON.stringify({ lib: lib.map((x) => [x.id, x.says, x.plain]), tones }),
-  )
+  // ---- reading (Dom, 4 Dec: "everything should open in-app rather than in a new window"; and, of the lock one of them
+  // had in Read, 3 Dec, "Remove this. We're keeping all PDFs public at launch"): a tile pressed is read in the reader
+  // the three always had, which takes Netflix's own window. No other window opens
   const reader = () =>
     p.evaluate(
       ([N, P]) => {
@@ -268,58 +251,76 @@ const KEPT = 'shrug:events.v1'
           title: w.querySelector('.rdbar__title')?.textContent ?? null,
           page: w.querySelector('.rd')?.getAttribute('aria-label') ?? null,
           rows: [...w.querySelectorAll('.nf-row')].filter((row) => row.getClientRects().length).length,
-          mark: !!w.querySelector('.nfbar__mark'),
+          name: w.querySelector('.nfbar__name')?.textContent ?? null,
           ground: getComputedStyle(win).backgroundColor,
           front: document.querySelector('.wf[data-active]')?.dataset.app ?? null,
           preview: !!document.querySelector(`${P}[data-open]`),
+          // (the windows that are open: this one, and no other)
+          open: [...document.querySelectorAll('.wf[data-open]')].map((x) => x.dataset.app).join(' '),
           login: !!document.querySelector('.account'),
           on: document.activeElement?.dataset.title ?? null,
         }
       },
       [N, P],
     )
-  await p.locator(`${N} [data-title="library:in-their-words"]`).click()
+  const pages = []
+  p.context().on('page', (other) => pages.push(other.url()))
+  // (the keyboard is on In Their Words: Enter opens it)
+  await p.keyboard.press('Enter')
   await p.waitForSelector(`${N} [data-reading] .rd`, { timeout: 20000 }).catch(() => {})
   await p.waitForTimeout(900)
   let rd = await reader()
   check(
-    'In Their Words, pressed by a visitor, opens to read in Netflix’s own window, at its first page: nobody is asked to log in, Preview is not opened, and the window is the reader’s black, with the book’s name in its bar and “Netflix” as the way back, where the N was',
-    rd.reading && rd.back === 'Back to Netflix' && rd.title === 'In Their Words' && /^In Their Words: page 1( and 2)? of \d+$/.test(rd.page ?? '') && rd.rows === 0 && !rd.mark && rd.ground === 'rgb(0, 0, 0)' && rd.front === 'netflix' && !rd.preview && !rd.login,
-    JSON.stringify(rd),
+    'In Their Words, opened by a visitor with Enter on its tile, is read in Netflix’s own window, at its first page: nobody is asked to log in, Preview is not opened and no other window is, and the window is the reader’s black, with the book’s name in its bar and “Netflix” as the way back, where the name was',
+    rd.reading && rd.back === 'Back to Netflix' && rd.title === 'In Their Words' && /^In Their Words: page 1( and 2)? of \d+$/.test(rd.page ?? '') && rd.rows === 0 && rd.name === null && rd.ground === 'rgb(0, 0, 0)' && rd.front === 'netflix' && !rd.preview && rd.open === 'netflix' && !rd.login && pages.length === 0,
+    JSON.stringify({ rd, pages }),
   )
   await axe(p, 'Netflix, one of the Library’s being read')
   await p.keyboard.press('Escape')
   await p.waitForTimeout(600)
   rd = await reader()
-  check('Escape shuts the book: the rows are there again, as they were, and the keyboard is on the tile it was opened from', !rd.reading && rd.rows === 3 && rd.mark && rd.on === 'library:in-their-words' && rd.front === 'netflix', JSON.stringify(rd))
-  // (with the keyboard: Enter on the tile opens it; the bar's way back shuts it)
-  await p.keyboard.press('ArrowRight')
-  await p.keyboard.press('Enter')
+  check('Escape shuts the book: the row is there again, as it was, under the app’s name, and the keyboard is on the tile it was opened from', !rd.reading && rd.rows === 1 && rd.name === 'Netflix' && rd.on === 'library:in-their-words' && rd.front === 'netflix', JSON.stringify(rd))
+  // (with the pointer: a tile pressed opens it; the bar's way back shuts it)
+  await p.locator(`${N} [data-title="library:the-portfolio"]`).click()
   await p.waitForSelector(`${N} [data-reading] .rd`, { timeout: 20000 }).catch(() => {})
   await p.waitForTimeout(900)
   rd = await reader()
-  const portfolio = rd.reading && rd.title === 'The Portfolio' && !rd.login
+  const portfolio = rd.reading && rd.title === 'The Portfolio' && !rd.login && rd.open === 'netflix' && !rd.preview
   await p.locator(`${N} .rd-back`).click()
   await p.waitForTimeout(600)
   rd = await reader()
-  check('The Portfolio opens the same way, by Enter on its tile, with nothing asked; “Netflix” in its bar leads back to the rows, the keyboard on its tile', portfolio && !rd.reading && rd.rows === 3 && rd.on === 'library:the-portfolio', JSON.stringify({ portfolio, rd }))
-  // (closed with a book open, the window opens on its rows again, as every window opens at its beginning)
+  check('The Portfolio opens the same way, pressed, with nothing asked and no other window; “Netflix” in its bar leads back to the row, the keyboard on its tile', portfolio && !rd.reading && rd.rows === 1 && rd.on === 'library:the-portfolio', JSON.stringify({ portfolio, rd }))
+  // (closed with a book open, the window opens on its row again, as every window opens at its beginning)
   await p.locator(`${N} [data-title="library:frequently-asked"]`).click()
   await p.waitForSelector(`${N} [data-reading] .rd`, { timeout: 20000 }).catch(() => {})
   await p.waitForTimeout(700)
   const third = await reader()
+  let events = await kept(p)
+  check(
+    'what was opened is counted where the desk counts it: Netflix as an app opened, and Preview not at all, since nothing of Netflix’s opens there',
+    events.filter((e) => e.event === 'app_opened' && (e.app ?? e.props?.app) === 'netflix').length >= 1 && events.filter((e) => e.event === 'app_opened' && (e.app ?? e.props?.app) === 'preview').length === 0,
+    JSON.stringify(events.map((e) => `${e.event}:${e.app ?? e.props?.app ?? ''}`)),
+  )
   await shut(p, 'netflix')
   await p.locator('[data-desk="netflix"]').dblclick()
   await p.waitForSelector(`${N}[data-open] .nf-row`, { timeout: 20000 }).catch(() => {})
   await p.waitForTimeout(900)
   rd = await reader()
-  check('Frequently Asked opens too; and closed with a book open, Netflix opens on its rows again', third.reading && third.title === 'Frequently Asked' && !rd.reading && rd.rows === 3 && rd.front === 'netflix', JSON.stringify({ third: [third.reading, third.title], rd }))
+  check('Frequently Asked opens too, in the window; and closed with a book open, Netflix opens on its row again', third.reading && third.title === 'Frequently Asked' && third.open === 'netflix' && !rd.reading && rd.rows === 1 && rd.front === 'netflix', JSON.stringify({ third: [third.reading, third.title, third.open], rd }))
+  check('through all of it no tab or window of the browser’s was opened either', pages.length === 0, JSON.stringify(pages))
   // ---- reopened, and kept with the desk
   await shut(p, 'netflix')
+  for (const word of ['library', 'pdfs']) {
+    await p.goto(BASE + `?still&empty&open=${word}`, { waitUntil: 'load' })
+    await p.waitForSelector(`${N}[data-open] .nf-row`, { timeout: 20000 }).catch(() => {})
+    await p.waitForTimeout(800)
+    check(`asked for by another name, ?open=${word}, it is Netflix that opens, and the address is its own`, (await front(p)) === 'netflix' && /[?&]open=netflix$/.test(await p.evaluate(() => location.search)), await p.evaluate(() => location.search))
+  }
   await p.goto(BASE + '?still&empty&open=documents', { waitUntil: 'load' })
+  await p.waitForTimeout(1800)
+  check('“documents” names it no longer (the documents went from it on 4 Dec): ?open=documents opens nothing of Netflix’s', !(await p.evaluate((N) => !!document.querySelector(`${N}[data-open]`), N)), await p.evaluate(() => location.search))
+  await p.goto(BASE + '?still&empty&open=netflix', { waitUntil: 'load' })
   await p.waitForSelector(`${N}[data-open] .nf-row`, { timeout: 20000 }).catch(() => {})
-  await p.waitForTimeout(800)
-  check('asked for by another name, ?open=documents, it is Netflix that opens, and the address is its own', (await front(p)) === 'netflix' && /[?&]open=netflix$/.test(await p.evaluate(() => location.search)), await p.evaluate(() => location.search))
   await p.reload({ waitUntil: 'load' })
   await p.waitForSelector(`${N}[data-open] .nf-row`, { timeout: 20000 }).catch(() => {})
   await p.waitForTimeout(800)
@@ -327,7 +328,7 @@ const KEPT = 'shrug:events.v1'
   check('nothing went wrong on the way (a visitor)', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | ').slice(0, 300))
   await t.ctx.close()
 
-  // ================= an LP: theirs, under the folder's headings, in its order
+  // ================= an LP: the same row. The Updates folder's documents are not in it (they are in the folder)
   t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty' })
   p = t.page
   await p.waitForTimeout(1600)
@@ -336,85 +337,15 @@ const KEPT = 'shrug:events.v1'
   await p.waitForSelector(`${N}[data-open] .nf-row`, { timeout: 20000 })
   await p.waitForTimeout(1200)
   all = await rows(p)
-  check(
-    'to an LP, Updates is theirs and the one for everyone: Shrug Capital Update, then Update 1 to 4, in the folder’s order (one of another fund’s they may ask for there is in it; one closed to them is not)',
-    said(all) === 'Documents: One-pager, Notable Owners / Updates: Shrug Capital Update, Update 1, Update 2, Update 3, Update 4 / Library: Frequently Asked, In Their Words, The Portfolio',
-    said(all),
-  )
-  check(
-    'each update is a plain dark tile, sixteen by nine, with its title',
-    all[1].tiles.every((x) => x.plain && x.size === '240x135'),
-    JSON.stringify(all[1].tiles.map((x) => [x.title, x.plain, x.size])),
-  )
-  // ---- the chevrons: the row runs off the window's right edge, and they bring the rest across
-  const rail = () =>
-    p.evaluate((N) => {
-      const row = document.querySelectorAll(`${N} .nf-row`)[1]
-      const line = row.querySelector('.nf-line')
-      const on = row.querySelector('.nf-chev--on')
-      const back = row.querySelector('.nf-chev--back')
-      const r = on.getBoundingClientRect()
-      return {
-        left: Math.round(line.scrollLeft),
-        more: line.scrollWidth > line.clientWidth,
-        on: !on.hidden,
-        back: !back.hidden,
-        round: getComputedStyle(on).borderRadius,
-        size: `${Math.round(r.width)}x${Math.round(r.height)}`,
-        named: [on.getAttribute('aria-label'), back.getAttribute('aria-label')].join(' / '),
-        stops: [on.tabIndex, back.tabIndex].join(' '),
-      }
-    }, N)
-  let r1 = await rail()
-  check(
-    'Updates runs off the window’s right edge, and has a round chevron at its right, “More of Updates”, and none at its left; the chevrons are for the pointer, out of the Tab order',
-    r1.more && r1.on && !r1.back && r1.round === '50%' && r1.size === '40x40' && r1.named === 'More of Updates / Back along Updates' && r1.stops === '-1 -1' && r1.left === 0,
-    JSON.stringify(r1),
-  )
-  await p.locator(`${N} .nf-row >> nth=1`).locator('.nf-chev--on').click()
+  check('to an LP it is the same one row, the Library: none of the Updates folder’s documents is in it, theirs or anyone’s', said(all) === LIBRARY, said(all))
+  await p.locator(`${N} [data-title="library:in-their-words"]`).click()
+  await p.waitForSelector(`${N} [data-reading] .rd`, { timeout: 20000 }).catch(() => {})
   await p.waitForTimeout(900)
-  const r2 = await rail()
-  check('pressed, the row moves across, and the chevron back is there', r2.left > 0 && r2.back, JSON.stringify(r2))
-  await p.locator(`${N} .nf-row >> nth=1`).locator('.nf-chev--back').click()
-  await p.waitForTimeout(900)
-  const r3 = await rail()
-  check('and back again, to its beginning', r3.left === 0 && !r3.back && r3.on, JSON.stringify(r3))
-  // (and the trackpad: a sideways scroll over the row moves it)
-  await p.locator(`${N} .nf-row >> nth=1`).locator('.nf-line').hover()
-  await p.mouse.wheel(300, 0)
+  const lp = await p.evaluate(([N, P]) => ({ reading: document.querySelector(`${N} .ss-window`).hasAttribute('data-reading'), title: document.querySelector(`${N} .rdbar__title`)?.textContent ?? null, open: [...document.querySelectorAll('.wf[data-open]')].map((x) => x.dataset.app).join(' '), preview: !!document.querySelector(`${P}[data-open]`) }), [N, P])
+  check('an LP reads one in the window too, with no other window', lp.reading && lp.title === 'In Their Words' && lp.open === 'netflix' && !lp.preview, JSON.stringify(lp))
+  await p.keyboard.press('Escape')
   await p.waitForTimeout(600)
-  const r4 = await rail()
-  check('a sideways scroll over the row, as a trackpad gives, moves it too', r4.left > 0, JSON.stringify(r4))
-  // (the arrows bring the tile they come to into the window)
-  await p.locator(`${N} .nf-row >> nth=1`).locator('.nf-tile').first().focus()
-  for (let i = 0; i < 5; i++) await p.keyboard.press('ArrowRight')
-  await p.waitForTimeout(800)
-  const last = await p.evaluate((N) => {
-    const el = document.activeElement
-    const line = el.closest('.nf-line').getBoundingClientRect()
-    const r = el.getBoundingClientRect()
-    return { on: el.dataset.title, whole: r.left >= line.left - 1 && r.right <= line.right + 1 }
-  }, N)
-  check('the arrows go to the row’s last tile, and bring it whole into the window', last.on === 'update:update-4' && last.whole, JSON.stringify(last))
-  await p.keyboard.press('Enter')
-  await p.waitForSelector(`${P}[data-open] .pvbar__title b`, { timeout: 20000 })
-  await p.waitForTimeout(1500)
-  const lp = await preview(p)
-  const tag = await p.evaluate((P) => document.querySelector(`${P} .pvbar__private`)?.textContent.trim() ?? null, P)
-  check('an update of theirs, opened from its tile, is in Preview in front, as theirs: Private, with Netflix behind it', lp.name === 'Update 4.pdf' && lp.front === 'preview' && lp.behind && tag === 'Private', JSON.stringify({ lp, tag }))
-  await shut(p, 'preview')
   await axe(p, 'Netflix, an LP')
-  // (logged out, theirs go from it at once)
-  await p.locator('.menubar__login').click()
-  await p
-    .locator('.account .account__row', { hasText: 'Log Out' })
-    .click()
-    .catch(async () => {
-      await p.getByRole('menuitem', { name: 'Log Out' }).click()
-    })
-  await p.waitForTimeout(1200)
-  all = await rows(p)
-  check('logged out, theirs are gone from it at once: Updates is the one for everyone again', said(all) === 'Documents: One-pager, Notable Owners / Updates: Shrug Capital Update / Library: Frequently Asked, In Their Words, The Portfolio', said(all))
   check('nothing went wrong on the way (an LP)', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | ').slice(0, 300))
   await t.ctx.close()
 
@@ -423,10 +354,10 @@ const KEPT = 'shrug:events.v1'
   p = t.page
   await p.waitForSelector(`${N}[data-open] .nf-row`, { timeout: 20000 })
   await p.waitForTimeout(1200)
-  await p.hover(`${N} [data-title="one-pager"]`)
+  await p.hover(`${N} [data-title="library:frequently-asked"]`)
   await p.waitForTimeout(400)
   const still = await p.evaluate((N) => {
-    const tile = document.querySelector(`${N} [data-title="one-pager"]`)
+    const tile = document.querySelector(`${N} [data-title="library:frequently-asked"]`)
     return { transform: getComputedStyle(tile).transform, ease: getComputedStyle(tile).transitionDuration }
   }, N)
   check('with less motion a tile under the pointer does not move or grow, and nothing eases', still.transform === 'none' && still.ease === '0s', JSON.stringify(still))
