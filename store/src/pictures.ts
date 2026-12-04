@@ -159,7 +159,7 @@ const SIZES: Record<string, number[][]> = {
   'loved-how-to-create-a-mind': [[760, 1800, 1165, 2400]],
   'loved-cinema-speculation': [[760, 1800, 1165, 2400]],
   'loved-founders-at-work': [[760, 1800, 1165, 2400]],
-  'loved-the-1-percent-diary': [[760, 1800, 1165, 2400]],
+  'loved-the-1-diary': [[760, 1800, 1165, 2400]],
   'loved-the-book-with-no-pictures': [[760, 1800, 1165, 2400]],
   'loved-girlboss': [[552, 1308, 1800, 1744]],
   'loved-virgil-abloh-figures-of-speech': [[760, 1800, 1165, 2400]],
@@ -418,7 +418,7 @@ const LOVED: [string, string][] = [
   ['How to Create a Mind', 'loved-how-to-create-a-mind'],
   ['Cinema Speculation', 'loved-cinema-speculation'],
   ['Founders at Work', 'loved-founders-at-work'],
-  ['The 1% Diary', 'loved-the-1-percent-diary'],
+  ['The 1% Diary', 'loved-the-1-diary'],
   ['The Book With No Pictures', 'loved-the-book-with-no-pictures'],
   ['#GIRLBOSS', 'loved-girlboss'],
   ['Virgil Abloh: Figures of Speech', 'loved-virgil-abloh-figures-of-speech'],
@@ -453,12 +453,14 @@ const LOVED_AT: Record<string, [number, number, number, number]> = {
   'loved-pattern-breakers': [0.25, 0.27, 0.75, 0.85],
   'loved-the-power-law': [0.3, 0.23, 0.73, 0.74],
   'loved-return-to-the-little-kingdom': [0.26, 0.25, 0.75, 0.86],
-  'loved-jony-ive': [0.1, 0.02, 0.71, 1],
+  // (its cover runs off the foot of its photograph: the box is round its lettering)
+  'loved-jony-ive': [0.12, 0.1, 0.71, 0.9],
   'loved-the-book-of-elon': [0.34, 0.19, 0.68, 0.94],
   'loved-steve-jobs': [0.27, 0.11, 0.63, 0.98],
   'loved-shop-different': [0.33, 0.11, 0.69, 0.93],
   'loved-built-to-grow': [0.21, 0.13, 0.57, 0.93],
-  'loved-high-growth-handbook': [0.26, 0, 0.71, 0.87],
+  // (its cover runs off the head of its photograph)
+  'loved-high-growth-handbook': [0.26, 0.05, 0.71, 0.87],
   'loved-the-singularity-is-near': [0.3, 0.33, 0.69, 0.77],
   'loved-the-score-takes-care-of-itself': [0.33, 0.33, 0.68, 0.73],
   'loved-the-launch-pad': [0.38, 0.25, 0.61, 0.76],
@@ -467,7 +469,7 @@ const LOVED_AT: Record<string, [number, number, number, number]> = {
   'loved-how-to-create-a-mind': [0.36, 0.22, 0.63, 0.8],
   'loved-cinema-speculation': [0.38, 0.26, 0.65, 0.82],
   'loved-founders-at-work': [0.35, 0.16, 0.63, 0.75],
-  'loved-the-1-percent-diary': [0.36, 0.19, 0.66, 0.78],
+  'loved-the-1-diary': [0.36, 0.19, 0.66, 0.78],
   'loved-the-book-with-no-pictures': [0.34, 0.19, 0.67, 0.8],
   'loved-girlboss': [0.23, 0.35, 0.64, 0.8],
   'loved-virgil-abloh-figures-of-speech': [0.34, 0.16, 0.65, 0.73],
@@ -501,28 +503,33 @@ const KEPT: Record<string, Shot[]> = {
  * anything that is not one of the pieces kept here. (The way it is made is read off its name by the store's
  * own rule, shared/rules.ts: a product named as a piece is taken to be one.) */
 const stopsOfName = (name: string): Record<Stop, Shot[]> | undefined => STOPS[pieceOf({ kind: 'Art', name }).toLowerCase()]
+/** …of a thing, which may say what kind of thing it is. A thing known not to be art is never given a piece's
+ * pictures, whatever it is called: “Pattern Breakers” is a piece in Own and, since 3 Dec, a book in Read, and
+ * the book's page was showing the piece. (One that does not say its kind is read by its name, as it was.) */
+type Named = Pick<Product, 'name'> & { kind?: Product['kind'] }
+const stopsFor = (product: Named): Record<Stop, Shot[]> | undefined => (product.kind && product.kind !== 'Art' ? undefined : stopsOfName(product.name))
 
 /** The pictures a piece has at each stop of its page's slider (above): at VIP, and at the way each product of
  * it is made. Null for anything that is not a piece with its pictures here. */
-export function stopsOf(product: Pick<Product, 'name'>): Record<Stop, Shot[]> | null {
-  return stopsOfName(product.name) ?? null
+export function stopsOf(product: Named): Record<Stop, Shot[]> | null {
+  return stopsFor(product) ?? null
 }
 
 /** The picture a thing goes by wherever it is one among others: a shelf, a row along a foot, a thumbnail. It
  * is its first photograph, but for an art piece, which goes by the artwork itself, flat and whole, and never
  * by its photograph as an object on white (Dom, 30 Nov: "Use full image on the view all ArtStore page. No
  * renders out there"). */
-export function faceOf(product: Pick<Product, 'name' | 'picture' | 'pictures'>): Shot | undefined {
-  return stopsOfName(product.name)?.VIP[0] ?? shotsOf(product)[0]
+export function faceOf(product: Named & Pick<Product, 'picture' | 'pictures'>): Shot | undefined {
+  return stopsFor(product)?.VIP[0] ?? shotsOf(product)[0]
 }
 
 /** Every photograph of a product, the first first; empty where it has none. */
-export function shotsOf(product: Pick<Product, 'name' | 'picture' | 'pictures'>): Shot[] {
+export function shotsOf(product: Named & Pick<Product, 'picture' | 'pictures'>): Shot[] {
   const color = chairOf(product)
   // An art piece is sold two ways, each a product ("America Must Win, Museum"), and each has the pictures of
   // its own way: the artwork first, as a page that shows them in a row opens on it (the phone's), and then the
   // photographs of the piece made that way. Never the other way's: a frame is not shown as the piece on acrylic
-  const piece = color ? undefined : stopsOfName(product.name)
+  const piece = color ? undefined : stopsFor(product)
   if (piece) {
     const way = piece[finishOf({ kind: 'Art', name: product.name }) ?? 'Acrylic']
     return [...way.filter((shot) => shot.soft), ...way.filter((shot) => !shot.soft)]

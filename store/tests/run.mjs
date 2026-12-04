@@ -1400,7 +1400,7 @@ check('the standard card is called VIP, and a metal one its metal and VIP (the b
 {
   const { LOVED_LINES } = await built('../shared/loved.ts', 'loved')
   const lines = Object.entries(LOVED_LINES)
-  check('each of the thirteen books Shrug likes has its line, a sentence or two that ends as a sentence does', lines.length === 13 && lines.every(([id, line]) => /^[a-z-]+$/.test(id) && line.length > 80 && line.length < 320 && /[.!?][”’]?$/.test(line) && !/["']/.test(line) && line === line.trim()), lines.filter(([, line]) => !/[.!?][”’]?$/.test(line)).map(([id]) => id).join())
+  check('each of the forty books Shrug likes that Amazon has a page for has its line (the thirteen of 1 Dec and twenty-seven of the twenty-eight of 3 Dec: The 1% Diary has no page there, and no line), a few sentences at most, that ends as a sentence does', lines.length === 40 && !LOVED_LINES['the-1-diary'] && lines.every(([id, line]) => /^[a-z-]+$/.test(id) && line.length > 80 && line.length < 340 && /[.!?][”’]?$/.test(line) && !/["']/.test(line) && line === line.trim()), lines.filter(([, line]) => !/[.!?][”’]?$/.test(line)).map(([id]) => id).join())
 }
 
 // ---- A cart (Dom, 2 Dec: "Commerce should now happen exclusively in the VIP app… clicking 'Own' or 'Buy' adds it

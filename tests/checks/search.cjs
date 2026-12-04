@@ -101,7 +101,7 @@ const titles = (r) => r.groups.flatMap((g) => g.rows.map((x) => x.title))
   check('"sh": two letters are not yet Shrug’s card', !!r.top && r.top.title !== 'Shrug Capital', r.top?.title)
   await type(t, 'what')
   r = await read(t.page)
-  check('"what": the first question that begins with it, with the others listed, and no note on what is new', r.top?.title === 'What is Shrug.VIP?' && titles(r).includes('What is Workspace?') && ![r.top?.title, ...titles(r)].some((title) => /different about|Shrug V\b/.test(title ?? '')), `${r.top?.title} · ${titles(r).slice(0, 6).join('/')}`)
+  check('"what": the conversation that begins with it (What Intelligence Doesn’t Buy, in Messages since 3 Dec), then the questions that do, and no note on what is new', r.top?.title === 'What Intelligence Doesn’t Buy' && titles(r).includes('What is Shrug.VIP?') && titles(r).includes('What is Workspace?') && ![r.top?.title, ...titles(r)].some((title) => /different about|Shrug V\b/.test(title ?? '')), `${r.top?.title} · ${titles(r).slice(0, 6).join('/')}`)
   // the portfolio's own rule for a short search holds here: a company is found by what begins with it, not by
   // where the letters fall inside a word ("ai" is in Luminai, and in the Mountain water of Liquid Death's line)
   await type(t, 'ai')

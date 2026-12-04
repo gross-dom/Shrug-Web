@@ -180,7 +180,7 @@ async function desk(browser) {
   // and only use messages that were actually sent to Niv via text"): Testimonials, and Drops beside it. Creator
   // Brands and Portfolio were posts, not texts, and are the Hall of Fame's Portfolio tab now (halloffame.cjs)
   const eggs = await p.evaluate((W) => [...document.querySelectorAll(`${W} .conv`)].map((row) => ({ id: row.getAttribute('data-conversation'), name: row.querySelector('.ss-row__title').textContent.replace(/, unread$/, ''), when: row.querySelector('.ss-row__meta')?.textContent.trim(), said: row.querySelector('.ss-row__preview')?.textContent.trim(), faces: row.querySelectorAll('.chat-faces img').length })), W)
-  say(eggs.map((e) => e.name).join(' | ') === 'Testimonials | Drops' && eggs.map((e) => e.id).join() === 'group,drops', 'the list is two conversations, Testimonials and Drops: Creator Brands and Portfolio are conversations no longer, and none of the old threads is there', eggs.map((e) => e.name).join(' | '))
+  say(eggs.map((e) => e.name).join(' | ') === 'Testimonials | What Intelligence Doesn’t Buy | Drops' && eggs.map((e) => e.id).join() === 'group,intelligence,drops', 'the list is three conversations, Testimonials, What Intelligence Doesn’t Buy (Dom, 3 Dec: “New iMessage thread”) and Drops, the newest spoken in first: Creator Brands and Portfolio are conversations no longer, and none of the old threads is there', eggs.map((e) => e.name).join(' | '))
   say(eggs.slice(1).every((e) => e.faces === 3 && /^[A-Z][\w’'.-]*: \S/.test(e.said) && e.when), 'the group chat has its people’s faces gathered as its picture, and its row says who spoke last and what they said', JSON.stringify(eggs.slice(1)))
   // (nor are the two found by looking for them: a search finds conversations and people, and they are neither.
   // What it does find for "portfolio" is whoever says the word in Testimonials, as it always has)
@@ -188,7 +188,7 @@ async function desk(browser) {
   for (const words of ['creator brands', 'Portfolio', 'About Varda', 'About W']) {
     await p.fill(`${W} .search__input`, words)
     await p.waitForTimeout(350)
-    lookedFor.push(await p.evaluate((W) => ({ rooms: [...document.querySelectorAll(`${W} .conv[data-conversation]`)].map((row) => row.getAttribute('data-conversation')).filter((id) => id !== 'group' && id !== 'drops'), named: [...document.querySelectorAll(`${W} .conv .ss-row__title`)].map((title) => title.textContent).filter((name) => /^(Creator Brands|Portfolio)$/.test(name)) }), W))
+    lookedFor.push(await p.evaluate((W) => ({ rooms: [...document.querySelectorAll(`${W} .conv[data-conversation]`)].map((row) => row.getAttribute('data-conversation')).filter((id) => id !== 'group' && id !== 'drops' && id !== 'intelligence'), named: [...document.querySelectorAll(`${W} .conv .ss-row__title`)].map((title) => title.textContent).filter((name) => /^(Creator Brands|Portfolio)$/.test(name)) }), W))
   }
   say(lookedFor.every((found) => found.rooms.length === 0 && found.named.length === 0), 'looked for by name or by what was said in them, neither is found: Messages has no conversation called Creator Brands or Portfolio', JSON.stringify(lookedFor))
   await p.fill(`${W} .search__input`, '')
@@ -220,6 +220,18 @@ async function desk(browser) {
   say(mat.photos === 34 && mat.each === 34 && mat.first === '/rooms/drops/mat-001.webp' && mat.heading && mat.named, 'the Deep Tech Mat has every photograph its page on shrug.vc has, thirty-four of them, each said in words for someone who cannot see it: the mat itself first, and then, under Shrug’s own heading for them, “Unauthorized Uses”, what people did with theirs', JSON.stringify(mat))
   say(drops.lines >= 90 && drops.who[0] === 'VC Starter Kit' && drops.who.includes('Garry Tan') && drops.who.includes('Casey Neistat') && !drops.who.some((w) => /@|Daniel Ek/.test(w)) && drops.faces >= 60 && drops.facesSrc && drops.shots >= 50 && drops.lazy && drops.bold >= 60, 'what people posted about them is set out as messages: each under its sender’s name with their picture beside it (no handles, and no Daniel Ek), the photographs they posted in it, and the names they called out in bold', JSON.stringify({ lines: drops.lines, first: drops.who[0], faces: drops.faces, shots: drops.shots, lazy: drops.lazy, bold: drops.bold }))
   say(drops.mine >= 8 && drops.answers >= 10 && drops.shown.some((r) => /^Anil Dash: A book club/.test(r)), 'Shrug’s own posts are its own bubbles, on the right; an answer has a line down its side from what it answers, and where that is not just above it, it is shown over the answer, faint, with who said it', JSON.stringify({ mine: drops.mine, answers: drops.answers, shown: drops.shown }))
+  // ---- What Intelligence Doesn’t Buy (Dom, 3 Dec: “New iMessage thread… Show Sarah’s tweet as the first message in
+  // the group chat and it the replies should be embedded as it would be seen in iMessage”): Sarah Guo’s post, and
+  // under it what people answered, each an answer to it as Messages sets a reply
+  await p.click(`${W} [data-conversation="intelligence"]`)
+  await p.waitForTimeout(900)
+  const guo = await room('intelligence')
+  const guoTop = await p.evaluate((W) => { const text = (el) => el?.textContent.replace(/\s+/g, ' ').trim() ?? null; const first = document.querySelector(`${W} .chat__thread [data-line="0"]`); const bubble = first?.matches('.ss-bubble') ? first : first?.querySelector('.ss-bubble') ?? first?.closest('.ss-bubble-row')?.querySelector('.ss-bubble'); const lines = [...document.querySelectorAll(`${W} .chat__thread [data-line]`)]; return { first: text(bubble ?? first)?.slice(0, 90), firstRe: !!(bubble ?? first)?.closest('[data-re]') || (bubble ?? first)?.hasAttribute('data-re'), order: lines[0] === first } }, W)
+  say(guo.top === 0 && guo.note === 'You named the conversation “What Intelligence Doesn’t Buy”.' && guo.still && guo.field && guo.who[0] === 'Sarah Guo' && guoTop.order && /^One of the most valuable skills in the age of superintelligence/.test(guoTop.first ?? '') && !guoTop.firstRe, 'What Intelligence Doesn’t Buy opens at its top, all there and nothing typing: the first message is Sarah Guo’s post, under her name, and it answers nothing', JSON.stringify({ top: guo.top, note: guo.note, still: guo.still, who: guo.who[0], ...guoTop }))
+  say(guo.lines === 48 && guo.answers === 47 && guo.shown.length >= 3 && guo.shown.some((r) => /^Sarah Guo: One of the most valuable/.test(r)) && guo.mine === 0 && guo.parts.length === 0, 'every one of the forty-seven others is an answer, as Messages sets a reply: a line down its side from what it answers, and where the thread comes back to her post after an answer to an answer, her post again over it, faint, with her name; nobody in it is Shrug, and it has no headings', JSON.stringify({ lines: guo.lines, answers: guo.answers, shown: guo.shown.slice(0, 6), mine: guo.mine, parts: guo.parts }))
+  say(guo.who.includes('Scott Belsky') && guo.who.includes('Dick Costolo') && !guo.who.some((w) => /@/.test(w)) && guo.faces >= 44 && guo.facesSrc, 'each is under its sender’s name, with no handle, and their picture beside it', JSON.stringify({ who: guo.who.slice(0, 8), faces: guo.faces }))
+  await p.click(`${W} [data-conversation="drops"]`)
+  await p.waitForTimeout(900)
   // (Creator Brands and Portfolio had sections of their own here: each sender's name said which brand or company
   // they spoke about, and a video in a message played in its place. Those were posts, and are held where they are
   // now, in halloffame.cjs. Drops has no video in it)
@@ -249,7 +261,7 @@ async function desk(browser) {
   await p.waitForTimeout(900)
   const wrote = await p.evaluate((W) => ({ rows: [...document.querySelectorAll(`${W} .conv`)].map((row) => ({ name: row.querySelector('.ss-row__title').textContent, when: row.querySelector('.ss-row__meta')?.textContent.trim(), said: row.querySelector('.ss-row__preview')?.textContent.trim() })), now: [0, 60_000].map((ago) => new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' }).format(Date.now() - ago)) }), W)
   // (with three group chats, the one written in moved to the head of the others. There is one now, under Testimonials)
-  say(wrote.rows.map((r) => r.name).join(' | ') === 'Testimonials | Drops' && wrote.rows[1].said === 'thank you!' && wrote.now.includes(wrote.rows[1].when), 'a conversation written in says in its row what was written and the time', JSON.stringify(wrote))
+  say(wrote.rows.map((r) => r.name).join(' | ') === 'Testimonials | Drops | What Intelligence Doesn’t Buy' && wrote.rows[1].said === 'thank you!' && wrote.now.includes(wrote.rows[1].when), 'a conversation written in says in its row what was written and the time', JSON.stringify(wrote))
   await p.click(`${W} [data-conversation="group"]`)
   await p.waitForTimeout(500)
 
@@ -396,7 +408,7 @@ async function desk(browser) {
   await p.waitForSelector(`${W} .composer__input`, { timeout: 20000 })
   await pick(p, 'window', 'Left Half')
   const half = await p.evaluate((W) => { const w = document.querySelector(W).getBoundingClientRect(); const s = document.querySelector(`${W} .chat-side`); const r = s.getBoundingClientRect(); return { width: Math.round(w.width), side: Math.round(r.width), rows: s.querySelectorAll('.conv').length, search: !!s.querySelector('.search__input'), back: getComputedStyle(document.querySelector(`${W} .chat-back`)).display, pane: Math.round(document.querySelector(`${W} .chat__pane`).getBoundingClientRect().width) } }, W)
-  say(half.width < 640 && half.side > 150 && half.rows === 2 && half.search && half.back === 'none' && half.pane > 300, 'DK-8 tiled to half of 1280 the chat keeps its list and search', JSON.stringify(half))
+  say(half.width < 640 && half.side > 150 && half.rows === 3 && half.search && half.back === 'none' && half.pane > 300, 'DK-8 tiled to half of 1280 the chat keeps its list and search', JSON.stringify(half))
   await p.screenshot({ path: path.join(OUT, 'desk-half.png') })
   await t.ctx.close()
   t = await A.open(browser, { device: { w: 900, h: 700, dpr: 1 }, base: BASE, query: 'still' })
@@ -408,7 +420,7 @@ async function desk(browser) {
   await p.click(`${W} .chat-back`)
   await p.waitForTimeout(400)
   const listing = await p.evaluate((W) => ({ side: getComputedStyle(document.querySelector(`${W} .ss-window__side`)).display, main: getComputedStyle(document.querySelector(`${W} .ss-window__main`)).display, rows: document.querySelectorAll(`${W} .conv`).length, wide: Math.round(document.querySelector(`${W} .chat-side`).getBoundingClientRect().width) }), W)
-  say(listing.side !== 'none' && listing.main === 'none' && listing.rows === 2 && listing.wide > 350, 'DK-8 the list is a pane of its own', JSON.stringify(listing))
+  say(listing.side !== 'none' && listing.main === 'none' && listing.rows === 3 && listing.wide > 350, 'DK-8 the list is a pane of its own', JSON.stringify(listing))
   await p.screenshot({ path: path.join(OUT, 'desk-folded-list.png') })
   await p.click(`${W} [data-conversation="drops"]`)
   await p.waitForTimeout(400)
@@ -575,11 +587,12 @@ async function phone(browser) {
   const footOf = () => p.evaluate((F) => [...document.querySelectorAll(`${F} .ios-page[data-pos="top"] .ios-foot > button`)].map((b) => b.getAttribute('aria-label')).join(), F)
   const atRest = await footOf()
   const listed = await p.evaluate((F) => ({ rows: [...document.querySelectorAll(`${F} .msg-row`)].map((row) => ({ name: row.querySelector('.ss-row__title').textContent.replace(/, unread$/, ''), when: row.querySelector('.ss-row__meta')?.textContent.trim(), said: row.querySelector('.ss-row__preview')?.textContent.trim() })), now: [0, 60_000, 120_000].map((ago) => new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' }).format(Date.now() - ago)) }), F)
-  // (the phone has the same two conversations as the desktop: Testimonials and Drops. Dom, 1 Dec)
-  say(listed.rows.map((row) => row.name).join(' | ') === 'Testimonials | Drops', 'phone: the list is the same two conversations, Testimonials and Drops; Creator Brands and Portfolio are not in it', listed.rows.map((row) => row.name).join(' | '))
+  // (the phone has the same conversations as the desktop: Testimonials, Drops, and the one Dom added on 3 Dec.
+  // Drops was written in a moment ago, above, and so stands over the one that was not)
+  say(listed.rows.map((row) => row.name).join(' | ') === 'Testimonials | Drops | What Intelligence Doesn’t Buy', 'phone: the list is the same three conversations, the one written in last standing first of the group chats; Creator Brands and Portfolio are not in it', listed.rows.map((row) => row.name).join(' | '))
   say(listed.rows[1]?.name === 'Drops' && listed.rows[1].said === 'congrats' && listed.now.includes(listed.rows[1].when), 'phone: the row of a conversation written in says what was written, and the time', JSON.stringify(listed))
   // (The phone's list has no search of its own for now: Shrug took it off. Its foot holds the compose button alone)
-  say(atRest === 'New message' && (await p.locator(`${F} .ios-search__input`).count()) === 0 && (await p.locator(`${F} .msg-row`).count()) === 2, 'phone: the list has no search field, and its foot holds compose', atRest)
+  say(atRest === 'New message' && (await p.locator(`${F} .ios-search__input`).count()) === 0 && (await p.locator(`${F} .msg-row`).count()) === 3, 'phone: the list has no search field, and its foot holds compose', atRest)
 
   // MK-13: flicked out of the App Switcher, Messages starts over: nothing is still being looked for
   const cdp = t.cdp
@@ -604,7 +617,7 @@ async function phone(browser) {
   await p.locator('.sb-dock .sb-icon[aria-label^="Messages"]').tap()
   await p.waitForTimeout(1100)
   const after = await p.evaluate((F) => ({ q: document.querySelector(`${F} .ios-search__input`)?.value, rows: document.querySelectorAll(`${F} .msg-row`).length }), F)
-  say(quit && after.q === undefined && after.rows === 2, 'MK-13 flicked out of the switcher, Messages comes back whole', JSON.stringify({ quit, ...after }))
+  say(quit && after.q === undefined && after.rows === 3, 'MK-13 flicked out of the switcher, Messages comes back whole', JSON.stringify({ quit, ...after }))
   // UX-23 on the phone (as it is now): everyone in, the last reply is the end of the conversation
   await A.at(p, 'messages', ['c:group'], 'details')
   await p.locator(`${F} .ios-sheet .ios-cell`, { hasText: 'Show Every Reply' }).tap()

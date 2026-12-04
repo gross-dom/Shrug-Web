@@ -113,7 +113,7 @@ const LOVED: Product[] = [
   loved('how-to-create-a-mind', 'How to Create a Mind', 'Ray Kurzweil', '0143124048'),
   loved('cinema-speculation', 'Cinema Speculation', 'Quentin Tarantino', '0063112582'),
   loved('founders-at-work', 'Founders at Work', 'Jessica Livingston', '1430210788'),
-  loved('the-1-percent-diary', 'The 1% Diary', 'The Diary Of A CEO'),
+  loved('the-1-diary', 'The 1% Diary', 'The Diary Of A CEO'),
   loved('the-book-with-no-pictures', 'The Book With No Pictures', 'B.J. Novak', '0803741715'),
   loved('girlboss', '#GIRLBOSS', 'Sophia Amoruso', '039916927X'),
   loved('virgil-abloh-figures-of-speech', 'Virgil Abloh: Figures of Speech', 'Virgil Abloh', '1636810748'),

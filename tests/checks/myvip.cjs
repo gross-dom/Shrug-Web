@@ -257,7 +257,7 @@ const axe = async (p, name, scope = WIN) => {
 const figures = async (frame) => ((await frame.locator('main').innerText().catch(() => '')).match(/\$[\d,]+(?:\.\d\d)?/g) ?? []).join(' ')
 
 const BOOKS = 'Chromatic | Build the Future | In Plain Sight | WS Catalog'
-const LOVED = 'Zero to One | The Almanack of Naval Ravikant | The Anthology of Balaji | Read Write Own | The Messy Middle | Secrets of Sand Hill Road | Measure What Matters | The Beginning of Infinity | The Everything Store | Who Is Michael Ovitz? | Runnin’ Down a Dream | Life at the Speed of Play | Incorruptible'
+const LOVED = 'Zero to One | The Almanack of Naval Ravikant | The Anthology of Balaji | Read Write Own | The Messy Middle | Secrets of Sand Hill Road | Measure What Matters | The Beginning of Infinity | The Everything Store | Who Is Michael Ovitz? | Runnin’ Down a Dream | Life at the Speed of Play | Incorruptible | Breakfast with Pops | What You Do Is Who You Are | The Hard Thing About Hard Things | Pattern Breakers | The Power Law | Return to the Little Kingdom | Jony Ive | The Book of Elon | Steve Jobs | Shop Different | Built to Grow | High Growth Handbook | The Singularity Is Near | The Score Takes Care of Itself | The Launch Pad | The Diversity Myth | Unicorn Team | How to Create a Mind | Cinema Speculation | Founders at Work | The 1% Diary | The Book With No Pictures | #GIRLBOSS | Virgil Abloh: Figures of Speech | The Lean Startup | So Good They Can’t Ignore You | The Creative Act | Steve Jobs in Exile'
 const ART = ['America Must Win', 'Becoming Steve Jobs', 'Outatime', 'Return of the Jedi', 'Tesla Flying', 'An Extraordinary Life', ...Object.values(A.kept('new-art', 'NEW_ART'))].join(' | ')
 // (the six, and the twenty-nine that came after them: store/shared/new-art.ts, Dom, 1 Dec, late)
 const ART_N = ART.split(' | ').length
@@ -378,7 +378,7 @@ const ART_N = ART.split(' | ').length
   // ---- Read: the books, as Read's Home shows its own
   await pick(p, 'read')
   l = await look(p)
-  check('Read is the books as Read’s Home shows its own, the pictures alone: Shrug’s four, then the thirteen it loves, with no heading over any and nothing written on or under them; and no Library (Dom, 3 Dec: “Remove Library from Read and keep this to books only”)', l.part === 'read' && l.shelves.map((s) => `${s.label}:${s.things.length}`).join(' | ') === 'Books from Shrug:4 | Books we love:13' && names(l, 'ours') === BOOKS && names(l, 'loved') === LOVED && l.headings === '' && l.shelves.every((s) => s.things.every((x) => x.drawn && x.written === '' && x.marks === 0)), JSON.stringify(l.shelves.map((s) => `${s.label}:${s.things.map((x) => x.written || x.name).join(',')}`)))
+  check('Read is the books as Read’s Home shows its own, the pictures alone: Shrug’s four, then the forty-one it loves, with no heading over any and nothing written on or under them; and no Library (Dom, 3 Dec: “Remove Library from Read and keep this to books only”)', l.part === 'read' && l.shelves.map((s) => `${s.label}:${s.things.length}`).join(' | ') === 'Books from Shrug:4 | Books we love:41' && names(l, 'ours') === BOOKS && names(l, 'loved') === LOVED && l.headings === '' && l.shelves.every((s) => s.things.every((x) => x.drawn && x.written === '' && x.marks === 0)), JSON.stringify(l.shelves.map((s) => `${s.label}:${s.things.map((x) => x.written || x.name).join(',')}`)))
   check('each is named to a reader with what is known of it: a book of Shrug’s that can be pre-ordered says so, and when it is sent; one it loves who it is by', shelfOf(l, 'ours').things[1].label === 'Build the Future, Made by Shrug, Pre-order, Ships in 2–3 weeks' && shelfOf(l, 'ours').things[0].label === 'Chromatic, Made by Shrug' && shelfOf(l, 'loved').things[0].label === 'Zero to One, by Peter Thiel with Blake Masters, bought on Amazon', JSON.stringify([shelfOf(l, 'ours').things[0].label, shelfOf(l, 'ours').things[1].label, shelfOf(l, 'loved').things[0].label]))
   await axe(p, 'the store, Read, for an address (light desk)')
 
@@ -615,7 +615,7 @@ const ART_N = ART.split(' | ').length
   check('as themselves they have “Reset View” too, under their own address in its field', va.pop?.ways === 'Reset View' && va.pop.field === 'robin@example.com', JSON.stringify(va.pop))
   await pick(p, 'read')
   l = await look(p)
-  check('and Read is the same books for them, with nothing locked and no Library', l.shelves.map((s) => `${s.label}:${s.things.length}`).join(' | ') === 'Books from Shrug:4 | Books we love:13' && l.shelves.every((s) => s.things.every((x) => !x.locked)), JSON.stringify(l.shelves.map((s) => s.label)))
+  check('and Read is the same books for them, with nothing locked and no Library', l.shelves.map((s) => `${s.label}:${s.things.length}`).join(' | ') === 'Books from Shrug:4 | Books we love:41' && l.shelves.every((s) => s.things.every((x) => !x.locked)), JSON.stringify(l.shelves.map((s) => s.label)))
   // looking as another, and back by Reset View
   await switchTo(p, 'kit@openai.com')
   l = await look(p)

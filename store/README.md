@@ -475,7 +475,7 @@ The base is **Shrug**. The store reads it afresh on every visit, so a change the
     by, said under its name. Its `Description` is what its page says of it under that, set as a
     paragraph to read (Dom, 1 Dec: "use the short description of the book found on Amazon"): the store
     reads it as it reads every product's, so a line pasted into the row is on the page. (The demo's
-    thirteen lines and each book's own page on Amazon, `amazon.com/dp/…`, are in `shared/loved.ts` and
+    forty lines and each book's own page on Amazon, `amazon.com/dp/…`, are in `shared/loved.ts` and
     `src/demo.ts`: the row's `Link` and `Description` are where the real ones go.) Its photograph fills
     the tile on its page, about the book, with the cover whole: a photograph added for another such book
     needs the box round its cover in `LOVED_AT`, `src/pictures.ts`.

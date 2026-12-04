@@ -356,7 +356,7 @@ const TABLE = {
     await p.waitForSelector(`${WIN('books')}[data-open] button.bk-photo`, { timeout: 20000 })
     await p.waitForTimeout(500)
     const read = await p.evaluate((W) => { const w = document.querySelector(W); return { side: w.querySelectorAll('.bk-side').length, library: /Library/.test(w.innerText), books: w.querySelectorAll('button.bk-photo').length } }, WIN('books'))
-    check(`${T.says}: Read is its books and nothing else, as it is to anyone: seventeen on Home, no sidebar, no Library`, read.side === 0 && !read.library && read.books === 17, JSON.stringify(read))
+    check(`${T.says}: Read is its books and nothing else, as it is to anyone: forty-five on Home, no sidebar, no Library`, read.side === 0 && !read.library && read.books === 45, JSON.stringify(read))
     await close(p, 'books')
 
     // ---- Netflix: every document that opens in Preview (Dom, 3 Dec); its Updates row is what this level may open
