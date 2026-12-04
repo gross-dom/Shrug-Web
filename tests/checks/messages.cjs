@@ -236,7 +236,7 @@ async function desk(browser) {
   say(guo.who.includes('Scott Belsky') && guo.who.includes('Dick Costolo') && !guo.who.some((w) => /@/.test(w)) && guo.faces >= 44 && guo.facesSrc, 'each is under its sender’s name, with no handle, and their picture beside it', JSON.stringify({ who: guo.who.slice(0, 8), faces: guo.faces }))
   // (X's feed gives a long post only as far as its first 280 letters or so: the whole of each of the fourteen here is kept in tools/rooms/whole.json)
   const guoWhole = await p.evaluate((W) => { const said = [...document.querySelectorAll(`${W} .chat__thread [data-line]`)].map((el) => (el.querySelector('.ss-bubble__text')?.textContent ?? '').trim()); return { longest: Math.max(0, ...said.map((t) => t.length)), over: said.filter((t) => t.length > 300).length, cut: said.filter((t) => / …$/.test(t)).length } }, W)
-  say(guoWhole.over >= 12 && guoWhole.cut === 0, 'the answers are as they were, each all there to its last word: a dozen and more of them run past what X’s feed gives of a long post, and none is cut off with “ …”', JSON.stringify(guoWhole))
+  say(guoWhole.over === 11 && guoWhole.longest > 1400 && guoWhole.cut === 0, 'the answers are as they were, each all there to its last word: eleven of them run past what X’s feed gives of a long post, and none is cut off with “ …”', JSON.stringify(guoWhole))
   // ---- Dom, 4 Dec: “Change this first message from the full text to the embedded preview of the Tweet. The replies
   // should stay as they are! Clicking view will load in external browser x.com. Clicking on the photos inside the
   // iMessage app should load their reply within x.com.”
