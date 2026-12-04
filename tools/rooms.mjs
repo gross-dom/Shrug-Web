@@ -26,6 +26,14 @@
 // person's picture and each photograph under public/rooms. A video is not copied: it is played from X's own
 // address. It needs the network for the posts it has not read before; the build does not run it. A cache
 // directory, if given, keeps what was read from X so that a second run asks for nothing twice.
+//
+// A long post. The feed gives a long post (X's "note") only as far as its first 280 letters or so. The whole of
+// one is kept in tools/rooms/whole.json, by the post's number: who wrote it, its words, and where in them a
+// name is called out or a link stands ("marks": { "at": [from, to], "name" } or { "at", "to", "shown" }). The
+// words there are as api.fxtwitter.com/status/<number> answered (its tweet.raw_text), copied and not retyped;
+// this tool takes a post's whole words only where they begin as the feed's own do and are by the same account,
+// and stops if they do not. A long post with nothing kept there is cut at its last whole sentence, and says
+// that there is more (" …").
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -101,8 +109,36 @@ function typed(text) {
   return runs
 }
 
+/** The whole of each long post that has been kept (tools/rooms/whole.json: see the head of this file). */
+const WHOLE = existsSync(join(scripts, 'whole.json')) ? JSON.parse(readFileSync(join(scripts, 'whole.json'), 'utf8')) : {}
+
+/** A post with its whole words, where the feed gave only the first of them and the rest has been kept. */
+function entire(post) {
+  const kept = WHOLE[post.id_str]
+  if (!kept) return post
+  // (the feed's words, without the names an answer is addressed to, as far as they are sure to go)
+  const begins = plain(post.text ?? '')
+    .replace(/^(@\w+\s+)+/, '')
+    .slice(0, 200)
+  const by = post.user?.screen_name
+  if ((by && by.toLowerCase() !== kept.by.toLowerCase()) || begins.length < 100 || !kept.text.startsWith(begins)) throw new Error(`whole.json: what is kept for ${post.id_str} is not how that post begins`)
+  const marks = kept.marks ?? []
+  return {
+    ...post,
+    text: kept.text,
+    // (the kept words have no names before them and nothing after them: only what is marked in them)
+    in_reply_to_screen_name: undefined,
+    note_tweet: undefined,
+    entities: {
+      user_mentions: marks.filter((m) => m.name).map((m) => ({ indices: m.at, screen_name: m.name })),
+      urls: marks.filter((m) => m.to).map((m) => ({ indices: m.at, display_url: m.shown, expanded_url: m.to })),
+    },
+  }
+}
+
 /** What a post says, as runs: plain words, a name called out, or words that lead to a page. */
-function words(post, drop = []) {
+function words(given, drop = []) {
+  const post = entire(given)
   const chars = Array.from(post.text ?? '')
   const e = post.entities ?? {}
   // (where the words begin and end is worked out from what is in them, and not from the feed's own account of
