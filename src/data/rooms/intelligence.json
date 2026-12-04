@@ -1,0 +1,798 @@
+{
+ "people": [
+  {
+   "name": "Sarah Guo",
+   "picture": "/rooms/a-339261041.jpg"
+  },
+  {
+   "name": "Jay Kreps",
+   "picture": "/rooms/a-126226388.jpg"
+  },
+  {
+   "name": "Andrew Côté",
+   "picture": "/rooms/a-855305941.jpg"
+  },
+  {
+   "name": "Tomas Pueyo",
+   "picture": "/rooms/a-22346932.jpg"
+  },
+  {
+   "name": "Josh Pham",
+   "picture": "/rooms/a-2852246894.jpg"
+  },
+  {
+   "name": "Chance Heinold",
+   "picture": "/rooms/a-2127506129525551104.jpg"
+  },
+  {
+   "name": "Martin Borch Jensen",
+   "picture": "/rooms/a-2660508727.jpg"
+  },
+  {
+   "name": "Michael Eisenberg",
+   "picture": "/rooms/a-17837248.jpg"
+  },
+  {
+   "name": "Esben Kran",
+   "picture": "/rooms/a-1189483969.jpg"
+  },
+  {
+   "name": "Kushal Sinha",
+   "picture": "/rooms/a-75381156.jpg"
+  },
+  {
+   "name": "Ankur Toshniwal",
+   "picture": "/rooms/a-1592337734848450562.jpg"
+  },
+  {
+   "name": "Fede Pomi",
+   "picture": "/rooms/a-5382382.jpg"
+  },
+  {
+   "name": "viba",
+   "picture": "/rooms/a-101194894.jpg"
+  },
+  {
+   "name": "Ankur Warikoo",
+   "picture": "/rooms/a-32379544.jpg"
+  },
+  {
+   "name": "Pat Grady",
+   "picture": "/rooms/a-87036799.jpg"
+  },
+  {
+   "name": "Zach Weinberg",
+   "picture": "/rooms/a-23504313.jpg"
+  },
+  {
+   "name": "Nars",
+   "picture": "/rooms/a-1765309728261877760.jpg"
+  },
+  {
+   "name": "PL Capital",
+   "picture": "/rooms/a-1762983703071096832.jpg"
+  },
+  {
+   "name": "DJ Patil",
+   "picture": "/rooms/a-14839109.jpg"
+  },
+  {
+   "name": "Jennifer Li",
+   "picture": "/rooms/a-515179425.jpg"
+  },
+  {
+   "name": "Alyssa Henry",
+   "picture": "/rooms/a-55127916.jpg"
+  },
+  {
+   "name": "Bridges",
+   "picture": "/rooms/a-1556021496472010758.jpg"
+  },
+  {
+   "name": "Sri Misra",
+   "picture": "/rooms/a-21314094.jpg"
+  },
+  {
+   "name": "Leonel Di Camillo",
+   "picture": "/rooms/a-194574119.jpg"
+  },
+  {
+   "name": "Thought Heist",
+   "picture": "/rooms/a-1167819736475951110.jpg"
+  },
+  {
+   "name": "Qianqian Yu",
+   "picture": "/rooms/a-808164597274275840.jpg"
+  },
+  {
+   "name": "jack the tailor",
+   "picture": "/rooms/a-1322051118625558529.jpg"
+  },
+  {
+   "name": "Serein",
+   "picture": "/rooms/a-1739937793156231168.jpg"
+  },
+  {
+   "name": "Apoorv Agrawal",
+   "picture": "/rooms/a-1036641420.jpg"
+  },
+  {
+   "name": "Scott Belsky",
+   "picture": "/rooms/a-15698507.jpg"
+  },
+  {
+   "name": "Dick Costolo",
+   "picture": "/rooms/a-6385432.jpg"
+  },
+  {
+   "name": "Mark Suster",
+   "picture": "/rooms/a-5520332.jpg"
+  },
+  {
+   "name": "Micky Malka",
+   "picture": "/rooms/a-6264512.jpg"
+  },
+  {
+   "name": "Kaushik Subramanian",
+   "picture": "/rooms/a-68672200.jpg"
+  },
+  {
+   "name": "Jeetu Patel",
+   "picture": "/rooms/a-16593930.jpg"
+  },
+  {
+   "name": "Craig Merry",
+   "picture": "/rooms/a-317334151.jpg"
+  },
+  {
+   "name": "Yu Su",
+   "picture": "/rooms/a-1240355312.jpg"
+  },
+  {
+   "name": "Karl Rohe",
+   "picture": "/rooms/a-1191642560.jpg"
+  },
+  {
+   "name": "Gavin Purcell",
+   "picture": "/rooms/a-5848412.jpg"
+  },
+  {
+   "name": "Aditya Mishra",
+   "picture": "/rooms/a-11425112.jpg"
+  },
+  {
+   "name": "Roman Helmet Guy",
+   "picture": "/rooms/a-1541478309623730180.jpg"
+  },
+  {
+   "name": "Boubacar",
+   "picture": "/rooms/a-70717695.jpg"
+  },
+  {
+   "name": "CONCLAVO",
+   "picture": "/rooms/a-2096090171049467904.jpg"
+  },
+  {
+   "name": "Li Jin",
+   "picture": "/rooms/a-774642558853009408.jpg"
+  }
+ ],
+ "lines": [
+  {
+   "by": 0,
+   "text": [
+    {
+     "t": "One of the most valuable skills in the age of superintelligence will be understanding which problems are actually intelligence-bounded. A surprising number of problems in the world (most) aren’t! …"
+    }
+   ],
+   "from": "https://x.com/saranormous/status/2127977232203469110"
+  },
+  {
+   "by": 1,
+   "text": [
+    {
+     "t": "I like this a lot. In my mind it’s less that things aren’t intelligence bound in the end state, but rather that there are moats that protect the status quo that intelligence won’t impact. …"
+    }
+   ],
+   "re": {
+    "line": 0
+   },
+   "from": "https://x.com/jaykreps/status/2128158240093749449"
+  },
+  {
+   "by": 2,
+   "text": [
+    {
+     "t": "Share of economy that flows through trusted social relationships versus open markets is quite large"
+    }
+   ],
+   "re": {
+    "line": 0
+   },
+   "from": "https://x.com/Andercot/status/2127988381091312121"
+  },
+  {
+   "by": 3,
+   "text": [
+    {
+     "t": "Tell me one specific example of industry that is not intelligence bounded, and I'll tell you where the intelligence bottleneck is"
+    }
+   ],
+   "re": {
+    "line": 0
+   },
+   "from": "https://x.com/tomaspueyo/status/2128140746918174917"
+  },
+  {
+   "by": 4,
+   "text": [
+    {
+     "t": "i admit a tough pill for me to swallow as an early adopter and tinkerer is hearts are won on trust, not just taste. Taste gets you to smell what's beyond the door and maybe even reproduce the meal, but you still have to win the key and a way to host the room."
+    }
+   ],
+   "re": {
+    "line": 0
+   },
+   "from": "https://x.com/jphorism/status/2128012486204903913"
+  },
+  {
+   "by": 5,
+   "text": [
+    {
+     "t": "telling an ai founder that sales reps matter is a hate crime in sf."
+    }
+   ],
+   "re": {
+    "line": 0
+   },
+   "from": "https://x.com/chanceiza/status/2127977972095397973"
+  },
+  {
+   "by": 0,
+   "text": [
+    {
+     "t": "two of my very favorite ai-pulled founders — "
+    },
+    {
+     "t": "@collision",
+     "m": true
+    },
+    {
+     "t": " and "
+    },
+    {
+     "t": "@tuhinone",
+     "m": true
+    },
+    {
+     "t": " both at some point said “hey how about we just have engineers not sales” and it turns out they do, in fact, love their sales teams"
+    }
+   ],
+   "re": {
+    "line": 5
+   },
+   "from": "https://x.com/saranormous/status/2127978565698552080"
+  },
+  {
+   "by": 6,
+   "text": [
+    {
+     "t": "I also think boldness to go deep will be a differentiator. So much is possible that we'll be tempted to do everything, but unique outcomes still need long chains of iteration. Takes boldness to keep doubling down in one direction."
+    }
+   ],
+   "re": {
+    "line": 0
+   },
+   "from": "https://x.com/MartinBJensen/status/2127985710770933873"
+  },
+  {
+   "by": 7,
+   "text": [
+    {
+     "t": "FYI "
+    },
+    {
+     "t": "@GilboaamirAsaf",
+     "m": true
+    }
+   ],
+   "re": {
+    "line": 0
+   },
+   "from": "https://x.com/mikeeisenberg/status/2128206930325713163"
+  },
+  {
+   "by": 8,
+   "text": [
+    {
+     "t": "I've always been against focusing on intelligence as the main driver of potential opportunity and risk from superintelligence. \n\nWhat agent systems are fundamentally better at is immediately doing whatever is asked of them or what they're aligned to do. …"
+    }
+   ],
+   "re": {
+    "line": 0
+   },
+   "from": "https://x.com/EsbenKC/status/2128058810279596276"
+  },
+  {
+   "by": 9,
+   "text": [
+    {
+     "t": "Couldn't agree more. Having worked my entire life in scientific areas, it is surprising to me how many VCs and AI-pilled folks think it is just a problem of data and intelligence. …"
+    }
+   ],
+   "re": {
+    "line": 0
+   },
+   "from": "https://x.com/sinkush/status/2128019805311475959"
+  },
+  {
+   "by": 10,
+   "text": [
+    {
+     "t": "if you start with a narrow definition of intelligence then yes, the things you said are not intelligence bounded. They are downstream of using a lot intelligence for prolonged periods of time. …"
+    }
+   ],
+   "re": {
+    "line": 0
+   },
+   "from": "https://x.com/its_unks/status/2128038536557543468"
+  },
+  {
+   "by": 11,
+   "text": [
+    {
+     "t": "Good point. But there are also several problems and tasks that benefit from unexpensive “stupid intelligence” on demand. So in a sense they’re intelligence bounded as “amount” of intelligence not bounded by the “quality” of intelligence. …"
+    }
+   ],
+   "re": {
+    "line": 0
+   },
+   "from": "https://x.com/fedepo/status/2128005720927019237"
+  },
+  {
+   "by": 12,
+   "text": [
+    {
+     "t": "i think this is also why: \n- the highest grossing films don’t have the best scripts\n- the biggest pop stars aren’t the best musicians\n- the most successful person you know probably isn’t the smartest person you know"
+    }
+   ],
+   "re": {
+    "line": 0
+   },
+   "from": "https://x.com/vibamohan_/status/2128326034231824797"
+  },
+  {
+   "by": 13,
+   "text": [
+    {
+     "t": "This is sage advice.\n\nAnything easy to measure—m - wealth, IQ, fitness, followers - quickly becomes a comparison set and the dominant explanation in our minds for someone’s outcome. …"
+    }
+   ],
+   "re": {
+    "line": 0
+   },
+   "from": "https://x.com/warikoo/status/2128513962887249978"
+  },
+  {
+   "by": 14,
+   "text": [
+    {
+     "t": "sorry for intelligence-bounding our kids 😳"
+    }
+   ],
+   "re": {
+    "line": 0
+   },
+   "from": "https://x.com/gradypb/status/2128129526073024630"
+  },
+  {
+   "by": 15,
+   "text": [
+    {
+     "t": "Yes. Very much yes. Intelligence is only a part of the problem for many industries."
+    }
+   ],
+   "re": {
+    "line": 0
+   },
+   "from": "https://x.com/zachweinberg/status/2128134648186187849"
+  },
+  {
+   "by": 16,
+   "text": [
+    {
+     "t": "To say that this superintelligence, which would be smarter than every human who ever lived, won't be able to simulate perfectly ten years of clinical data, create and code a company even better than Amazon, or create another Manhattan — is baffling and silly. …"
+    }
+   ],
+   "re": {
+    "line": 0
+   },
+   "from": "https://x.com/polymorphos/status/2128036832810082450"
+  },
+  {
+   "by": 17,
+   "text": [
+    {
+     "t": "Similar dynamics in bio. "
+    },
+    {
+     "t": "@MartinBJensen",
+     "m": true
+    },
+    {
+     "t": " states it aptly: \"Time is an incompressible input for 'cure disease' data generation.\" …"
+    }
+   ],
+   "re": {
+    "line": 0
+   },
+   "from": "https://x.com/plcapital/status/2128173014160461992"
+  },
+  {
+   "by": 18,
+   "text": [
+    {
+     "t": "Clever beats smart 9 times out of 10"
+    }
+   ],
+   "re": {
+    "line": 0
+   },
+   "from": "https://x.com/dpatil/status/2128154819433287906"
+  },
+  {
+   "by": 19,
+   "text": [
+    {
+     "t": "incredible articulation"
+    }
+   ],
+   "re": {
+    "line": 0
+   },
+   "from": "https://x.com/JenniferHli/status/2128265128802144761"
+  },
+  {
+   "by": 20,
+   "text": [
+    {
+     "t": "Sarah is right, as she is most of the time. I wish I understood this earlier."
+    }
+   ],
+   "re": {
+    "line": 0
+   },
+   "from": "https://x.com/alyssahhenry/status/2128325326422024508"
+  },
+  {
+   "by": 21,
+   "text": [
+    {
+     "t": "This is one of the best takes I’ve heard. So many people are pilled right now blindly investing in garbage and slop w the word AI in it. There are many businesses that are using AI to make them more efficient that are better investments. …"
+    }
+   ],
+   "re": {
+    "line": 0
+   },
+   "from": "https://x.com/itschrisbridges/status/2128080879155061072"
+  },
+  {
+   "by": 22,
+   "text": [
+    {
+     "t": "seen this up close. Smartest ppl i worked w/ rarely built the biggest companies, the stubborn ones did. \n\nCurious if AI makes that gap bigger or smaller"
+    }
+   ],
+   "re": {
+    "line": 0
+   },
+   "from": "https://x.com/srimisra/status/2128010781337993375"
+  },
+  {
+   "by": 23,
+   "text": [
+    {
+     "t": "That’s true, but it cuts both ways. Many problems require a minimum of intelligence without which, you are a toddler reading advanced algebra."
+    }
+   ],
+   "re": {
+    "line": 0
+   },
+   "from": "https://x.com/leoneldicamillo/status/2128038416357192169"
+  },
+  {
+   "by": 24,
+   "text": [
+    {
+     "t": "it appears to me all these things you mention require 'intelligence' to master. there is an intelligence in recognising the need for charisma, and for also being charismatic."
+    }
+   ],
+   "re": {
+    "line": 0
+   },
+   "from": "https://x.com/thoughtheist/status/2128030895240077522"
+  },
+  {
+   "by": 25,
+   "text": [
+    {
+     "t": "Thank you Sarah. Your words give me huge courage when I'm in VC but find everyone is smarter than me🥹"
+    }
+   ],
+   "re": {
+    "line": 0
+   },
+   "from": "https://x.com/QQuiritaY/status/2127980204195041345"
+  },
+  {
+   "by": 0,
+   "text": [
+    {
+     "t": "hasn’t stopped me, carry on"
+    }
+   ],
+   "re": {
+    "line": 26
+   },
+   "from": "https://x.com/saranormous/status/2127991953442898347"
+  },
+  {
+   "by": 26,
+   "text": [
+    {
+     "t": "Did you just call your kids dumb?"
+    }
+   ],
+   "re": {
+    "line": 0
+   },
+   "from": "https://x.com/jackthetailor/status/2127996872736592360"
+  },
+  {
+   "by": 0,
+   "text": [
+    {
+     "t": "well, I think they are unlikely to be as smart as the models, given I am not as smart as the models"
+    }
+   ],
+   "re": {
+    "line": 28
+   },
+   "from": "https://x.com/saranormous/status/2128054981924413500"
+  },
+  {
+   "by": 27,
+   "text": [
+    {
+     "t": "谢谢你Sarah，读到最有价值的技能，是看清哪些问题其实不受智能限制，我鼻子一酸 \n\n太多人一辈子都在焦虑自己没那么聪明。结果真正拉开差距的，是勤奋、信念、能扛事，还有那股厚着脸皮也要往前冲的劲儿。\n\n谢谢你爸爸送你这份礼物，也谢谢你愿意说出来。AI 越强，这些反而越值钱 ❤️"
+    }
+   ],
+   "re": {
+    "line": 0
+   },
+   "from": "https://x.com/egao_dene/status/2128048583333314826"
+  },
+  {
+   "by": 28,
+   "text": [
+    {
+     "t": "Calling your kids \"really cool but intelligence-bounded\" is elite parenting! And also the most insightful view on the post-AGI economy I've read. Your dad was right 🎯🎯"
+    }
+   ],
+   "re": {
+    "line": 0
+   },
+   "from": "https://x.com/apoorv03/status/2128214445889671415"
+  },
+  {
+   "by": 29,
+   "text": [
+    {
+     "t": "“Distribution is an accumulated asset, not an intelligence problem.”\n\nAnd creativity about what to do WITH intelligence will reign supreme…"
+    }
+   ],
+   "re": {
+    "line": 0
+   },
+   "from": "https://x.com/scottbelsky/status/2128187695742755139"
+  },
+  {
+   "by": 30,
+   "text": [
+    {
+     "t": "a number of people have pointed out what a smart take this is, but what has jumped out at me for some time is that @saranornous is a great writer, and too many people in Silicon Valley underestimate (and under appreciate) how powerful a skill this is. …"
+    }
+   ],
+   "re": {
+    "line": 0
+   },
+   "from": "https://x.com/dickc/status/2128240217123676646"
+  },
+  {
+   "by": 14,
+   "text": [
+    {
+     "t": "Once again, "
+    },
+    {
+     "t": "@saranormous",
+     "m": true
+    },
+    {
+     "t": " nails it"
+    }
+   ],
+   "re": {
+    "line": 0
+   },
+   "from": "https://x.com/gradypb/status/2128129350667272398"
+  },
+  {
+   "by": 31,
+   "text": [
+    {
+     "t": "Smartest statement on the Internet today."
+    }
+   ],
+   "re": {
+    "line": 0
+   },
+   "from": "https://x.com/msuster/status/2128185467447525752"
+  },
+  {
+   "by": 32,
+   "text": [
+    {
+     "t": "This framework is the way every parent should teach their kids today"
+    }
+   ],
+   "re": {
+    "line": 0
+   },
+   "from": "https://x.com/mickymalka/status/2128171447377944907"
+  },
+  {
+   "by": 33,
+   "text": [
+    {
+     "t": "This is one of the best posts on X I’ve read this year"
+    }
+   ],
+   "re": {
+    "line": 0
+   },
+   "from": "https://x.com/TheHolyKau/status/2128224811860254731"
+  },
+  {
+   "by": 34,
+   "text": [
+    {
+     "t": "The core assumption that most things in life are intelligence bound is something that is so easy to disprove everyday. Yet we keep thinking we are intellect constrained on most things. …"
+    }
+   ],
+   "re": {
+    "line": 0
+   },
+   "from": "https://x.com/jpatel41/status/2128180803272331567"
+  },
+  {
+   "by": 35,
+   "text": [
+    {
+     "t": "This really validated what I learned across 2026.\n \nEarlier this year, inspired by Chad Fowler's ("
+    },
+    {
+     "t": "@chadfowler",
+     "m": true
+    },
+    {
+     "t": ") …"
+    }
+   ],
+   "re": {
+    "line": 0
+   },
+   "from": "https://x.com/CraigMerry/status/2128210420876058882"
+  },
+  {
+   "by": 36,
+   "text": [
+    {
+     "t": "very well said. intelligence (in both humans and AI) is only one factor that determines success and impact in the society. it can also hit diminishing returns very quickly on many problems."
+    }
+   ],
+   "re": {
+    "line": 0
+   },
+   "from": "https://x.com/ysu_nlp/status/2128015496851468525"
+  },
+  {
+   "by": 37,
+   "text": [
+    {
+     "t": "Ambition and courage are more valuable than ever."
+    }
+   ],
+   "re": {
+    "line": 0
+   },
+   "from": "https://x.com/karlrohe/status/2128152995393118529"
+  },
+  {
+   "by": 38,
+   "text": [
+    {
+     "t": "this is smart and sarah continues to be one of the smartest (and uniquely creative) people you can follow here"
+    }
+   ],
+   "re": {
+    "line": 0
+   },
+   "from": "https://x.com/gavinpurcell/status/2128183430525657419"
+  },
+  {
+   "by": 39,
+   "text": [
+    {
+     "t": "Well said and worth reminding again and again:\n\"Work ethic, choice of objective, relationships, charisma, shamelessness, conviction, pain tolerance — all of these explain a great deal of the variance in human achievement.\""
+    }
+   ],
+   "re": {
+    "line": 0
+   },
+   "from": "https://x.com/adityamishra/status/2128066347833905462"
+  },
+  {
+   "by": 40,
+   "text": [
+    {
+     "t": "You can’t solve a courage problem with more intelligence."
+    }
+   ],
+   "re": {
+    "line": 0
+   },
+   "from": "https://x.com/romanhelmetguy/status/2128019610800914500"
+  },
+  {
+   "by": 41,
+   "text": [
+    {
+     "t": "Well said"
+    }
+   ],
+   "re": {
+    "line": 0
+   },
+   "from": "https://x.com/siddighi/status/2128009860948148435"
+  },
+  {
+   "by": 42,
+   "text": [
+    {
+     "t": "Post of the year on "
+    },
+    {
+     "t": "@X",
+     "m": true
+    }
+   ],
+   "re": {
+    "line": 0
+   },
+   "from": "https://x.com/CONCLAVO_/status/2128289442188144905"
+  },
+  {
+   "by": 43,
+   "text": [
+    {
+     "t": "More intelligence doesn’t solve the much harder constraints of coordination, volition, attention, conflicting values, etc. …"
+    }
+   ],
+   "re": {
+    "line": 0
+   },
+   "from": "https://x.com/ljin18/status/2128007077046194329"
+  }
+ ]
+}

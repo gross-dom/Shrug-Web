@@ -174,7 +174,7 @@ function shots(post) {
 }
 
 /** The scripts that are conversations in Messages. (The others in the folder are the Hall of Fame's: see above.) */
-const CHATS = ['drops']
+const CHATS = ['drops', 'intelligence']
 
 for (const file of readdirSync(scripts)
   .filter((name) => name.endsWith('.json') && CHATS.includes(name.replace(/\.json$/, '')))

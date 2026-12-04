@@ -1,4 +1,5 @@
 import drops from './rooms/drops.json'
+import intelligence from './rooms/intelligence.json'
 
 // The other conversation in Shrug's Messages, beside Testimonials: Drops, a group chat. Unlike Testimonials,
 // which plays, it is all there from the start, to be scrolled through: what people said in public about
@@ -8,6 +9,12 @@ import drops from './rooms/drops.json'
 // Portfolio // Collapse into just one group chat and only use messages that were actually sent to Niv via
 // text." What those two held were posts, not texts, and it is in the Hall of Fame now: src/data/halloffame.ts.
 // MOVED, below, is where an old link to either leads.)
+//
+// And a third, since Dom's note of 3 Dec ("New iMessage thread… Show Sarah's tweet as the first message in the
+// group chat and … the replies should be embedded as it would be seen in iMessage"): What Intelligence Doesn't
+// Buy, after Sarah Guo's post of 2 Dec. Her post is its first message; after it come the answers to it and the
+// posts that quote it, each one an answer to hers as Messages shows an answer, in the order of the page Dom
+// kept them on (the answers it says to read first lead, and the posts that quote it follow them).
 //
 // A conversation is written as a script (tools/rooms/<id>.json) that tools/rooms.mjs turns into the file read
 // here, with everyone's picture and every photograph under public/rooms. To add a message, take one out or
@@ -76,7 +83,7 @@ const HOUR = 60
 
 const room = (id: string, name: string, ago: number, saved: unknown): Room => ({ id, name, ago, ...(saved as { people: Member[]; lines: Line[] }) })
 
-export const ROOMS: Room[] = [room('drops', 'Drops', 3 * HOUR, drops)]
+export const ROOMS: Room[] = [room('intelligence', 'What Intelligence Doesn’t Buy', 25, intelligence), room('drops', 'Drops', 3 * HOUR, drops)]
 
 /** The two that are conversations no longer, by the ids a link may still name (`?open=chat&at=portfolio`):
  * their posts are in the Hall of Fame, under its Portfolio tab, and that is where such a link leads on
