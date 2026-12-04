@@ -37,7 +37,7 @@ import '../styles/desk/netflix.css'
 //     forward as a card, with Play, the way into My List, More Info, and a line about it;
 //   - More Info is a sheet over the home: the title's picture, its name, Play, My List, the line about it, and its
 //     chapters as Netflix lists episodes, each of which opens the title at that chapter. The window's own lights
-//     stay over it, and the window can still be moved by its bar;
+//     stay over it;
 //   - My List is the titles a visitor has put by with the +, kept in their own browser (os/mylist.ts).
 //
 // To play is to read: the reader there already was (Reader.tsx) takes this window, as a title that is played takes
@@ -264,7 +264,7 @@ function NetflixToday() {
     </div>
   )
   return (
-    <Window className="app nfwin" data-reading={read ? '' : undefined} data-solid={scrolled || view === 'list' || !TITLES.length ? '' : undefined} data-sheet={about && !read ? '' : undefined} lightsSize="large" lead={bar} body={{ className: 'nfwin__body' }}>
+    <Window className="app nfwin" data-reading={read ? '' : undefined} data-solid={scrolled || view === 'list' || !TITLES.length ? '' : undefined} lightsSize="large" lead={bar} body={{ className: 'nfwin__body' }}>
       {read && <ReaderPages reading={read} onBack={shut} />}
       <div className="nf" data-view={view} data-autofocus tabIndex={-1} ref={home} hidden={!!read} onScroll={(e) => setScrolled(e.currentTarget.scrollTop > 4)} onPointerMove={moved} onPointerLeave={unpop} {...inert(!!about)}>
         <div className="nf__in" ref={inner}>

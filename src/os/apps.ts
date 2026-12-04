@@ -358,9 +358,9 @@ export const APPS: Record<AppId, AppSpec> = {
     dock: null,
   },
   // Netflix (Dom, 3 Dec: "Create a Netflix app called Netflix that will contain the PDFs"; and 4 Dec: "Just keep the
-  // Library - everything should open in-app rather than in a new window"): the Library, a row of tiles, each read in
-  // this window (src/apps/Netflix.tsx). On the desk beside YouTube, and sized as YouTube is; today's alone, and the
-  // desktop's alone
+  // Library - everything should open in-app rather than in a new window"; and later that day: "Change the Netflix app
+  // to look exactly like Netflix"): the Library, set out as Netflix's home, each title read in this window
+  // (src/apps/Netflix.tsx). On the desk beside YouTube, and sized as YouTube is; today's alone, and the desktop's alone
   netflix: {
     id: 'netflix',
     name: 'Netflix',

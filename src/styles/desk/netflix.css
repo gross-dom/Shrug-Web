@@ -67,18 +67,6 @@
   background-color: var(--nf-ground);
 }
 
-/* More Info is over the home and under the bar: the window's lights stay the window's own, and it can still be moved
-   by its bar. The bar's words, which are shut off while it is open, are as dark as the home under it */
-.ss-window.nfwin[data-sheet]:not([data-reading]) > .ss-window__bar {
-  z-index: 7;
-  background-color: transparent;
-  background-image: none;
-}
-
-.nfwin[data-sheet] .nfbar {
-  opacity: 0.3;
-}
-
 .ss-window.nfwin > .ss-window__bar > .ss-window__spacer {
   display: none;
 }
@@ -729,12 +717,14 @@
 .nf-veil {
   position: absolute;
   inset: 0;
-  z-index: 6;
+  /* (over the home and its bar, which is as high and comes before it; and under the window's lights, which are a
+     step higher, os.css .wf__lights, and stay the window's own) */
+  z-index: 3;
   display: flex;
   align-items: flex-start;
   justify-content: center;
   overflow-y: auto;
-  /* (it begins under the window's bar) */
+  /* (it begins under where the window's bar is, clear of the lights) */
   padding: 60px 0 32px;
   background: rgba(0, 0, 0, 0.7);
   scrollbar-width: none;
@@ -921,7 +911,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ss-window.nfwin > .ss-window__bar,
+  .ss-window.nfwin:not([data-reading]) > .ss-window__bar,
   .nf-bill__pic,
   .nf-handle svg,
   .nfbar__tab {
