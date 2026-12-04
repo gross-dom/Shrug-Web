@@ -1,19 +1,29 @@
-/* Netflix (apps/Netflix.tsx): a window of the desk on a near-black ground (#141414), the app's name as a word at the
-   head of its bar (Dom, 4 Dec: "Remove the Netflix logo everywhere. Call this app Netflix by word in the top left like
-   all the other apps"), and a row: a heading in white bold at the left, and under it one line of tiles, sixteen by
-   nine, rounded, a little apart, the line running off the window's right edge when there is more than fits, with a
-   round chevron at either end where there is more that way. A tile is a title on its colour, with its title under it.
-   The site's own face; white words. Dark in the desk's light and dark alike. */
+/* Netflix (apps/Netflix.tsx), set out as Netflix sets out its home (Dom, 4 Dec: "Change the Netflix app to look
+   exactly like Netflix (including the 'featured' background image/carousel, etc)"): a window of the desk on its
+   near-black ground (#141414); a bar that lies over the top of the home, dark at its top and clear below, solid
+   once the home is scrolled; at the head, one title featured, its picture across the window, darkened at the left
+   and fading into the ground at its foot, with its name large, a line about it, Play in white and More Info in
+   gray; and under it, lapping its foot, rows of tiles, sixteen by nine, a little apart, five to the window's width
+   as it opens.
+
+   The measures are Netflix's own, which are parts of the page's width: here they are parts of the window's (cqw:
+   a hundredth of the home's width), so that a window made wider is Netflix on a wider screen. Words keep to sizes
+   that can be read however narrow the window is made.
+
+   The app's name at the bar's left is a word, set as every store sets its own (Dom, 4 Dec, earlier: "Call this app
+   Netflix by word in the top left like all the other apps"). The site's own face; white words. Dark in the desk's
+   light and dark alike. */
 
 .ss-window.nfwin {
   /* (its lights and its name are where a store's are: styles/apps.css, .storewin) */
   --ss-lights-y: 30px;
   --ss-canvas: #141414;
   --nf-ground: #141414;
+  --nf-raised: #181818;
   --nf-ink: #fff;
-  --nf-ink-2: #d2d2d2;
-  /* (how far in a row's heading and its first tile are from the window's left: Netflix's gutter, which its chevrons stand in) */
-  --nf-edge: 48px;
+  --nf-ink-2: #e5e5e5;
+  --nf-ink-3: #bcbcbc;
+  position: relative;
   color-scheme: dark;
   background: var(--nf-ground);
   color: var(--nf-ink);
@@ -42,13 +52,40 @@
   gap: 0;
 }
 
+/* The bar lies over the top of the home: dark at its top, clear below, as Netflix's is over what is featured; and
+   solid once the home has been scrolled, or where there is no picture under it (My List) */
+.ss-window.nfwin:not([data-reading]) > .ss-window__bar {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 3;
+  background-color: transparent;
+  background-image: linear-gradient(180deg, rgba(0, 0, 0, 0.7) 10%, transparent);
+  transition: background-color 0.4s ease;
+}
+
+.ss-window.nfwin[data-solid]:not([data-reading]) > .ss-window__bar {
+  background-color: var(--nf-ground);
+}
+
+/* More Info is over the home and under the bar: the window's lights stay the window's own, and it can still be moved
+   by its bar. The bar's words, which are shut off while it is open, are as dark as the home under it */
+.ss-window.nfwin[data-sheet]:not([data-reading]) > .ss-window__bar {
+  z-index: 7;
+  background-color: transparent;
+  background-image: none;
+}
+
+.nfwin[data-sheet] .nfbar {
+  opacity: 0.3;
+}
+
 .ss-window.nfwin > .ss-window__bar > .ss-window__spacer {
   display: none;
 }
 
-/* The bar: the app's name, after the lights, and nothing else (nothing that does nothing: no search, no profiles).
-   The name is set as every store sets its own (styles/apps.css, .storebar and .storebar__name): the same letters at
-   the same size, as far from the window's lights */
+/* The bar: the app's name, after the lights, and where the home's two pages are (nothing that does nothing: no
+   search, no profiles). The name is set as every store sets its own (styles/apps.css, .storebar and
+   .storebar__name): the same letters at the same size, as far from the window's lights */
 .nfbar {
   display: flex;
   flex: 1;
@@ -68,14 +105,58 @@
   letter-spacing: -0.02em;
 }
 
+/* (Netflix's own: fourteen, a little apart; the page that is open in white and heavier, the others a shade down) */
+.nfbar__nav {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  margin-left: 30px;
+}
+
+.nfbar__tab {
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--nf-ink-2);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1;
+  cursor: pointer;
+  transition: color 0.3s ease;
+}
+
+.nfbar__tab:hover {
+  color: #b3b3b3;
+}
+
+.nfbar__tab[aria-current] {
+  color: var(--nf-ink);
+  font-weight: 600;
+  cursor: default;
+}
+
+.nfbar__tab:focus-visible {
+  border-radius: 3px;
+  outline: 2px solid var(--nf-ink);
+  outline-offset: 4px;
+}
+
 .nfwin__body {
   display: flex;
   min-height: 0;
   background: var(--nf-ground);
 }
 
+/* (the home has the whole window, under the bar) */
+.nfwin:not([data-reading]) .nfwin__body {
+  position: absolute;
+  inset: 0;
+}
+
 /* One of the Library's, being read (apps/Reader.tsx, whose styles are at the foot of books.css): the reader has the
-   window, black as it is in Read, its own bar in place of the name, and the row is put away under it. */
+   window, black as it is in Read, its own bar in place of the name, and the home is put away under it. */
 .ss-window.nfwin[data-reading],
 .ss-window.nfwin[data-reading] > .ss-window__bar,
 .nfwin[data-reading] .nfwin__body {
@@ -92,32 +173,262 @@
   outline: none;
 }
 
+/* The home: it scrolls, as Netflix's page does, with nothing drawn at its side */
 .nf {
   flex: 1;
   min-width: 0;
   overflow-x: hidden;
   overflow-y: auto;
-  padding: 6px 0 36px;
   outline: none;
+  scrollbar-width: none;
+  container: nf / inline-size;
 }
 
-.nf :where(h1, h2, ol) {
+.nf::-webkit-scrollbar {
+  display: none;
+}
+
+.nf__in {
+  /* (Netflix's gutter, a twenty-fifth of the width at either side; and what is between two tiles) */
+  --nf-edge: 4cqw;
+  --nf-gap: max(4px, 0.4cqw);
+  position: relative;
+  min-height: 100%;
+  padding-bottom: max(150px, 14cqw);
+}
+
+.nf :where(h1, h2, h3, ol, p) {
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.nf-row + .nf-row {
-  margin-top: 18px;
+/* ---- A title's picture; where it has none, its colour, deepening to the foot ---- */
+
+.nf-img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
-/* A row's heading: white, bold, at the left (Netflix's "TV Dramas") */
-.nf-row h2 {
-  padding: 0 var(--nf-edge);
+.nf-img--plain {
+  background: linear-gradient(160deg, var(--nf-tone, #303030), color-mix(in srgb, var(--nf-tone, #303030) 45%, #000) 80%);
+}
+
+/* ---- The head of the home: one title, featured ---- */
+
+/* It takes two fifths of the width in height, and its picture goes on down behind the first row, as Netflix's does */
+.nf-bill {
+  position: relative;
+  height: 40cqw;
+}
+
+.nf-bill__pics {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 56.25cqw;
+  overflow: hidden;
+  background: #000;
+}
+
+.nf-bill__pic {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.8s ease;
+}
+
+.nf-bill__pic[data-on] {
+  opacity: 1;
+}
+
+/* (darkened at the left, where the words are; and faded into the ground at its foot) */
+.nf-bill__pics::before,
+.nf-bill__pics::after {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.nf-bill__pics::before {
+  inset: 0 26.09% 0 0;
+  background: linear-gradient(77deg, rgba(0, 0, 0, 0.6), transparent 85%);
+}
+
+.nf-bill__pics::after {
+  inset: auto 0 -1px;
+  height: 14.7cqw;
+  background-image: linear-gradient(180deg, hsla(0, 0%, 8%, 0) 0, hsla(0, 0%, 8%, 0.15) 15%, hsla(0, 0%, 8%, 0.35) 29%, hsla(0, 0%, 8%, 0.58) 44%, #141414 68%, #141414);
+}
+
+.nf-bill__info {
+  position: absolute;
+  bottom: 3.4cqw;
+  left: var(--nf-edge);
+  z-index: 2;
+  width: 40cqw;
+  animation: nf-in 0.5s ease both;
+}
+
+@keyframes nf-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* (who made it, spaced out in capitals where Netflix has "SERIES") */
+.nf-bill__by {
+  margin-bottom: max(8px, 0.9cqw);
+  color: rgba(255, 255, 255, 0.86);
+  font-size: clamp(11px, 1.05cqw, 17px);
+  font-weight: 600;
+  letter-spacing: 0.32em;
+  line-height: 1.2;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+  text-transform: uppercase;
+}
+
+/* (its name, where Netflix has a title's own lettering) */
+.nf-bill__title {
+  margin-bottom: max(10px, 1.3cqw);
   color: var(--nf-ink);
-  font-size: 20px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
+  font-size: clamp(34px, 5.4cqw, 96px);
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 0.98;
+  text-shadow: 2px 2px 8px rgba(0, 0, 0, 0.45);
+  text-wrap: balance;
+}
+
+.nf-bill__note {
+  max-width: 36cqw;
+  margin-bottom: max(14px, 1.5cqw);
+  color: var(--nf-ink);
+  font-size: clamp(14px, 1.35cqw, 24px);
+  font-weight: 400;
+  line-height: 1.3;
+  text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.45);
+}
+
+.nf-bill__acts {
+  display: flex;
+  gap: max(8px, 0.9cqw);
+}
+
+/* Netflix's two buttons: Play in white with black words, More Info in a gray that lets the picture through */
+.nf-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55em;
+  height: clamp(34px, 3.7cqw, 56px);
+  padding: 0 clamp(18px, 2.3cqw, 36px) 0 clamp(14px, 1.8cqw, 28px);
+  border: 0;
+  border-radius: 4px;
+  font: inherit;
+  font-size: clamp(14px, 1.45cqw, 24px);
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.nf-btn svg {
+  flex: none;
+  width: 1.45em;
+  height: 1.45em;
+}
+
+.nf-btn--play {
+  background: #fff;
+  color: #000;
+}
+
+.nf-btn--play:hover {
+  background: rgba(255, 255, 255, 0.75);
+}
+
+.nf-btn--more {
+  background: rgba(109, 109, 110, 0.7);
+  color: #fff;
+}
+
+.nf-btn--more:hover {
+  background: rgba(109, 109, 110, 0.4);
+}
+
+.nf-btn:focus-visible,
+.nf-round:focus-visible,
+.nf-circ:focus-visible,
+.nf-sheet__x:focus-visible {
+  outline: 2px solid var(--nf-ink);
+  outline-offset: 2px;
+}
+
+/* At the right, level with the buttons, where Netflix has a round button and a strip with a title's rating: the two
+   round arrows that turn to the title before and the title after, and which of them this is */
+.nf-bill__end {
+  position: absolute;
+  right: 0;
+  bottom: 3.4cqw;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: max(8px, 0.8cqw);
+}
+
+.nf-round {
+  display: grid;
+  place-items: center;
+  width: clamp(32px, 3.2cqw, 48px);
+  height: clamp(32px, 3.2cqw, 48px);
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  border-radius: 50%;
+  background: rgba(20, 20, 20, 0.3);
+  color: #fff;
+  cursor: pointer;
+}
+
+.nf-round:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.nf-bill__count {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: clamp(28px, 2.6cqw, 40px);
+  margin-left: max(4px, 0.3cqw);
+  padding: 0 3.5cqw 0 max(8px, 0.8cqw);
+  border-left: 3px solid #dcdcdc;
+  background: rgba(51, 51, 51, 0.6);
+  color: #fff;
+  font-size: clamp(12px, 1.1cqw, 18px);
+  white-space: nowrap;
+}
+
+/* ---- The rows ---- */
+
+.nf-rows {
+  position: relative;
+  z-index: 1;
+  padding-top: max(10px, 1.2cqw);
+}
+
+.nf-row + .nf-row {
+  margin-top: 3cqw;
+}
+
+/* A row's heading: Netflix's, a shade down from white, at the gutter */
+.nf-row h2 {
+  margin: 0 var(--nf-edge) 0.5em;
+  color: var(--nf-ink-2);
+  font-size: clamp(15px, 1.4cqw, 26px);
+  font-weight: 600;
   line-height: 1.3;
 }
 
@@ -125,19 +436,32 @@
   position: relative;
 }
 
-/* The line of tiles: one row, run off the right edge, scrolled sideways (by the chevrons, the trackpad and the
-   arrows). It has room above and below for a tile that comes forward under the pointer */
+/* The line of tiles: one row, run off the right edge when there is more than fits, scrolled sideways (by the
+   handles, the trackpad and the arrows). Five to the width as the window opens; four in a narrower window, six in a
+   wide one: Netflix's own steps */
 .nf-line {
   display: grid;
-  grid-auto-columns: 240px;
+  grid-auto-columns: calc((100% - 3 * var(--nf-gap)) / 4);
   grid-auto-flow: column;
-  column-gap: 8px;
+  column-gap: var(--nf-gap);
   overflow-x: auto;
   overflow-y: hidden;
-  padding: 14px var(--nf-edge) 12px;
+  padding: 4px var(--nf-edge);
   scroll-padding: 0 var(--nf-edge);
   scrollbar-width: none;
   overscroll-behavior-x: contain;
+}
+
+@container nf (min-width: 1100px) {
+  .nf-line {
+    grid-auto-columns: calc((100% - 4 * var(--nf-gap)) / 5);
+  }
+}
+
+@container nf (min-width: 1400px) {
+  .nf-line {
+    grid-auto-columns: calc((100% - 5 * var(--nf-gap)) / 6);
+  }
 }
 
 .nf-line::-webkit-scrollbar {
@@ -145,9 +469,7 @@
 }
 
 .nf-tile {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
+  display: block;
   width: 100%;
   padding: 0;
   border: 0;
@@ -156,21 +478,6 @@
   font: inherit;
   text-align: left;
   cursor: pointer;
-  transition: transform 0.28s cubic-bezier(0.2, 0.7, 0.2, 1);
-  transform-origin: 50% 40%;
-}
-
-/* A tile comes forward under the pointer, as Netflix's do */
-@media (hover: hover) {
-  .nf-tile:hover {
-    position: relative;
-    z-index: 1;
-    transform: scale(1.06);
-  }
-
-  .nf-tile:hover .nf-pic {
-    box-shadow: 0 14px 28px -10px rgba(0, 0, 0, 0.85);
-  }
 }
 
 .nf-tile:focus-visible {
@@ -187,100 +494,444 @@
   display: block;
   aspect-ratio: 16 / 9;
   overflow: hidden;
-  border-radius: 6px;
+  border-radius: max(3px, 0.3cqw);
   background: #2a2a2a;
-  transition: box-shadow 0.28s ease;
 }
 
-/* A tile: its title, set on its colour */
-.nf-plain {
+/* A title's name, set on its picture at the lower left, where Netflix's pictures carry a title's own lettering */
+.nf-pic::after,
+.nf-pop__pic::after {
+  content: '';
   position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  padding: 12px 14px;
-  background: linear-gradient(160deg, #303030, #181818 70%);
+  inset: 40% 0 0;
+  background: linear-gradient(0deg, rgba(0, 0, 0, 0.62), transparent);
+  pointer-events: none;
 }
 
-/* (one of the Library's: the colour its cover had on Read's shelf, deepening to the tile's foot) */
-.nf-plain[data-tone] {
-  background: linear-gradient(160deg, var(--nf-tone), color-mix(in srgb, var(--nf-tone) 55%, #000) 78%);
-}
-
-.nf-plain b {
-  overflow: hidden;
+.nf-name {
+  position: absolute;
+  right: 8%;
+  bottom: 9%;
+  left: 7%;
+  z-index: 1;
   display: -webkit-box;
+  overflow: hidden;
+  color: var(--nf-ink);
+  font-size: clamp(13px, 1.5cqw, 28px);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.6);
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
-  color: var(--nf-ink);
-  font-size: 17px;
-  font-weight: 800;
-  letter-spacing: -0.01em;
-  line-height: 1.2;
+  line-clamp: 2;
 }
 
-/* Its title, under it, always written */
-.nf-name {
-  overflow: hidden;
-  margin-top: 8px;
-  padding: 0 2px;
-  color: var(--nf-ink-2);
-  font-size: 14px;
-  font-weight: 500;
-  line-height: 1.3;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.nf-tile:hover .nf-name,
-.nf-tile:focus-visible .nf-name {
-  color: var(--nf-ink);
-}
-
-/* The chevrons: round, in the gutters, level with the pictures, where there is more of the row that way */
-.nf-chev {
+/* The handles: Netflix's, the height of the tiles, in the gutters, where there is more of the row that way */
+.nf-handle {
   position: absolute;
-  top: calc(14px + 135px / 2 - 20px);
-  z-index: 1;
+  top: 4px;
+  bottom: 4px;
+  z-index: 2;
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
+  width: var(--nf-edge);
   padding: 0;
   border: 0;
-  border-radius: 50%;
-  background: rgba(20, 20, 20, 0.72);
-  box-shadow:
-    inset 0 0 0 1px rgba(255, 255, 255, 0.22),
-    0 4px 14px rgba(0, 0, 0, 0.5);
+  background: hsla(0, 0%, 8%, 0.5);
   color: var(--nf-ink);
   cursor: pointer;
 }
 
-.nf-chev[hidden] {
+.nf-handle[hidden] {
   display: none;
 }
 
-.nf-chev:hover {
-  background: rgba(50, 50, 50, 0.92);
+.nf-handle:hover {
+  background: hsla(0, 0%, 8%, 0.7);
 }
 
-.nf-chev--back {
-  left: 4px;
+.nf-handle svg {
+  transition: transform 0.1s ease-out;
 }
 
-.nf-chev--on {
-  right: 4px;
+.nf-handle:hover svg {
+  transform: scale(1.25);
+}
+
+.nf-handle--back {
+  left: 0;
+  border-radius: 0 4px 4px 0;
+}
+
+.nf-handle--on {
+  right: 0;
+  border-radius: 4px 0 0 4px;
+}
+
+/* ---- A tile, come forward under the pointer: Netflix's card, half as wide again as the tile, over it ---- */
+
+.nf-pop {
+  position: absolute;
+  z-index: 5;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--nf-raised);
+  box-shadow: rgba(0, 0, 0, 0.75) 0 3px 10px;
+  animation: nf-pop 0.22s cubic-bezier(0.5, 0, 0.1, 1) both;
+}
+
+@keyframes nf-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.667);
+  }
+}
+
+.nf-pop__pic {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  background: #2a2a2a;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.nf-pop__pic .nf-name {
+  font-size: 22px;
+}
+
+.nf-pop__body {
+  padding: 14px 16px 16px;
+}
+
+.nf-acts {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.nf-grow {
+  flex: 1;
+}
+
+/* Netflix's round buttons: Play in white, the others ringed */
+.nf-circ {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 2px solid rgba(255, 255, 255, 0.5);
+  border-radius: 50%;
+  background: rgba(42, 42, 42, 0.6);
+  color: #fff;
+  cursor: pointer;
+}
+
+.nf-circ:hover {
+  border-color: #fff;
+}
+
+.nf-circ--play {
+  border-color: #fff;
+  background: #fff;
+  color: #000;
+}
+
+.nf-circ--play:hover {
+  border-color: #e6e6e6;
+  background: #e6e6e6;
+}
+
+.nf-circ--play svg {
+  margin-left: 2px;
+}
+
+/* (who made it in the green Netflix has for how well a title is matched, and how long it is) */
+.nf-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin-top: 14px;
+  color: var(--nf-ink-3);
+  font-size: 15px;
+  line-height: 1.3;
+}
+
+.nf-meta__by {
+  color: #46d369;
+  font-weight: 600;
+}
+
+.nf-pop__note {
+  margin-top: 8px;
+  color: var(--nf-ink);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+/* ---- My List, as a page: its name, and its titles in rows of the same tiles ---- */
+
+.nf-page {
+  padding: 96px var(--nf-edge) 0;
+}
+
+.nf-page h2 {
+  color: var(--nf-ink);
+  font-size: clamp(22px, 2.2cqw, 36px);
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.nf-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4cqw var(--nf-gap);
+  margin-top: 28px;
+}
+
+@container nf (min-width: 1100px) {
+  .nf-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+@container nf (min-width: 1400px) {
+  .nf-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+/* (Netflix's own words for a list with nothing in it, gray, in the middle) */
+.nf-none {
+  padding: 12cqw var(--nf-edge) 0;
+  color: #808080;
+  font-size: 18px;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.nf-none--home {
+  padding-top: max(160px, 20cqw);
+}
+
+/* ---- More Info: Netflix's sheet over the home, which is darkened under it ---- */
+
+.nf-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  overflow-y: auto;
+  /* (it begins under the window's bar) */
+  padding: 60px 0 32px;
+  background: rgba(0, 0, 0, 0.7);
+  scrollbar-width: none;
+  animation: nf-in 0.2s ease both;
+}
+
+.nf-veil::-webkit-scrollbar {
+  display: none;
+}
+
+.nf-sheet {
+  position: relative;
+  flex: none;
+  width: min(850px, 100% - 64px);
+  overflow: hidden;
+  border-radius: 8px;
+  outline: none;
+  background: var(--nf-raised);
+  box-shadow: rgba(0, 0, 0, 0.75) 0 3px 10px;
+  color: var(--nf-ink);
+  animation: nf-rise 0.3s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+@keyframes nf-rise {
+  from {
+    opacity: 0;
+    transform: translateY(24px) scale(0.97);
+  }
+}
+
+.nf-sheet :where(h2, h3, ol, p) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nf-sheet__x {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--nf-raised);
+  color: #fff;
+  cursor: pointer;
+}
+
+.nf-sheet__top {
+  position: relative;
+  aspect-ratio: 16 / 8;
+  overflow: hidden;
+  background: #000;
+}
+
+.nf-sheet__top::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(0deg, #181818, transparent 50%);
+  pointer-events: none;
+}
+
+.nf-sheet__lead {
+  position: absolute;
+  bottom: 40px;
+  left: 48px;
+  z-index: 1;
+  width: 60%;
+}
+
+.nf-sheet__lead .nf-bill__by {
+  margin-bottom: 8px;
+  font-size: 12px;
+}
+
+.nf-sheet__lead h2 {
+  margin-bottom: 20px;
+  font-size: 46px;
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 0.98;
+  text-shadow: 2px 2px 8px rgba(0, 0, 0, 0.45);
+  text-wrap: balance;
+}
+
+.nf-sheet__lead .nf-btn {
+  height: 42px;
+  padding: 0 28px 0 22px;
+  font-size: 16px;
+}
+
+.nf-sheet__lead .nf-circ {
+  width: 42px;
+  height: 42px;
+}
+
+.nf-sheet__body {
+  padding: 0 48px 44px;
+}
+
+.nf-sheet__body .nf-meta {
+  margin-top: 4px;
+  font-size: 16px;
+}
+
+.nf-sheet__note {
+  max-width: 34em;
+  margin-top: 14px;
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+/* Its chapters, as Netflix lists episodes: a number, a name, how it begins; a rule between */
+.nf-eps {
+  margin-top: 36px;
+}
+
+.nf-eps h3 {
+  margin-bottom: 14px;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.nf-eps ol {
+  border-top: 1px solid #404040;
+}
+
+.nf-ep {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  align-items: center;
+  width: 100%;
+  min-height: 76px;
+  padding: 16px 24px 16px 0;
+  border: 0;
+  border-bottom: 1px solid #404040;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.nf-ep:hover {
+  background: #333;
+}
+
+.nf-ep:focus-visible {
+  outline: 2px solid var(--nf-ink);
+  outline-offset: -2px;
+}
+
+.nf-ep__n {
+  color: #d2d2d2;
+  font-size: 24px;
+  text-align: center;
+}
+
+.nf-ep__words b {
+  display: block;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.nf-ep__words span {
+  display: -webkit-box;
+  overflow: hidden;
+  margin-top: 5px;
+  color: #d2d2d2;
+  font-size: 14px;
+  line-height: 1.45;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .nf-tile,
-  .nf-pic {
+  .ss-window.nfwin > .ss-window__bar,
+  .nf-bill__pic,
+  .nf-handle svg,
+  .nfbar__tab {
     transition: none;
   }
 
-  .nf-tile:hover {
-    transform: none;
+  .nf-bill__info,
+  .nf-pop,
+  .nf-veil,
+  .nf-sheet {
+    animation: none;
   }
 }
