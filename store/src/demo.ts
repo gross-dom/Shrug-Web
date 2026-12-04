@@ -87,6 +87,40 @@ const LOVED: Product[] = [
   loved('runnin-down-a-dream', 'Runnin’ Down a Dream', 'Bill Gurley', '0593799666'),
   loved('life-at-the-speed-of-play', 'Life at the Speed of Play', 'Mark Pincus', '0063352575'),
   loved('incorruptible', 'Incorruptible', 'Eric Ries', 'B0FWZZBPZB'),
+  // The twenty-eight of Dom's folder of 3 Dec ("Here are new books to be added to to the books app. Check for
+  // Amazon links - if they don't exist (like for the Virgil one) you can just avoid adding any button"): each
+  // named off its cover, and each one's number read off its own page on Amazon on 4 Dec, where its title was
+  // checked against the cover. The 1% Diary is not sold on Amazon (it is The Diary Of A CEO's, sold on its own
+  // site), so it has no number and no button. The Virgil Abloh book is on Amazon after all, as the special
+  // edition its spine says it is (DelMonico Books and D.A.P., with MCA Chicago), so it has one
+  loved('breakfast-with-pops', 'Breakfast with Pops', 'Adam Draper and William Henry Draper III', 'B0CW1GLH1X'),
+  loved('what-you-do-is-who-you-are', 'What You Do Is Who You Are', 'Ben Horowitz', '0062871331'),
+  loved('the-hard-thing-about-hard-things', 'The Hard Thing About Hard Things', 'Ben Horowitz', '0062273205'),
+  loved('pattern-breakers', 'Pattern Breakers', 'Mike Maples, Jr. and Peter Ziebelman', '1541704355'),
+  loved('the-power-law', 'The Power Law', 'Sebastian Mallaby', '052555999X'),
+  loved('return-to-the-little-kingdom', 'Return to the Little Kingdom', 'Michael Moritz', '1590202813'),
+  loved('jony-ive', 'Jony Ive', 'Leander Kahney', '159184617X'),
+  loved('the-book-of-elon', 'The Book of Elon', 'Eric Jorgenson', '1544550758'),
+  loved('steve-jobs', 'Steve Jobs', 'Walter Isaacson', '1451648537'),
+  loved('shop-different', 'Shop Different', 'Ron Johnson with Zander Nethercutt', '0063456958'),
+  loved('built-to-grow', 'Built to Grow', 'Stephanie Friedman', '195395362X'),
+  loved('high-growth-handbook', 'High Growth Handbook', 'Elad Gil', '1732265100'),
+  loved('the-singularity-is-near', 'The Singularity Is Near', 'Ray Kurzweil', '0143037889'),
+  loved('the-score-takes-care-of-itself', 'The Score Takes Care of Itself', 'Bill Walsh with Steve Jamison and Craig Walsh', '1591843472'),
+  loved('the-launch-pad', 'The Launch Pad', 'Randall Stross', '1591846587'),
+  loved('the-diversity-myth', 'The Diversity Myth', 'David O. Sacks and Peter A. Thiel', '0945999763'),
+  loved('unicorn-team', 'Unicorn Team', 'Jen Kem', '1401980279'),
+  loved('how-to-create-a-mind', 'How to Create a Mind', 'Ray Kurzweil', '0143124048'),
+  loved('cinema-speculation', 'Cinema Speculation', 'Quentin Tarantino', '0063112582'),
+  loved('founders-at-work', 'Founders at Work', 'Jessica Livingston', '1430210788'),
+  loved('the-1-percent-diary', 'The 1% Diary', 'The Diary Of A CEO'),
+  loved('the-book-with-no-pictures', 'The Book With No Pictures', 'B.J. Novak', '0803741715'),
+  loved('girlboss', '#GIRLBOSS', 'Sophia Amoruso', '039916927X'),
+  loved('virgil-abloh-figures-of-speech', 'Virgil Abloh: Figures of Speech', 'Virgil Abloh', '1636810748'),
+  loved('the-lean-startup', 'The Lean Startup', 'Eric Ries', '0307887898'),
+  loved('so-good-they-cant-ignore-you', 'So Good They Can’t Ignore You', 'Cal Newport', '1455509124'),
+  loved('the-creative-act', 'The Creative Act', 'Rick Rubin', '0593652886'),
+  loved('steve-jobs-in-exile', 'Steve Jobs in Exile', 'Geoffrey Cain', '0593716698'),
 ]
 
 /** The pieces, by the names Shrug gives them (Dom, 26 Nov; the sixth, 1 Dec: "Call it An Extraordinary Life"). One with no name here would go by its number. */
