@@ -1,4 +1,4 @@
-import { account, ACCOUNT_DEMO, askLogIn, isTeam, logIn, type Why } from './account'
+import { account, askLogIn, isTeam, logIn, type Why } from './account'
 import { isOn } from './address'
 import { APPS, APP_IDS, type AppId, type Size } from './apps'
 import { hideApps, showApps } from './apps-panel'
@@ -667,10 +667,9 @@ const nobody = () => account.get().status !== 'member' && account.get().status !
 
 /** The windows that are the team's alone. */
 // (and Settings, since 5 Dec: Dom's voice note of 4 Dec, "if you … are logged in on the shrug.vip website, and you're a
-// VIP team member, you can access this app". Until its part of the server is built it is the demo's alone, where a
-// save is kept in the browser: on the real site it opens for nobody, since it could publish nothing there)
+// VIP team member, you can access this app". In the demo a save is kept in the browser; on the real site the server
+// keeps it for everybody, and takes it only from one of the team who is an Owner: os/settings.ts)
 export const TEAM_ONLY: AppId[] = ['dashboard', 'admin']
-const notBuilt = (id: AppId) => id === 'admin' && !ACCOUNT_DEMO
 /** One of them was asked for by someone it is not for: which, and when. The desk says so once. (`why`: it is the
  * team's; or it is an app Settings has put out of their sight, os/settings.ts) */
 export const turnedAway = createStore<{ id: AppId; at: number; why: 'team' | 'hidden' } | null>(null)
@@ -680,9 +679,9 @@ export const turnedAway = createStore<{ id: AppId; at: number; why: 'team' | 'hi
 function shut(id: AppId, origin: Point | null): boolean {
   if (TEAM_ONLY.includes(id)) {
     const who = account.get()
-    if (isTeam(who) && !notBuilt(id)) return false
+    if (isTeam(who)) return false
     // (while it is not yet known who is here it waits, and is opened or turned away once it is, below)
-    if (who.status === 'checking' && !notBuilt(id)) awaited = { id, origin }
+    if (who.status === 'checking') awaited = { id, origin }
     else turnedAway.set({ id, at: Date.now(), why: 'team' })
     return true
   }
@@ -947,7 +946,7 @@ export function restoreWins(kept: unknown): boolean {
     if (id === 'folder' && (!shownFolder() || pile())) continue
     // (a window that needs an account does not come back for nobody, nor one of the team's for anyone else)
     if (NEEDS_ACCOUNT[id] && nobody()) continue
-    if (TEAM_ONLY.includes(id) && ((!isTeam(account.get()) && account.get().status !== 'checking') || notBuilt(id))) continue
+    if (TEAM_ONLY.includes(id) && !isTeam(account.get()) && account.get().status !== 'checking') continue
     // (nor one that Settings has put out of their sight)
     if (mayOpen(id) === false) continue
     const tile = win.tile === 'fill' || win.tile === 'left' || win.tile === 'right' ? win.tile : null

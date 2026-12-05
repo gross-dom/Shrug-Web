@@ -1,5 +1,6 @@
 import type { Level } from '../../store/shared/events'
-import { account, ACCOUNT_DEMO, isTeam, levelOf, type Account } from './account'
+import { AS_IT_COMES, chosenOf, HISTORY, isSees, isSettable, SETTABLE_APPS, thereFor, type Sees } from '../../store/shared/settings'
+import { account, ACCOUNT_DEMO, isOwner, isTeam, levelOf, type Account } from './account'
 import type { AppId } from './apps'
 import { createStore } from './store'
 
@@ -19,37 +20,27 @@ import { createStore } from './store'
 //
 // The rules inside an app are not here and are not Settings' to change (Dom: "Those should stay, those should
 // not be changeable within this settings app"): who may post to Photo Booth's wall, whose an update is, what a
-// visitor is shown of a price. This is only whether the app is there at all, and for whom.
+// visitor is shown of a price. This is only whether the app is there at all, and for whom. The choices, the
+// apps that can be set and the rule itself are the store's (store/shared/settings.ts), where the server reads
+// the same ones.
 //
-// Until the store's server is switched on the site is a demo, and so is this: what is saved is kept in this
-// browser (its local storage) and goes nowhere else. On the real site it is the server's to keep, for
-// everybody, and the server's to refuse from anyone who is not on the team; that part is not built, so there
-// the window does not open at all (os/wm.ts).
+// Who may change it: an Owner (os/account.ts, `isOwner`; Dom, 5 Dec: two roles, and both of the first two are
+// Owners). The rest of the team, the Editors, are shown what is set and its History, and change neither.
+//
+// Where it is kept. In the demo, in this browser (its local storage), and it goes nowhere else. On the real
+// site it is the server's (store/api/settings.ts), for everybody: the team's window asks it for what is set and
+// its History, and Save sends it the changes, which it keeps only from an Owner and only if nobody else has
+// saved over what they were made from. Everybody else's desk is told one thing, with who they are (os/account.ts,
+// `hidden`): the apps that are not there for them. That list is kept in this browser as well, so that a reload
+// draws the desk as it was before the server has answered; a browser that has never been here draws the desk
+// as it comes until then.
 
-/** Who an app is there for. Each takes in the ones after it in this list: an LP is on Shrug's list, and
- * whoever is on the list is logged in. The team is shown everything but what is for no one. */
-export type Sees = 'everyone' | 'members' | 'whitelisted' | 'lps' | 'team' | 'nobody'
+export type { Sees } from '../../store/shared/settings'
+export { SEES, seesName } from '../../store/shared/settings'
 
-/** The choices, in the order the control lists them, as it words them. */
-export const SEES: { id: Sees; name: string }[] = [
-  { id: 'everyone', name: 'Everyone' },
-  { id: 'members', name: 'Logged in' },
-  { id: 'whitelisted', name: 'Whitelisted' },
-  { id: 'lps', name: 'LPs' },
-  { id: 'team', name: 'Team only' },
-  { id: 'nobody', name: 'No one' },
-]
-export const seesName = (sees: Sees) => SEES.find((choice) => choice.id === sees)!.name
-
-/** The apps Settings lists, in its order: the Dock's, then the desk's, then what is in Apps. What is not among
- * them is not Settings' to hide: the windows that belong to the system (About Shrug, Preview, Apps, a folder),
- * the team's own two (the Dashboard and Settings itself), and what is 2002's alone, where design is paused. */
-export const SETTABLE: AppId[] = ['finder', 'messages', 'notes', 'mail', 'workspace', 'store', 'books', 'myvip', 'investors', 'wallpapers', 'photobooth', 'youtube', 'netflix', 'modretro', 'halloffame', 'quicktime', 'updates', 'weather', 'portal', 'terminal', 'notepad', 'write', 'spotify']
-const settable = (id: unknown): id is AppId => (SETTABLE as unknown[]).includes(id)
-const isSees = (value: unknown): value is Sees => SEES.some((choice) => choice.id === value)
-
-/** An app as it comes, with nothing set: there for everyone. */
-export const AS_IT_COMES: Sees = 'everyone'
+/** The apps Settings lists, in its order (store/shared/settings.ts, which says what is not among them, and why). */
+export const SETTABLE: AppId[] = [...SETTABLE_APPS]
+const settable = (id: unknown): id is AppId => isSettable(id)
 
 /** One saved change. */
 export interface Change {
@@ -72,6 +63,13 @@ export interface Settings {
   /** The desk shown as someone of another level would have it, to the team member looking: null for as
    * themselves. It is only which apps are there: nothing of theirs is locked or unlocked by it. */
   as: Level | null
+  /** A save is on its way to the server. */
+  saving: boolean
+  /** What the window says of a save that was not kept, until something else is done. */
+  said: string | null
+  /** Whether there is anywhere for a save to be kept: on the real site, what the server says (null until it
+   * has); in the demo, this browser, always. */
+  kept: boolean | null
 }
 
 /** The levels a desk can be looked at as, as the control words them. */
@@ -82,14 +80,21 @@ export const LEVELS_AS: { id: Level; name: string }[] = [
   { id: 'lp', name: 'An LP' },
 ]
 
+const LIVE = !ACCOUNT_DEMO
 const KEPT = 'shrug:settings.v1'
-/** How many changes History keeps: the newest. */
-const HISTORY = 200
+/** On the real site: the apps the server last said were not there for whoever was here. */
+const HID = 'shrug:hidden.v1'
 
 interface Kept {
   sees: Chosen
   history: Change[]
 }
+
+/** History, read with care: it may have been kept by another version, or not by the site. */
+const historyIn = (list: unknown): Change[] =>
+  (Array.isArray(list) ? (list as (Change | null)[]) : [])
+    .filter((c): c is Change => !!c && typeof c === 'object' && typeof c.id === 'string' && typeof c.at === 'number' && typeof c.by === 'string' && settable(c.app) && isSees(c.from) && isSees(c.to))
+    .slice(0, HISTORY)
 
 /** What this browser has kept, read with care: it may have been kept by another version, or not by the site. */
 function read(): Kept {
@@ -98,12 +103,7 @@ function read(): Kept {
   try {
     const from = JSON.parse(window.localStorage.getItem(KEPT) ?? 'null') as Partial<Kept> | null
     if (!from || typeof from !== 'object') return none
-    const sees: Chosen = {}
-    for (const [id, value] of Object.entries(from.sees ?? {})) if (settable(id) && isSees(value) && value !== AS_IT_COMES) sees[id] = value
-    const history = (Array.isArray(from.history) ? from.history : [])
-      .filter((c): c is Change => !!c && typeof c === 'object' && typeof c.id === 'string' && typeof c.at === 'number' && typeof c.by === 'string' && settable(c.app) && isSees(c.from) && isSees(c.to))
-      .slice(0, HISTORY)
-    return { sees, history }
+    return { sees: chosenOf(from.sees), history: historyIn(from.history) }
   } catch {
     return none
   }
@@ -117,8 +117,29 @@ function write(s: Settings) {
   }
 }
 
+/** What is set, as someone who is not of the team has it from a list of the apps that are not there for them:
+ * each is for no one, as far as their desk goes. */
+const fromHidden = (list: unknown): Chosen => Object.fromEntries((Array.isArray(list) ? list : []).filter(settable).map((id) => [id, 'nobody' as const]))
+
+/** The list this browser kept the last time the server said (the real site alone). */
+function lastHidden(): Chosen {
+  if (typeof window === 'undefined' || !LIVE) return {}
+  try {
+    return fromHidden(JSON.parse(window.localStorage.getItem(HID) ?? '[]'))
+  } catch {
+    return {}
+  }
+}
+function keepHidden(list: string[]) {
+  try {
+    window.localStorage.setItem(HID, JSON.stringify(list.filter(settable)))
+  } catch {
+    // No storage: the next visit draws the desk as it comes until the server has answered
+  }
+}
+
 const kept = read()
-export const settings = createStore<Settings>({ saved: kept.sees, draft: {}, history: kept.history, as: null })
+export const settings = createStore<Settings>({ saved: LIVE ? lastHidden() : kept.sees, draft: {}, history: kept.history, as: null, saving: false, said: null, kept: LIVE ? null : true })
 
 /** Who an app is there for: as the team member at the window has it, saved or not. */
 export const seesOf = (id: AppId, s: Settings = settings.get()): Sees => s.draft[id] ?? s.saved[id] ?? AS_IT_COMES
@@ -129,21 +150,69 @@ export const savedSees = (id: AppId, s: Settings = settings.get()): Sees => s.sa
 export const unsaved = (s: Settings = settings.get()): { app: AppId; from: Sees; to: Sees }[] =>
   SETTABLE.filter((id) => s.draft[id] !== undefined && s.draft[id] !== savedSees(id, s)).map((id) => ({ app: id, from: savedSees(id, s), to: s.draft[id]! }))
 
-/** A change, not yet saved: drawn at once on the desk of whoever made it. */
+/** A change, not yet saved: drawn at once on the desk of whoever made it. It is an Owner's to make. */
 export function setSees(id: AppId, to: Sees) {
-  if (!settable(id) || !isSees(to)) return
+  if (!settable(id) || !isSees(to) || !isOwner(account.get())) return
   settings.set((s) => {
     const draft = { ...s.draft }
     if (to === savedSees(id, s)) delete draft[id]
     else draft[id] = to
-    return { ...s, draft }
+    return { ...s, draft, said: null }
   })
 }
 
-/** Save: what was changed is published, and each change is written into History under whoever saved it. */
-export function save() {
+/** What the window says of a save the server did not keep. */
+const SAID: Record<string, string> = {
+  changed: 'Someone else saved a change while you were here. It is shown now. Check yours, then save again.',
+  owner: 'Only an Owner can change who sees an app.',
+  forbidden: 'You are not signed in as one of the team.',
+  unkept: 'There is nowhere to keep a change yet.',
+}
+const NOT_SAVED = 'That didn’t save. Try again.'
+
+/** The server's Settings, asked or told (store/api/settings.ts). Null where it did not answer. */
+async function ask(method: 'GET' | 'POST', body?: unknown): Promise<Record<string, unknown> | null> {
+  try {
+    const res = await fetch('/api/settings', { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined, credentials: 'same-origin', cache: 'no-store' })
+    const answer: unknown = await res.json().catch(() => null)
+    return answer && typeof answer === 'object' ? (answer as Record<string, unknown>) : null
+  } catch {
+    return null
+  }
+}
+
+/** On the real site: asks the server what is set, and its History, for the team member here. (The window asks
+ * when it opens, and it is asked once when one of the team logs in.) */
+export async function load() {
+  if (!LIVE || !isTeam(account.get())) return
+  const answer = await ask('GET')
+  if (!answer || !('sees' in answer) || !isTeam(account.get())) return
+  settings.set((s) => ({ ...s, saved: chosenOf(answer.sees), history: historyIn(answer.history), kept: answer.kept === true }))
+}
+
+/** Save: what was changed is published, and each change is written into History under whoever saved it. It is
+ * an Owner's to do. In the demo it is kept in this browser; on the real site the server keeps it, or says why
+ * it has not: somebody else saved first (what stands is then shown, with what was not saved still in hand). */
+export async function save() {
   const who = account.get()
-  if (!isTeam(who) || who.status !== 'member') return
+  if (!isOwner(who) || who.status !== 'member') return
+  if (LIVE) {
+    const changes = unsaved()
+    if (!changes.length || settings.get().saving) return
+    settings.set((s) => ({ ...s, saving: true, said: null }))
+    const answer = await ask('POST', { changes })
+    settings.set((s) => {
+      if (!answer || !('sees' in answer)) return { ...s, saving: false, said: SAID[String(answer?.error)] ?? NOT_SAVED }
+      // What stands now, whether this save was kept or another came first
+      const stands = { ...s, saving: false, saved: chosenOf(answer.sees), history: historyIn(answer.history), kept: answer.kept === true }
+      if (answer.ok !== true) return { ...stands, said: SAID[String(answer.error)] ?? NOT_SAVED }
+      // (what was sent is no longer a change; anything changed while it was on its way still is)
+      const draft = { ...s.draft }
+      for (const { app, to } of changes) if (draft[app] === to) delete draft[app]
+      return { ...stands, draft }
+    })
+    return
+  }
   const by = who.name || who.email
   settings.set((s) => {
     const changes = unsaved(s)
@@ -162,7 +231,7 @@ export function save() {
 }
 
 /** Discard: what was changed and not saved is forgotten. */
-export const discard = () => settings.set((s) => (Object.keys(s.draft).length ? { ...s, draft: {} } : s))
+export const discard = () => settings.set((s) => (Object.keys(s.draft).length || s.said ? { ...s, draft: {}, said: null } : s))
 
 /** Put back: the app is set as it was before that change. Like any change it is saved by Save. */
 export function putBack(id: string) {
@@ -184,12 +253,8 @@ export function mayOpen(id: AppId, who: Account = account.get(), s: Settings = s
   if (sees === 'nobody') return false
   const level = levelOf(who)
   if (level === null) return null
-  if (team && !s.as) return true
-  const as = team ? s.as! : level
-  if (sees === 'team') return false
-  if (sees === 'lps') return as === 'lp'
-  if (sees === 'whitelisted') return as === 'lp' || as === 'whitelisted'
-  return as !== 'visitor'
+  // (the rule is the store's, which the server hides by as well: store/shared/settings.ts)
+  return thereFor(sees, team ? (s.as ?? 'team') : level)
 }
 
 /** The apps that are not there for whoever is here, as one line of ids (a store's selector wants a value that
@@ -199,10 +264,23 @@ const hiddenNow = () => SETTABLE.filter((id) => mayOpen(id) !== true).join(' ')
 export const hidden = createStore<string>(hiddenNow())
 const told = () => hidden.set(hiddenNow())
 settings.subscribe(told)
+/** On the real site: the team member whom what is set was last asked of the server for. */
+let askedFor: string | null = null
 account.subscribe(() => {
   // (what is not saved, and looking as another level, are the team's: whoever is here now is not of it)
   const who = account.get()
-  if (who.status !== 'checking' && !isTeam(who)) settings.set((s) => (Object.keys(s.draft).length || s.as ? { ...s, draft: {}, as: null } : s))
+  if (who.status !== 'checking' && !isTeam(who)) settings.set((s) => (Object.keys(s.draft).length || s.as || s.said ? { ...s, draft: {}, as: null, said: null } : s))
+  // On the real site, whoever is here has just been told which apps are not there for them (os/account.ts,
+  // `hidden`). For anyone but the team that is all there is of what is set. One of the team is shown everything
+  // but what is for no one, which is that same list, until the server has said the whole of it (`load`)
+  if (LIVE && (who.status === 'anon' || who.status === 'member')) {
+    const list = who.hidden ?? []
+    keepHidden(list)
+    const team = isTeam(who) && who.status === 'member' ? who.email : null
+    if (!team || team !== askedFor) settings.set((s) => ({ ...s, saved: fromHidden(list), history: [], kept: null }))
+    if (team && team !== askedFor) void load()
+    askedFor = team
+  }
   told()
 })
 

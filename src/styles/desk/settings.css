@@ -404,6 +404,29 @@
   min-width: 0;
 }
 
+/* (a save the server did not keep: said before the count, in the same line) */
+.sets-unsaved__said {
+  color: var(--ss-text-strong);
+  font-weight: 600;
+}
+
+/* (who sees an app is an Owner's to change: to the rest of the team the control is what it says, and no more) */
+.sets-pop[data-locked] {
+  color: var(--ss-text);
+}
+
+.sets-pop[data-locked]:hover {
+  background: none;
+}
+
+.sets-pop[data-locked] .sets-pop__arrows {
+  visibility: hidden;
+}
+
+.sets-pop > select:disabled {
+  cursor: default;
+}
+
 /* ---- The bar's control: the desk as another level would have it */
 
 .sets-as {

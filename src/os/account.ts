@@ -75,6 +75,10 @@ export interface Member {
   /** How they got in this time. Someone who has just proved their email may add or change a number. */
   via: Via
   docs: Doc[]
+  /** On the real site: one of Shrug's team who is an Owner, as the server says (`isOwner`). */
+  owner?: boolean
+  /** On the real site: the apps that are not there for them, as the server says (os/settings.ts). */
+  hidden?: string[]
 }
 
 /** An address that has been proved to be theirs, by six digits from its inbox or by a personal link, and is not
@@ -86,7 +90,7 @@ export interface Proved {
 
 /** (`docs` on nobody logged in: what anyone is shown of the Updates folder. One update may be for everyone.
  * `proved`: this browser has proved an address and not yet given the number that finishes its log-in.) */
-export type Account = { status: 'checking' | 'down' } | { status: 'anon'; docs?: Doc[]; proved?: Proved } | ({ status: 'member' } & Member)
+export type Account = { status: 'checking' | 'down' } | { status: 'anon'; docs?: Doc[]; proved?: Proved; hidden?: string[] } | ({ status: 'member' } & Member)
 
 /** The Updates folder's documents as someone is shown them: their own, or, logged out, what anyone is. */
 export const docsOf = (who: Account): Doc[] => (who.status === 'member' ? who.docs : who.status === 'anon' ? (who.docs ?? []) : [])
@@ -109,6 +113,13 @@ account.subscribe(() => levelIs(levelOf(account.get())))
  * (team@example.com), as an address that begins "lp" is the demo's LP. This is the one place the rule is
  * written (Dom, 1 Dec). */
 export const isTeam = (who: Account): boolean => who.status === 'member' && (LIVE ? who.roles.includes('Team') : /^team([.+_-][^@]*)?@/i.test(who.email))
+
+/** Whether one of the team is an Owner (Dom, 5 Dec: two roles, and both of the first two are Owners). An Owner
+ * may change who sees an app; the rest of the team, the Editors, may not (Settings shows them what is set). On
+ * the real site it is what the server says of them, which is their Role in Airtable having "Owner" beside
+ * "Team", and the server checks the same before it keeps a save. The demo has no Airtable, so there the team
+ * are Owners, but for an address that begins "team.editor" (team.editor@example.com), which is an Editor. */
+export const isOwner = (who: Account): boolean => isTeam(who) && who.status === 'member' && (LIVE ? who.owner === true : !/^team[.+_-]editor/i.test(who.email))
 
 // ---- The sheet: let down by Log In itself, or by something locked that needs someone logged in
 
@@ -156,8 +167,8 @@ export type Started = { step: 'text'; to: string; resendIn: number } | { step: '
 export type Texted = { ok: true; phone: string; resendIn: number }
 
 type StoreAnswer =
-  | { status: 'visitor'; updates?: Update[]; proved?: Proved }
-  | { status: 'member'; member: { name: string; first: string; email: string; points: number; roles: string[]; funds: string[]; picture: Picture | null }; needs: Needs; via: Via; updates: Update[] }
+  | { status: 'visitor'; updates?: Update[]; proved?: Proved; hidden?: unknown }
+  | { status: 'member'; member: { name: string; first: string; email: string; points: number; roles: string[]; funds: string[]; picture: Picture | null }; needs: Needs; via: Via; updates: Update[]; hidden?: unknown; owner?: unknown }
   | { error: string }
 
 async function call<T>(method: string, path: string, body?: unknown): Promise<T | Failed> {
@@ -445,6 +456,9 @@ function demoAccount(): Account {
 
 // ---- Asking
 
+/** A list of names, read with care. */
+const namesIn = (list: unknown): string[] => (Array.isArray(list) ? list.filter((one): one is string => typeof one === 'string') : [])
+
 /** Asks who is logged in, and what is theirs. */
 export async function refreshAccount(): Promise<Account> {
   let next: Account
@@ -457,9 +471,9 @@ export async function refreshAccount(): Promise<Account> {
       'error' in answer
         ? { status: 'down' }
         : answer.status === 'member'
-          ? { status: 'member', ...answer.member, needs: answer.needs, via: answer.via, docs: asDocs((answer.updates ?? []).filter(notReading)) }
+          ? { status: 'member', ...answer.member, needs: answer.needs, via: answer.via, docs: asDocs((answer.updates ?? []).filter(notReading)), hidden: namesIn(answer.hidden), ...(answer.owner === true ? { owner: true } : {}) }
           : // Nobody logged in: the store calls them a visitor, and shows them its shelves and the updates anyone is shown
-            { status: 'anon', docs: asDocs((answer.updates ?? []).filter(notReading)), ...(answer.proved ? { proved: answer.proved } : {}) }
+            { status: 'anon', docs: asDocs((answer.updates ?? []).filter(notReading)), hidden: namesIn(answer.hidden), ...(answer.proved ? { proved: answer.proved } : {}) }
   }
   const was = account.get()
   account.set(next)
