@@ -476,6 +476,12 @@ export function Sheet({ who, why, says, hold, onDone }: { who: Member | null; wh
           Open Dashboard
         </button>
       )}
+      {/* (and Settings, which until its part of the server is built is the demo's alone: os/wm.ts, TEAM_ONLY. Today's alone) */}
+      {isTeam(account.get()) && ACCOUNT_DEMO && reachable('admin') && era.get().is === 'now' && (
+        <button type="button" className="account__row" onClick={() => (onDone(), launchApp('admin'))}>
+          Open Settings
+        </button>
+      )}
       {me.needs.phone && (
         <button type="button" className="account__row" onClick={() => go({ at: 'addphone' })}>
           Add a Phone Number…

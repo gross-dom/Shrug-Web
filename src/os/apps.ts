@@ -38,6 +38,7 @@ export type AppId =
   | 'write'
   | 'halloffame'
   | 'dashboard'
+  | 'admin'
   | 'folder'
 
 export interface Size {
@@ -512,6 +513,24 @@ export const APPS: Record<AppId, AppSpec> = {
     dock: null,
     guest: 5,
   },
+  // Settings (Dom's voice note of 4 Dec, and his answers of 5 Dec): where Shrug's team sets what the site shows, in a
+  // window after the Mac's System Settings: a sidebar of the apps, and one pane beside it (src/apps/Settings.tsx,
+  // os/settings.ts). It is Shrug's own, as the Dashboard is: it opens for the team and for nobody else (os/wm.ts,
+  // TEAM_ONLY), from their account's sheet in the menu bar, and is in the Dock, after the rule, while it is open. Its
+  // id is `admin`: "settings" is a word an address has long used for About Shrug, and the phone for a page of .VIP's.
+  // Today's alone, and the desktop's alone
+  admin: {
+    id: 'admin',
+    name: 'Settings',
+    blurb: 'What the site shows, and to whom',
+    size: fit({ w: 0.6, h: 0.84 }, { w: 760, h: 520 }, { w: 880, h: 660 }),
+    min: { w: 680, h: 440 },
+    nudge: { x: 0, y: -4 },
+    resizable: true,
+    lightsY: 19,
+    dock: null,
+    guest: 11,
+  },
   // A folder made on the desk, opened (Dom, 3 Dec: "Clicking on a folder in the desktop should open the folder app (aka
   // portfolio style design)"): Portfolio's window, the Finder's, shown the folder (src/apps/Finder.tsx, FolderApp;
   // os/folder-window.ts). There is one, showing the folder opened last. It is called by the folder it shows (its
@@ -552,7 +571,7 @@ export const DOCK_APPS = APP_IDS.filter((id) => APPS[id].dock !== null).sort((a,
  * (Case Studies is among them since 3 Dec, Dom: "Remove the Case Studies app", of the phone; and Write, Mail, ModRetro,
  * Hall of Fame and YouTube, which were, are phone apps now: src/phone/system.ts. Netflix, the desk's since 3 Dec, is the
  * desk's alone.) */
-export const DESK_ONLY: AppId[] = ['terminal', 'quicktime', 'photobooth', 'spotify', 'netflix', 'weather', 'investors', 'portal', 'arcade', 'trash', 'bench', 'apps', 'notepad', 'dashboard', 'folder']
+export const DESK_ONLY: AppId[] = ['terminal', 'quicktime', 'photobooth', 'spotify', 'netflix', 'weather', 'investors', 'portal', 'arcade', 'trash', 'bench', 'apps', 'notepad', 'dashboard', 'admin', 'folder']
 
 /** The apps that are in the Dock only while they have something open, after its rule. */
 export const GUEST_APPS = APP_IDS.filter((id) => APPS[id].guest !== undefined).sort((a, b) => APPS[a].guest! - APPS[b].guest!)
@@ -620,6 +639,8 @@ export const ALIASES: Record<string, AppId> = {
   own: 'store',
   read: 'books',
   song: 'spotify',
+  // (Settings, the team's: `settings` itself is About Shrug's, above)
+  'team-settings': 'admin',
   // (the one-pager is a file that opens in Preview: asked for by its own name, that is what opens, on it)
   'one-pager': 'preview',
   onepager: 'preview',

@@ -7,6 +7,7 @@ import { takesFocus } from '../os/focus'
 import { held } from '../os/held'
 import { AppIcon, FolderIcon, OnePagerIcon } from '../os/icons'
 import { openOnePager } from '../os/papers'
+import { hidden, inSight } from '../os/settings'
 import { useStore } from '../os/store'
 import { focusWindow, openApp } from '../os/wm'
 import { openUpdates } from './Bench'
@@ -73,12 +74,14 @@ function Panel() {
   /** Something was opened from the panel: the keyboard is that window's, and is not given back. */
   const chose = useRef(false)
 
+  // (what Settings has put out of the sight of whoever is here is not in it: os/settings.ts)
+  const out = useStore(hidden, (line) => line)
   const all = useMemo(
     () =>
-      IN_APPS.filter((id) => id === ONE_PAGER_FILE || !held(id))
+      IN_APPS.filter((id) => id === ONE_PAGER_FILE || (!held(id) && inSight(id, out)))
         .map((id) => ({ id, name: nameOf(id), words: [nameOf(id), ...alsoCalled(id)].map(folded) }))
         .sort((a, b) => a.name.localeCompare(b.name)),
-    [],
+    [out],
   )
   const q = folded(query.trim().replace(/\s+/g, ' '))
   // (a name is found by any run of its letters; another word for an app by how it begins)

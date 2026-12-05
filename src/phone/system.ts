@@ -1,5 +1,7 @@
+import { account } from '../os/account'
 import type { AppId } from '../os/apps'
 import { focusFirst, holdFocus } from '../os/focus'
+import { mayOpen, settings } from '../os/settings'
 import { createStore } from '../os/store'
 import { track } from '../os/track'
 import { FAQS_FOLDER } from './apps/routes'
@@ -25,7 +27,7 @@ import { ZOOM } from './Zoom'
  * 3 Dec (Dom: "At the bottom the four apps should be Read, Write, Own + One-pager", and "Add ModRetro, Hall of
  * Fame, YouTube, Mail, Contacts on the second page"). Case Studies is the desk's alone again: "Remove the Case
  * Studies app" (Dom, 3 Dec), of the phone. */
-export type PhoneApp = Exclude<AppId, 'about' | 'wallpapers' | 'terminal' | 'quicktime' | 'photobooth' | 'spotify' | 'netflix' | 'weather' | 'investors' | 'portal' | 'arcade' | 'trash' | 'bench' | 'apps' | 'notepad' | 'dashboard' | 'folder'>
+export type PhoneApp = Exclude<AppId, 'about' | 'wallpapers' | 'terminal' | 'quicktime' | 'photobooth' | 'spotify' | 'netflix' | 'weather' | 'investors' | 'portal' | 'arcade' | 'trash' | 'bench' | 'apps' | 'notepad' | 'dashboard' | 'admin' | 'folder'>
 
 export const PHONE_APPS: PhoneApp[] = ['messages', 'finder', 'notes', 'workspace', 'store', 'books', 'myvip', 'preview', 'updates', 'write', 'mail', 'modretro', 'halloffame', 'youtube']
 
@@ -348,6 +350,8 @@ function opened() {
 
 /** Brings an app to the front, as it was left. `origin` names the element it grows out of, when that isn't its icon. */
 export function launch(app: PhoneApp, origin: string | null = null) {
+  // (an app Settings has put out of the sight of whoever is here does not open, however it is asked for: os/settings.ts)
+  if (mayOpen(app) === false) return
   opened()
   const s = sys.get()
   // Already in front: only what is over it (the switcher) goes
@@ -358,6 +362,7 @@ export function launch(app: PhoneApp, origin: string | null = null) {
 /** Brings an app to the front at a place inside it: a notification opens its
  * conversation. `sheet` is a sheet to have up over that place. */
 export function launchAt(app: PhoneApp, stack: string[], origin: string | null = null, sheet: string | null = null) {
+  if (mayOpen(app) === false) return
   opened()
   const s = sys.get()
   go({ app, stacks: { ...s.stacks, [app]: stack }, sheet }, origin)
@@ -370,6 +375,20 @@ export function leaveFor(app: PhoneApp) {
   if (!s.app || s.app === app) return
   go({ app, stacks: { ...s.stacks, [s.app]: noStacks()[s.app] }, sheet: null })
 }
+
+// The app in front is one that Settings has put out of the sight of whoever is here (it was saved in another window
+// of the site; or it is now known who is here, and it is not for them): the phone is on its Home Screen
+function putAwayHidden() {
+  const app = sys.get().app
+  if (app && mayOpen(app) === false) goHome()
+}
+if (typeof window !== 'undefined') {
+  settings.subscribe(putAwayHidden)
+  account.subscribe(putAwayHidden)
+}
+
+/** A place as whoever is here may have it: one in an app that is not there for them is the Home Screen. */
+const seen = (place: Place): Place => (place.app && mayOpen(place.app) === false ? { ...place, app: null, sheet: null } : place)
 
 /** Back to the Home Screen. The app stays as it is. */
 export function goHome() {
@@ -509,7 +528,7 @@ export function startSystem(): boolean {
   resumed = !!entry
   if (entry) {
     // What was up over the place (search, the switcher) is not come back to: the place itself is
-    const place: Place = { ...entry.shrug, over: null }
+    const place: Place = seen({ ...entry.shrug, over: null })
     sys.set((s) => ({ ...s, locked: entry.locked }))
     write(place, entry.n, false)
     apply(place, false)
@@ -543,6 +562,8 @@ export function dropLost(lost: (app: PhoneApp, view: string) => boolean) {
  * `sheet`). Nobody tapped anything, so it takes the place of the step the
  * phone is on instead of adding one. */
 export function arriveIn(app: PhoneApp, stack?: string[], sheet: string | null = null) {
+  // (an app that is not there for whoever is here is not arrived in: the phone is where it was)
+  if (mayOpen(app) === false) return
   const stacks = stack ? { ...sys.get().stacks, [app]: stack } : sys.get().stacks
   const place: Place = { app, stacks, sheet }
   // (Open before the step is written, which says so)
@@ -560,7 +581,7 @@ export function watchHistory() {
     const asked = expected && entry?.n === expected.n ? expected : null
     expected = null
     clearTimeout(overdue)
-    const place = asked?.place ?? entry?.shrug ?? { app: null, stacks: sys.get().stacks, sheet: null }
+    const place = seen(asked?.place ?? entry?.shrug ?? { app: null, stacks: sys.get().stacks, sheet: null })
     // The browser's own Back or Forward is a move as much as a tap is
     moved(place.app !== sys.get().app)
     apply(place, asked?.motion ?? false)

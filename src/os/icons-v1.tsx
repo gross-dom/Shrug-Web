@@ -116,6 +116,30 @@ export function DashboardIcon() {
   )
 }
 
+/** Settings: Shrug's own window, after the Mac's System Settings, and its icon is after that one's: a gear on a
+ * grey tile, a ring of teeth round a hub with three spokes. Drawn here; no file of Apple's is used. (It is seen
+ * only by Shrug's team: in the Dock while the window is open.) */
+export function SettingsIcon() {
+  const teeth = Array.from({ length: 12 }, (_, i) => i * 30)
+  return (
+    <Tile fill={['#d6d6da', '#8e8e93']}>
+      <g transform="translate(50 50)">
+        <circle r="33" fill="#3a3a3e" />
+        {teeth.map((turn) => (
+          <rect key={turn} x="-4.6" y="-37.5" width="9.2" height="9" rx="1.6" fill="#3a3a3e" transform={`rotate(${turn})`} />
+        ))}
+        <circle r="27.5" fill="#cfcfd4" />
+        <circle r="23" fill="none" stroke="#3a3a3e" strokeWidth="5.5" />
+        {[0, 120, 240].map((turn) => (
+          <path key={turn} d="M0 0V-21" stroke="#3a3a3e" strokeWidth="5.5" transform={`rotate(${turn})`} />
+        ))}
+        <circle r="7.2" fill="#3a3a3e" />
+        <circle r="2.6" fill="#cfcfd4" />
+      </g>
+    </Tile>
+  )
+}
+
 /** Photo Booth: the Mac's, from Dom's picture of it: a strip of two grey portraits coming down out of a dark
  * slot, on red. */
 export function PhotoBoothIcon() {

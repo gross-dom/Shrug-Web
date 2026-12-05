@@ -15,6 +15,7 @@ import { Boundary } from '../os/Boundary'
 import { prefersReducedMotion } from '../os/dom'
 import { firstControl, focusFirst, focusLost } from '../os/focus'
 import { shop, wantShop } from '../os/shop'
+import { hidden as outOfSight, inSight } from '../os/settings'
 import { createStore, useStore } from '../os/store'
 import { faceOf } from '../../store/src/pictures'
 import { setTitle } from '../os/title'
@@ -536,6 +537,9 @@ function Home() {
   // they come into sight, not sharp for a moment first (phone.css)
   const returned = useStore(sys, (s) => s.app === null && s.prev !== null)
   const hidden = covered || locked || spotlight || folder
+  // (what Settings has put out of the sight of whoever is here is not on the Home Screen: os/settings.ts. The
+  // Portfolio folder is Contacts', the FAQs folder is Notes', and the widget is Messages')
+  const out = useStore(outOfSight, (line) => line)
   // A pull down on the Home Screen brings up search, as it does on an iPhone
   const pull = useRef<{ x: number; y: number; k: number } | null>(null)
   const root = useRef<HTMLDivElement>(null)
@@ -601,11 +605,11 @@ function Home() {
       <div ref={pages.strip} className="sb-pages" onScroll={pages.onScroll} onFocus={pages.onFocus}>
         <div className="sb-page" data-page={0} data-on={pages.on === 0 || undefined} role="group" aria-label={`Page 1 of ${PAGES}`}>
           <div className="sb-grid">
-            <ChatWidget />
-            <HomeFolder id="portfolio" />
-            <HomeFolder id="faqs" />
+            {inSight('messages', out) && <ChatWidget />}
+            {inSight('finder', out) && <HomeFolder id="portfolio" />}
+            {inSight('notes', out) && <HomeFolder id="faqs" />}
             {/* Read, Write, Own and the one-pager: a row of four (Dom, 3 Dec) */}
-            {ON_HOME.map((id) => (
+            {ON_HOME.filter((id) => inSight(id, out)).map((id) => (
               <HomeIcon key={id} id={id} />
             ))}
           </div>
@@ -613,7 +617,7 @@ function Home() {
         {/* ModRetro, Hall of Fame, YouTube, Mail and Contacts, in the grid from its top (Dom, 3 Dec) */}
         <div className="sb-page" data-page={1} data-on={pages.on === 1 || undefined} role="group" aria-label={`Page 2 of ${PAGES}`}>
           <div className="sb-grid">
-            {SECOND_PAGE.map((id) => (
+            {SECOND_PAGE.filter((id) => inSight(id, out)).map((id) => (
               <HomeIcon key={id} id={id} />
             ))}
           </div>
@@ -622,7 +626,7 @@ function Home() {
       <SearchPill dots={pages.moving} on={pages.on} />
       {/* The apps that are always to hand: Messages, Notes, WS and .VIP (Dom, 3 Dec: "Tray should be Messages, Notes, WS, VIP") */}
       <nav className="sb-dock" aria-label="Dock" data-full={DOCKED.length >= 4 || undefined}>
-        {DOCKED.map((id) => (
+        {DOCKED.filter((id) => inSight(id, out)).map((id) => (
           <HomeIcon key={id} id={id} />
         ))}
       </nav>

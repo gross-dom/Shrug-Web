@@ -1,0 +1,441 @@
+/* Settings (src/apps/Settings.tsx): where Shrug's team sets what the site shows. It is set out as the Mac's
+   System Settings is: a sidebar with a field to search and a list of rows, each a small icon and a name, and
+   beside it one pane on the window's grey ground, its controls in white boxes with rounded corners, a name at
+   the left of each row and its control at the right, a hairline between rows. It is drawn in the kit's own
+   colours, so it is light or dark as the desk is. */
+
+.ss-window.sets {
+  background: var(--ss-canvas);
+}
+
+.sets {
+  --sets-box: var(--ss-raised);
+  --sets-rule: rgba(0, 0, 0, 0.09);
+  --sets-btn: #fff;
+  --sets-btn-edge: rgba(0, 0, 0, 0.14);
+}
+
+.os[data-theme='dark'] .sets {
+  --sets-rule: rgba(255, 255, 255, 0.1);
+  --sets-btn: rgba(255, 255, 255, 0.14);
+  --sets-btn-edge: rgba(255, 255, 255, 0.06);
+}
+
+/* ---- The sidebar */
+
+.sets__side {
+  padding: 0;
+}
+
+.sets__search {
+  padding: 2px 10px 4px;
+}
+
+.sets__list {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding: 0 8px 10px;
+  overflow-y: auto;
+}
+
+.sets__list > .side-label:first-child {
+  margin-top: 8px;
+}
+
+/* (an app's row wears its own icon, small, where a pane of the system's wears a glyph) */
+.sets-side .side-item__icon {
+  width: 20px;
+  height: 20px;
+}
+
+.sets-side .side-item__icon > .app-icon,
+.sets-side .side-item__icon > .folder-icon {
+  width: 20px;
+  height: 20px;
+}
+
+.sets-side .side-item__count {
+  font-size: 11px;
+  color: var(--ss-text);
+}
+
+.os[data-theme='dark'] .sets .side-item:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.os[data-theme='dark'] .sets .side-item[aria-current] {
+  background: rgba(255, 255, 255, 0.11);
+}
+
+/* ---- The pane */
+
+.sets__body {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--ss-canvas);
+}
+
+.sets__scroll {
+  flex: 1;
+  min-height: 0;
+  padding: 4px 20px 18px;
+  overflow-y: auto;
+  color: var(--ss-text-strong);
+  outline: none;
+}
+
+.sets-pane {
+  max-width: 620px;
+  margin: 0 auto;
+}
+
+.sets-h {
+  margin: 6px 0 2px;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 26px;
+  letter-spacing: -0.01em;
+}
+
+.sets-lede {
+  margin: 0 0 14px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--ss-text);
+}
+
+.sets-box {
+  margin: 0 0 8px;
+  border-radius: 10px;
+  background: var(--sets-box);
+  box-shadow: 0 0 0 0.5px var(--sets-rule);
+}
+
+.sets-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 6px 12px;
+  font-size: 13px;
+}
+
+.sets-row + .sets-row::before {
+  position: absolute;
+  top: 0;
+  right: 12px;
+  left: 12px;
+  height: 0.5px;
+  background: var(--sets-rule);
+  content: '';
+}
+
+.sets-row--tall {
+  min-height: 52px;
+}
+
+.sets-row__open {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  height: 32px;
+  margin: 0 -6px;
+  padding: 0 6px;
+  border-radius: 7px;
+  text-align: left;
+  color: inherit;
+}
+
+.sets-row__open:hover {
+  background: rgba(0, 0, 0, 0.04);
+}
+
+.os[data-theme='dark'] .sets-row__open:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.sets-row__icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+}
+
+.sets-row__icon > .app-icon,
+.sets-row__icon > .folder-icon {
+  width: 28px;
+  height: 28px;
+}
+
+.sets-row__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A pop-up button: what is chosen, and the two small arrows after it. The control itself is the system's own
+   list, laid over the words and not drawn, so that it is chosen from and read out as any list is and is no
+   wider than what it says */
+.sets-pop {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 7px 0 8px;
+  border-radius: 6px;
+  font-size: 13px;
+  color: var(--ss-text);
+  white-space: nowrap;
+}
+
+.sets-pop > select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font: inherit;
+  font-size: 13px;
+  opacity: 0;
+  appearance: none;
+  cursor: default;
+}
+
+.sets-pop:hover {
+  background: rgba(0, 0, 0, 0.05);
+}
+
+.os[data-theme='dark'] .sets-pop:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.sets-pop:has(> select:focus-visible) {
+  outline: 3px solid color-mix(in srgb, var(--ss-accent) 45%, transparent);
+  outline-offset: 0;
+}
+
+.sets-pop__arrows {
+  flex: none;
+  pointer-events: none;
+  color: var(--ss-text-faint);
+}
+
+/* (changed and not saved: it is said in the accent, as a link is) */
+.sets-pop[data-changed] {
+  color: var(--ss-accent-text);
+}
+
+.sets-pop[data-changed] .sets-pop__arrows {
+  color: var(--ss-accent-text);
+}
+
+.sets-note {
+  margin: 0 12px 16px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--ss-text);
+}
+
+/* The way back to the list of apps, where a pane of System Settings has its arrow */
+.sets-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 24px;
+  margin: 4px 0 6px -6px;
+  padding: 0 8px 0 4px;
+  border-radius: 6px;
+  font-size: 13px;
+  color: var(--ss-accent-text);
+}
+
+.sets-back:hover {
+  background: rgba(0, 0, 0, 0.05);
+}
+
+.os[data-theme='dark'] .sets-back:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+/* An app's pane begins with what it is: its icon, its name, its line */
+.sets-id {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 2px 0 16px;
+}
+
+.sets-id__icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+}
+
+.sets-id__icon > .app-icon,
+.sets-id__icon > .folder-icon {
+  width: 52px;
+  height: 52px;
+}
+
+.sets-id__words {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.sets-id__name {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 26px;
+  letter-spacing: -0.01em;
+}
+
+.sets-id__line {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--ss-text);
+}
+
+/* A button, as a row of System Settings ends in one */
+.sets-btn {
+  flex: none;
+  height: 24px;
+  padding: 0 11px;
+  border-radius: 6px;
+  background: var(--sets-btn);
+  box-shadow: 0 0 0 0.5px var(--sets-btn-edge), 0 0.5px 1.5px rgba(0, 0, 0, 0.14);
+  font-size: 13px;
+  color: var(--ss-text-strong);
+  white-space: nowrap;
+}
+
+.sets-btn:active:not(:disabled) {
+  filter: brightness(0.94);
+}
+
+.sets-btn:disabled {
+  opacity: 0.45;
+}
+
+/* (the accent a shade deeper than the kit's, so that white reads on it in either light) */
+.sets-btn--go {
+  background: color-mix(in srgb, var(--ss-accent) 82%, #000);
+  box-shadow: 0 0.5px 1.5px rgba(0, 0, 0, 0.2);
+  color: #fff;
+}
+
+/* ---- History */
+
+.sets-change {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 17px;
+}
+
+.sets-change__what {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sets-change__what > b {
+  font-weight: 600;
+}
+
+.sets-change__who {
+  overflow: hidden;
+  font-size: 12px;
+  color: var(--ss-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sets-empty {
+  margin: 48px auto;
+  font-size: 13px;
+  color: var(--ss-text);
+  text-align: center;
+}
+
+/* (the demo says what a save is here: one quiet line under whatever pane is open) */
+.sets-demo {
+  max-width: 620px;
+  margin: 14px auto 0;
+  padding: 0 12px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--ss-text);
+}
+
+/* ---- What is not saved: a bar at the pane's foot, for as long as there is any */
+
+.sets-unsaved {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 20px;
+  border-top: 0.5px solid var(--sets-rule);
+  background: var(--sets-box);
+  font-size: 13px;
+  color: var(--ss-text-strong);
+}
+
+.sets-unsaved__says {
+  flex: 1;
+  min-width: 0;
+}
+
+/* ---- The bar's control: the desk as another level would have it */
+
+.sets-as {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0;
+  margin-right: 6px;
+  font-size: 13px;
+  color: var(--ss-text);
+}
+
+.sets-as[data-on] .sets-pop {
+  color: var(--ss-accent-text);
+}
+
+.sets-as[data-on] .sets-pop__arrows {
+  color: var(--ss-accent-text);
+}
+
+@media (forced-colors: active) {
+  .sets-box,
+  .sets-btn,
+  .sets-unsaved {
+    border: 1px solid CanvasText;
+  }
+
+  .sets-pop {
+    border: 1px solid ButtonText;
+  }
+
+  .sets-pop:has(> select:focus-visible) {
+    outline: 2px solid Highlight;
+  }
+}

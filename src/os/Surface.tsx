@@ -4,6 +4,7 @@ import { AppsPanel } from '../apps/Apps'
 import { ArcadeApp } from '../apps/Arcade'
 import { BenchApp } from '../apps/Bench'
 import { DashboardApp } from '../apps/Dashboard'
+import { SettingsApp } from '../apps/Settings'
 import { WriteApp } from '../apps/Essays'
 import { HallOfFameApp } from '../apps/HallOfFame'
 import { NotepadApp } from '../apps/Notepad'
@@ -36,6 +37,7 @@ import { Dock } from './Dock'
 import { dockPoint } from './dom'
 import { focusFirst } from './focus'
 import { held } from './held'
+import { hidden, inSight } from './settings'
 import { carrying, pickUp, type Carry } from './carry'
 import { DeskMenu, type DeskChoice } from './DeskMenu'
 import { deskMenu, makeFolder, naming } from './desk-things'
@@ -92,6 +94,7 @@ const WINDOWS: Record<AppId, () => JSX.Element> = {
   write: WriteApp,
   halloffame: HallOfFameApp,
   dashboard: DashboardApp,
+  admin: SettingsApp,
   folder: () => <FolderApp />,
 }
 
@@ -133,6 +136,9 @@ function useDesk(): DeskItem[] {
   const kept = useStore(layout, (s) => s.desk)
   const folders = useStore(layout, (s) => s.folders)
   const onDesk = useMemo(() => deskOf(kept, then), [kept, then])
+  // (what Settings has put out of the sight of whoever is here is not on their desk: os/settings.ts. The disk that
+  // opens Portfolio is Portfolio's icon here)
+  const out = useStore(hidden, (line) => line)
   const files: Record<string, DeskItem> = {
     // At the desk's bottom right: Apps, a panel with a field to search and the apps that are not out on the desk
     // (apps/Apps.tsx; Dom, 1 Dec). It stands where the Bench folder stood. In 2002, where design is paused, the
@@ -184,6 +190,7 @@ function useDesk(): DeskItem[] {
   return onDesk
     .filter((id) => !(then && isFolder(id)))
     .filter((id) => !ALSO_ON_DESK.includes(id as (typeof ALSO_ON_DESK)[number]) || !held(id as AppId))
+    .filter((id) => inSight(id === 'portfolio' ? 'finder' : id, out))
     .filter((id) => !(then && (id === 'youtube' || id === 'netflix' || id === 'modretro' || id === 'wallpapers' || id === 'halloffame' || id === 'notepad' || id === 'write')))
     .map((id) => files[id] ?? (id in APPS ? { id, name: nameThen(id, APPS[id as AppId].name, then), says: 'desktop icon', icon: <AppIcon id={id as AppId} />, open: () => launch(id as AppId) } : null))
     .filter((item): item is DeskItem => !!item)
@@ -502,8 +509,16 @@ function Unlocked() {
   )
 }
 
-/** Said once, in the same corner, when a window that is Shrug's own (the Dashboard) was asked for by someone it
- * is not for (os/wm.ts, TEAM_ONLY): whose it is, and no more. It goes by itself. */
+/** The art's widget is Own's door on the desk: where Settings has put Own out of someone's sight, it is not on their desk (os/settings.ts). */
+function ArtWidgetIfShown() {
+  const there = useStore(hidden, (line) => inSight('store', line))
+  return there ? <ArtWidget /> : null
+}
+
+/** Said once, in the same corner, when a window that is Shrug's own (the Dashboard, Settings) was asked for by
+ * someone it is not for (os/wm.ts, TEAM_ONLY): whose it is, and no more. And when an app that Settings has put out
+ * of someone's sight is asked for by them, by an address or a door in another window: that it is not available
+ * (os/settings.ts). It goes by itself. */
 function TurnedAway() {
   const note = useStore(turnedAway, (s) => s)
   useEffect(() => {
@@ -517,10 +532,17 @@ function TurnedAway() {
       <span className="desk-note__icon">
         <AppIcon id={note.id} />
       </span>
-      <span role="status">
-        <b>{APPS[note.id].name} is Shrug’s own</b>
-        It opens for Shrug’s team.
-      </span>
+      {note.why === 'hidden' ? (
+        <span role="status">
+          <b>{APPS[note.id].name} is not available</b>
+          It is not open just now.
+        </span>
+      ) : (
+        <span role="status">
+          <b>{APPS[note.id].name} is Shrug’s own</b>
+          It opens for Shrug’s team.
+        </span>
+      )}
     </div>
   )
 }
@@ -621,7 +643,7 @@ export default function Surface() {
           {year === '2002' && <SanFrancisco />}
           {/* (the art's widget is today's alone: 2002's desk has the one note on it. Dom, 30 Nov: "Let's remove
               the widget for the ArtStore") */}
-          {year !== '2002' && <ArtWidget />}
+          {year !== '2002' && <ArtWidgetIfShown />}
           {/* In 2002 the desk has one more thing on it: a script that should not be opened (os/EraReboot.tsx) */}
           {year === '2002' && <EraReboot />}
           <TilePreview />

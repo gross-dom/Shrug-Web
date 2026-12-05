@@ -2,7 +2,7 @@ import { useId, type ReactNode } from 'react'
 import { PDF, set } from '../data/lettering'
 import { MARK, MARK_TALL, MARK_WIDE, onGround, VIP_LETTERS } from '../data/logo'
 import type { AppId } from './apps'
-import { ArcadeIcon, DashboardIcon, HallIcon, InvestorsIcon, MailIcon, ModRetroIcon, PhotoBoothIcon, QuickTimeIcon, SpotifyIcon, WeatherIcon, WorkspaceIcon, NotepadIcon, WriteIcon, YouTubeIcon, NetflixIcon } from './icons-v1'
+import { ArcadeIcon, DashboardIcon, SettingsIcon, HallIcon, InvestorsIcon, MailIcon, ModRetroIcon, PhotoBoothIcon, QuickTimeIcon, SpotifyIcon, WeatherIcon, WorkspaceIcon, NotepadIcon, WriteIcon, YouTubeIcon, NetflixIcon } from './icons-v1'
 import { useThen } from './era'
 import { FolderThen, ICONS_2002, Own, type FolderKind } from './icons-2002'
 
@@ -335,6 +335,7 @@ const ICONS: Record<AppId, () => ReactNode> = {
   write: WriteIcon,
   halloffame: HallIcon,
   dashboard: DashboardIcon,
+  admin: SettingsIcon,
   folder: () => <FolderIcon />,
 }
 

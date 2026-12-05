@@ -12,6 +12,7 @@ import { VERTICALS } from '../data/portfolio'
 import { ABOUT, reach, SITE } from '../data/site'
 import { APPS } from '../os/apps'
 import { LogoDisc } from '../os/icons'
+import { inSight } from '../os/settings'
 import { useStore } from '../os/store'
 import { track } from '../os/track'
 import { PhoneIcon } from './icons'
@@ -246,6 +247,8 @@ function find(raw: string, replied: number): Found {
   // An app answers to its name here, to its name on the desktop, to the site's own word for it, and (a little less surely) to the words for what it holds
   const apps: Hit[] = []
   APP_ORDER.forEach((id) => {
+    // (an app Settings has put out of the sight of whoever is here is not found: os/settings.ts)
+    if (!inSight(id)) return
     const { name, blurb } = APPS[id]
     const named = best([PHONE[id].label, name, ...(NOUN[id] ?? [])], q)
     const word = named < 0 && q.length >= 2 ? best(ALSO[id], q) : -1
@@ -670,7 +673,7 @@ export function Spotlight() {
             <>
               <Group title="Siri Suggestions">
                 <div className="spot-apps" role="presentation">
-                  {SUGGESTED.map((id) => (
+                  {SUGGESTED.filter((id) => inSight(id)).map((id) => (
                     <button key={id} type="button" className="spot-app" role="option" aria-selected={false} tabIndex={-1} data-spot-item onClick={() => launch(id)}>
                       <span className="spot-app__icon">
                         <PhoneIcon id={id} />

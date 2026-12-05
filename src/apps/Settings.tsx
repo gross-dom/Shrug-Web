@@ -1,0 +1,295 @@
+import { ChevronRight, History as HistoryGlyph, LayoutGrid } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type { Level } from '../../store/shared/events'
+import { Window } from '../kit/window'
+import { account, isTeam } from '../os/account'
+import { APPS, type AppId } from '../os/apps'
+import { formatter } from '../os/dates'
+import { dockPoint } from '../os/dom'
+import { useThen } from '../os/era'
+import { AppIcon } from '../os/icons'
+import { discard, LEVELS_AS, lookAsLevel, mayOpen, putBack, save, savedSees, SEES, seesName, seesOf, SETTABLE, setSees, settings, unsaved, type Change, type Sees } from '../os/settings'
+import { useStore } from '../os/store'
+import { focusWindow, openApp } from '../os/wm'
+import { EraNotYet } from './EraNotYet'
+import { folded } from './fold'
+import { SearchField, SideLabel } from './ui'
+import '../styles/desk/settings.css'
+
+// Settings (Dom's voice note of 4 Dec; his answers of 5 Dec): where Shrug's team sets what the site shows. It is
+// after the Mac's System Settings, as he asked ("It should feel probably like system preferences… a left-sided
+// sidebar with all of the apps"): a field to search and the list down the left, and one pane beside it, its
+// controls in grouped boxes, a name at the left of each row and its control at the right.
+//
+// This is its first part, the highest level he named: who sees each app. A change is drawn at once on the desk
+// of whoever makes it, in the real Dock and on the real desk beside this window, and on nobody else's; Save
+// publishes it and Discard forgets it (Dom, 5 Dec: "As long as it can be previewed live, a save can publish").
+// Since the team is shown every app, the desk can be looked at as someone of another level would have it
+// ("View desk as"), which is what makes the change one that can be seen. History lists what was saved, and
+// puts any of it back. What all of that is, and where it is kept, is os/settings.ts.
+//
+// It is Shrug's own: the window opens for Shrug's team and for nobody else (os/wm.ts, TEAM_ONLY), and until
+// its part of the server is built, in the demo alone.
+
+type Pane = 'apps' | 'history' | AppId
+
+const launch = (id: AppId) => (openApp(id, dockPoint(id)), focusWindow(id))
+
+/** The control every "Who sees it" is: a pop-up button, as a row in System Settings ends in one. */
+function SeesPop({ app }: { app: AppId }) {
+  const sees = useStore(settings, (s) => seesOf(app, s))
+  const changed = useStore(settings, (s) => seesOf(app, s) !== savedSees(app, s))
+  return (
+    <span className="sets-pop" data-changed={changed || undefined}>
+      <span className="sets-pop__says" aria-hidden>
+        {seesName(sees)}
+      </span>
+      <Chevrons />
+      <select aria-label={`Who sees ${APPS[app].name}`} data-sees={app} value={sees} onChange={(e) => setSees(app, e.target.value as Sees)}>
+        {SEES.map((choice) => (
+          <option key={choice.id} value={choice.id}>
+            {choice.name}
+          </option>
+        ))}
+      </select>
+    </span>
+  )
+}
+
+/** The two small arrows a pop-up button ends in. */
+const Chevrons = () => (
+  <svg className="sets-pop__arrows" viewBox="0 0 8 12" width="8" height="12" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <path d="M1.5 4.2 4 1.7l2.5 2.5M1.5 7.8 4 10.3l2.5-2.5" />
+  </svg>
+)
+
+/** Every app, each with who sees it: the pane the window opens on. */
+function AppsPane({ show }: { show: (pane: Pane) => void }) {
+  return (
+    <section className="sets-pane" data-sets-pane="apps" aria-labelledby="sets-apps">
+      <h2 id="sets-apps" className="sets-h">
+        Apps
+      </h2>
+      <p className="sets-lede">Choose who sees each app. To see the desk as they will, choose them under View desk as. Nobody else sees a change until you save it.</p>
+      <div className="sets-box" role="list">
+        {SETTABLE.map((id) => (
+          <div key={id} className="sets-row" role="listitem" data-sets-app={id}>
+            <button type="button" className="sets-row__open" onClick={() => show(id)} aria-label={`${APPS[id].name}: its settings`}>
+              <span className="sets-row__icon">
+                <AppIcon id={id} />
+              </span>
+              <span className="sets-row__name">{APPS[id].name}</span>
+            </button>
+            <SeesPop app={id} />
+          </div>
+        ))}
+      </div>
+    </section>
+  )
+}
+
+/** One app: what it is, who sees it, and a way to it. */
+function AppPane({ id, show }: { id: AppId; show: (pane: Pane) => void }) {
+  const spec = APPS[id]
+  // (it opens for them as the desk stands: an app set for no one, or looked at as someone it is not for, is not there to open)
+  const there = useStore(settings, () => mayOpen(id) === true)
+  return (
+    <section className="sets-pane" data-sets-pane={id} aria-labelledby="sets-app">
+      <button type="button" className="sets-back" onClick={() => show('apps')}>
+        <ChevronRight size={14} strokeWidth={2.4} aria-hidden style={{ transform: 'scaleX(-1)' }} />
+        Apps
+      </button>
+      <header className="sets-id">
+        <span className="sets-id__icon">
+          <AppIcon id={id} />
+        </span>
+        <span className="sets-id__words">
+          <h2 id="sets-app" className="sets-id__name">
+            {spec.name}
+          </h2>
+          <span className="sets-id__line">{spec.blurb}</span>
+        </span>
+      </header>
+      <div className="sets-box">
+        <div className="sets-row">
+          <span className="sets-row__name">Who sees it</span>
+          <SeesPop app={id} />
+        </div>
+      </div>
+      <p className="sets-note">It is hidden everywhere from anyone it is not for: the Dock, the desk, Apps, the menus and a link to it. The rules inside the app stay as they are.</p>
+      <div className="sets-box">
+        <div className="sets-row">
+          <span className="sets-row__name">{there ? 'See it as it stands' : 'Not on the desk as it stands'}</span>
+          <button type="button" className="sets-btn" disabled={!there} onClick={() => launch(id)}>
+            Open {spec.name}
+          </button>
+        </div>
+      </div>
+    </section>
+  )
+}
+
+const when = formatter({ month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+
+/** What was saved, the newest first; any of it can be put back. */
+function HistoryPane() {
+  const history = useStore(settings, (s) => s.history)
+  // (a change can be put back where putting it back would change something: the app is not as it was before it)
+  const now = useStore(settings, (s) => SETTABLE.map((id) => seesOf(id, s)).join(' '))
+  const stands = useMemo(() => Object.fromEntries(SETTABLE.map((id, i) => [id, now.split(' ')[i]])) as Record<AppId, Sees>, [now])
+  return (
+    <section className="sets-pane" data-sets-pane="history" aria-labelledby="sets-history">
+      <h2 id="sets-history" className="sets-h">
+        History
+      </h2>
+      <p className="sets-lede">Every saved change, the newest first. Put Back sets an app as it was before the change; it is saved like any other.</p>
+      {history.length ? (
+        <div className="sets-box" role="list">
+          {history.map((change: Change) => (
+            <div key={change.id} className="sets-row sets-row--tall" role="listitem" data-sets-change={change.app}>
+              <span className="sets-row__icon">
+                <AppIcon id={change.app} />
+              </span>
+              <span className="sets-change">
+                <span className="sets-change__what">
+                  <b>{APPS[change.app].name}</b> {seesName(change.from)} → {seesName(change.to)}
+                </span>
+                <span className="sets-change__who">
+                  {change.by} · {when.format(change.at)}
+                </span>
+              </span>
+              <button type="button" className="sets-btn" disabled={stands[change.app] === change.from} onClick={() => putBack(change.id)}>
+                Put Back
+              </button>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <p className="sets-empty" role="status">
+          Nothing has been saved yet.
+        </p>
+      )}
+    </section>
+  )
+}
+
+/** What is changed and not saved, with Save and Discard: at the pane's foot for as long as there is any. */
+function Unsaved() {
+  const count = useStore(settings, (s) => unsaved(s).length)
+  if (!count) return null
+  return (
+    <div className="sets-unsaved" data-sets-unsaved={count} role="status">
+      <span className="sets-unsaved__says">{count === 1 ? '1 change not saved' : `${count} changes not saved`}</span>
+      <button type="button" className="sets-btn" data-sets-discard onClick={discard}>
+        Discard
+      </button>
+      <button type="button" className="sets-btn sets-btn--go" data-sets-save onClick={save}>
+        Save
+      </button>
+    </div>
+  )
+}
+
+/** The desk as another level would have it: a pop-up in the window's bar. */
+function ViewAs() {
+  const as = useStore(settings, (s) => s.as)
+  return (
+    <label className="sets-as" data-on={as ? true : undefined}>
+      <span className="sets-as__says">View desk as</span>
+      <span className="sets-pop">
+        <span className="sets-pop__says" aria-hidden>
+          {LEVELS_AS.find((level) => level.id === as)?.name ?? 'Myself'}
+        </span>
+        <Chevrons />
+        <select data-sets-as value={as ?? ''} onChange={(e) => lookAsLevel((e.target.value || null) as Level | null)}>
+          <option value="">Myself</option>
+          {LEVELS_AS.map((level) => (
+            <option key={level.id} value={level.id}>
+              {level.name}
+            </option>
+          ))}
+        </select>
+      </span>
+    </label>
+  )
+}
+
+function Body() {
+  const [pane, setPane] = useState<Pane>('apps')
+  const [query, setQuery] = useState('')
+  const scroll = useRef<HTMLDivElement>(null)
+  const q = folded(query.trim())
+  const found = useMemo(() => SETTABLE.filter((id) => !q || folded(APPS[id].name).includes(q)), [q])
+  // (which apps are not as they come, for the word at the end of their rows)
+  const set = useStore(settings, (s) => SETTABLE.map((id) => seesOf(id, s)).join(' '))
+  const sees = set.split(' ') as Sees[]
+  // A pane begins at its top
+  useEffect(() => {
+    if (scroll.current) scroll.current.scrollTop = 0
+  }, [pane])
+  const row = (id: Pane, name: string, icon: JSX.Element, says?: string) => (
+    <button key={id} type="button" className="side-item sets-side" aria-current={pane === id || undefined} data-sets-go={id} onClick={() => setPane(id)}>
+      <span className="side-item__icon">{icon}</span>
+      <span className="side-item__name">{name}</span>
+      {says && <span className="side-item__count">{says}</span>}
+    </button>
+  )
+  return (
+    <Window
+      className="app sets"
+      title="Settings"
+      sidebarWidth={232}
+      lightsSize="large"
+      toolbar={<ViewAs />}
+      sidebar={
+        <nav className="side sets__side" aria-label="Settings">
+          <div className="side__top sets__search">
+            <SearchField value={query} onChange={setQuery} label="Search apps" />
+          </div>
+          <div className="sets__list scrolls">
+            {!q && (
+              <>
+                <SideLabel>Site</SideLabel>
+                {row('apps', 'Apps', <LayoutGrid size={15} strokeWidth={2} aria-hidden />)}
+                {row('history', 'History', <HistoryGlyph size={15} strokeWidth={2} aria-hidden />)}
+              </>
+            )}
+            <SideLabel>Apps</SideLabel>
+            {found.map((id) => row(id, APPS[id].name, <AppIcon id={id} />, sees[SETTABLE.indexOf(id)] === 'everyone' ? undefined : seesName(sees[SETTABLE.indexOf(id)])))}
+            {!found.length && (
+              <div className="side-empty" role="status">
+                <b>No app called “{query.trim()}”</b>
+              </div>
+            )}
+          </div>
+        </nav>
+      }
+      body={{ className: 'sets__body' }}
+    >
+      <div ref={scroll} className="sets__scroll scrolls" tabIndex={-1} data-autofocus>
+        {pane === 'apps' ? <AppsPane show={setPane} /> : pane === 'history' ? <HistoryPane /> : <AppPane id={pane} show={setPane} />}
+        <p className="sets-demo">This is the demo: what you save is kept in this browser, and goes nowhere else.</p>
+      </div>
+      <Unsaved />
+    </Window>
+  )
+}
+
+function SettingsToday() {
+  // (it opens only for the team, os/wm.ts: this is what a reload shows until it is known who is here, and what
+  // anyone else would be shown of it, which is nothing)
+  const team = useStore(account, isTeam)
+  if (team) return <Body />
+  return (
+    <Window className="app sets" title="Settings" lightsSize="large" body={{ className: 'sets__body' }}>
+      <p className="sets-empty" role="status">
+        One moment…
+      </p>
+    </Window>
+  )
+}
+
+/** (2002 has none: asked for there by its address, it says so as that system would) */
+export function SettingsApp() {
+  return useThen() ? <EraNotYet name="Settings" /> : <SettingsToday />
+}

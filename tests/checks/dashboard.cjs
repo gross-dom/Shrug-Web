@@ -176,7 +176,7 @@ const AXE = (() => {
   await logIn(p, TEAM)
   rows = await sheetRows(p)
   where = await whereabouts(p)
-  check('the team (in the demo, an address that begins “team”): their sheet has Open Dashboard, under Open .VIP; it is still not on the desk, in the Dock or in Apps', rows === 'Open .VIP | Open Dashboard | Edit Name and Picture… | Change Era (Beta) | Log Out' && where.desk === 0 && where.dock === 0 && where.bench === 0 && !where.open, JSON.stringify({ rows, where }))
+  check('the team (in the demo, an address that begins “team”): their sheet has Open Dashboard, under Open .VIP (and Open Settings under that, since 5 Dec: settings.cjs); it is still not on the desk, in the Dock or in Apps', rows === 'Open .VIP | Open Dashboard | Open Settings | Edit Name and Picture… | Change Era (Beta) | Log Out' && where.desk === 0 && where.dock === 0 && where.bench === 0 && !where.open, JSON.stringify({ rows, where }))
   await fromSheet(p)
   let head = await p.evaluate((D) => ({ title: document.querySelector(`${D} .ss-window__title`)?.textContent.trim(), says: document.querySelector(`${D} .dash-says`)?.textContent.trim(), range: [...document.querySelectorAll(`${D} .dash-range button`)].map((b) => `${b.textContent.trim()}${b.getAttribute('aria-pressed') === 'true' ? '*' : ''}`).join(' | '), cards: [...document.querySelectorAll(`${D} [data-card] h2`)].map((h) => h.textContent.trim()).join(' | '), front: document.querySelector('.wf[data-active]')?.dataset.app }), D)
   check('the team: Open Dashboard opens it, in front; its first line says in plain words whose figures these are, so that nobody takes them for the site’s', head.title === 'Dashboard' && head.front === 'dashboard' && head.says === SAYS, JSON.stringify(head))

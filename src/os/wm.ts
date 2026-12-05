@@ -1,10 +1,11 @@
-import { account, askLogIn, isTeam, logIn, type Why } from './account'
+import { account, ACCOUNT_DEMO, askLogIn, isTeam, logIn, type Why } from './account'
 import { isOn } from './address'
 import { APPS, APP_IDS, type AppId, type Size } from './apps'
 import { hideApps, showApps } from './apps-panel'
 import { focusFirst, focusLost } from './focus'
 import { shownFolder } from './folder-window'
 import { closed } from './reopen'
+import { lookAsLevel, mayOpen, settings } from './settings'
 import { createStore } from './store'
 import { layoutBy, track } from './track'
 
@@ -665,19 +666,32 @@ const nobody = () => account.get().status !== 'member' && account.get().status !
 // else either: when the team logs out, it is put away.
 
 /** The windows that are the team's alone. */
-export const TEAM_ONLY: AppId[] = ['dashboard']
-/** One of them was asked for by someone it is not for: which, and when. The desk says so once. */
-export const turnedAway = createStore<{ id: AppId; at: number } | null>(null)
+// (and Settings, since 5 Dec: Dom's voice note of 4 Dec, "if you … are logged in on the shrug.vip website, and you're a
+// VIP team member, you can access this app". Until its part of the server is built it is the demo's alone, where a
+// save is kept in the browser: on the real site it opens for nobody, since it could publish nothing there)
+export const TEAM_ONLY: AppId[] = ['dashboard', 'admin']
+const notBuilt = (id: AppId) => id === 'admin' && !ACCOUNT_DEMO
+/** One of them was asked for by someone it is not for: which, and when. The desk says so once. (`why`: it is the
+ * team's; or it is an app Settings has put out of their sight, os/settings.ts) */
+export const turnedAway = createStore<{ id: AppId; at: number; why: 'team' | 'hidden' } | null>(null)
 
 /** Whether a window stays shut for now: it is the team's and whoever asks is not of it; or it needs an
  * account, and nobody is logged in (Log In is then let down for it). */
 function shut(id: AppId, origin: Point | null): boolean {
   if (TEAM_ONLY.includes(id)) {
     const who = account.get()
-    if (isTeam(who)) return false
+    if (isTeam(who) && !notBuilt(id)) return false
     // (while it is not yet known who is here it waits, and is opened or turned away once it is, below)
-    if (who.status === 'checking') awaited = { id, origin }
-    else turnedAway.set({ id, at: Date.now() })
+    if (who.status === 'checking' && !notBuilt(id)) awaited = { id, origin }
+    else turnedAway.set({ id, at: Date.now(), why: 'team' })
+    return true
+  }
+  // An app Settings has set for some and not for others (os/settings.ts): it opens for whom it is for, however it
+  // is asked for, and anyone else is told it is not available
+  const may = mayOpen(id)
+  if (may !== true) {
+    if (may === null) awaited = { id, origin }
+    else turnedAway.set({ id, at: Date.now(), why: 'hidden' })
     return true
   }
   const why = NEEDS_ACCOUNT[id]
@@ -686,6 +700,13 @@ function shut(id: AppId, origin: Point | null): boolean {
   // (while who is logged in is still being asked, nothing is let down: it is, below, if it turns out nobody is)
   if (nobody()) askLogIn(why)
   return true
+}
+
+/** What is open and is not there for whoever is here (os/settings.ts) is put away. */
+function putAwayHidden() {
+  for (const id of APP_IDS) if (wm.get().wins[id].open && mayOpen(id) === false) closeApp(id)
+  // (Settings is where the desk is looked at as another level would have it: put away, the desk is their own again)
+  if (settings.get().as && !wm.get().wins.admin.open) lookAsLevel(null)
 }
 
 /** They are in: what was waited for opens, with the keyboard. */
@@ -703,6 +724,7 @@ if (typeof window !== 'undefined') {
     if (who === 'checking') return
     // What is the team's alone is put away once whoever is here is not of it (they logged out, or it was kept open from another visit)
     for (const id of TEAM_ONLY) if (wm.get().wins[id].open && !isTeam(account.get())) closeApp(id)
+    putAwayHidden()
     // Somebody is: a window asked for before that was known (by the address the page came by) opens
     if (who === 'member') {
       if (!logIn.get().open) admit()
@@ -711,12 +733,16 @@ if (typeof window !== 'undefined') {
     // Nobody is: a window that needs an account is put away
     for (const id of Object.keys(NEEDS_ACCOUNT) as AppId[]) if (wm.get().wins[id].open) closeApp(id)
     if (!awaited || logIn.get().open) return
-    // (one of the team's, asked for before it was known that nobody is logged in: it is turned away now)
-    if (TEAM_ONLY.includes(awaited.id)) return admit()
+    // (one of the team's, asked for before it was known that nobody is logged in: it is turned away now. And one
+    // that Settings has set for some: it opens, or is turned away, now that it is known who is here)
+    if (TEAM_ONLY.includes(awaited.id) || !NEEDS_ACCOUNT[awaited.id]) return admit()
     // (and one asked for before that was known is asked for now; with no answer from the server, nothing is)
     if (who === 'anon') askLogIn(NEEDS_ACCOUNT[awaited.id]!)
     else awaited = null
   })
+  // Settings has put an app out of someone's sight (saved; or, on the desk of the team member changing it, not yet):
+  // its window is not left open for them
+  settings.subscribe(putAwayHidden)
   // Log In is put away: logged in, what was waited for opens; not logged in, it is waited for no longer
   logIn.subscribe(() => {
     if (!awaited) return
@@ -756,7 +782,7 @@ export function openApp(id: AppId, origin: Point | null = null) {
   // (counted, os/track.ts: a window opened, which one brought back out of the Dock is not. Nor is the team's
   // own window: looking at the count is not something to count. Nor yet a folder's window, which the events the
   // site counts do not name: store/shared/events.ts)
-  if (!restoring && !TEAM_ONLY.includes(id) && id !== 'folder') track('app_opened', { app: id })
+  if (!restoring && !TEAM_ONLY.includes(id) && id !== 'folder' && id !== 'admin') track('app_opened', { app: id })
   wm.set({
     ...s,
     order: raise(s.order, id),
@@ -787,6 +813,8 @@ export function closeApp(id: AppId) {
     patch(id, { open: false, minimized: false, phase: null })
     // Closing ends what it was doing: opened again, it is at its beginning (Dom, 2 Dec; os/reopen.ts)
     closed(id)
+    // (Settings is where the desk is looked at as another level would have it: closed, the desk is their own again)
+    if (id === 'admin') lookAsLevel(null)
     settleFocus(id)
   })
 }
@@ -919,7 +947,9 @@ export function restoreWins(kept: unknown): boolean {
     if (id === 'folder' && (!shownFolder() || pile())) continue
     // (a window that needs an account does not come back for nobody, nor one of the team's for anyone else)
     if (NEEDS_ACCOUNT[id] && nobody()) continue
-    if (TEAM_ONLY.includes(id) && !isTeam(account.get()) && account.get().status !== 'checking') continue
+    if (TEAM_ONLY.includes(id) && ((!isTeam(account.get()) && account.get().status !== 'checking') || notBuilt(id))) continue
+    // (nor one that Settings has put out of their sight)
+    if (mayOpen(id) === false) continue
     const tile = win.tile === 'fill' || win.tile === 'left' || win.tile === 'right' ? win.tile : null
     back[id] = { ...blank(id), mounted: true, open: true, minimized: win.minimized === true, rect: win.rect, fits: win.fits, tile }
   }
