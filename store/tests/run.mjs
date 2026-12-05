@@ -249,7 +249,7 @@ check('a chair with no MSRP is sent to a visitor with no figures: not its price,
 const members = tables[T.members].length
 const stranger = await signIn('sam', 'sam@elsewhere.test', '+14155550101')
 const samRow = tables[T.members].at(-1)
-check('someone not on the list is given an account: no Role, the standard tier, 200 points', stranger.body.status === 'member' && stranger.body.member.tier === 'standard' && stranger.body.member.points === 200 && stranger.body.member.roles.length === 0 && tables[T.members].length === members + 1 && samRow.fields[M.email] === 'sam@elsewhere.test' && samRow.fields[M.points] === 200 && !samRow.fields[M.role] && tables[T.applications].length === 0, JSON.stringify(stranger.body))
+check('someone not on the list is given an account: no Role, the standard tier, 200 points', stranger.body.status === 'member' && stranger.body.member.tier === 'standard' && stranger.body.member.points === 200 && stranger.body.member.roles.length === 0 && tables[T.members].length === members + 1 && samRow.fields[M.email] === 'sam@elsewhere.test' && samRow.fields[M.points] === 200 && !samRow.fields[M.role], JSON.stringify(stranger.body))
 await call('sam', 'signout', 'POST', {})
 await new Promise((done) => setTimeout(done, 5))
 tables[T.signIns].length = 0

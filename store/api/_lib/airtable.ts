@@ -8,7 +8,6 @@ const BASE = 'appEaJzYP0vuEYRjr'
 
 export const T = {
   members: 'tblHhPD5QmC0j3HY4',
-  applications: 'tblaiQaqaPGiXiVPw',
   signIns: 'tblxvVY5oQzLfKMJD',
   products: 'tblCKNmIKo1ILyqbA',
   orders: 'tblYKwwbauvFT3IiM',

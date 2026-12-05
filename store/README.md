@@ -111,7 +111,7 @@ There are three kinds of person, and one set of rules (`shared/rules.ts`) answer
     and `api/pay.ts` (what they are charged), which price a member's order at the member's price.
 - **Signing in makes the account.** The first time an address that is not in Members proves its inbox and
   then a phone number, a row is added for it (`welcome` in `api/_lib/members.ts`), and not before the number. Signing in again finds that row: there is no second
-  account and no more points. Applications is no longer written to.
+  account and no more points. (The Applications table, which once took such an address, was removed on 5 Dec.)
 - **Updates are for LPs alone.** A document is never shown or handed to anyone whose `Role` does not include
   LP, whatever is ticked on it: on a document, Everyone means every LP (`mayHave`). Anyone can sign in now, so
   a box ticked in Airtable cannot by itself put an LP update in front of the public.
@@ -564,9 +564,14 @@ The base is **Shrug**. The store reads it afresh on every visit, so a change the
 - **Sign-ins**: the store's own. The sign-in codes, kept only as marks that cannot be read back. (Since
   1 Dec a code is emailed to every address typed at Log In that has no number on file, so a row is written
   for each; a right code takes its row away, and one never used stays until that address asks again.)
-- **Applications**: no longer written to. Someone who signs in without being on the list is given a row in
-  Members (see Who is asking). `Tier` needs the choice **Standard** for them (the store writes it, and
-  Airtable adds a choice it has not seen).
+- **Applications** is gone (removed on 5 Dec with Dom's yes; it was empty). Someone who signs in without
+  being on the list is given a row in Members (see Who is asking). `Tier` needs the choice **Standard** for
+  them (the store writes it, and Airtable adds a choice it has not seen).
+- **Added on 5 Dec for Settings, and read by nothing yet**: on Products, `VIP price`, `Whitelisted price`,
+  `Action` (Buy, Pre-order, Enquire, Request, Link), `Material`, `Size`, `Ships in`, `Section` and `Pictures`
+  (links, one to a line; where a thing comes under its Section is `Place`); `Percent off` on Domains and on
+  Members; `Phone fingerprint` on Members, for when numbers are kept encrypted; and the table **Blocked**
+  (`Email or domain`, `Reason`, `Blocked by`, `When`). Each column's description in Airtable says the same.
 
 ## The events store
 
