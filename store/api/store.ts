@@ -4,7 +4,8 @@ import { ordersFor, shelvesFor, shelvesForAVisitor, updatesFor, updatesForAVisit
 import { env } from './_lib/env.js'
 import { json } from './_lib/http.js'
 import { noSessionCookie, provedOf, sessionOf } from './_lib/session.js'
-import { cardOf, memberOf, needsOf, rowOf } from './_lib/members.js'
+import { cardOf, isOwner, memberOf, needsOf, rowOf } from './_lib/members.js'
+import { hiddenFor } from './_lib/settings.js'
 import { trouble } from './_lib/who.js'
 
 // Everything the pages are drawn from, for whoever is asking. A visitor (nobody signed in) is shown the
@@ -15,6 +16,11 @@ import { trouble } from './_lib/who.js'
 //
 // Either is told that the store takes a code or a referral email at checkout (`promos`: api/promo.ts reads
 // one), which is what puts the field for it there.
+//
+// Either is told which apps are not there for them (`hidden`: what Shrug's team has set in Settings,
+// _lib/settings.ts, for someone at their level; and nothing of who each is there for). The desk draws its Dock
+// and its icons by it. One of the team who is an Owner is told that too (`owner`), which is what puts the
+// Owner's parts of Settings in front of them: it opens nothing by being said (api/settings.ts checks their row).
 //
 // What the store holds is shown as it was read within the last half minute (_lib/airtable.ts, `lately`): this
 // is the page everyone opens, and it is not what anything is bought by (api/pay.ts and api/order.ts read it
@@ -29,7 +35,7 @@ export async function GET(request: Request) {
     // _lib/session.ts. The page is told which address and how, and nothing else of it: it is what lets the
     // sheet ask someone who arrived by their personal link for a number at once. They are a visitor still.)
     const proved = row ? null : provedOf(request)
-    if (!row) return json({ status: 'visitor', products: await shelvesForAVisitor(lately), updates: await updatesForAVisitor(lately), stripeKey: env.stripePublic, promos: true, ...(proved ? { proved } : {}) }, { headers: { 'Set-Cookie': noSessionCookie() } })
+    if (!row) return json({ status: 'visitor', products: await shelvesForAVisitor(lately), updates: await updatesForAVisitor(lately), stripeKey: env.stripePublic, promos: true, hidden: await hiddenFor(null), ...(proved ? { proved } : {}) }, { headers: { 'Set-Cookie': noSessionCookie() } })
     const member = memberOf(row)
     const { products, rows } = await shelvesFor(member, lately)
     const { orders } = await ordersFor(member.id, rows)
@@ -44,6 +50,8 @@ export async function GET(request: Request) {
       orders,
       stripeKey: env.stripePublic,
       promos: true,
+      hidden: await hiddenFor(row),
+      ...(isOwner(row) ? { owner: true as const } : {}),
     })
   } catch (error) {
     return trouble('store', error)

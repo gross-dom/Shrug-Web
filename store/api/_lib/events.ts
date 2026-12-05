@@ -67,8 +67,8 @@ let stood: Ask | null | undefined
 export const standIn = (ask: Ask | null | undefined) => void (stood = ask)
 
 let made: { url: string; ask: Ask } | null = null
-/** The database, or null where there is none. */
-function database(): Ask | null {
+/** The database, or null where there is none. (What the team sets in Settings is kept in it too: _lib/content.ts.) */
+export function database(): Ask | null {
   if (stood !== undefined) return stood
   const url = process.env.DATABASE_URL
   if (!url) return null
@@ -81,7 +81,7 @@ function database(): Ask | null {
 }
 
 /** Postgres's word for "there is no such table" (undefined_table). */
-const noTable = (error: unknown) => (error as { code?: unknown } | null)?.code === '42P01'
+export const noTable = (error: unknown) => (error as { code?: unknown } | null)?.code === '42P01'
 
 /** Keeps a batch of events, and says how many were kept. With no database that is none, and so it is where
  * the database is down or slow: what went wrong goes to the log, and whoever sent the events is not kept
