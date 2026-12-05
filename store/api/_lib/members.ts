@@ -11,8 +11,9 @@ export async function rowOf(email: string): Promise<Row | null> {
   return rows.find((row) => sameAddress(str(row.fields[F.member.email]), email)) ?? null
 }
 
-/** Whether a member is on Shrug's list: someone Shrug has given a Role. Anyone else is a standard user. */
-export const listed = (row: Row) => list(row.fields[F.member.role]).length > 0
+/** Whether a member is on Shrug's list: someone Shrug has given a Role. Anyone else is a standard user.
+ * ("Owner" is not one: it says what one of the team may change, `isOwner`, and on its own it is nothing.) */
+export const listed = (row: Row) => list(row.fields[F.member.role]).some((role) => role !== 'Owner')
 
 /** Whether a member is one of Shrug's own team: Shrug has given them the Role "Team" (Members → Role). The
  * Dashboard's figures are theirs alone. */
@@ -170,5 +171,7 @@ export async function answerFor(row: Row, via: Via) {
   const spent = await all(T.orders)
     .then((orders) => orders.filter((order) => list(order.fields[F.order.member]).includes(row.id) && str(order.fields[F.order.status]) !== 'Refunded').reduce((sum, order) => sum + Math.max(0, num(order.fields[F.order.points]) ?? 0), 0))
     .catch(() => 0)
-  return { status: 'member' as const, member: card, spent, seenPoints: seen, needs: needsOf(row), via }
+  // (an Owner is told that they are one, which is what puts the Owner's parts of Settings in front of them.
+  // It opens nothing by being said: every change is checked against their row when it is made)
+  return { status: 'member' as const, member: card, spent, seenPoints: seen, needs: needsOf(row), via, ...(isOwner(row) ? { owner: true as const } : {}) }
 }

@@ -1,4 +1,5 @@
 import { change, F, str, T, type Row } from './_lib/airtable.js'
+import { blockedAddress } from './_lib/blocked.js'
 import { checkCode } from './_lib/codes.js'
 import { byDomain, listIfDomain } from './_lib/domains.js'
 import { json, read, text } from './_lib/http.js'
@@ -6,7 +7,7 @@ import { sendWelcome } from './_lib/emails/send.js'
 import { answerFor, confirm, firstTime, phoneOn, rowByPhone, rowFor, rowOf, sameAddress, wayIn } from './_lib/members.js'
 import { noProvedCookie, provedCookie, provedOf, sessionCookie } from './_lib/session.js'
 import { checkText } from './_lib/texts.js'
-import { trouble } from './_lib/who.js'
+import { refused, trouble } from './_lib/who.js'
 import { phoneOf, type Via } from '../shared/rules.js'
 
 /** How long a number waits once its guesses are used up, in seconds: as long as a texted code lasts. */
@@ -42,6 +43,9 @@ export async function POST(request: Request) {
     const email = text(body.email, 254).toLowerCase()
     const code = text(body.code, 12).replace(/\D/g, '')
     if (!email || code.length !== 6) return json({ error: 'wrong' }, { status: 400 })
+    // (blocked since the code was sent, or asking here without having asked for one: no code is read for them,
+    // right or wrong, and nobody is signed in. _lib/blocked.ts)
+    if (await blockedAddress(email)) return refused()
     const phone = phoneOf(body.phone)
     if (phone) return await finish(request, email, phone, code)
     let row = await rowOf(email)

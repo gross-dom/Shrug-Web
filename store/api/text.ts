@@ -1,8 +1,9 @@
+import { blockedAddress } from './_lib/blocked.js'
 import { json, read, text } from './_lib/http.js'
 import { phoneOn, rowOf } from './_lib/members.js'
 import { provedOf } from './_lib/session.js'
 import { TEXT_AGAIN_IN, textCode } from './_lib/texts.js'
-import { trouble } from './_lib/who.js'
+import { refused, trouble } from './_lib/who.js'
 import { phoneOf } from '../shared/rules.js'
 
 // The number that finishes a first log-in: it is texted six digits. Proving them is what logs its address in
@@ -20,6 +21,8 @@ export async function POST(request: Request) {
     const body = await read(request)
     const email = text(body.email, 254).toLowerCase()
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ error: 'email' }, { status: 400 })
+    // (an address blocked since it was proved is texted nothing: _lib/blocked.ts)
+    if (await blockedAddress(email)) return refused()
     const phone = phoneOf(body.phone)
     if (!phone) return json({ error: 'phone' }, { status: 400 })
     const proved = provedOf(request)

@@ -70,9 +70,14 @@ export function productOf(row: Row): Product | null {
   }
 }
 
+/** How Products is read. To show the store, as it was read a moment ago will do (_lib/airtable.ts, `lately`:
+ * api/store.ts asks that way). To buy from it, it is read now, which is what is done unless another is said:
+ * what something costs and whether one is left are never taken from a moment ago. */
+type Read = (table: string) => Promise<Row[]>
+
 /** Everything a member is shown, in its order. What they may not see is never sent to them at all. */
-export async function shelvesFor(member: Member): Promise<{ products: Product[]; rows: Row[] }> {
-  const rows = await all(T.products)
+export async function shelvesFor(member: Member, read: Read = all): Promise<{ products: Product[]; rows: Row[] }> {
+  const rows = await read(T.products)
   const products = rows
     .map(productOf)
     .filter((product): product is Product => !!product && mayHave(member, product))
@@ -81,8 +86,8 @@ export async function shelvesFor(member: Member): Promise<{ products: Product[];
 }
 
 /** What a visitor is shown: everything in the store that is for Everyone, in its order, and no document. */
-export async function shelvesForAVisitor(): Promise<Product[]> {
-  const rows = await all(T.products)
+export async function shelvesForAVisitor(read: Read = all): Promise<Product[]> {
+  const rows = await read(T.products)
   return rows
     .map(productOf)
     .filter((product): product is Product => !!product && product.kind !== 'Document' && mayHave(VISITOR, product))
@@ -92,8 +97,8 @@ export async function shelvesForAVisitor(): Promise<Product[]> {
 }
 
 /** The updates someone who is not signed in is shown: the documents that are for anyone, and the listed ones, closed. */
-export async function updatesForAVisitor(): Promise<Update[]> {
-  return updatesFor(VISITOR, await all(T.products), [])
+export async function updatesForAVisitor(read: Read = all): Promise<Update[]> {
+  return updatesFor(VISITOR, await read(T.products), [])
 }
 
 /** The updates a member is shown: every document that is theirs, or listed to everyone, in its order. */

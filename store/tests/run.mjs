@@ -48,6 +48,10 @@ const { T, F } = await import(pathToFileURL(join(out, 'me.mjs')).href).then(asyn
 })
 
 Object.assign(process.env, { AIRTABLE_TOKEN: 'test', SESSION_SECRET: 'a-test-secret', RESEND_API_KEY: 'test', MAIL_FROM: 'Shrug <vip@example.test>', SITE_URL: 'https://site.example.test/', STRIPE_SECRET_KEY: 'sk_test_x', NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: 'pk_test_x', STRIPE_WEBHOOK_SECRET: 'whsec_test', TWILIO_ACCOUNT_SID: 'AC_test', TWILIO_AUTH_TOKEN: 'test', TWILIO_VERIFY_SID: 'VA_test' })
+// (what the server keeps of a table for a moment, _lib/airtable.ts `lately`, is kept for no time here: every
+// read asks the stand-in, as it did before there was such a thing. It is switched on where it is checked, under
+// "Read a moment ago")
+process.env.AIRTABLE_KEEP_SECONDS = '0'
 
 // ---- The stand-ins
 const tables = Object.fromEntries(Object.values(T).map((id) => [id, []]))
@@ -1470,6 +1474,137 @@ check('the standard card is called VIP, and a metal one its metal and VIP (the b
   check('where what arrived is not what the cart comes to, every line is made and marked for Shrug to look at, the money on the first alone', off.length === 2 && off.every((o) => o.fields[F.order.status] === 'Needs review') && off[0].fields[F.order.paid] === 9.99 && off[1].fields[F.order.paid] === 0 && leeRow.fields[M.shipTo] === onFileBefore, JSON.stringify(off.map((o) => o.fields)))
   const notAda = await call('cody', 'order', 'POST', { payment: mem.body.payment })
   check('and another member is not handed a member’s cart', notAda.body.error === 'unknown', JSON.stringify(notAda.body))
+}
+
+// ---- Owners (Dom, 5 Dec: the team has two roles, and "both owners" of the first two). An Owner is one of the
+// team whose Role says Owner beside Team (Members → Role). It says what they may change in Settings; it is not
+// a kind of member, so it is on no card, and on its own, without Team, it is nothing.
+{
+  rec(T.members, { [M.name]: 'Olive Example', [M.email]: 'olive@example.test', [M.role]: ['Team', 'Owner'], [M.points]: 0 })
+  rec(T.members, { [M.name]: 'Ed Example', [M.email]: 'ed@example.test', [M.role]: ['Team'], [M.points]: 0 })
+  rec(T.members, { [M.name]: 'Otto Example', [M.email]: 'otto@example.test', [M.role]: ['Owner'], [M.points]: 0 })
+  const olive = await signIn('olive', 'olive@example.test')
+  const ed = await signIn('ed', 'ed@example.test')
+  const otto = await signIn('otto', 'otto@example.test')
+  const rolesOf = (got) => JSON.stringify(got.body.member?.roles)
+  check('an Owner is told that they are one, signing in and whenever they ask who they are; their card says Team, and not Owner', olive.body.status === 'member' && olive.body.owner === true && rolesOf(olive) === '["Team"]' && (await call('olive', 'me', 'GET')).body.owner === true && rolesOf(await call('olive', 'store', 'GET')) === '["Team"]', JSON.stringify(olive.body))
+  check('the rest of the team is not told so', ed.body.status === 'member' && !('owner' in ed.body) && rolesOf(ed) === '["Team"]' && !('owner' in (await call('ed', 'me', 'GET')).body), JSON.stringify(ed.body))
+  check('and Owner with no Team beside it is nobody of the team: a standard user, with no Role', otto.body.status === 'member' && !('owner' in otto.body) && rolesOf(otto) === '[]' && rolesOf(await call('otto', 'store', 'GET')) === '[]', JSON.stringify(otto.body))
+}
+
+// ---- Blocked (Dom's voice note, 4 Dec; Airtable, Blocked, made 5 Dec). An address, or a whole domain, that may
+// have no account: it cannot make one, it cannot sign in, and it is signed out wherever it is signed in. It is
+// told only that it did not work. Taking the row out lets it in again.
+{
+  const B = F.blocked
+  check('the rule: an entry is an address, which blocks that address, or a domain, with its @ or without, which blocks every address at it and at nothing that only looks like it; capitals and spaces do not matter, and an empty entry blocks nobody', rules.isBlocked('Sam@Bad.test', ['sam@bad.test']) && !rules.isBlocked('pam@bad.test', ['sam@bad.test']) && rules.isBlocked('pam@worse.test', [' @Worse.TEST ']) && rules.isBlocked('PAM@worse.test', ['worse.test']) && !rules.isBlocked('pam@mail.worse.test', ['worse.test']) && !rules.isBlocked('pam@notworse.test', ['worse.test']) && !rules.isBlocked('pam@worse.test.example.com', ['worse.test']) && !rules.isBlocked('pam@worse.test', ['', '  ', '@']) && !rules.isBlocked('nope', ['nope']) && !rules.isBlocked('pam@worse.test', []))
+
+  rec(T.members, { [M.name]: 'Bea Example', [M.email]: 'bea@example.test', [M.role]: ['Founder'], [M.points]: 0 })
+  check('before anything is said of them, they sign in as anyone does', (await signIn('bea', 'bea@example.test')).body.status === 'member' && (await call('bea', 'me', 'GET')).body.status === 'member')
+  const session = jar.bea
+  const asBea = async (name, method, body, query) => { jar.bea = session; return call('bea', name, method, body, query) }
+  const sentBefore = () => `${mail.length} ${texts.length} ${intents.size} ${tables[T.members].length}`
+  // (a row of Blocked that says nothing blocks nobody)
+  rec(T.blocked, { [B.reason]: 'No address written yet' })
+  check('a row of Blocked with nothing in it blocks nobody', (await asBea('me', 'GET')).body.status === 'member')
+
+  const block = rec(T.blocked, { [B.entry]: ' Bea@Example.test ', [B.reason]: 'Chargebacks', [B.by]: 'team@example.com' })
+  const out = await asBea('me', 'GET')
+  check('blocked while signed in, they are signed out at once: asked who they are, they are nobody, and the session is taken off the browser', out.body.status === 'anon' && !jar.bea, JSON.stringify(out.body))
+  const shop = await asBea('store', 'GET')
+  check('with the session still in hand, the store shows them what a visitor is shown, and nothing of theirs', shop.body.status === 'visitor' && !('member' in shop.body) && !('orders' in shop.body) && !jar.bea)
+  check('and everything that is a member’s is refused as it is to someone signed out: an order, a payment, a file, the Zoom wall, their address', (await asBea('order', 'POST', { product: book.id })).body.error === 'anon' && (await asBea('pay', 'POST', { product: book.id, points: 0 })).body.error === 'anon' && (await asBea('file', 'GET', null, `?product=${update4.id}`)).status === 401 && (await asBea('address', 'POST', { shipTo: 'Bea Example\n1 Example Street' })).status === 401)
+
+  const before = sentBefore()
+  const again = await call('bea2', 'start', 'POST', { email: 'BEA@example.test' })
+  check('they cannot sign in: asked for a code, they are told only that it did not work, and nothing is texted or emailed', again.status === 403 && again.body.error === 'refused' && Object.keys(again.body).length === 1 && sentBefore() === before, JSON.stringify(again.body))
+  check('nor by their inbox, asked for outright', (await call('bea2', 'start', 'POST', { email: 'bea@example.test', by: 'inbox' })).body.error === 'refused' && sentBefore() === before)
+  const guess = await call('bea2', 'verify', 'POST', { email: 'bea@example.test', code: textIn(rowFor('bea@example.test').fields[M.phone]) })
+  check('six digits are read for nobody who is blocked, right or wrong', guess.status === 403 && guess.body.error === 'refused' && (await call('bea2', 'me', 'GET')).body.status === 'anon')
+  check('a number is texted for nobody who is blocked, and a personal link opens nothing', (await call('bea2', 'text', 'POST', { email: 'bea@example.test', phone: aNumber() })).body.error === 'refused' && !(await call('bea3', 'link', 'GET', null, linkFor('bea@example.test'))).headers.get('set-cookie') && sentBefore() === before)
+  const paying = await call('bea4', 'pay', 'POST', { product: book.id, email: 'bea@example.test', shipTo: home2 })
+  check('nor can they pay as a visitor, which would make an account: no payment is begun', paying.status === 403 && paying.body.error === 'refused' && sentBefore() === before && (await call('bea4', 'pay', 'POST', { lines: [{ product: book.id, count: 1 }], email: 'bea@example.test', shipTo: home2 })).body.error === 'refused' && sentBefore() === before, JSON.stringify(paying.body))
+  check('nobody else is touched by it: another member is who they were, and a visitor may still pay', (await call('cody', 'me', 'GET')).body.status === 'member' && (await call('paysAnyway', 'pay', 'POST', { product: book.id, email: 'paula@example.test', shipTo: home2 })).body.ok === true)
+
+  // A whole domain
+  const worse = rec(T.blocked, { [B.entry]: '@Worse.TEST', [B.reason]: 'Spam sign-ups' })
+  const members = tables[T.members].length
+  check('a domain blocked is every address at it, and nobody at a domain that only ends as it does', (await call('w1', 'start', 'POST', { email: 'anyone@worse.test' })).body.error === 'refused' && (await call('w2', 'start', 'POST', { email: 'Other@WORSE.test' })).body.error === 'refused' && (await call('w3', 'start', 'POST', { email: 'pat@notworse.test' })).body.ok === true && (await call('w4', 'start', 'POST', { email: 'pat@mail.worse.test' })).body.ok === true && tables[T.members].length === members)
+
+  // Blocked between a code being sent and its coming back, and between a payment being begun and its arriving
+  const late = await call('lou', 'start', 'POST', { email: 'lou@example.test' })
+  const lou = rec(T.blocked, { [B.entry]: 'lou@example.test' })
+  const louBack = await call('lou', 'verify', 'POST', { email: 'lou@example.test', code: codeIn('lou@example.test') })
+  check('blocked after their code was sent, the code proves nothing: no address is proved in that browser, and no account is made', late.body.ok === true && louBack.body.error === 'refused' && !jar.lou && !rowFor('lou@example.test'), JSON.stringify(louBack.body))
+  const zedPay = await call('zed', 'pay', 'POST', { product: book.id, email: 'zed@example.test', shipTo: home2 })
+  const zed = rec(T.blocked, { [B.entry]: 'zed@example.test' })
+  paidUp(zedPay.body.payment, zedPay.body.cents)
+  const zedOrder = await call('zed', 'order', 'POST', { payment: zedPay.body.payment })
+  check('blocked after a payment was begun, the money that arrives is still an order, for Shrug to deal with; and nobody is signed in to the account it made', zedPay.body.ok === true && zedOrder.body.ok === true && !!zedOrder.body.order.reference && (await call('zed', 'me', 'GET')).body.status === 'anon' && (await call('zed', 'store', 'GET')).body.status === 'visitor', JSON.stringify(zedOrder.body))
+
+  // The row taken out
+  for (const row of [block, worse, lou, zed]) tables[T.blocked].splice(tables[T.blocked].indexOf(row), 1)
+  check('taking the row out of Blocked lets them in again: they sign in, and are who they were', (await signIn('bea5', 'bea@example.test')).body.status === 'member' && (await call('bea5', 'me', 'GET')).body.member.name === 'Bea Example' && (await call('w5', 'start', 'POST', { email: 'someone@worse.test' })).body.ok === true)
+}
+
+// ---- Read a moment ago (_lib/airtable.ts, `lately`). Airtable answers five requests a second for the whole
+// base, so what only Shrug changes is kept for half a minute by the server that read it: who is blocked, which
+// domains are listed, and the store as it is shown. A change made in Airtable is so within that, not at once.
+// What has to be true now is never read that way: the members, and what is bought.
+{
+  const air = await import(pathToFileURL(join(out, 'airtable.mjs')).href)
+  // (time, as the server reads it, moved on by hand)
+  const clock = Date.now
+  let ahead = 0
+  Date.now = () => clock() + ahead
+  const later = (seconds) => (ahead += seconds * 1000)
+  process.env.AIRTABLE_KEEP_SECONDS = ''
+  try {
+    later(31)
+    check('a table read this way is read once for everyone who asks within half a minute, even asked for by several at once, and again after it', (await readsOf(T.domains, async () => { await Promise.all([air.lately(T.domains), air.lately(T.domains)]); await air.lately(T.domains); later(29); await air.lately(T.domains) })) === 1 && (await readsOf(T.domains, async () => { later(2); await air.lately(T.domains); await air.lately(T.domains) })) === 1)
+    check('what the server itself changes in a table, it reads afresh: a row added, changed or taken out', (await readsOf(T.domains, async () => { const row = await air.add(T.domains, { [F.domain.domain]: 'kept.test' }); await air.lately(T.domains); await air.change(T.domains, row.id, { [F.domain.active]: true }); await air.lately(T.domains); await air.remove(T.domains, row.id); await air.lately(T.domains); await air.lately(T.domains) })) === 3 && !(await air.lately(T.domains)).some((row) => row.fields[F.domain.domain] === 'kept.test'))
+    const down = globalThis.fetch
+    globalThis.fetch = async () => answer({ error: 'down' }, 503)
+    later(31)
+    const failed = await air.lately(T.domains).then(() => 'read', () => 'failed')
+    globalThis.fetch = down
+    check('a read that failed is not kept: the next to ask reads again, and is answered', failed === 'failed' && (await readsOf(T.domains, async () => { await air.lately(T.domains) })) === 1)
+    check('every read asks Airtable where AIRTABLE_KEEP_SECONDS is 0, and what is not a number of seconds is half a minute', (await readsOf(T.domains, async () => { process.env.AIRTABLE_KEEP_SECONDS = '0'; await air.lately(T.domains); await air.lately(T.domains); process.env.AIRTABLE_KEEP_SECONDS = 'soon'; await air.lately(T.domains); process.env.AIRTABLE_KEEP_SECONDS = '' })) === 2)
+
+    // The store, as it is shown and as it is bought from
+    later(31)
+    check('the store is shown from one reading of Products, to a visitor and a member alike, however often it is opened in half a minute', (await readsOf(T.products, async () => { await call('nobody', 'store', 'GET'); await call('nobody', 'store', 'GET'); await call('rita', 'store', 'GET'); await call('cody', 'store', 'GET') })) === 1 && (await call('rita', 'store', 'GET')).body.status === 'member' && (await call('cody', 'store', 'GET')).body.status === 'member')
+    const shown = async (who = 'nobody') => (await call(who, 'store', 'GET')).body.products.map((p) => p.name)
+    book.fields[P.status] = 'Hidden'
+    check('so something Shrug has just hidden is shown for the rest of that half minute, and not after it', (await shown()).includes('Chromatic') && (await shown('cody')).includes('Chromatic') && (later(31), !(await shown()).includes('Chromatic')) && !(await shown('cody')).includes('Chromatic'))
+    book.fields[P.status] = 'Available'
+    later(31)
+    await shown()
+    book.fields[P.status] = 'Hidden'
+    const visitorBuys = await call('buysHidden', 'pay', 'POST', { product: book.id, email: 'hal@example.test', shipTo: home2 })
+    const memberBuys = await call('cody', 'pay', 'POST', { product: book.id, points: 0 })
+    check('but it is never bought from a moment ago: hidden, it cannot be paid for, by a visitor or a member, while the page still shows it', (await shown()).includes('Chromatic') && visitorBuys.status === 404 && memberBuys.status === 404, `${visitorBuys.status} ${memberBuys.status}`)
+    book.fields[P.status] = 'Available'
+
+    // Who is asking is read now; who is blocked, a moment ago
+    later(31)
+    check('who is asking is read every time, and who is blocked once in half a minute', (await readsOf(T.members, async () => { await call('rita', 'me', 'GET'); await call('rita', 'me', 'GET'); await call('rita', 'me', 'GET') })) === 3 && (await call('rita', 'me', 'GET')).body.status === 'member' && (await readsOf(T.blocked, async () => { await call('cody', 'me', 'GET'); await call('cody', 'me', 'GET'); await call('cody', 'me', 'GET') })) <= 1)
+    later(31)
+    await call('cody', 'me', 'GET')
+    const blockCody = rec(T.blocked, { [F.blocked.entry]: 'cody@example.test' })
+    const session = jar.cody
+    const stillIn = (await call('cody', 'me', 'GET')).body.status
+    later(31)
+    const nowOut = (await call('cody', 'me', 'GET')).body.status
+    check('so a block is so within half a minute, and not at once', stillIn === 'member' && nowOut === 'anon', `${stillIn} ${nowOut}`)
+    tables[T.blocked].splice(tables[T.blocked].indexOf(blockCody), 1)
+    later(31)
+    jar.cody = session
+    check('and so is its lifting', (await call('cody', 'me', 'GET')).body.status === 'member')
+  } finally {
+    Date.now = clock
+    process.env.AIRTABLE_KEEP_SECONDS = '0'
+  }
 }
 
 // ---- Points, switched off (Dom, 1 Dec: "Remove points within the product entirely"). Everything above is the

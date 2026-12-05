@@ -1,4 +1,4 @@
-import { all, change, F, list, str, T, type Row } from './airtable.js'
+import { change, F, lately, list, str, T, type Row } from './airtable.js'
 import { listed } from './members.js'
 import { listedByDomain, STANDARD_TIER, type ListedDomain, type Member } from '../../shared/rules.js'
 
@@ -9,12 +9,13 @@ import { listedByDomain, STANDARD_TIER, type ListedDomain, type Member } from '.
 // server does with an account at one.
 //
 // The table is read when an address has to be placed (someone new signing in, or an account that is not on
-// the list proving its inbox), each time, so a domain that Shrug adds or switches off is so at once.
+// the list proving its inbox), and kept for a moment once read (_lib/airtable.ts, `lately`): a domain that
+// Shrug adds or switches off is so within half a minute.
 
 /** The domains listed now: every row of Domains that is ticked Active and has a Domain. */
 export async function domainsNow(): Promise<ListedDomain[]> {
   return (
-    (await all(T.domains))
+    (await lately(T.domains))
       .filter((row) => row.fields[F.domain.active] === true)
       // (Role is one choice; read as one whether Airtable gives it as a word or as a list of one)
       .map((row) => ({ domain: str(row.fields[F.domain.domain]).trim(), role: str(row.fields[F.domain.role]) || list(row.fields[F.domain.role])[0] || '' }))

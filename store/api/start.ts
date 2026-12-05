@@ -1,9 +1,10 @@
+import { blockedAddress } from './_lib/blocked.js'
 import { newCode, RESEND_IN } from './_lib/codes.js'
 import { json, read, text } from './_lib/http.js'
 import { sendCode } from './_lib/mail.js'
 import { phoneOn, rowOf, wayIn } from './_lib/members.js'
 import { TEXT_AGAIN_IN, textCode } from './_lib/texts.js'
-import { trouble } from './_lib/who.js'
+import { refused, trouble } from './_lib/who.js'
 import { endOf } from '../shared/rules.js'
 
 // The first step of signing in: an email address is given, and the answer says what comes next.
@@ -18,11 +19,14 @@ import { endOf } from '../shared/rules.js'
 // `by: 'inbox'` asks for the email whatever the row says: for someone whose number is lost or has changed.
 // (The answer does say whether an address has a number on file, and where that number ends: it has to, to ask
 // the right thing next. It never says who anyone is.)
+// An address Shrug has blocked, or one at a blocked domain, is sent nothing and told only that it did not work
+// (_lib/blocked.ts).
 export async function POST(request: Request) {
   try {
     const body = await read(request)
     const email = text(body.email, 254).toLowerCase()
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ error: 'email' }, { status: 400 })
+    if (await blockedAddress(email)) return refused()
     const row = await rowOf(email)
     if (row && body.by !== 'inbox' && wayIn(row) === 'text') {
       const phone = phoneOn(row)!

@@ -167,6 +167,28 @@ export const listingFor = (email: string, domains: readonly ListedDomain[]): Lis
   return listing ? { domain: domainOf(email), role: roleOfDomain(listing.role), percent } : null
 }
 
+// ---- Blocked
+//
+// An address, or a whole domain, that Shrug has said may have no account (Dom's voice note, 4 Dec; Airtable,
+// Blocked): it cannot make one, and cannot sign in to one it has. Who is blocked is Shrug's to say; what being
+// blocked means is said here, once.
+
+/** Whether an address is blocked by any of the entries. An entry is an address (sam@example.com), which blocks
+ * that address alone, or a domain, written with or without its @ (example.com, @example.com), which blocks
+ * every address at it: at that domain itself, as a listed domain is read (`listingOf`), so an address at a
+ * part of it or at a name that only ends as it does is not. Capitals and the spaces around an entry do not
+ * matter. What is not an address is blocked by nothing: it is refused for what it is. */
+export const isBlocked = (email: string, entries: readonly string[]): boolean => {
+  const address = email.trim().toLowerCase()
+  const domain = domainOf(address)
+  if (!domain) return false
+  return entries.some((entry) => {
+    const said = entry.trim().toLowerCase()
+    if (!said) return false
+    return said.includes('@') && !said.startsWith('@') ? said === address : said.replace(/^@/, '') === domain
+  })
+}
+
 /** The end of a number, to say where a code went without saying the number. */
 export const endOf = (phone: string): string => phone.slice(-2)
 

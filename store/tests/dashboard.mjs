@@ -19,6 +19,8 @@ const out = mkdtempSync(join(tmpdir(), 'shrug-dashboard-'))
 await build({ entryPoints: ['api/dashboard.ts', 'api/event.ts', 'api/_lib/events.ts', 'api/_lib/session.ts', 'api/_lib/airtable.ts', 'shared/dashboard.ts'].map((from) => resolve(here, '..', from)), outdir: out, outbase: resolve(here, '..'), bundle: true, splitting: true, format: 'esm', platform: 'node', logLevel: 'error', outExtension: { '.js': '.mjs' } })
 const made = (name) => import(pathToFileURL(join(out, `${name}.mjs`)).href)
 Object.assign(process.env, { AIRTABLE_TOKEN: 'test', SESSION_SECRET: 'a-test-secret', TZ: 'UTC' })
+// (nothing of a table is kept from one read to the next here: _lib/airtable.ts, `lately`; tests/run.mjs checks it)
+process.env.AIRTABLE_KEEP_SECONDS = '0'
 delete process.env.DATABASE_URL
 const api = await made('api/dashboard')
 const inbox = await made('api/event')
@@ -201,12 +203,12 @@ check('a visitor is refused, and so is a session that is not the server’s own'
 check('a member is refused, and so is someone whose row has been taken out of Members', refusals.member.status === 403 && refusals.gone.status === 403, JSON.stringify([refusals.member.status, refusals.gone.status]))
 check('someone on Shrug’s list who is not of the team is refused: an Investor, an LP', refusals.investor.status === 403 && refusals.lp.status === 403, JSON.stringify([refusals.investor.status, refusals.lp.status]))
 check('the refusal says nothing: it is the same answer for all of them, to the letter, with no figure in it and no cookie set or taken away', said.every((one) => one.text === '{"error":"forbidden"}' && one.headers === said[0].headers && !/set-cookie/i.test(one.headers)), JSON.stringify(said.map((one) => [one.text, one.headers])))
-check('…and nothing is read for someone refused but who they are: no event, no order, no photo', said.every((one) => one.statements === 0 && one.read.every((table) => table === 'members')) && refusals.visitor.read.length === 0 && refusals.forged.read.length === 0, JSON.stringify(said.map((one) => [one.read, one.statements])))
+check('…and nothing is read for someone refused but who they are, and whether they are blocked: no event, no order, no photo', said.every((one) => one.statements === 0 && one.read.every((table) => table === 'members' || table === 'blocked')) && refusals.visitor.read.length === 0 && refusals.forged.read.length === 0, JSON.stringify(said.map((one) => [one.read, one.statements])))
 const told = []
 for (const query of ['?range=nonsense', '', '?range=month&zone=Asia/Kolkata']) told.push((await ask('lp', query)).text, (await ask(null, query)).text)
 check('whatever is asked for, a range that is none or no range at all, someone refused is told the same', told.length === 6 && told.every((text) => text === '{"error":"forbidden"}'), JSON.stringify(told))
 let got = await ask('team')
-check('someone Shrug has given the Role “Team” is answered, with the figures', got.status === 200 && !!got.body.figures && got.body.figures.range === 'week' && got.statements === 1 && same([...got.read].sort(), ['members', 'orders', 'photos', 'products']), JSON.stringify({ status: got.status, read: got.read, statements: got.statements, said: got.said }))
+check('someone Shrug has given the Role “Team” is answered, with the figures', got.status === 200 && !!got.body.figures && got.body.figures.range === 'week' && got.statements === 1 && same([...got.read].sort(), ['blocked', 'members', 'orders', 'photos', 'products']), JSON.stringify({ status: got.status, read: got.read, statements: got.statements, said: got.said }))
 check('the answer is not to be kept by anything between the server and the page', /cache-control: no-store/.test(got.headers), got.headers)
 tess.fields[M.role] = ['Founder', 'LP']
 got = await ask('team')

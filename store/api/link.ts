@@ -1,4 +1,5 @@
 import { timingSafeEqual } from 'node:crypto'
+import { blockedAddress } from './_lib/blocked.js'
 import { phoneOn, rowOf } from './_lib/members.js'
 import { markOf, provedCookie } from './_lib/session.js'
 
@@ -13,7 +14,8 @@ import { markOf, provedCookie } from './_lib/session.js'
 //
 // It is a way in for an account with no number, and for nothing else. Once a number is on the account the
 // link is spent, and opening it only brings up Log In: so a link forwarded on, or found in an old email,
-// opens nothing. It also runs out, on the day it says.
+// opens nothing. It also runs out, on the day it says. And it opens nothing for an address Shrug has since
+// blocked (_lib/blocked.ts).
 
 const back = (to: string, cookie?: string) => new Response(null, { status: 302, headers: { Location: to, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', ...(cookie ? { 'Set-Cookie': cookie } : {}) } })
 
@@ -28,6 +30,7 @@ export async function GET(request: Request) {
     if (good.length !== given.length || !timingSafeEqual(good, given)) return back(desk)
     const said = JSON.parse(Buffer.from(payload, 'base64url').toString())
     if (typeof said.email !== 'string' || typeof said.until !== 'number' || said.until <= Date.now()) return back(desk)
+    if (await blockedAddress(said.email)) return back(desk)
     const row = await rowOf(said.email)
     if (!row || phoneOn(row)) return back(desk)
     return back(desk, provedCookie(said.email.trim().toLowerCase(), 'link'))

@@ -1,4 +1,5 @@
 import { all, F, list, str, T } from './_lib/airtable.js'
+import { blockedAddress } from './_lib/blocked.js'
 import { ordersFor, productOf, shelvesFor } from './_lib/catalogue.js'
 import { json, read, text } from './_lib/http.js'
 import { keepAddress, listed, phoneOn, tidied } from './_lib/members.js'
@@ -34,7 +35,9 @@ async function forAVisitor(request: Request, payment: string) {
   // (a cart's payment is several orders, `pi_…#1` and on: all of them this payment's is as new as one)
   const fresh = !listed(member) && !phoneOn(member) && theirs.length > 0 && theirs.every((row) => str(row.fields[F.order.payment]) === payment || str(row.fields[F.order.payment]).startsWith(`${payment}#`))
   const headers = new Headers({ 'Set-Cookie': noPayCookie() })
-  if (fresh) headers.append('Set-Cookie', sessionCookie(email, 'pay'))
+  // (an address blocked since its payment was begun: the money has arrived and its order stands, for Shrug to
+  // deal with, and nobody is signed in to the account. _lib/blocked.ts)
+  if (fresh && !(await blockedAddress(email))) headers.append('Set-Cookie', sessionCookie(email, 'pay'))
   return json({ ok: true, order, ...(settled.orders ? { orders: settled.orders } : {}), points: fresh ? settled.points : 0, awarded: fresh ? settled.awarded : 0, account: fresh ? 'new' : 'theirs', email }, { headers })
 }
 

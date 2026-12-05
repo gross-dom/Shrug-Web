@@ -140,6 +140,40 @@ export async function all(table: string): Promise<Row[]> {
   return rows
 }
 
+// ---- Read a moment ago
+//
+// Airtable answers five requests a second for the whole base, and the site would otherwise ask it afresh for
+// every table on every page. What only Shrug changes, by hand or from Settings, and what nothing is taken on
+// trust from (who is blocked, which domains are listed, what the store shows) is kept for a moment by the
+// server that read it, and handed to whoever asks next. So a change made in Airtable shows within that moment,
+// not at once. What has to be true now is never read this way: the members and their points, a sign-in code,
+// an order, and what is in stock when something is bought are asked for each time (`all`).
+
+/** How long a table read this way is kept, in seconds: half a minute, unless AIRTABLE_KEEP_SECONDS says
+ * another (0 keeps nothing, and every read asks Airtable). */
+const keptFor = () => {
+  const said = Number(process.env.AIRTABLE_KEEP_SECONDS ?? '')
+  return (process.env.AIRTABLE_KEEP_SECONDS ?? '') !== '' && Number.isFinite(said) && said >= 0 ? said * 1000 : 30_000
+}
+const kept = new Map<string, { at: number; rows: Promise<Row[]> }>()
+
+/** Every row of a table, as this server read it within the last half minute; read now where it has not. Asked
+ * for by several at once, it is read once. The rows are for reading: whoever is handed them changes none. */
+export function lately(table: string): Promise<Row[]> {
+  const had = kept.get(table)
+  if (had && Date.now() - had.at < keptFor()) return had.rows
+  const rows = all(table)
+  kept.set(table, { at: Date.now(), rows })
+  // (a read that failed is not kept: the next to ask reads again)
+  rows.catch(() => {
+    if (kept.get(table)?.rows === rows) kept.delete(table)
+  })
+  return rows
+}
+
+/** What was kept of a table is thrown away: the server has just changed it. */
+const stale = (table: string) => void kept.delete(table)
+
 export async function one(table: string, id: string): Promise<Row | null> {
   try {
     return (await ask('GET', table, `/${encodeURIComponent(id)}?returnFieldsByFieldId=true`)) as Row
@@ -150,11 +184,13 @@ export async function one(table: string, id: string): Promise<Row | null> {
 
 export async function add(table: string, fields: Fields): Promise<Row> {
   const made = await ask('POST', table, '', { records: [{ fields }], typecast: true, returnFieldsByFieldId: true })
+  stale(table)
   return made.records[0] as Row
 }
 
 export async function change(table: string, id: string, fields: Fields): Promise<Row> {
   const made = await ask('PATCH', table, '', { records: [{ id, fields }], typecast: true, returnFieldsByFieldId: true })
+  stale(table)
   return made.records[0] as Row
 }
 
@@ -170,6 +206,7 @@ export async function attach(id: string, field: string, file: { name: string; ty
 
 export async function remove(table: string, id: string): Promise<void> {
   await ask('DELETE', table, `/${encodeURIComponent(id)}`)
+  stale(table)
 }
 
 export const str = (value: unknown) => (typeof value === 'string' ? value : '')

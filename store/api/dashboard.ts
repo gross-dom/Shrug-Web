@@ -1,4 +1,5 @@
 import { all, F, list, num, str, T, type Row } from './_lib/airtable.js'
+import { blockedAddress } from './_lib/blocked.js'
 import { eventsBetween } from './_lib/events.js'
 import { json } from './_lib/http.js'
 import { confirmed, listed, onTeam, sameAddress } from './_lib/members.js'
@@ -62,7 +63,8 @@ export async function GET(request: Request) {
   let members: Row[]
   try {
     const session = sessionOf(request)
-    if (!session) return refused()
+    // (nobody signed in; or an address that has been blocked, which is nobody: _lib/blocked.ts)
+    if (!session || (await blockedAddress(session.email))) return refused()
     members = await all(T.members)
     const asking = members.find((row) => sameAddress(str(row.fields[F.member.email]), session.email))
     if (!asking || !onTeam(asking)) return refused()

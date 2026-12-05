@@ -18,6 +18,8 @@ const made = async (from, name) => {
   return import(pathToFileURL(join(out, `${name}.mjs`)).href)
 }
 Object.assign(process.env, { AIRTABLE_TOKEN: 'test', SESSION_SECRET: 'a-test-secret' })
+// (nothing of a table is kept from one read to the next here: _lib/airtable.ts, `lately`; tests/run.mjs checks it)
+process.env.AIRTABLE_KEEP_SECONDS = '0'
 const api = await made('../api/wall.ts', 'wall')
 const { sessionCookie } = await made('../api/_lib/session.ts', 'session')
 const { T, F } = await made('../api/_lib/airtable.ts', 'airtable')
@@ -30,7 +32,8 @@ const P = F.photo
 // (the real one, asked to typecast, would quietly add a new choice), as is writing to the column Airtable
 // fills in itself (Posted), a link to a member who is not there, and a column Photos does not have. And the
 // address of a picture is a new one every time a row is read, as Airtable's are good for a couple of hours.
-const tables = { [T.members]: [], [T.photos]: [] }
+// (Blocked is here because who is asking is looked up in it too, _lib/who.ts: it is empty, so nobody is)
+const tables = { [T.members]: [], [T.photos]: [], [T.blocked]: [] }
 const CHOICES = { [P.status]: ['Waiting', 'Approved', 'Removed'], [P.wall]: ['Photo Booth', 'Zoom'] }
 const WRITTEN = [P.email, P.status, P.wall, P.name, P.member, P.flaggedBy]
 let count = 0
@@ -413,8 +416,8 @@ check(
 got = await send('ada', picture(), 'everything')
 check('and it has to be for one of the two walls', got.status === 400 && got.body.error === 'wall' && (await call('ada', 'POST', { body: { photo: picture() } })).body.error === 'wall' && (await call('ada', 'POST', { body: 'not json' })).body.error === 'wall' && photos().length === had)
 check(
-  'nothing was asked of Airtable for any of those but who is asking',
-  asked.slice(before).every((a) => a.method === 'GET' && a.table === T.members),
+  'nothing was asked of Airtable for any of those but who is asking, and whether they are blocked',
+  asked.slice(before).every((a) => a.method === 'GET' && (a.table === T.members || a.table === T.blocked)),
   JSON.stringify(asked.slice(before)),
 )
 const most = picture('jpeg', 10, (PICTURE_MOST * 3) / 4)

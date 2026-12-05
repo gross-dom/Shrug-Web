@@ -1,3 +1,4 @@
+import { blockedAddress } from './_lib/blocked.js'
 import { ordersFor, shelvesFor, shelvesForAVisitor } from './_lib/catalogue.js'
 import { json, read, text } from './_lib/http.js'
 import { tidied } from './_lib/members.js'
@@ -6,7 +7,7 @@ import { payCookie, sessionOf } from './_lib/session.js'
 import { newIntent } from './_lib/stripe.js'
 import { F, str, type Row } from './_lib/airtable.js'
 import { cartOf, packed, priced } from '../shared/cart.js'
-import { memberAsking, trouble } from './_lib/who.js'
+import { memberAsking, refused, trouble } from './_lib/who.js'
 import { asksAddress, countOf, discounted, dueCents, notOurs, onFile, promoKey, refusalOf, soldOut, takesPromo, times, wayOf, type Member, type Order, type Product } from '../shared/rules.js'
 
 // The start of a payment. The page says which product and how many points to use; the store works out
@@ -30,6 +31,8 @@ import { asksAddress, countOf, discounted, dueCents, notOurs, onFile, promoKey, 
 async function fromAVisitor(body: Record<string, unknown>) {
   const email = text(body.email, 254).toLowerCase()
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ error: 'email' }, { status: 400 })
+  // (a visitor's payment makes their account: an address that may have none can begin no payment. _lib/blocked.ts)
+  if (await blockedAddress(email)) return refused()
   // (a cart of several things: `forACart`, below)
   if (body.lines !== undefined) return forACart(body, email, null)
   const product = (await shelvesForAVisitor()).find((p) => p.id === text(body.product, 40))

@@ -1,4 +1,5 @@
 import { all, F, str, T } from './_lib/airtable.js'
+import { blockedAddress } from './_lib/blocked.js'
 import { json, read } from './_lib/http.js'
 import { sameAddress } from './_lib/members.js'
 import { sessionOf } from './_lib/session.js'
@@ -35,8 +36,10 @@ export async function GET(request: Request) {
       return json({ wall, posts: shown(await all(T.photos), wall, who.row) })
     }
     // Photo Booth's wall is anyone's to look at. Someone signed in is shown their own waiting photos with it;
-    // a session whose member is no longer in Members is shown what a visitor is
-    const session = sessionOf(request)
+    // a session whose member is no longer in Members, or has been blocked (_lib/blocked.ts), is shown what a
+    // visitor is
+    const signedIn = sessionOf(request)
+    const session = signedIn && !(await blockedAddress(signedIn.email)) ? signedIn : null
     const [photos, members] = await Promise.all([all(T.photos), all(T.members)])
     const asker = session ? (members.find((member) => sameAddress(str(member.fields[F.member.email]), session.email)) ?? null) : null
     return json({ wall, posts: shown(photos, wall, asker, members) })

@@ -1,3 +1,5 @@
+import { lately } from './_lib/airtable.js'
+import { blockedAddress } from './_lib/blocked.js'
 import { ordersFor, shelvesFor, shelvesForAVisitor, updatesFor, updatesForAVisitor } from './_lib/catalogue.js'
 import { env } from './_lib/env.js'
 import { json } from './_lib/http.js'
@@ -13,18 +15,23 @@ import { trouble } from './_lib/who.js'
 //
 // Either is told that the store takes a code or a referral email at checkout (`promos`: api/promo.ts reads
 // one), which is what puts the field for it there.
+//
+// What the store holds is shown as it was read within the last half minute (_lib/airtable.ts, `lately`): this
+// is the page everyone opens, and it is not what anything is bought by (api/pay.ts and api/order.ts read it
+// again, then). Who is asking, and what they have ordered, are read now.
 export async function GET(request: Request) {
   try {
     const session = sessionOf(request)
-    const row = session ? await rowOf(session.email) : null
-    // Nobody signed in, or someone whose row has been taken out of Members: a visitor, with no session.
+    const row = session && !(await blockedAddress(session.email)) ? await rowOf(session.email) : null
+    // Nobody signed in, or someone whose row has been taken out of Members or whose address has been blocked
+    // (_lib/blocked.ts): a visitor, with no session.
     // (`proved`: this browser has proved an address and not yet given the number that finishes its log-in,
     // _lib/session.ts. The page is told which address and how, and nothing else of it: it is what lets the
     // sheet ask someone who arrived by their personal link for a number at once. They are a visitor still.)
     const proved = row ? null : provedOf(request)
-    if (!row) return json({ status: 'visitor', products: await shelvesForAVisitor(), updates: await updatesForAVisitor(), stripeKey: env.stripePublic, promos: true, ...(proved ? { proved } : {}) }, { headers: { 'Set-Cookie': noSessionCookie() } })
+    if (!row) return json({ status: 'visitor', products: await shelvesForAVisitor(lately), updates: await updatesForAVisitor(lately), stripeKey: env.stripePublic, promos: true, ...(proved ? { proved } : {}) }, { headers: { 'Set-Cookie': noSessionCookie() } })
     const member = memberOf(row)
-    const { products, rows } = await shelvesFor(member)
+    const { products, rows } = await shelvesFor(member, lately)
     const { orders } = await ordersFor(member.id, rows)
     const card = cardOf(row)
     return json({
