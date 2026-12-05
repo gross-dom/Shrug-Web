@@ -14,7 +14,7 @@
 // (Signing in, codes, domains, addresses and the rest do not turn on points, and are the same either way.)
 import { build } from 'esbuild'
 import { createHmac } from 'node:crypto'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -1573,6 +1573,19 @@ check('the standard card is called VIP, and a metal one its metal and VIP (the b
   const stopping = await call('anyone', 'emails', 'GET', null, `?e=${off.stop.stopToken('riv@example.test')}`)
   check('the page that stops the news says it is the news that stops, and nothing of points', stopping.status === 200 && stopping.body.includes('News from Shrug.VIP will stop coming to r•••••@example.test.') && !POINT.test(stopping.body.replace(/<style>[\s\S]*?<\/style>/, '')), stopping.body.replace(/<style>[\s\S]*?<\/style>/, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '))
   serving = api
+}
+
+// The desktop's own site serves all of this from one file (the repository's api/[name].ts, README.md there),
+// which names each file here: one it does not name would answer "not found" on the site.
+{
+  const one = resolve(here, '../../api/[name].ts')
+  if (existsSync(one)) {
+    const written = readFileSync(one, 'utf8')
+    const files = readdirSync(resolve(here, '../api')).filter((file) => file.endsWith('.ts')).map((file) => file.slice(0, -3))
+    const listed = /Object\.entries\(\{([^}]*)\}\)/.exec(written)?.[1].split(',').map((name) => name.trim()).filter(Boolean) ?? []
+    const missing = files.filter((name) => !listed.includes(name) || !written.includes(`import * as ${name} from '../store/api/${name}.js'`))
+    check('the site’s one server file names every file of the server, and nothing else', files.length > 0 && missing.length === 0 && listed.length === files.length, `not named: ${missing.join(', ')}; named: ${listed.length} of ${files.length}`)
+  }
 }
 
 rmSync(out, { recursive: true, force: true })

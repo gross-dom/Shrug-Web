@@ -185,10 +185,13 @@ Both builds go to `dist/`: the card at its root and the store under `store/`. `S
 to be served under that path of another site (the card at `/vip/`, the store at `/vip/store/`); the server
 stays at `/api`. The demo is plain files and can be put anywhere. The real site can be deployed to
 Vercel from this folder (`vercel deploy`), which builds it and runs `api/`. Since 5 Dec the desktop's own
-site runs this server too (the repository's root, which is the Vercel project): each file in the root's
-`api/` is one line that hands its request to the file of the same name here, so one project serves the desk,
-the store and `/api`, and the keys are set in one place. (`api/tsconfig.json` there gives those files Node's
-types from this folder; `npx tsc -p api/tsconfig.json --noEmit` checks them.)
+site runs this server too (the repository's root, which is the Vercel project): one file there,
+`api/[name].ts`, is asked for every `/api/<name>` and hands the request to the file of that name here, so one
+project serves the desk, the store and `/api`, and the keys are set in one place. It is one file because
+Vercel's Hobby plan, which the project is on, allows a deployment twelve functions, and the files here are
+nineteen: deployed from this folder each would be a function of its own, which needs the Pro plan.
+(`api/tsconfig.json` there gives that file Node's types from this folder; `npx tsc -p api/tsconfig.json
+--noEmit` checks it. A new file here has to be added to the list in `api/[name].ts`.)
 
 ## How buying works
 

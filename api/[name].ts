@@ -1,0 +1,51 @@
+// The store's server, served by this site: a request for /api/<name> is handed to store/api/<name>.ts
+// (store/README.md, What the real site needs). It is one file and not one for each, because Vercel's Hobby
+// plan allows a deployment twelve functions and the store's server is nineteen. The two that are the
+// desktop's own, message.js and notepad-pages.js, are files of their own, and Vercel asks a file by its own
+// name before it asks this one.
+import * as address from '../store/api/address.js'
+import * as dashboard from '../store/api/dashboard.js'
+import * as emails from '../store/api/emails.js'
+import * as event from '../store/api/event.js'
+import * as file from '../store/api/file.js'
+import * as link from '../store/api/link.js'
+import * as me from '../store/api/me.js'
+import * as order from '../store/api/order.js'
+import * as pay from '../store/api/pay.js'
+import * as phone from '../store/api/phone.js'
+import * as profile from '../store/api/profile.js'
+import * as promo from '../store/api/promo.js'
+import * as signout from '../store/api/signout.js'
+import * as start from '../store/api/start.js'
+import * as store from '../store/api/store.js'
+import * as stripe from '../store/api/stripe.js'
+import * as text from '../store/api/text.js'
+import * as verify from '../store/api/verify.js'
+import * as wall from '../store/api/wall.js'
+
+type Method = 'GET' | 'POST'
+type Answers = (request: Request) => Response | Promise<Response>
+
+const served = new Map<string, Partial<Record<Method, Answers>>>(
+  Object.entries({ address, dashboard, emails, event, file, link, me, order, pay, phone, profile, promo, signout, start, store, stripe, text, verify, wall }),
+)
+
+/** Which of them was asked for: the last part of the path. (Vercel may hand this file the path as it was
+ * asked, /api/start, or as its own with the name beside it, /api/[name]?name=start: either is read.) */
+function asked(request: Request) {
+  const url = new URL(request.url)
+  const last = url.pathname.split('/').filter(Boolean).pop() ?? ''
+  return served.has(last) ? last : (url.searchParams.get('name') ?? last)
+}
+
+const answer = (method: Method) => async (request: Request) => {
+  const one = served.get(asked(request))
+  if (!one) return Response.json({ error: 'not found' }, { status: 404 })
+  const does = one[method]
+  // (as Vercel itself answers a file that has no such method)
+  if (!does) return new Response(null, { status: 405, headers: { allow: Object.keys(one).join(', ') } })
+  return does(request)
+}
+
+export const GET = answer('GET')
+export const POST = answer('POST')
