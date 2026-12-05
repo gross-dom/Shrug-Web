@@ -183,8 +183,12 @@ on the states that cannot otherwise be got to (sold out, a payment that fails, a
 
 Both builds go to `dist/`: the card at its root and the store under `store/`. `SHRUG_BASE=/vip/` builds them
 to be served under that path of another site (the card at `/vip/`, the store at `/vip/store/`); the server
-stays at `/api`. The demo is plain files and can be put anywhere. The real site is deployed to
-Vercel from this folder (`vercel deploy`), which builds it and runs `api/`.
+stays at `/api`. The demo is plain files and can be put anywhere. The real site can be deployed to
+Vercel from this folder (`vercel deploy`), which builds it and runs `api/`. Since 5 Dec the desktop's own
+site runs this server too (the repository's root, which is the Vercel project): each file in the root's
+`api/` is one line that hands its request to the file of the same name here, so one project serves the desk,
+the store and `/api`, and the keys are set in one place. (`api/tsconfig.json` there gives those files Node's
+types from this folder; `npx tsc -p api/tsconfig.json --noEmit` checks them.)
 
 ## How buying works
 
@@ -666,6 +670,13 @@ Set on the Vercel project (Settings → Environment Variables). None is kept in 
 | `DATABASE_URL` | The Postgres the site's events are kept in (see The events store). It is not typed in: Vercel sets it when Neon is added to the project. Left unset, events are kept nowhere and the Dashboard has no figures; nothing else is affected |
 
 For Apple Pay, the site's domain has to be added in Stripe (Settings → Payment method domains).
+
+**To switch it on**: set the keys above on the project, set `VITE_ACCOUNT=live` there too (it is read when
+the site is built: the desk and the store's pages then talk to `/api` where the demo talks to itself), and
+deploy. Until `AIRTABLE_TOKEN` is set the server answers nothing of use: `/api/store` and `/api/start` answer
+`{"error":"server"}`, `/api/me` says nobody is signed in, and no outside service can be reached.
+`SESSION_SECRET` has been set on the project since 5 Dec (made on the spot, kept as a secret, shown to
+nobody); the others are the keys to Shrug's own accounts and are pasted in by whoever holds each.
 
 **To make the database**, once, on the Vercel project that runs this server: `vercel integration add neon`
 (Neon, from Vercel's Marketplace). That makes a database and sets `DATABASE_URL` on the project, and the
