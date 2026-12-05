@@ -18,6 +18,11 @@ export const listed = (row: Row) => list(row.fields[F.member.role]).length > 0
  * Dashboard's figures are theirs alone. */
 export const onTeam = (row: Row) => list(row.fields[F.member.role]).includes('Team')
 
+/** Whether one of the team is an Owner: their Role has "Owner" beside "Team" (Dom, 5 Dec: two roles, and both
+ * of the first two are Owners). An Owner may change who sees an app, prices, the whitelist, who is blocked and
+ * who is on the team; the rest of the team may change items and copy. "Owner" without "Team" is nobody. */
+export const isOwner = (row: Row) => onTeam(row) && list(row.fields[F.member.role]).includes('Owner')
+
 /** The phone number on a member's row, as it is texted (+14155550134), or null where there is none. */
 export const phoneOn = (row: Row): string | null => phoneOf(str(row.fields[F.member.phone]))
 
@@ -108,7 +113,8 @@ export function memberOf(row: Row): Member {
     id: row.id,
     name,
     first: name.split(/\s+/)[0] ?? '',
-    roles: list(row.fields[F.member.role]),
+    // (Owner says what one of the team may change, `isOwner`: it is not a kind of member, and is not on a card)
+    roles: list(row.fields[F.member.role]).filter((role) => role !== 'Owner'),
     funds: list(row.fields[F.member.funds]),
     tier: str(row.fields[F.member.tier]).toLowerCase(),
     points: num(row.fields[F.member.points]) ?? 0,

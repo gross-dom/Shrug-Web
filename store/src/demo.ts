@@ -209,6 +209,10 @@ const PAPERS: Product[] = [
   paper('read-the-portfolio', 'The Portfolio', { group: 'Library' }),
 ].map((product, place) => ({ ...product, place: 100 + place }))
 
+/** Everything the demo's store holds, the shelves and then the papers: for the tool that carries it into
+ * Airtable, so that the real store opens with what the demo shows (tools/catalogue.mjs), and for its test. */
+export const CATALOGUE: Product[] = [...SHELVES, ...PAPERS]
+
 interface CardState {
   pick: string
   /** `email` and `phone`: for an account a visitor's payment made, which has an address and, once they give it, a number. */

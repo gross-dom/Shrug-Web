@@ -1,5 +1,5 @@
 import { all, F, files, list, num, str, T, type Row } from './airtable.js'
-import { forVisitor, mayHave, promoLine, updateOf, VISITOR, type Kind, type Member, type Order, type OrderStatus, type Product, type Promo, type Status, type Update } from '../../shared/rules.js'
+import { forVisitor, mayHave, POINTS_PER_DOLLAR, promoLine, updateOf, VISITOR, type Kind, type Member, type Order, type OrderStatus, type Product, type Promo, type Status, type Update } from '../../shared/rules.js'
 
 // The store's shelves and a member's orders, read from Airtable and put into the shapes the rules work with.
 
@@ -23,13 +23,21 @@ export function productOf(row: Row): Product | null {
   // Dec, a chair is $1,200 logged out and $1,000 logged in). A visitor is sent it at that, and a member at
   // theirs with this beside it (`forVisitor`, `msrpOver`)
   const msrp = num(f[F.product.msrp])
+  // What it costs a member, in dollars (Products → VIP price, 5 Dec): where a row has one, it is the price, and
+  // its Points, which said the same thing ten to the dollar, are not read. A row with none goes by its Points
+  const vip = num(f[F.product.vipPrice])
+  const points = vip !== null && vip >= 0 ? Math.round(vip * POINTS_PER_DOLLAR) : num(f[F.product.points])
+  // What a piece is made of, how large it is, how long it takes to be sent once it is bought, and the collection
+  // it is kept in, where its row says (5 Dec): each is said on its page, and one that is empty is not sent
+  const line = (field: string) => str(f[field]).trim()
+  const material = line(F.product.material), size = line(F.product.size), shipsIn = line(F.product.shipsIn), collection = line(F.product.collection)
   return {
     id: row.id,
     name,
     kind: KINDS.includes(kind) ? kind : 'Other',
     status: status as Status,
     visibleTo: list(f[F.product.visibleTo]),
-    points: link ? null : num(f[F.product.points]),
+    points: link ? null : points,
     floor: link ? null : num(f[F.product.floor]),
     msrp: !link && msrp !== null && msrp > 0 ? msrp : null,
     link,
@@ -49,6 +57,10 @@ export function productOf(row: Row): Product | null {
     left: num(f[F.product.left]),
     limited: f[F.product.limited] === true,
     needsAddress: f[F.product.needsAddress] === true,
+    ...(material ? { material } : {}),
+    ...(size ? { size } : {}),
+    ...(shipsIn ? { shipsIn } : {}),
+    ...(collection ? { collection } : {}),
     // (a pre-order's sending day, where Shrug has named one: Products → Ships on, a date, "2027-02-15")
     shipsOn: /^\d{4}-\d{2}-\d{2}$/.test(str(f[F.product.shipsOn])) ? str(f[F.product.shipsOn]) : null,
     place: num(f[F.product.place]) ?? 9999,

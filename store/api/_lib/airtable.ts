@@ -16,6 +16,8 @@ export const T = {
   codes: 'tbl6Q1JewvKWcqqjK',
   domains: 'tbl8pePQ5RFi9IQ9d',
   photos: 'tblcviWHmXSlD1WRr',
+  // (added 5 Dec, with Dom's yes: the addresses and domains that may not have an account)
+  blocked: 'tblhMNzhMseWalMC5',
 } as const
 
 export const F = {
@@ -38,8 +40,11 @@ export const F = {
     displayName: 'fldBLn21tUgCQSlfF',
     picture: 'fldVCBtgV8YYXquH8',
     confirmed: 'fldhRhMl8swF5IBB3',
+    // (added 5 Dec: a share off the member's price that is this person's own; and a mark of their number that
+    // finds them by it without being it, which nothing writes until numbers are kept encrypted)
+    percent: 'fldcocX1LXn4StcSF',
+    phoneMark: 'fldxDkW9iZTSmieS7',
   },
-  application: { email: 'fld9g8dpI4OvhZIgJ', applied: 'fld9cmamUhBgPMwAB' },
   signIn: { email: 'fld29paPsXRkNu1pL', state: 'fldb64o16mO357J5n' },
   product: {
     name: 'fldBSBqzmoOFede2U',
@@ -64,6 +69,19 @@ export const F = {
     msrp: 'fldF1M0Pg8zN9rNjX',
     link: 'fld1QbJKqy7JJLfXQ',
     by: 'fldsGdcHuA5SjFHWI',
+    // Added 5 Dec, for Settings. The first five are read (_lib/catalogue.ts): the member's price in dollars,
+    // where a row has one, in place of its Points; what a piece is made of, how large it is and how long it
+    // takes to be sent; and the collection a piece is kept in. The rest are kept for Settings and read by
+    // nothing yet: a price for someone on the list, what its button does, its shelf, and its pictures as links.
+    vipPrice: 'fldh2sdXSBc98kY3V',
+    material: 'fldLR6H7rLAKAysRh',
+    size: 'fldkHMM0JtKdhbjlP',
+    shipsIn: 'fldBtO3xmepUzHGUj',
+    collection: 'fld8q4QBCEb6ZMTyX',
+    whitelistedPrice: 'fld8nURKzm3UkNJ9a',
+    action: 'fldFElu4naIpJShG3',
+    section: 'fldOcdIXtmMECGYYN',
+    pictures: 'fldGsfqM1XrGktsDG',
   },
   order: {
     reference: 'fldgPuTLwX6GcDsk1',
@@ -84,7 +102,9 @@ export const F = {
   /** Codes: a code of Shrug's, or an email address that works as one, and the share of the price it takes off. */
   code: { code: 'fldxHaMLu73j0kYDP', percent: 'fldpdkLrIdxKdnaSi', active: 'fldzhNN5RHYAPLqjq', note: 'fldaFWLTxwMzRenkF' },
   /** Domains: an email domain whose every address is on Shrug's list, and the Role they are given (Investor where none is said). */
-  domain: { domain: 'fldmx1qGIBqSHIhxP', role: 'fldNW9Sea7C80QyAx', active: 'fldFDKbsYJh3nGI57', note: 'fldDNFELAVkWgY1kz' },
+  domain: { domain: 'fldmx1qGIBqSHIhxP', role: 'fldNW9Sea7C80QyAx', active: 'fldFDKbsYJh3nGI57', note: 'fldDNFELAVkWgY1kz', percent: 'fldBgxFYtjlVb3ZCQ' },
+  /** Blocked: an email address, or a whole domain, that may not make an account or sign in; why, who said so and when. */
+  blocked: { entry: 'fldSLpWAqqzePyBQW', reason: 'fldWBfK6rCYGcr1s4', by: 'fld7JhZHmbmvvnQBR', when: 'fldgWm7I1SHjkuFsr' },
   /** Photos: what is posted to Photo Booth's wall or the Zoom wall, and whether Shrug has approved it (Status: Waiting, Approved, Removed). */
   photo: { email: 'fldVhRqND27bYbUNy', picture: 'fldDwfZGS2CbB6bKa', status: 'fldlRpu3cFMlde6V3', wall: 'fld4Q1ShdIeFBawjh', name: 'fldLR7DZ170IBn7lS', member: 'fldu7zuGcuMLizNE3', flaggedBy: 'fldjUWCdVCwoR7yfI', posted: 'fldqW36v54BN3NAgp' },
   open: { what: 'fldazM3kVUOVJQ5SB', member: 'fldqPwDpBWIfvuI07', product: 'fldMkzqavs1XCWnEi', how: 'fldh7hLEDig37xDPa', when: 'fldIagwuxwzIlIwKY' },
