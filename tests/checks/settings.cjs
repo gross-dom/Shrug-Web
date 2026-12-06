@@ -13,8 +13,11 @@
 // Dock, on the desk, in Apps, in the Go menu and by an app's address, and on the phone's Home Screen; a window
 // open when its app is hidden is put away; nothing is sent anywhere; the window passes axe, light and dark, and
 // is worked from the keyboard.
-// (This is the demo: what is saved is kept in the browser that saved it. On the real site it is the server's to
-// keep, and until that is built the window opens for nobody there: os/wm.ts.)
+// Who sees an app is an Owner's to change (Dom, 5 Dec: two roles). One of the team who is not an Owner, an
+// Editor, opens Settings and reads it, looks at the desk as each level has it, and changes nothing there.
+// (This is the demo: what is saved is kept in the browser that saved it, and an Editor is an address that begins
+// "team.editor". On the real site it is the server's to keep, and the server's to say who is an Owner:
+// settings-live.cjs holds that, on a live build.)
 //   node settings.cjs http://127.0.0.1:4306/
 const A = require('./lib.cjs')
 const path = require('path')
@@ -34,6 +37,8 @@ const TEAM = { email: 'team@example.com', name: 'Tess Team', phone: '4155550161'
 const MEMBER = { email: 'member@example.com', name: 'Morgan Member', phone: '4155550162' }
 const LISTED = { email: 'listed@ramp.com', name: 'Lee Listed', phone: '4155550163' }
 const LP = { email: 'lp@example.com', name: null, phone: '4155550164' }
+/** One of the team who is not an Owner: in the demo, an address that begins "team.editor" (os/account.ts). */
+const EDITOR = { email: 'team.editor@example.com', name: 'Eddie Editor', phone: '4155550165' }
 /** The apps Settings lists, in its order, by name. */
 const LISTS = 'Portfolio | Group Chat | Notes | Mail | WS | Own | Read | .VIP | Accredited Investors Only | Wallpapers | Photo Booth | YouTube | Netflix | ModRetro | Hall of Fame | QuickTime Player | Updates | Weather | Investor Portal | Case Studies | Notepad | Write | Song'
 const OWN = 'Settings is Shrug’s own / It opens for Shrug’s team.'
@@ -352,6 +357,35 @@ const AXE = (() => {
   await p.goto(`${BASE}?still&empty`, { waitUntil: 'load', timeout: 90000 }); await p.waitForTimeout(1800)
   now = await there(p)
   check('…and what is not sound at all is as nothing set: every app is there', A.DOCK_IDS.every((id) => now.dock.includes(id)) && t.errors.length === 0, JSON.stringify(now))
+  await t.ctx.close()
+
+  // ======== an Editor: one of the team who is not an Owner
+  t = await A.open(browser, { device: 'desktop', base: BASE, goto: false })
+  await t.ctx.addInitScript(([key, value]) => { if (!localStorage.getItem(key)) localStorage.setItem(key, value) }, [KEPT, JSON.stringify({ sees: { notes: 'members', modretro: 'nobody' }, history: [{ id: 'a1', at: Date.now() - 3600e3, by: 'Tess Team', app: 'modretro', from: 'everyone', to: 'nobody' }] })])
+  p = t.page
+  await p.goto(`${BASE}?still&empty`, { waitUntil: 'load', timeout: 90000 }); await p.waitForTimeout(1800)
+  await logIn(p, EDITOR)
+  rows = await sheetRows(p)
+  check('an Editor (in the demo, an address that begins “team.editor”): one of the team, with Open Settings on their sheet', /Open Dashboard \| Open Settings/.test(rows), rows)
+  await fromSheet(p)
+  const locked = await p.evaluate((W) => ({ selects: [...document.querySelectorAll(`${W} select[data-sees]`)].map((s) => s.disabled), marked: document.querySelectorAll(`${W} .sets-pop[data-locked]`).length, lede: document.querySelector(`${W} .sets-lede`).textContent, set: [document.querySelector(`${W} select[data-sees="modretro"]`).value, document.querySelector(`${W} select[data-sees="notes"]`).value].join() }), W)
+  check('an Editor: Settings opens and shows what is set; who sees an app is not theirs to change, and the window says whose it is', locked.selects.length === 23 && locked.selects.every(Boolean) && locked.marked === 23 && locked.set === 'nobody,members' && /Only an Owner can change who sees an app\.$/.test(locked.lede), JSON.stringify(locked))
+  // (a control made to work all the same, as by somebody at the page's own controls: nothing is changed by it)
+  await p.evaluate((W) => { const select = document.querySelector(`${W} select[data-sees="modretro"]`); select.disabled = false; Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(select, 'everyone'); select.dispatchEvent(new Event('change', { bubbles: true })) }, W)
+  await p.waitForTimeout(500)
+  now = await there(p)
+  check('an Editor: a control forced to work changes nothing: nothing is unsaved, the desk is as it was, and what is kept is as it was', (await unsavedBar(p)) === null && lacks(now, 'modretro') && JSON.stringify((await kept(p))?.sees) === JSON.stringify({ notes: 'members', modretro: 'nobody' }), JSON.stringify({ bar: await unsavedBar(p), kept: (await kept(p))?.sees }))
+  await viewAs(p, 'visitor')
+  now = await there(p)
+  check('an Editor: View desk as is theirs to use: as a visitor, Notes (for whoever is logged in) leaves the desk beside the window', lacks(now, 'notes', 'modretro') && now.open.includes('admin'), JSON.stringify(now))
+  await viewAs(p, '')
+  now = await there(p)
+  check('…and as themselves it is back', has(now, 'notes') && lacks(now, 'modretro'), JSON.stringify(now))
+  await pane(p, 'history')
+  const past = await p.evaluate((W) => ({ rows: [...document.querySelectorAll(`${W} [data-sets-pane="history"] [data-sets-change]`)].map((row) => `${row.querySelector('.sets-change__what').textContent.trim()} / ${row.querySelector('.sets-change__who').textContent.trim().replace(/ · .*$/, '')} / ${row.querySelector('button').disabled ? 'not theirs' : 'Put Back'}`), lede: document.querySelector(`${W} [data-sets-pane="history"] .sets-lede`).textContent }), W)
+  check('an Editor: History is theirs to read, and Put Back is not theirs', past.rows.join(' || ') === 'ModRetro Everyone → No one / Tess Team / not theirs' && past.lede === 'Every saved change, the newest first.', JSON.stringify(past))
+  check('an Editor: the window passes axe', (await axe(p)).length === 0, (await axe(p)).join(' | '))
+  check('an Editor: no errors on the console', t.errors.length === 0, t.errors.slice(0, 4).join(' | '))
   await t.ctx.close()
 
   // ======== the phone
