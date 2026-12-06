@@ -132,7 +132,7 @@ function AppPane({ id, show }: { id: AppId; show: (pane: Pane) => void }) {
       <div className="sets-box">
         <div className="sets-row">
           <span className="sets-row__name">{there ? 'See it as it stands' : 'Not on the desk as it stands'}</span>
-          <button type="button" className="sets-btn" disabled={!there} onClick={() => launch(id)}>
+          <button type="button" className="sets-btn" data-sets-open disabled={!there} onClick={() => launch(id)}>
             Open {spec.name}
           </button>
         </div>
