@@ -74,3 +74,25 @@ const LIVE = import.meta.env.VITE_ACCOUNT === 'live'
 /** The editions this build has: a live one leaves the stand-ins out. */
 export const EDITIONS = ALL.filter((edition) => !LIVE || !edition.standIn)
 export const editionOf = (name: string) => EDITIONS.find((edition) => edition.of === name.trim().toLowerCase()) ?? null
+
+/** What each edition was called as the site was built, by what it goes by: the name Shrug's catalogue knows it by
+ * (os/library.ts: what it costs, and whether it is for members), whatever it is called on its title page now. */
+const BUILT_AS = new Map(ALL.map((edition) => [edition.of, edition.title]))
+export const catalogueName = (title: string) => {
+  const edition = ALL.find((one) => one.title.trim().toLowerCase() === title.trim().toLowerCase())
+  return (edition && BUILT_AS.get(edition.of)) ?? title
+}
+
+/** The Library as Shrug's team has set it in Settings (src/content/netflix.ts): which editions, in what order,
+ * and the words on each one's title page (its name, who made it, its line), written over the ones above in place,
+ * so that everything that reads them reads these. An edition is still made in code: `next` names ones there are. */
+export function drawEditions(next: { of: string; title: string; by: string; note: string }[]) {
+  const shown = next.flatMap((one) => {
+    const edition = ALL.find((each) => each.of === one.of)
+    if (!edition || (LIVE && edition.standIn)) return []
+    edition.title = one.title
+    edition.leaves = edition.leaves.map((leaf) => (leaf.kind === 'title' ? { ...leaf, title: one.title, by: one.by, note: one.note } : leaf))
+    return [edition]
+  })
+  EDITIONS.splice(0, EDITIONS.length, ...shown)
+}

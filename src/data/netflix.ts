@@ -53,3 +53,14 @@ export const PICTURES: Record<string, Pictures> = {
 
 /** The colour of a title with no picture, by its place in the Library: the ones their covers had on Read's shelf. */
 export const LIBRARY_TONES = ['#1f3a5f', '#5a2a3c', '#2f4a3a', '#4a3a6a', '#6a4a22']
+
+/** A picture's address, as a page asks for it: one of the files above (under public/, after the site's base), or
+ * an address set in Settings as it stands (a path on this site, or https://…). */
+export const addressOf = (src: string, base: string) => (/^(https?:)?\//i.test(src) ? src : `${base}${src}`)
+
+/** The titles' pictures as Shrug's team has set them in Settings (src/content/netflix.ts): written over the ones
+ * above, in place. A title left out of `next` has none, and is set on its colour. */
+export function drawPictures(next: Record<string, Pictures>) {
+  for (const of of Object.keys(PICTURES)) delete PICTURES[of]
+  Object.assign(PICTURES, next)
+}

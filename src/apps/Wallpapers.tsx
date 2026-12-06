@@ -159,7 +159,7 @@ function Shot({ section, index, onLook }: { section: WallpaperSection; index: nu
         </span>
       </div>
       <div className="vip-look__stage">
-        <img key={picture.src} className="vip-look__media" src={picture.src} width={picture.width} height={picture.height} alt={saysOf(picture)} draggable={false} />
+        <img key={picture.src} className="vip-look__media" src={picture.src} width={picture.width || undefined} height={picture.height || undefined} alt={saysOf(picture)} draggable={false} />
         <button type="button" className="vip-look__button vip-look__step" data-side="back" aria-label="Previous" aria-disabled={index === 0 || undefined} onClick={() => step(-1)}>
           <ChevronLeft size={20} strokeWidth={2.4} aria-hidden />
         </button>
@@ -170,9 +170,12 @@ function Shot({ section, index, onLook }: { section: WallpaperSection; index: nu
       <div className="walls-foot">
         <span>
           <b>{picture.title}</b>
-          <small>
-            {picture.width} × {picture.height}
-          </small>
+          {/* (a picture added in Settings whose size was not given has none said) */}
+          {picture.width > 0 && picture.height > 0 && (
+            <small>
+              {picture.width} × {picture.height}
+            </small>
+          )}
         </span>
         <span className="walls-foot__grow" />
         {/* On the desk already, the button says so and does nothing more */}
@@ -262,6 +265,8 @@ function WallpapersToday() {
               </Fragment>
             )
           const section = WALLPAPER_SECTIONS[n]!
+          // (a section whose pictures are all hidden in Settings is left out, and not shown as an empty one)
+          if (!section.pictures.length) return null
           return (
             <Fragment key={section.id}>
               <h3 className="walls__head">

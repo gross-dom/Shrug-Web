@@ -27,14 +27,15 @@ function kept(): Record<string, Told> {
 /** By link: what Spotify said of it. */
 export const told = createStore<Record<string, Told>>(typeof window === 'undefined' ? {} : kept())
 
-let asked = false
+/** The links Spotify has been asked about on this visit. */
+const asked = new Set<string>()
 
-/** Asks Spotify what each link in the room is called, once a visit. */
+/** Asks Spotify what each link in the room is called, once a visit. (Called each time the window opens: a row
+ * the team has added in Settings since, with no title, is asked about then.) */
 export function askSpotify() {
-  if (asked) return
-  asked = true
   const untitled = [...EPISODES.filter((row) => !row.title), ...PLAYLISTS.filter((row) => !row.name)]
-  const links = untitled.map((row) => row.link).filter((link): link is string => !!link && !told.get()[link])
+  const links = [...new Set(untitled.map((row) => row.link))].filter((link): link is string => !!link && !told.get()[link] && !asked.has(link))
+  for (const link of links) asked.add(link)
   for (const link of links)
     fetch(`https://open.spotify.com/oembed?url=${encodeURIComponent(link)}`)
       .then((answer) => (answer.ok ? (answer.json() as Promise<{ title?: unknown; thumbnail_url?: unknown }>) : null))
