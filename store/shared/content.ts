@@ -1,0 +1,208 @@
+// What Shrug's team edits in Settings, below who sees an app (shared/settings.ts): the things an app shows.
+// Dom's voice note of 4 Dec, and his note of 6 Dec: "Niv needs to be able to add/change/delete/re-arrange/and
+// view by tomorrow, and have his changes impact the actual website".
+//
+// An app's things are kept as lists. A list (a `Collection`) has a name, the app it belongs to, and the fields
+// each of its things (an `Item`) has: every field has a kind and a limit, and nothing can be saved that is
+// outside them, so that nothing set in Settings can break an app's format ("None of this should break the
+// format of any of the apps"). It is written once, here, for the desk (which draws the form from it, and
+// checks what is typed) and for the server (which checks it again, whatever it is sent, before keeping it).
+//
+// What a list holds to begin with is what the site was built with: the desk reads its own data for that
+// (src/content), and nothing is kept anywhere until the team first saves a change. From then on the whole
+// list, in its order, is one piece of content (api/_lib/content.ts) with every version it has had.
+//
+// Layout is not here, and neither are the rules inside an app, nor anything that is code: a field is words,
+// a number, a choice, a switch, or the address of a picture or a page.
+
+export type Kind = 'text' | 'long' | 'link' | 'picture' | 'choice' | 'number' | 'switch'
+
+export interface Field {
+  id: string
+  /** As the form words it. */
+  name: string
+  kind: Kind
+  /** Words, a link or a picture: the most characters. A number: the most it can be. */
+  max?: number
+  /** A number: the least it can be. */
+  min?: number
+  /** It cannot be left empty. */
+  required?: boolean
+  /** A choice: what can be chosen, in the order the control lists them. */
+  choices?: readonly { id: string; name: string }[]
+  /** A line under the field, for whoever fills it in. */
+  hint?: string
+  /** What the empty field shows. */
+  placeholder?: string
+}
+
+export interface Collection {
+  /** Its name in the content store, and to the desk: "notes.questions". */
+  id: string
+  /** The desk's id for the app it belongs to (src/os/apps.ts). */
+  app: string
+  /** As Settings words it: "Questions". */
+  name: string
+  /** One of them, in a sentence: "question". */
+  one: string
+  fields: readonly Field[]
+  /** The field a row in the list is named by. */
+  title: string
+  /** And the field under it, if any. */
+  line?: string
+  /** The most it can hold. */
+  most: number
+  /** The fewest that can be shown: an app that cannot be drawn with none says 1. */
+  least?: number
+  /** Nothing can be added to it (each needs something Settings cannot yet take): what is there can be
+   * changed, hidden, removed and re-arranged. */
+  closed?: boolean
+  /** A sentence for the top of its box. */
+  note?: string
+}
+
+export type Value = string | number | boolean
+/** One thing in a list: its id, which never changes; whether the site shows it; and its fields. */
+export type Item = { id: string; shown: boolean } & Record<string, Value>
+
+/** Limits that hold where a field does not say. */
+const MOST = { text: 200, long: 6000, link: 600, picture: 600 } as const
+/** The most a whole list may come to, as JSON. */
+export const MOST_BYTES = 400_000
+
+const ID = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$/
+export const isItemId = (id: unknown): id is string => typeof id === 'string' && ID.test(id)
+
+/** An address a field can hold: a page on the web, or a path on this site. Nothing that runs. */
+const ADDRESS = /^(https?:\/\/[^\s<>"']+|\/[^\s<>"']*|mailto:[^\s<>"']+)$/i
+export const isAddress = (value: string) => ADDRESS.test(value) && !/^\/\//.test(value)
+
+/** One line of words, as it is kept: no line breaks, no runs of spaces, nothing at either end. */
+const line = (value: string) => value.replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim()
+/** Paragraphs, as they are kept: one kind of line break, no other control characters, nothing at either end. */
+const paragraphs = (value: string) => value.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f]+/g, '').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim()
+
+/** What an empty field holds. */
+export const emptyOf = (field: Field): Value => (field.kind === 'switch' ? false : field.kind === 'number' ? (field.min ?? 0) : field.kind === 'choice' ? (field.choices?.[0]?.id ?? '') : '')
+
+/** A new thing for a list, with nothing in it yet. */
+export function newItem(collection: Collection, id: string): Item {
+  const item: Item = { id, shown: true }
+  for (const field of collection.fields) item[field.id] = emptyOf(field)
+  return item
+}
+
+/** A field's value as it is kept, or what is wrong with it, in words for whoever typed it. */
+function fieldOf(field: Field, raw: unknown): { value: Value } | { problem: string } {
+  const name = `“${field.name}”`
+  if (field.kind === 'switch') return typeof raw === 'boolean' ? { value: raw } : { problem: `${name} is on or off.` }
+  if (field.kind === 'number') {
+    if (typeof raw !== 'number' || !Number.isFinite(raw)) return { problem: `${name} is a number.` }
+    if (field.min !== undefined && raw < field.min) return { problem: `${name} can be no less than ${field.min}.` }
+    if (field.max !== undefined && raw > field.max) return { problem: `${name} can be no more than ${field.max}.` }
+    return { value: raw }
+  }
+  if (typeof raw !== 'string') return { problem: `${name} is words.` }
+  if (field.kind === 'choice') return field.choices?.some((choice) => choice.id === raw) ? { value: raw } : { problem: `${name} is one of its choices.` }
+  const value = field.kind === 'long' ? paragraphs(raw) : line(raw)
+  if (!value) return field.required ? { problem: `${name} is needed.` } : { value }
+  const most = field.max ?? MOST[field.kind]
+  if (value.length > most) return { problem: `${name} is too long: ${value.length} characters, and it can be ${most}.` }
+  if ((field.kind === 'link' || field.kind === 'picture') && !isAddress(value)) return { problem: `${name} is an address: it begins https://` }
+  return { value }
+}
+
+export type Checked = { items: Item[] } | { problem: string; item?: string; field?: string }
+
+/** A list as it would be kept, or what is wrong with it. Everything is weighed: how many, each id, each field
+ * against its kind and its limit. What a thing has that is not one of its fields is left out. */
+export function checkItems(collection: Collection, raw: unknown): Checked {
+  if (!Array.isArray(raw)) return { problem: 'That is not a list.' }
+  if (raw.length > collection.most) return { problem: `${collection.name} can hold ${collection.most}.` }
+  const items: Item[] = []
+  const seen = new Set<string>()
+  for (const one of raw as unknown[]) {
+    if (!one || typeof one !== 'object' || Array.isArray(one)) return { problem: 'That is not a list of things.' }
+    const from = one as Record<string, unknown>
+    if (!isItemId(from.id) || seen.has(from.id)) return { problem: 'Each thing needs an id of its own.' }
+    seen.add(from.id)
+    if (typeof from.shown !== 'boolean') return { problem: 'Each thing is shown or not.', item: from.id }
+    const item: Item = { id: from.id, shown: from.shown }
+    for (const field of collection.fields) {
+      const got = fieldOf(field, from[field.id])
+      if ('problem' in got) return { problem: got.problem, item: from.id, field: field.id }
+      item[field.id] = got.value
+    }
+    items.push(item)
+  }
+  const least = collection.least ?? 0
+  if (items.filter((item) => item.shown).length < least) return { problem: least === 1 ? `${collection.name} needs at least one ${collection.one} shown.` : `${collection.name} needs at least ${least} shown.` }
+  if (JSON.stringify(items).length > MOST_BYTES) return { problem: `${collection.name} has grown too large to keep.` }
+  return { items }
+}
+
+/** A list that was kept, read with care: it may have been kept by another version of the site. A thing with no
+ * id is left out; a field that is not what its kind wants is as an empty one. Null where it is no list. */
+export function itemsIn(collection: Collection, raw: unknown): Item[] | null {
+  if (!Array.isArray(raw)) return null
+  const items: Item[] = []
+  const seen = new Set<string>()
+  for (const one of raw as unknown[]) {
+    if (!one || typeof one !== 'object' || Array.isArray(one)) continue
+    const from = one as Record<string, unknown>
+    if (!isItemId(from.id) || seen.has(from.id) || items.length >= collection.most) continue
+    seen.add(from.id)
+    const item: Item = { id: from.id, shown: from.shown !== false }
+    for (const field of collection.fields) {
+      const got = fieldOf({ ...field, required: false }, from[field.id])
+      item[field.id] = 'problem' in got ? emptyOf(field) : got.value
+    }
+    items.push(item)
+  }
+  return items
+}
+
+/** What a thing is called in a sentence: its title, or what it is where it has none yet. */
+export const titleOf = (collection: Collection, item: Item) => String(item[collection.title] ?? '').trim() || `New ${collection.one}`
+
+const same = (a: Item, b: Item, fields: readonly Field[]) => fields.every((field) => a[field.id] === b[field.id])
+
+/** What changed between two versions of a list, as History words it, one line to each thing: added, removed,
+ * changed, hidden, shown; and whether what was in both is in another order. */
+export function changesIn(collection: Collection, before: readonly Item[], after: readonly Item[]): string[] {
+  const was = new Map(before.map((item) => [item.id, item]))
+  const is = new Map(after.map((item) => [item.id, item]))
+  const said: string[] = []
+  for (const item of after) {
+    const old = was.get(item.id)
+    const title = `“${titleOf(collection, item)}”`
+    if (!old) said.push(`Added ${title}`)
+    else if (!same(old, item, collection.fields)) said.push(`Changed ${title}`)
+    else if (old.shown !== item.shown) said.push(`${item.shown ? 'Showed' : 'Hid'} ${title}`)
+  }
+  for (const item of before) if (!is.has(item.id)) said.push(`Removed “${titleOf(collection, item)}”`)
+  const kept = (list: readonly Item[], other: Map<string, Item>) => list.filter((item) => other.has(item.id)).map((item) => item.id).join(' ')
+  if (kept(before, is) !== kept(after, was)) said.push('Re-arranged')
+  return said
+}
+
+/** Whether two versions of a list are the same. */
+export const sameItems = (a: readonly Item[], b: readonly Item[]) => JSON.stringify(a) === JSON.stringify(b)
+
+/** One save of a list, as History lists it. */
+export interface Saved {
+  id: string
+  at: number
+  /** Who saved it: their name. */
+  by: string
+  collection: string
+  /** What changed, one line to each thing. */
+  what: string[]
+}
+
+/** How many saves History shows: the newest. */
+export const SAVES = 60
+
+/** The name a list is kept under in the content store. */
+export const keyOf = (id: string) => `items:${id}`
+export const KEYS = 'items:%'

@@ -1,9 +1,10 @@
 // The store's server, served by this site: a request for /api/<name> is handed to store/api/<name>.ts
 // (store/README.md, What the real site needs). It is one file and not one for each, because Vercel's Hobby
-// plan allows a deployment twelve functions and the store's server is twenty. The two that are the
+// plan allows a deployment twelve functions and the store's server is twenty-one. The two that are the
 // desktop's own, message.js and notepad-pages.js, are files of their own, and Vercel asks a file by its own
 // name before it asks this one.
 import * as address from '../store/api/address.js'
+import * as content from '../store/api/content.js'
 import * as dashboard from '../store/api/dashboard.js'
 import * as emails from '../store/api/emails.js'
 import * as event from '../store/api/event.js'
@@ -28,7 +29,7 @@ type Method = 'GET' | 'POST'
 type Answers = (request: Request) => Response | Promise<Response>
 
 const served = new Map<string, Partial<Record<Method, Answers>>>(
-  Object.entries({ address, dashboard, emails, event, file, link, me, order, pay, phone, profile, promo, settings, signout, start, store, stripe, text, verify, wall }),
+  Object.entries({ address, content, dashboard, emails, event, file, link, me, order, pay, phone, profile, promo, settings, signout, start, store, stripe, text, verify, wall }),
 )
 
 /** Which of them was asked for: the last part of the path. (Vercel may hand this file the path as it was

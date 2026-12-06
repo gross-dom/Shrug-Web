@@ -76,8 +76,22 @@ WHERE key = $1::text
 ORDER BY id DESC
 LIMIT $2::integer`
 
-/** The three, by name: for the tests, which hold that the database is asked nothing else. */
-export const ASKS = { now: NOW, save: SAVE, past: PAST }
+/** Every piece whose name is like $1, as it stands: the lists of things Settings edits are kept a list to a
+ * piece, under names that begin alike (shared/content.ts, `keyOf`), and are read together. */
+const ALL = `SELECT key, value, version FROM content WHERE key LIKE $1::text`
+
+/** The saves of every piece whose name is like $1, the newest first, so many. */
+const LATEST = `SELECT id, (extract(epoch FROM at) * 1000)::float8 AS ms, saved_by, key, version, was, became
+FROM changes
+WHERE key LIKE $1::text
+ORDER BY id DESC
+LIMIT $2::integer`
+
+/** One save, by its number: which piece it was of, and what that held before it. */
+const ONE = `SELECT key, was FROM changes WHERE id = $1::bigint`
+
+/** Each, by name: for the tests, which hold that the database is asked nothing else. */
+export const ASKS = { now: NOW, save: SAVE, past: PAST, all: ALL, latest: LATEST, one: ONE }
 
 /** A piece as it stands: what it holds (null: it has never been saved) and its version (0 then). */
 export interface Standing {
@@ -152,6 +166,46 @@ export async function pastOf(key: string, most: number): Promise<Past[] | null> 
     return (await ask(PAST, [key, most])).map((row) => ({ id: String(row.id), at: Number(row.ms), by: String(row.saved_by), version: Number(row.version), was: fromJson(row.was), became: fromJson(row.became) }))
   } catch (error) {
     if (noTable(error)) return []
+    throw error
+  }
+}
+
+/** Every piece whose name is like `like`, as it stands, read now. Null where there is no database; and it
+ * throws where there is one that cannot be read. */
+export async function standingAll(like: string): Promise<({ key: string } & Standing)[] | null> {
+  const ask = database()
+  if (!ask) return null
+  try {
+    return (await ask(ALL, [like])).map((row) => ({ key: String(row.key), value: fromJson(row.value), version: Number(row.version) }))
+  } catch (error) {
+    if (noTable(error)) return []
+    throw error
+  }
+}
+
+/** The saves of every piece whose name is like `like`, the newest first. Null where there is no database; and
+ * it throws where there is one that cannot be read. */
+export async function latest(like: string, most: number): Promise<(Past & { key: string })[] | null> {
+  const ask = database()
+  if (!ask) return null
+  try {
+    return (await ask(LATEST, [like, most])).map((row) => ({ id: String(row.id), at: Number(row.ms), by: String(row.saved_by), key: String(row.key), version: Number(row.version), was: fromJson(row.was), became: fromJson(row.became) }))
+  } catch (error) {
+    if (noTable(error)) return []
+    throw error
+  }
+}
+
+/** One save, by its number: the piece it was of and what that held before it. Null where there is no such
+ * save, or no database; and it throws where there is one that cannot be read. */
+export async function saveOf(id: string): Promise<{ key: string; was: unknown } | null> {
+  const ask = database()
+  if (!ask || !/^\d{1,15}$/.test(id)) return null
+  try {
+    const row = (await ask(ONE, [id]))[0]
+    return row ? { key: String(row.key), was: fromJson(row.was) } : null
+  } catch (error) {
+    if (noTable(error)) return null
     throw error
   }
 }
