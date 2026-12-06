@@ -163,7 +163,7 @@ export interface Failed {
   to?: string
 }
 /** What comes after an email: a code texted to the number on file; or, for every other address, a code in its inbox. */
-export type Started = { step: 'text'; to: string; resendIn: number } | { step: 'inbox'; resendIn: number }
+export type Started = { step: 'text'; to: string; resendIn: number } | { step: 'inbox'; resendIn: number } | { step: 'in' }
 export type Texted = { ok: true; phone: string; resendIn: number }
 
 type StoreAnswer =
@@ -488,6 +488,14 @@ let begunWith = ''
 /** The first step: an email, and what comes next for it. `byInbox` asks for the email whatever their account says: for a number that is lost. */
 export async function start(email: string, byInbox = false): Promise<Started | Failed> {
   const answer = await started(email, byInbox)
+  // The test site alone (store/api/start.ts, TEAM_NO_CODE): one of Shrug's team is logged in by their address,
+  // with no code. The answer said who they are; the desk asks again, as it does after a right code
+  if (!('error' in answer) && answer.step === 'in') {
+    await refreshAccount()
+    track('logged_in')
+    begunWith = ''
+    return { step: 'in' }
+  }
   // (counted, os/track.ts: Log In begun, which is an address given by someone not logged in, and a next step answered)
   const given = email.trim().toLowerCase()
   if (!('error' in answer) && account.get().status !== 'member' && begunWith !== given) {

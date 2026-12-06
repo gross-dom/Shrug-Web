@@ -37,6 +37,13 @@ export const env = {
     if (!/^https?:\/\/[^\s/]+/.test(said)) throw new Error('SITE_URL is not set')
     return said.replace(/\/+$/, '')
   },
+  /** The test site alone (Dom, 6 Dec: "This is a private site so don't worry about the verification step"):
+   * set to 1, one of Shrug's team is logged in by their address, with no code (api/start.ts). It is for the
+   * days before Twilio and the sending domain are set up, and is to be taken out before the site is anyone
+   * else's to reach: whoever can reach the site and knows a team address is that person. */
+  get teamNoCode() {
+    return process.env.TEAM_NO_CODE === '1'
+  },
   /** Twilio, which texts the sign-in codes: the account's SID and its auth token. */
   get twilioSid() {
     return need('TWILIO_ACCOUNT_SID')

@@ -1492,6 +1492,33 @@ check('the standard card is called VIP, and a metal one its metal and VIP (the b
   check('and Owner with no Team beside it is nobody of the team: a standard user, with no Role', otto.body.status === 'member' && !('owner' in otto.body) && rolesOf(otto) === '[]' && rolesOf(await call('otto', 'store', 'GET')) === '[]', JSON.stringify(otto.body))
 }
 
+// ---- The test site (Dom, 6 Dec: "This is a private site so don't worry about the verification step").
+// TEAM_NO_CODE=1, and one of Shrug's team is logged in by their address alone; nobody else is, and with the
+// key not set nobody is at all.
+{
+  rec(T.members, { [M.name]: 'Tess Example', [M.email]: 'Tess@Example.test', [M.role]: ['Team', 'Owner'], [M.points]: 0 })
+  rec(T.members, { [M.name]: 'Lena Example', [M.email]: 'lena@example.test', [M.role]: ['LP'], [M.points]: 0 })
+  const before = mail.length
+  const asEver = await call('tess0', 'start', 'POST', { email: 'tess@example.test' })
+  check('with the key not set, one of the team is asked for six digits as anyone is', asEver.body.step === 'inbox' && !('status' in asEver.body) && !jar.tess0 && mail.length === before + 1, JSON.stringify(asEver.body))
+  process.env.TEAM_NO_CODE = '1'
+  const sent = mail.length
+  const texted = texts.length
+  const tess = await call('tess', 'start', 'POST', { email: ' TESS@example.test ' })
+  check('on the test site, one of the team is logged in by their address: no code is sent, and the answer says who they are, as a right code’s does', tess.status === 200 && tess.body.ok === true && tess.body.step === 'in' && tess.body.status === 'member' && tess.body.owner === true && JSON.stringify(tess.body.member.roles) === '["Team"]' && mail.length === sent && texts.length === texted, JSON.stringify(tess.body))
+  check('and they are: the session is theirs, under the address as their row has it', (await call('tess', 'me', 'GET')).body.member?.email === 'Tess@Example.test' && (await call('tess', 'store', 'GET')).body.owner === true)
+  const lena = await call('lena', 'start', 'POST', { email: 'lena@example.test' })
+  const nobody = await call('nobody', 'start', 'POST', { email: 'nobody-at-all@example.test' })
+  check('nobody else is: someone on the list, and an address nobody has, are asked for six digits', lena.body.step === 'inbox' && !('status' in lena.body) && !jar.lena && nobody.body.step === 'inbox' && !jar.nobody && (await call('lena', 'me', 'GET')).body.status === 'anon', JSON.stringify([lena.body, nobody.body]))
+  rec(T.blocked, { [F.blocked.entry]: 'tess@example.test' })
+  const blocked = await call('tess2', 'start', 'POST', { email: 'tess@example.test' })
+  check('and a team address Shrug has blocked is not', blocked.status !== 200 && !jar.tess2 && !('status' in blocked.body), JSON.stringify(blocked.body))
+  tables[T.blocked].pop()
+  delete process.env.TEAM_NO_CODE
+  const off = await call('tess3', 'start', 'POST', { email: 'tess@example.test' })
+  check('the key taken away, it is six digits again', (off.body.step === 'inbox' || off.body.error === 'wait') && !jar.tess3 && !('status' in off.body), JSON.stringify(off.body))
+}
+
 // ---- Blocked (Dom's voice note, 4 Dec; Airtable, Blocked, made 5 Dec). An address, or a whole domain, that may
 // have no account: it cannot make one, it cannot sign in, and it is signed out wherever it is signed in. It is
 // told only that it did not work. Taking the row out lets it in again.

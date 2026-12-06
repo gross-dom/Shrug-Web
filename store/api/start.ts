@@ -1,8 +1,11 @@
+import { F, str } from './_lib/airtable.js'
 import { blockedAddress } from './_lib/blocked.js'
 import { newCode, RESEND_IN } from './_lib/codes.js'
+import { env } from './_lib/env.js'
 import { json, read, text } from './_lib/http.js'
 import { sendCode } from './_lib/mail.js'
-import { phoneOn, rowOf, wayIn } from './_lib/members.js'
+import { answerFor, onTeam, phoneOn, rowOf, wayIn } from './_lib/members.js'
+import { sessionCookie } from './_lib/session.js'
 import { TEXT_AGAIN_IN, textCode } from './_lib/texts.js'
 import { refused, trouble } from './_lib/who.js'
 import { endOf } from '../shared/rules.js'
@@ -21,6 +24,12 @@ import { endOf } from '../shared/rules.js'
 // the right thing next. It never says who anyone is.)
 // An address Shrug has blocked, or one at a blocked domain, is sent nothing and told only that it did not work
 // (_lib/blocked.ts).
+//
+// The test site (TEAM_NO_CODE=1, _lib/env.ts; Dom, 6 Dec: "This is a private site so don't worry about the
+// verification step"). There, and nowhere the key is not set, an address that is one of Shrug's team (Members
+// → Role has "Team") is logged in here and now, with no code: the answer is `step: 'in'` and who they are, as
+// a right code's is (api/verify.ts). Everybody else is asked for their six digits as ever. It is to be taken
+// out before the site is anyone else's to reach.
 export async function POST(request: Request) {
   try {
     const body = await read(request)
@@ -28,6 +37,10 @@ export async function POST(request: Request) {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ error: 'email' }, { status: 400 })
     if (await blockedAddress(email)) return refused()
     const row = await rowOf(email)
+    if (row && env.teamNoCode && onTeam(row)) {
+      const headers = new Headers({ 'Set-Cookie': sessionCookie(str(row.fields[F.member.email]).trim().toLowerCase(), 'inbox') })
+      return json({ ...(await answerFor(row, 'inbox')), ok: true, step: 'in' }, { headers })
+    }
     if (row && body.by !== 'inbox' && wayIn(row) === 'text') {
       const phone = phoneOn(row)!
       const sent = await textCode(phone)

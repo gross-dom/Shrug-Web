@@ -129,6 +129,8 @@ function Flow({ who, why, says, dark }: { who: Member | null; why: Why; says?: s
       if (started.error === 'wait' && started.step) return go({ at: 'code', kind: started.step, to: started.to, byInbox, again: Date.now() + (started.retryIn ?? 45) * 1000 })
       return fail(started, 'address')
     }
+    // (the test site alone: one of Shrug's team is logged in by their address. os/account.ts, `start`)
+    if (started.step === 'in') return onward()
     go({ at: 'code', kind: started.step, to: started.step === 'text' ? started.to : undefined, byInbox, again: Date.now() + started.resendIn * 1000 })
   }
 
@@ -181,6 +183,7 @@ function Flow({ who, why, says, dark }: { who: Member | null; why: Why; says?: s
     const sent = stage.kind === 'add' ? await addPhone(stage.phone!) : stage.kind === 'new' ? await textTo(address(), stage.phone!) : await start(address(), stage.byInbox)
     setBusy(false)
     if ('error' in sent && sent.error !== 'wait') return fail(sent, stage.kind === 'inbox' ? 'address' : 'number')
+    if ('step' in sent && sent.step === 'in') return onward()
     setWrongs(0)
     setStage({ ...stage, again: Date.now() + ('resendIn' in sent ? sent.resendIn : ('retryIn' in sent && sent.retryIn) || 45) * 1000 })
   }
