@@ -1,0 +1,261 @@
+// Settings, its second part: what an app shows (Dom's voice note of 4 Dec, and his note of 6 Dec: "Niv needs to
+// be able to add/change/delete/re-arrange/and view by tomorrow, and have his changes impact the actual
+// website"). An app's things are lists (src/os/content.ts; what a list is, store/shared/content.ts and
+// store/shared/lists; an app's half of each, src/content); the window's part is src/apps/settings-items.tsx.
+//
+// Held here, on Notes' questions, which stand for every list (each is edited by the same form, drawn from its
+// own fields): an app's pane lists its things as the app has them; one can be changed, added, hidden, removed
+// and moved (by its arrows, and by dragging), and each change is drawn at once in the real app beside the
+// window, for whoever made it, and kept nowhere until it is saved; what does not fit a field is said under it
+// as it is typed, and is not saved; Discard forgets everything; Save keeps it and writes History, which says
+// what changed in words; what is saved is what a visitor is then shown, without what is hidden; Put Back
+// stages the list as it was before a save; what an app shows is an Editor's to change as well as an Owner's;
+// an app with no list says so; and every list there is has both its halves, and is read from its app, drawn
+// back over it and read again without losing anything.
+// (This is the demo: what is saved is kept in the browser that saved it. On the real site it is the server's
+// to keep: settings-live.cjs holds that, on a live build, and store/tests/content.mjs holds the server.)
+//   node settings-items.cjs http://127.0.0.1:4306/
+const A = require('./lib.cjs')
+const path = require('path')
+const BASE = process.argv[2] || A.BASE
+
+let failed = 0
+const check = (name, ok, detail = '') => {
+  if (!ok) failed++
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `  (${detail})` : ''}`)
+}
+
+const WIN = (app) => `.wf[data-app="${app}"]`
+const W = WIN('admin')
+const LIST = 'notes.questions'
+const BOX = `${W} [data-sets-list="${LIST}"]`
+const ITEM = `${W} [data-sets-pane="item"]`
+/** Where the demo keeps what was saved (src/os/content.ts). */
+const KEPT = 'shrug:content.v1'
+const TEAM = { email: 'team@example.com', name: 'Tess Team', phone: '4155550161' }
+/** One of the team who is not an Owner: in the demo, an address that begins "team.editor" (os/account.ts). */
+const EDITOR = { email: 'team.editor@example.com', name: 'Eddie Editor', phone: '4155550165' }
+const AXE = (() => {
+  try {
+    return require.resolve('axe-core/axe.min.js')
+  } catch {
+    return path.join(__dirname, '..', '..', 'node_modules', 'axe-core', 'axe.min.js')
+  }
+})()
+
+;(async () => {
+  const browser = await A.launch()
+  const kept = (p) => p.evaluate((key) => JSON.parse(localStorage.getItem(key) || 'null'), KEPT)
+  const logIn = async (p, who) => {
+    await p.locator('.menubar__login').click()
+    await p.locator('.account input[type=email]').fill(who.email)
+    await p.keyboard.press('Enter'); await p.waitForTimeout(900)
+    await p.keyboard.type('246810'); await p.waitForTimeout(1500)
+    await p.keyboard.type(who.phone); await p.keyboard.press('Enter'); await p.waitForTimeout(900)
+    await p.keyboard.type('246810'); await p.waitForTimeout(1500)
+    if (who.name) await p.keyboard.type(who.name)
+    await p.locator('.account__go').click(); await p.waitForTimeout(1300)
+  }
+  const fromSheet = async (p) => {
+    await p.locator('.menubar__login').click(); await p.waitForTimeout(350)
+    await p.locator('.account__row', { hasText: 'Open Settings' }).click()
+    await p.waitForSelector(`${W}[data-open] [data-sets-pane="apps"]`, { timeout: 15000 })
+    await p.waitForTimeout(900)
+  }
+  const pane = async (p, id) => { await p.locator(`${W} [data-sets-go="${id}"]`).click(); await p.waitForTimeout(400) }
+  /** The list as Settings has it: each row's id, its title, and whether it says it is hidden. */
+  const rows = (p) => p.evaluate((BOX) => [...document.querySelectorAll(`${BOX} [data-sets-item]`)].map((row) => ({ id: row.dataset.setsItem, title: row.querySelector('.sets-item__title').textContent.trim(), hidden: row.dataset.hidden !== undefined, changed: row.dataset.changed !== undefined })), BOX)
+  const titles = async (p) => (await rows(p)).map((row) => row.title)
+  /** The questions as Notes itself lists them, in its own window. */
+  const inNotes = (p) => p.evaluate((N) => [...document.querySelectorAll(`${N} .faq-row`)].map((row) => (row.querySelector('.ss-row__title') ?? row).textContent.trim()), WIN('notes'))
+  const unsavedBar = (p) => p.evaluate((W) => { const bar = document.querySelector(`${W} [data-sets-unsaved]`); return bar ? `${bar.querySelector('.sets-unsaved__says').textContent.trim()} [${[...bar.querySelectorAll('button')].map((b) => b.textContent.trim()).join(' | ')}]` : null }, W)
+  const open = async (p, id) => { await p.locator(`${BOX} [data-sets-item="${id}"] .sets-item__open`).click(); await p.waitForSelector(`${ITEM}[data-sets-editing="${id}"]`, { timeout: 5000 }); await p.waitForTimeout(250) }
+  const back = async (p) => { await p.locator(`${ITEM} .sets-back`).click(); await p.waitForSelector(BOX, { timeout: 5000 }); await p.waitForTimeout(250) }
+  const type = async (p, field, words) => { await p.locator(`${ITEM} [data-sets-field="${field}"]`).fill(words); await p.waitForTimeout(450) }
+  const saves = (p) => p.evaluate((W) => [...document.querySelectorAll(`${W} [data-sets-pane="history"] [data-sets-saved]`)].map((row) => `${row.querySelector('.sets-change__what').textContent.trim()} / ${row.querySelector('.sets-change__who').textContent.trim().replace(/ · .*$/, '')} / ${row.querySelector('button').disabled ? 'not theirs' : 'Put Back'}`), W)
+  const axe = async (p) => {
+    await p.addScriptTag({ path: AXE }).catch(() => {})
+    return p.evaluate(async (W) => { const r = await window.axe.run(document.querySelector(W), { runOnly: ['wcag2a', 'wcag2aa'] }); return r.violations.map((v) => `${v.id}: ${v.nodes.slice(0, 2).map((node) => node.target.join(' ')).join(' ; ')}`) }, W)
+  }
+  /** Everything a page asked of anywhere that was not just reading the site's own files. */
+  const posted = (p) => {
+    const seen = []
+    p.on('request', (r) => (r.method() !== 'GET' || /\/api\//.test(new URL(r.url()).pathname)) && seen.push(`${r.method()} ${r.url().slice(0, 90)}`))
+    return seen
+  }
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
+
+  // ---- Every list there is: both halves, and nothing lost between an app and Settings
+  let t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty' })
+  let p = t.page
+  await p.waitForTimeout(1500)
+  const halves = await p.evaluate(() => window.__shrugLists.halves())
+  check(`every list the server knows (${halves.length}) has its desk half: what it holds as built, and how it is drawn`, halves.length >= 2 && halves.every((half) => half.desk), JSON.stringify(halves.filter((half) => !half.desk)))
+  const trips = await p.evaluate(() => window.__shrugLists.roundTrips())
+  check('each is read from its app, drawn back over it, and read again as it was: nothing an app has is lost in Settings', trips.length === halves.length && trips.every((trip) => trip.same), JSON.stringify(trips.filter((trip) => !trip.same).map((trip) => trip.id)))
+  check('…every thing in each has an id of its own, and each list as built is one its own limits would keep', trips.every((trip) => trip.ids && trip.fits === true), JSON.stringify(trips.filter((trip) => !trip.ids || trip.fits !== true)))
+  check('…and none is empty', trips.every((trip) => trip.items > 0), JSON.stringify(trips.map((trip) => [trip.id, trip.items])))
+  await t.ctx.close()
+
+  // ---- The team: an app's pane lists what the app shows
+  t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty' })
+  p = t.page
+  const sent = posted(p)
+  await logIn(p, TEAM)
+  await fromSheet(p)
+  await pane(p, 'notes')
+  await p.locator(`${W} [data-sets-pane="notes"] [data-sets-open]`).click(); await p.waitForTimeout(1200)
+  await p.locator(`${W} .ss-window__heading`).click(); await p.waitForTimeout(300)
+  const built = await rows(p)
+  const notes = await inNotes(p)
+  check('Notes’ pane lists its questions, as many as Notes has, in Notes’ order, under the list’s name with a way to add one', built.length > 3 && same(built.map((row) => row.title), notes) && (await p.locator(`${BOX} .sets-sub`).textContent()).trim() === 'Questions' && Number(await p.locator(`${BOX} [data-sets-count]`).textContent()) === built.length && (await p.locator(`${BOX} [data-sets-add]`).textContent()).trim() === 'Add question', JSON.stringify({ settings: built.map((row) => row.title).slice(0, 3), notes: notes.slice(0, 3), n: [built.length, notes.length] }))
+  check('…none is marked as changed or hidden, and nothing is unsaved', built.every((row) => !row.changed && !row.hidden) && (await unsavedBar(p)) === null)
+  check('the pane passes axe', (await axe(p)).length === 0, (await axe(p)).join(' | '))
+
+  // ---- Changing one
+  const first = built[0]
+  await open(p, first.id)
+  let form = await p.evaluate((ITEM) => ({ h: document.querySelector(`${ITEM} h2`).textContent.trim(), fields: [...document.querySelectorAll(`${ITEM} [data-sets-field]`)].map((el) => el.dataset.setsField), question: document.querySelector(`${ITEM} [data-sets-field="question"]`).value, shown: document.querySelector(`${ITEM} [data-sets-field="shown"]`).getAttribute('aria-checked'), remove: document.querySelector(`${ITEM} [data-sets-remove]`).textContent.trim(), lede: document.querySelector(`${ITEM} .sets-lede`).textContent.trim() }), ITEM)
+  check('a question opens as a form of its own fields: the question, the answer, whether it is shown, and a way to be rid of it', form.h === first.title && same(form.fields, ['question', 'answer', 'shown']) && form.question === first.title && form.shown === 'true' && form.remove === 'Delete question' && /^One question in Notes\./.test(form.lede), JSON.stringify(form))
+  check('the form passes axe', (await axe(p)).length === 0, (await axe(p)).join(' | '))
+  await type(p, 'question', 'What is Shrug, in a line?')
+  check('a change is drawn at once in Notes itself, beside the window', (await inNotes(p))[0] === 'What is Shrug, in a line?' && (await p.locator(`${ITEM} h2`).textContent()).trim() === 'What is Shrug, in a line?', JSON.stringify((await inNotes(p)).slice(0, 2)))
+  check('…it is kept nowhere and sent nowhere: the window says one change is not saved', (await kept(p)) === null && sent.length === 0 && (await unsavedBar(p)) === '1 change not saved [Discard | Save]', JSON.stringify({ kept: await kept(p), sent, bar: await unsavedBar(p) }))
+  await back(p)
+  let now = await rows(p)
+  check('…and its row is marked as changed, as is Notes in the sidebar', now[0].title === 'What is Shrug, in a line?' && now[0].changed && now.slice(1).every((row) => !row.changed) && (await p.locator(`${W} [data-sets-go="notes"][data-sets-drafted]`).count()) === 1, JSON.stringify(now.slice(0, 2)))
+
+  // ---- What does not fit
+  await open(p, first.id)
+  await type(p, 'question', 'x'.repeat(141))
+  let under = await p.evaluate((ITEM) => document.querySelector(`${ITEM} [role="alert"]`)?.textContent.trim() ?? null, ITEM)
+  check('words past a field’s limit are said to be, under the field, as they are typed', /is too long: 141 characters, and it can be 140/.test(under ?? ''), String(under))
+  await p.locator(`${W} [data-sets-save]`).click(); await p.waitForTimeout(700)
+  let said = await p.evaluate((W) => document.querySelector(`${W} [data-sets-said]`)?.textContent.trim() ?? null, W)
+  check('…and are not saved: Save says what is wrong, and nothing is kept', /^Questions: “Question” is too long/.test(said ?? '') && (await kept(p)) === null, JSON.stringify({ said, kept: await kept(p) }))
+  await type(p, 'question', '')
+  await p.locator(`${W} [data-sets-save]`).click(); await p.waitForTimeout(700)
+  said = await p.evaluate((W) => document.querySelector(`${W} [data-sets-said]`)?.textContent.trim() ?? null, W)
+  check('nor is a question with no words, which Notes could not list', /^Questions: “Question” is needed\./.test(said ?? '') && (await kept(p)) === null, String(said))
+
+  // ---- Discard
+  await p.locator(`${W} [data-sets-discard]`).click(); await p.waitForTimeout(700)
+  await pane(p, 'notes')
+  check('Discard forgets it all: the list is as it was, and so is Notes', same(await rows(p), built) && same(await inNotes(p), notes) && (await unsavedBar(p)) === null && (await p.locator(`${W} [data-sets-go="notes"][data-sets-drafted]`).count()) === 0, JSON.stringify((await titles(p)).slice(0, 2)))
+
+  // ---- Change, add, hide, remove, move
+  await open(p, first.id)
+  await type(p, 'question', 'What is Shrug, in a line?')
+  await type(p, 'answer', 'A first paragraph.\n\nAnd a second.')
+  await back(p)
+  await p.locator(`${BOX} [data-sets-add]`).click(); await p.waitForSelector(ITEM, { timeout: 5000 }); await p.waitForTimeout(300)
+  form = await p.evaluate((ITEM) => ({ h: document.querySelector(`${ITEM} h2`).textContent.trim(), id: document.querySelector(ITEM).dataset.setsEditing, question: document.querySelector(`${ITEM} [data-sets-field="question"]`).value, lede: document.querySelector(`${ITEM} .sets-lede`).textContent.trim() }), ITEM)
+  check('Add question opens a new one, empty, with an id of its own', form.h === 'New question' && form.question === '' && /^A new question in Notes\./.test(form.lede) && /^[A-Za-z0-9][A-Za-z0-9_.:-]{3,63}$/.test(form.id) && !built.some((row) => row.id === form.id), JSON.stringify(form))
+  const added = form.id
+  await type(p, 'question', 'Is this question new?')
+  await type(p, 'answer', 'It is.')
+  await back(p)
+  now = await rows(p)
+  check('…it is last in the list, and in Notes', now.length === built.length + 1 && now.at(-1).id === added && now.at(-1).title === 'Is this question new?' && (await inNotes(p)).at(-1) === 'Is this question new?', JSON.stringify(now.at(-1)))
+  // (moved by its arrow, one place; and the second question dragged above the first)
+  await p.locator(`${BOX} [data-sets-item="${added}"] [data-sets-up]`).click(); await p.waitForTimeout(450)
+  now = await rows(p)
+  check('its up arrow moves it one place, in the list and in Notes', now.at(-2).id === added && (await inNotes(p)).at(-2) === 'Is this question new?', JSON.stringify(now.slice(-2).map((row) => row.id)))
+  // (both rows in view before the drag begins: a page that scrolls under a held mouse would have another row dragged)
+  await p.locator(`${BOX} [data-sets-item="${first.id}"]`).scrollIntoViewIfNeeded(); await p.waitForTimeout(300)
+  const second = built[1]
+  await p.locator(`${BOX} [data-sets-item="${second.id}"] .sets-item__grip`).dragTo(p.locator(`${BOX} [data-sets-item="${first.id}"]`), { targetPosition: { x: 80, y: 4 } }); await p.waitForTimeout(600)
+  now = await rows(p)
+  check('a row dragged above the first is first, in the list and in Notes', now[0].id === second.id && now[1].id === first.id && (await inNotes(p))[0] === second.title && (await inNotes(p))[1] === 'What is Shrug, in a line?', JSON.stringify(now.slice(0, 3).map((row) => row.id)))
+  check('…the first row has no way up, and the last no way down', (await p.locator(`${BOX} [data-sets-item="${second.id}"] [data-sets-up]`).isDisabled()) && (await p.locator(`${BOX} [data-sets-item="${now.at(-1).id}"] [data-sets-down]`).isDisabled()) && (await p.locator(`${BOX} [data-sets-item="${first.id}"] [data-sets-up]`).isEnabled()))
+  const hidden = built[2]
+  await open(p, hidden.id)
+  await p.locator(`${ITEM} [data-sets-field="shown"]`).click(); await p.waitForTimeout(450)
+  await back(p)
+  now = await rows(p)
+  check('one switched off is still in the list, marked Hidden, and is out of Notes', now.find((row) => row.id === hidden.id)?.hidden === true && (await p.locator(`${BOX} [data-sets-item="${hidden.id}"] .sets-item__says`).textContent()).trim() === 'Hidden' && !(await inNotes(p)).includes(hidden.title), JSON.stringify(now.find((row) => row.id === hidden.id)))
+  const removed = built[3]
+  await open(p, removed.id)
+  await p.locator(`${ITEM} [data-sets-remove]`).click(); await p.waitForSelector(BOX, { timeout: 5000 }); await p.waitForTimeout(450)
+  now = await rows(p)
+  check('one deleted is out of the list, and out of Notes', !now.some((row) => row.id === removed.id) && now.length === built.length && !(await inNotes(p)).includes(removed.title), JSON.stringify(now.map((row) => row.id)))
+  const staged = now
+  const expected = staged.filter((row) => !row.hidden).map((row) => row.title)
+  check('Notes shows exactly what is staged: the new one, the changed one, the new order, without the hidden one or the deleted one', same(await inNotes(p), expected) && expected.length === built.length - 1, JSON.stringify({ notes: await inNotes(p), expected }))
+  check('…five changes are not saved, none of them kept or sent anywhere', (await unsavedBar(p)) === '5 changes not saved [Discard | Save]' && (await kept(p)) === null && sent.length === 0, JSON.stringify({ bar: await unsavedBar(p), sent }))
+
+  // ---- Save
+  await p.locator(`${W} [data-sets-save]`).click(); await p.waitForTimeout(900)
+  let stored = await kept(p)
+  check('Save keeps it: the list whole, in its order, with the hidden one, as version 1; and nothing is left unsaved', (await unsavedBar(p)) === null && stored?.versions?.[LIST] === 1 && same(stored.saved[LIST].map((item) => item.id), staged.map((row) => row.id)) && stored.saved[LIST].find((item) => item.id === hidden.id).shown === false && stored.saved[LIST][1].answer === 'A first paragraph.\n\nAnd a second.', JSON.stringify(stored?.versions))
+  check('…the rows are no longer marked as changed, and Notes still shows it', (await rows(p)).every((row) => !row.changed) && same(await inNotes(p), expected))
+  check('…in the demo it is kept in the browser: nothing was sent anywhere', sent.length === 0, sent.join(' | '))
+  await pane(p, 'history')
+  let past = await saves(p)
+  // (a line to each thing, in the list's own order; then what was removed; then that the order changed)
+  const what = [...staged.flatMap((row) => (row.id === added ? ['Added “Is this question new?”'] : row.id === first.id ? ['Changed “What is Shrug, in a line?”'] : row.id === hidden.id ? [`Hid “${hidden.title}”`] : [])), `Removed “${removed.title}”`, 'Re-arranged']
+  check('History has the save under who made it, saying what changed in words', past.length === 1 && past[0] === `Notes Questions: ${what.slice(0, 2).join(', ')} and 3 more / Tess Team / Put Back` && same(stored.history[0].what, what) && what.length === 5, JSON.stringify({ past, what: stored.history[0]?.what }))
+  check('History passes axe', (await axe(p)).length === 0, (await axe(p)).join(' | '))
+
+  // ---- It holds: for the team after a reload, and for a visitor
+  await p.reload({ waitUntil: 'load' }); await p.waitForTimeout(1800)
+  await fromSheet(p)
+  await pane(p, 'notes')
+  await p.locator(`${W} [data-sets-pane="notes"] [data-sets-open]`).click(); await p.waitForTimeout(1200)
+  await p.locator(`${W} .ss-window__heading`).click(); await p.waitForTimeout(300)
+  check('after a reload the team’s list is the saved one, with the hidden one still marked, and Notes shows it', same((await rows(p)).map((row) => [row.id, row.hidden]), staged.map((row) => [row.id, row.hidden])) && same(await inNotes(p), expected), JSON.stringify((await rows(p)).slice(0, 3)))
+  check('the team: no errors on the console', A.wrong(t).length === 0, A.wrong(t).slice(0, 4).join(' | '))
+  const v = await A.open(browser, { device: 'desktop', base: BASE, goto: false })
+  await v.ctx.addInitScript(([key, value]) => { if (!localStorage.getItem(key)) localStorage.setItem(key, value) }, [KEPT, JSON.stringify(stored)])
+  await v.page.goto(`${BASE}?still&empty&open=notes`, { waitUntil: 'load', timeout: 90000 })
+  await v.page.waitForTimeout(2200)
+  const seen = await inNotes(v.page)
+  check('a visitor’s Notes is the saved list: the new question, the changed one, in the saved order', same(seen, expected) && seen.includes('Is this question new?'), JSON.stringify(seen.slice(0, 3)))
+  check('…with nothing of the hidden one or the deleted one, and no Settings', !seen.includes(hidden.title) && !seen.includes(removed.title) && (await v.page.locator(W).count()) === 0)
+  await v.page.locator(`${WIN('notes')} .faq-row`, { hasText: 'What is Shrug, in a line?' }).click(); await v.page.waitForTimeout(500)
+  const answer = await v.page.evaluate((N) => [...document.querySelectorAll(`${N} .faq__answer p, ${N} .faq__answer`)].map((el) => el.textContent.trim()).filter(Boolean), WIN('notes'))
+  check('…and the changed answer is what a visitor reads, in its two paragraphs', answer.some((words) => /A first paragraph\./.test(words)) && answer.some((words) => /And a second\./.test(words)), JSON.stringify(answer.slice(0, 3)))
+  check('a visitor: no errors on the console', A.wrong(v).length === 0, A.wrong(v).slice(0, 4).join(' | '))
+  await v.ctx.close()
+
+  // ---- Put Back
+  await pane(p, 'history')
+  await p.locator(`${W} [data-sets-pane="history"] [data-sets-saved] button`).first().click(); await p.waitForTimeout(700)
+  check('Put Back stages the list as it was before the save: it is not saved until Save', /changes not saved \[Discard \| Save\]$/.test((await unsavedBar(p)) ?? '') && (await kept(p)).versions[LIST] === 1, String(await unsavedBar(p)))
+  await pane(p, 'notes')
+  check('…the list and Notes are as they were built, for whoever put it back', same((await rows(p)).map((row) => [row.id, row.title, row.hidden]), built.map((row) => [row.id, row.title, row.hidden])) && same(await inNotes(p), notes), JSON.stringify((await titles(p)).slice(0, 2)))
+  await p.locator(`${W} [data-sets-save]`).click(); await p.waitForTimeout(900)
+  stored = await kept(p)
+  await pane(p, 'history')
+  past = await saves(p)
+  check('…and saved, it is one more line of History: nothing is taken out of it', stored.versions[LIST] === 2 && past.length === 2 && /Removed “Is this question new\?”/.test(stored.history[0].what.join(' ')) && same(stored.saved[LIST].map((item) => item.id), built.map((row) => row.id)), JSON.stringify({ past, v: stored.versions }))
+  await t.ctx.close()
+
+  // ---- An Editor
+  t = await A.open(browser, { device: 'desktop', base: BASE, goto: false })
+  p = t.page
+  await t.ctx.addInitScript(([key, value]) => { if (!localStorage.getItem(key)) localStorage.setItem(key, value) }, [KEPT, JSON.stringify(stored)])
+  await p.goto(`${BASE}?still&empty`, { waitUntil: 'load', timeout: 90000 }); await p.waitForTimeout(1500)
+  await logIn(p, EDITOR)
+  await fromSheet(p)
+  await pane(p, 'notes')
+  check('an Editor: who sees Notes is not theirs to change, and what Notes shows is: the list is there, with its Add', (await p.locator(`${W} select[data-sees="notes"]`).isDisabled()) && (await rows(p)).length === built.length && (await p.locator(`${BOX} [data-sets-add]`).isEnabled()), JSON.stringify((await rows(p)).length))
+  await open(p, built[1].id)
+  await type(p, 'question', 'An Editor’s question?')
+  await p.locator(`${W} [data-sets-save]`).click(); await p.waitForTimeout(900)
+  stored = await kept(p)
+  check('an Editor: a change of theirs is saved, under their name', stored.versions[LIST] === 3 && stored.saved[LIST][1].question === 'An Editor’s question?' && stored.history[0].by === 'Eddie Editor' && same(stored.history[0].what, ['Changed “An Editor’s question?”']), JSON.stringify(stored.history[0]))
+  await pane(p, 'history')
+  past = await saves(p)
+  check('an Editor: putting a list back is theirs too', past.length === 3 && past.every((row) => / \/ Put Back$/.test(row)), JSON.stringify(past))
+  // ---- An app with no list
+  await pane(p, 'workspace')
+  const none = await p.evaluate((W) => ({ says: document.querySelector(`${W} [data-sets-pane="workspace"] [data-sets-nothing]`)?.textContent.trim() ?? null, lists: document.querySelectorAll(`${W} [data-sets-pane="workspace"] [data-sets-list]`).length }), W)
+  check('an app whose things cannot be changed in Settings yet says so, and has no list', /^What WS shows cannot be changed here yet\.$/.test(none.says ?? '') && none.lists === 0, JSON.stringify(none))
+  check('an Editor: no errors on the console', A.wrong(t).length === 0, A.wrong(t).slice(0, 4).join(' | '))
+  await t.ctx.close()
+
+  await browser.close()
+  console.log(failed ? `\n${failed} failed` : '\nall passed')
+  process.exit(failed ? 1 : 0)
+})().catch((e) => { console.error(e); process.exit(1) })
