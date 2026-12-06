@@ -101,6 +101,25 @@ export function database() {
         if (values.length !== 2 || typeof values[0] !== 'string' || !Number.isInteger(values[1])) throw new Error('History is asked for by a name and how many')
         return db.changes.filter((row) => row.key === values[0]).sort((a, b) => b.id - a.id).slice(0, values[1]).map(({ id, at, saved_by, version, was, became }) => ({ id, ms: at, saved_by, version, was, became }))
       }
+      // ---- The lists of things Settings edits (api/_lib/items.ts): pieces whose names begin alike, read together
+      /** LIKE, as Postgres reads it: % is any run of characters, _ any one. */
+      const like = (pattern) => new RegExp(`^${pattern.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/%/g, '.*').replace(/_/g, '.')}$`, 's')
+      if (/^SELECT key, value, version FROM content WHERE key LIKE \$1::text$/.test(statement)) {
+        if (!db.content) throw none('content')
+        if (values.length !== 1 || typeof values[0] !== 'string') throw new Error('pieces are asked for by what their names are like')
+        return [...db.content].filter(([key]) => like(values[0]).test(key)).map(([key, row]) => ({ key, value: row.value, version: row.version }))
+      }
+      if (/^SELECT id, \(extract\(epoch FROM at\) \* 1000\)::float8 AS ms, saved_by, key, version, was, became\s+FROM changes\s+WHERE key LIKE \$1::text\s+ORDER BY id DESC\s+LIMIT \$2::integer$/.test(statement)) {
+        if (!db.changes) throw none('changes')
+        if (values.length !== 2 || typeof values[0] !== 'string' || !Number.isInteger(values[1])) throw new Error('History is asked for by what the names are like and how many')
+        return db.changes.filter((row) => like(values[0]).test(row.key)).sort((a, b) => b.id - a.id).slice(0, values[1]).map(({ id, at, saved_by, key, version, was, became }) => ({ id, ms: at, saved_by, key, version, was, became }))
+      }
+      if (/^SELECT key, was FROM changes WHERE id = \$1::bigint$/.test(statement)) {
+        if (!db.changes) throw none('changes')
+        // (a save's number, as the digits it is: anything else Postgres would not read as a bigint)
+        if (values.length !== 1 || typeof values[0] !== 'string' || !/^\d+$/.test(values[0])) throw new Error('a save is asked for by its number')
+        return db.changes.filter((row) => String(row.id) === values[0]).map(({ key, was }) => ({ key, was }))
+      }
       throw new Error(`a statement the server is not known to make: ${statement.slice(0, 80)}`)
     },
     /** What Neon's address answers, over HTTP, to its own driver: the rows as text with what type each column is, or Postgres's refusal. */

@@ -4,7 +4,8 @@
 // database, runs the very statements the server sends through psql, and drops it again. Held here: the tables
 // are made, and making them twice does nothing; a piece is saved, read and saved again; a save made from a
 // version that no longer stands is not kept; two saves in the same moment, from the same version, are never
-// both kept (the second waits for the first, and is then refused); and History has what was kept and nothing else.
+// both kept (the second waits for the first, and is then refused); History has what was kept and nothing else;
+// and the lists of things (pieces whose names begin alike) are read together, with their History, and one save by its number.
 //
 // It is not part of `npm test`, because it needs a Postgres to run on (16 or later: psql's \bind) and somebody
 // who may make a database there. Whoever changes one of the statements should run it:
@@ -89,6 +90,19 @@ await wait(700)
 const other = psql(bound(ASKS.save, ['new', '"b"', 0, 'Second', 'rec2', 'null']))
 firstSaid = await first
 check('two first saves at once: one is kept', other === '|' && /^1\|\d+/.test(firstSaid) && psql(bound(ASKS.now, ['new'])) === '"a"|1', JSON.stringify({ other, firstSaid }))
+// The lists of things Settings edits (api/_lib/items.ts): pieces whose names begin alike, read together
+const list = (name, value, from, was, by = 'Olive') => psql(bound(ASKS.save, [`items:${name}`, JSON.stringify(value), from, by, 'rec1', JSON.stringify(was)]))
+list('notes.questions', { items: [{ id: 'a', shown: true }] }, 0, { items: [] })
+list('youtube.videos', { items: [{ id: 'v', shown: false }] }, 0, { items: [{ id: 'v', shown: true }] }, 'Ed')
+got = list('notes.questions', { items: [{ id: 'a', shown: true }, { id: 'b', shown: true }] }, 1, { items: [{ id: 'a', shown: true }] })
+const all = psql(bound(ASKS.all, ['items:%'])).split('\n').sort()
+check('every piece whose name begins as a list’s does is read together, each with its version, and no other piece', all.length === 2 && /^items:notes\.questions\|\{"items": \[\{"id": "a", "shown": true\}, \{"id": "b", "shown": true\}\]\}\|2$/.test(all[0]) && /^items:youtube\.videos\|.*\|1$/.test(all[1]), JSON.stringify(all))
+const latest = psql(bound(ASKS.latest, ['items:%', 60])).split('\n')
+check('their History is read together, newest first, each save with its piece, and none of another piece’s', latest.length === 3 && /^\d+\|\d+(\.\d+)?\|Olive\|items:notes\.questions\|2\|/.test(latest[0]) && /\|Ed\|items:youtube\.videos\|1\|/.test(latest[1]) && /\|Olive\|items:notes\.questions\|1\|/.test(latest[2]) && !latest.some((row) => /\|apps\||\|other\||\|new\|/.test(row)), JSON.stringify(latest))
+check('…and only so many', psql(bound(ASKS.latest, ['items:%', 2])).split('\n').length === 2)
+const number = /^2\|(\d+)$/.exec(got)?.[1] ?? ''
+check('one save is had by its number: its piece, and what that held before it', psql(bound(ASKS.one, [number])) === 'items:notes.questions|{"items": [{"id": "a", "shown": true}]}', psql(bound(ASKS.one, [number])))
+check('…and a number there is no save of is no row', psql(bound(ASKS.one, ['999999'])) === '')
 psql(`DROP DATABASE ${DB};`, 'postgres')
 rmSync(out, { recursive: true, force: true })
 console.log(failed ? `\n${failed} failed` : '\nall passed')
