@@ -30,6 +30,8 @@ export interface Field {
   required?: boolean
   /** A choice: what can be chosen, in the order the control lists them. */
   choices?: readonly { id: string; name: string }[]
+  /** A link that has to be one of a kind (`KINDS_OF_LINK`): a video on YouTube, say. */
+  of?: LinkOf
   /** A line under the field, for whoever fills it in. */
   hint?: string
   /** What the empty field shows. */
@@ -64,6 +66,27 @@ export interface Collection {
 export type Value = string | number | boolean
 /** One thing in a list: its id, which never changes; whether the site shows it; and its fields. */
 export type Item = { id: string; shown: boolean } & Record<string, Value>
+
+/** A video's id on YouTube, from any of the addresses YouTube gives for it; or null. */
+export function youtubeId(address: string): string | null {
+  const found = /^https?:\/\/(?:www\.|m\.|music\.)?(?:youtube\.com\/(?:watch\?(?:[^#\s]*&)?v=|embed\/|shorts\/|live\/|v\/)|youtu\.be\/)([A-Za-z0-9_-]{11})(?:[?&#/].*)?$/i.exec(address.trim())
+  return found ? found[1]! : null
+}
+
+/** What is on Spotify at an address: an episode, a playlist, a show, an album or a track, and its id; or null. */
+export function spotifyOf(address: string): { kind: 'episode' | 'playlist' | 'show' | 'album' | 'track'; id: string } | null {
+  const found = /^https?:\/\/open\.spotify\.com\/(?:intl-[a-z-]+\/)?(?:embed\/)?(episode|playlist|show|album|track)\/([A-Za-z0-9]{10,40})(?:[?#/].*)?$/i.exec(address.trim())
+  return found ? { kind: found[1]!.toLowerCase() as 'episode', id: found[2]! } : null
+}
+
+/** The kinds a link can be made to be, and how the form says so. */
+export const KINDS_OF_LINK = {
+  youtube: { is: (address: string) => !!youtubeId(address), says: 'is a video’s address on YouTube: https://www.youtube.com/watch?v=…' },
+  spotify: { is: (address: string) => !!spotifyOf(address), says: 'is an address on Spotify: https://open.spotify.com/…' },
+  'spotify-episode': { is: (address: string) => spotifyOf(address)?.kind === 'episode', says: 'is an episode’s address on Spotify: https://open.spotify.com/episode/…' },
+  'spotify-playlist': { is: (address: string) => spotifyOf(address)?.kind === 'playlist', says: 'is a playlist’s address on Spotify: https://open.spotify.com/playlist/…' },
+} as const
+export type LinkOf = keyof typeof KINDS_OF_LINK
 
 /** Limits that hold where a field does not say. */
 const MOST = { text: 200, long: 6000, link: 600, picture: 600 } as const
@@ -109,7 +132,15 @@ function fieldOf(field: Field, raw: unknown): { value: Value } | { problem: stri
   const most = field.max ?? MOST[field.kind]
   if (value.length > most) return { problem: `${name} is too long: ${value.length} characters, and it can be ${most}.` }
   if ((field.kind === 'link' || field.kind === 'picture') && !isAddress(value)) return { problem: `${name} is an address: it begins https://` }
+  if (field.kind === 'link' && field.of && !KINDS_OF_LINK[field.of].is(value)) return { problem: `${name} ${KINDS_OF_LINK[field.of].says}` }
   return { value }
+}
+
+/** What is wrong with what a field holds, for the form to say under it as it is typed; or null. (A field that
+ * is needed and still empty is not said to be wrong until the list is saved.) */
+export function fieldProblem(field: Field, raw: unknown): string | null {
+  const got = fieldOf({ ...field, required: false }, raw)
+  return 'problem' in got ? got.problem : null
 }
 
 export type Checked = { items: Item[] } | { problem: string; item?: string; field?: string }

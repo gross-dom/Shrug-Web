@@ -143,7 +143,14 @@ export const FAQS: Faq[] = [
  * the new FAQ items (What is Shrug.VIP?)". Until then the item was "What’s New in Shrug V", and led to the
  * fund's question on what is different about Shrug V). It is found by its words: -1 once the question is
  * gone or reworded, and then the menu does not offer it. */
-export const WHAT_IS_VIP = FAQS.findIndex((faq) => /^what is shrug\.vip\?$/i.test(faq.question))
+export let WHAT_IS_VIP = FAQS.findIndex((faq) => /^what is shrug\.vip\?$/i.test(faq.question))
+
+/** The questions as Shrug's team has set them in Settings (src/content/notes.ts): written over the list
+ * above, in place, so that everything that reads it reads these. */
+export function drawFaqs(next: Faq[]) {
+  FAQS.splice(0, FAQS.length, ...next)
+  WHAT_IS_VIP = FAQS.findIndex((faq) => /^what is shrug\.vip\?$/i.test(faq.question))
+}
 
 // ---- The fund's own answers, kept ----
 //

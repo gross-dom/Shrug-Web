@@ -4,6 +4,7 @@ import type { Level } from '../../store/shared/events'
 import { Window } from '../kit/window'
 import { account, ACCOUNT_DEMO, isOwner, isTeam } from '../os/account'
 import { APPS, type AppId } from '../os/apps'
+import { collectionOf, collectionsOf, content, discardLists, editable, loadLists, putBackSave, saveLists, unsavedCount, type Saved } from '../os/content'
 import { formatter } from '../os/dates'
 import { dockPoint } from '../os/dom'
 import { useThen } from '../os/era'
@@ -13,6 +14,7 @@ import { useStore } from '../os/store'
 import { focusWindow, openApp } from '../os/wm'
 import { EraNotYet } from './EraNotYet'
 import { folded } from './fold'
+import { ItemPane, ItemsBox } from './settings-items'
 import { SearchField, SideLabel } from './ui'
 import '../styles/desk/settings.css'
 
@@ -33,7 +35,10 @@ import '../styles/desk/settings.css'
 // History, with the controls there and not theirs to work. In the demo a save is kept in the browser; on the
 // real site the server keeps it for everybody, and says so when it has not (os/settings.ts).
 
-type Pane = 'apps' | 'history' | AppId
+/** What the pane shows: every app, History, one app, or one thing of one of an app's lists. */
+type Pane = 'apps' | 'history' | AppId | { list: string; item: string }
+/** The app a pane is of, if it is of one. */
+const appOf = (pane: Pane): AppId | null => (typeof pane === 'object' ? ((collectionOf(pane.list)?.app as AppId | undefined) ?? null) : pane === 'apps' || pane === 'history' ? null : pane)
 
 const launch = (id: AppId) => (openApp(id, dockPoint(id)), focusWindow(id))
 
@@ -75,7 +80,7 @@ function AppsPane({ show }: { show: (pane: Pane) => void }) {
       <h2 id="sets-apps" className="sets-h">
         Apps
       </h2>
-      <p className="sets-lede">{owner ? 'Choose who sees each app. To see the desk as they will, choose them under View desk as. Nobody else sees a change until you save it.' : 'Who sees each app. To see the desk as they do, choose them under View desk as. Only an Owner can change who sees an app.'}</p>
+      <p className="sets-lede">{owner ? 'Choose who sees each app, and open one to change what it shows. To see the desk as they will, choose them under View desk as. Nobody else sees a change until you save it.' : 'Who sees each app. Open one to change what it shows. To see the desk as they do, choose them under View desk as. Only an Owner can change who sees an app.'}</p>
       <div className="sets-box" role="list">
         {SETTABLE.map((id) => (
           <div key={id} className="sets-row" role="listitem" data-sets-app={id}>
@@ -98,6 +103,8 @@ function AppPane({ id, show }: { id: AppId; show: (pane: Pane) => void }) {
   const spec = APPS[id]
   // (it opens for them as the desk stands: an app set for no one, or looked at as someone it is not for, is not there to open)
   const there = useStore(settings, () => mayOpen(id) === true)
+  // (what the app shows that can be edited here: the lists that have both their halves, os/content.ts)
+  const lists = collectionsOf(id).filter((collection) => editable(collection.id))
   return (
     <section className="sets-pane" data-sets-pane={id} aria-labelledby="sets-app">
       <button type="button" className="sets-back" onClick={() => show('apps')}>
@@ -130,6 +137,14 @@ function AppPane({ id, show }: { id: AppId; show: (pane: Pane) => void }) {
           </button>
         </div>
       </div>
+      {lists.map((collection) => (
+        <ItemsBox key={collection.id} id={collection.id} open={(item) => show({ list: collection.id, item })} />
+      ))}
+      {!lists.length && (
+        <p className="sets-note" data-sets-nothing>
+          What {spec.name} shows cannot be changed here yet.
+        </p>
+      )}
     </section>
   )
 }
@@ -139,6 +154,9 @@ const when = formatter({ month: 'short', day: 'numeric', hour: 'numeric', minute
 /** What was saved, the newest first; any of it can be put back. */
 function HistoryPane() {
   const history = useStore(settings, (s) => s.history)
+  const saves = useStore(content, (s) => s.history)
+  // (who sees an app, and what an app shows, in the one list: the newest first)
+  const all = useMemo(() => [...history.map((change) => ({ at: change.at, change })), ...saves.map((save) => ({ at: save.at, save }))].sort((a, b) => b.at - a.at), [history, saves])
   const owner = useStore(account, isOwner)
   // (a change can be put back where putting it back would change something: the app is not as it was before it)
   const now = useStore(settings, (s) => SETTABLE.map((id) => seesOf(id, s)).join(' '))
@@ -148,11 +166,30 @@ function HistoryPane() {
       <h2 id="sets-history" className="sets-h">
         History
       </h2>
-      <p className="sets-lede">{owner ? 'Every saved change, the newest first. Put Back sets an app as it was before the change; it is saved like any other.' : 'Every saved change, the newest first.'}</p>
-      {history.length ? (
+      <p className="sets-lede">Every saved change, the newest first. Put Back sets a thing as it was before the change; it is saved like any other.</p>
+      {all.length ? (
         <div className="sets-box" role="list">
-          {history.map((change: Change) => (
-            <div key={change.id} className="sets-row sets-row--tall" role="listitem" data-sets-change={change.app}>
+          {all.map((one) =>
+            'save' in one ? (
+              <SaveRow key={`save-${one.save.id}`} save={one.save} />
+            ) : (
+              <ChangeRow key={one.change.id} change={one.change} owner={owner} stands={stands[one.change.app]} />
+            ),
+          )}
+        </div>
+      ) : (
+        <p className="sets-empty" role="status">
+          Nothing has been saved yet.
+        </p>
+      )}
+    </section>
+  )
+}
+
+/** One saved change to who sees an app. */
+function ChangeRow({ change, owner, stands }: { change: Change; owner: boolean; stands: Sees }) {
+  return (
+            <div className="sets-row sets-row--tall" role="listitem" data-sets-change={change.app}>
               <span className="sets-row__icon">
                 <AppIcon id={change.app} />
               </span>
@@ -164,27 +201,51 @@ function HistoryPane() {
                   {change.by} · {when.format(change.at)}
                 </span>
               </span>
-              <button type="button" className="sets-btn" disabled={!owner || stands[change.app] === change.from} onClick={() => putBack(change.id)}>
+              <button type="button" className="sets-btn" disabled={!owner || stands === change.from} onClick={() => putBack(change.id)}>
                 Put Back
               </button>
             </div>
-          ))}
-        </div>
-      ) : (
-        <p className="sets-empty" role="status">
-          Nothing has been saved yet.
-        </p>
-      )}
-    </section>
+  )
+}
+
+/** One save of one of an app's lists: what it changed, and a way to put the list back as it was before it. */
+function SaveRow({ save }: { save: Saved }) {
+  const collection = collectionOf(save.collection)
+  if (!collection) return null
+  const app = collection.app as AppId
+  const said = save.what.length > 2 ? `${save.what.slice(0, 2).join(', ')} and ${save.what.length - 2} more` : save.what.join(', ')
+  return (
+    <div className="sets-row sets-row--tall" role="listitem" data-sets-saved={save.collection}>
+      <span className="sets-row__icon">
+        <AppIcon id={app} />
+      </span>
+      <span className="sets-change">
+        <span className="sets-change__what" title={save.what.join('\n')}>
+          <b>{APPS[app].name}</b> {collection.name}: {said || 'Saved'}
+        </span>
+        <span className="sets-change__who">
+          {save.by} · {when.format(save.at)}
+        </span>
+      </span>
+      <button type="button" className="sets-btn" onClick={() => void putBackSave(save.id)}>
+        Put Back
+      </button>
+    </div>
   )
 }
 
 /** What is changed and not saved, with Save and Discard: at the pane's foot for as long as there is any. On the
  * real site it is also where a save that the server did not keep is spoken of. */
 function Unsaved() {
-  const count = useStore(settings, (s) => unsaved(s).length)
-  const saving = useStore(settings, (s) => s.saving)
-  const said = useStore(settings, (s) => s.said)
+  const sees = useStore(settings, (s) => unsaved(s).length)
+  const things = useStore(content, (s) => unsavedCount(s))
+  const count = sees + things
+  const savingSees = useStore(settings, (s) => s.saving)
+  const savingThings = useStore(content, (s) => s.saving)
+  const saving = savingSees || savingThings
+  const saidSees = useStore(settings, (s) => s.said)
+  const saidThings = useStore(content, (s) => s.said)
+  const said = saidSees ?? saidThings
   if (!count && !said) return null
   return (
     <div className="sets-unsaved" data-sets-unsaved={count} role="status">
@@ -196,11 +257,11 @@ function Unsaved() {
         )}
         {count ? (count === 1 ? '1 change not saved' : `${count} changes not saved`) : null}
       </span>
-      <button type="button" className="sets-btn" data-sets-discard disabled={saving} onClick={discard}>
+      <button type="button" className="sets-btn" data-sets-discard disabled={saving} onClick={() => (discard(), discardLists())}>
         {count ? 'Discard' : 'OK'}
       </button>
       {count > 0 && (
-        <button type="button" className="sets-btn sets-btn--go" data-sets-save disabled={saving} onClick={() => void save()}>
+        <button type="button" className="sets-btn sets-btn--go" data-sets-save disabled={saving} onClick={() => void (async () => (await save(), await saveLists()))()}>
           {saving ? 'Saving…' : 'Save'}
         </button>
       )}
@@ -242,14 +303,20 @@ function Body() {
   const set = useStore(settings, (s) => SETTABLE.map((id) => seesOf(id, s)).join(' '))
   const sees = set.split(' ') as Sees[]
   // A pane begins at its top
+  const at = typeof pane === 'object' ? `${pane.list} ${pane.item}` : pane
   useEffect(() => {
     if (scroll.current) scroll.current.scrollTop = 0
-  }, [pane])
-  // On the real site, what is set is the server's to say: it is asked as the window opens (os/settings.ts)
-  useEffect(() => void load(), [])
-  const kept = useStore(settings, (s) => s.kept)
-  const row = (id: Pane, name: string, icon: JSX.Element, says?: string) => (
-    <button key={id} type="button" className="side-item sets-side" aria-current={pane === id || undefined} data-sets-go={id} onClick={() => setPane(id)}>
+  }, [at])
+  // On the real site, what is set is the server's to say: it is asked as the window opens (os/settings.ts,
+  // os/content.ts)
+  useEffect(() => void (load(), loadLists()), [])
+  const keptSees = useStore(settings, (s) => s.kept)
+  const keptThings = useStore(content, (s) => s.kept)
+  const kept = keptSees === false || keptThings === false ? false : keptSees
+  // (how many things each app has that are changed and not saved, for the word at the end of its row)
+  const drafted = useStore(content, (s) => Object.keys(s.draft).map((id) => collectionOf(id)?.app).join(' '))
+  const row = (id: 'apps' | 'history' | AppId, name: string, icon: JSX.Element, says?: string) => (
+    <button key={id} type="button" className="side-item sets-side" aria-current={pane === id || appOf(pane) === id || undefined} data-sets-go={id} data-sets-drafted={drafted.split(' ').includes(id) || undefined} onClick={() => setPane(id)}>
       <span className="side-item__icon">{icon}</span>
       <span className="side-item__name">{name}</span>
       {says && <span className="side-item__count">{says}</span>}
@@ -288,7 +355,7 @@ function Body() {
       body={{ className: 'sets__body' }}
     >
       <div ref={scroll} className="sets__scroll scrolls" tabIndex={-1} data-autofocus>
-        {pane === 'apps' ? <AppsPane show={setPane} /> : pane === 'history' ? <HistoryPane /> : <AppPane id={pane} show={setPane} />}
+        {pane === 'apps' ? <AppsPane show={setPane} /> : pane === 'history' ? <HistoryPane /> : typeof pane === 'object' ? <ItemPane key={at} list={pane.list} item={pane.item} back={() => setPane(appOf(pane) ?? 'apps')} /> : <AppPane id={pane} show={setPane} />}
         {ACCOUNT_DEMO ? <p className="sets-demo">This is the demo: what you save is kept in this browser, and goes nowhere else.</p> : kept === false ? <p className="sets-demo">There is nowhere to keep a change yet: the site’s database has not been set up.</p> : null}
       </div>
       <Unsaved />

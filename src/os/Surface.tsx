@@ -53,6 +53,7 @@ import { EraReboot } from './EraReboot'
 import { SanFrancisco } from './SanFrancisco'
 import { saver } from './saver'
 import { ScreenSaver } from './ScreenSaver'
+import { rev } from './content'
 import { useStore } from './store'
 import { setTitle } from './title'
 import { activeApp, BENCH, DESK_ICONS, leftPlaces, UP_THE_LEFT, deskHolds, deskPlaces, deskRows, deskTall, focusWindow, openApp, tileRect, turnedAway, wm } from './wm'
@@ -129,6 +130,13 @@ const ALSO_ON_DESK = ['photobooth', 'spotify', 'youtube', 'netflix', 'modretro',
 // (and Netflix, beside YouTube: Dom, 3 Dec)
 const ON_DESK = 3 + (['youtube', 'netflix'] as const).filter((id) => !held(id)).length
 deskHolds(ON_DESK)
+
+/** An app's window, begun again whenever a list it is drawn from has been drawn anew (os/content.ts, `rev`):
+ * what Shrug's team sets in Settings is written over an app's own data, and the app reads it as it opens. */
+function Drawn({ id, Body }: { id: AppId; Body: () => JSX.Element }) {
+  const times = useStore(rev, (r) => r[id] ?? 0)
+  return <Body key={times} />
+}
 
 function useDesk(): DeskItem[] {
   const then = useStore(era, (e) => e.is === '2002')
@@ -662,7 +670,7 @@ export default function Surface() {
                     </div>
                   )}
                 >
-                  <Body />
+                  <Drawn id={id} Body={Body} />
                 </Boundary>
               </WindowFrame>
             )

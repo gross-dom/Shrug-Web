@@ -1,0 +1,313 @@
+import { ArrowDown, ArrowUp, ChevronRight, GripVertical } from 'lucide-react'
+import { useEffect, useId, useMemo, useRef, useState, type DragEvent } from 'react'
+import { fieldProblem } from '../../store/shared/content'
+import { APPS, type AppId } from '../os/apps'
+import { addItem, collectionOf, content, listOf, moveItem, removeItem, savedOf, setField, setShown, titleOf, type Collection, type Field, type Item, type Value } from '../os/content'
+import { dockPoint } from '../os/dom'
+import { mayOpen, settings } from '../os/settings'
+import { useStore } from '../os/store'
+import { focusWindow, openApp } from '../os/wm'
+
+// The part of Settings that edits what an app shows (Dom's voice note of 4 Dec, and his note of 6 Dec: "Niv
+// needs to be able to add/change/delete/re-arrange/and view"). An app's things are lists (os/content.ts): here
+// is a list's box, a row to each thing, which can be added to, dragged into another order and opened; and the
+// pane for one thing, its fields in grouped boxes as a pane of System Settings has them, drawn from the list's
+// own fields (store/shared/lists), so that every list is edited the same way and none can be given anything
+// its app cannot draw. A change is drawn at once in the real app beside this window, and is nobody else's
+// until it is saved.
+
+/** A list as it stands at the window, and as it was last saved: read as their words, so that a row is drawn again only when it changes. */
+function useList(id: string): { items: Item[]; saved: Item[] } {
+  const now = useStore(content, (s) => JSON.stringify(listOf(id, s)))
+  const was = useStore(content, (s) => JSON.stringify(savedOf(id, s)))
+  return useMemo(() => ({ items: JSON.parse(now) as Item[], saved: JSON.parse(was) as Item[] }), [now, was])
+}
+
+/** One list of an app's: its things, a row each. */
+export function ItemsBox({ id, open }: { id: string; open: (item: string) => void }) {
+  const collection = collectionOf(id)!
+  const { items, saved } = useList(id)
+  const head = useId()
+  const [dragged, setDragged] = useState<string | null>(null)
+  /** Where what is dragged would land: before the row at this place (the list's length: after the last). */
+  const [over, setOver] = useState<number | null>(null)
+  const was = useMemo(() => new Map(saved.map((item, i) => [item.id, { at: i, as: JSON.stringify(item) }])), [saved])
+  const full = items.length >= collection.most
+
+  const dragOver = (e: DragEvent, i: number) => {
+    if (!dragged) return
+    e.preventDefault()
+    e.dataTransfer.dropEffect = 'move'
+    const box = e.currentTarget.getBoundingClientRect()
+    setOver(e.clientY < box.top + box.height / 2 ? i : i + 1)
+  }
+  const drop = (e: DragEvent) => {
+    e.preventDefault()
+    const from = items.findIndex((item) => item.id === dragged)
+    if (dragged && over !== null && from >= 0) moveItem(id, dragged, over > from ? over - 1 : over)
+    setDragged(null)
+    setOver(null)
+  }
+  return (
+    <section className="sets-items" data-sets-list={id} aria-labelledby={head}>
+      <header className="sets-items__head">
+        <h3 id={head} className="sets-sub">
+          {collection.name}
+        </h3>
+        <span className="sets-items__count" data-sets-count>
+          {items.length}
+        </span>
+        {!collection.closed && (
+          <button
+            type="button"
+            className="sets-btn"
+            data-sets-add
+            disabled={full}
+            title={full ? `${collection.name} can hold ${collection.most}` : undefined}
+            onClick={() => {
+              const made = addItem(id)
+              if (made) open(made)
+            }}
+          >
+            Add {collection.one}
+          </button>
+        )}
+      </header>
+      {items.length ? (
+        <div className="sets-box" role="list" onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setOver(null)}>
+          {items.map((item, i) => {
+            const title = titleOf(collection, item)
+            const before = was.get(item.id)
+            const changed = !before || before.as !== JSON.stringify(item)
+            const line = collection.line ? String(item[collection.line] ?? '') : ''
+            return (
+              <div
+                key={item.id}
+                className="sets-row sets-row--tall sets-item"
+                role="listitem"
+                data-sets-item={item.id}
+                data-hidden={!item.shown || undefined}
+                data-changed={changed || undefined}
+                data-dragged={dragged === item.id || undefined}
+                data-over={over === i ? 'before' : over === i + 1 && i === items.length - 1 ? 'after' : undefined}
+                draggable
+                onDragStart={(e) => {
+                  e.dataTransfer.effectAllowed = 'move'
+                  e.dataTransfer.setData('text/plain', title)
+                  setDragged(item.id)
+                }}
+                onDragOver={(e) => dragOver(e, i)}
+                onDrop={drop}
+                onDragEnd={() => (setDragged(null), setOver(null))}
+              >
+                <span className="sets-item__grip" aria-hidden>
+                  <GripVertical size={14} strokeWidth={2} />
+                </span>
+                <button type="button" className="sets-row__open sets-item__open" onClick={() => open(item.id)} aria-label={`${title}: edit`}>
+                  <span className="sets-item__words">
+                    <span className="sets-item__title">{title}</span>
+                    {line && <span className="sets-item__line">{line}</span>}
+                  </span>
+                </button>
+                {!item.shown && <span className="sets-item__says">Hidden</span>}
+                <span className="sets-item__moves">
+                  <button type="button" className="sets-move" disabled={i === 0} aria-label={`Move “${title}” up`} data-sets-up onClick={() => moveItem(id, item.id, i - 1)}>
+                    <ArrowUp size={13} strokeWidth={2.2} aria-hidden />
+                  </button>
+                  <button type="button" className="sets-move" disabled={i === items.length - 1} aria-label={`Move “${title}” down`} data-sets-down onClick={() => moveItem(id, item.id, i + 1)}>
+                    <ArrowDown size={13} strokeWidth={2.2} aria-hidden />
+                  </button>
+                </span>
+                <ChevronRight className="sets-item__more" size={14} strokeWidth={2.2} aria-hidden />
+              </div>
+            )
+          })}
+        </div>
+      ) : (
+        <p className="sets-note" role="status">
+          Nothing here yet.
+        </p>
+      )}
+      <p className="sets-note">
+        {collection.note ? `${collection.note} ` : ''}
+        Drag a row, or use its arrows, to re-arrange. Open one to change it.
+      </p>
+    </section>
+  )
+}
+
+/** A switch, as a row of System Settings ends in one. */
+function Switch({ on, label, set, name }: { on: boolean; label: string; set: (on: boolean) => void; name: string }) {
+  return (
+    <button type="button" className="sets-switch" role="switch" aria-checked={on} aria-label={label} data-sets-field={name} onClick={() => set(!on)}>
+      <span className="sets-switch__knob" aria-hidden />
+    </button>
+  )
+}
+
+/** The words a field is given, as tall as what is in them. */
+function Words({ field, value, set, labelled }: { field: Field; value: string; set: (value: string) => void; labelled: string }) {
+  const area = useRef<HTMLTextAreaElement>(null)
+  useEffect(() => {
+    const el = area.current
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = `${Math.min(420, Math.max(88, el.scrollHeight + 2))}px`
+  }, [value])
+  return <textarea ref={area} className="sets-words" aria-labelledby={labelled} data-sets-field={field.id} value={value} placeholder={field.placeholder} spellCheck onChange={(e) => set(e.target.value)} />
+}
+
+/** One field of a thing: its name at the left and its control at the right; or, for paragraphs, its name above them. */
+function FieldRow({ field, value, set }: { field: Field; value: Value; set: (value: Value) => void }) {
+  const label = useId()
+  const problem = value === '' ? null : fieldProblem(field, value)
+  const most = field.kind === 'text' || field.kind === 'long' ? field.max : undefined
+  const count = most && typeof value === 'string' && value.length > most * 0.8 ? `${value.length} / ${most}` : null
+  const under = (problem || field.hint || count) && (
+    <span className="sets-field__under" data-problem={problem ? true : undefined} role={problem ? 'alert' : undefined}>
+      {problem ?? field.hint}
+      {count && !problem && <span className="sets-field__count">{count}</span>}
+    </span>
+  )
+  if (field.kind === 'switch')
+    return (
+      <div className="sets-row sets-field">
+        <span id={label} className="sets-row__name">
+          {field.name}
+          {under}
+        </span>
+        <Switch on={value === true} label={field.name} name={field.id} set={set} />
+      </div>
+    )
+  if (field.kind === 'choice')
+    return (
+      <div className="sets-row sets-field">
+        <span id={label} className="sets-row__name">
+          {field.name}
+          {under}
+        </span>
+        <span className="sets-pop">
+          <span className="sets-pop__says" aria-hidden>
+            {field.choices?.find((choice) => choice.id === value)?.name ?? '—'}
+          </span>
+          <svg className="sets-pop__arrows" viewBox="0 0 8 12" width="8" height="12" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d="M1.5 4.2 4 1.7l2.5 2.5M1.5 7.8 4 10.3l2.5-2.5" />
+          </svg>
+          <select aria-labelledby={label} data-sets-field={field.id} value={String(value)} onChange={(e) => set(e.target.value)}>
+            {field.choices?.map((choice) => (
+              <option key={choice.id} value={choice.id}>
+                {choice.name}
+              </option>
+            ))}
+          </select>
+        </span>
+      </div>
+    )
+  if (field.kind === 'long')
+    return (
+      <div className="sets-field sets-field--long">
+        <span id={label} className="sets-field__name">
+          {field.name}
+        </span>
+        <Words field={field} value={String(value)} set={set} labelled={label} />
+        {under}
+      </div>
+    )
+  return (
+    <div className="sets-row sets-field sets-field--typed">
+      <span id={label} className="sets-field__name">
+        {field.name}
+      </span>
+      <span className="sets-field__control">
+        {field.kind === 'number' ? (
+          <input
+            className="sets-input"
+            type="number"
+            step="any"
+            aria-labelledby={label}
+            data-sets-field={field.id}
+            value={typeof value === 'number' && Number.isFinite(value) ? value : ''}
+            min={field.min}
+            max={field.max}
+            onChange={(e) => set(e.target.value === '' ? (field.min ?? 0) : Number(e.target.value))}
+          />
+        ) : (
+          <input className="sets-input" type="text" inputMode={field.kind === 'text' ? undefined : 'url'} aria-labelledby={label} data-sets-field={field.id} value={String(value)} placeholder={field.placeholder} spellCheck={field.kind === 'text'} autoComplete="off" onChange={(e) => set(e.target.value)} />
+        )}
+        {field.kind === 'picture' && typeof value === 'string' && value && !problem && <img className="sets-field__picture" src={value} alt="" loading="lazy" />}
+        {under}
+      </span>
+    </div>
+  )
+}
+
+/** One thing of a list: its fields, whether it is shown, a way to it in its app, and a way to be rid of it. */
+export function ItemPane({ list, item: itemId, back }: { list: string; item: string; back: () => void }) {
+  const collection = collectionOf(list) as Collection
+  const app = collection.app as AppId
+  const now = useStore(content, (s) => JSON.stringify(listOf(list, s).find((one) => one.id === itemId) ?? null))
+  const item = useMemo(() => JSON.parse(now) as Item | null, [now])
+  const isNew = useStore(content, (s) => !savedOf(list, s).some((one) => one.id === itemId))
+  const there = useStore(settings, () => mayOpen(app) === true)
+  // (it is gone: removed, or discarded before it was ever saved)
+  useEffect(() => {
+    if (!item) back()
+  }, [item, back])
+  if (!item) return null
+  const short = collection.fields.filter((field) => field.kind !== 'long')
+  const long = collection.fields.filter((field) => field.kind === 'long')
+  return (
+    <section className="sets-pane" data-sets-pane="item" data-sets-editing={item.id} aria-labelledby="sets-item">
+      <button type="button" className="sets-back" onClick={back}>
+        <ChevronRight size={14} strokeWidth={2.4} aria-hidden style={{ transform: 'scaleX(-1)' }} />
+        {APPS[app].name}
+      </button>
+      <h2 id="sets-item" className="sets-h">
+        {titleOf(collection, item)}
+      </h2>
+      <p className="sets-lede">
+        {isNew ? `A new ${collection.one} in ${APPS[app].name}.` : `One ${collection.one} in ${APPS[app].name}.`} What you change is drawn in the app at once, for you alone, until you save it.
+      </p>
+      {short.length > 0 && (
+        <div className="sets-box">
+          {short.map((field) => (
+            <FieldRow key={field.id} field={field} value={item[field.id] as Value} set={(value) => setField(list, item.id, field.id, value)} />
+          ))}
+        </div>
+      )}
+      {long.map((field) => (
+        <div key={field.id} className="sets-box">
+          <FieldRow field={field} value={item[field.id] as Value} set={(value) => setField(list, item.id, field.id, value)} />
+        </div>
+      ))}
+      <div className="sets-box">
+        <div className="sets-row">
+          <span className="sets-row__name">Shown on the site</span>
+          <Switch on={item.shown} label="Shown on the site" name="shown" set={(on) => setShown(list, item.id, on)} />
+        </div>
+      </div>
+      <p className="sets-note">Off, it is kept here and nobody is shown it: a way to prepare one out of sight.</p>
+      <div className="sets-box">
+        <div className="sets-row">
+          <span className="sets-row__name">{there ? 'See it in the app' : 'The app is not on the desk as it stands'}</span>
+          <button type="button" className="sets-btn" disabled={!there} onClick={() => (openApp(app, dockPoint(app)), focusWindow(app))}>
+            Open {APPS[app].name}
+          </button>
+        </div>
+      </div>
+      <div className="sets-foot">
+        <button
+          type="button"
+          className="sets-btn sets-btn--away"
+          data-sets-remove
+          onClick={() => {
+            removeItem(list, item.id)
+            back()
+          }}
+        >
+          Delete {collection.one}
+        </button>
+      </div>
+    </section>
+  )
+}
