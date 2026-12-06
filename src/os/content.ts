@@ -236,7 +236,7 @@ export const discardLists = () => content.set((s) => (Object.keys(s.draft).lengt
 // ---- The server (the real site)
 
 const SAID: Record<string, string> = {
-  changed: 'Someone else saved a change to this while you were here. Theirs is shown now. Check yours, then save again.',
+  changed: 'Someone else saved this list while you were here. Yours is still here, not saved: Save again to put yours in its place, or Discard to see theirs.',
   forbidden: 'You are not signed in as one of the team.',
   unkept: 'There is nowhere to keep a change yet.',
   collection: 'This version of the site does not know that list. Reload, and try again.',
