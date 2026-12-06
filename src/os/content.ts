@@ -420,3 +420,18 @@ export function begin() {
 
 /** For the checks: the lists there are, and whether each has both its halves. */
 export const halves = () => COLLECTIONS.map((collection: Collection) => ({ id: collection.id, desk: adapters.has(collection.id) }))
+
+/** For the checks (window.__shrugLists): every list read from its app, drawn back over it, and read again. A
+ * list whose two readings differ is one whose desk half loses something on the way; and one that the list's
+ * own limits would refuse as built could never be saved. */
+export function roundTrips() {
+  return [...adapters.values()].map((adapter) => {
+    const collection = collectionOf(adapter.id)!
+    const before = itemsIn(collection, adapter.built()) ?? []
+    adapter.draw(JSON.parse(JSON.stringify(before.filter((item) => item.shown))) as Item[])
+    const after = itemsIn(collection, adapter.built()) ?? []
+    const checked = checkItems(collection, before)
+    return { id: adapter.id, items: before.length, same: JSON.stringify(before) === JSON.stringify(after), ids: new Set(before.map((item) => item.id)).size === before.length, fits: 'problem' in checked ? checked.problem : true }
+  })
+}
+if (typeof window !== 'undefined') (window as unknown as { __shrugLists?: unknown }).__shrugLists = { halves, roundTrips }
