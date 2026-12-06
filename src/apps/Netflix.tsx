@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProp
 import { Check, ChevronDown, ChevronLeft, ChevronRight, Info, Play, Plus, X } from 'lucide-react'
 import { EDITIONS, editionOf } from '../data/editions'
 import type { Block, Inline } from '../data/faqs'
-import { FEATURED_FOR, LIBRARY, LIBRARY_TONES, MY_LIST, PICTURES } from '../data/netflix'
+import { addressOf, FEATURED_FOR, LIBRARY, LIBRARY_TONES, MY_LIST, PICTURES } from '../data/netflix'
 import { Window } from '../kit/window'
 import { askLogIn } from '../os/account'
 import { isOn } from '../os/address'
@@ -79,7 +79,9 @@ const begins = (blocks: Block[]) => {
   return first ? (first.kind === 'list' ? first.items.map(plain).join(' · ') : plain(first.parts)).replace(/\s+/g, ' ').trim() : ''
 }
 
-const TITLES: Title[] = EDITIONS.map((edition, n) => {
+/** The Library's titles as they stand now (read as the window is drawn: the team can change them in Settings,
+ * src/content/netflix.ts, and the window then begins again). */
+const titlesOf = (): Title[] => EDITIONS.map((edition, n) => {
   const head = edition.leaves.find((leaf) => leaf.kind === 'title')
   const pictures = PICTURES[edition.of]
   return {
@@ -89,8 +91,8 @@ const TITLES: Title[] = EDITIONS.map((edition, n) => {
     by: head?.kind === 'title' ? head.by : '',
     note: head?.kind === 'title' ? head.note : '',
     chapters: edition.leaves.flatMap((leaf) => (leaf.kind === 'chapter' ? [{ id: leaf.id, title: leaf.title, words: begins(leaf.blocks) }] : [])),
-    tile: pictures ? `${base}${pictures.tile}` : null,
-    hero: pictures ? `${base}${pictures.hero}` : null,
+    tile: pictures?.tile ? addressOf(pictures.tile, base) : null,
+    hero: pictures?.hero ? addressOf(pictures.hero, base) : null,
     tone: LIBRARY_TONES[n % LIBRARY_TONES.length]!,
   }
 })
@@ -121,6 +123,7 @@ interface Pop {
 function NetflixToday() {
   // One of the Library's, being read: the reader has the window until it is shut (its bar's way back, or Escape)
   const [reading, setReading] = useState<string | null>(null)
+  const [TITLES] = useState(titlesOf)
   const read = useReading(reading ? editionOf(reading) : null)
   /** A chapter to open it at, once its pages have been measured. */
   const [start, setStart] = useState<string | null>(null)

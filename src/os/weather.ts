@@ -30,7 +30,7 @@ export interface Place {
 const MET_ACCEPTED = true
 const WITH_MET = MET_ACCEPTED || import.meta.env.VITE_MET_NORWAY === '1'
 
-/** The places the window has. The first is the widget's. */
+/** The places the window has, in its order. The first, as the site was built, is the widget's (`WIDGET`). */
 export const PLACES: Place[] = (
   [
     { id: 'san-francisco', name: 'San Francisco', lat: 37.7749, lon: -122.4194, zone: 'America/Los_Angeles' },
@@ -39,6 +39,17 @@ export const PLACES: Place[] = (
     { id: 'london', name: 'London', lat: 51.5074, lon: -0.1278, zone: 'Europe/London', service: 'met' },
   ] satisfies Place[]
 ).filter((place: Place) => place.service !== 'met' || WITH_MET)
+
+/** The widget's place: San Francisco, whose name and clock the widget has written on it (os/SanFrancisco.tsx),
+ * whatever the window's places are set to in Settings. */
+const WIDGET: Place = { ...PLACES[0]! }
+
+/** The places as Shrug's team has set them in Settings (src/content/weather.ts): written over the list above,
+ * in place, so that everything that reads it reads these. A place of MET Norway's is left out, as above,
+ * should their terms be taken back. */
+export function drawPlaces(next: Place[]) {
+  PLACES.splice(0, PLACES.length, ...next.filter((place) => place.service !== 'met' || WITH_MET))
+}
 
 export interface Hour {
   /** When it starts and ends. */
@@ -236,6 +247,10 @@ function metDays(hours: (Hour & { span: number })[], zone: string): Day[] {
   return [...days.values()].map((one) => one.day).slice(0, 7)
 }
 
+/** What an answer is kept under: where the place is, its clock (which its week is read by), and whose forecast
+ * it is. A place whose whereabouts are changed in Settings is asked about again. */
+const where = (place: Place) => `${place.service ?? 'nws'}:${place.lat},${place.lon}:${place.zone}`
+
 /** Until when its last answer for a place is to be kept, by its own word (never less than ten minutes). */
 const metUntil = new Map<string, number>()
 
@@ -243,7 +258,7 @@ async function readMet(place: Place): Promise<Told> {
   const answer = await fetch(`https://api.met.no/weatherapi/locationforecast/2.0/complete?lat=${place.lat.toFixed(4)}&lon=${place.lon.toFixed(4)}`)
   if (!answer.ok) throw new Error(`weather: ${answer.status}`)
   const until = Date.parse(answer.headers.get('Expires') ?? '')
-  metUntil.set(place.id, Math.max(Date.now() + FRESH, Number.isNaN(until) ? 0 : until))
+  metUntil.set(where(place), Math.max(Date.now() + FRESH, Number.isNaN(until) ? 0 : until))
   const series = ((await answer.json()) as { properties?: { timeseries?: unknown } } | null)?.properties?.timeseries
   const all = (Array.isArray(series) ? (series as Raw[]) : []).map((entry) => metHour(entry, place)).filter((h): h is Hour & { span: number } => !!h)
   const upcoming = all.filter((h) => h.end > Date.now())
@@ -259,18 +274,18 @@ const kept = new Map<string, { told: Promise<Told>; at: number }>()
 const FRESH = 10 * 60_000
 
 /** What the service has for a place: now, hour by hour, and (with `week`) day by day. Asked again no more than every ten minutes. */
-export function readWeather(place: Place = PLACES[0]!, week = false): Promise<Told> {
+export function readWeather(place: Place = WIDGET, week = false): Promise<Told> {
   if (place.service === 'met') {
     // (one file has its hours and its week: it is asked for once, and not again before the time it gave)
-    const had = kept.get(place.id)
-    if (had && Date.now() < (metUntil.get(place.id) ?? had.at + FRESH)) return had.told
+    const had = kept.get(where(place))
+    if (had && Date.now() < (metUntil.get(where(place)) ?? had.at + FRESH)) return had.told
     const told = readMet(place)
-    kept.set(place.id, { told, at: Date.now() })
-    told.catch(() => kept.get(place.id)?.told === told && kept.delete(place.id))
+    kept.set(where(place), { told, at: Date.now() })
+    told.catch(() => kept.get(where(place))?.told === told && kept.delete(where(place)))
     return told
   }
-  const key = `${place.id}${week ? ':week' : ''}`
-  const had = kept.get(key) ?? (week ? undefined : kept.get(`${place.id}:week`))
+  const key = `${where(place)}${week ? ':week' : ''}`
+  const had = kept.get(key) ?? (week ? undefined : kept.get(`${where(place)}:week`))
   if (had && Date.now() - had.at < FRESH) return had.told
   const told = (async (): Promise<Told> => {
     const point = (await asJson(`https://api.weather.gov/points/${place.lat},${place.lon}`)) as { properties?: { forecastHourly?: unknown; forecast?: unknown } }

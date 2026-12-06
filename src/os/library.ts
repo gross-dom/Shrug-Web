@@ -1,5 +1,6 @@
 import { useContext } from 'react'
 import { LIBRARY, type Update } from '../../store/shared/rules'
+import { catalogueName } from '../data/editions'
 import { account, askLogIn, refreshAccount } from './account'
 import { backend, loadShop, shop, ShopSource } from './shop'
 import { useStore } from './store'
@@ -34,7 +35,9 @@ export interface Reading {
 const FREE: Reading = { state: 'free', points: 0 }
 
 const readingOf = (updates: Update[], title: string): Reading => {
-  const doc = updates.find((update) => update.group === LIBRARY && update.name.trim().toLowerCase() === title.trim().toLowerCase())
+  // (by the title it has now, or the one it was built with, should the team have renamed it in Settings)
+  const names = [title, catalogueName(title)].map((name) => name.trim().toLowerCase())
+  const doc = updates.find((update) => update.group === LIBRARY && names.includes(update.name.trim().toLowerCase()))
   if (!doc || doc.state === 'soon') return FREE
   if (doc.members) return { state: doc.state === 'open' ? 'open' : 'locked', points: 0, members: true, id: doc.id }
   if (doc.points <= 0) return FREE
