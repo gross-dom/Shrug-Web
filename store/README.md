@@ -16,8 +16,9 @@ everything else here.) Two pages and a small server:
   points and their address. (Updates, what Shrug writes to its LPs, are no longer shown here: they are
   being given a place of their own elsewhere. The server still has them: see below.)
 - **The server** (`api/`): signs members in, says who may see what, places orders and takes payments.
-  Everything is kept in the Shrug base in Airtable, but for one thing: what people do on the site, counted,
-  is kept in a small Postgres of its own (see The events store).
+  Everything is kept in the Shrug base in Airtable, but for two things, which are in a small Postgres of
+  their own: what people do on the site, counted (see The events store), and what the team saves in
+  Settings (see Settings on the server).
 
 ```
 npm install
@@ -116,6 +117,22 @@ There are three kinds of person, and one set of rules (`shared/rules.ts`) answer
   LP, whatever is ticked on it: on a document, Everyone means every LP (`mayHave`). Anyone can sign in now, so
   a box ticked in Airtable cannot by itself put an LP update in front of the public.
 - **Taken out of Members, someone is a visitor again** at their next request, and their session is ended.
+- **A blocked address has no account** (5 Dec; `isBlocked` in `shared/rules.ts`, `api/_lib/blocked.ts`). A row
+  in Airtable's table Blocked is an address, which blocks that address alone, or a domain (example.com, with
+  or without an @ before it), which blocks every address at it. Whoever is blocked cannot make an account or
+  sign in, by a code, a text or a personal link, and cannot buy as a visitor, which would make them one;
+  where they are signed in already, their session is a visitor's from then on. Every way in asks first
+  (`api/start.ts`, `api/verify.ts`, `api/text.ts`, `api/link.ts`, `api/pay.ts`, and `_lib/who.ts` for
+  everything that goes by a session). They are told only that it did not work: `{"error":"refused"}`, 403.
+  Being on the team does not get round it. It holds within half a minute of the row being added, and is
+  lifted within half a minute of its being taken out (Airtable, below).
+- **One of the team is an Owner or is not** (5 Dec: two roles). The team are the members whose `Role`
+  includes Team; an Owner has **Owner** beside it (`isOwner` in `api/_lib/members.ts`). An Owner may change
+  who sees each app (Settings on the server), and is to be the one who changes prices, the list, who is
+  blocked and who is on the team; the rest of the team, Editors, are to change items and copy. `GET /api/me`
+  and `GET /api/store` say `owner: true` to an Owner, which is what puts an Owner's controls in front of
+  them; it opens nothing by being said, since every change is checked against their row as it is made.
+  Owner without Team is nothing at all: not the team, not on the list, and never printed on a card.
 - **A standard user's card is the black one.** Their tier is `standard`, and their card is the placeholder's
   black stock and steel outline type, printed with what they have: their points, and their name once they
   have given one ("Your name here" until then). It comes out of the pack as a metal card does. The card page
@@ -189,7 +206,7 @@ site runs this server too (the repository's root, which is the Vercel project): 
 `api/[name].ts`, is asked for every `/api/<name>` and hands the request to the file of that name here, so one
 project serves the desk, the store and `/api`, and the keys are set in one place. It is one file because
 Vercel's Hobby plan, which the project is on, allows a deployment twelve functions, and the files here are
-nineteen: deployed from this folder each would be a function of its own, which needs the Pro plan.
+twenty: deployed from this folder each would be a function of its own, which needs the Pro plan.
 (`api/tsconfig.json` there gives that file Node's types from this folder; `npx tsc -p api/tsconfig.json
 --noEmit` checks it. A new file here has to be added to the list in `api/[name].ts`.)
 
@@ -451,12 +468,19 @@ Not done, for the walls:
 
 ## Airtable
 
-The base is **Shrug**. The store reads it afresh on every visit, so a change there is live at once.
+The base is **Shrug**. The store reads it afresh on every visit, so a change there is live at once. Two
+tables are the exception, Blocked and Domains: Airtable answers five requests a second for the whole base, so
+the server that has read one of them keeps it for half a minute (`lately` in `api/_lib/airtable.ts`), and a
+change to either holds within half a minute. `AIRTABLE_KEEP_SECONDS` on the project says another length (0
+keeps nothing). What has to be true now is never kept: the members and their points, a sign-in code, an
+order, what is in stock.
 
 - **Members**: one row each. `Points` is the balance. `Role` (Founder, LP, Investor) and `Funds`
   (Shrug 1 to Shrug 5) decide what they are shown. `Role` has one more choice, **Team**, for Shrug's own
   people: it opens the Dashboard's figures to them and to nobody else (see The events store). In every
-  other way it is a Role like the others, and whoever has it is on the list. `Ship to` is where their orders are sent. Four columns
+  other way it is a Role like the others, and whoever has it is on the list. And one that is not a Role like the others, **Owner** (5 Dec): beside Team it
+  makes one of the team an Owner (Who is asking, above); by itself it is nothing, and puts nobody on the list.
+  Both of the first two of Shrug's team are Owners. `Ship to` is where their orders are sent. Four columns
   are the app's own: `Phone` (the number they sign in with, written once they have proved it; clear it to
   make them prove one again), `Email confirmed` (when they last proved the email; clear it to make someone
   on the list confirm again), `Display name` and `Picture`. The store adds a row itself for someone who
@@ -549,11 +573,11 @@ The base is **Shrug**. The store reads it afresh on every visit, so a change the
     `Funds`, and they are welcomed by email. They log in with the number from then on.
   - Only the domain itself counts: with ramp.com listed, someone@ramp.com is on the list, and
     someone@mail.ramp.com and someone@notramp.com are not.
-  - **A share off the member's price for a domain is not in the table yet.** The rule has room for one
-    (`ListedDomain.percent`: Who is asking, above). It would be one more column here, **`Percent off`**: a
-    number with no decimals, read as a number of percent (10 is 10%), empty or 0 for none, exactly as
-    `Percent off` is in Codes. Its field id goes in `F.domain` in `api/_lib/airtable.ts` as `percent`, and
-    `domainsNow` in `api/_lib/domains.ts` reads it as `promos.ts` reads a code's.
+  - **A share off the member's price for a domain is in the table since 5 Dec, and is not read yet.** The
+    rule has room for one (`ListedDomain.percent`: Who is asking, above), and the column is **`Percent off`**:
+    a number with no decimals, read as a number of percent (10 is 10%), empty or 0 for none, exactly as
+    `Percent off` is in Codes. Its field id is in `F.domain` in `api/_lib/airtable.ts` as `percent`; what is
+    left is for `domainsNow` in `api/_lib/domains.ts` to read it as `promos.ts` reads a code's.
   - A domain cannot make anyone an LP or one of the team: give those on the person's own row in
     Members. To stop listing a domain, untick `Active`: whoever it has already listed keeps their row
     and their Role (take the Role off their row to take them off the list).
@@ -574,11 +598,28 @@ The base is **Shrug**. The store reads it afresh on every visit, so a change the
 - **Applications** is gone (removed on 5 Dec with Dom's yes; it was empty). Someone who signs in without
   being on the list is given a row in Members (see Who is asking). `Tier` needs the choice **Standard** for
   them (the store writes it, and Airtable adds a choice it has not seen).
-- **Added on 5 Dec for Settings, and read by nothing yet**: on Products, `VIP price`, `Whitelisted price`,
-  `Action` (Buy, Pre-order, Enquire, Request, Link), `Material`, `Size`, `Ships in`, `Section` and `Pictures`
-  (links, one to a line; where a thing comes under its Section is `Place`); `Percent off` on Domains and on
-  Members; `Phone fingerprint` on Members, for when numbers are kept encrypted; and the table **Blocked**
-  (`Email or domain`, `Reason`, `Blocked by`, `When`). Each column's description in Airtable says the same.
+- **Blocked** (5 Dec): the addresses and domains that may have no account. One row each: `Email or domain`,
+  and for Shrug's own reading `Reason`, `Blocked by` and `When`. Only the first is read. Who is asking,
+  above, says what being blocked means.
+- **Added to Products on 5 Dec, for Settings.** Five of the columns are read (`productOf` in
+  `api/_lib/catalogue.ts`): `VIP price`, the member's price in dollars, which is the price where a row has
+  one (its `Points`, which said the same thing ten to the dollar, are then not read; a row with none goes by
+  its `Points`); `Material`, `Size` and `Ships in`, said on a piece's page where its row has them; and
+  `Collection`, the collection a piece is kept in. Four are kept for Settings and read by nothing yet:
+  `Whitelisted price`, `Action` (Buy, Pre-order, Enquire, Request, Link), `Section`, and `Pictures` (links,
+  one to a line; where a thing comes under its Section is `Place`). So are `Percent off` on Members, and
+  `Phone fingerprint` on Members, for when numbers are kept encrypted. Each column's description in Airtable
+  says the same.
+- **Products holds the demo's catalogue since 5 Dec**, so that the real store opens with what the demo
+  shows: 144 rows, one for each thing the demo sells (the Library's two papers, which are files of the
+  desk's, have none). `tools/catalogue.mjs` writes them from `src/demo.ts`: it talks to nothing, and prints
+  each thing as a row would hold it, by the columns' ids, for whoever holds the base to put in. Given what is
+  in the base already it says which rows to change in place, which to make, and which the base has that the
+  demo has not: those are hidden (`Status`: Hidden), never removed. `tests/catalogue.mjs` reads every row
+  back as the server would and holds it to the thing the demo has. Three sample rows from before were
+  hidden so, and two rows that are updates and not things for sale were renamed Update 1 and Update 4. A
+  row's pictures are found by its name, as the demo's are; a document's file is put on its row by hand, and
+  none has been yet.
 
 ## The events store
 
@@ -588,8 +629,8 @@ with one function (`src/os/track.ts`, in the desktop's folder) and, on the real 
 `api/event.ts` a few at a time. The server keeps them, and the Dashboard is where they are looked at.
 
 They are **not in Airtable**. Dom chose on 2 Dec to keep them in a small Postgres through Vercel (Neon's), so
-that this traffic, which may be a great deal, is never on the base the store depends on. It is the one thing
-the store keeps anywhere else.
+that this traffic, which may be a great deal, is never on the base the store depends on. With what the team
+saves in Settings (the next section), it is all the store keeps anywhere else.
 
 - **One table, `events`, a row to an event** (`api/_lib/events.ts`):
 
@@ -654,6 +695,77 @@ site (`src/apps/Dashboard.tsx`; in the demo it shows the visitor's own browser's
 `tests/event.mjs` and `tests/dashboard.mjs` hold all of this, with a stand-in where Postgres is
 (`tests/database.mjs`) and one where Airtable is.
 
+## Settings on the server
+
+Settings is the team's own app on the desk (the desktop site's `src/apps/Settings.tsx`; the README at the
+repository's root says what it is). Its first part is who sees each app, and on the real site what is saved
+there is kept by this server, for everybody: `api/settings.ts`, by the rule in `shared/settings.ts`, which the
+desk and the server both read, so that they cannot come to say different things. Nothing this door takes is
+code, and the rules inside an app are not Settings' to change.
+
+- **Who may.** Reading Settings is the team's: a member whose `Role` includes Team. Changing who sees an app
+  is an Owner's (Who is asking, above). Each request is checked against the asker's row in Members as it is
+  made; what the page was told earlier opens nothing.
+- **`GET /api/settings`**, for the team, answers `{ sees, history, owner, kept }`. `sees` is what is set: an
+  app's id, and who it is there for (`everyone`, `members`, `whitelisted`, `lps`, `team`, `nobody`; each
+  takes in the ones after it, and the team is shown everything but what is for no one). An app that is as it
+  comes, there for everyone, is not in it. `history` is the changes of the newest 200 saves: the app, from
+  what, to what, who by name, and when. `owner` is whether whoever asks may save, and `kept` whether there is
+  a database to keep a change in.
+- **`POST /api/settings`**, for an Owner, takes `{ changes: [{ app, from, to }] }`: each names one of the
+  twenty-three apps Settings lists (`SETTABLE_APPS`) and two choices that differ, and no app comes twice.
+  `from` is what the Owner's window showed when the change was made. It answers 200 with `ok: true` and what
+  now stands, as `GET` does; or
+
+  | Status | `error` | When |
+  | --- | --- | --- |
+  | 403 | `forbidden` | Whoever asks is not one of the team, or could not be shown to be. The same answer for a visitor, a member and someone blocked |
+  | 403 | `owner` | One of the team who is not an Owner |
+  | 400 | `changes` | What was sent is not a list of changes as above |
+  | 409 | `changed` | A change was made from what no longer stands: somebody else saved first. Nothing is kept, and what stands is sent back with it |
+  | 503 | `unkept` | There is no database |
+  | 503 | `server` | The database could not be reached |
+
+- **Where it is kept**: in the Postgres the events are in, and not in Airtable (`api/_lib/content.ts`;
+  `api/_lib/content.sql` is the same statements, to read or to run by hand, and the tests hold the two
+  alike). Two tables, which make themselves the first time something is saved:
+
+  | Table | What it is |
+  | --- | --- |
+  | `content` | What stands: a row to a `key` (today there is one, `apps`), its `value` as JSON, a `version` that goes up by one with each save, when it was saved (`at`) and who by (`saved_by`) |
+  | `changes` | History: a row to each save, with the `key`, the `version` it made, what it `was` and what it `became`, when (`at`), who by name (`saved_by`) and their row in Members (`member`) |
+
+  They are written for any key and its JSON, so that what Settings comes to hold next (copy, items) is kept
+  the same way and has the same History. **No address is written to either**: a name, and the id of a row.
+- **Two people saving at once cannot lose one another's change.** A save says which version it was made from,
+  and is kept only if that is still the version: one statement compares, saves and writes History together
+  (`SAVE` in `api/_lib/content.ts`). Whoever comes second is answered 409 with what stands; their window
+  shows it, and keeps their own change in hand to be looked at and saved again.
+- **What everybody else is told** is only what is not there for them. `GET /api/store` carries `hidden`: the
+  ids of the apps that are not there for whoever asks, by their level (a visitor, a member, someone on the
+  list, an LP; one of the team has only what is for no one). The desk leaves those out of its Dock, its
+  desk, Apps and its menus, and turns their addresses away. Nobody but the team is told who an app is for.
+- **It is how the site looks, and not a lock.** Every app's code is in the page, whoever loads it, so hiding
+  an app keeps it out of sight and out of the desk's own ways in; it does not keep a secret. What someone
+  must not have is still kept from them by the server that hands it out (an LP's updates, a member's price,
+  the Dashboard's figures), under rules Settings cannot change.
+- **How soon.** What is set is read from the database once in half a minute by each server that is running,
+  so a save is what a new visitor is shown within half a minute; the Owner who saved is answered with it at
+  once. Someone already on the page has it at their next load. A browser keeps the last list it was given
+  (`shrug:hidden.v1`) and draws the desk from it at once when it comes back; on its very first visit the
+  desk is drawn as it comes for the moment before the server answers.
+- **With no database, or one that is down**, nothing is hidden beyond what was last read (with none ever
+  read, every app is as it comes), the team's window says there is nowhere to keep a change, and a save is
+  answered 503. Nothing else on the site is affected.
+
+`tests/settings.mjs` holds all of this against stand-ins (`npm test` runs it with the rest).
+`tests/postgres.mjs` runs the statements themselves against a real PostgreSQL, two saves at the same moment
+among them: `node tests/postgres.mjs`, on a machine with a PostgreSQL of its own, 16 or later (it makes a
+database, `shrug_content_test`, and drops it again, so it is not for the site's; and it is not part of
+`npm test`, which talks to nothing). It has been run against PostgreSQL 16, and never against Neon. On the
+desk's side, `tests/checks/settings-live.cjs` at the repository's root runs a live build of the desk against
+a stand-in for these endpoints.
+
 ## What the real site needs
 
 Set on the Vercel project (Settings → Environment Variables). None is kept in this repository.
@@ -670,7 +782,8 @@ Set on the Vercel project (Settings → Environment Variables). None is kept in 
 | `STRIPE_SECRET_KEY` | Stripe, for the dollars |
 | `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` | Stripe's key for the page (not a secret) |
 | `STRIPE_WEBHOOK_SECRET` | From a Stripe webhook pointed at `/api/stripe` for `payment_intent.succeeded`, `checkout.session.completed` and `checkout.session.async_payment_succeeded` |
-| `DATABASE_URL` | The Postgres the site's events are kept in (see The events store). It is not typed in: Vercel sets it when Neon is added to the project. Left unset, events are kept nowhere and the Dashboard has no figures; nothing else is affected |
+| `DATABASE_URL` | The Postgres the site's events and what Settings saves are kept in (see The events store, and Settings on the server). It is not typed in: Vercel sets it when Neon is added to the project. Left unset, events are kept nowhere, the Dashboard has no figures, and Settings has nowhere to keep a change, so every app is as it comes; nothing else is affected |
+| `AIRTABLE_KEEP_SECONDS` | Optional. How long the server keeps Blocked and Domains once read, in seconds. Left unset it is 30; 0 keeps nothing (see Airtable) |
 
 For Apple Pay, the site's domain has to be added in Stripe (Settings → Payment method domains).
 
@@ -685,7 +798,9 @@ nobody); the others are the keys to Shrug's own accounts and are pasted in by wh
 (Neon, from Vercel's Marketplace). That makes a database and sets `DATABASE_URL` on the project, and the
 next deployment has it. Nothing else has to be done: the first
 event to arrive makes the table (or run `api/_lib/events.sql` by hand first, which comes to the same).
-Then give whoever is to see the Dashboard the Role **Team** in Members.
+Settings' two tables make themselves the same way, the first time an Owner saves (or run
+`api/_lib/content.sql`). Then give whoever is to see the Dashboard and Settings the Role **Team** in Members,
+and whoever is to change who sees an app **Owner** beside it (the first two of Shrug's team have both).
 
 ## A visitor buys
 
@@ -798,10 +913,16 @@ dark. When each is sent, and to whom, is in `api/_lib/emails/send.ts`.
   both are open questions in `design/DESIGN.md`.
 - Two people buying the last one at the same instant can both get it: Airtable cannot rule that out.
   A payment, though, is only ever made into one order.
-- **The events' database has not been made**, and nothing has been kept in Neon. The events store and the
-  Dashboard's figures are built and checked against stand-ins, and their statements were run against a real
-  PostgreSQL 16 on the machine they were written on, but never against Neon: no project runs this server
-  yet. See What the real site needs for the one step.
+- **The database has not been made**, and nothing has been kept in Neon. The events store, the Dashboard's
+  figures and what Settings saves are built and checked against stand-ins, and their statements were run
+  against a real PostgreSQL 16 on the machine they were written on, but never against Neon. See What the
+  real site needs for the one step. Until it is made, Settings on the real site opens for the team and says
+  there is nowhere to keep a change.
+- **Settings holds one thing so far: who sees each app.** Copy, items, prices, the list and who is blocked
+  are still changed in Airtable or in the code. An Editor can read Settings and change nothing in it yet.
+- **Someone already on the page is not told of a save**: they have it at their next load. And a browser's
+  very first visit draws the desk as it comes for the moment before the server answers (Settings on the
+  server, How soon).
 - **Anyone can post to `api/event.ts`**, as anyone can load the page, so a stranger can add to a count and
   to the table. A limit on how often it is asked is the firewall's to set before the counts are relied on.
 - **An order is still noted by the page** that sees it placed (the event `order_placed`; the desktop site's
