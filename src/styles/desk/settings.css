@@ -779,6 +779,9 @@
   padding: 7px 8px;
   line-height: 18px;
   resize: vertical;
+  /* (the reset in base.css leaves a textarea's lines run together; its words, and the grey placeholder of what
+     goes in it, keep their own lines and blank lines: Dom, 8 Dec) */
+  white-space: pre-wrap;
 }
 
 .sets-input:focus-visible,

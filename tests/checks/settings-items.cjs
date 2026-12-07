@@ -429,6 +429,8 @@ const AXE = (() => {
   check('Add email opens a new one, Email 5, empty, each field showing in grey what goes there, in the words of the template’s first exchange', mform.h === 'Email 5' && mform.values.from === '' && mform.values.body === '' && mform.holders.from === 'Niv' && mform.holders.to === '[Founder], [Founder 01]' && mform.holders.at === '2026-11-18 09:14' && mform.holders.body === BODY && mform.values.exchange === 'exchange-1', JSON.stringify(mform))
   // (the grey words of an email, and of who was in an exchange, are lines: real line breaks, which Safari draws as lines too)
   check('…the grey words of the email itself are its two paragraphs, a blank line apart', /\n\n/.test(mform.holders.body), JSON.stringify(mform.holders.body))
+  const bodyLines = await p.evaluate((ITEM) => getComputedStyle(document.querySelector(`${ITEM} textarea[data-sets-field="body"]`)).whiteSpace, ITEM)
+  check('…and they are drawn as lines, not run together (base.css unsets a textarea’s own way)', bodyLines === 'pre-wrap', bodyLines)
   await type(p, 'from', 'Sam')
   await type(p, 'body', 'A new email.\n\nIts second paragraph.')
   await p.locator(`${ITEM} .sets-back`).click(); await p.waitForSelector(`${ITEM}[data-sets-editing="exchange-1"]`, { timeout: 5000 }); await p.waitForTimeout(300)
