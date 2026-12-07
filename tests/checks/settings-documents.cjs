@@ -26,7 +26,7 @@ const PANE = `${W} [data-sets-pane="document"]`
 const ASK = `${W} [data-sets-ask]`
 /** The demo's team is "Admin" among the roles, and its LP (Shrug 2 and Shrug 4) holds "Shrug II" and "Shrug IIII" (src/os/account.ts). */
 const TEAM = { email: 'team@example.com', name: 'Tess Team', phone: '4155550161' }
-const LP = { email: 'lp@example.test', name: '', phone: '4155550162' }
+const LP = { email: 'lp@example.com', name: 'Jordan Avery', phone: '4155550177' }
 const ROLES = ['Admin', 'Key People', 'Shrug I', 'Shrug II', 'Shrug III', 'Shrug IIII', 'LP Updates', 'Shrug IV', 'SPVs', 'Shrug Family', 'Non Shrug']
 /** A PDF small enough to write here: one empty page. */
 const PDF = Buffer.from('%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n')
@@ -59,7 +59,11 @@ const PDF = Buffer.from('%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2
     if (!(await p.locator(`${U}[data-open]`).count())) await A.fromApps(p, 'updates')
     await p.waitForSelector(`${U}[data-open] .upd-row`, { timeout: 8000 }).catch(() => {})
     await p.waitForTimeout(700)
-    return p.evaluate((U) => [...document.querySelectorAll(`${U} .upd-row`)].map((r) => `${r.querySelector('b').textContent}:${r.dataset.state}`).join(' | '), U)
+    const rows = await p.evaluate((U) => [...document.querySelectorAll(`${U} .upd-row`)].map((r) => `${r.querySelector('b').textContent}:${r.dataset.state}`).join(' | '), U)
+    // (put away again, so that Settings is in front for what is done next)
+    await p.locator(`${U} .wf__lights button`).first().click().catch(() => {})
+    await p.waitForTimeout(400)
+    return rows
   }
   /** The switches of a document's form: which are on. */
   const on = (p) => p.evaluate((PANE) => [...document.querySelectorAll(`${PANE} [data-sets-role][aria-checked="true"]`)].map((el) => el.dataset.setsRole), PANE)
@@ -106,7 +110,6 @@ const PDF = Buffer.from('%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2
   check('Save keeps them: the form says so, and the two are on', saved === 'Saved' && JSON.stringify(await on(p)) === JSON.stringify(['Key People', 'Shrug II']), `${saved} ${JSON.stringify(await on(p))}`)
   shown = await inUpdates(p)
   check('someone who holds neither role is still not shown it (the demo’s team is “Admin”)', !/Shrug II Q4 update/.test(shown), shown)
-  await p.locator(`${W}`).click({ position: { x: 300, y: 12 } }).catch(() => {})
   await p.locator(`${PANE} [data-sets-role="Admin"]`).click()
   await save(p)
   shown = await inUpdates(p)
@@ -121,13 +124,13 @@ const PDF = Buffer.from('%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2
   await save(p)
   await back(p)
   const second = await listed(p)
-  check('back in the list it is first, under its new name, with who is shown it', second.length === 6 && second[0] === 'Shrug II, Q4 2026 / Key People, Shrug II, Admin', JSON.stringify(second))
+  check('back in the list it is first, under its new name, with who is shown it', second.length === 6 && second[0] === 'Shrug II, Q4 2026 / Admin, Key People, Shrug II', JSON.stringify(second))
 
   // ---- Kept, and someone else's
   await p.reload(); await p.waitForTimeout(1800)
   await settings(p)
   const again = await listed(p)
-  check('after a reload it is as it was saved', again[0] === 'Shrug II, Q4 2026 / Key People, Shrug II, Admin' && again.length === 6, JSON.stringify(again))
+  check('after a reload it is as it was saved', again[0] === 'Shrug II, Q4 2026 / Admin, Key People, Shrug II' && again.length === 6, JSON.stringify(again))
 
   // ---- Removed, and shown again
   await p.locator(`${BOX} [data-sets-document]`).first().locator('[data-sets-x]').click()
@@ -138,7 +141,7 @@ const PDF = Buffer.from('%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2
   await p.waitForTimeout(500)
   const hidden = await listed(p)
   shown = await inUpdates(p)
-  check('removed, its row says Hidden with a way to show it, and it is in nobody’s Updates', hidden[0] === 'Shrug II, Q4 2026 / Key People, Shrug II, Admin / hidden' && !/Shrug II, Q4 2026/.test(shown), `${JSON.stringify(hidden[0])} ${shown}`)
+  check('removed, its row says Hidden with a way to show it, and it is in nobody’s Updates', hidden[0] === 'Shrug II, Q4 2026 / Admin, Key People, Shrug II / hidden' && !/Shrug II, Q4 2026/.test(shown), `${JSON.stringify(hidden[0])} ${shown}`)
   await p.locator(`${BOX} [data-sets-document-show]`).click()
   await p.waitForTimeout(500)
   shown = await inUpdates(p)

@@ -124,9 +124,14 @@ export function memberOf(row: Row): Member {
   }
 }
 
+/** A member as they are told of themselves: all but the roles they hold for documents (Members → Roles), which
+ * are Shrug's names for groups of people, kept on the server, where the rule that reads them is. */
+export const shownOf = ({ sees: _sees, ...member }: Member): Omit<Member, 'sees'> => member
+
 /** What the card is told: the member, and what is printed on their card. */
 export function cardOf(row: Row) {
-  const member = memberOf(row)
+  // (the roles they hold for documents are the server's to read and are not told to them: `shownOf`)
+  const member = shownOf(memberOf(row))
   const number = num(row.fields[F.member.number])
   const since = parseInt(str(row.fields[F.member.since]), 10)
   return {

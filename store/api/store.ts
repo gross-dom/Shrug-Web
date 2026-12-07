@@ -4,7 +4,7 @@ import { ordersFor, shelvesFor, shelvesForAVisitor, updatesFor, updatesForAVisit
 import { env } from './_lib/env.js'
 import { json } from './_lib/http.js'
 import { noSessionCookie, provedOf, sessionOf } from './_lib/session.js'
-import { cardOf, isOwner, memberOf, needsOf, rowOf } from './_lib/members.js'
+import { cardOf, isOwner, memberOf, needsOf, rowOf, shownOf } from './_lib/members.js'
 import { hiddenFor, placedLately } from './_lib/settings.js'
 import { trouble } from './_lib/who.js'
 
@@ -50,7 +50,7 @@ export async function GET(request: Request) {
     const card = cardOf(row)
     return json({
       status: 'member',
-      member: { ...member, number: card.number, since: card.since, reason: card.reason, emails: card.emails, email: card.email, shipTo: card.shipTo, picture: card.picture },
+      member: { ...shownOf(member), number: card.number, since: card.since, reason: card.reason, emails: card.emails, email: card.email, shipTo: card.shipTo, picture: card.picture },
       needs: needsOf(row),
       via: session!.via,
       products: products.filter((product) => product.kind !== 'Document'),

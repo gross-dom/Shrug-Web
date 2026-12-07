@@ -206,7 +206,14 @@ export function DocumentPane({ open, back }: { open: DocumentOpen; back: () => v
     setSending(false)
     say(outcome, 'The new file is in place.')
   }
-  const tick = (name: string, on: boolean) => setDraft((now) => ({ ...now, visibleTo: on ? [...now.visibleTo.filter((each) => each !== name), name] : now.visibleTo.filter((each) => each !== name) }))
+  /** A change to the form: what was last said is put away, so that what is not saved is what it says. */
+  const edit = (change: Partial<typeof draft>) => (setDraft((now) => ({ ...now, ...change })), setSaid(null))
+  /** (kept in the order the switches are in, whatever order they were switched on in) */
+  const tick = (name: string, on: boolean) => {
+    const now = on ? [...draft.visibleTo.filter((each) => each !== name), name] : draft.visibleTo.filter((each) => each !== name)
+    const order = [...roles, ...older, PUBLIC]
+    edit({ visibleTo: [...order.filter((each) => now.includes(each)), ...now.filter((each) => !order.includes(each))] })
+  }
   const busy = saving || sending !== false
   const title = draft.name.trim() || 'Untitled'
   const row = (name: string, says: string, under?: string) => (
@@ -235,7 +242,7 @@ export function DocumentPane({ open, back }: { open: DocumentOpen; back: () => v
             Name
           </span>
           <span className="sets-field__control">
-            <input className="sets-input" type="text" aria-labelledby={`${label}-name`} data-sets-field="name" value={draft.name} disabled={busy} autoComplete="off" onChange={(e) => setDraft((now) => ({ ...now, name: e.target.value }))} />
+            <input className="sets-input" type="text" aria-labelledby={`${label}-name`} data-sets-field="name" value={draft.name} disabled={busy} autoComplete="off" onChange={(e) => edit({ name: e.target.value })} />
             {!named && (
               <span className="sets-field__under" data-problem>
                 A document needs a name.
@@ -269,7 +276,7 @@ export function DocumentPane({ open, back }: { open: DocumentOpen; back: () => v
             <svg className="sets-pop__arrows" viewBox="0 0 8 12" width="8" height="12" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
               <path d="M1.5 4.2 4 1.7l2.5 2.5M1.5 7.8 4 10.3l2.5-2.5" />
             </svg>
-            <select aria-labelledby={`${label}-group`} data-sets-field="group" value={draft.group} disabled={busy} onChange={(e) => setDraft((now) => ({ ...now, group: e.target.value }))}>
+            <select aria-labelledby={`${label}-group`} data-sets-field="group" value={draft.group} disabled={busy} onChange={(e) => edit({ group: e.target.value })}>
               {[...DOC_GROUPS, ...(DOC_GROUPS.includes(draft.group) ? [] : [draft.group])].map((group) => (
                 <option key={group} value={group}>
                   {group}

@@ -334,7 +334,7 @@ const check = (name, ok, detail = '') => {
   await p.waitForSelector(`${I} .inv-page[data-kind="done"]`, { timeout: 8000 }).catch(() => {})
   await p.waitForTimeout(300)
   at = await page(p)
-  check('asked again, Submit alone confirms the address they logged in with, and it is sent', confirmed === 'riley@shrug.vip' && at.kind === 'done' && at.head === 'Thank you, we’ll be in touch.', JSON.stringify({ again, at }))
+  check('asked again, Submit alone confirms the address they logged in with, and it is sent', confirmed === 'riley@shrug.vip' && at.kind === 'done' && at.head === 'Thank you, we’ll be in touch.', JSON.stringify({ confirmed, at }))
   check('nothing went wrong on the way (a member)', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
   await t.ctx.close()
 
@@ -569,7 +569,10 @@ const check = (name, ok, detail = '') => {
   await pick(p, 'Deep tech'); await go(p)
   await chose(p, 'Either')
   const inLast = await page(p)
-  check('logged in, they are asked the first question saved for the logged in, and its Yes leads to the questions for someone who has invested before; the last question is the one saved for the logged in, with their own address and name in it, which they may change', at.kind === 'intro' && inFirst.head === 'A check’s first question for the logged in' && inFirst.choices.join(' | ') === 'Yes | No' && inLast.head === 'A check’s last question for the logged in' && inLast.says === '' && inLast.email === 'riley@shrug.vip' && inLast.name === 'Riley Example' && inLast.ready && inLast.go === 'Submit', JSON.stringify({ at: at.kind, first: inFirst.head, last: inLast }))
+  const inAddress = await p.evaluate((I) => document.querySelector(`${I} [data-inv-confirm] .inv-confirm__address`)?.textContent ?? null, I)
+  // (the last question is one for everybody since 8 Dec, Dom: "we should just have a single answer that's editable":
+  // one saved for the logged in, from before, is not asked)
+  check('logged in, they are asked the first question saved for the logged in, and its Yes leads to the questions for someone who has invested before; the last question is the one there is, with the address they logged in with to confirm', at.kind === 'intro' && inFirst.head === 'A check’s first question for the logged in' && inFirst.choices.join(' | ') === 'Yes | No' && inLast.head === 'Where can we reach you?' && inAddress === 'riley@shrug.vip' && inLast.ready && inLast.go === 'Submit', JSON.stringify({ at: at.kind, first: inFirst.head, inAddress, last: inLast }))
   check('nothing went wrong on the way (questions for a level)', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
   await t.ctx.close()
 

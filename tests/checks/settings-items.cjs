@@ -266,10 +266,11 @@ const AXE = (() => {
   past = await saves(p)
   check('an Editor: putting a list back is theirs too', past.length === 3 && past.every((row) => / \/ Put Back$/.test(row)), JSON.stringify(past))
   // ---- An app with no list
-  // (Updates: WS, Own, Read and .VIP have their products here since 7 Dec, settings-products.cjs)
-  await pane(p, 'updates')
-  const none = await p.evaluate((W) => ({ says: document.querySelector(`${W} [data-sets-pane="updates"] [data-sets-nothing]`)?.textContent.trim() ?? null, lists: document.querySelectorAll(`${W} [data-sets-pane="updates"] [data-sets-list]`).length }), W)
-  check('an app whose things cannot be changed in Settings yet says so, and where they are kept, and has no list', /^What Updates shows cannot be changed here yet\. Its documents, and who each is for, are kept in Airtable/.test(none.says ?? '') && none.lists === 0, JSON.stringify(none))
+  // (the Investor Portal: WS, Own, Read and .VIP have their products here since 7 Dec, settings-products.cjs,
+  // and Updates its documents since 8 Dec, settings-documents.cjs)
+  await pane(p, 'portal')
+  const none = await p.evaluate((W) => ({ says: document.querySelector(`${W} [data-sets-pane="portal"] [data-sets-nothing]`)?.textContent.trim() ?? null, lists: document.querySelectorAll(`${W} [data-sets-pane="portal"] [data-sets-list]`).length }), W)
+  check('an app whose things cannot be changed in Settings yet says so, and has no list', /^What Investor Portal shows cannot be changed here yet\.$/.test(none.says ?? '') && none.lists === 0, JSON.stringify(none))
   // ---- A list that cannot be added to, and a field that is said and not set (Hall of Fame's posts)
   await pane(p, 'halloffame')
   const POSTS = `${W} [data-sets-list="halloffame.posts"]`
