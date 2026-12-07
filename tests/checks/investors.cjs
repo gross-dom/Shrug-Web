@@ -273,7 +273,10 @@ const check = (name, ok, detail = '') => {
   check('and a reload brings its window back for a visitor, as it does any window, with no Log In let down', reloaded.win && !reloaded.sheet, JSON.stringify(reloaded))
   await t.ctx.close()
 
-  // ---- someone logged in finds their own address and name in the last question, and may change them
+  // ---- someone logged in is not asked where to reach them (Dom, 8 Dec: "If the person is logged in we should just
+  // use the email they're logged in with and confirm it's where we should reach them"): the last question shows the
+  // address they logged in with, and Submit confirms it. "Use another address" brings the fields, their own address
+  // and name in them, which they may change
   // (a member whose address is a real one: nothing is said against it, and Submit is ready as the page comes)
   t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty' })
   p = t.page
@@ -293,8 +296,12 @@ const check = (name, ok, detail = '') => {
   check('for someone who has invested before, how they would have them sent is one answer of three and has no button: the row pressed is the way on', at.head === 'How should we send them?' && at.choices.join(' | ') === 'Email | Text message | Either' && at.go === undefined && at.steps === '111110', JSON.stringify(at))
   await chose(p, 'Either')
   at = await page(p)
+  const confirm = await p.evaluate((I) => ({ address: document.querySelector(`${I} [data-inv-confirm] .inv-confirm__address`)?.textContent ?? null, other: document.querySelector(`${I} [data-inv-confirm] .inv-confirm__other`)?.textContent.trim() ?? null, fields: document.querySelectorAll(`${I} .inv-page input`).length }), I)
+  check('a member is not asked to type where to reach them: the last question shows the address they logged in with, to confirm, with Submit ready and a way to give another', at.head === 'Where can we reach you?' && confirm.address === 'riley@shrug.vip' && confirm.other === 'Use another address' && confirm.fields === 0 && at.ready && at.go === 'Submit' && at.steps === '111111', JSON.stringify({ at, confirm }))
+  await p.locator(`${I} .inv-confirm__other`).click(); await p.waitForTimeout(300)
+  at = await page(p)
   const mine = await p.evaluate((I) => ({ says: document.querySelector(`${I} .inv-wrong`).textContent, invalid: document.querySelector(`${I} input[type=email]`).getAttribute('aria-invalid'), onHead: document.activeElement === document.querySelector(`${I} .inv-page h1`) }), I)
-  check('a member’s own address and name are already in the last question, with nothing said against a real address and Submit ready', at.head === 'Where can we reach you?' && at.email === 'riley@shrug.vip' && at.name === 'Riley Example' && mine.says === '' && mine.invalid === null && at.ready && at.go === 'Submit' && at.steps === '111111', JSON.stringify({ at, mine }))
+  check('Use another address brings the fields, a member’s own address and name already in them, with nothing said against a real address and Submit ready', at.head === 'Where can we reach you?' && at.email === 'riley@shrug.vip' && at.name === 'Riley Example' && mine.says === '' && mine.invalid === null && at.ready && at.go === 'Submit' && at.steps === '111111', JSON.stringify({ at, mine }))
   await p.locator(`${I} input[type=email]`).fill('riley@nowhere')
   await p.locator(`${I} input[type=text]`).fill('R. Example')
   await p.waitForTimeout(250)
@@ -313,6 +320,21 @@ const check = (name, ok, detail = '') => {
   await p.waitForTimeout(900)
   after = await p.evaluate(({ I, U }) => ({ investors: !!document.querySelector(`${I}[data-open]`), front: document.querySelector('.wf[data-active]')?.dataset.app, rows: [...document.querySelectorAll(`${U} .upd-row`)].map((r) => `${r.querySelector('b').textContent}:${r.dataset.state}`).join(' | '), note: document.querySelector(`${U} .upd-note p`)?.textContent.trim() ?? null, ways: [...document.querySelectorAll(`${U} .upd-note button`)].map((b) => b.textContent.trim()).join(' | ') }), { I, U })
   check('its button opens the Updates folder in front, and the questions are put away: to a member who is not an LP, the Shrug Capital Update to read and the four funds’ updates locked', !after.investors && after.front === 'updates' && after.rows === 'Shrug Capital Update:open | Update 1:closed | Update 2:closed | Update 3:closed | Update 4:closed' && after.note === 'Updates with a lock are for Shrug LPs only.' && after.ways === 'Enquire about becoming an LP', JSON.stringify(after))
+  // (and asked again, Submit alone confirms the address they logged in with)
+  await p.locator('[data-desk="investors"]').dblclick()
+  await p.waitForSelector(`${I}[data-open] .inv-page`, { timeout: 15000 })
+  await p.waitForTimeout(700)
+  await go(p)
+  await chose(p, 'Yes'); await chose(p, 'No')
+  await pick(p, 'Seed'); await go(p)
+  await pick(p, 'Deep tech'); await go(p)
+  await chose(p, 'Email')
+  const again = await p.evaluate((I) => document.querySelector(`${I} [data-inv-confirm] .inv-confirm__address`)?.textContent ?? null, I)
+  await go(p)
+  await p.waitForSelector(`${I} .inv-page[data-kind="done"]`, { timeout: 8000 }).catch(() => {})
+  await p.waitForTimeout(300)
+  at = await page(p)
+  check('asked again, Submit alone confirms the address they logged in with, and it is sent', again === 'riley@shrug.vip' && at.kind === 'done' && at.head === 'Thank you, we’ll be in touch.', JSON.stringify({ again, at }))
   check('nothing went wrong on the way (a member)', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
   await t.ctx.close()
 

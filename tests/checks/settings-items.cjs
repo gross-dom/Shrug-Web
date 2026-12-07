@@ -324,7 +324,7 @@ const AXE = (() => {
   check('Select All ticks every row, and is then not offered', picks.ids.length === left.length && same(picks.buttons, ['Deselect', 'Delete…']), JSON.stringify(picks.buttons))
   await p.locator(`${BOX} [data-sets-none]`).click(); await p.waitForTimeout(250)
   picks = await ticked(p)
-  check('Deselect unticks them all, and Add is back (and Import PDF… beside it, settings-importers.cjs)', picks.ids.length === 0 && picks.count === String(left.length) && same(picks.buttons, ['Add note', 'Import PDF…']), JSON.stringify(picks))
+  check('Deselect unticks them all, and Add is back (alone: Notes had Import PDF… beside it until 8 Dec)', picks.ids.length === 0 && picks.count === String(left.length) && same(picks.buttons, ['Add note']), JSON.stringify(picks))
   // (several moved together: the third and the fifth, taken hold of by one of them, dropped above the first)
   await tick(p, left[2].id)
   await tick(p, left[4].id)
@@ -357,9 +357,11 @@ const AXE = (() => {
   check('the list’s controls: no errors on the console', A.wrong(t).length === 0, A.wrong(t).slice(0, 4).join(' | '))
   await t.ctx.close()
 
-  // ---- Accredited Investors Only: its first page, first question, last question and last page are each a list of
-  // things for someone (Dom, 7 Dec: "First and last questions should be specific to logged in/logged out/etc."). As
-  // built each has one, for Everyone; one added for Logged in is what someone logged in is asked, at once
+  // ---- Accredited Investors Only: its first page and first question are each a list of things for someone (Dom,
+  // 7 Dec: "First and last questions should be specific to logged in/logged out/etc."). As built each has one, for
+  // Everyone; one added for Logged in is what someone logged in is asked, at once. Its last question and last page
+  // are one each (Dom, 8 Dec: "we should just have a single answer that's editable"): a box of fields, with no
+  // rows, no Add and nobody to choose
   t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty' })
   p = t.page
   await logIn(p, TEAM)
@@ -369,10 +371,14 @@ const AXE = (() => {
   await p.locator(`${W} .ss-window__heading`).click(); await p.waitForTimeout(300)
   const FIRST = `${W} [data-sets-list="investors.first"]`
   const invLists = await p.evaluate((W) => [...document.querySelectorAll(`${W} [data-sets-list^="investors."]`)].map((box) => `${box.querySelector('.sets-sub').textContent.trim()}: ${[...box.querySelectorAll('[data-sets-item]')].map((row) => `${row.querySelector('.sets-item__title').textContent.trim()} (${row.querySelector('.sets-item__line')?.textContent.trim() ?? ''})`).join(', ')}`), W)
-  const named = await p.evaluate((W) => [...document.querySelectorAll(`${W} [data-sets-list^="investors."] .sets-sub`)].map((head) => head.textContent.trim()), W)
-  const lines = await p.evaluate((W) => ['intro', 'first', 'last', 'done'].map((id) => [...document.querySelectorAll(`${W} [data-sets-list="investors.${id}"] [data-sets-item] .sets-item__line`)].map((line) => line.textContent.trim()).join()), W)
-  const ofEveryone = same(lines, ['Everyone', 'Everyone', 'Everyone', 'Everyone'])
-  check('its pane has six lists in the order they are asked: the first page, the first question, the two lists of questions, the last question and the last page; each of the four has one, for Everyone, which its row says', same(named, ['First page', 'First question', 'Questions: not invested before', 'Questions: invested before', 'Last question', 'Last page']) && ofEveryone && invLists[1] === 'First question: Have you invested with Shrug previously? (Everyone)', JSON.stringify(invLists))
+  const named = await p.evaluate((W) => [...document.querySelectorAll(`${W} [data-sets-list^="investors."] .sets-sub, ${W} [data-sets-single^="investors."] .sets-sub`)].map((head) => head.textContent.trim()), W)
+  const lines = await p.evaluate((W) => ['intro', 'first'].map((id) => [...document.querySelectorAll(`${W} [data-sets-list="investors.${id}"] [data-sets-item] .sets-item__line`)].map((line) => line.textContent.trim()).join()), W)
+  const ofEveryone = same(lines, ['Everyone', 'Everyone'])
+  check('its pane has them in the order they are asked: the first page, the first question, the two lists of questions, the last question and the last page; the first page and the first question each have one, for Everyone, which its row says', same(named, ['First page', 'First question', 'Questions: not invested before', 'Questions: invested before', 'Last question', 'Last page']) && ofEveryone && invLists[1] === 'First question: Have you invested with Shrug previously? (Everyone)', JSON.stringify({ named, invLists }))
+  const singles = await p.evaluate((W) => ['last', 'done'].map((id) => { const box = document.querySelector(`${W} [data-sets-single="investors.${id}"]`); return { fields: [...(box?.querySelectorAll('[data-sets-field]') ?? [])].map((el) => `${el.dataset.setsField}=${el.value ?? ''}`), rows: box?.querySelectorAll('[data-sets-item], [data-sets-add]').length ?? -1, list: !!document.querySelector(`${W} [data-sets-list="investors.${id}"]`) } }), W)
+  check('the last question and the last page are one each: a box of its fields (the question and its line; the title, the words and the button), with no rows, no Add and nobody to choose', same(singles[0].fields, ['title=Where can we reach you?', 'says=We’ll write back to this address.']) && same(singles[1].fields, ['title=Thank you, we’ll be in touch.', 'says=Head to Updates to learn more about Shrug.', 'go=Open Updates']) && singles.every((one) => one.rows === 0 && !one.list), JSON.stringify(singles))
+  const notes = await p.evaluate((W) => ['intro', 'first'].map((id) => document.querySelector(`${W} [data-sets-list="investors.${id}"] .sets-note`)?.textContent.trim() ?? ''), W)
+  check('the first page has no words under it, and the first question’s end at who each answer is for (Dom, 8 Dec)', notes[0] === '' && /for someone who has not\.$/.test(notes[1]), JSON.stringify(notes))
   await p.locator(`${FIRST} [data-sets-add]`).click(); await p.waitForSelector(`${ITEM}[data-sets-editing]`, { timeout: 5000 }); await p.waitForTimeout(300)
   const begun = await p.evaluate((ITEM) => Object.fromEntries([...document.querySelectorAll(`${ITEM} [data-sets-field]`)].map((el) => [el.dataset.setsField, el.value ?? el.textContent])), ITEM)
   check('Add first question opens a new one, for Everyone, its two answers Yes and No to begin with', begun.who === 'everyone' && begun.yes === 'Yes' && begun.no === 'No' && begun.title === '', JSON.stringify(begun))
