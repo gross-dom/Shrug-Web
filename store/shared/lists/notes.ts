@@ -16,7 +16,6 @@ export const NOTES: Collection[] = [
     title: 'name',
     most: 24,
     least: 1,
-    note: 'The categories down the side of the Notes window, in their order, each with its notes. One with no note in it is left out of the window.',
     fields: [{ id: 'name', name: 'Name', kind: 'text', max: 40, required: true }],
   },
   {
@@ -29,14 +28,15 @@ export const NOTES: Collection[] = [
     most: 120,
     least: 1,
     fields: [
-      { id: 'question', name: 'Title', kind: 'text', max: 140, required: true, hint: 'In Questions, the question.' },
-      { id: 'folder', name: 'Shown in', kind: 'ref', list: 'notes.folders', start: QUESTIONS, hint: 'The category it is listed under.' },
+      { id: 'question', name: 'Title', kind: 'text', max: 140, required: true },
+      { id: 'folder', name: 'Shown in', kind: 'ref', list: 'notes.folders', start: QUESTIONS },
       {
         id: 'answer',
         name: 'Note',
         kind: 'long',
         max: 8000,
-        hint: 'What it says: for a question, the answer. A blank line starts a new paragraph. A line that starts “- ” is one thing in a list. [words](https://…) is a link, *words* is stress, and ~words~ is crossed out. Left empty, the note says the answer is on its way.',
+        // (Dom, 8 Dec: "just remove the first sentence and 'left empty, the note says...'")
+        hint: 'A blank line starts a new paragraph. A line that starts “- ” is one thing in a list. [words](https://…) is a link, *words* is stress, and ~words~ is crossed out.',
       },
     ],
   },

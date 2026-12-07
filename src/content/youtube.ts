@@ -1,5 +1,5 @@
 import { youtubeId } from '../../store/shared/content'
-import { VIDEOS, type Video } from '../data/videos'
+import { PLAYLIST, VIDEOS, type Video } from '../data/videos'
 import type { Adapter } from '../os/content'
 import { each } from './ids'
 
@@ -25,4 +25,14 @@ export const youtube: Adapter = {
         return { id: youtubeId(String(item.link)), title: String(item.title) || null, channel: String(item.channel) || null, length: was?.length ?? null, why: was?.why ?? null, tone: was?.tone ?? TONES[i % TONES.length]! }
       }),
     ),
+}
+
+/** What the playlist was called as the site was built. */
+const NAMED = PLAYLIST.name
+
+/** YouTube: what its playlist is called (data/videos.ts, PLAYLIST), which is one thing. */
+export const youtubePlaylist: Adapter = {
+  id: 'youtube.playlist',
+  built: () => [{ id: 'playlist', shown: true, name: PLAYLIST.name }],
+  draw: (items) => void (PLAYLIST.name = String(items[0]?.name ?? '') || NAMED),
 }

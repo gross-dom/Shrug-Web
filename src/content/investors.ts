@@ -1,10 +1,10 @@
 import { BY_LEVEL, INVESTORS, type For, type Of, type Path, type Question, type Screen } from '../data/investors'
 import type { Adapter, Item } from '../os/content'
 
-// Accredited Investors Only (data/investors.ts): the questions of each path; and its first page, its first
-// question, its last question and its last page, each as several, for everyone or for the people at one level
-// (data/investors.ts, BY_LEVEL: whoever opens it is shown the one most nearly theirs). Each is written over the
-// survey in place.
+// Accredited Investors Only (data/investors.ts): the questions of each path; its first page and its first
+// question, each as several, for everyone or for the people at one level (data/investors.ts, BY_LEVEL: whoever
+// opens it is shown the one most nearly theirs); and its last question and its last page, one each, for everyone
+// (Dom, 8 Dec: "a single answer that's editable"). Each is written over the survey in place.
 
 /** A question as the list has it: its choices one to a line, and a note typed in as a kind of its own. */
 const asItem = (q: Question): Item => ({ id: q.id, shown: true, title: q.title, says: q.says ?? '', kind: q.kind === 'fields' ? 'note' : q.kind, choices: (q.choices ?? []).join('\n'), label: q.label })
@@ -41,7 +41,7 @@ export const investorsNew = path('investors.new', 'No')
 export const investorsReturning = path('investors.returning', 'Yes')
 
 const FOR: readonly For[] = ['everyone', 'visitor', 'member', 'whitelisted', 'lp']
-/** Whom a thing in one of the four lists below is for (store/shared/lists/investors.ts). */
+/** Whom a first page or a first question is for (store/shared/lists/investors.ts). */
 const forOf = (item: Item): For => FOR.find((whose) => whose === item.who) ?? 'everyone'
 
 /** The first question, as several, each for someone. Each has two answers: the first leads to the questions
@@ -64,31 +64,36 @@ export const investorsFirst: Adapter = {
   },
 }
 
-/** The last question, as several, each for someone: their words alone. What it asks is the survey's own (an
- * email address, and a name; someone logged in finds their own in both, and may change them), whichever is asked. */
+/** The last question, which is one, for everyone: its words alone. What it asks is the survey's own (an email
+ * address, and a name; someone logged in is shown the address they logged in with, to confirm: src/apps/Investors.tsx). */
 export const investorsLast: Adapter = {
   id: 'investors.last',
-  built: () => BY_LEVEL.last.map((q) => ({ id: q.id, shown: true, who: q.for, title: q.title, says: q.says ?? '' })),
+  built: () => BY_LEVEL.last.slice(0, 1).map((q) => ({ id: q.id, shown: true, title: q.title, says: q.says ?? '' })),
   draw: (items) => {
-    const next = items.map((item): Of<Question> => {
+    const next = items.slice(0, 1).map((item): Of<Question> => {
       const says = String(item.says)
-      return { id: item.id, for: forOf(item), label: INVESTORS.last.label, title: String(item.title), ...(says ? { says } : {}), kind: 'fields', fields: INVESTORS.last.fields }
+      return { id: item.id, for: 'everyone', label: INVESTORS.last.label, title: String(item.title), ...(says ? { says } : {}), kind: 'fields', fields: INVESTORS.last.fields }
     })
     BY_LEVEL.last.splice(0, BY_LEVEL.last.length, ...next)
   },
 }
 
-/** Its first page or its last, as several, each for someone. */
-function screens(id: string, which: 'intro' | 'done'): Adapter {
-  return {
-    id,
-    built: () => BY_LEVEL[which].map((one) => ({ id: one.id, shown: true, who: one.for, title: one.title, says: one.says, go: one.go })),
-    draw: (items) => {
-      const next = items.map((item): Of<Screen> => ({ id: item.id, for: forOf(item), title: String(item.title), says: String(item.says), go: String(item.go) }))
-      BY_LEVEL[which].splice(0, BY_LEVEL[which].length, ...next)
-    },
-  }
+/** Its first page, as several, each for someone. */
+export const investorsIntro: Adapter = {
+  id: 'investors.intro',
+  built: () => BY_LEVEL.intro.map((one) => ({ id: one.id, shown: true, who: one.for, title: one.title, says: one.says, go: one.go })),
+  draw: (items) => {
+    const next = items.map((item): Of<Screen> => ({ id: item.id, for: forOf(item), title: String(item.title), says: String(item.says), go: String(item.go) }))
+    BY_LEVEL.intro.splice(0, BY_LEVEL.intro.length, ...next)
+  },
 }
 
-export const investorsIntro = screens('investors.intro', 'intro')
-export const investorsDone = screens('investors.done', 'done')
+/** Its last page, which is one, for everyone. */
+export const investorsDone: Adapter = {
+  id: 'investors.done',
+  built: () => BY_LEVEL.done.slice(0, 1).map((one) => ({ id: one.id, shown: true, title: one.title, says: one.says, go: one.go })),
+  draw: (items) => {
+    const next = items.slice(0, 1).map((item): Of<Screen> => ({ id: item.id, for: 'everyone', title: String(item.title), says: String(item.says), go: String(item.go) }))
+    BY_LEVEL.done.splice(0, BY_LEVEL.done.length, ...next)
+  },
+}

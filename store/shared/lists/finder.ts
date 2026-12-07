@@ -13,7 +13,7 @@ export const FINDER: Collection[] = [
     title: 'name',
     most: 40,
     least: 1,
-    note: 'The verticals down the side of the window, in their order, each with its companies. One that is hidden hides its companies too, and one with no company in it is left out of the window.',
+    // (Dom, 8 Dec: "Remove 'the verticals down the side...' write-up explainer")
     fields: [{ id: 'name', name: 'Name', kind: 'text', max: 40, required: true }],
   },
   {
@@ -26,13 +26,13 @@ export const FINDER: Collection[] = [
     most: 200,
     least: 1,
     apart: true,
-    note: 'Every company, in Shrug’s order. Each vertical lists its own in this order too.',
+    note: 'Every company, in Shrug’s order.',
     fields: [
       { id: 'name', name: 'Name', kind: 'text', max: 40, required: true },
-      { id: 'vertical', name: 'Shown in', kind: 'ref', list: 'finder.verticals', hint: 'The vertical it is listed under.' },
+      { id: 'vertical', name: 'Shown in', kind: 'ref', list: 'finder.verticals' },
       { id: 'link', name: 'Link', kind: 'link', max: 300, placeholder: 'https://…', hint: 'Its site, or its case study on shrug.notion.site. Left empty, it has no website button.' },
       { id: 'line', name: 'Line', kind: 'text', max: 90, hint: 'One line on what it does.' },
-      { id: 'note', name: 'What became of it', kind: 'text', max: 60, placeholder: 'Acquired by …', hint: 'Only for a company with no link: it is said where the link would be.' },
+      { id: 'note', name: 'What became of it', kind: 'text', max: 60, placeholder: 'Acquired by …', hint: 'Only for a company with no link: written where the link shows.' },
     ],
   },
 ]

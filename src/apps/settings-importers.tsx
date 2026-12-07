@@ -66,7 +66,7 @@ function TweetSheet({ then, begun }: { then: (id: string) => void; begun?: Recor
   }
   return (
     <SheetBox name="tweet" title="Add a Post from X" away={away} onSubmit={() => void add()}>
-      <p className="sets-ask__words">Paste the post’s link. It is added at the top of Hall of Fame, filled in: choose the category it is filed under, then Save.</p>
+      <p className="sets-ask__words">Paste the post’s link. It is added at the top of Portfolio, filled in: choose its company, then Save.</p>
       <input className="sets-input sets-sheet__field" type="url" inputMode="url" aria-label="The post’s link on X" placeholder="https://x.com/name/status/…" autoComplete="off" spellCheck={false} data-sets-sheet-link value={link} onChange={(e) => (setLink(e.target.value), setProblem(null))} />
       {problem && (
         <p className="sets-sheet__problem" role="alert" data-sets-sheet-problem>

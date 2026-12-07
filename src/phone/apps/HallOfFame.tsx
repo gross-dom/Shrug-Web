@@ -206,23 +206,25 @@ function CompaniesSheet() {
             <Cell key={company.name} lead={<CompanyLogo company={companyOf(company.name)} size={40} />} title={company.name} subtitle={postsOf(company.posts)} trailing={tick(about === company.name)} onClick={() => pick(company.name)} />
           ))}
         </Section>
-        <Section header="Who’s talking">
-          {VOICES.slice(0, 5).map((voice) => (
-            <Cell
-              key={voice.handle}
-              lead={<img className="hfi-face" src={voice.picture} alt="" width={40} height={40} loading="lazy" draggable={false} data-square={voice.square || undefined} />}
-              title={
-                <span className="hfi-voice">
-                  {voice.name}
-                  {voice.badge && <Badge kind={voice.badge} />}
-                </span>
-              }
-              subtitle={`@${voice.handle}`}
-              href={`https://x.com/${voice.handle}`}
-              label={`${voice.name}, @${voice.handle}${NEW_TAB}`}
-            />
-          ))}
-        </Section>
+        {VOICES.length > 0 && (
+          <Section header="Who’s talking">
+            {VOICES.slice(0, 5).map((voice) => (
+              <Cell
+                key={voice.handle}
+                lead={<img className="hfi-face" src={voice.picture} alt="" width={40} height={40} loading="lazy" draggable={false} data-square={voice.square || undefined} />}
+                title={
+                  <span className="hfi-voice">
+                    {voice.name}
+                    {voice.badge && <Badge kind={voice.badge} />}
+                  </span>
+                }
+                subtitle={`@${voice.handle}`}
+                href={`https://x.com/${voice.handle}`}
+                label={`${voice.name}, @${voice.handle}${NEW_TAB}`}
+              />
+            ))}
+          </Section>
+        )}
       </List>
     </Sheet>
   )

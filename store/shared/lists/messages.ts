@@ -19,7 +19,7 @@ export const MESSAGES: Collection[] = [
     title: 'name',
     most: 40,
     least: 1,
-    note: 'The conversations in the list, in their order under Testimonials, which Messages opens on and always lists first. A conversation with nothing said in it is left out until it has a message.',
+    note: 'Testimonials is always first. A conversation shows once it has a message.',
     fields: [{ id: 'name', name: 'Name', kind: 'text', max: 60, required: true }],
   },
   {
@@ -31,9 +31,9 @@ export const MESSAGES: Collection[] = [
     line: 'words',
     most: 900,
     fields: [
-      { id: 'conversation', name: 'Shown in', kind: 'ref', list: 'messages.conversations', hint: 'The conversation it is said in.' },
-      { id: 'by', name: 'From', kind: 'text', max: 60, required: true, placeholder: 'Their name', hint: 'Who said it. “Shrug” is Shrug’s own: blue, on the right.' },
-      { id: 'words', name: 'Message', kind: 'long', max: 4000, hint: 'What they said, as they said it. A message that was built with pictures keeps them.' },
+      { id: 'conversation', name: 'Shown in', kind: 'ref', list: 'messages.conversations' },
+      { id: 'by', name: 'From', kind: 'text', max: 60, required: true, placeholder: 'Their name', hint: '“Shrug” is Shrug’s own: blue, on the right.' },
+      { id: 'words', name: 'Message', kind: 'long', max: 4000 },
     ],
   },
   {
@@ -46,14 +46,13 @@ export const MESSAGES: Collection[] = [
     most: 150,
     least: 1,
     under: { list: 'messages.conversations', item: GROUP },
-    note: 'Everyone in the group chat, in the order they reply.',
     fields: [
       { id: 'name', name: 'Name', kind: 'text', max: 60, required: true },
-      { id: 'role', name: 'Role', kind: 'text', max: 100, placeholder: 'Co-Founder of …', hint: 'Shown beside their name. A role that names a company in the portfolio links the two.' },
+      { id: 'role', name: 'Role', kind: 'text', max: 100, placeholder: 'Co-Founder of …' },
       { id: 'backed', name: 'Backed by Shrug', kind: 'switch' },
       { id: 'backs', name: 'Backs Shrug', kind: 'switch' },
       { id: 'coinvestor', name: 'Co-investor', kind: 'switch' },
-      { id: 'quote', name: 'Quote', kind: 'long', max: 2000, hint: 'Their words, as they said them. Left empty, their reply shows grey lines until it is written.' },
+      { id: 'quote', name: 'Quote', kind: 'long', max: 2000 },
     ],
   },
 ]

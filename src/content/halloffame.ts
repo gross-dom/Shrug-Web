@@ -1,6 +1,6 @@
-import { filedId, FILED_UNDER } from '../../store/shared/lists/halloffame'
+import { filedId, FILED_UNDER, handleOf, MOST_VOICES } from '../../store/shared/lists/halloffame'
 import { beginsWith, type Post } from '../../store/shared/tweet'
-import { drawHall, FAMED, keyOf, type Famed, type Thing } from '../data/halloffame'
+import { drawHall, drawVoices, FAMED, keyOf, VOICES, type Famed, type Thing, type Voice } from '../data/halloffame'
 import type { Adapter, Item } from '../os/content'
 
 /** What the site was built with, by id: a thing keeps everything but what it is filed under (its words, its
@@ -69,4 +69,24 @@ export const halloffame: Adapter = {
     postsSet = items
     remake()
   },
+}
+
+/** "Who's talking" as the site was built: the five whose posts here were liked the most. */
+const BUILT_VOICES: Item[] = VOICES.slice(0, MOST_VOICES).map((voice) => ({ id: `x.${voice.handle.toLowerCase()}`, shown: true, name: voice.name, handle: `@${voice.handle}`, picture: '' }))
+/** Whether the list is as it was built: then it goes on following the posts, as it did before it could be set. */
+const asBuilt = (items: Item[]) => items.length === BUILT_VOICES.length && items.every((item, i) => (['id', 'name', 'handle', 'picture'] as const).every((field) => item[field] === BUILT_VOICES[i]![field]))
+/** Hall of Fame: who is listed under "Who's talking" (Dom, 8 Dec), in this order. Someone who has posted here
+ * keeps their picture and the mark after their name (data/halloffame.ts); anyone else has the picture given here. */
+export const voices: Adapter = {
+  id: 'halloffame.voices',
+  built: () => BUILT_VOICES.map((voice) => ({ ...voice })),
+  draw: (items) =>
+    drawVoices(
+      asBuilt(items)
+        ? null
+        : items.flatMap((item): Voice[] => {
+            const handle = handleOf(String(item.handle))
+            return handle ? [{ name: String(item.name), handle, picture: String(item.picture) }] : []
+          }),
+    ),
 }

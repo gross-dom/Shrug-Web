@@ -1292,10 +1292,6 @@
   outline-offset: 1px;
 }
 
-.sets-goto {
-  flex: none;
-}
-
 /* ---- Uploads (src/apps/settings-items.tsx, os/upload.ts): a picture's or a PDF's address with Choose File…
    beside it, as a Mac's sheet puts Choose… beside a path; how far it has gone under it; and the row, or a list
    of pictures, lit as the Finder lights a folder a file is dragged over */

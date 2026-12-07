@@ -231,25 +231,27 @@ function HallToday() {
             <h2 id="mr-firms">Companies</h2>
             <Companies about={about} onPick={pick} />
           </section>
-          <section className="mr-box">
-            <h2>Who’s talking</h2>
-            <ul className="mr-voices">
-              {VOICES.slice(0, 5).map((voice) => (
-                <li key={voice.handle}>
-                  <a href={`https://x.com/${voice.handle}`} {...out} aria-label={`${voice.name}, @${voice.handle}${NEW_TAB}`}>
-                    <Face by={voice} size={40} />
-                    <span>
-                      <span className="mr-name">
-                        <b>{voice.name}</b>
-                        {voice.badge && <Badge kind={voice.badge} />}
+          {VOICES.length > 0 && (
+            <section className="mr-box">
+              <h2>Who’s talking</h2>
+              <ul className="mr-voices">
+                {VOICES.slice(0, 5).map((voice) => (
+                  <li key={voice.handle}>
+                    <a href={`https://x.com/${voice.handle}`} {...out} aria-label={`${voice.name}, @${voice.handle}${NEW_TAB}`}>
+                      <Face by={voice} size={40} />
+                      <span>
+                        <span className="mr-name">
+                          <b>{voice.name}</b>
+                          {voice.badge && <Badge kind={voice.badge} />}
+                        </span>
+                        <span className="mr-handle">@{voice.handle}</span>
                       </span>
-                      <span className="mr-handle">@{voice.handle}</span>
-                    </span>
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </section>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
         </aside>
         <div className="mr-feed">
           <div className="mr-tabs" role="tablist" aria-label="Hall of Fame">

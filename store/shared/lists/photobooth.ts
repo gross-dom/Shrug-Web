@@ -15,11 +15,11 @@ export const PHOTOBOOTH: Collection[] = [
     line: 'by',
     most: 60,
     pictures: 'src',
-    note: 'Shrug’s own photos on the wall under the camera, before what visitors post (which is kept, and approved, in Airtable: the Shrug base, Photos). Add Pictures… takes several from your computer at once.',
+    note: 'Shrug’s own photos, shown before visitors’ photos.',
     fields: [
-      { id: 'title', name: 'What it shows', kind: 'text', max: 160, required: true, hint: 'Said to someone who cannot see the photo.' },
-      { id: 'src', name: 'Photo', kind: 'picture', max: 400, required: true, longest: 1600, hint: 'Choose one from your computer, or give its address (https://…).' },
-      { id: 'by', name: 'Name under it', kind: 'text', max: 40, start: 'Shrug', hint: 'Where a visitor’s photo has their name.' },
+      { id: 'title', name: 'What it shows', kind: 'text', max: 160, required: true },
+      { id: 'src', name: 'Photo', kind: 'picture', max: 400, required: true, longest: 1600 },
+      { id: 'by', name: 'Name under it', kind: 'text', max: 40, start: 'Shrug' },
     ],
   },
   {
@@ -30,10 +30,10 @@ export const PHOTOBOOTH: Collection[] = [
     title: 'title',
     most: 60,
     pictures: 'src',
-    note: 'The screenshots behind the Zoom button, after the ones visitors add. Until there are twelve, black squares keep the places for the rest. Add Pictures… takes several from your computer at once.',
+    note: 'The screenshots behind the Zoom button, shown after visitors’ screenshots.',
     fields: [
-      { id: 'title', name: 'What it shows', kind: 'text', max: 160, required: true, hint: 'Said to someone who cannot see the screenshot.' },
-      { id: 'src', name: 'Screenshot', kind: 'picture', max: 400, required: true, longest: 1600, hint: 'Choose one from your computer, or give its address (https://…).' },
+      { id: 'title', name: 'What it shows', kind: 'text', max: 160, required: true },
+      { id: 'src', name: 'Screenshot', kind: 'picture', max: 400, required: true, longest: 1600 },
     ],
   },
 ]

@@ -99,7 +99,33 @@ const voicesNow = () => {
   }
   return [...all.values()].sort((a, b) => b.likes - a.likes)
 }
+/** Someone listed under "Who's talking" by Shrug's team (src/content/halloffame.ts): their name, their handle on
+ * X, and a picture where one was given. */
+export interface Voice {
+  name: string
+  handle: string
+  picture: string
+}
+/** A picture for someone with none: a plain grey figure, as X shows an account with no picture. */
+const NO_FACE = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><rect width="96" height="96" fill="#cfd9de"/><circle cx="48" cy="38" r="17" fill="#fff"/><path d="M14 96c2-22 16-34 34-34s32 12 34 34z" fill="#fff"/></svg>')}`
+/** Who is listed under "Who's talking", where Shrug's team has said; null: whoever posted, by how much their
+ * posts here were liked. */
+let voicesSet: Voice[] | null = null
+/** Who is listed: as set, each with the picture and the mark of whoever has posted here under that handle (a
+ * picture given in Settings is theirs instead); or, where nothing is set, by their posts. */
+const voicesShown = (): (Poster & { likes: number })[] => {
+  const posted = voicesNow()
+  if (!voicesSet) return posted
+  const known = new Map(posted.map((voice) => [voice.handle.toLowerCase(), voice]))
+  return voicesSet.map((voice) => ({ ...(known.get(voice.handle.toLowerCase()) ?? { handle: voice.handle, picture: NO_FACE, likes: 0 }), name: voice.name, ...(voice.picture ? { picture: voice.picture, square: undefined } : {}) }))
+}
 export const VOICES: (Poster & { likes: number })[] = voicesNow()
+/** Who is listed under "Who's talking", as Shrug's team has set it (null: by their posts again). */
+export function drawVoices(next: Voice[] | null) {
+  voicesSet = next
+  VOICES.splice(0, VOICES.length, ...voicesShown())
+  HALL_DRAWN++
+}
 
 // ---- As Shrug's team sets it in Settings ----
 
@@ -120,6 +146,6 @@ export function drawHall(next: Thing[]) {
   PARTS.splice(0, PARTS.length, { name: null, things: first }, ...names.map((name) => ({ name, things: rest.filter((thing) => thing.about === name) })))
   FAMED.splice(0, FAMED.length, ...PARTS.flatMap((part) => part.things))
   COMPANIES.splice(0, COMPANIES.length, ...companiesNow())
-  VOICES.splice(0, VOICES.length, ...voicesNow())
+  VOICES.splice(0, VOICES.length, ...voicesShown())
   HALL_DRAWN++
 }

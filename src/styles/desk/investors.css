@@ -311,6 +311,48 @@
   box-shadow: inset 0 0 0 2px var(--inv-blue);
 }
 
+/* The last question, of someone logged in (Dom, 8 Dec): the address they logged in with, set as a filled field
+   is, to confirm; and the way to give another under it. */
+.inv-confirm {
+  display: grid;
+  gap: 10px;
+  justify-items: center;
+  width: 100%;
+  max-width: 400px;
+  margin-top: 22px;
+}
+
+.inv-confirm__address {
+  width: 100%;
+  margin: 0;
+  padding: 0 14px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--inv-fill);
+  color: var(--inv-ink);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 46px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.inv-confirm__other {
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--inv-blue);
+  font: inherit;
+  font-size: 13px;
+  cursor: default;
+}
+
+.inv-confirm__other:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--inv-blue) 45%, transparent);
+  outline-offset: 1px;
+}
+
 /* What is wrong with the email address (Dom, 1 Dec: it "requires a real email"): said under its field in the
    kit's own red, which can be read on the page light or dark, and the field is ringed in it. Nothing is wrong:
    the line is empty, and takes no room (it gives back the gap it would have stood in). */

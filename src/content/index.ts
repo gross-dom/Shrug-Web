@@ -1,6 +1,6 @@
 import { begin, register } from '../os/content'
 import { companies, verticals } from './finder'
-import { categories, halloffame } from './halloffame'
+import { categories, halloffame, voices } from './halloffame'
 import { investorsDone, investorsFirst, investorsIntro, investorsLast, investorsNew, investorsReturning } from './investors'
 import { mail } from './mail'
 import { conversations, lines, messages } from './messages'
@@ -14,7 +14,7 @@ import { terminal } from './terminal'
 import { sections, wallpapers } from './wallpapers'
 import { weather } from './weather'
 import { write } from './write'
-import { youtube } from './youtube'
+import { youtube, youtubePlaylist } from './youtube'
 
 // The desk's half of every list Shrug's team edits in Settings (os/content.ts says what that is; the other
 // half, a list's fields and limits, is store/shared/lists). This is read before the desk is drawn (main.tsx):
@@ -24,6 +24,7 @@ import { youtube } from './youtube'
 const ADAPTERS = [
   folders,
   notes,
+  youtubePlaylist,
   youtube,
   conversations,
   lines,
@@ -33,6 +34,7 @@ const ADAPTERS = [
   terminal,
   categories,
   halloffame,
+  voices,
   spotifyEpisodes,
   spotifyPlaylists,
   weather,

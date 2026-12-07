@@ -26,8 +26,11 @@ import '../styles/desk/investors.css'
 // answer: someone who has not is asked what, how much and how often; someone who has is asked about SPVs and
 // which deals they want to see. Either way the last question is where Shrug can write back: an email address,
 // which must be a real one (data/investors.ts, wrongWith: what is wrong with it is said under the field, and
-// Submit waits), and a name. Someone logged in finds their own in both and may change them. Nothing is sent to
-// the address and no code confirms it: that would be the log-in Dom asked it not to have. Its last page’s
+// Submit waits), and a name. Someone logged in is not asked to type either (Dom, 8 Dec: "If the person is logged
+// in we should just use the email they're logged in with and confirm it's where we should reach them"): they are
+// shown the address they logged in with, Submit confirms it, and "Use another address" brings the fields, with
+// their own in both. Nothing is sent to the address and no code confirms it: that would be the log-in Dom asked
+// it not to have. Its last page’s
 // button opens the Updates folder, where they see what they have access to, or the Shrug Capital Update, which
 // is everyone's. The Updates folder's "Enquire about becoming an LP" opens this.
 //
@@ -156,6 +159,9 @@ function Flow({ who, level }: { who: Account; level: Level | null }) {
     setTyped((t) => ({ ...t, name: !t.name.trim() || t.name === before.name ? own.name : t.name, email: !t.email.trim() || t.email === before.email ? own.email : t.email }))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [own.name, own.email])
+  /** Someone logged in has asked to be reached at another address than the one they logged in with: the last
+   * question's fields are shown, as they are to anyone. */
+  const [other, setOther] = useState(false)
   /** It is time to say what is wrong with the address: its field has been left, Submit has been tried, or the
    * page came with an address already in it. Until then nobody is told off for an address they are still typing. */
   const [told, setTold] = useState(false)
@@ -169,6 +175,9 @@ function Flow({ who, level }: { who: Account; level: Level | null }) {
   const done = step >= total
   const last = step === total - 1 && !!path
   const ready = !q || answered(q, answers, typed)
+  // The last question, of someone logged in: the address they logged in with, to confirm (an address that
+  // could not be written to, or one they have typed over, is asked for as it is of anyone)
+  const confirming = !!q && q.kind === 'fields' && last && who.status === 'member' && !other && !!own.email && typed.email === own.email && !wrongWith(own.email)
   /** The next question, on its way after a row was pressed (see `choose`). */
   const chosen = useRef<ReturnType<typeof setTimeout>>()
   const go = (to: number) => {
@@ -264,7 +273,14 @@ function Flow({ who, level }: { who: Account; level: Level | null }) {
           <>
             <h1 tabIndex={-1}>{q.title}</h1>
             {q.says && <p>{q.says}</p>}
-            {q.kind === 'fields' ? (
+            {confirming ? (
+              <div className="inv-confirm" data-inv-confirm>
+                <p className="inv-confirm__address">{own.email}</p>
+                <button type="button" className="inv-confirm__other" onClick={() => setOther(true)}>
+                  Use another address
+                </button>
+              </div>
+            ) : q.kind === 'fields' ? (
               <Fields q={q} typed={typed} then={then} wrong={told ? wrongWith(typed.email) : null} onLeave={() => setTold(true)} onType={(next) => (setTyped(next), setState('asking'))} />
             ) : (
               <Choices q={q} picked={answers[q.id] ?? []} onPick={(next) => (setAnswers({ ...answers, [q.id]: next }), setState('asking'))} onChosen={goesOn ? choose : undefined} />
