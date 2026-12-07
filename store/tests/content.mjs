@@ -128,6 +128,7 @@ const unsound = COLLECTIONS.flatMap((list) => {
     if (field.kind === 'number' && field.min !== undefined && field.max !== undefined && field.min > field.max) wrong.push(`${field.id}: least above most`)
     // (what a new thing begins with is something the field would keep)
     if (field.start !== undefined && 'problem' in rules.checkItems({ ...list, least: 0, fields: [field] }, [{ id: 'a', shown: true, [field.id]: field.start }])) wrong.push(`${field.id}: begins with what it would not keep`)
+    if (field.fixed && !list.closed) wrong.push(`${field.id}: not set here, in a list a new thing can be added to`)
   }
   return wrong.map((what) => `${list.id}: ${what}`)
 })

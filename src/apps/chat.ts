@@ -59,7 +59,8 @@ export interface Written {
   file?: ChatFile
 }
 
-export const TOTAL = PEOPLE.length
+/** How many people there are to reply (as many as the group has: Settings can change it, `fitChat`). */
+export let TOTAL = PEOPLE.length
 export const QUESTION = ['ok be honest.', 'what’s it actually like working with us?']
 
 const asMine = (text: string, key: string): ChatItem => ({ key, kind: 'me', text, by: 'shrug' })
@@ -345,6 +346,23 @@ function restored(was: Kept): Chat {
     items,
     direct: was.direct,
   }
+}
+
+/** The people have been set anew in Settings (src/content/messages.ts): the conversation is made to fit
+ * them. Whoever has replied stays replied, as far as there are people; a reply from someone who is no longer
+ * there goes; and a conversation that was over takes in whoever is new, as everything said at once. */
+export function fitChat() {
+  TOTAL = PEOPLE.length
+  const s = chat.get()
+  const repliedAt = PEOPLE.map((_, i) => s.repliedAt[i] ?? 0)
+  const items = s.items.filter((item) => item.kind !== 'person' || item.index < TOTAL)
+  const next: Chat = { ...s, items, repliedAt, replied: Math.min(s.replied, TOTAL), typing: s.typing < TOTAL ? s.typing : -1 }
+  // (one whose reply was being written is gone, or there is nobody left to reply: it is all there now)
+  if (s.done || (s.asked && (s.typing >= TOTAL || next.replied >= TOTAL))) {
+    reset()
+    return chat.set(everything(next))
+  }
+  chat.set(next)
 }
 
 // ---- Controls ----

@@ -38,6 +38,9 @@ export interface Field {
   placeholder?: string
   /** What a new thing begins with here, where an empty field would be no use to begin from (a number, a choice). */
   start?: Value
+  /** It is here to tell the thing by, and is not set in Settings: the form shows it as plain words. (Only for a
+   * list that cannot be added to: a new thing would have no way to be given it.) */
+  fixed?: boolean
 }
 
 export interface Collection {

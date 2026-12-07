@@ -610,6 +610,16 @@
   min-width: 0;
 }
 
+/* (said, not set: a post's own words) */
+.sets-field__said {
+  padding-top: 5px;
+  font-size: 13px;
+  line-height: 17px;
+  color: var(--ss-text);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
 .sets-input,
 .sets-words {
   width: 100%;

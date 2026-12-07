@@ -1,7 +1,7 @@
 import { memo, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type MouseEvent, type MutableRefObject, type ReactElement, type ReactNode } from 'react'
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronsDown, FileText, Pause, Play, Plus, X } from 'lucide-react'
 import { COMPANY_OF } from '../data/founders'
-import { PEOPLE, RELATION_LABEL } from '../data/people'
+import { PEOPLE, RELATION_LABEL, type Person } from '../data/people'
 import { COMPANIES } from '../data/portfolio'
 import { facesOf, lastWords, roomOf, ROOMS, senderOf, wordsOf, type Answered, type Line, type Member, type Room, type Run, type Shot } from '../data/rooms'
 import { SITE } from '../data/site'
@@ -104,18 +104,26 @@ function lineWidths(index: number) {
   return lines
 }
 
-/** One element per person, made once: a bubble only re-measures when its content really changes. */
-export const QUOTES: ReactNode[] = PEOPLE.map((person, index) =>
-  person.quote ? (
-    person.quote
-  ) : (
-    <span key={index} className="quote-lines" role="img" aria-label="Quote to come">
-      {lineWidths(index).map((w, i) => (
-        <i key={i} style={{ width: w }} />
-      ))}
-    </span>
-  ),
-)
+/** One element per person, made once: a bubble only re-measures when its content really changes. (Made as
+ * each is first drawn, and kept by the person: one set anew in Settings is made anew.) */
+const QUOTES = new WeakMap<Person, ReactNode>()
+export function quoteOf(index: number): ReactNode {
+  const person = PEOPLE[index]!
+  if (!QUOTES.has(person))
+    QUOTES.set(
+      person,
+      person.quote ? (
+        person.quote
+      ) : (
+        <span key={index} className="quote-lines" role="img" aria-label="Quote to come">
+          {lineWidths(index).map((w, i) => (
+            <i key={i} style={{ width: w }} />
+          ))}
+        </span>
+      ),
+    )
+  return QUOTES.get(person)
+}
 
 // ---- The conversation ----
 
@@ -217,7 +225,7 @@ function groupNodes(items: ChatItem[], asked: boolean, startedAt: number, source
       )
       nodes.push(
         <Bubble key={item.key} from="them" typing={item.typing} tail avatar={<PersonAvatar index={item.index} />} data-person={item.index} {...said(person.role ? `${person.name}, ${person.role}` : person.name)}>
-          {QUOTES[item.index]}
+          {quoteOf(item.index)}
         </Bubble>,
       )
     }
@@ -1026,8 +1034,9 @@ const lastSaid = (s: Chat) => {
   return ''
 }
 
-/** Everyone in the group, as a search reads them. */
-const SOUGHT = PEOPLE.map((person) => ({ name: folded(person.name), role: folded(person.role), quote: folded(person.quote ?? '') }))
+/** Someone in the group, as a search reads them: worked out once for each, as they are first looked for. */
+const SOUGHT = new WeakMap<Person, { name: string; role: string; quote: string }>()
+const soughtOf = (person: Person) => SOUGHT.get(person) ?? SOUGHT.set(person, { name: folded(person.name), role: folded(person.role), quote: folded(person.quote ?? '') }).get(person)!
 
 /** Each group chat, as a search reads it: everyone in it and everything said in it. */
 const ROOM_SOUGHT = new Map(ROOMS.map((room) => [room.id, folded([...room.people.map((one) => one.name), ...room.lines.map((line) => `${wordsOf(line)} ${line.about ?? ''} ${line.part ?? ''}`)].join(' '))]))
@@ -1073,7 +1082,7 @@ export function useConversationRows(): ListRow[] {
     }
     if (q)
       PEOPLE.forEach((person, i) => {
-        const sought = SOUGHT[i]!
+        const sought = soughtOf(person)
         const known = sought.name.includes(q) || sought.role.includes(q)
         const yet = i >= replied
         if (!known && (yet || !sought.quote.includes(q))) return

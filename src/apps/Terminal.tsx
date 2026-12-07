@@ -57,10 +57,11 @@ const LOGIN = (() => {
   const two = (n: number) => String(n).padStart(2, '0')
   return `${now.toLocaleDateString('en-US', { weekday: 'short' })} ${now.toLocaleDateString('en-US', { month: 'short' })} ${String(now.getDate()).padStart(2, ' ')} ${two(now.getHours())}:${two(now.getMinutes())}:${two(now.getSeconds())}`
 })()
-const dirs = CASE_STUDIES.map(caseDir)
+/** The private case studies' directories. (Read each time: Settings can change the case studies.) */
+const dirs = () => CASE_STUDIES.map(caseDir)
 
 /** What `ls` lists: the private case studies in Shrug's order, then the ones anyone can read. */
-const listed = [...dirs, ...PUBLIC_CASE_STUDIES.map((study) => study.dir)]
+const listed = () => [...dirs(), ...PUBLIC_CASE_STUDIES.map((study) => study.dir)]
 
 /** A file that `ls` shows only when asked for everything (`ls -a`): Shrug's rules of engagement, each a
  * line, read from the answer of the fund's own that gives them (`FUND_FAQS` in src/data/faqs.ts: the
@@ -78,11 +79,11 @@ export const LINE_MAX = 120
 const QUESTION = 'do you want to request access? (y/n)'
 const DENIED = 'permission denied. case studies are private.'
 
-const intro: Line[] = [
+const intro = (): Line[] => [
   { kind: 'cmd', text: 'ls' },
-  { kind: 'out', text: listed.join('  ') },
-  { kind: 'cmd', text: `cat ${dirs[0]}README` },
-  { kind: 'err', text: DENIED },
+  { kind: 'out', text: listed().join('  ') },
+  // (one of the private ones tried, where there is one)
+  ...(dirs().length ? [{ kind: 'cmd', text: `cat ${dirs()[0]}README` } as Line, { kind: 'err', text: DENIED } as Line] : []),
   { kind: 'ask', text: QUESTION },
 ]
 
@@ -167,18 +168,19 @@ const companyFiled = (dir: string) => {
 }
 
 /** A private case study, if that is what was named (`varda`, `eight-sleep/README`): its directory. */
-const privateNamed = (arg: string) => dirs.find((dir) => arg.replace(/^\.?\//, '').split('/')[0] === dir.slice(0, -1)) ?? null
+const privateNamed = (arg: string) => dirs().find((dir) => arg.replace(/^\.?\//, '').split('/')[0] === dir.slice(0, -1)) ?? null
 
 /** The line that goes to a company in the portfolio, and the one that goes to a person's reply. */
 const toCompany = (key: string): Line => ({ kind: 'go', text: `${COMPANIES.find((company) => company.key === key)?.name ?? key} in the portfolio`, to: { company: key } })
 const toReply = (person: number): Line => ({ kind: 'go', text: `${PEOPLE[person]!.name} in the chat`, to: { person } })
 
 /** The replies short enough to be a fortune: a few lines at most, as the ones a terminal hands out are. */
-const FORTUNES = PEOPLE.map((person, index) => ({ person, index })).filter(({ person }) => !!person.quote && person.quote.length <= 220)
+const fortunes = () => PEOPLE.map((person, index) => ({ person, index })).filter(({ person }) => !!person.quote && person.quote.length <= 220)
 let lastFortune = -1
 
 /** Something one of the people in the group said, exactly as they said it, and who said it. Never the same one twice running. */
 function fortune(): Line[] {
+  const FORTUNES = fortunes()
   if (!FORTUNES.length) return [out('nobody has said anything yet.')]
   let at = Math.floor(Math.random() * FORTUNES.length)
   if (at === lastFortune) at = (at + 1) % FORTUNES.length
@@ -247,16 +249,17 @@ const counts = (): Line[] => [
 const COMMANDS = ['cat', 'cd', 'clear', 'date', 'echo', 'exit', 'fortune', 'help', 'ls', 'neofetch', 'open', 'please', 'pwd', 'whoami', 'whois']
 const READS = ['cat', 'less', 'more', 'head', 'tail', 'vi', 'vim', 'nano']
 const OPEN_NAMES = ['portfolio', 'notes', 'vip', 'chat', 'about', 'wallpapers', 'one-pager']
-const WHO = [...PEOPLE.map((person) => folded(person.name)), ...COMPANIES.map((company) => folded(company.name))]
+/** (the names as they are now: Settings can change the people and the companies) */
+const who = () => [...PEOPLE.map((person) => folded(person.name)), ...COMPANIES.map((company) => folded(company.name))]
 
 /** What the word being typed could be finished as: `head` is everything typed before it. */
 function candidates(head: string[], word: string): string[] {
   if (!head.length) return COMMANDS
   const command = head[0]!
-  if (command === 'whois') return WHO
-  const files = word.includes('/') ? listed.map((dir) => `${dir}README`) : [...(word.startsWith('.') && RULES.length ? [RULES_FILE] : []), ...listed]
+  if (command === 'whois') return who()
+  const files = word.includes('/') ? listed().map((dir) => `${dir}README`) : [...(word.startsWith('.') && RULES.length ? [RULES_FILE] : []), ...listed()]
   if (READS.includes(command) || command === 'ls' || command === 'cd') return files
-  if (command === 'open') return word.includes('/') ? files : [...OPEN_NAMES, ...listed]
+  if (command === 'open') return word.includes('/') ? files : [...OPEN_NAMES, ...listed()]
   return []
 }
 
@@ -329,7 +332,7 @@ function respond(value: string, step: Term['step']): { lines: Line[]; step?: Ter
     case 'dir': {
       // Asked for everything (-a, -la, --all), the listing has the file it otherwise leaves out, first as ls has them
       const all = RULES.length > 0 && rest.some((flag) => /^-\w*a|^--all$/.test(flag))
-      return { lines: [out([...(all ? [RULES_FILE] : []), ...listed].join('  '))] }
+      return { lines: [out([...(all ? [RULES_FILE] : []), ...listed()].join('  '))] }
     }
     case 'cat':
     case 'less':
@@ -339,7 +342,7 @@ function respond(value: string, step: Term['step']): { lines: Line[]; step?: Ter
     case 'vi':
     case 'vim':
     case 'nano': {
-      if (!arg) return { lines: [out(`${word}: which one? try: ${word} ${dirs[0]}README`)] }
+      if (!arg) return { lines: [out(`${word}: which one? try: ${word} ${dirs()[0] ?? listed()[0] ?? ''}README`)] }
       // The rules are Shrug's own words, a line each as the FAQs have them: said as written, not in the shell's lower case
       if (rulesNamed(arg)) return { lines: RULES.map(out) }
       const open = publicNamed(arg)
@@ -596,7 +599,7 @@ export function TerminalLog() {
           <div className="term__then">Welcome to Darwin!</div>
         </>
       )}
-      {[...intro, ...log].map((line, i) =>
+      {[...intro(), ...log].map((line, i) =>
         line.kind === 'cmd' ? (
           then ? (
             <div key={i} className="ss-term__line ss-term__prompt term__then">

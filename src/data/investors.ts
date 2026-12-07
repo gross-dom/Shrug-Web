@@ -61,7 +61,13 @@ export interface Survey {
 }
 
 /** The categories asked about are the portfolio's own verticals, less the two that are not kinds of deal. */
-const CATEGORIES = VERTICALS.map((vertical) => vertical.name).filter((name) => name !== 'Other' && !/Social is Hard/.test(name))
+const categories = () => VERTICALS.map((vertical) => vertical.name).filter((name) => name !== 'Other' && !/Social is Hard/.test(name))
+const CATEGORIES = categories()
+
+/** The categories asked about, again, from the verticals as Shrug's team has set them in Settings (src/content/finder.ts). */
+export function drawInvestors() {
+  CATEGORIES.splice(0, CATEGORIES.length, ...categories())
+}
 
 export const INVESTORS: Survey = {
   intro: { title: 'Accredited Investors Only', says: 'A few questions about investing with Shrug. It takes about a minute.', go: 'Get Started' },

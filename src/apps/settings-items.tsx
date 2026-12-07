@@ -170,6 +170,21 @@ function FieldRow({ field, value, set }: { field: Field; value: Value; set: (val
       {count && !problem && <span className="sets-field__count">{count}</span>}
     </span>
   )
+  // Not set here: said, as a row of System Settings says what a Mac is called
+  if (field.fixed)
+    return (
+      <div className="sets-row sets-field sets-field--typed">
+        <span id={label} className="sets-field__name">
+          {field.name}
+        </span>
+        <span className="sets-field__control">
+          <span className="sets-field__said" aria-labelledby={label} data-sets-field={field.id} data-sets-fixed>
+            {String(value)}
+          </span>
+          {field.hint && <span className="sets-field__under">{field.hint}</span>}
+        </span>
+      </div>
+    )
   if (field.kind === 'switch')
     return (
       <div className="sets-row sets-field">

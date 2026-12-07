@@ -38,7 +38,8 @@ const said = (relation: Relation): Block[] =>
     { kind: 'p', parts: [{ em: `${person.name}, ${person.role}` }] },
   ])
 
-const ALL: Edition[] = [
+/** Every edition, made from the lists as they are now. */
+const all = (): Edition[] => [
   {
     of: 'frequently asked',
     title: 'Frequently Asked',
@@ -71,28 +72,52 @@ const ALL: Edition[] = [
 ]
 
 const LIVE = import.meta.env.VITE_ACCOUNT === 'live'
-/** The editions this build has: a live one leaves the stand-ins out. */
-export const EDITIONS = ALL.filter((edition) => !LIVE || !edition.standIn)
-export const editionOf = (name: string) => EDITIONS.find((edition) => edition.of === name.trim().toLowerCase()) ?? null
 
 /** What each edition was called as the site was built, by what it goes by: the name Shrug's catalogue knows it by
  * (os/library.ts: what it costs, and whether it is for members), whatever it is called on its title page now. */
-const BUILT_AS = new Map(ALL.map((edition) => [edition.of, edition.title]))
+const BUILT_AS = new Map(all().map((edition) => [edition.of, edition.title]))
+
+/** An edition's title page as Shrug's team sets it in Settings: its name, who made it, its line. */
+export interface TitlePage {
+  of: string
+  title: string
+  by: string
+  note: string
+}
+
+/** The Library as last set in Settings (src/content/netflix.ts): which editions, in what order, and the words on
+ * each one's title page. null: as built. */
+let librarySet: TitlePage[] | null = null
+
+/** The editions this build has: each made from the lists as they are now (the questions, the people, the
+ * portfolio), then the Library as it is set. A live build leaves the stand-ins out; an edition is still made
+ * in code, so the Library can only name ones there are. */
+const editionsNow = (): Edition[] => {
+  const made = all().filter((edition) => !LIVE || !edition.standIn)
+  if (!librarySet) return made
+  return librarySet.flatMap((one) => {
+    const edition = made.find((each) => each.of === one.of)
+    return edition ? [{ ...edition, title: one.title, leaves: edition.leaves.map((leaf) => (leaf.kind === 'title' ? { ...leaf, title: one.title, by: one.by, note: one.note } : leaf)) }] : []
+  })
+}
+
+export const EDITIONS = editionsNow()
+export const editionOf = (name: string) => EDITIONS.find((edition) => edition.of === name.trim().toLowerCase()) ?? null
+
 export const catalogueName = (title: string) => {
-  const edition = ALL.find((one) => one.title.trim().toLowerCase() === title.trim().toLowerCase())
+  const edition = EDITIONS.find((one) => one.title.trim().toLowerCase() === title.trim().toLowerCase())
   return (edition && BUILT_AS.get(edition.of)) ?? title
 }
 
+/** The editions made again, in place, so that everything that reads them reads these: whenever Shrug's team
+ * sets what they are made of in Settings (the questions, the people, the portfolio: src/content). */
+export function remakeEditions() {
+  EDITIONS.splice(0, EDITIONS.length, ...editionsNow())
+}
+
 /** The Library as Shrug's team has set it in Settings (src/content/netflix.ts): which editions, in what order,
- * and the words on each one's title page (its name, who made it, its line), written over the ones above in place,
- * so that everything that reads them reads these. An edition is still made in code: `next` names ones there are. */
-export function drawEditions(next: { of: string; title: string; by: string; note: string }[]) {
-  const shown = next.flatMap((one) => {
-    const edition = ALL.find((each) => each.of === one.of)
-    if (!edition || (LIVE && edition.standIn)) return []
-    edition.title = one.title
-    edition.leaves = edition.leaves.map((leaf) => (leaf.kind === 'title' ? { ...leaf, title: one.title, by: one.by, note: one.note } : leaf))
-    return [edition]
-  })
-  EDITIONS.splice(0, EDITIONS.length, ...shown)
+ * and the words on each one's title page, written over the ones above in place. */
+export function drawEditions(next: TitlePage[]) {
+  librarySet = next
+  remakeEditions()
 }

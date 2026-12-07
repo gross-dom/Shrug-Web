@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useState } from 'react'
 import { Check, Users } from 'lucide-react'
-import { COMPANIES, FAMED, isPost, PARTS, VOICES, type Thing } from '../../data/halloffame'
+import { COMPANIES, FAMED, HALL_DRAWN, isPost, PARTS, VOICES, type Thing } from '../../data/halloffame'
 import { Badge, Card, companyOf, Mark, NEW_TAB, out, postsOf, SaidCard, SHRUG_ON_X } from '../../apps/hall-posts'
 import type { HallTab } from '../../apps/hall-door'
 import { CompanyLogo } from '../../apps/portfolio-ui'
@@ -58,8 +58,11 @@ const TABS: { id: HallTab; label: string }[] = [
 /** For You's order for this visit (Dom, 30 Nov: "Keep For You as a randomised view of all of them"), made once, as
  * the desk's is; a phone asked to keep still (`?still`) has them as saved. */
 let order: Thing[] | null = null
+/** (made again where Settings has set the things anew since) */
+let orderAt = HALL_DRAWN
 const forYou = () => {
-  if (order) return order
+  if (order && orderAt === HALL_DRAWN) return order
+  orderAt = HALL_DRAWN
   order = [...FAMED]
   if (!isOn('still'))
     for (let i = order.length - 1; i > 0; i--) {

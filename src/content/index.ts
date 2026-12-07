@@ -1,11 +1,15 @@
 import { begin, register } from '../os/content'
+import { companies, verticals } from './finder'
+import { halloffame } from './halloffame'
 import { investorsFixed, investorsNew, investorsReturning, investorsScreens } from './investors'
 import { mail } from './mail'
+import { messages } from './messages'
 import { modretro } from './modretro'
 import { netflix } from './netflix'
 import { notes } from './notes'
 import { quicktime } from './quicktime'
 import { spotifyEpisodes, spotifyPlaylists } from './spotify'
+import { terminal } from './terminal'
 import { wallpapers } from './wallpapers'
 import { weather } from './weather'
 import { write } from './write'
@@ -19,6 +23,11 @@ import { youtube } from './youtube'
 const ADAPTERS = [
   notes,
   youtube,
+  messages,
+  companies,
+  verticals,
+  terminal,
+  halloffame,
   spotifyEpisodes,
   spotifyPlaylists,
   weather,

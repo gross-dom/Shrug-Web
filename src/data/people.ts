@@ -283,3 +283,9 @@ export const PEOPLE: Person[] = [
     'Shrug continues to be a trusted sounding board and I couldn’t recommend better partners at the earliest stage of your journey.'),
 
 ]
+
+/** The people as Shrug's team has set them in Settings (src/content/messages.ts): written over the list
+ * above, in place, so that everything that reads it reads these. A quote is set as the ones above are. */
+export function drawPeople(next: Person[]) {
+  PEOPLE.splice(0, PEOPLE.length, ...next.map((person) => ({ ...person, quote: person.quote && typeset(person.quote) })))
+}

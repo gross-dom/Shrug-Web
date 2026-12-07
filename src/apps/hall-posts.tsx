@@ -2,7 +2,7 @@ import { useMemo, useState, type CSSProperties, type MouseEvent, type ReactNode 
 import { Check, Heart, MessageCircle, Play, Repeat2, Share } from 'lucide-react'
 import type { Famed, Said } from '../data/halloffame'
 import type { Media, Poster, Quoted, Run } from '../data/modretro'
-import { COMPANIES as PORTFOLIO, type Company } from '../data/portfolio'
+import { COMPANIES as PORTFOLIO, PORTFOLIO_DRAWN, type Company } from '../data/portfolio'
 import type { Member } from '../data/rooms'
 
 // Hall of Fame's posts, as X sets one out: who said it, what, its pictures and its video, the post it quotes or
@@ -60,12 +60,21 @@ const ROSETTE = (() => {
 /** A company of the portfolio, by the name a post is filed under: for its logo beside its name (Dom, 2 Dec:
  * "Add logos here to match with 'who's talking'"). The portfolio is asked by a company's key, which tells two
  * of one name apart (the Atoms that makes shoes is the one keyed by its name). */
-const BACKED = new Map(PORTFOLIO.map((company) => [company.key.toLowerCase(), company]))
+let BACKED = new Map(PORTFOLIO.map((company) => [company.key.toLowerCase(), company]))
+let backedAt = PORTFOLIO_DRAWN
+/** The portfolio by key, as it is now: found again where Settings has made it anew. */
+const backed = () => {
+  if (backedAt !== PORTFOLIO_DRAWN) {
+    BACKED = new Map(PORTFOLIO.map((company) => [company.key.toLowerCase(), company]))
+    backedAt = PORTFOLIO_DRAWN
+  }
+  return BACKED
+}
 /** A brand that the portfolio lists under its company's name. */
 const LISTED_AS: Record<string, string> = { W: 'W Labs' }
 /** The company a name here is, as the portfolio has it. One the portfolio does not list (Feastables) is drawn
  * as the portfolio draws a company with no logo: its first letter on a disc. */
-export const companyOf = (name: string): Company => BACKED.get((LISTED_AS[name] ?? name).toLowerCase()) ?? { key: name, name, vertical: '', url: null, blurb: null, logo: null, logoLarge: null, poster: null, note: null }
+export const companyOf = (name: string): Company => backed().get((LISTED_AS[name] ?? name).toLowerCase()) ?? { key: name, name, vertical: '', url: null, blurb: null, logo: null, logoLarge: null, poster: null, note: null }
 
 /** X's own mark, on the way to a post there. */
 export function Mark() {

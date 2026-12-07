@@ -1,11 +1,15 @@
 import type { Collection } from '../content.js'
+import { FINDER } from './finder.js'
+import { HALL_OF_FAME } from './halloffame.js'
 import { INVESTORS } from './investors.js'
 import { MAIL } from './mail.js'
+import { MESSAGES } from './messages.js'
 import { MODRETRO } from './modretro.js'
 import { NETFLIX } from './netflix.js'
 import { NOTES } from './notes.js'
 import { QUICKTIME } from './quicktime.js'
 import { SPOTIFY } from './spotify.js'
+import { TERMINAL } from './terminal.js'
 import { WALLPAPERS } from './wallpapers.js'
 import { WEATHER } from './weather.js'
 import { WRITE } from './write.js'
@@ -18,6 +22,10 @@ import { YOUTUBE } from './youtube.js'
 export const COLLECTIONS: readonly Collection[] = [
   ...NOTES,
   ...YOUTUBE,
+  ...MESSAGES,
+  ...FINDER,
+  ...TERMINAL,
+  ...HALL_OF_FAME,
   ...SPOTIFY,
   ...WEATHER,
   ...QUICKTIME,

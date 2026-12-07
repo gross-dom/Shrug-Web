@@ -81,15 +81,16 @@ export const PARTS: Part[] = (() => {
 export const FAMED: Thing[] = PARTS.flatMap((part) => part.things)
 
 /** The companies they are about, the most spoken of first, with how many posts each has here. */
-export const COMPANIES: { name: string; posts: number }[] = (() => {
+const companiesNow = () => {
   const count = new Map<string, number>()
   for (const thing of FAMED) count.set(thing.about, (count.get(thing.about) ?? 0) + 1)
   return [...count].map(([name, posts]) => ({ name, posts })).sort((a, b) => b.posts - a.posts || a.name.localeCompare(b.name))
-})()
+}
+export const COMPANIES: { name: string; posts: number }[] = companiesNow()
 
 /** Everyone who posted on X, once each, by how much their posts here were liked. (Words with no post behind
  * them have no handle to lead to and no number to go by, so whoever said them is not among these.) */
-export const VOICES: (Poster & { likes: number })[] = (() => {
+const voicesNow = () => {
   const all = new Map<string, Poster & { likes: number }>()
   for (const post of FAMED) {
     if (!isPost(post)) continue
@@ -97,4 +98,28 @@ export const VOICES: (Poster & { likes: number })[] = (() => {
     all.set(post.by.handle, { ...post.by, likes: (had?.likes ?? 0) + post.likes })
   }
   return [...all.values()].sort((a, b) => b.likes - a.likes)
-})()
+}
+export const VOICES: (Poster & { likes: number })[] = voicesNow()
+
+// ---- As Shrug's team sets it in Settings ----
+
+/** What was the Portfolio conversation: the things under no heading, by what each is known by. */
+const IN_FIRST = new Set(PARTS[0]!.things.map(keyOf))
+
+/** How many times the things have been set anew: what is worked out from them once can tell when to work it out again. */
+export let HALL_DRAWN = 0
+
+/** The things as Shrug's team has set them in Settings (src/content/halloffame.ts), in their order: the kept
+ * order made again from them, in place, and the companies and the voices with it. What was the Portfolio
+ * conversation stays under no heading; everything else is under its company's name, the companies in the order
+ * they first come. */
+export function drawHall(next: Thing[]) {
+  const first = next.filter((thing) => IN_FIRST.has(keyOf(thing)))
+  const rest = next.filter((thing) => !IN_FIRST.has(keyOf(thing)))
+  const names = [...new Set(rest.map((thing) => thing.about))]
+  PARTS.splice(0, PARTS.length, { name: null, things: first }, ...names.map((name) => ({ name, things: rest.filter((thing) => thing.about === name) })))
+  FAMED.splice(0, FAMED.length, ...PARTS.flatMap((part) => part.things))
+  COMPANIES.splice(0, COMPANIES.length, ...companiesNow())
+  VOICES.splice(0, VOICES.length, ...voicesNow())
+  HALL_DRAWN++
+}
