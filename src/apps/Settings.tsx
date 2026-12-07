@@ -98,6 +98,20 @@ function AppsPane({ show }: { show: (pane: Pane) => void }) {
   )
 }
 
+/** Where an app's things are kept, for the apps whose things are not Settings' to change yet: so that whoever
+ * is looking for them is told where they are. (The store's products are rows of Airtable, which the server
+ * reads afresh at every visit: store/README.md, Airtable.) */
+const IN_AIRTABLE = 'Its products, their prices and what is in stock are kept in Airtable (the Shrug base, Products): a change there is on the site at the next visit.'
+const ELSEWHERE: Partial<Record<AppId, string>> = {
+  store: IN_AIRTABLE,
+  books: IN_AIRTABLE,
+  workspace: IN_AIRTABLE,
+  myvip: IN_AIRTABLE,
+  updates: 'Its documents, and who each is for, are kept in Airtable (the Shrug base, Products): a change there is on the site at the next visit.',
+  photobooth: 'The photographs posted to its walls are kept, and approved, in Airtable (the Shrug base, Photos).',
+  notepad: 'Its pages are read from Shrug’s Notion once a day.',
+}
+
 /** One app: what it is, who sees it, and a way to it. */
 function AppPane({ id, show }: { id: AppId; show: (pane: Pane) => void }) {
   const spec = APPS[id]
@@ -142,7 +156,7 @@ function AppPane({ id, show }: { id: AppId; show: (pane: Pane) => void }) {
       ))}
       {!lists.length && (
         <p className="sets-note" data-sets-nothing>
-          What {spec.name} shows cannot be changed here yet.
+          What {spec.name} shows cannot be changed here yet.{ELSEWHERE[id] ? ` ${ELSEWHERE[id]}` : ''}
         </p>
       )}
     </section>

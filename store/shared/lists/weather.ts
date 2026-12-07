@@ -43,12 +43,12 @@ export const WEATHER: Collection[] = [
     title: 'name',
     most: 12,
     least: 1,
-    note: 'The places down the side of the window, in their order. The widget on the desk is always San Francisco.',
+    note: 'The places down the side of the window, in their order. The widget on the desk is always San Francisco. A new place begins where San Francisco is, until it is given its own latitude, longitude and time zone.',
     fields: [
       { id: 'name', name: 'Name', kind: 'text', max: 40, required: true, placeholder: 'San Francisco' },
-      { id: 'lat', name: 'Latitude', kind: 'number', min: -90, max: 90, hint: 'In degrees: north is more than 0, south less. San Francisco is 37.7749.' },
-      { id: 'lon', name: 'Longitude', kind: 'number', min: -180, max: 180, hint: 'In degrees: east is more than 0, west less. San Francisco is -122.4194.' },
-      { id: 'zone', name: 'Time zone', kind: 'choice', choices: ZONES },
+      { id: 'lat', name: 'Latitude', kind: 'number', min: -90, max: 90, start: 37.7749, hint: 'In degrees: north is more than 0, south less. San Francisco is 37.7749.' },
+      { id: 'lon', name: 'Longitude', kind: 'number', min: -180, max: 180, start: -122.4194, hint: 'In degrees: east is more than 0, west less. San Francisco is -122.4194.' },
+      { id: 'zone', name: 'Time zone', kind: 'choice', choices: ZONES, start: 'America/Los_Angeles' },
       {
         id: 'service',
         name: 'Forecast from',

@@ -36,6 +36,8 @@ export interface Field {
   hint?: string
   /** What the empty field shows. */
   placeholder?: string
+  /** What a new thing begins with here, where an empty field would be no use to begin from (a number, a choice). */
+  start?: Value
 }
 
 export interface Collection {
@@ -106,7 +108,7 @@ const line = (value: string) => value.replace(/[\u0000-\u001f\u007f]+/g, ' ').re
 const paragraphs = (value: string) => value.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f]+/g, '').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim()
 
 /** What an empty field holds. */
-export const emptyOf = (field: Field): Value => (field.kind === 'switch' ? false : field.kind === 'number' ? (field.min ?? 0) : field.kind === 'choice' ? (field.choices?.[0]?.id ?? '') : '')
+export const emptyOf = (field: Field): Value => field.start ?? (field.kind === 'switch' ? false : field.kind === 'number' ? (field.min ?? 0) : field.kind === 'choice' ? (field.choices?.[0]?.id ?? '') : '')
 
 /** A new thing for a list, with nothing in it yet. */
 export function newItem(collection: Collection, id: string): Item {

@@ -251,7 +251,7 @@ const AXE = (() => {
   // ---- An app with no list
   await pane(p, 'workspace')
   const none = await p.evaluate((W) => ({ says: document.querySelector(`${W} [data-sets-pane="workspace"] [data-sets-nothing]`)?.textContent.trim() ?? null, lists: document.querySelectorAll(`${W} [data-sets-pane="workspace"] [data-sets-list]`).length }), W)
-  check('an app whose things cannot be changed in Settings yet says so, and has no list', /^What WS shows cannot be changed here yet\.$/.test(none.says ?? '') && none.lists === 0, JSON.stringify(none))
+  check('an app whose things cannot be changed in Settings yet says so, and where they are kept, and has no list', /^What WS shows cannot be changed here yet\. Its products, their prices and what is in stock are kept in Airtable/.test(none.says ?? '') && none.lists === 0, JSON.stringify(none))
   check('an Editor: no errors on the console', A.wrong(t).length === 0, A.wrong(t).slice(0, 4).join(' | '))
   await t.ctx.close()
 

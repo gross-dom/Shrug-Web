@@ -162,7 +162,8 @@ function FieldRow({ field, value, set }: { field: Field; value: Value; set: (val
   const label = useId()
   const problem = value === '' ? null : fieldProblem(field, value)
   const most = field.kind === 'text' || field.kind === 'long' ? field.max : undefined
-  const count = most && typeof value === 'string' && value.length > most * 0.8 ? `${value.length} / ${most}` : null
+  // (how many characters of how many, once most are used: not for a field so short that it is always nearly full)
+  const count = most && most >= 40 && typeof value === 'string' && value.length > most * 0.8 ? `${value.length} / ${most}` : null
   const under = (problem || field.hint || count) && (
     <span className="sets-field__under" data-problem={problem ? true : undefined} role={problem ? 'alert' : undefined}>
       {problem ?? field.hint}

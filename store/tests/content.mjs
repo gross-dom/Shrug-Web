@@ -126,6 +126,8 @@ const unsound = COLLECTIONS.flatMap((list) => {
     if (field.kind !== 'choice' && field.choices) wrong.push(`${field.id}: choices on what is not a choice`)
     if (field.of && (field.kind !== 'link' || !(field.of in rules.KINDS_OF_LINK))) wrong.push(`${field.id}: a kind of link there is not`)
     if (field.kind === 'number' && field.min !== undefined && field.max !== undefined && field.min > field.max) wrong.push(`${field.id}: least above most`)
+    // (what a new thing begins with is something the field would keep)
+    if (field.start !== undefined && 'problem' in rules.checkItems({ ...list, least: 0, fields: [field] }, [{ id: 'a', shown: true, [field.id]: field.start }])) wrong.push(`${field.id}: begins with what it would not keep`)
   }
   return wrong.map((what) => `${list.id}: ${what}`)
 })
