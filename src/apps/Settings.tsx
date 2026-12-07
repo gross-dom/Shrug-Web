@@ -1,4 +1,4 @@
-import { ChevronRight, History as HistoryGlyph, LayoutGrid } from 'lucide-react'
+import { ChevronRight, History as HistoryGlyph, Inbox, LayoutGrid, Users } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Level } from '../../store/shared/events'
 import { Window } from '../kit/window'
@@ -10,7 +10,7 @@ import { dockPoint } from '../os/dom'
 import { useThen } from '../os/era'
 import { AppIcon } from '../os/icons'
 import { heard, leftOf, published } from '../os/published'
-import { discard, isMove, LEVELS_AS, load, lookAsLevel, mayOpen, placeName, placeOf, PLACES, putBack, save, savedPlace, savedSees, SEES, seesName, seesOf, SETTABLE, setPlace, setSees, settings, unsaved, type Change, type Place, type Sees } from '../os/settings'
+import { discard, isMove, LEVELS_AS, load, lookAsLevel, lookAsPerson, mayOpen, placeName, placeOf, PLACES, putBack, save, savedPlace, savedSees, SEES, seesName, seesOf, SETTABLE, setPlace, setSees, settings, unsaved, type Change, type Place, type Sees } from '../os/settings'
 import { useStore } from '../os/store'
 import { focusWindow, openApp } from '../os/wm'
 import { EraNotYet } from './EraNotYet'
@@ -20,6 +20,9 @@ import { Importing } from './settings-importers'
 // (the store's products, kept in Airtable: settings-products.tsx)
 import { DocumentPane, DocumentsBox, type DocumentOpen } from './settings-documents'
 import { DomainPane, DomainsBox, type DomainOpen } from './settings-domains'
+// (the dataroom's list: who may log in to it, and the desk each is given)
+import { PeoplePane, PersonPane, RequestsPane, type RoomOpen } from './settings-dataroom'
+import { dataroom, loadPeople } from '../os/dataroom'
 import { ProductPane, ProductsBox, type ProductOpen } from './settings-products'
 import { isProductApp } from '../../store/shared/products'
 import { SearchField, SideLabel } from './ui'
@@ -49,10 +52,11 @@ import '../styles/desk/settings.css'
 // History, with the controls there and not theirs to work. In the demo a save is kept in the browser; on the
 // real site the server keeps it for everybody, and says so when it has not (os/settings.ts).
 
-/** What the pane shows: every app, History, one app, one thing of one of an app's lists, or one of a store's products. */
-type Pane = 'apps' | 'history' | AppId | { list: string; item: string; from?: { list: string; item: string } } | ProductOpen | DocumentOpen | DomainOpen
+/** What the pane shows: every app, History, one app, one thing of one of an app's lists, one of a store's products,
+ * or one of Dataroom Access's panes. */
+type Pane = 'apps' | 'history' | AppId | { list: string; item: string; from?: { list: string; item: string } } | ProductOpen | DocumentOpen | DomainOpen | RoomOpen
 /** The app a pane is of, if it is of one. */
-const appOf = (pane: Pane): AppId | null => (typeof pane === 'object' ? ('product' in pane ? pane.app : 'document' in pane ? 'updates' : 'whitelist' in pane ? 'myvip' : ((collectionOf(pane.list)?.app as AppId | undefined) ?? null)) : pane === 'apps' || pane === 'history' ? null : pane)
+const appOf = (pane: Pane): AppId | null => (typeof pane === 'object' ? ('room' in pane || 'person' in pane ? null : 'product' in pane ? pane.app : 'document' in pane ? 'updates' : 'whitelist' in pane ? 'myvip' : ((collectionOf(pane.list)?.app as AppId | undefined) ?? null)) : pane === 'apps' || pane === 'history' ? null : pane)
 
 const launch = (id: AppId) => (openApp(id, dockPoint(id)), focusWindow(id))
 
@@ -425,16 +429,19 @@ function Published() {
 /** The desk as another level would have it: a pop-up in the window's bar. */
 function ViewAs() {
   const as = useStore(settings, (s) => s.as)
+  // (or as one person of the dataroom's list: Dataroom Access, a person's pane)
+  const person = useStore(settings, (s) => (s.asPerson ? s.asPerson.name || s.asPerson.email : null))
   return (
-    <label className="sets-as" data-on={as ? true : undefined}>
+    <label className="sets-as" data-on={as || person ? true : undefined}>
       <span className="sets-as__says">View desk as</span>
       <span className="sets-pop">
         <span className="sets-pop__says" aria-hidden>
-          {LEVELS_AS.find((level) => level.id === as)?.name ?? 'Myself'}
+          {person ?? LEVELS_AS.find((level) => level.id === as)?.name ?? 'Myself'}
         </span>
         <Chevrons />
-        <select data-sets-as value={as ?? ''} onChange={(e) => lookAsLevel((e.target.value || null) as Level | null)}>
+        <select data-sets-as value={person ? 'person' : (as ?? '')} onChange={(e) => (e.target.value === 'person' ? undefined : e.target.value ? lookAsLevel(e.target.value as Level) : lookAsPerson(null))}>
           <option value="">Myself</option>
+          {person && <option value="person">{person}</option>}
           {LEVELS_AS.map((level) => (
             <option key={level.id} value={level.id}>
               {level.name}
@@ -456,13 +463,24 @@ function Body() {
   const set = useStore(settings, (s) => SETTABLE.map((id) => seesOf(id, s)).join(' '))
   const sees = set.split(' ') as Sees[]
   // A pane begins at its top
-  const at = typeof pane === 'object' ? ('product' in pane ? `product ${pane.product}` : 'document' in pane ? `document ${pane.document}` : 'whitelist' in pane ? `whitelist ${pane.whitelist}` : `${pane.list} ${pane.item}`) : pane
+  const at = typeof pane === 'object' ? ('room' in pane ? `room ${pane.room}` : 'person' in pane ? `person ${pane.person}` : 'product' in pane ? `product ${pane.product}` : 'document' in pane ? `document ${pane.document}` : 'whitelist' in pane ? `whitelist ${pane.whitelist}` : `${pane.list} ${pane.item}`) : pane
   useEffect(() => {
     if (scroll.current) scroll.current.scrollTop = 0
   }, [at])
   // On the real site, what is set is the server's to say: it is asked as the window opens (os/settings.ts,
   // os/content.ts)
   useEffect(() => void (load(), loadLists()), [])
+  // (the dataroom's list is read as well, for how many requests are waiting)
+  useEffect(() => void loadPeople(), [])
+  const requests = useStore(dataroom, (s) => s.people.filter((each) => each.access === 'Requested').length)
+  /** One of Dataroom Access's two rows. */
+  const roomRow = (room: 'people' | 'requests', name: string, icon: JSX.Element, says?: string) => (
+    <button key={room} type="button" className="side-item sets-side" aria-current={(typeof pane === 'object' && (('room' in pane && pane.room === room) || ('person' in pane && (pane.from ?? 'people') === room))) || undefined} data-sets-go={room} onClick={() => setPane({ room })}>
+      <span className="side-item__icon">{icon}</span>
+      <span className="side-item__name">{name}</span>
+      {says && <span className="side-item__count" data-sets-requests-count>{says}</span>}
+    </button>
+  )
   const keptSees = useStore(settings, (s) => s.kept)
   const keptThings = useStore(content, (s) => s.kept)
   const kept = keptSees === false || keptThings === false ? false : keptSees
@@ -564,13 +582,20 @@ function Body() {
                 <b>No app called “{query.trim()}”</b>
               </div>
             )}
+            {!q && (
+              <div className="sets-room-side" data-sets-room>
+                <SideLabel>Dataroom Access</SideLabel>
+                {roomRow('people', 'People', <Users size={15} strokeWidth={2} aria-hidden />)}
+                {roomRow('requests', 'Requests', <Inbox size={15} strokeWidth={2} aria-hidden />, requests ? String(requests) : undefined)}
+              </div>
+            )}
           </div>
         </nav>
       }
       body={{ className: 'sets__body' }}
     >
       <div ref={scroll} className="sets__scroll scrolls" tabIndex={-1} data-autofocus>
-        {pane === 'apps' ? <AppsPane show={setPane} /> : pane === 'history' ? <HistoryPane /> : typeof pane === 'object' ? 'product' in pane ? <ProductPane key={at} open={pane} back={() => setPane(pane.app)} opened={(product, said) => setPane({ ...pane, product, said })} /> : 'document' in pane ? <DocumentPane key={at} open={pane} back={() => setPane('updates')} /> : 'whitelist' in pane ? <DomainPane key={at} open={pane} back={() => setPane('myvip')} /> : <ItemPane key={at} list={pane.list} item={pane.item} from={pane.from} open={(list, item, from) => setPane({ list, item, from })} back={() => setPane(pane.from ?? appOf(pane) ?? 'apps')} /> : <AppPane id={pane} show={setPane} />}
+        {pane === 'apps' ? <AppsPane show={setPane} /> : pane === 'history' ? <HistoryPane /> : typeof pane === 'object' ? 'room' in pane ? pane.room === 'people' ? <PeoplePane open={setPane} /> : <RequestsPane open={setPane} /> : 'person' in pane ? <PersonPane key={at} open={pane} back={() => setPane({ room: pane.from ?? 'people' })} /> : 'product' in pane ? <ProductPane key={at} open={pane} back={() => setPane(pane.app)} opened={(product, said) => setPane({ ...pane, product, said })} /> : 'document' in pane ? <DocumentPane key={at} open={pane} back={() => setPane('updates')} /> : 'whitelist' in pane ? <DomainPane key={at} open={pane} back={() => setPane('myvip')} /> : <ItemPane key={at} list={pane.list} item={pane.item} from={pane.from} open={(list, item, from) => setPane({ list, item, from })} back={() => setPane(pane.from ?? appOf(pane) ?? 'apps')} /> : <AppPane id={pane} show={setPane} />}
         {ACCOUNT_DEMO ? <p className="sets-demo">This is the demo: what you save is kept in this browser, and goes nowhere else.</p> : kept === false ? <p className="sets-demo">There is nowhere to keep a change yet: the site’s database has not been set up.</p> : null}
       </div>
       <Published />

@@ -1363,3 +1363,44 @@
     outline: 2px solid Highlight;
   }
 }
+
+/* ---- Dataroom Access (src/apps/settings-dataroom.tsx): who may log in to the dataroom, and the desk each is
+   given. Its rows are the lists' rows; what is its own is little: the field an address is added by, the arrow at
+   the end of a row that opens a person, and a request's words */
+
+.sets-room-add > .sets-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.sets-room-chev {
+  flex: none;
+  color: var(--ss-text-faint);
+}
+
+.sets-item[data-off] .sets-item__title {
+  color: var(--ss-text);
+}
+
+.sets-room-request {
+  align-items: flex-start;
+  padding-top: 10px;
+  padding-bottom: 10px;
+}
+
+.sets-room-request > .sets-btn {
+  flex: none;
+}
+
+.sets-room-note {
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--ss-text-strong);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.sets-room-files {
+  margin-top: 14px;
+}
