@@ -63,6 +63,8 @@ function server() {
     slow: 0,
     asked: [],
     made: 0,
+    /** Notion's published pages, as the server reads them for Notepad (store/api/notion.ts, `?page=`), by their link. */
+    notion: {},
   }
   const shown = () => Object.fromEntries(Object.entries(s.lists).map(([id, items]) => [id, items.filter((item) => item.shown)]))
   const told = (more = {}) => ({ content: s.lists, versions: s.versions, history: s.history, owner: !!PEOPLE[s.who]?.owner, kept: s.kept, ...more })
@@ -100,6 +102,11 @@ function server() {
       s.versions = { ...s.versions, [sent.collection]: sent.from + 1 }
       s.history = [{ id, at: Date.now(), by: one.name, collection: sent.collection, what: [`Saved by the stand-in (${sent.items.length})`] }, ...s.history]
       return json(200, told({ ok: true, collection: sent.collection }))
+    }
+    // (a page Notepad lists, read from Notion as the server reads it: one it has, or gone)
+    if (name === 'notion' && url.searchParams.has('page')) {
+      const page = s.notion[url.searchParams.get('page')]
+      return page ? json(200, { page }) : json(404, { error: 'gone' })
     }
     // (events, the walls, and whatever else the desk asks of its server: answered with nothing)
     return json(200, {})
@@ -243,6 +250,34 @@ function server() {
   check('its first save says what the site was built with, so that History can say what changed and put it back', sent.length === 1 && sent[0].body.collection === VIDEOS && sent[0].body.from === 0 && Array.isArray(sent[0].body.base) && sent[0].body.base.length === videos.length && sent[0].body.base[0].id === videos[0].id && sent[0].body.base[0].title !== 'A video, renamed' && sent[0].body.items[0].title === 'A video, renamed' && sent[0].body.items.length === videos.length, JSON.stringify({ keys: Object.keys(sent[0]?.body ?? {}), from: sent[0]?.body.from }))
   check('…and it is kept: version 1, with nothing unsaved', api.versions[VIDEOS] === 1 && (await bar(p)) === null && (await rows(p, VIDEOS))[0].title === 'A video, renamed', JSON.stringify(api.versions))
   check('the team: no errors on the console', real(t.errors).length === 0, real(t.errors).slice(0, 4).join(' | '))
+  await t.ctx.close()
+
+  // ======== Notepad: pages added in Settings by their Notion link, read by the server (Dom, 8 Dec: "I should be able
+  // to add Notion URLs here, and change their names in the sidebar")
+  const FAQS_LINK = 'https://daisie.notion.site/FAQs-41c7cfa68aec802db557d5dd0cef34af'
+  const OURS = 'https://example.notion.site/A-Page-Of-Ours-0123456789abcdef0123456789abcdef'
+  const GONE = 'https://example.notion.site/Not-Published-fedcba9876543210fedcba9876543210'
+  api = server()
+  api.lists = { 'notepad.pages': [{ id: 'faqs', shown: true, name: 'Questions, answered', link: FAQS_LINK }, { id: 'n-ours', shown: true, name: '', link: OURS }, { id: 'n-gone', shown: true, name: 'Not published', link: GONE }, { id: 'memo', shown: true, name: '[Memo]', link: '' }, { id: 'list', shown: false, name: '[List]', link: '' }] }
+  api.versions = { 'notepad.pages': 1 }
+  api.notion = { [OURS]: { id: 'a-page-of-ours', icon: '📄', title: 'A Page Of Ours', link: OURS, blocks: [{ kind: 'heading', level: 1, text: 'A heading' }, { kind: 'text', text: [{ t: 'Some words, ' }, { t: 'in bold', b: true }] }] } }
+  t = await open(api, 'still&empty&open=notepad')
+  p = t.page
+  const N = WIN('notepad')
+  await p.waitForSelector(`${N}[data-open] .pg-row`, { timeout: 15000 }); await p.waitForTimeout(1200)
+  const sideNow = await p.evaluate((N) => [...document.querySelectorAll(`${N} .pg-pages .pg-row__name`)].map((el) => el.textContent.trim()), N)
+  check('a visitor: Notepad’s sidebar is the pages as the team saved them: renamed, re-ordered, one hidden, and the two added by their link, the one with no name of its own under its title on Notion', same(sideNow, ['Questions, answered', 'A Page Of Ours', 'Not published', '[Memo]']), JSON.stringify(sideNow))
+  const openPage = async (name) => { await p.locator(`${N} .pg-row`, { hasText: name }).click(); await p.waitForTimeout(500); return p.evaluate((N) => { const w = document.querySelector(N); return { title: w.querySelector('h1.pg-title')?.textContent.trim() ?? null, icon: w.querySelector('.pg-icon')?.textContent ?? null, heads: [...w.querySelectorAll('.pg-blocks .pg-h')].map((el) => el.textContent.trim()), says: w.querySelector('.pg-blocks')?.textContent.trim() ?? null, bold: [...w.querySelectorAll('.pg-blocks strong')].map((el) => el.textContent), out: w.querySelector('.pg-out')?.getAttribute('href') ?? null } }, N) }
+  let pg = await openPage('A Page Of Ours')
+  check('…the page added by its link is read from Notion by the server, and drawn as Notepad draws its own: its icon, its title, its heading and its words, with the way to it on Notion', pg.title === 'A Page Of Ours' && pg.icon === '📄' && same(pg.heads, ['A heading']) && same(pg.bold, ['in bold']) && /Some words, in bold/.test(pg.says ?? '') && pg.out === OURS, JSON.stringify(pg))
+  pg = await openPage('Not published')
+  check('…one Notion has no published page for says so, plainly, under the name it was given', pg.title === 'Not published' && pg.says === 'This page could not be read from Notion.' && pg.out === GONE, JSON.stringify(pg))
+  pg = await openPage('Questions, answered')
+  check('…a page the site was built with keeps what it says, under the name the team gave it', pg.title === 'Questions, answered' && (pg.says ?? '').length > 200 && pg.out === FAQS_LINK, JSON.stringify({ ...pg, says: pg.says?.slice(0, 60) }))
+  await openPage('A Page Of Ours')
+  const readAsks = api.asked.filter((a) => a.name === 'notion').map((a) => decodeURIComponent(a.query))
+  check('…each added page was asked for once in the visit, by its link, and nothing else was asked of the server for Notepad', same(readAsks.sort(), [`?page=${OURS}`, `?page=${GONE}`].sort()), JSON.stringify(readAsks))
+  check('Notepad’s pages: no errors on the console', real(t.errors).filter((e) => !/\/api\/notion/.test(e)).length === 0, real(t.errors).slice(0, 4).join(' | '))
   await t.ctx.close()
 
   await browser.close()

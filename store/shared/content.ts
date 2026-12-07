@@ -161,8 +161,21 @@ export function spotifyOf(address: string): { kind: 'episode' | 'playlist' | 'sh
   return found ? { kind: found[1]!.toLowerCase() as 'episode', id: found[2]! } : null
 }
 
+/** A Notion page's address, as it is published to the web: https, on notion.site or notion.so, ending in the page's
+ * 32-letter number (Notepad's pages, shared/lists/notepad.ts). Nothing else is asked of Notion's host. */
+export function isNotionPage(address: string): boolean {
+  let url: URL
+  try {
+    url = new URL(address.trim())
+  } catch {
+    return false
+  }
+  return url.protocol === 'https:' && !url.port && !url.username && /^(?:[a-z0-9-]+\.)*notion\.(?:site|so)$/i.test(url.hostname) && /[0-9a-f]{32}$/i.test(url.pathname)
+}
+
 /** The kinds a link can be made to be, and how the form says so. */
 export const KINDS_OF_LINK = {
+  notion: { is: isNotionPage, says: 'is a page’s address on Notion, published to the web: https://….notion.site/…' },
   youtube: { is: (address: string) => !!youtubeId(address), says: 'is a video’s address on YouTube: https://www.youtube.com/watch?v=…' },
   spotify: { is: (address: string) => !!spotifyOf(address), says: 'is an address on Spotify: https://open.spotify.com/…' },
   'spotify-episode': { is: (address: string) => spotifyOf(address)?.kind === 'episode', says: 'is an episode’s address on Spotify: https://open.spotify.com/episode/…' },

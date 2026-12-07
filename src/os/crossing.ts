@@ -11,6 +11,7 @@ import { isFolder, layout } from './layout'
 import { exchangeAt, mail, openExchange, pickSplit, splitAddress, splitAt } from './mail'
 import { paperNamed, preview } from './papers'
 import { activeApp, openApp, wm } from './wm'
+import { readEssay } from './essay-paper'
 import { openEssay, showBrowser, writeDocs } from './write-docs'
 
 // The site changes layout under a visit that is already going: a tablet is
@@ -70,8 +71,7 @@ function toDesk() {
     // (the essay open on the phone is the one Write's window has open; the phone's list of them is the window's)
     if (app === 'write') {
       const essay = top?.startsWith(essayView('')) ? essayAt(top.slice(essayView('').length)) : null
-      if (essay) openEssay(essay)
-      else showBrowser()
+      if (!essay || !openEssay(essay)) showBrowser()
     }
     // (ModRetro's window opens on the thing whose page the phone was on)
     if (app === 'modretro' && top?.startsWith(wareView(''))) knock('modretro', top.slice(wareView('').length))
@@ -138,8 +138,8 @@ export function showOnDesk(spot: Spot) {
   // Preview opens on the document the address names, where it names one that is anyone's (`?open=preview&at=notable-owners`)
   const paper = spot.app === 'preview' ? paperNamed(spot.at) : null
   if (paper) preview.set({ paper, wanted: null })
-  // Write opens on the essay the address names (`?open=write&at=tech-cultural-infrastructure`)
-  if (spot.app === 'write' && essayAt(spot.at)) openEssay(essayAt(spot.at)!)
+  // Write opens on the essay the address names (`?open=write&at=tech-cultural-infrastructure`); one that is a PDF opens in Preview, over it
+  if (spot.app === 'write' && essayAt(spot.at)) readEssay(essayAt(spot.at)!)
 }
 
 /** The layout has just changed to the iPhone (`compact`) or to the desktop. */

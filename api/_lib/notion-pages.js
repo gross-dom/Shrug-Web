@@ -5,6 +5,8 @@
 //                            tools/write-pages.txt, and then every page the Backend page links to
 //   api/notepad-pages.js     reads the Backend page's again on the site itself, at most once a day, so that a
 //                            page linked from it is in Notepad the next day without the site being built again
+//   store/api/notion.ts      reads a page the team has added to Notepad in Settings by its link (`page`, below),
+//                            when the window opens, kept a day as the Backend page's are (Dom, 8 Dec)
 //
 // A page is asked of the published site as its own reader asks for it (the same public address the page's own
 // script reads, /api/v3/loadCachedPageChunkV2 on the site's host: no account, no key). Nothing is reworded,

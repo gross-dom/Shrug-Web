@@ -40,6 +40,9 @@ export interface Page {
   link?: string
   /** The page it was linked from, for a page the Backend page links to: these are the ones read again each day. */
   from?: string
+  /** A page Shrug's team has added in Settings by its link (`Listed`, below): it is read from Notion when the window
+   *  opens, and its blocks are empty until then. */
+  notion?: string
   blocks: Block[]
 }
 
@@ -122,5 +125,64 @@ export function freshPages(): Promise<Page[] | null> {
     .then((answer) => (answer.ok && answer.headers.get('content-type')?.includes('application/json') ? answer.json() : null))
     .then((said: { pages?: unknown } | null) => (Array.isArray(said?.pages) && said.pages.every((page) => typeof page?.id === 'string' && typeof page?.title === 'string' && Array.isArray(page?.blocks)) ? (said.pages as Page[]) : null))
     .catch(() => null)
+  return asked
+}
+
+// ---- The pages as Shrug's team has listed them in Settings (src/content/notepad.ts; Dom, 8 Dec: "I should be able to
+// add Notion URLs here, and change their names in the sidebar"): which are shown, in what order, under what name,
+// and pages added by their link on Notion. A page the site was built with keeps what it says, as the build and the
+// daily reading have it; one added by its link is read from Notion by the site's server (store/api/notion.ts,
+// `?page=`), which reads only a page Notepad lists, and only on Notion.
+
+/** One of the pages as Settings lists it: one the site was built with, by its id, under a name of the team's (or its
+ *  own title, where `name` is empty); or one added by its link. */
+export type Listed = { id: string; name: string; built: true } | { id: string; name: string; built: false; link: string }
+
+export const LISTED: { now: Listed[] | null } = { now: null }
+
+/** The pages as Shrug's team has set them (src/content/notepad.ts). */
+export const drawListed = (next: Listed[]) => void (LISTED.now = next)
+
+/** The pages the site was built with, by their ids. */
+const BUILT_IDS = new Set(PAGES.map((page) => page.id))
+
+/** The pages as the window lists them: as the team has set them in Settings, where they have; otherwise as they
+ *  are. A page the Backend page links to that is newer than the list in Settings is listed after the Backend's
+ *  others, as it would be with no list. */
+export function listed(all: Page[]): Page[] {
+  const now = LISTED.now
+  if (!now) return all
+  const byId = new Map(all.map((page) => [page.id, page]))
+  const pages: Page[] = []
+  for (const one of now) {
+    if (!one.built) pages.push({ id: one.id, icon: '', title: one.name, link: one.link, notion: one.link, blocks: [] })
+    else {
+      const page = byId.get(one.id)
+      if (page) pages.push(one.name ? { ...page, title: one.name } : page)
+    }
+  }
+  const newer = all.filter((page) => page.from && !BUILT_IDS.has(page.id) && !now.some((one) => one.id === page.id))
+  const after = pages.map((page) => !!page.from).lastIndexOf(true)
+  pages.splice(after < 0 ? pages.length : after + 1, 0, ...newer)
+  return pages
+}
+
+const READ = new Map<string, Promise<Page | null>>()
+
+/** A page added by its link, as the site's server read it from Notion (store/api/notion.ts): asked for once in a
+ *  visit. Null where it could not be read: not published to the web, a block Notepad has no way to show, Notion not
+ *  answering, or no server to ask. */
+export function readPage(link: string): Promise<Page | null> {
+  let asked = READ.get(link)
+  if (!asked) {
+    asked = fetch(`/api/notion?page=${encodeURIComponent(link)}`, { headers: { accept: 'application/json' } })
+      .then((answer) => (answer.ok && answer.headers.get('content-type')?.includes('application/json') ? answer.json() : null))
+      .then((said: { page?: Page } | null) => {
+        const page = said?.page
+        return page && typeof page.title === 'string' && typeof page.icon === 'string' && Array.isArray(page.blocks) ? page : null
+      })
+      .catch(() => null)
+    READ.set(link, asked)
+  }
   return asked
 }

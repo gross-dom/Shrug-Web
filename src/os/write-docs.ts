@@ -163,7 +163,12 @@ export function openDoc(id: string) {
   keep()
 }
 
-export const openEssay = (id: string) => ESSAYS.some((essay) => essay.id === id) && writeDocs.set((s) => ({ ...s, showing: { kind: 'essay', id } }))
+// (an essay that is a PDF is not a document Write draws: it is read in Preview, os/essay-paper.ts)
+export function openEssay(id: string): boolean {
+  if (!ESSAYS.some((essay) => essay.id === id && !essay.pdf)) return false
+  writeDocs.set((s) => ({ ...s, showing: { kind: 'essay', id } }))
+  return true
+}
 
 /** The list of documents: Shrug's essays and the visitor's own. */
 export const showBrowser = () => writeDocs.set((s) => (s.showing.kind === 'browser' ? s : { ...s, showing: { kind: 'browser' } }))

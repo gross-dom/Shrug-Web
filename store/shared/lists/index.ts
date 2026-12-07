@@ -6,6 +6,7 @@ import { MAIL } from './mail.js'
 import { MESSAGES } from './messages.js'
 import { MODRETRO } from './modretro.js'
 import { NETFLIX } from './netflix.js'
+import { NOTEPAD } from './notepad.js'
 import { NOTES } from './notes.js'
 import { PHOTOBOOTH } from './photobooth.js'
 import { QUICKTIME } from './quicktime.js'
@@ -37,6 +38,7 @@ export const COLLECTIONS: readonly Collection[] = [
   ...INVESTORS,
   ...WRITE,
   ...MAIL,
+  ...NOTEPAD,
 ]
 
 export const collectionOf = (id: unknown): Collection | null => COLLECTIONS.find((collection) => collection.id === id) ?? null

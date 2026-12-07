@@ -13,10 +13,10 @@ import { firstControl, takesFocus, useReturnFocus } from '../os/focus'
 import { useLibrary } from '../os/library'
 import { myList, toggleMyList } from '../os/mylist'
 import { openPaper } from '../os/papers'
+import { pdfPaper, useCover } from '../os/pdf-paper'
 import { useStore } from '../os/store'
 import { wm } from '../os/wm'
 import { EraNotYet } from './EraNotYet'
-import { openPdf } from './preview/pdf'
 import { ReaderBar, ReaderPages, useReading } from './Reader'
 // (the reader's own styles are at the foot of Read's)
 import '../styles/desk/books.css'
@@ -118,67 +118,8 @@ const titlesOf = (): Title[] => {
     .map((title, n) => ({ ...title, tone: LIBRARY_TONES[n % LIBRARY_TONES.length]! }))
 }
 
-/** A title that is a PDF, as Preview opens it: anyone's to read, fetched from where it is kept as it is opened. */
-const paperOf = (title: Title, pdf: string) => ({
-  id: `netflix:${title.of}`,
-  name: `${title.title}.pdf`,
-  preparedFor: null,
-  pages: {
-    kind: 'pdf' as const,
-    read: async (): Promise<Uint8Array | { error: 'missing' | 'offline' }> => {
-      try {
-        const res = await fetch(pdf)
-        return res.ok ? new Uint8Array(await res.arrayBuffer()) : { error: 'missing' }
-      } catch {
-        // (the demo's PDF too large to keep, from a visit before this one, is gone with it)
-        return { error: pdf.startsWith('blob:') ? 'missing' : 'offline' }
-      }
-    },
-  },
-  download: null,
-})
-
-/** The first page of each PDF, drawn as a picture, by its address: drawn once, the first time a tile asks for it. */
-const COVERS = new Map<string, Promise<string | null>>()
-function coverOf(pdf: string): Promise<string | null> {
-  let made = COVERS.get(pdf)
-  if (!made) {
-    made = (async () => {
-      try {
-        const res = await fetch(pdf)
-        if (!res.ok) return null
-        const doc = await openPdf(new Uint8Array(await res.arrayBuffer()))
-        try {
-          const page = await doc.getPage(1)
-          const at = page.getViewport({ scale: 1 })
-          const viewport = page.getViewport({ scale: Math.min(4, 720 / Math.max(at.width, at.height)) })
-          const canvas = Object.assign(document.createElement('canvas'), { width: Math.ceil(viewport.width), height: Math.ceil(viewport.height) })
-          await page.render({ canvas, viewport }).promise
-          return canvas.toDataURL('image/jpeg', 0.84)
-        } finally {
-          void doc.loadingTask.destroy()
-        }
-      } catch {
-        return null
-      }
-    })()
-    COVERS.set(pdf, made)
-  }
-  return made
-}
-/** A PDF's first page, once it is drawn. */
-function useCover(pdf: string | null): string | null {
-  const [cover, setCover] = useState<string | null>(null)
-  useEffect(() => {
-    if (!pdf) return
-    let live = true
-    void coverOf(pdf).then((made) => live && setCover(made))
-    return () => {
-      live = false
-    }
-  }, [pdf])
-  return pdf ? cover : null
-}
+/** A title that is a PDF, as Preview opens it (os/pdf-paper.ts): anyone's to read, fetched from where it is kept as it is opened. */
+const paperOf = (title: Title, pdf: string) => pdfPaper(`netflix:${title.of}`, title.title, pdf)
 
 /** Nothing here turns by itself while a check is looking (`?still`). */
 const QUIET = typeof window !== 'undefined' && isOn('still')

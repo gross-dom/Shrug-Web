@@ -61,6 +61,21 @@ const pick = async (p, part) => {
   await p.waitForSelector(`${WIN} #mv-panel[data-part="${part}"]`, { timeout: 10000 })
   await settled(p)
 }
+/** A PDF of one page, made here for the purpose (as settings-uploads.cjs makes one). */
+function aPdf(words) {
+  const stream = `0.08 0.1 0.2 rg 0 0 612 792 re f 0.95 0.8 0.3 rg 60 360 492 120 re f BT /F1 36 Tf 0 0 0 rg 90 405 Td (${words}) Tj ET`
+  const objects = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>', '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>', `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>']
+  let out = '%PDF-1.4\n'
+  const at = []
+  objects.forEach((body, i) => {
+    at.push(out.length)
+    out += `${i + 1} 0 obj\n${body}\nendobj\n`
+  })
+  const xref = out.length
+  out += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${at.map((n) => `${String(n).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`
+  return Buffer.from(out, 'latin1')
+}
+
 const thing = (p, key) => p.locator(`${WIN} #mv-panel .mv-thing[data-thing="${key}"] .mv-open`)
 /** The pane's field. */
 const field = (p) => p.locator(`${WIN} .mv-ask input`)
@@ -871,23 +886,29 @@ const ART_N = ART.split(' | ').length
   // ================= Write, with essays (handed to the page as the checks hand them: data/essays.ts)
   t = A.keeping(await A.open(browser, { device: DESK, base: BASE, query: 'still&empty&open=vip&at=write', goto: false }))
   p = t.page
-  await p.addInitScript(() => {
+  // (and one that is a PDF, as an essay the team uploads in Settings is: Dom, 8 Dec, "Essays inside Write are going to be PDFs")
+  await p.addInitScript((pdf) => {
     window.__shrugEssays = [
       { id: 'a-first-essay', title: 'A First Essay', subtitle: 'For the checks', by: 'A Writer', date: '2026-12-01', body: [{ kind: 'paragraph', text: 'One paragraph, for the checks.' }] },
       { id: 'a-second-essay', title: 'A Second Essay', by: 'Another Writer', date: '2026-11-20', body: [{ kind: 'paragraph', text: 'Another.' }] },
+      { id: 'a-pdf-essay', title: 'A PDF Essay', by: 'A Writer', date: '2026-11-02', body: [], pdf },
     ]
-  })
+  }, `data:application/pdf;base64,${aPdf('A PDF Essay').toString('base64')}`)
   await p.goto(BASE + '?still&empty&open=vip&at=write', { waitUntil: 'load' })
   await p.waitForSelector(`${WIN}[data-open] .mv-ask`, { timeout: 30000 })
   await give(p, 'kit@example.com')
   l = await look(p)
-  check('an address that names a part of .VIP (`?open=vip&at=write`) opens the store on that part once there is an address; with essays, Write holds each by its page, its name, who wrote it and its date, and nothing else: no button that opens Write by itself (Dom, 3 Dec: “Remove the ‘Open Write’ button from inside Write inside VIP”; each essay opens Write on itself)', l.tabs === 'Read | Write* | Own' && l.shelves.length === 1 && l.shelves[0].things.map((x) => `${x.name}/${x.by}`).join(' | ') === 'Tech Cultural Infrastructure/Niv · Aug 14, 2026 | A First Essay/A Writer · Dec 1, 2026 | A Second Essay/Another Writer · Nov 20, 2026' && l.shelves[0].none === null && (await p.locator(`${WIN} #mv-panel .mv-door`).count()) === 0 && (await p.locator(`${WIN} #mv-panel button`).count()) === l.shelves[0].things.length, JSON.stringify(l.shelves))
+  check('an address that names a part of .VIP (`?open=vip&at=write`) opens the store on that part once there is an address; with essays, Write holds each by its page, its name, who wrote it and its date, and nothing else: no button that opens Write by itself (Dom, 3 Dec: “Remove the ‘Open Write’ button from inside Write inside VIP”; each essay opens Write on itself)', l.tabs === 'Read | Write* | Own' && l.shelves.length === 1 && l.shelves[0].things.map((x) => `${x.name}/${x.by}`).join(' | ') === 'Tech Cultural Infrastructure/Niv · Aug 14, 2026 | A First Essay/A Writer · Dec 1, 2026 | A Second Essay/Another Writer · Nov 20, 2026 | A PDF Essay/A Writer · Nov 2, 2026' && l.shelves[0].none === null && (await p.locator(`${WIN} #mv-panel .mv-door`).count()) === 0 && (await p.locator(`${WIN} #mv-panel button`).count()) === l.shelves[0].things.length, JSON.stringify(l.shelves))
   await axe(p, 'the store, Write, with essays (light desk)')
   await thing(p, 'a-second-essay').click()
   await p.waitForSelector(`${W('write')}[data-open]`, { timeout: 15000 })
   await p.waitForTimeout(900)
   const essay = await p.evaluate((W) => document.querySelector(W)?.innerText.replace(/\s+/g, ' ') ?? '', W('write'))
   check('an essay pressed opens Write, in front, on that essay', (await front(p)) === 'write' && /A Second Essay/.test(essay) && /Another\./.test(essay), essay.slice(0, 200))
+  await p.evaluate((WIN) => document.querySelector(`${WIN} #mv-panel .mv-thing[data-thing="a-pdf-essay"] .mv-open`).click(), WIN)
+  await p.waitForSelector(`${W('preview')}[data-open] .pv-canvas[data-drawn]`, { timeout: 30000 }).catch(() => {})
+  const paper = await p.evaluate((P) => ({ name: document.querySelector(`${P} .pvbar__title`)?.textContent.trim() ?? null, pages: document.querySelectorAll(`${P} .pv-canvas[data-drawn]`).length }), W('preview'))
+  check('an essay that is a PDF opens as Write opens it: in Preview, in the site, which draws its page', (await front(p)) === 'preview' && /A PDF Essay/.test(paper.name ?? '') && paper.pages === 1, JSON.stringify(paper))
   check('nothing went wrong on the way (essays)', A.wrong(t).length === 0, A.wrong(t).join(' | '))
   await t.ctx.close()
 

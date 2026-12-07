@@ -84,13 +84,13 @@ const check = (name, ok, more = '') => {
 }
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 /** Asks a door as someone (null: nobody signed in): what came back, and what left the server to anywhere but Airtable. */
-async function ask(door, who, link) {
+async function ask(door, who, link, as = 'url') {
   const said = []
   const loud = console.error
   console.error = (...words) => said.push(words.map(String).join(' '))
   const from = sent.length
   try {
-    const query = link === undefined ? '' : `?url=${encodeURIComponent(link)}`
+    const query = link === undefined ? '' : `?${as}=${encodeURIComponent(link)}`
     const res = await door.GET(new Request(`https://store.test/api/door${query}`, { headers: who ? { cookie: WHO[who] } : {} }))
     const text = await res.text()
     return { status: res.status, text, body: JSON.parse(text), headers: res.headers, out: sent.slice(from).filter((one) => one.host !== 'api.airtable.com'), said }
@@ -100,6 +100,8 @@ async function ask(door, who, link) {
 }
 const tweet = (who, link) => ask(tweetDoor, who, link)
 const page = (who, link) => ask(notionDoor, who, link)
+/** A page Notepad lists, asked for as the window asks (`?page=`). */
+const notepadPage = (who, link) => ask(notionDoor, who, link, 'page')
 
 // ==== A post on X
 
@@ -274,6 +276,36 @@ check(`a message is no longer than ${N.MOST_SAID} characters, and says where it 
 read = pageOf(Array.from({ length: N.MOST_MESSAGES + 5 }, (_, i) => `Sam Example: ${i}`))
 check(`a page is read for ${N.MOST_MESSAGES} messages at most; the rest are counted as passed by`, read.messages.length === N.MOST_MESSAGES && read.passed === 5, `${read.messages.length} ${read.passed}`)
 check('names: a few words, not a sentence, not an address, not a time', N.nameLike('Garry Tan') && N.nameLike('@ShrugCap') && N.nameLike('VC Starter Kit:') && !N.nameLike('This is a whole sentence of a line.') && !N.nameLike('https://x.com') && !N.nameLike('10') && !N.nameLike('One two three four five six'))
+
+// ==== A page Notepad lists (Dom, 8 Dec: "I should be able to add Notion URLs here"): read for anybody, but only a
+// page on Notion, and only one the saved list has (here there is no database, so no saved list: the team alone, who
+// may see a page before it is saved, is answered)
+const NOTEPAD = 'https://example.notion.site/A-Page-Of-Ours-0123456789abcdef0123456789abcdef'
+const TOP = '01234567-89ab-cdef-0123-456789abcdef'
+notion.body = { recordMap: { block: { [TOP]: { value: { id: TOP, type: 'page', properties: { title: [['A Page Of Ours']] }, format: { page_icon: '📄' }, content: ['b1', 'b2'] } }, b1: { value: { id: 'b1', type: 'header', properties: { title: [['A heading']] } } }, b2: { value: { id: 'b2', type: 'text', properties: { title: [['Some words, ', []], ['in bold', [['b']]]] } } } } }, cursors: [] }
+const offNotion = []
+for (const link of ['hello', 'https://example.com/A-Page-0123456789abcdef0123456789abcdef', 'http://example.notion.site/A-Page-0123456789abcdef0123456789abcdef', 'https://example.notion.com/A-Page-0123456789abcdef0123456789abcdef', 'https://notion.site.example.com/A-Page-0123456789abcdef0123456789abcdef', 'https://example.notion.site:8443/A-Page-0123456789abcdef0123456789abcdef', 'https://example.notion.site/no-number', `https://example.notion.site/${'a'.repeat(700)}0123456789abcdef0123456789abcdef`]) for (const who of [null, 'ed']) offNotion.push({ link, who, ...(await notepadPage(who, link)) })
+check('Notepad: a link that is not a Notion page’s on notion.site or notion.so is turned away, whoever asks, before anything is asked of anyone', offNotion.every((r) => r.status === 400 && r.body.error === 'link' && r.out.length === 0 && r.headers.get('cache-control') === 'no-store'), JSON.stringify(offNotion.filter((r) => r.status !== 400 || r.out.length).map((r) => [r.link.slice(0, 50), r.who, r.status])))
+const unlisted = []
+for (const who of [null, 'member', 'lp']) unlisted.push({ who, ...(await notepadPage(who, NOTEPAD)) })
+check('…a Notion page that Notepad does not list is not read for anybody who is not of the team: Notion is asked nothing', unlisted.every((r) => r.status === 404 && r.body.error === 'gone' && r.out.length === 0), JSON.stringify(unlisted.map((r) => [r.who, r.status, r.out.length])))
+got = await notepadPage('ed', NOTEPAD)
+check('…the team is answered the page, set out as Notepad sets out its own (its title, its icon, its blocks, where it is kept)', got.status === 200 && same(got.body.page, { id: 'a-page-of-ours', icon: '📄', title: 'A Page Of Ours', link: NOTEPAD, blocks: [{ kind: 'heading', level: 1, text: 'A heading' }, { kind: 'text', text: [{ t: 'Some words, ' }, { t: 'in bold', b: true }] }] }) && got.out.length === 1 && got.out[0].url === 'https://example.notion.site/api/v3/loadCachedPageChunkV2', got.text)
+check('…and it is kept a day by Vercel’s network', /public/.test(got.headers.get('cache-control') ?? '') && /s-maxage=86400/.test(got.headers.get('cache-control') ?? ''), got.headers.get('cache-control'))
+got = await notepadPage('ed', `${NOTEPAD}?pvs=4`)
+check('…and by this server: asked again (whatever is after the address), Notion is not asked again', got.status === 200 && got.body.page?.title === 'A Page Of Ours' && got.out.length === 0, JSON.stringify(got.out))
+const OTHER = 'https://other.notion.site/Another-Page-fedcba9876543210fedcba9876543210'
+notion.status = 403
+got = await notepadPage('ed', OTHER)
+check('…one that is not published: gone, and not kept', got.status === 404 && got.body.error === 'gone' && got.headers.get('cache-control') === 'no-store', got.text)
+notion.status = 502
+got = await notepadPage('ed', OTHER)
+check('…Notion not answering: said, and not kept', got.status === 502 && got.body.error === 'notion' && got.headers.get('cache-control') === 'no-store', got.text)
+notion.status = 200
+notion.body = { recordMap: { block: { 'fedcba98-7654-3210-fedc-ba9876543210': { value: { id: 'fedcba98-7654-3210-fedc-ba9876543210', type: 'page', properties: { title: [['A Table']] }, content: ['t1'] } }, t1: { value: { id: 't1', type: 'table' } } } }, cursors: [] }
+got = await notepadPage('ed', OTHER)
+check('…and one with a block Notepad has no way to show: said, and not kept', got.status === 422 && got.body.error === 'unreadable' && /table/.test(got.body.why) && got.headers.get('cache-control') === 'no-store', got.text)
+check('…and nothing in all of this asked any host but Airtable and Notion’s published sites', sent.every((one) => ['api.airtable.com', 'cdn.syndication.twimg.com', 'example.notion.site', 'other.notion.site'].includes(one.host)), JSON.stringify([...new Set(sent.map((one) => one.host))]))
 
 rmSync(out, { recursive: true, force: true })
 console.log(failed ? `\n${failed} failed` : '\nall passed')
