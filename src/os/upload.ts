@@ -14,8 +14,10 @@ import { ACCOUNT_DEMO } from './account'
 //
 // On the real site the file goes from this browser straight to the store (Vercel Blob), after the server has
 // said yes to it (store/api/upload.ts): the server is asked for leave, for one of the team, for one kind of
-// file at one size, and the file then goes to the store under that leave, with its progress told as it goes. A
-// file never passes through the server, which could take only 4.5 MB.
+// file at one size, and the file then goes to the store under that leave: whole, or in parts where it is large,
+// with how far along it is told part by part. A file never passes through the server, which could take only
+// 4.5 MB. Where it cannot be sent (no network), the store's client tries three more times, ten seconds or so in
+// all, before Settings says so (vite.config.ts: left to itself it tries for a quarter of an hour and more).
 //
 // The demo has no server and no store: an upload is kept in this browser, in the list itself, as a data
 // address. A picture is made small for it (1200 on its long side at most), since a browser keeps little. A PDF
@@ -133,10 +135,14 @@ async function redrawn(file: File, longest: number, clear: boolean, most: number
   }
 }
 
+/** A file larger than this goes to the store in parts of this size (the store takes no part smaller than 5 MB
+ * but the last). */
+const PART = 8 * 1024 * 1024
+
 /** Sends a file to the store: leave asked of the server, then the file itself. */
 async function send(kind: UploadKind, body: Blob, name: string, ending: string, type: string, { progress }: Sending): Promise<Uploaded> {
   const pathname = uploadPath(kind, name, ending)
-  const multipart = body.size > 8 * 1024 * 1024
+  const multipart = body.size > PART
   let token: string
   try {
     const res = await fetch('/api/upload', {
@@ -156,11 +162,23 @@ async function send(kind: UploadKind, body: Blob, name: string, ending: string, 
     return no(NOT_SENT)
   }
   try {
-    progress?.(0)
     // (the store's own client, fetched the first time something is sent: the demo, and every visitor, never needs it)
-    const { put } = await import('@vercel/blob/client')
-    const kept = await put(pathname, body, { access: 'public', token, contentType: type, multipart, onUploadProgress: (e) => progress?.(Math.max(0, Math.min(1, e.percentage / 100))) })
-    return { ok: true, url: kept.url, name }
+    const store = await import('@vercel/blob/client')
+    const the = { access: 'public' as const, token, contentType: type }
+    // (a file goes whole, or in parts where it is large, and never as a stream. The store's client can tell how
+    // far along a file is byte by byte only by sending it as a stream, which one browser does and another does
+    // not, and which a network that reads what passes through it (an office's, often) does not carry at all: the
+    // file then never arrives. Whole and in parts go the same way from every browser, over every network.)
+    if (!multipart) return { ok: true, url: (await store.put(pathname, body, the)).url, name }
+    const { key, uploadId } = await store.createMultipartUpload(pathname, the)
+    const parts: { etag: string; partNumber: number }[] = []
+    progress?.(0)
+    for (let from = 0; from < body.size; from += PART) {
+      parts.push(await store.uploadPart(pathname, body.slice(from, from + PART), { ...the, key, uploadId, partNumber: parts.length + 1 }))
+      // (how far along it is, is known as each part arrives)
+      progress?.(Math.min(1, (from + PART) / body.size))
+    }
+    return { ok: true, url: (await store.completeMultipartUpload(pathname, parts, { ...the, key, uploadId })).url, name }
   } catch (error) {
     console.error('upload: not sent', error)
     return no(NOT_SENT)
