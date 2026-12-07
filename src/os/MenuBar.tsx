@@ -19,6 +19,7 @@ import { newDoc, showBrowser } from './write-docs'
 import { shrugs } from './shrug'
 import { useStore } from './store'
 import { changeEra, era, nameThen, useThen } from './era'
+import { useRoomFolder } from './room-folder'
 import { setTheme, theme } from './theme'
 import { nextWallpaper, setWallpaperAuto, wallpaper } from './wallpaper'
 import { activeApp, bringAllToFront, closeApp, focusApp, focusWindow, minimizeApp, openApp, tileApp, toggleZoom, wm } from './wm'
@@ -121,7 +122,9 @@ function useMenus(): MenuDef[] {
             : []
 
   const appearance = useStore(theme, (t) => t.is)
-  const named = spec ? nameThen(spec.id, spec.name, year === '2002') : null
+  // (someone's own folder in the dataroom is called what Shrug's team called it, here as on its window: os/room-folder.ts)
+  const own = useRoomFolder()
+  const named = spec ? (spec.id === 'room' && own ? own.folder.name : nameThen(spec.id, spec.name, year === '2002')) : null
   const menus: MenuDef[] = [
     {
       id: 'mark',
@@ -188,7 +191,7 @@ function useMenus(): MenuDef[] {
       item('Right Half', () => active && tileApp(active, 'right'), { disabled: !sizable, checked: tile === 'right' }),
       rule,
       item('Bring All to Front', bringAllToFront, { disabled: !shown.length }),
-      ...(shown.length ? [rule, ...shown.map((id) => item(nameThen(id, APPS[id].name, year === '2002'), () => (wm.get().wins[id].minimized ? openApp(id, minPoint(id)) : focusApp(id)), { checked: id === active }))] : []),
+      ...(shown.length ? [rule, ...shown.map((id) => item(id === 'room' && own ? own.folder.name : nameThen(id, APPS[id].name, year === '2002'), () => (wm.get().wins[id].minimized ? openApp(id, minPoint(id)) : focusApp(id)), { checked: id === active }))] : []),
     ],
   })
   return menus
