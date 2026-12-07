@@ -524,6 +524,10 @@ exports.buy = async (frame) => {
   await page.waitForFunction((had) => { try { return JSON.parse(localStorage.getItem('shrug:cart.v1') ?? '[]').reduce((n, line) => n + line.count, 0) > had } catch { return false } }, before, { timeout: 10000 })
   const cart = exports.cartOf(page)
   await cart.locator('.cx-line').first().waitFor({ timeout: 20000 })
+  // (on the desk, .VIP's window has finished opening too. The cart's page is kept once it has been drawn, and
+  // the second time it has its line before the window has stopped moving: a press on the window's close light
+  // while it is still on its way lands where the light was)
+  if (await page.locator('.wf[data-app="myvip"]').count()) await page.waitForSelector('.wf[data-app="myvip"][data-open]:not([data-phase])', { timeout: 10000 }).catch(() => {})
   return cart
 }
 /** A product's row as it stands (Product.tsx: a piece's, a book's or a chair's price and how it stands, with its
