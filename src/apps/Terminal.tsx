@@ -137,7 +137,7 @@ const no = (question: string): Line[] => [out('ok. they’ll be here.'), { kind:
 
 /** The apps `open` knows, by the names a person would try. */
 // (not a folder's window, which is opened from a folder on the desk and shows that folder: os/folder-window.ts)
-const OPENS: Record<string, AppId> = { ...Object.fromEntries(APP_IDS.filter((id) => id !== 'folder').map((id) => [id, id])), ...ALIASES, about: 'about' }
+const OPENS: Record<string, AppId> = { ...Object.fromEntries(APP_IDS.filter((id) => id !== 'folder' && id !== 'room').map((id) => [id, id])), ...ALIASES, about: 'about' }
 // (FAQs is called Notes: Dom, 1 Dec. `open faqs` still opens it)
 const OPEN_HINT = 'portfolio, notes, vip, chat, about'
 

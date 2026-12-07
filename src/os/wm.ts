@@ -7,6 +7,7 @@ import { shownFolder } from './folder-window'
 import { published } from './content'
 import { closed } from './reopen'
 import { lookAsLevel, mayOpen, settings } from './settings'
+import { roomFolder } from './room-folder'
 import { createStore } from './store'
 import { layoutBy, track } from './track'
 
@@ -781,6 +782,8 @@ export function openApp(id: AppId, origin: Point | null = null) {
   if (shut(id, origin)) return
   // (a folder's window shows a folder: asked for with none to show, there is nothing to open. os/folder-window.ts)
   if (id === 'folder' && (!shownFolder() || pile())) return
+  // (nor someone's own folder in the dataroom, where they have none: os/room-folder.ts)
+  if (id === 'room' && (!roomFolder() || pile())) return
   const s = wm.get()
   const win = s.wins[id]
   if (win.open && !win.minimized && win.phase !== 'closing') return focusApp(id)
@@ -790,7 +793,7 @@ export function openApp(id: AppId, origin: Point | null = null) {
   // (counted, os/track.ts: a window opened, which one brought back out of the Dock is not. Nor is the team's
   // own window: looking at the count is not something to count. Nor yet a folder's window, which the events the
   // site counts do not name: store/shared/events.ts)
-  if (!restoring && !TEAM_ONLY.includes(id) && id !== 'folder' && id !== 'admin') track('app_opened', { app: id })
+  if (!restoring && !TEAM_ONLY.includes(id) && id !== 'folder' && id !== 'room' && id !== 'admin') track('app_opened', { app: id })
   wm.set({
     ...s,
     order: raise(s.order, id),
@@ -953,6 +956,7 @@ export function restoreWins(kept: unknown): boolean {
     if (id === 'bench' && !pile()) continue
     // (nor a folder's window with no folder kept for it to show, nor in 2002)
     if (id === 'folder' && (!shownFolder() || pile())) continue
+    if (id === 'room' && (!roomFolder() || pile())) continue
     // (a window that needs an account does not come back for nobody, nor one of the team's for anyone else)
     if (NEEDS_ACCOUNT[id] && nobody()) continue
     if (TEAM_ONLY.includes(id) && !isTeam(account.get()) && account.get().status !== 'checking') continue

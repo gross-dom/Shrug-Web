@@ -1,4 +1,5 @@
 import { layout, type Folder } from './layout'
+import { useRoomFolder } from './room-folder'
 import { onClosed } from './reopen'
 import { createStore, useStore } from './store'
 
@@ -55,5 +56,7 @@ export function useShownFolder(): Folder | null {
  * in its frame, its lights and the Dock (os/WindowFrame.tsx, Dock.tsx). */
 export function useWindowName(id: string): string | null {
   const folder = useShownFolder()
-  return id === 'folder' ? (folder?.name ?? null) : null
+  // (and someone's own folder in the dataroom, by the name Shrug's team gave it: os/room-folder.ts)
+  const room = useRoomFolder()
+  return id === 'folder' ? (folder?.name ?? null) : id === 'room' ? (room?.folder.name ?? null) : null
 }

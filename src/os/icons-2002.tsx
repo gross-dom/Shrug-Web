@@ -61,4 +61,5 @@ export const ICONS_2002: Partial<Record<AppId, () => ReactNode>> = {
   wallpapers: () => <FolderThen kind="pictures" />,
   updates: () => <FolderThen kind="documents" />,
   portal: () => <FolderThen />,
+  room: () => <FolderThen />,
 }

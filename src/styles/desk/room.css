@@ -1,0 +1,75 @@
+/* Someone's own folder in the dataroom (apps/Room.tsx): the desk's folder window (investors.css, .portal and
+   .bench), and its README read inside it. */
+
+.room .bench__name {
+  overflow-wrap: anywhere;
+}
+
+.room__readme {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.room__bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  min-height: 34px;
+  padding: 0 14px;
+  border-bottom: 0.5px solid var(--ss-rule, rgba(0, 0, 0, 0.1));
+}
+
+.room__back {
+  position: absolute;
+  left: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  max-width: 40%;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--ss-accent);
+  font: inherit;
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: default;
+}
+
+.room__back svg {
+  flex: none;
+  width: 12px;
+  height: 12px;
+}
+
+.room__back:hover {
+  background: color-mix(in srgb, var(--ss-accent) 10%, transparent);
+}
+
+.room__title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ss-text-strong);
+}
+
+.room__words {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 22px clamp(20px, 6%, 56px) 28px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ss-text-strong);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+  outline: none;
+}

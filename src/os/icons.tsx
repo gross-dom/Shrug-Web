@@ -328,6 +328,7 @@ const ICONS: Record<AppId, () => ReactNode> = {
   workspace: WorkspaceIcon,
   investors: InvestorsIcon,
   portal: () => <FolderIcon />,
+  room: () => <FolderIcon />,
   modretro: ModRetroIcon,
   bench: () => <FolderIcon />,
   apps: AppsIcon,

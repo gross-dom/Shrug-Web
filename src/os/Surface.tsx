@@ -25,6 +25,7 @@ import { TrashApp } from '../apps/Trash'
 import { UpdatesApp } from '../apps/Updates'
 import { InvestorsApp } from '../apps/Investors'
 import { PortalApp } from '../apps/Portal'
+import { RoomApp } from '../apps/Room'
 import { WallpapersApp } from '../apps/Wallpapers'
 import { WorkspaceApp } from '../apps/Workspace'
 import { WeatherApp } from '../apps/Weather'
@@ -42,6 +43,7 @@ import { carrying, pickUp, type Carry } from './carry'
 import { DeskMenu, type DeskChoice } from './DeskMenu'
 import { deskMenu, makeFolder, naming } from './desk-things'
 import { showFolderIn } from './folder-window'
+import { useRoomFolder } from './room-folder'
 import { deleteFolder, deskOf, dockable, dropOnDesk, freeSpots, isFolder, layout, organiseDesk, renameFolder, toDock, type Spot } from './layout'
 import { AppIcon, FolderIcon, OnePagerIcon } from './icons'
 import { MenuBar } from './MenuBar'
@@ -86,6 +88,7 @@ const WINDOWS: Record<AppId, () => JSX.Element> = {
   workspace: WorkspaceApp,
   investors: InvestorsApp,
   portal: PortalApp,
+  room: () => <RoomApp />,
   arcade: ArcadeApp,
   trash: TrashApp,
   modretro: ModRetroApp,
@@ -152,6 +155,7 @@ function useDesk(): DeskItem[] {
   // (what Settings has put out of the sight of whoever is here is not on their desk: os/settings.ts. The disk that
   // opens Portfolio is Portfolio's icon here)
   const out = useStore(hidden, (line) => line)
+  const own = useRoomFolder()
   const files: Record<string, DeskItem> = {
     // At the desk's bottom right: Apps, a panel with a field to search and the apps that are not out on the desk
     // (apps/Apps.tsx; Dom, 1 Dec). It stands where the Bench folder stood. In 2002, where design is paused, the
@@ -200,7 +204,10 @@ function useDesk(): DeskItem[] {
   // of Portfolio's (Dom, 3 Dec: apps/Finder.tsx, FolderApp), in front. Today's alone: 2002's desk, where design is
   // paused, has none
   for (const folder of folders) files[folder.id] = { id: folder.id, name: folder.name, says: 'folder', icon: <FolderIcon />, open: () => (showFolderIn(folder.id), launch('folder')) }
-  return onDesk
+  // Someone's own folder in the dataroom (os/room-folder.ts), under the name Shrug's team gave it: on the desk
+  // where they have one, at the end of the line until they put it somewhere of their own. Today's alone
+  if (own && !then) files.room = { id: 'room', name: own.folder.name, says: 'folder', icon: <FolderIcon />, open: () => launch('room') }
+  return [...onDesk.filter((id) => id !== 'room'), ...(own && !then ? ['room'] : [])]
     .filter((id) => !(then && isFolder(id)))
     .filter((id) => !ALSO_ON_DESK.includes(id as (typeof ALSO_ON_DESK)[number]) || !held(id as AppId))
     .filter((id) => inSight(id === 'portfolio' ? 'finder' : id, out))

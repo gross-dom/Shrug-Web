@@ -40,6 +40,7 @@ export type AppId =
   | 'dashboard'
   | 'admin'
   | 'folder'
+  | 'room'
 
 export interface Size {
   w: number
@@ -549,6 +550,22 @@ export const APPS: Record<AppId, AppSpec> = {
     dock: null,
     guest: 10,
   },
+  // Someone's own folder in the dataroom (Dom, 7 Dec: src/apps/Room.tsx, os/room-folder.ts): on the desk of whoever
+  // Shrug's team has made one for, and of the team looking at their desk. It is called by the name the team gave
+  // it; this is its name where it has none. In the Dock after the rule while it is open. Today's alone, and the
+  // desktop's alone
+  room: {
+    id: 'room',
+    name: 'Your Folder',
+    blurb: 'What Shrug has put here for you',
+    size: fit({ w: 0.46, h: 0.56 }, { w: 560, h: 380 }, { w: 760, h: 520 }),
+    min: { w: 420, h: 300 },
+    nudge: { x: 30, y: 26 },
+    resizable: true,
+    lightsY: 26,
+    dock: null,
+    guest: 11,
+  },
   // Trash: the last thing in the Dock of 2002, and in no other (src/apps/Trash.tsx): an empty folder
   trash: {
     id: 'trash',
@@ -571,7 +588,7 @@ export const DOCK_APPS = APP_IDS.filter((id) => APPS[id].dock !== null).sort((a,
  * (Case Studies is among them since 3 Dec, Dom: "Remove the Case Studies app", of the phone; and Write, Mail, ModRetro,
  * Hall of Fame and YouTube, which were, are phone apps now: src/phone/system.ts. Netflix, the desk's since 3 Dec, is the
  * desk's alone.) */
-export const DESK_ONLY: AppId[] = ['terminal', 'quicktime', 'photobooth', 'spotify', 'netflix', 'weather', 'investors', 'portal', 'arcade', 'trash', 'bench', 'apps', 'notepad', 'dashboard', 'admin', 'folder']
+export const DESK_ONLY: AppId[] = ['terminal', 'quicktime', 'photobooth', 'spotify', 'netflix', 'weather', 'investors', 'portal', 'arcade', 'trash', 'bench', 'apps', 'notepad', 'dashboard', 'admin', 'folder', 'room']
 
 /** The apps that are in the Dock only while they have something open, after its rule. */
 export const GUEST_APPS = APP_IDS.filter((id) => APPS[id].guest !== undefined).sort((a, b) => APPS[a].guest! - APPS[b].guest!)
