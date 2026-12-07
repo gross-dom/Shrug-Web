@@ -706,26 +706,40 @@ code, and the rules inside an app are not Settings' to change.
 - **Who may.** Reading Settings is the team's: a member whose `Role` includes Team. Changing who sees an app
   is an Owner's (Who is asking, above). Each request is checked against the asker's row in Members as it is
   made; what the page was told earlier opens nothing.
-- **`GET /api/settings`**, for the team, answers `{ sees, history, owner, kept }`. `sees` is what is set: an
+- **`GET /api/settings`**, for the team, answers `{ sees, place, history, owner, kept }`. `sees` is what is set: an
   app's id, and who it is there for (`everyone`, `members`, `whitelisted`, `lps`, `team`, `nobody`; each
   takes in the ones after it, and the team is shown everything but what is for no one). An app that is as it
-  comes, there for everyone, is not in it. `history` is the changes of the newest 200 saves: the app, from
-  what, to what, who by name, and when. `owner` is whether whoever asks may save, and `kept` whether there is
-  a database to keep a change in.
-- **`POST /api/settings`**, for an Owner, takes `{ changes: [{ app, from, to }] }`: each names one of the
-  twenty-three apps Settings lists (`SETTABLE_APPS`) and two choices that differ, and no app comes twice.
-  `from` is what the Owner's window showed when the change was made. It answers 200 with `ok: true` and what
-  now stands, as `GET` does; or
+  comes, there for everyone, is not in it. `place` is where an app's icon is, for the apps that have been
+  moved from where they come (below): `desk`, which is out, or `apps`, which is in the Apps folder. `history`
+  is the changes of the newest 200 saves: the app, from what, to what, who by name, and when (a move is a line
+  of its own, from one place to the other). `owner` is whether whoever asks may change who sees an app, and
+  `kept` whether there is a database to keep a change in.
+- **`POST /api/settings`** takes `{ changes: [{ app, from, to }] }`: each names one of the twenty-three apps
+  Settings lists (`SETTABLE_APPS`) and either two choices that differ (who sees it: an Owner's to send) or two
+  places that differ (where it is: any of the team's), and no app comes twice for the one kind. `from` is what
+  the window showed when the change was made. It answers 200 with `ok: true` and what now stands, as `GET`
+  does; or
 
   | Status | `error` | When |
   | --- | --- | --- |
   | 403 | `forbidden` | Whoever asks is not one of the team, or could not be shown to be. The same answer for a visitor, a member and someone blocked |
-  | 403 | `owner` | One of the team who is not an Owner |
+  | 403 | `owner` | One of the team who is not an Owner, sending anything but moves |
   | 400 | `changes` | What was sent is not a list of changes as above |
   | 409 | `changed` | A change was made from what no longer stands: somebody else saved first. Nothing is kept, and what stands is sent back with it |
   | 503 | `unkept` | There is no database |
   | 503 | `server` | The database could not be reached |
 
+- **Where an app's icon is** (Dom, 7 Dec: "Separate apps in the left side section by Public Apps + Hidden
+  Apps... Niv and team users should be able to drag/drop apps in and out of this folder at will"). Every app
+  Settings lists is in one of two places: **out** (`desk`: in the Dock or on the desktop, which Settings
+  calls Public Apps) or **in Apps** (`apps`: the folder in the desktop's corner, Hidden Apps). Seven come in
+  Apps (`COME_IN_APPS`: QuickTime, Updates, Weather, Investor Portal, Case Studies, Notepad and Song) and the
+  rest come out. Only the ones that have been moved are kept, in the same piece as who sees each app, under
+  `place`, and with nothing moved the piece is as it was before there were places. It is any of the team's to
+  change, an Editor's too, and saved by the same door with the same checks: a move made from where an app no
+  longer is, is answered 409. `GET /api/store` carries `place` to every desk, whoever asks, when anything
+  has been moved (and no such key when nothing has), read as `hidden` is, once in half a minute. It is the
+  desktop's alone: the phone's Home Screen has its own apps.
 - **Where it is kept**: in the Postgres the events are in, and not in Airtable (`api/_lib/content.ts`;
   `api/_lib/content.sql` is the same statements, to read or to run by hand, and the tests hold the two
   alike). Two tables, which make themselves the first time something is saved:
