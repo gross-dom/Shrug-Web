@@ -427,9 +427,12 @@ export interface Product {
   shipsOn?: string | null
   /** For something made once it is bought and sent when it is made (an art piece at Museum: Dom, 1 Dec, "Ships
    * in 2-3 weeks on all Museum products"): how long that takes, as the words after "Ships in" ("2–3 weeks").
-   * Said where "Available now" would be. (The live catalogue would carry it as Products → Ships in, a line of
-   * text, as it carries Ships on; it has no such field yet, and the server says nothing of it until it does.) */
+   * Said where "Available now" would be. It is Products → Ships in, a line of text, and it is what On Demand is
+   * (Dom, 8 Dec: "On Demand means 2-3 weeks"): Status Available, and this "2–3 weeks" (shared/products.ts). */
   shipsIn?: string | null
+  /** For a chair: its group in WS, Priority or Secondary (Products → Section: Dom, 8 Dec). Nothing where its row
+   * says none, and the colour's group is the one the site was built with. */
+  section?: string
   /** For a piece that is kept in a collection and not sold (the .VIP Private Collection: shared/collection.ts):
    * the collection's name. Its page says it in place of a price, and asks only to be told of it (Request). */
   collection?: string | null
@@ -446,9 +449,14 @@ export interface Product {
    * of a new colour is drawn in these. */
   colour?: string
   finish?: 'matte' | 'gloss' | 'pearl' | 'metallic' | 'shift' | 'holo' | 'uv'
-  /** Its own pictures (Products → Picture) lead, ahead of the photographs kept with the site (Products → Use
-   * Airtable pictures, ticked: 7 Dec). Only said of one that has pictures. */
+  /** Its own pictures (Products → Picture) are the ones shown, in their order, in place of the photographs kept
+   * with the site (Products → Use Airtable images, ticked: 7 Dec, and since 8 Dec in place of them, not ahead of
+   * them: store/src/pictures.ts). Only said of one that has pictures. */
   ownPictures?: boolean
+  /** Its pictures' file names, as Airtable has them, one for each of `pictures`: said with `ownPictures`. One
+   * that is the name of a photograph kept with the site (copied into Airtable from Settings) is drawn as that
+   * photograph is, from the site, at its sizes. */
+  pictureNames?: string[]
 }
 
 /** An update: a document, as one member is shown it. Not for sale, so not in the store.

@@ -184,23 +184,34 @@ export function setHidden(id: string, hidden: boolean, was: string): Promise<Out
 }
 
 /** Puts an app's products in an order: every one of them, by id. The stores list them so (Airtable's Place).
- * The pane shows the order at once; if it could not be kept, it is put back and why is said. */
-export async function orderProducts(app: ProductApp, ids: string[]): Promise<{ ok: true } | { ok: false; said: string }> {
+ * `fields` is what is written with it of the rows moved into another group: a chair's Section, and its Ships in
+ * where its row did not say how it stands (Dom, 8 Dec: "I should be able to move colours between Priority 8 and
+ * Secondary 16"). The pane shows the order at once; if it could not be kept, it is put back and why is said. */
+export async function orderProducts(app: ProductApp, ids: string[], fields: Record<string, Partial<ProductFields>> = {}): Promise<{ ok: true } | { ok: false; said: string }> {
   const was = products.get().of[app] ?? []
+  const had = products.get().byId
   if (ids.length !== was.length || ids.some((id) => !was.includes(id))) return { ok: false, said: NOT_SAVED }
-  if (ids.every((id, i) => id === was[i])) return { ok: true }
-  products.set((s) => ({ ...s, of: { ...s.of, [app]: ids } }))
-  const back = (said: string) => (products.set((s) => ({ ...s, of: { ...s.of, [app]: was } })), { ok: false as const, said })
+  const changing = Object.keys(fields).filter((id) => had[id])
+  if (ids.every((id, i) => id === was[i]) && !changing.length) return { ok: true }
+  const withFields = (byId: Record<string, EditableProduct>) => ({ ...byId, ...Object.fromEntries(changing.map((id) => [id, { ...byId[id]!, fields: { ...byId[id]!.fields, ...fields[id] } }])) })
+  products.set((s) => ({ ...s, of: { ...s.of, [app]: ids }, byId: withFields(s.byId) }))
+  const back = (said: string) => (products.set((s) => ({ ...s, of: { ...s.of, [app]: was }, byId: { ...s.byId, ...Object.fromEntries(changing.map((id) => [id, had[id]!])) } })), { ok: false as const, said })
   if (ACCOUNT_DEMO) {
     const edits = await import('../../store/src/product-edits')
     const kept = edits.readEdits()
+    for (const id of changing) {
+      const now = products.get().byId[id]!
+      const made = kept.made.findIndex((one) => one.id === id)
+      if (made >= 0) kept.made[made] = now
+      else kept.changed[id] = { fields: now.fields, pictures: now.pictures }
+    }
     // (what was in an order already and is not in this list stays ahead of it, as it was)
     if (!edits.writeEdits({ ...kept, order: [...kept.order.filter((id) => !ids.includes(id)), ...ids] })) return back('This browser would not keep it: it may be full.')
     demo = null
     void loadShop()
     return { ok: true }
   }
-  const got = await ask('POST', '', { op: 'order', app, ids })
+  const got = await ask('POST', '', { op: 'order', app, ids, ...(changing.length ? { fields: Object.fromEntries(changing.map((id) => [id, fields[id]])) } : {}) })
   const list = got && Array.isArray(got.answer.products) ? (got.answer.products as unknown[]).filter(isProduct) : null
   if (got?.status === 200 && list) {
     takeIn(list, app)
@@ -210,7 +221,21 @@ export async function orderProducts(app: ProductApp, ids: string[]): Promise<{ o
   }
   // (somebody made or removed one meanwhile: the list as it stands is taken in)
   if (got?.status === 409 && list) return (takeIn(list, app), { ok: false, said: 'The products changed in Airtable while you were moving them. They are shown as they stand now: move them again.' })
-  return back(got ? (SAID[String(got.answer.error ?? '')] ?? NOT_SAVED) : NOT_SAVED)
+  return back(got ? (typeof got.answer.problem === 'string' ? got.answer.problem : (SAID[String(got.answer.error ?? '')] ?? NOT_SAVED)) : NOT_SAVED)
+}
+
+/** The site's own photographs of a product, as it shows them (store/src/pictures.ts, `shownOf`), copied into
+ * Airtable in the order given, and Use Airtable images turned on: the first change Settings makes to a product
+ * whose pictures are the site's (Dom, 8 Dec: "show the images the site actually shows"). What it shows is then
+ * Airtable's, as it was; and the change is made to that. `shots` is each by where it is on the site, its small
+ * one, and its file's name. */
+export function adoptPictures(id: string, shots: { path: string; small: string; name: string }[]): Promise<Outcome> {
+  if (!ACCOUNT_DEMO) return sent({ op: 'adopt', id, paths: shots.map((shot) => shot.path) })
+  return keptHere(id, (product) =>
+    product!.fields.usePictures
+      ? SAID.changed!
+      : { ...product!, pictures: shots.map((shot, n) => ({ id: `${id}-site-${n}-${Date.now().toString(36)}`, url: shot.path, small: shot.small, name: shot.name })), fields: { ...product!.fields, usePictures: true } },
+  )
 }
 
 /** Puts the pictures a product keeps in an order, and lets go of the rest. */

@@ -1,4 +1,4 @@
-import { blankFields, type EditableProduct, type Picture, type ProductFields } from '../shared/products'
+import { blankFields, ON_DEMAND, shipsInOf, type EditableProduct, type Picture, type ProductFields } from '../shared/products'
 import type { Kind, Product, Status } from '../shared/rules'
 
 // The demo's products as Settings has changed them. In the demo there is no Airtable and no server: the
@@ -54,6 +54,20 @@ export const forgetEdits = () => {
   }
 }
 
+/** The last of a product bought in the demo: it is made on demand from then on, as the real store's is
+ * (store/api/_lib/orders.ts, `takeFromShelf`: Dom, 8 Dec, "When the quantity hits 0, move the product to On
+ * Demand"): Quantity let go of, Ships in "2–3 weeks", and a pre-order Available. It is kept as a change of
+ * Settings' would be, so that Settings shows it so too. */
+export function onDemandNow(product: Product): void {
+  const edits = readEdits()
+  const made = edits.made.find((one) => one.id === product.id)
+  const was = made ?? edits.changed[product.id] ?? editableOf(product)
+  const fields: ProductFields = { ...was.fields, left: null, shipsIn: ON_DEMAND, ...(was.fields.status === 'Pre-order' ? { status: 'Available' as Status } : {}) }
+  if (made) made.fields = fields
+  else edits.changed[product.id] = { fields, pictures: was.pictures }
+  writeEdits(edits)
+}
+
 /** One of the demo's products as Settings edits it: as it would be as a row of Products (tools/catalogue.mjs
  * carries them there priced in dollars, VIP price, with nothing in Points). */
 export function editableOf(product: Product): EditableProduct {
@@ -78,6 +92,7 @@ export function editableOf(product: Product): EditableProduct {
     by: product.by ?? '',
     collection: product.collection ?? '',
     group: product.group ?? '',
+    section: product.section ?? '',
     usePictures: !!product.ownPictures,
     colour: product.colour ?? '',
     finish: product.finish ?? '',
@@ -108,15 +123,17 @@ function productOf(base: Product, edit: { fields: ProductFields; pictures: Pictu
     options: [...f.options],
     material: f.material || undefined,
     size: f.size || undefined,
-    shipsIn: f.shipsIn || null,
+    shipsIn: shipsInOf(base.kind, f) || null,
     shipsOn: f.shipsOn || null,
     editionOf: f.editionOf,
     left: f.left,
     limited: f.limited,
     collection: f.collection || null,
     group: f.group || base.group,
+    section: f.section || undefined,
     picture: urls[0] ?? null,
     pictures: urls,
+    pictureNames: f.usePictures && urls.length > 0 ? edit.pictures.filter((picture) => picture.url).map((picture) => picture.name) : undefined,
     colour: f.colour || undefined,
     finish: (f.finish || undefined) as Product['finish'],
     ownPictures: f.usePictures && urls.length > 0 ? true : undefined,

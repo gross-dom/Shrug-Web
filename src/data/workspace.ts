@@ -26,6 +26,7 @@
 // more: every color the chair comes in has a name.)
 
 import { MORE_COLORS, type Finish } from '../../store/shared/colors'
+import { groupIn, type Group } from '../../store/shared/products'
 
 export interface Paint {
   id: string
@@ -42,8 +43,12 @@ export interface Paint {
   line: string | null
   /** The chair in this color, in the store: what Buy opens. */
   product: string
-  /** One of the sixteen more colors, picked from the grid and not from the tray. */
+  /** One of the sixteen more colors, picked from the grid and not from the tray: since 8 Dec, one in the group
+   * Secondary (`paintsOf`, below). */
   more?: boolean
+  /** A colour made in Settings, which the site was not built with: it has no still of the chair in it (Still.tsx),
+   * and is drawn in its paint by the 3D chair alone. */
+  made?: boolean
 }
 
 /** The chair itself: Dom's model of it, as a .glb the site serves (public/workspace/). The studio stands it
@@ -90,6 +95,62 @@ const OLD_NAMES: Record<string, string> = {
 export function paintIdOf(name: string): string | null {
   const said = name.trim().toLowerCase()
   return ALL_PAINTS.find((paint) => `workspace, ${paint.name.toLowerCase()}` === said)?.id ?? OLD_NAMES[said] ?? null
+}
+
+/** The group a chair is in where its row says none (Products → Section empty): the eight the studio opens on are
+ * Priority, and the rest Secondary (Dom, 8 Dec: "Break out products into Priority 8 and Secondary 16"). */
+export const builtGroupOf = (name: string): Group => (PAINTS.some((paint) => paint.id === paintIdOf(name)) ? 'Priority' : 'Secondary')
+
+// ---- The colours in the order WS shows them (Dom, 8 Dec: "Break out products into Priority 8 and Secondary 16",
+// "I should be able to move chair colours around to change which order they're seen inside the WS app", and "I
+// should be able to move colours between Priority 8 and Secondary 16"). The Priority group is the colours the
+// studio opens on, and Secondary the more, behind the grid. Each chair's group is its row's (Products → Section),
+// and where its row says none, the group above that its colour is in; within a group they are in the store's
+// order (Products → Place), which is the order the store's chairs come in. How each is to be had is its row's
+// too: one with a Ships in is made on demand (shared/products.ts, ON_DEMAND). Where there is no store to ask (it
+// has not answered yet), or it has no chair in a colour (hidden, or not for whoever is looking), that colour is
+// where it is above, at the end of its group. A chair of a colour the site was not built with, made in Settings
+// with a Colour, is a colour of its own in its group, drawn in that Colour and Finish.
+
+/** A chair of the store's, as much of it as says where its colour is shown. */
+export type Chair = { id: string; name: string; kind?: string; section?: string; shipsIn?: string | null; colour?: string; finish?: Finish }
+
+export interface Paints {
+  /** The colours the studio opens on, in their order. */
+  priority: Paint[]
+  /** The more, in their order. */
+  secondary: Paint[]
+  /** Both, the first first. */
+  all: Paint[]
+}
+
+const BUILT: Paints = { priority: PAINTS, secondary: MORE, all: ALL_PAINTS }
+const slug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
+
+/** The colours as WS shows them, from the store's chairs in their order (`products`: the shelf as the store sent
+ * it). With none, as the site was built. */
+export function paintsOf(products: readonly Chair[] | null | undefined): Paints {
+  const chairs = (products ?? []).filter((product) => (product.kind ?? 'Chair') === 'Chair')
+  if (!chairs.length) return BUILT
+  const groups: Record<Group, Paint[]> = { Priority: [], Secondary: [] }
+  const seen = new Set<string>()
+  for (const chair of chairs) {
+    const built = ALL_PAINTS.find((paint) => paint.product === chair.id) ?? ALL_PAINTS.find((paint) => paint.id === paintIdOf(chair.name))
+    const name = chair.name.replace(/^workspace\s*,?\s*/i, '').trim()
+    // (a colour of its own: one the site was not built with, with a Colour in its row)
+    const made = !built && chair.colour && name ? { id: `made-${slug(name) || chair.id}`, name, color: chair.colour, finish: chair.finish ?? 'gloss', line: null, product: chair.id, made: true } : null
+    const paint = built ?? made
+    if (!paint || seen.has(paint.id)) continue
+    seen.add(paint.id)
+    const group = groupIn(chair.section ?? '') ?? (built && PAINTS.includes(built) ? 'Priority' : 'Secondary')
+    groups[group].push({ ...paint, stock: chair.shipsIn ? 'order' : 'now', more: group === 'Secondary' || undefined })
+  }
+  for (const paint of ALL_PAINTS) {
+    if (seen.has(paint.id)) continue
+    const group = PAINTS.includes(paint) ? 'Priority' : 'Secondary'
+    groups[group].push({ ...paint, more: group === 'Secondary' || undefined })
+  }
+  return { priority: groups.Priority, secondary: groups.Secondary, all: [...groups.Priority, ...groups.Secondary] }
 }
 
 /** The store's chair in a color: by the demo's id, or by its name. */

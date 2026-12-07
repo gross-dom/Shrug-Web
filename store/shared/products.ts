@@ -1,4 +1,4 @@
-import { FINISH_WORDS, type Finish } from './colors.js'
+import { FINISH_WORDS, madeToOrder, type Finish } from './colors.js'
 import type { Kind } from './rules.js'
 
 // The store's products as Settings edits them (Dom, 7 Dec: "WS — Obviously we need chair colours, variations,
@@ -30,6 +30,47 @@ export const EDITED_KINDS: readonly Kind[] = ['Chair', 'Art', 'Book']
 export const STATUSES = ['Available', 'Pre-order', 'On request', 'Hidden'] as const
 export type EditStatus = (typeof STATUSES)[number]
 
+// How a product stands, as the form's pop-up offers it (Dom, 8 Dec: "Available means now, On Demand means 2-3
+// weeks (write as (On Demand - Ships in 2-3 weeks)", and for Own and Read "except we have the pre-order
+// category"). On Demand is not a Status of its own: an older deployment of the site reads the same base, and a
+// choice it has never seen would be misread there. It is Status Available with Products → Ships in "2–3 weeks",
+// which every store already says where "Available now" would be; Available now is Status Available with Ships in
+// empty. So choosing one writes both columns. Hidden is the Hide… and Show buttons', and On request and anything
+// else Airtable has are said as they are.
+
+/** What On Demand writes in Ships in: the words after "Ships in". */
+export const ON_DEMAND = '2–3 weeks'
+/** How a product stands in the pop-up: its value there, and how it is worded. */
+export const STANDINGS = { Available: 'Available', 'On Demand': 'On Demand - Ships in 2-3 weeks', 'Pre-order': 'Pre-order' } as const
+export type Standing = keyof typeof STANDINGS
+/** The standings each kind is offered: a chair is had now or made on demand; a piece or a book can be pre-ordered too. */
+export const standingsFor = (kind: Kind): Standing[] => (kind === 'Chair' ? ['Available', 'On Demand'] : ['Available', 'On Demand', 'Pre-order'])
+
+/** The two groups WS's chairs are in (Dom, 8 Dec: "Break out products into Priority 8 and Secondary 16"): the
+ * colours the studio opens on, and the more. Kept in Products → Section as the word itself. */
+export const GROUPS = ['Priority', 'Secondary'] as const
+export type Group = (typeof GROUPS)[number]
+export const groupIn = (said: string): Group | null => GROUPS.find((group) => group.toLowerCase() === said.trim().toLowerCase()) ?? null
+
+/** Whether a chair's row says nothing of itself yet that the code has an answer for: no Section, so its group
+ * and (where its Ships in is empty) how it stands are what the site was built with (one of the sixteen more
+ * colours is made to order). Once a row has a Section, its row says everything. */
+const builtIn = (kind: Kind, fields: Pick<ProductFields, 'name' | 'section'>) => kind === 'Chair' && !groupIn(fields.section)
+/** What a product's Ships in is, as the stores read it: the row's own, where it has one; for a chair whose row
+ * has no Section yet and is one of the sixteen more colours, "2–3 weeks", as the site has always said of them;
+ * and otherwise nothing (Available now). */
+export const shipsInOf = (kind: Kind, fields: Pick<ProductFields, 'name' | 'section' | 'shipsIn'>): string => fields.shipsIn.trim() || (builtIn(kind, fields) && madeToOrder(fields.name) ? ON_DEMAND : '')
+/** How a product stands, as the pop-up shows it: On Demand where it is Available and ships in a while, and
+ * otherwise its Status as it is (On request, Hidden or anything else Airtable has is said as it is). */
+export const standingOf = (kind: Kind, fields: Pick<ProductFields, 'name' | 'section' | 'shipsIn' | 'status'>): string => (fields.status === 'Available' && shipsInOf(kind, fields) ? 'On Demand' : fields.status)
+/** What choosing a standing writes: Status, and Ships in for Available and On Demand. A chair whose row has no
+ * Section yet is given the group it is in, so that its row says from then on what the code had said for it. */
+export function standingFields(kind: Kind, fields: Pick<ProductFields, 'name' | 'section' | 'shipsIn'>, standing: Standing, group: Group): Partial<ProductFields> {
+  const section = builtIn(kind, fields) ? { section: group } : {}
+  if (standing === 'Pre-order') return { status: 'Pre-order', ...section }
+  return { status: 'Available', shipsIn: standing === 'On Demand' ? ON_DEMAND : '', ...section }
+}
+
 /** A picture of a product, as Airtable keeps it in Products → Picture: its own id there, and where it is. */
 export interface Picture {
   id: string
@@ -55,16 +96,20 @@ export interface ProductFields {
   options: string[]
   material: string
   size: string
+  /** The words after "Ships in", for something that is sent a while after it is bought: On Demand ("2–3 weeks"). */
   shipsIn: string
   /** A day, YYYY-MM-DD, or nothing. */
   shipsOn: string
   editionOf: number | null
+  /** How many are in stock (Products → Left; the form's Quantity): empty, no limit. */
   left: number | null
   limited: boolean
   link: string
   by: string
   collection: string
   group: string
+  /** Products → Section: for a chair, its group in WS (Priority or Secondary: `GROUPS`). */
+  section: string
   /** Products → Use Airtable pictures: the row's own pictures lead, ahead of the photographs kept with the site. */
   usePictures: boolean
   /** Products → Colour, for a chair: its paint, as #rrggbb. */
@@ -112,13 +157,14 @@ export const FIELDS: Record<FieldKey, Spec> = {
   shipsIn: { kind: 'text', name: 'Ships in', max: 200 },
   shipsOn: { kind: 'day', name: 'Ships on' },
   editionOf: { kind: 'count', name: 'Edition of', max: 1_000_000 },
-  left: { kind: 'count', name: 'Left', max: 1_000_000 },
+  left: { kind: 'count', name: 'Quantity', max: 1_000_000 },
   limited: { kind: 'switch', name: 'Limited supply' },
   link: { kind: 'link', name: 'Link', max: 600 },
   by: { kind: 'text', name: 'By', max: 200 },
   collection: { kind: 'text', name: 'Collection', max: 200 },
   group: { kind: 'text', name: 'Group', max: 200 },
-  usePictures: { kind: 'switch', name: 'Use Airtable pictures' },
+  section: { kind: 'text', name: 'Section', max: 200 },
+  usePictures: { kind: 'switch', name: 'Use Airtable images' },
   colour: { kind: 'colour', name: 'Colour' },
   finish: { kind: 'finish', name: 'Finish' },
 }
@@ -240,6 +286,7 @@ export const blankFields = (): ProductFields => ({
   by: '',
   collection: '',
   group: '',
+  section: '',
   usePictures: false,
   colour: '',
   finish: '',
@@ -251,3 +298,5 @@ export const MOST_PICTURE_BASE64 = 4_400_000
 export const PICTURE_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const
 /** The most pictures a product keeps. */
 export const MOST_PICTURES = 30
+/** Where a photograph kept with the site is: what Settings copies into Airtable (store/src/pictures.ts, `shownOf`). */
+export const SITE_PICTURE = /^\/vip\/store\/pictures\/[A-Za-z0-9._-]+(?:\/[A-Za-z0-9._-]+)*$/

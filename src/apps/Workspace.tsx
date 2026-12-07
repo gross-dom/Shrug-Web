@@ -3,7 +3,7 @@ import { Play, Rotate3d, X } from 'lucide-react'
 import { catalogOf, galleryOf, type Slide } from '../../store/src/pictures'
 import { W_S } from '../data/ws-mark'
 import { NOTABLE_OWNERS_PAGES } from '../data/notable-owners'
-import { ALL_PAINTS, chairIn, inkOn, MORE, PAINTS, PAPER, paintOfProduct, shadedOn, type Making, type Paint } from '../data/workspace'
+import { chairIn, inkOn, PAPER, paintOfProduct, shadedOn, type Making, type Paint } from '../data/workspace'
 import { FINISH_WORDS } from '../../store/shared/colors'
 import { Window } from '../kit/window'
 import { account, askLogIn } from '../os/account'
@@ -18,7 +18,7 @@ import { useStore } from '../os/store'
 import { addToBar, onBar, pick, picked } from '../os/workspace'
 import { wm } from '../os/wm'
 import { addressOf, Balance, StoreBack, StoreFrame, type FrameHandle } from './storefront'
-import { chosenOf, ground, leadOf, MAKING_SHOWN, namedOf, OWNERS_SHOWN, stockOf, Turntable, type Chosen } from './workspace/parts'
+import { chosenOf, ground, leadOf, MAKING_SHOWN, namedOf, OWNERS_SHOWN, stockOf, Turntable, usePaints, type Chosen } from './workspace/parts'
 import { ChairStill } from './workspace/Still'
 import '../styles/desk/workspace.css'
 import { useThen } from '../os/era'
@@ -55,9 +55,9 @@ import { EraShop } from './EraShop'
 
 type View = 'first' | 'studio' | 'bts' | 'catalog' | 'buy'
 
-/** The catalogue (Dom, 27 Nov): every color by one upright photograph of it, in the colors' own order. A color
- * with no photograph is left out of it. */
-const CATALOG = ALL_PAINTS.map((paint) => ({ paint, shot: catalogOf(paint.id) })).filter((one): one is { paint: Paint; shot: NonNullable<ReturnType<typeof catalogOf>> } => !!one.shot)
+/** The catalogue (Dom, 27 Nov): every color by one upright photograph of it, in the colors' own order (since 8
+ * Dec, the order Settings puts them in: Priority, then Secondary). A color with no photograph is left out of it. */
+const catalogFor = (paints: Paint[]) => paints.map((paint) => ({ paint, shot: catalogOf(paint.id) })).filter((one): one is { paint: Paint; shot: NonNullable<ReturnType<typeof catalogOf>> } => !!one.shot)
 
 export function WorkspaceApp() {
   // (in 2002, Change Era, it is drawn as that year would have had it)
@@ -87,6 +87,9 @@ function WorkspaceToday() {
   const kept = useStore(picked, (s) => s)
   const added = useStore(onBar, (s) => s)
   const shelf = useShelf('chairs')
+  /** The colours in their two groups, in their order: the store's chairs say (Settings, WS's pane). */
+  const paints = usePaints()
+  const CATALOG = catalogFor(paints.all)
   // It opens on the colors, every time it is opened: choosing one is what Workspace is for. (The color last
   // picked is still kept: it is the one the Dock's icon wears.)
   const [view, setView] = useState<View>('first')
@@ -139,7 +142,7 @@ function WorkspaceToday() {
   /** Where the page a chair is bought on was come to from: the studio, or the catalogue. Its way back leads there. */
   const [from, setFrom] = useState<'studio' | 'catalog'>('studio')
 
-  const chosen: Chosen | null = kept ? (ALL_PAINTS.map(chosenOf).find((c) => c.id === kept.id) ?? null) : null
+  const chosen: Chosen | null = kept ? (paints.all.map(chosenOf).find((c) => c.id === kept.id) ?? null) : null
   const member = who.status === 'member'
   useEffect(() => {
     // (another color: its chair, with nothing pushed anywhere, and its photographs to come by themselves again)
@@ -170,7 +173,7 @@ function WorkspaceToday() {
   }, [view, chosen?.id, chosen?.paint.more])
 
   // ---- The tray: the eight, then what has been added, in as many dots as there is room for
-  const tray = [...PAINTS, ...added.map((id) => MORE.find((p) => p.id === id)).filter((p): p is Paint => !!p)].map(chosenOf)
+  const tray = [...paints.priority, ...added.map((id) => paints.secondary.find((p) => p.id === id)).filter((p): p is Paint => !!p)].map(chosenOf)
   const foot = useRef<HTMLDivElement>(null)
   /** How many dots the tray has room for (the one that lets the grid down among them), and how far it is moved to stand under the middle of the window. */
   const [room, setRoom] = useState<{ dots: number; nudge: number; dot: number; gap: number; lift?: number }>({ dots: 99, nudge: 0, dot: 36, gap: 10 })
@@ -306,7 +309,7 @@ function WorkspaceToday() {
   useDoor(
     'workspace',
     (id) => {
-      const paint = ALL_PAINTS.find((p) => p.product === id)
+      const paint = paints.all.find((p) => p.product === id || chairIn(shelf?.products ?? [], p)?.id === id)
       if (!paint) return
       const c = chosenOf(paint)
       choose(c)
@@ -387,7 +390,7 @@ function WorkspaceToday() {
             <h1>Your new daily driver</h1>
           </div>
           <div className="fl-slabs" role="group" aria-label="Colors">
-            {PAINTS.map(chosenOf).map((c) => {
+            {paints.priority.map(chosenOf).map((c) => {
               const big = hover === c.id && !flood
               return (
                 <button
@@ -411,7 +414,7 @@ function WorkspaceToday() {
             {/* The sixteen more, each painted to order: a slab of all of them at once, which lets the grid down */}
             <button type="button" className="fl-slab eight more" aria-haspopup="dialog" onClick={() => setMore(true)}>
               <span className="fl-mosaic" aria-hidden>
-                {MORE.map((paint) => (
+                {paints.secondary.map((paint) => (
                   <i key={paint.id} style={{ background: paint.color }} />
                 ))}
               </span>
@@ -576,7 +579,7 @@ function WorkspaceToday() {
           by its x, by a press anywhere off the picture, or by Escape */}
       {view === 'bts' && look && <Look piece={look} onClose={() => setLook(null)} />}
       {/* The sixteen more colors, to pick from */}
-      {more && <More picked={chosen?.id ?? null} ahead={view === 'studio' ? crowded : []} onPick={pickMore} onClose={() => setMore(false)} />}
+      {more && <More picked={chosen?.id ?? null} ahead={view === 'studio' ? crowded : []} rest={paints.secondary} onPick={pickMore} onClose={() => setMore(false)} />}
       {/* Buying: the store's own page for this chair, in this window, dark as ArtStore's is. The colors along
           its foot are the other chairs; "View all" comes back to the studio */}
       {framed && (
@@ -590,7 +593,7 @@ function WorkspaceToday() {
               // ("View all" on the store's page: back to where the page was come to from)
               if (!place.product) return setView((now) => (now === 'buy' ? from : now))
               // Another color picked along the foot of the store's page: the studio follows
-              const paint = paintOfProduct(shelf?.products ?? [], place.product)
+              const paint = paints.all.find((p) => p.id === paintOfProduct(shelf?.products ?? [], place.product!)?.id || p.product === place.product) ?? null
               if (paint && paint.id !== picked.get()?.id) choose(chosenOf(paint))
             }}
           />
@@ -602,7 +605,7 @@ function WorkspaceToday() {
 
 /** The sixteen more colors: a grid of four by four that fills its sheet, each a slab of its color with its
  * name on it. Ahead of them, any color of the tray that the tray had no room for. One picked is the studio's. */
-function More({ picked: on, ahead, onPick, onClose }: { picked: string | null; ahead: Chosen[]; onPick: (c: Chosen) => void; onClose: () => void }) {
+function More({ picked: on, ahead, rest, onPick, onClose }: { picked: string | null; ahead: Chosen[]; /** The Secondary group, in its order. */ rest: Paint[]; onPick: (c: Chosen) => void; onClose: () => void }) {
   const sheet = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const first = sheet.current?.querySelector<HTMLElement>('[aria-pressed="true"]') ?? sheet.current?.querySelector<HTMLElement>('.mc-swatch')
@@ -621,7 +624,7 @@ function More({ picked: on, ahead, onPick, onClose }: { picked: string | null; a
         }}
       >
         <div className="mc-grid" role="group" aria-label="Colors">
-          {[...ahead, ...MORE.map(chosenOf)].map((c) => (
+          {[...ahead, ...rest.map(chosenOf)].map((c) => (
             <button key={c.id} type="button" className="mc-swatch" style={{ background: ground(c), color: inkOn(c.color) }} aria-pressed={on === c.id} onClick={() => onPick(c)}>
               <span>{c.name}</span>
             </button>

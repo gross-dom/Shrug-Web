@@ -1,8 +1,9 @@
 import { add, all, attach, change, changeMany, F, files, list, num, one, str, T, type Fields, type Row } from './_lib/airtable.js'
+import { env } from './_lib/env.js'
 import { json, read } from './_lib/http.js'
 import { isOwner, onTeam } from './_lib/members.js'
 import { memberAsking } from './_lib/who.js'
-import { blankFields, checkFields, colourIn, EDITED_KINDS, finishIn, isProductApp, MOST_PICTURE_BASE64, MOST_PICTURES, OPTIONAL, OWNERS_ONLY, PICTURE_TYPES, PRODUCT_APPS, sameValue, type EditableProduct, type FieldKey, type ProductFields } from '../shared/products.js'
+import { blankFields, checkFields, colourIn, EDITED_KINDS, finishIn, GROUPS, groupIn, isProductApp, MOST_PICTURE_BASE64, MOST_PICTURES, OPTIONAL, OWNERS_ONLY, PICTURE_TYPES, PRODUCT_APPS, sameValue, SITE_PICTURE, type EditableProduct, type FieldKey, type ProductFields } from '../shared/products.js'
 import type { Kind } from '../shared/rules.js'
 
 // The store's products, edited in Settings (the desktop site's src/apps/settings-products.tsx; Dom, 7 Dec: "WS —
@@ -22,7 +23,8 @@ import type { Kind } from '../shared/rules.js'
 //        { op: 'hide' | 'show', id, was }      Status to Hidden, or to Available; `was` is { status }
 //        { op: 'picture', id, file }           a picture added to Picture: { name, type, base64 }
 //        { op: 'pictures', id, keep, was }     Picture as the pictures it keeps, in their order, by their ids
-//        { op: 'order', app, ids }             an app's products in an order: every one of them, once each
+//        { op: 'order', app, ids, fields? }    an app's products in an order: every one of them, once each; and
+//                                              for a chair moved into the other group, its Section (and Ships in)
 //
 // Who may. Reading and every change are the team's (Members → Role has "Team", read as this is asked), and
 // anyone else is refused, each the same way, as Settings' other doors refuse them. What a thing costs (VIP price,
@@ -79,6 +81,7 @@ const COLUMN: Record<FieldKey, string> = {
   by: F.product.by,
   collection: F.product.collection,
   group: F.product.group,
+  section: F.product.section,
   usePictures: F.product.usePictures,
   colour: F.product.colour,
   finish: F.product.finish,
@@ -124,6 +127,7 @@ export function editableOf(row: Row): EditableProduct {
     by: words('by'),
     collection: words('collection'),
     group: words('group'),
+    section: words('section'),
     usePictures: at('usePictures') === true,
     colour: colourIn(words('colour')) ?? '',
     finish: finishIn(words('finish')) ?? '',
@@ -196,6 +200,33 @@ function notTheirs(fields: Partial<ProductFields>, owner: boolean): Response | n
   return null
 }
 
+/** What an order may write besides the places (Dom, 8 Dec: "I should be able to move colours between Priority 8 and
+ * Secondary 16"): of the rows in it, by their ids, their Section (one of the groups, or nothing) and their Ships in.
+ * Anything else, or a row that is not in the order, is refused. */
+function regrouped(raw: unknown, ids: string[]): { fields: Record<string, Partial<ProductFields>> } | { problem: string } {
+  if (raw === undefined) return { fields: {} }
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { problem: 'That cannot be changed here.' }
+  const fields: Record<string, Partial<ProductFields>> = {}
+  for (const [id, asked] of Object.entries(raw as Record<string, unknown>)) {
+    if (!ids.includes(id)) return { problem: 'That cannot be changed here.' }
+    const checked = checkFields(asked)
+    if ('problem' in checked) return checked
+    if (Object.keys(checked.fields).some((key) => key !== 'section' && key !== 'shipsIn')) return { problem: 'That cannot be changed here.' }
+    if (checked.fields.section && !groupIn(checked.fields.section)) return { problem: `“Section” is one of ${GROUPS.join(', ')}.` }
+    fields[id] = checked.fields
+  }
+  return { fields }
+}
+
+/** Where the site is, for Airtable to fetch a photograph of it from: SITE_URL, or else where it was asked. */
+function siteOf(request: Request): string {
+  try {
+    return env.site
+  } catch {
+    return new URL(request.url).origin
+  }
+}
+
 /** The row as it stands, sent back after a save. */
 const saved = (row: Row) => json({ ok: true, product: editableOf(row) })
 /** Somebody else changed it first: nothing was written, and this is how it stands. */
@@ -265,7 +296,17 @@ export async function POST(request: Request) {
         const held = rows.map((row) => num(row.fields[F.product.place])).filter((n): n is number => n !== null).sort((x, y) => x - y)
         const places: number[] = []
         ids.forEach((_, i) => places.push(Math.max(held[i] ?? 0, (places[i - 1] ?? 0) + 1)))
-        const writing = ids.flatMap((id, i) => (num(byId.get(id)!.fields[F.product.place]) === places[i] ? [] : [{ id, fields: { [F.product.place]: places[i]! } }]))
+        // (and what moving a chair into the other group writes with its place: its group, and where its row did not
+        // say how it stands, what the site had said, so that it stands as it did: `regrouped`, below)
+        const moved = regrouped(body.fields, ids)
+        if ('problem' in moved) return json({ error: 'order', problem: moved.problem }, { status: 400 })
+        const writing = ids.flatMap((id, i) => {
+          const now = editableOf(byId.get(id)!).fields
+          const asked = moved.fields[id] ?? {}
+          const changing = (Object.keys(asked) as FieldKey[]).filter((key) => !sameValue(now[key], asked[key]))
+          const fields = { ...(num(byId.get(id)!.fields[F.product.place]) === places[i] ? {} : { [F.product.place]: places[i]! }), ...columnsOf(Object.fromEntries(changing.map((key) => [key, asked[key]])) as Partial<ProductFields>) }
+          return Object.keys(fields).length ? [{ id, fields }] : []
+        })
         for (const row of await changeMany(T.products, writing)) byId.set(row.id, row)
         return json({ ok: true, products: ids.map((id) => editableOf(byId.get(id)!)) })
       }
@@ -284,6 +325,24 @@ export async function POST(request: Request) {
         if (hasColumn('usePictures') && found.row.fields[COLUMN.usePictures] !== true) return saved(await change(T.products, found.row.id, { [COLUMN.usePictures]: true }))
         const back = await one(T.products, found.row.id)
         return back ? saved(back) : json({ error: 'gone' }, { status: 404 })
+      }
+      case 'adopt': {
+        // The site's own photographs of a product, copied into Airtable (Products → Picture) at the first change
+        // Settings makes to its pictures, and Use Airtable images ticked, so that what it shows is Airtable's from
+        // then on, as it was, and the change is made to that (Dom, 8 Dec: "show the images the site actually
+        // shows"): each by where it is on the site, which Airtable fetches and keeps, named as its file is, so that
+        // the site still draws it as the photograph it is (store/src/pictures.ts). The window sends them in the
+        // order they are to be in, without the one it is letting go of. Whatever Picture had is replaced: it was
+        // not what was shown
+        if (!hasColumn('usePictures')) return json({ error: 'column', field: 'usePictures' }, { status: 400 })
+        const paths = Array.isArray(body.paths) && body.paths.every((path) => typeof path === 'string' && SITE_PICTURE.test(path) && !path.includes('..')) ? (body.paths as string[]) : null
+        if (!paths || !paths.length || paths.length > MOST_PICTURES || new Set(paths).size !== paths.length) return json({ error: 'pictures', problem: 'Those are not pictures the site has.' }, { status: 400 })
+        const found = await rowToEdit(body.id)
+        if ('refuse' in found) return found.refuse
+        // (somebody else's came first: its pictures are Airtable's already, and are shown as they stand)
+        if (found.row.fields[COLUMN.usePictures] === true) return changed(found.row)
+        const site = siteOf(request)
+        return saved(await change(T.products, found.row.id, { [F.product.picture]: paths.map((path) => ({ url: `${site}${path}`, filename: path.split('/').pop()! })), [COLUMN.usePictures]: true }))
       }
       case 'pictures': {
         const keep = body.keep, was = body.was

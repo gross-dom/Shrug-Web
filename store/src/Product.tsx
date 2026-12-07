@@ -3,7 +3,6 @@ import { flushSync } from 'react-dom'
 import { asksAddress, discounted, dueCents, ENTERPRISE, finishOf, fitPoints, fmtCents, fmtPoints, has, MOST_AT_ONCE, mostPoints, msrpOver, notOurs, numberOf, onFile, pieces, POINTS, postageCents, priceCents, promoName, promoRow, sellsMany, soldOut, times, waysOf, wayOf, type Address, type Order, type Product, type Promo } from '../shared/rules'
 import { linesOf, NO_ADDRESS, partsOf, whole as wholeAddress } from '../shared/address'
 import { crossed, placesOf } from '../shared/slide'
-import { madeToOrder } from '../shared/colors'
 import { AddressFields } from './address'
 import { CARD, type Backend, type Placed, type Shop } from './backend'
 import { Points, PointsMark } from './brand'
@@ -208,7 +207,7 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
   const places = art ? placesOf(ways.map((one) => priceCents(one))) : []
   const kept = art ? stopsOf(product) : null
   const stops: { label: string; at: number; way: Product | null; shots: Shot[] }[] = art
-    ? [{ label: 'VIP', at: 0, way: null, shots: kept?.VIP ?? shotsOf(ways[0] ?? product).slice(0, 1) }, ...ways.map((one, n) => ({ label: finishOf(one) ?? one.name, at: places[n + 1]!, way: one, shots: (finishOf(one) && kept?.[finishOf(one)!]) || shotsOf(one) }))]
+    ? [{ label: 'VIP', at: 0, way: null, shots: kept?.VIP ?? shotsOf(ways[0] ?? product).slice(0, 1) }, ...ways.map((one, n) => ({ label: finishOf(one) ?? one.name, at: places[n + 1]!, way: one, shots: (!one.ownPictures && finishOf(one) && kept?.[finishOf(one)!]) || shotsOf(one) }))]
     : []
   /** The stop a product of the piece is: the first way's address is the piece's own, where its page starts, VIP. */
   const stopOf = (id: string) => (id === ways[0]?.id ? 0 : Math.max(0, stops.findIndex((stop) => stop.way?.id === id)))
@@ -772,7 +771,8 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
   // (a color made to order says so, as the studio they came from has just said it: "Made to Order · 2–3 weeks")
   // (a piece at Museum is made once it is bought, and says when it is sent where the rest say "Available now":
   // Dom, 1 Dec, late, "Ships in 2-3 weeks". words.ts, `readyOf`)
-  const stands = out ? 'Sold out' : bought ? 'You own this' : product.status === 'Pre-order' ? (sent ? `Ships ${sent}` : 'Pre-order') : chair && madeToOrder(product.name) ? 'Made to Order · 2–3 weeks' : readyOf(product)
+  // (either is On Demand, and its row says so: Status Available, Ships in "2–3 weeks". Dom, 8 Dec; shared/products.ts)
+  const stands = out ? 'Sold out' : bought ? 'You own this' : product.status === 'Pre-order' ? (sent ? `Ships ${sent}` : 'Pre-order') : chair && product.shipsIn ? `Made to Order · ${product.shipsIn}` : readyOf(product)
   /** An art piece can be bought where the slider is: on the stop of a way it is sold, once the page is that
    * way's. At VIP, and between two stops, nothing is priced and there is no button ("Buy button appears once
    * they've slid to a price"). */

@@ -93,7 +93,7 @@ export async function POST(request: Request) {
     if (way === 'buy' && dueCents(lot, points) > 0) return json({ error: 'pay' }, { status: 400 })
     // (what was entered is kept with the order, and where it was somebody's email they are told it was used:
     // _lib/orders.ts, `place`, which is where an order with something to pay comes to as well, from its payment)
-    const placed = way === 'request' ? await ask(who.row, productRow, product, option) : way === 'reserve' ? await reserve(who.row, productRow, product, option) : await withPoints(who.row, productRow, lot, manyOf(option, count), points, address ?? (onFile(shipTo) ? shipTo : null), taken)
+    const placed = way === 'request' ? await ask(who.row, productRow, product, option) : way === 'reserve' ? await reserve(who.row, productRow, product, option) : await withPoints(who.row, productRow, lot, manyOf(option, count), points, address ?? (onFile(shipTo) ? shipTo : null), taken, count)
     return json({ ok: true, ...placed })
   } catch (error) {
     return trouble('order', error)

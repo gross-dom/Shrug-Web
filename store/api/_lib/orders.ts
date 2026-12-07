@@ -6,10 +6,11 @@ import { sendOrder, sendReferralUsed } from './emails/send.js'
 import { keptOf, promoEntered, type Taken } from './promos.js'
 import { paymentOf, type Intent } from './stripe.js'
 import { priced, unpacked } from '../../shared/cart.js'
+import { ON_DEMAND } from '../../shared/products.js'
 import { awardFor, countOf, discounted, dueCents, fitPoints, forVisitor, manyOf, numberOf, onFile, soldOut, takesPromo, times, wayOf, written, type Address, type Order, type OrderStatus, type Product } from '../../shared/rules.js'
 
-// Placing an order: the row in Orders, the points off the balance, one fewer on the shelf, and its receipt
-// by email.
+// Placing an order: the row in Orders, the points off the balance, as many fewer on the shelf as were bought,
+// and its receipt by email.
 
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const reference = () => 'SV-' + Array.from({ length: 6 }, () => LETTERS[randomInt(LETTERS.length)]).join('')
@@ -28,6 +29,8 @@ interface Placing {
   points?: number
   /** Whether the shelf counts down and an edition is numbered (not for a request, a reservation, or an order to be looked at by hand). */
   takes: boolean
+  /** How many were bought: the shelf counts down by as many. */
+  count?: number
   /** The payment made their account, with so many points on it: their receipt says so. */
   account?: { points: number } | null
   /** The code or referral email it was placed with, read from Codes: what it takes off is already in the
@@ -38,7 +41,7 @@ interface Placing {
   kept?: { code: string; referredBy: string }
 }
 
-async function place({ member, productRow, product, status, option, shipTo, paid = 0, payment = '', points = 0, takes, account = null, taken = null, kept = keptOf(taken) }: Placing): Promise<{ order: Order; points: number; awarded: number }> {
+async function place({ member, productRow, product, status, option, shipTo, paid = 0, payment = '', points = 0, takes, count = 1, account = null, taken = null, kept = keptOf(taken) }: Placing): Promise<{ order: Order; points: number; awarded: number }> {
   const balance = num(member.fields[F.member.points]) ?? 0
   // What buying it awards (shared/rules.ts): added to the balance with the order
   const awarded = takes ? awardFor(product) : 0
@@ -77,7 +80,7 @@ async function place({ member, productRow, product, status, option, shipTo, paid
     // seen it, and shows it as new
     await change(T.members, member.id, { [F.member.points]: balance - points + awarded, [F.member.seenPoints]: balance - points, [F.member.notified]: balance - points + awarded })
   }
-  if (takes && product.left !== null) await change(T.products, productRow.id, { [F.product.left]: Math.max(0, product.left - 1) })
+  if (takes && product.left !== null) await takeFromShelf(productRow.id, count)
   const order = orderOf(row, names, taken?.promo)
   // Its receipt, by email (Dom, 1 Dec: "Confirmation emails, after purchasing a product"). It is sent from
   // here, past the point where one of two rows for the same payment has given way, so a payment is told of
@@ -91,6 +94,22 @@ async function place({ member, productRow, product, status, option, shipTo, paid
   const word = takes && taken?.promo.kind === 'referral' ? tellReferrer(taken.promo.email, member, order) : null
   await Promise.all([receipt, word])
   return { order, points: balance - points + awarded, awarded }
+}
+
+/** As many fewer on the shelf as were bought (Products → Left, which Settings calls Quantity), once for a payment:
+ * `place` has already let go of a second row for the same payment by the time it comes here. Left is read again
+ * first, so that two orders at once each count from what the other left. A row with no Left has no limit, and is
+ * not counted. Where it comes to none, the product is made on demand from then on, not sold out (Dom, 8 Dec: "When
+ * the quantity hits 0, move the product to On Demand"): Ships in "2–3 weeks" (shared/products.ts, ON_DEMAND), Left
+ * let go of, and Status Available if it was a pre-order; so more than are left can be bought, and those past the
+ * last are made. A numbered edition is the exception: its numbers run out, so it stays at none, and sold out. */
+async function takeFromShelf(productId: string, count: number): Promise<void> {
+  const row = await one(T.products, productId)
+  const left = row ? num(row.fields[F.product.left]) : null
+  if (!row || left === null) return
+  const now = Math.max(0, left - Math.max(1, count))
+  if (now > 0 || num(row.fields[F.product.editionOf])) return void (await change(T.products, productId, { [F.product.left]: now }))
+  await change(T.products, productId, { [F.product.left]: null, [F.product.shipsIn]: ON_DEMAND, ...(str(row.fields[F.product.status]) === 'Pre-order' ? { [F.product.status]: 'Available' } : {}) })
 }
 
 /** Tells whoever's address was entered at checkout that it was. News, like a receipt: it undoes nothing, and
@@ -112,8 +131,8 @@ export const reserve = (member: Row, productRow: Row, product: Product, option: 
 
 /** Bought with nothing left to pay: the points cover it (or it costs nothing). `product` is at the price it
  * was bought at: so many of it, and less whatever a code (`taken`) took off. */
-export const withPoints = (member: Row, productRow: Row, product: Product, option: string, points: number, address: Address | string | null, taken: Taken | null = null) =>
-  place({ member, productRow, product, status: product.status === 'Pre-order' ? 'Pre-order' : 'Points', option, shipTo: !address ? '' : typeof address === 'string' ? address : written(address), points, takes: true, taken })
+export const withPoints = (member: Row, productRow: Row, product: Product, option: string, points: number, address: Address | string | null, taken: Taken | null = null, count = 1) =>
+  place({ member, productRow, product, status: product.status === 'Pre-order' ? 'Pre-order' : 'Points', option, shipTo: !address ? '' : typeof address === 'string' ? address : written(address), points, takes: true, count, taken })
 
 /** A payment made into its orders: the first (`order`), and for a cart every one, in the cart's order (`orders`). */
 export type Settled = { order: Order; orders?: Order[]; points: number; awarded: number; member: Row }
@@ -180,7 +199,7 @@ async function settleCart(intent: Intent, paymentId: string, forMember?: string)
     const option = manyOf(line.option ?? '', one?.count ?? line.count)
     const placed =
       sound && one
-        ? await place({ member, productRow: rows[n]!, product: one.lot, status: one.lot.status === 'Pre-order' ? 'Pre-order' : 'Paid', option, shipTo, paid: one.due / 100, payment: mark(n), takes: true, account: n === 0 ? account : null })
+        ? await place({ member, productRow: rows[n]!, product: one.lot, status: one.lot.status === 'Pre-order' ? 'Pre-order' : 'Paid', option, shipTo, paid: one.due / 100, payment: mark(n), takes: true, count: one.count, account: n === 0 ? account : null })
         : await place({ member, productRow: rows[n]!, product: one?.product ?? ({ ...EMPTY, id: rows[n]!.id, name: names.get(rows[n]!.id) ?? '' } as Product), status: 'Needs review', option, shipTo, paid: n === 0 ? intent.amount_received / 100 : 0, payment: mark(n), takes: false, account: n === 0 ? account : null })
     made.push(placed.order)
     points = placed.points
@@ -254,7 +273,7 @@ export async function settle(paymentId: string, forMember?: string): Promise<Set
     const shown = product ?? ({ ...EMPTY, id: productRow.id, name: str(productRow.fields[F.product.name]) } as Product)
     return { ...(await place({ member, productRow, product: shown, status: 'Needs review', option: said, shipTo, paid, payment: paymentId, takes: false, account, kept: keptOf(taken, entered) })), member }
   }
-  return { ...(await place({ member, productRow, product: lot, status: lot.status === 'Pre-order' ? 'Pre-order' : 'Paid', option: manyOf(option, count), shipTo, paid, payment: paymentId, points, takes: true, account, taken })), member }
+  return { ...(await place({ member, productRow, product: lot, status: lot.status === 'Pre-order' ? 'Pre-order' : 'Paid', option: manyOf(option, count), shipTo, paid, payment: paymentId, points, takes: true, count, account, taken })), member }
 }
 
 const EMPTY: Omit<Product, 'id' | 'name'> = {

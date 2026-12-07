@@ -513,9 +513,27 @@ order, what is in stock.
   - `Ships on` is for a Pre-order: the day it is sent, which the store says on its page, its receipt
     and beside the order. Left empty, the store says "Ships in 2–3 weeks".
   - `Edition of` and `Left` make a numbered edition ("Edition of 10 · 7 left", and each one sold is
-    numbered 4/10). `Left` alone is a plain limit, and reaches Sold out at 0. `Limited supply` is only
+    numbered 4/10). `Left` alone is how many are in stock (Settings calls it Quantity: Dom, 8 Dec, "Add
+    Quantity"), and empty is no limit. A paid order counts it down by as many as its line had, once for its
+    payment (`_lib/orders.ts`, `takeFromShelf`, which every way of paying comes to: the page once Apple Pay or the card has paid, `api/order.ts`; Stripe's webhook, `api/stripe.ts`; and points alone). Since 8 Dec
+    a plain limit that comes to none does not make the product Sold out: it is made On Demand from then on
+    (Dom, 8 Dec: "When the quantity hits 0, move the product to On Demand"), `Ships in` "2–3 weeks", `Left`
+    emptied, and a Pre-order made Available; so more than are left can be bought, and those past the last
+    are made. A numbered edition still stops at 0, Sold out: its numbers run out. `Limited supply` is only
     the label. (Of an art piece the store says none of this but Sold out: nothing of how many there
     are or are left.)
+  - How a product stands, as Settings offers it (Dom, 8 Dec: "Available means now, On Demand means 2-3
+    weeks"): **Available** is `Status` Available with `Ships in` empty; **On Demand** is `Status` Available
+    with `Ships in` "2–3 weeks", which the store says where "Available now" would be ("Ships in 2–3 weeks";
+    a chair's page, "Made to Order · 2–3 weeks"); and for art and books **Pre-order**. No new `Status` is
+    used: the older site that reads the base reads Available as it always did. Hidden is Settings' Hide and
+    Show. A chair of the sixteen more colours whose row has neither `Section` nor `Ships in` is read as On
+    Demand, as the site always said they were made to order; once its row has a `Section`, its row says.
+  - `Section`, for a chair (Dom, 8 Dec: "Break out products into Priority 8 and Secondary 16"): **Priority**
+    (the colours WS opens on) or **Secondary** (the more, behind its grid). Empty, a colour is in the group
+    the site was built with. WS shows each group in `Place` order, Priority first; Settings moves a chair
+    between them and writes `Section` with the order. A chair of a colour the site was not built with, with a
+    `Colour`, is a colour of its own in its group, drawn in that `Colour` and `Finish`.
   - An art piece sold two ways is two rows, one for each way, named for the piece with the way after
     it: "America Must Win, Acrylic" and "America Must Win, Museum" (a piece with no way after its
     name is the one on acrylic; Museum is the framed one, and a row still named "…, Framed Wood" or
@@ -536,12 +554,19 @@ order, what is in stock.
   - `Options` is a list to choose one from, separated by commas.
   - `Description` is the one line under its name.
   - `Picture` is shown in the store, and can hold several: the first is the one in the display. (The
-    photographs kept with the pages are used first: see above; unless `Use Airtable pictures` is ticked, below.)
+    photographs kept with the pages are used, where a product has them: see above; unless `Use Airtable
+    pictures` is ticked, below, when `Picture` is shown in their place.)
     `File` is a Document's PDF.
   - Three columns Settings uses, which are to be made in Airtable (7 Dec), each then named to the server by
     its id in `api/_lib/airtable.ts` (`F.product.usePictures`, `colour`, `finish`, which are empty until then):
-    **`Use Airtable pictures`** (a checkbox: ticked, the row's own `Picture` leads, ahead of the photographs
-    kept with the pages; a picture added from Settings ticks it), **`Colour`** (one line of text, `#rrggbb`: a
+    **`Use Airtable pictures`** (a checkbox, which Settings calls "Use Airtable images": ticked, the row's own
+    `Picture` is what is shown, in its order, in place of the photographs kept with the pages, since 8 Dec;
+    until then it led, ahead of them. Settings shows a product's images as the site shows them, and the first
+    change made there to one that shows the site's own copies those into `Picture`, each by its address on the
+    site, `SITE_URL` + `/vip/store/pictures/…`, named as its file is, ticks this, and then makes the change.
+    The site draws a picture whose name is one of its own photographs' as that photograph, from the site, at
+    its sizes. A chair keeps the landscape it is bought by and its 3D view whatever `Picture` has: its
+    pictures are the ones WS shows beside it), **`Colour`** (one line of text, `#rrggbb`: a
     chair's paint) and **`Finish`** (a single select: matte, gloss, pearl, metallic, shift, holo, uv). Until
     each is made and named, the server reads it as empty and Settings neither shows nor writes it; a chair of
     one of the 24 colours the site was built with is drawn in that colour whatever they say.
@@ -613,9 +638,9 @@ order, what is in stock.
   `api/_lib/catalogue.ts`): `VIP price`, the member's price in dollars, which is the price where a row has
   one (its `Points`, which said the same thing ten to the dollar, are then not read; a row with none goes by
   its `Points`); `Material`, `Size` and `Ships in`, said on a piece's page where its row has them; and
-  `Collection`, the collection a piece is kept in. Four are kept for Settings and read by nothing yet:
-  `Whitelisted price`, `Action` (Buy, Pre-order, Enquire, Request, Link), `Section`, and `Pictures` (links,
-  one to a line; where a thing comes under its Section is `Place`). So are `Percent off` on Members, and
+  `Collection`, the collection a piece is kept in. Three are kept for Settings and read by nothing yet:
+  `Whitelisted price`, `Action` (Buy, Pre-order, Enquire, Request, Link), and `Pictures` (links, one to a
+  line). `Section` is read since 8 Dec, for a chair: its group in WS, Priority or Secondary (above). So are `Percent off` on Members, and
   `Phone fingerprint` on Members, for when numbers are kept encrypted. Each column's description in Airtable
   says the same.
 - **Products holds the demo's catalogue since 5 Dec**, so that the real store opens with what the demo
@@ -990,12 +1015,17 @@ site within the half minute the store's read is kept. What can be edited, and ho
   fields }`, `pictures` being `{ id, url, small, name }` and `fields` the editable ones by name (`name`,
   `status`, `description`, `vipPrice`, `msrp`, `floor`, `points`, `postage`, `options` as a list, `material`,
   `size`, `shipsIn`, `shipsOn`, `editionOf`, `left`, `limited`, `link`, `by`, `collection`, `group`,
-  `usePictures`, `colour`, `finish`). `columns` says which of the last three Products has.
+  `section`, `usePictures`, `colour`, `finish`). The form offers fewer (Dom, 8 Dec): name, how it stands
+  (`status` with `shipsIn`), Quantity (`left`), description, the four prices, a chair's colour and finish, a
+  book's by and link, and its images. `columns` says which of the last three Products has.
 - **`POST /api/products`** takes one of: `{ op: 'update', id, fields, was }`; `{ op: 'create', kind, fields }`
   (Chair, Art or Book; it begins Hidden, unless given a status, and for Everyone); `{ op: 'hide' | 'show', id,
   was: { status } }`; `{ op: 'picture', id, file: { name, type, base64 } }` (JPEG, PNG or WebP, about 3.3 MB
   at most: the desk sends a JPEG of 2000 pixels at most); `{ op: 'pictures', id, keep, was }` (the ids of the
-  pictures `Picture` keeps, in their order: the rest are let go of). It answers `{ ok, product }`, or 400 with
+  pictures `Picture` keeps, in their order: the rest are let go of); `{ op: 'adopt', id, paths }` (the site's
+  own photographs of it, by where each is on the site, `/vip/store/pictures/…`, copied into `Picture` in that
+  order, by `SITE_URL` or the address asked at, and `Use Airtable pictures` ticked: once, as a 409 says where
+  it is ticked already). It answers `{ ok, product }`, or 400 with
   `{ error, problem, field }`, 403 `{ error: 'owner', field }`, 404 `{ error: 'gone' }` or 503.
 - **Their order.** `{ op: 'order', app, ids }` puts an app's products in an order: `ids` is every product the
   app's pane lists, each once. The stores list their products by `Place`, least first (`_lib/catalogue.ts`),
@@ -1005,7 +1035,9 @@ site within the half minute the store's read is kept. What can be edited, and ho
   `changeMany`). Where two rows hold one number, or a row holds none, each is given one more than the row
   before it. It answers `{ ok, products }` in the new order. A list that is not the app's whole list (a
   product was made or removed in Airtable meanwhile) is not written: 409 `{ error: 'changed', products }`, the
-  list as it stands. An Editor may. .VIP's pane holds art and books together, and an order made there gives
+  list as it stands. An Editor may. With `fields: { [id]: { section, shipsIn } }` it writes those of the rows
+  named with their places, and nothing else: a chair moved into the other group, its `Section`, and its `Ships
+  in` where its row did not say how it stands. .VIP's pane holds art and books together, and an order made there gives
   out both kinds' places in one run, which keeps each kind in the order asked for.
 - **Two at once.** `was` is what each changed field was when the change was made. The row is read again as it
   is saved, and where any of them is no longer so (somebody saved first, in Settings or in Airtable), nothing
