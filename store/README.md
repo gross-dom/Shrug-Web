@@ -536,7 +536,15 @@ order, what is in stock.
   - `Options` is a list to choose one from, separated by commas.
   - `Description` is the one line under its name.
   - `Picture` is shown in the store, and can hold several: the first is the one in the display. (The
-    photographs kept with the pages are used first: see above.) `File` is a Document's PDF.
+    photographs kept with the pages are used first: see above; unless `Use Airtable pictures` is ticked, below.)
+    `File` is a Document's PDF.
+  - Three columns Settings uses, which are to be made in Airtable (7 Dec), each then named to the server by
+    its id in `api/_lib/airtable.ts` (`F.product.usePictures`, `colour`, `finish`, which are empty until then):
+    **`Use Airtable pictures`** (a checkbox: ticked, the row's own `Picture` leads, ahead of the photographs
+    kept with the pages; a picture added from Settings ticks it), **`Colour`** (one line of text, `#rrggbb`: a
+    chair's paint) and **`Finish`** (a single select: matte, gloss, pearl, metallic, shift, holo, uv). Until
+    each is made and named, the server reads it as empty and Settings neither shows nor writes it; a chair of
+    one of the 24 colours the site was built with is drawn in that colour whatever they say.
   - For a Document, `Points` is what it costs to unlock.
   - For a Document: `Group` is the heading it is under in Updates (Funds, SPVs), and `Listed to everyone`
     shows it to every member, with Request for those it is not written for.
@@ -877,9 +885,10 @@ The lists, as they stand:
 | Write | `write.essays` | yes | Title, Subtitle, By, Date, Body |
 | Mail | `mail.exchanges` | yes | Subject, From, First line, and the rest of an exchange; its emails as one field |
 
-Not lists, because they are kept somewhere else already: the stores' products, prices and stock, the updates
-and who each is for (Airtable, Products), Photo Booth's walls (Airtable, Photos) and Notepad's pages (Notion).
-A picture is an address in every list: Settings uploads nothing.
+Not lists, because they are kept somewhere else already: the stores' products, prices and stock (Airtable,
+Products, which Settings edits there: The store's products, on the server, below), the updates and who each
+is for (Airtable, Products), Photo Booth's walls (Airtable, Photos) and Notepad's pages (Notion). A picture is
+an address in every list: a list uploads nothing.
 
 `tests/content.mjs` holds the door against stand-ins (`npm test` runs it with the rest): that every list is
 soundly made, who is answered, twenty-one ways of not being a save, the first save and its `base`, two saves
@@ -887,6 +896,46 @@ at the same moment, Put Back, and that no address is ever written. `tests/postgr
 statements the lists added against a real PostgreSQL. On the desk's side, `tests/checks/settings-items.cjs`
 works the window in the demo and `tests/checks/settings-items-live.cjs` a live build against a stand-in for
 this door.
+
+## The store's products, on the server
+
+The third part of Settings is the four stores' products (Dom, 7 Dec: "WS — Obviously we need chair colours,
+variations, descriptions, pricing, images, variations, etc. This should update the Airtable and visa-versa —
+the two should be linked. Same with Own and Read and VIP."). They are rows of Airtable's Products, and stay
+there: the door, `api/products.ts`, reads the rows and writes to them, and keeps nothing of its own. A change
+made in Airtable is what Settings reads next; a change saved in Settings is in Airtable at once, and on the
+site within the half minute the store's read is kept. What can be edited, and how each field is weighed, is
+`shared/products.ts`; the desk's half is `src/apps/settings-products.tsx` and `src/os/products.ts`.
+
+- **Which products.** WS: `Kind` Chair. Own: Art. Read: Book. .VIP: Art and Book (it shows Read's books and
+  Own's art). A Document, or anything else, is not edited here.
+- **Who may.** The team, as for the lists. What a thing costs (`VIP price`, `MSRP`, `Floor`, `Points`,
+  `Postage`) is an Owner's to change; an Editor changes its words, options, pictures and status. `Visible to`
+  is said in the form and set in Airtable. Anyone else is refused, each the same way.
+- **`GET /api/products?app=workspace|store|books|myvip`** (or `?kind=Chair,Art`) answers `{ products, columns,
+  owner }`: every row of those kinds, Hidden ones too, read now; each as `{ id, kind, visibleTo, pictures,
+  fields }`, `pictures` being `{ id, url, small, name }` and `fields` the editable ones by name (`name`,
+  `status`, `description`, `vipPrice`, `msrp`, `floor`, `points`, `postage`, `options` as a list, `material`,
+  `size`, `shipsIn`, `shipsOn`, `editionOf`, `left`, `limited`, `link`, `by`, `collection`, `group`,
+  `usePictures`, `colour`, `finish`). `columns` says which of the last three Products has.
+- **`POST /api/products`** takes one of: `{ op: 'update', id, fields, was }`; `{ op: 'create', kind, fields }`
+  (Chair, Art or Book; it begins Hidden, unless given a status, and for Everyone); `{ op: 'hide' | 'show', id,
+  was: { status } }`; `{ op: 'picture', id, file: { name, type, base64 } }` (JPEG, PNG or WebP, about 3.3 MB
+  at most: the desk sends a JPEG of 2000 pixels at most); `{ op: 'pictures', id, keep, was }` (the ids of the
+  pictures `Picture` keeps, in their order: the rest are let go of). It answers `{ ok, product }`, or 400 with
+  `{ error, problem, field }`, 403 `{ error: 'owner', field }`, 404 `{ error: 'gone' }` or 503.
+- **Two at once.** `was` is what each changed field was when the change was made. The row is read again as it
+  is saved, and where any of them is no longer so (somebody saved first, in Settings or in Airtable), nothing
+  is written: 409 `{ error: 'changed', product }`, the row as it stands, which the form then shows.
+- **Never deleted.** "Hide" sets `Status` to Hidden, which the store reads as not there; the row, and its
+  orders, stay. Nothing in the door deletes a row.
+- **Airtable's five a second.** A save is one read and one write (a picture: the read, the sending, and the
+  row read back). Airtable's 429 is asked once more after a moment (`_lib/airtable.ts`, for every request).
+
+`tests/products.mjs` holds the door against a stand-in (`npm test` runs it): who is answered, what an Editor
+may not change, every field weighed, two at once, hidden and never deleted, new rows, pictures, the 429, and
+the three columns before and after they are made. `tests/checks/settings-products.cjs` works the pane in the
+demo, where what is saved is kept in the browser over the demo's own products (`src/product-edits.ts`).
 
 ## What the real site needs
 

@@ -70,6 +70,42 @@ export const MORE: Paint[] = MORE_COLORS.map((c) => ({ id: c.id, name: c.name, c
 /** Every color the chair comes in. */
 export const ALL_PAINTS: Paint[] = [...PAINTS, ...MORE]
 
+// ---- A color's chair, in the store
+//
+// A paint names its chair by the id the demo's store gives it (`chair-scuderia-red`). The real store's chairs
+// are rows of Airtable's Products, each with Airtable's own id (rec…), so a chair is found there by the name it
+// is sold under, "Workspace, Scuderia Red", as the store's pictures find its photographs (store/src/pictures.ts,
+// CHAIRS). Both are looked for, the id first.
+
+/** Names a chair was sold under before its color had the name it has now. */
+const OLD_NAMES: Record<string, string> = {
+  'workspace, matte black': 'matte-black',
+  'workspace chair': 'matte-black',
+  'workspace, ferrari red': 'scuderia-red',
+  'workspace chair, ferrari red': 'scuderia-red',
+  'workspace, tiffany blue': 'manhattan-blue',
+}
+
+/** Which of the colors a chair is, by the name the store sells it under; null for any other. */
+export function paintIdOf(name: string): string | null {
+  const said = name.trim().toLowerCase()
+  return ALL_PAINTS.find((paint) => `workspace, ${paint.name.toLowerCase()}` === said)?.id ?? OLD_NAMES[said] ?? null
+}
+
+/** The store's chair in a color: by the demo's id, or by its name. */
+export function chairIn<P extends { id: string; name: string; kind?: string }>(products: readonly P[], paint: Paint): P | null {
+  return products.find((product) => product.id === paint.product) ?? products.find((product) => (product.kind ?? 'Chair') === 'Chair' && paintIdOf(product.name) === paint.id) ?? null
+}
+
+/** The color a product of the store's is the chair in, by its id (the demo's, or Airtable's); null for anything else. */
+export function paintOfProduct(products: readonly { id: string; name: string; kind?: string }[], id: string): Paint | null {
+  const named = ALL_PAINTS.find((paint) => paint.product === id)
+  if (named) return named
+  const product = products.find((one) => one.id === id)
+  const paint = product ? paintIdOf(product.name) : null
+  return paint ? (ALL_PAINTS.find((one) => one.id === paint) ?? null) : null
+}
+
 /** The ground the app stands on before a color is picked. */
 export const PAPER = '#f3f2ee'
 

@@ -435,6 +435,14 @@ export interface Product {
   added?: string | null
   /** Sent to a visitor in place of the figures, for something whose price is for someone logged in (a chair). */
   priceHidden?: boolean
+  /** For a chair: its paint, as #rrggbb, and how the paint is finished (Products → Colour and Finish: 7 Dec).
+   * A chair of one of the colours the site was built with is drawn in that colour whatever these say; a chair
+   * of a new colour is drawn in these. */
+  colour?: string
+  finish?: 'matte' | 'gloss' | 'pearl' | 'metallic' | 'shift' | 'holo' | 'uv'
+  /** Its own pictures (Products → Picture) lead, ahead of the photographs kept with the site (Products → Use
+   * Airtable pictures, ticked: 7 Dec). Only said of one that has pictures. */
+  ownPictures?: boolean
 }
 
 /** An update: a document, as one member is shown it. Not for sale, so not in the store.

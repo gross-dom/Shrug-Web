@@ -523,8 +523,23 @@ export function faceOf(product: Named & Pick<Product, 'picture' | 'pictures'>): 
   return stopsFor(product)?.VIP[0] ?? shotsOf(product)[0]
 }
 
-/** Every photograph of a product, the first first; empty where it has none. */
-export function shotsOf(product: Named & Pick<Product, 'picture' | 'pictures'>): Shot[] {
+/** A product's own pictures (Products → Picture), as photographs: the first's small one is Airtable's. */
+const airtableShots = (product: Pick<Product, 'picture' | 'pictures'>): Shot[] => {
+  const all = product.pictures?.length ? product.pictures : product.picture ? [product.picture] : []
+  return all.map((full, n) => ({ full, small: n === 0 && product.picture ? product.picture : full }))
+}
+
+/** Every photograph of a product, the first first; empty where it has none. The photographs kept with the
+ * site are Shrug's approved ones, and lead: a product's own pictures in Airtable are shown where it has none
+ * of those, and lead, ahead of them, only where its row says so (Products → Use Airtable pictures, ticked: 7
+ * Dec; a picture added to a product from Settings ticks it). A row's old pictures do not displace them. */
+export function shotsOf(product: Named & Pick<Product, 'picture' | 'pictures' | 'ownPictures'>): Shot[] {
+  const own = product.ownPictures ? airtableShots(product) : []
+  if (own.length) return [...own, ...builtShots(product)]
+  return builtShots(product)
+}
+
+function builtShots(product: Named & Pick<Product, 'picture' | 'pictures'>): Shot[] {
   const color = chairOf(product)
   // An art piece is sold two ways, each a product ("America Must Win, Museum"), and each has the pictures of
   // its own way: the artwork first, as a page that shows them in a row opens on it (the phone's), and then the
@@ -536,8 +551,7 @@ export function shotsOf(product: Named & Pick<Product, 'picture' | 'pictures'>):
   }
   const ours = color ? chair(color) : KEPT[product.name.trim().toLowerCase()]
   if (ours?.length) return ours
-  const all = product.pictures?.length ? product.pictures : product.picture ? [product.picture] : []
-  return all.map((full, n) => ({ full, small: n === 0 && product.picture ? product.picture : full }))
+  return airtableShots(product)
 }
 
 /** Where the chair is across a photograph that is cut to an upright tile (the catalogue's), where that is not
@@ -571,14 +585,14 @@ export function catalogOf(color: string): Shot | null {
 
 /** A chair's gallery, as Workspace shows it in its window, a slide at a time: Shrug's own slides for its
  * color. Empty for a color with no folder yet, and for anything that is not a chair. */
-export function galleryOf(product: Pick<Product, 'name' | 'picture' | 'pictures'>): Slide[] {
+export function galleryOf(product: Pick<Product, 'name' | 'picture' | 'pictures' | 'ownPictures'>): Slide[] {
+  // (a chair whose row says its own pictures lead has them first, each shown whole, as its shape is not known)
+  const own: Slide[] = product.ownPictures ? airtableShots(product).map((shot) => ({ kind: 'portrait', shots: [shot] })) : []
   const color = chairOf(product)
-  if (!color) return []
-  const made = SLIDES.get(color)
-  if (made) return made
-  const all = slides(color)
-  SLIDES.set(color, all)
-  return all
+  if (!color) return own
+  const made = SLIDES.get(color) ?? slides(color)
+  SLIDES.set(color, made)
+  return own.length ? [...own, ...made] : made
 }
 
 /** How wide a photograph is drawn in the display, for the browser to choose a file by. A tile is 4 by 5 and

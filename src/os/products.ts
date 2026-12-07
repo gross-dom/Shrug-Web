@@ -1,0 +1,237 @@
+import { blankFields, checkFields, isFieldKey, OPTIONAL, OWNERS_ONLY, PRODUCT_APPS, type EditableProduct, type FieldKey, type Picture, type ProductApp, type ProductFields } from '../../store/shared/products'
+import type { Kind } from '../../store/shared/rules'
+import { account, ACCOUNT_DEMO, isOwner } from './account'
+import { savedNow } from './published'
+import { loadShop } from './shop'
+import { createStore } from './store'
+
+// The store's products, as Settings edits them (src/apps/settings-products.tsx; Dom, 7 Dec: "This should update
+// the Airtable and visa-versa — the two should be linked"). On the real site they are rows of Airtable's
+// Products, read through the server's door for them (store/api/products.ts) as a pane opens, and a save is
+// sent there at once: it is not one of the changes the window keeps until Save (os/content.ts), because its
+// home is Airtable, where somebody may change it too. A save says what each field was when it was changed,
+// and the server writes nothing where it is no longer so: the pane is then shown what stands.
+//
+// In the demo there is no server: the products are the demo's own, and what is saved is kept in this browser,
+// over them (store/src/product-edits.ts), which is where the demo's store reads them from.
+
+export type OptionalColumns = Record<(typeof OPTIONAL)[number], boolean>
+
+export interface Products {
+  /** Every product read, by its id. */
+  byId: Record<string, EditableProduct>
+  /** Each app's, in their order, once read. */
+  of: Partial<Record<ProductApp, string[]>>
+  /** How each app's reading stands. */
+  status: Partial<Record<ProductApp, 'loading' | 'ready' | 'down'>>
+  /** Which of the three columns Products may not have yet it has. */
+  columns: OptionalColumns
+  owner: boolean
+}
+const NONE: OptionalColumns = { usePictures: false, colour: false, finish: false }
+export const products = createStore<Products>({ byId: {}, of: {}, status: {}, columns: NONE, owner: false })
+
+/** What became of a save: the product as it now stands; or what to say, and (where somebody else changed it first) the product as it stands. */
+export type Outcome = { ok: true; product: EditableProduct } | { ok: false; said: string; product?: EditableProduct }
+
+const SAID: Record<string, string> = {
+  forbidden: 'You are not signed in as one of the team.',
+  owner: 'Only an Owner can change what a product costs.',
+  column: 'Airtable’s Products has no column for that yet.',
+  gone: 'This product could not be read from Airtable. It may have been deleted there.',
+  kind: 'This product is not one Settings can change.',
+  changed: 'Someone else changed this product, here or in Airtable, while you were editing it. It is shown as it stands now: make your change again.',
+  server: 'Airtable did not answer. Try again in a moment.',
+}
+const NOT_SAVED = 'That didn’t save. Try again.'
+
+/** Takes products in: each by its id, and, where they are an app's whole list, as that list. */
+function takeIn(list: EditableProduct[], app?: ProductApp) {
+  products.set((s) => ({ ...s, byId: { ...s.byId, ...Object.fromEntries(list.map((product) => [product.id, product])) }, ...(app ? { of: { ...s.of, [app]: list.map((product) => product.id) }, status: { ...s.status, [app]: 'ready' as const } } : {}) }))
+}
+/** A product saved or made: put in its place, and in the list of every app that shows its kind (a new one at the end). */
+function keep(product: EditableProduct) {
+  products.set((s) => {
+    const of = { ...s.of }
+    for (const app of Object.keys(of) as ProductApp[]) {
+      const ids = of[app]!
+      if ((PRODUCT_APPS[app] as readonly Kind[]).includes(product.kind) && !ids.includes(product.id)) of[app] = [...ids, product.id]
+    }
+    return { ...s, byId: { ...s.byId, [product.id]: product }, of }
+  })
+  // (the desk's own shelves are asked again, so that the change is on them: os/shop.ts)
+  void loadShop()
+}
+
+// ---- The real site
+
+async function ask(method: 'GET' | 'POST', query = '', body?: unknown): Promise<{ status: number; answer: Record<string, unknown> } | null> {
+  try {
+    const res = await fetch(`/api/products${query}`, { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined, credentials: 'same-origin', cache: 'no-store' })
+    const answer: unknown = await res.json().catch(() => null)
+    return { status: res.status, answer: answer && typeof answer === 'object' ? (answer as Record<string, unknown>) : {} }
+  } catch {
+    return null
+  }
+}
+const isProduct = (value: unknown): value is EditableProduct => !!value && typeof value === 'object' && typeof (value as EditableProduct).id === 'string' && !!(value as EditableProduct).fields
+
+/** What the server answered a save with, as an outcome. */
+async function sent(body: Record<string, unknown>): Promise<Outcome> {
+  const got = await ask('POST', '', body)
+  if (!got) return { ok: false, said: NOT_SAVED }
+  const product = isProduct(got.answer.product) ? got.answer.product : undefined
+  if (got.status === 200 && product) {
+    keep(product)
+    // (kept, in Airtable: Settings says how long until it is everyone's, published.ts)
+    savedNow()
+    return { ok: true, product }
+  }
+  // (somebody else's change stands: it is taken in, and the pane shows it)
+  if (got.status === 409 && product) products.set((s) => ({ ...s, byId: { ...s.byId, [product.id]: product } }))
+  const error = String(got.answer.error ?? '')
+  const said = typeof got.answer.problem === 'string' ? got.answer.problem : (SAID[error] ?? NOT_SAVED)
+  return { ok: false, said, product }
+}
+
+// ---- The demo
+
+let demo: Promise<EditableProduct[]> | null = null
+/** The demo's products, as Settings edits them, with what was saved in this browser over them. */
+async function demoProducts(): Promise<EditableProduct[]> {
+  const [{ CATALOGUE }, edits] = await Promise.all([import('../../store/src/demo'), import('../../store/src/product-edits')])
+  const kept = edits.readEdits()
+  return [
+    ...CATALOGUE.map(edits.editableOf).map((product) => (kept.changed[product.id] ? { ...product, ...kept.changed[product.id]! } : product)),
+    ...kept.made,
+  ]
+}
+
+/** A change kept in this browser: as the server would weigh it, and as it would answer. */
+async function keptHere(id: string | null, change: (product: EditableProduct | null) => EditableProduct | string): Promise<Outcome> {
+  const edits = await import('../../store/src/product-edits')
+  const kept = edits.readEdits()
+  const now = id ? (products.get().byId[id] ?? null) : null
+  if (id && !now) return { ok: false, said: SAID.gone! }
+  const next = change(now)
+  if (typeof next === 'string') return { ok: false, said: next }
+  const made = kept.made.findIndex((one) => one.id === next.id)
+  if (made >= 0) kept.made[made] = next
+  else if (!id) kept.made.push(next)
+  else kept.changed[next.id] = { fields: next.fields, pictures: next.pictures }
+  if (!edits.writeEdits(kept)) return { ok: false, said: 'This browser would not keep it: it may be full.' }
+  demo = null
+  keep(next)
+  return { ok: true, product: next }
+}
+
+/** What an Editor may not change, of what they changed; or what is wrong with it. */
+function weighed(fields: Partial<ProductFields>): { fields: Partial<ProductFields> } | string {
+  const checked = checkFields(fields)
+  if ('problem' in checked) return checked.problem
+  if (!isOwner(account.get()) && (Object.keys(checked.fields) as FieldKey[]).some((key) => OWNERS_ONLY.includes(key))) return SAID.owner!
+  return checked
+}
+
+// ---- What the pane asks
+
+/** Reads an app's products: from the server, or in the demo from the demo's own. */
+export async function loadProducts(app: ProductApp): Promise<void> {
+  products.set((s) => ({ ...s, status: { ...s.status, [app]: s.of[app] ? 'ready' : 'loading' } }))
+  if (ACCOUNT_DEMO) {
+    const all = await (demo ??= demoProducts())
+    products.set((s) => ({ ...s, columns: { usePictures: true, colour: true, finish: true }, owner: isOwner(account.get()) }))
+    return takeIn(
+      all.filter((product) => (PRODUCT_APPS[app] as readonly Kind[]).includes(product.kind)),
+      app,
+    )
+  }
+  const got = await ask('GET', `?app=${app}`)
+  if (!got || got.status !== 200 || !Array.isArray(got.answer.products)) return products.set((s) => ({ ...s, status: { ...s.status, [app]: 'down' } }))
+  const columns = got.answer.columns as Partial<OptionalColumns> | undefined
+  products.set((s) => ({ ...s, columns: { usePictures: columns?.usePictures === true, colour: columns?.colour === true, finish: columns?.finish === true }, owner: got.answer.owner === true }))
+  takeIn((got.answer.products as unknown[]).filter(isProduct), app)
+}
+
+/** Saves the fields changed of a product, each with what it was when it was changed. */
+export function saveProduct(id: string, fields: Partial<ProductFields>, was: Partial<ProductFields>): Promise<Outcome> {
+  if (!ACCOUNT_DEMO) return sent({ op: 'update', id, fields, was })
+  return keptHere(id, (product) => {
+    const checked = weighed(fields)
+    if (typeof checked === 'string') return checked
+    return { ...product!, fields: { ...product!.fields, ...checked.fields } }
+  })
+}
+
+/** A new product of one of the kinds an app shows. It begins Hidden. */
+export function createProduct(kind: Kind, fields: Partial<ProductFields>): Promise<Outcome> {
+  if (!ACCOUNT_DEMO) return sent({ op: 'create', kind, fields })
+  return keptHere(null, () => {
+    const checked = weighed(fields)
+    if (typeof checked === 'string') return checked
+    if (!checked.fields.name) return '“Name” is needed.'
+    return { id: `made-${Date.now().toString(36)}`, kind, visibleTo: ['Everyone'], pictures: [], fields: { ...blankFields(), ...checked.fields } }
+  })
+}
+
+/** Hidden: Status is Hidden, and the row is kept in Airtable. Shown: Available. */
+export function setHidden(id: string, hidden: boolean, was: string): Promise<Outcome> {
+  if (!ACCOUNT_DEMO) return sent({ op: hidden ? 'hide' : 'show', id, was: { status: was } })
+  return keptHere(id, (product) => ({ ...product!, fields: { ...product!.fields, status: hidden ? 'Hidden' : 'Available' } }))
+}
+
+/** Puts the pictures a product keeps in an order, and lets go of the rest. */
+export function setPictures(id: string, keepIds: string[], was: string[]): Promise<Outcome> {
+  if (!ACCOUNT_DEMO) return sent({ op: 'pictures', id, keep: keepIds, was })
+  return keptHere(id, (product) => ({ ...product!, pictures: keepIds.map((one) => product!.pictures.find((picture) => picture.id === one)).filter((picture): picture is Picture => !!picture) }))
+}
+
+/** A picture from the computer, added to a product: made a JPEG no more than 2000 pixels on its long side (in
+ * the demo, 800, since it is kept in this browser), and sent. */
+export async function addPicture(id: string, file: File): Promise<Outcome> {
+  if (!file.type.startsWith('image/')) return { ok: false, said: 'That is not a picture.' }
+  const made = await jpegOf(file, ACCOUNT_DEMO ? 800 : 2000)
+  if (!made) return { ok: false, said: 'That picture could not be read.' }
+  if (!ACCOUNT_DEMO) return sent({ op: 'picture', id, file: { name: file.name, type: 'image/jpeg', base64: made.base64 } })
+  return keptHere(id, (product) => ({
+    ...product!,
+    pictures: [...product!.pictures, { id: `${id}-added-${Date.now().toString(36)}`, url: made.url, small: made.url, name: file.name }],
+    fields: { ...product!.fields, usePictures: true },
+  }))
+}
+
+/** The most a picture sent is, as base64 (about 2.5 megabytes of JPEG): under what the server takes. */
+const MOST_SENT = 3_400_000
+
+/** A picture, drawn again as a JPEG no larger than it has to be. */
+async function jpegOf(file: File, longest: number): Promise<{ base64: string; url: string } | null> {
+  try {
+    const url = URL.createObjectURL(file)
+    const image = new Image()
+    image.decoding = 'async'
+    image.src = url
+    await image.decode()
+    URL.revokeObjectURL(url)
+    const scale = Math.min(1, longest / Math.max(image.naturalWidth, image.naturalHeight))
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale))
+    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale))
+    const drawing = canvas.getContext('2d')
+    if (!drawing) return null
+    // (a picture with clear parts is put on white, as a JPEG has no clear)
+    drawing.fillStyle = '#fff'
+    drawing.fillRect(0, 0, canvas.width, canvas.height)
+    drawing.drawImage(image, 0, 0, canvas.width, canvas.height)
+    for (const quality of [0.86, 0.78, 0.68, 0.56]) {
+      const dataUrl = canvas.toDataURL('image/jpeg', quality)
+      const base64 = dataUrl.slice(dataUrl.indexOf(',') + 1)
+      if (base64.length <= MOST_SENT) return { base64, url: dataUrl }
+    }
+    return null
+  } catch {
+    return null
+  }
+}
+
+/** Whether a field can be shown and saved: an optional one only where Products has its column. */
+export const hasField = (key: string, columns: OptionalColumns): boolean => isFieldKey(key) && (!(OPTIONAL as readonly string[]).includes(key) || columns[key as keyof OptionalColumns])

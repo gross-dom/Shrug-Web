@@ -1,0 +1,310 @@
+// The store's products, edited from Settings (api/products.ts; what can be edited, shared/products.ts), checked by
+// itself: the door is run as Vercel would run it, with a stand-in where Airtable is. Held here: the products are
+// read and changed by Shrug's team and by nobody else, and what anyone else is told says nothing; what a thing
+// costs is an Owner's to change, and an Editor's change to it writes nothing; only the fields the door names
+// can be written, each weighed; a change made from what no longer stands (somebody saved first, here or in
+// Airtable) writes nothing, and whoever made it is sent the row as it stands; a product is hidden, never
+// deleted; a new one is of the kind asked for, and begins hidden; a picture is put on the row, and the row's
+// pictures can be put in another order or let go of; Airtable asked too often is asked once more; and the
+// three columns Products does not have yet are read as empty, and cannot be written, until they are made (and
+// once they are, are read and written: the door is built a second time with them, below).
+//   node tests/products.mjs
+import { build } from 'esbuild'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+
+const here = dirname(fileURLToPath(import.meta.url))
+const out = mkdtempSync(join(tmpdir(), 'shrug-products-'))
+/** The three columns (made in Airtable on 7 Dec): the server is built twice here, once as it was before they were
+ * made, with no id to any of them, and once with these ids in their place. The line that names each is read
+ * with the other id, or none, and not one other word is changed. */
+const MADE = { usePictures: 'fldUsePictures001', colour: 'fldColour00000001', finish: 'fldFinish00000001' }
+const columnsAs = (ids) => ({
+  name: 'columns-as',
+  setup(building) {
+    building.onLoad({ filter: /[\\/]_lib[\\/]airtable\.ts$/ }, (file) => {
+      let source = readFileSync(file.path, 'utf8')
+      for (const key of Object.keys(MADE)) {
+        const said = new RegExp(`^    ${key}: '[^']*' as string,$`, 'm')
+        if (!said.test(source)) throw new Error(`api/_lib/airtable.ts has changed: could not find the line that names ${key}`)
+        source = source.replace(said, `    ${key}: '${ids[key] ?? ''}' as string,`)
+      }
+      return { contents: source, loader: 'ts' }
+    })
+  },
+})
+const ENTRIES = ['api/products.ts', 'api/_lib/session.ts', 'api/_lib/airtable.ts', 'api/_lib/catalogue.ts']
+const built = async (into, plugins = []) => {
+  await build({ entryPoints: ENTRIES.map((from) => resolve(here, '..', from)), outdir: into, outbase: resolve(here, '..'), bundle: true, splitting: true, format: 'esm', platform: 'node', logLevel: 'error', outExtension: { '.js': '.mjs' }, plugins })
+  const made = (name) => import(pathToFileURL(join(into, `${name}.mjs`)).href)
+  return { api: await made('api/products'), session: await made('api/_lib/session'), airtable: await made('api/_lib/airtable'), catalogue: await made('api/_lib/catalogue') }
+}
+Object.assign(process.env, { AIRTABLE_TOKEN: 'test', SESSION_SECRET: 'a-test-secret', TZ: 'UTC' })
+process.env.AIRTABLE_KEEP_SECONDS = '0'
+const now = built(join(out, 'now'), [columnsAs({})])
+const later = built(join(out, 'later'), [columnsAs(MADE)])
+const { api, session, airtable } = await now
+const { T, F } = airtable
+
+// ---- The stand-in for Airtable
+const tables = Object.fromEntries(Object.values(T).map((id) => [id, []]))
+let rowsMade = 0
+const rec = (table, fields) => {
+  const row = { id: `rec${String(++rowsMade).padStart(14, '0')}`, createdTime: '2026-11-01T00:00:00.000Z', fields: { ...fields } }
+  tables[table].push(row)
+  return row
+}
+/** Every request made of Airtable, as METHOD table; and how many more are to be answered 429. */
+const asked = []
+const airtableSays = { busy: 0 }
+let attachments = 0
+const answer = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+globalThis.fetch = async (input, init = {}) => {
+  const url = new URL(typeof input === 'string' ? input : input.url)
+  const method = init.method ?? 'GET'
+  if (url.host === 'content.airtable.com') {
+    asked.push(`UPLOAD ${url.pathname.split('/')[4]}`)
+    if (airtableSays.busy > 0) return airtableSays.busy--, answer({ errors: [{ error: 'RATE_LIMIT_REACHED' }] }, 429)
+    const [, , , id, field] = url.pathname.split('/')
+    const row = Object.values(tables).flat().find((r) => r.id === id)
+    if (!row) return answer({ error: 'NOT_FOUND' }, 404)
+    const body = JSON.parse(init.body)
+    const n = ++attachments
+    row.fields[field] = [...(row.fields[field] ?? []), { id: `att${String(n).padStart(14, '0')}`, url: `https://files.example.test/${n}/${body.filename}`, filename: body.filename, type: body.contentType, thumbnails: { large: { url: `https://files.example.test/${n}/large` } } }]
+    return answer({ id, fields: row.fields })
+  }
+  if (url.host !== 'api.airtable.com') throw new Error(`unexpected request to ${url.host}`)
+  const [, , , table, id] = url.pathname.split('/')
+  const name = Object.keys(T).find((key) => T[key] === table) ?? table
+  asked.push(`${method} ${name}`)
+  if (airtableSays.busy > 0) return airtableSays.busy--, answer({ errors: [{ error: 'RATE_LIMIT_REACHED' }] }, 429)
+  const rows = tables[table]
+  if (!rows) return answer({ error: 'NOT_FOUND' }, 404)
+  if (method === 'GET' && id) {
+    const row = rows.find((r) => r.id === id)
+    return row ? answer(row) : answer({ error: 'NOT_FOUND' }, 404)
+  }
+  if (method === 'GET') return answer({ records: rows })
+  if (method === 'DELETE') throw new Error('a row was deleted')
+  const body = JSON.parse(init.body)
+  if (method === 'POST') return answer({ records: body.records.map((r) => rec(table, Object.fromEntries(Object.entries(r.fields).filter(([, value]) => value !== null)))) })
+  if (method === 'PATCH')
+    return answer({
+      records: body.records.map((r) => {
+        const row = rows.find((x) => x.id === r.id)
+        for (const [field, value] of Object.entries(r.fields)) {
+          // (an attachment column is given the attachments it keeps, by their ids, in their order)
+          if (field === F.product.picture) row.fields[field] = value.map((kept) => row.fields[field].find((had) => had.id === kept.id))
+          else if (value === null) delete row.fields[field]
+          else row.fields[field] = value
+        }
+        return row
+      }),
+    })
+  throw new Error(`unexpected ${method}`)
+}
+
+const M = F.member, P = F.product
+const proved = '2026-11-01T00:00:00.000Z'
+rec(T.members, { [M.name]: 'Olive Owner', [M.email]: 'olive@example.test', [M.role]: ['Team', 'Owner'], [M.confirmed]: proved })
+rec(T.members, { [M.name]: 'Ed Editor', [M.email]: 'ed@example.test', [M.role]: ['Team'], [M.confirmed]: proved })
+rec(T.members, { [M.name]: 'Otto Example', [M.email]: 'otto@example.test', [M.role]: ['Owner'] })
+rec(T.members, { [M.name]: 'Lee Example', [M.email]: 'lee@example.test', [M.role]: ['LP'], [M.funds]: ['Shrug 1'], [M.confirmed]: proved })
+rec(T.members, { [M.email]: 'morgan@example.test' })
+rec(T.members, { [M.name]: 'Bea Blocked', [M.email]: 'bea@example.test', [M.role]: ['Team', 'Owner'], [M.confirmed]: proved })
+rec(T.blocked, { [F.blocked.entry]: 'bea@example.test' })
+
+const chair = rec(T.products, { [P.name]: 'Workspace, Matte Leather', [P.kind]: 'Chair', [P.status]: 'Available', [P.visibleTo]: ['Everyone'], [P.vipPrice]: 1000, [P.msrp]: 1200, [P.floor]: 500, [P.postage]: 70, [P.description]: 'A solid black.', [P.options]: 'Standard, Tall', [P.place]: 1 })
+const art = rec(T.products, { [P.name]: 'America Must Win, Museum', [P.kind]: 'Art', [P.status]: 'Available', [P.visibleTo]: ['Everyone'], [P.vipPrice]: 340, [P.material]: 'Museum', [P.size]: '11 × 17 in', [P.shipsIn]: '2–3 weeks', [P.place]: 2, [P.picture]: [{ id: 'attOLD0000000001', url: 'https://files.example.test/old.jpg', filename: 'old.jpg' }] })
+const book = rec(T.products, { [P.name]: 'Shrug Book', [P.kind]: 'Book', [P.status]: 'Pre-order', [P.visibleTo]: ['Everyone'], [P.vipPrice]: 40, [P.shipsOn]: '2027-02-15', [P.editionOf]: 100, [P.left]: 80, [P.place]: 3 })
+const hidden = rec(T.products, { [P.name]: 'Workspace, Old Grey', [P.kind]: 'Chair', [P.status]: 'Hidden', [P.visibleTo]: ['Everyone'], [P.place]: 4 })
+const doc = rec(T.products, { [P.name]: 'Q3 Letter', [P.kind]: 'Document', [P.status]: 'Available', [P.visibleTo]: ['LPs'], [P.place]: 5 })
+
+// ---- Asking
+let failed = 0
+const check = (name, ok, more = '') => {
+  if (!ok) failed++
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${!ok && more ? `  ${more}` : ''}`)
+}
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
+const cookieOf = (email) => session.sessionCookie(email, 'text').split(';')[0]
+const WHO = { olive: cookieOf('olive@example.test'), ed: cookieOf('ed@example.test'), otto: cookieOf('otto@example.test'), lp: cookieOf('lee@example.test'), member: cookieOf('morgan@example.test'), blocked: cookieOf('bea@example.test'), gone: cookieOf('nobody@example.test'), forged: 'shrug_session=bm90LWEtc2Vzc2lvbg.forged' }
+let door = api
+async function ask(who, method = 'GET', body, query = '') {
+  const said = []
+  const loud = console.error
+  console.error = (...words) => said.push(words.map(String).join(' '))
+  asked.length = 0
+  try {
+    const res = await door[method](new Request(`https://store.test/api/products${query}`, { method, headers: { ...(who ? { cookie: WHO[who] } : {}), ...(body !== undefined ? { 'content-type': 'application/json' } : {}) }, body: body !== undefined ? (typeof body === 'string' ? body : JSON.stringify(body)) : undefined }))
+    const text = await res.text()
+    return { status: res.status, text, body: JSON.parse(text), headers: [...res.headers].map(([name, value]) => `${name}: ${value}`).sort().join(' | '), asked: [...asked], said }
+  } finally {
+    console.error = loud
+  }
+}
+const writes = (got) => got.asked.filter((one) => !one.startsWith('GET'))
+const fieldsOf = (got, id) => got.body.products?.find((p) => p.id === id)?.fields
+const row = (r) => tables[T.products].find((x) => x.id === r.id)
+
+// ---- Who is answered
+const NOBODY_ELSE = [null, 'forged', 'gone', 'member', 'lp', 'otto', 'blocked']
+const refusals = []
+for (const who of NOBODY_ELSE) for (const method of ['GET', 'POST']) refusals.push({ who, method, ...(await ask(who, method, method === 'POST' ? { op: 'hide', id: chair.id, was: { status: 'Available' } } : undefined)) })
+check('nobody but the team is answered: a visitor, a forged session, a session with no row, a member, an LP, an Owner who is not of the team, one of the team who is blocked', refusals.every((r) => r.status === 403), JSON.stringify(refusals.map((r) => [r.who, r.method, r.status])))
+check('…each is told the same thing, which says nothing', refusals.every((r) => r.text === '{"error":"forbidden"}' && r.headers === refusals[0].headers), JSON.stringify(refusals.map((r) => r.text)))
+check('…and Products is neither read nor written for any of them', refusals.every((r) => !r.asked.some((one) => one.endsWith('products'))) && row(chair).fields[P.status] === 'Available', JSON.stringify(refusals.map((r) => r.asked)))
+
+// ---- Reading
+let got = await ask('ed')
+check('one of the team is sent every chair, piece of art and book, hidden ones too, in their order, and no document', got.status === 200 && same(got.body.products.map((p) => p.id), [chair.id, art.id, book.id, hidden.id]) && /cache-control: no-store/.test(got.headers), got.text)
+check('…read now, once, and not from a moment ago', same(got.asked.filter((one) => one.endsWith('products')), ['GET products']), JSON.stringify(got.asked))
+check('…and told he is not an Owner, and that the three new columns are not made yet', got.body.owner === false && same(got.body.columns, { usePictures: false, colour: false, finish: false }), JSON.stringify([got.body.owner, got.body.columns]))
+const chairNow = fieldsOf(got, chair.id)
+check('a row is sent as its fields: prices in dollars, options as a list, words as words, empty as empty', same(chairNow, { name: 'Workspace, Matte Leather', status: 'Available', description: 'A solid black.', vipPrice: 1000, msrp: 1200, floor: 500, points: null, postage: 70, options: ['Standard', 'Tall'], material: '', size: '', shipsIn: '', shipsOn: '', editionOf: null, left: null, limited: false, link: '', by: '', collection: '', group: '', usePictures: false, colour: '', finish: '' }), JSON.stringify(chairNow))
+check('…with its kind, who sees it (said, not set) and its pictures, each by its id', same(got.body.products[1].visibleTo, ['Everyone']) && got.body.products[1].kind === 'Art' && same(got.body.products[1].pictures, [{ id: 'attOLD0000000001', url: 'https://files.example.test/old.jpg', small: 'https://files.example.test/old.jpg', name: 'old.jpg' }]), JSON.stringify(got.body.products[1]))
+got = await ask('olive', 'GET', undefined, '?app=workspace')
+check('an app is sent its own: WS its chairs, and an Owner is told she is one', got.status === 200 && same(got.body.products.map((p) => p.id), [chair.id, hidden.id]) && got.body.owner === true, got.text)
+got = await ask('olive', 'GET', undefined, '?app=myvip')
+check('.VIP is sent Own’s art and Read’s books; Own its art; Read its books', same(got.body.products.map((p) => p.id), [art.id, book.id]) && same((await ask('olive', 'GET', undefined, '?app=store')).body.products.map((p) => p.id), [art.id]) && same((await ask('olive', 'GET', undefined, '?app=books')).body.products.map((p) => p.id), [book.id]))
+const notKinds = await Promise.all(['?app=updates', '?kind=Document', '?kind=Chair,Other', '?kind='].map((query) => ask('olive', 'GET', undefined, query)))
+check('no other app, and no other kind, is sent: not Updates’ documents', notKinds.every((r) => r.status === 400 && r.text === '{"error":"kind"}'), JSON.stringify(notKinds.map((r) => r.text)))
+
+// ---- Changing
+const was = (fields) => Object.fromEntries(Object.keys(fields).map((key) => [key, chairNow[key]]))
+const update = (who, id, fields, from = was(fields)) => ask(who, 'POST', { op: 'update', id, fields, was: from })
+got = await update('ed', chair.id, { description: 'Solid black, with a leather seat.', options: ['Standard', 'Tall', 'Short'], status: 'Pre-order' })
+check('an Editor changes words, options and status: one read of the row, and one write', got.status === 200 && got.body.ok === true && got.body.product.fields.description === 'Solid black, with a leather seat.' && same(got.asked.filter((one) => one.endsWith('products')), ['GET products', 'PATCH products']), got.text + JSON.stringify(got.asked))
+check('…written into its columns as Airtable keeps them: the options as words between commas', row(chair).fields[P.options] === 'Standard, Tall, Short' && row(chair).fields[P.status] === 'Pre-order' && row(chair).fields[P.description] === 'Solid black, with a leather seat.', JSON.stringify(row(chair).fields))
+const priced = await update('ed', chair.id, { vipPrice: 900 }, { vipPrice: 1000 })
+check('what it costs is not an Editor’s to change: he is told it is an Owner’s, and Products is not read or written', priced.status === 403 && same(priced.body, { error: 'owner', field: 'vipPrice' }) && !priced.asked.some((one) => one.endsWith('products')) && row(chair).fields[P.vipPrice] === 1000, priced.text)
+const sneaked = await update('ed', chair.id, { description: 'x', points: 1 }, { description: 'Solid black, with a leather seat.', points: null })
+check('…nor is it, sent beside something that is his: nothing at all is written', sneaked.status === 403 && writes(sneaked).length === 0 && row(chair).fields[P.description] === 'Solid black, with a leather seat.', sneaked.text)
+got = await update('olive', chair.id, { vipPrice: 950.5, msrp: 1250, postage: null }, { vipPrice: 1000, msrp: 1200, postage: 70 })
+check('an Owner changes what it costs, and a price left empty clears its column', got.status === 200 && row(chair).fields[P.vipPrice] === 950.5 && row(chair).fields[P.msrp] === 1250 && !(P.postage in row(chair).fields), JSON.stringify(row(chair).fields))
+
+// ---- What can be written
+const before = JSON.stringify(tables[T.products])
+const WRONG = [
+  [{ visibleTo: ['Everyone'] }, 'who sees it'],
+  [{ kind: 'Art' }, 'its kind, once it is made'],
+  [{ picture: [] }, 'its pictures, as a field'],
+  [{ file: 'x' }, 'a document’s file'],
+  [{ place: 1 }, 'its place'],
+  [{ name: '' }, 'no name'],
+  [{ name: 'x'.repeat(201) }, 'a name too long'],
+  [{ status: 'Deleted' }, 'a status there is not'],
+  [{ vipPrice: -1 }, 'a price under nothing'],
+  [{ vipPrice: '100' }, 'a price as words'],
+  [{ points: 1.5 }, 'points that are not whole'],
+  [{ options: 'Standard, Tall' }, 'options that are not a list'],
+  [{ options: ['Black, matte'] }, 'an option with a comma'],
+  [{ options: ['Tall', 'tall'] }, 'an option twice'],
+  [{ shipsOn: '15 Feb' }, 'a day that is not one'],
+  [{ link: 'javascript:alert(1)' }, 'a link that runs'],
+  [{ limited: 'yes' }, 'a switch as words'],
+  [{ description: 'x'.repeat(6001) }, 'a description too long'],
+]
+const wrong = []
+for (const [fields, what] of WRONG) wrong.push({ what, ...(await update('olive', chair.id, fields, Object.fromEntries(Object.keys(fields).map((key) => [key, null])))) })
+check('nothing can be written but a field the door names, weighed against its kind and limit', wrong.every((r) => r.status === 400 && writes(r).length === 0), JSON.stringify(wrong.filter((r) => r.status !== 400 || writes(r).length).map((r) => [r.what, r.status, r.text])))
+check('…each is told what is wrong, in words', wrong.every((r) => typeof r.body.problem === 'string' && r.body.problem.length > 4), JSON.stringify(wrong.map((r) => r.body)))
+const optional = await Promise.all([{ usePictures: true }, { colour: '#ff0000' }, { finish: 'gloss' }].map((fields) => update('olive', chair.id, fields, Object.fromEntries(Object.keys(fields).map((key) => [key, key === 'usePictures' ? false : ''])))))
+check('a column not made yet cannot be written', optional.every((r) => r.status === 400 && r.body.error === 'column' && writes(r).length === 0), JSON.stringify(optional.map((r) => r.text)))
+const NOT = [undefined, 'not json', {}, { op: 'delete', id: chair.id }, { op: 'update', id: chair.id, fields: { description: 'y' } }, { op: 'update', id: chair.id, fields: {}, was: {} }, { op: 'update', id: 'chair-matte-black', fields: { description: 'y' }, was: { description: 'Solid black, with a leather seat.' } }, { op: 'update', id: doc.id, fields: { name: 'Letter' }, was: { name: 'Q3 Letter' } }, { op: 'hide', id: chair.id }]
+const nots = []
+for (const body of NOT) nots.push(await ask('olive', 'POST', body))
+check('a request that is not one, a change that does not say what it was made from, a row that is not one, and a document, are each refused, and nothing is written', nots.every((r) => r.status >= 400 && r.status < 500 && writes(r).length === 0) && JSON.stringify(tables[T.products]) === before, JSON.stringify(nots.map((r) => [r.status, r.text])))
+check('…and nothing asked of the door deletes a row', !nots.some((r) => r.asked.some((one) => one.startsWith('DELETE'))))
+
+// ---- Two at once
+const stale = await update('ed', chair.id, { description: 'Made from an old page.' }, { description: 'A solid black.' })
+check('a change made from what no longer stands writes nothing', stale.status === 409 && stale.body.error === 'changed' && writes(stale).length === 0 && row(chair).fields[P.description] === 'Solid black, with a leather seat.', stale.text)
+check('…and whoever made it is sent the row as it stands now', stale.body.product?.id === chair.id && stale.body.product.fields.description === 'Solid black, with a leather seat.' && stale.body.product.fields.vipPrice === 950.5, stale.text)
+// Somebody changes the row in Airtable itself
+row(art).fields[P.description] = 'Changed in Airtable.'
+const fromAirtable = await update('ed', art.id, { description: 'Changed in Settings.' }, { description: '' })
+check('a change made in Airtable since the page was read is not written over', fromAirtable.status === 409 && row(art).fields[P.description] === 'Changed in Airtable.' && fromAirtable.body.product.fields.description === 'Changed in Airtable.', fromAirtable.text)
+got = await update('ed', art.id, { description: 'Changed in Settings.' }, { description: 'Changed in Airtable.' })
+check('…and made again from what stands, it is', got.status === 200 && row(art).fields[P.description] === 'Changed in Settings.', got.text)
+got = await update('ed', art.id, { material: 'Museum' }, { material: 'Museum' })
+check('a change to what is already so is not written', got.status === 200 && writes(got).length === 0, JSON.stringify(got.asked))
+const other = await update('ed', art.id, { size: '12 × 18 in' }, { size: '11 × 17 in' })
+check('…and a change to one field does not wait on another somebody else changed', other.status === 200 && row(art).fields[P.size] === '12 × 18 in', other.text)
+
+// ---- Hidden, not deleted
+const hide = await ask('ed', 'POST', { op: 'hide', id: book.id, was: { status: 'Pre-order' } })
+check('a product is hidden: its Status is Hidden and its row is kept, with everything else on it', hide.status === 200 && row(book).fields[P.status] === 'Hidden' && row(book).fields[P.editionOf] === 100 && tables[T.products].length === 5 && same(writes(hide), ['PATCH products']), hide.text)
+check('…which the store reads as not there', (await now).catalogue.productOf(row(book)) === null)
+const hideAgain = await ask('ed', 'POST', { op: 'hide', id: book.id, was: { status: 'Pre-order' } })
+check('hidden from a page that still had it as it was, it is told what stands', hideAgain.status === 409 && hideAgain.body.product.fields.status === 'Hidden')
+const show = await ask('ed', 'POST', { op: 'show', id: book.id, was: { status: 'Hidden' } })
+check('and shown again, it is Available', show.status === 200 && row(book).fields[P.status] === 'Available', show.text)
+
+// ---- New
+const made = await ask('ed', 'POST', { op: 'create', kind: 'Chair', fields: { name: 'Workspace, Sea Green', description: 'A new colour.', options: ['Standard'] } })
+const madeRow = tables[T.products].at(-1)
+check('a new product is a row of the kind asked for, Hidden, for Everyone, with what it was given', made.status === 200 && madeRow.fields[P.kind] === 'Chair' && madeRow.fields[P.status] === 'Hidden' && same(madeRow.fields[P.visibleTo], ['Everyone']) && madeRow.fields[P.name] === 'Workspace, Sea Green' && madeRow.fields[P.options] === 'Standard' && made.body.product.id === madeRow.id && same(writes(made), ['POST products']), made.text)
+const NOT_MADE = [{ op: 'create', kind: 'Document', fields: { name: 'A letter' } }, { op: 'create', kind: 'Other', fields: { name: 'A thing' } }, { op: 'create', kind: 'Chair', fields: {} }, { op: 'create', kind: 'Chair', fields: { name: 'Priced', vipPrice: 10 } }, { op: 'create', kind: 'Chair', fields: { name: 'Seen', visibleTo: ['LPs'] } }]
+const notMade = []
+for (const body of NOT_MADE) notMade.push(await ask('ed', 'POST', body))
+check('…and not a document, nor anything else the four stores do not sell, nor one with no name, nor one an Editor prices', notMade.every((r) => r.status >= 400 && writes(r).length === 0) && tables[T.products].length === 6, JSON.stringify(notMade.map((r) => [r.status, r.text])))
+got = await ask('olive', 'POST', { op: 'create', kind: 'Book', fields: { name: 'Another Book', status: 'Available', vipPrice: 30 } })
+check('an Owner makes one priced, and shown at once if she says so', got.status === 200 && tables[T.products].at(-1).fields[P.vipPrice] === 30 && tables[T.products].at(-1).fields[P.status] === 'Available', got.text)
+
+// ---- Pictures
+const JPEG = Buffer.from('a picture, as it would be sent').toString('base64')
+got = await ask('ed', 'POST', { op: 'picture', id: art.id, file: { name: 'Front view.jpeg', type: 'image/jpeg', base64: JPEG } })
+check('a picture is put on the row, after the ones there, and the row is sent back with it', got.status === 200 && got.body.product.pictures.length === 2 && got.body.product.pictures[1].name === 'Front view.jpg' && same(got.asked.slice(-3), ['GET products', 'UPLOAD ' + P.picture, 'GET products']), got.text + JSON.stringify(got.asked))
+const pictureIds = got.body.product.pictures.map((p) => p.id)
+const NOT_PICTURES = [{ name: 'x.svg', type: 'image/svg+xml', base64: JPEG }, { name: 'x.jpg', type: 'image/jpeg', base64: 'not base64!' }, { name: 'x.jpg', type: 'image/jpeg', base64: 'A'.repeat(4_400_004) }, { name: 'x.jpg', type: 'image/jpeg' }]
+const notPictures = []
+for (const file of NOT_PICTURES) notPictures.push(await ask('ed', 'POST', { op: 'picture', id: art.id, file }))
+check('…and nothing that is not a JPEG, PNG or WebP, nor one too large, is sent on', notPictures.every((r) => r.status >= 400 && !r.asked.some((one) => one.startsWith('UPLOAD'))), JSON.stringify(notPictures.map((r) => [r.status, r.text])))
+got = await ask('ed', 'POST', { op: 'pictures', id: art.id, keep: [pictureIds[1], pictureIds[0]], was: pictureIds })
+check('the pictures are put in another order: Picture is written as the ones it keeps, by their ids', got.status === 200 && same(row(art).fields[P.picture].map((p) => p.id), [pictureIds[1], pictureIds[0]]) && same(writes(got), ['PATCH products']), got.text)
+got = await ask('ed', 'POST', { op: 'pictures', id: art.id, keep: [pictureIds[0]], was: [pictureIds[1], pictureIds[0]] })
+check('…and one is let go of', got.status === 200 && same(row(art).fields[P.picture].map((p) => p.id), [pictureIds[0]]), got.text)
+got = await ask('ed', 'POST', { op: 'pictures', id: art.id, keep: [], was: pictureIds })
+check('…but not from a page that had them otherwise', got.status === 409 && same(row(art).fields[P.picture].map((p) => p.id), [pictureIds[0]]))
+got = await ask('ed', 'POST', { op: 'pictures', id: art.id, keep: ['attSOMEONEELSES1'], was: [pictureIds[0]] })
+check('…and no picture can be named that the row did not have', got.status === 400 && writes(got).length === 0)
+
+// ---- Asked too often
+airtableSays.busy = 1
+const clock = Date.now()
+got = await update('ed', art.id, { shipsIn: '3–4 weeks' }, { shipsIn: '2–3 weeks' })
+check('Airtable that says it was asked too often is asked once more, after a moment, and the change is made', got.status === 200 && row(art).fields[P.shipsIn] === '3–4 weeks' && Date.now() - clock >= 1000, got.text)
+airtableSays.busy = 4
+got = await update('ed', art.id, { shipsIn: '2–3 weeks' }, { shipsIn: '3–4 weeks' })
+check('…and once only: still refused, the team is told the save did not go, and nothing is written', got.status >= 400 && row(art).fields[P.shipsIn] === '3–4 weeks', got.text)
+airtableSays.busy = 0
+
+// ---- The three columns, once they are made
+{
+  const made = await later
+  door = made.api
+  got = await ask('olive', 'GET', undefined, '?app=workspace')
+  check('once made, the window is told the three columns are there', same(got.body.columns, { usePictures: true, colour: true, finish: true }), JSON.stringify(got.body.columns))
+  const sea = tables[T.products].find((r) => r.fields[P.name] === 'Workspace, Sea Green')
+  got = await ask('ed', 'POST', { op: 'update', id: sea.id, fields: { colour: '2E8B57', finish: 'High gloss' }, was: { colour: '', finish: '' } })
+  check('a chair is given a colour and a finish, written as #rrggbb and as the finish’s name', got.status === 200 && sea.fields[MADE.colour] === '#2e8b57' && sea.fields[MADE.finish] === 'gloss', got.text)
+  got = await ask('ed', 'POST', { op: 'update', id: sea.id, fields: { colour: 'sea green' }, was: { colour: '#2e8b57' } })
+  check('…and nothing that is not a colour', got.status === 400 && sea.fields[MADE.colour] === '#2e8b57')
+  sea.fields[P.status] = 'Available'
+  const read = made.catalogue.productOf(sea)
+  check('the store reads a chair’s colour and finish from them', read?.colour === '#2e8b57' && read?.finish === 'gloss', JSON.stringify(read))
+  check('…and a chair with neither is read as it always was', !('colour' in made.catalogue.productOf(row(chair))) && !('finish' in made.catalogue.productOf(row(chair))))
+  got = await ask('ed', 'POST', { op: 'picture', id: sea.id, file: { name: 'sea.png', type: 'image/png', base64: JPEG } })
+  check('a picture added from Settings ticks Use Airtable pictures, so that it leads', got.status === 200 && sea.fields[MADE.usePictures] === true && got.body.product.fields.usePictures === true && got.body.product.pictures.length === 1, got.text)
+  check('…and the store reads such a row as having its own pictures lead', made.catalogue.productOf(sea)?.ownPictures === true)
+  sea.fields[P.picture] = []
+  check('…which counts only where it has pictures', !('ownPictures' in made.catalogue.productOf(sea)))
+  check('with no such columns, no row says any of it', !('colour' in (await now).catalogue.productOf(sea)) && !('ownPictures' in (await now).catalogue.productOf(sea)))
+}
+
+rmSync(out, { recursive: true, force: true })
+console.log(failed ? `\n${failed} failed` : '\nall passed')
+process.exit(failed ? 1 : 0)

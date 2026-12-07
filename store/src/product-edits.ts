@@ -1,0 +1,126 @@
+import { blankFields, type EditableProduct, type Picture, type ProductFields } from '../shared/products'
+import type { Kind, Product, Status } from '../shared/rules'
+
+// The demo's products as Settings has changed them. In the demo there is no Airtable and no server: the
+// products are the demo's own (src/demo.ts, CATALOGUE), and what the team changes of them in Settings (the
+// desktop site's src/apps/settings-products.tsx) is kept in this browser, over them, and nowhere else. The
+// demo's store reads its products through it (`withEdits`), so that a change made in Settings is on the
+// demo's shelves, as one saved on the real site is in Airtable and on the real shelves.
+
+const KEY = 'shrugdemo.products.v1'
+
+/** What is kept: each product's fields and pictures as they were last saved, by its id; and the ones made here. */
+export interface Edits {
+  changed: Record<string, { fields: ProductFields; pictures: Picture[] }>
+  made: EditableProduct[]
+}
+
+export function readEdits(): Edits {
+  try {
+    const kept = JSON.parse(window.localStorage.getItem(KEY) ?? 'null') as Partial<Edits> | null
+    return { changed: kept?.changed && typeof kept.changed === 'object' ? kept.changed : {}, made: Array.isArray(kept?.made) ? kept.made : [] }
+  } catch {
+    return { changed: {}, made: [] }
+  }
+}
+
+/** Keeps them; false where the browser would not (it is full, or private). */
+export function writeEdits(edits: Edits): boolean {
+  try {
+    window.localStorage.setItem(KEY, JSON.stringify(edits))
+    return true
+  } catch {
+    return false
+  }
+}
+
+export const forgetEdits = () => {
+  try {
+    window.localStorage.removeItem(KEY)
+  } catch {
+    // (nothing was kept)
+  }
+}
+
+/** One of the demo's products as Settings edits it: as it would be as a row of Products (tools/catalogue.mjs
+ * carries them there priced in dollars, VIP price, with nothing in Points). */
+export function editableOf(product: Product): EditableProduct {
+  const fields: ProductFields = {
+    ...blankFields(),
+    name: product.name,
+    status: product.status,
+    description: product.description,
+    vipPrice: product.points === null ? null : product.points / 10,
+    msrp: product.msrp ?? null,
+    floor: product.floor,
+    postage: product.postage,
+    options: [...product.options],
+    material: product.material ?? '',
+    size: product.size ?? '',
+    shipsIn: product.shipsIn ?? '',
+    shipsOn: product.shipsOn ?? '',
+    editionOf: product.editionOf,
+    left: product.left,
+    limited: product.limited,
+    link: product.link ?? '',
+    by: product.by ?? '',
+    collection: product.collection ?? '',
+    group: product.group ?? '',
+    usePictures: !!product.ownPictures,
+    colour: product.colour ?? '',
+    finish: product.finish ?? '',
+  }
+  const pictures = (product.pictures?.length ? product.pictures : product.picture ? [product.picture] : []).map((url, n) => ({ id: `${product.id}-picture-${n}`, url, small: url, name: '' }))
+  return { id: product.id, kind: product.kind, visibleTo: [...product.visibleTo], pictures, fields }
+}
+
+const SHOWN: Status[] = ['Available', 'Pre-order', 'On request']
+
+/** A product as the store has it, with what Settings saved of it; or null where it is Hidden. */
+function productOf(base: Product, edit: { fields: ProductFields; pictures: Picture[] }): Product | null {
+  const f = edit.fields
+  if (!SHOWN.includes(f.status as Status) || !f.name) return null
+  const urls = edit.pictures.map((picture) => picture.url).filter(Boolean)
+  const link = f.link || null
+  return {
+    ...base,
+    name: f.name,
+    status: f.status as Status,
+    description: f.description,
+    points: link ? null : f.vipPrice === null ? (base.kind === 'Document' ? base.points : null) : Math.round(f.vipPrice * 10),
+    msrp: !link && f.msrp ? f.msrp : null,
+    floor: link ? null : f.floor,
+    postage: link ? null : f.postage,
+    link,
+    by: f.by || null,
+    options: [...f.options],
+    material: f.material || undefined,
+    size: f.size || undefined,
+    shipsIn: f.shipsIn || null,
+    shipsOn: f.shipsOn || null,
+    editionOf: f.editionOf,
+    left: f.left,
+    limited: f.limited,
+    collection: f.collection || null,
+    group: f.group || base.group,
+    picture: urls[0] ?? null,
+    pictures: urls,
+    colour: f.colour || undefined,
+    finish: (f.finish || undefined) as Product['finish'],
+    ownPictures: f.usePictures && urls.length > 0 ? true : undefined,
+  }
+}
+
+/** A product made in Settings, as the store has it. */
+const madeProduct = (made: EditableProduct, place: number): Product | null =>
+  productOf({ id: made.id, name: made.fields.name, kind: made.kind as Kind, status: 'Available', visibleTo: made.visibleTo, points: null, floor: null, postage: null, description: '', picture: null, pictures: [], hasFile: false, options: [], editionOf: null, left: null, limited: false, needsAddress: true, place }, made)
+
+/** The demo's products as Settings has left them: each changed one as it was saved, a hidden one not there, and
+ * the ones made in Settings after the rest. */
+export function withEdits(products: Product[]): Product[] {
+  const edits = readEdits()
+  if (!Object.keys(edits.changed).length && !edits.made.length) return products
+  const changed = products.map((product) => (edits.changed[product.id] ? productOf(product, edits.changed[product.id]!) : product)).filter((product): product is Product => !!product)
+  const made = edits.made.map((one, n) => madeProduct(one, 900 + n)).filter((product): product is Product => !!product)
+  return [...changed, ...made]
+}

@@ -82,6 +82,13 @@ export const F = {
     action: 'fldFElu4naIpJShG3',
     section: 'fldOcdIXtmMECGYYN',
     pictures: 'fldGsfqM1XrGktsDG',
+    // Three more, for Settings, made in Airtable's Products on 7 Dec ("Use Airtable pictures", "Colour", "Finish":
+    // store/README.md, Airtable). A column whose id is empty here is read as empty everywhere, and Settings
+    // neither shows nor writes it: a tick that puts the row's own Picture ahead of the photographs kept with the
+    // site; and a chair's paint, as #rrggbb, and how it is finished.
+    usePictures: 'fldWJ6ZGfCo5YDC6q' as string,
+    colour: 'fldzpqxyUGTAIQLnZ' as string,
+    finish: 'fldq9VRkmTZaEnEwL' as string,
   },
   order: {
     reference: 'fldgPuTLwX6GcDsk1',
@@ -118,12 +125,24 @@ export interface Row {
   createdTime?: string
 }
 
+/** How long to wait before asking once more, where Airtable has said it was asked too often (429: more than
+ * five requests a second for the base). It is asked once more and no more. */
+const AGAIN_AFTER = 1100
+async function sent(send: () => Promise<Response>): Promise<Response> {
+  const res = await send()
+  if (res.status !== 429) return res
+  await new Promise((done) => setTimeout(done, AGAIN_AFTER))
+  return send()
+}
+
 async function ask(method: string, table: string, query: string, body?: unknown): Promise<any> {
-  const res = await fetch(`https://api.airtable.com/v0/${BASE}/${table}${query}`, {
-    method,
-    headers: { Authorization: `Bearer ${env.airtable}`, ...(body ? { 'Content-Type': 'application/json' } : {}) },
-    body: body ? JSON.stringify(body) : undefined,
-  })
+  const res = await sent(() =>
+    fetch(`https://api.airtable.com/v0/${BASE}/${table}${query}`, {
+      method,
+      headers: { Authorization: `Bearer ${env.airtable}`, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+      body: body ? JSON.stringify(body) : undefined,
+    }),
+  )
   if (!res.ok) throw new Error(`Airtable ${method} ${table}: ${res.status}`)
   return res.json()
 }
@@ -196,12 +215,16 @@ export async function change(table: string, id: string, fields: Fields): Promise
 
 /** Puts a file in an attachment column of a row, after whatever is there. (Airtable takes these at an address of their own, five megabytes at most.) */
 export async function attach(id: string, field: string, file: { name: string; type: string; base64: string }): Promise<void> {
-  const res = await fetch(`https://content.airtable.com/v0/${BASE}/${encodeURIComponent(id)}/${field}/uploadAttachment`, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${env.airtable}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ contentType: file.type, filename: file.name, file: file.base64 }),
-  })
+  const res = await sent(() =>
+    fetch(`https://content.airtable.com/v0/${BASE}/${encodeURIComponent(id)}/${field}/uploadAttachment`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${env.airtable}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ contentType: file.type, filename: file.name, file: file.base64 }),
+    }),
+  )
   if (!res.ok) throw new Error(`Airtable attach ${field}: ${res.status}`)
+  // (the row's table is not named here: whatever was kept of any is thrown away)
+  kept.clear()
 }
 
 export async function remove(table: string, id: string): Promise<void> {
