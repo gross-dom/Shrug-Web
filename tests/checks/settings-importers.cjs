@@ -6,10 +6,12 @@
 //                  form; it is in the Hall of Fame app at once on this desk, and kept by Save. The demo has no
 //                  server, so the sheet says so and any link adds one sample post (the first post on X):
 //                  store/tests/importers.mjs holds the server, which reads the post at the link
-//   Notes          "Import PDF…" ("Import as PDF button that pre-fills the required information"): a PDF made here
-//                  is read in the browser, nothing is uploaded, and a new note is filled in from it: its title as
-//                  the question, its paragraphs, its list and its heading in the answer; one longer than a note
-//                  holds is cut, and the note and a sheet say so; what is not a PDF is said
+//   Mail           "Import PDF…" (8 Dec: "Auto fill via PDF (add functionality and the button)"): how a thread's
+//                  words are read, given lines of them (Outlook's heads, Gmail's printout, none at all; when each was
+//                  sent; names kept and addresses left out); then a PDF made here, as Gmail prints a thread, read in
+//                  the browser with nothing uploaded: a new exchange filled in and opened, with its emails as Email 1
+//                  and Email 2; one longer than an email holds is cut, and a sheet says so; a scan, and what is not a
+//                  PDF, are said. (Notes had "Import PDF…" until 8 Dec: Dom, "Remove Import PDF")
 //   node settings-importers.cjs http://127.0.0.1:4370/
 const A = require('./lib.cjs')
 const fs = require('fs')
@@ -27,6 +29,7 @@ const W = '.wf[data-app="admin"]'
 const ITEM = `${W} [data-sets-pane="item"]`
 const POSTS = `${W} [data-sets-list="halloffame.posts"]`
 const NOTES = `${W} [data-sets-list="notes.questions"]`
+const EXCHANGES = `${W} [data-sets-list="mail.exchanges"]`
 const SHEET = `${W} [data-sets-sheet]`
 const TEAM = { email: 'team@example.com', name: 'Tess Team', phone: '4155550161' }
 
@@ -139,50 +142,93 @@ function pdfOf(pages, title) {
   const history = await p.evaluate((W) => [...document.querySelectorAll(`${W} [data-sets-pane="history"] [data-sets-saved]`)].map((row) => row.querySelector('.sets-change__what').textContent.trim()), W)
   check('…and History says a post was added', history.some((line) => /Added “jack”/.test(line)), JSON.stringify(history))
 
-  // ---- Notes: "Import PDF…"
+  // ---- Mail: "Import PDF…" (Dom, 8 Dec: "Auto fill via PDF (add functionality and the button)"). Notes had one
+  // until 8 Dec, when Dom asked for it to go ("Remove Import PDF")
   await pane(p, 'notes')
-  const notes = await rowIds(p, NOTES)
-  const heads = await p.evaluate((NOTES) => [...document.querySelectorAll(`${NOTES} .sets-items__head button`)].map((b) => b.textContent.trim()), NOTES)
-  check('Notes’ notes have “Import PDF…” beside Add note', JSON.stringify(heads) === JSON.stringify(['Add note', 'Import PDF…']), JSON.stringify(heads))
-  const small = path.join(dir, 'drops.pdf')
-  fs.writeFileSync(small, pdfOf([[
-    ['How does Shrug pick a drop?', 22, 700],
-    ['Every drop starts with a founder we back and a thing', 12, 660],
-    ['they would wear themselves.', 12, 645],
-    ['Then we make a few hundred, and no more.', 12, 610],
-    ['• Socks for Demo Day', 12, 580],
-    ['• A calendar of the year', 12, 565],
-    ['Who gets one', 17, 530],
-    ['Members first, then the list.', 12, 505],
-  ]], 'How does Shrug pick a drop?'))
-  await p.locator(`${NOTES} [data-sets-import-file]`).setInputFiles(small)
+  const noteHeads = await p.evaluate((NOTES) => [...document.querySelectorAll(`${NOTES} .sets-items__head button`)].map((b) => b.textContent.trim()), NOTES)
+  check('Notes’ notes have Add note and no Import PDF… (Dom, 8 Dec: "Remove Import PDF")', JSON.stringify(noteHeads) === JSON.stringify(['Add note']), JSON.stringify(noteHeads))
+  await pane(p, 'mail')
+  const exchanges = await rowIds(p, EXCHANGES)
+  const mailHeads = await p.evaluate((EXCHANGES) => [...document.querySelectorAll(`${EXCHANGES} > .sets-items__head button`)].map((b) => b.textContent.trim()), EXCHANGES)
+  check('Mail’s exchanges have “Import PDF…” beside New exchange', exchanges.length === 20 && JSON.stringify(mailHeads) === JSON.stringify(['New exchange', 'Import PDF…']), JSON.stringify({ mailHeads, n: exchanges.length }))
+  // The reading itself, given lines of words (what a PDF's are read as: a line to each, an empty one where a paragraph ends)
+  const read = await p.evaluate(() => {
+    const { threadOf, sentOf, namesOf } = window.__shrugMailPdf
+    return {
+      sent: ['Mon, Nov 16, 2026 at 4:20 PM', '16 November 2026 16:20', '2026-11-16', '11/16/2026 12:05 AM', 'Tuesday, 17th Nov 2026, 9:14', 'yesterday', 'Feb 30, 2026'].map(sentOf),
+      names: namesOf('"Sam Example" <sam@example.com>, niv@example.com; Ada <ada@example.com>'),
+      // (Outlook's, newest first, each with its head of From, Sent, To and Subject)
+      outlook: threadOf(['From: Niv <niv@example.com>', 'Sent: Tuesday, November 17, 2026 8:05 AM', 'To: Sam Example <sam@example.com>', 'Subject: RE: Intro: Sam and Ada', '', 'Thanks, Sam.', '', 'From: Sam Example <sam@example.com>', 'Sent: Monday, November 16, 2026 4:20 PM', 'To: niv@example.com', 'Subject: Intro: Sam and Ada', '', 'Niv, meet Ada.', 'She is raising.', '', 'Write to her at ada@example.com, today.']),
+      // (Gmail's printed thread: its name and its count, the subject, then each email's head as a name, an address and the day)
+      gmail: threadOf(['Gmail Tess Team <team@example.com>', 'Intro: Sam and Ada', '2 messages', 'Sam Example <sam@example.com> Mon, Nov 16, 2026 at 4:20 PM', 'To: Niv <niv@example.com>', '', 'Niv, meet Ada.', '', 'Niv <niv@example.com> Tue, Nov 17, 2026 at 8:05 AM', 'To: Sam Example <sam@example.com>', 'Cc: Ada Example <ada@example.com>', '', 'Thanks, Sam.', 'On Mon, Nov 16, 2026 at 4:20 PM Sam Example <sam@example.com> wrote:', '> Niv, meet Ada.', '[Quoted text hidden]']),
+      // (no head at all: one email, and its first line, short as a heading is, the subject)
+      none: threadOf(['A note on the round', '', 'We are raising.', 'More words here.'], '', 'round.pdf'),
+      plain: threadOf(['', 'Just words, with no heading that could be one because this line goes on and on and on and on and on and on and on and on and on and on and on.'], 'Untitled', 'a_thread.pdf'),
+    }
+  })
+  const one = (email) => `${email.from} > ${email.to} @ ${email.at}: ${email.body}`
+  check('when an email was sent is read as it is printed, in the ways Gmail and Outlook print it, as Mail’s list has it; a day that is no day is no day', JSON.stringify(read.sent) === JSON.stringify(['2026-11-16 16:20', '2026-11-16 16:20', '2026-11-16', '2026-11-16 00:05', '2026-11-17 09:14', '', '']), JSON.stringify(read.sent))
+  check('names are kept and addresses are left out, and one that is only an address is left out whole', JSON.stringify(read.names) === JSON.stringify(['Sam Example', 'Ada']), JSON.stringify(read.names))
+  check('an Outlook thread, newest first: an email to each head, oldest first; who from, to whom (an address alone: nobody) and when; paragraphs kept, lines joined, addresses gone from the words', JSON.stringify(read.outlook.emails.map(one)) === JSON.stringify(['Sam Example >  @ 2026-11-16 16:20: Niv, meet Ada. She is raising.\n\nWrite to her at, today.', 'Niv > Sam Example @ 2026-11-17 08:05: Thanks, Sam.']), JSON.stringify(read.outlook.emails.map(one)))
+  check('…its subject the first email’s, and who was in it the names found, once each', read.outlook.subject === 'Intro: Sam and Ada' && JSON.stringify(read.outlook.people) === JSON.stringify(['Sam Example', 'Niv']) && read.outlook.cut.emails === 0 && read.outlook.cut.words === 0, JSON.stringify(read.outlook))
+  check('a Gmail printout: Gmail’s own lines are not anyone’s words, the subject is its heading, each email is found by its name-address-day line, and what a reply quotes is left out', JSON.stringify(read.gmail.emails.map(one)) === JSON.stringify(['Sam Example > Niv @ 2026-11-16 16:20: Niv, meet Ada.', 'Niv > Sam Example @ 2026-11-17 08:05: Thanks, Sam.']) && read.gmail.subject === 'Intro: Sam and Ada' && JSON.stringify(read.gmail.people) === JSON.stringify(['Sam Example', 'Niv', 'Ada Example']), JSON.stringify(read.gmail))
+  check('with no head anywhere, the whole text is Email 1, its first line the subject where it is short enough to be one (else the PDF’s title, else the file’s name)', read.none.emails.length === 1 && read.none.subject === 'A note on the round' && one(read.none.emails[0]) === ' >  @ : We are raising. More words here.' && read.plain.emails.length === 1 && read.plain.subject === 'a thread', JSON.stringify([read.none, read.plain.subject]))
+  // From a PDF made here, as Gmail prints a thread: nothing is uploaded
+  const thread = path.join(dir, 'intro.pdf')
+  fs.writeFileSync(thread, pdfOf([[
+    ['Gmail                                      Tess Team <team@example.com>', 10, 760],
+    ['Intro: Sam and Ada', 16, 730],
+    ['2 messages', 10, 712],
+    ['Sam Example <sam@example.com>          Mon, Nov 16, 2026 at 4:20 PM', 10, 690],
+    ['To: Niv <niv@example.com>', 10, 676],
+    ['Niv, meet Ada. She is raising for her second', 11, 650],
+    ['company, and I think you would get on.', 11, 636],
+    ['Her deck is attached.', 11, 610],
+    ['Niv <niv@example.com>          Tue, Nov 17, 2026 at 8:05 AM', 10, 580],
+    ['To: Sam Example <sam@example.com>', 10, 566],
+    ['Cc: Ada Example <ada@example.com>', 10, 552],
+    ['Thanks, Sam. Ada, lovely to meet you.', 11, 526],
+    ['On Mon, Nov 16, 2026 at 4:20 PM Sam Example <sam@example.com> wrote:', 10, 500],
+    ['> Niv, meet Ada.', 10, 486],
+  ]], 'Gmail - Intro: Sam and Ada'))
+  await p.locator(`${EXCHANGES} [data-sets-import-file]`).setInputFiles(thread)
   await p.waitForSelector(`${ITEM}[data-sets-editing]`, { timeout: 20000 }); await p.waitForTimeout(600)
-  const note = { question: await field(p, 'question'), answer: await field(p, 'answer') }
-  const WANT = 'Every drop starts with a founder we back and a thing they would wear themselves.\n\nThen we make a few hundred, and no more.\n\n- Socks for Demo Day\n- A calendar of the year\n\n*Who gets one*\n\nMembers first, then the list.'
-  check('a PDF chosen makes a new note, opened, its question the PDF’s title', note.question?.says === 'How does Shrug pick a drop?' && /^A new note in Notes\./.test(await p.locator(`${ITEM} .sets-lede`).textContent()), JSON.stringify(note.question))
-  check('…its answer the PDF’s words: a paragraph’s lines joined, paragraphs apart, a list as a list, a heading as stressed words, the title not said twice', note.answer?.says === WANT, JSON.stringify(note.answer?.says))
-  await p.locator(`${ITEM} .sets-back`).click(); await p.waitForSelector(NOTES, { timeout: 5000 }); await p.waitForTimeout(300)
-  const withNote = await rowIds(p, NOTES)
-  check('…at the foot of the list, waiting to be saved; and nothing was sent anywhere', withNote.length === notes.length + 1 && JSON.stringify(withNote.slice(0, -1)) === JSON.stringify(notes) && asked.length === 0, JSON.stringify([withNote.length, notes.length, asked]))
-  // One longer than a note holds, with no title of its own: its first line is the question
+  const made = await p.evaluate((ITEM) => ({ id: document.querySelector(ITEM).dataset.setsEditing, h: document.querySelector(`${ITEM} h2`).textContent.trim(), ...Object.fromEntries([...document.querySelectorAll(`${ITEM} [data-sets-field]`)].filter((el) => !el.closest('[data-sets-list]')).map((el) => [el.dataset.setsField, el.value ?? el.textContent])), emails: [...document.querySelectorAll(`${ITEM} [data-sets-list="mail.emails"] [data-sets-item]`)].map((row) => `${row.querySelector('.sets-item__title').textContent.trim()} / ${row.querySelector('.sets-item__line')?.textContent.trim() ?? ''}`) }), ITEM)
+  check('a PDF of a thread chosen makes a new exchange, opened: its subject, who the newest email is from, its first line and its day, under Niv’s Emails', /^A new exchange in Mail\./.test(await p.locator(`${ITEM} .sets-lede`).textContent()) && made.h === 'Intro: Sam and Ada' && made.subject === 'Intro: Sam and Ada' && made.from === 'Niv' && made.first === 'Thanks, Sam. Ada, lovely to meet you.' && made.date === '2026-11-17' && made.shelf === 'niv', JSON.stringify(made))
+  check('…who was in it, a name to a line, for the team to say where each is from; and no address anywhere', made.people === 'Sam Example\nNiv\nAda Example' && !/@/.test(JSON.stringify(made)), JSON.stringify(made.people))
+  check('…and its emails, Email 1 and Email 2, oldest first, each with who it is from', JSON.stringify(made.emails) === JSON.stringify(['Email 1 / Sam Example', 'Email 2 / Niv']), JSON.stringify(made.emails))
+  await p.locator(`${ITEM} [data-sets-list="mail.emails"] [data-sets-item] .sets-item__open`).first().click(); await p.waitForTimeout(500)
+  const first = await p.evaluate((ITEM) => ({ h: document.querySelector(`${ITEM} h2`).textContent.trim(), ...Object.fromEntries([...document.querySelectorAll(`${ITEM} [data-sets-field]`)].map((el) => [el.dataset.setsField, el.value ?? el.textContent])) }), ITEM)
+  check('…Email 1 is the first email: from, to, when, and its two paragraphs, a paragraph’s lines joined', first.h === 'Email 1' && first.exchange === made.id && first.from === 'Sam Example' && first.to === 'Niv' && first.at === '2026-11-16 16:20' && first.body === 'Niv, meet Ada. She is raising for her second company, and I think you would get on.\n\nHer deck is attached.', JSON.stringify(first))
+  await p.locator(`${ITEM} .sets-back`).click(); await p.waitForTimeout(300)
+  await p.locator(`${ITEM} .sets-back`).click(); await p.waitForSelector(EXCHANGES, { timeout: 5000 }); await p.waitForTimeout(300)
+  const withOne = await rowIds(p, EXCHANGES)
+  check('…first in the list, waiting to be saved; and nothing was sent anywhere', withOne.length === 21 && withOne[0] === made.id && JSON.stringify(withOne.slice(1)) === JSON.stringify(exchanges) && asked.length === 0, JSON.stringify([withOne.length, asked]))
+  // One longer than an email holds, with no head: one email, as much as fits, and a sheet says what was left out
   const line = 'The quick brown fox jumps over the lazy dog and keeps on running well past the fence'
   const long = Array.from({ length: 3 }, () => Array.from({ length: 40 }, (_, i) => [line, 11, 740 - i * 16]))
   long[0][0] = ['A long story', 20, 740]
   fs.writeFileSync(path.join(dir, 'long-one.pdf'), pdfOf(long, null))
-  await p.locator(`${NOTES} [data-sets-import-file]`).setInputFiles(path.join(dir, 'long-one.pdf'))
+  await p.locator(`${EXCHANGES} [data-sets-import-file]`).setInputFiles(path.join(dir, 'long-one.pdf'))
   await p.waitForSelector(SHEET, { timeout: 20000 }); await p.waitForTimeout(500)
   s = await sheet(p)
-  const longNote = { question: await field(p, 'question'), answer: await field(p, 'answer') }
-  check('a PDF longer than a note holds: the note has its start, as much as fits, and says at its foot what was left out', longNote.question?.says === 'A long story' && longNote.answer?.says.length <= 8000 && /\*The rest of the PDF, about [\d,]+ words, was left out: a note holds 8,000 characters\.\*$/.test(longNote.answer?.says ?? ''), `${longNote.question?.says} / ${longNote.answer?.says.length} / ${longNote.answer?.says.slice(-120)}`)
-  check('…and a sheet says so too, in words', s?.title === 'The PDF was longer than a note' && /words at the end were left out/.test(s.words) && s.focus, JSON.stringify(s))
+  const longOne = await p.evaluate((ITEM) => ({ subject: document.querySelector(`${ITEM} [data-sets-field="subject"]`)?.value, emails: document.querySelectorAll(`${ITEM} [data-sets-list="mail.emails"] [data-sets-item]`).length }), ITEM)
+  check('a PDF longer than an email holds: the exchange is made, with as much as fits, and a sheet says plainly what was left out', longOne.subject === 'A long story' && longOne.emails === 1 && s?.title === 'The PDF was longer than Mail holds' && /^About [\d,]+ words were left out in all\. Check the exchange, then Save\.$/.test(s.words) && s.focus, JSON.stringify({ longOne, s }))
   await p.keyboard.press('Enter'); await p.waitForTimeout(300)
+  await p.locator(`${ITEM} .sets-back`).click(); await p.waitForSelector(EXCHANGES, { timeout: 5000 })
+  // A scan: pages with no words on them
+  fs.writeFileSync(path.join(dir, 'scan.pdf'), pdfOf([[], []], 'Scan'))
+  await p.locator(`${EXCHANGES} [data-sets-import-file]`).setInputFiles(path.join(dir, 'scan.pdf'))
+  await p.waitForSelector(SHEET, { timeout: 20000 }); await p.waitForTimeout(300)
+  s = await sheet(p)
+  check('a PDF with no words in it (a scan) is said to be, and no exchange is made', s?.title === 'That PDF could not be imported' && /^That PDF has no words to read: it may be pictures of pages, a scan\./.test(s.words) && (await rowIds(p, EXCHANGES)).length === 22, JSON.stringify(s))
+  await p.keyboard.press('Escape'); await p.waitForTimeout(200)
   // Not a PDF
   fs.writeFileSync(path.join(dir, 'notes.txt'), 'plain words')
-  await p.locator(`${ITEM} .sets-back`).click(); await p.waitForSelector(NOTES, { timeout: 5000 })
-  await p.locator(`${NOTES} [data-sets-import-file]`).setInputFiles(path.join(dir, 'notes.txt'))
+  await p.locator(`${EXCHANGES} [data-sets-import-file]`).setInputFiles(path.join(dir, 'notes.txt'))
   await p.waitForSelector(SHEET, { timeout: 8000 }); await p.waitForTimeout(300)
   s = await sheet(p)
-  check('what is not a PDF is said, and no note is made', s?.title === 'That PDF could not be imported' && s.words === 'That is not a PDF.' && (await rowIds(p, NOTES)).length === notes.length + 2, JSON.stringify(s))
+  check('what is not a PDF is said, and no exchange is made', s?.title === 'That PDF could not be imported' && s.words === 'That is not a PDF.' && (await rowIds(p, EXCHANGES)).length === 22, JSON.stringify(s))
   await p.keyboard.press('Escape'); await p.waitForTimeout(200)
 
   check('no errors on the console', A.wrong(t).length === 0, A.wrong(t).slice(0, 4).join(' | '))
