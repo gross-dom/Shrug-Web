@@ -1,0 +1,28 @@
+import { createStore } from './store'
+
+// The dataroom (Dom, 7 Dec: "we're going to launch a private version of the website on a domain called
+// dataroom.vip … The key thing here is that the front end on load will bring up that logged out screen").
+// It is this site, built with VITE_DATAROOM=1 and served by a server that has DATAROOM=1 (store/api/_lib/
+// dataroom.ts): on load there is the logged-out screen (os/Lock.tsx) and nothing else, and the desk is drawn
+// once someone who is on its list has logged in. Every other build is the site as it has always been, and
+// nothing here is in its way.
+//
+// This file asks nothing of anything, so that everything can ask it.
+
+/** Whether this build is the dataroom. */
+export const DATAROOM = import.meta.env.VITE_DATAROOM === '1'
+
+/** Whether someone is in: logged in, on the list, and named. The desk is drawn only while they are
+ * (os/Desktop.tsx); until then the logged-out screen is all there is. Anywhere but the dataroom, always. */
+export const room = createStore<{ in: boolean }>({ in: !DATAROOM })
+
+/** Runs once someone is in: at once if they are, and otherwise when they are. Gives back how to stop waiting. */
+export function whenIn(then: () => void): () => void {
+  if (room.get().in) return then(), () => {}
+  const stop = room.subscribe(() => {
+    if (!room.get().in) return
+    stop()
+    then()
+  })
+  return stop
+}
