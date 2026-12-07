@@ -5,7 +5,7 @@ import { Window } from '../kit/window'
 import { DEMO, SITE } from '../data/site'
 import { LogoDisc } from '../os/icons'
 import { launchApp, showCompany } from '../os/launch'
-import { mail, mailLock, markDone, markUnread, openExchange, pickSplit, star, unlockMail, type MailSplit } from '../os/mail'
+import { mail, mailAsks, mailLock, markDone, markUnread, openExchange, pickSplit, star, unlockMail, type MailSplit } from '../os/mail'
 import { linkTo } from '../os/place'
 import { useStore } from '../os/store'
 import { track } from '../os/track'
@@ -171,9 +171,11 @@ const ICON: Partial<Record<string, ReactNode>> = {
 
 export function MailApp() {
   const then = useThen()
-  // Nothing of Mail is shown until its password is given (os/mail.ts, the lock), whichever way it was opened
+  // Nothing of Mail is shown until its password is given (os/mail.ts, the lock), whichever way it was opened;
+  // unless the team has said in Settings that Mail asks for none
   const open = useStore(mailLock, (s) => s.open)
-  if (!open) return <MailLocked />
+  const asks = useStore(mailAsks, (on) => on)
+  if (!open && asks) return <MailLocked />
   // (in 2002, Change Era, it is drawn as that year would have had it)
   return then ? <EraMailApp /> : <MailToday />
 }

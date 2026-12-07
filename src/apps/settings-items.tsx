@@ -1,6 +1,6 @@
 import { ArrowDown, ArrowUp, Check, ChevronRight, GripVertical, X } from 'lucide-react'
 import { Fragment, useEffect, useId, useMemo, useRef, useState, type DragEvent, type KeyboardEvent } from 'react'
-import { fieldProblem, inBrowser } from '../../store/shared/content'
+import { fieldProblem, inBrowser, inForm } from '../../store/shared/content'
 import { APPS, type AppId } from '../os/apps'
 import { addItem, addItems, collectionOf, content, fileItems, filedUnder, hasSections, listedUnder, listOf, moveItems, refOf, removeItems, savedOf, setField, setShown, titleOf, type Collection, type Field, type Item, type Value } from '../os/content'
 import { dockPoint } from '../os/dom'
@@ -150,13 +150,13 @@ const filedIn = (items: readonly Item[], field: string, is: string | null, known
 function useSections(list: string | undefined): { id: string; name: string }[] {
   const as = useStore(content, (s) => {
     const collection = list ? collectionOf(list) : null
-    return collection ? JSON.stringify(listOf(collection.id, s).map((item) => ({ id: item.id, name: titleOf(collection, item) }))) : '[]'
+    return collection ? JSON.stringify(listOf(collection.id, s).map((item, _, all) => ({ id: item.id, name: titleOf(collection, item, all) }))) : '[]'
   })
   return useMemo(() => JSON.parse(as) as { id: string; name: string }[], [as])
 }
 
 /** How many of something, in words: "7 companies", "1 company". */
-const countOf = (collection: Collection, n: number) => `${n} ${n === 1 ? collection.one : collection.name.toLowerCase()}`
+const countOf = (collection: Collection, n: number) => `${n} ${n === 1 ? collection.one : (collection.many ?? collection.name.toLowerCase())}`
 
 /** Under a section's name, how many things are filed under it. */
 function Holds({ list, item }: { list: string; item: string }) {
@@ -301,7 +301,7 @@ export function ItemsBox({ id, open, within, from: section, nested }: { id: stri
     const held = kids.map((kid) => ({ kid, n: listOf(kid.collection.id).filter((item) => ids.includes(String(item[kid.field] ?? ''))).length })).filter((each) => each.n > 0)
     const kept = held.length ? `${held.map((each) => countOf(each.kid.collection, each.n)).join(' and ')} filed under ${ids.length === 1 ? 'it' : 'them'} will be kept, under no ${collection.one}, until filed under another. ` : ''
     asking.set({
-      title: one ? `Delete “${titleOf(collection, one)}”?` : `Delete ${ids.length} from ${collection.name}?`,
+      title: one ? `Delete “${titleOf(collection, one, items)}”?` : `Delete ${ids.length} from ${collection.name}?`,
       words: `${kept}${NOT_FINAL}`,
       go: 'Delete',
       then: () => (removeItems(id, ids), setPicked([])),
@@ -456,7 +456,8 @@ export function ItemsBox({ id, open, within, from: section, nested }: { id: stri
       {rows.length ? (
         <div className="sets-box" role="list" onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && (setOver(null), setInto(null))}>
           {rows.map((item, i) => {
-            const title = titleOf(collection, item)
+            // (a numbered list's row is called by its place among the rows here: “Email 1”)
+            const title = titleOf(collection, item, items)
             const before = was.get(item.id)
             const changed = !before || before.as !== JSON.stringify(item)
             // (a choice under the title is said as the form says it: “Logged in”, and not its id)
@@ -596,7 +597,7 @@ export function SingleBox({ id }: { id: string }) {
   const head = useId()
   const item = items[0]
   if (!item) return null
-  const fields = collection.fields.filter((field) => !field.quiet || item[field.id] !== '')
+  const fields = collection.fields.filter((field) => inForm(field, item))
   const short = fields.filter((field) => field.kind !== 'long')
   const long = fields.filter((field) => field.kind === 'long')
   const set = (field: string) => (value: Value) => setField(id, item.id, field, value)
@@ -890,11 +891,16 @@ export function ItemPane({ list, item: itemId, back, from, open }: { list: strin
   const cameFrom = useStore(content, (s) => {
     const of = from ? collectionOf(from.list) : null
     const one = of ? listOf(of.id, s).find((each) => each.id === from!.item) : null
-    return of && one ? titleOf(of, one) : null
+    return of && one ? titleOf(of, one, listOf(of.id, s)) : null
   })
   const sectioned = hasSections(list)
   const now = useStore(content, (s) => JSON.stringify(listOf(list, s).find((one) => one.id === itemId) ?? null))
   const item = useMemo(() => JSON.parse(now) as Item | null, [now])
+  /** What it is called: its title, or, in a numbered list, its place among its section's (“Email 2”). */
+  const title = useStore(content, (s) => {
+    const one = listOf(list, s).find((each) => each.id === itemId)
+    return one ? titleOf(collection, one, listOf(list, s)) : ''
+  })
   const isNew = useStore(content, (s) => !savedOf(list, s).some((one) => one.id === itemId))
   const there = useStore(settings, () => mayOpen(app) === true)
   // (it is gone: removed, or discarded before it was ever saved)
@@ -902,8 +908,9 @@ export function ItemPane({ list, item: itemId, back, from, open }: { list: strin
     if (!item) back()
   }, [item, back])
   if (!item) return null
-  // (a field few things have is shown only where it holds something: store/shared/content.ts, `quiet`)
-  const fields = collection.fields.filter((field) => !field.quiet || item[field.id] !== '')
+  // (a field few things have is shown only where it holds something, or where the thing is of its kind:
+  // store/shared/content.ts, `quiet` and `when`)
+  const fields = collection.fields.filter((field) => inForm(field, item))
   const short = fields.filter((field) => field.kind !== 'long')
   const long = fields.filter((field) => field.kind === 'long')
   return (
@@ -913,7 +920,7 @@ export function ItemPane({ list, item: itemId, back, from, open }: { list: strin
         {cameFrom ?? APPS[app].name}
       </button>
       <h2 id="sets-item" className="sets-h">
-        {titleOf(collection, item)}
+        {title}
       </h2>
       <p className="sets-lede">
         {isNew ? `A new ${collection.one} in ${APPS[app].name}.` : `One ${collection.one} in ${APPS[app].name}.`} What you change is drawn in the app at once, for you alone, until you save it.
@@ -953,7 +960,7 @@ export function ItemPane({ list, item: itemId, back, from, open }: { list: strin
           data-sets-remove
           onClick={() =>
             asking.set({
-              title: `Delete “${titleOf(collection, item)}”?`,
+              title: `Delete “${title}”?`,
               words: NOT_FINAL,
               go: 'Delete',
               then: () => {

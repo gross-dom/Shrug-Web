@@ -107,6 +107,11 @@ const lockHash = () => {
 
 export const mailLock = createStore<{ open: boolean }>({ open: false })
 
+/** Whether Mail asks for its password at all: Shrug's team can turn it off in Settings (Mail's "Password", drawn by
+ * src/content/mail.ts; Dom, 8 Dec: "Mail has a password. Add an option to remove it."). Off, Mail opens straight
+ * to the inbox, with no door. */
+export const mailAsks = createStore<boolean>(true)
+
 /** Tries a password: lets Mail open if it is the one, and says whether it was. */
 export async function unlockMail(typed: string): Promise<boolean> {
   const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(SALT + typed))

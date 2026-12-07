@@ -5,7 +5,7 @@ import { DEMO } from '../../data/site'
 import { account, askLogIn, isTeam } from '../../os/account'
 import { readable } from '../../os/held'
 import { formatter } from '../../os/dates'
-import { mail, mailLock, markDone, markUnread, openExchange, pickSplit, star, unlockMail, type MailSplit } from '../../os/mail'
+import { mail, mailAsks, mailLock, markDone, markUnread, openExchange, pickSplit, star, unlockMail, type MailSplit } from '../../os/mail'
 import { addressable, addressOf, linkTo, spotOfPlace } from '../../os/place'
 import { useStore } from '../../os/store'
 import { LOGIN, LogInSheet } from '../LogIn'
@@ -340,10 +340,12 @@ function Heading({ x, starred }: { x: Exchange; starred: boolean }) {
 export function MailApp() {
   // Nothing of Mail is shown until its password is given (os/mail.ts, the lock), whichever way it was opened
   const open = useStore(mailLock, (s) => s.open)
+  // (unless the team has said in Settings that Mail asks for none)
+  const asks = useStore(mailAsks, (on) => on)
   const team = useStore(account, isTeam)
   return (
     <>
-      {open ? (
+      {open || !asks ? (
         <NavStack key="mail">
           {(view) => {
             const x = view?.startsWith(VIEW) ? readable(team).find((one) => one.id === view.slice(VIEW.length)) : null
