@@ -117,6 +117,8 @@ export function memberOf(row: Row): Member {
     // (Owner says what one of the team may change, `isOwner`: it is not a kind of member, and is not on a card)
     roles: list(row.fields[F.member.role]).filter((role) => role !== 'Owner'),
     funds: list(row.fields[F.member.funds]),
+    // (the roles they hold for documents, Members → Roles: shared/documents.ts)
+    sees: list(row.fields[F.member.sees]),
     tier: str(row.fields[F.member.tier]).toLowerCase(),
     points: num(row.fields[F.member.points]) ?? 0,
   }

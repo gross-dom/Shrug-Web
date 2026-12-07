@@ -8,13 +8,17 @@
 // to one size. Each is kept under a folder of its kind, with a few random letters after its name, so that
 // nothing uploaded is ever written over: a picture taken out of a list is still there for History to put back.
 
-export type UploadKind = 'picture' | 'file'
+export type UploadKind = 'picture' | 'file' | 'document'
 
 export const UPLOADS = {
   /** Pictures, which the desk has made smaller first. */
   picture: { folder: 'pictures', types: ['image/jpeg', 'image/png', 'image/webp', 'image/gif'], endings: ['jpg', 'jpeg', 'png', 'webp', 'gif'], most: 25 * 1024 * 1024, says: 'a picture (JPEG, PNG, WebP or GIF)' },
   /** Files: a PDF, which is read in the site as it is. */
   file: { folder: 'files', types: ['application/pdf'], endings: ['pdf'], most: 80 * 1024 * 1024, says: 'a PDF' },
+  /** A document for Updates (8 Dec): a PDF on its way to Airtable, which is where a document is kept, and is
+   * handed out only to whoever it is for (api/file.ts). It is in this folder only until Airtable has its own
+   * copy, and is then deleted from it (api/documents.ts): nothing stays here. */
+  document: { folder: 'documents', types: ['application/pdf'], endings: ['pdf'], most: 80 * 1024 * 1024, says: 'a PDF' },
 } as const
 
 /** How large one can be, in words: "25 MB". */
@@ -42,6 +46,6 @@ export function kindOfPath(path: unknown): UploadKind | null {
   if (typeof path !== 'string') return null
   const found = /^([a-z]+)\/([a-z0-9][a-z0-9-]{0,63})\.([a-z0-9]{1,5})$/.exec(path)
   if (!found) return null
-  for (const kind of ['picture', 'file'] as const) if (UPLOADS[kind].folder === found[1] && (UPLOADS[kind].endings as readonly string[]).includes(found[3]!)) return kind
+  for (const kind of ['picture', 'file', 'document'] as const) if (UPLOADS[kind].folder === found[1] && (UPLOADS[kind].endings as readonly string[]).includes(found[3]!)) return kind
   return null
 }

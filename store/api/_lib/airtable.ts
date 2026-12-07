@@ -44,6 +44,9 @@ export const F = {
     // finds them by it without being it, which nothing writes until numbers are kept encrypted)
     percent: 'fldcocX1LXn4StcSF',
     phoneMark: 'fldxDkW9iZTSmieS7',
+    // (added 8 Dec: the roles someone holds for documents, as many as apply. Not Role, above, which says what of
+    // the site they may open: shared/documents.ts)
+    sees: 'fld9H5Qx2zo9UdBZi',
   },
   signIn: { email: 'fld29paPsXRkNu1pL', state: 'fldb64o16mO357J5n' },
   product: {
@@ -238,6 +241,33 @@ export async function attach(id: string, field: string, file: { name: string; ty
 export async function remove(table: string, id: string): Promise<void> {
   await ask('DELETE', table, `/${encodeURIComponent(id)}`)
   stale(table)
+}
+
+// ---- A column's choices
+//
+// What a select column offers is not in its rows but in the base's own description of itself, which a token
+// reads only where it has been given leave to (the scope schema.bases:read). Where it has, a choice added in
+// Airtable is known here; where it has not, whoever asks is told so (null) and uses the list it was built with.
+
+const CHOICES_KEPT = 5 * 60_000
+let described: { at: number; tables: Promise<{ id: string; fields: { id: string; options?: { choices?: { name: string }[] } }[] }[] | null> } | null = null
+
+/** The choices of a select column, in Airtable's order; or null where this token may not read them (or Airtable did not answer). */
+export async function choicesOf(table: string, field: string): Promise<string[] | null> {
+  if (!described || Date.now() - described.at > CHOICES_KEPT) {
+    const tables = (async () => {
+      try {
+        const res = await sent(() => fetch(`https://api.airtable.com/v0/meta/bases/${BASE}/tables`, { headers: { Authorization: `Bearer ${env.airtable}` } }))
+        if (!res.ok) return null
+        return ((await res.json()) as { tables?: { id: string; fields: { id: string; options?: { choices?: { name: string }[] } }[] }[] }).tables ?? null
+      } catch {
+        return null
+      }
+    })()
+    described = { at: Date.now(), tables }
+  }
+  const choices = (await described.tables)?.find((each) => each.id === table)?.fields.find((each) => each.id === field)?.options?.choices
+  return choices ? choices.map((choice) => choice.name).filter((name) => typeof name === 'string' && name.trim() !== '') : null
 }
 
 export const str = (value: unknown) => (typeof value === 'string' ? value : '')

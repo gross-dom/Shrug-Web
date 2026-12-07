@@ -1,8 +1,10 @@
 import { PUBLIC, STARTING_POINTS, endOf, listedByDomain, phoneOf, updateOf, type Needs, type Picture, type Product, type Update, type Via } from '../../store/shared/rules'
 import { SAMPLE_DOMAINS, samplePdf } from '../../store/shared/sample'
+import type { EditableDoc } from '../../store/shared/documents'
 import { anyFace } from '../../store/shared/faces'
 import { accountAt } from '../../store/shared/dashboard'
 import type { Level } from '../../store/shared/events'
+import { withDocEdits } from './demo-documents'
 import { createStore } from './store'
 import { levelIs, track } from './track'
 
@@ -265,11 +267,26 @@ const FULLER: Doc[] = [
   paper('letter-2', 'Shrug 2 annual letter', 'Shrug 2', 'December', 'soon'),
   paper('update-spv', 'SPV update', 'SPV', '2026-10-03T17:00:00Z', 'request', { group: 'SPVs' }),
 ]
+/** The demo's documents as Settings shows them (src/os/documents.ts), before anything was changed there. */
+export const demoDocsBuilt = (): EditableDoc[] => DEMO_UPDATES.map((product) => ({ id: product.id, name: product.name, group: product.group ?? 'Funds', visibleTo: product.visibleTo, file: `${product.name}.pdf`, hidden: false, added: product.added ?? null }))
+/** The demo's documents as they stand: the five above with what Settings has changed of them in this browser,
+ * and the ones added there, first (os/demo-documents.ts). A hidden one is not among them. */
+const demoUpdates = (): Product[] =>
+  withDocEdits(demoDocsBuilt())
+    .filter((doc) => !doc.hidden)
+    .map((doc, at) => {
+      const built = DEMO_UPDATES.find((product) => product.id === doc.id)
+      return { ...(built ?? { ...dummy(doc.id, doc.name, at, doc.visibleTo, doc.added ?? ''), listed: false }), name: doc.name, group: doc.group, visibleTo: doc.visibleTo, place: at }
+    })
+/** The roles the demo's accounts hold for documents (Members → Roles on the real site): the demo's team is
+ * "Admin", and its LP holds the role of each fund they are in. */
+const FUND_ROLES: Record<string, string> = { 'Shrug 1': 'Shrug I', 'Shrug 2': 'Shrug II', 'Shrug 3': 'Shrug III', 'Shrug 4': 'Shrug IIII' }
+const demoSees = (row: { email: string; funds: string[] }): string[] => [...(/^team([.+_-][^@]*)?@/i.test(row.email) ? ['Admin'] : []), ...row.funds.map((fund) => FUND_ROLES[fund] ?? '').filter(Boolean)]
 /** What someone is shown of them: `asked` is the ones they have asked for. */
-const demoDocs = (who: { roles: string[]; funds: string[] }, asked: string[] = []): Doc[] =>
+const demoDocs = (who: { roles: string[]; funds: string[]; sees?: string[] }, asked: string[] = []): Doc[] =>
   MORE_DOCS && who.roles.includes('LP')
     ? FULLER.map((doc) => (doc.state === 'request' && asked.includes(doc.id) ? { ...doc, state: 'requested' as const } : doc))
-    : asDocs(DEMO_UPDATES.map((product) => updateOf(who, product, asked.map((productId) => ({ productId, status: 'Requested' as const })))).filter((update): update is Update => !!update))
+    : asDocs(demoUpdates().map((product) => updateOf(who, product, asked.map((productId) => ({ productId, status: 'Requested' as const })))).filter((update): update is Update => !!update))
 /** How many pages each of the demo's documents has: a stand-in is drawn with that many. */
 const DEMO_PAGES: Record<string, number> = MORE_DOCS ? { 'update-4': 4, 'update-2': 6, 'update-capital': 14 } : { 'update-capital': 7, 'update-1': 5, 'update-2': 6, 'update-3': 4, 'update-4': 8 }
 /** How long the demo pauses codes for after five wrong guesses: long enough to see, short enough to wait out. */
@@ -453,7 +470,7 @@ function demoAccount(): Account {
   const proved = provedIn(s)
   if (!row) return { status: 'anon', docs: demoDocs({ roles: [], funds: [] }), ...(proved ? { proved } : {}) }
   const name = row.name || row.shrugName
-  return { status: 'member', first: name.split(/\s+/)[0] ?? '', name, email: row.email, points: row.points, roles: row.roles, funds: row.funds, picture: row.picture, needs: { phone: !row.phone, profile: !row.name }, via: s.via, docs: demoDocs(row, s.asked?.[row.email] ?? []) }
+  return { status: 'member', first: name.split(/\s+/)[0] ?? '', name, email: row.email, points: row.points, roles: row.roles, funds: row.funds, picture: row.picture, needs: { phone: !row.phone, profile: !row.name }, via: s.via, docs: demoDocs({ ...row, sees: demoSees(row) }, s.asked?.[row.email] ?? []) }
 }
 
 // ---- Asking

@@ -215,10 +215,16 @@ export interface Member {
   roles: string[]
   /** The Shrug funds they are an LP in: "Shrug 1" … */
   funds: string[]
+  /** The roles Shrug has given them for documents (Members → Roles: "Shrug II", "Key People" …), as many as
+   * apply. A document ticked for any of them is theirs (shared/documents.ts). */
+  sees?: string[]
   /** gold, black, standard (not on the list), or anything else for silver: see stockOf. */
   tier: string
   points: number
 }
+
+/** As much of a member as says what they are shown. */
+export type Seer = Pick<Member, 'roles' | 'funds' | 'sees'>
 
 export type Kind = 'Book' | 'Chair' | 'Art' | 'Document' | 'Other'
 export type Status = 'Available' | 'Pre-order' | 'On request'
@@ -495,7 +501,7 @@ export const forAnyone = (product: Pick<Product, 'visibleTo'>): boolean => produ
 /** A document as an update for one person, or null where they are not shown it at all. Anyone is shown the
  * ones that are for anyone, and the ones that are listed: an LP may ask for a listed one written for another
  * fund's LPs; to anyone else it is named and closed. */
-export function updateOf(member: Pick<Member, 'roles' | 'funds'>, product: Product, orders: Pick<Order, 'productId' | 'status'>[]): Update | null {
+export function updateOf(member: Seer, product: Product, orders: Pick<Order, 'productId' | 'status'>[]): Update | null {
   if (product.kind !== 'Document') return null
   // A book of the Library: anyone's to see, and theirs to read once it is free or they have unlocked it
   // (or, with points off, once they are logged in, where it is one for members)
@@ -506,8 +512,9 @@ export function updateOf(member: Pick<Member, 'roles' | 'funds'>, product: Produ
   }
   const anyones = forAnyone(product)
   const lp = isLP(member)
-  // (an LP's update is an LP's only: someone who is not one does not have it for being in a group it names)
-  const theirs = anyones || (lp && canSee(member, product))
+  // (an LP's update is an LP's only: someone who is not one does not have it for being in a group it names.
+  // One ticked for a role they hold is theirs whoever they are: that is what a role is for)
+  const theirs = anyones || (lp && canSee(member, product)) || namedFor(member, product)
   if (!theirs && !product.listed) return null
   // Theirs to read once it has a file. One with a price is unlocked first, with points; one written for
   // others is asked for by an LP, and closed to anyone else
@@ -551,18 +558,25 @@ export interface Address {
 }
 
 /** The groups a member is in, as Products → Visible to names them. */
-export function groupsOf(member: Pick<Member, 'roles' | 'funds'>): string[] {
+export function groupsOf(member: Seer): string[] {
   const groups: string[] = []
   if (member.roles.includes('Founder')) groups.push('Founders')
   if (member.roles.includes('LP')) groups.push('LPs')
   if (member.roles.includes('Investor')) groups.push('Investors')
   // "Shrug 1" in Members → Funds is the group "Shrug 1 LPs"
   for (const fund of member.funds) groups.push(`${fund} LPs`)
+  // (the roles they hold for documents are groups by their own names: Members → Roles)
+  for (const role of member.sees ?? []) if (!groups.includes(role)) groups.push(role)
   return groups
 }
 
+/** Whether something is ticked for a role this member holds (Members → Roles; Dom, 8 Dec). The words that mean
+ * everybody are not roles, and nobody holds them. */
+export const namedFor = (member: Pick<Member, 'sees'>, product: Pick<Product, 'visibleTo'>): boolean =>
+  !!member.sees?.length && product.visibleTo.some((role) => role !== 'Everyone' && role !== PUBLIC && member.sees!.includes(role))
+
 /** Whether a member is shown a product. One that nobody is ticked for is shown to nobody. */
-export function canSee(member: Pick<Member, 'roles' | 'funds'>, product: Pick<Product, 'visibleTo'>): boolean {
+export function canSee(member: Seer, product: Pick<Product, 'visibleTo'>): boolean {
   if (product.visibleTo.includes('Everyone') || product.visibleTo.includes(PUBLIC)) return true
   const groups = groupsOf(member)
   return product.visibleTo.some((group) => groups.includes(group))
@@ -573,8 +587,9 @@ export function canSee(member: Pick<Member, 'roles' | 'funds'>, product: Pick<Pr
  * in now, so a box ticked in Airtable cannot by itself put an LP update in front of the public. */
 // (the Library's documents are the exception, 30 Nov: reading put out for whoever can see it, some of it for
 // points, and not an LP's update. They are still kept to whoever they are ticked for.)
-export const mayHave = (member: Pick<Member, 'roles' | 'funds'>, product: Pick<Product, 'visibleTo' | 'kind'> & { group?: string }): boolean =>
-  canSee(member, product) && (product.kind !== 'Document' || isLP(member) || forAnyone(product) || product.group === LIBRARY)
+// (and one ticked for a role they hold is theirs, LP or not, 8 Dec: `namedFor`)
+export const mayHave = (member: Seer, product: Pick<Product, 'visibleTo' | 'kind'> & { group?: string }): boolean =>
+  canSee(member, product) && (product.kind !== 'Document' || isLP(member) || forAnyone(product) || product.group === LIBRARY || namedFor(member, product))
 
 /** The groups a product is kept to, for the label on it: nothing where everyone sees it. */
 export const keptTo = (product: Pick<Product, 'visibleTo'>): string[] => (product.visibleTo.includes('Everyone') ? [] : product.visibleTo)

@@ -207,8 +207,9 @@ export async function uploadPicture(file: File, { longest = 2400, clear = false,
   return sent.ok ? { ...sent, width: made.width, height: made.height } : sent
 }
 
-/** A PDF from the computer, uploaded as it is: its address. */
-export async function uploadFile(file: File, { progress }: Sending = {}): Promise<Uploaded> {
+/** A PDF from the computer, uploaded as it is: its address. (`as`: 'document' for one of Updates', which is on
+ * its way to Airtable and is not kept in the file store: store/shared/uploads.ts.) */
+export async function uploadFile(file: File, { progress, as = 'file' }: Sending & { as?: 'file' | 'document' } = {}): Promise<Uploaded> {
   if (!isPdf(file)) return no(`That is not ${UPLOADS.file.says}.`)
   if (file.size > UPLOADS.file.most) return no(TOO_LARGE('file'))
   if (ACCOUNT_DEMO) {
@@ -217,5 +218,5 @@ export async function uploadFile(file: File, { progress }: Sending = {}): Promis
     // (too large for this browser to keep: it lasts as long as the page does)
     return { ok: true, url: URL.createObjectURL(file), name: file.name, note: 'The demo keeps a PDF this large for this visit only: after a reload it is gone.' }
   }
-  return send('file', file, file.name, 'pdf', 'application/pdf', { progress })
+  return send(as, file, file.name, 'pdf', 'application/pdf', { progress })
 }

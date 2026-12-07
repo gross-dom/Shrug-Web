@@ -1,6 +1,6 @@
 import { all, F, files, list, num, str, T, type Row } from './airtable.js'
 import { colourIn, finishIn } from '../../shared/products.js'
-import { forVisitor, mayHave, POINTS_PER_DOLLAR, promoLine, updateOf, VISITOR, type Kind, type Member, type Order, type OrderStatus, type Product, type Promo, type Status, type Update } from '../../shared/rules.js'
+import { forVisitor, mayHave, POINTS_PER_DOLLAR, promoLine, updateOf, VISITOR, type Kind, type Member, type Order, type OrderStatus, type Product, type Promo, type Seer, type Status, type Update } from '../../shared/rules.js'
 
 // The store's shelves and a member's orders, read from Airtable and put into the shapes the rules work with.
 
@@ -113,7 +113,7 @@ export async function updatesForAVisitor(read: Read = all): Promise<Update[]> {
 }
 
 /** The updates a member is shown: every document that is theirs, or listed to everyone, in its order. */
-export function updatesFor(member: Pick<Member, 'roles' | 'funds'>, rows: Row[], orders: Order[]): Update[] {
+export function updatesFor(member: Seer, rows: Row[], orders: Order[]): Update[] {
   return rows
     .map(productOf)
     .filter((product): product is Product => !!product)
