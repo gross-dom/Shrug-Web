@@ -3,7 +3,10 @@
 // the Finder's does on a Mac. A press that became a drag opens nothing. Where everything is is kept for whoever
 // is logged in, in their browser; a visitor's desk is as it comes each time. One icon is never in the line: the
 // Bench folder, which stood by itself in the desk's bottom right corner until it was dragged out of it (Dom, 30 Nov),
-// and whose place Apps took on 1 Dec: it is dragged about the same way.
+// and whose place Apps took on 1 Dec: it is dragged about the same way. And an icon stays where it is put, and no other
+// icon on the desk moves for it (Dom, 8 Dec: "There's some funky behaviour when I move apps around where everything
+// re-designs. Can we not have that behaviour and just let people move apps to wherever they want"): the first time
+// anything is moved, every icon is given the place it is drawn at, and the line down the right is laid out afresh no more.
 //   node layout.cjs http://127.0.0.1:4273/
 const A = require('./lib.cjs')
 const BASE = process.argv[2] || A.BASE
@@ -107,12 +110,14 @@ const check = (name, ok, detail = '') => {
   await dragTo('[data-desk="apps"]', books.x - 30, books.y)
   s = await state()
   check('nor does Apps, which is the desk’s own: dropped on the Dock, it stays on the desk, over the Dock where it was let go', s.dock === dockWas && !/bench|apps/.test(s.dock) && !!bench(s) && !bench(s).corner && Math.abs(bench(s).x - (books.x - 30)) <= 40 && bench(s).y < shelfTop, JSON.stringify({ ...s, shelfTop }))
-  // (and it is never in the line: let go of over the line, it is back in its corner, and the line is as it was)
-  const lineNow = s.line
-  const inLine = await center('[data-desk="portfolio"]')
-  await dragTo('[data-desk="apps"]', inLine.x, inLine.y + 10)
+  // (and let go of on another icon, it is put beside it, on nothing, and the other is where it was: there is no line to
+  // join once anything has been moved. Dom, 8 Dec. Until then it went back to its corner)
+  const portfolioWas = await center('[data-desk="portfolio"]')
+  await dragTo('[data-desk="apps"]', portfolioWas.x, portfolioWas.y + 10)
   s = await state()
-  check('let go of over the line of icons, Apps does not join it: it is back in its corner, by itself', cornered(s) && s.line === lineNow && !/bench|apps/.test(s.line), JSON.stringify(s))
+  const lies = await p.evaluate(() => { const me = document.querySelector('[data-desk="apps"]').getBoundingClientRect(); return [...document.querySelectorAll('.desk-free [data-desk]')].filter((el) => el.dataset.desk !== 'apps').filter((el) => { const r = el.getBoundingClientRect(); return me.left < r.right && me.right > r.left && me.top < r.bottom && me.bottom > r.top }).map((el) => el.dataset.desk) })
+  const portfolioNow = await center('[data-desk="portfolio"]')
+  check('let go of on another icon, Apps is put beside it and lies on nothing, and the other has not moved', !!bench(s) && !bench(s).corner && lies.length === 0 && Math.hypot(bench(s).x - portfolioWas.x, bench(s).y - portfolioWas.y) < 200 && portfolioNow.x === portfolioWas.x && portfolioNow.y === portfolioWas.y && s.line === '', JSON.stringify({ s, lies, portfolioWas, portfolioNow }))
 
   // ---- along the Dock, and out of it
   const last = await center('.dock [data-dock-app="myvip"]')
@@ -187,6 +192,45 @@ const check = (name, ok, detail = '') => {
   check('nothing went wrong on the way', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
   void arranged
   await t.ctx.close()
+
+  // ---- An icon stays where it is put, and nothing else on the desk moves for it (Dom, 8 Dec). On a desk 1440 across, and
+  // on a laptop's, where the line down the right is in two lines: until 8 Dec, one taken out of it laid the rest out afresh
+  // in one. Every icon's box is compared before and after each drag, the first ever among them
+  for (const device of ['desktop', 'laptop']) {
+    t = await A.open(browser, { device, base: BASE, query: 'still&empty' })
+    p = t.page
+    await p.waitForTimeout(1800)
+    const boxes = () => p.evaluate(() => Object.fromEntries([...document.querySelectorAll('.desk [data-desk], .desk-free [data-desk]')].map((el) => { const r = el.getBoundingClientRect(); return [el.dataset.desk, [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)]] })))
+    const view = p.viewportSize()
+    const steps = [
+      ['the first drag ever: Netflix out of the line to the middle of the desk', 'netflix', '[data-desk="netflix"]', { x: 700, y: 300 }],
+      ['Photo Booth off the column up the left', 'photobooth', '[data-desk="photobooth"]', { x: 560, y: 420 }],
+      ['Netflix let go of on the head of the line (Portfolio)', 'netflix', '[data-desk="netflix"]', async () => center('[data-desk="portfolio"]')],
+      ['Mail out of the Dock onto the desk', 'mail', '.dock [data-dock-app="mail"]', { x: 820, y: 220 }],
+      ['YouTube from the line into the Dock', 'youtube', '[data-desk="youtube"]', async () => { const m = await center('.dock [data-dock-app="notes"]'); return { x: m.x + 20, y: m.y } }],
+      ['Apps out of its corner', 'apps', '[data-desk="apps"]', { x: 420, y: 260 }],
+    ]
+    for (const [what, id, sel, to] of steps) {
+      const was = await boxes()
+      const at = typeof to === 'function' ? await to() : to
+      await dragTo(sel, at.x, at.y)
+      const now = await boxes()
+      const moved = Object.keys(was).filter((other) => other !== id && other in now && JSON.stringify(was[other]) !== JSON.stringify(now[other])).map((other) => `${other} ${was[other]} -> ${now[other]}`)
+      const gone = Object.keys(was).filter((other) => other !== id && !(other in now))
+      check(`${device}: ${what}: no other icon on the desk has moved, and none has gone`, moved.length === 0 && gone.length === 0, JSON.stringify({ moved, gone, it: now[id] ?? null }))
+    }
+    const youtube = await p.evaluate(() => !!document.querySelector('.dock [data-dock-app="youtube"]') && !document.querySelector('[data-desk="youtube"]'))
+    check(`${device}: (YouTube is in the Dock, and off the desk)`, youtube)
+    // (the screen made smaller: every icon still on it, its name above the screen's foot)
+    await p.setViewportSize({ width: 820, height: 560 })
+    await p.waitForTimeout(600)
+    const onScreen = await p.evaluate(() => [...document.querySelectorAll('.desk [data-desk], .desk-free [data-desk]')].filter((el) => { const r = el.getBoundingClientRect(); return r.left < 0 || r.top < 28 || r.right > innerWidth || r.bottom > innerHeight }).map((el) => el.dataset.desk))
+    check(`${device}: the screen made smaller, every icon is still on it`, onScreen.length === 0, onScreen.join(' '))
+    await p.setViewportSize({ width: view.width, height: view.height })
+    await p.waitForTimeout(400)
+    check(`${device}: nothing went wrong on the way (an icon stays where it is put)`, A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
+    await t.ctx.close()
+  }
 
   // ---- Carried as a Mac carries an icon to its Dock (Dom, 2 Dec: "Dropping an app into the tray doesn't work
   // properly. The icons should move around it as you move past them and it should be raised/shown in front of the

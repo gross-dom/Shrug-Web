@@ -9,9 +9,11 @@
 // part to the other moves the app, at once on the desk of whoever moved it and nowhere else until it is saved; an
 // app's own pane has the same choice as a pop-up; Save keeps it and History says it, and Put Back stages the
 // reverse; what is saved is everybody's desk; an Editor may move an app too; on the desk, an app's icon let go of on
-// Apps goes into Apps for one of the team (and Settings comes forward with the change to save) and goes back where
-// it was for anyone else; one of the team carries an app out of Apps' panel onto the desk; and an icon let go of on
-// another that stands somewhere of its own is put beside it, never on it.
+// Apps goes into Apps for one of the team and goes back where it was for anyone else; one of the team carries an app
+// out of Apps' panel onto the desk; and an icon let go of on another that stands somewhere of its own is put beside
+// it, never on it. Moved into Apps or out of it on the desk, Settings is not opened (Dom, 8 Dec: "If I drag something
+// out of the Apps folder it shouldn't force load settings"): the desk says so once, in the corner where a notification
+// lands, and pressed, that opens Settings with the move waiting; and no other icon on the desk moves for it.
 //   node settings-places.cjs http://127.0.0.1:4306/
 const A = require('./lib.cjs')
 const path = require('path')
@@ -96,6 +98,12 @@ const AXE = (() => {
   /** The other icons on the desk that one lies on, by id. */
   const liesOn = (p, id) => p.evaluate((id) => { const me = document.querySelector(`[data-desk="${id}"]`)?.getBoundingClientRect(); if (!me) return ['(not on the desk)']; return [...document.querySelectorAll('.desk [data-desk], .desk-free [data-desk]')].filter((el) => el.dataset.desk !== id).filter((el) => { const r = el.getBoundingClientRect(); return me.left < r.right && me.right > r.left && me.top < r.bottom && me.bottom > r.top }).map((el) => el.dataset.desk) }, id)
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
+  /** Every icon on the desk, by id: where it is drawn. */
+  const spots = (p) => p.evaluate(() => Object.fromEntries([...document.querySelectorAll('.desk [data-desk], .desk-free [data-desk]')].map((el) => { const r = el.getBoundingClientRect(); return [el.dataset.desk, [Math.round(r.left), Math.round(r.top)]] })))
+  /** The icons that are somewhere else than they were, but for the ones named. */
+  const shifted = (was, now, ...but) => Object.keys(was).filter((id) => !but.includes(id) && id in now && !same(was[id], now[id])).map((id) => `${id} ${was[id]} -> ${now[id]}`)
+  /** What the desk says in its corner of a move into Apps or out of it. */
+  const note = (p) => p.evaluate(() => { const n = document.querySelector('.desk-note[data-moved]'); if (!n) return null; const b = n.querySelector('b').textContent; return `${n.dataset.moved}: ${b} | ${n.querySelector('[role="status"]').textContent.slice(b.length).trim()}` })
   const posted = (p) => {
     const seen = []
     p.on('request', (r) => (r.method() !== 'GET' || /\/api\//.test(new URL(r.url()).pathname)) && seen.push(`${r.method()} ${r.url().slice(0, 90)}`))
@@ -181,22 +189,36 @@ const AXE = (() => {
   apps = await middle(p, '[data-desk="apps"] .desk__icon')
   await p.locator(`${W} button[aria-label^="Close"]`).click(); await p.waitForTimeout(600)
   check('(Settings is shut, for the desk to be worked)', (await p.locator(`${W}[data-open]`).count()) === 0)
+  let was = await spots(p)
   await carry(p, '[data-desk="write"] .desk__icon', apps.x, apps.y)
+  let moved = shifted(was, await spots(p), 'write')
+  const into = await note(p)
   desk = await out(p)
   held = await inApps(p)
-  check('one of the team lets Write go on Apps: it is in Apps, and off the desktop', !desk.desk.includes('write') && held.includes('write'), JSON.stringify({ desk: desk.desk, held }))
-  check('…and Settings comes forward with the move waiting to be saved', (await p.locator(`${W}[data-open]`).count()) === 1 && (await unsavedBar(p)) === '1 change not saved [Discard | Save]' && (await parts(p)).apps.apps.includes('Write'), JSON.stringify(await unsavedBar(p)))
+  check('one of the team lets Write go on Apps: it is in Apps, and off the desktop, and no other icon on the desk has moved', !desk.desk.includes('write') && held.includes('write') && moved.length === 0, JSON.stringify({ desk: desk.desk, held, moved }))
+  check('…Settings is not opened for it (Dom, 8 Dec): the desk says, once, in its corner, that it is in Apps for them until it is saved in Settings', (await p.locator(`${W}[data-open]`).count()) === 0 && into === 'write: Write is in Apps | Only for you for now. Save it in Settings to move it for everyone.', JSON.stringify({ into }))
+  await p.locator('.desk-note[data-moved]').click()
+  await p.waitForSelector(`${W}[data-open] [data-sets-unsaved]`, { timeout: 15000 }); await p.waitForTimeout(600)
+  check('…pressed, the note opens Settings, with the move waiting to be saved', (await p.locator(`${W}[data-open]`).count()) === 1 && (await unsavedBar(p)) === '1 change not saved [Discard | Save]' && (await parts(p)).apps.apps.includes('Write') && (await note(p)) === null, JSON.stringify(await unsavedBar(p)))
   await p.locator(`${W} [data-sets-discard]`).click(); await p.waitForTimeout(500)
   check('…Discard puts it back out', (await out(p)).desk.includes('write'))
-  // (out of Apps: its panel let down, Song pressed and carried out onto the desk)
+  // (out of Apps: Settings shut, its panel let down, Song pressed and carried out onto the desk)
+  await p.locator(`${W} button[aria-label^="Close"]`).click(); await p.waitForTimeout(600)
+  was = await spots(p)
   await A.apps(p)
   await p.waitForSelector('.appsp__panel .appsp__app[data-apps="spotify"]', { timeout: 8000 })
   await p.waitForTimeout(400)
   await carry(p, '.appsp__panel .appsp__app[data-apps="spotify"]', 520, 200)
   desk = await out(p)
   const song = await boxOf(p, 'spotify')
-  check('one of the team carries Song out of Apps: the panel goes, and Song is on the desktop where it was let go of', (await p.locator('.appsp__panel').count()) === 0 && desk.desk.includes('spotify') && !!song && Math.abs(song.x + song.w / 2 - 520) < 60 && Math.abs(song.y + song.h / 2 - 200) < 60, JSON.stringify({ song, desk: desk.desk }))
-  check('…it is a move waiting to be saved, under Public Apps', (await unsavedBar(p)) === '1 change not saved [Discard | Save]' && (await parts(p)).desk.apps.includes('Song'), JSON.stringify(await unsavedBar(p)))
+  moved = shifted(was, await spots(p), 'spotify')
+  check('one of the team carries Song out of Apps: the panel goes, and Song is on the desktop where it was let go of, and no other icon on the desk has moved', (await p.locator('.appsp__panel').count()) === 0 && desk.desk.includes('spotify') && !!song && Math.abs(song.x + song.w / 2 - 520) < 60 && Math.abs(song.y + song.h / 2 - 200) < 60 && moved.length === 0, JSON.stringify({ song, desk: desk.desk, moved }))
+  const outOf = await note(p)
+  check('…Settings is not opened for it (Dom, 8 Dec: "If I drag something out of the Apps folder it shouldn’t force load settings"): the desk says, once, that it is out of Apps on their desk until it is saved in Settings', (await p.locator(`${W}[data-open]`).count()) === 0 && outOf === 'spotify: Song is out of Apps | On your desk for now. Save it in Settings to move it for everyone.', JSON.stringify({ outOf }))
+  await p.waitForTimeout(7000)
+  check('…the note goes by itself, and Settings stays shut', (await note(p)) === null && (await p.locator(`${W}[data-open]`).count()) === 0 && !!(await boxOf(p, 'spotify')))
+  await fromSheet(p)
+  check('…opened, Settings has it as a move waiting to be saved, under Public Apps', (await unsavedBar(p)) === '1 change not saved [Discard | Save]' && (await parts(p)).desk.apps.includes('Song'), JSON.stringify(await unsavedBar(p)))
   await p.locator(`${W} [data-sets-save]`).click(); await p.waitForTimeout(900)
   stored = await kept(p)
   check('…and saved, it is kept with the rest', same(stored?.place, { halloffame: 'apps', weather: 'desk', spotify: 'desk' }), JSON.stringify(stored?.place))

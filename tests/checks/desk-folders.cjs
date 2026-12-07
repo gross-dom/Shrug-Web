@@ -120,7 +120,8 @@ const check = (name, ok, detail = '') => {
     await p.waitForSelector('.desk-menu', { timeout: 5000 })
     const menu = await p.evaluate(() => { const m = document.querySelector('.desk-menu'); return { role: m.getAttribute('role'), named: m.getAttribute('aria-label'), items: [...m.querySelectorAll('[role="menuitem"]')].map((b) => b.textContent).join(' | '), keys: document.activeElement?.textContent ?? null } })
     // (and, under a rule, a Mac's next two: Dom, 3 Dec, "Add Get Info (About Shrug) and Change Wallpaper options to right click")
-    check(`${look}: a right click on the bare desk lets the desk’s menu down where it was pressed: a menu, with New Folder, Get Info and Change Wallpaper, and the keyboard on its first`, menu.role === 'menu' && menu.items === 'New Folder | Get Info | Change Wallpaper' && menu.keys === 'New Folder', JSON.stringify(menu))
+    // (and under them Organise Desktop: Dom, 8 Dec)
+    check(`${look}: a right click on the bare desk lets the desk’s menu down where it was pressed: a menu, with New Folder, Get Info, Change Wallpaper and Organise Desktop, and the keyboard on its first`, menu.role === 'menu' && menu.items === 'New Folder | Get Info | Change Wallpaper | Organise Desktop' && menu.keys === 'New Folder', JSON.stringify(menu))
     await axe(`${look}: the desk’s menu`, '.desk-menu')
     await p.keyboard.press('Enter')
     await p.waitForSelector('.desk__rename', { timeout: 5000 })
@@ -163,15 +164,20 @@ const check = (name, ok, detail = '') => {
     const renamed = (await folders()).drawn[0]
     check(`${look}: Rename makes its name a field again: Escape keeps the name it had, an empty name is “untitled folder”, and Return keeps what was typed`, kept === 'Reading' && emptied === 'untitled folder' && renamed.name === 'Papers' && renamed.says === 'Papers, folder', JSON.stringify({ kept, emptied, renamed: renamed.name }))
 
-    // ---- From the desk's own menu in the bar: a second one, at the end of the line down the right
+    // ---- From the desk's own menu in the bar: a second one, at the end of the line down the right. (Since a folder was
+    // made, every icon on the desk has a place of its own and there is no line to join: it is in the first place down
+    // the right that nothing is on, under Write, the last of the line, and nothing else moves. Dom, 8 Dec)
     if (first) {
+      const before = await p.evaluate(() => Object.fromEntries([...document.querySelectorAll('[data-desk]')].map((el) => { const r = el.getBoundingClientRect(); return [el.dataset.desk, `${Math.round(r.left)},${Math.round(r.top)}`] })))
       await p.locator('[data-menu-title="app"]').click()
       await p.locator('[data-menu="app"] [data-menu-item]', { hasText: 'New Folder' }).click()
       await p.waitForSelector('.desk__rename', { timeout: 5000 })
       await p.keyboard.press('Enter')
       await p.waitForTimeout(300)
       f = await folders()
-      check('the desk’s own menu in the bar has New Folder too (with no window open): another, “untitled folder”, at the end of the line down the right; names may repeat', f.drawn.length === 2 && f.drawn.some((d) => d.name === 'untitled folder' && d.inLine) && f.desk.indexOf(f.drawn.find((d) => d.inLine).id) === f.desk.indexOf(A.DESK[A.DESK.length - 1][0]) + 1, JSON.stringify(f))
+      const second = f.drawn.find((d) => d.name === 'untitled folder')
+      const placed = await p.evaluate(([id, last, before]) => { const a = document.querySelector(`[data-desk="${id}"]`)?.getBoundingClientRect(); const w = document.querySelector(`[data-desk="${last}"]`).getBoundingClientRect(); return a ? { under: Math.abs(a.left - w.left) <= 1 && a.top >= w.bottom && a.top - w.bottom < 24, moved: Object.entries(before).filter(([k, v]) => { const r = document.querySelector(`[data-desk="${k}"]`)?.getBoundingClientRect(); return !r || `${Math.round(r.left)},${Math.round(r.top)}` !== v }).map(([k]) => k) } : null }, [second?.id, A.DESK[A.DESK.length - 1][0], before])
+      check('the desk’s own menu in the bar has New Folder too (with no window open): another, “untitled folder”, under the last of the line down the right, and nothing else moved; names may repeat', f.drawn.length === 2 && !!second && !second.inLine && placed?.under === true && placed.moved.length === 0, JSON.stringify({ drawn: f.drawn, placed }))
     }
     await away()
 
@@ -309,7 +315,9 @@ const check = (name, ok, detail = '') => {
     await p.locator('.desk-menu [role="menuitem"]', { hasText: 'Delete Folder' }).click()
     await p.waitForTimeout(900)
     f = await folders()
-    check(`${look}: Delete Folder while its window is open closes the window, takes the folder away, and YouTube, which was in it, is back on the desk, in the line`, (await p.locator(`${FW}[data-open]`).count()) === 0 && !f.drawn.some((d) => d.id === made.id) && (await p.locator('.desk [data-desk="youtube"]').count()) === 1, JSON.stringify(f))
+    // (in the first place down the right that nothing is on, since everything on the desk has a place of its own: Dom, 8 Dec)
+    const back = await p.evaluate(() => { const me = document.querySelector('[data-desk="youtube"]')?.getBoundingClientRect(); return me ? [...document.querySelectorAll('[data-desk]')].filter((el) => el.dataset.desk !== 'youtube').filter((el) => { const r = el.getBoundingClientRect(); return me.left < r.right && me.right > r.left && me.top < r.bottom && me.bottom > r.top }).map((el) => el.dataset.desk) : null })
+    check(`${look}: Delete Folder while its window is open closes the window, takes the folder away, and YouTube, which was in it, is back on the desk, down the right, on nothing`, (await p.locator(`${FW}[data-open]`).count()) === 0 && !f.drawn.some((d) => d.id === made.id) && Array.isArray(back) && back.length === 0, JSON.stringify({ f, back }))
     // (and the desk's own folders open what they always did: Portfolio the Finder on the portfolio, Wallpapers its window)
     if (first) {
       await p.locator('[data-desk="portfolio"]').focus()
@@ -332,6 +340,9 @@ const check = (name, ok, detail = '') => {
   await p.goto(`${BASE}?still&empty`, { waitUntil: 'load' })
   await p.waitForSelector('[data-desk="apps"]', { timeout: 20000 })
   await p.waitForTimeout(1500)
+  /** Every icon on the desk, by id: where it is drawn. */
+  const deskAt = () => p.evaluate(() => Object.fromEntries([...document.querySelectorAll('.desk [data-desk], .desk-free [data-desk]')].map((el) => { const r = el.getBoundingClientRect(); return [el.dataset.desk, `${Math.round(r.left)},${Math.round(r.top)}`] })))
+  const asCame = await deskAt()
   const inFront = () => p.evaluate(() => ({ app: document.querySelector('.wf[data-active]')?.dataset.app ?? null, menu: document.querySelectorAll('.desk-menu').length }))
   await p.mouse.click(700, 420, { button: 'right' })
   await p.waitForSelector('.desk-menu', { timeout: 5000 })
@@ -341,7 +352,7 @@ const check = (name, ok, detail = '') => {
   await p.keyboard.press('Enter')
   await p.waitForTimeout(900)
   const info = await inFront()
-  check('the bare desk’s menu has a rule under New Folder, then Get Info and Change Wallpaper; the arrow goes to Get Info, and Enter on it opens About Shrug in front and puts the menu away', ruled === 'New Folder | — | Get Info | Change Wallpaper' && second === 'Get Info' && info.app === 'about' && info.menu === 0 && (await p.locator('.wf[data-app="about"][data-open]').count()) === 1, JSON.stringify({ ruled, second, info }))
+  check('the bare desk’s menu has a rule under New Folder, then Get Info and Change Wallpaper, and under Change Wallpaper, Organise Desktop; the arrow goes to Get Info, and Enter on it opens About Shrug in front and puts the menu away', ruled === 'New Folder | — | Get Info | Change Wallpaper | Organise Desktop' && second === 'Get Info' && info.app === 'about' && info.menu === 0 && (await p.locator('.wf[data-app="about"][data-open]').count()) === 1, JSON.stringify({ ruled, second, info }))
   await p.locator('.wf[data-app="about"] button[aria-label^="Close"]').click({ force: true })
   await p.waitForTimeout(600)
   await p.mouse.click(700, 420, { button: 'right' })
@@ -357,6 +368,46 @@ const check = (name, ok, detail = '') => {
   const onIcon = await p.evaluate(() => [...document.querySelectorAll('.desk-menu [role="menuitem"]')].map((b) => b.textContent).join(' | '))
   check('an icon’s own menu does not have them: Open, and New Folder', onIcon === 'Open | New Folder', onIcon)
   await p.keyboard.press('Escape')
+  await away()
+
+  // ---- Organise Desktop (Dom, 8 Dec: "Add 'Organise Desktop' inside the right click desktop options below Change Wallpaper
+  // which organises the apps"): the desk moved about (a folder made, Write put in it, Netflix, Apps and Photo Booth dragged
+  // about, Mail taken out of the Dock), then put back as it comes: every icon where it came, what has come out onto the
+  // desk after the line's own, then the folder; nothing taken off the desk, the Dock as it is, the folder still holding Write
+  await p.mouse.click(640, 300, { button: 'right' })
+  await p.locator('.desk-menu [role="menuitem"]', { hasText: 'New Folder' }).click()
+  await p.waitForSelector('.desk__rename', { timeout: 5000 })
+  await p.keyboard.type('Kept')
+  await p.keyboard.press('Enter')
+  await p.waitForTimeout(300)
+  const kept = (await folders()).drawn.find((d) => d.name === 'Kept')
+  await carry('[data-desk="write"] .desk__icon', `[data-folder="${kept.id}"] .desk__icon`)
+  await carry('[data-desk="netflix"] .desk__icon', { x: 900, y: 520 })
+  await carry('[data-desk="apps"] .desk__icon', { x: 420, y: 360 })
+  await carry('[data-desk="photobooth"] .desk__icon', { x: 1000, y: 260 })
+  await carry('.dock [data-dock-app="mail"]', { x: 560, y: 560 })
+  await away()
+  const moved = await deskAt()
+  const dockThen = (await folders()).dock
+  const spot = await bare()
+  await p.mouse.click(spot.x, spot.y, { button: 'right' })
+  await p.waitForSelector('.desk-menu', { timeout: 5000 })
+  await p.locator('.desk-menu [role="menuitem"]', { hasText: 'Organise Desktop' }).click()
+  await p.waitForTimeout(700)
+  const tidy = await deskAt()
+  const tidied = await folders()
+  const same = Object.keys(asCame).filter((id) => id !== 'write').filter((id) => tidy[id] !== asCame[id]).map((id) => `${id} ${asCame[id]} -> ${tidy[id]}`)
+  const order = await p.evaluate(() => [...document.querySelectorAll('.desk [data-desk]')].map((el) => el.dataset.desk).join(' '))
+  check('the desk moved about first: Netflix, Apps and Photo Booth are not where they came, and Mail is on the desk', moved.netflix !== asCame.netflix && moved.apps !== asCame.apps && moved.photobooth !== asCame.photobooth && !!moved.mail, JSON.stringify(moved))
+  check('Organise Desktop puts every icon back where it came, Apps in its corner and the three up the left over it', same.length === 0 && (await p.locator('.desk-free .desk__cell[data-corner="left"] [data-desk="apps"]').count()) === 1, same.join(' | '))
+  check('…and what has come onto the desk since is in the line down the right after its own, where Write stood, then the folder, under it; nothing is taken off the desk', order === `${A.DESK.map(([id]) => id).filter((id) => id !== 'write').join(' ')} mail ${kept.id}` && tidy.mail === asCame.write, JSON.stringify({ order, mail: tidy.mail, write: asCame.write }))
+  check('…the Dock is as it was, and the folder still holds Write', tidied.dock === dockThen && !/mail/.test(tidied.dock) && JSON.stringify(tidied.kept?.folders?.find((k) => k.id === kept.id)?.items) === '["write"]' && !tidied.desk.includes('write'), JSON.stringify({ dock: tidied.dock, dockThen, kept: tidied.kept }))
+  // (and the next drag leaves the rest where Organise Desktop put them)
+  const tidyNow = await deskAt()
+  await carry('[data-desk="youtube"] .desk__icon', { x: 860, y: 300 })
+  const after = await deskAt()
+  const shifted = Object.keys(tidyNow).filter((id) => id !== 'youtube' && after[id] !== tidyNow[id])
+  check('…and after it, an icon dragged moves nothing else', shifted.length === 0, shifted.join(' '))
   check('nothing went wrong on the way (the desk’s menu)', A.wrong(t).length === 0, A.wrong(t).join(' | '))
   await t.ctx.close()
 
