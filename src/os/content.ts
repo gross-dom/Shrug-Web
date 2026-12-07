@@ -221,6 +221,20 @@ export function addItem(id: string, begun: Record<string, Value> = {}): string |
   setList(id, [...list, item])
   return item.id
 }
+/** A new thing filled in by an importer (src/os/importers.ts: a post read from X, a note read from a PDF), first
+ * in its list or at its foot: its id. It may be given an id of its own (a post's number), and is then refused if
+ * one with that id is there already. It goes in even where the list is closed to the plain Add, as the importer
+ * is how that list is added to. Null where it cannot go in. */
+export function addFilled(id: string, values: Record<string, Value>, { first = false, as }: { first?: boolean; as?: string } = {}): string | null {
+  const collection = collectionOf(id)
+  const list = listOf(id)
+  if (!collection || list.length >= collection.most || !mine()) return null
+  const item = newItem(collection, as ?? `n${Date.now().toString(36)}${(made++).toString(36)}${Math.random().toString(36).slice(2, 6)}`)
+  if (list.some((one) => one.id === item.id)) return null
+  for (const field of collection.fields) if (field.id in values) item[field.id] = values[field.id]!
+  setList(id, first ? [item, ...list] : [...list, item])
+  return item.id
+}
 export const setField = (id: string, item: string, field: string, value: Value) => setList(id, listOf(id).map((one) => (one.id === item ? { ...one, [field]: value } : one)))
 export const setShown = (id: string, item: string, shown: boolean) => setList(id, listOf(id).map((one) => (one.id === item ? { ...one, shown } : one)))
 export const removeItem = (id: string, item: string) => setList(id, listOf(id).filter((one) => one.id !== item))

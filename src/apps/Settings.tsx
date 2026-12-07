@@ -16,6 +16,7 @@ import { focusWindow, openApp } from '../os/wm'
 import { EraNotYet } from './EraNotYet'
 import { folded } from './fold'
 import { Asking, ItemPane, ItemsBox } from './settings-items'
+import { Importing } from './settings-importers'
 // (the store's products, kept in Airtable: settings-products.tsx)
 import { ProductPane, ProductsBox, type ProductOpen } from './settings-products'
 import { isProductApp } from '../../store/shared/products'
@@ -541,6 +542,7 @@ function Body() {
       <Published />
       <Unsaved />
       <Asking />
+      <Importing />
     </Window>
   )
 }

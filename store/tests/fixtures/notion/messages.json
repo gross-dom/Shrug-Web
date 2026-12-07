@@ -1,0 +1,31 @@
+{
+  "_": "Hand-made, as Notion's published page answers /api/v3/loadCachedPageChunkV2: a page of messages written the ways store/shared/notion.ts reads. The people are made up.",
+  "recordMap": {
+    "block": {
+      "01234567-89ab-cdef-0123-456789abcdef": { "value": { "value": { "id": "01234567-89ab-cdef-0123-456789abcdef", "type": "page", "alive": true, "properties": { "title": [["Demo Day Socks"]] }, "content": ["b-01", "b-02", "b-03", "b-04", "b-05", "b-06", "b-07", "b-08", "b-09", "b-10", "b-11", "b-12", "b-13", "b-14", "b-15", "b-16", "b-17", "b-18"] } } },
+      "b-01": { "value": { "value": { "id": "b-01", "type": "text", "properties": { "title": [["Sam Example: LOL THANKS @SHRUGCAP"]] } } } },
+      "b-02": { "value": { "value": { "id": "b-02", "type": "text", "properties": { "title": [["and the stickers too"]] } } } },
+      "b-03": { "value": { "value": { "id": "b-03", "type": "text" } } },
+      "b-04": { "value": { "value": { "id": "b-04", "type": "text", "properties": { "title": [["Alex Example", [["b"]]]] } } } },
+      "b-05": { "value": { "value": { "id": "b-05", "type": "text", "properties": { "title": [["Well played, "], ["@ShrugCap", [["a", "https://x.com/ShrugCap"]]], [", well played."]] } } } },
+      "b-06": { "value": { "value": { "id": "b-06", "type": "image", "properties": { "source": [["https://example.com/a.png"]] } } } },
+      "b-07": { "value": { "value": { "id": "b-07", "type": "bulleted_list", "properties": { "title": [["See https://shrug.vc/drops for the rest"]] } } } },
+      "b-08": { "value": { "value": { "id": "b-08", "type": "divider" } } },
+      "b-09": { "value": { "value": { "id": "b-09", "type": "text", "properties": { "title": [["https://x.com/jack/status/20"]] } } } },
+      "b-10": { "value": { "value": { "id": "b-10", "type": "sub_header", "properties": { "title": [["Robin Example"]] } } } },
+      "b-11": { "value": { "value": { "id": "b-11", "type": "quote", "properties": { "title": [["Where do I get a pair?"]] } } } },
+      "b-12": { "value": { "value": { "id": "b-12", "type": "toggle", "properties": { "title": [["Shrug: Soon."]] }, "content": ["b-12a"] } } },
+      "b-12a": { "value": { "value": { "id": "b-12a", "type": "text", "properties": { "title": [["Very soon."]] } } } },
+      "b-13": { "value": { "value": { "id": "b-13", "type": "page", "properties": { "title": [["Another page"]] }, "content": ["b-13a"] } } },
+      "b-13a": { "value": { "value": { "id": "b-13a", "type": "text", "properties": { "title": [["Not read: Another page's own words"]] } } } },
+      "b-14": { "value": { "value": { "id": "b-14", "type": "text", "alive": false, "properties": { "title": [["Deleted: never read"]] } } } },
+      "b-15": { "value": { "value": { "id": "b-15", "type": "header", "properties": { "title": [["This heading is far too long to be anybody's name at all, so it is passed by."]] } } } },
+      "b-16": { "value": { "value": { "id": "b-16", "type": "text", "properties": { "title": [["10:30: the time is not a name"]] } } } },
+      "b-17": { "value": { "value": { "id": "b-17", "type": "column_list", "content": ["b-17a"] } } },
+      "b-17a": { "value": { "value": { "id": "b-17a", "type": "column", "content": ["b-17b"] } } },
+      "b-17b": { "value": { "value": { "id": "b-17b", "type": "to_do", "properties": { "title": [["Me: inside two columns"]] } } } },
+      "b-18": { "value": { "value": { "id": "b-18", "type": "text", "properties": { "title": [["Sam Example: Look at "], ["this post", [["a", "https://x.com/jack/status/20"]]]] } } } }
+    }
+  },
+  "cursors": []
+}

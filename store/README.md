@@ -872,7 +872,7 @@ The lists, as they stand:
 | Portfolio | `finder.companies` | yes | Name, Vertical, Link, Line, What became of it |
 | Portfolio | `finder.verticals` | no | Name |
 | Case Studies | `terminal.studies` | yes | Name, Public, Link |
-| Hall of Fame | `halloffame.posts` | no | Filed under (and, said only: Posted by, It begins) |
+| Hall of Fame | `halloffame.posts` | by its link only (“+ Add Tweet…”, below) | Filed under (and, said only: Posted by, It begins; and the post itself, as `data`) |
 | Song | `spotify.episodes` | yes | List, Spotify link, Title, Show, Date, Length, Cover |
 | Song | `spotify.playlists` | yes | Spotify link, Name, Line, Cover |
 | Weather | `weather.places` | yes | Name, Latitude, Longitude, Time zone, Forecast from |
@@ -896,6 +896,42 @@ at the same moment, Put Back, and that no address is ever written. `tests/postgr
 statements the lists added against a real PostgreSQL. On the desk's side, `tests/checks/settings-items.cjs`
 works the window in the demo and `tests/checks/settings-items-live.cjs` a live build against a stand-in for
 this door.
+
+### Settings' importers, on the server
+
+Two doors read something whole for the team to add to a list, so that it is not typed out (Dom, 7 Dec). Neither
+keeps anything: what they answer is the team's draft in the window until it is saved through `/api/content`,
+which weighs it again. Both are the team's alone (`api/_lib/team.ts`, as `api/content.ts` asks it: anyone else
+is answered 403 `forbidden`, all alike) and are asked by GET with the link as `?url=`. A Notes PDF is the third
+importer and has no door: it is read in the browser and nothing is uploaded.
+
+- **`GET /api/tweet?url=<a post's link on x.com or twitter.com, or its number>`** ("a +add tweet button that
+  lets the user link to the tweet"): `api/tweet.ts` reads that one post from X's public feed for embedded posts
+  (`cdn.syndication.twimg.com`, the one `tools/modretro-tweets.mjs` reads: no account, no key; never a copy of X
+  elsewhere), once, as `Mozilla/5.0 (compatible; site-build)`, and no two within a second, and answers
+  `{ post }`, set out as the Hall of Fame sets out its posts (`shared/tweet.ts`, which the tool now reads too),
+  its pictures and its video left on X at their https addresses. Or 400 `link` (not a post's link), 404 `gone`
+  (private, taken down, or never there) or 502 `x` (X did not answer), each with `says`, in words for the sheet.
+- **A post in a saved list** is a field of a kind of its own, `data` (`shared/content.ts`): JSON words the form does not show, weighed by
+  the field's own `check` (`postIn`: only what a post has, its words and pictures within their sizes, every
+  picture and video on `pbs.twimg.com` or `video.twimg.com` over https, links in its words to the web alone)
+  and no more than 16,000 characters. Empty for the posts the site was built with. So the Hall of Fame's list is
+  still one list, saved, in History and put back like the others; it may hold 200 posts, and all of it 400,000
+  characters, which is a hundred or so posts added by their links (one is 600 to 1,500 characters) beside the
+  ones it was built with.
+- **`GET /api/notion?url=<a published Notion page's link>`** ("if it's not on iMessage it should be through a
+  Notion page"): `api/notion.ts` reads the page as Notepad reads its pages (`api/_lib/notion-pages.js`,
+  `pageRecords`) and answers `{ title, messages: [{ by, text, runs, post?, me? }], passed }`: the messages in
+  the page's order, who said each and what (`runs`: the same, with its links), and how many blocks were not a
+  message. Or 400 `link`, 404 `gone` (not published to the web), 502 `notion`. How a page is read is
+  `shared/notion.ts`: a line "Name: message"; or a name alone on its line, in bold or as a heading, over the
+  lines that person said; a post's link alone on a line is kept as a post; a divider ends whoever was speaking;
+  "Shrug" or "Me" is Shrug's own. Up to 500 messages of 2,000 characters each.
+
+`tests/importers.mjs` holds both doors against stand-ins, with five real posts as X's feed answered them on 7
+Dec (`tests/fixtures/tweets`) and a Notion page made by hand (`tests/fixtures/notion`): who is answered, links
+that are not one, the post set out exactly as the Hall of Fame's own were, a post gone and X down, fourteen ways
+a post is not kept, and the page read as above. `tests/checks/settings-importers.cjs` works the window in the demo.
 
 ## The store's products, on the server
 

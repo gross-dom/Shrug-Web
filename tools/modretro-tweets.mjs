@@ -35,6 +35,8 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+// (a file in TypeScript, which Node reads as it is from 22.18)
+import { AGENT, feedOf, postOf } from '../store/shared/tweet.ts'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const cache = process.argv[2]
@@ -43,17 +45,13 @@ const folder = hall ? 'hall' : 'modretro'
 const pictures = join(root, 'public', folder)
 mkdirSync(pictures, { recursive: true })
 
-const AGENT = 'Mozilla/5.0 (compatible; site-build)'
 const get = (url) => execFileSync('curl', ['-sS', '-f', '-m', '40', '-A', AGENT, url], { maxBuffer: 64e6 })
 const wait = (ms) => new Promise((done) => setTimeout(done, ms))
-
-/** The feed asks for a token made from the post's number, as X's own embed makes it. */
-const token = (id) => ((Number(id) / 1e15) * Math.PI).toString(36).replace(/(0+|\.)/g, '')
 
 async function read(id) {
   const kept = cache && join(cache, `${id}.json`)
   if (kept && existsSync(kept)) return JSON.parse(readFileSync(kept, 'utf8'))
-  const body = get(`https://cdn.syndication.twimg.com/tweet-result?id=${id}&lang=en&token=${token(id)}`).toString('utf8')
+  const body = get(feedOf(id)).toString('utf8')
   if (kept) writeFileSync(kept, body)
   await wait(1000)
   return JSON.parse(body)
@@ -66,143 +64,8 @@ function picture(name, url) {
   return `/${folder}/${name}`
 }
 
-const plain = (text) =>
-  text
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&amp;/g, '&')
-
-/** Where an answer's own words begin: after the names it is addressed to. */
-function begins(post) {
-  const chars = Array.from(post.text ?? '')
-  let from = 0
-  if (post.in_reply_to_screen_name)
-    for (const m of [...(post.entities?.user_mentions ?? [])].sort((a, b) => a.indices[0] - b.indices[0])) {
-      if (chars.slice(from, m.indices[0]).join('').trim()) break
-      from = m.indices[1]
-    }
-  return from
-}
-
-/** What a post says, as runs of words: plain, or leading somewhere (a person, a tag, a page). */
-function words(post, drop = []) {
-  const chars = Array.from(post.text ?? '')
-  const e = post.entities ?? {}
-  // (where the words begin and end is worked out from what is in them, and not from the feed's own account of
-  //  it, which is out by a few letters after an emoji and in a post that is quoted: an answer begins after
-  //  the names it is addressed to, and the address of a picture or of the post it quotes is taken out below)
-  const from = begins(post)
-  const to = chars.length
-  const marks = [
-    ...(e.user_mentions ?? []).map((m) => ({ at: m.indices, t: `@${m.screen_name}`, to: `https://x.com/${m.screen_name}` })),
-    ...(e.hashtags ?? []).map((h) => ({ at: h.indices, t: `#${h.text}`, to: `https://x.com/hashtag/${encodeURIComponent(h.text)}` })),
-    ...(e.symbols ?? []).map((s) => ({ at: s.indices, t: `$${s.text}`, to: `https://x.com/search?q=${encodeURIComponent(`$${s.text}`)}` })),
-    ...(e.urls ?? []).map((u) => (drop.some((gone) => u.expanded_url.includes(gone)) ? { at: u.indices, t: '' } : { at: u.indices, t: u.display_url, to: u.expanded_url.replace(/^http:\/\/x\.com/, 'https://x.com') })),
-    ...(e.media ?? []).map((m) => ({ at: m.indices, t: '' })),
-  ]
-    .filter((m) => m.at[0] >= from && m.at[1] <= to)
-    .sort((a, b) => a.at[0] - b.at[0])
-  const runs = []
-  const say = (t, link) => {
-    if (!t) return
-    const last = runs[runs.length - 1]
-    if (!link && last && !last.to) last.t += t
-    else runs.push(link ? { t, to: link } : { t })
-  }
-  let at = from
-  for (const mark of marks) {
-    say(plain(chars.slice(at, mark.at[0]).join('')))
-    say(mark.t, mark.to)
-    at = mark.at[1]
-  }
-  say(plain(chars.slice(at, to).join('')))
-  // (no space left hanging where a link was taken out of the end)
-  if (runs.length && !runs[runs.length - 1].to) runs[runs.length - 1].t = runs[runs.length - 1].t.replace(/\s+$/, '')
-  if (runs.length && !runs[0].to) runs[0].t = runs[0].t.replace(/^\s+/, '')
-  return runs.filter((run) => run.t)
-}
-
-function person(user) {
-  const badge = user.verified_type === 'Business' ? 'gold' : user.verified_type === 'Government' ? 'grey' : user.is_blue_verified || user.verified ? 'blue' : undefined
-  return {
-    name: user.name,
-    handle: user.screen_name,
-    picture: picture(`a-${user.id_str}.jpg`, user.profile_image_url_https.replace(/_normal(\.\w+)$/, '_x96$1')),
-    ...(badge ? { badge } : null),
-    ...(user.profile_image_shape === 'Square' ? { square: true } : null),
-  }
-}
-
-/** A post's pictures and videos. One alone is kept large; several are kept at the size a grid shows them. */
-function media(post) {
-  const all = post.mediaDetails ?? []
-  return all.map((m) => {
-    const key = m.media_url_https
-      .split('/')
-      .pop()
-      .replace(/\.\w+$/, '')
-    const base = m.media_url_https.replace(/\.\w+$/, '')
-    const size = all.length === 1 && m.type === 'photo' ? 'medium' : 'small'
-    const still = picture(`m-${key}-${size}.webp`, `${base}?format=webp&name=${size}`)
-    const shape = { w: m.original_info?.width ?? 16, h: m.original_info?.height ?? 9 }
-    if (m.type === 'photo') return { kind: 'photo', src: still, ...shape, ...(m.ext_alt_text ? { alt: m.ext_alt_text } : null) }
-    // (a video: the file that plays anywhere, as sharp as 720 lines and no sharper)
-    const files = (m.video_info?.variants ?? []).filter((v) => v.content_type === 'video/mp4').sort((a, b) => (a.bitrate ?? 0) - (b.bitrate ?? 0))
-    const file = [...files].reverse().find((v) => (v.bitrate ?? 0) <= 2_600_000) ?? files[0]
-    const [aw, ah] = m.video_info?.aspect_ratio ?? [shape.w, shape.h]
-    return { kind: m.type === 'animated_gif' ? 'gif' : 'video', src: still, w: aw, h: ah, video: file?.url, ...(m.video_info?.duration_millis ? { seconds: Math.round(m.video_info.duration_millis / 1000) } : null) }
-  })
-}
-
-function shaped(post, { whole }) {
-  const by = person(post.user)
-  const url = `https://x.com/${post.user.screen_name}/status/${post.id_str}`
-  const quoted = post.quoted_tweet
-  const article = post.article
-  const drop = [...(quoted ? [`/status/${quoted.id_str}`] : []), ...(article ? ['/i/article/'] : [])]
-  // (who a reply answers: the people named before what it says)
-  const from = begins(post)
-  const replyTo = post.in_reply_to_screen_name ? [...new Set([post.in_reply_to_screen_name, ...(post.entities?.user_mentions ?? []).filter((m) => m.indices[1] <= from).map((m) => m.screen_name)])] : undefined
-  const out = {
-    id: post.id_str,
-    url,
-    at: post.created_at,
-    by,
-    text: words(post, drop),
-    ...(post.note_tweet ? { more: true } : null),
-    ...(replyTo ? { replyTo } : null),
-    media: media(post),
-  }
-  if (article) {
-    const cover = article.cover_media?.media_info
-    out.article = {
-      title: article.title,
-      preview: (article.preview_text ?? '').split('\n')[0],
-      ...(cover?.original_img_url
-        ? {
-            cover: picture(
-              `m-${cover.original_img_url
-                .split('/')
-                .pop()
-                .replace(/\.\w+$/, '')}-medium.webp`,
-              `${cover.original_img_url.replace(/\.\w+$/, '')}?format=webp&name=medium`,
-            ),
-            w: cover.original_img_width,
-            h: cover.original_img_height,
-          }
-        : null),
-    }
-  }
-  if (whole) {
-    if (quoted) out.quoted = shaped(quoted, { whole: false })
-    if (post.parent) out.above = shaped(post.parent, { whole: false })
-    out.likes = post.favorite_count ?? 0
-    out.replies = post.conversation_count ?? 0
-  }
-  return out
-}
+// (how a post is set out, its words, its people, its pictures and what it quotes, is store/shared/tweet.ts since
+//  7 Dec, so that the server sets out a post the team adds in Settings the same way, its pictures left on X)
 
 /** A post's number, from its link. */
 function numberOf(link) {
@@ -213,12 +76,10 @@ function numberOf(link) {
 
 /** A post by its link, set out for the window; null, and said, where X no longer has it. */
 async function fetched(link) {
-  const post = await read(numberOf(link))
-  if (post.__typename !== 'Tweet') {
-    console.warn(`left out (X says ${post.__typename ?? 'nothing'}): ${link}`)
-    return null
-  }
-  return shaped(post, { whole: true })
+  const raw = await read(numberOf(link))
+  const post = postOf(raw, picture)
+  if (!post) console.warn(`left out (X says ${raw.__typename ?? 'nothing'}): ${link}`)
+  return post
 }
 
 /** One of the Hall of Fame's two lists (tools/rooms/<name>.json): its lines, in their order. */

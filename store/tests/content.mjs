@@ -110,7 +110,8 @@ const stands = (id) => db.content?.get(`items:${id}`)
 // ---- The lists the server knows: each sound in itself
 const NOTES = 'notes.questions'
 const VIDEOS = 'youtube.videos'
-const KINDS = ['text', 'long', 'link', 'picture', 'choice', 'number', 'switch', 'ref']
+// ('data', what an importer fills in whole and the form does not show: a post read from X. tests/importers.mjs holds it)
+const KINDS = ['text', 'long', 'link', 'picture', 'choice', 'number', 'switch', 'ref', 'data']
 const unsound = COLLECTIONS.flatMap((list) => {
   const ids = list.fields.map((field) => field.id)
   const wrong = []
@@ -124,6 +125,7 @@ const unsound = COLLECTIONS.flatMap((list) => {
     if (!KINDS.includes(field.kind) || !field.name) wrong.push(`${field.id}: no such kind of field`)
     if (field.kind === 'choice' && !(field.choices?.length > 0 && new Set(field.choices.map((c) => c.id)).size === field.choices.length)) wrong.push(`${field.id}: a choice with nothing to choose`)
     if (field.kind !== 'choice' && field.choices) wrong.push(`${field.id}: choices on what is not a choice`)
+    if ((field.kind === 'data') !== (typeof field.check === 'function')) wrong.push(`${field.id}: data with no way to weigh it, or a way to weigh what is not data`)
     if (field.of && (field.kind !== 'link' || !(field.of in rules.KINDS_OF_LINK))) wrong.push(`${field.id}: a kind of link there is not`)
     if (field.kind === 'number' && field.min !== undefined && field.max !== undefined && field.min > field.max) wrong.push(`${field.id}: least above most`)
     // (what a new thing begins with is something the field would keep)

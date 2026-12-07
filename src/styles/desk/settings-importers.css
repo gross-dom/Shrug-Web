@@ -1,0 +1,56 @@
+/* Settings' importers (src/apps/settings-importers.tsx): a sheet over the window, as the alert before a delete is
+   (settings.css, .sets-ask), a little wider, for one field and what it says. */
+
+.sets-sheet {
+  width: 340px;
+  max-width: calc(100% - 32px);
+}
+
+.sets-sheet__field {
+  display: block;
+  margin-top: 12px;
+}
+
+.sets-sheet__problem,
+.sets-sheet__note {
+  margin: 8px 0 0;
+  font-size: 11px;
+  line-height: 15px;
+}
+
+.sets-sheet__problem {
+  color: #c4291c;
+}
+
+.os[data-theme='dark'] .sets-sheet__problem {
+  color: #ff6b5e;
+}
+
+.sets-sheet__note {
+  color: var(--ss-text);
+}
+
+.sets-sheet__list {
+  max-height: 240px;
+  margin: 10px 0 0;
+  padding: 6px 10px;
+  overflow: auto;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.04);
+  font-size: 12px;
+  line-height: 16px;
+  list-style: none;
+  color: var(--ss-text);
+}
+
+.os[data-theme='dark'] .sets-sheet__list {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.sets-sheet__said + .sets-sheet__said {
+  margin-top: 6px;
+}
+
+.sets-sheet__said b {
+  color: var(--ss-text-strong);
+}
