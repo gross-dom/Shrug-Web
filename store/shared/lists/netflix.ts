@@ -13,7 +13,7 @@ export const NETFLIX: Collection[] = [
     line: 'note',
     most: 12,
     closed: true,
-    note: 'The Library, in its order: the row of titles, and the order they are featured in at the head. A new title is an edition made in code (src/data/editions.ts). What a title costs, and whether it is for members, is the store’s catalogue’s.',
+    note: 'The Library, in its order: the row of titles, and the order they are featured in at the head. A new title has to be made in code. The three there are now are stand-ins, and the live site leaves a stand-in out: its Library is empty until the real ones are made. What a title costs, and whether it is for members, is the store’s catalogue’s.',
     fields: [
       { id: 'title', name: 'Name', kind: 'text', max: 60, required: true, hint: 'On its tile, at the head when it is featured, and on its title page in the reader.' },
       { id: 'by', name: 'Made by', kind: 'text', max: 60, placeholder: 'Made by Shrug' },

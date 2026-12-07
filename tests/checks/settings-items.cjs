@@ -252,6 +252,18 @@ const AXE = (() => {
   await pane(p, 'workspace')
   const none = await p.evaluate((W) => ({ says: document.querySelector(`${W} [data-sets-pane="workspace"] [data-sets-nothing]`)?.textContent.trim() ?? null, lists: document.querySelectorAll(`${W} [data-sets-pane="workspace"] [data-sets-list]`).length }), W)
   check('an app whose things cannot be changed in Settings yet says so, and where they are kept, and has no list', /^What WS shows cannot be changed here yet\. Its products, their prices and what is in stock are kept in Airtable/.test(none.says ?? '') && none.lists === 0, JSON.stringify(none))
+  // ---- A list that cannot be added to, and a field that is said and not set (Hall of Fame's posts)
+  await pane(p, 'halloffame')
+  const POSTS = `${W} [data-sets-list="halloffame.posts"]`
+  check('a list whose things are made elsewhere has no way to add one: Hall of Fame lists its posts, and no more', (await p.locator(`${POSTS} [data-sets-item]`).count()) > 50 && (await p.locator(`${POSTS} [data-sets-add]`).count()) === 0, String(await p.locator(`${POSTS} [data-sets-item]`).count()))
+  await p.locator(`${POSTS} [data-sets-item] .sets-item__open`).first().click(); await p.waitForTimeout(500)
+  const post = await p.evaluate((ITEM) => ['about', 'by', 'words'].map((id) => { const el = document.querySelector(`${ITEM} [data-sets-field="${id}"]`); return el ? { tag: el.tagName.toLowerCase(), fixed: el.hasAttribute('data-sets-fixed'), says: (el.tagName === 'SELECT' ? el.value : el.textContent).trim() } : null }), ITEM)
+  check('…a post says who posted it and how it begins, and neither can be typed over; what it is filed under can be chosen', post[0]?.tag === 'select' && !post[0].fixed && post[1]?.tag === 'span' && post[1].fixed && post[1].says.length > 0 && post[2]?.tag === 'span' && post[2].fixed && post[2].says.length > 0, JSON.stringify(post))
+  check('…and its form passes axe', (await axe(p)).length === 0, (await axe(p)).join(' | '))
+  // ---- An app with two lists
+  await pane(p, 'finder')
+  const two = await p.evaluate((W) => [...document.querySelectorAll(`${W} [data-sets-pane="finder"] [data-sets-list]`)].map((list) => ({ id: list.getAttribute('data-sets-list'), rows: list.querySelectorAll('[data-sets-item]').length, add: list.querySelectorAll('[data-sets-add]').length })), W)
+  check('an app with two lists has both in its pane: the portfolio’s companies can be added to, and its verticals cannot', two.length === 2 && two[0].id === 'finder.companies' && two[0].rows > 50 && two[0].add === 1 && two[1].id === 'finder.verticals' && two[1].rows > 5 && two[1].add === 0, JSON.stringify(two))
   check('an Editor: no errors on the console', A.wrong(t).length === 0, A.wrong(t).slice(0, 4).join(' | '))
   await t.ctx.close()
 
