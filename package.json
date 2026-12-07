@@ -16,6 +16,7 @@
     "build:vc": "tsc --noEmit -p vc && vite build -c vc/vite.config.ts && node vc/prerender.mjs"
   },
   "dependencies": {
+    "@vercel/blob": "^2.9.0",
     "lucide-react": "0.468.0",
     "pdfjs-dist": "^6.5.438",
     "react": "^18.3.1",
