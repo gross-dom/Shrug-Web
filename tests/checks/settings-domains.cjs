@@ -100,7 +100,7 @@ const EDITOR = { email: 'team.editor@example.com', name: 'Eddie Editor', phone: 
   await p.locator(`${PANE} [data-sets-field="role"]`).selectOption('Founder')
   await p.locator(`${PANE} [data-sets-field="note"]`).fill('Portfolio')
   at = await form(p)
-  check('a domain typed with its @ and in capitals is one: the form is named for it, and it can be added', at.title === 'stripe.com' && at.problem === null && at.ready, JSON.stringify(at))
+  check('a domain typed with its @ and in capitals is one: nothing is said against it, and it can be added', at.title === 'New Domain' && at.problem === null && at.ready, JSON.stringify(at))
   await p.locator(`${PANE} [data-sets-domain-save]`).click()
   await p.waitForSelector(`${BOX} [data-sets-domain="stripe.com"]`, { timeout: 5000 }).catch(() => {})
   let now = await listed(p)
