@@ -958,8 +958,10 @@
   opacity: 0.7;
 }
 
+/* (a button is reset whole, base.css, which takes the browser's own dragging from it with the rest: given back) */
 .sets-side[draggable='true'] {
   cursor: default;
+  -webkit-user-drag: element;
 }
 
 .sets-side[data-dragged] {

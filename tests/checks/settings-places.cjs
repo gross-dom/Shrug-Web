@@ -66,10 +66,9 @@ const AXE = (() => {
   const out = (p) => p.evaluate(() => ({ desk: [...document.querySelectorAll('.desk [data-desk], .desk-free [data-desk]')].map((el) => el.dataset.desk), dock: [...document.querySelectorAll('.dock [data-dock-app]')].map((el) => el.dataset.dockApp) }))
   /** What Apps holds, by id: its panel is let down, read, and put away. */
   const inApps = async (p) => {
-    await p.evaluate(() => document.querySelector('[data-desk="apps"]').dispatchEvent(new MouseEvent('dblclick', { bubbles: true })))
-    await p.waitForSelector('.appsp__app', { timeout: 8000 }).catch(() => {})
-    const ids = await p.evaluate(() => [...document.querySelectorAll('.appsp__app')].map((el) => el.dataset.apps))
-    await p.keyboard.press('Escape'); await p.waitForTimeout(350)
+    await A.apps(p)
+    const ids = await p.evaluate(() => [...document.querySelectorAll('.appsp__panel .appsp__app')].map((el) => el.dataset.apps))
+    await A.appsAway(p); await p.waitForTimeout(250)
     return ids
   }
   const unsavedBar = (p) => p.evaluate((W) => { const bar = document.querySelector(`${W} [data-sets-unsaved]`); return bar ? `${bar.querySelector('.sets-unsaved__says').textContent.trim()} [${[...bar.querySelectorAll('button')].map((b) => b.textContent.trim()).join(' | ')}]` : null }, W)
@@ -144,7 +143,9 @@ const AXE = (() => {
   check('the window with its two parts passes axe', (await axe(p)).length === 0, (await axe(p)).join(' | '))
 
   // (a row dragged from Hidden Apps to Public Apps)
-  await p.locator(`${W} [data-sets-go="weather"]`).dragTo(p.locator(`${W} [data-sets-part="desk"] .side-label`)); await p.waitForTimeout(600)
+  // (let go of on the last row under Public Apps, which is in view with it: a list that scrolls under a held mouse would have another row dragged)
+  await p.locator(`${W} [data-sets-go="weather"]`).scrollIntoViewIfNeeded()
+  await p.locator(`${W} [data-sets-go="weather"]`).dragTo(p.locator(`${W} [data-sets-part="desk"] [data-sets-go="write"]`)); await p.waitForTimeout(600)
   two = await parts(p)
   desk = await out(p)
   check('Weather’s row dragged to Public Apps is under Public Apps, and marked as changed', two.desk.apps === `${PUBLIC} | Weather` && !two.apps.apps.includes('Weather') && two.desk.head === 'Public Apps17' && (await p.locator(`${W} [data-sets-go="weather"][data-sets-drafted]`).count()) === 1, JSON.stringify(two))
@@ -178,7 +179,7 @@ const AXE = (() => {
 
   // ---- On the desk: one of the team lets an app go on Apps, and carries one out of it
   apps = await middle(p, '[data-desk="apps"] .desk__icon')
-  await p.locator(`${W} .ss-window__lights button`).first().click().catch(() => {}); await p.waitForTimeout(600)
+  await p.locator(`${W} button[aria-label^="Close"]`).click(); await p.waitForTimeout(600)
   check('(Settings is shut, for the desk to be worked)', (await p.locator(`${W}[data-open]`).count()) === 0)
   await carry(p, '[data-desk="write"] .desk__icon', apps.x, apps.y)
   desk = await out(p)
@@ -188,10 +189,10 @@ const AXE = (() => {
   await p.locator(`${W} [data-sets-discard]`).click(); await p.waitForTimeout(500)
   check('…Discard puts it back out', (await out(p)).desk.includes('write'))
   // (out of Apps: its panel let down, Song pressed and carried out onto the desk)
-  await p.evaluate(() => document.querySelector('[data-desk="apps"]').dispatchEvent(new MouseEvent('dblclick', { bubbles: true })))
-  await p.waitForSelector('.appsp__app[data-apps="spotify"]', { timeout: 8000 })
+  await A.apps(p)
+  await p.waitForSelector('.appsp__panel .appsp__app[data-apps="spotify"]', { timeout: 8000 })
   await p.waitForTimeout(400)
-  await carry(p, '.appsp__app[data-apps="spotify"]', 520, 200)
+  await carry(p, '.appsp__panel .appsp__app[data-apps="spotify"]', 520, 200)
   desk = await out(p)
   const song = await boxOf(p, 'spotify')
   check('one of the team carries Song out of Apps: the panel goes, and Song is on the desktop where it was let go of', (await p.locator('.appsp__panel').count()) === 0 && desk.desk.includes('spotify') && !!song && Math.abs(song.x + song.w / 2 - 520) < 60 && Math.abs(song.y + song.h / 2 - 200) < 60, JSON.stringify({ song, desk: desk.desk }))
@@ -212,12 +213,12 @@ const AXE = (() => {
   check('a visitor’s desk has it as saved: Weather and Song out, Hall of Fame in Apps', desk.desk.includes('weather') && desk.desk.includes('spotify') && !desk.desk.includes('halloffame') && held.includes('halloffame') && !held.includes('weather') && !held.includes('spotify'), JSON.stringify({ desk: desk.desk, held }))
   // (a member carries nothing out of Apps: it opens what is pressed)
   await logIn(p, MEMBER)
-  await p.evaluate(() => document.querySelector('[data-desk="apps"]').dispatchEvent(new MouseEvent('dblclick', { bubbles: true })))
-  await p.waitForSelector('.appsp__app[data-apps="halloffame"]', { timeout: 8000 })
+  await A.apps(p)
+  await p.waitForSelector('.appsp__panel .appsp__app[data-apps="halloffame"]', { timeout: 8000 })
   await p.waitForTimeout(400)
-  await carry(p, '.appsp__app[data-apps="halloffame"]', 520, 300)
-  check('a member cannot carry an app out of Apps: it is still in it', !(await out(p)).desk.includes('halloffame') && (await p.locator('.appsp__panel').count()) === 1)
-  await p.keyboard.press('Escape'); await p.waitForTimeout(300)
+  await carry(p, '.appsp__panel .appsp__app[data-apps="halloffame"]', 520, 300)
+  const tried = { desk: (await out(p)).desk, panel: await p.locator('.appsp__panel').count(), open: await p.evaluate(() => [...document.querySelectorAll('.wf[data-open]')].map((el) => el.dataset.app)), held: await inApps(p) }
+  check('a member cannot carry an app out of Apps: it is not on the desktop, and is still in Apps', !tried.desk.includes('halloffame') && tried.held.includes('halloffame'), JSON.stringify(tried))
   await t.ctx.close()
 
   // ---- An Editor: who sees an app is not theirs, and where it is, is
