@@ -2,7 +2,7 @@ import { isSettable } from '../../store/shared/settings'
 import { account, isTeam } from './account'
 import type { AppId } from './apps'
 import { prefersReducedMotion } from './dom'
-import { dockable, dropOnDesk, FIXED, mayGoIn, putInFolder, toDock } from './layout'
+import { dockable, dropOnDesk, FIXED, mayGoIn, putInFolder, settleDesk, toDock } from './layout'
 import { setPlace } from './settings'
 import { createStore } from './store'
 
@@ -170,8 +170,11 @@ export function pickUp(el: HTMLElement, id: string, from: { x: number; y: number
         carrying.set(null)
         done()
         if (takes()) {
+          // (nothing else on the desk moves for it: os/layout.ts, settleDesk)
+          settleDesk()
           setPlace(id as AppId, 'apps')
-          // (it is not everybody's until it is saved, and Settings is where that is: it is asked for)
+          // (it is not everybody's until it is saved, and Settings is where that is: it is said so, and Settings is not
+          // opened for it. Dom, 8 Dec: os/Surface.tsx, Moved)
           window.dispatchEvent(new CustomEvent('shrug:moved', { detail: { app: id, to: 'apps' } }))
         }
         return true

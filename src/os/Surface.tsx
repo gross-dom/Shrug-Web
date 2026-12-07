@@ -42,7 +42,7 @@ import { carrying, pickUp, type Carry } from './carry'
 import { DeskMenu, type DeskChoice } from './DeskMenu'
 import { deskMenu, makeFolder, naming } from './desk-things'
 import { showFolderIn } from './folder-window'
-import { deleteFolder, deskOf, dockable, dropOnDesk, isFolder, layout, renameFolder, toDock, type Spot } from './layout'
+import { deleteFolder, deskOf, dockable, dropOnDesk, freeSpots, isFolder, layout, organiseDesk, renameFolder, toDock, type Spot } from './layout'
 import { AppIcon, FolderIcon, OnePagerIcon } from './icons'
 import { MenuBar } from './MenuBar'
 import { Notifications } from './Notifications'
@@ -54,7 +54,7 @@ import { SanFrancisco } from './SanFrancisco'
 import { saver } from './saver'
 import { ScreenSaver } from './ScreenSaver'
 import { rev } from './content'
-import { useStore } from './store'
+import { createStore, useStore } from './store'
 import { setTitle } from './title'
 import { activeApp, BENCH, DESK_ICONS, leftPlaces, UP_THE_LEFT, deskHolds, deskPlaces, deskRows, deskTall, focusWindow, openApp, tileRect, turnedAway, wm } from './wm'
 import { WindowFrame } from './WindowFrame'
@@ -215,9 +215,16 @@ function launch(id: AppId) {
 }
 
 // One of Shrug's team has moved an app into Apps or out of it by hand, on the desk (os/carry.ts, apps/Apps.tsx):
-// it is theirs alone until it is saved, and Settings is where that is, so Settings comes to the front with the
-// change waiting at its foot
-if (typeof window !== 'undefined') window.addEventListener('shrug:moved', () => launch('admin'))
+// it is theirs alone until it is saved, and Settings is where that is. It is said once, in the corner where a
+// notification lands (Moved, below), and Settings is not opened for it (Dom, 8 Dec: "If I drag something out of the
+// Apps folder it shouldn't force load settings"; it came to the front by itself until then). Pressed, the note opens it
+/** The app last moved into Apps or out of it on the desk, and where to, while it is said. */
+const moved = createStore<{ app: AppId; to: 'desk' | 'apps'; at: number } | null>(null)
+if (typeof window !== 'undefined')
+  window.addEventListener('shrug:moved', (e) => {
+    const said = (e as CustomEvent<{ app?: string; to?: string }>).detail
+    if (said?.app && said.app in APPS) moved.set({ app: said.app as AppId, to: said.to === 'apps' ? 'apps' : 'desk', at: Date.now() })
+  })
 
 function DeskIcons() {
   const [picked, setPicked] = useState<string | null>(null)
@@ -245,7 +252,25 @@ function DeskIcons() {
   }, [opened])
   /** What last pressed an icon, whether that icon was already picked when it did, and whether the press became a drag. */
   const press = useRef({ pointer: '', again: false, dragged: false })
-  const spots = useStore(layout, (s) => s.at)
+  const keptAt = useStore(layout, (s) => s.at)
+  const settled = useStore(layout, (s) => !!s.settled)
+  // How many of them to a line: all of them where the desk is tall enough, and otherwise shared evenly
+  // among as many lines as it takes at their one size (wm.ts)
+  const tall = useStore(wm, (s) => s.viewport.h)
+  const wide = useStore(wm, (s) => s.viewport.w)
+  // Where each has been put (os/layout.ts). Once anything on today's desk has been moved, every icon there has a place of
+  // its own (Dom, 8 Dec: "just let people move apps to wherever they want"), and what has come onto it since and has
+  // none yet is in the first place down the right that nothing is on, until anything is moved again and it is given
+  // that place for good. 2002's desk, where design is paused, lays its line out as it did: it goes by the places icons
+  // were dragged to, and not by those they were only given where they stood
+  let spots: Record<string, Spot> = then ? Object.fromEntries(Object.entries(keptAt).filter(([, spot]) => !spot.kept)) : keptAt
+  if (settled && !then) {
+    const missing = items.filter((item) => !spots[item.id]).map((item) => item.id)
+    // (how tall each is drawn, a name on two lines being taller, is how it is drawn now)
+    const tallOf = (id: string) => (typeof document === 'undefined' ? 0 : document.querySelector(`[data-desk="${id}"]`)?.getBoundingClientRect().height) || DESK_ICONS.pitch - DESK_ICONS.gap
+    const taken = items.flatMap((item) => (spots[item.id] ? [{ spot: spots[item.id]!, tall: tallOf(item.id) }] : []))
+    if (missing.length) spots = { ...spots, ...freeSpots(missing, taken, { w: wide, h: tall }) }
+  }
   useEffect(() => {
     if (!picked) return
     const away = (e: PointerEvent) => {
@@ -267,14 +292,10 @@ function DeskIcons() {
   const column = UP_THE_LEFT.flatMap((id) => items.filter((item) => item.id === id && !spots[item.id] && upLeft(item.id)))
   const lined = items.filter((item) => !spots[item.id] && item.id !== 'apps' && !upLeft(item.id))
   const placed = items.filter((item) => spots[item.id] || item.id === 'apps')
-  // How many of them to a line: all of them where the desk is tall enough, and otherwise shared evenly
-  // among as many lines as it takes at their one size (wm.ts)
-  const tall = useStore(wm, (s) => s.viewport.h)
   // Apps stands in the corner, beside the Dock. Where the Dock reaches that far it stands over the Dock's
   // end instead, and the line above it ends that much higher: on a narrow screen (wm.ts, BENCH, which the
   // window manager goes by too), and on any screen whose Dock has had so many apps put in it that it
   // reaches the corner, which is found by looking
-  const wide = useStore(wm, (s) => s.viewport.w)
   const [crowded, setCrowded] = useState(false)
   useLayoutEffect(() => {
     const shelf = document.querySelector<HTMLElement>('.dock__shelf')
@@ -301,6 +322,14 @@ function DeskIcons() {
   const base = lifted ? BENCH.lift + 13 : 10
   // (How wide the line of icons stood was measured here, for a notification to land beside it. A notification
   // lands in the screen's corner now, over the icons, as a Mac's does: Dom, 1 Dec. styles/os.css, .notices)
+
+  /** Where an icon with a place of its own is drawn: from the screen's right edge and its top, or, for one kept up the left
+   * or in the corner where it came (os/layout.ts), from its left edge and its foot. Always on the screen, however small
+   * it has been made since: under the menu bar, clear of its edges, and with its name above the screen's foot. */
+  const where = (spot: Spot): CSSProperties => ({
+    ...(spot.l !== undefined && !then ? { left: Math.max(8, Math.min(wide - DESK_ICONS.wide - 8, spot.l)) } : { right: Math.max(8, Math.min(wide - DESK_ICONS.wide - 8, spot.r)) }),
+    ...(spot.b !== undefined && !then ? { bottom: Math.max(8, Math.min(tall - 34 - DESK_ICONS.pitch, spot.b)) } : { top: Math.max(34, Math.min(tall - DESK_ICONS.pitch, spot.t)) }),
+  })
 
   /** A drag: the icon follows the pointer, and is left where it is let go: on the desk, or, for an app, in the Dock. */
   const drag = (e: ReactPointerEvent<HTMLButtonElement>, id: string) => {
@@ -368,7 +397,8 @@ function DeskIcons() {
       className="desk__cell"
       data-corner={!spot && !at && !up ? (then ? '' : 'left') : undefined}
       data-column={up ? `${up.line}:${up.row}` : undefined}
-      style={spot ? { right: Math.max(8, spot.r), top: Math.max(34, spot.t) } : at ? { gridColumn: at.line, gridRow: at.row } : up ? { left: 10 + (up.line - 1) * (DESK_ICONS.wide + DESK_ICONS.gap), bottom: base + up.row * DESK_ICONS.pitch } : lifted ? { bottom: base } : undefined}
+      data-kept={spot?.kept}
+      style={spot ? where(spot) : at ? { gridColumn: at.line, gridRow: at.row } : up ? { left: 10 + (up.line - 1) * (DESK_ICONS.wide + DESK_ICONS.gap), bottom: base + up.row * DESK_ICONS.pitch } : lifted ? { bottom: base } : undefined}
     >
       {named === item.id ? (
         <NameField id={item.id} name={item.name} icon={item.icon} />
@@ -446,6 +476,9 @@ function DeskIcons() {
               { label: 'New Folder', does: () => makeFolder(menu) },
               { label: 'Get Info', does: () => (openApp('about', dockPoint('about')), focusWindow('about')), apart: true },
               { label: 'Change Wallpaper', does: () => (openApp('wallpapers', dockPoint('wallpapers')), focusWindow('wallpapers')) },
+              // (and under it, Organise Desktop: everything on the desk back where it comes, tidy. Dom, 8 Dec: "Add 'Organise
+              // Desktop' inside the right click desktop options below Change Wallpaper which organises the apps". os/layout.ts)
+              { label: 'Organise Desktop', does: organiseDesk },
             ]
         return (
           <DeskMenu
@@ -522,6 +555,44 @@ function Unlocked() {
         <b>Updates is unlocked</b>
         {note.docs ? `${count} written for your funds.` : 'Documents written for your funds will appear here.'}
       </span>
+    </button>
+  )
+}
+
+/** Said once, in the same corner, when one of Shrug's team has moved an app into Apps or out of it on the desk (os/carry.ts,
+ * apps/Apps.tsx): it is moved for them alone until it is saved in Settings. Settings is not opened for it (Dom, 8 Dec: "If
+ * I drag something out of the Apps folder it shouldn't force load settings"): pressed, the note opens it. It goes by itself. */
+function Moved() {
+  const note = useStore(moved, (s) => s)
+  // (where it was let go of: on the desk, in the Dock, or in a folder made on the desk)
+  const there = useStore(layout, (s) => {
+    if (!note) return ''
+    const folder = s.folders.find((f) => f.items.includes(note.app))
+    return s.dock.includes(note.app) ? 'In your Dock' : folder ? `In the folder “${folder.name}”` : 'On your desk'
+  })
+  useEffect(() => {
+    if (!note) return
+    const timer = setTimeout(() => moved.set(null), 6500)
+    return () => clearTimeout(timer)
+  }, [note])
+  if (!note) return null
+  const name = APPS[note.app].name
+  return (
+    <button type="button" className="desk-note" data-moved={note.app} onClick={() => (moved.set(null), launch('admin'))}>
+      <span className="desk-note__icon">
+        <AppIcon id={note.app} />
+      </span>
+      {note.to === 'apps' ? (
+        <span role="status">
+          <b>{name} is in Apps</b>
+          Only for you for now. Save it in Settings to move it for everyone.
+        </span>
+      ) : (
+        <span role="status">
+          <b>{name} is out of Apps</b>
+          {there} for now. Save it in Settings to move it for everyone.
+        </span>
+      )}
     </button>
   )
 }
@@ -690,6 +761,7 @@ export default function Surface() {
         <div className="notices">
           <Unlocked />
           <TurnedAway />
+          <Moved />
           <Notifications />
         </div>
         <Dock />

@@ -223,7 +223,9 @@ function deskIcons(viewport: Size): Rect {
   // (the line of them down the right: one that has been dragged off to a place of its own is not kept clear
   // of, any more than a window on a Mac keeps clear of an icon)
   const line = typeof document === 'undefined' ? null : document.querySelector<HTMLElement>('.desk')
-  const drawn = line ? [...line.querySelectorAll<HTMLElement>('.desk__item')].map((el) => el.getBoundingClientRect()).filter((r) => r.width > 0 && r.height > 0) : []
+  // (and those that were in it and were given the places they stood at when the desk was first moved, and have not been
+  // moved since: os/layout.ts, Spot's `kept`. Dom, 8 Dec)
+  const drawn = line ? [...document.querySelectorAll<HTMLElement>('.desk .desk__item, .desk-free .desk__cell[data-kept="line"] .desk__item')].map((el) => el.getBoundingClientRect()).filter((r) => r.width > 0 && r.height > 0) : []
   // The desk is drawn, and every icon has been moved out of the line: there is nothing there to keep clear of
   if (line && !drawn.length && line.isConnected && document.querySelector('.desk-free, .dock')) return { x: viewport.w, y: 0, w: 0, h: 0 }
   if (drawn.length) {
@@ -269,7 +271,8 @@ export function leftPlaces(count: number, viewport: Size, lifted = viewport.w < 
  * Mac does not keep clear of an icon put somewhere). A window keeps off it as it keeps off the icons. */
 function deskCorner(viewport: Size): Rect | null {
   if (pile() || typeof document === 'undefined') return null
-  const el = document.querySelector<HTMLElement>('.desk-free .desk__cell[data-corner="left"] .desk__item')
+  // (or where it was given the place it stood at in it, when the desk was first moved: os/layout.ts)
+  const el = document.querySelector<HTMLElement>('.desk-free .desk__cell:is([data-corner="left"], [data-kept="corner"]) .desk__item')
   const r = el?.getBoundingClientRect()
   if (r) return r.width > 0 && r.height > 0 ? { x: r.left, y: r.top, w: r.width, h: r.height } : null
   if (document.querySelector('.desk-free [data-desk="apps"]')) return null
@@ -287,7 +290,7 @@ function deskCorner(viewport: Size): Rect | null {
  * desk's icons. (On a desk 1440 across nothing opens over them.) */
 function deskLeft(viewport: Size): Rect | null {
   if (pile() || typeof document === 'undefined') return null
-  const drawn = [...document.querySelectorAll<HTMLElement>('.desk-free .desk__cell:is([data-corner="left"], [data-column]) .desk__item')].map((el) => el.getBoundingClientRect()).filter((r) => r.width > 0 && r.height > 0)
+  const drawn = [...document.querySelectorAll<HTMLElement>('.desk-free .desk__cell:is([data-corner="left"], [data-column], [data-kept="corner"], [data-kept="left"]) .desk__item')].map((el) => el.getBoundingClientRect()).filter((r) => r.width > 0 && r.height > 0)
   if (!drawn.length) {
     // (not drawn yet: where Apps and the column will be, as Surface.tsx puts them; or nothing, where Apps has a place of its own)
     if (document.querySelector('.desk-free [data-desk="apps"]')) return null

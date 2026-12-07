@@ -8,7 +8,7 @@ import { takesFocus } from '../os/focus'
 import { held } from '../os/held'
 import { AppIcon, FolderIcon, OnePagerIcon } from '../os/icons'
 import { openOnePager } from '../os/papers'
-import { dropOnDesk } from '../os/layout'
+import { dropOnDesk, settleDesk } from '../os/layout'
 import { hidden, inSight, placeOf, setPlace, tucked } from '../os/settings'
 import { useStore } from '../os/store'
 import { focusWindow, openApp } from '../os/wm'
@@ -37,7 +37,8 @@ import '../styles/desk/apps-panel.css'
 //
 // One of the team can carry an app out of it onto the desk, or into the Dock (Dom, 7 Dec: "Niv and team users
 // should be able to drag/drop apps in and out of this folder at will"): that moves it out of Apps for them at
-// once, as a change made in Settings is drawn, and it is everybody's when it is saved there.
+// once, as a change made in Settings is drawn, and it is everybody's when it is saved there. (It is said so; Settings is
+// not opened for it: Dom, 8 Dec)
 
 const launch = (id: AppId) => (openApp(id, dockPoint(id)), focusWindow(id))
 
@@ -166,6 +167,8 @@ function Panel() {
       if (!lifted) return
       document.documentElement.removeAttribute('data-wm-busy')
       if (ev.type === 'pointercancel') return lifted.cancel()
+      // (nothing else on the desk moves for it as it comes out: os/layout.ts, settleDesk)
+      settleDesk()
       setPlace(id, 'desk')
       if (!lifted.drop(ev)) {
         // On the desk, where it was let go: kept on the screen, under the menu bar and over the Dock
@@ -176,7 +179,9 @@ function Panel() {
         const top = Math.max(34, Math.min(dockTop - tall - 8, ev.clientY - tall / 2))
         dropOnDesk(id, { r: Math.round(window.innerWidth - left - wide), t: Math.round(top) }, wide, tall)
       }
-      // (it is theirs alone until it is saved: Settings comes forward with the change waiting, os/Surface.tsx)
+      // (it is theirs alone until it is saved, in Settings: it is said so, in the corner where a notification lands, and
+      // Settings is not opened for it. Dom, 8 Dec: "If I drag something out of the Apps folder it shouldn't force load
+      // settings". os/Surface.tsx, Moved)
       if (placeOf(id) === 'desk') window.dispatchEvent(new CustomEvent('shrug:moved', { detail: { app: id, to: 'desk' } }))
     }
     window.addEventListener('pointermove', move)
