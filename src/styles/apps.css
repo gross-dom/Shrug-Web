@@ -4130,6 +4130,24 @@ button.storeback:focus-visible {
   outline-offset: 2px;
 }
 
+/* A shelf's picture comes in as it arrives (store/src/pictures.ts, `arriving`: Read's covers, .VIP's, ModRetro's
+   book and WS's Catalog, as the tiles of the store's own pages do), over its tile's own ground, and does not drop
+   into place a strip at a time; one the browser already had is there at once. Dom, 8 Dec: "Improve loading time
+   and loading state for Own app and anything else with a reasonable loading time". */
+img[data-arrives]:not([data-in]) {
+  opacity: 0;
+}
+
+img[data-arrives][data-in=''] {
+  animation: arrives 0.28s ease-out;
+}
+
+@keyframes arrives {
+  from {
+    opacity: 0;
+  }
+}
+
 .storewin__body {
   display: flex;
   min-height: 0;

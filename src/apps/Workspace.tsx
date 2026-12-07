@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { Play, Rotate3d, X } from 'lucide-react'
-import { catalogOf, galleryOf, type Slide } from '../../store/src/pictures'
+import { arriving, catalogOf, galleryOf, type Slide } from '../../store/src/pictures'
 import { W_S } from '../data/ws-mark'
 import { NOTABLE_OWNERS_PAGES } from '../data/notable-owners'
 import { chairIn, inkOn, PAPER, paintOfProduct, shadedOn, type Making, type Paint } from '../data/workspace'
@@ -545,7 +545,7 @@ function WorkspaceToday() {
             {CATALOG.map(({ paint, shot }) => (
               <li key={paint.id}>
                 <button type="button" aria-label={`${paint.name}: to its checkout`} onClick={() => buyFrom(chosenOf(paint))}>
-                  <img src={shot.small} srcSet={shot.set} sizes="270px" alt="" loading="lazy" draggable={false} style={{ objectPosition: shot.at }} />
+                  <img {...arriving} src={shot.small} srcSet={shot.set} sizes="270px" alt="" loading="lazy" draggable={false} style={{ objectPosition: shot.at }} />
                 </button>
               </li>
             ))}

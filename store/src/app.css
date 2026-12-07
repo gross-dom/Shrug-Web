@@ -656,17 +656,18 @@ body {
 
 /* A tile's picture comes in as it arrives (pictures.ts, `arriving`), over the tile's own ground; one the browser
    already had is there at once. (Under the pointer it still comes a little closer, as every tile's does.) */
-img[data-arrives] {
+img[data-arrives]:not([data-in]) {
   opacity: 0;
 }
 
-img[data-arrives][data-in] {
-  opacity: 1;
-  transition: opacity 0.28s ease-out, transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1);
+img[data-arrives][data-in=''] {
+  animation: arrives 0.28s ease-out;
 }
 
-img[data-arrives][data-in='had'] {
-  transition: transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1);
+@keyframes arrives {
+  from {
+    opacity: 0;
+  }
 }
 
 /* A front that waits for the store's answer (App.tsx, `Waiting`) is its own tiles, empty, on the window's ground.

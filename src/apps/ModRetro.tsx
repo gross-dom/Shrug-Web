@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef, useState, type MouseEvent } from 'react'
 import { ArrowUpRight } from 'lucide-react'
-import { faceOf } from '../../store/src/pictures'
+import { arriving, faceOf } from '../../store/src/pictures'
 import { kindOf, MODRETRO_SITE, WARES, wareOf, type Ware } from '../data/modretro-shop'
 import { Window } from '../kit/window'
 import { useThen } from '../os/era'
@@ -138,7 +138,7 @@ function ModRetroToday() {
   const bookTile = book && (
     <li>
       <button type="button" className="md-tile" data-ware="book" onClick={show}>
-        <span className="md-pic md-pic--photo">{cover && <img src={cover.full} srcSet={cover.set} sizes="320px" alt="" loading="lazy" draggable={false} />}</span>
+        <span className="md-pic md-pic--photo">{cover && <img {...arriving} src={cover.full} srcSet={cover.set} sizes="320px" alt="" loading="lazy" draggable={false} />}</span>
         <span className="md-cap">
           <b>{book.name}</b>
           <small>Book · From Shrug</small>

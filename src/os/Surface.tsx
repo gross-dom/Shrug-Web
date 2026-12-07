@@ -57,6 +57,7 @@ import { rev } from './content'
 import { createStore, useStore } from './store'
 import { setTitle } from './title'
 import { activeApp, BENCH, DESK_ICONS, leftPlaces, UP_THE_LEFT, deskHolds, deskPlaces, deskRows, deskTall, focusWindow, openApp, tileRect, turnedAway, wm } from './wm'
+import { warmStore } from './warm'
 import { WindowFrame } from './WindowFrame'
 
 // Everything on the desktop but its wallpaper: the menu bar, the things left
@@ -680,6 +681,9 @@ export default function Surface() {
 
   // The page's title names the window in front; the bare desk and the screen saver are the site's own
   useEffect(() => setTitle(!saving && front ? APPS[front].name : null), [front, saving])
+  // (what the store's windows are made of is fetched while the desk is idle, so that the first of them to be
+  // opened has it already: os/warm.ts)
+  useEffect(() => warmStore(), [])
   useEffect(() => () => setTitle(), [])
 
   useEffect(() => {

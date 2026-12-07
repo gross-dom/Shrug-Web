@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { ArrowRight, ChevronDown, Lock, Settings, ShoppingBag } from 'lucide-react'
 import { fmtCents, notOurs, onShelf, pieceOf, pieces, POINTS, soldOut, wayOf, type Order, type Price, type Product } from '../../store/shared/rules'
-import { faceOf, shotsOf } from '../../store/src/pictures'
+import { arriving, faceOf, shotsOf } from '../../store/src/pictures'
 import { ownedAny, shelfBadge, shipsWhen } from '../../store/src/words'
 import { companyOf } from '../data/company-wallpapers'
 import { ESSAYS, type Essay } from '../data/essays'
@@ -158,7 +158,7 @@ const TONES = ['#1f3a5f', '#5a2a3c', '#2f4a3a', '#4a3a6a', '#6a4a22']
  * its cover drawn from its title. */
 function Cover({ book, title, n }: { book?: Product | null; title: string; n: number }) {
   const shot = book ? shotsOf(book)[0] : undefined
-  if (shot) return <img src={shot.small} srcSet={shot.set} sizes={shot.set && shot.aspect ? `${Math.round(520 * shot.aspect)}px` : undefined} alt="" loading="lazy" decoding="async" draggable={false} style={shot.at && !shot.aspect ? { objectPosition: shot.at } : undefined} />
+  if (shot) return <img {...arriving} src={shot.small} srcSet={shot.set} sizes={shot.set && shot.aspect ? `${Math.round(520 * shot.aspect)}px` : undefined} alt="" loading="lazy" decoding="async" draggable={false} style={shot.at && !shot.aspect ? { objectPosition: shot.at } : undefined} />
   return (
     <span className="mv-drawn" aria-hidden style={{ background: `linear-gradient(160deg, ${TONES[n % TONES.length]}, #101114)` }}>
       <b>{title}</b>
@@ -916,7 +916,7 @@ function Own({ press }: { press: (thing: Thing) => void }) {
       key: piece.id,
       kind: 'art',
       name,
-      picture: face ? <img src={face.small} srcSet={face.set} sizes={face.set && face.aspect ? `${Math.round(Math.max(260, 470 * face.aspect))}px` : undefined} alt="" loading="lazy" decoding="async" draggable={false} /> : <span className="mv-drawn" aria-hidden />,
+      picture: face ? <img {...arriving} src={face.small} srcSet={face.set} sizes={face.set && face.aspect ? `${Math.round(Math.max(260, 470 * face.aspect))}px` : undefined} alt="" loading="lazy" decoding="async" draggable={false} /> : <span className="mv-drawn" aria-hidden />,
       shape: face?.aspect ?? 0.8,
       tab: badge ? { text: badge.text, mine: badge.tone === 'on' } : undefined,
       owned: mine,

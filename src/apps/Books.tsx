@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { notOurs, soldOut, wayOf, type Order, type Product } from '../../store/shared/rules'
-import { shotsOf } from '../../store/src/pictures'
+import { arriving, shotsOf } from '../../store/src/pictures'
 import { shipsWhen } from '../../store/src/words'
 import { Window } from '../kit/window'
 import { BOOK_CATALOG, doors, shows, useDoor } from '../os/doors'
@@ -63,7 +63,7 @@ function Cover({ book, n }: { book: Product; n: number }) {
   const shot = shotsOf(book)[0]
   // (a cover is upright and a photograph may be wide: it is drawn as wide as fills the cover's height, and
   // the file is chosen for that width, so that it is sharp on a sharp screen. A Catalog tile is some 250 high)
-  if (shot) return <img src={shot.small} srcSet={shot.set} sizes={shot.set && shot.aspect ? `${Math.round(Math.max(200, 250 * shot.aspect))}px` : undefined} alt="" loading="lazy" decoding="async" draggable={false} style={shot.at ? { objectPosition: shot.at } : undefined} />
+  if (shot) return <img {...arriving} src={shot.small} srcSet={shot.set} sizes={shot.set && shot.aspect ? `${Math.round(Math.max(200, 250 * shot.aspect))}px` : undefined} alt="" loading="lazy" decoding="async" draggable={false} style={shot.at ? { objectPosition: shot.at } : undefined} />
   return (
     <span className="bk-drawn" aria-hidden style={{ background: `linear-gradient(160deg, ${TONES[n % TONES.length]}, #101114)` }}>
       <b>{book.name}</b>
@@ -78,7 +78,7 @@ function Cover({ book, n }: { book: Product; n: number }) {
 function Photograph({ book, n }: { book: Product; n: number }) {
   const shot = shotsOf(book)[0]
   // (a row of Home is up to some 470 high, as Own's are, and a photograph as wide as that makes it: the file is chosen for that width)
-  if (shot) return <img src={shot.small} srcSet={shot.set} sizes={shot.set && shot.aspect ? `${Math.round(470 * shot.aspect)}px` : undefined} alt="" loading="lazy" decoding="async" draggable={false} style={shot.at && !shot.aspect ? { objectPosition: shot.at } : undefined} />
+  if (shot) return <img {...arriving} src={shot.small} srcSet={shot.set} sizes={shot.set && shot.aspect ? `${Math.round(470 * shot.aspect)}px` : undefined} alt="" loading="lazy" decoding="async" draggable={false} style={shot.at && !shot.aspect ? { objectPosition: shot.at } : undefined} />
   return <Cover book={book} n={n} />
 }
 /** How wide a book's photograph is for its height. A book with none, or one whose shape is not known, has an upright tile. */
