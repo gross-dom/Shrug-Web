@@ -2,7 +2,7 @@ import { soldAs, type Sold } from '../../store/shared/events'
 import { LIBRARY, onShelf, POINTS, priceFor, type Listing, type Order, type Price, type Product, type Shelf, type Update, type Viewer } from '../../store/shared/rules'
 import { server, shopOf, type Backend, type Shop as StoreShop, type StoreAnswer, type Who } from '../../store/src/backend'
 import { createContext, useContext } from 'react'
-import { account } from './account'
+import { account, storeBeingTold, storeTold } from './account'
 import { forWhom, givenAddress } from './forwhom'
 import { createStore, useStore, type Store } from './store'
 import { track } from './track'
@@ -54,29 +54,66 @@ const askingAs = () => {
 
 /** The store's answer as it last came, whole, and who it was asked as: the store's own pages, in a frame of one
  * of the desk's windows, are first drawn from it (`lastAnswer`). */
-let last: { as: string; answer: StoreAnswer } | null = null
+let last: Had | null = null
+type Had = { as: string; at: number; answer: StoreAnswer }
+/** How long an answer the desk has is as good as a new one (the server keeps what it reads of Airtable as long:
+ * store/api/_lib/airtable.ts, `lately`). */
+const FRESH = 30_000
+/** What the desk was told as it found out who is logged in, where that was for whoever is asked as: it asks the
+ * same door, /api/store, and is answered with the same catalogue (os/account.ts, `storeTold`). */
+const toldFor = (as: string): Had | null => {
+  const told = storeTold()
+  const answer = told && told.as === as ? (told.answer as StoreAnswer) : null
+  return answer && 'products' in answer && Array.isArray(answer.products) ? { as, at: told!.at, answer } : null
+}
 /** The store's answer as the desk last had it, where it is the one the store's pages in a frame would be given
  * themselves: asked as whoever is looking now, and with no address beside it (someone logged out who gave .VIP an
  * address is priced by it here, and the pages ask without one). Otherwise none. Dom, 8 Dec: "Improve loading time
  * and loading state for Own app": a window of the store's pages waited for the answer the desk already had. */
-export const lastAnswer = (): StoreAnswer | null => (last && last.as === askingAs() && (account.get().status === 'member' || !givenAddress()) ? last.answer : null)
+export const lastAnswer = (): StoreAnswer | null => {
+  if (account.get().status !== 'member' && givenAddress()) return null
+  const as = askingAs()
+  const mine = last && last.as === as ? last : null
+  const theirs = toldFor(as)
+  // (the later of the two: what the shelves last read, or what the desk was told as it opened or as someone logged in)
+  return (mine && theirs ? (mine.at >= theirs.at ? mine : theirs) : (mine ?? theirs))?.answer ?? null
+}
 
 let asking = 0
-/** Asks the store what there is, for whoever is logged in now. */
-export async function loadShop(): Promise<void> {
+/** How many times the store is being asked now. */
+let out = 0
+/** Asks the store what there is, for whoever is logged in now. `had`: what the desk was told already will do,
+ * where it was told lately (asked by a window that wants the catalogue, and not by one that has changed it). */
+export async function loadShop(had = false): Promise<void> {
   const n = ++asking
   const as = askingAs()
+  // (with the address they gave My VIP, where nobody is logged in and they gave one: os/forwhom.ts. It is
+  // what the store prices for, and it is not a log-in)
+  const given = account.get().status === 'member' ? undefined : givenAddress() || undefined
+  // (the desk was told as it opened, or as someone logged in: the shelves are drawn from that at once. Told
+  // within the half minute, it is the answer; told longer ago, it is what is shown while the store is asked.
+  // Not while the store is being asked already, by a window that changed something: that answer is the later)
+  const told = had && !given && !out ? toldFor(as) : null
+  if (told && (Date.now() - told.at < FRESH || shop.get().status === 'loading')) {
+    take(told)
+    if (Date.now() - told.at < FRESH) return
+  }
   let answer: StoreAnswer | { error: string } | null = null
+  out++
   try {
-    // (with the address they gave My VIP, where nobody is logged in and they gave one: os/forwhom.ts. It is
-    // what the store prices for, and it is not a log-in)
-    answer = await backend.store(account.get().status === 'member' ? undefined : givenAddress() || undefined)
+    answer = await backend.store(given)
   } catch {
     answer = null
   }
+  out--
   if (n !== asking) return
   if (!answer || 'error' in answer || !Array.isArray(answer.products)) return (last = null), shop.set({ status: 'down' })
-  last = { as, answer }
+  take({ as, at: Date.now(), answer })
+}
+/** The store's answer, taken as what there is. */
+function take(had: Had) {
+  const { as, answer } = had
+  last = had
   if (answer.status === 'member') countOrders(answer.orders ?? [], answer.products, answer.updates ?? [])
   shop.set(
     answer.status === 'member'
@@ -97,7 +134,7 @@ function follow() {
   const next = now.status === 'member' ? `${now.email}:${now.points}:${now.name}` : `${now.status}:${givenAddress()}`
   if (next === who || now.status === 'checking') return
   who = next
-  void loadShop()
+  void loadShop(true)
 }
 /** Starts reading the catalogue, and keeps it in step with whoever is logged in. Asked by the first window that wants it. */
 export function wantShop() {
@@ -106,7 +143,9 @@ export function wantShop() {
   account.subscribe(follow)
   forWhom.subscribe(follow)
   follow()
-  if (shop.get().status === 'loading' && account.get().status === 'checking') void loadShop()
+  // (who is logged in is not known yet. Where the store is being asked that now, its answer is the catalogue's
+  // too, and `follow` takes it when it comes; otherwise the catalogue is asked for by itself)
+  if (shop.get().status === 'loading' && account.get().status === 'checking' && !storeBeingTold()) void loadShop()
 }
 
 // ---- My VIP, looked at as somebody else by someone logged in (os/forwhom.ts, `as`): the store's answer for a

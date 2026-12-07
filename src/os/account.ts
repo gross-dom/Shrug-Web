@@ -176,6 +176,16 @@ type StoreAnswer =
   | { status: 'member'; member: { name: string; first: string; email: string; points: number; roles: string[]; funds: string[]; picture: Picture | null }; needs: Needs; via: Via; updates: Update[]; hidden?: unknown; place?: unknown; owner?: unknown }
   | { error: string }
 
+/** The store's whole answer as it last came here, when it came, and who it was for (`in:` and their address, or
+ * `out:` for nobody): the shelves of the desk's own windows and the store's pages in a frame are first drawn from
+ * it (os/shop.ts, `toldFor`), so that neither waits to be told what the desk was told as it opened. Dom, 8 Dec:
+ * "Improve loading time and loading state for Own app and anything else with a reasonable loading time." */
+let told: { at: number; as: string; answer: unknown } | null = null
+export const storeTold = () => told
+/** Whether the store is being asked now, for who is logged in: its answer is on its way (`storeTold`). */
+let tolds = 0
+export const storeBeingTold = () => tolds > 0
+
 async function call<T>(method: string, path: string, body?: unknown): Promise<T | Failed> {
   try {
     const res = await fetch(path, { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined, credentials: 'same-origin', cache: 'no-store' })
@@ -493,7 +503,9 @@ export async function refreshAccount(): Promise<Account> {
     fromStore()
     next = demoAccount()
   } else {
-    const answer = await call<StoreAnswer>('GET', '/api/store')
+    tolds++
+    const answer = await call<StoreAnswer>('GET', '/api/store').finally(() => tolds--)
+    told = 'error' in answer ? null : { at: Date.now(), as: answer.status === 'member' ? `in:${answer.member.email}` : 'out:', answer }
     next =
       'error' in answer
         ? { status: 'down' }
