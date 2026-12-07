@@ -1,0 +1,58 @@
+import { DOMAIN_ROLES, roleOfDomain } from './rules.js'
+
+// The whitelist's domains as Settings edits them (Dom, 8 Dec, of .VIP's pane: "This is where changes to
+// whitelisted domains/specific views should be made. AKA what @foundersfund.com domains and @ramp.com domains
+// are made. This should link to Airtable.").
+//
+// A whitelisted domain is a row of Airtable's Domains, as it always was: the domain (ramp.com), what its
+// people are made (Investor or Founder), whether it is on, and a note for Shrug's own use. What being at one
+// means is the rule's (rules.ts, `listedByDomain`): anyone who proves an address at a domain that is on is on
+// Shrug's list from then, with the Role its row says. Settings reads the rows and writes to them, and keeps
+// nothing of its own.
+
+/** A whitelisted domain as Settings shows it. */
+export interface EditableDomain {
+  id: string
+  /** As it follows the @, in small letters: ramp.com. */
+  domain: string
+  /** What its people are made: Investor, or Founder. */
+  role: string
+  /** On: its people are whitelisted. Off, the row stays in Airtable and lists nobody. */
+  active: boolean
+  note: string
+}
+
+/** What a domain's people can be made (rules.ts, DOMAIN_ROLES). */
+export const DOMAIN_MADE: readonly string[] = DOMAIN_ROLES
+
+export const MOST_DOMAIN = 100
+export const MOST_DOMAIN_NOTE = 300
+
+const bare = (typed: string) => typed.trim().toLowerCase().replace(/^@/, '')
+
+/** A domain as typed ("@Ramp.com", "ramp.com"), in small letters and without its @; or null where it is not one. */
+export const domainIn = (typed: unknown): string | null => {
+  const domain = typeof typed === 'string' ? bare(typed) : ''
+  return domain.length <= MOST_DOMAIN && /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(domain) ? domain : null
+}
+
+/** Whether two are the same domain, however each is written. */
+export const sameDomain = (a: string, b: string): boolean => bare(a) === bare(b)
+
+/** The mailboxes anyone can have an address at: listing one would whitelist whoever asked for an account
+ * there, so none of them can be listed. */
+export const PUBLIC_MAIL: readonly string[] = ['gmail.com', 'googlemail.com', 'outlook.com', 'hotmail.com', 'live.com', 'msn.com', 'yahoo.com', 'ymail.com', 'icloud.com', 'me.com', 'mac.com', 'aol.com', 'proton.me', 'protonmail.com', 'pm.me', 'gmx.com', 'mail.com', 'hey.com', 'fastmail.com', 'zoho.com', 'yandex.com', 'qq.com', '163.com']
+export const isPublicMail = (domain: string): boolean => PUBLIC_MAIL.includes(bare(domain))
+
+/** What a domain's people are made, as chosen; or null where it is neither. */
+export const domainRoleIn = (typed: unknown): string | null => (typeof typed === 'string' && DOMAIN_ROLES.includes(typed) ? typed : null)
+
+/** A note as typed, on one line; or null where it is not text, or too long. */
+export const domainNoteIn = (typed: unknown): string | null => {
+  if (typeof typed !== 'string') return null
+  const note = typed.replace(/\s+/g, ' ').trim()
+  return note.length <= MOST_DOMAIN_NOTE ? note : null
+}
+
+/** A row's Role as Settings shows it: the one it says, or Investor where it says none (as the rule reads it). */
+export const domainRoleOf = (said: string | null | undefined): string => roleOfDomain(said)

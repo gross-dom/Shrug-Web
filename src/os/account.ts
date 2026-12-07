@@ -1,10 +1,11 @@
 import { PUBLIC, STARTING_POINTS, endOf, listedByDomain, phoneOf, updateOf, type Needs, type Picture, type Product, type Update, type Via } from '../../store/shared/rules'
-import { SAMPLE_DOMAINS, samplePdf } from '../../store/shared/sample'
+import { samplePdf } from '../../store/shared/sample'
 import type { EditableDoc } from '../../store/shared/documents'
 import { anyFace } from '../../store/shared/faces'
 import { accountAt } from '../../store/shared/dashboard'
 import type { Level } from '../../store/shared/events'
 import { withDocEdits } from './demo-documents'
+import { demoDomains } from './demo-domains'
 import { createStore } from './store'
 import { levelIs, track } from './track'
 
@@ -301,7 +302,12 @@ const lag = (ms: number) => new Promise((done) => setTimeout(done, ms))
 const onList = (email: string) => /^lp([.+_-][^@]*)?@/i.test(email)
 /** What an address is on the list as, for being at one of the domains the demo has listed (Dom, 1 Dec: whole
  * domains may be listed); null for any other. The rule is the store's (`listedByDomain`), the list a sample. */
-const byDomain = (email: string) => listedByDomain(email, SAMPLE_DOMAINS)
+// (…as Settings has last saved it in this browser: os/demo-domains.ts)
+const byDomain = (email: string) =>
+  listedByDomain(
+    email,
+    demoDomains().filter((listed) => listed.active),
+  )
 
 function demo(): Demo {
   try {

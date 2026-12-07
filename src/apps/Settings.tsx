@@ -19,6 +19,7 @@ import { Asking, ItemPane, ItemsBox, SingleBox } from './settings-items'
 import { Importing } from './settings-importers'
 // (the store's products, kept in Airtable: settings-products.tsx)
 import { DocumentPane, DocumentsBox, type DocumentOpen } from './settings-documents'
+import { DomainPane, DomainsBox, type DomainOpen } from './settings-domains'
 import { ProductPane, ProductsBox, type ProductOpen } from './settings-products'
 import { isProductApp } from '../../store/shared/products'
 import { SearchField, SideLabel } from './ui'
@@ -49,9 +50,9 @@ import '../styles/desk/settings.css'
 // real site the server keeps it for everybody, and says so when it has not (os/settings.ts).
 
 /** What the pane shows: every app, History, one app, one thing of one of an app's lists, or one of a store's products. */
-type Pane = 'apps' | 'history' | AppId | { list: string; item: string; from?: { list: string; item: string } } | ProductOpen | DocumentOpen
+type Pane = 'apps' | 'history' | AppId | { list: string; item: string; from?: { list: string; item: string } } | ProductOpen | DocumentOpen | DomainOpen
 /** The app a pane is of, if it is of one. */
-const appOf = (pane: Pane): AppId | null => (typeof pane === 'object' ? ('product' in pane ? pane.app : 'document' in pane ? 'updates' : ((collectionOf(pane.list)?.app as AppId | undefined) ?? null)) : pane === 'apps' || pane === 'history' ? null : pane)
+const appOf = (pane: Pane): AppId | null => (typeof pane === 'object' ? ('product' in pane ? pane.app : 'document' in pane ? 'updates' : 'whitelist' in pane ? 'myvip' : ((collectionOf(pane.list)?.app as AppId | undefined) ?? null)) : pane === 'apps' || pane === 'history' ? null : pane)
 
 const launch = (id: AppId) => (openApp(id, dockPoint(id)), focusWindow(id))
 
@@ -213,8 +214,12 @@ function AppPane({ id, show }: { id: AppId; show: (pane: Pane) => void }) {
           // (a list that is one thing, the app's own settings, is a box of its fields: store/shared/content.ts, `single`)
           collection.single ? <SingleBox key={collection.id} id={collection.id} /> : <ItemsBox key={collection.id} id={collection.id} open={(list, item, from) => show({ list, item, from })} />,
         )}
-      {/* (the store's products: WS, Own, Read and .VIP) */}
-      {isProductApp(id) && <ProductsBox app={id} open={show} />}
+      {/* (the store's products, in the app that sells them: WS, Own and Read. .VIP sells what Own and Read do, and
+          says where they are changed: Dom, 8 Dec, "remove products from here and point to those apps") */}
+      {isProductApp(id) && id !== 'myvip' && <ProductsBox app={id} open={show} />}
+      {id === 'myvip' && <SoldIn show={show} />}
+      {/* (…and the whitelist's domains, which are .VIP's to say: rows of Airtable's Domains) */}
+      {id === 'myvip' && <DomainsBox open={show} />}
       {/* (Updates' documents, and who is shown each: rows of Airtable too) */}
       {id === 'updates' && <DocumentsBox open={show} />}
       {!lists.length && !isProductApp(id) && id !== 'updates' && (
@@ -222,6 +227,31 @@ function AppPane({ id, show }: { id: AppId; show: (pane: Pane) => void }) {
           What {spec.name} shows cannot be changed here yet.{ELSEWHERE[id] ? ` ${ELSEWHERE[id]}` : ''}
         </p>
       )}
+    </section>
+  )
+}
+
+/** The apps whose products .VIP sells too: each product, and its price, is changed in the app that sells it. */
+const SELLERS: readonly AppId[] = ['workspace', 'store', 'books']
+function SoldIn({ show }: { show: (pane: Pane) => void }) {
+  return (
+    <section className="sets-items" data-sets-sold-in aria-label="Products">
+      <header className="sets-items__head">
+        <h3 className="sets-sub">Products</h3>
+      </header>
+      <div className="sets-box" role="list">
+        {SELLERS.map((id) => (
+          <div key={id} className="sets-row" role="listitem">
+            <button type="button" className="sets-row__open" data-sets-seller={id} onClick={() => show(id)} aria-label={`${APPS[id].name}: its products`}>
+              <span className="sets-row__icon">
+                <AppIcon id={id} />
+              </span>
+              <span className="sets-row__name">{APPS[id].name}</span>
+            </button>
+          </div>
+        ))}
+      </div>
+      <p className="sets-note">Products and their prices are changed in the app that sells them.</p>
     </section>
   )
 }
@@ -427,7 +457,7 @@ function Body() {
   const set = useStore(settings, (s) => SETTABLE.map((id) => seesOf(id, s)).join(' '))
   const sees = set.split(' ') as Sees[]
   // A pane begins at its top
-  const at = typeof pane === 'object' ? ('product' in pane ? `product ${pane.product}` : 'document' in pane ? `document ${pane.document}` : `${pane.list} ${pane.item}`) : pane
+  const at = typeof pane === 'object' ? ('product' in pane ? `product ${pane.product}` : 'document' in pane ? `document ${pane.document}` : 'whitelist' in pane ? `whitelist ${pane.whitelist}` : `${pane.list} ${pane.item}`) : pane
   useEffect(() => {
     if (scroll.current) scroll.current.scrollTop = 0
   }, [at])
@@ -541,7 +571,7 @@ function Body() {
       body={{ className: 'sets__body' }}
     >
       <div ref={scroll} className="sets__scroll scrolls" tabIndex={-1} data-autofocus>
-        {pane === 'apps' ? <AppsPane show={setPane} /> : pane === 'history' ? <HistoryPane /> : typeof pane === 'object' ? 'product' in pane ? <ProductPane key={at} open={pane} back={() => setPane(pane.app)} opened={(product, said) => setPane({ ...pane, product, said })} /> : 'document' in pane ? <DocumentPane key={at} open={pane} back={() => setPane('updates')} /> : <ItemPane key={at} list={pane.list} item={pane.item} from={pane.from} open={(list, item, from) => setPane({ list, item, from })} back={() => setPane(pane.from ?? appOf(pane) ?? 'apps')} /> : <AppPane id={pane} show={setPane} />}
+        {pane === 'apps' ? <AppsPane show={setPane} /> : pane === 'history' ? <HistoryPane /> : typeof pane === 'object' ? 'product' in pane ? <ProductPane key={at} open={pane} back={() => setPane(pane.app)} opened={(product, said) => setPane({ ...pane, product, said })} /> : 'document' in pane ? <DocumentPane key={at} open={pane} back={() => setPane('updates')} /> : 'whitelist' in pane ? <DomainPane key={at} open={pane} back={() => setPane('myvip')} /> : <ItemPane key={at} list={pane.list} item={pane.item} from={pane.from} open={(list, item, from) => setPane({ list, item, from })} back={() => setPane(pane.from ?? appOf(pane) ?? 'apps')} /> : <AppPane id={pane} show={setPane} />}
         {ACCOUNT_DEMO ? <p className="sets-demo">This is the demo: what you save is kept in this browser, and goes nowhere else.</p> : kept === false ? <p className="sets-demo">There is nowhere to keep a change yet: the site’s database has not been set up.</p> : null}
       </div>
       <Published />
