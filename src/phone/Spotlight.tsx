@@ -164,6 +164,8 @@ const ALSO: Record<PhoneApp, string[]> = {
   modretro: ['retro'],
   halloffame: ['twitter', 'tweets', 'posts'],
   youtube: ['videos', 'video', 'watch'],
+  // (someone's own folder in the dataroom, which is not searched for: it is on the Home Screen of whoever has one)
+  room: ['folder', 'documents', 'readme'],
 }
 
 /** What is said under an app's name where the desk's own words for its window would not say it: the one-pager

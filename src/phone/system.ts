@@ -1,6 +1,7 @@
 import { account } from '../os/account'
 import type { AppId } from '../os/apps'
 import { focusFirst, holdFocus } from '../os/focus'
+import { roomFolder } from '../os/room-folder'
 import { mayOpen, settings } from '../os/settings'
 import { createStore } from '../os/store'
 import { track } from '../os/track'
@@ -27,9 +28,9 @@ import { ZOOM } from './Zoom'
  * 3 Dec (Dom: "At the bottom the four apps should be Read, Write, Own + One-pager", and "Add ModRetro, Hall of
  * Fame, YouTube, Mail, Contacts on the second page"). Case Studies is the desk's alone again: "Remove the Case
  * Studies app" (Dom, 3 Dec), of the phone. */
-export type PhoneApp = Exclude<AppId, 'about' | 'wallpapers' | 'terminal' | 'quicktime' | 'photobooth' | 'spotify' | 'netflix' | 'weather' | 'investors' | 'portal' | 'arcade' | 'trash' | 'bench' | 'apps' | 'notepad' | 'dashboard' | 'admin' | 'folder' | 'room'>
+export type PhoneApp = Exclude<AppId, 'about' | 'wallpapers' | 'terminal' | 'quicktime' | 'photobooth' | 'spotify' | 'netflix' | 'weather' | 'investors' | 'portal' | 'arcade' | 'trash' | 'bench' | 'apps' | 'notepad' | 'dashboard' | 'admin' | 'folder'>
 
-export const PHONE_APPS: PhoneApp[] = ['messages', 'finder', 'notes', 'workspace', 'store', 'books', 'myvip', 'preview', 'updates', 'write', 'mail', 'modretro', 'halloffame', 'youtube']
+export const PHONE_APPS: PhoneApp[] = ['messages', 'finder', 'notes', 'workspace', 'store', 'books', 'myvip', 'preview', 'updates', 'write', 'mail', 'modretro', 'halloffame', 'youtube', 'room']
 
 /** Whether an app of the site's is one the phone has. */
 export const onPhone = (app: AppId | null | undefined): app is PhoneApp => (PHONE_APPS as unknown[]).includes(app)
@@ -69,7 +70,7 @@ export interface Sys extends Place {
 /** Where each app is when it is first opened. An iPhone's apps come back to
  * where they were last used: Notes inside FAQs, a step in from its first
  * screen, with the way back out showing. Contacts opens on its list. */
-const noStacks = (): Record<PhoneApp, string[]> => ({ messages: [], finder: [], notes: [FAQS_FOLDER], workspace: [], store: [], books: [], myvip: [], preview: [], updates: [], write: [], mail: [], modretro: [], halloffame: [], youtube: [] })
+const noStacks = (): Record<PhoneApp, string[]> => ({ messages: [], finder: [], notes: [FAQS_FOLDER], workspace: [], store: [], books: [], myvip: [], preview: [], updates: [], write: [], mail: [], modretro: [], halloffame: [], youtube: [], room: [] })
 
 export const sys = createStore<Sys>({ app: null, stacks: noStacks(), sheet: null, locked: true, recents: [], switcher: false, spotlight: false, motion: false, prev: null, origin: null })
 
@@ -271,7 +272,8 @@ function go(place: Place, origin: string | null = null) {
   const now = sys.get()
   if (same(placeOf(now), place)) return
   // (counted, os/track.ts: an app brought to the front by the visitor. One the browser's own Back comes to, or a reload, is not)
-  if (place.app && place.app !== now.app) track('app_opened', { app: place.app })
+  // (someone's own folder is not counted, as on the desk: os/wm.ts)
+  if (place.app && place.app !== now.app && place.app !== 'room') track('app_opened', { app: place.app })
   moved(place.app !== now.app)
   const entry = here()
   if (entry.shrug.over) write(place, entry.n, false)
@@ -348,10 +350,14 @@ function opened() {
   if (expected === null) amend(placeOf(sys.get()))
 }
 
+/** Whether an app is not there for whoever is here: one Settings has put out of their sight (os/settings.ts), and
+ * Files, where no folder has been made for them (os/room-folder.ts). */
+const shut = (app: PhoneApp) => mayOpen(app) === false || (app === 'room' && !roomFolder())
+
 /** Brings an app to the front, as it was left. `origin` names the element it grows out of, when that isn't its icon. */
 export function launch(app: PhoneApp, origin: string | null = null) {
   // (an app Settings has put out of the sight of whoever is here does not open, however it is asked for: os/settings.ts)
-  if (mayOpen(app) === false) return
+  if (shut(app)) return
   opened()
   const s = sys.get()
   // Already in front: only what is over it (the switcher) goes
@@ -362,7 +368,7 @@ export function launch(app: PhoneApp, origin: string | null = null) {
 /** Brings an app to the front at a place inside it: a notification opens its
  * conversation. `sheet` is a sheet to have up over that place. */
 export function launchAt(app: PhoneApp, stack: string[], origin: string | null = null, sheet: string | null = null) {
-  if (mayOpen(app) === false) return
+  if (shut(app)) return
   opened()
   const s = sys.get()
   go({ app, stacks: { ...s.stacks, [app]: stack }, sheet }, origin)
@@ -380,7 +386,7 @@ export function leaveFor(app: PhoneApp) {
 // of the site; or it is now known who is here, and it is not for them): the phone is on its Home Screen
 function putAwayHidden() {
   const app = sys.get().app
-  if (app && mayOpen(app) === false) goHome()
+  if (app && shut(app)) goHome()
 }
 if (typeof window !== 'undefined') {
   settings.subscribe(putAwayHidden)
@@ -388,7 +394,7 @@ if (typeof window !== 'undefined') {
 }
 
 /** A place as whoever is here may have it: one in an app that is not there for them is the Home Screen. */
-const seen = (place: Place): Place => (place.app && mayOpen(place.app) === false ? { ...place, app: null, sheet: null } : place)
+const seen = (place: Place): Place => (place.app && shut(place.app) ? { ...place, app: null, sheet: null } : place)
 
 /** Back to the Home Screen. The app stays as it is. */
 export function goHome() {
@@ -563,7 +569,7 @@ export function dropLost(lost: (app: PhoneApp, view: string) => boolean) {
  * phone is on instead of adding one. */
 export function arriveIn(app: PhoneApp, stack?: string[], sheet: string | null = null) {
   // (an app that is not there for whoever is here is not arrived in: the phone is where it was)
-  if (mayOpen(app) === false) return
+  if (shut(app)) return
   const stacks = stack ? { ...sys.get().stacks, [app]: stack } : sys.get().stacks
   const place: Place = { app, stacks, sheet }
   // (Open before the step is written, which says so)

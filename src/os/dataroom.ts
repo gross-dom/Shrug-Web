@@ -2,7 +2,7 @@ import { emailIn, folderOf, hiddenIn, lineIn, MOST, wordsIn, type DataroomFile, 
 import { samplePdf } from '../../store/shared/sample'
 import { ACCOUNT_DEMO, account, isTeam, type NotHere } from './account'
 import { demoPeople, writeDemoPeople } from './demo-dataroom'
-import { openPaper } from './papers'
+import { openPaper, type Paper } from './papers'
 import { DATAROOM } from './room'
 import { createStore } from './store'
 import { isPdf, uploadFile, type Sending } from './upload'
@@ -213,13 +213,16 @@ export async function readRoomFile(file: DataroomFile, as: string | null = null)
 /** Where a PDF of a folder is saved from. */
 const hrefOf = (file: DataroomFile, as: string | null) => `/api/dataroom?file=${encodeURIComponent(file.id)}${as ? `&as=${encodeURIComponent(as)}` : ''}`
 
+/** A PDF of a folder, as a paper: what the desk's Preview and the phone's reader are given to read. */
+export const roomPaper = (file: DataroomFile, as: string | null = null): Paper => ({
+  id: `room:${as ?? ''}:${file.id}`,
+  name: /\.pdf$/i.test(file.name) ? file.name : `${file.name}.pdf`,
+  preparedFor: null,
+  pages: { kind: 'pdf', read: () => readRoomFile(file, as) },
+  download: ACCOUNT_DEMO ? null : () => window.open(hrefOf(file, as), '_blank', 'noopener'),
+})
+
 /** Opens a PDF of a folder in Preview. */
 export function openRoomFile(file: DataroomFile, as: string | null = null) {
-  openPaper({
-    id: `room:${as ?? ''}:${file.id}`,
-    name: /\.pdf$/i.test(file.name) ? file.name : `${file.name}.pdf`,
-    preparedFor: null,
-    pages: { kind: 'pdf', read: () => readRoomFile(file, as) },
-    download: ACCOUNT_DEMO ? null : () => window.open(hrefOf(file, as), '_blank', 'noopener'),
-  })
+  openPaper(roomPaper(file, as))
 }

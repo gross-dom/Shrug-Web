@@ -12,7 +12,7 @@
 // not invited is offered Request Access, and a request is kept through a reload; someone invited is let in, and
 // their desk is theirs: without the apps taken off it, with the folder made for them, its README and its PDF;
 // Log Out is the logged-out screen again; someone invited with no name is asked it once; the team gets in, with
-// Settings; and a phone has the same screen, and its Home Screen after it.
+// Settings; and a phone has the same screen, its Home Screen after it, and the folder there as Files.
 //   node dataroom.cjs http://127.0.0.1:4384/
 const A = require('./lib.cjs')
 const BASE = process.argv[2] || A.BASE
@@ -218,9 +218,40 @@ const P = '.wf[data-app="preview"]'
   await q.waitForTimeout(2200)
   const home = await q.evaluate(() => ({ lock: document.querySelectorAll('.lock:not([data-out])').length, phone: !!document.querySelector('.ph'), locked: !!document.querySelector('.sb-lock:not([data-leaving])'), apps: [...document.querySelectorAll('[data-app-icon], .sb-icon[data-app]')].map((el) => el.dataset.appIcon ?? el.dataset.app) }))
   check('six digits, and the phone is there at its Home Screen: it does not ask to be opened a second time', home.lock === 0 && home.phone && !home.locked, JSON.stringify(home).slice(0, 300))
+  // ---- Their folder, on the phone: Files
+  const files = q.locator('.sb-icon', { hasText: 'Files' })
+  check('whoever has a folder has Files on their Home Screen', (await files.count()) === 1)
+  await files.click()
+  await q.waitForTimeout(1500)
+  const front = () => q.evaluate(() => { const el = document.querySelector('.sb-slot[data-front]'); return { app: el?.getAttribute('data-app') ?? null, rows: [...(el?.querySelectorAll('.ios-cell') ?? [])].map((c) => c.querySelector('.ios-cell__title')?.textContent.trim()).join(' | '), text: (el?.innerText ?? '').replace(/\s+/g, ' ').trim().slice(0, 400) } })
+  let at = await front()
+  check('opened, it is their folder under its name, with its README and its PDF', at.app === 'room' && /For Riley/.test(at.text) && at.rows === 'README | Example Overview.pdf' && /2 items/.test(at.text), JSON.stringify(at))
+  await q.locator('.sb-slot[data-front] .ios-cell', { hasText: 'README' }).click()
+  await q.waitForTimeout(1100)
+  const words = await q.evaluate(() => { const els = [...document.querySelectorAll('.sb-slot[data-front] [data-room-readme]')]; const el = els[els.length - 1]; const r = el?.getBoundingClientRect(); return { words: el?.textContent.trim().length ?? 0, fits: !!r && r.left >= 0 && r.right <= window.innerWidth + 1 } })
+  check('the README is a page to read, as wide as the phone', words.words > 20 && words.fits, JSON.stringify(words))
+  await A.at(q, 'room', [])
+  await q.locator('.sb-slot[data-front] .ios-cell', { hasText: 'Example Overview.pdf' }).click()
+  await q.waitForTimeout(3200)
+  const read = await q.evaluate(() => { const el = document.querySelector('.sb-slot[data-front]'); return { pages: el?.querySelectorAll('canvas, .pp-page, .op-page, [data-page]').length ?? 0, text: (el?.innerText ?? '').replace(/\s+/g, ' ').trim().slice(0, 200) } })
+  check('the PDF is read in the phone’s own reader', read.pages > 0, JSON.stringify(read))
+  await f.ctx.close()
+
+  // ---- and someone with no folder has no Files
+  const g = await A.open(browser, { device: 'iphone', base: BASE, goto: false })
+  await g.page.goto(BASE, { waitUntil: 'load', timeout: 90000 })
+  await g.page.waitForSelector('.lock', { timeout: 20000 })
+  await g.page.waitForTimeout(700)
+  await prove(g.page, 'guest@example.com')
+  await g.page.locator('.lock__field input[placeholder="Your name"]').fill('Gale Guest')
+  await g.page.keyboard.press('Enter')
+  await g.page.waitForSelector('.ph', { timeout: 20000 })
+  await g.page.waitForTimeout(2200)
+  check('someone with no folder has no Files on theirs', (await g.page.locator('.sb-icon', { hasText: 'Files' }).count()) === 0 && (await g.page.locator('.sb-icon').count()) > 4)
+  await g.ctx.close()
+
   const phoneErrors = A.realErrors ? A.realErrors(f.errors) : f.errors
   check('nothing went wrong on the phone', phoneErrors.length === 0, phoneErrors.slice(0, 4).join(' ; ').slice(0, 500))
-  await f.ctx.close()
 
   await browser.close()
   console.log(failed ? `\n${failed} FAILED` : '\nall passed')

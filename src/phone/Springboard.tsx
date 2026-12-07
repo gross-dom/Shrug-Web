@@ -15,6 +15,7 @@ import { Boundary } from '../os/Boundary'
 import { prefersReducedMotion } from '../os/dom'
 import { firstControl, focusFirst, focusLost } from '../os/focus'
 import { shop, wantShop } from '../os/shop'
+import { useRoomFolder } from '../os/room-folder'
 import { hidden as outOfSight, inSight } from '../os/settings'
 import { createStore, useStore } from '../os/store'
 import { faceOf } from '../../store/src/pictures'
@@ -540,6 +541,7 @@ function Home() {
   // (what Settings has put out of the sight of whoever is here is not on the Home Screen: os/settings.ts. The
   // Portfolio folder is Contacts', the FAQs folder is Notes', and the widget is Messages')
   const out = useStore(outOfSight, (line) => line)
+  const own = useRoomFolder()
   // A pull down on the Home Screen brings up search, as it does on an iPhone
   const pull = useRef<{ x: number; y: number; k: number } | null>(null)
   const root = useRef<HTMLDivElement>(null)
@@ -612,6 +614,8 @@ function Home() {
             {ON_HOME.filter((id) => inSight(id, out)).map((id) => (
               <HomeIcon key={id} id={id} />
             ))}
+            {/* The dataroom: Files, on the Home Screen of whoever has had a folder made for them (apps/Room.tsx) */}
+            {own && <HomeIcon id="room" />}
           </div>
         </div>
         {/* ModRetro, Hall of Fame, YouTube, Mail and Contacts, in the grid from its top (Dom, 3 Dec) */}

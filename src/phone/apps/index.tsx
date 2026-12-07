@@ -7,6 +7,7 @@ import { HallOfFameApp } from './HallOfFame'
 import { MessagesApp } from './Messages'
 import { NotesApp } from './Notes'
 import { OnePagerApp, UpdatesApp } from './Papers'
+import { RoomApp } from './Room'
 import { MyVipApp } from './MyVip'
 import { ArtStoreApp } from './Shop'
 import { WorkspaceApp, workspaceFirst } from './Workspace'
@@ -67,6 +68,9 @@ export const PHONE: Record<PhoneApp, PhoneAppSpec> = {
   modretro: { label: 'ModRetro', Root: ModRetroApp, first: () => ({ tone: 'grouped' }) },
   halloffame: { label: 'Hall of Fame', Root: HallOfFameApp, first: () => ({ tone: 'dark' }) },
   youtube: { label: 'YouTube', Root: YouTubeApp, first: () => ({ tone: 'dark' }) },
+  // Files is someone's own folder in the dataroom: a list on the gray lists lie on, and its README a white page
+  // (apps/Room.tsx). It is on the Home Screen of whoever has a folder, and nobody else's
+  room: { label: 'Files', Root: RoomApp, first: (top) => ({ tone: top === 'readme' ? 'plain' : 'grouped' }) },
 }
 
 /** In the Dock, left to right (Dom, 3 Dec: "Tray should be Messages, Notes, WS, VIP"). VIP is .VIP, under its

@@ -1,0 +1,14 @@
+/* Someone's own folder on the phone (src/phone/apps/Room.tsx): its list is Updates' (papers.css), and its
+   README is a page of words as they were typed. */
+
+.rmp-words {
+  padding: 4px 20px 32px;
+  font-size: 17px;
+  line-height: 1.45;
+  letter-spacing: -0.01em;
+  color: var(--ios-label, #000);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  -webkit-user-select: text;
+  user-select: text;
+}

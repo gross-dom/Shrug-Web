@@ -141,6 +141,23 @@ export function VipIcon() {
 }
 
 /** Updates: the folder the desk keeps for Shrug's LPs, with its lock, as an iPhone's Files draws a folder. */
+/** Files: the folder Updates' icon is, with no lock on it. Someone's own folder in the dataroom is kept in it. */
+function Files() {
+  const id = useId().replace(/:/g, '')
+  return (
+    <Tile from="#ffffff" to="#e9ecf2" sheen={0.9}>
+      <defs>
+        <linearGradient id={`${id}-front`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#6cc4ff" />
+          <stop offset="1" stopColor="#1e8ef6" />
+        </linearGradient>
+      </defs>
+      <path d="M20 37a6 6 0 0 1 6-6h15.5a5 5 0 0 1 3.5 1.5l4 4a5 5 0 0 0 3.5 1.5H74a6 6 0 0 1 6 6v6H20z" fill="#2f9bf7" />
+      <rect x="20" y="42" width="60" height="35" rx="6.5" fill={`url(#${id}-front)`} />
+    </Tile>
+  )
+}
+
 function Updates() {
   const id = useId().replace(/:/g, '')
   return (
@@ -171,6 +188,7 @@ const ICONS: Record<PhoneApp, () => ReactNode> = {
   myvip: () => <AppIcon id="myvip" />,
   preview: OnePagerIcon,
   updates: Updates,
+  room: Files,
   // And so do the five that came to the phone on 3 Dec: Write's is Pages' on blue, Mail's an envelope on
   // Superhuman's violet, ModRetro's its own logo, Hall of Fame's X's mark and YouTube's its own, each as the desk's
   // Apps and Dock have it (src/os/icons-v1.tsx), on the same tile, at the Home Screen's size
