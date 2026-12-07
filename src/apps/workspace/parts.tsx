@@ -1,15 +1,27 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { Rotate3d } from 'lucide-react'
 import type { Finish } from '../../../store/shared/colors'
 import { TEMPLATED } from '../../data/site'
-import { MAKING, OWNERS, type Paint } from '../../data/workspace'
+import { MAKING, OWNERS, paintsOf, type Paint, type Paints } from '../../data/workspace'
 import { prefersReducedMotion } from '../../os/dom'
+import { useShelf } from '../../os/shop'
 import type { Stage } from './stage'
 import { ChairStill } from './Still'
 
 // What the desk's studio (../Workspace.tsx) and the phone's (src/phone/apps/Workspace.tsx) are both made of:
 // a color as either holds it, what is said of it, who owns one and how one is made as a visitor may read
 // them, and the chair itself on its turntable.
+
+/** The colours in the order WS shows them, and in their groups, by the store's chairs as it has sent them
+ * (data/workspace.ts, `paintsOf`: Dom, 8 Dec, "I should be able to move chair colours around to change which
+ * order they're seen inside the WS app"). Until the store has answered, as the site was built. */
+export function usePaints(): Paints {
+  const shelf = useShelf('chairs')
+  // (the shelf is drawn afresh each time: the colours are worked out again only when what they are read from changes)
+  const chairs = shelf?.products.map(({ id, name, kind, section, shipsIn, colour, finish }) => ({ id, name, kind, section, shipsIn, colour, finish }))
+  const key = JSON.stringify(chairs ?? null)
+  return useMemo(() => paintsOf(chairs), [key]) // eslint-disable-line react-hooks/exhaustive-deps
+}
 
 /** A color as the studio holds it. */
 export interface Chosen {
@@ -23,7 +35,7 @@ export interface Chosen {
 export const chosenOf = (paint: Paint): Chosen => ({ id: paint.id, name: paint.name, color: paint.color, shift: paint.shift, paint })
 /** What a slab, a dot or the cove is painted with: the color, or for a shifting paint the colors it moves through. */
 export const ground = (c: { color: string; shift?: string[] }) => (c.shift ? `linear-gradient(135deg, ${c.shift.join(', ')})` : c.color)
-/** How a chair in a color is to be had, as its slab says it: the eight the studio opens on are in stock. */
+/** How a chair in a color is to be had, as its slab says it: in stock, or made on demand, as its row in the store says (Products → Ships in). */
 export const stockOf = (paint: Paint) => (paint.stock === 'now' ? 'Available now' : 'Made to Order')
 /** And as the studio says it on the color's tag: every color can be bought; one that is not in stock (the sixteen more) is made, and takes its weeks. */
 export const leadOf = (paint: Paint) => (paint.stock === 'now' ? 'Available now' : 'Made to Order · 2–3 weeks')

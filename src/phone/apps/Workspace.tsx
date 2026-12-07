@@ -2,10 +2,10 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { Play, Rotate3d, X } from 'lucide-react'
 import { FINISH_WORDS } from '../../../store/shared/colors'
 import { catalogOf, galleryOf, type Slide } from '../../../store/src/pictures'
-import { chosenOf, ground, leadOf, MAKING_SHOWN, namedOf, OWNERS_SHOWN, stockOf, Turntable, type Chosen } from '../../apps/workspace/parts'
+import { chosenOf, ground, leadOf, MAKING_SHOWN, namedOf, OWNERS_SHOWN, stockOf, Turntable, usePaints, type Chosen } from '../../apps/workspace/parts'
 import { ChairStill } from '../../apps/workspace/Still'
 import { W_S } from '../../data/ws-mark'
-import { ALL_PAINTS, chairIn, inkOn, MORE, PAINTS, PAPER, type Making } from '../../data/workspace'
+import { chairIn, inkOn, PAPER, type Making, type Paint } from '../../data/workspace'
 import { account, askLogIn } from '../../os/account'
 import { isOn } from '../../os/address'
 import { prefersReducedMotion } from '../../os/dom'
@@ -50,7 +50,7 @@ const HOLD_PHOTO = 5200
 const PUSH = 520
 const QUIET = typeof window !== 'undefined' && isOn('still')
 
-const chosenNow = (kept: { id: string } | null): Chosen | null => (kept ? (ALL_PAINTS.map(chosenOf).find((c) => c.id === kept.id) ?? null) : null)
+const chosenNow = (kept: { id: string } | null, all: Paint[]): Chosen | null => (kept ? (all.map(chosenOf).find((c) => c.id === kept.id) ?? null) : null)
 const choose = (c: Chosen) => pick({ id: c.id, color: c.color, shift: c.shift })
 /** The store's page for a chair, in that chair's color. */
 
@@ -66,6 +66,9 @@ const Mark = () => (
 // ---- The colors
 
 function Colors() {
+  // (in their two groups and their order, as the desk's WS has them: Settings says, apps/workspace/parts.tsx)
+  const paints = usePaints()
+  const SHOTS = shotsOf(paints.all)
   const enter = (c: Chosen) => {
     choose(c)
     push(STUDIO)
@@ -91,7 +94,7 @@ function Colors() {
         )}
       </div>
       <div className="wsp-slabs" role="group" aria-label="Colors">
-        {PAINTS.map(chosenOf).map((c) => (
+        {paints.priority.map(chosenOf).map((c) => (
           <button key={c.id} type="button" className="wsp-slab" style={{ background: ground(c), color: inkOn(c.color) }} onClick={() => enter(c)}>
             <ChairStill className="wsp-slab__chair" paint={c.id} width={150} />
             <b>{c.name}</b>
@@ -101,7 +104,7 @@ function Colors() {
         {/* The sixteen more, each painted to order: one slab of all of them, which lets them up to pick from */}
         <button type="button" className="wsp-slab wsp-slab--more" aria-haspopup="dialog" onClick={() => openSheet(MORE_SHEET)}>
           <span className="wsp-mosaic" aria-hidden>
-            {MORE.map((paint) => (
+            {paints.secondary.map((paint) => (
               <i key={paint.id} style={{ background: paint.color }} />
             ))}
           </span>
@@ -118,6 +121,7 @@ function Colors() {
 /** The sixteen more, to pick from: a sheet of slabs, each its color with its name on it. One picked is the studio's. */
 function MoreSheet() {
   const kept = useStore(picked, (s) => s)
+  const paints = usePaints()
   const pickMore = (c: Chosen) => {
     choose(c)
     addToBar(c.id)
@@ -130,7 +134,7 @@ function MoreSheet() {
   return (
     <Sheet label="More colors" title="Custom Coloring" className="wsp-more">
       <div className="wsp-more__grid" role="group" aria-label="Colors">
-        {MORE.map(chosenOf).map((c) => (
+        {paints.secondary.map(chosenOf).map((c) => (
           <button key={c.id} type="button" className="wsp-swatch" style={{ background: ground(c), color: inkOn(c.color) }} aria-pressed={kept?.id === c.id} onClick={() => pickMore(c)}>
             {c.name}
           </button>
@@ -181,7 +185,8 @@ function Studio({ top }: { top: boolean }) {
   const added = useStore(onBar, (s) => s)
   const who = useStore(account, (s) => s.status)
   const shelf = useShelf('chairs')
-  const chosen = chosenNow(kept) ?? chosenOf(PAINTS[0]!)
+  const paints = usePaints()
+  const chosen = chosenNow(kept, paints.all) ?? chosenOf(paints.priority[0] ?? paints.all[0]!)
   const live = active && top
 
   // Which of the chair's pictures is on the stage: the 3D chair (null), or one of its gallery's slides; and
@@ -246,7 +251,7 @@ function Studio({ top }: { top: boolean }) {
   }
 
   // The tray: the eight, then whichever of the sixteen have been picked this visit, and the dot that lets the rest up
-  const tray = [...PAINTS, ...added.map((id) => MORE.find((p) => p.id === id)).filter((p): p is (typeof MORE)[number] => !!p)].map(chosenOf)
+  const tray = [...paints.priority, ...added.map((id) => paints.secondary.find((p) => p.id === id)).filter((p): p is Paint => !!p)].map(chosenOf)
   useEffect(() => {
     if (chosen.paint.more) addToBar(chosen.id)
   }, [chosen.id, chosen.paint.more])
@@ -367,8 +372,8 @@ function Studio({ top }: { top: boolean }) {
 
 // ---- The catalogue
 
-/** Every color by one upright photograph of it, in the colors' own order (the desk's Workspace has the same). */
-const SHOTS = ALL_PAINTS.map((paint) => ({ paint, shot: catalogOf(paint.id) })).filter((one): one is { paint: (typeof ALL_PAINTS)[number]; shot: NonNullable<ReturnType<typeof catalogOf>> } => !!one.shot)
+/** Every color by one upright photograph of it, in the colors' order (the desk's Workspace has the same). */
+const shotsOf = (paints: Paint[]) => paints.map((paint) => ({ paint, shot: catalogOf(paint.id) })).filter((one): one is { paint: Paint; shot: NonNullable<ReturnType<typeof catalogOf>> } => !!one.shot)
 
 /** The catalogue (Dom, 27 Nov): two photographs to a line, and nothing written on or under them. One pressed is
  * that color's chair, to be bought: checkout's tray, for someone logged in whom it has a price for; and
@@ -376,6 +381,7 @@ const SHOTS = ALL_PAINTS.map((paint) => ({ paint, shot: catalogOf(paint.id) })).
 function Catalog() {
   const member = useStore(account, (s) => s.status === 'member')
   const shelf = useShelf('chairs')
+  const SHOTS = shotsOf(usePaints().all)
   const open = (c: Chosen) => {
     choose(c)
     const product = shelf ? chairIn(shelf.products, c.paint) : null
@@ -408,7 +414,8 @@ function Owners() {
   // (back to the screen it was opened from: WS's first screen, or the color whose line named two owners)
   const from = useStore(sys, (s) => s.stacks[app][s.stacks[app].length - 2] ?? null)
   const kept = useStore(picked, (k) => k)
-  const back = from === STUDIO ? (chosenNow(kept)?.name ?? 'Back') : 'WS'
+  const paints = usePaints()
+  const back = from === STUDIO ? (chosenNow(kept, paints.all)?.name ?? 'Back') : 'WS'
   return <Reader paper={notableOwners} lead={<BackButton label={back} />} />
 }
 
@@ -489,7 +496,8 @@ export function workspaceFirst(top: string | null): { tone: 'plain' | 'grouped' 
   if (top === BTS || top === CATALOG) return { tone: 'dark' }
   // (Notable Owners is the document, on the gray the reader lays its pages on)
   if (top === OWNERS) return { tone: 'grouped' }
-  const chosen = top === STUDIO ? chosenNow(picked.get()) : null
+  // (the colour picked is kept with its paint: os/workspace.ts)
+  const chosen = top === STUDIO ? picked.get() : null
   return chosen ? { tone: inkOn(chosen.color) === '#fff' ? 'dark' : 'plain', ground: chosen.color } : { tone: 'plain', ground: PAPER }
 }
 

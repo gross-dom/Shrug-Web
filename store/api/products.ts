@@ -2,7 +2,7 @@ import { add, all, attach, change, changeMany, F, files, list, num, one, str, T,
 import { json, read } from './_lib/http.js'
 import { isOwner, onTeam } from './_lib/members.js'
 import { memberAsking } from './_lib/who.js'
-import { blankFields, checkFields, colourIn, EDITED_KINDS, finishIn, isProductApp, MOST_PICTURE_BASE64, MOST_PICTURES, OPTIONAL, OWNERS_ONLY, PICTURE_TYPES, PRODUCT_APPS, sameValue, type EditableProduct, type FieldKey, type ProductFields } from '../shared/products.js'
+import { blankFields, checkFields, colourIn, EDITED_KINDS, finishIn, GROUPS, groupIn, isProductApp, MOST_PICTURE_BASE64, MOST_PICTURES, OPTIONAL, OWNERS_ONLY, PICTURE_TYPES, PRODUCT_APPS, sameValue, type EditableProduct, type FieldKey, type ProductFields } from '../shared/products.js'
 import type { Kind } from '../shared/rules.js'
 
 // The store's products, edited in Settings (the desktop site's src/apps/settings-products.tsx; Dom, 7 Dec: "WS —
@@ -22,7 +22,8 @@ import type { Kind } from '../shared/rules.js'
 //        { op: 'hide' | 'show', id, was }      Status to Hidden, or to Available; `was` is { status }
 //        { op: 'picture', id, file }           a picture added to Picture: { name, type, base64 }
 //        { op: 'pictures', id, keep, was }     Picture as the pictures it keeps, in their order, by their ids
-//        { op: 'order', app, ids }             an app's products in an order: every one of them, once each
+//        { op: 'order', app, ids, fields? }    an app's products in an order: every one of them, once each; and
+//                                              for a chair moved into the other group, its Section (and Ships in)
 //
 // Who may. Reading and every change are the team's (Members → Role has "Team", read as this is asked), and
 // anyone else is refused, each the same way, as Settings' other doors refuse them. What a thing costs (VIP price,
@@ -198,6 +199,24 @@ function notTheirs(fields: Partial<ProductFields>, owner: boolean): Response | n
   return null
 }
 
+/** What an order may write besides the places (Dom, 8 Dec: "I should be able to move colours between Priority 8 and
+ * Secondary 16"): of the rows in it, by their ids, their Section (one of the groups, or nothing) and their Ships in.
+ * Anything else, or a row that is not in the order, is refused. */
+function regrouped(raw: unknown, ids: string[]): { fields: Record<string, Partial<ProductFields>> } | { problem: string } {
+  if (raw === undefined) return { fields: {} }
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { problem: 'That cannot be changed here.' }
+  const fields: Record<string, Partial<ProductFields>> = {}
+  for (const [id, asked] of Object.entries(raw as Record<string, unknown>)) {
+    if (!ids.includes(id)) return { problem: 'That cannot be changed here.' }
+    const checked = checkFields(asked)
+    if ('problem' in checked) return checked
+    if (Object.keys(checked.fields).some((key) => key !== 'section' && key !== 'shipsIn')) return { problem: 'That cannot be changed here.' }
+    if (checked.fields.section && !groupIn(checked.fields.section)) return { problem: `“Section” is one of ${GROUPS.join(', ')}.` }
+    fields[id] = checked.fields
+  }
+  return { fields }
+}
+
 /** The row as it stands, sent back after a save. */
 const saved = (row: Row) => json({ ok: true, product: editableOf(row) })
 /** Somebody else changed it first: nothing was written, and this is how it stands. */
@@ -267,7 +286,17 @@ export async function POST(request: Request) {
         const held = rows.map((row) => num(row.fields[F.product.place])).filter((n): n is number => n !== null).sort((x, y) => x - y)
         const places: number[] = []
         ids.forEach((_, i) => places.push(Math.max(held[i] ?? 0, (places[i - 1] ?? 0) + 1)))
-        const writing = ids.flatMap((id, i) => (num(byId.get(id)!.fields[F.product.place]) === places[i] ? [] : [{ id, fields: { [F.product.place]: places[i]! } }]))
+        // (and what moving a chair into the other group writes with its place: its group, and where its row did not
+        // say how it stands, what the site had said, so that it stands as it did: `regrouped`, below)
+        const moved = regrouped(body.fields, ids)
+        if ('problem' in moved) return json({ error: 'order', problem: moved.problem }, { status: 400 })
+        const writing = ids.flatMap((id, i) => {
+          const now = editableOf(byId.get(id)!).fields
+          const asked = moved.fields[id] ?? {}
+          const changing = (Object.keys(asked) as FieldKey[]).filter((key) => !sameValue(now[key], asked[key]))
+          const fields = { ...(num(byId.get(id)!.fields[F.product.place]) === places[i] ? {} : { [F.product.place]: places[i]! }), ...columnsOf(Object.fromEntries(changing.map((key) => [key, asked[key]])) as Partial<ProductFields>) }
+          return Object.keys(fields).length ? [{ id, fields }] : []
+        })
         for (const row of await changeMany(T.products, writing)) byId.set(row.id, row)
         return json({ ok: true, products: ids.map((id) => editableOf(byId.get(id)!)) })
       }

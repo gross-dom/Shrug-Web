@@ -298,6 +298,20 @@ check('…and no picture can be named that the row did not have', got.status ===
   check('…nor anything that is not a list of an app’s products, each once', notOrders.every((r) => r.status === 400 && writes(r).length === 0), JSON.stringify(notOrders.map((r) => [r.status, r.text])))
   got = await ask('lp', 'POST', { op: 'order', app: 'workspace', ids: before })
   check('…and it is the team’s to do: anyone else is refused, and nothing moves', got.status === 403 && writes(got).length === 0 && same((await ask('ed', 'GET', undefined, '?app=workspace')).body.products.map((p) => p.id), turned))
+  // A chair moved into the other group (Dom, 8 Dec: "I should be able to move colours between Priority 8 and
+  // Secondary 16"): its group is written with its place, and its Ships in where it is sent
+  const moving = turned[turned.length - 1]
+  const regroupedTo = [moving, ...turned.slice(0, -1)]
+  got = await ask('ed', 'POST', { op: 'order', app: 'workspace', ids: regroupedTo, fields: { [moving]: { section: 'Secondary', shipsIn: '2–3 weeks' } } })
+  const movedRow = tables[T.products].find((r) => r.id === moving)
+  check('an order may say a row’s group (Section) and its Ships in: they are written with its place, in the same request', got.status === 200 && movedRow.fields[P.section] === 'Secondary' && movedRow.fields[P.shipsIn] === '2–3 weeks' && got.body.products[0].fields.section === 'Secondary' && same(got.body.products.map((p) => p.id), regroupedTo) && writes(got).every((one) => one === 'PATCH products'), got.text.slice(0, 300))
+  got = await ask('ed', 'POST', { op: 'order', app: 'workspace', ids: regroupedTo, fields: { [moving]: { section: 'Secondary', shipsIn: '2–3 weeks' } } })
+  check('…and what is already so is not written again', got.status === 200 && writes(got).length === 0, got.text.slice(0, 200))
+  const notGroups = []
+  for (const fields of [{ [moving]: { section: 'Tertiary' } }, { [moving]: { name: 'Renamed' } }, { [moving]: { vipPrice: 1 } }, { [art.id]: { section: 'Priority' } }, ['Priority'], 'Priority']) notGroups.push(await ask('ed', 'POST', { op: 'order', app: 'workspace', ids: turned, fields }))
+  check('…but nothing else: a group that is not Priority or Secondary, any other field, or a row not in the order, is refused, and nothing is written', notGroups.every((r) => r.status === 400 && writes(r).length === 0) && movedRow.fields[P.section] === 'Secondary', JSON.stringify(notGroups.map((r) => [r.status, r.text.slice(0, 80)])))
+  got = await ask('ed', 'POST', { op: 'order', app: 'workspace', ids: turned, fields: { [moving]: { section: '', shipsIn: '' } } })
+  check('…and a group is let go of again with an empty Section', got.status === 200 && !movedRow.fields[P.section] && !movedRow.fields[P.shipsIn] && same(got.body.products.map((p) => p.id), turned), got.text.slice(0, 200))
   // Many at once: Airtable takes ten rows to a request
   const many = Array.from({ length: 23 }, (_, n) => rec(T.products, { [P.name]: `Workspace, Check ${String(n).padStart(2, '0')}`, [P.kind]: 'Chair', [P.status]: 'Hidden', [P.visibleTo]: ['Everyone'] }))
   const all = (await ask('ed', 'GET', undefined, '?app=workspace')).body.products.map((p) => p.id)
