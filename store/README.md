@@ -1078,12 +1078,14 @@ roles, in `shared/documents.ts`.
   in `Place` order, each with its name, group, the roles it is ticked for, its file's name and whether it is
   hidden.
 - **`POST /api/documents`**, for the team (an Editor or an Owner):
-  `{ op: 'create', file, name? }` makes a document from a PDF already in the file store (below): named after
-  its file, filed under Funds, first in the list, and **shown to nobody until roles are ticked**.
-  `{ op: 'update', id, name?, group?, visibleTo?, hidden?, file? }` changes one: `visibleTo` is the roles
-  whole (a name that is not a role, `Public`, or a group the row already has is refused, `roles`); `hidden`
-  sets `Status` to Hidden or back to Available; `file` replaces its PDF. Nothing here deletes a row: a
-  document that is not wanted is hidden.
+  `{ op: 'create', url, filename, name? }` makes a document from a PDF already in the file store (below):
+  named after its file unless given a name, filed under Funds, first in the list, and **shown to nobody until
+  roles are ticked**.
+  `{ op: 'update', id, name?, group?, visibleTo? }` changes one: `visibleTo` is the roles whole (a name that
+  is not a role, `Public`, or a group the row already has is refused, `roles`).
+  `{ op: 'file', id, url, filename }` replaces its PDF.
+  `{ op: 'hide', id }` and `{ op: 'show', id }` set `Status` to Hidden and back to Available. Nothing here
+  deletes a row: a document that is not wanted is hidden.
 - **The PDF** goes from the browser to the file store as any upload does (`api/upload.ts`, at
   `documents/<name>.pdf`, up to 80 MB), and this door hands its address to Airtable, which fetches it into the
   row's `File`. Only an address in this store, under `documents/`, ending `.pdf`, is taken. Once Airtable has
@@ -1115,6 +1117,56 @@ what a domain is).
   theirs, and is not changed. `Percent off` is not in the form: no price reads it yet.
 - `tests/domains.mjs` holds the door against a stand-in Airtable (`npm test`).
 
+## The dataroom, on the server
+
+The dataroom is this server with `DATAROOM=1` set, on the deployment that is the dataroom's and on no other
+(`_lib/env.ts`, `_lib/dataroom.ts`; what its words mean is `shared/dataroom.ts`). Its list is Airtable's
+**Dataroom**: a row a person, with `Email`, `Name`, `Access` (Invited, Requested or Off: a blank lets nobody
+in), `Hidden apps`, `Folder`, `README`, `Files`, `Note`, `Invited`, `Invited by`, `Requested` and `Last seen`.
+
+Where `DATAROOM=1`:
+
+- **Nobody is answered anything until they are in.** `api/[name].ts` asks `mayAsk` before it hands a request
+  on: `start`, `verify`, `store`, `signout`, `dataroom`, `event`, `emails` and `stripe` are open doors, and
+  every other answers `401 { error: 'anon' }` to anyone not logged in and on the list. Whoever is logged in is
+  asked again each time: their row is read from Airtable as they ask, so someone switched Off is out with
+  their next request.
+- **`POST /api/start`** emails six digits, always: never a text, and never the test site's way in without a
+  code (`TEAM_NO_CODE` is not read here).
+- **`POST /api/verify`** logs in someone whose `Access` is Invited, or one of Shrug's team, and answers as it
+  does anywhere, with `dataroom: { folder }` beside it. Any other address, its inbox proved, is given a cookie
+  that says so and `{ ok: true, step: 'request' }` (`'requested'` where it has asked already).
+- **`POST /api/dataroom { op: 'request', name, note }`**, with that cookie: puts the address on the list as
+  Requested (`proof`, 401, without it).
+- **`GET /api/store`** tells someone who is not in `{ status: 'visitor', locked: true }` and nothing else; to
+  someone who is, their answer has `dataroom: { folder }`, and `hidden` is what is hidden at their level
+  together with what is left off their own desk.
+- **`GET /api/dataroom?file=<id>`** is a PDF of their own folder (`&view=1` to read it in the page): 401 to
+  anyone not logged in, `no-file` (404) for one that is not theirs. The team reads another person's with
+  `&as=<email>`.
+
+For the team, on the dataroom and on the public site alike (Settings → Dataroom Access):
+
+- **`GET /api/dataroom`**: `{ people, mail, url }`: everyone on the list, whether an invitation can be emailed
+  from here, and where the dataroom is.
+- **`POST /api/dataroom`**: `{ op: 'save', id?, email?, name?, access?, hidden?, folder?, readme? }` makes a
+  person (by `email`) or changes one (by `id`), and answers `{ person }` (with `there: true` where the address
+  was on the list already; `email` 400, `gone` 404, `there` 409, `access` 400);
+  `{ op: 'file', id, url, filename }` adds a PDF that Settings has uploaded to their folder (`file` 400,
+  `unset` 503, `full` 400 past twelve); `{ op: 'unfile', id, file }` takes one out;
+  `{ op: 'invite', id }` emails them the invitation and answers `{ person, sent: true }` (`unset` 503 where no
+  email can be sent, `mail` 502 where it could not be). Anyone else is told `forbidden` (403).
+- Nothing deletes a row: someone who is not to come in is switched Off. Someone switched Off who asks again is
+  Requested again, for the team to see.
+- Logging in to the dataroom makes a row in Members as it does on the public site, so that their account is one.
+- `tests/dataroom.mjs` holds the doors against a stand-in Airtable (`npm test`).
+
+**To put it up**: a deployment of the same project, built with `VITE_ACCOUNT=live` and `VITE_DATAROOM=1`, with
+`DATAROOM=1` and `SITE_URL` (its own address) set for it, and without `TEAM_NO_CODE`. The public site's
+deployment is given `DATAROOM_URL`, so that an invitation sent from its Settings carries the dataroom's address.
+The site's files themselves are public at any address, as any site's are: what is private is what the server
+answers (what is published in Settings, every person's folder and its PDFs), and that is what is held back.
+
 ## What the real site needs
 
 Set on the Vercel project (Settings → Environment Variables). None is kept in this repository.
@@ -1134,6 +1186,8 @@ Set on the Vercel project (Settings → Environment Variables). None is kept in 
 | `DATABASE_URL` | The Postgres the site's events and what Settings saves are kept in (see The events store, and Settings on the server). It is not typed in: Vercel sets it when Neon is added to the project. Left unset, events are kept nowhere, the Dashboard has no figures, and Settings has nowhere to keep a change, so every app is as it comes; nothing else is affected |
 | `BLOB_READ_WRITE_TOKEN` | The file store Settings' uploads go to (Uploads, on the server). It is not typed in: Vercel sets it when the Blob store is linked to the project (Storage → the store → Projects). Left unset, an upload says "Uploads are not set up yet"; nothing else is affected |
 | `AIRTABLE_KEEP_SECONDS` | Optional. How long the server keeps Blocked and Domains once read, in seconds. Left unset it is 30; 0 keeps nothing (see Airtable) |
+| `DATAROOM` | **The dataroom's deployment only.** Set to `1`, the server is the dataroom's (The dataroom, on the server): nobody is answered until they have logged in, and only people on Airtable's Dataroom list whose Access is Invited, and Shrug's team, may |
+| `DATAROOM_URL` | Where the dataroom is, `https://…` with nothing after it, for the link an invitation carries. On the dataroom's own deployment `SITE_URL` serves. Left unset on the public site, an invitation can be copied but says no address |
 | `TEAM_NO_CODE` | **The test site only.** Set to `1`, an address that is one of Shrug's team (Members, Role has Team) is logged in by typing it, with no code (`api/start.ts`; Dom, 6 Dec: "This is a private site so don't worry about the verification step"). Everybody else is asked for their six digits as ever. It is never set on the project: it is given to the one deployment the test address points at. **It must be gone before the site is anyone else's to reach**: whoever can reach the site and knows a team address is that person, an Owner included |
 
 For Apple Pay, the site's domain has to be added in Stripe (Settings → Payment method domains).

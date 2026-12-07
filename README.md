@@ -345,6 +345,38 @@ Whatever happens on the way in, there is something on screen and a way on.
 - **The desktop and the iPhone are separate downloads**, and the page asks for the one its screen needs alongside the first script. The other is fetched once things are quiet, so a turned tablet or a narrowed window has it to hand. If it still cannot be had (the connection has gone, or a new version of the site has replaced the files), a card says so over the wallpaper, tries again by itself when the connection returns, and never trades itself for the browser's own error page; going back to the size that was working brings that layout back.
 - **Phones fetch only what a phone shows** (not the desktop's wallpaper), and where Apple's own type is not installed the site's is asked for at once and never swapped in under a reader.
 
+### The dataroom
+
+The same site, built and served in a mode of its own for people Shrug has invited (Dom, 7 Dec: "a private
+version of the website … used to send very specific people invitations who are whitelisted in our backend").
+A build made with `VITE_DATAROOM=1` is the dataroom; every other build is the site as it has always been.
+
+- **On load there is the logged-out screen and nothing else** (`src/os/Lock.tsx`, `src/styles/room.css`): the
+  screen saver's sky and clock, a picture in the middle, and one field at a time under it, as a Mac's log-in
+  window has them. The desk (or the phone) is not drawn, and its code is not fetched, until someone is in
+  (`src/os/room.ts`, `src/os/Desktop.tsx`).
+- **Logging in is an email address and six digits sent to it.** Nothing is said about an address until its code
+  is proved. Someone invited is let in (asked their name, once, if Shrug has not given one); anyone else is
+  told the address has no access yet and offered **Request Access**, with their name and an optional note,
+  which puts them on the list for the team to approve. No phone number is asked.
+- **A browser that is logged in goes straight in** on its next visit, after the moment it takes to ask the
+  server who it is. **Log Out** forgets what the browser kept and begins the page again at the logged-out
+  screen.
+- **A person's desk is theirs.** Besides what is hidden from everyone at their level, apps can be left off one
+  person's desk, and a folder can be made for them alone: a name, a README and PDFs. It is a folder on their
+  desktop with a window of its own (`src/apps/Room.tsx`; its PDFs open in Preview), and **Files** on their
+  phone's Home Screen (`src/phone/apps/Room.tsx`). Someone with no folder has neither.
+- **The list is kept in Settings → Dataroom Access** (`src/apps/settings-dataroom.tsx`, `src/os/dataroom.ts`),
+  on the public site and on the dataroom alike: people are added by email, requests approved or declined, a
+  person's apps ticked, their folder filled, an invitation emailed or copied, and **View Desktop as Them**
+  shows the team the desk that person will get.
+- What the words mean (Invited, Requested, Off; what a folder is) is `store/shared/dataroom.ts`; the server's
+  side is in `store/README.md`, The dataroom, on the server. The demo keeps a list of its own in the browser
+  (`src/os/demo-dataroom.ts`): invited@example.com is invited and has a folder, guest@example.com is invited
+  and unnamed, team@example.com is Shrug's team, and any other address can request access.
+- `tests/checks/dataroom.cjs` holds all of it against a demo build of the dataroom
+  (`VITE_DATAROOM=1 npx vite build`).
+
 ### Links
 
 - `?open=portfolio,faqs` opens those windows as well as the group chat (on a phone, it arrives in the last one named, already unlocked; `chat` arrives in the conversation itself). Names: `chat`, `portfolio` (or `contacts`; `wallet` and `files`, which it has been, still open it), `faqs` (or `notes`), `case-studies`, `about` (or `settings`). On the desktop `vip` (or `my-vip`) opens My VIP, `artstore` (or `art`, `store`, `shop`, `vip-store`, which it was) ArtStore, `books` Books and `workspace` Workspace. A phone has none of them (the three stores are links there), so on a phone they name nothing: alone, such a name leaves the visit to begin as any does; beside other names, the others open. The path `/vip/` is not the desk at all: it is the card's own page (where someone signs in for it: a strip to press, an email and a code, and no pack any more), with the store at `/vip/store/`, which is what those windows' frames hold. About Shrug is the desktop's: a phone asked for it opens Shrug's own card in Contacts, where the same is said (asked for Settings, which an old link may name, it opens on its Home Screen).
