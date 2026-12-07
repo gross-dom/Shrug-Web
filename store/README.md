@@ -766,6 +766,113 @@ database, `shrug_content_test`, and drops it again, so it is not for the site's;
 desk's side, `tests/checks/settings-live.cjs` at the repository's root runs a live build of the desk against
 a stand-in for these endpoints.
 
+## What an app shows, on the server
+
+The second part of Settings is the things an app shows: its questions, its videos, its companies (Dom, 6 Dec:
+"Niv needs to be able to add/change/delete/re-arrange/and view by tomorrow, and have his changes impact the
+actual website"). Each is a **list**, and a list has two halves. This half says what a thing in it is made
+of: `shared/content.ts` (what a list and a field are, and the one rule that weighs a list, `checkItems`) and
+`shared/lists/`, a file to an app. The desk has the other half (`src/content/`: what the list held as the
+site was built, and how a saved one is drawn in its app; the README at the repository's root). The server
+keeps the lists and hands them out: `api/content.ts`, `api/_lib/items.ts`. Nothing this door takes is code.
+
+- **A list** (`Collection`) has an id (`notes.questions`), the app it belongs to, its fields, how many things
+  it may hold (`most`) and how few may be shown (`least`). One that is `closed` cannot be added to: its
+  things are made in code, and Settings sets what is said of them, their order and whether they are shown.
+- **A field** is one of seven kinds: `text` (one line), `long` (paragraphs), `link` and `picture` (an
+  address: `https://…`, or a path on the site), `number`, `switch` and `choice`. It may have a most (`max`),
+  a least (`min`), be `required`, have to be a link of one kind (`of`: a video on YouTube, an episode on
+  Spotify), begin a new thing with something (`start`), or be `fixed`: said in the form and not set there.
+- **A thing** (`Item`) has an `id` (small letters, digits and hyphens: the desk makes it from the thing's
+  name, and it never changes), `shown`, and a value to each field. A thing that is not shown is kept and is
+  the team's alone to see: it is how something is prepared, or put away without being lost.
+- **Who may.** Reading the lists as the site shows them is anybody's. Everything else is the team's (a member
+  whose `Role` includes Team), an Editor or an Owner alike: what an app shows is an Editor's to change, and
+  only who sees an app is kept for an Owner (Settings on the server, above).
+- **`GET /api/content`**, for anybody, answers `{ content }`: every list the team has saved, by its id, as
+  the site shows it (the things that are shown, in their order). A list nobody has saved is not in it, and
+  the site shows what it was built with. It is what every desk reads as it opens.
+- **`GET /api/content?team=1`**, for the team, answers `{ content, versions, history, owner, kept }`: the
+  same lists whole (with what is not shown), the version each is, and History: the newest 60 saves of any
+  list, each with who made it by name, when, and what it changed in words ("Added …", "Changed …",
+  "Removed …", "Re-arranged", "Hid …", "Showed …").
+- **`GET /api/content?change=<a save's number>`**, for the team, answers `{ collection, items }`: what that
+  list held before that save. Put Back in History asks for it, stages it as a change, and it is saved like
+  any other.
+- **`POST /api/content`**, for the team, takes `{ collection, from, items }`: one list, whole, as it is to
+  stand, and the version it was made from (0 for a list nobody has saved). The first save of a list also
+  carries `base`, what the site was built with, which only the desk knows: History says what the first save
+  changed by it, and can put it back. It answers 200 with `ok: true` and what now stands, as `?team=1`
+  does; or
+
+  | Status | `error` | When |
+  | --- | --- | --- |
+  | 403 | `forbidden` | Whoever asks is not one of the team, or could not be shown to be. The same answer for a visitor, a member and someone blocked |
+  | 400 | `collection` | There is no such list |
+  | 400 | `items` | The list would not be kept: with it come `problem` (in words, as the window says it), and where it is one thing's, `item` and `field` |
+  | 409 | `changed` | It was made from a version that no longer stands: somebody else saved first. Nothing is kept, and what stands is sent back with it |
+  | 404 | `gone` | `?change=`: there is no such save |
+  | 503 | `unkept` | There is no database |
+  | 503 | `server` | The database could not be reached |
+
+- **What is weighed** (`checkItems`, which the window runs too, so that it can say the same thing before
+  anything is sent): the list is one this server knows; it holds no more than its `most`, and shows no fewer
+  than its `least`; no id comes twice; every field is of its kind and within its limits, a link is an
+  address (never `javascript:` or the like) and of its kind where it has one; and the whole is under 400,000
+  characters. What a thing carries that is not one of its list's fields is left out. A closed list is not
+  held closed here: the window offers no way to add to one, and a thing the desk does not know is not drawn.
+- **Where it is kept**: in the two tables Settings already has (`content` and `changes`, above), a row to a
+  list under the key `items:` and its id. Two people saving one list at once cannot lose one another's
+  change, by the same statement; whoever comes second is answered 409, and their window keeps what they had
+  in hand. **No address is written**: a name, and the id of a row.
+- **How soon.** The lists are read from the database once in half a minute by each server that is running,
+  so a save is what a new visitor is shown within about a minute; whoever saved is answered with it at once.
+  Someone already on the page has it at their next load. A browser keeps the last lists it was given
+  (`shrug:published.v1`) and draws them at once when it comes back; on its very first visit the site is
+  drawn as built for the moment before the server answers.
+- **Once a list is saved it is the whole list.** Something added to that app in code afterwards is not on
+  the site until it is added in Settings too (or the list is put back to before its first save).
+- **Everything in a saved list is public.** `GET /api/content` hands the shown things to anybody who asks,
+  whatever app they are for and whoever that app is shown to. Mail's password is the page's own check and
+  keeps nothing from someone who asks the server: an exchange that must stay private is not to be typed
+  into Settings until the server checks the password itself.
+- **With no database, or one that is down**, the site is as built or as last read, the team's window says
+  there is nowhere to keep a change, and a save is answered 503.
+
+The lists, as they stand:
+
+| App | List | Things can be added | Fields |
+| --- | --- | --- | --- |
+| Notes | `notes.questions` | yes | Question, Answer |
+| YouTube | `youtube.videos` | yes | YouTube link, Title, Channel |
+| Messages | `messages.testimonials` | yes | Name, Role, Backed by Shrug, Backs Shrug, Co-investor, Quote |
+| Portfolio | `finder.companies` | yes | Name, Vertical, Link, Line, What became of it |
+| Portfolio | `finder.verticals` | no | Name |
+| Case Studies | `terminal.studies` | yes | Name, Public, Link |
+| Hall of Fame | `halloffame.posts` | no | Filed under (and, said only: Posted by, It begins) |
+| Song | `spotify.episodes` | yes | List, Spotify link, Title, Show, Date, Length, Cover |
+| Song | `spotify.playlists` | yes | Spotify link, Name, Line, Cover |
+| Weather | `weather.places` | yes | Name, Latitude, Longitude, Time zone, Forecast from |
+| QuickTime | `quicktime.films` | yes | Name, Video, Poster, Length in seconds |
+| Netflix | `netflix.titles` | no | Name, Made by, Line, Tile picture, Featured picture |
+| Wallpapers | `wallpapers.pictures` | yes | Title, Section, Words on it, Picture, Small picture, Width, Height |
+| ModRetro | `modretro.products` | yes | Name, Kind, Picture, Link, Description |
+| Investors | `investors.new`, `investors.returning` | yes | Question, Line under it, Answered by, Choices, what it is called in what is sent to Shrug |
+| Investors | `investors.fixed`, `investors.screens` | no | The first and last questions (Question, Line under it); the first and last pages (Title, Words, Button) |
+| Write | `write.essays` | yes | Title, Subtitle, By, Date, Body |
+| Mail | `mail.exchanges` | yes | Subject, From, First line, and the rest of an exchange; its emails as one field |
+
+Not lists, because they are kept somewhere else already: the stores' products, prices and stock, the updates
+and who each is for (Airtable, Products), Photo Booth's walls (Airtable, Photos) and Notepad's pages (Notion).
+A picture is an address in every list: Settings uploads nothing.
+
+`tests/content.mjs` holds the door against stand-ins (`npm test` runs it with the rest): that every list is
+soundly made, who is answered, twenty-one ways of not being a save, the first save and its `base`, two saves
+at the same moment, Put Back, and that no address is ever written. `tests/postgres.mjs` runs the three
+statements the lists added against a real PostgreSQL. On the desk's side, `tests/checks/settings-items.cjs`
+works the window in the demo and `tests/checks/settings-items-live.cjs` a live build against a stand-in for
+this door.
+
 ## What the real site needs
 
 Set on the Vercel project (Settings → Environment Variables). None is kept in this repository.
@@ -784,6 +891,7 @@ Set on the Vercel project (Settings → Environment Variables). None is kept in 
 | `STRIPE_WEBHOOK_SECRET` | From a Stripe webhook pointed at `/api/stripe` for `payment_intent.succeeded`, `checkout.session.completed` and `checkout.session.async_payment_succeeded` |
 | `DATABASE_URL` | The Postgres the site's events and what Settings saves are kept in (see The events store, and Settings on the server). It is not typed in: Vercel sets it when Neon is added to the project. Left unset, events are kept nowhere, the Dashboard has no figures, and Settings has nowhere to keep a change, so every app is as it comes; nothing else is affected |
 | `AIRTABLE_KEEP_SECONDS` | Optional. How long the server keeps Blocked and Domains once read, in seconds. Left unset it is 30; 0 keeps nothing (see Airtable) |
+| `TEAM_NO_CODE` | **The test site only.** Set to `1`, an address that is one of Shrug's team (Members, Role has Team) is logged in by typing it, with no code (`api/start.ts`; Dom, 6 Dec: "This is a private site so don't worry about the verification step"). Everybody else is asked for their six digits as ever. It is never set on the project: it is given to the one deployment the test address points at. **It must be gone before the site is anyone else's to reach**: whoever can reach the site and knows a team address is that person, an Owner included |
 
 For Apple Pay, the site's domain has to be added in Stripe (Settings → Payment method domains).
 
@@ -918,8 +1026,13 @@ dark. When each is sent, and to whom, is in `api/_lib/emails/send.ts`.
   against a real PostgreSQL 16 on the machine they were written on, but never against Neon. See What the
   real site needs for the one step. Until it is made, Settings on the real site opens for the team and says
   there is nowhere to keep a change.
-- **Settings holds one thing so far: who sees each app.** Copy, items, prices, the list and who is blocked
-  are still changed in Airtable or in the code. An Editor can read Settings and change nothing in it yet.
+- **Settings holds two things so far: who sees each app, and the lists above.** An app's other copy, the
+  stores' products and prices, the list and who is blocked are still changed in Airtable or in the code.
+- **What Settings saves of a list is public** (What an app shows, on the server): Mail's password is checked
+  by the page alone. Until the server checks it, no exchange that must stay private belongs in Settings.
+- **Settings uploads nothing**: a picture, a film or a cover is an address typed in.
+- **The test site lets the team in with no code** (`TEAM_NO_CODE`, What the real site needs). It is to be
+  taken out before launch.
 - **Someone already on the page is not told of a save**: they have it at their next load. And a browser's
   very first visit draws the desk as it comes for the moment before the server answers (Settings on the
   server, How soon).
