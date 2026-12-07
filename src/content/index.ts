@@ -1,7 +1,7 @@
 import { begin, register } from '../os/content'
 import { companies, verticals } from './finder'
 import { halloffame } from './halloffame'
-import { investorsFixed, investorsNew, investorsReturning, investorsScreens } from './investors'
+import { investorsDone, investorsFirst, investorsIntro, investorsLast, investorsNew, investorsReturning } from './investors'
 import { mail } from './mail'
 import { messages } from './messages'
 import { modretro } from './modretro'
@@ -35,10 +35,12 @@ const ADAPTERS = [
   netflix,
   wallpapers,
   modretro,
-  investorsScreens,
-  investorsFixed,
+  investorsIntro,
+  investorsFirst,
   investorsNew,
   investorsReturning,
+  investorsLast,
+  investorsDone,
   write,
   mail,
 ]

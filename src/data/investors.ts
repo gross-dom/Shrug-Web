@@ -1,3 +1,4 @@
+import type { Level } from '../../store/shared/events'
 import { VERTICALS } from './portfolio'
 
 // Accredited Investors Only: what it asks (Dom, 1 Dec). There is one set of questions for anyone, logged in
@@ -8,6 +9,12 @@ import { VERTICALS } from './portfolio'
 // way the last question is where Shrug can write back, which must be a real email address (the same note: it
 // "requires a real email at the end of the survey"). Then it is sent to Shrug, and its last page opens the
 // Updates folder.
+//
+// Its first page, its first question, its last question and its last page can each be for someone in
+// particular (Dom, 7 Dec: "First and last questions should be specific to logged in/logged out/etc."): Shrug's
+// team sets them in Settings (src/content/investors.ts), each for everyone or for the people at one level, and
+// whoever opens it is shown the one most nearly theirs (`surveyFor`). As built there is one of each, for
+// everyone, and it is the one below.
 //
 // They are template questions, here to be rewritten: change a title, a line under it or a choice and the
 // window, what is sent to Shrug and the checks follow. Nothing here is a promise about a fund or its terms,
@@ -22,6 +29,9 @@ export interface Question {
   /** One choice of several, any number of several, or words typed into its fields. */
   kind: 'one' | 'many' | 'fields'
   choices?: string[]
+  /** The first question's: the path each of its choices leads to, in their order. Where it says none, each
+   * choice leads to the path of its own name. */
+  leads?: string[]
   fields?: Field[]
   /** What it is called in what is sent to Shrug: "Stages". */
   label: string
@@ -47,9 +57,17 @@ export interface Path {
   subject: string
 }
 
+/** Its first page or its last. */
+export interface Screen {
+  title: string
+  says: string
+  /** The words on its one button. */
+  go: string
+}
+
 export interface Survey {
   /** Its first page: what it is. */
-  intro: { title: string; says: string; go: string }
+  intro: Screen
   /** The first question: its answer says which questions follow. */
   first: Question
   /** What follows, by the answer to the first: one path to each of its choices. */
@@ -57,7 +75,7 @@ export interface Survey {
   /** The last question, whichever path was taken: where Shrug can write back. */
   last: Question
   /** Its last page, which opens the Updates folder. */
-  done: { title: string; says: string; go: string }
+  done: Screen
 }
 
 /** The categories asked about are the portfolio's own verticals, less the two that are not kinds of deal. */
@@ -114,11 +132,63 @@ export const INVESTORS: Survey = {
   done: { title: 'Thank you, we’ll be in touch.', says: 'Head to Updates to learn more about Shrug.', go: 'Open Updates' },
 }
 
+// ---- Whom its first and last questions and pages are for
+
+/** Whom one is for: everyone, or the people at one level. */
+export type For = 'everyone' | Level
+/** One of several of a thing, each with an id of its own, and whom it is for. */
+export type Of<T> = T & { id: string; for: For }
+
+/** The first page, the first question, the last question and the last page, as several, each for someone.
+ * As built, one of each, for everyone: the survey's own. */
+export const BY_LEVEL: { intro: Of<Screen>[]; first: Of<Question>[]; last: Of<Question>[]; done: Of<Screen>[] } = {
+  intro: [{ id: 'intro', for: 'everyone', ...INVESTORS.intro }],
+  first: [{ ...INVESTORS.first, leads: ['Yes', 'No'], for: 'everyone' }],
+  last: [{ ...INVESTORS.last, for: 'everyone' }],
+  done: [{ id: 'done', for: 'everyone', ...INVESTORS.done }],
+}
+
+/** Whose of them someone at a level is shown, the nearest first: an LP's, then a whitelisted person's, then
+ * anyone logged in's; and everyone's last. While it is not yet known who is here, everyone's. */
+const NEAREST: Record<Level, For[]> = {
+  lp: ['lp', 'whitelisted', 'member', 'everyone'],
+  whitelisted: ['whitelisted', 'member', 'everyone'],
+  member: ['member', 'everyone'],
+  visitor: ['visitor', 'everyone'],
+}
+
+/** The one of several that is most nearly for someone at a level (the higher in the list, of two for the same
+ * people); or, where there is none for them nor for everyone, what was built. */
+function nearest<T>(several: readonly Of<T>[], level: Level | null, built: T): T {
+  for (const whose of level ? NEAREST[level] : ['everyone']) {
+    const found = several.find((one) => one.for === whose)
+    if (found) return found
+  }
+  return built
+}
+
+/** The survey as someone at a level is asked it (null: not yet known). The first and last questions keep the
+ * survey's own ids, whichever is asked, so that what is answered to them is kept under the same names. */
+export function surveyFor(level: Level | null, survey: Survey = INVESTORS, by = BY_LEVEL): Survey {
+  const first = nearest(by.first, level, survey.first)
+  const last = nearest(by.last, level, survey.last)
+  const screen = ({ title, says, go }: Screen): Screen => ({ title, says, go })
+  return {
+    ...survey,
+    intro: screen(nearest(by.intro, level, survey.intro)),
+    first: { ...first, id: survey.first.id },
+    last: { ...last, id: survey.last.id },
+    done: screen(nearest(by.done, level, survey.done)),
+  }
+}
+
 /** The questions someone is asked, given what they have answered: the first, and then the path its answer
- * names. Until the first is answered, what follows is not known. */
+ * leads to. Until the first is answered, what follows is not known. */
 export function pathOf(survey: Survey, answers: Record<string, string[]>): Path | null {
   const said = answers[survey.first.id]?.[0]
-  return said !== undefined ? (survey.paths[said] ?? null) : null
+  if (said === undefined) return null
+  const at = survey.first.choices?.indexOf(said) ?? -1
+  return survey.paths[survey.first.leads?.[at] ?? said] ?? null
 }
 
 /** How many questions there are for them: the first, their path's, and the last; before the first is answered,
