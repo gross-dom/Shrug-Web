@@ -44,6 +44,23 @@ export const env = {
   get teamNoCode() {
     return process.env.TEAM_NO_CODE === '1'
   },
+  /** The dataroom (Dom, 7 Dec): set to 1 on the deployment that is the dataroom's, and on no other. There,
+   * nobody is answered anything until they have logged in, only someone on the dataroom's list (Airtable,
+   * Dataroom) or one of Shrug's team may, and always by six digits from their inbox (_lib/dataroom.ts). */
+  get dataroom() {
+    return process.env.DATAROOM === '1'
+  },
+  /** Where the dataroom is, for the link an invitation carries: DATAROOM_URL, or, on the dataroom's own
+   * deployment, the site itself. '' where neither says: an invitation is then not emailed from here. */
+  get dataroomUrl() {
+    const said = (process.env.DATAROOM_URL ?? '').replace(/\/+$/, '')
+    if (/^https:\/\/[^\s/]+$/.test(said)) return said
+    try {
+      return process.env.DATAROOM === '1' ? this.site : ''
+    } catch {
+      return ''
+    }
+  },
   /** Twilio, which texts the sign-in codes: the account's SID and its auth token. */
   get twilioSid() {
     return need('TWILIO_ACCOUNT_SID')

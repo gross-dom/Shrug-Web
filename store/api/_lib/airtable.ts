@@ -18,6 +18,8 @@ export const T = {
   photos: 'tblcviWHmXSlD1WRr',
   // (added 5 Dec, with Dom's yes: the addresses and domains that may not have an account)
   blocked: 'tblhMNzhMseWalMC5',
+  // (added 7 Dec, for the dataroom Dom asked for: who may log in to it, and the desk each is shown)
+  dataroom: 'tbloQwA8pe4sJ34Ph',
 } as const
 
 export const F = {
@@ -118,6 +120,22 @@ export const F = {
   /** Photos: what is posted to Photo Booth's wall or the Zoom wall, and whether Shrug has approved it (Status: Waiting, Approved, Removed). */
   photo: { email: 'fldVhRqND27bYbUNy', picture: 'fldDwfZGS2CbB6bKa', status: 'fldlRpu3cFMlde6V3', wall: 'fld4Q1ShdIeFBawjh', name: 'fldLR7DZ170IBn7lS', member: 'fldu7zuGcuMLizNE3', flaggedBy: 'fldjUWCdVCwoR7yfI', posted: 'fldqW36v54BN3NAgp' },
   open: { what: 'fldazM3kVUOVJQ5SB', member: 'fldqPwDpBWIfvuI07', product: 'fldMkzqavs1XCWnEi', how: 'fldh7hLEDig37xDPa', when: 'fldIagwuxwzIlIwKY' },
+  /** Dataroom: a person who may log in to the dataroom (Access: Invited, Requested, Off), the apps that are not on
+   * their desk, and the folder that is theirs alone: its name, its README and its PDFs. */
+  dataroom: {
+    email: 'fldX6xZ5406eGERuT',
+    name: 'fldemhtoeRexteDmA',
+    access: 'fldwe8uCPvNtGsuMg',
+    hidden: 'fldc7RbnPIGhdWQbV',
+    folder: 'fldbUgbAus5SaPOGV',
+    readme: 'fldyRzArhL5WWhX7h',
+    files: 'fldW7klanqJjPaEaD',
+    note: 'fld8wwxnyMqMGtUpG',
+    invited: 'fld7Ukh2wsBfrZOMa',
+    invitedBy: 'fldF8NRZesHYiBBeS',
+    requested: 'fldTMqlOm24hEfOh9',
+    lastSeen: 'fldUSWvQEX4tkfb0o',
+  },
 } as const
 
 export type Fields = Record<string, unknown>
@@ -275,4 +293,4 @@ export const num = (value: unknown) => (typeof value === 'number' && Number.isFi
 export const list = (value: unknown) => (Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [])
 /** The files in an attachment column. */
 export const files = (value: unknown) =>
-  Array.isArray(value) ? (value as { url?: string; filename?: string; type?: string; thumbnails?: { large?: { url?: string } } }[]).filter((file) => typeof file?.url === 'string') : []
+  Array.isArray(value) ? (value as { id?: string; url?: string; filename?: string; type?: string; size?: number; thumbnails?: { large?: { url?: string } } }[]).filter((file) => typeof file?.url === 'string') : []
