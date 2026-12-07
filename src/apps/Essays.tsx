@@ -5,7 +5,9 @@ import { APPS } from '../os/apps'
 import { formatter } from '../os/dates'
 import { useThen } from '../os/era'
 import { useStore } from '../os/store'
-import { ALIGNS, BLANK, clean, keepDoc, newDoc, openDoc, openEssay, removeDoc, showBrowser, styleOf, STYLES, writeDocs, type Align, type Doc, type StyleId } from '../os/write-docs'
+import { readEssay } from '../os/essay-paper'
+import { useCover } from '../os/pdf-paper'
+import { ALIGNS, BLANK, clean, keepDoc, newDoc, openDoc, removeDoc, showBrowser, styleOf, STYLES, writeDocs, type Align, type Doc, type StyleId } from '../os/write-docs'
 import { EraNotYet } from './EraNotYet'
 import '../styles/desk/essays.css'
 
@@ -88,7 +90,9 @@ function blockHtml(block: EssayBlock): string {
   return `<p data-style="body" data-picture><img src="${esc(block.src)}" alt="${esc(block.alt)}" width="${Math.round((tall / block.tall) * block.wide)}" height="${Math.round(tall)}" draggable="false" />${block.caption ? `<span class="wr-under">${esc(block.caption)}</span>` : ''}</p>`
 }
 
-const essayHtml = (essay: Essay) => [`<p data-style="title">${esc(essay.title)}</p>`, essay.subtitle ? `<p data-style="subtitle">${esc(essay.subtitle)}</p>` : '', `<p data-style="caption" data-byline>by ${esc(essay.by)}${dayOf(essay.date) ? ` · ${dayOf(essay.date)}` : ''}</p>`, ...essay.body.map(blockHtml)].join('')
+/** Who wrote it and when, as the line under its title says it: "by Niv · Dec 1, 2026", or what of that there is. */
+const bylineOf = (essay: Essay) => [essay.by && `by ${essay.by}`, dayOf(essay.date)].filter(Boolean).join(' · ')
+const essayHtml = (essay: Essay) => [`<p data-style="title">${esc(essay.title)}</p>`, essay.subtitle ? `<p data-style="subtitle">${esc(essay.subtitle)}</p>` : '', bylineOf(essay) ? `<p data-style="caption" data-byline>${esc(bylineOf(essay))}</p>` : '', ...essay.body.map(blockHtml)].join('')
 
 // ---- A small menu, as a toolbar's button or a pop-up lets one down
 
@@ -165,7 +169,7 @@ function WriteToday() {
   const showing = useStore(writeDocs, (s) => s.showing)
   const docs = useStore(writeDocs, (s) => s.docs)
   const doc = showing.kind === 'doc' ? (docs.find((one) => one.id === showing.id) ?? null) : null
-  const essay = showing.kind === 'essay' ? (ESSAYS.find((one) => one.id === showing.id) ?? null) : null
+  const essay = showing.kind === 'essay' ? (ESSAYS.find((one) => one.id === showing.id && !one.pdf) ?? null) : null
   if (doc || essay) return <Document key={doc?.id ?? essay!.id} doc={doc} essay={essay} />
   return <Browser docs={docs} />
 }
@@ -187,6 +191,10 @@ function Thumb({ html }: { html: string }) {
  * sharp). Named for a screen reader by its title and who wrote it, its title shown under the pointer. */
 function EssayTile({ essay }: { essay: Essay }) {
   const page = useRef<HTMLSpanElement>(null)
+  // (an essay that is a PDF, or one given a cover in Settings, is its cover: the picture given, or the PDF's first
+  // page, drawn as Netflix draws a PDF title's tile. Dom, 8 Dec: "Essays inside Write are going to be PDFs")
+  const drawn = useCover(essay.cover ? null : essay.pdf)
+  const cover = essay.cover ?? drawn
   useEffect(() => {
     const el = page.current
     const tile = el?.parentElement
@@ -196,16 +204,16 @@ function EssayTile({ essay }: { essay: Essay }) {
     const watch = new ResizeObserver(fit)
     watch.observe(tile)
     return () => watch.disconnect()
-  }, [])
+  }, [cover])
   // (its first page is what the tile shows: the head of it, and not every picture in it, which would all be
   // fetched to draw one page)
-  const html = useMemo(() => essayHtml({ ...essay, body: essay.body.slice(0, 3) }), [essay])
+  const html = useMemo(() => (essay.pdf ? `<p data-style="title">${esc(essay.title)}</p>` : essayHtml({ ...essay, body: essay.body.slice(0, 3) })), [essay])
   // (the page is a picture of the essay, and the button over it is what is pressed and named: the words on the page
   // are not the button's own words, which a screen reader would read as its name)
   return (
-    <span className="wr-essay">
-      <span ref={page} className="wr-essay__page wr-text" aria-hidden dangerouslySetInnerHTML={{ __html: html }} />
-      <button type="button" className="wr-essay__open" data-file={`essay:${essay.id}`} aria-label={`${essay.title}, by ${essay.by}`} title={essay.title} onClick={() => openEssay(essay.id)} />
+    <span className="wr-essay" data-pdf={essay.pdf ? '' : undefined}>
+      {cover ? <img className="wr-essay__cover" src={cover} alt="" draggable={false} /> : <span ref={page} className="wr-essay__page wr-text" aria-hidden dangerouslySetInnerHTML={{ __html: html }} />}
+      <button type="button" className="wr-essay__open" data-file={`essay:${essay.id}`} aria-label={essay.by ? `${essay.title}, by ${essay.by}` : essay.title} title={essay.title} onClick={() => readEssay(essay.id)} />
     </span>
   )
 }

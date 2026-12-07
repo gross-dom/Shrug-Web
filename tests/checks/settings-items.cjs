@@ -45,6 +45,21 @@ const AXE = (() => {
   }
 })()
 
+/** A PDF of one page, made here for the purpose (as settings-uploads.cjs makes one): a dark ground, a light band, and a line of words. */
+function aPdf(words) {
+  const stream = `0.08 0.1 0.2 rg 0 0 612 792 re f 0.95 0.8 0.3 rg 60 360 492 120 re f BT /F1 36 Tf 0 0 0 rg 90 405 Td (${words}) Tj ET`
+  const objects = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>', '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>', `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>']
+  let out = '%PDF-1.4\n'
+  const at = []
+  objects.forEach((body, i) => {
+    at.push(out.length)
+    out += `${i + 1} 0 obj\n${body}\nendobj\n`
+  })
+  const xref = out.length
+  out += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${at.map((n) => `${String(n).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`
+  return Buffer.from(out, 'latin1')
+}
+
 ;(async () => {
   const browser = await A.launch()
   const kept = (p) => p.evaluate((key) => JSON.parse(localStorage.getItem(key) || 'null'), KEPT)
@@ -324,7 +339,8 @@ const AXE = (() => {
   check('Select All ticks every row, and is then not offered', picks.ids.length === left.length && same(picks.buttons, ['Deselect', 'Delete…']), JSON.stringify(picks.buttons))
   await p.locator(`${BOX} [data-sets-none]`).click(); await p.waitForTimeout(250)
   picks = await ticked(p)
-  check('Deselect unticks them all, and Add is back (and Import PDF… beside it, settings-importers.cjs)', picks.ids.length === 0 && picks.count === String(left.length) && same(picks.buttons, ['Add note', 'Import PDF…']), JSON.stringify(picks))
+  // (Notes' Import PDF… is gone from beside it since 4162776, with the explainers)
+  check('Deselect unticks them all, and Add is back', picks.ids.length === 0 && picks.count === String(left.length) && same(picks.buttons, ['Add note']), JSON.stringify(picks))
   // (several moved together: the third and the fifth, taken hold of by one of them, dropped above the first)
   await tick(p, left[2].id)
   await tick(p, left[4].id)
@@ -355,6 +371,58 @@ const AXE = (() => {
   await p.locator(`${W} [data-sets-discard]`).click(); await p.waitForTimeout(500)
   check('Discard puts every row back', same((await rows(p)).map((row) => row.id), fresh.map((row) => row.id)) && (await unsavedBar(p)) === null, JSON.stringify((await rows(p)).length))
   check('the list’s controls: no errors on the console', A.wrong(t).length === 0, A.wrong(t).slice(0, 4).join(' | '))
+  await t.ctx.close()
+
+  // ---- Write: an essay is a PDF (Dom, 8 Dec: "write contains PDFs so this should be a PDF uploader rather than a
+  // full editing system"). The form has no body to type; a new essay is listed in Write once its PDF is chosen, its
+  // cover that PDF's first page, and opens in Preview; the Manifesto, which the site was built with, opens as it did
+  t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty' })
+  p = t.page
+  await logIn(p, TEAM)
+  await fromSheet(p)
+  await pane(p, 'write')
+  await p.locator(`${W} [data-sets-pane="write"] [data-sets-open]`).click(); await p.waitForTimeout(1500)
+  // (Write opens over Settings' bar: Settings is brought to the front as a press anywhere on it brings it)
+  await p.evaluate((W) => document.querySelector(W).dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })), W); await p.waitForTimeout(300)
+  const ESSAYS = `${W} [data-sets-list="write.essays"]`
+  const tiles = (p) => p.evaluate(() => [...document.querySelectorAll('.wf[data-app="write"] .wr-catalog .wr-essay')].map((tile) => { const img = tile.querySelector('img.wr-essay__cover'); return { file: tile.querySelector('.wr-essay__open').dataset.file, says: tile.querySelector('.wr-essay__open').getAttribute('aria-label'), pdf: tile.dataset.pdf !== undefined, cover: img ? img.src.slice(0, 15) : null, drawn: img?.naturalWidth ?? 0 } }))
+  const essayRows = await p.evaluate((BOX) => [...document.querySelectorAll(`${BOX} [data-sets-item]`)].map((row) => ({ id: row.dataset.setsItem, title: row.querySelector('.sets-item__title').textContent.trim() })), ESSAYS)
+  const asBuilt = await tiles(p)
+  check('Write’s pane lists its essays as Write does: the Manifesto, which the site was built with', essayRows.length === 1 && essayRows[0].title === 'Tech Cultural Infrastructure' && asBuilt.length === 1 && asBuilt[0].file === 'essay:tech-cultural-infrastructure' && !asBuilt[0].pdf, JSON.stringify({ essayRows, asBuilt }))
+  await p.locator(`${ESSAYS} [data-sets-item="${essayRows[0].id}"] .sets-item__open`).click(); await p.waitForSelector(`${ITEM}[data-sets-editing]`, { timeout: 5000 }); await p.waitForTimeout(300)
+  const essayForm = await p.evaluate((ITEM) => ({ fields: [...document.querySelectorAll(`${ITEM} [data-sets-field]`)].map((el) => el.dataset.setsField), choose: document.querySelector(`${ITEM} [data-sets-choose="pdf"]`)?.textContent.trim() ?? null, accept: document.querySelector(`${ITEM} [data-sets-file="pdf"]`)?.getAttribute('accept') ?? null, long: document.querySelectorAll(`${ITEM} textarea`).length }), ITEM)
+  check('an essay’s form is a PDF uploader: Title, By, Date, PDF (Choose PDF…) and Cover, and no Body or Subtitle to type', same(essayForm.fields.filter((id) => id !== 'shown'), ['title', 'by', 'date', 'pdf', 'cover']) && essayForm.choose === 'Choose PDF…' && essayForm.accept === 'application/pdf,.pdf' && essayForm.long === 0, JSON.stringify(essayForm))
+  await p.locator(`${ITEM} .sets-back`).click(); await p.waitForSelector(ESSAYS, { timeout: 5000 }); await p.waitForTimeout(400)
+  await p.locator(`${ESSAYS} [data-sets-add]`).click(); await p.waitForSelector(`${ITEM}[data-sets-editing]`, { timeout: 5000 }); await p.waitForTimeout(300)
+  const essayId = await p.locator(`${ITEM}[data-sets-editing]`).getAttribute('data-sets-editing')
+  await type(p, 'title', 'Notes on Taste')
+  await type(p, 'by', 'A Writer')
+  await type(p, 'date', '2026-12-05')
+  const pdfHint = await p.evaluate((ITEM) => document.querySelector(`${ITEM} [data-sets-field="pdf"]`)?.closest('.sets-field')?.querySelector('.sets-field__under')?.textContent.trim() ?? null, ITEM)
+  await p.locator(`${ITEM} .sets-back`).click(); await p.waitForSelector(ESSAYS, { timeout: 5000 }); await p.waitForTimeout(400)
+  const noPdf = await tiles(p)
+  check('a new essay with no PDF yet is not in Write, and its PDF field says so, briefly', noPdf.length === 1 && pdfHint === 'A new essay is listed once it has its PDF.', JSON.stringify({ noPdf, pdfHint }))
+  await p.locator(`${ESSAYS} [data-sets-item="${essayId}"] .sets-item__open`).click(); await p.waitForSelector(`${ITEM}[data-sets-editing="${essayId}"]`, { timeout: 5000 }); await p.waitForTimeout(300)
+  await p.locator(`${ITEM} [data-sets-file="pdf"]`).setInputFiles({ name: 'Notes on Taste.pdf', mimeType: 'application/pdf', buffer: aPdf('Notes on Taste') })
+  await p.waitForFunction((ITEM) => /is uploaded/.test(document.querySelector(`${ITEM} [data-sets-upload-said]`)?.textContent ?? ''), ITEM, { timeout: 15000 }).catch(() => {})
+  await p.locator(`${ITEM} .sets-back`).click(); await p.waitForTimeout(400)
+  await p.waitForFunction(() => [...document.querySelectorAll('.wf[data-app="write"] .wr-essay[data-pdf] img.wr-essay__cover')].some((img) => img.naturalWidth > 0), null, { timeout: 30000 }).catch(() => {})
+  const withPdf = await tiles(p)
+  const newEssay = withPdf.find((tile) => tile.file === `essay:${essayId}`)
+  check('with its PDF chosen it is in Write’s catalog as the others are, its cover the PDF’s first page, drawn here', withPdf.length === 2 && withPdf[0].file === 'essay:tech-cultural-infrastructure' && !!newEssay && newEssay.pdf && newEssay.cover === 'data:image/jpeg' && newEssay.drawn > 0 && newEssay.says === 'Notes on Taste, by A Writer', JSON.stringify(withPdf))
+  await p.evaluate((id) => document.querySelector(`.wf[data-app="write"] .wr-essay__open[data-file="essay:${id}"]`).click(), essayId)
+  await p.waitForSelector('.wf[data-app="preview"][data-open] .pv-canvas[data-drawn]', { timeout: 30000 }).catch(() => {})
+  const read = await p.evaluate(() => ({ open: !!document.querySelector('.wf[data-app="preview"][data-open]'), name: document.querySelector('.wf[data-app="preview"] .pvbar__title')?.textContent.trim() ?? null, pages: document.querySelectorAll('.wf[data-app="preview"] .pv-canvas[data-drawn]').length, front: document.querySelector('.wf[data-active]')?.dataset.app ?? null, write: !!document.querySelector('.wf[data-app="write"] .wr-catalog') }))
+  check('…pressed, it opens as a PDF in Preview, in the site, which draws its page; Write stays on its catalog behind it', read.open && read.pages === 1 && /Notes on Taste/.test(read.name ?? '') && read.front === 'preview' && read.write, JSON.stringify(read))
+  await p.evaluate(() => document.querySelector('.wf[data-app="write"] .wr-essay__open[data-file="essay:tech-cultural-infrastructure"]').click()); await p.waitForTimeout(1200)
+  const manifesto = await p.evaluate(() => { const w = document.querySelector('.wf[data-app="write"]'); return { title: w?.querySelector('.wr-text [data-style="title"]')?.textContent.trim() ?? null, byline: w?.querySelector('.wr-text [data-byline]')?.textContent.trim() ?? null, paragraphs: w?.querySelectorAll('.wr-text [data-style="body"]').length ?? 0 } })
+  check('the Manifesto still opens as it did: in Write, a Pages document of its own words', manifesto.title === 'Tech Cultural Infrastructure' && /^by Niv · /.test(manifesto.byline ?? '') && manifesto.paragraphs > 20, JSON.stringify(manifesto))
+  await p.evaluate((W) => document.querySelector(W).dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })), W); await p.waitForTimeout(300)
+  await p.locator(`${W} [data-sets-save]`).click(); await p.waitForTimeout(1200)
+  stored = await kept(p)
+  const savedEssays = stored?.saved?.['write.essays'] ?? []
+  check('Save keeps the essays: the Manifesto with no PDF and no body, the new one with its PDF kept in this browser', savedEssays.length === 2 && savedEssays[0].pdf === '' && !('body' in savedEssays[0]) && savedEssays[1].title === 'Notes on Taste' && /^data:application\/pdf;base64,/.test(savedEssays[1].pdf), JSON.stringify(savedEssays.map((item) => ({ ...item, pdf: item.pdf.slice(0, 30) }))))
+  check('Write’s essays: no errors on the console', A.wrong(t).length === 0, A.wrong(t).slice(0, 4).join(' | '))
   await t.ctx.close()
 
   // ---- Accredited Investors Only: its first page, first question, last question and last page are each a list of

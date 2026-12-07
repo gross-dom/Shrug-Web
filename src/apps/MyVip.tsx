@@ -23,7 +23,7 @@ import { lens, shop, ShopSource, usePrices, useSettled, useShelf, wantShop } fro
 import { useStore } from '../os/store'
 import { theme } from '../os/theme'
 import { activeApp, wm } from '../os/wm'
-import { openEssay } from '../os/write-docs'
+import { readEssay } from '../os/essay-paper'
 import { addressOf, CARD, StoreBack, StoreFrame, StoreParts, type FrameHandle } from './storefront'
 import { useThen } from '../os/era'
 import { EraShop } from './EraShop'
@@ -101,7 +101,8 @@ type Way = { inside: Inside } | { app: Door; at: string } | { app: 'write'; essa
 function open(way: Way, inside: (thing: Inside) => void) {
   if ('inside' in way) return inside(way.inside)
   if (way.app === 'write') {
-    if (way.essay) openEssay(way.essay)
+    // (an essay that is a PDF is read in Preview, as Write opens it: Write itself is not opened under it)
+    if (way.essay && readEssay(way.essay) === 'preview') return
     return launchApp('write')
   }
   knock(way.app, way.at)

@@ -1,8 +1,11 @@
 import { useEffect, useRef } from 'react'
 import { ESSAYS, type Essay, type EssayBlock } from '../../data/essays'
 import { formatter } from '../../os/dates'
+import { essayPaper } from '../../os/essay-paper'
+import { useCover } from '../../os/pdf-paper'
 import { push } from '../system'
 import { BackButton, Empty, NavStack, Screen } from '../ui'
+import { Reader } from './Papers'
 import { essayView } from './routes'
 import '../../styles/phone/write.css'
 
@@ -12,7 +15,8 @@ import '../../styles/phone/write.css'
 // opens to be read, set for the phone: its words run the width of the screen, as a page reads on a phone, its
 // pictures as wide as the words, with the way back to the list. Reading only (Dom, 3 Dec): the desk's window is
 // where a visitor can also write a document of their own, kept in the browser it was written in; the phone has
-// no such thing and lists none.
+// no such thing and lists none. An essay that is a PDF (Dom, 8 Dec) is listed by its cover, and read as the phone
+// reads any PDF, in the reader of Papers, with the way back to the list.
 
 const ESSAY = essayView('')
 
@@ -71,10 +75,7 @@ function Head({ essay, titled = true }: { essay: Essay; titled?: boolean }) {
     <>
       {titled && <span className="wrp-title">{essay.title}</span>}
       {essay.subtitle && <p className="wrp-subtitle">{essay.subtitle}</p>}
-      <p className="wrp-byline">
-        by {essay.by}
-        {dayOf(essay.date) ? ` · ${dayOf(essay.date)}` : ''}
-      </p>
+      <p className="wrp-byline">{[essay.by && `by ${essay.by}`, dayOf(essay.date)].filter(Boolean).join(' · ')}</p>
     </>
   )
 }
@@ -87,6 +88,9 @@ function Head({ essay, titled = true }: { essay: Essay; titled?: boolean }) {
  * of its parts as the desk's does, and so the one picture among them, no taller than the desk sets one. */
 function FirstPage({ essay }: { essay: Essay }) {
   const page = useRef<HTMLSpanElement>(null)
+  // (an essay that is a PDF, or given a cover, is its cover: the picture given, or the PDF's first page)
+  const drawn = useCover(essay.cover ? null : essay.pdf)
+  const cover = essay.cover ?? drawn
   useEffect(() => {
     const el = page.current
     const tile = el?.parentElement
@@ -96,7 +100,13 @@ function FirstPage({ essay }: { essay: Essay }) {
     const watch = new ResizeObserver(fit)
     watch.observe(tile)
     return () => watch.disconnect()
-  }, [])
+  }, [cover])
+  if (cover)
+    return (
+      <span className="wrp-thumb" aria-hidden>
+        <img className="wrp-thumb__cover" src={cover} alt="" draggable={false} />
+      </span>
+    )
   return (
     <span className="wrp-thumb" aria-hidden>
       <span ref={page} className="wrp-thumb__page wrp-text">
@@ -119,7 +129,7 @@ function Browser() {
               <button type="button" className="wrp-file" data-file={`essay:${essay.id}`} onClick={() => push(ESSAY + essay.id)}>
                 <FirstPage essay={essay} />
                 <span className="wrp-file__name">{essay.title}</span>
-                <span className="sr-only">, by {essay.by}, </span>
+                <span className="sr-only">{essay.by ? `, by ${essay.by}` : ''}, </span>
                 <span className="wrp-file__date">{dayOf(essay.date)}</span>
               </button>
             </li>
@@ -154,6 +164,7 @@ export function WriteApp() {
     <NavStack>
       {(view) => {
         const essay = view?.startsWith(ESSAY) ? ESSAYS.find((one) => one.id === view.slice(ESSAY.length)) : null
+        if (essay?.pdf) return <Reader paper={essayPaper({ ...essay, pdf: essay.pdf })} lead={<BackButton label="Write" />} />
         return essay ? <Reading essay={essay} /> : <Browser />
       }}
     </NavStack>

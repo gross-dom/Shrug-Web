@@ -5,7 +5,8 @@
 //
 // The first is the Shrug Manifesto, "Tech Cultural Infrastructure", by Niv (Dom, 2 Dec: "Add this to Essays";
 // data/manifesto.ts has it, word for word). With an essay in the list Write opens on the list, and with none it
-// would open on a blank document. To add another, add it to `OWN`; nothing else needs to change.
+// would open on a blank document. To add another, add it to `OWN`; nothing else needs to change. Since 8 Dec an
+// essay can also be a PDF the team uploads in Settings (src/content/write.ts), and that is how new ones come.
 
 import { MANIFESTO } from './manifesto'
 
@@ -30,9 +31,16 @@ export interface Essay {
   subtitle?: string
   /** Who wrote it. */
   by: string
-  /** The day it is dated, as `2026-12-01`. */
+  /** The day it is dated, as `2026-12-01`; or empty, where it is not dated. */
   date: string
+  /** Its body, for one the site was built with. One that is a PDF has none here: its pages are the PDF's. */
   body: EssayBlock[]
+  /** An essay that is a PDF Shrug's team has uploaded in Settings (Dom, 8 Dec: "Essays inside Write are going to be
+   * PDFs most likely"): the PDF's address, in the site's file store or (the demo's) kept in the browser. It is read
+   * in Preview, in the site, as a Netflix title that is a PDF is. */
+  pdf?: string
+  /** A PDF's cover, where the team has given it a picture: otherwise the cover is the PDF's first page. */
+  cover?: string
 }
 
 /** Shrug's essays, newest first. */

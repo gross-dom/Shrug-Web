@@ -1022,6 +1022,16 @@
   pointer-events: none;
 }
 
+/* (an essay that is a PDF, or given a cover in Settings: its cover, the PDF's first page or the picture given, over the whole tile) */
+.wr-essay__cover {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top center;
+  pointer-events: none;
+}
+
 .wr-shelf--essays + .wr-shelf {
   margin-top: 26px;
 }
