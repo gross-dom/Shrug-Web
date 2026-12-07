@@ -6,6 +6,7 @@ import { mail } from './mail'
 import { conversations, lines, messages } from './messages'
 import { modretro } from './modretro'
 import { netflix } from './netflix'
+import { notepad } from './notepad'
 import { folders, notes } from './notes'
 import { boothWall, boothZoom } from './photobooth'
 import { quicktime } from './quicktime'
@@ -51,6 +52,7 @@ const ADAPTERS = [
   investorsDone,
   write,
   mail,
+  notepad,
 ]
 
 for (const adapter of ADAPTERS) register(adapter)

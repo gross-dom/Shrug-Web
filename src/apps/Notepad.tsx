@@ -1,9 +1,10 @@
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { ArrowUpRight, Check } from 'lucide-react'
 import { MARK, onGround } from '../data/logo'
-import { PAGES, freshPages, plain, withFresh, type Block, type Page, type Words } from '../data/pages'
+import { PAGES, freshPages, listed, plain, readPage, withFresh, type Block, type Page, type Words } from '../data/pages'
 import { SITE } from '../data/site'
 import { Window } from '../kit/window'
+import { ACCOUNT_DEMO } from '../os/account'
 import { useThen } from '../os/era'
 import { EraNotYet } from './EraNotYet'
 import { folded } from './fold'
@@ -25,6 +26,11 @@ import '../styles/desk/notepad.css'
 // A page that is kept somewhere else has the way to it in the bar. Nothing here is typed into but the search:
 // it is for reading. Notion's sidebar and bar have more on them (a menu of workspaces, Home, Inbox, sharing):
 // none of it would do anything here, so none of it is drawn. It is today's alone: 2002 has no such window.
+//
+// Which pages are in the sidebar, in what order and under what name, is the team's to set in Settings (Dom, 8 Dec: "I
+// should be able to add Notion URLs here, and change their names in the sidebar"; src/content/notepad.ts). A page
+// they add by its link is read from Notion by the site's server as the window opens (data/pages.ts, `readPage`), once
+// in a visit; one that cannot be read says so. The demo has no server: there, such a page says where it is read.
 
 const lines = (block: Block): Words[] => ('text' in block ? [block.text] : 'items' in block ? block.items.map((item) => (typeof item === 'string' || Array.isArray(item) ? item : item.text)) : [])
 
@@ -136,21 +142,46 @@ export function NotepadApp() {
 
 function PagesToday() {
   // (the pages the build saved, until the site's own reading of the Backend page today answers: then its pages in their place)
-  const [all, setAll] = useState(PAGES)
+  const [base, setBase] = useState(PAGES)
   useEffect(() => {
     let open = true
     freshPages().then((fresh) => {
-      if (open && fresh) setAll(withFresh(fresh))
+      if (open && fresh) setBase(withFresh(fresh))
     })
     return () => {
       open = false
     }
   }, [])
+  // (…as the team has listed them in Settings; and each page added by its link, as Notion is read for it: null where it could not be)
+  const ours = useMemo(() => listed(base), [base])
+  const [read, setRead] = useState<Record<string, Page | null>>({})
+  useEffect(() => {
+    if (ACCOUNT_DEMO) return
+    let open = true
+    for (const link of new Set(ours.flatMap((page) => (page.notion ? [page.notion] : []))))
+      void readPage(link).then((page) => {
+        if (open) setRead((was) => ({ ...was, [link]: page }))
+      })
+    return () => {
+      open = false
+    }
+  }, [ours])
+  const all = useMemo(
+    () =>
+      ours.map((page): Page => {
+        const got = page.notion ? read[page.notion] : null
+        if (!page.notion) return page
+        return got ? { ...got, id: page.id, title: page.title || got.title, link: page.notion, notion: page.notion } : { ...page, title: page.title || 'Untitled' }
+      }),
+    [ours, read],
+  )
   const [at, setAt] = useState(PAGES[0]?.id ?? '')
   const [query, setQuery] = useState('')
   const q = folded(query.trim().replace(/\s+/g, ' '))
   const shown = useMemo(() => all.filter((page) => !q || words(page).includes(q)), [q, all])
   const page = all.find((one) => one.id === at) ?? all[0]
+  /** A page added by its link that is not read: in the demo, which has no server to read it; where it could not be read; or until it is. */
+  const unread = page?.notion ? (ACCOUNT_DEMO ? 'demo' : read[page.notion] === null ? 'failed' : read[page.notion] === undefined ? 'reading' : null) : null
 
   const side = (
     <nav className="pg-side" aria-label="Pages">
@@ -238,10 +269,14 @@ function PagesToday() {
               <h1 className="pg-title" data-alone={!page.icon || undefined}>
                 {page.title}
               </h1>
-              <div className="pg-blocks">
-                {page.blocks.map((block, i) => (
-                  <BlockOf key={i} block={block} />
-                ))}
+              <div className="pg-blocks" aria-busy={unread === 'reading' || undefined}>
+                {unread === 'demo' || unread === 'failed' ? (
+                  <p className="pg-p" data-unread={unread}>
+                    {unread === 'demo' ? 'On the real site this page is read from Notion.' : 'This page could not be read from Notion.'}
+                  </p>
+                ) : (
+                  page.blocks.map((block, i) => <BlockOf key={i} block={block} />)
+                )}
               </div>
             </div>
           </div>

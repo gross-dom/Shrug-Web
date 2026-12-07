@@ -156,7 +156,6 @@ function AppsPane({ show }: { show: (pane: Pane) => void }) {
 const ELSEWHERE: Partial<Record<AppId, string>> = {
   updates: 'Its documents, and who each is for, are kept in Airtable (the Shrug base, Products): a change there is on the site at the next visit.',
   photobooth: 'The photographs posted to its walls are kept, and approved, in Airtable (the Shrug base, Photos).',
-  notepad: 'Its pages are read from Shrug’s Notion once a day.',
 }
 
 /** One app: what it is, who sees it, and a way to it. */

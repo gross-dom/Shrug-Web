@@ -425,6 +425,54 @@ function aPdf(words) {
   check('Write’s essays: no errors on the console', A.wrong(t).length === 0, A.wrong(t).slice(0, 4).join(' | '))
   await t.ctx.close()
 
+  // ---- Notepad: its pages, renamed and added to by a Notion link (Dom, 8 Dec: "I should be able to add Notion URLs
+  // here, and change their names in the sidebar"). The demo has no server to read an added page from Notion: the
+  // page says where it is read, and nothing is asked of anyone. settings-items-live.cjs reads one, from a stand-in
+  t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty' })
+  p = t.page
+  const notepadSent = posted(p)
+  await logIn(p, TEAM)
+  await fromSheet(p)
+  await pane(p, 'notepad')
+  await p.locator(`${W} [data-sets-pane="notepad"] [data-sets-open]`).click(); await p.waitForTimeout(1500)
+  await p.evaluate((W) => document.querySelector(W).dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })), W); await p.waitForTimeout(300)
+  const PAGES_BOX = `${W} [data-sets-list="notepad.pages"]`
+  const sidebar = (p) => p.evaluate(() => [...document.querySelectorAll('.wf[data-app="notepad"] .pg-pages .pg-row__name')].map((el) => el.textContent.trim()))
+  const pageRows = await p.evaluate((BOX) => [...document.querySelectorAll(`${BOX} [data-sets-item]`)].map((row) => ({ id: row.dataset.setsItem, title: row.querySelector('.sets-item__title').textContent.trim() })), PAGES_BOX)
+  const sideBuilt = await sidebar(p)
+  check('Notepad’s pane lists its pages in the sidebar’s order, by the names the sidebar has, and can be added to', pageRows.length > 3 && same(pageRows.map((row) => row.title), sideBuilt) && pageRows[0].title === 'FAQs' && (await p.locator(`${PAGES_BOX} [data-sets-add]`).count()) === 1, JSON.stringify({ pageRows: pageRows.map((row) => row.title), sideBuilt }))
+  await p.locator(`${PAGES_BOX} [data-sets-item="${pageRows[0].id}"] .sets-item__open`).click(); await p.waitForSelector(`${ITEM}[data-sets-editing]`, { timeout: 5000 }); await p.waitForTimeout(300)
+  const pageForm = await p.evaluate((ITEM) => Object.fromEntries([...document.querySelectorAll(`${ITEM} [data-sets-field]`)].filter((el) => el.dataset.setsField !== 'shown').map((el) => [el.dataset.setsField, el.value])), ITEM)
+  check('a page’s form is its Name and its Notion link', same(Object.keys(pageForm), ['name', 'link']) && pageForm.name === 'FAQs' && /^https:\/\/\S+\.notion\.site\/FAQs-[0-9a-f]{32}$/.test(pageForm.link), JSON.stringify(pageForm))
+  await type(p, 'name', 'Questions, answered')
+  await p.locator(`${ITEM} .sets-back`).click(); await p.waitForSelector(PAGES_BOX, { timeout: 5000 }); await p.waitForTimeout(500)
+  let side = await sidebar(p)
+  check('renamed, the page is called so in Notepad’s sidebar at once, where it was', side[0] === 'Questions, answered' && same(side.slice(1), sideBuilt.slice(1)), JSON.stringify(side))
+  await p.locator(`${PAGES_BOX} [data-sets-add]`).click(); await p.waitForSelector(`${ITEM}[data-sets-editing]`, { timeout: 5000 }); await p.waitForTimeout(300)
+  const pageId = await p.locator(`${ITEM}[data-sets-editing]`).getAttribute('data-sets-editing')
+  await type(p, 'link', 'https://example.com/A-Page-Of-Ours-0123456789abcdef0123456789abcdef')
+  const wrongLink = await p.evaluate((ITEM) => document.querySelector(`${ITEM} [data-sets-field="link"]`)?.closest('.sets-field')?.querySelector('.sets-field__under[data-problem]')?.textContent.trim() ?? null, ITEM)
+  await p.locator(`${ITEM} .sets-back`).click(); await p.waitForSelector(PAGES_BOX, { timeout: 5000 }); await p.waitForTimeout(400)
+  await p.locator(`${W} [data-sets-save]`).click(); await p.waitForTimeout(900)
+  let notSaved = await p.evaluate((W) => document.querySelector(`${W} [data-sets-said]`)?.textContent.trim() ?? null, W)
+  check('a link that is not a Notion page’s is refused: said under the field as it is typed, and not saved', /^“Notion link” is a page’s address on Notion/.test(wrongLink ?? '') && /“Notion link” is a page’s address on Notion/.test(notSaved ?? '') && !(await kept(p))?.saved?.['notepad.pages'], JSON.stringify({ wrongLink, notSaved }))
+  await p.locator(`${PAGES_BOX} [data-sets-item="${pageId}"] .sets-item__open`).click(); await p.waitForSelector(`${ITEM}[data-sets-editing="${pageId}"]`, { timeout: 5000 }); await p.waitForTimeout(300)
+  const OURS = 'https://example.notion.site/A-Page-Of-Ours-0123456789abcdef0123456789abcdef'
+  await type(p, 'link', OURS)
+  await type(p, 'name', 'Our Page')
+  await p.locator(`${ITEM} .sets-back`).click(); await p.waitForSelector(PAGES_BOX, { timeout: 5000 }); await p.waitForTimeout(500)
+  side = await sidebar(p)
+  check('a page added by its Notion link is listed in Notepad’s sidebar, under its name, last', side.length === sideBuilt.length + 1 && side.at(-1) === 'Our Page', JSON.stringify(side))
+  await p.evaluate(() => [...document.querySelectorAll('.wf[data-app="notepad"] .pg-pages .pg-row')].at(-1).click()); await p.waitForTimeout(500)
+  const ours = await p.evaluate(() => { const w = document.querySelector('.wf[data-app="notepad"]'); return { title: w.querySelector('h1.pg-title')?.textContent.trim() ?? null, says: w.querySelector('.pg-blocks')?.textContent.trim() ?? null, out: w.querySelector('.pg-out')?.getAttribute('href') ?? null } })
+  check('…opened in the demo, which has no server to read it, it says plainly where it is read, with the way to it on Notion; nothing is asked of anyone', ours.title === 'Our Page' && ours.says === 'On the real site this page is read from Notion.' && ours.out === OURS && !notepadSent.some((one) => /\/api\/notion/.test(one)), JSON.stringify({ ours, sent: notepadSent }))
+  await p.locator(`${W} [data-sets-save]`).click(); await p.waitForTimeout(1200)
+  stored = await kept(p)
+  const savedPages = stored?.saved?.['notepad.pages'] ?? []
+  check('Save keeps the pages: the one renamed under its new name, the one added with its link', savedPages[0]?.name === 'Questions, answered' && savedPages.at(-1)?.link === OURS && savedPages.at(-1)?.name === 'Our Page' && savedPages.length === pageRows.length + 1, JSON.stringify(savedPages.map((item) => [item.id, item.name])))
+  check('Notepad’s pages: no errors on the console', A.wrong(t).length === 0, A.wrong(t).slice(0, 4).join(' | '))
+  await t.ctx.close()
+
   // ---- Accredited Investors Only: its first page, first question, last question and last page are each a list of
   // things for someone (Dom, 7 Dec: "First and last questions should be specific to logged in/logged out/etc."). As
   // built each has one, for Everyone; one added for Logged in is what someone logged in is asked, at once
