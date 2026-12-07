@@ -160,14 +160,16 @@ const check = (name, ok, detail = '') => {
   s = await state()
   check('after a reload their desk is as they left it: the Dock, and each icon where it was put, Apps among them', s.dock === mine.dock && s.line === mine.line && near(s.free.find((i) => i.id === 'halloffame'), 640, 260) && near(s.free.find((i) => i.id === 'workspace'), 380, 480) && near(bench(s), 860, 520) && !bench(s).corner, JSON.stringify({ before: mine, after: s }))
   // A desk kept before 2 Dec: Case Studies in the Dock, where it came, and Notepad dragged in after .VIP; the
-  // one-pager and Notepad's neighbour Write on the desk, Write put somewhere of its own. They are in Apps now (Dom,
-  // 2 Dec): none of the four is drawn in the Dock or on the desk, and everything else is where it was kept
+  // one-pager and Notepad's neighbour Write on the desk, Write put somewhere of its own. The first three are in Apps
+  // now (Dom, 2 Dec): none of them is drawn in the Dock or on the desk, and everything else is where it was kept.
+  // Write went into Apps with them, and is out on the desk again since 7 Dec (Dom: "Write should be on the
+  // desktop"): it is where this desk had put it
   const keptThen = { dock: ['finder', 'messages', 'notes', 'terminal', 'mail', 'store', 'books', 'myvip', 'notepad'], desk: ['investors', 'portfolio', 'one-pager', 'wallpapers', 'photobooth', 'spotify', 'youtube', 'modretro', 'halloffame', 'workspace', 'write', 'apps'], at: { workspace: { r: 960, t: 440 }, write: { r: 700, t: 300 } } }
   await p.evaluate((kept) => localStorage.setItem('shrug:layout.v1:riley@example.test', JSON.stringify(kept)), keptThen)
   await p.reload({ waitUntil: 'load' })
   await p.waitForTimeout(2200)
   s = await state()
-  check('a desk kept before 2 Dec, with Case Studies in its Dock and Notepad dragged in, and the one-pager and Write on it: none of the four is in the Dock or on the desk (they are in Apps), and the rest is as it was kept (Song, which is in Apps since that evening, is let go of too; ModRetro, Photo Booth and Hall of Fame, which had no place of their own, stand up the left; and Netflix, which came on 3 Dec, is put after YouTube, where a new desk has it)', s.dock === 'finder messages notes mail store books myvip' && s.line === 'investors portfolio wallpapers youtube netflix' && s.up === UP && s.free.map((i) => i.id).sort().join(' ') === 'apps workspace' && cornered(s), JSON.stringify(s))
+  check('a desk kept before 2 Dec, with Case Studies in its Dock and Notepad dragged in, and the one-pager and Write on it: none of the first three is in the Dock or on the desk (they are in Apps), Write is where it was put, and the rest is as it was kept (Song, which is in Apps since that evening, is let go of too; ModRetro, Photo Booth and Hall of Fame, which had no place of their own, stand up the left; and Netflix, which came on 3 Dec, is put after YouTube, where a new desk has it)', s.dock === 'finder messages notes mail store books myvip' && s.line === 'investors portfolio wallpapers youtube netflix' && s.up === UP && s.free.map((i) => i.id).sort().join(' ') === 'apps workspace write' && near(s.free.find((i) => i.id === 'write'), 694, 344) && cornered(s), JSON.stringify(s))
   // a window that opens keeps clear of the line of icons that is still down the right
   await p.locator('.dock [data-dock-app="mail"]').click()
   await p.waitForSelector('.wf[data-app="mail"][data-open]', { timeout: 15000 })

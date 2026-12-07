@@ -2,6 +2,7 @@ import type { Level } from '../../store/shared/events'
 import { AS_IT_COMES, chosenOf, comesAt, HISTORY, isMove, isPlace, isSees, isSettable, placedOf, SETTABLE_APPS, thereFor, type Place, type Sees } from '../../store/shared/settings'
 import { account, ACCOUNT_DEMO, isOwner, isTeam, levelOf, type Account } from './account'
 import type { AppId } from './apps'
+import { savedNow } from './published'
 import { createStore } from './store'
 
 // What Shrug's team has set in Settings (src/apps/Settings.tsx; Dom's voice note of 4 Dec, and his answers of
@@ -273,6 +274,8 @@ export async function save() {
       }
       return { ...stands, draft, placing }
     })
+    // (kept: Settings says how long until it is everyone's, published.ts)
+    if (answer && 'sees' in answer && answer.ok === true) savedNow()
     return
   }
   const by = who.name || who.email

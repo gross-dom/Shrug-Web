@@ -2,6 +2,7 @@ import { changesIn, checkItems, itemsIn, newItem, sameItems, SAVES, type Collect
 import { collectionOf, COLLECTIONS } from '../../store/shared/lists'
 import { account, ACCOUNT_DEMO, isTeam } from './account'
 import type { AppId } from './apps'
+import { savedNow } from './published'
 import { createStore } from './store'
 
 // The things each app shows, as Shrug's team edits them in Settings (src/apps/Settings.tsx; Dom's voice note of
@@ -358,6 +359,8 @@ export async function saveLists(): Promise<boolean> {
       ok = false
       break
     }
+    // (kept: Settings says how long until it is everyone's, published.ts)
+    savedNow()
   }
   content.set((s) => ({ ...s, saving: false }))
   return ok
