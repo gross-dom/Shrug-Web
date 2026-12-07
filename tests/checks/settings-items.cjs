@@ -271,7 +271,8 @@ const AXE = (() => {
   // ---- A list that cannot be added to, and a field that is said and not set (Hall of Fame's posts)
   await pane(p, 'halloffame')
   const POSTS = `${W} [data-sets-list="halloffame.posts"]`
-  check('a list whose things are made elsewhere has no way to add one: Hall of Fame lists its posts, and no more', (await p.locator(`${POSTS} [data-sets-item]`).count()) > 50 && (await p.locator(`${POSTS} [data-sets-add]`).count()) === 0, String(await p.locator(`${POSTS} [data-sets-item]`).count()))
+  // (since 7 Dec a post is added by its link, “+ Add Tweet…”, and not typed in: settings-importers.cjs holds that)
+  check('a list whose things are made elsewhere has no way to type one in: Hall of Fame lists its posts, with “+ Add Tweet…” and no plain Add', (await p.locator(`${POSTS} [data-sets-item]`).count()) > 50 && (await p.locator(`${POSTS} [data-sets-add]`).count()) === 0 && (await p.locator(`${POSTS} [data-sets-import="tweet"]`).count()) === 1, String(await p.locator(`${POSTS} [data-sets-item]`).count()))
   await p.locator(`${POSTS} [data-sets-item] .sets-item__open`).first().click(); await p.waitForTimeout(500)
   const post = await p.evaluate((ITEM) => ['about', 'by', 'words'].map((id) => { const el = document.querySelector(`${ITEM} [data-sets-field="${id}"]`); return el ? { tag: el.tagName.toLowerCase(), fixed: el.hasAttribute('data-sets-fixed'), says: (el.tagName === 'SELECT' ? el.value : el.textContent).trim() } : null }), ITEM)
   check('…a post says who posted it and how it begins, and neither can be typed over; what it is filed under can be chosen', post[0]?.tag === 'select' && !post[0].fixed && post[1]?.tag === 'span' && post[1].fixed && post[1].says.length > 0 && post[2]?.tag === 'span' && post[2].fixed && post[2].says.length > 0, JSON.stringify(post))
@@ -321,7 +322,7 @@ const AXE = (() => {
   check('Select All ticks every row, and is then not offered', picks.ids.length === left.length && same(picks.buttons, ['Deselect', 'Delete…']), JSON.stringify(picks.buttons))
   await p.locator(`${BOX} [data-sets-none]`).click(); await p.waitForTimeout(250)
   picks = await ticked(p)
-  check('Deselect unticks them all, and Add is back', picks.ids.length === 0 && picks.count === String(left.length) && same(picks.buttons, ['Add question']), JSON.stringify(picks))
+  check('Deselect unticks them all, and Add is back (and Import PDF… beside it, settings-importers.cjs)', picks.ids.length === 0 && picks.count === String(left.length) && same(picks.buttons, ['Add question', 'Import PDF…']), JSON.stringify(picks))
   // (several moved together: the third and the fifth, taken hold of by one of them, dropped above the first)
   await tick(p, left[2].id)
   await tick(p, left[4].id)

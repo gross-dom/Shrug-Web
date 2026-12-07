@@ -25,12 +25,15 @@ import * as stripe from '../store/api/stripe.js'
 import * as text from '../store/api/text.js'
 import * as verify from '../store/api/verify.js'
 import * as wall from '../store/api/wall.js'
+// (Settings' importers: a post on X for Hall of Fame, a Notion page of messages)
+import * as notion from '../store/api/notion.js'
+import * as tweet from '../store/api/tweet.js'
 
 type Method = 'GET' | 'POST'
 type Answers = (request: Request) => Response | Promise<Response>
 
 const served = new Map<string, Partial<Record<Method, Answers>>>(
-  Object.entries({ address, content, dashboard, emails, event, file, link, me, order, pay, phone, products, profile, promo, settings, signout, start, store, stripe, text, verify, wall }),
+  Object.entries({ address, content, dashboard, emails, event, file, link, me, notion, order, pay, phone, products, profile, promo, settings, signout, start, store, stripe, text, tweet, verify, wall }),
 )
 
 /** Which of them was asked for: the last part of the path. (Vercel may hand this file the path as it was

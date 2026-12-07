@@ -7,6 +7,7 @@ import { dockPoint } from '../os/dom'
 import { mayOpen, settings } from '../os/settings'
 import { createStore, useStore } from '../os/store'
 import { focusWindow, openApp } from '../os/wm'
+import { ImportButtons } from './settings-importers'
 
 // The part of Settings that edits what an app shows (Dom's voice note of 4 Dec, and his note of 6 Dec: "Niv
 // needs to be able to add/change/delete/re-arrange/and view"). An app's things are lists (os/content.ts): here
@@ -185,6 +186,8 @@ export function ItemsBox({ id, open }: { id: string; open: (item: string) => voi
             </button>
           )
         )}
+        {/* (an importer, where the list has one: "+ Add Tweet…", "Import PDF…", settings-importers.tsx) */}
+        {!chosen.length && <ImportButtons id={id} open={open} />}
       </header>
       {items.length ? (
         <div className="sets-box" role="list" onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setOver(null)}>
@@ -290,6 +293,8 @@ function Words({ field, value, set, labelled }: { field: Field; value: string; s
 /** One field of a thing: its name at the left and its control at the right; or, for paragraphs, its name above them. */
 function FieldRow({ field, value, set }: { field: Field; value: Value; set: (value: Value) => void }) {
   const label = useId()
+  // (data an importer filled in, a post read from X, say: it is not a field of the form, and is not shown)
+  if (field.kind === 'data') return null
   const problem = value === '' ? null : fieldProblem(field, value)
   const most = field.kind === 'text' || field.kind === 'long' ? field.max : undefined
   // (how many characters of how many, once most are used: not for a field so short that it is always nearly full)

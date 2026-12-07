@@ -23,7 +23,7 @@ const AGENT = 'Mozilla/5.0 (compatible; site-build)'
 /** Asks Notion for a part of a page, by the network the code runs on. tools/write-pages.mjs passes its own. */
 async function viaFetch(url, body) {
   const answer = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', 'user-agent': AGENT }, body: JSON.stringify(body), signal: AbortSignal.timeout(20000) })
-  if (!answer.ok) throw new Error(`${url} answered ${answer.status}`)
+  if (!answer.ok) throw Object.assign(new Error(`${url} answered ${answer.status}`), { status: answer.status })
   return answer.json()
 }
 
@@ -60,6 +60,17 @@ async function read(host, id, { post = viaFetch, cache } = {}) {
   }
   await cache?.set(id, blocks)
   return blocks
+}
+
+/** A published page's blocks as Notion hands them over, for whatever reads them another way than Notepad does
+ *  (Settings' importer of messages, store/api/notion.ts, which reads them with store/shared/notion.ts): the page's
+ *  number, its site, and every block by its id. Null where the address is not a Notion page's; and where Notion
+ *  has no published page there, `records` has no page under that number. */
+export async function pageRecords(link, how) {
+  const at = pageOf(link)
+  if (!at) return null
+  const records = await read(at.url.host, at.id, how)
+  return { id: at.id, origin: at.url.origin, records }
 }
 
 /** A name as an address writes it: "Fund FAQs" is fund-faqs. */

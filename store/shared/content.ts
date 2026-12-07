@@ -15,7 +15,7 @@
 // Layout is not here, and neither are the rules inside an app, nor anything that is code: a field is words,
 // a number, a choice, a switch, or the address of a picture or a page.
 
-export type Kind = 'text' | 'long' | 'link' | 'picture' | 'choice' | 'number' | 'switch'
+export type Kind = 'text' | 'long' | 'link' | 'picture' | 'choice' | 'number' | 'switch' | DataKind
 
 export interface Field {
   id: string
@@ -41,6 +41,35 @@ export interface Field {
   /** It is here to tell the thing by, and is not set in Settings: the form shows it as plain words. (Only for a
    * list that cannot be added to: a new thing would have no way to be given it.) */
   fixed?: boolean
+  /** Data (`'data'`): how what it holds is weighed, and made again from only what it may have. */
+  check?: DataCheck
+}
+
+// ---- Data: a field that is not a field of the form (Settings' importers, 7 Dec)
+// What an importer fills in whole, and the form does not show: a post read from X, in Hall of Fame (Dom, 7 Dec:
+// "a +add tweet button that lets the user link to the tweet"). It is kept as JSON words in the thing, so that the
+// list is still one saved list that History can put back, and it is weighed by the field's own `check` (its
+// shape, its sizes, where its pictures are) here and again on the server, and no larger than its `max`
+// (characters of JSON; DATA_MOST where it does not say). Left empty, the thing is as the app was built with it.
+export type DataKind = 'data'
+export type DataCheck = (raw: unknown) => { value: unknown } | { problem: string }
+const DATA_MOST = 16_000
+function dataOf(field: Field, raw: unknown): { value: Value } | { problem: string } {
+  const name = `“${field.name}”`
+  if (raw === '' || raw === undefined) return field.required ? { problem: `${name} is needed.` } : { value: '' }
+  if (typeof raw !== 'string') return { problem: `${name} is not as it was made.` }
+  const most = field.max ?? DATA_MOST
+  if (raw.length > most) return { problem: `${name} is too large to keep.` }
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(raw)
+  } catch {
+    return { problem: `${name} is not as it was made.` }
+  }
+  const got = field.check ? field.check(parsed) : { problem: `${name} cannot be weighed.` }
+  if ('problem' in got) return got
+  const value = JSON.stringify(got.value)
+  return value.length > most ? { problem: `${name} is too large to keep.` } : { value }
 }
 
 export interface Collection {
@@ -123,6 +152,7 @@ export function newItem(collection: Collection, id: string): Item {
 /** A field's value as it is kept, or what is wrong with it, in words for whoever typed it. */
 function fieldOf(field: Field, raw: unknown): { value: Value } | { problem: string } {
   const name = `“${field.name}”`
+  if (field.kind === 'data') return dataOf(field, raw)
   if (field.kind === 'switch') return typeof raw === 'boolean' ? { value: raw } : { problem: `${name} is on or off.` }
   if (field.kind === 'number') {
     if (typeof raw !== 'number' || !Number.isFinite(raw)) return { problem: `${name} is a number.` }
