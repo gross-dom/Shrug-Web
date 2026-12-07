@@ -30,6 +30,8 @@ const W = WIN('admin')
 const LIST = 'notes.questions'
 const BOX = `${W} [data-sets-list="${LIST}"]`
 const ITEM = `${W} [data-sets-pane="item"]`
+/** The question asked before anything is deleted. */
+const ASK = `${W} [data-sets-ask]`
 /** Where the demo keeps what was saved (src/os/content.ts). */
 const KEPT = 'shrug:content.v1'
 const TEAM = { email: 'team@example.com', name: 'Tess Team', phone: '4155550161' }
@@ -84,6 +86,11 @@ const AXE = (() => {
     return seen
   }
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
+  /** The question on the screen, if one is being asked: its words, its buttons, and where the keys are. */
+  const asking = (p) => p.evaluate((ASK) => { const box = document.querySelector(`${ASK} .sets-ask__box`); return box ? { role: box.getAttribute('role'), title: box.querySelector('.sets-ask__title').textContent.trim(), words: box.querySelector('.sets-ask__words').textContent.trim(), buttons: [...box.querySelectorAll('button')].map((b) => b.textContent.trim()), focus: document.activeElement?.textContent.trim() ?? null } : null }, ASK)
+  /** The rows that are ticked, in the list's order, and what the list's head says and offers while they are. */
+  const ticked = (p) => p.evaluate((BOX) => ({ ids: [...document.querySelectorAll(`${BOX} [data-sets-item][data-picked]`)].map((row) => row.dataset.setsItem), boxes: [...document.querySelectorAll(`${BOX} [data-sets-pick][aria-checked="true"]`)].length, count: document.querySelector(`${BOX} [data-sets-count]`).textContent.trim(), buttons: [...document.querySelectorAll(`${BOX} .sets-items__head button`)].map((b) => b.textContent.trim()) }), BOX)
+  const tick = async (p, id, keys) => { await p.locator(`${BOX} [data-sets-item="${id}"] [data-sets-pick]`).click(keys ? { modifiers: keys } : undefined); await p.waitForTimeout(250) }
 
   // ---- Every list there is: both halves, and nothing lost between an app and Settings
   let t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty' })
@@ -116,7 +123,7 @@ const AXE = (() => {
   const first = built[0]
   await open(p, first.id)
   let form = await p.evaluate((ITEM) => ({ h: document.querySelector(`${ITEM} h2`).textContent.trim(), fields: [...document.querySelectorAll(`${ITEM} [data-sets-field]`)].map((el) => el.dataset.setsField), question: document.querySelector(`${ITEM} [data-sets-field="question"]`).value, shown: document.querySelector(`${ITEM} [data-sets-field="shown"]`).getAttribute('aria-checked'), remove: document.querySelector(`${ITEM} [data-sets-remove]`).textContent.trim(), lede: document.querySelector(`${ITEM} .sets-lede`).textContent.trim() }), ITEM)
-  check('a question opens as a form of its own fields: the question, the answer, whether it is shown, and a way to be rid of it', form.h === first.title && same(form.fields, ['question', 'answer', 'shown']) && form.question === first.title && form.shown === 'true' && form.remove === 'Delete question' && /^One question in Notes\./.test(form.lede), JSON.stringify(form))
+  check('a question opens as a form of its own fields: the question, the answer, whether it is shown, and a way to be rid of it', form.h === first.title && same(form.fields, ['question', 'answer', 'shown']) && form.question === first.title && form.shown === 'true' && form.remove === 'Delete question…' && /^One question in Notes\./.test(form.lede), JSON.stringify(form))
   check('the form passes axe', (await axe(p)).length === 0, (await axe(p)).join(' | '))
   await type(p, 'question', 'What is Shrug, in a line?')
   check('a change is drawn at once in Notes itself, beside the window', (await inNotes(p))[0] === 'What is Shrug, in a line?' && (await p.locator(`${ITEM} h2`).textContent()).trim() === 'What is Shrug, in a line?', JSON.stringify((await inNotes(p)).slice(0, 2)))
@@ -176,7 +183,15 @@ const AXE = (() => {
   check('one switched off is still in the list, marked Hidden, and is out of Notes', now.find((row) => row.id === hidden.id)?.hidden === true && (await p.locator(`${BOX} [data-sets-item="${hidden.id}"] .sets-item__says`).textContent()).trim() === 'Hidden' && !(await inNotes(p)).includes(hidden.title), JSON.stringify(now.find((row) => row.id === hidden.id)))
   const removed = built[3]
   await open(p, removed.id)
-  await p.locator(`${ITEM} [data-sets-remove]`).click(); await p.waitForSelector(BOX, { timeout: 5000 }); await p.waitForTimeout(450)
+  // (deleting is asked about first: Cancel leaves it as it was, and it is Cancel the keys begin on)
+  await p.locator(`${ITEM} [data-sets-remove]`).click(); await p.waitForSelector(ASK, { timeout: 5000 }); await p.waitForTimeout(300)
+  let asked = await asking(p)
+  check('Delete, in a thing’s own pane, asks first, by its name, with Cancel where the keys begin', asked?.title === `Delete “${removed.title}”?` && same(asked.buttons, ['Cancel', 'Delete']) && asked.focus === 'Cancel' && asked.role === 'alertdialog' && /History can put the list back/.test(asked.words), JSON.stringify(asked))
+  check('…and the question passes axe', (await axe(p)).length === 0, (await axe(p)).join(' | '))
+  await p.locator(`${ASK} [data-sets-ask-no]`).click(); await p.waitForTimeout(350)
+  check('…Cancel leaves it there, still open, and nothing more is unsaved', (await asking(p)) === null && (await p.locator(`${ITEM}[data-sets-editing="${removed.id}"]`).count()) === 1 && (await unsavedBar(p)) === '4 changes not saved [Discard | Save]', JSON.stringify(await unsavedBar(p)))
+  await p.locator(`${ITEM} [data-sets-remove]`).click(); await p.waitForSelector(ASK, { timeout: 5000 }); await p.waitForTimeout(250)
+  await p.locator(`${ASK} [data-sets-ask-yes]`).click(); await p.waitForSelector(BOX, { timeout: 5000 }); await p.waitForTimeout(450)
   now = await rows(p)
   check('one deleted is out of the list, and out of Notes', !now.some((row) => row.id === removed.id) && now.length === built.length && !(await inNotes(p)).includes(removed.title), JSON.stringify(now.map((row) => row.id)))
   const staged = now
@@ -265,6 +280,77 @@ const AXE = (() => {
   const two = await p.evaluate((W) => [...document.querySelectorAll(`${W} [data-sets-pane="finder"] [data-sets-list]`)].map((list) => ({ id: list.getAttribute('data-sets-list'), rows: list.querySelectorAll('[data-sets-item]').length, add: list.querySelectorAll('[data-sets-add]').length })), W)
   check('an app with two lists has both in its pane: the portfolio’s companies can be added to, and its verticals cannot', two.length === 2 && two[0].id === 'finder.companies' && two[0].rows > 50 && two[0].add === 1 && two[1].id === 'finder.verticals' && two[1].rows > 5 && two[1].add === 0, JSON.stringify(two))
   check('an Editor: no errors on the console', A.wrong(t).length === 0, A.wrong(t).slice(0, 4).join(' | '))
+  await t.ctx.close()
+
+  // ---- The list's own controls, the same in every app's list: a tick and an x to each row, several moved or
+  // deleted at once, and a question before anything goes (Dom, 7 Dec)
+  t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty' })
+  p = t.page
+  await logIn(p, TEAM)
+  await fromSheet(p)
+  await pane(p, 'notes')
+  await p.locator(`${W} [data-sets-pane="notes"] [data-sets-open]`).click(); await p.waitForTimeout(1200)
+  await p.locator(`${W} .ss-window__heading`).click(); await p.waitForTimeout(300)
+  const fresh = await rows(p)
+  check('(Notes is open beside Settings, showing the list as built)', same(await inNotes(p), fresh.map((row) => row.title)))
+  const shape = await p.evaluate((BOX) => { const all = [...document.querySelectorAll(`${BOX} [data-sets-item]`)]; return { rows: all.length, picks: all.filter((row) => row.querySelector('[data-sets-pick][role="checkbox"][aria-checked="false"]')).length, xs: all.filter((row) => /^Delete “.+”$/.test(row.querySelector('[data-sets-x]')?.getAttribute('aria-label') ?? '')).length, arrows: document.querySelectorAll(`${BOX} .sets-item__more, ${BOX} .lucide-chevron-right`).length } }, BOX)
+  check('every row has a tick to select it and an x to delete it, each read out by the row’s name; and none has the arrow that pointed right', shape.rows === fresh.length && shape.picks === shape.rows && shape.xs === shape.rows && shape.arrows === 0, JSON.stringify(shape))
+  // (one, by its x)
+  await p.locator(`${BOX} [data-sets-item="${fresh[1].id}"] [data-sets-x]`).click(); await p.waitForSelector(ASK, { timeout: 5000 }); await p.waitForTimeout(300)
+  asked = await asking(p)
+  check('a row’s x asks first, by the row’s name', asked?.title === `Delete “${fresh[1].title}”?` && same(asked.buttons, ['Cancel', 'Delete']) && asked.focus === 'Cancel', JSON.stringify(asked))
+  await p.keyboard.press('Escape'); await p.waitForTimeout(300)
+  check('…Escape is Cancel: the row is still there, and nothing is unsaved', (await asking(p)) === null && same((await rows(p)).map((row) => row.id), fresh.map((row) => row.id)) && (await unsavedBar(p)) === null)
+  await p.locator(`${BOX} [data-sets-item="${fresh[1].id}"] [data-sets-x]`).click(); await p.waitForSelector(ASK, { timeout: 5000 }); await p.waitForTimeout(250)
+  await p.locator(`${ASK} [data-sets-ask-yes]`).click(); await p.waitForTimeout(450)
+  let left = await rows(p)
+  check('…Delete takes it out of the list and out of Notes, as one change not saved', left.length === fresh.length - 1 && !left.some((row) => row.id === fresh[1].id) && !(await inNotes(p)).includes(fresh[1].title) && (await unsavedBar(p)) === '1 change not saved [Discard | Save]', JSON.stringify(await unsavedBar(p)))
+  // (several: a tick, then a run with Shift, all of them, none)
+  await tick(p, left[1].id)
+  let picks = await ticked(p)
+  check('a tick selects its row: the list’s head counts it, and offers Select All, Deselect and Delete… where Add was', same(picks.ids, [left[1].id]) && picks.boxes === 1 && picks.count === `1 of ${left.length} selected` && same(picks.buttons, ['Select All', 'Deselect', 'Delete…']), JSON.stringify(picks))
+  await tick(p, left[3].id, ['Shift'])
+  picks = await ticked(p)
+  check('…with Shift, a second tick takes every row between', same(picks.ids, [left[1].id, left[2].id, left[3].id]) && picks.count === `3 of ${left.length} selected`, JSON.stringify(picks))
+  await p.locator(`${BOX} [data-sets-item="${left[5].id}"] .sets-item__open`).click({ modifiers: ['ControlOrMeta'] }); await p.waitForTimeout(250)
+  picks = await ticked(p)
+  check('…and a row clicked with Command held is ticked, not opened', picks.ids.length === 4 && picks.ids.includes(left[5].id) && (await p.locator(ITEM).count()) === 0, JSON.stringify(picks))
+  await p.locator(`${BOX} [data-sets-all]`).click(); await p.waitForTimeout(250)
+  picks = await ticked(p)
+  check('Select All ticks every row, and is then not offered', picks.ids.length === left.length && same(picks.buttons, ['Deselect', 'Delete…']), JSON.stringify(picks.buttons))
+  await p.locator(`${BOX} [data-sets-none]`).click(); await p.waitForTimeout(250)
+  picks = await ticked(p)
+  check('Deselect unticks them all, and Add is back', picks.ids.length === 0 && picks.count === String(left.length) && same(picks.buttons, ['Add question']), JSON.stringify(picks))
+  // (several moved together: the third and the fifth, taken hold of by one of them, dropped above the first)
+  await tick(p, left[2].id)
+  await tick(p, left[4].id)
+  await p.locator(`${BOX} [data-sets-item="${left[0].id}"]`).scrollIntoViewIfNeeded(); await p.waitForTimeout(300)
+  await p.locator(`${BOX} [data-sets-item="${left[4].id}"] .sets-item__grip`).dragTo(p.locator(`${BOX} [data-sets-item="${left[0].id}"]`), { targetPosition: { x: 80, y: 4 } }); await p.waitForTimeout(600)
+  let moved = await rows(p)
+  const wanted = [left[2].id, left[4].id, ...left.filter((row, i) => i !== 2 && i !== 4).map((row) => row.id)]
+  check('ticked rows dragged by one of them move together, in their own order, to where they are dropped; in the list and in Notes', same(moved.map((row) => row.id), wanted) && same((await inNotes(p)).slice(0, 3), [left[2].title, left[4].title, left[0].title]), JSON.stringify(moved.slice(0, 4).map((row) => row.id)))
+  picks = await ticked(p)
+  check('…and they are still ticked', same(picks.ids, [left[2].id, left[4].id]), JSON.stringify(picks.ids))
+  // (several deleted together: by the button, and by the Delete key)
+  await p.locator(`${BOX} [data-sets-remove-picked]`).click(); await p.waitForSelector(ASK, { timeout: 5000 }); await p.waitForTimeout(300)
+  asked = await asking(p)
+  check('Delete…, with two ticked, asks about both by their number and the list’s name', asked?.title === 'Delete 2 from Questions?' && same(asked.buttons, ['Cancel', 'Delete']), JSON.stringify(asked))
+  await p.locator(`${ASK} [data-sets-ask-no]`).click(); await p.waitForTimeout(300)
+  check('…Cancel keeps both, still ticked', (await rows(p)).length === left.length && (await ticked(p)).ids.length === 2)
+  await p.locator(`${BOX} [data-sets-item="${left[2].id}"] [data-sets-pick]`).focus()
+  await p.keyboard.press('Delete'); await p.waitForSelector(ASK, { timeout: 5000 }); await p.waitForTimeout(300)
+  asked = await asking(p)
+  check('the Delete key, with rows ticked, asks the same', asked?.title === 'Delete 2 from Questions?', JSON.stringify(asked))
+  await p.locator(`${ASK} [data-sets-ask-yes]`).click(); await p.waitForTimeout(450)
+  moved = await rows(p)
+  check('…and Delete takes both out, in the list and in Notes, with nothing left ticked', moved.length === left.length - 2 && !moved.some((row) => row.id === left[2].id || row.id === left[4].id) && !(await inNotes(p)).includes(left[2].title) && (await ticked(p)).ids.length === 0 && same(await inNotes(p), moved.filter((row) => !row.hidden).map((row) => row.title)), JSON.stringify(moved.map((row) => row.id)))
+  await tick(p, moved[0].id)
+  await p.keyboard.press('Escape'); await p.waitForTimeout(250)
+  check('Escape, with a row ticked and no question asked, unticks it', (await ticked(p)).ids.length === 0 && (await rows(p)).length === moved.length)
+  check('the list with its ticks passes axe', (await axe(p)).length === 0, (await axe(p)).join(' | '))
+  await p.locator(`${W} [data-sets-discard]`).click(); await p.waitForTimeout(500)
+  check('Discard puts every row back', same((await rows(p)).map((row) => row.id), fresh.map((row) => row.id)) && (await unsavedBar(p)) === null, JSON.stringify((await rows(p)).length))
+  check('the list’s controls: no errors on the console', A.wrong(t).length === 0, A.wrong(t).slice(0, 4).join(' | '))
   await t.ctx.close()
 
   await browser.close()

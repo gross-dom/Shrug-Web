@@ -1,11 +1,11 @@
-import { ArrowDown, ArrowUp, ChevronRight, GripVertical } from 'lucide-react'
-import { useEffect, useId, useMemo, useRef, useState, type DragEvent } from 'react'
+import { ArrowDown, ArrowUp, Check, ChevronRight, GripVertical, X } from 'lucide-react'
+import { useEffect, useId, useMemo, useRef, useState, type DragEvent, type KeyboardEvent } from 'react'
 import { fieldProblem } from '../../store/shared/content'
 import { APPS, type AppId } from '../os/apps'
-import { addItem, collectionOf, content, listOf, moveItem, removeItem, savedOf, setField, setShown, titleOf, type Collection, type Field, type Item, type Value } from '../os/content'
+import { addItem, collectionOf, content, listOf, moveItem, moveItems, removeItems, savedOf, setField, setShown, titleOf, type Collection, type Field, type Item, type Value } from '../os/content'
 import { dockPoint } from '../os/dom'
 import { mayOpen, settings } from '../os/settings'
-import { useStore } from '../os/store'
+import { createStore, useStore } from '../os/store'
 import { focusWindow, openApp } from '../os/wm'
 
 // The part of Settings that edits what an app shows (Dom's voice note of 4 Dec, and his note of 6 Dec: "Niv
@@ -15,6 +15,66 @@ import { focusWindow, openApp } from '../os/wm'
 // own fields (store/shared/lists), so that every list is edited the same way and none can be given anything
 // its app cannot draw. A change is drawn at once in the real app beside this window, and is nobody else's
 // until it is saved.
+
+// A row can be ticked, and so can several (Dom, 7 Dec: "Enable multi-select and drag + multi select and
+// delete (with a confirmation)", for the portfolio first and then, "unless stated", "a blanket improvement
+// across each of the apps inside settings"): what is ticked is dragged together, and deleted together. A row
+// ends in an x that deletes it. Deleting anything is asked about first.
+
+/** What is asked before something is deleted: an alert over the window, as the Mac asks. */
+interface Ask {
+  title: string
+  words: string
+  /** The button that does it. */
+  go: string
+  then: () => void
+}
+const asking = createStore<Ask | null>(null)
+/** What a deletion is told of: it is not final at once. */
+const NOT_FINAL = 'Nothing is final until you save, and History can put the list back after that.'
+
+/** The alert, when there is something to ask: over the whole window, with Cancel where the keys land. */
+export function Asking() {
+  const ask = useStore(asking, (s) => s)
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (ask) box.current?.querySelector<HTMLButtonElement>('[data-sets-ask-no]')?.focus()
+  }, [ask])
+  if (!ask) return null
+  const away = () => asking.set(null)
+  const keys = (e: KeyboardEvent) => {
+    if (e.key === 'Escape') {
+      e.stopPropagation()
+      away()
+    }
+    // (the keys stay inside it: there are two buttons, and Tab goes from one to the other)
+    if (e.key === 'Tab') {
+      e.preventDefault()
+      const buttons = [...(box.current?.querySelectorAll<HTMLButtonElement>('button') ?? [])]
+      buttons[(buttons.indexOf(document.activeElement as HTMLButtonElement) + 1) % buttons.length]?.focus()
+    }
+  }
+  return (
+    <div className="sets-ask" data-sets-ask onPointerDown={(e) => e.target === e.currentTarget && away()} onKeyDown={keys}>
+      <div ref={box} className="sets-ask__box" role="alertdialog" aria-modal="true" aria-labelledby="sets-ask-title" aria-describedby="sets-ask-words">
+        <h3 id="sets-ask-title" className="sets-ask__title">
+          {ask.title}
+        </h3>
+        <p id="sets-ask-words" className="sets-ask__words">
+          {ask.words}
+        </p>
+        <div className="sets-ask__buttons">
+          <button type="button" className="sets-btn" data-sets-ask-no onClick={away}>
+            Cancel
+          </button>
+          <button type="button" className="sets-btn sets-btn--away" data-sets-ask-yes onClick={() => (away(), ask.then())}>
+            {ask.go}
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
 
 /** A list as it stands at the window, and as it was last saved: read as their words, so that a row is drawn again only when it changes. */
 function useList(id: string): { items: Item[]; saved: Item[] } {
@@ -28,11 +88,41 @@ export function ItemsBox({ id, open }: { id: string; open: (item: string) => voi
   const collection = collectionOf(id)!
   const { items, saved } = useList(id)
   const head = useId()
-  const [dragged, setDragged] = useState<string | null>(null)
+  /** The rows that are ticked. */
+  const [picked, setPicked] = useState<readonly string[]>([])
+  /** The row a run of them is counted from, with Shift held. */
+  const from = useRef<string | null>(null)
+  /** What is being dragged: one row, or every ticked row when one of them is taken hold of. */
+  const [dragged, setDragged] = useState<readonly string[] | null>(null)
   /** Where what is dragged would land: before the row at this place (the list's length: after the last). */
   const [over, setOver] = useState<number | null>(null)
   const was = useMemo(() => new Map(saved.map((item, i) => [item.id, { at: i, as: JSON.stringify(item) }])), [saved])
   const full = items.length >= collection.most
+  // (what was ticked and is no longer there is not ticked; and they are in the list's order)
+  const chosen = useMemo(() => items.filter((item) => picked.includes(item.id)).map((item) => item.id), [items, picked])
+
+  const pick = (item: string, shift: boolean) => {
+    const a = items.findIndex((one) => one.id === from.current)
+    const b = items.findIndex((one) => one.id === item)
+    if (shift && a >= 0 && b >= 0) {
+      const run = items.slice(Math.min(a, b), Math.max(a, b) + 1).map((one) => one.id)
+      setPicked([...new Set([...chosen, ...run])])
+      return
+    }
+    setPicked(chosen.includes(item) ? chosen.filter((one) => one !== item) : [...chosen, item])
+    from.current = item
+  }
+  /** Deleting is asked about first, whether it is one or several. */
+  const remove = (ids: readonly string[]) => {
+    const one = ids.length === 1 ? items.find((item) => item.id === ids[0]) : null
+    if (!ids.length) return
+    asking.set({
+      title: one ? `Delete “${titleOf(collection, one)}”?` : `Delete ${ids.length} from ${collection.name}?`,
+      words: NOT_FINAL,
+      go: 'Delete',
+      then: () => (removeItems(id, ids), setPicked([])),
+    })
+  }
 
   const dragOver = (e: DragEvent, i: number) => {
     if (!dragged) return
@@ -43,34 +133,57 @@ export function ItemsBox({ id, open }: { id: string; open: (item: string) => voi
   }
   const drop = (e: DragEvent) => {
     e.preventDefault()
-    const from = items.findIndex((item) => item.id === dragged)
-    if (dragged && over !== null && from >= 0) moveItem(id, dragged, over > from ? over - 1 : over)
+    if (dragged && over !== null) moveItems(id, dragged, over)
     setDragged(null)
     setOver(null)
   }
+  const keys = (e: KeyboardEvent) => {
+    if (!chosen.length || (e.target as HTMLElement).closest('input, textarea, select')) return
+    if (e.key === 'Escape') setPicked([])
+    if (e.key === 'Delete' || e.key === 'Backspace') {
+      e.preventDefault()
+      remove(chosen)
+    }
+  }
   return (
-    <section className="sets-items" data-sets-list={id} aria-labelledby={head}>
-      <header className="sets-items__head">
+    <section className="sets-items" data-sets-list={id} aria-labelledby={head} onKeyDown={keys}>
+      <header className="sets-items__head" data-picking={chosen.length || undefined}>
         <h3 id={head} className="sets-sub">
           {collection.name}
         </h3>
-        <span className="sets-items__count" data-sets-count>
-          {items.length}
+        <span className="sets-items__count" data-sets-count aria-live="polite">
+          {chosen.length ? `${chosen.length} of ${items.length} selected` : items.length}
         </span>
-        {!collection.closed && (
-          <button
-            type="button"
-            className="sets-btn"
-            data-sets-add
-            disabled={full}
-            title={full ? `${collection.name} can hold ${collection.most}` : undefined}
-            onClick={() => {
-              const made = addItem(id)
-              if (made) open(made)
-            }}
-          >
-            Add {collection.one}
-          </button>
+        {chosen.length > 0 ? (
+          <>
+            {chosen.length < items.length && (
+              <button type="button" className="sets-btn" data-sets-all onClick={() => setPicked(items.map((item) => item.id))}>
+                Select All
+              </button>
+            )}
+            <button type="button" className="sets-btn" data-sets-none onClick={() => setPicked([])}>
+              Deselect
+            </button>
+            <button type="button" className="sets-btn sets-btn--away" data-sets-remove-picked onClick={() => remove(chosen)}>
+              Delete…
+            </button>
+          </>
+        ) : (
+          !collection.closed && (
+            <button
+              type="button"
+              className="sets-btn"
+              data-sets-add
+              disabled={full}
+              title={full ? `${collection.name} can hold ${collection.most}` : undefined}
+              onClick={() => {
+                const made = addItem(id)
+                if (made) open(made)
+              }}
+            >
+              Add {collection.one}
+            </button>
+          )
         )}
       </header>
       {items.length ? (
@@ -80,6 +193,7 @@ export function ItemsBox({ id, open }: { id: string; open: (item: string) => voi
             const before = was.get(item.id)
             const changed = !before || before.as !== JSON.stringify(item)
             const line = collection.line ? String(item[collection.line] ?? '') : ''
+            const ticked = chosen.includes(item.id)
             return (
               <div
                 key={item.id}
@@ -88,22 +202,34 @@ export function ItemsBox({ id, open }: { id: string; open: (item: string) => voi
                 data-sets-item={item.id}
                 data-hidden={!item.shown || undefined}
                 data-changed={changed || undefined}
-                data-dragged={dragged === item.id || undefined}
+                data-picked={ticked || undefined}
+                data-dragged={dragged?.includes(item.id) || undefined}
                 data-over={over === i ? 'before' : over === i + 1 && i === items.length - 1 ? 'after' : undefined}
                 draggable
                 onDragStart={(e) => {
+                  // (a ticked row takes every ticked row with it; any other goes alone)
+                  const moving = ticked ? chosen : [item.id]
                   e.dataTransfer.effectAllowed = 'move'
-                  e.dataTransfer.setData('text/plain', title)
-                  setDragged(item.id)
+                  e.dataTransfer.setData('text/plain', moving.length > 1 ? `${moving.length} from ${collection.name}` : title)
+                  setDragged(moving)
                 }}
                 onDragOver={(e) => dragOver(e, i)}
                 onDrop={drop}
                 onDragEnd={() => (setDragged(null), setOver(null))}
               >
+                <button type="button" className="sets-pick" role="checkbox" aria-checked={ticked} aria-label={`Select “${title}”`} data-sets-pick onClick={(e) => pick(item.id, e.shiftKey)}>
+                  {ticked && <Check size={11} strokeWidth={3.2} aria-hidden />}
+                </button>
                 <span className="sets-item__grip" aria-hidden>
                   <GripVertical size={14} strokeWidth={2} />
                 </span>
-                <button type="button" className="sets-row__open sets-item__open" onClick={() => open(item.id)} aria-label={`${title}: edit`}>
+                <button
+                  type="button"
+                  className="sets-row__open sets-item__open"
+                  // (with Command or Shift held it is ticked, as a row of the Finder is; otherwise it opens)
+                  onClick={(e) => (e.metaKey || e.ctrlKey || e.shiftKey ? pick(item.id, e.shiftKey) : open(item.id))}
+                  aria-label={`${title}: edit`}
+                >
                   <span className="sets-item__words">
                     <span className="sets-item__title">{title}</span>
                     {line && <span className="sets-item__line">{line}</span>}
@@ -118,7 +244,9 @@ export function ItemsBox({ id, open }: { id: string; open: (item: string) => voi
                     <ArrowDown size={13} strokeWidth={2.2} aria-hidden />
                   </button>
                 </span>
-                <ChevronRight className="sets-item__more" size={14} strokeWidth={2.2} aria-hidden />
+                <button type="button" className="sets-move sets-item__x" aria-label={`Delete “${title}”`} data-sets-x onClick={() => remove([item.id])}>
+                  <X size={14} strokeWidth={2.2} aria-hidden />
+                </button>
               </div>
             )
           })}
@@ -130,7 +258,7 @@ export function ItemsBox({ id, open }: { id: string; open: (item: string) => voi
       )}
       <p className="sets-note">
         {collection.note ? `${collection.note} ` : ''}
-        Drag a row, or use its arrows, to re-arrange. Open one to change it.
+        Drag a row, or use its arrows, to re-arrange. Tick rows to move or delete several at once. Open one to change it.
       </p>
     </section>
   )
@@ -316,12 +444,19 @@ export function ItemPane({ list, item: itemId, back }: { list: string; item: str
           type="button"
           className="sets-btn sets-btn--away"
           data-sets-remove
-          onClick={() => {
-            removeItem(list, item.id)
-            back()
-          }}
+          onClick={() =>
+            asking.set({
+              title: `Delete “${titleOf(collection, item)}”?`,
+              words: NOT_FINAL,
+              go: 'Delete',
+              then: () => {
+                removeItems(list, [item.id])
+                back()
+              },
+            })
+          }
         >
-          Delete {collection.one}
+          Delete {collection.one}…
         </button>
       </div>
     </section>

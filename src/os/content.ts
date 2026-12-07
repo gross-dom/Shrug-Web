@@ -220,6 +220,8 @@ export function addItem(id: string): string | null {
 export const setField = (id: string, item: string, field: string, value: Value) => setList(id, listOf(id).map((one) => (one.id === item ? { ...one, [field]: value } : one)))
 export const setShown = (id: string, item: string, shown: boolean) => setList(id, listOf(id).map((one) => (one.id === item ? { ...one, shown } : one)))
 export const removeItem = (id: string, item: string) => setList(id, listOf(id).filter((one) => one.id !== item))
+/** Several things removed at once. */
+export const removeItems = (id: string, items: readonly string[]) => setList(id, listOf(id).filter((one) => !items.includes(one.id)))
 /** A thing moved to another place in its list (counted from 0, among the others). */
 export function moveItem(id: string, item: string, to: number) {
   const list = listOf(id)
@@ -227,6 +229,18 @@ export function moveItem(id: string, item: string, to: number) {
   if (!one) return
   const rest = list.filter((each) => each.id !== item)
   rest.splice(Math.max(0, Math.min(rest.length, to)), 0, one)
+  setList(id, rest)
+}
+
+/** Several things moved together, keeping their order among themselves, to stand before the thing now at a
+ * place in the list (the list's length: after the last). */
+export function moveItems(id: string, items: readonly string[], before: number) {
+  const list = listOf(id)
+  const moving = list.filter((each) => items.includes(each.id))
+  if (!moving.length) return
+  const at = list.slice(0, Math.max(0, Math.min(list.length, before))).filter((each) => !items.includes(each.id)).length
+  const rest = list.filter((each) => !items.includes(each.id))
+  rest.splice(at, 0, ...moving)
   setList(id, rest)
 }
 

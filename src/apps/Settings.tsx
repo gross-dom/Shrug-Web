@@ -14,7 +14,7 @@ import { useStore } from '../os/store'
 import { focusWindow, openApp } from '../os/wm'
 import { EraNotYet } from './EraNotYet'
 import { folded } from './fold'
-import { ItemPane, ItemsBox } from './settings-items'
+import { Asking, ItemPane, ItemsBox } from './settings-items'
 import { SearchField, SideLabel } from './ui'
 import '../styles/desk/settings.css'
 
@@ -142,7 +142,7 @@ function AppPane({ id, show }: { id: AppId; show: (pane: Pane) => void }) {
           <SeesPop app={id} />
         </div>
       </div>
-      <p className="sets-note">It is hidden everywhere from anyone it is not for: the Dock, the desk, Apps, the menus and a link to it. The rules inside the app stay as they are.</p>
+      <p className="sets-note">This is a global change. Individual apps already have their own rules around visibility.</p>
       <div className="sets-box">
         <div className="sets-row">
           <span className="sets-row__name">{there ? 'See it as it stands' : 'Not on the desk as it stands'}</span>
@@ -340,8 +340,10 @@ function Body() {
     <Window
       className="app sets"
       title="Settings"
-      sidebarWidth={232}
+      sidebarWidth={244}
+      sidebarStyle="floating"
       lightsSize="large"
+      barSize="tall"
       toolbar={<ViewAs />}
       sidebar={
         <nav className="side sets__side" aria-label="Settings">
@@ -373,6 +375,7 @@ function Body() {
         {ACCOUNT_DEMO ? <p className="sets-demo">This is the demo: what you save is kept in this browser, and goes nowhere else.</p> : kept === false ? <p className="sets-demo">There is nowhere to keep a change yet: the site’s database has not been set up.</p> : null}
       </div>
       <Unsaved />
+      <Asking />
     </Window>
   )
 }
@@ -383,7 +386,7 @@ function SettingsToday() {
   const team = useStore(account, isTeam)
   if (team) return <Body />
   return (
-    <Window className="app sets" title="Settings" lightsSize="large" body={{ className: 'sets__body' }}>
+    <Window className="app sets" title="Settings" lightsSize="large" barSize="tall" body={{ className: 'sets__body' }}>
       <p className="sets-empty" role="status">
         One moment…
       </p>

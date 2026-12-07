@@ -475,11 +475,147 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* A row to each thing: a grip to drag it by, what it is called and the line under that, and at its end the
-   two arrows that move it and the chevron of a row that opens */
+/* A row to each thing: a circle that ticks it, a grip to drag it by, what it is called and the line under
+   that, and at its end the two arrows that move it and the x that deletes it */
 .sets-item {
   gap: 6px;
-  padding-left: 6px;
+  padding-left: 10px;
+}
+
+/* (ticked: the row is tinted, as a selected row of a list is) */
+.sets-item[data-picked] {
+  background: color-mix(in srgb, var(--ss-accent) 11%, transparent);
+}
+
+.sets-item[data-picked]:first-child {
+  border-radius: 10px 10px 0 0;
+}
+
+.sets-item[data-picked]:last-child {
+  border-radius: 0 0 10px 10px;
+}
+
+.sets-item[data-picked]:only-child {
+  border-radius: 10px;
+}
+
+.sets-pick {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid color-mix(in srgb, var(--ss-text) 55%, transparent);
+  border-radius: 50%;
+  color: #fff;
+}
+
+.sets-pick:hover {
+  border-color: var(--ss-accent);
+}
+
+.sets-pick[aria-checked='true'] {
+  border-color: var(--ss-accent);
+  background: var(--ss-accent);
+}
+
+.sets-pick:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--ss-accent) 45%, transparent);
+  outline-offset: 1px;
+}
+
+/* (while any are ticked the list's head stays in sight, since what is done with them is done from it) */
+.sets-items__head[data-picking] {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  margin: 0 0 6px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--ss-canvas) 88%, transparent);
+  backdrop-filter: blur(14px);
+}
+
+.sets-items__head[data-picking] .sets-items__count {
+  color: var(--ss-accent-text);
+  font-weight: 500;
+}
+
+.sets-item__x:hover:not(:disabled) {
+  color: #c2261d;
+}
+
+.os[data-theme='dark'] .sets-item__x:hover:not(:disabled) {
+  color: #ff8a80;
+}
+
+/* ---- Asked before anything is deleted: the Mac's alert, over the whole window */
+
+.sets-ask {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  border-radius: inherit;
+  background: rgba(0, 0, 0, 0.2);
+  animation: sets-ask-in 0.14s ease-out;
+}
+
+.sets-ask__box {
+  width: 268px;
+  padding: 20px 16px 16px;
+  border-radius: 16px;
+  background: var(--ss-raised);
+  box-shadow:
+    0 0 0 0.5px rgba(0, 0, 0, 0.16),
+    0 18px 50px rgba(0, 0, 0, 0.32);
+  text-align: center;
+}
+
+.os[data-theme='dark'] .sets-ask__box {
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.12),
+    0 18px 50px rgba(0, 0, 0, 0.55);
+}
+
+.sets-ask__title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 17px;
+  color: var(--ss-text-strong);
+  overflow-wrap: anywhere;
+}
+
+.sets-ask__words {
+  margin: 6px 0 0;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--ss-text);
+}
+
+.sets-ask__buttons {
+  display: flex;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.sets-ask__buttons > .sets-btn {
+  flex: 1;
+  height: 28px;
+}
+
+@keyframes sets-ask-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sets-ask {
+    animation: none;
+  }
 }
 
 .sets-item__grip {
@@ -556,11 +692,6 @@
 
 .sets-move:disabled {
   opacity: 0.28;
-}
-
-.sets-item__more {
-  flex: none;
-  color: var(--ss-text-faint);
 }
 
 .sets-item[data-dragged] {
