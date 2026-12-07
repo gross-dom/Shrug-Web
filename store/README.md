@@ -762,7 +762,8 @@ code, and the rules inside an app are not Settings' to change.
 `tests/postgres.mjs` runs the statements themselves against a real PostgreSQL, two saves at the same moment
 among them: `node tests/postgres.mjs`, on a machine with a PostgreSQL of its own, 16 or later (it makes a
 database, `shrug_content_test`, and drops it again, so it is not for the site's; and it is not part of
-`npm test`, which talks to nothing). It has been run against PostgreSQL 16, and never against Neon. On the
+`npm test`, which talks to nothing). It has been run against PostgreSQL 16, and not against Neon; what has
+been done against Neon is said under Not done yet. On the
 desk's side, `tests/checks/settings-live.cjs` at the repository's root runs a live build of the desk against
 a stand-in for these endpoints.
 
@@ -1021,11 +1022,13 @@ dark. When each is sent, and to whom, is in `api/_lib/emails/send.ts`.
   both are open questions in `design/DESIGN.md`.
 - Two people buying the last one at the same instant can both get it: Airtable cannot rule that out.
   A payment, though, is only ever made into one order.
-- **The database has not been made**, and nothing has been kept in Neon. The events store, the Dashboard's
-  figures and what Settings saves are built and checked against stand-ins, and their statements were run
-  against a real PostgreSQL 16 on the machine they were written on, but never against Neon. See What the
-  real site needs for the one step. Until it is made, Settings on the real site opens for the team and says
-  there is nowhere to keep a change.
+- **The database is made, and has been tried by hand, not by a test.** It is Neon's, on the Vercel project,
+  and `DATABASE_URL` is set there. On 7 Dec, on the test site (`shrug-vip-live.vercel.app`), one of the team
+  saved a list (QuickTime's films), saw it reach a visitor, found it in History and put it back; did the
+  same with who sees an app (Weather, to Team only and back); and opened the Dashboard, which showed the
+  week's visits. Those four saves are in its History. Nothing else has been run against Neon: the automated
+  checks all use stand-ins, and `tests/postgres.mjs` has only been run against a PostgreSQL 16 on the
+  machine it was written on (two saves at the same moment among its cases, which nobody has tried on Neon).
 - **Settings holds two things so far: who sees each app, and the lists above.** An app's other copy, the
   stores' products and prices, the list and who is blocked are still changed in Airtable or in the code.
 - **What Settings saves of a list is public** (What an app shows, on the server): Mail's password is checked
