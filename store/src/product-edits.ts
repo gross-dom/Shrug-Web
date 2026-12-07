@@ -133,6 +133,7 @@ function productOf(base: Product, edit: { fields: ProductFields; pictures: Pictu
     section: f.section || undefined,
     picture: urls[0] ?? null,
     pictures: urls,
+    pictureNames: f.usePictures && urls.length > 0 ? edit.pictures.filter((picture) => picture.url).map((picture) => picture.name) : undefined,
     colour: f.colour || undefined,
     finish: (f.finish || undefined) as Product['finish'],
     ownPictures: f.usePictures && urls.length > 0 ? true : undefined,

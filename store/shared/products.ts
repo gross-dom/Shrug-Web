@@ -298,3 +298,5 @@ export const MOST_PICTURE_BASE64 = 4_400_000
 export const PICTURE_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const
 /** The most pictures a product keeps. */
 export const MOST_PICTURES = 30
+/** Where a photograph kept with the site is: what Settings copies into Airtable (store/src/pictures.ts, `shownOf`). */
+export const SITE_PICTURE = /^\/vip\/store\/pictures\/[A-Za-z0-9._-]+(?:\/[A-Za-z0-9._-]+)*$/

@@ -126,7 +126,7 @@ const AXE = (() => {
   check('a chair opens to its fields: its name, its status as a choice, its quantity, its prices, its colour and finish, and its images', form.name === 'Workspace, Matte Leather' && form.status === 'Available' && form.price === '1000' && form.msrp === '1200' && form.quantity === 1 && form.colour === 1 && form.finish === 1 && form.add === 1, JSON.stringify(form))
   // (Dom, 8 Dec: "Remove variations", "Remove "Ships in"… Remove details. Remove Edition. Add Quantity", and of Own and Read "Remove mentions of Points for now")
   const gone = await p.evaluate((FORM) => ({ fields: ['points', 'options', 'shipsIn', 'shipsOn', 'material', 'size', 'editionOf', 'limited', 'collection'].filter((key) => document.querySelector(`${FORM} [data-sets-product-field="${key}"]`)), boxes: [...document.querySelectorAll(`${FORM} .sets-prod__sub`)].map((h) => h.textContent.trim()), points: /points/i.test([...document.querySelectorAll(`${FORM} .sets-field__name, ${FORM} .sets-row__name, ${FORM} .sets-note, ${FORM} .sets-lede`)].map((el) => el.textContent).join(' ')), floor: [...document.querySelectorAll(`${FORM} .sets-field`)].find((el) => el.querySelector('[data-sets-product-field="floor"]'))?.querySelector('.sets-field__under')?.textContent.trim(), quantity: [...document.querySelectorAll(`${FORM} .sets-field`)].find((el) => el.querySelector('[data-sets-product-field="left"]'))?.textContent.trim(), statuses: [...document.querySelectorAll(`${FORM} [data-sets-product-field="status"] option`)].map((o) => `${o.value}=${o.textContent.trim()}`) }), FORM)
-  check('…and none of Points, variations, Ships in, the details or the edition: the boxes are Price, Colour and Images; Floor says it is “after using points”, and nothing else says points', gone.fields.length === 0 && same(gone.boxes, ['Price', 'Colour', 'Images']) && !gone.points && gone.floor === 'The least that is paid in dollars after using points.', JSON.stringify(gone))
+  check('…and none of Points, variations, Ships in, the details or the edition: the boxes are Price, Colour and Images (Pictures, until 8 Dec); Floor says it is “after using points”, and nothing else says points', gone.fields.length === 0 && same(gone.boxes, ['Price', 'Colour', 'Images']) && !gone.points && gone.floor === 'The least that is paid in dollars after using points.', JSON.stringify(gone))
   check('Quantity is in stock, empty for no limit; and a chair stands Available or On Demand', /^Quantity/.test(gone.quantity ?? '') && /How many are in stock\. Empty: no limit\./.test(gone.quantity ?? '') && same(gone.statuses, ['Available=Available', 'On Demand=On Demand - Ships in 2-3 weeks']), JSON.stringify(gone))
   check('…and says where it is kept', /Products are kept in Airtable/.test(await p.locator(`${FORM} .sets-lede`).textContent()))
   check('the form passes axe', (await axe(p)).length === 0, (await axe(p)).join(' | '))
@@ -163,15 +163,35 @@ const AXE = (() => {
   await p.locator(`${FORM} [data-sets-product-hide="show"]`).click(); await p.waitForTimeout(700)
   check('Show on the Site shows it again', (await kept(p)).changed[CHAIR].fields.status === 'Available' && (await field(p, 'status').inputValue()) === 'Available')
 
-  // ---- A picture from the computer
+  // ---- Images (Dom, 8 Dec: "Rename Pictures to Images", and "show the images the site actually shows"): the
+  // chair's are the site's own until the first change, which copies them into Airtable and makes the change there
+  const imagesNow = () => p.evaluate((FORM) => ({ from: document.querySelector(`${FORM} [data-sets-pictures]`)?.dataset.setsPictures ?? null, shown: [...document.querySelectorAll(`${FORM} [data-sets-picture] img`)].map((img) => img.getAttribute('src')), drawn: [...document.querySelectorAll(`${FORM} [data-sets-picture] img`)].every((img) => img.complete && img.naturalWidth > 0), note: document.querySelector(`${FORM} [data-sets-pictures-note]`)?.textContent.trim() ?? '', add: document.querySelector(`${FORM} [data-sets-picture-add]`)?.textContent.trim(), toggle: [...document.querySelectorAll(`${FORM} .sets-field__name, ${FORM} .sets-row__name`)].map((el) => el.textContent.trim()).filter((t) => /Airtable/.test(t)) }), FORM)
+  await p.waitForTimeout(800)
+  const site = await imagesNow()
+  check('a chair’s Images are the images the site shows of it, in order: the photographs kept with the site that WS shows beside it, drawn, and none of them Airtable’s yet', site.from === 'site' && site.shown.length > 1 && site.shown.every((src) => src.startsWith('/vip/store/pictures/workspace/matte-black/')) && site.drawn && /^These are the images the site shows, in order\./.test(site.note) && /3D view and the picture it is bought by/.test(site.note) && site.add === 'Add Image…' && same(site.toggle, ['Use Airtable images']), JSON.stringify({ ...site, shown: site.shown.length }))
   await p.locator(`${FORM} [data-sets-picture-file]`).setInputFiles({ name: 'front.png', mimeType: 'image/png', buffer: PNG })
   await p.waitForTimeout(1500)
   stored = await kept(p)
-  check('a picture is added from the computer, made a JPEG, and leads: Use Airtable pictures is on', (await p.locator(`${FORM} [data-sets-picture]`).count()) === 1 && stored.changed[CHAIR].pictures.length === 1 && /^data:image\/jpeg/.test(stored.changed[CHAIR].pictures[0].url) && stored.changed[CHAIR].fields.usePictures === true && (await said(p)) === 'Picture added', JSON.stringify([await said(p), stored.changed[CHAIR].pictures.length]))
-  await p.locator(`${FORM} [data-sets-picture-x="0"]`).click(); await p.waitForSelector(ASK, { timeout: 5000 }); await p.waitForTimeout(200)
+  let pics = stored.changed[CHAIR].pictures
+  let images = await imagesNow()
+  check('an image is added from the computer: first the site’s are copied into Airtable, in their order, and “Use Airtable images” turned on; then the new one, made a JPEG, after them; and it says so', images.from === 'airtable' && images.shown.length === site.shown.length + 1 && pics.length === site.shown.length + 1 && pics.slice(0, -1).every((one, n) => one.url.endsWith(site.shown[n].replace(/-s\.webp$/, '').replace(/\.jpg$/, '')) || one.small === site.shown[n]) && /^data:image\/jpeg/.test(pics.at(-1).url) && stored.changed[CHAIR].fields.usePictures === true && (await said(p)) === 'Image added. Its images are kept in Airtable now, and “Use Airtable images” is on.', JSON.stringify({ said: await said(p), n: pics.length, first: pics[0]?.url, from: images.from }))
+  await p.locator(`${FORM} [data-sets-picture-x="${site.shown.length}"]`).click(); await p.waitForSelector(ASK, { timeout: 5000 }); await p.waitForTimeout(200)
+  check('…an image is removed, asked first', (await p.locator(`${ASK} .sets-ask__title`).textContent()).trim() === 'Remove this image?')
   await p.locator(`${ASK} [data-sets-ask-yes]`).click(); await p.waitForTimeout(600)
-  check('…and removed, asked first', (await p.locator(`${FORM} [data-sets-picture]`).count()) === 0 && (await kept(p)).changed[CHAIR].pictures.length === 0)
+  pics = (await kept(p)).changed[CHAIR].pictures
+  check('…and it is gone, and the site’s are as they were', (await p.locator(`${FORM} [data-sets-picture]`).count()) === site.shown.length && pics.length === site.shown.length && pics.every((one) => one.url.startsWith('/vip/store/pictures/workspace/matte-black/')), JSON.stringify(pics.map((one) => one.name)))
+  const firstTwo = pics.slice(0, 2).map((one) => one.id)
+  await p.locator(`${FORM} [aria-label="Move image 1 later"]`).click(); await p.waitForTimeout(600)
+  pics = (await kept(p)).changed[CHAIR].pictures
+  check('…and one is moved: its arrow puts it after the next', same(pics.slice(0, 2).map((one) => one.id), [firstTwo[1], firstTwo[0]]), JSON.stringify(pics.slice(0, 2).map((one) => one.name)))
   await back(p, 'workspace')
+  // (and a book's are its own, the site's until they are changed)
+  await pane(p, 'books')
+  await open(p, 'books', 'build-the-future')
+  images = await imagesNow()
+  check('a book’s Images are the site’s photographs of it too, and there is no 3D view to speak of', images.from === 'site' && images.shown.length > 1 && images.shown[0].includes('/vip/store/pictures/build-the-future-1') && !/3D/.test(images.note), JSON.stringify({ ...images, shown: images.shown.slice(0, 2) }))
+  await back(p, 'books')
+  await pane(p, 'workspace')
 
   // ---- How a chair stands (Dom, 8 Dec: "Available means now, On Demand means 2-3 weeks"): one of the sixteen more is made on demand
   await open(p, 'workspace', 'chair-smurf')

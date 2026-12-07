@@ -78,7 +78,7 @@ export function productOf(row: Row): Product | null {
     ...(section ? { section } : {}),
     ...(colour ? { colour } : {}),
     ...(finish ? { finish } : {}),
-    ...(ownPictures ? { ownPictures: true } : {}),
+    ...(ownPictures ? { ownPictures: true, pictureNames: pictured.filter((picture) => picture.url).map((picture) => picture.filename ?? '') } : {}),
     // (a pre-order's sending day, where Shrug has named one: Products → Ships on, a date, "2027-02-15")
     shipsOn: /^\d{4}-\d{2}-\d{2}$/.test(str(f[F.product.shipsOn])) ? str(f[F.product.shipsOn]) : null,
     place: num(f[F.product.place]) ?? 9999,

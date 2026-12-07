@@ -3,10 +3,11 @@ import { useEffect, useId, useMemo, useRef, useState, type ChangeEvent, type Key
 import { FINISH_WORDS } from '../../store/shared/colors'
 import { blankFields, FIELDS, FINISHES, fieldOf, GROUPS, groupIn, OWNERS_ONLY, PRODUCT_APPS, sameValue, shipsInOf, STANDINGS, standingFields, standingOf, standingsFor, STATUSES, type EditableProduct, type FieldKey, type ProductApp, type Group, type ProductFields, type Standing } from '../../store/shared/products'
 import type { Kind } from '../../store/shared/rules'
+import { shownOf } from '../../store/src/pictures'
 import { builtGroupOf, paintIdOf, ALL_PAINTS } from '../data/workspace'
 import { account, ACCOUNT_DEMO, isOwner } from '../os/account'
 import { APPS } from '../os/apps'
-import { addPicture, createProduct, hasField, loadProducts, orderProducts, products, saveProduct, setHidden, setPictures, type Outcome } from '../os/products'
+import { addPicture, adoptPictures, createProduct, hasField, loadProducts, orderProducts, products, saveProduct, setHidden, setPictures, type Outcome } from '../os/products'
 import { useStore } from '../os/store'
 import { asking } from './settings-items'
 
@@ -514,15 +515,28 @@ function FieldRow({ id, value, set, locked, problem, offered, needed }: { id: Fi
   )
 }
 
-/** A product's pictures: as they lead on its page, each to be moved or let go of, and a way to add one from the computer. */
+/** A product's images (Dom, 8 Dec: "Rename Pictures to Images", and "show the images the site actually shows"):
+ * the ones its page shows, in their order, each to be moved or let go of, and a way to add one from the computer.
+ * Those are Airtable's (Products → Picture) where its row has “Use Airtable images” on, or the site has none of its
+ * own for it; otherwise they are the photographs kept with the site (store/src/pictures.ts, `shownOf`; for a chair,
+ * the ones WS shows beside it). Those are not Airtable's to change: the first change made to them here copies them
+ * into Airtable, in their order, turns “Use Airtable images” on, and then makes the change, so that what the site
+ * shows is Airtable's from then on, as it was but for the change (`adoptPictures`, os/products.ts). */
 function PicturesBox({ product, say, toggle }: { product: EditableProduct; say: (outcome: Outcome, saved: string) => void; toggle: React.ReactNode }) {
   const file = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
   const columns = useStore(products, (s) => s.columns)
+  /** The site's own, where they are the ones shown: until the first change, which makes them Airtable's. */
+  const site = useMemo(() => (product.fields.usePictures && product.pictures.length ? [] : shownOf({ name: product.fields.name, kind: product.kind, picture: null, pictures: [] })), [product.fields.usePictures, product.pictures.length, product.fields.name, product.kind])
+  const theSite = site.length > 0 && columns.usePictures
+  const shown: { key: string; small: string; name: string }[] = theSite ? site.map((shot) => ({ key: shot.path, small: shot.small, name: shot.name })) : product.pictures.map((picture) => ({ key: picture.id, small: picture.small || picture.url, name: picture.name }))
   const ids = product.pictures.map((picture) => picture.id)
-  const put = async (keep: string[]) => {
+  const said = (outcome: Outcome, words: string) => say(outcome, theSite && outcome.ok ? `${words}. Its images are kept in Airtable now, and “Use Airtable images” is on.` : words)
+  /** Puts the images in this order, of the ones shown by their place: the site's copied into Airtable so, or Airtable's own. */
+  const put = async (order: number[]) => {
     setBusy(true)
-    say(await setPictures(product.id, keep, ids), 'Saved')
+    if (theSite) said(await adoptPictures(product.id, order.map((n) => site[n]!)), 'Saved')
+    else say(await setPictures(product.id, order.map((n) => ids[n]!), ids), 'Saved')
     setBusy(false)
   }
   const chosen = async (e: ChangeEvent<HTMLInputElement>) => {
@@ -530,37 +544,42 @@ function PicturesBox({ product, say, toggle }: { product: EditableProduct; say: 
     e.target.value = ''
     if (!picked) return
     setBusy(true)
-    say(await addPicture(product.id, picked), 'Picture added')
+    // (the site's own, copied into Airtable first: the new one goes after them)
+    const first = theSite ? await adoptPictures(product.id, site) : null
+    if (first && !first.ok) say(first, '')
+    else said(await addPicture(product.id, picked), 'Image added')
     setBusy(false)
   }
+  const places = shown.map((_, n) => n)
   return (
     <>
-      <h3 className="sets-sub sets-prod__sub">Pictures</h3>
+      <h3 className="sets-sub sets-prod__sub">Images</h3>
       <div className="sets-box">
-        {product.pictures.length > 0 && (
-          <ol className="sets-prod__pictures" aria-label="Its pictures, the first first">
-            {product.pictures.map((picture, n) => (
-              <li key={picture.id} className="sets-prod__picture" data-sets-picture={n}>
-                <img src={picture.small || picture.url} alt={picture.name || `Picture ${n + 1}`} loading="lazy" draggable={false} />
+        {shown.length > 0 && (
+          <ol className="sets-prod__pictures" aria-label="Its images as the site shows them, the first first" data-sets-pictures={theSite ? 'site' : 'airtable'}>
+            {shown.map((picture, n) => (
+              <li key={picture.key} className="sets-prod__picture" data-sets-picture={n}>
+                <img src={picture.small} alt={picture.name || `Image ${n + 1}`} loading="lazy" draggable={false} />
                 <span className="sets-prod__picture-moves">
-                  <button type="button" className="sets-move" aria-label={`Move picture ${n + 1} earlier`} disabled={busy || n === 0} onClick={() => void put(ids.map((_, at) => (at === n - 1 ? ids[n]! : at === n ? ids[n - 1]! : ids[at]!)))}>
+                  <button type="button" className="sets-move" aria-label={`Move image ${n + 1} earlier`} disabled={busy || n === 0} onClick={() => void put(places.map((at) => (at === n - 1 ? n : at === n ? n - 1 : at)))}>
                     <ArrowLeft size={13} strokeWidth={2.2} aria-hidden />
                   </button>
-                  <button type="button" className="sets-move" aria-label={`Move picture ${n + 1} later`} disabled={busy || n === ids.length - 1} onClick={() => void put(ids.map((_, at) => (at === n + 1 ? ids[n]! : at === n ? ids[n + 1]! : ids[at]!)))}>
+                  <button type="button" className="sets-move" aria-label={`Move image ${n + 1} later`} disabled={busy || n === shown.length - 1} onClick={() => void put(places.map((at) => (at === n + 1 ? n : at === n ? n + 1 : at)))}>
                     <ArrowRight size={13} strokeWidth={2.2} aria-hidden />
                   </button>
                   <button
                     type="button"
                     className="sets-move sets-item__x"
-                    aria-label={`Remove picture ${n + 1}`}
+                    aria-label={`Remove image ${n + 1}`}
                     data-sets-picture-x={n}
-                    disabled={busy}
+                    // (the last of the site's own is not taken away: with none in Airtable, the site shows its own again)
+                    disabled={busy || (theSite && shown.length === 1)}
                     onClick={() =>
                       asking.set({
-                        title: 'Remove this picture?',
-                        words: 'It is taken off the product in Airtable at once.',
+                        title: 'Remove this image?',
+                        words: theSite ? 'It is taken off the product at once. The site’s images are copied into Airtable first, without it, and “Use Airtable images” is turned on.' : 'It is taken off the product in Airtable at once.',
                         go: 'Remove',
-                        then: () => void put(ids.filter((id) => id !== picture.id)),
+                        then: () => void put(places.filter((at) => at !== n)),
                       })
                     }
                   >
@@ -573,16 +592,21 @@ function PicturesBox({ product, say, toggle }: { product: EditableProduct; say: 
         )}
         {toggle}
         <div className="sets-row">
-          <span className="sets-row__name">{product.pictures.length ? 'Add another from your computer' : 'No pictures in Airtable yet'}</span>
-          <input ref={file} type="file" accept="image/*" hidden aria-label="A picture from your computer" tabIndex={-1} data-sets-picture-file onChange={(e) => void chosen(e)} />
+          <span className="sets-row__name">{shown.length ? 'Add another from your computer' : 'No images yet'}</span>
+          <input ref={file} type="file" accept="image/*" hidden aria-label="An image from your computer" tabIndex={-1} data-sets-picture-file onChange={(e) => void chosen(e)} />
           <button type="button" className="sets-btn" data-sets-picture-add disabled={busy} onClick={() => file.current?.click()}>
-            {busy ? 'Sending…' : 'Add Picture…'}
+            {busy ? 'Sending…' : 'Add Image…'}
           </button>
         </div>
       </div>
-      <p className="sets-note">
-        A picture is made a JPEG no larger than 2000 pixels and saved in Airtable at once.
-        {columns.usePictures ? ' The photographs kept with the site lead, unless “Use Airtable pictures” is on: adding a picture here turns it on.' : ' The photographs kept with the site lead, where a product has them.'}
+      <p className="sets-note" data-sets-pictures-note>
+        These are the images the site shows, in order. An image added is made a JPEG no larger than 2000 pixels and saved in Airtable at once.
+        {theSite
+          ? ' They are the photographs kept with the site: the first change made here copies them into Airtable and turns on “Use Airtable images”, so that the site shows Airtable’s from then on.'
+          : columns.usePictures
+            ? ' With “Use Airtable images” off, the photographs kept with the site are shown, where it has them.'
+            : ''}
+        {product.kind === 'Chair' ? ' A chair keeps its 3D view and the picture it is bought by whatever is here: these are the ones WS shows beside it.' : ''}
       </p>
     </>
   )

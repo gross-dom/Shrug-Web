@@ -529,14 +529,50 @@ const airtableShots = (product: Pick<Product, 'picture' | 'pictures'>): Shot[] =
   return all.map((full, n) => ({ full, small: n === 0 && product.picture ? product.picture : full }))
 }
 
-/** Every photograph of a product, the first first; empty where it has none. The photographs kept with the
- * site are Shrug's approved ones, and lead: a product's own pictures in Airtable are shown where it has none
- * of those, and lead, ahead of them, only where its row says so (Products → Use Airtable pictures, ticked: 7
- * Dec; a picture added to a product from Settings ticks it). A row's old pictures do not displace them. */
-export function shotsOf(product: Named & Pick<Product, 'picture' | 'pictures' | 'ownPictures'>): Shot[] {
-  const own = product.ownPictures ? airtableShots(product) : []
-  if (own.length) return [...own, ...builtShots(product)]
-  return builtShots(product)
+/** The file a photograph kept with the site is, at its largest: the one copied into Airtable (`shownOf`). */
+const wholeOf = (shot: Shot): string => (shot.set ? shot.set.split(', ').at(-1)!.split(' ')[0]! : shot.full)
+/** The name of a file, from where it is: "01__5F4A9686.jpg". */
+const fileName = (url: string) => {
+  try {
+    return decodeURIComponent(url.split(/[?#]/)[0]!.split('/').pop() ?? '').toLowerCase()
+  } catch {
+    return ''
+  }
+}
+
+/** Its own pictures, as they are shown: each that is a photograph kept with the site, copied into Airtable (it has
+ * that photograph's file name), is drawn as that photograph is, from the site, at its sizes and in its shape; any
+ * other is Airtable's own. `kept` is what of the site's photographs it is to be found among: this product's. */
+function ownShots(product: Pick<Product, 'picture' | 'pictures' | 'pictureNames'>, kept: Shot[]): Shot[] {
+  const byName = new Map(kept.map((shot) => [fileName(wholeOf(shot)), shot]))
+  return airtableShots(product).map((shot, n) => byName.get(fileName(product.pictureNames?.[n] ?? '')) ?? byName.get(fileName(shot.full)) ?? shot)
+}
+
+/** Every photograph of a product, the first first; empty where it has none. The photographs kept with the site
+ * are Shrug's approved ones, and are the ones shown; a product's own pictures in Airtable are shown where it has
+ * none of those, and in place of them where its row says so (Products → Use Airtable images, ticked: 7 Dec). Since
+ * 8 Dec that is in place of them, and not ahead of them: Settings shows the pictures a product has as they are
+ * shown, and the first change made there to one that shows the site's copies them into Airtable, ticks it, and
+ * then makes the change, so that what is shown is Airtable's from then on, every picture of it, in its order (Dom,
+ * 8 Dec: "show the images the site actually shows", and add, move and delete them). A row's old pictures do not
+ * displace them unless it is ticked. A chair is the exception: what it is bought by is the landscape of its colour
+ * (`chair`, above: Dom, 30 Nov), which stays; its own pictures are the ones WS shows beside it (`galleryOf`). */
+export function shotsOf(product: Named & Pick<Product, 'picture' | 'pictures' | 'ownPictures' | 'pictureNames'>): Shot[] {
+  if (!product.ownPictures || !airtableShots(product).length) return builtShots(product)
+  const color = chairOf(product)
+  const bought = color ? chair(color) : []
+  if (bought.length) return bought
+  return ownShots(product, builtShots(product))
+}
+
+/** The photographs kept with the site that a product shows where its row does not have its own lead (`shotsOf`;
+ * for a chair, the ones WS shows beside it, `galleryOf`), in their order, each by where its file is at its largest
+ * on the site ("/vip/store/pictures/…") and its small one: what Settings shows of a product until it is changed,
+ * and what is copied into Airtable then. Empty for a product the site has none for. */
+export function shownOf(product: Named & Pick<Product, 'picture' | 'pictures'>): { path: string; small: string; name: string }[] {
+  const color = chairOf(product)
+  const shots = color ? (SLIDES.get(color) ?? slides(color)).flatMap((slide) => slide.shots) : stopsFor(product) || KEPT[product.name.trim().toLowerCase()] ? builtShots(product) : []
+  return shots.map((shot) => ({ path: wholeOf(shot), small: shot.small, name: fileName(wholeOf(shot)) }))
 }
 
 function builtShots(product: Named & Pick<Product, 'picture' | 'pictures'>): Shot[] {
@@ -585,14 +621,26 @@ export function catalogOf(color: string): Shot | null {
 
 /** A chair's gallery, as Workspace shows it in its window, a slide at a time: Shrug's own slides for its
  * color. Empty for a color with no folder yet, and for anything that is not a chair. */
-export function galleryOf(product: Pick<Product, 'name' | 'picture' | 'pictures' | 'ownPictures'>): Slide[] {
-  // (a chair whose row says its own pictures lead has them first, each shown whole, as its shape is not known)
-  const own: Slide[] = product.ownPictures ? airtableShots(product).map((shot) => ({ kind: 'portrait', shots: [shot] })) : []
+export function galleryOf(product: Pick<Product, 'name' | 'picture' | 'pictures' | 'ownPictures' | 'pictureNames'>): Slide[] {
   const color = chairOf(product)
-  if (!color) return own
-  const made = SLIDES.get(color) ?? slides(color)
-  SLIDES.set(color, made)
-  return own.length ? [...own, ...made] : made
+  const made = color ? (SLIDES.get(color) ?? slides(color)) : []
+  if (color) SLIDES.set(color, made)
+  // (a chair whose row says its own pictures are the ones shown has them in place of these, in their order: Dom,
+  // 8 Dec. Each that is one of these, copied into Airtable from Settings, is that photograph in its shape, so that
+  // they are slid through as they were; a landscape fills the window, two uprights one after the other share it,
+  // and any other is shown whole)
+  if (!product.ownPictures || !airtableShots(product).length) return made
+  const own = ownShots(product, made.flatMap((slide) => slide.shots))
+  const out: Slide[] = []
+  for (let n = 0; n < own.length; n++) {
+    const shot = own[n]!
+    const next = own[n + 1]
+    const upright = (one: Shot | undefined) => !!one?.aspect && one.aspect < 1
+    if (shot.aspect && shot.aspect > 1) out.push({ kind: 'wide', shots: [shot] })
+    else if (upright(shot) && upright(next) && made.some((slide) => slide.kind === 'pair' && slide.shots.includes(shot))) out.push({ kind: 'pair', shots: [shot, next!] }), n++
+    else out.push({ kind: 'portrait', shots: [shot] })
+  }
+  return out
 }
 
 /** How wide a photograph is drawn in the display, for the browser to choose a file by. A tile is 4 by 5 and

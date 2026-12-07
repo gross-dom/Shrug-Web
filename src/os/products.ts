@@ -224,6 +224,20 @@ export async function orderProducts(app: ProductApp, ids: string[], fields: Reco
   return back(got ? (typeof got.answer.problem === 'string' ? got.answer.problem : (SAID[String(got.answer.error ?? '')] ?? NOT_SAVED)) : NOT_SAVED)
 }
 
+/** The site's own photographs of a product, as it shows them (store/src/pictures.ts, `shownOf`), copied into
+ * Airtable in the order given, and Use Airtable images turned on: the first change Settings makes to a product
+ * whose pictures are the site's (Dom, 8 Dec: "show the images the site actually shows"). What it shows is then
+ * Airtable's, as it was; and the change is made to that. `shots` is each by where it is on the site, its small
+ * one, and its file's name. */
+export function adoptPictures(id: string, shots: { path: string; small: string; name: string }[]): Promise<Outcome> {
+  if (!ACCOUNT_DEMO) return sent({ op: 'adopt', id, paths: shots.map((shot) => shot.path) })
+  return keptHere(id, (product) =>
+    product!.fields.usePictures
+      ? SAID.changed!
+      : { ...product!, pictures: shots.map((shot, n) => ({ id: `${id}-site-${n}-${Date.now().toString(36)}`, url: shot.path, small: shot.small, name: shot.name })), fields: { ...product!.fields, usePictures: true } },
+  )
+}
+
 /** Puts the pictures a product keeps in an order, and lets go of the rest. */
 export function setPictures(id: string, keepIds: string[], was: string[]): Promise<Outcome> {
   if (!ACCOUNT_DEMO) return sent({ op: 'pictures', id, keep: keepIds, was })

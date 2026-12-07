@@ -443,9 +443,14 @@ export interface Product {
    * of a new colour is drawn in these. */
   colour?: string
   finish?: 'matte' | 'gloss' | 'pearl' | 'metallic' | 'shift' | 'holo' | 'uv'
-  /** Its own pictures (Products → Picture) lead, ahead of the photographs kept with the site (Products → Use
-   * Airtable pictures, ticked: 7 Dec). Only said of one that has pictures. */
+  /** Its own pictures (Products → Picture) are the ones shown, in their order, in place of the photographs kept
+   * with the site (Products → Use Airtable images, ticked: 7 Dec, and since 8 Dec in place of them, not ahead of
+   * them: store/src/pictures.ts). Only said of one that has pictures. */
   ownPictures?: boolean
+  /** Its pictures' file names, as Airtable has them, one for each of `pictures`: said with `ownPictures`. One
+   * that is the name of a photograph kept with the site (copied into Airtable from Settings) is drawn as that
+   * photograph is, from the site, at its sizes. */
+  pictureNames?: string[]
 }
 
 /** An update: a document, as one member is shown it. Not for sale, so not in the store.

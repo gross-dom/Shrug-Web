@@ -207,7 +207,7 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
   const places = art ? placesOf(ways.map((one) => priceCents(one))) : []
   const kept = art ? stopsOf(product) : null
   const stops: { label: string; at: number; way: Product | null; shots: Shot[] }[] = art
-    ? [{ label: 'VIP', at: 0, way: null, shots: kept?.VIP ?? shotsOf(ways[0] ?? product).slice(0, 1) }, ...ways.map((one, n) => ({ label: finishOf(one) ?? one.name, at: places[n + 1]!, way: one, shots: (finishOf(one) && kept?.[finishOf(one)!]) || shotsOf(one) }))]
+    ? [{ label: 'VIP', at: 0, way: null, shots: kept?.VIP ?? shotsOf(ways[0] ?? product).slice(0, 1) }, ...ways.map((one, n) => ({ label: finishOf(one) ?? one.name, at: places[n + 1]!, way: one, shots: (!one.ownPictures && finishOf(one) && kept?.[finishOf(one)!]) || shotsOf(one) }))]
     : []
   /** The stop a product of the piece is: the first way's address is the piece's own, where its page starts, VIP. */
   const stopOf = (id: string) => (id === ways[0]?.id ? 0 : Math.max(0, stops.findIndex((stop) => stop.way?.id === id)))

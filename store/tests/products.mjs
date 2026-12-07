@@ -95,8 +95,9 @@ globalThis.fetch = async (input, init = {}) => {
       records: body.records.map((r) => {
         const row = rows.find((x) => x.id === r.id)
         for (const [field, value] of Object.entries(r.fields)) {
-          // (an attachment column is given the attachments it keeps, by their ids, in their order)
-          if (field === F.product.picture) row.fields[field] = value.map((kept) => row.fields[field].find((had) => had.id === kept.id))
+          // (an attachment column is given the attachments it keeps, by their ids, in their order; and one by where
+          // it is, which Airtable fetches and keeps as a new one, named as it was told)
+          if (field === F.product.picture) row.fields[field] = value.map((kept, n) => (kept.id ? (row.fields[field] ?? []).find((had) => had.id === kept.id) : { id: `attNEW${String(n).padStart(10, '0')}`, url: kept.url, filename: kept.filename ?? kept.url.split('/').pop() }))
           else if (value === null) delete row.fields[field]
           else row.fields[field] = value
         }
@@ -354,6 +355,23 @@ airtableSays.busy = 0
   check('…and the store reads such a row as having its own pictures lead', made.catalogue.productOf(sea)?.ownPictures === true)
   sea.fields[P.picture] = []
   check('…which counts only where it has pictures', !('ownPictures' in made.catalogue.productOf(sea)))
+  // The site's own photographs copied into Airtable, at the first change Settings makes to a product's pictures
+  // (Dom, 8 Dec: "show the images the site actually shows"): by where each is on the site, named as its file is
+  const red = rec(T.products, { [P.name]: 'Workspace, Scuderia Red', [P.kind]: 'Chair', [P.status]: 'Available', [P.visibleTo]: ['Everyone'], [P.vipPrice]: 1100, [P.place]: 41, [P.picture]: [{ id: 'attOLD0000000002', url: 'https://files.example.test/older.jpg', filename: 'older.jpg' }] })
+  const shown = ['/vip/store/pictures/workspace/scuderia-red/gallery/02__5F4A3510.jpg', '/vip/store/pictures/workspace/scuderia-red/gallery/01__5F4A3496.jpg']
+  got = await ask('ed', 'POST', { op: 'adopt', id: red.id, paths: shown })
+  const adopted = red.fields[P.picture]
+  check('a product’s pictures as the site shows them are copied into Picture, each by where it is on the site and named as its file is, in the order sent, in place of what Picture had; and Use Airtable images is ticked', got.status === 200 && adopted.length === 2 && adopted.every((one, n) => one.url === `https://store.test${shown[n]}` && one.filename === shown[n].split('/').pop()) && red.fields[MADE.usePictures] === true && got.body.product.fields.usePictures === true && got.body.product.pictures.length === 2 && same(writes(got), ['PATCH products']), got.text.slice(0, 300))
+  const redRead = made.catalogue.productOf(red)
+  check('…and the store reads it as showing its own, with their file names, so that it draws each as the photograph it is', redRead?.ownPictures === true && same(redRead.pictureNames, ['02__5F4A3510.jpg', '01__5F4A3496.jpg']), JSON.stringify(redRead && { own: redRead.ownPictures, names: redRead.pictureNames }))
+  got = await ask('ed', 'POST', { op: 'adopt', id: red.id, paths: shown })
+  check('…once: asked again, it is Airtable’s already, and nothing is written', got.status === 409 && writes(got).length === 0 && got.body.product?.fields.usePictures === true, got.text.slice(0, 200))
+  red.fields[MADE.usePictures] = false
+  const notSite = []
+  for (const paths of [['https://files.example.test/x.jpg'], ['/etc/passwd'], ['/vip/store/pictures/../../secret.jpg'], ['/vip/store/pictures/a b.jpg'], [], [shown[0], shown[0]], 'all']) notSite.push(await ask('ed', 'POST', { op: 'adopt', id: red.id, paths }))
+  check('…and only the site’s own photographs: anything else, none, or one twice, is refused, and nothing is written', notSite.every((r) => r.status === 400 && writes(r).length === 0), JSON.stringify(notSite.map((r) => [r.status, r.text.slice(0, 60)])))
+  check('…nor by anyone not of the team', (await ask('lp', 'POST', { op: 'adopt', id: red.id, paths: shown })).status === 403 && red.fields[MADE.usePictures] === false)
+  tables[T.products] = tables[T.products].filter((r) => r !== red)
   check('with no such columns, no row says any of it', !('colour' in (await now).catalogue.productOf(sea)) && !('ownPictures' in (await now).catalogue.productOf(sea)))
 }
 
