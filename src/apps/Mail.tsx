@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import { ArrowLeft, ArrowUpRight, Check, ChevronDown, ChevronUp, CircleHelp, CornerDownLeft, Eye, EyeOff, Flame, Inbox, Keyboard, Lightbulb, Link2, Lock, Mail as MailGlyph, MailOpen, Menu, MessageCircle, Reply, Search, Share, Sparkles, SquarePen, Star, Trash2, Undo2, X, Zap } from 'lucide-react'
-import { EXCHANGES, SPLITS, ZERO_LINE, type Exchange } from '../data/mail'
+import { SPLITS, ZERO_LINE, type Exchange } from '../data/mail'
 import { Window } from '../kit/window'
 import { DEMO, SITE } from '../data/site'
 import { LogoDisc } from '../os/icons'
@@ -9,7 +9,8 @@ import { mail, mailLock, markDone, markUnread, openExchange, pickSplit, star, un
 import { linkTo } from '../os/place'
 import { useStore } from '../os/store'
 import { track } from '../os/track'
-import { account, askLogIn, logIn } from '../os/account'
+import { account, askLogIn, isTeam, logIn } from '../os/account'
+import { readable } from '../os/held'
 import { CAN_POST, mailtoShrug, postToShrug, SHRUG_MAIL } from '../phone/apps/outbox'
 import '../styles/desk/mail.css'
 import { useThen } from '../os/era'
@@ -272,19 +273,22 @@ function MailToday() {
   // row with a lock on it: who it was from and its subject, and none of what it says. Opened, it asks them to
   // log in, and is there to read once they have.
   const member = useStore(account, (s) => s.status === 'member')
+  // (on the live site, an exchange that is still a placeholder is Shrug's team's alone to see: os/held.ts)
+  const team = useStore(account, isTeam)
+  const exchanges = useMemo(() => readable(team), [team])
   const shut = (x: Exchange) => !!x.locked && !member && !ALL_OPEN
   const rows = useMemo(
     // (a search looks through all twenty, wherever they are; and through no more of a locked one than its row shows)
-    () => EXCHANGES.filter((x) => (q ? [x.from, x.subject, x.led ?? '', ...(shut(x) ? [] : [x.first, x.ledTo ?? ''])].some((text) => text.toLowerCase().includes(q)) : under(x, split))),
+    () => exchanges.filter((x) => (q ? [x.from, x.subject, x.led ?? '', ...(shut(x) ? [] : [x.first, x.ledTo ?? ''])].some((text) => text.toLowerCase().includes(q)) : under(x, split))),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [split, q, done, starred, member],
+    [split, q, done, starred, member, exchanges],
   )
   const cursor = Math.min(at, Math.max(0, rows.length - 1))
-  const opened = open ? (EXCHANGES.find((x) => x.id === open) ?? null) : null
+  const opened = open ? (exchanges.find((x) => x.id === open) ?? null) : null
   /** The conversation that is open to read; and the one that is asked for and is not theirs to read until they log in. */
   const thread = opened && !shut(opened) ? opened : null
   const kept = opened && shut(opened) ? opened : null
-  const count = (id: Split) => EXCHANGES.filter((x) => under(x, id)).length
+  const count = (id: Split) => exchanges.filter((x) => under(x, id)).length
   /** The splits along the bar: the inbox's, and Starred once something is starred. Done is not among them: it
    * is somewhere G then E goes (and the command palette's Go to Done), as it is in Superhuman, and while it is
    * where this is the bar says so in the splits' place. */
@@ -734,11 +738,11 @@ function MailToday() {
             Mail
           </h3>
           <ul className="ml-more">
-            {EXCHANGES.filter((x) => x.shelf === about.shelf && (about.led ? x.led === about.led : true) && x.id !== about.id)
+            {exchanges.filter((x) => x.shelf === about.shelf && (about.led ? x.led === about.led : true) && x.id !== about.id)
               .slice(0, 4)
               .map((x) => (
                 <li key={x.id}>
-                  <button type="button" onClick={() => (setQuery(null), setSplit('all'), setAt(EXCHANGES.indexOf(x)), show(x))}>{x.subject}</button>
+                  <button type="button" onClick={() => (setQuery(null), setSplit('all'), setAt(exchanges.indexOf(x)), show(x))}>{x.subject}</button>
                 </li>
               ))}
           </ul>
@@ -902,7 +906,7 @@ function MailToday() {
               list(rows)
             ) : (
               <div className="ml-none" role="status">
-                {split === 'done' ? 'Nothing is marked done. Press E on a conversation and it comes here.' : split === 'starred' ? 'Nothing is starred. Press S on a conversation and it is.' : split === 'fame' && !EXCHANGES.some((x) => x.shelf === 'fame') ? 'Nothing here yet.' : 'Nothing here: every one of these is in Done.'}
+                {split === 'done' ? 'Nothing is marked done. Press E on a conversation and it comes here.' : split === 'starred' ? 'Nothing is starred. Press S on a conversation and it is.' : split === 'fame' && !exchanges.some((x) => x.shelf === 'fame') ? 'Nothing here yet.' : 'Nothing here: every one of these is in Done.'}
               </div>
             )}
           </div>
