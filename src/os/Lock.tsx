@@ -6,7 +6,7 @@ import { caretAtEnd, clock, COUNT, said, useLeft } from './Account'
 import { loadPublished } from './content'
 import { formatter, longDay } from './dates'
 import { Face } from './Face'
-import { room } from './room'
+import { beginAgain, room } from './room'
 import { useStore } from './store'
 
 // The dataroom's logged-out screen (Dom, 7 Dec: "what the Mac would look like logged out with the time, with the
@@ -148,7 +148,7 @@ export default function Lock({ onNear }: { /** Someone is about to be in: the de
       } catch {
         // Nothing kept
       }
-      window.location.reload()
+      beginAgain()
       return
     }
     if (provedAs) {

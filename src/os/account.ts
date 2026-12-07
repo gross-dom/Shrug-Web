@@ -8,7 +8,7 @@ import { folderOf, lineIn, MOST, wordsIn, type DataroomDesk } from '../../store/
 import { demoPeople, demoPerson, writeDemoPeople } from './demo-dataroom'
 import { withDocEdits } from './demo-documents'
 import { demoDomains } from './demo-domains'
-import { DATAROOM } from './room'
+import { beginAgain, DATAROOM } from './room'
 import { createStore } from './store'
 import { levelIs, track } from './track'
 
@@ -890,7 +890,7 @@ export async function logOut(more: { stay?: boolean } = {}) {
     } catch {
       // Nothing kept, nothing to forget
     }
-    window.location.reload()
+    beginAgain()
     return
   }
   if (LIVE) void refreshAccount()

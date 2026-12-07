@@ -26,3 +26,12 @@ export function whenIn(then: () => void): () => void {
   })
   return stop
 }
+
+let again = false
+/** Begins the page again, at the logged-out screen with nothing drawn under it. Asked for by more than one
+ * thing at once (whoever logs out, and the screen that sees them gone), it happens once. */
+export function beginAgain(): void {
+  if (again) return
+  again = true
+  window.location.reload()
+}
