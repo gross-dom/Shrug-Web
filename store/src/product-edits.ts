@@ -1,4 +1,4 @@
-import { blankFields, shipsInOf, type EditableProduct, type Picture, type ProductFields } from '../shared/products'
+import { blankFields, ON_DEMAND, shipsInOf, type EditableProduct, type Picture, type ProductFields } from '../shared/products'
 import type { Kind, Product, Status } from '../shared/rules'
 
 // The demo's products as Settings has changed them. In the demo there is no Airtable and no server: the
@@ -52,6 +52,20 @@ export const forgetEdits = () => {
   } catch {
     // (nothing was kept)
   }
+}
+
+/** The last of a product bought in the demo: it is made on demand from then on, as the real store's is
+ * (store/api/_lib/orders.ts, `takeFromShelf`: Dom, 8 Dec, "When the quantity hits 0, move the product to On
+ * Demand"): Quantity let go of, Ships in "2–3 weeks", and a pre-order Available. It is kept as a change of
+ * Settings' would be, so that Settings shows it so too. */
+export function onDemandNow(product: Product): void {
+  const edits = readEdits()
+  const made = edits.made.find((one) => one.id === product.id)
+  const was = made ?? edits.changed[product.id] ?? editableOf(product)
+  const fields: ProductFields = { ...was.fields, left: null, shipsIn: ON_DEMAND, ...(was.fields.status === 'Pre-order' ? { status: 'Available' as Status } : {}) }
+  if (made) made.fields = fields
+  else edits.changed[product.id] = { fields, pictures: was.pictures }
+  writeEdits(edits)
 }
 
 /** One of the demo's products as Settings edits it: as it would be as a row of Products (tools/catalogue.mjs

@@ -1474,6 +1474,36 @@ check('the standard card is called VIP, and a metal one its metal and VIP (the b
   check('where what arrived is not what the cart comes to, every line is made and marked for Shrug to look at, the money on the first alone', off.length === 2 && off.every((o) => o.fields[F.order.status] === 'Needs review') && off[0].fields[F.order.paid] === 9.99 && off[1].fields[F.order.paid] === 0 && leeRow.fields[M.shipTo] === onFileBefore, JSON.stringify(off.map((o) => o.fields)))
   const notAda = await call('cody', 'order', 'POST', { payment: mem.body.payment })
   check('and another member is not handed a member’s cart', notAda.body.error === 'unknown', JSON.stringify(notAda.body))
+
+  // ---- How many are in stock (Products → Left, which Settings calls Quantity: Dom, 8 Dec, "Add Quantity", and
+  // "When the quantity hits 0, move the product to On Demand"): a paid line counts it down by as many as it had,
+  // once for its payment; at none, the product is made on demand from then on, Ships in "2–3 weeks" and Left let
+  // go of. A row with no Left is not counted. A numbered edition stays at none, sold out
+  const stocked = (name, more) => rec(T.products, { [P.name]: name, [P.kind]: 'Chair', [P.status]: 'Available', [P.visibleTo]: ['Everyone'], [P.points]: 10000, [P.msrp]: 1200, [P.postage]: 70, [P.needsAddress]: true, [P.place]: 70, ...more })
+  const buy = async (who, lines) => {
+    const begun = await call(who, 'pay', 'POST', { lines, email: `${who}@example.test`, shipping: true })
+    Object.assign(intents.get(begun.body.payment), { status: 'succeeded', amount_received: begun.body.cents, shipping: { name: 'Sam Stock', address: { line1: '8 Example Lane', city: 'Austin', state: 'TX', postal_code: '78701', country: 'US' } } })
+    return { begun, got: await call(who, 'order', 'POST', { payment: begun.body.payment }) }
+  }
+  const five = stocked('Stock Chair, Five', { [P.left]: 5 })
+  const two = await buy('stock1', [{ product: five.id, count: 2 }])
+  check('a paid line counts Quantity down by as many as it had: two of five leaves three', two.begun.body.ok && two.got.body.ok && five.fields[P.left] === 3 && !five.fields[P.shipsIn], JSON.stringify([two.begun.body, two.got.body.order?.status, five.fields[P.left]]))
+  await hookSays('payment_intent.succeeded', { id: two.begun.body.payment })
+  await call('stock1', 'order', 'POST', { payment: two.begun.body.payment })
+  check('…once for its payment: asked again by Stripe’s webhook and by the page, it is still three', five.fields[P.left] === 3, String(five.fields[P.left]))
+  const last = stocked('Stock Chair, Last Two', { [P.left]: 2 })
+  const both = await buy('stock2', [{ product: last.id, count: 2 }])
+  check('the last ones bought, the product is On Demand from then on: Status Available, Ships in “2–3 weeks”, and Quantity let go of (no limit), not sold out', both.got.body.ok && both.got.body.order.status === 'Paid' && last.fields[P.status] === 'Available' && last.fields[P.shipsIn] === '2–3 weeks' && (last.fields[P.left] ?? null) === null, JSON.stringify(last.fields))
+  check('…and the store says so: it ships in 2–3 weeks, and can still be bought', (await call('stock2', 'store', 'GET')).body.products?.find((p) => p.id === last.id)?.shipsIn === '2–3 weeks')
+  const one = stocked('Stock Chair, One', { [P.left]: 1 })
+  const more = await buy('stock3', [{ product: one.id, count: 3 }])
+  check('more bought than are in stock: the order stands, and the product is On Demand, the ones past the last made on demand', more.begun.body.ok && more.got.body.ok && more.got.body.order.status === 'Paid' && one.fields[P.shipsIn] === '2–3 weeks' && (one.fields[P.left] ?? null) === null, JSON.stringify([more.begun.body.error, more.got.body.order?.status, one.fields]))
+  const open = stocked('Stock Chair, No Limit', {})
+  const any = await buy('stock4', [{ product: open.id, count: 2 }])
+  check('a product with no Quantity has no limit: it is not counted, and nothing is written to its row', any.got.body.ok && !(P.left in open.fields) && !(P.shipsIn in open.fields), JSON.stringify(open.fields))
+  const edition = rec(T.products, { [P.name]: 'Stock Edition', [P.kind]: 'Art', [P.status]: 'Available', [P.visibleTo]: ['Everyone'], [P.points]: 1500, [P.postage]: 5, [P.editionOf]: 10, [P.left]: 1, [P.needsAddress]: true, [P.place]: 71 })
+  const lastOf = await buy('stock5', [{ product: edition.id, count: 1 }])
+  check('the last of a numbered edition leaves it at none, sold out, and not On Demand', lastOf.got.body.ok && lastOf.got.body.order.number === '10/10' && edition.fields[P.left] === 0 && !edition.fields[P.shipsIn], JSON.stringify([lastOf.got.body.order?.number, edition.fields]))
 }
 
 // ---- Owners (Dom, 5 Dec: the team has two roles, and "both owners" of the first two). An Owner is one of the

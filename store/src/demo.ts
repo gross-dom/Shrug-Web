@@ -7,7 +7,7 @@ import { COLOR_LINES, MORE_COLORS } from '../shared/colors'
 import { ON_DEMAND } from '../shared/products'
 import { LOVED_LINES } from '../shared/loved'
 import { SAMPLE_CODES, SAMPLE_DOMAINS, samplePdf } from '../shared/sample'
-import { withEdits } from './product-edits'
+import { onDemandNow, withEdits } from './product-edits'
 import { save, type Asked, type Backend, type Failed, type Placed, type Who } from './backend'
 
 // A stand-in for the server, for the click-through demo only. It lives in the browser, sends no email, takes
@@ -307,7 +307,16 @@ function place(asked: Asked, paying: boolean, visiting = false): Placed | Failed
   const ask = (product: Product, status: OrderStatus, points: number, cents: number, takes: boolean, count = 1): Placed => {
     const order = { id: `demo-${Date.now()}`, reference: reference(), status, productId: product.id, productName: product.name, option: manyOf(asked.option ?? '', count), number: takes ? numberOf(product) : '', points, paid: cents / 100, placed: new Date().toISOString(), who: me, ...(promo && takesPromo(product) ? { promo: promoLine(promo) } : {}) }
     store.orders.unshift(order)
-    if (takes && product.left !== null) store.left[product.id] = product.left - 1
+    // (as many fewer as were bought; and at none, made on demand from then on, as the real store's is: a
+    // numbered edition stays at none, sold out. product-edits.ts, `onDemandNow`)
+    if (takes && product.left !== null) {
+      const left = Math.max(0, product.left - Math.max(1, count))
+      if (left > 0 || product.editionOf) store.left[product.id] = left
+      else {
+        delete store.left[product.id]
+        onDemandNow(product)
+      }
+    }
     if (onFile(typed)) store.shipTos[me] = typed
     write(STORE, store)
     // What buying it awards (shared/rules.ts) is added with the order
