@@ -3,8 +3,10 @@ import type { Collection } from '../content.js'
 /** Mail: whether it asks for its password; its exchanges (the desk's src/data/mail.ts); and the emails of each, one
  * to a row, filed under their exchange, oldest first (Dom, 8 Dec: "Break this out into individual emails to reduce
  * the likelihood of formatting issues. Email 1, 2, 3 etc. Simplify."). No addresses or personal details. What
- * the empty fields show is the template's first exchange, "Intro: [Founder] and [Investor]" (Dom, 8 Dec: "to make
- * it obvious what information goes where"). */
+ * the empty fields show is the template's first exchange, "Intro: [Founder] and [Investor]", in its own words (the
+ * desk's src/data/mail.ts; an email's, its third, Niv's, which has two paragraphs) (Dom, 8 Dec: "Add fake contents
+ * to change in the background of the "Who was in it" and "Emails" boxes, to make it obvious what information goes
+ * where"). A placeholder on several lines is set with real line breaks, which Safari draws as lines. */
 export const MAIL: Collection[] = [
   {
     id: 'mail.options',
@@ -29,9 +31,9 @@ export const MAIL: Collection[] = [
     most: 80,
     note: 'Newest first. While every exchange is a placeholder, in [square brackets], only Shrug’s team sees Mail.',
     fields: [
-      { id: 'subject', name: 'Subject', kind: 'text', max: 140, required: true },
-      { id: 'from', name: 'From', kind: 'text', max: 80, required: true },
-      { id: 'first', name: 'First line', kind: 'text', max: 200, hint: 'Of the newest email.' },
+      { id: 'subject', name: 'Subject', kind: 'text', max: 140, required: true, placeholder: 'Intro: [Founder] and [Investor]' },
+      { id: 'from', name: 'From', kind: 'text', max: 80, required: true, placeholder: '[Founder 01]' },
+      { id: 'first', name: 'First line', kind: 'text', max: 200, placeholder: '[First line of the email, as written.]', hint: 'Of the newest email.' },
       {
         id: 'shelf',
         name: 'Under',
@@ -55,11 +57,11 @@ export const MAIL: Collection[] = [
           { id: 'Drop', name: 'Drop' },
         ],
       },
-      { id: 'ledTo', name: 'What happened', kind: 'text', max: 200, when: { field: 'shelf', is: 'niv' } },
+      { id: 'ledTo', name: 'What happened', kind: 'text', max: 200, placeholder: '[One line: what happened because of this exchange, and how soon.]', when: { field: 'shelf', is: 'niv' } },
       { id: 'source', name: 'Where it was made public', kind: 'text', max: 160, placeholder: 'Published by …, 2005', when: { field: 'shelf', is: 'fame' } },
       { id: 'sourceLink', name: 'The page it was made public on', kind: 'link', placeholder: 'https://…', when: { field: 'shelf', is: 'fame' } },
       { id: 'locked', name: 'Only for someone logged in', kind: 'switch' },
-      { id: 'people', name: 'Who was in it', kind: 'long', max: 1000, hint: 'One to a line: a name, a comma, where they are from.' },
+      { id: 'people', name: 'Who was in it', kind: 'long', max: 1000, placeholder: 'Niv, Shrug\n[Founder], [Company]\n[Founder 01], [Firm]', hint: 'One to a line: a name, a comma, where they are from.' },
     ],
   },
   {
@@ -74,10 +76,10 @@ export const MAIL: Collection[] = [
     most: 900,
     fields: [
       { id: 'exchange', name: 'Exchange', kind: 'ref', list: 'mail.exchanges' },
-      { id: 'from', name: 'From', kind: 'text', max: 80 },
-      { id: 'to', name: 'To', kind: 'text', max: 200 },
+      { id: 'from', name: 'From', kind: 'text', max: 80, placeholder: 'Niv' },
+      { id: 'to', name: 'To', kind: 'text', max: 200, placeholder: '[Founder], [Founder 01]' },
       { id: 'at', name: 'Sent', kind: 'text', max: 16, placeholder: '2026-11-18 09:14', hint: 'Left empty, the exchange’s date at noon.' },
-      { id: 'body', name: 'Email', kind: 'long', max: 6000, hint: 'A blank line between paragraphs.' },
+      { id: 'body', name: 'Email', kind: 'long', max: 6000, placeholder: '[The email, as written. Addresses and personal details are removed.]\n\n[Second paragraph.]', hint: 'A blank line between paragraphs.' },
     ],
   },
 ]
