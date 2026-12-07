@@ -344,6 +344,7 @@ Whatever happens on the way in, there is something on screen and a way on.
 - **The plain version** is the site in plain words: who Shrug is, twelve of the testimonials, every company with its link and line, the answered FAQs, the one-pager. It is written into `#root` at build time from the data, so it is what a browser with scripts off shows, what a search engine or a link preview reads, and what the two cards above uncover. The site replaces it when it starts. `llms.txt` is the same in full, as text.
 - **The desktop and the iPhone are separate downloads**, and the page asks for the one its screen needs alongside the first script. The other is fetched once things are quiet, so a turned tablet or a narrowed window has it to hand. If it still cannot be had (the connection has gone, or a new version of the site has replaced the files), a card says so over the wallpaper, tries again by itself when the connection returns, and never trades itself for the browser's own error page; going back to the size that was working brings that layout back.
 - **Phones fetch only what a phone shows** (not the desktop's wallpaper), and where Apple's own type is not installed the site's is asked for at once and never swapped in under a reader.
+- **A window that sells something is not waited for twice.** The store's pages (Own's whole window, a book's page in Read, .VIP's cart, a chair's checkout) are a program of their own in a frame. The desk fetches their script, stylesheet and type once, when it has nothing else to do (`src/os/warm.ts`; not for a browser asked to save data, or on a slow connection), and hands the frame the answer it already has from `/api/store` (`storeTold` in `src/os/account.ts`, `store/src/desk.ts`), so the window is drawn at once and asks again itself only to be current. On the server that answer's reads of Airtable are begun together and waited for together (`store/api/store.ts`). While anything is still on its way, Own waits in its own tiles and any other page with one quiet spinner; a light window never has a dark page in it; pictures come in as they arrive. `tests/checks/loading.cjs` and `loading-live.cjs` hold this.
 
 ### The dataroom
 
@@ -374,8 +375,12 @@ A build made with `VITE_DATAROOM=1` is the dataroom; every other build is the si
   side is in `store/README.md`, The dataroom, on the server. The demo keeps a list of its own in the browser
   (`src/os/demo-dataroom.ts`): invited@example.com is invited and has a folder, guest@example.com is invited
   and unnamed, team@example.com is Shrug's team, and any other address can request access.
+- **Its page says nothing of what the site holds** (`tools/page.ts`): no description, picture, sitemap,
+  `llms.txt` or plain-words page; it asks search engines not to list it, and a link to it unfolds into
+  "Shrug Dataroom" and no more. (The files a build is made of are public at any address that serves them, as
+  the site's are; what is private is what the server answers once someone is in.)
 - `tests/checks/dataroom.cjs` holds all of it against a demo build of the dataroom
-  (`VITE_DATAROOM=1 npx vite build`).
+  (`VITE_DATAROOM=1 npx vite build`), and `dataroom-live.cjs` holds the real build against a stand-in server.
 
 ### Links
 

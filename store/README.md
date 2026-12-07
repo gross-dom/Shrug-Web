@@ -1162,7 +1162,9 @@ For the team, on the dataroom and on the public site alike (Settings → Dataroo
 - `tests/dataroom.mjs` holds the doors against a stand-in Airtable (`npm test`).
 
 **To put it up**: a deployment of the same project, built with `VITE_ACCOUNT=live` and `VITE_DATAROOM=1`, with
-`DATAROOM=1` and `SITE_URL` (its own address) set for it, and without `TEAM_NO_CODE`. The public site's
+`DATAROOM=1` and `SITE_URL` (its own address) set for it, and without `TEAM_NO_CODE`. Its address has to be one
+of the project's own (Vercel: `vercel domains add <address> <project>`, then `vercel alias set <deployment>
+<address>`): any other address of a deployment is behind Vercel's own log-in. The public site's
 deployment is given `DATAROOM_URL`, so that an invitation sent from its Settings carries the dataroom's address.
 The site's files themselves are public at any address, as any site's are: what is private is what the server
 answers (what is published in Settings, every person's folder and its PDFs), and that is what is held back.
