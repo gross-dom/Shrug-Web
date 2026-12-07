@@ -91,6 +91,8 @@ function aPdf(words) {
 
   // ---- A wallpaper, one picture from the computer, into its field
   await pane(p, 'wallpapers')
+  // (the pictures are listed inside their sections since 7 Dec: the first is opened out, and what follows is in it)
+  await p.locator(`${LIST('wallpapers.sections')} [data-sets-item] [data-sets-fold]`).first().click(); await p.waitForSelector(LIST('wallpapers.pictures'), { timeout: 5000 }); await p.waitForTimeout(300)
   const before = await rows(p, 'wallpapers.pictures')
   await p.locator(`${LIST('wallpapers.pictures')} [data-sets-add]`).click(); await p.waitForSelector(ITEM, { timeout: 5000 }); await p.waitForTimeout(300)
   await p.locator(`${ITEM} [data-sets-field="title"]`).fill('Blue Hour'); await p.waitForTimeout(300)

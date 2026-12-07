@@ -553,7 +553,8 @@ export function ItemsBox({ id, open, within, from: section, nested }: { id: stri
                   </button>
                 </div>
                 {isOpen && (
-                  <div className="sets-under" data-sets-under={item.id} onDragOver={() => into && setInto(null)}>
+                  // (what a section holds is one more thing in the list its row is in: a list's own children are its things)
+                  <div className="sets-under" role="listitem" aria-label={`In “${title}”`} data-sets-under={item.id} onDragOver={() => into && setInto(null)}>
                     <Under list={id} item={item.id} open={open} />
                   </div>
                 )}

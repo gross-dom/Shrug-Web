@@ -1,7 +1,7 @@
 // Settings' importers, in the demo (Dom, 7 Dec; src/apps/settings-importers.tsx, src/os/importers.ts).
 //   Hall of Fame   "+ Add Tweet…" ("a +add tweet button that lets the user link to the tweet"): a sheet with one
 //                  field for the post's link; what is not a link is said, and nothing is asked; a link adds the post
-//                  first in the list, opened, with what the team can set (the company it is filed under, shown or
+//                  first in the list, opened, with what the team can set (the category it is filed under, shown or
 //                  not) and what they cannot (who posted it, its first words); the post whole is not a field of the
 //                  form; it is in the Hall of Fame app at once on this desk, and kept by Save. The demo has no
 //                  server, so the sheet says so and any link adds one sample post (the first post on X):
@@ -114,7 +114,7 @@ function pdfOf(pages, title) {
   await p.locator(`${SHEET} [data-sets-sheet-link]`).fill('https://x.com/jack/status/20'); await p.locator(`${SHEET} [data-sets-sheet-go]`).click()
   await p.waitForSelector(`${ITEM}[data-sets-editing="20"]`, { timeout: 8000 }); await p.waitForTimeout(500)
   const post = { about: await field(p, 'about'), by: await field(p, 'by'), words: await field(p, 'words'), data: await field(p, 'post') }
-  check('a link adds the post and opens it: the sheet is gone, the post is new, filed under a company that can be chosen', (await sheet(p)) === null && post.about?.tag === 'select' && post.about.says.length > 0 && /^A new post in Hall of Fame\./.test(await p.locator(`${ITEM} .sets-lede`).textContent()), JSON.stringify(post))
+  check('a link adds the post and opens it: the sheet is gone, the post is new, filed under a category that can be chosen', (await sheet(p)) === null && post.about?.tag === 'select' && post.about.says.length > 0 && /^A new post in Hall of Fame\./.test(await p.locator(`${ITEM} .sets-lede`).textContent()), JSON.stringify(post))
   check('…who posted it and how it begins are filled in from it, and are not typed over; the post whole is not a field of the form', post.by?.fixed && post.by.says === 'jack' && post.words?.fixed && post.words.says === 'just setting up my twttr' && post.data === null, JSON.stringify(post))
   await p.locator(`${ITEM} select[data-sets-field="about"]`).selectOption('modretro'); await p.waitForTimeout(500)
   await p.locator(`${ITEM} .sets-back`).click(); await p.waitForSelector(POSTS, { timeout: 5000 }); await p.waitForTimeout(400)
@@ -143,7 +143,7 @@ function pdfOf(pages, title) {
   await pane(p, 'notes')
   const notes = await rowIds(p, NOTES)
   const heads = await p.evaluate((NOTES) => [...document.querySelectorAll(`${NOTES} .sets-items__head button`)].map((b) => b.textContent.trim()), NOTES)
-  check('Notes’ questions have “Import PDF…” beside Add question', JSON.stringify(heads) === JSON.stringify(['Add question', 'Import PDF…']), JSON.stringify(heads))
+  check('Notes’ notes have “Import PDF…” beside Add note', JSON.stringify(heads) === JSON.stringify(['Add note', 'Import PDF…']), JSON.stringify(heads))
   const small = path.join(dir, 'drops.pdf')
   fs.writeFileSync(small, pdfOf([[
     ['How does Shrug pick a drop?', 22, 700],
@@ -159,7 +159,7 @@ function pdfOf(pages, title) {
   await p.waitForSelector(`${ITEM}[data-sets-editing]`, { timeout: 20000 }); await p.waitForTimeout(600)
   const note = { question: await field(p, 'question'), answer: await field(p, 'answer') }
   const WANT = 'Every drop starts with a founder we back and a thing they would wear themselves.\n\nThen we make a few hundred, and no more.\n\n- Socks for Demo Day\n- A calendar of the year\n\n*Who gets one*\n\nMembers first, then the list.'
-  check('a PDF chosen makes a new note, opened, its question the PDF’s title', note.question?.says === 'How does Shrug pick a drop?' && /^A new question in Notes\./.test(await p.locator(`${ITEM} .sets-lede`).textContent()), JSON.stringify(note.question))
+  check('a PDF chosen makes a new note, opened, its question the PDF’s title', note.question?.says === 'How does Shrug pick a drop?' && /^A new note in Notes\./.test(await p.locator(`${ITEM} .sets-lede`).textContent()), JSON.stringify(note.question))
   check('…its answer the PDF’s words: a paragraph’s lines joined, paragraphs apart, a list as a list, a heading as stressed words, the title not said twice', note.answer?.says === WANT, JSON.stringify(note.answer?.says))
   await p.locator(`${ITEM} .sets-back`).click(); await p.waitForSelector(NOTES, { timeout: 5000 }); await p.waitForTimeout(300)
   const withNote = await rowIds(p, NOTES)
@@ -173,7 +173,7 @@ function pdfOf(pages, title) {
   await p.waitForSelector(SHEET, { timeout: 20000 }); await p.waitForTimeout(500)
   s = await sheet(p)
   const longNote = { question: await field(p, 'question'), answer: await field(p, 'answer') }
-  check('a PDF longer than a note holds: the note has its start, as much as fits, and says at its foot what was left out', longNote.question?.says === 'A long story' && longNote.answer?.says.length <= 4000 && /\*The rest of the PDF, about [\d,]+ words, was left out: a note holds 4,000 characters\.\*$/.test(longNote.answer?.says ?? ''), `${longNote.question?.says} / ${longNote.answer?.says.length} / ${longNote.answer?.says.slice(-120)}`)
+  check('a PDF longer than a note holds: the note has its start, as much as fits, and says at its foot what was left out', longNote.question?.says === 'A long story' && longNote.answer?.says.length <= 8000 && /\*The rest of the PDF, about [\d,]+ words, was left out: a note holds 8,000 characters\.\*$/.test(longNote.answer?.says ?? ''), `${longNote.question?.says} / ${longNote.answer?.says.length} / ${longNote.answer?.says.slice(-120)}`)
   check('…and a sheet says so too, in words', s?.title === 'The PDF was longer than a note' && /words at the end were left out/.test(s.words) && s.focus, JSON.stringify(s))
   await p.keyboard.press('Enter'); await p.waitForTimeout(300)
   // Not a PDF

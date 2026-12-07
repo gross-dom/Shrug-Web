@@ -117,7 +117,7 @@ const AXE = (() => {
   await p.locator(`${W} .ss-window__heading`).click(); await p.waitForTimeout(300)
   const built = await rows(p)
   const notes = await inNotes(p)
-  check('Notes’ pane lists its questions, as many as Notes has, in Notes’ order, under the list’s name with a way to add one', built.length > 3 && same(built.map((row) => row.title), notes) && (await p.locator(`${BOX} .sets-sub`).textContent()).trim() === 'Questions' && Number(await p.locator(`${BOX} [data-sets-count]`).textContent()) === built.length && (await p.locator(`${BOX} [data-sets-add]`).textContent()).trim() === 'Add question', JSON.stringify({ settings: built.map((row) => row.title).slice(0, 3), notes: notes.slice(0, 3), n: [built.length, notes.length] }))
+  check('Notes’ pane lists its notes inside their category, which is open as it is the only one: as many as Notes has, in Notes’ order, under the list’s name with a way to add one', built.length > 3 && same(built.map((row) => row.title), notes) && (await p.locator(`${BOX} .sets-items__sub`).textContent()).trim() === 'Notes' && Number(await p.locator(`${BOX} [data-sets-count]`).textContent()) === built.length && (await p.locator(`${BOX} [data-sets-add]`).textContent()).trim() === 'Add note', JSON.stringify({ settings: built.map((row) => row.title).slice(0, 3), notes: notes.slice(0, 3), n: [built.length, notes.length] }))
   check('…none is marked as changed or hidden, and nothing is unsaved', built.every((row) => !row.changed && !row.hidden) && (await unsavedBar(p)) === null)
   check('the pane passes axe', (await axe(p)).length === 0, (await axe(p)).join(' | '))
 
@@ -125,7 +125,7 @@ const AXE = (() => {
   const first = built[0]
   await open(p, first.id)
   let form = await p.evaluate((ITEM) => ({ h: document.querySelector(`${ITEM} h2`).textContent.trim(), fields: [...document.querySelectorAll(`${ITEM} [data-sets-field]`)].map((el) => el.dataset.setsField), question: document.querySelector(`${ITEM} [data-sets-field="question"]`).value, shown: document.querySelector(`${ITEM} [data-sets-field="shown"]`).getAttribute('aria-checked'), remove: document.querySelector(`${ITEM} [data-sets-remove]`).textContent.trim(), lede: document.querySelector(`${ITEM} .sets-lede`).textContent.trim() }), ITEM)
-  check('a question opens as a form of its own fields: the question, the answer, whether it is shown, and a way to be rid of it', form.h === first.title && same(form.fields, ['question', 'answer', 'shown']) && form.question === first.title && form.shown === 'true' && form.remove === 'Delete question…' && /^One question in Notes\./.test(form.lede), JSON.stringify(form))
+  check('a note opens as a form of its own fields: its title, the category it is shown in, what it says, whether it is shown, and a way to be rid of it', form.h === first.title && same(form.fields, ['question', 'folder', 'answer', 'shown']) && form.question === first.title && form.shown === 'true' && form.remove === 'Delete note…' && /^One note in Notes\./.test(form.lede), JSON.stringify(form))
   check('the form passes axe', (await axe(p)).length === 0, (await axe(p)).join(' | '))
   await type(p, 'question', 'What is Shrug, in a line?')
   check('a change is drawn at once in Notes itself, beside the window', (await inNotes(p))[0] === 'What is Shrug, in a line?' && (await p.locator(`${ITEM} h2`).textContent()).trim() === 'What is Shrug, in a line?', JSON.stringify((await inNotes(p)).slice(0, 2)))
@@ -141,11 +141,11 @@ const AXE = (() => {
   check('words past a field’s limit are said to be, under the field, as they are typed', /is too long: 141 characters, and it can be 140/.test(under ?? ''), String(under))
   await p.locator(`${W} [data-sets-save]`).click(); await p.waitForTimeout(700)
   let said = await p.evaluate((W) => document.querySelector(`${W} [data-sets-said]`)?.textContent.trim() ?? null, W)
-  check('…and are not saved: Save says what is wrong, and nothing is kept', /^Questions: “Question” is too long/.test(said ?? '') && (await kept(p)) === null, JSON.stringify({ said, kept: await kept(p) }))
+  check('…and are not saved: Save says what is wrong, and nothing is kept', /^Notes: “Title” is too long/.test(said ?? '') && (await kept(p)) === null, JSON.stringify({ said, kept: await kept(p) }))
   await type(p, 'question', '')
   await p.locator(`${W} [data-sets-save]`).click(); await p.waitForTimeout(700)
   said = await p.evaluate((W) => document.querySelector(`${W} [data-sets-said]`)?.textContent.trim() ?? null, W)
-  check('nor is a question with no words, which Notes could not list', /^Questions: “Question” is needed\./.test(said ?? '') && (await kept(p)) === null, String(said))
+  check('nor is a question with no words, which Notes could not list', /^Notes: “Title” is needed\./.test(said ?? '') && (await kept(p)) === null, String(said))
 
   // ---- Discard
   await p.locator(`${W} [data-sets-discard]`).click(); await p.waitForTimeout(700)
@@ -159,7 +159,7 @@ const AXE = (() => {
   await back(p)
   await p.locator(`${BOX} [data-sets-add]`).click(); await p.waitForSelector(ITEM, { timeout: 5000 }); await p.waitForTimeout(300)
   form = await p.evaluate((ITEM) => ({ h: document.querySelector(`${ITEM} h2`).textContent.trim(), id: document.querySelector(ITEM).dataset.setsEditing, question: document.querySelector(`${ITEM} [data-sets-field="question"]`).value, lede: document.querySelector(`${ITEM} .sets-lede`).textContent.trim() }), ITEM)
-  check('Add question opens a new one, empty, with an id of its own', form.h === 'New question' && form.question === '' && /^A new question in Notes\./.test(form.lede) && /^[A-Za-z0-9][A-Za-z0-9_.:-]{3,63}$/.test(form.id) && !built.some((row) => row.id === form.id), JSON.stringify(form))
+  check('Add note opens a new one, empty, with an id of its own', form.h === 'New note' && form.question === '' && /^A new note in Notes\./.test(form.lede) && /^[A-Za-z0-9][A-Za-z0-9_.:-]{3,63}$/.test(form.id) && !built.some((row) => row.id === form.id), JSON.stringify(form))
   const added = form.id
   await type(p, 'question', 'Is this question new?')
   await type(p, 'answer', 'It is.')
@@ -211,7 +211,7 @@ const AXE = (() => {
   let past = await saves(p)
   // (a line to each thing, in the list's own order; then what was removed; then that the order changed)
   const what = [...staged.flatMap((row) => (row.id === added ? ['Added “Is this question new?”'] : row.id === first.id ? ['Changed “What is Shrug, in a line?”'] : row.id === hidden.id ? [`Hid “${hidden.title}”`] : [])), `Removed “${removed.title}”`, 'Re-arranged']
-  check('History has the save under who made it, saying what changed in words', past.length === 1 && past[0] === `Notes Questions: ${what.slice(0, 2).join(', ')} and 3 more / Tess Team / Put Back` && same(stored.history[0].what, what) && what.length === 5, JSON.stringify({ past, what: stored.history[0]?.what }))
+  check('History has the save under who made it, saying what changed in words', past.length === 1 && past[0] === `Notes: ${what.slice(0, 2).join(', ')} and 3 more / Tess Team / Put Back` && same(stored.history[0].what, what) && what.length === 5, JSON.stringify({ past, what: stored.history[0]?.what }))
   check('History passes axe', (await axe(p)).length === 0, (await axe(p)).join(' | '))
 
   // ---- It holds: for the team after a reload, and for a visitor
@@ -282,7 +282,7 @@ const AXE = (() => {
   // ---- An app with two lists
   await pane(p, 'finder')
   const two = await p.evaluate((W) => [...document.querySelectorAll(`${W} [data-sets-pane="finder"] [data-sets-list]`)].map((list) => ({ id: list.getAttribute('data-sets-list'), rows: list.querySelectorAll('[data-sets-item]').length, add: list.querySelectorAll('[data-sets-add]').length })), W)
-  check('an app with two lists has both in its pane: the portfolio’s companies can be added to, and its verticals cannot', two.length === 2 && two[0].id === 'finder.companies' && two[0].rows > 50 && two[0].add === 1 && two[1].id === 'finder.verticals' && two[1].rows > 5 && two[1].add === 0, JSON.stringify(two))
+  check('an app with two lists has both in its pane: the portfolio’s verticals, each holding its companies, and then every company in one list; both can be added to', two.length === 2 && two[0].id === 'finder.verticals' && two[0].rows > 5 && two[0].add === 1 && two[1].id === 'finder.companies' && two[1].rows > 50 && two[1].add === 1, JSON.stringify(two))
   check('an Editor: no errors on the console', A.wrong(t).length === 0, A.wrong(t).slice(0, 4).join(' | '))
   await t.ctx.close()
 
@@ -324,7 +324,7 @@ const AXE = (() => {
   check('Select All ticks every row, and is then not offered', picks.ids.length === left.length && same(picks.buttons, ['Deselect', 'Delete…']), JSON.stringify(picks.buttons))
   await p.locator(`${BOX} [data-sets-none]`).click(); await p.waitForTimeout(250)
   picks = await ticked(p)
-  check('Deselect unticks them all, and Add is back (and Import PDF… beside it, settings-importers.cjs)', picks.ids.length === 0 && picks.count === String(left.length) && same(picks.buttons, ['Add question', 'Import PDF…']), JSON.stringify(picks))
+  check('Deselect unticks them all, and Add is back (and Import PDF… beside it, settings-importers.cjs)', picks.ids.length === 0 && picks.count === String(left.length) && same(picks.buttons, ['Add note', 'Import PDF…']), JSON.stringify(picks))
   // (several moved together: the third and the fifth, taken hold of by one of them, dropped above the first)
   await tick(p, left[2].id)
   await tick(p, left[4].id)
@@ -338,13 +338,13 @@ const AXE = (() => {
   // (several deleted together: by the button, and by the Delete key)
   await p.locator(`${BOX} [data-sets-remove-picked]`).click(); await p.waitForSelector(ASK, { timeout: 5000 }); await p.waitForTimeout(300)
   asked = await asking(p)
-  check('Delete…, with two ticked, asks about both by their number and the list’s name', asked?.title === 'Delete 2 from Questions?' && same(asked.buttons, ['Cancel', 'Delete']), JSON.stringify(asked))
+  check('Delete…, with two ticked, asks about both by their number and the list’s name', asked?.title === 'Delete 2 from Notes?' && same(asked.buttons, ['Cancel', 'Delete']), JSON.stringify(asked))
   await p.locator(`${ASK} [data-sets-ask-no]`).click(); await p.waitForTimeout(300)
   check('…Cancel keeps both, still ticked', (await rows(p)).length === left.length && (await ticked(p)).ids.length === 2)
   await p.locator(`${BOX} [data-sets-item="${left[2].id}"] [data-sets-pick]`).focus()
   await p.keyboard.press('Delete'); await p.waitForSelector(ASK, { timeout: 5000 }); await p.waitForTimeout(300)
   asked = await asking(p)
-  check('the Delete key, with rows ticked, asks the same', asked?.title === 'Delete 2 from Questions?', JSON.stringify(asked))
+  check('the Delete key, with rows ticked, asks the same', asked?.title === 'Delete 2 from Notes?', JSON.stringify(asked))
   await p.locator(`${ASK} [data-sets-ask-yes]`).click(); await p.waitForTimeout(450)
   moved = await rows(p)
   check('…and Delete takes both out, in the list and in Notes, with nothing left ticked', moved.length === left.length - 2 && !moved.some((row) => row.id === left[2].id || row.id === left[4].id) && !(await inNotes(p)).includes(left[2].title) && (await ticked(p)).ids.length === 0 && same(await inNotes(p), moved.filter((row) => !row.hidden).map((row) => row.title)), JSON.stringify(moved.map((row) => row.id)))
