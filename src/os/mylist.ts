@@ -7,8 +7,9 @@ import { createStore } from './store'
 
 const KEPT = 'shrug:netflix.v1'
 
-/** Only titles that are in the Library: one that has gone from it is not listed. */
-const known = (titles: unknown): string[] => (Array.isArray(titles) ? [...new Set(titles.filter((of): of is string => typeof of === 'string' && EDITIONS.some((edition) => edition.of === of)))] : [])
+/** Only titles that are in the Library: one that has gone from it is not listed. (A PDF the team added, "pdf:…", is
+ * kept as it is: the Library is drawn after this is read, and Netflix lists only what is in it.) */
+const known = (titles: unknown): string[] => (Array.isArray(titles) ? [...new Set(titles.filter((of): of is string => typeof of === 'string' && (/^pdf:[A-Za-z0-9_.:-]+$/.test(of) || EDITIONS.some((edition) => edition.of === of))))] : [])
 
 function kept(): string[] {
   try {

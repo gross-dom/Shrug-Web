@@ -63,6 +63,10 @@ export interface Post {
   state?: State
   /** Who has flagged it, for Shrug to look at: it stays on the wall, but they are not shown it again. */
   flags?: string[]
+  /** One of Shrug's own, set by its team in Settings (data/booth.ts): nobody's to flag or remove from the booth, and
+   * with no date. Its words, for someone who cannot see it, are `alt`. */
+  ours?: boolean
+  alt?: string
 }
 
 /** Whether this is the demo, where the wall is this browser's own. */

@@ -55,8 +55,8 @@ export const PICTURES: Record<string, Pictures> = {
 export const LIBRARY_TONES = ['#1f3a5f', '#5a2a3c', '#2f4a3a', '#4a3a6a', '#6a4a22']
 
 /** A picture's address, as a page asks for it: one of the files above (under public/, after the site's base), or
- * an address set in Settings as it stands (a path on this site, or https://…). */
-export const addressOf = (src: string, base: string) => (/^(https?:)?\//i.test(src) ? src : `${base}${src}`)
+ * an address set in Settings as it stands (a path on this site, https://…, or the demo's upload, kept in the browser). */
+export const addressOf = (src: string, base: string) => (/^(?:https?:|data:|blob:|\/)/i.test(src) ? src : `${base}${src}`)
 
 /** The titles' pictures as Shrug's team has set them in Settings (src/content/netflix.ts): written over the ones
  * above, in place. A title left out of `next` has none, and is set on its colour. */
@@ -64,3 +64,27 @@ export function drawPictures(next: Record<string, Pictures>) {
   for (const of of Object.keys(PICTURES)) delete PICTURES[of]
   Object.assign(PICTURES, next)
 }
+
+/** A title that is a PDF Shrug's team has uploaded in Settings (Dom, 7 Dec: "Titles etc should be addable to Netflix
+ * app and with a title and a PDF upload"): it has no chapters of its own, and is read in Preview, in the site (Dom,
+ * 4 Dec: "all read in-app"). Its tile, where it is given no picture, is its PDF's first page. `of` is what it goes
+ * by, as an edition's is: "pdf:" and its id in Settings. */
+export interface PaperTitle {
+  of: string
+  title: string
+  by: string
+  note: string
+  /** The PDF's address: in the site's file store, or (the demo's) kept in the browser. */
+  pdf: string
+}
+
+/** One place in the Library: an edition (editions.ts), by what it goes by; or a PDF. */
+export type Shelved = { edition: string } | PaperTitle
+
+/** The Library as last set in Settings (src/content/netflix.ts): what is in it, in its order. null: the editions, as
+ * built. A live build leaves a stand-in edition out wherever it is named here (editions.ts); a PDF is never a
+ * stand-in, so a Library the team has added to is not empty there. */
+export const SHELF: { now: Shelved[] | null } = { now: null }
+
+/** The Library as Shrug's team has set it. */
+export const drawShelf = (next: Shelved[]) => void (SHELF.now = next)

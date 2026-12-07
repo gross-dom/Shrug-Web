@@ -1134,3 +1134,72 @@
   font-variant-numeric: tabular-nums;
   font-weight: 600;
 }
+
+/* ---- Uploads (src/apps/settings-items.tsx, os/upload.ts): a picture's or a PDF's address with Choose File…
+   beside it, as a Mac's sheet puts Choose… beside a path; how far it has gone under it; and the row, or a list
+   of pictures, lit as the Finder lights a folder a file is dragged over */
+
+.sets-field__line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.sets-field__line > .sets-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.sets-field__progress {
+  width: 100%;
+  height: 4px;
+  border: 0;
+  border-radius: 2px;
+  background: rgba(120, 120, 128, 0.2);
+  appearance: none;
+  overflow: hidden;
+}
+
+.sets-field__progress::-webkit-progress-bar {
+  background: transparent;
+}
+
+.sets-field__progress::-webkit-progress-value {
+  border-radius: 2px;
+  background: var(--ss-accent);
+}
+
+.sets-field__progress::-moz-progress-bar {
+  border-radius: 2px;
+  background: var(--ss-accent);
+}
+
+.sets-field[data-dropping],
+.sets-items[data-dropping] > .sets-box {
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 2px var(--ss-accent);
+  background: color-mix(in srgb, var(--ss-accent) 8%, transparent);
+}
+
+.sets-items__adding {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  margin: 0 12px 8px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--ss-text);
+}
+
+.sets-items__ok {
+  margin-top: 2px;
+}
+
+@media (forced-colors: active) {
+  .sets-field[data-dropping],
+  .sets-items[data-dropping] > .sets-box {
+    outline: 2px solid Highlight;
+  }
+}

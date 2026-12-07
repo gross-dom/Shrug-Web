@@ -62,6 +62,15 @@ export const env = {
   get stripePublic() {
     return process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY ?? process.env.STRIPE_PUBLISHABLE_KEY ?? ''
   },
+  /** Vercel Blob, the file store Settings' uploads go to (api/upload.ts): the read-write token of the store
+   * linked to the project, which Vercel sets itself once a store is linked (Storage → the store → Projects). */
+  get blob() {
+    return need('BLOB_READ_WRITE_TOKEN')
+  },
+  /** Whether uploads are switched on: a file store is linked. Until it is, Settings says uploads are not set up. */
+  get blobOn() {
+    return !!process.env.BLOB_READ_WRITE_TOKEN
+  },
   /** Stripe signs what it sends to /api/stripe with this. */
   get stripeWebhook() {
     return process.env.STRIPE_WEBHOOK_SECRET ?? ''

@@ -802,8 +802,10 @@ keeps the lists and hands them out: `api/content.ts`, `api/_lib/items.ts`. Nothi
 - **A list** (`Collection`) has an id (`notes.questions`), the app it belongs to, its fields, how many things
   it may hold (`most`) and how few may be shown (`least`). One that is `closed` cannot be added to: its
   things are made in code, and Settings sets what is said of them, their order and whether they are shown.
-- **A field** is one of seven kinds: `text` (one line), `long` (paragraphs), `link` and `picture` (an
-  address: `https://…`, or a path on the site), `number`, `switch` and `choice`. It may have a most (`max`),
+- **A field** is one of eight kinds: `text` (one line), `long` (paragraphs), `link`, `picture` and `file` (an
+  address: `https://…`, or a path on the site; a picture or a file, which is a PDF, can also be uploaded from
+  the window, and is then the address it is kept at: Uploads, on the server, below), `number`, `switch` and
+  `choice`. It may have a most (`max`),
   a least (`min`), be `required`, have to be a link of one kind (`of`: a video on YouTube, an episode on
   Spotify), begin a new thing with something (`start`), or be `fixed`: said in the form and not set there.
 - **A thing** (`Item`) has an `id` (small letters, digits and hyphens: the desk makes it from the thing's
@@ -877,8 +879,9 @@ The lists, as they stand:
 | Song | `spotify.playlists` | yes | Spotify link, Name, Line, Cover |
 | Weather | `weather.places` | yes | Name, Latitude, Longitude, Time zone, Forecast from |
 | QuickTime | `quicktime.films` | yes | Name, Video, Poster, Length in seconds |
-| Netflix | `netflix.titles` | no | Name, Made by, Line, Tile picture, Featured picture |
+| Netflix | `netflix.titles` | yes (a name and a PDF) | Name, Made by, Line, PDF, Tile picture, Featured picture |
 | Wallpapers | `wallpapers.pictures` | yes | Title, Section, Words on it, Picture, Small picture, Width, Height |
+| Photo Booth | `photobooth.wall`, `photobooth.zoom` | yes | What it shows, Photo (or Screenshot), and on the wall the Name under it |
 | ModRetro | `modretro.products` | yes | Name, Kind, Picture, Link, Description |
 | Investors | `investors.new`, `investors.returning` | yes | Question, Line under it, Answered by, Choices, what it is called in what is sent to Shrug |
 | Investors | `investors.intro`, `investors.first`, `investors.last`, `investors.done` | yes | The first page, first question, last question and last page, several of each, each for Everyone, Logged out, Logged in, Whitelisted or LPs (whoever opens it is shown the one most nearly theirs): the pages' Title, Words, Button; the questions' Question, Line under it, and for the first its two answers (which lead to the two lists above) and what it is called in what is sent to Shrug |
@@ -887,15 +890,49 @@ The lists, as they stand:
 
 Not lists, because they are kept somewhere else already: the stores' products, prices and stock (Airtable,
 Products, which Settings edits there: The store's products, on the server, below), the updates and who each
-is for (Airtable, Products), Photo Booth's walls (Airtable, Photos) and Notepad's pages (Notion). A picture is
-an address in every list: a list uploads nothing.
+is for (Airtable, Products), what visitors post to Photo Booth's walls (Airtable, Photos) and Notepad's pages
+(Notion). A picture or a PDF is an address in every list: what is uploaded goes to the file store, and the list
+keeps only where it is. An address the demo keeps in the browser (`data:`, `blob:`) is never taken here.
 
 `tests/content.mjs` holds the door against stand-ins (`npm test` runs it with the rest): that every list is
-soundly made, who is answered, twenty-one ways of not being a save, the first save and its `base`, two saves
+soundly made, who is answered, twenty-three ways of not being a save (an upload kept in a browser among them), the first save and its `base`, two saves
 at the same moment, Put Back, and that no address is ever written. `tests/postgres.mjs` runs the three
 statements the lists added against a real PostgreSQL. On the desk's side, `tests/checks/settings-items.cjs`
 works the window in the demo and `tests/checks/settings-items-live.cjs` a live build against a stand-in for
 this door.
+
+## Uploads, on the server
+
+Settings can upload a picture or a PDF from the team member's computer into a field (Dom, 7 Dec: "or even a
+direct upload from computer"; the desk's `src/os/upload.ts`). The file goes from the browser straight to the
+site's file store, **Vercel Blob** (the public store `shrug-vip-uploads`, linked to the project), so that it
+never passes through a function, which takes 4.5 MB at most. This server only says yes to it: `api/upload.ts`,
+with what can be uploaded in `shared/uploads.ts`, which the desk reads too.
+
+- **`POST /api/upload`**, for the team (an Editor or an Owner), takes what the store's own client sends,
+  `{ type: 'blob.generate-client-token', payload: { pathname, clientPayload, multipart } }`, and answers
+  `{ type, clientToken }`: leave to put that one file in the store, signed here with the store's token (the
+  store is not asked anything). The leave says what the store is to take: at `pictures/<name>.jpg|png|webp|gif`
+  only JPEG, PNG, WebP or GIF, up to 25 MB; at `files/<name>.pdf` only a PDF, up to 80 MB; a few random letters
+  added to the name, nothing written over, cached for a year, and good for ten minutes. The desk says the
+  file's type and size in `clientPayload` (`{"type":"image/jpeg","size":123}`), so that one that would be
+  refused is refused in words before any of it is sent. The store is not told to call back.
+
+  | Status | `error` | When |
+  | --- | --- | --- |
+  | 403 | `forbidden` | Whoever asks is not one of the team. The same answer as the team's other doors give |
+  | 503 | `unset` | There is no file store (`BLOB_READ_WRITE_TOKEN` is not set). The window says "Uploads are not set up yet." |
+  | 400 | `kind` | Not a picture at `pictures/…` or a PDF at `files/…`, or said to be some other type |
+  | 400 | `large` | Said to be larger than its kind may be |
+  | 400 | `asked` | Not a request for leave |
+  | 503 | `server` | The leave could not be made |
+
+- **What the field keeps** is the file's public address in the store, and Save keeps it as any address. A
+  file taken out of a list is **not deleted** from the store, so that History's Put Back can put it back;
+  everything uploaded is public to whoever has its address.
+- `tests/upload.mjs` holds the door against a stand-in Airtable and a made-up token (`npm test`): who is
+  answered, the two kinds and their sizes, twelve ways of being refused, and that nothing is asked of the
+  store. What it cannot hold is the store itself taking a file: that is tried on the test site.
 
 ## The store's products, on the server
 
@@ -954,6 +991,7 @@ Set on the Vercel project (Settings → Environment Variables). None is kept in 
 | `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` | Stripe's key for the page (not a secret) |
 | `STRIPE_WEBHOOK_SECRET` | From a Stripe webhook pointed at `/api/stripe` for `payment_intent.succeeded`, `checkout.session.completed` and `checkout.session.async_payment_succeeded` |
 | `DATABASE_URL` | The Postgres the site's events and what Settings saves are kept in (see The events store, and Settings on the server). It is not typed in: Vercel sets it when Neon is added to the project. Left unset, events are kept nowhere, the Dashboard has no figures, and Settings has nowhere to keep a change, so every app is as it comes; nothing else is affected |
+| `BLOB_READ_WRITE_TOKEN` | The file store Settings' uploads go to (Uploads, on the server). It is not typed in: Vercel sets it when the Blob store is linked to the project (Storage → the store → Projects). Left unset, an upload says "Uploads are not set up yet"; nothing else is affected |
 | `AIRTABLE_KEEP_SECONDS` | Optional. How long the server keeps Blocked and Domains once read, in seconds. Left unset it is 30; 0 keeps nothing (see Airtable) |
 | `TEAM_NO_CODE` | **The test site only.** Set to `1`, an address that is one of Shrug's team (Members, Role has Team) is logged in by typing it, with no code (`api/start.ts`; Dom, 6 Dec: "This is a private site so don't worry about the verification step"). Everybody else is asked for their six digits as ever. It is never set on the project: it is given to the one deployment the test address points at. **It must be gone before the site is anyone else's to reach**: whoever can reach the site and knows a team address is that person, an Owner included |
 

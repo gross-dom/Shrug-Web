@@ -7,6 +7,7 @@ import { messages } from './messages'
 import { modretro } from './modretro'
 import { netflix } from './netflix'
 import { notes } from './notes'
+import { boothWall, boothZoom } from './photobooth'
 import { quicktime } from './quicktime'
 import { spotifyEpisodes, spotifyPlaylists } from './spotify'
 import { terminal } from './terminal'
@@ -34,6 +35,8 @@ const ADAPTERS = [
   quicktime,
   netflix,
   wallpapers,
+  boothWall,
+  boothZoom,
   modretro,
   investorsIntro,
   investorsFirst,

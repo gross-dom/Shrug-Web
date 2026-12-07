@@ -110,7 +110,7 @@ const stands = (id) => db.content?.get(`items:${id}`)
 // ---- The lists the server knows: each sound in itself
 const NOTES = 'notes.questions'
 const VIDEOS = 'youtube.videos'
-const KINDS = ['text', 'long', 'link', 'picture', 'choice', 'number', 'switch']
+const KINDS = ['text', 'long', 'link', 'picture', 'file', 'choice', 'number', 'switch']
 const unsound = COLLECTIONS.flatMap((list) => {
   const ids = list.fields.map((field) => field.id)
   const wrong = []
@@ -193,6 +193,9 @@ const NOT_LISTS = [
   ['a link that is not an address', { collection: VIDEOS, from: 0, items: [v('yt.one', 'javascript:alert(1)')] }, 'items'],
   ['a link to somewhere that is not YouTube', { collection: VIDEOS, from: 0, items: [v('yt.one', 'https://example.com/watch?v=dQw4w9WgXcQ')] }, 'items'],
   ['a video with no link, which it needs', { collection: VIDEOS, from: 0, items: [v('yt.one', '')] }, 'items'],
+  // (an upload is an address in the file store: the demo's way of keeping one in a browser is no address here)
+  ['a picture kept in a browser, as the demo keeps one', { collection: 'wallpapers.pictures', from: 0, items: [{ id: 'w.one', shown: true, title: 'A picture', section: 'shrug-vault', quote: '', src: 'data:image/png;base64,iVBORw0KGgo=', small: '', width: 0, height: 0 }] }, 'items'],
+  ['a PDF kept in a browser', { collection: 'netflix.titles', from: 0, items: [{ id: 'n.one', shown: true, title: 'A title', by: '', note: '', tile: '', hero: '', pdf: 'blob:https://example.com/0a1b' }] }, 'items'],
   ['what is not JSON', 'not json', 'collection'],
 ]
 const notSaved = []

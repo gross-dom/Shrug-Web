@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProp
 import { Check, ChevronDown, ChevronLeft, ChevronRight, Info, Play, Plus, X } from 'lucide-react'
 import { EDITIONS, editionOf } from '../data/editions'
 import type { Block, Inline } from '../data/faqs'
-import { addressOf, FEATURED_FOR, LIBRARY, LIBRARY_TONES, MY_LIST, PICTURES } from '../data/netflix'
+import { addressOf, FEATURED_FOR, LIBRARY, LIBRARY_TONES, MY_LIST, PICTURES, SHELF, type Shelved } from '../data/netflix'
 import { Window } from '../kit/window'
 import { askLogIn } from '../os/account'
 import { isOn } from '../os/address'
@@ -12,9 +12,11 @@ import { useThen } from '../os/era'
 import { firstControl, takesFocus, useReturnFocus } from '../os/focus'
 import { useLibrary } from '../os/library'
 import { myList, toggleMyList } from '../os/mylist'
+import { openPaper } from '../os/papers'
 import { useStore } from '../os/store'
 import { wm } from '../os/wm'
 import { EraNotYet } from './EraNotYet'
+import { openPdf } from './preview/pdf'
 import { ReaderBar, ReaderPages, useReading } from './Reader'
 // (the reader's own styles are at the foot of Read's)
 import '../styles/desk/books.css'
@@ -47,6 +49,11 @@ import '../styles/desk/netflix.css'
 // Everything said of a title is its own (its title page and its chapters: data/editions.ts). What Netflix has that
 // would do nothing here is left out: search, notifications, profiles, the thumbs.
 //
+// A title can also be a PDF, added by Shrug's team in Settings with its name and the file (Dom, 7 Dec: "Titles etc
+// should be addable to Netflix app and with a title and a PDF upload"; data/netflix.ts, `PaperTitle`). It is set out
+// as the others are; with no picture of its own, its tile is its PDF's first page, drawn here by the pdf.js Preview
+// uses. Played, it opens in Preview, in the site (Dom, 4 Dec: "all read in-app"), the PDF's own pages.
+//
 // Its words are white on its own ground in the desk's light and dark alike, as YouTube keeps YouTube's (os/theme.ts).
 // Its type is the site's own face.
 
@@ -70,6 +77,8 @@ interface Title {
   tile: string | null
   hero: string | null
   tone: string
+  /** A title that is a PDF (data/netflix.ts): its address. It is read in Preview. */
+  pdf: string | null
 }
 
 const base = import.meta.env.BASE_URL
@@ -80,26 +89,100 @@ const begins = (blocks: Block[]) => {
 }
 
 /** The Library's titles as they stand now (read as the window is drawn: the team can change them in Settings,
- * src/content/netflix.ts, and the window then begins again). */
-const titlesOf = (): Title[] => EDITIONS.map((edition, n) => {
-  const head = edition.leaves.find((leaf) => leaf.kind === 'title')
-  const pictures = PICTURES[edition.of]
-  return {
-    id: `library:${edition.of.replace(/\s+/g, '-')}`,
-    of: edition.of,
-    title: edition.title,
-    by: head?.kind === 'title' ? head.by : '',
-    note: head?.kind === 'title' ? head.note : '',
-    chapters: edition.leaves.flatMap((leaf) => (leaf.kind === 'chapter' ? [{ id: leaf.id, title: leaf.title, words: begins(leaf.blocks) }] : [])),
-    tile: pictures?.tile ? addressOf(pictures.tile, base) : null,
-    hero: pictures?.hero ? addressOf(pictures.hero, base) : null,
-    tone: LIBRARY_TONES[n % LIBRARY_TONES.length]!,
-  }
+ * src/content/netflix.ts, and the window then begins again): the editions, and the PDFs the team has added. */
+const titlesOf = (): Title[] => {
+  const shelf: Shelved[] = SHELF.now ?? EDITIONS.map((edition) => ({ edition: edition.of }))
+  return shelf
+    .flatMap((one): Omit<Title, 'tone'>[] => {
+      const of = 'edition' in one ? one.edition : one.of
+      const pictures = PICTURES[of]
+      const drawn = { tile: pictures?.tile ? addressOf(pictures.tile, base) : null, hero: pictures?.hero ? addressOf(pictures.hero, base) : null }
+      if (!('edition' in one)) return [{ id: `library:${of.replace(/[^a-z0-9-]+/gi, '-')}`, of, title: one.title, by: one.by, note: one.note, chapters: [], pdf: one.pdf, ...drawn }]
+      // (an edition this build has: a live build has no stand-ins)
+      const edition = EDITIONS.find((each) => each.of === of)
+      if (!edition) return []
+      const head = edition.leaves.find((leaf) => leaf.kind === 'title')
+      return [
+        {
+          id: `library:${of.replace(/\s+/g, '-')}`,
+          of,
+          title: edition.title,
+          by: head?.kind === 'title' ? head.by : '',
+          note: head?.kind === 'title' ? head.note : '',
+          chapters: edition.leaves.flatMap((leaf) => (leaf.kind === 'chapter' ? [{ id: leaf.id, title: leaf.title, words: begins(leaf.blocks) }] : [])),
+          pdf: null,
+          ...drawn,
+        },
+      ]
+    })
+    .map((title, n) => ({ ...title, tone: LIBRARY_TONES[n % LIBRARY_TONES.length]! }))
+}
+
+/** A title that is a PDF, as Preview opens it: anyone's to read, fetched from where it is kept as it is opened. */
+const paperOf = (title: Title, pdf: string) => ({
+  id: `netflix:${title.of}`,
+  name: `${title.title}.pdf`,
+  preparedFor: null,
+  pages: {
+    kind: 'pdf' as const,
+    read: async (): Promise<Uint8Array | { error: 'missing' | 'offline' }> => {
+      try {
+        const res = await fetch(pdf)
+        return res.ok ? new Uint8Array(await res.arrayBuffer()) : { error: 'missing' }
+      } catch {
+        // (the demo's PDF too large to keep, from a visit before this one, is gone with it)
+        return { error: pdf.startsWith('blob:') ? 'missing' : 'offline' }
+      }
+    },
+  },
+  download: null,
 })
+
+/** The first page of each PDF, drawn as a picture, by its address: drawn once, the first time a tile asks for it. */
+const COVERS = new Map<string, Promise<string | null>>()
+function coverOf(pdf: string): Promise<string | null> {
+  let made = COVERS.get(pdf)
+  if (!made) {
+    made = (async () => {
+      try {
+        const res = await fetch(pdf)
+        if (!res.ok) return null
+        const doc = await openPdf(new Uint8Array(await res.arrayBuffer()))
+        try {
+          const page = await doc.getPage(1)
+          const at = page.getViewport({ scale: 1 })
+          const viewport = page.getViewport({ scale: Math.min(4, 720 / Math.max(at.width, at.height)) })
+          const canvas = Object.assign(document.createElement('canvas'), { width: Math.ceil(viewport.width), height: Math.ceil(viewport.height) })
+          await page.render({ canvas, viewport }).promise
+          return canvas.toDataURL('image/jpeg', 0.84)
+        } finally {
+          void doc.loadingTask.destroy()
+        }
+      } catch {
+        return null
+      }
+    })()
+    COVERS.set(pdf, made)
+  }
+  return made
+}
+/** A PDF's first page, once it is drawn. */
+function useCover(pdf: string | null): string | null {
+  const [cover, setCover] = useState<string | null>(null)
+  useEffect(() => {
+    if (!pdf) return
+    let live = true
+    void coverOf(pdf).then((made) => live && setCover(made))
+    return () => {
+      live = false
+    }
+  }, [pdf])
+  return pdf ? cover : null
+}
 
 /** Nothing here turns by itself while a check is looking (`?still`). */
 const QUIET = typeof window !== 'undefined' && isOn('still')
-const chaptersOf = (title: Title) => `${title.chapters.length} ${title.chapters.length === 1 ? 'chapter' : 'chapters'}`
+const chaptersOf = (title: Title) => (title.pdf ? 'PDF' : `${title.chapters.length} ${title.chapters.length === 1 ? 'chapter' : 'chapters'}`)
 /** Shuts a part of the window off from the pointer and the keyboard while something is open over it. */
 const inert = (on: boolean) => (on ? ({ inert: '' } as object) : null)
 
@@ -181,6 +264,11 @@ function NetflixToday() {
     unpop()
     // (one the store says is for members, to someone who is not logged in: they are asked to log in, as Read asked)
     if (costOf(title.title).state === 'locked') return askLogIn(null)
+    // (a PDF is read in Preview, which comes forward over this window: the home stays as it was behind it)
+    if (title.pdf) {
+      setInfo(null)
+      return openPaper(paperOf(title, title.pdf))
+    }
     last.current = title.id
     setInfo(null)
     setStart(at)
@@ -328,10 +416,13 @@ function NetflixToday() {
   )
 }
 
-/** A title's picture; where it has none, its colour. */
+/** A title's picture; where it has none, its colour. A PDF with no picture is its first page; and the large one of a
+ * title the team added, where it has none, is its tile's. */
 function Picture({ title, large }: { title: Title; large?: boolean }) {
-  const src = large ? title.hero : title.tile
-  return src ? <img className="nf-img" src={src} alt="" decoding="async" draggable={false} /> : <span className="nf-img nf-img--plain" style={{ '--nf-tone': title.tone } as CSSProperties} />
+  const given = large ? (title.hero ?? (title.pdf ? title.tile : null)) : title.tile
+  const cover = useCover(given ? null : title.pdf)
+  const src = given ?? cover
+  return src ? <img className="nf-img" src={src} alt="" decoding="async" draggable={false} data-cover={!given || undefined} /> : <span className="nf-img nf-img--plain" style={{ '--nf-tone': title.tone } as CSSProperties} />
 }
 
 /** Who made a title, and how long it is. */
@@ -372,7 +463,9 @@ function Tile({ title, says, tabIndex, onFocus, onPress, onHover, onRest }: Tile
         <Picture title={title} />
         <b className="nf-name">{title.title}</b>
       </span>
-      <span className="sr-only">, {says}. Opens here, to read</span>
+      <span className="sr-only">
+        , {says}. {title.pdf ? 'Opens in Preview, to read' : 'Opens here, to read'}
+      </span>
     </button>
   )
 }

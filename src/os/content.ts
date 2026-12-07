@@ -1,4 +1,4 @@
-import { changesIn, checkItems, itemsIn, newItem, sameItems, SAVES, type Collection, type Item, type Saved, type Value } from '../../store/shared/content'
+import { changesIn, checkItems, itemsIn, keepInBrowser, newItem, sameItems, SAVES, type Collection, type Item, type Saved, type Value } from '../../store/shared/content'
 import { collectionOf, COLLECTIONS } from '../../store/shared/lists'
 import { account, ACCOUNT_DEMO, isTeam } from './account'
 import type { AppId } from './apps'
@@ -64,6 +64,8 @@ export interface Content {
 }
 
 const LIVE = !ACCOUNT_DEMO
+// (the demo has no file store: a picture or a PDF uploaded in Settings is kept in this browser, in the list, os/upload.ts)
+if (!LIVE) keepInBrowser()
 /** The demo: what was saved in this browser, and its History. */
 const KEPT = 'shrug:content.v1'
 /** The real site: the saved lists the server last gave anybody. */
@@ -209,14 +211,22 @@ export function setList(id: string, items: Item[]) {
 }
 
 let made = 0
+const newId = () => `n${Date.now().toString(36)}${(made++).toString(36)}${Math.random().toString(36).slice(2, 6)}`
 /** A new thing at the foot of a list, with nothing in it yet: its id. Null where the list is full, or closed. */
 export function addItem(id: string): string | null {
+  return addItems(id, [{}])[0] ?? null
+}
+/** New things at the foot of a list, each with some of its fields given (the rest as a new thing has them): their
+ * ids. As many as there is room for; none where the list is closed. (Add Pictures…: one to each picture.) */
+export function addItems(id: string, given: readonly Record<string, Value>[]): string[] {
   const collection = collectionOf(id)
   const list = listOf(id)
-  if (!collection || collection.closed || list.length >= collection.most || !mine()) return null
-  const item = newItem(collection, `n${Date.now().toString(36)}${(made++).toString(36)}${Math.random().toString(36).slice(2, 6)}`)
-  setList(id, [...list, item])
-  return item.id
+  if (!collection || collection.closed || !mine()) return []
+  const room = Math.max(0, collection.most - list.length)
+  const fields = new Set(collection.fields.map((field) => field.id))
+  const items = given.slice(0, room).map((values) => ({ ...newItem(collection, newId()), ...Object.fromEntries(Object.entries(values).filter(([field]) => fields.has(field))) }) as Item)
+  if (items.length) setList(id, [...list, ...items])
+  return items.map((item) => item.id)
 }
 export const setField = (id: string, item: string, field: string, value: Value) => setList(id, listOf(id).map((one) => (one.id === item ? { ...one, [field]: value } : one)))
 export const setShown = (id: string, item: string, shown: boolean) => setList(id, listOf(id).map((one) => (one.id === item ? { ...one, shown } : one)))
