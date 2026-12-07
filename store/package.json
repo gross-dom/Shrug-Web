@@ -11,7 +11,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && node build.mjs",
     "build:demo": "tsc --noEmit && SHRUG_DEMO=1 node build.mjs",
-    "test": "node tests/run.mjs && node tests/event.mjs && node tests/wall.mjs && node tests/dashboard.mjs && node tests/settings.mjs && node tests/content.mjs && node tests/catalogue.mjs && node tests/products.mjs && node tests/importers.mjs && node tests/upload.mjs && node tests/documents.mjs"
+    "test": "node tests/run.mjs && node tests/event.mjs && node tests/wall.mjs && node tests/dashboard.mjs && node tests/settings.mjs && node tests/content.mjs && node tests/catalogue.mjs && node tests/products.mjs && node tests/importers.mjs && node tests/upload.mjs && node tests/documents.mjs && node tests/domains.mjs"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.2",
