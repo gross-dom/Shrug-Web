@@ -581,14 +581,45 @@ export function ItemsBox({ id, open, within, from: section, nested }: { id: stri
         </p>
       )}
       {folds && kids.filter((kid) => !collectionOf(kid.collection.id)?.under).map((kid) => <Loose key={kid.collection.id} list={id} kid={kid.collection} field={kid.field} open={open} />)}
-      {!nested && (
-        <p className="sets-note">
-          {collection.note ? `${collection.note} ` : ''}
-          {folds ? 'Open one out to see what is in it. ' : ''}
-          {pictured ? 'Pictures can be dropped on the list too. ' : ''}
-          Drag a row, or use its arrows, to re-arrange. Tick rows to move or delete several at once. Open one to change it.
-        </p>
+      {/* (only what a list has to say of itself: how its rows are worked was said under every list until 8 Dec, when
+          Dom asked for the explainers to go, list by list) */}
+      {!nested && collection.note && <p className="sets-note">{collection.note}</p>}
+    </section>
+  )
+}
+
+/** A list that is one thing (store/shared/content.ts, `single`): something of the app's own that is set once.
+ * Its fields in a box, in the app's pane; changed, it waits for Save as any list does. */
+export function SingleBox({ id }: { id: string }) {
+  const collection = collectionOf(id)!
+  const { items } = useList(id)
+  const head = useId()
+  const item = items[0]
+  if (!item) return null
+  const fields = collection.fields.filter((field) => !field.quiet || item[field.id] !== '')
+  const short = fields.filter((field) => field.kind !== 'long')
+  const long = fields.filter((field) => field.kind === 'long')
+  const set = (field: string) => (value: Value) => setField(id, item.id, field, value)
+  return (
+    <section className="sets-items" data-sets-single={id} aria-labelledby={head}>
+      <header className="sets-items__head">
+        <h3 id={head} className="sets-sub">
+          {collection.name}
+        </h3>
+      </header>
+      {short.length > 0 && (
+        <div className="sets-box">
+          {short.map((field) => (
+            <FieldRow key={field.id} field={field} value={item[field.id] as Value} set={set(field.id)} also={(values) => Object.entries(values).forEach(([other, value]) => setField(id, item.id, other, value))} />
+          ))}
+        </div>
       )}
+      {long.map((field) => (
+        <div key={field.id} className="sets-box">
+          <FieldRow field={field} value={item[field.id] as Value} set={set(field.id)} />
+        </div>
+      ))}
+      {collection.note && <p className="sets-note">{collection.note}</p>}
     </section>
   )
 }
@@ -614,9 +645,10 @@ function Words({ field, value, set, labelled }: { field: Field; value: string; s
   return <textarea ref={area} className="sets-words" aria-labelledby={labelled} data-sets-field={field.id} value={value} placeholder={field.placeholder} spellCheck onChange={(e) => set(e.target.value)} />
 }
 
-/** The field that says which of another list's things this one is filed under: a pop-up of them, and a way to
- * the one it is under (Dom, 7 Dec: "Add 'Shown in' and a link to the vertical it's a part of"). */
-function RefRow({ field, value, set, go }: { field: Field; value: Value; set: (value: Value) => void; go?: (list: string, item: string) => void }) {
+/** The field that says which of another list's things this one is filed under: a pop-up of them (Dom, 7 Dec:
+ * "Add 'Shown in' and a link to the vertical it's a part of"; and on 8 Dec, "Remove the 'open' button next to
+ * Shown in": the list's own row still leads to the vertical). */
+function RefRow({ field, value, set }: { field: Field; value: Value; set: (value: Value) => void }) {
   const label = useId()
   const sections = useSections(field.list)
   const parent = collectionOf(field.list)
@@ -634,11 +666,6 @@ function RefRow({ field, value, set, go }: { field: Field; value: Value; set: (v
           </span>
         )}
       </span>
-      {now && go && (
-        <button type="button" className="sets-btn sets-goto" data-sets-goto={now.id} onClick={() => go(field.list!, now.id)}>
-          Open
-        </button>
-      )}
       <span className="sets-pop">
         <span className="sets-pop__says" aria-hidden>
           {now?.name ?? (value === '' ? (field.none ?? '—') : 'Removed')}
@@ -665,9 +692,8 @@ function RefRow({ field, value, set, go }: { field: Field; value: Value; set: (v
 }
 
 /** One field of a thing: its name at the left and its control at the right; or, for paragraphs, its name above them.
- * `go` opens the section it is filed under; `also` sets the thing's other fields (an uploaded picture's size, and
- * its small copy). */
-function FieldRow({ field, value, set, go, also }: { field: Field; value: Value; set: (value: Value) => void; go?: (list: string, item: string) => void; also?: (values: Record<string, Value>) => void }) {
+ * `also` sets the thing's other fields (an uploaded picture's size, and its small copy). */
+function FieldRow({ field, value, set, also }: { field: Field; value: Value; set: (value: Value) => void; also?: (values: Record<string, Value>) => void }) {
   const label = useId()
   // (data an importer filled in, a post read from X, say: it is not a field of the form, and is not shown)
   if (field.kind === 'data') return null
@@ -697,7 +723,7 @@ function FieldRow({ field, value, set, go, also }: { field: Field; value: Value;
         </span>
       </div>
     )
-  if (field.kind === 'ref') return <RefRow field={field} value={value} set={set} go={go} />
+  if (field.kind === 'ref') return <RefRow field={field} value={value} set={set} />
   if (field.kind === 'switch')
     return (
       <div className="sets-row sets-field">
@@ -876,8 +902,10 @@ export function ItemPane({ list, item: itemId, back, from, open }: { list: strin
     if (!item) back()
   }, [item, back])
   if (!item) return null
-  const short = collection.fields.filter((field) => field.kind !== 'long')
-  const long = collection.fields.filter((field) => field.kind === 'long')
+  // (a field few things have is shown only where it holds something: store/shared/content.ts, `quiet`)
+  const fields = collection.fields.filter((field) => !field.quiet || item[field.id] !== '')
+  const short = fields.filter((field) => field.kind !== 'long')
+  const long = fields.filter((field) => field.kind === 'long')
   return (
     <section className="sets-pane" data-sets-pane="item" data-sets-editing={item.id} aria-labelledby="sets-item">
       <button type="button" className="sets-back" onClick={back}>
@@ -893,7 +921,7 @@ export function ItemPane({ list, item: itemId, back, from, open }: { list: strin
       {short.length > 0 && (
         <div className="sets-box">
           {short.map((field) => (
-            <FieldRow key={field.id} field={field} value={item[field.id] as Value} set={(value) => setField(list, item.id, field.id, value)} go={(to, one) => open(to, one)} also={(values) => Object.entries(values).forEach(([other, value]) => setField(list, item.id, other, value))} />
+            <FieldRow key={field.id} field={field} value={item[field.id] as Value} set={(value) => setField(list, item.id, field.id, value)} also={(values) => Object.entries(values).forEach(([other, value]) => setField(list, item.id, other, value))} />
           ))}
         </div>
       )}
@@ -910,7 +938,6 @@ export function ItemPane({ list, item: itemId, back, from, open }: { list: strin
           <Switch on={item.shown} label="Shown on the site" name="shown" set={(on) => setShown(list, item.id, on)} />
         </div>
       </div>
-      <p className="sets-note">{sectioned ? 'Off, it is kept here and nobody is shown it, nor what is filed under it.' : 'Off, it is kept here and nobody is shown it: a way to prepare one out of sight.'}</p>
       <div className="sets-box">
         <div className="sets-row">
           <span className="sets-row__name">{there ? 'See it in the app' : 'The app is not on the desk as it stands'}</span>

@@ -64,3 +64,20 @@
   min-height: 132px;
   margin-top: 12px;
 }
+
+/* (the two lines of the example, set as lines: one message, then the next person's on a line of its own) */
+.sets-sheet__example {
+  margin: 10px 0 0;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.04);
+  font: inherit;
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--ss-text);
+  white-space: pre-wrap;
+}
+
+.os[data-theme='dark'] .sets-sheet__example {
+  background: rgba(255, 255, 255, 0.06);
+}

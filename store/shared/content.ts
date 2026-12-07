@@ -54,6 +54,9 @@ export interface Field {
   hint?: string
   /** What the empty field shows. */
   placeholder?: string
+  /** The form shows it only where it holds something: a field few things have, kept for those that do (the
+   * words printed on a wallpaper; Dom, 8 Dec: "I don't think we need the 'words on it' section unless it's relevant"). */
+  quiet?: boolean
   /** What a new thing begins with here, where an empty field would be no use to begin from (a number, a choice). */
   start?: Value
   /** It is here to tell the thing by, and is not set in Settings: the form shows it as plain words. (Only for a
@@ -130,6 +133,11 @@ export interface Collection {
   /** A list that is mostly pictures: its picture field, which "Add Pictures…" fills, one new thing to each
    * picture chosen, named from its file. */
   pictures?: string
+  /** The list is one thing, and always one: something of the app's own that is set once (what its playlist is
+   * called, whether Mail asks for its password; Dom, 8 Dec: "we should just have a single answer that's
+   * editable"). Settings draws its fields in the app's pane as a box of their own, with no row to open, add,
+   * hide or delete. It says `most: 1`, `least: 1` and `closed` as well, so that nothing else can make it more. */
+  single?: boolean
 }
 
 export type Value = string | number | boolean

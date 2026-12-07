@@ -15,7 +15,7 @@ import { useStore } from '../os/store'
 import { focusWindow, openApp } from '../os/wm'
 import { EraNotYet } from './EraNotYet'
 import { folded } from './fold'
-import { Asking, ItemPane, ItemsBox } from './settings-items'
+import { Asking, ItemPane, ItemsBox, SingleBox } from './settings-items'
 import { Importing } from './settings-importers'
 // (the store's products, kept in Airtable: settings-products.tsx)
 import { ProductPane, ProductsBox, type ProductOpen } from './settings-products'
@@ -209,9 +209,10 @@ function AppPane({ id, show }: { id: AppId; show: (pane: Pane) => void }) {
       </div>
       {lists
         .filter((collection) => apart.includes(collection.id))
-        .map((collection) => (
-          <ItemsBox key={collection.id} id={collection.id} open={(list, item, from) => show({ list, item, from })} />
-        ))}
+        .map((collection) =>
+          // (a list that is one thing, the app's own settings, is a box of its fields: store/shared/content.ts, `single`)
+          collection.single ? <SingleBox key={collection.id} id={collection.id} /> : <ItemsBox key={collection.id} id={collection.id} open={(list, item, from) => show({ list, item, from })} />,
+        )}
       {/* (the store's products: WS, Own, Read and .VIP) */}
       {isProductApp(id) && <ProductsBox app={id} open={show} />}
       {!lists.length && !isProductApp(id) && (

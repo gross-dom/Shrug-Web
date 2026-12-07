@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
-import { addMessages, addPdfNote, addTweet, DEMO, importNotion, LINES, messagesIn, NOTES, POSTS, roomForMessages, type Found, type Message, type Said } from '../os/importers'
+import { addMessages, addTweet, DEMO, importNotion, LINES, messagesIn, POSTS, roomForMessages, type Found, type Message, type Said } from '../os/importers'
 import type { Value } from '../os/content'
 import { createStore, useStore } from '../os/store'
 import '../styles/desk/settings-importers.css'
@@ -7,7 +7,6 @@ import '../styles/desk/settings-importers.css'
 // Settings' importers, as the window has them (os/importers.ts says what each does; Dom, 7 Dec). Each is a button
 // beside a list's Add, and a small sheet over the window as the Mac puts one up: one field, and one thing to do.
 //   Hall of Fame   "+ Add Tweet…"   a post's link → Add → the post first in the list, opened
-//   Notes          "Import PDF…"    a PDF chosen → a new note, filled in from it, opened
 //   Messages       "Add Several…"   under a conversation: messages typed or pasted, one to a line as "Name: message"
 //                  "From Notion…"   a published Notion page's link → the messages found, and how many → "Add N
 //                                   Messages" (`ImportMessages`); both put them at the foot of that conversation
@@ -108,7 +107,10 @@ function SeveralSheet({ conversation }: { conversation: string }) {
   return (
     <SheetBox name="several" title="Add Several Messages" away={away} onSubmit={() => n > 0 && !nameless && put(conversation, found)}>
       <p className="sets-ask__words">Type or paste them, one message to a line, each as “Name: message”. A line with no name is the next message from whoever spoke last. “Shrug” is Shrug’s own.</p>
-      <textarea className="sets-words sets-sheet__words" aria-label="The messages, one to a line" placeholder={'Name: what they said\nAnother name: their reply'} spellCheck data-sets-sheet-several value={text} onChange={(e) => setText(e.target.value)} />
+      {/* (Dom, 8 Dec: "Show that Another Name needs to be on a line down in the message box". The box's own grey
+          words cannot: Safari sets a placeholder's two lines as one. So the two lines are shown, as lines, over it) */}
+      <pre className="sets-sheet__example" aria-label="For example" data-sets-sheet-example>{'Name: what they said\nAnother name: their reply'}</pre>
+      <textarea className="sets-words sets-sheet__words" aria-label="The messages, one to a line" placeholder="Name: what they said" spellCheck data-sets-sheet-several value={text} onChange={(e) => setText(e.target.value)} />
       {n > 0 && !nameless && (
         <ol className="sets-sheet__list" data-sets-sheet-found>
           {found.map((one, i) => (
@@ -158,8 +160,6 @@ export function Importing() {
 
 /** The buttons beside a list's Add, for the lists that have an importer: none for the rest. */
 export function ImportButtons({ id, open, begun }: { id: string; open: (item: string) => void; begun?: Record<string, Value> }) {
-  const file = useRef<HTMLInputElement>(null)
-  const [reading, setReading] = useState(false)
   if (id === POSTS)
     return (
       <button type="button" className="sets-btn" data-sets-import="tweet" onClick={() => importing.set({ kind: 'tweet', then: open, begun })}>
@@ -181,26 +181,8 @@ export function ImportButtons({ id, open, begun }: { id: string; open: (item: st
       </>
     )
   }
-  if (id !== NOTES) return null
-  const chosen = async (picked: File | undefined) => {
-    if (!picked) return
-    setReading(true)
-    const got = await addPdfNote(picked, begun)
-    setReading(false)
-    if (file.current) file.current.value = ''
-    if (!got.ok) return importing.set({ kind: 'said', title: 'That PDF could not be imported', words: got.problem })
-    open(got.id)
-    if (got.cut) importing.set({ kind: 'said', title: 'The PDF was longer than a note', words: `The start of it is in the new note. About ${got.cut.toLocaleString('en-US')} words at the end were left out, and the note says so at its foot. Check it, then Save.` })
-  }
-  return (
-    <>
-      <button type="button" className="sets-btn" data-sets-import="pdf" disabled={reading} onClick={() => file.current?.click()}>
-        {reading ? 'Reading…' : 'Import PDF…'}
-      </button>
-      {/* (the PDF is read here, in this browser: nothing is uploaded) */}
-      <input ref={file} type="file" accept="application/pdf,.pdf" hidden aria-hidden tabIndex={-1} data-sets-import-file onChange={(e) => void chosen(e.target.files?.[0])} />
-    </>
-  )
+  // (Notes had "Import PDF…" here until 8 Dec: Dom, "Remove Import PDF")
+  return null
 }
 
 /** Messages from a Notion page, for whoever lists a conversation's messages (Dom, 7 Dec: "if it's not on iMessage it
