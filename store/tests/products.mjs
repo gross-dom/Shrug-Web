@@ -163,7 +163,7 @@ check('one of the team is sent every chair, piece of art and book, hidden ones t
 check('…read now, once, and not from a moment ago', same(got.asked.filter((one) => one.endsWith('products')), ['GET products']), JSON.stringify(got.asked))
 check('…and told he is not an Owner, and that the three new columns are not made yet', got.body.owner === false && same(got.body.columns, { usePictures: false, colour: false, finish: false }), JSON.stringify([got.body.owner, got.body.columns]))
 const chairNow = fieldsOf(got, chair.id)
-check('a row is sent as its fields: prices in dollars, options as a list, words as words, empty as empty', same(chairNow, { name: 'Workspace, Matte Leather', status: 'Available', description: 'A solid black.', vipPrice: 1000, msrp: 1200, floor: 500, points: null, postage: 70, options: ['Standard', 'Tall'], material: '', size: '', shipsIn: '', shipsOn: '', editionOf: null, left: null, limited: false, link: '', by: '', collection: '', group: '', usePictures: false, colour: '', finish: '' }), JSON.stringify(chairNow))
+check('a row is sent as its fields: prices in dollars, options as a list, words as words, empty as empty', same(chairNow, { name: 'Workspace, Matte Leather', status: 'Available', description: 'A solid black.', vipPrice: 1000, msrp: 1200, floor: 500, points: null, postage: 70, options: ['Standard', 'Tall'], material: '', size: '', shipsIn: '', shipsOn: '', editionOf: null, left: null, limited: false, link: '', by: '', collection: '', group: '', section: '', usePictures: false, colour: '', finish: '' }), JSON.stringify(chairNow))
 check('…with its kind, who sees it (said, not set) and its pictures, each by its id', same(got.body.products[1].visibleTo, ['Everyone']) && got.body.products[1].kind === 'Art' && same(got.body.products[1].pictures, [{ id: 'attOLD0000000001', url: 'https://files.example.test/old.jpg', small: 'https://files.example.test/old.jpg', name: 'old.jpg' }]), JSON.stringify(got.body.products[1]))
 got = await ask('olive', 'GET', undefined, '?app=workspace')
 check('an app is sent its own: WS its chairs, and an Owner is told she is one', got.status === 200 && same(got.body.products.map((p) => p.id), [chair.id, hidden.id]) && got.body.owner === true, got.text)
@@ -341,6 +341,20 @@ airtableSays.busy = 0
   sea.fields[P.picture] = []
   check('…which counts only where it has pictures', !('ownPictures' in made.catalogue.productOf(sea)))
   check('with no such columns, no row says any of it', !('colour' in (await now).catalogue.productOf(sea)) && !('ownPictures' in (await now).catalogue.productOf(sea)))
+}
+
+// ---- How a product stands (Dom, 8 Dec: "Available means now, On Demand means 2-3 weeks"). On Demand is Status
+// Available with Ships in "2–3 weeks", so that the older site that reads the same base reads nothing new
+{
+  const { catalogue } = await now
+  door = (await now).api
+  const smurf = rec(T.products, { [P.name]: 'Workspace, Smurf', [P.kind]: 'Chair', [P.status]: 'Available', [P.visibleTo]: ['Everyone'], [P.vipPrice]: 1100, [P.place]: 40 })
+  check('a chair of the sixteen more colours whose row says nothing of itself is made to order, as the site has always said', catalogue.productOf(smurf)?.shipsIn === '2–3 weeks' && !('section' in catalogue.productOf(smurf)) && !('shipsIn' in catalogue.productOf(row(chair))), JSON.stringify(catalogue.productOf(smurf)))
+  got = await update('ed', smurf.id, { status: 'Available', shipsIn: '', section: 'Secondary' }, { status: 'Available', shipsIn: '', section: '' })
+  check('…and once its row has a Section, its row says how it stands: Available, with Ships in empty, is had now', got.status === 200 && row(smurf).fields[P.section] === 'Secondary' && !(P.shipsIn in row(smurf).fields) && !('shipsIn' in catalogue.productOf(row(smurf))) && catalogue.productOf(row(smurf)).section === 'Secondary', got.text)
+  got = await update('ed', smurf.id, { shipsIn: '2–3 weeks' }, { shipsIn: '' })
+  check('…and On Demand is Available with Ships in “2–3 weeks”, which the store says where “Available now” would be', got.status === 200 && row(smurf).fields[P.status] === 'Available' && catalogue.productOf(row(smurf)).shipsIn === '2–3 weeks', got.text)
+  tables[T.products] = tables[T.products].filter((r) => r !== smurf)
 }
 
 rmSync(out, { recursive: true, force: true })

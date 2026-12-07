@@ -1,9 +1,9 @@
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, ChevronRight, Plus, X } from 'lucide-react'
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, ChevronRight, X } from 'lucide-react'
 import { useEffect, useId, useMemo, useRef, useState, type ChangeEvent, type KeyboardEvent } from 'react'
 import { FINISH_WORDS } from '../../store/shared/colors'
-import { blankFields, FIELDS, FINISHES, fieldOf, OWNERS_ONLY, PRODUCT_APPS, sameValue, STATUSES, type EditableProduct, type FieldKey, type ProductApp, type ProductFields } from '../../store/shared/products'
+import { blankFields, FIELDS, FINISHES, fieldOf, OWNERS_ONLY, PRODUCT_APPS, sameValue, STANDINGS, standingFields, standingOf, standingsFor, STATUSES, type EditableProduct, type FieldKey, type ProductApp, type ProductFields, type Standing } from '../../store/shared/products'
 import type { Kind } from '../../store/shared/rules'
-import { paintIdOf, ALL_PAINTS } from '../data/workspace'
+import { builtGroupOf, paintIdOf, ALL_PAINTS } from '../data/workspace'
 import { account, ACCOUNT_DEMO, isOwner } from '../os/account'
 import { APPS } from '../os/apps'
 import { addPicture, createProduct, hasField, loadProducts, orderProducts, products, saveProduct, setHidden, setPictures, type Outcome } from '../os/products'
@@ -31,9 +31,9 @@ const ONE: Partial<Record<Kind, string>> = { Chair: 'chair', Art: 'piece', Book:
 const KEPT_THERE = 'Products are kept in Airtable. A change here is saved there, and a change there shows here.'
 
 const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 2, minimumFractionDigits: 0 })
-/** What is said under a product's name in the list: its price and how it stands. */
+/** What is said under a product's name in the list: its price, how it stands, and how many are in stock where that is counted. */
 const lineOf = (product: EditableProduct) =>
-  [product.fields.vipPrice !== null ? money.format(product.fields.vipPrice) : product.fields.link ? 'Bought elsewhere' : '', product.fields.status === 'Hidden' ? '' : product.fields.status, product.fields.options.length ? `${product.fields.options.length} option${product.fields.options.length === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ')
+  [product.fields.vipPrice !== null ? money.format(product.fields.vipPrice) : product.fields.link ? 'Bought elsewhere' : '', product.fields.status === 'Hidden' ? '' : standingOf(product.kind, product.fields), product.fields.left !== null ? `${product.fields.left} in stock` : ''].filter(Boolean).join(' · ')
 
 /** A chair's paint, as the list's little swatch shows it: its own Colour, or the built-in color of its name. */
 const paintOf = (product: EditableProduct) => (product.kind !== 'Chair' ? null : product.fields.colour || (ALL_PAINTS.find((paint) => paint.id === paintIdOf(product.fields.name))?.color ?? null))
@@ -272,16 +272,18 @@ function numbered(key: FieldKey, value: unknown): unknown {
   return Number.isFinite(n) && /^-?\d*\.?\d+$|^-?\d+\.$/.test(said) ? n : value
 }
 
-/** The fields a form shows for a kind, in its boxes. */
+/** The fields a form shows for a kind, in its boxes. (Dom, 8 Dec, of WS and then of Own and Read "to match":
+ * "Remove variations", "Remove "Ships in"… Remove details. Remove Edition. Add Quantity", and "Remove mentions of
+ * Points for now". Those columns stay in Airtable, and the stores still read them: they are only not in the
+ * form. Ships in is how a product stands, in the Status pop-up: `standingFields`, shared/products.ts.) A book
+ * keeps who it is by and where it is bought, which say whether it is Shrug's or a Third Party's. */
 function boxesFor(kind: Kind): { name?: string; keys: FieldKey[] }[] {
   return [
-    { keys: ['name', 'status'] },
+    { keys: ['name', 'status', 'left'] },
     { keys: ['description'] },
-    { name: 'Price', keys: ['vipPrice', 'msrp', 'floor', 'postage', 'points'] },
+    { name: 'Price', keys: ['vipPrice', 'msrp', 'floor', 'postage'] },
     ...(kind === 'Chair' ? [{ name: 'Colour', keys: ['colour', 'finish'] as FieldKey[] }] : []),
-    { name: kind === 'Chair' ? 'Variations' : 'Options', keys: ['options'] },
-    { name: 'Details', keys: [...(kind === 'Book' ? (['by', 'link'] as FieldKey[]) : []), 'material', 'size', 'shipsIn', 'shipsOn', ...(kind === 'Art' ? (['collection'] as FieldKey[]) : [])] },
-    { name: 'Edition', keys: ['editionOf', 'left', 'limited'] },
+    ...(kind === 'Book' ? [{ name: 'Author and Link', keys: ['by', 'link'] as FieldKey[] }] : []),
   ]
 }
 
@@ -289,16 +291,15 @@ function boxesFor(kind: Kind): { name?: string; keys: FieldKey[] }[] {
 const HINTS: Partial<Record<FieldKey, string>> = {
   vipPrice: 'What a member pays, in dollars.',
   msrp: 'What someone not logged in pays, where that is more.',
-  floor: 'The least that is paid in dollars.',
-  points: 'Read only where there is no VIP price.',
+  // (Dom, 8 Dec, in these words)
+  floor: 'The least that is paid in dollars after using points.',
   colour: 'As six figures after #: #ff302c. A chair of a new colour is drawn in it.',
   link: 'For a book that is bought elsewhere: its page there.',
-  shipsIn: 'Said where “Available now” would be: “2–3 weeks”.',
-  left: 'Empty: no limit.',
+  left: 'How many are in stock. Empty: no limit.',
 }
 
 /** One field of the form, its name at the left and its control at the right, as settings-items.tsx draws one. */
-function FieldRow({ id, value, set, locked, problem }: { id: FieldKey; value: unknown; set: (value: unknown) => void; locked: boolean; problem: string | null }) {
+function FieldRow({ id, value, set, locked, problem, offered }: { id: FieldKey; value: unknown; set: (value: unknown) => void; locked: boolean; problem: string | null; /** For Status: the standings offered, in place of every Status there is. */ offered?: { id: string; name: string }[] }) {
   const spec = FIELDS[id]
   const label = useId()
   const under = (problem || HINTS[id]) && (
@@ -319,7 +320,7 @@ function FieldRow({ id, value, set, locked, problem }: { id: FieldKey; value: un
       </div>
     )
   if (spec.kind === 'status' || spec.kind === 'finish') {
-    const choices = spec.kind === 'status' ? STATUSES.map((one) => ({ id: one as string, name: one as string })) : [{ id: '', name: 'None' }, ...FINISHES.map((one) => ({ id: one as string, name: FINISH_WORDS[one] }))]
+    const choices = spec.kind === 'status' ? (offered ?? STATUSES.map((one) => ({ id: one as string, name: one as string }))) : [{ id: '', name: 'None' }, ...FINISHES.map((one) => ({ id: one as string, name: FINISH_WORDS[one] }))]
     // (a status Airtable has that is not one of these is said as it is, and is not one to choose)
     const said = choices.find((choice) => choice.id === value)?.name ?? String(value || '—')
     return (
@@ -357,7 +358,6 @@ function FieldRow({ id, value, set, locked, problem }: { id: FieldKey; value: un
         {under}
       </div>
     )
-  if (spec.kind === 'list') return <OptionsRow id={id} values={(value as string[]) ?? []} set={set} locked={locked} under={under} label={label} />
   const number = spec.kind === 'money' || spec.kind === 'count'
   return (
     <div className="sets-row sets-field sets-field--typed">
@@ -385,41 +385,6 @@ function FieldRow({ id, value, set, locked, problem }: { id: FieldKey; value: un
         </span>
         {under}
       </span>
-    </div>
-  )
-}
-
-/** A list of words, each a choice a buyer picks one of: a row each, an x to take one away, and a way to add one. */
-function OptionsRow({ id, values, set, locked, under, label }: { id: FieldKey; values: string[]; set: (value: unknown) => void; locked: boolean; under: React.ReactNode; label: string }) {
-  const last = useRef<HTMLInputElement>(null)
-  const [added, setAdded] = useState(0)
-  useEffect(() => {
-    if (added) last.current?.focus()
-  }, [added])
-  return (
-    <div className="sets-field sets-field--long" data-sets-product-field={id}>
-      <span id={label} className="sets-field__name">
-        Each a choice the buyer picks one of
-      </span>
-      {values.length > 0 && (
-        <ul className="sets-prod__options" aria-labelledby={label}>
-          {values.map((one, n) => (
-            <li key={n} className="sets-prod__option">
-              <input ref={n === values.length - 1 ? last : undefined} className="sets-input" type="text" aria-label={`Option ${n + 1}`} data-sets-option={n} value={one} disabled={locked} onChange={(e) => set(values.map((was, at) => (at === n ? e.target.value : was)))} />
-              <button type="button" className="sets-move sets-item__x" aria-label={`Remove “${one || `option ${n + 1}`}”`} data-sets-option-x={n} disabled={locked} onClick={() => set(values.filter((_, at) => at !== n))}>
-                <X size={14} strokeWidth={2.2} aria-hidden />
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      <span>
-        <button type="button" className="sets-btn" data-sets-option-add disabled={locked} onClick={() => (set([...values, '']), setAdded((n) => n + 1))}>
-          <Plus size={12} strokeWidth={2.4} aria-hidden style={{ marginRight: 4, verticalAlign: -1 }} />
-          Add option
-        </button>
-      </span>
-      {under}
     </div>
   )
 }
@@ -558,9 +523,14 @@ export function ProductPane({ open, back, opened }: { open: ProductOpen; back: (
           <div key={box.name ?? keys.join(' ')}>
             {box.name && <h3 className="sets-sub sets-prod__sub">{box.name}</h3>}
             <div className="sets-box">
-              {keys.map((key) => (
-                <FieldRow key={key} id={key} value={draft[key]} locked={lockedOf(key)} problem={problems[key] ?? null} set={(value) => setDraft((now) => ({ ...now, [key]: value }))} />
-              ))}
+              {keys.map((key) =>
+                key === 'status' ? (
+                  // (how it stands: Available, On Demand, and for a piece or a book Pre-order. Each writes Status and Ships in)
+                  <FieldRow key={key} id={key} value={standingOf(kind, draft)} offered={standingsFor(kind).map((one) => ({ id: one, name: STANDINGS[one] }))} locked={lockedOf(key)} problem={problems.status ?? problems.shipsIn ?? null} set={(value) => setDraft((now) => (typeof value === 'string' && value in STANDINGS ? { ...now, ...standingFields(kind, now, value as Standing, builtGroupOf(now.name)) } : now))} />
+                ) : (
+                  <FieldRow key={key} id={key} value={draft[key]} locked={lockedOf(key)} problem={problems[key] ?? null} set={(value) => setDraft((now) => ({ ...now, [key]: value }))} />
+                ),
+              )}
             </div>
             {box.name === 'Price' && !owner && <p className="sets-note">Only an Owner can change what a product costs.</p>}
           </div>

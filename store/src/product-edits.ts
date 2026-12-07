@@ -1,4 +1,4 @@
-import { blankFields, type EditableProduct, type Picture, type ProductFields } from '../shared/products'
+import { blankFields, shipsInOf, type EditableProduct, type Picture, type ProductFields } from '../shared/products'
 import type { Kind, Product, Status } from '../shared/rules'
 
 // The demo's products as Settings has changed them. In the demo there is no Airtable and no server: the
@@ -78,6 +78,7 @@ export function editableOf(product: Product): EditableProduct {
     by: product.by ?? '',
     collection: product.collection ?? '',
     group: product.group ?? '',
+    section: product.section ?? '',
     usePictures: !!product.ownPictures,
     colour: product.colour ?? '',
     finish: product.finish ?? '',
@@ -108,13 +109,14 @@ function productOf(base: Product, edit: { fields: ProductFields; pictures: Pictu
     options: [...f.options],
     material: f.material || undefined,
     size: f.size || undefined,
-    shipsIn: f.shipsIn || null,
+    shipsIn: shipsInOf(base.kind, f) || null,
     shipsOn: f.shipsOn || null,
     editionOf: f.editionOf,
     left: f.left,
     limited: f.limited,
     collection: f.collection || null,
     group: f.group || base.group,
+    section: f.section || undefined,
     picture: urls[0] ?? null,
     pictures: urls,
     colour: f.colour || undefined,

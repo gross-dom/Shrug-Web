@@ -26,6 +26,7 @@
 // more: every color the chair comes in has a name.)
 
 import { MORE_COLORS, type Finish } from '../../store/shared/colors'
+import type { Group } from '../../store/shared/products'
 
 export interface Paint {
   id: string
@@ -91,6 +92,10 @@ export function paintIdOf(name: string): string | null {
   const said = name.trim().toLowerCase()
   return ALL_PAINTS.find((paint) => `workspace, ${paint.name.toLowerCase()}` === said)?.id ?? OLD_NAMES[said] ?? null
 }
+
+/** The group a chair is in where its row says none (Products → Section empty): the eight the studio opens on are
+ * Priority, and the rest Secondary (Dom, 8 Dec: "Break out products into Priority 8 and Secondary 16"). */
+export const builtGroupOf = (name: string): Group => (PAINTS.some((paint) => paint.id === paintIdOf(name)) ? 'Priority' : 'Secondary')
 
 /** The store's chair in a color: by the demo's id, or by its name. */
 export function chairIn<P extends { id: string; name: string; kind?: string }>(products: readonly P[], paint: Paint): P | null {

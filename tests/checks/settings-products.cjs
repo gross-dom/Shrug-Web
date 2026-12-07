@@ -103,14 +103,17 @@ const AXE = (() => {
   // ---- A chair's form, and a change saved at once
   await pane(p, 'workspace')
   await open(p, 'workspace', CHAIR)
-  const form = { name: await field(p, 'name').inputValue(), status: await field(p, 'status').inputValue(), price: await field(p, 'vipPrice').inputValue(), msrp: await field(p, 'msrp').inputValue(), options: await p.locator(`${FORM} [data-sets-option-add]`).count(), colour: await field(p, 'colour').count(), finish: await field(p, 'finish').count(), add: await p.locator(`${FORM} [data-sets-picture-add]`).count() }
-  check('a chair opens to its fields: its name, its status as a choice, its prices, its variations, its colour and finish, and its pictures', form.name === 'Workspace, Matte Leather' && form.status === 'Available' && form.price === '1000' && form.msrp === '1200' && form.options === 1 && form.colour === 1 && form.finish === 1 && form.add === 1, JSON.stringify(form))
+  const form = { name: await field(p, 'name').inputValue(), status: await field(p, 'status').inputValue(), price: await field(p, 'vipPrice').inputValue(), msrp: await field(p, 'msrp').inputValue(), quantity: await field(p, 'left').count(), colour: await field(p, 'colour').count(), finish: await field(p, 'finish').count(), add: await p.locator(`${FORM} [data-sets-picture-add]`).count() }
+  check('a chair opens to its fields: its name, its status as a choice, its quantity, its prices, its colour and finish, and its images', form.name === 'Workspace, Matte Leather' && form.status === 'Available' && form.price === '1000' && form.msrp === '1200' && form.quantity === 1 && form.colour === 1 && form.finish === 1 && form.add === 1, JSON.stringify(form))
+  // (Dom, 8 Dec: "Remove variations", "Remove "Ships in"… Remove details. Remove Edition. Add Quantity", and of Own and Read "Remove mentions of Points for now")
+  const gone = await p.evaluate((FORM) => ({ fields: ['points', 'options', 'shipsIn', 'shipsOn', 'material', 'size', 'editionOf', 'limited', 'collection'].filter((key) => document.querySelector(`${FORM} [data-sets-product-field="${key}"]`)), boxes: [...document.querySelectorAll(`${FORM} .sets-prod__sub`)].map((h) => h.textContent.trim()), points: /points/i.test([...document.querySelectorAll(`${FORM} .sets-field__name, ${FORM} .sets-row__name, ${FORM} .sets-note, ${FORM} .sets-lede`)].map((el) => el.textContent).join(' ')), floor: [...document.querySelectorAll(`${FORM} .sets-field`)].find((el) => el.querySelector('[data-sets-product-field="floor"]'))?.querySelector('.sets-field__under')?.textContent.trim(), quantity: [...document.querySelectorAll(`${FORM} .sets-field`)].find((el) => el.querySelector('[data-sets-product-field="left"]'))?.textContent.trim(), statuses: [...document.querySelectorAll(`${FORM} [data-sets-product-field="status"] option`)].map((o) => `${o.value}=${o.textContent.trim()}`) }), FORM)
+  check('…and none of Points, variations, Ships in, the details or the edition: the boxes are Price, Colour and Images; Floor says it is “after using points”, and nothing else says points', gone.fields.length === 0 && same(gone.boxes, ['Price', 'Colour', 'Images']) && !gone.points && gone.floor === 'The least that is paid in dollars after using points.', JSON.stringify(gone))
+  check('Quantity is in stock, empty for no limit; and a chair stands Available or On Demand', /^Quantity/.test(gone.quantity ?? '') && /How many are in stock\. Empty: no limit\./.test(gone.quantity ?? '') && same(gone.statuses, ['Available=Available', 'On Demand=On Demand - Ships in 2-3 weeks']), JSON.stringify(gone))
   check('…and says where it is kept', /Products are kept in Airtable/.test(await p.locator(`${FORM} .sets-lede`).textContent()))
   check('the form passes axe', (await axe(p)).length === 0, (await axe(p)).join(' | '))
   await field(p, 'description').fill('A solid black, with a leather seat. Changed in Settings.')
   await field(p, 'vipPrice').fill('990')
-  await p.locator(`${FORM} [data-sets-option-add]`).click(); await p.waitForTimeout(200)
-  await p.locator(`${FORM} [data-sets-option="0"]`).fill('Tall')
+  await field(p, 'left').fill('3')
   await field(p, 'colour').fill('#141414')
   await p.waitForTimeout(300)
   check('what is changed and not saved is said beside its Save, and the window’s own Unsaved bar is not used', /^4 changes not saved$/.test((await said(p)) ?? '') && (await p.locator(`${W} [data-sets-unsaved]`).count()) === 0, String(await said(p)))
@@ -120,11 +123,11 @@ const AXE = (() => {
   await save(p)
   let stored = await kept(p)
   const edit = stored?.changed?.[CHAIR]?.fields
-  check('Save saves it at once, and says so', (await said(p)) === 'Saved' && edit?.description === 'A solid black, with a leather seat. Changed in Settings.' && edit.vipPrice === 990 && same(edit.options, ['Tall']), JSON.stringify(edit))
+  check('Save saves it at once, and says so', (await said(p)) === 'Saved' && edit?.description === 'A solid black, with a leather seat. Changed in Settings.' && edit.vipPrice === 990 && edit.left === 3, JSON.stringify(edit))
   check('…and nothing was sent anywhere: the demo keeps it in this browser, and says so', sent.length === 0 && /This is the demo: what you save is kept in this browser/.test(await p.locator(`${FORM}`).textContent()), sent.join(' | '))
   await back(p, 'workspace')
   chairs = await rows(p, 'workspace')
-  check('the list says the new price', chairs[0].line.startsWith('$990'), chairs[0].line)
+  check('the list says the new price, how it stands and how many are in stock', chairs[0].line === '$990 · Available · 3 in stock', chairs[0].line)
 
   // ---- Hidden, not deleted
   await open(p, 'workspace', CHAIR)
@@ -151,17 +154,30 @@ const AXE = (() => {
   check('…and removed, asked first', (await p.locator(`${FORM} [data-sets-picture]`).count()) === 0 && (await kept(p)).changed[CHAIR].pictures.length === 0)
   await back(p, 'workspace')
 
+  // ---- How a chair stands (Dom, 8 Dec: "Available means now, On Demand means 2-3 weeks"): one of the sixteen more is made on demand
+  await open(p, 'workspace', 'chair-smurf')
+  check('one of the sixteen more colours opens On Demand', (await field(p, 'status').inputValue()) === 'On Demand', await field(p, 'status').inputValue())
+  await field(p, 'status').selectOption('Available'); await p.waitForTimeout(200)
+  await save(p)
+  let smurf = (await kept(p)).changed['chair-smurf']?.fields
+  check('…chosen Available, it is saved Available with Ships in empty, and its group is written with it, so that its row says how it stands', smurf?.status === 'Available' && smurf.shipsIn === '' && smurf.section === 'Secondary' && (await field(p, 'status').inputValue()) === 'Available', JSON.stringify(smurf && { status: smurf.status, shipsIn: smurf.shipsIn, section: smurf.section }))
+  await field(p, 'status').selectOption('On Demand'); await p.waitForTimeout(200)
+  await save(p)
+  smurf = (await kept(p)).changed['chair-smurf']?.fields
+  check('…and On Demand is Available with Ships in “2–3 weeks”', smurf?.status === 'Available' && smurf.shipsIn === '2–3 weeks' && (await field(p, 'status').inputValue()) === 'On Demand', JSON.stringify(smurf && { status: smurf.status, shipsIn: smurf.shipsIn }))
+  await back(p, 'workspace')
+
   // ---- A new product
   await pane(p, 'store')
   const before = (await rows(p, 'store')).length
   await p.locator(`${BOX('store')} [data-sets-new-product="Art"]`).click(); await p.waitForSelector(`${FORM}[data-sets-editing="new"]`, { timeout: 5000 })
   check('New product opens an empty form, which cannot be saved without a name', (await field(p, 'name').inputValue()) === '' && (await p.locator(`${FORM} [data-sets-product-save]`).isDisabled()))
   await field(p, 'name').fill('A New Piece, Acrylic')
-  await field(p, 'material').fill('Acrylic')
+  await field(p, 'description').fill('Acrylic')
   await save(p)
   stored = await kept(p)
   const made = stored.made.at(-1)
-  check('…and saved, it is made, of Own’s kind, hidden until it is shown', made?.kind === 'Art' && made.fields.name === 'A New Piece, Acrylic' && made.fields.status === 'Hidden' && made.fields.material === 'Acrylic' && /hidden until you show it/.test((await said(p)) ?? ''), JSON.stringify(made))
+  check('…and saved, it is made, of Own’s kind, hidden until it is shown', made?.kind === 'Art' && made.fields.name === 'A New Piece, Acrylic' && made.fields.status === 'Hidden' && made.fields.description === 'Acrylic' && /hidden until you show it/.test((await said(p)) ?? ''), JSON.stringify(made))
   await back(p, 'store')
   const after = await rows(p, 'store')
   check('…and is at the foot of the list, saying Hidden', after.length === before + 1 && after.at(-1).title === 'A New Piece, Acrylic' && after.at(-1).hidden, JSON.stringify(after.at(-1)))

@@ -1,5 +1,5 @@
 import { all, F, files, list, num, str, T, type Row } from './airtable.js'
-import { colourIn, finishIn } from '../../shared/products.js'
+import { colourIn, finishIn, shipsInOf } from '../../shared/products.js'
 import { forVisitor, mayHave, POINTS_PER_DOLLAR, promoLine, updateOf, VISITOR, type Kind, type Member, type Order, type OrderStatus, type Product, type Promo, type Status, type Update } from '../../shared/rules.js'
 
 // The store's shelves and a member's orders, read from Airtable and put into the shapes the rules work with.
@@ -31,7 +31,13 @@ export function productOf(row: Row): Product | null {
   // What a piece is made of, how large it is, how long it takes to be sent once it is bought, and the collection
   // it is kept in, where its row says (5 Dec): each is said on its page, and one that is empty is not sent
   const line = (field: string) => str(f[field]).trim()
-  const material = line(F.product.material), size = line(F.product.size), shipsIn = line(F.product.shipsIn), collection = line(F.product.collection)
+  const material = line(F.product.material), size = line(F.product.size), collection = line(F.product.collection)
+  // Its group in WS, for a chair (Products → Section: Dom, 8 Dec, "Break out products into Priority 8 and
+  // Secondary 16"); and how long it takes to be sent, which is what On Demand is (Status Available, Ships in
+  // "2–3 weeks": shared/products.ts). A chair whose row has no Section yet, of the sixteen more colours, is made
+  // to order as the site has always said, until its row says otherwise
+  const section = line(F.product.section)
+  const shipsIn = shipsInOf(KINDS.includes(kind) ? kind : 'Other', { name, section, shipsIn: line(F.product.shipsIn) })
   // Three columns Products may not have yet (_lib/airtable.ts): read where there is one, and empty where there
   // is none. A chair's paint and its finish, which a chair of a new colour is drawn in (7 Dec); and the tick
   // that has the row's own pictures lead, which counts only where it has some
@@ -69,6 +75,7 @@ export function productOf(row: Row): Product | null {
     ...(size ? { size } : {}),
     ...(shipsIn ? { shipsIn } : {}),
     ...(collection ? { collection } : {}),
+    ...(section ? { section } : {}),
     ...(colour ? { colour } : {}),
     ...(finish ? { finish } : {}),
     ...(ownPictures ? { ownPictures: true } : {}),

@@ -4,6 +4,7 @@ import { PRIVATE_COLLECTION } from '../shared/collection'
 import { NEW_ART } from '../shared/new-art'
 import { BOOK_LINES } from '../shared/books'
 import { COLOR_LINES, MORE_COLORS } from '../shared/colors'
+import { ON_DEMAND } from '../shared/products'
 import { LOVED_LINES } from '../shared/loved'
 import { SAMPLE_CODES, SAMPLE_DOMAINS, samplePdf } from '../shared/sample'
 import { withEdits } from './product-edits'
@@ -178,8 +179,9 @@ const SHELVES: Product[] = [
   chair('chair-supersonic', 'Supersonic', 1100, 1300),
   chair('chair-pearl-lavender', 'Pearl Lavender', 1100, 1300),
   chair('chair-mantis-green', 'Mantis Green', 1100, 1300),
-  // The sixteen more colors (shared/colors.ts): each made to order, at a painted chair's price
-  ...MORE_COLORS.map((color) => chair(`chair-${color.id}`, color.name, 1100, 1300)),
+  // The sixteen more colors (shared/colors.ts): each made to order, at a painted chair's price. Each is On Demand,
+  // as its row says it (Dom, 8 Dec: "On Demand means 2-3 weeks"; shared/products.ts, ON_DEMAND)
+  ...MORE_COLORS.map((color) => chair(`chair-${color.id}`, color.name, 1100, 1300, { shipsIn: ON_DEMAND })),
 ].map((product, place) => ({ ...product, place }))
 
 /** A document: free to whoever it is for, unless it is given a price in points (Products → Points on its row). */
