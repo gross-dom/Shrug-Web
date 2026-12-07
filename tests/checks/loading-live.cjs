@@ -182,7 +182,7 @@ function server() {
     const main = document.querySelector('.ui-waits')
     return { cls: main.className, busy: main.getAttribute('aria-busy'), label: main.getAttribute('aria-label'), tiles: main.querySelectorAll('ol.ui-shop > li').length, ring: main.querySelectorAll('.ui-wait').length, words: main.innerText.trim() }
   })
-  check('a room that is not Own’s front waits as one ring in the middle, with no word, and says “Opening Read” as busy', /\bui-door\b/.test(ring.cls) && ring.ring === 1 && ring.tiles === 0 && ring.words === '' && ring.busy === 'true' && ring.label === 'Opening Read', JSON.stringify(ring))
+  check('a room that is not Own’s front waits as one ring in the middle, with no word, and says “Opening Read” as busy', /\bui-waiting\b/.test(ring.cls) && !/\bui-door\b/.test(ring.cls) && ring.ring === 1 && ring.tiles === 0 && ring.words === '' && ring.busy === 'true' && ring.label === 'Opening Read', JSON.stringify(ring))
   await t.ctx.close()
 
   // ======== someone logged in: the answer the desk was told is theirs, and their windows are drawn from it

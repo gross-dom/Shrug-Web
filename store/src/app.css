@@ -697,8 +697,11 @@ img[data-arrives][data-in=''] {
   animation: pay-spin 0.9s linear infinite, fade 0.3s 0.25s backwards;
 }
 
-/* A whole view that is one thing to say and one thing to press: nothing in the store, no answer, My VIP for a visitor */
-.ui-door {
+/* A whole view that is one thing to say and one thing to press: nothing in the store, no answer, My VIP for a visitor.
+   (A page that waits with the spinner is set out the same and is not one: it has a name of its own, so that nothing
+   that looks for a door finds a page still on its way.) */
+.ui-door,
+.ui-waiting {
   position: absolute;
   inset: var(--bar) var(--edge) 0;
   display: flex;

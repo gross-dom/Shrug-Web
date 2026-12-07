@@ -321,7 +321,7 @@ function Waiting({ front, face }: { front: boolean; face?: Face }) {
       </main>
     )
   return (
-    <main className="ui-door ui-waits" aria-busy="true" aria-label={`Opening ${ROOM ? NAMES[ROOM] : 'the store'}`}>
+    <main className="ui-waiting ui-waits" aria-busy="true" aria-label={`Opening ${ROOM ? NAMES[ROOM] : 'the store'}`}>
       <span className="ui-wait" aria-hidden />
     </main>
   )
