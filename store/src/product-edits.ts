@@ -9,18 +9,30 @@ import type { Kind, Product, Status } from '../shared/rules'
 
 const KEY = 'shrugdemo.products.v1'
 
-/** What is kept: each product's fields and pictures as they were last saved, by its id; and the ones made here. */
+/** What is kept: each product's fields and pictures as they were last saved, by its id; the ones made here;
+ * and the order Settings put them in, as ids (on the real site, Products → Place). */
 export interface Edits {
   changed: Record<string, { fields: ProductFields; pictures: Picture[] }>
   made: EditableProduct[]
+  order: string[]
+}
+
+/** A list in the order Settings left it: what was put in an order first, in that order, and the rest after, as they were. */
+export function ordered<T extends { id: string }>(list: T[], order: readonly string[]): T[] {
+  if (!order.length) return list
+  const at = new Map(order.map((id, i) => [id, i]))
+  return list
+    .map((one, i) => ({ one, i }))
+    .sort((a, b) => (at.get(a.one.id) ?? 1e9) - (at.get(b.one.id) ?? 1e9) || a.i - b.i)
+    .map(({ one }) => one)
 }
 
 export function readEdits(): Edits {
   try {
     const kept = JSON.parse(window.localStorage.getItem(KEY) ?? 'null') as Partial<Edits> | null
-    return { changed: kept?.changed && typeof kept.changed === 'object' ? kept.changed : {}, made: Array.isArray(kept?.made) ? kept.made : [] }
+    return { changed: kept?.changed && typeof kept.changed === 'object' ? kept.changed : {}, made: Array.isArray(kept?.made) ? kept.made : [], order: Array.isArray(kept?.order) ? kept.order.filter((id): id is string => typeof id === 'string') : [] }
   } catch {
-    return { changed: {}, made: [] }
+    return { changed: {}, made: [], order: [] }
   }
 }
 
@@ -119,8 +131,8 @@ const madeProduct = (made: EditableProduct, place: number): Product | null =>
  * the ones made in Settings after the rest. */
 export function withEdits(products: Product[]): Product[] {
   const edits = readEdits()
-  if (!Object.keys(edits.changed).length && !edits.made.length) return products
+  if (!Object.keys(edits.changed).length && !edits.made.length && !edits.order.length) return products
   const changed = products.map((product) => (edits.changed[product.id] ? productOf(product, edits.changed[product.id]!) : product)).filter((product): product is Product => !!product)
   const made = edits.made.map((one, n) => madeProduct(one, 900 + n)).filter((product): product is Product => !!product)
-  return [...changed, ...made]
+  return ordered([...changed, ...made], edits.order)
 }

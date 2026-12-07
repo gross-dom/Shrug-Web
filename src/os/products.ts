@@ -101,10 +101,13 @@ let demo: Promise<EditableProduct[]> | null = null
 async function demoProducts(): Promise<EditableProduct[]> {
   const [{ CATALOGUE }, edits] = await Promise.all([import('../../store/src/demo'), import('../../store/src/product-edits')])
   const kept = edits.readEdits()
-  return [
-    ...CATALOGUE.map(edits.editableOf).map((product) => (kept.changed[product.id] ? { ...product, ...kept.changed[product.id]! } : product)),
-    ...kept.made,
-  ]
+  return edits.ordered(
+    [
+      ...CATALOGUE.map(edits.editableOf).map((product) => (kept.changed[product.id] ? { ...product, ...kept.changed[product.id]! } : product)),
+      ...kept.made,
+    ],
+    kept.order,
+  )
 }
 
 /** A change kept in this browser: as the server would weigh it, and as it would answer. */
@@ -178,6 +181,36 @@ export function createProduct(kind: Kind, fields: Partial<ProductFields>): Promi
 export function setHidden(id: string, hidden: boolean, was: string): Promise<Outcome> {
   if (!ACCOUNT_DEMO) return sent({ op: hidden ? 'hide' : 'show', id, was: { status: was } })
   return keptHere(id, (product) => ({ ...product!, fields: { ...product!.fields, status: hidden ? 'Hidden' : 'Available' } }))
+}
+
+/** Puts an app's products in an order: every one of them, by id. The stores list them so (Airtable's Place).
+ * The pane shows the order at once; if it could not be kept, it is put back and why is said. */
+export async function orderProducts(app: ProductApp, ids: string[]): Promise<{ ok: true } | { ok: false; said: string }> {
+  const was = products.get().of[app] ?? []
+  if (ids.length !== was.length || ids.some((id) => !was.includes(id))) return { ok: false, said: NOT_SAVED }
+  if (ids.every((id, i) => id === was[i])) return { ok: true }
+  products.set((s) => ({ ...s, of: { ...s.of, [app]: ids } }))
+  const back = (said: string) => (products.set((s) => ({ ...s, of: { ...s.of, [app]: was } })), { ok: false as const, said })
+  if (ACCOUNT_DEMO) {
+    const edits = await import('../../store/src/product-edits')
+    const kept = edits.readEdits()
+    // (what was in an order already and is not in this list stays ahead of it, as it was)
+    if (!edits.writeEdits({ ...kept, order: [...kept.order.filter((id) => !ids.includes(id)), ...ids] })) return back('This browser would not keep it: it may be full.')
+    demo = null
+    void loadShop()
+    return { ok: true }
+  }
+  const got = await ask('POST', '', { op: 'order', app, ids })
+  const list = got && Array.isArray(got.answer.products) ? (got.answer.products as unknown[]).filter(isProduct) : null
+  if (got?.status === 200 && list) {
+    takeIn(list, app)
+    savedNow()
+    void loadShop()
+    return { ok: true }
+  }
+  // (somebody made or removed one meanwhile: the list as it stands is taken in)
+  if (got?.status === 409 && list) return (takeIn(list, app), { ok: false, said: 'The products changed in Airtable while you were moving them. They are shown as they stand now: move them again.' })
+  return back(got ? (SAID[String(got.answer.error ?? '')] ?? NOT_SAVED) : NOT_SAVED)
 }
 
 /** Puts the pictures a product keeps in an order, and lets go of the rest. */

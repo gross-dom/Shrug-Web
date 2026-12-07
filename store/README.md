@@ -997,6 +997,16 @@ site within the half minute the store's read is kept. What can be edited, and ho
   at most: the desk sends a JPEG of 2000 pixels at most); `{ op: 'pictures', id, keep, was }` (the ids of the
   pictures `Picture` keeps, in their order: the rest are let go of). It answers `{ ok, product }`, or 400 with
   `{ error, problem, field }`, 403 `{ error: 'owner', field }`, 404 `{ error: 'gone' }` or 503.
+- **Their order.** `{ op: 'order', app, ids }` puts an app's products in an order: `ids` is every product the
+  app's pane lists, each once. The stores list their products by `Place`, least first (`_lib/catalogue.ts`),
+  so the places those rows hold already are given out again down the list, lowest first: every kind keeps its
+  run of numbers among the others (Airtable sorted by `Place` still has the books together, then the art,
+  then the chairs), and only the rows that moved are written, ten rows to a request (`_lib/airtable.ts`,
+  `changeMany`). Where two rows hold one number, or a row holds none, each is given one more than the row
+  before it. It answers `{ ok, products }` in the new order. A list that is not the app's whole list (a
+  product was made or removed in Airtable meanwhile) is not written: 409 `{ error: 'changed', products }`, the
+  list as it stands. An Editor may. .VIP's pane holds art and books together, and an order made there gives
+  out both kinds' places in one run, which keeps each kind in the order asked for.
 - **Two at once.** `was` is what each changed field was when the change was made. The row is read again as it
   is saved, and where any of them is no longer so (somebody saved first, in Settings or in Airtable), nothing
   is written: 409 `{ error: 'changed', product }`, the row as it stands, which the form then shows.
@@ -1006,8 +1016,8 @@ site within the half minute the store's read is kept. What can be edited, and ho
   row read back). Airtable's 429 is asked once more after a moment (`_lib/airtable.ts`, for every request).
 
 `tests/products.mjs` holds the door against a stand-in (`npm test` runs it): who is answered, what an Editor
-may not change, every field weighed, two at once, hidden and never deleted, new rows, pictures, the 429, and
-the three columns before and after they are made. `tests/checks/settings-products.cjs` works the pane in the
+may not change, every field weighed, two at once, hidden and never deleted, new rows, pictures, their order,
+the 429, and the three columns before and after they are made. `tests/checks/settings-products.cjs` works the pane in the
 demo, where what is saved is kept in the browser over the demo's own products (`src/product-edits.ts`).
 
 ## What the real site needs

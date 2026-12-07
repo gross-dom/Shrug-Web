@@ -213,6 +213,14 @@ export async function change(table: string, id: string, fields: Fields): Promise
   return made.records[0] as Row
 }
 
+/** Changes several rows: ten to a request, as Airtable takes them, one request after another. */
+export async function changeMany(table: string, records: { id: string; fields: Fields }[]): Promise<Row[]> {
+  const made: Row[] = []
+  for (let at = 0; at < records.length; at += 10) made.push(...((await ask('PATCH', table, '', { records: records.slice(at, at + 10), typecast: true, returnFieldsByFieldId: true })).records as Row[]))
+  if (records.length) stale(table)
+  return made
+}
+
 /** Puts a file in an attachment column of a row, after whatever is there. (Airtable takes these at an address of their own, five megabytes at most.) */
 export async function attach(id: string, field: string, file: { name: string; type: string; base64: string }): Promise<void> {
   const res = await sent(() =>

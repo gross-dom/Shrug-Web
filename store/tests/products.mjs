@@ -272,6 +272,44 @@ check('…but not from a page that had them otherwise', got.status === 409 && sa
 got = await ask('ed', 'POST', { op: 'pictures', id: art.id, keep: ['attSOMEONEELSES1'], was: [pictureIds[0]] })
 check('…and no picture can be named that the row did not have', got.status === 400 && writes(got).length === 0)
 
+// ---- Their order (the stores list their products by Place: api/_lib/catalogue.ts)
+{
+  const placeOf = (r) => row(r).fields[P.place]
+  const others = [art, book, doc].map(placeOf)
+  const before = (await ask('ed', 'GET', undefined, '?app=workspace')).body.products.map((p) => p.id)
+  const turned = [...before].reverse()
+  // (the places the chairs hold, lowest first, each at least one more than the one before: those are the places they are given)
+  const placesOf = (ids) => ids.map((id) => tables[T.products].find((r) => r.id === id).fields[P.place])
+  const rising = (held) => held.filter((n) => typeof n === 'number').sort((a, b) => a - b).reduce((to, n) => [...to, Math.max(n, (to[to.length - 1] ?? 0) + 1)], [])
+  const padded = (held, n) => Array.from({ length: n }, (_, i) => i).reduce((to, i) => [...to, Math.max(rising(held)[i] ?? 0, (to[i - 1] ?? 0) + 1)], [])
+  const want = padded(placesOf(before), before.length)
+  got = await ask('ed', 'POST', { op: 'order', app: 'workspace', ids: turned })
+  check('an app’s products are put in another order: the places they held are given out again down the list, lowest first, and the list is sent back in it', before.length >= 2 && got.status === 200 && same(got.body.products.map((p) => p.id), turned) && same(placesOf(turned), want) && want.every((n, i) => i === 0 || n > want[i - 1]) && writes(got).length >= 1 && writes(got).every((one) => one === 'PATCH products'), got.text.slice(0, 300))
+  check('…nothing of another kind is moved', same([art, book, doc].map(placeOf), others))
+  check('…and it is the order they are read in after', same((await ask('ed', 'GET', undefined, '?app=workspace')).body.products.map((p) => p.id), turned))
+  got = await ask('ed', 'POST', { op: 'order', app: 'workspace', ids: turned })
+  check('an order that is already so writes nothing', got.status === 200 && writes(got).length === 0, got.text.slice(0, 200))
+  got = await ask('ed', 'POST', { op: 'order', app: 'workspace', ids: turned.slice(1) })
+  check('a list that is not every product the app has is not written: it is sent back as it stands', got.status === 409 && writes(got).length === 0 && same(got.body.products.map((p) => p.id), turned), got.text.slice(0, 200))
+  got = await ask('ed', 'POST', { op: 'order', app: 'workspace', ids: [...turned.slice(1), art.id] })
+  check('…nor is one with another app’s product in it', got.status === 409 && writes(got).length === 0, got.text.slice(0, 200))
+  const notOrders = []
+  for (const body of [{ op: 'order', app: 'workspace', ids: [turned[0], turned[0]] }, { op: 'order', app: 'updates', ids: turned }, { op: 'order', app: 'workspace', ids: 'all' }, { op: 'order', app: 'workspace', ids: [] }, { op: 'order', app: 'workspace', ids: ['chair-matte-black'] }, { op: 'order', ids: turned }]) notOrders.push(await ask('ed', 'POST', body))
+  check('…nor anything that is not a list of an app’s products, each once', notOrders.every((r) => r.status === 400 && writes(r).length === 0), JSON.stringify(notOrders.map((r) => [r.status, r.text])))
+  got = await ask('lp', 'POST', { op: 'order', app: 'workspace', ids: before })
+  check('…and it is the team’s to do: anyone else is refused, and nothing moves', got.status === 403 && writes(got).length === 0 && same((await ask('ed', 'GET', undefined, '?app=workspace')).body.products.map((p) => p.id), turned))
+  // Many at once: Airtable takes ten rows to a request
+  const many = Array.from({ length: 23 }, (_, n) => rec(T.products, { [P.name]: `Workspace, Check ${String(n).padStart(2, '0')}`, [P.kind]: 'Chair', [P.status]: 'Hidden', [P.visibleTo]: ['Everyone'] }))
+  const all = (await ask('ed', 'GET', undefined, '?app=workspace')).body.products.map((p) => p.id)
+  got = await ask('ed', 'POST', { op: 'order', app: 'workspace', ids: [...all].reverse() })
+  const given = placesOf([...all].reverse())
+  check('a long list is written ten rows to a request, and rows that had no place are given the ones that follow', got.status === 200 && writes(got).length === Math.ceil(all.length / 10) && given.every((n, i) => typeof n === 'number' && (i === 0 || n > given[i - 1])), `${writes(got).length} writes for ${all.length}: ${given.join(' ')}`)
+  // (and the check's own rows are taken away again, and the chairs put back as they were)
+  tables[T.products] = tables[T.products].filter((r) => !many.includes(r))
+  got = await ask('ed', 'POST', { op: 'order', app: 'workspace', ids: before })
+  check('…and put back', got.status === 200 && same((await ask('ed', 'GET', undefined, '?app=workspace')).body.products.map((p) => p.id), before))
+}
+
 // ---- Asked too often
 airtableSays.busy = 1
 const clock = Date.now()

@@ -1,4 +1,4 @@
-import { add, all, attach, change, F, files, list, num, one, str, T, type Fields, type Row } from './_lib/airtable.js'
+import { add, all, attach, change, changeMany, F, files, list, num, one, str, T, type Fields, type Row } from './_lib/airtable.js'
 import { json, read } from './_lib/http.js'
 import { isOwner, onTeam } from './_lib/members.js'
 import { memberAsking } from './_lib/who.js'
@@ -22,6 +22,7 @@ import type { Kind } from '../shared/rules.js'
 //        { op: 'hide' | 'show', id, was }      Status to Hidden, or to Available; `was` is { status }
 //        { op: 'picture', id, file }           a picture added to Picture: { name, type, base64 }
 //        { op: 'pictures', id, keep, was }     Picture as the pictures it keeps, in their order, by their ids
+//        { op: 'order', app, ids }             an app's products in an order: every one of them, once each
 //
 // Who may. Reading and every change are the team's (Members → Role has "Team", read as this is asked), and
 // anyone else is refused, each the same way, as Settings' other doors refuse them. What a thing costs (VIP price,
@@ -32,6 +33,12 @@ import type { Kind } from '../shared/rules.js'
 // Two at once. Every change says what each field it changes was when it was made. The row is read again as it
 // is saved, and if any of those is no longer so (somebody else has saved, here or in Airtable), nothing is
 // written, and whoever saved is sent the row as it stands now, to see it and choose again.
+//
+// Their order. The stores list their products by Products → Place, least first (_lib/catalogue.ts). An order
+// saved here is an app's whole list as Settings shows it: the places its rows hold already are given out again
+// down it, lowest first, and written to the rows whose Place that changes (so each kind keeps its run of numbers
+// among the others'). A list that is not every product the app has, each once (somebody has made or
+// removed one in Airtable meanwhile), is not written: whoever asked is sent the list as it stands.
 //
 // Nothing here deletes a row: a product that is not wanted is Hidden, and is kept in Airtable with its orders.
 // Each save is one request to Airtable after the reading (a picture: its sending, and the row read back), and
@@ -242,6 +249,25 @@ export async function POST(request: Request) {
         const to = body.op === 'hide' ? 'Hidden' : 'Available'
         if (now === to) return saved(found.row)
         return saved(await change(T.products, found.row.id, { [F.product.status]: to }))
+      }
+      case 'order': {
+        const kinds = isProductApp(body.app) ? (PRODUCT_APPS[body.app] as readonly Kind[]) : null
+        const ids = Array.isArray(body.ids) && body.ids.every((id) => typeof id === 'string' && /^rec[A-Za-z0-9]{14}$/.test(id)) ? (body.ids as string[]) : null
+        if (!kinds || !ids || !ids.length || new Set(ids).size !== ids.length) return json({ error: 'order' }, { status: 400 })
+        const rows = (await all(T.products)).filter((row) => kinds.includes(kindOf(row)))
+        const byId = new Map(rows.map((row) => [row.id, row]))
+        const standing = () => [...byId.values()].sort((a, b) => place(a) - place(b) || str(a.fields[F.product.name]).localeCompare(str(b.fields[F.product.name]))).map(editableOf)
+        // (the list asked for is not the list there is: nothing is written)
+        if (rows.length !== ids.length || ids.some((id) => !byId.has(id))) return json({ error: 'changed', products: standing() }, { status: 409 })
+        // (the places they are given are the places they hold already, lowest first: so a kind keeps its run of
+        // numbers among the other kinds', Airtable sorted by Place still has the books together, and only what
+        // moved is written. Where two hold one number, or a row holds none, each is one more than the one before.)
+        const held = rows.map((row) => num(row.fields[F.product.place])).filter((n): n is number => n !== null).sort((x, y) => x - y)
+        const places: number[] = []
+        ids.forEach((_, i) => places.push(Math.max(held[i] ?? 0, (places[i - 1] ?? 0) + 1)))
+        const writing = ids.flatMap((id, i) => (num(byId.get(id)!.fields[F.product.place]) === places[i] ? [] : [{ id, fields: { [F.product.place]: places[i]! } }]))
+        for (const row of await changeMany(T.products, writing)) byId.set(row.id, row)
+        return json({ ok: true, products: ids.map((id) => editableOf(byId.get(id)!)) })
       }
       case 'picture': {
         const file = body.file as { name?: unknown; type?: unknown; base64?: unknown } | undefined

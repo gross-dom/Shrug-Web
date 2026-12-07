@@ -988,10 +988,6 @@
 /* ---- The store's products, kept in Airtable (settings-products.tsx): the rows are an app's list's rows, and the
    form is a thing's form; these are only what a product has that a thing does not */
 
-.sets-prods .sets-item {
-  padding-right: 10px;
-}
-
 /* (its first picture, or a chair's paint where it has none, at the head of its row) */
 .sets-prod__face {
   flex: none;
@@ -1014,9 +1010,24 @@
   opacity: 0.45;
 }
 
-.sets-prod__more {
+/* (a hidden product has no x: the room one would take is kept, so that the rows' arrows stay in a line) */
+.sets-item__nox {
   flex: none;
-  color: var(--ss-text-faint);
+  width: 22px;
+  height: 22px;
+}
+
+/* (what became of hiding several, or of a new order: said under the list's head) */
+.sets-prods__said {
+  margin: 0 12px 8px;
+}
+
+.sets-prods__said[data-problem] {
+  color: #c2261d;
+}
+
+.os[data-theme='dark'] .sets-prods__said[data-problem] {
+  color: #ff8a80;
 }
 
 .sets-prod__sub {
