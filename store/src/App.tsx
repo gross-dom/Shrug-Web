@@ -312,7 +312,7 @@ function Waiting({ front, face }: { front: boolean; face?: Face }) {
         <ol className={`ui-shop ${face === 'catalog' ? 'catalog' : 'art bare'}`} aria-hidden>
           {WAITS.map((shape, n) => (
             <li key={n} className="is-art" style={{ ['--a' as string]: shape.toFixed(3) }}>
-              <span className="ui-prod">
+              <span className="ui-waits-tile">
                 <span className="ui-prod-pic" />
               </span>
             </li>

@@ -1645,8 +1645,8 @@ const check = (name, ok, detail = '') => {
     // (Own brought to the front again from the Dock)
     await openApp(fp, 'store')
     // ---- Cinematic: the front as it was, every piece, nothing written
-    const cine = await ff.locator('body').evaluate(() => ({ names: [...document.querySelectorAll('.ui-shop.art.bare .ui-prod')].map((el) => el.getAttribute('aria-label')), written: [...document.querySelectorAll('.ui-prod')].map((el) => el.innerText.trim()).join(''), srcs: [...document.querySelectorAll('.ui-prod img')].map((img) => img.getAttribute('src')), lazy: [...document.querySelectorAll('.ui-prod img')].every((img) => img.loading === 'lazy') }))
-    check(`Cinematic is the front as it was: all ${OWN.length} pieces, the six first in their order and then the new ones, as their artworks, with nothing written on them, each picture fetched as it comes into sight`, cine.names.join('|') === OWN.join('|') && cine.written === '' && cine.lazy, JSON.stringify(cine.names))
+    const cine = await ff.locator('body').evaluate(() => ({ names: [...document.querySelectorAll('.ui-shop.art.bare .ui-prod')].map((el) => el.getAttribute('aria-label')), written: [...document.querySelectorAll('.ui-prod')].map((el) => el.innerText.trim()).join(''), srcs: [...document.querySelectorAll('.ui-prod img')].map((img) => img.getAttribute('src')), asked: [...document.querySelectorAll('.ui-prod img')].map((img) => (img.loading === 'lazy' ? 'l' : img.getAttribute('fetchpriority') === 'high' ? 'F' : 'e')).join('') }))
+    check(`Cinematic is the front as it was: all ${OWN.length} pieces, the six first in their order and then the new ones, as their artworks, with nothing written on them; the first nine pictures are fetched at once, the first three ahead of anything else (Dom, 8 Dec: “Improve loading time… for Own app”), and each of the rest as it comes into sight`, cine.names.join('|') === OWN.join('|') && cine.written === '' && /^F{3}e{6}l+$/.test(cine.asked), JSON.stringify({ asked: cine.asked, names: cine.names }))
     // ---- the keys, as a Mac's control has them: the arrows go along it, and what they land on is picked
     await fp.locator(`${WIN('store')} [role=tab][aria-selected=true]`).focus()
     await fp.keyboard.press('ArrowRight')
@@ -1780,9 +1780,9 @@ const check = (name, ok, detail = '') => {
     await fp.locator(`${WIN('store')} [role=tab]:has-text("Catalog")`).click()
     await ff.locator('.ui-shop.catalog').waitFor({ timeout: 10000 })
     await fp.waitForTimeout(600)
-    const cat = await ff.locator('.ui-shop.catalog').evaluate((list) => ({ items: [...list.querySelectorAll('.ui-prod')].map((a) => ({ cap: a.querySelector('.ui-prod-cap')?.innerText.trim() ?? null, img: !!a.querySelector('img'), lazy: a.querySelector('img')?.loading === 'lazy' })), cols: getComputedStyle(list).gridTemplateColumns.split(' ').length }))
+    const cat = await ff.locator('.ui-shop.catalog').evaluate((list) => ({ items: [...list.querySelectorAll('.ui-prod')].map((a) => ({ cap: a.querySelector('.ui-prod-cap')?.innerText.trim() ?? null, img: !!a.querySelector('img'), asked: a.querySelector('img')?.loading === 'lazy' ? 'l' : 'e' })), cols: getComputedStyle(list).gridTemplateColumns.split(' ').length }))
     const forSale = OWN.filter((name) => name !== PRIVATE)
-    check(`Catalog is a grid of the pieces that can be bought now, each its picture with its title under it and nothing else, no price: ${forSale.length}, without the one in the .VIP Private Collection, ${PRIVATE}`, cat.items.map((x) => x.cap).join('|') === forSale.join('|') && cat.items.every((x) => x.img && x.lazy && !/\$/.test(x.cap)) && cat.cols >= 3 && !cat.items.some((x) => x.cap === PRIVATE), JSON.stringify(cat))
+    check(`Catalog is a grid of the pieces that can be bought now, each its picture with its title under it and nothing else, no price: ${forSale.length}, without the one in the .VIP Private Collection, ${PRIVATE}`, cat.items.map((x) => x.cap).join('|') === forSale.join('|') && cat.items.every((x) => x.img && !/\$/.test(x.cap)) && /^e{9}l+$/.test(cat.items.map((x) => x.asked).join('')) && cat.cols >= 3 && !cat.items.some((x) => x.cap === PRIVATE), JSON.stringify(cat))
     check('and the address says Catalog', new URL(fp.url()).search.includes('open=artstore&at=catalog'), fp.url())
     // (Dom, 2 Dec: "Changes to Catalog within the Art Store. Images on the first page should be full screen within
     // their frame. Clicking on them brings up full screen preview images of the product inside the app (slideshow

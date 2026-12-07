@@ -99,10 +99,11 @@ const AXE = (() => {
   const art = await rows(p, 'store')
   await pane(p, 'books')
   const books = await rows(p, 'books')
-  await pane(p, 'myvip')
-  const vip = await rows(p, 'myvip')
-  const newButtons = await p.locator(`${BOX('myvip')} [data-sets-new-product]`).allTextContents()
-  check('Own lists its art, Read its books, and .VIP both, with a New for each kind', art.length > 20 && books.length > 20 && vip.length === art.length + books.length && same(newButtons.map((b) => b.trim()), ['New piece', 'New book']), JSON.stringify([art.length, books.length, vip.length, newButtons]))
+  // (Dom, 8 Dec: "Changes to products/product prices should be made in the apps they are sold in": .VIP's pane has
+  // none of them, and settings-domains.cjs holds what it has instead)
+  await p.locator(`${W} [data-sets-go="myvip"]`).click(); await p.waitForSelector(`${W} [data-sets-pane="myvip"]`, { timeout: 15000 }); await p.waitForTimeout(400)
+  const vip = await p.locator(`${W} [data-sets-product]`).count()
+  check('Own lists its art and Read its books, each where it is sold; .VIP’s pane lists no product', art.length > 20 && books.length > 20 && vip === 0, JSON.stringify([art.length, books.length, vip]))
   // (Dom, 8 Dec: "Read should split categories into Shrug's and Third Party")
   await pane(p, 'books')
   const shelves = await groupsOf(p, 'books')
@@ -332,11 +333,6 @@ const AXE = (() => {
   await fromSheet(p)
   await pane(p, 'store')
   check('after a reload, the order is as it was left', eq(await order(), now), JSON.stringify((await order()).slice(0, 5)))
-  // (and Own itself lists its art so: the first of it is the one put first)
-  const first = (await rows(p, 'store'))[0]
-  await pane(p, 'myvip')
-  const both = await rows(p, 'myvip')
-  check('.VIP’s pane, which has the art too, has it in that order', eq(both.map((row) => row.id).filter((id) => was.includes(id)), now) && both.some((row) => row.id === first.id), JSON.stringify(both.slice(0, 3).map((row) => row.title)))
   check('an Editor: no errors on the console', A.wrong(t).length === 0, A.wrong(t).slice(0, 4).join(' | '))
   await t.ctx.close()
 

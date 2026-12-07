@@ -183,7 +183,9 @@ const SAMPLE = 'https://x.com/jack/status/20'
 
   // (the conversation itself, in Group Chat's own window: the post is a message that leads to the post)
   await beside(p, 'messages')
-  await p.locator(`${WIN('messages')} button, ${WIN('messages')} [role="option"], ${WIN('messages')} a`, { hasText: talk.title }).first().click().catch(() => {}); await p.waitForTimeout(1200)
+  // (Settings is in front of it, where `beside` leaves it: the conversation's row is pressed where it is, and not
+  // through the window that covers it)
+  await p.locator(`${WIN('messages')} [role="option"]`, { hasText: talk.title }).first().evaluate((row) => row.click()); await p.waitForTimeout(1200)
   const inChat = await p.evaluate(({ M, SAMPLE }) => { const win = document.querySelector(M); return { open: !!win, leads: [...(win?.querySelectorAll('a[href]') ?? [])].some((a) => a.getAttribute('href') === SAMPLE), says: /just setting up my twttr/.test(win?.textContent ?? ''), typed: /Is this thing on\?/.test(win?.textContent ?? '') } }, { M: WIN('messages'), SAMPLE })
   check('in Group Chat the conversation has them: the typed messages, and the post as a message that leads to it on X', inChat.open && inChat.typed && inChat.says && inChat.leads, JSON.stringify(inChat))
   check('Group Chat: nothing was asked of any server, and no errors on the console', sent.length === 0 && A.wrong(t).length === 0, JSON.stringify({ sent, wrong: A.wrong(t).slice(0, 4) }))
