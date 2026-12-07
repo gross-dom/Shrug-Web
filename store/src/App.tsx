@@ -198,7 +198,7 @@ function Display({ shop, phone, open, show, face = 'cinematic' }: { shop: Shop; 
   const bare = art && !phone && !catalog
   const list = (
     <ol className={`ui-shop${art && !catalog ? ' art' : ''}${bare ? ' bare' : ''}${catalog ? ' catalog' : ''}`}>
-      {products.map((product) => {
+      {products.map((product, n) => {
         const badge = shelfBadge(shop.products, product, shop.orders)
         const shape = art ? (faceOf(product)?.aspect ?? 0.8) : null
         return (
@@ -206,7 +206,8 @@ function Display({ shop, phone, open, show, face = 'cinematic' }: { shop: Shop; 
             {/* (the link carries where it lands in a tab of its own, which in a window of the desk is the desk: room.ts) */}
             <a className="ui-prod" href={linkTo({ view: 'product', id: catalog && show ? SHOW + product.id : product.id })} aria-label={bare ? [titleOf(product), badge?.text].filter(Boolean).join(', ') : undefined} onClick={(e) => ownTab(e) || (e.preventDefault(), catalog && show ? ((catalogTop = shelf.current?.scrollTop ?? 0), show(product.id)) : open(product.id))}>
               <span className="ui-prod-pic">
-                <Picture product={product} size={phone ? 26 : 44} tile />
+                {/* (the first of them are on the screen as the window opens: fetched at once, the first row ahead of the rest) */}
+                <Picture product={product} size={phone ? 26 : 44} tile first={n < 3 ? 'row' : n < 9 ? 'screen' : undefined} />
                 {badge && <span className={`ui-badge${badge.tone ? ` ${badge.tone}` : ''}`}>{badge.text}</span>}
               </span>
               {/* (its name, and no price: a price is on a thing's own page, once it is opened. Dom, 27 Nov) */}
@@ -294,9 +295,54 @@ function DemoTab({ signedIn, onChange }: { signedIn: boolean; onChange: () => vo
   )
 }
 
+/** The shapes of the tiles Own's front waits in: the measure of an upright piece, a wide one and the ones
+ * between, in rows as the pieces themselves stand (`Display`, .ui-shop.art). They are nobody's: the pieces, when
+ * they come, have their own. */
+const WAITS = [0.9, 0.8, 1.78, 0.86, 1.64, 0.98]
+
+/** A window of the desk while the store has not answered, where the desk had nothing of it to begin from (`hadOf`:
+ * the site has only just been opened, or the store did not answer the desk). Own's front waits in its own layout:
+ * the tiles its pieces will be in, empty, on the window's ground, so that nothing moves when they arrive. Any other
+ * page (a thing's own, .VIP's, the cart) waits with the one quiet spinner, in the middle, and only once the wait is
+ * long enough to be one. Dom, 8 Dec: "Improve loading time and loading state for Own app". */
+function Waiting({ front, face }: { front: boolean; face?: Face }) {
+  if (front && SHELF === 'art' && face !== 'gallery')
+    return (
+      <main className="ui-display ui-waits" aria-busy="true" aria-label={`Opening ${NAMES.art}`}>
+        <ol className={`ui-shop ${face === 'catalog' ? 'catalog' : 'art bare'}`} aria-hidden>
+          {WAITS.map((shape, n) => (
+            <li key={n} className="is-art" style={{ ['--a' as string]: shape.toFixed(3) }}>
+              <span className="ui-prod">
+                <span className="ui-prod-pic" />
+              </span>
+            </li>
+          ))}
+        </ol>
+      </main>
+    )
+  return (
+    <main className="ui-door ui-waits" aria-busy="true" aria-label={`Opening ${ROOM ? NAMES[ROOM] : 'the store'}`}>
+      <span className="ui-wait" aria-hidden />
+    </main>
+  )
+}
+
+/** What the desk already has of the store, for whoever is looking (desk.ts, `had`): in a window of the desk these
+ * pages are first drawn from it, with no wait, and ask the store again themselves as they always did, so that
+ * what is drawn is what the store says now as soon as it has said it. A copy of it: it is the desk's own. Dom,
+ * 8 Dec: "Improve loading time and loading state for Own app". */
+function hadOf(): StoreAnswer | null {
+  try {
+    const had = ROOM ? DESK?.had?.() : null
+    return had && (had.status === 'member' || had.status === 'visitor') && Array.isArray(had.products) ? (JSON.parse(JSON.stringify(had)) as StoreAnswer) : null
+  } catch {
+    return null
+  }
+}
+
 export function App() {
   const phone = usePhone()
-  const [answer, setAnswer] = useState<StoreAnswer | { status: 'loading' } | { status: 'down' }>({ status: 'loading' })
+  const [answer, setAnswer] = useState<StoreAnswer | { status: 'loading' } | { status: 'down' }>(() => hadOf() ?? { status: 'loading' })
   const [place, setPlace] = useState<Place>(() => placeOf(window.location.search))
   /** How the window these pages are in asks them to be dressed (desk.ts): asked as they are first drawn, so that
    * they come light where the window is, and told again whenever it changes. */
@@ -449,9 +495,9 @@ export function App() {
       answer.status === 'loading' ? (
         <div className="ui-gate" aria-busy="true" aria-label="Opening the store">
           <div style={{ alignSelf: 'stretch', display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <div style={{ height: 120, borderRadius: 16, background: '#222226' }} />
-            <div style={{ height: 18, width: '60%', borderRadius: 6, background: '#222226' }} />
-            <div style={{ height: 18, width: '40%', borderRadius: 6, background: '#222226' }} />
+            <div style={{ height: 120, borderRadius: 16, background: 'var(--surface)' }} />
+            <div style={{ height: 18, width: '60%', borderRadius: 6, background: 'var(--surface)' }} />
+            <div style={{ height: 18, width: '40%', borderRadius: 6, background: 'var(--surface)' }} />
           </div>
         </div>
       ) : answer.status === 'down' && DESK ? (
@@ -478,12 +524,16 @@ export function App() {
       ) : (
         door
       )
-    body = (
-      <main className={phone ? 'up-body' : 'ui-display'}>
-        <h1 className="sr">Shrug VIP: the store</h1>
-        {gate}
-      </main>
-    )
+    body =
+      answer.status === 'loading' && DESK && !phone ? (
+        // (in a window of the desk: the window's own layout, waiting)
+        <Waiting front={place.section === 'store' && !place.product} face={dress.face} />
+      ) : (
+        <main className={phone ? 'up-body' : 'ui-display'}>
+          <h1 className="sr">Shrug VIP: the store</h1>
+          {gate}
+        </main>
+      )
   }
 
   const mark = (

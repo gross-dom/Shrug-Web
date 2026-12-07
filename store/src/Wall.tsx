@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Product } from '../shared/rules'
-import { faceOf, tileSizes } from './pictures'
+import { arriving, faceOf, tileSizes } from './pictures'
 import { linkTo, ownTab, titleOf } from './room'
 
 // Own's Gallery. It began as one wall with the pieces hung along it in a line (Dom, 1 Dec, late: "Gallery shows
@@ -320,7 +320,7 @@ export function Wall({ products, open }: { products: Product[]; open: (id: strin
             <li key={product.id} className="ui-hung" data-frame={one.frame.kind} data-row={one.row} style={{ left: u(lead + one.x), top: u(one.y), width: u(one.w), height: u(one.h), ['--f' as string]: u(one.frame.frame), ['--m' as string]: u(one.frame.mat) }}>
               <a href={linkTo({ view: 'product', id: product.id })} aria-label={titleOf(product)} tabIndex={n === Math.min(at, products.length - 1) ? 0 : -1} draggable={false} onClick={(e) => ownTab(e) || (e.preventDefault(), (toPiece = true), open(product.id))}>
                 <span className="ui-hung__frame">
-                  <span className="ui-hung__mat">{shot ? <img src={shot.full} srcSet={shot.set} sizes={tileSizes(shot)} alt="" decoding="async" loading="lazy" draggable={false} /> : <span className="ui-hung__none" />}</span>
+                  <span className="ui-hung__mat">{shot ? <img {...arriving} src={shot.full} srcSet={shot.set} sizes={tileSizes(shot)} alt="" decoding="async" loading="lazy" draggable={false} /> : <span className="ui-hung__none" />}</span>
                 </span>
               </a>
             </li>

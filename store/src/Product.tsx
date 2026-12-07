@@ -10,7 +10,7 @@ import { DESK } from './desk'
 import { KindIcon, Left, Right, Tick } from './icons'
 import { addToCart } from './cart'
 import { whyNot } from './Pay'
-import { aboutOf, faceOf, pagesOf, shotsOf, sidesOf, stopsOf, tileSizes, wholeSizes, type Shot } from './pictures'
+import { aboutOf, arriving, faceOf, pagesOf, shotsOf, sidesOf, stopsOf, tileSizes, wholeSizes, type Shot } from './pictures'
 
 import { linkTo, nameIn, ownTab, SOLO, titleOf } from './room'
 import { Slide, type Slid } from './slide'
@@ -67,12 +67,15 @@ function swatchOf(option: string): { name: string; color: string | null } {
 /** The picture a product goes by (its first photograph; an art piece's artwork, flat: pictures.ts, `faceOf`),
  * filling whatever it is put in: small for a thumbnail, and for a tile in the display (`tile`) whichever of
  * its sizes is sharp there. Until it has one, a drawing of the sort of thing it is. */
-export function Picture({ product, size, tile }: { product: Product; size: number; tile?: boolean }) {
+/** (`first`: the tile is among the first of a front, on the screen as its window opens. Its picture is fetched at
+ * once, and not when the browser comes to it as the rest are; the first row's ahead of everything else. A tile's
+ * picture comes in as it arrives, pictures.ts, `arriving`.) */
+export function Picture({ product, size, tile, first }: { product: Product; size: number; tile?: boolean; first?: 'row' | 'screen' }) {
   const shot = faceOf(product)
   return shot ? (
     // (a thing on a plain ground is shown whole in a tile, on that ground: a tile is taller than the picture, and
     // would otherwise cut the sides off a wide piece)
-    <img src={tile ? shot.full : shot.small} srcSet={tile ? shot.set : undefined} sizes={tile ? tileSizes(shot) : undefined} alt="" decoding="async" loading="lazy" style={tile && (shot.ground || shot.sides) ? { objectFit: 'contain', background: shot.ground ?? sidesOf(shot) } : shot.at ? { objectPosition: shot.at } : undefined} />
+    <img {...(tile ? arriving : null)} {...(first === 'row' ? { fetchpriority: 'high' } : null)} src={tile ? shot.full : shot.small} srcSet={tile ? shot.set : undefined} sizes={tile ? tileSizes(shot) : undefined} alt="" decoding="async" loading={first ? 'eager' : 'lazy'} style={tile && (shot.ground || shot.sides) ? { objectFit: 'contain', background: shot.ground ?? sidesOf(shot) } : shot.at ? { objectPosition: shot.at } : undefined} />
   ) : (
     <span className="t-3">
       <KindIcon kind={product.kind} size={size} width={size > 40 ? 1.1 : size > 22 ? 1.2 : 1.6} />

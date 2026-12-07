@@ -7,7 +7,7 @@ import { account, askLogIn, refreshAccount } from '../os/account'
 import type { AppId } from '../os/apps'
 import { CART_PAGE, knock, SETTINGS_PAGE } from '../os/doors'
 import { launchApp } from '../os/launch'
-import { checkingOut, loadShop, looked } from '../os/shop'
+import { checkingOut, lastAnswer, loadShop, looked } from '../os/shop'
 import { useStore } from '../os/store'
 import { focusApp, wm } from '../os/wm'
 import { forWhom, giveAddress, lookAs } from '../os/forwhom'
@@ -101,6 +101,8 @@ const desk: Desk = {
       launchApp('myvip')
     }
   },
+  // (what the desk already has of the store: a frame's pages are first drawn from it, and ask again themselves)
+  had: () => lastAnswer(),
 }
 if (typeof window !== 'undefined') (window as Window & { shrugDesk?: Desk }).shrugDesk = desk
 

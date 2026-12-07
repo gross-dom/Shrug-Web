@@ -52,6 +52,15 @@ const askingAs = () => {
   return now.status === 'member' ? `in:${now.email}` : `out:${givenAddress()}`
 }
 
+/** The store's answer as it last came, whole, and who it was asked as: the store's own pages, in a frame of one
+ * of the desk's windows, are first drawn from it (`lastAnswer`). */
+let last: { as: string; answer: StoreAnswer } | null = null
+/** The store's answer as the desk last had it, where it is the one the store's pages in a frame would be given
+ * themselves: asked as whoever is looking now, and with no address beside it (someone logged out who gave .VIP an
+ * address is priced by it here, and the pages ask without one). Otherwise none. Dom, 8 Dec: "Improve loading time
+ * and loading state for Own app": a window of the store's pages waited for the answer the desk already had. */
+export const lastAnswer = (): StoreAnswer | null => (last && last.as === askingAs() && (account.get().status === 'member' || !givenAddress()) ? last.answer : null)
+
 let asking = 0
 /** Asks the store what there is, for whoever is logged in now. */
 export async function loadShop(): Promise<void> {
@@ -66,7 +75,8 @@ export async function loadShop(): Promise<void> {
     answer = null
   }
   if (n !== asking) return
-  if (!answer || 'error' in answer || !Array.isArray(answer.products)) return shop.set({ status: 'down' })
+  if (!answer || 'error' in answer || !Array.isArray(answer.products)) return (last = null), shop.set({ status: 'down' })
+  last = { as, answer }
   if (answer.status === 'member') countOrders(answer.orders ?? [], answer.products, answer.updates ?? [])
   shop.set(
     answer.status === 'member'

@@ -154,8 +154,10 @@ export function orderOf(row: Row, names: Map<string, string>, taken?: Promo | nu
 }
 
 /** A member's orders, newest first, and every row of Orders (to look a payment up in). */
-export async function ordersFor(memberId: string, productRows: Row[]): Promise<{ orders: Order[]; rows: Row[] }> {
-  const rows = await all(T.orders)
+/** (`read`: the rows of Orders, where whoever asks began reading them already, to wait for them with the rest
+ * of what it reads: api/store.ts. Otherwise they are read now.) */
+export async function ordersFor(memberId: string, productRows: Row[], read: Promise<Row[]> = all(T.orders)): Promise<{ orders: Order[]; rows: Row[] }> {
+  const rows = await read
   const names = new Map(productRows.map((row) => [row.id, str(row.fields[F.product.name])]))
   const orders = rows
     .filter((row) => list(row.fields[F.order.member]).includes(memberId))

@@ -1,4 +1,5 @@
 import type { Shelf } from '../shared/rules'
+import type { StoreAnswer } from './backend'
 
 // The desk this store is a window of, when it is one.
 //
@@ -47,6 +48,12 @@ export interface Desk {
    * us"), kept as .VIP keeps the address it is given (src/os/forwhom.ts). With `open`, .VIP's window is turned to
    * its Read part as well ("Go to my VIP"). */
   viewAs?(email: string, open?: boolean): void
+  /** The store's answer as the desk last had it, for whoever is looking now (src/os/shop.ts, in the desktop's
+   * folder: its own windows are drawn from the same answer). These pages are first drawn from it, at once, and
+   * ask the store again themselves meanwhile: a window that opens has its things in it, and not a wait for what
+   * the desk already knew (Dom, 8 Dec: "Improve loading time and loading state for Own app"). None where the desk
+   * has had no answer yet, or had it for somebody else. */
+  had?(): StoreAnswer | null
 }
 
 /** The faces of Own's front (Dom, 1 Dec, late: "At the top of the 'Own' app in the nav, we should have a centre

@@ -652,6 +652,50 @@ body {
   padding-top: 12px;
 }
 
+/* ---- Waiting, and arriving (Dom, 8 Dec: "Improve loading time and loading state for Own app") ---- */
+
+/* A tile's picture comes in as it arrives (pictures.ts, `arriving`), over the tile's own ground; one the browser
+   already had is there at once. (Under the pointer it still comes a little closer, as every tile's does.) */
+img[data-arrives] {
+  opacity: 0;
+}
+
+img[data-arrives][data-in] {
+  opacity: 1;
+  transition: opacity 0.28s ease-out, transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+img[data-arrives][data-in='had'] {
+  transition: transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+/* A front that waits for the store's answer (App.tsx, `Waiting`) is its own tiles, empty, on the window's ground.
+   They breathe, slowly, so that waiting is not taken for nothing being there; and they are not to be pressed */
+.ui-waits .ui-prod {
+  cursor: default;
+}
+
+.ui-waits .ui-prod-pic {
+  animation: waits 1.6s ease-in-out infinite;
+}
+
+@keyframes waits {
+  50% {
+    opacity: 0.5;
+  }
+}
+
+/* Any other page waits with the one quiet spinner, in the middle, once the wait has lasted a quarter of a second:
+   a page that comes at once shows nothing first */
+.ui-wait {
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--surface-3);
+  border-top-color: var(--text-2);
+  border-radius: 50%;
+  animation: pay-spin 0.9s linear infinite, fade 0.3s 0.25s backwards;
+}
+
 /* A whole view that is one thing to say and one thing to press: nothing in the store, no answer, My VIP for a visitor */
 .ui-door {
   position: absolute;

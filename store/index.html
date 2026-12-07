@@ -7,6 +7,25 @@
     <meta name="color-scheme" content="only dark" />
     <meta name="robots" content="noindex" />
     <meta name="format-detection" content="telephone=no" />
+    <!-- In a window of the desk these pages are dressed as the window asks (src/desk.ts, Dress: light, where the
+         window is) and may be drawn in a chair's color (?c=, src/room.ts). Both are asked here, before anything is
+         fetched or drawn, so that a light window never has a dark page in it while the rest arrives (Dom, 8 Dec:
+         "Improve loading time and loading state for Own app"). The pages ask again as they draw (src/App.tsx),
+         and are told of every change. -->
+    <style>
+      html { background: var(--tint, #0c0c0d); }
+      html[data-look='light'] { background: var(--tint, #fff); color-scheme: light; }
+    </style>
+    <script>
+      try {
+        var asked = new URLSearchParams(location.search)
+        var desk = window.parent !== window && window.parent.shrugDesk
+        var dress = desk && desk.dressOf && desk.dressOf(asked.get('k'), asked.get('solo') || undefined)
+        if (dress && dress.look === 'light') document.documentElement.setAttribute('data-look', 'light')
+        var tint = asked.get('c')
+        if (tint && /^#?[0-9a-f]{6}$/i.test(tint)) document.documentElement.style.setProperty('--tint', '#' + tint.replace('#', '').toLowerCase())
+      } catch (e) {}
+    </script>
     <title>Store · Shrug VIP</title>
     <link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMjQwIDEyNDAiPjxyZWN0IHdpZHRoPSIxMjQwIiBoZWlnaHQ9IjEyNDAiIHJ4PSIyNzIiIGZpbGw9IiMwMDAiLz48cGF0aCB0cmFuc2Zvcm09InRyYW5zbGF0ZSgtMzMyMyAyMjkpIiBmaWxsPSIjZmZmIiBkPSJNNDMwNyA0NDFRNDMwNCA1MDkgNDI3OS41IDU3MC41UTQyNTUgNjMyIDQyMDguNSA2ODBRNDE2MiA3MjggNDA5Mi41IDc1NVE0MDIzIDc4MiAzOTMxIDc4MlEzODQzIDc4MiAzNzY2IDc1Ni41UTM2ODkgNzMxIDM2MzAuNSA2ODFRMzU3MiA2MzEgMzUzOS41IDU1OFEzNTA3IDQ4NSAzNTA3IDM5MVEzNTA3IDI5NyAzNTQwIDIyNFEzNTczIDE1MSAzNjMyLjUgMTAxUTM2OTIgNTEgMzc3MC41IDI1LjVRMzg0OSAwIDM5NDIgMFE0MDY2IDAgNDE1NiAzOFE0MjQ2IDc2IDQzMDEgMTQyUTQzNTYgMjA4IDQzNzIgMjk1SDQxNjNRNDE1MyAyNTcgNDEyMi41IDIyOS41UTQwOTIgMjAyIDQwNDYuNSAxODcuNVE0MDAxIDE3MyAzOTQzIDE3M1EzODczIDE3MyAzODIyIDE5Ny41UTM3NzEgMjIyIDM3NDMgMjcwLjVRMzcxNSAzMTkgMzcxNSAzOTFRMzcxNSA0NjQgMzc0NSA1MTRRMzc3NSA1NjQgMzgzMC41IDU4OVEzODg2IDYxNCAzOTYxIDYxNFE0MDM0IDYxNCA0MDkwIDU5My41UTQxNDYgNTczIDQxNzkuNSA1MzNRNDIxMyA0OTMgNDIxOCA0MzdaTTM5ODEgNTI0VjM3OEg0Mzc5Vjc2Nkg0MjMzVjUyNFoiLz48L3N2Zz4=" />
   </head>

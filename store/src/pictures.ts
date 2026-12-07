@@ -643,6 +643,19 @@ export function galleryOf(product: Pick<Product, 'name' | 'picture' | 'pictures'
   return out
 }
 
+/** What a picture that is waited for is given, on its tile: it comes in as it arrives, over the tile's own ground,
+ * and does not drop into place a strip at a time (app.css, img[data-arrives]; Dom, 8 Dec: "Improve loading time
+ * and loading state for Own app"). One the browser already has is there at once. */
+export const arriving = {
+  'data-arrives': '',
+  ref: (el: HTMLImageElement | null) => {
+    if (el && el.complete && el.naturalWidth && !el.hasAttribute('data-in')) el.setAttribute('data-in', 'had')
+  },
+  onLoad: (e: { currentTarget: HTMLImageElement }) => {
+    if (!e.currentTarget.hasAttribute('data-in')) e.currentTarget.setAttribute('data-in', '')
+  },
+}
+
 /** How wide a photograph is drawn in the display, for the browser to choose a file by. A tile is 4 by 5 and
  * the picture fills it, so one that is wider than the tile is drawn wider than the tile is. */
 export function tileSizes(shot: Shot): string | undefined {

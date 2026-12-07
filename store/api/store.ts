@@ -1,4 +1,4 @@
-import { lately } from './_lib/airtable.js'
+import { all, lately, T } from './_lib/airtable.js'
 import { blockedAddress } from './_lib/blocked.js'
 import { ordersFor, shelvesFor, shelvesForAVisitor, updatesFor, updatesForAVisitor } from './_lib/catalogue.js'
 import { env } from './_lib/env.js'
@@ -33,10 +33,23 @@ const moved = async () => {
   return Object.keys(place).length ? { place } : {}
 }
 
+/** A read begun before it is waited for. Whoever waits for it is told if it fails; begun and never waited for
+ * (the answer was made without it), its failing is nobody's and nothing is said of it. */
+const begun = <A>(read: Promise<A>): Promise<A> => (read.catch(() => {}), read)
+
 export async function GET(request: Request) {
   try {
     const session = sessionOf(request)
-    const row = session && !(await blockedAddress(session.email)) ? await rowOf(session.email) : null
+    // What the answer is made of is asked for together, and not one thing after the other (Dom, 8 Dec: "Improve
+    // loading time and loading state for Own app"): what the store holds and what is set in Settings, for
+    // anybody; and for a browser with a session who is blocked, their row and the orders too. Each was a round
+    // trip of its own, begun when the one before it had come back, and a member waited for five of them. The
+    // same things are read, as lately as they were: they are only waited for together.
+    begun(lately(T.products))
+    void placedLately()
+    const orderRows = session ? begun(all(T.orders)) : undefined
+    const [blocked, found] = session ? await Promise.all([blockedAddress(session.email), rowOf(session.email)]) : [false, null]
+    const row = blocked ? null : found
     // Nobody signed in, or someone whose row has been taken out of Members or whose address has been blocked
     // (_lib/blocked.ts): a visitor, with no session.
     // (`proved`: this browser has proved an address and not yet given the number that finishes its log-in,
@@ -46,7 +59,7 @@ export async function GET(request: Request) {
     if (!row) return json({ status: 'visitor', products: await shelvesForAVisitor(lately), updates: await updatesForAVisitor(lately), stripeKey: env.stripePublic, promos: true, hidden: await hiddenFor(null), ...(await moved()), ...(proved ? { proved } : {}) }, { headers: { 'Set-Cookie': noSessionCookie() } })
     const member = memberOf(row)
     const { products, rows } = await shelvesFor(member, lately)
-    const { orders } = await ordersFor(member.id, rows)
+    const { orders } = await ordersFor(member.id, rows, orderRows)
     const card = cardOf(row)
     return json({
       status: 'member',
