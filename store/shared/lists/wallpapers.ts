@@ -1,9 +1,21 @@
 import type { Collection } from '../content.js'
 
-/** Wallpapers: the pictures in Dom's sections (the desk's src/data/wallpaper-sections.ts). Not the colorways,
- * which the desk moves on through each visit and the page's first script also names, nor Company Wallpapers,
- * which are each a company's, by the domains of its people's addresses (src/data/company-wallpapers.ts). */
+/** Wallpapers: Dom's sections, and the pictures in each (the desk's src/data/wallpaper-sections.ts; Dom, 7 Dec:
+ * "This should be divided by section and each of the sections should be editable + new ones should be
+ * enabled"). Not the colorways, which the desk moves on through each visit and the page's first script also
+ * names, nor Company Wallpapers, which are each a company's, by the domains of its people's addresses
+ * (src/data/company-wallpapers.ts): those two come after the sections, as they always have. */
 export const WALLPAPERS: Collection[] = [
+  {
+    id: 'wallpapers.sections',
+    app: 'wallpapers',
+    name: 'Sections',
+    one: 'section',
+    title: 'title',
+    most: 24,
+    note: 'The sections down the window, in their order, each with its pictures. Colorways and Company Wallpapers come after them. A section with no picture shown is left out of the window.',
+    fields: [{ id: 'title', name: 'Name', kind: 'text', max: 40, required: true }],
+  },
   {
     id: 'wallpapers.pictures',
     app: 'wallpapers',
@@ -12,19 +24,9 @@ export const WALLPAPERS: Collection[] = [
     title: 'title',
     line: 'quote',
     most: 150,
-    note: 'The pictures of Founders and Quotes, Shrug Vault and Tech History, each section in this order. A section with none shown is left out of the window.',
     fields: [
       { id: 'title', name: 'Title', kind: 'text', max: 60, required: true },
-      {
-        id: 'section',
-        name: 'Section',
-        kind: 'choice',
-        choices: [
-          { id: 'founders-and-quotes', name: 'Founders and Quotes' },
-          { id: 'shrug-vault', name: 'Shrug Vault' },
-          { id: 'tech-history', name: 'Tech History' },
-        ],
-      },
+      { id: 'section', name: 'Shown in', kind: 'ref', list: 'wallpapers.sections', hint: 'The section it is in.' },
       { id: 'quote', name: 'Words on it', kind: 'text', max: 500, hint: 'The words printed on the picture, if it has any, with who said them in the title: for someone who is told the picture and not shown it.' },
       { id: 'src', name: 'Picture', kind: 'picture', max: 400, required: true, placeholder: '/wallpapers/sections/…/….webp', hint: 'The picture as the desk shows it, at most 2880 across: its address, a path on this site (/wallpapers/…) or https://…. There is no upload yet.' },
       { id: 'small', name: 'Small picture', kind: 'picture', max: 400, hint: 'The same, 640 across, for the window’s grid. Left empty, the grid shows the picture above.' },

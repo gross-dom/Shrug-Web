@@ -1,8 +1,8 @@
 import { ArrowDown, ArrowUp, Check, ChevronRight, GripVertical, X } from 'lucide-react'
-import { useEffect, useId, useMemo, useRef, useState, type DragEvent, type KeyboardEvent } from 'react'
+import { Fragment, useEffect, useId, useMemo, useRef, useState, type DragEvent, type KeyboardEvent } from 'react'
 import { fieldProblem } from '../../store/shared/content'
 import { APPS, type AppId } from '../os/apps'
-import { addItem, collectionOf, content, listOf, moveItem, moveItems, removeItems, savedOf, setField, setShown, titleOf, type Collection, type Field, type Item, type Value } from '../os/content'
+import { addItem, collectionOf, content, fileItems, filedUnder, hasSections, listedUnder, listOf, moveItems, refOf, removeItems, savedOf, setField, setShown, titleOf, type Collection, type Field, type Item, type Value } from '../os/content'
 import { dockPoint } from '../os/dom'
 import { mayOpen, settings } from '../os/settings'
 import { createStore, useStore } from '../os/store'
@@ -83,42 +83,171 @@ function useList(id: string): { items: Item[]; saved: Item[] } {
   return useMemo(() => ({ items: JSON.parse(now) as Item[], saved: JSON.parse(was) as Item[] }), [now, was])
 }
 
-/** One list of an app's: its things, a row each. */
-export function ItemsBox({ id, open }: { id: string; open: (item: string) => void }) {
+// A list inside a list (Dom, 7 Dec: "If I click on a vertical I should be able to add/change/remove the listed
+// categories from here"; and of Group Chat, "I need testimonials as one of the expandable sections"). A list
+// whose things have others filed under them (store/shared/content.ts, the kind `ref`) is a list of sections:
+// each row opens out, in place, to the things filed under it, which are listed, ticked, dragged and deleted
+// as any list's are; and can be dragged from one section into another, or on to a section's row.
+
+/** Where a thing opens: its list, itself, and the section it was opened from, to go back to. */
+export type Opens = (list: string, item: string, from?: { list: string; item: string }) => void
+
+/** Only the things filed under one of another list's: that list, the field that says which, and which (null:
+ * the things filed under none there is). */
+interface Within {
+  list: string
+  field: string
+  is: string | null
+}
+
+/** What is being dragged, in whichever box it was taken hold of: so that another box of the same list (another
+ * section's things) can take it, and so can a section's row. */
+const dragging = createStore<{ list: string; ids: readonly string[] } | null>(null)
+/** The sections that are opened out, by their list: kept while the page is, so that coming back from a thing
+ * finds them as they were. */
+const unfolded = createStore<Record<string, readonly string[]>>({})
+const fold = (list: string, item: string) => unfolded.set((s) => ({ ...s, [list]: (s[list] ?? []).includes(item) ? (s[list] ?? []).filter((one) => one !== item) : [...(s[list] ?? []), item] }))
+/** What things filed under nothing are listed as, in the list of sections. */
+const LOOSE = ':none'
+
+/** The things of a list that are filed under one of another's (or under none there is). */
+const filedIn = (items: readonly Item[], field: string, is: string | null, known: readonly string[]) => items.filter((item) => (is === null ? !known.includes(String(item[field] ?? '')) : item[field] === is))
+
+/** The sections of a list, as a pop-up names them: each one's id and its name. */
+function useSections(list: string | undefined): { id: string; name: string }[] {
+  const as = useStore(content, (s) => {
+    const collection = list ? collectionOf(list) : null
+    return collection ? JSON.stringify(listOf(collection.id, s).map((item) => ({ id: item.id, name: titleOf(collection, item) }))) : '[]'
+  })
+  return useMemo(() => JSON.parse(as) as { id: string; name: string }[], [as])
+}
+
+/** How many of something, in words: "7 companies", "1 company". */
+const countOf = (collection: Collection, n: number) => `${n} ${n === 1 ? collection.one : collection.name.toLowerCase()}`
+
+/** Under a section's name, how many things are filed under it. */
+function Holds({ list, item }: { list: string; item: string }) {
+  const says = useStore(content, (s) =>
+    listedUnder(list, item)
+      .map(({ collection, field }) => countOf(collection, field ? listOf(collection.id, s).filter((one) => one[field] === item).length : listOf(collection.id, s).length))
+      .join(', '),
+  )
+  return <>{says}</>
+}
+
+/** What is listed under one section: its things, a box to each list that has any filed under it. */
+function Under({ list, item, open, headed }: { list: string; item: string; open: Opens; headed?: boolean }) {
+  return (
+    <>
+      {listedUnder(list, item).map(({ collection, field }) => (
+        <ItemsBox key={collection.id} id={collection.id} open={open} within={field ? { list, field, is: item } : undefined} from={{ list, item }} nested={!headed} />
+      ))}
+    </>
+  )
+}
+
+/** The things of a list that are filed under none of the sections there are: listed after the sections, to be
+ * filed again (or, where the app has a place for them, under what it calls them). Nothing, where there are none. */
+function Loose({ list, kid, field, open }: { list: string; kid: Collection; field: string; open: Opens }) {
+  const sections = useSections(list)
+  const none = kid.fields.find((one) => one.id === field)?.none
+  const count = useStore(content, (s) => {
+    const known = listOf(list, s).map((item) => item.id)
+    return filedIn(listOf(kid.id, s), field, null, known).length
+  })
+  const isOpen = useStore(unfolded, (s) => (s[list] ?? []).includes(`${LOOSE}:${kid.id}`))
+  const parent = collectionOf(list)!
+  if (!count && !(none && sections.length)) return null
+  return (
+    <div className="sets-box sets-loose" data-sets-loose={kid.id}>
+      <div className="sets-row sets-row--tall sets-item">
+        <button type="button" className="sets-fold" aria-expanded={isOpen} aria-label={`${none ?? `In no ${parent.one}`}: ${isOpen ? 'close' : 'open out'}`} data-sets-fold onClick={() => fold(list, `${LOOSE}:${kid.id}`)}>
+          <ChevronRight size={13} strokeWidth={2.6} aria-hidden />
+        </button>
+        <button type="button" className="sets-row__open sets-item__open" onClick={() => fold(list, `${LOOSE}:${kid.id}`)}>
+          <span className="sets-item__words">
+            <span className="sets-item__title">{none ?? `In no ${parent.one}`}</span>
+            <span className="sets-item__line">
+              {countOf(kid, count)}
+              {none ? '' : `: not on the site until ${count === 1 ? 'it is' : 'they are'} filed under a ${parent.one}`}
+            </span>
+          </span>
+        </button>
+      </div>
+      {isOpen && (
+        <div className="sets-under" data-sets-under={LOOSE}>
+          <ItemsBox id={kid.id} open={open} within={{ list, field, is: null }} nested />
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** One list of an app's: its things, a row each. Or, `within`, only its things that are filed under one
+ * section of another list's; `nested`, drawn under that section's row, without a name or a note of its own. */
+export function ItemsBox({ id, open, within, from: section, nested }: { id: string; open: Opens; within?: Within; from?: { list: string; item: string }; nested?: boolean }) {
   const collection = collectionOf(id)!
   const { items, saved } = useList(id)
   const head = useId()
+  /** The field its things are filed under another list's by, if they are; and that list's sections. */
+  const ref = refOf(collection)
+  const sections = useSections(within?.list ?? ref?.list)
+  /** Whether its own things are sections: other lists' things are filed under them, and its rows open out. */
+  const folds = hasSections(id)
+  const kids = useMemo(() => filedUnder(id), [id])
+  const opened = useStore(unfolded, (s) => (s[id] ?? []).join(' ')).split(' ')
+  // (a list with only the one section shows it opened out, as it comes: there is nothing else to choose between)
+  const only = folds && !within && items.length === 1 ? items[0]!.id : null
+  useEffect(() => {
+    if (only) unfolded.set((s) => (s[id] ? s : { ...s, [id]: [only] }))
+  }, [id, only])
+  /** The rows there are here: all of the list, or what of it is filed under the section. */
+  const rows = useMemo(() => (within ? filedIn(items, within.field, within.is, sections.map((one) => one.id)) : items), [items, within?.field, within?.is, sections])
+  /** A row's place in the whole list (the number of rows: the place after the last of them). */
+  const placeOf = (i: number) => (i < rows.length ? items.findIndex((item) => item.id === rows[i]!.id) : rows.length ? items.findIndex((item) => item.id === rows[rows.length - 1]!.id) + 1 : items.length)
   /** The rows that are ticked. */
   const [picked, setPicked] = useState<readonly string[]>([])
   /** The row a run of them is counted from, with Shift held. */
   const from = useRef<string | null>(null)
-  /** What is being dragged: one row, or every ticked row when one of them is taken hold of. */
-  const [dragged, setDragged] = useState<readonly string[] | null>(null)
-  /** Where what is dragged would land: before the row at this place (the list's length: after the last). */
+  /** What is being dragged, wherever from: one row, or every ticked row when one of them is taken hold of. */
+  const drag = useStore(dragging, (s) => s)
+  /** …of this list's: it can be put down among these rows. */
+  const dragged = drag?.list === id ? drag.ids : null
+  /** …of a list filed under this one's things: it can be put down on one of these rows, to be filed under it. */
+  const taken = drag ? (kids.find((kid) => kid.collection.id === drag.list) ?? null) : null
+  /** Where what is dragged would land: before the row at this place (the number of rows: after the last). */
   const [over, setOver] = useState<number | null>(null)
+  /** The section's row that what is dragged would be filed under. */
+  const [into, setInto] = useState<string | null>(null)
+  useEffect(() => {
+    if (!drag) (setOver(null), setInto(null))
+  }, [drag])
   const was = useMemo(() => new Map(saved.map((item, i) => [item.id, { at: i, as: JSON.stringify(item) }])), [saved])
   const full = items.length >= collection.most
   // (what was ticked and is no longer there is not ticked; and they are in the list's order)
-  const chosen = useMemo(() => items.filter((item) => picked.includes(item.id)).map((item) => item.id), [items, picked])
+  const chosen = useMemo(() => rows.filter((item) => picked.includes(item.id)).map((item) => item.id), [rows, picked])
 
   const pick = (item: string, shift: boolean) => {
-    const a = items.findIndex((one) => one.id === from.current)
-    const b = items.findIndex((one) => one.id === item)
+    const a = rows.findIndex((one) => one.id === from.current)
+    const b = rows.findIndex((one) => one.id === item)
     if (shift && a >= 0 && b >= 0) {
-      const run = items.slice(Math.min(a, b), Math.max(a, b) + 1).map((one) => one.id)
+      const run = rows.slice(Math.min(a, b), Math.max(a, b) + 1).map((one) => one.id)
       setPicked([...new Set([...chosen, ...run])])
       return
     }
     setPicked(chosen.includes(item) ? chosen.filter((one) => one !== item) : [...chosen, item])
     from.current = item
   }
-  /** Deleting is asked about first, whether it is one or several. */
+  /** Deleting is asked about first, whether it is one or several. What was filed under a section that is
+   * deleted is kept: it is said so, and where it will be. */
   const remove = (ids: readonly string[]) => {
     const one = ids.length === 1 ? items.find((item) => item.id === ids[0]) : null
     if (!ids.length) return
+    const held = kids.map((kid) => ({ kid, n: listOf(kid.collection.id).filter((item) => ids.includes(String(item[kid.field] ?? ''))).length })).filter((each) => each.n > 0)
+    const kept = held.length ? `${held.map((each) => countOf(each.kid.collection, each.n)).join(' and ')} filed under ${ids.length === 1 ? 'it' : 'them'} will be kept, under no ${collection.one}, until filed under another. ` : ''
     asking.set({
       title: one ? `Delete “${titleOf(collection, one)}”?` : `Delete ${ids.length} from ${collection.name}?`,
-      words: NOT_FINAL,
+      words: `${kept}${NOT_FINAL}`,
       go: 'Delete',
       then: () => (removeItems(id, ids), setPicked([])),
     })
@@ -133,62 +262,100 @@ export function ItemsBox({ id, open }: { id: string; open: (item: string) => voi
   }
   const drop = (e: DragEvent) => {
     e.preventDefault()
-    if (dragged && over !== null) moveItems(id, dragged, over)
-    setDragged(null)
+    e.stopPropagation()
+    if (dragged && over !== null) {
+      // (among a section's things, what is put down is filed under the section too: it may have come from another)
+      if (within) fileItems(id, dragged, within.field, within.is ?? '', placeOf(over))
+      else moveItems(id, dragged, over)
+    }
+    dragging.set(null)
     setOver(null)
   }
   const keys = (e: KeyboardEvent) => {
     if (!chosen.length || (e.target as HTMLElement).closest('input, textarea, select')) return
+    // (the keys are for the box they are pressed in, and not for the list of sections it is under)
+    if ((e.target as HTMLElement).closest('[data-sets-list]') !== e.currentTarget) return
     if (e.key === 'Escape') setPicked([])
     if (e.key === 'Delete' || e.key === 'Backspace') {
       e.preventDefault()
       remove(chosen)
     }
   }
+  const add = () => {
+    const made = addItem(id, within ? { [within.field]: within.is ?? '' } : {})
+    if (made) open(id, made, section)
+    // (a new section is opened out, to be filled)
+    if (made && folds && !opened.includes(made)) fold(id, made)
+  }
+  /** The sections the ticked rows can be moved to, where the list's things are filed under another's. */
+  const moveTo = ref && sections.length > 0 && (
+    <label className="sets-btn sets-moveto">
+      Move to…
+      <select
+        aria-label={`Move the selected to another ${collectionOf(ref.list!)?.one ?? 'section'}`}
+        data-sets-move-to
+        value=""
+        onChange={(e) => {
+          if (e.target.value === '') return
+          fileItems(id, chosen, ref.id, e.target.value === LOOSE ? '' : e.target.value)
+          setPicked([])
+        }}
+      >
+        <option value="" disabled>
+          Move to…
+        </option>
+        {sections.map((one) => (
+          <option key={one.id} value={one.id}>
+            {one.name}
+          </option>
+        ))}
+        {ref.none && <option value={LOOSE}>{ref.none}</option>}
+      </select>
+    </label>
+  )
   return (
-    <section className="sets-items" data-sets-list={id} aria-labelledby={head} onKeyDown={keys}>
+    <section className="sets-items" data-sets-list={id} data-sets-within={within ? (within.is ?? LOOSE) : undefined} data-nested={nested || undefined} aria-labelledby={head} onKeyDown={keys}>
       <header className="sets-items__head" data-picking={chosen.length || undefined}>
-        <h3 id={head} className="sets-sub">
-          {collection.name}
-        </h3>
+        {nested ? (
+          <span id={head} className="sets-items__sub">
+            {collection.name}
+          </span>
+        ) : (
+          <h3 id={head} className="sets-sub">
+            {collection.name}
+          </h3>
+        )}
         <span className="sets-items__count" data-sets-count aria-live="polite">
-          {chosen.length ? `${chosen.length} of ${items.length} selected` : items.length}
+          {chosen.length ? `${chosen.length} of ${rows.length} selected` : rows.length}
         </span>
         {chosen.length > 0 ? (
           <>
-            {chosen.length < items.length && (
-              <button type="button" className="sets-btn" data-sets-all onClick={() => setPicked(items.map((item) => item.id))}>
+            {chosen.length < rows.length && (
+              <button type="button" className="sets-btn" data-sets-all onClick={() => setPicked(rows.map((item) => item.id))}>
                 Select All
               </button>
             )}
             <button type="button" className="sets-btn" data-sets-none onClick={() => setPicked([])}>
               Deselect
             </button>
+            {moveTo}
             <button type="button" className="sets-btn sets-btn--away" data-sets-remove-picked onClick={() => remove(chosen)}>
               Delete…
             </button>
           </>
         ) : (
-          !collection.closed && (
-            <button
-              type="button"
-              className="sets-btn"
-              data-sets-add
-              disabled={full}
-              title={full ? `${collection.name} can hold ${collection.most}` : undefined}
-              onClick={() => {
-                const made = addItem(id)
-                if (made) open(made)
-              }}
-            >
-              Add {collection.one}
+          // (nothing is added to what is filed under no section, unless the app has a place for that)
+          !collection.closed &&
+          !(within && within.is === null && !ref?.none) && (
+            <button type="button" className="sets-btn" data-sets-add disabled={full} title={full ? `${collection.name} can hold ${collection.most}` : undefined} onClick={add}>
+              {folds ? `New ${collection.one}` : `Add ${collection.one}`}
             </button>
           )
         )}
       </header>
-      {items.length ? (
-        <div className="sets-box" role="list" onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setOver(null)}>
-          {items.map((item, i) => {
+      {rows.length ? (
+        <div className="sets-box" role="list" onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && (setOver(null), setInto(null))}>
+          {rows.map((item, i) => {
             const title = titleOf(collection, item)
             const before = was.get(item.id)
             const changed = !before || before.as !== JSON.stringify(item)
@@ -196,72 +363,130 @@ export function ItemsBox({ id, open }: { id: string; open: (item: string) => voi
             const lined = collection.fields.find((field) => field.id === collection.line)
             const line = !lined ? '' : lined.kind === 'choice' ? (lined.choices?.find((choice) => choice.id === item[lined.id])?.name ?? '') : String(item[lined.id] ?? '')
             const ticked = chosen.includes(item.id)
+            const isOpen = folds && opened.includes(item.id)
+            /** The section it is filed under, where the list is not listed by its sections: said on the row, and a way to it. */
+            const filed = ref && !within ? (sections.find((one) => one.id === item[ref.id]) ?? null) : null
             return (
-              <div
-                key={item.id}
-                className="sets-row sets-row--tall sets-item"
-                role="listitem"
-                data-sets-item={item.id}
-                data-hidden={!item.shown || undefined}
-                data-changed={changed || undefined}
-                data-picked={ticked || undefined}
-                data-dragged={dragged?.includes(item.id) || undefined}
-                data-over={over === i ? 'before' : over === i + 1 && i === items.length - 1 ? 'after' : undefined}
-                draggable
-                onDragStart={(e) => {
-                  // (a ticked row takes every ticked row with it; any other goes alone)
-                  const moving = ticked ? chosen : [item.id]
-                  e.dataTransfer.effectAllowed = 'move'
-                  e.dataTransfer.setData('text/plain', moving.length > 1 ? `${moving.length} from ${collection.name}` : title)
-                  setDragged(moving)
-                }}
-                onDragOver={(e) => dragOver(e, i)}
-                onDrop={drop}
-                onDragEnd={() => (setDragged(null), setOver(null))}
-              >
-                <button type="button" className="sets-pick" role="checkbox" aria-checked={ticked} aria-label={`Select “${title}”`} data-sets-pick onClick={(e) => pick(item.id, e.shiftKey)}>
-                  {ticked && <Check size={11} strokeWidth={3.2} aria-hidden />}
-                </button>
-                <span className="sets-item__grip" aria-hidden>
-                  <GripVertical size={14} strokeWidth={2} />
-                </span>
-                <button
-                  type="button"
-                  className="sets-row__open sets-item__open"
-                  // (with Command or Shift held it is ticked, as a row of the Finder is; otherwise it opens)
-                  onClick={(e) => (e.metaKey || e.ctrlKey || e.shiftKey ? pick(item.id, e.shiftKey) : open(item.id))}
-                  aria-label={`${title}: edit`}
+              <Fragment key={item.id}>
+                <div
+                  className="sets-row sets-row--tall sets-item"
+                  role="listitem"
+                  data-sets-item={item.id}
+                  data-hidden={!item.shown || undefined}
+                  data-changed={changed || undefined}
+                  data-picked={ticked || undefined}
+                  data-dragged={dragged?.includes(item.id) || undefined}
+                  data-over={into === item.id ? 'into' : over === i ? 'before' : over === i + 1 && i === rows.length - 1 ? 'after' : undefined}
+                  draggable
+                  onDragStart={(e) => {
+                    // (a ticked row takes every ticked row with it; any other goes alone)
+                    const moving = ticked ? chosen : [item.id]
+                    e.stopPropagation()
+                    e.dataTransfer.effectAllowed = 'move'
+                    e.dataTransfer.setData('text/plain', moving.length > 1 ? `${moving.length} from ${collection.name}` : title)
+                    dragging.set({ list: id, ids: moving })
+                  }}
+                  onDragOver={(e) => {
+                    if (dragged) return dragOver(e, i)
+                    if (!taken) return
+                    // (something of a section's, over a section's row: it would be filed under it)
+                    e.preventDefault()
+                    e.dataTransfer.dropEffect = 'move'
+                    setInto(item.id)
+                  }}
+                  onDrop={(e) => {
+                    if (dragged) return drop(e)
+                    if (!taken || !drag) return
+                    e.preventDefault()
+                    fileItems(taken.collection.id, drag.ids, taken.field, item.id)
+                    dragging.set(null)
+                    setInto(null)
+                  }}
+                  onDragEnd={() => (dragging.set(null), setOver(null), setInto(null))}
                 >
-                  <span className="sets-item__words">
-                    <span className="sets-item__title">{title}</span>
-                    {line && <span className="sets-item__line">{line}</span>}
+                  <button type="button" className="sets-pick" role="checkbox" aria-checked={ticked} aria-label={`Select “${title}”`} data-sets-pick onClick={(e) => pick(item.id, e.shiftKey)}>
+                    {ticked && <Check size={11} strokeWidth={3.2} aria-hidden />}
+                  </button>
+                  {folds ? (
+                    <button type="button" className="sets-fold" aria-expanded={isOpen} aria-label={`${title}: ${isOpen ? 'close' : 'open out'}`} data-sets-fold onClick={() => fold(id, item.id)}>
+                      <ChevronRight size={13} strokeWidth={2.6} aria-hidden />
+                    </button>
+                  ) : (
+                    <span className="sets-item__grip" aria-hidden>
+                      <GripVertical size={14} strokeWidth={2} />
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    className="sets-row__open sets-item__open"
+                    // (with Command or Shift held it is ticked, as a row of the Finder is; otherwise it opens)
+                    onClick={(e) => (e.metaKey || e.ctrlKey || e.shiftKey ? pick(item.id, e.shiftKey) : open(id, item.id, section))}
+                    aria-label={`${title}: edit`}
+                  >
+                    <span className="sets-item__words">
+                      <span className="sets-item__title">{title}</span>
+                      {folds ? (
+                        <span className="sets-item__line" data-sets-holds>
+                          <Holds list={id} item={item.id} />
+                        </span>
+                      ) : (
+                        line && <span className="sets-item__line">{line}</span>
+                      )}
+                    </span>
+                  </button>
+                  {ref && !within && (
+                    <button type="button" className="sets-item__in" data-sets-in={filed?.id ?? ''} disabled={!filed} title={filed ? `Shown in ${filed.name}` : undefined} onClick={() => filed && open(ref.list!, filed.id)}>
+                      {filed ? filed.name : (ref.none ?? `In no ${collectionOf(ref.list!)?.one ?? 'section'}`)}
+                    </button>
+                  )}
+                  {!item.shown && <span className="sets-item__says">Hidden</span>}
+                  <span className="sets-item__moves">
+                    <button type="button" className="sets-move" disabled={i === 0} aria-label={`Move “${title}” up`} data-sets-up onClick={() => moveItems(id, [item.id], placeOf(i - 1))}>
+                      <ArrowUp size={13} strokeWidth={2.2} aria-hidden />
+                    </button>
+                    <button type="button" className="sets-move" disabled={i === rows.length - 1} aria-label={`Move “${title}” down`} data-sets-down onClick={() => moveItems(id, [item.id], placeOf(i + 1) + 1)}>
+                      <ArrowDown size={13} strokeWidth={2.2} aria-hidden />
+                    </button>
                   </span>
-                </button>
-                {!item.shown && <span className="sets-item__says">Hidden</span>}
-                <span className="sets-item__moves">
-                  <button type="button" className="sets-move" disabled={i === 0} aria-label={`Move “${title}” up`} data-sets-up onClick={() => moveItem(id, item.id, i - 1)}>
-                    <ArrowUp size={13} strokeWidth={2.2} aria-hidden />
+                  <button type="button" className="sets-move sets-item__x" aria-label={`Delete “${title}”`} data-sets-x onClick={() => remove([item.id])}>
+                    <X size={14} strokeWidth={2.2} aria-hidden />
                   </button>
-                  <button type="button" className="sets-move" disabled={i === items.length - 1} aria-label={`Move “${title}” down`} data-sets-down onClick={() => moveItem(id, item.id, i + 1)}>
-                    <ArrowDown size={13} strokeWidth={2.2} aria-hidden />
-                  </button>
-                </span>
-                <button type="button" className="sets-move sets-item__x" aria-label={`Delete “${title}”`} data-sets-x onClick={() => remove([item.id])}>
-                  <X size={14} strokeWidth={2.2} aria-hidden />
-                </button>
-              </div>
+                </div>
+                {isOpen && (
+                  <div className="sets-under" data-sets-under={item.id} onDragOver={() => into && setInto(null)}>
+                    <Under list={id} item={item.id} open={open} />
+                  </div>
+                )}
+              </Fragment>
             )
           })}
         </div>
       ) : (
-        <p className="sets-note" role="status">
-          Nothing here yet.
+        // (where there are none, there is still somewhere to put one down)
+        <p
+          className="sets-note sets-none"
+          role="status"
+          data-over={over === 0 ? 'into' : undefined}
+          onDragOver={(e) => {
+            if (!dragged) return
+            e.preventDefault()
+            e.dataTransfer.dropEffect = 'move'
+            setOver(0)
+          }}
+          onDragLeave={() => setOver(null)}
+          onDrop={drop}
+        >
+          {nested ? 'None yet.' : 'Nothing here yet.'}
         </p>
       )}
-      <p className="sets-note">
-        {collection.note ? `${collection.note} ` : ''}
-        Drag a row, or use its arrows, to re-arrange. Tick rows to move or delete several at once. Open one to change it.
-      </p>
+      {folds && kids.filter((kid) => !collectionOf(kid.collection.id)?.under).map((kid) => <Loose key={kid.collection.id} list={id} kid={kid.collection} field={kid.field} open={open} />)}
+      {!nested && (
+        <p className="sets-note">
+          {collection.note ? `${collection.note} ` : ''}
+          {folds ? 'Open one out to see what is in it. ' : ''}
+          Drag a row, or use its arrows, to re-arrange. Tick rows to move or delete several at once. Open one to change it.
+        </p>
+      )}
     </section>
   )
 }
@@ -287,8 +512,58 @@ function Words({ field, value, set, labelled }: { field: Field; value: string; s
   return <textarea ref={area} className="sets-words" aria-labelledby={labelled} data-sets-field={field.id} value={value} placeholder={field.placeholder} spellCheck onChange={(e) => set(e.target.value)} />
 }
 
+/** The field that says which of another list's things this one is filed under: a pop-up of them, and a way to
+ * the one it is under (Dom, 7 Dec: "Add 'Shown in' and a link to the vertical it's a part of"). */
+function RefRow({ field, value, set, go }: { field: Field; value: Value; set: (value: Value) => void; go?: (list: string, item: string) => void }) {
+  const label = useId()
+  const sections = useSections(field.list)
+  const parent = collectionOf(field.list)
+  const now = sections.find((one) => one.id === value) ?? null
+  /** (filed under one that is no longer there: said, until it is filed again) */
+  const gone = value !== '' && !now
+  const none = field.none ?? (field.required ? null : '—')
+  return (
+    <div className="sets-row sets-field">
+      <span id={label} className="sets-row__name">
+        {field.name}
+        {(field.hint || gone || (value === '' && !field.none)) && (
+          <span className="sets-field__under" data-problem={gone || (value === '' && !field.none) ? true : undefined}>
+            {gone || (value === '' && !field.none) ? `It is in no ${parent?.one ?? 'section'}: choose one, or it is not on the site.` : field.hint}
+          </span>
+        )}
+      </span>
+      {now && go && (
+        <button type="button" className="sets-btn sets-goto" data-sets-goto={now.id} onClick={() => go(field.list!, now.id)}>
+          Open
+        </button>
+      )}
+      <span className="sets-pop">
+        <span className="sets-pop__says" aria-hidden>
+          {now?.name ?? (value === '' ? (field.none ?? '—') : 'Removed')}
+        </span>
+        <svg className="sets-pop__arrows" viewBox="0 0 8 12" width="8" height="12" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <path d="M1.5 4.2 4 1.7l2.5 2.5M1.5 7.8 4 10.3l2.5-2.5" />
+        </svg>
+        <select aria-labelledby={label} data-sets-field={field.id} value={gone ? ':gone' : String(value)} onChange={(e) => e.target.value !== ':gone' && set(e.target.value)}>
+          {gone && (
+            <option value=":gone" disabled>
+              Removed
+            </option>
+          )}
+          {(none !== null || value === '') && <option value="">{none ?? '—'}</option>}
+          {sections.map((one) => (
+            <option key={one.id} value={one.id}>
+              {one.name}
+            </option>
+          ))}
+        </select>
+      </span>
+    </div>
+  )
+}
+
 /** One field of a thing: its name at the left and its control at the right; or, for paragraphs, its name above them. */
-function FieldRow({ field, value, set }: { field: Field; value: Value; set: (value: Value) => void }) {
+function FieldRow({ field, value, set, go }: { field: Field; value: Value; set: (value: Value) => void; go?: (list: string, item: string) => void }) {
   const label = useId()
   const problem = value === '' ? null : fieldProblem(field, value)
   const most = field.kind === 'text' || field.kind === 'long' ? field.max : undefined
@@ -315,6 +590,7 @@ function FieldRow({ field, value, set }: { field: Field; value: Value; set: (val
         </span>
       </div>
     )
+  if (field.kind === 'ref') return <RefRow field={field} value={value} set={set} go={go} />
   if (field.kind === 'switch')
     return (
       <div className="sets-row sets-field">
@@ -387,10 +663,18 @@ function FieldRow({ field, value, set }: { field: Field; value: Value; set: (val
   )
 }
 
-/** One thing of a list: its fields, whether it is shown, a way to it in its app, and a way to be rid of it. */
-export function ItemPane({ list, item: itemId, back }: { list: string; item: string; back: () => void }) {
+/** One thing of a list: its fields, what is filed under it where it is a section, whether it is shown, a way
+ * to it in its app, and a way to be rid of it. */
+export function ItemPane({ list, item: itemId, back, from, open }: { list: string; item: string; back: () => void; from?: { list: string; item: string }; open: Opens }) {
   const collection = collectionOf(list) as Collection
   const app = collection.app as AppId
+  /** The section it was opened from, by name: where Back goes. */
+  const cameFrom = useStore(content, (s) => {
+    const of = from ? collectionOf(from.list) : null
+    const one = of ? listOf(of.id, s).find((each) => each.id === from!.item) : null
+    return of && one ? titleOf(of, one) : null
+  })
+  const sectioned = hasSections(list)
   const now = useStore(content, (s) => JSON.stringify(listOf(list, s).find((one) => one.id === itemId) ?? null))
   const item = useMemo(() => JSON.parse(now) as Item | null, [now])
   const isNew = useStore(content, (s) => !savedOf(list, s).some((one) => one.id === itemId))
@@ -406,7 +690,7 @@ export function ItemPane({ list, item: itemId, back }: { list: string; item: str
     <section className="sets-pane" data-sets-pane="item" data-sets-editing={item.id} aria-labelledby="sets-item">
       <button type="button" className="sets-back" onClick={back}>
         <ChevronRight size={14} strokeWidth={2.4} aria-hidden style={{ transform: 'scaleX(-1)' }} />
-        {APPS[app].name}
+        {cameFrom ?? APPS[app].name}
       </button>
       <h2 id="sets-item" className="sets-h">
         {titleOf(collection, item)}
@@ -417,7 +701,7 @@ export function ItemPane({ list, item: itemId, back }: { list: string; item: str
       {short.length > 0 && (
         <div className="sets-box">
           {short.map((field) => (
-            <FieldRow key={field.id} field={field} value={item[field.id] as Value} set={(value) => setField(list, item.id, field.id, value)} />
+            <FieldRow key={field.id} field={field} value={item[field.id] as Value} set={(value) => setField(list, item.id, field.id, value)} go={(to, one) => open(to, one)} />
           ))}
         </div>
       )}
@@ -426,13 +710,15 @@ export function ItemPane({ list, item: itemId, back }: { list: string; item: str
           <FieldRow field={field} value={item[field.id] as Value} set={(value) => setField(list, item.id, field.id, value)} />
         </div>
       ))}
+      {/* (a section: what is filed under it, to add to, change, remove and re-arrange from here) */}
+      {sectioned && <Under list={list} item={item.id} open={open} headed />}
       <div className="sets-box">
         <div className="sets-row">
           <span className="sets-row__name">Shown on the site</span>
           <Switch on={item.shown} label="Shown on the site" name="shown" set={(on) => setShown(list, item.id, on)} />
         </div>
       </div>
-      <p className="sets-note">Off, it is kept here and nobody is shown it: a way to prepare one out of sight.</p>
+      <p className="sets-note">{sectioned ? 'Off, it is kept here and nobody is shown it, nor what is filed under it.' : 'Off, it is kept here and nobody is shown it: a way to prepare one out of sight.'}</p>
       <div className="sets-box">
         <div className="sets-row">
           <span className="sets-row__name">{there ? 'See it in the app' : 'The app is not on the desk as it stands'}</span>

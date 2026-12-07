@@ -13,9 +13,16 @@
 // list, in its order, is one piece of content (api/_lib/content.ts) with every version it has had.
 //
 // Layout is not here, and neither are the rules inside an app, nor anything that is code: a field is words,
-// a number, a choice, a switch, or the address of a picture or a page.
+// a number, a choice, a switch, the address of a picture or a page, or which of another list's things this
+// one is filed under.
+//
+// A list inside a list (Dom, 7 Dec: a vertical and its companies, a conversation and its messages, a
+// category and its notes) is two lists: the sections, and the things, each of which has a field of the kind
+// `ref` that holds the id of the section it is in. Each list is still saved on its own, so the server, which
+// weighs one list at a time, can only ask that a `ref` looks like an id: a thing whose section is gone, or
+// hidden, is not drawn by its app (src/content), and Settings shows it apart, to be filed again.
 
-export type Kind = 'text' | 'long' | 'link' | 'picture' | 'choice' | 'number' | 'switch'
+export type Kind = 'text' | 'long' | 'link' | 'picture' | 'choice' | 'number' | 'switch' | 'ref'
 
 export interface Field {
   id: string
@@ -32,6 +39,11 @@ export interface Field {
   choices?: readonly { id: string; name: string }[]
   /** A link that has to be one of a kind (`KINDS_OF_LINK`): a video on YouTube, say. */
   of?: LinkOf
+  /** A ref: the list whose things this one is filed under, by its id ("finder.verticals"): a list of the same app. */
+  list?: string
+  /** A ref: what being filed under nothing is called, where the app has a place for that ("No heading").
+   * Without it, a thing filed under nothing is not on the site until it is filed. */
+  none?: string
   /** A line under the field, for whoever fills it in. */
   hint?: string
   /** What the empty field shows. */
@@ -66,11 +78,20 @@ export interface Collection {
   closed?: boolean
   /** A sentence for the top of its box. */
   note?: string
+  /** Its things are filed under another list's (a `ref` field), and are also listed all together, because
+   * their order all together is one the app shows (every company, in Shrug's order). */
+  apart?: boolean
+  /** The whole list is the things of one section of another list's: the testimonials, which are the
+   * conversation called Testimonials. Settings lists it under that section's row. */
+  under?: { list: string; item: string }
 }
 
 export type Value = string | number | boolean
 /** One thing in a list: its id, which never changes; whether the site shows it; and its fields. */
 export type Item = { id: string; shown: boolean } & Record<string, Value>
+
+/** The field by which a list's things are filed under another list's, if it has one: the first of the kind. */
+export const refOf = (collection: Collection): Field | null => collection.fields.find((field) => field.kind === 'ref' && !!field.list) ?? null
 
 /** A video's id on YouTube, from any of the addresses YouTube gives for it; or null. */
 export function youtubeId(address: string): string | null {
@@ -131,6 +152,8 @@ function fieldOf(field: Field, raw: unknown): { value: Value } | { problem: stri
     return { value: raw }
   }
   if (typeof raw !== 'string') return { problem: `${name} is words.` }
+  // (which of another list's things: its id, or nothing. Whether there is such a thing is that list's to say)
+  if (field.kind === 'ref') return raw === '' ? (field.required ? { problem: `${name} is needed.` } : { value: '' }) : isItemId(raw) ? { value: raw } : { problem: `${name} is one of its choices.` }
   if (field.kind === 'choice') return field.choices?.some((choice) => choice.id === raw) ? { value: raw } : { problem: `${name} is one of its choices.` }
   const value = field.kind === 'long' ? paragraphs(raw) : line(raw)
   if (!value) return field.required ? { problem: `${name} is needed.` } : { value }
@@ -165,7 +188,8 @@ export function checkItems(collection: Collection, raw: unknown): Checked {
     if (typeof from.shown !== 'boolean') return { problem: 'Each thing is shown or not.', item: from.id }
     const item: Item = { id: from.id, shown: from.shown }
     for (const field of collection.fields) {
-      const got = fieldOf(field, from[field.id])
+      // (a thing kept before its list had sections says nothing of which it is in: it is in the one a new thing begins in)
+      const got = fieldOf(field, field.kind === 'ref' && from[field.id] === undefined ? emptyOf(field) : from[field.id])
       if ('problem' in got) return { problem: got.problem, item: from.id, field: field.id }
       item[field.id] = got.value
     }

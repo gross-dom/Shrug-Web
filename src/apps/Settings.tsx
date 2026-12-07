@@ -4,7 +4,7 @@ import type { Level } from '../../store/shared/events'
 import { Window } from '../kit/window'
 import { account, ACCOUNT_DEMO, isOwner, isTeam } from '../os/account'
 import { APPS, type AppId } from '../os/apps'
-import { collectionOf, collectionsOf, content, discardLists, editable, loadLists, putBackSave, saveLists, unsavedCount, type Saved } from '../os/content'
+import { collectionOf, collectionsOf, content, discardLists, editable, listedApart, loadLists, putBackSave, saveLists, unsavedCount, type Saved } from '../os/content'
 import { formatter } from '../os/dates'
 import { dockPoint } from '../os/dom'
 import { useThen } from '../os/era'
@@ -47,7 +47,7 @@ import '../styles/desk/settings.css'
 // real site the server keeps it for everybody, and says so when it has not (os/settings.ts).
 
 /** What the pane shows: every app, History, one app, one thing of one of an app's lists, or one of a store's products. */
-type Pane = 'apps' | 'history' | AppId | { list: string; item: string } | ProductOpen
+type Pane = 'apps' | 'history' | AppId | { list: string; item: string; from?: { list: string; item: string } } | ProductOpen
 /** The app a pane is of, if it is of one. */
 const appOf = (pane: Pane): AppId | null => (typeof pane === 'object' ? ('product' in pane ? pane.app : ((collectionOf(pane.list)?.app as AppId | undefined) ?? null)) : pane === 'apps' || pane === 'history' ? null : pane)
 
@@ -165,6 +165,8 @@ function AppPane({ id, show }: { id: AppId; show: (pane: Pane) => void }) {
   const there = useStore(settings, () => mayOpen(id) === true)
   // (what the app shows that can be edited here: the lists that have both their halves, os/content.ts)
   const lists = collectionsOf(id).filter((collection) => editable(collection.id))
+  // (…of which a list whose things are filed under another's sections is listed there, under each section's row)
+  const apart = useStore(content, (s) => lists.filter((collection) => listedApart(collection, s)).map((collection) => collection.id).join(' ')).split(' ')
   return (
     <section className="sets-pane" data-sets-pane={id} aria-labelledby="sets-app">
       <button type="button" className="sets-back" onClick={() => show('apps')}>
@@ -204,9 +206,11 @@ function AppPane({ id, show }: { id: AppId; show: (pane: Pane) => void }) {
           </button>
         </div>
       </div>
-      {lists.map((collection) => (
-        <ItemsBox key={collection.id} id={collection.id} open={(item) => show({ list: collection.id, item })} />
-      ))}
+      {lists
+        .filter((collection) => apart.includes(collection.id))
+        .map((collection) => (
+          <ItemsBox key={collection.id} id={collection.id} open={(list, item, from) => show({ list, item, from })} />
+        ))}
       {/* (the store's products: WS, Own, Read and .VIP) */}
       {isProductApp(id) && <ProductsBox app={id} open={show} />}
       {!lists.length && !isProductApp(id) && (
@@ -531,7 +535,7 @@ function Body() {
       body={{ className: 'sets__body' }}
     >
       <div ref={scroll} className="sets__scroll scrolls" tabIndex={-1} data-autofocus>
-        {pane === 'apps' ? <AppsPane show={setPane} /> : pane === 'history' ? <HistoryPane /> : typeof pane === 'object' ? 'product' in pane ? <ProductPane key={at} open={pane} back={() => setPane(pane.app)} opened={(product, said) => setPane({ ...pane, product, said })} /> : <ItemPane key={at} list={pane.list} item={pane.item} back={() => setPane(appOf(pane) ?? 'apps')} /> : <AppPane id={pane} show={setPane} />}
+        {pane === 'apps' ? <AppsPane show={setPane} /> : pane === 'history' ? <HistoryPane /> : typeof pane === 'object' ? 'product' in pane ? <ProductPane key={at} open={pane} back={() => setPane(pane.app)} opened={(product, said) => setPane({ ...pane, product, said })} /> : <ItemPane key={at} list={pane.list} item={pane.item} from={pane.from} open={(list, item, from) => setPane({ list, item, from })} back={() => setPane(pane.from ?? appOf(pane) ?? 'apps')} /> : <AppPane id={pane} show={setPane} />}
         {ACCOUNT_DEMO ? <p className="sets-demo">This is the demo: what you save is kept in this browser, and goes nowhere else.</p> : kept === false ? <p className="sets-demo">There is nowhere to keep a change yet: the site’s database has not been set up.</p> : null}
       </div>
       <Published />

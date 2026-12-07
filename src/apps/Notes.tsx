@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef } from 'react'
 import { ArrowUpRight, ChevronDown, ChevronUp } from 'lucide-react'
-import { ANSWER_PENDING, ANSWER_PENDING_LINE, ANSWER_PLACEHOLDER, answerOpening, answerWords, FAQS, waysOn } from '../data/faqs'
+import { allNotes, ANSWER_PENDING, ANSWER_PENDING_LINE, ANSWER_PLACEHOLDER, answerOpening, answerWords, FAQS, foldersListed, waysOn } from '../data/faqs'
 import { DRAFT } from '../data/site'
 import { Row } from '../kit/parts/Row'
 import { Window } from '../kit/window'
@@ -29,9 +29,19 @@ export function NotesApp() {
   const query = useStore(notes, (s) => s.query)
   // Read as a search reads words: the answers are typeset, and a keyboard types plain apostrophes
   const q = folded(query.trim())
-  const shown = useMemo(() => FAQS.map((faq, i) => ({ faq, i })).filter(({ faq }) => !q || folded(faq.question).includes(q) || folded(faq.answer ? answerWords(faq.answer) : '').includes(q)), [q])
-  const current = FAQS[note]!
-  const step = (by: number) => showNote((note + by + FAQS.length) % FAQS.length)
+  // The notes are listed under their categories (data/faqs.ts): the site was built with one, Questions, and
+  // Settings can make more. With only the one, the window is as it always was
+  const listed = foldersListed()
+  const all = allNotes()
+  const found = useMemo(() => listed.map(({ folder, notes }) => ({ folder, all: notes.length, notes: notes.filter(({ faq }) => !q || folded(faq.question).includes(q) || folded(faq.answer ? answerWords(faq.answer) : '').includes(q)) })), [q])
+  const shown = useMemo(() => found.flatMap((one) => one.notes), [found])
+  const current = all[note] ?? all[0]!
+  /** The category the note is in, and its place among that category's. */
+  const within = listed.find(({ notes }) => notes.some(({ i }) => i === note)) ?? listed[0]!
+  const questions = within.folder.notes === FAQS
+  // (Next and Previous go down the list as it is drawn, and round)
+  const order = listed.flatMap(({ notes }) => notes.map(({ i }) => i))
+  const step = (by: number) => showNote(order[(order.indexOf(note) + by + order.length) % order.length] ?? 0)
   const list = useRef<HTMLDivElement>(null)
   const titleId = useId()
   /** In 2002 it is set out as that system's Help Viewer was (its own pictures of it: styles/era-2002-apps.css):
@@ -103,9 +113,12 @@ export function NotesApp() {
         <div className="side side--notes">
           {/* (in 2002 the field is in the bar, where that viewer had it) */}
           {!then && <div className="side__top">{search}</div>}
-          <SideLabel count={q ? `${shown.length} of ${FAQS.length}` : FAQS.length}>Questions</SideLabel>
+          <SideLabel count={q ? `${found[0]!.notes.length} of ${found[0]!.all}` : found[0]!.all}>{found[0]!.folder.name}</SideLabel>
           <div ref={list} className="side__list scrolls">
-            {shown.map(({ faq, i }) => (
+            {found.flatMap(({ folder, notes, all: of }, at) => [
+              // (the first category's name is over the list; each one after it is in the list, over its own)
+              ...(at > 0 && (notes.length > 0 || !q) ? [<SideLabel key={`in:${folder.id}`} count={q ? `${notes.length} of ${of}` : of}>{folder.name}</SideLabel>] : []),
+              ...notes.map(({ faq, i }) => (
               <Row
                 key={i}
                 className="faq-row"
@@ -129,7 +142,8 @@ export function NotesApp() {
                   }
                 }}
               />
-            ))}
+              )),
+            ])}
             {shown.length === 0 && (
               <div className="side-empty" role="status">
                 <b>No Results for “{sought(query)}”</b>
@@ -164,7 +178,7 @@ export function NotesApp() {
     >
       <article className="faq__note" key={note}>
         <p className="faq__meta">
-          Question {note + 1} of {FAQS.length}
+          {questions ? 'Question' : `${within.folder.name}:`} {within.notes.findIndex(({ i }) => i === note) + 1} of {within.notes.length}
         </p>
         <h2 id={titleId} className="faq__title">
           {current.question}
@@ -201,8 +215,8 @@ export function NotesApp() {
       </article>
       {/* With the sidebar folded away, the questions are listed under the note */}
       <nav className="faq__more" aria-label="More questions">
-        <div className="faq__more-label">More questions</div>
-        {FAQS.map((faq, i) =>
+        <div className="faq__more-label">{questions ? 'More questions' : `More in ${within.folder.name}`}</div>
+        {within.notes.map(({ faq, i }) =>
           i === note ? null : (
             <button key={i} type="button" className="faq__more-item" onClick={() => showNote(i)}>
               {faq.question}

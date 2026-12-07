@@ -1,10 +1,12 @@
+import { GROUP } from '../../store/shared/lists/messages'
 import { fitChat } from '../apps/chat'
 import { remakeEditions } from '../data/editions'
 import { drawFounders } from '../data/founders'
 import { drawZeroLine } from '../data/mail'
 import { drawOnePager } from '../data/onepager'
 import { drawPeople, PEOPLE, type Person, type Relation } from '../data/people'
-import type { Adapter } from '../os/content'
+import { agoAt, drawRooms, GROUP_NAME, nameGroup, ROOMS, senderOf, wordsOf, type Line, type Member, type Room } from '../data/rooms'
+import type { Adapter, Item } from '../os/content'
 import { each, slug } from './ids'
 
 /** Each of the three ways someone knows Shrug, as a switch in the list. */
@@ -43,4 +45,106 @@ export const messages: Adapter = {
   // (the portfolio's cards and the Terminal name who speaks for a company; About and the one-pager count them;
   // Mail's Inbox Zero quotes one; Netflix's "In Their Words" is made of them)
   also: ['finder', 'terminal', 'about', 'mail', 'netflix', 'preview'],
+}
+
+// ---- The conversations, and what is said in each (Dom, 7 Dec: "start new conversation, and then we need a
+// simple way to add multiple messages"). They are two lists, and a conversation is made of both: so each is
+// kept here as it was last set, and the conversations the app reads (data/rooms.ts, ROOMS) are made again from
+// the two, in place. Testimonials is one of the conversations, the one the app opens on: it is always there,
+// first, and what is set of it here is its name. What is in it is the list above.
+
+/** The conversations the site was built with, by id: one keeps what Settings does not set (its people's pictures). */
+const BUILT_ROOMS = new Map<string, Room>(ROOMS.map((room) => [room.id, { ...room, people: room.people.map((one) => ({ ...one })), lines: room.lines.map((line) => ({ ...line })) }]))
+const BUILT_NAME = GROUP_NAME
+/** A built message's id: its conversation's, and where it stood in it as built. */
+const lineId = (room: string, at: number) => `${room}.${at}`
+/** Where a message stood in a conversation as built, by its id; -1 for one made in Settings. */
+const builtAt = (room: Room | undefined, id: string) => {
+  const at = room && id.startsWith(`${room.id}.`) && /^\d+$/.test(id.slice(room.id.length + 1)) ? Number(id.slice(room.id.length + 1)) : -1
+  return room && at < room.lines.length ? at : -1
+}
+const SHRUG = /^shrug( capital)?$/i
+
+/** The two lists as last set; null: as built. */
+let conversationsSet: Item[] | null = null
+let linesSet: Item[] | null = null
+const builtConversations = (): Item[] => [{ id: GROUP, shown: true, name: BUILT_NAME }, ...[...BUILT_ROOMS.values()].map((room) => ({ id: room.id, shown: true, name: room.name }))]
+const builtLines = (): Item[] => [...BUILT_ROOMS.values()].flatMap((room) => room.lines.map((line, at) => ({ id: lineId(room.id, at), shown: true, conversation: room.id, by: senderOf(room, line.by), words: wordsOf(line) })))
+
+function remakeRooms() {
+  const lines = linesSet ?? builtLines()
+  const rooms: Room[] = []
+  for (const conversation of conversationsSet ?? builtConversations()) {
+    if (conversation.id === GROUP) {
+      nameGroup(String(conversation.name) || BUILT_NAME)
+      continue
+    }
+    const was = BUILT_ROOMS.get(conversation.id)
+    const people: Member[] = was ? was.people.map((one) => ({ ...one })) : []
+    const memberOf = (name: string) => {
+      if (SHRUG.test(name.trim())) return -1
+      const at = people.findIndex((one) => one.name === name)
+      return at >= 0 ? at : people.push({ name }) - 1
+    }
+    /** Where each built message stands now, by where it stood: for the messages that answer it. */
+    const now = new Map<number, number>()
+    const made: Line[] = []
+    for (const item of lines) {
+      if (item.conversation !== conversation.id) continue
+      const at = builtAt(was, item.id)
+      const from = at >= 0 ? was!.lines[at]! : null
+      const words = String(item.words)
+      const by = String(item.by)
+      const line: Line = from ? { ...from } : { by: memberOf(by) }
+      // (a built message's words are as they were set, with what they lead to, until they are changed)
+      if (!from || words !== wordsOf(from)) {
+        if (words) line.text = [{ t: words }]
+        else delete line.text
+      }
+      if (from && by !== senderOf(was!, from.by)) line.by = memberOf(by)
+      if (!line.text?.length && !line.shots?.length) continue
+      if (at >= 0) now.set(at, made.length)
+      made.push(line)
+    }
+    // A message that answers one that is here no longer says whom it answered, and their words
+    for (const line of made) {
+      if (!line.re || !('line' in line.re)) continue
+      const to = now.get(line.re.line)
+      const answered = was?.lines[line.re.line]
+      if (to !== undefined) line.re = { line: to }
+      else if (answered) line.re = { by: answered.by, text: wordsOf(answered) }
+      else delete line.re
+    }
+    // (nobody is in a conversation who says nothing in it)
+    const said = new Set(made.flatMap((line) => [line.by, line.re && 'by' in line.re ? line.re.by : -1]))
+    const kept = people.map((_, at) => at).filter((at) => said.has(at))
+    const placeOf = (at: number) => (at < 0 ? -1 : kept.indexOf(at))
+    for (const line of made) {
+      line.by = placeOf(line.by)
+      if (line.re && 'by' in line.re) line.re = { ...line.re, by: placeOf(line.re.by) }
+    }
+    if (!made.length) continue
+    rooms.push({ id: conversation.id, name: String(conversation.name), ago: agoAt(rooms.length), people: kept.map((at) => people[at]!), lines: made })
+  }
+  drawRooms(rooms)
+}
+
+/** Messages: the conversations, their names and their order. A new one is in the list once something is said in it. */
+export const conversations: Adapter = {
+  id: 'messages.conversations',
+  built: builtConversations,
+  draw: (items) => {
+    conversationsSet = items
+    remakeRooms()
+  },
+}
+
+/** Messages: what is said in each conversation but Testimonials, in its order. */
+export const lines: Adapter = {
+  id: 'messages.lines',
+  built: builtLines,
+  draw: (items) => {
+    linesSet = items
+    remakeRooms()
+  },
 }

@@ -152,6 +152,45 @@ export function drawFaqs(next: Faq[]) {
   WHAT_IS_VIP = FAQS.findIndex((faq) => /^what is shrug\.vip\?$/i.test(faq.question))
 }
 
+// ---- Categories (Dom, 7 Dec: "Enable the ability to create a new category (ie: Niv's emails)") ----
+//
+// The Notes window lists its notes under categories. The site was built with one, Questions, and what is in it
+// is `FAQS`, above: everything else that reads the questions (the Terminal, the Library's "Frequently Asked",
+// the phone, the menu bar) reads that category's, as it always has. A category made in Settings is listed in
+// the window under its own name, with its own notes.
+
+/** A category of the Notes window: what it is called, and the notes in it. */
+export interface NoteFolder {
+  id: string
+  name: string
+  notes: Faq[]
+}
+/** The category the questions are in. */
+export const QUESTIONS = 'questions'
+export const FOLDERS: NoteFolder[] = [{ id: QUESTIONS, name: 'Questions', notes: FAQS }]
+
+/** The categories as Shrug's team has set them in Settings (src/content/notes.ts), in their order. The
+ * questions are the category that was built as that; or, where it is no longer there, the first there is. */
+export function drawFolders(next: NoteFolder[]) {
+  const questions = next.find((folder) => folder.id === QUESTIONS) ?? next[0]
+  drawFaqs(questions ? questions.notes : [])
+  FOLDERS.splice(0, FOLDERS.length, ...next.map((folder) => (folder === questions ? { ...folder, notes: FAQS } : folder)))
+}
+
+/** Every note the window lists: the questions first, so that a question's number is its place among them
+ * whatever asks for it, and then each other category's. */
+export const allNotes = (): Faq[] => [...FAQS, ...FOLDERS.filter((folder) => folder.notes !== FAQS).flatMap((folder) => folder.notes)]
+
+/** The categories as the window lists them, in their order: each note with its number among all of them. */
+export function foldersListed(): { folder: NoteFolder; notes: { faq: Faq; i: number }[] }[] {
+  let next = FAQS.length
+  return FOLDERS.map((folder) => {
+    const base = folder.notes === FAQS ? 0 : next
+    if (folder.notes !== FAQS) next += folder.notes.length
+    return { folder, notes: folder.notes.map((faq, k) => ({ faq, i: base + k })) }
+  })
+}
+
 // ---- The fund's own answers, kept ----
 //
 // Until 2 Dec these ten were the site's FAQs: what Shrug Capital says of itself and of its fund, Shrug V,

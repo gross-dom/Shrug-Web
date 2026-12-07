@@ -3,14 +3,14 @@ import { companies, verticals } from './finder'
 import { halloffame } from './halloffame'
 import { investorsDone, investorsFirst, investorsIntro, investorsLast, investorsNew, investorsReturning } from './investors'
 import { mail } from './mail'
-import { messages } from './messages'
+import { conversations, lines, messages } from './messages'
 import { modretro } from './modretro'
 import { netflix } from './netflix'
-import { notes } from './notes'
+import { folders, notes } from './notes'
 import { quicktime } from './quicktime'
 import { spotifyEpisodes, spotifyPlaylists } from './spotify'
 import { terminal } from './terminal'
-import { wallpapers } from './wallpapers'
+import { sections, wallpapers } from './wallpapers'
 import { weather } from './weather'
 import { write } from './write'
 import { youtube } from './youtube'
@@ -21,8 +21,11 @@ import { youtube } from './youtube'
 // what the team has saved is drawn over it.
 
 const ADAPTERS = [
+  folders,
   notes,
   youtube,
+  conversations,
+  lines,
   messages,
   companies,
   verticals,
@@ -33,6 +36,7 @@ const ADAPTERS = [
   weather,
   quicktime,
   netflix,
+  sections,
   wallpapers,
   modretro,
   investorsIntro,

@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { Check, ChevronLeft, ChevronRight, X } from 'lucide-react'
-import { WALLPAPER_SECTIONS, type SectionPicture, type WallpaperSection } from '../data/wallpaper-sections'
+import { SECTIONS_SET, WALLPAPER_SECTIONS, type SectionPicture, type WallpaperSection } from '../data/wallpaper-sections'
 import { WALLPAPERS, type Wallpaper } from '../data/wallpapers'
 import { Toggle } from '../kit/controls/Toggle'
 import { Window } from '../kit/window'
@@ -35,9 +35,11 @@ import { EraNotYet } from './EraNotYet'
  * section this does not name (a new one) stands before the colorways. */
 const ORDER = ['founders-and-quotes', 'tech-history', 'shrug-vault', 'colorways', 'company-wallpapers']
 const COLORWAYS = 'colorways'
-const SET_OUT: (number | typeof COLORWAYS)[] = (() => {
+/** (Worked out as the window is drawn: Settings can re-arrange the sections, and make more. Once it has, the
+ * sections stand in Settings' order, with the colorways and the companies' after them, as Dom's order has them.) */
+const setOut = (): (number | typeof COLORWAYS)[] => {
   const named: (number | typeof COLORWAYS)[] = []
-  for (const id of ORDER) {
+  for (const id of SECTIONS_SET ? [...SECTIONS_SET, COLORWAYS, 'company-wallpapers'] : ORDER) {
     const at = WALLPAPER_SECTIONS.findIndex((section) => section.id === id)
     if (id === COLORWAYS) named.push(COLORWAYS)
     else if (at >= 0) named.push(at)
@@ -45,7 +47,7 @@ const SET_OUT: (number | typeof COLORWAYS)[] = (() => {
   const rest = WALLPAPER_SECTIONS.map((_, n) => n).filter((n) => !named.includes(n))
   const colours = named.indexOf(COLORWAYS)
   return [...named.slice(0, colours), ...rest, ...named.slice(colours)]
-})()
+}
 
 /** What a wallpaper is, for someone who is told it and not shown it. */
 const describe = (w: Wallpaper) => `${w.name} wallpaper, ${w.width} by ${w.height} pixels`
@@ -236,7 +238,7 @@ function WallpapersToday() {
           {/* (its name and no line under it: Dom, 2 Dec, "Remove subtitle underneath Wallpapers") */}
           <h2 className="vip__title">Wallpapers</h2>
         </div>
-        {SET_OUT.map((n) => {
+        {setOut().map((n) => {
           if (n === COLORWAYS)
             return (
               <Fragment key={COLORWAYS}>

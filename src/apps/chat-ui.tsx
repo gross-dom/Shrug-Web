@@ -3,7 +3,7 @@ import { ArrowDown, ArrowUp, ChevronLeft, ChevronsDown, FileText, Pause, Play, P
 import { COMPANY_OF } from '../data/founders'
 import { PEOPLE, RELATION_LABEL, type Person } from '../data/people'
 import { COMPANIES } from '../data/portfolio'
-import { facesOf, lastWords, roomOf, ROOMS, senderOf, wordsOf, type Answered, type Line, type Member, type Room, type Run, type Shot } from '../data/rooms'
+import { facesOf, GROUP_NAME, lastWords, roomOf, ROOMS, senderOf, wordsOf, type Answered, type Line, type Member, type Room, type Run, type Shot } from '../data/rooms'
 import { SITE } from '../data/site'
 import { Badge } from '../kit/controls/Badge'
 import { Toggle } from '../kit/controls/Toggle'
@@ -30,7 +30,7 @@ import { onClosed } from '../os/reopen'
 // receipts; everything here is laid out the way Messages lays it out, and the
 // two screens differ only in their chrome and their sizes.
 
-export const GROUP_NAME = 'Testimonials'
+export { GROUP_NAME }
 
 const TIME = formatter({ hour: 'numeric', minute: '2-digit' })
 /** A time as Messages writes it beside a conversation. */
@@ -89,8 +89,8 @@ export const conversationName = (conversation: Conversation) => (conversation ==
 /** When one of the group chats last heard something: so long before this visit began, so it stays put while the visit lasts. */
 export const roomAt = (room: Room, startedAt: number) => startedAt - room.ago * 60_000
 
-/** The group chats, the one heard from most lately first. */
-const ROOMS_BY_AGE = [...ROOMS].sort((a, b) => a.ago - b.ago)
+/** The group chats, the one heard from most lately first. (Read as they are asked for: Settings can change what there are.) */
+const roomsByAge = () => [...ROOMS].sort((a, b) => a.ago - b.ago)
 
 // ---- What people said ----
 
@@ -1039,7 +1039,8 @@ const SOUGHT = new WeakMap<Person, { name: string; role: string; quote: string }
 const soughtOf = (person: Person) => SOUGHT.get(person) ?? SOUGHT.set(person, { name: folded(person.name), role: folded(person.role), quote: folded(person.quote ?? '') }).get(person)!
 
 /** Each group chat, as a search reads it: everyone in it and everything said in it. */
-const ROOM_SOUGHT = new Map(ROOMS.map((room) => [room.id, folded([...room.people.map((one) => one.name), ...room.lines.map((line) => `${wordsOf(line)} ${line.about ?? ''} ${line.part ?? ''}`)].join(' '))]))
+const ROOM_SOUGHT = new WeakMap<Room, string>()
+const soughtIn = (room: Room) => ROOM_SOUGHT.get(room) ?? ROOM_SOUGHT.set(room, folded([...room.people.map((one) => one.name), ...room.lines.map((line) => `${wordsOf(line)} ${line.about ?? ''} ${line.part ?? ''}`)].join(' '))).get(room)!
 
 /** Where what someone said would be, for someone found who has not said it yet. One element, made once:
  * a row is drawn again only when what it shows has changed. */
@@ -1070,14 +1071,14 @@ export function useConversationRows(): ListRow[] {
     if (!q || has(GROUP_NAME)) out.push({ key: 'group', conversation: 'group', name: GROUP_NAME, preview: last || ' ', when: clock(replied ? repliedAt[replied - 1]! : startedAt), unread: replied > groupSeen })
     // The group chats beside it were read long ago, until the visitor writes in one: then its row says
     // what they wrote and when, and it is the one last used, at the head of the others
-    const others = ROOMS_BY_AGE.map((room) => {
+    const others = roomsByAge().map((room) => {
       const written = direct[room.id] ?? NO_MESSAGES
       const mine = written[written.length - 1]
       return { room, written, said: mine ? mine.text : lastWords(room), at: mine ? mine.at || startedAt : roomAt(room, startedAt) }
     }).sort((a, b) => b.at - a.at)
     for (const { room, written, said, at } of others) {
       // (found by its name, by anyone in it, or by anything said in it)
-      if (q && !has(room.name) && !ROOM_SOUGHT.get(room.id)!.includes(q) && !written.some((m) => has(m.text))) continue
+      if (q && !has(room.name) && !soughtIn(room).includes(q) && !written.some((m) => has(m.text))) continue
       out.push({ key: room.id, conversation: room.id, name: room.name, preview: said, when: rowTime(at), unread: false })
     }
     if (q)

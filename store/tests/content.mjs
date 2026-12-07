@@ -110,7 +110,7 @@ const stands = (id) => db.content?.get(`items:${id}`)
 // ---- The lists the server knows: each sound in itself
 const NOTES = 'notes.questions'
 const VIDEOS = 'youtube.videos'
-const KINDS = ['text', 'long', 'link', 'picture', 'choice', 'number', 'switch']
+const KINDS = ['text', 'long', 'link', 'picture', 'choice', 'number', 'switch', 'ref']
 const unsound = COLLECTIONS.flatMap((list) => {
   const ids = list.fields.map((field) => field.id)
   const wrong = []
@@ -129,15 +129,31 @@ const unsound = COLLECTIONS.flatMap((list) => {
     // (what a new thing begins with is something the field would keep)
     if (field.start !== undefined && 'problem' in rules.checkItems({ ...list, least: 0, fields: [field] }, [{ id: 'a', shown: true, [field.id]: field.start }])) wrong.push(`${field.id}: begins with what it would not keep`)
     if (field.fixed && !list.closed) wrong.push(`${field.id}: not set here, in a list a new thing can be added to`)
+    // (a list inside a list: the sections are another list of the same app, and only a `ref` names one)
+    if (field.kind === 'ref' && !(field.list && field.list !== list.id && collectionOf(field.list)?.app === list.app)) wrong.push(`${field.id}: filed under a list that is not one of its app's`)
+    if (field.kind !== 'ref' && (field.list || field.none)) wrong.push(`${field.id}: a list on what is not filed under one`)
   }
+  if (list.fields.filter((field) => field.kind === 'ref').length > 1) wrong.push('it is filed under more than one list')
+  if (list.apart && !list.fields.some((field) => field.kind === 'ref')) wrong.push('listed apart from sections it has not got')
+  if (list.under && !(list.under.list !== list.id && collectionOf(list.under.list)?.app === list.app && /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$/.test(list.under.item))) wrong.push('it is a section of a list that is not one of its app’s')
   return wrong.map((what) => `${list.id}: ${what}`)
 })
 check(`every list the server knows (${COLLECTIONS.length}) is sound: an app Settings lists, fields each their own with a kind, named by a field it has`, unsound.length === 0 && COLLECTIONS.length >= 2, unsound.join('; '))
 check('…each has an id of its own, and is found by it and by its app', new Set(COLLECTIONS.map((list) => list.id)).size === COLLECTIONS.length && COLLECTIONS.every((list) => collectionOf(list.id) === list && collectionsOf(list.app).includes(list)) && collectionOf('nonesuch') === null && collectionOf(undefined) === null)
 check('…and a new thing made for each is one it would keep, but for what is needed', COLLECTIONS.every((list) => { const got = rules.checkItems({ ...list, least: 0, fields: list.fields.map((f) => ({ ...f, required: false })) }, [rules.newItem(list, 'new.1')]); return 'items' in got && got.items.length === 1 }), '')
 
+// A list inside a list: a thing says which section it is filed under by that section's id
+{
+  const notes = collectionOf(NOTES)
+  const kept = (folder) => rules.checkItems(notes, [{ id: 'a', shown: true, question: 'Why?', answer: '', ...(folder === undefined ? {} : { folder }) }])
+  const filed = COLLECTIONS.flatMap((list) => list.fields.filter((field) => field.kind === 'ref').map((field) => `${list.id} under ${field.list}`))
+  check('a thing filed under a section is kept with that section’s id, or with none; what is not an id is refused, and so is what is not words', kept('questions').items?.[0].folder === 'questions' && kept('n1x2y3').items?.[0].folder === 'n1x2y3' && kept('').items?.[0].folder === '' && 'problem' in kept('<b>') && 'problem' in kept('a b') && 'problem' in kept(7) && 'problem' in kept(null), JSON.stringify([kept('<b>'), kept(7)]))
+  check('…and one kept before the list had sections is in the section a new thing begins in', kept(undefined).items?.[0].folder === 'questions' && rules.newItem(notes, 'n').folder === 'questions' && rules.itemsIn(notes, [{ id: 'a', question: 'Why?' }])[0].folder === 'questions', JSON.stringify(kept(undefined)))
+  check(`the lists that are filed under another’s sections are the ones meant (${filed.length})`, same(filed.sort(), ['finder.companies under finder.verticals', 'messages.lines under messages.conversations', 'notes.questions under notes.folders', 'wallpapers.pictures under wallpapers.sections'].sort()) && collectionOf('messages.testimonials').under?.item === 'group', filed.join('; '))
+}
+
 // What the site was built with, as the desk says it on a first save, and the things the checks save
-const q = (id, question, answer = '', shown = true) => ({ id, shown, question, answer })
+const q = (id, question, answer = '', shown = true) => ({ id, shown, question, folder: 'questions', answer })
 const BUILT = [q('what-is-shrug', 'What is Shrug?', 'A fund.'), q('who-is-it-for', 'Who is it for?', 'Founders.'), q('how-do-i-join', 'How do I join?', 'Ask.')]
 const v = (id, link, title = '', channel = '', shown = true) => ({ id, shown, link, title, channel })
 const VIDEO = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ'
@@ -185,9 +201,9 @@ const NOT_LISTS = [
   ['a thing neither shown nor not', { collection: NOTES, from: 0, items: [...BUILT, { id: 'why', question: 'Why?', answer: '' }] }, 'items'],
   ['a question with no words, which it needs', { collection: NOTES, from: 0, items: [...BUILT, q('why', '   ')] }, 'items'],
   ['words past their limit', { collection: NOTES, from: 0, items: [...BUILT, q('why', long(141))] }, 'items'],
-  ['an answer past its limit', { collection: NOTES, from: 0, items: [...BUILT, q('why', 'Why?', long(4001))] }, 'items'],
+  ['an answer past its limit', { collection: NOTES, from: 0, items: [...BUILT, q('why', 'Why?', long(8001))] }, 'items'],
   ['words that are not words', { collection: NOTES, from: 0, items: [...BUILT, { id: 'why', shown: true, question: { toString: 'Why?' }, answer: '' }] }, 'items'],
-  ['more than the list holds', { collection: NOTES, from: 0, items: Array.from({ length: 61 }, (_, i) => q(`q${i}`, `Question ${i}?`)) }, 'items'],
+  ['more than the list holds', { collection: NOTES, from: 0, items: Array.from({ length: 121 }, (_, i) => q(`q${i}`, `Question ${i}?`)) }, 'items'],
   ['nothing shown, where one must be', { collection: NOTES, from: 0, items: BUILT.map((item) => ({ ...item, shown: false })) }, 'items'],
   ['an empty list, where one must be shown', { collection: NOTES, from: 0, items: [] }, 'items'],
   ['a link that is not an address', { collection: VIDEOS, from: 0, items: [v('yt.one', 'javascript:alert(1)')] }, 'items'],
@@ -198,7 +214,7 @@ const NOT_LISTS = [
 const notSaved = []
 for (const [name, body, error] of NOT_LISTS) notSaved.push({ name, error, ...(await ask('olive', 'POST', body)) })
 check(`what is not a list this server knows, of things that fit its fields, is not a save (${NOT_LISTS.length} ways of not being one)`, notSaved.every((r) => r.status === 400 && r.body.error === r.error), JSON.stringify(notSaved.filter((r) => !(r.status === 400 && r.body.error === r.error)).map((r) => [r.name, r.status, r.text])))
-check('…whoever sent it is told what is wrong in words, and which thing and field where it is one', notSaved.filter((r) => r.error === 'items').every((r) => typeof r.body.problem === 'string' && r.body.problem.length > 8) && same([notSaved[11].body.item, notSaved[11].body.field], ['why', 'question']) && /too long: 141 characters, and it can be 140/.test(notSaved[11].body.problem) && /needs at least one question shown/.test(notSaved[15].body.problem) && /YouTube/.test(notSaved[18].body.problem), JSON.stringify(notSaved.map((r) => r.body.problem)))
+check('…whoever sent it is told what is wrong in words, and which thing and field where it is one', notSaved.filter((r) => r.error === 'items').every((r) => typeof r.body.problem === 'string' && r.body.problem.length > 8) && same([notSaved[11].body.item, notSaved[11].body.field], ['why', 'question']) && /too long: 141 characters, and it can be 140/.test(notSaved[11].body.problem) && /needs at least one note shown/.test(notSaved[15].body.problem) && /YouTube/.test(notSaved[18].body.problem), JSON.stringify(notSaved.map((r) => r.body.problem)))
 check('…and nothing is asked of the database for any of it, nor written', notSaved.every((r) => r.asked.length === 0) && !db.content && !db.changes, JSON.stringify(notSaved.map((r) => r.asked.length)))
 
 // ---- A first save

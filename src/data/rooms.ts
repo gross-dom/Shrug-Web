@@ -94,6 +94,23 @@ const room = (id: string, name: string, ago: number, saved: unknown): Room => ({
 
 export const ROOMS: Room[] = [room('intelligence', 'What Intelligence Doesn’t Buy', 25, intelligence), room('drops', 'Drops', 3 * HOUR, drops)]
 
+/** What the group chat that plays is called (Testimonials: src/apps/chat-ui.tsx draws it, from src/data/people.ts).
+ * Settings can name it (src/content/messages.ts). */
+export let GROUP_NAME = 'Testimonials'
+export const nameGroup = (name: string) => void (GROUP_NAME = name)
+
+/** How many times the conversations have been made anew (Settings can: src/content/messages.ts): what is worked
+ * out from them once can tell when to work it out again. */
+export let ROOMS_DRAWN = 0
+/** The conversations, set: written over ROOMS in place, so that everything that reads it reads these. */
+export function drawRooms(next: Room[]) {
+  ROOMS.splice(0, ROOMS.length, ...next)
+  ROOMS_DRAWN++
+}
+/** How long ago a conversation was last heard from, by its place in the list (in minutes): the first lately,
+ * the next some hours ago, and each after that a day before the one above it. */
+export const agoAt = (place: number) => (place === 0 ? 25 : place === 1 ? 3 * HOUR : (place - 1) * 24 * HOUR)
+
 /** The two that are conversations no longer, by the ids a link may still name (`?open=chat&at=portfolio`):
  * their posts are in the Hall of Fame, under its Portfolio tab, and that is where such a link leads on
  * today's desk (src/os/Desktop.tsx). Where there is no Hall of Fame (a phone, 2002) it leads to Messages. */

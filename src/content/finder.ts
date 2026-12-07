@@ -10,10 +10,12 @@ import type { AppId } from '../os/apps'
 import type { Adapter } from '../os/content'
 import { each, slug } from './ids'
 
-/** A vertical's id in the list of companies' choices, and in the list of verticals: made from the name it was built with. */
+/** A vertical's id in the list of verticals, which a company is filed under it by: made from the name it was built with. */
 const verticalId = (of: string) => slug(of)
 /** Each vertical the site was built with, by its id. */
 const OF_ID = new Map<string, string>(VERTICAL_ORDER.map((of) => [verticalId(of), of]))
+/** What the desk's data knows a vertical by: the name it was built with, or, for one made in Settings, its id. */
+const keyOf = (id: string) => OF_ID.get(id) ?? id
 /** What the site was built with, by id: a company keeps what Settings does not set (its key, its logos, its poster). */
 const BUILT = new Map<string, Company>()
 
@@ -62,7 +64,8 @@ export const companies: Adapter = {
           return {
             key: was?.key ?? keyFor(String(item.name), url, item.id),
             name: String(item.name),
-            vertical: OF_ID.get(String(item.vertical)) ?? was?.vertical ?? 'Other',
+            // (one filed under no vertical there is, is in none: the window leaves it out until it is filed)
+            vertical: keyOf(String(item.vertical)),
             url,
             blurb: String(item.line) || null,
             logo: was?.logo ?? null,
@@ -76,10 +79,10 @@ export const companies: Adapter = {
   also: ALSO,
 }
 
-/** Portfolio: the verticals' names and their order. Closed: a new vertical would have nothing filed under it. */
+/** Portfolio: the verticals' names and their order. A new one is in the window once a company is filed under it. */
 export const verticals: Adapter = {
   id: 'finder.verticals',
-  built: () => verticalsAsSet().map((vertical) => ({ id: verticalId(vertical.of), shown: true, name: vertical.name })),
-  draw: (items) => follow(() => drawVerticals(items.flatMap((item) => (OF_ID.has(item.id) ? [{ of: OF_ID.get(item.id)!, name: String(item.name) }] : [])))),
+  built: () => verticalsAsSet().map((vertical) => ({ id: OF_ID.has(verticalId(vertical.of)) ? verticalId(vertical.of) : vertical.of, shown: true, name: vertical.name })),
+  draw: (items) => follow(() => drawVerticals(items.map((item) => ({ of: keyOf(item.id), name: String(item.name) })))),
   also: ALSO,
 }

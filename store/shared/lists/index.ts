@@ -39,3 +39,10 @@ export const COLLECTIONS: readonly Collection[] = [
 
 export const collectionOf = (id: unknown): Collection | null => COLLECTIONS.find((collection) => collection.id === id) ?? null
 export const collectionsOf = (app: string): Collection[] => COLLECTIONS.filter((collection) => collection.app === app)
+
+/** The lists whose things are filed under a list's (a vertical's companies): each with the field that says which. */
+export const filedUnder = (id: string): { collection: Collection; field: string }[] =>
+  COLLECTIONS.flatMap((collection) => {
+    const field = collection.fields.find((one) => one.kind === 'ref' && one.list === id)
+    return field ? [{ collection, field: field.id }] : []
+  })

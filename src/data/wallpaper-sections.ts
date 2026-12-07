@@ -31,6 +31,16 @@ export interface WallpaperSection {
   pictures: SectionPicture[]
 }
 
+/** The sections as Shrug's team has set them in Settings (src/content/wallpapers.ts), by id and in their order;
+ * null: as built, and set out in the window's own order (src/apps/Wallpapers.tsx, ORDER). */
+export let SECTIONS_SET: string[] | null = null
+/** Dom's sections, set: written over the list below, in place, after the companies' section, which is not
+ * Settings' to change. */
+export function drawSections(next: WallpaperSection[]) {
+  WALLPAPER_SECTIONS.splice(0, WALLPAPER_SECTIONS.length, COMPANY_SECTION, ...next)
+  SECTIONS_SET = next.map((section) => section.id)
+}
+
 export const WALLPAPER_SECTIONS: WallpaperSection[] = [
   COMPANY_SECTION,
   {

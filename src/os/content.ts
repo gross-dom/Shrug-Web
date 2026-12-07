@@ -1,5 +1,5 @@
 import { changesIn, checkItems, itemsIn, newItem, sameItems, SAVES, type Collection, type Item, type Saved, type Value } from '../../store/shared/content'
-import { collectionOf, COLLECTIONS } from '../../store/shared/lists'
+import { collectionOf, COLLECTIONS, filedUnder } from '../../store/shared/lists'
 import { account, ACCOUNT_DEMO, isTeam } from './account'
 import type { AppId } from './apps'
 import { savedNow } from './published'
@@ -31,8 +31,8 @@ import { createStore } from './store'
 // made from.
 
 export type { Collection, Field, Item, Saved, Value } from '../../store/shared/content'
-export { titleOf } from '../../store/shared/content'
-export { collectionOf, collectionsOf, COLLECTIONS } from '../../store/shared/lists'
+export { refOf, titleOf } from '../../store/shared/content'
+export { collectionOf, collectionsOf, COLLECTIONS, filedUnder } from '../../store/shared/lists'
 
 /** The desk's half of a list. */
 export interface Adapter {
@@ -209,12 +209,15 @@ export function setList(id: string, items: Item[]) {
 }
 
 let made = 0
-/** A new thing at the foot of a list, with nothing in it yet: its id. Null where the list is full, or closed. */
-export function addItem(id: string): string | null {
+/** A new thing at the foot of a list, with nothing in it yet but what it is begun with (the section it is
+ * added to): its id. Null where the list is full, or closed. One that is not on the site until it is filed
+ * under a section, and is begun with none, is filed under the first there is. */
+export function addItem(id: string, begun: Record<string, Value> = {}): string | null {
   const collection = collectionOf(id)
   const list = listOf(id)
   if (!collection || collection.closed || list.length >= collection.most || !mine()) return null
-  const item = newItem(collection, `n${Date.now().toString(36)}${(made++).toString(36)}${Math.random().toString(36).slice(2, 6)}`)
+  const item = { ...newItem(collection, `n${Date.now().toString(36)}${(made++).toString(36)}${Math.random().toString(36).slice(2, 6)}`), ...begun }
+  for (const field of collection.fields) if (field.kind === 'ref' && field.list && !field.none && !(field.id in begun)) item[field.id] = listOf(field.list)[0]?.id ?? ''
   setList(id, [...list, item])
   return item.id
 }
@@ -244,6 +247,35 @@ export function moveItems(id: string, items: readonly string[], before: number) 
   rest.splice(at, 0, ...moving)
   setList(id, rest)
 }
+
+/** Several things filed under one of another list's (its id; '': under none) by the field that says which;
+ * and, where a place is given, moved together to stand before the thing now at that place in the list. */
+export function fileItems(id: string, items: readonly string[], field: string, under: string, before?: number) {
+  const list = listOf(id).map((one) => (items.includes(one.id) && one[field] !== under ? { ...one, [field]: under } : one))
+  if (before === undefined) return setList(id, list)
+  const moving = list.filter((each) => items.includes(each.id))
+  const at = list.slice(0, Math.max(0, Math.min(list.length, before))).filter((each) => !items.includes(each.id)).length
+  const rest = list.filter((each) => !items.includes(each.id))
+  rest.splice(at, 0, ...moving)
+  setList(id, rest)
+}
+
+/** Whether a list is listed on its own in its app's pane: not one whose things are listed under another
+ * list's sections (unless it says it is listed apart as well, or its section is gone). */
+export function listedApart(collection: Collection, s: Content = content.get()): boolean {
+  if (collection.under) return !listOf(collection.under.list, s).some((item) => item.id === collection.under!.item)
+  return collection.apart === true || !collection.fields.some((field) => field.kind === 'ref' && field.list)
+}
+
+/** The lists listed under one section of a list: the whole lists that are that section's, or else the lists
+ * whose things are filed under it. */
+export function listedUnder(list: string, item: string): { collection: Collection; field: string | null }[] {
+  const whole = COLLECTIONS.filter((collection) => collection.under?.list === list && collection.under.item === item && editable(collection.id))
+  if (whole.length) return whole.map((collection) => ({ collection, field: null }))
+  return filedUnder(list).filter((kid) => editable(kid.collection.id))
+}
+/** Whether a list has sections that open out: something is listed under its things. */
+export const hasSections = (list: string) => filedUnder(list).some((kid) => editable(kid.collection.id)) || COLLECTIONS.some((collection) => collection.under?.list === list && editable(collection.id))
 
 /** Discard: what was changed and not saved is forgotten. */
 export const discardLists = () => content.set((s) => (Object.keys(s.draft).length || s.said ? { ...s, draft: {}, said: null } : s))
