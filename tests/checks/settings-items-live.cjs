@@ -43,6 +43,8 @@ const PEOPLE = {
 
 const q = (id, question, answer = '', shown = true) => ({ id, shown, question, answer })
 /** What the team has saved of Notes' questions, to begin with: three, one of them not shown. */
+// (the stand-in keeps them as they were kept before Notes had categories, with no folder: the desk files each under the first)
+const filed = (item) => ({ id: item.id, shown: item.shown, question: item.question, folder: 'questions', answer: item.answer })
 const SAVED = [q('one', 'A first question?', 'A first answer.'), q('two', 'A second question?', 'A second answer.'), q('three', 'A question being prepared?', 'Not yet.', false)]
 
 /** The stand-in for the server: who is signed in, the saved lists with their versions, History, and how a save is to be answered. */
@@ -193,11 +195,11 @@ function server() {
   check('a change is drawn in their Notes at once, and sent nowhere', same(await inNotes(p), ['A first question?', 'A second question, changed?']) && posts(api).length === 0 && (await bar(p)) === '1 change not saved [Discard | Save]', JSON.stringify({ notes: await inNotes(p), bar: await bar(p) }))
   await save(p)
   let sent = posts(api)
-  check('Save sends the list whole, in its order, with the version it was made from, and nothing else', sent.length === 1 && same(Object.keys(sent[0].body).sort(), ['collection', 'from', 'items']) && sent[0].body.collection === NOTES && sent[0].body.from === 3 && same(sent[0].body.items, [SAVED[0], q('two', 'A second question, changed?', 'A second answer.'), SAVED[2]]), JSON.stringify(sent.map((a) => a.body)))
+  check('Save sends the list whole, in its order, with the version it was made from, and nothing else (each note filed under the first category, as one kept before Notes had categories is)', sent.length === 1 && same(Object.keys(sent[0].body).sort(), ['collection', 'from', 'items']) && sent[0].body.collection === NOTES && sent[0].body.from === 3 && same(sent[0].body.items, [SAVED[0], q('two', 'A second question, changed?', 'A second answer.'), SAVED[2]].map(filed)), JSON.stringify(sent.map((a) => a.body)))
   check('…what comes back is what is shown: nothing unsaved, the list as saved, and Notes with it', (await bar(p)) === null && (await rows(p, NOTES))[1].title === 'A second question, changed?' && same(await inNotes(p), ['A first question?', 'A second question, changed?']), JSON.stringify(await rows(p, NOTES)))
   await p.locator(`${W} [data-sets-go="history"]`).click(); await p.waitForTimeout(400)
   let past = await p.evaluate((W) => [...document.querySelectorAll(`${W} [data-sets-pane="history"] [data-sets-saved]`)].map((row) => `${row.querySelector('.sets-change__what').textContent.trim()} / ${row.querySelector('.sets-change__who').textContent.trim().replace(/ · .*$/, '')}`), W)
-  check('History is the server’s: the save just made under who made it, and the one before it', same(past, ['Notes Questions: Saved by the stand-in (3) / Olive Owner', 'Notes Questions: Changed “A first question?”, Hid “A question being prepared?” / Ed Editor']), JSON.stringify(past))
+  check('History is the server’s: the save just made under who made it, and the one before it', same(past, ['Notes: Saved by the stand-in (3) / Olive Owner', 'Notes: Changed “A first question?”, Hid “A question being prepared?” / Ed Editor']), JSON.stringify(past))
 
   // ---- Put Back: the server is asked what the list held before that save
   await p.locator(`${W} [data-sets-pane="history"] [data-sets-saved] button`).nth(1).click(); await p.waitForTimeout(900)
@@ -220,7 +222,7 @@ function server() {
 
   // ---- Saves the server does not keep
   await edit(p, NOTES, 'one', 'answer', 'Another answer.')
-  for (const [how, says] of [['unkept', /^There is nowhere to keep a change yet\./], ['items', /^Questions: “Question” is needed\./], ['down', /^That didn’t save\. Try again\./]]) {
+  for (const [how, says] of [['unkept', /^There is nowhere to keep a change yet\./], ['items', /^Notes: “Question” is needed\./], ['down', /^That didn’t save\. Try again\./]]) {
     api.save = how
     await save(p)
     said = await p.evaluate((W) => document.querySelector(`${W} [data-sets-said]`)?.textContent.trim() ?? null, W)
