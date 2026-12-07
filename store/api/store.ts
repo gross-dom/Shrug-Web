@@ -1,6 +1,7 @@
 import { all, lately, T } from './_lib/airtable.js'
 import { blockedAddress } from './_lib/blocked.js'
 import { ordersFor, shelvesFor, shelvesForAVisitor, updatesFor, updatesForAVisitor } from './_lib/catalogue.js'
+import { accessOf, deskOf, entering, personOf, personRow, seenLately } from './_lib/dataroom.js'
 import { env } from './_lib/env.js'
 import { json } from './_lib/http.js'
 import { noSessionCookie, provedOf, sessionOf } from './_lib/session.js'
@@ -25,6 +26,12 @@ import { trouble } from './_lib/who.js'
 // What the store holds is shown as it was read within the last half minute (_lib/airtable.ts, `lately`): this
 // is the page everyone opens, and it is not what anything is bought by (api/pay.ts and api/order.ts read it
 // again, then). Who is asking, and what they have ordered, are read now.
+// The dataroom (DATAROOM=1, _lib/env.ts and _lib/dataroom.ts; Dom, 7 Dec: "the front end on load will bring up
+// that logged out screen"). There, nobody is shown anything until they are in: whoever is not logged in, or is
+// and is not (or is no longer) on the list and invited, is answered that the desk is locked and nothing of what
+// the site holds; and whoever is in is answered as a member is anywhere, with what is theirs alone besides
+// (`dataroom`: their folder) and with the apps the team has left off their desk hidden too.
+//
 /** The apps whose icons Shrug's team has moved from where they come, out of Apps or into it (Settings; Dom,
  * 7 Dec), for the answer: everybody's desk is the same in this, whoever they are. Where none has been, nothing
  * is said of it. */
@@ -56,7 +63,15 @@ export async function GET(request: Request) {
     // _lib/session.ts. The page is told which address and how, and nothing else of it: it is what lets the
     // sheet ask someone who arrived by their personal link for a number at once. They are a visitor still.)
     const proved = row ? null : provedOf(request)
+    const room = env.dataroom ? (row ? await entering(session!.email, { member: row }) : { member: null, person: null, may: false }) : null
+    if (room && !room.may) {
+      // (`requested`: the address this browser has proved has asked for access and is waiting, which is all the
+      // logged-out screen has to say to it)
+      const asked = proved ? await personRow(proved.email).catch(() => null) : null
+      return json({ status: 'visitor', locked: true, products: [], updates: [], hidden: [], ...(proved ? { proved, ...(asked && accessOf(asked) === 'Requested' ? { requested: true } : {}) } : {}) }, { headers: { 'Set-Cookie': noSessionCookie() } })
+    }
     if (!row) return json({ status: 'visitor', products: await shelvesForAVisitor(lately), updates: await updatesForAVisitor(lately), stripeKey: env.stripePublic, promos: true, hidden: await hiddenFor(null), ...(await moved()), ...(proved ? { proved } : {}) }, { headers: { 'Set-Cookie': noSessionCookie() } })
+    if (room) await seenLately(room.person)
     const member = memberOf(row)
     const { products, rows } = await shelvesFor(member, lately)
     const { orders } = await ordersFor(member.id, rows, orderRows)
@@ -71,9 +86,10 @@ export async function GET(request: Request) {
       orders,
       stripeKey: env.stripePublic,
       promos: true,
-      hidden: await hiddenFor(row),
+      hidden: room?.person ? [...new Set([...(await hiddenFor(row)), ...personOf(room.person).hidden])] : await hiddenFor(row),
       ...(await moved()),
       ...(isOwner(row) ? { owner: true as const } : {}),
+      ...(room ? { dataroom: deskOf(room.person) } : {}),
     })
   } catch (error) {
     return trouble('store', error)

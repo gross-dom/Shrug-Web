@@ -1,10 +1,12 @@
 import { change, F, str, T, type Row } from './_lib/airtable.js'
 import { blockedAddress } from './_lib/blocked.js'
 import { checkCode } from './_lib/codes.js'
+import { accessOf, deskOf, entering, seen } from './_lib/dataroom.js'
 import { byDomain, listIfDomain } from './_lib/domains.js'
+import { env } from './_lib/env.js'
 import { json, read, text } from './_lib/http.js'
 import { sendWelcome } from './_lib/emails/send.js'
-import { answerFor, confirm, firstTime, phoneOn, rowByPhone, rowFor, rowOf, sameAddress, wayIn } from './_lib/members.js'
+import { answerFor, confirm, displayNameOf, firstTime, phoneOn, rowByPhone, rowFor, rowOf, sameAddress, wayIn } from './_lib/members.js'
 import { noProvedCookie, provedCookie, provedOf, sessionCookie } from './_lib/session.js'
 import { checkText } from './_lib/texts.js'
 import { refused, trouble } from './_lib/who.js'
@@ -46,6 +48,7 @@ export async function POST(request: Request) {
     // (blocked since the code was sent, or asking here without having asked for one: no code is read for them,
     // right or wrong, and nobody is signed in. _lib/blocked.ts)
     if (await blockedAddress(email)) return refused()
+    if (env.dataroom) return await intoDataroom(email, code)
     const phone = phoneOf(body.phone)
     if (phone) return await finish(request, email, phone, code)
     let row = await rowOf(email)
@@ -69,6 +72,35 @@ export async function POST(request: Request) {
   } catch (error) {
     return trouble('verify', error)
   }
+}
+
+// The dataroom (_lib/dataroom.ts; Dom, 7 Dec). The six digits are the ones emailed (api/start.ts sends no
+// others there). Right, they prove the address, and only then is the list read:
+//   on the list and invited,   they are logged in. Their account is found, or made now (a standard member, its
+//   or one of Shrug's team     email confirmed, with the name the team gave the invitation where they have none
+//                              of their own): the dataroom asks for no number (Dom: "We don't need the phone
+//                              number, we can ask for the name"). Nobody is welcomed by email for it.
+//   anyone else                nobody is logged in. The answer is `step: 'request'` (or 'requested', where they
+//                              have asked already and are waiting), and the cookie that says this browser has
+//                              proved this address, which is what api/dataroom.ts takes a request for access by.
+// So what the list holds is said only to whoever read that inbox, and a request comes only from an address
+// that is its sender's.
+async function intoDataroom(email: string, code: string) {
+  const checked = await checkCode(email, code)
+  if ('error' in checked) return json(checked, { status: 400 })
+  const who = await entering(email)
+  if (!who.may) return json({ ok: true, step: who.person && accessOf(who.person) === 'Requested' ? 'requested' : 'request' }, { headers: { 'Set-Cookie': provedCookie(email) } })
+  const called = who.person ? str(who.person.fields[F.dataroom.name]).trim() : ''
+  let row = who.member
+  let made = false
+  if (!row) ({ row, made } = await rowFor(email, { proved: true, ...(called ? { name: called } : {}) }))
+  if (!made) {
+    row = await change(T.members, row.id, { [F.member.confirmed]: new Date().toISOString(), ...(called && !displayNameOf(row) ? { [F.member.displayName]: called } : {}) })
+  }
+  await seen(who.person)
+  const headers = new Headers({ 'Set-Cookie': sessionCookie(str(row.fields[F.member.email]).trim().toLowerCase(), 'inbox') })
+  headers.append('Set-Cookie', noProvedCookie())
+  return json({ ...(await answerFor(row, 'inbox')), made, dataroom: deskOf(who.person) }, { headers })
 }
 
 // A first log-in is finished by the number (Dom, 1 Dec). The address was proved by its inbox, or by its

@@ -1,4 +1,4 @@
-import { isSettable, type Settable } from './settings.js'
+import { isSettable, type Settable, type Whose } from './settings.js'
 
 // The dataroom (Dom, 7 Dec: "we're going to launch a private version of the website on a domain called
 // dataroom.vip, which is going to be used to send very specific people invitations who are whitelisted in our
@@ -58,6 +58,9 @@ export interface DataroomPerson {
   invitedBy: string
   requested: string
   lastSeen: string
+  /** The level their desk is drawn at: what they are to Shrug besides (an LP, on the list, one of the team), or
+   * a member, which is what anyone who logs in to the dataroom is. */
+  level: Exclude<Whose, 'visitor'>
 }
 
 /** What Settings is told: everyone on the list (the requests among them), whether an invitation can be emailed
@@ -82,7 +85,7 @@ export function emailIn(typed: unknown): string {
 export const lineIn = (typed: unknown, most: number): string =>
   typeof typed === 'string'
     ? typed
-        .replace(/[\u0000-\u001f\u007f​-‏ -‮]/g, ' ')
+        .replace(/[\u0000-\u001f\u007f\u200b-\u200f\u2028-\u202e]/g, ' ')
         .replace(/\s+/g, ' ')
         .trim()
         .slice(0, most)
@@ -93,7 +96,7 @@ export const wordsIn = (typed: unknown, most: number): string =>
   typeof typed === 'string'
     ? typed
         .replace(/\r\n?/g, '\n')
-        .replace(/[\u0000-\u0008\u000b-\u001f\u007f​-‏ -‮]/g, '')
+        .replace(/[\u0000-\u0008\u000b-\u001f\u007f\u200b-\u200f\u2028-\u202e]/g, '')
         .replace(/[ \t]+\n/g, '\n')
         .trim()
         .slice(0, most)

@@ -1,11 +1,12 @@
 // The store's server, served by this site: a request for /api/<name> is handed to store/api/<name>.ts
 // (store/README.md, What the real site needs). It is one file and not one for each, because Vercel's Hobby
-// plan allows a deployment twelve functions and the store's server is twenty-three. The two that are the
+// plan allows a deployment twelve functions and the store's server is more than twice that. The two that are the
 // desktop's own, message.js and notepad-pages.js, are files of their own, and Vercel asks a file by its own
 // name before it asks this one.
 import * as address from '../store/api/address.js'
 import * as content from '../store/api/content.js'
 import * as dashboard from '../store/api/dashboard.js'
+import * as dataroom from '../store/api/dataroom.js'
 import * as documents from '../store/api/documents.js'
 import * as domains from '../store/api/domains.js'
 import * as emails from '../store/api/emails.js'
@@ -31,12 +32,14 @@ import * as wall from '../store/api/wall.js'
 // (Settings' importers: a post on X for Hall of Fame, a Notion page of messages)
 import * as notion from '../store/api/notion.js'
 import * as tweet from '../store/api/tweet.js'
+// (the dataroom's door: on the deployment that is the dataroom's, nothing is handed on for anyone who is not in)
+import { mayAsk } from '../store/api/_lib/dataroom.js'
 
 type Method = 'GET' | 'POST'
 type Answers = (request: Request) => Response | Promise<Response>
 
 const served = new Map<string, Partial<Record<Method, Answers>>>(
-  Object.entries({ address, content, dashboard, documents, domains, emails, event, file, link, me, notion, order, pay, phone, products, profile, promo, settings, signout, start, store, stripe, text, tweet, upload, verify, wall }),
+  Object.entries({ address, content, dashboard, dataroom, documents, domains, emails, event, file, link, me, notion, order, pay, phone, products, profile, promo, settings, signout, start, store, stripe, text, tweet, upload, verify, wall }),
 )
 
 /** Which of them was asked for: the last part of the path. (Vercel may hand this file the path as it was
@@ -48,8 +51,12 @@ function asked(request: Request) {
 }
 
 const answer = (method: Method) => async (request: Request) => {
-  const one = served.get(asked(request))
+  const name = asked(request)
+  const one = served.get(name)
   if (!one) return Response.json({ error: 'not found' }, { status: 404 })
+  // The dataroom (store/api/_lib/dataroom.ts): there, whoever is not in is answered nothing by any door but the
+  // few that are how one gets in. ("Who am I" answers them as it answers anybody who is nobody.)
+  if (!(await mayAsk(request, name))) return name === 'me' ? Response.json({ status: 'anon' }) : Response.json({ error: 'anon' }, { status: 401 })
   const does = one[method]
   // (as Vercel itself answers a file that has no such method)
   if (!does) return new Response(null, { status: 405, headers: { allow: Object.keys(one).join(', ') } })

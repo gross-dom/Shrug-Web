@@ -30,12 +30,21 @@ import { endOf } from '../shared/rules.js'
 // → Role has "Team") is logged in here and now, with no code: the answer is `step: 'in'` and who they are, as
 // a right code's is (api/verify.ts). Everybody else is asked for their six digits as ever. It is to be taken
 // out before the site is anyone else's to reach.
+//
+// The dataroom (DATAROOM=1, _lib/env.ts; Dom, 7 Dec: "We need the double authentication via the code in order
+// to ensure that the right people's who the emails actually belong to are accessing"). There every address is
+// emailed six digits and nothing else is done: no text, and never the test site's way in without a code,
+// whatever else is set.
 export async function POST(request: Request) {
   try {
     const body = await read(request)
     const email = text(body.email, 254).toLowerCase()
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ error: 'email' }, { status: 400 })
     if (await blockedAddress(email)) return refused()
+    // (the dataroom, _lib/dataroom.ts: six digits to the inbox, for every address alike, the team's too. Nothing
+    // is read of who it is, on the list or off it, and nothing is said of that: api/verify.ts says it, to
+    // whoever gives the six digits back)
+    if (env.dataroom) return await toInbox(email)
     const row = await rowOf(email)
     if (row && env.teamNoCode && onTeam(row)) {
       const headers = new Headers({ 'Set-Cookie': sessionCookie(str(row.fields[F.member.email]).trim().toLowerCase(), 'inbox') })
@@ -48,11 +57,16 @@ export async function POST(request: Request) {
       if ('error' in sent) return json({ error: sent.error === 'wait' ? 'wait' : 'text', step: 'text', to: endOf(phone) }, { status: sent.error === 'wait' ? 429 : 502 })
       return json({ ok: true, step: 'text', to: endOf(phone), resendIn: TEXT_AGAIN_IN })
     }
-    const made = await newCode(email)
-    if ('wait' in made) return json({ error: 'wait', step: 'inbox', retryIn: made.wait }, { status: 429 })
-    if (!(await sendCode(email, made.code))) return json({ error: 'mail' }, { status: 502 })
-    return json({ ok: true, step: 'inbox', resendIn: RESEND_IN })
+    return await toInbox(email)
   } catch (error) {
     return trouble('start', error)
   }
+}
+
+/** Six digits, emailed to the address. */
+async function toInbox(email: string) {
+  const made = await newCode(email)
+  if ('wait' in made) return json({ error: 'wait', step: 'inbox', retryIn: made.wait }, { status: 429 })
+  if (!(await sendCode(email, made.code))) return json({ error: 'mail' }, { status: 502 })
+  return json({ ok: true, step: 'inbox', resendIn: RESEND_IN })
 }

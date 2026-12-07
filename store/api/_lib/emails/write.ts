@@ -347,3 +347,22 @@ export function photoEmail({ site, stop }: { site: string; stop?: string }): Mai
     stop: stopOf(stop),
   })
 }
+
+// ---- The dataroom's invitation (Dom, 7 Dec: "send very specific people invitations who are whitelisted in our
+// backend"). It is sent when one of Shrug's team presses Email Invitation in Settings → Dataroom Access, to the
+// address on that row and to no other. It says how they get in and nothing of what is inside.
+
+export function inviteEmail({ name = '', email, site }: { /** Their name, as the team has it: the first of it greets them. */ name?: string; email: string; site: string }): Mail {
+  const first = name.trim().split(/\s+/)[0] ?? ''
+  return mailOf({
+    subject: 'Your invitation to Shrug’s dataroom',
+    preheader: 'Log in with this email address.',
+    pieces: [
+      { is: 'title', text: first ? `${first}, you’re invited.` : 'You’re invited.' },
+      { is: 'words', text: `Shrug has invited you to its dataroom. Log in with ${email}: a six-digit code is emailed to you each time, and that is all you need.` },
+      { is: 'button', text: 'Open the Dataroom', to: at(site) },
+    ],
+    why: 'You are getting this because Shrug invited this email address to its dataroom.',
+    site: at(site),
+  })
+}
