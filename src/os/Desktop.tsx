@@ -13,6 +13,7 @@ import { mail } from './mail'
 import { showing as storesShowing } from './doors'
 import { dockPoint } from './dom'
 import { preview } from './papers'
+import { DATAROOM, room, whenIn } from './room'
 import { addressable, addressOf, chairAt, movedAt, personAt, placeOfSpot } from './place'
 import { saver, startSaver } from './saver'
 import { Arriving, Stalled, unfetched } from './Stalled'
@@ -57,8 +58,16 @@ function fetchHalf(half: Half): Promise<{ default: ComponentType }> {
   return going
 }
 
+/** The dataroom's logged-out screen (os/Lock.tsx, os/room.ts): asked for by the dataroom alone, where it is
+ * what a visit begins with, and the desk is not fetched until someone is about to be let in to it. */
+const fetchLock = DATAROOM ? import('./Lock') : null
+const Lock = fetchLock ? lazy(() => fetchLock) : null
+
 /** What this screen shows first, already on its way. */
-const first = fetchHalf(wm.get().compact ? 'phone' : 'surface')
+const first: Promise<unknown> = fetchLock ?? fetchHalf(wm.get().compact ? 'phone' : 'surface')
+
+/** The half this screen shows, asked for. Its failing is not said here: where it is drawn says so. */
+const fetchShown = () => void fetchHalf(wm.get().compact ? 'phone' : 'surface').catch(() => {})
 
 /** The two as React draws them. Made afresh for another go, when one would not arrive. */
 const parts = () => ({ Surface: lazy(() => fetchHalf('surface')), Phone: lazy(() => fetchHalf('phone')) })
@@ -105,6 +114,8 @@ function countVisit() {
 export function Desktop() {
   const saving = useStore(saver, (s) => s.on)
   const compact = useStore(wm, (s) => s.compact)
+  /** In the dataroom: someone is in, and the desk is drawn. (Anywhere else, always.) */
+  const inside = useStore(room, (r) => r.in)
   // Light or dark, as chosen (os/theme.ts): the desktop's alone
   const appearance = useStore(theme, (t) => t.is)
   // The year the desk is drawn as (os/era.ts): today's, or 2002's, which is light whatever the appearance
@@ -164,9 +175,21 @@ export function Desktop() {
     let t1: ReturnType<typeof setTimeout> | undefined
     let t2: ReturnType<typeof setTimeout> | undefined
     let t3: ReturnType<typeof setTimeout> | undefined
+    let stopWaiting = () => {}
     const open = () => {
       if (gone) return
       landed()
+      if (room.get().in) return arrive()
+      // The dataroom: the logged-out screen is what is drawn. The desk arrives once someone is in, and a phone
+      // is past its own Lock Screen by then: they have just unlocked it
+      stopWaiting = whenIn(() => {
+        if (wm.get().compact) unlock()
+        const drawn = () => requestAnimationFrame(() => requestAnimationFrame(arrive))
+        void fetchHalf(wm.get().compact ? 'phone' : 'surface').then(drawn, arrive)
+      })
+    }
+    const arrive = () => {
+      if (gone) return
       t1 = setTimeout(() => setBooted(true), 60)
       t2 = setTimeout(
         () => {
@@ -202,6 +225,7 @@ export function Desktop() {
     )
     return () => {
       gone = true
+      stopWaiting()
       clearTimeout(t1)
       clearTimeout(t2)
       clearTimeout(t3)
@@ -251,19 +275,29 @@ export function Desktop() {
       <header className="sr-only">
         <h1>Shrug: what people say, the portfolio and FAQs</h1>
       </header>
+      {/* The dataroom's logged-out screen: all there is until someone is in, when it lifts off the desk */}
+      {Lock && (
+        <Boundary fallback={() => <Stalled kind="fetch" onRetry={() => window.location.reload()} />}>
+          <Suspense fallback={null}>
+            <Lock onNear={fetchShown} />
+          </Suspense>
+        </Boundary>
+      )}
       {/* One for each: a size change away from the half that failed puts the other back as it was */}
-      <Boundary
-        key={compact ? 'phone' : 'desk'}
-        onError={(error) => {
-          const missing = unfetched(error)
-          setFailure(missing ? 'fetch' : 'crash')
-          // Asked for again the next time its turn comes, where the browser will ask again
-          if (missing) setPart(parts())
-        }}
-        fallback={(retry) => <Stalled kind={failure} onRetry={retry} />}
-      >
-        <Suspense fallback={<Arriving />}>{compact ? <part.Phone /> : <part.Surface />}</Suspense>
-      </Boundary>
+      {inside && (
+        <Boundary
+          key={compact ? 'phone' : 'desk'}
+          onError={(error) => {
+            const missing = unfetched(error)
+            setFailure(missing ? 'fetch' : 'crash')
+            // Asked for again the next time its turn comes, where the browser will ask again
+            if (missing) setPart(parts())
+          }}
+          fallback={(retry) => <Stalled kind={failure} onRetry={retry} />}
+        >
+          <Suspense fallback={<Arriving />}>{compact ? <part.Phone /> : <part.Surface />}</Suspense>
+        </Boundary>
+      )}
     </div>
   )
 }

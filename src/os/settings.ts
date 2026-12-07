@@ -1,4 +1,5 @@
 import type { Level } from '../../store/shared/events'
+import type { DataroomFolder } from '../../store/shared/dataroom'
 import { AS_IT_COMES, chosenOf, comesAt, HISTORY, isMove, isPlace, isSees, isSettable, placedOf, SETTABLE_APPS, thereFor, type Place, type Sees } from '../../store/shared/settings'
 import { account, ACCOUNT_DEMO, isOwner, isTeam, levelOf, type Account } from './account'
 import type { AppId } from './apps'
@@ -69,6 +70,16 @@ export interface Unsaved {
   to: Sees | Place
 }
 
+/** One person of the dataroom's list, as the desk is looked at as theirs: who, the level their desk is drawn at,
+ * the apps left off it, and their folder (null: none). */
+export interface AsPerson {
+  email: string
+  name: string
+  level: Level
+  hidden: string[]
+  folder: DataroomFolder | null
+}
+
 export interface Settings {
   saved: Chosen
   draft: Chosen
@@ -82,6 +93,10 @@ export interface Settings {
   /** The desk shown as someone of another level would have it, to the team member looking: null for as
    * themselves. It is only which apps are there: nothing of theirs is locked or unlocked by it. */
   as: Level | null
+  /** And as one person of the dataroom's list would have it (Settings → Dataroom Access, "view the desktop as
+   * them": Dom, 7 Dec): their level, which `as` then says, less the apps left off their desk, and with their
+   * folder on it. Null for nobody in particular. */
+  asPerson: AsPerson | null
   /** A save is on its way to the server. */
   saving: boolean
   /** What the window says of a save that was not kept, until something else is done. */
@@ -177,7 +192,7 @@ function keepPlaced(placed: Placed) {
 }
 
 const kept = read()
-export const settings = createStore<Settings>({ saved: LIVE ? lastHidden() : kept.sees, draft: {}, placed: LIVE ? lastPlaced() : kept.place, placing: {}, history: kept.history, as: null, saving: false, said: null, kept: LIVE ? null : true })
+export const settings = createStore<Settings>({ saved: LIVE ? lastHidden() : kept.sees, draft: {}, placed: LIVE ? lastPlaced() : kept.place, placing: {}, history: kept.history, as: null, asPerson: null, saving: false, said: null, kept: LIVE ? null : true })
 
 /** Who an app is there for: as the team member at the window has it, saved or not. */
 export const seesOf = (id: AppId, s: Settings = settings.get()): Sees => s.draft[id] ?? s.saved[id] ?? AS_IT_COMES
@@ -313,13 +328,20 @@ export function putBack(id: string) {
 }
 
 /** The desk as someone of that level would have it (null: as themselves). */
-export const lookAsLevel = (as: Level | null) => settings.set((s) => (s.as === as ? s : { ...s, as }))
+export const lookAsLevel = (as: Level | null) => settings.set((s) => (s.as === as && !s.asPerson ? s : { ...s, as, asPerson: null }))
+
+/** The desk as one person of the dataroom's list would have it (null: as themselves). */
+export const lookAsPerson = (person: AsPerson | null) => settings.set((s) => (!person && !s.as && !s.asPerson ? s : { ...s, as: person ? person.level : null, asPerson: person }))
 
 /** Whether an app is there for whoever is here: true or false, or null while it is not yet known who is.
  * (An app that is for everyone is there whoever it turns out to be.) */
 export function mayOpen(id: AppId, who: Account = account.get(), s: Settings = settings.get()): boolean | null {
   if (!settable(id)) return true
   const team = isTeam(who)
+  // The dataroom: an app left off one person's desk is not there for them, nor for the team looking at their
+  // desk. (On the real site the server says theirs with the rest of what is hidden from them; the demo's are
+  // on its own list, os/account.ts)
+  if (team ? s.asPerson?.hidden.includes(id) : who.status === 'member' && who.off?.includes(id)) return false
   // (Mail, while every exchange it shows is a placeholder, is the team's alone: os/held.ts. One of the team looking
   // at the desk as another level would have it sees it as that level would. On the real site it is not known until
   // the server has said what is published, which may make one real)
@@ -358,7 +380,7 @@ let askedFor: string | null = null
 account.subscribe(() => {
   // (what is not saved, and looking as another level, are the team's: whoever is here now is not of it)
   const who = account.get()
-  if (who.status !== 'checking' && !isTeam(who)) settings.set((s) => (Object.keys(s.draft).length || Object.keys(s.placing).length || s.as || s.said ? { ...s, draft: {}, placing: {}, as: null, said: null } : s))
+  if (who.status !== 'checking' && !isTeam(who)) settings.set((s) => (Object.keys(s.draft).length || Object.keys(s.placing).length || s.as || s.asPerson || s.said ? { ...s, draft: {}, placing: {}, as: null, asPerson: null, said: null } : s))
   // On the real site, whoever is here has just been told which apps are not there for them (os/account.ts,
   // `hidden`). For anyone but the team that is all there is of what is set. One of the team is shown everything
   // but what is for no one, which is that same list, until the server has said the whole of it (`load`)
