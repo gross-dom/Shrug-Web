@@ -5,7 +5,7 @@ import { catalogOf, galleryOf, type Slide } from '../../../store/src/pictures'
 import { chosenOf, ground, leadOf, MAKING_SHOWN, namedOf, OWNERS_SHOWN, stockOf, Turntable, type Chosen } from '../../apps/workspace/parts'
 import { ChairStill } from '../../apps/workspace/Still'
 import { W_S } from '../../data/ws-mark'
-import { ALL_PAINTS, inkOn, MORE, PAINTS, PAPER, type Making } from '../../data/workspace'
+import { ALL_PAINTS, chairIn, inkOn, MORE, PAINTS, PAPER, type Making } from '../../data/workspace'
 import { account, askLogIn } from '../../os/account'
 import { isOn } from '../../os/address'
 import { prefersReducedMotion } from '../../os/dom'
@@ -201,7 +201,7 @@ function Studio({ top }: { top: boolean }) {
     setAuto(true)
   }, [chosen.id])
 
-  const product = shelf?.products.find((p) => p.id === chosen.paint.product) ?? null
+  const product = shelf ? chairIn(shelf.products, chosen.paint) : null
   // (counted, os/shop.ts: the studio is the chair's own page on a phone, in the color it is showing)
   const showing = product?.id
   useEffect(() => {
@@ -378,7 +378,7 @@ function Catalog() {
   const shelf = useShelf('chairs')
   const open = (c: Chosen) => {
     choose(c)
-    const product = shelf?.products.find((p) => p.id === c.paint.product) ?? null
+    const product = shelf ? chairIn(shelf.products, c.paint) : null
     if (member && product && !product.priceHidden && product.points) checkOut(product)
     else push(STUDIO)
   }

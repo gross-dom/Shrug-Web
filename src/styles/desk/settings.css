@@ -933,3 +933,129 @@
     outline: 2px solid Highlight;
   }
 }
+
+/* ---- The store's products, kept in Airtable (settings-products.tsx): the rows are an app's list's rows, and the
+   form is a thing's form; these are only what a product has that a thing does not */
+
+.sets-prods .sets-item {
+  padding-right: 10px;
+}
+
+/* (its first picture, or a chair's paint where it has none, at the head of its row) */
+.sets-prod__face {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.05);
+  box-shadow: inset 0 0 0 0.5px var(--sets-btn-edge);
+}
+
+.sets-prod__face img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.sets-item[data-hidden] .sets-prod__face {
+  opacity: 0.45;
+}
+
+.sets-prod__more {
+  flex: none;
+  color: var(--ss-text-faint);
+}
+
+.sets-prod__sub {
+  margin: 0 12px 6px;
+}
+
+.sets-prod__typed {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sets-prod__unit {
+  flex: none;
+  color: var(--ss-text);
+}
+
+.sets-prod__swatch {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.25);
+}
+
+.sets-prod__options {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sets-prod__option {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sets-prod__pictures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0;
+  padding: 12px;
+  list-style: none;
+}
+
+.sets-prod__picture {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.sets-prod__picture img {
+  display: block;
+  width: 88px;
+  height: 88px;
+  border-radius: 6px;
+  object-fit: cover;
+  background: rgba(0, 0, 0, 0.05);
+  box-shadow: inset 0 0 0 0.5px var(--sets-btn-edge);
+}
+
+.sets-prod__picture-moves {
+  display: flex;
+  gap: 2px;
+}
+
+/* (a product's own Save, since it is saved in Airtable at once and not with the window's) */
+.sets-prod__foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 14px 0 4px;
+}
+
+.sets-prod__said {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--ss-text);
+}
+
+.sets-prod__said[data-sets-product-said='bad'] {
+  color: #c2261d;
+}
+
+.os[data-theme='dark'] .sets-prod__said[data-sets-product-said='bad'] {
+  color: #ff8a80;
+}

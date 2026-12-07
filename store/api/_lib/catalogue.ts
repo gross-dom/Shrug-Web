@@ -1,4 +1,5 @@
 import { all, F, files, list, num, str, T, type Row } from './airtable.js'
+import { colourIn, finishIn } from '../../shared/products.js'
 import { forVisitor, mayHave, POINTS_PER_DOLLAR, promoLine, updateOf, VISITOR, type Kind, type Member, type Order, type OrderStatus, type Product, type Promo, type Status, type Update } from '../../shared/rules.js'
 
 // The store's shelves and a member's orders, read from Airtable and put into the shapes the rules work with.
@@ -31,6 +32,13 @@ export function productOf(row: Row): Product | null {
   // it is kept in, where its row says (5 Dec): each is said on its page, and one that is empty is not sent
   const line = (field: string) => str(f[field]).trim()
   const material = line(F.product.material), size = line(F.product.size), shipsIn = line(F.product.shipsIn), collection = line(F.product.collection)
+  // Three columns Products may not have yet (_lib/airtable.ts): read where there is one, and empty where there
+  // is none. A chair's paint and its finish, which a chair of a new colour is drawn in (7 Dec); and the tick
+  // that has the row's own pictures lead, which counts only where it has some
+  const optional = (field: string) => (field ? f[field] : undefined)
+  const colour = colourIn(str(optional(F.product.colour)))
+  const finish = finishIn(str(optional(F.product.finish)))
+  const ownPictures = optional(F.product.usePictures) === true && pictured.length > 0
   return {
     id: row.id,
     name,
@@ -61,6 +69,9 @@ export function productOf(row: Row): Product | null {
     ...(size ? { size } : {}),
     ...(shipsIn ? { shipsIn } : {}),
     ...(collection ? { collection } : {}),
+    ...(colour ? { colour } : {}),
+    ...(finish ? { finish } : {}),
+    ...(ownPictures ? { ownPictures: true } : {}),
     // (a pre-order's sending day, where Shrug has named one: Products → Ships on, a date, "2027-02-15")
     shipsOn: /^\d{4}-\d{2}-\d{2}$/.test(str(f[F.product.shipsOn])) ? str(f[F.product.shipsOn]) : null,
     place: num(f[F.product.place]) ?? 9999,

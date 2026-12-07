@@ -29,7 +29,7 @@ interface Ask {
   go: string
   then: () => void
 }
-const asking = createStore<Ask | null>(null)
+export const asking = createStore<Ask | null>(null)
 /** What a deletion is told of: it is not final at once. */
 const NOT_FINAL = 'Nothing is final until you save, and History can put the list back after that.'
 

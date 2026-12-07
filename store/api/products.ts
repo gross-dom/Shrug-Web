@@ -1,0 +1,282 @@
+import { add, all, attach, change, F, files, list, num, one, str, T, type Fields, type Row } from './_lib/airtable.js'
+import { json, read } from './_lib/http.js'
+import { isOwner, onTeam } from './_lib/members.js'
+import { memberAsking } from './_lib/who.js'
+import { blankFields, checkFields, colourIn, EDITED_KINDS, finishIn, isProductApp, MOST_PICTURE_BASE64, MOST_PICTURES, OPTIONAL, OWNERS_ONLY, PICTURE_TYPES, PRODUCT_APPS, sameValue, type EditableProduct, type FieldKey, type ProductFields } from '../shared/products.js'
+import type { Kind } from '../shared/rules.js'
+
+// The store's products, edited in Settings (the desktop site's src/apps/settings-products.tsx; Dom, 7 Dec: "WS —
+// Obviously we need chair colours, variations, descriptions, pricing, images, variations, etc. This should
+// update the Airtable and visa-versa — the two should be linked. Same with Own and Read and VIP.").
+//
+// Airtable's Products is where the products are, and stays so: this door reads the rows and writes to them, and
+// keeps nothing of its own. A change made in Airtable is what the next read here shows, and a change saved here
+// is in Airtable at once, and on the site within the half minute the store's read is kept (_lib/airtable.ts,
+// `lately`, which a write here throws away on this server).
+//
+//   GET  ?app=workspace|store|books|myvip, or ?kind=Chair,Art   one of Shrug's team: every row of those kinds
+//        (all three, Chair, Art and Book, where neither is said), hidden ones too, read now and not from a
+//        moment ago: { products, columns, owner }.
+//   POST { op: 'update', id, fields, was }   fields changed, each with what it was when the change was made
+//        { op: 'create', kind, fields }        a new row, Hidden until somebody shows it
+//        { op: 'hide' | 'show', id, was }      Status to Hidden, or to Available; `was` is { status }
+//        { op: 'picture', id, file }           a picture added to Picture: { name, type, base64 }
+//        { op: 'pictures', id, keep, was }     Picture as the pictures it keeps, in their order, by their ids
+//
+// Who may. Reading and every change are the team's (Members → Role has "Team", read as this is asked), and
+// anyone else is refused, each the same way, as Settings' other doors refuse them. What a thing costs (VIP price,
+// MSRP, Floor, Points, Postage) is an Owner's to change; an Editor changes its words, options, pictures and
+// status. Who sees a product (Visible to) is not changed here. Only the fields named in shared/products.ts can
+// be written, each weighed against its kind and its limit, and anything else sent is refused.
+//
+// Two at once. Every change says what each field it changes was when it was made. The row is read again as it
+// is saved, and if any of those is no longer so (somebody else has saved, here or in Airtable), nothing is
+// written, and whoever saved is sent the row as it stands now, to see it and choose again.
+//
+// Nothing here deletes a row: a product that is not wanted is Hidden, and is kept in Airtable with its orders.
+// Each save is one request to Airtable after the reading (a picture: its sending, and the row read back), and
+// one that Airtable refuses for being asked too often is asked once more after a moment (_lib/airtable.ts).
+
+const refused = () => json({ error: 'forbidden' }, { status: 403 })
+
+async function teamAsking(request: Request): Promise<{ row: Row } | { refuse: Response }> {
+  try {
+    const who = await memberAsking(request)
+    if ('refuse' in who || !onTeam(who.row)) return { refuse: refused() }
+    return { row: who.row }
+  } catch (error) {
+    console.error('products', error)
+    return { refuse: refused() }
+  }
+}
+
+/** Each field's column in Products. An optional one that has not been made yet is ''. */
+const COLUMN: Record<FieldKey, string> = {
+  name: F.product.name,
+  status: F.product.status,
+  description: F.product.description,
+  vipPrice: F.product.vipPrice,
+  msrp: F.product.msrp,
+  floor: F.product.floor,
+  points: F.product.points,
+  postage: F.product.postage,
+  options: F.product.options,
+  material: F.product.material,
+  size: F.product.size,
+  shipsIn: F.product.shipsIn,
+  shipsOn: F.product.shipsOn,
+  editionOf: F.product.editionOf,
+  left: F.product.left,
+  limited: F.product.limited,
+  link: F.product.link,
+  by: F.product.by,
+  collection: F.product.collection,
+  group: F.product.group,
+  usePictures: F.product.usePictures,
+  colour: F.product.colour,
+  finish: F.product.finish,
+}
+/** Which of the optional columns Products has: what the window is told, so that it shows only those. */
+const columns = () => Object.fromEntries(OPTIONAL.map((key) => [key, !!COLUMN[key]])) as Record<FieldKey, boolean>
+const hasColumn = (key: FieldKey) => !!COLUMN[key]
+
+const KINDS: Kind[] = ['Book', 'Chair', 'Art', 'Document', 'Other']
+const kindOf = (row: Row): Kind => {
+  const said = str(row.fields[F.product.kind]) as Kind
+  return KINDS.includes(said) ? said : 'Other'
+}
+
+/** A row as the window edits it. Every field is read as the store's reading has it (_lib/catalogue.ts), and a
+ * column that is empty is an empty field. */
+export function editableOf(row: Row): EditableProduct {
+  const f = row.fields
+  const at = (key: FieldKey) => (COLUMN[key] ? f[COLUMN[key]] : undefined)
+  const words = (key: FieldKey) => str(at(key)).trim()
+  const fields: ProductFields = {
+    ...blankFields(),
+    name: words('name'),
+    status: words('status'),
+    description: str(at('description')).trim(),
+    vipPrice: num(at('vipPrice')),
+    msrp: num(at('msrp')),
+    floor: num(at('floor')),
+    points: num(at('points')),
+    postage: num(at('postage')),
+    options: str(at('options'))
+      .split(',')
+      .map((option) => option.trim())
+      .filter(Boolean),
+    material: words('material'),
+    size: words('size'),
+    shipsIn: words('shipsIn'),
+    shipsOn: /^\d{4}-\d{2}-\d{2}$/.test(words('shipsOn')) ? words('shipsOn') : '',
+    editionOf: num(at('editionOf')),
+    left: num(at('left')),
+    limited: at('limited') === true,
+    link: words('link'),
+    by: words('by'),
+    collection: words('collection'),
+    group: words('group'),
+    usePictures: at('usePictures') === true,
+    colour: colourIn(words('colour')) ?? '',
+    finish: finishIn(words('finish')) ?? '',
+  }
+  const pictures = files(f[F.product.picture]).map((file) => {
+    const one = file as { id?: string; url?: string; filename?: string; thumbnails?: { large?: { url?: string } } }
+    return { id: one.id ?? '', url: one.url ?? '', small: one.thumbnails?.large?.url ?? one.url ?? '', name: one.filename ?? '' }
+  })
+  return { id: row.id, kind: kindOf(row), visibleTo: list(f[F.product.visibleTo]), pictures, fields }
+}
+
+/** Fields as Airtable's columns are written: empty words and empty numbers clear the column. */
+function columnsOf(fields: Partial<ProductFields>): Fields {
+  const out: Fields = {}
+  for (const [key, value] of Object.entries(fields) as [FieldKey, unknown][]) {
+    const column = COLUMN[key]
+    if (!column) continue
+    out[column] = key === 'options' ? (value as string[]).join(', ') || null : value === '' ? null : value
+  }
+  return out
+}
+
+/** Which kinds were asked for: an app's, a list of kinds, or all three this door edits. */
+function kindsAsked(asked: URLSearchParams): readonly Kind[] | null {
+  const app = asked.get('app')
+  if (app !== null) return isProductApp(app) ? PRODUCT_APPS[app] : null
+  const kinds = asked.get('kind')
+  if (kinds === null) return EDITED_KINDS
+  const said = kinds.split(',').map((kind) => kind.trim())
+  return said.length && said.every((kind) => EDITED_KINDS.includes(kind as Kind)) ? (said as Kind[]) : null
+}
+
+const place = (row: Row) => num(row.fields[F.product.place]) ?? 9999
+
+export async function GET(request: Request) {
+  const who = await teamAsking(request)
+  if ('refuse' in who) return who.refuse
+  const kinds = kindsAsked(new URL(request.url).searchParams)
+  if (!kinds) return json({ error: 'kind' }, { status: 400 })
+  try {
+    // (read now: what the team edits is what Airtable holds, not what this server read a moment ago)
+    const rows = await all(T.products)
+    const products = rows
+      .filter((row) => kinds.includes(kindOf(row)))
+      .sort((a, b) => place(a) - place(b) || str(a.fields[F.product.name]).localeCompare(str(b.fields[F.product.name])))
+      .map(editableOf)
+    return json({ products, columns: columns(), owner: isOwner(who.row) })
+  } catch (error) {
+    console.error('products', error)
+    return json({ error: 'server' }, { status: 503 })
+  }
+}
+
+/** A row this door edits, read now: or why not. */
+async function rowToEdit(id: unknown): Promise<{ row: Row } | { refuse: Response }> {
+  if (typeof id !== 'string' || !/^rec[A-Za-z0-9]{14}$/.test(id)) return { refuse: json({ error: 'id' }, { status: 400 }) }
+  const row = await one(T.products, id)
+  if (!row) return { refuse: json({ error: 'gone' }, { status: 404 }) }
+  // (a Document, or anything else of Updates', is not Settings' to change here)
+  if (!EDITED_KINDS.includes(kindOf(row))) return { refuse: json({ error: 'kind' }, { status: 403 }) }
+  return { row }
+}
+
+/** The fields an Editor has asked to change that are an Owner's; or a field whose column is not made yet. */
+function notTheirs(fields: Partial<ProductFields>, owner: boolean): Response | null {
+  for (const key of Object.keys(fields) as FieldKey[]) {
+    if (!owner && OWNERS_ONLY.includes(key)) return json({ error: 'owner', field: key }, { status: 403 })
+    if (!hasColumn(key)) return json({ error: 'column', field: key }, { status: 400 })
+  }
+  return null
+}
+
+/** The row as it stands, sent back after a save. */
+const saved = (row: Row) => json({ ok: true, product: editableOf(row) })
+/** Somebody else changed it first: nothing was written, and this is how it stands. */
+const changed = (row: Row) => json({ error: 'changed', product: editableOf(row) }, { status: 409 })
+
+export async function POST(request: Request) {
+  const who = await teamAsking(request)
+  if ('refuse' in who) return who.refuse
+  const owner = isOwner(who.row)
+  try {
+    const body = await read(request)
+    switch (body.op) {
+      case 'create': {
+        const kind = body.kind as Kind
+        if (!EDITED_KINDS.includes(kind)) return json({ error: 'kind' }, { status: 400 })
+        const checked = checkFields(body.fields)
+        if ('problem' in checked) return json({ error: 'fields', ...checked }, { status: 400 })
+        const refusal = notTheirs(checked.fields, owner)
+        if (refusal) return refusal
+        if (!checked.fields.name) return json({ error: 'fields', problem: '“Name” is needed.', field: 'name' }, { status: 400 })
+        // (it begins Hidden, unless it was given a status, and for Everyone, which only an Owner narrows, in Airtable)
+        const made = await add(T.products, { [F.product.kind]: kind, [F.product.visibleTo]: ['Everyone'], ...columnsOf({ status: 'Hidden', ...checked.fields }) })
+        return saved(made)
+      }
+      case 'update': {
+        const checked = checkFields(body.fields)
+        if ('problem' in checked) return json({ error: 'fields', ...checked }, { status: 400 })
+        const keys = Object.keys(checked.fields) as FieldKey[]
+        if (!keys.length) return json({ error: 'fields', problem: 'Nothing to save.' }, { status: 400 })
+        const refusal = notTheirs(checked.fields, owner)
+        if (refusal) return refusal
+        const was = body.was && typeof body.was === 'object' && !Array.isArray(body.was) ? (body.was as Record<string, unknown>) : null
+        if (!was || keys.some((key) => !(key in was))) return json({ error: 'was' }, { status: 400 })
+        const found = await rowToEdit(body.id)
+        if ('refuse' in found) return found.refuse
+        const now = editableOf(found.row).fields
+        if (keys.some((key) => !sameValue(now[key], was[key]))) return changed(found.row)
+        // (nothing that is not already so)
+        const writing = keys.filter((key) => !sameValue(now[key], checked.fields[key]))
+        if (!writing.length) return saved(found.row)
+        return saved(await change(T.products, found.row.id, columnsOf(Object.fromEntries(writing.map((key) => [key, checked.fields[key]])) as Partial<ProductFields>)))
+      }
+      case 'hide':
+      case 'show': {
+        const was = body.was && typeof body.was === 'object' ? (body.was as Record<string, unknown>).status : undefined
+        if (typeof was !== 'string') return json({ error: 'was' }, { status: 400 })
+        const found = await rowToEdit(body.id)
+        if ('refuse' in found) return found.refuse
+        const now = editableOf(found.row).fields.status
+        if (now !== was) return changed(found.row)
+        const to = body.op === 'hide' ? 'Hidden' : 'Available'
+        if (now === to) return saved(found.row)
+        return saved(await change(T.products, found.row.id, { [F.product.status]: to }))
+      }
+      case 'picture': {
+        const file = body.file as { name?: unknown; type?: unknown; base64?: unknown } | undefined
+        const type = typeof file?.type === 'string' ? file.type : ''
+        const base64 = typeof file?.base64 === 'string' ? file.base64 : ''
+        if (!(PICTURE_TYPES as readonly string[]).includes(type) || !base64 || !/^[A-Za-z0-9+/]+={0,2}$/.test(base64)) return json({ error: 'picture', problem: 'That is not a picture: a JPEG, PNG or WebP.' }, { status: 400 })
+        if (base64.length > MOST_PICTURE_BASE64) return json({ error: 'picture', problem: 'That picture is too large.' }, { status: 413 })
+        const found = await rowToEdit(body.id)
+        if ('refuse' in found) return found.refuse
+        if (files(found.row.fields[F.product.picture]).length >= MOST_PICTURES) return json({ error: 'picture', problem: `A product can keep ${MOST_PICTURES} pictures.` }, { status: 400 })
+        const name = `${(typeof file?.name === 'string' ? file.name : 'picture').replace(/\.[a-z0-9]+$/i, '').replace(/[^A-Za-z0-9 _-]+/g, '').trim().slice(0, 60) || 'picture'}.${type === 'image/png' ? 'png' : type === 'image/webp' ? 'webp' : 'jpg'}`
+        await attach(found.row.id, F.product.picture, { name, type, base64 })
+        // A picture added here is one Shrug chose: the row's pictures lead from now on, where there is the column to say so
+        if (hasColumn('usePictures') && found.row.fields[COLUMN.usePictures] !== true) return saved(await change(T.products, found.row.id, { [COLUMN.usePictures]: true }))
+        const back = await one(T.products, found.row.id)
+        return back ? saved(back) : json({ error: 'gone' }, { status: 404 })
+      }
+      case 'pictures': {
+        const keep = body.keep, was = body.was
+        const ids = (value: unknown) => (Array.isArray(value) && value.every((id) => typeof id === 'string') ? (value as string[]) : null)
+        const kept = ids(keep), had = ids(was)
+        if (!kept || !had || new Set(kept).size !== kept.length || kept.some((id) => !had.includes(id))) return json({ error: 'was' }, { status: 400 })
+        const found = await rowToEdit(body.id)
+        if ('refuse' in found) return found.refuse
+        const now = editableOf(found.row).pictures.map((picture) => picture.id)
+        if (!sameValue(now, had)) return changed(found.row)
+        if (sameValue(now, kept)) return saved(found.row)
+        // (Airtable keeps an attachment that is named by its id, in the order they are named, and lets go of the rest)
+        return saved(await change(T.products, found.row.id, { [F.product.picture]: kept.map((id) => ({ id })) }))
+      }
+      default:
+        return json({ error: 'op' }, { status: 400 })
+    }
+  } catch (error) {
+    console.error('products', error)
+    return json({ error: 'server' }, { status: 503 })
+  }
+}

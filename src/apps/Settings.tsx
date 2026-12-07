@@ -15,6 +15,9 @@ import { focusWindow, openApp } from '../os/wm'
 import { EraNotYet } from './EraNotYet'
 import { folded } from './fold'
 import { Asking, ItemPane, ItemsBox } from './settings-items'
+// (the store's products, kept in Airtable: settings-products.tsx)
+import { ProductPane, ProductsBox, type ProductOpen } from './settings-products'
+import { isProductApp } from '../../store/shared/products'
 import { SearchField, SideLabel } from './ui'
 import '../styles/desk/settings.css'
 
@@ -35,10 +38,10 @@ import '../styles/desk/settings.css'
 // History, with the controls there and not theirs to work. In the demo a save is kept in the browser; on the
 // real site the server keeps it for everybody, and says so when it has not (os/settings.ts).
 
-/** What the pane shows: every app, History, one app, or one thing of one of an app's lists. */
-type Pane = 'apps' | 'history' | AppId | { list: string; item: string }
+/** What the pane shows: every app, History, one app, one thing of one of an app's lists, or one of a store's products. */
+type Pane = 'apps' | 'history' | AppId | { list: string; item: string } | ProductOpen
 /** The app a pane is of, if it is of one. */
-const appOf = (pane: Pane): AppId | null => (typeof pane === 'object' ? ((collectionOf(pane.list)?.app as AppId | undefined) ?? null) : pane === 'apps' || pane === 'history' ? null : pane)
+const appOf = (pane: Pane): AppId | null => (typeof pane === 'object' ? ('product' in pane ? pane.app : ((collectionOf(pane.list)?.app as AppId | undefined) ?? null)) : pane === 'apps' || pane === 'history' ? null : pane)
 
 const launch = (id: AppId) => (openApp(id, dockPoint(id)), focusWindow(id))
 
@@ -99,14 +102,9 @@ function AppsPane({ show }: { show: (pane: Pane) => void }) {
 }
 
 /** Where an app's things are kept, for the apps whose things are not Settings' to change yet: so that whoever
- * is looking for them is told where they are. (The store's products are rows of Airtable, which the server
- * reads afresh at every visit: store/README.md, Airtable.) */
-const IN_AIRTABLE = 'Its products, their prices and what is in stock are kept in Airtable (the Shrug base, Products): a change there is on the site at the next visit.'
+ * is looking for them is told where they are. (The four stores' products are rows of Airtable, and are edited
+ * here, in their app's pane: settings-products.tsx.) */
 const ELSEWHERE: Partial<Record<AppId, string>> = {
-  store: IN_AIRTABLE,
-  books: IN_AIRTABLE,
-  workspace: IN_AIRTABLE,
-  myvip: IN_AIRTABLE,
   updates: 'Its documents, and who each is for, are kept in Airtable (the Shrug base, Products): a change there is on the site at the next visit.',
   photobooth: 'The photographs posted to its walls are kept, and approved, in Airtable (the Shrug base, Photos).',
   notepad: 'Its pages are read from Shrug’s Notion once a day.',
@@ -154,7 +152,9 @@ function AppPane({ id, show }: { id: AppId; show: (pane: Pane) => void }) {
       {lists.map((collection) => (
         <ItemsBox key={collection.id} id={collection.id} open={(item) => show({ list: collection.id, item })} />
       ))}
-      {!lists.length && (
+      {/* (the store's products: WS, Own, Read and .VIP) */}
+      {isProductApp(id) && <ProductsBox app={id} open={show} />}
+      {!lists.length && !isProductApp(id) && (
         <p className="sets-note" data-sets-nothing>
           What {spec.name} shows cannot be changed here yet.{ELSEWHERE[id] ? ` ${ELSEWHERE[id]}` : ''}
         </p>
@@ -317,7 +317,7 @@ function Body() {
   const set = useStore(settings, (s) => SETTABLE.map((id) => seesOf(id, s)).join(' '))
   const sees = set.split(' ') as Sees[]
   // A pane begins at its top
-  const at = typeof pane === 'object' ? `${pane.list} ${pane.item}` : pane
+  const at = typeof pane === 'object' ? ('product' in pane ? `product ${pane.product}` : `${pane.list} ${pane.item}`) : pane
   useEffect(() => {
     if (scroll.current) scroll.current.scrollTop = 0
   }, [at])
@@ -371,7 +371,7 @@ function Body() {
       body={{ className: 'sets__body' }}
     >
       <div ref={scroll} className="sets__scroll scrolls" tabIndex={-1} data-autofocus>
-        {pane === 'apps' ? <AppsPane show={setPane} /> : pane === 'history' ? <HistoryPane /> : typeof pane === 'object' ? <ItemPane key={at} list={pane.list} item={pane.item} back={() => setPane(appOf(pane) ?? 'apps')} /> : <AppPane id={pane} show={setPane} />}
+        {pane === 'apps' ? <AppsPane show={setPane} /> : pane === 'history' ? <HistoryPane /> : typeof pane === 'object' ? 'product' in pane ? <ProductPane key={at} open={pane} back={() => setPane(pane.app)} opened={(product, said) => setPane({ ...pane, product, said })} /> : <ItemPane key={at} list={pane.list} item={pane.item} back={() => setPane(appOf(pane) ?? 'apps')} /> : <AppPane id={pane} show={setPane} />}
         {ACCOUNT_DEMO ? <p className="sets-demo">This is the demo: what you save is kept in this browser, and goes nowhere else.</p> : kept === false ? <p className="sets-demo">There is nowhere to keep a change yet: the site’s database has not been set up.</p> : null}
       </div>
       <Unsaved />

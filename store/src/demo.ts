@@ -6,6 +6,7 @@ import { BOOK_LINES } from '../shared/books'
 import { COLOR_LINES, MORE_COLORS } from '../shared/colors'
 import { LOVED_LINES } from '../shared/loved'
 import { SAMPLE_CODES, SAMPLE_DOMAINS, samplePdf } from '../shared/sample'
+import { withEdits } from './product-edits'
 import { save, type Asked, type Backend, type Failed, type Placed, type Who } from './backend'
 
 // A stand-in for the server, for the click-through demo only. It lives in the browser, sends no email, takes
@@ -264,7 +265,8 @@ function now(): { state: CardState; member: Member | null } {
 
 function shelves(store: StoreState): Product[] {
   if (store.scene === 'empty') return []
-  return SHELVES.map((product) => ({
+  // (as Settings has left them, where the team has changed any: src/product-edits.ts)
+  return withEdits(SHELVES).map((product) => ({
     ...product,
     // (the piece that can be shown sold out is so both ways; nothing else of the art is counted)
     left: /^art-1(-|$)/.test(product.id) && store.scene === 'soldout' ? 0 : product.left === null ? null : (store.left[product.id] ?? product.left),

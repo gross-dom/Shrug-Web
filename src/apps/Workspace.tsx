@@ -3,7 +3,7 @@ import { Play, Rotate3d, X } from 'lucide-react'
 import { catalogOf, galleryOf, type Slide } from '../../store/src/pictures'
 import { W_S } from '../data/ws-mark'
 import { NOTABLE_OWNERS_PAGES } from '../data/notable-owners'
-import { ALL_PAINTS, inkOn, MORE, PAINTS, PAPER, shadedOn, type Making, type Paint } from '../data/workspace'
+import { ALL_PAINTS, chairIn, inkOn, MORE, PAINTS, PAPER, paintOfProduct, shadedOn, type Making, type Paint } from '../data/workspace'
 import { FINISH_WORDS } from '../../store/shared/colors'
 import { Window } from '../kit/window'
 import { account, askLogIn } from '../os/account'
@@ -238,7 +238,7 @@ function WorkspaceToday() {
 
   // ---- A chair in one of the colors: what the store says of it, and the way to its page
 
-  const product = chosen ? (shelf?.products.find((p) => p.id === chosen.paint.product) ?? null) : null
+  const product = chosen && shelf ? chairIn(shelf.products, chosen.paint) : null
   /** Whether it can be bought by whoever is here: someone logged in, and a chair the store has a price for. The
    * price itself is not said on this screen (Dom, 30 Nov): it is on the next, where the chair is bought. */
   const priced = !!(product && !product.priceHidden && product.points)
@@ -278,7 +278,8 @@ function WorkspaceToday() {
   const before = (n: number) => shots.slice(0, n).reduce((sum, slide) => sum + slide.shots.length, 0)
   const photographs = before(shots.length)
   /** The store's page for a chair. (It is not drawn in the chair's color: checkout is dark, as ArtStore's is.) */
-  const pageOf = (c: Chosen) => addressOf('chairs', c.paint.product)
+  // (by the store's own id for it: on the real site, Airtable's)
+  const pageOf = (c: Chosen) => addressOf('chairs', (shelf && chairIn(shelf.products, c.paint)?.id) || c.paint.product)
   const buy = () => {
     if (!chosen) return
     setFrom('studio')
@@ -589,7 +590,7 @@ function WorkspaceToday() {
               // ("View all" on the store's page: back to where the page was come to from)
               if (!place.product) return setView((now) => (now === 'buy' ? from : now))
               // Another color picked along the foot of the store's page: the studio follows
-              const paint = ALL_PAINTS.find((p) => p.product === place.product)
+              const paint = paintOfProduct(shelf?.products ?? [], place.product)
               if (paint && paint.id !== picked.get()?.id) choose(chosenOf(paint))
             }}
           />
