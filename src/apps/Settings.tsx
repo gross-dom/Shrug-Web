@@ -299,7 +299,9 @@ function SaveRow({ save }: { save: Saved }) {
       </span>
       <span className="sets-change">
         <span className="sets-change__what" title={save.what.join('\n')}>
-          <b>{APPS[app].name}</b> {collection.name}: {said || 'Saved'}
+          {/* (a list called what its app is called is named once: "Notes: …", not "Notes Notes: …") */}
+          <b>{APPS[app].name}</b>
+          {collection.name === APPS[app].name ? '' : ` ${collection.name}`}: {said || 'Saved'}
         </span>
         <span className="sets-change__who">
           {save.by} · {when.format(save.at)}

@@ -74,6 +74,12 @@ body {
   display: block;
 }
 
+/* (the reset above also undoes what the `hidden` attribute does. A file chooser that is hidden, because a
+   button stands for it, stays hidden: Settings' uploads and importers) */
+.os input[hidden] {
+  display: none;
+}
+
 .os :where(button, a) {
   cursor: default;
   -webkit-tap-highlight-color: transparent;
