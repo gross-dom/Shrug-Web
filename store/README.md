@@ -480,7 +480,10 @@ order, what is in stock.
   people: it opens the Dashboard's figures to them and to nobody else (see The events store). In every
   other way it is a Role like the others, and whoever has it is on the list. And one that is not a Role like the others, **Owner** (5 Dec): beside Team it
   makes one of the team an Owner (Who is asking, above); by itself it is nothing, and puts nobody on the list.
-  Both of the first two of Shrug's team are Owners. `Ship to` is where their orders are sent. Four columns
+  Both of the first two of Shrug's team are Owners. **`Roles`** (8 Dec; several can be ticked: Admin, Key
+  People, Shrug I, Shrug II, Shrug III, Shrug IIII, LP Updates, Shrug IV, SPVs, Shrug Family, Non Shrug) says
+  which of Updates' documents they are shown, and nothing else: what of the site someone may open is still
+  `Role`'s (Updates' documents, on the server, below). `Ship to` is where their orders are sent. Four columns
   are the app's own: `Phone` (the number they sign in with, written once they have proved it; clear it to
   make them prove one again), `Email confirmed` (when they last proved the email; clear it to make someone
   on the list confirm again), `Display name` and `Picture`. The store adds a row itself for someone who
@@ -599,7 +602,8 @@ order, what is in stock.
     ever sent to an address that is only in Codes.
 - **Domains**: email domains whose every address is on Shrug's list. One row each: `Domain` (ramp.com,
   with or without an @ before it), `Role` (Investor or Founder; left empty it is Investor), `Active`
-  and a `Note` of Shrug's own.
+  and a `Note` of Shrug's own. Since 8 Dec an Owner adds and changes them in Settings, in .VIP's pane (The
+  whitelist's domains, on the server, below); a row changed here in Airtable is what Settings shows next.
   - **To list a domain**, add its row and tick `Active`. Someone who then logs in with an address at
     it, and has no row in Members, is sent six digits at that address, as anyone is, and is then asked
     for a phone number; that number's six digits make their row, with the domain's `Role` and no
@@ -1051,6 +1055,65 @@ site within the half minute the store's read is kept. What can be edited, and ho
 may not change, every field weighed, two at once, hidden and never deleted, new rows, pictures, their order,
 the 429, and the three columns before and after they are made. `tests/checks/settings-products.cjs` works the pane in the
 demo, where what is saved is kept in the browser over the demo's own products (`src/product-edits.ts`).
+
+## Updates' documents, on the server
+
+Updates' documents are added in Settings, in Updates' pane, with who sees each (Dom, 8 Dec: "there is an
+uploader inside updates with the files + their visibility"; the desk's `src/apps/settings-documents.tsx` and
+`src/os/documents.ts`). A document is what it always was, a row of Products whose `Kind` is Document: Settings
+writes that row, and keeps nothing of its own. The door is `api/documents.ts`, with what a document is, and the
+roles, in `shared/documents.ts`.
+
+- **Roles.** Who sees a document is a set of roles ticked on it, kept in `Visible to`: Admin, Key People,
+  Shrug I, Shrug II, Shrug III, Shrug IIII, LP Updates, Shrug IV, SPVs, Shrug Family, Non Shrug. A person holds
+  roles in **Members → `Roles`** (several can be ticked), and is shown a document ticked for any role they
+  hold, whatever their `Role` is. `Public` in `Visible to` is everyone, logged in or not. The groups from
+  before roles still work, for the documents that have them: "Shrug 1 LPs" is an LP whose `Funds` has Shrug 1,
+  and the form shows such a group as a switch of its own, "From before roles." The names offered are read from
+  Airtable (the choices of Members → `Roles`), so a role added there is offered here within five minutes;
+  where the token cannot read the base's schema (it needs `schema.bases:read`) the eleven above are offered,
+  and the answer says which (`rolesFrom`: `airtable` or `built`). A person's roles are the server's to know:
+  they are not sent to that person's browser.
+- **`GET /api/documents`**, for the team: `{ documents, roles, rolesFrom }`, every document, shown or hidden,
+  in `Place` order, each with its name, group, the roles it is ticked for, its file's name and whether it is
+  hidden.
+- **`POST /api/documents`**, for the team (an Editor or an Owner):
+  `{ op: 'create', file, name? }` makes a document from a PDF already in the file store (below): named after
+  its file, filed under Funds, first in the list, and **shown to nobody until roles are ticked**.
+  `{ op: 'update', id, name?, group?, visibleTo?, hidden?, file? }` changes one: `visibleTo` is the roles
+  whole (a name that is not a role, `Public`, or a group the row already has is refused, `roles`); `hidden`
+  sets `Status` to Hidden or back to Available; `file` replaces its PDF. Nothing here deletes a row: a
+  document that is not wanted is hidden.
+- **The PDF** goes from the browser to the file store as any upload does (`api/upload.ts`, at
+  `documents/<name>.pdf`, up to 80 MB), and this door hands its address to Airtable, which fetches it into the
+  row's `File`. Only an address in this store, under `documents/`, ending `.pdf`, is taken. Once Airtable has
+  its own copy the store's is deleted, so the only copy is the one Airtable gives out to who may have it
+  (`/api/file`); a copy Airtable has not fetched yet is left, and swept later (unreferenced for 15 minutes, or
+  a day old).
+- **The older site** that reads the same base shows a document whose `Visible to` holds only roles to
+  nobody, as it knows none of them: nothing there breaks.
+- `tests/documents.mjs` holds the door and the rule against a stand-in Airtable and a stand-in file store
+  (`npm test`).
+
+## The whitelist's domains, on the server
+
+The whitelist's domains are added and changed in Settings, in .VIP's pane (Dom, 8 Dec: "This is where changes
+to whitelisted domains/specific views should be made … This should link to Airtable"; the desk's
+`src/apps/settings-domains.tsx` and `src/os/domains.ts`). They are the rows of Airtable's **Domains**, as
+above, and stay so: the door, `api/domains.ts`, reads the rows and writes to them (`shared/domains.ts` says
+what a domain is).
+
+- **`GET /api/domains`**, for the team: `{ domains, owner }`, every row that has a domain, on or off, by name.
+- **`POST /api/domains`**, for an **Owner** (an Editor reads the list and is told `owner`, 403):
+  `{ op: 'add', domain, role?, note? }` makes a row, on, its people Investors unless said;
+  `{ op: 'update', id, domain?, role?, active?, note? }` changes one. A domain is written as it follows the @
+  (`@Ramp.com` is kept as `ramp.com`); one that is listed already, on or off, is refused (`taken`, with its
+  row's id: it is switched on, not listed twice), and so is a mailbox anyone can have an address at
+  (gmail.com and the like: `public`). Nothing here deletes a row: a domain that is not wanted is switched off.
+- A change is what an address is placed by within the half minute the list is kept (`_lib/domains.ts`,
+  `domainsNow`). Switching a domain off lists nobody new by it; a row someone already has in Members is
+  theirs, and is not changed. `Percent off` is not in the form: no price reads it yet.
+- `tests/domains.mjs` holds the door against a stand-in Airtable (`npm test`).
 
 ## What the real site needs
 
