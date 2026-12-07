@@ -81,13 +81,16 @@ exports.DESK = [
   // its last two words held together. Dom, 27 Nov)
   ['investors', 'Accredited Investors\u00a0Only, desktop icon'],
   ['portfolio', 'Portfolio, desktop icon'],
-  // (the one-pager, Notepad and Write are in Apps, and not out on the desk: Dom, 2 Dec. 2002's desk still has the one-pager)
+  // (the one-pager and Notepad are in Apps, and not out on the desk: Dom, 2 Dec. 2002's desk still has the one-pager)
   ['wallpapers', 'Wallpapers, desktop icon'],
   // (Song is in Apps since the evening of 2 Dec, and ModRetro, Photo Booth and Hall of Fame stand up the desk's
   // left side over Apps (UP_LEFT): Dom. YouTube is the last of the line)
   ['youtube', 'YouTube, desktop icon'],
   // (and Netflix after it, beside it: Dom, 3 Dec, "Create a Netflix app called Netflix that will contain the PDFs")
   ['netflix', 'Netflix, desktop icon'],
+  // (and Write, out of Apps again and the last of the line: Dom, 7 Dec, "Write should be on the desktop". Where
+  // each app is, out or in Apps, is the team's to set in Settings since then: settings-places.cjs)
+  ['write', 'Write, desktop icon'],
 ]
 /** What stands up the desk's left side, over Apps in its corner, from the top down (Dom, 2 Dec, evening: "Please move
  * ModRetro, Photo Booth, Hall of Fame to the left side of the screen, vertically above the Apps icon"). */
@@ -97,12 +100,12 @@ exports.UP_LEFT = [
   ['halloffame', 'Hall of Fame, desktop icon'],
 ]
 /** Apps, in the desk's bottom left corner (the right until 2 Dec), out of the line (Dom, 1 Dec: it stood where the
- * Bench folder stood from 30 Nov), and the nine that are in it and not out on the desk or in the Dock, in the order it
+ * Bench folder stood from 30 Nov), and the eight that are in it and not out on the desk or in the Dock, in the order it
  * sets them out, which is by name: each opens from its icon in the panel, which then goes. (Case Studies, Notepad,
  * the one-pager and Write are in it since 2 Dec: Dom, "Move Write app to inside the Apps folder", "Put Case Studies
  * within the Apps app", "Put One-Pager within the Apps app", "Put Notepad within the Apps app". The one-pager opens
  * in Preview, as it did from its file on the desk. And Song, since that evening: "Please put Spotify inside the Apps
- * folder") */
+ * folder". Write was in it from 2 Dec to 7 Dec, and is out on the desk since: "Write should be on the desktop") */
 exports.APPS = ['apps', 'Apps, desktop icon']
 exports.IN_APPS = [
   ['terminal', 'Case Studies'],
@@ -113,7 +116,6 @@ exports.IN_APPS = [
   ['spotify', 'Song'],
   ['updates', 'Updates'],
   ['weather', 'Weather'],
-  ['write', 'Write'],
 ]
 /** The panel, and one of the apps in it. */
 exports.APPS_PANEL = '.appsp__panel'
@@ -133,8 +135,11 @@ exports.appsAway = async (page) => {
   await page.keyboard.press('Escape')
   await page.waitForSelector(exports.APPS_PANEL, { state: 'detached', timeout: 5000 })
 }
-/** Opens one of those in Apps from it: the panel, then the app's icon in it, by one click. */
+/** Opens one of those in Apps from it: the panel, then the app's icon in it, by one click. (One that is out on the
+ * desk, as Write is since 7 Dec, is opened from its icon there, by a double-click.) */
 exports.fromApps = async (page, id) => {
+  const out = page.locator(`[data-desk="${id}"]`)
+  if (await out.count()) return void (await out.dblclick({ timeout: 4000 }).catch(() => out.evaluate((el) => el.click())))
   await exports.apps(page)
   await page.locator(exports.inApps(id)).click()
 }

@@ -7,8 +7,9 @@
 // it is shown what stands, whether the other save came long before or in the same moment; every save kept is
 // in History under the name of whoever made it, and no address is ever written to the database; each level
 // of access is told which apps are not there for it, and nothing of who they are for; a save is everybody's
-// within half a minute, and costs a visitor's arrival nothing; and with no database, or one that is down,
-// the site is as it comes and says a save has nowhere to go.
+// within half a minute, and costs a visitor's arrival nothing; with no database, or one that is down, the
+// site is as it comes and says a save has nowhere to go; and where an app's icon is, out or in Apps (Dom,
+// 7 Dec), is kept beside who sees it and saved by the same door, by any of the team, and told to every desk.
 //   node tests/settings.mjs
 import { build } from 'esbuild'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
@@ -111,7 +112,7 @@ const stands = () => db.content?.get('apps')
 // ---- With nowhere to keep it (DATABASE_URL is not set): the site as it comes
 store.standIn(null)
 let got = await ask('olive')
-check('with no database, the team is told nothing is set and that there is nowhere to keep it', got.status === 200 && same(got.body, { sees: {}, history: [], owner: true, kept: false }), got.text)
+check('with no database, the team is told nothing is set and that there is nowhere to keep it', got.status === 200 && same(got.body, { sees: {}, place: {}, history: [], owner: true, kept: false }), got.text)
 got = await saveAs('olive', [change('modretro', 'everyone', 'nobody')])
 check('…and a save is told it was not kept', got.status === 503 && same(got.body, { error: 'unkept' }), got.text)
 got = await storeFor(null)
@@ -121,10 +122,10 @@ check('…and nothing is hidden from anyone', got.status === 200 && same(got.bod
 store.standIn(db.ask)
 kept.forget()
 got = await ask('olive')
-check('one of the team who is an Owner is told what is set, which is nothing yet, and that she is an Owner', got.status === 200 && same(got.body, { sees: {}, history: [], owner: true, kept: true }) && /cache-control: no-store/.test(got.headers), got.text)
+check('one of the team who is an Owner is told what is set, which is nothing yet, and that she is an Owner', got.status === 200 && same(got.body, { sees: {}, place: {}, history: [], owner: true, kept: true }) && /cache-control: no-store/.test(got.headers), got.text)
 check('…for which Airtable was asked who she is and whether she is blocked, and the database two things, neither a table’s making', same([...got.read].sort(), ['blocked', 'members']) && got.asked.length === 2 && got.asked.every((a) => [content.ASKS.now, content.ASKS.past].includes(a.statement)), JSON.stringify([got.read, got.asked]))
 got = await ask('ed')
-check('one of the team who is not an Owner is told the same, and that he is not one', got.status === 200 && same(got.body, { sees: {}, history: [], owner: false, kept: true }), got.text)
+check('one of the team who is not an Owner is told the same, and that he is not one', got.status === 200 && same(got.body, { sees: {}, place: {}, history: [], owner: false, kept: true }), got.text)
 
 // ---- Who is answered
 const refusals = []
@@ -194,6 +195,7 @@ check('someone on Shrug’s list, fewer; an LP, fewer still', same(desks.investo
 check('the team, only what is for no one; and an Owner is told that they are one, and an Editor is not', same(desks.ed.body.hidden, ['modretro']) && same(desks.olive.body.hidden, ['modretro']) && desks.olive.body.owner === true && !('owner' in desks.ed.body), JSON.stringify([desks.ed.body, desks.olive.body].map((b) => [b.hidden, b.owner])))
 check('one of the team who is blocked, and a session with no row, are visitors', same(desks.blocked.body.hidden, desks.visitor.body.hidden) && desks.blocked.body.status === 'visitor' && same(desks.gone.body.hidden, desks.visitor.body.hidden), JSON.stringify([desks.blocked.body.hidden, desks.gone.body.hidden]))
 check('nobody’s desk is told who an app is for, or anything of History', Object.values(desks).every((desk) => !('sees' in desk.body) && !('history' in desk.body) && !/"sees"|"history"/.test(desk.text)) && [desks.visitor, desks.member, desks.lp].every((desk) => !/"whitelisted"|"lps"|"nobody"|"team"/.test(desk.text)), '')
+check('…nor, while no app has been moved from where it comes, anything of where apps are', Object.values(desks).every((desk) => !('place' in desk.body)), '')
 check('the rule the server hides by is the one the page has: each level, for each of the six choices', rule.SEES.every(({ id }) => same(['visitor', 'member', 'whitelisted', 'lp', 'team'].map((whose) => rule.thereFor(id, whose)), { everyone: [true, true, true, true, true], members: [false, true, true, true, true], whitelisted: [false, false, true, true, true], lps: [false, false, false, true, true], team: [false, false, false, false, true], nobody: [false, false, false, false, false] }[id])), '')
 
 // ---- Kept for half a minute
@@ -250,12 +252,52 @@ const lost = await saveAs('olive', [change('weather', 'everyone', 'nobody')])
 check('with Airtable not answering it cannot be found out who is asking: the team’s own are told what anyone is, and nothing is saved', got.status === 403 && got.text === '{"error":"forbidden"}' && lost.status === 403 && got.asked.length === 0 && lost.asked.length === 0, JSON.stringify([got.text, lost.text]))
 airtable.down = false
 
+// ---- Where an app's icon is: out (on the desktop or in the Dock), or in Apps (Dom, 7 Dec)
+later(31)
+let version = stands().version
+const seesWere = (await ask('olive')).body.sees
+check('as they come, the seven that come in Apps are in it and every other app is out, Write among them', same(rule.SETTABLE_APPS.filter((id) => rule.comesAt(id) === 'apps'), ['quicktime', 'updates', 'weather', 'portal', 'terminal', 'notepad', 'spotify']) && rule.comesAt('write') === 'desk' && same(rule.PLACES.map((one) => one.name), ['Public Apps', 'Hidden Apps']), '')
+got = await saveAs('ed', [change('weather', 'apps', 'desk')])
+check('where an app is, is any of the team’s to change: an Editor’s move is kept, and he is told where things are now', got.status === 200 && got.body.ok === true && got.body.owner === false && same(got.body.place, { weather: 'desk' }) && stands().version === version + 1 && same(stands().value.place, { weather: 'desk' }), got.text)
+check('…who sees each app is as it was, and History has the move, under his name, as where it was and where it is', same(got.body.sees, seesWere) && same(stands().value.sees, seesWere) && same([got.body.history[0]].map(({ app, from, to, by }) => [app, from, to, by])[0], ['weather', 'apps', 'desk', 'Ed Editor']) && db.changes.at(-1).member === ed.id, JSON.stringify(got.body.history[0]))
+got = await saveAs('ed', [change('write', 'desk', 'apps'), change('halloffame', 'everyone', 'members')])
+check('…a save of his with who sees an app in it is still not his to make: none of it is kept, and nothing is asked of the database', got.status === 403 && same(got.body, { error: 'owner' }) && got.asked.length === 0 && stands().version === version + 1, got.text)
+got = await saveAs('olive', [change('halloffame', 'desk', 'apps'), change('halloffame', 'everyone', 'members')])
+check('an Owner’s save may move an app and change who sees it at once: both are kept, each a line of History with an id of its own', got.status === 200 && same(got.body.place, { halloffame: 'apps', weather: 'desk' }) && got.body.sees.halloffame === 'members' && same(got.body.history.slice(0, 2).map(({ app, from, to }) => [app, from, to]), [['halloffame', 'everyone', 'members'], ['halloffame', 'desk', 'apps']]) && new Set(got.body.history.map((c) => c.id)).size === got.body.history.length, JSON.stringify(got.body.history.slice(0, 2)))
+got = await saveAs('una', [change('weather', 'apps', 'desk')])
+check('a move made from where an app no longer is, is not kept: she is told it has changed, and shown where things are', got.status === 409 && got.body.error === 'changed' && same(got.body.place, { halloffame: 'apps', weather: 'desk' }) && stands().version === version + 2, got.text)
+const NOT_MOVES = [[change('weather', 'desk', 'desk')], [change('weather', 'desk', 'everyone')], [change('weather', 'members', 'apps')], [change('weather', 'desk', 'dock')], [change('admin', 'desk', 'apps')], [change('dashboard', 'desk', 'apps')], [change('weather', 'desk', 'apps'), change('weather', 'desk', 'apps')]]
+const notMoved = []
+for (const changes of NOT_MOVES) notMoved.push(await saveAs('olive', changes))
+check('what is not an app that can be set, moved from one of the two places to the other, is not a move: the same place twice, a place and a choice, a place there is not, the team’s own windows, an app twice', notMoved.every((r) => r.status === 400 && same(r.body, { error: 'changes' }) && r.asked.length === 0) && stands().version === version + 2, JSON.stringify(notMoved.map((r) => [r.status, r.text])))
+// (everybody's desk is told where the moved ones are, and nothing else new)
+later(31)
+const placed = {}
+for (const who of [null, 'member', 'lp', 'ed', 'olive']) placed[who ?? 'visitor'] = await storeFor(who)
+check('everybody’s desk is told where the apps that have been moved are, whoever they are', Object.values(placed).every((desk) => desk.status === 200 && same(desk.body.place, { halloffame: 'apps', weather: 'desk' })), JSON.stringify(Object.values(placed).map((desk) => desk.body.place)))
+check('…and still nothing of who an app is for, or of History', Object.values(placed).every((desk) => !('sees' in desk.body) && !('history' in desk.body)), '')
+got = await saveAs('ed', [change('weather', 'desk', 'apps')])
+check('an app moved back to where it comes is not kept as moved at all, and moving it back is one more line of History', got.status === 200 && same(got.body.place, { halloffame: 'apps' }) && same(stands().value.place, { halloffame: 'apps' }) && same([got.body.history[0].app, got.body.history[0].from, got.body.history[0].to], ['weather', 'desk', 'apps']), got.text)
+got = await saveAs('olive', [change('halloffame', 'apps', 'desk'), change('halloffame', 'members', 'everyone')])
+check('…and with every app back where it comes, what is kept has nothing of places in it, as before there were any', got.status === 200 && same(got.body.place, {}) && !('place' in stands().value) && !('halloffame' in got.body.sees), JSON.stringify(stands().value))
+later(31)
+check('…and no desk is told of any', !('place' in (await storeFor(null)).body), '')
+// (what is kept is read with care here too)
+const whole = stands()
+db.content.set('apps', { ...whole, value: { ...whole.value, place: { weather: 'desk', notes: 'desk', spotify: 'apps', admin: 'apps', nonesuch: 'desk', mail: 'dock', write: 'apps' } } })
+got = await ask('olive')
+check('something kept that is not an app that can be set, or not one of the two places, or is where the app comes anyway, is not read as moved', same(got.body.place, { write: 'apps', weather: 'desk' }), JSON.stringify(got.body.place))
+db.content.set('apps', { ...whole, value: { ...whole.value, place: 'nonsense' } })
+got = await ask('olive')
+check('…and something that is not places at all reads as nothing moved', got.status === 200 && same(got.body.place, {}), got.text)
+db.content.set('apps', whole)
+
 // ---- A fresh database, asked for History before anything was ever saved
 db = database()
 store.standIn(db.ask)
 kept.forget()
 got = await ask('olive')
-check('a database with no tables is one where nothing has been set: it is not made to have them by being read', got.status === 200 && same(got.body.sees, {}) && same(got.body.history, []) && !db.content && !db.changes, got.text)
+check('a database with no tables is one where nothing has been set: it is not made to have them by being read', got.status === 200 && same(got.body.sees, {}) && same(got.body.place, {}) && same(got.body.history, []) && !db.content && !db.changes, got.text)
 
 Date.now = clock
 rmSync(out, { recursive: true, force: true })

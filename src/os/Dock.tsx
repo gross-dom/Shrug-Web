@@ -8,7 +8,7 @@ import { FIXED, dockOf, dropOnDesk, layout, offDock, toDock } from './layout'
 import { dockPoint, minPoint, prefersReducedMotion } from './dom'
 import { appThen, nameThen, useThen } from './era'
 import { AppIcon } from './icons'
-import { hidden, inSight } from './settings'
+import { hidden, inSight, tucked } from './settings'
 import { Own } from './icons-2002'
 import { useStore } from './store'
 import { activeApp, closeApp, focusApp, focusWindow, minimizeApp, openApp, wm } from './wm'
@@ -102,7 +102,9 @@ export function Dock() {
   const keptDesk = useStore(layout, (s) => s.desk)
   // (nor is what Settings has put out of the sight of whoever is here: os/settings.ts)
   const out = useStore(hidden, (line) => line)
-  const DOCK = useMemo(() => dockOf(kept, then, keptDesk).filter((id) => inSight(id, out)), [kept, then, keptDesk, out])
+  // (nor what Shrug's team has moved into Apps, in Settings: Hidden Apps)
+  const inApps = useStore(tucked, (line) => line)
+  const DOCK = useMemo(() => dockOf(kept, then, keptDesk, inApps).filter((id) => inSight(id, out)), [kept, then, keptDesk, out, inApps])
   /** An icon being carried today, and where in the Dock it would land (os/carry.ts). */
   const carried = useStore(carrying, (c) => c)
   const trashOpen = useStore(wm, (s) => s.wins.trash.open)

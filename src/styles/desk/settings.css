@@ -933,3 +933,52 @@
     outline: 2px solid Highlight;
   }
 }
+
+/* ---- Public Apps and Hidden Apps (Dom, 7 Dec): the sidebar's apps in two parts, a row of one dragged to the
+   other; and the Apps pane's two boxes under the same two names */
+
+.sets-part {
+  margin: 0 -4px;
+  padding: 0 4px 4px;
+  border-radius: 10px;
+  transition: background-color 0.12s;
+}
+
+/* (a part that would take the row being dragged over it says so, as a folder a Mac's icon is dragged over does) */
+.sets-part[data-over] {
+  background: color-mix(in srgb, var(--ss-accent) 14%, transparent);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ss-accent) 55%, transparent);
+}
+
+.sets-part__none {
+  margin: 2px 12px 8px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--ss-text);
+  opacity: 0.7;
+}
+
+.sets-side[draggable='true'] {
+  cursor: default;
+}
+
+.sets-side[data-dragged] {
+  opacity: 0.45;
+}
+
+.sets-placed {
+  margin-bottom: 6px;
+}
+
+.sets-placed__name {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0 12px 6px;
+}
+
+.sets-placed__where {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--ss-text);
+}

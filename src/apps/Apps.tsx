@@ -1,13 +1,15 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
-import { account } from '../os/account'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { account, isTeam } from '../os/account'
 import { ALIASES, APPS, type AppId } from '../os/apps'
-import { appsPanel, hideApps, IN_APPS, ONE_PAGER_FILE, type InApps } from '../os/apps-panel'
+import { appsPanel, hideApps, ONE_PAGER_FILE, type InApps } from '../os/apps-panel'
+import { pickUp, type Carry } from '../os/carry'
 import { dockPoint } from '../os/dom'
 import { takesFocus } from '../os/focus'
 import { held } from '../os/held'
 import { AppIcon, FolderIcon, OnePagerIcon } from '../os/icons'
 import { openOnePager } from '../os/papers'
-import { hidden, inSight } from '../os/settings'
+import { dropOnDesk } from '../os/layout'
+import { hidden, inSight, placeOf, setPlace, tucked } from '../os/settings'
 import { useStore } from '../os/store'
 import { focusWindow, openApp } from '../os/wm'
 import { openUpdates } from './Bench'
@@ -28,8 +30,14 @@ import '../styles/desk/apps-panel.css'
 // with a search field and a list; the keyboard is kept inside it while it is up, and given back to whatever had
 // it when it goes, unless something was opened from it, which then has it.
 //
-// What it holds is a list of ids (os/apps-panel.ts, IN_APPS): one more app in it is one more id there. What
-// each opens is what its window opens anywhere; the two that open something more particular say so here.
+// What it holds is a list of ids: as it comes, os/apps-panel.ts, IN_APPS; and since 7 Dec whichever apps Shrug's
+// team has put in it, in Settings, where they are Hidden Apps (os/settings.ts, `tucked`), with the one-pager,
+// which is a file and stays. What each opens is what its window opens anywhere; the two that open something
+// more particular say so here.
+//
+// One of the team can carry an app out of it onto the desk, or into the Dock (Dom, 7 Dec: "Niv and team users
+// should be able to drag/drop apps in and out of this folder at will"): that moves it out of Apps for them at
+// once, as a change made in Settings is drawn, and it is everybody's when it is saved there.
 
 const launch = (id: AppId) => (openApp(id, dockPoint(id)), focusWindow(id))
 
@@ -76,12 +84,14 @@ function Panel() {
 
   // (what Settings has put out of the sight of whoever is here is not in it: os/settings.ts)
   const out = useStore(hidden, (line) => line)
+  const holds = useStore(tucked, (line) => line)
   const all = useMemo(
     () =>
-      IN_APPS.filter((id) => id === ONE_PAGER_FILE || (!held(id) && inSight(id, out)))
+      ([...holds.split(' ').filter(Boolean), ONE_PAGER_FILE] as InApps[])
+        .filter((id) => id === ONE_PAGER_FILE || (!held(id) && inSight(id, out)))
         .map((id) => ({ id, name: nameOf(id), words: [nameOf(id), ...alsoCalled(id)].map(folded) }))
         .sort((a, b) => a.name.localeCompare(b.name)),
-    [out],
+    [out, holds],
   )
   const q = folded(query.trim().replace(/\s+/g, ' '))
   // (a name is found by any run of its letters; another word for an app by how it begins)
@@ -127,6 +137,51 @@ function Panel() {
     chose.current = true
     hideApps()
     ;(OPENS[id] ?? (() => launch(id as AppId)))()
+  }
+
+  /** One of the team presses an app here and carries it out: it is out of Apps, where it is let go of (on the
+   * desk, in the Dock, in a folder), for them, until they save it in Settings. Let go of on Apps' own icon it is
+   * in Apps still. Nobody else can: which apps are in Apps is not theirs to change. */
+  const carryOut = (e: ReactPointerEvent<HTMLButtonElement>, id: InApps) => {
+    if (id === ONE_PAGER_FILE || e.pointerType === 'touch' || e.button !== 0 || !isTeam(account.get())) return
+    const el = e.currentTarget
+    const start = { x: e.clientX, y: e.clientY }
+    let lifted: Carry | null = null
+    const move = (ev: PointerEvent) => {
+      if (!lifted && Math.hypot(ev.clientX - start.x, ev.clientY - start.y) < 6) return
+      if (!lifted) {
+        lifted = pickUp(el, id, start, { fromDock: false, dockable: true })
+        document.documentElement.setAttribute('data-wm-busy', '')
+        // (the panel goes, as a Mac's does when something is dragged out of it; the keyboard is not given back to
+        // what had it, since the desk is being worked now)
+        chose.current = true
+        hideApps()
+      }
+      lifted.move(ev)
+    }
+    const up = (ev: PointerEvent) => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', up)
+      window.removeEventListener('pointercancel', up)
+      if (!lifted) return
+      document.documentElement.removeAttribute('data-wm-busy')
+      if (ev.type === 'pointercancel') return lifted.cancel()
+      setPlace(id, 'desk')
+      if (!lifted.drop(ev)) {
+        // On the desk, where it was let go: kept on the screen, under the menu bar and over the Dock
+        const wide = 92
+        const tall = 88
+        const dockTop = document.querySelector<HTMLElement>('.dock__shelf')?.getBoundingClientRect().top ?? window.innerHeight - 96
+        const left = Math.max(8, Math.min(window.innerWidth - wide - 8, ev.clientX - wide / 2))
+        const top = Math.max(34, Math.min(dockTop - tall - 8, ev.clientY - tall / 2))
+        dropOnDesk(id, { r: Math.round(window.innerWidth - left - wide), t: Math.round(top) }, wide, tall)
+      }
+      // (it is theirs alone until it is saved: Settings comes forward with the change waiting, os/Surface.tsx)
+      if (placeOf(id) === 'desk') window.dispatchEvent(new CustomEvent('shrug:moved', { detail: { app: id, to: 'desk' } }))
+    }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', up)
+    window.addEventListener('pointercancel', up)
   }
 
   const apps = () => Array.from(panel.current?.querySelectorAll<HTMLElement>('.appsp__app') ?? [])
@@ -222,7 +277,7 @@ function Panel() {
             {shown.map((app, i) => (
               <li key={app.id}>
                 {/* (while something is being looked for, the first found is marked: it is what Return opens) */}
-                <button type="button" className="appsp__app" data-apps={app.id} data-top={(q && i === 0) || undefined} aria-label={`${app.name}${app.id === 'updates' && locked ? ', locked' : ''}`} onClick={() => choose(app.id)}>
+                <button type="button" className="appsp__app" data-apps={app.id} data-top={(q && i === 0) || undefined} aria-label={`${app.name}${app.id === 'updates' && locked ? ', locked' : ''}`} onPointerDown={(e) => carryOut(e, app.id)} onClick={() => choose(app.id)}>
                   <span className="appsp__icon">{icon(app.id)}</span>
                   <span className="appsp__name">{app.name}</span>
                 </button>

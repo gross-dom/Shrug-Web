@@ -39,8 +39,11 @@ const LISTED = { email: 'listed@ramp.com', name: 'Lee Listed', phone: '415555016
 const LP = { email: 'lp@example.com', name: null, phone: '4155550164' }
 /** One of the team who is not an Owner: in the demo, an address that begins "team.editor" (os/account.ts). */
 const EDITOR = { email: 'team.editor@example.com', name: 'Eddie Editor', phone: '4155550165' }
-/** The apps Settings lists, in its order, by name. */
-const LISTS = 'Portfolio | Group Chat | Notes | Mail | WS | Own | Read | .VIP | Accredited Investors Only | Wallpapers | Photo Booth | YouTube | Netflix | ModRetro | Hall of Fame | QuickTime Player | Updates | Weather | Investor Portal | Case Studies | Notepad | Write | Song'
+/** The apps Settings lists, in its order, by name: those that are out (in the Dock or on the desktop), and then
+ *  those in Apps (settings-places.cjs has the moving of one from the one part to the other). */
+const PUBLIC = 'Portfolio | Group Chat | Notes | Mail | WS | Own | Read | .VIP | Accredited Investors Only | Wallpapers | Photo Booth | YouTube | Netflix | ModRetro | Hall of Fame | Write'
+const HIDDEN = 'QuickTime Player | Updates | Weather | Investor Portal | Case Studies | Notepad | Song'
+const LISTS = `${PUBLIC} | ${HIDDEN}`
 const OWN = 'Settings is Shrug’s own / It opens for Shrug’s team.'
 const AXE = (() => {
   try {
@@ -173,7 +176,7 @@ const AXE = (() => {
   let head = await p.evaluate((W) => ({
     title: document.querySelector(`${W} .ss-window__heading`)?.textContent.trim(),
     front: document.querySelector('.wf[data-active]')?.dataset.app,
-    side: [...document.querySelectorAll(`${W} .sets__list > *`)].map((el) => (el.matches('[data-sets-go]') ? el.querySelector('.side-item__name').textContent.trim() : `[${el.textContent.trim()}]`)).join(' | '),
+    side: [...document.querySelectorAll(`${W} .sets__list .side-label, ${W} .sets__list [data-sets-go]`)].map((el) => (el.matches('[data-sets-go]') ? el.querySelector('.side-item__name').textContent.trim() : `[${el.querySelector('span').textContent.trim()}]`)).join(' | '),
     current: document.querySelector(`${W} [data-sets-go][aria-current]`)?.dataset.setsGo,
     pane: document.querySelector(`${W} [data-sets-pane] h2`)?.textContent.trim(),
     rows: [...document.querySelectorAll(`${W} [data-sets-app]`)].map((row) => row.querySelector('.sets-row__name').textContent.trim()).join(' | '),
@@ -183,7 +186,7 @@ const AXE = (() => {
     as: [...document.querySelectorAll(`${W} select[data-sets-as] option`)].map((o) => `${o.textContent.trim()}${o.selected ? '*' : ''}`).join(' | '),
     demo: document.querySelector(`${W} .sets-demo`)?.textContent.trim(),
   }), W)
-  check('the team: Open Settings opens it, in front, on Apps; down its side are a field to search, Apps and History, and then every app', head.title === 'Settings' && head.front === 'admin' && head.current === 'apps' && head.pane === 'Apps' && head.side === `[Site] | Apps | History | [Apps] | ${LISTS}` && (await p.locator(`${W} .sets__search input`).count()) === 1, JSON.stringify(head))
+  check('the team: Open Settings opens it, in front, on Apps; down its side are a field to search, Apps and History, and then every app, under Public Apps or Hidden Apps', head.title === 'Settings' && head.front === 'admin' && head.current === 'apps' && head.pane === 'Apps' && head.side === `[Site] | Apps | History | [Public Apps] | ${PUBLIC} | [Hidden Apps] | ${HIDDEN}` && (await p.locator(`${W} .sets__search input`).count()) === 1, JSON.stringify(head))
   check('the team: the pane lists every app with who sees it, each for Everyone to begin with; the choices are Everyone, Logged in, Whitelisted, LPs, Team only and No one', head.rows === LISTS && head.sees === 'everyone' && head.says === 'Everyone' && head.choices === 'Everyone | Logged in | Whitelisted | LPs | Team only | No one', JSON.stringify(head))
   check('the team: the window’s bar has View desk as, on Myself, with a visitor, logged in, whitelisted and an LP to choose; and the demo says in plain words where a save goes', head.as === 'Myself* | A visitor | Logged in | Whitelisted | An LP' && head.demo === 'This is the demo: what you save is kept in this browser, and goes nowhere else.', JSON.stringify(head))
   const docked = await p.evaluate(() => { const icon = document.querySelector('.dock [data-dock-app="admin"]'); return icon ? { guest: icon.hasAttribute('data-guest'), says: icon.getAttribute('aria-label') } : null })
@@ -227,7 +230,7 @@ const AXE = (() => {
   }
   await viewAs(p, 'visitor')
   const menu = await goMenu(p)
-  const panel = await inApps(p, 'spotify', 'write', 'notepad')
+  const panel = await inApps(p, 'spotify', 'terminal', 'notepad')
   await p.locator(`${W}`).click({ position: { x: 300, y: 12 } }).catch(() => {}); await p.waitForTimeout(200)
   check('the team: as a visitor, what is hidden is out of the Go menu too (Notes, Own), and what was left alone is still in Apps', !menu.includes('Notes') && !menu.includes('Own') && menu.includes('Portfolio') && panel.length === 3, JSON.stringify({ menu, panel }))
   await pane(p, 'notes')
@@ -309,7 +312,7 @@ const AXE = (() => {
   p = t.page
   now = await there(p)
   check('a visitor, where that is saved: none of the five is in the Dock or on the desk, and the rest are', lacks(now, ...FIVE) && has(now, 'finder', 'messages', 'mail', 'workspace', 'books', 'myvip', 'photobooth', 'netflix'), JSON.stringify(now))
-  check('a visitor: Song, which is for no one, is out of Apps, and the Go menu has no Notes or Own', (await inApps(p, 'spotify', 'write')).join() === 'write' && !(await goMenu(p)).some((name) => name === 'Notes' || name === 'Own'), JSON.stringify(await goMenu(p)))
+  check('a visitor: Song, which is for no one, is out of Apps, and the Go menu has no Notes or Own', (await inApps(p, 'spotify', 'notepad')).join() === 'notepad' && !(await goMenu(p)).some((name) => name === 'Notes' || name === 'Own'), JSON.stringify(await goMenu(p)))
   check('a visitor: the art’s widget, which is the way into Own, is off the desk with it', (await p.locator('button.aw').count()) === 0, String(await p.locator('button.aw').count()))
   for (const id of ['notes', 'modretro']) {
     await p.goto(`${BASE}?still&empty&open=${id}`, { waitUntil: 'load' }); await p.waitForTimeout(2600)

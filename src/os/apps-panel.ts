@@ -1,3 +1,4 @@
+import { COME_IN_APPS } from '../../store/shared/settings'
 import type { AppId } from './apps'
 import { createStore } from './store'
 
@@ -23,10 +24,10 @@ export type InApps = AppId | typeof ONE_PAGER_FILE
 // Write app to inside the Apps folder", "Put Case Studies within the Apps app", "Put One-Pager within the Apps app",
 // "Put Notepad within the Apps app". The one-pager wears the icon it had on the desk, and opens in Preview as it did)
 // (and Song since the evening of 2 Dec: Dom, "Please put Spotify inside the Apps folder")
-export const IN_APPS: InApps[] = ['quicktime', 'updates', 'weather', 'portal', 'terminal', 'notepad', 'write', ONE_PAGER_FILE, 'spotify']
-
-/** What was in the Dock or out on the desk until 2 Dec, and is in Apps now (os/layout.ts keeps it out of both). */
-export const INTO_APPS: string[] = ['terminal', 'notepad', 'write', ONE_PAGER_FILE, 'spotify']
+// (Write is out on the desktop again: Dom, 7 Dec, "Write should be on the desktop". And which apps are in Apps is
+// Shrug's team's to set since then, in Settings, where they are Hidden Apps and the rest Public Apps: what is
+// here is what Apps holds as it comes, store/shared/settings.ts; what it holds now is os/settings.ts, `inApps`)
+export const IN_APPS: InApps[] = [...(COME_IN_APPS as readonly AppId[]), ONE_PAGER_FILE]
 
 /** Whether the panel is up. (A folder made on the desk opened as this panel too, headed by its name, until Dom asked on
  * 3 Dec for it to open in the design of Portfolio's window: it is a window now, apps/Finder.tsx, FolderApp) */

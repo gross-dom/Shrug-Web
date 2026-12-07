@@ -5,7 +5,7 @@ import { env } from './_lib/env.js'
 import { json } from './_lib/http.js'
 import { noSessionCookie, provedOf, sessionOf } from './_lib/session.js'
 import { cardOf, isOwner, memberOf, needsOf, rowOf } from './_lib/members.js'
-import { hiddenFor } from './_lib/settings.js'
+import { hiddenFor, placedLately } from './_lib/settings.js'
 import { trouble } from './_lib/who.js'
 
 // Everything the pages are drawn from, for whoever is asking. A visitor (nobody signed in) is shown the
@@ -25,6 +25,14 @@ import { trouble } from './_lib/who.js'
 // What the store holds is shown as it was read within the last half minute (_lib/airtable.ts, `lately`): this
 // is the page everyone opens, and it is not what anything is bought by (api/pay.ts and api/order.ts read it
 // again, then). Who is asking, and what they have ordered, are read now.
+/** The apps whose icons Shrug's team has moved from where they come, out of Apps or into it (Settings; Dom,
+ * 7 Dec), for the answer: everybody's desk is the same in this, whoever they are. Where none has been, nothing
+ * is said of it. */
+const moved = async () => {
+  const place = await placedLately()
+  return Object.keys(place).length ? { place } : {}
+}
+
 export async function GET(request: Request) {
   try {
     const session = sessionOf(request)
@@ -35,7 +43,7 @@ export async function GET(request: Request) {
     // _lib/session.ts. The page is told which address and how, and nothing else of it: it is what lets the
     // sheet ask someone who arrived by their personal link for a number at once. They are a visitor still.)
     const proved = row ? null : provedOf(request)
-    if (!row) return json({ status: 'visitor', products: await shelvesForAVisitor(lately), updates: await updatesForAVisitor(lately), stripeKey: env.stripePublic, promos: true, hidden: await hiddenFor(null), ...(proved ? { proved } : {}) }, { headers: { 'Set-Cookie': noSessionCookie() } })
+    if (!row) return json({ status: 'visitor', products: await shelvesForAVisitor(lately), updates: await updatesForAVisitor(lately), stripeKey: env.stripePublic, promos: true, hidden: await hiddenFor(null), ...(await moved()), ...(proved ? { proved } : {}) }, { headers: { 'Set-Cookie': noSessionCookie() } })
     const member = memberOf(row)
     const { products, rows } = await shelvesFor(member, lately)
     const { orders } = await ordersFor(member.id, rows)
@@ -51,6 +59,7 @@ export async function GET(request: Request) {
       stripeKey: env.stripePublic,
       promos: true,
       hidden: await hiddenFor(row),
+      ...(await moved()),
       ...(isOwner(row) ? { owner: true as const } : {}),
     })
   } catch (error) {

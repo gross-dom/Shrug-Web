@@ -37,7 +37,7 @@ import { Dock } from './Dock'
 import { dockPoint } from './dom'
 import { focusFirst } from './focus'
 import { held } from './held'
-import { hidden, inSight } from './settings'
+import { hidden, inSight, tucked } from './settings'
 import { carrying, pickUp, type Carry } from './carry'
 import { DeskMenu, type DeskChoice } from './DeskMenu'
 import { deskMenu, makeFolder, naming } from './desk-things'
@@ -128,7 +128,8 @@ const ALSO_ON_DESK = ['photobooth', 'spotify', 'youtube', 'netflix', 'modretro',
 // (Accredited Investors Only, Portfolio and Wallpapers, and YouTube: the one-pager is in Apps since 2 Dec, Song since
 // that evening, and ModRetro, Photo Booth and Hall of Fame stand up the left)
 // (and Netflix, beside YouTube: Dom, 3 Dec)
-const ON_DESK = 3 + (['youtube', 'netflix'] as const).filter((id) => !held(id)).length
+// (and Write, at its foot: Dom, 7 Dec)
+const ON_DESK = 4 + (['youtube', 'netflix'] as const).filter((id) => !held(id)).length
 deskHolds(ON_DESK)
 
 /** An app's window, begun again whenever a list it is drawn from has been drawn anew (os/content.ts, `rev`):
@@ -143,7 +144,10 @@ function useDesk(): DeskItem[] {
   // (what is in Apps is not on today's desk; 2002's has the one-pager where it was: os/layout.ts, deskOf)
   const kept = useStore(layout, (s) => s.desk)
   const folders = useStore(layout, (s) => s.folders)
-  const onDesk = useMemo(() => deskOf(kept, then), [kept, then])
+  // (nor what Shrug's team has moved into Apps, in Settings; and what they have moved out of it is: os/layout.ts)
+  const inApps = useStore(tucked, (line) => line)
+  const keptDock = useStore(layout, (s) => s.dock)
+  const onDesk = useMemo(() => deskOf(kept, then, inApps, [...keptDock, ...folders.flatMap((folder) => folder.items)]), [kept, then, inApps, keptDock, folders])
   // (what Settings has put out of the sight of whoever is here is not on their desk: os/settings.ts. The disk that
   // opens Portfolio is Portfolio's icon here)
   const out = useStore(hidden, (line) => line)
@@ -209,6 +213,11 @@ function launch(id: AppId) {
   openApp(id, dockPoint(id))
   focusWindow(id)
 }
+
+// One of Shrug's team has moved an app into Apps or out of it by hand, on the desk (os/carry.ts, apps/Apps.tsx):
+// it is theirs alone until it is saved, and Settings is where that is, so Settings comes to the front with the
+// change waiting at its foot
+if (typeof window !== 'undefined') window.addEventListener('shrug:moved', () => launch('admin'))
 
 function DeskIcons() {
   const [picked, setPicked] = useState<string | null>(null)

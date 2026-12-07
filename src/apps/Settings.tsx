@@ -9,7 +9,7 @@ import { formatter } from '../os/dates'
 import { dockPoint } from '../os/dom'
 import { useThen } from '../os/era'
 import { AppIcon } from '../os/icons'
-import { discard, LEVELS_AS, load, lookAsLevel, mayOpen, putBack, save, savedSees, SEES, seesName, seesOf, SETTABLE, setSees, settings, unsaved, type Change, type Sees } from '../os/settings'
+import { discard, isMove, LEVELS_AS, load, lookAsLevel, mayOpen, placeName, placeOf, PLACES, putBack, save, savedPlace, savedSees, SEES, seesName, seesOf, SETTABLE, setPlace, setSees, settings, unsaved, type Change, type Place, type Sees } from '../os/settings'
 import { useStore } from '../os/store'
 import { focusWindow, openApp } from '../os/wm'
 import { EraNotYet } from './EraNotYet'
@@ -29,6 +29,13 @@ import '../styles/desk/settings.css'
 // Since the team is shown every app, the desk can be looked at as someone of another level would have it
 // ("View desk as"), which is what makes the change one that can be seen. History lists what was saved, and
 // puts any of it back. What all of that is, and where it is kept, is os/settings.ts.
+//
+// Its sidebar lists the apps in two parts since 7 Dec (Dom: "Separate apps in the left side section by Public Apps +
+// Hidden Apps, with anything that's not currently on the desktop added to the Hidden Apps section. Niv and team
+// users should be able to drag/drop apps in and out of this folder at will, which will change the category that
+// the apps end up in"): Public Apps are out, in the Dock or on the desktop, and Hidden Apps are in Apps, the
+// folder in the desk's corner. A row dragged from one part to the other moves the app, for everybody once it is
+// saved, and any of the team may; each app's own pane has the same choice as a pop-up, for the keyboard.
 //
 // It is Shrug's own: the window opens for Shrug's team and for nobody else (os/wm.ts, TEAM_ONLY). Who sees an
 // app is an Owner's to change (os/account.ts, `isOwner`): the rest of the team are shown what is set, and its
@@ -65,6 +72,28 @@ function SeesPop({ app }: { app: AppId }) {
   )
 }
 
+/** Where an app's icon is, as a pop-up: Public Apps (out, in the Dock or on the desktop) or Hidden Apps (in Apps).
+ * It is any of the team's to change. */
+function PlacePop({ app }: { app: AppId }) {
+  const place = useStore(settings, (s) => placeOf(app, s))
+  const changed = useStore(settings, (s) => placeOf(app, s) !== savedPlace(app, s))
+  return (
+    <span className="sets-pop" data-changed={changed || undefined}>
+      <span className="sets-pop__says" aria-hidden>
+        {placeName(place)}
+      </span>
+      <Chevrons />
+      <select aria-label={`Where ${APPS[app].name} is`} data-place={app} value={place} onChange={(e) => setPlace(app, e.target.value as Place)}>
+        {PLACES.map((choice) => (
+          <option key={choice.id} value={choice.id}>
+            {choice.name}
+          </option>
+        ))}
+      </select>
+    </span>
+  )
+}
+
 /** The two small arrows a pop-up button ends in. */
 const Chevrons = () => (
   <svg className="sets-pop__arrows" viewBox="0 0 8 12" width="8" height="12" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -75,25 +104,43 @@ const Chevrons = () => (
 /** Every app, each with who sees it: the pane the window opens on. */
 function AppsPane({ show }: { show: (pane: Pane) => void }) {
   const owner = useStore(account, isOwner)
+  // (where each app is, for the two boxes: Public Apps and Hidden Apps)
+  const places = useStore(settings, (s) => SETTABLE.map((id) => placeOf(id, s)).join(' '))
   return (
     <section className="sets-pane" data-sets-pane="apps" aria-labelledby="sets-apps">
       <h2 id="sets-apps" className="sets-h">
         Apps
       </h2>
-      <p className="sets-lede">{owner ? 'Choose who sees each app, and open one to change what it shows. To see the desk as they will, choose them under View desk as. Nobody else sees a change until you save it.' : 'Who sees each app. Open one to change what it shows. To see the desk as they do, choose them under View desk as. Only an Owner can change who sees an app.'}</p>
-      <div className="sets-box" role="list">
-        {SETTABLE.map((id) => (
-          <div key={id} className="sets-row" role="listitem" data-sets-app={id}>
-            <button type="button" className="sets-row__open" onClick={() => show(id)} aria-label={`${APPS[id].name}: its settings`}>
-              <span className="sets-row__icon">
-                <AppIcon id={id} />
-              </span>
-              <span className="sets-row__name">{APPS[id].name}</span>
-            </button>
-            <SeesPop app={id} />
+      <p className="sets-lede">{owner ? 'Choose who sees each app, and open one to change what it shows. Drag an app in the sidebar between Public Apps and Hidden Apps to move it onto the desktop or into the Apps folder. To see the desk as they will, choose them under View desk as. Nobody else sees a change until you save it.' : 'Who sees each app. Open one to change what it shows. Drag an app in the sidebar between Public Apps and Hidden Apps to move it onto the desktop or into the Apps folder. To see the desk as they do, choose them under View desk as. Only an Owner can change who sees an app.'}</p>
+      {PLACES.map((place) => {
+        const here = SETTABLE.filter((id, i) => places.split(' ')[i] === place.id)
+        return (
+          <div key={place.id} className="sets-placed" data-sets-placed={place.id}>
+            <h3 className="sets-sub sets-placed__name">
+              {place.name} <span className="sets-placed__where">{place.id === 'desk' ? 'In the Dock or out on the desktop' : 'In the Apps folder, in the corner of the desktop'}</span>
+            </h3>
+            {here.length ? (
+              <div className="sets-box" role="list" aria-label={place.name}>
+                {here.map((id) => (
+                  <div key={id} className="sets-row" role="listitem" data-sets-app={id}>
+                    <button type="button" className="sets-row__open" onClick={() => show(id)} aria-label={`${APPS[id].name}: its settings`}>
+                      <span className="sets-row__icon">
+                        <AppIcon id={id} />
+                      </span>
+                      <span className="sets-row__name">{APPS[id].name}</span>
+                    </button>
+                    <SeesPop app={id} />
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="sets-note" role="status">
+                No apps here.
+              </p>
+            )}
           </div>
-        ))}
-      </div>
+        )
+      })}
     </section>
   )
 }
@@ -145,6 +192,13 @@ function AppPane({ id, show }: { id: AppId; show: (pane: Pane) => void }) {
       <p className="sets-note">This is a global change. Individual apps already have their own rules around visibility.</p>
       <div className="sets-box">
         <div className="sets-row">
+          <span className="sets-row__name">Where it is</span>
+          <PlacePop app={id} />
+        </div>
+      </div>
+      <p className="sets-note">Public Apps are in the Dock or out on the desktop. Hidden Apps are in the Apps folder, in the corner of the desktop.</p>
+      <div className="sets-box">
+        <div className="sets-row">
           <span className="sets-row__name">{there ? 'See it as it stands' : 'Not on the desk as it stands'}</span>
           <button type="button" className="sets-btn" data-sets-open disabled={!there} onClick={() => launch(id)}>
             Open {spec.name}
@@ -175,6 +229,8 @@ function HistoryPane() {
   // (a change can be put back where putting it back would change something: the app is not as it was before it)
   const now = useStore(settings, (s) => SETTABLE.map((id) => seesOf(id, s)).join(' '))
   const stands = useMemo(() => Object.fromEntries(SETTABLE.map((id, i) => [id, now.split(' ')[i]])) as Record<AppId, Sees>, [now])
+  const places = useStore(settings, (s) => SETTABLE.map((id) => placeOf(id, s)).join(' '))
+  const placed = useMemo(() => Object.fromEntries(SETTABLE.map((id, i) => [id, places.split(' ')[i]])) as Record<AppId, Place>, [places])
   return (
     <section className="sets-pane" data-sets-pane="history" aria-labelledby="sets-history">
       <h2 id="sets-history" className="sets-h">
@@ -187,7 +243,7 @@ function HistoryPane() {
             'save' in one ? (
               <SaveRow key={`save-${one.save.id}`} save={one.save} />
             ) : (
-              <ChangeRow key={one.change.id} change={one.change} owner={owner} stands={stands[one.change.app]} />
+              <ChangeRow key={one.change.id} change={one.change} owner={owner} stands={isMove(one.change) ? placed[one.change.app] : stands[one.change.app]} />
             ),
           )}
         </div>
@@ -200,8 +256,10 @@ function HistoryPane() {
   )
 }
 
-/** One saved change to who sees an app. */
-function ChangeRow({ change, owner, stands }: { change: Change; owner: boolean; stands: Sees }) {
+/** One saved change to who sees an app, or to where an app is. (Putting back who sees it is an Owner's; putting
+ * an app back where it was is any of the team's, as moving it is.) */
+function ChangeRow({ change, owner, stands }: { change: Change; owner: boolean; stands: Sees | Place }) {
+  const move = isMove(change)
   return (
             <div className="sets-row sets-row--tall" role="listitem" data-sets-change={change.app}>
               <span className="sets-row__icon">
@@ -209,13 +267,13 @@ function ChangeRow({ change, owner, stands }: { change: Change; owner: boolean; 
               </span>
               <span className="sets-change">
                 <span className="sets-change__what">
-                  <b>{APPS[change.app].name}</b> {seesName(change.from)} → {seesName(change.to)}
+                  <b>{APPS[change.app].name}</b> {move ? `${placeName(change.from as Place)} → ${placeName(change.to as Place)}` : `${seesName(change.from as Sees)} → ${seesName(change.to as Sees)}`}
                 </span>
                 <span className="sets-change__who">
                   {change.by} · {when.format(change.at)}
                 </span>
               </span>
-              <button type="button" className="sets-btn" disabled={!owner || stands === change.from} onClick={() => putBack(change.id)}>
+              <button type="button" className="sets-btn" disabled={(!move && !owner) || stands === change.from} onClick={() => putBack(change.id)}>
                 Put Back
               </button>
             </div>
@@ -329,13 +387,74 @@ function Body() {
   const kept = keptSees === false || keptThings === false ? false : keptSees
   // (how many things each app has that are changed and not saved, for the word at the end of its row)
   const drafted = useStore(content, (s) => Object.keys(s.draft).map((id) => collectionOf(id)?.app).join(' '))
-  const row = (id: 'apps' | 'history' | AppId, name: string, icon: JSX.Element, says?: string) => (
-    <button key={id} type="button" className="side-item sets-side" aria-current={pane === id || appOf(pane) === id || undefined} data-sets-go={id} data-sets-drafted={drafted.split(' ').includes(id) || undefined} onClick={() => setPane(id)}>
-      <span className="side-item__icon">{icon}</span>
-      <span className="side-item__name">{name}</span>
-      {says && <span className="side-item__count">{says}</span>}
-    </button>
-  )
+  // (where each app is, for the sidebar's two parts; and which have been moved and not saved)
+  const places = useStore(settings, (s) => SETTABLE.map((id) => placeOf(id, s)).join(' '))
+  const moved = useStore(settings, (s) => SETTABLE.filter((id) => placeOf(id, s) !== savedPlace(id, s)).join(' '))
+  const placeAt = (id: AppId) => places.split(' ')[SETTABLE.indexOf(id)] as Place
+  /** The app whose row is being dragged, and the part it is over. */
+  const [carried, setCarried] = useState<AppId | null>(null)
+  const [over, setOver] = useState<Place | null>(null)
+  const row = (id: 'apps' | 'history' | AppId, name: string, icon: JSX.Element, says?: string) => {
+    const app = id !== 'apps' && id !== 'history' ? id : null
+    return (
+      <button
+        key={id}
+        type="button"
+        className="side-item sets-side"
+        aria-current={pane === id || appOf(pane) === id || undefined}
+        data-sets-go={id}
+        data-sets-drafted={drafted.split(' ').includes(id) || moved.split(' ').includes(id) || undefined}
+        data-dragged={(app && carried === app) || undefined}
+        // (an app's row can be dragged to the other part: Public Apps or Hidden Apps)
+        draggable={!!app}
+        onDragStart={
+          app
+            ? (e) => {
+                e.dataTransfer.effectAllowed = 'move'
+                e.dataTransfer.setData('text/plain', name)
+                setCarried(app)
+              }
+            : undefined
+        }
+        onDragEnd={() => (setCarried(null), setOver(null))}
+        onClick={() => setPane(id)}
+      >
+        <span className="side-item__icon">{icon}</span>
+        <span className="side-item__name">{name}</span>
+        {says && <span className="side-item__count">{says}</span>}
+      </button>
+    )
+  }
+  /** One part of the sidebar's apps: those that are out, or those in Apps. A row let go of on it is moved to it. */
+  const part = (place: Place) => {
+    const here = found.filter((id) => placeAt(id) === place)
+    const takes = !!carried && placeAt(carried) !== place
+    return (
+      <div
+        key={place}
+        className="sets-part"
+        data-sets-part={place}
+        data-over={(takes && over === place) || undefined}
+        onDragOver={(e) => {
+          if (!takes) return
+          e.preventDefault()
+          e.dataTransfer.dropEffect = 'move'
+          setOver(place)
+        }}
+        onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setOver((now) => (now === place ? null : now))}
+        onDrop={(e) => {
+          e.preventDefault()
+          if (carried) setPlace(carried, place)
+          setCarried(null)
+          setOver(null)
+        }}
+      >
+        <SideLabel count={q ? undefined : here.length}>{placeName(place)}</SideLabel>
+        {here.map((id) => row(id, APPS[id].name, <AppIcon id={id} />, sees[SETTABLE.indexOf(id)] === 'everyone' ? undefined : seesName(sees[SETTABLE.indexOf(id)]!)))}
+        {!here.length && !q && <p className="sets-part__none">Drag an app here</p>}
+      </div>
+    )
+  }
   return (
     <Window
       className="app sets"
@@ -358,8 +477,7 @@ function Body() {
                 {row('history', 'History', <HistoryGlyph size={15} strokeWidth={2} aria-hidden />)}
               </>
             )}
-            <SideLabel>Apps</SideLabel>
-            {found.map((id) => row(id, APPS[id].name, <AppIcon id={id} />, sees[SETTABLE.indexOf(id)] === 'everyone' ? undefined : seesName(sees[SETTABLE.indexOf(id)])))}
+            {(!q || found.length > 0) && PLACES.map((place) => part(place.id))}
             {!found.length && (
               <div className="side-empty" role="status">
                 <b>No app called “{query.trim()}”</b>

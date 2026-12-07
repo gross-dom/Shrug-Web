@@ -1,6 +1,9 @@
+import { isSettable } from '../../store/shared/settings'
+import { account, isTeam } from './account'
 import type { AppId } from './apps'
 import { prefersReducedMotion } from './dom'
 import { dockable, dropOnDesk, FIXED, mayGoIn, putInFolder, toDock } from './layout'
+import { setPlace } from './settings'
 import { createStore } from './store'
 
 // An icon carried to the Dock, as a Mac's Dock takes one (Dom, 2 Dec: "Dropping an app into the tray doesn't work
@@ -132,9 +135,17 @@ export function pickUp(el: HTMLElement, id: string, from: { x: number; y: number
     return folder && folder !== el && folderOf(folder) !== opts.outOf ? folder : null
   }
 
+  // Apps, in the desk's corner (Dom, 7 Dec: "If I drag an app into Apps currently, it bugs and lays on top of the
+  // app above it"). Which apps are in it is Shrug's team's to set, for everybody (Settings: Public Apps and Hidden
+  // Apps), so it takes an app from one of the team, lit as a folder is, and the move is theirs to save in Settings;
+  // let go of on it by anyone else, the icon goes back where it was, and lies on nothing.
+  const APPS_ICON = '.desk__item[data-desk="apps"]'
+  const appsAt = (x: number, y: number) => document.elementsFromPoint(x, y).find((hit) => !ghost.contains(hit) && hit.closest(APPS_ICON))?.closest<HTMLElement>(APPS_ICON) ?? null
+  const takes = () => isSettable(id) && isTeam(account.get())
+
   const follow = (x: number, y: number) => {
     ghost.style.transform = `translate(${x - from.x}px, ${y - from.y}px)`
-    const folder = folderAt(x, y)
+    const folder = folderAt(x, y) ?? (takes() ? appsAt(x, y) : null)
     if (folder !== over) {
       over?.removeAttribute('data-drop-target')
       folder?.setAttribute('data-drop-target', '')
@@ -155,6 +166,16 @@ export function pickUp(el: HTMLElement, id: string, from: { x: number; y: number
     move: (ev) => follow(ev.clientX, ev.clientY),
     drop(ev) {
       follow(ev.clientX, ev.clientY)
+      if (appsAt(ev.clientX, ev.clientY)) {
+        carrying.set(null)
+        done()
+        if (takes()) {
+          setPlace(id as AppId, 'apps')
+          // (it is not everybody's until it is saved, and Settings is where that is: it is asked for)
+          window.dispatchEvent(new CustomEvent('shrug:moved', { detail: { app: id, to: 'apps' } }))
+        }
+        return true
+      }
       // (into the folder it is over: it goes in, and leaves the desk, or the Dock)
       const folder = over ? folderOf(over) : undefined
       if (folder) {

@@ -1,5 +1,5 @@
 import type { Level } from '../../store/shared/events'
-import { AS_IT_COMES, chosenOf, HISTORY, isSees, isSettable, SETTABLE_APPS, thereFor, type Sees } from '../../store/shared/settings'
+import { AS_IT_COMES, chosenOf, comesAt, HISTORY, isMove, isPlace, isSees, isSettable, placedOf, SETTABLE_APPS, thereFor, type Place, type Sees } from '../../store/shared/settings'
 import { account, ACCOUNT_DEMO, isOwner, isTeam, levelOf, type Account } from './account'
 import type { AppId } from './apps'
 import { createStore } from './store'
@@ -35,8 +35,8 @@ import { createStore } from './store'
 // draws the desk as it was before the server has answered; a browser that has never been here draws the desk
 // as it comes until then.
 
-export type { Sees } from '../../store/shared/settings'
-export { SEES, seesName } from '../../store/shared/settings'
+export type { Place, Sees } from '../../store/shared/settings'
+export { isMove, PLACES, placeName, SEES, seesName } from '../../store/shared/settings'
 
 /** The apps Settings lists, in its order (store/shared/settings.ts, which says what is not among them, and why). */
 export const SETTABLE: AppId[] = [...SETTABLE_APPS]
@@ -49,15 +49,31 @@ export interface Change {
   /** Who saved it: their name, or their address where they have given none. */
   by: string
   app: AppId
-  from: Sees
-  to: Sees
+  /** Who it was there for and who it is there for; or, of an app that was moved, where it was and where it is. */
+  from: Sees | Place
+  to: Sees | Place
 }
 
 type Chosen = Partial<Record<AppId, Sees>>
+/** Where apps' icons are: those that are not where they come. */
+type Placed = Partial<Record<AppId, Place>>
+/** Where an app comes: in Apps, or out (store/shared/settings.ts). */
+const comes = (id: AppId): Place => (isSettable(id) ? comesAt(id) : 'desk')
+/** One change not yet saved, of either kind. */
+export interface Unsaved {
+  app: AppId
+  from: Sees | Place
+  to: Sees | Place
+}
 
 export interface Settings {
   saved: Chosen
   draft: Chosen
+  /** Where apps' icons are (Dom, 7 Dec: Public Apps and Hidden Apps): the apps that are not where they come,
+   * as published; and what the team member at the window has moved and not yet saved, drawn at once on their
+   * own desk as a change to who sees an app is. */
+  placed: Placed
+  placing: Placed
   /** The newest first. */
   history: Change[]
   /** The desk shown as someone of another level would have it, to the team member looking: null for as
@@ -87,23 +103,24 @@ const HID = 'shrug:hidden.v1'
 
 interface Kept {
   sees: Chosen
+  place: Placed
   history: Change[]
 }
 
 /** History, read with care: it may have been kept by another version, or not by the site. */
 const historyIn = (list: unknown): Change[] =>
   (Array.isArray(list) ? (list as (Change | null)[]) : [])
-    .filter((c): c is Change => !!c && typeof c === 'object' && typeof c.id === 'string' && typeof c.at === 'number' && typeof c.by === 'string' && settable(c.app) && isSees(c.from) && isSees(c.to))
+    .filter((c): c is Change => !!c && typeof c === 'object' && typeof c.id === 'string' && typeof c.at === 'number' && typeof c.by === 'string' && settable(c.app) && ((isSees(c.from) && isSees(c.to)) || isMove(c)))
     .slice(0, HISTORY)
 
 /** What this browser has kept, read with care: it may have been kept by another version, or not by the site. */
 function read(): Kept {
-  const none: Kept = { sees: {}, history: [] }
+  const none: Kept = { sees: {}, place: {}, history: [] }
   if (typeof window === 'undefined' || !ACCOUNT_DEMO) return none
   try {
     const from = JSON.parse(window.localStorage.getItem(KEPT) ?? 'null') as Partial<Kept> | null
     if (!from || typeof from !== 'object') return none
-    return { sees: chosenOf(from.sees), history: historyIn(from.history) }
+    return { sees: chosenOf(from.sees), place: placedOf(from.place), history: historyIn(from.history) }
   } catch {
     return none
   }
@@ -111,7 +128,7 @@ function read(): Kept {
 
 function write(s: Settings) {
   try {
-    window.localStorage.setItem(KEPT, JSON.stringify({ sees: s.saved, history: s.history } satisfies Kept))
+    window.localStorage.setItem(KEPT, JSON.stringify({ sees: s.saved, place: s.placed, history: s.history } satisfies Kept))
   } catch {
     // No storage, or none to spare: what was saved lasts as long as the page does
   }
@@ -137,18 +154,44 @@ function keepHidden(list: string[]) {
     // No storage: the next visit draws the desk as it comes until the server has answered
   }
 }
+/** On the real site: where the server last said apps had been moved to, kept as the list above is, and for the
+ * same reason: a reload draws the desk as it was before the server has answered. */
+const MOVED = 'shrug:placed.v1'
+function lastPlaced(): Placed {
+  if (typeof window === 'undefined' || !LIVE) return {}
+  try {
+    return placedOf(JSON.parse(window.localStorage.getItem(MOVED) ?? '{}'))
+  } catch {
+    return {}
+  }
+}
+function keepPlaced(placed: Placed) {
+  try {
+    window.localStorage.setItem(MOVED, JSON.stringify(placed))
+  } catch {
+    // No storage: as above
+  }
+}
 
 const kept = read()
-export const settings = createStore<Settings>({ saved: LIVE ? lastHidden() : kept.sees, draft: {}, history: kept.history, as: null, saving: false, said: null, kept: LIVE ? null : true })
+export const settings = createStore<Settings>({ saved: LIVE ? lastHidden() : kept.sees, draft: {}, placed: LIVE ? lastPlaced() : kept.place, placing: {}, history: kept.history, as: null, saving: false, said: null, kept: LIVE ? null : true })
 
 /** Who an app is there for: as the team member at the window has it, saved or not. */
 export const seesOf = (id: AppId, s: Settings = settings.get()): Sees => s.draft[id] ?? s.saved[id] ?? AS_IT_COMES
 /** And as it was last saved. */
 export const savedSees = (id: AppId, s: Settings = settings.get()): Sees => s.saved[id] ?? AS_IT_COMES
 
-/** What has been changed and not saved, in Settings' order. */
-export const unsaved = (s: Settings = settings.get()): { app: AppId; from: Sees; to: Sees }[] =>
-  SETTABLE.filter((id) => s.draft[id] !== undefined && s.draft[id] !== savedSees(id, s)).map((id) => ({ app: id, from: savedSees(id, s), to: s.draft[id]! }))
+/** Where an app's icon is: as the team member at the window has it, saved or not. (Nobody else has anything
+ * unsaved: what they are shown is what was published.) */
+export const placeOf = (id: AppId, s: Settings = settings.get()): Place => s.placing[id] ?? s.placed[id] ?? comes(id)
+/** And as it was last saved. */
+export const savedPlace = (id: AppId, s: Settings = settings.get()): Place => s.placed[id] ?? comes(id)
+
+/** What has been changed and not saved, in Settings' order: who sees an app, then where an app is. */
+export const unsaved = (s: Settings = settings.get()): Unsaved[] => [
+  ...SETTABLE.filter((id) => s.draft[id] !== undefined && s.draft[id] !== savedSees(id, s)).map((id) => ({ app: id, from: savedSees(id, s), to: s.draft[id]! })),
+  ...SETTABLE.filter((id) => s.placing[id] !== undefined && s.placing[id] !== savedPlace(id, s)).map((id) => ({ app: id, from: savedPlace(id, s), to: s.placing[id]! })),
+]
 
 /** A change, not yet saved: drawn at once on the desk of whoever made it. It is an Owner's to make. */
 export function setSees(id: AppId, to: Sees) {
@@ -158,6 +201,19 @@ export function setSees(id: AppId, to: Sees) {
     if (to === savedSees(id, s)) delete draft[id]
     else draft[id] = to
     return { ...s, draft, said: null }
+  })
+}
+
+/** An app moved, out of Apps or into it, and not yet saved: drawn at once on the desk of whoever moved it. It
+ * is any of the team's to do (Dom, 7 Dec: "Niv and team users should be able to drag/drop apps in and out of
+ * this folder at will"). */
+export function setPlace(id: AppId, to: Place) {
+  if (!settable(id) || !isPlace(to) || !isTeam(account.get())) return
+  settings.set((s) => {
+    const placing = { ...s.placing }
+    if (to === savedPlace(id, s)) delete placing[id]
+    else placing[id] = to
+    return { ...s, placing, said: null }
   })
 }
 
@@ -187,15 +243,17 @@ export async function load() {
   if (!LIVE || !isTeam(account.get())) return
   const answer = await ask('GET')
   if (!answer || !('sees' in answer) || !isTeam(account.get())) return
-  settings.set((s) => ({ ...s, saved: chosenOf(answer.sees), history: historyIn(answer.history), kept: answer.kept === true }))
+  settings.set((s) => ({ ...s, saved: chosenOf(answer.sees), placed: placedOf(answer.place), history: historyIn(answer.history), kept: answer.kept === true }))
 }
 
-/** Save: what was changed is published, and each change is written into History under whoever saved it. It is
- * an Owner's to do. In the demo it is kept in this browser; on the real site the server keeps it, or says why
+/** Save: what was changed is published, and each change is written into History under whoever saved it. Who
+ * sees an app is an Owner's to save, and where an app is, any of the team's. In the demo it is kept in this browser; on the real site the server keeps it, or says why
  * it has not: somebody else saved first (what stands is then shown, with what was not saved still in hand). */
 export async function save() {
   const who = account.get()
-  if (!isOwner(who) || who.status !== 'member') return
+  if (!isTeam(who) || who.status !== 'member') return
+  // (an Editor has nothing of who sees an app to save: `setSees` is an Owner's)
+  if (!isOwner(who) && unsaved().some((change) => !isMove(change))) return
   if (LIVE) {
     const changes = unsaved()
     if (!changes.length || settings.get().saving) return
@@ -204,12 +262,16 @@ export async function save() {
     settings.set((s) => {
       if (!answer || !('sees' in answer)) return { ...s, saving: false, said: SAID[String(answer?.error)] ?? NOT_SAVED }
       // What stands now, whether this save was kept or another came first
-      const stands = { ...s, saving: false, saved: chosenOf(answer.sees), history: historyIn(answer.history), kept: answer.kept === true }
+      const stands = { ...s, saving: false, saved: chosenOf(answer.sees), placed: placedOf(answer.place), history: historyIn(answer.history), kept: answer.kept === true }
       if (answer.ok !== true) return { ...stands, said: SAID[String(answer.error)] ?? NOT_SAVED }
       // (what was sent is no longer a change; anything changed while it was on its way still is)
       const draft = { ...s.draft }
-      for (const { app, to } of changes) if (draft[app] === to) delete draft[app]
-      return { ...stands, draft }
+      const placing = { ...s.placing }
+      for (const { app, to } of changes) {
+        if (draft[app] === to) delete draft[app]
+        if (placing[app] === to) delete placing[app]
+      }
+      return { ...stands, draft, placing }
     })
     return
   }
@@ -219,24 +281,30 @@ export async function save() {
     if (!changes.length) return s
     const at = Date.now()
     const saved = { ...s.saved }
+    const placed = { ...s.placed }
     for (const { app, to } of changes) {
-      if (to === AS_IT_COMES) delete saved[app]
+      if (isPlace(to)) {
+        if (to === comes(app)) delete placed[app]
+        else placed[app] = to
+      } else if (to === AS_IT_COMES) delete saved[app]
       else saved[app] = to
     }
     const made = changes.map((c, i): Change => ({ id: `${at.toString(36)}-${i}`, at, by, ...c }))
-    const next = { ...s, saved, draft: {}, history: [...made, ...s.history].slice(0, HISTORY) }
+    const next = { ...s, saved, draft: {}, placed, placing: {}, history: [...made, ...s.history].slice(0, HISTORY) }
     write(next)
     return next
   })
 }
 
 /** Discard: what was changed and not saved is forgotten. */
-export const discard = () => settings.set((s) => (Object.keys(s.draft).length || s.said ? { ...s, draft: {}, said: null } : s))
+export const discard = () => settings.set((s) => (Object.keys(s.draft).length || Object.keys(s.placing).length || s.said ? { ...s, draft: {}, placing: {}, said: null } : s))
 
 /** Put back: the app is set as it was before that change. Like any change it is saved by Save. */
 export function putBack(id: string) {
   const change = settings.get().history.find((c) => c.id === id)
-  if (change) setSees(change.app, change.from)
+  if (!change) return
+  if (isMove(change)) setPlace(change.app, change.from)
+  else if (isSees(change.from)) setSees(change.app, change.from)
 }
 
 /** The desk as someone of that level would have it (null: as themselves). */
@@ -262,22 +330,35 @@ export function mayOpen(id: AppId, who: Account = account.get(), s: Settings = s
  * not drawn until it is. */
 const hiddenNow = () => SETTABLE.filter((id) => mayOpen(id) !== true).join(' ')
 export const hidden = createStore<string>(hiddenNow())
-const told = () => hidden.set(hiddenNow())
+/** The apps whose icons are in Apps, as one line of ids in the same way: what the Dock, the desk and Apps
+ * itself are drawn by (os/layout.ts, apps/Apps.tsx). */
+const tuckedNow = () => SETTABLE.filter((id) => placeOf(id) === 'apps').join(' ')
+export const tucked = createStore<string>(tuckedNow())
+const told = () => {
+  hidden.set(hiddenNow())
+  tucked.set(tuckedNow())
+}
 settings.subscribe(told)
+/** Whether an app's icon is in Apps (and so neither in the Dock nor out on the desktop). */
+export const inApps = (id: string, line: string = tucked.get()) => !!line && line.split(' ').includes(id)
 /** On the real site: the team member whom what is set was last asked of the server for. */
 let askedFor: string | null = null
 account.subscribe(() => {
   // (what is not saved, and looking as another level, are the team's: whoever is here now is not of it)
   const who = account.get()
-  if (who.status !== 'checking' && !isTeam(who)) settings.set((s) => (Object.keys(s.draft).length || s.as || s.said ? { ...s, draft: {}, as: null, said: null } : s))
+  if (who.status !== 'checking' && !isTeam(who)) settings.set((s) => (Object.keys(s.draft).length || Object.keys(s.placing).length || s.as || s.said ? { ...s, draft: {}, placing: {}, as: null, said: null } : s))
   // On the real site, whoever is here has just been told which apps are not there for them (os/account.ts,
   // `hidden`). For anyone but the team that is all there is of what is set. One of the team is shown everything
   // but what is for no one, which is that same list, until the server has said the whole of it (`load`)
   if (LIVE && (who.status === 'anon' || who.status === 'member')) {
     const list = who.hidden ?? []
     keepHidden(list)
+    // (and where apps have been moved to, which is the same for everybody and is all of it there is)
+    const placed = placedOf(who.place)
+    keepPlaced(placed)
     const team = isTeam(who) && who.status === 'member' ? who.email : null
-    if (!team || team !== askedFor) settings.set((s) => ({ ...s, saved: fromHidden(list), history: [], kept: null }))
+    if (!team || team !== askedFor) settings.set((s) => ({ ...s, saved: fromHidden(list), placed, history: [], kept: null }))
+    else settings.set((s) => (JSON.stringify(s.placed) === JSON.stringify(placed) ? s : { ...s, placed }))
     if (team && team !== askedFor) void load()
     askedFor = team
   }
@@ -292,6 +373,6 @@ if (typeof window !== 'undefined' && ACCOUNT_DEMO) {
   window.addEventListener('storage', (e) => {
     if (e.key !== KEPT) return
     const now = read()
-    settings.set((s) => ({ ...s, saved: now.sees, history: now.history }))
+    settings.set((s) => ({ ...s, saved: now.sees, placed: now.place, history: now.history }))
   })
 }

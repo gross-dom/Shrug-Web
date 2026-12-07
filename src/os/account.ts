@@ -79,6 +79,8 @@ export interface Member {
   owner?: boolean
   /** On the real site: the apps that are not there for them, as the server says (os/settings.ts). */
   hidden?: string[]
+  /** On the real site: the apps Shrug's team has moved out of Apps or into it, as the server says (os/settings.ts). */
+  place?: Record<string, string>
 }
 
 /** An address that has been proved to be theirs, by six digits from its inbox or by a personal link, and is not
@@ -90,7 +92,7 @@ export interface Proved {
 
 /** (`docs` on nobody logged in: what anyone is shown of the Updates folder. One update may be for everyone.
  * `proved`: this browser has proved an address and not yet given the number that finishes its log-in.) */
-export type Account = { status: 'checking' | 'down' } | { status: 'anon'; docs?: Doc[]; proved?: Proved; hidden?: string[] } | ({ status: 'member' } & Member)
+export type Account = { status: 'checking' | 'down' } | { status: 'anon'; docs?: Doc[]; proved?: Proved; hidden?: string[]; place?: Record<string, string> } | ({ status: 'member' } & Member)
 
 /** The Updates folder's documents as someone is shown them: their own, or, logged out, what anyone is. */
 export const docsOf = (who: Account): Doc[] => (who.status === 'member' ? who.docs : who.status === 'anon' ? (who.docs ?? []) : [])
@@ -167,8 +169,8 @@ export type Started = { step: 'text'; to: string; resendIn: number } | { step: '
 export type Texted = { ok: true; phone: string; resendIn: number }
 
 type StoreAnswer =
-  | { status: 'visitor'; updates?: Update[]; proved?: Proved; hidden?: unknown }
-  | { status: 'member'; member: { name: string; first: string; email: string; points: number; roles: string[]; funds: string[]; picture: Picture | null }; needs: Needs; via: Via; updates: Update[]; hidden?: unknown; owner?: unknown }
+  | { status: 'visitor'; updates?: Update[]; proved?: Proved; hidden?: unknown; place?: unknown }
+  | { status: 'member'; member: { name: string; first: string; email: string; points: number; roles: string[]; funds: string[]; picture: Picture | null }; needs: Needs; via: Via; updates: Update[]; hidden?: unknown; place?: unknown; owner?: unknown }
   | { error: string }
 
 async function call<T>(method: string, path: string, body?: unknown): Promise<T | Failed> {
@@ -458,6 +460,8 @@ function demoAccount(): Account {
 
 /** A list of names, read with care. */
 const namesIn = (list: unknown): string[] => (Array.isArray(list) ? list.filter((one): one is string => typeof one === 'string') : [])
+/** Where apps have been moved to, as the server says it: names to words, and nothing else (os/settings.ts reads it with care). */
+const placesIn = (said: unknown): Record<string, string> => (said && typeof said === 'object' && !Array.isArray(said) ? Object.fromEntries(Object.entries(said as Record<string, unknown>).filter((one): one is [string, string] => typeof one[1] === 'string')) : {})
 
 /** Asks who is logged in, and what is theirs. */
 export async function refreshAccount(): Promise<Account> {
@@ -471,9 +475,9 @@ export async function refreshAccount(): Promise<Account> {
       'error' in answer
         ? { status: 'down' }
         : answer.status === 'member'
-          ? { status: 'member', ...answer.member, needs: answer.needs, via: answer.via, docs: asDocs((answer.updates ?? []).filter(notReading)), hidden: namesIn(answer.hidden), ...(answer.owner === true ? { owner: true } : {}) }
+          ? { status: 'member', ...answer.member, needs: answer.needs, via: answer.via, docs: asDocs((answer.updates ?? []).filter(notReading)), hidden: namesIn(answer.hidden), place: placesIn(answer.place), ...(answer.owner === true ? { owner: true } : {}) }
           : // Nobody logged in: the store calls them a visitor, and shows them its shelves and the updates anyone is shown
-            { status: 'anon', docs: asDocs((answer.updates ?? []).filter(notReading)), hidden: namesIn(answer.hidden), ...(answer.proved ? { proved: answer.proved } : {}) }
+            { status: 'anon', docs: asDocs((answer.updates ?? []).filter(notReading)), hidden: namesIn(answer.hidden), place: placesIn(answer.place), ...(answer.proved ? { proved: answer.proved } : {}) }
   }
   const was = account.get()
   account.set(next)

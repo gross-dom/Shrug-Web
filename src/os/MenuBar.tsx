@@ -7,7 +7,7 @@ import { SITE } from '../data/site'
 import { Popover } from '../kit/motion/Popover'
 import { APPS, APP_IDS, type AppId } from './apps'
 import { DOCK } from './held'
-import { hidden, inSight } from './settings'
+import { hidden, inSight, tucked } from './settings'
 import { dockOf } from './layout'
 import { makeFolder } from './desk-things'
 import { formatter, shortDay } from './dates'
@@ -87,6 +87,8 @@ function Mark() {
 function useMenus(): MenuDef[] {
   const active = useStore(wm, activeApp)
   const out = useStore(hidden, (line) => line)
+  // (nor what Shrug's team has moved into Apps: os/settings.ts, Hidden Apps)
+  const inApps = useStore(tucked, (line) => line)
   const open = useStore(wm, (s) =>
     // (every window that is open: the Dock's first, in its order, then the rest)
     [...DOCK, ...APP_IDS.filter((id) => !DOCK.includes(id))].filter((id) => s.wins[id].open).join(' '),
@@ -166,7 +168,7 @@ function useMenus(): MenuDef[] {
       // Dom, 1 Dec; today's alone: 2002's desk has its Bench folder for those)
       // (today's Dock has no Case Studies, which is in Apps; 2002's still has it: os/layout.ts, dockOf)
       // (nor what Settings has put out of the sight of whoever is here: os/settings.ts)
-      items: [...dockOf(DOCK, year === '2002').filter((id) => inSight(id, out)).map((id) => item(APPS[id].name, () => launch(id))), rule, item('One-pager', openOnePager), ...(year === 'now' ? [item(APPS.apps.name, () => launch('apps'))] : [])],
+      items: [...dockOf(DOCK, year === '2002', [], inApps).filter((id) => inSight(id, out)).map((id) => item(APPS[id].name, () => launch(id))), rule, item('One-pager', openOnePager), ...(year === 'now' ? [item(APPS.apps.name, () => launch('apps'))] : [])],
     },
   ]
   // Write has a File menu, as Pages has: a new document, and the list of them to open one from (os/write-docs.ts)

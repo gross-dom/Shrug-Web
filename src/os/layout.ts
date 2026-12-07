@@ -1,7 +1,9 @@
+import { COME_IN_APPS } from '../../store/shared/settings'
 import { account } from './account'
 import type { AppId } from './apps'
-import { INTO_APPS } from './apps-panel'
+import { ONE_PAGER_FILE } from './apps-panel'
 import { DOCK } from './held'
+import { inApps, tucked } from './settings'
 import { createStore } from './store'
 
 // Where the icons are: which apps are in the Dock and in what order, which are out on the desk, and where on
@@ -23,20 +25,26 @@ import { createStore } from './store'
 export const DESK_FILES = ['portfolio', 'wallpapers', 'apps'] as const
 // (Song is in Apps since the evening of 2 Dec: Dom. 2002's desk still has its Jukebox: deskOf)
 // (Netflix beside YouTube: Dom, 3 Dec)
-export const DESK_APPS: AppId[] = ['investors', 'photobooth', 'youtube', 'netflix', 'modretro', 'halloffame']
+// (Write, out of Apps again: Dom, 7 Dec, "Write should be on the desktop". It is at the foot of the line down the right)
+export const DESK_APPS: AppId[] = ['investors', 'photobooth', 'youtube', 'netflix', 'modretro', 'halloffame', 'write']
 /** The order they come in, down the desk: what is for investors at its head (Accredited Investors Only), then
  * the files, then the apps. */
 // (Apps is at the desk's bottom right, by itself, where the Bench folder was until 1 Dec: Updates, Investor
 // Portal, QuickTime Player and Weather are in it, and not out on the desk. Dom, 30 Nov and 1 Dec)
-const DESK_ORDER = ['investors', 'portfolio', 'wallpapers', 'photobooth', 'youtube', 'netflix', 'modretro', 'halloffame', 'apps']
+const DESK_ORDER = ['investors', 'portfolio', 'wallpapers', 'photobooth', 'youtube', 'netflix', 'modretro', 'halloffame', 'write', 'apps']
 /** The files that stay on the desk and never go into the Dock: today's, and the one-pager, which 2002's desk still has. */
 const FILES: readonly string[] = [...DESK_FILES, 'one-pager']
 
 /** The Dock as it is drawn. Today, what is in Apps is not drawn in it (where Case Studies has been moved into
  * it in 2002, that is 2002's). In 2002, where design is paused, Case Studies is
  * in its place there as it was, after FAQs, wherever the rest have been moved to. */
-export function dockOf(dock: readonly AppId[], then: boolean, desk: readonly string[] = []): AppId[] {
-  if (!then) return dock.filter((id) => !INTO_APPS.includes(id))
+// (Which apps are in Apps is Shrug's team's to set since 7 Dec: Settings, Public Apps and Hidden Apps. `line` is
+// those that are, os/settings.ts `tucked`: an app moved into Apps is not drawn in the Dock or on the desk, wherever
+// someone had put it, and is where they had put it again if it is moved back out. Nobody's kept layout is rewritten.)
+export function dockOf(dock: readonly AppId[], then: boolean, desk: readonly string[] = [], line: string = tucked.get()): AppId[] {
+  if (!then) return dock.filter((id) => !inApps(id, line))
+  // (2002's Dock has nothing of what its Bench folder holds, wherever today's desk has had it put)
+  dock = dock.filter((id) => !BENCHED.includes(id))
   // (nor where it has been taken out of that Dock onto that desk)
   if (dock.includes('terminal') || desk.includes('terminal')) return [...dock]
   const after = dock.indexOf('notes')
@@ -47,9 +55,15 @@ export function dockOf(dock: readonly AppId[], then: boolean, desk: readonly str
 /** The desk as it is drawn: today without what is in Apps; in 2002 with what that desk had and today's has given to
  * Apps, each where it was: the one-pager's file after Portfolio, and the Jukebox (Song) after the game (Photo
  * Booth's place). */
-export function deskOf(desk: readonly string[], then: boolean): string[] {
-  if (!then) return desk.filter((id) => !INTO_APPS.includes(id))
-  let out = [...desk]
+// (An app that comes in Apps and has been moved out of it, in Settings, is on the desk at the end of the line down
+// the right, until whoever's desk it is puts it somewhere of their own: `elsewhere` is what their Dock and their
+// folders hold, where it is not drawn twice.)
+export function deskOf(desk: readonly string[], then: boolean, line: string = tucked.get(), elsewhere: readonly string[] = []): string[] {
+  if (!then) {
+    const out = desk.filter((id) => id !== ONE_PAGER_FILE && !inApps(id, line))
+    return [...out, ...(COME_IN_APPS as readonly string[]).filter((id) => !inApps(id, line) && !out.includes(id) && !elsewhere.includes(id))]
+  }
+  let out = desk.filter((id) => !BENCHED.includes(id))
   for (const [id, after, or] of [['one-pager', 'portfolio', 2], ['spotify', 'photobooth', 4]] as const) {
     if (out.includes(id)) continue
     const i = out.indexOf(after)
@@ -58,6 +72,8 @@ export function deskOf(desk: readonly string[], then: boolean): string[] {
   }
   return out
 }
+/** What 2002's Bench folder holds (os/dom.ts, IN_BENCH): never out on that desk or in that Dock. */
+const BENCHED = ['quicktime', 'updates', 'weather', 'portal']
 /** The one Dock icon that stays where it is, as the Finder's does on a Mac. */
 export const FIXED: AppId = 'finder'
 
@@ -133,7 +149,7 @@ function withFolders(base: Layout, folders: Folder[], at: Record<string, Spot>):
 }
 
 /** Anything that is on today's desk or in today's Dock, by its id. */
-const known = (id: string) => (DOCK as readonly string[]).includes(id) || (DESK_APPS as readonly string[]).includes(id) || FILES.includes(id)
+const known = (id: string) => (DOCK as readonly string[]).includes(id) || (DESK_APPS as readonly string[]).includes(id) || (COME_IN_APPS as readonly string[]).includes(id) || FILES.includes(id)
 
 function visitorFolders(): Kept {
   try {
@@ -157,7 +173,9 @@ function sound(kept: Partial<Layout> | null): Layout {
   // (what is in Apps since 2 Dec is let go of in a layout kept before then, wherever it had been put, and nothing
   // else that was kept is moved: Case Studies out of the Dock, Notepad and Write off the desk. The one-pager is a
   // file, and is kept where it was for 2002's desk, which still has it; today's desk does not draw it: deskOf)
-  const apps = new Set<string>([...base.dock, ...DESK_APPS])
+  // (and what comes in Apps is kept where it was put, for when it is out of Apps: Settings, 7 Dec. While it is in
+  // Apps it is not drawn there: dockOf and deskOf)
+  const apps = new Set<string>([...base.dock, ...DESK_APPS, ...COME_IN_APPS])
   // (a desk kept before 1 Dec has the Bench where Apps is now: wherever it was put, Apps is)
   const was = (id: string) => (id === 'bench' ? 'apps' : id)
   const keptDesk = kept.desk.map(was)
@@ -255,12 +273,35 @@ export function dropOnDesk(id: string, spot: Spot, wide = 92, tall = 80) {
   const top = spot.t
   const line = [...document.querySelectorAll<HTMLElement>('.desk .desk__item')].filter((el) => el.dataset.desk && el.dataset.desk !== id).map((el) => ({ id: el.dataset.desk!, box: el.getBoundingClientRect() }))
   const over = line.filter(({ box }) => left < box.right + 6 && left + wide > box.left - 6 && top < box.bottom + 6 && top + tall > box.top - 6)
-  if (!over.length) return placeOnDesk(id, spot)
+  if (!over.length) return placeOnDesk(id, clearOf(id, spot, wide, tall))
   // (beside whichever of them its middle is nearest: above that one's middle it goes before it, below it after)
   const mid = { x: left + wide / 2, y: top + tall / 2 }
   const far = ({ box }: { box: DOMRect }) => Math.hypot(box.left + box.width / 2 - mid.x, box.top + box.height / 2 - mid.y)
   const nearest = over.reduce((a, b) => (far(b) < far(a) ? b : a))
   joinLine(id, nearest.id, mid.y < nearest.box.top + nearest.box.height / 2)
+}
+
+/** A place on the desk that is on none of the icons standing somewhere of their own there (Apps in its corner,
+ * the three up the left over it, anything that was dragged to a place): the place asked for where that is clear,
+ * and otherwise the nearest that is. (Dom, 7 Dec: "If I drag an app into Apps currently, it bugs and lays on top
+ * of the app above it": let go of low on the desk, an icon was kept up off the Dock, and so onto whatever stood
+ * there.) Where nowhere near is clear, it is where it was asked for. */
+function clearOf(id: string, spot: Spot, wide: number, tall: number): Spot {
+  const boxes = [...document.querySelectorAll<HTMLElement>('.desk-free .desk__item')].filter((el) => el.dataset.desk && el.dataset.desk !== id && !el.closest('[data-carried]')).map((el) => el.getBoundingClientRect())
+  const left = window.innerWidth - spot.r - wide
+  const foot = (document.querySelector<HTMLElement>('.dock__shelf')?.getBoundingClientRect().top ?? window.innerHeight - 96) - tall - 8
+  const hits = (x: number, y: number) => boxes.some((box) => x < box.right + 4 && x + wide > box.left - 4 && y < box.bottom + 4 && y + tall > box.top - 4)
+  if (!hits(left, spot.t)) return spot
+  // (rings about it, a little further out each time: the first place on the screen that is clear)
+  for (let far = 16; far <= 480; far += 16) {
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, -1], [0, 1], [1, -1], [-1, -1], [1, 1], [-1, 1]] as const) {
+      const x = left + dx * far
+      const y = spot.t + dy * far
+      if (x < 8 || x > window.innerWidth - wide - 8 || y < 34 || y > foot) continue
+      if (!hits(x, y)) return { r: Math.round(window.innerWidth - x - wide), t: Math.round(y) }
+    }
+  }
+  return spot
 }
 
 /** Moves an app into the Dock, before the icon that is at `index` there now. */
