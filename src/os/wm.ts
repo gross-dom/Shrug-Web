@@ -4,6 +4,7 @@ import { APPS, APP_IDS, type AppId, type Size } from './apps'
 import { hideApps, showApps } from './apps-panel'
 import { focusFirst, focusLost } from './focus'
 import { shownFolder } from './folder-window'
+import { published } from './content'
 import { closed } from './reopen'
 import { lookAsLevel, mayOpen, settings } from './settings'
 import { createStore } from './store'
@@ -745,6 +746,11 @@ if (typeof window !== 'undefined') {
   // Settings has put an app out of someone's sight (saved; or, on the desk of the team member changing it, not yet):
   // its window is not left open for them
   settings.subscribe(putAwayHidden)
+  // Mail, asked for by the address before the server said what is published (os/held.ts; Dom, 8 Dec): it opens, or
+  // is turned away, once it has, if it is already known who is here
+  published.subscribe(() => {
+    if (published.get() && awaited?.id === 'mail' && account.get().status !== 'checking' && !logIn.get().open) admit()
+  })
   // Log In is put away: logged in, what was waited for opens; not logged in, it is waited for no longer
   logIn.subscribe(() => {
     if (!awaited) return

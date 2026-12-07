@@ -134,9 +134,12 @@ const unsound = COLLECTIONS.flatMap((list) => {
     // (a list inside a list: the sections are another list of the same app, and only a `ref` names one)
     if (field.kind === 'ref' && !(field.list && field.list !== list.id && collectionOf(field.list)?.app === list.app)) wrong.push(`${field.id}: filed under a list that is not one of its app's`)
     if (field.kind !== 'ref' && (field.list || field.none)) wrong.push(`${field.id}: a list on what is not filed under one`)
+    // (a field shown only for one kind of thing is shown by another field of the same thing)
+    if (field.when && !(field.when.field !== field.id && ids.includes(field.when.field))) wrong.push(`${field.id}: shown by a field it has not got`)
   }
   if (list.fields.filter((field) => field.kind === 'ref').length > 1) wrong.push('it is filed under more than one list')
   if (list.apart && !list.fields.some((field) => field.kind === 'ref')) wrong.push('listed apart from sections it has not got')
+  if (list.numbered && !list.fields.some((field) => field.kind === 'ref')) wrong.push('numbered among sections it has not got')
   if (list.under && !(list.under.list !== list.id && collectionOf(list.under.list)?.app === list.app && /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$/.test(list.under.item))) wrong.push('it is a section of a list that is not one of its app’s')
   return wrong.map((what) => `${list.id}: ${what}`)
 })
@@ -151,7 +154,23 @@ check('…and a new thing made for each is one it would keep, but for what is ne
   const filed = COLLECTIONS.flatMap((list) => list.fields.filter((field) => field.kind === 'ref').map((field) => `${list.id} under ${field.list}`))
   check('a thing filed under a section is kept with that section’s id, or with none; what is not an id is refused, and so is what is not words', kept('questions').items?.[0].folder === 'questions' && kept('n1x2y3').items?.[0].folder === 'n1x2y3' && kept('').items?.[0].folder === '' && 'problem' in kept('<b>') && 'problem' in kept('a b') && 'problem' in kept(7) && 'problem' in kept(null), JSON.stringify([kept('<b>'), kept(7)]))
   check('…and one kept before the list had sections is in the section a new thing begins in', kept(undefined).items?.[0].folder === 'questions' && rules.newItem(notes, 'n').folder === 'questions' && rules.itemsIn(notes, [{ id: 'a', question: 'Why?' }])[0].folder === 'questions', JSON.stringify(kept(undefined)))
-  check(`the lists that are filed under another’s sections are the ones meant (${filed.length})`, same(filed.sort(), ['finder.companies under finder.verticals', 'halloffame.posts under halloffame.categories', 'messages.lines under messages.conversations', 'notes.questions under notes.folders', 'wallpapers.pictures under wallpapers.sections'].sort()) && collectionOf('messages.testimonials').under?.item === 'group', filed.join('; '))
+  check(`the lists that are filed under another’s sections are the ones meant (${filed.length})`, same(filed.sort(), ['finder.companies under finder.verticals', 'halloffame.posts under halloffame.categories', 'mail.emails under mail.exchanges', 'messages.lines under messages.conversations', 'notes.questions under notes.folders', 'wallpapers.pictures under wallpapers.sections'].sort()) && collectionOf('messages.testimonials').under?.item === 'group', filed.join('; '))
+}
+
+// A numbered list (Mail's emails: Dom, 8 Dec, "Email 1, 2, 3 etc."): a thing is called by its place among its section's
+{
+  const emails = collectionOf('mail.emails')
+  const one = (id, exchange, from) => ({ id, shown: true, exchange, from, to: '', at: '', body: 'Words.' })
+  const list = [one('a.1', 'a', 'Niv'), one('b.1', 'b', 'Sam'), one('a.2', 'a', 'Sam'), one('a.3', 'a', '')]
+  check('a numbered thing is called by its place among its section’s, and by its title where its place is not known', rules.titleOf(emails, list[2], list) === 'Email 2' && rules.titleOf(emails, list[1], list) === 'Email 1' && rules.titleOf(emails, list[3], list) === 'Email 3' && rules.titleOf(emails, list[2]) === 'Sam' && rules.titleOf(emails, list[3]) === 'New email', JSON.stringify(list.map((item) => rules.titleOf(emails, item, list))))
+  const after = [list[0], list[1], { ...list[2], body: 'Other words.' }]
+  check('…History says one by its place and the line under it', same(rules.changesIn(emails, list, after), ['Changed “Email 2” (Sam)', 'Removed “Email 3”']), JSON.stringify(rules.changesIn(emails, list, after)))
+  const options = collectionOf('mail.options')
+  check('a list that is one thing is called by its name', rules.titleOf(options, rules.newItem(options, 'mail')) === 'Password' && rules.newItem(options, 'mail').asks === true)
+  const exchanges = collectionOf('mail.exchanges')
+  const field = (id) => exchanges.fields.find((one) => one.id === id)
+  const niv = { ...rules.newItem(exchanges, 'x'), shelf: 'niv' }
+  check('a field for one kind of thing is in the form for that kind, or where it holds something', rules.inForm(field('ledTo'), niv) && !rules.inForm(field('source'), niv) && rules.inForm(field('source'), { ...niv, source: 'Published' }) && rules.inForm(field('source'), { ...niv, shelf: 'fame' }) && !rules.inForm(field('led'), { ...niv, shelf: 'fame' }) && rules.inForm(field('subject'), niv))
 }
 
 // What the site was built with, as the desk says it on a first save, and the things the checks save

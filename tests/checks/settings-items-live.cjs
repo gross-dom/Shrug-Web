@@ -11,7 +11,9 @@
 // nowhere until Save; Save sends the list whole with the version it was made from, and what the site was built
 // with the first time a list is saved; what comes back is what is shown, History with it; a save the server
 // did not keep is said plainly (somebody else saved first; a thing that does not fit; nowhere to keep it; no
-// answer), and nothing typed is lost by it; and Put Back asks the server what the list held before.
+// answer), and nothing typed is lost by it; and Put Back asks the server what the list held before. And Mail
+// (Dom, 8 Dec: "I don't actually see the Mail app"): the team's while every exchange is a placeholder, anyone's once
+// one the team has saved is real, and a visitor is never shown a placeholder.
 //
 // It wants a live build, which `npm run build` does not make:
 //   VITE_ACCOUNT=live npx vite build --outDir /tmp/shrug-live --emptyOutDir
@@ -278,6 +280,41 @@ function server() {
   const readAsks = api.asked.filter((a) => a.name === 'notion').map((a) => decodeURIComponent(a.query))
   check('…each added page was asked for once in the visit, by its link, and nothing else was asked of the server for Notepad', same(readAsks.sort(), [`?page=${OURS}`, `?page=${GONE}`].sort()), JSON.stringify(readAsks))
   check('Notepad’s pages: no errors on the console', real(t.errors).filter((e) => !/\/api\/notion/.test(e)).length === 0, real(t.errors).slice(0, 4).join(' | '))
+  await t.ctx.close()
+
+  // ======== Mail (Dom, 8 Dec: "I don't actually see the Mail app. Has it gone?"). On the live site Mail is Shrug's
+  // team's, placeholders and all, while every exchange it shows is a placeholder; anyone else has it once one is
+  // real, as the team has saved it, and is never shown one that is still a placeholder
+  const MAILW = WIN('mail')
+  const docked = (p) => p.evaluate(() => [...document.querySelectorAll('.dock [data-dock-item]')].map((b) => b.dataset.dockApp))
+  const mailOpen = (p) => p.evaluate((M) => !!document.querySelector(`${M}[data-open]`), MAILW)
+  const mailRows = (p) => p.evaluate((M) => [...document.querySelectorAll(`${M} .ml-row`)].map((row) => row.id), MAILW)
+  api = server()
+  t = await open(api, 'still&empty&open=mail')
+  p = t.page
+  check('a visitor, while every exchange is a placeholder: no Mail in the Dock, and an address that opens it does not', !(await docked(p)).includes('mail') && (await docked(p)).includes('notes') && !(await mailOpen(p)), JSON.stringify(await docked(p)))
+  await t.ctx.close()
+  api = server()
+  api.who = 'owner'
+  t = await open(api, 'still&empty&open=mail')
+  p = t.page
+  await A.unlockMail(p)
+  await p.waitForTimeout(600)
+  check('Shrug’s team: Mail is in the Dock where it always is, and opens on every exchange, placeholders and all', (await docked(p)).join(' ').includes('notes mail workspace') && (await mailOpen(p)) && (await mailRows(p)).length === 20, JSON.stringify({ dock: await docked(p), rows: (await mailRows(p)).length }))
+  check('Shrug’s team’s Mail: no errors on the console', real(t.errors).length === 0, real(t.errors).slice(0, 4).join(' | '))
+  await t.ctx.close()
+  // One exchange made real, and saved by the team
+  const exchange = (id, from, subject) => ({ id, shown: true, subject, from, first: 'Hello.', shelf: 'niv', date: '2026-11-20', led: 'Intro', ledTo: '', source: '', sourceLink: '', locked: false, people: `${from}\nNiv, Shrug` })
+  const email = (id, of, from, body) => ({ id, shown: true, exchange: of, from, to: 'Niv', at: '2026-11-20 10:00', body })
+  api = server()
+  api.lists = { 'mail.exchanges': [exchange('a-real-one', 'Sam Example', 'An exchange that is real'), exchange('exchange-1', '[Founder 01]', 'Intro: [Founder] and [Investor]')], 'mail.emails': [email('a-real-one.1', 'a-real-one', 'Sam Example', 'A real email.'), email('exchange-1.1', 'exchange-1', '[Founder 01]', '[First line of the earlier email.]')] }
+  api.versions = { 'mail.exchanges': 1, 'mail.emails': 1 }
+  t = await open(api, 'still&empty&open=mail')
+  p = t.page
+  await A.unlockMail(p)
+  await p.waitForTimeout(600)
+  check('a visitor, once an exchange is real: Mail is in the Dock, and opens on the real one alone, never on a placeholder', (await docked(p)).includes('mail') && (await mailOpen(p)) && same(await mailRows(p), ['mail-a-real-one']), JSON.stringify({ dock: await docked(p), rows: await mailRows(p) }))
+  check('a visitor’s Mail: no errors on the console', real(t.errors).length === 0, real(t.errors).slice(0, 4).join(' | '))
   await t.ctx.close()
 
   await browser.close()

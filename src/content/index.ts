@@ -2,7 +2,7 @@ import { begin, register } from '../os/content'
 import { companies, verticals } from './finder'
 import { categories, halloffame, voices } from './halloffame'
 import { investorsDone, investorsFirst, investorsIntro, investorsLast, investorsNew, investorsReturning } from './investors'
-import { mail } from './mail'
+import { mail, mailEmails, mailOptions } from './mail'
 import { conversations, lines, messages } from './messages'
 import { modretro } from './modretro'
 import { netflix } from './netflix'
@@ -53,8 +53,10 @@ const ADAPTERS = [
   investorsLast,
   investorsDone,
   write,
+  mailOptions,
   mail,
   notepad,
+  mailEmails,
 ]
 
 for (const adapter of ADAPTERS) register(adapter)

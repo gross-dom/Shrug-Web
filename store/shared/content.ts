@@ -59,6 +59,9 @@ export interface Field {
    * Or, given another field's id, only where that field holds something (a message that was a post on X: whether
    * it is shown as one). */
   quiet?: boolean | string
+  /** The form shows it only where another field of the thing is so, or where it holds something: a field for one
+   * kind of thing alone (where a Hall of Fame email was made public; Dom, 8 Dec: "Simplify"). */
+  when?: { field: string; is: Value }
   /** What a new thing begins with here, where an empty field would be no use to begin from (a number, a choice). */
   start?: Value
   /** It is here to tell the thing by, and is not set in Settings: the form shows it as plain words. (Only for a
@@ -112,6 +115,8 @@ export interface Collection {
   name: string
   /** One of them, in a sentence: "question". */
   one: string
+  /** Several of them, in a sentence, where that is not its name: "emails" (its name is "Email Contents"). */
+  many?: string
   fields: readonly Field[]
   /** The field a row in the list is named by. */
   title: string
@@ -140,6 +145,10 @@ export interface Collection {
    * editable"). Settings draws its fields in the app's pane as a box of their own, with no row to open, add,
    * hide or delete. It says `most: 1`, `least: 1` and `closed` as well, so that nothing else can make it more. */
   single?: boolean
+  /** Its things are called by their place among the things filed under the same section, as they stand: "Email 1",
+   * "Email 2" (Dom, 8 Dec: "Break this out into individual emails … Email 1, 2, 3 etc."). `title` is then what
+   * a thing is called where its place is not known. */
+  numbered?: boolean
 }
 
 export type Value = string | number | boolean
@@ -306,8 +315,28 @@ export function itemsIn(collection: Collection, raw: unknown): Item[] | null {
   return items
 }
 
-/** What a thing is called in a sentence: its title, or what it is where it has none yet. */
-export const titleOf = (collection: Collection, item: Item) => String(item[collection.title] ?? '').trim() || `New ${collection.one}`
+/** What a thing is called in a sentence: its title, or what it is where it has none yet. A list that is one thing
+ * is called by its name; a numbered one's thing, given the list it is in, by its place among its section's. */
+export function titleOf(collection: Collection, item: Item, among?: readonly Item[]): string {
+  if (collection.single) return collection.name
+  if (collection.numbered && among) {
+    const ref = refOf(collection)
+    const place = among.filter((one) => !ref || one[ref.id] === item[ref.id]).findIndex((one) => one.id === item.id)
+    if (place >= 0) return `${collection.one.charAt(0).toUpperCase()}${collection.one.slice(1)} ${place + 1}`
+  }
+  return String(item[collection.title] ?? '').trim() || `New ${collection.one}`
+}
+
+/** Whether the form shows a field of a thing: not one that is `quiet`, or for another kind of thing (`when`), and
+ * holds nothing yet. (One quiet by another field's id is shown where that field holds something.) */
+export const inForm = (field: Field, item: Item) => {
+  const holds = item[field.id] !== undefined && item[field.id] !== emptyOf(field)
+  if (field.when && item[field.when.field] !== field.when.is) return holds
+  if (!field.quiet) return true
+  if (typeof field.quiet !== 'string') return holds
+  const by = item[field.quiet]
+  return by !== '' && by !== false && by !== undefined
+}
 
 const same = (a: Item, b: Item, fields: readonly Field[]) => fields.every((field) => a[field.id] === b[field.id])
 
@@ -317,14 +346,20 @@ export function changesIn(collection: Collection, before: readonly Item[], after
   const was = new Map(before.map((item) => [item.id, item]))
   const is = new Map(after.map((item) => [item.id, item]))
   const said: string[] = []
+  // (a numbered thing is said by its place, and the line under it: “Email 2” (Niv))
+  const named = (item: Item, among: readonly Item[]) => {
+    const title = titleOf(collection, item, among)
+    const line = collection.numbered && collection.line ? String(item[collection.line] ?? '').trim() : ''
+    return line ? `“${title}” (${line})` : `“${title}”`
+  }
   for (const item of after) {
     const old = was.get(item.id)
-    const title = `“${titleOf(collection, item)}”`
+    const title = named(item, after)
     if (!old) said.push(`Added ${title}`)
     else if (!same(old, item, collection.fields)) said.push(`Changed ${title}`)
     else if (old.shown !== item.shown) said.push(`${item.shown ? 'Showed' : 'Hid'} ${title}`)
   }
-  for (const item of before) if (!is.has(item.id)) said.push(`Removed “${titleOf(collection, item)}”`)
+  for (const item of before) if (!is.has(item.id)) said.push(`Removed ${named(item, before)}`)
   const kept = (list: readonly Item[], other: Map<string, Item>) => list.filter((item) => other.has(item.id)).map((item) => item.id).join(' ')
   if (kept(before, is) !== kept(after, was)) said.push('Re-arranged')
   return said

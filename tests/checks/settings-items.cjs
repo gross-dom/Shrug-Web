@@ -11,7 +11,9 @@
 // what changed in words; what is saved is what a visitor is then shown, without what is hidden; Put Back
 // stages the list as it was before a save; what an app shows is an Editor's to change as well as an Owner's;
 // an app with no list says so; and every list there is has both its halves, and is read from its app, drawn
-// back over it and read again without losing anything.
+// back over it and read again without losing anything. And Mail's (Dom, 8 Dec): a Password switch that, off, lets
+// Mail open with no door; an exchange's emails as a list of their own, Email 1, 2, 3, added to, moved and deleted
+// as any list's things are; the fields of an exchange that are for one shelf alone; and what an empty field shows.
 // (This is the demo: what is saved is kept in the browser that saved it. On the real site it is the server's
 // to keep: settings-live.cjs holds that, on a live build, and store/tests/content.mjs holds the server.)
 //   node settings-items.cjs http://127.0.0.1:4306/
@@ -340,7 +342,8 @@ function aPdf(words) {
   check('Select All ticks every row, and is then not offered', picks.ids.length === left.length && same(picks.buttons, ['Deselect', 'Delete…']), JSON.stringify(picks.buttons))
   await p.locator(`${BOX} [data-sets-none]`).click(); await p.waitForTimeout(250)
   picks = await ticked(p)
-  check('Deselect unticks them all, and Add is back (alone: Notes had Import PDF… beside it until 8 Dec)', picks.ids.length === 0 && picks.count === String(left.length) && same(picks.buttons, ['Add note']), JSON.stringify(picks))
+  // (Import PDF… was beside it until 8 Dec: Dom, "Remove Import PDF")
+  check('Deselect unticks them all, and Add is back', picks.ids.length === 0 && picks.count === String(left.length) && same(picks.buttons, ['Add note']), JSON.stringify(picks))
   // (several moved together: the third and the fifth, taken hold of by one of them, dropped above the first)
   await tick(p, left[2].id)
   await tick(p, left[4].id)
@@ -509,6 +512,93 @@ function aPdf(words) {
   check('one added for Logged in says so under it, and is at once what the team member at the window, who is logged in, is asked first', same(firstRows, ['Everyone', 'Logged in']) && inWin === 'Accredited Investors Only' && firstAsked === 'A check’s first question for the logged in', JSON.stringify({ firstRows, inWin, firstAsked }))
   check('…and the investors’ pane passes axe', (await axe(p)).length === 0, (await axe(p)).join(' | '))
   check('Accredited Investors Only’s lists: no errors on the console', A.wrong(t).length === 0, A.wrong(t).slice(0, 4).join(' | '))
+  await t.ctx.close()
+
+  // ---- Mail (Dom, 8 Dec): its password can be turned off ("Mail has a password. Add an option to remove it."); an
+  // exchange's emails are a list of their own, a row each, Email 1, 2, 3 ("Break this out into individual emails …
+  // Email 1, 2, 3 etc. Simplify."), headed Email Contents ("Change "Emails" to "Email Contents""); and an empty field
+  // shows, in grey, what goes there, in the words of the template's "Intro: [Founder] and [Investor]"
+  t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty' })
+  p = t.page
+  await logIn(p, TEAM)
+  await fromSheet(p)
+  await pane(p, 'mail')
+  const MAILW = WIN('mail')
+  const XS = `${W} [data-sets-list="mail.exchanges"]`
+  const EMAILS = `${ITEM} [data-sets-list="mail.emails"]`
+  const formOf = (p) => p.evaluate((ITEM) => ({ h: document.querySelector(`${ITEM} h2`)?.textContent.trim(), fields: [...document.querySelectorAll(`${ITEM} [data-sets-field]`)].filter((el) => !el.closest('[data-sets-list]')).map((el) => el.dataset.setsField), values: Object.fromEntries([...document.querySelectorAll(`${ITEM} [data-sets-field]`)].filter((el) => !el.closest('[data-sets-list]')).map((el) => [el.dataset.setsField, el.getAttribute('role') === 'switch' ? el.getAttribute('aria-checked') : (el.value ?? el.textContent)])), holders: Object.fromEntries([...document.querySelectorAll(`${ITEM} [data-sets-field][placeholder]`)].map((el) => [el.dataset.setsField, el.placeholder])), contents: document.querySelector(`${ITEM} [data-sets-list="mail.emails"] .sets-sub`)?.textContent.trim() ?? null }), ITEM)
+  const emailRows = (p) => p.evaluate((EMAILS) => [...document.querySelectorAll(`${EMAILS} [data-sets-item]`)].map((row) => `${row.querySelector('.sets-item__title').textContent.trim()} / ${row.querySelector('.sets-item__line')?.textContent.trim() ?? ''}`), EMAILS)
+  const single = await p.evaluate((W) => { const box = document.querySelector(`${W} [data-sets-single="mail.options"]`); const sw = box?.querySelector('[data-sets-field="asks"]'); return box ? { head: box.querySelector('.sets-sub').textContent.trim(), name: sw.closest('.sets-row').querySelector('.sets-row__name').firstChild.textContent.trim(), hint: box.querySelector('.sets-field__under')?.textContent.trim(), on: sw.getAttribute('aria-checked'), rows: box.querySelectorAll('[data-sets-item]').length } : null }, W)
+  check('Mail’s pane has a box of its own, Password, with one switch, Ask for a password, on as built, and no row to open, add or hide', single?.head === 'Password' && single.name === 'Ask for a password' && single.hint === 'Off, Mail opens without one.' && single.on === 'true' && single.rows === 0, JSON.stringify(single))
+  const xRows = await p.evaluate((XS) => [...document.querySelectorAll(`${XS} > .sets-box > [data-sets-item]`)].map((row) => `${row.querySelector('.sets-item__title').textContent.trim()} / ${row.querySelector('.sets-item__line')?.textContent.trim() ?? ''}`), XS)
+  check('…and its exchanges, twenty, each saying how many emails it holds', xRows.length === 20 && xRows[0] === 'Intro: [Founder] and [Investor] / 4 emails', JSON.stringify(xRows.slice(0, 2)))
+  await p.locator(`${XS} [data-sets-item="exchange-1"] .sets-item__open`).click(); await p.waitForSelector(`${ITEM}[data-sets-editing="exchange-1"]`, { timeout: 5000 }); await p.waitForTimeout(300)
+  let mform = await formOf(p)
+  check('an exchange’s pane reads simply: Subject, From, First line, Under, Date, Led to, What happened, the lock, Who was in it; where it was made public is for Hall of Fame, and is not there', same(mform.fields, ['subject', 'from', 'first', 'shelf', 'date', 'led', 'ledTo', 'locked', 'people', 'shown']) && mform.h === 'Intro: [Founder] and [Investor]', JSON.stringify(mform.fields))
+  check('…then its Email Contents: Email 1 to Email 4, oldest first, each with who it is from under it', mform.contents === 'Email Contents' && same(await emailRows(p), ['Email 1 / [Founder 01]', 'Email 2 / Niv', 'Email 3 / Niv', 'Email 4 / [Founder]']), JSON.stringify({ contents: mform.contents, rows: await emailRows(p) }))
+  await p.locator(`${ITEM} select[data-sets-field="shelf"]`).selectOption('fame'); await p.waitForTimeout(400)
+  mform = await formOf(p)
+  check('…filed under Hall of Fame, it asks where it was made public; what it led to stays while it still holds words, so nothing is lost out of sight', same(mform.fields, ['subject', 'from', 'first', 'shelf', 'date', 'led', 'ledTo', 'source', 'sourceLink', 'locked', 'people', 'shown']), JSON.stringify(mform.fields))
+  await p.locator(`${ITEM} select[data-sets-field="shelf"]`).selectOption('niv'); await p.waitForTimeout(400)
+  await p.locator(`${EMAILS} [data-sets-item="exchange-1.3"] .sets-item__open`).click(); await p.waitForSelector(`${ITEM}[data-sets-editing="exchange-1.3"]`, { timeout: 5000 }); await p.waitForTimeout(300)
+  mform = await formOf(p)
+  check('an email opens as a pane of its own, called by its place: From, To, Sent, and the email itself, its paragraphs a blank line apart', mform.h === 'Email 3' && same(mform.fields, ['exchange', 'from', 'to', 'at', 'body', 'shown']) && mform.values.from === 'Niv' && mform.values.to === '[Founder], [Founder 01]' && mform.values.at === '2026-11-18 09:14' && mform.values.body === '[The email, as written. Addresses and personal details are removed.]\n\n[Second paragraph.]' && mform.values.exchange === 'exchange-1', JSON.stringify(mform))
+  await p.locator(`${ITEM} .sets-back`).click(); await p.waitForSelector(`${ITEM}[data-sets-editing="exchange-1"]`, { timeout: 5000 }); await p.waitForTimeout(300)
+  // A new email: Add email, at the foot, Email 5, its empty fields showing what goes there
+  await p.locator(`${EMAILS} [data-sets-add]`).click(); await p.waitForTimeout(500)
+  mform = await formOf(p)
+  const BODY = '[The email, as written. Addresses and personal details are removed.]\n\n[Second paragraph.]'
+  check('Add email opens a new one, Email 5, empty, each field showing in grey what goes there, in the words of the template’s first exchange', mform.h === 'Email 5' && mform.values.from === '' && mform.values.body === '' && mform.holders.from === 'Niv' && mform.holders.to === '[Founder], [Founder 01]' && mform.holders.at === '2026-11-18 09:14' && mform.holders.body === BODY && mform.values.exchange === 'exchange-1', JSON.stringify(mform))
+  // (the grey words of an email, and of who was in an exchange, are lines: real line breaks, which Safari draws as lines too)
+  check('…the grey words of the email itself are its two paragraphs, a blank line apart', /\n\n/.test(mform.holders.body), JSON.stringify(mform.holders.body))
+  const bodyLines = await p.evaluate((ITEM) => getComputedStyle(document.querySelector(`${ITEM} textarea[data-sets-field="body"]`)).whiteSpace, ITEM)
+  check('…and they are drawn as lines, not run together (base.css unsets a textarea’s own way)', bodyLines === 'pre-wrap', bodyLines)
+  await type(p, 'from', 'Sam')
+  await type(p, 'body', 'A new email.\n\nIts second paragraph.')
+  await p.locator(`${ITEM} .sets-back`).click(); await p.waitForSelector(`${ITEM}[data-sets-editing="exchange-1"]`, { timeout: 5000 }); await p.waitForTimeout(300)
+  check('…it is the fifth row, Email 5, from Sam', same(await emailRows(p), ['Email 1 / [Founder 01]', 'Email 2 / Niv', 'Email 3 / Niv', 'Email 4 / [Founder]', 'Email 5 / Sam']), JSON.stringify(await emailRows(p)))
+  // In Mail, at once
+  await p.locator(`${ITEM} .sets-btn`, { hasText: 'Open Mail' }).click()
+  await A.unlockMail(p)
+  await p.waitForSelector(`${MAILW} #mail-exchange-1`, { timeout: 10000 })
+  await p.locator(`${MAILW} #mail-exchange-1`).click(); await p.waitForTimeout(800)
+  const inMail = () => p.evaluate((M) => [...document.querySelectorAll(`${M} .ml-msgs .ml-msg`)].map((one) => one.textContent.replace(/\s+/g, ' ').trim()), MAILW)
+  let mthread = await inMail()
+  check('the new email is in Mail at once, the last of the conversation’s five', mthread.length === 5 && /^Sam/.test(mthread[4]) && /A new email\./.test(mthread[4]), JSON.stringify(mthread.map((one) => one.slice(0, 40))))
+  // (Mail closed again, so that Settings is in front)
+  await p.locator(`${MAILW} .wf__light[data-kind="close"]`).click(); await p.waitForTimeout(700)
+  await p.locator(`${EMAILS} [data-sets-item="exchange-1.4"] [data-sets-down]`).click(); await p.waitForTimeout(600)
+  check('its arrows move an email: the rows are numbered again by their place', same(await emailRows(p), ['Email 1 / [Founder 01]', 'Email 2 / Niv', 'Email 3 / Niv', 'Email 4 / Sam', 'Email 5 / [Founder]']), JSON.stringify(await emailRows(p)))
+  await p.locator(`${EMAILS} [data-sets-item="exchange-1.1"] [data-sets-x]`).click(); await p.waitForTimeout(300)
+  const askedX = await asking(p)
+  await p.locator(`${ASK} [data-sets-ask-yes]`).click(); await p.waitForTimeout(500)
+  check('its x deletes an email, asked first by its place; the rest are numbered again', askedX?.title === 'Delete “Email 1”?' && same(await emailRows(p), ['Email 1 / Niv', 'Email 2 / Niv', 'Email 3 / Sam', 'Email 4 / [Founder]']), JSON.stringify({ askedX, rows: await emailRows(p) }))
+  // The password, off
+  await p.locator(`${ITEM} .sets-back`).click(); await p.waitForSelector(XS, { timeout: 5000 }); await p.waitForTimeout(300)
+  await p.locator(`${W} [data-sets-single="mail.options"] [data-sets-field="asks"]`).click(); await p.waitForTimeout(400)
+  check('the Password switch, turned off, is a change waiting to be saved', (await p.locator(`${W} [data-sets-single="mail.options"] [data-sets-field="asks"]`).getAttribute('aria-checked')) === 'false' && /changes? not saved/.test((await unsavedBar(p)) ?? ''), String(await unsavedBar(p)))
+  await p.locator(`${W} [data-sets-save]`).click(); await p.waitForTimeout(900)
+  const keptMail = await kept(p)
+  check('Save keeps both lists and the switch: each email its own thing, filed under its exchange', keptMail?.saved?.['mail.options']?.[0]?.asks === false && keptMail.saved['mail.emails'].filter((one) => one.exchange === 'exchange-1').map((one) => one.from).join() === 'Niv,Niv,Sam,[Founder]' && !('mail.exchanges' in keptMail.saved), JSON.stringify(keptMail?.saved?.['mail.options']))
+  await pane(p, 'history'); await p.waitForTimeout(300)
+  const mailPast = await saves(p)
+  check('History says what changed in words: an email by its place and who it is from, and the password', mailPast.some((line) => /^Mail Email Contents: .*Added “Email 3” \(Sam\)/.test(line) && /Removed “Email 1” \(\[Founder 01\]\)/.test(line)) && mailPast.some((line) => /^Mail Password: Changed “Password”/.test(line)), JSON.stringify(mailPast))
+  check('Mail’s lists: no errors on the console', A.wrong(t).length === 0, A.wrong(t).slice(0, 4).join(' | '))
+  await t.ctx.close()
+  // What was saved is what a visitor has: Mail opens with no password, on the inbox
+  t = await A.open(browser, { device: 'desktop', base: BASE, goto: false })
+  await t.ctx.addInitScript(([key, value]) => { if (!localStorage.getItem(key)) localStorage.setItem(key, value) }, [KEPT, JSON.stringify(keptMail)])
+  p = t.page
+  await p.goto(`${BASE}?still&empty&open=mail`, { waitUntil: 'load', timeout: 90000 })
+  await p.waitForSelector(`${MAILW}[data-open] :is(.ml-gate, .ml)`, { timeout: 15000 }); await p.waitForTimeout(600)
+  const door = await p.evaluate((M) => ({ gate: !!document.querySelector(`${M} .ml-gate`), rows: document.querySelectorAll(`${M} .ml-row`).length }), MAILW)
+  check('a visitor, with the password turned off: Mail opens straight on its inbox, with no door', !door.gate && door.rows === 20, JSON.stringify(door))
+  // (that exchange is locked, for whoever is logged in: logged in, it is read)
+  await logIn(p, TEAM)
+  await p.locator(`${MAILW} #mail-exchange-1`).click(); await p.waitForTimeout(800)
+  mthread = await inMail()
+  check('…and, logged in (it is locked), the conversation is its saved emails, in their order', mthread.length === 4 && /^Sam/.test(mthread[2]) && /A new email\./.test(mthread[2]), JSON.stringify(mthread.map((one) => one.slice(0, 40))))
+  check('a visitor’s Mail: no errors on the console', A.wrong(t).length === 0, A.wrong(t).slice(0, 4).join(' | '))
   await t.ctx.close()
 
   await browser.close()

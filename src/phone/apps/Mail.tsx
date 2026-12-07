@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { Check, Ellipsis, Eye, EyeOff, Inbox, Lock, Mail as MailGlyph, Star } from 'lucide-react'
-import { EXCHANGES, SPLITS, type Exchange } from '../../data/mail'
+import { SPLITS, type Exchange } from '../../data/mail'
 import { DEMO } from '../../data/site'
-import { account, askLogIn } from '../../os/account'
+import { account, askLogIn, isTeam } from '../../os/account'
+import { readable } from '../../os/held'
 import { formatter } from '../../os/dates'
-import { mail, mailLock, markDone, markUnread, openExchange, pickSplit, star, unlockMail, type MailSplit } from '../../os/mail'
+import { mail, mailAsks, mailLock, markDone, markUnread, openExchange, pickSplit, star, unlockMail, type MailSplit } from '../../os/mail'
 import { addressable, addressOf, linkTo, spotOfPlace } from '../../os/place'
 import { useStore } from '../../os/store'
 import { LOGIN, LogInSheet } from '../LogIn'
@@ -121,8 +122,10 @@ function Locked() {
 function List() {
   const { split, done, starred, unread } = useStore(mail, (s) => s)
   const shut = useShut()
-  const rows = EXCHANGES.filter((x) => under(x, split, done, starred))
-  const count = (id: MailSplit) => EXCHANGES.filter((x) => under(x, id, done, starred)).length
+  // (on the live site, an exchange that is still a placeholder is Shrug's team's alone to see: os/held.ts)
+  const exchanges = readable(useStore(account, isTeam))
+  const rows = exchanges.filter((x) => under(x, split, done, starred))
+  const count = (id: MailSplit) => exchanges.filter((x) => under(x, id, done, starred)).length
   // (the splits, and Starred once anything is, as the desk's bar has them)
   const splits: { id: MailSplit; label: string }[] = [...SPLITS, ...(starred.length || split === 'starred' ? [{ id: 'starred' as const, label: 'Starred' }] : [])]
   // (the last of Done brought back to the inbox: Done is no longer a place to be, as on the desk)
@@ -212,8 +215,8 @@ function List() {
           })}
         </ul>
       ) : (
-        <Empty title={split === 'done' ? 'Nothing Is Done' : split === 'starred' ? 'Nothing Is Starred' : split === 'fame' && !EXCHANGES.some((x) => x.shelf === 'fame') ? 'Nothing Here Yet' : 'Nothing Here'}>
-          {split === 'fame' && !EXCHANGES.some((x) => x.shelf === 'fame') ? null : split === 'done' || split === 'starred' ? null : 'Every one of these is in Done.'}
+        <Empty title={split === 'done' ? 'Nothing Is Done' : split === 'starred' ? 'Nothing Is Starred' : split === 'fame' && !exchanges.some((x) => x.shelf === 'fame') ? 'Nothing Here Yet' : 'Nothing Here'}>
+          {split === 'fame' && !exchanges.some((x) => x.shelf === 'fame') ? null : split === 'done' || split === 'starred' ? null : 'Every one of these is in Done.'}
         </Empty>
       )}
     </Screen>
@@ -337,12 +340,15 @@ function Heading({ x, starred }: { x: Exchange; starred: boolean }) {
 export function MailApp() {
   // Nothing of Mail is shown until its password is given (os/mail.ts, the lock), whichever way it was opened
   const open = useStore(mailLock, (s) => s.open)
+  // (unless the team has said in Settings that Mail asks for none)
+  const asks = useStore(mailAsks, (on) => on)
+  const team = useStore(account, isTeam)
   return (
     <>
-      {open ? (
+      {open || !asks ? (
         <NavStack key="mail">
           {(view) => {
-            const x = view?.startsWith(VIEW) ? EXCHANGES.find((one) => one.id === view.slice(VIEW.length)) : null
+            const x = view?.startsWith(VIEW) ? readable(team).find((one) => one.id === view.slice(VIEW.length)) : null
             return x ? <Conversation x={x} /> : <List />
           }}
         </NavStack>

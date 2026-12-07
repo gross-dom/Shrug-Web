@@ -1,8 +1,26 @@
 import type { Collection } from '../content.js'
 
-/** Mail: its exchanges (the desk's src/data/mail.ts), each a thread of emails, read and nothing more. The people in
- * it and the emails themselves are typed in a plain form the desk reads (src/content/mail.ts), which the hints say. */
+/** Mail: whether it asks for its password; its exchanges (the desk's src/data/mail.ts); and the emails of each, one
+ * to a row, filed under their exchange, oldest first (Dom, 8 Dec: "Break this out into individual emails to reduce
+ * the likelihood of formatting issues. Email 1, 2, 3 etc. Simplify."). No addresses or personal details. What
+ * the empty fields show is the template's first exchange, "Intro: [Founder] and [Investor]", in its own words (the
+ * desk's src/data/mail.ts; an email's, its third, Niv's, which has two paragraphs) (Dom, 8 Dec: "Add fake contents
+ * to change in the background of the "Who was in it" and "Emails" boxes, to make it obvious what information goes
+ * where"). A placeholder on several lines is set with real line breaks, which Safari draws as lines. */
 export const MAIL: Collection[] = [
+  {
+    id: 'mail.options',
+    app: 'mail',
+    name: 'Password',
+    one: 'setting',
+    title: 'asks',
+    single: true,
+    most: 1,
+    least: 1,
+    closed: true,
+    // (Dom, 8 Dec: "Mail has a password. Add an option to remove it.")
+    fields: [{ id: 'asks', name: 'Ask for a password', kind: 'switch', start: true, hint: 'Off, Mail opens without one.' }],
+  },
   {
     id: 'mail.exchanges',
     app: 'mail',
@@ -11,11 +29,11 @@ export const MAIL: Collection[] = [
     title: 'subject',
     line: 'from',
     most: 80,
-    note: 'In the order All lists them: as the site was built, newest first. An exchange whose words are in [square brackets] is a placeholder, and while every one is, the live site has no Mail.',
+    note: 'Newest first. While every exchange is a placeholder, in [square brackets], only Shrug’s team sees Mail.',
     fields: [
-      { id: 'subject', name: 'Subject', kind: 'text', max: 140, required: true },
-      { id: 'from', name: 'From', kind: 'text', max: 80, required: true, hint: 'Who it is from, as the inbox’s row says it.' },
-      { id: 'first', name: 'First line', kind: 'text', max: 200, hint: 'The first line of the newest email, as the inbox’s row shows it.' },
+      { id: 'subject', name: 'Subject', kind: 'text', max: 140, required: true, placeholder: 'Intro: [Founder] and [Investor]' },
+      { id: 'from', name: 'From', kind: 'text', max: 80, required: true, placeholder: '[Founder 01]' },
+      { id: 'first', name: 'First line', kind: 'text', max: 200, placeholder: '[First line of the email, as written.]', hint: 'Of the newest email.' },
       {
         id: 'shelf',
         name: 'Under',
@@ -25,11 +43,12 @@ export const MAIL: Collection[] = [
           { id: 'fame', name: 'Hall of Fame' },
         ],
       },
-      { id: 'date', name: 'Date', kind: 'text', max: 10, required: true, placeholder: '2026-11-18', hint: 'The day of the newest email, as year-month-day: 2026-11-18. It is not shown until it is one.' },
+      { id: 'date', name: 'Date', kind: 'text', max: 10, required: true, placeholder: '2026-11-18', hint: 'Of the newest email.' },
       {
         id: 'led',
         name: 'Led to',
         kind: 'choice',
+        when: { field: 'shelf', is: 'niv' },
         choices: [
           { id: 'none', name: 'Nothing said' },
           { id: 'Investment', name: 'Investment' },
@@ -37,21 +56,30 @@ export const MAIL: Collection[] = [
           { id: 'Hire', name: 'Hire' },
           { id: 'Drop', name: 'Drop' },
         ],
-        hint: 'Niv’s Emails alone: the tag on its row.',
       },
-      { id: 'ledTo', name: 'What happened', kind: 'text', max: 200, hint: 'Niv’s Emails alone, with what it led to: one line on what happened because of it, and how soon.' },
-      { id: 'source', name: 'Where it was made public', kind: 'text', max: 160, hint: 'Hall of Fame alone: “Published by …, 2005”. Shown with the page below, when both are given.' },
-      { id: 'sourceLink', name: 'The page it was made public on', kind: 'link', placeholder: 'https://…' },
-      { id: 'locked', name: 'Only for someone logged in', kind: 'switch', hint: 'Anyone else sees who it is from and its subject, with a lock, and is asked to log in to read it.' },
-      { id: 'people', name: 'Who was in it', kind: 'long', max: 1000, hint: 'One to a line: a name, a comma, and where they are from (“Niv, Shrug”).' },
-      {
-        id: 'emails',
-        name: 'Emails',
-        kind: 'long',
-        max: 20000,
-        required: true,
-        hint: 'Oldest first, with a line “---” between one email and the next. Each begins with its lines “From: …”, “To: …” and “At: 2026-11-18 09:14” (the day and the time it was sent: left out, the exchange’s date; the time left out, noon), then its paragraphs, a blank line between them. No addresses or personal details.',
-      },
+      { id: 'ledTo', name: 'What happened', kind: 'text', max: 200, placeholder: '[One line: what happened because of this exchange, and how soon.]', when: { field: 'shelf', is: 'niv' } },
+      { id: 'source', name: 'Where it was made public', kind: 'text', max: 160, placeholder: 'Published by …, 2005', when: { field: 'shelf', is: 'fame' } },
+      { id: 'sourceLink', name: 'The page it was made public on', kind: 'link', placeholder: 'https://…', when: { field: 'shelf', is: 'fame' } },
+      { id: 'locked', name: 'Only for someone logged in', kind: 'switch' },
+      { id: 'people', name: 'Who was in it', kind: 'long', max: 1000, placeholder: 'Niv, Shrug\n[Founder], [Company]\n[Founder 01], [Firm]', hint: 'One to a line: a name, a comma, where they are from.' },
+    ],
+  },
+  {
+    id: 'mail.emails',
+    app: 'mail',
+    name: 'Email Contents',
+    one: 'email',
+    many: 'emails',
+    title: 'from',
+    line: 'from',
+    numbered: true,
+    most: 900,
+    fields: [
+      { id: 'exchange', name: 'Exchange', kind: 'ref', list: 'mail.exchanges' },
+      { id: 'from', name: 'From', kind: 'text', max: 80, placeholder: 'Niv' },
+      { id: 'to', name: 'To', kind: 'text', max: 200, placeholder: '[Founder], [Founder 01]' },
+      { id: 'at', name: 'Sent', kind: 'text', max: 16, placeholder: '2026-11-18 09:14', hint: 'Left empty, the exchange’s date at noon.' },
+      { id: 'body', name: 'Email', kind: 'long', max: 6000, placeholder: '[The email, as written. Addresses and personal details are removed.]\n\n[Second paragraph.]', hint: 'A blank line between paragraphs.' },
     ],
   },
 ]

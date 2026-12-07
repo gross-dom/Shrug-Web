@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
-import { addMessages, addPost, addTweet, DEMO, importNotion, LINES, messagesIn, POSTS, roomForMessages, withPosts, type Found, type Said } from '../os/importers'
+import { addMessages, addPdfExchange, addPost, addTweet, DEMO, EXCHANGES_LIST, importNotion, LINES, messagesIn, POSTS, roomForMessages, withPosts, type Found, type Message, type Said } from '../os/importers'
 import type { Value } from '../os/content'
 import { createStore, useStore } from '../os/store'
 import '../styles/desk/settings-importers.css'
@@ -7,6 +7,7 @@ import '../styles/desk/settings-importers.css'
 // Settings' importers, as the window has them (os/importers.ts says what each does; Dom, 7 Dec). Each is a button
 // beside a list's Add, and a small sheet over the window as the Mac puts one up: one field, and one thing to do.
 //   Hall of Fame   "+ Add Tweet…"   a post's link → Add → the post first in the list, opened
+//   Mail           "Import PDF…"    a PDF of an email thread chosen → a new exchange and its emails, filled in, opened
 //   Messages       "Add Several…"   under a conversation: messages typed or pasted, one to a line as "Name: message"
 //                  "+ Add Tweet…"   a post's link → Add → the post at the foot of the conversation, as a message
 //                                   from whoever posted it, with their picture, which leads to the post (8 Dec)
@@ -189,8 +190,41 @@ export function ImportButtons({ id, open, begun }: { id: string; open: (item: st
       </>
     )
   }
+  if (id === EXCHANGES_LIST) return <PdfButton open={open} />
   // (Notes had "Import PDF…" here until 8 Dec: Dom, "Remove Import PDF")
   return null
+}
+
+/** "Import PDF…", in Mail's exchanges (Dom, 8 Dec: "Auto fill via PDF (add functionality and the button)"): a PDF of
+ * an email thread chosen from the computer, read here in this browser, and nothing uploaded. A new exchange is
+ * filled in from it and opened; a sheet says what could not be read, or what was left out for length. */
+function PdfButton({ open }: { open: (item: string) => void }) {
+  const file = useRef<HTMLInputElement>(null)
+  const [reading, setReading] = useState(false)
+  const chosen = async (picked: File | undefined) => {
+    if (!picked) return
+    setReading(true)
+    const got = await addPdfExchange(picked)
+    setReading(false)
+    if (file.current) file.current.value = ''
+    if (!got.ok) return importing.set({ kind: 'said', title: 'That PDF could not be imported', words: got.problem })
+    open(got.id)
+    const { emails, words } = got.cut
+    if (emails || words)
+      importing.set({
+        kind: 'said',
+        title: 'The PDF was longer than Mail holds',
+        words: `${emails ? `${emails === 1 ? 'One email' : `${emails.toLocaleString('en-US')} emails`} at the end ${emails === 1 ? 'was' : 'were'} left out. ` : ''}${words ? `About ${words.toLocaleString('en-US')} words were left out in all. ` : ''}Check the exchange, then Save.`,
+      })
+  }
+  return (
+    <>
+      <button type="button" className="sets-btn" data-sets-import="pdf" disabled={reading} onClick={() => file.current?.click()}>
+        {reading ? 'Reading…' : 'Import PDF…'}
+      </button>
+      <input ref={file} type="file" accept="application/pdf,.pdf" hidden aria-hidden tabIndex={-1} data-sets-import-file onChange={(e) => void chosen(e.target.files?.[0])} />
+    </>
+  )
 }
 
 /** Messages from a Notion page, for whoever lists a conversation's messages (Dom, 7 Dec: "if it's not on iMessage it

@@ -11,9 +11,9 @@ import { addFilled, addItems, collectionOf, listOf, type Value } from './content
 //
 //   addTweet(link)       Hall of Fame: "a +add tweet button that lets the user link to the tweet". The server reads
 //                        the post from X (store/api/tweet.ts) and it is put first in the list, filled in
-//   addPdfNote(file)     Notes: "Import as PDF button that pre-fills the required information". The PDF is read in
-//                        this browser (pdf.js, apps/preview/pdf.ts) and nothing is uploaded: a new note, its
-//                        question from the PDF's title or first line, its answer from the text
+//   addPdfExchange(file) Mail: "Auto fill via PDF (add functionality and the button)" (8 Dec). A PDF of an email
+//                        thread is read in this browser (pdf.js, apps/preview/pdf.ts) and nothing is uploaded: a new
+//                        exchange, its subject, who was in it, and an email to each one found, filled in
 //   importNotion(link)   Messages: "if it's not on iMessage it should be through a Notion page". The server reads a
 //                        published Notion page (store/api/notion.ts) and answers its messages, who and what: they
 //                        are handed to whoever asked (the sheet, apps/settings-importers.tsx, `ImportMessages`)
@@ -23,7 +23,6 @@ import { addFilled, addItems, collectionOf, listOf, type Value } from './content
 
 export const DEMO = ACCOUNT_DEMO
 export const POSTS = 'halloffame.posts'
-export const NOTES = 'notes.questions'
 export const CATEGORIES = 'halloffame.categories'
 export const LINES = 'messages.lines'
 
@@ -78,10 +77,7 @@ export async function addTweet(link: string, begun: Record<string, Value> = {}):
   return id ? { ok: true, id } : { ok: false, problem: 'It could not be added. Reload, and try again.' }
 }
 
-// ---- Notes: a PDF, read here
-
-/** The most a note's question and answer hold (store/shared/lists/notes.ts). */
-const most = (field: string) => collectionOf(NOTES)?.fields.find((one) => one.id === field)?.max ?? 4000
+// ---- A PDF, read here (pdf.js, apps/preview/pdf.ts): nothing is uploaded
 
 /** A line of a PDF: its words, where it stands on its page, and how large its letters are. */
 interface PdfLine {
@@ -129,77 +125,259 @@ async function linesOf(bytes: Uint8Array): Promise<{ lines: PdfLine[]; title: st
   }
 }
 
+/** A PDF's lines as words, one to a line, with an empty line where a paragraph ends: a line far below the one
+ * before it on its page begins another. */
+const wordsOf = (lines: readonly PdfLine[]): string[] =>
+  lines.flatMap((line, i) => {
+    const at = lines[i - 1]
+    return at && at.page === line.page && at.y - line.y > Math.max(at.size, line.size) * 1.65 ? ['', line.t] : [line.t]
+  })
+
 /** A title a PDF's maker put in it by itself, which says nothing of what is in it. */
-const MADE_UP = /^(untitled|document\d*|microsoft (word|powerpoint) - .*|.*\.(docx?|pages|pptx?|key|pdf))$/i
-const BULLET = /^[•·▪◦‣∙●○■□–—*-]\s*/
+const MADE_UP = /^(untitled|document\d*|microsoft (word|powerpoint|outlook) - .*|.*\.(docx?|pages|pptx?|key|pdf|eml|msg))$/i
 
-/** A PDF's text as a note: its title (the PDF's own, else its first line, else the file's name) and its answer, in
- * the marks a note's answer has (paragraphs, "- " lists, *words* for a heading), as much as a note may hold, with
- * what was left out said at its foot. */
-export function noteOf(lines: readonly PdfLine[], title: string, fileName: string): { question: string; answer: string; cut: number } {
-  // (the size of most of its words: a line larger than that is a heading)
-  const sizes = new Map<number, number>()
-  for (const line of lines) sizes.set(Math.round(line.size), (sizes.get(Math.round(line.size)) ?? 0) + line.t.length)
-  const body = [...sizes].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 10
-  const heading = (line: PdfLine) => line.size >= body * 1.18 && line.t.length <= 120
-  let rest = [...lines]
-  let question = MADE_UP.test(title) ? '' : title
-  if (!question && rest[0] && rest[0].t.length <= most('question')) question = rest.shift()!.t
-  else if (question && rest[0] && rest[0].t.toLowerCase() === question.toLowerCase()) rest = rest.slice(1)
-  if (!question) question = fileName.replace(/\.pdf$/i, '').replace(/[_]+/g, ' ').trim() || 'A note from a PDF'
-  question = question.replace(/\s+/g, ' ').trim().slice(0, most('question'))
-  // Paragraphs: a line far below the one before it, a heading, or a line of a list begins one
-  const blocks: string[] = []
-  let at: PdfLine | null = null
-  for (const line of rest) {
-    const gap = at && at.page === line.page ? at.y - line.y : null
-    const apart = !at || heading(line) || heading(at) || BULLET.test(line.t) || (gap !== null && gap > Math.max(at.size, line.size) * 1.65) || (gap === null && /[.!?:”"]$/.test(at.t))
-    if (heading(line)) blocks.push(`*${line.t.replace(/\*/g, '')}*`)
-    else if (BULLET.test(line.t)) blocks.push(`- ${line.t.replace(BULLET, '')}`)
-    else if (apart || !blocks.length) blocks.push(line.t)
-    else {
-      const last = blocks[blocks.length - 1]!
-      // (a word broken over two lines is one again)
-      blocks[blocks.length - 1] = /[a-z]-$/.test(last) && /^[a-z]/.test(line.t) ? `${last.slice(0, -1)}${line.t}` : `${last} ${line.t}`
-    }
-    at = line
-  }
-  // (the lines of one list are one list; everything else is a paragraph)
-  const answerOf = (list: string[]) => list.map((block, i) => (i && !(block.startsWith('- ') && list[i - 1]!.startsWith('- ')) ? `\n\n${block}` : i ? `\n${block}` : block)).join('')
-  const whole = answerOf(blocks)
-  const room = most('answer')
-  if (whole.length <= room) return { question, answer: whole, cut: 0 }
-  // As much as a note holds, whole paragraphs where it can, and then what was left out said plainly
-  const words = (text: string) => (text.match(/\S+/g) ?? []).length
-  const all = words(whole)
-  let kept = blocks.slice()
-  const foot = (left: number) => `\n\n*The rest of the PDF, about ${left.toLocaleString('en-US')} words, was left out: a note holds ${room.toLocaleString('en-US')} characters.*`
-  while (kept.length > 1 && answerOf(kept).length + foot(all).length > room) kept = kept.slice(0, -1)
-  let answer = answerOf(kept)
-  if (answer.length + foot(all).length > room) answer = `${answer.slice(0, room - foot(all).length - 1).replace(/\s+\S*$/, '')}…`
-  const left = all - words(answer)
-  return { question, answer: `${answer}${foot(left)}`, cut: left }
-}
-
-/** "Import PDF…": a new note at the foot of Notes' list, pre-filled from the PDF, for the team to put right and save.
- * Its id, to open it; or what to say. */
-export async function addPdfNote(file: File, begun: Record<string, Value> = {}): Promise<Asked<{ id: string; cut: number }>> {
+/** A PDF chosen from the computer, read as lines: or what to say. */
+async function readPdf(file: File): Promise<Asked<{ lines: PdfLine[]; title: string }>> {
   if (!/\.pdf$/i.test(file.name) && file.type !== 'application/pdf') return { ok: false, problem: 'That is not a PDF.' }
   if (file.size > 40 * 1024 * 1024) return { ok: false, problem: 'That PDF is too large to read here: 40 MB at most.' }
-  const collection = collectionOf(NOTES)!
-  if (listOf(NOTES).length >= collection.most) return { ok: false, problem: `${collection.name} can hold ${collection.most}. Delete one first.` }
-  let read: Awaited<ReturnType<typeof linesOf>>
   try {
-    read = await linesOf(new Uint8Array(await file.arrayBuffer()))
+    return { ok: true, ...(await linesOf(new Uint8Array(await file.arrayBuffer()))) }
   } catch {
     return { ok: false, problem: 'That PDF could not be read. It may be locked with a password, or damaged.' }
   }
-  if (!read.lines.length) return { ok: false, problem: 'That PDF has no words to read: it may be pictures of pages. Type the note in instead.' }
-  const note = noteOf(read.lines, read.title, file.name)
-  // (begun: the category it was imported into, where it was imported from a category's own list)
-  const id = addFilled(NOTES, { ...begun, question: note.question, answer: note.answer })
-  return id ? { ok: true, id, cut: note.cut } : { ok: false, problem: 'It could not be added. Reload, and try again.' }
 }
+
+// ---- Mail: an exchange, from a PDF of its emails (Dom, 8 Dec: "Auto fill via PDF (add functionality and the
+// button)"). A thread printed or exported from Gmail or Outlook is read here: each email is found by the lines its
+// head is made of ("From:", "To:", "Sent:" or "Date:", "Subject:"; or Gmail's own, a name and an address and then
+// the day, as it prints one), and is one email of the new exchange; where none is found, the whole text is one email.
+// Mail is to have no addresses or personal details (store/shared/lists/mail.ts): an address is left out wherever it
+// is, and a name is kept. Who was in it are the names found, for the team to say where each is from.
+
+export const EXCHANGES_LIST = 'mail.exchanges'
+export const EMAILS_LIST = 'mail.emails'
+
+/** One email of a thread, as Mail's list of emails has it: who from, to whom, when ("2026-11-18 09:14"), and its
+ * paragraphs, a blank line between them. */
+export interface ThreadEmail {
+  from: string
+  to: string
+  at: string
+  body: string
+}
+/** A thread read from a PDF's words: its subject, its emails oldest first, who was in it, and how much was left
+ * out for length (whole emails, and words). */
+export interface Thread {
+  subject: string
+  emails: ThreadEmail[]
+  people: string[]
+  cut: { emails: number; words: number }
+}
+
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
+const MONTH = '(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\\.?'
+const two = (n: number) => String(n).padStart(2, '0')
+/** When an email was sent, from how a thread says it ("Mon, Nov 16, 2026 at 4:20 PM", "16 November 2026 16:20",
+ * "2026-11-16 16:20", "11/16/2026 4:20 PM"), as Mail's list has it: "2026-11-16 16:20". Empty where it says no day. */
+export function sentOf(text: string): string {
+  const said = text.replace(/\s+/g, ' ')
+  let day: [number, number, number] | null = null
+  const iso = /\b(\d{4})-(\d{1,2})-(\d{1,2})\b/.exec(said)
+  const slashed = /\b(\d{1,2})\/(\d{1,2})\/(\d{4})\b/.exec(said)
+  const year = /\b(19\d{2}|20\d{2})\b/.exec(said)
+  const named = new RegExp(`\\b${MONTH}\\s+(\\d{1,2})(?:st|nd|rd|th)?\\b`, 'i').exec(said)
+  const before = new RegExp(`\\b(\\d{1,2})(?:st|nd|rd|th)?\\s+${MONTH}`, 'i').exec(said)
+  if (iso) day = [Number(iso[1]), Number(iso[2]), Number(iso[3])]
+  else if (slashed) day = [Number(slashed[3]), Number(slashed[1]), Number(slashed[2])]
+  else if (year && (named || before)) {
+    const month = MONTHS.indexOf((named ? named[1]! : before![2]!).slice(0, 3).toLowerCase()) + 1
+    day = [Number(year[1]), month, Number(named ? named[2] : before![1])]
+  }
+  if (!day) return ''
+  const [y, m, d] = day
+  const real = new Date(Date.UTC(y, m - 1, d))
+  if (m < 1 || m > 12 || real.getUTCMonth() !== m - 1 || real.getUTCDate() !== d) return ''
+  // (the time: the first there is, with AM or PM where it says so)
+  const time = /\b(\d{1,2}):(\d{2})(?::\d{2})?(?:\s*([ap])\.?m\b\.?)?/i.exec(said)
+  let at = ''
+  if (time) {
+    let hour = Number(time[1])
+    const half = time[3]?.toLowerCase()
+    if (half === 'p' && hour < 12) hour += 12
+    if (half === 'a' && hour === 12) hour = 0
+    if (hour <= 23 && Number(time[2]) <= 59) at = ` ${two(hour)}:${time[2]}`
+  }
+  return `${y}-${two(m)}-${two(d)}${at}`
+}
+
+/** An address, in angle brackets or bare. */
+const ADDRESS = /<?\b(?:mailto:)?[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b>?/gi
+/** Names, from how a head gives them (`Sam Example <sam@example.com>, "Niv" <…>`): the names alone, with the
+ * addresses left out, and one that was only an address left out with it. */
+export const namesOf = (text: string): string[] =>
+  text
+    .replace(/<[^<>]*>/g, ' ')
+    .split(/[,;]/)
+    .map((one) => one.replace(ADDRESS, ' ').replace(/["“”]/g, '').replace(/\s+/g, ' ').trim())
+    .filter((one) => /[A-Za-z]/.test(one))
+/** Words with no address in them. */
+const unaddressed = (text: string) => text.replace(/<[^<>]*@[^<>]*>/g, ' ').replace(ADDRESS, ' ').replace(/[ \t]{2,}/g, ' ').replace(/\s+([,.;:])/g, '$1').trim()
+
+/** A line of an email's head: "From:", "To:" and the rest, as Gmail and Outlook print them. */
+const HEAD = /^(from|to|cc|bcc|sent|date|subject)\s*:\s*(.*)$/i
+/** Gmail's printed head of an email: who it is from, with their address, and then the day it was sent. */
+const GMAIL = /^(.*?)\s*<[^<>\s]+@[^<>\s]+>\s+(.*\d.*)$/
+/** What a printed thread has that is nobody's words: the page's own head and foot, Gmail's name for itself and its
+ * count of the messages, the line between a reply and what it forwards, and the hidden quotation. */
+const NOT_WORDS = [/^gmail\b(?!\s*:)/i, /^\d+ messages?$/i, /^-{2,}\s*(original message|forwarded message)\s*-{2,}$/i, /^\[quoted text hidden\]$/i, /^https?:\/\/\S+(\s+\d+\/\d+)?$/i, /^\d+\/\d+$/, /^\d{1,2}\/\d{1,2}\/\d{2,4},\s+\d{1,2}:\d{2}\s*[ap]m\b/i]
+/** The line a reply quotes what it answers under ("On Mon, Nov 16, 2026 at 4:20 PM Niv <…> wrote:"). */
+const QUOTES = /^on\b.{6,240}(\bwrote:|@[^\s<>]+>)$/i
+
+/** The most a field of Mail's lists holds (store/shared/lists/mail.ts). */
+const fieldMost = (list: string, field: string, otherwise: number) => collectionOf(list)?.fields.find((one) => one.id === field)?.max ?? otherwise
+
+/** A PDF's words as a thread (`wordsOf`: a line to each, and an empty line where a paragraph ends), with the PDF's
+ * own title and its file's name for a subject where the words give none. As many emails as `most`, each as long as
+ * an email can be: what was left out is counted. */
+export function threadOf(lines: readonly string[], title = '', fileName = '', most = 200): Thread {
+  type Reading = { from: string; to: string; cc: string; at: string; subject: string; paragraphs: string[][]; head: boolean; quoting: boolean }
+  const made: Reading[] = []
+  const begin = (): Reading => {
+    const one: Reading = { from: '', to: '', cc: '', at: '', subject: '', paragraphs: [], head: true, quoting: false }
+    made.push(one)
+    return one
+  }
+  const isGmail = (line: string) => {
+    const found = GMAIL.exec(line)
+    return found && !HEAD.test(line) && !QUOTES.test(line) && sentOf(found[2]!) ? found : null
+  }
+  /** Where there is a head to any email, what comes before the first is no email's: the thread's heading, as Gmail prints it. */
+  const anyHead = lines.some((line) => HEAD.test(line.trim()) || !!isGmail(line.trim()))
+  const before: string[] = []
+  let now: Reading | null = null
+  for (const raw of lines) {
+    const line = raw.trim()
+    if (!line) {
+      if (now && !now.head && !now.quoting) now.paragraphs.push([])
+      continue
+    }
+    if (NOT_WORDS.some((re) => re.test(line))) continue
+    const gmail = isGmail(line)
+    if (gmail) {
+      now = begin()
+      now.from = namesOf(gmail[1]!).join(', ')
+      now.at = sentOf(gmail[2]!)
+      continue
+    }
+    const head = HEAD.exec(line)
+    // (a "From:" begins the next email, once this one has anything of its own; the rest are this one's head, and in
+    // the middle of an email are its words)
+    if (head && (!now || now.head || head[1]!.toLowerCase() === 'from')) {
+      const key = head[1]!.toLowerCase()
+      const said = head[2]!.trim()
+      if (!now || (key === 'from' && (now.from || !now.head))) now = begin()
+      if (key === 'from') now.from = namesOf(said).join(', ')
+      else if (key === 'to') now.to = namesOf(said).join(', ')
+      else if (key === 'cc' || key === 'bcc') now.cc = [now.cc, ...namesOf(said)].filter(Boolean).join(', ')
+      else if (key === 'sent' || key === 'date') now.at = sentOf(said)
+      else now.subject = unaddressed(said)
+      continue
+    }
+    if (!now && anyHead) {
+      before.push(line)
+      continue
+    }
+    now ??= begin()
+    now.head = false
+    // (what a reply quotes is the email it answers, which is in the thread already)
+    if (QUOTES.test(line)) now.quoting = true
+    if (now.quoting || /^>/.test(line)) continue
+    if (!now.paragraphs.length) now.paragraphs.push([])
+    now.paragraphs[now.paragraphs.length - 1]!.push(unaddressed(line))
+  }
+  // Each email's paragraphs: a paragraph's lines joined, and a word broken over two lines made one again
+  const room = fieldMost(EMAILS_LIST, 'body', 6000)
+  const count = (text: string) => (text.match(/\S+/g) ?? []).length
+  let words = 0
+  let emails = made
+    .map((one) => {
+      const paragraphs = one.paragraphs.map((lines) => lines.filter(Boolean).reduce((all, line) => (!all ? line : /[a-z]-$/.test(all) && /^[a-z]/.test(line) ? `${all.slice(0, -1)}${line}` : `${all} ${line}`), '')).filter(Boolean)
+      let body = paragraphs.join('\n\n')
+      if (body.length > room) {
+        // (as much as an email holds, whole paragraphs where it can)
+        let kept = paragraphs.slice()
+        while (kept.length > 1 && kept.join('\n\n').length > room) kept = kept.slice(0, -1)
+        let short = kept.join('\n\n')
+        if (short.length > room) short = `${short.slice(0, room - 1).replace(/\s+\S*$/, '')}…`
+        words += count(body) - count(short)
+        body = short
+      }
+      return { from: one.from.slice(0, fieldMost(EMAILS_LIST, 'from', 80)), to: one.to.slice(0, fieldMost(EMAILS_LIST, 'to', 200)), cc: one.cc, at: one.at, subject: one.subject, body }
+    })
+    .filter((one) => one.body || one.from || one.to)
+  // Oldest first: a thread printed newest first (as a chain of replies is) is turned round
+  const dated = emails.filter((one) => one.at)
+  if (dated.length >= 2 && dated[0]!.at > dated[dated.length - 1]!.at) emails.reverse()
+  const left = Math.max(0, emails.length - most)
+  if (left) {
+    words += emails.slice(most).reduce((sum, one) => sum + count(one.body), 0)
+    emails = emails.slice(0, most)
+  }
+  // Its subject: the thread's own, else the PDF's title, else its first heading, else the file's name
+  const own = title.replace(/^gmail\s*-\s*/i, '').trim()
+  let subject = emails.find((one) => one.subject)?.subject || (own && !MADE_UP.test(own) ? own : '') || before[0] || ''
+  if (!subject && !anyHead && emails[0]) {
+    // (no head anywhere: the first line is the heading, where it is short enough to be one, and is not said twice)
+    const first = lines.find((one) => one.trim())?.trim() ?? ''
+    if (first && first.length <= 140 && emails[0].body.startsWith(first)) {
+      subject = first
+      emails[0].body = emails[0].body.slice(first.length).replace(/^\s+/, '')
+    }
+  }
+  subject = unaddressed(subject || fileName.replace(/\.pdf$/i, '').replace(/_+/g, ' ').trim()).slice(0, fieldMost(EXCHANGES_LIST, 'subject', 140))
+  const people = [...new Set(emails.flatMap((one) => [one.from, ...one.to.split(/,\s*/), ...one.cc.split(/,\s*/)]).map((name) => name.trim()).filter(Boolean))]
+  return { subject, emails: emails.map(({ from, to, at, body }) => ({ from, to, at, body })), people, cut: { emails: left, words } }
+}
+
+/** "Import PDF…", in Mail's exchanges: a new exchange, first in the list, under Niv's Emails, filled in from a PDF of
+ * its emails as far as the PDF allows, for the team to put right and save. Its id, to open it, and what was left
+ * out for length; or what to say. */
+export async function addPdfExchange(file: File): Promise<Asked<{ id: string; cut: Thread['cut'] }>> {
+  const exchanges = collectionOf(EXCHANGES_LIST)!
+  const emails = collectionOf(EMAILS_LIST)!
+  if (listOf(EXCHANGES_LIST).length >= exchanges.most) return { ok: false, problem: `${exchanges.name} can hold ${exchanges.most}. Delete one first.` }
+  const room = emails.most - listOf(EMAILS_LIST).length
+  if (room < 1) return { ok: false, problem: `Mail can hold ${emails.most} emails. Delete some first.` }
+  const read = await readPdf(file)
+  if (!read.ok) return read
+  if (!read.lines.length) return { ok: false, problem: 'That PDF has no words to read: it may be pictures of pages, a scan. Type the exchange in instead.' }
+  const thread = threadOf(wordsOf(read.lines), read.title, file.name, room)
+  const newest = thread.emails[thread.emails.length - 1]
+  const said = (newest?.body.split('\n\n')[0] ?? '').replace(/\s+/g, ' ')
+  const firstMost = fieldMost(EXCHANGES_LIST, 'first', 200)
+  // (what the inbox's row says: who the newest email is from, its first words, and its day)
+  const id = addFilled(
+    EXCHANGES_LIST,
+    {
+      subject: thread.subject,
+      from: (newest?.from || thread.emails.find((one) => one.from)?.from || '').slice(0, fieldMost(EXCHANGES_LIST, 'from', 80)),
+      first: said.length > firstMost ? `${said.slice(0, firstMost - 1).replace(/\s+\S*$/, '')}…` : said,
+      date: newest?.at.slice(0, 10) ?? '',
+      shelf: 'niv',
+      people: thread.people.join('\n').slice(0, fieldMost(EXCHANGES_LIST, 'people', 1000)),
+    },
+    { first: true },
+  )
+  if (!id) return { ok: false, problem: 'It could not be added. Reload, and try again.' }
+  addItems(
+    EMAILS_LIST,
+    thread.emails.map((one) => ({ exchange: id, ...one })),
+  )
+  return { ok: true, id, cut: thread.cut }
+}
+
+// (for the checks, tests/checks/settings-importers.cjs: a thread read from words alone, with no PDF)
+if (typeof window !== 'undefined') (window as unknown as { __shrugMailPdf?: unknown }).__shrugMailPdf = { threadOf, sentOf, namesOf }
 
 // ---- Messages: a Notion page
 
