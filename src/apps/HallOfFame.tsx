@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { ArrowLeft, Check, Search, X } from 'lucide-react'
-import { COMPANIES, FAMED, isPost, keyOf, PARTS, VOICES, type Thing } from '../data/halloffame'
+import { COMPANIES, FAMED, isPost, PARTS, VOICES, type Thing } from '../data/halloffame'
 import type { Quoted } from '../data/modretro'
 import { Window } from '../kit/window'
 import { isOn } from '../os/address'
@@ -62,7 +62,9 @@ const TABS: { id: Tab; label: string }[] = [
 
 /** Everything a post says, in plain words: what the field searches. */
 const said = (post: Quoted) => [post.by.name, post.by.handle, ...post.text.map((run) => run.t), post.article?.title ?? ''].join(' ').toLowerCase()
-const SAID = new Map(FAMED.map((thing) => [keyOf(thing), (isPost(thing) ? [said(thing), thing.about, thing.quoted ? said(thing.quoted) : ''] : [thing.by.name, ...thing.text.map((run) => run.t), thing.about, thing.re?.by.name ?? '', thing.re?.text ?? '']).join(' ').toLowerCase()]))
+/** Each thing, as the field searches it: worked out as it is first looked for (Settings can change what a thing is filed under). */
+const SAID = new WeakMap<Thing, string>()
+const saidOf = (thing: Thing) => SAID.get(thing) ?? SAID.set(thing, (isPost(thing) ? [said(thing), thing.about, thing.quoted ? said(thing.quoted) : ''] : [thing.by.name, ...thing.text.map((run) => run.t), thing.about, thing.re?.by.name ?? '', thing.re?.text ?? '']).join(' ').toLowerCase()).get(thing)!
 
 /** The posts, put in an order of their own for this visit: "For You" is all of them, shuffled (Dom, 30 Nov:
  * "Keep For You as a randomised view of all of them"). A desk asked to keep still (?still) has them as saved. */
@@ -176,7 +178,7 @@ function HallToday() {
   // brands' under its name. With one company chosen the head over the posts says whose they are, so the
   // parts' names stand down
   const parts = useMemo(() => {
-    const wanted = (thing: Thing) => (!about || thing.about === about) && (!q || SAID.get(keyOf(thing))!.includes(q))
+    const wanted = (thing: Thing) => (!about || thing.about === about) && (!q || saidOf(thing).includes(q))
     const all = tab === 'foryou' ? [{ key: 'all', name: null, things: order.filter(wanted) }] : PARTS.map((part, n) => ({ key: String(n), name: about ? null : part.name, things: part.things.filter(wanted) }))
     return all.filter((part) => part.things.length > 0)
   }, [tab, order, about, q])

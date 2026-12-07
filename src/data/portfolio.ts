@@ -45,7 +45,7 @@ export interface Vertical {
 const SOCIAL = '“Social is Hard” — Evan'
 
 /** The verticals, in the order they are listed in. */
-const VERTICAL_ORDER = ['Deep tech', 'Climate and energy', 'Creator', 'Health', 'Consumer', 'Fintech', 'Web3', 'Marketplaces', 'AI', 'Products', 'Enterprise', SOCIAL, 'Other'] as const
+export const VERTICAL_ORDER = ['Deep tech', 'Climate and energy', 'Creator', 'Health', 'Consumer', 'Fintech', 'Web3', 'Marketplaces', 'AI', 'Products', 'Enterprise', SOCIAL, 'Other'] as const
 
 type VerticalName = (typeof VERTICAL_ORDER)[number]
 
@@ -167,4 +167,52 @@ export const COMPANIES: Company[] = [
 /** The companies by vertical: each vertical's in the order of the list. A vertical with nothing in it is left out. */
 export const VERTICALS: Vertical[] = VERTICAL_ORDER.map((name) => ({ name, companies: COMPANIES.filter((company) => company.vertical === name) })).filter((v) => v.companies.length > 0)
 
-export const COMPANY_COUNT = COMPANIES.length
+export let COMPANY_COUNT = COMPANIES.length
+
+// ---- As Shrug's team sets it in Settings ----
+//
+// Two lists (src/content/finder.ts): the companies, and the verticals' names and order. Either can be set
+// without the other, so each is kept here as it was last set, and the two above are made from both, in place,
+// so that everything that reads them reads these. A company is in its vertical by the name the vertical was
+// built with (one of VERTICAL_ORDER), whatever it is called now; and a vertical that is hidden takes its
+// companies with it.
+
+/** A vertical as Settings sets it: the name it was built with, and its name now. */
+export interface VerticalSet {
+  of: string
+  name: string
+}
+
+/** The companies as last set, each in its vertical by the name the vertical was built with; null: as built. */
+let companiesSet: Company[] | null = null
+/** The verticals as last set, in their order; null: as built. */
+let verticalsSet: VerticalSet[] | null = null
+const BUILT_COMPANIES = COMPANIES.slice()
+
+/** How many times the portfolio has been made anew: what is worked out from it once can tell when to work it out again. */
+export let PORTFOLIO_DRAWN = 0
+
+/** The companies as they are set (or built), each in its vertical by the name it was built with. */
+export const companiesAsSet = (): Company[] => companiesSet ?? BUILT_COMPANIES
+/** The verticals as they are set (or built), shown or not: by the name each was built with, and its name now. */
+export const verticalsAsSet = (): VerticalSet[] => verticalsSet ?? VERTICAL_ORDER.map((name) => ({ of: name, name }))
+
+export function drawCompanies(next: Company[]) {
+  companiesSet = next.map((company) => ({ ...company, blurb: company.blurb && typeset(company.blurb), note: company.note && typeset(company.note) }))
+  drawPortfolio()
+}
+export function drawVerticals(next: VerticalSet[]) {
+  verticalsSet = next
+  drawPortfolio()
+}
+
+function drawPortfolio() {
+  const verticals = verticalsAsSet()
+  const nameOf = new Map(verticals.map((vertical) => [vertical.of, vertical.name]))
+  const companies = companiesAsSet().filter((company) => nameOf.has(company.vertical))
+  const drawn = new Map(companies.map((company) => [company, { ...company, vertical: nameOf.get(company.vertical)! }]))
+  COMPANIES.splice(0, COMPANIES.length, ...drawn.values())
+  VERTICALS.splice(0, VERTICALS.length, ...verticals.map((vertical) => ({ name: vertical.name, companies: companies.filter((company) => company.vertical === vertical.of).map((company) => drawn.get(company)!) })).filter((v) => v.companies.length > 0))
+  COMPANY_COUNT = COMPANIES.length
+  PORTFOLIO_DRAWN++
+}

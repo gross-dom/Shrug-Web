@@ -153,10 +153,16 @@ export const FAME: Exchange[] = FAMOUS.map(asExchange)
 export const EXCHANGES: Exchange[] = [...NIV, ...FAME].sort((a, b) => b.date.localeCompare(a.date))
 
 /** Inbox Zero's line: a sentence from the testimonials about how quick Shrug is to answer, in its speaker's own words. */
-export const ZERO_LINE = (() => {
+const zeroLine = () => {
   for (const person of PEOPLE) {
     const sentence = person.quote?.match(/[^.!?]*\bresponsive\b[^.!?]*[.!?]/i)?.[0]?.trim()
     if (sentence) return { words: sentence, by: person.name }
   }
   return null
-})()
+}
+export let ZERO_LINE = zeroLine()
+
+/** Inbox Zero's line found again, in the testimonials as Shrug's team has set them in Settings (src/content/messages.ts). */
+export function drawZeroLine() {
+  ZERO_LINE = zeroLine()
+}

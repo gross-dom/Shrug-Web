@@ -79,7 +79,9 @@ const begins = (blocks: Block[]) => {
   return first ? (first.kind === 'list' ? first.items.map(plain).join(' · ') : plain(first.parts)).replace(/\s+/g, ' ').trim() : ''
 }
 
-const TITLES: Title[] = EDITIONS.map((edition, n) => {
+/** The Library's titles, made from the editions as they are when the window is drawn (Settings can change
+ * what they are made of: src/content). */
+const titlesNow = (): Title[] => EDITIONS.map((edition, n) => {
   const head = edition.leaves.find((leaf) => leaf.kind === 'title')
   const pictures = PICTURES[edition.of]
   return {
@@ -119,6 +121,7 @@ interface Pop {
 }
 
 function NetflixToday() {
+  const [TITLES] = useState(titlesNow)
   // One of the Library's, being read: the reader has the window until it is shut (its bar's way back, or Escape)
   const [reading, setReading] = useState<string | null>(null)
   const read = useReading(reading ? editionOf(reading) : null)

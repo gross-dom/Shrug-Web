@@ -38,7 +38,8 @@ const said = (relation: Relation): Block[] =>
     { kind: 'p', parts: [{ em: `${person.name}, ${person.role}` }] },
   ])
 
-const ALL: Edition[] = [
+/** Every edition, made from the lists as they are now. */
+const all = (): Edition[] => [
   {
     of: 'frequently asked',
     title: 'Frequently Asked',
@@ -72,5 +73,11 @@ const ALL: Edition[] = [
 
 const LIVE = import.meta.env.VITE_ACCOUNT === 'live'
 /** The editions this build has: a live one leaves the stand-ins out. */
-export const EDITIONS = ALL.filter((edition) => !LIVE || !edition.standIn)
+export const EDITIONS = all().filter((edition) => !LIVE || !edition.standIn)
+
+/** The editions made again, in place, from the questions, the people and the portfolio as Shrug's team has
+ * set them in Settings (src/content): each is made of one of them. */
+export function drawEditions() {
+  EDITIONS.splice(0, EDITIONS.length, ...all().filter((edition) => !LIVE || !edition.standIn))
+}
 export const editionOf = (name: string) => EDITIONS.find((edition) => edition.of === name.trim().toLowerCase()) ?? null

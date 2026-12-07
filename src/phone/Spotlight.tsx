@@ -21,8 +21,8 @@ import { contactsFor, conversationView, FAQS_FOLDER, GROUP_VIEW, MY_CARD, noteVi
 import { launch, launchAt, showSpotlight, sys, type PhoneApp } from './system'
 import '../styles/phone/spotlight.css'
 
-/** The names more than one company has. */
-const shared = new Set(ALL.map((c) => c.name).filter((name, i, all) => all.indexOf(name) !== i))
+/** The names more than one company has (as the portfolio is now: Settings can change it). */
+const sharedNames = () => new Set(ALL.map((c) => c.name).filter((name, i, all) => all.indexOf(name) !== i))
 
 // Search, over the Home Screen, as Spotlight: a field at the foot of the
 // screen, the apps suggested before anything is typed, and then everything on
@@ -325,7 +325,7 @@ function find(raw: string, replied: number): Found {
       lead: (size) => <CompanyLogo company={company} size={size} />,
       title: <Marked text={company.name} q={q} />,
       // Two companies share a name: for them the line under it is their address, which tells them apart
-      subtitle: described ? <Marked text={around(company.blurb!, q)} q={q} /> : shared.has(company.name) && company.url ? hostOf(company.url) : <Marked text={company.vertical} q={q} />,
+      subtitle: described ? <Marked text={around(company.blurb!, q)} q={q} /> : sharedNames().has(company.name) && company.url ? hostOf(company.url) : <Marked text={company.vertical} q={q} />,
       open: () => launchAt('finder', contactsFor(company.key)),
     })
   })
@@ -380,7 +380,7 @@ function find(raw: string, replied: number): Found {
 }
 
 /** Things to type, to see what search finds: a person, a company, a vertical and a word from a question. */
-const TRY = [PEOPLE[0]!.name, (ALL.find((c) => c.name === 'Anduril') ?? ALL[0]!).name, VERTICALS[0]!.name, 'drops']
+const tryWords = () => [PEOPLE[0]?.name, (ALL.find((c) => c.name === 'Anduril') ?? ALL[0])?.name, VERTICALS[0]?.name, 'drops'].filter((text): text is string => !!text)
 
 /** What is still there to press when a search finds nothing: the short version of Shrug, and the conversation. */
 const INSTEAD: Hit[] = [onePager('instead:one-pager'), askInMessages()]
@@ -684,7 +684,7 @@ export function Spotlight() {
                 </div>
               </Group>
               <Group title="Try Searching For" plain>
-                {TRY.map((text) => (
+                {tryWords().map((text) => (
                   <button
                     key={text}
                     type="button"

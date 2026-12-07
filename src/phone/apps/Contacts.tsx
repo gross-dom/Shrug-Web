@@ -6,7 +6,7 @@ import { sought } from '../../apps/state'
 import { peopleOf } from '../../data/founders'
 import { LOGO_COLOURS, PLAIN_PAGE, POSTER_COLOURS } from '../../data/logoColours'
 import { PEOPLE } from '../../data/people'
-import { COMPANY_COUNT, VERTICALS, type Company } from '../../data/portfolio'
+import { COMPANY_COUNT, PORTFOLIO_DRAWN, VERTICALS, type Company } from '../../data/portfolio'
 import { ABOUT, reach, reachable, SITE } from '../../data/site'
 import { LogoDisc } from '../../os/icons'
 import { showReply } from '../../os/launch'
@@ -58,15 +58,29 @@ const filedAs = (name: string) => name.normalize('NFKD').replace(/^[^A-Za-z0-9]+
 
 const letterOf = (name: string) => (name === EVERYTHING_ELSE ? '#' : (filedAs(name).match(/[A-Za-z]/)?.[0]?.toUpperCase() ?? '#'))
 
-const GROUPS: Group[] = VERTICALS.map((v, i) => ({ name: v.name, letter: letterOf(v.name), companies: v.companies, id: `contacts-v${i}` })).sort(
-  (a, b) => Number(a.letter === '#') - Number(b.letter === '#') || filedAs(a.name).localeCompare(filedAs(b.name), 'en', { sensitivity: 'base' }),
-)
+/** The verticals, filed by letter: made again when the portfolio has been (Settings can change it: `refile`). */
+const GROUPS: Group[] = []
+const filed = (): Group[] =>
+  VERTICALS.map((v, i) => ({ name: v.name, letter: letterOf(v.name), companies: v.companies, id: `contacts-v${i}` })).sort(
+    (a, b) => Number(a.letter === '#') - Number(b.letter === '#') || filedAs(a.name).localeCompare(filedAs(b.name), 'en', { sensitivity: 'base' }),
+  )
 
 /** The index down the edge: every letter, as Contacts has them, and # at its foot. */
 const LETTERS = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ', '#']
 
 /** The letters something is filed under. */
-const FILED = LETTERS.filter((letter) => GROUPS.some((group) => group.letter === letter))
+const FILED: string[] = []
+
+let filedAt = -1
+/** The verticals filed again, and the letters with something under them, where the portfolio has been made
+ * anew since they last were. */
+function refile() {
+  if (filedAt === PORTFOLIO_DRAWN) return
+  filedAt = PORTFOLIO_DRAWN
+  GROUPS.splice(0, GROUPS.length, ...filed())
+  FILED.splice(0, FILED.length, ...LETTERS.filter((letter) => GROUPS.some((group) => group.letter === letter)))
+}
+refile()
 
 /** The vertical a letter brings up: the first filed under it, or, for a letter with none, the next there is after it. */
 function groupAt(letter: string) {
@@ -258,6 +272,7 @@ const countOf = (n: number) => `${n} ${n === 1 ? 'Company' : 'Companies'}`
 
 /** Every company, a section to a vertical, with Shrug's own card at the head and search at the foot. */
 function ListScreen() {
+  refile()
   const scroll = useRef<HTMLDivElement>(null)
   const [query, setQuery] = useState('')
   const [focused, setFocused] = useState(false)

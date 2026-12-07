@@ -14,8 +14,9 @@ import { openApp } from '../os/wm'
 // each row opening its window; and the ways on: the one-pager, and a way to
 // write to Shrug once there is one.
 
-/** A row either opens a window of the desk's (`open`) or leaves for a page in a tab of its own (`href`). */
-const FACTS: ({ label: string; value: string } & ({ open: () => void } | { href: string }))[] = [
+/** A row either opens a window of the desk's (`open`) or leaves for a page in a tab of its own (`href`). (Read
+ * as the window is drawn: Settings can change how many testimonials there are.) */
+const facts = (): ({ label: string; value: string } & ({ open: () => void } | { href: string }))[] => [
   // (the portfolio as Shrug counts it, which is more than the companies named on this site)
   { label: APPS.finder.name, value: '100+ Companies', open: () => openApp('finder', dockPoint('finder')) },
   { label: 'Testimonials', value: String(PEOPLE.length), open: () => openApp('messages', dockPoint('messages')) },
@@ -42,7 +43,7 @@ export function AboutApp() {
         </dl>
       </Card>
       <Card className="about__facts" flush pad="small" tone="sunken">
-        {FACTS.map((fact) =>
+        {facts().map((fact) =>
           'href' in fact ? (
             <a key={fact.label} className="about__fact" href={fact.href} target="_blank" rel="noopener noreferrer" draggable={false}>
               <span>{fact.label}</span>

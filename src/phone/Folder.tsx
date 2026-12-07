@@ -36,8 +36,9 @@ const folderOf = (sheet: string | null): FolderId | null => (sheet === sheetOf('
 /** The folder that is open over the Home Screen, if one is. */
 export const useOpenFolder = () => useStore(sys, (s) => (s.app === null && !s.locked ? folderOf(s.sheet) : null))
 
-/** What shows through the closed Portfolio folder: the first nine companies that have a logo. */
-const PEEK = ALL.filter((c) => c.logo).slice(0, 9)
+/** What shows through the closed Portfolio folder: the first nine companies that have a logo. (Read as it is
+ * drawn: Settings can change the portfolio.) */
+const peek = () => ALL.filter((c) => c.logo).slice(0, 9)
 
 /** What was last picked out of an open folder, and the page it was on: Back from it leads back to the folder
  * as it was (src/phone/system.ts, `pop`), on that page and with the keyboard on what was picked. */
@@ -46,8 +47,12 @@ let picked: { id: FolderId; page: number; origin: string } | null = null
 /** How many companies an open folder shows at a time, as a folder shows apps. */
 const PER_PAGE = 9
 
-const PAGES: Listed[][] = []
-for (let i = 0; i < ALL.length; i += PER_PAGE) PAGES.push(ALL.slice(i, i + PER_PAGE))
+/** The companies a page at a time, as the portfolio is when the folder opens. */
+const pagesNow = () => {
+  const pages: Listed[][] = []
+  for (let i = 0; i < ALL.length; i += PER_PAGE) pages.push(ALL.slice(i, i + PER_PAGE))
+  return pages
+}
 
 // ---- On the Home Screen ----
 
@@ -57,7 +62,7 @@ export function HomeFolder({ id }: { id: FolderId }) {
     <button type="button" className="sb-widget sb-folder" aria-haspopup="dialog" onClick={() => openSheet(sheetOf(id))}>
       <span className="sb-folder__face" data-folder={id} data-origin={`folder:${id}`}>
         {id === 'portfolio' ? (
-          PEEK.map((c) => <CompanyLogo key={c.key} company={c} size={40} />)
+          peek().map((c) => <CompanyLogo key={c.key} company={c} size={40} />)
         ) : (
           <span className="sb-folder__titles" aria-hidden>
             {FAQS.slice(0, 3).map((f) => (
@@ -102,6 +107,7 @@ export function OpenFolder() {
 }
 
 function FolderView({ id, closing, still, back }: { id: FolderId; closing: boolean; still: boolean; back: boolean }) {
+  const [PAGES] = useState(pagesNow)
   const root = useRef<HTMLDivElement>(null)
   const box = useRef<HTMLDivElement>(null)
   const pages = useRef<HTMLDivElement>(null)
