@@ -6,6 +6,17 @@ import type { Collection } from '../content.js'
  * it has stays with it, and a new company shows its initial on a plain tile, as a company with no logo does. */
 export const FINDER: Collection[] = [
   {
+    id: 'finder.verticals',
+    app: 'finder',
+    name: 'Verticals',
+    one: 'vertical',
+    title: 'name',
+    most: 40,
+    least: 1,
+    note: 'The verticals down the side of the window, in their order, each with its companies. One that is hidden hides its companies too, and one with no company in it is left out of the window.',
+    fields: [{ id: 'name', name: 'Name', kind: 'text', max: 40, required: true }],
+  },
+  {
     id: 'finder.companies',
     app: 'finder',
     name: 'Companies',
@@ -23,16 +34,5 @@ export const FINDER: Collection[] = [
       { id: 'line', name: 'Line', kind: 'text', max: 90, hint: 'One line on what it does.' },
       { id: 'note', name: 'What became of it', kind: 'text', max: 60, placeholder: 'Acquired by …', hint: 'Only for a company with no link: it is said where the link would be.' },
     ],
-  },
-  {
-    id: 'finder.verticals',
-    app: 'finder',
-    name: 'Verticals',
-    one: 'vertical',
-    title: 'name',
-    most: 40,
-    least: 1,
-    note: 'The verticals down the side of the window, in their order, each with its companies. One that is hidden hides its companies too, and one with no company in it is left out of the window.',
-    fields: [{ id: 'name', name: 'Name', kind: 'text', max: 40, required: true }],
   },
 ]

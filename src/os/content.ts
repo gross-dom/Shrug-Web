@@ -1,4 +1,4 @@
-import { changesIn, checkItems, itemsIn, newItem, sameItems, SAVES, type Collection, type Item, type Saved, type Value } from '../../store/shared/content'
+import { changesIn, checkItems, itemsIn, keepInBrowser, newItem, sameItems, SAVES, type Collection, type Item, type Saved, type Value } from '../../store/shared/content'
 import { collectionOf, COLLECTIONS, filedUnder } from '../../store/shared/lists'
 import { account, ACCOUNT_DEMO, isTeam } from './account'
 import type { AppId } from './apps'
@@ -64,6 +64,8 @@ export interface Content {
 }
 
 const LIVE = !ACCOUNT_DEMO
+// (the demo has no file store: a picture or a PDF uploaded in Settings is kept in this browser, in the list, os/upload.ts)
+if (!LIVE) keepInBrowser()
 /** The demo: what was saved in this browser, and its History. */
 const KEPT = 'shrug:content.v1'
 /** The real site: the saved lists the server last gave anybody. */
@@ -209,17 +211,27 @@ export function setList(id: string, items: Item[]) {
 }
 
 let made = 0
+const newId = () => `n${Date.now().toString(36)}${(made++).toString(36)}${Math.random().toString(36).slice(2, 6)}`
+/** Where a new thing is filed when it is not said: one that is not on the site until it is filed under a
+ * section is filed under the first there is. */
+const filedFirst = (collection: Collection): Record<string, Value> => Object.fromEntries(collection.fields.flatMap((field) => (field.kind === 'ref' && field.list && !field.none ? [[field.id, listOf(field.list)[0]?.id ?? '']] : [])))
 /** A new thing at the foot of a list, with nothing in it yet but what it is begun with (the section it is
- * added to): its id. Null where the list is full, or closed. One that is not on the site until it is filed
- * under a section, and is begun with none, is filed under the first there is. */
+ * added to): its id. Null where the list is full, or closed. */
 export function addItem(id: string, begun: Record<string, Value> = {}): string | null {
+  return addItems(id, [begun])[0] ?? null
+}
+/** New things at the foot of a list, each with some of its fields given (the rest as a new thing has them): their
+ * ids. As many as there is room for; none where the list is closed. (Add Pictures…: one to each picture.) */
+export function addItems(id: string, given: readonly Record<string, Value>[]): string[] {
   const collection = collectionOf(id)
   const list = listOf(id)
-  if (!collection || collection.closed || list.length >= collection.most || !mine()) return null
-  const item = { ...newItem(collection, `n${Date.now().toString(36)}${(made++).toString(36)}${Math.random().toString(36).slice(2, 6)}`), ...begun }
-  for (const field of collection.fields) if (field.kind === 'ref' && field.list && !field.none && !(field.id in begun)) item[field.id] = listOf(field.list)[0]?.id ?? ''
-  setList(id, [...list, item])
-  return item.id
+  if (!collection || collection.closed || !mine()) return []
+  const room = Math.max(0, collection.most - list.length)
+  const fields = new Set(collection.fields.map((field) => field.id))
+  const filed = filedFirst(collection)
+  const items = given.slice(0, room).map((values) => ({ ...newItem(collection, newId()), ...filed, ...Object.fromEntries(Object.entries(values).filter(([field]) => fields.has(field))) }) as Item)
+  if (items.length) setList(id, [...list, ...items])
+  return items.map((item) => item.id)
 }
 /** A new thing filled in by an importer (src/os/importers.ts: a post read from X, a note read from a PDF), first
  * in its list or at its foot: its id. It may be given an id of its own (a post's number), and is then refused if
@@ -229,7 +241,7 @@ export function addFilled(id: string, values: Record<string, Value>, { first = f
   const collection = collectionOf(id)
   const list = listOf(id)
   if (!collection || list.length >= collection.most || !mine()) return null
-  const item = newItem(collection, as ?? `n${Date.now().toString(36)}${(made++).toString(36)}${Math.random().toString(36).slice(2, 6)}`)
+  const item: Item = { ...newItem(collection, as ?? newId()), ...filedFirst(collection) }
   if (list.some((one) => one.id === item.id)) return null
   for (const field of collection.fields) if (field.id in values) item[field.id] = values[field.id]!
   setList(id, first ? [item, ...list] : [...list, item])

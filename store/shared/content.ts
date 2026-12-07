@@ -13,16 +13,22 @@
 // list, in its order, is one piece of content (api/_lib/content.ts) with every version it has had.
 //
 // Layout is not here, and neither are the rules inside an app, nor anything that is code: a field is words,
-// a number, a choice, a switch, the address of a picture or a page, or which of another list's things this
-// one is filed under.
+// a number, a choice, a switch, the address of a picture, a page or a file (a PDF), or which of another
+// list's things this one is filed under.
 //
 // A list inside a list (Dom, 7 Dec: a vertical and its companies, a conversation and its messages, a
 // category and its notes) is two lists: the sections, and the things, each of which has a field of the kind
 // `ref` that holds the id of the section it is in. Each list is still saved on its own, so the server, which
 // weighs one list at a time, can only ask that a `ref` looks like an id: a thing whose section is gone, or
 // hidden, is not drawn by its app (src/content), and Settings shows it apart, to be filed again.
+//
+// A picture or a file can be uploaded from the team member's computer as well as given as an address (Dom, 7
+// Dec: "or even a direct upload from computer"): the upload is kept in the site's file store, and what the
+// field holds is still its address (shared/uploads.ts; the desk's src/os/upload.ts). The demo, which has no
+// server, keeps an upload in the browser instead, as a data address: only the desk's own copy of these rules
+// takes one (`keepInBrowser`), and the server never does.
 
-export type Kind = 'text' | 'long' | 'link' | 'picture' | 'choice' | 'number' | 'switch' | 'ref' | DataKind
+export type Kind = 'text' | 'long' | 'link' | 'picture' | 'file' | 'choice' | 'number' | 'switch' | 'ref' | DataKind
 
 export interface Field {
   id: string
@@ -53,6 +59,14 @@ export interface Field {
   /** It is here to tell the thing by, and is not set in Settings: the form shows it as plain words. (Only for a
    * list that cannot be added to: a new thing would have no way to be given it.) */
   fixed?: boolean
+  /** A picture uploaded here: the most pixels on its long side, as it is kept (it is never made larger). */
+  longest?: number
+  /** A picture uploaded here keeps what is clear in it (a PNG or a WebP stays one): otherwise it is a JPEG. */
+  clear?: boolean
+  /** A picture uploaded here: the number fields its size in pixels is written into. */
+  sizes?: { width: string; height: string }
+  /** A picture uploaded here: another picture field, given a smaller copy of it (the small one a grid shows). */
+  smaller?: { field: string; longest: number }
   /** Data (`'data'`): how what it holds is weighed, and made again from only what it may have. */
   check?: DataCheck
 }
@@ -113,6 +127,9 @@ export interface Collection {
   /** The whole list is the things of one section of another list's: the testimonials, which are the
    * conversation called Testimonials. Settings lists it under that section's row. */
   under?: { list: string; item: string }
+  /** A list that is mostly pictures: its picture field, which "Add Pictures…" fills, one new thing to each
+   * picture chosen, named from its file. */
+  pictures?: string
 }
 
 export type Value = string | number | boolean
@@ -144,7 +161,7 @@ export const KINDS_OF_LINK = {
 export type LinkOf = keyof typeof KINDS_OF_LINK
 
 /** Limits that hold where a field does not say. */
-const MOST = { text: 200, long: 6000, link: 600, picture: 600 } as const
+const MOST = { text: 200, long: 6000, link: 600, picture: 600, file: 600 } as const
 /** The most a whole list may come to, as JSON. */
 export const MOST_BYTES = 400_000
 
@@ -154,6 +171,18 @@ export const isItemId = (id: unknown): id is string => typeof id === 'string' &&
 /** An address a field can hold: a page on the web, or a path on this site. Nothing that runs. */
 const ADDRESS = /^(https?:\/\/[^\s<>"']+|\/[^\s<>"']*|mailto:[^\s<>"']+)$/i
 export const isAddress = (value: string) => ADDRESS.test(value) && !/^\/\//.test(value)
+
+/** The demo's uploads, kept in the browser that made them: a picture, or a PDF, as a data address; or a PDF too
+ * large for that, as an address that lasts until the page is closed. Taken only where `keepInBrowser` has been
+ * said, which is the demo's desk alone. */
+const IN_BROWSER = { picture: /^data:image\/(?:jpeg|png|webp|gif);base64,[A-Za-z0-9+/]+=*$/, file: /^(?:data:application\/pdf;base64,[A-Za-z0-9+/]+=*|blob:https?:\/\/[^\s<>"']+)$/ } as const
+/** The most characters a data address can be: about 220 KB, so that a list stays inside what a browser keeps. */
+export const MOST_IN_BROWSER = 300_000
+let browserKeeps = false
+/** The demo's desk: uploads are kept in this browser, and a field takes the address they are kept at. */
+export const keepInBrowser = () => void (browserKeeps = true)
+/** Whether a field's value is an upload kept in the browser (the demo's). */
+export const inBrowser = (value: unknown) => typeof value === 'string' && /^(?:data|blob):/.test(value)
 
 /** One line of words, as it is kept: no line breaks, no runs of spaces, nothing at either end. */
 const line = (value: string) => value.replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim()
@@ -187,9 +216,11 @@ function fieldOf(field: Field, raw: unknown): { value: Value } | { problem: stri
   if (field.kind === 'choice') return field.choices?.some((choice) => choice.id === raw) ? { value: raw } : { problem: `${name} is one of its choices.` }
   const value = field.kind === 'long' ? paragraphs(raw) : line(raw)
   if (!value) return field.required ? { problem: `${name} is needed.` } : { value }
+  if ((field.kind === 'picture' || field.kind === 'file') && browserKeeps && IN_BROWSER[field.kind].test(value))
+    return value.length > MOST_IN_BROWSER ? { problem: `${name} is too large to keep in this browser.` } : { value }
   const most = field.max ?? MOST[field.kind]
   if (value.length > most) return { problem: `${name} is too long: ${value.length} characters, and it can be ${most}.` }
-  if ((field.kind === 'link' || field.kind === 'picture') && !isAddress(value)) return { problem: `${name} is an address: it begins https://` }
+  if ((field.kind === 'link' || field.kind === 'picture' || field.kind === 'file') && !isAddress(value)) return { problem: `${name} is an address: it begins https://` }
   if (field.kind === 'link' && field.of && !KINDS_OF_LINK[field.of].is(value)) return { problem: `${name} ${KINDS_OF_LINK[field.of].says}` }
   return { value }
 }

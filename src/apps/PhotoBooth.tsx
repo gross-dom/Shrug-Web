@@ -5,7 +5,8 @@ import { account, askLogIn, logIn } from '../os/account'
 import { formatter } from '../os/dates'
 import { Face } from '../os/Face'
 import { useStore } from '../os/store'
-import { ZOOM_SHOTS } from '../data/zoom'
+import { BOOTH_PHOTOS } from '../data/booth'
+import { ZOOM_PLACES, ZOOM_SHOTS } from '../data/zoom'
 import { addZoom, flag, isWaiting, post, readWall, readZooms, remove, removeZoom, shownTo, wall, zooms, type Post } from '../os/wall'
 import { wm } from '../os/wm'
 import '../styles/desk/photobooth.css'
@@ -25,6 +26,13 @@ import { EraNotYet } from './EraNotYet'
 // back to the camera, Share hands the photo on, its own taker can remove it with the x on its corner in the
 // strip (nobody else can), and anyone else logged in can flag it for Shrug to look at: it stays on the wall,
 // and whoever flagged it is not shown it again.
+//
+// Shrug's own pictures are on both walls too, set by its team in Settings and uploaded from their computer (Dom, 7
+// Dec: "Photo Booth needs an upload function for both the images on the made screen + the ones behind the Zoom
+// icon"; data/booth.ts, data/zoom.ts). On the wall they come first, at the strip's left, in the team's order, with
+// the name the team gives under each and no date; what visitors post follows, as it always has, the newest at the
+// right. On the Zoom wall they follow the screenshots visitors add, and black squares keep the places of the twelve
+// Shrug has not yet put there. Nobody flags or removes one of Shrug's in the booth: the team does, in Settings.
 
 /** What a photo or a screenshot is marked with, for whoever posted it, while it waits for Shrug to approve it. */
 const WAITING = 'Awaiting approval'
@@ -76,6 +84,8 @@ function shrunk(file: File): Promise<string | null> {
 
 let dayFormat: Intl.DateTimeFormat | undefined
 const dayOf = (at: string) => {
+  // (one of Shrug's own has no date)
+  if (!at || Number.isNaN(Date.parse(at))) return ''
   const parts = (dayFormat ??= formatter({ day: 'numeric', month: 'long', year: 'numeric' })).formatToParts(new Date(at))
   const of = (type: Intl.DateTimeFormatPartTypes) => parts.find((part) => part.type === type)?.value ?? ''
   return `${of('month')} ${of('day')}, ${of('year')}`
@@ -292,12 +302,14 @@ function PhotoBoothToday() {
     else if (who.status !== 'member' && !sheet) waiting.current = false
   }, [who.status, sheet, send])
 
-  const mine = (p: Post) => who.status === 'member' && p.by === who.email
+  const mine = (p: Post) => !p.ours && who.status === 'member' && p.by === who.email
   // What the strip has: the wall, oldest first, so that the newest is at its right end, where a Mac's booth
   // puts a photo just taken. With what is public are whoever is here's own photos that are still waiting for
   // approval, each in its place among the others; nobody else's waiting photo is here. And a photo is not
   // shown again to someone who has flagged it
-  const strip = posts.filter((p) => shownTo(p, who) && !(who.status === 'member' && p.flags?.includes(who.email))).reverse()
+  // Shrug's own lead it, in the team's order
+  const ours = BOOTH_PHOTOS.map((photo): Post => ({ id: `shrug:${photo.id}`, src: photo.src, name: photo.by, picture: null, by: '', at: '', ours: true, alt: photo.alt }))
+  const strip = [...ours, ...posts.filter((p) => shownTo(p, who) && !(who.status === 'member' && p.flags?.includes(who.email))).reverse()]
   /** What whoever is here is shown of the Zoom wall's added screenshots, by the same rule. */
   const shots = added.shots.filter((shot) => shownTo(shot, who))
   /** Whether what whoever is here posts is public at once: they are on Shrug's list. Anyone else's waits. */
@@ -350,7 +362,7 @@ function PhotoBoothToday() {
           {stage === 'review' && photo && <img className="pb-photo" src={photo} alt="The photo you took" />}
           {stage === 'large' && shownLarge && (
             <>
-              <img className="pb-photo" src={shownLarge.src} alt={`A photo by ${shownLarge.name}`} />
+              <img className="pb-photo" src={shownLarge.src} alt={shownLarge.ours ? shownLarge.alt || `A photo by ${shownLarge.name}` : `A photo by ${shownLarge.name}`} />
               {at > 0 && (
                 <button type="button" className="pb-nav pb-nav--back" aria-label="Previous" onClick={() => setLarge(strip[at - 1]!.id)}>
                   <ChevronLeft size={18} strokeWidth={1.8} aria-hidden />
@@ -366,7 +378,7 @@ function PhotoBoothToday() {
                 <span>
                   <b>{shownLarge.name}</b>
                   {/* (one of their own that is still waiting says so, after its date) */}
-                  <small>{isWaiting(shownLarge) ? `${dayOf(shownLarge.at)} · ${WAITING}` : dayOf(shownLarge.at)}</small>
+                  {!shownLarge.ours && <small>{isWaiting(shownLarge) ? `${dayOf(shownLarge.at)} · ${WAITING}` : dayOf(shownLarge.at)}</small>}
                 </span>
               </div>
             </>
@@ -394,8 +406,13 @@ function PhotoBoothToday() {
                   </li>
                 ))}
                 {ZOOM_SHOTS.map((shot) => (
-                  <li key={shot.id} data-zoom={shot.src ? 'shrug' : 'blank'}>
-                    {shot.src ? <img src={shot.src} alt={shot.alt ?? 'A Zoom screenshot'} loading="lazy" draggable={false} /> : <span role="img" aria-label="A place kept for a Zoom screenshot" />}
+                  <li key={shot.id} data-zoom="shrug">
+                    <img src={shot.src} alt={shot.alt || 'A Zoom screenshot'} loading="lazy" draggable={false} />
+                  </li>
+                ))}
+                {Array.from({ length: Math.max(0, ZOOM_PLACES - ZOOM_SHOTS.length) }, (_, n) => (
+                  <li key={`place-${n}`} data-zoom="blank">
+                    <span role="img" aria-label="A place kept for a Zoom screenshot" />
                   </li>
                 ))}
               </ol>
@@ -439,7 +456,7 @@ function PhotoBoothToday() {
             <ol ref={row} className="pb-strip" aria-label="The wall: latest photos from everyone">
               {strip.map((p) => (
                 <li key={p.id} className={`pb-th${large === p.id && stage === 'large' ? ' on' : ''}${fresh === p.id ? ' new' : ''}${isWaiting(p) ? ' waiting' : ''}`}>
-                  <button type="button" aria-label={isWaiting(p) ? `Your photo, ${dayOf(p.at)}, awaiting approval: only you can see it` : `A photo by ${p.name}, ${dayOf(p.at)}`} onClick={() => open(p)}>
+                  <button type="button" aria-label={p.ours ? `${p.alt || 'A photo'}, by ${p.name}` : isWaiting(p) ? `Your photo, ${dayOf(p.at)}, awaiting approval: only you can see it` : `A photo by ${p.name}, ${dayOf(p.at)}`} onClick={() => open(p)}>
                     <span>
                       {/* (the photo's small copy, where it has one: the real site's, os/wall.ts) */}
                       <img src={p.thumb ?? p.src} alt="" />
@@ -503,7 +520,7 @@ function PhotoBoothToday() {
               )}
               {/* Someone else's photo can be flagged, for Shrug to look at: it is theirs to remove, not the
                   flagger's, who is simply not shown it again */}
-              {stage === 'large' && shownLarge && !mine(shownLarge) && (
+              {stage === 'large' && shownLarge && !mine(shownLarge) && !shownLarge.ours && (
                 <button
                   type="button"
                   className="pb-btn"

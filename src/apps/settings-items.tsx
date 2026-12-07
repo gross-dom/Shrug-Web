@@ -1,11 +1,12 @@
 import { ArrowDown, ArrowUp, Check, ChevronRight, GripVertical, X } from 'lucide-react'
 import { Fragment, useEffect, useId, useMemo, useRef, useState, type DragEvent, type KeyboardEvent } from 'react'
-import { fieldProblem } from '../../store/shared/content'
+import { fieldProblem, inBrowser } from '../../store/shared/content'
 import { APPS, type AppId } from '../os/apps'
-import { addItem, collectionOf, content, fileItems, filedUnder, hasSections, listedUnder, listOf, moveItems, refOf, removeItems, savedOf, setField, setShown, titleOf, type Collection, type Field, type Item, type Value } from '../os/content'
+import { addItem, addItems, collectionOf, content, fileItems, filedUnder, hasSections, listedUnder, listOf, moveItems, refOf, removeItems, savedOf, setField, setShown, titleOf, type Collection, type Field, type Item, type Value } from '../os/content'
 import { dockPoint } from '../os/dom'
 import { mayOpen, settings } from '../os/settings'
 import { createStore, useStore } from '../os/store'
+import { uploadFile, uploadPicture, wordsOf } from '../os/upload'
 import { focusWindow, openApp } from '../os/wm'
 import { ImportButtons } from './settings-importers'
 
@@ -33,6 +34,37 @@ interface Ask {
 export const asking = createStore<Ask | null>(null)
 /** What a deletion is told of: it is not final at once. */
 const NOT_FINAL = 'Nothing is final until you save, and History can put the list back after that.'
+
+// A picture or a PDF can come from the team member's computer (Dom, 7 Dec: "or even a direct upload from
+// computer"): a field of either kind has a Choose button beside its address, and takes a file dropped on it;
+// and a list that is mostly pictures has Add Pictures…, which takes several at once and adds one thing to each.
+// What is uploaded is kept in the site's file store, and the field is given its address (os/upload.ts), so that
+// a list is still only words and addresses. Where else a file could come from (Dropbox, once Shrug has a key
+// for it) would be another button beside Choose, handing the same `uploaded` a file.
+
+/** What each kind of upload takes, as the computer's own chooser is told. */
+const ACCEPTS = { picture: 'image/jpeg,image/png,image/webp,image/gif', file: 'application/pdf,.pdf' } as const
+/** Whether what is being dragged over something is files from the computer (and not a row of the list). */
+const hasFiles = (e: DragEvent) => [...e.dataTransfer.types].includes('Files')
+
+/** A file from the computer, uploaded for a field: what the thing's fields are then given (the field itself, and
+ * where it says so the picture's size and a smaller copy), and anything to say of it; or what went wrong. */
+async function uploaded(field: Field, file: File, progress?: (part: number) => void): Promise<{ values: Record<string, Value>; note?: string } | { said: string }> {
+  if (field.kind === 'file') {
+    const got = await uploadFile(file, { progress })
+    return got.ok ? { values: { [field.id]: got.url }, note: got.note } : { said: got.said }
+  }
+  const got = await uploadPicture(file, { longest: field.longest, clear: field.clear, progress })
+  if (!got.ok) return { said: got.said }
+  const values: Record<string, Value> = { [field.id]: got.url }
+  if (field.sizes && got.width && got.height) Object.assign(values, { [field.sizes.width]: got.width, [field.sizes.height]: got.height })
+  if (field.smaller) {
+    // (the small copy is a second upload; failing it, the grid shows the picture itself, and not the copy of what was there)
+    const small = await uploadPicture(file, { longest: field.smaller.longest, clear: field.clear })
+    values[field.smaller.field] = small.ok ? small.url : ''
+  }
+  return { values }
+}
 
 /** The alert, when there is something to ask: over the whole window, with Cancel where the keys land. */
 export function Asking() {
@@ -225,6 +257,28 @@ export function ItemsBox({ id, open, within, from: section, nested }: { id: stri
   }, [drag])
   const was = useMemo(() => new Map(saved.map((item, i) => [item.id, { at: i, as: JSON.stringify(item) }])), [saved])
   const full = items.length >= collection.most
+  /** The picture field Add Pictures… fills, for a list that is mostly pictures. */
+  const pictured = collection.pictures ? collection.fields.find((field) => field.id === collection.pictures) : undefined
+  const chooser = useRef<HTMLInputElement>(null)
+  /** Add Pictures… at work: how many of how many are through, how many were added, and what could not be. */
+  const [adding, setAdding] = useState<{ done: number; of: number; added: number; said: string[] } | null>(null)
+  const [dropping, setDropping] = useState(false)
+  const busy = !!adding && adding.done < adding.of
+  /** Several pictures, one thing to each, named from its file, added as each is uploaded: the team then sets each. */
+  const addPictures = async (files: File[]) => {
+    if (!pictured || !files.length || busy) return
+    const room = Math.max(0, collection.most - listOf(id).length)
+    const said = files.length > room ? [`${collection.name} can hold ${collection.most}: ${files.length - room} not added.`] : []
+    const taking = files.slice(0, room)
+    let added = 0
+    setAdding({ done: 0, of: taking.length, added, said })
+    for (const [n, file] of taking.entries()) {
+      const got = await uploaded(pictured, file)
+      if ('said' in got) said.push(`${file.name}: ${got.said}`)
+      else added += addItems(id, [{ [collection.title]: wordsOf(file.name), ...got.values, ...(within ? { [within.field]: within.is ?? '' } : {}) }]).length
+      setAdding({ done: n + 1, of: taking.length, added, said: [...said] })
+    }
+  }
   // (what was ticked and is no longer there is not ticked; and they are in the list's order)
   const chosen = useMemo(() => rows.filter((item) => picked.includes(item.id)).map((item) => item.id), [rows, picked])
 
@@ -315,7 +369,24 @@ export function ItemsBox({ id, open, within, from: section, nested }: { id: stri
     </label>
   )
   return (
-    <section className="sets-items" data-sets-list={id} data-sets-within={within ? (within.is ?? LOOSE) : undefined} data-nested={nested || undefined} aria-labelledby={head} onKeyDown={keys}>
+    <section
+      className="sets-items"
+      data-sets-list={id}
+      data-sets-within={within ? (within.is ?? LOOSE) : undefined}
+      data-nested={nested || undefined}
+      data-dropping={dropping || undefined}
+      aria-labelledby={head}
+      onKeyDown={keys}
+      // (pictures dropped on a list that is mostly pictures are added to it, as Add Pictures… adds them)
+      onDragOver={(e) => pictured && !busy && hasFiles(e) && (e.preventDefault(), (e.dataTransfer.dropEffect = 'copy'), setDropping(true))}
+      onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setDropping(false)}
+      onDrop={(e) => {
+        if (!pictured || !hasFiles(e)) return
+        e.preventDefault()
+        setDropping(false)
+        void addPictures([...e.dataTransfer.files])
+      }}
+    >
       <header className="sets-items__head" data-picking={chosen.length || undefined}>
         {nested ? (
           <span id={head} className="sets-items__sub">
@@ -348,14 +419,40 @@ export function ItemsBox({ id, open, within, from: section, nested }: { id: stri
           // (nothing is added to what is filed under no section, unless the app has a place for that)
           !collection.closed &&
           !(within && within.is === null && !ref?.none) && (
-            <button type="button" className="sets-btn" data-sets-add disabled={full} title={full ? `${collection.name} can hold ${collection.most}` : undefined} onClick={add}>
-              {folds ? `New ${collection.one}` : `Add ${collection.one}`}
-            </button>
+            <>
+              {pictured && (
+                <>
+                  <input ref={chooser} type="file" accept={ACCEPTS.picture} multiple hidden tabIndex={-1} aria-hidden data-sets-pictures-file onChange={(e) => (void addPictures([...(e.target.files ?? [])]), (e.target.value = ''))} />
+                  <button type="button" className="sets-btn" data-sets-add-pictures disabled={full || busy} title={full ? `${collection.name} can hold ${collection.most}` : undefined} onClick={() => chooser.current?.click()}>
+                    Add Pictures…
+                  </button>
+                </>
+              )}
+              <button type="button" className="sets-btn" data-sets-add disabled={full} title={full ? `${collection.name} can hold ${collection.most}` : undefined} onClick={add}>
+                {folds ? `New ${collection.one}` : `Add ${collection.one}`}
+              </button>
+            </>
           )
         )}
         {/* (an importer, where the list has one: "+ Add Tweet…", "Import PDF…", settings-importers.tsx) */}
-        {!chosen.length && <ImportButtons id={id} open={open} />}
+        {!chosen.length && !(within && within.is === null) && <ImportButtons id={id} open={(item) => open(id, item, section)} begun={within ? { [within.field]: within.is ?? '' } : undefined} />}
       </header>
+      {adding && (
+        <div className="sets-items__adding" role="status" data-sets-adding>
+          <span className="sets-items__adding-says">{busy ? `Uploading ${adding.done + 1} of ${adding.of}…` : `${adding.added === 1 ? `1 ${collection.one}` : `${adding.added} ${collection.name.toLowerCase()}`} added from your computer. Open each to set it.`}</span>
+          {busy && <progress className="sets-field__progress" max={adding.of} value={adding.done} aria-hidden />}
+          {adding.said.map((line) => (
+            <span key={line} className="sets-field__under" data-problem>
+              {line}
+            </span>
+          ))}
+          {!busy && (
+            <button type="button" className="sets-btn sets-items__ok" onClick={() => setAdding(null)}>
+              OK
+            </button>
+          )}
+        </div>
+      )}
       {rows.length ? (
         <div className="sets-box" role="list" onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && (setOver(null), setInto(null))}>
           {rows.map((item, i) => {
@@ -487,6 +584,7 @@ export function ItemsBox({ id, open, within, from: section, nested }: { id: stri
         <p className="sets-note">
           {collection.note ? `${collection.note} ` : ''}
           {folds ? 'Open one out to see what is in it. ' : ''}
+          {pictured ? 'Pictures can be dropped on the list too. ' : ''}
           Drag a row, or use its arrows, to re-arrange. Tick rows to move or delete several at once. Open one to change it.
         </p>
       )}
@@ -565,12 +663,15 @@ function RefRow({ field, value, set, go }: { field: Field; value: Value; set: (v
   )
 }
 
-/** One field of a thing: its name at the left and its control at the right; or, for paragraphs, its name above them. */
-function FieldRow({ field, value, set, go }: { field: Field; value: Value; set: (value: Value) => void; go?: (list: string, item: string) => void }) {
+/** One field of a thing: its name at the left and its control at the right; or, for paragraphs, its name above them.
+ * `go` opens the section it is filed under; `also` sets the thing's other fields (an uploaded picture's size, and
+ * its small copy). */
+function FieldRow({ field, value, set, go, also }: { field: Field; value: Value; set: (value: Value) => void; go?: (list: string, item: string) => void; also?: (values: Record<string, Value>) => void }) {
   const label = useId()
   // (data an importer filled in, a post read from X, say: it is not a field of the form, and is not shown)
   if (field.kind === 'data') return null
   const problem = value === '' ? null : fieldProblem(field, value)
+  if ((field.kind === 'picture' || field.kind === 'file') && !field.fixed) return <UploadRow field={field} value={String(value)} problem={problem} set={set} also={also} label={label} />
   const most = field.kind === 'text' || field.kind === 'long' ? field.max : undefined
   // (how many characters of how many, once most are used: not for a field so short that it is always nearly full)
   const count = most && most >= 40 && typeof value === 'string' && value.length > most * 0.8 ? `${value.length} / ${most}` : null
@@ -661,7 +762,92 @@ function FieldRow({ field, value, set, go }: { field: Field; value: Value; set: 
         ) : (
           <input className="sets-input" type="text" inputMode={field.kind === 'text' ? undefined : 'url'} aria-labelledby={label} data-sets-field={field.id} value={String(value)} placeholder={field.placeholder} spellCheck={field.kind === 'text'} autoComplete="off" onChange={(e) => set(e.target.value)} />
         )}
-        {field.kind === 'picture' && typeof value === 'string' && value && !problem && <img className="sets-field__picture" src={value} alt="" loading="lazy" />}
+        {under}
+      </span>
+    </div>
+  )
+}
+
+/** A picture's or a PDF's field: its address, which can be typed or pasted, and beside it Choose File… (Choose
+ * PDF…), which uploads one from the computer and fills the address in; a file dropped on the row does the same.
+ * How far it has gone, and what went wrong, are said under it; a picture is shown under it once it is there. */
+function UploadRow({ field, value, problem, set, also, label }: { field: Field; value: string; problem: string | null; set: (value: Value) => void; also?: (values: Record<string, Value>) => void; label: string }) {
+  const chooser = useRef<HTMLInputElement>(null)
+  /** Uploading: how far, from 0 to 1 (null before that is known); false when nothing is going. */
+  const [sending, setSending] = useState<number | null | false>(false)
+  /** What was said of the last one. */
+  const [said, setSaid] = useState<{ words: string; wrong?: boolean } | null>(null)
+  const [dropping, setDropping] = useState(false)
+  const kind = field.kind === 'file' ? 'file' : 'picture'
+  const busy = sending !== false
+  const take = async (file: File | undefined) => {
+    if (!file || busy) return
+    setSaid(null)
+    setSending(null)
+    const got = await uploaded(field, file, (part) => setSending(part))
+    setSending(false)
+    if ('said' in got) return setSaid({ words: got.said, wrong: true })
+    set(got.values[field.id]!)
+    const rest = Object.fromEntries(Object.entries(got.values).filter(([other]) => other !== field.id))
+    if (Object.keys(rest).length) also?.(rest)
+    setSaid({ words: got.note ?? `${file.name} is uploaded.` })
+  }
+  // (an upload kept in this browser, the demo's, is a long data address: the field says so, and does not show it)
+  const kept = inBrowser(value)
+  const under = busy ? (
+    <span className="sets-field__under" role="status" data-sets-uploading>
+      {sending ? `Uploading… ${Math.round(sending * 100)}%` : 'Uploading…'}
+    </span>
+  ) : said ? (
+    <span className="sets-field__under" data-problem={said.wrong || undefined} role={said.wrong ? 'alert' : 'status'} data-sets-upload-said>
+      {said.words}
+    </span>
+  ) : (
+    (problem || field.hint) && (
+      <span className="sets-field__under" data-problem={problem ? true : undefined} role={problem ? 'alert' : undefined}>
+        {problem ?? field.hint}
+      </span>
+    )
+  )
+  return (
+    <div
+      className="sets-row sets-field sets-field--typed"
+      data-dropping={dropping || undefined}
+      onDragOver={(e) => !busy && hasFiles(e) && (e.preventDefault(), e.stopPropagation(), (e.dataTransfer.dropEffect = 'copy'), setDropping(true))}
+      onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setDropping(false)}
+      onDrop={(e) => {
+        if (!hasFiles(e)) return
+        e.preventDefault()
+        e.stopPropagation()
+        setDropping(false)
+        void take(e.dataTransfer.files[0])
+      }}
+    >
+      <span id={label} className="sets-field__name">
+        {field.name}
+      </span>
+      <span className="sets-field__control">
+        <span className="sets-field__line">
+          <input
+            className="sets-input"
+            type="text"
+            inputMode="url"
+            aria-labelledby={label}
+            data-sets-field={field.id}
+            value={kept ? '' : value}
+            placeholder={kept ? (kind === 'file' ? 'A PDF from your computer, kept in this browser' : 'A picture from your computer, kept in this browser') : field.placeholder}
+            spellCheck={false}
+            autoComplete="off"
+            disabled={busy}
+            onChange={(e) => (setSaid(null), set(e.target.value))}
+          />
+          <input ref={chooser} type="file" accept={ACCEPTS[kind]} hidden tabIndex={-1} aria-hidden data-sets-file={field.id} onChange={(e) => (void take(e.target.files?.[0]), (e.target.value = ''))} />
+          <button type="button" className="sets-btn" data-sets-choose={field.id} disabled={busy} aria-label={`${kind === 'file' ? 'Choose PDF' : 'Choose File'} for ${field.name}`} onClick={() => chooser.current?.click()}>
+            {busy ? 'Uploading…' : kind === 'file' ? 'Choose PDF…' : 'Choose File…'}
+          </button>
+        </span>
+        {busy && <progress className="sets-field__progress" max={1} value={sending ?? undefined} aria-hidden />}
+        {kind === 'picture' && value && !problem && !busy && <img className="sets-field__picture" src={value} alt="" loading="lazy" />}
         {under}
       </span>
     </div>
@@ -706,7 +892,7 @@ export function ItemPane({ list, item: itemId, back, from, open }: { list: strin
       {short.length > 0 && (
         <div className="sets-box">
           {short.map((field) => (
-            <FieldRow key={field.id} field={field} value={item[field.id] as Value} set={(value) => setField(list, item.id, field.id, value)} go={(to, one) => open(to, one)} />
+            <FieldRow key={field.id} field={field} value={item[field.id] as Value} set={(value) => setField(list, item.id, field.id, value)} go={(to, one) => open(to, one)} also={(values) => Object.entries(values).forEach(([other, value]) => setField(list, item.id, other, value))} />
           ))}
         </div>
       )}

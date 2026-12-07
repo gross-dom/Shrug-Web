@@ -3,7 +3,7 @@ import type { Found, Message } from '../../store/shared/notion'
 import { beginsWith, postIn, tweetIdOf, type Post } from '../../store/shared/tweet'
 import sample from '../data/tweet-sample.json'
 import { ACCOUNT_DEMO } from './account'
-import { addFilled, collectionOf, listOf } from './content'
+import { addFilled, addItems, collectionOf, listOf, type Value } from './content'
 
 // Settings' importers (Dom, 7 Dec): three ways for the team to bring something in whole, where typing it out would
 // be slow or would get it wrong, each ending in a draft they check and then save like any other change. None of
@@ -24,6 +24,8 @@ import { addFilled, collectionOf, listOf } from './content'
 export const DEMO = ACCOUNT_DEMO
 export const POSTS = 'halloffame.posts'
 export const NOTES = 'notes.questions'
+export const CATEGORIES = 'halloffame.categories'
+export const LINES = 'messages.lines'
 
 type Asked<T> = ({ ok: true } & T) | { ok: false; problem: string }
 
@@ -55,20 +57,24 @@ export async function importTweet(link: string): Promise<Asked<{ post: Post }>> 
 /** Which company a post is first filed under: the first of them it names, or the first there is. The team chooses. */
 export function filedFor(post: Post) {
   const words = [post.text, post.quoted?.text ?? []].flat().map((run) => run.t).join(' ').toLowerCase()
-  const named = FILED_UNDER.filter((name) => name.length > 2).find((name) => new RegExp(`(^|[^a-z])${name.toLowerCase().replace(/[^a-z0-9]+/g, '[^a-z0-9]?')}($|[^a-z])`).test(words))
-  return filedId(named ?? FILED_UNDER[0]!)
+  // (the categories as the team has them now, src/content/halloffame.ts; as built, where there are none yet)
+  const kept = listOf(CATEGORIES).map((item) => ({ id: item.id, name: String(item.name) }))
+  const all = kept.length ? kept : FILED_UNDER.map((name) => ({ id: filedId(name), name }))
+  const named = all.filter((one) => one.name.length > 2).find((one) => new RegExp(`(^|[^a-z])${one.name.toLowerCase().replace(/[^a-z0-9]+/g, '[^a-z0-9]?')}($|[^a-z])`).test(words))
+  return (named ?? all[0]!).id
 }
 
 /** "+ Add Tweet…": the post read from X, first in Hall of Fame's list, filled in. Its id, to open it; or what to say
  * (and, where it is in the list already, its id all the same). */
-export async function addTweet(link: string): Promise<Asked<{ id: string }> & { id?: string }> {
+export async function addTweet(link: string, begun: Record<string, Value> = {}): Promise<Asked<{ id: string }> & { id?: string }> {
   const got = await importTweet(link)
   if (!got.ok) return got
   const { post } = got
   if (listOf(POSTS).some((item) => item.id === post.id)) return { ok: false, problem: 'That post is in the list already.', id: post.id }
   const collection = collectionOf(POSTS)!
   if (listOf(POSTS).length >= collection.most) return { ok: false, problem: `${collection.name} can hold ${collection.most}. Delete one first.` }
-  const id = addFilled(POSTS, { about: filedFor(post), by: post.by.name.slice(0, 80), words: beginsWith(post.text, 100), post: JSON.stringify(post) }, { first: true, as: post.id })
+  // (begun: the category it was added to, where it was added from a category's own list)
+  const id = addFilled(POSTS, { about: filedFor(post), ...begun, by: post.by.name.slice(0, 80), words: beginsWith(post.text, 100), post: JSON.stringify(post) }, { first: true, as: post.id })
   return id ? { ok: true, id } : { ok: false, problem: 'It could not be added. Reload, and try again.' }
 }
 
@@ -177,7 +183,7 @@ export function noteOf(lines: readonly PdfLine[], title: string, fileName: strin
 
 /** "Import PDF…": a new note at the foot of Notes' list, pre-filled from the PDF, for the team to put right and save.
  * Its id, to open it; or what to say. */
-export async function addPdfNote(file: File): Promise<Asked<{ id: string; cut: number }>> {
+export async function addPdfNote(file: File, begun: Record<string, Value> = {}): Promise<Asked<{ id: string; cut: number }>> {
   if (!/\.pdf$/i.test(file.name) && file.type !== 'application/pdf') return { ok: false, problem: 'That is not a PDF.' }
   if (file.size > 40 * 1024 * 1024) return { ok: false, problem: 'That PDF is too large to read here: 40 MB at most.' }
   const collection = collectionOf(NOTES)!
@@ -190,7 +196,8 @@ export async function addPdfNote(file: File): Promise<Asked<{ id: string; cut: n
   }
   if (!read.lines.length) return { ok: false, problem: 'That PDF has no words to read: it may be pictures of pages. Type the note in instead.' }
   const note = noteOf(read.lines, read.title, file.name)
-  const id = addFilled(NOTES, { question: note.question, answer: note.answer })
+  // (begun: the category it was imported into, where it was imported from a category's own list)
+  const id = addFilled(NOTES, { ...begun, question: note.question, answer: note.answer })
   return id ? { ok: true, id, cut: note.cut } : { ok: false, problem: 'It could not be added. Reload, and try again.' }
 }
 
@@ -207,3 +214,41 @@ export async function importNotion(link: string): Promise<Asked<Found>> {
   return { ok: true, title: String(answer.title ?? ''), messages, passed: Number(answer.passed) || 0 }
 }
 export type { Found, Message }
+
+// ---- Messages: several at once (Dom, 7 Dec: "we need a simple way to add multiple messages. This could be
+// manually adding copy/author")
+
+/** Who said a message, and what. */
+export interface Said {
+  by: string
+  text: string
+  me?: true
+}
+/** Messages typed or pasted, one to a line, each as "Name: message": who said each and what, in their order. A
+ * line with no name at its start is the next message from whoever spoke last (and has no name, where nobody
+ * has spoken yet: the sheet asks for one). */
+export function messagesIn(text: string): Said[] {
+  const said: Said[] = []
+  let by = ''
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim()
+    if (!line) continue
+    // (a name is short, and is not the start of an address: "https://…" is words)
+    const named = /^([^:/]{1,60}):\s+(\S.*)$/.exec(line)
+    if (named) by = named[1]!.trim()
+    said.push({ by, text: named ? named[2]!.trim() : line })
+  }
+  return said
+}
+/** Messages put at the foot of a conversation, in their order, to be checked and saved like any other change: how
+ * many went in (fewer than were given where the list is full). Shrug's own are from "Shrug". */
+export function addMessages(conversation: string, messages: readonly Said[]): number {
+  const fields = collectionOf(LINES)?.fields ?? []
+  const most = (id: string, otherwise: number) => fields.find((field) => field.id === id)?.max ?? otherwise
+  return addItems(
+    LINES,
+    messages.map((one) => ({ conversation, by: (one.me ? 'Shrug' : one.by).slice(0, most('by', 60)), words: one.text.slice(0, most('words', 4000)) })),
+  ).length
+}
+/** How many more messages the list can hold. */
+export const roomForMessages = () => Math.max(0, (collectionOf(LINES)?.most ?? 0) - listOf(LINES).length)

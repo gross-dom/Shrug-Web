@@ -46,7 +46,7 @@
             var was = JSON.parse(store.getItem(KEPT) || 'null')
             if (!was || typeof was.at !== 'number' || was.at % 1 !== 0 || was.at < 0 || was.at >= PICTURES.length) return null
             var p = was.picked
-            var own = p && typeof p.id === 'string' && typeof p.src === 'string' && /^\/wallpapers\/sections\/[a-z0-9-]+\/[a-z0-9-]+\.webp$/.test(p.src) ? { id: p.id, src: p.src } : null
+            var own = p && typeof p.id === 'string' && typeof p.src === 'string' && /^(?:\/wallpapers\/sections\/[a-z0-9-]+\/[a-z0-9-]+\.webp|https:\/\/[a-z0-9-]+\.public\.blob\.vercel-storage\.com\/pictures\/[A-Za-z0-9._-]+\.(?:jpg|png|webp|gif)|data:image\/(?:jpeg|png|webp|gif);base64,[A-Za-z0-9+\/]+=*)$/.test(p.src) ? { id: p.id, src: p.src } : null
             var g = was.given
             return { at: was.at, auto: was.auto !== false && !own, picked: own, given: g && typeof g.company === 'string' ? { company: g.company, on: g.on === true && !!own } : undefined }
           }

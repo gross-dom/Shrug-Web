@@ -1,12 +1,13 @@
 import { begin, register } from '../os/content'
 import { companies, verticals } from './finder'
-import { halloffame } from './halloffame'
+import { categories, halloffame } from './halloffame'
 import { investorsDone, investorsFirst, investorsIntro, investorsLast, investorsNew, investorsReturning } from './investors'
 import { mail } from './mail'
 import { conversations, lines, messages } from './messages'
 import { modretro } from './modretro'
 import { netflix } from './netflix'
 import { folders, notes } from './notes'
+import { boothWall, boothZoom } from './photobooth'
 import { quicktime } from './quicktime'
 import { spotifyEpisodes, spotifyPlaylists } from './spotify'
 import { terminal } from './terminal'
@@ -30,6 +31,7 @@ const ADAPTERS = [
   companies,
   verticals,
   terminal,
+  categories,
   halloffame,
   spotifyEpisodes,
   spotifyPlaylists,
@@ -38,6 +40,8 @@ const ADAPTERS = [
   netflix,
   sections,
   wallpapers,
+  boothWall,
+  boothZoom,
   modretro,
   investorsIntro,
   investorsFirst,

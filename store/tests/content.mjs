@@ -111,7 +111,7 @@ const stands = (id) => db.content?.get(`items:${id}`)
 const NOTES = 'notes.questions'
 const VIDEOS = 'youtube.videos'
 // ('data', what an importer fills in whole and the form does not show: a post read from X. tests/importers.mjs holds it)
-const KINDS = ['text', 'long', 'link', 'picture', 'choice', 'number', 'switch', 'ref', 'data']
+const KINDS = ['text', 'long', 'link', 'picture', 'file', 'choice', 'number', 'switch', 'ref', 'data']
 const unsound = COLLECTIONS.flatMap((list) => {
   const ids = list.fields.map((field) => field.id)
   const wrong = []
@@ -151,7 +151,7 @@ check('…and a new thing made for each is one it would keep, but for what is ne
   const filed = COLLECTIONS.flatMap((list) => list.fields.filter((field) => field.kind === 'ref').map((field) => `${list.id} under ${field.list}`))
   check('a thing filed under a section is kept with that section’s id, or with none; what is not an id is refused, and so is what is not words', kept('questions').items?.[0].folder === 'questions' && kept('n1x2y3').items?.[0].folder === 'n1x2y3' && kept('').items?.[0].folder === '' && 'problem' in kept('<b>') && 'problem' in kept('a b') && 'problem' in kept(7) && 'problem' in kept(null), JSON.stringify([kept('<b>'), kept(7)]))
   check('…and one kept before the list had sections is in the section a new thing begins in', kept(undefined).items?.[0].folder === 'questions' && rules.newItem(notes, 'n').folder === 'questions' && rules.itemsIn(notes, [{ id: 'a', question: 'Why?' }])[0].folder === 'questions', JSON.stringify(kept(undefined)))
-  check(`the lists that are filed under another’s sections are the ones meant (${filed.length})`, same(filed.sort(), ['finder.companies under finder.verticals', 'messages.lines under messages.conversations', 'notes.questions under notes.folders', 'wallpapers.pictures under wallpapers.sections'].sort()) && collectionOf('messages.testimonials').under?.item === 'group', filed.join('; '))
+  check(`the lists that are filed under another’s sections are the ones meant (${filed.length})`, same(filed.sort(), ['finder.companies under finder.verticals', 'halloffame.posts under halloffame.categories', 'messages.lines under messages.conversations', 'notes.questions under notes.folders', 'wallpapers.pictures under wallpapers.sections'].sort()) && collectionOf('messages.testimonials').under?.item === 'group', filed.join('; '))
 }
 
 // What the site was built with, as the desk says it on a first save, and the things the checks save
@@ -211,6 +211,9 @@ const NOT_LISTS = [
   ['a link that is not an address', { collection: VIDEOS, from: 0, items: [v('yt.one', 'javascript:alert(1)')] }, 'items'],
   ['a link to somewhere that is not YouTube', { collection: VIDEOS, from: 0, items: [v('yt.one', 'https://example.com/watch?v=dQw4w9WgXcQ')] }, 'items'],
   ['a video with no link, which it needs', { collection: VIDEOS, from: 0, items: [v('yt.one', '')] }, 'items'],
+  // (an upload is an address in the file store: the demo's way of keeping one in a browser is no address here)
+  ['a picture kept in a browser, as the demo keeps one', { collection: 'wallpapers.pictures', from: 0, items: [{ id: 'w.one', shown: true, title: 'A picture', section: 'shrug-vault', quote: '', src: 'data:image/png;base64,iVBORw0KGgo=', small: '', width: 0, height: 0 }] }, 'items'],
+  ['a PDF kept in a browser', { collection: 'netflix.titles', from: 0, items: [{ id: 'n.one', shown: true, title: 'A title', by: '', note: '', tile: '', hero: '', pdf: 'blob:https://example.com/0a1b' }] }, 'items'],
   ['what is not JSON', 'not json', 'collection'],
 ]
 const notSaved = []

@@ -54,3 +54,13 @@
 .sets-sheet__said b {
   color: var(--ss-text-strong);
 }
+
+/* (Add Several…: the messages, one to a line, and under them how they were read) */
+.sets-sheet:has(.sets-sheet__words) {
+  width: 420px;
+}
+
+.sets-sheet__words {
+  min-height: 132px;
+  margin-top: 12px;
+}

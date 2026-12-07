@@ -52,8 +52,11 @@ interface Given {
   on: boolean
 }
 
-/** A section's picture is a file under this, and nothing else is ever taken for one (it is read back from the browser's own keeping). */
-const SECTIONS = /^\/wallpapers\/sections\/[a-z0-9-]+\/[a-z0-9-]+\.webp$/
+/** A section's picture is a file under this; or one Shrug's team uploaded in Settings, which is in the site's file
+ * store (Vercel Blob), or in the demo kept in the browser as a data address (store/shared/uploads.ts). Nothing
+ * else is ever taken for one (it is read back from the browser's own keeping, and drawn in a style). The page's
+ * first script (index.html) takes the same. */
+const SECTIONS = /^(?:\/wallpapers\/sections\/[a-z0-9-]+\/[a-z0-9-]+\.webp|https:\/\/[a-z0-9-]+\.public\.blob\.vercel-storage\.com\/pictures\/[A-Za-z0-9._-]+\.(?:jpg|png|webp|gif)|data:image\/(?:jpeg|png|webp|gif);base64,[A-Za-z0-9+\/]+=*)$/
 const sound = (picked: unknown): Picked | null => {
   const p = picked as Partial<Picked> | null
   return p && typeof p.id === 'string' && typeof p.src === 'string' && SECTIONS.test(p.src) ? { id: p.id, src: p.src } : null

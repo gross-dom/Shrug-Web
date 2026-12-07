@@ -7,6 +7,7 @@ import { MESSAGES } from './messages.js'
 import { MODRETRO } from './modretro.js'
 import { NETFLIX } from './netflix.js'
 import { NOTES } from './notes.js'
+import { PHOTOBOOTH } from './photobooth.js'
 import { QUICKTIME } from './quicktime.js'
 import { SPOTIFY } from './spotify.js'
 import { TERMINAL } from './terminal.js'
@@ -31,6 +32,7 @@ export const COLLECTIONS: readonly Collection[] = [
   ...QUICKTIME,
   ...NETFLIX,
   ...WALLPAPERS,
+  ...PHOTOBOOTH,
   ...MODRETRO,
   ...INVESTORS,
   ...WRITE,
