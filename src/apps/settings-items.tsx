@@ -588,6 +588,14 @@ export function ItemsBox({ id, open, within, from: section, nested }: { id: stri
   )
 }
 
+/** Whether the form shows a field of a thing: any but a quiet one (store/shared/content.ts, `quiet`), which is shown
+ * only where it, or the field it goes by, holds something. */
+export const seen = (field: Field, item: Item) => {
+  if (!field.quiet) return true
+  const held = item[field.quiet === true ? field.id : field.quiet]
+  return held !== '' && held !== false && held !== undefined
+}
+
 /** A list that is one thing (store/shared/content.ts, `single`): something of the app's own that is set once.
  * Its fields in a box, in the app's pane; changed, it waits for Save as any list does. */
 export function SingleBox({ id }: { id: string }) {
@@ -596,7 +604,7 @@ export function SingleBox({ id }: { id: string }) {
   const head = useId()
   const item = items[0]
   if (!item) return null
-  const fields = collection.fields.filter((field) => !field.quiet || item[field.id] !== '')
+  const fields = collection.fields.filter((field) => seen(field, item))
   const short = fields.filter((field) => field.kind !== 'long')
   const long = fields.filter((field) => field.kind === 'long')
   const set = (field: string) => (value: Value) => setField(id, item.id, field, value)
@@ -903,7 +911,7 @@ export function ItemPane({ list, item: itemId, back, from, open }: { list: strin
   }, [item, back])
   if (!item) return null
   // (a field few things have is shown only where it holds something: store/shared/content.ts, `quiet`)
-  const fields = collection.fields.filter((field) => !field.quiet || item[field.id] !== '')
+  const fields = collection.fields.filter((field) => seen(field, item))
   const short = fields.filter((field) => field.kind !== 'long')
   const long = fields.filter((field) => field.kind === 'long')
   return (

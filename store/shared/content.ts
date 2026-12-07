@@ -55,8 +55,10 @@ export interface Field {
   /** What the empty field shows. */
   placeholder?: string
   /** The form shows it only where it holds something: a field few things have, kept for those that do (the
-   * words printed on a wallpaper; Dom, 8 Dec: "I don't think we need the 'words on it' section unless it's relevant"). */
-  quiet?: boolean
+   * words printed on a wallpaper; Dom, 8 Dec: "I don't think we need the 'words on it' section unless it's relevant").
+   * Or, given another field's id, only where that field holds something (a message that was a post on X: whether
+   * it is shown as one). */
+  quiet?: boolean | string
   /** What a new thing begins with here, where an empty field would be no use to begin from (a number, a choice). */
   start?: Value
   /** It is here to tell the thing by, and is not set in Settings: the form shows it as plain words. (Only for a

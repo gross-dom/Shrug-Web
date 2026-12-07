@@ -218,11 +218,15 @@ export type { Found, Message }
 // ---- Messages: several at once (Dom, 7 Dec: "we need a simple way to add multiple messages. This could be
 // manually adding copy/author")
 
-/** Who said a message, and what. */
+/** Who said a message, and what; and, of a post on X, where it is, its poster's picture, and whether it is set as
+ * the post the conversation is about. */
 export interface Said {
   by: string
   text: string
   me?: true
+  from?: string
+  picture?: string
+  card?: true
 }
 /** Messages typed or pasted, one to a line, each as "Name: message": who said each and what, in their order. A
  * line with no name at its start is the next message from whoever spoke last (and has no name, where nobody
@@ -247,8 +251,55 @@ export function addMessages(conversation: string, messages: readonly Said[]): nu
   const most = (id: string, otherwise: number) => fields.find((field) => field.id === id)?.max ?? otherwise
   return addItems(
     LINES,
-    messages.map((one) => ({ conversation, by: (one.me ? 'Shrug' : one.by).slice(0, most('by', 60)), words: one.text.slice(0, most('words', 4000)) })),
+    messages.map((one) => ({ conversation, by: (one.me ? 'Shrug' : one.by).slice(0, most('by', 60)), words: one.text.slice(0, most('words', 4000)), from: one.from ?? '', picture: one.picture ?? '', card: one.card === true })),
   ).length
+}
+
+// ---- Messages: a post on X as a message (Dom, 8 Dec: "Needs to support twitter style uploads like we did for the
+// Sarah Guo conversation. Best way to do this is probably copying tweet-by-tweet in Notion")
+
+/** A post read from X as a message: who posted it, its words, where it is and their picture. */
+export const saidOf = (post: Post): Said => ({ by: post.by.name, text: post.text.map((run) => run.t).join('').trim() || post.url, from: post.url, picture: post.by.picture })
+
+/** Whether a conversation has nothing said in it yet: the first post added to it is the one it is about. */
+const empty = (conversation: string) => !listOf(LINES).some((item) => item.conversation === conversation)
+
+/** "+ Add Tweet…" in a conversation: the post read from X, at the foot of the conversation, as a message from
+ * whoever posted it. The first thing in a conversation is set as the post it is about. */
+export async function addPost(conversation: string, link: string): Promise<Asked<{ by: string }>> {
+  const got = await importTweet(link)
+  if (!got.ok) return got
+  if (!roomForMessages()) return { ok: false, problem: 'Messages is full. Delete some first.' }
+  const said = saidOf(got.post)
+  return addMessages(conversation, [{ ...said, ...(empty(conversation) ? { card: true as const } : {}) }]) ? { ok: true, by: said.by } : { ok: false, problem: 'It could not be added. Reload, and try again.' }
+}
+
+/** The messages of a Notion page with each link to a post on X read from X (one at a time, as the server asks X
+ * no faster): a post becomes a message from whoever posted it, with their picture. One X does not answer for stays
+ * as the page had it, its link as its words. `told` hears how far along it is. Where the conversation is empty and
+ * the page begins with a post, that post is the one the conversation is about. */
+export async function withPosts(conversation: string, messages: readonly Message[], told: (done: number, of: number) => void): Promise<{ messages: Said[]; read: number; missed: number }> {
+  const posts = messages.filter((one) => one.post)
+  let done = 0
+  let missed = 0
+  const out: Said[] = []
+  for (const one of messages) {
+    if (!one.post) {
+      out.push({ by: one.by, text: one.text, ...(one.me ? { me: true as const } : {}) })
+      continue
+    }
+    told(done, posts.length)
+    const got = await importTweet(one.post)
+    done++
+    if (got.ok) out.push(saidOf(got.post))
+    else {
+      missed++
+      out.push({ by: one.by, text: one.text })
+    }
+  }
+  told(done, posts.length)
+  if (out[0]?.from && empty(conversation)) out[0] = { ...out[0], card: true }
+  return { messages: out, read: done - missed, missed }
 }
 /** How many more messages the list can hold. */
 export const roomForMessages = () => Math.max(0, (collectionOf(LINES)?.most ?? 0) - listOf(LINES).length)

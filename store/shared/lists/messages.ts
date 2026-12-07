@@ -8,7 +8,8 @@ import type { Collection } from '../content.js'
  * supplied stays with them, and someone new is shown by their initials, as anyone without one is. Every other
  * conversation is made of messages, each with who said it and their words (the desk's src/data/rooms.ts). A
  * message the site was built with keeps what Settings does not set: its pictures, the message it answers, the
- * heading over it, and where it was first said. */
+ * heading over it, and where it was first said. A message can also be a post on X, added by its link ("+ Add
+ * Tweet…", or a Notion page of links): it keeps the post's address, and its poster's picture. */
 export const GROUP = 'group'
 export const MESSAGES: Collection[] = [
   {
@@ -34,6 +35,12 @@ export const MESSAGES: Collection[] = [
       { id: 'conversation', name: 'Shown in', kind: 'ref', list: 'messages.conversations' },
       { id: 'by', name: 'From', kind: 'text', max: 60, required: true, placeholder: 'Their name', hint: '“Shrug” is Shrug’s own: blue, on the right.' },
       { id: 'words', name: 'Message', kind: 'long', max: 4000 },
+      // (Dom, 8 Dec: "Needs to support twitter style uploads like we did for the Sarah Guo conversation". A message
+      // that was a post on X, added by its link: where the post is, whose picture it has, and whether it is set as
+      // the post the conversation is about. The form shows them only for such a message)
+      { id: 'from', name: 'Post on X', kind: 'link', max: 300, quiet: true },
+      { id: 'picture', name: 'Their picture', kind: 'picture', longest: 192, quiet: 'from' },
+      { id: 'card', name: 'Shown as the post', kind: 'switch', quiet: 'from', hint: 'On: it is set as a post, and the posts after it answer it.' },
     ],
   },
   {

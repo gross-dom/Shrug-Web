@@ -69,7 +69,10 @@ const SHRUG = /^shrug( capital)?$/i
 let conversationsSet: Item[] | null = null
 let linesSet: Item[] | null = null
 const builtConversations = (): Item[] => [{ id: GROUP, shown: true, name: BUILT_NAME }, ...[...BUILT_ROOMS.values()].map((room) => ({ id: room.id, shown: true, name: room.name }))]
-const builtLines = (): Item[] => [...BUILT_ROOMS.values()].flatMap((room) => room.lines.map((line, at) => ({ id: lineId(room.id, at), shown: true, conversation: room.id, by: senderOf(room, line.by), words: wordsOf(line) })))
+const builtLines = (): Item[] =>
+  [...BUILT_ROOMS.values()].flatMap((room) =>
+    room.lines.map((line, at) => ({ id: lineId(room.id, at), shown: true, conversation: room.id, by: senderOf(room, line.by), words: wordsOf(line), from: line.from ?? '', picture: (line.from && room.people[line.by]?.picture) || '', card: !!line.link })),
+  )
 
 function remakeRooms() {
   const lines = linesSet ?? builtLines()
@@ -81,28 +84,42 @@ function remakeRooms() {
     }
     const was = BUILT_ROOMS.get(conversation.id)
     const people: Member[] = was ? was.people.map((one) => ({ ...one })) : []
-    const memberOf = (name: string) => {
+    const memberOf = (name: string, picture = '') => {
       if (SHRUG.test(name.trim())) return -1
       const at = people.findIndex((one) => one.name === name)
-      return at >= 0 ? at : people.push({ name }) - 1
+      // (someone new has the picture their first message came with: a post's, from X)
+      if (at < 0) return people.push({ name, ...(picture ? { picture } : {}) }) - 1
+      if (picture && !people[at]!.picture) people[at]!.picture = picture
+      return at
     }
     /** Where each built message stands now, by where it stood: for the messages that answer it. */
     const now = new Map<number, number>()
     const made: Line[] = []
+    /** The posts on X added in Settings, which answer the post the conversation is about, where it begins with one. */
+    const posts: Line[] = []
     for (const item of lines) {
       if (item.conversation !== conversation.id) continue
       const at = builtAt(was, item.id)
       const from = at >= 0 ? was!.lines[at]! : null
       const words = String(item.words)
       const by = String(item.by)
-      const line: Line = from ? { ...from } : { by: memberOf(by) }
+      const picture = String(item.picture ?? '')
+      const line: Line = from ? { ...from } : { by: memberOf(by, picture) }
       // (a built message's words are as they were set, with what they lead to, until they are changed)
       if (!from || words !== wordsOf(from)) {
         if (words) line.text = [{ t: words }]
         else delete line.text
       }
-      if (from && by !== senderOf(was!, from.by)) line.by = memberOf(by)
+      if (from && by !== senderOf(was!, from.by)) line.by = memberOf(by, picture)
+      // A message that was a post on X (Dom, 8 Dec: "twitter style uploads like we did for the Sarah Guo
+      // conversation"): where the post is, which its poster's picture leads to; and, of the one the conversation
+      // is about, that it is set as a post. One the site was built with keeps its own where the list has none
+      const post = String(item.from ?? '')
+      if (post) line.from = post
+      if (item.card === true && line.from) line.link = true
+      else if (!from) delete line.link
       if (!line.text?.length && !line.shots?.length) continue
+      if (!from && line.from && !line.link) posts.push(line)
       if (at >= 0) now.set(at, made.length)
       made.push(line)
     }
@@ -115,6 +132,8 @@ function remakeRooms() {
       else if (answered) line.re = { by: answered.by, text: wordsOf(answered) }
       else delete line.re
     }
+    // (a post added here answers the post the conversation is about, as its replies do in the one that was built)
+    if (made[0]?.link) for (const line of posts) if (line !== made[0]) line.re = { line: 0 }
     // (nobody is in a conversation who says nothing in it)
     const said = new Set(made.flatMap((line) => [line.by, line.re && 'by' in line.re ? line.re.by : -1]))
     const kept = people.map((_, at) => at).filter((at) => said.has(at))

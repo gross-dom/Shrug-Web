@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
-import { addMessages, addTweet, DEMO, importNotion, LINES, messagesIn, POSTS, roomForMessages, type Found, type Message, type Said } from '../os/importers'
+import { addMessages, addPost, addTweet, DEMO, importNotion, LINES, messagesIn, POSTS, roomForMessages, withPosts, type Found, type Said } from '../os/importers'
 import type { Value } from '../os/content'
 import { createStore, useStore } from '../os/store'
 import '../styles/desk/settings-importers.css'
@@ -8,10 +8,13 @@ import '../styles/desk/settings-importers.css'
 // beside a list's Add, and a small sheet over the window as the Mac puts one up: one field, and one thing to do.
 //   Hall of Fame   "+ Add Tweet…"   a post's link → Add → the post first in the list, opened
 //   Messages       "Add Several…"   under a conversation: messages typed or pasted, one to a line as "Name: message"
+//                  "+ Add Tweet…"   a post's link → Add → the post at the foot of the conversation, as a message
+//                                   from whoever posted it, with their picture, which leads to the post (8 Dec)
 //                  "From Notion…"   a published Notion page's link → the messages found, and how many → "Add N
-//                                   Messages" (`ImportMessages`); both put them at the foot of that conversation
+//                                   Messages" (`ImportMessages`); a link to a post on X on the page is read from X
+//                                   as "+ Add Tweet…" reads one. All three put them at the foot of that conversation
 
-type Sheet = { kind: 'tweet'; then: (id: string) => void; begun?: Record<string, Value> } | { kind: 'several'; conversation: string } | { kind: 'notion'; conversation: string } | { kind: 'said'; title: string; words: string }
+type Sheet = { kind: 'tweet'; then: (id: string) => void; begun?: Record<string, Value> } | { kind: 'post'; conversation: string } | { kind: 'several'; conversation: string } | { kind: 'notion'; conversation: string } | { kind: 'said'; title: string; words: string }
 /** The sheet over the window, if there is one. */
 export const importing = createStore<Sheet | null>(null)
 
@@ -46,8 +49,9 @@ function SheetBox({ name, title, children, away, onSubmit }: { name: string; tit
   )
 }
 
-/** "+ Add Tweet…": the link, and Add. */
-function TweetSheet({ then, begun }: { then: (id: string) => void; begun?: Record<string, Value> }) {
+/** "+ Add Tweet…": the link, and Add. In Hall of Fame the post goes first in Portfolio, and is opened (`then`); in
+ * a conversation of Messages it goes at its foot, as a message from whoever posted it. */
+function TweetSheet({ then, begun, conversation }: { then?: (id: string) => void; begun?: Record<string, Value>; conversation?: string }) {
   const [link, setLink] = useState('')
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
@@ -57,16 +61,16 @@ function TweetSheet({ then, begun }: { then: (id: string) => void; begun?: Recor
     if (!link.trim()) return setProblem('Paste the post’s link first.')
     setBusy(true)
     setProblem(null)
-    const got = await addTweet(link, begun)
+    const got = conversation ? await addPost(conversation, link) : await addTweet(link, begun)
     setBusy(false)
     if (got.ok) {
       away()
-      then(got.id)
+      if ('id' in got && got.id) then?.(got.id)
     } else setProblem(got.problem)
   }
   return (
-    <SheetBox name="tweet" title="Add a Post from X" away={away} onSubmit={() => void add()}>
-      <p className="sets-ask__words">Paste the post’s link. It is added at the top of Portfolio, filled in: choose its company, then Save.</p>
+    <SheetBox name={conversation ? 'post' : 'tweet'} title="Add a Post from X" away={away} onSubmit={() => void add()}>
+      <p className="sets-ask__words">{conversation ? 'Paste the post’s link. It is added at the foot of the conversation, as a message from whoever posted it. Then Save.' : 'Paste the post’s link. It is added at the top of Portfolio, filled in: choose its company, then Save.'}</p>
       <input className="sets-input sets-sheet__field" type="url" inputMode="url" aria-label="The post’s link on X" placeholder="https://x.com/name/status/…" autoComplete="off" spellCheck={false} data-sets-sheet-link value={link} onChange={(e) => (setLink(e.target.value), setProblem(null))} />
       {problem && (
         <p className="sets-sheet__problem" role="alert" data-sets-sheet-problem>
@@ -143,9 +147,10 @@ export function Importing() {
   const sheet = useStore(importing, (s) => s)
   if (!sheet) return null
   if (sheet.kind === 'tweet') return <TweetSheet then={sheet.then} begun={sheet.begun} />
+  if (sheet.kind === 'post') return <TweetSheet conversation={sheet.conversation} />
   const away = () => importing.set(null)
   if (sheet.kind === 'several') return <SeveralSheet conversation={sheet.conversation} />
-  if (sheet.kind === 'notion') return <ImportMessages onAdd={(messages) => put(sheet.conversation, messages)} onClose={away} />
+  if (sheet.kind === 'notion') return <ImportMessages conversation={sheet.conversation} onAdd={(messages) => put(sheet.conversation, messages)} onClose={away} />
   return (
     <SheetBox name="said" title={sheet.title} away={away} onSubmit={away}>
       <p className="sets-ask__words">{sheet.words}</p>
@@ -175,6 +180,9 @@ export function ImportButtons({ id, open, begun }: { id: string; open: (item: st
         <button type="button" className="sets-btn" data-sets-import="several" onClick={() => importing.set({ kind: 'several', conversation })}>
           Add Several…
         </button>
+        <button type="button" className="sets-btn" data-sets-import="post" onClick={() => importing.set({ kind: 'post', conversation })}>
+          + Add Tweet…
+        </button>
         <button type="button" className="sets-btn" data-sets-import="notion" onClick={() => importing.set({ kind: 'notion', conversation })}>
           From Notion…
         </button>
@@ -188,12 +196,18 @@ export function ImportButtons({ id, open, begun }: { id: string; open: (item: st
 /** Messages from a Notion page, for whoever lists a conversation's messages (Dom, 7 Dec: "if it's not on iMessage it
  * should be through a Notion page"). A sheet: put it up where Settings' alert is, over the whole window. The page's
  * link, then the messages found on it, who and what, and how many; "Add N messages" hands them to `onAdd`, in the
- * page's order, and `onAdd` puts the sheet away (or says what did not fit). Nothing is added by the sheet itself. */
-export function ImportMessages({ onAdd, onClose }: { onAdd: (messages: Message[]) => void; onClose: () => void }) {
+ * page's order, and `onAdd` puts the sheet away (or says what did not fit). Nothing is added by the sheet itself.
+ *
+ * A link to a post on X, on a line of its own, is read from X as it is found (Dom, 8 Dec: "Best way to do this is
+ * probably copying tweet-by-tweet in Notion"): it becomes a message from whoever posted it, with their picture,
+ * which leads to the post. The sheet says how far along it is, a post a second. */
+export function ImportMessages({ conversation, onAdd, onClose }: { conversation: string; onAdd: (messages: Said[]) => void; onClose: () => void }) {
   const [link, setLink] = useState('')
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
-  const [found, setFound] = useState<Found | null>(null)
+  const [found, setFound] = useState<(Omit<Found, 'messages'> & { messages: Said[]; missed: number }) | null>(null)
+  /** How many of the page's posts have been read from X, of how many. */
+  const [reading, setReading] = useState<{ done: number; of: number } | null>(null)
   const find = async () => {
     if (busy) return
     if (found) {
@@ -204,17 +218,19 @@ export function ImportMessages({ onAdd, onClose }: { onAdd: (messages: Message[]
     setBusy(true)
     setProblem(null)
     const got = await importNotion(link)
+    if (!got.ok) return (setBusy(false), setProblem(got.problem))
+    if (!got.messages.length) return (setBusy(false), setProblem('No messages were found on that page. Write each as “Name: message”, one to a line.'))
+    const read = await withPosts(conversation, got.messages, (done, of) => setReading(of ? { done, of } : null))
+    setReading(null)
     setBusy(false)
-    if (!got.ok) return setProblem(got.problem)
-    if (!got.messages.length) return setProblem('No messages were found on that page. Write each as “Name: message”, one to a line.')
-    setFound(got)
+    setFound({ title: got.title, passed: got.passed, messages: read.messages, missed: read.missed })
   }
   const n = found?.messages.length ?? 0
   return (
     <SheetBox name="messages" title={found ? (found.title ? `Messages in “${found.title}”` : 'Messages found') : 'Add Messages from Notion'} away={onClose} onSubmit={() => void find()}>
       {!found ? (
         <>
-          <p className="sets-ask__words">Paste the link of a Notion page that is published to the web. Write each message as “Name: message”, one to a line.</p>
+          <p className="sets-ask__words">Paste the link of a Notion page that is published to the web. Write each message as “Name: message”, one to a line. A post on X is its link, on a line of its own.</p>
           <input className="sets-input sets-sheet__field" type="url" inputMode="url" aria-label="The Notion page’s link" placeholder="https://….notion.site/…" autoComplete="off" spellCheck={false} data-sets-sheet-link value={link} onChange={(e) => (setLink(e.target.value), setProblem(null))} />
         </>
       ) : (
@@ -222,6 +238,7 @@ export function ImportMessages({ onAdd, onClose }: { onAdd: (messages: Message[]
           <p className="sets-ask__words" data-sets-sheet-count>
             {n === 1 ? '1 message' : `${n} messages`}
             {found.passed ? `. ${found.passed === 1 ? 'One thing on the page was' : `${found.passed} things on the page were`} not a message (a picture, say), and ${found.passed === 1 ? 'is' : 'are'} left out.` : '.'}
+            {found.missed ? ` X did not answer for ${found.missed === 1 ? 'one post, which is' : `${found.missed} posts, which are`} kept as ${found.missed === 1 ? 'its link' : 'their links'}.` : ''}
           </p>
           <ol className="sets-sheet__list" data-sets-sheet-found>
             {found.messages.map((one, i) => (
@@ -242,7 +259,7 @@ export function ImportMessages({ onAdd, onClose }: { onAdd: (messages: Message[]
           Cancel
         </button>
         <button type="submit" className="sets-btn sets-btn--go" data-sets-sheet-go disabled={busy}>
-          {busy ? 'Reading…' : found ? (n === 1 ? 'Add 1 Message' : `Add ${n} Messages`) : 'Find Messages'}
+          {reading ? `Reading post ${Math.min(reading.done + 1, reading.of)} of ${reading.of}…` : busy ? 'Reading…' : found ? (n === 1 ? 'Add 1 Message' : `Add ${n} Messages`) : 'Find Messages'}
         </button>
       </div>
     </SheetBox>
