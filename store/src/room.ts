@@ -60,6 +60,8 @@ const against = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a,
 export function tint(asked: string | null) {
   const root = document.documentElement
   const hex = asked && /^#?[0-9a-f]{6}$/i.test(asked) ? `#${asked.replace('#', '').toLowerCase()}` : null
+  // (the color the page was opened in was put on it before any of this was fetched, index.html: it is this from here)
+  root.style.removeProperty('background')
   if (!hex) {
     root.removeAttribute('data-tint')
     root.style.removeProperty('--tint')
