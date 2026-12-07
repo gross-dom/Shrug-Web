@@ -2,7 +2,7 @@ import type { Level } from '../../store/shared/events'
 import { AS_IT_COMES, chosenOf, comesAt, HISTORY, isMove, isPlace, isSees, isSettable, placedOf, SETTABLE_APPS, thereFor, type Place, type Sees } from '../../store/shared/settings'
 import { account, ACCOUNT_DEMO, isOwner, isTeam, levelOf, type Account } from './account'
 import type { AppId } from './apps'
-import { rev } from './content'
+import { published, rev } from './content'
 import { mailHeld } from './held'
 import { savedNow } from './published'
 import { createStore } from './store'
@@ -321,8 +321,9 @@ export function mayOpen(id: AppId, who: Account = account.get(), s: Settings = s
   if (!settable(id)) return true
   const team = isTeam(who)
   // (Mail, while every exchange it shows is a placeholder, is the team's alone: os/held.ts. One of the team looking
-  // at the desk as another level would have it sees it as that level would)
-  if (id === 'mail' && mailHeld() && !(team && !s.as)) return who.status === 'checking' ? null : false
+  // at the desk as another level would have it sees it as that level would. On the real site it is not known until
+  // the server has said what is published, which may make one real)
+  if (id === 'mail' && mailHeld() && !(team && !s.as)) return who.status === 'checking' || !published.get() ? null : false
   // (a draft is the team's own, and so is looking as another level: neither is anyone else's to have)
   const sees = team ? seesOf(id, s) : savedSees(id, s)
   if (sees === 'everyone') return true
@@ -349,6 +350,7 @@ const told = () => {
 settings.subscribe(told)
 // (Mail is there for anybody once an exchange in it is real, and that can change as the team's lists are drawn: os/held.ts)
 rev.subscribe(told)
+published.subscribe(told)
 /** Whether an app's icon is in Apps (and so neither in the Dock nor out on the desktop). */
 export const inApps = (id: string, line: string = tucked.get()) => !!line && line.split(' ').includes(id)
 /** On the real site: the team member whom what is set was last asked of the server for. */

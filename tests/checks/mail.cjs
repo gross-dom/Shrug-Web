@@ -5,7 +5,8 @@
 // The keys that would send, snooze or delete say that is not here. Reply opens Messages.
 // Since Dom's list of 2 Dec: it asks for a password before it shows anything ("Superhuman app should be password
 // protected"), held below with the checks' own password (lib.cjs, MAIL_LOCK: the site's is in no file); and its
-// splits are All | Niv’s Emails | Hall of Fame.
+// splits are All | Niv’s Emails | Hall of Fame. Since 8 Dec, Shrug's team can turn the password off in Settings
+// ("Mail has a password. Add an option to remove it."), and then it opens with no door.
 //   node mail.cjs http://127.0.0.1:4273/
 const A = require('./lib.cjs')
 const BASE = process.argv[2] || A.BASE
@@ -386,6 +387,18 @@ const check = (name, ok, detail = '') => {
   check('?open=mail&at=hall-of-fame opens Mail on Hall of Fame', onFame.tab === 'Hall of Fame' && onFame.none === 'Nothing here yet.', JSON.stringify(onFame))
   check('nothing went wrong on the way (the lock)', A.realErrors(u.errors).length === 0, A.realErrors(u.errors).join(' | '))
   await u.ctx.close()
+
+  // ---- the password, turned off by Shrug's team in Settings (Dom, 8 Dec: "Mail has a password. Add an option to remove
+  // it."; settings-items.cjs turns it off): saved so, Mail opens straight on its inbox, with no door
+  const off = await A.open(browser, { device: 'desktop', base: BASE, goto: false })
+  await off.ctx.addInitScript(() => { if (!localStorage.getItem('shrug:content.v1')) localStorage.setItem('shrug:content.v1', JSON.stringify({ saved: { 'mail.options': [{ id: 'mail', shown: true, asks: false }] }, versions: { 'mail.options': 1 }, history: [] })) })
+  await off.page.goto(`${BASE}?still&empty&open=mail`, { waitUntil: 'load', timeout: 90000 })
+  await off.page.waitForSelector(`${M}[data-open] :is(.ml-gate, .ml)`, { timeout: 15000 })
+  await off.page.waitForTimeout(500)
+  const noDoor = await off.page.evaluate((M) => ({ gate: !!document.querySelector(`${M} .ml-gate`), rows: document.querySelectorAll(`${M} .ml-row`).length }), M)
+  check('with the password turned off in Settings, Mail opens straight on its inbox: no door', !noDoor.gate && noDoor.rows === 20, JSON.stringify(noDoor))
+  check('nothing went wrong on the way (no password)', A.realErrors(off.errors).length === 0, A.realErrors(off.errors).join(' | '))
+  await off.ctx.close()
 
   await browser.close()
   console.log(failed ? `${failed} FAILED` : 'all ok')

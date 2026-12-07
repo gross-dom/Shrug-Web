@@ -162,6 +162,9 @@ export const unsavedCount = (s: Content = content.get()) => Object.keys(s.draft)
 /** How many times each app's lists have been drawn anew: the desk keys the app's window by it. */
 export const rev = createStore<Record<string, number>>({})
 const drawn = new Map<string, string>()
+/** On the real site: whether the server has answered with what is published (or could not), and it is drawn.
+ * Until it has, it is not known whether Mail holds an exchange that is real (os/held.ts; Dom, 8 Dec). */
+export const published = createStore<boolean>(!LIVE)
 
 /** Draws every list that is not as it was last drawn, and begins its windows again. */
 function draw() {
@@ -335,11 +338,17 @@ const takeIn = (s: Content, answer: Record<string, unknown>): Content => ({ ...s
 /** On the real site: asks the server for the saved lists as anybody is shown them. Every desk does, as it opens. */
 export async function loadPublished() {
   if (!LIVE) return
-  const answer = await ask('GET')
-  if (!answer || !('content' in answer)) return
-  const lists = listsIn(answer.content)
-  keepPublished(lists)
-  if (!whole) content.set((s) => ({ ...s, saved: lists }))
+  try {
+    const answer = await ask('GET')
+    if (!answer || !('content' in answer)) return
+    const lists = listsIn(answer.content)
+    keepPublished(lists)
+    if (!whole) content.set((s) => ({ ...s, saved: lists }))
+  } finally {
+    // (drawn now, not a moment later, so that what is known is already on the desk)
+    draw()
+    published.set(true)
+  }
 }
 
 /** On the real site: asks the server for the lists whole, their versions and History, for the team member here. */
