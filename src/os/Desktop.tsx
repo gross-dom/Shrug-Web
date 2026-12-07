@@ -273,7 +273,7 @@ export function Desktop() {
       </div>
       {/* The page's own heading: in a banner, so that nothing on the page sits outside a landmark */}
       <header className="sr-only">
-        <h1>Shrug: what people say, the portfolio and FAQs</h1>
+        <h1>{DATAROOM ? 'Shrug Dataroom' : 'Shrug: what people say, the portfolio and FAQs'}</h1>
       </header>
       {/* The dataroom's logged-out screen: all there is until someone is in, when it lifts off the desk */}
       {Lock && (

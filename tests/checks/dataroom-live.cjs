@@ -122,6 +122,12 @@ function server() {
   let s = await lock()
   check('on load there is the logged-out screen, with no desk under it, and no word of a demo', s.there && s.name === 'Dataroom' && s.field === 'Email' && s.ask === 'Request Access' && s.desk === 0 && s.note === null, JSON.stringify(s))
   check('the page has asked the server who is here', api.asked.some((one) => one.name === 'store'))
+  // What the page says of itself to whoever is sent a link to it, or comes crawling: its name, and not to list it
+  const head = await p.evaluate(() => {
+    const of = (q) => document.head.querySelector(q)?.getAttribute('content') ?? null
+    return { robots: of('meta[name="robots"]'), title: of('meta[property="og:title"]'), says: of('meta[name="description"]') ?? of('meta[property="og:description"]'), picture: of('meta[property="og:image"]'), h1: document.querySelector('header.sr-only h1')?.textContent ?? null }
+  })
+  check('the page asks not to be listed, a link to it unfolds into its name alone, and its heading is the dataroom’s', /noindex/.test(head.robots ?? '') && head.title === 'Shrug Dataroom' && head.says === null && head.picture === null && head.h1 === 'Shrug Dataroom', JSON.stringify(head))
   const shut = api.while(false).filter((one) => !OPEN.includes(one.name)).map((one) => one.name)
   check('whatever the server refused while nobody was in has broken nothing: the screen is there to log in at', s.there && s.field === 'Email', `refused: ${[...new Set(shut)].join(' ') || 'nothing asked'}`)
 

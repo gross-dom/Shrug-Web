@@ -30,6 +30,10 @@ const env = (globalThis as { process?: { env: Record<string, string | undefined>
 const served = env.SITE_URL || (env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${env.VERCEL_PROJECT_PRODUCTION_URL}` : SITE.url)
 const HOME = served.endsWith('/') ? served : `${served}/`
 
+/** The dataroom's build (src/os/room.ts): a private address. Its page says nothing of what the site holds, asks
+ * not to be listed by search engines, and a link to it unfolds into its name alone. */
+const ROOM = env.VITE_DATAROOM === '1'
+
 const TITLE = SITE.name
 /** What a link to the site says under its name: what Shrug is (`SITE.line`), and then what the site
  * holds, counted from the data. Nothing is said of the fund here that the data does not say. */
@@ -39,6 +43,16 @@ const PICTURE_SAYS = 'The Testimonials group chat. Shrug asks: ok be honest. wha
 
 /** The head's tags: the description, the address, and what a link unfolds into when it is sent. */
 function tags() {
+  if (ROOM) {
+    return [
+      `<meta name="robots" content="noindex, nofollow" />`,
+      `<meta property="og:site_name" content="${esc(SITE.name)}" />`,
+      `<meta property="og:title" content="${esc(SITE.name)} Dataroom" />`,
+      `<meta property="og:type" content="website" />`,
+      `<meta name="twitter:card" content="summary" />`,
+      `<meta name="twitter:title" content="${esc(SITE.name)} Dataroom" />`,
+    ].join('\n    ')
+  }
   const about = {
     '@context': 'https://schema.org',
     '@type': 'Organization',
@@ -90,6 +104,16 @@ function drawn(answer: string) {
 
 /** The site as plain words: who Shrug is, what is said of it, who it has backed, and the one-pager. */
 function plain() {
+  // The dataroom shows nothing until someone is in: with scripts off, only that it needs them
+  if (ROOM) {
+    return [
+      `<main class="plain">`,
+      `<noscript><p class="plain-note">This is ${esc(SITE.name)}’s dataroom. It needs JavaScript: turn it on and reload to log in.</p></noscript>`,
+      `<p class="plain-mark" aria-hidden="true">${markSvg(17, '#fff')}</p>`,
+      `<h1>${esc(SITE.name)} Dataroom</h1>`,
+      `</main>`,
+    ].join('\n      ')
+  }
   const quoted = PEOPLE.filter((person) => person.quote).slice(0, QUOTED)
   const answered = FAQS.filter((faq) => faq.answer)
   const said = quoted.map((person) => `<figure><blockquote>${esc(person.quote!)}</blockquote><figcaption>${esc(person.name)}, ${esc(person.role)}</figcaption></figure>`)
@@ -203,6 +227,13 @@ export function page(): Plugin {
       },
     },
     generateBundle() {
+      // The dataroom: nothing to list and nothing to read. (robots.txt keeps its door open so that the page's own
+      // "noindex" is seen; one that shut it would leave the address listable by name.)
+      if (ROOM) {
+        this.emitFile({ type: 'asset', fileName: 'robots.txt', source: `User-agent: *\nAllow: /\n` })
+        this.emitFile({ type: 'asset', fileName: '404.html', source: lost() })
+        return
+      }
       this.emitFile({ type: 'asset', fileName: 'robots.txt', source: `User-agent: *\nAllow: /\n\nSitemap: ${HOME}sitemap.xml\n` })
       this.emitFile({ type: 'asset', fileName: 'sitemap.xml', source: `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>${HOME}</loc></url>\n</urlset>\n` })
       this.emitFile({ type: 'asset', fileName: 'llms.txt', source: text() })
