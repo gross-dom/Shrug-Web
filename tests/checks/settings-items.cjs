@@ -353,6 +353,38 @@ const AXE = (() => {
   check('the list’s controls: no errors on the console', A.wrong(t).length === 0, A.wrong(t).slice(0, 4).join(' | '))
   await t.ctx.close()
 
+  // ---- Accredited Investors Only: its first page, first question, last question and last page are each a list of
+  // things for someone (Dom, 7 Dec: "First and last questions should be specific to logged in/logged out/etc."). As
+  // built each has one, for Everyone; one added for Logged in is what someone logged in is asked, at once
+  t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty' })
+  p = t.page
+  await logIn(p, TEAM)
+  await fromSheet(p)
+  await pane(p, 'investors')
+  await p.locator(`${W} [data-sets-pane="investors"] [data-sets-open]`).click(); await p.waitForTimeout(1200)
+  await p.locator(`${W} .ss-window__heading`).click(); await p.waitForTimeout(300)
+  const FIRST = `${W} [data-sets-list="investors.first"]`
+  const invLists = await p.evaluate((W) => [...document.querySelectorAll(`${W} [data-sets-list^="investors."]`)].map((box) => `${box.querySelector('.sets-sub').textContent.trim()}: ${[...box.querySelectorAll('[data-sets-item]')].map((row) => `${row.querySelector('.sets-item__title').textContent.trim()} (${row.querySelector('.sets-item__line')?.textContent.trim() ?? ''})`).join(', ')}`), W)
+  const named = await p.evaluate((W) => [...document.querySelectorAll(`${W} [data-sets-list^="investors."] .sets-sub`)].map((head) => head.textContent.trim()), W)
+  const lines = await p.evaluate((W) => ['intro', 'first', 'last', 'done'].map((id) => [...document.querySelectorAll(`${W} [data-sets-list="investors.${id}"] [data-sets-item] .sets-item__line`)].map((line) => line.textContent.trim()).join()), W)
+  const ofEveryone = same(lines, ['Everyone', 'Everyone', 'Everyone', 'Everyone'])
+  check('its pane has six lists in the order they are asked: the first page, the first question, the two lists of questions, the last question and the last page; each of the four has one, for Everyone, which its row says', same(named, ['First page', 'First question', 'Questions: not invested before', 'Questions: invested before', 'Last question', 'Last page']) && ofEveryone && invLists[1] === 'First question: Have you invested with Shrug previously? (Everyone)', JSON.stringify(invLists))
+  await p.locator(`${FIRST} [data-sets-add]`).click(); await p.waitForSelector(`${ITEM}[data-sets-editing]`, { timeout: 5000 }); await p.waitForTimeout(300)
+  const begun = await p.evaluate((ITEM) => Object.fromEntries([...document.querySelectorAll(`${ITEM} [data-sets-field]`)].map((el) => [el.dataset.setsField, el.value ?? el.textContent])), ITEM)
+  check('Add first question opens a new one, for Everyone, its two answers Yes and No to begin with', begun.who === 'everyone' && begun.yes === 'Yes' && begun.no === 'No' && begun.title === '', JSON.stringify(begun))
+  await p.locator(`${ITEM} select[data-sets-field="who"]`).selectOption('member'); await p.waitForTimeout(300)
+  await type(p, 'title', 'A check’s first question for the logged in')
+  await p.locator(`${ITEM} .sets-back`).click(); await p.waitForSelector(FIRST, { timeout: 5000 })
+  await p.waitForTimeout(600)
+  const inWin = await p.evaluate(() => { const w = document.querySelector('.wf[data-app="investors"]'); return w?.querySelector('.inv-page h1')?.textContent ?? null })
+  await p.locator('.wf[data-app="investors"] .inv-go').evaluate((button) => button.click()); await p.waitForTimeout(700)
+  const firstAsked = await p.evaluate(() => document.querySelector('.wf[data-app="investors"] .inv-page h1')?.textContent ?? null)
+  const firstRows = await p.evaluate((FIRST) => [...document.querySelectorAll(`${FIRST} [data-sets-item]`)].map((row) => row.querySelector('.sets-item__line')?.textContent.trim()), FIRST)
+  check('one added for Logged in says so under it, and is at once what the team member at the window, who is logged in, is asked first', same(firstRows, ['Everyone', 'Logged in']) && inWin === 'Accredited Investors Only' && firstAsked === 'A check’s first question for the logged in', JSON.stringify({ firstRows, inWin, firstAsked }))
+  check('…and the investors’ pane passes axe', (await axe(p)).length === 0, (await axe(p)).join(' | '))
+  check('Accredited Investors Only’s lists: no errors on the console', A.wrong(t).length === 0, A.wrong(t).slice(0, 4).join(' | '))
+  await t.ctx.close()
+
   await browser.close()
   console.log(failed ? `\n${failed} failed` : '\nall passed')
   process.exit(failed ? 1 : 0)

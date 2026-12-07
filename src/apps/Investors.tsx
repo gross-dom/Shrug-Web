@@ -1,11 +1,13 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { Check, ChevronLeft } from 'lucide-react'
-import { accountLine, countOf, INVESTORS, pathOf, questionsOf, written, wrongWith, type Answers, type Question, type Survey, type Typed } from '../data/investors'
+import { accountLine, countOf, pathOf, questionsOf, surveyFor, written, wrongWith, type Answers, type Question, type Typed } from '../data/investors'
 import { Window } from '../kit/window'
-import { account, type Account } from '../os/account'
+import type { Level } from '../../store/shared/events'
+import { account, isTeam, levelOf, type Account } from '../os/account'
 import { useThen } from '../os/era'
 import { AppIcon } from '../os/icons'
 import { launchApp } from '../os/launch'
+import { settings } from '../os/settings'
 import { useStore } from '../os/store'
 import { track } from '../os/track'
 import { closeApp } from '../os/wm'
@@ -18,7 +20,9 @@ import '../styles/desk/investors.css'
 // Anyone opens it, logged in or not (Dom, 1 Dec, evening: the flow "requires a real email at the end of the
 // survey and does not require log-in to use". For a day before that it needed an account, and Log In was let
 // down for a visitor who asked for it). There is one set of questions for everyone, whatever their level
-// (data/investors.ts). The first is "Have you invested with Shrug previously?", and what follows goes by the
+// (data/investors.ts), but for its first page, its first and last questions and its last page, which Shrug's
+// team can word for logged out, logged in, whitelisted or LPs in Settings (Dom, 7 Dec); as built they are
+// everyone's, and the same for all. The first is "Have you invested with Shrug previously?", and what follows goes by the
 // answer: someone who has not is asked what, how much and how often; someone who has is asked about SPVs and
 // which deals they want to see. Either way the last question is where Shrug can write back: an email address,
 // which must be a real one (data/investors.ts, wrongWith: what is wrong with it is said under the field, and
@@ -123,9 +127,18 @@ const accountOf = (who: Account) => accountLine(who.status === 'member' ? who : 
 const ownOf = (who: Account) => (who.status === 'member' ? { name: who.name, email: who.email } : { name: '', email: '' })
 
 /** The questions, gone through by anyone: logged in or not. */
-function Flow({ survey, who }: { survey: Survey; who: Account }) {
+function Flow({ who, level }: { who: Account; level: Level | null }) {
   // -1 is its first page, the questions are 0 and up, and the last is the page after them
   const [step, setStep] = useState(-1)
+  // Its first page, first and last questions and last page are the ones most nearly for whoever is here
+  // (data/investors.ts, surveyFor). On its first page they follow who is here; once the questions are begun
+  // they are those of whoever began them, until the first page is gone back to, so that logging in or out
+  // part-way changes no question that has been asked or answered
+  const [began, setBegan] = useState(level)
+  useEffect(() => {
+    if (step < 0) setBegan(level)
+  }, [level, step])
+  const survey = surveyFor(step < 0 ? level : began)
   const [dir, setDir] = useState<1 | -1>(1)
   /** In 2002 it is set out as that system's Setup Assistant was (Dom's pictures of it, 30 Nov): styles/era-2002-apps.css. */
   const then = useThen()
@@ -306,10 +319,14 @@ function Flow({ survey, who }: { survey: Survey; who: Account }) {
 
 export function InvestorsApp() {
   const who = useStore(account, (s) => s)
+  // (whose level its words are chosen by: whoever is here, or, for one of the team looking at the desk as
+  // someone of another level would have it in Settings, that level)
+  const as = useStore(settings, (s) => s.as)
+  const level = isTeam(who) && as ? as : levelOf(who)
   return (
     <Window className="app invwin" lightsSize="large" body={{ className: 'invwin__body' }}>
       {/* (anyone is asked, logged in or not: what they have answered is kept if they log in or out part-way) */}
-      <Flow survey={INVESTORS} who={who} />
+      <Flow who={who} level={level} />
     </Window>
   )
 }

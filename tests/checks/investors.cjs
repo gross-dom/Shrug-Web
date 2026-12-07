@@ -82,6 +82,31 @@ const check = (name, ok, detail = '') => {
   check('what is sent to Shrug has each answer on a line, then the address to answer and the name, and last whether they were logged in and as what: “Not logged in” for a visitor, the account’s own address and “Member” for a member, its Role and funds for an LP', said.visitor === 'Invested with Shrug previously: Yes\nInterested in SPVs: Tell me more\nStages: Seed, Series A\nCategories: Deep tech\nSend by: Email\nEmail: pat@shrug.vip\nName: Pat Example\nAccount: Not logged in' && said.member.endsWith('\nEmail: pat@shrug.vip\nName: Pat Example\nAccount: Logged in as riley@shrug.vip (Member)') && said.lp.endsWith('\nAccount: Logged in as lp@shrug.vip (LP · Shrug 2, Shrug 4)'), JSON.stringify(said.visitor))
   check('both ways through the questions end in the same last one, where to write back: an email address, which is not optional, and a name, which is', ['Yes', 'No'].every((way) => { const last = S.questionsOf(S.INVESTORS, { invested: [way] }).pop(); return last.id === 'contact' && last.kind === 'fields' && last.fields.map((field) => `${field.id}:${field.kind}:${field.optional ? 'optional' : 'needed'}`).join() === 'email:email:needed,name:text:optional' }) && S.questionsOf(S.INVESTORS, {}).length === 1 && S.countOf(S.INVESTORS, { invested: ['Yes'] }) === 6 && S.countOf(S.INVESTORS, { invested: ['No'] }) === 7 && S.countOf(S.INVESTORS, {}) === 7, JSON.stringify(['Yes', 'No'].map((way) => S.questionsOf(S.INVESTORS, { invested: [way] }).map((q) => q.id).join())))
 
+  // ---- whom its first and last questions and pages are for (Dom, 7 Dec: "First and last questions should be
+  // specific to logged in/logged out/etc."). Shrug's team words them in Settings for everyone, or for logged out,
+  // logged in, whitelisted or LPs; whoever opens it is shown the one most nearly theirs. As built there is one of
+  // each, for everyone, and every level is asked exactly what it was asked before. (The words below are the
+  // check's own, and stand for what the team would write)
+  const LEVELS = ['visitor', 'member', 'whitelisted', 'lp', null]
+  const plain = (survey) => JSON.stringify({ intro: survey.intro, first: [survey.first.id, survey.first.title, survey.first.says, survey.first.choices, survey.first.label], last: [survey.last.id, survey.last.title, survey.last.says, survey.last.fields], done: survey.done })
+  const asBuilt = LEVELS.filter((level) => plain(S.surveyFor(level)) !== plain(S.INVESTORS) || S.written(S.questionsOf(S.surveyFor(level), answers), answers, { name: 'Pat Example', email: 'pat@shrug.vip', note: '' }, S.accountLine(null)) !== said.visitor || S.pathOf(S.surveyFor(level), { invested: ['No'] })?.id !== 'application')
+  check('as built, each of its first page, first question, last question and last page is one, for everyone: a visitor, a member, someone whitelisted, an LP, and someone not yet known are each asked what they were asked before, and what is sent of it is the same', S.BY_LEVEL.first.length === 1 && S.BY_LEVEL.first[0].for === 'everyone' && S.BY_LEVEL.last.length === 1 && S.BY_LEVEL.intro.length === 1 && S.BY_LEVEL.done.length === 1 && asBuilt.length === 0, JSON.stringify(asBuilt))
+  const variant = (id, whose, title, more = {}) => ({ ...S.INVESTORS.first, id, for: whose, title, label: `${title} (sent)`, leads: ['Yes', 'No'], ...more })
+  const by = {
+    intro: [{ id: 'intro.lp', for: 'whitelisted', title: 'A first page for the whitelisted', says: '', go: 'Begin' }],
+    first: [{ ...S.BY_LEVEL.first[0] }, variant('first.out', 'visitor', 'A first question for the logged out', { choices: ['Sure', 'Not yet'] }), variant('first.in', 'member', 'A first question for the logged in'), variant('first.lp', 'lp', 'A first question for LPs'), variant('first.lp2', 'lp', 'A second for LPs, lower')],
+    last: [{ ...S.INVESTORS.last, id: 'last.in', for: 'member', title: 'A last question for the logged in' }],
+    done: [],
+  }
+  const B = S.INVESTORS
+  const shown = Object.fromEntries(LEVELS.map((level) => { const s = S.surveyFor(level, B, by); return [String(level), [s.intro.title, s.first.title, s.last.title, s.done.title, s.first.id, s.last.id].join(' / ')] }))
+  check('each is shown the one most nearly theirs: a visitor the logged out’s, else everyone’s; a member the logged in’s; someone whitelisted the whitelisted’s, else the logged in’s; an LP the LPs’ (the higher of two), else the whitelisted’s, else the logged in’s. With none for them nor for everyone, the site’s own. The questions keep their ids whichever is asked', shown.visitor === `${B.intro.title} / A first question for the logged out / ${B.last.title} / ${B.done.title} / invested / contact` && shown.member === `${B.intro.title} / A first question for the logged in / A last question for the logged in / ${B.done.title} / invested / contact` && shown.whitelisted === `A first page for the whitelisted / A first question for the logged in / A last question for the logged in / ${B.done.title} / invested / contact` && shown.lp === `A first page for the whitelisted / A first question for LPs / A last question for the logged in / ${B.done.title} / invested / contact` && shown.null === `${B.intro.title} / ${B.first.title} / ${B.last.title} / ${B.done.title} / invested / contact`, JSON.stringify(shown))
+  const out = S.surveyFor('visitor', B, by)
+  const ways = { sure: S.pathOf(out, { invested: ['Sure'] })?.id, notYet: S.pathOf(out, { invested: ['Not yet'] })?.id, line: S.written(S.questionsOf(out, { invested: ['Not yet'] }).slice(0, 1), { invested: ['Not yet'] }, { name: '', email: '', note: '' }, 'Not logged in').split('\n')[0] }
+  check('a first question’s two answers lead to the two paths whatever their words (the first to the questions for someone who has invested before), and what is sent says the question as it is called and the answer as it was given', ways.sure === 'preferences' && ways.notYet === 'application' && ways.line === 'A first question for the logged out (sent): Not yet', JSON.stringify(ways))
+  const none = S.surveyFor('member', B, { ...by, first: by.first.slice(1, 2), last: [] })
+  check('with none for everyone and none for them (the team removed it), the site’s own question is asked, and leads where it always did', none.first.title === B.first.title && none.first.choices.join() === 'Yes,No' && S.pathOf(none, { invested: ['Yes'] })?.id === 'preferences' && none.last.title === B.last.title, JSON.stringify([none.first.title, none.last.title]))
+
   // ---- Accredited Investors Only needs no account (Dom, 1 Dec, evening: the flow "does not require log-in to
   // use". For a day before that it did: asked for by a visitor, Log In was let down, and it opened once they were in)
   let t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty' })
@@ -478,6 +503,80 @@ const check = (name, ok, detail = '') => {
   const piece = await p.evaluate(() => document.querySelector('.wf[data-app="store"] iframe').contentDocument.querySelector('.ui-col')?.innerText ?? '')
   check('a piece opened says no price until its slider is on a way it is sold, and then says it, on its own page', !/\$\d/.test(atVip) && /\$150/.test(piece), `${atVip.replace(/\s+/g, ' ').slice(0, 80)} / ${piece.replace(/\s+/g, ' ').slice(0, 120)}`)
   check('nothing went wrong on the way (WS and Own)', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
+  await t.ctx.close()
+
+  // ---- what Shrug's team saves in Settings for the people at one level is what those people are asked (Dom, 7 Dec:
+  // "First and last questions should be specific to logged in/logged out/etc."). A browser with saves in it already,
+  // as the demo keeps them (src/os/content.ts); the words are the check's own
+  const KEPT = 'shrug:content.v1'
+  const everyoneFirst = { id: 'invested', shown: true, who: 'everyone', title: 'Have you invested with Shrug previously?', says: '', yes: 'Yes', no: 'No', label: 'Invested with Shrug previously' }
+  const SAVED = {
+    'investors.intro': [{ id: 'intro', shown: true, who: 'everyone', title: 'Accredited Investors Only', says: 'A few questions about investing with Shrug. It takes about a minute.', go: 'Get Started' }, { id: 'check.intro', shown: true, who: 'lp', title: 'A check’s first page for LPs', says: '', go: 'Begin' }],
+    'investors.first': [everyoneFirst, { id: 'check.out', shown: true, who: 'visitor', title: 'A check’s first question for the logged out', says: '', yes: 'Sure', no: 'Not yet', label: 'Logged out first' }, { id: 'check.in', shown: true, who: 'member', title: 'A check’s first question for the logged in', says: '', yes: 'Yes', no: 'No', label: '' }, { id: 'check.hidden', shown: false, who: 'lp', title: 'A hidden one for LPs', says: '', yes: 'Yes', no: 'No', label: '' }],
+    'investors.last': [{ id: 'contact', shown: true, who: 'everyone', title: 'Where can we reach you?', says: 'We’ll write back to this address.' }, { id: 'check.last', shown: true, who: 'member', title: 'A check’s last question for the logged in', says: '' }],
+  }
+  const withSaved = async () => {
+    const t = await A.open(browser, { device: 'desktop', base: BASE, goto: false })
+    await t.ctx.addInitScript(([key, value]) => { if (!localStorage.getItem(key)) localStorage.setItem(key, value) }, [KEPT, JSON.stringify({ saved: SAVED, versions: {}, history: [], was: {} })])
+    await t.page.goto(`${BASE}?still&empty`, { waitUntil: 'load', timeout: 90000 })
+    await t.page.waitForTimeout(1800)
+    return t
+  }
+  t = await withSaved()
+  p = t.page
+  await p.locator('[data-desk="investors"]').dblclick()
+  await p.waitForSelector(`${I}[data-open] .inv-page`, { timeout: 15000 })
+  await p.waitForTimeout(700)
+  const outIntro = await page(p)
+  await go(p)
+  const outFirst = await page(p)
+  await chose(p, 'Not yet')
+  at = await page(p)
+  check('a visitor is shown everyone’s first page, and asked the first question saved for the logged out, with its own two answers; its answer for “not invested before” leads to what they are interested in', outIntro.head === 'Accredited Investors Only' && outFirst.head === 'A check’s first question for the logged out' && outFirst.choices.join(' | ') === 'Sure | Not yet' && at.head === 'What are you interested in?', JSON.stringify({ intro: outIntro.head, first: [outFirst.head, outFirst.choices], then: at.head }))
+  // (back on the first page, they log in: from there on, the questions are a member's)
+  await back(p); await back(p)
+  await p.locator('.menubar__login').click()
+  await p.waitForSelector('.account input[type=email]', { timeout: 8000 })
+  await logIn(p, 'riley@shrug.vip', '4155550192', 'Riley Example')
+  await p.waitForTimeout(600)
+  at = await page(p)
+  await go(p)
+  const inFirst = await page(p)
+  await chose(p, 'Yes'); await chose(p, 'Tell me more')
+  await pick(p, 'Seed'); await go(p)
+  await pick(p, 'Deep tech'); await go(p)
+  await chose(p, 'Either')
+  const inLast = await page(p)
+  check('logged in, they are asked the first question saved for the logged in, and its Yes leads to the questions for someone who has invested before; the last question is the one saved for the logged in, with their own address and name in it, which they may change', at.kind === 'intro' && inFirst.head === 'A check’s first question for the logged in' && inFirst.choices.join(' | ') === 'Yes | No' && inLast.head === 'A check’s last question for the logged in' && inLast.says === '' && inLast.email === 'riley@shrug.vip' && inLast.name === 'Riley Example' && inLast.ready && inLast.go === 'Submit', JSON.stringify({ at: at.kind, first: inFirst.head, last: inLast }))
+  check('nothing went wrong on the way (questions for a level)', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
+  await t.ctx.close()
+
+  // (one of the team looking at the desk as an LP would have it, in Settings, is shown what an LP is shown; as
+  // themselves, what they are shown. A hidden one is shown to nobody)
+  t = await withSaved()
+  p = t.page
+  await p.locator('.menubar__login').click()
+  await p.waitForSelector('.account input[type=email]', { timeout: 8000 })
+  await logIn(p, 'team@example.com', '4155550161', 'Tess Team')
+  await p.locator('[data-desk="investors"]').dblclick()
+  await p.waitForSelector(`${I}[data-open] .inv-page`, { timeout: 15000 })
+  await p.waitForTimeout(700)
+  const myself = (await page(p)).head
+  await p.locator('.menubar__login').click(); await p.waitForTimeout(350)
+  await p.locator('.account__row', { hasText: 'Open Settings' }).click()
+  await p.waitForSelector('.wf[data-app="admin"][data-open] select[data-sets-as]', { timeout: 15000 })
+  await p.waitForTimeout(600)
+  await p.locator('.wf[data-app="admin"] select[data-sets-as]').selectOption('lp'); await p.waitForTimeout(600)
+  const asLP = (await page(p)).head
+  await p.locator('.wf[data-app="admin"] select[data-sets-as]').selectOption(''); await p.waitForTimeout(600)
+  const again = (await page(p)).head
+  check('one of the team is shown their own first page, and looking at the desk as an LP in Settings, the one saved for LPs; as themselves again, their own', myself === 'Accredited Investors Only' && asLP === 'A check’s first page for LPs' && again === 'Accredited Investors Only', JSON.stringify({ myself, asLP, again }))
+  await p.locator('.wf[data-app="admin"] select[data-sets-as]').selectOption('lp'); await p.waitForTimeout(600)
+  // (Settings is in front, over it: its button is pressed where it is)
+  await p.locator(`${I} .inv-go`).evaluate((button) => button.click()); await p.waitForTimeout(650)
+  at = await page(p)
+  check('…and, as an LP, with none saved for LPs but one hidden, the first question for the logged in', at.head === 'A check’s first question for the logged in', JSON.stringify(at.head))
+  check('nothing went wrong on the way (the team, as an LP)', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
   await t.ctx.close()
 
   await browser.close()

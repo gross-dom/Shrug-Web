@@ -192,7 +192,9 @@ export function ItemsBox({ id, open }: { id: string; open: (item: string) => voi
             const title = titleOf(collection, item)
             const before = was.get(item.id)
             const changed = !before || before.as !== JSON.stringify(item)
-            const line = collection.line ? String(item[collection.line] ?? '') : ''
+            // (a choice under the title is said as the form says it: “Logged in”, and not its id)
+            const lined = collection.fields.find((field) => field.id === collection.line)
+            const line = !lined ? '' : lined.kind === 'choice' ? (lined.choices?.find((choice) => choice.id === item[lined.id])?.name ?? '') : String(item[lined.id] ?? '')
             const ticked = chosen.includes(item.id)
             return (
               <div

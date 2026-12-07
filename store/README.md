@@ -873,7 +873,7 @@ The lists, as they stand:
 | Wallpapers | `wallpapers.pictures` | yes | Title, Section, Words on it, Picture, Small picture, Width, Height |
 | ModRetro | `modretro.products` | yes | Name, Kind, Picture, Link, Description |
 | Investors | `investors.new`, `investors.returning` | yes | Question, Line under it, Answered by, Choices, what it is called in what is sent to Shrug |
-| Investors | `investors.fixed`, `investors.screens` | no | The first and last questions (Question, Line under it); the first and last pages (Title, Words, Button) |
+| Investors | `investors.intro`, `investors.first`, `investors.last`, `investors.done` | yes | The first page, first question, last question and last page, several of each, each for Everyone, Logged out, Logged in, Whitelisted or LPs (whoever opens it is shown the one most nearly theirs): the pages' Title, Words, Button; the questions' Question, Line under it, and for the first its two answers (which lead to the two lists above) and what it is called in what is sent to Shrug |
 | Write | `write.essays` | yes | Title, Subtitle, By, Date, Body |
 | Mail | `mail.exchanges` | yes | Subject, From, First line, and the rest of an exchange; its emails as one field |
 
