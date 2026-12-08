@@ -94,6 +94,9 @@ const addPiece = async (p, id = 'art-2') => {
   await p.waitForTimeout(400)
   return f
 }
+/** Waits for Email or Code's sheet to have come down whole: it fades in, and anything read of its words on the way
+ * (their contrast, by axe) is read through the fade. */
+const sheetDown = (p) => p.waitForFunction((sel) => { const el = document.querySelector(sel); return !!el && Number(getComputedStyle(el).opacity) === 1 && el.getAnimations({ subtree: true }).every((a) => a.playState !== 'running') }, `${WIN} .mv-eoc__sheet`, { timeout: 5000 }).catch(() => {})
 let axed = 0
 const axe = async (p, name, scope = WIN) => {
   await p.addScriptTag({ path: AXE }).catch(() => {})
@@ -149,6 +152,7 @@ const axeCart = async (p, name) => {
   l = await look(p)
   const login = await p.evaluate(() => getComputedStyle(document.querySelector('.menubar__login') ?? document.body).fontSize)
   check('pressed, “Email or Code” lets down a sheet of the desk’s glass, as Log In’s: its head, one field with the keyboard in it, and Continue', l.sheet?.head === 'Email or Code' && l.sheet.placeholder === 'Email or code' && l.sheet.focused && /blur/.test(l.sheet.glass ?? '') && (await p.locator(`${WIN} .mv-eoc__sheet .account__go`).textContent()) === 'Continue', JSON.stringify({ sheet: l.sheet, login }))
+  await sheetDown(p)
   await axe(p, 'Email or Code, let down (light desk)')
   await p.keyboard.press('Escape')
   await p.waitForTimeout(300)
@@ -331,6 +335,7 @@ const axeCart = async (p, name) => {
   await openVip(p)
   await axe(p, 'the welcome page (dark desk)')
   await p.locator(`${WIN} .mv-eoc`).click()
+  await sheetDown(p)
   await axe(p, 'Email or Code, let down (dark desk)')
   await p.keyboard.press('Escape')
   await p.locator(`${WIN} button[aria-label^="Close"]`).click({ force: true })
