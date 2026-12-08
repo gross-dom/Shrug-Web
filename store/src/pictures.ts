@@ -75,52 +75,52 @@ const BASE = import.meta.env.BASE_URL.endsWith('store/') ? import.meta.env.BASE_
  * one a product's screen shows, and how wide its large one, if it has one. (Written by the script that
  * makes the files: the widths are the files' own.) */
 const SIZES: Record<string, number[][]> = {
-  'chromatic': [[705, 1670, 1800, 2227], [760, 1800, 1200, 2400], [760, 1800, 1174, 2400]],
+  'chromatic': [[705, 1670, 1800, 2227], [760, 1800, 1200, 2400], [760, 1800, 1174, 2400], [636, 1507, 1800, 2009], [489, 1159, 1800, 1546], [648, 1535, 1800, 2046]],
   'art-on-acrylic': [[608, 1440, 1800, 1920], [760, 1800, 1012, 2400], [760, 1800, 1013, 2400], [760, 1800, 1183, 2400]],
   // (the five pieces, as Dom supplied them on 26 Nov: each a product shot on white, a close look at it, and
   // the artwork itself, flat and whole. A fourth of Becoming Steve Jobs and of Tesla Flying is each framed, on
   // a shelf, as he supplied them on 1 Dec, evening: assets/art-framed. The close look, each one's second file, is
   // kept and no longer shown: `PIECES`, below)
   'art-america-must-win': [[760, 1254, 1254], [760, 840, 840], [681, 1614, 1800, 2152]],
-  'art-becoming-steve-jobs': [[760, 1254, 1254], [760, 800, 800], [608, 1440, 1800, 1920], [760, 1800, 1012, 2400]],
-  'art-outatime': [[760, 1254, 1254], [728, 728, 728], [760, 1800, 1012, 2400]],
+  'art-becoming-steve-jobs': [[760, 1254, 1254], [760, 800, 800], [608, 1440, 1800, 1920], [760, 1800, 1012, 2400], [720, 1706, 1800, 2275]],
+  'art-outatime': [[760, 1254, 1254], [728, 728, 728], [760, 1800, 1012, 2400], [760, 1800, 1447, 2400]],
   'art-return-of-the-jedi': [[760, 1254, 1254], [760, 840, 840], [507, 1200, 1800, 1600]],
-  'art-tesla-flying': [[760, 1254, 1254], [760, 784, 784], [760, 1800, 1411, 2400], [760, 1800, 1013, 2400]],
+  'art-tesla-flying': [[760, 1254, 1254], [760, 784, 784], [760, 1800, 1411, 2400], [760, 1800, 1013, 2400], [760, 1800, 1468, 2400]],
   // (the sixth, as Dom supplied it on 1 Dec: "Main Image", the artwork itself, and "Framed", the piece framed, on
   // a shelf; and a third, of the evening, the piece framed on a plain wall)
-  'art-an-extraordinary-life': [[580, 1374, 1800, 1832], [760, 1800, 1013, 2400], [760, 1800, 1012, 2400]],
+  'art-an-extraordinary-life': [[580, 1374, 1800, 1832], [760, 1800, 1013, 2400], [760, 1800, 1012, 2400], [722, 1711, 1800, 2281]],
   // (the twenty-nine that came after the six, as Dom supplied them late on 1 Dec, each its artwork alone: the branch
   // assets/art-new, shared/new-art.ts. Only these web sizes are kept here, not his originals)
-  'art-sam-altman': [[760, 1800, 1200, 2400]],
-  'art-geek-power': [[507, 1200, 1800, 1600]],
-  'art-dr-elon': [[760, 1800, 1200, 2400]],
-  'art-future-of-war': [[507, 1200, 1800, 1600]],
-  'art-channeling-mcluhan': [[507, 1200, 1800, 1600]],
-  'art-walter-wriston': [[507, 1200, 1800, 1600]],
-  'art-charge': [[507, 1200, 1800, 1600]],
-  'art-george-gilder': [[507, 1200, 1800, 1600]],
-  'art-media-company': [[760, 1800, 1200, 2400]],
-  'art-free': [[507, 1200, 1800, 1600]],
-  'art-steph-curry': [[507, 1200, 1800, 1600]],
-  'art-michael-jordan': [[507, 1200, 1800, 1600]],
-  'art-get-rich-quick': [[507, 1200, 1800, 1600]],
-  'art-goes-hollywood': [[760, 1800, 1200, 2400]],
-  'art-something-s-off': [[581, 1377, 1800, 1835]],
-  'art-rocket-launch': [[581, 1377, 1800, 1835]],
-  'art-rocket-woman': [[551, 1305, 1800, 1740]],
-  'art-boardroom': [[533, 1262, 1800, 1683]],
-  'art-alex-karp': [[608, 1440, 1800, 1920]],
-  'art-populist-capitalist': [[580, 1374, 1800, 1832]],
-  'art-tesla-roadster': [[581, 1377, 1800, 1835]],
-  'art-winning': [[608, 1440, 1800, 1920]],
-  'art-pattern-breakers': [[608, 1440, 1800, 1920]],
-  'art-ronnie-fieg': [[597, 1414, 1800, 1886]],
-  'art-elon-musk': [[608, 1440, 1800, 1920]],
-  'art-philanthropists': [[608, 1440, 1800, 1920]],
-  'art-self-made-women': [[608, 1440, 1800, 1920]],
-  'art-self-made-americans': [[608, 1440, 1800, 1920]],
-  'art-ride-of-a-lifetime': [[597, 1414, 1800, 1886]],
-  'ws-catalog': [[760, 1734, 1220], [760, 1800, 1012, 2400], [760, 1800, 1008, 2400], [760, 1800, 1011, 2400]],
+  'art-sam-altman': [[760, 1800, 1200, 2400], [760, 908, 747]],
+  'art-geek-power': [[507, 1200, 1800, 1600], [651, 1541, 1800]],
+  'art-dr-elon': [[760, 1800, 1200, 2400], [760, 905, 747]],
+  'art-future-of-war': [[507, 1200, 1800, 1600], [651, 1541, 1800]],
+  'art-channeling-mcluhan': [[507, 1200, 1800, 1600], [651, 1541, 1800]],
+  'art-walter-wriston': [[507, 1200, 1800, 1600], [651, 1541, 1800]],
+  'art-charge': [[507, 1200, 1800, 1600], [651, 1541, 1800]],
+  'art-george-gilder': [[507, 1200, 1800, 1600], [651, 1541, 1800]],
+  'art-media-company': [[760, 1800, 1200, 2400], [760, 1040, 789]],
+  'art-free': [[507, 1200, 1800, 1600], [651, 1541, 1800]],
+  'art-steph-curry': [[507, 1200, 1800, 1600], [651, 1541, 1800]],
+  'art-michael-jordan': [[507, 1200, 1800, 1600], [637, 834, 995]],
+  'art-get-rich-quick': [[507, 1200, 1800, 1600], [651, 1541, 1800]],
+  'art-goes-hollywood': [[760, 1800, 1200, 2400], [760, 969, 712]],
+  'art-something-s-off': [[581, 1377, 1800, 1835], [698, 1654, 1800]],
+  'art-rocket-launch': [[581, 1377, 1800, 1835], [698, 1654, 1800]],
+  'art-rocket-woman': [[551, 1305, 1800, 1740], [678, 1605, 1800]],
+  'art-boardroom': [[533, 1262, 1800, 1683], [667, 1579, 1800]],
+  'art-alex-karp': [[608, 1440, 1800, 1920], [710, 1680, 1800, 2241]],
+  'art-populist-capitalist': [[580, 1374, 1800, 1832], [712, 1686, 1800, 2248]],
+  'art-tesla-roadster': [[581, 1377, 1800, 1835], [698, 1654, 1800]],
+  'art-winning': [[608, 1440, 1800, 1920], [637, 835, 996]],
+  'art-pattern-breakers': [[608, 1440, 1800, 1920], [714, 1692, 1800]],
+  'art-ronnie-fieg': [[597, 1414, 1800, 1886], [710, 1681, 1800]],
+  'art-elon-musk': [[608, 1440, 1800, 1920], [715, 1692, 1800]],
+  'art-philanthropists': [[608, 1440, 1800, 1920], [712, 1687, 1800]],
+  'art-self-made-women': [[608, 1440, 1800, 1920], [712, 1687, 1800]],
+  'art-self-made-americans': [[608, 1440, 1800, 1920], [712, 1687, 1800]],
+  'art-ride-of-a-lifetime': [[597, 1414, 1800, 1886], [705, 1671, 1800]],
+  'ws-catalog': [[760, 1734, 1220], [760, 1800, 1012, 2400], [760, 1800, 1008, 2400], [760, 1800, 1011, 2400], [690, 1635, 1800, 2180], [598, 1417, 1800, 1889], [507, 1200, 1800, 1600]],
   'shrug-2027': [[608, 1122, 1402], [608, 1122, 1402]],
   // (Build the Future, as Dom supplied it on 1 Dec: its cover on a grey ground, which leads, and four of its spreads.
   // The spreads were exported with plain bars down their sides, which are cut off; the grainiest is kept lighter)
@@ -181,6 +181,34 @@ const set = (slug: string, at: Record<number, string> = {}): Shot[] =>
       at: at[n + 1],
     }
   })
+
+/** The photographs that are of the thing itself standing in a studio (Dom's of 8 Dec: the pieces on acrylic, a
+ * book's cover), by the name of each one's file, and the color of the backdrop it stands on. Each was cut to the
+ * thing and its edges run into that color (`python3 -I tools/store-pictures.py --studio`, which prints its line
+ * here), so that a tile painted with it shows the photograph whole and the studio runs on to the tile's edges. */
+const STUDIO: Record<string, string> = {
+  'art-becoming-steve-jobs-5': '#e2e1e3', 'art-outatime-4': '#e7e5e5', 'art-tesla-flying-5': '#e6e5e5', 'art-an-extraordinary-life-4': '#e4e3e3',
+  'art-populist-capitalist-2': '#e2e1e2', 'art-alex-karp-2': '#e6e5e4', 'art-pattern-breakers-2': '#e6e5e4', 'art-ronnie-fieg-2': '#e6e5e4',
+  'art-elon-musk-2': '#e7e5e4', 'art-philanthropists-2': '#e7e5e4', 'art-self-made-women-2': '#e7e5e4', 'art-self-made-americans-2': '#e7e5e4',
+  'art-ride-of-a-lifetime-2': '#e6e5e4', 'art-something-s-off-2': '#e6e5e4', 'art-rocket-launch-2': '#e6e5e4', 'art-rocket-woman-2': '#e6e5e4',
+  'art-boardroom-2': '#e6e5e4', 'art-get-rich-quick-2': '#e6e5e4', 'art-tesla-roadster-2': '#e6e5e4', 'art-geek-power-2': '#e6e5e4',
+  'art-future-of-war-2': '#e6e5e4', 'art-channeling-mcluhan-2': '#e6e5e4', 'art-walter-wriston-2': '#e6e5e4', 'art-charge-2': '#e6e5e4',
+  'art-george-gilder-2': '#e6e5e4', 'art-free-2': '#e6e5e4', 'art-steph-curry-2': '#e6e5e4', 'art-dr-elon-2': '#e4e4e5',
+  'art-michael-jordan-2': '#e8e6e8', 'art-media-company-2': '#e5e4e6', 'art-winning-2': '#eae8ea', 'art-sam-altman-2': '#e5e4e6',
+  'art-goes-hollywood-2': '#e5e4e7', 'chromatic-4': '#e4e3e4', 'chromatic-5': '#e7e7e7', 'chromatic-6': '#e1e1e1',
+  'ws-catalog-5': '#d0d0d0', 'ws-catalog-6': '#d4d4d4',
+}
+
+/** A product's photographs in the order they are shown (each by the number in its file's name), a studio one
+ * on its ground, and each saying what it shows where that is given. */
+const picked = (slug: string, order: number[], shows: Record<number, string> = {}): Shot[] => {
+  const files = set(slug)
+  return order.flatMap((n): Shot[] => {
+    const shot = files[n - 1]
+    const ground = STUDIO[`${slug}-${n}`]
+    return shot ? [{ ...shot, ...(ground ? { ground } : null), ...(shows[n] ? { alt: shows[n] } : null) }] : []
+  })
+}
 
 /** How wide a photograph is for its height, where that is known (one from Airtable is taken to be square). */
 const shape = (shot: Shot) => shot.aspect ?? 1
@@ -307,8 +335,9 @@ export function pagesOf(shots: Shot[]): Shot[][] {
 // the two ways it is sold. Each stop has its own pictures, declared here, a piece to a line:
 //   VIP      the artwork itself, flat and whole (`artwork`), on a ground of its own colours, itself out of
 //            focus (Dom, 30 Nov: "Use the coloured backgrounds with the gradient as the primary photo")
-//   Acrylic  the piece on acrylic (`acrylic`): its product shot, whole on a tile of its own white (and any
-//            photograph of it after that fills whatever shows it)
+//   Acrylic  the piece on acrylic (`acrylic`): Shrug's photograph of it standing in a studio, whole on a tile of
+//            that studio's own color (`STUDIO`, above); or, for a piece not yet photographed, the product shot
+//            that was made of it, whole on a tile of its own white
 //   Museum   the piece framed (`museum`): each a photograph with a page to itself, with what it shows. One of
 //            the piece where it stands is shown whole, as it was taken; one of the piece by itself on a plain
 //            wall, with wall to spare all round it, fills whatever shows it (`fills`)
@@ -329,10 +358,20 @@ export function pagesOf(shots: Shot[]): Shot[][] {
 // photograph that arrives is made ready with `python3 -I tools/store-pictures.py --from <its number>`, given
 // its place at the end of its piece's line in SIZES above, and named on its piece's line here.
 //
-// Which pieces lack which (1 Dec, evening). On acrylic: An Extraordinary Life has none. Framed: America Must
-// Win, Outatime and Return of the Jedi have none; Becoming Steve Jobs and Tesla Flying have one each, on the
-// shelf; An Extraordinary Life has two, on the shelf (which leads: it is the photograph the other two have)
-// and on a wall.
+// Real photographs before made ones (Dom, 8 Dec: "There are bunch of new, real product images… Please replace the
+// existing photos where it's a mock-up image being used. We should prioritise real product photography where-ever
+// possible. If we don't yet have a real photo, skip this step for the specific product. We should still keep the
+// full image example of the product wherever we have it"). Each piece photographed on acrylic shows that
+// photograph at Acrylic, in place of the product shot that was made of it (its first file, kept and no longer
+// shown): four of the six, and all twenty-nine that came after them, which had only their artwork. The artwork
+// is kept as it was, at VIP. Tesla Flying came with two photographs, the same view from nearer and further: the
+// one with room all round it is shown, once.
+//
+// Which pieces lack which (8 Dec). A photograph on acrylic: America Must Win and Return of the Jedi have none
+// yet, and keep the product shot made of them. Framed: nothing new; America Must Win, Outatime and Return of the
+// Jedi have none; Becoming Steve Jobs and Tesla Flying have one each, on the shelf; An Extraordinary Life has
+// two, on the shelf (which leads: it is the photograph the other two have) and on a wall; none of the
+// twenty-nine has one.
 
 /** A stop of that slider: VIP, or a way the piece is sold. */
 export type Stop = 'VIP' | Finish
@@ -344,8 +383,9 @@ interface Piece {
   slug: string
   /** Which of them is the artwork itself. */
   artwork: number
-  /** Which are of it on acrylic: the product shot on white first, then any other photograph of it so. (Not the
-   * "close look" that came with the first five, their second file: it is the artwork again, cut closer.) */
+  /** Which are of it on acrylic: Shrug's photograph of it in a studio where there is one, and otherwise the
+   * product shot made of it on white. (Not the "close look" that came with the first five, their second file: it
+   * is the artwork again, cut closer.) */
   acrylic: number[]
   /** Which are of it framed: each with what it shows, as it is said after the piece's name ("framed, on a
    * shelf"), and whether it is one that fills whatever shows it (the piece by itself, with room all round). */
@@ -353,14 +393,18 @@ interface Piece {
 }
 const PIECES: Piece[] = [
   { name: 'America Must Win', slug: 'art-america-must-win', artwork: 3, acrylic: [1], museum: [] },
-  { name: 'Becoming Steve Jobs', slug: 'art-becoming-steve-jobs', artwork: 3, acrylic: [1], museum: [{ file: 4, shows: 'framed, on a shelf' }] },
-  { name: 'Outatime', slug: 'art-outatime', artwork: 3, acrylic: [1], museum: [] },
+  { name: 'Becoming Steve Jobs', slug: 'art-becoming-steve-jobs', artwork: 3, acrylic: [5], museum: [{ file: 4, shows: 'framed, on a shelf' }] },
+  { name: 'Outatime', slug: 'art-outatime', artwork: 3, acrylic: [4], museum: [] },
   { name: 'Return of the Jedi', slug: 'art-return-of-the-jedi', artwork: 3, acrylic: [1], museum: [] },
-  { name: 'Tesla Flying', slug: 'art-tesla-flying', artwork: 3, acrylic: [1], museum: [{ file: 4, shows: 'framed, on a shelf' }] },
-  { name: 'An Extraordinary Life', slug: 'art-an-extraordinary-life', artwork: 1, acrylic: [], museum: [{ file: 2, shows: 'framed, on a shelf' }, { file: 3, shows: 'framed, on a wall', fills: true }] },
-  // (the pieces that came after the six, shared/new-art.ts: each its artwork and nothing else, so that every stop
-  // of its page shows the artwork, as the three with no photograph of them framed do at Museum)
-  ...Object.values(NEW_ART).map((name): Piece => ({ name, slug: `art-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')}`, artwork: 1, acrylic: [], museum: [] })),
+  { name: 'Tesla Flying', slug: 'art-tesla-flying', artwork: 3, acrylic: [5], museum: [{ file: 4, shows: 'framed, on a shelf' }] },
+  { name: 'An Extraordinary Life', slug: 'art-an-extraordinary-life', artwork: 1, acrylic: [4], museum: [{ file: 2, shows: 'framed, on a shelf' }, { file: 3, shows: 'framed, on a wall', fills: true }] },
+  // (the pieces that came after the six, shared/new-art.ts: each its artwork, and since 8 Dec the photograph of
+  // it on acrylic, its second file, where it has one in STUDIO; none framed, so Museum shows the artwork, as it
+  // does for the three of the six with no photograph of them framed)
+  ...Object.values(NEW_ART).map((name): Piece => {
+    const slug = `art-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')}`
+    return { name, slug, artwork: 1, acrylic: STUDIO[`${slug}-2`] ? [2] : [], museum: [] }
+  }),
 ]
 
 /** A piece's pictures at each stop, as they are drawn. Each says what it shows. */
@@ -370,7 +414,12 @@ const atStops = (piece: Piece): Record<Stop, Shot[]> => {
   const artwork: Shot[] = flat ? [{ ...flat, alone: true, soft: true, alt: `${piece.name}: the artwork` }] : []
   const acrylic = piece.acrylic.flatMap((n, nth): Shot[] => {
     const shot = files[n - 1]
-    return !shot ? [] : nth === 0 ? [{ ...shot, ground: '#fdfdfd', alt: `${piece.name}, on acrylic` }] : [{ ...shot, fills: true, alt: `${piece.name}, on acrylic: picture ${nth + 1}` }]
+    if (!shot) return []
+    // (a photograph of it in a studio is whole on its studio's own color, whichever it is of them; the first of
+    // any other is the product shot made on white, and one after that fills whatever shows it)
+    const studio = STUDIO[`${piece.slug}-${n}`]
+    const alt = nth === 0 ? `${piece.name}, on acrylic` : `${piece.name}, on acrylic: picture ${nth + 1}`
+    return [studio ? { ...shot, ground: studio, alt } : nth === 0 ? { ...shot, ground: '#fdfdfd', alt } : { ...shot, fills: true, alt }]
   })
   const museum = piece.museum.flatMap(({ file, shows, fills }): Shot[] => {
     const shot = files[file - 1]
@@ -499,11 +548,13 @@ const LOVED_AT: Record<string, [number, number, number, number]> = {
 
 /** By name, in small letters. (The chair, in each of its colors, is found by `chairOf`.) */
 const KEPT: Record<string, Shot[]> = {
-  chromatic: set('chromatic'),
+  // (Chromatic and the WS Catalog lead with Shrug's photographs of the book itself, in a studio: Dom, 8 Dec, "We
+  // should prioritise real product photography where-ever possible". Each had a made-up picture of its cover
+  // first until then, its first file, which is kept and no longer shown; its spreads follow, as they did)
+  chromatic: picked('chromatic', [4, 5, 6, 2, 3], { 4: 'Chromatic: its cover', 5: 'Chromatic: its spine', 6: 'Chromatic: its back cover' }),
   'art on acrylic': set('art-on-acrylic'),
   // (the six pieces are not here: each has its pictures by the way it is made, `STOPS`, above)
-  // The cover's lettering is at its right-hand edge
-  'ws catalog': set('ws-catalog', { 1: '88% 50%' }),
+  'ws catalog': picked('ws-catalog', [5, 6, 7, 2, 3, 4], { 5: 'WS Catalog: its cover', 6: 'WS Catalog: its spine and cover', 7: 'WS Catalog: its cover, close' }),
   // Its cover is a book in the middle of a plain grey ground, with room all round: a place of another shape shows
   // the middle of it, edge to edge, so the book is as large as the place allows. Its spreads each have a page to themselves
   'build the future': set('build-the-future').map((shot, n) => (n === 0 ? { ...shot, fills: true, alt: 'Build the Future, Collector’s Edition: its cover' } : { ...shot, alone: true, alt: 'A spread from Build the Future' })),
