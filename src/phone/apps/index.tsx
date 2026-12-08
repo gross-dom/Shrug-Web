@@ -65,7 +65,7 @@ export const PHONE: Record<PhoneApp, PhoneAppSpec> = {
   mail: { label: 'Mail', Root: MailApp, first: () => ({ tone: 'plain' }), eager: true },
   // ModRetro is a store, on the stores' pale gray; Hall of Fame is X with its lights out, and YouTube is on the
   // black its window is on the desk (apps/ModRetro.tsx, HallOfFame.tsx, YouTube.tsx)
-  modretro: { label: 'ModRetro', Root: ModRetroApp, first: () => ({ tone: 'grouped' }) },
+  modretro: { label: 'Chromatic', Root: ModRetroApp, first: () => ({ tone: 'grouped' }) },
   halloffame: { label: 'Hall of Fame', Root: HallOfFameApp, first: () => ({ tone: 'dark' }) },
   youtube: { label: 'YouTube', Root: YouTubeApp, first: () => ({ tone: 'dark' }) },
   // Files is someone's own folder in the dataroom: a list on the gray lists lie on, and its README a white page

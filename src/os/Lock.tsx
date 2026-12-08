@@ -7,7 +7,7 @@ import { caretAtEnd, clock, COUNT, said, useLeft } from './Account'
 import { loadPublished } from './content'
 import { formatter, longDay } from './dates'
 import { Face } from './Face'
-import { beginAgain, room } from './room'
+import { beginAgain, cameBack, markIn, room } from './room'
 import { useStore } from './store'
 
 // The dataroom's logged-out screen (Dom, 7 Dec: "what the Mac would look like logged out with the time, with the
@@ -106,15 +106,26 @@ export default function Lock({ onNear }: { /** Someone is about to be in: the de
   const field = useRef<HTMLInputElement>(null)
   /** Someone has been in on this page: if they are put out, the page begins again. */
   const wasIn = useRef(false)
+  /** They were in when this page was last up, and it has been loaded again under them (os/room.ts, `cameBack`):
+   * until the server has said who is here, the logged-out screen is not put in front of them. */
+  const [back, setBack] = useState(cameBack)
 
   // Who is here is asked of the server as the screen comes up
   useEffect(() => void refreshAccount(), [])
+  // (and the desk is fetched meanwhile for someone coming back, who is about to be shown it)
+  useEffect(() => {
+    if (back) onNear()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   useEffect(() => {
     if (gone) return
     const tick = setInterval(() => setNow(new Date()), 5000)
     return () => clearInterval(tick)
   }, [gone])
+
+  /** Someone coming back is waiting to be told who they are: the screen is not up (below). */
+  const quiet = back && (who.status === 'checking' || (who.status === 'member' && !who.needs.profile))
 
   // The keyboard of a phone takes the bottom of the screen: the screen keeps to what is left above it
   useEffect(() => {
@@ -133,7 +144,7 @@ export default function Lock({ onNear }: { /** Someone is about to be in: the de
       vv.removeEventListener('resize', fit)
       vv.removeEventListener('scroll', fit)
     }
-  }, [gone])
+  }, [gone, quiet])
 
   // What the server says of who is here decides what is up: someone in is let in, or asked their name first
   const status = who.status
@@ -141,12 +152,13 @@ export default function Lock({ onNear }: { /** Someone is about to be in: the de
   useEffect(() => {
     if (status === 'member') {
       onNear()
-      if (needsName) return setStep((was) => (was.at === 'name' ? was : (setTold(''), { at: 'name' })))
+      if (needsName) return setBack(false), setStep((was) => (was.at === 'name' ? was : (setTold(''), { at: 'name' })))
       let stop = false
       // What Shrug's team has published is asked for again, now that the server will say: the desk is drawn with it
       void Promise.race([!ACCOUNT_DEMO ? loadPublished().catch(() => {}) : Promise.resolve(), new Promise((done) => setTimeout(done, PUBLISHED_WITHIN))]).then(() => {
         if (stop) return
         wasIn.current = true
+        markIn(true)
         room.set({ in: true })
       })
       return () => {
@@ -154,6 +166,9 @@ export default function Lock({ onNear }: { /** Someone is about to be in: the de
       }
     }
     if (status !== 'anon') return
+    // (nobody is in: someone thought to be coming back is not, and is shown the screen)
+    markIn(false)
+    setBack(false)
     // Put out (switched off, or logged out somewhere else): nothing of the desk is left on the screen
     if (wasIn.current) {
       wasIn.current = false
@@ -168,11 +183,13 @@ export default function Lock({ onNear }: { /** Someone is about to be in: the de
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status, needsName])
 
-  // The screen lifts once someone is in, and is then gone
+  // The screen lifts once someone is in, and is then gone. (Someone coming back was never shown it: it is gone at once)
   useEffect(() => {
     if (!inside) return setGone(false)
+    if (back) return setGone(true)
     const timer = setTimeout(() => setGone(true), 950)
     return () => clearTimeout(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [inside])
 
   // Each field takes the keyboard as it comes up
@@ -182,7 +199,7 @@ export default function Lock({ onNear }: { /** Someone is about to be in: the de
     if (!el) return
     el.focus({ preventScroll: true })
     if (el.type !== 'text' || step.at !== 'code') caretAtEnd(el)
-  }, [step.at, status, inside])
+  }, [step.at, status, inside, quiet])
 
   // A wrong code stays in its boxes to be seen; the next digit typed begins a new one
   const wrongCode = step.at === 'code' && !!told && !busy
@@ -272,6 +289,18 @@ export default function Lock({ onNear }: { /** Someone is about to be in: the de
   const member = who.status === 'member' ? who : null
   const known = member ? member.name || member.email : step.at === 'email' || status !== 'anon' ? '' : address
   const wait = status === 'checking' || (member && !needsName)
+
+  // Someone coming back, while the server is asked who they are and the desk is made ready: their wallpaper, and a
+  // sign that something is on its way if it is slow. The logged-out screen is theirs only if the server says so
+  if (quiet)
+    return (
+      <div className="lock-back" role="status" data-lock-back>
+        <span className="lock-back__sign" aria-hidden>
+          <span className="lock__spin" />
+        </span>
+        <span className="sr-only">One moment</span>
+      </div>
+    )
 
   return (
     <div ref={root} className="lock" role="dialog" aria-modal="true" aria-label="Log in" data-out={inside || undefined} {...(inside ? ({ inert: '' } as object) : null)}>

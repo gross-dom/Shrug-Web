@@ -267,13 +267,14 @@ export function HallIcon() {
   )
 }
 
-/** ModRetro: its own logo (Dom, 30 Nov: "ModRetro logo as an app on the desktop (using the existing logo we
- * have on file)"), which is its name in white on black: the file the Portfolio shows, on a tile of the
- * Dock's shape, a little larger than it comes so that the name reaches nearer the tile's edges. */
-export function ModRetroIcon() {
+/** Chromatic, which was ModRetro: Dom's own picture of the handheld, drawn in squares (9 Dec: "Update ModRetro app
+ * to be called Chromatic and use the attached image"), whole and as it came (public/icons/chromatic.webp, which has
+ * no ground of its own), on a white tile of the Dock's shape with a margin about it. (Until then it was ModRetro's
+ * logo, its name in white on black.) */
+export function ChromaticIcon() {
   return (
-    <Tile fill="#000000">
-      <image href="/logos/large/modretro.webp" x="-5" y="-5" width="110" height="110" preserveAspectRatio="xMidYMid slice" />
+    <Tile fill="#ffffff">
+      <image href="/icons/chromatic.webp" x="11" y="11" width="78" height="78" preserveAspectRatio="xMidYMid meet" />
     </Tile>
   )
 }

@@ -73,7 +73,7 @@ const keepPage = (at: string | null) => {
 onClosed('modretro', () => keepPage(null))
 
 export function ModRetroApp() {
-  return useThen() ? <EraNotYet name="ModRetro" /> : <ModRetroToday />
+  return useThen() ? <EraNotYet name="Chromatic" /> : <ModRetroToday />
 }
 
 function ModRetroToday() {
@@ -153,11 +153,12 @@ function ModRetroToday() {
           is (Dom, 1 Dec: "We have it inside Books but not ModRetro. Unify."). On the shelf it is the name */}
       {/* (and on one of ModRetro's own things' pages, as on the book's: Dom, 2 Dec) */}
       {at ? (
-        <StoreBack to="ModRetro" onBack={toShelf} />
+        <StoreBack to="Chromatic" onBack={toShelf} />
       ) : (
-        <button type="button" className="storebar__name md-name" aria-label="ModRetro: everything in it" aria-current="page" onClick={() => setAt(null)}>
+        <button type="button" className="storebar__name md-name" aria-label="Chromatic: everything in it" aria-current="page" onClick={() => setAt(null)}>
           {/* (its name alone: the logo that stood before it is the app's own icon, said once on the desk. Dom, 2 Dec: "Remove the icon here") */}
-          ModRetro
+          {/* (the app's name, which is Chromatic since 9 Dec: os/apps.ts. Whose the things are is ModRetro still) */}
+          Chromatic
         </button>
       )}
       <span className="storebar__says" />
@@ -177,7 +178,7 @@ function ModRetroToday() {
   return (
     <Window className="app storewin mdwin" lightsSize="large" lead={bar} body={{ className: 'storewin__body' }}>
       <div className="md scrolls" hidden={!!at} data-autofocus tabIndex={-1}>
-        <h1 className="sr-only">ModRetro</h1>
+        <h1 className="sr-only">Chromatic</h1>
         <ul className="md-shelf">
           {/* Each opens its page here (Dom, 2 Dec). It is a link to the desk's address for that page, so that
               opened in a tab or a window of its own it lands on the desk with this window in front on that page;

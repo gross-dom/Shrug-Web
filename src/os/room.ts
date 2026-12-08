@@ -27,11 +27,38 @@ export function whenIn(then: () => void): () => void {
   return stop
 }
 
+/** Where it is kept that this browser was in when the page was last up: a mark, and nothing of who. */
+const WAS_IN = 'shrug:room.in'
+
+/** Notes that someone is in on this browser, or is in no longer. */
+export function markIn(yes: boolean): void {
+  try {
+    if (yes) window.localStorage.setItem(WAS_IN, '1')
+    else window.localStorage.removeItem(WAS_IN)
+  } catch {
+    // Nowhere to keep it: the page comes back at the logged-out screen, as it always did
+  }
+}
+
+/** Whether someone was in on this browser when the page was last up, and has not logged out or been put out
+ * since: the page has been loaded again under them (by them, or by itself for a new build: os/rebuilt.ts). The
+ * logged-out screen is not put in front of them while the server is asked who they are (os/Lock.tsx; Dom, 9 Dec:
+ * "threw me out of the ShrugOS and into the logged out screen again briefly before reloading into the
+ * experience"). It lets nobody in: what is drawn, and when, is still the server's to say. */
+export function cameBack(): boolean {
+  try {
+    return DATAROOM && window.localStorage.getItem(WAS_IN) === '1'
+  } catch {
+    return false
+  }
+}
+
 let again = false
 /** Begins the page again, at the logged-out screen with nothing drawn under it. Asked for by more than one
  * thing at once (whoever logs out, and the screen that sees them gone), it happens once. */
 export function beginAgain(): void {
   if (again) return
   again = true
+  markIn(false)
   window.location.reload()
 }

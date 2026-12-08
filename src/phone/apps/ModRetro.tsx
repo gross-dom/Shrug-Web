@@ -12,6 +12,7 @@ import '../../styles/phone/shop.css'
 import '../../styles/phone/modretro.css'
 
 // ModRetro, on the phone (Dom, 3 Dec: "Add ModRetro, Hall of Fame, YouTube, Mail, Contacts on the second page").
+// The app is called Chromatic since 9 Dec, as on the desk (os/apps.ts): its name, and no more.
 // On the desk it is a simplified store of ModRetro's own things (apps/ModRetro.tsx): a shelf, each thing with a
 // page of its own that leads out to ModRetro's, and one thing of Shrug's among them, the book about the Chromatic,
 // which is sold here as Read sells it. Here it is a store as the phone's stores are (Shop.tsx, Product.tsx): the
@@ -57,7 +58,7 @@ function Shelf() {
     </li>
   )
   return (
-    <Screen title="ModRetro" large tone="grouped" className="st mdi">
+    <Screen title="Chromatic" large tone="grouped" className="st mdi">
       <ol className="st-list">
         {WARES.map((ware, n) => (
           <Fragment key={ware.handle}>
@@ -120,10 +121,10 @@ function Opened({ at }: { at: string }) {
   if (ware) return <WarePage ware={ware} />
   const book = shelf?.products.find((product) => product.name.trim().toLowerCase() === BOOK) ?? null
   // (until the store has answered, the page is the store's own, opening; once it has, only its book is ModRetro's)
-  if (!shelf || book?.id === at) return <ProductPage id={at} back="ModRetro" />
+  if (!shelf || book?.id === at) return <ProductPage id={at} back="Chromatic" />
   return (
-    <Screen title="ModRetro" tone="grouped" className="st">
-      <p className="st-none">That is not in ModRetro just now.</p>
+    <Screen title="Chromatic" tone="grouped" className="st">
+      <p className="st-none">That is not in Chromatic just now.</p>
     </Screen>
   )
 }

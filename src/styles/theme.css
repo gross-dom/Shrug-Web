@@ -321,7 +321,7 @@
    third round: a clicking finger over what can be clicked, throughout). What cannot be pressed just now
    keeps the arrow. */
 
-.os :where(.wf, .account, .menu, .menubar, .notify, .dock, .desk, .desk-free, .desk-note) :where(button:not(:disabled):not([aria-disabled='true']), a[href], [role='button'], [role='tab'], [role='option'], [role='radio'], [role='menuitem'], [role='switch'], [role='slider']:not([aria-disabled='true']), summary, label:has(input[type='checkbox'], input[type='radio'])) {
+.os :where(.wf, .account, .menu, .menubar, .notify, .dock, .desk, .desk-free, .desk-note, .desk-note-box) :where(button:not(:disabled):not([aria-disabled='true']), a[href], [role='button'], [role='tab'], [role='option'], [role='radio'], [role='menuitem'], [role='switch'], [role='slider']:not([aria-disabled='true']), summary, label:has(input[type='checkbox'], input[type='radio'])) {
   cursor: pointer;
 }
 

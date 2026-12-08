@@ -161,7 +161,8 @@ const ALSO: Record<PhoneApp, string[]> = {
   // (the five that came to the phone on 3 Dec. Mail is not found by "email", which is a word for getting hold of Shrug)
   write: ['essays', 'essay', 'writing'],
   mail: ['inbox', 'exchanges'],
-  modretro: ['retro'],
+  // (it is called Chromatic since 9 Dec, and is still found by whose things are in it)
+  modretro: ['ModRetro', 'retro', 'handheld'],
   halloffame: ['twitter', 'tweets', 'posts'],
   youtube: ['videos', 'video', 'watch'],
   // (someone's own folder in the dataroom, which is not searched for: it is on the Home Screen of whoever has one)

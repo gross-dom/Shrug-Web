@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { X } from 'lucide-react'
 import { AboutApp } from '../apps/About'
 import { AppsPanel } from '../apps/Apps'
 import { ArcadeApp } from '../apps/Arcade'
@@ -544,6 +545,20 @@ function NameField({ id, name, icon }: { id: string; name: string; icon: ReactNo
   )
 }
 
+/** One of the desk's own notes, with the X that puts it away at the corner a Mac keeps it, there under a pointer
+ * as a notification's is (os/Notifications.tsx; Dom, 9 Dec, of the note that an app is in Apps: "The notification
+ * should have an X to close"). The X is beside the note and not in it: a note that is pressed opens something. */
+function Note({ away, children }: { away: () => void; children: ReactNode }) {
+  return (
+    <div className="desk-note-box">
+      {children}
+      <button type="button" className="notify__close" aria-label="Close" onClick={away}>
+        <X size={11} strokeWidth={3.2} />
+      </button>
+    </div>
+  )
+}
+
 /** Said once, in the screen's top right corner where a notification lands, when an LP has just logged in: their folder is open to them. It goes by itself. */
 function Unlocked() {
   const note = useStore(unlocked, (s) => s)
@@ -555,15 +570,17 @@ function Unlocked() {
   if (!note) return null
   const count = ['No documents', 'One document', 'Two documents', 'Three documents', 'Four documents', 'Five documents'][note.docs] ?? `${note.docs} documents`
   return (
-    <button type="button" className="desk-note" onClick={() => (unlocked.set(null), openApp('updates', dockPoint('updates')), focusWindow('updates'))}>
-      <span className="desk-note__icon">
-        <FolderIcon />
-      </span>
-      <span role="status">
-        <b>Updates is unlocked</b>
-        {note.docs ? `${count} written for your funds.` : 'Documents written for your funds will appear here.'}
-      </span>
-    </button>
+    <Note away={() => unlocked.set(null)}>
+      <button type="button" className="desk-note" onClick={() => (unlocked.set(null), openApp('updates', dockPoint('updates')), focusWindow('updates'))}>
+        <span className="desk-note__icon">
+          <FolderIcon />
+        </span>
+        <span role="status">
+          <b>Updates is unlocked</b>
+          {note.docs ? `${count} written for your funds.` : 'Documents written for your funds will appear here.'}
+        </span>
+      </button>
+    </Note>
   )
 }
 
@@ -586,22 +603,24 @@ function Moved() {
   if (!note) return null
   const name = APPS[note.app].name
   return (
-    <button type="button" className="desk-note" data-moved={note.app} onClick={() => (moved.set(null), launch('admin'))}>
-      <span className="desk-note__icon">
-        <AppIcon id={note.app} />
-      </span>
-      {note.to === 'apps' ? (
-        <span role="status">
-          <b>{name} is in Apps</b>
-          Only for you for now. Save it in Settings to move it for everyone.
+    <Note away={() => moved.set(null)}>
+      <button type="button" className="desk-note" data-moved={note.app} onClick={() => (moved.set(null), launch('admin'))}>
+        <span className="desk-note__icon">
+          <AppIcon id={note.app} />
         </span>
-      ) : (
-        <span role="status">
-          <b>{name} is out of Apps</b>
-          {there} for now. Save it in Settings to move it for everyone.
-        </span>
-      )}
-    </button>
+        {note.to === 'apps' ? (
+          <span role="status">
+            <b>{name} is in Apps</b>
+            Only for you for now. Save it in Settings to move it for everyone.
+          </span>
+        ) : (
+          <span role="status">
+            <b>{name} is out of Apps</b>
+            {there} for now. Save it in Settings to move it for everyone.
+          </span>
+        )}
+      </button>
+    </Note>
   )
 }
 
@@ -624,22 +643,24 @@ function TurnedAway() {
   }, [note])
   if (!note) return null
   return (
-    <div className="desk-note" data-turned-away={note.id}>
-      <span className="desk-note__icon">
-        <AppIcon id={note.id} />
-      </span>
-      {note.why === 'hidden' ? (
-        <span role="status">
-          <b>{APPS[note.id].name} is not available</b>
-          It is not open just now.
+    <Note away={() => turnedAway.set(null)}>
+      <div className="desk-note" data-turned-away={note.id}>
+        <span className="desk-note__icon">
+          <AppIcon id={note.id} />
         </span>
-      ) : (
-        <span role="status">
-          <b>{APPS[note.id].name} is Shrug’s own</b>
-          It opens for Shrug’s team.
-        </span>
-      )}
-    </div>
+        {note.why === 'hidden' ? (
+          <span role="status">
+            <b>{APPS[note.id].name} is not available</b>
+            It is not open just now.
+          </span>
+        ) : (
+          <span role="status">
+            <b>{APPS[note.id].name} is Shrug’s own</b>
+            It opens for Shrug’s team.
+          </span>
+        )}
+      </div>
+    </Note>
   )
 }
 

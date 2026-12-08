@@ -249,8 +249,17 @@
   transition: opacity 0.15s ease;
 }
 
-.notify__card:hover .notify__close {
+.notify__card:hover .notify__close,
+.desk-note-box:hover .notify__close,
+.notify__close:focus-visible {
   opacity: 1;
+}
+
+/* Where nothing hovers (a finger), it is there from the start */
+@media (hover: none) {
+  .notify__close {
+    opacity: 1;
+  }
 }
 
 /* ---- When the site cannot be drawn: half of it did not arrive, or it fell
@@ -853,7 +862,13 @@
 }
 
 /* An LP has just logged in: said once, where a notification lands and as wide as one (.notices, above); one
-   that arrives while it is up comes down under it */
+   that arrives while it is up comes down under it. Each is in a box of its own, which its X stands at the corner
+   of (Surface.tsx, Note) */
+.desk-note-box {
+  position: relative;
+  pointer-events: auto;
+}
+
 .desk-note {
   display: flex;
   align-items: center;

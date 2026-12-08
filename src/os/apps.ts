@@ -404,11 +404,14 @@ export const APPS: Record<AppId, AppSpec> = {
     guest: 4,
   },
   // ModRetro (Dom, 30 Nov): what people have said about a ModRetro on X, as a feed set out after X's own
-  // (src/apps/ModRetro.tsx). On the desk, under ModRetro's own logo; it is today's alone, and 2002 has none
+  // (src/apps/ModRetro.tsx). On the desk, under ModRetro's own logo; it is today's alone, and 2002 has none.
+  // It is called Chromatic since 9 Dec, after ModRetro's handheld, under a picture of one (Dom: "Update ModRetro
+  // app to be called Chromatic and use the attached image"). Its name alone is new: what it is kept under
+  // (`modretro`, in an address, in Settings and in what is saved) is as it was, and the things in it are ModRetro's
   modretro: {
     id: 'modretro',
-    name: 'ModRetro',
-    blurb: 'What people are saying about ModRetro',
+    name: 'Chromatic',
+    blurb: 'ModRetro’s things',
     size: fit({ w: 0.74, h: 0.92 }, { w: 660, h: 540 }, { w: 1020, h: 780 }),
     min: { w: 440, h: 420 },
     nudge: { x: -10, y: 0 },
