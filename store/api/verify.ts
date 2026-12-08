@@ -1,7 +1,7 @@
 import { change, F, str, T, type Row } from './_lib/airtable.js'
 import { blockedAddress } from './_lib/blocked.js'
 import { checkCode } from './_lib/codes.js'
-import { accessOf, deskOf, entering, seen } from './_lib/dataroom.js'
+import { ask, deskOf, entering, seen } from './_lib/dataroom.js'
 import { byDomain, listIfDomain } from './_lib/domains.js'
 import { env } from './_lib/env.js'
 import { json, read, text } from './_lib/http.js'
@@ -74,22 +74,24 @@ export async function POST(request: Request) {
   }
 }
 
-// The dataroom (_lib/dataroom.ts; Dom, 7 Dec). The six digits are the ones emailed (api/start.ts sends no
-// others there). Right, they prove the address, and only then is the list read:
+// The dataroom (_lib/dataroom.ts; Dom, 7 Dec). The six digits are the ones emailed, which api/start.ts sends
+// there only to someone invited or of the team. Right, they prove the address, and the list is read again, as
+// it is now:
 //   on the list and invited,   they are logged in. Their account is found, or made now (a standard member, its
 //   or one of Shrug's team     email confirmed, with the name the team gave the invitation where they have none
 //                              of their own): the dataroom asks for no number (Dom: "We don't need the phone
 //                              number, we can ask for the name"). Nobody is welcomed by email for it.
-//   anyone else                nobody is logged in. The answer is `step: 'request'` (or 'requested', where they
-//                              have asked already and are waiting), and the cookie that says this browser has
-//                              proved this address, which is what api/dataroom.ts takes a request for access by.
-// So what the list holds is said only to whoever read that inbox, and a request comes only from an address
-// that is its sender's.
+//   anyone else                (taken off the list since the six digits were sent.) Nobody is logged in. The
+//                              address is on the list as a request, as api/start.ts would have put it, and the
+//                              answer is `step: 'requested'`.
 async function intoDataroom(email: string, code: string) {
   const checked = await checkCode(email, code)
   if ('error' in checked) return json(checked, { status: 400 })
   const who = await entering(email)
-  if (!who.may) return json({ ok: true, step: who.person && accessOf(who.person) === 'Requested' ? 'requested' : 'request' }, { headers: { 'Set-Cookie': provedCookie(email) } })
+  if (!who.may) {
+    await ask(email, who.person)
+    return json({ ok: true, step: 'requested' })
+  }
   const called = who.person ? str(who.person.fields[F.dataroom.name]).trim() : ''
   let row = who.member
   let made = false

@@ -289,6 +289,8 @@ export function Sheet({ who, why, says, hold, onDone }: { who: Member | null; wh
     }
     // (the test site alone: one of Shrug's team is logged in by their address. os/account.ts, `start`)
     if (started.step === 'in') return onward()
+    // (the dataroom alone answers so, and it has a screen of its own: os/Lock.tsx)
+    if (started.step === 'requested') return
     go({ at: 'code', kind: started.step, to: started.step === 'text' ? started.to : undefined, byInbox, again: Date.now() + started.resendIn * 1000 })
   }
 

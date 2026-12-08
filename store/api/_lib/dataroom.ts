@@ -1,4 +1,4 @@
-import { add, all, change, F, files, lately, str, T, type Fields, type Row } from './airtable.js'
+import { add, all, change, F, files, lately, str, T, type Row } from './airtable.js'
 import { blockedAddress } from './blocked.js'
 import { env } from './env.js'
 import { displayNameOf, onTeam, rowOf, sameAddress } from './members.js'
@@ -17,8 +17,9 @@ import { folderOf, hiddenIn, isAccess, type Access, type DataroomDesk, type Data
 //   - only someone on the list whose Access is Invited, or one of Shrug's team, may log in, and always by six
 //     digits from their inbox (api/start.ts, api/verify.ts): no text, no personal link, and never the test
 //     site's way in without a code;
-//   - an address that is not on the list is told nothing of that until it has proved its inbox. Then it may
-//     ask for access (api/dataroom.ts, `request`), which puts it on the list as Requested for the team to see.
+//   - any other address that is typed at the logged-out screen is sent nothing and is told it has asked for
+//     access (Dom, 8 Dec: "We need the Log In to change to Requested access if the email isn't whitelisted"):
+//     api/start.ts puts it on the list as Requested, for the team to see (`ask`, below).
 //
 // The list is also read on the public site's server, by Settings → Dataroom Access alone (the team), which is
 // where it is kept: so that the team can set a desk up before anyone is let in to it.
@@ -126,17 +127,23 @@ export async function mayAsk(request: Request, name: string): Promise<boolean> {
 
 // ---- Asking for access
 
-/** Puts an address that has proved its inbox on the list as Requested, with the name it gave and what it wrote;
- * or, where it is on the list and not invited, notes that it has asked (again). Someone already invited is left
- * as they are. Answers the row. */
-export async function ask(email: string, said: { name: string; note: string }): Promise<Row> {
-  const there = await personRow(email)
-  const now = new Date().toISOString()
-  if (!there) return add(T.dataroom, { [D.email]: email, [D.access]: 'Requested', [D.requested]: now, ...(said.name ? { [D.name]: said.name } : {}), ...(said.note ? { [D.note]: said.note } : {}) })
-  if (accessOf(there) === 'Invited') return there
-  const fields: Fields = { [D.access]: 'Requested', [D.requested]: now }
-  // (the name the team has for them stays; one is taken from them only where there was none)
-  if (said.name && !str(there.fields[D.name]).trim()) fields[D.name] = said.name
-  if (said.note) fields[D.note] = said.note
-  return change(T.dataroom, there.id, fields)
+/** The most requests the list is let to hold at once. An address is not proved before it asks (it only has to be
+ * typed), so this is what stands between the list and whoever would fill it. Past it, no more are put down. */
+const MOST_WAITING = 300
+
+/** Puts an address that is not invited on the list as Requested, for the team to see; or, where it is on the
+ * list and switched Off (or has nothing said of its Access), notes that it has asked. `there`: its row on the
+ * list as just read, or null. One that has asked already is left as it is, so that nothing is written each time
+ * an address is typed, and so is someone invited. Never in the way of the answer: where the list cannot be
+ * written, the page is told it has asked all the same. */
+export async function ask(email: string, there: Row | null): Promise<void> {
+  try {
+    if (there && accessOf(there) !== 'Off') return
+    const now = new Date().toISOString()
+    if (there) return void (await change(T.dataroom, there.id, { [D.access]: 'Requested', [D.requested]: now }))
+    if ((await lately(T.dataroom)).filter((row) => accessOf(row) === 'Requested').length >= MOST_WAITING) return
+    await add(T.dataroom, { [D.email]: email, [D.access]: 'Requested', [D.requested]: now })
+  } catch (error) {
+    console.error('dataroom: request', error)
+  }
 }

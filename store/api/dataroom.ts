@@ -1,25 +1,21 @@
 import { del } from '@vercel/blob'
 import { add, all, change, F, files, one, str, T, type Fields, type Row } from './_lib/airtable.js'
 import { blockedAddress } from './_lib/blocked.js'
-import { accessOf, ask, entering, listNow, personOf, rowIn } from './_lib/dataroom.js'
+import { accessOf, entering, listNow, personOf, rowIn } from './_lib/dataroom.js'
 import { inviteEmail } from './_lib/emails/write.js'
 import { env } from './_lib/env.js'
 import { json, read } from './_lib/http.js'
 import { deliver } from './_lib/mail.js'
 import { displayNameOf, onTeam, sameAddress } from './_lib/members.js'
-import { provedOf } from './_lib/session.js'
 import { teamAsking } from './_lib/team.js'
 import { memberAsking } from './_lib/who.js'
 import { emailIn, hiddenIn, lineIn, MOST, wordsIn, type DataroomList, type DataroomPerson } from '../shared/dataroom.js'
 import { UPLOADS } from '../shared/uploads.js'
 
 // The dataroom's list, asked of from outside (Dom, 7 Dec). What the list is and who it lets in is
-// _lib/dataroom.ts; what its words mean is shared/dataroom.ts. Three kinds of people ask here.
-//
-// Someone who has proved an address and is not invited (the logged-out screen; only on the dataroom itself):
-//   POST { op: 'request', name?, note? }    asks for access. The address is the one their browser proved by six
-//                                           digits a moment ago (the cookie api/verify.ts gave it): nothing is
-//                                           taken on their word. It is put on the list as Requested.
+// _lib/dataroom.ts; what its words mean is shared/dataroom.ts. Two kinds of people ask here. (A request for
+// access is not made here: an address that is not invited has asked by being typed at the logged-out screen,
+// api/start.ts.)
 //
 // Someone who is in the dataroom:
 //   GET ?file=<id>[&view=1]                 a PDF of their own folder, fetched from Airtable for them and handed
@@ -138,7 +134,6 @@ async function handFile(request: Request, asked: URLSearchParams): Promise<Respo
 
 export async function POST(request: Request) {
   const body = await read(request)
-  if (body.op === 'request') return await requested(request, body)
   const who = await teamAsking(request, 'dataroom')
   if ('refuse' in who) return who.refuse
   try {
@@ -222,19 +217,4 @@ function typed(body: Record<string, unknown>): Fields {
   if (body.folder !== undefined) fields[D.folder] = lineIn(body.folder, MOST.folder)
   if (body.readme !== undefined) fields[D.readme] = wordsIn(body.readme, MOST.readme)
   return fields
-}
-
-/** A request for access, from the logged-out screen. It is the dataroom's alone, and is taken only from a
- * browser that has just proved the address it is for. */
-async function requested(request: Request, body: Record<string, unknown>): Promise<Response> {
-  try {
-    const proved = env.dataroom ? provedOf(request) : null
-    if (!proved) return json({ error: 'proof' }, { status: 401 })
-    if (await blockedAddress(proved.email)) return refused()
-    await ask(proved.email, { name: lineIn(body.name, MOST.name), note: wordsIn(body.note, MOST.note) })
-    return json({ ok: true, step: 'requested' })
-  } catch (error) {
-    console.error('dataroom: request', error)
-    return json({ error: 'server' }, { status: 503 })
-  }
 }

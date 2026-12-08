@@ -1,7 +1,7 @@
 import { all, lately, T } from './_lib/airtable.js'
 import { blockedAddress } from './_lib/blocked.js'
 import { ordersFor, shelvesFor, shelvesForAVisitor, updatesFor, updatesForAVisitor } from './_lib/catalogue.js'
-import { accessOf, deskOf, entering, personOf, personRow, seenLately } from './_lib/dataroom.js'
+import { deskOf, entering, personOf, seenLately } from './_lib/dataroom.js'
 import { env } from './_lib/env.js'
 import { json } from './_lib/http.js'
 import { noSessionCookie, provedOf, sessionOf } from './_lib/session.js'
@@ -64,12 +64,7 @@ export async function GET(request: Request) {
     // sheet ask someone who arrived by their personal link for a number at once. They are a visitor still.)
     const proved = row ? null : provedOf(request)
     const room = env.dataroom ? (row ? await entering(session!.email, { member: row }) : { member: null, person: null, may: false }) : null
-    if (room && !room.may) {
-      // (`requested`: the address this browser has proved has asked for access and is waiting, which is all the
-      // logged-out screen has to say to it)
-      const asked = proved ? await personRow(proved.email).catch(() => null) : null
-      return json({ status: 'visitor', locked: true, products: [], updates: [], hidden: [], ...(proved ? { proved, ...(asked && accessOf(asked) === 'Requested' ? { requested: true } : {}) } : {}) }, { headers: { 'Set-Cookie': noSessionCookie() } })
-    }
+    if (room && !room.may) return json({ status: 'visitor', locked: true, products: [], updates: [], hidden: [] }, { headers: { 'Set-Cookie': noSessionCookie() } })
     if (!row) return json({ status: 'visitor', products: await shelvesForAVisitor(lately), updates: await updatesForAVisitor(lately), stripeKey: env.stripePublic, promos: true, hidden: await hiddenFor(null), ...(await moved()), ...(proved ? { proved } : {}) }, { headers: { 'Set-Cookie': noSessionCookie() } })
     if (room) await seenLately(room.person)
     const member = memberOf(row)

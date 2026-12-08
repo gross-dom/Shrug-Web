@@ -7,9 +7,12 @@
 // Held here, in the demo built as the dataroom (VITE_DATAROOM=1; the demo keeps its list in this browser, with
 // invited@example.com invited, guest@example.com invited and unnamed, and team@example.com Shrug's team; the
 // real one keeps it in Airtable's Dataroom, through store/api/dataroom.ts): on load there is the logged-out
-// screen, with the clock, and nothing of the desk under it; an address is proved by six digits before anything
-// is said about it; a wrong code is said to be wrong and the next one typed takes its place; an address that is
-// not invited is offered Request Access, and a request is kept through a reload; someone invited is let in, and
+// screen, with the clock at a Mac's size, Shrug's picture and "Shrug VIP", and nothing of the desk under it; the
+// one button at its foot says Request Access until a whole address is typed, Log In then, and Requested Access
+// once an address that is not invited has been sent, which is on the list as a request from then (Dom, 8 Dec:
+// "If I click 'Enquire' it shouldn't change to Log In. It should just change if I complete an email address. We
+// need the Log In to change to Requested access if the email isn't whitelisted"); someone invited is asked for
+// six digits, a wrong code is said to be wrong and the next one typed takes its place; they are let in, and
 // their desk is theirs: without the apps taken off it, with the folder made for them, its README and its PDF;
 // Log Out is the logged-out screen again; someone invited with no name is asked it once; the team gets in, with
 // Settings; and a phone has the same screen, its Home Screen after it, and the folder there as Files.
@@ -48,7 +51,9 @@ const P = '.wf[data-app="preview"]'
         code: !!el?.querySelector('.lock__code'),
         ask: text('.lock__ask'),
         links: el ? [...el.querySelectorAll('.lock__link')].map((b) => b.textContent.trim().replace(/\s*\(.*\)$/, '')).join(' | ') : null,
-        button: text('.lock__button'),
+        askOff: el?.querySelector('.lock__ask')?.disabled ?? null,
+        arrow: !!el?.querySelector('.lock__go[data-on]'),
+        typed: el?.querySelector('.lock__field input')?.value ?? null,
       }
     })
   /** An address, and six digits for it. */
@@ -91,47 +96,123 @@ const P = '.wf[data-app="preview"]'
   await p.waitForSelector('.lock', { timeout: 20000 })
   await p.waitForTimeout(900)
   let s = await lock(p)
-  check('on load there is the logged-out screen: the day and the time, "Dataroom" under the picture, one field for an email, and Request Access at its foot', s.there && /^\d{1,2}:\d{2}$/.test(s.time ?? '') && /\w+, \w+ \d+/.test(s.date ?? '') && s.name === 'Dataroom' && s.field === 'Email' && s.hint === 'Enter your email to log in.' && s.ask === 'Request Access', JSON.stringify(s))
+  check('on load there is the logged-out screen: the day and the time, "Shrug VIP" under the picture, one field for an email, and Request Access at its foot', s.there && /^\d{1,2}:\d{2}$/.test(s.time ?? '') && /\w+, \w+ \d+/.test(s.date ?? '') && s.name === 'Shrug VIP' && s.field === 'Email' && s.hint === 'Enter your email to log in.' && s.ask === 'Request Access' && s.askOff === false, JSON.stringify(s))
   check('nothing of the desk is under it: no Dock, no menu bar, no icon and no window', s.desk === 0, `${s.desk}`)
   check('the field is the one being typed into', await p.evaluate(() => document.activeElement === document.querySelector('.lock__field input')))
+  // (Dom, 8 Dec, with a picture of a Mac's lock screen: its numerals stand about a sixteenth of the screen's width tall)
+  const look = await p.evaluate(() => {
+    const time = document.querySelector('.lock .saver__time')
+    const saver = 0.115 * window.innerWidth
+    const face = document.querySelector('.lock__face')
+    const disc = face?.querySelector('svg circle')
+    const stops = [...(face?.querySelectorAll('svg linearGradient stop') ?? [])].map((stop) => stop.getAttribute('stop-color'))
+    const mark = face?.querySelector('svg path')
+    const input = document.querySelector('.lock__field input')
+    const at = input.getBoundingClientRect()
+    const style = getComputedStyle(input)
+    // (where the word Email is drawn: a line of the same type, set the same way, measured)
+    const probe = document.createElement('span')
+    probe.textContent = 'Email'
+    probe.style.cssText = `position:absolute;visibility:hidden;white-space:pre;font:${style.font};letter-spacing:${style.letterSpacing}`
+    document.body.append(probe)
+    const word = probe.getBoundingClientRect().width
+    probe.remove()
+    const inner = { left: at.left + parseFloat(style.paddingLeft), right: at.right - parseFloat(style.paddingRight) }
+    return {
+      size: parseFloat(getComputedStyle(time).fontSize),
+      want: Math.min(0.086 * window.innerWidth, 0.155 * window.innerHeight),
+      saver,
+      discFill: disc?.getAttribute('fill') ?? null,
+      stops,
+      markFill: mark?.getAttribute('fill') ?? null,
+      markWide: mark ? mark.getBoundingClientRect().width / face.getBoundingClientRect().width : 0,
+      faceWide: face?.getBoundingClientRect().width ?? 0,
+      align: style.textAlign,
+      pads: [style.paddingLeft, style.paddingRight],
+      // how far the middle of where the word can be set is from the middle of the field, and of the screen
+      off: Math.abs((inner.left + inner.right) / 2 - (at.left + at.right) / 2),
+      offScreen: Math.abs((at.left + at.right) / 2 - window.innerWidth / 2),
+      fits: word < inner.right - inner.left,
+    }
+  })
+  check('the time is at the size a Mac’s lock screen sets it: about three quarters of the screen saver’s', Math.abs(look.size - look.want) < 1 && look.size < look.saver * 0.8 && look.size > look.saver * 0.7, JSON.stringify({ size: look.size, want: look.want, saver: look.saver }))
+  const blue = (hex) => { const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex ?? ''); return !!m && parseInt(m[3], 16) > parseInt(m[1], 16) + 60 && parseInt(m[3], 16) > parseInt(m[2], 16) }
+  check('the picture is Shrug’s: the wordmark, white, across a disc that runs from one blue to another', look.faceWide === 96 && /^url\(#/.test(look.discFill ?? '') && look.stops.length >= 2 && look.stops.every(blue) && new Set(look.stops).size === look.stops.length && look.markFill === '#fff' && look.markWide > 0.5 && look.markWide < 0.8, JSON.stringify(look))
+  check('Email is set in the middle of its field, and the field in the middle of the screen', look.align === 'center' && look.pads[0] === look.pads[1] && look.off < 0.5 && look.offScreen < 1 && look.fits, JSON.stringify({ align: look.align, pads: look.pads, off: look.off, offScreen: look.offScreen }))
 
+  // ---- The one button: Request Access, until a whole address is typed
   await p.locator('.lock__ask').click()
   await p.waitForTimeout(250)
   s = await lock(p)
-  check('Request Access asks for an email to request it with, and offers Log In in its place', s.hint === 'Enter your email to request access.' && s.ask === 'Log In', JSON.stringify({ hint: s.hint, ask: s.ask }))
-
-  // ---- An address nobody invited: proved first, then offered the request
-  await p.locator('.lock__field input[type=email]').fill('stranger@example.com')
+  check('pressed with nothing typed, Request Access stays Request Access: it asks for an email to request it with, and the field is being typed into', s.ask === 'Request Access' && s.hint === 'Enter your email to request access.' && (await p.evaluate(() => document.activeElement === document.querySelector('.lock__field input'))), JSON.stringify({ hint: s.hint, ask: s.ask }))
+  const said = []
+  for (const typed of ['stranger', 'stranger@', 'stranger@example', 'stranger@example.c']) {
+    await p.locator('.lock__field input[type=email]').fill(typed)
+    await p.waitForTimeout(80)
+    said.push((await lock(p)).ask)
+  }
+  check('it does not change while an address is half typed', said.every((word) => word === 'Request Access'), said.join(' | '))
   await p.keyboard.press('Enter')
-  await p.waitForSelector('.lock__code', { timeout: 8000 })
-  await p.waitForTimeout(350)
+  await p.waitForTimeout(500)
   s = await lock(p)
-  check('an address is asked for six digits before anything is said about it: the address under the picture, six boxes, Send Again and Use Another Email', s.code && s.name === 'stranger@example.com' && s.boxes === '' && s.hint === 'Enter the six-digit code we emailed you.' && /^Send Again/.test(s.links ?? '') && /Use Another Email$/.test(s.links ?? '') && s.ask === null, JSON.stringify(s))
-  await p.keyboard.type('000000')
+  check('Return on half an address sends nothing, and says it is not one', s.bad && s.hint === 'That doesn’t look like an email address.' && s.ask === 'Request Access' && !s.code, JSON.stringify({ hint: s.hint, ask: s.ask }))
+  await p.locator('.lock__field input[type=email]').fill('stranger@example.com')
+  await p.waitForTimeout(120)
+  s = await lock(p)
+  check('a whole address turns it into Log In, and brings the arrow up in the field', s.ask === 'Log In' && s.askOff === false && s.arrow && !s.bad, JSON.stringify({ ask: s.ask, arrow: s.arrow, hint: s.hint }))
+
+  // ---- An address nobody invited: Log In becomes Requested Access
+  const KEPT = 'shrug:dataroom-demo.v1'
+  const listed = (email) => p.evaluate(({ key, email }) => (JSON.parse(window.localStorage.getItem(key) ?? '[]') ?? []).filter((one) => one.email === email).map((one) => one.access), { key: KEPT, email })
+  check('nothing is on the list for it until it is sent', (await listed('stranger@example.com')).length === 0)
+  await p.locator('.lock__ask').click()
   await p.waitForTimeout(1100)
   s = await lock(p)
-  check('a wrong code is said to be wrong, and nobody is let in', s.code && s.bad && s.desk === 0, JSON.stringify({ hint: s.hint, bad: s.bad, desk: s.desk }))
-  await p.keyboard.type('123456')
-  await p.waitForTimeout(1300)
+  check('sent, an address that is not invited is asked for no code: Log In has become Requested Access, which cannot be pressed, and it says where the request is', s.ask === 'Requested Access' && s.askOff === true && s.hint === 'Your request is with Shrug’s team.' && !s.bad && !s.code && !s.arrow && s.typed === 'stranger@example.com' && s.name === 'Shrug VIP' && s.desk === 0, JSON.stringify(s))
+  check('…and it is on the list as a request, for the team to see', (await listed('stranger@example.com')).join() === 'Requested', (await listed('stranger@example.com')).join())
+  await p.locator('.lock__field input[type=email]').fill('stranger@example.co')
+  await p.waitForTimeout(120)
+  const other = (await lock(p)).ask
+  await p.locator('.lock__field input[type=email]').fill('')
+  await p.waitForTimeout(120)
+  const none = (await lock(p)).ask
+  await p.locator('.lock__field input[type=email]').fill('Stranger@Example.com')
+  await p.waitForTimeout(120)
   s = await lock(p)
-  check('the next six typed take its place; proved, the address is told it has no access yet and is offered Request Access, with a name and a note', s.said === 'This email doesn’t have access yet.' && s.button === 'Request Access' && s.desk === 0, JSON.stringify(s))
-  check('Request Access waits for a name', await p.locator('.lock__button').isDisabled())
-  await p.locator('.lock__field input[placeholder="Your name"]').fill('Sam Example')
-  await p.locator('.lock__field input[placeholder^="Add a note"]').fill('We met last week')
-  await p.locator('.lock__button').click()
-  await p.waitForTimeout(1100)
-  s = await lock(p)
-  check('sent, it says so, and where the request is', s.said === 'Request sent.' && s.hint === 'Your request is with Shrug’s team.' && s.desk === 0, JSON.stringify(s))
+  check('another address in the field is Log In again, an empty field Request Access, and the one that has asked Requested Access still', other === 'Log In' && none === 'Request Access' && s.ask === 'Requested Access', [other, none, s.ask].join(' | '))
   await p.reload({ waitUntil: 'load' })
   await p.waitForSelector('.lock', { timeout: 20000 })
   await p.waitForTimeout(1300)
   s = await lock(p)
-  check('a reload keeps it: the request is still with the team, and there is still no desk', s.said === 'Request sent.' && s.desk === 0, JSON.stringify(s))
+  check('a reload is the first screen again, with no desk', s.field === 'Email' && s.typed === '' && s.name === 'Shrug VIP' && s.ask === 'Request Access' && s.desk === 0, JSON.stringify(s))
+  await p.locator('.lock__field input[type=email]').fill('stranger@example.com')
+  await p.keyboard.press('Enter')
+  await p.waitForTimeout(1100)
+  s = await lock(p)
+  check('typed again and sent with Return, it is told the same, and is on the list once', s.ask === 'Requested Access' && (await listed('stranger@example.com')).join() === 'Requested', JSON.stringify({ ask: s.ask, listed: await listed('stranger@example.com') }))
+  await p.locator('.lock__field input[type=email]').fill('waiting@example.com')
+  await p.locator('.lock__ask').click()
+  await p.waitForTimeout(1100)
+  s = await lock(p)
+  check('someone who had asked before is told so too', s.ask === 'Requested Access' && !s.code && (await listed('waiting@example.com')).join() === 'Requested', JSON.stringify({ ask: s.ask }))
+
+  // ---- Someone invited: six digits first
+  await p.locator('.lock__field input[type=email]').fill('invited@example.com')
+  await p.waitForTimeout(120)
+  await p.locator('.lock__ask').click()
+  await p.waitForSelector('.lock__code', { timeout: 8000 })
+  await p.waitForTimeout(350)
+  s = await lock(p)
+  check('someone invited is asked for six digits by Log In: the address under the picture, six boxes, Send Again and Use Another Email, and no button at the foot', s.code && s.name === 'invited@example.com' && s.boxes === '' && s.hint === 'Enter the six-digit code we emailed you.' && /^Send Again/.test(s.links ?? '') && /Use Another Email$/.test(s.links ?? '') && s.ask === null, JSON.stringify(s))
+  await p.keyboard.type('000000')
+  await p.waitForTimeout(1100)
+  s = await lock(p)
+  check('a wrong code is said to be wrong, and nobody is let in', s.code && s.bad && s.desk === 0, JSON.stringify({ hint: s.hint, bad: s.bad, desk: s.desk }))
   await p.locator('.lock__link', { hasText: 'Use Another Email' }).click()
   await p.waitForSelector('.lock__field input[type=email]', { timeout: 8000 })
-  await p.waitForTimeout(500)
+  await p.waitForTimeout(400)
   s = await lock(p)
-  check('Use Another Email is the first screen again', s.field === 'Email' && s.name === 'Dataroom' && s.ask === 'Request Access', JSON.stringify(s))
+  check('Use Another Email is the first screen again, with the address still in its field', s.field === 'Email' && s.name === 'Shrug VIP' && s.typed === 'invited@example.com' && s.ask === 'Log In', JSON.stringify(s))
 
   // ---- Someone invited: in, and the desk is theirs
   await prove(p, 'invited@example.com')
@@ -171,7 +252,7 @@ const P = '.wf[data-app="preview"]'
   // ---- Log Out: the logged-out screen again
   await logOut(p)
   s = await lock(p)
-  check('Log Out is the logged-out screen again, with nothing of the desk under it', s.there && s.name === 'Dataroom' && s.desk === 0, JSON.stringify(s))
+  check('Log Out is the logged-out screen again, with nothing of the desk under it', s.there && s.name === 'Shrug VIP' && s.ask === 'Request Access' && s.desk === 0, JSON.stringify(s))
 
   // ---- Invited, and no name yet: asked once
   await prove(p, 'guest@example.com')
@@ -211,7 +292,7 @@ const P = '.wf[data-app="preview"]'
   await q.waitForTimeout(900)
   s = await lock(q)
   const fits = await q.evaluate(() => { const r = (el) => el?.getBoundingClientRect(); const mid = r(document.querySelector('.lock__who')); const ask = r(document.querySelector('.lock__ask')); return { wide: document.documentElement.scrollWidth <= window.innerWidth, inside: !!mid && mid.left >= 0 && mid.right <= window.innerWidth, apart: !!mid && !!ask && ask.top >= mid.bottom, onScreen: !!ask && ask.bottom <= window.innerHeight } })
-  check('a phone has the same screen on load, and nothing of the phone under it', s.there && s.name === 'Dataroom' && s.field === 'Email' && s.ask === 'Request Access' && s.desk === 0, JSON.stringify(s))
+  check('a phone has the same screen on load, and nothing of the phone under it', s.there && s.name === 'Shrug VIP' && s.field === 'Email' && s.ask === 'Request Access' && s.desk === 0, JSON.stringify(s))
   check('it fits the phone: nothing wider than the screen, and Request Access clear of the field and on the screen', fits.wide && fits.inside && fits.apart && fits.onScreen, JSON.stringify(fits))
   await prove(q, 'invited@example.com')
   await q.waitForSelector('.ph', { timeout: 20000 })

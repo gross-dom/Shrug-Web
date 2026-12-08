@@ -4,7 +4,7 @@ import type { EditableDoc } from '../../store/shared/documents'
 import { anyFace } from '../../store/shared/faces'
 import { accountAt } from '../../store/shared/dashboard'
 import type { Level } from '../../store/shared/events'
-import { folderOf, lineIn, MOST, wordsIn, type DataroomDesk } from '../../store/shared/dataroom'
+import { folderOf, type DataroomDesk } from '../../store/shared/dataroom'
 import { demoPeople, demoPerson, writeDemoPeople } from './demo-dataroom'
 import { withDocEdits } from './demo-documents'
 import { demoDomains } from './demo-domains'
@@ -103,8 +103,7 @@ export interface Proved {
 
 /** (`docs` on nobody logged in: what anyone is shown of the Updates folder. One update may be for everyone.
  * `proved`: this browser has proved an address and not yet given the number that finishes its log-in.) */
-/** (`requested`, in the dataroom: the address this browser has proved has asked for access, and is waiting.) */
-export type Account = { status: 'checking' | 'down' } | { status: 'anon'; docs?: Doc[]; proved?: Proved; hidden?: string[]; place?: Record<string, string>; requested?: boolean } | ({ status: 'member' } & Member)
+export type Account = { status: 'checking' | 'down' } | { status: 'anon'; docs?: Doc[]; proved?: Proved; hidden?: string[]; place?: Record<string, string> } | ({ status: 'member' } & Member)
 
 /** The Updates folder's documents as someone is shown them: their own, or, logged out, what anyone is. */
 export const docsOf = (who: Account): Doc[] => (who.status === 'member' ? who.docs : who.status === 'anon' ? (who.docs ?? []) : [])
@@ -176,12 +175,14 @@ export interface Failed {
   step?: 'text' | 'inbox'
   to?: string
 }
-/** What comes after an email: a code texted to the number on file; or, for every other address, a code in its inbox. */
-export type Started = { step: 'text'; to: string; resendIn: number } | { step: 'inbox'; resendIn: number } | { step: 'in' }
+/** What comes after an email: a code texted to the number on file; or, for every other address, a code in its inbox.
+ * (`in`: the test site alone, for one of the team. `requested`: the dataroom alone, for an address that is not
+ * invited: it is sent nothing, and has been put on the list as a request. os/Lock.tsx) */
+export type Started = { step: 'text'; to: string; resendIn: number } | { step: 'inbox'; resendIn: number } | { step: 'in' } | { step: 'requested' }
 export type Texted = { ok: true; phone: string; resendIn: number }
 
 type StoreAnswer =
-  | { status: 'visitor'; updates?: Update[]; proved?: Proved; hidden?: unknown; place?: unknown; requested?: unknown }
+  | { status: 'visitor'; updates?: Update[]; proved?: Proved; hidden?: unknown; place?: unknown }
   | { status: 'member'; member: { name: string; first: string; email: string; points: number; roles: string[]; funds: string[]; picture: Picture | null }; needs: Needs; via: Via; updates: Update[]; hidden?: unknown; place?: unknown; owner?: unknown; dataroom?: unknown }
   | { error: string }
 
@@ -505,7 +506,7 @@ function demoAccount(): Account {
     keep()
     row = null
   }
-  if (!row && DATAROOM) return { status: 'anon', docs: [], ...(proved ? { proved, ...(demoPerson(proved.email)?.access === 'Requested' ? { requested: true } : {}) } : {}) }
+  if (!row && DATAROOM) return { status: 'anon', docs: [] }
   if (!row) return { status: 'anon', docs: demoDocs({ roles: [], funds: [] }), ...(proved ? { proved } : {}) }
   const name = row.name || row.shrugName
   const person = DATAROOM ? demoPerson(row.email) : null
@@ -568,7 +569,7 @@ export async function refreshAccount(): Promise<Account> {
               ...(DATAROOM ? { dataroom: deskIn(answer.dataroom) } : {}),
             }
           : // Nobody logged in: the store calls them a visitor, and shows them its shelves and the updates anyone is shown
-            { status: 'anon', docs: asDocs((answer.updates ?? []).filter(notReading)), hidden: namesIn(answer.hidden), place: placesIn(answer.place), ...(answer.proved ? { proved: answer.proved, ...(answer.requested === true ? { requested: true } : {}) } : {}) }
+            { status: 'anon', docs: asDocs((answer.updates ?? []).filter(notReading)), hidden: namesIn(answer.hidden), place: placesIn(answer.place), ...(answer.proved ? { proved: answer.proved } : {}) }
   }
   const was = account.get()
   account.set(next)
@@ -609,11 +610,28 @@ async function started(email: string, byInbox: boolean): Promise<Started | Faile
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: 'email' }
   const s = state()
   if (Date.now() < s.pausedUntil) return { error: 'locked', retryIn: Math.ceil((s.pausedUntil - Date.now()) / 1000) }
+  // The demo's dataroom, as the server has it (store/api/start.ts): the list is read here. An address that is
+  // invited, or the team's, is emailed its six digits, and nobody is texted; any other is sent nothing, and is on
+  // the list as a request from now
+  if (DATAROOM) {
+    if (demoMayEnter(email)) return { step: 'inbox', resendIn: DEMO_AGAIN }
+    demoAsk(email)
+    return { step: 'requested' }
+  }
   // Every address is proved by its inbox before a number is asked of it (Dom, 1 Dec): only an account with a
   // number on file is texted. Nothing is made of an address here, whoever's it is
   const row = s.rows[email]
-  // (the dataroom emails six digits to every address, and texts nobody: store/api/start.ts)
-  return row && !byInbox && textsIn(row) && !DATAROOM ? { step: 'text', to: endOf(row.phone!), resendIn: DEMO_AGAIN } : { step: 'inbox', resendIn: DEMO_AGAIN }
+  return row && !byInbox && textsIn(row) ? { step: 'text', to: endOf(row.phone!), resendIn: DEMO_AGAIN } : { step: 'inbox', resendIn: DEMO_AGAIN }
+}
+
+/** In the demo's dataroom: puts an address that is not invited on the demo's list as a request, as the server
+ * does (store/api/_lib/dataroom.ts, `ask`). One that has asked already is left as it is. */
+function demoAsk(email: string) {
+  const people = demoPeople()
+  const there = people.find((one) => one.email === email)
+  const now = new Date().toISOString()
+  if (!there) writeDemoPeople([...people, { id: `demo-${Date.now().toString(36)}`, email, name: '', access: 'Requested', hidden: [], folder: '', readme: '', files: [], note: '', invited: '', invitedBy: '', requested: now, lastSeen: '', level: 'member' }])
+  else if (there.access === 'Off') writeDemoPeople(people.map((one) => (one === there ? { ...one, access: 'Requested', requested: now } : one)))
 }
 
 /** The address that was proved is proved no longer (fifteen minutes on, or never was): nothing here says it is. */
@@ -652,18 +670,15 @@ export async function textTo(email: string, phone: string): Promise<Texted | Fai
  *   the text to a number given for an address that was proved so (`phone` goes with it): right, and the number
  *     nobody else's, and the account is made (or the one that was waiting is given the number) and they are
  *     logged in. A number that another account has is refused (`taken`), and nobody is logged in. */
-export async function verify(asked: { email: string; code: string; phone?: string; byInbox?: boolean }): Promise<{ ok: true } | { step: 'phone' } | { step: 'request' | 'requested' } | Failed> {
+export async function verify(asked: { email: string; code: string; phone?: string; byInbox?: boolean }): Promise<{ ok: true } | { step: 'phone' } | { step: 'requested' } | Failed> {
   let made = false
   if (LIVE) {
     const answer = await call<{ status?: string; step?: string; made?: boolean }>('POST', '/api/verify', { email: asked.email, code: asked.code, ...(asked.phone ? { phone: asked.phone } : {}), ...(asked.byInbox ? { by: 'inbox' } : {}) })
     if ('error' in answer) return answer.error === 'proof' ? unproved(answer) : answer
     if (answer.step === 'phone') return { step: 'phone' }
-    // The dataroom: the address is proved and is not invited. Nobody is logged in; it may ask for access
-    // (`requestAccess`), or has and is waiting
-    if (answer.step === 'request' || answer.step === 'requested') {
-      await refreshAccount()
-      return { step: answer.step }
-    }
+    // The dataroom: the code was right, and the address has been taken off the list since it was sent. Nobody
+    // is logged in, and it is on the list as a request
+    if (answer.step === 'requested') return { step: 'requested' }
     made = answer.made === true
   } else {
     await lag(550)
@@ -674,15 +689,13 @@ export async function verify(asked: { email: string; code: string; phone?: strin
     let row = s.rows[email]
     const number = phoneOf(asked.phone)
     if (DATAROOM) {
-      // The demo's dataroom, as the server has it (store/api/verify.ts, `intoDataroom`): a right code proves the
-      // address, and only then is the list read. Invited, or of the team: their account is found or made, with the
-      // name on their invitation where they have none, and they are in, with no number asked for. Anyone else is
-      // not logged in: their address is proved, and they may ask for access
+      // The demo's dataroom, as the server has it (store/api/verify.ts, `intoDataroom`): only an address that is
+      // invited, or the team's, was sent six digits (`started`, above). Their account is found or made, with the
+      // name on their invitation where they have none, and they are in, with no number asked for. One taken off
+      // the list since is not logged in, and is on it as a request
       if (!demoMayEnter(email)) {
-        s.proved = { email, by: 'inbox', until: Date.now() + PROVED_FOR }
-        keep()
-        await refreshAccount()
-        return { step: demoPerson(email)?.access === 'Requested' ? 'requested' : 'request' }
+        demoAsk(email)
+        return { step: 'requested' }
       }
       made = !row
       row ??= s.rows[email] = onList(email) ? listedRow(email) : standardRow(email, null)
@@ -838,32 +851,8 @@ export async function claimGame(): Promise<{ ok: true; first: boolean } | Failed
   return { ok: true, first }
 }
 
-/** In the dataroom: asks for access, for the address this browser has just proved by its six digits (and for no
- * other: the server takes the address from its own note of that, store/api/dataroom.ts). It is put on the list
- * as a request, for Shrug's team to see in Settings → Dataroom Access. */
-export async function requestAccess(asked: { name: string; note?: string }): Promise<{ ok: true } | Failed> {
-  if (LIVE) {
-    const answer = await call<{ ok?: true }>('POST', '/api/dataroom', { op: 'request', name: asked.name, note: asked.note ?? '' })
-    if ('error' in answer) return answer.error === 'proof' ? unproved(answer) : answer
-  } else {
-    await lag(450)
-    const proved = provedIn(state())
-    if (!proved) return unproved({ error: 'proof' })
-    const name = lineIn(asked.name, MOST.name)
-    const note = wordsIn(asked.note ?? '', MOST.note)
-    const people = demoPeople()
-    const there = people.find((one) => one.email === proved.email)
-    const now = new Date().toISOString()
-    if (!there) writeDemoPeople([...people, { id: `demo-${Date.now().toString(36)}`, email: proved.email, name, access: 'Requested', hidden: [], folder: '', readme: '', files: [], note, invited: '', invitedBy: '', requested: now, lastSeen: '', level: 'member' }])
-    else if (there.access !== 'Invited') writeDemoPeople(people.map((one) => (one === there ? { ...one, access: 'Requested', requested: now, name: one.name || name, note: note || one.note } : one)))
-  }
-  await refreshAccount()
-  return { ok: true }
-}
-
-/** (`stay`, in the dataroom: an address that was only proved is forgotten, and the logged-out screen begins
- * again where it is. Logged out of the dataroom itself, the page is loaded afresh: see below.) */
-export async function logOut(more: { stay?: boolean } = {}) {
+/** (Logged out of the dataroom, the page is loaded afresh: see below.) */
+export async function logOut() {
   if (LIVE) await call('POST', '/api/signout', {})
   else {
     state().in = null
@@ -883,7 +872,7 @@ export async function logOut(more: { stay?: boolean } = {}) {
   // desk (what was published, where things were, what was open) is thrown away, and the page begins again at the
   // logged-out screen with nothing drawn under it. (The demo keeps what it is: its accounts and its list are
   // only ever in the browser.)
-  if (DATAROOM && !more.stay) {
+  if (DATAROOM) {
     try {
       window.sessionStorage.clear()
       if (LIVE) window.localStorage.clear()

@@ -1,10 +1,10 @@
 // The dataroom (api/dataroom.ts, _lib/dataroom.ts, and what api/start.ts, api/verify.ts and api/store.ts do
 // where DATAROOM=1; what its words mean, shared/dataroom.ts), checked by itself: the doors are run as Vercel
 // would run them, with stand-ins where Airtable, Resend and the file store are. Held here: outside the dataroom
-// nothing is changed; in it, nobody is shown anything until they are in, every address is emailed six digits
-// and is told nothing of the list until it gives them back, only someone invited (or of the team) is logged in,
-// and without a number; an address that is not invited may ask for access once it has proved its inbox, and
-// only then; someone switched Off is out with their next request; a person's folder and files are theirs alone
+// nothing is changed; in it, nobody is shown anything until they are in, only someone invited (or of the team)
+// is emailed six digits and logged in by them, and without a number; any other address that is typed is sent
+// nothing, is put on the list as a request and is told so (Dom, 8 Dec), and holds nothing for it; someone
+// switched Off is out with their next request; a person's folder and files are theirs alone
 // (and the team's to preview); the list is the team's to read and change; and no row is ever deleted.
 //   node tests/dataroom.mjs
 import { build } from 'esbuild'
@@ -119,6 +119,7 @@ const ivy = rec(T.dataroom, { [D.email]: 'Ivy@Example.test', [D.name]: 'Ivy Invi
 const rex = rec(T.dataroom, { [D.email]: 'rex@example.test', [D.access]: 'Requested', [D.requested]: proved, [D.note]: 'We met in May.' })
 const omar = rec(T.dataroom, { [D.email]: 'omar@example.test', [D.name]: 'Omar Off', [D.access]: 'Off' })
 const nora = rec(T.dataroom, { [D.email]: 'nora@example.test' })
+const una = rec(T.dataroom, { [D.email]: 'una@example.test', [D.name]: 'Una Example', [D.access]: 'Invited' })
 rec(T.dataroom, { [D.email]: 'bea@example.test', [D.access]: 'Invited' })
 rec(T.dataroom, { [D.email]: 'lee@example.test', [D.access]: 'Invited', [D.folder]: 'Lee’s' })
 rec(T.dataroom, { [D.note]: 'A row with no address' })
@@ -182,8 +183,9 @@ check('on the public site a visitor is shown the store as ever, and nothing is l
 check('…every door is open to be asked, as ever', (await door(null, 'content')) && (await door(null, 'wall')) && (await door(as('morgan@example.test'), 'file')))
 got = await ask(as('lee@example.test'), 'store')
 check('…a member there is told nothing of a dataroom, though the list has a folder for them', got.status === 200 && got.body.status === 'member' && !('dataroom' in got.body), got.text.slice(0, 200))
-got = await ask(browser(), 'dataroom', { body: { op: 'request', name: 'Sam' } })
-check('…and nobody can ask for access there', got.status === 401 && got.body.error === 'proof')
+const listOutside = rowsOf(T.dataroom)
+got = await ask(browser(), 'start', { body: { email: 'passerby@example.test' } })
+check('…and an address typed there is emailed its six digits as ever: nothing is asked of the dataroom’s list, and nothing is put on it', got.status === 200 && got.body.step === 'inbox' && /^\d{6}$/.test(codeTo('passerby@example.test')) && rowsOf(T.dataroom) === listOutside, got.text)
 
 // ---- In the dataroom: nobody is shown anything until they are in
 process.env.DATAROOM = '1'
@@ -199,52 +201,45 @@ check('…but not someone invited who has never logged in: a session is only eve
 got = await ask(as('morgan@example.test'), 'store')
 check('a member of the public site who is not on the list is locked out like anybody, and their session is ended', got.body.status === 'visitor' && got.body.locked === true && got.set.some((line) => /^shrug_session=;/.test(line)), got.text)
 
-// ---- Logging in: six digits to the inbox, for everyone alike
+// ---- Logging in: six digits to the inbox of someone invited, or of the team. Anyone else has asked for access
 const startOf = async (email, at = browser()) => ({ at, answered: await ask(at, 'start', { body: { email } }) })
+const membersBefore = tables[T.members].length
+const codesBefore = tables[T.signIns].length
+const listCount = tables[T.dataroom].length
 const started = []
-for (const email of ['ivy@example.test', 'sam@example.test', 'omar@example.test', 'olive@example.test', 'rex@example.test', 'nora@example.test']) started.push({ email, ...(await startOf(email)) })
-check('every address is answered alike, invited or not, on the list or off it, the team’s too: six digits have been emailed', started.every((one) => one.answered.status === 200 && one.answered.text === started[0].answered.text && one.answered.body.step === 'inbox') && started.every((one) => /^\d{6}$/.test(codeTo(one.email))), JSON.stringify(started.map((one) => [one.email, one.answered.text])))
-check('…and nobody is logged in by asking: not the team, even where the test site’s way in without a code is switched on', started.every((one) => !one.at.cookies.shrug_session))
-check('…nothing is written but the code’s own mark', rowsOf(T.members) === rowsOf(T.members) && tables[T.signIns].length === started.length && !memberRow('ivy@example.test') && !memberRow('sam@example.test'))
+for (const email of ['ivy@example.test', 'olive@example.test', 'una@example.test', 'sam@example.test', 'omar@example.test', 'rex@example.test', 'nora@example.test']) started.push({ email, ...(await startOf(email)) })
+const [sent, unsent] = [started.slice(0, 3), started.slice(3)]
+check('someone invited, and one of the team, is emailed six digits', sent.every((one) => one.answered.status === 200 && one.answered.body.step === 'inbox' && /^\d{6}$/.test(codeTo(one.email))), JSON.stringify(sent.map((one) => [one.email, one.answered.text])))
+check('any other address is sent nothing and is told it has asked for access: one nobody had heard of, one switched Off, one that had asked already, one with nothing said of its Access', unsent.every((one) => one.answered.status === 200 && one.answered.text === '{"ok":true,"step":"requested"}' && !codeTo(one.email)), JSON.stringify(unsent.map((one) => [one.email, one.answered.text])))
+check('…and nobody is logged in by asking: not the team, even where the test site’s way in without a code is switched on. No browser is left holding anything', started.every((one) => !one.at.cookies.shrug_session && !one.at.cookies.shrug_proved))
+const sam = started.find((one) => one.email === 'sam@example.test').at
+const samRow = personRow('sam@example.test')
+check('the address nobody had heard of is put on the list as Requested, with when, and nothing else is made up for it', tables[T.dataroom].length === listCount + 1 && !!samRow && samRow.fields[D.access] === 'Requested' && !!samRow.fields[D.requested] && !(D.name in samRow.fields) && !(D.note in samRow.fields), JSON.stringify(samRow?.fields))
+check('…someone switched Off, and a row with nothing said of its Access, are noted as having asked, under the name the team has for them', omar.fields[D.access] === 'Requested' && !!omar.fields[D.requested] && omar.fields[D.name] === 'Omar Off' && nora.fields[D.access] === 'Requested' && !!nora.fields[D.requested])
+check('…someone who had asked already is left as they were', rex.fields[D.access] === 'Requested' && rex.fields[D.requested] === proved && rex.fields[D.note] === 'We met in May.')
+check('…no account is made of anyone, and the only codes are the three that were sent', tables[T.members].length === membersBefore && tables[T.signIns].length === codesBefore + 3 && !memberRow('ivy@example.test') && !memberRow('sam@example.test'))
+const listAsked = rowsOf(T.dataroom)
+got = await ask(sam, 'start', { body: { email: 'Sam@Example.test' } })
+check('typed again, it is told the same, and nothing is written: it is the same row', got.status === 200 && got.body.step === 'requested' && rowsOf(T.dataroom) === listAsked)
+got = await ask(sam, 'store')
+check('its desk is still locked, and it is told nothing more', got.status === 200 && JSON.stringify(got.body) === JSON.stringify({ status: 'visitor', locked: true, products: [], updates: [], hidden: [] }), got.text)
+check('…and no other door answers it', !(await door(sam, 'content')) && !(await door(sam, 'file')))
 got = await ask(browser(), 'start', { body: { email: 'bea@example.test' } })
 check('someone blocked is sent nothing, whatever the list says', got.status === 403 && got.body.error === 'refused' && !codeTo('bea@example.test'))
 got = await ask(browser(), 'start', { body: { email: 'not an address' } })
-check('what is not an address is not one', got.status === 400 && got.body.error === 'email')
+check('what is not an address is not one, and asks for nothing', got.status === 400 && got.body.error === 'email' && rowsOf(T.dataroom) === listAsked)
+got = await ask(sam, 'dataroom', { body: { op: 'request', email: 'someone-else@example.test', name: 'Mallory', note: 'Let me in' } })
+check('the list’s own door takes no request from anybody: a name and a note are not put on it by whoever sends them', got.status === 403 && rowsOf(T.dataroom) === listAsked && !personRow('someone-else@example.test'), got.text)
 
 // ---- The six digits come back
-const sam = started.find((one) => one.email === 'sam@example.test').at
-got = await ask(sam, 'verify', { body: { email: 'sam@example.test', code: codeTo('sam@example.test') === '000000' ? '111111' : '000000' } })
-check('a wrong code is wrong, and says nothing else', got.status === 400 && got.body.error === 'wrong' && !sam.cookies.shrug_session && !sam.cookies.shrug_proved, got.text)
-const membersBefore = tables[T.members].length
-const listBefore = rowsOf(T.dataroom)
-got = await ask(sam, 'verify', { body: { email: 'sam@example.test', code: codeTo('sam@example.test') } })
-check('a right code from an address that is not on the list logs nobody in: it may ask for access, and its browser holds the proof', got.status === 200 && JSON.stringify(got.body) === '{"ok":true,"step":"request"}' && !sam.cookies.shrug_session && !!sam.cookies.shrug_proved, got.text)
-check('…no account is made of it, and the list is as it was', tables[T.members].length === membersBefore && rowsOf(T.dataroom) === listBefore)
-got = await ask(sam, 'store')
-check('…its desk is still locked, and is told only which address it has proved', got.body.locked === true && got.body.proved?.email === 'sam@example.test' && !('requested' in got.body) && got.body.products.length === 0, got.text)
-check('…and no other door answers it', !(await door(sam, 'content')) && !(await door(sam, 'file')))
-
-// ---- Asking for access
-got = await ask(browser(), 'dataroom', { body: { op: 'request', name: 'Mallory', note: 'Let me in' } })
-check('a request from a browser that has proved nothing is refused, and nothing is written', got.status === 401 && got.body.error === 'proof' && rowsOf(T.dataroom) === listBefore)
-got = await ask(sam, 'dataroom', { body: { op: 'request', email: 'someone-else@example.test', name: '  Sam   Example ', note: 'Niv said to ask.\n\nThanks' } })
-const samRow = personRow('sam@example.test')
-check('a request from one that has is put on the list as Requested: the address it proved (and no other it names), its name, what it wrote, and when', got.status === 200 && got.body.step === 'requested' && !!samRow && samRow.fields[D.access] === 'Requested' && samRow.fields[D.name] === 'Sam Example' && samRow.fields[D.note] === 'Niv said to ask.\n\nThanks' && !!samRow.fields[D.requested] && !personRow('someone-else@example.test'), JSON.stringify([got.text, samRow?.fields]))
-got = await ask(sam, 'store')
-check('…and its desk says it has asked', got.body.locked === true && got.body.requested === true)
-const count = tables[T.dataroom].length
-got = await ask(sam, 'dataroom', { body: { op: 'request', name: 'Sam Again', note: 'Any news?' } })
-check('asked again, it is the same row: the note is the newer, the name the team already has stays', got.status === 200 && tables[T.dataroom].length === count && samRow.fields[D.note] === 'Any news?' && samRow.fields[D.name] === 'Sam Example')
-const rexAt = started.find((one) => one.email === 'rex@example.test').at
-got = await ask(rexAt, 'verify', { body: { email: 'rex@example.test', code: codeTo('rex@example.test') } })
-check('someone who has asked already and is waiting is told so', got.status === 200 && got.body.step === 'requested' && !rexAt.cookies.shrug_session)
-const omarAt = started.find((one) => one.email === 'omar@example.test').at
-got = await ask(omarAt, 'verify', { body: { email: 'omar@example.test', code: codeTo('omar@example.test') } })
-const asksAgain = await ask(omarAt, 'dataroom', { body: { op: 'request', name: 'Somebody Else' } })
-check('someone switched Off is not logged in: they may ask again, which the team is shown, under the name the team has for them', got.body.step === 'request' && !omarAt.cookies.shrug_session && asksAgain.status === 200 && omar.fields[D.access] === 'Requested' && omar.fields[D.name] === 'Omar Off')
-const noraAt = started.find((one) => one.email === 'nora@example.test').at
-got = await ask(noraAt, 'verify', { body: { email: 'nora@example.test', code: codeTo('nora@example.test') } })
-check('a row with nothing said of its Access lets nobody in', got.body.step === 'request' && !noraAt.cookies.shrug_session)
+const unaAt = started.find((one) => one.email === 'una@example.test').at
+got = await ask(unaAt, 'verify', { body: { email: 'una@example.test', code: codeTo('una@example.test') === '000000' ? '111111' : '000000' } })
+check('a wrong code is wrong, and says nothing else', got.status === 400 && got.body.error === 'wrong' && !unaAt.cookies.shrug_session && !unaAt.cookies.shrug_proved, got.text)
+got = await ask(sam, 'verify', { body: { email: 'sam@example.test', code: '123456' } })
+check('six digits for an address that was sent none are not right, whatever they are', got.status === 400 && !sam.cookies.shrug_session && tables[T.members].length === membersBefore, got.text)
+una.fields[D.access] = 'Off'
+got = await ask(unaAt, 'verify', { body: { email: 'una@example.test', code: codeTo('una@example.test') } })
+check('a right code from someone taken off the list since it was sent logs nobody in: they have asked for access, and no account is made of them', got.status === 200 && JSON.stringify(got.body) === '{"ok":true,"step":"requested"}' && !unaAt.cookies.shrug_session && !unaAt.cookies.shrug_proved && una.fields[D.access] === 'Requested' && !memberRow('una@example.test') && tables[T.members].length === membersBefore, got.text)
 
 // ---- Someone invited
 const ivyAt = started.find((one) => one.email === 'ivy@example.test').at
@@ -279,12 +274,12 @@ check('one of the team may see a person’s file as they would', got.status === 
 // ---- The list is the team's
 const refusals = []
 for (const at of [null, sam, ivyAt, leeAt, as('morgan@example.test'), as('bea@example.test'), browser({ shrug_session: 'bm90LWEtc2Vzc2lvbg.forged' })]) refusals.push({ read: await ask(at, 'dataroom'), write: await ask(at, 'dataroom', { body: { op: 'save', email: 'friend@example.test' } }), invite: await ask(at, 'dataroom', { body: { op: 'invite', id: rex.id } }) })
-check('a visitor, an address that has only proved itself, someone invited, an LP, a member, someone blocked and a forged session are each refused the list, to read and to change, alike', refusals.every((r) => [r.read, r.write, r.invite].every((one) => one.status === 403 && one.text === refusals[0].read.text)) && !personRow('friend@example.test') && rex.fields[D.access] === 'Requested', JSON.stringify(refusals.map((r) => [r.read.status, r.write.status, r.invite.status])))
+check('a visitor, an address that has only asked for access, someone invited, an LP, a member, someone blocked and a forged session are each refused the list, to read and to change, alike', refusals.every((r) => [r.read, r.write, r.invite].every((one) => one.status === 403 && one.text === refusals[0].read.text)) && !personRow('friend@example.test') && rex.fields[D.access] === 'Requested', JSON.stringify(refusals.map((r) => [r.read.status, r.write.status, r.invite.status])))
 got = await ask(oliveAt, 'dataroom')
 const shown = (people) => people.map((p) => `${p.email}:${p.access}`).join(' | ')
-check('the team is given everyone on the list who has an address, by name, each as the rule reads it', got.status === 200 && shown(got.body.people) === 'bea@example.test:Invited | ivy@example.test:Invited | lee@example.test:Invited | nora@example.test:Off | omar@example.test:Requested | rex@example.test:Requested | sam@example.test:Requested', shown(got.body.people ?? []))
+check('the team is given everyone on the list who has an address, by name, each as the rule reads it', got.status === 200 && shown(got.body.people) === 'bea@example.test:Invited | ivy@example.test:Invited | lee@example.test:Invited | nora@example.test:Requested | omar@example.test:Requested | rex@example.test:Requested | sam@example.test:Requested | una@example.test:Requested', shown(got.body.people ?? []))
 const ivyShown = got.body.people.find((p) => p.email === 'ivy@example.test')
-check('…a person with their desk: the apps left off it, their folder, its README and PDFs, and the level their desk is drawn at', ivyShown.id === ivy.id && ivyShown.name === 'Ivy Invited' && ivyShown.hidden.join() === 'mail,notes' && ivyShown.folder === 'For Ivy' && ivyShown.files.length === 1 && ivyShown.level === 'member' && !!ivyShown.lastSeen && got.body.people.find((p) => p.email === 'lee@example.test').level === 'lp' && got.body.people.find((p) => p.email === 'sam@example.test').note === 'Any news?', JSON.stringify(ivyShown))
+check('…a person with their desk: the apps left off it, their folder, its README and PDFs, and the level their desk is drawn at', ivyShown.id === ivy.id && ivyShown.name === 'Ivy Invited' && ivyShown.hidden.join() === 'mail,notes' && ivyShown.folder === 'For Ivy' && ivyShown.files.length === 1 && ivyShown.level === 'member' && !!ivyShown.lastSeen && got.body.people.find((p) => p.email === 'lee@example.test').level === 'lp' && got.body.people.find((p) => p.email === 'rex@example.test').note === 'We met in May.', JSON.stringify(ivyShown))
 check('…and whether an invitation can be emailed from here, and where the dataroom is', got.body.mail === true && got.body.url === 'https://dataroom.test')
 
 // ---- A person added and changed

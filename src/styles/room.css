@@ -37,6 +37,13 @@
   display: none;
 }
 
+/* The time at the size a Mac's lock screen sets it (Dom, 8 Dec, with a picture of one: its numerals stand about
+   a sixteenth of the screen's width tall, which is three quarters of the screen saver's here). It is held to the
+   screen's height too, for a window that is wide and short. */
+.lock .lock__clock .saver__time {
+  font-size: clamp(60px, min(8.6vw, 15.5vh), 150px);
+}
+
 .lock__mid {
   position: relative;
   flex: 1;
@@ -67,16 +74,13 @@
   height: 96px;
   border-radius: 50%;
   overflow: hidden;
-  background: rgba(255, 255, 255, 0.16);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14), 0 10px 30px rgba(0, 0, 0, 0.28);
-  -webkit-backdrop-filter: blur(20px);
-  backdrop-filter: blur(20px);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
 }
 
-.lock__face svg {
+/* (Shrug's own picture, until someone is in: the wordmark across a disc of blue, os/Lock.tsx) */
+.lock__face > svg {
   width: 100%;
   height: 100%;
-  fill: rgba(255, 255, 255, 0.86);
 }
 
 .lock__face[data-known] {
@@ -128,17 +132,20 @@
   }
 }
 
-/* One field, as a Mac's password field is: a pill of glass, and an arrow at its end once there is something to send */
+/* One field, as a Mac's password field is: a pill of glass, and an arrow at its end once there is something to
+   send. What is typed is set in the middle of it, with as much room kept clear at its left as the arrow takes at
+   its right (Dom, 8 Dec: "centre align Email"). It is as wide as an address of an ordinary length needs to be read
+   whole between the two */
 .lock__field {
   position: relative;
   display: block;
-  width: min(240px, 100%);
+  width: min(300px, 100%);
 }
 
 .lock__field input {
   width: 100%;
   height: 34px;
-  padding: 0 36px 0 14px;
+  padding: 0 36px;
   border: 0;
   border-radius: 17px;
   background: rgba(255, 255, 255, 0.18);
@@ -147,6 +154,7 @@
   font: inherit;
   /* (sixteen, so that an iPhone does not zoom in on the field it is typing into) */
   font-size: 16px;
+  text-align: center;
   outline: none;
   -webkit-backdrop-filter: blur(24px);
   backdrop-filter: blur(24px);
@@ -208,8 +216,7 @@
 
 .lock__go:focus-visible,
 .lock__link:focus-visible,
-.lock__ask:focus-visible,
-.lock__button:focus-visible {
+.lock__ask:focus-visible {
   outline: 3px solid rgba(255, 255, 255, 0.4);
   outline-offset: 2px;
 }
@@ -329,25 +336,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.lock__button {
-  height: 34px;
-  margin-top: 2px;
-  padding: 0 18px;
-  border: 0;
-  border-radius: 17px;
-  background: rgba(255, 255, 255, 0.92);
-  color: #14162c;
-  font: inherit;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: default;
-  transition: opacity 0.18s ease;
-}
-
-.lock__button:disabled {
-  opacity: 0.5;
-}
-
 .lock__wait {
   display: grid;
   place-items: center;
@@ -378,7 +366,8 @@
   }
 }
 
-/* The foot: the way to ask for access, where a Mac keeps what else can be done from here */
+/* The foot: the one button, where a Mac keeps what else can be done from here. It says what the address in the
+   field would do: Request Access, Log In once the address is whole, Requested Access once it has asked */
 .lock__foot {
   flex: none;
   display: flex;
@@ -411,8 +400,14 @@
   transition: background 0.18s ease;
 }
 
-.lock__ask:hover {
+.lock__ask:hover:not(:disabled) {
   background: rgba(255, 255, 255, 0.22);
+}
+
+/* (asked: said, and not to be pressed) */
+.lock__ask[data-says='requested'] {
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.7);
 }
 
 .lock__note {

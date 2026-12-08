@@ -1,6 +1,7 @@
 import { F, str } from './_lib/airtable.js'
 import { blockedAddress } from './_lib/blocked.js'
 import { newCode, RESEND_IN } from './_lib/codes.js'
+import { ask, entering } from './_lib/dataroom.js'
 import { env } from './_lib/env.js'
 import { json, read, text } from './_lib/http.js'
 import { sendCode } from './_lib/mail.js'
@@ -32,19 +33,31 @@ import { endOf } from '../shared/rules.js'
 // out before the site is anyone else's to reach.
 //
 // The dataroom (DATAROOM=1, _lib/env.ts; Dom, 7 Dec: "We need the double authentication via the code in order
-// to ensure that the right people's who the emails actually belong to are accessing"). There every address is
-// emailed six digits and nothing else is done: no text, and never the test site's way in without a code,
-// whatever else is set.
+// to ensure that the right people's who the emails actually belong to are accessing"). There the list is read
+// here, and the answer says which of two things an address is (Dom, 8 Dec: "We need the Log In to change to
+// Requested access if the email isn't whitelisted"):
+//   invited, or one of     it is emailed six digits and nothing else is done: no text, and never the test
+//   Shrug's team           site's way in without a code, whatever else is set
+//   anyone else            it is sent nothing. It is put on the list as a request, for the team to see
+//                          (_lib/dataroom.ts, `ask`), and the answer is `step: 'requested'`
+// So whether an address is invited is said here to whoever types it, and a request is taken on an address
+// nobody has proved. (Until 8 Dec neither was so: every address was emailed six digits and answered alike, and
+// api/verify.ts said which it was only to whoever gave them back.) Nobody is let in by it: that still takes the
+// six digits from the inbox.
 export async function POST(request: Request) {
   try {
     const body = await read(request)
     const email = text(body.email, 254).toLowerCase()
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ error: 'email' }, { status: 400 })
     if (await blockedAddress(email)) return refused()
-    // (the dataroom, _lib/dataroom.ts: six digits to the inbox, for every address alike, the team's too. Nothing
-    // is read of who it is, on the list or off it, and nothing is said of that: api/verify.ts says it, to
-    // whoever gives the six digits back)
-    if (env.dataroom) return await toInbox(email)
+    // (the dataroom, _lib/dataroom.ts: six digits to the inbox of someone invited, or of the team; anyone else
+    // has asked for access by this, and is told so)
+    if (env.dataroom) {
+      const who = await entering(email)
+      if (who.may) return await toInbox(email)
+      await ask(email, who.person)
+      return json({ ok: true, step: 'requested' })
+    }
     const row = await rowOf(email)
     if (row && env.teamNoCode && onTeam(row)) {
       const headers = new Headers({ 'Set-Cookie': sessionCookie(str(row.fields[F.member.email]).trim().toLowerCase(), 'inbox') })

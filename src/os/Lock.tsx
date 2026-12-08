@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { firstOf, MOST } from '../../store/shared/dataroom'
+import { MARK, onGround } from '../data/logo'
 import '../styles/room.css'
-import { account, ACCOUNT_DEMO, logOut, refreshAccount, requestAccess, saveProfile, start, verify, type Failed } from './account'
+import { account, ACCOUNT_DEMO, refreshAccount, saveProfile, start, verify, type Failed } from './account'
 import { caretAtEnd, clock, COUNT, said, useLeft } from './Account'
 import { loadPublished } from './content'
 import { formatter, longDay } from './dates'
@@ -14,16 +15,23 @@ import { useStore } from './store'
 // the avatar in the middle. And in place of that login, where you would normally enter your password … it will
 // have a basic version of the login experience. So email verification code, the 6-digit code").
 //
-// It is all there is on load: the screen saver's sky and its clock, a picture in the middle, and under it one
-// field at a time. An address; the six digits emailed to it; and, the first time, a name ("We don't need the
-// phone number, we can ask for the name"). Then the screen lifts off the desk, which is drawn only now
-// (os/Desktop.tsx). Someone already logged in on this browser is shown it for the moment it takes to ask the
-// server who they are.
+// It is all there is on load: the screen saver's sky and its clock, Shrug's picture in the middle with "Shrug VIP"
+// under it, and under that one field at a time. An address; the six digits emailed to it; and, the first time, a
+// name ("We don't need the phone number, we can ask for the name"). Then the screen lifts off the desk, which is
+// drawn only now (os/Desktop.tsx). Someone already logged in on this browser is shown it for the moment it takes
+// to ask the server who they are.
 //
-// An address that is not invited is told so only once its six digits have proved it ("We need the double
-// authentication via the code in order to ensure that the right people's who the emails actually belong to are
-// accessing"), and may then ask for access with a name and a line of why ("The people who don't have accounts
-// will see a request access button"). That is put on the list for Shrug's team (Settings → Dataroom Access).
+// One button stands at the foot of it, and says what the address in the field would do (Dom, 8 Dec: "If I click
+// 'Enquire' it shouldn't change to Log In. It should just change if I complete an email address. We need the Log
+// In to change to Requested access if the email isn't whitelisted"):
+//   Request Access     nothing is typed yet, or not a whole address. Pressed, it puts the caret in the field
+//   Log In             a whole address is in the field. Pressed (or Return), the address is sent
+//   Requested Access   that address is not invited: it has been put on the list for Shrug's team as a request
+//                      (Settings → Dataroom Access), and there is no more to do here but type another
+// An invited address, or one of the team's, is emailed its six digits ("We need the double authentication via the
+// code in order to ensure that the right people's who the emails actually belong to are accessing"); nobody else
+// is emailed anything. (Until 8 Dec an address was told it was not invited only once its six digits had proved
+// it, and then asked for its name and a line of why.)
 
 const TIME = formatter({ hour: 'numeric', minute: '2-digit' })
 /** The hour and the minute alone, as the screen saver writes them (os/ScreenSaver.tsx). */
@@ -36,15 +44,16 @@ const clockOf = (now: Date) =>
 
 /** Which field is up. */
 type Step =
-  /** An address. `asking`: they came by Request Access, and are told what the address is for. */
+  /** An address. `asking`: they pressed Request Access, and are told what the address is for. */
   | { at: 'email'; asking: boolean }
   | { at: 'code'; again: number }
   /** In, and never named: what they are called. */
   | { at: 'name' }
-  /** Their address is proved and is not invited: their name, and a line of why. */
-  | { at: 'request' }
-  | { at: 'requested' }
   | { at: 'paused'; until: number }
+
+/** A whole address: what turns the button at the foot into Log In. (The server reads it by the same rule but
+ * for its last part, which here has to be two letters long, so that the button does not turn a letter early.) */
+const WHOLE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
 
 const WORDS: Record<string, string> = {
   mail: 'We couldn’t send to that address. Check it and try again.',
@@ -53,11 +62,19 @@ const WORDS: Record<string, string> = {
 }
 const saidOf = (error: string) => WORDS[error] ?? said(error)
 
-/** The picture of nobody in particular: a head and shoulders, as a Mac draws an account with no picture. */
-const Nobody = () => (
-  <svg viewBox="0 0 96 96" aria-hidden>
-    <circle cx="48" cy="37" r="17" />
-    <path d="M48 60c-17.5 0-30 8.6-33.5 21.4A47.8 47.8 0 0 0 48 96a47.8 47.8 0 0 0 33.5-14.6C78 68.6 65.5 60 48 60Z" />
+/** Shrug's own picture, which is whose screen this is until someone is in: the wordmark, white across a disc of
+ * blue (Dom, 8 Dec: "a blue gradient SHRUG logo circle to go in the profile circle"). */
+const Shrug = () => (
+  <svg viewBox="0 0 100 100" aria-hidden>
+    <defs>
+      <linearGradient id="lock-blue" x1="0.15" y1="0" x2="0.85" y2="1">
+        <stop offset="0" stopColor="#5fb0ff" />
+        <stop offset="0.55" stopColor="#2f6df2" />
+        <stop offset="1" stopColor="#1a3bc4" />
+      </linearGradient>
+    </defs>
+    <circle cx="50" cy="50" r="50" fill="url(#lock-blue)" />
+    <path d={MARK} fill="#fff" transform={onGround(0.66)} />
   </svg>
 )
 
@@ -77,7 +94,8 @@ export default function Lock({ onNear }: { /** Someone is about to be in: the de
   const [email, setEmail] = useState('')
   const [code, setCode] = useState('')
   const [name, setName] = useState('')
-  const [note, setNote] = useState('')
+  /** The address that was sent and is not invited: it has asked for access. */
+  const [asked, setAsked] = useState('')
   const [busy, setBusy] = useState(false)
   const [told, setTold] = useState('')
   const [wrongs, setWrongs] = useState(0)
@@ -117,12 +135,9 @@ export default function Lock({ onNear }: { /** Someone is about to be in: the de
     }
   }, [gone])
 
-  // What the server says of who is here decides what is up: someone in is let in, or asked their name first;
-  // an address proved a moment ago and not invited is where it was
+  // What the server says of who is here decides what is up: someone in is let in, or asked their name first
   const status = who.status
   const needsName = who.status === 'member' && who.needs.profile
-  const provedAs = who.status === 'anon' ? (who.proved?.email ?? '') : ''
-  const hasAsked = who.status === 'anon' && !!who.requested
   useEffect(() => {
     if (status === 'member') {
       onNear()
@@ -149,14 +164,9 @@ export default function Lock({ onNear }: { /** Someone is about to be in: the de
         // Nothing kept
       }
       beginAgain()
-      return
-    }
-    if (provedAs) {
-      setEmail((was) => was || provedAs)
-      setStep((was) => (was.at === 'request' || was.at === 'requested' ? (hasAsked ? { at: 'requested' } : was) : { at: hasAsked ? 'requested' : 'request' }))
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [status, needsName, provedAs, hasAsked])
+  }, [status, needsName])
 
   // The screen lifts once someone is in, and is then gone
   useEffect(() => {
@@ -193,12 +203,24 @@ export default function Lock({ onNear }: { /** Someone is about to be in: the de
     setTold(saidOf(failed.error))
   }
 
+  const address = email.trim()
+  const whole = WHOLE.test(address)
+  /** The address in the field has been sent, and is not invited: there is no more to do with it here. */
+  const requested = step.at === 'email' && !!asked && asked === address.toLowerCase()
+
+  /** Not invited, and so on the list as a request: the address stays in its field, and the button says so. */
+  const waiting = () => {
+    setAsked(address.toLowerCase())
+    go({ at: 'email', asking: false })
+  }
+
   const send = async (e?: FormEvent) => {
     e?.preventDefault()
-    if (busy || !email.trim()) return
+    if (busy || requested) return
+    if (!whole) return address ? setTold(saidOf('email')) : undefined
     setBusy(true)
     setTold('')
-    const started = await start(email.trim(), true)
+    const started = await start(address, true)
     setBusy(false)
     if ('error' in started) {
       // One sent a moment ago is still good: on to its six digits
@@ -206,6 +228,7 @@ export default function Lock({ onNear }: { /** Someone is about to be in: the de
       return fail(started)
     }
     if (started.step === 'in') return
+    if (started.step === 'requested') return waiting()
     onNear()
     go({ at: 'code', again: Date.now() + started.resendIn * 1000 })
   }
@@ -213,10 +236,11 @@ export default function Lock({ onNear }: { /** Someone is about to be in: the de
   const check = async (digits: string) => {
     setBusy(true)
     setTold('')
-    const checked = await verify({ email: email.trim(), code: digits, byInbox: true })
+    const checked = await verify({ email: address, code: digits, byInbox: true })
     setBusy(false)
     if ('ok' in checked) return
-    if ('step' in checked && (checked.step === 'request' || checked.step === 'requested')) return go({ at: checked.step })
+    // (taken off the list since their six digits were sent)
+    if ('step' in checked && checked.step === 'requested') return waiting()
     if ('step' in checked) return
     if (checked.error === 'wrong') {
       const tries = checked.left ?? Math.max(0, 4 - wrongs)
@@ -243,40 +267,10 @@ export default function Lock({ onNear }: { /** Someone is about to be in: the de
     if ('error' in saved) fail(saved)
   }
 
-  const ask = async (e: FormEvent) => {
-    e.preventDefault()
-    if (busy) return
-    if (!name.trim()) return setTold(saidOf('name'))
-    setBusy(true)
-    setTold('')
-    const asked = await requestAccess({ name: name.trim(), note: note.trim() })
-    setBusy(false)
-    if ('error' in asked) {
-      // Proved too long ago: the address again, which is still in its field
-      if (asked.error === 'proof' || asked.error === 'anon') {
-        go({ at: 'email', asking: true })
-        return setTold(saidOf('proof'))
-      }
-      return fail(asked)
-    }
-    go({ at: 'requested' })
-  }
-
-  /** Another address: whatever was proved is forgotten, and the screen begins again. */
-  const other = async () => {
-    setBusy(true)
-    await logOut({ stay: true })
-    setBusy(false)
-    setEmail('')
-    setName('')
-    setNote('')
-    go({ at: 'email', asking: false })
-  }
-
   if (gone) return null
 
   const member = who.status === 'member' ? who : null
-  const known = member ? member.name || member.email : step.at === 'email' || status !== 'anon' ? '' : email.trim()
+  const known = member ? member.name || member.email : step.at === 'email' || status !== 'anon' ? '' : address
   const wait = status === 'checking' || (member && !needsName)
 
   return (
@@ -290,10 +284,10 @@ export default function Lock({ onNear }: { /** Someone is about to be in: the de
       <div className="lock__mid">
         <div className="lock__who">
           <div className="lock__face" data-known={member ? '' : undefined}>
-            {member ? <Face picture={member.picture} name={member.name || member.email} size={96} /> : <Nobody />}
+            {member ? <Face picture={member.picture} name={member.name || member.email} size={96} /> : <Shrug />}
           </div>
           <div className="lock__name" data-empty={known ? undefined : ''}>
-            {known ? (member ? firstOf(member.name) || member.email : known) : 'Dataroom'}
+            {known ? (member ? firstOf(member.name) || member.email : known) : 'Shrug VIP'}
           </div>
 
           {wait ? (
@@ -312,13 +306,15 @@ export default function Lock({ onNear }: { /** Someone is about to be in: the de
             <form className="lock__step" onSubmit={send} noValidate>
               <label className="lock__field">
                 <span className="sr-only">Email address</span>
-                <input ref={field} type="email" inputMode="email" autoComplete="email" autoCapitalize="none" spellCheck={false} placeholder="Email" value={email} disabled={busy} onChange={(e) => (setEmail(e.target.value), setTold(''))} />
-                <button type="submit" className="lock__go" aria-label="Continue" disabled={busy || !email.trim()} data-on={email.trim() ? '' : undefined}>
+                <input ref={field} type="email" inputMode="email" autoComplete="email" autoCapitalize="none" spellCheck={false} placeholder="Email" value={email} disabled={busy} onChange={(e) => (setEmail(e.target.value), setTold(''))}
+                  // (a form whose button is switched off sends nothing on Return, so half an address is answered here)
+                  onKeyDown={(e) => { if (e.key === 'Enter' && !whole) { e.preventDefault(); void send() } }} />
+                <button type="submit" className="lock__go" aria-label="Log in" disabled={busy || !whole || requested} data-on={whole && !requested ? '' : undefined}>
                   {busy ? <span className="lock__spin lock__spin--small" aria-hidden /> : <Arrow />}
                 </button>
               </label>
-              <p className="lock__hint" role={told ? 'alert' : undefined} data-bad={told ? '' : undefined}>
-                {told || (step.asking ? 'Enter your email to request access.' : 'Enter your email to log in.')}
+              <p className="lock__hint" role={told ? 'alert' : requested ? 'status' : undefined} data-bad={told ? '' : undefined}>
+                {told || (requested ? 'Your request is with Shrug’s team.' : step.asking ? 'Enter your email to request access.' : 'Enter your email to log in.')}
               </p>
             </form>
           ) : step.at === 'code' ? (
@@ -359,41 +355,6 @@ export default function Lock({ onNear }: { /** Someone is about to be in: the de
                 {told || 'What should we call you?'}
               </p>
             </form>
-          ) : step.at === 'request' ? (
-            <form className="lock__step" onSubmit={ask} noValidate>
-              <p className="lock__said">This email doesn’t have access yet.</p>
-              <label className="lock__field">
-                <span className="sr-only">Your name</span>
-                <input ref={field} type="text" autoComplete="name" autoCapitalize="words" spellCheck={false} placeholder="Your name" maxLength={MOST.name} value={name} disabled={busy} onChange={(e) => (setName(e.target.value), setTold(''))} />
-              </label>
-              <label className="lock__field">
-                <span className="sr-only">A note for Shrug’s team (optional)</span>
-                <input type="text" autoComplete="off" placeholder="Add a note (optional)" maxLength={MOST.note} value={note} disabled={busy} onChange={(e) => setNote(e.target.value)} />
-              </label>
-              <button type="submit" className="lock__button" disabled={busy || !name.trim()}>
-                {busy ? 'One moment…' : 'Request Access'}
-              </button>
-              {told && (
-                <p className="lock__hint" role="alert" data-bad="">
-                  {told}
-                </p>
-              )}
-              <div className="lock__links">
-                <button type="button" className="lock__link" disabled={busy} onClick={() => void other()}>
-                  Use Another Email
-                </button>
-              </div>
-            </form>
-          ) : step.at === 'requested' ? (
-            <div className="lock__step">
-              <p className="lock__said">Request sent.</p>
-              <p className="lock__hint">Your request is with Shrug’s team.</p>
-              <div className="lock__links">
-                <button type="button" className="lock__link" disabled={busy} onClick={() => void other()}>
-                  Use Another Email
-                </button>
-              </div>
-            </div>
           ) : (
             <div className="lock__step">
               <p className="lock__said">Too many tries.</p>
@@ -410,11 +371,22 @@ export default function Lock({ onNear }: { /** Someone is about to be in: the de
 
       <div className="lock__foot">
         {status === 'anon' && step.at === 'email' && (
-          <button type="button" className="lock__ask" onClick={() => (setTold(''), setStep({ at: 'email', asking: !step.asking }), field.current?.focus({ preventScroll: true }))}>
-            {step.asking ? 'Log In' : 'Request Access'}
+          <button
+            type="button"
+            className="lock__ask"
+            data-says={requested ? 'requested' : whole ? 'login' : 'request'}
+            disabled={busy || requested}
+            onClick={() => {
+              if (whole) return void send()
+              setTold('')
+              setStep({ at: 'email', asking: true })
+              field.current?.focus({ preventScroll: true })
+            }}
+          >
+            {requested ? 'Requested Access' : whole ? 'Log In' : 'Request Access'}
           </button>
         )}
-        {ACCOUNT_DEMO && status === 'anon' && <p className="lock__note">Demo: nothing is sent, and any six digits are right. invited@example.com is invited, team@example.com is Shrug’s team, and any other address can request access.</p>}
+        {ACCOUNT_DEMO && status === 'anon' && <p className="lock__note">Demo: nothing is sent, and any six digits are right. invited@example.com is invited, team@example.com is Shrug’s team, and any other address asks for access.</p>}
       </div>
     </div>
   )
