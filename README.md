@@ -374,6 +374,18 @@ A build made with `VITE_DATAROOM=1` is the dataroom; every other build is the si
   tenths, and they keep those places from one step to the next; where the screen is short they are held to
   sizes that can be read and pressed, and a phone's field and button are a finger's. The desk (or the phone)
   is not drawn, and its code is not fetched, until someone is in (`src/os/room.ts`, `src/os/Desktop.tsx`).
+- **The sky behind it can be moving backgrounds, one after another** (Dom: "Use these moving backgrounds on
+  rotation (they'll need to be optimised to play at high quality without long loading times)";
+  `src/os/LockSky.tsx`). Put the videos in a folder and run `node tools/lock-skies.mjs path/to/that/folder`:
+  each (Apple's 4K HEVC and HDR included) has its first 24 seconds made into a WebM and an MP4 at 1080 and at
+  720 and its first frame into a JPEG, in `public/lock/`, about 4 to 9 MB a clip at 1080, and
+  `src/data/lock-skies.ts` is written again from what is there; commit both. The screen shows the first
+  frame, blurred, at once, the whole frame as soon as it has loaded and the video over it once it plays; each
+  visit begins on the next sky, and while the screen is up each clip fades into the next as it ends. A small
+  screen or a slow connection is given the 720; where motion is turned down there is the first frame and no
+  video. A browser keeps each file a day before asking again (`vercel.json`, `/lock/`). While the list is
+  empty, as it is until the videos arrive, the screen has the screen saver's sky.
+  `tests/checks/lock-sky.cjs` holds it against a build with two short test skies of its own.
 - **Logging in is an email address and six digits sent to it, and one button says where things stand** (Dom,
   8 Dec: "If I click 'Enquire' it shouldn't change to Log In. It should just change if I complete an email
   address. We need the Log In to change to Requested access if the email isn't whitelisted"). The button, under

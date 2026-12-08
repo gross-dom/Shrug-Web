@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { firstOf, MOST } from '../../store/shared/dataroom'
+import { SKIES } from '../data/lock-skies'
 import { MARK, onGround } from '../data/logo'
 import '../styles/room.css'
 import { account, ACCOUNT_DEMO, refreshAccount, saveProfile, start, verify, type Failed } from './account'
@@ -7,6 +8,7 @@ import { caretAtEnd, clock, COUNT, said, useLeft } from './Account'
 import { loadPublished } from './content'
 import { formatter, longDay } from './dates'
 import { Face } from './Face'
+import { LockSky } from './LockSky'
 import { beginAgain, cameBack, markIn, room } from './room'
 import { useStore } from './store'
 
@@ -320,7 +322,8 @@ export default function Lock({ onNear }: { /** Someone is about to be in: the de
 
   return (
     <div ref={root} className="lock" role="dialog" aria-modal="true" aria-label="Log in" data-out={inside || undefined} style={{ ['--lock-face' as string]: `${face}px` }} {...(inside ? ({ inert: '' } as object) : null)}>
-      <div className="saver__sky" />
+      {/* (the moving skies, where there are any: data/lock-skies.ts. Until then, the screen saver's) */}
+      {SKIES.length > 0 ? <LockSky out={inside} /> : <div className="saver__sky" />}
       <div className="saver__clock lock__clock">
         <div className="saver__date">{longDay(now)}</div>
         <div className="saver__time">{clockOf(now)}</div>
