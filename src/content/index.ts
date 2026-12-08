@@ -1,4 +1,5 @@
 import { begin, register } from '../os/content'
+import { appLooks, appsMade } from './apps'
 import { companies, verticals } from './finder'
 import { categories, halloffame, voices } from './halloffame'
 import { investorsDone, investorsFirst, investorsIntro, investorsLast, investorsNew, investorsReturning } from './investors'
@@ -57,6 +58,8 @@ const ADAPTERS = [
   mail,
   notepad,
   mailEmails,
+  appLooks,
+  appsMade,
 ]
 
 for (const adapter of ADAPTERS) register(adapter)

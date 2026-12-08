@@ -2833,3 +2833,152 @@ html[data-wm-busy] .dock__item .dock__label {
 .dock__shelf[data-drop] {
   box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.7), 0 18px 40px rgba(4, 10, 50, 0.4);
 }
+
+/* A choice of the desk's menu that cannot be made just now (Save, with nothing to save): greyed, as a Mac's is, and not lit
+   under the pointer */
+.dock-menu__item[aria-disabled='true'] {
+  color: var(--glass-ink-3);
+}
+
+.dock-menu__item[aria-disabled='true']:hover {
+  background: none;
+  color: var(--glass-ink-3);
+}
+
+/* ---- Create App (Dom, 9 Dec): a sheet over the desk, in the Log In sheet's glass, its fields and its blue capsule, with
+   the icon's well at its top left (os/MadeSheet.tsx). The desk under it is out of reach until it is put away ---- */
+
+.made-back {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+}
+
+.made-sheet {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 11px;
+  width: 340px;
+  max-width: calc(100vw - 32px);
+  margin: 0;
+  padding: 18px;
+  border-radius: 16px;
+  background: var(--sheet-glass);
+  -webkit-backdrop-filter: blur(40px) saturate(1.7);
+  backdrop-filter: blur(40px) saturate(1.7);
+  box-shadow: var(--sheet-edge);
+  color: var(--glass-ink);
+  color-scheme: var(--glass-scheme);
+  font-size: 13px;
+  animation: account-in 0.16s ease-out backwards;
+}
+
+.made-sheet .account__label {
+  color: var(--glass-ink-2);
+}
+
+.made-sheet__top {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  align-items: start;
+  gap: 14px;
+}
+
+.made-sheet__well {
+  display: grid;
+  justify-items: center;
+}
+
+.made-sheet__well .account__label {
+  justify-self: start;
+}
+
+.made-sheet__icon {
+  width: 64px;
+  height: 64px;
+  border-radius: 15px;
+}
+
+.made-sheet__icon .app-icon {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.made-sheet__icon[data-dropping] {
+  outline: 3px solid rgba(10, 132, 255, 0.7);
+  outline-offset: 2px;
+}
+
+.made-sheet__choose {
+  justify-self: center;
+  margin-top: 5px;
+  color: var(--glass-link);
+}
+
+.made-sheet__name {
+  align-self: start;
+}
+
+.made-sheet .account__field textarea {
+  display: block;
+  width: 100%;
+  min-height: 78px;
+  padding: 7px 9px;
+  border: 0;
+  border-radius: 7px;
+  background: var(--glass-field);
+  box-shadow: inset 0 0 0 1px var(--glass-ring);
+  color: inherit;
+  font: inherit;
+  line-height: 1.38;
+  resize: vertical;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.made-sheet .account__field textarea:focus {
+  outline: 3px solid rgba(10, 132, 255, 0.6);
+  outline-offset: 0;
+}
+
+.made-sheet__buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.made-sheet__go,
+.made-sheet__no {
+  width: auto;
+  min-width: 84px;
+  height: 32px;
+  padding: 0 18px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.made-sheet__go {
+  background: var(--glass-press);
+}
+
+.made-sheet__no {
+  background: var(--glass-field);
+  box-shadow: inset 0 0 0 1px var(--glass-ring);
+  color: var(--glass-ink);
+}
+
+.made-sheet :where(button):focus-visible {
+  outline: 3px solid rgba(10, 132, 255, 0.7);
+  outline-offset: 1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .made-sheet {
+    animation: none;
+  }
+}

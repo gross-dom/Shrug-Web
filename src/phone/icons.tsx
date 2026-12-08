@@ -1,6 +1,8 @@
 import { useId, type ReactNode } from 'react'
 import { VIP_LETTERS } from '../data/logo'
 import { AppIcon } from '../os/icons'
+import { iconOf, looks } from '../os/looks'
+import { useStore } from '../os/store'
 import type { PhoneApp } from './system'
 
 // The iPhone's app icons. Each is drawn here, after the icon of the iOS app it
@@ -201,8 +203,23 @@ const ICONS: Record<PhoneApp, () => ReactNode> = {
   wallpapers: () => <AppIcon id="wallpapers" />,
 }
 
-/** An app's icon on the iPhone. */
+/** An app's icon on the iPhone: or the picture uploaded for it in Settings, cut to the tile's shape (os/looks.ts). */
 export function PhoneIcon({ id }: { id: PhoneApp }) {
+  const picture = useStore(looks, (s) => iconOf(id, s))
+  const clip = useId().replace(/:/g, '')
+  if (picture)
+    return (
+      <svg viewBox="0 0 100 100" className="app-icon" data-picture aria-hidden>
+        <defs>
+          <clipPath id={`${clip}-clip`}>
+            <path d={SQUIRCLE} />
+          </clipPath>
+        </defs>
+        <path d={SQUIRCLE} fill="#fff" />
+        <image href={picture} x="0" y="0" width="100" height="100" preserveAspectRatio="xMidYMid slice" clipPath={`url(#${clip}-clip)`} />
+        <path d={SQUIRCLE} fill="none" stroke="rgba(0,0,0,0.06)" strokeWidth="0.8" transform="translate(0.4 0.4) scale(0.992)" />
+      </svg>
+    )
   const Glyph = ICONS[id]
   return <Glyph />
 }

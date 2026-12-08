@@ -4,18 +4,22 @@ import type { Level } from '../../store/shared/events'
 import { Window } from '../kit/window'
 import { account, ACCOUNT_DEMO, isOwner, isTeam } from '../os/account'
 import { APPS, type AppId } from '../os/apps'
-import { collectionOf, collectionsOf, content, discardLists, editable, listedApart, loadLists, putBackSave, saveLists, unsavedCount, type Saved } from '../os/content'
+import { collectionOf, collectionsOf, content, discardLists, editable, listedApart, listOf, loadLists, putBackSave, unsavedCount, type Saved } from '../os/content'
 import { formatter } from '../os/dates'
 import { dockPoint } from '../os/dom'
 import { useThen } from '../os/era'
 import { AppIcon } from '../os/icons'
 import { heard, leftOf, published } from '../os/published'
-import { discard, isMove, LEVELS_AS, load, lookAsLevel, lookAsPerson, mayOpen, placeName, placeOf, PLACES, putBack, save, savedPlace, savedSees, SEES, seesName, seesOf, SETTABLE, setPlace, setSees, settings, unsaved, type Change, type Place, type Sees } from '../os/settings'
+import { discard, isMove, LEVELS_AS, load, lookAsLevel, lookAsPerson, mayOpen, placeName, placeOf, PLACES, putBack, savedPlace, savedSees, SEES, seesName, seesOf, SETTABLE, setPlace, setSees, settings, unsaved, type Change, type Place, type Sees } from '../os/settings'
 import { useStore } from '../os/store'
 import { focusWindow, openApp } from '../os/wm'
 import { EraNotYet } from './EraNotYet'
 import { folded } from './fold'
 import { Asking, ItemPane, ItemsBox, SingleBox } from './settings-items'
+import { LooksBox } from './settings-looks'
+import { looks } from '../os/looks'
+import { MADE } from '../os/made'
+import { saveAll } from '../os/saving'
 import { Importing } from './settings-importers'
 // (the store's products, kept in Airtable: settings-products.tsx)
 import { DocumentPane, DocumentsBox, type DocumentOpen } from './settings-documents'
@@ -25,6 +29,7 @@ import { PeoplePane, PersonPane, RequestsPane, type RoomOpen } from './settings-
 import { dataroom, loadPeople } from '../os/dataroom'
 import { ProductPane, ProductsBox, type ProductOpen } from './settings-products'
 import { isProductApp } from '../../store/shared/products'
+import { isSettable as isSettableApp } from '../../store/shared/settings'
 import { runsOf, type Noted } from '../../store/shared/noted'
 import { noted } from '../os/noted'
 import { SearchField, SideLabel } from './ui'
@@ -117,6 +122,8 @@ const Chevrons = () => (
 /** Every app, each with who sees it: the pane the window opens on. */
 function AppsPane({ show }: { show: (pane: Pane) => void }) {
   const owner = useStore(account, isOwner)
+  // (the apps made on the desk with Create App, where there are any: a list as any app's is. os/made.ts)
+  const made = useStore(content, (s) => listOf(MADE, s).length > 0)
   // (where each app is, for the two boxes: Public Apps and Hidden Apps)
   const places = useStore(settings, (s) => SETTABLE.map((id) => placeOf(id, s)).join(' '))
   return (
@@ -154,6 +161,7 @@ function AppsPane({ show }: { show: (pane: Pane) => void }) {
           </div>
         )
       })}
+      {made && <ItemsBox id={MADE} open={(list, item, from) => show({ list, item, from })} />}
     </section>
   )
 }
@@ -168,6 +176,8 @@ const ELSEWHERE: Partial<Record<AppId, string>> = {
 /** One app: what it is, who sees it, and a way to it. */
 function AppPane({ id, show }: { id: AppId; show: (pane: Pane) => void }) {
   const spec = APPS[id]
+  // (drawn again as its name or icon is set: os/looks.ts)
+  useStore(looks, (s) => s)
   // (it opens for them as the desk stands: an app set for no one, or looked at as someone it is not for, is not there to open)
   const there = useStore(settings, () => mayOpen(id) === true)
   // (what the app shows that can be edited here: the lists that have both their halves, os/content.ts)
@@ -191,6 +201,8 @@ function AppPane({ id, show }: { id: AppId; show: (pane: Pane) => void }) {
           <span className="sets-id__line">{spec.blurb}</span>
         </span>
       </header>
+      {/* (its name and its icon: Dom, 9 Dec. settings-looks.tsx) */}
+      {isSettableApp(id) && <LooksBox app={id} />}
       <div className="sets-box">
         <div className="sets-row">
           <span className="sets-row__name">Who sees it</span>
@@ -404,7 +416,7 @@ function Unsaved() {
         {count ? 'Discard' : 'OK'}
       </button>
       {count > 0 && (
-        <button type="button" className="sets-btn sets-btn--go" data-sets-save disabled={saving} onClick={() => void (async () => (await save(), await saveLists()))()}>
+        <button type="button" className="sets-btn sets-btn--go" data-sets-save disabled={saving} onClick={() => void saveAll()}>
           {saving ? 'Saving…' : 'Save'}
         </button>
       )}
@@ -482,6 +494,8 @@ function ViewAs() {
 
 function Body() {
   const [pane, setPane] = useState<Pane>('apps')
+  // (the apps' names and icons as they are set here: os/looks.ts)
+  useStore(looks, (s) => s)
   const [query, setQuery] = useState('')
   const scroll = useRef<HTMLDivElement>(null)
   const q = folded(query.trim())

@@ -5,6 +5,9 @@ import type { AppId } from './apps'
 import { ArcadeIcon, DashboardIcon, SettingsIcon, HallIcon, InvestorsIcon, MailIcon, ChromaticIcon, PhotoBoothIcon, QuickTimeIcon, SpotifyIcon, WeatherIcon, WorkspaceIcon, NotepadIcon, WriteIcon, YouTubeIcon, NetflixIcon } from './icons-v1'
 import { useThen } from './era'
 import { FolderThen, ICONS_2002, Own, type FolderKind } from './icons-2002'
+import { iconOf, looks } from './looks'
+import { madeApps, shownMade } from './made'
+import { useStore } from './store'
 
 // The desktop's own icons, drawn here: app icons in the rounded-square shape a
 // Dock expects, a document, a folder, and Shrug's logo. The group chat's, the
@@ -358,13 +361,55 @@ const ICONS: Record<AppId, () => ReactNode> = {
   dashboard: DashboardIcon,
   admin: SettingsIcon,
   folder: () => <FolderIcon />,
+  made: ShownMadeIcon,
 }
 
 export function AppIcon({ id }: { id: AppId }) {
   // (in 2002 an icon is that system's own picture and not today's tile: os/icons-2002.tsx)
   const then = useThen()
+  // (an icon uploaded for it in Settings, where there is one: os/looks.ts. Not in 2002)
+  const picture = useStore(looks, (s) => iconOf(id, s))
+  if (picture && !then) return <PictureIcon src={picture} />
   const Glyph = (then && ICONS_2002[id]) || ICONS[id]
   return <Glyph />
+}
+
+/** A picture as an app's icon (one uploaded in Settings, or for an app made on the desk): cut to the rounded square
+ * every icon is, with the fine edge a pale tile has. */
+export function PictureIcon({ src }: { src: string }) {
+  const id = useId().replace(/:/g, '')
+  return (
+    <svg viewBox="0 0 100 100" className="app-icon" data-picture aria-hidden>
+      <defs>
+        <clipPath id={`${id}-clip`}>
+          <path d={SQUIRCLE} />
+        </clipPath>
+      </defs>
+      <path d={SQUIRCLE} fill="#fff" />
+      <image href={src} x="0" y="0" width="100" height="100" preserveAspectRatio="xMidYMid slice" clipPath={`url(#${id}-clip)`} />
+      <path d={SQUIRCLE} fill="none" stroke="rgba(0,0,0,0.1)" strokeWidth="0.8" transform="translate(0.4 0.4) scale(0.992)" />
+    </svg>
+  )
+}
+
+/** An app made on the desk with no picture of its own: a pale tile with the outline of one, as a Mac draws an app
+ * that has no icon. */
+export function PlainAppIcon() {
+  return (
+    <Tile from="#fbfbfd" to="#e4e4e9">
+      <rect x="27" y="27" width="46" height="46" rx="11" fill="none" stroke="#a1a1a8" strokeWidth="3" strokeDasharray="7 5" />
+    </Tile>
+  )
+}
+
+/** An app made on the desk, as its icon: its picture, or the plain one. */
+export const MadeIcon = ({ src }: { src: string }) => (src ? <PictureIcon src={src} /> : <PlainAppIcon />)
+
+/** The window of the apps made on the desk, as the Dock has it: the icon of the app it shows. */
+function ShownMadeIcon() {
+  const id = useStore(shownMade, (s) => s)
+  const src = useStore(madeApps, (list) => list.find((app) => app.id === id)?.icon ?? '')
+  return <MadeIcon src={src} />
 }
 
 /** A page with a folded corner: the one-pager, as a file on the desk. */

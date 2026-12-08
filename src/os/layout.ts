@@ -121,7 +121,11 @@ export const UNTITLED = 'untitled folder'
 export const isFolder = (id: string) => id.startsWith('folder-')
 /** What may be put in a folder: any icon on the desk or in the Dock, but Apps, the Trash, the Finder's own place in the
  * Dock, and another folder (no folders in folders). */
-export const mayGoIn = (id: string) => id !== 'apps' && id !== 'trash' && id !== 'bench' && id !== FIXED && !isFolder(id)
+// (nor an app made on the desk, which stays on the desk: os/made.ts)
+export const mayGoIn = (id: string) => id !== 'apps' && id !== 'trash' && id !== 'bench' && id !== FIXED && !isFolder(id) && !isMade(id)
+/** An app made on the desk with Create App (os/made.ts): its id there. Kept where it was put, as any icon is; one that has
+ * since been deleted is not drawn (os/Surface.tsx), and is forgotten when anything is moved. */
+export const isMade = (id: string) => id.startsWith('made-')
 
 /** The desk and the Dock as they come, with no folder. */
 const plain = (): Layout => ({ dock: [...DOCK], desk: [...DESK_FILES, ...DESK_APPS].sort((a, b) => DESK_ORDER.indexOf(a) - DESK_ORDER.indexOf(b)), at: {}, folders: [] })
@@ -209,7 +213,7 @@ function sound(kept: Partial<Layout> | null): Layout {
   const folders = goodFolders(kept.folders, (id) => apps.has(id) || FILES.includes(id))
   const inside = new Set(folders.flatMap((f) => f.items))
   const dock = kept.dock.filter((id, i, all) => apps.has(id) && all.indexOf(id) === i && !inside.has(id))
-  const desk = keptDesk.filter((id, i, all) => ((apps.has(id) || FILES.includes(id)) && !inside.has(id)) || folders.some((f) => f.id === id)).filter((id, i, all) => all.indexOf(id) === i && !dock.includes(id as AppId))
+  const desk = keptDesk.filter((id, i, all) => ((apps.has(id) || FILES.includes(id) || isMade(id)) && !inside.has(id)) || folders.some((f) => f.id === id)).filter((id, i, all) => all.indexOf(id) === i && !dock.includes(id as AppId))
   for (const f of folders) if (!desk.includes(f.id)) desk.push(f.id)
   // Whatever is new since it was kept goes where it comes: a Dock app to the Dock's end, the rest to the desk
   for (const id of base.dock) if (!dock.includes(id) && !desk.includes(id) && !inside.has(id)) dock.push(id)
@@ -343,6 +347,24 @@ export function freeSpots(ids: readonly string[], taken: readonly { spot: Spot; 
     out[id] = spot
     boxes.push({ x: screen.w - spot.r - ICON.wide, y: spot.t, tall: ICON.tall })
   }
+  return out
+}
+
+/** Where the apps made on the desk stand until they are put somewhere (Dom, 9 Dec: "it should show in the middle of the
+ * screen"): side by side across the middle of a screen so big, as many to a line as it has room for, each line in the
+ * middle too. For those of `ids` that have no place of their own (os/made.ts; Surface.tsx). */
+export function middleSpots(ids: readonly string[], screen: { w: number; h: number }): Record<string, Spot> {
+  const pitch = ICON.wide + ICON.gap
+  const across = Math.max(1, Math.min(ids.length, Math.floor((screen.w - 40 + ICON.gap) / pitch)))
+  const lines = Math.ceil(ids.length / across)
+  const top = Math.round((screen.h - lines * ICON.pitch) / 2)
+  const out: Record<string, Spot> = {}
+  ids.forEach((id, i) => {
+    const line = Math.floor(i / across)
+    const inLine = Math.min(across, ids.length - line * across)
+    const left = Math.round((screen.w - (inLine * pitch - ICON.gap)) / 2) + (i % across) * pitch
+    out[id] = { r: screen.w - left - ICON.wide, t: top + line * ICON.pitch }
+  })
   return out
 }
 
@@ -495,4 +517,4 @@ export function putInFolder(folder: string, id: string): boolean {
 }
 
 /** Whether something may go into the Dock: an app may; a file or a folder stays on the desk. */
-export const dockable = (id: string): id is AppId => !FILES.includes(id)
+export const dockable = (id: string): id is AppId => !FILES.includes(id) && !isMade(id)

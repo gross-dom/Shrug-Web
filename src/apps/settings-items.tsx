@@ -7,6 +7,7 @@ import { dockPoint } from '../os/dom'
 import { mayOpen, settings } from '../os/settings'
 import { shop, wantShop } from '../os/shop'
 import { createStore, useStore } from '../os/store'
+import { MADE, shownMade } from '../os/made'
 import { uploadFile, uploadPicture, wordsOf } from '../os/upload'
 import { linkables } from '../os/walls'
 import { focusWindow, openApp } from '../os/wm'
@@ -946,6 +947,8 @@ export function ItemPane({ list, item: itemId, back, from, open }: { list: strin
   })
   const isNew = useStore(content, (s) => !savedOf(list, s).some((one) => one.id === itemId))
   const there = useStore(settings, () => mayOpen(app) === true)
+  /** One of the apps made on the desk (os/made.ts). */
+  const made = list === MADE
   // (it is gone: removed, or discarded before it was ever saved)
   useEffect(() => {
     if (!item) back()
@@ -988,14 +991,26 @@ export function ItemPane({ list, item: itemId, back, from, open }: { list: strin
           <Switch on={item.shown} label="Shown on the site" name="shown" set={(on) => setShown(list, item.id, on)} />
         </div>
       </div>
-      <div className="sets-box">
-        <div className="sets-row">
-          <span className="sets-row__name">{there ? 'See it in the app' : 'The app is not on the desk as it stands'}</span>
-          <button type="button" className="sets-btn" disabled={!there} onClick={() => (openApp(app, dockPoint(app)), focusWindow(app))}>
-            Open {APPS[app].name}
-          </button>
+      {made ? (
+        // (an app made on the desk is opened itself: os/made.ts)
+        <div className="sets-box">
+          <div className="sets-row">
+            <span className="sets-row__name">{item.shown ? 'See it on the desk' : 'Not on the desk as it stands'}</span>
+            <button type="button" className="sets-btn" disabled={!item.shown} onClick={() => (shownMade.set(item.id), openApp('made', dockPoint('made')), focusWindow('made'))}>
+              Open {title}
+            </button>
+          </div>
         </div>
-      </div>
+      ) : (
+        <div className="sets-box">
+          <div className="sets-row">
+            <span className="sets-row__name">{there ? 'See it in the app' : 'The app is not on the desk as it stands'}</span>
+            <button type="button" className="sets-btn" disabled={!there} onClick={() => (openApp(app, dockPoint(app)), focusWindow(app))}>
+              Open {APPS[app].name}
+            </button>
+          </div>
+        </div>
+      )}
       <div className="sets-foot">
         <button
           type="button"

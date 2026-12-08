@@ -20,6 +20,8 @@ import { shrugs } from './shrug'
 import { useStore } from './store'
 import { changeEra, era, nameThen, useThen } from './era'
 import { useRoomFolder } from './room-folder'
+import { useWindowName } from './folder-window'
+import { looks } from './looks'
 import { setTheme, theme } from './theme'
 import { nextWallpaper, setWallpaperAuto, wallpaper } from './wallpaper'
 import { activeApp, bringAllToFront, closeApp, focusApp, focusWindow, minimizeApp, openApp, tileApp, toggleZoom, wm } from './wm'
@@ -87,6 +89,11 @@ function Mark() {
 
 function useMenus(): MenuDef[] {
   const active = useStore(wm, activeApp)
+  // (an app's name as Settings has set it: os/looks.ts. And the windows called by what they show: a folder made on the
+  // desk, an app made there)
+  useStore(looks, (s) => s)
+  const folderName = useWindowName('folder')
+  const madeName = useWindowName('made')
   const out = useStore(hidden, (line) => line)
   // (nor what Shrug's team has moved into Apps: os/settings.ts, Hidden Apps)
   const inApps = useStore(tucked, (line) => line)
@@ -124,7 +131,8 @@ function useMenus(): MenuDef[] {
   const appearance = useStore(theme, (t) => t.is)
   // (someone's own folder in the dataroom is called what Shrug's team called it, here as on its window: os/room-folder.ts)
   const own = useRoomFolder()
-  const named = spec ? (spec.id === 'room' && own ? own.folder.name : nameThen(spec.id, spec.name, year === '2002')) : null
+  const called = (id: AppId) => (id === 'room' && own ? own.folder.name : id === 'folder' && folderName ? folderName : id === 'made' && madeName ? madeName : nameThen(id, APPS[id].name, year === '2002'))
+  const named = spec ? called(spec.id) : null
   const menus: MenuDef[] = [
     {
       id: 'mark',
@@ -191,7 +199,7 @@ function useMenus(): MenuDef[] {
       item('Right Half', () => active && tileApp(active, 'right'), { disabled: !sizable, checked: tile === 'right' }),
       rule,
       item('Bring All to Front', bringAllToFront, { disabled: !shown.length }),
-      ...(shown.length ? [rule, ...shown.map((id) => item(id === 'room' && own ? own.folder.name : nameThen(id, APPS[id].name, year === '2002'), () => (wm.get().wins[id].minimized ? openApp(id, minPoint(id)) : focusApp(id)), { checked: id === active }))] : []),
+      ...(shown.length ? [rule, ...shown.map((id) => item(called(id), () => (wm.get().wins[id].minimized ? openApp(id, minPoint(id)) : focusApp(id)), { checked: id === active }))] : []),
     ],
   })
   return menus

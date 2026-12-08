@@ -118,9 +118,10 @@ function aPdf(words) {
   const trips = await p.evaluate(() => window.__shrugLists.roundTrips())
   check('each is read from its app, drawn back over it, and read again as it was: nothing an app has is lost in Settings', trips.length === halves.length && trips.every((trip) => trip.same), JSON.stringify(trips.filter((trip) => !trip.same).map((trip) => trip.id)))
   check('…every thing in each has an id of its own, and each list as built is one its own limits would keep', trips.every((trip) => trip.ids && trip.fits === true), JSON.stringify(trips.filter((trip) => !trip.ids || trip.fits !== true)))
-  // (but Photo Booth's two walls, which hold Shrug's own pictures, and Shrug has put none there yet: settings-uploads.cjs fills them)
-  const EMPTY_AS_BUILT = ['photobooth.wall', 'photobooth.zoom']
-  check('…and none is empty, but the two that Shrug has not filled yet', trips.every((trip) => trip.items > 0 || EMPTY_AS_BUILT.includes(trip.id)) && EMPTY_AS_BUILT.every((id) => trips.some((trip) => trip.id === id)), JSON.stringify(trips.map((trip) => [trip.id, trip.items])))
+  // (but Photo Booth's two walls, which hold Shrug's own pictures, and Shrug has put none there yet: settings-uploads.cjs fills them;
+  // and the apps made on the desk, of which there are none until one is: desk-made.cjs makes one)
+  const EMPTY_AS_BUILT = ['photobooth.wall', 'photobooth.zoom', 'apps.made']
+  check('…and none is empty, but the two that Shrug has not filled yet and the apps made on the desk', trips.every((trip) => trip.items > 0 || EMPTY_AS_BUILT.includes(trip.id)) && EMPTY_AS_BUILT.every((id) => trips.some((trip) => trip.id === id)), JSON.stringify(trips.map((trip) => [trip.id, trip.items])))
   await t.ctx.close()
 
   // ---- The team: an app's pane lists what the app shows

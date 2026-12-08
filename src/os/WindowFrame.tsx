@@ -1,10 +1,12 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { Popover } from '../kit/motion/Popover'
+import { TitleAs } from '../kit/window'
 import { APPS, type AppId, type Size } from './apps'
 import { minPoint } from './dom'
 import { barSaid, titleThen, era, nameThen } from './era'
 import { BrowserBars, BrowserFoot, PAGES } from './EraBrowser'
 import { useWindowName } from './folder-window'
+import { BUILT_NAMES, looks, nameOf } from './looks'
 import { useStore } from './store'
 import { activeApp, clampRect, closeApp, focusApp, freeRect, geometry, least, metrics, minimizeApp, placeApp, setPreview, tileApp, toggleZoom, wm, type Rect, type Tile } from './wm'
 
@@ -78,6 +80,10 @@ export function WindowFrame({ id, children }: { id: AppId; children: ReactNode }
   const spec = APPS[id]
   // (what it is called: its app's name, or for a folder's window the folder it shows, Dom, 3 Dec: os/folder-window.ts)
   const name = useWindowName(id) ?? spec.name
+  // (and an app's name as Settings has set it, os/looks.ts: its window's own title, where that is the name it was built
+  // with, is that name too)
+  const renamed = useStore(looks, (s) => nameOf(id, s))
+  const titleAs = useMemo(() => (renamed ? { from: BUILT_NAMES[id], to: renamed } : null), [id, renamed])
   const geo = geometry(win, viewport, compact)
   const hidden = !win.open || win.minimized
   const live = useRef({ geo, win, viewport, compact })
@@ -389,7 +395,9 @@ export function WindowFrame({ id, children }: { id: AppId; children: ReactNode }
       {page && <BrowserBars id={id} />}
       {/* (what is in it is drawn only while it is open: a window that has closed is drawn afresh when it is
           opened again, at its beginning. Dom, 2 Dec; os/reopen.ts. Put in the Dock it is still open, and kept) */}
-      <div className="wf__content">{win.open && children}</div>
+      <div className="wf__content">
+        <TitleAs.Provider value={titleAs}>{win.open && children}</TitleAs.Provider>
+      </div>
       {page && <BrowserFoot />}
       {!compact && spec.resizable && (
         <Popover

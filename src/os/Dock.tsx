@@ -8,6 +8,7 @@ import { FIXED, dockOf, dropOnDesk, layout, offDock, toDock } from './layout'
 import { dockPoint, minPoint, prefersReducedMotion } from './dom'
 import { appThen, nameThen, useThen } from './era'
 import { AppIcon } from './icons'
+import { looks } from './looks'
 import { hidden, inSight, tucked } from './settings'
 import { Own } from './icons-2002'
 import { useStore } from './store'
@@ -116,7 +117,10 @@ export function Dock() {
   // (a folder's window is called by the folder it shows, here as in its frame: os/folder-window.ts)
   const folderName = useWindowName('folder')
   const roomName = useWindowName('room')
-  const named = (id: AppId) => (id === 'folder' && folderName ? folderName : id === 'room' && roomName ? roomName : nameThen(id, APPS[id].name, then))
+  // (and an app made on the desk's window, by that app's name: os/made.ts. Every app's name as Settings has set it: os/looks.ts)
+  const madeName = useWindowName('made')
+  useStore(looks, (s) => s)
+  const named = (id: AppId) => (id === 'folder' && folderName ? folderName : id === 'room' && roomName ? roomName : id === 'made' && madeName ? madeName : nameThen(id, APPS[id].name, then))
   const unread = useNewReplies()
   const shelf = useRef<HTMLDivElement>(null)
   const [hopping, setHopping] = useState<AppId | null>(null)

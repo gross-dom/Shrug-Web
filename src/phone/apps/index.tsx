@@ -1,4 +1,5 @@
 import type { ComponentType } from 'react'
+import { looks, nameOf } from '../../os/looks'
 import type { Ground, Tone } from '../chrome'
 import type { PhoneApp } from '../system'
 import { BooksApp } from './Books'
@@ -92,3 +93,12 @@ export const SECOND_PAGE: PhoneApp[] = ['modretro', 'halloffame', 'youtube', 'ma
 /** The one app with no icon on the Home Screen: Updates, the folder kept for Shrug's LPs. It is opened from
  * where it is wanted: search, which has every app at its head as an iPhone's does, and the account's sheet. */
 export const OFF_HOME: PhoneApp[] = ['updates']
+
+// An app's name as Shrug's team has set it in Settings (Dom, 9 Dec: os/looks.ts) is its name under its icon here too, and
+// wherever the phone names it; left empty, it is the name above. (The Home Screen reads `looks` to be drawn again.)
+const BUILT_LABELS = Object.fromEntries(Object.entries(PHONE).map(([id, spec]) => [id, spec.label])) as Record<PhoneApp, string>
+const relabel = () => {
+  for (const id of Object.keys(PHONE) as PhoneApp[]) PHONE[id].label = nameOf(id) ?? BUILT_LABELS[id]
+}
+relabel()
+looks.subscribe(relabel)

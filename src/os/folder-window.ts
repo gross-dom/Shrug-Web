@@ -1,4 +1,5 @@
 import { layout, type Folder } from './layout'
+import { useShownMade } from './made'
 import { useRoomFolder } from './room-folder'
 import { onClosed } from './reopen'
 import { createStore, useStore } from './store'
@@ -58,5 +59,7 @@ export function useWindowName(id: string): string | null {
   const folder = useShownFolder()
   // (and someone's own folder in the dataroom, by the name Shrug's team gave it: os/room-folder.ts)
   const room = useRoomFolder()
-  return id === 'folder' ? (folder?.name ?? null) : id === 'room' ? (room?.folder.name ?? null) : null
+  // (and an app made on the desk's, by that app's name: os/made.ts)
+  const made = useShownMade()
+  return id === 'folder' ? (folder?.name ?? null) : id === 'room' ? (room?.folder.name ?? null) : id === 'made' ? (made?.name ?? null) : null
 }

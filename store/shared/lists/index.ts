@@ -1,4 +1,5 @@
 import type { Collection } from '../content.js'
+import { APPS_OWN } from './apps.js'
 import { FINDER } from './finder.js'
 import { HALL_OF_FAME } from './halloffame.js'
 import { INVESTORS } from './investors.js'
@@ -39,6 +40,7 @@ export const COLLECTIONS: readonly Collection[] = [
   ...WRITE,
   ...MAIL,
   ...NOTEPAD,
+  ...APPS_OWN,
 ]
 
 export const collectionOf = (id: unknown): Collection | null => COLLECTIONS.find((collection) => collection.id === id) ?? null

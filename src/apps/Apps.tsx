@@ -7,6 +7,7 @@ import { dockPoint } from '../os/dom'
 import { takesFocus } from '../os/focus'
 import { held } from '../os/held'
 import { AppIcon, FolderIcon, OnePagerIcon } from '../os/icons'
+import { looks } from '../os/looks'
 import { openOnePager } from '../os/papers'
 import { dropOnDesk, settleDesk } from '../os/layout'
 import { hidden, inSight, placeOf, setPlace, tucked } from '../os/settings'
@@ -86,13 +87,15 @@ function Panel() {
   // (what Settings has put out of the sight of whoever is here is not in it: os/settings.ts)
   const out = useStore(hidden, (line) => line)
   const holds = useStore(tucked, (line) => line)
+  // (each app by its name as Settings has set it: os/looks.ts)
+  const looked = useStore(looks, (s) => s)
   const all = useMemo(
     () =>
       ([...holds.split(' ').filter(Boolean), ONE_PAGER_FILE] as InApps[])
         .filter((id) => id === ONE_PAGER_FILE || (!held(id) && inSight(id, out)))
         .map((id) => ({ id, name: nameOf(id), words: [nameOf(id), ...alsoCalled(id)].map(folded) }))
         .sort((a, b) => a.name.localeCompare(b.name)),
-    [out, holds],
+    [out, holds, looked],
   )
   const q = folded(query.trim().replace(/\s+/g, ' '))
   // (a name is found by any run of its letters; another word for an app by how it begins)

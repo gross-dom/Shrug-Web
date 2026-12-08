@@ -4,6 +4,7 @@ import { APPS, APP_IDS, type AppId, type Size } from './apps'
 import { hideApps, showApps } from './apps-panel'
 import { focusFirst, focusLost } from './focus'
 import { shownFolder } from './folder-window'
+import { shownMade } from './made'
 import { published } from './content'
 import { closed } from './reopen'
 import { lookAsLevel, mayOpen, settings } from './settings'
@@ -509,6 +510,8 @@ export function fitToYear() {
   else if (wm.get().wins.bench.open) closeApp('bench')
   // (nor a folder's window, which is today's: 2002's desk has no folders made on it)
   if (pile() && wm.get().wins.folder.open) closeApp('folder')
+  // (nor an app made on the desk's, os/made.ts)
+  if (pile() && wm.get().wins.made.open) closeApp('made')
   const s = wm.get()
   if (s.compact) return
   const box = room(s.viewport)
@@ -784,6 +787,8 @@ export function openApp(id: AppId, origin: Point | null = null) {
   if (id === 'folder' && (!shownFolder() || pile())) return
   // (nor someone's own folder in the dataroom, where they have none: os/room-folder.ts)
   if (id === 'room' && (!roomFolder() || pile())) return
+  // (nor the window of an app made on the desk, with none to show: os/made.ts)
+  if (id === 'made' && (!shownMade.get() || pile())) return
   const s = wm.get()
   const win = s.wins[id]
   if (win.open && !win.minimized && win.phase !== 'closing') return focusApp(id)
@@ -793,7 +798,7 @@ export function openApp(id: AppId, origin: Point | null = null) {
   // (counted, os/track.ts: a window opened, which one brought back out of the Dock is not. Nor is the team's
   // own window: looking at the count is not something to count. Nor yet a folder's window, which the events the
   // site counts do not name: store/shared/events.ts)
-  if (!restoring && !TEAM_ONLY.includes(id) && id !== 'folder' && id !== 'room' && id !== 'admin') track('app_opened', { app: id })
+  if (!restoring && !TEAM_ONLY.includes(id) && id !== 'folder' && id !== 'room' && id !== 'made' && id !== 'admin') track('app_opened', { app: id })
   wm.set({
     ...s,
     order: raise(s.order, id),
@@ -957,6 +962,8 @@ export function restoreWins(kept: unknown): boolean {
     // (nor a folder's window with no folder kept for it to show, nor in 2002)
     if (id === 'folder' && (!shownFolder() || pile())) continue
     if (id === 'room' && (!roomFolder() || pile())) continue
+    // (an app made on the desk's window is not kept over a reload: it is opened again from its icon)
+    if (id === 'made') continue
     // (a window that needs an account does not come back for nobody, nor one of the team's for anyone else)
     if (NEEDS_ACCOUNT[id] && nobody()) continue
     if (TEAM_ONLY.includes(id) && !isTeam(account.get()) && account.get().status !== 'checking') continue

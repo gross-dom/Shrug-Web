@@ -362,11 +362,13 @@ export async function loadLists() {
 
 /** Save: every list that was changed is published, and written into History under whoever saved it. In the
  * demo it is kept in this browser; on the real site the server keeps it, or says why it has not. A list that
- * is outside its limits is not sent: the window says what is wrong with it. */
-export async function saveLists(): Promise<boolean> {
+ * is outside its limits is not sent: the window says what is wrong with it. Given `only`, those lists alone are
+ * saved, and what else is changed stays as it is, not saved (Create App on the desk saves its own list at once:
+ * os/made.ts). */
+export async function saveLists(only?: readonly string[]): Promise<boolean> {
   const who = account.get()
   if (!mine() || who.status !== 'member' || content.get().saving) return false
-  const ids = Object.keys(content.get().draft)
+  const ids = Object.keys(content.get().draft).filter((id) => !only || only.includes(id))
   if (!ids.length) return true
   // Weighed here first, by the same rule the server weighs it by
   for (const id of ids) {
@@ -381,7 +383,7 @@ export async function saveLists(): Promise<boolean> {
     const by = who.name || who.email
     content.set((s) => {
       const at = Date.now()
-      const next = { ...s, saved: { ...s.saved }, versions: { ...s.versions }, draft: {}, history: [...s.history], said: null }
+      const next = { ...s, saved: { ...s.saved }, versions: { ...s.versions }, draft: Object.fromEntries(Object.entries(s.draft).filter(([id]) => !ids.includes(id))), history: [...s.history], said: null }
       ids.forEach((id, i) => {
         const collection = collectionOf(id)!
         const checked = checkItems(collection, s.draft[id])

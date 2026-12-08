@@ -1,4 +1,4 @@
-import type { HTMLAttributes, ReactNode } from 'react'
+import { createContext, useContext, type HTMLAttributes, type ReactNode } from 'react'
 import { useLook } from './looks'
 import './window.css'
 
@@ -94,7 +94,13 @@ function Chevron({ back }: { back?: boolean }) {
  * - app (`title`): a plain title bar with a centered title
  * - sidebar app (`sidebar`): the sidebar runs to the top and holds the lights; the content column gets its own toolbar
  */
-export function Window({ url, urlShape, tabs, nav, title, sidebar, sidebarWidth = 180, sidebarStyle, toolbar, lead, body, className, receded, chrome, lights, lightsSize, barSize, children, ...rest }: WindowProps) {
+/** A title said another way where a window is drawn: a window whose title is `from` is titled `to` (the desk's apps,
+ * where an app has been given another name: the desk's os/WindowFrame.tsx). */
+export const TitleAs = createContext<{ from: string; to: string } | null>(null)
+
+export function Window({ url, urlShape, tabs, nav, title: asked, sidebar, sidebarWidth = 180, sidebarStyle, toolbar, lead, body, className, receded, chrome, lights, lightsSize, barSize, children, ...rest }: WindowProps) {
+  const as = useContext(TitleAs)
+  const title = as && asked === as.from ? as.to : asked
   const cls = `ss-window ss-recede${className ? ` ${className}` : ''}`
   const large = lightsSize === 'large' ? 'large' : undefined
   const tall = barSize === 'tall' ? 'tall' : undefined

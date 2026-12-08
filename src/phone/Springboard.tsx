@@ -18,6 +18,7 @@ import { shop, wantShop } from '../os/shop'
 import { useRoomFolder } from '../os/room-folder'
 import { hidden as outOfSight, inSight } from '../os/settings'
 import { createStore, useStore } from '../os/store'
+import { looks } from '../os/looks'
 import { faceOf } from '../../store/src/pictures'
 import { setTitle } from '../os/title'
 import { DOCKED, ON_HOME, PHONE, SECOND_PAGE } from './apps'
@@ -370,6 +371,8 @@ function Lock() {
 // ---- The Home Screen ----
 
 function HomeIcon({ id }: { id: PhoneApp }) {
+  // (its name as Settings has set it: os/looks.ts, phone/apps/index.tsx)
+  useStore(looks, (s) => s)
   // The badge on Messages: the replies that have come in and not been seen yet. It ticks up as they arrive
   const unseen = useNewCount()
   const badge = id === 'messages' ? unseen : 0
@@ -528,6 +531,7 @@ function SearchPill({ dots, on }: { dots: boolean; on: number }) {
 }
 
 function Home() {
+  useStore(looks, (s) => s)
   const covered = useStore(sys, (s) => s.app !== null || s.switcher)
   const locked = useStore(sys, (s) => s.locked)
   const spotlight = useStore(sys, (s) => s.spotlight)

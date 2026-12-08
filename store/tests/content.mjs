@@ -115,7 +115,8 @@ const KINDS = ['text', 'long', 'link', 'picture', 'file', 'choice', 'number', 's
 const unsound = COLLECTIONS.flatMap((list) => {
   const ids = list.fields.map((field) => field.id)
   const wrong = []
-  if (!SETTABLE_APPS.includes(list.app)) wrong.push('its app is not one Settings lists')
+  // (or the desk's own two, Names and Icons and Created Apps, which are Apps' and which Settings draws itself: shared/lists/apps.ts)
+  if (!SETTABLE_APPS.includes(list.app) && !(list.app === 'apps' && list.id.startsWith('apps.'))) wrong.push('its app is not one Settings lists')
   if (!/^[a-z0-9]+\.[a-z0-9-]+$/.test(list.id)) wrong.push('its id is not app.things')
   if (new Set(ids).size !== ids.length || ids.some((id) => id === 'id' || id === 'shown' || !/^[a-z][A-Za-z0-9]*$/.test(id))) wrong.push('its fields are not each their own')
   if (!ids.includes(list.title) || (list.line && !ids.includes(list.line))) wrong.push('it is named by a field it has not got')

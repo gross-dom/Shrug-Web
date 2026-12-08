@@ -32,21 +32,26 @@ import { WorkspaceApp } from '../apps/Workspace'
 import { WeatherApp } from '../apps/Weather'
 import { YouTubeApp } from '../apps/YouTube'
 import { NetflixApp } from '../apps/Netflix'
-import { account, unlocked } from './account'
+import { account, isTeam, unlocked } from './account'
 import { APPS, APP_IDS, type AppId } from './apps'
 import { Boundary } from './Boundary'
 import { Dock } from './Dock'
 import { dockPoint } from './dom'
 import { focusFirst } from './focus'
 import { held } from './held'
-import { hidden, inSight, tucked } from './settings'
+import { hidden, inSight, settings, tucked } from './settings'
 import { carrying, pickUp, type Carry } from './carry'
 import { DeskMenu, type DeskChoice } from './DeskMenu'
 import { deskMenu, makeFolder, naming } from './desk-things'
 import { showFolderIn } from './folder-window'
 import { useRoomFolder } from './room-folder'
-import { deleteFolder, deskOf, dockable, dropOnDesk, freeSpots, isFolder, layout, organiseDesk, renameFolder, toDock, type Spot } from './layout'
-import { AppIcon, FolderIcon, OnePagerIcon } from './icons'
+import { deleteFolder, deskOf, dockable, dropOnDesk, freeSpots, isFolder, layout, middleSpots, organiseDesk, renameFolder, toDock, type Spot } from './layout'
+import { AppIcon, FolderIcon, MadeIcon, OnePagerIcon } from './icons'
+import { MadeApp } from '../apps/Made'
+import { deleteMade, deskIdOf, isMade, madeApps, madeAt, madeSheet, shownMade, useShownMade } from './made'
+import { MadeSheet } from './MadeSheet'
+import { anyUnsaved, deskSaid, saveFromDesk } from './saving'
+import { looks } from './looks'
 import { MenuBar } from './MenuBar'
 import { Notifications } from './Notifications'
 import { openOnePager } from './papers'
@@ -56,7 +61,7 @@ import { EraReboot } from './EraReboot'
 import { SanFrancisco } from './SanFrancisco'
 import { saver } from './saver'
 import { ScreenSaver } from './ScreenSaver'
-import { rev } from './content'
+import { content, rev } from './content'
 import { createStore, useStore } from './store'
 import { setTitle } from './title'
 import { activeApp, BENCH, DESK_ICONS, leftPlaces, UP_THE_LEFT, deskHolds, deskPlaces, deskRows, deskTall, focusWindow, openApp, tileRect, turnedAway, wm } from './wm'
@@ -102,6 +107,7 @@ const WINDOWS: Record<AppId, () => JSX.Element> = {
   dashboard: DashboardApp,
   admin: SettingsApp,
   folder: () => <FolderApp />,
+  made: () => <MadeApp />,
 }
 
 interface DeskItem {
@@ -157,6 +163,9 @@ function useDesk(): DeskItem[] {
   // opens Portfolio is Portfolio's icon here)
   const out = useStore(hidden, (line) => line)
   const own = useRoomFolder()
+  const madeNow = useStore(madeApps, (list) => list)
+  // (and drawn again when an app's name or icon is set in Settings: os/looks.ts)
+  useStore(looks, (s) => s)
   const files: Record<string, DeskItem> = {
     // At the desk's bottom right: Apps, a panel with a field to search and the apps that are not out on the desk
     // (apps/Apps.tsx; Dom, 1 Dec). It stands where the Bench folder stood. In 2002, where design is paused, the
@@ -198,7 +207,12 @@ function useDesk(): DeskItem[] {
   // Someone's own folder in the dataroom (os/room-folder.ts), under the name Shrug's team gave it: on the desk
   // where they have one, at the end of the line until they put it somewhere of their own. Today's alone
   if (own && !then) files.room = { id: 'room', name: own.folder.name, says: 'folder', icon: <FolderIcon />, open: () => launch('room') }
-  return [...onDesk.filter((id) => id !== 'room'), ...(own && !then ? ['room'] : [])]
+  // The apps made on the desk with Create App (os/made.ts), each its picture under its name, opening as a note in a window
+  // after Notes' (apps/Made.tsx). Where one has not been put anywhere it stands in the middle of the desk (DeskIcons).
+  // Today's alone
+  const made = then ? [] : madeNow
+  for (const app of made) files[deskIdOf(app.id)] = { id: deskIdOf(app.id), name: app.name, says: 'desktop icon', icon: <MadeIcon src={app.icon} />, open: () => (shownMade.set(app.id), launch('made')) }
+  return [...onDesk.filter((id) => id !== 'room'), ...(own && !then ? ['room'] : []), ...made.map((app) => deskIdOf(app.id)).filter((id) => !onDesk.includes(id))]
     .filter((id) => !(then && isFolder(id)))
     .filter((id) => !ALSO_ON_DESK.includes(id as (typeof ALSO_ON_DESK)[number]) || !held(id as AppId))
     .filter((id) => inSight(id === 'portfolio' ? 'finder' : id, out))
@@ -230,6 +244,11 @@ function DeskIcons() {
   const then = useStore(era, (e) => e.is === '2002')
   const named = useStore(naming, (s) => s)
   const menu = useStore(deskMenu, (s) => s)
+  // (Shrug's team's own: Create App, Save, and an app made on the desk's Edit App and Delete App)
+  const team = useStore(account, isTeam)
+  const changedSees = useStore(settings, () => anyUnsaved())
+  const changedLists = useStore(content, () => anyUnsaved())
+  const changed = changedSees || changedLists
   // A right click on the bare desk (its wallpaper, or the ground the icons stand on) lets the desk's menu down, with New
   // Folder in it, as a Mac's does. Today's alone
   useEffect(() => {
@@ -263,6 +282,9 @@ function DeskIcons() {
   // that place for good. 2002's desk, where design is paused, lays its line out as it did: it goes by the places icons
   // were dragged to, and not by those they were only given where they stood
   let spots: Record<string, Spot> = then ? Object.fromEntries(Object.entries(keptAt).filter(([, spot]) => !spot.kept)) : keptAt
+  // (an app made on the desk that has not been put anywhere stands in the middle of it, beside any others: os/made.ts)
+  const middle = then ? [] : items.filter((item) => isMade(item.id) && !spots[item.id]).map((item) => item.id)
+  if (middle.length) spots = { ...spots, ...middleSpots(middle, { w: wide, h: tall }) }
   if (settled && !then) {
     const missing = items.filter((item) => !spots[item.id]).map((item) => item.id)
     // (how tall each is drawn, a name on two lines being taller, is how it is drawn now)
@@ -467,17 +489,30 @@ function DeskIcons() {
       {menu && !then && (() => {
         const on = menu.on ? items.find((item) => item.id === menu.on) : null
         const folder = on && isFolder(on.id) ? on : null
+        // (an app made on the desk: Shrug's team can change it, in the sheet it was made in, and delete it. os/made.ts)
+        const made = on && team ? madeAt(on.id) : null
         const choices: DeskChoice[] = on
-          ? [{ label: 'Open', does: on.open }, ...(folder ? [{ label: 'Rename', does: () => naming.set(folder.id) }, { label: 'Delete Folder', does: () => deleteFolder(folder.id) }] : []), { label: 'New Folder', does: () => makeFolder(), apart: true }]
+          ? [
+              { label: 'Open', does: on.open },
+              ...(folder ? [{ label: 'Rename', does: () => naming.set(folder.id) }, { label: 'Delete Folder', does: () => deleteFolder(folder.id) }] : []),
+              ...(made ? [{ label: 'Edit App', does: () => madeSheet.set({ id: made.id }) }, { label: 'Delete App', does: () => void deleteMade(made.id).then((kept) => !kept.ok && deskSaid.set({ ok: false, words: kept.said, at: Date.now() })) }] : []),
+              { label: 'New Folder', does: () => makeFolder(), apart: true },
+            ]
           : // (on the bare desk, a Mac's own next two as well: Dom, 3 Dec, "Add Get Info (About Shrug) and Change Wallpaper
             // options to right click". Get Info is About Shrug, and Change Wallpaper is Wallpapers, each in front)
             [
               { label: 'New Folder', does: () => makeFolder(menu) },
+              // (and for Shrug's team, Create App: Dom, 9 Dec. os/made.ts, os/MadeSheet.tsx)
+              ...(team ? [{ label: 'Create App', does: () => madeSheet.set({ id: null }) }] : []),
               { label: 'Get Info', does: () => (openApp('about', dockPoint('about')), focusWindow('about')), apart: true },
               { label: 'Change Wallpaper', does: () => (openApp('wallpapers', dockPoint('wallpapers')), focusWindow('wallpapers')) },
               // (and under it, Organise Desktop: everything on the desk back where it comes, tidy. Dom, 8 Dec: "Add 'Organise
               // Desktop' inside the right click desktop options below Change Wallpaper which organises the apps". os/layout.ts)
               { label: 'Organise Desktop', does: organiseDesk },
+              // (and last, for Shrug's team, Save: what Settings' Save does, from the desk. Dom, 9 Dec: "Add right click save
+              // on the desktop that saves the changes made (instead of needing to go to settings)". There, and greyed, when
+              // nothing is changed. os/saving.ts)
+              ...(team ? [{ label: 'Save', does: () => void saveFromDesk(), apart: true, off: !changed }] : []),
             ]
         return (
           <DeskMenu
@@ -614,6 +649,38 @@ function Moved() {
   )
 }
 
+/** Said once, in the same corner, when the desk's Save has been pressed (Dom, 9 Dec: right click, Save): that it was
+ * saved, or the server's own words for why it was not; and where an app made on the desk was not saved, why. Pressed,
+ * the note opens Settings. It goes by itself. */
+function Saved() {
+  const note = useStore(deskSaid, (s) => s)
+  useEffect(() => {
+    if (!note) return
+    const timer = setTimeout(() => deskSaid.set(null), note.ok ? 4000 : 9000)
+    return () => clearTimeout(timer)
+  }, [note])
+  if (!note) return null
+  return (
+    <Note away={() => deskSaid.set(null)}>
+      <button type="button" className="desk-note" data-desk-saved={note.ok ? 'ok' : 'not'} onClick={() => (deskSaid.set(null), launch('admin'))}>
+        <span className="desk-note__icon">
+          <AppIcon id="admin" />
+        </span>
+        {note.ok ? (
+          <span role="status">
+            <b>{note.words}</b>
+          </span>
+        ) : (
+          <span role="alert">
+            <b>Not saved</b>
+            {note.words}
+          </span>
+        )}
+      </button>
+    </Note>
+  )
+}
+
 /** The art's widget is Own's door on the desk: where Settings has put Own out of someone's sight, it is not on their desk (os/settings.ts). */
 function ArtWidgetIfShown() {
   const there = useStore(hidden, (line) => inSight('store', line))
@@ -698,7 +765,10 @@ export default function Surface() {
   const front = useStore(wm, activeApp)
 
   // The page's title names the window in front; the bare desk and the screen saver are the site's own
-  useEffect(() => setTitle(!saving && front ? APPS[front].name : null), [front, saving])
+  // (an app's name as Settings has set it, os/looks.ts; and an app made on the desk by its own name, os/made.ts)
+  const looked = useStore(looks, (s) => s)
+  const made = useShownMade()
+  useEffect(() => setTitle(!saving && front ? (front === 'made' ? (made?.name ?? APPS.made.name) : APPS[front].name) : null), [front, saving, looked, made])
   // (what the store's windows are made of is fetched while the desk is idle, so that the first of them to be
   // opened has it already: os/warm.ts)
   useEffect(() => warmStore(), [])
@@ -784,11 +854,14 @@ export default function Surface() {
           <Unlocked />
           <TurnedAway />
           <Moved />
+          <Saved />
           <Notifications />
         </div>
         <Dock />
         {/* Apps: a panel over all of it, when it is asked for (apps/Apps.tsx). Today's alone */}
         {year !== '2002' && <AppsPanel />}
+        {/* Create App's sheet, and Edit App's, over the desk (os/MadeSheet.tsx). Today's alone */}
+        {year !== '2002' && <MadeSheet />}
       </div>
       <ScreenSaver />
     </>

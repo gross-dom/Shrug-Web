@@ -185,8 +185,21 @@ export function isNotionPage(address: string): boolean {
   return url.protocol === 'https:' && !url.port && !url.username && /^(?:[a-z0-9-]+\.)*notion\.(?:site|so)$/i.test(url.hostname) && /[0-9a-f]{32}$/i.test(url.pathname)
 }
 
+/** A page on the web: an address that begins http:// or https://, read as the browser reads one. Nothing else (no
+ * `javascript:`, no `mailto:`, no path on this site). */
+export function isWebAddress(address: string): boolean {
+  let url: URL
+  try {
+    url = new URL(address.trim())
+  } catch {
+    return false
+  }
+  return (url.protocol === 'https:' || url.protocol === 'http:') && !!url.hostname && !url.username && !url.password
+}
+
 /** The kinds a link can be made to be, and how the form says so. */
 export const KINDS_OF_LINK = {
+  web: { is: isWebAddress, says: 'is a page’s address on the web: https://…' },
   notion: { is: isNotionPage, says: 'is a page’s address on Notion, published to the web: https://….notion.site/…' },
   youtube: { is: (address: string) => !!youtubeId(address), says: 'is a video’s address on YouTube: https://www.youtube.com/watch?v=…' },
   spotify: { is: (address: string) => !!spotifyOf(address), says: 'is an address on Spotify: https://open.spotify.com/…' },
