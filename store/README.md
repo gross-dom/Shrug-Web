@@ -481,7 +481,7 @@ order, what is in stock.
   other way it is a Role like the others, and whoever has it is on the list. And one that is not a Role like the others, **Owner** (5 Dec): beside Team it
   makes one of the team an Owner (Who is asking, above); by itself it is nothing, and puts nobody on the list.
   Both of the first two of Shrug's team are Owners. **`Roles`** (8 Dec; several can be ticked: Admin, Key
-  People, Shrug I, Shrug II, Shrug III, Shrug IIII, LP Updates, Shrug IV, SPVs, Shrug Family, Non Shrug) says
+  People, Shrug I, Shrug II, Shrug III, Shrug IV, LP Updates, SPVs, Shrug Family, Non Shrug) says
   which of Updates' documents they are shown, and nothing else: what of the site someone may open is still
   `Role`'s (Updates' documents, on the server, below). `Ship to` is where their orders are sent. Four columns
   are the app's own: `Phone` (the number they sign in with, written once they have proved it; clear it to
@@ -1065,13 +1065,16 @@ writes that row, and keeps nothing of its own. The door is `api/documents.ts`, w
 roles, in `shared/documents.ts`.
 
 - **Roles.** Who sees a document is a set of roles ticked on it, kept in `Visible to`: Admin, Key People,
-  Shrug I, Shrug II, Shrug III, Shrug IIII, LP Updates, Shrug IV, SPVs, Shrug Family, Non Shrug. A person holds
+  Shrug I, Shrug II, Shrug III, Shrug IV, LP Updates, SPVs, Shrug Family, Non Shrug. (Dom's list had the fourth
+  fund twice, as "Shrug IIII" and as "Shrug IV": "Shrug IIII and IV is one fund. It's called Shrug IV." The old
+  name is still a choice in Airtable until it is deleted there; the server reads it as Shrug IV wherever it
+  meets it, and never offers it: `roleNow` in `shared/documents.ts`.) A person holds
   roles in **Members → `Roles`** (several can be ticked), and is shown a document ticked for any role they
   hold, whatever their `Role` is. `Public` in `Visible to` is everyone, logged in or not. The groups from
   before roles still work, for the documents that have them: "Shrug 1 LPs" is an LP whose `Funds` has Shrug 1,
   and the form shows such a group as a switch of its own, "From before roles." The names offered are read from
   Airtable (the choices of Members → `Roles`), so a role added there is offered here within five minutes;
-  where the token cannot read the base's schema (it needs `schema.bases:read`) the eleven above are offered,
+  where the token cannot read the base's schema (it needs `schema.bases:read`) the ten above are offered,
   and the answer says which (`rolesFrom`: `airtable` or `built`). A person's roles are the server's to know:
   they are not sent to that person's browser.
 - **`GET /api/documents`**, for the team: `{ documents, roles, rolesFrom }`, every document, shown or hidden,

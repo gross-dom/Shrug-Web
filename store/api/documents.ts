@@ -3,7 +3,7 @@ import { add, all, change, choicesOf, F, files, list, num, one, str, T, type Fie
 import { env } from './_lib/env.js'
 import { json, read } from './_lib/http.js'
 import { teamAsking } from './_lib/team.js'
-import { DOC_ROLES, docGroupIn, docNameIn, docNameOf, docVisibleIn, isUpdatesGroup, type EditableDoc } from '../shared/documents.js'
+import { DOC_ROLES, docGroupIn, docNameIn, docNameOf, docVisibleIn, isUpdatesGroup, rolesNow as namedNow, type EditableDoc } from '../shared/documents.js'
 import { PUBLIC, UPDATE_GROUPS } from '../shared/rules.js'
 import { UPLOADS } from '../shared/uploads.js'
 
@@ -48,7 +48,7 @@ const docOf = (row: Row): EditableDoc => ({
   id: row.id,
   name: str(row.fields[P.name]).trim(),
   group: str(row.fields[P.group]) || UPDATE_GROUPS[0]!,
-  visibleTo: list(row.fields[P.visibleTo]),
+  visibleTo: namedNow(list(row.fields[P.visibleTo])),
   file: files(row.fields[P.file])[0]?.filename ?? (files(row.fields[P.file]).length ? 'document.pdf' : ''),
   hidden: str(row.fields[P.status]) === NOT_SHOWN,
   added: row.createdTime ?? null,
@@ -61,7 +61,8 @@ const inOrder = (rows: Row[]) => rows.filter(isDoc).sort((a, b) => placeOf(a) - 
 /** The roles a document can be ticked for: Airtable's own list where it can be read, and otherwise the list as built. */
 async function rolesNow(): Promise<{ roles: string[]; from: 'airtable' | 'built' }> {
   const choices = await choicesOf(T.members, F.member.sees)
-  return choices?.length ? { roles: choices, from: 'airtable' } : { roles: [...DOC_ROLES], from: 'built' }
+  // (a name a role no longer goes by may still be a choice there: it is offered as the role it is, once)
+  return choices?.length ? { roles: namedNow(choices), from: 'airtable' } : { roles: [...DOC_ROLES], from: 'built' }
 }
 
 // ---- The file store

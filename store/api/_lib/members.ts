@@ -1,5 +1,6 @@
 import { add, all, change, F, files, list, num, remove, str, T, type Row } from './airtable.js'
 import { phoneOf, POINTS, STANDARD_TIER, STARTING_POINTS, type Member, type Needs, type Picture, type Via } from '../../shared/rules.js'
+import { rolesNow } from '../../shared/documents.js'
 
 // The members, as Airtable has them, and as the card and the store are told of them.
 
@@ -118,7 +119,7 @@ export function memberOf(row: Row): Member {
     roles: list(row.fields[F.member.role]).filter((role) => role !== 'Owner'),
     funds: list(row.fields[F.member.funds]),
     // (the roles they hold for documents, Members → Roles: shared/documents.ts)
-    sees: list(row.fields[F.member.sees]),
+    sees: rolesNow(list(row.fields[F.member.sees])),
     tier: str(row.fields[F.member.tier]).toLowerCase(),
     points: num(row.fields[F.member.points]) ?? 0,
   }

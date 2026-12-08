@@ -1,5 +1,6 @@
 import { all, F, files, list, num, str, T, type Row } from './airtable.js'
 import { colourIn, finishIn, shipsInOf } from '../../shared/products.js'
+import { rolesNow } from '../../shared/documents.js'
 import { forVisitor, mayHave, POINTS_PER_DOLLAR, promoLine, updateOf, VISITOR, type Kind, type Member, type Order, type OrderStatus, type Product, type Promo, type Seer, type Status, type Update } from '../../shared/rules.js'
 
 // The store's shelves and a member's orders, read from Airtable and put into the shapes the rules work with.
@@ -50,7 +51,7 @@ export function productOf(row: Row): Product | null {
     name,
     kind: KINDS.includes(kind) ? kind : 'Other',
     status: status as Status,
-    visibleTo: list(f[F.product.visibleTo]),
+    visibleTo: rolesNow(list(f[F.product.visibleTo])),
     points: link ? null : points,
     floor: link ? null : num(f[F.product.floor]),
     msrp: !link && msrp !== null && msrp > 0 ? msrp : null,

@@ -14,8 +14,16 @@ import { LIBRARY, PUBLIC, UPDATE_GROUPS } from './rules.js'
 // where its token may read the base's columns, so that a role added there is offered here. Where it may not,
 // the list is the one below, which is the list as Dom gave it.
 
-/** The roles, as Dom listed them (8 Dec). */
-export const DOC_ROLES: readonly string[] = ['Admin', 'Key People', 'Shrug I', 'Shrug II', 'Shrug III', 'Shrug IIII', 'LP Updates', 'Shrug IV', 'SPVs', 'Shrug Family', 'Non Shrug']
+/** The roles, as Dom listed them (8 Dec), with the fourth fund once: his list had it as "Shrug IIII" and as
+ * "Shrug IV" ("Shrug IIII and IV is one fund. It's called Shrug IV", later that day). */
+export const DOC_ROLES: readonly string[] = ['Admin', 'Key People', 'Shrug I', 'Shrug II', 'Shrug III', 'Shrug IV', 'LP Updates', 'SPVs', 'Shrug Family', 'Non Shrug']
+
+/** A name a role went by, and the role it is. Airtable may still have the old name as a choice, and a person or
+ * a document may still be ticked for it: wherever a role's name is read or written it is the role's own. */
+const ROLE_NOW: Record<string, string> = { 'Shrug IIII': 'Shrug IV' }
+export const roleNow = (name: string): string => ROLE_NOW[name] ?? name
+/** Names of roles, each as it is called now and once each. */
+export const rolesNow = (names: readonly string[]): string[] => [...new Set(names.map(roleNow))]
 
 /** What Settings calls the tick that is anyone at all, logged in or not (Products → Visible to: Public). */
 export const ANYONE = 'Everyone'
@@ -57,8 +65,9 @@ export const docVisibleIn = (typed: unknown): string[] | null => {
   if (!Array.isArray(typed) || typed.length > MOST_DOC_ROLES) return null
   const names: string[] = []
   for (const each of typed) {
-    const name = typeof each === 'string' ? each.trim() : ''
-    if (!name || name.length > 60 || /[\n\r,"]/.test(name)) return null
+    const typedName = typeof each === 'string' ? each.trim() : ''
+    if (!typedName || typedName.length > 60 || /[\n\r,"]/.test(typedName)) return null
+    const name = roleNow(typedName)
     if (!names.includes(name)) names.push(name)
   }
   return names

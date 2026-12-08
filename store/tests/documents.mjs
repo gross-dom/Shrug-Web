@@ -19,7 +19,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 const here = dirname(fileURLToPath(import.meta.url))
 const out = mkdtempSync(join(tmpdir(), 'shrug-documents-'))
 // (the file store's package reaches for Node's own modules by `require`, which a bundle in ESM is given here)
-await build({ entryPoints: ['api/documents.ts', 'api/_lib/session.ts', 'api/_lib/airtable.ts', 'shared/documents.ts', 'shared/rules.ts'].map((from) => resolve(here, '..', from)), outdir: out, outbase: resolve(here, '..'), bundle: true, splitting: true, format: 'esm', platform: 'node', logLevel: 'error', outExtension: { '.js': '.mjs' }, banner: { js: "import { createRequire as madeRequire } from 'node:module'; const require = madeRequire(import.meta.url);" } })
+await build({ entryPoints: ['api/documents.ts', 'api/_lib/session.ts', 'api/_lib/airtable.ts', 'api/_lib/members.ts', 'shared/documents.ts', 'shared/rules.ts'].map((from) => resolve(here, '..', from)), outdir: out, outbase: resolve(here, '..'), bundle: true, splitting: true, format: 'esm', platform: 'node', logLevel: 'error', outExtension: { '.js': '.mjs' }, banner: { js: "import { createRequire as madeRequire } from 'node:module'; const require = madeRequire(import.meta.url);" } })
 const made = (name) => import(pathToFileURL(join(out, `${name}.mjs`)).href)
 /** What the stand-ins are told to do: whether the token may read the base's columns, whether Airtable fetches a
  * file it is handed (it does, by the time the row is next read), and what the file store holds. */
@@ -53,6 +53,7 @@ const { sessionCookie } = await made('api/_lib/session')
 const { T, F } = await made('api/_lib/airtable')
 const D = await made('shared/documents')
 const R = await made('shared/rules')
+const { memberOf } = await made('api/_lib/members')
 
 // ---- The stand-ins
 const now = Date.now()
@@ -73,7 +74,7 @@ globalThis.fetch = async (input, init = {}) => {
   if (url.host !== 'api.airtable.com') throw new Error(`unexpected request to ${url.host}`)
   if (url.pathname.startsWith('/v0/meta/')) {
     asked.push('GET schema')
-    return says.schema ? answer({ tables: [{ id: T.members, fields: [{ id: F.member.sees, options: { choices: [...D.DOC_ROLES, 'Advisors'].map((name) => ({ name })) } }] }] }) : answer({ error: 'INVALID_PERMISSIONS_OR_MODEL_NOT_FOUND' }, 403)
+    return says.schema ? answer({ tables: [{ id: T.members, fields: [{ id: F.member.sees, options: { choices: IN_AIRTABLE.map((name) => ({ name })) } }] }] }) : answer({ error: 'INVALID_PERMISSIONS_OR_MODEL_NOT_FOUND' }, 403)
   }
   const [, , , table, id] = url.pathname.split('/')
   const name = Object.keys(T).find((key) => T[key] === table) ?? table
@@ -102,6 +103,8 @@ globalThis.fetch = async (input, init = {}) => {
 }
 const M = F.member
 const P = F.product
+// (Members → Roles as Airtable has it: the fourth fund under both of the names Dom's list gave it, and a role added there)
+const IN_AIRTABLE = ['Admin', 'Key People', 'Shrug I', 'Shrug II', 'Shrug III', 'Shrug IIII', 'LP Updates', 'Shrug IV', 'SPVs', 'Shrug Family', 'Non Shrug', 'Advisors']
 const proved = new Date(now - 30 * 864e5).toISOString()
 rec(T.members, { [M.name]: 'Olive Owner', [M.email]: 'olive@example.test', [M.role]: ['Team', 'Owner'], [M.confirmed]: proved })
 rec(T.members, { [M.name]: 'Ed Editor', [M.email]: 'ed@example.test', [M.role]: ['Team'], [M.confirmed]: proved })
@@ -143,7 +146,8 @@ const before = () => JSON.stringify(tables[T.products])
 const names = (answered) => answered.body.documents.map((doc) => `${doc.name}${doc.hidden ? ' (hidden)' : ''}`).join(' | ')
 
 // ---- What a document and a role are
-check('the roles as built are the eleven Dom listed, by his names and in his order', D.DOC_ROLES.join(' | ') === 'Admin | Key People | Shrug I | Shrug II | Shrug III | Shrug IIII | LP Updates | Shrug IV | SPVs | Shrug Family | Non Shrug')
+check('the roles as built are the ones Dom listed, by his names, the fourth fund once (“Shrug IIII and IV is one fund. It’s called Shrug IV”)', D.DOC_ROLES.join(' | ') === 'Admin | Key People | Shrug I | Shrug II | Shrug III | Shrug IV | LP Updates | SPVs | Shrug Family | Non Shrug')
+check('the name it no longer goes by is read as the role it is, once', D.roleNow('Shrug IIII') === 'Shrug IV' && D.roleNow('Shrug III') === 'Shrug III' && D.rolesNow(['Shrug IIII', 'Admin', 'Shrug IV']).join() === 'Shrug IV,Admin' && JSON.stringify(D.docVisibleIn(['Shrug IIII', 'Shrug IV'])) === '["Shrug IV"]')
 check('a document is named after its file', D.docNameOf('Shrug-II_Q3 update.pdf') === 'Shrug II Q3 update' && D.docNameOf('.pdf') === 'Untitled' && D.docNameOf('a'.repeat(200) + '.pdf').length === D.MOST_DOC_NAME)
 check('a name as typed is trimmed and kept to one line; none, or one too long, is not a name', D.docNameIn('  Q3   update \n') === 'Q3 update' && D.docNameIn('') === null && D.docNameIn(7) === null && D.docNameIn('a'.repeat(D.MOST_DOC_NAME + 1)) === null)
 check('who it is for is a list of names, once each; anything that could not be a choice in Airtable is refused', JSON.stringify(D.docVisibleIn([' Admin ', 'SPVs', 'Admin'])) === '["Admin","SPVs"]' && JSON.stringify(D.docVisibleIn([])) === '[]' && D.docVisibleIn('Admin') === null && D.docVisibleIn(['a,b']) === null && D.docVisibleIn(['']) === null && D.docVisibleIn([7]) === null && D.docVisibleIn(Array.from({ length: D.MOST_DOC_ROLES + 1 }, (_, n) => `r${n}`)) === null)
@@ -175,7 +179,7 @@ check('…and nothing was changed for them', before() === start)
 let got = await ask('ed')
 check('one of the team is given every document of Updates, hidden ones too, by Place: no book of the Library, and nothing that is not a document', got.status === 200 && names(got) === 'Update 1 | Update 2 | An SPV letter (hidden)', names(got))
 check('…each with where it is filed, who it is for, and its file’s name (or none)', JSON.stringify(got.body.documents.map((doc) => [doc.id, doc.group, doc.visibleTo.join('+'), doc.file])) === JSON.stringify([[one.id, 'Funds', 'Shrug 1 LPs', 'one.pdf'], [two.id, 'Funds', 'Shrug 2 LPs', 'two.pdf'], [spv.id, 'SPVs', 'Public', '']]), JSON.stringify(got.body.documents))
-check('the roles are Airtable’s own (Members → Roles), where the token may read the base’s columns: one added there is offered', got.body.rolesFrom === 'airtable' && got.body.roles.join() === [...D.DOC_ROLES, 'Advisors'].join(), JSON.stringify(got.body.roles))
+check('the roles are Airtable’s own (Members → Roles), where the token may read the base’s columns: one added there is offered, and “Shrug IIII”, still a choice there, is not', got.body.rolesFrom === 'airtable' && got.body.roles.join() === [...D.DOC_ROLES, 'Advisors'].join() && !got.body.roles.includes('Shrug IIII'), JSON.stringify(got.body.roles))
 
 // ---- A PDF added
 const blob = (name) => `${STORE}/documents/${name}`
@@ -207,6 +211,9 @@ const wrong = [await ask('ed', { op: 'update', id, visibleTo: ['Shrug II', 'A ma
 check('a name that is not a role is refused, so that nothing new is made a choice in Airtable: not one made up, and not an older group the row was never ticked for', wrong.every((r) => r.status === 400 && r.body.error === 'roles') && row.fields[P.visibleTo].join() === 'Shrug II,Public', JSON.stringify(wrong.map((r) => r.text)))
 saved = await ask('ed', { op: 'update', id: one.id, visibleTo: ['Shrug 1 LPs', 'Shrug I'] })
 check('an older group a row is ticked for already can be kept beside a role', saved.status === 200 && one.fields[P.visibleTo].join() === 'Shrug 1 LPs,Shrug I', saved.text)
+saved = await ask('ed', { op: 'update', id, visibleTo: ['Shrug IIII'] })
+check('ticked by the fourth fund’s old name, it is written as Shrug IV', saved.status === 200 && row.fields[P.visibleTo].join() === 'Shrug IV' && saved.body.document.visibleTo.join() === 'Shrug IV', saved.text)
+check('…and someone still ticked “Shrug IIII” in Members holds Shrug IV, and is shown it', memberOf(rec(T.members, { [M.email]: 'fourth@example.test', [M.sees]: ['Shrug IIII', 'Shrug IV'] })).sees.join() === 'Shrug IV' && R.namedFor({ sees: memberOf(tables[T.members].at(-1)).sees }, { visibleTo: row.fields[P.visibleTo] }))
 saved = await ask('ed', { op: 'update', id, visibleTo: [] })
 check('and it can be ticked for nobody again', saved.status === 200 && row.fields[P.visibleTo].length === 0 && saved.body.document.visibleTo.length === 0)
 

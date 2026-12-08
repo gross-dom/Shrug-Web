@@ -301,7 +301,7 @@ const demoUpdates = (): Product[] =>
     })
 /** The roles the demo's accounts hold for documents (Members → Roles on the real site): the demo's team is
  * "Admin", and its LP holds the role of each fund they are in. */
-const FUND_ROLES: Record<string, string> = { 'Shrug 1': 'Shrug I', 'Shrug 2': 'Shrug II', 'Shrug 3': 'Shrug III', 'Shrug 4': 'Shrug IIII' }
+const FUND_ROLES: Record<string, string> = { 'Shrug 1': 'Shrug I', 'Shrug 2': 'Shrug II', 'Shrug 3': 'Shrug III', 'Shrug 4': 'Shrug IV' }
 const demoSees = (row: { email: string; funds: string[] }): string[] => [...(/^team([.+_-][^@]*)?@/i.test(row.email) ? ['Admin'] : []), ...row.funds.map((fund) => FUND_ROLES[fund] ?? '').filter(Boolean)]
 /** What someone is shown of them: `asked` is the ones they have asked for. */
 const demoDocs = (who: { roles: string[]; funds: string[]; sees?: string[] }, asked: string[] = []): Doc[] =>
