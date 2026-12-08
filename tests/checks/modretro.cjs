@@ -326,6 +326,8 @@ const check = (name, ok, detail = '') => {
   // stripe-checkout.cjs holds the cart part by part)
   const cart = await A.buy(f)
   await p.waitForTimeout(800)
+  // (its button says “Added” for a moment, then “Buy” again: Dom, 8 Dec)
+  await A.unAdded(f)
   at = await inFrame()
   page = await words()
   const bookRow = await f.locator('.ui-own').first().evaluate(A.row)

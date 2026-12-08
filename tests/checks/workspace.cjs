@@ -295,6 +295,8 @@ const check = (name, ok, detail = '') => {
   const placed = await placesOf()
   const chairCart = await A.buy(f)
   await p.waitForTimeout(600)
+  // (its button says “Added” for a moment, then “Buy” again: Dom, 8 Dec)
+  await A.unAdded(f)
   let co = await chairCart.locator('.cx').evaluate(A.checkout)
   check('“Buy” puts the chair in the cart; .VIP, opened from the count on its icon, is the cart: the chair by its color, at its price for a visitor, $1,300, with $70 to send it, $1,370 in all', (await p.evaluate(() => document.querySelector('.wf[data-active]')?.dataset.app)) === 'myvip' && JSON.stringify(co.lines.map((l) => [l.name, l.price])) === '[["Workspace, Scuderia Red","$1,300.00"]]' && co.sums.Shipping === '$70.00' && co.sums['Total'] === '$1,370.00', JSON.stringify({ lines: co.lines, sums: co.sums }))
   check('nothing on the chair’s page moved or turned: its name, the price with the shipping and the total, and its row with “Buy” are where they were', (await placesOf()) === placed && (await ownRow()).button === 'Buy' && (await f.locator('.pay-ways').count()) === 0, JSON.stringify({ placed, now: await placesOf() }))

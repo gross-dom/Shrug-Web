@@ -6,6 +6,7 @@ import { carrying, pickUp, type Carry } from './carry'
 import { useWindowName } from './folder-window'
 import { FIXED, dockOf, dropOnDesk, layout, offDock, toDock } from './layout'
 import { dockPoint, minPoint, prefersReducedMotion } from './dom'
+import { CART_PAGE, knock } from './doors'
 import { appThen, nameThen, useThen } from './era'
 import { AppIcon } from './icons'
 import { looks } from './looks'
@@ -153,6 +154,9 @@ export function Dock() {
 
   const launch = (id: AppId) => {
     const win = wm.get().wins[id]
+    // (.VIP with a count on it opens on its cart, wherever it was left: Dom, 8 Dec, "Clicking on this loads a
+    // singular 'cart' page")
+    if (id === 'myvip' && countOf(id) > 0) knock('myvip', CART_PAGE)
     if (!win.open) {
       setHopping(id)
       setTimeout(() => setHopping((h) => (h === id ? null : h)), 760)

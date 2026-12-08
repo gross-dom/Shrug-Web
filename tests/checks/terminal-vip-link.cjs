@@ -83,16 +83,18 @@ exports.vipChecks = async ({ A, browser, BASE, check, shot, arrived }) => {
   await p.click('[data-menu-title="go"]'); await p.waitForTimeout(250)
   await p.locator('[data-menu="go"] [data-menu-item]', { hasText: '.VIP' }).click()
   await p.waitForTimeout(1500)
-  // (three doors to the stores stood along its head until 1 Dec, when the window became a store itself: for
-  // someone the desk does not know it opens on the pane that asks for an address, and with an address given its
-  // store is there, whose three parts are the doors now: there is no way in without one, Dom, 2 Dec. myvip.cjs holds it)
-  const mine = await p.evaluate(() => ({ front: document.querySelector('.wf[data-active]')?.dataset.app ?? null, doors: document.querySelectorAll('.wf[data-app="myvip"] .myvip__door').length, face: document.querySelector('.wf[data-app="myvip"] [data-face]')?.dataset.face ?? null }))
-  await p.locator('.wf[data-app="myvip"] .mv-ask input').fill('kit@example.com')
-  await p.locator('.wf[data-app="myvip"] .mv-ask input').press('Enter')
-  await p.waitForSelector('.wf[data-app="myvip"] .mv-seg [role="tab"]', { timeout: 10000 })
-  mine.parts = await p.evaluate(() => [...document.querySelectorAll('.wf[data-app="myvip"] .mv-seg [role="tab"]')].map((b) => b.textContent.replace(/\s+/g, ' ').trim()).join(' | '))
-  check('desktop: the Go menu’s .VIP opens its window: the pane that asks someone unknown for an address, and with one given its store, whose three parts read Read, Write and Own; no doors to the stores stand along its head', mine.front === 'myvip' && mine.face === 'ask' && mine.doors === 0 && mine.parts === 'Read | Write | Own', JSON.stringify(mine))
-  await p.locator('.wf[data-app="myvip"] .wf__light[data-kind="close"]').click(); await p.waitForTimeout(500)
+  // (it was a store itself from 1 Dec, its three parts the doors to the stores; since Dom's notes of 8 Dec it shows no
+  // things: with nothing in the cart it is the welcome page, its three stores under it, and an address given in Email
+  // or Code there opens Own, "If you do this on the general viewer page, it pops open the 'own' store". myvip.cjs holds it)
+  const mine = await p.evaluate(() => ({ front: document.querySelector('.wf[data-active]')?.dataset.app ?? null, doors: document.querySelectorAll('.wf[data-app="myvip"] .myvip__door').length, face: document.querySelector('.wf[data-app="myvip"] [data-face]')?.dataset.face ?? null, stores: [...document.querySelectorAll('.wf[data-app="myvip"] .mv-hello__app')].map((b) => b.dataset.app).join() }))
+  await p.locator('.wf[data-app="myvip"] .mv-eoc').click()
+  await p.locator('.wf[data-app="myvip"] .mv-eoc__sheet input').fill('kit@example.com')
+  await p.locator('.wf[data-app="myvip"] .mv-eoc__sheet input').press('Enter')
+  await p.waitForTimeout(1200)
+  mine.then = await p.evaluate(() => document.querySelector('.wf[data-active]')?.dataset.app ?? null)
+  check('desktop: the Go menu’s .VIP opens its window, the welcome page with its three stores, Own, Read and WS; an address given in its Email or Code opens Own; no doors to the stores stand along its head', mine.front === 'myvip' && mine.face === 'welcome' && mine.doors === 0 && mine.stores === 'store,books,workspace' && mine.then === 'store', JSON.stringify(mine))
+  // (closed by its own light, wherever Own has come to stand over it)
+  await p.evaluate(() => document.querySelector('.wf[data-app="myvip"] .wf__light[data-kind="close"]')?.click()); await p.waitForTimeout(500)
 
   // A desk kept by the site as it was long ago, with a window it no longer has (a tab left open over a change,
   // then reloaded): the windows the site has come back, the store among them, and nothing comes back for the other

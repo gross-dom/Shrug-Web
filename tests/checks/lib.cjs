@@ -532,6 +532,9 @@ exports.buy = async (frame) => {
   await exports.openCart(page)
   return exports.cartOf(page)
 }
+/** Waits for a product's button to say its own word again after “Added”, which it says for a moment once the thing
+ * is in the cart (Product.tsx). `frame` is the store page's frame. */
+exports.unAdded = (frame) => frame.locator('.ui-own .ui-btn[data-added]').first().waitFor({ state: 'detached', timeout: 5000 }).catch(() => {})
 /** Opens .VIP from its icon in the Dock, on its cart, and waits for the cart's page to have its lines and the
  * window to have stopped moving (a press on the window's close light while it is still on its way lands where the
  * light was). */

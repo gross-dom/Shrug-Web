@@ -54,6 +54,9 @@ const check = (name, ok, detail = '') => {
         label: w.querySelector('.storebar__wallet')?.getAttribute('aria-label') ?? null,
       }
     }, WIN(app))
+  /** The product's button, back to its own word after “Added”, which it says for a moment once the thing is in the
+   * cart (Dom, 8 Dec: nothing opens, and the page that put it there says so at its own button: Product.tsx). */
+  const unAdded = (fr) => fr.locator('.ui-own .ui-btn[data-added]').first().waitFor({ state: 'detached', timeout: 5000 }).catch(() => {})
   /** Where the frame is, and whether what it shows is taller or wider than the window gives it. */
   const inFrame = (p, app) =>
     p.evaluate((W) => {
@@ -246,7 +249,7 @@ const check = (name, ok, detail = '') => {
   const yoursOf = async (p) => {
     const M = WIN('myvip')
     if (!(await p.locator(`${M}[data-open]`).count())) await openApp(p, 'myvip')
-    await p.waitForSelector(`${M} .mv-ask, ${M} #mv-panel, ${M} .storeback`, { timeout: 20000 })
+    await p.waitForSelector(`${M} .mv-hello, ${M} .mv-cart, ${M} .storeback`, { timeout: 20000 })
     if (await p.locator(`${M} .mv-cog`).count()) await p.locator(`${M} .mv-cog`).click()
     else if (!(await p.locator(`${M} .storeback`).count())) await p.evaluate(() => window.shrugDesk.open('yours'))
     await p.waitForSelector(`${M} iframe.storewin__frame`, { timeout: 20000 })
@@ -507,6 +510,7 @@ const check = (name, ok, detail = '') => {
     await p.evaluate(() => localStorage.removeItem('shrug:cart.v1'))
     await p.locator(`${WIN('myvip')} button[aria-label^="Close"]`).click({ force: true })
     await p.waitForTimeout(600)
+    await unAdded(f)
     return `${line.name} | ${line.which} | ${line.price}`
   }
   await A.slideTo(f, 'Museum')
@@ -625,10 +629,11 @@ const check = (name, ok, detail = '') => {
   const tabsBefore = p.context().pages().length
   const cart = await A.buy(f)
   await p.waitForTimeout(600)
+  await unAdded(f)
   at = await inFrame(p, 'store')
   sums = await words(f)
   const stillOwn = await f.locator('.ui-own').first().evaluate(A.row)
-  check('“Own” puts the piece in the cart, and .VIP, opened from the count on its icon (Dom, 8 Dec), is the cart, in front (a window of the desk’s, no tab of the browser’s); the piece’s page behind is as it was, its row with “Own”, no field, no code, and nothing at all of points', (await front(p)) === 'myvip' && (await p.locator('.wf[data-open]').count()) === winsBefore + 1 && p.context().pages().length === tabsBefore && stillOwn.button === 'Own' && !stillOwn.pays && at.over <= 0 && at.wide <= 0 && (await f.locator('.co-head, .co-code, .ui-promo, section.ui-col input:not([type=range])').count()) === 0 && !/points?\b|\bpts\b|code or referral/i.test(sums), JSON.stringify({ stillOwn, at }))
+  check('“Own” puts the piece in the cart, and .VIP, opened from the count on its icon (Dom, 8 Dec), is the cart, in front (a window of the desk’s, no tab of the browser’s); the piece’s page behind is as it was, its row with “Own” again once its moment of “Added” is over, no field, no code, and nothing at all of points', (await front(p)) === 'myvip' && (await p.locator('.wf[data-open]').count()) === winsBefore + 1 && p.context().pages().length === tabsBefore && stillOwn.button === 'Own' && !stillOwn.pays && at.over <= 0 && at.wide <= 0 && (await f.locator('.co-head, .co-code, .ui-promo, section.ui-col input:not([type=range])').count()) === 0 && !/points?\b|\bpts\b|code or referral/i.test(sums), JSON.stringify({ stillOwn, at }))
   const bagged = (await cart.locator('.cx').evaluate(A.checkout)).lines
   await A.toCheckout(cart)
   let co = { ...(await cart.locator('.cx').evaluate(A.checkout)), lines: bagged }
@@ -660,7 +665,7 @@ const check = (name, ok, detail = '') => {
   const straight = await home0(p)
   at = await inFrame(p, 'myvip')
   b = await bar(p, 'myvip')
-  check('.VIP comes to the front on what is theirs, the page behind its cog, with no pack to open first: no strip, no email or code asked for, and the bar has the way back to .VIP’s store at its left and nothing in its middle', (await front(p)) === 'myvip' && at.path === '/vip/store/' && at.search === '?k=yours' && !straight.pack && straight.fields === 0 && b.says === '' && b.name === null && b.back === 'Back to .VIP', JSON.stringify({ at, straight, b }))
+  check('.VIP comes to the front on what is theirs, the page behind its cog, with no pack to open first: no strip, no email or code asked for, and the bar has the way back to .VIP at its left and nothing in its middle (it has no middle since 8 Dec)', (await front(p)) === 'myvip' && at.path === '/vip/store/' && at.search === '?k=yours' && !straight.pack && straight.fields === 0 && !b.says && b.name === null && b.back === 'Back to .VIP', JSON.stringify({ at, straight, b }))
   // The card on it, pressed, is the card's own page: their card, at once, with nothing to tear; and the way back
   await v.locator('a.mc-link').click()
   await v.locator('#stage[data-view="card"]').waitFor({ timeout: 20000 })
@@ -691,7 +696,7 @@ const check = (name, ok, detail = '') => {
   b = await bar(p, 'myvip')
   let home = await words(v, 'body')
   const doors = (await p.locator(`${WIN('myvip')} .myvip__door b`).allInnerTexts()).join(' | ')
-  check('.VIP: their card, what they have, the order from Own and the address they typed there', at.path === '/vip/store/' && at.search === '?k=yours' && b.says === '' && (await v.locator('.mc.m-standard').count()) === 1 && /America Must Win/.test(home) && /1 Example St/.test(home), JSON.stringify({ at, b, home: home.slice(0, 500) }))
+  check('.VIP: their card, what they have, the order from Own and the address they typed there', at.path === '/vip/store/' && at.search === '?k=yours' && !b.says && (await v.locator('.mc.m-standard').count()) === 1 && /America Must Win/.test(home) && /1 Example St/.test(home), JSON.stringify({ at, b, home: home.slice(0, 500) }))
   // (it had a Balance at a glance, and a Points section that said how their points came and went, until 1 Dec)
   check('…and nothing of points: no Balance among what it says at a glance, no Points section, and the emails are “New arrivals”', /^(?:.*\| )?VIP \| Member \| Member since \| \d{4} \| Purchases \| 1 \|/.test(home) && !/Account \||Card \||Investments \|/.test(home) && !/Balance|awarded/i.test(home) && !/points?\b|\bpts\b/i.test(home) && /\| Emails \| New arrivals \|/.test(home) && (await v.locator('.ui-toggle').getAttribute('aria-label')) === 'Emails about new arrivals' && (await v.locator('.pm, .pts-n').count()) === 0, home.slice(0, 700))
   const vip = await v.locator('body').evaluate(() => ({ how: [...document.querySelectorAll('.ui-how h3, .ui-how b, .ui-how dt')].map((x) => x.textContent.trim()).join(' | '), out: [...document.querySelectorAll('button, a')].filter((x) => /sign out|log out/i.test(x.textContent)).length, total: document.querySelector('.mc')?.textContent.replace(/\s+/g, ' ') ?? '' }))
@@ -823,10 +828,14 @@ const check = (name, ok, detail = '') => {
   // the address they have on file, a part to each field
   const bookCart = await A.buy(k)
   await p.waitForTimeout(600)
+  await unAdded(k)
   bookRow = await k.locator('.ui-own').first().evaluate(A.row)
-  const bookCo = await bookCart.locator('.cx').evaluate(A.checkout)
+  // (the cart page first, with its sums, then Check Out, the form: Dom, 8 Dec)
+  const bookSums = (await bookCart.locator('.cx').evaluate(A.checkout)).sums
+  await A.toCheckout(bookCart)
+  const bookCo = { ...(await bookCart.locator('.cx').evaluate(A.checkout)), sums: bookSums }
   const bookAsks = bookCo.fields.filter((x) => !['cardnumber', 'exp-date', 'cvc'].includes(x.name)).map((x) => x.has).join(' | ')
-  check('“Buy” puts the book in the cart and opens .VIP on it; the book’s row is as it was, with nothing to fill in', (await front(p)) === 'myvip' && bookRow.button === 'Buy' && !bookRow.pays && (await k.locator('section.ui-col input').count()) === 0, JSON.stringify(bookRow))
+  check('“Buy” puts the book in the cart, and .VIP, opened from the count on its icon, is the cart; the book’s row is as it was, with nothing to fill in', (await front(p)) === 'myvip' && bookRow.button === 'Buy' && !bookRow.pays && (await k.locator('section.ui-col input').count()) === 0, JSON.stringify(bookRow))
   check('the cart begins with their email and the address they have on file, for $105 ($100 and $5 to send it)', bookAsks === 'riley@example.test | Riley Chen | United States | 1 Example St |  | San Francisco | 94110 | California' && bookCo.button.says === 'Pay $105.00' && bookCo.sums.Shipping === '$5.00', JSON.stringify({ bookAsks, button: bookCo.button }))
   await A.card(bookCart)
   // (.VIP, which the cart is in, goes back to the page behind its cog, where it was; and Read is brought to the front)
@@ -1053,8 +1062,10 @@ const check = (name, ok, detail = '') => {
   await p.locator('.menubar__login').click()
   await p.locator('.account__row', { hasText: 'Open .VIP' }).click()
   await p.waitForTimeout(900)
-  const begun = await p.evaluate((M) => ({ face: document.querySelector(`${M} [data-face]`)?.dataset.face ?? null, part: document.querySelector(`${M} .mv-seg [aria-selected="true"]`)?.dataset.part ?? null, frames: document.querySelectorAll(`${M} iframe`).length }), WIN('myvip'))
-  check('closed and opened again from the desk\'s sheet: .VIP is in front, at its beginning, its store on Read (no longer behind the cog where it was left), and the sheet is put away', (await front(p)) === 'myvip' && (await p.locator('.account').count()) === 0 && begun.face === 'store' && begun.part === 'read' && begun.frames === 0, JSON.stringify({ front: await front(p), begun }))
+  const begun = await p.evaluate((M) => ({ face: document.querySelector(`${M} [data-face]`)?.dataset.face ?? null, frames: document.querySelectorAll(`${M} iframe`).length }), WIN('myvip'))
+  // (its beginning has been the welcome page since Dom's notes of 8 Dec, the cart being empty: "Landing page (nothing
+  // in cart) is just Welcome to .VIP". Until then it was its store, on Read)
+  check('closed and opened again from the desk\'s sheet: .VIP is in front, at its beginning, the welcome page, the cart being empty (no longer behind the cog where it was left), and the sheet is put away', (await front(p)) === 'myvip' && (await p.locator('.account').count()) === 0 && begun.face === 'welcome' && begun.frames === 0, JSON.stringify({ front: await front(p), begun }))
   check('nothing went wrong on the way', A.wrong(t).length === 0, A.wrong(t).join(' | '))
   await p.reload({ waitUntil: 'load' })
   await p.waitForTimeout(1800)
@@ -1082,7 +1093,7 @@ const check = (name, ok, detail = '') => {
   at = await inFrame(p, 'myvip')
   b = await bar(p, 'myvip')
   home = await words(v, 'body')
-  check('logged in there, and named, the frame shows what is theirs at once, with no pack before it: their card with their name on it, and nothing bought yet', at.path === '/vip/store/' && at.search === '?k=yours' && !samHome.pack && b.says === '' && b.wallet === null && !/Balance|points?\b|\bpts\b/i.test(home) && /SAM OKAFOR/i.test(home), JSON.stringify({ at, samHome, b, home: home.slice(0, 300) }))
+  check('logged in there, and named, the frame shows what is theirs at once, with no pack before it: their card with their name on it, and nothing bought yet', at.path === '/vip/store/' && at.search === '?k=yours' && !samHome.pack && !b.says && b.wallet === null && !/Balance|points?\b|\bpts\b/i.test(home) && /SAM OKAFOR/i.test(home), JSON.stringify({ at, samHome, b, home: home.slice(0, 300) }))
   // (…and the name on it stands clear of the card's window, here in the desk's window as on the store's own page: Dom, 1 Dec)
   const samCard = await p.frames().find((fr) => /\/vip\/store\//.test(fr.url()))?.evaluate(INK.room, ['.mc .mc-win', '.mc .mc-win b'])
   check('the name on their card, in the desk’s .VIP window, stands 14 clear of the dashed line of its window at its left and under it, its two lines apart', clear(samCard, 2) && samCard.lines.join(' / ') === 'SAM / OKAFOR', roomOf(samCard))
@@ -1096,7 +1107,7 @@ const check = (name, ok, detail = '') => {
   await p.locator('.menubar__login').click()
   await p.locator('.account__row', { hasText: 'Log Out' }).click()
   await p.waitForTimeout(1500)
-  check('logged out from the desk: the stores have no balance, as they had none; .VIP is the pane that asks someone it does not know for an address, and the page behind its cog is the door again', (await bar(p, 'store')).wallet === null && (await bar(p, 'myvip')).wallet === null && (await p.locator(`${WIN('myvip')} .mv-ask`).count()) === 1 && (await v.locator('.ui-door').count()) === 1, JSON.stringify({ store: await bar(p, 'store'), myvip: await bar(p, 'myvip') }))
+  check('logged out from the desk: the stores have no balance, as they had none; .VIP is the welcome page again (Dom, 8 Dec), and the page behind its cog is the door again', (await bar(p, 'store')).wallet === null && (await bar(p, 'myvip')).wallet === null && (await p.locator(`${WIN('myvip')} .mv-hello`).count()) === 1 && (await v.locator('.ui-door').count()) === 1, JSON.stringify({ store: await bar(p, 'store'), myvip: await bar(p, 'myvip') }))
   check('nothing went wrong on the way (.VIP)', A.wrong(t).length === 0, A.wrong(t).join(' | '))
   await t.ctx.close()
 
@@ -1247,6 +1258,7 @@ const check = (name, ok, detail = '') => {
   await A.slideTo(f, 'Acrylic')
   const lpCart = await A.buy(f)
   await p.waitForTimeout(600)
+  await unAdded(f)
   const free = await words(f)
   const lpRow = await f.locator('.ui-own').first().evaluate(A.row)
   const lpCo = await lpCart.locator('.cx').evaluate(A.checkout)
@@ -1303,6 +1315,7 @@ const check = (name, ok, detail = '') => {
   await A.slideTo(f, 'Acrylic')
   // (nowhere on file: the cart asks where it goes, beginning under their own name, and says what it will charge)
   const lpPayCart = await A.buy(f)
+  await A.toCheckout(lpPayCart)
   const lpAsks = await lpPayCart.locator('.cx').evaluate(A.checkout)
   check('with nowhere on file to send it, the cart asks where it goes, beginning under their own name, and is for the piece’s price, $150', lpAsks.button.says === 'Pay $150.00' && lpAsks.fields.find((x) => x.name === 'name')?.has === 'Jordan Avery' && lpAsks.fields.find((x) => x.name === 'address-line1')?.has === '', JSON.stringify(lpAsks.fields.slice(0, 4)))
   await A.address(lpPayCart)
@@ -1332,6 +1345,7 @@ const check = (name, ok, detail = '') => {
   // (a visitor is asked nothing on the piece's page: Dom, 2 Dec, "Remove your name and email for the receipt on this
   // page. We can ask in the next step". The cart is that step, and asks them as Stripe's page does)
   const visCart = await A.buy(f)
+  await A.toCheckout(visCart)
   at = await inFrame(p, 'store')
   const visAsks = await visCart.locator('.cx').evaluate(A.checkout)
   check('a visitor is asked nothing on the piece’s page; the cart begins with nothing of theirs (no email, no name), for the price, $340', (await f.locator('section.ui-col input:not([type=range]), .ui-pair').count()) === 0 && at.over <= 0 && at.wide <= 0 && visAsks.fields[0].has === '' && visAsks.fields.find((x) => x.name === 'name').has === '' && visAsks.button.says === 'Pay $340.00', JSON.stringify(visAsks.fields.slice(0, 2)))
@@ -1347,8 +1361,10 @@ const check = (name, ok, detail = '') => {
   check('the order goes where the cart was told, and is of the framed one by its whole name, "Becoming Steve Jobs, Museum", at $340', /Ship to \| Casey Morgan/.test(paid) && /Becoming Steve Jobs, Museum \| \$340\.00/.test(paid) && !/Framed/.test(paid), paid)
   await visCart.locator('.cx-vip').click()
   await p.waitForTimeout(1500)
-  const viewing = await p.evaluate((W) => document.querySelector(`${W} .mv-as__who`)?.textContent ?? null, WIN('myvip'))
-  check('“Go to my VIP” is .VIP, in front, viewing as the address that paid', (await front(p)) === 'myvip' && viewing === 'casey@example.test', String(viewing))
+  // (it showed .VIP viewing as the address that paid until 8 Dec, when .VIP stopped showing the stores’ things: what
+  // is theirs is behind its cog now, and their payment has logged them in to it)
+  const viewing = await p.evaluate((W) => ({ face: document.querySelector(`${W} [data-face]`)?.dataset.face ?? null, back: document.querySelector(`${W} .storeback`)?.textContent.trim() ?? null }), WIN('myvip'))
+  check('“Go to my VIP” is .VIP, in front, on what is theirs behind its cog, with the way back to .VIP', (await front(p)) === 'myvip' && viewing.face === 'settings' && viewing.back === 'Back to .VIP', JSON.stringify(viewing))
   await p.evaluate(() => window.shrugDesk.open('yours'))
   await p.waitForSelector(`${WIN('myvip')} .mv-settings:not([hidden]) iframe.storewin__frame`, { timeout: 20000 })
   await p.waitForTimeout(2500)
@@ -1631,19 +1647,17 @@ const check = (name, ok, detail = '') => {
       }, sel)
     const own = await segOf(fp, `${WIN('store')} .storebar [role=tablist]`)
     check('Own’s bar has one control of three parts in the middle of the window: Cinematic, Gallery and Catalog, as tabs, Cinematic picked to begin with, the keyboard given only the picked one', own?.is === 'tablist' && own.tabs === 'Cinematic* | Gallery | Catalog' && Math.abs(own.mid) <= 2 && own.stops === '0,-1,-1', JSON.stringify(own))
-    // (the same control as My VIP's Read | Write | Own: the same element and the same rules, read off both)
-    await openApp(fp, 'myvip')
-    await fp.waitForSelector(`${WIN('myvip')} .mv-ask, ${WIN('myvip')} .storeparts`, { timeout: 20000 })
-    // (.VIP has no way in without an address: one is given, Dom, 2 Dec)
-    if (await fp.locator(`${WIN('myvip')} .mv-ask`).count()) await fp.locator(`${WIN('myvip')} .mv-ask input`).fill('kit@example.com')
-    if (await fp.locator(`${WIN('myvip')} .mv-ask`).count()) await fp.keyboard.press('Enter')
-    await fp.waitForSelector(`${WIN('myvip')} .storeparts`, { timeout: 20000 })
-    const theirs = await segOf(fp, `${WIN('myvip')} .storeparts`)
-    check('it is .VIP’s control of three parts, the same element drawn by the same rules: its track, its lit part, its words and its height', own.cls && theirs?.cls && own.track === theirs.track && own.lit === theirs.lit && own.label === theirs.label && own.tall === theirs.tall, JSON.stringify({ own, theirs }))
+    // (the same control as Read's Home | Catalog: the same element and the same rules, read off both. It was .VIP's
+    // Read | Write | Own until 8 Dec, when .VIP stopped showing the stores' things: Dom, "No longer browse products
+    // inside the VIP app")
+    await openApp(fp, 'books')
+    await fp.waitForSelector(`${WIN('books')} .ss-window__bar [role=tablist]`, { timeout: 20000 })
+    const theirs = await segOf(fp, `${WIN('books')} .ss-window__bar [role=tablist]`)
+    check('it is Read’s control of parts, the same element drawn by the same rules: its track, its lit part, its words and its height', own.cls && theirs?.cls && own.track === theirs.track && own.lit === theirs.lit && own.label === theirs.label && own.tall === theirs.tall, JSON.stringify({ own, theirs }))
     {
       // (Dom, 2 Dec: "Use the glass style switcher within apps that Apple has, rather than solid opacity throughout apps")
-      const vipGlass = await fp.locator(`${WIN('myvip')} .storeparts`).evaluate(A.glass)
-      check('.VIP’s control is Apple’s glass control: clear glass with its rim and shadow, the chosen part, Read, a lighter capsule of glass under it that slides, and every word on it at 4.5:1 over black, white and a bright picture', A.isGlass(vipGlass) && vipGlass.chosen === 'Read', JSON.stringify(vipGlass))
+      const readGlass = await fp.locator(`${WIN('books')} .ss-window__bar [role=tablist]`).evaluate(A.glass)
+      check('Read’s control is Apple’s glass control: clear glass with its rim and shadow, the chosen part, Home, a lighter capsule of glass under it that slides, and every word on it at 4.5:1 over black, white and a bright picture', A.isGlass(readGlass) && readGlass.chosen === 'Home', JSON.stringify(readGlass))
     }
     // (Own brought to the front again from the Dock)
     await openApp(fp, 'store')
@@ -1983,6 +1997,7 @@ const check = (name, ok, detail = '') => {
       await lp.waitForTimeout(500)
       const piece = { ...(await page('.ui-name h1')), words: await lf.locator('.ui-slide__words').evaluate((el) => getComputedStyle(el).color), row: await ownRow(lf), rail: await lf.locator('.ui-rail').evaluate((el) => getComputedStyle(el.querySelector('a span:last-child')).color), ways: await lf.locator('.ui-ways').evaluate(A.glass) }
       const lcart = await A.buy(lf)
+      await A.toCheckout(lcart)
       await lp.waitForTimeout(500)
       const checkout = await lcart.locator('body').evaluate(() => { const ui = document.querySelector('.ui'); return { ground: getComputedStyle(ui).backgroundColor, el: { ground: getComputedStyle(document.querySelector('.cx-group')).backgroundColor, words: getComputedStyle(document.querySelector('.cx-head')).color } } })
       const wrong = A.wrong(lt)
@@ -2145,7 +2160,7 @@ const check = (name, ok, detail = '') => {
   {
     const KEPT = A.kept('collection', 'PRIVATE_COLLECTION')
     /** Own, opened on the piece in the collection, for whoever `before` makes the desk know (nobody, by default). */
-    // (`given`: an address given to .VIP's pane first, in the same page: it is kept in memory for the page's life
+    // (`given`: an address given to .VIP's Email or Code first, in the same page, which opens Own (Dom, 8 Dec): it is kept in memory for the page's life
     // and nowhere else, os/forwhom.ts. It was put in the tab's storage here until Dom's note of 2 Dec, "Hard refresh
     // should clear who I'm viewing as")
     const keptPage = async (before, given) => {
@@ -2155,9 +2170,10 @@ const check = (name, ok, detail = '') => {
       kt.page.on('request', (r) => r.method() === 'POST' && posted.push(r.url()))
       if (given) {
         await kt.page.goto(BASE + '?still&empty&open=vip', { waitUntil: 'load' })
-        await kt.page.locator(`${WIN('myvip')} .mv-ask input`).fill(given)
+        await kt.page.locator(`${WIN('myvip')} .mv-eoc`).click()
+        await kt.page.locator(`${WIN('myvip')} .mv-eoc__sheet input`).fill(given)
         await kt.page.keyboard.press('Enter')
-        await kt.page.waitForSelector(`${WIN('myvip')} #mv-panel`, { timeout: 20000 })
+        await kt.page.waitForSelector(`${WIN('store')}[data-open]`, { timeout: 20000 })
         await openApp(kt.page, 'store')
       } else await kt.page.goto(BASE + '?still&empty&open=artstore', { waitUntil: 'load' })
       const kf = frameOf(kt.page, 'store')
