@@ -156,7 +156,12 @@ const round = async (p) => {
   // (sampled from the start: at every moment a slide is wholly there, and there are never more than two)
   await p.evaluate(() => {
     window.__seen = { least: 1, most: 0, samples: 0, playing: 0 }
+    // (and when each slide became the one in front, by the page's own clock: how long one stays is measured in
+    // the page, so that a slow machine running the check does not shorten it)
+    window.__turns = []
     window.__seenTimer = setInterval(() => {
+      const key = document.querySelector('.reel')?.getAttribute('data-reel') ?? null
+      if (key && window.__turns[window.__turns.length - 1]?.key !== key) window.__turns.push({ key, at: performance.now() })
       const slides = [...document.querySelectorAll('.reel__slide')]
       const shown = slides.map((el) => Number(getComputedStyle(el).opacity))
       window.__seen.least = Math.min(window.__seen.least, Math.max(0, ...shown))
@@ -194,11 +199,12 @@ const round = async (p) => {
   s = await reel(p)
   const picture1 = s.key
   check('as the clip ends, one of Wallpapers\' pictures is faded in over it: the one fetched ahead, drawn whole', one && s.kind === 'picture' && s.drawn && s.pictures.includes(ahead[0]), JSON.stringify({ key: s.key, pictures: s.pictures, ahead }))
-  const at1 = Date.now()
-  const two = await until(p, `^wall:(?!${picture1.slice(5).replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}$)`, 6000)
-  const stayed = (Date.now() - at1) / 1000
+  const two = await until(p, `^wall:(?!${picture1.slice(5).replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}$)`, 8000)
   const picture2 = await keyOf(p)
-  check('a picture stays its time (two seconds here) and the next comes by itself', two && picture2 !== picture1 && stayed > 1.2 && stayed < 5.5, `${picture1} for ${stayed.toFixed(1)} s, then ${picture2}`)
+  const turns = await p.evaluate(() => window.__turns)
+  const n1 = turns.findIndex((t) => t.key === picture1)
+  const stayed = n1 >= 0 && turns[n1 + 1] ? (turns[n1 + 1].at - turns[n1].at) / 1000 : -1
+  check('a picture stays its time (two seconds here) and the next comes by itself', two && picture2 !== picture1 && stayed > 1.5 && stayed < 4.5, `${picture1} for ${stayed.toFixed(1)} s, then ${picture2}; ${turns.map((t) => `${t.key} at ${(t.at / 1000).toFixed(1)}`).join(', ')}`)
   const other = await until(p, '^sky:', 12000)
   const nowPlays = await playing(p)
   s = await reel(p)

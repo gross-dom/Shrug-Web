@@ -99,17 +99,21 @@ function Show({ first }: { first: string }) {
         }}
       >
         <Pic key={seen.wall.src} className="wpi-stage__pic" src={seen.wall.src} alt={seen.wall.says} decoding="async" draggable={false} />
-        <button type="button" className="wpi-round prev" aria-label="Previous wallpaper" onClick={() => step(-1)}>
-          <ChevronLeft size={22} strokeWidth={2.2} aria-hidden />
-        </button>
-        <button type="button" className="wpi-round next" aria-label="Next wallpaper" onClick={() => step(1)}>
-          <ChevronRight size={22} strokeWidth={2.2} aria-hidden />
-        </button>
       </div>
       <div className="wpi-foot">
-        <p className="wpi-foot__count" aria-live="polite">
-          {seen.shelf.title} · {seen.n + 1} of {seen.shelf.walls.length}
-        </p>
+        {/* (the arrows stand at either side of which of how many it is, under the picture and never on it: a
+            picture with words printed on it runs to the screen's edges, where an arrow would cover them) */}
+        <div className="wpi-turn">
+          <button type="button" className="wpi-round prev" aria-label="Previous wallpaper" onClick={() => step(-1)}>
+            <ChevronLeft size={22} strokeWidth={2.2} aria-hidden />
+          </button>
+          <p className="wpi-foot__count" aria-live="polite">
+            {seen.shelf.title} · {seen.n + 1} of {seen.shelf.walls.length}
+          </p>
+          <button type="button" className="wpi-round next" aria-label="Next wallpaper" onClick={() => step(1)}>
+            <ChevronRight size={22} strokeWidth={2.2} aria-hidden />
+          </button>
+        </div>
         {link && (
           <div className="wpi-own">
             <p className="wpi-own__says">
