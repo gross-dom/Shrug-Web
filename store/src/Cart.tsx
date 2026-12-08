@@ -594,6 +594,13 @@ function StripeFields({ stripeKey, rehearsal, backend, cents, ships, visiting, e
   useEffect(() => {
     group.current?.update({ amount: cents })
   }, [cents])
+  // (the window turned light or dark with the cart open: Stripe's pieces are dressed again, as the page now is, and
+  // keep what is in them. Left as they were, they were a dark form on a white page, or a pale one on black)
+  useEffect(() => {
+    const again = new MutationObserver(() => group.current?.update({ appearance: dressOf(probe.current).appearance }))
+    again.observe(document.documentElement, { attributes: true, attributeFilter: ['data-look'] })
+    return () => again.disconnect()
+  }, [])
 
   take.current = async (rehearsing) => {
     const elements = group.current
@@ -638,7 +645,10 @@ function StripeFields({ stripeKey, rehearsal, backend, cents, ships, visiting, e
     <>
       {/* (one of the page's own fields, out of sight, which Stripe's pieces are dressed from) */}
       <span className="cx-probe" ref={probe} aria-hidden="true">
-        <input className="cx-in" tabIndex={-1} readOnly placeholder="probe" />
+        {/* (in the box the page's fields are drawn in: the ground and the corners are the box's, not the field's) */}
+        <span className="cx-group">
+          <input className="cx-in" tabIndex={-1} readOnly placeholder="probe" />
+        </span>
         <p className="cx-said">probe</p>
       </span>
       {box(<p className="cx-head">{ships ? FIELDS.contact.heading : 'Contact information'}</p>, mailBox)}

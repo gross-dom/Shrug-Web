@@ -52,6 +52,10 @@ interface Place {
   section: Section
   /** The product on screen, in the store. */
   product: string | null
+  /** Its page opens on the way it is sold that this product is, and not where a piece's page begins, at VIP: it was
+   * come to by View, from a slideshow (Slideshow.tsx; Dom, 8 Dec: "the product page with acrylic auto selected").
+   * It is not in the address: a page opened by its address begins where it always did. */
+  onWay?: boolean
 }
 
 /** Where an address says the page is: /store/?p=<id> is a product, and ?s=yours is My VIP. (An old link to ?s=updates lands on the store.) */
@@ -484,9 +488,10 @@ export function App() {
         <YoursView shop={all!} phone={phone} backend={backend} onChange={load} onSignOut={signout} />
       ) : product ? (
         // (made afresh for each thing, but not for the other way an art piece is sold: its page is turned to that by its slider, and keeps where the slider is)
-        <ProductView key={`${waysOf(shop.products, product)[0]?.id ?? product.id}:${outs}`} shop={shop} visiting={visiting} product={product} phone={phone} backend={backend} go={go} onPlaced={placed} />
+        <ProductView key={`${waysOf(shop.products, product)[0]?.id ?? product.id}:${outs}`} shop={shop} visiting={visiting} product={product} onWay={place.onWay} phone={phone} backend={backend} go={go} onPlaced={placed} />
       ) : shown ? (
-        <Slideshow key={shown.id} product={shown} onClose={() => move({ section: 'store', product: null })} />
+        // (View: the thing's own page, on the way this slideshow is of)
+        <Slideshow key={shown.id} product={shown} ways={waysOf(shop.products, shown)} onView={() => move({ section: 'store', product: shown.id, onWay: true })} onClose={() => move({ section: 'store', product: null })} />
       ) : (
         <Display shop={shop} phone={phone} face={dress.face} open={(id) => go({ view: 'product', id })} show={(id) => move({ section: 'store', product: SHOW + id })} />
       )

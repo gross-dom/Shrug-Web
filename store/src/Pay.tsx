@@ -260,18 +260,35 @@ function groundOf(el: Element | null): number[] {
 }
 const light = (c: number[]) => (0.2126 * c[0]! + 0.7152 * c[1]! + 0.0722 * c[2]!) / 255
 
+/** How far apart two grounds are to the eye, from 0 (the same) to 1 (black on white). */
+const apart = (a: number[], b: number[]) => Math.abs(light(a) - light(b))
+
 /** Stripe's pieces dressed as the page's own fields are (its Appearance API), read from the page as they are
- * made: one of the page's fields, drawn out of sight (`probe`), gives the fields' ground, ink, corners, height
- * and type; the page's ground says whether Stripe starts from its dark dress or its pale one; the page's note
- * gives the colour things that are wrong are said in. So the cart, light or dark, is followed with nothing more
- * said here. Stripe's labels sit over its fields, as the cart's own labels do (`labels: 'above'`). */
+ * made: one of the page's fields, drawn out of sight in the box the page draws its fields in (`probe`), gives the
+ * fields' ground, ink, corners, height and type; the page's ground says whether Stripe starts from its dark dress
+ * or its pale one; the page's note gives the colour things that are wrong are said in. So the cart, light or dark,
+ * is followed with nothing more said here. Stripe's labels sit over its fields, as the cart's own labels do
+ * (`labels: 'above'`).
+ *
+ * The ground and the corners are read from the field and from the boxes round it, the nearest that has one: the
+ * cart's fields are clear and square, and it is their group that is filled and rounded, so a field read by itself
+ * gave Stripe the page's own ground and no corners: boxes that could not be seen (Dom, 8 Dec: "The boxes here
+ * aren't easily viewed on light mode"). And a field is never left with nothing to see it by: where its ground is
+ * all but the page's, it is given a quiet edge. */
 export function dressOf(probe: HTMLElement | null) {
   const input = probe?.querySelector('input')
   const note = probe?.querySelector('p')
   if (!probe || !input) return { appearance: { theme: 'stripe', labels: 'above' }, fonts: [] }
   const ground = groundOf(probe.parentElement)
   const field = getComputedStyle(input)
-  const fieldGround = rgbaOf(field.backgroundColor)
+  let fieldGround: [number, number, number, number] | null = null
+  let corners = ''
+  for (let at: Element | null = input; at && at !== probe; at = at.parentElement) {
+    const drawn = getComputedStyle(at)
+    const its = rgbaOf(drawn.backgroundColor)
+    if (!fieldGround && its && its[3] > 0) fieldGround = its
+    if (!corners && parseFloat(drawn.borderTopLeftRadius) > 0) corners = drawn.borderTopLeftRadius
+  }
   const fill = fieldGround ? over(fieldGround, ground) : ground
   const ink = rgbaOf(field.color) ?? [0, 0, 0, 1]
   const placeholder = rgbaOf(getComputedStyle(input, '::placeholder').color) ?? ink
@@ -279,7 +296,7 @@ export function dressOf(probe: HTMLElement | null) {
   const dark = light(ground) < 0.5
   const tall = input.offsetHeight || 44
   const size = parseFloat(field.fontSize) || 15
-  const radius = field.borderTopLeftRadius || '12px'
+  const radius = corners || '12px'
   const family = field.fontFamily
   // A face the page loads for itself (Inter, here) is handed to Stripe by its file, where the page says where it is
   const first = family.split(',')[0]!.trim().replace(/^['"]|['"]$/g, '')
@@ -298,6 +315,8 @@ export function dressOf(probe: HTMLElement | null) {
   const inkHex = hex(over(ink, fill))
   const softHex = hex(over(placeholder, fill))
   const dangerHex = hex(over(danger, ground))
+  // (a ground that is all but the page's is not a box anyone can see: an edge, a little of the ink over the ground)
+  const edge = apart(fill, ground) < 0.04 ? `inset 0 0 0 1px ${hex(over([ink[0], ink[1], ink[2], 0.22], ground))}` : 'none'
   return {
     fonts: fonts.slice(0, 4),
     appearance: {
@@ -320,12 +339,12 @@ export function dressOf(probe: HTMLElement | null) {
       },
       rules: {
         // (no second border or box round Stripe's fields: the page's own have none, only their ground)
-        '.Input': { border: 'none', boxShadow: 'none', backgroundColor: fieldHex, paddingTop: `${Math.max(8, Math.round((tall - size * 1.3) / 2) - 4)}px`, paddingBottom: `${Math.max(8, Math.round((tall - size * 1.3) / 2) - 4)}px` },
+        '.Input': { border: 'none', boxShadow: edge, backgroundColor: fieldHex, paddingTop: `${Math.max(8, Math.round((tall - size * 1.3) / 2) - 4)}px`, paddingBottom: `${Math.max(8, Math.round((tall - size * 1.3) / 2) - 4)}px` },
         '.Input:focus': { boxShadow: `inset 0 0 0 2px ${inkHex}`, outline: 'none' },
         '.Input--invalid': { boxShadow: `inset 0 0 0 1.5px ${dangerHex}`, color: inkHex },
         '.Label': { color: softHex, fontSize: '13px' },
         '.Error': { color: dangerHex, fontSize: '12.5px' },
-        '.Tab, .Block, .PickerItem': { border: 'none', boxShadow: 'none', backgroundColor: fieldHex },
+        '.Tab, .Block, .PickerItem': { border: 'none', boxShadow: edge, backgroundColor: fieldHex },
         '.Tab--selected, .PickerItem--selected': { boxShadow: `inset 0 0 0 2px ${inkHex}` },
       },
     },

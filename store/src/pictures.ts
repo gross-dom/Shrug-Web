@@ -79,7 +79,8 @@ const SIZES: Record<string, number[][]> = {
   'art-on-acrylic': [[608, 1440, 1800, 1920], [760, 1800, 1012, 2400], [760, 1800, 1013, 2400], [760, 1800, 1183, 2400]],
   // (the five pieces, as Dom supplied them on 26 Nov: each a product shot on white, a close look at it, and
   // the artwork itself, flat and whole. A fourth of Becoming Steve Jobs and of Tesla Flying is each framed, on
-  // a shelf, as he supplied them on 1 Dec, evening: assets/art-framed)
+  // a shelf, as he supplied them on 1 Dec, evening: assets/art-framed. The close look, each one's second file, is
+  // kept and no longer shown: `PIECES`, below)
   'art-america-must-win': [[760, 1254, 1254], [760, 840, 840], [681, 1614, 1800, 2152]],
   'art-becoming-steve-jobs': [[760, 1254, 1254], [760, 800, 800], [608, 1440, 1800, 1920], [760, 1800, 1012, 2400]],
   'art-outatime': [[760, 1254, 1254], [728, 728, 728], [760, 1800, 1012, 2400]],
@@ -306,13 +307,23 @@ export function pagesOf(shots: Shot[]): Shot[][] {
 // the two ways it is sold. Each stop has its own pictures, declared here, a piece to a line:
 //   VIP      the artwork itself, flat and whole (`artwork`), on a ground of its own colours, itself out of
 //            focus (Dom, 30 Nov: "Use the coloured backgrounds with the gradient as the primary photo")
-//   Acrylic  the piece on acrylic (`acrylic`): its product shot first, whole on a tile of its own white, then
-//            the close looks at it, which fill whatever shows them; and the artwork last
-//   Museum   the piece framed (`museum`): each a photograph with a page to itself, with what it shows; and the
-//            artwork last. One of the piece where it stands is shown whole, as it was taken; one of the piece
-//            by itself on a plain wall, with wall to spare all round it, fills whatever shows it (`fills`)
+//   Acrylic  the piece on acrylic (`acrylic`): its product shot, whole on a tile of its own white (and any
+//            photograph of it after that fills whatever shows it)
+//   Museum   the piece framed (`museum`): each a photograph with a page to itself, with what it shows. One of
+//            the piece where it stands is shown whole, as it was taken; one of the piece by itself on a plain
+//            wall, with wall to spare all round it, fills whatever shows it (`fills`)
 // A stop a piece has no photograph for shows the artwork and nothing else: never the piece on acrylic under
-// Museum, nor a frame under Acrylic. Each picture is named by the number in its file's name, which is the
+// Museum, nor a frame under Acrylic.
+//
+// No picture of a piece is shown twice, at a stop or from one to the next (Dom, 8 Dec: "Many products, including
+// 'Becoming Steve Jobs' show the same image multiple times at different views… Please fix and improve for all
+// products, even if that means just showing the product once/twice if we only have the acrylic mockup and the
+// full screen image"). Until then the artwork was the last picture of Acrylic and of Museum as well as VIP's own,
+// and each of the first five had a "close look" on acrylic, which is the artwork again, cut closer: the same
+// picture three times over. Now the artwork is VIP's, the piece on acrylic is Acrylic's and the piece framed is
+// Museum's, each once; the close looks are not shown (their files are kept); and where the pictures are gone
+// through in one row (a phone's page of a piece, `shotsOf`; Own's slideshow, `showOf` in Slideshow.tsx) it is the
+// artwork, then that way's own, each once. Each picture is named by the number in its file's name, which is the
 // order it came in (the five of 26 Nov: the product shot, the close look, the artwork; the sixth, of 1 Dec:
 // "Main Image", the artwork, and "Framed"; the framed photographs of the evening of 1 Dec after those). A
 // photograph that arrives is made ready with `python3 -I tools/store-pictures.py --from <its number>`, given
@@ -333,18 +344,19 @@ interface Piece {
   slug: string
   /** Which of them is the artwork itself. */
   artwork: number
-  /** Which are of it on acrylic: the product shot on white first, then close looks. */
+  /** Which are of it on acrylic: the product shot on white first, then any other photograph of it so. (Not the
+   * "close look" that came with the first five, their second file: it is the artwork again, cut closer.) */
   acrylic: number[]
   /** Which are of it framed: each with what it shows, as it is said after the piece's name ("framed, on a
    * shelf"), and whether it is one that fills whatever shows it (the piece by itself, with room all round). */
   museum: { file: number; shows: string; fills?: boolean }[]
 }
 const PIECES: Piece[] = [
-  { name: 'America Must Win', slug: 'art-america-must-win', artwork: 3, acrylic: [1, 2], museum: [] },
-  { name: 'Becoming Steve Jobs', slug: 'art-becoming-steve-jobs', artwork: 3, acrylic: [1, 2], museum: [{ file: 4, shows: 'framed, on a shelf' }] },
-  { name: 'Outatime', slug: 'art-outatime', artwork: 3, acrylic: [1, 2], museum: [] },
-  { name: 'Return of the Jedi', slug: 'art-return-of-the-jedi', artwork: 3, acrylic: [1, 2], museum: [] },
-  { name: 'Tesla Flying', slug: 'art-tesla-flying', artwork: 3, acrylic: [1, 2], museum: [{ file: 4, shows: 'framed, on a shelf' }] },
+  { name: 'America Must Win', slug: 'art-america-must-win', artwork: 3, acrylic: [1], museum: [] },
+  { name: 'Becoming Steve Jobs', slug: 'art-becoming-steve-jobs', artwork: 3, acrylic: [1], museum: [{ file: 4, shows: 'framed, on a shelf' }] },
+  { name: 'Outatime', slug: 'art-outatime', artwork: 3, acrylic: [1], museum: [] },
+  { name: 'Return of the Jedi', slug: 'art-return-of-the-jedi', artwork: 3, acrylic: [1], museum: [] },
+  { name: 'Tesla Flying', slug: 'art-tesla-flying', artwork: 3, acrylic: [1], museum: [{ file: 4, shows: 'framed, on a shelf' }] },
   { name: 'An Extraordinary Life', slug: 'art-an-extraordinary-life', artwork: 1, acrylic: [], museum: [{ file: 2, shows: 'framed, on a shelf' }, { file: 3, shows: 'framed, on a wall', fills: true }] },
   // (the pieces that came after the six, shared/new-art.ts: each its artwork and nothing else, so that every stop
   // of its page shows the artwork, as the three with no photograph of them framed do at Museum)
@@ -358,7 +370,7 @@ const atStops = (piece: Piece): Record<Stop, Shot[]> => {
   const artwork: Shot[] = flat ? [{ ...flat, alone: true, soft: true, alt: `${piece.name}: the artwork` }] : []
   const acrylic = piece.acrylic.flatMap((n, nth): Shot[] => {
     const shot = files[n - 1]
-    return !shot ? [] : nth === 0 ? [{ ...shot, ground: '#fdfdfd', alt: `${piece.name}, on acrylic` }] : [{ ...shot, fills: true, alt: `${piece.name}, on acrylic: a close look` }]
+    return !shot ? [] : nth === 0 ? [{ ...shot, ground: '#fdfdfd', alt: `${piece.name}, on acrylic` }] : [{ ...shot, fills: true, alt: `${piece.name}, on acrylic: picture ${nth + 1}` }]
   })
   const museum = piece.museum.flatMap(({ file, shows, fills }): Shot[] => {
     const shot = files[file - 1]
@@ -367,7 +379,8 @@ const atStops = (piece: Piece): Record<Stop, Shot[]> => {
     // copy, which the browser, told only how wide the tile is, would otherwise choose where a screen is not dense)
     return [fills ? { ...shot, fills: true, set: shot.set?.split(', ').slice(1).join(', '), alt: `${piece.name}, ${shows}` } : { ...shot, alone: true, alt: `${piece.name}, ${shows}` }]
   })
-  return { VIP: artwork, Acrylic: [...acrylic, ...artwork], Museum: [...museum, ...artwork] }
+  // (each stop has its own and nothing of another's; one with none of its own has the artwork)
+  return { VIP: artwork, Acrylic: acrylic.length ? acrylic : artwork, Museum: museum.length ? museum : artwork }
 }
 /** …of every piece, by its name in small letters. */
 const STOPS: Record<string, Record<Stop, Shot[]> | undefined> = Object.fromEntries(PIECES.map((piece) => [piece.name.toLowerCase(), atStops(piece)]))
@@ -579,11 +592,12 @@ function builtShots(product: Named & Pick<Product, 'picture' | 'pictures'>): Sho
   const color = chairOf(product)
   // An art piece is sold two ways, each a product ("America Must Win, Museum"), and each has the pictures of
   // its own way: the artwork first, as a page that shows them in a row opens on it (the phone's), and then the
-  // photographs of the piece made that way. Never the other way's: a frame is not shown as the piece on acrylic
+  // photographs of the piece made that way, each once. Never the other way's: a frame is not shown as the piece
+  // on acrylic
   const piece = color ? undefined : stopsFor(product)
   if (piece) {
     const way = piece[finishOf({ kind: 'Art', name: product.name }) ?? 'Acrylic']
-    return [...way.filter((shot) => shot.soft), ...way.filter((shot) => !shot.soft)]
+    return [...piece.VIP, ...way.filter((shot) => !shot.soft)]
   }
   const ours = color ? chair(color) : KEPT[product.name.trim().toLowerCase()]
   if (ours?.length) return ours

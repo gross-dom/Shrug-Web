@@ -2380,6 +2380,36 @@ html[data-tint] .co-select {
   animation: fade 0.24s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
 }
 
+/* (a thing on a plain ground is whole in the window, on that ground: Slideshow.tsx) */
+.ui-show__pic img[data-whole] {
+  object-fit: contain;
+}
+
+/* (…and where that ground is pale, the window is that ground and nothing is laid over it: the picture stands
+   between the window's bar and the words, clear of both, and the words are dark, as on a page. The arrows and the
+   way back keep their dark glass, which is read on white too) */
+.ui-show[data-pale] {
+  --text: #1d1d1f;
+  --text-2: rgba(0, 0, 0, 0.72);
+  --text-3: rgba(0, 0, 0, 0.56);
+  color-scheme: light;
+}
+
+.ui-show[data-pale] .ui-show__pic img[data-whole] {
+  top: 60px;
+  bottom: 100px;
+  height: calc(100% - 160px);
+}
+
+.ui-show[data-pale] .ui-show__pic::after {
+  content: none;
+}
+
+.ui-show[data-pale] .ui-show__name,
+.ui-show[data-pale] .ui-own__says {
+  text-shadow: none;
+}
+
 /* (the shade: a little at the head, under the window's bar, and more at the foot, under the words) */
 .ui-show__pic::after {
   content: '';
@@ -2461,12 +2491,20 @@ html[data-look='light'] .ui-show__pic .ui-round {
   text-shadow: 0 1px 12px rgba(0, 0, 0, 0.45);
 }
 
-/* (Own is the white button on a picture in either look) */
+/* (View is the white button on a picture in either look) */
 .ui-show .ui-btn.plain:not(.off),
 html[data-look='light'] .ui-show .ui-btn.plain:not(.off) {
   background: #fff;
   color: #141414;
   box-shadow: 0 6px 18px -6px rgba(0, 0, 0, 0.45);
+}
+
+/* (…and on a pale ground the dark one, as the light look's button is) */
+.ui-show[data-pale] .ui-btn.plain:not(.off),
+html[data-look='light'] .ui-show[data-pale] .ui-btn.plain:not(.off) {
+  background: #1d1d1f;
+  color: #fff;
+  box-shadow: none;
 }
 
 .ui-shop.catalog .ui-prod-cap b {

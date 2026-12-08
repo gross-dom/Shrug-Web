@@ -165,7 +165,7 @@ const railEnds = (row: HTMLElement) => {
   row.toggleAttribute('data-more-after', row.scrollLeft < row.scrollWidth - row.clientWidth - 1)
 }
 
-export function ProductView({ shop, visiting, product, phone, backend, go, onPlaced }: { shop: Shop; /** Nobody is signed in: everything is shown, and the button is the way to the card. */ visiting?: boolean; product: Product; phone: boolean; backend: Backend; go: Go; onPlaced: (placed: Placed) => void }) {
+export function ProductView({ shop, visiting, product, onWay, phone, backend, go, onPlaced }: { shop: Shop; /** Nobody is signed in: everything is shown, and the button is the way to the card. */ visiting?: boolean; product: Product; /** A piece's page begins on the stop of the way this product is, and not at VIP (it was come to by View, from Own's slideshow: App.tsx). */ onWay?: boolean; phone: boolean; backend: Backend; go: Go; onPlaced: (placed: Placed) => void }) {
   // The row along the foot, where it was: and moved only as far as shows the one now open, where that is off it
   const rail = useRef<HTMLOListElement>(null)
   useLayoutEffect(() => {
@@ -215,12 +215,16 @@ export function ProductView({ shop, visiting, product, phone, backend, go, onPla
   /** The stop a product of the piece is: the first way's address is the piece's own, where its page starts, VIP. */
   const stopOf = (id: string) => (id === ways[0]?.id ? 0 : Math.max(0, stops.findIndex((stop) => stop.way?.id === id)))
   /** Where the thumb is. It starts at the left end ("Starts on the first image and the slider"), but for a
-   * page opened at the address of another way of the piece ("…, Museum"), which starts on that way's stop. */
-  const [slid, setSlid] = useState<Slid>(() => ({ stop: collected ? 0 : stopOf(product.id), at: 0, held: false }))
+   * page opened at the address of another way of the piece ("…, Museum"), which starts on that way's stop; and
+   * for one come to by View, from Own's slideshow, which starts on the stop of the way it was shown as, Acrylic
+   * as a rule, with its price and Own there to press (Dom, 8 Dec: "should take the user to the product page with
+   * acrylic auto selected"; `onWay`). */
+  const [began] = useState(() => (collected ? 0 : onWay ? Math.max(0, stops.findIndex((stop) => stop.way?.id === product.id)) : stopOf(product.id)))
+  const [slid, setSlid] = useState<Slid>(() => ({ stop: began, at: 0, held: false }))
   /** The stop the thumb is on; none, while it is between two. */
   const on = !art || slid.stop === null ? null : Math.min(slid.stop, stops.length - 1)
   /** The stop it was last on: its pictures are the ones that are paged through. */
-  const [home, setHome] = useState(() => (collected ? 0 : stopOf(product.id)))
+  const [home, setHome] = useState(began)
   const shots = art ? (stops[Math.min(home, stops.length - 1)]?.shots ?? []) : shotsOf(product)
   /** Its pictures as they are paged through: one to a page, but for two tall photographs, which share one.
    * (An art piece's are each on a page of their own.) */

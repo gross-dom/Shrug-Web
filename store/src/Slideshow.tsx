@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { finishOf, fmtCents, priceCents, type Product } from '../shared/rules'
-import { addToCart } from './cart'
+import { fmtCents, priceCents, type Product } from '../shared/rules'
 import { Left, Right } from './icons'
 import { faceOf, shotsOf, type Shot } from './pictures'
 import { titleOf } from './room'
@@ -16,23 +15,40 @@ import { readyOf } from './words'
 // window from edge to edge (cut to the window's shape, about its middle), with everything else over it. An arrow of
 // dark glass at each side (and the left and right keys, and a finger's swipe). At the foot, on a shade that lets words
 // be read on any picture: at the left the thing's name and which picture of how many it is; at the right its price
-// and how it stands, set as a piece's row is ("$150 · Available now"), and Own, the plain white button, which puts
-// THAT thing (the tile's own product: a piece made one way) in the cart, and the cart opens in .VIP (cart.ts; what
-// happens there is the cart's). The window's bar is over the picture's head (src/apps/Store.tsx; styles/apps.css,
-// .storewin[data-show]) with the way back, "‹ Own", as it has on a piece's page, and Escape is the way back too: to
-// Catalog, where it was. Its address is its own (`?open=artstore&at=show-<id>`: App.tsx), so a reload stays on it. A
-// picture not yet arrived keeps its room, and the next is fetched while this one is seen.
+// and how it stands, set as a piece's row is ("$150 · Available now"), and the plain white button. Until 8 Dec that
+// was Own, and put the thing in the cart; it is View now, and opens the thing's own page on the way it is sold that
+// the slideshow is of, which for a piece is Acrylic wherever it can be bought so (Dom, 8 Dec: "This button should be
+// 'view' and should take the user to the product page with acrylic auto selected"; App.tsx, Product.tsx). The
+// window's bar is over the picture's head (src/apps/Store.tsx; styles/apps.css, .storewin[data-show]) with the way
+// back, "‹ Own", as it has on a piece's page, and Escape is the way back too: to Catalog, where it was. Its address
+// is its own (`?open=artstore&at=show-<id>`: App.tsx), so a reload stays on it. A picture not yet arrived keeps its
+// room, and the next is fetched while this one is seen.
+//
+// Its pictures are the piece's, each once, whichever way it is made: the artwork, which its tile showed; the piece
+// on acrylic; and the piece framed, which is a photograph the shape of the window (Dom, 8 Dec: "Full screen should
+// include the the full screen museum view of this product and should not duplicate"). A piece with nothing but its
+// artwork has the one picture, and no arrows. One that is a thing on a plain ground (the piece on acrylic, on white)
+// is shown whole on that ground, and not cut to the window's shape: cut so, it was the artwork over again. Where
+// that ground is pale, the page is that ground, with no shade over it: the picture stands clear of the words, over
+// them, and the words are dark, as on a page (`pale`; a shade on white was a grey smear).
 
-/** The thing's pictures: what its tile shows first, then the rest of its own, each once. */
-export const showOf = (product: Product): Shot[] => {
-  const all = [faceOf(product), ...shotsOf(product)].filter((one): one is Shot => !!one)
+/** The thing's pictures: what its tile shows first, then its own, then those of the other ways it is sold, each once. */
+export const showOf = (product: Product, ways: Product[] = []): Shot[] => {
+  const all = [faceOf(product), ...shotsOf(product), ...ways.filter((way) => way.id !== product.id).flatMap((way) => shotsOf(way))].filter((one): one is Shot => !!one)
   return all.filter((one, n) => all.findIndex((other) => other.full === one.full) === n)
 }
 
-export function Slideshow({ product, onClose }: { product: Product; onClose: () => void }) {
-  const shots = showOf(product)
+/** Whether a ground a picture is shown whole on is a pale one (white, or near it): `#rrggbb`. */
+const paleOf = (ground: string | undefined) => {
+  const m = /^#([0-9a-f]{6})$/i.exec(ground ?? '')
+  if (!m) return false
+  const [r, g, b] = [0, 2, 4].map((n) => parseInt(m[1]!.slice(n, n + 2), 16))
+  return (0.2126 * r! + 0.7152 * g! + 0.0722 * b!) / 255 > 0.7
+}
+
+export function Slideshow({ product, ways, onView, onClose }: { product: Product; /** Every way the piece is sold, this one among them (shared/rules.ts, `waysOf`). */ ways?: Product[]; /** Opens the thing's own page, on this way of it. */ onView: () => void; onClose: () => void }) {
+  const shots = showOf(product, ways)
   const [seen, setSeen] = useState(0)
-  const [added, setAdded] = useState(false)
   const box = useRef<HTMLElement>(null)
   const swipe = useRef<number | null>(null)
   const name = titleOf(product)
@@ -60,15 +76,13 @@ export function Slideshow({ product, onClose }: { product: Product; onClose: () 
 
   const shot = shots[seen]
   const price = priceCents(product)
-  const own = () => {
-    // (the tile's own product is the piece made that way: it is not said again as an option of it)
-    addToCart({ product: product.id, count: 1 })
-    setAdded(true)
-  }
+  const pale = paleOf(shot?.ground)
   return (
     <main
       ref={box}
       className="ui-show"
+      data-pale={pale ? '' : undefined}
+      style={pale ? { background: shot!.ground } : undefined}
       tabIndex={-1}
       aria-label={`${name}: pictures`}
       onTouchStart={(e) => (swipe.current = e.touches[0]!.clientX)}
@@ -81,7 +95,8 @@ export function Slideshow({ product, onClose }: { product: Product; onClose: () 
     >
       <figure className="ui-show__pic">
         {/* (each picture covers the window: as wide as it, or wider where the window is the wider shape) */}
-        {shot && <img key={shot.full} src={shot.full} srcSet={shot.set} sizes={shot.set && shot.aspect ? `max(100vw, calc(100vh * ${shot.aspect.toFixed(3)}))` : undefined} alt={shot.alt ?? (shots.length > 1 ? `${name}: picture ${seen + 1} of ${shots.length}` : name)} decoding="async" />}
+        {/* (but a thing on a plain ground, which is shown whole, on that ground from edge to edge) */}
+        {shot && <img key={shot.full} src={shot.full} srcSet={shot.set} sizes={shot.set && shot.aspect ? (shot.ground ? `min(100vw, calc(100vh * ${shot.aspect.toFixed(3)}))` : `max(100vw, calc(100vh * ${shot.aspect.toFixed(3)}))`) : undefined} alt={shot.alt ?? (shots.length > 1 ? `${name}: picture ${seen + 1} of ${shots.length}` : name)} decoding="async" data-whole={shot.ground ? '' : undefined} style={shot.ground ? { background: shot.ground } : undefined} />}
         {seen > 0 && (
           <button type="button" className="ui-round prev" aria-label="Previous picture" onClick={() => turn(-1)}>
             <Left />
@@ -108,8 +123,8 @@ export function Slideshow({ product, onClose }: { product: Product; onClose: () 
             <i aria-hidden="true"> · </i>
             <span>{readyOf(product)}</span>
           </p>
-          <button type="button" className="ui-btn plain" aria-label={`Own ${name}${finishOf(product) ? `, ${finishOf(product)}` : ''}`} data-added={added || undefined} onClick={own}>
-            Own
+          <button type="button" className="ui-btn plain" aria-label={`View ${name}`} onClick={onView}>
+            View
           </button>
         </div>
       </div>
