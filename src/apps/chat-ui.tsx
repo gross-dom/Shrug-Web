@@ -414,7 +414,8 @@ function roomNodes(room: Room, direct: Written[], source: string) {
               {face}
             </span>
           )}
-          <a className="chat-card" href={post.at} target="_blank" rel="noreferrer">
+          <a className="chat-card" href={post.at} target="_blank" rel="noreferrer" data-photo={line.photo ? '' : undefined}>
+            {line.photo && <img className="chat-card__photo" src={line.photo} alt="" loading="lazy" decoding="async" draggable={false} />}
             <span className="chat-card__head">
               <XMark />
               <b>{name}</b>

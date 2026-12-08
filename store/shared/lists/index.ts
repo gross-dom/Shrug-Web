@@ -1,5 +1,6 @@
 import type { Collection } from '../content.js'
 import { APPS_OWN } from './apps.js'
+import { FIGMA } from './figma.js'
 import { FINDER } from './finder.js'
 import { HALL_OF_FAME } from './halloffame.js'
 import { INVESTORS } from './investors.js'
@@ -33,6 +34,7 @@ export const COLLECTIONS: readonly Collection[] = [
   ...WEATHER,
   ...QUICKTIME,
   ...NETFLIX,
+  ...FIGMA,
   ...WALLPAPERS,
   ...PHOTOBOOTH,
   ...MODRETRO,

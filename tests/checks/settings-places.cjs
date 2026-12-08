@@ -31,7 +31,7 @@ const KEPT = 'shrug:settings.v1'
 const TEAM = { email: 'team@example.com', name: 'Tess Team', phone: '4155550161' }
 const MEMBER = { email: 'member@example.com', name: 'Morgan Member', phone: '4155550162' }
 const EDITOR = { email: 'team.editor@example.com', name: 'Eddie Editor', phone: '4155550165' }
-const PUBLIC = 'Portfolio | Group Chat | Notes | Mail | WS | Own | Read | .VIP | Accredited Investors Only | Wallpapers | Photo Booth | YouTube | Netflix | Chromatic | Hall of Fame | Write'
+const PUBLIC = 'Portfolio | Group Chat | Notes | Mail | WS | Own | Read | .VIP | Accredited Investors Only | Wallpapers | Photo Booth | YouTube | Netflix | Figma | Chromatic | Hall of Fame | Write'
 const HIDDEN = 'QuickTime Player | Updates | Weather | Investor Portal | Case Studies | Notepad | Song'
 const AXE = (() => {
   try {
@@ -116,7 +116,7 @@ const AXE = (() => {
   await p.waitForTimeout(1500)
   let desk = await out(p)
   let held = await inApps(p)
-  check('as it comes, Write is out on the desktop, at the foot of the line down the right', desk.desk.includes('write') && !desk.dock.includes('write') && same(desk.desk.slice(0, 6), ['investors', 'portfolio', 'wallpapers', 'youtube', 'netflix', 'write']), JSON.stringify(desk.desk))
+  check('as it comes, Write is out on the desktop, at the foot of the line down the right', desk.desk.includes('write') && !desk.dock.includes('write') && same(desk.desk.slice(0, 7), ['investors', 'portfolio', 'wallpapers', 'youtube', 'netflix', 'figma', 'write']), JSON.stringify(desk.desk))
   check('…and Apps holds the seven that come in it and the one-pager, and not Write', same([...held].sort(), ['notepad', 'one-pager', 'portal', 'quicktime', 'spotify', 'terminal', 'updates', 'weather']), JSON.stringify(held))
   // (someone who is not of the team lets Write go on Apps: it is not theirs to put there)
   let apps = await middle(p, '[data-desk="apps"] .desk__icon')
@@ -144,10 +144,10 @@ const AXE = (() => {
   await logIn(p, TEAM)
   await fromSheet(p)
   let two = await parts(p)
-  check('Settings’ sidebar lists the apps in two parts, Public Apps and Hidden Apps, each with how many', two.desk?.head === 'Public Apps16' && two.apps?.head === 'Hidden Apps7', JSON.stringify([two.desk?.head, two.apps?.head]))
+  check('Settings’ sidebar lists the apps in two parts, Public Apps and Hidden Apps, each with how many', two.desk?.head === 'Public Apps17' && two.apps?.head === 'Hidden Apps7', JSON.stringify([two.desk?.head, two.apps?.head]))
   check('…Public Apps are those in the Dock or on the desktop, Write among them; Hidden Apps those in Apps', two.desk.apps === PUBLIC && two.apps.apps === HIDDEN, JSON.stringify(two))
   let box = await boxes(p)
-  check('…and the Apps pane has the same two, each app with who sees it', box.desk === PUBLIC && box.apps === HIDDEN && (await p.locator(`${W} [data-sets-pane="apps"] select[data-sees]`).count()) === 23, JSON.stringify(box))
+  check('…and the Apps pane has the same two, each app with who sees it', box.desk === PUBLIC && box.apps === HIDDEN && (await p.locator(`${W} [data-sets-pane="apps"] select[data-sees]`).count()) === 24, JSON.stringify(box))
   check('the window with its two parts passes axe', (await axe(p)).length === 0, (await axe(p)).join(' | '))
 
   // (a row dragged from Hidden Apps to Public Apps)
@@ -156,7 +156,7 @@ const AXE = (() => {
   await p.locator(`${W} [data-sets-go="weather"]`).dragTo(p.locator(`${W} [data-sets-part="desk"] [data-sets-go="write"]`)); await p.waitForTimeout(600)
   two = await parts(p)
   desk = await out(p)
-  check('Weather’s row dragged to Public Apps is under Public Apps, and marked as changed', two.desk.apps === `${PUBLIC} | Weather` && !two.apps.apps.includes('Weather') && two.desk.head === 'Public Apps17' && (await p.locator(`${W} [data-sets-go="weather"][data-sets-drafted]`).count()) === 1, JSON.stringify(two))
+  check('Weather’s row dragged to Public Apps is under Public Apps, and marked as changed', two.desk.apps === `${PUBLIC} | Weather` && !two.apps.apps.includes('Weather') && two.desk.head === 'Public Apps18' && (await p.locator(`${W} [data-sets-go="weather"][data-sets-drafted]`).count()) === 1, JSON.stringify(two))
   check('…at once Weather is out on the desktop, after Write, and no longer in Apps', desk.desk.includes('weather') && desk.desk.indexOf('weather') === desk.desk.indexOf('write') + 1 && !(await inApps(p)).includes('weather'), JSON.stringify(desk.desk))
   check('…it is one change not saved, kept nowhere and sent nowhere', (await unsavedBar(p)) === '1 change not saved [Discard | Save]' && (await kept(p)) === null && sent.length === 0, JSON.stringify({ bar: await unsavedBar(p), sent }))
   // (an app's own pane: the same choice as a pop-up)

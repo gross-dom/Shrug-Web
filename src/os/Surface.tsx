@@ -32,6 +32,7 @@ import { WorkspaceApp } from '../apps/Workspace'
 import { WeatherApp } from '../apps/Weather'
 import { YouTubeApp } from '../apps/YouTube'
 import { NetflixApp } from '../apps/Netflix'
+import { FigmaApp } from '../apps/Figma'
 import { account, isTeam, unlocked } from './account'
 import { APPS, APP_IDS, type AppId } from './apps'
 import { Boundary } from './Boundary'
@@ -90,6 +91,7 @@ const WINDOWS: Record<AppId, () => JSX.Element> = {
   spotify: SpotifyApp,
   youtube: YouTubeApp,
   netflix: NetflixApp,
+  figma: FigmaApp,
   weather: WeatherApp,
   workspace: WorkspaceApp,
   investors: InvestorsApp,
@@ -133,14 +135,15 @@ interface DeskItem {
 /** What the desk has besides those three, where it is not left out for now (held.ts). */
 // (Notepad and Write are in Apps, and not out on the desk: Dom, 2 Dec. Nor Song, since that evening; 2002's desk
 // still has its Jukebox, which is why it is here)
-const ALSO_ON_DESK = ['photobooth', 'spotify', 'youtube', 'netflix', 'modretro', 'halloffame'] as const
+const ALSO_ON_DESK = ['photobooth', 'spotify', 'youtube', 'netflix', 'figma', 'modretro', 'halloffame'] as const
 /** How many icons that makes down the right (Apps, in the corner, is not among them, nor the three that stand over it
  * up the left: wm.ts, UP_THE_LEFT). The window manager is told at once: a window can open before the desk is drawn. */
 // (Accredited Investors Only, Portfolio and Wallpapers, and YouTube: the one-pager is in Apps since 2 Dec, Song since
 // that evening, and ModRetro, Photo Booth and Hall of Fame stand up the left)
 // (and Netflix, beside YouTube: Dom, 3 Dec)
 // (and Write, at its foot: Dom, 7 Dec)
-const ON_DESK = 4 + (['youtube', 'netflix'] as const).filter((id) => !held(id)).length
+// (and Figma, after Netflix: Dom, 8 Dec)
+const ON_DESK = 4 + (['youtube', 'netflix', 'figma'] as const).filter((id) => !held(id)).length
 deskHolds(ON_DESK)
 
 /** An app's window, begun again whenever a list it is drawn from has been drawn anew (os/content.ts, `rev`):
@@ -216,7 +219,7 @@ function useDesk(): DeskItem[] {
     .filter((id) => !(then && isFolder(id)))
     .filter((id) => !ALSO_ON_DESK.includes(id as (typeof ALSO_ON_DESK)[number]) || !held(id as AppId))
     .filter((id) => inSight(id === 'portfolio' ? 'finder' : id, out))
-    .filter((id) => !(then && (id === 'youtube' || id === 'netflix' || id === 'modretro' || id === 'wallpapers' || id === 'halloffame' || id === 'notepad' || id === 'write')))
+    .filter((id) => !(then && (id === 'youtube' || id === 'netflix' || id === 'figma' || id === 'modretro' || id === 'wallpapers' || id === 'halloffame' || id === 'notepad' || id === 'write')))
     .map((id) => files[id] ?? (id in APPS ? { id, name: nameThen(id, APPS[id as AppId].name, then), says: 'desktop icon', icon: <AppIcon id={id as AppId} />, open: () => launch(id as AppId) } : null))
     .filter((item): item is DeskItem => !!item)
 }

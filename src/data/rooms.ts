@@ -76,6 +76,10 @@ export interface Line {
   /** It is shown as Messages shows a link that is sent: a card with who posted it and its first words, that leads to
    * where it was said (`from`). Its words are whole here all the same: what answers it quotes them, and search finds them. */
   link?: boolean
+  /** Of one shown as a link: the picture at the head of its card, large, the card's width, as Messages shows a link's
+   * picture (Dom, 8 Dec: "Change Twitter embeds inside Group Chat (like the Sarah one), by adding a photo to make it
+   * look more like YouTube embeds. Enable adding the photo to Settings"). Set in Settings; none, and the card is as it was. */
+  photo?: string
 }
 
 export interface Room {

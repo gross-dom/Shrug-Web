@@ -33,7 +33,7 @@ export const AS_IT_COMES: Sees = 'everyone'
  * them is not Settings' to hide: the windows that belong to the system (About Shrug, Preview, Apps, a folder),
  * the team's own two (the Dashboard and Settings itself), and what is 2002's alone, where design is paused.
  * (They are the desk's ids for its apps, src/os/apps.ts, which holds that each of these is one.) */
-export const SETTABLE_APPS = ['finder', 'messages', 'notes', 'mail', 'workspace', 'store', 'books', 'myvip', 'investors', 'wallpapers', 'photobooth', 'youtube', 'netflix', 'modretro', 'halloffame', 'write', 'quicktime', 'updates', 'weather', 'portal', 'terminal', 'notepad', 'spotify'] as const
+export const SETTABLE_APPS = ['finder', 'messages', 'notes', 'mail', 'workspace', 'store', 'books', 'myvip', 'investors', 'wallpapers', 'photobooth', 'youtube', 'netflix', 'figma', 'modretro', 'halloffame', 'write', 'quicktime', 'updates', 'weather', 'portal', 'terminal', 'notepad', 'spotify'] as const
 export type Settable = (typeof SETTABLE_APPS)[number]
 export const isSettable = (id: unknown): id is Settable => (SETTABLE_APPS as readonly unknown[]).includes(id)
 

@@ -41,7 +41,7 @@ const LP = { email: 'lp@example.com', name: null, phone: '4155550164' }
 const EDITOR = { email: 'team.editor@example.com', name: 'Eddie Editor', phone: '4155550165' }
 /** The apps Settings lists, in its order, by name: those that are out (in the Dock or on the desktop), and then
  *  those in Apps (settings-places.cjs has the moving of one from the one part to the other). */
-const PUBLIC = 'Portfolio | Group Chat | Notes | Mail | WS | Own | Read | .VIP | Accredited Investors Only | Wallpapers | Photo Booth | YouTube | Netflix | Chromatic | Hall of Fame | Write'
+const PUBLIC = 'Portfolio | Group Chat | Notes | Mail | WS | Own | Read | .VIP | Accredited Investors Only | Wallpapers | Photo Booth | YouTube | Netflix | Figma | Chromatic | Hall of Fame | Write'
 const HIDDEN = 'QuickTime Player | Updates | Weather | Investor Portal | Case Studies | Notepad | Song'
 const LISTS = `${PUBLIC} | ${HIDDEN}`
 const OWN = 'Settings is Shrug’s own / It opens for Shrug’s team.'
@@ -372,7 +372,7 @@ const AXE = (() => {
   check('an Editor (in the demo, an address that begins “team.editor”): one of the team, with Open Settings on their sheet', /Open Dashboard \| Open Settings/.test(rows), rows)
   await fromSheet(p)
   const locked = await p.evaluate((W) => ({ selects: [...document.querySelectorAll(`${W} select[data-sees]`)].map((s) => s.disabled), marked: document.querySelectorAll(`${W} .sets-pop[data-locked]`).length, lede: document.querySelector(`${W} .sets-lede`).textContent, set: [document.querySelector(`${W} select[data-sees="modretro"]`).value, document.querySelector(`${W} select[data-sees="notes"]`).value].join() }), W)
-  check('an Editor: Settings opens and shows what is set; who sees an app is not theirs to change, and the window says whose it is', locked.selects.length === 23 && locked.selects.every(Boolean) && locked.marked === 23 && locked.set === 'nobody,members' && /Only an Owner can change who sees an app\.$/.test(locked.lede), JSON.stringify(locked))
+  check('an Editor: Settings opens and shows what is set; who sees an app is not theirs to change, and the window says whose it is', locked.selects.length === 24 && locked.selects.every(Boolean) && locked.marked === 24 && locked.set === 'nobody,members' && /Only an Owner can change who sees an app\.$/.test(locked.lede), JSON.stringify(locked))
   // (a control made to work all the same, as by somebody at the page's own controls: nothing is changed by it)
   await p.evaluate((W) => { const select = document.querySelector(`${W} select[data-sees="modretro"]`); select.disabled = false; Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(select, 'everyone'); select.dispatchEvent(new Event('change', { bubbles: true })) }, W)
   await p.waitForTimeout(500)

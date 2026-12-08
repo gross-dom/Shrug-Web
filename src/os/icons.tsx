@@ -3,6 +3,7 @@ import { PDF, set } from '../data/lettering'
 import { MARK, MARK_TALL, MARK_WIDE, onGround, VIP_LETTERS } from '../data/logo'
 import type { AppId } from './apps'
 import { ArcadeIcon, DashboardIcon, SettingsIcon, HallIcon, InvestorsIcon, MailIcon, ChromaticIcon, PhotoBoothIcon, QuickTimeIcon, SpotifyIcon, WeatherIcon, WorkspaceIcon, NotepadIcon, WriteIcon, YouTubeIcon, NetflixIcon } from './icons-v1'
+import { FigmaIcon } from './icons-v1'
 import { useThen } from './era'
 import { FolderThen, ICONS_2002, Own, type FolderKind } from './icons-2002'
 import { iconOf, looks } from './looks'
@@ -345,6 +346,7 @@ const ICONS: Record<AppId, () => ReactNode> = {
   spotify: SpotifyIcon,
   youtube: YouTubeIcon,
   netflix: NetflixIcon,
+  figma: FigmaIcon,
   arcade: ArcadeIcon,
   trash: () => <Own name="trash-empty" />,
   weather: WeatherIcon,

@@ -1,5 +1,6 @@
 import { begin, register } from '../os/content'
 import { appLooks, appsMade } from './apps'
+import { figma } from './figma'
 import { companies, verticals } from './finder'
 import { categories, halloffame, voices } from './halloffame'
 import { investorsDone, investorsFirst, investorsIntro, investorsLast, investorsNew, investorsReturning } from './investors'
@@ -42,6 +43,7 @@ const ADAPTERS = [
   weather,
   quicktime,
   netflix,
+  figma,
   sections,
   wallpapers,
   boothWall,

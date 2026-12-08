@@ -88,6 +88,8 @@ exports.DESK = [
   ['youtube', 'YouTube, desktop icon'],
   // (and Netflix after it, beside it: Dom, 3 Dec, "Create a Netflix app called Netflix that will contain the PDFs")
   ['netflix', 'Netflix, desktop icon'],
+  // (and Figma after it: Dom, 8 Dec, "New app: Figma. Clone Figma presentation mode")
+  ['figma', 'Figma, desktop icon'],
   // (and Write, out of Apps again and the last of the line: Dom, 7 Dec, "Write should be on the desktop". Where
   // each app is, out or in Apps, is the team's to set in Settings since then: settings-places.cjs)
   ['write', 'Write, desktop icon'],

@@ -840,6 +840,19 @@
   outline-offset: 2px;
 }
 
+/* Its photo, where Settings gives it one (Dom, 8 Dec: "by adding a photo to make it look more like YouTube embeds"):
+   at the head of the card, the card's width, as Messages shows a link's picture; a tall one is cut to the card's
+   measure rather than made a column. A little line under it, where the card's gray begins */
+.chat-card__photo {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 22em;
+  object-fit: cover;
+  border-bottom: 0.5px solid rgba(0, 0, 0, 0.08);
+  background: rgba(120, 120, 128, 0.14);
+}
+
 .chat-card__head {
   display: flex;
   align-items: center;

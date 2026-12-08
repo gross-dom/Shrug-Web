@@ -27,12 +27,13 @@ export const DESK_FILES = ['portfolio', 'apps'] as const
 // (Song is in Apps since the evening of 2 Dec: Dom. 2002's desk still has its Jukebox: deskOf)
 // (Netflix beside YouTube: Dom, 3 Dec)
 // (Write, out of Apps again: Dom, 7 Dec, "Write should be on the desktop". It is at the foot of the line down the right)
-export const DESK_APPS: AppId[] = ['investors', 'wallpapers', 'photobooth', 'youtube', 'netflix', 'modretro', 'halloffame', 'write']
+// (Figma after Netflix, with the other apps that are after a known one: Dom, 8 Dec)
+export const DESK_APPS: AppId[] = ['investors', 'wallpapers', 'photobooth', 'youtube', 'netflix', 'figma', 'modretro', 'halloffame', 'write']
 /** The order they come in, down the desk: what is for investors at its head (Accredited Investors Only), then
  * the files, then the apps. */
 // (Apps is at the desk's bottom right, by itself, where the Bench folder was until 1 Dec: Updates, Investor
 // Portal, QuickTime Player and Weather are in it, and not out on the desk. Dom, 30 Nov and 1 Dec)
-const DESK_ORDER = ['investors', 'portfolio', 'wallpapers', 'photobooth', 'youtube', 'netflix', 'modretro', 'halloffame', 'write', 'apps']
+const DESK_ORDER = ['investors', 'portfolio', 'wallpapers', 'photobooth', 'youtube', 'netflix', 'figma', 'modretro', 'halloffame', 'write', 'apps']
 /** The files that stay on the desk and never go into the Dock: today's, and the one-pager, which 2002's desk still has. */
 const FILES: readonly string[] = [...DESK_FILES, 'one-pager']
 

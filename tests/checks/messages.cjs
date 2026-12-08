@@ -1,6 +1,6 @@
 // Fixer M: every Messages fix, on both layouts. Exits non-zero if one fails.
 //   node messages.cjs [base]        (default http://127.0.0.1:5173/; the production build is :4173)
-//   node messages.cjs [base] desk|phone|keep    (one part only)
+//   node messages.cjs [base] desk|phone|keep|photo    (one part only)
 const A = require('./lib.cjs')
 const path = require('path')
 const fs = require('fs')
@@ -774,12 +774,98 @@ async function keep(browser) {
   await t.ctx.close()
 }
 
+// A post's photo (Dom, 8 Dec: "Change Twitter embeds inside Group Chat (like the Sarah one), by adding a photo to make it
+// look more like YouTube embeds. Enable adding the photo to Settings"). Set in Settings on Sarah Guo's post, which has
+// none as built: the card has it large at its head, the card's width, over the words, on the desk and on a phone.
+async function photo(browser) {
+  const S = '.wf[data-app="admin"]'
+  const ITEM = `${S} [data-sets-pane="item"]`
+  const KEPT = 'shrug:content.v1'
+  const cardOf = (p, root) =>
+    p.evaluate((root) => {
+      const a = document.querySelector(`${root} .chat__thread [data-line="0"] a.chat-card`)
+      const img = a?.querySelector('img.chat-card__photo')
+      const r = a?.getBoundingClientRect()
+      const i = img?.getBoundingClientRect()
+      const head = a?.querySelector('.chat-card__head')?.getBoundingClientRect()
+      return a ? { photo: !!img, drawn: img?.naturalWidth ?? 0, src: img?.getAttribute('src')?.slice(0, 11) ?? null, first: a.firstElementChild === img, wide: !!i && Math.abs(i.width - r.width) < 1.5 && Math.abs(i.left - r.left) < 1.5 && Math.abs(i.top - r.top) < 1.5, over: !!i && !!head && i.bottom <= head.top + 0.5, h: i ? Math.round(i.height) : 0, alt: img?.getAttribute('alt') ?? null, text: a.querySelector('.chat-card__text')?.textContent.slice(0, 40) ?? null } : null
+    }, root)
+  // As built: no photo, and the card as it was
+  let t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty&open=messages' })
+  let p = t.page
+  await p.waitForSelector(`${W} [data-conversation="intelligence"]`, { timeout: 20000 })
+  await p.click(`${W} [data-conversation="intelligence"]`); await p.waitForTimeout(900)
+  const none = await cardOf(p, W)
+  say(!!none && !none.photo, 'photo: Sarah Guo’s post has no photo as built (nothing saved of it has one), and its card is as it was', JSON.stringify(none))
+  await t.ctx.close()
+  // The team sets one in Settings, on her message
+  t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty' })
+  p = t.page
+  await p.locator('.menubar__login').click()
+  await p.locator('.account input[type=email]').fill('team@example.com')
+  await p.keyboard.press('Enter'); await p.waitForTimeout(900)
+  await p.keyboard.type('246810'); await p.waitForTimeout(1500)
+  await p.keyboard.type('4155550161'); await p.keyboard.press('Enter'); await p.waitForTimeout(900)
+  await p.keyboard.type('246810'); await p.waitForTimeout(1500)
+  await p.keyboard.type('Tess Team')
+  await p.locator('.account__go').click(); await p.waitForTimeout(1300)
+  await p.locator('.menubar__login').click(); await p.waitForTimeout(350)
+  await p.locator('.account__row', { hasText: 'Open Settings' }).click()
+  await p.waitForSelector(`${S}[data-open] [data-sets-pane="apps"]`, { timeout: 15000 }); await p.waitForTimeout(600)
+  await p.locator(`${S} [data-sets-go="messages"]`).click(); await p.waitForTimeout(600)
+  await p.locator(`${S} [data-sets-list="messages.conversations"] [data-sets-item="intelligence"] [data-sets-fold]`).click(); await p.waitForTimeout(600)
+  const UNDER = `${S} [data-sets-list="messages.conversations"] [data-sets-under="intelligence"]`
+  // (another of her conversation's messages, which is not set as the post, has no Photo to fill)
+  await p.locator(`${UNDER} [data-sets-item="intelligence.1"] .sets-item__open`).click(); await p.waitForSelector(`${ITEM}[data-sets-editing="intelligence.1"]`, { timeout: 5000 }); await p.waitForTimeout(250)
+  const reply = await p.locator(`${ITEM} [data-sets-field="photo"]`).count()
+  await p.locator(`${ITEM} .sets-back`).click(); await p.waitForTimeout(400)
+  // (back on the pane, the conversation is folded again)
+  if (!(await p.locator(UNDER).count())) { await p.locator(`${S} [data-sets-list="messages.conversations"] [data-sets-item="intelligence"] [data-sets-fold]`).click(); await p.waitForTimeout(600) }
+  await p.locator(`${UNDER} [data-sets-item="intelligence.0"] .sets-item__open`).click(); await p.waitForSelector(`${ITEM}[data-sets-editing="intelligence.0"]`, { timeout: 5000 }); await p.waitForTimeout(250)
+  const field = await p.evaluate((ITEM) => { const input = document.querySelector(`${ITEM} [data-sets-field="photo"]`); const row = input?.closest('.sets-field'); return input ? { value: input.value, name: row?.querySelector('label, .sets-field__name')?.textContent.trim() ?? null, choose: row?.querySelector('[data-sets-choose]')?.textContent.trim() ?? null } : null }, ITEM)
+  say(reply === 0 && !!field && field.value === '' && field.choose === 'Choose File…', 'photo: in Settings her message, which is set as the post, has a Photo, empty, with Choose File…; a reply has none', JSON.stringify({ reply, field }))
+  const pic = Buffer.from((await p.evaluate(() => { const c = Object.assign(document.createElement('canvas'), { width: 800, height: 450 }); const g = c.getContext('2d'); g.fillStyle = '#1d3557'; g.fillRect(0, 0, 800, 450); g.fillStyle = '#e63946'; g.fillRect(300, 150, 200, 150); return c.toDataURL('image/png') })).split(',')[1], 'base64')
+  await p.locator(`${ITEM} [data-sets-file="photo"]`).setInputFiles({ name: 'sarah.png', mimeType: 'image/png', buffer: pic })
+  await p.waitForFunction((ITEM) => /is uploaded/.test(document.querySelector(`${ITEM} [data-sets-upload-said]`)?.textContent ?? ''), ITEM, { timeout: 15000 }).catch(() => {})
+  await p.locator(`${ITEM} .sets-back`).click(); await p.waitForTimeout(400)
+  await p.locator(`${S} [data-sets-unsaved] button`, { hasText: 'Save' }).click(); await p.waitForTimeout(1200)
+  const stored = await p.evaluate((key) => JSON.parse(localStorage.getItem(key) || 'null'), KEPT)
+  const sarah = (stored?.saved?.['messages.lines'] ?? []).find((item) => item.id === 'intelligence.0')
+  say(!!sarah && /^data:image\//.test(sarah.photo ?? '') && sarah.card === true, 'photo: Save keeps it on her message, in this browser', JSON.stringify({ photo: String(sarah?.photo).slice(0, 20), card: sarah?.card }))
+  say(A.realErrors(t.errors).length === 0, 'photo: the team, no console errors', A.realErrors(t.errors).join(' | ').slice(0, 300))
+  await t.ctx.close()
+  // What everybody is shown: the desk, and a phone
+  for (const device of ['desktop', 'iphone']) {
+    t = await A.open(browser, { device, base: BASE, goto: false })
+    await t.ctx.addInitScript(([key, value]) => { if (!localStorage.getItem(key)) localStorage.setItem(key, value) }, [KEPT, JSON.stringify(stored)])
+    p = t.page
+    let root = W
+    if (device === 'desktop') {
+      await p.goto(`${BASE}?still&empty&open=messages`, { waitUntil: 'load', timeout: 90000 })
+      await p.waitForSelector(`${W} [data-conversation="intelligence"]`, { timeout: 20000 })
+      await p.click(`${W} [data-conversation="intelligence"]`); await p.waitForTimeout(900)
+    } else {
+      await p.goto(`${BASE}?still`, { waitUntil: 'load', timeout: 90000 })
+      await A.unlock(p)
+      await A.at(p, 'messages', ['c:intelligence'])
+      root = F
+    }
+    await p.waitForFunction((root) => document.querySelector(`${root} .chat__thread [data-line="0"] img.chat-card__photo`)?.naturalWidth > 0, root, { timeout: 15000 }).catch(() => {})
+    const card = await cardOf(p, root)
+    say(!!card && card.photo && card.drawn > 0 && card.src === 'data:image' && card.first && card.wide && card.over && card.h > 80 && card.alt === '' && /^One of the most valuable/.test(card.text ?? ''), `photo (${device}): her post’s card has the photo at its head, large, the card’s whole width, over her name and her words`, JSON.stringify(card))
+    await p.screenshot({ path: path.join(OUT, `messages-photo-${device}.png`) })
+    say(A.realErrors(t.errors).length === 0, `photo (${device}): no console errors`, A.realErrors(t.errors).join(' | ').slice(0, 300))
+    await t.ctx.close()
+  }
+}
+
 ;(async () => {
   const browser = await A.launch()
   try {
     if (!ONLY || ONLY === 'desk') await desk(browser)
     if (!ONLY || ONLY === 'phone') await phone(browser)
     if (!ONLY || ONLY === 'keep') await keep(browser)
+    if (!ONLY || ONLY === 'photo') await photo(browser)
   } catch (e) {
     failed++
     console.log('FAIL  the run stopped  (' + String(e).split('\n')[0] + ')')

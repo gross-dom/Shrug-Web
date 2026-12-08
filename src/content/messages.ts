@@ -71,7 +71,7 @@ let linesSet: Item[] | null = null
 const builtConversations = (): Item[] => [{ id: GROUP, shown: true, name: BUILT_NAME }, ...[...BUILT_ROOMS.values()].map((room) => ({ id: room.id, shown: true, name: room.name }))]
 const builtLines = (): Item[] =>
   [...BUILT_ROOMS.values()].flatMap((room) =>
-    room.lines.map((line, at) => ({ id: lineId(room.id, at), shown: true, conversation: room.id, by: senderOf(room, line.by), words: wordsOf(line), from: line.from ?? '', picture: (line.from && room.people[line.by]?.picture) || '', card: !!line.link })),
+    room.lines.map((line, at) => ({ id: lineId(room.id, at), shown: true, conversation: room.id, by: senderOf(room, line.by), words: wordsOf(line), from: line.from ?? '', picture: (line.from && room.people[line.by]?.picture) || '', card: !!line.link, photo: line.photo ?? '' })),
   )
 
 function remakeRooms() {
@@ -118,6 +118,10 @@ function remakeRooms() {
       if (post) line.from = post
       if (item.card === true && line.from) line.link = true
       else if (!from) delete line.link
+      // (the post's photo, at the head of its card: Dom, 8 Dec, "by adding a photo to make it look more like YouTube embeds")
+      const photo = String(item.photo ?? '').trim()
+      if (photo) line.photo = photo
+      else delete line.photo
       if (!line.text?.length && !line.shots?.length) continue
       if (!from && line.from && !line.link) posts.push(line)
       if (at >= 0) now.set(at, made.length)

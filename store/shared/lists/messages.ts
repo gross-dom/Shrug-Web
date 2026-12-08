@@ -41,6 +41,10 @@ export const MESSAGES: Collection[] = [
       { id: 'from', name: 'Post on X', kind: 'link', max: 300, quiet: true },
       { id: 'picture', name: 'Their picture', kind: 'picture', longest: 192, quiet: 'from' },
       { id: 'card', name: 'Shown as the post', kind: 'switch', quiet: 'from', hint: 'On: it is set as a post, and the posts after it answer it.' },
+      // (Dom, 8 Dec: "Change Twitter embeds inside Group Chat (like the Sarah one), by adding a photo to make it look
+      // more like YouTube embeds. Enable adding the photo to Settings". The picture at the head of the post's card,
+      // the card's width; shown for the post a conversation is about)
+      { id: 'photo', name: 'Photo', kind: 'picture', max: 400, longest: 1200, when: { field: 'card', is: true }, hint: 'Shown large at the top of the post, as a link’s picture is.' },
     ],
   },
   {

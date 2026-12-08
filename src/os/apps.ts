@@ -23,6 +23,7 @@ export type AppId =
   | 'spotify'
   | 'youtube'
   | 'netflix'
+  | 'figma'
   | 'workspace'
   | 'books'
   | 'myvip'
@@ -377,6 +378,22 @@ export const APPS: Record<AppId, AppSpec> = {
     lightsY: 30,
     dock: null,
   },
+  // Figma (Dom, 8 Dec: "New app: Figma. Clone Figma presentation mode, with a home button and view that lets the user
+  // see multiple documents for viewing"): Figma's home, its tab row with the home button and a grid of the documents,
+  // and a document opened in presentation mode (src/apps/Figma.tsx). On the desk after Netflix, sized as it is; today's
+  // alone, and the desktop's alone
+  figma: {
+    id: 'figma',
+    name: 'Figma',
+    blurb: 'Decks, to present',
+    size: fit({ w: 0.77, h: 0.85 }, { w: 860, h: 540 }, { w: 1100, h: 664 }),
+    min: { w: 720, h: 460 },
+    nudge: { x: 6, y: -2 },
+    resizable: true,
+    // (in the middle of its tab row's 40)
+    lightsY: 20,
+    dock: null,
+  },
   // Weather, after the Mac's own: the widget on the desk opens it (src/apps/Weather.tsx). Like Preview it
   // has no icon of its own to open from: it is in the Dock, after the rule, while it is open
   weather: {
@@ -609,7 +626,7 @@ export const DOCK_APPS = APP_IDS.filter((id) => APPS[id].dock !== null).sort((a,
  * (Case Studies is among them since 3 Dec, Dom: "Remove the Case Studies app", of the phone; and Write, Mail, ModRetro,
  * Hall of Fame and YouTube, which were, are phone apps now: src/phone/system.ts. Netflix, the desk's since 3 Dec, is the
  * desk's alone.) */
-export const DESK_ONLY: AppId[] = ['terminal', 'quicktime', 'photobooth', 'spotify', 'netflix', 'weather', 'investors', 'portal', 'arcade', 'trash', 'bench', 'apps', 'notepad', 'dashboard', 'admin', 'folder', 'made']
+export const DESK_ONLY: AppId[] = ['terminal', 'quicktime', 'photobooth', 'spotify', 'netflix', 'figma', 'weather', 'investors', 'portal', 'arcade', 'trash', 'bench', 'apps', 'notepad', 'dashboard', 'admin', 'folder', 'made']
 
 /** The apps that are in the Dock only while they have something open, after its rule. */
 export const GUEST_APPS = APP_IDS.filter((id) => APPS[id].guest !== undefined).sort((a, b) => APPS[a].guest! - APPS[b].guest!)

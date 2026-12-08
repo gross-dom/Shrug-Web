@@ -1,0 +1,452 @@
+/* Figma (apps/Figma.tsx), after Figma's desktop app (Dom, 8 Dec: "Clone Figma presentation mode, with a home button
+   and view that lets the user see multiple documents for viewing"): its tab row along the top of the window, in
+   Figma's #2c2c2c, the window's lights at its left, then the home button and a tab for each open document, the one in
+   front a shade lighter; under it the home, white, a grid of cards (the first slide on Figma's light gray canvas, the
+   name under it); or a document in presentation mode: its dark bar with the name in the middle and the expand icon at
+   the right, the slide on black, the pill at the foot and Restart at the bottom right. The site's own face. The same
+   in the desk's light and dark. */
+
+.ss-window.fgwin {
+  /* (the lights in the middle of the tab row's 40) */
+  --ss-lights-y: 20px;
+  --ss-canvas: #fff;
+  --fg-bar: #2c2c2c;
+  --fg-bar-on: #383838;
+  --fg-ink: #fff;
+  --fg-ink-2: rgba(255, 255, 255, 0.7);
+  --fg-line: #e6e6e6;
+  --fg-blue: #0d99ff;
+  position: relative;
+  color-scheme: light;
+  background: #fff;
+  color: #1e1e1e;
+  font-family:
+    'Inter Variable',
+    Inter,
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    Roboto,
+    'Helvetica Neue',
+    Arial,
+    sans-serif;
+}
+
+.ss-window.fgwin > .ss-window__bar {
+  height: 40px;
+  padding-right: 0;
+  border-bottom: 0;
+  background: var(--fg-bar);
+  gap: 0;
+}
+
+.ss-window.fgwin > .ss-window__bar > .ss-window__spacer {
+  display: none;
+}
+
+/* ---- The tab row: the home button, then a tab for each open document, the whole height of the row */
+.fgtabs {
+  display: flex;
+  flex: 1;
+  align-self: stretch;
+  align-items: stretch;
+  min-width: 0;
+  margin-left: 12px;
+}
+
+.fgtabs__home,
+.fgtab {
+  border: 0;
+  border-left: 1px solid rgba(0, 0, 0, 0.35);
+  background: var(--fg-bar);
+  color: var(--fg-ink-2);
+  font: inherit;
+}
+
+.fgtabs__home {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  flex: none;
+  cursor: pointer;
+}
+
+.fgtabs__home[aria-current],
+.fgtab[data-on] {
+  background: var(--fg-bar-on);
+  color: var(--fg-ink);
+}
+
+.fgtab {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 220px;
+  flex: 0 1 auto;
+}
+
+.fgtab:last-child {
+  border-right: 1px solid rgba(0, 0, 0, 0.35);
+}
+
+.fgtab__name {
+  overflow: hidden;
+  align-self: stretch;
+  min-width: 0;
+  padding: 0 6px 0 14px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.fgtab__shut {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin-right: 8px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  opacity: 0;
+}
+
+.fgtab[data-on] .fgtab__shut,
+.fgtab:hover .fgtab__shut,
+.fgtab__shut:focus-visible {
+  opacity: 0.85;
+}
+
+@media (hover: hover) {
+  .fgtabs__home:not([aria-current]):hover,
+  .fgtab:not([data-on]):hover {
+    color: var(--fg-ink);
+  }
+
+  .fgtab__shut:hover {
+    background: rgba(255, 255, 255, 0.12);
+    opacity: 1;
+  }
+}
+
+.fgtabs button:focus-visible {
+  outline: 2px solid var(--fg-blue);
+  outline-offset: -2px;
+}
+
+.fgwin__body {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: #fff;
+}
+
+/* ---- The home */
+.fghome {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 26px 32px 40px;
+  outline: none;
+}
+
+.fghome[hidden] {
+  display: none;
+}
+
+.fghome__head {
+  margin: 0 0 20px;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.fghome__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 28px 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A card: the first slide on Figma's light gray canvas, ringed as Figma's are; the name under it, and when it was
+   last viewed here, in Figma's quieter gray */
+.fgcard {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.fgcard__thumb {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  aspect-ratio: 16 / 10;
+  border-radius: 6px;
+  background: #f5f5f5;
+  box-shadow: inset 0 0 0 1px var(--fg-line);
+}
+
+.fgcard__thumb img {
+  display: block;
+  width: 82%;
+  max-height: 82%;
+  object-fit: contain;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+}
+
+@media (hover: hover) {
+  .fgcard:hover .fgcard__thumb {
+    box-shadow: inset 0 0 0 1px #c4c4c4;
+  }
+}
+
+.fgcard:focus-visible {
+  outline: none;
+}
+
+.fgcard:focus-visible .fgcard__thumb {
+  box-shadow: inset 0 0 0 2px var(--fg-blue);
+}
+
+.fgcard__name {
+  overflow: hidden;
+  margin-top: 10px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fgcard__when {
+  margin-top: 2px;
+  color: #6e6e6e;
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.fghome__none {
+  color: #6e6e6e;
+  font-size: 13px;
+}
+
+/* ---- Presentation mode */
+.fgwin[data-presenting] .fgwin__body {
+  background: #000;
+}
+
+.fgpres {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  background: #000;
+  color: var(--fg-ink);
+  outline: none;
+}
+
+.fgpres__bar {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: flex-end;
+  height: 48px;
+  padding: 0 8px;
+  border-top: 1px solid rgba(0, 0, 0, 0.35);
+  background: var(--fg-bar);
+}
+
+.fgpres__name {
+  position: absolute;
+  left: 50%;
+  overflow: hidden;
+  max-width: calc(100% - 120px);
+  font-size: 13px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+.fgpres__icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--fg-ink);
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .fgpres__icon:hover {
+    background: rgba(255, 255, 255, 0.1);
+  }
+}
+
+.fgpres__icon:focus-visible,
+.fgpill button:focus-visible,
+.fgrestart:focus-visible {
+  outline: 2px solid var(--fg-blue);
+  outline-offset: 1px;
+}
+
+.fgpres__room {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.fgstage {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: #000;
+  user-select: none;
+}
+
+.fgslide {
+  position: relative;
+  flex: none;
+}
+
+.fgstage__said {
+  color: var(--fg-ink-2);
+  font-size: 13px;
+}
+
+/* The pill at the foot: "‹ 1 / 30 ›", Figma's own, small and dark */
+.fgpill {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  height: 32px;
+  padding: 0 2px;
+  border-radius: 8px;
+  background: var(--fg-bar);
+  color: var(--fg-ink);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  transform: translateX(-50%);
+}
+
+.fgpill button {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.fgpill button[aria-disabled] {
+  opacity: 0.35;
+  cursor: default;
+}
+
+@media (hover: hover) {
+  .fgpill button:not([aria-disabled]):hover {
+    background: rgba(255, 255, 255, 0.1);
+  }
+}
+
+.fgpill__at {
+  min-width: 52px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* Restart, with its key, at the bottom right */
+.fgrestart {
+  position: absolute;
+  right: 16px;
+  bottom: 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--fg-ink);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.fgrestart kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.14);
+  color: var(--fg-ink-2);
+  font: inherit;
+  font-size: 11px;
+}
+
+@media (hover: hover) {
+  .fgrestart:hover {
+    background: rgba(255, 255, 255, 0.1);
+  }
+}
+
+/* ---- Full screen: the slide over everything, on black, with the pill and Restart, and the way back at the top right */
+.fgfull {
+  position: fixed;
+  inset: 0;
+  z-index: 3000;
+  background: #000;
+  color: #fff;
+  font-family:
+    'Inter Variable',
+    Inter,
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    Roboto,
+    'Helvetica Neue',
+    Arial,
+    sans-serif;
+  outline: none;
+}
+
+.fgstage__leave {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+}
