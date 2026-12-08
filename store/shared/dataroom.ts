@@ -13,7 +13,8 @@ import { isSettable, type Settable, type Whose } from './settings.js'
 
 /** How someone stands on the list.
  *   Invited    may log in
- *   Requested  asked for access from the logged-out screen, their address proved, and is waiting for the team
+ *   Requested  asked for access from the logged-out screen, by an address that is not proved to be theirs, and
+ *              is waiting for the team
  *   Off        may not log in. Nobody is taken off the list: they are switched off */
 export type Access = 'Invited' | 'Requested' | 'Off'
 export const ACCESSES: Access[] = ['Invited', 'Requested', 'Off']

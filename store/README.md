@@ -1131,13 +1131,15 @@ Where `DATAROOM=1`:
   every other answers `401 { error: 'anon' }` to anyone not logged in and on the list. Whoever is logged in is
   asked again each time: their row is read from Airtable as they ask, so someone switched Off is out with
   their next request.
-- **`POST /api/start`** emails six digits, always: never a text, and never the test site's way in without a
-  code (`TEAM_NO_CODE` is not read here).
+- **`POST /api/start`** emails six digits to an address whose `Access` is Invited, or to one of Shrug's team:
+  never a text, and never the test site's way in without a code (`TEAM_NO_CODE` is not read here). Any other
+  address is sent nothing and answered `{ ok: true, step: 'requested' }`: it is put on the list as Requested,
+  by its address alone (a row that is Off is asked for again; one that is Requested or Invited is left as it
+  is; no more than 300 wait at once). Since 8 Dec, on Dom's word, this door says whether an address is invited
+  to whoever types it, and a request's address is not proved.
 - **`POST /api/verify`** logs in someone whose `Access` is Invited, or one of Shrug's team, and answers as it
-  does anywhere, with `dataroom: { folder }` beside it. Any other address, its inbox proved, is given a cookie
-  that says so and `{ ok: true, step: 'request' }` (`'requested'` where it has asked already).
-- **`POST /api/dataroom { op: 'request', name, note }`**, with that cookie: puts the address on the list as
-  Requested (`proof`, 401, without it).
+  does anywhere, with `dataroom: { folder }` beside it. Someone switched off between their code and its
+  return is answered `{ ok: true, step: 'requested' }` and is not let in.
 - **`GET /api/store`** tells someone who is not in `{ status: 'visitor', locked: true }` and nothing else; to
   someone who is, their answer has `dataroom: { folder }`, and `hidden` is what is hidden at their level
   together with what is left off their own desk.

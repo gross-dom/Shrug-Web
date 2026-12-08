@@ -353,13 +353,19 @@ version of the website … used to send very specific people invitations who are
 A build made with `VITE_DATAROOM=1` is the dataroom; every other build is the site as it has always been.
 
 - **On load there is the logged-out screen and nothing else** (`src/os/Lock.tsx`, `src/styles/room.css`): the
-  screen saver's sky and clock, a picture in the middle, and one field at a time under it, as a Mac's log-in
-  window has them. The desk (or the phone) is not drawn, and its code is not fetched, until someone is in
+  screen saver's sky, the clock at the size a Mac's lock screen sets its own, Shrug's wordmark on a blue disc
+  in the middle with **Shrug VIP** under it, and one field at a time under that, what is typed set in its
+  middle, as a Mac's log-in window has them (Dom, 8 Dec). The desk (or the phone) is not drawn, and its code is not fetched, until someone is in
   (`src/os/room.ts`, `src/os/Desktop.tsx`).
-- **Logging in is an email address and six digits sent to it.** Nothing is said about an address until its code
-  is proved. Someone invited is let in (asked their name, once, if Shrug has not given one); anyone else is
-  told the address has no access yet and offered **Request Access**, with their name and an optional note,
-  which puts them on the list for the team to approve. No phone number is asked.
+- **Logging in is an email address and six digits sent to it, and one button says where things stand** (Dom,
+  8 Dec: "If I click 'Enquire' it shouldn't change to Log In. It should just change if I complete an email
+  address. We need the Log In to change to Requested access if the email isn't whitelisted"). The button at
+  the screen's foot says **Request Access** until a whole address is typed, **Log In** then, and **Requested
+  Access** once an address that is not invited has been sent. Someone invited is emailed six digits and let in
+  by them (asked their name, once, if Shrug has not given one). Any other address is sent nothing, and is on
+  the list as a request from then, by its address alone, for the team to approve. So whoever types an address
+  is told whether it is invited, and a request's address has not been proved to be its sender's: nobody is let
+  in without the six digits. No phone number is asked.
 - **A browser that is logged in goes straight in** on its next visit, after the moment it takes to ask the
   server who it is. **Log Out** forgets what the browser kept and begins the page again at the logged-out
   screen.
@@ -374,7 +380,7 @@ A build made with `VITE_DATAROOM=1` is the dataroom; every other build is the si
 - What the words mean (Invited, Requested, Off; what a folder is) is `store/shared/dataroom.ts`; the server's
   side is in `store/README.md`, The dataroom, on the server. The demo keeps a list of its own in the browser
   (`src/os/demo-dataroom.ts`): invited@example.com is invited and has a folder, guest@example.com is invited
-  and unnamed, team@example.com is Shrug's team, and any other address can request access.
+  and unnamed, team@example.com is Shrug's team, and any other address asks for access when it is sent.
 - **Its page says nothing of what the site holds** (`tools/page.ts`): no description, picture, sitemap,
   `llms.txt` or plain-words page; it asks search engines not to list it, and a link to it unfolds into
   "Shrug Dataroom" and no more. (The files a build is made of are public at any address that serves them, as
