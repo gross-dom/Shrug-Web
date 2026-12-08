@@ -47,6 +47,17 @@ const lineOf = (product: EditableProduct) =>
   [product.fields.vipPrice !== null ? money.format(product.fields.vipPrice) : product.fields.link ? 'Bought elsewhere' : '', product.fields.status === 'Hidden' ? '' : standingOf(product.kind, product.fields), product.fields.left !== null ? `${product.fields.left} in stock` : ''].filter(Boolean).join(' · ')
 
 /** A chair's paint, as the list's little swatch shows it: its own Colour, or the built-in color of its name. */
+/** The picture a product has in the list: the one its pages show. That is Airtable's own where there is one
+ * and it is the one in use; otherwise the first of the photographs kept with the site, which is what most
+ * products have and Airtable does not hold (Dom, 9 Dec, of Read's list: "These images don't load": only
+ * Airtable's own were looked for, and the books have none there). A chair without a picture of its own
+ * keeps its color. */
+function faceOf(product: EditableProduct, paint: string | null): string | undefined {
+  const own = product.pictures[0]
+  const mine = own ? own.small || own.url : undefined
+  if ((product.fields.usePictures && mine) || paint) return mine
+  return shownOf({ name: product.fields.name, kind: product.kind, picture: null, pictures: [] })[0]?.small ?? mine
+}
 const paintOf = (product: EditableProduct) => (product.kind !== 'Chair' ? null : product.fields.colour || (ALL_PAINTS.find((paint) => paint.id === paintIdOf(product.fields.name))?.color ?? null))
 
 /** Whether a product is off the site: Hidden, or how it stands is nothing the stores show. */
@@ -265,7 +276,7 @@ export function ProductsBox({ app, open }: { app: ProductApp; open: (to: Product
               {box.list.map((product, i) => {
                 const hidden = offSite(product)
                 const paint = paintOf(product)
-                const picture = product.pictures[0]?.small
+                const picture = faceOf(product, paint)
                 const name = nameOf(product)
                 const isTicked = chosen.includes(product.id)
                 // (the arrows go past the end of a group into the other; a book's stay in its box)

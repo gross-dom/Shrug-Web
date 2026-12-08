@@ -1,6 +1,8 @@
-import { blankFields, checkFields, isFieldKey, OPTIONAL, OWNERS_ONLY, PRODUCT_APPS, type EditableProduct, type FieldKey, type Picture, type ProductApp, type ProductFields } from '../../store/shared/products'
+import { appOfKind, NOTE } from '../../store/shared/noted'
+import { blankFields, checkFields, isFieldKey, OPTIONAL, OWNERS_ONLY, PRODUCT_APPS, sameValue, type EditableProduct, type FieldKey, type Picture, type ProductApp, type ProductFields } from '../../store/shared/products'
 import type { Kind } from '../../store/shared/rules'
 import { account, ACCOUNT_DEMO, isOwner } from './account'
+import { addNoted, noteHere } from './noted'
 import { savedNow } from './published'
 import { loadShop } from './shop'
 import { createStore } from './store'
@@ -14,6 +16,9 @@ import { createStore } from './store'
 //
 // In the demo there is no server: the products are the demo's own, and what is saved is kept in this browser,
 // over them (store/src/product-edits.ts), which is where the demo's store reads them from.
+//
+// Each change that is kept is in Settings' History as a line (os/noted.ts; Dom, 9 Dec): the server's own line of
+// it, which comes with its answer, or in the demo one made here in the same words.
 
 export type OptionalColumns = Record<(typeof OPTIONAL)[number], boolean>
 
@@ -83,6 +88,8 @@ async function sent(body: Record<string, unknown>): Promise<Outcome> {
   const product = isProduct(got.answer.product) ? got.answer.product : undefined
   if (got.status === 200 && product) {
     keep(product)
+    // (History's line of it, where it changed anything: os/noted.ts)
+    addNoted(got.answer.noted)
     // (kept, in Airtable: Settings says how long until it is everyone's, published.ts)
     savedNow()
     return { ok: true, product }
@@ -110,8 +117,9 @@ async function demoProducts(): Promise<EditableProduct[]> {
   )
 }
 
-/** A change kept in this browser: as the server would weigh it, and as it would answer. */
-async function keptHere(id: string | null, change: (product: EditableProduct | null) => EditableProduct | string): Promise<Outcome> {
+/** A change kept in this browser: as the server would weigh it, and as it would answer. `what` is History's
+ * line of it, from the product as it was and as it now is: null where nothing was changed. */
+async function keptHere(id: string | null, change: (product: EditableProduct | null) => EditableProduct | string, what: (now: EditableProduct, was: EditableProduct | null) => string | null): Promise<Outcome> {
   const edits = await import('../../store/src/product-edits')
   const kept = edits.readEdits()
   const now = id ? (products.get().byId[id] ?? null) : null
@@ -125,6 +133,8 @@ async function keptHere(id: string | null, change: (product: EditableProduct | n
   if (!edits.writeEdits(kept)) return { ok: false, said: 'This browser would not keep it: it may be full.' }
   demo = null
   keep(next)
+  const line = what(next, now)
+  if (line) noteHere(appOfKind(next.kind), line)
   return { ok: true, product: next }
 }
 
@@ -159,28 +169,43 @@ export async function loadProducts(app: ProductApp): Promise<void> {
 /** Saves the fields changed of a product, each with what it was when it was changed. */
 export function saveProduct(id: string, fields: Partial<ProductFields>, was: Partial<ProductFields>): Promise<Outcome> {
   if (!ACCOUNT_DEMO) return sent({ op: 'update', id, fields, was })
-  return keptHere(id, (product) => {
-    const checked = weighed(fields)
-    if (typeof checked === 'string') return checked
-    return { ...product!, fields: { ...product!.fields, ...checked.fields } }
-  })
+  return keptHere(
+    id,
+    (product) => {
+      const checked = weighed(fields)
+      if (typeof checked === 'string') return checked
+      return { ...product!, fields: { ...product!.fields, ...checked.fields } }
+    },
+    (now, had) => {
+      const changes = (Object.keys(now.fields) as FieldKey[]).filter((key) => !sameValue(had!.fields[key], now.fields[key])).map((key) => ({ key, was: had!.fields[key], now: now.fields[key] }))
+      return changes.length ? NOTE.changed(now.fields.name, changes) : null
+    },
+  )
 }
 
 /** A new product of one of the kinds an app shows. It begins Hidden. */
 export function createProduct(kind: Kind, fields: Partial<ProductFields>): Promise<Outcome> {
   if (!ACCOUNT_DEMO) return sent({ op: 'create', kind, fields })
-  return keptHere(null, () => {
-    const checked = weighed(fields)
-    if (typeof checked === 'string') return checked
-    if (!checked.fields.name) return '“Name” is needed.'
-    return { id: `made-${Date.now().toString(36)}`, kind, visibleTo: ['Everyone'], pictures: [], fields: { ...blankFields(), ...checked.fields } }
-  })
+  return keptHere(
+    null,
+    () => {
+      const checked = weighed(fields)
+      if (typeof checked === 'string') return checked
+      if (!checked.fields.name) return '“Name” is needed.'
+      return { id: `made-${Date.now().toString(36)}`, kind, visibleTo: ['Everyone'], pictures: [], fields: { ...blankFields(), ...checked.fields } }
+    },
+    (now) => NOTE.made(now.fields.name),
+  )
 }
 
 /** Hidden: Status is Hidden, and the row is kept in Airtable. Shown: Available. */
 export function setHidden(id: string, hidden: boolean, was: string): Promise<Outcome> {
   if (!ACCOUNT_DEMO) return sent({ op: hidden ? 'hide' : 'show', id, was: { status: was } })
-  return keptHere(id, (product) => ({ ...product!, fields: { ...product!.fields, status: hidden ? 'Hidden' : 'Available' } }))
+  return keptHere(
+    id,
+    (product) => ({ ...product!, fields: { ...product!.fields, status: hidden ? 'Hidden' : 'Available' } }),
+    (now, had) => (had!.fields.status === now.fields.status ? null : hidden ? NOTE.hidden(now.fields.name) : NOTE.shown(now.fields.name)),
+  )
 }
 
 /** Puts an app's products in an order: every one of them, by id. The stores list them so (Airtable's Place).
@@ -209,12 +234,14 @@ export async function orderProducts(app: ProductApp, ids: string[], fields: Reco
     if (!edits.writeEdits({ ...kept, order: [...kept.order.filter((id) => !ids.includes(id)), ...ids] })) return back('This browser would not keep it: it may be full.')
     demo = null
     void loadShop()
+    noteHere(app, NOTE.ordered())
     return { ok: true }
   }
   const got = await ask('POST', '', { op: 'order', app, ids, ...(changing.length ? { fields: Object.fromEntries(changing.map((id) => [id, fields[id]])) } : {}) })
   const list = got && Array.isArray(got.answer.products) ? (got.answer.products as unknown[]).filter(isProduct) : null
   if (got?.status === 200 && list) {
     takeIn(list, app)
+    addNoted(got.answer.noted)
     savedNow()
     void loadShop()
     return { ok: true }
@@ -231,17 +258,24 @@ export async function orderProducts(app: ProductApp, ids: string[], fields: Reco
  * one, and its file's name. */
 export function adoptPictures(id: string, shots: { path: string; small: string; name: string }[]): Promise<Outcome> {
   if (!ACCOUNT_DEMO) return sent({ op: 'adopt', id, paths: shots.map((shot) => shot.path) })
-  return keptHere(id, (product) =>
-    product!.fields.usePictures
-      ? SAID.changed!
-      : { ...product!, pictures: shots.map((shot, n) => ({ id: `${id}-site-${n}-${Date.now().toString(36)}`, url: shot.path, small: shot.small, name: shot.name })), fields: { ...product!.fields, usePictures: true } },
+  return keptHere(
+    id,
+    (product) =>
+      product!.fields.usePictures
+        ? SAID.changed!
+        : { ...product!, pictures: shots.map((shot, n) => ({ id: `${id}-site-${n}-${Date.now().toString(36)}`, url: shot.path, small: shot.small, name: shot.name })), fields: { ...product!.fields, usePictures: true } },
+    (now) => NOTE.picturesChanged(now.fields.name),
   )
 }
 
 /** Puts the pictures a product keeps in an order, and lets go of the rest. */
 export function setPictures(id: string, keepIds: string[], was: string[]): Promise<Outcome> {
   if (!ACCOUNT_DEMO) return sent({ op: 'pictures', id, keep: keepIds, was })
-  return keptHere(id, (product) => ({ ...product!, pictures: keepIds.map((one) => product!.pictures.find((picture) => picture.id === one)).filter((picture): picture is Picture => !!picture) }))
+  return keptHere(
+    id,
+    (product) => ({ ...product!, pictures: keepIds.map((one) => product!.pictures.find((picture) => picture.id === one)).filter((picture): picture is Picture => !!picture) }),
+    (now, had) => (sameValue(now.pictures.map((picture) => picture.id), had!.pictures.map((picture) => picture.id)) ? null : NOTE.pictures(now.fields.name, now.pictures.length < had!.pictures.length)),
+  )
 }
 
 /** A picture from the computer, added to a product: made a JPEG no more than 2000 pixels on its long side (in
@@ -251,11 +285,15 @@ export async function addPicture(id: string, file: File): Promise<Outcome> {
   const made = await jpegOf(file, ACCOUNT_DEMO ? 800 : 2000)
   if (!made) return { ok: false, said: 'That picture could not be read.' }
   if (!ACCOUNT_DEMO) return sent({ op: 'picture', id, file: { name: file.name, type: 'image/jpeg', base64: made.base64 } })
-  return keptHere(id, (product) => ({
-    ...product!,
-    pictures: [...product!.pictures, { id: `${id}-added-${Date.now().toString(36)}`, url: made.url, small: made.url, name: file.name }],
-    fields: { ...product!.fields, usePictures: true },
-  }))
+  return keptHere(
+    id,
+    (product) => ({
+      ...product!,
+      pictures: [...product!.pictures, { id: `${id}-added-${Date.now().toString(36)}`, url: made.url, small: made.url, name: file.name }],
+      fields: { ...product!.fields, usePictures: true },
+    }),
+    (now) => NOTE.pictureAdded(now.fields.name),
+  )
 }
 
 /** The most a picture sent is, as base64 (about 2.5 megabytes of JPEG): under what the server takes. */

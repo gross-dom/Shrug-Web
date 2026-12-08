@@ -90,8 +90,16 @@ LIMIT $2::integer`
 /** One save, by its number: which piece it was of, and what that held before it. */
 const ONE = `SELECT key, was FROM changes WHERE id = $1::bigint`
 
+/** A line written into `changes` by itself: $1 the name it is kept under, $2 and $3 who did it, $4 what it
+ * says. It is of something done in Settings that is kept somewhere else (a product, which is Airtable's:
+ * shared/noted.ts), written down so that History can list it. Nothing stands under its name in `content`,
+ * so it has no version (0) and held nothing before (a JSON null): there is nothing of it to put back. */
+const NOTE = `INSERT INTO changes (at, saved_by, member, key, version, was, became)
+VALUES (now(), $2::text, $3::text, $1::text, 0, 'null'::jsonb, $4::jsonb)
+RETURNING id, (extract(epoch FROM at) * 1000)::float8 AS ms`
+
 /** Each, by name: for the tests, which hold that the database is asked nothing else. */
-export const ASKS = { now: NOW, save: SAVE, past: PAST, all: ALL, latest: LATEST, one: ONE }
+export const ASKS = { now: NOW, save: SAVE, past: PAST, all: ALL, latest: LATEST, one: ONE, note: NOTE }
 
 /** A piece as it stands: what it holds (null: it has never been saved) and its version (0 then). */
 export interface Standing {
@@ -155,6 +163,26 @@ export async function save(key: string, value: unknown, from: Standing, who: { b
   }
   const version = rows[0]?.version
   return version === null || version === undefined ? 'changed' : Number(version)
+}
+
+/** Writes a line down under a name (NOTE, above), by whoever did what it says. It answers with the line's
+ * number and when it was written; or null where there is no database. Where the database cannot be written
+ * to, this throws: what it is a note of has been done all the same, and whoever asks decides what follows. */
+export async function note(key: string, value: unknown, who: { by: string; member: string }): Promise<{ id: string; at: number } | null> {
+  const ask = database()
+  if (!ask) return null
+  const values = [key, who.by, who.member, JSON.stringify(value)]
+  let rows: Record<string, unknown>[]
+  try {
+    rows = await ask(NOTE, values)
+  } catch (error) {
+    if (!noTable(error)) throw error
+    // The first thing ever written: the tables are made, and then it is
+    for (const statement of TABLES) await ask(statement, [])
+    rows = await ask(NOTE, values)
+  }
+  const row = rows[0]
+  return row ? { id: String(row.id), at: Number(row.ms) } : null
 }
 
 /** The saves of a piece, the newest first. Null where there is no database; and it throws where there is one

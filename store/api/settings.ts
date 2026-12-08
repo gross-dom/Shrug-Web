@@ -2,6 +2,7 @@ import type { Row } from './_lib/airtable.js'
 import { save, standing } from './_lib/content.js'
 import { json, read } from './_lib/http.js'
 import { isOwner, memberOf, onTeam } from './_lib/members.js'
+import { notedNow } from './_lib/noted.js'
 import { APPS, forget, placedIn, seesIn, settingsNow } from './_lib/settings.js'
 import { memberAsking } from './_lib/who.js'
 import { AS_IT_COMES, askedOf, comesAt, isMove, withChanges, withMoves } from '../shared/settings.js'
@@ -46,12 +47,13 @@ async function teamAsking(request: Request): Promise<{ row: Row } | { refuse: Re
   }
 }
 
-/** What the window is told of what is set: or, where it cannot be read, that. */
+/** What the window is told of what is set: or, where it cannot be read, that. With it, for History, what has
+ * been noted of changes kept elsewhere (the products, which are Airtable's: _lib/noted.ts). */
 async function told(owner: boolean, more: Record<string, unknown> = {}, status = 200) {
   const now = await settingsNow()
   // (nowhere to keep it yet, README.md: DATABASE_URL. Nothing is set, and the window says a save has nowhere to go)
-  if (!now) return json({ sees: {}, place: {}, history: [], owner, kept: false, ...more }, { status })
-  return json({ sees: now.sees, place: now.place, history: now.history, owner, kept: true, ...more }, { status })
+  if (!now) return json({ sees: {}, place: {}, history: [], notes: [], owner, kept: false, ...more }, { status })
+  return json({ sees: now.sees, place: now.place, history: now.history, notes: await notedNow(), owner, kept: true, ...more }, { status })
 }
 
 export async function GET(request: Request) {

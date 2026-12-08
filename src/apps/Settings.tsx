@@ -25,6 +25,8 @@ import { PeoplePane, PersonPane, RequestsPane, type RoomOpen } from './settings-
 import { dataroom, loadPeople } from '../os/dataroom'
 import { ProductPane, ProductsBox, type ProductOpen } from './settings-products'
 import { isProductApp } from '../../store/shared/products'
+import { runsOf, type Noted } from '../../store/shared/noted'
+import { noted } from '../os/noted'
 import { SearchField, SideLabel } from './ui'
 import '../styles/desk/settings.css'
 
@@ -265,8 +267,11 @@ const when = formatter({ month: 'short', day: 'numeric', hour: 'numeric', minute
 function HistoryPane() {
   const history = useStore(settings, (s) => s.history)
   const saves = useStore(content, (s) => s.history)
-  // (who sees an app, and what an app shows, in the one list: the newest first)
-  const all = useMemo(() => [...history.map((change) => ({ at: change.at, change })), ...saves.map((save) => ({ at: save.at, save }))].sort((a, b) => b.at - a.at), [history, saves])
+  // (and what was done to a product, which is Airtable's and is told to History in a line: os/noted.ts. Dom,
+  // 9 Dec: "History didn't show the change I made (hiding items in 'read')")
+  const notes = useStore(noted, (list) => list)
+  // (who sees an app, what an app shows, and its products, in the one list: the newest first)
+  const all = useMemo(() => [...history.map((change) => ({ at: change.at, change })), ...saves.map((save) => ({ at: save.at, save })), ...runsOf(notes).map((note) => ({ at: note.at, note }))].sort((a, b) => b.at - a.at), [history, saves, notes])
   const owner = useStore(account, isOwner)
   // (a change can be put back where putting it back would change something: the app is not as it was before it)
   const now = useStore(settings, (s) => SETTABLE.map((id) => seesOf(id, s)).join(' '))
@@ -282,7 +287,9 @@ function HistoryPane() {
       {all.length ? (
         <div className="sets-box" role="list">
           {all.map((one) =>
-            'save' in one ? (
+            'note' in one ? (
+              <NoteRow key={`note-${one.note.id}`} note={one.note} />
+            ) : 'save' in one ? (
               <SaveRow key={`save-${one.save.id}`} save={one.save} />
             ) : (
               <ChangeRow key={one.change.id} change={one.change} owner={owner} stands={isMove(one.change) ? placed[one.change.app] : stands[one.change.app]} />
@@ -319,6 +326,26 @@ function ChangeRow({ change, owner, stands }: { change: Change; owner: boolean; 
                 Put Back
               </button>
             </div>
+  )
+}
+
+/** One change to a product, said in a line: which app's it is, what was done, who did it and when. A product
+ * is Airtable's, changed there as it is changed in its pane, and it is changed back there too: there is nothing
+ * here to put back. */
+function NoteRow({ note }: { note: Noted }) {
+  const app = note.app in APPS ? (note.app as AppId) : null
+  return (
+    <div className="sets-row sets-row--tall" role="listitem" data-sets-noted={note.app}>
+      <span className="sets-row__icon">{app && <AppIcon id={app} />}</span>
+      <span className="sets-change">
+        <span className="sets-change__what" title={note.what}>
+          <b>{app ? APPS[app].name : 'Products'}</b> {note.what}
+        </span>
+        <span className="sets-change__who">
+          {note.by} · {when.format(note.at)}
+        </span>
+      </span>
+    </div>
   )
 }
 

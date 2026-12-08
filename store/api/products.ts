@@ -2,8 +2,10 @@ import { add, all, attach, change, changeMany, F, files, list, num, one, str, T,
 import { env } from './_lib/env.js'
 import { json, read } from './_lib/http.js'
 import { isOwner, onTeam } from './_lib/members.js'
+import { noteIt } from './_lib/noted.js'
 import { memberAsking } from './_lib/who.js'
 import { blankFields, checkFields, colourIn, EDITED_KINDS, finishIn, GROUPS, groupIn, isProductApp, MOST_PICTURE_BASE64, MOST_PICTURES, OPTIONAL, OWNERS_ONLY, PICTURE_TYPES, PRODUCT_APPS, sameValue, SITE_PICTURE, type EditableProduct, type FieldKey, type ProductFields } from '../shared/products.js'
+import { appOfKind, NOTE, type Noted } from '../shared/noted.js'
 import type { Kind } from '../shared/rules.js'
 
 // The store's products, edited in Settings (the desktop site's src/apps/settings-products.tsx; Dom, 7 Dec: "WS —
@@ -41,6 +43,11 @@ import type { Kind } from '../shared/rules.js'
 // down it, lowest first, and written to the rows whose Place that changes (so each kind keeps its run of numbers
 // among the others'). A list that is not every product the app has, each once (somebody has made or
 // removed one in Airtable meanwhile), is not written: whoever asked is sent the list as it stands.
+//
+// History. A change that is written is also noted for Settings' History (_lib/noted.ts, shared/noted.ts; Dom,
+// 9 Dec): what was done, in a line, under whoever did it. The answer carries the line (`noted`) for the window
+// to show at once. A change that wrote nothing has no line; and a line that could not be kept changes nothing
+// of the save.
 //
 // Nothing here deletes a row: a product that is not wanted is Hidden, and is kept in Airtable with its orders.
 // Each save is one request to Airtable after the reading (a picture: its sending, and the row read back), and
@@ -227,8 +234,8 @@ function siteOf(request: Request): string {
   }
 }
 
-/** The row as it stands, sent back after a save. */
-const saved = (row: Row) => json({ ok: true, product: editableOf(row) })
+/** The row as it stands, sent back after a save: with History's line of it, where the save wrote something. */
+const saved = (row: Row, noted?: Noted | null) => json({ ok: true, product: editableOf(row), ...(noted ? { noted } : {}) })
 /** Somebody else changed it first: nothing was written, and this is how it stands. */
 const changed = (row: Row) => json({ error: 'changed', product: editableOf(row) }, { status: 409 })
 
@@ -236,6 +243,8 @@ export async function POST(request: Request) {
   const who = await teamAsking(request)
   if ('refuse' in who) return who.refuse
   const owner = isOwner(who.row)
+  /** History's line of what has just been written to a row (its name as it now is). */
+  const noting = (row: Row, what: (name: string) => string) => noteIt(who.row, appOfKind(kindOf(row)), what(str(row.fields[F.product.name])))
   try {
     const body = await read(request)
     switch (body.op) {
@@ -249,7 +258,7 @@ export async function POST(request: Request) {
         if (!checked.fields.name) return json({ error: 'fields', problem: '“Name” is needed.', field: 'name' }, { status: 400 })
         // (it begins Hidden, unless it was given a status, and for Everyone, which only an Owner narrows, in Airtable)
         const made = await add(T.products, { [F.product.kind]: kind, [F.product.visibleTo]: ['Everyone'], ...columnsOf({ status: 'Hidden', ...checked.fields }) })
-        return saved(made)
+        return saved(made, await noting(made, NOTE.made))
       }
       case 'update': {
         const checked = checkFields(body.fields)
@@ -267,7 +276,8 @@ export async function POST(request: Request) {
         // (nothing that is not already so)
         const writing = keys.filter((key) => !sameValue(now[key], checked.fields[key]))
         if (!writing.length) return saved(found.row)
-        return saved(await change(T.products, found.row.id, columnsOf(Object.fromEntries(writing.map((key) => [key, checked.fields[key]])) as Partial<ProductFields>)))
+        const written = await change(T.products, found.row.id, columnsOf(Object.fromEntries(writing.map((key) => [key, checked.fields[key]])) as Partial<ProductFields>))
+        return saved(written, await noting(written, (name) => NOTE.changed(name, writing.map((key) => ({ key, was: now[key], now: checked.fields[key] })))))
       }
       case 'hide':
       case 'show': {
@@ -279,7 +289,8 @@ export async function POST(request: Request) {
         if (now !== was) return changed(found.row)
         const to = body.op === 'hide' ? 'Hidden' : 'Available'
         if (now === to) return saved(found.row)
-        return saved(await change(T.products, found.row.id, { [F.product.status]: to }))
+        const written = await change(T.products, found.row.id, { [F.product.status]: to })
+        return saved(written, await noting(written, body.op === 'hide' ? NOTE.hidden : NOTE.shown))
       }
       case 'order': {
         const kinds = isProductApp(body.app) ? (PRODUCT_APPS[body.app] as readonly Kind[]) : null
@@ -308,7 +319,8 @@ export async function POST(request: Request) {
           return Object.keys(fields).length ? [{ id, fields }] : []
         })
         for (const row of await changeMany(T.products, writing)) byId.set(row.id, row)
-        return json({ ok: true, products: ids.map((id) => editableOf(byId.get(id)!)) })
+        const noted = writing.length ? await noteIt(who.row, body.app as string, NOTE.ordered()) : null
+        return json({ ok: true, products: ids.map((id) => editableOf(byId.get(id)!)), ...(noted ? { noted } : {}) })
       }
       case 'picture': {
         const file = body.file as { name?: unknown; type?: unknown; base64?: unknown } | undefined
@@ -322,9 +334,10 @@ export async function POST(request: Request) {
         const name = `${(typeof file?.name === 'string' ? file.name : 'picture').replace(/\.[a-z0-9]+$/i, '').replace(/[^A-Za-z0-9 _-]+/g, '').trim().slice(0, 60) || 'picture'}.${type === 'image/png' ? 'png' : type === 'image/webp' ? 'webp' : 'jpg'}`
         await attach(found.row.id, F.product.picture, { name, type, base64 })
         // A picture added here is one Shrug chose: the row's pictures lead from now on, where there is the column to say so
-        if (hasColumn('usePictures') && found.row.fields[COLUMN.usePictures] !== true) return saved(await change(T.products, found.row.id, { [COLUMN.usePictures]: true }))
+        const noted = await noting(found.row, NOTE.pictureAdded)
+        if (hasColumn('usePictures') && found.row.fields[COLUMN.usePictures] !== true) return saved(await change(T.products, found.row.id, { [COLUMN.usePictures]: true }), noted)
         const back = await one(T.products, found.row.id)
-        return back ? saved(back) : json({ error: 'gone' }, { status: 404 })
+        return back ? saved(back, noted) : json({ error: 'gone' }, { status: 404 })
       }
       case 'adopt': {
         // The site's own photographs of a product, copied into Airtable (Products → Picture) at the first change
@@ -342,7 +355,8 @@ export async function POST(request: Request) {
         // (somebody else's came first: its pictures are Airtable's already, and are shown as they stand)
         if (found.row.fields[COLUMN.usePictures] === true) return changed(found.row)
         const site = siteOf(request)
-        return saved(await change(T.products, found.row.id, { [F.product.picture]: paths.map((path) => ({ url: `${site}${path}`, filename: path.split('/').pop()! })), [COLUMN.usePictures]: true }))
+        const written = await change(T.products, found.row.id, { [F.product.picture]: paths.map((path) => ({ url: `${site}${path}`, filename: path.split('/').pop()! })), [COLUMN.usePictures]: true })
+        return saved(written, await noting(written, NOTE.picturesChanged))
       }
       case 'pictures': {
         const keep = body.keep, was = body.was
@@ -355,7 +369,8 @@ export async function POST(request: Request) {
         if (!sameValue(now, had)) return changed(found.row)
         if (sameValue(now, kept)) return saved(found.row)
         // (Airtable keeps an attachment that is named by its id, in the order they are named, and lets go of the rest)
-        return saved(await change(T.products, found.row.id, { [F.product.picture]: kept.map((id) => ({ id })) }))
+        const written = await change(T.products, found.row.id, { [F.product.picture]: kept.map((id) => ({ id })) })
+        return saved(written, await noting(written, (name) => NOTE.pictures(name, kept.length < now.length)))
       }
       default:
         return json({ error: 'op' }, { status: 400 })

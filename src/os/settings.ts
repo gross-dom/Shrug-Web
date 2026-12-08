@@ -5,6 +5,7 @@ import { account, ACCOUNT_DEMO, isOwner, isTeam, levelOf, type Account } from '.
 import type { AppId } from './apps'
 import { published, rev } from './content'
 import { mailHeld } from './held'
+import { tellNoted } from './noted'
 import { savedNow } from './published'
 import { createStore } from './store'
 
@@ -262,6 +263,8 @@ export async function load() {
   const answer = await ask('GET')
   if (!answer || !('sees' in answer) || !isTeam(account.get())) return
   settings.set((s) => ({ ...s, saved: chosenOf(answer.sees), placed: placedOf(answer.place), history: historyIn(answer.history), kept: answer.kept === true }))
+  // (and what has been noted of the products, which History lists with them: os/noted.ts)
+  tellNoted(answer.notes)
 }
 
 /** Save: what was changed is published, and each change is written into History under whoever saved it. Who
@@ -391,7 +394,7 @@ account.subscribe(() => {
     const placed = placedOf(who.place)
     keepPlaced(placed)
     const team = isTeam(who) && who.status === 'member' ? who.email : null
-    if (!team || team !== askedFor) settings.set((s) => ({ ...s, saved: fromHidden(list), placed, history: [], kept: null }))
+    if (!team || team !== askedFor) (settings.set((s) => ({ ...s, saved: fromHidden(list), placed, history: [], kept: null })), tellNoted([]))
     else settings.set((s) => (JSON.stringify(s.placed) === JSON.stringify(placed) ? s : { ...s, placed }))
     if (team && team !== askedFor) void load()
     askedFor = team
