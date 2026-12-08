@@ -818,8 +818,8 @@ async function photo(browser) {
   // (another of her conversation's messages, which is not set as the post, has no Photo to fill)
   await p.locator(`${UNDER} [data-sets-item="intelligence.1"] .sets-item__open`).click(); await p.waitForSelector(`${ITEM}[data-sets-editing="intelligence.1"]`, { timeout: 5000 }); await p.waitForTimeout(250)
   const reply = await p.locator(`${ITEM} [data-sets-field="photo"]`).count()
-  await p.locator(`${ITEM} .sets-back`).click(); await p.waitForTimeout(400)
-  // (back on the pane, the conversation is folded again)
+  // (back to Group Chat’s pane by its row down the side: the item’s own way back leads to the conversation it is in)
+  await p.locator(`${S} [data-sets-go="messages"]`).click(); await p.waitForTimeout(600)
   if (!(await p.locator(UNDER).count())) { await p.locator(`${S} [data-sets-list="messages.conversations"] [data-sets-item="intelligence"] [data-sets-fold]`).click(); await p.waitForTimeout(600) }
   await p.locator(`${UNDER} [data-sets-item="intelligence.0"] .sets-item__open`).click(); await p.waitForSelector(`${ITEM}[data-sets-editing="intelligence.0"]`, { timeout: 5000 }); await p.waitForTimeout(250)
   const field = await p.evaluate((ITEM) => { const input = document.querySelector(`${ITEM} [data-sets-field="photo"]`); const row = input?.closest('.sets-field'); return input ? { value: input.value, name: row?.querySelector('label, .sets-field__name')?.textContent.trim() ?? null, choose: row?.querySelector('[data-sets-choose]')?.textContent.trim() ?? null } : null }, ITEM)
@@ -852,7 +852,7 @@ async function photo(browser) {
     }
     await p.waitForFunction((root) => document.querySelector(`${root} .chat__thread [data-line="0"] img.chat-card__photo`)?.naturalWidth > 0, root, { timeout: 15000 }).catch(() => {})
     const card = await cardOf(p, root)
-    say(!!card && card.photo && card.drawn > 0 && card.src === 'data:image' && card.first && card.wide && card.over && card.h > 80 && card.alt === '' && /^One of the most valuable/.test(card.text ?? ''), `photo (${device}): her post’s card has the photo at its head, large, the card’s whole width, over her name and her words`, JSON.stringify(card))
+    say(!!card && card.photo && card.drawn > 0 && card.src === 'data:image/' && card.first && card.wide && card.over && card.h > 80 && card.alt === '' && /^One of the most valuable/.test(card.text ?? ''), `photo (${device}): her post’s card has the photo at its head, large, the card’s whole width, over her name and her words`, JSON.stringify(card))
     await p.screenshot({ path: path.join(OUT, `messages-photo-${device}.png`) })
     say(A.realErrors(t.errors).length === 0, `photo (${device}): no console errors`, A.realErrors(t.errors).join(' | ').slice(0, 300))
     await t.ctx.close()
