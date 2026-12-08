@@ -856,6 +856,12 @@ const Down = () => (
     The store isn’t answering. Close this window and open it again in a moment.
   </p>
 )
+/** A part with nothing on its shelf. */
+const None = ({ says }: { says: string }) => (
+  <p className="mv-none" data-empty>
+    {says}
+  </p>
+)
 
 /** Read: the books, as Read's Home shows its own. Shrug's own first, then the ones it loves, which are bought on
  * Amazon. A book opens on its page inside .VIP. (The Library's three were between them until Dom's note of 3 Dec,
@@ -891,6 +897,9 @@ function Read({ press }: { press: (thing: Thing) => void }) {
   return (
     <>
       {shelf.down && <Down />}
+      {/* (with no book to show, it says so in the phone's words: the window is never left blank, as it was for Dom on
+        9 Dec) */}
+      {!shelf.down && books.length === 0 && <None says="No books just now. New ones land here first." />}
       <Pictures id="ours" label="Books from Shrug" things={ours.map((book) => sold(book, books.indexOf(book)))} press={press} />
       <Pictures id="loved" label="Books we love" things={theirs.map((book) => sold(book, books.indexOf(book)))} press={press} />
     </>
@@ -929,6 +938,7 @@ function Own({ press }: { press: (thing: Thing) => void }) {
   return (
     <>
       {art.down && <Down />}
+      {!art.down && pieceThings.length === 0 && <None says="Nothing here yet. New pieces land here first." />}
       <Pictures id="art" label="Art" things={pieceThings} press={press} />
     </>
   )

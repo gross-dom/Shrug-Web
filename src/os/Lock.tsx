@@ -15,19 +15,24 @@ import { useStore } from './store'
 // the avatar in the middle. And in place of that login, where you would normally enter your password … it will
 // have a basic version of the login experience. So email verification code, the 6-digit code").
 //
-// It is all there is on load: the screen saver's sky and its clock, Shrug's picture in the middle with "Shrug VIP"
-// under it, and under that one field at a time. An address; the six digits emailed to it; and, the first time, a
-// name ("We don't need the phone number, we can ask for the name"). Then the screen lifts off the desk, which is
-// drawn only now (os/Desktop.tsx). Someone already logged in on this browser is shown it for the moment it takes
-// to ask the server who they are.
+// It is all there is on load: the screen saver's sky and its clock, and, low on the screen where a Mac keeps
+// whose it is, Shrug's picture, small, with "Shrug VIP" under it and under that one field at a time (Dom, 9 Dec,
+// with a picture of a Mac's: "The profile image is smaller, and further down the page. Please match closely,
+// while recognising that we need log in/request access"). An address; the six digits emailed to it; and, the
+// first time, a name ("We don't need the phone number, we can ask for the name"). Then the screen lifts off the
+// desk, which is drawn only now (os/Desktop.tsx). Someone already logged in on this browser is shown it for the
+// moment it takes to ask the server who they are.
 //
-// One button stands at the foot of it, and says what the address in the field would do (Dom, 8 Dec: "If I click
-// 'Enquire' it shouldn't change to Log In. It should just change if I complete an email address. We need the Log
-// In to change to Requested access if the email isn't whitelisted"):
+// One button stands under the field, where a Mac writes what its password is for, and says what the address in
+// the field would do (Dom, 8 Dec: "If I click 'Enquire' it shouldn't change to Log In. It should just change if I
+// complete an email address. We need the Log In to change to Requested access if the email isn't whitelisted";
+// 9 Dec: "people who get the URL will know that they have access and enter their email. Anyone else can get a
+// simple - requested access statement/thing"):
 //   Request Access     nothing is typed yet, or not a whole address. Pressed, it puts the caret in the field
 //   Log In             a whole address is in the field. Pressed (or Return), the address is sent
 //   Requested Access   that address is not invited: it has been put on the list for Shrug's team as a request
-//                      (Settings → Dataroom Access), and there is no more to do here but type another
+//                      (Settings → Dataroom Access), and there is no more to do here but type another. The
+//                      button is all that says so
 // An invited address, or one of the team's, is emailed its six digits ("We need the double authentication via the
 // code in order to ensure that the right people's who the emails actually belong to are accessing"); nobody else
 // is emailed anything. (Until 8 Dec an address was told it was not invited only once its six digits had proved
@@ -84,6 +89,9 @@ const Arrow = () => (
   </svg>
 )
 
+/** How wide the picture is: about a twentieth of the screen's height, as a Mac's is (styles/room.css, --lock-face). */
+const faceFor = (tall: number) => Math.round(Math.min(64, Math.max(44, tall * 0.051)))
+
 /** The longest the desk is kept waiting, once someone is in, for what Shrug's team has published. */
 const PUBLISHED_WITHIN = 2500
 
@@ -100,6 +108,7 @@ export default function Lock({ onNear }: { /** Someone is about to be in: the de
   const [told, setTold] = useState('')
   const [wrongs, setWrongs] = useState(0)
   const [now, setNow] = useState(() => new Date())
+  const [face, setFace] = useState(() => faceFor(window.innerHeight))
   /** The screen has lifted, and is gone. */
   const [gone, setGone] = useState(false)
   const root = useRef<HTMLDivElement>(null)
@@ -122,6 +131,13 @@ export default function Lock({ onNear }: { /** Someone is about to be in: the de
     if (gone) return
     const tick = setInterval(() => setNow(new Date()), 5000)
     return () => clearInterval(tick)
+  }, [gone])
+
+  useEffect(() => {
+    if (gone) return
+    const fit = () => setFace(faceFor(window.innerHeight))
+    window.addEventListener('resize', fit)
+    return () => window.removeEventListener('resize', fit)
   }, [gone])
 
   /** Someone coming back is waiting to be told who they are: the screen is not up (below). */
@@ -303,7 +319,7 @@ export default function Lock({ onNear }: { /** Someone is about to be in: the de
     )
 
   return (
-    <div ref={root} className="lock" role="dialog" aria-modal="true" aria-label="Log in" data-out={inside || undefined} {...(inside ? ({ inert: '' } as object) : null)}>
+    <div ref={root} className="lock" role="dialog" aria-modal="true" aria-label="Log in" data-out={inside || undefined} style={{ ['--lock-face' as string]: `${face}px` }} {...(inside ? ({ inert: '' } as object) : null)}>
       <div className="saver__sky" />
       <div className="saver__clock lock__clock">
         <div className="saver__date">{longDay(now)}</div>
@@ -313,7 +329,7 @@ export default function Lock({ onNear }: { /** Someone is about to be in: the de
       <div className="lock__mid">
         <div className="lock__who">
           <div className="lock__face" data-known={member ? '' : undefined}>
-            {member ? <Face picture={member.picture} name={member.name || member.email} size={96} /> : <Shrug />}
+            {member ? <Face picture={member.picture} name={member.name || member.email} size={face} /> : <Shrug />}
           </div>
           <div className="lock__name" data-empty={known ? undefined : ''}>
             {known ? (member ? firstOf(member.name) || member.email : known) : 'Shrug VIP'}
@@ -342,9 +358,32 @@ export default function Lock({ onNear }: { /** Someone is about to be in: the de
                   {busy ? <span className="lock__spin lock__spin--small" aria-hidden /> : <Arrow />}
                 </button>
               </label>
-              <p className="lock__hint" role={told ? 'alert' : requested ? 'status' : undefined} data-bad={told ? '' : undefined}>
-                {told || (requested ? 'Your request is with Shrug’s team.' : step.asking ? 'Enter your email to request access.' : 'Enter your email to log in.')}
+              {/* (the one button, where a Mac writes what its password is for) */}
+              {status === 'anon' && (
+                <button
+                  type="button"
+                  className="lock__ask"
+                  data-says={requested ? 'requested' : whole ? 'login' : 'request'}
+                  disabled={busy || requested}
+                  onClick={() => {
+                    if (whole) return void send()
+                    setTold('')
+                    setStep({ at: 'email', asking: true })
+                    field.current?.focus({ preventScroll: true })
+                  }}
+                >
+                  {requested ? 'Requested Access' : whole ? 'Log In' : 'Request Access'}
+                </button>
+              )}
+              {/* (a line under it only where there is something to say: what went wrong, or what an address is asked for) */}
+              <p className="lock__hint" role={told ? 'alert' : undefined} data-bad={told ? '' : undefined} data-none={told || (step.asking && !requested) ? undefined : ''}>
+                {told || (step.asking && !requested ? 'Enter your email to request access.' : '')}
               </p>
+              {requested && (
+                <span className="sr-only" role="status">
+                  Access requested. Your request is with Shrug’s team.
+                </span>
+              )}
             </form>
           ) : step.at === 'code' ? (
             <div className="lock__step">
@@ -400,25 +439,8 @@ export default function Lock({ onNear }: { /** Someone is about to be in: the de
         </div>
       </div>
 
-      <div className="lock__foot">
-        {status === 'anon' && step.at === 'email' && (
-          <button
-            type="button"
-            className="lock__ask"
-            data-says={requested ? 'requested' : whole ? 'login' : 'request'}
-            disabled={busy || requested}
-            onClick={() => {
-              if (whole) return void send()
-              setTold('')
-              setStep({ at: 'email', asking: true })
-              field.current?.focus({ preventScroll: true })
-            }}
-          >
-            {requested ? 'Requested Access' : whole ? 'Log In' : 'Request Access'}
-          </button>
-        )}
-        {ACCOUNT_DEMO && status === 'anon' && <p className="lock__note">Demo: nothing is sent, and any six digits are right. invited@example.com is invited, team@example.com is Shrug’s team, and any other address asks for access.</p>}
-      </div>
+      {/* (in the demo only, out of the way at a corner: what an address does here) */}
+      {ACCOUNT_DEMO && status === 'anon' && <p className="lock__note">Demo: nothing is sent, and any six digits are right. invited@example.com is invited, team@example.com is Shrug’s team, and any other address asks for access.</p>}
     </div>
   )
 }

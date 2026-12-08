@@ -145,7 +145,7 @@ function server() {
   await p.locator('.lock__ask').click()
   await p.waitForTimeout(1200)
   s = await lock()
-  check('Log In sends the address once; the server answers that it is not invited, and the button is Requested Access, with no code asked for', api.started.join() === 'stranger@example.com' && api.requests.join() === 'stranger@example.com' && s.ask === 'Requested Access' && s.askOff === true && s.hint === 'Your request is with Shrug’s team.' && !s.code && !s.bad && s.name === 'Shrug VIP' && s.desk === 0, JSON.stringify({ s, started: api.started }))
+  check('Log In sends the address once; the server answers that it is not invited, and the button is Requested Access, with no code asked for', api.started.join() === 'stranger@example.com' && api.requests.join() === 'stranger@example.com' && s.ask === 'Requested Access' && s.askOff === true && s.hint === '' && !s.code && !s.bad && s.name === 'Shrug VIP' && s.desk === 0, JSON.stringify({ s, started: api.started }))
   check('…nothing else was asked of the server for it: no code, and nothing put to the list’s own door', !api.asked.some((one) => one.name === 'verify' || (one.name === 'dataroom' && one.method === 'POST')))
   await p.keyboard.press('Enter')
   await p.waitForTimeout(500)
@@ -159,7 +159,7 @@ function server() {
   // ---- Six digits: taken off the list while they were on their way, and a wrong code
   await prove(LATE)
   s = await lock()
-  check('a right code from someone taken off the list since it was sent lets nobody in: the button says they have asked', s.field === 'Email' && s.typed === LATE && s.ask === 'Requested Access' && s.hint === 'Your request is with Shrug’s team.' && s.desk === 0 && api.in === false, JSON.stringify(s))
+  check('a right code from someone taken off the list since it was sent lets nobody in: the button says they have asked', s.field === 'Email' && s.typed === LATE && s.ask === 'Requested Access' && s.hint === '' && s.desk === 0 && api.in === false, JSON.stringify(s))
   await prove(MEMBER.email, '000000')
   s = await lock()
   check('a wrong code is said to be wrong, as the server says it', s.code && s.bad && /Four tries left/.test(s.hint ?? ''), JSON.stringify({ hint: s.hint, bad: s.bad }))

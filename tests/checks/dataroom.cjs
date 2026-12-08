@@ -7,8 +7,9 @@
 // Held here, in the demo built as the dataroom (VITE_DATAROOM=1; the demo keeps its list in this browser, with
 // invited@example.com invited, guest@example.com invited and unnamed, and team@example.com Shrug's team; the
 // real one keeps it in Airtable's Dataroom, through store/api/dataroom.ts): on load there is the logged-out
-// screen, with the clock at a Mac's size, Shrug's picture and "Shrug VIP", and nothing of the desk under it; the
-// one button at its foot says Request Access until a whole address is typed, Log In then, and Requested Access
+// screen, laid out as a Mac's is (the clock at a Mac's size; low on the screen Shrug's picture, small, "Shrug VIP"
+// and the field: Dom, 9 Dec, "The profile image is smaller, and further down the page"), and nothing of the desk
+// under it; the one button under the field says Request Access until a whole address is typed, Log In then, and Requested Access
 // once an address that is not invited has been sent, which is on the list as a request from then (Dom, 8 Dec:
 // "If I click 'Enquire' it shouldn't change to Log In. It should just change if I complete an email address. We
 // need the Log In to change to Requested access if the email isn't whitelisted"); someone invited is asked for
@@ -44,6 +45,9 @@ const P = '.wf[data-app="preview"]'
         date: text('.saver__date'),
         name: text('.lock__name'),
         hint: text('.lock__hint'),
+        // (the line under the button is there only with something to say)
+        hintShown: !!el?.querySelector('.lock__hint') && el.querySelector('.lock__hint').getClientRects().length > 0,
+        status: text('[role=status]'),
         bad: !!el?.querySelector('.lock__hint[data-bad]'),
         said: text('.lock__said'),
         field: el?.querySelector('.lock__field input')?.getAttribute('placeholder') ?? null,
@@ -96,7 +100,7 @@ const P = '.wf[data-app="preview"]'
   await p.waitForSelector('.lock', { timeout: 20000 })
   await p.waitForTimeout(900)
   let s = await lock(p)
-  check('on load there is the logged-out screen: the day and the time, "Shrug VIP" under the picture, one field for an email, and Request Access at its foot', s.there && /^\d{1,2}:\d{2}$/.test(s.time ?? '') && /\w+, \w+ \d+/.test(s.date ?? '') && s.name === 'Shrug VIP' && s.field === 'Email' && s.hint === 'Enter your email to log in.' && s.ask === 'Request Access' && s.askOff === false, JSON.stringify(s))
+  check('on load there is the logged-out screen: the day and the time, "Shrug VIP" under the picture, one field for an email, Request Access under it, and no line of explaining', s.there && /^\d{1,2}:\d{2}$/.test(s.time ?? '') && /\w+, \w+ \d+/.test(s.date ?? '') && s.name === 'Shrug VIP' && s.field === 'Email' && s.hint === '' && !s.hintShown && s.ask === 'Request Access' && s.askOff === false, JSON.stringify(s))
   check('nothing of the desk is under it: no Dock, no menu bar, no icon and no window', s.desk === 0, `${s.desk}`)
   check('the field is the one being typed into', await p.evaluate(() => document.activeElement === document.querySelector('.lock__field input')))
   // (Dom, 8 Dec, with a picture of a Mac's lock screen: its numerals stand about a sixteenth of the screen's width tall)
@@ -127,6 +131,11 @@ const P = '.wf[data-app="preview"]'
       markFill: mark?.getAttribute('fill') ?? null,
       markWide: mark ? mark.getBoundingClientRect().width / face.getBoundingClientRect().width : 0,
       faceWide: face?.getBoundingClientRect().width ?? 0,
+      faceWant: Math.round(Math.min(64, Math.max(44, window.innerHeight * 0.051))),
+      // (where each thing stands, as hundredths of the screen's height: Dom's picture of a Mac's, 9 Dec)
+      down: Object.fromEntries(['.lock__face', '.lock__name', '.lock__field input', '.lock__ask'].map((q) => { const b = document.querySelector(q).getBoundingClientRect(); return [q.replace('.lock__', '').replace(' input', ''), { mid: ((b.top + b.bottom) / 2 / window.innerHeight) * 100, top: b.top, bottom: b.bottom, off: Math.abs((b.left + b.right) / 2 - window.innerWidth / 2) }] })),
+      tall: window.innerHeight,
+      fieldTall: at.height,
       align: style.textAlign,
       pads: [style.paddingLeft, style.paddingRight],
       // how far the middle of where the word can be set is from the middle of the field, and of the screen
@@ -137,14 +146,18 @@ const P = '.wf[data-app="preview"]'
   })
   check('the time is at the size a Mac’s lock screen sets it: about three quarters of the screen saver’s', Math.abs(look.size - look.want) < 1 && look.size < look.saver * 0.8 && look.size > look.saver * 0.7, JSON.stringify({ size: look.size, want: look.want, saver: look.saver }))
   const blue = (hex) => { const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex ?? ''); return !!m && parseInt(m[3], 16) > parseInt(m[1], 16) + 60 && parseInt(m[3], 16) > parseInt(m[2], 16) }
-  check('the picture is Shrug’s: the wordmark, white, across a disc that runs from one blue to another', look.faceWide === 96 && /^url\(#/.test(look.discFill ?? '') && look.stops.length >= 2 && look.stops.every(blue) && new Set(look.stops).size === look.stops.length && look.markFill === '#fff' && look.markWide > 0.5 && look.markWide < 0.8, JSON.stringify(look))
+  check('the picture is Shrug’s: the wordmark, white, across a disc that runs from one blue to another', look.faceWide === look.faceWant && /^url\(#/.test(look.discFill ?? '') && look.stops.length >= 2 && look.stops.every(blue) && new Set(look.stops).size === look.stops.length && look.markFill === '#fff' && look.markWide > 0.5 && look.markWide < 0.8, JSON.stringify(look))
+  // (Dom, 9 Dec, with Apple's picture of a Mac's: "The profile image is smaller, and further down the page. Please match closely")
+  const near = (got, want, by) => Math.abs(got - want) <= by
+  check('it is laid out as a Mac’s is: the picture small, a twentieth of the screen’s height across and four fifths of the way down, the name under it, the field at nine tenths, each in the middle of the screen', look.faceWide <= 64 && near(look.faceWide / look.tall, 0.051, 0.004) && near(look.down.face.mid, 80, 1.2) && near(look.down.name.mid, 85.6, 1.2) && near(look.down.field.mid, 90, 1.2) && near(look.fieldTall / look.tall, 0.032, 0.004) && Object.values(look.down).every((one) => one.off < 1), JSON.stringify({ face: look.faceWide, tall: look.tall, down: look.down, fieldTall: look.fieldTall }))
+  check('the one button is under the field, where a Mac writes what its password is for, and on the screen', look.down.ask.top >= look.down.field.bottom + 6 && look.down.ask.top <= look.down.field.bottom + 20 && look.down.ask.bottom < look.tall - 8, JSON.stringify(look.down))
   check('Email is set in the middle of its field, and the field in the middle of the screen', look.align === 'center' && look.pads[0] === look.pads[1] && look.off < 0.5 && look.offScreen < 1 && look.fits, JSON.stringify({ align: look.align, pads: look.pads, off: look.off, offScreen: look.offScreen }))
 
   // ---- The one button: Request Access, until a whole address is typed
   await p.locator('.lock__ask').click()
   await p.waitForTimeout(250)
   s = await lock(p)
-  check('pressed with nothing typed, Request Access stays Request Access: it asks for an email to request it with, and the field is being typed into', s.ask === 'Request Access' && s.hint === 'Enter your email to request access.' && (await p.evaluate(() => document.activeElement === document.querySelector('.lock__field input'))), JSON.stringify({ hint: s.hint, ask: s.ask }))
+  check('pressed with nothing typed, Request Access stays Request Access: it asks for an email to request it with, and the field is being typed into', s.ask === 'Request Access' && s.hint === 'Enter your email to request access.' && s.hintShown && (await p.evaluate(() => document.activeElement === document.querySelector('.lock__field input'))), JSON.stringify({ hint: s.hint, ask: s.ask }))
   const said = []
   for (const typed of ['stranger', 'stranger@', 'stranger@example', 'stranger@example.c']) {
     await p.locator('.lock__field input[type=email]').fill(typed)
@@ -168,7 +181,7 @@ const P = '.wf[data-app="preview"]'
   await p.locator('.lock__ask').click()
   await p.waitForTimeout(1100)
   s = await lock(p)
-  check('sent, an address that is not invited is asked for no code: Log In has become Requested Access, which cannot be pressed, and it says where the request is', s.ask === 'Requested Access' && s.askOff === true && s.hint === 'Your request is with Shrug’s team.' && !s.bad && !s.code && !s.arrow && s.typed === 'stranger@example.com' && s.name === 'Shrug VIP' && s.desk === 0, JSON.stringify(s))
+  check('sent, an address that is not invited is asked for no code: Log In has become Requested Access, which cannot be pressed, and that is all that is said (a screen reader is told where the request is)', s.ask === 'Requested Access' && s.askOff === true && s.hint === '' && !s.hintShown && s.status === 'Access requested. Your request is with Shrug’s team.' && !s.bad && !s.code && !s.arrow && s.typed === 'stranger@example.com' && s.name === 'Shrug VIP' && s.desk === 0, JSON.stringify(s))
   check('…and it is on the list as a request, for the team to see', (await listed('stranger@example.com')).join() === 'Requested', (await listed('stranger@example.com')).join())
   await p.locator('.lock__field input[type=email]').fill('stranger@example.co')
   await p.waitForTimeout(120)
@@ -318,9 +331,10 @@ const P = '.wf[data-app="preview"]'
   await q.waitForSelector('.lock', { timeout: 20000 })
   await q.waitForTimeout(900)
   s = await lock(q)
-  const fits = await q.evaluate(() => { const r = (el) => el?.getBoundingClientRect(); const mid = r(document.querySelector('.lock__who')); const ask = r(document.querySelector('.lock__ask')); return { wide: document.documentElement.scrollWidth <= window.innerWidth, inside: !!mid && mid.left >= 0 && mid.right <= window.innerWidth, apart: !!mid && !!ask && ask.top >= mid.bottom, onScreen: !!ask && ask.bottom <= window.innerHeight } })
+  const fits = await q.evaluate(() => { const r = (el) => el?.getBoundingClientRect(); const mid = r(document.querySelector('.lock__who')); const ask = r(document.querySelector('.lock__ask')); const input = document.querySelector('.lock__field input'); const field = r(input); const clock = r(document.querySelector('.lock .saver__time')); return { wide: document.documentElement.scrollWidth <= window.innerWidth, inside: !!mid && mid.left >= 0 && mid.right <= window.innerWidth, apart: !!field && !!ask && ask.top >= field.bottom + 6, onScreen: !!ask && ask.bottom <= window.innerHeight, clear: !!mid && !!clock && mid.top > clock.bottom, type: parseFloat(getComputedStyle(input).fontSize), press: [field?.height ?? 0, ask?.height ?? 0] } })
   check('a phone has the same screen on load, and nothing of the phone under it', s.there && s.name === 'Shrug VIP' && s.field === 'Email' && s.ask === 'Request Access' && s.desk === 0, JSON.stringify(s))
-  check('it fits the phone: nothing wider than the screen, and Request Access clear of the field and on the screen', fits.wide && fits.inside && fits.apart && fits.onScreen, JSON.stringify(fits))
+  check('it fits the phone: nothing wider than the screen, the picture and its field low on it and clear of the clock, Request Access under the field and on the screen', fits.wide && fits.inside && fits.apart && fits.onScreen && fits.clear, JSON.stringify(fits))
+  check('…with a field a finger can press, set at sixteen so that an iPhone does not zoom in on it', fits.type === 16 && fits.press[0] >= 36 && fits.press[1] >= 32, JSON.stringify(fits))
   await prove(q, 'invited@example.com')
   await q.waitForSelector('.ph', { timeout: 20000 })
   await q.waitForTimeout(2200)

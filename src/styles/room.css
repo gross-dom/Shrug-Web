@@ -1,6 +1,11 @@
-/* The dataroom's logged-out screen (os/Lock.tsx): the screen saver's sky and clock (os.css, .saver__*), a
-   picture in the middle, and one field at a time under it. It is over everything, and lifts off the desk
-   once someone is in. */
+/* The dataroom's logged-out screen (os/Lock.tsx): the screen saver's sky and clock (os.css, .saver__*), and low
+   on the screen, where a Mac keeps whose it is, a small picture, a name, and one field at a time under them. It
+   is over everything, and lifts off the desk once someone is in.
+
+   Its measures are a Mac's, taken from Apple's picture of one (Dom, 9 Dec: "The profile image is smaller, and
+   further down the page. Please match closely"), each as a part of the screen's height: the picture a twentieth
+   of it across and four fifths of the way down, the name under it, the field at nine tenths. They are held to
+   sizes that can be read and pressed where the screen is short. */
 
 .lock {
   position: absolute;
@@ -10,6 +15,8 @@
   flex-direction: column;
   overflow: hidden;
   padding-bottom: var(--lock-under, 0px);
+  /* (the picture's width, set by the screen: os/Lock.tsx) */
+  --lock-face: 48px;
   background: #04061c;
   color: #fff;
   font-family: var(--font-ui);
@@ -61,7 +68,7 @@
   position: relative;
   inset: auto;
   flex: none;
-  padding-top: 8vh;
+  padding-top: 8.6vh;
 }
 
 .lock[data-tight] .lock__clock {
@@ -82,12 +89,9 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  /* (the picture keeps its place whatever is under it: a step that is taller grows downwards) */
-  padding: min(11vh, 120px) 20px 12px;
-}
-
-.lock[data-tight] .lock__mid {
-  padding-top: 16px;
+  /* (it stands on the foot of the screen, as a Mac's does) */
+  justify-content: flex-end;
+  padding: 12px 20px max(2.2vh, env(safe-area-inset-bottom, 0px) + 10px);
 }
 
 .lock__who {
@@ -99,13 +103,14 @@
 }
 
 .lock__face {
+  flex: none;
   display: grid;
   place-items: center;
-  width: 96px;
-  height: 96px;
+  width: var(--lock-face);
+  height: var(--lock-face);
   border-radius: 50%;
   overflow: hidden;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
 }
 
 /* (Shrug's own picture, until someone is in: the wordmark across a disc of blue, os/Lock.tsx) */
@@ -126,34 +131,36 @@
   }
 }
 
-.lock[data-tight] .lock__face {
-  width: 64px;
-  height: 64px;
-}
-
-.lock[data-tight] .lock__face .face {
-  transform: scale(0.667);
-}
-
 .lock__name {
+  flex: none;
   max-width: 100%;
-  margin-top: 12px;
+  margin-top: max(2vh, 10px);
   overflow: hidden;
-  font-size: 19px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
+  font-size: clamp(14px, 1.72vh, 19px);
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.005em;
   text-overflow: ellipsis;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.22);
   white-space: nowrap;
 }
 
+/* What is under the name: one field, and what goes with it. As much room is kept for it as its tallest step
+   needs (the six digits, their line and their two links), so that the picture and the name keep their place
+   from one step to the next */
 .lock__step {
+  flex: none;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
   width: 100%;
-  margin-top: 14px;
+  min-height: 9.4vh;
+  margin-top: max(1.75vh, 10px);
   animation: lock-step 0.32s var(--ease-out, ease) both;
+}
+
+.lock .lock__step > * + * {
+  margin-top: max(1vh, 7px);
 }
 
 @keyframes lock-step {
@@ -165,26 +172,27 @@
 
 /* One field, as a Mac's password field is: a pill of glass, and an arrow at its end once there is something to
    send. What is typed is set in the middle of it, with as much room kept clear at its left as the arrow takes at
-   its right (Dom, 8 Dec: "centre align Email"). It is as wide as an address of an ordinary length needs to be read
-   whole between the two */
+   its right (Dom, 8 Dec: "centre align Email"). It is as tall as a Mac's, and wider, since an address of an
+   ordinary length has to be read whole between the two */
 .lock__field {
+  --lock-field: clamp(28px, 3.2vh, 36px);
   position: relative;
   display: block;
-  width: min(300px, 100%);
+  width: clamp(232px, 28vh, 300px);
+  max-width: 100%;
 }
 
 .lock__field input {
   width: 100%;
-  height: 34px;
-  padding: 0 36px;
+  height: var(--lock-field);
+  padding: 0 calc(var(--lock-field) + 2px);
   border: 0;
-  border-radius: 17px;
+  border-radius: calc(var(--lock-field) / 2);
   background: rgba(255, 255, 255, 0.18);
   box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.22);
   color: #fff;
   font: inherit;
-  /* (sixteen, so that an iPhone does not zoom in on the field it is typing into) */
-  font-size: 16px;
+  font-size: clamp(13px, 1.55vh, 16px);
   text-align: center;
   outline: none;
   -webkit-backdrop-filter: blur(24px);
@@ -214,12 +222,12 @@
 
 .lock__go {
   position: absolute;
-  top: 5px;
-  right: 5px;
+  top: 4px;
+  right: 4px;
   display: grid;
   place-items: center;
-  width: 24px;
-  height: 24px;
+  width: calc(var(--lock-field) - 8px);
+  height: calc(var(--lock-field) - 8px);
   padding: 0;
   border: 0;
   border-radius: 50%;
@@ -241,8 +249,8 @@
 }
 
 .lock__go svg {
-  width: 14px;
-  height: 14px;
+  width: 58%;
+  height: 58%;
 }
 
 .lock__go:focus-visible,
@@ -273,18 +281,18 @@
 
 .lock__boxes {
   display: grid;
-  grid-template-columns: repeat(6, 38px);
-  gap: 7px;
+  grid-template-columns: repeat(6, clamp(28px, 3.5vh, 38px));
+  gap: clamp(5px, 0.7vh, 7px);
 }
 
 .lock__boxes span {
   display: grid;
   place-items: center;
-  height: 46px;
-  border-radius: 10px;
+  height: clamp(34px, 4.1vh, 46px);
+  border-radius: clamp(8px, 0.95vh, 10px);
   background: rgba(255, 255, 255, 0.16);
   box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.22);
-  font-size: 22px;
+  font-size: clamp(17px, 2.1vh, 22px);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   -webkit-backdrop-filter: blur(24px);
@@ -315,16 +323,24 @@
 
 .lock__hint,
 .lock__said {
-  max-width: 280px;
+  max-width: 300px;
   margin: 0;
   text-wrap: balance;
 }
 
+/* A line under a field, as a Mac sets the one under its own: small, and heavy enough to be read on a picture */
 .lock__hint {
-  min-height: 16px;
-  font-size: 12.5px;
+  min-height: 1.3em;
+  font-size: clamp(11.5px, 1.4vh, 12.5px);
+  font-weight: 600;
   line-height: 1.3;
-  color: rgba(255, 255, 255, 0.66);
+  color: rgba(255, 255, 255, 0.8);
+  text-shadow: 0 1px 5px rgba(0, 0, 0, 0.2);
+}
+
+/* (with nothing to say it is not there, and takes no room) */
+.lock__hint[data-none] {
+  display: none;
 }
 
 .lock__hint[data-bad] {
@@ -332,8 +348,8 @@
 }
 
 .lock__said {
-  font-size: 14px;
-  font-weight: 500;
+  font-size: clamp(13px, 1.55vh, 14px);
+  font-weight: 600;
   color: rgba(255, 255, 255, 0.92);
 }
 
@@ -341,8 +357,11 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 4px 18px;
-  margin-top: 4px;
+  gap: 2px 18px;
+}
+
+.lock .lock__step > .lock__links {
+  margin-top: max(0.5vh, 4px);
 }
 
 .lock__link {
@@ -351,8 +370,8 @@
   background: none;
   color: rgba(255, 255, 255, 0.86);
   font: inherit;
-  font-size: 12.5px;
-  font-weight: 500;
+  font-size: clamp(11.5px, 1.4vh, 12.5px);
+  font-weight: 600;
   cursor: default;
 }
 
@@ -368,10 +387,12 @@
 }
 
 .lock__wait {
+  flex: none;
   display: grid;
   place-items: center;
-  height: 34px;
-  margin-top: 14px;
+  height: 9.4vh;
+  min-height: 34px;
+  margin-top: max(1.75vh, 10px);
 }
 
 .lock__spin {
@@ -397,38 +418,27 @@
   }
 }
 
-/* The foot: the one button, where a Mac keeps what else can be done from here. It says what the address in the
+/* The one button, under the field where a Mac writes what its password is for. It says what the address in the
    field would do: Request Access, Log In once the address is whole, Requested Access once it has asked */
-.lock__foot {
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
-  min-height: 34px;
-  padding: 0 20px max(5.5vh, env(safe-area-inset-bottom, 0px) + 18px);
-  text-align: center;
-}
-
-.lock[data-tight] .lock__foot {
-  padding-bottom: 12px;
-}
-
 .lock__ask {
-  height: 32px;
-  padding: 0 16px;
+  height: clamp(24px, 2.9vh, 32px);
+  padding: 0 clamp(12px, 1.5vh, 16px);
   border: 0;
   border-radius: 16px;
   background: rgba(255, 255, 255, 0.14);
   box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.2);
   color: rgba(255, 255, 255, 0.94);
   font: inherit;
-  font-size: 13px;
-  font-weight: 500;
+  font-size: clamp(11.5px, 1.4vh, 13px);
+  font-weight: 600;
   cursor: default;
   -webkit-backdrop-filter: blur(24px);
   backdrop-filter: blur(24px);
   transition: background 0.18s ease;
+}
+
+.lock .lock__step > .lock__ask {
+  margin-top: max(1.3vh, 8px);
 }
 
 .lock__ask:hover:not(:disabled) {
@@ -441,13 +451,57 @@
   color: rgba(255, 255, 255, 0.7);
 }
 
+/* A finger needs more to press than a pointer does, and an iPhone zooms in on a field set smaller than sixteen */
+@media (pointer: coarse) {
+  .lock__field {
+    --lock-field: 36px;
+    width: min(300px, 100%);
+  }
+
+  .lock__field input {
+    font-size: 16px;
+  }
+
+  .lock__ask {
+    height: 32px;
+    padding: 0 16px;
+    font-size: 13px;
+  }
+
+  .lock__boxes {
+    grid-template-columns: repeat(6, 38px);
+    gap: 7px;
+  }
+
+  .lock__boxes span {
+    height: 46px;
+    font-size: 22px;
+  }
+}
+
+/* (in the demo only: what an address does here, out of the way at a corner, or at the head of a narrow screen) */
 .lock__note {
-  max-width: 520px;
+  position: absolute;
+  left: 16px;
+  bottom: calc(var(--lock-under, 0px) + 12px);
+  max-width: 264px;
   margin: 0;
-  font-size: 11.5px;
+  font-size: 11px;
   line-height: 1.35;
   color: rgba(255, 255, 255, 0.5);
-  text-wrap: balance;
+}
+
+@media (max-width: 860px) {
+  .lock__note {
+    inset: 8px 16px auto;
+    max-width: none;
+    text-align: center;
+    text-wrap: balance;
+  }
+
+  .lock[data-tight] .lock__note {
+    display: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

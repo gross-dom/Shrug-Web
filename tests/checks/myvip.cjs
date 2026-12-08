@@ -1012,7 +1012,7 @@ const ART_N = ART.split(' | ').length
   await field(p).fill('kit@ramp.com')
   await p.waitForTimeout(400)
   const dark = await paneOf(p)
-  check('on the dark desk the window is the stores’ black, the field the store’s dark grey with “Email” in a lighter grey, the outline white, and Continue the plain white button with near-black words', dark.ground === 'rgb(12, 12, 13)' && dark.field.ground === 'rgb(34, 34, 38)' && /rgb\(245, 245, 247\)/.test(dark.field.outline) && dark.go?.ground === 'rgb(255, 255, 255)' && dark.go.ink === 'rgb(20, 20, 20)' && dark.mark?.ink === 'rgb(255, 255, 255)', JSON.stringify({ ground: dark.ground, field: dark.field, go: dark.go, mark: dark.mark }))
+  check('on the dark desk the window is the stores’ black, the field the store’s dark grey with “Email” in a lighter grey, the outline white, and Continue the plain white button with near-black words', dark.ground === 'rgb(12, 12, 13)' && dark.field.ground === 'rgb(34, 34, 38)' && /rgb\(245, 245, 247\)/.test(dark.field.outline) && dark.go?.ground === 'rgb(255, 255, 255)' && dark.go.ink === 'rgb(20, 20, 20)' && dark.mark === null && dark.headInk === 'rgb(245, 245, 247)' && dark.lead?.ink === 'rgb(152, 152, 159)', JSON.stringify({ ground: dark.ground, field: dark.field, go: dark.go, mark: dark.mark, headInk: dark.headInk, lead: dark.lead }))
   await axe(p, 'the pane, with Continue (dark desk)')
   await p.keyboard.press('Enter')
   await settled(p)
