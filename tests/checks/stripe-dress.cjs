@@ -101,6 +101,16 @@ const light = (colour) => {
     check(`${look}: …with the boxes’ round corners, 12px, and the ways to pay (Card and the rest) are boxes of the same ground`, dress.variables?.borderRadius === '12px' && now.group?.corner === '12px' && dress.rules?.['.Tab, .Block, .PickerItem']?.backgroundColor === fill, JSON.stringify({ corner: dress.variables?.borderRadius, tab: dress.rules?.['.Tab, .Block, .PickerItem'] }))
     check(`${look}: Stripe starts from its ${look === 'light' ? 'pale' : 'dark'} dress, with ink that is read on the field (4.5:1 or better) and labels over the fields`, dress.theme === (look === 'light' ? 'stripe' : 'night') && dress.labels === 'above' && (() => { const a = light(dress.variables?.colorText ?? '#888888'); const b = light(fill || '#888888'); return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) >= 4.5 })(), JSON.stringify({ theme: dress.theme, ink: dress.variables?.colorText, fill }))
     check(`${look}: the field the dress is read from is out of sight, hidden from a screen reader and not tabbed to`, now.probe?.hidden === 'true' && now.probe.wide <= 1 && now.probe.tab === -1, JSON.stringify(now.probe))
+    // (the window turned to the other look with the cart open: Stripe's pieces are dressed again)
+    const other = look === 'light' ? 'dark' : 'light'
+    const turned = await cart.locator('.cx').evaluate(async (cx, other) => {
+      if (other === 'light') document.documentElement.setAttribute('data-look', 'light')
+      else document.documentElement.removeAttribute('data-look')
+      await new Promise((done) => setTimeout(done, 200))
+      const last = window.__stripe?.updates.filter((more) => more.appearance).pop()?.appearance ?? null
+      return last ? { theme: last.theme, fill: last.variables?.colorBackground, group: getComputedStyle(cx.querySelector('.cx-probe .cx-group')).backgroundColor } : null
+    }, other)
+    check(`${look}: turned ${other} with the cart open, Stripe’s pieces are dressed again as the page now is`, !!turned && turned.theme === (other === 'light' ? 'stripe' : 'night') && Math.abs(light(turned.fill) - light(turned.group)) < 0.005 && turned.fill !== fill, JSON.stringify(turned))
     const wrong = A.wrong ? A.wrong(t).filter((e) => !/\/api\//.test(e)) : []
     check(`${look}: nothing went wrong on the page`, wrong.length === 0, wrong.slice(0, 3).join(' | '))
     await t.ctx.close()

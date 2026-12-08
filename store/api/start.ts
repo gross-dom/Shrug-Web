@@ -80,6 +80,8 @@ export async function POST(request: Request) {
 async function toInbox(email: string) {
   const made = await newCode(email)
   if ('wait' in made) return json({ error: 'wait', step: 'inbox', retryIn: made.wait }, { status: 429 })
-  if (!(await sendCode(email, made.code))) return json({ error: 'mail' }, { status: 502 })
+  // (`mail`: that address cannot be sent to; `send`: nothing can be sent just now, whatever the address)
+  const went = await sendCode(email, made.code)
+  if (went !== 'sent') return json({ error: went === 'address' ? 'mail' : 'send' }, { status: 502 })
   return json({ ok: true, step: 'inbox', resendIn: RESEND_IN })
 }

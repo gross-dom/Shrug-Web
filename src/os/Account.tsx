@@ -41,6 +41,8 @@ export const SAID: Record<string, string> = {
   email: 'That doesn’t look like an email address.',
   phone: 'That doesn’t look like a phone number. Start with the country code if it isn’t a US number.',
   mail: 'We couldn’t send to that address. Check it and try again.',
+  // (the store could send nothing just now: it is not the address that is wrong. store/api/_lib/mail.ts, `Went`)
+  send: 'We couldn’t send a code right now. Try again later.',
   text: 'We couldn’t text that number. Check it and try again.',
   wait: 'One was sent a moment ago. Give it a minute, then ask again.',
   expired: 'That code has run out. Send a new one.',
