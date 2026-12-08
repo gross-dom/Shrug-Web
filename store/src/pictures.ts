@@ -187,16 +187,16 @@ const set = (slug: string, at: Record<number, string> = {}): Shot[] =>
  * thing and its edges run into that color (`python3 -I tools/store-pictures.py --studio`, which prints its line
  * here), so that a tile painted with it shows the photograph whole and the studio runs on to the tile's edges. */
 const STUDIO: Record<string, string> = {
-  'art-becoming-steve-jobs-5': '#e2e1e3', 'art-outatime-4': '#e7e5e5', 'art-tesla-flying-5': '#e6e5e5', 'art-an-extraordinary-life-4': '#e4e3e3',
-  'art-populist-capitalist-2': '#e2e1e2', 'art-alex-karp-2': '#e6e5e4', 'art-pattern-breakers-2': '#e6e5e4', 'art-ronnie-fieg-2': '#e6e5e4',
-  'art-elon-musk-2': '#e7e5e4', 'art-philanthropists-2': '#e7e5e4', 'art-self-made-women-2': '#e7e5e4', 'art-self-made-americans-2': '#e7e5e4',
-  'art-ride-of-a-lifetime-2': '#e6e5e4', 'art-something-s-off-2': '#e6e5e4', 'art-rocket-launch-2': '#e6e5e4', 'art-rocket-woman-2': '#e6e5e4',
-  'art-boardroom-2': '#e6e5e4', 'art-get-rich-quick-2': '#e6e5e4', 'art-tesla-roadster-2': '#e6e5e4', 'art-geek-power-2': '#e6e5e4',
-  'art-future-of-war-2': '#e6e5e4', 'art-channeling-mcluhan-2': '#e6e5e4', 'art-walter-wriston-2': '#e6e5e4', 'art-charge-2': '#e6e5e4',
-  'art-george-gilder-2': '#e6e5e4', 'art-free-2': '#e6e5e4', 'art-steph-curry-2': '#e6e5e4', 'art-dr-elon-2': '#e4e4e5',
-  'art-michael-jordan-2': '#e8e6e8', 'art-media-company-2': '#e5e4e6', 'art-winning-2': '#eae8ea', 'art-sam-altman-2': '#e5e4e6',
-  'art-goes-hollywood-2': '#e5e4e7', 'chromatic-4': '#e4e3e4', 'chromatic-5': '#e7e7e7', 'chromatic-6': '#e1e1e1',
-  'ws-catalog-5': '#d0d0d0', 'ws-catalog-6': '#d4d4d4',
+  'art-becoming-steve-jobs-5': '#dcdcde', 'art-outatime-4': '#e4e3e2', 'art-tesla-flying-5': '#e3e1e1', 'art-an-extraordinary-life-4': '#e0e0e0',
+  'art-populist-capitalist-2': '#e0e0e0', 'art-alex-karp-2': '#e2e1e1', 'art-pattern-breakers-2': '#e2e1e1', 'art-ronnie-fieg-2': '#e2e1e0',
+  'art-elon-musk-2': '#e2e1e1', 'art-philanthropists-2': '#e2e1e0', 'art-self-made-women-2': '#e2e1e0', 'art-self-made-americans-2': '#e2e1e0',
+  'art-ride-of-a-lifetime-2': '#e2e1e0', 'art-something-s-off-2': '#e2e1e0', 'art-rocket-launch-2': '#e2e1e0', 'art-rocket-woman-2': '#e2e1e0',
+  'art-boardroom-2': '#e2e1e0', 'art-get-rich-quick-2': '#e2e1e0', 'art-tesla-roadster-2': '#e2e1e0', 'art-geek-power-2': '#e2e1e0',
+  'art-future-of-war-2': '#e2e1e0', 'art-channeling-mcluhan-2': '#e2e1e0', 'art-walter-wriston-2': '#e2e1e0', 'art-charge-2': '#e2e1e0',
+  'art-george-gilder-2': '#e2e1e0', 'art-free-2': '#e2e1e0', 'art-steph-curry-2': '#e2e1e0', 'art-dr-elon-2': '#e3e1e2',
+  'art-michael-jordan-2': '#e8e6e7', 'art-media-company-2': '#e3e2e4', 'art-winning-2': '#e9e5e7', 'art-sam-altman-2': '#e2e1e3',
+  'art-goes-hollywood-2': '#e4e3e5', 'chromatic-4': '#e0dfe0', 'chromatic-5': '#e2e2e2', 'chromatic-6': '#dddfe0',
+  'ws-catalog-5': '#c9c9c8', 'ws-catalog-6': '#cdcdcc',
 }
 
 /** A product's photographs in the order they are shown (each by the number in its file's name), a studio one

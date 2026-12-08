@@ -19,8 +19,9 @@ PIECES, in the same file, by the stop of its page's slider that shows them.)
 
 is for a photograph of the thing itself standing in a studio, on a plain backdrop with room all round it (the
 pieces on acrylic, a book's cover: Dom's of 8 Dec). It is cut to the thing, with a margin of the backdrop about
-it, so that the thing is as large on a page as it can be whoever framed the photograph; and its edges are run
-into the backdrop's own color, which is printed after the line for SIZES. The pages paint a tile with that color
+it, so that the thing is as large on a page as it can be whoever framed the photograph; its backdrop is evened
+(a studio's light falls away toward a photograph's edges) and its edges are run into the backdrop's own color,
+which is printed after the line for SIZES. The pages paint a tile with that color
 and show the photograph whole on it (pictures.ts, `ground`), so the studio runs on to the tile's edges with no
 seam. The thing itself, its shadow and the floor it stands on are as they were taken.
 
@@ -82,8 +83,42 @@ def box_of(im):
     return round(left * k), round(top * k), round((right + 1) * k), round((foot + 1) * k)
 
 
+def evened(cut, box):
+    """The cut with its backdrop made one color from edge to edge, and that color. A studio's light falls away
+    from the thing it is on: the backdrop is lighter beside the thing than at the photograph's edges, and a tile
+    painted one color shows where the photograph ends. So the light is measured on the backdrop alone (what is
+    outside the thing's box and like the cut's border), as a smooth field across the cut, and the cut is
+    lightened to what that field is where the thing stands: the thing is as it was taken, and the backdrop is
+    as light at the edges as beside it. The thing's own shadow is local, and stays."""
+    import numpy as np
+
+    part = np.asarray(cut, dtype=np.float32)
+    k = 220 / max(cut.size)
+    small = np.asarray(cut.resize((max(8, round(cut.width * k)), max(8, round(cut.height * k))), Image.BILINEAR), dtype=np.float32)
+    sh, sw, _ = small.shape
+    ys, xs = np.mgrid[0:sh, 0:sw]
+    x, y = xs / (sw - 1) * 2 - 1, ys / (sh - 1) * 2 - 1
+    t = max(2, round(min(sw, sh) * 0.04))
+    border = np.concatenate([small[:t].reshape(-1, 3), small[-t:].reshape(-1, 3), small[:, :t].reshape(-1, 3), small[:, -t:].reshape(-1, 3)])
+    left, top, right, foot = (v * k for v in box)
+    pad = 0.03 * max(right - left, foot - top)
+    outside = (xs < left - pad) | (xs > right + pad) | (ys < top - pad) | (ys > foot + pad)
+    backdrop = outside & (np.abs(small - np.median(border, axis=0)).max(axis=2) < 24)
+    terms = lambda x, y: np.stack([np.ones_like(x), x, y, x * x, x * y, y * y], axis=-1)
+    cx, cy = ((left + right) / 2) / (sw - 1) * 2 - 1, ((top + foot) / 2) / (sh - 1) * 2 - 1
+    ground = np.empty(3, dtype=np.float32)
+    for c in range(3):
+        fit, *_ = np.linalg.lstsq(terms(x[backdrop], y[backdrop]), small[..., c][backdrop], rcond=None)
+        field = terms(x, y) @ fit
+        ground[c] = float(terms(np.float32(cx), np.float32(cy)) @ fit)
+        gain = Image.fromarray(np.clip(ground[c] / np.maximum(field, 1.0), 0.9, 1.15).astype(np.float32), 'F').resize(cut.size, Image.BICUBIC)
+        part[..., c] *= np.asarray(gain, dtype=np.float32)
+    return np.clip(part, 0, 255), ground
+
+
 def studio(im):
-    """The photograph cut to the thing in it, its edges run into its backdrop's color; and that color."""
+    """The photograph cut to the thing in it, its backdrop evened and its edges run into the backdrop's color;
+    and that color."""
     import numpy as np
 
     left, top, right, foot = box_of(im)
@@ -92,11 +127,7 @@ def studio(im):
     w, h = x1 - x0, y1 - y0
     # (what of the cut the photograph has: the cut may run past the photograph, where the thing stood near its edge)
     px0, py0, px1, py1 = max(0, x0), max(0, y0), min(im.width, x1), min(im.height, y1)
-    part = np.asarray(im.crop((px0, py0, px1, py1)), dtype=np.float32)
-    # The backdrop's color about the thing: what the cut's own border is, where the photograph reaches it
-    t = max(2, round(min(w, h) * 0.04))
-    border = np.concatenate([part[:t].reshape(-1, 3), part[-t:].reshape(-1, 3), part[:, :t].reshape(-1, 3), part[:, -t:].reshape(-1, 3)])
-    ground = np.median(border, axis=0)
+    part, ground = evened(im.crop((px0, py0, px1, py1)), (left - px0, top - py0, right - px0, foot - py0))
     # How much of the photograph shows at each place: none at an edge (the cut's, or the photograph's own where
     # that is nearer), all of it a little way in
     band = max(1.0, FEATHER * min(w, h))
