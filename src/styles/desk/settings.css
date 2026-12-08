@@ -573,7 +573,8 @@
   width: 14px;
   height: 14px;
   border-radius: 50%;
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ss-ink) 22%, transparent);
+  /* (ringed, so that a white one is seen on the white box) */
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ss-text-strong) 22%, transparent);
 }
 
 .sets-view__first {
@@ -581,7 +582,7 @@
 }
 
 .sets-view__add > .sets-pop__says {
-  color: var(--ss-ink);
+  color: var(--ss-text);
 }
 
 /* ---- Asked before anything is deleted: the Mac's alert, over the whole window */

@@ -75,6 +75,8 @@ const KEPT = 'shrug:domains-demo.v1'
         colours: value('colours'),
         words: value('words'),
         dots: [...document.querySelectorAll(`${PANE} [data-sets-view-colours] i`)].map((i) => getComputedStyle(i).backgroundColor),
+        // (each has a ring round it, so that a white one is seen on the white box)
+        ringed: [...document.querySelectorAll(`${PANE} [data-sets-view-colours] i`)].every((i) => getComputedStyle(i).boxShadow !== 'none'),
         problem: text(box.querySelector('[data-problem]')),
         label: document.querySelector(`${PANE} [data-sets-view-first]`)?.getAttribute('aria-label') ?? null,
         first: [...document.querySelectorAll(`${PANE} [data-sets-first]`)].map((row) => `${text(row.querySelector('.sets-item__title'))} / ${text(row.querySelector('[data-sets-first-why]'))}${row.querySelector('[data-sets-first-x]') ? ' / x' : ''}`),
@@ -101,7 +103,7 @@ const KEPT = 'shrug:domains-demo.v1'
   check('with nothing written of it, nothing is put first, and it says so; nothing is to be saved', at.first.length === 0 && at.none === 'Nothing yet.' && at.dots.length === 0 && !at.ready, JSON.stringify(at))
   await fill(p, 'colours', '#000000, #FFF')
   at = await view(p)
-  check('brand colours typed as hex are shown as dots, and put first the chair nearest each, in the colours’ order, each said to be there for its colour', at.dots.join(' | ') === 'rgb(0, 0, 0) | rgb(255, 255, 255)' && JSON.stringify(at.first) === JSON.stringify(['Matte Leather / Chair · Brand colour', 'Supersonic / Chair · Brand colour']) && at.problem === null && at.ready && at.said === '1 change not saved', JSON.stringify(at))
+  check('brand colours typed as hex are shown as dots, each ringed (a white one is seen), and put first the chair nearest each, in the colours’ order, each said to be there for its colour', at.dots.join(' | ') === 'rgb(0, 0, 0) | rgb(255, 255, 255)' && at.ringed && JSON.stringify(at.first) === JSON.stringify(['Matte Leather / Chair · Brand colour', 'Supersonic / Chair · Brand colour']) && at.problem === null && at.ready && at.said === '1 change not saved', JSON.stringify(at))
   await fill(p, 'colours', '#000000, black')
   at = await view(p)
   check('a colour that is not a hex code is said so under the field, and the form cannot be saved', at.problem === 'Write each colour as a hex code, like #ff302c. Six at most.' && !at.ready, JSON.stringify(at))
