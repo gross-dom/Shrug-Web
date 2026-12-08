@@ -1,4 +1,4 @@
-import { domainIn, isPublicMail, sameDomain, type EditableDomain } from '../../store/shared/domains'
+import { isAddressListed, isPublicMail, listedIn, sameDomain, type EditableDomain } from '../../store/shared/domains'
 import { DOMAIN_ROLE } from '../../store/shared/rules'
 import { ACCOUNT_DEMO, account, isOwner } from './account'
 import { demoDomains, isBuiltDomain, readDomainEdits, writeDomainEdits } from './demo-domains'
@@ -10,7 +10,8 @@ import { createStore } from './store'
 // to Airtable."). On the real site they are the rows of Airtable's Domains, read through the server's door for
 // them (store/api/domains.ts) as the pane opens, and a change is sent there at once: like a product, a
 // domain's home is Airtable, where somebody may change it too, so it is not one of the changes the window
-// keeps until Save.
+// keeps until Save. What is listed is a domain, or one whole address (Dom, 9 Dec: "Change to Domain or Email
+// … add functionality for specific email addresses").
 //
 // In the demo there is no server: the domains are the demo's own samples, and what is changed or added is kept
 // in this browser (os/demo-domains.ts), which is what the demo places an address by.
@@ -29,10 +30,10 @@ export type DomainChange = Partial<Pick<EditableDomain, 'domain' | 'role' | 'act
 const SAID: Record<string, string> = {
   forbidden: 'You are not signed in as one of the team.',
   owner: 'Only an Owner can change the whitelist.',
-  gone: 'This domain could not be read from Airtable. It may have been deleted there.',
-  domain: 'Write it as it follows the @, like ramp.com.',
+  gone: 'This could not be read from Airtable. It may have been deleted there.',
+  domain: 'Write a domain as it follows the @, like ramp.com, or a whole email address.',
   public: 'That is a public email provider: anyone can have an address there.',
-  taken: 'That domain is on the list already.',
+  taken: 'That is on the list already.',
   role: 'Choose Investor or Founder.',
   note: 'That note is too long.',
   server: 'Airtable did not answer. Try again in a moment.',
@@ -46,11 +47,12 @@ function keep(domain: EditableDomain): DomainOutcome {
   return { ok: true, domain }
 }
 
-/** What is wrong with a domain as typed, in words; or nothing. `but` is the row being changed. */
+/** What is wrong with a domain (or an address) as typed, in words; or nothing. `but` is the row being changed.
+ * A mailbox anyone can have an address at cannot be listed whole; one address at one can. */
 export function domainProblem(typed: string, list: readonly EditableDomain[], but = ''): string | null {
-  const domain = domainIn(typed)
+  const domain = listedIn(typed)
   if (!domain) return SAID.domain!
-  if (isPublicMail(domain)) return SAID.public!
+  if (!isAddressListed(domain) && isPublicMail(domain)) return SAID.public!
   return list.some((each) => each.id !== but && sameDomain(each.domain, domain)) ? SAID.taken! : null
 }
 
@@ -90,13 +92,13 @@ export async function loadDomains(): Promise<void> {
   domains.set(() => ({ list, owner: got!.answer.owner === true, status: 'ready' }))
 }
 
-/** A domain added to the whitelist, on. */
+/** A domain, or one address, added to the whitelist, on. */
 export async function addDomain(typed: string, more: { role?: string; note?: string } = {}): Promise<DomainOutcome> {
   if (!ACCOUNT_DEMO) return sent({ op: 'add', domain: typed, ...more })
   if (!isOwner(account.get())) return no(SAID.owner!)
   const problem = domainProblem(typed, demoDomains())
   if (problem) return no(problem)
-  const domain: EditableDomain = { id: `made-${Date.now().toString(36)}`, domain: domainIn(typed)!, role: more.role ?? DOMAIN_ROLE, active: true, note: more.note ?? '' }
+  const domain: EditableDomain = { id: `made-${Date.now().toString(36)}`, domain: listedIn(typed)!, role: more.role ?? DOMAIN_ROLE, active: true, note: more.note ?? '' }
   const edits = readDomainEdits()
   writeDomainEdits({ ...edits, made: [...edits.made, domain] })
   return keep(domain)
@@ -111,7 +113,7 @@ export async function saveDomain(id: string, change: DomainChange): Promise<Doma
   if (change.domain !== undefined) {
     const problem = domainProblem(change.domain, demoDomains(), id)
     if (problem) return no(problem)
-    change = { ...change, domain: domainIn(change.domain)! }
+    change = { ...change, domain: listedIn(change.domain)! }
   }
   const edits = readDomainEdits()
   writeDomainEdits(isBuiltDomain(id) ? { ...edits, changed: { ...edits.changed, [id]: { ...edits.changed[id], ...change } } } : { ...edits, made: edits.made.map((each) => (each.id === id ? { ...each, ...change } : each)) })

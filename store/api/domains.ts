@@ -2,7 +2,7 @@ import { add, all, change, F, list, one, str, T, type Fields, type Row } from '.
 import { json, read } from './_lib/http.js'
 import { isOwner } from './_lib/members.js'
 import { teamAsking } from './_lib/team.js'
-import { domainIn, domainNoteIn, domainRoleIn, domainRoleOf, isPublicMail, sameDomain, type EditableDomain } from '../shared/domains.js'
+import { domainNoteIn, domainRoleIn, domainRoleOf, isAddressListed, isPublicMail, listedIn, sameDomain, type EditableDomain } from '../shared/domains.js'
 import { DOMAIN_ROLE } from '../shared/rules.js'
 
 // The whitelist's domains, added and changed in Settings (the desktop site's src/apps/settings-domains.tsx, in
@@ -16,9 +16,11 @@ import { DOMAIN_ROLE } from '../shared/rules.js'
 //
 //   GET                                        one of Shrug's team: { domains, owner }. Every row that has a
 //                                              domain, on or off, by name.
-//   POST { op: 'add', domain, role?, note? }   a new row, on. Refused where the domain is listed already (on
-//                                              or off: it is switched on, not listed twice), or is a mailbox
-//                                              anyone can have an address at.
+//   POST { op: 'add', domain, role?, note? }   a new row, on. `domain` is a domain, or one whole address (Dom,
+//                                              9 Dec: "Domain or Email"). Refused where it is listed already
+//                                              (on or off: it is switched on, not listed twice), or is a
+//                                              mailbox anyone can have an address at (one address at one is
+//                                              taken: it is one person's).
 //        { op: 'update', id, domain?, role?, active?, note? }
 //
 // Who may. The team reads it. Changing who is on Shrug's list is an Owner's (Members → Role has "Owner" beside
@@ -60,11 +62,11 @@ export async function POST(request: Request) {
   const body = await read(request)
   try {
     const rows = await all(T.domains)
-    /** A domain as asked for: one that can be listed, and that no other row has. */
+    /** A domain, or one address, as asked for: one that can be listed, and that no other row has. */
     const asked = (typed: unknown, but = ''): { domain: string } | { refuse: Response } => {
-      const domain = domainIn(typed)
+      const domain = listedIn(typed)
       if (!domain) return { refuse: json({ error: 'domain' }, { status: 400 }) }
-      if (isPublicMail(domain)) return { refuse: json({ error: 'public' }, { status: 400 }) }
+      if (!isAddressListed(domain) && isPublicMail(domain)) return { refuse: json({ error: 'public' }, { status: 400 }) }
       const has = rows.find((row) => row.id !== but && sameDomain(str(row.fields[D.domain]), domain))
       return has ? { refuse: json({ error: 'taken', id: has.id }, { status: 409 }) } : { domain }
     }

@@ -6,7 +6,8 @@ import { listedByDomain, STANDARD_TIER, type ListedDomain, type Member } from '.
 // (...@ramp.com)"), as Shrug keeps them in Airtable: the table Domains. A row is a domain (ramp.com) and the
 // Role its addresses are given (Investor or Founder; Investor where none is said). What being at one means is
 // the pages' own rule (shared/rules.ts, `listedByDomain`); this is only where the domains are, and what the
-// server does with an account at one.
+// server does with an account at one. A row may have one whole address where a domain's has the domain (Dom,
+// 9 Dec): it lists that one person, by the same rule.
 //
 // The table is read when an address has to be placed (someone new signing in, or an account that is not on
 // the list proving its inbox), and kept for a moment once read (_lib/airtable.ts, `lately`): a domain that

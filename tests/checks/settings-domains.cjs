@@ -63,7 +63,7 @@ const EDITOR = { email: 'team.editor@example.com', name: 'Eddie Editor', phone: 
   }
   /** The whitelist as Settings lists it: each domain, what its people are made, and whether it is on. */
   const listed = (p) => p.evaluate((BOX) => [...document.querySelectorAll(`${BOX} [data-sets-domain]`)].map((row) => `${row.querySelector('.sets-item__title').textContent.trim()} / ${row.querySelector('[data-sets-domain-made]').textContent.trim()} / ${row.querySelector('[data-sets-domain-on]').getAttribute('aria-checked') === 'true' ? 'on' : 'off'}`), BOX)
-  const form = (p) => p.evaluate((PANE) => ({ title: document.querySelector(`${PANE} .sets-h`)?.textContent.trim() ?? null, problem: document.querySelector(`${PANE} [data-problem]`)?.textContent.trim() ?? null, said: document.querySelector(`${PANE} .sets-prod__said`)?.textContent.trim() ?? null, save: document.querySelector(`${PANE} [data-sets-domain-save]`)?.textContent.trim() ?? null, ready: document.querySelector(`${PANE} [data-sets-domain-save]`)?.disabled === false, locked: [...document.querySelectorAll(`${PANE} input, ${PANE} select, ${PANE} [role=switch]`)].every((el) => el.disabled), wallpaper: document.querySelector(`${PANE} [data-sets-domain-wallpaper]`)?.textContent.trim() ?? null }), PANE)
+  const form = (p) => p.evaluate((PANE) => ({ title: document.querySelector(`${PANE} .sets-h`)?.textContent.trim() ?? null, problem: document.querySelector(`${PANE} [data-problem]`)?.textContent.trim() ?? null, said: document.querySelector(`${PANE} .sets-prod__said`)?.textContent.trim() ?? null, save: document.querySelector(`${PANE} [data-sets-domain-save]`)?.textContent.trim() ?? null, ready: document.querySelector(`${PANE} [data-sets-domain-save]`)?.disabled === false, locked: [...document.querySelectorAll(`${PANE} input, ${PANE} select, ${PANE} [role=switch]`)].every((el) => el.disabled), wallpaper: document.querySelector(`${PANE} [data-sets-domain-wallpaper]`)?.textContent.trim() ?? null, names: [...document.querySelectorAll(`${PANE} .sets-field__name, ${PANE} .sets-row__name`)].map((el) => el.textContent.trim()).join(' | '), made: document.querySelector(`${PANE} .sets-pop__says`)?.textContent.trim() ?? null, placeholder: document.querySelector(`${PANE} [data-sets-field="domain"]`)?.placeholder ?? null, under: (() => { const h = document.querySelector(`${PANE} .sets-h`)?.getBoundingClientRect(); const b = document.querySelector(`${PANE} .sets-box`)?.getBoundingClientRect(); return h && b ? Math.round(b.top - h.bottom) : null })() }), PANE)
   const type = async (p, domain) => { await p.locator(`${PANE} [data-sets-field="domain"]`).fill(domain); await p.waitForTimeout(200) }
 
   let t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty' })
@@ -86,25 +86,46 @@ const EDITOR = { email: 'team.editor@example.com', name: 'Eddie Editor', phone: 
   const first = await listed(p)
   const box = await p.evaluate((BOX) => ({ head: document.querySelector(`${BOX} .sets-sub`).textContent.trim(), count: document.querySelector(`${BOX} [data-sets-count]`).textContent.trim(), add: document.querySelector(`${BOX} [data-sets-add-domain]`).disabled, note: document.querySelector(`${BOX} [data-sets-domains-note]`).textContent.trim() }), BOX)
   check('the whitelist’s domains are listed by name, each with what its people are made and a switch that is on', JSON.stringify(first) === JSON.stringify(['anduril.com / Investors / on', 'anthropic.com / Investors / on', 'foundersfund.com / Investors / on', 'openai.com / Investors / on', 'ramp.com / Investors / on']), JSON.stringify(first))
-  check('the box says what it is, how many are on, and where they are kept; an Owner can add one', box.head === 'Whitelisted domains' && box.count === '5' && box.add === false && /whitelisted\. Kept in Airtable \(Domains\)\.$/.test(box.note), JSON.stringify(box))
+  check('the box says what it is, how many are on, and where they are kept; an Owner can add one', box.head === 'Whitelisted domains and emails' && box.count === '5' && box.add === false && /whitelisted\. Kept in Airtable \(Domains\)\.$/.test(box.note), JSON.stringify(box))
 
   // ---- A domain added
+  const addSays = await p.evaluate((BOX) => document.querySelector(`${BOX} [data-sets-add-domain]`).textContent.trim(), BOX)
   await p.locator(`${BOX} [data-sets-add-domain]`).click()
   await p.waitForSelector(PANE, { timeout: 5000 })
   let at = await form(p)
-  check('“Add Domain…” opens an empty form, with nothing to add yet and nothing said against it', at.title === 'New Domain' && at.problem === null && at.save === 'Add' && !at.ready, JSON.stringify(at))
+  // (Dom, 9 Dec, of this form: "Change to Domain or Email (and improve spacing below the title) + add functionality for specific email addresses")
+  check('“Add Domain or Email…” opens an empty form, “New Domain or Email”: its first field is “Domain or Email”, with nothing to add yet and nothing said against it; and its box stands clear of the title, 14 under it', addSays === 'Add Domain or Email…' && at.title === 'New Domain or Email' && at.names === 'Domain or Email | Its people are | Note' && at.placeholder === 'ramp.com or sam@ramp.com' && at.problem === null && at.save === 'Add' && !at.ready && at.under === 14, JSON.stringify(at))
   const refused = []
-  for (const typed of ['stripe', 'sam@stripe.com', 'gmail.com', '@Ramp.com']) { await type(p, typed); at = await form(p); refused.push(`${at.problem} ${at.ready ? 'ready' : 'held'}`) }
-  check('what is not a domain, a public mailbox and one that is listed already are each refused in words, and cannot be added', JSON.stringify(refused) === JSON.stringify(['Write it as it follows the @, like ramp.com. held', 'Write it as it follows the @, like ramp.com. held', 'That is a public email provider: anyone can have an address there. held', 'That domain is on the list already. held']), JSON.stringify(refused))
+  for (const typed of ['stripe', 'sam@stripe', 'sam lee@stripe.com', 'gmail.com', '@Ramp.com']) { await type(p, typed); at = await form(p); refused.push(`${at.problem} ${at.ready ? 'ready' : 'held'}`) }
+  check('what is neither a domain nor a whole address, a public mailbox and one that is listed already are each refused in words, and cannot be added', JSON.stringify(refused) === JSON.stringify(['Write a domain as it follows the @, like ramp.com, or a whole email address. held', 'Write a domain as it follows the @, like ramp.com, or a whole email address. held', 'Write a domain as it follows the @, like ramp.com, or a whole email address. held', 'That is a public email provider: anyone can have an address there. held', 'That is on the list already. held']), JSON.stringify(refused))
   await type(p, '@Stripe.com')
   await p.locator(`${PANE} [data-sets-field="role"]`).selectOption('Founder')
   await p.locator(`${PANE} [data-sets-field="note"]`).fill('Portfolio')
   at = await form(p)
-  check('a domain typed with its @ and in capitals is one: nothing is said against it, and it can be added', at.title === 'New Domain' && at.problem === null && at.ready, JSON.stringify(at))
+  check('a domain typed with its @ and in capitals is one: nothing is said against it, and it can be added', at.title === 'New Domain or Email' && at.made === 'Founders' && at.problem === null && at.ready, JSON.stringify(at))
   await p.locator(`${PANE} [data-sets-domain-save]`).click()
   await p.waitForSelector(`${BOX} [data-sets-domain="stripe.com"]`, { timeout: 5000 }).catch(() => {})
   let now = await listed(p)
   check('added, it is in the list, in its place by name, with its people made Founders, and on', now.length === 6 && now[5] === 'stripe.com / Founders / on' && (await p.evaluate((BOX) => document.querySelector(`${BOX} [data-sets-count]`).textContent.trim(), BOX)) === '6', JSON.stringify(now))
+
+  // ---- One address added
+  await p.locator(`${BOX} [data-sets-add-domain]`).click()
+  await p.waitForSelector(PANE, { timeout: 5000 })
+  await type(p, ' Pat@Gmail.com ')
+  at = await form(p)
+  check('one whole address can be typed where a domain can, at a public mailbox too (it is one person’s): the form speaks of one person, “This person is”, “Investor”, and it can be added', at.problem === null && at.ready && at.names === 'Domain or Email | This person is | Note' && at.made === 'Investor', JSON.stringify(at))
+  await p.locator(`${PANE} [data-sets-field="role"]`).selectOption('Founder')
+  await p.locator(`${PANE} [data-sets-domain-save]`).click()
+  await p.waitForSelector(`${BOX} [data-sets-domain="pat@gmail.com"]`, { timeout: 5000 }).catch(() => {})
+  now = await listed(p)
+  check('added, the address is in the list in small letters, in its place by name, as one Founder, and on', now.length === 7 && now[4] === 'pat@gmail.com / Founder / on' && (await p.evaluate((BOX) => document.querySelector(`${BOX} [data-sets-count]`).textContent.trim(), BOX)) === '7', JSON.stringify(now))
+  await p.locator(`${BOX} [data-sets-add-domain]`).click()
+  await p.waitForSelector(PANE, { timeout: 5000 })
+  await type(p, 'PAT@gmail.com')
+  at = await form(p)
+  check('…and is not listed twice', at.problem === 'That is on the list already.' && !at.ready, JSON.stringify(at))
+  await p.locator(`${PANE} .sets-back`).click()
+  await p.waitForSelector(BOX, { timeout: 5000 })
 
   // ---- A row's form, and its switch
   await p.locator(`${BOX} [data-sets-domain="ramp.com"] .sets-row__open`).click()
@@ -122,7 +143,7 @@ const EDITOR = { email: 'team.editor@example.com', name: 'Eddie Editor', phone: 
   await p.locator(`${BOX} [data-sets-domain="openai.com"] [data-sets-domain-on]`).click(); await p.waitForTimeout(500)
   now = await listed(p)
   const offRow = await p.evaluate((BOX) => ({ says: document.querySelector(`${BOX} [data-sets-domain="openai.com"] .sets-item__says`)?.textContent.trim() ?? null, count: document.querySelector(`${BOX} [data-sets-count]`).textContent.trim() }), BOX)
-  check('a row’s switch takes its domain off the whitelist at once: it stays in the list, marked Off, and is no longer counted', now.join(' | ') === 'anduril.com / Investors / on | anthropic.com / Investors / on | foundersfund.com / Investors / on | openai.com / Investors / off | ramp.com / Founders / on | stripe.com / Founders / on' && offRow.says === 'Off' && offRow.count === '5', `${now.join(' | ')} ${JSON.stringify(offRow)}`)
+  check('a row’s switch takes its domain off the whitelist at once: it stays in the list, marked Off, and is no longer counted', now.join(' | ') === 'anduril.com / Investors / on | anthropic.com / Investors / on | foundersfund.com / Investors / on | openai.com / Investors / off | pat@gmail.com / Founder / on | ramp.com / Founders / on | stripe.com / Founders / on' && offRow.says === 'Off' && offRow.count === '6', `${now.join(' | ')} ${JSON.stringify(offRow)}`)
 
   // ---- Kept
   await p.reload(); await p.waitForTimeout(1800)
@@ -142,6 +163,13 @@ const EDITOR = { email: 'team.editor@example.com', name: 'Eddie Editor', phone: 
   await logIn(p, { email: 'jo@openai.com', name: 'Jo Example', phone: '4155550173' })
   const atOff = await whoIs(p)
   check('someone who logs in at the domain that was added is a Founder; at the one that was changed, a Founder; and at the one switched off, a member like any other', atAdded === 'Sam Example / Founder' && atChanged === 'Riley Example / Founder' && atOff === 'Jo Example / Member', JSON.stringify({ atAdded, atChanged, atOff }))
+  await logOut(p)
+  await logIn(p, { email: 'pat@gmail.com', name: 'Pat Example', phone: '4155550174' })
+  const atAddress = await whoIs(p)
+  await logOut(p)
+  await logIn(p, { email: 'pat2@gmail.com', name: 'Not Pat', phone: '4155550175' })
+  const atMailbox = await whoIs(p)
+  check('someone who logs in with the one address that was added is a Founder; anyone else at its mailbox is a member like any other', atAddress === 'Pat Example / Founder' && atMailbox === 'Not Pat / Member', JSON.stringify({ atAddress, atMailbox }))
   await t.ctx.close()
 
   // ---- An Editor
@@ -151,7 +179,7 @@ const EDITOR = { email: 'team.editor@example.com', name: 'Eddie Editor', phone: 
   await logIn(p, EDITOR)
   await settings(p)
   const theirs = await p.evaluate((BOX) => ({ rows: document.querySelectorAll(`${BOX} [data-sets-domain]`).length, switches: [...document.querySelectorAll(`${BOX} [data-sets-domain-on]`)].every((el) => el.disabled), add: document.querySelector(`${BOX} [data-sets-add-domain]`).disabled, note: document.querySelector(`${BOX} [data-sets-domains-note]`).textContent.trim() }), BOX)
-  check('an Editor reads the whitelist and can change none of it: every switch and “Add Domain…” are held, and the box says whose it is', theirs.rows === 5 && theirs.switches && theirs.add && /Only an Owner can change these\.$/.test(theirs.note), JSON.stringify(theirs))
+  check('an Editor reads the whitelist and can change none of it: every switch and “Add Domain or Email…” are held, and the box says whose it is', theirs.rows === 5 && theirs.switches && theirs.add && /Only an Owner can change these\.$/.test(theirs.note), JSON.stringify(theirs))
   await p.locator(`${BOX} [data-sets-domain="ramp.com"] .sets-row__open`).click()
   await p.waitForSelector(PANE, { timeout: 5000 })
   at = await form(p)

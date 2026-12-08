@@ -100,6 +100,12 @@
   letter-spacing: -0.01em;
 }
 
+/* A pane with no line under its title (a form: Dom, 9 Dec, of the whitelist's, "improve spacing below the
+   title"): its first box stands as far under the title as one under a line does. */
+.sets-h + .sets-box {
+  margin-top: 14px;
+}
+
 .sets-lede {
   margin: 0 0 14px;
   font-size: 13px;

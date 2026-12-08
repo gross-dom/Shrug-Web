@@ -108,6 +108,7 @@ export function phoneOf(typed: unknown): string | null {
 
 /** A domain on Shrug's list, and the Role its addresses are given (Dom, 2 Dec: Domains, in Airtable). */
 export interface ListedDomain {
+  /** The domain (ramp.com); or one whole address (sam@ramp.com), which lists that one person. */
   domain: string
   /** Investor or Founder. Left out, or anything else, it is Investor (`roleOfDomain`). */
   role?: string | null
@@ -124,10 +125,17 @@ export const domainOf = (email: string): string => /^[^\s@]+@([^\s@]+\.[^\s@]+)$
 /** The listed domain an address is at, or nothing: at that domain itself (someone@ramp.com for ramp.com). An
  * address at a part of it (someone@mail.ramp.com) or at a name that only ends or begins as it does
  * (someone@notramp.com, someone@ramp.com.example.com) is at none. Capitals do not matter, and a domain may be
- * written with its @ (@ramp.com). A domain listed twice is taken as the first of the two has it. */
+ * written with its @ (@ramp.com). A domain listed twice is taken as the first of the two has it.
+ *
+ * What is listed may be one whole address in place of a domain (Dom, 9 Dec: "add functionality for specific
+ * email addresses"): it lists that address and no other, and where an address and its domain are both listed
+ * the address's own is what it goes by. */
 const listingOf = <D extends ListedDomain>(email: string, domains: readonly D[]): D | undefined => {
   const domain = domainOf(email)
-  return domain ? domains.find((listed) => listed.domain.trim().toLowerCase().replace(/^@/, '') === domain) : undefined
+  if (!domain) return undefined
+  const address = email.trim().toLowerCase()
+  const written = (listed: D) => listed.domain.trim().toLowerCase()
+  return domains.find((listed) => written(listed) === address) ?? domains.find((listed) => written(listed).replace(/^@/, '') === domain)
 }
 /** Whether an address is at one of the listed domains. */
 export const atListedDomain = (email: string, domains: readonly ListedDomain[]): boolean => !!listingOf(email, domains)
