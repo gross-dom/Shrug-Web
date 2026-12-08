@@ -166,7 +166,9 @@ const check = (name, ok, detail = '') => {
 
     // ---- From the desk's own menu in the bar: a second one, at the end of the line down the right. (Since a folder was
     // made, every icon on the desk has a place of its own and there is no line to join: it is in the first place down
-    // the right that nothing is on, under Write, the last of the line, and nothing else moves. Dom, 8 Dec)
+    // the right that nothing is on, and nothing else moves. Dom, 8 Dec. That is under Write, the last of the line, where
+    // there is room for it above the desk's foot; where the line fills its column, as the seven do on a desk 900 high
+    // since Figma came, it is the head of the next column to the left: src/os/layout.ts, `freeSpots`)
     if (first) {
       const before = await p.evaluate(() => Object.fromEntries([...document.querySelectorAll('[data-desk]')].map((el) => { const r = el.getBoundingClientRect(); return [el.dataset.desk, `${Math.round(r.left)},${Math.round(r.top)}`] })))
       await p.locator('[data-menu-title="app"]').click()
@@ -176,8 +178,8 @@ const check = (name, ok, detail = '') => {
       await p.waitForTimeout(300)
       f = await folders()
       const second = f.drawn.find((d) => d.name === 'untitled folder')
-      const placed = await p.evaluate(([id, last, before]) => { const a = document.querySelector(`[data-desk="${id}"]`)?.getBoundingClientRect(); const w = document.querySelector(`[data-desk="${last}"]`).getBoundingClientRect(); return a ? { under: Math.abs(a.left - w.left) <= 1 && a.top >= w.bottom && a.top - w.bottom < 24, moved: Object.entries(before).filter(([k, v]) => { const r = document.querySelector(`[data-desk="${k}"]`)?.getBoundingClientRect(); return !r || `${Math.round(r.left)},${Math.round(r.top)}` !== v }).map(([k]) => k) } : null }, [second?.id, A.DESK[A.DESK.length - 1][0], before])
-      check('the desk’s own menu in the bar has New Folder too (with no window open): another, “untitled folder”, under the last of the line down the right, and nothing else moved; names may repeat', f.drawn.length === 2 && !!second && !second.inLine && placed?.under === true && placed.moved.length === 0, JSON.stringify({ drawn: f.drawn, placed }))
+      const placed = await p.evaluate(([id, last, head, before]) => { const a = document.querySelector(`[data-desk="${id}"]`)?.getBoundingClientRect(); const w = document.querySelector(`[data-desk="${last}"]`).getBoundingClientRect(); const h = document.querySelector(`[data-desk="${head}"]`).getBoundingClientRect(); /* (room under the last: an icon 88 high, 4 clear of it on a grid of 4, over the 116 kept at the desk’s foot) */ const room = w.bottom + 8 + 88 <= innerHeight - 116; return a ? { room, under: Math.abs(a.left - w.left) <= 1 && a.top >= w.bottom && a.top - w.bottom < 24, next: Math.abs(h.left - a.left - 100) <= 1 && Math.abs(a.top - h.top) <= 4, moved: Object.entries(before).filter(([k, v]) => { const r = document.querySelector(`[data-desk="${k}"]`)?.getBoundingClientRect(); return !r || `${Math.round(r.left)},${Math.round(r.top)}` !== v }).map(([k]) => k) } : null }, [second?.id, A.DESK[A.DESK.length - 1][0], A.DESK[0][0], before])
+      check('the desk’s own menu in the bar has New Folder too (with no window open): another, “untitled folder”, in the first place down the right that nothing is on (under the last of the line where there is room for it, and otherwise at the head of the next column to the left), and nothing else moved; names may repeat', f.drawn.length === 2 && !!second && !second.inLine && !!placed && (placed.room ? placed.under : placed.next) && placed.moved.length === 0, JSON.stringify({ drawn: f.drawn, placed }))
     }
     await away()
 
@@ -396,11 +398,23 @@ const check = (name, ok, detail = '') => {
   await p.waitForTimeout(700)
   const tidy = await deskAt()
   const tidied = await folders()
-  const same = Object.keys(asCame).filter((id) => id !== 'write').filter((id) => tidy[id] !== asCame[id]).map((id) => `${id} ${asCame[id]} -> ${tidy[id]}`)
-  const order = await p.evaluate(() => [...document.querySelectorAll('.desk [data-desk]')].map((el) => el.dataset.desk).join(' '))
+  // (what stands out of the line, Apps in its corner and the three up the left over it, is where it came. The line itself is
+  // laid out as the desk lays out so many (src/os/wm.ts, `deskRows` and `deskPlaces`): after Organise it holds eight, the
+  // seven it came with but Write, which is in the folder, and Mail and the folder, which have come onto the desk; and
+  // where a column takes seven, eight are two columns shared out evenly, four and four, as seven are four and three on a
+  // desk 720 high. So its head is where it came, and it runs down the right and on into the column beside it)
+  const line = await p.evaluate(() => [...document.querySelectorAll('.desk [data-desk]')].map((el) => { const r = el.getBoundingClientRect(); return { id: el.dataset.desk, x: Math.round(r.left), y: Math.round(r.top) } }))
+  const apart = Object.keys(asCame).filter((id) => !line.some((one) => one.id === id) && id !== 'write')
+  const same = apart.filter((id) => tidy[id] !== asCame[id]).map((id) => `${id} ${asCame[id]} -> ${tidy[id]}`)
+  const columns = [...new Set(line.map((one) => one.x))].sort((a, b) => b - a).map((x) => line.filter((one) => one.x === x))
+  const counts = columns.map((c) => c.length)
+  const even = Math.max(...counts) - Math.min(...counts) <= 1 && counts.every((n, i) => i === 0 || n <= counts[i - 1])
+  const inTurn = columns.flat().map((one) => one.id).join(' ') === line.map((one) => one.id).join(' ') && columns.every((c) => c.every((one, i) => i === 0 || one.y > c[i - 1].y))
+  const headed = columns.length > 0 && tidy[columns[0][0].id] === asCame[columns[0][0].id] && columns[0][0].x === line[0].x && columns.every((c) => Math.abs(c[0].y - columns[0][0].y) <= 1)
+  const order = line.map((one) => one.id).join(' ')
   check('the desk moved about first: Netflix, Apps and Photo Booth are not where they came, and Mail is on the desk', moved.netflix !== asCame.netflix && moved.apps !== asCame.apps && moved.photobooth !== asCame.photobooth && !!moved.mail, JSON.stringify(moved))
-  check('Organise Desktop puts every icon back where it came, Apps in its corner and the three up the left over it', same.length === 0 && (await p.locator('.desk-free .desk__cell[data-corner="left"] [data-desk="apps"]').count()) === 1, same.join(' | '))
-  check('…and what has come onto the desk since is in the line down the right after its own, where Write stood, then the folder, under it; nothing is taken off the desk', order === `${A.DESK.map(([id]) => id).filter((id) => id !== 'write').join(' ')} mail ${kept.id}` && tidy.mail === asCame.write, JSON.stringify({ order, mail: tidy.mail, write: asCame.write }))
+  check('Organise Desktop puts every icon back where it came, Apps in its corner and the three up the left over it; the line is laid out afresh down the right from where its head came, eight of them in two columns of four, the right one first', apart.length === 4 && same.length === 0 && (await p.locator('.desk-free .desk__cell[data-corner="left"] [data-desk="apps"]').count()) === 1 && headed && even && inTurn && counts.join('+') === '4+4', `${same.join(' | ')} ${JSON.stringify({ apart, counts, headed, inTurn })}`)
+  check('…and what has come onto the desk since is in the line down the right after its own, where Write stood, then the folder; nothing is taken off the desk', order === `${A.DESK.map(([id]) => id).filter((id) => id !== 'write').join(' ')} mail ${kept.id}`, JSON.stringify({ order }))
   check('…the Dock is as it was, and the folder still holds Write', tidied.dock === dockThen && !/mail/.test(tidied.dock) && JSON.stringify(tidied.kept?.folders?.find((k) => k.id === kept.id)?.items) === '["write"]' && !tidied.desk.includes('write'), JSON.stringify({ dock: tidied.dock, dockThen, kept: tidied.kept }))
   // (and the next drag leaves the rest where Organise Desktop put them)
   const tidyNow = await deskAt()
