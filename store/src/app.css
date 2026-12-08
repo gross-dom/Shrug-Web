@@ -3259,3 +3259,81 @@ html[data-look='light'] .cx .cx-go:disabled {
     position: static;
   }
 }
+
+/* ---- Own, 8 Dec: its grids at the zoom in its bar, its photographs square, and Gallery's play ---- */
+
+/* The zoom (src/apps/Store.tsx in the desktop's folder; desk.ts, PER; App.tsx, `zoomed`; Dom: "Add a Zoom in/out
+   volume bar in Own app on the top right that allows users to scroll out and see multiple products and scroll in
+   to see 2x products (or there abouts) on a row"). --per is how many stand on a row. Cinematic's rows are of one
+   height each, and the height follows the zoom smoothly: what would stand --per pieces of the shelf's middling
+   shape (--mean) along the row with the air between them, and half a piece more (a row takes only whole pieces, and
+   what is left over is shared out among them: so a row comes to about --per as the pieces fall). Each tile is given room in the measure of its shape, and
+   what is over in a row is shared out in the same measure, as before; a piece alone on the last row is not blown up
+   past half as large again. Catalog's columns are the whole number nearest (--cols) */
+.win .ui-shop.art.bare li {
+  --row: calc((100% - (var(--per, 4) - 1) * 20px) / ((var(--per, 4) + 0.5) * var(--mean, 1.16)));
+  flex: var(--a) 1 calc(var(--a) * var(--row));
+  max-width: calc(var(--a) * var(--row) * 1.5);
+}
+
+.win .ui-shop.catalog {
+  grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr));
+}
+
+/* (many on a row, their titles smaller, and kept to one line) */
+.win .ui-shop.catalog .ui-prod-cap b {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Own's photographs are square at their corners (Dom, 8 Dec: "Remove rounded edges from Own photos"): the tiles of
+   Cinematic and Catalog, the picture on a piece's page and the small pictures along its foot, Gallery's frames (which
+   were all but square), and the slideshows, which are the whole window. What is not a photograph keeps its shape:
+   the buttons, the switch, the rows a small picture stands in. (html[data-own]: room.ts) */
+html[data-own] .ui-prod-pic,
+html[data-own] .ui-prod:focus-visible,
+html[data-own] .ui-media,
+html[data-own] .ui-thumb:has(img),
+html[data-own] .ui-thumb img,
+html[data-own] .ui-hung a {
+  border-radius: 0;
+}
+
+/* Gallery's play (Slideshow.tsx, `Playing`): the slideshow, going on by itself. Its pause is a round button of the
+   arrows' dark glass at the foot's right, where a slideshow has its price and View; while it plays and the pointer
+   is still, the arrows, the pause and the pointer itself fade away, and the piece's name stays */
+.ui-play .ui-show__foot {
+  align-items: center;
+}
+
+.ui-play__go,
+html[data-look='light'] .ui-play__go {
+  flex: none;
+  background: rgba(12, 12, 13, 0.45);
+  -webkit-backdrop-filter: blur(16px) saturate(180%);
+  backdrop-filter: blur(16px) saturate(180%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.1),
+    0 4px 14px rgba(0, 0, 0, 0.3);
+  color: #f5f5f7;
+}
+
+.ui-play .ui-round {
+  transition: opacity 0.4s;
+}
+
+.ui-play[data-still] {
+  cursor: none;
+}
+
+.ui-play[data-still] .ui-round:not(:focus-visible) {
+  opacity: 0;
+}
+
+/* (each picture comes in over the last, slowly, as a slideshow's does) */
+.ui-play .ui-show__pic img {
+  animation-duration: 0.9s;
+}

@@ -71,7 +71,29 @@ export const isFace = (at: string | null | undefined): at is Face => (FACES as r
 export interface Dress {
   face?: Face
   look?: 'light' | 'dark'
+  /** How many pieces stand on a row of Own's grids, as the zoom at the right of its bar is set (Cinematic and
+   * Catalog: `PER`, below). Not a whole number: Cinematic's rows follow it smoothly, Catalog's columns go to the nearest. */
+  per?: number
 }
+
+/** The ground each face of Own's front is drawn on, whatever the desk's appearance (Dom, 8 Dec: "Own (cinematic)
+ * should be dark background only, gallery should be white background, catalog should be dark background. This
+ * should not be affected by light/dark modes"). A piece's own page, and anything else off the front, still
+ * follows the desk's appearance. */
+export const FACE_LOOK: Record<Face, 'light' | 'dark'> = { cinematic: 'dark', gallery: 'light', catalog: 'dark' }
+
+/** The zoom of Own's grids (Dom, 8 Dec: "Add a Zoom in/out volume bar in Own app on the top right that allows
+ * users to scroll out and see multiple products and scroll in to see 2x products (or there abouts) on a row"):
+ * all the way in, two on a row; all the way out, eight; and to begin with, four (Cinematic had about three on a row
+ * before there was a zoom, and Catalog five). `perOf` turns where the slider stands (0, out, to 1, in) into how many on a row: evenly by
+ * the eye, so that each step of the slider changes the size of the pieces by the same share. */
+export const PER = { most: 8, least: 2, first: 4 } as const
+export const perOf = (zoom: number): number => PER.most * Math.pow(PER.least / PER.most, Math.max(0, Math.min(1, zoom)))
+export const zoomOf = (per: number): number => Math.log(per / PER.most) / Math.log(PER.least / PER.most)
+
+/** The play of Gallery (Dom, 8 Dec: "Add a simple play button on Gallery, that enables full screen playback"):
+ * a place of its own, as a slideshow is (`?open=artstore&at=play`). Slideshow.tsx, `Playing`. */
+export const PLAY = 'play'
 
 /** What the store leaves for the desk to ask of it. */
 export interface StoreInWindow {

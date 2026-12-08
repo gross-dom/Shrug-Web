@@ -2034,3 +2034,11 @@
   height: auto;
   padding: 10px 0;
 }
+
+/* Own's photographs are square at their corners (Dom, 8 Dec: "Remove rounded edges from Own photos"): on Own's shelf
+   a piece's card is its artwork to the card's top and sides, so the card is square with it; on a piece's page its
+   photographs are. The switch, the buttons and the other stores' cards keep their shape (.VIP's Own part is .VIP's) */
+.st--own .st-card[data-flush],
+.pd--art .pd-slide {
+  border-radius: 0;
+}

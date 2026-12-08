@@ -185,7 +185,7 @@ export const StoreFrame = forwardRef<FrameHandle, { room: Room; title: string; f
     // (the pages ask how they are dressed as they are drawn, `desk.dressOf`; told again whenever it changes)
     useEffect(() => {
       if (dress) inside()?.shrugStore?.dress?.(dress)
-    }, [dress?.face, dress?.look]) // eslint-disable-line react-hooks/exhaustive-deps
+    }, [dress?.face, dress?.look, dress?.per]) // eslint-disable-line react-hooks/exhaustive-deps
 
     // Each page the frame comes to: which it is, and what the window needs of it. A press inside the frame is a
     // press on this window, and anything done in there keeps the screen saver away

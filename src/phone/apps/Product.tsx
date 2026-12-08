@@ -273,7 +273,8 @@ export function ProductPage({ id, back }: { id: string; back: string }) {
       tone="grouped"
       // (a photograph looked at whole is on white, to the screen's every edge, and the bar's arrow puts it away)
       ground={looking ? '#ffffff' : undefined}
-      className="pd"
+      // (an art piece's photographs are square at their corners: Dom, 8 Dec, "Remove rounded edges from Own photos")
+      className={product.kind === 'Art' ? 'pd pd--art' : 'pd'}
       leading={looking ? <BackButton label="Back to the page" onClick={() => setWhole(null)} /> : <BackButton label={back} />}
       trailing={<Wallet />}
       cover={looking ? <Whole name={name} shots={shots} at={whole} onClose={() => setWhole(null)} /> : undefined}

@@ -4162,6 +4162,112 @@ img[data-arrives][data-in=''] {
   outline-color: #1d1d1f;
 }
 
+/* Own's bar, at its right (apps/Store.tsx): on Cinematic and Catalog the zoom of the grids, the Mac Photos app's
+   slider (Dom, 8 Dec: "Add a Zoom in/out volume bar in Own app on the top right"): a short hairline track, the part
+   to the left of the knob lit, a white knob with a soft shadow, and a small picture at the left end and a larger at
+   the right, in the bar's quiet ink. On Gallery the play: one glyph, as a toolbar's button is. Both are in the bar's
+   own inks, which are its ground's (dark on Cinematic and Catalog, white on Gallery: store/src/desk.ts, FACE_LOOK) */
+.storebar__end {
+  /* (the control of three parts takes no room in the row: this is the row's third part all the same) */
+  grid-column: 3;
+  display: inline-flex;
+  align-items: center;
+  justify-self: end;
+  gap: 12px;
+  min-width: 0;
+  margin-right: 4px;
+}
+
+.storebar__end:empty {
+  display: none;
+}
+
+.ownzoom {
+  --ownzoom-ink: #a1a1a8;
+  --ownzoom-track: rgba(255, 255, 255, 0.2);
+  --ownzoom-lit: rgba(255, 255, 255, 0.72);
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--ownzoom-ink);
+}
+
+.ss-window.ownwin[data-look='light'] .ownzoom {
+  --ownzoom-ink: #6e6e73;
+  --ownzoom-track: rgba(0, 0, 0, 0.14);
+  --ownzoom-lit: rgba(0, 0, 0, 0.5);
+}
+
+.ownzoom svg {
+  flex: none;
+}
+
+.ownzoom input {
+  width: 96px;
+  height: 22px;
+  margin: 0;
+  padding: 0;
+  background: none;
+  cursor: default;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.ownzoom input::-webkit-slider-runnable-track {
+  height: 3px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--ownzoom-lit) var(--at), var(--ownzoom-track) var(--at));
+}
+
+.ownzoom input::-moz-range-track {
+  height: 3px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--ownzoom-lit) var(--at), var(--ownzoom-track) var(--at));
+}
+
+.ownzoom input::-webkit-slider-thumb {
+  width: 14px;
+  height: 14px;
+  margin-top: -5.5px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.22), 0 1px 3px rgba(0, 0, 0, 0.3);
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.ownzoom input::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.22), 0 1px 3px rgba(0, 0, 0, 0.3);
+}
+
+.ownzoom input:focus-visible {
+  outline: 2px solid var(--storeback-ring, #fff);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+.storebar__play {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--storeback-ink-lit, #f5f5f7);
+}
+
+.storebar__play:hover {
+  background: var(--storeback-lit, rgba(255, 255, 255, 0.08));
+}
+
 
 
 /* My VIP (apps/MyVip.tsx): the store's black window again. What is in it is drawn in styles/desk/myvip.css

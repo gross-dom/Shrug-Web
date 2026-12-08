@@ -15,6 +15,9 @@ export const SHELF = ROOM === 'yours' ? null : ROOM
  * the way back from it is to that window, which is told so. */
 export const SOLO: string | null = new URLSearchParams(window.location.search).get('solo')
 if (SOLO) document.documentElement.setAttribute('data-solo', '')
+// (Own's pages: its photographs are square at their corners, app.css, html[data-own]. Dom, 8 Dec: "Remove rounded
+// edges from Own photos")
+if (SHELF === 'art') document.documentElement.setAttribute('data-own', '')
 /** The address a link of these pages carries, for where it leads: a thing's own page, the front, My VIP.
  * In a window of the desk it is the address of ShrugOS itself with that window open there (desk.ts, `onDesk`),
  * so that opened in a tab or a window of its own the link lands on the desk and not on these pages alone.

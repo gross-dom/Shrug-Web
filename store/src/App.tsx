@@ -3,12 +3,12 @@ import { fmtPoints, onShelf, pieces, POINTS, soldOut, waysOf, wayOf, type Produc
 import { CARD, DEMO, server, shopOf, type Backend, type Placed, type Shop, type StoreAnswer } from './backend'
 import { PointsMark, Wordmark } from './brand'
 import { demo, demoAddPoints, demoPick, demoReset, demoScene, demoSetScene, demoSignIn, PEOPLE, SCENES } from './demo'
-import { DESK, type Dress, type Face, type StoreInWindow } from './desk'
+import { DESK, FACE_LOOK, PER, PLAY, type Dress, type Face, type StoreInWindow } from './desk'
 import { Lock, NoCloud } from './icons'
 import { faceOf } from './pictures'
 import { CartView } from './Cart'
 import { Picture, ProductView, type Go } from './Product'
-import { Slideshow } from './Slideshow'
+import { Playing, Slideshow } from './Slideshow'
 import { linkTo, NAMES, ownTab, ROOM, SHELF, SOLO, tint, titleOf } from './room'
 import { Wall } from './Wall'
 import { Visiting } from './visiting'
@@ -143,8 +143,18 @@ function Sections({ at, go }: { at: Section; go: (section: Section) => void }) {
   )
 }
 
+/** Own's grids, at the zoom its window's bar is set to (Dom, 8 Dec: "Add a Zoom in/out volume bar in Own app on the top
+ * right…"; desk.ts, PER): how many stand on a row, `--per`, which Cinematic's rows follow smoothly (each row's
+ * height is what would stand that many pieces of the shelf's middling shape along it: `--mean`, app.css), and
+ * the whole number nearest it, `--cols`, Catalog's columns. */
+const zoomed = (per: number, products: Product[]) => {
+  const shapes = products.map((product) => faceOf(product)?.aspect ?? 0.8)
+  const mean = shapes.length ? shapes.reduce((a, b) => a + b, 0) / shapes.length : 1
+  return { ['--per' as string]: per.toFixed(3), ['--cols' as string]: String(Math.max(1, Math.round(per))), ['--mean' as string]: mean.toFixed(3) }
+}
+
 /** The display: everything in the store, pictures first. Nothing is bought from here; each is a way in to its own screen. */
-function Display({ shop, phone, open, show, face = 'cinematic' }: { shop: Shop; phone: boolean; open: (id: string) => void; /** Opens a thing's slideshow (Own's Catalog). */ show?: (id: string) => void; /** Which face of Own's front (desk.ts, FACES): asked for by its window. */ face?: Face }) {
+function Display({ shop, phone, open, show, face = 'cinematic', per = PER.first }: { shop: Shop; phone: boolean; open: (id: string) => void; /** Opens a thing's slideshow (Own's Catalog). */ show?: (id: string) => void; /** Which face of Own's front (desk.ts, FACES): asked for by its window. */ face?: Face; /** How many on a row, as the zoom in the window's bar is set (desk.ts, Dress). */ per?: number }) {
   // (an art piece is sold two ways, each a product: the display shows it once, and its page is where the way is chosen)
   const all = pieces(shop.products)
   // Own's front has three faces, chosen in its window's bar (Dom, 1 Dec, late: "Cinematic shows the products as
@@ -201,7 +211,7 @@ function Display({ shop, phone, open, show, face = 'cinematic' }: { shop: Shop; 
   // images of the product inside the app". Its page is still reached from Cinematic and Gallery)
   const bare = art && !phone && !catalog
   const list = (
-    <ol className={`ui-shop${art && !catalog ? ' art' : ''}${bare ? ' bare' : ''}${catalog ? ' catalog' : ''}`}>
+    <ol className={`ui-shop${art && !catalog ? ' art' : ''}${bare ? ' bare' : ''}${catalog ? ' catalog' : ''}`} style={faced ? zoomed(per, products) : undefined}>
       {products.map((product, n) => {
         const badge = shelfBadge(shop.products, product, shop.orders)
         const shape = art ? (faceOf(product)?.aspect ?? 0.8) : null
@@ -309,11 +319,11 @@ const WAITS = [0.9, 0.8, 1.78, 0.86, 1.64, 0.98]
  * the tiles its pieces will be in, empty, on the window's ground, so that nothing moves when they arrive. Any other
  * page (a thing's own, .VIP's, the cart) waits with the one quiet spinner, in the middle, and only once the wait is
  * long enough to be one. Dom, 8 Dec: "Improve loading time and loading state for Own app". */
-function Waiting({ front, face }: { front: boolean; face?: Face }) {
+function Waiting({ front, face, per = PER.first }: { front: boolean; face?: Face; per?: number }) {
   if (front && SHELF === 'art' && face !== 'gallery')
     return (
       <main className="ui-display ui-waits" aria-busy="true" aria-label={`Opening ${NAMES.art}`}>
-        <ol className={`ui-shop ${face === 'catalog' ? 'catalog' : 'art bare'}`} aria-hidden>
+        <ol className={`ui-shop ${face === 'catalog' ? 'catalog' : 'art bare'}`} style={{ ['--per' as string]: per.toFixed(3), ['--cols' as string]: String(Math.max(1, Math.round(per))), ['--mean' as string]: '1.160' }} aria-hidden>
           {WAITS.map((shape, n) => (
             <li key={n} className="is-art" style={{ ['--a' as string]: shape.toFixed(3) }}>
               <span className="ui-waits-tile">
@@ -350,12 +360,7 @@ export function App() {
   const [place, setPlace] = useState<Place>(() => placeOf(window.location.search))
   /** How the window these pages are in asks them to be dressed (desk.ts): asked as they are first drawn, so that
    * they come light where the window is, and told again whenever it changes. */
-  const [dress, setDress] = useState<Dress>(() => {
-    const asked = (ROOM && DESK?.dressOf?.(ROOM, SOLO ?? undefined)) || {}
-    lookAs(asked.look)
-    return asked
-  })
-  useEffect(() => lookAs(dress.look), [dress.look])
+  const [dress, setDress] = useState<Dress>(() => (ROOM && DESK?.dressOf?.(ROOM, SOLO ?? undefined)) || {})
   /** Points spent this visit, shown beside the balance. */
   const [spent, setSpent] = useState(0)
 
@@ -435,10 +440,19 @@ export function App() {
   // (told where the store is: the thing on its screen, or its front. Until the shelf has arrived that is what
   // the address names; once it has, it is what is really there, so that an address that names a thing this
   // shelf does not have, one since taken out of the store, is the front to the window too, and not a thing)
-  const showing = !shop ? place.product : (product?.id ?? (shown && showPiece ? SHOW + showPiece.id : null))
+  // (Gallery's play: every piece on the wall, as a slideshow that goes on by itself. Slideshow.tsx, `Playing`)
+  const playing = place.section === 'store' && place.product === PLAY && SHELF === 'art' && !!DESK && !phone
+  const showing = !shop ? place.product : (product?.id ?? (shown && showPiece ? SHOW + showPiece.id : playing ? PLAY : null))
   useEffect(() => {
     if (ROOM && place.section !== 'cart') DESK?.at({ section: place.section, product: showing }, ROOM, SOLO ?? undefined)
   }, [place.section, showing])
+  // The ground these pages are drawn on: as the window asks (the desk's appearance), but on Own's front each face
+  // has its own, whatever that is (desk.ts, FACE_LOOK: Cinematic and Catalog dark, Gallery white; a slideshow and
+  // Gallery's play are the face they were opened from). Set before the page is painted, so nothing shows in the
+  // other look first
+  const onFront = place.section === 'store' && (!place.product || place.product.startsWith(SHOW) || place.product === PLAY)
+  const look = SHELF === 'art' && DESK && !phone && onFront ? FACE_LOOK[dress.face ?? 'cinematic'] : dress.look
+  useLayoutEffect(() => lookAs(look), [look])
   const storeName = SHELF ? NAMES[SHELF] : 'Store'
   useEffect(() => {
     const names: Record<Section, string> = { store: product ? titleOf(product) : shown ? titleOf(shown) : storeName, yours: '.VIP', cart: 'Cart' }
@@ -489,11 +503,13 @@ export function App() {
       ) : product ? (
         // (made afresh for each thing, but not for the other way an art piece is sold: its page is turned to that by its slider, and keeps where the slider is)
         <ProductView key={`${waysOf(shop.products, product)[0]?.id ?? product.id}:${outs}`} shop={shop} visiting={visiting} product={product} onWay={place.onWay} phone={phone} backend={backend} go={go} onPlaced={placed} />
+      ) : playing ? (
+        <Playing products={pieces(shop.products)} waysOf={(piece) => waysOf(shop.products, piece)} onClose={() => move({ section: 'store', product: null })} />
       ) : shown ? (
         // (View: the thing's own page, on the way this slideshow is of)
         <Slideshow key={shown.id} product={shown} ways={waysOf(shop.products, shown)} onView={() => move({ section: 'store', product: shown.id, onWay: true })} onClose={() => move({ section: 'store', product: null })} />
       ) : (
-        <Display shop={shop} phone={phone} face={dress.face} open={(id) => go({ view: 'product', id })} show={(id) => move({ section: 'store', product: SHOW + id })} />
+        <Display shop={shop} phone={phone} face={dress.face} per={dress.per} open={(id) => go({ view: 'product', id })} show={(id) => move({ section: 'store', product: SHOW + id })} />
       )
   } else {
     const gate =
@@ -532,7 +548,7 @@ export function App() {
     body =
       answer.status === 'loading' && DESK && !phone ? (
         // (in a window of the desk: the window's own layout, waiting)
-        <Waiting front={place.section === 'store' && !place.product} face={dress.face} />
+        <Waiting front={place.section === 'store' && !place.product} face={dress.face} per={dress.per} />
       ) : (
         <main className={phone ? 'up-body' : 'ui-display'}>
           <h1 className="sr">Shrug VIP: the store</h1>

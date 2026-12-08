@@ -1940,7 +1940,10 @@ const check = (name, ok, detail = '') => {
 
   // ==== Own, light and dark (Dom, 1 Dec, late: "This app needs to work in dark and light mode, with light mode
   // showing the app with a white background style"): it follows the desk's appearance. Its bar, its three faces, a
-  // piece's page and its checkout, each as the page draws it: the colours are read off the page
+  // piece's page and its checkout, each as the page draws it: the colours are read off the page.
+  // (Since 8 Dec its front's three faces do not: Dom, "Own (cinematic) should be dark background only, gallery should
+  // be white background, catalog should be dark background. This should not be affected by light/dark modes". Each
+  // face, its window and its bar are on their own ground in both looks; a piece's page and the cart still follow)
   {
     const lookOf = async (look) => {
       const lt = A.keeping(await A.open(browser, { device: 'desktop', base: BASE, goto: false }))
@@ -1953,17 +1956,22 @@ const check = (name, ok, detail = '') => {
       const colour = (el) => (el ? getComputedStyle(el).color : null)
       const ground = (el) => (el ? getComputedStyle(el).backgroundColor : null)
       const barGlass = await lp.locator(`${WIN('store')} .storeparts`).evaluate(A.glass)
-      const win = await lp.evaluate((W) => { const w = document.querySelector(`${W}.ss-window, ${W} .ss-window`); return { look: w.getAttribute('data-look'), win: getComputedStyle(w).backgroundColor, bar: getComputedStyle(w.querySelector('.ss-window__bar')).backgroundColor, name: getComputedStyle(w.querySelector('.storebar__name')).color, lit: getComputedStyle(w.querySelector('.storeparts__lit')).backgroundColor, tab: getComputedStyle(w.querySelector('.storeparts button')).color } }, WIN('store'))
+      // (the window and its bar, its name, the control's words and the zoom's or the play's ink, on the face it is on)
+      const winOf = () => lp.evaluate((W) => { const w = document.querySelector(`${W}.ss-window, ${W} .ss-window`); const end = w.querySelector('.ownzoom, .storebar__play'); return { look: w.getAttribute('data-look'), win: getComputedStyle(w).backgroundColor, bar: getComputedStyle(w.querySelector('.ss-window__bar')).backgroundColor, name: getComputedStyle(w.querySelector('.storebar__name')).color, lit: getComputedStyle(w.querySelector('.storeparts__lit')).backgroundColor, tab: getComputedStyle(w.querySelector('.storeparts button')).color, end: end ? getComputedStyle(end).color : null } }, WIN('store'))
+      const win = await winOf()
       const page = (sel) => lf.locator('body').evaluate((body, S) => { const html = document.documentElement; const ui = document.querySelector('.ui'); const el = document.querySelector(S); return { look: html.getAttribute('data-look'), ground: getComputedStyle(ui).backgroundColor, words: getComputedStyle(ui).color, el: el ? { ground: getComputedStyle(el).backgroundColor, image: getComputedStyle(el).backgroundImage.slice(0, 60), words: getComputedStyle(el).color } : null } }, sel)
       const cinematic = await page('.ui-prod-pic')
       await lp.locator(`${WIN('store')} [role=tab]`, { hasText: 'Gallery' }).click()
       await lf.locator('.ui-wall .ui-hung').first().waitFor({ timeout: 10000 })
       await lp.waitForTimeout(500)
       const gallery = await page('.ui-wall')
+      const galleryWin = await winOf()
+      const galleryGlass = await lp.locator(`${WIN('store')} .storeparts`).evaluate(A.glass)
       await lp.locator(`${WIN('store')} [role=tab]`, { hasText: 'Catalog' }).click()
       await lf.locator('.ui-shop.catalog').waitFor({ timeout: 10000 })
       await lp.waitForTimeout(400)
       const catalog = await page('.ui-prod-cap b')
+      const catalogWin = await winOf()
       // (a press in Catalog opens a slideshow since 2 Dec: a piece's page is reached from Cinematic)
       await lp.locator(`${WIN('store')} [role=tab]`, { hasText: 'Cinematic' }).click()
       await lp.waitForTimeout(400)
@@ -1977,7 +1985,7 @@ const check = (name, ok, detail = '') => {
       const checkout = await lcart.locator('body').evaluate(() => { const ui = document.querySelector('.ui'); return { ground: getComputedStyle(ui).backgroundColor, el: { ground: getComputedStyle(document.querySelector('.cx-group')).backgroundColor, words: getComputedStyle(document.querySelector('.cx-head')).color } } })
       const wrong = A.wrong(lt)
       await lt.ctx.close()
-      return { win, barGlass, cinematic, gallery, catalog, piece, checkout, wrong }
+      return { win, barGlass, galleryWin, galleryGlass, catalogWin, cinematic, gallery, catalog, piece, checkout, wrong }
     }
     const dark = await lookOf('dark')
     const light = await lookOf('light')
@@ -1985,20 +1993,117 @@ const check = (name, ok, detail = '') => {
     const INKY = (c) => { const [r, g, b] = c.match(/\d+/g).map(Number); return r < 120 && g < 120 && b < 120 }
     const PALE = (c) => { const [r, g, b] = c.match(/\d+/g).map(Number); return r > 200 && g > 200 && b > 200 }
     check('dark, Own is as it was drawn: its window and bar black, its words light; the pages in its frame are not told to be light', dark.win.look === 'dark' && dark.win.win === 'rgb(12, 12, 13)' && dark.win.bar === 'rgb(12, 12, 13)' && PALE(dark.win.name) && dark.cinematic.look === null && dark.cinematic.ground === 'rgb(12, 12, 13)' && PALE(dark.cinematic.words), JSON.stringify({ win: dark.win, cinematic: dark.cinematic }))
-    check('light, its window and its bar are white with dark words, and the control of three parts is in its light dress: its picked part white, its words dark', light.win.look === 'light' && light.win.win === WHITE && light.win.bar === WHITE && INKY(light.win.name) && INKY(light.win.tab), JSON.stringify(light.win))
+    // (Dom, 8 Dec: "Own (cinematic) should be dark background only, gallery should be white background, catalog should be dark background. This should not be affected by light/dark modes")
+    const blackWin = (w) => w.look === 'dark' && w.win === 'rgb(12, 12, 13)' && w.bar === 'rgb(12, 12, 13)' && PALE(w.name) && PALE(w.tab) && !!w.end && !INKY(w.end)
+    const whiteWin = (w) => w.look === 'light' && w.win === WHITE && w.bar === WHITE && INKY(w.name) && INKY(w.tab) && !!w.end && INKY(w.end)
+    check('the faces’ grounds do not follow the desk’s look: Cinematic and Catalog are black, their window and bar black with light words (the zoom too), in the light look as in the dark', blackWin(light.win) && blackWin(light.catalogWin) && blackWin(dark.win) && blackWin(dark.catalogWin), JSON.stringify({ light: [light.win, light.catalogWin], dark: [dark.win, dark.catalogWin] }))
+    check('…and Gallery is white, its window and bar white with dark words (the play too) and the control of three parts in its light dress, in the dark look as in the light', whiteWin(light.galleryWin) && whiteWin(dark.galleryWin), JSON.stringify({ light: light.galleryWin, dark: dark.galleryWin }))
     // (Dom, 2 Dec: "Use the glass style switcher within apps that Apple has, rather than solid opacity throughout apps")
-    check('the control of three parts is Apple’s glass in both: dark, a smoked clear glass with white words; light, a pale clear glass with near-black words; the chosen part a lighter capsule of glass that slides under it; every word at 4.5:1 over black, white and a bright picture', A.isGlass(dark.barGlass) && A.isGlass(light.barGlass) && dark.barGlass.ink === 'rgb(255, 255, 255)' && INKY(light.barGlass.ink) && dark.barGlass.track !== light.barGlass.track, JSON.stringify({ dark: dark.barGlass, light: light.barGlass }))
-    check('light, the pages in its frame are white with dark words: Cinematic, Gallery’s wall (a wall’s white, as in Dom’s videos of Apple’s Photo Wall, the faintest warmth in it, with a soft fall of light down it), Catalog with its titles dark', light.cinematic.look === 'light' && light.cinematic.ground === WHITE && INKY(light.cinematic.words) && /^linear-gradient\(rgb\(253, 252, 250\)/.test(light.gallery.el.image) && INKY(light.catalog.el.words), JSON.stringify({ cinematic: light.cinematic, gallery: light.gallery.el, catalog: light.catalog.el }))
-    // (Dom, 2 Dec: "Darken this background". It was a deep warm grey, #26221f, until then)
-    check('dark, Gallery’s wall is near the window’s own black, a little warm still (its red over its blue), and darker by far than the deep warm grey it was; Catalog’s titles are light', dark.gallery.el.ground === 'rgb(21, 18, 16)' && PALE(dark.catalog.el.words), JSON.stringify({ gallery: dark.gallery.el, catalog: dark.catalog.el }))
+    check('the control of three parts is Apple’s glass on every face: on a black face a smoked clear glass with white words, on Gallery’s white a pale clear glass with near-black words; the chosen part a lighter capsule of glass that slides under it; every word at 4.5:1 over black, white and a bright picture', A.isGlass(dark.barGlass) && A.isGlass(light.barGlass) && A.isGlass(dark.galleryGlass) && A.isGlass(light.galleryGlass) && dark.barGlass.ink === 'rgb(255, 255, 255)' && light.barGlass.ink === 'rgb(255, 255, 255)' && INKY(light.galleryGlass.ink) && INKY(dark.galleryGlass.ink) && light.barGlass.track === dark.barGlass.track && light.galleryGlass.track !== light.barGlass.track, JSON.stringify({ dark: dark.barGlass, light: light.barGlass, gallery: light.galleryGlass }))
+    check('the pages in its frame are on the same grounds in both looks: Cinematic black with light words, Gallery’s wall a wall’s white (as in Dom’s videos of Apple’s Photo Wall, the faintest warmth in it, with a soft fall of light down it), Catalog black with its titles light', [light, dark].every((l) => l.cinematic.look === null && l.cinematic.ground === 'rgb(12, 12, 13)' && PALE(l.cinematic.words) && l.gallery.look === 'light' && /^linear-gradient\(rgb\(253, 252, 250\)/.test(l.gallery.el.image) && l.catalog.look === null && PALE(l.catalog.el.words)), JSON.stringify({ light: [light.cinematic, light.gallery.el, light.catalog.el], dark: [dark.cinematic, dark.gallery.el, dark.catalog.el] }))
     check('light, a piece’s page is white with its name, the slider’s words, its line and the row along its foot in dark words; its button is the white button turned over, near-black with white words, and the line beside it still says “$340 · Ships in 2–3 weeks”, the price firm and the rest quiet', light.piece.ground === WHITE && INKY(light.piece.el.words) && INKY(light.piece.words) && INKY(light.piece.rail) && light.piece.row.look.bg === 'rgb(20, 20, 20)' && light.piece.row.look.words === WHITE && light.piece.row.says === '$340 · Ships in 2–3 weeks' && light.piece.row.quiet !== light.piece.row.ink && light.piece.row.tall === dark.piece.row.tall, JSON.stringify({ light: light.piece, dark: dark.piece.row }))
     check('dark, the same page is as it was, its button white with near-black words', dark.piece.ground === 'rgb(12, 12, 13)' && dark.piece.row.look.bg === WHITE && dark.piece.row.says === '$340 · Ships in 2–3 weeks', JSON.stringify(dark.piece.row))
     check('the button is at Apple’s Buy measures in both, 36 tall with 16 at each side of its word', A.applesBuy(dark.piece.row) && A.applesBuy(light.piece.row), JSON.stringify([dark.piece.row, light.piece.row]))
-    check('the switch over the slider, Acrylic | Museum, is the same glass in each: its chosen way, Museum, a lighter capsule of glass that slides to it; white words in dark and near-black in light, every one at 4.5:1 over black, white and a bright picture', A.isGlass(dark.piece.ways) && A.isGlass(light.piece.ways) && dark.piece.ways.chosen === 'Museum' && light.piece.ways.chosen === 'Museum' && dark.piece.ways.ink === 'rgb(255, 255, 255)' && INKY(light.piece.ways.ink) && dark.piece.ways.track === dark.barGlass.track && light.piece.ways.track === light.barGlass.track, JSON.stringify({ dark: dark.piece.ways, light: light.piece.ways }))
+    check('the switch over the slider, Acrylic | Museum, is the same glass in each: its chosen way, Museum, a lighter capsule of glass that slides to it; white words in dark and near-black in light, every one at 4.5:1 over black, white and a bright picture', A.isGlass(dark.piece.ways) && A.isGlass(light.piece.ways) && dark.piece.ways.chosen === 'Museum' && light.piece.ways.chosen === 'Museum' && dark.piece.ways.ink === 'rgb(255, 255, 255)' && INKY(light.piece.ways.ink) && dark.piece.ways.track === dark.barGlass.track && light.piece.ways.track === light.galleryGlass.track, JSON.stringify({ dark: dark.piece.ways, light: light.piece.ways }))
     check('light, the cart Own’s button opens in .VIP is on white, its headings in dark words; dark, on black in light words', light.checkout.ground === WHITE && INKY(light.checkout.el.words) && dark.checkout.ground === 'rgb(12, 12, 13)' && PALE(dark.checkout.el.words), JSON.stringify({ light: light.checkout, dark: dark.checkout }))
     check('nothing went wrong on the way (Own, light and dark)', !dark.wrong.length && !light.wrong.length, [...dark.wrong, ...light.wrong].join(' | '))
   }
   // ==== end of Own, light and dark
+
+  // ==== Own, 8 Dec: the zoom of its grids, its photographs square, and Gallery's play (Dom: "Add a Zoom in/out volume
+  // bar in Own app on the top right that allows users to scroll out and see multiple products and scroll in to see 2x
+  // products (or there abouts) on a row", "Remove rounded edges from Own photos", "Add a simple play button on
+  // Gallery, that enables full screen playback")
+  {
+    const zt = A.keeping(await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty&open=artstore' }))
+    const zp = zt.page
+    const zf = frameOf(zp, 'store')
+    await zf.locator('.ui-prod').first().waitFor({ timeout: 30000 })
+    await zp.waitForTimeout(700)
+    /** How many tiles stand on each row of the face's grid, the last (which may be short) left out. */
+    const rows = () => zf.locator('.ui-shop').evaluate((ol) => { const tops = new Map(); for (const li of ol.children) { const t = Math.round(li.getBoundingClientRect().top); tops.set(t, (tops.get(t) ?? 0) + 1) } return [...tops.values()].slice(0, -1) })
+    const mean = (r) => r.reduce((a, b) => a + b, 0) / Math.max(1, r.length)
+    const zoom = zp.locator(`${WIN('store')} .ownzoom input`)
+    const said = async () => ({ name: await zoom.getAttribute('aria-label'), text: await zoom.getAttribute('aria-valuetext'), value: Number(await zoom.inputValue()) })
+    const placed = await zp.evaluate((W) => { const w = document.querySelector(W); const bar = w.querySelector('.ss-window__bar').getBoundingClientRect(); const z = w.querySelector('.ownzoom')?.getBoundingClientRect(); const parts = w.querySelector('.storeparts').getBoundingClientRect(); const glyphs = [...(w.querySelectorAll('.ownzoom svg') ?? [])].map((g) => Math.round(g.getBoundingClientRect().width)); return z ? { right: Math.round(bar.right - z.right), afterParts: z.left > parts.right, inBar: z.top >= bar.top && z.bottom <= bar.bottom, glyphs } : null }, WIN('store'))
+    check('Own’s bar has the zoom at its right on Cinematic, after the control of three parts: a slider with a smaller picture at its left end and a larger at its right, as the Mac’s Photos has', !!placed && placed.right < 60 && placed.afterParts && placed.inBar && placed.glyphs.length === 2 && placed.glyphs[0] < placed.glyphs[1], JSON.stringify(placed))
+    const first = { rows: await rows(), said: await said() }
+    await zoom.focus()
+    await zp.keyboard.press('End')
+    await zp.waitForTimeout(600)
+    const cinIn = { rows: await rows(), said: await said() }
+    await zp.keyboard.press('Home')
+    await zp.waitForTimeout(600)
+    const cinOut = { rows: await rows(), said: await said() }
+    check('all the way in, Cinematic has about two pieces on a row, and the zoom says so; all the way out, many (about eight); it opens between the two', first.said.name === 'Zoom' && first.said.value > 20 && first.said.value < 80 && cinIn.said.value === 100 && cinIn.said.text === '2 on a row' && mean(cinIn.rows) >= 1.6 && mean(cinIn.rows) <= 2.6 && Math.max(...cinIn.rows) <= 3 && cinOut.said.value === 0 && cinOut.said.text === '8 on a row' && mean(cinOut.rows) >= 6 && mean(first.rows) > mean(cinIn.rows) && mean(first.rows) < mean(cinOut.rows), JSON.stringify({ first, cinIn, cinOut }))
+    await zp.locator(`${WIN('store')} [role=tab]`, { hasText: 'Catalog' }).click()
+    await zf.locator('.ui-shop.catalog').waitFor({ timeout: 10000 })
+    await zp.waitForTimeout(600)
+    const catOut = await rows()
+    await zoom.focus()
+    await zp.keyboard.press('End')
+    await zp.waitForTimeout(600)
+    const catIn = await rows()
+    // (pressed half way along its track, it goes there; and an arrow key moves it one step, not a whole column)
+    const track = await zoom.boundingBox()
+    await zp.mouse.click(track.x + track.width / 2, track.y + track.height / 2)
+    await zp.waitForTimeout(600)
+    const catMid = { rows: await rows(), said: await said() }
+    await zp.keyboard.press('ArrowLeft')
+    await zp.waitForTimeout(400)
+    const stepped = await said()
+    check('Catalog follows it too: eight on every row all the way out, two all the way in; pressed half way along its track it goes there (four on a row), and an arrow key moves it a step at a time', catOut.length > 1 && catOut.every((n) => n === 8) && catIn.length > 1 && catIn.every((n) => n === 2) && Math.abs(catMid.said.value - 50) <= 4 && catMid.rows.every((n) => n === 4) && stepped.value === catMid.said.value - 1, JSON.stringify({ catOut, catIn, catMid, stepped }))
+    // (kept: the window is opened afresh, on Catalog, and it is where it was left)
+    await zp.reload({ waitUntil: 'load' })
+    await zp.goto(BASE + '?still&empty&open=artstore&at=catalog', { waitUntil: 'load' })
+    await zf.locator('.ui-shop.catalog .ui-prod').first().waitFor({ timeout: 30000 })
+    await zp.waitForTimeout(700)
+    const kept = { rows: await rows(), said: await said() }
+    check('…and where it is set is kept: after a reload it is where it was left, and Catalog is set out so', kept.said.value === stepped.value && kept.rows.every((n) => n === Math.round(8 * Math.pow(0.25, stepped.value / 100))), JSON.stringify({ kept, stepped }))
+    // ---- square corners: every photograph of a piece, and only those
+    const radius = (sel) => zf.locator(sel).first().evaluate((el) => getComputedStyle(el).borderTopLeftRadius).catch(() => null)
+    const catalogTile = await radius('.ui-prod-pic')
+    await zp.locator(`${WIN('store')} [role=tab]`, { hasText: 'Gallery' }).click()
+    await zf.locator('.ui-wall .ui-hung').first().waitFor({ timeout: 10000 })
+    await zp.waitForTimeout(500)
+    const frame = await radius('.ui-hung a')
+    const onGallery = await zp.evaluate((W) => ({ zoom: document.querySelectorAll(`${W} .ownzoom`).length, play: document.querySelector(`${W} .storebar__play`)?.getAttribute('aria-label') ?? null }), WIN('store'))
+    check('Gallery’s wall is not a grid, so it has no zoom: its play stands there instead', onGallery.zoom === 0 && onGallery.play === 'Play', JSON.stringify(onGallery))
+    await zp.locator(`${WIN('store')} [role=tab]`, { hasText: 'Cinematic' }).click()
+    await zp.waitForTimeout(500)
+    const cinematicTile = await radius('.ui-prod-pic')
+    await zf.locator('.ui-prod').first().click()
+    await zf.locator('.ui-name h1').waitFor({ timeout: 20000 })
+    await zp.waitForTimeout(700)
+    const page = { media: await radius('.ui-media'), thumb: await radius('.ui-rail .ui-thumb'), ways: await radius('.ui-ways'), row: await radius('.ui-rail ol a'), zoom: await zp.locator(`${WIN('store')} .ownzoom`).count() }
+    check('Own’s photographs have square corners: Cinematic’s tiles and Catalog’s, Gallery’s frames, a piece’s picture on its page and the small pictures along its foot; its switch and the row a small picture stands in keep their round ones, and a piece’s page has no zoom', [catalogTile, frame, cinematicTile, page.media, page.thumb].every((r) => r === '0px') && parseFloat(page.ways) > 8 && parseFloat(page.row) > 8 && page.zoom === 0, JSON.stringify({ catalogTile, frame, cinematicTile, page }))
+    // ---- Gallery's play
+    await zp.goto(BASE + '?still&empty&open=artstore&at=gallery', { waitUntil: 'load' })
+    await zf.locator('.ui-wall .ui-hung').first().waitFor({ timeout: 30000 })
+    await zp.waitForTimeout(700)
+    await zp.locator(`${WIN('store')} .storebar__play`).click()
+    await zf.locator('.ui-play img').first().waitFor({ timeout: 10000 })
+    await zp.waitForTimeout(600)
+    const playing = () => zp.evaluate((W) => { const f = document.querySelector(`${W} iframe.storewin__frame`); const d = f.contentDocument; const show = d.querySelector('.ui-play'); const img = show?.querySelector('.ui-show__pic img'); return { full: document.fullscreenElement === f, show: !!document.querySelector(`${W} .ss-window[data-show], ${W}.ss-window[data-show]`), at: show ? Number(show.getAttribute('data-at')) : null, name: show?.querySelector('.ui-show__name h1')?.textContent ?? null, whole: !!img?.hasAttribute('data-whole'), src: img?.getAttribute('src')?.split('/').pop() ?? null, button: show?.querySelector('.ui-play__go')?.getAttribute('aria-label') ?? null, cover: img ? getComputedStyle(img).objectFit : null, wall: !!d.querySelector('.ui-wall') } }, WIN('store'))
+    const p0 = await playing()
+    await zp.waitForTimeout(5600)
+    const p1 = await playing()
+    check('Gallery’s play puts Own full screen and plays the pieces’ full-screen pictures one after another by itself, a few seconds each (none of the studio shots on a plain ground)', (p0.full || p0.show) && p0.at === 0 && !!p0.name && !p0.whole && p0.cover === 'cover' && p0.button === 'Pause' && p1.at === 1 && !p1.whole && p1.src !== p0.src, JSON.stringify({ p0, p1 }))
+    await zf.locator('.ui-play__go').click()
+    await zp.waitForTimeout(5800)
+    const p2 = await playing()
+    await zf.locator('.ui-round.next').click()
+    await zp.waitForTimeout(400)
+    const p3 = await playing()
+    check('its pause holds it where it is (the button says Play then), and its arrows still turn it', p2.at === 1 && p2.button === 'Play' && p3.at === 2, JSON.stringify({ p2, p3 }))
+    await zp.keyboard.press('Escape')
+    await zp.waitForTimeout(1200)
+    const p4 = await playing()
+    const barAfter = await zp.evaluate((W) => ({ play: !!document.querySelector(`${W} .storebar__play`), on: document.querySelector(`${W} .storeparts [aria-selected=true]`)?.textContent ?? null }), WIN('store'))
+    check('Escape puts it away: out of full screen, back on Gallery’s wall, with its play button', !p4.full && !p4.show && p4.at === null && p4.wall && barAfter.play && barAfter.on === 'Gallery', JSON.stringify({ p4, barAfter }))
+    check('nothing went wrong on the way (Own’s zoom, corners and play)', !A.wrong(zt).length, A.wrong(zt).join(' | '))
+    await zt.ctx.close()
+  }
 
   // ==== Gallery's drift (Dom, 2 Dec, after Apple's Photo Wall): none for someone who has asked for less motion, and
   // none while Own's window is not the one in front

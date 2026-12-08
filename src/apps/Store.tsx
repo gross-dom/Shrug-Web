@@ -1,10 +1,11 @@
+import { Image, Play } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Window } from '../kit/window'
 import { doors, knock, shows, useDoor } from '../os/doors'
 import { useStore } from '../os/store'
 import { theme } from '../os/theme'
 import { wm } from '../os/wm'
-import { FACES, isFace, type Face } from '../../store/src/desk'
+import { FACE_LOOK, FACES, isFace, PER, perOf, PLAY, zoomOf, type Face } from '../../store/src/desk'
 import { Balance, StoreBack, StoreFrame, StoreParts, type FrameHandle } from './storefront'
 import { useThen } from '../os/era'
 import { EraShop } from './EraShop'
@@ -38,6 +39,9 @@ import { EraShop } from './EraShop'
 // background style" (Dom, the same list). The bar is drawn here (styles/apps.css, .ownwin[data-look]); the
 // pages in the frame are told (store/src/desk.ts, Dress), and draw themselves light (store/src/app.css,
 // html[data-look='light']).
+// Since 8 Dec its front's faces do not follow it: Cinematic and Catalog are black and Gallery white, in either look
+// (Dom: "This should not be affected by light/dark modes"; store/src/desk.ts, FACE_LOOK). A piece's page still does.
+// At the bar's right, on Cinematic and Catalog, is the zoom of their grids, and on Gallery its play (`Zoom`, below).
 
 /** Asks this store to open on a piece (its door: os/doors.ts): the art on the desk's widget does, and so does
  * an address that names one (`?open=artstore&at=art-2`), which is where a link of the store's pages lands
@@ -48,6 +52,37 @@ export const openProduct = (product: string) => knock('store', product)
 const NAMED: Record<Face, string> = { cinematic: 'Cinematic', gallery: 'Gallery', catalog: 'Catalog' }
 /** What the three parts change: the window's body, where the store's pages are. */
 const PANEL = 'own-faces-panel'
+
+/** Where the zoom is kept between visits (`Zoom`, below). */
+const ZOOM_KEY = 'shrug:own-zoom.v1'
+const zoomKept = (): number => {
+  try {
+    const kept = parseFloat(localStorage.getItem(ZOOM_KEY) ?? '')
+    if (Number.isFinite(kept)) return Math.max(0, Math.min(1, kept))
+  } catch {
+    // (no storage: the zoom it begins at)
+  }
+  return zoomOf(PER.first)
+}
+
+/** The zoom of Own's grids, at the right of its bar on Cinematic and Catalog (Dom, 8 Dec: "Add a Zoom in/out volume
+ * bar in Own app on the top right that allows users to scroll out and see multiple products and scroll in to see 2x
+ * products (or there abouts) on a row"). It is the Mac Photos app's: a short track with a knob, a small picture at
+ * its left end and a larger one at its right. Right is in, two pieces on a row; left is out, eight (store/src/desk.ts,
+ * PER). It is the browser's own slider under its dress, so it is dragged, pressed anywhere along its track, and moved
+ * by the arrow keys, Page Up and Down, Home and End; it is read out as how many stand on a row. Where it is set is
+ * kept for the next visit. Gallery's wall is not a grid (it is hung in two rows that fill the window's height), so
+ * there the play button stands in its place. */
+function Zoom({ zoom, onZoom }: { zoom: number; onZoom: (zoom: number) => void }) {
+  const per = Math.round(perOf(zoom))
+  return (
+    <span className="ownzoom">
+      <Image size={11} strokeWidth={2} aria-hidden />
+      <input type="range" min={0} max={100} step={1} value={Math.round(zoom * 100)} aria-label="Zoom" aria-valuetext={`${per} on a row`} style={{ ['--at' as string]: `${(zoom * 100).toFixed(1)}%` }} onChange={(e) => onZoom(Number(e.currentTarget.value) / 100)} />
+      <Image size={15} strokeWidth={1.8} aria-hidden />
+    </span>
+  )
+}
 
 export function StoreApp() {
   // (in 2002, Change Era, it is drawn as that year would have had it)
@@ -65,8 +100,43 @@ function StoreToday() {
   const [at, setAt] = useState<string | null>(null)
   /** The face the front shows: Cinematic, as it was, to begin with, or the one an address names. */
   // (a slideshow of Catalog's, `show-<id>`, is Catalog's: store/src/Slideshow.tsx)
-  const [face, setFace] = useState<Face>(() => { const asked = doors.get().store.at; return isFace(asked) ? asked : asked?.startsWith('show-') ? 'catalog' : 'cinematic' })
+  const [face, setFace] = useState<Face>(() => { const asked = doors.get().store.at; return isFace(asked) ? asked : asked?.startsWith('show-') ? 'catalog' : asked === PLAY ? 'gallery' : 'cinematic' })
   const look = useStore(theme, (s) => s.is)
+  // (on its front each face has its own ground, whatever the desk's appearance: store/src/desk.ts, FACE_LOOK. A
+  // slideshow and Gallery's play are the face they are of. Anything else, a piece's page, follows the desk)
+  const ground = at && !at.startsWith('show-') && at !== PLAY ? look : FACE_LOOK[face]
+  const [zoom, setZoom] = useState(zoomKept)
+  const zoomTo = (to: number) => {
+    setZoom(to)
+    try {
+      localStorage.setItem(ZOOM_KEY, to.toFixed(3))
+    } catch {
+      // (kept for this visit only)
+    }
+  }
+
+  // Gallery's play (Dom, 8 Dec: "Add a simple play button on Gallery, that enables full screen playback"): the
+  // pages play every piece on the wall in turn (store/src/Slideshow.tsx, `Playing`), and the frame they are in is
+  // given the whole screen, where the browser gives it; where it does not, the play is the whole window, as a
+  // slideshow is. Leaving full screen (Escape does) puts the play away, and putting the play away (Escape, or the
+  // way back) leaves full screen
+  const pages = () => document.getElementById(PANEL)?.querySelector('iframe') ?? null
+  const play = () => {
+    frame.current?.go(PLAY)
+    void pages()?.requestFullscreen?.().catch(() => {})
+  }
+  const playing = useRef(false)
+  playing.current = at === PLAY
+  useEffect(() => {
+    if (at !== PLAY && document.fullscreenElement && document.fullscreenElement === pages()) void document.exitFullscreen?.().catch(() => {})
+  }, [at])
+  useEffect(() => {
+    const left = () => {
+      if (!document.fullscreenElement && playing.current) frame.current?.go(null)
+    }
+    document.addEventListener('fullscreenchange', left)
+    return () => document.removeEventListener('fullscreenchange', left)
+  }, [])
 
   // Its door: asked from outside to open on a piece, it does; asked for a face, its front shows that face.
   // (Asked before its pages were fetched, they are fetched at that piece's own address, below)
@@ -76,6 +146,7 @@ function StoreToday() {
       frame.current?.go(null)
     } else {
       if (asked.startsWith('show-')) setFace('catalog')
+      if (asked === PLAY) setFace('gallery')
       frame.current?.go(asked)
     }
   })
@@ -97,14 +168,23 @@ function StoreToday() {
         // (the stores' one control of parts, storefront.tsx: the keys, the lit part and its look are its own)
         <StoreParts label="How Own shows its pieces" parts={FACES.map((id) => ({ id, name: NAMED[id] }))} at={face} onPick={setFace} name="own" panel={PANEL} className="own-faces" />
       )}
-      <Balance />
+      {/* (at its right, on the front: the zoom of the grids, or on Gallery its play) */}
+      <span className="storebar__end">
+        {!at && face !== 'gallery' && <Zoom zoom={zoom} onZoom={zoomTo} />}
+        {!at && face === 'gallery' && (
+          <button type="button" className="storebar__play" aria-label="Play" onClick={play}>
+            <Play size={15} fill="currentColor" strokeWidth={1.5} aria-hidden />
+          </button>
+        )}
+        <Balance />
+      </span>
     </div>
   )
   const first = doors.get().store.at
   return (
     // (a slideshow is the whole window, the bar over its picture: styles/apps.css, .storewin[data-show])
-    <Window className="app storewin ownwin" data-look={look} data-show={at?.startsWith('show-') || undefined} lightsSize="large" lead={bar} body={{ className: 'storewin__body', id: PANEL }}>
-      {made && <StoreFrame ref={frame} room="art" title="Own" first={first && !isFace(first) ? `/vip/store/?k=art&p=${encodeURIComponent(first)}` : undefined} dress={{ face, look }} onAt={(place) => setAt(place.product)} />}
+    <Window className="app storewin ownwin" data-look={ground} data-show={at?.startsWith('show-') || at === PLAY || undefined} lightsSize="large" lead={bar} body={{ className: 'storewin__body', id: PANEL }}>
+      {made && <StoreFrame ref={frame} room="art" title="Own" first={first && !isFace(first) ? `/vip/store/?k=art&p=${encodeURIComponent(first)}` : undefined} dress={{ face, look, per: perOf(zoom) }} onAt={(place) => setAt(place.product)} />}
     </Window>
   )
 }

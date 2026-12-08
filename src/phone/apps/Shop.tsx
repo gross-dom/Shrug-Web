@@ -90,7 +90,7 @@ export function Pieces({ onOpen, first, lead }: { onOpen: (id: string) => void; 
 
 function Shelf() {
   return (
-    <Screen title="Own" large tone="grouped" trailing={<Wallet />} className="st">
+    <Screen title="Own" large tone="grouped" trailing={<Wallet />} className="st st--own">
       <Pieces onOpen={(id) => push(PIECE + id)} />
     </Screen>
   )

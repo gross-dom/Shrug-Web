@@ -11,7 +11,8 @@
          window is) and may be drawn in a chair's color (?c=, src/room.ts). Both are asked here, before anything is
          fetched or drawn, so that a light window never has a dark page in it while the rest arrives (Dom, 8 Dec:
          "Improve loading time and loading state for Own app"). The pages ask again as they draw (src/App.tsx),
-         and are told of every change. A color is put on the page itself until then: the stylesheet's own ground
+         and are told of every change. (Own's front is on its face's own ground whatever the window's look: Cinematic
+         and Catalog dark, Gallery light. Dom, 8 Dec; src/desk.ts, FACE_LOOK.) A color is put on the page itself until then: the stylesheet's own ground
          comes after this one, and src/room.ts takes the color over as it reads it. -->
     <style>
       html { background: #0c0c0d; }
@@ -22,7 +23,10 @@
         var asked = new URLSearchParams(location.search)
         var desk = window.parent !== window && window.parent.shrugDesk
         var dress = desk && desk.dressOf && desk.dressOf(asked.get('k'), asked.get('solo') || undefined)
-        if (dress && dress.look === 'light') document.documentElement.setAttribute('data-look', 'light')
+        var look = dress && dress.look
+        var at = asked.get('p') || ''
+        if (dress && dress.face && asked.get('k') === 'art' && window.innerWidth >= 740 && (!at || at.indexOf('show-') === 0 || at === 'play')) look = dress.face === 'gallery' ? 'light' : 'dark'
+        if (look === 'light') document.documentElement.setAttribute('data-look', 'light')
         var tint = asked.get('c')
         if (tint && /^#?[0-9a-f]{6}$/i.test(tint)) document.documentElement.style.background = '#' + tint.replace('#', '').toLowerCase()
       } catch (e) {}

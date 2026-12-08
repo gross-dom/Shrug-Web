@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { fmtCents, priceCents, type Product } from '../shared/rules'
-import { Left, Right } from './icons'
+import { Left, Pause, Play, Right } from './icons'
 import { faceOf, shotsOf, type Shot } from './pictures'
 import { titleOf } from './room'
 import { readyOf } from './words'
@@ -44,6 +44,92 @@ export const showOf = (product: Product, ways: Product[] = []): Shot[] => {
   const each = all.filter((one, n) => all.findIndex((other) => other.full === one.full) === n)
   const full = each.filter((one) => !one.ground)
   return full.length ? full : each.slice(0, 1)
+}
+
+/** How long Gallery's play holds each picture before it goes on to the next. */
+export const HOLD = 5000
+/** How long the pointer is to have been still before the play's controls fade away, while it plays. */
+const QUIET = 2500
+
+/** Gallery's play (Dom, 8 Dec: "Add a simple play button on Gallery, that enables full screen playback"). The play
+ * button in Own's bar on Gallery (src/apps/Store.tsx) puts the window full screen and brings this: the slideshow
+ * above, of every piece on the wall in turn, going on by itself, a few seconds each, and round again from the
+ * first after the last. Its pictures are each piece's that fill a screen (`showOf`: no studio shots on a plain
+ * ground, Dom's rule of 8 Dec). The arrows at its sides and the arrow keys go back and on (and start the hold
+ * afresh); the round button at the foot, and the space bar, pause it and play it again; the piece's name is at the
+ * foot's left. While it plays and the pointer is still, its controls fade away, and come back with the pointer.
+ * Escape, or the way back in the bar where the window is not full screen, puts it away: back to Gallery. */
+export function Playing({ products, waysOf, onClose }: { products: Product[]; /** Every way a piece is sold (shared/rules.ts, `waysOf`). */ waysOf: (product: Product) => Product[]; onClose: () => void }) {
+  const reel = products.flatMap((product) => showOf(product, waysOf(product)).map((shot) => ({ product, shot })))
+  const [seen, setSeen] = useState(0)
+  const [paused, setPaused] = useState(false)
+  const [still, setStill] = useState(false)
+  const box = useRef<HTMLElement>(null)
+  const count = reel.length
+  const turn = (by: number) => setSeen((n) => (count ? (n + by + count) % count : 0))
+
+  useEffect(() => {
+    box.current?.focus({ preventScroll: true })
+  }, [])
+  // (on by itself, a picture every few seconds; a turn by hand starts the hold afresh)
+  useEffect(() => {
+    if (paused || count < 2) return
+    const next = setTimeout(() => turn(1), HOLD)
+    return () => clearTimeout(next)
+  }, [seen, paused, count]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const keys = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return
+      if (e.key === 'Escape') (e.preventDefault(), onClose())
+      else if (e.key === 'ArrowRight') (e.preventDefault(), turn(1))
+      else if (e.key === 'ArrowLeft') (e.preventDefault(), turn(-1))
+      else if (e.key === ' ' && !(e.target instanceof HTMLButtonElement)) (e.preventDefault(), setPaused((p) => !p))
+      else return
+      setStill(false)
+    }
+    window.addEventListener('keydown', keys)
+    return () => window.removeEventListener('keydown', keys)
+  }, [count]) // eslint-disable-line react-hooks/exhaustive-deps
+  // (the next picture is fetched while this one is seen)
+  useEffect(() => {
+    const next = reel[(seen + 1) % Math.max(1, count)]
+    if (next) new Image().src = next.shot.full
+  }, [seen, count]) // eslint-disable-line react-hooks/exhaustive-deps
+  // (the controls fade while it plays and nothing moves; paused, they stay)
+  useEffect(() => {
+    if (paused || still) return
+    const quiet = setTimeout(() => setStill(true), QUIET)
+    return () => clearTimeout(quiet)
+  }, [paused, still, seen])
+
+  const at = reel[Math.min(seen, count - 1)]
+  const name = at ? titleOf(at.product) : ''
+  const shot = at?.shot
+  return (
+    <main ref={box} className="ui-show ui-play" data-paused={paused ? '' : undefined} data-still={still && !paused ? '' : undefined} data-at={seen} tabIndex={-1} aria-label="Gallery, playing" onPointerMove={() => still && setStill(false)}>
+      <figure className="ui-show__pic">
+        {shot && <img key={shot.full} src={shot.full} srcSet={shot.set} sizes={shot.set && shot.aspect ? (shot.ground ? `min(100vw, calc(100vh * ${shot.aspect.toFixed(3)}))` : `max(100vw, calc(100vh * ${shot.aspect.toFixed(3)}))`) : undefined} alt={shot.alt ?? name} decoding="async" data-whole={shot.ground ? '' : undefined} style={shot.ground ? { background: shot.ground } : undefined} />}
+        {count > 1 && (
+          <>
+            <button type="button" className="ui-round prev" aria-label="Previous picture" onClick={() => turn(-1)}>
+              <Left />
+            </button>
+            <button type="button" className="ui-round next" aria-label="Next picture" onClick={() => turn(1)}>
+              <Right />
+            </button>
+          </>
+        )}
+      </figure>
+      <div className="ui-show__foot">
+        <div className="ui-show__name">
+          <h1>{name}</h1>
+        </div>
+        <button type="button" className="ui-round ui-play__go" aria-label={paused ? 'Play' : 'Pause'} onClick={() => (setPaused((p) => !p), setStill(false))}>
+          {paused ? <Play /> : <Pause />}
+        </button>
+      </div>
+    </main>
+  )
 }
 
 /** Whether a ground a picture is shown whole on is a pale one (white, or near it): `#rrggbb`. */

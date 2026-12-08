@@ -90,7 +90,9 @@ const WATCH = () => {
   check('with the desk up and idle, it has fetched the store’s page, its script, its stylesheet and its three weights of type, each once and nothing else', byDesk.every((each) => each.as === 'fetch') && kinds.join(' ') === 'assets/index.css assets/index.js assets/inter-latin-400-normal.woff2 assets/inter-latin-500-normal.woff2 assets/inter-latin-600-normal.woff2 page', kinds.join(' ') || 'nothing')
   check('no frame of the store was opened for it', fetched.every((each) => each.by === 'desk') && (await p.locator('iframe').count()) === 0)
 
-  // ======== Own, opened with nothing known: it waits as its own tiles, and is light from the first
+  // ======== Own, opened with nothing known: it waits as its own tiles, and is dark from the first (the desk is in its
+  // light look, but Own's front opens on Cinematic, which is dark in either: Dom, 8 Dec, "This should not be affected
+  // by light/dark modes")
   fetched.length = 0
   let release
   held.script = new Promise((done) => (release = done))
@@ -99,7 +101,7 @@ const WATCH = () => {
   await f.waitForFunction(() => document.body && document.getElementById('root'), null, { timeout: 20000 })
   await p.waitForTimeout(600)
   const early = await dressed(f)
-  check('before its script has come, Own’s page is light already, on white, with nothing drawn in it', early.look === 'light' && early.ground === 'rgb(255, 255, 255)' && early.drawn === 0, JSON.stringify(early))
+  check('before its script has come, Own’s page is Cinematic’s dark already, on its black, with nothing drawn in it', early.look === null && early.ground === 'rgb(12, 12, 13)' && early.drawn === 0, JSON.stringify(early))
   release()
   held.script = null
   await f.waitForSelector('ol.ui-shop > li img', { timeout: 20000 })
@@ -109,7 +111,7 @@ const WATCH = () => {
   const waited = await f.evaluate(() => window.__waits)
   const first = waited[0]
   check('with nothing known of the store, Own waited as its own front: six tiles of its shelf, empty, no picture and no words', waited.length >= 1 && /\bui-display\b/.test(first.cls) && first.tiles === 6 && first.grounds === 6 && first.imgs === 0 && first.ring === 0, JSON.stringify(first ?? null))
-  check('it said so to a screen reader, “Opening Own”, as busy, and was light as it waited', !!first && first.busy === 'true' && first.label === 'Opening Own' && first.look === 'light', JSON.stringify(first ?? null))
+  check('it said so to a screen reader, “Opening Own”, as busy, and was Cinematic’s dark as it waited', !!first && first.busy === 'true' && first.label === 'Opening Own' && first.look === null, JSON.stringify(first ?? null))
   check('and nothing of it is left once the shelf is drawn', (await f.locator('.ui-waits').count()) === 0 && (await f.locator('ol.ui-shop > li').count()) > 6)
   const asked = fetched.filter((each) => each.by === 'frame').map((each) => `${each.as} ${each.what.replace(/^\/vip\/store\//, '')}`)
   check('the frame asked for its page and for what the page names; the desk fetched nothing more', asked.includes('document ?k=art') && asked.includes('script assets/index.js') && asked.includes('stylesheet assets/index.css') && !fetched.some((each) => each.by === 'desk'), asked.join(', '))
