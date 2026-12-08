@@ -362,7 +362,9 @@ exports.open = async (browser, opts = {}) => {
   const errors = []
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
   page.on('pageerror', (e) => errors.push('pageerror: ' + String(e)))
-  page.on('requestfailed', (r) => errors.push('requestfailed: ' + r.url().slice(0, 120)))
+  // (a film's fetch is dropped by the browser as a matter of course: when its element goes, as the logged-out screen's sky
+  // does on the way in, and between the ranges it asks for. That is no fault; a film that is not there is a 404, which is)
+  page.on('requestfailed', (r) => (r.resourceType() === 'media' && r.failure()?.errorText === 'net::ERR_ABORTED') || errors.push('requestfailed: ' + r.url().slice(0, 120)))
   const cdp = await ctx.newCDPSession(page)
   if (opts.network) await cdp.send('Network.emulateNetworkConditions', NETWORK[opts.network])
   if (opts.cpu) await cdp.send('Emulation.setCPUThrottlingRate', { rate: opts.cpu })
