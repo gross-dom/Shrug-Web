@@ -24,10 +24,11 @@ const U = '.wf[data-app="updates"]'
 const BOX = `${W} [data-sets-documents]`
 const PANE = `${W} [data-sets-pane="document"]`
 const ASK = `${W} [data-sets-ask]`
-/** The demo's team is "Admin" among the roles, and its LP (Shrug 2 and Shrug 4) holds "Shrug II" and "Shrug IIII" (src/os/account.ts). */
+/** The demo's team is "Admin" among the roles, and its LP (Shrug 2 and Shrug 4) holds "Shrug II" and "Shrug IV" (src/os/account.ts). */
 const TEAM = { email: 'team@example.com', name: 'Tess Team', phone: '4155550161' }
 const LP = { email: 'lp@example.com', name: 'Jordan Avery', phone: '4155550177' }
-const ROLES = ['Admin', 'Key People', 'Shrug I', 'Shrug II', 'Shrug III', 'Shrug IIII', 'LP Updates', 'Shrug IV', 'SPVs', 'Shrug Family', 'Non Shrug']
+// (the fourth fund once: Dom, 8 Dec, "Shrug IIII and IV is one fund. It's called Shrug IV")
+const ROLES = ['Admin', 'Key People', 'Shrug I', 'Shrug II', 'Shrug III', 'Shrug IV', 'LP Updates', 'SPVs', 'Shrug Family', 'Non Shrug']
 /** A PDF small enough to write here: one empty page. */
 const PDF = Buffer.from('%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n')
 

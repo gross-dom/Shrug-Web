@@ -150,7 +150,9 @@ function Code({ value, bad, busy, label, onChange }: { value: string; bad: boole
   return (
     <label className="account__code" data-bad={bad || undefined}>
       <span className="sr-only">{label}</span>
-      <input ref={field} inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]*" maxLength={6} value={value} disabled={busy} aria-invalid={bad || undefined} onChange={(e) => onChange(e.target.value.replace(/\D/g, '').slice(0, 6))} />
+      {/* (no maxLength: the email writes its code "123 456", and a field kept to six characters cut a paste of that
+        to "123 45" before the space was taken out) */}
+      <input ref={field} inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]*" value={value} disabled={busy} aria-invalid={bad || undefined} onChange={(e) => onChange(e.target.value.replace(/\D/g, '').slice(0, 6))} />
       <span className="account__boxes" aria-hidden>
         {[0, 1, 2, 3, 4, 5].map((i) => (
           <span key={i} data-cur={(!bad && i === Math.min(value.length, 5)) || undefined}>

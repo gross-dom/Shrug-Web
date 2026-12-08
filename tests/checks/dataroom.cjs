@@ -204,9 +204,14 @@ const P = '.wf[data-app="preview"]'
   await p.waitForTimeout(350)
   s = await lock(p)
   check('someone invited is asked for six digits by Log In: the address under the picture, six boxes, Send Again and Use Another Email, and no button at the foot', s.code && s.name === 'invited@example.com' && s.boxes === '' && s.hint === 'Enter the six-digit code we emailed you.' && /^Send Again/.test(s.links ?? '') && /Use Another Email$/.test(s.links ?? '') && s.ask === null, JSON.stringify(s))
-  await p.keyboard.type('000000')
+  // (put in as it is copied from the email, which writes it with a space: "000 000". Dom, 8 Dec: "Copying the code
+  // (6 digits) from email confirmation pasted only 5 digits": the field took six characters and no more)
+  await p.keyboard.insertText('000 000')
+  await p.waitForTimeout(60)
+  const pasted = (await lock(p)).boxes
   await p.waitForTimeout(1100)
   s = await lock(p)
+  check('six digits pasted as the email writes them, with a space between, all arrive', pasted === '000000', String(pasted))
   check('a wrong code is said to be wrong, and nobody is let in', s.code && s.bad && s.desk === 0, JSON.stringify({ hint: s.hint, bad: s.bad, desk: s.desk }))
   await p.locator('.lock__link', { hasText: 'Use Another Email' }).click()
   await p.waitForSelector('.lock__field input[type=email]', { timeout: 8000 })

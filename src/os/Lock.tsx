@@ -321,7 +321,9 @@ export default function Lock({ onNear }: { /** Someone is about to be in: the de
             <div className="lock__step">
               <label className="lock__code" data-bad={told ? '' : undefined}>
                 <span className="sr-only">The six-digit code emailed to {email.trim()}</span>
-                <input ref={field} type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]*" maxLength={6} value={code} disabled={busy} aria-invalid={told ? true : undefined} onChange={(e) => typed(e.target.value.replace(/\D/g, '').slice(0, 6))} />
+                {/* (no maxLength: the email writes its code "123 456", and a field kept to six characters cut a paste of that to
+                  "123 45" before the space was taken out; Dom, 8 Dec: "pasted only 5 digits") */}
+                <input ref={field} type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]*" value={code} disabled={busy} aria-invalid={told ? true : undefined} onChange={(e) => typed(e.target.value.replace(/\D/g, '').slice(0, 6))} />
                 <span className="lock__boxes" aria-hidden>
                   {[0, 1, 2, 3, 4, 5].map((i) => (
                     <span key={i} data-cur={(!told && !busy && i === Math.min(code.length, 5)) || undefined}>

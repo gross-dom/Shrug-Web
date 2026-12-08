@@ -309,7 +309,8 @@ function Flow({ who, why, says, dark }: { who: Member | null; why: Why; says?: s
               spellCheck={false}
               enterKeyHint={asks.enterKeyHint}
               placeholder={asks.placeholder}
-              maxLength={stage.at === 'code' ? 6 : stage.at === 'name' ? 40 : undefined}
+              // (none for the code: the email writes it "123 456", and six characters of that are five digits)
+              maxLength={stage.at === 'name' ? 40 : undefined}
               aria-invalid={bad || undefined}
               value={value}
               onChange={(e) => onType(e.target.value, e.target.selectionStart === e.target.value.length)}

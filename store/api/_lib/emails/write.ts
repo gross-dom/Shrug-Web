@@ -148,8 +148,8 @@ export function orderEmail({ order, thing, shipTo = '', awarded = 0, account = n
   return mailOf({ subject, preheader: [`Order ${order.reference}.`, lead].filter(Boolean).join(' '), pieces, why: ORDER_WHY, site: at(site) })
 }
 
-// ---- 2. The sign-in code (Dom: "Code emails, when signing up for an account"). Its subject and its words are
-// what they have always been; only how it is set out is the shared one's.
+// ---- 2. The sign-in code (Dom: "Code emails, when signing up for an account"). Its subject and its first words
+// are what they have always been, and its last line is as Dom set it on 8 Dec; how it is set out is the shared one's.
 
 export function codeEmail({ code }: { code: string }): Mail {
   const spaced = `${code.slice(0, 3)} ${code.slice(3)}`
@@ -158,7 +158,8 @@ export function codeEmail({ code }: { code: string }): Mail {
     preheader: 'It lasts ten minutes.',
     pieces: [
       { is: 'code', lead: 'Your code is', code: spaced },
-      { is: 'words', text: 'It lasts ten minutes. If you didn’t ask for it, ignore this: nothing happens without it.' },
+      // (Dom, 8 Dec: "If you didn’t ask for a code, please ignore this message.")
+      { is: 'words', text: 'It lasts ten minutes. If you didn’t ask for a code, please ignore this message.' },
     ],
   })
 }
