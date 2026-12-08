@@ -292,8 +292,9 @@ const FACE_IDS = [...require('fs').readFileSync(path.join(__dirname, '../../stor
   // (Dom, 8 Dec: "Many products… show the same image multiple times at different views… Please fix and improve for all
   // products, even if that means just showing the product once/twice". On acrylic it had three: the artwork, the piece
   // on acrylic, and a close crop of that same photograph. It has the two now, each once)
-  const acrylicTwo = await page.evaluate((sel) => [...document.querySelectorAll(`${sel} .pd-slide img[data-over]`)].map((img) => (img.currentSrc || img.getAttribute('src') || '').split('/').pop().replace(/(-s|-l)?\.webp$/, '')), top('store'))
-  say(acrylicTwo.length === 2 && /-3$/.test(acrylicTwo[0]) && /-1$/.test(acrylicTwo[1]) && new Set(acrylicTwo).size === 2, 'on acrylic it has two photographs, each once: the artwork, and the piece on acrylic (not a close crop of that same photograph after it)', JSON.stringify(acrylicTwo))
+  // (the second is not fetched until it is turned to, so the two are told apart by what each says it shows)
+  const acrylicTwo = await page.evaluate((sel) => [...document.querySelectorAll(`${sel} .pd-slide`)].map((slide) => (slide.getAttribute('aria-label') ?? '').replace(/\. See it whole$/, '')), top('store'))
+  say(acrylicTwo.length === 2 && acrylicTwo[0] === 'America Must Win: the artwork' && acrylicTwo[1] === 'America Must Win, on acrylic', 'on acrylic it has two photographs, each once: the artwork, and the piece on acrylic (not a close crop of that same photograph after it)', JSON.stringify(acrylicTwo))
   say(piece.first.soft && piece.first.ground && /-3$/.test(piece.first.src), 'its first photograph is the artwork itself, whole in the card on a ground of its own colours (Dom, 30 Nov: "Use the coloured backgrounds with the gradient as the primary photo")', JSON.stringify(piece.first))
   // (the framed one is "Museum", Dom, 1 Dec, evening: it was "Framed Wood" for a day. Every piece is 11 by 17 inches.
   // The desk's page for a piece has a slider where its switch was; the phone's keeps its switch and its layout)
