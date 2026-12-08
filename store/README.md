@@ -604,6 +604,12 @@ order, what is in stock.
   with or without an @ before it), `Role` (Investor or Founder; left empty it is Investor), `Active`
   and a `Note` of Shrug's own. Since 8 Dec an Owner adds and changes them in Settings, in .VIP's pane (The
   whitelist's domains, on the server, below); a row changed here in Airtable is what Settings shows next.
+  Since 9 Dec a row also keeps its **view of .VIP** (what its people are shown first; .VIP tailored to a
+  whitelisted domain, below), in four columns that can be filled here as well as in Settings: `Company`
+  (the name as it is written, "Founders Fund"; empty, it is read from the domain), `Brand colours` (hex
+  codes on one line, `#000000, #ffffff`; six at most), `Keywords` (words and names with commas between
+  them, `Peter Thiel, defence`) and `Shown first` (links to rows of Products, picked by hand; Airtable
+  shows the other end of those links in Products as a column called Domains, which nothing reads).
   - **To list a domain**, add its row and tick `Active`. Someone who then logs in with an address at
     it, and has no row in Members, is sent six digits at that address, as anyone is, and is then asked
     for a phone number; that number's six digits make their row, with the domain's `Role` and no
@@ -1127,6 +1133,41 @@ what a domain is).
   `domainsNow`). Switching a domain off lists nobody new by it; a row someone already has in Members is
   theirs, and is not changed. `Percent off` is not in the form: no price reads it yet.
 - `tests/domains.mjs` holds the door against a stand-in Airtable (`npm test`).
+
+### .VIP tailored to a whitelisted domain
+
+Dom, 9 Dec: "Can you build the capability for specific views in the VIP app to work for the whitelisted
+domains? Loosely there should be some logic to include chairs that match the brand colours, artwork that's
+relevant to the team/members/company, and the same for books both ours and external." (And 8 Dec: "@anduril
+addresses would see Anduril products first".)
+
+- **The rule is one function**, `tailor(products, listed, view)` in `shared/views.ts`, asked by the server, by
+  the demo and by Settings' preview alike. A view is `{ name, colours, words, picks }`. It answers
+  `{ name, chairs, art, books }`, ids in order, or null where there is nothing to put first:
+  - chairs: for each brand colour in its order, the chair nearest it (`colourGap`: distance in Oklab, with
+    lightness counted for less than hue, so that a brand's black finds the near-black chair) where that is
+    within `MATCH`, and the next nearest too where it is within `CLOSE`; four at most. A chair's colour is its
+    colourway's (`shared/colors.ts`, where the eight first colours now live beside the sixteen more), or its
+    row's `Colour` for one made in Settings.
+  - art and books: those whose name, author (`By`) or description has the company's name or a keyword as
+    words of their own ("art" is not in "start"), a name counting for most; eight of each at most. A piece
+    sold two ways is one piece. The company's name is the view's, or the domain's own (`impliedName`:
+    anduril.com is "Anduril"; one address at a public mailbox is no company).
+  - what was picked by hand (`picks`) comes first within its kind, in the order picked.
+- **`/api/domains`** carries it: a row is given with `view` where it has one, and `add` and `update` take
+  `view: { name?, colours?, words?, picks? }` (an Owner's, as every change there is). Colours may be a list or
+  one line; so may keywords. What is not a colour, a keyword over forty letters, a company over sixty, or a
+  pick that is no row of Products is refused (`colours`, `words`, `company`, `picks`) and nothing is written.
+  A part that is sent empty is taken off the row.
+- **`/api/store`** says it: the answer has `view` (`{ name, chairs, art, books }`) where the address has one,
+  worked out of the very products that answer carries, so a visitor's view never names what a visitor is not
+  sent. A member's is by the address they are logged in with. A visitor's is by the address they gave .VIP,
+  which the page sends in the header `X-Viewing-As` (it is not logging in, and proves nothing: it changes the
+  order things are shown in, and the company's name, and nothing else; a member's header is not read). The
+  view's own words and colours are never sent. The dataroom's locked answer is made before any of this. A
+  whitelist that cannot be read leaves the store as it is.
+- A view saved is what the store says within the half minute the list is kept.
+- `tests/views.mjs` holds the rule, the door and the store's answer (`npm test`).
 
 ## The dataroom, on the server
 
