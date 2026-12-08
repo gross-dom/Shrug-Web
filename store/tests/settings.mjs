@@ -112,7 +112,7 @@ const stands = () => db.content?.get('apps')
 // ---- With nowhere to keep it (DATABASE_URL is not set): the site as it comes
 store.standIn(null)
 let got = await ask('olive')
-check('with no database, the team is told nothing is set and that there is nowhere to keep it', got.status === 200 && same(got.body, { sees: {}, place: {}, history: [], owner: true, kept: false }), got.text)
+check('with no database, the team is told nothing is set and that there is nowhere to keep it', got.status === 200 && same(got.body, { sees: {}, place: {}, history: [], notes: [], owner: true, kept: false }), got.text)
 got = await saveAs('olive', [change('modretro', 'everyone', 'nobody')])
 check('…and a save is told it was not kept', got.status === 503 && same(got.body, { error: 'unkept' }), got.text)
 got = await storeFor(null)
@@ -122,10 +122,10 @@ check('…and nothing is hidden from anyone', got.status === 200 && same(got.bod
 store.standIn(db.ask)
 kept.forget()
 got = await ask('olive')
-check('one of the team who is an Owner is told what is set, which is nothing yet, and that she is an Owner', got.status === 200 && same(got.body, { sees: {}, place: {}, history: [], owner: true, kept: true }) && /cache-control: no-store/.test(got.headers), got.text)
-check('…for which Airtable was asked who she is and whether she is blocked, and the database two things, neither a table’s making', same([...got.read].sort(), ['blocked', 'members']) && got.asked.length === 2 && got.asked.every((a) => [content.ASKS.now, content.ASKS.past].includes(a.statement)), JSON.stringify([got.read, got.asked]))
+check('one of the team who is an Owner is told what is set, which is nothing yet, and that she is an Owner', got.status === 200 && same(got.body, { sees: {}, place: {}, history: [], notes: [], owner: true, kept: true }) && /cache-control: no-store/.test(got.headers), got.text)
+check('…for which Airtable was asked who she is and whether she is blocked, and the database three things, none a table’s making: what is set, its saves, and what was done to the products', same([...got.read].sort(), ['blocked', 'members']) && got.asked.length === 3 && got.asked.every((a) => [content.ASKS.now, content.ASKS.past].includes(a.statement)) && same(got.asked.filter((a) => a.statement === content.ASKS.past).map((a) => a.values[0]).sort(), ['apps', 'noted:products']), JSON.stringify([got.read, got.asked]))
 got = await ask('ed')
-check('one of the team who is not an Owner is told the same, and that he is not one', got.status === 200 && same(got.body, { sees: {}, place: {}, history: [], owner: false, kept: true }), got.text)
+check('one of the team who is not an Owner is told the same, and that he is not one', got.status === 200 && same(got.body, { sees: {}, place: {}, history: [], notes: [], owner: false, kept: true }), got.text)
 
 // ---- Who is answered
 const refusals = []
@@ -298,6 +298,39 @@ store.standIn(db.ask)
 kept.forget()
 got = await ask('olive')
 check('a database with no tables is one where nothing has been set: it is not made to have them by being read', got.status === 200 && same(got.body.sees, {}) && same(got.body.place, {}) && same(got.body.history, []) && !db.content && !db.changes, got.text)
+
+// ---- What was done to the products, for History (Dom, 9 Dec: "History didn't show the change I made (hiding
+// items in 'read')"): lines written beside the saves (api/_lib/content.ts, `note`; api/_lib/noted.ts), read back
+// with what is set, the newest first, and no part of the saves of anything else
+check('…nor is it made to by being asked what was done to the products, of which there is nothing', same(got.body.notes, []), JSON.stringify(got.body.notes))
+const first = await content.note('noted:products', { app: 'books', what: '“Shrug Book” hidden' }, { by: 'Ed Editor', member: ed.id })
+check('a line of what was done to a product is written, the tables made for it as for a first save, and it is given a number and when', !!first && /^\d+$/.test(first.id) && first.at === now && !!db.content && db.changes.length === 1 && same(db.changes[0].became, { app: 'books', what: '“Shrug Book” hidden' }) && db.changes[0].version === 0 && db.changes[0].was === null && db.changes[0].member === ed.id, JSON.stringify([first, db.changes]))
+later(40)
+await content.note('noted:products', { app: 'workspace', what: 'Products re-arranged' }, { by: 'Una', member: una.id })
+// (and one that is not a line at all, which is not read as one)
+await content.note('noted:products', { what: 7 }, { by: 'Una', member: una.id })
+got = await ask('olive')
+check('the team is told them with what is set, the newest first: whose app, what, by whom (their name, never their address) and when', got.status === 200 && same(got.body.notes, [{ id: `n${db.changes[1].id}`, at: now, by: 'Una', app: 'workspace', what: 'Products re-arranged' }, { id: `n${first.id}`, at: first.at, by: 'Ed Editor', app: 'books', what: '“Shrug Book” hidden' }]) && !/@/.test(JSON.stringify(got.body.notes)), JSON.stringify(got.body.notes))
+check('…and they are no part of the saves of what is set, which is still nothing', same(got.body.history, []) && same(got.body.sees, {}), JSON.stringify(got.body.history))
+got = await saveAs('olive', [change('halloffame', 'everyone', 'members')])
+check('a save of what is set comes back with them still', got.status === 200 && got.body.history.length === 1 && got.body.notes?.length === 2, got.text.slice(0, 300))
+{
+  // (the lines cannot be read: Settings opens all the same, with none)
+  const asks = db.ask
+  db.ask = async (statement, values) => {
+    if (statement === content.ASKS.past && values[0] === 'noted:products') throw new Error('the database is away')
+    return asks(statement, values)
+  }
+  store.standIn(db.ask)
+  got = await ask('ed')
+  check('where the lines cannot be read, Settings opens with what is set and none of them, and it is logged', got.status === 200 && same(got.body.notes, []) && got.body.history.length === 1 && got.said.some((line) => /noted: not read/.test(line)), JSON.stringify([got.status, got.body.notes, got.said]))
+  db.ask = asks
+  store.standIn(db.ask)
+}
+const nobodyTold = []
+for (const who of NOBODY_ELSE) nobodyTold.push(await ask(who))
+check('nobody but the team is told any of it', nobodyTold.every((r) => r.status === 403 && !/Shrug Book|re-arranged/.test(r.text)), JSON.stringify(nobodyTold.map((r) => r.status)))
+check('…and no desk is', !/Shrug Book|re-arranged|notes/.test((await storeFor(null)).text) && !/Shrug Book|re-arranged/.test((await storeFor('member')).text))
 
 Date.now = clock
 rmSync(out, { recursive: true, force: true })

@@ -252,6 +252,67 @@ const AXE = (() => {
   await back(p, 'store')
   const after = await rows(p, 'store')
   check('…and is at the foot of the list, saying Hidden', after.length === before + 1 && after.at(-1).title === 'A New Piece, Acrylic' && after.at(-1).hidden, JSON.stringify(after.at(-1)))
+
+  // ---- The pictures in a list (Dom, 9 Dec, of Read's list in Settings: "These images don't load."). Airtable
+  // holds no picture of those books: the list drew Airtable's alone, and so an empty square. It draws what the
+  // book's own pages show, which is the site's photograph where Airtable has none. (Each is fetched as its row
+  // comes into view: the rows are brought into view, one after another, and then looked at.)
+  await pane(p, 'books')
+  const faces = await p.evaluate(async (BOX) => {
+    const out = []
+    for (const row of document.querySelectorAll(`${BOX} [data-sets-product]`)) {
+      row.scrollIntoView({ block: 'center' })
+      await new Promise((done) => setTimeout(done, 60))
+      const img = row.querySelector('.sets-prod__face img')
+      if (img && !img.complete) await new Promise((done) => { img.addEventListener('load', done, { once: true }); img.addEventListener('error', done, { once: true }); setTimeout(done, 5000) })
+      out.push({ id: row.dataset.setsProduct, title: row.querySelector('.sets-item__title').textContent.trim(), shrugs: !!row.closest('[data-sets-group="shrugs"]'), has: !!img, drawn: !!img && img.complete && img.naturalWidth > 0, from: img?.getAttribute('src') ?? null })
+    }
+    return out
+  }, BOX('books'))
+  const bare = faces.filter((face) => !face.drawn && face.title !== 'A Book of Somebody Else’s')
+  check('every book in Read’s list has its picture, drawn: Shrug’s and the others’ alike, each the photograph its own page shows', faces.length > 10 && bare.length === 0 && faces.filter((face) => face.shrugs).every((face) => face.drawn && /^\/|^https?:|^data:|^blob:/.test(face.from ?? '')), JSON.stringify({ books: faces.length, bare: bare.map((face) => face.title).slice(0, 8), first: faces[0] }))
+  const newBook = faces.find((face) => face.title === 'A Book of Somebody Else’s')
+  check('…and a book that has none yet has an empty square, and no broken picture', !!newBook && !newBook.has, JSON.stringify(newBook ?? null))
+  await pane(p, 'store')
+  const artFaces = await p.evaluate(async (BOX) => {
+    const out = []
+    for (const row of document.querySelectorAll(`${BOX} [data-sets-product]`)) {
+      row.scrollIntoView({ block: 'center' })
+      await new Promise((done) => setTimeout(done, 60))
+      const img = row.querySelector('.sets-prod__face img')
+      if (img && !img.complete) await new Promise((done) => { img.addEventListener('load', done, { once: true }); img.addEventListener('error', done, { once: true }); setTimeout(done, 5000) })
+      out.push({ title: row.querySelector('.sets-item__title').textContent.trim(), drawn: !!img && img.complete && img.naturalWidth > 0 })
+    }
+    return out
+  }, BOX('store'))
+  check('Own’s pieces have theirs too', artFaces.length > 3 && artFaces.filter((face) => face.title !== 'A New Piece, Acrylic').every((face) => face.drawn), JSON.stringify(artFaces.filter((face) => !face.drawn).map((face) => face.title)))
+
+  // ---- History (Dom, 9 Dec: "History didn't show the change I made (hiding items in 'read')"). A product is
+  // Airtable's, changed as soon as it is changed here, and History listed only what Settings itself keeps. It
+  // lists what was done to a product too, in a line: whose app, what, who and when. It is not put back from
+  // there: a product is changed again in its own form.
+  await pane(p, 'books')
+  const aBook = (await rows(p, 'books')).find((row) => !row.hidden && row.title !== 'A Book of Somebody Else’s')
+  await p.locator(`${BOX('books')} [data-sets-product="${aBook.id}"] [data-sets-x]`).click()
+  await p.waitForSelector(`${ASK} [data-sets-ask-yes]`, { timeout: 5000 })
+  await p.locator(`${ASK} [data-sets-ask-yes]`).click()
+  await p.waitForTimeout(800)
+  const bookHidden = (await rows(p, 'books')).find((row) => row.id === aBook.id)?.hidden
+  await p.locator(`${W} [data-sets-go="history"]`).click()
+  await p.waitForSelector(`${W} [data-sets-pane="history"]`, { timeout: 5000 })
+  await p.waitForTimeout(400)
+  const noted = await p.evaluate((W) => [...document.querySelectorAll(`${W} [data-sets-pane="history"] .sets-row[data-sets-noted]`)].map((row) => ({ app: row.dataset.setsNoted, what: row.querySelector('.sets-change__what').textContent.replace(/\s+/g, ' ').trim(), who: row.querySelector('.sets-change__who').textContent.trim(), button: !!row.querySelector('button'), icon: !!row.querySelector('.sets-row__icon svg, .sets-row__icon img') })), W)
+  const says = (app, like) => noted.some((row) => row.app === app && like.test(row.what))
+  check('a book hidden in Read’s list is in History, at its head: “Read”, its name, “hidden”, who did it and when', bookHidden === true && noted[0]?.app === 'books' && noted[0].what === `Read “${aBook.title}” hidden` && /^Tess Team · \w{3} \d{1,2}, \d{1,2}:\d{2} [AP]M$/.test(noted[0].who), JSON.stringify({ bookHidden, aBook, first: noted[0] }))
+  check('…and so is the rest of what was done to the products here: a book and a piece added, a chair changed, hidden and shown, its images added, removed and re-arranged, and the colours re-arranged', says('books', /^Read “A Book of Somebody Else’s” added$/) && says('store', /^Own “A New Piece, Acrylic” added$/) && says('workspace', /^WS “[^”]+” hidden$/) && says('workspace', /^WS “[^”]+” shown$/) && says('workspace', /^WS “[^”]+”: .+ changed$|^WS “[^”]+”: .+ → .+$/) && says('workspace', /^WS “[^”]+”: image added$/) && says('workspace', /^WS “[^”]+”: image removed$/) && says('workspace', /^WS “[^”]+”: images re-arranged$/) && says('workspace', /^WS Products re-arranged$/), JSON.stringify(noted.map((row) => row.what)))
+  check('…each with its app’s icon and by whom, and none with a Put Back: a product is changed again in its own form', noted.length >= 8 && noted.every((row) => row.icon && /^Tess Team · /.test(row.who) && !row.button), JSON.stringify(noted.filter((row) => !row.icon || row.button).slice(0, 3)))
+  check('…and the same thing done again and again at once is one line, not many', noted.filter((row) => row.what === 'WS Products re-arranged').length === 1, `${noted.filter((row) => row.what === 'WS Products re-arranged').length}`)
+  // (and it is shown again, from its form, so that what follows finds Read as it was)
+  await pane(p, 'books')
+  await open(p, 'books', aBook.id)
+  await p.locator(`${FORM} [data-sets-product-hide="show"]`).click()
+  await p.waitForTimeout(800)
+  await back(p, 'books')
   check('an Owner: no errors on the console', A.wrong(t).length === 0, A.wrong(t).slice(0, 4).join(' | '))
 
   // ---- Kept: read again after a reload

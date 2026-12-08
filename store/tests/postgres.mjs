@@ -103,6 +103,15 @@ check('…and only so many', psql(bound(ASKS.latest, ['items:%', 2])).split('\n'
 const number = /^2\|(\d+)$/.exec(got)?.[1] ?? ''
 check('one save is had by its number: its piece, and what that held before it', psql(bound(ASKS.one, [number])) === 'items:notes.questions|{"items": [{"id": "a", "shown": true}]}', psql(bound(ASKS.one, [number])))
 check('…and a number there is no save of is no row', psql(bound(ASKS.one, ['999999'])) === '')
+// What was done to a product, written for History beside the saves (api/_lib/content.ts, `note`): a line, which
+// is a save of nothing
+const before = { apps: psql(bound(ASKS.past, ['apps', 200])), lists: psql(bound(ASKS.latest, ['items:%', 60])), all: psql(bound(ASKS.all, ['items:%'])) }
+const noted = psql(bound(ASKS.note, ['noted:products', 'Ed Editor', 'rec2', JSON.stringify({ app: 'books', what: '“Shrug Book” hidden' })]))
+check('a line for History is written, and answers with its number and when', /^\d+\|\d+(\.\d+)?$/.test(noted), noted)
+psql(bound(ASKS.note, ['noted:products', 'Olive', 'rec1', JSON.stringify({ app: 'workspace', what: 'Products re-arranged' })]))
+const lines = psql(bound(ASKS.past, ['noted:products', 200])).split('\n')
+check('the lines are read as a piece’s saves are, the newest first: by whom, version 0, nothing before, and what was done', lines.length === 2 && /^\d+\|\d+(\.\d+)?\|Olive\|0\|null\|\{"app": "workspace", "what": "Products re-arranged"\}$/.test(lines[0]) && /\|Ed Editor\|0\|null\|\{"app": "books", "what": "“Shrug Book” hidden"\}$/.test(lines[1]), lines.join(' // '))
+check('…and they are in nobody else’s History, nor a piece of anything: what is set and the lists read as they did', psql(bound(ASKS.past, ['apps', 200])) === before.apps && psql(bound(ASKS.latest, ['items:%', 60])) === before.lists && psql(bound(ASKS.all, ['items:%'])) === before.all && psql(bound(ASKS.now, ['noted:products'])) === '')
 psql(`DROP DATABASE ${DB};`, 'postgres')
 rmSync(out, { recursive: true, force: true })
 console.log(failed ? `\n${failed} failed` : '\nall passed')

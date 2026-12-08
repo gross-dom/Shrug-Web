@@ -528,7 +528,10 @@ const check = (name, ok, detail = '') => {
   await t.ctx.close()
 
   // ---- the push (Niv, 27 Nov): on a desk that is not asked to keep still, the chair's photographs come in by
-  // themselves after it has been looked at a while, each pushing the last off, until a picture is picked
+  // themselves after it has been looked at a while, each pushing the last off. Nothing ends that for good (it
+  // did, once a picture was picked or the chair touched, until 9 Dec): the stage held only holds them off,
+  // and the wait begins again when it is let go of (Dom, 9 Dec: "the auto-next image doesn't reset after I've
+  // rotated the chair… reduce the initial time to 5s to match the subsequent images")
   t = await A.open(browser, { device: 'desktop', base: BASE, query: 'empty' })
   p = t.page
   await p.waitForSelector('.dock [data-dock-app="workspace"]', { timeout: 20000 })
@@ -538,10 +541,16 @@ const check = (name, ok, detail = '') => {
   await p.locator(`${W} .fl-slab`).nth(2).click()
   await p.waitForSelector(`${W} .fl.st`, { timeout: 8000 })
   const onStage = () => p.evaluate((W) => ({ on: document.querySelector(`${W} .st-shot[aria-pressed="true"]`)?.getAttribute('aria-label') ?? null, photo: document.querySelector(`${W} .fl`).hasAttribute('data-photo'), next: document.querySelector(`${W} .st-shot[data-next]`)?.getAttribute('aria-label') ?? null, ready: [...document.querySelectorAll(`${W} .st-photo[data-ahead] .st-photo__pic`)].every((i) => i.complete && i.naturalWidth > 0), layers: [...document.querySelectorAll(`${W} .st-photo`)].map((l) => (l.dataset.enter ? `in ${l.dataset.enter}` : l.dataset.leave ? `out ${l.dataset.leave}` : l.hasAttribute('data-ahead') ? 'ahead' : 'on')).join(' | ') }), W)
-  await p.waitForTimeout(3000)
+  // (the wait is counted from when the chair has been drawn in 3D, so that one slow to arrive is not pushed off as it does)
+  await p.waitForSelector(`${W} .st-shot[data-next]`, { timeout: 15000 })
+  const marked = Date.now()
+  const holds = await p.evaluate((W) => document.querySelector(`${W} .st-shot[data-next]`)?.style.getPropertyValue('--hold') ?? null, W)
+  await p.waitForTimeout(1500)
   let stageNow = await onStage()
   check('to begin with it is the chair in 3D, with its first photograph marked as the one that comes next and held ready, out of sight', stageNow.on === 'The chair in 3D' && !stageNow.photo && stageNow.next === 'Photograph 1 of 4' && stageNow.layers === 'ahead' && stageNow.ready, JSON.stringify(stageNow))
   await p.waitForSelector(`${W} .st-photo[data-enter]`, { timeout: 12000 })
+  const firstWait = Date.now() - marked
+  check('the chair is looked at for five seconds, as each photograph after it is (nine, until 9 Dec)', firstWait > 3800 && firstWait < 6800 && holds === '5000ms', JSON.stringify({ firstWait, holds }))
   stageNow = await onStage()
   const moving = await p.evaluate((W) => { const l = document.querySelector(`${W} .st-photo[data-enter]`); const win = document.querySelector(`${W} .ss-window`).getBoundingClientRect(); return { left: Math.round(l.getBoundingClientRect().left - win.left), chair: getComputedStyle(document.querySelector(`${W} .st-table`)).visibility } }, W)
   check('after a while its first photograph pushes in from the right, over the chair, which is still there under it as it comes', stageNow.on === 'Photograph 1 of 4' && /^in 1/.test(stageNow.layers) && !stageNow.photo && moving.left > 0 && moving.chair === 'visible', JSON.stringify({ stageNow, moving }))
@@ -553,9 +562,27 @@ const check = (name, ok, detail = '') => {
   check('and the next pushes that one off, the two going as one', stageNow.on === 'Photograph 2 of 4' && /out 1/.test(stageNow.layers) && /in 1/.test(stageNow.layers), JSON.stringify(stageNow))
   await p.waitForTimeout(900)
   await p.locator(`${W} .st-shot[aria-label="The chair in 3D"]`).click()
-  await p.waitForTimeout(11000)
+  await p.waitForTimeout(1500)
   stageNow = await onStage()
-  check('a picture picked, nothing comes in by itself again: the chair, asked for, is still there a long while after', stageNow.on === 'The chair in 3D' && !stageNow.photo && stageNow.next === null && stageNow.layers === '', JSON.stringify(stageNow))
+  check('the chair asked for comes back, and its first photograph is marked to come next again: picking a picture ends nothing', stageNow.on === 'The chair in 3D' && !stageNow.photo && stageNow.next === 'Photograph 1 of 4', JSON.stringify(stageNow))
+  // The chair taken hold of and turned, and held for longer than the wait
+  const table = await p.locator(`${W} .st-table`).boundingBox()
+  const angleWas = await p.locator(`${W} .st-table`).getAttribute('aria-valuenow')
+  await p.mouse.move(table.x + table.width / 2, table.y + table.height / 2)
+  await p.mouse.down()
+  await p.mouse.move(table.x + table.width / 2 + 90, table.y + table.height / 2, { steps: 8 })
+  await p.waitForTimeout(6800)
+  stageNow = await onStage()
+  const angleNow = await p.locator(`${W} .st-table`).getAttribute('aria-valuenow')
+  check('the chair taken hold of and turned: for as long as it is held nothing is pushed on, however long, and no picture is marked to come', stageNow.on === 'The chair in 3D' && !stageNow.photo && stageNow.next === null && angleNow !== angleWas, JSON.stringify({ stageNow, angleWas, angleNow }))
+  await p.mouse.up()
+  const letGo = Date.now()
+  await p.waitForTimeout(400)
+  stageNow = await onStage()
+  await p.waitForSelector(`${W} .st-photo[data-enter]`, { timeout: 12000 }).catch(() => {})
+  const waited = Date.now() - letGo
+  const cameIn = await onStage()
+  check('let go, the wait begins again from there: the first photograph is marked at once, and comes in five seconds after, and not sooner', stageNow.next === 'Photograph 1 of 4' && cameIn.on === 'Photograph 1 of 4' && waited > 4300 && waited < 7500, JSON.stringify({ next: stageNow.next, on: cameIn.on, waited }))
   check('nothing went wrong on the way (the push)', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
   await t.ctx.close()
 

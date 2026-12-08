@@ -14,6 +14,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { database } from './database.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const out = mkdtempSync(join(tmpdir(), 'shrug-products-'))
@@ -35,13 +36,15 @@ const columnsAs = (ids) => ({
     })
   },
 })
-const ENTRIES = ['api/products.ts', 'api/_lib/session.ts', 'api/_lib/airtable.ts', 'api/_lib/catalogue.ts']
+const ENTRIES = ['api/products.ts', 'api/_lib/session.ts', 'api/_lib/airtable.ts', 'api/_lib/catalogue.ts', 'api/_lib/events.ts', 'api/_lib/content.ts']
 const built = async (into, plugins = []) => {
   await build({ entryPoints: ENTRIES.map((from) => resolve(here, '..', from)), outdir: into, outbase: resolve(here, '..'), bundle: true, splitting: true, format: 'esm', platform: 'node', logLevel: 'error', outExtension: { '.js': '.mjs' }, plugins })
   const made = (name) => import(pathToFileURL(join(into, `${name}.mjs`)).href)
-  return { api: await made('api/products'), session: await made('api/_lib/session'), airtable: await made('api/_lib/airtable'), catalogue: await made('api/_lib/catalogue') }
+  return { api: await made('api/products'), session: await made('api/_lib/session'), airtable: await made('api/_lib/airtable'), catalogue: await made('api/_lib/catalogue'), events: await made('api/_lib/events'), content: await made('api/_lib/content') }
 }
 Object.assign(process.env, { AIRTABLE_TOKEN: 'test', SESSION_SECRET: 'a-test-secret', TZ: 'UTC' })
+// (nowhere is kept what was done, until the last of these checks gives it somewhere: History, below)
+delete process.env.DATABASE_URL
 process.env.AIRTABLE_KEEP_SECONDS = '0'
 const now = built(join(out, 'now'), [columnsAs({})])
 const later = built(join(out, 'later'), [columnsAs(MADE)])
@@ -387,6 +390,63 @@ airtableSays.busy = 0
   got = await update('ed', smurf.id, { shipsIn: '2–3 weeks' }, { shipsIn: '' })
   check('…and On Demand is Available with Ships in “2–3 weeks”, which the store says where “Available now” would be', got.status === 200 && row(smurf).fields[P.status] === 'Available' && catalogue.productOf(row(smurf)).shipsIn === '2–3 weeks', got.text)
   tables[T.products] = tables[T.products].filter((r) => r !== smurf)
+}
+
+// ---- History (Dom, 9 Dec: "History didn't show the change I made (hiding items in 'read')"). What is done to
+// a product is written in a line beside what Settings saves (api/_lib/noted.ts; the words, shared/noted.ts), and
+// sent back with the answer for the window to show at once. A line is of what was done, and of nothing that was
+// not; and a product is saved whether or not its line could be written.
+{
+  const made = await now
+  door = made.api
+  const NOTED = 'noted:products'
+  check('with nowhere to keep them, nothing is noted, and no answer above carried a line', !('noted' in show.body) && !('noted' in hide.body), JSON.stringify(Object.keys(show.body)))
+  const db = database()
+  made.events.standIn(db.ask)
+  const lines = () => (db.changes ?? []).filter((one) => one.key === NOTED).map((one) => [one.saved_by, one.became.app, one.became.what])
+  const last = () => lines().at(-1)
+  const page = rec(T.products, { [P.name]: 'A Book of Notes', [P.kind]: 'Book', [P.status]: 'Available', [P.visibleTo]: ['Everyone'], [P.vipPrice]: 30, [P.place]: 60 })
+  got = await ask('ed', 'POST', { op: 'hide', id: page.id, was: { status: 'Available' } })
+  check('a book hidden is noted: Read’s, its name, “hidden”, by whom; and the line is sent back with the answer, numbered and timed', got.status === 200 && same(last(), ['Ed Editor', 'books', '“A Book of Notes” hidden']) && same([got.body.noted?.app, got.body.noted?.what, got.body.noted?.by], ['books', '“A Book of Notes” hidden', 'Ed Editor']) && /^n\d+$/.test(got.body.noted?.id ?? '') && typeof got.body.noted?.at === 'number' && db.changes.at(-1).member === tables[T.members][1].id, JSON.stringify([got.body.noted, lines()]))
+  let count = lines().length
+  got = await ask('ed', 'POST', { op: 'hide', id: page.id, was: { status: 'Available' } })
+  check('…and a change that was not made (it no longer stood as it was) is not', got.status === 409 && lines().length === count && !('noted' in got.body), JSON.stringify([got.status, lines().slice(count)]))
+  got = await ask('olive', 'POST', { op: 'show', id: page.id, was: { status: 'Hidden' } })
+  check('shown again, by an Owner: “shown”, under her name', got.status === 200 && same(last(), ['Olive Owner', 'books', '“A Book of Notes” shown']), JSON.stringify(last()))
+  got = await update('olive', page.id, { vipPrice: 35 }, { vipPrice: 30 })
+  check('one field changed is said with what it was and what it is', got.status === 200 && same(last(), ['Olive Owner', 'books', '“A Book of Notes”: ' + got.body.noted.what.split('”: ')[1]]) && /^“A Book of Notes”: .+ \$30 → \$35$/.test(got.body.noted.what), JSON.stringify(last()))
+  got = await update('ed', page.id, { description: 'Notes, kept.', shipsIn: '1 week' }, { description: '', shipsIn: '' })
+  check('…several, by their names', got.status === 200 && /^“A Book of Notes”: .+ and .+ changed$/.test(last()[2]) && !/Notes, kept|1 week/.test(last()[2]), JSON.stringify(last()))
+  count = lines().length
+  got = await update('ed', page.id, { vipPrice: 1 }, { vipPrice: 35 })
+  check('…and what an Editor may not change, and so did not, is not noted', got.status !== 200 && lines().length === count, JSON.stringify([got.status, lines().slice(count)]))
+  got = await ask('ed', 'POST', { op: 'create', kind: 'Art', fields: { name: 'A Piece of Notes' } })
+  const piece = tables[T.products].find((r) => r.fields[P.name] === 'A Piece of Notes')
+  check('a product made is “added”, in its own store’s app', got.status === 200 && same(last(), ['Ed Editor', 'store', '“A Piece of Notes” added']), JSON.stringify(last()))
+  got = await ask('ed', 'POST', { op: 'picture', id: piece.id, file: { name: 'one.jpeg', type: 'image/jpeg', base64: JPEG } })
+  got = await ask('ed', 'POST', { op: 'picture', id: piece.id, file: { name: 'two.jpeg', type: 'image/jpeg', base64: JPEG } })
+  check('an image added is noted', got.status === 200 && same(last(), ['Ed Editor', 'store', '“A Piece of Notes”: image added']), JSON.stringify(last()))
+  const had = piece.fields[P.picture].map((one) => one.id)
+  got = await ask('ed', 'POST', { op: 'pictures', id: piece.id, keep: [had[1], had[0]], was: had })
+  check('…its images put in another order, “re-arranged”', got.status === 200 && same(last(), ['Ed Editor', 'store', '“A Piece of Notes”: images re-arranged']), JSON.stringify(last()))
+  got = await ask('ed', 'POST', { op: 'pictures', id: piece.id, keep: [had[1]], was: [had[1], had[0]] })
+  check('…and one let go of, “removed”', got.status === 200 && same(last(), ['Ed Editor', 'store', '“A Piece of Notes”: image removed']), JSON.stringify(last()))
+  const chairs = tables[T.products].filter((r) => r.fields[P.kind] === 'Chair').sort((a, b) => (a.fields[P.place] ?? 0) - (b.fields[P.place] ?? 0)).map((r) => r.id)
+  got = await ask('ed', 'POST', { op: 'order', app: 'workspace', ids: [...chairs].reverse() })
+  check('an app’s products put in another order are “re-arranged”, WS’s here', got.status === 200 && same(last(), ['Ed Editor', 'workspace', 'Products re-arranged']), JSON.stringify([got.status, last()]))
+  count = lines().length
+  got = await ask('ed', 'POST', { op: 'order', app: 'workspace', ids: [...chairs].reverse() })
+  check('…and an order that changes nothing is not noted', got.status === 200 && lines().length === count, JSON.stringify(lines().slice(count)))
+  check('nothing but those lines was written to the database, and no line says an address', db.changes.every((one) => one.key === NOTED && one.version === 0 && one.was === null) && !db.content.size && !/@/.test(JSON.stringify(lines())), JSON.stringify(db.changes.map((one) => one.key)))
+  const refused = []
+  for (const who of NOBODY_ELSE) refused.push(await ask(who, 'POST', { op: 'hide', id: page.id, was: { status: 'Available' } }))
+  check('…and nobody else’s asking is noted, as none of it is done', refused.every((r) => r.status === 403) && lines().length === count)
+  // (the database away: the product is saved all the same, and the answer has no line)
+  made.events.standIn(async () => { throw new Error('the database is away') })
+  got = await ask('ed', 'POST', { op: 'hide', id: page.id, was: { status: 'Available' } })
+  check('where the line cannot be written, the product is changed all the same: the answer has no line, and it is logged', got.status === 200 && row(page).fields[P.status] === 'Hidden' && !('noted' in got.body) && got.said.some((line) => /noted: not written/.test(line)), JSON.stringify([got.status, got.body.noted, got.said]))
+  made.events.standIn(null)
+  tables[T.products] = tables[T.products].filter((r) => r !== page && r !== piece)
 }
 
 rmSync(out, { recursive: true, force: true })

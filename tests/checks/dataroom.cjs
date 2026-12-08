@@ -249,15 +249,37 @@ const P = '.wf[data-app="preview"]'
   const pdf = await p.evaluate((P) => { const w = document.querySelector(P); return { open: !!w?.hasAttribute('data-open'), text: (w?.textContent ?? '').replace(/\s+/g, ' ').slice(0, 160) } }, P)
   check('the PDF opens in Preview, under its name', pdf.open && /Example Overview/.test(pdf.text), JSON.stringify(pdf))
 
+  // (Dom, 9 Dec: "threw me out of the ShrugOS and into the logged out screen again briefly before reloading into
+  // the experience". A page that loads again for someone who is in (a reload, or the page loading itself again
+  // for a new build) drew the logged-out screen, their name on it, until the server had said who they are. It
+  // now waits without it: the logged-out screen is never drawn for them. What is counted is every time one is.)
+  await p.addInitScript(() => {
+    window.__locks = 0
+    window.__waits = 0
+    const look = () => { if (document.querySelector('.lock')) window.__locks++; if (document.querySelector('[data-lock-back]')) window.__waits++ }
+    new MutationObserver(look).observe(document, { childList: true, subtree: true })
+  })
   await p.reload({ waitUntil: 'load' })
   await p.waitForSelector('.dock', { timeout: 20000 })
   await p.waitForTimeout(1600)
+  const cameBack = await p.evaluate(() => ({ locks: window.__locks, waits: window.__waits, left: document.querySelectorAll('.lock, [data-lock-back]').length, was: localStorage.getItem('shrug:room.in') }))
   check('a reload keeps them in: the desk, with the folder, and no logged-out screen left over it', (await p.locator('.lock:not([data-out])').count()) === 0 && (await p.locator('[data-desk="room"]').count()) === 1)
+  check('…and the logged-out screen is not drawn on the way, not for a moment: the page knows they were in, and waits for the server’s word with nothing over the desk but, if it is long, a spinner', cameBack.locks === 0 && cameBack.left === 0 && cameBack.was === '1', JSON.stringify(cameBack))
 
   // ---- Log Out: the logged-out screen again
   await logOut(p)
   s = await lock(p)
   check('Log Out is the logged-out screen again, with nothing of the desk under it', s.there && s.name === 'Shrug VIP' && s.ask === 'Request Access' && s.desk === 0, JSON.stringify(s))
+  // (the mark that someone was in lets nobody in: it only keeps the logged-out screen from being drawn while the
+  // server is asked. Left behind by mistake, the server says nobody is here, and the screen comes, the mark gone)
+  const markOut = await p.evaluate(() => localStorage.getItem('shrug:room.in'))
+  await p.evaluate(() => localStorage.setItem('shrug:room.in', '1'))
+  await p.reload({ waitUntil: 'load' })
+  await p.waitForSelector('.lock:not([data-out]) .lock__field input[type=email]', { timeout: 20000 }).catch(() => {})
+  await p.waitForTimeout(900)
+  s = await lock(p)
+  const markLeft = await p.evaluate(() => localStorage.getItem('shrug:room.in'))
+  check('…and the mark that they were in went with them; one left behind by mistake lets nobody in: the logged-out screen comes, with nothing of the desk, and the mark is taken away', markOut === null && s.there && s.ask === 'Request Access' && s.desk === 0 && markLeft === null, JSON.stringify({ markOut, markLeft, there: s.there, desk: s.desk }))
 
   // ---- Invited, and no name yet: asked once
   await prove(p, 'guest@example.com')

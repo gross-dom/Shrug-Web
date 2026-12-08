@@ -41,7 +41,7 @@ const LP = { email: 'lp@example.com', name: null, phone: '4155550164' }
 const EDITOR = { email: 'team.editor@example.com', name: 'Eddie Editor', phone: '4155550165' }
 /** The apps Settings lists, in its order, by name: those that are out (in the Dock or on the desktop), and then
  *  those in Apps (settings-places.cjs has the moving of one from the one part to the other). */
-const PUBLIC = 'Portfolio | Group Chat | Notes | Mail | WS | Own | Read | .VIP | Accredited Investors Only | Wallpapers | Photo Booth | YouTube | Netflix | ModRetro | Hall of Fame | Write'
+const PUBLIC = 'Portfolio | Group Chat | Notes | Mail | WS | Own | Read | .VIP | Accredited Investors Only | Wallpapers | Photo Booth | YouTube | Netflix | Chromatic | Hall of Fame | Write'
 const HIDDEN = 'QuickTime Player | Updates | Weather | Investor Portal | Case Studies | Notepad | Song'
 const LISTS = `${PUBLIC} | ${HIDDEN}`
 const OWN = 'Settings is Shrug’s own / It opens for Shrug’s team.'
@@ -256,14 +256,14 @@ const AXE = (() => {
   check('the team: each change is written down with who saved it and when, and with nothing else of theirs: no address, no number', saved.history.every((c) => c.by === 'Tess Team' && Number.isFinite(c.at) && Object.keys(c).sort().join() === 'app,at,by,from,id,to') && !/@|4155550161/.test(JSON.stringify(saved)), JSON.stringify(saved.history))
   await pane(p, 'history')
   let list = await history(p)
-  check('the team: History lists them, the newest first, each with what it was, what it became and who saved it; either can be put back', list.join(' || ') === 'Notes Everyone → Logged in / Tess Team / Put Back || ModRetro Everyone → No one / Tess Team / Put Back', list.join(' || '))
+  check('the team: History lists them, the newest first, each with what it was, what it became and who saved it; either can be put back', list.join(' || ') === 'Notes Everyone → Logged in / Tess Team / Put Back || Chromatic Everyone → No one / Tess Team / Put Back', list.join(' || '))
   await p.locator(`${W} [data-sets-change="modretro"] button`).click(); await p.waitForTimeout(450)
   list = await history(p)
-  check('the team: Put Back on ModRetro stages the reverse like any change: 1 change not saved, its row in History now “as it was”, and nothing kept until Save', (await unsavedBar(p)) === '1 change not saved [Discard | Save]' && list[1] === 'ModRetro Everyone → No one / Tess Team / as it was' && JSON.stringify((await kept(p)).sees) === JSON.stringify({ notes: 'members', modretro: 'nobody' }), list.join(' || '))
+  check('the team: Put Back on ModRetro stages the reverse like any change: 1 change not saved, its row in History now “as it was”, and nothing kept until Save', (await unsavedBar(p)) === '1 change not saved [Discard | Save]' && list[1] === 'Chromatic Everyone → No one / Tess Team / as it was' && JSON.stringify((await kept(p)).sees) === JSON.stringify({ notes: 'members', modretro: 'nobody' }), list.join(' || '))
   await p.locator(`${W} [data-sets-save]`).click(); await p.waitForTimeout(500)
   saved = await kept(p)
   list = await history(p)
-  check('the team: saved, ModRetro is for everyone again and History has the putting back at its head', JSON.stringify(saved.sees) === JSON.stringify({ notes: 'members' }) && list.length === 3 && list[0] === 'ModRetro No one → Everyone / Tess Team / Put Back', list.join(' || '))
+  check('the team: saved, ModRetro is for everyone again and History has the putting back at its head', JSON.stringify(saved.sees) === JSON.stringify({ notes: 'members' }) && list.length === 3 && list[0] === 'Chromatic No one → Everyone / Tess Team / Put Back', list.join(' || '))
   // (closing Settings ends looking as someone else)
   await p.locator(`${W} .wf__light[data-kind="close"]`).click(); await p.waitForTimeout(700)
   now = await there(p)
@@ -316,7 +316,7 @@ const AXE = (() => {
   check('a visitor: the art’s widget, which is the way into Own, is off the desk with it', (await p.locator('button.aw').count()) === 0, String(await p.locator('button.aw').count()))
   for (const id of ['notes', 'modretro']) {
     await p.goto(`${BASE}?still&empty&open=${id}`, { waitUntil: 'load' }); await p.waitForTimeout(2600)
-    const name = id === 'notes' ? 'Notes' : 'ModRetro'
+    const name = id === 'notes' ? 'Notes' : 'Chromatic'
     const said = await note(p, id)
     check(`a visitor: ${name} asked for by its address does not open; a note says it is not available, and nothing else comes of it`, said === `${name} is not available / It is not open just now.` && (await p.locator('.wf[data-open]').count()) === 0 && (await p.locator('.account').count()) === 0, String(said))
   }
@@ -343,7 +343,7 @@ const AXE = (() => {
   now = await there(p)
   check('the team: everything but what is for no one, YouTube among it', has(now, 'notes', 'halloffame', 'store', 'youtube') && lacks(now, 'modretro'), JSON.stringify(now))
   await p.goto(`${BASE}?still&empty&open=modretro`, { waitUntil: 'load' }); await p.waitForTimeout(2600)
-  check('the team: an app that is for no one does not open for them either, by its address', (await note(p, 'modretro')) === 'ModRetro is not available / It is not open just now.' && !(await there(p)).open.includes('modretro'), String(await note(p, 'modretro')))
+  check('the team: an app that is for no one does not open for them either, by its address', (await note(p, 'modretro')) === 'Chromatic is not available / It is not open just now.' && !(await there(p)).open.includes('modretro'), String(await note(p, 'modretro')))
   await t.ctx.close()
 
   // ---- what a browser has kept is read with care
@@ -386,7 +386,7 @@ const AXE = (() => {
   check('…and as themselves it is back', has(now, 'notes') && lacks(now, 'modretro'), JSON.stringify(now))
   await pane(p, 'history')
   const past = await p.evaluate((W) => ({ rows: [...document.querySelectorAll(`${W} [data-sets-pane="history"] [data-sets-change]`)].map((row) => `${row.querySelector('.sets-change__what').textContent.trim()} / ${row.querySelector('.sets-change__who').textContent.trim().replace(/ · .*$/, '')} / ${row.querySelector('button').disabled ? 'not theirs' : 'Put Back'}`), lede: document.querySelector(`${W} [data-sets-pane="history"] .sets-lede`).textContent }), W)
-  check('an Editor: History is theirs to read, and putting back who sees an app is not theirs (what an app shows is: settings-items.cjs)', past.rows.join(' || ') === 'ModRetro Everyone → No one / Tess Team / not theirs' && past.lede === 'Every saved change, the newest first. Put Back sets a thing as it was before the change; it is saved like any other.', JSON.stringify(past))
+  check('an Editor: History is theirs to read, and putting back who sees an app is not theirs (what an app shows is: settings-items.cjs)', past.rows.join(' || ') === 'Chromatic Everyone → No one / Tess Team / not theirs' && past.lede === 'Every saved change, the newest first. Put Back sets a thing as it was before the change; it is saved like any other.', JSON.stringify(past))
   check('an Editor: the window passes axe', (await axe(p)).length === 0, (await axe(p)).join(' | '))
   check('an Editor: no errors on the console', t.errors.length === 0, t.errors.slice(0, 4).join(' | '))
   await t.ctx.close()

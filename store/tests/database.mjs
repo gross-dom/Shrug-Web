@@ -101,6 +101,14 @@ export function database() {
         if (values.length !== 2 || typeof values[0] !== 'string' || !Number.isInteger(values[1])) throw new Error('History is asked for by a name and how many')
         return db.changes.filter((row) => row.key === values[0]).sort((a, b) => b.id - a.id).slice(0, values[1]).map(({ id, at, saved_by, version, was, became }) => ({ id, ms: at, saved_by, version, was, became }))
       }
+      // ---- A line for History that is not a save of a piece (api/_lib/content.ts, `note`): what was done to a product
+      if (/^INSERT INTO changes \(at, saved_by, member, key, version, was, became\)\s+VALUES \(now\(\), \$2::text, \$3::text, \$1::text, 0, 'null'::jsonb, \$4::jsonb\)\s+RETURNING id, \(extract\(epoch FROM at\) \* 1000\)::float8 AS ms$/.test(statement)) {
+        if (!db.changes) throw none('changes')
+        const [key, by, member, became] = values
+        if (values.length !== 4 || ![key, by, member, became].every((one) => typeof one === 'string')) throw new Error('a note is not the four things it is made of')
+        db.changes.push({ id: ++db.made, at: Date.now(), saved_by: by, member, key, version: 0, was: null, became: JSON.parse(became) })
+        return [{ id: db.made, ms: Date.now() }]
+      }
       // ---- The lists of things Settings edits (api/_lib/items.ts): pieces whose names begin alike, read together
       /** LIKE, as Postgres reads it: % is any run of characters, _ any one. */
       const like = (pattern) => new RegExp(`^${pattern.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/%/g, '.*').replace(/_/g, '.')}$`, 's')

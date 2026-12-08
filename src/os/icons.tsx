@@ -215,10 +215,11 @@ function FinderIcon() {
   )
 }
 
-/** ArtStore: Dom's own picture for it (27 Nov; public/icons/artstore.webp), a collage in the pieces' own
- * reds and blues, on the same tile every app is drawn on. It is drawn a little over the tile's size, so that
- * the tile's corners are the ones that cut it, and none of the picture's own show inside them. (It was a
- * picture hung on a gallery wall, drawn here; and before that an open book of colored leaves.) */
+/** Own: Dom's own picture for it (9 Dec; public/icons/own.webp), a fold of blue over red, on the same tile
+ * every app is drawn on. It is drawn a little over the tile's size, so that the tile's corners are the ones
+ * that cut it, and none of the picture's own show inside them. (It was his collage in the pieces' reds and
+ * blues, from 27 Nov; a picture hung on a gallery wall, drawn here; and before that an open book of colored
+ * leaves.) */
 function ArtStoreIcon() {
   const id = useId().replace(/:/g, '')
   return (
@@ -228,9 +229,9 @@ function ArtStoreIcon() {
           <path d={SQUIRCLE} />
         </clipPath>
       </defs>
-      {/* (what is under the picture until it arrives: the dark of its own middle) */}
-      <path d={SQUIRCLE} fill="#150f2e" />
-      <image href="/icons/artstore.webp" x="-1.5" y="-1.5" width="103" height="103" preserveAspectRatio="xMidYMid slice" clipPath={`url(#${id}-clip)`} />
+      {/* (what is under the picture until it arrives: the blue of its own top) */}
+      <path d={SQUIRCLE} fill="#002bc7" />
+      <image href="/icons/own.webp" x="-1.5" y="-1.5" width="103" height="103" preserveAspectRatio="xMidYMid slice" clipPath={`url(#${id}-clip)`} />
     </svg>
   )
 }

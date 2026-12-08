@@ -68,7 +68,7 @@ const say = (ok, what, detail = '') => {
     const t = await open('still&open=modretro')
     const { page, top, st, title, tap, axe, small, errors } = t
     let s = await st()
-    say(s.app === 'modretro' && s.stack.length === 0 && (await title()) === 'ModRetro', 'an address that names ModRetro opens it on a phone, on its shelf, under its name as a large title', JSON.stringify({ ...s, title: await title() }))
+    say(s.app === 'modretro' && s.stack.length === 0 && (await title()) === 'Chromatic', 'an address that names ModRetro opens it on a phone, on its shelf, under its name as a large title', JSON.stringify({ ...s, title: await title() }))
     await page.waitForFunction(() => document.querySelectorAll('.sb-slot[data-front] .ios-page[data-pos="top"] .st-card').length > 6, null, { timeout: 15000 }).catch(() => {})
     const cards = await top.locator('.st-card').evaluateAll((els) => els.map((el) => ({ name: el.querySelector('.st-card__name')?.textContent, under: el.querySelector('.st-card__under')?.textContent ?? null, price: !!el.querySelector('.st-card__price'), pic: el.querySelector('.st-card__pic img')?.getAttribute('src') ?? null, tag: el.tagName })))
     const theirs = cards.filter((c) => c.under !== 'Book · From Shrug')
@@ -106,7 +106,7 @@ const say = (ok, what, detail = '') => {
     say(s.app === 'modretro' && s.stack.join() === 'm:m64', 'a reload comes back to the same screen', JSON.stringify(s))
     await tap(top.locator('.ios-bar button[aria-label="Back"]'))
     s = await st()
-    say(s.stack.length === 0 && (await title()) === 'ModRetro', 'Back is the shelf again', JSON.stringify(s))
+    say(s.stack.length === 0 && (await title()) === 'Chromatic', 'Back is the shelf again', JSON.stringify(s))
 
     // Shrug's book: the store's own page for it, sold here as Read sells it
     await tap(top.locator('.st-card', { hasText: 'Chromatic' }).filter({ has: page.locator('.st-card__under', { hasText: 'From Shrug' }) }))
@@ -125,12 +125,12 @@ const say = (ok, what, detail = '') => {
     s = await t2.st()
     say(s.app === 'modretro' && s.stack.join() === 'm:tetris' && (await t2.title()) === 'Tetris', 'an address that names one of ModRetro’s things opens the phone on its screen', JSON.stringify({ ...s, title: await t2.title() }))
     await t2.tap(t2.top.locator('.ios-bar button[aria-label="Back"]'))
-    say((await t2.st()).stack.length === 0 && (await t2.title()) === 'ModRetro', 'with the shelf under it', JSON.stringify(await t2.st()))
+    say((await t2.st()).stack.length === 0 && (await t2.title()) === 'Chromatic', 'with the shelf under it', JSON.stringify(await t2.st()))
     await t2.ctx.close()
     const t3 = await open('still&open=modretro&at=no-such-thing')
     await t3.page.waitForTimeout(1500)
     const none = await t3.top.locator('.st-none').textContent().catch(() => null)
-    say(none === 'That is not in ModRetro just now.', 'an address that names nothing of ModRetro’s says so, with the way back to the shelf', none)
+    say(none === 'That is not in Chromatic just now.', 'an address that names nothing of ModRetro’s says so, with the way back to the shelf', none)
     await t3.ctx.close()
     say(A.realErrors(errors).length === 0, 'nothing went wrong on the page', A.realErrors(errors).slice(0, 3).join(' | '))
   })

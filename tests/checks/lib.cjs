@@ -95,7 +95,7 @@ exports.DESK = [
 /** What stands up the desk's left side, over Apps in its corner, from the top down (Dom, 2 Dec, evening: "Please move
  * ModRetro, Photo Booth, Hall of Fame to the left side of the screen, vertically above the Apps icon"). */
 exports.UP_LEFT = [
-  ['modretro', 'ModRetro, desktop icon'],
+  ['modretro', 'Chromatic, desktop icon'],
   ['photobooth', 'Photo Booth, desktop icon'],
   ['halloffame', 'Hall of Fame, desktop icon'],
 ]

@@ -128,7 +128,7 @@ function server() {
   check('…the server was asked who is here, and not for Settings', api.asked.some((a) => a.name === 'store') && !api.asked.some((a) => a.name === 'settings'), JSON.stringify(api.asked.map((a) => `${a.method} ${a.name}`)))
   check('…and the list is kept in the browser', JSON.stringify(await p.evaluate((key) => JSON.parse(localStorage.getItem(key) || 'null'), HID)) === JSON.stringify(['notes', 'youtube', 'modretro']), await p.evaluate((key) => localStorage.getItem(key), HID))
   await reload(p, 'still&empty&open=modretro')
-  check('a visitor: an app that is not there for them does not open by its address; a note says it is not available', (await note(p, 'modretro')) === 'ModRetro is not available / It is not open just now.' && !(await there(p)).open.includes('modretro'), String(await note(p, 'modretro')))
+  check('a visitor: an app that is not there for them does not open by its address; a note says it is not available', (await note(p, 'modretro')) === 'Chromatic is not available / It is not open just now.' && !(await there(p)).open.includes('modretro'), String(await note(p, 'modretro')))
   await reload(p, 'still&empty&open=team-settings')
   check('a visitor: Settings is not theirs, and its address is turned away', !(await there(p)).open.includes('admin') && /Settings is Shrug’s own/.test(String(await note(p, 'admin'))), String(await note(p, 'admin')))
   // (the server slow to answer: the desk is drawn from the list kept)
@@ -173,7 +173,7 @@ function server() {
   check('an Editor: who sees an app is not theirs to change, and the window says whose it is', locked.selects.length === SETTABLE.length && locked.selects.every(Boolean) && /Only an Owner can change who sees an app/.test(locked.lede), JSON.stringify(locked))
   check('…and nothing in it speaks of a demo', locked.demo === null, String(locked.demo))
   let rows = await history(p)
-  check('an Editor: History is the server’s, and Put Back is not theirs', rows.join(' || ') === 'ModRetro Everyone → No one / Olive Owner / no', rows.join(' || '))
+  check('an Editor: History is the server’s, and Put Back is not theirs', rows.join(' || ') === 'Chromatic Everyone → No one / Olive Owner / no', rows.join(' || '))
   check('an Editor: nothing was sent to be saved', saves(api).length === 0, JSON.stringify(saves(api)))
   check('an Editor: no errors on the console', real(t.errors).length === 0, real(t.errors).slice(0, 4).join(' | '))
   await t.ctx.close()
@@ -193,7 +193,7 @@ function server() {
   await p.locator(`${W} [data-sets-save]`).click(); await p.waitForTimeout(900)
   check('an Owner: Save sends the server exactly the change, with what it was made from', saves(api).length === 1 && JSON.stringify(saves(api)[0].body) === JSON.stringify({ changes: [{ app: 'modretro', from: 'nobody', to: 'everyone' }] }), JSON.stringify(saves(api)))
   rows = await history(p)
-  check('…what the server kept is what is shown: nothing left unsaved, and History has it under their name', (await bar(p)) === null && (await says(p, 'modretro')) === 'Everyone' && rows[0] === 'ModRetro No one → Everyone / Olive Owner / Put Back', JSON.stringify([await bar(p), rows]))
+  check('…what the server kept is what is shown: nothing left unsaved, and History has it under their name', (await bar(p)) === null && (await says(p, 'modretro')) === 'Everyone' && rows[0] === 'Chromatic No one → Everyone / Olive Owner / Put Back', JSON.stringify([await bar(p), rows]))
 
   // ---- somebody else saved first
   await set(p, 'notes', 'nobody')

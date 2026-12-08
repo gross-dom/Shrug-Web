@@ -44,12 +44,12 @@ const check = (name, ok, detail = '') => {
   })
   // (it stands up the left now, the first of the three over Apps: Dom, 2 Dec; what the column does on a short desk is desk-apps')
   const upTheLeft = !!(desk.at && desk.photobooth && desk.halloffame && desk.apps) && [desk.photobooth, desk.halloffame, desk.apps].every((other) => Math.abs(other.left - desk.at.left) <= 1) && desk.at.top < desk.photobooth.top && desk.photobooth.top < desk.halloffame.top && desk.halloffame.top < desk.apps.top
-  check('today’s desk has ModRetro on it, up the left over Photo Booth, Hall of Fame and Apps, under ModRetro’s own logo; it is not in the Dock', desk.there && upTheLeft && desk.name === 'ModRetro' && desk.logo === '/logos/large/modretro.webp' && !desk.dock, JSON.stringify(desk))
+  check('today’s desk has it on it as Chromatic (Dom, 9 Dec: “Update ModRetro app to be called Chromatic and use the attached image”), up the left over Photo Booth, Hall of Fame and Apps, under the picture of the Chromatic he sent; it is not in the Dock', desk.there && upTheLeft && desk.name === 'Chromatic' && desk.logo === '/icons/chromatic.webp' && !desk.dock, JSON.stringify(desk))
   await p.locator('[data-desk="modretro"]').dblclick()
   await p.waitForSelector(`${W}[data-open] .md-tile`, { timeout: 20000 })
   await p.waitForTimeout(900)
   const opened = await p.evaluate((W) => ({ dock: !!document.querySelector('.dock [data-dock-app="modretro"]'), name: document.querySelector(W).getAttribute('aria-label'), feed: document.querySelectorAll(`${W} .mr-post, ${W} .mr-tabs`).length }), W)
-  check('opened from its icon, its window is ModRetro; like the desk’s other apps it stays out of the Dock; and it is a shop now, with no post in it', !opened.dock && opened.name === 'ModRetro' && opened.feed === 0, JSON.stringify(opened))
+  check('opened from its icon, its window is ModRetro; like the desk’s other apps it stays out of the Dock; and it is a shop now, with no post in it', !opened.dock && opened.name === 'Chromatic' && opened.feed === 0, JSON.stringify(opened))
 
   // ---- its bar
   /** What its bar says: its name (starred when the shelf is showing) or, in its place on the book's page, the way
@@ -84,7 +84,7 @@ const check = (name, ok, detail = '') => {
       }
     }, W)
   let b = await bar()
-  check('its name is at the window’s top left, set as Own sets its own, with no logo before it (Dom, 2 Dec: “Remove the icon here”), and nothing is said in the bar’s middle', b.name === 'ModRetro*' && b.logo === null && b.left < 140 && b.says === '', JSON.stringify(b))
+  check('its name is at the window’s top left, set as Own sets its own, with no logo before it (Dom, 2 Dec: “Remove the icon here”), and nothing is said in the bar’s middle', b.name === 'Chromatic*' && b.logo === null && b.left < 140 && b.says === '', JSON.stringify(b))
   check('at the bar’s end is a small button, “Visit in the Hall of Fame”', b.hall === 'Visit in the Hall of Fame' && b.atEnd && /^(2\d|30) high, 1[12]px$/.test(b.small), JSON.stringify({ hall: b.hall, small: b.small, atEnd: b.atEnd }))
   check('a visitor has no balance there, and on the shelf, which is its front, there is no way back: the name stands there', b.wallet === null && b.back === null, JSON.stringify({ wallet: b.wallet, back: b.back }))
 
@@ -215,7 +215,7 @@ const check = (name, ok, detail = '') => {
     await p.waitForTimeout(450)
   }
   check('the page is on the store’s dark ground and fits the window, nothing scrolled', ware.ground === 'rgb(12, 12, 13)' && ware.over <= 0 && ware.within, JSON.stringify({ ground: ware.ground, over: ware.over, within: ware.within }))
-  check('the bar has the one way back, “‹ ModRetro”, read out as “Back to ModRetro”, where the name stood, and “Visit in the Hall of Fame” where it was', b.name === null && b.back === 'Back to ModRetro' && b.backSeen === 'ModRetro' && b.backFirst === true && b.hall === 'Visit in the Hall of Fame' && b.atEnd, JSON.stringify(b))
+  check('the bar has the one way back, “‹ ModRetro”, read out as “Back to ModRetro”, where the name stood, and “Visit in the Hall of Fame” where it was', b.name === null && b.back === 'Back to Chromatic' && b.backSeen === 'Chromatic' && b.backFirst === true && b.hall === 'Visit in the Hall of Fame' && b.atEnd, JSON.stringify(b))
   check('the address names the page: `?open=modretro&at=m64`', /[?&]open=modretro&at=m64$/.test(tail()), tail())
   // (pressed, the button asks the browser for a tab of its own: the tab is stood in for, so that nothing here depends on ModRetro's site)
   await t.ctx.route('https://modretro.com/**', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<title>ModRetro</title>' }))
@@ -242,7 +242,7 @@ const check = (name, ok, detail = '') => {
   await p.waitForTimeout(500)
   b = await bar()
   const after = await p.evaluate(() => document.activeElement?.dataset?.ware ?? null)
-  check('the way back (by the keyboard here) puts the shelf there again, the name back in the bar, the keyboard on the tile it was opened from, and the address back to the window’s own', b.shelf && !b.page && b.name === 'ModRetro*' && b.back === null && after === WARES[WARES.length - 1].handle && /[?&]open=modretro$/.test(tail()), JSON.stringify({ name: b.name, shelf: b.shelf, after, at: tail() }))
+  check('the way back (by the keyboard here) puts the shelf there again, the name back in the bar, the keyboard on the tile it was opened from, and the address back to the window’s own', b.shelf && !b.page && b.name === 'Chromatic*' && b.back === null && after === WARES[WARES.length - 1].handle && /[?&]open=modretro$/.test(tail()), JSON.stringify({ name: b.name, shelf: b.shelf, after, at: tail() }))
 
   // ---- the book: the store's own page for it, in the window
   const f = p.frameLocator(`${W} iframe.storewin__frame`)
@@ -267,7 +267,7 @@ const check = (name, ok, detail = '') => {
   const BOOK_AT = '?k=books&p=chromatic&solo=ModRetro'
   check('the book opens inside the window, in a frame, on the store’s own page for it: that book, in the store’s room of books, told whose window it is in; the shelf is put away under it', at.path === '/vip/store/' && at.search === BOOK_AT && at.title === 'Chromatic, the book' && at.within && !b.shelf && b.page, JSON.stringify({ at, b: { name: b.name, shelf: b.shelf, page: b.page } }))
   // (Dom, 1 Dec: "Simple back button within all stores. Niv didn't know that clicking the name would take him back. We have it inside Books but not ModRetro. Unify.")
-  check('on the book’s page the bar’s left is the way back, where the name stood: a button that says where it leads, “ModRetro”, after a chevron, and is read out as “Back to ModRetro”; the name is not there to be the way back', b.name === null && b.back === 'Back to ModRetro' && b.backSeen === 'ModRetro' && b.backFirst === true, JSON.stringify({ name: b.name, back: b.back, seen: b.backSeen, first: b.backFirst }))
+  check('on the book’s page the bar’s left is the way back, where the name stood: a button that says where it leads, “ModRetro”, after a chevron, and is read out as “Back to ModRetro”; the name is not there to be the way back', b.name === null && b.back === 'Back to Chromatic' && b.backSeen === 'Chromatic' && b.backFirst === true, JSON.stringify({ name: b.name, back: b.back, seen: b.backSeen, first: b.backFirst }))
   check('the page is that book’s: its name, what it costs in dollars with its postage, and the button that buys it', /^Chromatic \|/.test(page) && /\| \$45 · Available now \| Buy$/.test(page), page)
   {
     // (the copies' slider is on the book's page here too, as in Read: Dom, 2 Dec, "Max is enterprise, which changes the
@@ -291,7 +291,7 @@ const check = (name, ok, detail = '') => {
   await p.keyboard.press('Enter')
   await p.waitForTimeout(500)
   b = await bar()
-  check('the way back, pressed (by the keyboard here), puts the shelf there again with everything on it, and the name is back in the bar with no way back beside it', b.shelf && !b.page && b.name === 'ModRetro*' && b.back === null && (await shelfNow()).tiles.length === WARES.length + 1, JSON.stringify({ name: b.name, shelf: b.shelf, page: b.page }))
+  check('the way back, pressed (by the keyboard here), puts the shelf there again with everything on it, and the name is back in the bar with no way back beside it', b.shelf && !b.page && b.name === 'Chromatic*' && b.back === null && (await shelfNow()).tiles.length === WARES.length + 1, JSON.stringify({ name: b.name, shelf: b.shelf, page: b.page }))
   await p.locator(`${W} .md-tile[data-ware="book"]`).click()
   await f.locator('.ui-col .ui-btn').first().waitFor({ timeout: 20000 })
   await p.waitForTimeout(600)
@@ -332,19 +332,19 @@ const check = (name, ok, detail = '') => {
   check('“Buy” puts the book in the cart and opens .VIP, in front, on it; the book’s page in ModRetro’s window is as it was, its row with “Buy”, nothing to fill in, no code, and nothing of points', (await p.evaluate(() => document.querySelector('.wf[data-active]')?.dataset.app)) === 'myvip' && bookRow.button === 'Buy' && !bookRow.pays && (await f.locator('section.ui-col input, .co-code, .co-head').count()) === 0 && !/points?\b|\bpts\b/i.test(page), JSON.stringify(bookRow))
   check('the book’s page still fits the window, and is still that book’s in ModRetro’s window', at.over <= 0 && at.wide <= 0 && at.search === BOOK_AT && at.rail === 0, JSON.stringify(at))
   const overCheckout = await p.evaluate((W) => ({ hall: document.querySelector(W).querySelectorAll('.md-hall').length, back: document.querySelector(W).querySelector('.storebar .storeback')?.textContent.trim() ?? null }), W)
-  check('ModRetro’s bar keeps “Visit in the Hall of Fame” and its way back: there is no checkout in its window any more (the cart is .VIP’s)', overCheckout.hall === 1 && overCheckout.back === 'Back to ModRetro', JSON.stringify(overCheckout))
+  check('ModRetro’s bar keeps “Visit in the Hall of Fame” and its way back: there is no checkout in its window any more (the cart is .VIP’s)', overCheckout.hall === 1 && overCheckout.back === 'Back to Chromatic', JSON.stringify(overCheckout))
   const co = await cart.locator('.cx').evaluate(A.checkout)
   check('with nowhere on file to send it, the cart asks where it goes, a part to each field, and its one button says what will be paid', co.button.says === 'Pay $45.00' && co.fields.map((x) => x.name).join() === 'email,name,country,address-line1,address-line2,city,postal-code,state,cardnumber,exp-date,cvc', JSON.stringify({ button: co.button, fields: co.fields.map((x) => x.name) }))
   const receipt = await A.card(cart)
   b = await bar()
   check('bought: the receipt says it is theirs, what it is and what was paid, in dollars, and nothing of points spent or given', /It’s yours\./.test(receipt) && /Chromatic \| \$45\.00/.test(receipt) && /Ship to \| Riley Chen/.test(receipt) && !/points?\b|\bpts\b|earned/i.test(receipt) && b.wallet === null, JSON.stringify({ receipt, wallet: b.wallet }))
-  check('the receipt has one button, “Go to my VIP”; ModRetro’s own way back is still its bar’s, by name (and not to Read, whose book it is)', /\| Go to my VIP$/.test(receipt) && b.back === 'Back to ModRetro', JSON.stringify({ receipt, back: b.back }))
+  check('the receipt has one button, “Go to my VIP”; ModRetro’s own way back is still its bar’s, by name (and not to Read, whose book it is)', /\| Go to my VIP$/.test(receipt) && b.back === 'Back to Chromatic', JSON.stringify({ receipt, back: b.back }))
   await p.locator('.wf[data-app="myvip"] button[aria-label^="Close"]').click({ force: true })
   await p.waitForTimeout(700)
   await p.locator(`${W} .storeback`).click()
   await p.waitForTimeout(800)
   b = await bar()
-  check('…and it is the shelf again, with no balance in its bar', b.shelf && !b.page && b.name === 'ModRetro*' && b.wallet === null, JSON.stringify({ name: b.name, shelf: b.shelf, page: b.page }))
+  check('…and it is the shelf again, with no balance in its bar', b.shelf && !b.page && b.name === 'Chromatic*' && b.wallet === null, JSON.stringify({ name: b.name, shelf: b.shelf, page: b.page }))
   // (it is the one store's book, sold from two windows: Read, which has it too, was told)
   // (Read opens on Home, its books as photographs with nothing written on them: how a book stands is said on
   // Catalog, the other of its Book Store's two faces. Dom, 1 Dec)
@@ -476,7 +476,7 @@ const check = (name, ok, detail = '') => {
   p = t.page
   await p.waitForSelector('.desk__item', { timeout: 20000 })
   await p.waitForTimeout(800)
-  const then = await p.evaluate(() => ({ desk: [...document.querySelectorAll('.desk__item')].some((el) => /ModRetro/.test(el.textContent)), dock: !!document.querySelector('.dock [data-dock-app="modretro"]') }))
+  const then = await p.evaluate(() => ({ desk: [...document.querySelectorAll('.desk__item')].some((el) => /ModRetro|Chromatic/.test(el.textContent)), dock: !!document.querySelector('.dock [data-dock-app="modretro"]') }))
   check('in 2002 it is not on the desk nor in the Dock', !then.desk && !then.dock, JSON.stringify(then))
   await t.ctx.close()
   t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty&era=2002&open=modretro' })
@@ -484,7 +484,7 @@ const check = (name, ok, detail = '') => {
   await p.waitForSelector(`${W}[data-open] .notyet__box`, { timeout: 20000 })
   await p.waitForTimeout(600)
   const notYet = await p.evaluate((W) => ({ says: document.querySelector(`${W} .notyet__box`).textContent.replace(/\s+/g, ' ').trim(), tiles: document.querySelectorAll(`${W} .md-tile`).length }), W)
-  check('asked for by an address in 2002, it says it is not available then, with the way back to today, and has nothing on a shelf', /^!?\s*ModRetro is not available in 2002\.\s*To use it, go back to today\.\s*Back to Today$/.test(notYet.says) && notYet.tiles === 0, JSON.stringify(notYet))
+  check('asked for by an address in 2002, it says it is not available then, with the way back to today, and has nothing on a shelf', /^!?\s*Chromatic is not available in 2002\.\s*To use it, go back to today\.\s*Back to Today$/.test(notYet.says) && notYet.tiles === 0, JSON.stringify(notYet))
   await p.locator(`${W} .notyet__box button`).click()
   // (the book is on the shelf once the store has said what it sells)
   await p.waitForSelector(`${W}[data-open] .md-tile[data-ware="book"]`, { timeout: 20000 }).catch(() => {})

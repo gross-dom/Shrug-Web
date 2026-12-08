@@ -31,7 +31,7 @@ const KEPT = 'shrug:settings.v1'
 const TEAM = { email: 'team@example.com', name: 'Tess Team', phone: '4155550161' }
 const MEMBER = { email: 'member@example.com', name: 'Morgan Member', phone: '4155550162' }
 const EDITOR = { email: 'team.editor@example.com', name: 'Eddie Editor', phone: '4155550165' }
-const PUBLIC = 'Portfolio | Group Chat | Notes | Mail | WS | Own | Read | .VIP | Accredited Investors Only | Wallpapers | Photo Booth | YouTube | Netflix | ModRetro | Hall of Fame | Write'
+const PUBLIC = 'Portfolio | Group Chat | Notes | Mail | WS | Own | Read | .VIP | Accredited Investors Only | Wallpapers | Photo Booth | YouTube | Netflix | Chromatic | Hall of Fame | Write'
 const HIDDEN = 'QuickTime Player | Updates | Weather | Investor Portal | Case Studies | Notepad | Song'
 const AXE = (() => {
   try {
@@ -222,6 +222,17 @@ const AXE = (() => {
   await p.locator(`${W} [data-sets-save]`).click(); await p.waitForTimeout(900)
   stored = await kept(p)
   check('…and saved, it is kept with the rest', same(stored?.place, { halloffame: 'apps', weather: 'desk', spotify: 'desk' }), JSON.stringify(stored?.place))
+  // (Dom, 9 Dec: "The notification should have an X to close". The desk's own notes have the X a message's has)
+  await p.locator(`${W} button[aria-label^="Close"]`).click(); await p.waitForTimeout(600)
+  await carry(p, '[data-desk="write"] .desk__icon', apps.x, apps.y)
+  await p.waitForSelector('.desk-note[data-moved]', { timeout: 5000 })
+  const x = p.locator('.desk-note-box .notify__close')
+  await p.mouse.move(700, 500); await p.waitForTimeout(350)
+  const xBefore = await x.evaluate((el) => getComputedStyle(el).opacity)
+  await p.locator('.desk-note[data-moved]').hover(); await p.waitForTimeout(400)
+  const xShown = await x.evaluate((el) => { const r = el.getBoundingClientRect(); const n = document.querySelector('.desk-note[data-moved]').getBoundingClientRect(); return { opacity: getComputedStyle(el).opacity, label: el.getAttribute('aria-label'), w: Math.round(r.width), corner: Math.abs(r.left + r.width / 2 - n.left) <= 8 && Math.abs(r.top + r.height / 2 - n.top) <= 8 } })
+  await x.click(); await p.waitForTimeout(300)
+  check('a note on the desk has an X to close it, as a message’s has: at its top left corner, there under the pointer; pressed, the note is gone at once, Settings is not opened, and the move stands', xBefore === '0' && xShown.opacity === '1' && xShown.label === 'Close' && xShown.w === 21 && xShown.corner && (await note(p)) === null && (await p.locator(`${W}[data-open]`).count()) === 0 && (await inApps(p)).includes('write'), JSON.stringify({ xBefore, xShown }))
   check('the team: no errors on the console', A.wrong(t).length === 0, A.wrong(t).slice(0, 4).join(' | '))
   await t.ctx.close()
 
