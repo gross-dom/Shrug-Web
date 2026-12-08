@@ -114,7 +114,9 @@ export const F = {
   /** Codes: a code of Shrug's, or an email address that works as one, and the share of the price it takes off. */
   code: { code: 'fldxHaMLu73j0kYDP', percent: 'fldpdkLrIdxKdnaSi', active: 'fldzhNN5RHYAPLqjq', note: 'fldaFWLTxwMzRenkF' },
   /** Domains: an email domain whose every address is on Shrug's list, and the Role they are given (Investor where none is said). */
-  domain: { domain: 'fldmx1qGIBqSHIhxP', role: 'fldNW9Sea7C80QyAx', active: 'fldFDKbsYJh3nGI57', note: 'fldDNFELAVkWgY1kz', percent: 'fldBgxFYtjlVb3ZCQ' },
+  // (added 9 Dec, for .VIP's tailored views, shared/views.ts: the company's name, its brand colours as hex with
+  // commas between them, words about it with commas between them, and the products picked by hand, a link to Products)
+  domain: { domain: 'fldmx1qGIBqSHIhxP', role: 'fldNW9Sea7C80QyAx', active: 'fldFDKbsYJh3nGI57', note: 'fldDNFELAVkWgY1kz', percent: 'fldBgxFYtjlVb3ZCQ', company: 'fldvAMOC3jV6ORLQW', colours: 'fldftxRDJefzAT2Qg', words: 'fldwqlMCXbYXqlDt0', picks: 'fld98FtkRM5cHHyUw' },
   /** Blocked: an email address, or a whole domain, that may not make an account or sign in; why, who said so and when. */
   blocked: { entry: 'fldSLpWAqqzePyBQW', reason: 'fldWBfK6rCYGcr1s4', by: 'fld7JhZHmbmvvnQBR', when: 'fldgWm7I1SHjkuFsr' },
   /** Photos: what is posted to Photo Booth's wall or the Zoom wall, and whether Shrug has approved it (Status: Waiting, Approved, Removed). */

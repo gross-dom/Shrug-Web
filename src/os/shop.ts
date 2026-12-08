@@ -1,8 +1,10 @@
 import { soldAs, type Sold } from '../../store/shared/events'
 import { LIBRARY, onShelf, POINTS, priceFor, type Listing, type Order, type Price, type Product, type Shelf, type Update, type Viewer } from '../../store/shared/rules'
 import { server, shopOf, type Backend, type Shop as StoreShop, type StoreAnswer, type Who } from '../../store/src/backend'
+import type { Tailored } from '../../store/shared/views'
 import { createContext, useContext } from 'react'
 import { account, storeBeingTold, storeTold } from './account'
+import { demoTailored } from './demo-domains'
 import { forWhom, givenAddress } from './forwhom'
 import { createStore, useStore, type Store } from './store'
 import { track } from './track'
@@ -23,7 +25,7 @@ import { track } from './track'
 
 const LIVE = import.meta.env.VITE_ACCOUNT === 'live'
 
-export type Shop = { status: 'loading' } | { status: 'down' } | { status: 'ready'; visiting: boolean; products: Product[]; orders: Order[]; member: Who | null; updates: Update[]; stripeKey: string; /** It takes a code or a referral at checkout. */ promos?: boolean; /** What each thing costs whoever is looking, where the store said (store/src/backend.ts, `Priced`), and the listed domain their address is at. */ prices: Record<string, Price> | null; listing: Listing | null; /** Who it was asked as (`askingAs`). */ as: string }
+export type Shop = { status: 'loading' } | { status: 'down' } | { status: 'ready'; visiting: boolean; products: Product[]; orders: Order[]; member: Who | null; updates: Update[]; stripeKey: string; /** It takes a code or a referral at checkout. */ promos?: boolean; /** What each thing costs whoever is looking, where the store said (store/src/backend.ts, `Priced`), and the listed domain their address is at. */ prices: Record<string, Price> | null; listing: Listing | null; /** What .VIP puts first for them, where their address is on the whitelist and its view puts anything first (store/shared/views.ts). */ view: Tailored | null; /** Who it was asked as (`askingAs`). */ as: string }
 export const shop = createStore<Shop>({ status: 'loading' })
 
 /** What the store is asked through: its server, or the demo's stand-in for it (fetched when first asked of). */
@@ -110,6 +112,11 @@ export async function loadShop(had = false): Promise<void> {
   if (!answer || 'error' in answer || !Array.isArray(answer.products)) return (last = null), shop.set({ status: 'down' })
   take({ as, at: Date.now(), answer })
 }
+/** What .VIP puts first for whoever an answer was asked as (`as`: "in:" and a member's address, or "out:" and the
+ * address given, or none): as the store said it; and in the demo, where the whitelist is kept in this browser and
+ * the stand-in knows nothing of it, worked out here by the same rule (os/demo-domains.ts). */
+const viewIn = (answer: StoreAnswer, as: string): Tailored | null => answer.view ?? (LIVE ? null : demoTailored(as.replace(/^(in|out):/, ''), answer.products))
+
 /** The store's answer, taken as what there is. */
 function take(had: Had) {
   const { as, answer } = had
@@ -117,9 +124,9 @@ function take(had: Had) {
   if (answer.status === 'member') countOrders(answer.orders ?? [], answer.products, answer.updates ?? [])
   shop.set(
     answer.status === 'member'
-      ? { status: 'ready', visiting: false, products: answer.products, orders: answer.orders ?? [], member: answer.member, updates: answer.updates ?? [], stripeKey: answer.stripeKey ?? '', promos: answer.promos, prices: answer.prices ?? null, listing: answer.listing ?? null, as }
+      ? { status: 'ready', visiting: false, products: answer.products, orders: answer.orders ?? [], member: answer.member, updates: answer.updates ?? [], stripeKey: answer.stripeKey ?? '', promos: answer.promos, prices: answer.prices ?? null, listing: answer.listing ?? null, view: viewIn(answer, as), as }
       : // (a visitor is told what the Library's books cost: os/library.ts)
-        { status: 'ready', visiting: true, products: answer.products, orders: [], member: null, updates: answer.updates ?? [], stripeKey: answer.stripeKey ?? '', promos: answer.promos, prices: answer.prices ?? null, listing: answer.listing ?? null, as },
+        { status: 'ready', visiting: true, products: answer.products, orders: [], member: null, updates: answer.updates ?? [], stripeKey: answer.stripeKey ?? '', promos: answer.promos, prices: answer.prices ?? null, listing: answer.listing ?? null, view: viewIn(answer, as), as },
   )
 }
 
@@ -172,7 +179,7 @@ async function loadLens() {
   }
   if (n !== lensAsking) return
   if (!answer || 'error' in answer || !Array.isArray(answer.products)) return lens.set({ status: 'down' })
-  lens.set({ status: 'ready', visiting: true, products: answer.products, orders: [], member: null, updates: answer.updates ?? [], stripeKey: '', promos: answer.promos, prices: answer.prices ?? null, listing: answer.listing ?? null, as: `out:${as}` })
+  lens.set({ status: 'ready', visiting: true, products: answer.products, orders: [], member: null, updates: answer.updates ?? [], stripeKey: '', promos: answer.promos, prices: answer.prices ?? null, listing: answer.listing ?? null, view: viewIn(answer, `out:${as}`), as: `out:${as}` })
 }
 // (asked again when who they look as changes, and dropped when they log out: a store change while they look,
 // an order of theirs, is no part of what another address would be shown)
@@ -182,6 +189,17 @@ account.subscribe(() => {
   lensFor = null
   lensAsking++
 })
+
+/** The whitelist was changed in Settings (os/domains.ts): what .VIP puts first is found out again. In the demo it
+ * is worked out here and now, for the desk and for whoever .VIP is looked at as; on the real site the store is
+ * asked again as whoever .VIP is looked at as (asked once the server's own half minute has passed: os/domains.ts). */
+export function retailor() {
+  if (LIVE) {
+    lensFor = null
+    return void loadLens()
+  }
+  for (const store of [shop, lens]) store.set((s) => (s.status === 'ready' ? { ...s, view: demoTailored(s.as.replace(/^(in|out):/, ''), s.products) } : s))
+}
 
 /** Where the hooks below read the store's answer from: `shop`, or, inside My VIP while someone logged in looks
  * at it as somebody else, `lens` and who it is for (apps/MyVip.tsx). */
@@ -232,6 +250,10 @@ export function useSettled(from?: { store: Store<Shop>; as: string } | null): bo
 /** The listed domain their address is at, where the store has said it is at one: the address they are logged
  * in with, or the one they gave My VIP (or the one someone logged in looks at it as). */
 export const useListing = (): Listing | null => useStore(useSource(), (s) => (s.status === 'ready' ? s.listing : null))
+
+/** What .VIP puts first for whoever is looking (store/shared/views.ts): the chairs, the art and the books, by
+ * their ids, where their address is on the whitelist and its view puts anything first; or nothing. */
+export const useTailored = (): Tailored | null => useStore(useSource(), (s) => (s.status === 'ready' ? s.view : null))
 
 /** A product's photographs live with the store's pages. */
 export const PICTURES = '/vip/store/'

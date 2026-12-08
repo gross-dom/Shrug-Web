@@ -1,8 +1,10 @@
 import { isAddressListed, isPublicMail, listedIn, sameDomain, type EditableDomain } from '../../store/shared/domains'
 import { DOMAIN_ROLE } from '../../store/shared/rules'
+import { coloursIn, wordsIn, type ViewOf } from '../../store/shared/views'
 import { ACCOUNT_DEMO, account, isOwner } from './account'
 import { demoDomains, isBuiltDomain, readDomainEdits, writeDomainEdits } from './demo-domains'
 import { savedNow } from './published'
+import { retailor } from './shop'
 import { createStore } from './store'
 
 // The whitelist's domains, as Settings adds and changes them (src/apps/settings-domains.tsx, in .VIP's pane;
@@ -25,7 +27,7 @@ export interface Domains {
 export const domains = createStore<Domains>({ list: [], owner: false, status: 'idle' })
 
 export type DomainOutcome = { ok: true; domain: EditableDomain } | { ok: false; said: string; id?: string }
-export type DomainChange = Partial<Pick<EditableDomain, 'domain' | 'role' | 'active' | 'note'>>
+export type DomainChange = Partial<Pick<EditableDomain, 'domain' | 'role' | 'active' | 'note' | 'view'>>
 
 const SAID: Record<string, string> = {
   forbidden: 'You are not signed in as one of the team.',
@@ -36,6 +38,11 @@ const SAID: Record<string, string> = {
   taken: 'That is on the list already.',
   role: 'Choose Investor or Founder.',
   note: 'That note is too long.',
+  company: 'That name is too long.',
+  colours: 'Write each colour as a hex code, like #ff302c. Six at most.',
+  words: 'That is too many keywords, or one of them is too long.',
+  picks: 'One of those products is no longer in the store.',
+  view: 'That could not be read.',
   server: 'Airtable did not answer. Try again in a moment.',
 }
 const NOT_SAVED = 'That didn’t save. Try again.'
@@ -44,7 +51,16 @@ const no = (said: string, id?: string): DomainOutcome => ({ ok: false, said, ...
 /** A domain saved or made: put in its place in the list, which is kept by name. */
 function keep(domain: EditableDomain): DomainOutcome {
   domains.set((s) => ({ ...s, list: [...s.list.filter((each) => each.id !== domain.id), domain].sort((a, b) => a.domain.localeCompare(b.domain)) }))
+  // (in the demo the whitelist is this browser's, and what .VIP puts first follows it at once)
+  if (ACCOUNT_DEMO) retailor()
   return { ok: true, domain }
+}
+
+/** What is wrong with a view as it is typed, in words; or nothing. */
+export function viewProblem(typed: { colours: string; words: string }): string | null {
+  if (!coloursIn(typed.colours)) return SAID.colours!
+  if (!wordsIn(typed.words)) return SAID.words!
+  return null
 }
 
 /** What is wrong with a domain (or an address) as typed, in words; or nothing. `but` is the row being changed.
@@ -73,8 +89,10 @@ async function sent(body: Record<string, unknown>): Promise<DomainOutcome> {
   const got = await ask('POST', body)
   if (!got) return no(NOT_SAVED)
   if (got.status === 200 && isDomain(got.answer.domain)) {
-    // (kept, in Airtable: Settings says how long until it is everyone's, published.ts)
+    // (kept, in Airtable: Settings says how long until it is everyone's, published.ts; and .VIP, where it is
+    // being looked at as one of that domain's people, is asked again once it is)
     savedNow()
+    window.setTimeout(retailor, 31_000)
     return keep(got.answer.domain)
   }
   return no(SAID[String(got.answer.error ?? '')] ?? NOT_SAVED, typeof got.answer.id === 'string' ? got.answer.id : undefined)
@@ -93,12 +111,12 @@ export async function loadDomains(): Promise<void> {
 }
 
 /** A domain, or one address, added to the whitelist, on. */
-export async function addDomain(typed: string, more: { role?: string; note?: string } = {}): Promise<DomainOutcome> {
+export async function addDomain(typed: string, more: { role?: string; note?: string; view?: ViewOf } = {}): Promise<DomainOutcome> {
   if (!ACCOUNT_DEMO) return sent({ op: 'add', domain: typed, ...more })
   if (!isOwner(account.get())) return no(SAID.owner!)
   const problem = domainProblem(typed, demoDomains())
   if (problem) return no(problem)
-  const domain: EditableDomain = { id: `made-${Date.now().toString(36)}`, domain: listedIn(typed)!, role: more.role ?? DOMAIN_ROLE, active: true, note: more.note ?? '' }
+  const domain: EditableDomain = { id: `made-${Date.now().toString(36)}`, domain: listedIn(typed)!, role: more.role ?? DOMAIN_ROLE, active: true, note: more.note ?? '', ...(more.view ? { view: more.view } : {}) }
   const edits = readDomainEdits()
   writeDomainEdits({ ...edits, made: [...edits.made, domain] })
   return keep(domain)

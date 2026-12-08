@@ -3,13 +3,13 @@
 // buying is the store's (a chair in each color is a product there, bought on the store's own page inside
 // this window).
 //
-// Each color is ONE value here, and everything that shows the color is drawn from it: the cove of the
+// Each color is ONE value (store/shared/colors.ts), and everything that shows the color is drawn from it: the cove of the
 // studio, the slab on the first screen, the dot in the studio's dock, the Workspace icon in the desktop's
 // Dock, and the paint on the chair itself. The values are the Workspace design's as redrawn on 25 Nov (its
 // "Eight priority" and "Sixteen more" boards: the catalog's swatches converted to sRGB, and where a swatch
 // and the reference photographs disagree, as for Championship Green, the photographs won). Pearl Lavender is
 // as it was built: the design has it as a stand-in. Each has a finish, which is how its paint is lit on the
-// chair: one paint material in several settings (store/shared/colors.ts). To change one, change it here.
+// chair: one paint material in several settings (store/shared/colors.ts). To change one, change it there.
 //
 // What a chair costs is not here: it is the store's to say (Matte Leather from $1,100, a painted one from
 // $1,200), and it is said only to someone logged in. Which colors are in stock is Dom's word of 26 Nov:
@@ -25,7 +25,7 @@
 // picked from a grid, and from then on are a color like any other. (There is no "color of your own" any
 // more: every color the chair comes in has a name.)
 
-import { MORE_COLORS, type Finish } from '../../store/shared/colors'
+import { colorIdOfChair, FIRST_COLORS, MORE_COLORS, type Finish } from '../../store/shared/colors'
 import { groupIn, type Group } from '../../store/shared/products'
 
 export interface Paint {
@@ -56,18 +56,10 @@ export interface Paint {
  * file is put in its place). */
 export const CHAIR_MODEL: string | null = '/workspace/chair.glb'
 
-// (Matte Leather is the chair as it comes, in black: it went by Matte Black until the launch list of 27 Nov,
-// and keeps that as its id, so that nothing kept under it is lost)
-export const PAINTS: Paint[] = [
-  { id: 'matte-black', name: 'Matte Leather', color: '#141414', finish: 'matte', stock: 'now', line: null, product: 'chair-matte-black' },
-  { id: 'scuderia-red', name: 'Scuderia Red', color: '#ff302c', finish: 'gloss', stock: 'now', line: null, product: 'chair-scuderia-red' },
-  { id: 'solar-orange', name: 'Solar Orange', color: '#ff7900', finish: 'gloss', stock: 'now', line: null, product: 'chair-solar-orange' },
-  { id: 'alexandrite', name: 'Alexandrite', color: '#6e5e72', shift: ['#1c3146', '#6e5e72', '#b47e62'], finish: 'shift', stock: 'now', line: null, product: 'chair-alexandrite' },
-  { id: 'illusion-blue', name: 'Illusion Blue', color: '#2386f7', finish: 'metallic', stock: 'now', line: null, product: 'chair-illusion-blue' },
-  { id: 'supersonic', name: 'Supersonic', color: '#ffffff', finish: 'gloss', stock: 'now', line: null, product: 'chair-supersonic' },
-  { id: 'pearl-lavender', name: 'Pearl Lavender', color: '#c4b5ea', finish: 'pearl', stock: 'now', line: null, product: 'chair-pearl-lavender' },
-  { id: 'mantis-green', name: 'Mantis Green', color: '#13c334', finish: 'pearl', stock: 'now', line: null, product: 'chair-mantis-green' },
-]
+// (the eight the studio opens on: their names and values are the store's too, and are kept with the sixteen
+// more, store/shared/colors.ts, FIRST_COLORS. Matte Leather is the chair as it comes, in black: it went by Matte
+// Black until the launch list of 27 Nov, and keeps that as its id, so that nothing kept under it is lost)
+export const PAINTS: Paint[] = FIRST_COLORS.map((c) => ({ id: c.id, name: c.name, color: c.color, ...(c.shift ? { shift: c.shift } : {}), finish: c.finish, stock: 'now', line: null, product: `chair-${c.id}` }))
 
 /** The sixteen more: each made to order, and each a chair of its own in the store. */
 export const MORE: Paint[] = MORE_COLORS.map((c) => ({ id: c.id, name: c.name, color: c.color, shift: c.shift, finish: c.finish, stock: 'order', line: null, product: `chair-${c.id}`, more: true }))
@@ -82,20 +74,9 @@ export const ALL_PAINTS: Paint[] = [...PAINTS, ...MORE]
 // is sold under, "Workspace, Scuderia Red", as the store's pictures find its photographs (store/src/pictures.ts,
 // CHAIRS). Both are looked for, the id first.
 
-/** Names a chair was sold under before its color had the name it has now. */
-const OLD_NAMES: Record<string, string> = {
-  'workspace, matte black': 'matte-black',
-  'workspace chair': 'matte-black',
-  'workspace, ferrari red': 'scuderia-red',
-  'workspace chair, ferrari red': 'scuderia-red',
-  'workspace, tiffany blue': 'manhattan-blue',
-}
-
-/** Which of the colors a chair is, by the name the store sells it under; null for any other. */
-export function paintIdOf(name: string): string | null {
-  const said = name.trim().toLowerCase()
-  return ALL_PAINTS.find((paint) => `workspace, ${paint.name.toLowerCase()}` === said)?.id ?? OLD_NAMES[said] ?? null
-}
+/** Which of the colors a chair is, by the name the store sells it under; null for any other. (The names a chair
+ * was sold under before its color had the name it has now are read too: store/shared/colors.ts.) */
+export const paintIdOf = (name: string): string | null => colorIdOfChair(name)
 
 /** The group a chair is in where its row says none (Products → Section empty): the eight the studio opens on are
  * Priority, and the rest Secondary (Dom, 8 Dec: "Break out products into Priority 8 and Secondary 16"). */

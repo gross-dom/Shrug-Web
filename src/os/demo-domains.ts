@@ -1,5 +1,7 @@
 import { SAMPLE_DOMAINS } from '../../store/shared/sample'
 import { domainRoleOf, type EditableDomain } from '../../store/shared/domains'
+import { listedAt, type Product } from '../../store/shared/rules'
+import { NO_VIEW, tailor, viewOf, type Tailored } from '../../store/shared/views'
 
 // The demo's own whitelist, as Settings changes it (src/os/domains.ts). The demo has no server and no Airtable:
 // what is changed or added there is kept in this browser, over the sample domains the demo is built with
@@ -44,3 +46,11 @@ export function demoDomains(edits: DomainEdits = readDomainEdits()): EditableDom
 
 /** Whether a domain is one the demo is built with (and not one added here). */
 export const isBuiltDomain = (id: string): boolean => built().some((each) => each.id === id)
+
+/** What .VIP puts first for an address, in the demo (store/shared/views.ts; the real server says it with the
+ * store's answer, store/api/store.ts): by the entry the address goes by on the demo's whitelist as it stands in
+ * this browser, of the ones that are on, and of the shelves whoever is looking was sent. */
+export function demoTailored(email: string, products: readonly Product[]): Tailored | null {
+  const at = email ? listedAt(email, demoDomains().filter((each) => each.active)) : undefined
+  return at ? tailor(products, at.domain, at.view ? viewOf(at.view) : NO_VIEW) : null
+}

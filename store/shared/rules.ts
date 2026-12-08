@@ -139,6 +139,9 @@ const listingOf = <D extends ListedDomain>(email: string, domains: readonly D[])
 }
 /** Whether an address is at one of the listed domains. */
 export const atListedDomain = (email: string, domains: readonly ListedDomain[]): boolean => !!listingOf(email, domains)
+/** The entry an address goes by, of whatever is listed (its own row before its domain's); or nothing. For what
+ * is kept beside a listing: its view of .VIP (shared/views.ts). */
+export const listedAt = <D extends ListedDomain>(email: string, domains: readonly D[]): D | undefined => listingOf(email, domains)
 
 /** The Role an account is given for its domain alone, where its domain says no other. It is the least any of
  * the three says of someone: Founder says they started one of Shrug's companies, and LP that they are in a

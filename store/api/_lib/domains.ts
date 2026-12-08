@@ -1,6 +1,7 @@
 import { change, F, lately, list, str, T, type Row } from './airtable.js'
 import { listed } from './members.js'
-import { listedByDomain, STANDARD_TIER, type ListedDomain, type Member } from '../../shared/rules.js'
+import { listedAt, listedByDomain, STANDARD_TIER, type ListedDomain, type Member, type Product } from '../../shared/rules.js'
+import { coloursIn, tailor, viewOf, wordsIn, type Tailored, type ViewOf } from '../../shared/views.js'
 
 // Whole domains on Shrug's list (Dom, 1 Dec: "We do want the ability to whitelist entire email handles
 // (...@ramp.com)"), as Shrug keeps them in Airtable: the table Domains. A row is a domain (ramp.com) and the
@@ -22,6 +23,39 @@ export async function domainsNow(): Promise<ListedDomain[]> {
       .map((row) => ({ domain: str(row.fields[F.domain.domain]).trim(), role: str(row.fields[F.domain.role]) || list(row.fields[F.domain.role])[0] || '' }))
       .filter((listed) => listed.domain)
   )
+}
+
+/** A row's view of .VIP (shared/views.ts), as its columns have it: Company, Brand colours and Keywords are lines
+ * of text, with commas between the colours and between the words, and Shown first is a link to Products. A
+ * colour that is not one is passed over, as a word that is too long is: what somebody typed into Airtable never
+ * stops the rest of the row from being read. */
+export const viewOfRow = (row: Row): ViewOf =>
+  viewOf({
+    name: str(row.fields[F.domain.company]),
+    colours: str(row.fields[F.domain.colours]).split(/[\s,;]+/).filter(Boolean),
+    words: str(row.fields[F.domain.words]).split(/[,;\n]+/),
+    picks: list(row.fields[F.domain.picks]),
+  })
+
+/** A view as its row keeps it: the fields to write. An empty line, and no links, where it says nothing. */
+export const rowOfView = (view: Partial<ViewOf>): Record<string, unknown> => ({
+  ...(view.name !== undefined ? { [F.domain.company]: view.name } : {}),
+  ...(view.colours !== undefined ? { [F.domain.colours]: (coloursIn(view.colours) ?? []).join(', ') } : {}),
+  ...(view.words !== undefined ? { [F.domain.words]: (wordsIn(view.words) ?? []).join(', ') } : {}),
+  ...(view.picks !== undefined ? { [F.domain.picks]: view.picks } : {}),
+})
+
+/** What .VIP puts first for an address (Dom, 9 Dec: "specific views in the VIP app … for the whitelisted
+ * domains"): by the row the address goes by, its own before its domain's, of the rows that are on, and of the
+ * shelves whoever is asking is being sent. Null for an address that is on no row, and where the row's view puts
+ * nothing first. It says which things come first, and nothing else of the row: not its words, not its colours. */
+export async function tailoredFor(email: string, products: readonly Product[]): Promise<Tailored | null> {
+  const rows = (await lately(T.domains)).filter((row) => row.fields[F.domain.active] === true && str(row.fields[F.domain.domain]).trim())
+  const at = listedAt(
+    email,
+    rows.map((row) => ({ domain: str(row.fields[F.domain.domain]).trim(), row })),
+  )
+  return at ? tailor(products, at.domain, viewOfRow(at.row)) : null
 }
 
 /** What an address is on the list as, for its domain alone: the Role, and no fund. Null for any other

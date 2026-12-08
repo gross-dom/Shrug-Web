@@ -697,6 +697,13 @@
   object-fit: cover;
 }
 
+/* A chair of a colour with no photograph (one made in Settings): a tile of its paint */
+.mv-paint {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
 /* A cover for a book with no photograph: its title, set on a color of its own (as Read draws one) */
 .mv-drawn {
   display: flex;
@@ -924,8 +931,10 @@
   color: #222;
 }
 
+/* (the picture's grey is #8b8b8b, which is 3.4 to 1 on white: under what small type has to be to be read. This
+   is the nearest grey that is, 4.5 to 1) */
 .myvip[data-look='light'] .mv-ask__lead {
-  color: #8b8b8b;
+  color: #767676;
 }
 
 .myvip[data-look='light'] .mv-ask__app {

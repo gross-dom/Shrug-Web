@@ -2,12 +2,15 @@ import { all, lately, T } from './_lib/airtable.js'
 import { blockedAddress } from './_lib/blocked.js'
 import { ordersFor, shelvesFor, shelvesForAVisitor, updatesFor, updatesForAVisitor } from './_lib/catalogue.js'
 import { deskOf, entering, personOf, seenLately } from './_lib/dataroom.js'
+import { tailoredFor } from './_lib/domains.js'
 import { env } from './_lib/env.js'
 import { json } from './_lib/http.js'
 import { noSessionCookie, provedOf, sessionOf } from './_lib/session.js'
 import { cardOf, isOwner, memberOf, needsOf, rowOf, shownOf } from './_lib/members.js'
 import { hiddenFor, placedLately } from './_lib/settings.js'
 import { trouble } from './_lib/who.js'
+import { addressIn } from '../shared/domains.js'
+import type { Product } from '../shared/rules.js'
 
 // Everything the pages are drawn from, for whoever is asking. A visitor (nobody signed in) is shown the
 // store: what is for Everyone, at its price, and nothing of anybody's; and the updates anyone is shown (the
@@ -32,6 +35,23 @@ import { trouble } from './_lib/who.js'
 // the site holds; and whoever is in is answered as a member is anywhere, with what is theirs alone besides
 // (`dataroom`: their folder) and with the apps the team has left off their desk hidden too.
 //
+// Either is told what .VIP puts first for them (`view`; Dom, 9 Dec: "specific views in the VIP app … for the
+// whitelisted domains"; shared/views.ts), where their address is on the whitelist, by itself or by its domain,
+// and its row's view puts anything first: the chairs nearest its brand colours, and the art and the books that
+// have to do with it, by their ids. A member is told by the address they are logged in with. A visitor is told
+// by the address they gave .VIP, which the page sends in a header (X-Viewing-As: it is an address, and is kept
+// out of the request's own address, which is logged): it is not a log-in and proves nothing, and all it changes
+// is which things come first. (It is also what one of the team is shown when they look at .VIP as somebody
+// else: that is asked as a visitor would ask it.) The dataroom tells nobody who is not in anything, this too.
+
+/** What .VIP puts first for an address, for the answer; nothing said where it is nothing. A whitelist that
+ * cannot be read just now leaves the store as it is for everyone: it is no reason to answer nobody. */
+const tailoredTo = async (email: string | null, products: readonly Product[]) => {
+  if (!email) return {}
+  const view = await tailoredFor(email, products).catch((error: unknown) => (console.error('store: view', error), null))
+  return view ? { view } : {}
+}
+
 /** The apps whose icons Shrug's team has moved from where they come, out of Apps or into it (Settings; Dom,
  * 7 Dec), for the answer: everybody's desk is the same in this, whoever they are. Where none has been, nothing
  * is said of it. */
@@ -65,18 +85,22 @@ export async function GET(request: Request) {
     const proved = row ? null : provedOf(request)
     const room = env.dataroom ? (row ? await entering(session!.email, { member: row }) : { member: null, person: null, may: false }) : null
     if (room && !room.may) return json({ status: 'visitor', locked: true, products: [], updates: [], hidden: [] }, { headers: { 'Set-Cookie': noSessionCookie() } })
-    if (!row) return json({ status: 'visitor', products: await shelvesForAVisitor(lately), updates: await updatesForAVisitor(lately), stripeKey: env.stripePublic, promos: true, hidden: await hiddenFor(null), ...(await moved()), ...(proved ? { proved } : {}) }, { headers: { 'Set-Cookie': noSessionCookie() } })
+    if (!row) {
+      const shelves = await shelvesForAVisitor(lately)
+      return json({ status: 'visitor', products: shelves, updates: await updatesForAVisitor(lately), stripeKey: env.stripePublic, promos: true, hidden: await hiddenFor(null), ...(await moved()), ...(proved ? { proved } : {}), ...(await tailoredTo(addressIn(request.headers.get('x-viewing-as')), shelves)) }, { headers: { 'Set-Cookie': noSessionCookie() } })
+    }
     if (room) await seenLately(room.person)
     const member = memberOf(row)
     const { products, rows } = await shelvesFor(member, lately)
     const { orders } = await ordersFor(member.id, rows, orderRows)
     const card = cardOf(row)
+    const shown = products.filter((product) => product.kind !== 'Document')
     return json({
       status: 'member',
       member: { ...shownOf(member), number: card.number, since: card.since, reason: card.reason, emails: card.emails, email: card.email, shipTo: card.shipTo, picture: card.picture },
       needs: needsOf(row),
       via: session!.via,
-      products: products.filter((product) => product.kind !== 'Document'),
+      products: shown,
       updates: updatesFor(member, rows, orders),
       orders,
       stripeKey: env.stripePublic,
@@ -84,6 +108,7 @@ export async function GET(request: Request) {
       hidden: room?.person ? [...new Set([...(await hiddenFor(row)), ...personOf(room.person).hidden])] : await hiddenFor(row),
       ...(await moved()),
       ...(isOwner(row) ? { owner: true as const } : {}),
+      ...(await tailoredTo(session!.email, shown)),
       ...(room ? { dataroom: deskOf(room.person) } : {}),
     })
   } catch (error) {

@@ -1,5 +1,6 @@
 import type { Listing, Member, Needs, Order, Picture, Price, Product, Promo, Update, Via } from '../shared/rules'
 import type { CartLine } from '../shared/cart'
+import type { Tailored } from '../shared/views'
 
 // What the pages ask of the server, and the answers they can get. Built as the demo, a stand-in in the
 // browser answers instead (demo.ts), in exactly these shapes.
@@ -22,7 +23,10 @@ export type Who = Member & { number: string; since: number | null; reason: strin
  * theirs to pay until they log in (`Price.logIn`). Checkout reads neither: it charges by `products`, which are
  * what whoever is really logged in is sent. Where the store does not say them (the real server does not yet),
  * a page works a visitor's and a member's price out from what it was sent, by the same rule. */
-export type Priced = { prices?: Record<string, Price>; listing?: Listing | null }
+/** `view` (Dom, 9 Dec: "specific views in the VIP app … for the whitelisted domains"; shared/views.ts): what
+ * .VIP puts first for whoever is asking, where their address is on the whitelist and its view puts anything
+ * first. The real server says it; in the demo the desk works it out where the demo's whitelist is kept. */
+export type Priced = { prices?: Record<string, Price>; listing?: Listing | null; view?: Tailored | null }
 export type StoreAnswer = ({ status: 'visitor'; products: Product[]; updates?: Update[]; stripeKey: string; promos?: boolean } | { status: 'member'; member: Who; products: Product[]; updates: Update[]; orders: Order[]; stripeKey: string; promos?: boolean; needs?: Needs; via?: Via }) & Priced
 export type Shop = Extract<StoreAnswer, { status: 'member' }>
 
@@ -87,8 +91,8 @@ export interface Asked {
 
 export interface Backend {
   /** `given`: an address given to My VIP and not proved, where the desk has one and nobody is logged in. It
-   * changes nothing of what is sent but `prices` and `listing`. The demo's stand-in reads it where it is, in
-   * the browser; the real server is not sent it (it has no answer for one yet: see `server`, below).
+   * changes nothing of what is sent but `prices`, `listing` and `view`. The demo's stand-in reads it where it
+   * is, in the browser; the real server is sent it for `view` alone (see `server`, below).
    * `visiting`: the answer a visitor would have, whoever is signed in: My VIP's view for someone logged in who
    * looks at it as another address would, or as a visitor (os/forwhom.ts). Nothing is bought by it. */
   store(given?: string, visiting?: boolean): Promise<StoreAnswer | Failed>
@@ -114,9 +118,9 @@ export interface Backend {
   signout(): Promise<void>
 }
 
-async function call<T>(method: string, path: string, body?: unknown, credentials: RequestCredentials = 'same-origin'): Promise<T | Failed> {
+async function call<T>(method: string, path: string, body?: unknown, credentials: RequestCredentials = 'same-origin', more?: Record<string, string>): Promise<T | Failed> {
   try {
-    const res = await fetch(path, { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined, credentials, cache: 'no-store' })
+    const res = await fetch(path, { method, headers: { ...(body ? { 'Content-Type': 'application/json' } : {}), ...more }, body: body ? JSON.stringify(body) : undefined, credentials, cache: 'no-store' })
     const answer = await res.json().catch(() => null)
     return answer && typeof answer === 'object' ? (answer as T) : { error: 'server' }
   } catch {
@@ -127,10 +131,10 @@ async function call<T>(method: string, path: string, body?: unknown, credentials
 const fileAt = (update: Update, view: boolean) => `/api/file?product=${encodeURIComponent(update.id)}${view ? '&view=1' : ''}`
 
 export const server: Backend = {
-  // (an address given to My VIP is not sent: the server does not read one yet. When it does, it is to be
-  // asked with the address's domain alone, which is all a price goes by)
+  // (an address given to My VIP is sent in a header, and not in the request's own address, which is logged: the
+  // server reads it for one thing, what .VIP puts first for it, `view`. A price is not said by it yet.)
   // (asked as a visitor, it is asked without the session's cookie: the server answers as it answers anyone)
-  store: (_given, visiting) => call<StoreAnswer>('GET', '/api/store', undefined, visiting ? 'omit' : 'same-origin'),
+  store: (given, visiting) => call<StoreAnswer>('GET', '/api/store', undefined, visiting ? 'omit' : 'same-origin', given ? { 'X-Viewing-As': given } : undefined),
   order: (asked) => call<Placed>('POST', '/api/order', asked),
   pay: (asked) => call<PayStart>('POST', '/api/pay', asked),
   paid: (payment) => call<Placed>('POST', '/api/order', { payment }),

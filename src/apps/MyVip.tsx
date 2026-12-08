@@ -1,10 +1,12 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { ArrowRight, ChevronDown, Lock, Settings, ShoppingBag } from 'lucide-react'
 import { fmtCents, notOurs, onShelf, pieceOf, pieces, POINTS, soldOut, wayOf, type Order, type Price, type Product } from '../../store/shared/rules'
-import { arriving, faceOf, shotsOf } from '../../store/src/pictures'
+import { colorOfChair } from '../../store/shared/colors'
+import { arriving, catalogOf, faceOf, shotsOf } from '../../store/src/pictures'
 import { ownedAny, shelfBadge, shipsWhen } from '../../store/src/words'
 import { companyOf } from '../data/company-wallpapers'
 import { ESSAYS, type Essay } from '../data/essays'
+import { paintIdOf } from '../data/workspace'
 import { knownFace } from '../data/known-faces'
 import { Window } from '../kit/window'
 import { account, ACCOUNT_DEMO, askLogIn, logIn } from '../os/account'
@@ -18,7 +20,7 @@ import { askAgain, forget, forWhom, giveAddress, lookAs, wellFormed } from '../o
 import { Face } from '../os/Face'
 import { AppIcon } from '../os/icons'
 import { launchApp } from '../os/launch'
-import { lens, shop, ShopSource, usePrices, useSettled, useShelf, wantShop } from '../os/shop'
+import { lens, shop, ShopSource, usePrices, useSettled, useShelf, useTailored, wantShop } from '../os/shop'
 import { useStore } from '../os/store'
 import { theme } from '../os/theme'
 import { activeApp, wm } from '../os/wm'
@@ -62,6 +64,15 @@ import '../styles/desk/myvip.css'
 // Dec: "Remove this entire section"). What is picked is what is honestly known: what they own comes last; a
 // thing that needs them to log in keeps its lock on its picture, and lets Log In down. What a thing costs them,
 // and what that price is called, is the store's one rule (store/shared/rules.ts, `priceFor`).
+//
+// Tailored (Dom, 8 Dec: "@anduril addresses would see Anduril products first"; 9 Dec: "specific views in the VIP
+// app … for the whitelisted domains … chairs that match the brand colours, artwork that's relevant to the
+// team/members/company, and the same for books both ours and external"). Where whoever it is picked for is at a
+// whitelisted domain (or is a whitelisted address) whose view puts anything first, the store says which things
+// (store/shared/views.ts, `tailor`; os/shop.ts, `useTailored`), and they come first: in Read, the books that have
+// to do with the company, before the rest; in Own, the chairs nearest its brand colours, each opening WS on that
+// chair, and then the art that has to do with it, before the rest. Nothing is headed (the head that said "Picked
+// for" is still gone) and nothing is taken away: what is tailored is first, and named so to a screen reader.
 //
 // A thing's own page, inside the window (Dom, 2 Dec: "Users should be able to view products on the details page
 // + checkout within My VIP rather than being taken outside the experience into another app"): the same page
@@ -121,7 +132,7 @@ const roomOf = (id: string): Inside['room'] | null => {
 /** A thing on one of My VIP's shelves: as its own store shows it, and what is known of it for whoever is looking. */
 interface Thing {
   key: string
-  kind: 'book' | 'art' | 'essay'
+  kind: 'book' | 'art' | 'essay' | 'chair'
   name: string
   /** Who it is by, or how it is to be had. */
   by?: string
@@ -869,6 +880,7 @@ const None = ({ says }: { says: string }) => (
 function Read({ press }: { press: (thing: Thing) => void }) {
   const shelf = useShelf('books')
   const priceOf = usePrices()
+  const tailored = useTailored()
   // (while the store answers for somebody new, what was there stays, dimmed: the window says it is busy)
   if (!shelf) return <Waiting says="Opening Read" />
   const books = shelf.products
@@ -892,14 +904,19 @@ function Read({ press }: { press: (thing: Thing) => void }) {
       way: { inside: { room: 'books', id: book.id } },
     }
   }
-  const ours = books.filter((book) => !notOurs(book))
-  const theirs = books.filter((book) => notOurs(book))
+  // (what is tailored to whoever it is picked for comes first, Shrug's own and the ones it loves together; the
+  // rest follow as they always did)
+  const first = (tailored?.books ?? []).flatMap((id) => books.find((book) => book.id === id) ?? [])
+  const rest = books.filter((book) => !first.includes(book))
+  const ours = rest.filter((book) => !notOurs(book))
+  const theirs = rest.filter((book) => notOurs(book))
   return (
     <>
       {shelf.down && <Down />}
       {/* (with no book to show, it says so in the phone's words: the window is never left blank, as it was for Dom on
         9 Dec) */}
       {!shelf.down && books.length === 0 && <None says="No books just now. New ones land here first." />}
+      <Pictures id="picked" label={pickedFor(tailored)} things={first.map((book) => sold(book, books.indexOf(book)))} press={press} />
       <Pictures id="ours" label="Books from Shrug" things={ours.map((book) => sold(book, books.indexOf(book)))} press={press} />
       <Pictures id="loved" label="Books we love" things={theirs.map((book) => sold(book, books.indexOf(book)))} press={press} />
     </>
@@ -910,7 +927,9 @@ function Read({ press }: { press: (thing: Thing) => void }) {
  * its own here until Dom's note of 2 Dec: "remove Workspace". It is sold in WS.) */
 function Own({ press }: { press: (thing: Thing) => void }) {
   const art = useShelf('art')
+  const chairs = useShelf('chairs')
   const priceOf = usePrices()
+  const tailored = useTailored()
   if (!art) return <Waiting says="Opening Own" />
   const pieceThings = pieces(art.products).map((piece): Thing => {
     const face = faceOf(piece)
@@ -935,14 +954,45 @@ function Own({ press }: { press: (thing: Thing) => void }) {
       way: { inside: { room: 'art', id: piece.id } },
     }
   })
+  // What is tailored to whoever it is picked for comes first: the chairs nearest their company's brand colours,
+  // each by its colour's own upright photograph, and opening WS on that chair (the chair is sold there, and has
+  // no page inside .VIP); then the pieces that have to do with the company. The rest of the art follows.
+  const chairThings = (tailored?.chairs ?? []).flatMap((id): Thing[] => {
+    const chair = chairs?.products.find((product) => product.id === id)
+    if (!chair) return []
+    const paint = paintIdOf(chair.name)
+    const shot = (paint ? catalogOf(paint) : null) ?? faceOf(chair)
+    const colour = colorOfChair(chair)
+    const name = chair.name.replace(/^workspace\s*,?\s*/i, '').trim() || chair.name
+    return [
+      {
+        key: chair.id,
+        kind: 'chair',
+        name: `WS chair in ${name}`,
+        picture: shot ? (
+          <img {...arriving} src={shot.small} srcSet={shot.set} sizes={shot.set ? '376px' : undefined} alt="" loading="lazy" decoding="async" draggable={false} style={shot.at ? { objectPosition: shot.at } : undefined} />
+        ) : (
+          <span className="mv-paint" style={{ background: colour ?? undefined }} />
+        ),
+        shape: 0.8,
+        way: { app: 'workspace', at: chair.id },
+      },
+    ]
+  })
+  const firstPieces = (tailored?.art ?? []).flatMap((id) => pieceThings.find((thing) => thing.key === id) ?? [])
+  const first = [...chairThings, ...firstPieces]
   return (
     <>
       {art.down && <Down />}
-      {!art.down && pieceThings.length === 0 && <None says="Nothing here yet. New pieces land here first." />}
-      <Pictures id="art" label="Art" things={pieceThings} press={press} />
+      {!art.down && pieceThings.length === 0 && first.length === 0 && <None says="Nothing here yet. New pieces land here first." />}
+      <Pictures id="picked" label={pickedFor(tailored)} things={first} press={press} />
+      <Pictures id="art" label="Art" things={pieceThings.filter((thing) => !firstPieces.includes(thing))} press={press} />
     </>
   )
 }
+
+/** What the shelf of what is tailored is called, to a screen reader: who it was picked for. */
+const pickedFor = (tailored: { name: string } | null) => (tailored?.name ? `Picked for ${tailored.name}` : 'Picked for you')
 
 /** The collection a piece is kept in and not sold, if it is one (the .VIP Private Collection). */
 const keptIn = (products: Product[], name: string) => products.find((way) => way.kind === 'Art' && pieceOf(way) === name && way.collection)?.collection ?? undefined

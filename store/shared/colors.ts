@@ -33,6 +33,21 @@ export interface MoreColor {
   shift?: string[]
 }
 
+/** The eight the studio opens on (Workspace's "Eight priority" board), each to be had now. Each is ONE value
+ * here: the studio, the dock's dot, the paint on the chair (src/data/workspace.ts, PAINTS) and what .VIP sets
+ * beside a company's brand colours (shared/views.ts) are all drawn from it. Matte Leather is the chair as it
+ * comes, in black: it went by Matte Black until the launch list of 27 Nov, and keeps that as its id. */
+export const FIRST_COLORS: MoreColor[] = [
+  { id: 'matte-black', name: 'Matte Leather', color: '#141414', finish: 'matte' },
+  { id: 'scuderia-red', name: 'Scuderia Red', color: '#ff302c', finish: 'gloss' },
+  { id: 'solar-orange', name: 'Solar Orange', color: '#ff7900', finish: 'gloss' },
+  { id: 'alexandrite', name: 'Alexandrite', color: '#6e5e72', finish: 'shift', shift: ['#1c3146', '#6e5e72', '#b47e62'] },
+  { id: 'illusion-blue', name: 'Illusion Blue', color: '#2386f7', finish: 'metallic' },
+  { id: 'supersonic', name: 'Supersonic', color: '#ffffff', finish: 'gloss' },
+  { id: 'pearl-lavender', name: 'Pearl Lavender', color: '#c4b5ea', finish: 'pearl' },
+  { id: 'mantis-green', name: 'Mantis Green', color: '#13c334', finish: 'pearl' },
+]
+
 export const MORE_COLORS: MoreColor[] = [
   { id: 'neutron-star', name: 'Neutron Star', color: '#4a52d2', finish: 'shift', shift: ['#051a83', '#4a52d2', '#9375f3'] },
   { id: 'gummi-berry', name: 'Gummi Berry', color: '#724f93', finish: 'shift', shift: ['#49076e', '#724f93', '#a96142'] },
@@ -91,6 +106,33 @@ export const COLOR_LINES: Record<string, string> = {
   'giallo-yellow': 'Giallo Yellow is an OEM matched Ferrari Giallo Modena with a gloss finish.',
   'manhattan-blue': 'Manhattan Blue is a shiny turquoise blue metallic with a high gloss finish.',
   'fractured-love': 'Fractured Love is a deep blood red metallic with a “fractured”, high-gloss finish.',
+}
+
+/** Every colour the chair comes in that the site was built with: the eight, then the sixteen more. */
+export const ALL_COLORS: MoreColor[] = [...FIRST_COLORS, ...MORE_COLORS]
+
+/** Names a chair was sold under before its colour had the name it has now. */
+const OLD_CHAIR_NAMES: Record<string, string> = {
+  'workspace, matte black': 'matte-black',
+  'workspace chair': 'matte-black',
+  'workspace, ferrari red': 'scuderia-red',
+  'workspace chair, ferrari red': 'scuderia-red',
+  'workspace, tiffany blue': 'manhattan-blue',
+}
+
+/** Which of the colours a chair is, by the name the store sells it under ("Workspace, Scuderia Red"); null for
+ * any other. */
+export function colorIdOfChair(name: string): string | null {
+  const said = name.trim().toLowerCase()
+  return ALL_COLORS.find((color) => `workspace, ${color.name.toLowerCase()}` === said)?.id ?? OLD_CHAIR_NAMES[said] ?? null
+}
+
+/** The colour a chair is painted, as #rrggbb: its colour's own value, where it is one the site was built with;
+ * otherwise what its row says (Products → Colour), for a colour made in Settings. Null for a chair with neither. */
+export function colorOfChair(chair: { name: string; colour?: string | null }): string | null {
+  const id = colorIdOfChair(chair.name)
+  const built = id ? ALL_COLORS.find((color) => color.id === id)?.color : null
+  return built ?? (chair.colour && /^#[0-9a-f]{6}$/i.test(chair.colour.trim()) ? chair.colour.trim().toLowerCase() : null)
 }
 
 /** Whether a chair, by the name the store sells it under ("Workspace, Neutron Star"), is one of these: made to

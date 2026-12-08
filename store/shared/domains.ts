@@ -1,4 +1,5 @@
 import { DOMAIN_ROLES, roleOfDomain } from './rules.js'
+import type { ViewOf } from './views.js'
 
 // The whitelist's domains as Settings edits them (Dom, 8 Dec, of .VIP's pane: "This is where changes to
 // whitelisted domains/specific views should be made. AKA what @foundersfund.com domains and @ramp.com domains
@@ -25,6 +26,9 @@ export interface EditableDomain {
   /** On: its people are whitelisted. Off, the row stays in Airtable and lists nobody. */
   active: boolean
   note: string
+  /** What .VIP puts first for its people (shared/views.ts): the company's name, its brand colours, words about
+   * it, and the products picked by hand. Left out, it has none. */
+  view?: ViewOf
 }
 
 /** What a domain's people can be made (rules.ts, DOMAIN_ROLES). */
