@@ -55,6 +55,8 @@ run "Mail"                           node mail.cjs $BASE
 run "the desk's apps, and a message" node desk-apps.cjs $BASE
 run "the desk: widget, folder, line"  node desk-extras.cjs $BASE
 run "folders made on the desk"      node desk-folders.cjs $BASE
+run "the desk's Save, names and icons, Create App" node desk-made.cjs $BASE
+run "Figma"                          node figma.cjs $BASE
 run "investors, catalog, locked mail" node investors.cjs $BASE
 run "who may open what"            node access.cjs $BASE
 run "the Dashboard, and what is counted" node dashboard.cjs $BASE
