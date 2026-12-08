@@ -9,7 +9,7 @@ import type { Backend } from './backend'
 // backend.ts), and read by it again when the order is placed: the page only shows what it was told.
 
 /** Why what was entered was not taken. */
-const WHY: Record<string, string> = {
+export const WHY: Record<string, string> = {
   shape: 'Enter a code, or the email of whoever sent you.',
   promo: 'That isn’t a code we know.',
   // (an address that is not one of Shrug's is refused as a code that is not one is, in words of its own: what

@@ -1,10 +1,10 @@
-import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { asksAddress, finishOf, MOST_AT_ONCE, notOurs, onFile, ordersMany, soldOut, wayOf, type Address, type Product } from '../shared/rules'
+import { Fragment, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps, type ReactNode } from 'react'
+import { asksAddress, discounted, dueCents, finishOf, MOST_AT_ONCE, notOurs, onFile, ordersMany, postageCents, priceCents, promoKey, promoName, soldOut, takesPromo, wayOf, type Address, type Price, type Product, type Promo } from '../shared/rules'
 import { COUNTRIES, linesOf, NO_ADDRESS, partsOf, stateOf, US, US_STATES, whole as wholeAddress, zipOf } from '../shared/address'
 import { priced, type CartLine } from '../shared/cart'
 import type { Asked, Backend, Placed, Shop } from './backend'
 import { countLine, emptyCart, removeLine, useCart } from './cart'
-import { DESK } from './desk'
+import { DESK, type Watched } from './desk'
 import { KindIcon, Tick } from './icons'
 import { ApplePay, appleButton, dressOf, PayingWithApple, stripeJs, useDark, useWallet, WALLET, whyNot } from './Pay'
 import { faceOf } from './pictures'
@@ -18,19 +18,24 @@ import { titleOf } from './room'
 // completed, they can then return to the VIP experience 'Go to my VIP' which is viewing as the email they just gave
 // us").
 //
-// A page of the store's own: in .VIP's window on the desk (`?k=yours&s=cart&solo=.VIP`, the desk's address
-// `?open=vip&at=cart`), and at `?s=cart` on the store's own site. It is Stripe Checkout's page in the store's dress.
-// Two columns, as Stripe sets them (one, the summary first, where the window is narrow):
+// Since Dom's notes of 8 Dec it is two steps ("Clicking on this loads a singular 'cart' page, with larger image
+// visuals like a beautifully designed cart page. At the bottom of this page is Check Out with Apple Pay and Check Out
+// buttons. Check out takes you to the previously designed right side of the page (with checkout information), Apple
+// Pay just verifies and checks out on this page"). A page of the store's own: in .VIP's window on the desk
+// (`?k=yours&s=cart&solo=.VIP`), drawn as a screen of the phone's .VIP, and at `?s=cart` on the store's own site.
 //
-// - the summary: each line (its small picture, its name, which one it is, "Qty n" with a quiet − and + and Remove,
-//   its price at the right), then Subtotal, Shipping and Total due. Every price is the store's own rule for whoever
-//   is paying (shared/cart.ts, `priced`, of the things as the store sends them to whoever is logged in, or to a
-//   visitor): the server works them all out again for itself.
-// - the form, in Stripe's order, with Stripe's labels, placeholders and groups (`FIELDS`, below, which the cart's
-//   check holds too): Apple Pay first, then "Or pay with card"; the email; where it goes, for a posted thing; the
-//   card; and one button that says what it will pay, asleep until the form is whole. No Link, no "Save my
-//   information", no "Powered by Stripe": it is Shrug's page.
-//
+// - the cart page (`bag`), set out as Apple's bag: "Your cart total is $X.", each line (its picture large, its name,
+//   which one it is, a list for how many, its price at the right, struck through where a code or an address changes
+//   it, and Remove), then Subtotal, the code where there is one, Shipping and Total; and at its foot Apple's own
+//   "Check Out with Apple Pay" beside "Check Out". Every price is the store's own rule for whoever is paying
+//   (shared/cart.ts, `priced`, of the things as the store sends them to whoever is logged in, or to a visitor; and
+//   what .VIP's Email or Code asks, `pricing`): the server works them all out again for itself.
+// - Check Out (`checkout`): the form, the right side of the page as it was, in Stripe's order, with Stripe's labels,
+//   placeholders and groups (`FIELDS`, below, which the cart's check holds too): Apple Pay first, then "Or pay with
+//   card"; the email; where it goes, for a posted thing; the card; and one button that says what it will pay, asleep
+//   until the form is whole. No Link, no "Save my information", no "Powered by Stripe": it is Shrug's page. Its way
+//   back is the window's (.VIP's bar on the desk, the phone's Back), or "‹ Cart" on the store's own site.
+
 // In the demo (the one build there is) the fields are the page's own. The card's three begin with Stripe's public
 // test card, so that nobody is asked for a real one, and can be typed over; nothing typed in them is kept, stored or
 // sent anywhere (they are React's state and nothing else, and the browser is asked not to remember them), and the
@@ -42,7 +47,7 @@ import { titleOf } from './room'
 // arrived (api/_lib/orders.ts, `settle`).
 //
 // Whatever address pays is the one .VIP views as from then on (desk.ts, `viewAs`), and the receipt's one button,
-// "Go to my VIP", is .VIP's Read part, viewing as it. Leaving the cart and coming back shows it fresh: the page is
+// "Go to my VIP", is what is theirs, behind .VIP's cog. Leaving the cart and coming back shows it fresh: the page is
 // made again, with no old message and nothing half done (Dom: "If payment wasn't completed and I go back/forward,
 // it should reset the view"). The lines are kept (cart.ts).
 
@@ -97,27 +102,71 @@ const cardWhole = (card: { number: string; expiry: string; code: string }) => {
   return digits.length >= 13 && digits.length <= 19 && luhn && due && /^\d{3,4}$/.test(card.code.trim())
 }
 
+/** What the cart is priced by, besides whoever is paying (Dom, 8 Dec, of .VIP's "Email or Code": "If you do this on
+ * the cart page, it will automatically change the prices"): what each thing is said to cost whoever .VIP is viewing
+ * as (the store's answer for that address, `prices`: shared/rules.ts, `priceFor`), and the code or referral email
+ * given there, as the store took it. On the desk the window it is in says it (desk.ts, `pricing`); on the phone,
+ * .VIP's screen. */
+export interface Pricing {
+  prices: Record<string, Price> | null
+  promo: Promo | null
+}
+
+/** Where the cart is (Dom, 8 Dec: "Clicking on this loads a singular 'cart' page… At the bottom of this page is
+ * Check Out with Apple Pay and Check Out buttons. Check out takes you to the previously designed right side of the
+ * page (with checkout information), Apple Pay just verifies and checks out on this page"): the cart itself; the
+ * checkout's form, a step of its own; and the receipt, once it is paid. */
+export type CartStep = 'bag' | 'checkout' | 'done'
+
 /** A line of the cart, as the summary shows it: the thing (where it is still in the store for them), its price
  * for them, and whether it can be paid for now. */
 interface Line {
   line: CartLine
   product: Product | null
   count: number
+  /** What is paid for it, by whoever is paying, with the code's share off. */
   cents: number
   postage: number
   due: number
+  /** What the code took off it. */
+  off: number
+  /** What it is shown as costing: what is paid, or, where the address .VIP is viewing as is said another price,
+   * that price (for so many, and with the code's share off too). */
+  shown: number
+  /** What it costs without what brings it down, where that is more (struck through beside it): 0 where nothing is. */
+  was: number
+  /** What its price is called, where it is not plainly its price ("Price for ramp.com", "VIP price"). */
+  named: string | null
+  /** The price shown is not theirs to pay as they are: logging in (as that address) is what makes it so. */
+  locked: boolean
   /** It can be bought with money now, by whoever is paying. */
   buys: boolean
   ships: boolean
 }
 
-function linesOfCart(lines: CartLine[], products: Product[]): Line[] {
+function linesOfCart(lines: CartLine[], products: Product[], pricing?: Pricing | null): Line[] {
   return lines.map((line) => {
     const product = products.find((p) => p.id === line.product) ?? null
-    if (!product) return { line, product, count: line.count, cents: 0, postage: 0, due: 0, buys: false, ships: false }
-    const { count, cents, postage, due } = priced(product, line)
+    if (!product) return { line, product, count: line.count, cents: 0, postage: 0, due: 0, off: 0, shown: 0, was: 0, named: null, locked: false, buys: false, ships: false }
+    // (the code's share is taken off the lot, as the store takes it: demo.ts, `place`; api/pay.ts, `forACart`)
+    const { count, lot } = priced(product, line)
+    const promo = pricing?.promo && takesPromo(product) ? pricing.promo : null
+    const paid = discounted(lot, promo)
+    const cents = priceCents(paid)
+    const postage = postageCents(paid)
+    const due = dueCents(paid, 0)
     const buys = wayOf(product) === 'buy' && !product.priceHidden && !notOurs(product) && !soldOut(product) && (!product.options.length || product.options.includes(line.option ?? '')) && due > 0
-    return { line, product, count, cents, postage, due, buys, ships: asksAddress(product) }
+    // What the address .VIP is viewing as is told it costs, against what one of it costs whoever is paying: the
+    // lot is shown at that price, in the same proportion
+    const one = priceCents(product)
+    const said = pricing?.prices?.[product.id]
+    const other = !!said && said.cents !== null && one > 0 && said.cents !== one
+    const scale = (cents: number) => (other ? Math.round((cents * said!.cents!) / one) : cents)
+    const shown = scale(cents)
+    // (a code's share is struck through as well: the lot at its price, beside what it is with the code)
+    const whole = scale(priceCents(lot))
+    const list = said && said.cents && said.over > said.cents ? Math.round((shown * said.over) / said.cents) : other && said!.cents! < one ? cents : promo ? whole : 0
+    return { line, product, count, cents, postage, due, off: whole - shown, shown, was: list > shown ? list : 0, named: said && (other || said.over > (said.cents ?? 0)) && said.name !== 'Price' ? said.name : null, locked: other && !!said?.logIn, buys, ships: asksAddress(product) }
   })
 }
 
@@ -157,10 +206,13 @@ function Page({ host, className, busy, heading, children }: { host?: CartHost; c
   )
 }
 
-export function CartView({ shop, visiting, backend, onPlaced, onVip, host }: { shop: Shop; visiting: boolean; backend: Backend; onPlaced: (placed: Placed) => void; /** "Go to my VIP", where there is no desk to ask. */ onVip: () => void; host?: CartHost }) {
+export function CartView({ shop, visiting, backend, onPlaced, onVip, host, pricing, step: told, onStep, onLogIn }: { shop: Shop; visiting: boolean; backend: Backend; onPlaced: (placed: Placed) => void; /** "Go to my VIP", where there is no desk to ask. */ onVip: () => void; host?: CartHost; /** What it is priced by besides whoever pays: the address .VIP views as, and the code given it. */ pricing?: Pricing | null; /** Where it is, where the page it is drawn in keeps that (the desk's .VIP, whose bar has the way back; the phone's screens). */ step?: CartStep; onStep?: (step: CartStep) => void; /** Logging in, for a price that is theirs only once they are in. */ onLogIn?: () => void }) {
   const kept = useCart()
-  const lines = useMemo(() => linesOfCart(kept, shop.products), [kept, shop.products])
+  const lines = useMemo(() => linesOfCart(kept, shop.products, pricing), [kept, shop.products, pricing])
   const [done, setDone] = useState<Done | null>(null)
+  const [own, setOwn] = useState<CartStep>('bag')
+  const step = told ?? own
+  const to = (next: CartStep) => (setOwn(next), onStep?.(next))
   const dark = useDark(host?.pale)
   // (Apple's script is had as soon as there is something to pay for, so that Apple's button is ready)
   useEffect(() => {
@@ -174,17 +226,36 @@ export function CartView({ shop, visiting, backend, onPlaced, onVip, host }: { s
         <p className="t-words cx-empty">Your cart is empty.</p>
       </Page>
     )
-  return <Checkout lines={lines} shop={shop} visiting={visiting} backend={backend} dark={dark} host={host} onDone={(paid) => (setDone(paid), onPlaced(paid.placed))} />
+  return <Checkout lines={lines} shop={shop} visiting={visiting} backend={backend} dark={dark} host={host} promo={pricing?.promo ?? null} step={step === 'checkout' ? 'checkout' : 'bag'} onStep={to} onLogIn={onLogIn ?? (() => DESK?.logIn('store'))} onDone={(paid) => (setDone(paid), to('done'), onPlaced(paid.placed))} />
 }
 
-function Checkout({ lines, shop, visiting, backend, dark, host, onDone }: { lines: Line[]; shop: Shop; visiting: boolean; backend: Backend; dark: boolean; host?: CartHost; onDone: (done: Done) => void }) {
-  const subtotal = lines.reduce((sum, one) => sum + one.cents, 0)
+/** Something of the desk's, followed as it changes; nothing, where there is no desk or it does not keep it. */
+const still = () => () => {}
+function useWatched<T>(watched: Watched<T> | undefined): T | undefined {
+  return useSyncExternalStore(watched ? watched.subscribe : still, () => watched?.get())
+}
+
+/** The cart as the store's own page draws it: in .VIP's window on the desk, priced and stepped as the desk says
+ * (desk.ts, `pricing` and `cartStep`: the desk's bar has the way back from the form, and the desk keeps the receipt
+ * in sight); on the store's own site, by itself. */
+export function DeskCart(props: Omit<ComponentProps<typeof CartView>, 'pricing' | 'step' | 'onStep'>) {
+  const pricing = useWatched(DESK?.pricing)
+  const step = useWatched(DESK?.cartStep)
+  const keeps = DESK?.cartStep
+  return <CartView {...props} pricing={pricing ?? null} step={step} onStep={keeps ? (next) => keeps.set(next) : undefined} />
+}
+
+function Checkout({ lines, shop, visiting, backend, dark, host, promo, step, onStep, onLogIn, onDone }: { lines: Line[]; shop: Shop; visiting: boolean; backend: Backend; dark: boolean; host?: CartHost; promo: Promo | null; step: 'bag' | 'checkout'; onStep: (step: CartStep) => void; onLogIn: () => void; onDone: (done: Done) => void }) {
   const shipping = lines.reduce((sum, one) => sum + one.postage, 0)
   const total = lines.reduce((sum, one) => sum + one.due, 0)
   const ships = lines.some((one) => one.ships)
   const all = lines.every((one) => one.buys)
   const asked = lines.map((one) => one.line)
-
+  /** The code or referral email that goes with the payment, as the store took it: it reads it again. */
+  const sent = promo ? promoKey(promo) : undefined
+  /** A price shown is theirs only once they are logged in (an address .VIP is viewing as, at a listed domain; a
+   * chair, whose price is for someone logged in): the ways to pay are the way in, as a locked price's is elsewhere. */
+  const locked = lines.some((one) => one.locked || !!one.product?.priceHidden)
   /** Email begins with their own address where they are logged in (their account's, which is theirs), and empty
    * for anyone else: an address given to .VIP, "Viewing as", only says who the store is shown for, and may not be
    * theirs (Dom, 3 Dec: "The email shouldn't be taken from viewing as - again as it may not be theirs, so just keep
@@ -207,11 +278,11 @@ function Checkout({ lines, shop, visiting, backend, dark, host, onDone }: { line
   const ours = !key
   const billing = !ships || !same
   const formWhole = ours ? anEmail(email) && (!ships || wholeAddress(to)) && cardWhole(card) && (!billing || (!!holder.trim() && (bill.country !== US || !!zipOf(bill.zip)))) : stripeWhole
-  const ready = all && formWhole && !busy
+  const ready = all && !locked && formWhole && !busy
 
   /** The demo's orders, one for each line, as the demo's store places them. */
   const placeDemo = async (how: { wallet?: boolean; email: string; name: string; shipTo?: string }) => {
-    const placed = await backend.paid('demo', { product: '', lines: asked, email: how.email, name: how.name, ...(how.wallet ? { wallet: true } : {}), ...(how.shipTo ? { shipTo: how.shipTo } : {}) })
+    const placed = await backend.paid('demo', { product: '', lines: asked, email: how.email, name: how.name, ...(sent ? { promo: sent } : {}), ...(how.wallet ? { wallet: true } : {}), ...(how.shipTo ? { shipTo: how.shipTo } : {}) })
     if ('error' in placed) return setError(whyNot(placed.error))
     finish(placed, how.email, placed.shipTo ?? how.shipTo ?? '')
   }
@@ -236,6 +307,7 @@ function Checkout({ lines, shop, visiting, backend, dark, host, onDone }: { line
   }
   const byWallet = async () => {
     setError('')
+    if (locked) return onLogIn()
     if (!all) return setError(whyNot('hidden'))
     if (!ours) return wallet.show()
     setBusy('apple')
@@ -255,7 +327,7 @@ function Checkout({ lines, shop, visiting, backend, dark, host, onDone }: { line
     items: [...lines.map((one) => ({ label: `${one.product ? titleOf(one.product) : ''}${whichOf(one) ? `, ${whichOf(one)}` : ''}${one.count > 1 ? ` × ${one.count}` : ''}`, amount: one.cents })), ...(shipping ? [{ label: 'Shipping', amount: shipping }] : [])],
     visiting,
     ships,
-    asked: (payer) => ({ product: '', lines: asked, email: payer?.email || email.trim(), ...(payer?.name ? { name: payer.name } : {}) }),
+    asked: (payer) => ({ product: '', lines: asked, email: payer?.email || email.trim(), ...(payer?.name ? { name: payer.name } : {}), ...(sent ? { promo: sent } : {}) }),
     onDone: (placed) => finish(placed, placed.email ?? email, placed.shipTo ?? ''),
     onError: setError,
   })
@@ -263,30 +335,76 @@ function Checkout({ lines, shop, visiting, backend, dark, host, onDone }: { line
 
   const part = (name: keyof Address) => (value: string) => (setTo((was) => ({ ...was, [name]: value })), setError(''))
 
-  return (
-    <Page host={host} className="cx" busy={!!busy} heading>
-      <section className="cx-sum" aria-label="Order summary">
-        <ul className="cx-lines">
+  // (a message is the step's it was said on: going on to the form, or back to the cart, it is gone)
+  useEffect(() => setError(''), [step])
+
+  // ---- The cart itself (Dom, 8 Dec: "a singular 'cart' page, with larger image visuals like a beautifully designed
+  // cart page. At the bottom of this page is Check Out with Apple Pay and Check Out buttons"), set out as Apple's bag
+  // is: what it all comes to at its head; each thing large, with its name, which one, how many, its price and
+  // Remove; the sums; and the two ways on, Apple's own button at the left. Apple Pay pays here and now ("Apple Pay
+  // just verifies and checks out on this page"); Check Out is the form, a step of its own
+  if (step === 'bag') {
+    const shownSub = lines.reduce((sum, one) => sum + one.shown, 0)
+    const shownTotal = shownSub + shipping
+    const off = lines.reduce((sum, one) => sum + one.off, 0)
+    return (
+      <Page host={host} className="cx cx--bag" busy={!!busy} heading>
+        <h2 className="cx-bag__head">Your cart total is {usd(shownTotal)}.</h2>
+        <ul className="cx-bag">
           {lines.map((one) => (
-            <LineRow key={`${one.line.product}:${one.line.option ?? ''}`} one={one} />
+            <BagRow key={`${one.line.product}:${one.line.option ?? ''}`} one={one} />
           ))}
         </ul>
-        <dl className="cx-sums">
+        <dl className="cx-sums cx-bag__sums">
           <div>
             <dt>Subtotal</dt>
-            <dd>{usd(subtotal)}</dd>
+            <dd>{usd(shownSub + off)}</dd>
           </div>
+          {off > 0 && promo && (
+            <div className="cx-code">
+              <dt>
+                {promoName(promo)} <span>· {promo.percent}% off</span>
+              </dt>
+              <dd>−{usd(off)}</dd>
+            </div>
+          )}
           <div>
             <dt>Shipping</dt>
             <dd>{shipping ? usd(shipping) : 'Free'}</dd>
           </div>
           <div className="cx-total">
-            <dt>Total due</dt>
-            <dd>{usd(total)}</dd>
+            <dt>Total</dt>
+            <dd>{usd(shownTotal)}</dd>
           </div>
         </dl>
-      </section>
+        {locked && <p className="cx-bag__note">Log in to pay these prices.</p>}
+        <div className="cx-bag__go" data-one={!withWallet || undefined}>
+          {withWallet && (busy === 'apple' ? <PayingWithApple /> : <ApplePay dark={dark} kind="check-out" busy={!!busy || (!all && !locked) || (!ours && !rehearsal && !locked && wallet.can === null)} onPress={() => void byWallet()} />)}
+          <button type="button" className="ui-btn cx-checkout" disabled={!!busy || (!all && !locked)} onClick={() => (locked ? onLogIn() : onStep('checkout'))}>
+            Check Out
+          </button>
+        </div>
+        {error && (
+          <p className="cx-said" role="alert">
+            {error}
+          </p>
+        )}
+        {(ours || rehearsal) && <p className="cx-demo">{DEMO_SAYS}</p>}
+      </Page>
+    )
+  }
 
+  // ---- Check Out: the form, which was the right of the page the cart and checkout shared (Dom, 8 Dec: "Check out
+  // takes you to the previously designed right side of the page (with checkout information)"), as it was, a step of
+  // its own. Its way back to the cart is the window's (the desk's bar, the phone's Back); the store's own site,
+  // which has neither, has its own
+  return (
+    <Page host={host} className="cx cx--form" busy={!!busy} heading>
+      {!host && !DESK?.cartStep && (
+        <button type="button" className="cx-back" onClick={() => onStep('bag')}>
+          ‹ Cart
+        </button>
+      )}
       <section className="cx-pay" aria-label="Payment">
         {withWallet && (
           <>
@@ -380,7 +498,7 @@ function Checkout({ lines, shop, visiting, backend, dark, host, onDone }: { line
             </fieldset>
           </>
         ) : (
-          <StripeFields stripeKey={key} rehearsal={rehearsal} backend={backend} cents={total} ships={ships} visiting={visiting} email={email} onEmail={setEmail} lines={asked} onFile={shop.member.shipTo} name={shop.member.name} take={stripe} onWhole={setStripeWhole} onDone={finish} />
+          <StripeFields stripeKey={key} rehearsal={rehearsal} backend={backend} cents={total} ships={ships} visiting={visiting} email={email} onEmail={setEmail} lines={asked} promo={sent} onFile={shop.member.shipTo} name={shop.member.name} take={stripe} onWhole={setStripeWhole} onDone={finish} />
         )}
         <button type="button" className="ui-btn cx-go" data-busy={busy === 'card' || undefined} disabled={!ready} aria-disabled={!ready || undefined} onClick={() => void pay()}>
           Pay {usd(total)}
@@ -396,8 +514,9 @@ function Checkout({ lines, shop, visiting, backend, dark, host, onDone }: { line
   )
 }
 
-/** One line of the summary. */
-function LineRow({ one }: { one: Line }) {
+/** One thing in the cart, as Apple's bag sets one out: its picture, large, at the left; its name, which one it is,
+ * and how many (a menu of counts, where more than one can be had); its price at the right, with Remove under it. */
+function BagRow({ one }: { one: Line }) {
   const { product, line } = one
   // (how many of it one order can hold: shared/rules.ts, `ordersMany`. Dom, 3 Dec, of a piece's line: "Quantity should be
   // editable here")
@@ -406,34 +525,49 @@ function LineRow({ one }: { one: Line }) {
   const name = product ? titleOf(product) : 'No longer in the store'
   const face = product ? faceOf(product) : null
   return (
-    <li className="cx-line" data-off={!one.buys || undefined}>
-      <span className="cx-pic" aria-hidden="true">
-        {face ? <img src={face.small} alt="" decoding="async" /> : product ? <KindIcon kind={product.kind} size={20} width={1.4} /> : null}
+    <li className="cx-item" data-off={!one.buys || undefined} data-line={line.product}>
+      <span className="cx-item__pic" aria-hidden="true">
+        {face ? <img src={face.small} srcSet={face.set} sizes="260px" alt="" decoding="async" /> : product ? <KindIcon kind={product.kind} size={40} width={1.2} /> : null}
       </span>
-      <span className="cx-what">
-        <b>{name}</b>
-        {which && <span className="cx-which">{which}</span>}
-        <span className="cx-qty">
-          <span>Qty {one.count}</span>
-          <span className="cx-step" role="group" aria-label={`Quantity of ${name}`}>
-            <button type="button" aria-label={`One fewer ${name}`} disabled={one.count <= 1} onClick={() => countLine(line, one.count - 1)}>
-              −
-            </button>
-            <button type="button" aria-label={`One more ${name}`} disabled={one.count >= most} onClick={() => countLine(line, one.count + 1)}>
-              +
-            </button>
-          </span>
-          <button type="button" className="cx-remove" aria-label={`Remove ${name}`} onClick={() => removeLine(line)}>
-            Remove
-          </button>
-        </span>
-        {!one.buys && <span className="cx-which cx-unavailable">{product?.priceHidden ? 'Log in to buy this' : 'Not available now'}</span>}
-      </span>
-      <span className="cx-price">{one.buys ? usd(one.cents) : ''}</span>
+      <div className="cx-item__what">
+        <h3 className="cx-item__name">{name}</h3>
+        {which && <p className="cx-item__which">{which}</p>}
+        {most > 1 ? (
+          <label className="cx-item__qty">
+            <span className="sr">Quantity of {name}</span>
+            <select value={one.count} onChange={(e) => countLine(line, Number(e.target.value))}>
+              {Array.from({ length: Math.max(most, one.count) }, (_, n) => n + 1).map((n) => (
+                <option key={n} value={n}>
+                  {n}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : (
+          <p className="cx-item__which cx-item__one">Qty 1</p>
+        )}
+        {!one.buys && <p className="cx-item__which cx-unavailable">{product?.priceHidden ? 'Log in to buy this' : 'Not available now'}</p>}
+      </div>
+      <div className="cx-item__end">
+        {one.buys && (
+          <p className="cx-item__price">
+            {one.was > 0 && (
+              <s>
+                <span className="sr">Was </span>
+                {usd(one.was)}
+              </s>
+            )}
+            <b>{usd(one.shown)}</b>
+          </p>
+        )}
+        {one.buys && one.named && <p className="cx-item__named">{one.named}</p>}
+        <button type="button" className="cx-remove" aria-label={`Remove ${name}`} onClick={() => removeLine(line)}>
+          Remove
+        </button>
+      </div>
     </li>
   )
 }
-
 /** One field of a group: what it is, said by its placeholder as Stripe's grouped fields say it (and to a screen
  * reader by its label). */
 function Field({ name, label, placeholder, value, onValue, auto, inputMode }: { name: string; label: string; placeholder?: string; value: string; onValue: (value: string) => void; auto: string; inputMode?: 'numeric' }) {
@@ -537,7 +671,7 @@ const addressOf = (value: { name?: string; address?: Record<string, string | nul
  * whole cart only when Pay is pressed, and confirmed with Stripe's pieces; the orders are the store's, once Stripe
  * says it arrived. With a build's key and none from the store (`rehearsal`), Stripe looks the card over
  * (`elements.submit()`) and that is all: nothing is confirmed or charged, and the demo's orders are placed. */
-function StripeFields({ stripeKey, rehearsal, backend, cents, ships, visiting, email, onEmail, lines, onFile: kept, name, take, onWhole, onDone }: { stripeKey: string; rehearsal: boolean; backend: Backend; cents: number; ships: boolean; visiting: boolean; email: string; onEmail: (email: string) => void; lines: CartLine[]; onFile: string; name: string; take: { current: StripeTake | null }; onWhole: (whole: boolean) => void; onDone: (placed: Placed, email: string, shipTo: string) => void }) {
+function StripeFields({ stripeKey, rehearsal, backend, cents, ships, visiting, email, onEmail, lines, promo, onFile: kept, name, take, onWhole, onDone }: { stripeKey: string; rehearsal: boolean; backend: Backend; cents: number; ships: boolean; visiting: boolean; email: string; onEmail: (email: string) => void; lines: CartLine[]; promo?: string; onFile: string; name: string; take: { current: StripeTake | null }; onWhole: (whole: boolean) => void; onDone: (placed: Placed, email: string, shipTo: string) => void }) {
   const probe = useRef<HTMLSpanElement>(null)
   const mailBox = useRef<HTMLDivElement>(null)
   const shipBox = useRef<HTMLDivElement>(null)
@@ -613,14 +747,14 @@ function StripeFields({ stripeKey, rehearsal, backend, cents, ships, visiting, e
     const shipTo = ships ? addressOf(held.current.address) : ''
     const buyer = held.current.address?.name ?? ''
     if (rehearsing) {
-      const placed = await backend.paid('demo', { product: '', lines: now.current.lines, email: mail, name: buyer, ...(shipTo ? { shipTo } : {}) })
+      const placed = await backend.paid('demo', { product: '', lines: now.current.lines, email: mail, name: buyer, ...(promo ? { promo } : {}), ...(shipTo ? { shipTo } : {}) })
       if ('error' in placed) return whyNot(placed.error)
       onDone(placed, mail, shipTo)
       return null
     }
     // The store begins the payment, for the whole cart, at its own prices; the address is on the payment itself
     // (the Address Element puts it there as `shipping`), so nothing is kept on file beforehand
-    const asked: Asked = visiting ? { product: '', lines: now.current.lines, email: mail, name: buyer, shipping: ships } : { product: '', lines: now.current.lines, receipt: mail, shipping: ships }
+    const asked: Asked = { ...(visiting ? { product: '', lines: now.current.lines, email: mail, name: buyer, shipping: ships } : { product: '', lines: now.current.lines, receipt: mail, shipping: ships }), ...(promo ? { promo } : {}) }
     const started = await backend.pay(asked)
     if ('error' in started) return whyNot(started.error)
     if (!('clientSecret' in started)) return whyNot('server')

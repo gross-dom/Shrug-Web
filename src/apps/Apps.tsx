@@ -12,6 +12,7 @@ import { openOnePager } from '../os/papers'
 import { dropOnDesk, settleDesk } from '../os/layout'
 import { hidden, inSight, placeOf, setPlace, tucked } from '../os/settings'
 import { useStore } from '../os/store'
+import { CartBadge } from '../os/CartBadge'
 import { focusWindow, openApp } from '../os/wm'
 import { openUpdates } from './Bench'
 import { folded } from './fold'
@@ -286,7 +287,10 @@ function Panel() {
               <li key={app.id}>
                 {/* (while something is being looked for, the first found is marked: it is what Return opens) */}
                 <button type="button" className="appsp__app" data-apps={app.id} data-top={(q && i === 0) || undefined} aria-label={`${app.name}${app.id === 'updates' && locked ? ', locked' : ''}`} onPointerDown={(e) => carryOut(e, app.id)} onClick={() => choose(app.id)}>
-                  <span className="appsp__icon">{icon(app.id)}</span>
+                  <span className="appsp__icon">
+                    {icon(app.id)}
+                    {app.id === 'myvip' && <CartBadge className="appsp__badge" />}
+                  </span>
                   <span className="appsp__name">{app.name}</span>
                 </button>
               </li>

@@ -177,11 +177,18 @@ async function settleCart(intent: Intent, paymentId: string, forMember?: string)
   if (!kept && shipTo && !str(member.fields[F.member.shipTo]).trim()) await keepAddress(member, shipTo).catch(() => {})
   // (the payment made their account, by the rule for one thing: nobody listed, no number, nothing ordered before but this cart)
   const account = visitor && !listed(member) && !phoneOn(member) && !orders.some((row) => list(row.fields[F.order.member]).includes(member.id) && !str(row.fields[F.order.payment]).startsWith(`${paymentId}#`)) ? { points: balance } : null
+  // (a code the cart was begun with is read from Codes again, as for one thing: each line that takes one is
+  // priced at what it leaves)
+  const entered = (intent.metadata.promo ?? '').trim()
+  const read = entered ? await promoEntered(entered, str(member.fields[F.member.email])) : null
+  const taken = read && !('error' in read) ? read : null
   const each = lines.map((line, n) => {
     const stocked = productOf(rows[n]!)
     const product = stocked && visitor ? forVisitor(stocked) : stocked
     if (!product) return null
-    const { lot, due, count } = priced(product, line)
+    const { lot: whole, count } = priced(product, line)
+    const lot = discounted(whole, taken && takesPromo(product) ? taken.promo : null)
+    const due = dueCents(lot, 0)
     const fits = wayOf(lot) === 'buy' && !product.priceHidden && !soldOut(lot) && (!product.options.length || product.options.includes(line.option ?? '')) && due > 0
     return { lot, due, count, fits, product }
   })

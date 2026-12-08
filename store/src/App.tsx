@@ -6,7 +6,7 @@ import { demo, demoAddPoints, demoPick, demoReset, demoScene, demoSetScene, demo
 import { DESK, FACE_LOOK, PER, PLAY, type Dress, type Face, type StoreInWindow } from './desk'
 import { Lock, NoCloud } from './icons'
 import { faceOf } from './pictures'
-import { CartView } from './Cart'
+import { DeskCart } from './Cart'
 import { Picture, ProductView, type Go } from './Product'
 import { Playing, Slideshow } from './Slideshow'
 import { linkTo, NAMES, ownTab, ROOM, SHELF, SOLO, tint, titleOf } from './room'
@@ -478,7 +478,7 @@ export function App() {
   if (all && place.section === 'cart') {
     // The cart (Cart.tsx): everything in it, from whichever store, for whoever is or is not logged in (a visitor
     // pays too: the payment makes their account). Its one button after paying is .VIP, viewing as who paid
-    body = <CartView shop={all} visiting={visiting} backend={backend} onPlaced={placed} onVip={() => move({ section: 'yours', product: null })} />
+    body = <DeskCart shop={all} visiting={visiting} backend={backend} onPlaced={placed} onVip={() => move({ section: 'yours', product: null })} />
   } else if (shop && visiting && place.section !== 'store') {
     body = DESK ? (
       // In a window: My VIP is a door to the desk's Log In

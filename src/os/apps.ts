@@ -194,7 +194,7 @@ export const APPS: Record<AppId, AppSpec> = {
     id: 'myvip',
     name: '.VIP',
     // (it said "Your card and orders" while it was a member's page and nothing else: that page is behind its cog now)
-    blurb: 'The store, picked for you',
+    blurb: 'Cart and checkout',
     size: fit({ w: 0.78, h: 0.95 }, { w: 960, h: 640 }, { w: 1120, h: 720 }),
     min: { w: 960, h: 640 },
     nudge: { x: -12, y: -6 },

@@ -1,4 +1,4 @@
-import { domainOf } from '../../store/shared/rules'
+import { domainOf, type Promo } from '../../store/shared/rules'
 import { account } from './account'
 import { createStore } from './store'
 
@@ -43,9 +43,15 @@ export interface ForWhom {
   as: string | null
   /** Someone logged in who pressed "Reset View": My VIP asks for an address again, as it does of anyone, until one is given. */
   afresh: boolean
+  /** A code, or a referral email, given to .VIP's "Email or Code" (Dom, 8 Dec), as the store took it: what it takes
+   * off the cart's prices (store/shared/rules.ts, `discounted`), and goes with the cart's payment, which the store
+   * reads again. None, where none was given. */
+  code: Promo | null
+  /** Which of the two was given last, which is what .VIP's bar shows: the address, or the code. */
+  last: 'email' | 'code' | null
 }
 
-const NOBODY: ForWhom = { email: null, as: null, afresh: false }
+const NOBODY: ForWhom = { email: null, as: null, afresh: false, code: null, last: null }
 /** Where it was kept across a reload until Dom's note of 2 Dec: a tab that still has it from then has it taken out,
  * so that nothing of an address is left behind in the tab's storage. */
 const KEPT_BEFORE = 'shrug:myvip-for.v1'
@@ -69,16 +75,20 @@ const keep = (next: ForWhom) => forWhom.set(next)
 /** An address given to My VIP. Says whether it was one. */
 export function giveAddress(typed: string): boolean {
   if (!wellFormed(typed)) return false
-  keep({ ...forWhom.get(), email: typed.trim().toLowerCase() })
+  keep({ ...forWhom.get(), email: typed.trim().toLowerCase(), last: 'email' })
   return true
 }
+
+/** A code (or a referral email) the store has taken, given to .VIP's "Email or Code": the cart is priced by it from
+ * now on. `shown`: it is what the bar shows (an address that is also a referral shows as the address it is). */
+export const giveCode = (promo: Promo, shown = true) => keep({ ...forWhom.get(), code: promo, ...(shown ? { last: 'code' as const } : {}) })
 
 /** "Reset View", for someone not logged in: what was given is forgotten, and My VIP asks for an address again. */
 export const forget = () => keep(NOBODY)
 
 /** "Reset View", for someone logged in: whoever it was looked at as is forgotten, and My VIP asks for an address
  * again. They are still logged in. */
-export const askAgain = () => keep({ ...forWhom.get(), as: null, afresh: true })
+export const askAgain = () => keep({ ...forWhom.get(), as: null, afresh: true, code: null, last: null })
 
 /** Someone logged in looks at My VIP as another address would, or as themselves (null). Says whether it was an
  * address. Their own address is themselves. Either way the pane, if it was asking, has its answer. */
@@ -86,7 +96,7 @@ export function lookAs(typed: string | null, mine = ''): boolean {
   if (typed === null) return (keep({ ...forWhom.get(), as: null, afresh: false }), true)
   if (!wellFormed(typed)) return false
   const as = typed.trim().toLowerCase()
-  keep({ ...forWhom.get(), as: as === mine.trim().toLowerCase() ? null : as, afresh: false })
+  keep({ ...forWhom.get(), as: as === mine.trim().toLowerCase() ? null : as, afresh: false, last: 'email' })
   return true
 }
 
@@ -107,3 +117,7 @@ account.subscribe(() => {
 
 // (.VIP closed is not put back, as every other window is: os/reopen.ts. Until 2 Dec it opened again on its pane;
 // now the address it was viewing as, given or looked as, is kept over a close, Dom's words above.)
+
+/** "Clear", in .VIP's "Email or Code" (Dom, 8 Dec): the address and the code are both forgotten. Someone logged in
+ * is themselves again (and still logged in); anyone else is nobody .VIP knows, as on a first visit. */
+export const clearView = () => keep(account.get().status === 'member' ? { ...forWhom.get(), as: null, afresh: false, code: null, last: null } : NOBODY)

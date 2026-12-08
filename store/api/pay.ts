@@ -76,6 +76,10 @@ async function forACart(body: Record<string, unknown>, email: string, who: { mem
   const lines = cartOf(body.lines)
   if (!lines) return json({ error: 'cart' }, { status: 400 })
   const products = who ? who.products : await shelvesForAVisitor()
+  // (a code or a referral email, given in .VIP's Email or Code or at checkout: it takes its share off each line
+  // that takes one, as it does off one thing bought on its own. Their own address is nobody's referral)
+  const taken = await promoEntered(body.promo, email)
+  if (taken && 'error' in taken) return json(taken, { status: 400 })
   let due = 0
   let ships = false
   const names: string[] = []
@@ -83,7 +87,9 @@ async function forACart(body: Record<string, unknown>, email: string, who: { mem
     const product = products.find((p) => p.id === line.product)
     if (!product || notOurs(product)) return json({ error: 'hidden' }, { status: 404 })
     if (wayOf(product) !== 'buy' || product.priceHidden) return json({ error: who ? 'pay' : 'anon' }, { status: who ? 400 : 401 })
-    const { lot, due: owed, count } = priced(product, line)
+    const { lot: whole, count } = priced(product, line)
+    const lot = discounted(whole, taken && takesPromo(product) ? taken.promo : null)
+    const owed = dueCents(lot, 0)
     if (who) {
       const refusal = refusalOf(who.member, lot, who.orders, { option: line.option ?? '', points: 0 })
       if (refusal) return json({ error: refusal }, { status: 400 })
@@ -105,9 +111,10 @@ async function forACart(body: Record<string, unknown>, email: string, who: { mem
   const cart = packed(lines)
   if (cart.length > 500) return json({ error: 'cart' }, { status: 400 })
   const name = names.join(', ').slice(0, 200)
+  const code = taken ? { promo: promoKey(taken.promo) } : {}
   const says = who
-    ? { member: who.row.id, email, ...receiptOf(body, email), cart, count: String(lines.length), points: '0', name, ...(onFile(shipTo) ? { shipTo } : {}) }
-    : { member: '', visitor: '1', email, buyer: text(body.name, 80), cart, count: String(lines.length), points: '0', name, shipTo }
+    ? { member: who.row.id, email, ...receiptOf(body, email), cart, count: String(lines.length), points: '0', name, ...(onFile(shipTo) ? { shipTo } : {}), ...code }
+    : { member: '', visitor: '1', email, buyer: text(body.name, 80), cart, count: String(lines.length), points: '0', name, shipTo, ...code }
   const intent = await newIntent(due, says)
   return json({ ok: true, clientSecret: intent.client_secret, payment: intent.id, cents: due }, who ? {} : { headers: { 'Set-Cookie': payCookie(intent.id) } })
 }

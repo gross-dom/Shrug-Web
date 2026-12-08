@@ -72,7 +72,9 @@ const light = (colour) => {
     }, look)
     await t.page.goto(`${BASE}?still&empty&open=vip&at=cart`, { waitUntil: 'load', timeout: 90000 })
     const cart = A.cartOf(t.page)
-    await cart.locator('.cx-line').first().waitFor({ timeout: 30000 })
+    // (.VIP opens on the cart page; Stripe's fields are on Check Out's form, a step of its own since Dom's notes of 8 Dec)
+    await cart.locator('.cx-item').first().waitFor({ timeout: 30000 })
+    await A.toCheckout(cart)
     await cart.locator('.cx-stripe[data-standin]').first().waitFor({ timeout: 20000 }).catch(() => {})
     const now = await cart.locator('.cx').evaluate((cx) => {
       const kept = window.__stripe ?? null

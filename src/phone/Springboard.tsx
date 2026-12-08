@@ -34,6 +34,7 @@ import { book, isFolder } from './apps/notes-store'
 import { dropLost, goHome, launch, launchAt, lock, pop, quit, refocus, showSpotlight, showSwitcher, sys, topOf, unlock, type PhoneApp, type Sys } from './system'
 import { clockOf, dateOf, useNow } from './time'
 import { useNewCount } from './unread'
+import { useCartCount } from '../os/vipcart'
 import { AppContext, scaleOf } from './ui'
 import { Zoom, ZOOM } from './Zoom'
 
@@ -375,9 +376,12 @@ function HomeIcon({ id }: { id: PhoneApp }) {
   useStore(looks, (s) => s)
   // The badge on Messages: the replies that have come in and not been seen yet. It ticks up as they arrive
   const unseen = useNewCount()
-  const badge = id === 'messages' ? unseen : 0
+  // (and on .VIP, what is in the cart: Dom, 8 Dec, "If you add something to your cart from anywhere, a notification
+  // button pops up on the VIP app icon instead of opening the app")
+  const inCart = useCartCount()
+  const badge = id === 'messages' ? unseen : id === 'myvip' ? inCart : 0
   return (
-    <button type="button" className="sb-icon" aria-label={`${PHONE[id].label}${badge ? `, ${badge} unread` : ''}`} onClick={() => launch(id)}>
+    <button type="button" className="sb-icon" aria-label={`${PHONE[id].label}${badge ? `, ${badge} ${id === 'myvip' ? 'in your cart' : 'unread'}` : ''}`} onClick={() => launch(id)}>
       <span className="sb-icon__tile" data-origin={iconOrigin(id)}>
         <PhoneIcon id={id} />
         {badge > 0 && (

@@ -12,7 +12,7 @@ const base = process.argv[2] || 'http://127.0.0.1:5173/'
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
   page.on('pageerror', (e) => errors.push(String(e)))
   const sleep = (ms) => page.waitForTimeout(ms)
-  const state = () => page.evaluate(() => ({ badge: document.querySelector('.sb-dock .sb-badge')?.textContent ?? null, widget: +(document.querySelector('.sb-chat__count')?.textContent?.match(/^(\d+)/)?.[1] ?? -1), label: document.querySelector('.sb-dock .sb-icon')?.getAttribute('aria-label') }))
+  const state = () => page.evaluate(() => ({ badge: document.querySelector('.sb-dock .sb-icon[aria-label^="Messages"] .sb-badge')?.textContent ?? null, widget: +(document.querySelector('.sb-chat__count')?.textContent?.match(/^(\d+)/)?.[1] ?? -1), label: document.querySelector('.sb-dock .sb-icon')?.getAttribute('aria-label') }))
   const home = async () => { await page.locator('.sb-homebar .sr-only').evaluate((el) => el.click()); await sleep(1100) }
   const front = '.sb-slot[data-front] .ios-page[data-pos="top"]'
   await page.goto(base)
@@ -52,6 +52,19 @@ const base = process.argv[2] || 'http://127.0.0.1:5173/'
   await page.locator('.sb-slot[data-front] [data-conversation="drops"]').tap(); await sleep(4200)
   const back = await page.locator(`${front} button[aria-label^="Back"]`).first().getAttribute('aria-label')
   say(/^Back\. \d+ unread$/.test(back || ''), 'inside another conversation, Back counts the replies that have come in to Testimonials', back)
+  // .VIP's icon counts what is in the cart (Dom, 8 Dec: "If you add something to your cart from anywhere, a notification
+  // button pops up on the VIP app icon instead of opening the app"), on its own, beside Messages' count
+  const vip = () => page.evaluate(() => { const icon = document.querySelector('.sb-dock .sb-icon[aria-label^=".VIP"]'); return { badge: icon?.querySelector('.sb-badge')?.textContent ?? null, label: icon?.getAttribute('aria-label') ?? null } })
+  await home()
+  say((await vip()).badge === null, 'with nothing in the cart .VIP has no badge', JSON.stringify(await vip()))
+  await page.evaluate(() => localStorage.setItem('shrug:cart.v1', JSON.stringify([{ product: 'art-2', count: 2 }])))
+  await page.evaluate(() => window.dispatchEvent(new StorageEvent('storage', { key: 'shrug:cart.v1' })))
+  await page.reload(); await page.waitForSelector('.sb-lock', { timeout: 15000 }); await page.locator('.sb-lock__hint').tap(); await sleep(900)
+  const counted = await vip()
+  say(counted.badge === '2' && /^\.VIP, 2 in your cart$/.test(counted.label ?? ''), 'with two in the cart .VIP’s icon in the Dock says 2, and so does its name to a screen reader', JSON.stringify(counted))
+  await page.evaluate(() => localStorage.setItem('shrug:cart.v1', '[]'))
+  await page.reload(); await page.waitForSelector('.sb-lock', { timeout: 15000 }); await page.locator('.sb-lock__hint').tap(); await sleep(900)
+  say((await vip()).badge === null, 'emptied, it has none again', JSON.stringify(await vip()))
   const seen = [...new Set(errors)].filter((e) => !/Failed to load resource|\[vite\]/.test(e))
   say(seen.length === 0, seen.length ? 'console errors: ' + seen.slice(0, 5).join(' | ') : 'no console errors')
   await browser.close()

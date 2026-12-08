@@ -1,297 +1,228 @@
-import { useEffect, useState } from 'react'
-import { ChevronRight, Settings } from 'lucide-react'
-import { colorOfChair } from '../../../store/shared/colors'
+import { useEffect, useRef, useState } from 'react'
+import { ChevronDown, Settings } from 'lucide-react'
 import { CartView } from '../../../store/src/Cart'
-import { catalogOf } from '../../../store/src/pictures'
-import { ESSAYS } from '../../data/essays'
-import { chairIn, paintsOf } from '../../data/workspace'
-import { account, askLogIn, refreshAccount } from '../../os/account'
+import { account, ACCOUNT_DEMO, askLogIn, refreshAccount } from '../../os/account'
 import { APPS } from '../../os/apps'
-import { formatter } from '../../os/dates'
-import { forget, forWhom, giveAddress, wellFormed } from '../../os/forwhom'
-import { backend, loadShop, useShelf, useShop, useTailored, wantShop } from '../../os/shop'
-import { createStore, useStore } from '../../os/store'
-import { pick } from '../../os/workspace'
+import { giveEmailOrCode, useGiven } from '../../os/emailorcode'
+import { clearView, giveAddress } from '../../os/forwhom'
+import { backend, loadShop, useShop, wantShop } from '../../os/shop'
+import { useStore } from '../../os/store'
+import { cartPricing, useCartCount } from '../../os/vipcart'
 import { haptic } from '../native'
-import { launchAt, leaveFor, pop, push, sys } from '../system'
+import { PhoneIcon } from '../icons'
+import { PHONE } from '../apps'
+import { launchAt, pop, push, sys, type PhoneApp } from '../system'
 import { BackButton, GlassButton, NavStack, Screen, useApp } from '../ui'
-import { BookShelf } from './Books'
 import { StoreSheets } from './Buying'
-import { cameFrom, CartButton } from './cart'
-import { Me, VipBody } from './Member'
+import { VipBody, Me } from './Member'
 import { ProductPage } from './Product'
-import { essayView, STUDIO, thingView, VIP_CART, VIP_SETTINGS } from './routes'
-import { Pieces } from './Shop'
-import { Pic, StoreCard } from './storebits'
+import { thingView, VIP_CART, VIP_SETTINGS } from './routes'
 import '../../styles/phone/shop.css'
 import '../../styles/phone/login.css'
 import '../../styles/phone/vip.css'
 
-// .VIP, on the phone (Dom, 3 Dec, of the phone: "Create the VIP app for iOS"; "Log in shouldn't show on every page,
-// just inside the VIP app"; "Pay with card should open the VIP checkout and host checkout there. We don't need
-// sign in on this screen as we want to drive them to checkout. We also don't need the store/VIP toggle, we'll
-// need a cart button top right if they keep shopping, and VIP (once it's an app) needs to have back buttons/etc
-// so that it functions properly as a checkout but also as an app").
+// .VIP, on the phone (Dom, 3 Dec, of the phone: "Create the VIP app for iOS"; and his notes of 8 Dec: "No longer
+// browse products inside the VIP app. Landing page (nothing in cart) is just Welcome to .VIP. Visit our stores to get
+// started. (three apps displayed below). No email/continue button here. Email goes into the top right… It becomes
+// Email or Code… If you add something to your cart from anywhere, a notification button pops up on the VIP app icon
+// instead of opening the app. Clicking on this loads a singular 'cart' page… At the bottom of this page is Check Out
+// with Apple Pay and Check Out buttons. Check out takes you to the previously designed right side of the page (with
+// checkout information), Apple Pay just verifies and checks out on this page").
 //
-// It is the desk's .VIP (src/apps/MyVip.tsx) as an iPhone app: a store of everything sold and read in ShrugOS,
-// for whoever is looking. The desk's one rule holds (Dom, 2 Dec: "Never let them view this experience without an
-// email"): someone logged in is their own address; someone who is not gives one (which is not logging in:
-// os/forwhom.ts) before there is a store to look at. Its screens:
+// It is the desk's .VIP (src/apps/MyVip.tsx) as an iPhone app. Its screens:
 //
-// - The pane, for someone not logged in who has given no address: "Welcome to .VIP", "Enter your email to get
-//   started." (9 Dec; .VIP's letters over "Enter your email" until then), one field,
-//   and Continue once what is typed is an address (the desk's pane, after Family's; set as the phone's own Log In
-//   is: LogIn.tsx).
-// - Its front: Read | Write | Own in one control under its name, which changes what the screen holds. Read is the
-//   Book Store's shelf (Shrug's books, then "Books we love") and Own is Own's (each piece once), the very lists
-//   those apps show (Books.tsx, Shop.tsx); Write is the essays, each opening Write on itself (Write.tsx). At its foot it says
-//   who it is "Viewing as"; someone not logged in can "Reset View", and is asked for an address again.
-//   Where the address is at a whitelisted domain that has a view (Dom, 9 Dec; store/shared/views.ts), what is
-//   tailored to it comes first, as on the desk and with no heading: in Read the books that have to do with the
-//   company; in Own the chairs in its colours, each opening WS on that chair, then the pieces that do.
-// - A thing's own page, inside (`t:art-2`): the page Read or Own shows (Product.tsx), with the way back to .VIP
-//   and the same tray to buy from.
-// - Checkout (`cart`): the store's own cart, which is its checkout (store/src/Cart.tsx: Stripe Checkout's page in
-//   the store's dress), drawn here as a screen of the app, not in a frame and not in a tab of its own. It asks
-//   nobody to log in, and it is shown whoever is or is not known (its Email field asks). Its way back is to the
-//   store it was come to from, as that was left (cart.tsx, `cameFrom`), or to the screen of .VIP's under it (the
-//   thing's page, or the front). Paid for, its
-//   receipt's "Go to my VIP" is .VIP's front, viewing as the address that paid.
+// - Its front, with nothing in the cart: "Welcome to .VIP", "Visit our stores to get started.", and the three
+//   stores' icons, Own, Read and WS, as the Home Screen draws them, each opening its app (`Welcome`).
+// - Its front, with something in the cart: the cart (store/src/Cart.tsx, drawn here as a screen of the app, in no
+//   frame): each thing large, the sums, and "Check Out with Apple Pay" and "Check Out" at its foot. Apple Pay pays
+//   there and then, and the receipt is drawn where the cart was.
+// - Check Out (`cart`): the form, a screen of its own over the cart, with the way back to it in its bar.
 // - Behind the cog, for someone logged in only: what is a member's (Member.tsx: their card, orders, address,
 //   emails, support), the one dark screen, as their card is.
 //
-// At the end of its bar: the cart's button while there is anything in the cart; then, for someone logged in, the
-// cog, and for anyone else Log In, which is offered here and nowhere else in a bar. Log In is the phone's full
-// screen (LogIn.tsx), and closes back onto the screen it was asked from.
+// At the end of its bar, "Email or Code" (`EmailOrCode`): its words on the bar's glass, and pressed, a card let
+// down under the bar with one field and Continue, as the desk's is. An email is who .VIP views as and a code is a
+// code (os/emailorcode.ts); either prices the cart at once (os/vipcart.ts, `cartPricing`), and given on the welcome
+// page it opens Own. Once one is given the bar says it, with a chevron. Then, for someone logged in, the cog; for
+// anyone else, Log In is in that card, under the field: the bar has room for one thing of words.
 //
-// What the desk's has that this has not: looking at .VIP as another address while logged in (its "Viewing as"
-// popover), and the locks on a price that an address's domain would bring. Neither is drawn on the phone yet.
+// A thing put in the cart from a store's tray ("Add to Cart", Buying.tsx) opens nothing: the count is on .VIP's icon
+// on the Home Screen and in the Dock (Springboard.tsx).
 
-type Part = 'read' | 'write' | 'own'
 const NAME = APPS.myvip.name
+/** A thing's page, which an old address of .VIP's may still name: it is shown as it was. */
 const THING = thingView('')
-
-const PARTS: { id: Part; name: string }[] = [
-  { id: 'read', name: 'Read' },
-  { id: 'write', name: 'Write' },
-  { id: 'own', name: 'Own' },
-]
-
-/** Which part the front is on: kept while a thing's page or the checkout is over it, and while another app is in front. */
-const partAt = createStore<Part>('read')
+/** The stores the welcome page leads to. */
+const STORES: PhoneApp[] = ['store', 'books', 'workspace']
 
 /** Who is logged in: their address; nobody (''); or not known yet (null). */
 const useWho = () => useStore(account, (s) => (s.status === 'member' ? s.email : s.status === 'checking' ? null : ''))
 
-/** A date as a list of documents says it: Dec 1, 2026. */
-let dayFormat: Intl.DateTimeFormat | undefined
-const dayOf = (date: string) => {
-  const day = new Date(`${date}T12:00:00`)
-  return Number.isNaN(day.getTime()) ? '' : (dayFormat ??= formatter({ day: 'numeric', month: 'short', year: 'numeric' })).format(day)
-}
-
-/** The end of .VIP's bar: the cart, and then the cog (someone logged in) or Log In (anyone else). */
-function BarEnd() {
+/** The end of .VIP's bar: Email or Code, and then the cog for someone logged in. */
+function BarEnd({ onGiven }: { onGiven?: () => void }) {
   const who = useWho()
   return (
     <>
-      <CartButton />
-      {who ? (
+      <EmailOrCode onGiven={onGiven} />
+      {who && (
         <GlassButton label="Settings: your card, orders and address" onClick={() => push(VIP_SETTINGS)}>
           <Settings size={22} strokeWidth={1.9} aria-hidden />
         </GlassButton>
-      ) : who === '' ? (
-        <GlassButton label="Log In" wide onClick={() => askLogIn()}>
-          <span className="shop-ios__login">Log In</span>
-        </GlassButton>
-      ) : null}
+      )}
     </>
   )
 }
 
-/** The pane: one address asked for, and nothing else. Giving one is not logging in, and goes straight to that
- * address's .VIP. */
-function Ask() {
+/** "Email or Code": the bar's words, and the card let down under the bar. */
+function EmailOrCode({ onGiven }: { onGiven?: () => void }) {
+  const given = useGiven()
+  const who = useWho()
+  const [open, setOpen] = useState(false)
   const [typed, setTyped] = useState('')
   const [told, setTold] = useState('')
-  const go = () => {
-    if (!giveAddress(typed)) setTold(typed.trim() ? 'That doesn’t look like an email address.' : 'Enter your email address.')
+  const [busy, setBusy] = useState(false)
+  const field = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    if (open) field.current?.focus()
+  }, [open])
+  const go = async (e: { preventDefault(): void }) => {
+    e.preventDefault()
+    if (busy) return
+    setBusy(true)
+    setTold('')
+    const got = await giveEmailOrCode(typed)
+    setBusy(false)
+    if ('said' in got) return setTold(got.said)
+    haptic()
+    setOpen(false)
+    onGiven?.()
   }
   return (
-    <form className="lt vx-ask" noValidate aria-labelledby="vx-ask-head" onSubmit={(e) => (e.preventDefault(), go())}>
-      {/* (Dom, 9 Dec: "Welcome to .VIP / Enter your email to get started… Remove VIP logo." The letters of .VIP's
-          icon stood over "Enter your email" alone. The sizes are the phone's own, as its Log In sheet has them) */}
-      <h3 className="lt-head" id="vx-ask-head">
+    <>
+      <GlassButton label={given ? `Email or Code: ${given.text}` : 'Email or Code'} wide pressed={open} className="vx-eoc" onClick={() => (haptic(), open ? setOpen(false) : (setTyped(given?.text ?? ''), setTold(''), setOpen(true)))}>
+        <span className="vx-eoc__text">{given ? given.text : 'Email or Code'}</span>
+        {given && <ChevronDown size={15} strokeWidth={2.4} aria-hidden />}
+      </GlassButton>
+      {open && (
+        <>
+          <button type="button" className="vx-eoc__veil" aria-label="Close" tabIndex={-1} onClick={() => setOpen(false)} />
+          <div className="vx-eoc__card" role="dialog" aria-label="Email or Code">
+            <form className="vx-eoc__form" noValidate onSubmit={(e) => void go(e)}>
+              <label className="lt-field" data-bad={told ? '' : undefined}>
+                <span className="sr-only">Email or code</span>
+                <input ref={field} type="text" inputMode="email" autoComplete="email" autoCapitalize="none" enterKeyHint="go" spellCheck={false} placeholder="Email or code" value={typed} aria-invalid={told ? true : undefined} aria-describedby={told ? 'vx-eoc-told' : undefined} onChange={(e) => (setTyped(e.target.value), setTold(''))} />
+              </label>
+              {told && (
+                <p className="lt-said" id="vx-eoc-told" role="alert">
+                  {told}
+                </p>
+              )}
+              <button type="submit" className="lt-go" disabled={busy || !typed.trim()}>
+                {busy ? 'One moment…' : 'Continue'}
+              </button>
+              <div className="vx-eoc__more">
+                {given && (
+                  <button type="button" onClick={() => (clearView(), setTyped(''), setOpen(false))}>
+                    Clear
+                  </button>
+                )}
+                {who === '' && (
+                  <button type="button" onClick={() => (setOpen(false), askLogIn())}>
+                    Log In
+                  </button>
+                )}
+              </div>
+              {ACCOUNT_DEMO && <p className="vx-eoc__note">Demo: nothing is sent.</p>}
+            </form>
+          </div>
+        </>
+      )}
+    </>
+  )
+}
+
+/** The welcome page: the words, and the three stores' icons, each opening its app. */
+function Welcome() {
+  return (
+    <section className="vx-hello" aria-labelledby="vx-hello-head">
+      <h3 className="lt-head" id="vx-hello-head">
         Welcome to .VIP
       </h3>
-      <p className="lt-lead">Enter your email to get started.</p>
-      <label className="lt-field" data-bad={told ? '' : undefined}>
-        <span className="sr-only">Email</span>
-        <input type="email" inputMode="email" autoComplete="email" autoCapitalize="none" enterKeyHint="go" spellCheck={false} placeholder="Email" value={typed} aria-invalid={told ? true : undefined} aria-describedby={told ? 'vx-ask-told' : undefined} onChange={(e) => (setTyped(e.target.value), setTold(''))} />
-      </label>
-      {told && (
-        <p className="lt-said" id="vx-ask-told" role="alert">
-          {told}
-        </p>
-      )}
-      <div className="lt-acts">
-        <button type="submit" className="lt-go" disabled={!wellFormed(typed)}>
-          Continue
-        </button>
-      </div>
-    </form>
-  )
-}
-
-/** Write's essays, as a list: each opens Write on itself. */
-function Essays() {
-  if (!ESSAYS.length) return <p className="st-none">No essays yet. When Shrug publishes one, it will be here to read.</p>
-  return (
-    <ol className="vx-essays">
-      {ESSAYS.map((essay) => (
-        <li key={essay.id}>
-          <button type="button" className="vx-essay" onClick={() => (haptic(), launchAt('write', [essayView(essay.id)]))}>
-            <span className="vx-essay__words">
-              <b>{essay.title}</b>
-              <small>{[essay.by, dayOf(essay.date)].filter(Boolean).join(' · ')}</small>
-            </span>
-            <ChevronRight size={17} strokeWidth={2.6} aria-hidden />
-          </button>
-        </li>
-      ))}
-    </ol>
-  )
-}
-
-/** Own, in .VIP: Own's pieces, with what is tailored to whoever is looking first: the chairs in their company's
- * colours, each by its colour's own photograph and opening WS on that chair (it is sold there), then the pieces
- * that have to do with the company, and the rest after them. */
-function OwnPart() {
-  const tailored = useTailored()
-  const chairs = useShelf('chairs')
-  const ids = tailored?.chairs ?? []
-  // (the colours as WS has them, by the store's chairs: worked out only where there is a chair to put first)
-  const paints = ids.length && chairs ? paintsOf(chairs.products).all : []
-  const lead = ids.flatMap((id) => {
-    const chair = chairs?.products.find((product) => product.id === id)
-    const paint = chair ? paints.find((one) => chairIn(chairs!.products, one)?.id === chair.id) : null
-    if (!chair || !paint) return []
-    const shot = catalogOf(paint.id)
-    const name = `WS chair in ${paint.name}`
-    const open = () => {
-      haptic()
-      pick({ id: paint.id, color: paint.color, shift: paint.shift })
-      launchAt('workspace', [STUDIO])
-    }
-    return [
-      <li key={chair.id} data-chair={chair.id}>
-        <StoreCard
-          pic={
-            shot ? (
-              <Pic src={shot.small} srcSet={shot.set} sizes="92vw" alt="" loading="lazy" decoding="async" draggable={false} style={shot.at ? { objectPosition: shot.at } : undefined} />
-            ) : (
-              <span className="st-drawn" style={{ background: colorOfChair(chair) ?? paint.color }} aria-hidden>
-                {paint.name}
+      <p className="lt-lead">Visit our stores to get started.</p>
+      <ul className="vx-hello__apps" aria-label="Our stores">
+        {STORES.map((id) => (
+          <li key={id}>
+            <button type="button" className="vx-hello__app" data-app={id} onClick={() => (haptic(), launchAt(id, []))}>
+              <span className="vx-hello__icon" aria-hidden>
+                <PhoneIcon id={id} />
               </span>
-            )
-          }
-          name={name}
-          more=". Opens WS"
-          onOpen={open}
-        />
-      </li>,
-    ]
-  })
-  return <Pieces onOpen={(id) => push(THING + id)} first={tailored?.art} lead={lead} />
+              <span className="vx-hello__name">{PHONE[id].label}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+/** The cart, as a screen of the app: the bag (on the front) or the form (Check Out), and the receipt where it was paid. */
+function Cart({ step, onStep }: { step: 'bag' | 'checkout'; onStep: (step: 'bag' | 'checkout' | 'done') => void }) {
+  const got = useShop()
+  const pricing = useStore(cartPricing, (s) => s)
+  const who = useWho()
+  /** "Go to my VIP", once it is paid for: what is theirs, behind the cog, for someone logged in; the front otherwise. */
+  const toYours = () => launchAt('myvip', who || account.get().status === 'member' ? [VIP_SETTINGS] : [])
+  if (!got) return <div className="vx-wait" aria-busy="true" aria-label="Opening the cart" />
+  return (
+    <div className="co vx-cart" data-step={step}>
+      <CartView
+        shop={got.shop}
+        visiting={got.visiting}
+        backend={backend}
+        pricing={pricing}
+        step={step}
+        onStep={onStep}
+        onLogIn={() => askLogIn()}
+        onPlaced={() => (void refreshAccount(), void loadShop())}
+        onVip={toYours}
+        host={{
+          pale: true,
+          // (.VIP views as the address that paid from now on, for someone who is not logged in: Dom, 2 Dec)
+          onPaidAs: (email) => void (got.visiting && giveAddress(email)),
+        }}
+      />
+    </div>
+  )
 }
 
 function Front() {
   const who = useWho()
-  const tailored = useTailored()
-  const given = useStore(forWhom, (s) => s.email)
-  const part = useStore(partAt, (s) => s)
-  const at = PARTS.some((one) => one.id === part) ? part : 'read'
-  // (who is logged in is not known yet: nothing is asked of them, and nothing is shown, until it is)
-  if (who === null)
+  const inCart = useCartCount()
+  // (paid for here with Apple Pay, the cart is empty and its receipt stays where it was until .VIP is left)
+  const [paid, setPaid] = useState(false)
+  const { active } = useApp()
+  useEffect(() => {
+    if (!active) setPaid(false)
+  }, [active])
+  const carting = inCart > 0 || paid
+  if (who === null && !carting)
     return (
       <Screen title={NAME} tone="plain" className="vx">
         <div className="vx-wait" aria-busy="true" aria-label={`Opening ${NAME}`} />
       </Screen>
     )
-  if (who === '' && !given)
-    return (
-      <Screen title={NAME} tone="plain" trailing={<BarEnd />} className="vx">
-        <Ask />
-      </Screen>
-    )
-  const as = who || given || ''
   return (
-    <Screen
-      title={NAME}
-      large
-      tone="grouped"
-      trailing={<BarEnd />}
-      className="st vx"
-      header={
-        // (the stores' capsule of equal parts, shop.css: the white pane under the part chosen slides to the next)
-        <div className="pd-ways vx-parts" role="tablist" aria-label={`What ${NAME} shows`} style={{ ['--ways' as string]: PARTS.length, ['--at' as string]: PARTS.findIndex((one) => one.id === at) }}>
-          {PARTS.map((one) => (
-            <button key={one.id} type="button" role="tab" id={`vx-tab-${one.id}`} aria-selected={one.id === at} aria-controls="vx-panel" onClick={() => (haptic(), partAt.set(one.id))}>
-              {one.name}
-            </button>
-          ))}
-        </div>
-      }
-    >
-      <div id="vx-panel" role="tabpanel" aria-labelledby={`vx-tab-${at}`} data-part={at}>
-        {at === 'read' ? <BookShelf onOpen={(id) => push(THING + id)} first={tailored?.books} /> : at === 'own' ? <OwnPart /> : <Essays />}
-      </div>
-      <p className="vx-as">
-        Viewing as <b>{as}</b>
-        {!who && (
-          <button type="button" onClick={() => (haptic(), forget())}>
-            Reset View
-          </button>
-        )}
-      </p>
+    <Screen title={NAME} large={carting} tone="plain" trailing={<BarEnd onGiven={carting ? undefined : () => launchAt('store', [])} />} className={`vx${carting ? ' vx-bag' : ''}`}>
+      {carting ? <Cart step="bag" onStep={(next) => (next === 'checkout' ? push(VIP_CART) : next === 'done' ? setPaid(true) : undefined)} /> : <Welcome />}
     </Screen>
   )
 }
 
-/** Checkout: the store's cart, drawn as a screen of the app. */
-function Checkout() {
-  const got = useShop()
-  const from = useStore(cameFrom, (s) => s)
-  /** "Go to my VIP", once the thing is paid for: .VIP's front. */
-  const toFront = () => (cameFrom.set(null), launchAt('myvip', []))
+/** Check Out: the form, over the cart, with the way back to it. */
+function CheckOut() {
   return (
-    <Screen
-      title="Checkout"
-      large
-      tone="plain"
-      className="vx vx-checkout"
-      // (from a store, the way back is to that store as it was left, and .VIP is then at its beginning again; come
-      // to inside .VIP, it is the screen under this one: the thing's page, or the front)
-      leading={from && from !== 'myvip' ? <BackButton label={APPS[from].name} onClick={() => (cameFrom.set(null), leaveFor(from))} /> : <BackButton label={NAME} />}
-    >
-      {!got ? (
-        <div className="vx-wait" aria-busy="true" aria-label="Opening checkout" />
-      ) : (
-        <div className="co vx-cart">
-          <CartView
-            shop={got.shop}
-            visiting={got.visiting}
-            backend={backend}
-            onPlaced={() => (void refreshAccount(), void loadShop())}
-            onVip={toFront}
-            host={{
-              pale: true,
-              // (.VIP is viewing as the address that paid from now on, for someone who is not logged in: Dom, 2 Dec)
-              onPaidAs: (email) => void (got.visiting && giveAddress(email)),
-            }}
-          />
-        </div>
-      )}
+    <Screen title="Checkout" large tone="plain" leading={<BackButton label="Cart" />} className="vx vx-checkout">
+      <Cart step="checkout" onStep={(next) => next === 'bag' && pop()} />
     </Screen>
   )
 }
@@ -324,7 +255,7 @@ export function MyVipApp() {
   }, [active, nameless])
   return (
     <>
-      <NavStack>{(view) => (view === VIP_CART ? <Checkout /> : view === VIP_SETTINGS ? <Yours /> : view?.startsWith(THING) ? <ProductPage id={view.slice(THING.length)} back={NAME} /> : <Front />)}</NavStack>
+      <NavStack>{(view) => (view === VIP_CART ? <CheckOut /> : view === VIP_SETTINGS ? <Yours /> : view?.startsWith(THING) ? <ProductPage id={view.slice(THING.length)} back={NAME} /> : <Front />)}</NavStack>
       <StoreSheets />
     </>
   )

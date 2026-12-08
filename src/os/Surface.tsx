@@ -67,6 +67,7 @@ import { createStore, useStore } from './store'
 import { setTitle } from './title'
 import { activeApp, BENCH, DESK_ICONS, leftPlaces, UP_THE_LEFT, deskHolds, deskPlaces, deskRows, deskTall, focusWindow, openApp, tileRect, turnedAway, wm } from './wm'
 import { warmStore } from './warm'
+import { CartBadge } from './CartBadge'
 import { WindowFrame } from './WindowFrame'
 
 // Everything on the desktop but its wallpaper: the menu bar, the things left
@@ -465,7 +466,10 @@ function DeskIcons() {
           if (pointer !== 'mouse' || e.detail === 0 || again) item.open()
         }}
       >
-        <span className="desk__icon">{item.icon}</span>
+        <span className="desk__icon">
+          {item.icon}
+          {item.id === 'myvip' && <CartBadge className="desk__badge" />}
+        </span>
         <span className="desk__name">{item.name}</span>
       </button>
       )}

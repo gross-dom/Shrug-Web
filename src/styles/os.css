@@ -1903,6 +1903,37 @@ html[data-wm-busy='se'] * {
   letter-spacing: -0.02em;
 }
 
+/* The same count where .VIP's icon stands on the desk, or in Apps (os/CartBadge.tsx: what is in the cart) */
+.desk__icon,
+.appsp__icon {
+  position: relative;
+}
+
+.desk__badge,
+.appsp__badge {
+  position: absolute;
+  top: 0;
+  right: 2px;
+  display: grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 11px;
+  background: #ff3b30;
+  box-shadow: 0 1px 3px rgba(60, 0, 0, 0.35);
+  color: #fff;
+  font: 600 13px/1 -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter Variable', Inter, sans-serif;
+  font-variant-numeric: tabular-nums;
+  text-shadow: none;
+  animation: badge-in 0.36s cubic-bezier(0.3, 1.5, 0.5, 1) both;
+}
+
+.appsp__badge {
+  top: -4px;
+  right: -4px;
+}
+
 @keyframes badge-in {
   from {
     opacity: 0;

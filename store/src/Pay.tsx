@@ -63,6 +63,10 @@ interface Props {
    * opening the cart's page in a tab of its own (the phone: .VIP's own checkout, in the app. Dom, 3 Dec: "Pay with
    * card should open the VIP checkout and host checkout there"). */
   onCard?: () => void
+  /** What that button says, where the page has its own words for it (the phone's tray: "Add to Cart", since Dom's
+   * notes of 8 Dec, "If you add something to your cart from anywhere, a notification button pops up on the VIP app
+   * icon instead of opening the app"). */
+  cardSays?: string
 }
 
 const WHY: Record<string, string> = {
@@ -164,7 +168,7 @@ export const appleButton = () =>
  * Apple Pay", its own focus ring), Apple's element inside it takes no pointer (app.css: a press lands on the
  * wrapper itself), and the press is heard in the capture phase, on the way down, before anything inside can stop
  * it; Enter and Space on the wrapper press it too. */
-export function ApplePay({ dark, busy, onPress }: { dark: boolean; busy: boolean; onPress: () => void }) {
+export function ApplePay({ dark, busy, onPress, kind = 'plain' }: { dark: boolean; busy: boolean; onPress: () => void; /** Apple's type of button: its mark alone, or "Check out with Apple Pay" (.VIP's cart: Dom, 8 Dec, "Check Out with Apple Pay and Check Out buttons"). */ kind?: 'plain' | 'check-out' }) {
   const [is, setIs] = useState<'coming' | 'apple' | 'words'>(() => (typeof customElements !== 'undefined' && customElements.get('apple-pay-button') ? 'apple' : 'coming'))
   const wrap = useRef<HTMLSpanElement>(null)
   /** Apple's element: inert, so that nothing inside it (Apple's own button, in its shadow root) can be reached by the
@@ -203,8 +207,8 @@ export function ApplePay({ dark, busy, onPress }: { dark: boolean; busy: boolean
   const style = dark ? 'white' : 'black'
   const off = busy || is === 'coming'
   return (
-    <span ref={wrap} className="pay-apple" role="button" tabIndex={0} aria-label="Pay with Apple Pay" aria-disabled={off || undefined} data-style={style} data-is={is} data-busy={busy || undefined}>
-      {is === 'apple' ? <apple-pay-button ref={mark} class="pay-apple__mark" buttonstyle={style} type="plain" locale="en-US" aria-hidden="true" tabIndex={-1} /> : is === 'words' ? <span aria-hidden="true">Apple Pay</span> : null}
+    <span ref={wrap} className="pay-apple" role="button" tabIndex={0} aria-label={kind === 'check-out' ? 'Check Out with Apple Pay' : 'Pay with Apple Pay'} aria-disabled={off || undefined} data-style={style} data-is={is} data-kind={kind} data-busy={busy || undefined}>
+      {is === 'apple' ? <apple-pay-button ref={mark} class="pay-apple__mark" buttonstyle={style} type={kind} locale="en-US" aria-hidden="true" tabIndex={-1} /> : is === 'words' ? <span aria-hidden="true">{kind === 'check-out' ? 'Check out with Apple Pay' : 'Apple Pay'}</span> : null}
     </span>
   )
 }
@@ -518,7 +522,7 @@ export function Pay(props: Props) {
     <div className="pay-ways" data-one={!withWallet || undefined}>
       {withWallet && <ApplePay dark={dark} busy={busy || wallet.can === null} onPress={() => void byWallet()} />}
       <button type="button" className="ui-btn sec pay-by-card" disabled={busy} onClick={byCard}>
-        Pay with card
+        {props.cardSays ?? 'Pay with card'}
       </button>
     </div>
   )

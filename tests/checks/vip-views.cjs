@@ -8,9 +8,9 @@
 // Domains): a whitelist entry's form has "First in .VIP" under it, with the company, its brand colours and
 // keywords, and what they put first shown as it is typed, each thing with why; a colour that is not one is said
 // so and cannot be saved; a product is picked by hand and taken out again; it is saved with the form and kept;
-// then .VIP, looked at as an address at that domain, has those things first with no heading over them (books in
-// Read; in Own the chairs in the brand colours, each opening WS, then the art), and as any other address has
-// nothing put first; a visitor who gives .VIP such an address is shown the same; and so is the phone's .VIP.
+// and .VIP, given an address at that domain in Email or Code, says it in its bar and shows no shelf (since Dom's
+// notes of 8 Dec .VIP shows no products: "No longer browse products inside the VIP app"; until then it put those
+// things first there, books in Read and in Own the chairs in the brand colours, then the art).
 //   node vip-views.cjs http://127.0.0.1:4306/
 const A = require('./lib.cjs')
 const BASE = process.argv[2] || A.BASE
@@ -147,105 +147,23 @@ const KEPT = 'shrug:domains-demo.v1'
   await p.locator(`${W} .wf__light[data-kind="close"]`).click().catch(() => {})
   await p.waitForTimeout(500)
 
-  // ---- .VIP, for an address at that domain
-  const settled = async () => {
-    await p.waitForSelector(`${WIN} #mv-panel :is(.mv-home:not([aria-busy]), .mv-shelf)`, { timeout: 20000 })
-    await p.waitForFunction((W) => !document.querySelector(`${W} [data-leave]`) && !document.querySelector(`${W} [data-enter]`) && !document.querySelector(`${W} #mv-panel [aria-busy], ${W} .mv-parts[aria-busy]`), WIN, { timeout: 20000 })
-    await p.waitForTimeout(250)
-  }
-  const part = async (name) => {
-    await p.locator(`${WIN} .mv-seg [data-part="${name}"]`).click()
-    await p.waitForSelector(`${WIN} #mv-panel[data-part="${name}"]`, { timeout: 10000 })
-    await settled()
-  }
-  const switchTo = async (address) => {
-    await p.locator(`${WIN} button.mv-as`).click()
-    await p.waitForSelector(`${WIN} .mv-pop input`, { timeout: 5000 })
-    await p.locator(`${WIN} .mv-pop input`).fill(address)
-    await p.keyboard.press('Enter')
-    await settled()
-    await p.waitForTimeout(500)
-  }
-  /** The part of .VIP that is showing: its lists in their order, each with what it is called and the things in it. */
-  const shelves = () =>
-    p.evaluate((W) => {
-      const lists = [...document.querySelectorAll(`${W} #mv-panel [data-shelf]`)]
-      return {
-        as: document.querySelector(`${W} button.mv-as .mv-as__who`)?.textContent ?? null,
-        lists: lists.map((list) => ({ id: list.dataset.shelf, label: list.getAttribute('aria-label'), heading: list.matches('section') ? (list.querySelector('h2, h3')?.textContent.trim() ?? null) : null, things: [...list.querySelectorAll('[data-thing]')].map((li) => ({ key: li.dataset.thing, name: li.querySelector('.mv-open')?.getAttribute('aria-label') ?? li.querySelector('.mv-open')?.textContent.trim() ?? '' })) })),
-        headings: [...document.querySelectorAll(`${W} #mv-panel :is(h1, h2, h3)`)].map((h) => h.textContent.trim()),
-      }
-    }, WIN)
+  // ---- .VIP, for an address at that domain. Since Dom's notes of 8 Dec ("No longer browse products inside the VIP
+  // app") .VIP has no shelves, so nothing is put first in it: the view is kept, and is had by the rule and the form
+  // above. What is held of .VIP here is that an address at the domain, given in Email or Code, is taken, the bar says
+  // it, and no shelf is drawn for it.
   await p.locator('.dock [data-dock-app="myvip"]').click()
-  await p.waitForSelector(`${WIN}[data-open]`, { timeout: 20000 })
-  await settled()
-  let now = await shelves()
-  const plainRead = now.lists.flatMap((list) => list.things.map((thing) => thing.key))
-  check('.VIP for someone at no whitelisted domain (the team’s own address) puts nothing first', now.as === OWNER.email && !now.lists.some((list) => list.id === 'picked') && plainRead.length > 4, JSON.stringify({ as: now.as, lists: now.lists.map((list) => `${list.id}:${list.things.length}`) }))
-  await switchTo('sam@foundersfund.com')
-  now = await shelves()
-  let first = now.lists[0]
-  const after = now.lists.slice(1).flatMap((list) => list.things.map((thing) => thing.key))
-  check('looked at as an address at the domain, Read has the books that have to do with the company first: a list of their own before the rest, called “Picked for Founders Fund” to a screen reader and with no heading over it', now.as === 'sam@foundersfund.com' && first?.id === 'picked' && first.label === 'Picked for Founders Fund' && first.heading === null && first.things[0]?.key === 'loved-zero-to-one' && !now.headings.some((h) => /picked/i.test(h)), JSON.stringify({ as: now.as, first, headings: now.headings }))
-  check('…and the rest follow as they were, none of them twice, none taken away', !after.includes('loved-zero-to-one') && [...first.things.map((thing) => thing.key), ...after].sort().join() === [...plainRead].sort().join(), JSON.stringify({ first: first.things.length, after: after.length, plain: plainRead.length }))
-  await part('own')
-  now = await shelves()
-  first = now.lists[0]
-  const rest = now.lists.slice(1).flatMap((list) => list.things.map((thing) => thing.name))
-  check('Own has first the chairs in the company’s colours, each named as a WS chair in its colour, then the piece picked for it; and the rest of the art after them, without that piece', first?.id === 'picked' && first.things.map((thing) => thing.name).slice(0, 3).join(' | ') === `WS chair in Matte Leather | WS chair in Supersonic | ${art.name}` && !rest.includes(art.name) && rest.length > 0, JSON.stringify({ first, rest: rest.length }))
-  const chairPic = await p.evaluate((W) => { const li = document.querySelector(`${W} #mv-panel [data-shelf="picked"] [data-thing]`); const img = li?.querySelector('img'); return { photo: !!img && img.complete && img.naturalWidth > 0, paint: !!li?.querySelector('.mv-paint') } }, WIN)
-  check('a chair is shown by its colour’s own photograph', chairPic.photo && !chairPic.paint, JSON.stringify(chairPic))
-  await p.locator(`${WIN} #mv-panel [data-shelf="picked"] [data-thing] .mv-open`).first().click()
-  await p.waitForFunction(() => document.querySelector('.wf[data-active]')?.dataset.app === 'workspace', null, { timeout: 15000 }).catch(() => {})
-  await p.waitForTimeout(1500)
-  const ws = await p.evaluate(() => ({ front: document.querySelector('.wf[data-active]')?.dataset.app ?? null, says: /Matte Leather/.test(document.querySelector('.wf[data-app="workspace"]')?.textContent ?? '') || [...document.querySelectorAll('.wf[data-app="workspace"] iframe')].length > 0 }))
-  check('pressed, a chair opens WS on that chair (it is sold there)', ws.front === 'workspace' && ws.says, JSON.stringify(ws))
-  await p.locator('.dock [data-dock-app="myvip"]').click(); await p.waitForTimeout(800)
-  await settled()
-  await switchTo('pat@elsewhere.test')
-  await part('read')
-  now = await shelves()
-  check('looked at as an address at no whitelisted domain, nothing is put first again', now.as === 'pat@elsewhere.test' && !now.lists.some((list) => list.id === 'picked') && now.lists.flatMap((list) => list.things.map((thing) => thing.key)).join() === plainRead.join(), JSON.stringify({ as: now.as, lists: now.lists.map((list) => `${list.id}:${list.things.length}`) }))
-  check('no errors on the desk', t.errors.length === 0, t.errors.slice(0, 3).join(' | '))
-
-  // ---- A visitor who gives .VIP an address at the domain
-  await logOut(p)
-  await p.reload(); await p.waitForTimeout(1800)
-  await p.locator('.dock [data-dock-app="myvip"]').click()
-  await p.waitForSelector(`${WIN}[data-open] .mv-ask input`, { timeout: 20000 })
-  await p.locator(`${WIN} .mv-ask input`).fill('lee@foundersfund.com')
+  await p.waitForSelector(`${WIN}[data-open] .mv-eoc`, { timeout: 20000 })
+  await p.locator(`${WIN} .mv-eoc`).click()
+  await p.locator(`${WIN} .mv-eoc__sheet input`).fill('sam@foundersfund.com')
   await p.keyboard.press('Enter')
-  await settled()
-  await p.waitForTimeout(600)
-  now = await shelves()
-  check('someone not logged in who gives .VIP an address at the domain is shown the same things first', now.lists[0]?.id === 'picked' && now.lists[0].label === 'Picked for Founders Fund' && now.lists[0].things[0]?.key === 'loved-zero-to-one', JSON.stringify(now.lists[0] ?? null))
-  await t.ctx.close()
-
-  // ---- The phone's .VIP
-  t = await A.open(browser, { device: 'iphone', base: BASE, query: 'still&open=vip', goto: false })
-  p = t.page
-  // (the demo's whitelist is this browser's: the phone is given what the desk just saved)
-  await t.ctx.addInitScript(([key, value]) => { try { if (value) window.localStorage.setItem(key, value) } catch {} }, [KEPT, kept])
-  await p.goto(`${BASE}?still&open=vip`, { waitUntil: 'load', timeout: 90000 })
-  const TOP = '.sb-slot[data-front][data-app="myvip"] .ios-page[data-pos="top"]'
-  await p.waitForSelector(`${TOP} .vx-ask input`, { timeout: 25000 })
+  await p.waitForTimeout(1200)
+  await p.locator('.dock [data-dock-app="myvip"]').click()
   await p.waitForTimeout(800)
-  await p.locator(`${TOP} .vx-ask input`).fill('sam@foundersfund.com')
-  await p.keyboard.press('Enter')
-  await p.waitForSelector(`${TOP} #vx-panel .st-card:not(.st-card--wait)`, { timeout: 25000 })
-  await p.waitForTimeout(900)
-  const phoneRead = await p.evaluate((TOP) => { const lists = [...document.querySelectorAll(`${TOP} #vx-panel ol.st-list`)]; return { first: lists[0]?.dataset.shelf ?? null, label: lists[0]?.getAttribute('aria-label') ?? null, names: [...(lists[0]?.querySelectorAll('.st-card__name') ?? [])].map((b) => b.textContent.trim()), twice: [...document.querySelectorAll(`${TOP} #vx-panel .st-card__name`)].filter((b) => b.textContent.trim() === 'Zero to One').length, heads: [...document.querySelectorAll(`${TOP} #vx-panel h2`)].map((h) => h.textContent.trim()) } }, TOP)
-  check('the phone’s .VIP, for an address at the domain: Read has the company’s books first, in a list of their own with no heading, and once', phoneRead.first === 'picked' && phoneRead.names[0] === 'Zero to One' && phoneRead.twice === 1 && !phoneRead.heads.some((h) => /picked/i.test(h)), JSON.stringify(phoneRead))
-  await p.locator(`${TOP} .vx-parts [role=tab]`, { hasText: 'Own' }).tap()
-  await p.waitForSelector(`${TOP} #vx-panel[data-part="own"] .st-card:not(.st-card--wait)`, { timeout: 25000 })
-  await p.waitForTimeout(900)
-  const phoneOwn = await p.evaluate((TOP) => ({ names: [...document.querySelectorAll(`${TOP} #vx-panel .st-card__name`)].map((b) => b.textContent.trim()), chairs: [...document.querySelectorAll(`${TOP} #vx-panel li[data-chair]`)].length, photo: (() => { const img = document.querySelector(`${TOP} #vx-panel li[data-chair] img`); return !!img && img.complete && img.naturalWidth > 0 })() }), TOP)
-  check('…and Own the chairs in its colours, then the piece picked for it, then the rest', phoneOwn.names.slice(0, 3).join(' | ') === `WS chair in Matte Leather | WS chair in Supersonic | ${art.name}` && phoneOwn.chairs === 2 && phoneOwn.names.filter((name) => name === art.name).length === 1 && phoneOwn.names.length > 3 && phoneOwn.photo, JSON.stringify(phoneOwn))
-  await p.locator(`${TOP} #vx-panel li[data-chair] .st-card`).first().tap()
-  await p.waitForTimeout(2200)
-  const phoneWs = await p.evaluate(() => ({ state: history.state?.shrug ? { app: history.state.shrug.app, top: history.state.shrug.stacks?.workspace?.at(-1) ?? null } : null, title: document.querySelector('.sb-slot[data-front][data-app="workspace"] .ios-page[data-pos="top"] h3')?.textContent.trim() ?? null }))
-  check('a chair pressed opens WS on that chair', phoneWs.state?.app === 'workspace' && phoneWs.state.top === 'studio' && phoneWs.title === 'Matte Leather', JSON.stringify(phoneWs))
-  check('no errors on the phone', t.errors.length === 0, t.errors.slice(0, 3).join(' | '))
+  const bar = await p.evaluate((W) => ({ says: document.querySelector(`${W} .mv-eoc`)?.textContent.trim() ?? null, shelves: document.querySelectorAll(`${W} :is(#mv-panel, [data-shelf], .mv-thing)`).length }), WIN)
+  check('given in .VIP’s Email or Code, an address at the domain is what its bar says; .VIP shows no shelf for it (Dom, 8 Dec: no products in .VIP)', bar.says === 'sam@foundersfund.com' && bar.shelves === 0, JSON.stringify(bar))
+  check('no errors on the desk', t.errors.length === 0, t.errors.slice(0, 3).join(' | '))
+  void kept
+  void logOut
   await t.ctx.close()
 
   await browser.close()

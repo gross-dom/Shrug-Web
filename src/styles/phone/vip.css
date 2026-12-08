@@ -623,3 +623,286 @@
     transition: none;
   }
 }
+
+/* ---- Dom's notes of 8 Dec: the welcome page, Email or Code, and the cart page ---- */
+
+/* The welcome page, with nothing in the cart: the words as the phone's Log In sets its step (login.css), and under
+   them the three stores' icons as the Home Screen draws them */
+.vx-hello {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 22px 24px 24px;
+  color: var(--label);
+  font-size: 17px;
+  letter-spacing: -0.02em;
+}
+
+.vx-hello__apps {
+  display: flex;
+  justify-content: center;
+  gap: 26px;
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.vx-hello__app {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  min-width: 72px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--label);
+  font: inherit;
+  font-size: 13px;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.vx-hello__icon {
+  display: block;
+  width: 64px;
+  height: 64px;
+  overflow: hidden;
+  border-radius: 15px;
+}
+
+.vx-hello__icon > * {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.vx-hello__app:active .vx-hello__icon {
+  opacity: 0.6;
+}
+
+/* Email or Code: its words on the bar's glass, and once given, what was given and a chevron */
+.vx-eoc {
+  max-width: 210px;
+  gap: 4px;
+  padding: 0 14px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.vx-eoc__text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vx-eoc svg {
+  flex: none;
+}
+
+/* ...and its card, let down under the bar over a veil that puts it away when pressed */
+.vx-eoc__veil {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  border: 0;
+  background: rgb(0 0 0 / 0.18);
+  pointer-events: auto;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.vx-eoc__card {
+  position: absolute;
+  top: calc(var(--status) + var(--bar) + 6px);
+  right: var(--edge);
+  left: var(--edge);
+  z-index: 1;
+  padding: 18px;
+  border-radius: 26px;
+  background: #fff;
+  box-shadow: 0 18px 50px rgb(0 0 0 / 0.22);
+  color: var(--label);
+  pointer-events: auto;
+}
+
+.vx-eoc__form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.vx-eoc__more {
+  display: flex;
+  justify-content: center;
+  gap: 18px;
+}
+
+.vx-eoc__more:empty {
+  display: none;
+}
+
+.vx-eoc__more button {
+  min-height: 36px;
+  padding: 0 8px;
+  border: 0;
+  background: none;
+  color: var(--blue);
+  font: inherit;
+  font-size: 16px;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.vx-eoc__note {
+  margin: 0;
+  color: rgb(60 60 67 / 0.56);
+  font-size: 13px;
+  text-align: center;
+}
+
+/* The cart page: its total in large words, each thing with its picture large, the sums, and the two ways to go on,
+   Apple Pay's and Check Out, one over the other the width of the page */
+.vx-cart .cx--bag {
+  gap: 22px;
+}
+
+.vx-cart .cx-bag__head {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+}
+
+.vx-cart .cx-bag {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.vx-cart .cx-item {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  gap: 6px 16px;
+  padding: 18px 0;
+  border-top: 0.5px solid var(--line);
+}
+
+.vx-cart .cx-item:last-child {
+  border-bottom: 0.5px solid var(--line);
+}
+
+.vx-cart .cx-item__pic {
+  grid-row: span 2;
+  display: grid;
+  place-items: center;
+  width: 112px;
+  height: 112px;
+  overflow: hidden;
+  border-radius: 14px;
+  background: rgb(118 118 128 / 0.08);
+  color: var(--label-2);
+}
+
+.vx-cart .cx-item__pic img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.vx-cart .cx-item__what {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.vx-cart .cx-item__name {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.vx-cart .cx-item__which,
+.vx-cart .cx-item__named {
+  margin: 0;
+  color: var(--label-2);
+  font-size: 15px;
+}
+
+.vx-cart .cx-item__qty select {
+  min-height: 34px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--field);
+  color: var(--label);
+  font: inherit;
+  font-size: 15px;
+}
+
+.vx-cart .cx-item__end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.vx-cart .cx-item__price {
+  margin: 0;
+  display: flex;
+  gap: 8px;
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+}
+
+.vx-cart .cx-item__price b {
+  font-weight: 600;
+}
+
+.vx-cart .cx-item__price s {
+  color: var(--label-2);
+}
+
+.vx-cart .cx-item__named {
+  flex-basis: 100%;
+  order: 3;
+}
+
+.vx-cart .cx-bag__go {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  --pay-tall: 50px;
+}
+
+.vx-cart .cx-bag__go .pay-apple {
+  width: 100%;
+}
+
+.vx-cart .cx-checkout {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 50px;
+  border: 0;
+  border-radius: 25px;
+  background: var(--blue);
+  color: #fff;
+  font: inherit;
+  font-size: 17px;
+  font-weight: 600;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.vx-cart .cx-checkout:active {
+  opacity: 0.7;
+}
+
+.vx-cart .cx-bag__note {
+  margin: 0;
+  color: var(--label-2);
+  font-size: 15px;
+}

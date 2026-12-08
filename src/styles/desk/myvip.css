@@ -1049,3 +1049,103 @@
 .myvip[data-look='light'] .mv-cart-btn:focus-visible {
   outline-color: #1d1d1f;
 }
+
+/* ---- The welcome page, with nothing in the cart (apps/MyVip.tsx, Welcome: Dom, 8 Dec, "Landing page (nothing in
+   cart) is just Welcome to .VIP. Visit our stores to get started. (three apps displayed below)"). The pane's own
+   words and sizes (.mv-ask, above), the line under the title saying where to go, and the three stores' icons under
+   them as the pane had its three apps over them */
+.mv-hello h1 {
+  margin-top: 0;
+}
+
+.mv-hello__apps {
+  margin-top: 34px;
+}
+
+/* ---- "Email or Code", at the bar's right end (apps/MyVip.tsx, EmailOrCode: Dom, 8 Dec, "has the same
+   functionality/design to the log in top right on the desktop"). Its words are Log In's at the menu bar's right, in
+   the bar's own ink: semibold, plain, with no box round them until they are pressed or under the pointer. Once
+   something is given it is that, with the chevron the old "Viewing as" had. The sheet it lets down is Log In's own
+   (os.css, .account), let down from its right edge */
+.mv-eoc-at {
+  position: relative;
+  min-width: 0;
+}
+
+.mv-eoc {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-height: 28px;
+  padding: 0 9px;
+  border-radius: 7px;
+  color: #f5f5f7;
+  font: 600 13px/1 inherit;
+  font-family: inherit;
+  letter-spacing: -0.006em;
+  white-space: nowrap;
+}
+
+.mv-eoc__text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mv-eoc svg {
+  flex: none;
+  color: #a1a1a8;
+}
+
+.mv-eoc[data-open] {
+  background: rgba(118, 118, 128, 0.34);
+}
+
+@media (hover: hover) {
+  .mv-eoc:hover {
+    background: rgba(118, 118, 128, 0.24);
+  }
+}
+
+.mv-eoc:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+.mv-eoc__sheet {
+  z-index: 5;
+  margin-top: 8px;
+  text-align: left;
+  letter-spacing: normal;
+  /* (its words in the sheet's own ink, not the bar's quieter grey) */
+  color: #f5f5f7;
+}
+.myvip[data-look='light'] .mv-eoc__sheet {
+  color: #1d1d1f;
+}
+.mv-eoc__sheet .account__note {
+  color: inherit;
+}
+
+.myvip[data-look='light'] .mv-eoc {
+  color: #1d1d1f;
+}
+
+.myvip[data-look='light'] .mv-eoc svg {
+  color: #6e6e73;
+}
+
+.myvip[data-look='light'] .mv-eoc[data-open] {
+  background: rgba(118, 118, 128, 0.2);
+}
+
+@media (hover: hover) {
+  .myvip[data-look='light'] .mv-eoc:hover {
+    background: rgba(118, 118, 128, 0.14);
+  }
+}
+
+.myvip[data-look='light'] .mv-eoc:focus-visible {
+  outline-color: #1d1d1f;
+}

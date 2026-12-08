@@ -11,7 +11,7 @@ import { createStore, useStore } from '../../os/store'
 import { addPhoneNext, LOGIN, LogInSheet } from '../LogIn'
 import { closeSheet, openSheet } from '../system'
 import { SheetHost, Tray } from '../ui'
-import { openCart } from './cart'
+import { haptic } from '../native'
 import { MyVipSheet } from './Member'
 import { brief, drawnOn, optionName, Thumb } from './storebits'
 import { VIP } from './Wallet'
@@ -31,9 +31,10 @@ import '../../styles/phone/shop.css'
 // pay with card buttons. Apple Pay should go straight to checkout (we don't need name/email). Pay with card should
 // open the VIP checkout and host checkout there"): its name, the thing, and the two ways to pay. Nobody is asked
 // who they are here: Apple Pay brings its own name, address and email, and goes straight through (in the demo,
-// as the wallet's sample person: store/src/Pay.tsx, `WALLET`); "Pay with card" puts the thing in the cart and
-// opens .VIP on its checkout, a screen of the app (cart.tsx, MyVip.tsx: the cart is the checkout since Dom's third
-// list of 2 Dec, and its card form is there, store/src/Cart.tsx), which asks what Stripe's page asks. A line of
+// as the wallet's sample person: store/src/Pay.tsx, `WALLET`); the other button, "Add to Cart" ("Pay with card"
+// until Dom's notes of 8 Dec: "If you add something to your cart from anywhere, a notification button pops up on the
+// VIP app icon instead of opening the app"), puts the thing in the cart and opens nothing: .VIP's icon counts it, and
+// .VIP is the cart and its Check Out (MyVip.tsx, store/src/Cart.tsx), which asks what Stripe's page asks. A line of
 // sums is shown only where there is more to say than the thing's price (shipping, or a member's price beside the
 // list price); how many, for a book, is still asked here, since Apple Pay pays for them here. Points alone ask for
 // an address only if there is none on file.
@@ -59,6 +60,16 @@ function Checkout({ product, shop, visiting, option, count: asked }: { product: 
   const many = sellsMany(product)
   /** How many of it, where it is sold in numbers: asked here, in the tray. */
   const [count, setCount] = useState(asked)
+  // "Add to Cart" puts it in the cart and opens nothing (Dom, 8 Dec: "If you add something to your cart from
+  // anywhere, a notification button pops up on the VIP app icon instead of opening the app"): the button says
+  // it is in, and the tray goes a moment later, leaving them on the page they were on. The count is on .VIP's icon
+  const [putIn, setPutIn] = useState(false)
+  useEffect(() => {
+    if (!putIn) return
+    const away = setTimeout(() => closeSheet(), 900)
+    return () => clearTimeout(away)
+  }, [putIn])
+  const added = () => (haptic(), setPutIn(true))
   /** So many of it, at its own price. */
   const whole = times(product, many ? count : 1)
   // (a code or a referral email is entered nowhere any more: Dom, 2 Dec, "Fine to kill the add a code thingy
@@ -322,7 +333,8 @@ function Checkout({ product, shop, visiting, option, count: asked }: { product: 
                 // (nobody is asked who they are in the tray: a visitor's Apple Pay brings it, and the card's page asks it)
                 onDone={finish}
                 onError={setError}
-                onCard={openCart}
+                onCard={added}
+                cardSays={putIn ? 'Added' : 'Add to Cart'}
                 pale
               />
             </div>

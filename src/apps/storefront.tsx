@@ -5,7 +5,7 @@ import { PointsMark } from '../../store/src/brand'
 import type { Desk, Dress, Room, StoreInWindow } from '../../store/src/desk'
 import { account, askLogIn, refreshAccount } from '../os/account'
 import type { AppId } from '../os/apps'
-import { CART_PAGE, knock, SETTINGS_PAGE } from '../os/doors'
+import { knock, SETTINGS_PAGE } from '../os/doors'
 import { launchApp } from '../os/launch'
 import { checkingOut, lastAnswer, loadShop, looked } from '../os/shop'
 import { useStore } from '../os/store'
@@ -13,6 +13,7 @@ import { focusApp, wm } from '../os/wm'
 import { forWhom, giveAddress, lookAs } from '../os/forwhom'
 import { cartLines } from '../../store/src/cart'
 import { postToShrug } from '../phone/apps/outbox'
+import { cartPricing, cartStep } from '../os/vipcart'
 
 // The store's own pages, in a frame, for whichever of the desk's windows sells something.
 //
@@ -75,29 +76,37 @@ const desk: Desk = {
     return now.status === 'member' ? now.email : forWhom.get().email
   },
   ask: (fields) => postToShrug(fields),
-  // The cart (store/src/cart.ts, Cart.tsx: Dom, 2 Dec, "clicking 'Own' or 'Buy' adds it to cart within the VIP
-  // app. This should automatically open the VIP app 'cart'"): .VIP's window, in front, on its cart, whoever is or is
-  // not known to it. (Counted, os/shop.ts: a checkout begun, of the thing just put in it. A phone's store is the
-  // phone's own, and buys in its tray: src/phone/apps/Buying.tsx)
+  // The cart (store/src/cart.ts, Cart.tsx): something has just been put in it. Until 8 Dec that opened .VIP's window
+  // on its cart (Dom, 2 Dec: "This should automatically open the VIP app 'cart'"); now nothing opens, and .VIP's icon
+  // counts what is in it instead (Dom, 8 Dec: "If you add something to your cart from anywhere, a notification button
+  // pops up on the VIP app icon instead of opening the app": os/vipcart.ts, `useCartCount`, os/Dock.tsx). The page
+  // that put it there says so at its own button (Product.tsx). (Counted, os/shop.ts: a checkout begun, of the thing
+  // just put in it. A phone's store is the phone's own, and buys in its tray: src/phone/apps/Buying.tsx)
   cart: () => {
     const last = cartLines().at(-1)
     if (last) checkingOut(last.product)
-    knock('myvip', CART_PAGE)
-    launchApp('myvip')
+    // (a receipt still in .VIP's window is for a cart that is gone: the new one is the cart's own page)
+    if (cartStep.get() === 'done') cartStep.set('bag')
   },
+  // What .VIP's cart is priced by, and where it is (os/vipcart.ts): the cart's page follows both
+  pricing: cartPricing,
+  cartStep,
   // The address that has just paid for the cart is the one .VIP views as from now on ("auto selects the email
   // address"), kept as .VIP keeps the address it is given (os/forwhom.ts): for someone not logged in, as the
   // address they gave it (their payment makes their account, and they are logged in to it). Someone logged in
   // paid as themselves, wherever their receipt went and whoever .VIP was being looked at as: it is themselves
   // again, where their order is (Dom, 3 Dec, of who .VIP is viewing as after checking out. Until then .VIP was
   // left looking as the address typed in Email, which for someone logged in is only where the receipt goes).
-  // With `open`, "Go to my VIP": .VIP's window on its Read part
+  // With `open`, "Go to my VIP": .VIP's window on what is theirs, behind its cog, where the order is (it was its
+  // Read part until 8 Dec, when .VIP stopped showing the stores' things: Dom, "No longer browse products inside the
+  // VIP app"). Their payment has logged them in, so the cog is theirs
   viewAs: (email, open) => {
     const now = account.get()
     if (now.status === 'member') lookAs(null)
     else giveAddress(email)
     if (open) {
-      knock('myvip', 'read')
+      cartStep.set('bag')
+      knock('myvip', SETTINGS_PAGE)
       launchApp('myvip')
     }
   },

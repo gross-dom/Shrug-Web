@@ -270,6 +270,15 @@ export function ProductView({ shop, visiting, product, onWay, phone, backend, go
   const ownName = useRef(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  /** It has just been put in the cart, in a window of the desk, where nothing else opens to say so (Dom, 8 Dec:
+   * "If you add something to your cart from anywhere, a notification button pops up on the VIP app icon instead of
+   * opening the app"): the button says "Added" for a moment, and a screen reader is told where it went. */
+  const [added, setAdded] = useState(0)
+  useEffect(() => {
+    if (!added) return
+    const back = setTimeout(() => setAdded(0), 1800)
+    return () => clearTimeout(back)
+  }, [added])
   /** Which of its pictures is on show. */
   const [seen, setSeen] = useState(0)
   const swipe = useRef<number | null>(null)
@@ -698,6 +707,7 @@ export function ProductView({ shop, visiting, product, onWay, phone, backend, go
   const toCart = () => {
     setError('')
     if (!addToCart({ product: product.id, ...(option ? { option } : {}), count: cartCount })) go({ view: 'cart' })
+    else setAdded(Date.now())
   }
   const checkOut = () => {
     setError('')
@@ -753,9 +763,16 @@ export function ProductView({ shop, visiting, product, onWay, phone, backend, go
     // (an art piece's is the plain white button the desk has elsewhere, WS's Learn More: app.css, .ui-btn.plain. Dom, 1 Dec, late)
     // (and a chair's is it too, where it was the store's grey glass one: Dom, 3 Dec, "Make sure the buy button in the WS
     // app matches the white button elsewhere")
-    <button type="button" className={`ui-btn${art || ((shelfBook || chair) && !phone) ? ' plain' : ''}${button.off ? ' off' : ''}`} data-busy={busy || undefined} disabled={button.off || busy} onClick={button.act}>
-      {button.text}
-    </button>
+    <>
+      <button type="button" className={`ui-btn${art || ((shelfBook || chair) && !phone) ? ' plain' : ''}${button.off ? ' off' : ''}`} data-busy={busy || undefined} data-added={(added && button.act === toCart) || undefined} disabled={button.off || busy} onClick={button.act}>
+        {added && button.act === toCart ? 'Added' : button.text}
+      </button>
+      {added > 0 && (
+        <span className="sr" role="status">
+          Added to your cart in .VIP
+        </span>
+      )}
+    </>
   )
   const caption = elsewhere ? '' : way !== 'buy' && asked ? `${way === 'request' ? 'We’ll write to you about it.' : 'We’ll let you know when it’s ready.'} It is kept in .VIP for you.` : ''
   // A pre-order says when it is sent, where Shrug has said. One with a price is paid for now, so it is not

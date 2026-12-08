@@ -12,6 +12,7 @@ import { looks } from './looks'
 import { hidden, inSight, tucked } from './settings'
 import { Own } from './icons-2002'
 import { useStore } from './store'
+import { useCartCount } from './vipcart'
 import { activeApp, closeApp, focusApp, focusWindow, minimizeApp, openApp, wm } from './wm'
 
 // The Dock: one icon per app, a dot under the ones that are open, a hop when
@@ -122,6 +123,10 @@ export function Dock() {
   useStore(looks, (s) => s)
   const named = (id: AppId) => (id === 'folder' && folderName ? folderName : id === 'room' && roomName ? roomName : id === 'made' && madeName ? madeName : nameThen(id, APPS[id].name, then))
   const unread = useNewReplies()
+  // (and .VIP counts what is in the cart, as an app counts what it has waiting: Dom, 8 Dec, "If you add something to
+  // your cart from anywhere, a notification button pops up on the VIP app icon instead of opening the app")
+  const inCart = useCartCount()
+  const countOf = (as: AppId) => (as === 'messages' ? unread : as === 'myvip' && !then ? inCart : 0)
   const shelf = useRef<HTMLDivElement>(null)
   const [hopping, setHopping] = useState<AppId | null>(null)
   const frame = useRef(0)
@@ -249,7 +254,7 @@ export function Dock() {
         data-open={open.includes(as) || undefined}
         aria-current={active === as || undefined}
         data-hop={hopping === as || undefined}
-        aria-label={`${named(as)}: ${APPS[as].blurb}${as === 'messages' && unread ? `, ${unread} unread` : ''}`}
+        aria-label={`${named(as)}: ${APPS[as].blurb}${as === 'messages' && unread ? `, ${unread} unread` : as === 'myvip' && countOf(as) ? `, ${countOf(as)} in your cart` : ''}`}
         aria-haspopup="menu"
         aria-expanded={menu?.id === as || undefined}
         onPointerDown={(e) => drag(e, id)}
@@ -267,9 +272,9 @@ export function Dock() {
         </span>
         <span className="dock__icon">
           <AppIcon id={as} />
-          {as === 'messages' && unread > 0 && (
-            <span className="dock__badge" data-digits={String(unread).length} aria-hidden>
-              {unread}
+          {countOf(as) > 0 && (
+            <span className="dock__badge" data-digits={String(countOf(as)).length} aria-hidden>
+              {countOf(as)}
             </span>
           )}
         </span>

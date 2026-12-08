@@ -70,8 +70,8 @@ exports.DOCK = [
   // (ArtStore and Books are Own and Read on today's desk and phone: Dom, 30 Nov. 2002 keeps their old names)
   ['store', 'Own', 'Art for your walls'],
   ['books', 'Read', 'Books from Shrug'],
-  // (My VIP is a store picked for whoever is looking since 1 Dec, with their card and orders behind its cog)
-  ['myvip', '.VIP', 'The store, picked for you'],
+  // (.VIP is the cart since 8 Dec, with Email or Code at its top right and the card and orders behind its cog)
+  ['myvip', '.VIP', 'Cart and checkout'],
 ]
 exports.DOCK_IDS = exports.DOCK.map(([id]) => id)
 
@@ -409,7 +409,7 @@ exports.state = (page) =>
     n: history.state?.n,
     locked: !!document.querySelector('.sb-lock:not([data-leaving])'),
     front: document.querySelector('.sb-slot[data-front]')?.getAttribute('data-app') ?? null,
-    badge: document.querySelector('.sb-dock .sb-badge')?.textContent ?? null,
+    badge: document.querySelector('.sb-dock .sb-icon[aria-label^="Messages"] .sb-badge')?.textContent ?? null,
   }))
 
 /** The iPhone's every screen: [name, app, stack, sheet]. */
@@ -517,22 +517,36 @@ exports.ADDRESS_LINES = 'Riley Chen\n1 Example St\nSan Francisco, CA 94110'
  * and Pre-order leads since Dom's third list of 2 Dec ("clicking 'Own' or 'Buy' adds it to cart within the VIP app.
  * This should automatically open the VIP app 'cart'"). `page` is the desk's page. */
 exports.cartOf = (page) => page.frameLocator('.wf[data-app="myvip"] .mv-cart iframe.storewin__frame')
-/** Presses a product's button to buy it (store/src/Product.tsx): Own, Buy or Pre-order puts it in the cart, and the
- * desk opens .VIP's window, in front, on its cart; this waits for the cart's page to have it, and gives back the
- * cart's frame (`A.cartOf`). `frame` is the store's frame (a FrameLocator) whose page's button is pressed. */
+/** Presses a product's button to buy it (store/src/Product.tsx): Own, Buy or Pre-order puts it in the cart. Since
+ * Dom's notes of 8 Dec ("If you add something to your cart from anywhere, a notification button pops up on the VIP
+ * app icon instead of opening the app") nothing opens: this waits for the count on .VIP's icon in the Dock, then
+ * opens .VIP there, waits for its cart page (store/src/Cart.tsx, the bag) to have it, and gives back the cart's
+ * frame (`A.cartOf`). `frame` is the store's frame (a FrameLocator) whose page's button is pressed. `A.toCheckout`
+ * goes on to the form. */
 exports.buy = async (frame) => {
   const page = frame.owner().page()
   const before = await page.evaluate(() => { try { return JSON.parse(localStorage.getItem('shrug:cart.v1') ?? '[]').reduce((n, line) => n + line.count, 0) } catch { return 0 } })
   const row = frame.locator('.ui-own .ui-btn')
   await ((await row.count()) ? row : frame.locator('.ui-col .ui-btn')).first().click()
   await page.waitForFunction((had) => { try { return JSON.parse(localStorage.getItem('shrug:cart.v1') ?? '[]').reduce((n, line) => n + line.count, 0) > had } catch { return false } }, before, { timeout: 10000 })
-  const cart = exports.cartOf(page)
-  await cart.locator('.cx-line').first().waitFor({ timeout: 20000 })
-  // (on the desk, .VIP's window has finished opening too. The cart's page is kept once it has been drawn, and
-  // the second time it has its line before the window has stopped moving: a press on the window's close light
-  // while it is still on its way lands where the light was)
-  if (await page.locator('.wf[data-app="myvip"]').count()) await page.waitForSelector('.wf[data-app="myvip"][data-open]:not([data-phase])', { timeout: 10000 }).catch(() => {})
-  return cart
+  await exports.openCart(page)
+  return exports.cartOf(page)
+}
+/** Opens .VIP from its icon in the Dock, on its cart, and waits for the cart's page to have its lines and the
+ * window to have stopped moving (a press on the window's close light while it is still on its way lands where the
+ * light was). */
+exports.openCart = async (page) => {
+  await page.waitForSelector('.dock [data-dock-app="myvip"] .dock__badge', { timeout: 10000 })
+  await page.locator('.dock [data-dock-app="myvip"]').click()
+  await exports.cartOf(page).locator('.cx-item').first().waitFor({ timeout: 20000 })
+  await page.waitForSelector('.wf[data-app="myvip"][data-open]:not([data-phase])', { timeout: 10000 }).catch(() => {})
+}
+/** From the cart page, "Check Out" (Dom, 8 Dec: "Check out takes you to the previously designed right side of the
+ * page"): the form, where the card is taken. `cart` is the cart's frame. */
+exports.toCheckout = async (cart) => {
+  if (await cart.locator('.cx-pay').count()) return
+  await cart.locator('.cx-checkout').click()
+  await cart.locator('.cx-pay').waitFor({ timeout: 10000 })
 }
 /** A product's row as it stands (Product.tsx: a piece's, a book's or a chair's price and how it stands, with its
  * button beside it), for `frame.locator('.ui-own').first().evaluate(A.row)`: what it says and its button, whether that
@@ -554,6 +568,7 @@ exports.PAYER = 'payer@example.test'
 /** Types an address in the cart's Shipping address fields: the checks' own, with whatever parts are given in place
  * of its own. `cart` is the cart's frame (`A.cartOf`, `A.buy`), or a page whose own cart it is. */
 exports.address = async (cart, parts = {}) => {
+  await exports.toCheckout(cart)
   const to = { ...exports.ADDRESS, ...parts }
   for (const [field, typed] of [['name', to.name], ['address-line1', to.line1], ['address-line2', to.line2], ['city', to.city], ['postal-code', to.zip]]) await cart.locator(`.cx-pay input[name="${field}"]`).fill(typed)
   await cart.locator('.cx-pay select[name="state"]').selectOption(to.state)
@@ -562,6 +577,8 @@ exports.address = async (cart, parts = {}) => {
  * where it begins empty), where it goes for a posted thing (the checks' own address, where its fields are empty),
  * the test card it begins with, and Pay; and waits for the receipt, "It’s yours.". Gives back the receipt's words. */
 exports.card = async (cart, email) => {
+  await cart.locator('.cx-checkout, .cx-pay').first().waitFor({ timeout: 20000 })
+  await exports.toCheckout(cart)
   const mail = cart.locator('.cx-pay input[name="email"]')
   await mail.waitFor({ timeout: 20000 })
   if (email !== undefined) await mail.fill(email)
@@ -607,14 +624,21 @@ exports.said = (el) => {
 exports.checkout = (main) => {
   const text = (el) => el?.innerText.replace(/\s*\n\s*/g, ' | ').trim() ?? null
   const shown = (el) => el.getClientRects().length > 0
-  const sum = main.querySelector('.cx-sum')?.getBoundingClientRect()
+  const sum = main.querySelector('.cx-bag__sums')?.getBoundingClientRect()
   const pay = main.querySelector('.cx-pay')?.getBoundingClientRect()
   const boxes = [...main.querySelectorAll('.cx-group')]
   const go = main.querySelector('.cx-go')
   const apple = main.querySelector('.cx-pay .pay-apple')
   return {
     empty: text(main.querySelector('.cx-empty')),
-    lines: [...main.querySelectorAll('.cx-line')].map((li) => ({ name: text(li.querySelector('.cx-what b')), which: text(li.querySelector('.cx-which:not(.cx-unavailable)')), qty: text(li.querySelector('.cx-qty > span')), price: text(li.querySelector('.cx-price')), fewer: !li.querySelector('.cx-step button:first-child')?.disabled, more: !li.querySelector('.cx-step button:last-child')?.disabled, picture: !!li.querySelector('.cx-pic img'), off: li.hasAttribute('data-off') })),
+    // (the cart page's lines, each with its picture large, its name, which one, a list for how many where it can be
+    // more than one, its price, and Remove. Dom, 8 Dec: "a singular 'cart' page, with larger image visuals")
+    lines: [...main.querySelectorAll('.cx-item')].map((li) => ({ name: text(li.querySelector('.cx-item__name')), which: text(li.querySelector('.cx-item__which:not(.cx-unavailable):not(.cx-item__one)')), qty: li.querySelector('.cx-item__qty select') ? `Qty ${li.querySelector('.cx-item__qty select').value}` : text(li.querySelector('.cx-item__one')), most: li.querySelector('.cx-item__qty select')?.options.length ?? 1, price: text(li.querySelector('.cx-item__price b')), was: text(li.querySelector('.cx-item__price s')), named: text(li.querySelector('.cx-item__named')), picture: !!li.querySelector('.cx-item__pic img'), pictureWide: Math.round(li.querySelector('.cx-item__pic')?.getBoundingClientRect().width ?? 0), off: li.hasAttribute('data-off') })),
+    head: text(main.querySelector('.cx-bag__head')),
+    // (the step is the page's own class: the page may be what was handed in, or hold it)
+    step: main.closest('.cx--bag') || main.querySelector('.cx--bag') ? 'bag' : main.closest('.cx--form') || main.querySelector('.cx--form') ? 'checkout' : main.closest('.cx--done') || main.querySelector('.cx-done') ? 'done' : null,
+    goes: [...main.querySelectorAll('.cx-bag__go > *')].map((el) => el.querySelector('apple-pay-button') ? `Apple Pay ${el.querySelector('apple-pay-button').getAttribute('type')}` : el.getAttribute('aria-label') ?? el.textContent.trim()),
+    back: text(main.querySelector('.cx-back')),
     sums: Object.fromEntries([...main.querySelectorAll('.cx-sums > div')].map((row) => [text(row.querySelector('dt')), text(row.querySelector('dd'))])),
     totalStronger: (() => { const t = main.querySelector('.cx-sums .cx-total dt'); const s = main.querySelector('.cx-sums > div:first-child dt'); return !!t && !!s && Number(getComputedStyle(t).fontWeight) > Number(getComputedStyle(s).fontWeight) })(),
     columns: sum && pay ? (pay.left >= sum.right - 1 ? 'side by side' : pay.top >= sum.bottom - 1 ? 'summary first' : 'overlapping') : null,

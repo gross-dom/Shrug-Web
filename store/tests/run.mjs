@@ -1463,6 +1463,17 @@ check('the standard card is called VIP, and a metal one its metal and VIP (the b
   check('asked again, by Stripe’s webhook or by the page, it is the same orders, and no second receipt for either', ordersOf(vis.body.payment).length === 2 && again.body.orders?.map((o) => o.reference).join() === handed.body.orders.map((o) => o.reference).join() && made.every((o) => mail.filter((m) => m.text.includes(o.fields[F.order.reference])).length === 1), JSON.stringify(again.body))
   check('nobody else’s browser is handed them', (await call('nobody3', 'order', 'POST', { payment: vis.body.payment })).status === 401)
 
+  // (Dom, 8 Dec: an Email or Code given on .VIP's cart page "will automatically change the prices": the cart
+  // is begun with the code, which takes its share off each line, and is read again when the orders are made)
+  const coded = await call('cartcode', 'pay', 'POST', { lines, email: 'cody@example.test', name: 'Cody Code', shipping: true, promo: 'vip10' })
+  const ci = intents.get(coded.body.payment)
+  check('a cart begun with a code is one payment at what the code leaves each line: $135 and $5 to send it, and two books at $36', coded.body.ok && coded.body.cents === 21200 && ci?.metadata.promo === 'VIP10', JSON.stringify([coded.body, ci?.metadata]))
+  check('a cart with a code that is not Shrug’s is refused, and no payment begun', (await call('cartcode2', 'pay', 'POST', { lines, email: 'cody@example.test', shipping: true, promo: 'NOPE99' })).body.error !== undefined)
+  Object.assign(ci, { status: 'succeeded', amount_received: 21200, shipping: { name: 'Cody Code', address: { line1: '8 Example Lane', city: 'Austin', state: 'TX', postal_code: '78701', country: 'US' } } })
+  await call('cartcode', 'order', 'POST', { payment: coded.body.payment })
+  const codedMade = ordersOf(coded.body.payment)
+  check('paid, each order of it is at what the code left it, and stands: nothing for Shrug to look at', codedMade.length === 2 && codedMade[0].fields[F.order.paid] === 140 && codedMade[1].fields[F.order.paid] === 72 && codedMade.every((o) => o.fields[F.order.status] === 'Paid'), JSON.stringify(codedMade.map((o) => o.fields)))
+
   // A member's cart: at their own price, to their own address on file, the receipt where the cart's email says
   const leeRow = rowFor('lee@example.test')
   const onFileBefore = leeRow.fields[M.shipTo]

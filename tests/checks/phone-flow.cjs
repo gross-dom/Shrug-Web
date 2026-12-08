@@ -38,7 +38,7 @@ const out = path.join(__dirname, '..', 'audit', 'shots')
     stack: history.state?.shrug?.stacks ?? null,
     sheet: history.state?.shrug?.sheet ?? null,
     n: history.state?.n,
-    badge: document.querySelector('.sb-dock .sb-badge')?.textContent ?? null,
+    badge: document.querySelector('.sb-dock .sb-icon[aria-label^="Messages"] .sb-badge')?.textContent ?? null,
     replies: +(document.querySelector('.sb-chat__count')?.textContent?.match(/^(\d+)/)?.[1] ?? -1),
   }))
   // (from the home indicator itself, ten points up from the foot: a touch has a size, and one whose edge runs

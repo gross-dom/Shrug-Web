@@ -133,21 +133,23 @@ const FACE_IDS = [...require('fs').readFileSync(path.join(__dirname, '../../stor
   const made = await page.evaluate((sel) => ({ name: document.querySelector(`${sel} .wsp-info h3`)?.textContent, tags: [...document.querySelectorAll(`${sel} .wsp-tag`)].map((t) => t.textContent).join(), dots: document.querySelectorAll(`${sel} .wsp-dot`).length, sheet: document.querySelectorAll('.ios-sheet:not([data-closing])').length }), top('workspace'))
   say(made.name === 'Championship Green' && /Made to Order/.test(made.tags) && made.dots === 10 && made.sheet === 0, 'one picked there is the studio’s, made to order, and is added to the row of dots', JSON.stringify(made))
   say((await page.locator(`${top('workspace')} .wsp-buy`).innerText()).trim() === 'Order', 'a color that is made to order has Order for its button, for a visitor too')
-  // Log In is in .VIP's bar, and in no other (Dom, 3 Dec, of the phone: "Log in shouldn't show on every page, just inside
+  // Log In is in .VIP's bar (in Email or Code's card, since Dom's notes of 8 Dec), and in no other (Dom, 3 Dec, of the phone: "Log in shouldn't show on every page, just inside
   // the VIP app… Log in experience should be a full screen experience to make it more seamless that takes the user back
   // to the screen they were initially at"). .VIP is an app of the phone's now ("Create the VIP app for iOS")
   await arrive('vip')
-  const pane = await page.evaluate((sel) => ({ ask: document.querySelectorAll(`${sel} .vx-ask`).length, head: document.querySelector(`${sel} .vx-ask .lt-head`)?.textContent, parts: document.querySelectorAll(`${sel} .vx-parts`).length }), top('myvip'))
-  say((await st())?.app === 'myvip' && pane.ask === 1 && pane.head === 'Welcome to .VIP' && pane.parts === 0 && (await bar('myvip')).join() === 'Home Screen,Log In', '.VIP, to a visitor, is the one pane that asks for an email, with the way back to the Home Screen and Log In in its bar', JSON.stringify({ pane, bar: await bar('myvip') }))
-  await page.locator(`${top('myvip')} .ios-bar button[aria-label="Log In"]`).tap(); await sleep(1100)
+  const pane = await page.evaluate((sel) => ({ head: document.querySelector(`${sel} .vx-hello .lt-head`)?.textContent, lead: document.querySelector(`${sel} .vx-hello .lt-lead`)?.textContent, fields: document.querySelectorAll(`${sel} input`).length, parts: document.querySelectorAll(`${sel} .vx-parts`).length }), top('myvip'))
+  say((await st())?.app === 'myvip' && pane.head === 'Welcome to .VIP' && pane.lead === 'Visit our stores to get started.' && pane.fields === 0 && pane.parts === 0 && (await bar('myvip')).join() === 'Home Screen,Email or Code', '.VIP, to a visitor with nothing in the cart, is the welcome page, with no field (Dom, 8 Dec); its bar has the way back to the Home Screen and Email or Code', JSON.stringify({ pane, bar: await bar('myvip') }))
+  // (Log In is in Email or Code's card: the bar has room for one button of words)
+  await page.locator(`${top('myvip')} .vx-eoc`).tap(); await sleep(500)
+  await page.locator(`${top('myvip')} .vx-eoc__more button`, { hasText: 'Log In' }).tap(); await sleep(1100)
   const asked = await page.evaluate(() => { const cover = document.querySelector('.ios-sheet.ios-cover'); const panel = cover?.querySelector('.ios-sheet__panel')?.getBoundingClientRect(); const stage = document.querySelector('.ph')?.getBoundingClientRect(); return { sheet: cover?.getAttribute('aria-label'), detent: cover?.getAttribute('data-detent'), head: cover?.querySelector('.lt-head')?.textContent, lead: cover?.querySelector('.lt-lead')?.textContent, ready: document.activeElement?.tagName === 'INPUT' && !!document.activeElement.closest('.lt-field'), asks: document.activeElement?.getAttribute('inputmode'), covers: !!panel && !!stage && Math.abs(panel.left - stage.left) <= 1 && Math.abs(panel.top - stage.top) <= 1 && Math.abs(panel.right - stage.right) <= 1 && Math.abs(panel.bottom - stage.bottom) <= 1, close: !!cover?.querySelector('button[aria-label="Close"]'), trays: document.querySelectorAll('.ios-sheet.ios-tray').length, state: history.state?.shrug?.sheet } })
   say(asked.sheet === 'Log in' && asked.detent === 'full' && asked.head === 'Welcome to Shrug VIP' && !/enquire/i.test(`${asked.head} ${asked.lead ?? ''}`) && asked.ready && asked.asks === 'email' && asked.covers && asked.close && asked.trays === 0 && asked.state === 'login', 'Log In, in .VIP’s bar, brings up the phone’s own Log In over the whole screen, from edge to edge, with its field ready to type in and an x to put it away; it is no tray at the screen’s foot any more, and nothing in it says "to enquire"', JSON.stringify(asked))
   const before = tabs()
   const steps = await logIn('pat.phone@example.com', 'Pat Phone')
   s = await st()
-  const backIn = await page.evaluate((sel) => ({ sheets: document.querySelectorAll('.ios-sheet:not([data-closing])').length, title: document.querySelector(`${sel} .ios-large`)?.textContent, parts: [...document.querySelectorAll(`${sel} .vx-parts [role=tab]`)].map((t) => `${t.textContent}${t.getAttribute('aria-selected') === 'true' ? '*' : ''}`), ask: document.querySelectorAll(`${sel} .vx-ask`).length }), top('myvip'))
+  const backIn = await page.evaluate((sel) => ({ sheets: document.querySelectorAll('.ios-sheet:not([data-closing])').length, head: document.querySelector(`${sel} .vx-hello .lt-head`)?.textContent ?? null }), top('myvip'))
   say(steps.join(' > ') === 'Check your inbox > Email confirmed > Enter the code > What’s your name?' && backIn.sheets === 0 && tabs() === before && s?.sheet === null && s?.app === 'myvip' && s?.stacks?.myvip?.length === 0, 'an address nobody has is asked for the six digits its inbox was sent, then a number and its six digits, and a name, all on that one screen, which then goes: nobody is sent to another page, and they are back on the screen they asked from, .VIP’s', JSON.stringify({ steps: steps.join(' > '), app: s?.app, backIn }))
-  say(backIn.ask === 0 && backIn.title === '.VIP' && backIn.parts.join() === 'Read*,Write,Own' && (await bar('myvip')).join() === 'Home Screen,Settings: your card, orders and address', 'logged in, .VIP is theirs: Read, Write and Own in one switch at its head, and at the end of its bar a cog, where Log In was', JSON.stringify({ backIn, bar: await bar('myvip') }))
+  say(backIn.head === 'Welcome to .VIP' && (await bar('myvip')).join() === 'Home Screen,Email or Code,Settings: your card, orders and address', 'logged in, .VIP’s bar has a cog at its end, after Email or Code', JSON.stringify({ backIn, bar: await bar('myvip') }))
   // (Dom, 1 Dec: "Remove emojis from sign up flow. Just have them enter a name and randomly choose an emoji")
   const given = await page.evaluate(() => Object.values(JSON.parse(localStorage.getItem('shrug:account-demo.v2')).rows).find((r) => r.name === 'Pat Phone')?.picture ?? null)
   say(steps.faces === 0 && steps.go === 'Done' && FACE_IDS.includes(given?.face), 'the name is the last thing asked, and its button says Done: no faces are shown, and the account is made with one of Shrug’s faces chosen for them', JSON.stringify({ faces: steps.faces, go: steps.go, given }))
@@ -328,28 +330,35 @@ const FACE_IDS = [...require('fs').readFileSync(path.join(__dirname, '../../stor
   // (the tray had a slider, which eased their points off the total and put them back: with it at nought the total was
   // the whole price. There is nothing to ease off now, and the whole price is what the total is)
   say((await page.locator('.ios-tray :is(.co-range, .co-points)').count()) === 0 && (await page.evaluate(() => document.querySelector('.ios-tray .co-price')?.textContent)) === '$150', 'there is nothing in the tray to put points towards the piece with, and what it costs is the whole price', await page.evaluate(() => document.querySelector('.ios-tray .co-price')?.textContent))
-  // "Pay with card" (Dom, 3 Dec: "Pay with card should open the VIP checkout and host checkout there. We don't need sign
-  // in on this screen… We also don't need the store/VIP toggle, we'll need a cart button top right if they keep
-  // shopping, and VIP (once it's an app) needs to have back buttons/etc so that it functions properly as a checkout
-  // but also as an app"): the thing goes in the cart, and .VIP comes to the front on its checkout, a screen of the
-  // phone's own, where the card is taken (store/src/Cart.tsx). No tab opens: it opened the cart's page in one until
-  // then. Its way back is to the store it was come to from, as that was left
-  await page.locator('.ios-tray .pay-by-card').tap()
-  await page.waitForSelector(`${top('myvip')} .vx-cart .cx-line`, { timeout: 15000 }).catch(() => {}); await sleep(900)
+  // "Add to Cart" (Dom, 8 Dec: "If you add something to your cart from anywhere, a notification button pops up on the
+  // VIP app icon instead of opening the app"; until then "Pay with card" opened .VIP on its checkout): the thing goes
+  // in the cart, the button says so, and the tray goes, leaving them on the piece. No tab opens and .VIP is not opened
+  const cardSays = (await page.locator('.ios-tray .pay-by-card').textContent())?.trim()
+  await page.locator('.ios-tray .pay-by-card').tap(); await sleep(250)
+  const saysNow = (await page.locator('.ios-tray .pay-by-card').textContent().catch(() => ''))?.trim()
+  await sleep(1500)
   s = await st()
-  const carding = await page.evaluate((sel) => { const el = document.querySelector(sel); return { title: el?.querySelector('.ios-large')?.textContent, lines: [...(el?.querySelectorAll('.cx-line b') ?? [])].map((b) => b.textContent), email: el?.querySelector('input[name="email"]')?.value, name: el?.querySelector('input[name="name"]')?.value, pay: el?.querySelector('.cx-go')?.textContent.trim(), apple: el?.querySelectorAll('.pay-apple').length, switches: el?.querySelectorAll('[role=tablist]').length, logins: [...(el?.querySelectorAll('button') ?? [])].filter((b) => /^log in$/i.test(b.textContent.trim())).length, frames: el?.querySelectorAll('iframe').length, sheets: document.querySelectorAll('.ios-sheet:not([data-closing])').length } }, top('myvip'))
-  say(s?.app === 'myvip' && s?.stacks?.myvip?.join() === 'cart' && s?.sheet === null && tabs() === before && carding.title === 'Checkout' && carding.lines.join() === 'America Must Win' && /@/.test(carding.email ?? '') && carding.name === 'Pat Phone' && carding.pay === 'Pay $150.00' && carding.sheets === 0 && carding.frames === 0, '“Pay with card” puts the piece in the cart and brings .VIP to the front on its checkout, a screen of the phone’s own, in no tab and no frame: the piece in the cart, their email and their name already in its form, and its button to pay $150', JSON.stringify({ app: s?.app, stack: s?.stacks?.myvip, carding }))
-  say(carding.apple >= 1 && carding.switches === 0 && carding.logins === 0 && (await bar('myvip')).join() === 'Own', 'that checkout keeps Apple Pay as its simple way to pay (Dom, 3 Dec); nothing on it asks them to log in, and it has no switch between the store and .VIP; its bar is the one way back, named for the store they came from, Own', JSON.stringify({ carding, bar: await bar('myvip') }))
-  await page.locator(`${top('myvip')} .ios-bar button[aria-label="Own"]`).tap(); await sleep(1300)
-  s = await st()
-  say(s?.app === 'store' && /^p:/.test(s?.stacks?.store?.[0] ?? '') && s?.stacks?.myvip?.length === 0 && s?.sheet === null && (await page.locator(`${top('store')} .ios-large`).textContent()) === 'America Must Win' && (await bar('store')).join() === 'Own,Cart, 1 item', 'its Back is to the store, on the piece they were on, and .VIP is at its beginning again; the store’s bar ends in the cart now, a bag with how many things are in it, for as long as something is', JSON.stringify({ app: s?.app, store: s?.stacks?.store, myvip: s?.stacks?.myvip, bar: await bar('store') }))
+  say(cardSays === 'Add to Cart' && saysNow === 'Added' && s?.app === 'store' && /^p:/.test(s?.stacks?.store?.[0] ?? '') && s?.sheet === null && tabs() === before && (await page.evaluate(() => JSON.parse(localStorage.getItem('shrug:cart.v1') ?? '[]').length)) === 1, '“Add to Cart” in the tray puts the piece in the cart and says “Added”; the tray goes and they are on the piece: .VIP is not opened, and no tab', JSON.stringify({ cardSays, saysNow, app: s?.app, sheet: s?.sheet }))
+  say((await bar('store')).join() === 'Own,Cart, 1 item', 'the store’s bar ends in the cart now, a bag with how many things are in it, for as long as something is', (await bar('store')).join())
   await page.locator(`${top('store')} .ios-bar button[aria-label="Cart, 1 item"]`).tap(); await sleep(1300)
   s = await st()
-  say(s?.app === 'myvip' && s?.stacks?.myvip?.join() === 'cart' && (await page.locator(`${top('myvip')} .cx-line`).count()) === 1, 'the cart’s button opens that checkout again, with the piece still in it', JSON.stringify(s?.stacks?.myvip))
+  const bagged = await page.evaluate((sel) => { const el = document.querySelector(sel); return { items: [...(el?.querySelectorAll('.cx-item__name') ?? [])].map((b) => b.textContent), goes: [...(el?.querySelectorAll('.cx-bag__go > *') ?? [])].map((x) => x.getAttribute('aria-label') ?? x.textContent.trim()), form: !!el?.querySelector('.cx-pay') } }, top('myvip'))
+  say(s?.app === 'myvip' && s?.stacks?.myvip?.length === 0 && bagged.items.join() === 'America Must Win' && bagged.goes.join() === 'Check Out with Apple Pay,Check Out' && !bagged.form, 'the cart’s button opens .VIP on its cart page: the piece, and Check Out with Apple Pay and Check Out at its foot', JSON.stringify({ stack: s?.stacks?.myvip, bagged }))
+  await page.locator(`${top('myvip')} .cx-checkout`).tap(); await sleep(1300)
+  s = await st()
+  const carding = await page.evaluate((sel) => { const el = document.querySelector(sel); return { title: el?.querySelector('.ios-large')?.textContent, email: el?.querySelector('input[name="email"]')?.value, name: el?.querySelector('input[name="name"]')?.value, pay: el?.querySelector('.cx-go')?.textContent.trim(), apple: el?.querySelectorAll('.pay-apple').length, switches: el?.querySelectorAll('[role=tablist]').length, logins: [...(el?.querySelectorAll('button') ?? [])].filter((b) => /^log in$/i.test(b.textContent.trim())).length, frames: el?.querySelectorAll('iframe').length, sheets: document.querySelectorAll('.ios-sheet:not([data-closing])').length } }, top('myvip'))
+  say(s?.app === 'myvip' && s?.stacks?.myvip?.join() === 'cart' && s?.sheet === null && carding.title === 'Checkout' && /@/.test(carding.email ?? '') && carding.name === 'Pat Phone' && carding.pay === 'Pay $150.00' && carding.sheets === 0 && carding.frames === 0, 'Check Out is the form, a screen of the phone’s own, in no tab and no frame: their email and their name already in it, and its button to pay $150', JSON.stringify({ stack: s?.stacks?.myvip, carding }))
+  say(carding.apple >= 1 && carding.switches === 0 && carding.logins === 0 && (await bar('myvip')).join() === 'Cart', 'that form keeps Apple Pay as its simple way to pay (Dom, 3 Dec); nothing on it asks them to log in; its bar is the one way back, to the cart', JSON.stringify({ carding, bar: await bar('myvip') }))
+  await page.locator(`${top('myvip')} .ios-bar button[aria-label="Cart"]`).tap(); await sleep(1300)
   // (taken out of the cart again, so that what follows is bought by itself, with Apple Pay, in the tray)
   await page.locator(`${top('myvip')} .cx-remove`).first().tap(); await sleep(800)
-  await page.locator(`${top('myvip')} .ios-bar button[aria-label="Own"]`).tap(); await sleep(1300)
+  await arrive('own')
+  await page.locator(`${top('store')} .st-card`, { hasText: 'America Must Win' }).first().tap(); await sleep(1300)
   say((await st())?.app === 'store' && (await bar('store')).join() === 'Own' && (await page.evaluate(() => JSON.parse(localStorage.getItem('shrug:cart.v1') ?? '[]').length)) === 0, 'emptied, the cart’s button has gone from the store’s bar', (await bar('store')).join())
+  {
+    const thumb = page.locator(`${top('store')} .ui-slide__thumb`)
+    if (await thumb.count()) { await thumb.focus(); await thumb.press('Home'); await thumb.press('ArrowRight'); await sleep(400) }
+  }
   await page.locator(`${top('store')} .pd-buy__go`).tap(); await sleep(1100)
   await page.locator('.ios-tray .co-pay .pay-apple').first().tap()
   await page.waitForSelector('.ios-tray .co[data-at="done"]', { timeout: 8000 }).catch(() => {}); await sleep(600)
@@ -366,23 +375,16 @@ const FACE_IDS = [...require('fs').readFileSync(path.join(__dirname, '../../stor
   say(s?.sheet === null && /^p:/.test(s?.stacks?.store?.[0] ?? '') && after.name === 'America Must Win' && /You own this/.test(after.owned ?? '') && (await bar('store')).join() === 'Own', 'Done puts it away, and they are on the piece they were on, which says it is theirs; the bar has the way back to the shelf, by its name (Own), and nothing after it: no balance', JSON.stringify({ after, bar: await bar('store') }))
   await shot('artstore-piece')
 
-  // ---- .VIP, the app (Dom, 3 Dec: "Create the VIP app for iOS"): Read, Write and Own at its front, and behind its cog
-  // what is theirs: their card, what they have bought, their address ----
+  // ---- .VIP, the app: since Dom's notes of 8 Dec ("No longer browse products inside the VIP app. Landing page (nothing
+  // in cart) is just Welcome to .VIP. Visit our stores to get started. (three apps displayed below)") its front, with
+  // nothing in the cart, is the welcome page, for someone logged in too; behind its cog what is theirs: their card,
+  // what they have bought, their address. (myvip.cjs holds the cart page and Check Out) ----
   await arrive('vip')
-  const mine = await page.evaluate((sel) => { const el = document.querySelector(sel); return { title: el?.querySelector('.ios-large')?.textContent, parts: [...(el?.querySelectorAll('.vx-parts [role=tab]') ?? [])].map((t) => `${t.textContent}${t.getAttribute('aria-selected') === 'true' ? '*' : ''}`), named: el?.querySelector('.vx-parts')?.getAttribute('aria-label'), books: el?.querySelectorAll('#vx-panel .st-card').length, buttons: el?.querySelectorAll('#vx-panel .st-card__go').length, as: el?.querySelector('.vx-as')?.textContent.replace(/\s+/g, ' ').trim(), reset: el?.querySelectorAll('.vx-as button').length, card: el?.querySelectorAll('.mc').length, ground: getComputedStyle(el.querySelector('.ios-screen')).backgroundColor, frames: document.querySelectorAll('.sb-slot[data-front] iframe').length } }, top('myvip'))
-  say(mine.title === '.VIP' && mine.parts.join() === 'Read*,Write,Own' && mine.named === 'What .VIP shows' && mine.books === 45 && mine.buttons === 0 && mine.as === 'Viewing as pat.phone@example.com' && mine.reset === 0 && mine.card === 0 && mine.ground === 'rgb(242, 242, 247)' && mine.frames === 0 && (await bar('myvip')).join() === 'Home Screen,Settings: your card, orders and address', '.VIP is an app of the phone’s own, drawn by the phone and in no frame: at its front one switch, Read, Write and Own, on Read to begin with, which is the forty-five books as the Book Store shelves them, with no button on a card; under them whose .VIP it is; and in its bar the way back to the Home Screen and a cog', JSON.stringify({ mine, bar: await bar('myvip') }))
-  await page.locator(`${top('myvip')} .vx-parts [role=tab]`, { hasText: 'Own' }).tap(); await sleep(900)
-  const owns = await page.evaluate((sel) => ({ part: document.querySelector(`${sel} #vx-panel`)?.getAttribute('data-part'), cards: document.querySelectorAll(`${sel} #vx-panel .st-card`).length, first: document.querySelector(`${sel} #vx-panel .st-card__name`)?.textContent }), top('myvip'))
-  await page.locator(`${top('myvip')} #vx-panel .st-card`).first().tap(); await sleep(1300)
+  const mine = await page.evaluate((sel) => { const el = document.querySelector(sel); return { head: el?.querySelector('.vx-hello .lt-head')?.textContent ?? null, apps: [...(el?.querySelectorAll('.vx-hello__app') ?? [])].map((b) => b.dataset.app), parts: el?.querySelectorAll('.vx-parts, #vx-panel').length, frames: document.querySelectorAll('.sb-slot[data-front] iframe').length } }, top('myvip'))
+  say(mine.head === 'Welcome to .VIP' && mine.apps.join() === 'store,books,workspace' && mine.parts === 0 && mine.frames === 0 && (await bar('myvip')).join() === 'Home Screen,Email or Code,Settings: your card, orders and address', '.VIP is an app of the phone’s own, in no frame: with nothing in the cart, its front is the welcome page and the three stores, with no shelves; in its bar Email or Code and a cog', JSON.stringify({ mine, bar: await bar('myvip') }))
+  await page.locator(`${top('myvip')} .vx-hello__app[data-app="books"]`).tap(); await sleep(1300)
   s = await st()
-  const thing = await page.evaluate((sel) => ({ name: document.querySelector(`${sel} .ios-large`)?.textContent, says: document.querySelector(`${sel} .ios-large-sub`)?.textContent }), top('myvip'))
-  say(owns.part === 'own' && owns.cards === 35 && owns.first === 'America Must Win' && s?.app === 'myvip' && /^t:/.test(s?.stacks?.myvip?.[0] ?? '') && thing.name === 'America Must Win' && /You own this/.test(thing.says ?? '') && (await bar('myvip'))[0] === '.VIP', 'Own, in the switch, is the pieces; one pressed opens on its own page inside .VIP (which says it is theirs, they having bought it), with the way back to .VIP in its bar: it works as an app does', JSON.stringify({ owns, stack: s?.stacks?.myvip, thing, bar: await bar('myvip') }))
-  await page.locator(`${top('myvip')} .ios-bar button[aria-label=".VIP"]`).tap(); await sleep(900)
-  await page.locator(`${top('myvip')} .vx-parts [role=tab]`, { hasText: 'Write' }).tap(); await sleep(700)
-  const essays = await page.locator(`${top('myvip')} .vx-essay b`).allTextContents()
-  await page.locator(`${top('myvip')} .vx-essay`).first().tap(); await sleep(1600)
-  s = await st()
-  say(essays.length >= 1 && s?.app === 'write' && /^e:/.test(s?.stacks?.write?.[0] ?? ''), 'Write, in the switch, is Shrug’s essays by name; one pressed opens Write, the app, on that essay', JSON.stringify({ essays, app: s?.app, stack: s?.stacks?.write }))
+  say(s?.app === 'books', 'Read, pressed there, opens Read', JSON.stringify(s?.app))
   await arrive('vip')
   await page.locator(`${top('myvip')} .ios-bar button[aria-label^="Settings"]`).tap(); await sleep(1300)
   s = await st()
@@ -432,8 +434,8 @@ const FACE_IDS = [...require('fs').readFileSync(path.join(__dirname, '../../stor
   await page.locator('.ios-cover .lt-go').tap(); await sleep(900)
   await page.locator('.ios-cover .lt-out').tap(); await sleep(1800)
   s = await st()
-  const out = await page.evaluate((sel) => ({ ask: document.querySelectorAll(`${sel} .vx-ask`).length, head: document.querySelector(`${sel} .vx-ask .lt-head`)?.textContent, doors: document.querySelectorAll(`${sel} .vp-door`).length, sheets: document.querySelectorAll('.ios-sheet:not([data-closing])').length }), top('myvip'))
-  say(s?.app === 'myvip' && s?.stacks?.myvip?.length === 0 && s?.sheet === null && out.sheets === 0 && out.ask === 1 && out.head === 'Welcome to .VIP' && (await bar('myvip')).join() === 'Home Screen,Log In', 'logged out there, the screen that was theirs goes with their account’s, and .VIP is at its front again as a visitor has it: the pane that asks for an email, and Log In in its bar', JSON.stringify({ out, stack: s?.stacks?.myvip, bar: await bar('myvip') }))
+  const out = await page.evaluate((sel) => ({ head: document.querySelector(`${sel} .vx-hello .lt-head`)?.textContent, doors: document.querySelectorAll(`${sel} .vp-door`).length, sheets: document.querySelectorAll('.ios-sheet:not([data-closing])').length }), top('myvip'))
+  say(s?.app === 'myvip' && s?.stacks?.myvip?.length === 0 && s?.sheet === null && out.sheets === 0 && out.head === 'Welcome to .VIP' && (await bar('myvip')).join() === 'Home Screen,Email or Code', 'logged out there, the screen that was theirs goes with their account’s, and .VIP is at its front again as a visitor has it: the welcome page, and Email or Code in its bar (Log In is in its card)', JSON.stringify({ out, stack: s?.stacks?.myvip, bar: await bar('myvip') }))
 
   // ---- A visitor buys: the payment makes their account, and they are asked for a number ----
   // (asked for by its new name this time, which an address may use since 30 Nov)

@@ -45,7 +45,7 @@ run "change era"                     node era.cjs $BASE
 run "arcade: the game of 2002"       node arcade.cjs $BASE
 run "log in and LP Updates"          node account.cjs $BASE
 run "ArtStore, Books and My VIP"     node store-window.cjs $BASE
-run "My VIP, the store picked for you" node myvip.cjs $BASE
+run "My VIP, the cart and Email or Code" node myvip.cjs $BASE
 run "checkout: one page, Apple Pay, the card on Stripe Checkout in its own window" node stripe-checkout.cjs $BASE
 run "a window closed and opened again"  node reopen.cjs $BASE
 run "icons dragged, layout kept"     node layout.cjs $BASE

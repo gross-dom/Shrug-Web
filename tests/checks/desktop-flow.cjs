@@ -95,7 +95,7 @@ const { chromium } = require('playwright')
   ok('arrow keys open the next conversation, What Intelligence Doesn’t Buy, with every message of it there', open1.selected === 'intelligence' && open1.name === 'What Intelligence Doesn’t Buy' && open1.bubbles >= 48, JSON.stringify(open1))
   // away from the group, its replies are new: the row is marked and the Dock counts them
   await page.waitForTimeout(3600)
-  const away = await page.evaluate(() => ({ unread: !!document.querySelector('.conv[data-conversation="group"][data-unread]'), badge: document.querySelector('.dock__badge')?.textContent ?? null }))
+  const away = await page.evaluate(() => ({ unread: !!document.querySelector('.conv[data-conversation="group"][data-unread]'), badge: document.querySelector('.dock [data-dock-app="messages"] .dock__badge')?.textContent ?? null }))
   ok('with another conversation open, new replies mark Testimonials and the Dock counts them', away.unread && +away.badge >= 1, JSON.stringify(away))
   // A reply that lands while its conversation is not the one in front is news: it drops in at the screen's top right
   // corner, as a Mac's notifications do: 16 from the right edge, just under the menu bar, and over the desk's icons
@@ -104,10 +104,10 @@ const { chromium } = require('playwright')
   const note = await page.waitForSelector('.notify__card', { timeout: 15000 }).then(async (el) => { await page.waitForTimeout(450); return el.evaluate((card) => { const r = card.getBoundingClientRect(); const icons = [...document.querySelectorAll('.desk__item')].map((icon) => icon.getBoundingClientRect()); return { from: card.querySelector('.notify__from')?.textContent, over: icons.filter((icon) => icon.left < r.right && icon.right > r.left && icon.top < r.bottom && icon.bottom > r.top).length, right: Math.round(innerWidth - r.right), top: Math.round(r.top), bar: Math.round(document.querySelector('.menubar').getBoundingClientRect().bottom) } }) }).catch(() => null)
   ok('a reply that lands meanwhile drops in at the screen\'s top right corner: 16 from its right edge, 10 under the menu bar, over the desk\'s icons', !!note && note.from === 'Testimonials' && note.right === 16 && note.top === note.bar + 10 && note.over >= 1, JSON.stringify(note))
   // The count on the Dock is a circle, as a badge is
-  const badge = await page.evaluate(() => { const r = document.querySelector('.dock__badge')?.getBoundingClientRect(); return r ? { w: Math.round(r.width * 10) / 10, h: Math.round(r.height * 10) / 10 } : null })
+  const badge = await page.evaluate(() => { const r = document.querySelector('.dock [data-dock-app="messages"] .dock__badge')?.getBoundingClientRect(); return r ? { w: Math.round(r.width * 10) / 10, h: Math.round(r.height * 10) / 10 } : null })
   ok('the count on the Dock is a circle', !!badge && Math.abs(badge.w - badge.h) < 0.6, JSON.stringify(badge))
   await page.click('.conv[data-conversation="group"]'); await page.waitForTimeout(500)
-  const backIn = await page.evaluate(() => ({ unread: !!document.querySelector('.conv[data-conversation="group"][data-unread]'), badge: document.querySelector('.dock__badge')?.textContent ?? null }))
+  const backIn = await page.evaluate(() => ({ unread: !!document.querySelector('.conv[data-conversation="group"][data-unread]'), badge: document.querySelector('.dock [data-dock-app="messages"] .dock__badge')?.textContent ?? null }))
   ok('opening Testimonials again clears both', !backIn.unread && backIn.badge === null, JSON.stringify(backIn))
   // In the list a row is set as Messages sets its own (Dom's screenshots of it, 26 Nov): the face at the middle
   // of the row's height, and the name and the last message from the row's top, 16 down, however long the message

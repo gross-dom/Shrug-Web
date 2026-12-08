@@ -1,5 +1,6 @@
 import type { Shelf } from '../shared/rules'
 import type { StoreAnswer } from './backend'
+import type { CartStep, Pricing } from './Cart'
 
 // The desk this store is a window of, when it is one.
 //
@@ -54,6 +55,20 @@ export interface Desk {
    * the desk already knew (Dom, 8 Dec: "Improve loading time and loading state for Own app"). None where the desk
    * has had no answer yet, or had it for somebody else. */
   had?(): StoreAnswer | null
+  /** What .VIP's cart is priced by, besides whoever pays (Cart.tsx, `Pricing`): the address .VIP is viewing as and
+   * the code given to its "Email or Code" (Dom, 8 Dec: "If you do this on the cart page, it will automatically change
+   * the prices"), followed as they change. */
+  pricing?: Watched<Pricing | null>
+  /** Where .VIP's cart is: the cart, Check Out's form, or the receipt. Kept by the desk, whose window's bar has the
+   * way back from the form to the cart, and which keeps the receipt in sight once the cart it was is empty. */
+  cartStep?: Watched<CartStep>
+}
+
+/** Something of the desk's that changes, as these pages may read it and follow it (os/store.ts, in the desktop's folder). */
+export interface Watched<T> {
+  get(): T
+  set(next: T): void
+  subscribe(listener: () => void): () => void
 }
 
 /** The faces of Own's front (Dom, 1 Dec, late: "At the top of the 'Own' app in the nav, we should have a centre

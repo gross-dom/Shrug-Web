@@ -148,10 +148,10 @@ export function placeOfSpot(spot: Spot): { stack?: string[]; sheet: string | nul
   // one shelf with everything on it, so that is its front: os/doors.ts, BOOK_CATALOG)
   if (spot.app === 'books' && spot.at && spot.at !== BOOK_CATALOG) return { stack: [bookView(spot.at)], sheet: null }
   if (spot.app === 'workspace' && chairAt(spot.at)) return { stack: [STUDIO], sheet: null }
-  // .VIP: its checkout (`at=cart`), the screen behind its cog (`at=settings`, and `at=card`, which on the desk is
+  // .VIP: its cart (`at=cart`, which is its front: the form is not come back to half way through), the screen behind its cog (`at=settings`, and `at=card`, which on the desk is
   // the card's own page behind that one), a thing's page inside it (`at=art-2`), or, for a part of its front
   // (`at=own`), its front
-  if (spot.app === 'myvip' && spot.at) return { stack: spot.at === CART_PAGE ? [VIP_CART] : spot.at === SETTINGS_PAGE || spot.at === CARD_PAGE ? [VIP_SETTINGS] : ['read', 'write', 'own'].includes(spot.at) ? [] : [thingView(spot.at)], sheet: null }
+  if (spot.app === 'myvip' && spot.at) return { stack: spot.at === CART_PAGE ? [] : spot.at === SETTINGS_PAGE || spot.at === CARD_PAGE ? [VIP_SETTINGS] : ['read', 'write', 'own'].includes(spot.at) ? [] : [thingView(spot.at)], sheet: null }
   // (Write, on the essay named, over the list of them; one that is not Shrug's opens the list)
   if (spot.app === 'write') return { stack: essayAt(spot.at) ? [essayView(spot.at!)] : [], sheet: null }
   // (each of these says for itself whether what is named is one of its own, and opens on its front where it is

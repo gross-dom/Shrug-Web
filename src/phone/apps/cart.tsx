@@ -1,35 +1,25 @@
 import { ShoppingBag } from 'lucide-react'
 import { useCart } from '../../../store/src/cart'
-import { createStore } from '../../os/store'
-import { launchAt, sys, type PhoneApp } from '../system'
+import { launchAt, sys } from '../system'
 import { GlassButton } from '../ui'
 
-// The cart, on the phone (Dom, 3 Dec, of the phone: "Pay with card should open the VIP checkout and host checkout
-// there… we'll need a cart button top right if they keep shopping, and VIP (once it's an app) needs to have back
-// buttons/etc so that it functions properly as a checkout but also as an app").
+// The cart, on the phone (Dom, 3 Dec, of the phone: "we'll need a cart button top right if they keep shopping"; and
+// 8 Dec: "If you add something to your cart from anywhere, a notification button pops up on the VIP app icon instead
+// of opening the app. Clicking on this loads a singular 'cart' page").
 //
-// The cart is the store's one cart (store/src/cart.ts: kept in this browser, the same one the desk has), and its
-// checkout is a screen of .VIP (MyVip.tsx, `CART`). Two things lead to it: "Pay with card" in checkout's tray
-// (Buying.tsx), which puts the thing in the cart first, and the cart's button at the end of a store's bar, which is
-// there for as long as there is anything in the cart. From a store, the checkout's way back is to that store, as it
-// was left (`cameFrom`); come to inside .VIP, it is .VIP's own screen before it.
+// The cart is the store's one cart (store/src/cart.ts: kept in this browser, the same one the desk has), and it is
+// .VIP's front while there is anything in it (MyVip.tsx); its form is .VIP's Check Out screen (`CART`). Putting a
+// thing in it opens nothing (Buying.tsx, "Add to Cart"): .VIP's icon counts it. The cart's button at the end of a
+// store's bar is still there for as long as there is anything in the cart, and opens .VIP on it.
 
-/** The checkout, among .VIP's screens. */
+/** Check Out, among .VIP's screens: the cart's form. */
 export const CART = 'cart'
 
-/** The app the checkout was come to from, where that was not .VIP itself: its way back leads there. */
-export const cameFrom = createStore<PhoneApp | null>(null)
-
-/** Opens .VIP on its checkout, from wherever the phone is. */
+/** Opens .VIP on its cart, from wherever the phone is. */
 export function openCart() {
   const s = sys.get()
-  if (s.app === 'myvip') {
-    if (s.stacks.myvip[s.stacks.myvip.length - 1] === CART && !s.sheet) return
-    cameFrom.set(null)
-    return launchAt('myvip', [...s.stacks.myvip.filter((view) => view !== CART), CART])
-  }
-  cameFrom.set(s.app)
-  launchAt('myvip', [CART])
+  if (s.app === 'myvip' && !s.stacks.myvip.length && !s.sheet) return
+  launchAt('myvip', [])
 }
 
 /** The cart's button, at the end of a bar: a bag and how many things are in the cart. Nothing, while it is empty. */

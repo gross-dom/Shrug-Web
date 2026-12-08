@@ -296,7 +296,7 @@ const check = (name, ok, detail = '') => {
   const chairCart = await A.buy(f)
   await p.waitForTimeout(600)
   let co = await chairCart.locator('.cx').evaluate(A.checkout)
-  check('“Buy” puts the chair in the cart and opens .VIP in front, on its cart: the chair by its color, at its price for a visitor, $1,300, with $70 to send it, $1,370 due', (await p.evaluate(() => document.querySelector('.wf[data-active]')?.dataset.app)) === 'myvip' && JSON.stringify(co.lines.map((l) => [l.name, l.price])) === '[["Workspace, Scuderia Red","$1,300.00"]]' && co.sums.Shipping === '$70.00' && co.sums['Total due'] === '$1,370.00', JSON.stringify({ lines: co.lines, sums: co.sums }))
+  check('“Buy” puts the chair in the cart; .VIP, opened from the count on its icon, is the cart: the chair by its color, at its price for a visitor, $1,300, with $70 to send it, $1,370 in all', (await p.evaluate(() => document.querySelector('.wf[data-active]')?.dataset.app)) === 'myvip' && JSON.stringify(co.lines.map((l) => [l.name, l.price])) === '[["Workspace, Scuderia Red","$1,300.00"]]' && co.sums.Shipping === '$70.00' && co.sums['Total'] === '$1,370.00', JSON.stringify({ lines: co.lines, sums: co.sums }))
   check('nothing on the chair’s page moved or turned: its name, the price with the shipping and the total, and its row with “Buy” are where they were', (await placesOf()) === placed && (await ownRow()).button === 'Buy' && (await f.locator('.pay-ways').count()) === 0, JSON.stringify({ placed, now: await placesOf() }))
   await p.evaluate(() => localStorage.removeItem('shrug:cart.v1'))
   await p.locator('.wf[data-app="myvip"] button[aria-label^="Close"]').click({ force: true })
@@ -382,7 +382,9 @@ const check = (name, ok, detail = '') => {
   const greenCart = await A.buy(f)
   await p.waitForTimeout(800)
   pg = await page()
-  co = await greenCart.locator('.cx').evaluate(A.checkout)
+  const greenLines = (await greenCart.locator('.cx').evaluate(A.checkout)).lines
+  await A.toCheckout(greenCart)
+  co = { ...(await greenCart.locator('.cx').evaluate(A.checkout)), lines: greenLines }
   // (Dom, 2 Dec, of the chair: "It's just the second page (checkout) that's being removed". The chair's own page,
   // dark in its studio, is as it was: what it costs, the slab with the shipping and the total, and its row)
   check('“Buy” puts the chair in the cart in .VIP, and the chair’s page stays as it was, dark, with its sums and its row', pg.ground === '12,12,13' && (await ownRow()).button === 'Buy' && (await f.locator('.pay-ways, .co-head').count()) === 0, pg.col.slice(-160))
@@ -421,6 +423,7 @@ const check = (name, ok, detail = '') => {
   const leatherCart = await A.buy(f)
   await p.waitForTimeout(800)
   at = await inFrame()
+  await A.toCheckout(leatherCart)
   co = await leatherCart.locator('.cx').evaluate(A.checkout)
   // (with an address on file, the cart begins with it, a part to each field, and says the member's price)
   check('with an address on file the cart begins with it, a part to each field, and its button says the member’s price, $1,070; the chair’s page behind still fits with nothing to scroll', co.fields.find((x) => x.name === 'address-line1')?.has === '1 Example St' && co.button.says === 'Pay $1,070.00' && !co.button.asleep && at.over <= 0, JSON.stringify({ button: co.button, at }))
@@ -644,7 +647,9 @@ const check = (name, ok, detail = '') => {
   // the parcel is for, and where it goes, as Stripe's page does)
   const visitorCart = await A.buy(g)
   await p.waitForTimeout(900)
-  const asks = await visitorCart.locator('.cx').evaluate(A.checkout)
+  const visitorLines = (await visitorCart.locator('.cx').evaluate(A.checkout)).lines
+  await A.toCheckout(visitorCart)
+  const asks = { ...(await visitorCart.locator('.cx').evaluate(A.checkout)), lines: visitorLines }
   check('“Buy” puts it in the cart, for a visitor too, asking nothing on the chair’s page (Dom, 2 Dec: no name, no email and no code)', (await g.locator('section.ui-col input').count()) === 0 && asks.lines.at(-1)?.name === 'Workspace, Matte Leather', JSON.stringify(asks.lines))
   const toPay = asks.button.says
   const forWhom = asks.fields.find((x) => x.name === 'name')?.has
