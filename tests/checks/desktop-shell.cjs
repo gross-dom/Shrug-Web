@@ -72,29 +72,40 @@ const parts = {
     check('saver: a key held with Ctrl or Alt is left alone (it stays on)', await saverOn(t.page))
     const state = await t.page.evaluate(() => {
       const s = document.querySelector('.saver')
-      return { role: s.getAttribute('role'), name: s.getAttribute('aria-label'), desk: document.querySelector('.os__desk')?.hasAttribute('inert'), focus: document.activeElement === s, time: s.querySelector('.saver__time').textContent, said: s.querySelector('.saver__said')?.textContent ?? null, hint: s.querySelector('.saver__hint').textContent, hintOpacity: getComputedStyle(s.querySelector('.saver__hint')).opacity, title: document.title }
+      return { role: s.getAttribute('role'), name: s.getAttribute('aria-label'), desk: document.querySelector('.os__desk')?.hasAttribute('inert'), focus: document.activeElement === s, time: s.querySelector('.saver__time').textContent, reel: s.querySelector('.reel')?.dataset.reel ?? null, count: +(s.querySelector('.reel')?.dataset.count ?? 0), lit: s.querySelectorAll('.reel .reel__slide[data-front][data-lit]').length, kind: s.querySelector('.reel .reel__slide[data-front]')?.dataset.kind ?? null, sky: s.querySelectorAll('.saver__sky').length, who: s.querySelectorAll('.saver__who, .saver__said, .saver__name, .saver__role').length, foot: [...s.querySelector('.saver__foot').children].map((el) => el.className).join() + (s.querySelector('.saver__foot').hasAttribute('data-plain') ? ' plain' : ''), hint: s.querySelector('.saver__hint').textContent, hintOpacity: getComputedStyle(s.querySelector('.saver__hint')).opacity, title: document.title }
     })
     check('saver: a dialog with a name, holding the keyboard, the desk inert under it', state.role === 'dialog' && state.name === 'Screen saver' && state.desk === true && state.focus, JSON.stringify(state))
     check('saver: the clock has no AM or PM', /^\d{1,2}:\d{2}$/.test(state.time), state.time)
-    check('saver: shows what the person said', !!state.said && state.said.length > 10, state.said)
+    // (since 8 Dec today's turns through the skies and Wallpapers' pictures behind its clock, os/Reel.tsx, in place of the
+    // dark sky; and the people from the group chat no longer pass by with what they said. 2002's keeps both: era.cjs)
+    check('saver: behind its clock, the skies and Wallpapers’ pictures in turn, one in front and lit; no dark sky, no one passing by with what they said, and only the hint at its foot', !!state.reel && state.count > 1 && state.lit === 1 && /^(sky|picture)$/.test(state.kind ?? '') && state.sky === 0 && state.who === 0 && state.foot === 'saver__hint plain', JSON.stringify(state))
     check('saver: hint for a mouse and keys, at 60%', state.hint === 'Move, click or press a key to wake' && state.hintOpacity === '0.6', state.hint + ' ' + state.hintOpacity)
     check('saver: the title is the site\'s own while it is on', state.title === 'Shrug', state.title)
     await t.page.screenshot({ path: path.join(OUT, 'saver-on.png') })
     await t.ctx.close()
 
-    // It comes on with someone there to be read, however long the desk had been open: not after a turn of nobody
+    // Nothing of the reel is drawn, or fetched, until it first comes on (os/Reel.tsx: "a screen that has never been up
+    // (the screen saver, most visits) has fetched nothing at all"); then it comes on with a slide there at once, and
+    // woken and started again it is on the same one
     t = await fresh('desktop', 'still', { settle: 7000 })
-    const who = () => t.page.evaluate(() => { const el = document.querySelector('.saver__who'); return { name: el.querySelector('.saver__name').textContent, said: !!el.querySelector('.saver__said'), opacity: Math.round(+getComputedStyle(el).opacity * 100) / 100 } })
+    const fetched = []
+    t.page.on('request', (r) => { const path = new URL(r.url()).pathname; if (/^\/lock\//.test(path) || /^\/wallpapers\/sections\//.test(path)) fetched.push(path) })
+    const reel = () => t.page.evaluate(() => { const el = document.querySelector('.saver .reel'); return el ? { at: el.dataset.reel, slides: el.querySelectorAll('.reel__slide').length, lit: el.querySelectorAll('.reel__slide[data-front][data-lit]').length, who: document.querySelectorAll('.saver__who').length, opacity: Math.round(+getComputedStyle(document.querySelector('.saver')).opacity * 100) / 100 } : null })
+    const unseen = { reel: await reel(), had: await t.page.evaluate(() => performance.getEntriesByType('resource').map((e) => new URL(e.name).pathname).filter((path) => /^\/lock\//.test(path))) }
+    check('saver: seven seconds into a visit, before it has come on, its reel is there with nothing drawn in it, and nothing of it has been fetched', !!unseen.reel && unseen.reel.slides === 0 && unseen.had.length === 0 && fetched.length === 0, JSON.stringify({ unseen, fetched }))
     await choose(t.page, 'mark', 'Start Screen Saver')
-    await t.page.waitForTimeout(1000)
-    const up = await who()
-    check('saver: seven seconds into a visit, it comes on with the first person there to be read', (await saverOn(t.page)) && !!up.name && up.said && up.opacity > 0.9, JSON.stringify(up))
+    await t.page.waitForFunction(() => !!document.querySelector('.saver[data-on] .reel .reel__slide[data-front][data-lit]'), null, { timeout: 10000 }).catch(() => {})
+    // (it fades up over 1.2 seconds)
+    await t.page.waitForTimeout(1400)
+    const up = await reel()
+    check('…started, it comes on with a slide in front and lit at once, and no one passing by', (await saverOn(t.page)) && !!up?.at && up.lit === 1 && up.who === 0 && up.opacity > 0.9 && fetched.length > 0, JSON.stringify({ up, fetched: fetched.slice(0, 4) }))
     await t.page.keyboard.press('a')
     await t.page.waitForTimeout(600)
+    const woken = { ...(await reel()), on: await saverOn(t.page) }
     await choose(t.page, 'mark', 'Start Screen Saver')
-    await t.page.waitForTimeout(1000)
-    const upAgain = await who()
-    check('…and woken and started again, whoever was up is there again', (await saverOn(t.page)) && upAgain.name === up.name && upAgain.opacity > 0.9, JSON.stringify(upAgain))
+    await t.page.waitForTimeout(1500)
+    const upAgain = await reel()
+    check('…woken, it is off; started again, it is on with the slide it was woken on, lit', !woken.on && (await saverOn(t.page)) && upAgain?.at === woken.at && upAgain.lit === 1 && upAgain.opacity > 0.9, JSON.stringify({ woken, upAgain }))
     await t.ctx.close()
 
     // Started from the menu with the keyboard, woken with a key: the keyboard is somewhere real
@@ -206,7 +217,7 @@ const parts = {
       t = await fresh({ w, h, dpr: 1 }, 'still')
       const on = (await lying(t.page, 'messages', '.aw'))[0] ? ['messages'] : []
       const widget = await t.page.evaluate(() => { const el = document.querySelector('.aw'); const r = el?.getClientRects().length ? el.getBoundingClientRect() : null; return { art: r ? [r.left, r.top, r.width, r.height].map(Math.round).join() : null, weather: document.querySelectorAll('.sf').length } })
-      // (the Dock's three other apps of that size, and the Wallpapers folder from the desk: the stores in the Dock (Own, Read, My VIP) open windows as wide as the store was drawn, which store-window.cjs looks at)
+      // (the Dock's three other apps of that size, and Wallpapers from the desk: the stores in the Dock (Own, Read, My VIP) open windows as wide as the store was drawn, which store-window.cjs looks at)
       for (const id of ['finder', 'notes', 'terminal', 'wallpapers']) {
         if (id === 'wallpapers') await t.page.dblclick('[data-desk="wallpapers"]')
         // (Case Studies is in Apps since 2 Dec: Dom)
@@ -511,7 +522,7 @@ const parts = {
     const none = await t.page.evaluate(() => ({ labels: [...document.querySelectorAll('.menubar__title')].map((b) => b.getAttribute('aria-label')), title: document.title }))
     check('menus: with no window open the titles\' names are all different, one "Shrug menu"', new Set(none.labels).size === none.labels.length && none.labels.filter((l) => l === 'Shrug menu').length === 1, JSON.stringify(none.labels))
     check('title: the bare desk is the site\'s own', none.title === 'Shrug', none.title)
-    // (The Wallpapers folder, which is in the line. Apps, in the desk's corner, is let down by a double-click above)
+    // (Wallpapers, which is in the line: a folder until 8 Dec, an app since. Apps, in the desk's corner, is let down by a double-click above)
     await t.page.click('[data-desk="wallpapers"]')
     await t.page.waitForTimeout(1600)
     const one = !!(await win(t.page, 'wallpapers'))?.open

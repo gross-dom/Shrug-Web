@@ -2,8 +2,9 @@
 // window (design/v1): these hold to it opening that window by every route there is besides the Dock's own icon
 // (which desktop-flow.cjs presses) and an address (addresses.cjs), and to nothing there being a link away. On
 // a phone VIP is nowhere an app, and no longer a link to the old points site: where it was are the three stores
-// (`SITE.stores` in src/data/site.ts), each a link to the store's own page, in a tab of its own. And they hold to the two windows that are laid out with the classes VIP's window
-// once had, Wallpapers and Updates.
+// (`SITE.stores` in src/data/site.ts), each a link to the store's own page, in a tab of its own. And they hold to how
+// Wallpapers is drawn (in the stores' frame since 8 Dec: it was laid out with the classes VIP's window once had), and
+// Updates.
 
 exports.vipChecks = async ({ A, browser, BASE, check, shot, arrived }) => {
   /** Own (ArtStore until 30 Nov), as the store's own page: where a link to the store leads. */
@@ -113,79 +114,85 @@ exports.vipChecks = async ({ A, browser, BASE, check, shot, arrived }) => {
   check('desktop: no errors', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
   await t.ctx.close()
 
-  // ================= the two windows laid out with the classes VIP's window had
-  // (What each does is in wallpapers.cjs and account.cjs. This is how they are drawn: the head, the tiles and the
-  // dark room for one picture, by the rules those classes have always had.)
+  // ================= Wallpapers, in the stores' frame (it was laid out with the classes VIP's window had, until 8 Dec)
+  // (What it does is in wallpapers.cjs. This is how it is drawn: the stores' bar, a shelf's title of Read's one size, the
+  // tiles at the colorways' size, and one picture as the whole window, with the bar over its head: styles/desk/wallpapers.css)
   t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty&open=wallpapers' })
   p = t.page
   await arrived(p)
   const W = '.wf[data-app="wallpapers"]'
-  await p.waitForSelector(`${W} .walls-tile`, { timeout: 15000 })
+  await p.waitForSelector(`${W} .wp-tile`, { timeout: 15000 })
   await p.waitForTimeout(1500)
-  // (the colorways are the fourth of the window's sections since 2 Dec, out of sight under the photographs, and a
-  // picture out of sight is not fetched until it is near. One is brought into sight until its picture is in, and
-  // the window put back at its top, before anything is measured)
-  await p.locator(`${W} .walls-tile`).first().scrollIntoViewIfNeeded()
-  await p.waitForFunction((W) => { const img = document.querySelector(`${W} .walls-tile .vip-tile__media`); return !!img && img.complete && img.naturalWidth > 0 }, W, { timeout: 15000 }).catch(() => {})
-  await p.evaluate((W) => document.querySelectorAll(`${W}, ${W} *`).forEach((el) => { if (el.scrollTop) el.scrollTop = 0 }), W)
+  await p.waitForFunction((W) => { const img = document.querySelector(`${W} .wp-tile .wp-tile__pic img`); return !!img && img.complete && img.naturalWidth > 0 }, W, { timeout: 15000 }).catch(() => {})
   await p.waitForTimeout(400)
   const walls = await p.evaluate((W) => {
     const w = document.querySelector(W)
-    const cs = (sel) => getComputedStyle(w.querySelector(sel))
+    const cs = (el) => getComputedStyle(typeof el === 'string' ? w.querySelector(el) : el)
     const box = (el) => { const r = el.getBoundingClientRect(); return { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height), r: Math.round(r.right), b: Math.round(r.bottom) } }
-    const body = w.querySelector('.vip__body')
-    // (the colorways: the window's second section, Photographs, is held to in desk-apps.cjs)
-    const tiles = [...w.querySelectorAll('.walls-tile')]
-    const first = tiles[0]
-    const cap = first.querySelector('.vip-tile__cap')
-    const media = first.querySelector('.vip-tile__media')
+    const page = w.querySelector('.wp-page')
+    const head = w.querySelector('.wp-shelf .wp-head')
+    const first = w.querySelector('.wp-shelf .wp-tile')
+    const pic = first.querySelector('.wp-tile__pic')
+    const img = pic.querySelector('img')
+    const name = first.querySelector('.wp-tile__name')
+    const row = [...w.querySelectorAll('.wp-shelf')][0].querySelectorAll('.wp-tile')
     return {
-      body: { display: cs('.vip__body').display, way: cs('.vip__body').flexDirection, wide: body.scrollWidth <= body.clientWidth },
-      head: { pad: cs('.vip__head').padding, title: `${cs('.vip__title').fontSize} ${cs('.vip__title').fontWeight}`, subs: w.querySelectorAll('.vip__head > :not(.vip__title)').length, titleAt: box(w.querySelector('.vip__title')), nextAt: box(w.querySelector('.vip__head').nextElementSibling), gridAt: box(w.querySelector('.walls__grid')) },
-      tiles: tiles.map((tile) => { const b = box(tile); return { ...b, shape: +(b.w / b.h).toFixed(2), radius: getComputedStyle(tile).borderRadius, clip: getComputedStyle(tile).overflow, how: getComputedStyle(tile).display } }),
-      media: { ...box(media), fit: getComputedStyle(media).objectFit, loaded: media.complete && media.naturalWidth > 0, tile: box(first) },
-      cap: { ...box(cap), ground: getComputedStyle(cap).backgroundColor, radius: getComputedStyle(cap).borderRadius, weight: getComputedStyle(cap.querySelector('b')).fontWeight, tile: box(first) },
+      page: { scrolls: cs(page).overflowY, wide: page.scrollWidth <= page.clientWidth, pad: cs(page).padding, ground: cs(page).backgroundColor },
+      bar: { name: `${cs('.storebar__name').fontSize} ${cs('.storebar__name').fontWeight}`, barAt: box(w.querySelector('.ss-window__bar')), pageAt: box(page) },
+      head: { size: `${cs(head).fontSize} ${cs(head).fontWeight}`, under: cs(head).paddingBottom, line: cs(head).borderBottomWidth, at: box(head), grid: box(head.nextElementSibling) },
+      tiles: [...row].slice(0, 6).map((tile) => box(tile.querySelector('.wp-tile__pic'))),
+      pic: { ...box(pic), shape: +(pic.getBoundingClientRect().width / pic.getBoundingClientRect().height).toFixed(2), radius: cs(pic).borderRadius, clip: cs(pic).overflow },
+      img: { ...box(img), fit: cs(img).objectFit, loaded: img.complete && img.naturalWidth > 0 },
+      name: { ...box(name), size: `${cs(name).fontSize} ${cs(name).fontWeight}` },
     }
   }, W)
-  check('Wallpapers: the window’s body is a column that does not scroll sideways', walls.body.display === 'flex' && walls.body.way === 'column' && walls.body.wide, JSON.stringify(walls.body))
+  check('Wallpapers: under the stores’ bar (its name at 17 bold), a page on a ground of its own that scrolls down and never sideways, 28 in from either side', walls.bar.name === '17px 700' && walls.page.scrolls === 'auto' && walls.page.wide && walls.page.pad === '8px 28px 32px' && walls.bar.pageAt.y >= walls.bar.barAt.b - 1, JSON.stringify({ page: walls.page, bar: walls.bar }))
   // (Dom, 2 Dec: "Remove subtitle underneath Wallpapers". It said "Each visit opens on the next one. Open one to keep it on the desktop.")
-  check('Wallpapers: its head is set as the library’s is: a 30px title in the heaviest weight with room round it, and nothing under it', walls.head.pad === '4px 22px 18px' && walls.head.title === '30px 800' && walls.head.subs === 0 && walls.head.nextAt.y >= walls.head.titleAt.b + 18 && walls.head.gridAt.y >= walls.head.titleAt.b + 18, JSON.stringify(walls.head))
-  const row = walls.tiles.filter((tile) => tile.y === walls.tiles[0].y)
-  check('Wallpapers: the five tiles are rounded pictures the shape of a screen, side by side with air between, none over another', walls.tiles.length === 5 && walls.tiles.every((tile) => tile.radius === '16px' && tile.clip === 'hidden' && tile.how === 'block' && Math.abs(tile.shape - 1.78) <= 0.02 && tile.w >= 220) && row.length >= 2 && row.slice(1).every((tile, i) => tile.x - row[i].r === 12), JSON.stringify(walls.tiles))
-  check('Wallpapers: a tile’s picture fills it, cut to cover', walls.media.loaded && walls.media.fit === 'cover' && walls.media.x === walls.media.tile.x && walls.media.y === walls.media.tile.y && walls.media.w === walls.media.tile.w && walls.media.h === walls.media.tile.h, JSON.stringify(walls.media))
-  check('Wallpapers: its name is on a pale plate in the tile’s lower left corner', walls.cap.ground === 'rgba(255, 255, 255, 0.92)' && walls.cap.radius === '10px' && walls.cap.weight === '600' && walls.cap.x - walls.cap.tile.x === 8 && walls.cap.tile.b - walls.cap.b === 8, JSON.stringify(walls.cap))
-  await shot(p, 'vip-classes-wallpapers')
-  await p.locator(`${W} .walls-tile`).nth(1).click()
-  await p.waitForSelector(`${W} .vip-look__media`, { timeout: 8000 })
-  await p.waitForFunction((W) => { const i = document.querySelector(`${W} .vip-look__media`); return i.complete && i.naturalWidth > 0 }, W, { timeout: 15000 }).catch(() => {})
+  check('Wallpapers: each shelf’s title is Read’s one size, 34 bold, over a hairline 18 under it, and the tiles 22 under that', walls.head.size === '34px 700' && walls.head.under === '18px' && walls.head.line === '1px' && walls.head.grid.y - walls.head.at.b === 0 && walls.tiles[0].y - walls.head.at.b === 22, JSON.stringify(walls.head))
+  const across = walls.tiles.filter((tile) => tile.y === walls.tiles[0].y)
+  check('Wallpapers: the tiles are rounded pictures the shape of a screen, at the colorways’ size (228 at the least), side by side with 18 between', Math.abs(walls.pic.shape - 1.78) <= 0.02 && walls.pic.radius === '14px' && walls.pic.clip === 'hidden' && across.length >= 3 && across.every((tile) => tile.w >= 228) && across.slice(1).every((tile, i) => tile.x - across[i].r === 18), JSON.stringify({ pic: walls.pic, across }))
+  check('Wallpapers: a tile’s picture fills it, cut to cover, and its name is under it', walls.img.loaded && walls.img.fit === 'cover' && walls.img.x === walls.pic.x && walls.img.y === walls.pic.y && walls.img.w === walls.pic.w && walls.img.h === walls.pic.h && walls.name.y >= walls.pic.b + 10 && walls.name.size === '15px 500', JSON.stringify({ img: walls.img, name: walls.name }))
+  await shot(p, 'wallpapers-tiles')
+  await p.locator(`${W} .wp-tile[data-wall="dusk"]`).click()
+  await p.waitForSelector(`${W} .wp-show .wp-show__pic img`, { timeout: 8000 })
+  await p.waitForFunction((W) => { const i = document.querySelector(`${W} .wp-show__pic img`); return i.complete && i.naturalWidth > 0 }, W, { timeout: 15000 }).catch(() => {})
   await p.waitForTimeout(600)
   const room = await p.evaluate((W) => {
     const w = document.querySelector(W)
     const box = (el) => { const r = el.getBoundingClientRect(); return { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height), r: Math.round(r.right), b: Math.round(r.bottom) } }
-    const look = w.querySelector('.vip-look')
-    const body = w.querySelector('.vip__body')
-    const img = w.querySelector('.vip-look__media')
-    const stage = w.querySelector('.vip-look__stage')
-    const buttons = [...w.querySelectorAll('.vip-look__button')].map((b) => ({ ...box(b), radius: getComputedStyle(b).borderRadius, ink: getComputedStyle(b).color, step: b.dataset.side ?? null }))
-    return { ground: getComputedStyle(look).backgroundColor, ink: getComputedStyle(look).color, look: box(look), body: box(body), clipped: getComputedStyle(body).overflow, browse: getComputedStyle(w.querySelector('.vip__browse')).display, img: { ...box(img), fit: getComputedStyle(img).objectFit, radius: getComputedStyle(img).borderRadius, shape: +(img.getBoundingClientRect().width / img.getBoundingClientRect().height).toFixed(2), loaded: img.complete && img.naturalWidth > 0 }, stage: box(stage), bar: box(w.querySelector('.vip-look__bar')), title: getComputedStyle(w.querySelector('.vip-look__title > b')).fontWeight, buttons }
+    const show = w.querySelector('.wp-show')
+    const img = show.querySelector('.wp-show__pic img')
+    const foot = show.querySelector('.wp-show__foot')
+    return {
+      ground: getComputedStyle(show).backgroundColor,
+      ink: getComputedStyle(show).color,
+      show: box(show),
+      win: box(w.querySelector('.ss-window')),
+      bar: { ...box(w.querySelector('.ss-window__bar')), set: box(w.querySelector('.storebar .wp-set')), back: box(w.querySelector('.storebar .storeback')) },
+      page: getComputedStyle(w.querySelector('.wp-page')).display,
+      img: { ...box(img), fit: getComputedStyle(img).objectFit, loaded: img.complete && img.naturalWidth > 0 },
+      rounds: [...show.querySelectorAll('.wp-round')].map((b) => ({ ...box(b), radius: getComputedStyle(b).borderRadius, side: b.classList.contains('prev') ? 'prev' : 'next' })),
+      foot: box(foot),
+      name: `${getComputedStyle(show.querySelector('.wp-show__name h2')).fontSize} ${getComputedStyle(show.querySelector('.wp-show__name h2')).fontWeight}`,
+    }
   }, W)
-  check('Wallpapers: one opened large has the grid’s place: a dark room that fills the window’s body, the grid put away', room.ground === 'rgb(18, 18, 21)' && room.ink === 'rgb(255, 255, 255)' && room.browse === 'none' && room.clipped === 'hidden' && room.look.x === room.body.x && room.look.w === room.body.w && room.look.b === room.body.b, JSON.stringify({ ground: room.ground, look: room.look, body: room.body, browse: room.browse }))
-  check('Wallpapers: the picture is whole in the room under its bar: inside the stage, its own shape, its corners rounded', room.img.loaded && room.img.fit === 'contain' && room.img.radius === '8px' && Math.abs(room.img.shape - 1.78) <= 0.02 && room.img.x >= room.stage.x && room.img.r <= room.stage.r && room.img.y >= room.bar.b - 1 && room.img.b <= room.stage.b && room.title === '600', JSON.stringify({ img: room.img, stage: room.stage, bar: room.bar }))
-  const close = room.buttons.find((b) => !b.step)
-  const steps = room.buttons.filter((b) => b.step)
-  check('Wallpapers: Close is a round button in the bar, and the two arrows are round buttons at the picture’s sides, half way down', !!close && close.w === 30 && close.h === 30 && close.radius === '15px' && close.ink === 'rgb(255, 255, 255)' && steps.length === 2 && steps.every((b) => b.w === 36 && b.h === 36 && b.radius === '18px' && Math.abs(b.y + b.h / 2 - (room.stage.y + room.stage.h / 2)) <= 12) && steps.find((b) => b.step === 'back').x - room.stage.x === 20 && room.stage.r - steps.find((b) => b.step === 'on').r === 20, JSON.stringify(room.buttons))
-  await shot(p, 'vip-classes-wallpapers-large')
+  check('Wallpapers: one opened is the whole window, black under its picture, the tiles put away, and the bar over the picture’s head with the way back and Set as Wallpaper in it', room.ground === 'rgb(0, 0, 0)' && room.ink === 'rgb(255, 255, 255)' && room.page === 'none' && room.show.y <= room.bar.y + 1 && room.show.x === room.win.x && room.show.w === room.win.w && room.show.b === room.win.b && room.bar.set.b <= room.bar.b && room.bar.back.b <= room.bar.b, JSON.stringify({ show: room.show, win: room.win, bar: room.bar }))
+  check('Wallpapers: the picture covers it from edge to edge', room.img.loaded && room.img.fit === 'cover' && room.img.x === room.show.x && room.img.y === room.show.y && room.img.w === room.show.w && room.img.h === room.show.h, JSON.stringify(room.img))
+  const prev = room.rounds.find((b) => b.side === 'prev')
+  const next = room.rounds.find((b) => b.side === 'next')
+  check('Wallpapers: a round arrow at each side, 44 across and half way down, 20 in; its name (24, semibold) and which of how many at the foot’s left, 28 in and 24 up', room.rounds.length === 2 && room.rounds.every((b) => b.w === 44 && b.h === 44 && b.radius === '50%' && Math.abs(b.y + b.h / 2 - (room.show.y + room.show.h / 2)) <= 2) && prev.x - room.show.x === 20 && room.show.r - next.r === 20 && room.foot.x - room.show.x === 28 && room.show.b - room.foot.b === 24 && room.name === '24px 600', JSON.stringify({ rounds: room.rounds, foot: room.foot, name: room.name }))
+  await shot(p, 'wallpapers-one-open')
   check('Wallpapers: no errors', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
   await t.ctx.close()
 
-  // A narrow window: the head draws in, as the library's did
+  // A narrow window: nothing runs off its side
   t = await A.open(browser, { device: 'narrow', base: BASE, query: 'still&empty&open=wallpapers' })
   p = t.page
   await arrived(p)
-  await p.waitForSelector(`${W} .walls-tile`, { timeout: 15000 })
+  await p.waitForSelector(`${W} .wp-tile`, { timeout: 15000 })
   await p.waitForTimeout(1500)
-  const slim = await p.evaluate((W) => { const w = document.querySelector(W); const body = w.querySelector('.vip__body'); return { wide: Math.round(w.getBoundingClientRect().width), pad: getComputedStyle(w.querySelector('.vip__head')).paddingLeft, fits: body.scrollWidth <= body.clientWidth, tiles: [...w.querySelectorAll('.vip-tile')].every((tile) => { const r = tile.getBoundingClientRect(); const b = body.getBoundingClientRect(); return r.left >= b.left && r.right <= b.right }) } }, W)
-  check('Wallpapers, on a small screen: nothing runs off the side of the window', slim.fits && slim.tiles, JSON.stringify(slim))
+  const slim = await p.evaluate((W) => { const w = document.querySelector(W); const page = w.querySelector('.wp-page'); const b = page.getBoundingClientRect(); return { wide: Math.round(w.getBoundingClientRect().width), fits: page.scrollWidth <= page.clientWidth, tiles: [...w.querySelectorAll('.wp-tile')].every((tile) => { const r = tile.getBoundingClientRect(); return r.left >= b.left && r.right <= b.right }), bar: [...w.querySelectorAll('.storebar > *')].every((el) => { const r = el.getBoundingClientRect(); return r.right <= w.getBoundingClientRect().right }) } }, W)
+  check('Wallpapers, on a small screen: nothing runs off the side of the window', slim.fits && slim.tiles && slim.bar, JSON.stringify(slim))
   await t.ctx.close()
 
   // Updates (the folder for Shrug's LPs) was laid out with the library's classes too. It is a Finder's list now

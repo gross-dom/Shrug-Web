@@ -887,7 +887,8 @@ const touchOf = (t) => ({
     let h = await home()
     say(h.pages.length === 2 && h.pages[0].label === 'Page 1 of 2' && h.pages[1].label === 'Page 2 of 2' && h.pages.every((pg) => pg.role === 'group') && h.at === 0, 'the Home Screen has two pages, side by side, each a group a screen reader names ("Page 1 of 2"), and opens on the first', JSON.stringify(h.pages.map((pg) => [pg.label, pg.left])))
     say(h.pages[0].widgets === 3 && h.pages[0].apps.join() === 'Read,Write,Own,One-pager', 'the first page keeps its widget and its two folders, and its row of four is Read, Write, Own and the One-pager, in that order', JSON.stringify(h.pages[0]))
-    say(h.pages[1].widgets === 0 && h.pages[1].apps.join() === 'Chromatic,Hall of Fame,YouTube,Mail,Contacts', 'the second page is ModRetro, Hall of Fame, YouTube, Mail and Contacts, in that order', JSON.stringify(h.pages[1]))
+    // (and Wallpapers after them, since it became an app: Dom, 8 Dec, "This app needs to work on iPhone too")
+    say(h.pages[1].widgets === 0 && h.pages[1].apps.join() === 'Chromatic,Hall of Fame,YouTube,Mail,Contacts,Wallpapers', 'the second page is ModRetro, Hall of Fame, YouTube, Mail, Contacts and Wallpapers, in that order', JSON.stringify(h.pages[1]))
     say(h.dock.join() === 'Messages,Notes,WS,.VIP' && h.dockNames === 0, 'the Dock is Messages, Notes, WS and .VIP, with no names under them', JSON.stringify(h.dock))
     say(h.caseStudies === 0, 'and Case Studies is nowhere on the Home Screen')
     const second = await p.evaluate(() => { const a = document.querySelector('.sb-page[data-page="1"] .sb-grid').getBoundingClientRect(); const b = document.querySelector('.sb-page[data-page="0"] .sb-grid').getBoundingClientRect(); const first = document.querySelector('.sb-page[data-page="1"] .sb-icon').getBoundingClientRect(); return { top: Math.round(a.top - b.top), icon: Math.round(first.top - a.top), left: Math.round(first.left - a.left - innerWidth) } })
@@ -942,7 +943,7 @@ const touchOf = (t) => ({
     await A.unlock(s.page); await s.page.waitForTimeout(600)
     await s.page.focus('.sb-page[data-page="1"] .sb-icon[aria-label^="Contacts"]'); await s.page.waitForTimeout(900)
     const side = await s.page.evaluate(() => { const strip = document.querySelector('.sb-pages'); const icons = [...document.querySelectorAll('.sb-page[data-page="1"] .sb-icon')].map((i) => i.getBoundingClientRect()); const dock = document.querySelector('.sb-dock').getBoundingClientRect(); return { at: strip.scrollLeft / strip.clientWidth, row: new Set(icons.map((r) => Math.round(r.top))).size, inside: icons.every((r) => r.left >= 0 && r.right <= dock.left) } })
-    say(side.at === 1 && side.row === 1 && side.inside, 'on its side the second page is a swipe away too, its five in one row clear of the Dock', JSON.stringify(side))
+    say(side.at === 1 && side.row === 1 && side.inside, 'on its side the second page is a swipe away too, its six in one row clear of the Dock', JSON.stringify(side))
     await s.ctx.close()
 
     // Case Studies is not on the phone: search does not find it as an app, and an address that names it lands where

@@ -2,7 +2,7 @@
 // The terminal; where VIP is (a link in the phone's Dock; the Drops conversation, a group chat; on the desktop the
 // stores' windows, Own, Read and My VIP (Own and Read were ArtStore and Books until 30 Nov), their bars and
 // the store's own pages in their frames, to a visitor and to a member, and the ways to them); Log In, which is
-// dark glass now; the two windows laid out with the classes VIP's old window had, Wallpapers and Updates, with
+// dark glass now; Wallpapers (in the stores' frame since 8 Dec) and Updates (laid out with the classes VIP's old window had), with
 // Preview, where a document opens; Mail; the desk's other apps (Song, YouTube, Photo Booth with its Zoom wall,
 // Notepad, Photographs, a message to Shrug); Apps, the panel let down from the desk's corner, and what opens from it
 // (QuickTime Player, Investor Portal; Weather and Updates are come to by their addresses); and Workspace, in
@@ -269,11 +269,11 @@ const arrived = (p) => p.waitForFunction(() => !document.getElementById('boot') 
   await run(p, 'desktop Preview, the one-pager', '.wf[data-app="preview"]')
   await run(p, 'desktop Dock, Preview in it after the rule', '.dock')
   await p.locator('.wf[data-app="preview"] button[aria-label^="Close"]').click(); await p.waitForTimeout(500)
-  // (Wallpapers is brought to the front by its folder on the desk: where its bar is depends on what else is open, and may be under another window)
+  // (Wallpapers is brought to the front by its icon on the desk: where its bar is depends on what else is open, and may be under another window)
   await p.evaluate(() => document.querySelector('[data-desk="wallpapers"]').click()); await p.waitForTimeout(600)
   await run(p, 'desktop Wallpapers', '.wf[data-app="wallpapers"]')
-  await p.locator('.wf[data-app="wallpapers"] .walls-tile').first().click(); await p.waitForTimeout(700)
-  await run(p, 'desktop Wallpapers, one open large', '.wf[data-app="wallpapers"]')
+  await p.locator('.wf[data-app="wallpapers"] .wp-tile[data-wall="indigo"]').click(); await p.waitForTimeout(700)
+  await run(p, 'desktop Wallpapers, a colorway open as the whole window', '.wf[data-app="wallpapers"]')
   await t.ctx.close()
   // The desk's other apps (design/v1): Song, YouTube, Photographs, a message to Shrug, Photo Booth; and Notepad,
   // of 30 Nov. QuickTime Player is opened from Apps, in the desk's corner, where it is kept now with Updates,
@@ -409,8 +409,10 @@ const arrived = (p) => p.waitForFunction(() => !document.getElementById('boot') 
   await p.locator(`${W('write')} button[aria-label^="Close"]`).click(); await p.waitForTimeout(400)
   await fromDesk('wallpapers')
   await run(p, 'desktop Wallpapers, with its sections of pictures', W('wallpapers'))
-  await p.locator(`${W('wallpapers')} .walls-photo`).first().click(); await p.waitForTimeout(700)
-  await run(p, 'desktop Wallpapers, a picture of a section open large', W('wallpapers'))
+  // (the first of Founders and Quotes: a picture of Build the Future, with the button that leads to it in Read)
+  await p.locator(`${W('wallpapers')} .wp-tile`).first().click()
+  await p.waitForSelector(`${W('wallpapers')} .wp-show button.wp-go`, { timeout: 15000 }).catch(() => {}); await p.waitForTimeout(500)
+  await run(p, 'desktop Wallpapers, a picture of a section open, with the button to what it is of', W('wallpapers'))
   await t.ctx.close()
   // Notepad again with the desk dark: Notion's own dark is another set of greys on other grounds. (The desk's
   // appearance is kept in the browser: it is set there, and the window opened again)

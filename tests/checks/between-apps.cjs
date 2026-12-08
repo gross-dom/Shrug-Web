@@ -527,8 +527,9 @@ const touchOf = (t) => ({
       // the bubble and its tail: drawn as two shapes under one shadow
       const [bubble, tail] = chat ? [...chat.querySelectorAll('g[filter] > path')].map(box) : []
       out.bubble = bubble && tail ? { wide: Math.round(bubble[2] * 10) / 10, tall: Math.round(bubble[3] * 10) / 10, foot: Math.round((bubble[1] + bubble[3]) * 10) / 10, tailFoot: Math.round((tail[1] + tail[3]) * 10) / 10 } : null
-      // (a plain folder that is in the line: Updates, which wears a padlock, is in Apps now)
-      const folder = document.querySelector('.desk [data-desk="wallpapers"] .folder-icon')
+      // (a plain folder: Investor Portal's, in Apps, which is let down. The one in the desk's line was Wallpapers', until it
+      // became an app on 8 Dec; Updates, which wears a padlock, is in Apps too)
+      const folder = document.querySelector('.appsp__app[data-apps="portal"] .folder-icon')
       const front = folder && [...folder.querySelectorAll(':scope > rect')].find((r) => /^url/.test(r.getAttribute('fill')) && !r.getAttribute('clip-path'))
       const all = folder && [...folder.querySelectorAll(':scope > path, :scope > rect')].map(box)
       out.folder = folder ? {
@@ -550,7 +551,7 @@ const touchOf = (t) => ({
     say(icons.notes?.dots === 15 && icons.notes.stops[0] === '#fefefe', 'Notes: a white pad with fifteen holes under a yellow binding', JSON.stringify(icons.notes))
     say(icons.finder?.stops.join() === '#0ec4ff,#39a5ff', 'the Finder: its face on the design\'s blue', JSON.stringify(icons.finder))
     say(icons.terminal?.stops[0] === '#202020' && icons.terminal.rect >= 1, 'a terminal: its prompt and cursor on black', JSON.stringify(icons.terminal))
-    say(icons.folder?.back === '#75bce7' && icons.folder.sheet, 'the folder on the desk: a Mac\'s light blue, with a sheet showing over its front', JSON.stringify(icons.folder))
+    say(icons.folder?.back === '#75bce7' && icons.folder.sheet, 'a plain folder (Investor Portal’s, in Apps): a Mac\'s light blue, with a sheet showing over its front', JSON.stringify(icons.folder))
     say(!!icons.folder && icons.folder.shape >= 1.22 && icons.folder.shape <= 1.27 && icons.folder.corner >= 0.05 && icons.folder.corner <= 0.07 && icons.folder.litClipped === 1, 'it is a quarter wider than it is tall, its corners small, and the light on its front\'s top edge is cut to the front', JSON.stringify(icons.folder))
     say(/^rgba?\(255, 255, 255/.test(icons.dot || ''), 'the dot under an open app is pale', icons.dot)
     say(A.realErrors(t.errors).length === 0, 'no errors', A.realErrors(t.errors).slice(0, 2).join(' | '))

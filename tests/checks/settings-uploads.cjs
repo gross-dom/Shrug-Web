@@ -161,14 +161,16 @@ function aPdf(words) {
   await v.ctx.addInitScript(([key, value]) => { if (!localStorage.getItem(key)) localStorage.setItem(key, value) }, [KEPT, JSON.stringify(stored)])
   const q = v.page
   await q.goto(`${BASE}?still&empty&open=wallpapers`, { waitUntil: 'load', timeout: 90000 }); await q.waitForTimeout(2200)
-  const tile = await q.evaluate(() => { const b = [...document.querySelectorAll('.walls-photo')].find((el) => el.querySelector('.vip-tile__cap b')?.firstChild?.textContent.trim() === 'Blue Hour'); const img = b?.querySelector('img'); return b ? { key: b.dataset.photo, section: b.closest('[data-section]')?.dataset.section, src: img.src.slice(0, 22), drawn: img.naturalWidth } : null })
+  const tile = await q.evaluate(() => { const b = [...document.querySelectorAll('.wf[data-app="wallpapers"] .wp-tile')].find((el) => el.querySelector('.wp-tile__name')?.firstChild?.textContent.trim() === 'Blue Hour'); const img = b?.querySelector('img'); return b ? { key: b.dataset.wall, section: b.closest('[data-section]')?.dataset.section, src: img.src.slice(0, 22), drawn: img.naturalWidth } : null })
   check('Wallpapers shows the uploaded picture, in the first section, drawn from its small copy', !!tile && tile.section === 'founders-and-quotes' && tile.src.startsWith('data:image/') && tile.drawn > 0, JSON.stringify(tile))
   if (tile) {
-    await q.locator(`.walls-photo[data-photo="${tile.key}"]`).click(); await q.waitForTimeout(700)
-    const foot = await q.evaluate(() => document.querySelector('.walls-foot')?.textContent.replace(/\s+/g, ' ').trim() ?? null)
-    await q.locator('.walls-act--lead').click(); await q.waitForTimeout(1500)
+    await q.locator(`.wf[data-app="wallpapers"] .wp-tile[data-wall="${tile.key}"]`).click(); await q.waitForTimeout(700)
+    // (its name, and which of its section it is, at its foot (the fourteenth of sixteen: the two added by Add Pictures… are after it): Wallpapers says no size since 8 Dec. It was given nothing to
+    // lead to, Links to, so it has no button there)
+    const foot = await q.evaluate(() => document.querySelector('.wf[data-app="wallpapers"] .wp-show__foot')?.textContent.replace(/\s+/g, ' ').trim() ?? null)
+    await q.locator('.wf[data-app="wallpapers"] button.wp-set').click(); await q.waitForTimeout(1500)
     const desk = await q.evaluate(() => { const el = [...document.querySelectorAll('.os__picture[data-wallpaper]')].at(-1); return { id: el?.dataset.wallpaper ?? null, data: /url\(['"]?data:image\//.test(el?.style.getPropertyValue('--picture') ?? '') } })
-    check('…open, it says its size; set as the wallpaper, it is on the desk', /Blue Hour\s*1200 × 750/.test(foot ?? '') && desk.id === tile.key && desk.data, JSON.stringify({ foot, desk }))
+    check('…open, it is named, of its section; set as the wallpaper, it is on the desk', /^Blue Hour\s*Founders and Quotes · 14 of 16$/.test(foot ?? '') && desk.id === tile.key && desk.data, JSON.stringify({ foot, desk }))
   }
   await q.goto(`${BASE}?still&empty&open=netflix`, { waitUntil: 'load', timeout: 90000 }); await q.waitForTimeout(2200)
   await q.waitForFunction(() => [...document.querySelectorAll('.wf[data-app="netflix"] .nf-tile')].some((t) => t.querySelector('.nf-name')?.textContent === 'Field Notes' && t.querySelector('img[data-cover]')?.naturalWidth > 0), null, { timeout: 30000 }).catch(() => {})

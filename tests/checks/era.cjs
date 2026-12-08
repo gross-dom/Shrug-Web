@@ -351,7 +351,7 @@ const check = (name, ok, detail = '') => {
     if (app === 'wallpapers')
       looks.wallpapers = await p.evaluate(() => {
         const w = document.querySelector('.wf[data-open]')
-        return { todays: !!w.querySelector('.vip__browse, .walls__grid, .walls-auto'), pane: !!w.querySelector('.dp, .dp-strip, .dp-tools'), says: w.querySelector('.notyet__what')?.textContent.trim(), small: w.querySelector('.notyet__small')?.textContent.trim(), back: w.querySelector('.notyet__box button')?.textContent.trim() }
+        return { todays: !!w.querySelector('.vip__browse, .walls__grid, .walls-auto, .wp-page, .wp-tile, .wp-auto'), pane: !!w.querySelector('.dp, .dp-strip, .dp-tools'), says: w.querySelector('.notyet__what')?.textContent.trim(), small: w.querySelector('.notyet__small')?.textContent.trim(), back: w.querySelector('.notyet__box button')?.textContent.trim() }
       })
     // (what is today's alone: its window in 2002 says it is not there, and has nothing of today's in it)
     if (app === 'modretro' || app === 'halloffame' || app === 'notepad' || app === 'write') later[app] = await p.evaluate(() => { const w = document.querySelector('.wf[data-open]'); return { what: w.querySelector('.notyet__what')?.textContent.trim() ?? null, small: w.querySelector('.notyet__small')?.textContent.trim() ?? null, back: w.querySelector('.notyet__box button')?.textContent.trim() ?? null, todays: !!w.querySelector('.mdwin, .md-shelf, .md-tile, .hfwin, .mr-chips, .mr-post, .pgwin, .pg-side, .pg-row, iframe') } })
@@ -762,7 +762,7 @@ const check = (name, ok, detail = '') => {
   p = t.page
   await p.addInitScript(() => { try { window.localStorage.setItem('shrug:era.picture.v1', 'own'); window.localStorage.setItem('shrug:wallpaper', JSON.stringify({ at: 2, auto: false, picked: null })) } catch {} })
   await p.goto(`${BASE}?still&empty&open=wallpapers`, { waitUntil: 'load' })
-  await p.waitForSelector('.wf[data-open][data-app="wallpapers"] .walls__grid, .wf[data-open][data-app="wallpapers"] .vip__browse', { timeout: 20000 })
+  await p.waitForSelector('.wf[data-open][data-app="wallpapers"] .wp-tile', { timeout: 20000 })
   await p.waitForTimeout(900)
   const picture = () => p.evaluate(() => getComputedStyle([...document.querySelectorAll('.os__picture')].pop()).backgroundImage.split('/').pop().replace(/["')]/g, ''))
   const today = { desk: await picture(), icon: await p.locator('[data-desk="wallpapers"]').count() }
@@ -770,7 +770,7 @@ const check = (name, ok, detail = '') => {
   await p.waitForSelector('.os[data-era="2002"] .dock', { timeout: 20000 })
   await p.waitForTimeout(1200)
   const locked = { desk: await picture(), icon: await p.locator('[data-desk="wallpapers"]').count(), own: await p.evaluate(() => document.querySelector('.os').hasAttribute('data-era-own')), open: await p.locator('.wf[data-open][data-app="wallpapers"]').count(), view: await p.evaluate(() => [...document.querySelectorAll('.menubar [role="menuitem"], .menubar button')].some((b) => /Next Wallpaper/.test(b.textContent))) }
-  check('today the desk has its Wallpapers folder and wears what was chosen; in 2002 there is no Wallpapers on the desk, and the desk wears that system’s own picture whatever today’s wears and whatever an earlier visit kept for that year', today.icon === 1 && !/jaguar/.test(today.desk) && locked.icon === 0 && /10-2-jaguar/.test(locked.desk) && !locked.own && !locked.view, JSON.stringify({ today, locked }))
+  check('today the desk has Wallpapers (an app since 8 Dec) and wears what was chosen; in 2002 there is no Wallpapers on the desk, and the desk wears that system’s own picture whatever today’s wears and whatever an earlier visit kept for that year', today.icon === 1 && !/jaguar/.test(today.desk) && locked.icon === 0 && /10-2-jaguar/.test(locked.desk) && !locked.own && !locked.view, JSON.stringify({ today, locked }))
   check('nothing went wrong in that', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
   await t.ctx.close()
 

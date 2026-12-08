@@ -209,6 +209,14 @@ async function terminal(browser) {
   check('open apps, and open bench, which it took the place of: Apps is let down over the desk with the caret in its field, there is no Bench window, and Escape puts it away and gives the keyboard back to the terminal', letDown.join() === 'apps:let down:given back,bench:let down:given back' && (await front()) === 'terminal', letDown.join())
   await type('open photos')
   check('open photos: the name the VIP window had opens nothing, and says so', /^open: nothing called photos\. try portfolio, notes, vip, chat, about\.$/.test((await lines()).slice(-1)[0]) && (await front()) === 'terminal', (await lines()).slice(-1)[0])
+  // (Wallpapers, an app of its own since 8 Dec, opens as any app does: its window here. It said, on a small screen, that
+  // it was the desktop’s; the phone, which has no Terminal, has a Wallpapers app now: wallpapers.cjs)
+  await type('open wallpapers')
+  await p.waitForTimeout(700)
+  const walls = { said: (await lines()).slice(-1)[0], front: await front() }
+  await p.locator('.wf[data-app="wallpapers"] button[aria-label^="Close"]').evaluate((light) => light.click()).catch(() => {})
+  await p.waitForTimeout(400)
+  check('open wallpapers: says it is opening, and opens the Wallpapers window in front', walls.said === 'opening wallpapers.' && walls.front === 'wallpapers', JSON.stringify(walls))
   // The rules the terminal printed were held against the FAQs window until 2 Dec: the list under "Our rules of
   // engagement" in the answer on marketing. The FAQs are Dom's ten about Shrug.VIP now and have no such answer, and the
   // rules are still said: the terminal and the one-pager read them from the fund's own answers, which are kept. So the
