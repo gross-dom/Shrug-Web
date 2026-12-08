@@ -170,7 +170,7 @@ const MOST_CHAIRS = 4
 const plain = (text: string) =>
   text
     .normalize('NFKD')
-    .replace(/[̀-ͯ]/g, '')
+    .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, ' ')
     .trim()
@@ -237,10 +237,4 @@ export const firstOf = <P extends { id: string }>(things: readonly P[], ids: rea
   if (!ids?.length) return [...things]
   const first = ids.flatMap((id) => things.find((thing) => thing.id === id) ?? [])
   return [...first, ...things.filter((thing) => !first.includes(thing))]
-}
-
-/** Why a thing is put first, in a word or two, for Settings' preview of a view: picked by hand, or what matched. */
-export function whyFirst(product: Pick<Product, 'id' | 'kind'>, view: ViewOf): string {
-  if (view.picks.includes(product.id)) return 'Picked'
-  return product.kind === 'Chair' ? 'Brand colour' : 'Relevant'
 }

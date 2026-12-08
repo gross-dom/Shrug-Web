@@ -1,13 +1,17 @@
 import { useEffect, useState } from 'react'
 import { ChevronRight, Settings } from 'lucide-react'
+import { colorOfChair } from '../../../store/shared/colors'
 import { CartView } from '../../../store/src/Cart'
+import { catalogOf } from '../../../store/src/pictures'
 import { ESSAYS } from '../../data/essays'
+import { chairIn, paintsOf } from '../../data/workspace'
 import { account, askLogIn, refreshAccount } from '../../os/account'
 import { APPS } from '../../os/apps'
 import { formatter } from '../../os/dates'
 import { forget, forWhom, giveAddress, wellFormed } from '../../os/forwhom'
-import { backend, loadShop, useShop, wantShop } from '../../os/shop'
+import { backend, loadShop, useShelf, useShop, useTailored, wantShop } from '../../os/shop'
 import { createStore, useStore } from '../../os/store'
+import { pick } from '../../os/workspace'
 import { haptic } from '../native'
 import { launchAt, leaveFor, pop, push, sys } from '../system'
 import { BackButton, GlassButton, NavStack, Screen, useApp } from '../ui'
@@ -16,8 +20,9 @@ import { StoreSheets } from './Buying'
 import { cameFrom, CartButton } from './cart'
 import { Me, VipBody } from './Member'
 import { ProductPage } from './Product'
-import { essayView, thingView, VIP_CART, VIP_SETTINGS } from './routes'
+import { essayView, STUDIO, thingView, VIP_CART, VIP_SETTINGS } from './routes'
 import { Pieces } from './Shop'
+import { Pic, StoreCard } from './storebits'
 import '../../styles/phone/shop.css'
 import '../../styles/phone/login.css'
 import '../../styles/phone/vip.css'
@@ -41,6 +46,9 @@ import '../../styles/phone/vip.css'
 //   Book Store's shelf (Shrug's books, then "Books we love") and Own is Own's (each piece once), the very lists
 //   those apps show (Books.tsx, Shop.tsx); Write is the essays, each opening Write on itself (Write.tsx). At its foot it says
 //   who it is "Viewing as"; someone not logged in can "Reset View", and is asked for an address again.
+//   Where the address is at a whitelisted domain that has a view (Dom, 9 Dec; store/shared/views.ts), what is
+//   tailored to it comes first, as on the desk and with no heading: in Read the books that have to do with the
+//   company; in Own the chairs in its colours, each opening WS on that chair, then the pieces that do.
 // - A thing's own page, inside (`t:art-2`): the page Read or Own shows (Product.tsx), with the way back to .VIP
 //   and the same tray to buy from.
 // - Checkout (`cart`): the store's own cart, which is its checkout (store/src/Cart.tsx: Stripe Checkout's page in
@@ -155,8 +163,51 @@ function Essays() {
   )
 }
 
+/** Own, in .VIP: Own's pieces, with what is tailored to whoever is looking first: the chairs in their company's
+ * colours, each by its colour's own photograph and opening WS on that chair (it is sold there), then the pieces
+ * that have to do with the company, and the rest after them. */
+function OwnPart() {
+  const tailored = useTailored()
+  const chairs = useShelf('chairs')
+  const ids = tailored?.chairs ?? []
+  // (the colours as WS has them, by the store's chairs: worked out only where there is a chair to put first)
+  const paints = ids.length && chairs ? paintsOf(chairs.products).all : []
+  const lead = ids.flatMap((id) => {
+    const chair = chairs?.products.find((product) => product.id === id)
+    const paint = chair ? paints.find((one) => chairIn(chairs!.products, one)?.id === chair.id) : null
+    if (!chair || !paint) return []
+    const shot = catalogOf(paint.id)
+    const name = `WS chair in ${paint.name}`
+    const open = () => {
+      haptic()
+      pick({ id: paint.id, color: paint.color, shift: paint.shift })
+      launchAt('workspace', [STUDIO])
+    }
+    return [
+      <li key={chair.id} data-chair={chair.id}>
+        <StoreCard
+          pic={
+            shot ? (
+              <Pic src={shot.small} srcSet={shot.set} sizes="92vw" alt="" loading="lazy" decoding="async" draggable={false} style={shot.at ? { objectPosition: shot.at } : undefined} />
+            ) : (
+              <span className="st-drawn" style={{ background: colorOfChair(chair) ?? paint.color }} aria-hidden>
+                {paint.name}
+              </span>
+            )
+          }
+          name={name}
+          more=". Opens WS"
+          onOpen={open}
+        />
+      </li>,
+    ]
+  })
+  return <Pieces onOpen={(id) => push(THING + id)} first={tailored?.art} lead={lead} />
+}
+
 function Front() {
   const who = useWho()
+  const tailored = useTailored()
   const given = useStore(forWhom, (s) => s.email)
   const part = useStore(partAt, (s) => s)
   const at = PARTS.some((one) => one.id === part) ? part : 'read'
@@ -193,7 +244,7 @@ function Front() {
       }
     >
       <div id="vx-panel" role="tabpanel" aria-labelledby={`vx-tab-${at}`} data-part={at}>
-        {at === 'read' ? <BookShelf onOpen={(id) => push(THING + id)} /> : at === 'own' ? <Pieces onOpen={(id) => push(THING + id)} /> : <Essays />}
+        {at === 'read' ? <BookShelf onOpen={(id) => push(THING + id)} first={tailored?.books} /> : at === 'own' ? <OwnPart /> : <Essays />}
       </div>
       <p className="vx-as">
         Viewing as <b>{as}</b>

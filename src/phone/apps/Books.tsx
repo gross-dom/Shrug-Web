@@ -63,10 +63,15 @@ function Cover({ book, n, title }: { book: Product | null; n: number; title: str
 }
 
 /** The Book Store's shelf: Shrug's own books, then "Books we love", with what is said while it is on its way or
- * not answering. It is Read's Book Store, and .VIP's Read part (MyVip.tsx): `onOpen` is what a book pressed does there. */
-export function BookShelf({ onOpen }: { onOpen: (id: string) => void }) {
+ * not answering. It is Read's Book Store, and .VIP's Read part (MyVip.tsx): `onOpen` is what a book pressed does
+ * there, and `first` the books .VIP puts before the rest for whoever is looking (store/shared/views.ts), which
+ * are a list of their own at the top, with no heading (Dom, 2 Dec, of a head over .VIP's shelves: "Remove this
+ * entire section"). */
+export function BookShelf({ onOpen, first }: { onOpen: (id: string) => void; first?: readonly string[] }) {
   const shelf = useShelf('books')
   const books = shelf?.products ?? []
+  const picked = (first ?? []).flatMap((id) => books.find((b) => b.id === id) ?? [])
+  const rest = books.filter((b) => !picked.includes(b))
   const orderOf = (book: Product) => shelf?.orders.find((order) => order.productId === book.id && order.status !== 'Refunded')
   return !shelf ? (
     <ol className="st-list st-list--two" aria-busy="true" aria-label="Opening the Book Store">
@@ -88,15 +93,15 @@ export function BookShelf({ onOpen }: { onOpen: (id: string) => void }) {
     // Shrug's own first, and after them the books it likes that are other people's, under a heading of their
     // own as on the desk (Dom, 1 Dec: "We should prioritise ours at the top, but also share theirs")
     <>
-      {[books.filter((b) => !notOurs(b)), books.filter((b) => notOurs(b))].map((part, which) =>
+      {[picked, rest.filter((b) => !notOurs(b)), rest.filter((b) => notOurs(b))].map((part, which) =>
         part.length === 0 ? null : (
           <Fragment key={which}>
-            {which === 1 && (
+            {which === 2 && (
               <h2 className="st-sub" id="bkp-loved">
                 Books we love
               </h2>
             )}
-            <ol className="st-list st-list--two" aria-labelledby={which === 1 ? 'bkp-loved' : undefined}>
+            <ol className="st-list st-list--two" aria-labelledby={which === 2 ? 'bkp-loved' : undefined} aria-label={which === 0 ? 'Picked for you' : undefined} data-shelf={which === 0 ? 'picked' : undefined}>
               {part.map((b, n) => {
                 const mine = orderOf(b)
                 const tab = tabOf(b, mine)

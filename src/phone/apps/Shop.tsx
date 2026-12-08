@@ -1,5 +1,6 @@
-import { useEffect } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { pieceOf, pieces as shown } from '../../../store/shared/rules'
+import { firstOf } from '../../../store/shared/views'
 import { faceOf } from '../../../store/src/pictures'
 import { goneAll, ownedAny, shelfBadge } from '../../../store/src/words'
 import { useShelf, wantShop } from '../../os/shop'
@@ -28,11 +29,13 @@ const PIECE = pieceView('')
 // view all ArtStore page. No renders out there"); its page is where the way is chosen.
 
 /** Own's pieces, in single file: the shelf itself, with what is said while it is on its way or not answering.
- * It is Own's front, and .VIP's Own part (MyVip.tsx): `onOpen` is what a piece pressed does there. */
-export function Pieces({ onOpen }: { onOpen: (id: string) => void }) {
+ * It is Own's front, and .VIP's Own part (MyVip.tsx): `onOpen` is what a piece pressed does there; `first` is the
+ * pieces .VIP puts before the rest for whoever is looking (store/shared/views.ts), and `lead` what it puts before
+ * them all, as items of the list (the chairs in their company's colours). */
+export function Pieces({ onOpen, first, lead }: { onOpen: (id: string) => void; first?: readonly string[]; lead?: ReactNode[] }) {
   const shelf = useShelf('art')
   const all = shelf?.products ?? []
-  const pieces = shown(all)
+  const pieces = firstOf(shown(all), first)
   return !shelf ? (
     <ol className="st-list" aria-busy="true" aria-label="Opening Own">
       {[0, 1].map((n) => (
@@ -47,10 +50,11 @@ export function Pieces({ onOpen }: { onOpen: (id: string) => void }) {
     <p className="st-none" role="status">
       Own isn’t answering. Nothing was charged. Close it and open it again in a moment.
     </p>
-  ) : pieces.length === 0 ? (
+  ) : pieces.length === 0 && !lead?.length ? (
     <p className="st-none">Nothing here yet. New pieces land here first.</p>
   ) : (
     <ol className="st-list">
+      {lead}
       {pieces.map((piece, n) => {
         const shot = faceOf(piece)
         const badge = shelfBadge(all, piece, shelf.orders)

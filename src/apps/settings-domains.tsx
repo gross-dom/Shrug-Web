@@ -325,7 +325,7 @@ export function DomainPane({ open, back }: { open: DomainOpen; back: () => void 
                 <span className="sets-item__title">{namedAs(product)}</span>
               </span>
               <span className="sets-item__says" data-sets-first-why>
-                {KIND_SAID[product.kind] ?? product.kind} · {pick ? 'Picked' : product.kind === 'Chair' ? 'Brand colour' : 'Keyword'}
+                {KIND_SAID[product.kind] ?? product.kind} · {pick ? 'Picked' : product.kind === 'Chair' ? 'Brand colour' : 'Relevant'}
               </span>
               {pick && (
                 <button type="button" className="sets-move sets-item__x" aria-label={`Remove “${namedAs(product)}”`} data-sets-first-x disabled={locked} onClick={() => edit({ picks: draft.picks.filter((id) => id !== pick) })}>
