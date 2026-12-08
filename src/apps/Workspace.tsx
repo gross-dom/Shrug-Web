@@ -132,9 +132,32 @@ function WorkspaceToday() {
     const done = setTimeout(() => setStage((now) => ({ ...now, moving: false })), PUSH)
     return () => clearTimeout(done)
   }, [stage])
-  /** The photographs come in by themselves, after the 3D chair has been looked at a while (below), until
-   * whoever is looking takes over: picks a picture, or takes hold of the chair. */
-  const [auto, setAuto] = useState(true)
+  /** The photographs come in by themselves, after the 3D chair has been looked at a while (below). Whoever
+   * is looking can take hold of the stage (turn the chair, by hand or from the keyboard, or press one of its
+   * pictures): nothing is pushed on while they have it, and the wait begins again when they let go. It was
+   * over for good, for that color, once the chair had been touched (Dom, 9 Dec: "the auto-next image doesn't
+   * reset after I've rotated the chair"). */
+  const [held, setHeld] = useState(false)
+  useEffect(() => {
+    if (!held) return
+    const free = () => setHeld(false)
+    const lets = ['pointerup', 'pointercancel', 'keyup', 'blur'] as const
+    for (const name of lets) window.addEventListener(name, free)
+    return () => {
+      for (const name of lets) window.removeEventListener(name, free)
+    }
+  }, [held])
+  const hold = { onPointerDownCapture: () => setHeld(true), onKeyDownCapture: () => setHeld(true) }
+  /** The chair has been drawn in 3D, or it is known that it will not be: what the wait before its first
+   * photograph is counted from, so that a chair slow to arrive is not pushed off as it does. It is not
+   * waited for for ever (`late`). */
+  const [there, setThere] = useState(false)
+  const [late, setLate] = useState(false)
+  useEffect(() => {
+    if (view !== 'studio' || there) return setLate(false)
+    const tired = setTimeout(() => setLate(true), CHAIR_LATE)
+    return () => clearTimeout(tired)
+  }, [view, there])
   /** A film or photograph of the wall, opened large. */
   const [look, setLook] = useState<Making | null>(null)
   const frame = useRef<FrameHandle>(null)
@@ -147,7 +170,7 @@ function WorkspaceToday() {
   useEffect(() => {
     // (another color: its chair, with nothing pushed anywhere, and its photographs to come by themselves again)
     setStage({ shot: null, from: null, dir: 1, moving: false })
-    setAuto(true)
+    setHeld(false)
   }, [chosen?.id])
   /** Where the bar's way back leads, and what from: the studio if a color is picked, or the slabs. */
   const home: View = chosen ? 'studio' : 'first'
@@ -255,12 +278,14 @@ function WorkspaceToday() {
   // ---- The automatic push (Niv, 27 Nov): from the 3D chair into its horizontal photography. The chair is
   // looked at for a while; then its first photograph that fills the window pushes in from the right, and the
   // next after it, and when they have all been shown the chair comes back, and round again. An upright
-  // photograph shown whole is left for whoever picks it. It stops for good, for this color, as soon as a
-  // picture is picked or the chair is taken hold of; nothing moves by itself for someone who has asked for
+  // photograph shown whole is left for whoever picks it. It waits while the stage is held, and from the
+  // chair it waits for the chair to have been drawn; nothing moves by itself for someone who has asked for
   // less motion, on a desk asked to keep still (?still), or while the window or the page is out of sight.
   const filling = shots.map((slide, n) => (slide.kind === 'portrait' ? -1 : n)).filter((n) => n >= 0)
   const nextAuto = shot === null ? (filling[0] ?? null) : (filling.find((n) => n > shot) ?? null)
-  const pushes = auto && view === 'studio' && shown && filling.length > 0 && !QUIET && !prefersReducedMotion()
+  /** They come by themselves here; and the wait for the next is running (`pushes`). */
+  const comes = view === 'studio' && shown && filling.length > 0 && !QUIET && !prefersReducedMotion()
+  const pushes = comes && !held && (shot !== null || there || late)
   const [tick, setTick] = useState(0)
   useEffect(() => {
     if (!pushes || stage.moving) return
@@ -270,13 +295,13 @@ function WorkspaceToday() {
         if (document.hidden) return setTick((n) => n + 1)
         setStage((now) => (now.shot === nextAuto ? now : { shot: nextAuto, from: now.shot, dir: nextAuto === null ? -1 : 1, moving: true }))
       },
-      shot === null ? HOLD_CHAIR : HOLD_PHOTO,
+      HOLD,
     )
     return () => clearTimeout(timer)
   }, [pushes, stage.moving, shot, nextAuto, tick])
   /** What is drawn of the gallery: the photograph on the stage, the one it is pushing off, and the one that
    * comes next by itself, which is held ready out of sight so that it is there, whole, when it is pushed on. */
-  const layers = [...new Set([stage.moving ? stage.from : null, shot, pushes ? nextAuto : null].filter((n): n is number => n !== null && !!shots[n]))]
+  const layers = [...new Set([stage.moving ? stage.from : null, shot, comes ? nextAuto : null].filter((n): n is number => n !== null && !!shots[n]))]
   /** How many photographs come before a slide, and how many there are in all: what each is called by. */
   const before = (n: number) => shots.slice(0, n).reduce((sum, slide) => sum + slide.shots.length, 0)
   const photographs = before(shots.length)
@@ -429,9 +454,9 @@ function WorkspaceToday() {
           <span className="st-light" aria-hidden />
           <span className="st-floor" aria-hidden />
           <Word name={chosen.name} />
-          {/* (taken hold of, or turned from the keyboard, the chair is theirs: nothing pushes it off by itself after that) */}
-          <div className="st-stage" data-shot={covered || undefined} onPointerDownCapture={() => setAuto(false)} onKeyDownCapture={() => setAuto(false)}>
-            <Turntable id={chosen.id} color={chosen.color} shift={chosen.shift} finish={chosen.paint.finish} name={chosen.name} live={shown && !covered} />
+          {/* (taken hold of, or turned from the keyboard, the chair is theirs for as long as they have it: nothing pushes it off by itself until they let go) */}
+          <div className="st-stage" data-shot={covered || undefined} {...hold}>
+            <Turntable id={chosen.id} color={chosen.color} shift={chosen.shift} finish={chosen.paint.finish} name={chosen.name} live={shown && !covered} onSettled={setThere} />
           </div>
           {/* A photograph on the stage fills the window, under a shade the controls can still be read on. One too
               narrow to fill it is set whole, on a blur of itself. It comes in by pushing off what was there, and
@@ -452,15 +477,15 @@ function WorkspaceToday() {
           })}
           {/* The chair's pictures, beside it: the 3D chair, and each photograph there is of it in this color */}
           {shots.length > 0 && (
-            <div className="st-shots" role="group" aria-label={`Pictures of the chair in ${chosen.name}`}>
-              <button type="button" className="st-shot" aria-pressed={shot === null} aria-label="The chair in 3D" onClick={() => (setAuto(false), setShot(null))}>
+            <div className="st-shots" role="group" aria-label={`Pictures of the chair in ${chosen.name}`} {...hold}>
+              <button type="button" className="st-shot" aria-pressed={shot === null} aria-label="The chair in 3D" onClick={() => setShot(null)}>
                 <Rotate3d size={18} strokeWidth={1.9} aria-hidden />
                 <span>3D</span>
               </button>
               {shots.map((slide, n) => {
                 const from = before(n) + 1
                 return (
-                  <button key={slide.shots[0]!.full} type="button" className="st-shot" data-pair={slide.shots.length > 1 || undefined} aria-pressed={shot === n} aria-label={slide.shots.length > 1 ? `Photographs ${from} and ${from + 1} of ${photographs}` : `Photograph ${from} of ${photographs}`} data-next={pushes && !stage.moving && n === nextAuto ? '' : undefined} style={pushes && n === nextAuto ? ({ '--hold': `${shot === null ? HOLD_CHAIR : HOLD_PHOTO}ms` } as CSSProperties) : undefined} onClick={() => (setAuto(false), setShot(n))}>
+                  <button key={slide.shots[0]!.full} type="button" className="st-shot" data-pair={slide.shots.length > 1 || undefined} aria-pressed={shot === n} aria-label={slide.shots.length > 1 ? `Photographs ${from} and ${from + 1} of ${photographs}` : `Photograph ${from} of ${photographs}`} data-next={pushes && !stage.moving && n === nextAuto ? '' : undefined} style={pushes && n === nextAuto ? ({ '--hold': `${HOLD}ms` } as CSSProperties) : undefined} onClick={() => setShot(n)}>
                     {slide.shots.map((one) => (
                       <img key={one.full} src={one.small} alt="" loading="lazy" draggable={false} />
                     ))}
@@ -677,10 +702,13 @@ const STORE_GROUND = '#0c0c0d'
 /** How large the color's name is set behind the chair, at most; and how much of the studio's width its longest word may take. */
 const WORD = 176
 
-/** How long the 3D chair is looked at before its photographs begin to come in by themselves, how long each
- * of those is shown, and how long one takes to push the last off the stage (the stylesheet's own figure). */
-const HOLD_CHAIR = 9000
-const HOLD_PHOTO = 5200
+/** How long the 3D chair is looked at before its photographs begin to come in by themselves, and each of
+ * those before the next (one wait for both: Dom, 9 Dec, "reduce the initial time to 5s to match the
+ * subsequent images"; the chair had nine seconds until then); how long a chair that has not been drawn is
+ * waited for before the count begins without it; and how long one picture takes to push the last off the
+ * stage (the stylesheet's own figure). */
+const HOLD = 5000
+const CHAIR_LATE = 6000
 const PUSH = 720
 /** A desk asked to keep still (?still): nothing on it moves by itself. */
 const QUIET = typeof window !== 'undefined' && isOn('still')

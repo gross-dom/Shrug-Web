@@ -49,11 +49,18 @@ export const namedOf = (piece: { says?: string; alt?: string }, n: number) => pi
 /** The chair on its turntable: dragged to turn it. A drawing stands in for it until the 3D chair has been
  * drawn, and stays where it cannot be. `cls` begins the names its parts are styled by: the desk's studio has
  * them as st-table, st-ring, st-still and st-turn, and the phone's by names of its own. */
-export function Turntable({ id, color, shift, finish, name, live, cls = 'st' }: { id: string; color: string; shift?: string[]; finish: Finish; name: string; live: boolean; cls?: string }) {
+export function Turntable({ id, color, shift, finish, name, live, cls = 'st', onSettled }: { id: string; color: string; shift?: string[]; finish: Finish; name: string; live: boolean; cls?: string; /** Told when there is no more to wait for (the chair has been drawn in 3D, or it is known that it will not be), and that there is again when the turntable goes. */ onSettled?: (settled: boolean) => void }) {
   const box = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const stage = useRef<Stage | null>(null)
   const [drawn, setDrawn] = useState(false)
+  const [settled, setSettled] = useState(false)
+  const tell = useRef(onSettled)
+  tell.current = onSettled
+  useEffect(() => {
+    tell.current?.(settled)
+    return () => tell.current?.(false)
+  }, [settled])
   const [angle, setAngle] = useState(0)
   const paint = useRef({ color, shift, finish })
   paint.current = { color, shift, finish }
@@ -68,11 +75,12 @@ export function Turntable({ id, color, shift, finish, name, live, cls = 'st' }: 
         const made = makeStage(
           canvas.current,
           !prefersReducedMotion(),
-          () => setDrawn(true),
+          () => (setDrawn(true), setSettled(true)),
           () => {
             // The chair's file did not arrive: the drawing stays, and nothing is held for a chair that is not there
             made.stop()
             if (stage.current === made) stage.current = null
+            setSettled(true)
           },
         )
         stage.current = made
@@ -81,6 +89,7 @@ export function Turntable({ id, color, shift, finish, name, live, cls = 'st' }: 
       })
       .catch(() => {
         // No 3D here: the drawing stays, and the app works without turning
+        setSettled(true)
       })
     return () => {
       gone = true

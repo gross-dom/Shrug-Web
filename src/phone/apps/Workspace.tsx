@@ -45,8 +45,8 @@ const CATALOG = 'catalog'
 const MORE_SHEET = 'more'
 
 /** How long the 3D chair is looked at before its photographs begin to come by themselves, and how long each is shown. */
-const HOLD_CHAIR = 9000
-const HOLD_PHOTO = 5200
+const HOLD = 5000
+const CHAIR_LATE = 6000
 const PUSH = 520
 const QUIET = typeof window !== 'undefined' && isOn('still')
 
@@ -199,11 +199,30 @@ function Studio({ top }: { top: boolean }) {
     const done = setTimeout(() => setStage((now) => ({ ...now, moving: false })), PUSH)
     return () => clearTimeout(done)
   }, [stage])
-  /** The photographs come by themselves after the chair has been looked at a while, until whoever is looking takes over. */
-  const [auto, setAuto] = useState(true)
+  /** The photographs come by themselves after the chair has been looked at a while. A finger on the stage holds
+   * them off (the chair turned, a picture pressed or swiped along), and the wait begins again when it is lifted:
+   * it was over for good, for that color, once the stage had been touched (Dom, 9 Dec, as on the desk). */
+  const [held, setHeld] = useState(false)
+  useEffect(() => {
+    if (!held) return
+    const free = () => setHeld(false)
+    const lets = ['pointerup', 'pointercancel', 'blur'] as const
+    for (const name of lets) window.addEventListener(name, free)
+    return () => {
+      for (const name of lets) window.removeEventListener(name, free)
+    }
+  }, [held])
+  /** The chair has been drawn in 3D, or will not be: what the wait before its first photograph is counted from (and not for ever: `late`). */
+  const [there, setThere] = useState(false)
+  const [late, setLate] = useState(false)
+  useEffect(() => {
+    if (there) return setLate(false)
+    const tired = setTimeout(() => setLate(true), CHAIR_LATE)
+    return () => clearTimeout(tired)
+  }, [there])
   useEffect(() => {
     setStage({ shot: null, from: null, dir: 1, moving: false })
-    setAuto(true)
+    setHeld(false)
   }, [chosen.id])
 
   const product = shelf ? chairIn(shelf.products, chosen.paint) : null
@@ -217,7 +236,7 @@ function Studio({ top }: { top: boolean }) {
   const photo = shot !== null ? (shots[shot] ?? null) : null
   const covered = !!photo && !(stage.moving && stage.from === null)
   const nextAuto = shot === null ? (shots.length ? 0 : null) : shot + 1 < shots.length ? shot + 1 : null
-  const pushes = auto && live && shots.length > 0 && !QUIET && !prefersReducedMotion()
+  const pushes = !held && live && shots.length > 0 && !QUIET && !prefersReducedMotion() && (shot !== null || there || late)
   const [tick, setTick] = useState(0)
   useEffect(() => {
     if (!pushes || stage.moving) return
@@ -226,7 +245,7 @@ function Studio({ top }: { top: boolean }) {
         if (document.hidden) return setTick((n) => n + 1)
         setStage((now) => (now.shot === nextAuto ? now : { shot: nextAuto, from: now.shot, dir: nextAuto === null ? -1 : 1, moving: true }))
       },
-      shot === null ? HOLD_CHAIR : HOLD_PHOTO,
+      HOLD,
     )
     return () => clearTimeout(timer)
   }, [pushes, stage.moving, shot, nextAuto, tick])
@@ -245,7 +264,6 @@ function Studio({ top }: { top: boolean }) {
     if (!from || shot === null) return
     const dx = e.clientX - from.x
     if (Math.abs(dx) < 36 || Math.abs(dx) < Math.abs(e.clientY - from.y)) return
-    setAuto(false)
     if (dx < 0) setShot(shot + 1 < shots.length ? shot + 1 : shot)
     else setShot(shot > 0 ? shot - 1 : null)
   }
@@ -276,10 +294,10 @@ function Studio({ top }: { top: boolean }) {
   return (
     <Screen title={chosen.name} center={<></>} leading={<BackButton label="Colors" />} trailing={<Wallet />} tone={dark ? 'dark' : 'plain'} ground={chosen.shift ? { top: chosen.shift[0]!, foot: chosen.shift[chosen.shift.length - 1]! } : chosen.color} fixed className="wsp wsp-studio">
       <div className="wsp-st" data-dark={dark || undefined} data-photo={covered || undefined} style={{ background: ground(chosen), color: ink }}>
-        <div className="wsp-stage" data-shot={covered || undefined} onPointerDownCapture={() => setAuto(false)}>
+        <div className="wsp-stage" data-shot={covered || undefined} onPointerDownCapture={() => setHeld(true)}>
           <span className="wsp-light" aria-hidden />
           <Word name={chosen.name} />
-          <Turntable cls="wsp" id={chosen.id} color={chosen.color} shift={chosen.shift} finish={chosen.paint.finish} name={chosen.name} live={live && !covered} />
+          <Turntable cls="wsp" id={chosen.id} color={chosen.color} shift={chosen.shift} finish={chosen.paint.finish} name={chosen.name} live={live && !covered} onSettled={setThere} />
           {layers.map((n) => {
             const slide: Slide = shots[n]!
             const on = n === shot
@@ -296,14 +314,14 @@ function Studio({ top }: { top: boolean }) {
           })}
           {shots.length > 0 && (
             <div className="wsp-shots" role="group" aria-label={`Pictures of the chair in ${chosen.name}`}>
-              <button type="button" className="wsp-shot" aria-pressed={shot === null} aria-label="The chair in 3D" onClick={() => (setAuto(false), setShot(null))}>
+              <button type="button" className="wsp-shot" aria-pressed={shot === null} aria-label="The chair in 3D" onClick={() => setShot(null)}>
                 <Rotate3d size={17} strokeWidth={1.9} aria-hidden />
                 <span>3D</span>
               </button>
               {shots.map((slide, n) => {
                 const from = before(n) + 1
                 return (
-                  <button key={slide.shots[0]!.full} type="button" className="wsp-shot" data-pair={slide.shots.length > 1 || undefined} aria-pressed={shot === n} aria-label={slide.shots.length > 1 ? `Photographs ${from} and ${from + 1} of ${photographs}` : `Photograph ${from} of ${photographs}`} data-next={pushes && !stage.moving && n === nextAuto ? '' : undefined} style={pushes && n === nextAuto ? ({ '--hold': `${shot === null ? HOLD_CHAIR : HOLD_PHOTO}ms` } as CSSProperties) : undefined} onClick={() => (setAuto(false), setShot(n))}>
+                  <button key={slide.shots[0]!.full} type="button" className="wsp-shot" data-pair={slide.shots.length > 1 || undefined} aria-pressed={shot === n} aria-label={slide.shots.length > 1 ? `Photographs ${from} and ${from + 1} of ${photographs}` : `Photograph ${from} of ${photographs}`} data-next={pushes && !stage.moving && n === nextAuto ? '' : undefined} style={pushes && n === nextAuto ? ({ '--hold': `${HOLD}ms` } as CSSProperties) : undefined} onClick={() => setShot(n)}>
                     {slide.shots.map((one) => (
                       <img key={one.full} src={one.small} alt="" loading="lazy" draggable={false} />
                     ))}
