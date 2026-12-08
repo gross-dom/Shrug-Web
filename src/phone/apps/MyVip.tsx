@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import { ChevronRight, Settings } from 'lucide-react'
 import { CartView } from '../../../store/src/Cart'
 import { ESSAYS } from '../../data/essays'
-import { VIP_LETTERS } from '../../data/logo'
 import { account, askLogIn, refreshAccount } from '../../os/account'
 import { APPS } from '../../os/apps'
 import { formatter } from '../../os/dates'
@@ -34,7 +33,8 @@ import '../../styles/phone/vip.css'
 // email"): someone logged in is their own address; someone who is not gives one (which is not logging in:
 // os/forwhom.ts) before there is a store to look at. Its screens:
 //
-// - The pane, for someone not logged in who has given no address: .VIP's letters, "Enter your email", one field,
+// - The pane, for someone not logged in who has given no address: "Welcome to .VIP", "Enter your email to get
+//   started." (9 Dec; .VIP's letters over "Enter your email" until then), one field,
 //   and Continue once what is typed is an address (the desk's pane, after Family's; set as the phone's own Log In
 //   is: LogIn.tsx).
 // - Its front: Read | Write | Own in one control under its name, which changes what the screen holds. Read is the
@@ -111,13 +111,12 @@ function Ask() {
   }
   return (
     <form className="lt vx-ask" noValidate aria-labelledby="vx-ask-head" onSubmit={(e) => (e.preventDefault(), go())}>
-      {/* .VIP's word logo: the letters drawn on its app icon (data/logo.ts), in the page's ink */}
-      <svg className="lt-mark" viewBox="17.25 35 65.5 30" role="img" aria-label={NAME}>
-        <path d={VIP_LETTERS} fill="currentColor" fillRule="evenodd" />
-      </svg>
+      {/* (Dom, 9 Dec: "Welcome to .VIP / Enter your email to get started… Remove VIP logo." The letters of .VIP's
+          icon stood over "Enter your email" alone. The sizes are the phone's own, as its Log In sheet has them) */}
       <h3 className="lt-head" id="vx-ask-head">
-        Enter your email
+        Welcome to .VIP
       </h3>
+      <p className="lt-lead">Enter your email to get started.</p>
       <label className="lt-field" data-bad={told ? '' : undefined}>
         <span className="sr-only">Email</span>
         <input type="email" inputMode="email" autoComplete="email" autoCapitalize="none" enterKeyHint="go" spellCheck={false} placeholder="Email" value={typed} aria-invalid={told ? true : undefined} aria-describedby={told ? 'vx-ask-told' : undefined} onChange={(e) => (setTyped(e.target.value), setTold(''))} />

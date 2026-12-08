@@ -235,12 +235,15 @@ const paneOf = (p) =>
     const win = box(w)
     const mark = a.querySelector('.mv-ask__mark')
     const h1 = a.querySelector('h1')
+    const lead = a.querySelector('.mv-ask__lead')
     return {
       order: [...a.children].map((el) => el.getAttribute('class')?.split(' ')[0] || el.tagName.toLowerCase()).join(' > '),
       apps: [...a.querySelectorAll('.mv-ask__app')].map((b) => ({ part: b.dataset.part, said: b.textContent.trim(), drawn: !!b.querySelector('.mv-ask__icon svg.app-icon'), box: (() => { const r = b.querySelector('.mv-ask__icon').getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height), Math.round(r.top)] })() })),
       mark: mark ? { w: Math.round(box(mark).w), h: Math.round(box(mark).h * 2) / 2, path: !!mark.querySelector('path'), label: mark.getAttribute('aria-label'), ink: getComputedStyle(mark).color } : null,
       // (the spaces between them, the boxes' edges: Family's, read off Dom's pictures, less what of each line's box lies outside its letters)
-      gaps: mark && h1 ? { appsToMark: Math.round(box(mark).y - box(a.querySelector('.mv-ask__apps')).b), markToTitle: Math.round((box(h1).y - box(mark).b) * 2) / 2, titleToField: Math.round((f.y - box(h1).b) * 2) / 2 } : null,
+      gaps: h1 && lead ? { appsToTitle: Math.round((box(h1).y - box(a.querySelector('.mv-ask__apps')).b) * 2) / 2, titleToLead: Math.round((box(lead).y - box(h1).b) * 2) / 2, leadToField: Math.round((f.y - box(lead).b) * 2) / 2 } : null,
+      lead: lead ? { says: lead.textContent, type: `${getComputedStyle(lead).fontSize} ${getComputedStyle(lead).fontWeight}`, ink: getComputedStyle(lead).color } : null,
+      letters: a.querySelectorAll('svg:not(.app-icon)').length,
       headInk: h1 ? getComputedStyle(h1).color : null,
       head: h1?.textContent ?? null,
       headType: h1 ? `${getComputedStyle(h1).fontSize} ${getComputedStyle(h1).fontWeight}` : null,
@@ -295,14 +298,13 @@ const ART_N = ART.split(' | ').length
   check('for someone not logged in who has given no address, .VIP opens at the stores’ size on one pane: its name in the bar, and no three parts, no “Viewing as”, no cog and no page of the store behind it', (await sizeOf(p, 'myvip')) === '1120x720' && l.face === 'ask' && l.name === '.VIP' && l.tabs === '' && !l.as && l.cog === null && l.frames === 0 && l.head === 0, JSON.stringify({ size: await sizeOf(p, 'myvip'), face: l.face, name: l.name, tabs: l.tabs, cog: l.cog, frames: l.frames }))
   // (Dom, 2 Dec: "Remove .VIP title / Remove subtitle / Remove Not Now / Organised like this: VIP Logo (Word Logo
   // from App Icon) / Title: Enter your email / Email in box styled like this")
-  check('the pane is, from the top: the three apps, Read, Write and Own; the VIP word logo; “Enter your email”; the field; and the room Continue comes into: no subtitle, no “Not Now”, nothing else', pane.order === 'mv-ask__apps > mv-ask__mark > h1 > mv-ask__field > mv-ask__next' && pane.head === 'Enter your email' && pane.lines.length === 0 && pane.buttons === '' && pane.fields === 1 && pane.label === 'Email' && pane.type === 'email' && pane.apps.map((x) => `${x.part}:${x.said}`).join(' | ') === 'read:Read | write:Write | own:Own' && pane.apps.every((x) => x.drawn && x.box[0] === 64 && x.box[1] === 64 && x.box[2] === pane.apps[0].box[2]), JSON.stringify(pane))
-  // (the measures are Family's "Get Started", read off Dom's pictures, which are at twice the size)
-  // (Dom, 2 Dec: "Please improve the spacing in the attached VIP / Enter your email… Start by checking sizing against
-  // Family onboarding and changing the VIP text colouring to higher opacity". Family's, at twice the size in his
-  // pictures: the mark 60 tall; its foot to the title's capitals 53; the title's capitals 27 tall; the last line's foot
-  // to the field 50)
-  check('the word logo is the letters on .VIP’s app icon, as tall as Family’s mark (30), in the page’s full ink, and is called .VIP; the title is at Family’s size, 18.5, in the same full ink and half a step past semibold (650: Dom, 3 Dec, “Increase the opacity on Enter your email here a bit”)', !!pane.mark && pane.mark.path && pane.mark.h === 30 && pane.mark.w === 66 && pane.mark.label === '.VIP' && pane.mark.ink === pane.headInk && pane.headInk === 'rgb(0, 0, 0)' && pane.headType === '18.5px 650', JSON.stringify({ mark: pane.mark, head: pane.headType, ink: pane.headInk }))
-  check('spaced as Family’s first step is: the mark 56 under the three apps (it heads the form, and is no fourth icon); the title’s box 21 under the mark (its capitals 26.5 under it); the field 24.5 under the title’s box (25 under its last letters)', pane.gaps?.appsToMark === 56 && pane.gaps.markToTitle === 21 && pane.gaps.titleToField === 24.5, JSON.stringify(pane.gaps))
+  check('the pane is, from the top: the three apps, Read, Write and Own; “Welcome to .VIP”; “Enter your email to get started.” under it; the field; and the room Continue comes into: no VIP letters over them (Dom, 9 Dec: “Remove VIP logo”), no “Not Now”, nothing else', pane.order === 'mv-ask__apps > h1 > mv-ask__lead > mv-ask__field > mv-ask__next' && pane.head === 'Welcome to .VIP' && pane.lines.join('|') === 'Enter your email to get started.' && pane.mark === null && pane.letters === 0 && pane.buttons === '' && pane.fields === 1 && pane.label === 'Email' && pane.type === 'email' && pane.apps.map((x) => `${x.part}:${x.said}`).join(' | ') === 'read:Read | write:Write | own:Own' && pane.apps.every((x) => x.drawn && x.box[0] === 64 && x.box[1] === 64 && x.box[2] === pane.apps[0].box[2]), JSON.stringify(pane))
+  // (Dom, 9 Dec, with the pane the words are after: "Welcome to .VIP / Enter your email to get started. Change font
+  // colours/size/boldness to match (don't include the additional information)". Read off his picture, which is at
+  // twice the size: the title's capitals 27 tall, semibold, in #222; the line under it some 16, regular, in
+  // #8b8b8b; its foot 25.5 under the title's; the field's top 29 under that line's foot)
+  check('the title is the reference’s: 18.5, semibold, in #222 on the light page; the line under it 16, regular, in its grey, #8b8b8b', pane.headType === '18.5px 600' && pane.headInk === 'rgb(34, 34, 34)' && pane.lead?.type === '16px 400' && pane.lead.ink === 'rgb(139, 139, 139)', JSON.stringify({ head: pane.headType, ink: pane.headInk, lead: pane.lead }))
+  check('spaced as the reference is: the title 48 under the three apps (it heads the form, and is no fourth icon); the line 4 under the title’s box; the field 24.5 under the line’s box', pane.gaps?.appsToTitle === 48 && pane.gaps.titleToLead === 4 && pane.gaps.leadToField === 24.5, JSON.stringify(pane.gaps))
   check('the field is 380 by 48 with corners of 16, in the middle of the window, a soft filled ground and no border, “Email” in grey in it at its text size, its words 16 in, and it has the keyboard', pane.field.w === 380 && pane.field.h === 48 && pane.field.radius === '16px' && pane.field.border === '0px' && pane.field.ground !== 'rgba(0, 0, 0, 0)' && pane.field.ground !== pane.ground && pane.placeholder === 'Email' && pane.field.from === '16px' && pane.centred && pane.has, JSON.stringify(pane.field))
   check('while it has the keyboard it wears a plain outline of 2 round it, at its corners', pane.field.outlined && / 2px /.test(pane.field.outline), pane.field.outline)
   await p.locator(`${WIN} .mv-ask h1`).click()

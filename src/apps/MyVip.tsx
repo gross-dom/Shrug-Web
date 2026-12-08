@@ -6,7 +6,6 @@ import { ownedAny, shelfBadge, shipsWhen } from '../../store/src/words'
 import { companyOf } from '../data/company-wallpapers'
 import { ESSAYS, type Essay } from '../data/essays'
 import { knownFace } from '../data/known-faces'
-import { VIP_LETTERS } from '../data/logo'
 import { Window } from '../kit/window'
 import { account, ACCOUNT_DEMO, askLogIn, logIn } from '../os/account'
 import { caretAtEnd } from '../os/Account'
@@ -49,7 +48,8 @@ import '../styles/desk/myvip.css'
 // styled like this… Simple outline when completing… Continue pops up once entered… Sizing/etc should all
 // match"): over it the three apps .VIP brings together, Read, Write and Own, each opening that app in a window
 // of its own ("Read/Write/Own should open those apps in a separate app if they haven't added their email yet");
-// then .VIP's letters from its icon, "Enter your email", one soft field, and Continue once there is an address.
+// then "Welcome to .VIP", "Enter your email to get started." (9 Dec: no logo over them), one soft field, and
+// Continue once there is an address.
 //
 // The store, with Read, Write and Own in the middle of its bar as one control of three parts, which changes
 // what the window holds. Read is the books, Shrug's own and the ones it loves (Dom, 3 Dec: no Library), shown as Read's
@@ -505,9 +505,9 @@ function CartButton({ n, onOpen }: { n: number; onOpen: () => void }) {
 }
 
 /** The pane for someone not logged in who has given no address, after Family's "Get Started" (Dom, 2 Dec): the
- * three apps .VIP brings together, each opening its own window; .VIP's letters; "Enter your email"; one soft
- * field, outlined while it has the keyboard; and Continue, which comes in under it once what is typed is an
- * address. Giving one is not logging in (os/forwhom.ts), and goes straight to that address's .VIP (the sheet that
+ * three apps .VIP brings together, each opening its own window; "Welcome to .VIP" and, under it, "Enter your
+ * email to get started." (9 Dec; .VIP's letters and "Enter your email" until then); one soft field, outlined
+ * while it has the keyboard; and Continue, which comes in under it once what is typed is an address. Giving one is not logging in (os/forwhom.ts), and goes straight to that address's .VIP (the sheet that
  * said whose store it was is gone: Dom, 3 Dec, "Remove the modal"). */
 function Ask() {
   const [typed, setTyped] = useState('')
@@ -536,11 +536,11 @@ function Ask() {
           </li>
         ))}
       </ul>
-      {/* .VIP's word logo: the letters drawn on its app icon (data/logo.ts, VIP_LETTERS), in the page's ink */}
-      <svg className="mv-ask__mark" viewBox="17.25 35 65.5 30" role="img" aria-label={APPS.myvip.name}>
-        <path d={VIP_LETTERS} fill="currentColor" fillRule="evenodd" />
-      </svg>
-      <h1 id="mv-ask-head">Enter your email</h1>
+      {/* (Dom, 9 Dec, with the pane it is after: "Welcome to .VIP / Enter your email to get started. Change font
+          colours/size/boldness to match (don't include the additional information). Remove VIP logo." The letters
+          of .VIP's icon stood over a single line, "Enter your email") */}
+      <h1 id="mv-ask-head">Welcome to .VIP</h1>
+      <p className="mv-ask__lead">Enter your email to get started.</p>
       <div className="mv-ask__field" data-bad={told ? '' : undefined}>
         <label htmlFor="mv-ask-email" className="sr-only">
           Email

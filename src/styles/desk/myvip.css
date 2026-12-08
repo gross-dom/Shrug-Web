@@ -286,7 +286,7 @@
   outline-offset: 2px;
 }
 
-/* ---- The pane: the three apps, the word logo, "Enter your email", one field, and Continue once it has an address */
+/* ---- The pane: the three apps, "Welcome to .VIP" and the line under it, one field, and Continue once it has an address */
 
 .mv-ask {
   display: flex;
@@ -351,34 +351,29 @@
   }
 }
 
-/* The word logo: the letters of .VIP's app icon, in the page's full ink (Dom, 2 Dec: "changing the VIP text
-   colouring to higher opacity": pure white on the dark page, where it was the softer #f5f5f7), as TALL as Family's
-   mark (30, read off Dom's pictures at twice the size: 60 there): the letters are wider than Family's mark for their
-   height, and it is the height that makes them read as heavy as it. They head the form, and stand clear of the three
-   apps over them (56, where it was 44) so as not to read as a fourth.
-   Family's measures, and ours (Dom, 2 Dec: "Start by checking sizing against Family onboarding"): the mark's foot to
-   the title's capitals 26.5 (ours was 28.5); the title's capitals 13.5 tall, some 18.5 in its type (ours was 17);
-   the last line of words' foot to the field's top 25 (ours was 29). The margins below are those, less what of each
-   line's box lies outside its letters */
-.mv-ask__mark {
-  display: block;
-  flex: none;
-  width: auto;
-  height: 30px;
-  margin-top: 56px;
-  color: #fff;
+/* The words over the field (Dom, 9 Dec, with the pane they are after: "Welcome to .VIP / Enter your email to get
+   started. Change font colours/size/boldness to match (don't include the additional information). Remove VIP
+   logo."). Read off his picture, at twice the size: the title's capitals 27 tall, so some 18.5 in its type,
+   semibold, in #222; the line under it some 16, regular, in #8b8b8b, its foot 25.5 under the title's; and the
+   field's top 29 under that line's foot. The margins below are those, less what of each line's box lies outside
+   its letters. On the dark page each is the same step from the ground: the page's soft white, and its grey.
+   (The letters of .VIP's icon headed the pane until then, over "Enter your email" alone, in the page's full ink.)
+   They stand clear of the three apps over them, so as not to read as a fourth. */
+.mv-ask h1 {
+  margin-top: 48px;
+  color: #f5f5f7;
+  font-size: 18.5px;
+  font-weight: 600;
+  letter-spacing: -0.012em;
+  line-height: 1.3;
 }
 
-.mv-ask h1 {
-  margin-top: 21px;
-  /* (Dom, 3 Dec, of this line in the light look: "Increase the opacity on Enter your email here a bit". It is the
-     page's full ink, as the letters over it are: pure white on the dark page, where it was the pane's softer
-     #f5f5f7, and pure black on the white one, below, where it was #1d1d1f; and half a step heavier, 650 where it was
-     600, which is what makes a line of this size read as solid.) */
-  color: #fff;
-  font-size: 18.5px;
-  font-weight: 650;
-  letter-spacing: -0.012em;
+.mv-ask__lead {
+  margin: 4px 0 0;
+  color: #98989f;
+  font-size: 16px;
+  font-weight: 400;
+  letter-spacing: -0.011em;
   line-height: 1.3;
 }
 
@@ -925,9 +920,12 @@
 }
 
 /* (the letters and the line under them are the page's full ink, as they are pure white on the dark page) */
-.myvip[data-look='light'] .mv-ask__mark,
 .myvip[data-look='light'] .mv-ask h1 {
-  color: #000;
+  color: #222;
+}
+
+.myvip[data-look='light'] .mv-ask__lead {
+  color: #8b8b8b;
 }
 
 .myvip[data-look='light'] .mv-ask__app {
