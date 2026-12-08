@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { firstOf, MOST } from '../../store/shared/dataroom'
-import { SKIES } from '../data/lock-skies'
 import { MARK, onGround } from '../data/logo'
 import '../styles/room.css'
 import { account, ACCOUNT_DEMO, refreshAccount, saveProfile, start, verify, type Failed } from './account'
@@ -8,7 +7,7 @@ import { caretAtEnd, clock, COUNT, said, useLeft } from './Account'
 import { loadPublished } from './content'
 import { formatter, longDay } from './dates'
 import { Face } from './Face'
-import { LockSky } from './LockSky'
+import { hasReel, useReel } from './Reel'
 import { beginAgain, cameBack, markIn, room } from './room'
 import { useStore } from './store'
 
@@ -144,6 +143,9 @@ export default function Lock({ onNear }: { /** Someone is about to be in: the de
 
   /** Someone coming back is waiting to be told who they are: the screen is not up (below). */
   const quiet = back && (who.status === 'checking' || (who.status === 'member' && !who.needs.profile))
+  // What is behind it: the moving skies and Wallpapers' pictures in turn, with an arrow at each side (os/Reel.tsx)
+  const reel = useReel(inside || gone || quiet)
+  const [turns] = useState(hasReel)
 
   // The keyboard of a phone takes the bottom of the screen: the screen keeps to what is left above it
   useEffect(() => {
@@ -322,8 +324,8 @@ export default function Lock({ onNear }: { /** Someone is about to be in: the de
 
   return (
     <div ref={root} className="lock" role="dialog" aria-modal="true" aria-label="Log in" data-out={inside || undefined} style={{ ['--lock-face' as string]: `${face}px` }} {...(inside ? ({ inert: '' } as object) : null)}>
-      {/* (the moving skies, where there are any: data/lock-skies.ts. Until then, the screen saver's) */}
-      {SKIES.length > 0 ? <LockSky out={inside} /> : <div className="saver__sky" />}
+      {/* (the skies and the pictures in turn, where there are any: os/reel.ts. Without them, the screen saver's sky) */}
+      {turns ? reel.view : <div className="saver__sky" />}
       <div className="saver__clock lock__clock">
         <div className="saver__date">{longDay(now)}</div>
         <div className="saver__time">{clockOf(now)}</div>
@@ -441,6 +443,9 @@ export default function Lock({ onNear }: { /** Someone is about to be in: the de
           )}
         </div>
       </div>
+
+      {/* (the way to the picture before and the one after: last, so that the keyboard comes to the field first) */}
+      {turns && reel.arrows}
 
       {/* (in the demo only, out of the way at a corner: what an address does here) */}
       {ACCOUNT_DEMO && status === 'anon' && <p className="lock__note">Demo: nothing is sent, and any six digits are right. invited@example.com is invited, team@example.com is Shrug’s team, and any other address asks for access.</p>}

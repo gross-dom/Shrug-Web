@@ -63,61 +63,7 @@
   pointer-events: none;
 }
 
-/* The moving sky, where there are skies to show (os/LockSky.tsx, data/lock-skies.ts): under everything, layer on
-   layer so that nothing is ever black while it comes. Its average colour; its first frame, tiny and blurred, in
-   the page itself; that frame whole once it has loaded; and the video once it plays, faded in */
-.lock-sky {
-  position: absolute;
-  inset: 0;
-  /* (its layers are ordered among themselves, and all of them stay under the clock and the field) */
-  z-index: 0;
-  overflow: hidden;
-  pointer-events: none;
-}
-
-.lock-sky > img,
-.lock-sky__video {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-/* (24 across, stretched: blurred, and drawn a little larger so that the blur's soft edge is off the screen) */
-.lock-sky__tiny {
-  filter: blur(28px);
-  transform: scale(1.12);
-}
-
-.lock-sky__poster,
-.lock-sky__video {
-  opacity: 0;
-  transition: opacity 0.6s ease;
-}
-
-.lock-sky__poster[data-on],
-.lock-sky__video[data-on] {
-  opacity: 1;
-}
-
-/* (the next sky, laid over the one ending and faded up over it) */
-.lock-sky__video[data-top] {
-  z-index: 1;
-}
-
-.lock-sky__video[data-slow] {
-  transition-duration: 1.5s;
-}
-
-/* Darker behind the clock and behind the picture, name and field at the foot, so that white is read over any
-   sky; never more than about a third black, so that the sky is still the sky */
-.lock-sky__scrim {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  background: linear-gradient(to bottom, rgba(0, 0, 0, 0.3) 0%, rgba(0, 0, 0, 0.16) 20%, rgba(0, 0, 0, 0) 40%, rgba(0, 0, 0, 0) 66%, rgba(0, 0, 0, 0.16) 80%, rgba(0, 0, 0, 0.35) 100%);
-}
+/* (what is behind it, the skies and the pictures in turn, and its two arrows: styles/reel.css) */
 
 /* (the clock is the saver's, set in the screen's flow here, so that what is under it never runs into it) */
 .lock .lock__clock {

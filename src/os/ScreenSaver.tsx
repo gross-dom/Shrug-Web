@@ -3,18 +3,24 @@ import { chat } from '../apps/chat'
 import { inbox } from '../apps/state'
 import { PEOPLE, type Person } from '../data/people'
 import { formatter, longDay } from './dates'
+import { useThen } from './era'
 import { useReturnFocus } from './focus'
+import { hasReel, useReel } from './Reel'
 import { idleSeconds, saver, startSaver, startsItself, wakeSaver } from './saver'
 import { useStore } from './store'
 import { isShowing, wm } from './wm'
 
-// The screen saver. A dark screen: the clock sits where a lock screen keeps
-// it, and the people from the group chat pass by one at a time, each with
-// what they said. Any key, press
-// or movement wakes the desk, and whatever woke it does nothing else. It
-// waits for a still desk: a conversation that is arriving where it can be
-// read is not one. A phone has none: nobody should be locked out of a page
-// for reading it.
+// The screen saver. The clock sits where a lock screen keeps it, over the
+// moving skies and Wallpapers' pictures, one after another (os/Reel.tsx; Dom,
+// 8 Dec, of Wallpapers: "Screensavers should take from these images and
+// rotate"). Until then it was a dark sky with the people from the group chat
+// passing by, each with what they said: they are gone from today's, since a
+// line of one person's under a picture of another reads as its caption, and
+// many of the pictures have words of their own. 2002's, which has no
+// pictures, keeps them. Any key, press or movement wakes the desk, and
+// whatever woke it does nothing else. It waits for a still desk: a
+// conversation that is arriving where it can be read is not one. A phone has
+// none: nobody should be locked out of a page for reading it.
 
 const TIME = formatter({ hour: 'numeric', minute: '2-digit' })
 
@@ -56,6 +62,11 @@ export function ScreenSaver() {
   const root = useRef<HTMLDivElement>(null)
   const clock = useRef<HTMLDivElement>(null)
   const foot = useRef<HTMLDivElement>(null)
+  const then = useThen()
+  /** Today's turns through the skies and the pictures, where there are any; 2002's, and a site without them, has the people. */
+  const [has] = useState(hasReel)
+  const turns = has && !then
+  const reel = useReel(!on || !turns || compact)
 
   // Whatever had the keyboard when it came on gets it back when the desk
   // wakes; if that has gone (a menu item, the menu now shut), the window in
@@ -187,17 +198,19 @@ export function ScreenSaver() {
       onClick={() => wakeSaver()}
       {...(on ? null : ({ inert: '' } as object))}
     >
-      <div className="saver__sky" />
+      {turns ? reel.view : <div className="saver__sky" />}
       <div ref={clock} className="saver__clock">
         <div className="saver__date">{longDay(now)}</div>
         <div className="saver__time">{clockOf(now)}</div>
       </div>
-      <div ref={foot} className="saver__foot" data-at={(times + who) % 6}>
-        <div className="saver__who" key={`${times}:${who}`} style={{ animationDuration: `${stayFor(said)}ms` }}>
-          {said && <span className="saver__said">{/^[“"]/.test(said) ? said : `“${said}”`}</span>}
-          <span className="saver__name">{person.name}</span>
-          <span className="saver__role">{person.role}</span>
-        </div>
+      <div ref={foot} className="saver__foot" data-at={turns ? undefined : (times + who) % 6} data-plain={turns || undefined}>
+        {!turns && (
+          <div className="saver__who" key={`${times}:${who}`} style={{ animationDuration: `${stayFor(said)}ms` }}>
+            {said && <span className="saver__said">{/^[“"]/.test(said) ? said : `“${said}”`}</span>}
+            <span className="saver__name">{person.name}</span>
+            <span className="saver__role">{person.role}</span>
+          </div>
+        )}
         <div className="saver__hint" id="saver-hint">
           {finger ? 'Tap to wake' : 'Move, click or press a key to wake'}
         </div>

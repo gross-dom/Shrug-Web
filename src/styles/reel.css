@@ -1,0 +1,146 @@
+/* What is behind the logged-out screen and the screen saver (os/Reel.tsx): moving skies and Wallpapers' pictures,
+   one after another. It is under everything its screen has: its slides are ordered among themselves, and all of
+   them stay under the clock and whatever else the screen sets on it. */
+.reel {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  background: #0b0b0d;
+  pointer-events: none;
+}
+
+/* A slide. The one coming is laid over the one being left and faded up: a second and a half by itself, a third of
+   one when it was asked for with an arrow (Reel.tsx has the same two) */
+.reel__slide {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 1.5s ease;
+}
+
+.reel__slide[data-quick] {
+  transition-duration: 0.35s;
+}
+
+.reel__slide[data-lit] {
+  opacity: 1;
+}
+
+.reel__slide > img,
+.reel__video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* A sky's layers, so that nothing is ever black while it comes: its average colour (the slide's own ground); its
+   first frame 24 across, in the page itself, blurred, and drawn a little larger so that the blur's soft edge is
+   off the screen; that frame whole once it has loaded; and the video once it plays, faded in. A picture's are its
+   small file and the whole of it over that */
+.reel__tiny {
+  filter: blur(28px);
+  transform: scale(1.12);
+}
+
+.reel__poster,
+.reel__whole,
+.reel__video {
+  opacity: 0;
+  transition: opacity 0.6s ease;
+}
+
+.reel__poster[data-on],
+.reel__whole[data-on],
+.reel__video[data-on] {
+  opacity: 1;
+}
+
+/* Darker behind the clock and behind what stands at the foot, so that white is read over any of them; never more
+   than about a third black, so that the picture is still the picture */
+.reel__scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background: linear-gradient(to bottom, rgba(0, 0, 0, 0.3) 0%, rgba(0, 0, 0, 0.16) 20%, rgba(0, 0, 0, 0) 40%, rgba(0, 0, 0, 0) 66%, rgba(0, 0, 0, 0.16) 80%, rgba(0, 0, 0, 0.35) 100%);
+}
+
+/* The two arrows, at the screen's sides: the round ones of dark glass that Own's Catalog and Wallpapers have on a
+   picture opened whole (Dom, 8 Dec: "simple arrows on left and right (same as on own-catalog)") */
+.reel-round {
+  position: absolute;
+  top: 50%;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-top: -22px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(12, 12, 13, 0.45);
+  -webkit-backdrop-filter: blur(16px) saturate(180%);
+  backdrop-filter: blur(16px) saturate(180%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), inset 0 0 0 1px rgba(255, 255, 255, 0.1), 0 4px 14px rgba(0, 0, 0, 0.3);
+  color: #f5f5f7;
+  cursor: pointer;
+  transition: filter 0.15s;
+}
+
+.reel-round.prev {
+  left: 20px;
+}
+
+.reel-round.next {
+  right: 20px;
+}
+
+@media (hover: hover) {
+  .reel-round:hover {
+    filter: brightness(1.14);
+  }
+}
+
+.reel-round:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+/* (a narrow screen: nearer its edges, and a little smaller, clear of what stands in the middle) */
+@media (max-width: 600px) {
+  .reel-round {
+    width: 38px;
+    height: 38px;
+    margin-top: -19px;
+  }
+
+  .reel-round.prev {
+    left: 10px;
+  }
+
+  .reel-round.next {
+    right: 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reel__slide,
+  .reel__poster,
+  .reel__whole,
+  .reel__video {
+    transition: none;
+  }
+}
+
+/* Over a picture, which may be pale where the clock stands, the clock and the line at the foot keep a soft shadow */
+.reel ~ .saver__clock {
+  text-shadow: 0 2px 30px rgba(0, 0, 0, 0.35), 0 1px 3px rgba(0, 0, 0, 0.2);
+}
+
+.reel ~ .saver__foot .saver__hint {
+  opacity: 0.85;
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.55);
+}
