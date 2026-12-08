@@ -32,7 +32,7 @@ const check = (name, ok, detail = '') => {
 const W = '.wf[data-app="admin"]'
 const HID = 'shrug:hidden.v1'
 /** The apps Settings lists, in its order (store/shared/settings.ts). */
-const SETTABLE = ['finder', 'messages', 'notes', 'mail', 'workspace', 'store', 'books', 'myvip', 'investors', 'wallpapers', 'photobooth', 'youtube', 'netflix', 'modretro', 'halloffame', 'write', 'quicktime', 'updates', 'weather', 'portal', 'terminal', 'notepad', 'spotify']
+const SETTABLE = ['finder', 'messages', 'notes', 'mail', 'workspace', 'store', 'books', 'myvip', 'investors', 'wallpapers', 'photobooth', 'youtube', 'netflix', 'figma', 'modretro', 'halloffame', 'write', 'quicktime', 'updates', 'weather', 'portal', 'terminal', 'notepad', 'spotify']
 /** The rule, as the server has it: whether an app set so is there for them. */
 const thereFor = (sees, whose) => (sees === 'everyone' ? true : sees === 'nobody' ? false : whose === 'team' ? true : sees === 'team' ? false : sees === 'lps' ? whose === 'lp' : sees === 'whitelisted' ? whose === 'lp' || whose === 'whitelisted' : whose !== 'visitor')
 
