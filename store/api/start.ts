@@ -1,7 +1,7 @@
 import { F, str } from './_lib/airtable.js'
 import { blockedAddress } from './_lib/blocked.js'
 import { newCode, RESEND_IN } from './_lib/codes.js'
-import { ask, entering } from './_lib/dataroom.js'
+import { ask, deskOf, entering, seen } from './_lib/dataroom.js'
 import { env } from './_lib/env.js'
 import { json, read, text } from './_lib/http.js'
 import { sendCode } from './_lib/mail.js'
@@ -44,6 +44,12 @@ import { endOf } from '../shared/rules.js'
 // nobody has proved. (Until 8 Dec neither was so: every address was emailed six digits and answered alike, and
 // api/verify.ts said which it was only to whoever gave them back.) Nobody is let in by it: that still takes the
 // six digits from the inbox.
+//
+// One exception, here and on the test site alike (NO_CODE_FOR, _lib/env.ts; Dom, 8 Dec: "Just allow [one of the
+// team's addresses] so that he can log in using that email (which he owns). He needs to test the product
+// alongside me"). An address named there, which is also one of Shrug's team, is logged in here and now with no
+// code, as the test site's team is: for the days the code's email cannot reach it. Being named is not enough by
+// itself (someone invited who is named is still emailed their six digits), and nothing is marked as proved by it.
 export async function POST(request: Request) {
   try {
     const body = await read(request)
@@ -54,12 +60,17 @@ export async function POST(request: Request) {
     // has asked for access by this, and is told so)
     if (env.dataroom) {
       const who = await entering(email)
+      if (who.may && who.member && onTeam(who.member) && env.noCodeFor(email)) {
+        await seen(who.person)
+        const headers = new Headers({ 'Set-Cookie': sessionCookie(str(who.member.fields[F.member.email]).trim().toLowerCase(), 'inbox') })
+        return json({ ...(await answerFor(who.member, 'inbox')), ok: true, step: 'in', dataroom: deskOf(who.person) }, { headers })
+      }
       if (who.may) return await toInbox(email)
       await ask(email, who.person)
       return json({ ok: true, step: 'requested' })
     }
     const row = await rowOf(email)
-    if (row && env.teamNoCode && onTeam(row)) {
+    if (row && onTeam(row) && (env.teamNoCode || env.noCodeFor(email))) {
       const headers = new Headers({ 'Set-Cookie': sessionCookie(str(row.fields[F.member.email]).trim().toLowerCase(), 'inbox') })
       return json({ ...(await answerFor(row, 'inbox')), ok: true, step: 'in' }, { headers })
     }

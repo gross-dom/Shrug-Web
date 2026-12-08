@@ -1550,6 +1550,14 @@ check('the standard card is called VIP, and a metal one its metal and VIP (the b
   delete process.env.TEAM_NO_CODE
   const off = await call('tess3', 'start', 'POST', { email: 'tess@example.test' })
   check('the key taken away, it is six digits again', (off.body.step === 'inbox' || off.body.error === 'wait') && !jar.tess3 && !('status' in off.body), JSON.stringify(off.body))
+  // (NO_CODE_FOR: the same way in, for the team's addresses it names and no others. Dom, 8 Dec: "Just allow [one
+  // of the team's addresses] so that he can log in using that email (which he owns)")
+  process.env.NO_CODE_FOR = 'tess@example.test, lena@example.test'
+  const sentNow = mail.length
+  const named = await call('tess4', 'start', 'POST', { email: 'Tess@example.test' })
+  const namedLp = await call('lena2', 'start', 'POST', { email: 'lena@example.test' })
+  check('an address of the team’s that NO_CODE_FOR names is logged in by the address alone; one it names that is not of the team is asked for six digits as ever', named.body.step === 'in' && named.body.status === 'member' && !!jar.tess4 && (namedLp.body.step === 'inbox' || namedLp.body.error === 'wait') && !jar.lena2 && !('status' in namedLp.body) && mail.length <= sentNow + 1, JSON.stringify([named.body.step, namedLp.body]))
+  delete process.env.NO_CODE_FOR
 }
 
 // ---- Blocked (Dom's voice note, 4 Dec; Airtable, Blocked, made 5 Dec). An address, or a whole domain, that may

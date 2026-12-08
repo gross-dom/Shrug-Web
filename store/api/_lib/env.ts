@@ -44,6 +44,18 @@ export const env = {
   get teamNoCode() {
     return process.env.TEAM_NO_CODE === '1'
   },
+  /** Addresses that are logged in by the address alone, with no six digits, wherever this is set (NO_CODE_FOR:
+   * whole addresses, with commas between them). It is for the days the code's email cannot reach someone: the
+   * sending domain is not yet verified, and until it is the mail service sends to nobody but its own account
+   * (Dom, 8 Dec, of one of the team's addresses: "Just allow [it] so that he can log in using that email (which
+   * he owns). He needs to test the product alongside me"). It names its addresses one by one, and api/start.ts
+   * lets in by it only someone who is one of Shrug's team: so the dataroom, which never takes TEAM_NO_CODE,
+   * can take this for one person. Whoever can reach the site and types a named address is that person, so it
+   * is to be taken out, with TEAM_NO_CODE, as soon as the email arrives. */
+  noCodeFor(email: string): boolean {
+    const given = email.trim().toLowerCase()
+    return !!given && (process.env.NO_CODE_FOR ?? '').toLowerCase().split(/[\s,;]+/).includes(given)
+  },
   /** The dataroom (Dom, 7 Dec): set to 1 on the deployment that is the dataroom's, and on no other. There,
    * nobody is answered anything until they have logged in, only someone on the dataroom's list (Airtable,
    * Dataroom) or one of Shrug's team may, and always by six digits from their inbox (_lib/dataroom.ts). */

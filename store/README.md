@@ -544,7 +544,10 @@ order, what is in stock.
     stop for each row, standing where the row's price falls on a scale of $0 to $500, and the last
     at the end whatever it costs (`shared/slide.ts`); each row has its own price, and an order is of
     the row that was bought. The photographs each stop shows are named on the piece's line in
-    `src/pictures.ts` (`PIECES`). The line beside the button says the price and how it stands:
+    `src/pictures.ts` (`PIECES`): a stop shows its own and no other stop's, and one with none of its
+    own shows the artwork alone, so that no picture of a piece is seen twice (Dom, 8 Dec). Catalog's
+    slideshow (`src/Slideshow.tsx`) goes through every picture a piece has once each, and its button,
+    "View", opens the piece's page on Acrylic. The line beside the button says the price and how it stands:
     "Available now", or for Museum "Ships in 2–3 weeks" (the demo's `shipsIn`; the live catalogue would
     need a text field, `Ships in`, on the Museum rows: it has none yet, so the live store says
     "Available now" of Museum until it does).
@@ -1184,7 +1187,9 @@ Where `DATAROOM=1`:
   asked again each time: their row is read from Airtable as they ask, so someone switched Off is out with
   their next request.
 - **`POST /api/start`** emails six digits to an address whose `Access` is Invited, or to one of Shrug's team:
-  never a text, and never the test site's way in without a code (`TEAM_NO_CODE` is not read here). Any other
+  never a text, and never the test site's way in without a code (`TEAM_NO_CODE` is not read here). The one
+  exception is an address of the team's that `NO_CODE_FOR` names (What the real site needs): it is answered
+  `step: 'in'` and logged in there and then, for the days the code's email cannot reach it. Any other
   address is sent nothing and answered `{ ok: true, step: 'requested' }`: it is put on the list as Requested,
   by its address alone (a row that is Off is asked for again; one that is Requested or Invited is left as it
   is; no more than 300 wait at once). Since 8 Dec, on Dom's word, this door says whether an address is invited
@@ -1245,6 +1250,7 @@ Set on the Vercel project (Settings → Environment Variables). None is kept in 
 | `DATAROOM` | **The dataroom's deployment only.** Set to `1`, the server is the dataroom's (The dataroom, on the server): nobody is answered until they have logged in, and only people on Airtable's Dataroom list whose Access is Invited, and Shrug's team, may |
 | `DATAROOM_URL` | Where the dataroom is, `https://…` with nothing after it, for the link an invitation carries. On the dataroom's own deployment `SITE_URL` serves. Left unset on the public site, an invitation can be copied but says no address |
 | `TEAM_NO_CODE` | **The test site only.** Set to `1`, an address that is one of Shrug's team (Members, Role has Team) is logged in by typing it, with no code (`api/start.ts`; Dom, 6 Dec: "This is a private site so don't worry about the verification step"). Everybody else is asked for their six digits as ever. It is never set on the project: it is given to the one deployment the test address points at. **It must be gone before the site is anyone else's to reach**: whoever can reach the site and knows a team address is that person, an Owner included |
+| `NO_CODE_FOR` | **Temporary, and for the team only.** Whole addresses, with commas between them. One of them that is also one of Shrug's team is logged in by typing it, with no code, on whichever deployment has this set, the dataroom included (`api/start.ts`; Dom, 8 Dec, of one address: "Just allow [it] so that he can log in using that email (which he owns). He needs to test the product alongside me"). It is for the days before the sending domain is verified, when the mail service will send a code to nobody but its own account. An address it names that is not of the team is asked for six digits as ever. Like `TEAM_NO_CODE` it is given to a deployment and never set on the project, the addresses are never written in this repository, and **it must be gone as soon as the code's email arrives**: whoever can reach the site and types a named address is that person |
 
 For Apple Pay, the site's domain has to be added in Stripe (Settings → Payment method domains).
 
@@ -1388,6 +1394,9 @@ dark. When each is sent, and to whom, is in `api/_lib/emails/send.ts`.
 - **Settings uploads nothing**: a picture, a film or a cover is an address typed in.
 - **The test site lets the team in with no code** (`TEAM_NO_CODE`, What the real site needs). It is to be
   taken out before launch.
+- **The dataroom lets one named address of the team in with no code** (`NO_CODE_FOR`, What the real site
+  needs), since 8 Dec, until the sending domain is verified and the code's email can reach it. It is to be
+  taken out then.
 - **Someone already on the page is not told of a save**: they have it at their next load. And a browser's
   very first visit draws the desk as it comes for the moment before the server answers (Settings on the
   server, How soon).

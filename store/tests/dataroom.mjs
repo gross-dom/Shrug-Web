@@ -336,6 +336,35 @@ const ivyStill = as('ivy@example.test')
 check('…no door answers the session they had, and nothing of their folder is handed to it', !(await door(ivyStill, 'content')) && (await ask(ivyStill, 'dataroom', { query: `?file=${ivy.fields[D.files][0].id}` })).status === 403)
 check('…their row is still on the list, as everyone’s is: nothing was deleted but codes that were used', tables[T.dataroom].includes(ivy) && removed.every((table) => table === 'signIns') && !!memberRow('ivy@example.test'))
 
+// ---- NO_CODE_FOR: an address of the team's, named there, is logged in by the address alone (Dom, 8 Dec: "Just
+// allow [one of the team's addresses] so that he can log in using that email (which he owns)": for the days the
+// code's email cannot reach it). Nobody else is: not the rest of the team, and not someone invited who is named
+const codesNow = tables[T.signIns].length
+const mailedNow = mailed.length
+const edAt = browser()
+got = await ask(edAt, 'start', { body: { email: 'ed@example.test' } })
+check('with nobody named, one of the team is emailed six digits in the dataroom as ever, and holds nothing for asking', got.status === 200 && got.body.step === 'inbox' && !edAt.cookies.shrug_session && tables[T.signIns].length === codesNow + 1 && mailed.length === mailedNow + 1, got.text)
+process.env.NO_CODE_FOR = ' Olive@Example.test, friend@example.test ,nobody@example.test'
+const oliveIn = browser()
+const oliveProved = memberRow('olive@example.test').fields[M.confirmed]
+got = await ask(oliveIn, 'start', { body: { email: 'Olive@example.test' } })
+check('one of the team who is named there is logged in by their address, with no six digits: nothing is emailed, no code is made, and the answer is who they are', got.status === 200 && got.body.step === 'in' && got.body.status === 'member' && got.body.member?.email === 'olive@example.test' && 'dataroom' in got.body && !!oliveIn.cookies.shrug_session && tables[T.signIns].length === codesNow + 1 && mailed.length === mailedNow + 1, got.text.slice(0, 300))
+check('…the session it gave opens the doors, as one from six digits does; and nothing is marked as proved by it', (await door(oliveIn, 'content')) && (await door(oliveIn, 'settings')) && memberRow('olive@example.test').fields[M.confirmed] === oliveProved)
+const friendIn = browser()
+got = await ask(friendIn, 'start', { body: { email: 'friend@example.test' } })
+check('someone invited who is named there is not let in by it: being of the team is what it takes, and they are emailed their six digits', got.status === 200 && got.body.step === 'inbox' && !friendIn.cookies.shrug_session && /^\d{6}$/.test(codeTo('friend@example.test')), got.text)
+const nobodyIn = browser()
+got = await ask(nobodyIn, 'start', { body: { email: 'nobody@example.test' } })
+check('…nor an address nobody has heard of: it has asked for access, as any other has', got.status === 200 && got.body.step === 'requested' && !nobodyIn.cookies.shrug_session, got.text)
+const beaIn = browser()
+process.env.NO_CODE_FOR = 'bea@example.test,una@example.test'
+got = await ask(beaIn, 'start', { body: { email: 'bea@example.test' } })
+check('…nor one of the team who is blocked, named or not', got.status === 403 && !beaIn.cookies.shrug_session, got.text)
+const edAgain = browser()
+got = await ask(edAgain, 'start', { body: { email: 'ed@example.test' } })
+check('…and one of the team who is not named is still asked for their six digits', !edAgain.cookies.shrug_session && got.body.step !== 'in' && (got.body.step === 'inbox' || got.body.error === 'wait'), got.text)
+delete process.env.NO_CODE_FOR
+
 console.log(failed ? `\n${failed} failed` : '\nall passed')
 rmSync(out, { recursive: true, force: true })
 fileStore.close()

@@ -335,7 +335,9 @@ export function dressOf(probe: HTMLElement | null) {
         borderRadius: radius,
         spacingUnit: '4px',
         gridRowSpacing: '12px',
-        gridColumnSpacing: '0px',
+        // (fields side by side, the card's date and its code, are each a box now: the same room between them
+        // as between one row and the next, where with no ground of their own they had run together)
+        gridColumnSpacing: '12px',
       },
       rules: {
         // (no second border or box round Stripe's fields: the page's own have none, only their ground)

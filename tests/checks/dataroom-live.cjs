@@ -52,6 +52,10 @@ const MEMBER = { id: 'rec1', name: 'Morgan Member', first: 'Morgan', email: 'inv
 
 /** Someone invited when their six digits are sent, and taken off the list before they come back. */
 const LATE = 'late@example.com'
+/** One of the team whom the server lets in by the address alone (store/api/start.ts, NO_CODE_FOR: for the days
+ * the code's email cannot reach them. Dom, 8 Dec: "Just allow [one of the team's addresses] so that he can log in
+ * using that email (which he owns)"). */
+const NAMED = 'named@example.com'
 
 /** The stand-in for the dataroom's server. */
 function server() {
@@ -73,6 +77,7 @@ function server() {
     if (name === 'start') {
       const email = String(body().email ?? '').toLowerCase()
       s.started.push(email)
+      if (email === NAMED) return (s.in = true), json({ ok: true, step: 'in', status: 'member', dataroom: { folder: null } })
       if (email === MEMBER.email || email === LATE) return json({ ok: true, step: 'inbox', resendIn: 30 })
       if (!s.requests.includes(email)) s.requests.push(email)
       return json({ ok: true, step: 'requested' })
@@ -201,6 +206,15 @@ function server() {
   s = await lock()
   const kept = await p.evaluate(() => { try { return localStorage.getItem('shrug:check-kept') } catch { return 'unreadable' } })
   check('Log Out tells the server, forgets what this browser kept, and is the logged-out screen again', api.in === false && api.asked.filter((one) => one.name === 'signout').length === outs + 1 && kept === null && s.there && s.name === 'Shrug VIP' && s.ask === 'Request Access' && s.desk === 0, JSON.stringify({ s, kept, in: api.in }))
+
+  // ---- Someone the server lets in by the address alone: no six digits are asked of them
+  const verifies = api.asked.filter((one) => one.name === 'verify').length
+  await p.locator('.lock__field input[type=email]').fill(NAMED)
+  await p.keyboard.press('Enter')
+  await p.waitForSelector('.dock', { timeout: 20000 }).catch(() => {})
+  await p.waitForTimeout(1200)
+  s = await lock()
+  check('an address the server lets in by itself is in at once: the six digits are never asked for, nothing is sent to be checked, and the desk is there', !s.there && s.desk > 0 && api.in === true && api.started.at(-1) === NAMED && api.asked.filter((one) => one.name === 'verify').length === verifies && (await p.locator('.lock__code').count()) === 0, JSON.stringify({ s, started: api.started.at(-1) }))
 
   // (a browser says of every 401 that a resource failed to load: that is the gate, answering as it should)
   const errors = A.realErrors(t.errors).filter((said) => !/status of 40[01]/.test(said))
