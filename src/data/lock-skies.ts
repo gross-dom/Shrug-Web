@@ -1,4 +1,4 @@
-// The moving skies behind the dataroom's logged-out screen (src/os/LockSky.tsx), one after another (Dom: "Use
+// The moving skies behind the dataroom's logged-out screen (src/os/Reel.tsx), one after another (Dom: "Use
 // these moving backgrounds on rotation (they'll need to be optimised to play at high quality without long
 // loading times)").
 //
@@ -43,7 +43,7 @@ const MADE: Sky[] = [
   sky('sky-lw-l001', 24, '#bc875e', 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAgAAHAAbAAD/2wBDAAgICAkICQsLCwsLCw0MDQ0NDQ0NDQ0NDQ0ODg4REREODg4NDQ4OEBARERITEhERERETExQUFBgYFxccHB0iIin/xABuAAEBAQEAAAAAAAAAAAAAAAAFAwYEAQEBAQAAAAAAAAAAAAAAAAAFAgMQAAIBAgMFCQEBAAAAAAAAAAIBEQMAEjEFgQQhURNxMpFhklQUQaFTQhEAAgMAAwEAAAAAAAAAAAAAAgEAAxGRYUES/8AAEQgADgAYAwEiAAIRAAMRAP/aAAwDAQACEQMRAD8AUqdemIFMj9i2sflGS2Q7oGImzxVMJf5cjh5IFhTe3h23m9G1DedXrPrNIU00Ky/b25mNCnMeFhHfcBfLIt6cdGqtrcXEGZ7yISbaS7zhwlzUoVHPO4/JD3I3xarXPehwyxFNEknHFZNtZ2H0qn9T9RXsN5EtZtSHUPgqf//Z'),
 ]
 
-// Two short skies for the check only (tests/checks/lock-sky.cjs, which makes their files into the build it runs
+// Two short skies for the check only (tests/checks/reel.cjs, which makes their files into the build it runs
 // against: they are never in public/lock). A build made with VITE_LOCK_SKIES_TEST=1 has them in place of MADE;
 // every other build leaves them out.
 const TEST: Sky[] = [

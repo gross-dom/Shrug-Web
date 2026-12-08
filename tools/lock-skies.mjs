@@ -1,4 +1,4 @@
-// The moving skies behind the dataroom's logged-out screen (src/os/LockSky.tsx; Dom: "Use these moving
+// The moving skies behind the dataroom's logged-out screen (src/os/Reel.tsx; Dom: "Use these moving
 // backgrounds on rotation (they'll need to be optimised to play at high quality without long loading times)").
 //
 //   node tools/lock-skies.mjs <folder> [--seconds 24] [--force]
@@ -25,7 +25,7 @@
 // them again). The folder is read as data: nothing in it is run, and each path is handed to ffmpeg as an argument
 // of its own, never through a shell.
 //
-//   --out <dir>       write the files somewhere other than public/lock (the checks do: tests/checks/lock-sky.cjs)
+//   --out <dir>       write the files somewhere other than public/lock (the checks do: tests/checks/reel.cjs)
 //   --no-manifest     leave src/data/lock-skies.ts as it is
 //
 // It needs ffmpeg and ffprobe with libx264, libvpx-vp9 and zscale (Homebrew's ffmpeg has them all), and uses
