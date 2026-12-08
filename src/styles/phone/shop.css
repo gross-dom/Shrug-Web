@@ -117,6 +117,13 @@
   mix-blend-mode: multiply;
 }
 
+/* (a studio's grey is not white: laid as ink it would go darker than the grey round it. Such a photograph stands
+   as it is, on its own grey, which fills the card about it: storebits.tsx, `laid`) */
+.st-card__pic img[data-whole][data-plain],
+.pd-slide img[data-whole][data-plain] {
+  mix-blend-mode: normal;
+}
+
 /* (a picture comes up as it arrives, and is not dropped in a strip at a time: storebits.tsx marks it when it has) */
 .st-card__pic img,
 .pd-slide img {

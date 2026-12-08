@@ -9,7 +9,7 @@ import { pieceView } from './routes'
 import { NavStack, Screen, useApp } from '../ui'
 import { StoreSheets } from './Buying'
 import { ProductPage } from './Product'
-import { drawnOn, Pic, StoreCard } from './storebits'
+import { drawnOn, laid, Pic, StoreCard } from './storebits'
 import { Wallet } from './Wallet'
 import '../../styles/phone/shop.css'
 
@@ -65,7 +65,7 @@ export function Pieces({ onOpen, first, lead }: { onOpen: (id: string) => void; 
             <StoreCard
               pic={
                 shot ? (
-                  <Pic src={shot.small} srcSet={shot.set} sizes="92vw" alt="" loading={n < 2 ? 'eager' : 'lazy'} decoding="async" draggable={false} data-whole={shot.ground ? '' : undefined} style={shot.at && !shot.ground ? { objectPosition: shot.at } : undefined} />
+                  <Pic src={shot.small} srcSet={shot.set} sizes="92vw" alt="" loading={n < 2 ? 'eager' : 'lazy'} decoding="async" draggable={false} {...laid(shot)} />
                 ) : (
                   <span className="st-drawn" style={{ background: drawnOn(pieces, piece) }} aria-hidden>
                     {name}

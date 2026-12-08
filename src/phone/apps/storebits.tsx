@@ -1,4 +1,4 @@
-import type { ImgHTMLAttributes, ReactNode } from 'react'
+import type { CSSProperties, ImgHTMLAttributes, ReactNode } from 'react'
 import type { Product } from '../../../store/shared/rules'
 import { faceOf } from '../../../store/src/pictures'
 
@@ -35,6 +35,21 @@ export function Thumb({ product, size = 52, drawn }: { product: Pick<Product, 'n
 
 /** A picture that comes up as it arrives (shop.css): it is marked once it has loaded, and one that was
  * already to hand is marked as it is drawn, so that it is simply there. */
+/** Whether a ground is a studio's own (a grey, a colour) and not white: #f4f4f4 and paler count as white. */
+export const plain = (ground?: string) => {
+  const hex = /^#([0-9a-f]{6})$/i.exec(ground ?? '')?.[1]
+  return !!hex && Math.min(parseInt(hex.slice(0, 2), 16), parseInt(hex.slice(2, 4), 16), parseInt(hex.slice(4, 6), 16)) < 0xf4
+}
+
+/** How a photograph is laid in its card (shop.css). A thing on a plain ground is shown whole: on white it is
+ * laid as ink is, so that what is nearly white in it is the card's white; a studio's grey laid so would go
+ * darker than the grey round it, so that one stands as it is, on its own grey, which fills the card about it.
+ * Any other photograph fills its card, about the point it names. */
+export const laid = (shot: { ground?: string; at?: string }): { 'data-whole'?: ''; 'data-plain'?: ''; style?: CSSProperties } => {
+  if (!shot.ground) return shot.at ? { style: { objectPosition: shot.at } } : {}
+  return plain(shot.ground) ? { 'data-whole': '', 'data-plain': '', style: { background: shot.ground } } : { 'data-whole': '' }
+}
+
 export function Pic(props: ImgHTMLAttributes<HTMLImageElement>) {
   return (
     <img

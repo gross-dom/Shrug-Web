@@ -10,7 +10,7 @@ import { looked, useShop } from '../../os/shop'
 import { haptic } from '../native'
 import { BackButton, Screen } from '../ui'
 import { checkOut } from './Buying'
-import { drawnOn, optionName, Pic } from './storebits'
+import { drawnOn, optionName, Pic, plain } from './storebits'
 import { Wallet } from './Wallet'
 
 // One thing the store sells, as a screen of the phone's own, set out as Apple's store sets one out (Dom,
@@ -73,7 +73,7 @@ function Whole({ name, shots, at, onClose }: { name: string; shots: Shot[]; at: 
       {/* (it can be drawn across with the keyboard too: the arrows) */}
       <div ref={track} className="pd-whole__track" tabIndex={0} role="group" aria-label={`Picture ${seen + 1} of ${shots.length}. Press to close`} onClick={onClose} onScroll={(e) => setSeen(Math.round(e.currentTarget.scrollLeft / Math.max(1, e.currentTarget.clientWidth)))}>
         {shots.map((shot, n) => (
-          <div key={shot.full} className="pd-whole__slide">
+          <div key={shot.full} className="pd-whole__slide" style={plain(shot.ground) ? { background: shot.ground } : undefined}>
             <img src={shot.full} srcSet={shot.set} sizes="100vw" alt={shot.alt ?? (shots.length > 1 ? `${name}: picture ${n + 1} of ${shots.length}` : name)} decoding="async" draggable={false} />
           </div>
         ))}
@@ -144,6 +144,7 @@ function Gallery({ product, name, shots, drawn, steady, onWhole }: { product: Pr
               draggable={false}
               // (a thing on a plain ground is shown whole on that ground, which is the card's; a photograph fills the card)
               data-whole={shot.ground ? '' : undefined}
+              data-plain={plain(shot.ground) ? '' : undefined}
               data-over={shot.soft ? '' : undefined}
               style={shot.at && !shot.ground && !shot.soft ? { objectPosition: shot.at } : undefined}
             />

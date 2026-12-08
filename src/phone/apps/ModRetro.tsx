@@ -7,7 +7,7 @@ import { Cell, List, NavStack, Screen, Section, useApp } from '../ui'
 import { StoreSheets } from './Buying'
 import { ProductPage } from './Product'
 import { hallView, wareView } from './routes'
-import { Pic, StoreCard } from './storebits'
+import { laid, Pic, StoreCard } from './storebits'
 import '../../styles/phone/shop.css'
 import '../../styles/phone/modretro.css'
 
@@ -43,7 +43,7 @@ function Shelf() {
       <StoreCard
         pic={
           cover ? (
-            <Pic src={cover.small} srcSet={cover.set} sizes="92vw" alt="" loading="lazy" decoding="async" draggable={false} data-whole={cover.ground ? '' : undefined} />
+            <Pic src={cover.small} srcSet={cover.set} sizes="92vw" alt="" loading="lazy" decoding="async" draggable={false} {...laid({ ground: cover.ground })} />
           ) : (
             <span className="st-drawn mdi-drawn" aria-hidden>
               {book.name}

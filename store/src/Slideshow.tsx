@@ -24,18 +24,26 @@ import { readyOf } from './words'
 // is its own (`?open=artstore&at=show-<id>`: App.tsx), so a reload stays on it. A picture not yet arrived keeps its
 // room, and the next is fetched while this one is seen.
 //
-// Its pictures are the piece's, each once, whichever way it is made: the artwork, which its tile showed; the piece
-// on acrylic; and the piece framed, which is a photograph the shape of the window (Dom, 8 Dec: "Full screen should
-// include the the full screen museum view of this product and should not duplicate"). A piece with nothing but its
-// artwork has the one picture, and no arrows. One that is a thing on a plain ground (the piece on acrylic, on white)
-// is shown whole on that ground, and not cut to the window's shape: cut so, it was the artwork over again. Where
-// that ground is pale, the page is that ground, with no shade over it: the picture stands clear of the words, over
-// them, and the words are dark, as on a page (`pale`; a shade on white was a grey smear).
+// Its pictures are the piece's that fill a screen, each once, whichever way it is made: the artwork, which its tile
+// showed, and the piece framed, which is a photograph the shape of the window (Dom, 8 Dec: "Full screen should
+// include the the full screen museum view of this product and should not duplicate"). The piece on acrylic, which
+// is a thing on a plain ground, is not shown here (Dom, 8 Dec, later: "should only be full screen ones (1 and 3
+// for Becoming Steve Jobs)"; `showOf`): it is on the piece's page. A piece with nothing but its artwork has the
+// one picture, and no arrows. (Should a thing have nothing but pictures on a plain ground, its first is shown
+// whole on that ground, and not cut to the window's shape; where that ground is pale, the page is that ground
+// with no shade over it and the words are dark, as on a page: `pale`.)
 
-/** The thing's pictures: what its tile shows first, then its own, then those of the other ways it is sold, each once. */
+/** The thing's pictures that fill a screen: what its tile shows first, then its own, then those of the other ways it
+ * is sold, each once. A thing photographed on a plain ground (the piece on acrylic, in the studio or on white) is
+ * not among them: Dom, 8 Dec, "images in catalog > full screen should only be full screen ones (1 and 3 for
+ * Becoming Steve Jobs), so don't add the white background studio shots here (and remove all existing ones)".
+ * Those are on the piece's own page, at Acrylic. Were every picture of a thing such a one, its first would be
+ * kept, so that there is always something to show. */
 export const showOf = (product: Product, ways: Product[] = []): Shot[] => {
   const all = [faceOf(product), ...shotsOf(product), ...ways.filter((way) => way.id !== product.id).flatMap((way) => shotsOf(way))].filter((one): one is Shot => !!one)
-  return all.filter((one, n) => all.findIndex((other) => other.full === one.full) === n)
+  const each = all.filter((one, n) => all.findIndex((other) => other.full === one.full) === n)
+  const full = each.filter((one) => !one.ground)
+  return full.length ? full : each.slice(0, 1)
 }
 
 /** Whether a ground a picture is shown whole on is a pale one (white, or near it): `#rrggbb`. */

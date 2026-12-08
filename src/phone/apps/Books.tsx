@@ -16,7 +16,7 @@ import { BackButton, GlassGroup, GroupButton, Menu, NavStack, Screen, useApp } f
 import { LOGIN } from '../LogIn'
 import { StoreSheets } from './Buying'
 import { ProductPage } from './Product'
-import { Pic, StoreCard } from './storebits'
+import { laid, Pic, StoreCard } from './storebits'
 import { Wallet } from './Wallet'
 // (the reader's pages are the desk's own: desk/books.css)
 import '../../styles/desk/books.css'
@@ -53,7 +53,7 @@ const TONES = ['#1f3a5f', '#5a2a3c', '#2f4a3a', '#4a3a6a', '#6a4a22']
 /** A book's cover, standing in its card: its photograph, or its title drawn where there is none. */
 function Cover({ book, n, title }: { book: Product | null; n: number; title: string }) {
   const shot = book ? shotsOf(book)[0] : undefined
-  if (shot) return <Pic src={shot.small} srcSet={shot.set} sizes="45vw" alt="" loading="lazy" decoding="async" draggable={false} data-whole={shot.ground ? '' : undefined} style={shot.at && !shot.ground ? { objectPosition: shot.at } : undefined} />
+  if (shot) return <Pic src={shot.small} srcSet={shot.set} sizes="45vw" alt="" loading="lazy" decoding="async" draggable={false} {...laid(shot)} />
   return (
     <span className="st-cover" aria-hidden style={{ background: `linear-gradient(160deg, ${TONES[n % TONES.length]}, #101114)` }}>
       <b>{title}</b>

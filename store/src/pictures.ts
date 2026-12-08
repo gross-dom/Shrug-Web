@@ -351,8 +351,9 @@ export function pagesOf(shots: Shot[]): Shot[][] {
 // and each of the first five had a "close look" on acrylic, which is the artwork again, cut closer: the same
 // picture three times over. Now the artwork is VIP's, the piece on acrylic is Acrylic's and the piece framed is
 // Museum's, each once; the close looks are not shown (their files are kept); and where the pictures are gone
-// through in one row (a phone's page of a piece, `shotsOf`; Own's slideshow, `showOf` in Slideshow.tsx) it is the
-// artwork, then that way's own, each once. Each picture is named by the number in its file's name, which is the
+// through in one row (a phone's page of a piece, `shotsOf`) it is the artwork, then that way's own, each once.
+// Own's slideshow (`showOf` in Slideshow.tsx) has only those that fill a screen, the artwork and the piece
+// framed: a studio shot on a plain ground is not in it (Dom, 8 Dec, later). Each picture is named by the number in its file's name, which is the
 // order it came in (the five of 26 Nov: the product shot, the close look, the artwork; the sixth, of 1 Dec:
 // "Main Image", the artwork, and "Framed"; the framed photographs of the evening of 1 Dec after those). A
 // photograph that arrives is made ready with `python3 -I tools/store-pictures.py --from <its number>`, given
