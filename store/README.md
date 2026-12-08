@@ -1115,6 +1115,14 @@ what a domain is).
   (`@Ramp.com` is kept as `ramp.com`); one that is listed already, on or off, is refused (`taken`, with its
   row's id: it is switched on, not listed twice), and so is a mailbox anyone can have an address at
   (gmail.com and the like: `public`). Nothing here deletes a row: a domain that is not wanted is switched off.
+- **An entry may be one whole address** (Dom, 9 Dec: "Change to Domain or Email … add functionality for
+  specific email addresses"; `addressIn`, `listedIn` and `isAddressListed` in `shared/domains.ts`). It is kept
+  in the same column, lower-cased (`Pat@Gmail.com` is kept as `pat@gmail.com`), and lists that address and
+  nobody else at its domain; one address at a public mailbox is taken, since it lists one person. Where an
+  address and its domain are both listed and on, the address's own row is the one it is placed by (`listingOf`
+  in `shared/rules.ts`); with its own row switched off it goes by its domain's. The locked v2, which reads the
+  same table with older code, compares an entry with an address's domain alone, so an address entry lists
+  nobody there.
 - A change is what an address is placed by within the half minute the list is kept (`_lib/domains.ts`,
   `domainsNow`). Switching a domain off lists nobody new by it; a row someone already has in Members is
   theirs, and is not changed. `Percent off` is not in the form: no price reads it yet.
