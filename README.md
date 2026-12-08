@@ -389,9 +389,11 @@ A build made with `VITE_DATAROOM=1` is the dataroom; every other build is the si
   frame, blurred, at once, the whole frame as soon as it has loaded and the video over it once it plays; each
   visit begins on the next sky, and while the screen is up each clip fades into the next as it ends. A small
   screen or a slow connection is given the 720; where motion is turned down there is the first frame and no
-  video. A browser keeps each file a day before asking again (`vercel.json`, `/lock/`). While the list is
-  empty, as it is until the videos arrive, the screen has the screen saver's sky.
-  `tests/checks/lock-sky.cjs` holds it against a build with two short test skies of its own.
+  video. A browser keeps each file a day before asking again (`vercel.json`, `/lock/`). It has Dom's five
+  (8 Dec; his folder "Apple Backgrounds (Motion)": 2.7 GB of 4K at 240 frames a second, 73 MB as made); with
+  an empty list the screen would have the screen saver's sky.
+  `tests/checks/lock-sky.cjs` holds it against a build with two short test skies of its own, and holds that
+  the dataroom as it is built begins on one of the five.
 - **Logging in is an email address and six digits sent to it, and one button says where things stand** (Dom,
   8 Dec: "If I click 'Enquire' it shouldn't change to Log In. It should just change if I complete an email
   address. We need the Log In to change to Requested access if the email isn't whitelisted"). The button, under

@@ -7,11 +7,11 @@
 // files on a small screen; as the clip ends, the next sky's video is the one playing, and the picture under it
 // is that sky's; the next visit begins on the other sky; where motion is turned down there is the first frame
 // and no video is fetched at all; once someone is in, the videos are stopped and let go and nothing more is
-// fetched; the MP4 (what Safari is given) plays as well. And in the dataroom as it is built with no skies, the
-// screen saver's sky, and nothing asked for under /lock/.
+// fetched; the MP4 (what Safari is given) plays as well. And the dataroom as it is built begins on one of Dom's
+// five skies (8 Dec), its first frame before its video, and asks for no other clip until its turn.
 //
-// The skies the site has are none until Dom's arrive, so this runs against a build with two short test skies of
-// its own, which only a build made with VITE_LOCK_SKIES_TEST=1 has, and whose files are made into that build's
+// Dom's are 24 seconds each, so the turns are held against a build with two short test skies of its own,
+// which only a build made with VITE_LOCK_SKIES_TEST=1 has, and whose files are made into that build's
 // output (never into public/lock). From the repository's root, with S a scratch folder:
 //   mkdir -p $S/clips
 //   ffmpeg -f lavfi -i testsrc2=size=640x360:rate=30:duration=6 -c:v libx264 -pix_fmt yuv420p $S/clips/test-a.mp4
@@ -224,14 +224,16 @@ const playing = (p, timeout = 8000) =>
   check('and each visit still begins on the next sky', !!s.poster && !!again.poster && idOf(again.poster) !== idOf(s.poster), `${s.poster} then ${again.poster}`)
   await still.ctx.close()
 
-  // ---- The dataroom as it is built, with no skies
+  // ---- The dataroom as it is built: Dom's five skies (8 Dec), the first visit on the first of them
+  const FIVE = ['golden-gate', 'sky-ann0060', 'sky-gl-g010', 'sky-h004', 'sky-lw-l001']
   const plain = await A.open(browser, { device: 'desktop', base: PLAIN, goto: false })
   list = asked(plain.page)
   await plain.page.goto(PLAIN, { waitUntil: 'load', timeout: 90000 })
   await plain.page.waitForSelector('.lock', { timeout: 20000 })
-  await plain.page.waitForTimeout(2000)
+  await plain.page.waitForFunction(() => { const v = [...document.querySelectorAll('.lock-sky__video')].find((x) => x.hasAttribute('data-on')); return !!v && !v.paused && v.currentTime > 0.3 }, null, { timeout: 30000 }).catch(() => {})
   s = await sky(plain.page)
-  check('with no skies, the screen saver\'s sky as before, and nothing asked for under /lock/', s.saver && !s.there && list.length === 0 && s.name === 'Shrug VIP', `${list.join(', ')}`)
+  check('the dataroom as it is built has a sky of Dom’s five, and not the screen saver’s: its first frame is asked for before its video, and the video is playing, the 1080 WebM on a desk’s screen', s.there && !s.saver && FIVE.includes(idOf(s.poster ?? '')) && s.playing && s.src === `${idOf(s.poster ?? '')}-1080.webm` && list[0] === s.poster && s.name === 'Shrug VIP', `${JSON.stringify({ poster: s.poster, src: s.src, playing: s.playing })} ${list.slice(0, 4).join(', ')}`)
+  check('only that sky’s files have been asked for, and the next one’s first frame: the other clips wait their turn', list.every((f) => f.startsWith(idOf(s.poster ?? 'x')) || /\.jpg$/.test(f)) && list.filter((f) => /\.(webm|mp4)$/.test(f)).length <= 2, list.join(', '))
   await plain.ctx.close()
 
   await browser.close()
