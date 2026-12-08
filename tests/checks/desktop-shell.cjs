@@ -79,7 +79,8 @@ const parts = {
     // (since 8 Dec today's turns through the skies and Wallpapers' pictures behind its clock, os/Reel.tsx, in place of the
     // dark sky; and the people from the group chat no longer pass by with what they said. 2002's keeps both: era.cjs)
     check('saver: behind its clock, the skies and Wallpapers’ pictures in turn, one in front and lit; no dark sky, no one passing by with what they said, and only the hint at its foot', !!state.reel && state.count > 1 && state.lit === 1 && /^(sky|picture)$/.test(state.kind ?? '') && state.sky === 0 && state.who === 0 && state.foot === 'saver__hint plain', JSON.stringify(state))
-    check('saver: hint for a mouse and keys, at 60%', state.hint === 'Move, click or press a key to wake' && state.hintOpacity === '0.6', state.hint + ' ' + state.hintOpacity)
+    // (85% since 8 Dec, with a soft shadow: it stands over the reel’s pictures now, which may be pale there; styles/reel.css)
+    check('saver: hint for a mouse and keys, at 85% over the reel’s pictures', state.hint === 'Move, click or press a key to wake' && state.hintOpacity === '0.85', state.hint + ' ' + state.hintOpacity)
     check('saver: the title is the site\'s own while it is on', state.title === 'Shrug', state.title)
     await t.page.screenshot({ path: path.join(OUT, 'saver-on.png') })
     await t.ctx.close()
@@ -217,11 +218,11 @@ const parts = {
       t = await fresh({ w, h, dpr: 1 }, 'still')
       const on = (await lying(t.page, 'messages', '.aw'))[0] ? ['messages'] : []
       const widget = await t.page.evaluate(() => { const el = document.querySelector('.aw'); const r = el?.getClientRects().length ? el.getBoundingClientRect() : null; return { art: r ? [r.left, r.top, r.width, r.height].map(Math.round).join() : null, weather: document.querySelectorAll('.sf').length } })
-      // (the Dock's three other apps of that size, and Wallpapers from the desk: the stores in the Dock (Own, Read, My VIP) open windows as wide as the store was drawn, which store-window.cjs looks at)
-      for (const id of ['finder', 'notes', 'terminal', 'wallpapers']) {
-        if (id === 'wallpapers') await t.page.dblclick('[data-desk="wallpapers"]')
+      // (the Dock's three other apps of that size: the stores in the Dock (Own, Read, My VIP) open windows as wide as the store was drawn, which store-window.cjs looks at.
+      // Wallpapers was here while it was a folder's window; since 8 Dec it is an app drawn as wide as the stores, 1120 across, and like Own's its window lies over the widget's edge: desk-extras.cjs)
+      for (const id of ['finder', 'notes', 'terminal']) {
         // (Case Studies is in Apps since 2 Dec: Dom)
-        else if (id === 'terminal') await A.fromApps(t.page, 'terminal')
+        if (id === 'terminal') await A.fromApps(t.page, 'terminal')
         else await t.page.click(`[data-dock-app="${id}"]`)
         await t.page.waitForTimeout(650)
         if ((await lying(t.page, id, '.aw'))[0]) on.push(id)

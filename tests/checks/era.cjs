@@ -857,8 +857,9 @@ const check = (name, ok, detail = '') => {
   await p.locator('.menu[data-show] .menu__item', { hasText: 'Start Screen Saver' }).click()
   await p.waitForSelector('.saver[data-on]', { timeout: 8000 })
   await p.waitForTimeout(900)
-  const saverNow = await p.evaluate(() => { const s = document.querySelector('.saver[data-on]'); return { sky: getComputedStyle(s.querySelector('.saver__sky')).display, clock: getComputedStyle(s.querySelector('.saver__clock')).display, mark: getComputedStyle(s.querySelector('.saver__foot'), '::before').content, moved: getComputedStyle(s.querySelector('.saver__foot')).transform } })
-  check('today’s screen saver is as it was: its sky, its clock, and nothing moved', saverNow.sky !== 'none' && saverNow.clock !== 'none' && saverNow.mark === 'none' && saverNow.moved === 'none', JSON.stringify(saverNow))
+  // (today’s has the reel of Wallpapers’ pictures where the sky was, since 8 Dec: os/Reel.tsx; 2002 keeps the sky)
+  const saverNow = await p.evaluate(() => { const s = document.querySelector('.saver[data-on]'); return { sky: getComputedStyle(s.querySelector('.reel, .saver__sky')).display, reel: s.querySelectorAll('.reel').length, clock: getComputedStyle(s.querySelector('.saver__clock')).display, mark: getComputedStyle(s.querySelector('.saver__foot'), '::before').content, moved: getComputedStyle(s.querySelector('.saver__foot')).transform } })
+  check('today’s screen saver is today’s still: its reel of pictures, its clock, and nothing moved', saverNow.reel === 1 && saverNow.sky !== 'none' && saverNow.clock !== 'none' && saverNow.mark === 'none' && saverNow.moved === 'none', JSON.stringify(saverNow))
   await t.ctx.close()
 
   // ---- measured against Dom's pictures of that system's own (29 Nov): the Dock's pane, the Finder's window,
