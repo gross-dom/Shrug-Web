@@ -59,6 +59,9 @@ export const hallView = (at: string) => `hf:${at}`
 /** Write: one of Shrug's essays, open to read (`?open=write&at=tech-cultural-infrastructure`: os/place.ts). */
 export const essayView = (id: string) => `e:${id}`
 
+/** Wallpapers: one of its pictures, by the name the desk knows it by (os/walls.ts). */
+export const wallView = (key: string) => `w:${key}`
+
 /** Mail: one of its conversations, open to read (`?open=mail&at=exchange-3`: os/place.ts). */
 export const exchangeView = (id: string) => `m:${id}`
 

@@ -23,6 +23,12 @@ export interface SectionPicture {
   width: number
   height: number
   from: string
+  /** The thing it is a picture of, where a store sells it: by the name the store has it under ("Build the Future",
+   * an art piece's own name, a chair's), or "Workspace" for the chairs as a whole. Its large view has one button
+   * that leads there (Dom, 8 Dec: "If an image is linked to a product, there should be a singular CTA on the
+   * fullscreen page where they can navigate to that product"). Set in Settings; LINKED, below, is what the site
+   * was built with. */
+  product?: string | null
 }
 
 export interface WallpaperSection {
@@ -101,3 +107,14 @@ export const WALLPAPER_SECTIONS: WallpaperSection[] = [
     ],
   },
 ]
+
+/** What the built pictures are of. Founders and Quotes are the spreads of Build the Future (their files are
+ * named for it), and four of the Vault's are of Workspace's chairs. Nothing else is linked until it is in Settings. */
+const LINKED: Record<string, string> = {
+  'founders-and-quotes': 'Build the Future',
+  'shrug-vault/the-paint-booth': 'Workspace',
+  'shrug-vault/five-chairs-at-night': 'Workspace',
+  'shrug-vault/the-yellow-chair': 'Workspace',
+  'shrug-vault/orange-on-purple': 'Workspace',
+}
+for (const section of WALLPAPER_SECTIONS) for (const picture of section.pictures) picture.product = LINKED[`${section.id}/${picture.id}`] ?? LINKED[section.id] ?? null

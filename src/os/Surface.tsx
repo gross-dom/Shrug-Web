@@ -183,18 +183,8 @@ function useDesk(): DeskItem[] {
     },
     // A file: it opens in Preview (it was a link to a page elsewhere)
     'one-pager': { id: 'one-pager', name: 'One-pager', says: 'desktop icon', icon: <OnePagerIcon />, open: openOnePager },
-    wallpapers: {
-      id: 'wallpapers',
-      name: 'Wallpapers',
-      says: 'desktop icon',
-      icon: <FolderIcon kind="pictures" />,
-      open: () => {
-        // It has no icon in the Dock to open out of: it opens out of its own, here on the desk (dockPoint)
-        openApp('wallpapers', dockPoint('wallpapers'))
-        focusWindow('wallpapers')
-      },
-    },
   }
+  // (Wallpapers was a folder here until 8 Dec: it is an app now, drawn with its own icon as any app on the desk is)
   // What is out on the desk, in the order the layout has it (os/layout.ts): the files and folders it comes
   // with, the apps that live there, and any app that has been dragged out of the Dock
   // In 2002 (Change Era) the desk has what that year had. YouTube was three years off: it is not there

@@ -1,0 +1,461 @@
+/* Wallpapers (apps/Wallpapers.tsx): a window as the stores are (styles/apps.css, .storewin: the black window, one
+   60px bar with the lights, the name at its head in 17 bold), with the stores' measures under it: the page begins
+   8 under the bar and 28 in from either side, as Own's and Read's do; each section is under a title of Read's one
+   size (34 bold: styles/desk/books.css, .bk-head); and the pictures are tiles the size the colorways were in the
+   folder this was (some 250 across), each with its name under it in Own's Catalog's type. Dom, 8 Dec: "Use the
+   existing design system we have throughout the product (titles/spacing/design), and the sizing of 'colourways'
+   we're using within the existing Wallpapers app". */
+
+.wp {
+  --wp-ground: #0c0c0d;
+  --wp-text: #f5f5f7;
+  --wp-text-2: #a1a1a8;
+  --wp-line: rgba(255, 255, 255, 0.1);
+  --wp-tile: #1a1a1c;
+  --wp-lit: rgba(255, 255, 255, 0.08);
+  position: relative;
+  color: var(--wp-text);
+  font-family: 'Inter Variable', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  letter-spacing: -0.006em;
+}
+
+/* It follows the desk's appearance, as Own does: white, with dark words, in light */
+.ss-window.wpwin[data-look='light'] {
+  --ss-canvas: #fff;
+  --storeback-ink: #6e6e73;
+  --storeback-ink-lit: #1d1d1f;
+  --storeback-lit: rgba(0, 0, 0, 0.06);
+  --storeback-ring: #1d1d1f;
+  color-scheme: light;
+  background: #fff;
+  box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.18), 0 32px 70px -12px rgba(2, 4, 30, 0.45), 0 10px 24px rgba(2, 4, 30, 0.18);
+}
+
+.ss-window.wpwin[data-look='light'] > .ss-window__bar,
+.ss-window.wpwin[data-look='light'] .storewin__body {
+  background: #fff;
+  color-scheme: light;
+}
+
+.ss-window.wpwin[data-look='light'] .storebar,
+.ss-window.wpwin[data-look='light'] .storebar__name {
+  color: #1d1d1f;
+}
+
+.ss-window.wpwin[data-look='light'] .storebar :where(button):focus-visible {
+  outline-color: #1d1d1f;
+}
+
+.ss-window.wpwin[data-look='light'] .wp {
+  --wp-ground: #fff;
+  --wp-text: #1d1d1f;
+  --wp-text-2: #6e6e73;
+  --wp-line: rgba(0, 0, 0, 0.1);
+  --wp-tile: #f0f0f2;
+  --wp-lit: rgba(0, 0, 0, 0.05);
+}
+
+/* (a wall opened is the whole window, in either look: the bar is over the picture's head, clear, and what is in it
+   is white on the picture's own shade, as in Own's slideshow) */
+.ss-window.wpwin[data-look='light'][data-show] > .ss-window__bar {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 1;
+  background: none;
+}
+
+.ss-window.wpwin[data-look='light'][data-show] {
+  --storeback-ink: #fff;
+  --storeback-ink-lit: #fff;
+  --storeback-lit: rgba(255, 255, 255, 0.16);
+  --storeback-ring: #fff;
+}
+
+.ss-window.wpwin[data-show] .storebar :where(button):focus-visible {
+  outline-color: #fff;
+}
+
+/* ---- The bar's far end: the switch on the tiles' page, "Set as Wallpaper" on a wall's ---- */
+
+.wp-end {
+  display: inline-flex;
+  align-items: center;
+  justify-self: end;
+  min-width: 0;
+}
+
+.os .wp-auto {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 9px;
+  height: 32px;
+  padding: 0 6px 0 10px;
+  margin-right: -6px;
+  border-radius: 8px;
+  color: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+@media (hover: hover) {
+  .os .wp-auto:hover {
+    background: rgba(255, 255, 255, 0.08);
+  }
+
+  .ss-window.wpwin[data-look='light'] .wp-auto:hover {
+    background: rgba(0, 0, 0, 0.06);
+  }
+}
+
+/* (on a picture: a capsule of the dark glass the way back and the arrows are) */
+.os .wp-set {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 16px;
+  background: rgba(12, 12, 13, 0.45);
+  -webkit-backdrop-filter: blur(16px) saturate(180%);
+  backdrop-filter: blur(16px) saturate(180%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), inset 0 0 0 1px rgba(255, 255, 255, 0.1), 0 4px 14px rgba(0, 0, 0, 0.3);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  transition: background-color 0.12s;
+}
+
+@media (hover: hover) {
+  .os .wp-set:not([data-on]):hover {
+    background: rgba(12, 12, 13, 0.62);
+  }
+}
+
+.os .wp-set[data-on] {
+  color: rgba(255, 255, 255, 0.86);
+  cursor: default;
+}
+
+/* ---- The tiles' page ---- */
+
+.wp-page {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  padding: 8px 28px 32px;
+  background: var(--wp-ground);
+  outline: none;
+}
+
+.wp-page[hidden] {
+  display: none;
+}
+
+.wp-page :where(h2, ul, li, p) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A section's title: Read's one size of title, over a hairline */
+.wp-head {
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--wp-line);
+  color: var(--wp-text);
+  font-size: 34px;
+  font-weight: 700;
+  letter-spacing: -0.022em;
+  line-height: 1.1;
+}
+
+.wp-shelf + .wp-shelf {
+  margin-top: 52px;
+}
+
+/* The tiles: as many to a row as fit at the colorways' size, and Own's Catalog's room between them */
+.wp-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(228px, 1fr));
+  gap: 26px 18px;
+  padding-top: 22px;
+}
+
+.os .wp-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  border-radius: 14px;
+  color: var(--wp-text);
+  text-align: left;
+}
+
+.wp-tile__pic {
+  position: relative;
+  display: block;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--wp-tile);
+}
+
+.wp-tile__pic img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.4s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+@media (hover: hover) {
+  .wp-tile:hover .wp-tile__pic img {
+    transform: scale(1.03);
+  }
+}
+
+.os .wp-tile:focus-visible {
+  outline: 2px solid var(--wp-text);
+  outline-offset: 4px;
+}
+
+.wp-tile__name {
+  overflow: hidden;
+  padding: 0 4px;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The one on the desk says so, and is ringed */
+.wp-tile[data-on] .wp-tile__pic {
+  box-shadow: 0 0 0 3px var(--ss-accent);
+}
+
+.wp-tile__on {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 9px 4px 7px;
+  border-radius: 10px;
+  background: var(--ss-accent);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+/* ---- A wall, opened: the whole window, as a picture of Own's Catalog is (store/src/app.css, .ui-show). The
+   picture covers the window from edge to edge and everything else is over it: at the foot, on a shade that lets
+   words be read on any picture, its name and which of how many at the left, and at the right, where it is a picture
+   of something a store sells, that thing's name and the one white button that leads to it; a round arrow of dark
+   glass at each side. Its words are white in either look: they are on a picture, not on the page. ---- */
+
+.wp-show {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #000;
+  color: #fff;
+  color-scheme: dark;
+  outline: 0;
+}
+
+.wp-show :where(h2, p, figure) {
+  margin: 0;
+}
+
+.wp-show__pic {
+  position: absolute;
+  inset: 0;
+}
+
+.wp-show__pic img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  animation: wp-in 0.24s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+}
+
+/* (a small picture is shown whole, on black, and not stretched over the window) */
+.wp-show__pic img[data-whole] {
+  object-fit: contain;
+}
+
+@keyframes wp-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* (the shade: a little at the head, under the window's bar, and more at the foot, under the words) */
+.wp-show__pic::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(to bottom, rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0) 128px),
+    linear-gradient(to top, rgba(0, 0, 0, 0.8), rgba(0, 0, 0, 0.5) 88px, rgba(0, 0, 0, 0) 250px);
+  pointer-events: none;
+}
+
+.os .wp-round {
+  position: absolute;
+  top: 50%;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-top: -22px;
+  border-radius: 50%;
+  background: rgba(12, 12, 13, 0.45);
+  -webkit-backdrop-filter: blur(16px) saturate(180%);
+  backdrop-filter: blur(16px) saturate(180%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), inset 0 0 0 1px rgba(255, 255, 255, 0.1), 0 4px 14px rgba(0, 0, 0, 0.3);
+  color: #f5f5f7;
+  transition: filter 0.15s;
+}
+
+.wp-round.prev {
+  left: 20px;
+}
+
+.wp-round.next {
+  right: 20px;
+}
+
+@media (hover: hover) {
+  .os .wp-round:hover {
+    filter: brightness(1.14);
+  }
+}
+
+.os .wp-round:focus-visible,
+.os .wp-go:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+.wp-show__foot {
+  position: absolute;
+  right: 28px;
+  bottom: 24px;
+  left: 28px;
+  z-index: 1;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.wp-show__name {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  text-shadow: 0 1px 12px rgba(0, 0, 0, 0.45);
+}
+
+.wp-show__name h2 {
+  overflow: hidden;
+  color: #fff;
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wp-show__count {
+  color: rgba(255, 255, 255, 0.84);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The thing it is a picture of, and the one button: Own's row (the price and Own), with the thing's name in the
+   price's place */
+.wp-own {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.wp-own__says {
+  overflow: hidden;
+  color: rgba(255, 255, 255, 0.84);
+  font-size: 14px;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 12px rgba(0, 0, 0, 0.45);
+  white-space: nowrap;
+}
+
+.wp-own__says b {
+  color: #fff;
+  font-weight: 600;
+}
+
+.wp-own__says i {
+  font-style: normal;
+}
+
+/* (the plain white button, at the measures it has everywhere: Dom, 2 Dec) */
+.os .wp-go {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  height: 36px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 6px 18px -6px rgba(0, 0, 0, 0.45);
+  color: #141414;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  transition: filter 0.15s, transform 0.15s;
+}
+
+@media (hover: hover) {
+  .os .wp-go:hover {
+    filter: brightness(0.94);
+  }
+}
+
+.os .wp-go:active {
+  transform: scale(0.985);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wp-show__pic img {
+    animation: none;
+  }
+
+  .wp-tile__pic img {
+    transition: none;
+  }
+}

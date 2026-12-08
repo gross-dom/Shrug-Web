@@ -28,9 +28,9 @@ import { ZOOM } from './Zoom'
  * 3 Dec (Dom: "At the bottom the four apps should be Read, Write, Own + One-pager", and "Add ModRetro, Hall of
  * Fame, YouTube, Mail, Contacts on the second page"). Case Studies is the desk's alone again: "Remove the Case
  * Studies app" (Dom, 3 Dec), of the phone. */
-export type PhoneApp = Exclude<AppId, 'about' | 'wallpapers' | 'terminal' | 'quicktime' | 'photobooth' | 'spotify' | 'netflix' | 'weather' | 'investors' | 'portal' | 'arcade' | 'trash' | 'bench' | 'apps' | 'notepad' | 'dashboard' | 'admin' | 'folder'>
+export type PhoneApp = Exclude<AppId, 'about' | 'terminal' | 'quicktime' | 'photobooth' | 'spotify' | 'netflix' | 'weather' | 'investors' | 'portal' | 'arcade' | 'trash' | 'bench' | 'apps' | 'notepad' | 'dashboard' | 'admin' | 'folder'>
 
-export const PHONE_APPS: PhoneApp[] = ['messages', 'finder', 'notes', 'workspace', 'store', 'books', 'myvip', 'preview', 'updates', 'write', 'mail', 'modretro', 'halloffame', 'youtube', 'room']
+export const PHONE_APPS: PhoneApp[] = ['messages', 'finder', 'notes', 'workspace', 'store', 'books', 'myvip', 'preview', 'updates', 'write', 'mail', 'modretro', 'halloffame', 'youtube', 'wallpapers', 'room']
 
 /** Whether an app of the site's is one the phone has. */
 export const onPhone = (app: AppId | null | undefined): app is PhoneApp => (PHONE_APPS as unknown[]).includes(app)
@@ -70,7 +70,7 @@ export interface Sys extends Place {
 /** Where each app is when it is first opened. An iPhone's apps come back to
  * where they were last used: Notes inside FAQs, a step in from its first
  * screen, with the way back out showing. Contacts opens on its list. */
-const noStacks = (): Record<PhoneApp, string[]> => ({ messages: [], finder: [], notes: [FAQS_FOLDER], workspace: [], store: [], books: [], myvip: [], preview: [], updates: [], write: [], mail: [], modretro: [], halloffame: [], youtube: [], room: [] })
+const noStacks = (): Record<PhoneApp, string[]> => ({ messages: [], finder: [], notes: [FAQS_FOLDER], workspace: [], store: [], books: [], myvip: [], preview: [], updates: [], write: [], mail: [], modretro: [], halloffame: [], youtube: [], wallpapers: [], room: [] })
 
 export const sys = createStore<Sys>({ app: null, stacks: noStacks(), sheet: null, locked: true, recents: [], switcher: false, spotlight: false, motion: false, prev: null, origin: null })
 

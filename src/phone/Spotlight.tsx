@@ -165,6 +165,8 @@ const ALSO: Record<PhoneApp, string[]> = {
   modretro: ['ModRetro', 'retro', 'handheld'],
   halloffame: ['twitter', 'tweets', 'posts'],
   youtube: ['videos', 'video', 'watch'],
+  // (Wallpapers, an app here since 8 Dec)
+  wallpapers: ['wallpaper', 'backgrounds', 'pictures', 'photos'],
   // (someone's own folder in the dataroom, which is not searched for: it is on the Home Screen of whoever has one)
   room: ['folder', 'documents', 'readme'],
 }

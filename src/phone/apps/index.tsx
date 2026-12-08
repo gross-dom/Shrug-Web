@@ -13,6 +13,7 @@ import { ArtStoreApp } from './Shop'
 import { WorkspaceApp, workspaceFirst } from './Workspace'
 import { MailApp } from './Mail'
 import { ModRetroApp } from './ModRetro'
+import { WallpapersApp } from './Wallpapers'
 import { WriteApp } from './Write'
 import { YouTubeApp } from './YouTube'
 
@@ -68,6 +69,8 @@ export const PHONE: Record<PhoneApp, PhoneAppSpec> = {
   modretro: { label: 'Chromatic', Root: ModRetroApp, first: () => ({ tone: 'grouped' }) },
   halloffame: { label: 'Hall of Fame', Root: HallOfFameApp, first: () => ({ tone: 'dark' }) },
   youtube: { label: 'YouTube', Root: YouTubeApp, first: () => ({ tone: 'dark' }) },
+  // Wallpapers is set out as the stores are, on their pale gray; one picture is on black (apps/Wallpapers.tsx)
+  wallpapers: { label: 'Wallpapers', Root: WallpapersApp, first: (top) => ({ tone: top ? 'dark' : 'grouped' }) },
   // Files is someone's own folder in the dataroom: a list on the gray lists lie on, and its README a white page
   // (apps/Room.tsx). It is on the Home Screen of whoever has a folder, and nobody else's
   room: { label: 'Files', Root: RoomApp, first: (top) => ({ tone: top === 'readme' ? 'plain' : 'grouped' }) },
@@ -83,7 +86,8 @@ export const ON_HOME: PhoneApp[] = ['books', 'write', 'store', 'preview']
 
 /** The Home Screen's second page, a swipe away, from the top of the grid (Dom, 3 Dec: "Add ModRetro, Hall of
  * Fame, YouTube, Mail, Contacts on the second page"), in his order. */
-export const SECOND_PAGE: PhoneApp[] = ['modretro', 'halloffame', 'youtube', 'mail', 'finder']
+// (Wallpapers after them, since it became an app: Dom, 8 Dec, "This app needs to work on iPhone too")
+export const SECOND_PAGE: PhoneApp[] = ['modretro', 'halloffame', 'youtube', 'mail', 'finder', 'wallpapers']
 
 /** The one app with no icon on the Home Screen: Updates, the folder kept for Shrug's LPs. It is opened from
  * where it is wanted: search, which has every app at its head as an iPhone's does, and the account's sheet. */

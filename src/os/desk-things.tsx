@@ -20,7 +20,6 @@ const launch = (id: AppId) => (openApp(id, dockPoint(id)), focusWindow(id))
 /** A thing that can be in a folder: its name, its picture and what pressing it does. */
 export function deskThing(id: string): { name: string; icon: ReactNode; open: () => void } | null {
   if (id === 'portfolio') return { name: 'Portfolio', icon: <FolderIcon kind="disk" />, open: () => launch('finder') }
-  if (id === 'wallpapers') return { name: 'Wallpapers', icon: <FolderIcon kind="pictures" />, open: () => launch('wallpapers') }
   if (id === 'one-pager') return { name: 'One-pager', icon: <OnePagerIcon />, open: openOnePager }
   if (!(id in APPS)) return null
   const app = id as AppId

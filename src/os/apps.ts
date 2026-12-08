@@ -232,17 +232,18 @@ export const APPS: Record<AppId, AppSpec> = {
     lightsY: 21,
     dock: 4,
   },
-  // The desk's wallpapers, to look at, to keep on the desk and to download. It is a folder on the desk, not
-  // an app in the Dock: only the desktop has it (a phone has a wallpaper of its own)
+  // Wallpapers: the desk's wallpapers, to look at and to put on the desk. An app of its own since 8 Dec (Dom: "Can
+  // we build wallpapers as a standalone app, instead of being a folder"): a window the size of the stores', whose
+  // design it shares (apps/Wallpapers.tsx). It is out on the desk as it comes, and can be put in the Dock
   wallpapers: {
     id: 'wallpapers',
     name: 'Wallpapers',
     blurb: 'The desktop’s wallpapers',
-    size: fit({ w: 0.56, h: 0.68 }, { w: 720, h: 480 }, { w: 980, h: 660 }),
-    min: { w: 420, h: 340 },
-    nudge: { x: 30, y: 10 },
+    size: fit({ w: 0.78, h: 0.95 }, { w: 960, h: 640 }, { w: 1120, h: 720 }),
+    min: { w: 720, h: 480 },
+    nudge: { x: 0, y: -4 },
     resizable: true,
-    lightsY: 26,
+    lightsY: 30,
     dock: null,
   },
   // The Updates folder: documents for Shrug's LPs. It is always on the desk, with a lock: nobody but an LP

@@ -20,7 +20,7 @@ const BUILT_PICTURES: Item[] = (() => {
   // (a picture's id is its title in small letters already: steve-jobs)
   const ids = each(all.map((one) => one.picture.id))
   ids.forEach((id, i) => BUILT.set(id, { ...all[i]!.picture }))
-  return all.map(({ section, picture }, i): Item => ({ id: ids[i]!, shown: true, title: picture.title, section, quote: picture.quote ?? '', src: picture.src, small: picture.small === picture.src ? '' : picture.small, width: picture.width, height: picture.height }))
+  return all.map(({ section, picture }, i): Item => ({ id: ids[i]!, shown: true, title: picture.title, section, quote: picture.quote ?? '', src: picture.src, small: picture.small === picture.src ? '' : picture.small, width: picture.width, height: picture.height, product: picture.product ?? '' }))
 })()
 
 /** The two lists as last set; null: as built. */
@@ -37,7 +37,7 @@ function remake() {
         .filter((item) => item.section === section.id)
         .map((item): SectionPicture => {
           const src = String(item.src)
-          return { id: BUILT.get(item.id)?.id ?? item.id, title: String(item.title), quote: String(item.quote).trim() || null, src, small: String(item.small).trim() || src, width: pixels(item.width), height: pixels(item.height), from: BUILT.get(item.id)?.from ?? '' }
+          return { id: BUILT.get(item.id)?.id ?? item.id, title: String(item.title), quote: String(item.quote).trim() || null, src, small: String(item.small).trim() || src, width: pixels(item.width), height: pixels(item.height), from: BUILT.get(item.id)?.from ?? '', product: String(item.product ?? '').trim() || null }
         }),
     })),
   )

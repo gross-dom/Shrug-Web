@@ -236,6 +236,25 @@ function ArtStoreIcon() {
   )
 }
 
+/** Wallpapers: the desk's own first wallpaper, Indigo, on the tile every app is drawn on (Dom, 8 Dec: "Can we build
+ * wallpapers as a standalone app, instead of being a folder". It was a folder's icon). The picture is the small one
+ * the app's own tiles show, so nothing more is fetched for it. */
+function WallpapersIcon() {
+  const id = useId().replace(/:/g, '')
+  return (
+    <svg viewBox="0 0 100 100" className="app-icon" aria-hidden>
+      <defs>
+        <clipPath id={`${id}-clip`}>
+          <path d={SQUIRCLE} />
+        </clipPath>
+      </defs>
+      {/* (what is under the picture until it arrives: the wallpaper's own blue) */}
+      <path d={SQUIRCLE} fill="#3b3fb8" />
+      <image href="/wallpapers/indigo-small.webp" x="-40" y="-1.5" width="183" height="103" preserveAspectRatio="xMidYMid slice" clipPath={`url(#${id}-clip)`} />
+    </svg>
+  )
+}
+
 /** Books: an open book, white on orange, after the Mac's own. */
 function BooksIcon() {
   return (
@@ -311,7 +330,7 @@ const ICONS: Record<AppId, () => ReactNode> = {
   terminal: TerminalIcon,
   finder: FinderIcon,
   about: ShrugIcon,
-  wallpapers: () => <FolderIcon />,
+  wallpapers: WallpapersIcon,
   updates: () => <FolderIcon />,
   store: ArtStoreIcon,
   books: BooksIcon,

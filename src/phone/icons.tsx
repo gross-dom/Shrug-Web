@@ -197,6 +197,8 @@ const ICONS: Record<PhoneApp, () => ReactNode> = {
   modretro: () => <AppIcon id="modretro" />,
   halloffame: () => <AppIcon id="halloffame" />,
   youtube: () => <AppIcon id="youtube" />,
+  // (and Wallpapers, an app since 8 Dec: the desk's own, a wallpaper on the tile)
+  wallpapers: () => <AppIcon id="wallpapers" />,
 }
 
 /** An app's icon on the iPhone. */

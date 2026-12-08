@@ -45,6 +45,9 @@ export const WALLPAPERS: Collection[] = [
       { id: 'small', name: 'Small picture', kind: 'picture', max: 400, longest: 640, hint: 'Filled in when a picture is chosen.' },
       { id: 'width', name: 'Width', kind: 'number', min: 0, max: 20000 },
       { id: 'height', name: 'Height', kind: 'number', min: 0, max: 20000 },
+      // (Dom, 8 Dec: "If an image is linked to a product, there should be a singular CTA on the fullscreen page where
+      // they can navigate to that product". The thing's name, as its store has it; nothing: no button)
+      { id: 'product', name: 'Links to', kind: 'text', max: 120, products: true },
     ],
   },
 ]

@@ -1,190 +1,105 @@
-import { Fragment, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
-import { Check, ChevronLeft, ChevronRight, X } from 'lucide-react'
-import { SECTIONS_SET, WALLPAPER_SECTIONS, type SectionPicture, type WallpaperSection } from '../data/wallpaper-sections'
-import { WALLPAPERS, type Wallpaper } from '../data/wallpapers'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { Check, ChevronLeft, ChevronRight } from 'lucide-react'
+import type { Product } from '../../store/shared/rules'
 import { Toggle } from '../kit/controls/Toggle'
 import { Window } from '../kit/window'
+import { knock } from '../os/doors'
 import { focusFirst } from '../os/focus'
+import { launchApp } from '../os/launch'
+import { shop, wantShop } from '../os/shop'
 import { useStore } from '../os/store'
-import { pickWallpaper, setWallpaper, setWallpaperAuto, wallpaper } from '../os/wallpaper'
+import { theme } from '../os/theme'
+import { linkOf, onDesk, putOnDesk, shelves, type Shelf, type Wall, type WallLink } from '../os/walls'
+import { setWallpaperAuto, wallpaper } from '../os/wallpaper'
 import { useThen } from '../os/era'
 import { EraNotYet } from './EraNotYet'
+import { StoreBack } from './storefront'
+import '../styles/desk/wallpapers.css'
 
-// The Wallpapers folder on the desk, opened: the desk's wallpapers as a photo library (it is laid out with
-// the head, the tiles and the dark room for one picture that were drawn for VIP's window, and still go by
-// its name: `vip…` in styles/apps.css). A press on one opens it large, where it can be put on the desk; the
-// arrows step through the rest and Escape goes back to the grid. Nothing here is downloaded (Dom, 30 Nov:
-// "Remove download functionality completely"). Each visit shows the next wallpaper (src/os/wallpaper.ts) until one is put on the desk by hand, and the switch
-// in the bar sets it going again.
+// Wallpapers, an app of its own (Dom, 8 Dec: "Can we build wallpapers as a standalone app, instead of being a folder.
+// Use the existing design system we have throughout the product (titles/spacing/design), and the sizing of
+// 'colourways' we're using within the existing Wallpapers app"). It was a folder on the desk, drawn with the head and
+// tiles made for VIP's first window. It is now a window as the stores are (styles/apps.css, .storewin): one bar with
+// the window's lights, its name at the head and "Change Each Visit" at the far end; under it every section under a
+// title of the stores' one size, and its pictures as tiles the size the colorways were, each with its name under it,
+// as Own's Catalog has its pieces. It follows the desk's appearance, white in light and black in dark, as Own does.
 //
-// Under the colorways are Dom's own sections of pictures, in his order and by his names (30 Nov: "to be
-// uploaded into sections within the Wallpaper app"; src/data/wallpaper-sections.ts): Founders and Quotes,
-// Shrug Vault, Tech History. A picture of theirs opens large in the same way, and can be put on the desk, where it stays until a colorway is put there or the desk is told to change each visit again
-// (it is the colorways a visit moves on through). They stand where the design's twenty photographs by the
-// team were to go, which were never supplied.
+// A press on a tile opens it as the whole window, the way a picture of Own's Catalog opens (store/src/Slideshow.tsx):
+// the picture from edge to edge with the bar over its head, its name and which of how many at the foot's left, a round
+// arrow of dark glass at each side, and Escape or the way back to the tiles. "Set as Wallpaper" is in the bar, where
+// the switch stands on the tiles' page. And where the picture is of something a store sells, the foot's right has the
+// one button that leads there (Dom, the same list: "If an image is linked to a product, there should be a singular CTA
+// on the fullscreen page where they can navigate to that product"): what it is linked to is set in Settings, and
+// found among what the stores sell (os/walls.ts).
 //
-// Last of all is Company Wallpapers (Dom, 1 Dec; src/data/company-wallpapers.ts): Ramp, OpenAI, Anthropic,
-// Anduril and Founders Fund, one wallpaper each. They are anyone's to put on the desk, as the rest are, and
-// someone who logs in with an address at one of those companies finds theirs on the desk already
-// (src/os/wallpaper.ts), and marked here as the one that is on it.
-//
-// The order down the window is Dom's (2 Dec: "Put company wallpapers last in the order. Start with Founders &
-// Quotes, tech history, shrug vault, colorways, company wallpapers"): `ORDER`, below.
+// Nothing here is downloaded (Dom, 30 Nov: "Remove download functionality completely"). Each visit shows the next
+// colorway (os/wallpaper.ts) until a picture is put on the desk by hand, and the switch sets it going again. The
+// sections, their order and their pictures are Shrug's team's to set (Settings → Wallpapers); the order they come in
+// is Dom's (2 Dec), and Company Wallpapers is last (os/walls.ts).
 
-/** What the window sets out, in order: a section of pictures by its id, and the colorways among them. A
- * section this does not name (a new one) stands before the colorways. */
-const ORDER = ['founders-and-quotes', 'tech-history', 'shrug-vault', 'colorways', 'company-wallpapers']
-const COLORWAYS = 'colorways'
-/** (Worked out as the window is drawn: Settings can re-arrange the sections, and make more. Once it has, the
- * sections stand in Settings' order, with the colorways and the companies' after them, as Dom's order has them.) */
-const setOut = (): (number | typeof COLORWAYS)[] => {
-  const named: (number | typeof COLORWAYS)[] = []
-  for (const id of SECTIONS_SET ? [...SECTIONS_SET, COLORWAYS, 'company-wallpapers'] : ORDER) {
-    const at = WALLPAPER_SECTIONS.findIndex((section) => section.id === id)
-    if (id === COLORWAYS) named.push(COLORWAYS)
-    else if (at >= 0) named.push(at)
-  }
-  const rest = WALLPAPER_SECTIONS.map((_, n) => n).filter((n) => !named.includes(n))
-  const colours = named.indexOf(COLORWAYS)
-  return [...named.slice(0, colours), ...rest, ...named.slice(colours)]
-}
+const NO_PRODUCTS: Product[] = []
+/** A picture smaller than this on its long side is shown whole, on black, and not stretched over the window. */
+const COVERS = 1280
 
-/** What a wallpaper is, for someone who is told it and not shown it. */
-const describe = (w: Wallpaper) => `${w.name} wallpaper, ${w.width} by ${w.height} pixels`
-
-/** Whether the desk shows the next wallpaper each visit: a switch in the window's bar. */
+/** Whether the desk shows the next wallpaper each visit: a switch at the end of the bar. */
 function Auto() {
   const auto = useStore(wallpaper, (s) => s.auto)
   return (
-    <button type="button" className="walls-auto" role="switch" aria-checked={auto} onClick={() => setWallpaperAuto(!auto)}>
+    <button type="button" className="wp-auto" role="switch" aria-checked={auto} onClick={() => setWallpaperAuto(!auto)}>
       <span>Change Each Visit</span>
       <Toggle on={auto} aria-hidden role="presentation" />
     </button>
   )
 }
 
-/** One wallpaper, large, in the grid's place. */
-function Look({ index, onLook }: { index: number; onLook: (index: number | null) => void }) {
-  const w = WALLPAPERS[index]!
-  const on = useStore(wallpaper, (s) => s.at === index && !s.picked)
-  const panel = useRef<HTMLDivElement>(null)
-
-  // Opened, it has the keyboard: the arrows and Escape are heard here
-  useEffect(() => {
-    focusFirst(panel.current?.querySelector('.vip-look__close'))
-  }, [])
-
-  const step = (by: -1 | 1) => {
-    if (WALLPAPERS[index + by]) onLook(index + by)
-  }
-  const keys = (e: KeyboardEvent) => {
-    if (e.key === 'Escape') {
-      e.preventDefault()
-      e.stopPropagation()
-      onLook(null)
-    } else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
-      e.preventDefault()
-      step(e.key === 'ArrowRight' ? 1 : -1)
-    }
-  }
-
-  return (
-    <div ref={panel} className="vip-look walls-look" role="dialog" aria-label={`${describe(w)}. ${index + 1} of ${WALLPAPERS.length}.`} onKeyDown={keys}>
-      <div className="vip-look__bar">
-        <button type="button" className="vip-look__button vip-look__close" aria-label="Close" onClick={() => onLook(null)}>
-          <X size={17} strokeWidth={2.4} aria-hidden />
-        </button>
-        <span className="vip-look__title">
-          <b>{w.name}</b>
-          <span>
-            {w.width} × {w.height}
-          </span>
-        </span>
-        {/* On the desk already, the button says so and does nothing more */}
-        <button type="button" className="walls-act" data-on={on || undefined} aria-pressed={on} onClick={() => setWallpaper(index)}>
-          {on && <Check size={14} strokeWidth={2.8} aria-hidden />}
-          {on ? 'On the Desktop' : 'Set as Wallpaper'}
-        </button>
-      </div>
-      <div className="vip-look__stage">
-        <img key={w.src} className="vip-look__media" src={w.src} width={w.width} height={w.height} alt={describe(w)} draggable={false} />
-        <button type="button" className="vip-look__button vip-look__step" data-side="back" aria-label="Previous" aria-disabled={index === 0 || undefined} onClick={() => step(-1)}>
-          <ChevronLeft size={20} strokeWidth={2.4} aria-hidden />
-        </button>
-        <button type="button" className="vip-look__button vip-look__step" data-side="on" aria-label="Next" aria-disabled={index === WALLPAPERS.length - 1 || undefined} onClick={() => step(1)}>
-          <ChevronRight size={20} strokeWidth={2.4} aria-hidden />
-        </button>
-      </div>
-    </div>
-  )
+/** Opens the store a wall's product is sold in, on that thing's own page. */
+const visit = (link: WallLink) => {
+  if (link.at) knock(link.app, link.at)
+  launchApp(link.app)
 }
 
-/** What a section's picture is called on the desk: its section and itself. */
-const keyOf = (section: WallpaperSection, picture: SectionPicture) => `${section.id}/${picture.id}`
-
-/** What one is, for someone who is told it and not shown it: its name, and the words printed on it where it has any. */
-const saysOf = (picture: SectionPicture) => (picture.quote ? `${picture.title}: ${picture.quote}` : picture.title)
-
-/** One of a section's pictures, large, in the grid's place: to be put on the desk. */
-function Shot({ section, index, onLook }: { section: WallpaperSection; index: number; onLook: (index: number | null) => void }) {
-  const picture = section.pictures[index]!
-  const key = keyOf(section, picture)
-  const on = useStore(wallpaper, (s) => s.picked?.id === key)
-  const panel = useRef<HTMLDivElement>(null)
+/** One wall as the whole window. */
+function Show({ wall, shelf, at, of, link, onStep }: { wall: Wall; shelf: Shelf; /** Which of its shelf's it is, from 1. */ at: number; of: number; link: WallLink | null; onStep: (by: -1 | 1) => void }) {
+  const box = useRef<HTMLDivElement>(null)
+  // Opened, it has the keyboard: the arrows and Escape are heard by the window (below)
   useEffect(() => {
-    focusFirst(panel.current?.querySelector('.vip-look__close'))
+    box.current?.focus({ preventScroll: true })
   }, [])
-  const step = (by: -1 | 1) => {
-    if (section.pictures[index + by]) onLook(index + by)
-  }
-  const keys = (e: KeyboardEvent) => {
-    if (e.key === 'Escape') {
-      e.preventDefault()
-      e.stopPropagation()
-      onLook(null)
-    } else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
-      e.preventDefault()
-      step(e.key === 'ArrowRight' ? 1 : -1)
-    }
-  }
+  const whole = wall.width > 0 && Math.max(wall.width, wall.height) < COVERS
   return (
-    <div ref={panel} className="vip-look walls-look walls-room" role="dialog" aria-label={`${picture.title}, from ${section.title}. ${index + 1} of ${section.pictures.length}.`} onKeyDown={keys}>
-      <div className="vip-look__bar">
-        <button type="button" className="vip-look__button vip-look__close" aria-label="Close" onClick={() => onLook(null)}>
-          <X size={17} strokeWidth={2.4} aria-hidden />
+    <div ref={box} className="wp-show" role="dialog" aria-label={`${wall.title}, from ${shelf.title}. ${at} of ${of}.`} tabIndex={-1}>
+      <figure className="wp-show__pic">
+        <img key={wall.src} src={wall.src} alt={wall.says} draggable={false} data-whole={whole ? '' : undefined} />
+        <button type="button" className="wp-round prev" aria-label="Previous wallpaper" onClick={() => onStep(-1)}>
+          <ChevronLeft size={22} strokeWidth={2.2} aria-hidden />
         </button>
-        <span className="vip-look__title">
-          <b>{section.title}</b>
-          <span>
-            {index + 1} of {section.pictures.length}
-          </span>
-        </span>
-      </div>
-      <div className="vip-look__stage">
-        <img key={picture.src} className="vip-look__media" src={picture.src} width={picture.width || undefined} height={picture.height || undefined} alt={saysOf(picture)} draggable={false} />
-        <button type="button" className="vip-look__button vip-look__step" data-side="back" aria-label="Previous" aria-disabled={index === 0 || undefined} onClick={() => step(-1)}>
-          <ChevronLeft size={20} strokeWidth={2.4} aria-hidden />
+        <button type="button" className="wp-round next" aria-label="Next wallpaper" onClick={() => onStep(1)}>
+          <ChevronRight size={22} strokeWidth={2.2} aria-hidden />
         </button>
-        <button type="button" className="vip-look__button vip-look__step" data-side="on" aria-label="Next" aria-disabled={index === section.pictures.length - 1 || undefined} onClick={() => step(1)}>
-          <ChevronRight size={20} strokeWidth={2.4} aria-hidden />
-        </button>
-      </div>
-      <div className="walls-foot">
-        <span>
-          <b>{picture.title}</b>
-          {/* (a picture added in Settings whose size was not given has none said) */}
-          {picture.width > 0 && picture.height > 0 && (
-            <small>
-              {picture.width} × {picture.height}
-            </small>
-          )}
-        </span>
-        <span className="walls-foot__grow" />
-        {/* On the desk already, the button says so and does nothing more */}
-        <button type="button" className="walls-act walls-act--lead" data-on={on || undefined} aria-pressed={on} onClick={() => pickWallpaper({ id: key, src: picture.src })}>
-          {on && <Check size={14} strokeWidth={2.8} aria-hidden />}
-          {on ? 'On the Desktop' : 'Set as Wallpaper'}
-        </button>
+      </figure>
+      <div className="wp-show__foot">
+        <div className="wp-show__name">
+          <h2>{wall.title}</h2>
+          <p className="wp-show__count" aria-live="polite">
+            {shelf.title} · {at} of {of}
+          </p>
+        </div>
+        {link && (
+          <div className="wp-own">
+            <p className="wp-own__says">
+              <b>{link.name}</b>
+              {link.name !== link.store && (
+                <>
+                  <i aria-hidden="true"> · </i>
+                  <span>{link.store}</span>
+                </>
+              )}
+            </p>
+            <button type="button" className="wp-go" aria-label={`View ${link.name} in ${link.store}`} onClick={() => visit(link)}>
+              View
+            </button>
+          </div>
+        )}
       </div>
     </div>
   )
@@ -197,114 +112,124 @@ export function WallpapersApp() {
 }
 
 function WallpapersToday() {
-  const at = useStore(wallpaper, (s) => (s.picked ? -1 : s.at))
-  /** The picture of a section that is on the desk, if one is. */
-  const picked = useStore(wallpaper, (s) => s.picked?.id ?? null)
-  /** The wallpaper opened large, or none: the grid. */
-  const [look, setLook] = useState<number | null>(null)
-  /** The picture of a section opened large (which section, and which of its pictures), or none. */
-  const [shot, setShot] = useState<{ section: number; index: number } | null>(null)
-  const browse = useRef<HTMLDivElement>(null)
+  const desk = useStore(wallpaper, (s) => s)
+  const look = useStore(theme, (s) => s.is)
+  const products = useStore(shop, (s) => (s.status === 'ready' ? s.products : NO_PRODUCTS))
+  /** The wall that is the whole window, by its key; null: the tiles. */
+  const [open, setOpen] = useState<string | null>(null)
+  const page = useRef<HTMLDivElement>(null)
   /** The tile that was open, to give the keyboard back to. */
-  const left = useRef(-1)
+  const left = useRef<string | null>(null)
+  const heads = useId()
 
-  // Back at the grid: the keyboard is on the tile that was open
+  // (what the stores sell is asked for, so that a picture of one of their things can lead to it)
+  useEffect(() => {
+    wantShop()
+  }, [])
+
+  const all = shelves()
+  const flat = all.flatMap((shelf) => shelf.walls.map((wall, n) => ({ wall, shelf, n })))
+  const seenAt = open === null ? -1 : flat.findIndex((one) => one.wall.key === open)
+  const seen = seenAt < 0 ? null : flat[seenAt]!
+
+  // (a picture taken out in Settings while it was open: back to the tiles)
+  useEffect(() => {
+    if (open !== null && !seen) setOpen(null)
+  }, [open, seen])
+
+  // Back at the tiles: the keyboard is on the tile that was open
   useLayoutEffect(() => {
-    if (look !== null) {
-      left.current = look
+    if (open !== null) {
+      left.current = open
       return
     }
-    if (left.current < 0) return
-    focusFirst(browse.current?.querySelector(`[data-tile="${left.current}"]`))
-    left.current = -1
-  }, [look])
+    if (left.current === null) return
+    focusFirst(page.current?.querySelector(`[data-wall="${CSS.escape(left.current)}"]`))
+    left.current = null
+  }, [open])
+
+  /** The arrows go round: on from the last is the first. */
+  const step = (by: -1 | 1) => seen && setOpen(flat[(seenAt + by + flat.length) % flat.length]!.wall.key)
+  const keys = (e: KeyboardEvent) => {
+    if (!seen || e.metaKey || e.ctrlKey || e.altKey) return
+    if (e.key === 'Escape') {
+      e.preventDefault()
+      e.stopPropagation()
+      setOpen(null)
+    } else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      e.preventDefault()
+      step(e.key === 'ArrowRight' ? 1 : -1)
+    }
+  }
+  // (the next picture is fetched while this one is looked at)
+  useEffect(() => {
+    if (seenAt < 0 || flat.length < 2) return
+    new Image().src = flat[(seenAt + 1) % flat.length]!.wall.src
+  }, [seenAt]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const on = seen ? onDesk(seen.wall, desk) : false
+  const bar = (
+    <div className="storebar">
+      {seen ? (
+        <StoreBack to="Wallpapers" onBack={() => setOpen(null)} />
+      ) : (
+        <span className="storebar__name">Wallpapers</span>
+      )}
+      <span className="storebar__says" />
+      <span className="wp-end">
+        {seen ? (
+          // On the desk already, the button says so and does nothing more
+          <button type="button" className="wp-set" data-on={on || undefined} aria-pressed={on} onClick={() => putOnDesk(seen.wall)}>
+            {on && <Check size={14} strokeWidth={2.8} aria-hidden />}
+            {on ? 'On the Desktop' : 'Set as Wallpaper'}
+          </button>
+        ) : (
+          <Auto />
+        )}
+      </span>
+    </div>
+  )
 
   return (
-    <Window
-      className="app vip walls"
-      title="Wallpapers"
-      lightsSize="large"
-      barSize="tall"
-      toolbar={<Auto />}
-      body={{
-        className: `vip__body scrolls${look !== null || shot !== null ? ' vip__body--look' : ''}`,
-        tabIndex: look !== null || shot !== null ? undefined : 0,
-        role: 'group',
-        'aria-label': 'Wallpapers',
-      }}
-    >
-      <div ref={browse} className="vip__browse" style={look !== null || shot !== null ? { display: 'none' } : undefined}>
-        <div className="vip__head">
-          {/* (its name and no line under it: Dom, 2 Dec, "Remove subtitle underneath Wallpapers") */}
-          <h2 className="vip__title">Wallpapers</h2>
-        </div>
-        {setOut().map((n) => {
-          if (n === COLORWAYS)
-            return (
-              <Fragment key={COLORWAYS}>
-                <h3 className="walls__head">
-                  Colorways <small>{WALLPAPERS.length}</small>
-                </h3>
-                <div className="walls__grid">
-                  {WALLPAPERS.map((w, index) => (
-                    <button key={w.id} type="button" className="vip-tile vip-tile--open walls-tile" data-tile={index} data-on={index === at || undefined} onClick={() => setLook(index)}>
-                      <img className="vip-tile__media" src={w.small} alt="" loading="lazy" draggable={false} />
-                      <span className="vip-tile__cap">
-                        <b>
-                          {w.name}
-                          <span className="sr-only">, wallpaper{index === at ? ', on the desktop now' : ''}. Open it.</span>
-                        </b>
-                      </span>
-                      {index === at && (
-                        <span className="walls-tile__on" aria-hidden>
-                          <Check size={12} strokeWidth={3.2} />
-                          On the Desktop
-                        </span>
-                      )}
-                    </button>
-                  ))}
-                </div>
-              </Fragment>
-            )
-          const section = WALLPAPER_SECTIONS[n]!
-          // (a section whose pictures are all hidden in Settings is left out, and not shown as an empty one)
-          if (!section.pictures.length) return null
-          return (
-            <Fragment key={section.id}>
-              <h3 className="walls__head">
-                {section.title} <small>{section.pictures.length}</small>
-              </h3>
-              <div className="walls__grid walls__grid--photos" data-section={section.id}>
-                {section.pictures.map((picture, index) => {
-                  const mine = picked === keyOf(section, picture)
-                  return (
-                    <button key={picture.id} type="button" className="vip-tile vip-tile--open walls-photo" data-photo={keyOf(section, picture)} data-on={mine || undefined} onClick={() => setShot({ section: n, index })}>
-                      <img className="vip-tile__media" src={picture.small} alt="" loading="lazy" draggable={false} />
-                      <span className="vip-tile__cap">
-                        <b>
-                          {picture.title}
-                          <span className="sr-only">
-                            , from {section.title}
-                            {mine ? ', on the desktop now' : ''}. Open it.
+    // (a wall opened is the whole window, the bar over its picture: styles/apps.css, .storewin[data-show])
+    <Window className="app storewin wpwin" data-look={look} data-show={seen ? '' : undefined} lightsSize="large" lead={bar} body={{ className: 'storewin__body wp' }} onKeyDown={keys}>
+      <div ref={page} className="wp-page scrolls" hidden={!!seen} tabIndex={seen ? undefined : 0} role="group" aria-label="Wallpapers">
+        {all.map((shelf) => (
+          <section key={shelf.id} className="wp-shelf" data-section={shelf.id} aria-labelledby={`${heads}-${shelf.id}`}>
+            <h2 id={`${heads}-${shelf.id}`} className="wp-head">
+              {shelf.title}
+            </h2>
+            <ul className="wp-grid">
+              {shelf.walls.map((wall) => {
+                const mine = onDesk(wall, desk)
+                return (
+                  <li key={wall.key}>
+                    <button type="button" className="wp-tile" data-wall={wall.key} data-on={mine || undefined} onClick={() => setOpen(wall.key)}>
+                      <span className="wp-tile__pic">
+                        <img src={wall.small} alt="" loading="lazy" draggable={false} />
+                        {mine && (
+                          <span className="wp-tile__on" aria-hidden>
+                            <Check size={12} strokeWidth={3.2} />
+                            On the Desktop
                           </span>
-                        </b>
+                        )}
                       </span>
-                      {mine && (
-                        <span className="walls-tile__on" aria-hidden>
-                          <Check size={12} strokeWidth={3.2} />
-                          On the Desktop
+                      <span className="wp-tile__name">
+                        {wall.title}
+                        <span className="sr-only">
+                          , from {shelf.title}
+                          {mine ? ', on the desktop now' : ''}. Open it.
                         </span>
-                      )}
+                      </span>
                     </button>
-                  )
-                })}
-              </div>
-            </Fragment>
-          )
-        })}
+                  </li>
+                )
+              })}
+            </ul>
+          </section>
+        ))}
       </div>
-      {look !== null && <Look index={look} onLook={setLook} />}
-      {shot !== null && <Shot section={WALLPAPER_SECTIONS[shot.section]!} index={shot.index} onLook={(index) => setShot(index === null ? null : { section: shot.section, index })} />}
+      {seen && <Show key="show" wall={seen.wall} shelf={seen.shelf} at={seen.n + 1} of={seen.shelf.walls.length} link={linkOf(seen.wall.product, products)} onStep={step} />}
     </Window>
   )
 }

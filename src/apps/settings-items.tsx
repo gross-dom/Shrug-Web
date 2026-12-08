@@ -5,8 +5,10 @@ import { APPS, type AppId } from '../os/apps'
 import { addItem, addItems, collectionOf, content, fileItems, filedUnder, hasSections, listedUnder, listOf, moveItems, refOf, removeItems, savedOf, setField, setShown, titleOf, type Collection, type Field, type Item, type Value } from '../os/content'
 import { dockPoint } from '../os/dom'
 import { mayOpen, settings } from '../os/settings'
+import { shop, wantShop } from '../os/shop'
 import { createStore, useStore } from '../os/store'
 import { uploadFile, uploadPicture, wordsOf } from '../os/upload'
+import { linkables } from '../os/walls'
 import { focusWindow, openApp } from '../os/wm'
 import { ImportButtons } from './settings-importers'
 
@@ -646,6 +648,46 @@ function Words({ field, value, set, labelled }: { field: Field; value: string; s
   return <textarea ref={area} className="sets-words" aria-labelledby={labelled} data-sets-field={field.id} value={value} placeholder={field.placeholder} spellCheck onChange={(e) => set(e.target.value)} />
 }
 
+/** A field that names something a store sells (a wallpaper's "Links to"; os/walls.ts): the stores' things to choose
+ * from, each under its store, and None. What it holds already is always among them, so that a thing no longer sold
+ * is not dropped by opening the form. */
+function ProductRow({ field, value, set, label }: { field: Field; value: string; set: (value: Value) => void; label: string }) {
+  const groups = useStore(shop, (s) => (s.status === 'ready' ? s.products : null))
+  useEffect(() => {
+    wantShop()
+  }, [])
+  const offered = useMemo(() => linkables(groups ?? []), [groups])
+  const known = value === '' || offered.some((group) => group.names.some((name) => name.toLowerCase() === value.toLowerCase()))
+  return (
+    <div className="sets-row sets-field">
+      <span id={label} className="sets-row__name">
+        {field.name}
+      </span>
+      <span className="sets-pop">
+        <span className="sets-pop__says" aria-hidden>
+          {value || 'None'}
+        </span>
+        <svg className="sets-pop__arrows" viewBox="0 0 8 12" width="8" height="12" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <path d="M1.5 4.2 4 1.7l2.5 2.5M1.5 7.8 4 10.3l2.5-2.5" />
+        </svg>
+        <select aria-labelledby={label} data-sets-field={field.id} value={value} onChange={(e) => set(e.target.value)}>
+          <option value="">None</option>
+          {!known && <option value={value}>{value}</option>}
+          {offered.map((group) => (
+            <optgroup key={group.store} label={group.store}>
+              {group.names.map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
+            </optgroup>
+          ))}
+        </select>
+      </span>
+    </div>
+  )
+}
+
 /** The field that says which of another list's things this one is filed under: a pop-up of them (Dom, 7 Dec:
  * "Add 'Shown in' and a link to the vertical it's a part of"; and on 8 Dec, "Remove the 'open' button next to
  * Shown in": the list's own row still leads to the vertical). */
@@ -725,6 +767,7 @@ function FieldRow({ field, value, set, also }: { field: Field; value: Value; set
       </div>
     )
   if (field.kind === 'ref') return <RefRow field={field} value={value} set={set} />
+  if (field.products) return <ProductRow field={field} value={String(value)} set={set} label={label} />
   if (field.kind === 'switch')
     return (
       <div className="sets-row sets-field">

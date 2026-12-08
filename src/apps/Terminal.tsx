@@ -365,8 +365,6 @@ function respond(value: string, step: Term['step']): { lines: Line[]; step?: Ter
       // (the stores and My VIP are windows on the desktop and apps on the phone: they open as any app does)
       const app = OPENS[name]
       if (app === 'terminal') return { lines: [out('you’re in it.')] }
-      // The wallpapers are the desktop's: a phone has one of its own, and no folder of them
-      if (app === 'wallpapers' && wm.get().compact) return { lines: [out('the wallpapers are on the desktop. try this on a bigger screen.')] }
       if (app) return { lines: [{ kind: 'ok', text: `opening ${arg}.` }], open: app }
       // One the listing shows and nobody may read: what can be opened is the company itself, where it is in the portfolio
       const shut = privateNamed(arg)

@@ -64,6 +64,9 @@ export interface Field {
   when?: { field: string; is: Value }
   /** What a new thing begins with here, where an empty field would be no use to begin from (a number, a choice). */
   start?: Value
+  /** Words that are the name of something a store sells, or nothing: the form offers the stores' things to
+   * choose from, and "None" (a wallpaper that is a picture of a book, a piece or a chair: lists/wallpapers.ts). */
+  products?: boolean
   /** It is here to tell the thing by, and is not set in Settings: the form shows it as plain words. (Only for a
    * list that cannot be added to: a new thing would have no way to be given it.) */
   fixed?: boolean
