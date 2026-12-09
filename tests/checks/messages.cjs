@@ -775,8 +775,9 @@ async function keep(browser) {
 }
 
 // A post's photo (Dom, 8 Dec: "Change Twitter embeds inside Group Chat (like the Sarah one), by adding a photo to make it
-// look more like YouTube embeds. Enable adding the photo to Settings"). Set in Settings on Sarah Guo's post, which has
-// none as built: the card has it large at its head, the card's width, over the words, on the desk and on a phone.
+// look more like YouTube embeds. Enable adding the photo to Settings"). Sarah Guo's post has Dom's picture for it as
+// built (9 Dec: "Add the final image into the Sarah embed so I can see how it looks"), and Settings sets another:
+// the card has it large at its head, the card's width, over the words, on the desk and on a phone.
 async function photo(browser) {
   const S = '.wf[data-app="admin"]'
   const ITEM = `${S} [data-sets-pane="item"]`
@@ -795,8 +796,10 @@ async function photo(browser) {
   let p = t.page
   await p.waitForSelector(`${W} [data-conversation="intelligence"]`, { timeout: 20000 })
   await p.click(`${W} [data-conversation="intelligence"]`); await p.waitForTimeout(900)
-  const none = await cardOf(p, W)
-  say(!!none && !none.photo, 'photo: Sarah Guo’s post has no photo as built (nothing saved of it has one), and its card is as it was', JSON.stringify(none))
+  await p.waitForFunction((W) => document.querySelector(`${W} .chat__thread [data-line="0"] img.chat-card__photo`)?.naturalWidth > 0, W, { timeout: 15000 }).catch(() => {})
+  const built = await cardOf(p, W)
+  say(!!built && built.photo && built.drawn > 0 && built.src === '/rooms/inte' && built.first && built.wide && built.over && built.h > 80 && built.alt === '' && /^One of the most valuable/.test(built.text ?? ''), 'photo: as built, Sarah Guo’s post has Dom’s picture at the head of its card, the card’s whole width, over her name and her words', JSON.stringify(built))
+  await p.screenshot({ path: path.join(OUT, 'messages-photo-built.png') })
   await t.ctx.close()
   // The team sets one in Settings, on her message
   t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty' })
@@ -823,7 +826,7 @@ async function photo(browser) {
   if (!(await p.locator(UNDER).count())) { await p.locator(`${S} [data-sets-list="messages.conversations"] [data-sets-item="intelligence"] [data-sets-fold]`).click(); await p.waitForTimeout(600) }
   await p.locator(`${UNDER} [data-sets-item="intelligence.0"] .sets-item__open`).click(); await p.waitForSelector(`${ITEM}[data-sets-editing="intelligence.0"]`, { timeout: 5000 }); await p.waitForTimeout(250)
   const field = await p.evaluate((ITEM) => { const input = document.querySelector(`${ITEM} [data-sets-field="photo"]`); const row = input?.closest('.sets-field'); return input ? { value: input.value, name: row?.querySelector('label, .sets-field__name')?.textContent.trim() ?? null, choose: row?.querySelector('[data-sets-choose]')?.textContent.trim() ?? null } : null }, ITEM)
-  say(reply === 0 && !!field && field.value === '' && field.choose === 'Choose File…', 'photo: in Settings her message, which is set as the post, has a Photo, empty, with Choose File…; a reply has none', JSON.stringify({ reply, field }))
+  say(reply === 0 && !!field && field.value === '/rooms/intelligence/post.webp' && /^(Choose File…|Replace…)$/.test(field.choose ?? ''), 'photo: in Settings her message, which is set as the post, has a Photo, holding the picture it was built with, and a button to choose another; a reply has none', JSON.stringify({ reply, field }))
   const pic = Buffer.from((await p.evaluate(() => { const c = Object.assign(document.createElement('canvas'), { width: 800, height: 450 }); const g = c.getContext('2d'); g.fillStyle = '#1d3557'; g.fillRect(0, 0, 800, 450); g.fillStyle = '#e63946'; g.fillRect(300, 150, 200, 150); return c.toDataURL('image/png') })).split(',')[1], 'base64')
   await p.locator(`${ITEM} [data-sets-file="photo"]`).setInputFiles({ name: 'sarah.png', mimeType: 'image/png', buffer: pic })
   await p.waitForFunction((ITEM) => /is uploaded/.test(document.querySelector(`${ITEM} [data-sets-upload-said]`)?.textContent ?? ''), ITEM, { timeout: 15000 }).catch(() => {})

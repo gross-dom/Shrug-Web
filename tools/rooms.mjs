@@ -288,6 +288,9 @@ for (const file of readdirSync(scripts)
       where.set(post.id_str, lines.length)
       line.from = `https://x.com/${post.user.screen_name}/status/${post.id_str}`
       if (entry.as === 'link') line.link = true
+      // (the picture at the head of such a card, where the post is given one: Dom, 9 Dec, "Add the final image into the
+      // Sarah embed"; a path under public/)
+      if (entry.photo) line.photo = String(entry.photo)
       else if (entry.as) throw new Error(`${file}: a post is shown "as" a link or as itself: ${JSON.stringify(entry)}`)
     } else {
       line.by = entry.me ? -1 : person(entry.by, kept(entry.face))
