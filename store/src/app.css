@@ -1507,10 +1507,11 @@ html[data-look='light'] .ui-ways {
 
 /* "Added": the button is the same button, quieter, until the pointer comes back over it (Dom, 9 Dec: "The 'added'
    button should stick until I re-hover over the button. It should also change colour to an 'added' state (opacity
-   change)"; Product.tsx, `added`). Half as strong, in either look: the white button is grey on the black page, the
-   near-black one grey on the white page, and its word can still be read */
+   change)"; Product.tsx, `added`). Three fifths as strong, in either look: the white button is grey on the black page,
+   the near-black one grey on the white page. Not fainter than that: at a half, the white word on the white page's
+   grey button fell to 3.45 to 1, under the 4.5 a word that is read needs; at three fifths it is 4.7 */
 .ui-btn[data-added] {
-  opacity: 0.5;
+  opacity: 0.6;
 }
 
 /* The way out to where somebody else's thing is bought (a book Shrug loves: "Go to Amazon"). It is the plain

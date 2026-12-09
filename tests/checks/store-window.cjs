@@ -2111,7 +2111,7 @@ const check = (name, ok, detail = '') => {
   }
 
   // ==== "Added" sticks (Dom, 9 Dec: "The 'added' button should stick until I re-hover over the button. It should also
-  // change colour to an 'added' state (opacity change)"): a piece's Own, pressed, says "Added" at half strength until
+  // change colour to an 'added' state (opacity change)"): a piece's Own, pressed, says "Added" at three fifths strength (where its word still reads at 4.5 to 1) until
   // the pointer leaves it and comes back over it, or the keyboard leaves it and comes back to it. In both looks
   for (const look of ['dark', 'light']) {
     const at = await A.open(browser, { device: 'desktop', base: BASE, goto: false })
@@ -2134,7 +2134,7 @@ const check = (name, ok, detail = '') => {
     await own.hover()
     await ap.waitForTimeout(500)
     const back = await btn()
-    check(`(${look}) Own, pressed, says “Added” at half strength, and still does seconds later with the pointer gone from it; the pointer back over it, it is Own again, at full strength`, before.page === look && before.says === 'Own' && before.opacity === 1 && pressed.says === 'Added' && pressed.added && away.says === 'Added' && away.added && away.opacity === 0.5 && back.says === 'Own' && !back.added && back.opacity === 1, JSON.stringify({ before, pressed, away, back }))
+    check(`(${look}) Own, pressed, says “Added” at three fifths strength, and still does seconds later with the pointer gone from it; the pointer back over it, it is Own again, at full strength`, before.page === look && before.says === 'Own' && before.opacity === 1 && pressed.says === 'Added' && pressed.added && away.says === 'Added' && away.added && away.opacity === 0.6 && back.says === 'Own' && !back.added && back.opacity === 1, JSON.stringify({ before, pressed, away, back }))
     // (by the keyboard: pressed with Enter, it says Added; Tab away and back to it, and it is Own again)
     await own.focus()
     await ap.keyboard.press('Enter')

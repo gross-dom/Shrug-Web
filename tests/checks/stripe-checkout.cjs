@@ -141,7 +141,8 @@ const cartFrame = async (t) => {
   bar = await barOf(p)
   check('Check Out is the form, a step of its own, with “‹ Cart” in .VIP’s bar for the way back', c.step === 'checkout' && bar.step === 'checkout' && /Cart/.test(bar.back ?? ''), JSON.stringify(bar))
   row = await own.locator('.ui-own').first().evaluate(A.row)
-  check('the piece’s page behind is where it was, as it was: its row has not turned into anything', row.says === '$340 · Ships in 2–3 weeks' && row.button === 'Own' && !row.pays && (await own.locator('.pay-ways, .co-head').count()) === 0, JSON.stringify(row))
+  // (its button still says "Added": since 9 Dec it stays so until the pointer comes back over it)
+  check('the piece’s page behind is where it was, as it was: its row has not turned into anything, and its button still says “Added”', row.says === '$340 · Ships in 2–3 weeks' && row.button === 'Added' && !row.pays && (await own.locator('.pay-ways, .co-head').count()) === 0, JSON.stringify(row))
   check('with nobody known, Email begins empty', c.fields.find((f) => f.name === 'email')?.has === '', JSON.stringify(c.fields[0]))
   check('the form is the one column (the summary is the cart page’s, before it)', c.lines.length === 0 && (await cart.locator('.cx-pay').count()) === 1 && (await cart.locator('.cx-bag').count()) === 0, String(c.columns))
   // The form, in Stripe's order
