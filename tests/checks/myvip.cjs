@@ -216,7 +216,32 @@ const axeCart = async (p, name) => {
   let co = await cart.locator('.cx').evaluate(A.checkout)
   l = await look(p)
   check('opened from its icon, .VIP is the one cart page, with no sentence of its total over it (Dom, 9 Dec: "Remove \"Your cart total is $390.00.\"")', l.face === 'cart' && l.step === 'bag' && co.step === 'bag' && co.head === null && !/Your cart total/.test(await cart.locator('.cx').innerText()), JSON.stringify({ face: l.face, step: co.step, head: co.head }))
-  check('each thing with its picture (72 wide: "The image is a bit too big currently"), its name, which one, how many and its price', co.lines.length === 2 && co.lines.every((x) => x.picture && x.pictureWide === 72 && x.name && x.price) && co.lines.some((x) => x.which === 'Acrylic'), JSON.stringify(co.lines))
+  check('each thing with its picture (120 wide where the window has room: Dom, 9 Dec, "Increase the size of the product image somewhere between what we had before and this"; it was 200, then 72), its name, which one, how many and its price', co.lines.length === 2 && co.lines.every((x) => x.picture && x.pictureWide === 120 && x.name && x.price) && co.lines.some((x) => x.which === 'Acrylic'), JSON.stringify(co.lines))
+  // (Dom, 9 Dec, of the cart: "remove the background grey from the product image, make the layout work (centre align
+  // or similar), check out should be a blue button on light mode. Pay with Apple should be black, and may need an
+  // outline on dark mode")
+  const set = async () => cart.locator('.cx').evaluate((cx) => {
+    const box = (el) => { const r = el.getBoundingClientRect(); return { left: Math.round(r.left), right: Math.round(r.right), top: Math.round(r.top), bottom: Math.round(r.bottom) } }
+    const list = box(cx.querySelector('.cx-bag')); const go = box(cx.querySelector('.cx-bag__go')); const sums = box(cx.querySelector('.cx-bag__sums'))
+    const name = box(cx.querySelector('.cx-item__name')); const price = box(cx.querySelector('.cx-item__end'))
+    const sumRow = cx.querySelector('.cx-bag__sums > div') || cx.querySelector('.cx-bag__sums')
+    const apple = cx.querySelector('.cx-bag__go .pay-apple'); const out = cx.querySelector('.cx-checkout')
+    const last = [...cx.children].filter((el) => !el.classList.contains('sr')).pop()
+    return {
+      grounds: [...cx.querySelectorAll('.cx-item__pic')].map((el) => getComputedStyle(el).backgroundColor),
+      room: [cx.clientWidth, cx.clientHeight], scrolls: cx.scrollHeight > cx.clientHeight + 1,
+      list, go, sums, name, price, sumRow: box(sumRow),
+      above: list.top - cx.getBoundingClientRect().top, below: cx.getBoundingClientRect().bottom - box(last).bottom,
+      mid: Math.round((list.left + list.right) / 2 - (cx.getBoundingClientRect().left + cx.clientWidth / 2)),
+      out: { ground: getComputedStyle(out).backgroundColor, ink: getComputedStyle(out).color },
+      apple: { ground: getComputedStyle(apple).backgroundColor, on: apple.dataset.on, rim: getComputedStyle(apple).outlineStyle === 'none' ? 'none' : `${getComputedStyle(apple).outlineWidth} ${getComputedStyle(apple).outlineColor}` },
+    }
+  })
+  const lit = await set()
+  check('…no grey square behind a picture ("remove the background grey from the product image")', lit.grounds.length === 2 && lit.grounds.every((g) => g === 'rgba(0, 0, 0, 0)'), lit.grounds.join(' | '))
+  check('…the cart is one column in the middle of the window, as much room over it as under it, nothing to scroll ("make the layout work (centre align or similar)")', Math.abs(lit.mid) <= 1 && !lit.scrolls && Math.abs(lit.above - lit.below) <= 6 && lit.list.right - lit.list.left <= 640, JSON.stringify({ mid: lit.mid, above: lit.above, below: lit.below, room: lit.room, list: lit.list }))
+  check('…the sums and the two buttons stand under the names, from the names’ left edge to the prices’ right', Math.abs(lit.go.left - lit.name.left) <= 1 && Math.abs(lit.go.right - lit.price.right) <= 1 && Math.abs(lit.sums.right - lit.price.right) <= 1 && Math.abs(lit.sumRow.left - lit.name.left) <= 1, JSON.stringify({ go: lit.go, sums: lit.sums, sumRow: lit.sumRow, name: lit.name, price: lit.price }))
+  check('…Check Out is blue with white letters on the light desk ("check out should be a blue button on light mode"), and Apple Pay black with no outline there', lit.out.ground === 'rgb(0, 113, 227)' && lit.out.ink === 'rgb(255, 255, 255)' && lit.apple.ground === 'rgb(0, 0, 0)' && lit.apple.on === 'light' && lit.apple.rim === 'none', JSON.stringify({ out: lit.out, apple: lit.apple }))
   const whole = await cart.locator('.cx-item__pic img').evaluateAll((all) => all.map((img) => { const box = img.parentElement.getBoundingClientRect(); const r = img.getBoundingClientRect(); return { fit: getComputedStyle(img).objectFit, inside: r.left >= box.left - 0.5 && r.right <= box.right + 0.5 && r.top >= box.top - 0.5 && r.bottom <= box.bottom + 0.5 } }))
   check('…each picture whole, inside its square, never cropped to fill it ("The full image should show rather than a crop")', whole.length === 2 && whole.every((x) => x.fit === 'contain' && x.inside), JSON.stringify(whole))
   check('at its foot Apple’s own “Check Out with Apple Pay” and “Check Out”, side by side', co.goes.join() === 'Apple Pay check-out,Check Out' && (await cart.locator('.cx-bag__go .pay-apple').getAttribute('aria-label')) === 'Check Out with Apple Pay', co.goes.join())
@@ -421,6 +446,8 @@ const axeCart = async (p, name) => {
   await p.waitForTimeout(600)
   const dark = await A.cartOf(p).locator('html').evaluate((h) => ({ look: h.dataset.look ?? null, ground: getComputedStyle(document.body).backgroundColor }))
   check('on the dark desk the cart page is dressed dark, as the window is', dark.look !== 'light' && /^rgb\((\d|[1-3]\d), /.test(dark.ground), JSON.stringify(dark))
+  const dim = await A.cartOf(p).locator('.cx').evaluate((cx) => { const apple = cx.querySelector('.cx-bag__go .pay-apple'); const out = cx.querySelector('.cx-checkout'); const set = getComputedStyle(apple); return { grounds: [...cx.querySelectorAll('.cx-item__pic')].map((el) => getComputedStyle(el).backgroundColor), out: getComputedStyle(out).backgroundColor, apple: { ground: set.backgroundColor, on: apple.dataset.on, rim: set.outlineStyle === 'none' ? 'none' : `${set.outlineWidth} ${set.outlineStyle} ${set.outlineColor}`, inset: set.outlineOffset } } })
+  check('…there Apple Pay is black still, with a pale hairline round it so it is not lost on the dark page (Dom, 9 Dec: "Pay with Apple should be black, and may need an outline on dark mode"), Check Out blue, and no grey square behind the picture', dim.apple.ground === 'rgb(0, 0, 0)' && dim.apple.on === 'dark' && /^1px solid rgba\(255, 255, 255, 0\.4\d*\)$/.test(dim.apple.rim) && dim.apple.inset === '-1px' && dim.out === 'rgb(0, 113, 227)' && dim.grounds.length > 0 && dim.grounds.every((g) => g === 'rgba(0, 0, 0, 0)'), JSON.stringify(dim))
   await axeCart(p, 'the cart page, inside (dark desk)')
   check('nothing went wrong on the way (the dark desk)', A.wrong(t).length === 0, A.wrong(t).join(' | '))
   await t.ctx.close()
