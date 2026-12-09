@@ -49,8 +49,8 @@ import { useRoomFolder } from './room-folder'
 import { deleteFolder, deskOf, dockable, dropOnDesk, freeSpots, isFolder, layout, middleSpots, organiseDesk, renameFolder, toDock, type Spot } from './layout'
 import { AppIcon, FolderIcon, MadeIcon, OnePagerIcon } from './icons'
 import { MadeApp } from '../apps/Made'
-import { deleteMade, deskIdOf, isMade, madeApps, madeAt, madeSheet, shownMade, useShownMade } from './made'
-import { MadeSheet } from './MadeSheet'
+import { deskIdOf, isMade, madeApps, madeAsk, madeAt, madeSheet, shownMade, useShownMade } from './made'
+import { MadeAsk, MadeSheet } from './MadeSheet'
 import { anyUnsaved, deskSaid, saveFromDesk } from './saving'
 import { looks } from './looks'
 import { MenuBar } from './MenuBar'
@@ -502,7 +502,7 @@ function DeskIcons() {
           ? [
               { label: 'Open', does: on.open },
               ...(folder ? [{ label: 'Rename', does: () => naming.set(folder.id) }, { label: 'Delete Folder', does: () => deleteFolder(folder.id) }] : []),
-              ...(made ? [{ label: 'Edit App', does: () => madeSheet.set({ id: made.id }) }, { label: 'Delete App', does: () => void deleteMade(made.id).then((kept) => !kept.ok && deskSaid.set({ ok: false, words: kept.said, at: Date.now() })) }] : []),
+              ...(made ? [{ label: 'Edit App', does: () => madeSheet.set({ id: made.id }) }, { label: 'Delete App', does: () => madeAsk.set({ id: made.id }) }] : []),
               { label: 'New Folder', does: () => makeFolder(), apart: true },
             ]
           : // (on the bare desk, a Mac's own next two as well: Dom, 3 Dec, "Add Get Info (About Shrug) and Change Wallpaper
@@ -869,6 +869,8 @@ export default function Surface() {
         {year !== '2002' && <AppsPanel />}
         {/* Create App's sheet, and Edit App's, over the desk (os/MadeSheet.tsx). Today's alone */}
         {year !== '2002' && <MadeSheet />}
+        {/* and Delete App's question, which deletes nothing until it is answered (Dom, 11 Dec) */}
+        {year !== '2002' && <MadeAsk said={(words) => deskSaid.set({ ok: false, words, at: Date.now() })} />}
       </div>
       <ScreenSaver />
     </>

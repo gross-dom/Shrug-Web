@@ -101,3 +101,6 @@ export async function deleteMade(id: string): Promise<Kept> {
 
 /** The sheet, when it is up: a new app (`id` null), or one being changed. */
 export const madeSheet = createStore<{ id: string | null } | null>(null)
+
+/** Delete App's question, when it is up: the app it asks about (Dom, 11 Dec: "Yes delete app should confirm"). */
+export const madeAsk = createStore<{ id: string } | null>(null)

@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent 
 import { isWebAddress } from '../../store/shared/content'
 import { collectionOf, listOf } from './content'
 import { MadeIcon } from './icons'
-import { createMade, editMade, MADE, madeSheet, type MadeDraft } from './made'
+import { createMade, deleteMade, editMade, MADE, madeAsk, madeSheet, type MadeDraft } from './made'
 import { useStore } from './store'
 import { uploadPicture } from './upload'
 
@@ -159,6 +159,78 @@ function Sheet({ editing }: { editing: string | null }) {
           </button>
         </div>
       </form>
+    </div>
+  )
+}
+
+/** Delete App's question (Dom, 11 Dec: "Yes delete app should confirm"): an alert over the desk, with the app's own
+ * icon and name. Nothing is deleted until Delete is pressed; Cancel has the keyboard as it opens, and Escape and
+ * Return on it leave the app where it is. What could not be saved is said on the desk (`said`). */
+export function MadeAsk({ said }: { said: (words: string) => void }) {
+  const open = useStore(madeAsk, (s) => s)
+  if (!open) return null
+  return <Ask key={open.id} id={open.id} said={said} />
+}
+
+function Ask({ id, said }: { id: string; said: (words: string) => void }) {
+  const item = listOf(MADE).find((one) => one.id === id)
+  const box = useRef<HTMLDivElement>(null)
+  const no = useRef<HTMLButtonElement>(null)
+  const head = useId()
+  const words = useId()
+  const had = useRef<HTMLElement | null>(null)
+
+  useEffect(() => {
+    had.current = document.activeElement as HTMLElement | null
+    no.current?.focus()
+    return () => {
+      const back = had.current
+      if (back?.isConnected) setTimeout(() => back.focus({ preventScroll: true }), 0)
+    }
+  }, [])
+
+  const away = () => madeAsk.set(null)
+  // (the app went while the question stood, deleted from somewhere else: there is nothing left to ask)
+  useEffect(() => void (!item && away()), [item])
+  if (!item) return null
+
+  const yes = () => {
+    away()
+    void deleteMade(id).then((kept) => !kept.ok && said(kept.said))
+  }
+
+  const keys = (e: KeyboardEvent<HTMLDivElement>) => {
+    e.stopPropagation()
+    if (e.key === 'Escape') return (e.preventDefault(), away())
+    if (e.key === 'Tab') {
+      const stops = [...(box.current?.querySelectorAll<HTMLElement>('button') ?? [])]
+      const at = stops.indexOf(document.activeElement as HTMLElement)
+      e.preventDefault()
+      stops[e.shiftKey ? (at <= 0 ? stops.length - 1 : at - 1) : at === stops.length - 1 ? 0 : at + 1]?.focus()
+    }
+  }
+
+  return (
+    <div className="made-back" data-made-ask onContextMenu={(e) => e.preventDefault()} onPointerDown={(e) => e.target === e.currentTarget && away()}>
+      <div ref={box} className="made-sheet made-ask" role="alertdialog" aria-modal="true" aria-labelledby={head} aria-describedby={words} onKeyDown={keys}>
+        <span className="made-ask__icon" aria-hidden>
+          <MadeIcon src={String(item.icon ?? '')} />
+        </span>
+        <h2 id={head} className="account__head made-ask__head">
+          Delete “{String(item.name ?? '').trim() || 'this app'}”?
+        </h2>
+        <p id={words} className="made-ask__words">
+          It comes off the desktop for everyone.
+        </p>
+        <div className="made-sheet__buttons made-ask__buttons">
+          <button ref={no} type="button" className="made-sheet__no" data-made-ask-no onClick={away}>
+            Cancel
+          </button>
+          <button type="button" className="account__go made-sheet__go made-ask__yes" data-made-ask-yes onClick={yes}>
+            Delete
+          </button>
+        </div>
+      </div>
     </div>
   )
 }
