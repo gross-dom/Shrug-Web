@@ -258,12 +258,13 @@ export function NetflixIcon() {
   )
 }
 
-/** Figma (Dom, 8 Dec: "New app: Figma"): Figma's own mark, its five shapes in their five colours, on black, as
- * Figma's app's icon has it. Drawn here, from the mark's own measures (it is 38 by 57, in halves of 19). */
+/** Figma (Dom, 8 Dec: "New app: Figma"): Figma's own mark, its five shapes in their five colours, on a white tile,
+ * as Figma's icon is in Dom's Dock (9 Dec: "Please get Figma app design perfect"): the mark in the middle, seven
+ * tenths of the tile high. Drawn here, from the mark's own measures (it is 38 by 57, in halves of 19). */
 export function FigmaIcon() {
   return (
-    <Tile fill="#1e1e1e">
-      <g data-figma transform="translate(32.4 23) scale(0.947)">
+    <Tile fill="#ffffff">
+      <g data-figma transform="translate(26.5 14.8) scale(1.235)">
         <path d="M19 28.5a9.5 9.5 0 1 1 19 0 9.5 9.5 0 0 1-19 0z" fill="#1abcfe" />
         <path d="M0 47.5A9.5 9.5 0 0 1 9.5 38H19v9.5a9.5 9.5 0 1 1-19 0z" fill="#0acf83" />
         <path d="M19 0v19h9.5a9.5 9.5 0 1 0 0-19H19z" fill="#ff7262" />

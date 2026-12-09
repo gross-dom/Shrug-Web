@@ -390,8 +390,8 @@ export const APPS: Record<AppId, AppSpec> = {
     min: { w: 720, h: 460 },
     nudge: { x: 6, y: -2 },
     resizable: true,
-    // (in the middle of its tab row's 40)
-    lightsY: 20,
+    // (in the middle of its tab row's 38, as Figma's are: Dom's pictures, 9 Dec)
+    lightsY: 19,
     dock: null,
   },
   // Weather, after the Mac's own: the widget on the desk opens it (src/apps/Weather.tsx). Like Preview it

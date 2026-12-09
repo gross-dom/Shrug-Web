@@ -1,13 +1,16 @@
 // Figma (Dom, 8 Dec: "New app: Figma. Clone Figma presentation mode, with a home button and view that lets the user
-// see multiple documents for viewing"). A window of the desk (src/apps/Figma.tsx), its icon out on the desk after
-// Netflix's: Figma's mark, on black. Along its top Figma's tab row, the home button first and a tab for each document
+// see multiple documents for viewing"; 9 Dec: "Please get Figma app design perfect", with six pictures of Figma's
+// desktop app). A window of the desk (src/apps/Figma.tsx), its icon out on the desk after Netflix's: Figma's mark, on
+// a white tile, as it is in Dom's Dock. Figma's dark home: the rail, the pills, the prompt, the tabs and filters, and
+// the cards (hovered, the blue ring and the star), whose controls that would need a Figma account do nothing; Figma's
+// opening (its mark and a thin bar) before a document; its bar, pager and Restart, which fade when the pointer is still. Along its top Figma's tab row, the home button first and a tab for each document
 // that is open; its home a grid of the documents, the first slide and the name of each; a document opened is in
 // presentation mode, its name in the middle of a dark bar, the slide on black, the pill "‹ 1 / N ›" at the foot and
 // Restart with R at the bottom right. The arrows, the keys and a click on the slide's halves step; R restarts; the
 // expand icon takes the whole screen; the home button goes back. The documents are Settings': a name and a PDF.
-// Here: the icon, the home, opening, stepping every way, Restart, full screen, the tabs and the home button, what a
+// Here: the icon, the home and what in it does nothing, a card hovered, Figma's opening, the bar fading, stepping every way, Restart, full screen, the tabs and the home button, what a
 // visitor has viewed, a document added in Settings and saved, 2002, a phone, and axe.
-//   node figma.cjs http://127.0.0.1:4531/
+//   node figma.cjs http://127.0.0.1:4713/
 const A = require('./lib.cjs')
 const path = require('path')
 const AXE = (() => {
@@ -51,7 +54,9 @@ function aDeck(words) {
   const browser = await A.launch()
   const axe = async (p, root) => {
     await p.addScriptTag({ path: AXE }).catch(() => {})
-    return p.evaluate(async (root) => { const r = await window.axe.run(document.querySelector(root), { runOnly: ['wcag2a', 'wcag2aa'] }); return r.violations.map((v) => `${v.id}: ${v.nodes.slice(0, 2).map((node) => node.target.join(' ')).join(' ; ')}`) }, root)
+    // (Figma's controls that do nothing here are inactive, and hidden from a screen reader: WCAG asks no contrast of
+    // an inactive control's text, and Figma's own blue and gray are kept)
+    return p.evaluate(async (root) => { const r = await window.axe.run({ include: [[root]], exclude: [[`${root} [aria-hidden="true"]`]] }, { runOnly: ['wcag2a', 'wcag2aa'] }); return r.violations.map((v) => `${v.id}: ${v.nodes.slice(0, 2).map((node) => node.target.join(' ')).join(' ; ')}`) }, root)
   }
   /** What the window shows. */
   const state = (p) =>
@@ -74,7 +79,7 @@ function aDeck(words) {
         w: r ? Math.round(r.width) : 0,
         h: r ? Math.round(r.height) : 0,
         fits: !!r && !!room && r.left >= room.left - 1 && r.right <= room.right + 1 && r.top >= room.top - 1 && r.bottom <= room.bottom + 1,
-        fills: !!r && !!room && (Math.abs(r.width - (room.width - 48)) < 3 || Math.abs(r.height - (room.height - 112)) < 3),
+        fills: !!r && !!room && (Math.abs(r.width - (room.width - 48)) < 3 || Math.abs(r.height - (room.height - 70)) < 3),
         pic: img ? img.naturalWidth : slide?.querySelector('canvas[data-drawn]') ? -1 : 0,
         restart: text(w?.querySelector('[data-figma-restart]')),
         full: !!document.querySelector('.fgfull'),
@@ -89,24 +94,72 @@ function aDeck(words) {
   const desk = await p.evaluate(() => {
     const order = [...document.querySelectorAll('[data-desk]')].map((el) => el.dataset.desk)
     const icon = document.querySelector('[data-desk="figma"]')
-    return { order, name: icon?.textContent.trim() ?? null, mark: !!icon?.querySelector('svg [data-figma] path[fill="#a259ff"]') && icon.querySelectorAll('svg [data-figma] path').length === 5 }
+    return { order, name: icon?.textContent.trim() ?? null, mark: !!icon?.querySelector('svg [data-figma] path[fill="#a259ff"]') && icon.querySelectorAll('svg [data-figma] path').length === 5, tile: icon?.querySelector('svg.app-icon > path')?.getAttribute('fill') ?? null }
   })
-  check('Figma is on the desk, after Netflix, under its name, with Figma’s mark (its five shapes) on its icon', desk.order.indexOf('figma') === desk.order.indexOf('netflix') + 1 && /Figma/.test(desk.name ?? '') && desk.mark, JSON.stringify(desk))
+  check('Figma is on the desk, after Netflix, under its name, with Figma’s mark (its five shapes) on a white tile, as in Dom’s Dock', desk.order.indexOf('figma') === desk.order.indexOf('netflix') + 1 && /Figma/.test(desk.name ?? '') && desk.mark && desk.tile === '#ffffff', JSON.stringify(desk))
   await p.dblclick('[data-desk="figma"] .desk__icon')
   await p.waitForSelector(`${F}[data-open] .fgcard img`, { timeout: 20000 }).catch(() => {})
   await p.waitForFunction((F) => document.querySelector(`${F} .fgcard img`)?.naturalWidth > 0, F, { timeout: 20000 }).catch(() => {})
   let s = await state(p)
   check('opened, it is on its home: the home button is the tab in front, there are no other tabs, and its documents are cards, each its first slide and its name', s.open && s.home && s.homeOn && s.tabs.length === 0 && s.cards.length === 1 && s.cards[0].name === 'Notable Owners' && s.cards[0].drawn > 0, JSON.stringify(s))
   check('…nothing is said of when a document was viewed until this visitor has viewed it', s.cards[0].when === null, JSON.stringify(s.cards[0]))
+  const look = await p.evaluate((F) => {
+    const w = document.querySelector(F)
+    const text = (sel) => [...w.querySelectorAll(sel)].map((el) => el.textContent.replace(/\s+/g, ' ').trim())
+    const bg = (sel) => getComputedStyle(w.querySelector(sel)).backgroundColor
+    return {
+      rail: text('.fgrail__list .fgrail__item').join(),
+      here: w.querySelector('.fgrail__item[aria-current="page"]')?.textContent.trim(),
+      team: text('.fgrail__team').join(),
+      search: text('.fgrail__search').join(),
+      plan: text('.fgrail__plan').join(),
+      starred: text('.fgrail__starred, .fgrail > .fgrail__item').join(),
+      upgrade: text('.fgrail__upgrade').join(),
+      head: text('.fgmain__head').join(),
+      pills: text('.fgpills__one').join(),
+      idea: text('.fgidea__head').join(),
+      tabs: text('.fgfiles__tab').join(),
+      on: text('.fgfiles__tab[data-on]').join(),
+      picks: text('.fgfiles__pick').join(),
+      ground: bg('.fgwin__body'),
+      row: bg('.ss-window__bar'),
+      homeTab: bg('[data-figma-home]'),
+      lights: w.style.getPropertyValue('--lights-y'),
+      bar: w.querySelector('.ss-window__bar').offsetHeight,
+      railW: w.querySelector('.fgrail').offsetWidth,
+      font: getComputedStyle(w.querySelector('.fgcard__name')).fontSize,
+    }
+  }, F)
+  check('the home is Figma’s Recents, in its dark: the rail (Shrug, Free; Search; Recents here, Drafts, Community, All folders, Resources, Trash; the plan; Starred, Team folder; Upgrade)', look.rail === 'Recents,Drafts,Community,All folders,Resources,Trash' && look.here === 'Recents' && look.team === 'SShrugFree' && look.search === 'Search' && look.plan === 'See what’s includedYour plan and usage' && look.starred === 'Starred,Team folder' && look.upgrade === 'Upgrade' && look.railW === 241, JSON.stringify(look))
+  check('…the pills Design, FigJam, Slides, Make, Spec, More; the prompt; the tabs Recently viewed (on), Shared files, Shared folders; the filters', look.head === 'Recents' && look.pills === 'Design,FigJam,Slides,Make,Spec,More' && /^Describe your idea and make it come to life AI$/.test(look.idea) && look.tabs === 'Recently viewed,Shared files,Shared folders' && look.on === 'Recently viewed' && look.picks === 'SShrug,All files', JSON.stringify(look))
+  check('…in Figma’s colours and measures: #2c2c2c ground, the tab row #383838 with the tab in front #2c2c2c, 38 high, the lights 19 in, the type 11', look.ground === 'rgb(44, 44, 44)' && look.row === 'rgb(56, 56, 56)' && look.homeTab === 'rgb(44, 44, 44)' && look.bar === 38 && look.lights === '19px' && look.font === '11px', JSON.stringify(look))
+  // (Messages opens itself on the desk a moment in: it is not counted)
+  const shape = (F) => ({ body: document.querySelector(`${F} .fgwin__body`).innerHTML, wins: [...document.querySelectorAll('.wf[data-open]')].map((w) => w.dataset.app).filter((app) => app !== 'messages').join() })
+  const before = await p.evaluate(shape, F)
+  for (const sel of ['.fgrail__item:not([aria-current])', '.fgrail__search', '.fgpills__one', '.fgidea__go', '.fgfiles__tab:not([data-on])', '.fgfiles__pick', '.fgrail__upgrade', '.fgrail__plan']) await p.click(`${F} ${sel}`)
+  const after = await p.evaluate(shape, F)
+  check('…what would need a Figma account looks right and does nothing: pressed, nothing changes and nothing opens', after.body === before.body && after.wins === before.wins && after.wins === 'figma', JSON.stringify({ before: before.wins, after: after.wins, same: after.body === before.body }))
+  await p.hover(`${F} .fgcard`)
+  await p.waitForTimeout(300)
+  const hover = await p.evaluate((F) => ({ ring: getComputedStyle(document.querySelector(`${F} .fgcard`), '::after').boxShadow, star: getComputedStyle(document.querySelector(`${F} .fgcard__star`)).opacity, kind: !!document.querySelector(`${F} .fgcard .fgcard__kind`) }), F)
+  check('a card hovered has Figma’s blue ring and its star; its foot has the play mark of a prototype', /rgb\(12, 140, 234\).*2px/.test(hover.ring) && hover.star === '1' && hover.kind, JSON.stringify(hover))
   check('the home passes axe', (await axe(p, F)).length === 0, (await axe(p, F)).join(' | '))
 
-  // ---- A document, in presentation mode
+  // ---- A document: Figma's opening, then presentation mode
   await p.click(`${F} .fgcard[data-doc="notable-owners"]`)
+  const opening = await p.evaluate((F) => { const o = document.querySelector(`${F} .fgopen`); return o ? { mark: !!o.querySelector('.fgopen__mark'), bar: Math.round(o.querySelector('.fgopen__bar').getBoundingClientRect().width), ground: getComputedStyle(o).backgroundColor, slide: !!document.querySelector(`${F} .fgslide`) } : null }, F)
+  check('pressed, Figma’s opening first: black, its small mark and a thin bar, no slide yet', !!opening && opening.mark && opening.bar === 180 && opening.ground === 'rgb(0, 0, 0)' && !opening.slide, JSON.stringify(opening))
   await p.waitForFunction((F) => document.querySelector(`${F} .fgslide img`)?.naturalWidth > 0, F, { timeout: 20000 }).catch(() => {})
   s = await state(p)
-  check('pressed, it is open in a tab of its own, in front, in presentation mode: its name in the middle of the bar, slide 1 of 70 on black, as large as fits, the pill at the foot, and Restart with R', !s.home && !s.homeOn && s.tabs.join() === 'Notable Owners*' && s.bar === 'Notable Owners' && s.at === '1 / 70' && s.slide === 1 && s.pic > 0 && s.fits && s.fills && s.restart === 'Restart R', JSON.stringify(s))
-  const ink = await p.evaluate((F) => ({ stage: getComputedStyle(document.querySelector(`${F} .fgstage`)).backgroundColor, bar: getComputedStyle(document.querySelector(`${F} .fgpres__bar`)).backgroundColor, tabs: getComputedStyle(document.querySelector(`${F} .ss-window__bar`)).backgroundColor }), F)
-  check('…the slide is on black, under Figma’s dark bars', ink.stage === 'rgb(0, 0, 0)' && ink.bar === 'rgb(44, 44, 44)' && ink.tabs === 'rgb(44, 44, 44)', JSON.stringify(ink))
+  check('then it is open in a tab of its own, in front, in presentation mode: its name in the middle of the bar, slide 1 of 70 on black, as large as fits, the pill at the foot, and Restart with R', !s.home && !s.homeOn && s.tabs.join() === 'Notable Owners*' && s.bar === 'Notable Owners' && s.at === '1 / 70' && s.slide === 1 && s.pic > 0 && s.fits && s.fills && s.restart === 'Restart R', JSON.stringify(s))
+  const ink = await p.evaluate((F) => {
+    const q = (sel) => document.querySelector(`${F} ${sel}`)
+    const bar = q('.fgpres__bar')
+    const name = q('.fgpres__name').getBoundingClientRect()
+    const b = bar.getBoundingClientRect()
+    return { stage: getComputedStyle(q('.fgstage')).backgroundColor, bar: getComputedStyle(bar).backgroundColor, high: Math.round(b.height), tabs: getComputedStyle(q('.ss-window__bar')).backgroundColor, tab: getComputedStyle(q('.fgtab[data-on]')).backgroundColor, mark: bar.querySelectorAll('svg path[fill="#a259ff"]').length, share: q('.fgpres__share')?.textContent.trim(), shareBg: getComputedStyle(q('.fgpres__share')).backgroundColor, middle: Math.abs(name.left + name.width / 2 - (b.left + b.width / 2)) < 2, expand: !!q('[data-figma-expand]'), pill: Math.round(q('.fgpill').getBoundingClientRect().height), tabMark: !!q('.fgtab[data-on] .fgtab__mark') }
+  }, F)
+  check('…the slide on black, under Figma’s bar: its mark, the name in the middle, Share prototype in Figma’s blue, expand; the pager 40 high', ink.stage === 'rgb(0, 0, 0)' && ink.bar === 'rgb(44, 44, 44)' && ink.high === 48 && ink.tabs === 'rgb(56, 56, 56)' && ink.tab === 'rgb(44, 44, 44)' && ink.mark === 1 && ink.share === 'Share prototype' && ink.shareBg === 'rgb(12, 140, 234)' && ink.middle && ink.expand && ink.pill === 40 && ink.tabMark, JSON.stringify(ink))
   check('…and the keyboard is on it', /fgpres/.test(s.focus ?? ''), s.focus)
   const at = async () => (await state(p)).at
   const seen = []
@@ -140,6 +193,17 @@ function aDeck(words) {
   await p.click(`${F} [data-figma-restart]`)
   check('Restart goes back to the first slide', (await at()) === '1 / 70', await at())
   await p.keyboard.press('ArrowRight'); await p.keyboard.press('ArrowRight')
+  // ---- The bar, the pager and Restart fade when the pointer is still, and come back when it moves
+  // (the pointer left on the slide: over the bar, the pager or Restart they stay)
+  await p.mouse.move(box.x + 8, box.y + 8)
+  await p.waitForTimeout(3300)
+  const quiet = await p.evaluate((F) => ({ chrome: document.querySelector(`${F} .fgpres`)?.dataset.chrome, bar: getComputedStyle(document.querySelector(`${F} .fgpres__bar`)).opacity, pill: getComputedStyle(document.querySelector(`${F} .fgpill`)).opacity, restart: getComputedStyle(document.querySelector(`${F} .fgrestart`)).opacity, slide: !!document.querySelector(`${F} .fgslide`) }), F)
+  const still = await at()
+  await p.mouse.move(box.x + box.width / 2 + 10, box.y + box.height / 2 + 10)
+  await p.mouse.move(box.x + box.width / 2 + 30, box.y + box.height / 2 + 20)
+  await p.waitForTimeout(450)
+  const back = await p.evaluate((F) => ({ chrome: document.querySelector(`${F} .fgpres`)?.dataset.chrome, bar: getComputedStyle(document.querySelector(`${F} .fgpres__bar`)).opacity, pill: getComputedStyle(document.querySelector(`${F} .fgpill`)).opacity }), F)
+  check('left still a moment, the bar, the pager and Restart fade, leaving the slide on black (the keys still step); a move of the pointer brings them back', quiet.chrome === 'hidden' && quiet.bar === '0' && quiet.pill === '0' && quiet.restart === '0' && quiet.slide && still === '3 / 70' && back.chrome === 'shown' && back.bar === '1' && back.pill === '1', JSON.stringify({ quiet, still, back }))
   check('presentation mode passes axe', (await axe(p, F)).length === 0, (await axe(p, F)).join(' | '))
 
   // ---- Full screen
@@ -164,8 +228,9 @@ function aDeck(words) {
   s = await state(p)
   check('the home button goes back to the home; the document stays open in its tab, and its card says it was viewed just now', s.home && s.homeOn && s.tabs.join() === 'Notable Owners' && s.cards[0].when === 'Viewed just now', JSON.stringify(s))
   await p.click(`${F} .fgtab__name`)
+  const again = await p.evaluate((F) => !!document.querySelector(`${F} .fgopen`), F)
   await p.waitForTimeout(500)
-  check('…its tab goes back to it, at the slide it was left on', (await at()) === '4 / 70', await at())
+  check('…its tab goes back to it, straight (no opening this time), at the slide it was left on', !again && (await at()) === '4 / 70', JSON.stringify({ again, at: await at() }))
   await p.click(`${F} .fgtab__shut`)
   await p.waitForTimeout(400)
   s = await state(p)

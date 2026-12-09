@@ -1,25 +1,25 @@
-/* Figma (apps/Figma.tsx), after Figma's desktop app (Dom, 8 Dec: "Clone Figma presentation mode, with a home button
-   and view that lets the user see multiple documents for viewing"): its tab row along the top of the window, in
-   Figma's #2c2c2c, the window's lights at its left, then the home button and a tab for each open document, the one in
-   front a shade lighter; under it the home, white, a grid of cards (the first slide on Figma's light gray canvas, the
-   name under it); or a document in presentation mode: its dark bar with the name in the middle and the expand icon at
-   the right, the slide on black, the pill at the foot and Restart at the bottom right. The site's own face. The same
-   in the desk's light and dark. */
+/* Figma (apps/Figma.tsx), after Dom's six pictures of Figma's desktop app (9 Dec: "Please get Figma app design
+   perfect"), measured from them: his screen is 1470 points wide, so a pixel of the pictures is 1/1.36 of a point.
+   Figma's dark, as his is: its tab row #383838 with the tab in front #2c2c2c, its rail and home #2c2c2c, its
+   raised things #383838, its rules #444, its blue #0c8cea, its type Inter at 11 (13 and 14 for a heading, 18 for
+   the prompt's). The same in the desk's light and dark. */
 
 .ss-window.fgwin {
-  /* (the lights in the middle of the tab row's 40) */
-  --ss-lights-y: 20px;
-  --ss-canvas: #fff;
-  --fg-bar: #2c2c2c;
-  --fg-bar-on: #383838;
+  /* (the lights in the middle of the tab row's 38, as far in as they are down) */
+  --ss-lights-y: 19px;
+  --ss-canvas: #2c2c2c;
+  --fg-row: #383838;
+  --fg-ground: #2c2c2c;
+  --fg-raised: #383838;
+  --fg-rule: #444;
   --fg-ink: #fff;
-  --fg-ink-2: rgba(255, 255, 255, 0.7);
-  --fg-line: #e6e6e6;
-  --fg-blue: #0d99ff;
+  --fg-ink-2: #c4c4c4;
+  --fg-ink-3: #8b8b8b;
+  --fg-blue: #0c8cea;
   position: relative;
-  color-scheme: light;
-  background: #fff;
-  color: #1e1e1e;
+  color-scheme: dark;
+  background: var(--fg-ground);
+  color: var(--fg-ink);
   font-family:
     'Inter Variable',
     Inter,
@@ -30,13 +30,17 @@
     'Helvetica Neue',
     Arial,
     sans-serif;
+  font-size: 11px;
+  letter-spacing: 0.005em;
 }
 
 .ss-window.fgwin > .ss-window__bar {
-  height: 40px;
+  position: relative;
+  box-sizing: border-box;
+  height: 38px;
   padding-right: 0;
-  border-bottom: 0;
-  background: var(--fg-bar);
+  border-bottom: 1px solid var(--fg-rule);
+  background: var(--fg-row);
   gap: 0;
 }
 
@@ -44,73 +48,113 @@
   display: none;
 }
 
-/* ---- The tab row: the home button, then a tab for each open document, the whole height of the row */
+/* ---- The tab row: after the lights' 81, the home button, a tab for each open document, the +, and at the far right
+   the panel glyph; each parted from the next by a rule */
 .fgtabs {
+  position: absolute;
+  inset: 0 0 -1px 81px;
   display: flex;
-  flex: 1;
-  align-self: stretch;
   align-items: stretch;
   min-width: 0;
-  margin-left: 12px;
 }
 
 .fgtabs__home,
-.fgtab {
+.fgtab,
+.fgtabs__plus,
+.fgtabs__panel {
+  display: flex;
+  align-items: center;
   border: 0;
-  border-left: 1px solid rgba(0, 0, 0, 0.35);
-  background: var(--fg-bar);
+  border-left: 1px solid var(--fg-rule);
+  background: var(--fg-row);
   color: var(--fg-ink-2);
   font: inherit;
 }
 
-.fgtabs__home {
-  display: grid;
-  place-items: center;
-  width: 44px;
+.fgtabs__home,
+.fgtabs__plus,
+.fgtabs__panel {
+  justify-content: center;
+  width: 40px;
   flex: none;
+}
+
+.fgtabs__home {
+  padding: 0;
   cursor: pointer;
 }
 
 .fgtabs__home[aria-current],
 .fgtab[data-on] {
-  background: var(--fg-bar-on);
+  background: var(--fg-ground);
   color: var(--fg-ink);
 }
 
+/* (the one in front runs into what is under it) */
+.fgtabs__home[aria-current]::after,
+.fgtab[data-on]::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 1px;
+  background: var(--fg-ground);
+}
+
+.fgtabs__home,
 .fgtab {
-  display: flex;
-  align-items: center;
+  position: relative;
+}
+
+.fgtab {
   min-width: 0;
-  max-width: 220px;
+  max-width: 244px;
   flex: 0 1 auto;
 }
 
-.fgtab:last-child {
-  border-right: 1px solid rgba(0, 0, 0, 0.35);
+.fgtabs__plus {
+  border-right: 1px solid var(--fg-rule);
+}
+
+.fgtabs__panel {
+  margin-left: auto;
 }
 
 .fgtab__name {
+  display: flex;
+  align-items: center;
+  gap: 9px;
   overflow: hidden;
   align-self: stretch;
   min-width: 0;
-  padding: 0 6px 0 14px;
+  padding: 0 8px 0 13px;
   border: 0;
   background: none;
   color: inherit;
   font: inherit;
-  font-size: 12px;
+  cursor: pointer;
+}
+
+.fgtab__name > span {
+  overflow: hidden;
+  min-width: 0;
   text-overflow: ellipsis;
   white-space: nowrap;
-  cursor: pointer;
+}
+
+.fgtab__mark {
+  flex: none;
+  color: var(--fg-blue);
 }
 
 .fgtab__shut {
   display: grid;
   place-items: center;
   flex: none;
-  width: 22px;
-  height: 22px;
-  margin-right: 8px;
+  width: 20px;
+  height: 20px;
+  margin-right: 10px;
   padding: 0;
   border: 0;
   border-radius: 4px;
@@ -123,7 +167,7 @@
 .fgtab[data-on] .fgtab__shut,
 .fgtab:hover .fgtab__shut,
 .fgtab__shut:focus-visible {
-  opacity: 0.85;
+  opacity: 1;
 }
 
 @media (hover: hover) {
@@ -133,12 +177,11 @@
   }
 
   .fgtab__shut:hover {
-    background: rgba(255, 255, 255, 0.12);
-    opacity: 1;
+    background: rgba(255, 255, 255, 0.1);
   }
 }
 
-.fgtabs button:focus-visible {
+.os .fgtabs button:focus-visible {
   outline: 2px solid var(--fg-blue);
   outline-offset: -2px;
 }
@@ -147,15 +190,21 @@
   display: flex;
   flex-direction: column;
   min-height: 0;
-  background: #fff;
+  background: var(--fg-ground);
 }
 
-/* ---- The home */
+/* ---- The home: the rail, and Recents */
 .fghome {
+  display: flex;
   flex: 1;
   min-height: 0;
-  overflow: auto;
-  padding: 26px 32px 40px;
+  outline: none;
+}
+
+/* (the home and a presentation take the keyboard without a ring: what is in them wears it) */
+.os .fghome:focus-visible,
+.os .fgpres:focus-visible,
+.os .fgfull:focus-visible {
   outline: none;
 }
 
@@ -163,89 +212,537 @@
   display: none;
 }
 
-.fghome__head {
-  margin: 0 0 20px;
+/* The rail: 240 wide, a rule at its right */
+.fgrail {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: 241px;
+  overflow: hidden;
+  border-right: 1px solid var(--fg-rule);
+}
+
+.fgrail__team {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 48px;
+  flex: none;
+  padding: 0 14px 0 12px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.fgrail__team > svg:first-of-type {
+  margin-left: -4px;
+  color: var(--fg-ink-2);
+}
+
+.fgrail__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fgavatar {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1;
+}
+
+.fgavatar--team {
+  background: #677796;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.3);
+}
+
+.fgavatar--small {
+  width: 14px;
+  height: 14px;
+  font-size: 8px;
+}
+
+.fgavatar--me {
+  background: #148a7e;
+  font-size: 13px;
+}
+
+.fgrail__free {
+  margin-left: 6px;
+  padding: 2px 5px;
+  border-radius: 4px;
+  background: #34384d;
+  color: #8cbbe7;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.fgrail__bell {
+  margin-left: auto;
+}
+
+.fgrail__search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 32px;
+  flex: none;
+  margin: 0 8px;
+  padding: 0 0 0 8px;
+  border-radius: 8px;
+  background: var(--fg-raised);
+  color: var(--fg-ink-3);
+}
+
+.fgrail__search > svg {
+  color: var(--fg-ink);
+}
+
+.fgrail__list {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fgrail__item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 28px;
+  margin: 0 8px 4px;
+  padding: 0 8px;
+  border-radius: 6px;
+}
+
+.fgrail__item[aria-current] {
+  background: #384460;
+}
+
+@media (hover: hover) {
+  .fgrail__item:not([aria-current]):hover {
+    background: rgba(255, 255, 255, 0.06);
+  }
+}
+
+.fgrail__plan {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 57px;
+  flex: none;
+  margin: 7px 12px 0;
+  padding: 0 12px;
+  border: 1px solid #3b3b3b;
+  border-radius: 12px;
+  line-height: 16px;
+}
+
+.fgrail__plan > span {
+  display: flex;
+  flex-direction: column;
+}
+
+.fgrail__quiet {
+  color: #bebebe;
+}
+
+.fgrail__starred {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 32px;
+  flex: none;
+  margin-top: 8px;
+  padding-left: 4px;
+  font-weight: 500;
+}
+
+.fgrail__starred > svg {
+  color: var(--fg-ink-3);
+}
+
+.fgrail__upgrade {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 32px;
+  flex: none;
+  margin: auto 16px 24px;
+  border-radius: 5px;
+  background: var(--fg-blue);
+  font-weight: 500;
+}
+
+/* Recents */
+.fgmain {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+}
+
+.fgmain__top {
+  display: flex;
+  align-items: center;
+  height: 48px;
+  padding: 0 32px 0 24px;
+}
+
+.fgmain__arrows {
+  display: flex;
+  gap: 9px;
+  color: #797979;
+}
+
+.fgmain__head {
+  margin: 0 0 0 12px;
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.fgpills {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.fgpills__one {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 16px;
+  border-radius: 16px;
+  background: var(--fg-raised);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.03);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.fgpills__one > svg:last-child:not(.fgpills__mark) {
+  margin-left: -4px;
+}
+
+.fgidea {
+  padding: 24px 24px 0;
+  background: linear-gradient(#2a2f34, var(--fg-ground) 190px);
+}
+
+.fgidea__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 28px;
+  padding-left: 0;
   font-size: 18px;
   font-weight: 600;
   letter-spacing: -0.01em;
 }
 
+.fgidea__ai {
+  padding: 0 4px;
+  border: 1px solid #505050;
+  border-radius: 4px;
+  color: #bcc0c1;
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 14px;
+  letter-spacing: 0;
+}
+
+.fgidea__shut {
+  margin-left: auto;
+  margin-right: 4px;
+}
+
+.fgidea__ask {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  height: 56px;
+  margin-top: 13px;
+  padding: 0 16px;
+  border-radius: 14px;
+  background: #2d2d2d;
+  box-shadow:
+    0 0 0 1px #353535,
+    0 2px 6px rgba(0, 0, 0, 0.45);
+  color: #878787;
+  font-size: 13px;
+  letter-spacing: 0;
+}
+
+.fgidea__ask > svg {
+  flex: none;
+}
+
+.fgidea__words {
+  flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.fgidea__go {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  flex: none;
+  padding: 0 12px;
+  border-radius: 16px;
+  background: #767676;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.fgfiles {
+  padding: 43px 32px 64px;
+}
+
+.fgfiles__bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  margin-bottom: 22px;
+}
+
+.fgfiles__tab {
+  display: flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 5px;
+  color: #bfbfbf;
+  white-space: nowrap;
+}
+
+.fgfiles__tab[data-on] {
+  background: var(--fg-raised);
+  color: var(--fg-ink);
+  font-weight: 500;
+}
+
+.fgfiles__gap {
+  flex: 1;
+}
+
+.fgfiles__pick {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  margin-left: 4px;
+  padding: 0 6px;
+  border: 1px solid #3d3d3d;
+  border-radius: 5px;
+  white-space: nowrap;
+}
+
+.fgfiles__view {
+  display: flex;
+  margin-left: 8px;
+  border: 1px solid #3d3d3d;
+  border-radius: 5px;
+}
+
+.fgfiles__view > span {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+}
+
+.fgfiles__view > span[data-on] {
+  background: var(--fg-raised);
+}
+
 .fghome__grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 28px 20px;
+  grid-template-columns: repeat(auto-fill, minmax(272px, 1fr));
+  gap: 32px;
   margin: 0;
-  padding: 0;
+  padding: 0 2px;
   list-style: none;
 }
 
-/* A card: the first slide on Figma's light gray canvas, ringed as Figma's are; the name under it, and when it was
-   last viewed here, in Figma's quieter gray */
+/* A card: the first slide over its name, ringed in Figma's rule; hovered, Figma's blue ring and its star */
 .fgcard {
+  position: relative;
   display: flex;
   flex-direction: column;
   width: 100%;
+  overflow: hidden;
   padding: 0;
   border: 0;
-  background: none;
+  border-radius: 10px;
+  background: var(--fg-ground);
   color: inherit;
   font: inherit;
   text-align: left;
-  cursor: pointer;
+  cursor: default;
+}
+
+.fgcard::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px #373737;
+  pointer-events: none;
 }
 
 .fgcard__thumb {
+  position: relative;
   display: grid;
   place-items: center;
   overflow: hidden;
-  aspect-ratio: 16 / 10;
-  border-radius: 6px;
-  background: #f5f5f5;
-  box-shadow: inset 0 0 0 1px var(--fg-line);
+  aspect-ratio: 16 / 9;
+  border-bottom: 1px solid var(--fg-rule);
+  background: #1e1e1e;
 }
 
 .fgcard__thumb img {
   display: block;
-  width: 82%;
-  max-height: 82%;
+  width: 100%;
+  height: 100%;
   object-fit: contain;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+}
+
+.fgcard__star {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 5px;
+  background: var(--fg-ground);
+  box-shadow: 0 0 0 1px #494949;
+  opacity: 0;
 }
 
 @media (hover: hover) {
-  .fgcard:hover .fgcard__thumb {
-    box-shadow: inset 0 0 0 1px #c4c4c4;
+  .fgcard:hover::after {
+    box-shadow: inset 0 0 0 2px var(--fg-blue);
+  }
+
+  .fgcard:hover .fgcard__star {
+    opacity: 1;
   }
 }
 
-.fgcard:focus-visible {
+.os .fgcard:focus-visible {
   outline: none;
 }
 
-.fgcard:focus-visible .fgcard__thumb {
+.fgcard:focus-visible::after {
   box-shadow: inset 0 0 0 2px var(--fg-blue);
+}
+
+.fgcard__foot {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  grid-auto-rows: 16px;
+  align-content: center;
+  column-gap: 13px;
+  row-gap: 2px;
+  height: 60px;
+  padding: 0 16px 0 17px;
+  line-height: 16px;
+}
+
+.fgcard__kind {
+  grid-row: 1 / span 2;
+  align-self: center;
+}
+
+.fgcard__foot > .fgcard__kind:first-child:nth-last-child(2) {
+  grid-row: 1;
 }
 
 .fgcard__name {
   overflow: hidden;
-  margin-top: 10px;
-  font-size: 13px;
   font-weight: 500;
-  line-height: 1.35;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .fgcard__when {
-  margin-top: 2px;
-  color: #6e6e6e;
-  font-size: 11px;
-  line-height: 1.35;
+  grid-column: 2;
+  color: #c1c1c1;
 }
 
 .fghome__none {
-  color: #6e6e6e;
-  font-size: 13px;
+  color: var(--fg-ink-3);
+}
+
+.fghelp {
+  position: sticky;
+  bottom: 20px;
+  left: 100%;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin: -52px 24px 20px auto;
+  border-radius: 50%;
+  background: var(--fg-ground);
+  box-shadow:
+    0 0 0 1px #444,
+    0 2px 6px rgba(0, 0, 0, 0.3);
+  font-size: 16px;
+}
+
+/* ---- Opening: black, Figma's small mark, a thin bar filling under it */
+.fgopen {
+  position: relative;
+  flex: 1;
+  background: #000;
+}
+
+.fgopen__mark {
+  position: absolute;
+  top: calc(50% - 30px);
+  left: calc(50% - 11px);
+}
+
+.fgopen__bar {
+  position: absolute;
+  top: calc(50% + 24px);
+  left: calc(50% - 90px);
+  width: 180px;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: #212121;
+}
+
+.fgopen__bar > span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: #333;
+  transform: scaleX(0);
+  transform-origin: left;
+  animation: fg-fill 0.7s ease-out forwards;
+}
+
+@keyframes fg-fill {
+  to {
+    transform: scaleX(0.92);
+  }
 }
 
 /* ---- Presentation mode */
@@ -263,40 +760,100 @@
   outline: none;
 }
 
+/* The bar, 48 high: the mark and the bubble; the name and its chevron in the middle; the viewer, Share prototype,
+   the options and expand */
 .fgpres__bar {
   position: relative;
   display: flex;
   flex: none;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: space-between;
+  box-sizing: border-box;
   height: 48px;
   padding: 0 8px;
-  border-top: 1px solid rgba(0, 0, 0, 0.35);
-  background: var(--fg-bar);
+  border-bottom: 1px solid var(--fg-rule);
+  background: var(--fg-ground);
+  transition: opacity 0.3s ease;
+}
+
+.fgpres__side {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.fgpres__side--end {
+  gap: 6px;
+}
+
+.fgpres__options {
+  margin-right: 8px;
+}
+
+.fgpres__glyph {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  color: var(--fg-ink);
 }
 
 .fgpres__name {
   position: absolute;
   left: 50%;
-  overflow: hidden;
-  max-width: calc(100% - 120px);
-  font-size: 13px;
-  font-weight: 500;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100% - 560px);
+  color: #ececec;
+  font-size: 14px;
+  letter-spacing: 0;
   transform: translateX(-50%);
 }
 
-.fgpres__icon {
+.fgpres__name > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fgpres__name > svg {
+  flex: none;
+}
+
+.fgpres__viewer {
+  display: flex;
+  align-items: center;
+  margin-right: 2px;
+}
+
+.fgpres__more {
   display: grid;
   place-items: center;
-  width: 32px;
+  width: 24px;
+  height: 24px;
+  margin-left: -2px;
+  border-radius: 50%;
+  background: #3a3a3a;
+}
+
+.fgpres__share {
+  display: flex;
+  align-items: center;
   height: 32px;
+  margin-right: 4px;
+  padding: 0 12px;
+  border-radius: 5px;
+  background: var(--fg-blue);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.fgpres__icon {
   padding: 0;
   border: 0;
   border-radius: 5px;
   background: none;
-  color: var(--fg-ink);
   cursor: pointer;
 }
 
@@ -306,9 +863,9 @@
   }
 }
 
-.fgpres__icon:focus-visible,
-.fgpill button:focus-visible,
-.fgrestart:focus-visible {
+.os .fgpres__icon:focus-visible,
+.os .fgpill button:focus-visible,
+.os .fgrestart:focus-visible {
   outline: 2px solid var(--fg-blue);
   outline-offset: 1px;
 }
@@ -319,6 +876,7 @@
   min-height: 0;
 }
 
+/* The slide on black: 10 over it, 60 under it for the pager */
 .fgstage {
   position: absolute;
   inset: 0;
@@ -326,6 +884,7 @@
   align-items: center;
   justify-content: center;
   overflow: hidden;
+  padding: 10px 24px 60px;
   background: #000;
   user-select: none;
 }
@@ -337,34 +896,32 @@
 
 .fgstage__said {
   color: var(--fg-ink-2);
-  font-size: 13px;
 }
 
-/* The pill at the foot: "‹ 1 / 30 ›", Figma's own, small and dark */
+/* The pager: "‹ 3 / 36 ›" in three parts, parted by rules, 40 high, 8 from the foot */
 .fgpill {
   position: absolute;
-  bottom: 14px;
+  bottom: 8px;
   left: 50%;
   display: flex;
   align-items: center;
-  height: 32px;
-  padding: 0 2px;
-  border-radius: 8px;
-  background: var(--fg-bar);
+  height: 40px;
+  border-radius: 10px;
+  background: var(--fg-ground);
   color: var(--fg-ink);
-  font-size: 12px;
   font-variant-numeric: tabular-nums;
   transform: translateX(-50%);
+  transition: opacity 0.3s ease;
 }
 
 .fgpill button {
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
+  width: 41px;
+  height: 40px;
   padding: 0;
   border: 0;
-  border-radius: 6px;
+  border-radius: 10px;
   background: none;
   color: inherit;
   cursor: pointer;
@@ -377,55 +934,62 @@
 
 @media (hover: hover) {
   .fgpill button:not([aria-disabled]):hover {
-    background: rgba(255, 255, 255, 0.1);
+    background: rgba(255, 255, 255, 0.06);
   }
 }
 
 .fgpill__at {
-  min-width: 52px;
+  min-width: 64px;
+  height: 24px;
+  border-right: 1px solid #4a4a4a;
+  border-left: 1px solid #4a4a4a;
+  line-height: 24px;
   text-align: center;
   white-space: nowrap;
 }
 
-/* Restart, with its key, at the bottom right */
+/* Restart, its key quieter, at the bottom right */
 .fgrestart {
   position: absolute;
-  right: 16px;
-  bottom: 14px;
+  right: 12px;
+  bottom: 8px;
   display: flex;
   align-items: center;
-  gap: 8px;
-  height: 32px;
-  padding: 0 8px;
+  gap: 6px;
+  height: 30px;
+  padding: 0 12px 0 10px;
   border: 0;
-  border-radius: 6px;
-  background: none;
+  border-radius: 15px;
+  background: var(--fg-ground);
   color: var(--fg-ink);
   font: inherit;
-  font-size: 12px;
+  font-weight: 500;
   cursor: pointer;
+  transition: opacity 0.3s ease;
 }
 
 .fgrestart kbd {
-  display: inline-grid;
-  place-items: center;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 4px;
-  border-radius: 4px;
-  background: rgba(255, 255, 255, 0.14);
-  color: var(--fg-ink-2);
+  margin-left: 4px;
+  color: #818181;
   font: inherit;
-  font-size: 11px;
 }
 
 @media (hover: hover) {
   .fgrestart:hover {
-    background: rgba(255, 255, 255, 0.1);
+    background: #383838;
   }
 }
 
-/* ---- Full screen: the slide over everything, on black, with the pill and Restart, and the way back at the top right */
+/* Left alone a moment, the bar, the pager and Restart fade, leaving the slide on black */
+.fgpres[data-chrome='hidden'] .fgpres__bar,
+.fgstage[data-quiet] .fgpill,
+.fgstage[data-quiet] .fgrestart,
+.fgstage[data-quiet] .fgstage__leave {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* ---- Full screen: the slide over everything, on black, with the pager and Restart, and the way back at the top right */
 .fgfull {
   position: fixed;
   inset: 0;
@@ -442,6 +1006,7 @@
     'Helvetica Neue',
     Arial,
     sans-serif;
+  font-size: 11px;
   outline: none;
 }
 
@@ -449,4 +1014,5 @@
   position: absolute;
   top: 12px;
   right: 12px;
+  transition: opacity 0.3s ease;
 }
