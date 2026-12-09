@@ -676,9 +676,11 @@ exports.checkout = (main) => {
 // `keeping(t)`, as a page is opened, notes the pictures the browser abandons so; `wrong(t)` is then what went
 // wrong on the way without them. A picture that could not be had (a 404 is said in the console; a connection
 // lost is not an abandonment) is still something gone wrong, as is anything that is not a picture.
+// (A font is abandoned the same way when the page that asked for it is put away before it has come: .VIP's cart,
+// loaded again as an address is given, drops the weight of Inter it had begun to fetch.)
 exports.keeping = (t) => {
   t.abandoned = new Set()
-  t.page.on('requestfailed', (r) => r.resourceType() === 'image' && r.failure()?.errorText === 'net::ERR_ABORTED' && t.abandoned.add('requestfailed: ' + r.url().slice(0, 120)))
+  t.page.on('requestfailed', (r) => (r.resourceType() === 'image' || r.resourceType() === 'font') && r.failure()?.errorText === 'net::ERR_ABORTED' && t.abandoned.add('requestfailed: ' + r.url().slice(0, 120)))
   return t
 }
 exports.wrong = (t) => exports.realErrors(t.errors).filter((said) => !t.abandoned?.has(said))
