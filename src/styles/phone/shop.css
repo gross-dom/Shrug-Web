@@ -822,6 +822,12 @@
   color: var(--ink-2);
 }
 
+/* "Added" (Dom, 9 Dec: "change colour to an 'added' state (opacity change)"): the same button, half as strong, until
+   the page is left (Product.tsx, `putIn`); the desk's is the same (store/src/app.css, .ui-btn[data-added]) */
+.pd-buy__go[data-added] {
+  opacity: 0.5;
+}
+
 /* A piece of the .VIP Private Collection (Product.tsx; Dom, 1 Dec, late): its button is Request, which says who it
    is for when the phone knows them ("Request as …"), cut short where the address is long; and, where it does not,
    one field for an email, with a round arrow at its end */

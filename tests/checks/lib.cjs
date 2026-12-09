@@ -532,9 +532,16 @@ exports.buy = async (frame) => {
   await exports.openCart(page)
   return exports.cartOf(page)
 }
-/** Waits for a product's button to say its own word again after “Added”, which it says for a moment once the thing
- * is in the cart (Product.tsx). `frame` is the store page's frame. */
-exports.unAdded = (frame) => frame.locator('.ui-own .ui-btn[data-added]').first().waitFor({ state: 'detached', timeout: 5000 }).catch(() => {})
+/** Puts a product's button back to its own word after “Added”, which it says once the thing is in the cart until the
+ * pointer leaves it and comes back over it (Product.tsx; Dom, 9 Dec: "The 'added' button should stick until I re-hover
+ * over the button"): the pointer goes to the piece's name and back to the button. `frame` is the store page's frame. */
+exports.unAdded = async (frame) => {
+  const added = frame.locator('.ui-own .ui-btn[data-added]').first()
+  if (!(await added.count().catch(() => 0))) return
+  await frame.locator('.ui-name h1, h1').first().hover({ force: true, timeout: 3000 }).catch(() => {})
+  await added.hover({ force: true, timeout: 3000 }).catch(() => {})
+  await added.waitFor({ state: 'detached', timeout: 5000 }).catch(() => {})
+}
 /** Opens .VIP from its icon in the Dock, on its cart, and waits for the cart's page to have its lines and the
  * window to have stopped moving (a press on the window's close light while it is still on its way lands where the
  * light was). */

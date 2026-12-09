@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Product } from '../shared/rules'
+import { Pause } from './icons'
 import { arriving, faceOf, tileSizes } from './pictures'
 import { linkTo, ownTab, titleOf } from './room'
 
@@ -327,6 +328,128 @@ export function Wall({ products, open }: { products: Product[]; open: (id: strin
           )
         })}
       </ol>
+    </main>
+  )
+}
+
+/** How fast the wall goes by while Gallery plays, in heights of the wall a second: a tall frame crosses a laptop's
+ * screen in about half a minute. */
+const PLAYS = 0.035
+/** How long the pointer is to have been still before the play's one button, and the pointer, fade away. */
+const QUIET = 2500
+
+/** Gallery, playing (Dom, 9 Dec: "Play button in gallery should play the gallery (the screen we're looking at) full
+ * screen, rather than the full screen images"). The play button in Own's bar on Gallery (src/apps/Store.tsx) gives the
+ * frame these pages are in the whole screen and brings this: the same wall, hung the same way (`hang`), filling the
+ * screen's height, going by on its own, slowly and evenly, from where it was in the window; after the last piece it
+ * comes round to the first again with the same air between them, so it goes on for as long as it is left. Nothing
+ * on it is pressed: it is to be looked at. One round button, the play's other face (Pause), at the foot's right, puts
+ * it away, and so does Escape (or leaving full screen any other way: the desk's window): back to Gallery in its
+ * window, still, with the piece that was in the middle of the screen in the middle of the window. While the pointer
+ * is still, the button and the pointer fade away. It goes by for someone who has asked for less motion too: going
+ * by is what they asked for when they pressed play. */
+export function PlayingWall({ products, onStop }: { products: Product[]; onStop: () => void }) {
+  const box = useRef<HTMLDivElement>(null)
+  const track = useRef<HTMLOListElement>(null)
+  const shots = products.map((product) => faceOf(product))
+  const { hung, span } = hang(shots.map((shot) => shot?.aspect ?? 0.8))
+  /** One round of the wall, in heights: the hang, and the air between its last piece and its first come round again. */
+  const round = AIR + span + AIR
+  /** How many times the hang is drawn along the track: enough that the screen is never past its end. */
+  const [rounds, setRounds] = useState(2)
+  const [still, setStill] = useState(false)
+  /** How far along the wall the screen's left edge is, in heights. */
+  const along = useRef(0)
+
+  // The screen's width, in heights, decides how many rounds the track needs
+  useEffect(() => {
+    const el = box.current
+    if (!el) return
+    const fit = () => setRounds(Math.max(2, 1 + Math.ceil(el.clientWidth / Math.max(1, el.clientHeight) / Math.max(0.1, round))))
+    fit()
+    const seen = new ResizeObserver(fit)
+    seen.observe(el)
+    return () => seen.disconnect()
+  }, [round])
+
+  // It goes by: the track is moved, never laid out again (a transform, in the wall's own units), so the motion is
+  // the screen's own frame rate whatever its size
+  useEffect(() => {
+    const el = box.current
+    const line = track.current
+    if (!el || !line || !hung.length) return
+    /** The screen's width, in heights, as last seen (put away, the wall has left the page and has none). */
+    let wide = el.clientWidth / Math.max(1, el.clientHeight)
+    // (it begins where the window was: the piece in the middle of the window in the middle of the screen)
+    const from = hung[Math.min(wallAt, hung.length - 1)]!
+    along.current = Math.max(0, Math.min(round, AIR + from.x + from.w / 2 - wide / 2))
+    let last = 0
+    let frame = 0
+    const step = (now: number) => {
+      const dt = last ? Math.min(0.1, (now - last) / 1000) : 0
+      last = now
+      if (el.clientHeight) wide = el.clientWidth / el.clientHeight
+      along.current += PLAYS * dt
+      if (along.current >= round) along.current -= round
+      line.style.transform = `translate3d(${(-along.current * 100).toFixed(4)}cqh, 0, 0)`
+      frame = requestAnimationFrame(step)
+    }
+    frame = requestAnimationFrame(step)
+    return () => {
+      cancelAnimationFrame(frame)
+      // (put away: back in the window, the wall is where the play was, and still)
+      const mid = (along.current + wide / 2 - AIR + round) % round
+      let best = 0
+      let far = Infinity
+      hung.forEach((one, n) => {
+        const off = Math.abs(one.x + one.w / 2 - mid)
+        if (off < far) (far = off), (best = n)
+      })
+      wallAt = best
+      toPiece = true
+    }
+  }, [products.length]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Escape puts it away (in full screen the browser takes Escape itself, and the desk's window hears full screen left)
+  useEffect(() => box.current?.focus({ preventScroll: true }), [])
+  useEffect(() => {
+    const keys = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') (e.preventDefault(), onStop())
+    }
+    window.addEventListener('keydown', keys)
+    return () => window.removeEventListener('keydown', keys)
+  }, [onStop])
+  // (the button and the pointer fade while nothing moves)
+  useEffect(() => {
+    if (still) return
+    const quiet = setTimeout(() => setStill(true), QUIET)
+    return () => clearTimeout(quiet)
+  }, [still])
+
+  const u = (n: number) => `${(n * 100).toFixed(3)}cqh`
+  return (
+    <main className="ui-wall" data-playing="" data-still={still || undefined} onPointerMove={() => still && setStill(false)}>
+      <h1 className="sr">Own: Gallery, playing</h1>
+      <div ref={box} className="ui-wall__row" tabIndex={-1}>
+        <ol ref={track} className="ui-wall__track" aria-label="The pieces, hung on a wall">
+          {Array.from({ length: rounds }, (_, k) =>
+            products.map((product, n) => {
+              const shot = shots[n]
+              const one = hung[n]!
+              return (
+                <li key={`${k}:${product.id}`} className="ui-hung" data-frame={one.frame.kind} data-row={one.row} aria-hidden={k > 0 || undefined} style={{ left: u(k * round + AIR + one.x), top: u(one.y), width: u(one.w), height: u(one.h), ['--f' as string]: u(one.frame.frame), ['--m' as string]: u(one.frame.mat) }}>
+                  <span className="ui-hung__frame" role="img" aria-label={titleOf(product)}>
+                    <span className="ui-hung__mat">{shot ? <img src={shot.full} srcSet={shot.set} sizes={tileSizes(shot)} alt="" decoding="async" draggable={false} /> : <span className="ui-hung__none" />}</span>
+                  </span>
+                </li>
+              )
+            }),
+          )}
+        </ol>
+      </div>
+      <button type="button" className="ui-round ui-wall__stop" aria-label="Pause" onClick={onStop}>
+        <Pause />
+      </button>
     </main>
   )
 }

@@ -339,6 +339,10 @@ const FACE_IDS = [...require('fs').readFileSync(path.join(__dirname, '../../stor
   await sleep(1500)
   s = await st()
   say(cardSays === 'Add to Cart' && saysNow === 'Added' && s?.app === 'store' && /^p:/.test(s?.stacks?.store?.[0] ?? '') && s?.sheet === null && tabs() === before && (await page.evaluate(() => JSON.parse(localStorage.getItem('shrug:cart.v1') ?? '[]').length)) === 1, '“Add to Cart” in the tray puts the piece in the cart and says “Added”; the tray goes and they are on the piece: .VIP is not opened, and no tab', JSON.stringify({ cardSays, saysNow, app: s?.app, sheet: s?.sheet }))
+  // (and the piece's own button at the page's foot says so, quieter, until the page is left: a phone has no hover to put
+  // it back. Dom, 9 Dec: "The 'added' button should stick until I re-hover… change colour to an 'added' state (opacity change)")
+  const footAdded = await page.evaluate((sel) => { const b = document.querySelector(`${sel} .pd-buy__go`); return b ? { says: b.textContent.trim(), added: b.hasAttribute('data-added'), opacity: Number(getComputedStyle(b).opacity) } : null }, top('store'))
+  say(footAdded?.says === 'Added' && footAdded.added && Math.abs(footAdded.opacity - 0.5) < 0.05, 'the piece’s own button says “Added” after it, at half strength, while they are on its page', JSON.stringify(footAdded))
   say((await bar('store')).join() === 'Own,Cart, 1 item', 'the store’s bar ends in the cart now, a bag with how many things are in it, for as long as something is', (await bar('store')).join())
   await page.locator(`${top('store')} .ios-bar button[aria-label="Cart, 1 item"]`).tap(); await sleep(1300)
   s = await st()

@@ -8,9 +8,10 @@ import { Lock, NoCloud } from './icons'
 import { faceOf } from './pictures'
 import { DeskCart } from './Cart'
 import { Picture, ProductView, type Go } from './Product'
-import { Playing, Slideshow } from './Slideshow'
+import { Slideshow } from './Slideshow'
 import { linkTo, NAMES, ownTab, ROOM, SHELF, SOLO, tint, titleOf } from './room'
-import { Wall } from './Wall'
+import { PlayingWall, Wall } from './Wall'
+import { Mosaic } from './Mosaic'
 import { Visiting } from './visiting'
 import { shelfBadge } from './words'
 import { YoursView } from './Yours'
@@ -210,34 +211,44 @@ function Display({ shop, phone, open, show, face = 'cinematic', per = PER.first 
   // as a slideshow, where it can be owned, and not its page: Dom, "Clicking on them brings up full screen preview
   // images of the product inside the app". Its page is still reached from Cinematic and Gallery)
   const bare = art && !phone && !catalog
-  const list = (
-    <ol className={`ui-shop${art && !catalog ? ' art' : ''}${bare ? ' bare' : ''}${catalog ? ' catalog' : ''}`} style={faced ? zoomed(per, products) : undefined}>
-      {products.map((product, n) => {
-        const badge = shelfBadge(shop.products, product, shop.orders)
-        const shape = art ? (faceOf(product)?.aspect ?? 0.8) : null
-        return (
-          <li key={product.id} className={product.kind === 'Art' ? 'is-art' : undefined} style={shape ? { ['--a' as string]: shape.toFixed(3) } : undefined}>
-            {/* (the link carries where it lands in a tab of its own, which in a window of the desk is the desk: room.ts) */}
-            <a className="ui-prod" href={linkTo({ view: 'product', id: catalog && show ? SHOW + product.id : product.id })} aria-label={bare ? [titleOf(product), badge?.text].filter(Boolean).join(', ') : undefined} onClick={(e) => ownTab(e) || (e.preventDefault(), catalog && show ? ((catalogTop = shelf.current?.scrollTop ?? 0), show(product.id)) : open(product.id))}>
-              <span className="ui-prod-pic">
-                {/* (the first of them are on the screen as the window opens: fetched at once, the first row ahead of the rest) */}
-                <Picture product={product} size={phone ? 26 : 44} tile first={n < 3 ? 'row' : n < 9 ? 'screen' : undefined} />
-                {badge && <span className={`ui-badge${badge.tone ? ` ${badge.tone}` : ''}`}>{badge.text}</span>}
-              </span>
-              {/* (its name, and no price: a price is on a thing's own page, once it is opened. Dom, 27 Nov) */}
-              {!bare && (
-                <span className="ui-prod-cap">
-                  <span>
-                    <b>{titleOf(product)}</b>
-                  </span>
-                </span>
-              )}
-            </a>
-          </li>
-        )
-      })}
-    </ol>
-  )
+  /** A thing's tile: a way in to its page (or, in Catalog, to its slideshow). */
+  const tile = (product: Product, n: number) => {
+    const badge = shelfBadge(shop.products, product, shop.orders)
+    return (
+      // (the link carries where it lands in a tab of its own, which in a window of the desk is the desk: room.ts)
+      <a className="ui-prod" href={linkTo({ view: 'product', id: catalog && show ? SHOW + product.id : product.id })} aria-label={bare ? [titleOf(product), badge?.text].filter(Boolean).join(', ') : undefined} onClick={(e) => ownTab(e) || (e.preventDefault(), catalog && show ? ((catalogTop = shelf.current?.scrollTop ?? 0), show(product.id)) : open(product.id))}>
+        <span className="ui-prod-pic">
+          {/* (the first of them are on the screen as the window opens: fetched at once, the first row ahead of the rest) */}
+          <Picture product={product} size={phone ? 26 : 44} tile first={n < 3 ? 'row' : n < 9 ? 'screen' : undefined} />
+          {badge && <span className={`ui-badge${badge.tone ? ` ${badge.tone}` : ''}`}>{badge.text}</span>}
+        </span>
+        {/* (its name, and no price: a price is on a thing's own page, once it is opened. Dom, 27 Nov) */}
+        {!bare && (
+          <span className="ui-prod-cap">
+            <span>
+              <b>{titleOf(product)}</b>
+            </span>
+          </span>
+        )}
+      </a>
+    )
+  }
+  const list =
+    faced && bare ? (
+      // (Cinematic, in a window of the desk: its pieces laid out and moved by Mosaic.tsx, so its zoom glides. Dom, 9 Dec)
+      <Mosaic ids={products.map((product) => product.id)} shapes={products.map((product) => faceOf(product)?.aspect ?? 0.8)} per={per} tile={(n) => tile(products[n]!, n)} />
+    ) : (
+      <ol className={`ui-shop${art && !catalog ? ' art' : ''}${bare ? ' bare' : ''}${catalog ? ' catalog' : ''}`} style={faced ? zoomed(per, products) : undefined}>
+        {products.map((product, n) => {
+          const shape = art ? (faceOf(product)?.aspect ?? 0.8) : null
+          return (
+            <li key={product.id} className={product.kind === 'Art' ? 'is-art' : undefined} style={shape ? { ['--a' as string]: shape.toFixed(3) } : undefined}>
+              {tile(product, n)}
+            </li>
+          )
+        })}
+      </ol>
+    )
   // The bar says where this is (Shrug VIP Store): the page itself goes straight to what is in it
   return phone ? (
     <main className="up-body" style={{ paddingBottom: 28 }}>
@@ -323,7 +334,7 @@ function Waiting({ front, face, per = PER.first }: { front: boolean; face?: Face
   if (front && SHELF === 'art' && face !== 'gallery')
     return (
       <main className="ui-display ui-waits" aria-busy="true" aria-label={`Opening ${NAMES.art}`}>
-        <ol className={`ui-shop ${face === 'catalog' ? 'catalog' : 'art bare'}`} style={{ ['--per' as string]: per.toFixed(3), ['--cols' as string]: String(Math.max(1, Math.round(per))), ['--mean' as string]: '1.160' }} aria-hidden>
+        <ol className={`ui-shop ${face === 'catalog' ? 'catalog' : 'art bare'}`} data-one={(face !== 'catalog' && per < 1.5) || undefined} style={{ ['--per' as string]: per.toFixed(3), ['--cols' as string]: String(Math.max(1, Math.round(per))), ['--mean' as string]: '1.160' }} aria-hidden>
           {WAITS.map((shape, n) => (
             <li key={n} className="is-art" style={{ ['--a' as string]: shape.toFixed(3) }}>
               <span className="ui-waits-tile">
@@ -393,6 +404,8 @@ export function App() {
   // is left the two things it asks: to go somewhere, and to ask the server again when whoever is logged in has changed
   const mover = useRef(move)
   mover.current = move
+  /** Gallery's play put away (Wall.tsx, `PlayingWall`): back to Gallery. */
+  const stopPlaying = useCallback(() => mover.current({ section: 'store', product: null }), [])
   useEffect(() => {
     if (!DESK) return
     const here = window as Window & { shrugStore?: StoreInWindow }
@@ -440,7 +453,7 @@ export function App() {
   // (told where the store is: the thing on its screen, or its front. Until the shelf has arrived that is what
   // the address names; once it has, it is what is really there, so that an address that names a thing this
   // shelf does not have, one since taken out of the store, is the front to the window too, and not a thing)
-  // (Gallery's play: every piece on the wall, as a slideshow that goes on by itself. Slideshow.tsx, `Playing`)
+  // (Gallery's play: the wall itself, full screen, going by on its own. Wall.tsx, `PlayingWall`)
   const playing = place.section === 'store' && place.product === PLAY && SHELF === 'art' && !!DESK && !phone
   const showing = !shop ? place.product : (product?.id ?? (shown && showPiece ? SHOW + showPiece.id : playing ? PLAY : null))
   useEffect(() => {
@@ -504,7 +517,7 @@ export function App() {
         // (made afresh for each thing, but not for the other way an art piece is sold: its page is turned to that by its slider, and keeps where the slider is)
         <ProductView key={`${waysOf(shop.products, product)[0]?.id ?? product.id}:${outs}`} shop={shop} visiting={visiting} product={product} onWay={place.onWay} phone={phone} backend={backend} go={go} onPlaced={placed} />
       ) : playing ? (
-        <Playing products={pieces(shop.products)} waysOf={(piece) => waysOf(shop.products, piece)} onClose={() => move({ section: 'store', product: null })} />
+        <PlayingWall products={pieces(shop.products)} onStop={stopPlaying} />
       ) : shown ? (
         // (View: the thing's own page, on the way this slideshow is of)
         <Slideshow key={shown.id} product={shown} ways={waysOf(shop.products, shown)} onView={() => move({ section: 'store', product: shown.id, onWay: true })} onClose={() => move({ section: 'store', product: null })} />

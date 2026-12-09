@@ -295,14 +295,15 @@ const check = (name, ok, detail = '') => {
   const placed = await placesOf()
   const chairCart = await A.buy(f)
   await p.waitForTimeout(600)
-  // (its button says “Added” for a moment, then “Buy” again: Dom, 8 Dec)
-  await A.unAdded(f)
+  // (its button says “Added” until the pointer comes back over it: Dom, 9 Dec. .VIP is in front of it now)
   let co = await chairCart.locator('.cx').evaluate(A.checkout)
   check('“Buy” puts the chair in the cart; .VIP, opened from the count on its icon, is the cart: the chair by its color, at its price for a visitor, $1,300, with $70 to send it, $1,370 in all', (await p.evaluate(() => document.querySelector('.wf[data-active]')?.dataset.app)) === 'myvip' && JSON.stringify(co.lines.map((l) => [l.name, l.price])) === '[["Workspace, Scuderia Red","$1,300.00"]]' && co.sums.Shipping === '$70.00' && co.sums['Total'] === '$1,370.00', JSON.stringify({ lines: co.lines, sums: co.sums }))
-  check('nothing on the chair’s page moved or turned: its name, the price with the shipping and the total, and its row with “Buy” are where they were', (await placesOf()) === placed && (await ownRow()).button === 'Buy' && (await f.locator('.pay-ways').count()) === 0, JSON.stringify({ placed, now: await placesOf() }))
+  check('nothing on the chair’s page moved or turned: its name, the price with the shipping and the total, and its row are where they were, its button saying “Added” (the pointer has not come back over it: Dom, 9 Dec)', (await placesOf()) === placed && (await ownRow()).button === 'Added' && (await f.locator('.pay-ways').count()) === 0, JSON.stringify({ placed, now: await placesOf() }))
   await p.evaluate(() => localStorage.removeItem('shrug:cart.v1'))
   await p.locator('.wf[data-app="myvip"] button[aria-label^="Close"]').click({ force: true })
   await p.waitForTimeout(600)
+  // (the pointer back over it, it says “Buy” again)
+  await A.unAdded(f)
 
   // ---- the way to the VIP price: the desk's own Log In, in the menu bar, over the chair's page, and a member's page
   // after it. (The page's own line for it, "Members pay less. Log in for the VIP price", is gone: Dom, 3 Dec)
@@ -389,7 +390,7 @@ const check = (name, ok, detail = '') => {
   co = { ...(await greenCart.locator('.cx').evaluate(A.checkout)), lines: greenLines }
   // (Dom, 2 Dec, of the chair: "It's just the second page (checkout) that's being removed". The chair's own page,
   // dark in its studio, is as it was: what it costs, the slab with the shipping and the total, and its row)
-  check('“Buy” puts the chair in the cart in .VIP, and the chair’s page stays as it was, dark, with its sums and its row', pg.ground === '12,12,13' && (await ownRow()).button === 'Buy' && (await f.locator('.pay-ways, .co-head').count()) === 0, pg.col.slice(-160))
+  check('“Buy” puts the chair in the cart in .VIP, and the chair’s page stays as it was, dark, with its sums and its row (its button saying “Added”: Dom, 9 Dec)', pg.ground === '12,12,13' && (await ownRow()).button === 'Added' && (await f.locator('.pay-ways, .co-head').count()) === 0, pg.col.slice(-160))
   check('the cart shows the chair, its picture and its color, begins with their email, asks where it goes a part at a time (each field telling the browser which part of a shipping address it is), and its one button says what will be paid, $1,170', JSON.stringify(co.lines.map((l) => [l.name, l.picture])) === '[["Workspace, Championship Green",true]]' && co.fields[0].has === 'riley@example.test' && co.fields.filter((x) => /^shipping /.test(x.remembers)).length === 7 && co.button.says === 'Pay $1,170.00', JSON.stringify({ lines: co.lines, button: co.button }))
   await A.address(greenCart)
   await A.card(greenCart)

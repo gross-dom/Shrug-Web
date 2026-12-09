@@ -351,7 +351,7 @@ body {
 .ui-btn,
 .ui-round,
 .mc {
-  transition: filter 0.15s, transform 0.15s, background-color 0.12s;
+  transition: filter 0.15s, transform 0.15s, background-color 0.12s, opacity 0.25s;
 }
 
 /* The card, which goes to the card page, lifts a little under the pointer */
@@ -1479,6 +1479,14 @@ html[data-look='light'] .ui-ways {
   .ui-btn.plain:not(.off):not(:disabled):hover {
     filter: brightness(0.94);
   }
+}
+
+/* "Added": the button is the same button, quieter, until the pointer comes back over it (Dom, 9 Dec: "The 'added'
+   button should stick until I re-hover over the button. It should also change colour to an 'added' state (opacity
+   change)"; Product.tsx, `added`). Half as strong, in either look: the white button is grey on the black page, the
+   near-black one grey on the white page, and its word can still be read */
+.ui-btn[data-added] {
+  opacity: 0.5;
 }
 
 /* The way out to where somebody else's thing is bought (a book Shrug loves: "Go to Amazon"). It is the plain
@@ -3550,6 +3558,35 @@ html[data-look='light'] .cx .cx-go:disabled {
   grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr));
 }
 
+/* Since 9 Dec Cinematic is not laid out by the rows above but by Mosaic.tsx (Dom: "The zoom in/out on cinematic needs
+   to be more fluid, and should start with the images being full width"): each tile is placed by a transform and
+   sized there, so a change of zoom moves the tiles and lays out nothing else, and they glide. (Waiting for the
+   shelf, it is still the rows above; at one to a row, each a row of its own, the window's full width) */
+.win .ui-shop.art.bare.ui-mosaic {
+  display: block;
+  position: relative;
+  flex: none;
+  overflow-anchor: none;
+}
+
+.win .ui-shop.art.bare.ui-mosaic li {
+  position: absolute;
+  top: 0;
+  left: 0;
+  max-width: none;
+  backface-visibility: hidden;
+}
+
+.ui-mosaic .ui-prod-pic {
+  height: 100%;
+  aspect-ratio: auto;
+}
+
+.win .ui-shop.art.bare[data-one] li {
+  flex-basis: 100%;
+  max-width: none;
+}
+
 /* (many on a row, their titles smaller, and kept to one line) */
 .win .ui-shop.catalog .ui-prod-cap b {
   display: block;
@@ -3571,16 +3608,42 @@ html[data-own] .ui-hung a {
   border-radius: 0;
 }
 
-/* Gallery's play (Slideshow.tsx, `Playing`): the slideshow, going on by itself. Its pause is a round button of the
-   arrows' dark glass at the foot's right, where a slideshow has its price and View; while it plays and the pointer
-   is still, the arrows, the pause and the pointer itself fade away, and the piece's name stays */
-.ui-play .ui-show__foot {
-  align-items: center;
+/* Gallery's play (Wall.tsx, `PlayingWall`; Dom, 9 Dec: "Play button in gallery should play the gallery (the screen
+   we're looking at) full screen"): the wall itself, its pieces hung along a track that is moved, never laid out
+   again, so it goes by at the screen's own frame rate. Nothing on it is pressed. Its one button, Pause, puts it away:
+   a round button of the slideshow's dark glass at the foot's right; while the pointer is still, it and the pointer
+   fade away */
+.ui-wall[data-playing] .ui-wall__row {
+  overflow: hidden;
+  cursor: default;
+  outline: none;
 }
 
-.ui-play__go,
-html[data-look='light'] .ui-play__go {
-  flex: none;
+.ui-wall__track {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  will-change: transform;
+}
+
+/* (the frame over the pool of light on the wall round it, as a piece's link is in the window) */
+.ui-wall[data-playing] .ui-hung__frame {
+  position: relative;
+  border-radius: 1px;
+}
+
+html[data-own] .ui-wall[data-playing] .ui-hung__frame {
+  border-radius: 0;
+}
+
+.ui-wall__stop,
+html[data-look='light'] .ui-wall__stop {
+  position: absolute;
+  right: 28px;
+  bottom: 28px;
+  z-index: 1;
   background: rgba(12, 12, 13, 0.45);
   -webkit-backdrop-filter: blur(16px) saturate(180%);
   backdrop-filter: blur(16px) saturate(180%);
@@ -3589,21 +3652,13 @@ html[data-look='light'] .ui-play__go {
     inset 0 0 0 1px rgba(255, 255, 255, 0.1),
     0 4px 14px rgba(0, 0, 0, 0.3);
   color: #f5f5f7;
-}
-
-.ui-play .ui-round {
   transition: opacity 0.4s;
 }
 
-.ui-play[data-still] {
+.ui-wall[data-still] {
   cursor: none;
 }
 
-.ui-play[data-still] .ui-round:not(:focus-visible) {
+.ui-wall[data-still] .ui-wall__stop:not(:focus-visible) {
   opacity: 0;
-}
-
-/* (each picture comes in over the last, slowly, as a slideshow's does) */
-.ui-play .ui-show__pic img {
-  animation-duration: 0.9s;
 }

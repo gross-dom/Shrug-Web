@@ -54,7 +54,7 @@ export const NoCloud = () =>
       <path d="M4 4l16 16" />
     </>,
   )
-/** Gallery's play, and its pause (Slideshow.tsx, `Playing`): drawn as the desk's own marks are (lucide's Play and Pause). */
+/** Gallery's play, and its pause (Wall.tsx, `PlayingWall`): drawn as the desk's own marks are (lucide's Play and Pause). */
 export const Play = ({ size = 20 }: { size?: number }) => svg(size, 1.8, <path d="M7 4.5v15a.6.6 0 0 0 .9.5l12-7.5a.6.6 0 0 0 0-1l-12-7.5a.6.6 0 0 0-.9.5z" fill="currentColor" />)
 export const Pause = ({ size = 20 }: { size?: number }) =>
   svg(

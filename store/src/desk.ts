@@ -62,6 +62,9 @@ export interface Desk {
   /** Where .VIP's cart is: the cart, Check Out's form, or the receipt. Kept by the desk, whose window's bar has the
    * way back from the form to the cart, and which keeps the receipt in sight once the cart it was is empty. */
   cartStep?: Watched<CartStep>
+  /** Moves the zoom in Own's bar by so much of its length (a pinch, or the wheel with Control held, over Cinematic:
+   * Mosaic.tsx), in, more than nothing, or out, less: the slider is the desk's, and the pages follow it. */
+  zoomBy?(by: number): void
 }
 
 /** Something of the desk's that changes, as these pages may read it and follow it (os/store.ts, in the desktop's folder). */
@@ -103,11 +106,16 @@ export const FACE_LOOK: Record<Face, 'light' | 'dark'> = { cinematic: 'dark', ga
  * before there was a zoom, and Catalog five). `perOf` turns where the slider stands (0, out, to 1, in) into how many on a row: evenly by
  * the eye, so that each step of the slider changes the size of the pieces by the same share. */
 export const PER = { most: 8, least: 2, first: 4 } as const
-export const perOf = (zoom: number): number => PER.most * Math.pow(PER.least / PER.most, Math.max(0, Math.min(1, zoom)))
-export const zoomOf = (per: number): number => Math.log(per / PER.most) / Math.log(PER.least / PER.most)
+/** Cinematic's own (Dom, 9 Dec: "should start with the images being full width (whatever zoom that requires)"):
+ * all the way in is one on a row, each piece the window's full width, and it opens there, each time the window is
+ * opened; all the way out, eight, as Catalog's. Catalog keeps its own, above. */
+export const CINEMA = { most: 8, least: 1, first: 1 } as const
+type Range = { most: number; least: number; first: number }
+export const perOf = (zoom: number, of: Range = PER): number => of.most * Math.pow(of.least / of.most, Math.max(0, Math.min(1, zoom)))
+export const zoomOf = (per: number, of: Range = PER): number => Math.log(per / of.most) / Math.log(of.least / of.most)
 
 /** The play of Gallery (Dom, 8 Dec: "Add a simple play button on Gallery, that enables full screen playback"):
- * a place of its own, as a slideshow is (`?open=artstore&at=play`). Slideshow.tsx, `Playing`. */
+ * a place of its own, as a slideshow is (`?open=artstore&at=play`). Since 9 Dec it is the wall itself, going by: Wall.tsx, `PlayingWall`. */
 export const PLAY = 'play'
 
 /** What the store leaves for the desk to ask of it. */

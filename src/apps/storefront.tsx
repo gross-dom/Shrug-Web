@@ -41,7 +41,7 @@ export const addressOf = (room: Room, product?: string | null) => `${SHELVES}?k=
 
 // ---- What the desk leaves for the pages in a frame to ask of it
 
-const rooms: Partial<Record<Room, { at: (place: Place) => void; reload: () => void; dress?: () => Dress | undefined }>> = {}
+const rooms: Partial<Record<Room, { at: (place: Place) => void; reload: () => void; dress?: () => Dress | undefined; zoomBy?: (by: number) => void }>> = {}
 /** And the windows that show one thing of a room's and sell it there (ModRetro's, which has a book), by name. */
 const hosts: Record<string, { at: (place: Place) => void; reload: () => void; dress?: () => Dress | undefined } | undefined> = {}
 const desk: Desk = {
@@ -70,6 +70,8 @@ const desk: Desk = {
   // (how the window a room's pages are in asks them to be dressed: Own's face, and its appearance)
   // (and a window that shows one thing of a room's, .VIP's, dresses the pages it shows as it is dressed itself)
   dressOf: (room, host) => (host ? hosts[host] : rooms[room])?.dress?.(),
+  // (a pinch over Own's Cinematic moves the zoom in its window's bar: store/src/Mosaic.tsx)
+  zoomBy: (by) => rooms.art?.zoomBy?.(by),
   // (who the desk knows them as, and the way a request reaches Shrug: the .VIP Private Collection's, store/src/collection.tsx)
   known: () => {
     const now = account.get()
@@ -145,8 +147,8 @@ export interface FrameHandle {
 
 /** A room's pages, in a frame that fills what it is put in. The window it is in is told where the pages are
  * (`onAt`: a product, or the front) and which page the frame has come to (`onPage`: the card's, or the store's). */
-export const StoreFrame = forwardRef<FrameHandle, { room: Room; title: string; first?: string; /** The window is not the room's own: its name (as the pages are told it, ?solo=) and which app it is. */ host?: { name: string; app: AppId }; onAt?: (place: Place) => void; onPage?: (page: 'card' | 'store') => void; /** Told when the pages come to a checkout, and when they leave it. */ onCheckout?: (on: boolean) => void; /** How the pages are asked to be dressed: a face of the front, light or dark (store/src/desk.ts, Dress). Own asks; a window that does not has them as they were drawn. */ dress?: Dress }>(
-  function StoreFrame({ room, title, first, host, onAt, onPage, onCheckout, dress }, handle) {
+export const StoreFrame = forwardRef<FrameHandle, { room: Room; title: string; first?: string; /** The window is not the room's own: its name (as the pages are told it, ?solo=) and which app it is. */ host?: { name: string; app: AppId }; onAt?: (place: Place) => void; onPage?: (page: 'card' | 'store') => void; /** Told when the pages come to a checkout, and when they leave it. */ onCheckout?: (on: boolean) => void; /** Asked by the pages to move the window's zoom (a pinch: store/src/desk.ts, `zoomBy`). */ onZoomBy?: (by: number) => void; /** How the pages are asked to be dressed: a face of the front, light or dark (store/src/desk.ts, Dress). Own asks; a window that does not has them as they were drawn. */ dress?: Dress }>(
+  function StoreFrame({ room, title, first, host, onAt, onPage, onCheckout, onZoomBy, dress }, handle) {
     const solo = host ? `&solo=${encodeURIComponent(host.name)}` : ''
     const frame = useRef<HTMLIFrameElement>(null)
     // (who is logged in, and what they are called: the pages show both, a name on a card for one, so they ask
@@ -154,8 +156,8 @@ export const StoreFrame = forwardRef<FrameHandle, { room: Room; title: string; f
     const who = useStore(account, (s) => (s.status === 'member' ? `${s.email}|${s.name.trim()}` : s.status === 'anon' ? '' : null))
     const [src] = useState(() => first ?? addressOf(room))
     const page = useRef<'card' | 'store'>('store')
-    const heard = useRef({ onAt, onPage, onCheckout, dress })
-    heard.current = { onAt, onPage, onCheckout, dress }
+    const heard = useRef({ onAt, onPage, onCheckout, onZoomBy, dress })
+    heard.current = { onAt, onPage, onCheckout, onZoomBy, dress }
 
     const inside = () => {
       try {
@@ -183,6 +185,7 @@ export const StoreFrame = forwardRef<FrameHandle, { room: Room; title: string; f
         at: (place: Place) => heard.current.onAt?.(place),
         reload: () => inside()?.shrugStore?.reload(),
         dress: () => heard.current.dress,
+        zoomBy: (by: number) => heard.current.onZoomBy?.(by),
       }
       if (host) hosts[host.name] = mine
       else rooms[room] = mine

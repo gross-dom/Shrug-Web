@@ -7,9 +7,10 @@ import { forWhom } from '../../os/forwhom'
 import { THANKS, useRequest } from '../../../store/src/collection'
 import { postToShrug } from './outbox'
 import { looked, useShop } from '../../os/shop'
+import { useStore } from '../../os/store'
 import { haptic } from '../native'
 import { BackButton, Screen } from '../ui'
-import { checkOut } from './Buying'
+import { addedHere, checkOut } from './Buying'
 import { drawnOn, optionName, Pic, plain } from './storebits'
 import { Wallet } from './Wallet'
 
@@ -188,6 +189,9 @@ export function ProductPage({ id, back }: { id: string; back: string }) {
     const now = account.get()
     return now.status === 'member' ? now.email : forWhom.get().email
   })
+  // (what was put in the cart from the tray, below: its button says so until this page is left. Buying.tsx, `addedHere`)
+  const addedId = useStore(addedHere, (id) => id)
+  useEffect(() => () => addedHere.set(null), [])
 
   if (!got || !product)
     return (
@@ -248,6 +252,9 @@ export function ProductPage({ id, back }: { id: string; back: string }) {
     return { text: product.status === 'Pre-order' ? 'Pre-order' : price + postage === 0 ? 'Claim' : product.kind === 'Art' ? 'Own' : 'Buy', act: go }
   })()
 
+  // (put in the cart from the tray, its button says "Added", quieter, until this page is left: Buying.tsx, `addedHere`)
+  const putIn = addedId === product.id && !button.off
+
   /** What one of it costs, as the head of the page says it. */
   const each = elsewhere ? (product.by ? `by ${product.by}` : '') : way === 'request' ? 'On request' : product.priceHidden ? 'Log in for price' : way === 'reserve' ? 'Pre-order' : priceCents(product) === 0 ? 'Free' : fmtCents(priceCents(product))
   /** What it comes to, as the foot says it: a figure, and under it what else there is to know of it. */
@@ -300,8 +307,8 @@ export function ProductPage({ id, back }: { id: string; back: string }) {
               {ask.button}
             </button>
           ) : (
-            <button type="button" className="pd-buy__go" disabled={button.off} onClick={() => (haptic(), button.act?.())}>
-              {button.text}
+            <button type="button" className="pd-buy__go" data-added={putIn || undefined} disabled={button.off} onClick={() => (haptic(), button.act?.())}>
+              {putIn ? 'Added' : button.text}
             </button>
           )}
         </div>

@@ -1,11 +1,11 @@
-import { Image, Play } from 'lucide-react'
+import { Image, Pause, Play } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Window } from '../kit/window'
 import { doors, knock, shows, useDoor } from '../os/doors'
 import { useStore } from '../os/store'
 import { theme } from '../os/theme'
 import { wm } from '../os/wm'
-import { FACE_LOOK, FACES, isFace, PER, perOf, PLAY, zoomOf, type Face } from '../../store/src/desk'
+import { CINEMA, FACE_LOOK, FACES, isFace, PER, perOf, PLAY, zoomOf, type Face } from '../../store/src/desk'
 import { Balance, StoreBack, StoreFrame, StoreParts, type FrameHandle } from './storefront'
 import { useThen } from '../os/era'
 import { EraShop } from './EraShop'
@@ -73,12 +73,17 @@ const zoomKept = (): number => {
  * by the arrow keys, Page Up and Down, Home and End; it is read out as how many stand on a row. Where it is set is
  * kept for the next visit. Gallery's wall is not a grid (it is hung in two rows that fill the window's height), so
  * there the play button stands in its place. */
-function Zoom({ zoom, onZoom }: { zoom: number; onZoom: (zoom: number) => void }) {
-  const per = Math.round(perOf(zoom))
+// (Since 9 Dec Cinematic has its own, which goes in as far as one piece on a row, the window's full width, and opens
+// there; and it moves without steps: the slider stands anywhere along its track, not at a hundred places, and the
+// pieces glide to each place it stands at. Dom: "The zoom in/out on cinematic needs to be more fluid, and should
+// start with the images being full width"; store/src/Mosaic.tsx. A pinch over the pieces moves it too.)
+function Zoom({ zoom, onZoom, of = PER }: { zoom: number; onZoom: (zoom: number) => void; of?: typeof PER | typeof CINEMA }) {
+  const per = Math.round(perOf(zoom, of))
   return (
     <span className="ownzoom">
       <Image size={11} strokeWidth={2} aria-hidden />
-      <input type="range" min={0} max={100} step={1} value={Math.round(zoom * 100)} aria-label="Zoom" aria-valuetext={`${per} on a row`} style={{ ['--at' as string]: `${(zoom * 100).toFixed(1)}%` }} onChange={(e) => onZoom(Number(e.currentTarget.value) / 100)} />
+      {/* (Catalog's columns are whole numbers, and its slider goes in a hundred steps, as it did) */}
+      <input type="range" min={0} max={100} step={of === CINEMA ? 'any' : 1} value={of === CINEMA ? zoom * 100 : Math.round(zoom * 100)} aria-label="Zoom" aria-valuetext={`${per} on a row`} style={{ ['--at' as string]: `${(zoom * 100).toFixed(2)}%` }} onChange={(e) => onZoom(Number(e.currentTarget.value) / 100)} />
       <Image size={15} strokeWidth={1.8} aria-hidden />
     </span>
   )
@@ -106,6 +111,10 @@ function StoreToday() {
   // slideshow and Gallery's play are the face they are of. Anything else, a piece's page, follows the desk)
   const ground = at && !at.startsWith('show-') && at !== PLAY ? look : FACE_LOOK[face]
   const [zoom, setZoom] = useState(zoomKept)
+  /** Cinematic's zoom: one on a row, each piece the window's full width, as it opens (desk.ts, CINEMA). */
+  const [cinema, setCinema] = useState(() => zoomOf(CINEMA.first, CINEMA))
+  /** A pinch over Cinematic's pieces moves its slider (store/src/Mosaic.tsx). */
+  const zoomBy = (by: number) => setCinema((now) => Math.max(0, Math.min(1, now + by)))
   const zoomTo = (to: number) => {
     setZoom(to)
     try {
@@ -116,10 +125,11 @@ function StoreToday() {
   }
 
   // Gallery's play (Dom, 8 Dec: "Add a simple play button on Gallery, that enables full screen playback"): the
-  // pages play every piece on the wall in turn (store/src/Slideshow.tsx, `Playing`), and the frame they are in is
-  // given the whole screen, where the browser gives it; where it does not, the play is the whole window, as a
-  // slideshow is. Leaving full screen (Escape does) puts the play away, and putting the play away (Escape, or the
-  // way back) leaves full screen
+  // frame the pages are in is given the whole screen, where the browser gives it (where it does not, the play is the
+  // whole window, as a slideshow is), and the pages play the wall itself, going by on its own (Dom, 9 Dec: "Play
+  // button in gallery should play the gallery (the screen we're looking at) full screen, rather than the full screen
+  // images"; store/src/Wall.tsx, `PlayingWall`). Leaving full screen (Escape does) puts the play away, and putting the
+  // play away (Escape, the play's Pause, or the way back) leaves full screen
   const pages = () => document.getElementById(PANEL)?.querySelector('iframe') ?? null
   const play = () => {
     frame.current?.go(PLAY)
@@ -170,10 +180,17 @@ function StoreToday() {
       )}
       {/* (at its right, on the front: the zoom of the grids, or on Gallery its play) */}
       <span className="storebar__end">
-        {!at && face !== 'gallery' && <Zoom zoom={zoom} onZoom={zoomTo} />}
+        {!at && face === 'cinematic' && <Zoom zoom={cinema} onZoom={setCinema} of={CINEMA} />}
+        {!at && face === 'catalog' && <Zoom zoom={zoom} onZoom={zoomTo} />}
         {!at && face === 'gallery' && (
           <button type="button" className="storebar__play" aria-label="Play" onClick={play}>
             <Play size={15} fill="currentColor" strokeWidth={1.5} aria-hidden />
+          </button>
+        )}
+        {/* (while it plays in the window, where the browser gave no full screen, the same button is its Pause) */}
+        {at === PLAY && (
+          <button type="button" className="storebar__play" aria-label="Pause" onClick={() => frame.current?.go(null)}>
+            <Pause size={15} fill="currentColor" strokeWidth={1.5} aria-hidden />
           </button>
         )}
         <Balance />
@@ -184,7 +201,7 @@ function StoreToday() {
   return (
     // (a slideshow is the whole window, the bar over its picture: styles/apps.css, .storewin[data-show])
     <Window className="app storewin ownwin" data-look={ground} data-show={at?.startsWith('show-') || at === PLAY || undefined} lightsSize="large" lead={bar} body={{ className: 'storewin__body', id: PANEL }}>
-      {made && <StoreFrame ref={frame} room="art" title="Own" first={first && !isFace(first) ? `/vip/store/?k=art&p=${encodeURIComponent(first)}` : undefined} dress={{ face, look, per: perOf(zoom) }} onAt={(place) => setAt(place.product)} />}
+      {made && <StoreFrame ref={frame} room="art" title="Own" first={first && !isFace(first) ? `/vip/store/?k=art&p=${encodeURIComponent(first)}` : undefined} dress={{ face, look, per: face === 'cinematic' ? perOf(cinema, CINEMA) : perOf(zoom) }} onZoomBy={face === 'cinematic' && !at ? zoomBy : undefined} onAt={(place) => setAt(place.product)} />}
     </Window>
   )
 }

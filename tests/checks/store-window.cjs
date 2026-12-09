@@ -54,9 +54,10 @@ const check = (name, ok, detail = '') => {
         label: w.querySelector('.storebar__wallet')?.getAttribute('aria-label') ?? null,
       }
     }, WIN(app))
-  /** The product's button, back to its own word after “Added”, which it says for a moment once the thing is in the
-   * cart (Dom, 8 Dec: nothing opens, and the page that put it there says so at its own button: Product.tsx). */
-  const unAdded = (fr) => fr.locator('.ui-own .ui-btn[data-added]').first().waitFor({ state: 'detached', timeout: 5000 }).catch(() => {})
+  /** The product's button, back to its own word after “Added”, which it says once the thing is in the cart (Dom, 8 Dec:
+   * nothing opens, and the page that put it there says so at its own button: Product.tsx) until the pointer comes back
+   * over it (Dom, 9 Dec): lib.cjs, `unAdded`. */
+  const unAdded = A.unAdded
   /** Where the frame is, and whether what it shows is taller or wider than the window gives it. */
   const inFrame = (p, app) =>
     p.evaluate((W) => {
@@ -294,7 +295,9 @@ const check = (name, ok, detail = '') => {
     const next = artShelf.find((x) => x.top > artShelf[0].top)
     const down = next ? next.top - (artShelf[0].top + artShelf[0].tall) : null
     const across = first.length > 1 ? first[1].left - first[0].right : null
-    check('with no names between them the rows stand as near each other as the tiles of a row do', down !== null && across !== null && Math.abs(down - across) <= 1 && down <= 24, JSON.stringify({ down, across }))
+    // (Own opens one piece to a row since 9 Dec, each the window's full width, so a row has no air along it: the rows
+    // stand the air of a row apart, Mosaic.tsx's 20)
+    check('with no names between them the rows stand as near each other as the tiles of a row do', down !== null && Math.abs(down - (across ?? 20)) <= 1 && down <= 24, JSON.stringify({ down, across }))
   }
 
   // ---- a piece's page (Dom, 1 Dec, evening): its size under its name, and a slider, VIP | Acrylic | Museum, where
@@ -629,11 +632,10 @@ const check = (name, ok, detail = '') => {
   const tabsBefore = p.context().pages().length
   const cart = await A.buy(f)
   await p.waitForTimeout(600)
-  await unAdded(f)
   at = await inFrame(p, 'store')
   sums = await words(f)
   const stillOwn = await f.locator('.ui-own').first().evaluate(A.row)
-  check('“Own” puts the piece in the cart, and .VIP, opened from the count on its icon (Dom, 8 Dec), is the cart, in front (a window of the desk’s, no tab of the browser’s); the piece’s page behind is as it was, its row with “Own” again once its moment of “Added” is over, no field, no code, and nothing at all of points', (await front(p)) === 'myvip' && (await p.locator('.wf[data-open]').count()) === winsBefore + 1 && p.context().pages().length === tabsBefore && stillOwn.button === 'Own' && !stillOwn.pays && at.over <= 0 && at.wide <= 0 && (await f.locator('.co-head, .co-code, .ui-promo, section.ui-col input:not([type=range])').count()) === 0 && !/points?\b|\bpts\b|code or referral/i.test(sums), JSON.stringify({ stillOwn, at }))
+  check('“Own” puts the piece in the cart, and .VIP, opened from the count on its icon (Dom, 8 Dec), is the cart, in front (a window of the desk’s, no tab of the browser’s); the piece’s page behind is as it was, its row saying “Added” still, as the pointer has not come back over it (Dom, 9 Dec), no field, no code, and nothing at all of points', (await front(p)) === 'myvip' && (await p.locator('.wf[data-open]').count()) === winsBefore + 1 && p.context().pages().length === tabsBefore && stillOwn.button === 'Added' && !stillOwn.pays && at.over <= 0 && at.wide <= 0 && (await f.locator('.co-head, .co-code, .ui-promo, section.ui-col input:not([type=range])').count()) === 0 && !/points?\b|\bpts\b|code or referral/i.test(sums), JSON.stringify({ stillOwn, at }))
   const bagged = (await cart.locator('.cx').evaluate(A.checkout)).lines
   await A.toCheckout(cart)
   let co = { ...(await cart.locator('.cx').evaluate(A.checkout)), lines: bagged }
@@ -828,14 +830,13 @@ const check = (name, ok, detail = '') => {
   // the address they have on file, a part to each field
   const bookCart = await A.buy(k)
   await p.waitForTimeout(600)
-  await unAdded(k)
   bookRow = await k.locator('.ui-own').first().evaluate(A.row)
   // (the cart page first, with its sums, then Check Out, the form: Dom, 8 Dec)
   const bookSums = (await bookCart.locator('.cx').evaluate(A.checkout)).sums
   await A.toCheckout(bookCart)
   const bookCo = { ...(await bookCart.locator('.cx').evaluate(A.checkout)), sums: bookSums }
   const bookAsks = bookCo.fields.filter((x) => !['cardnumber', 'exp-date', 'cvc'].includes(x.name)).map((x) => x.has).join(' | ')
-  check('“Buy” puts the book in the cart, and .VIP, opened from the count on its icon, is the cart; the book’s row is as it was, with nothing to fill in', (await front(p)) === 'myvip' && bookRow.button === 'Buy' && !bookRow.pays && (await k.locator('section.ui-col input').count()) === 0, JSON.stringify(bookRow))
+  check('“Buy” puts the book in the cart, and .VIP, opened from the count on its icon, is the cart; the book’s row is as it was, its button saying “Added” still (the pointer has not come back over it: Dom, 9 Dec), with nothing to fill in', (await front(p)) === 'myvip' && bookRow.button === 'Added' && !bookRow.pays && (await k.locator('section.ui-col input').count()) === 0, JSON.stringify(bookRow))
   check('the cart begins with their email and the address they have on file, for $105 ($100 and $5 to send it)', bookAsks === 'riley@example.test | Riley Chen | United States | 1 Example St |  | San Francisco | 94110 | California' && bookCo.button.says === 'Pay $105.00' && bookCo.sums.Shipping === '$5.00', JSON.stringify({ bookAsks, button: bookCo.button }))
   await A.card(bookCart)
   // (.VIP, which the cart is in, goes back to the page behind its cog, where it was; and Read is brought to the front)
@@ -1258,13 +1259,12 @@ const check = (name, ok, detail = '') => {
   await A.slideTo(f, 'Acrylic')
   const lpCart = await A.buy(f)
   await p.waitForTimeout(600)
-  await unAdded(f)
   const free = await words(f)
   const lpRow = await f.locator('.ui-own').first().evaluate(A.row)
   const lpCo = await lpCart.locator('.cx').evaluate(A.checkout)
   // (no code or referral email is entered at all since Dom's second page of 2 Dec: "Fine to kill the add a code thingy
   // entirely". The store's rules and server keep them, and store/tests/run.mjs holds them there)
-  check('an LP pays what a piece costs, as anyone does: “Own” puts it in the cart at $150, with nothing taken off for points, no slider, and no line for a code or a referral email', lpRow.button === 'Own' && !lpRow.pays && /\| \$150 · Available now \| Own$/.test(free) && lpCo.lines.at(-1)?.price === '$150.00' && !/points?\b|\bpts\b|code or referral/i.test(JSON.stringify(lpCo)), JSON.stringify({ free: free.slice(-120), lines: lpCo.lines }))
+  check('an LP pays what a piece costs, as anyone does: “Own” puts it in the cart at $150, with nothing taken off for points, no slider, and no line for a code or a referral email', lpRow.button === 'Added' && !lpRow.pays && /\| \$150 · Available now \| Added \| Added to your cart in \.VIP$/.test(free) && lpCo.lines.at(-1)?.price === '$150.00' && !/points?\b|\bpts\b|code or referral/i.test(JSON.stringify(lpCo)), JSON.stringify({ free: free.slice(-120), lines: lpCo.lines }))
   await p.evaluate(() => localStorage.removeItem('shrug:cart.v1'))
   await p.locator(`${WIN('myvip')} button[aria-label^="Close"]`).click({ force: true }); await p.waitForTimeout(600)
   check('with the cart closed, Own’s bar still has the way back to the shelf, “‹ Own”', (await bar(p, 'store')).back === 'Back to Own' && (await bar(p, 'store')).name === null, JSON.stringify(await bar(p, 'store')))
@@ -2035,6 +2035,8 @@ const check = (name, ok, detail = '') => {
     const zt = A.keeping(await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty&open=artstore' }))
     const zp = zt.page
     const zf = frameOf(zp, 'store')
+    // (Messages' replies come down at the screen's top right, over Own's bar where its zoom is: not what is held here)
+    await zp.addStyleTag({ content: '.notify { display: none !important; }' })
     await zf.locator('.ui-prod').first().waitFor({ timeout: 30000 })
     await zp.waitForTimeout(700)
     /** How many tiles stand on each row of the face's grid, the last (which may be short) left out. */
@@ -2044,17 +2046,77 @@ const check = (name, ok, detail = '') => {
     const said = async () => ({ name: await zoom.getAttribute('aria-label'), text: await zoom.getAttribute('aria-valuetext'), value: Number(await zoom.inputValue()) })
     const placed = await zp.evaluate((W) => { const w = document.querySelector(W); const bar = w.querySelector('.ss-window__bar').getBoundingClientRect(); const z = w.querySelector('.ownzoom')?.getBoundingClientRect(); const parts = w.querySelector('.storeparts').getBoundingClientRect(); const glyphs = [...(w.querySelectorAll('.ownzoom svg') ?? [])].map((g) => Math.round(g.getBoundingClientRect().width)); return z ? { right: Math.round(bar.right - z.right), afterParts: z.left > parts.right, inBar: z.top >= bar.top && z.bottom <= bar.bottom, glyphs } : null }, WIN('store'))
     check('Own’s bar has the zoom at its right on Cinematic, after the control of three parts: a slider with a smaller picture at its left end and a larger at its right, as the Mac’s Photos has', !!placed && placed.right < 60 && placed.afterParts && placed.inBar && placed.glyphs.length === 2 && placed.glyphs[0] < placed.glyphs[1], JSON.stringify(placed))
-    const first = { rows: await rows(), said: await said() }
+    /** Cinematic's tiles have come to rest (Mosaic.tsx glides them). */
+    const settled = async () => (await zp.waitForTimeout(120), await zf.locator('.ui-mosaic:not([data-zooming])').waitFor({ timeout: 5000 }).catch(() => {}))
+    /** How much narrower than the window each of the first tiles is. */
+    const short = () => zf.locator('.ui-shop').evaluate((ol) => { const w = ol.getBoundingClientRect().width; return [...ol.children].slice(0, 6).map((li) => Math.round(w - li.getBoundingClientRect().width)) })
+    const first = { rows: await rows(), said: await said(), short: await short() }
     await zoom.focus()
-    await zp.keyboard.press('End')
-    await zp.waitForTimeout(600)
-    const cinIn = { rows: await rows(), said: await said() }
     await zp.keyboard.press('Home')
-    await zp.waitForTimeout(600)
+    await settled()
     const cinOut = { rows: await rows(), said: await said() }
-    check('all the way in, Cinematic has about two pieces on a row, and the zoom says so; all the way out, many (about eight); it opens between the two', first.said.name === 'Zoom' && first.said.value > 20 && first.said.value < 80 && cinIn.said.value === 100 && cinIn.said.text === '2 on a row' && mean(cinIn.rows) >= 1.6 && mean(cinIn.rows) <= 2.6 && Math.max(...cinIn.rows) <= 3 && cinOut.said.value === 0 && cinOut.said.text === '8 on a row' && mean(cinOut.rows) >= 6 && mean(first.rows) > mean(cinIn.rows) && mean(first.rows) < mean(cinOut.rows), JSON.stringify({ first, cinIn, cinOut }))
+    await zp.keyboard.press('End')
+    await settled()
+    const cinIn = { rows: await rows(), said: await said(), short: await short() }
+    check('Cinematic opens all the way in, one piece on a row, each the full width of the window (Dom, 9 Dec: "should start with the images being full width"), and the zoom says so; all the way out, many (about eight); back in, full width again', first.said.name === 'Zoom' && first.said.value === 100 && first.said.text === '1 on a row' && first.rows.length > 1 && first.rows.every((n) => n === 1) && first.short.every((d) => Math.abs(d) <= 1) && cinOut.said.value === 0 && cinOut.said.text === '8 on a row' && mean(cinOut.rows) >= 6 && cinIn.said.value === 100 && cinIn.short.every((d) => Math.abs(d) <= 1), JSON.stringify({ first, cinOut, cinIn }))
+    // ---- fluid (Dom, 9 Dec: "The zoom in/out on cinematic needs to be more fluid"): the knob dragged from in to out,
+    // every frame of the tiles is watched. A tile never jumps (no frame moves or sizes one by more than a fifth of the
+    // window's width), the slider stands at many places and not at a few steps, and nothing but the tiles is laid out
+    await zf.locator('.ui-shop').evaluate((ol) => {
+      const seen = (window.__frames = [])
+      const tiles = [...ol.children]
+      const look = () => {
+        seen.push(tiles.map((li) => { const r = li.getBoundingClientRect(); return [r.left, r.top, r.width] }))
+        if (seen.length < 400) requestAnimationFrame(look)
+      }
+      requestAnimationFrame(look)
+    })
+    const knob = await zoom.boundingBox()
+    const values = new Set()
+    await zp.mouse.move(knob.x + knob.width - 3, knob.y + knob.height / 2)
+    await zp.mouse.down()
+    for (let n = 1; n <= 40; n++) {
+      await zp.mouse.move(knob.x + knob.width - 3 - (knob.width - 6) * (n / 40), knob.y + knob.height / 2)
+      values.add(await zoom.inputValue())
+      await zp.waitForTimeout(16)
+    }
+    await zp.mouse.up()
+    await settled()
+    const glide = await zf.locator('.ui-shop').evaluate((ol) => {
+      const seen = window.__frames
+      const wide = ol.getBoundingClientRect().width
+      let most = 0
+      let between = 0
+      // (a tile on the screen in both frames: one far off it, above the piece the zoom is about, goes a long way at
+      // once, as it should, and is not seen)
+      const shown = (r) => r[1] < innerHeight && r[1] + 40 > 0
+      for (let f = 1; f < seen.length; f++)
+        seen[f].forEach((now, t) => {
+          const was = seen[f - 1][t]
+          if (!shown(now) || !shown(was)) return
+          const by = Math.max(Math.abs(now[0] - was[0]), Math.abs(now[1] - was[1]), Math.abs(now[2] - was[2]))
+          most = Math.max(most, by)
+          if (by > 0.5) between++
+        })
+      return { frames: seen.length, most: Math.round(most), share: Math.round((most / wide) * 100) / 100, between }
+    })
+    const outAgain = await said()
+    check('…and it is fluid: dragged from in to out, the knob stands at many places, not steps, and the pieces glide there: no tile on the screen moves or changes size by more than three tenths of the window in any frame (a row’s worth at once was what it did), and they are seen in between', values.size >= 20 && outAgain.value < 2 && glide.frames > 30 && glide.share <= 0.3 && glide.between > 50, JSON.stringify({ values: values.size, outAgain, glide }))
+    // (a pinch, which a Mac's trackpad gives as the wheel with Control held, zooms too: it moves the slider in the bar)
+    const over = await zf.locator('.ui-mosaic').boundingBox()
+    await zp.mouse.move(over.x + over.width / 2, Math.min(over.y + 200, over.y + over.height / 2))
+    await zp.keyboard.down('Control')
+    for (let n = 0; n < 8; n++) (await zp.mouse.wheel(0, -20), await zp.waitForTimeout(20))
+    await zp.keyboard.up('Control')
+    await settled()
+    const pinched = await said()
+    check('a pinch (the wheel with Control held) over the pieces zooms in: the slider in the bar follows it', pinched.value > outAgain.value + 30, JSON.stringify({ outAgain, pinched }))
     await zp.locator(`${WIN('store')} [role=tab]`, { hasText: 'Catalog' }).click()
     await zf.locator('.ui-shop.catalog').waitFor({ timeout: 10000 })
+    await zp.waitForTimeout(600)
+    const catFirst = { rows: await rows(), said: await said() }
+    await zoom.focus()
+    await zp.keyboard.press('Home')
     await zp.waitForTimeout(600)
     const catOut = await rows()
     await zoom.focus()
@@ -2069,7 +2131,7 @@ const check = (name, ok, detail = '') => {
     await zp.keyboard.press('ArrowLeft')
     await zp.waitForTimeout(400)
     const stepped = await said()
-    check('Catalog follows it too: eight on every row all the way out, two all the way in; pressed half way along its track it goes there (four on a row), and an arrow key moves it a step at a time', catOut.length > 1 && catOut.every((n) => n === 8) && catIn.length > 1 && catIn.every((n) => n === 2) && Math.abs(catMid.said.value - 50) <= 4 && catMid.rows.every((n) => n === 4) && stepped.value === catMid.said.value - 1, JSON.stringify({ catOut, catIn, catMid, stepped }))
+    check('Catalog has its own zoom, opening at four on a row as before (Cinematic’s is not it): eight on every row all the way out, two all the way in; pressed half way along its track it goes there (four on a row), and an arrow key moves it a step at a time', catFirst.said.text === '4 on a row' && catFirst.rows.every((n) => n === 4) && catOut.length > 1 && catOut.every((n) => n === 8) && catIn.length > 1 && catIn.every((n) => n === 2) && Math.abs(catMid.said.value - 50) <= 4 && catMid.rows.every((n) => n === 4) && stepped.value === catMid.said.value - 1, JSON.stringify({ catFirst, catOut, catIn, catMid, stepped }))
     // (kept: the window is opened afresh, on Catalog, and it is where it was left)
     await zp.reload({ waitUntil: 'load' })
     await zp.goto(BASE + '?still&empty&open=artstore&at=catalog', { waitUntil: 'load' })
@@ -2077,6 +2139,11 @@ const check = (name, ok, detail = '') => {
     await zp.waitForTimeout(700)
     const kept = { rows: await rows(), said: await said() }
     check('…and where it is set is kept: after a reload it is where it was left, and Catalog is set out so', kept.said.value === stepped.value && kept.rows.every((n) => n === Math.round(8 * Math.pow(0.25, stepped.value / 100))), JSON.stringify({ kept, stepped }))
+    await zp.locator(`${WIN('store')} [role=tab]`, { hasText: 'Cinematic' }).click()
+    await zf.locator('.ui-mosaic .ui-prod').first().waitFor({ timeout: 10000 })
+    await zp.waitForTimeout(600)
+    const cinAgain = await said()
+    check('…and Cinematic’s is not kept: it opens full width again, each time', cinAgain.value === 100 && cinAgain.text === '1 on a row', JSON.stringify(cinAgain))
     // ---- square corners: every photograph of a piece, and only those
     const radius = (sel) => zf.locator(sel).first().evaluate((el) => getComputedStyle(el).borderTopLeftRadius).catch(() => null)
     const catalogTile = await radius('.ui-prod-pic')
@@ -2098,28 +2165,87 @@ const check = (name, ok, detail = '') => {
     await zp.goto(BASE + '?still&empty&open=artstore&at=gallery', { waitUntil: 'load' })
     await zf.locator('.ui-wall .ui-hung').first().waitFor({ timeout: 30000 })
     await zp.waitForTimeout(700)
-    await zp.locator(`${WIN('store')} .storebar__play`).click()
-    await zf.locator('.ui-play img').first().waitFor({ timeout: 10000 })
+    const onWall = await zf.locator('.ui-wall .ui-hung').count()
+    // (walked along the wall a little first, by the keyboard: the play begins there, and is put away where it got to)
+    await zf.locator('.ui-wall__row a[tabindex="0"]').focus()
+    for (let n = 0; n < 5; n++) (await zp.keyboard.press('ArrowRight'), await zp.waitForTimeout(150))
     await zp.waitForTimeout(600)
-    const playing = () => zp.evaluate((W) => { const f = document.querySelector(`${W} iframe.storewin__frame`); const d = f.contentDocument; const show = d.querySelector('.ui-play'); const img = show?.querySelector('.ui-show__pic img'); return { full: document.fullscreenElement === f, show: !!document.querySelector(`${W} .ss-window[data-show], ${W}.ss-window[data-show]`), at: show ? Number(show.getAttribute('data-at')) : null, name: show?.querySelector('.ui-show__name h1')?.textContent ?? null, whole: !!img?.hasAttribute('data-whole'), src: img?.getAttribute('src')?.split('/').pop() ?? null, button: show?.querySelector('.ui-play__go')?.getAttribute('aria-label') ?? null, cover: img ? getComputedStyle(img).objectFit : null, wall: !!d.querySelector('.ui-wall') } }, WIN('store'))
+    const walked = Number(await zf.locator('.ui-wall__row').getAttribute('data-at'))
+    await zp.locator(`${WIN('store')} .storebar__play`).click()
+    await zf.locator('.ui-wall[data-playing] .ui-hung').first().waitFor({ timeout: 10000 })
+    await zp.waitForTimeout(600)
+    const playing = () => zp.evaluate((W) => {
+      const f = document.querySelector(`${W} iframe.storewin__frame`)
+      const d = f.contentDocument
+      const wall = d.querySelector('.ui-wall')
+      const row = d.querySelector('.ui-wall__row')
+      const hung = [...d.querySelectorAll('.ui-wall__track .ui-hung')]
+      const seen = hung.filter((li) => { const r = li.getBoundingClientRect(); return r.right > 0 && r.left < row.clientWidth })
+      return { full: document.fullscreenElement === f, show: !!document.querySelector(`${W} .ss-window[data-show], ${W}.ss-window[data-show]`), playing: !!wall?.hasAttribute('data-playing'), tall: Math.round(row?.getBoundingClientRect().height ?? 0), screen: innerHeight, x: hung[0] ? hung[0].getBoundingClientRect().left : null, frames: [...new Set(hung.map((li) => li.dataset.frame))].sort().join(), seen: seen.length, links: wall?.querySelectorAll('a').length ?? null, slides: d.querySelectorAll('.ui-show').length, button: wall?.querySelector('.ui-wall__stop')?.getAttribute('aria-label') ?? null, wall: !!wall }
+    }, WIN('store'))
     const p0 = await playing()
-    await zp.waitForTimeout(5600)
+    await zp.waitForTimeout(2000)
     const p1 = await playing()
-    check('Gallery’s play puts Own full screen and plays the pieces’ full-screen pictures one after another by itself, a few seconds each (none of the studio shots on a plain ground)', (p0.full || p0.show) && p0.at === 0 && !!p0.name && !p0.whole && p0.cover === 'cover' && p0.button === 'Pause' && p1.at === 1 && !p1.whole && p1.src !== p0.src, JSON.stringify({ p0, p1 }))
-    await zf.locator('.ui-play__go').click()
-    await zp.waitForTimeout(5800)
+    const went = p0.x - p1.x
+    check('Gallery’s play puts the wall itself full screen (Dom, 9 Dec: "should play the gallery (the screen we\'re looking at) full screen, rather than the full screen images"): the same framed pieces, filling the screen’s height, no slideshow, nothing to press on it but its Pause', (p0.full || p0.show) && p0.playing && p0.slides === 0 && p0.links === 0 && p0.frames === 'black,pale,wood' && p0.seen >= 3 && (!p0.full || Math.abs(p0.tall - p0.screen) <= 2) && p0.button === 'Pause' && onWall > 0, JSON.stringify({ p0, onWall }))
+    check('…and it goes by on its own, gently: some tens of pixels a second', went > 20 && went < 300, JSON.stringify({ x0: p0.x, x1: p1.x, went }))
+    await zf.locator('.ui-wall__stop').click()
+    await zp.waitForTimeout(1200)
     const p2 = await playing()
-    await zf.locator('.ui-round.next').click()
-    await zp.waitForTimeout(400)
-    const p3 = await playing()
-    check('its pause holds it where it is (the button says Play then), and its arrows still turn it', p2.at === 1 && p2.button === 'Play' && p3.at === 2, JSON.stringify({ p2, p3 }))
+    const barPaused = await zp.evaluate((W) => ({ play: document.querySelector(`${W} .storebar__play`)?.getAttribute('aria-label') ?? null, on: document.querySelector(`${W} .storeparts [aria-selected=true]`)?.textContent ?? null }), WIN('store'))
+    const still = await zf.locator('.ui-wall__row').evaluate((row) => ({ left: Math.round(row.scrollLeft), at: Number(row.dataset.at), drifting: row.hasAttribute('data-drifting') }))
+    check('its Pause puts it away: out of full screen, back on Gallery’s wall in the window where the play had got to (it began at the piece the window was at, and went on a little), still, with its play button', !p2.full && !p2.show && !p2.playing && p2.wall && barPaused.play === 'Play' && barPaused.on === 'Gallery' && !still.drifting && walked === 5 && still.at >= walked && still.at <= walked + 3 && still.left > 0, JSON.stringify({ p2, barPaused, walked, still }))
+    await zp.locator(`${WIN('store')} .storebar__play`).click()
+    await zf.locator('.ui-wall[data-playing]').waitFor({ timeout: 10000 })
+    await zp.waitForTimeout(800)
     await zp.keyboard.press('Escape')
     await zp.waitForTimeout(1200)
     const p4 = await playing()
     const barAfter = await zp.evaluate((W) => ({ play: !!document.querySelector(`${W} .storebar__play`), on: document.querySelector(`${W} .storeparts [aria-selected=true]`)?.textContent ?? null }), WIN('store'))
-    check('Escape puts it away: out of full screen, back on Gallery’s wall, with its play button', !p4.full && !p4.show && p4.at === null && p4.wall && barAfter.play && barAfter.on === 'Gallery', JSON.stringify({ p4, barAfter }))
+    check('Escape puts it away too: out of full screen, back on Gallery’s wall, with its play button', !p4.full && !p4.show && !p4.playing && p4.wall && barAfter.play && barAfter.on === 'Gallery', JSON.stringify({ p4, barAfter }))
     check('nothing went wrong on the way (Own’s zoom, corners and play)', !A.wrong(zt).length, A.wrong(zt).join(' | '))
     await zt.ctx.close()
+  }
+
+  // ==== "Added" sticks (Dom, 9 Dec: "The 'added' button should stick until I re-hover over the button. It should also
+  // change colour to an 'added' state (opacity change)"): a piece's Own, pressed, says "Added" at half strength until
+  // the pointer leaves it and comes back over it, or the keyboard leaves it and comes back to it. In both looks
+  for (const look of ['dark', 'light']) {
+    const at = await A.open(browser, { device: 'desktop', base: BASE, goto: false })
+    await at.ctx.addInitScript((l) => localStorage.setItem('shrug:appearance.v1', l), look)
+    const ap = at.page
+    await ap.goto(BASE + '?still&empty&open=artstore&at=show-art-3', { waitUntil: 'load' })
+    const af = frameOf(ap, 'store')
+    await af.locator('.ui-show .ui-btn').first().click({ timeout: 30000 })
+    const own = af.locator('.ui-own .ui-btn').first()
+    await own.waitFor({ timeout: 20000 })
+    await ap.waitForTimeout(600)
+    const btn = () => own.evaluate((b) => ({ says: b.textContent.trim(), added: b.hasAttribute('data-added'), opacity: Math.round(Number(getComputedStyle(b).opacity) * 100) / 100, page: document.documentElement.dataset.look ?? 'dark' }))
+    const before = await btn()
+    await own.click()
+    await ap.waitForTimeout(400)
+    const pressed = await btn()
+    await af.locator('.ui-name h1').hover()
+    await ap.waitForTimeout(2600)
+    const away = await btn()
+    await own.hover()
+    await ap.waitForTimeout(500)
+    const back = await btn()
+    check(`(${look}) Own, pressed, says “Added” at half strength, and still does seconds later with the pointer gone from it; the pointer back over it, it is Own again, at full strength`, before.page === look && before.says === 'Own' && before.opacity === 1 && pressed.says === 'Added' && pressed.added && away.says === 'Added' && away.added && away.opacity === 0.5 && back.says === 'Own' && !back.added && back.opacity === 1, JSON.stringify({ before, pressed, away, back }))
+    // (by the keyboard: pressed with Enter, it says Added; Tab away and back to it, and it is Own again)
+    await own.focus()
+    await ap.keyboard.press('Enter')
+    await ap.waitForTimeout(300)
+    const keyed = await btn()
+    await ap.keyboard.press('Tab')
+    await ap.waitForTimeout(200)
+    const tabbed = await btn()
+    await ap.keyboard.press('Shift+Tab')
+    await ap.waitForTimeout(400)
+    const returned = await btn()
+    check(`(${look}) …and by the keyboard: Added until the keyboard leaves the button and comes back to it`, keyed.says === 'Added' && tabbed.says === 'Added' && returned.says === 'Own', JSON.stringify({ keyed, tabbed, returned }))
+    check(`(${look}) nothing went wrong on the way (Added)`, !A.wrong(at).length, A.wrong(at).join(' | '))
+    await at.ctx.close()
   }
 
   // ==== Gallery's drift (Dom, 2 Dec, after Apple's Photo Wall): none for someone who has asked for less motion, and

@@ -47,6 +47,11 @@ export const CHECKOUT = 'checkout'
 /** What is being bought: which product, in which colour, and how many (a book can be bought several at once). */
 export const buying = createStore<{ id: string; option: string; count: number } | null>(null)
 
+/** What was last put in the cart from the tray, by its id: its page's button says "Added", quieter, until the page
+ * is left (Dom, 9 Dec: "The 'added' button should stick until I re-hover over the button. It should also change colour
+ * to an 'added' state (opacity change)". A phone has no hover, so leaving the page is what puts it back: Product.tsx). */
+export const addedHere = createStore<string | null>(null)
+
 /** Brings checkout up for a product, over the app in front. */
 export function checkOut(product: Pick<Product, 'id'>, option = '', count = 1) {
   // (counted, os/shop.ts: a checkout begun)
@@ -69,7 +74,7 @@ function Checkout({ product, shop, visiting, option, count: asked }: { product: 
     const away = setTimeout(() => closeSheet(), 900)
     return () => clearTimeout(away)
   }, [putIn])
-  const added = () => (haptic(), setPutIn(true))
+  const added = () => (haptic(), setPutIn(true), addedHere.set(product.id))
   /** So many of it, at its own price. */
   const whole = times(product, many ? count : 1)
   // (a code or a referral email is entered nowhere any more: Dom, 2 Dec, "Fine to kill the add a code thingy
