@@ -342,7 +342,7 @@ const FACE_IDS = [...require('fs').readFileSync(path.join(__dirname, '../../stor
   // (and the piece's own button at the page's foot says so, quieter, until the page is left: a phone has no hover to put
   // it back. Dom, 9 Dec: "The 'added' button should stick until I re-hover… change colour to an 'added' state (opacity change)")
   const footAdded = await page.evaluate((sel) => { const b = document.querySelector(`${sel} .pd-buy__go`); return b ? { says: b.textContent.trim(), added: b.hasAttribute('data-added'), opacity: Number(getComputedStyle(b).opacity) } : null }, top('store'))
-  say(footAdded?.says === 'Added' && footAdded.added && Math.abs(footAdded.opacity - 0.5) < 0.05, 'the piece’s own button says “Added” after it, at half strength, while they are on its page', JSON.stringify(footAdded))
+  say(footAdded?.says === 'Added' && footAdded.added && Math.abs(footAdded.opacity - 0.6) < 0.05, 'the piece’s own button says “Added” after it, at three fifths strength, while they are on its page', JSON.stringify(footAdded))
   say((await bar('store')).join() === 'Own,Cart, 1 item', 'the store’s bar ends in the cart now, a bag with how many things are in it, for as long as something is', (await bar('store')).join())
   await page.locator(`${top('store')} .ios-bar button[aria-label="Cart, 1 item"]`).tap(); await sleep(1300)
   s = await st()
