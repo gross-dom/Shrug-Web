@@ -551,6 +551,24 @@ exports.openCart = async (page) => {
   await exports.cartOf(page).locator('.cx-item').first().waitFor({ timeout: 20000 })
   await page.waitForSelector('.wf[data-app="myvip"][data-open]:not([data-phase])', { timeout: 10000 }).catch(() => {})
 }
+/** My Profile (src/apps/Profile.tsx): what was behind .VIP's cog until Dom's note of 9 Dec ("Remove the cog from My
+ * VIP and design it as a simple modal like how we designed 'about shrug', and put it into the dropdown below dom ->
+ * below 'edit name and picture', call it 'My Profile'"), a window of its own. Opened from that row of the menu under
+ * the person's name (where it is not open already), it gives back what it says once the store has answered, its
+ * lines joined by " | ": their name, what kind of member, Email, Member since, Orders (each with when, what was paid
+ * and where it stands) and Shipping Address. */
+exports.PROFILE = '.wf[data-app="profile"]'
+exports.profile = async (page) => {
+  if (!(await page.locator(`${exports.PROFILE}[data-open]`).count())) {
+    if (!(await page.locator('.account__menu').count())) await page.locator('.menubar__login').click()
+    await page.locator('.account__menu .account__row', { hasText: 'My Profile' }).click()
+    await page.waitForSelector(`${exports.PROFILE}[data-open]`, { timeout: 10000 })
+  }
+  await page.waitForFunction((W) => !!document.querySelector(`${W} .profile__ship`) && !document.querySelector(`${W} [aria-busy]`), exports.PROFILE, { timeout: 20000 })
+  await page.waitForTimeout(300)
+  // (their picture first, which is an emoji for some, is not read as words)
+  return page.evaluate((W) => { const w = document.querySelector(W); const face = w.querySelector('.profile__face')?.innerText.trim() ?? ''; const all = w.innerText.trim(); return (face && all.startsWith(face) ? all.slice(face.length) : all).trim().replace(/\s*\n\s*/g, ' | ') }, exports.PROFILE)
+}
 /** From the cart page, "Check Out" (Dom, 8 Dec: "Check out takes you to the previously designed right side of the
  * page"): the form, where the card is taken. `cart` is the cart's frame. */
 exports.toCheckout = async (cart) => {
@@ -647,12 +665,14 @@ exports.checkout = (main) => {
     head: text(main.querySelector('.cx-bag__head')),
     // (the step is the page's own class: the page may be what was handed in, or hold it)
     step: main.closest('.cx--bag') || main.querySelector('.cx--bag') ? 'bag' : main.closest('.cx--form') || main.querySelector('.cx--form') ? 'checkout' : main.closest('.cx--done') || main.querySelector('.cx-done') ? 'done' : null,
-    goes: [...main.querySelectorAll('.cx-bag__go > *')].map((el) => el.querySelector('apple-pay-button') ? `Apple Pay ${el.querySelector('apple-pay-button').getAttribute('type')}` : el.getAttribute('aria-label') ?? el.textContent.trim()),
+    // (Apple Pay's button by its kind, whether it is Apple's own element, where the browser has Apple Pay, or the same
+    // button drawn by the store, where it has not, as Chromium has not: store/src/Pay.tsx, `hasApplePay`)
+    goes: [...main.querySelectorAll('.cx-bag__go > *')].map((el) => el.matches('.pay-apple') ? `Apple Pay ${el.dataset.kind}` : el.getAttribute('aria-label') ?? el.textContent.trim()),
     back: text(main.querySelector('.cx-back')),
     sums: Object.fromEntries([...main.querySelectorAll('.cx-sums > div')].map((row) => [text(row.querySelector('dt')), text(row.querySelector('dd'))])),
     totalStronger: (() => { const t = main.querySelector('.cx-sums .cx-total dt'); const s = main.querySelector('.cx-sums > div:first-child dt'); return !!t && !!s && Number(getComputedStyle(t).fontWeight) > Number(getComputedStyle(s).fontWeight) })(),
     columns: sum && pay ? (pay.left >= sum.right - 1 ? 'side by side' : pay.top >= sum.bottom - 1 ? 'summary first' : 'overlapping') : null,
-    apple: apple ? { says: apple.getAttribute('aria-label'), type: apple.querySelector('apple-pay-button')?.getAttribute('type') ?? null, wide: Math.round(apple.getBoundingClientRect().width), formWide: Math.round(pay?.width ?? 0), first: main.querySelector('.cx-pay')?.firstElementChild?.contains(apple) ?? false } : null,
+    apple: apple ? { says: apple.getAttribute('aria-label'), type: apple.dataset.kind ?? null, is: apple.dataset.is ?? null, wide: Math.round(apple.getBoundingClientRect().width), formWide: Math.round(pay?.width ?? 0), first: main.querySelector('.cx-pay')?.firstElementChild?.contains(apple) ?? false } : null,
     or: text(main.querySelector('.cx-or')),
     heads: [...main.querySelectorAll('.cx-pay .cx-head, .cx-pay .cx-label')].filter(shown).map((el) => el.textContent.trim()),
     fields: [...main.querySelectorAll('.cx-pay input:not([type=checkbox]):not([tabindex="-1"]), .cx-pay select')].filter(shown).map((el) => ({

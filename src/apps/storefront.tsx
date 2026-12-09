@@ -5,8 +5,8 @@ import { PointsMark } from '../../store/src/brand'
 import type { Desk, Dress, Room, StoreInWindow } from '../../store/src/desk'
 import { account, askLogIn, refreshAccount } from '../os/account'
 import type { AppId } from '../os/apps'
-import { knock, SETTINGS_PAGE } from '../os/doors'
 import { launchApp } from '../os/launch'
+import { openProfile } from './Profile'
 import { checkingOut, lastAnswer, loadShop, looked } from '../os/shop'
 import { useStore } from '../os/store'
 import { focusApp, wm } from '../os/wm'
@@ -60,10 +60,10 @@ const desk: Desk = {
     if (place.product && room !== 'yours') looked(place.product, room)
     ;(host ? hosts[host] : rooms[room])?.at(place)
   },
-  // (My VIP, asked for from a store's receipt, "View in My VIP", opens on what is theirs, where the order is:
-  // the page behind its cog. Opened from the Dock it is its own store: apps/MyVip.tsx. Dom, 1 Dec)
+  // (My VIP, asked for from a store's receipt, "View in My VIP", is what is theirs, where the order is: My Profile
+  // since Dom's note of 9 Dec, where it was the page behind .VIP's cog. apps/Profile.tsx)
   // (a phone's My VIP is a screen of the phone's own, and has no such door)
-  open: (room) => (room === 'yours' && !wm.get().compact && knock('myvip', SETTINGS_PAGE), launchApp(APP_OF[room])),
+  open: (room) => (room === 'yours' && !wm.get().compact ? openProfile() : launchApp(APP_OF[room])),
   get phone() {
     return wm.get().compact
   },
@@ -99,17 +99,16 @@ const desk: Desk = {
   // paid as themselves, wherever their receipt went and whoever .VIP was being looked at as: it is themselves
   // again, where their order is (Dom, 3 Dec, of who .VIP is viewing as after checking out. Until then .VIP was
   // left looking as the address typed in Email, which for someone logged in is only where the receipt goes).
-  // With `open`, "Go to my VIP": .VIP's window on what is theirs, behind its cog, where the order is (it was its
-  // Read part until 8 Dec, when .VIP stopped showing the stores' things: Dom, "No longer browse products inside the
-  // VIP app"). Their payment has logged them in, so the cog is theirs
+  // With `open`, "Go to my VIP": what is theirs, where the order is, which is My Profile (apps/Profile.tsx: Dom, 9
+  // Dec, where it was what was behind .VIP's cog, and until 8 Dec .VIP's Read part). Their payment has logged them in,
+  // so it is theirs; .VIP is left at its front
   viewAs: (email, open) => {
     const now = account.get()
     if (now.status === 'member') lookAs(null)
     else giveAddress(email)
     if (open) {
       cartStep.set('bag')
-      knock('myvip', SETTINGS_PAGE)
-      launchApp('myvip')
+      openProfile()
     }
   },
   // (what the desk already has of the store: a frame's pages are first drawn from it, and ask again themselves)

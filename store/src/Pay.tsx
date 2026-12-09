@@ -88,6 +88,8 @@ const WHY: Record<string, string> = {
   anon: 'Something in your cart is for members. Log in, or remove it, and try again.',
   option: 'Something in your cart isn’t available now. Remove it and try again.',
   cart: 'Your cart can’t be paid for as it is. Remove something and try again.',
+  // (.VIP's cart has its Apple Pay button whatever the browser: one with no Apple Pay is told so when it is pressed)
+  wallet: 'Apple Pay isn’t available in this browser. Use Check Out, or open this page in Safari.',
 }
 const anEmail = (text: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text.trim())
 /** What is said when a payment or an order did not go through: plain words, and no more (nothing is said of what was or was not taken). */
@@ -157,9 +159,27 @@ export const appleButton = () =>
     document.head.append(script)
   }))
 
+/** Whether this browser has Apple Pay at all (Safari, and what is built on WebKit): only there does Apple's element
+ * draw anything. Elsewhere (Chrome) Apple's script hides its own element, and the mark on it is an image only
+ * Safari has, so that what was left was an empty capsule, or nothing (Dom, 9 Dec: "The check out with apple button
+ * is missing currently"). */
+export const hasApplePay = () => typeof window !== 'undefined' && 'ApplePaySession' in window
+
+/** Apple's logo, as Apple's own button sets it before "Pay". */
+export const AppleMark = ({ size = 15 }: { size?: number }) => (
+  <svg className="pay-apple__logo" width={Math.round(size * 0.814)} height={size} viewBox="0 0 814 1000" aria-hidden="true" focusable="false">
+    <path
+      fill="currentColor"
+      d="M788.1 340.9c-5.8 4.5-108.2 62.2-108.2 190.5 0 148.4 130.3 200.9 134.2 202.2-.6 3.2-20.7 71.9-68.7 141.9-42.8 61.6-87.5 123.1-155.5 123.1s-85.5-39.5-164-39.5c-76.5 0-103.7 40.8-165.9 40.8s-105.6-57-155.5-127C46.7 790.7 0 663 0 541.8c0-194.4 126.4-297.5 250.8-297.5 66.1 0 121.2 43.4 162.7 43.4 39.5 0 101.1-46 176.3-46 28.5 0 130.9 2.6 198.3 99.2zm-234-181.5c31.1-36.9 53.1-88.1 53.1-139.3 0-7.1-.6-14.3-1.9-20.1-50.6 1.9-110.8 33.7-147.1 75.8-28.5 32.4-55.1 83.6-55.1 135.5 0 7.8 1.3 15.6 1.9 18.1 3.2.6 8.4 1.3 13.6 1.3 45.4 0 102.5-30.4 135.5-71.3z"
+    />
+  </svg>
+)
+
 /** Apple Pay: Apple's own button, type "plain" (Apple's mark alone: Dom, 2 Dec, "The simple 'plain' option here
- * will work for the apple pay button"), or, where Apple's script cannot be had, a button of its shape and colour
- * that says "Apple Pay" in words. Until Apple's script has answered, the button's room is kept, in its colour.
+ * will work for the apple pay button"), where the browser has Apple Pay and Apple's script is had; anywhere else
+ * (Chrome, or where Apple's script cannot be had) the same button drawn here, in its shape and colours, with Apple's
+ * logo and "Pay" ("Check out with  Pay" for .VIP's cart), so that it is always there beside the card's button.
+ * Until Apple's script has answered, the button's room is kept, in its colour.
  *
  * The button a press and the keyboard reach is a wrapper of ours round Apple's element, and never the element:
  * in Chrome Apple's script sets `hidden`, `disabled` and `aria-hidden` on the element, takes it out of the tab
@@ -169,7 +189,7 @@ export const appleButton = () =>
  * wrapper itself), and the press is heard in the capture phase, on the way down, before anything inside can stop
  * it; Enter and Space on the wrapper press it too. */
 export function ApplePay({ dark, busy, onPress, kind = 'plain' }: { dark: boolean; busy: boolean; onPress: () => void; /** Apple's type of button: its mark alone, or "Check out with Apple Pay" (.VIP's cart: Dom, 8 Dec, "Check Out with Apple Pay and Check Out buttons"). */ kind?: 'plain' | 'check-out' }) {
-  const [is, setIs] = useState<'coming' | 'apple' | 'words'>(() => (typeof customElements !== 'undefined' && customElements.get('apple-pay-button') ? 'apple' : 'coming'))
+  const [is, setIs] = useState<'coming' | 'apple' | 'drawn'>(() => (!hasApplePay() ? 'drawn' : typeof customElements !== 'undefined' && customElements.get('apple-pay-button') ? 'apple' : 'coming'))
   const wrap = useRef<HTMLSpanElement>(null)
   /** Apple's element: inert, so that nothing inside it (Apple's own button, in its shadow root) can be reached by the
    * keyboard or read twice; the wrapper is the one button. */
@@ -180,8 +200,9 @@ export function ApplePay({ dark, busy, onPress, kind = 'plain' }: { dark: boolea
   const now = useRef({ busy, onPress, is })
   now.current = { busy, onPress, is }
   useEffect(() => {
+    if (!hasApplePay()) return
     let gone = false
-    void appleButton().then((ok) => !gone && setIs(ok ? 'apple' : 'words'))
+    void appleButton().then((ok) => !gone && setIs(ok ? 'apple' : 'drawn'))
     return () => {
       gone = true
     }
@@ -208,7 +229,12 @@ export function ApplePay({ dark, busy, onPress, kind = 'plain' }: { dark: boolea
   const off = busy || is === 'coming'
   return (
     <span ref={wrap} className="pay-apple" role="button" tabIndex={0} aria-label={kind === 'check-out' ? 'Check Out with Apple Pay' : 'Pay with Apple Pay'} aria-disabled={off || undefined} data-style={style} data-is={is} data-kind={kind} data-busy={busy || undefined}>
-      {is === 'apple' ? <apple-pay-button ref={mark} class="pay-apple__mark" buttonstyle={style} type={kind} locale="en-US" aria-hidden="true" tabIndex={-1} /> : is === 'words' ? <span aria-hidden="true">{kind === 'check-out' ? 'Check out with Apple Pay' : 'Apple Pay'}</span> : null}
+      {is === 'apple' ? <apple-pay-button ref={mark} class="pay-apple__mark" buttonstyle={style} type={kind} locale="en-US" aria-hidden="true" tabIndex={-1} /> : is === 'drawn' ? (
+        // (its words are drawn, as Apple draws its own button’s, and are not read twice: the label says them)
+        <span className="pay-apple__drawn" aria-hidden="true" data-with={kind === 'check-out' || undefined}>
+          <AppleMark size={kind === 'check-out' ? 16 : 17} />
+        </span>
+      ) : null}
     </span>
   )
 }

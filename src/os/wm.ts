@@ -798,7 +798,7 @@ export function openApp(id: AppId, origin: Point | null = null) {
   // (counted, os/track.ts: a window opened, which one brought back out of the Dock is not. Nor is the team's
   // own window: looking at the count is not something to count. Nor yet a folder's window, which the events the
   // site counts do not name: store/shared/events.ts)
-  if (!restoring && !TEAM_ONLY.includes(id) && id !== 'folder' && id !== 'room' && id !== 'made' && id !== 'admin') track('app_opened', { app: id })
+  if (!restoring && !TEAM_ONLY.includes(id) && id !== 'folder' && id !== 'room' && id !== 'made' && id !== 'admin' && id !== 'profile') track('app_opened', { app: id })
   wm.set({
     ...s,
     order: raise(s.order, id),

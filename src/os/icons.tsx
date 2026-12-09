@@ -334,6 +334,7 @@ const ICONS: Record<AppId, () => ReactNode> = {
   terminal: TerminalIcon,
   finder: FinderIcon,
   about: ShrugIcon,
+  profile: VipIcon,
   wallpapers: WallpapersIcon,
   updates: () => <FolderIcon />,
   store: ArtStoreIcon,

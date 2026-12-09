@@ -758,18 +758,10 @@
   text-align: center;
 }
 
-/* The cart page: its total in large words, each thing with its picture large, the sums, and the two ways to go on,
+/* The cart page: each thing with its picture whole, the sums, and the two ways to go on,
    Apple Pay's and Check Out, one over the other the width of the page */
 .vx-cart .cx--bag {
   gap: 22px;
-}
-
-.vx-cart .cx-bag__head {
-  margin: 0;
-  font-size: 22px;
-  font-weight: 700;
-  line-height: 1.2;
-  letter-spacing: -0.03em;
 }
 
 .vx-cart .cx-bag {
@@ -795,6 +787,7 @@
 .vx-cart .cx-item__pic {
   grid-row: span 2;
   display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
   width: 112px;
   height: 112px;

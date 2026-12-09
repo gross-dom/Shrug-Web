@@ -1,11 +1,24 @@
 import type { CSSProperties, ImgHTMLAttributes, ReactNode } from 'react'
-import type { Product } from '../../../store/shared/rules'
+import type { Order, Product } from '../../../store/shared/rules'
+import type { Shop } from '../../../store/src/backend'
 import { faceOf } from '../../../store/src/pictures'
 
 // Small things the phone's store screens share: a product's thumbnail, and how an option and an address are said.
 
 /** An option's name without the colour it may carry ("Sand #c8b89a" is Sand). */
 export const optionName = (option: string) => option.replace(/\s#[0-9a-f]{3,8}$/i, '').trim()
+
+/** An order by what it was: the thing's name, and which one. (The phone's profile and the desk's My Profile.) */
+export const orderName = (order: Order) => `${order.productName}${order.option ? `, ${optionName(order.option)}` : ''}`
+
+/** Where an order stands, as its badge says it. A request for an update that has since been opened to them says Open. */
+export function standOf(order: Order, shop: Shop): string {
+  const update = shop.updates.some((u) => u.id === order.productId)
+  if (order.status === 'Requested') return shop.updates.some((u) => u.id === order.productId && u.state === 'open') ? 'Open' : 'Requested'
+  if (update && (order.status === 'Points' || order.status === 'Paid')) return 'Unlocked'
+  if (order.status === 'Pre-order' && (order.points || order.paid)) return 'Pre-ordered'
+  return ({ Paid: 'Ordered', Points: 'Ordered', Sent: 'Sent', 'Pre-order': 'Reserved', Ready: 'Ready', 'Needs review': 'Being checked', Refunded: 'Refunded' } as Record<string, string>)[order.status] ?? order.status
+}
 
 /** An address in a few words: who, and which city. */
 export const brief = (shipTo: string) => {

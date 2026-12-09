@@ -499,6 +499,11 @@ export function Sheet({ who, why, says, hold, onDone }: { who: Member | null; wh
       <button type="button" className="account__row" onClick={() => go({ at: 'profile', first: false })}>
         Edit Name and Picture…
       </button>
+      {/* (what was behind .VIP's cog, in a window of its own as About Shrug is: Dom, 9 Dec, "put it into the dropdown
+          below dom -> below 'edit name and picture', call it 'My Profile'". apps/Profile.tsx) */}
+      <button type="button" className="account__row" onClick={() => (onDone(), launchApp('profile'))}>
+        My Profile
+      </button>
       <hr />
       <Appearance />
       <hr />

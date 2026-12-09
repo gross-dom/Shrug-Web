@@ -193,7 +193,7 @@ const cartFrame = async (t) => {
   fr = await front(p)
   c = await read(t)
   check('a chair in WS: Buy puts it in the cart (at its price for a visitor, its MSRP)', row.button === 'Buy' && !row.pays && fr.app === 'myvip' && c.lines.at(-1)?.name === 'Workspace, Scuderia Red' && c.lines.at(-1)?.price === '$1,300.00', JSON.stringify({ row, line: c.lines.at(-1) }))
-  check('four things from four places in one cart, each with its picture and its price ($340, $55, $40, $1,300); Subtotal, Shipping and Total add them up, the total stronger, and its head says it', c.lines.length === 4 && c.lines.every((l) => l.picture) && c.sums.Subtotal === '$1,735.00' && c.sums.Shipping === '$80.00' && c.sums['Total'] === '$1,815.00' && c.totalStronger && c.head === 'Your cart total is $1,815.00.', JSON.stringify({ lines: c.lines.map((l) => [l.name, l.price]), sums: c.sums, head: c.head }))
+  check('four things from four places in one cart, each with its picture and its price ($340, $55, $40, $1,300); Subtotal, Shipping and Total add them up, the total stronger; and no sentence of the total over them (Dom, 9 Dec: "Remove \"Your cart total is $390.00.\"")', c.lines.length === 4 && c.lines.every((l) => l.picture) && c.sums.Subtotal === '$1,735.00' && c.sums.Shipping === '$80.00' && c.sums['Total'] === '$1,815.00' && c.totalStronger && c.head === null && !/Your cart total/.test(await cart.locator('.cx').innerText()), JSON.stringify({ lines: c.lines.map((l) => [l.name, l.price]), sums: c.sums, head: c.head }))
   // Qty: a book can be had several at once; one taken out. (Apple's bag has a list for how many)
   const howMany = async (name, n) => {
     await cart.locator('.cx-item', { hasText: name }).locator('.cx-item__qty select').selectOption(String(n))
@@ -251,7 +251,7 @@ const cartFrame = async (t) => {
   await p.waitForTimeout(1200)
   bar = await barOf(p)
   fr = await front(p)
-  check('“Go to my VIP” is what is theirs, behind .VIP’s cog (their payment made them an account, and they are logged in to it)', fr.app === 'myvip' && bar.face === 'settings', JSON.stringify({ fr, bar }))
+  check('“Go to my VIP” is what is theirs, My Profile, in front (their payment made them an account, and they are logged in to it); .VIP behind it is at its front, its welcome page', fr.app === 'profile' && bar.face === 'welcome', JSON.stringify({ fr, bar }))
   check('nothing went wrong on the way (dark)', A.wrong(t).length === 0, A.wrong(t).join(' | '))
   await t.ctx.close()
 
@@ -330,7 +330,7 @@ const cartFrame = async (t) => {
   await cart.locator('.cx-vip').click()
   await p.waitForTimeout(1200)
   bar = await barOf(p)
-  check('“Go to my VIP”: what is theirs, behind .VIP’s cog; no count on its icon', bar.face === 'settings' && bar.count === null, JSON.stringify(bar))
+  check('“Go to my VIP”: what is theirs, My Profile, in front; no count on .VIP’s icon', (await front(p)).app === 'profile' && bar.face === 'welcome' && bar.count === null, JSON.stringify(bar))
   const paidAs = await p.evaluate(() => JSON.parse(localStorage.getItem('shrugdemo.v1') ?? '{}').session ?? null)
   check('the account the demo’s Apple Pay made is under the name typed in the form and the address typed in Email, not its sample person’s', paidAs?.member?.name === 'Sam Example' && paidAs?.email === 'sam.paid@example.com' && /Sam/.test(await p.locator('.menubar__login').innerText()) && !/Sample/.test(await p.locator('.menubar__login').innerText()), JSON.stringify({ name: paidAs?.member?.name, email: paidAs?.email }))
   check('nothing went wrong on the way (light)', A.wrong(t).length === 0, A.wrong(t).join(' | '))

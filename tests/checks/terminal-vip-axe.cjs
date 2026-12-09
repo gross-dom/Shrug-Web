@@ -77,9 +77,9 @@ const arrived = (p) => p.waitForFunction(() => !document.getElementById('boot') 
   }
   // .VIP, opened by the terminal, to someone the desk does not know, with nothing in the cart: the welcome page, its
   // three stores and Email or Code at its bar's right (Dom, 8 Dec: "Landing page (nothing in cart) is just Welcome to
-  // .VIP. Visit our stores to get started"); then Email or Code let down, empty and with an address typed; and the
-  // page behind its cog, which a visitor reaches by its address, the store's door in its frame (myvip.cjs holds it,
-  // and runs axe over it on the dark desk too)
+  // .VIP. Visit our stores to get started"); then Email or Code let down, empty and with an address typed; and what
+  // is theirs, asked for by a visitor: the Log In sheet, there being no cog and no page behind it since Dom's note of
+  // 9 Dec (My Profile is for someone logged in, and is run over further down)
   await p.waitForSelector('.wf[data-app="myvip"] .mv-hello', { timeout: 20000 }); await p.waitForTimeout(400)
   await run(p, 'desktop .VIP, the welcome page, with Email or Code at its bar\'s right', '.wf[data-app="myvip"]')
   await p.click('.wf[data-app="myvip"] .mv-eoc'); await p.waitForSelector('.wf[data-app="myvip"] .mv-eoc__sheet input', { timeout: 10000 }); await p.waitForTimeout(400)
@@ -88,9 +88,9 @@ const arrived = (p) => p.waitForFunction(() => !document.getElementById('boot') 
   await run(p, 'desktop .VIP, Email or Code with an address typed', '.wf[data-app="myvip"]')
   await p.keyboard.press('Escape'); await p.waitForTimeout(300)
   await p.evaluate(() => window.shrugDesk.open('yours'))
-  await F('myvip').locator('.ui-door').waitFor({ timeout: 20000 }); await p.waitForTimeout(400)
-  await run(p, 'desktop .VIP, behind its cog: the window and its bar', '.wf[data-app="myvip"]')
-  await runIn(await inside('myvip'), 'desktop .VIP, behind its cog, for a visitor, in its frame')
+  await p.waitForSelector('.account input[type=email]', { timeout: 10000 }); await p.waitForTimeout(400)
+  await run(p, 'desktop, what is theirs asked for by a visitor: the Log In sheet', '.account')
+  await p.keyboard.press('Escape'); await p.waitForTimeout(400)
   // Own, to a visitor: the six pieces, and one of them
   await p.click('[data-dock-app="store"]')
   await F('store').locator('.ui-prod').first().waitFor({ timeout: 20000 }); await p.waitForTimeout(400)
@@ -187,22 +187,15 @@ const arrived = (p) => p.waitForFunction(() => !document.getElementById('boot') 
   await runIn(await cartIn(), 'desktop .VIP, a member\'s Check Out: their email in it')
   // (back to the cart page, and the piece taken out of it by its Remove: the cart empty, .VIP is its welcome page)
   await p.click('.wf[data-app="myvip"] .storeback'); await cart.locator('.cx-remove').first().click(); await p.waitForTimeout(600)
-  await p.evaluate(() => window.shrugDesk.open('yours')); await p.waitForTimeout(600)
-  // .VIP, to a member: the welcome page, with Email or Code and the cog at its bar's right (it shows no things since
-  // Dom's notes of 8 Dec); then, behind its cog, home (there is no pack to open), the card's own page from the card
-  // on it, and home again
-  await p.click('[data-dock-app="myvip"]'); await p.waitForTimeout(500)
-  // (it was left behind its cog, above: the way back is to its front)
-  if (await p.locator('.wf[data-app="myvip"] .storeback').count()) await p.click('.wf[data-app="myvip"] .storeback')
+  // .VIP, to a member: the welcome page, with Email or Code at its bar's right (it shows no things since Dom's notes of
+  // 8 Dec, and has no cog since his note of 9 Dec); then the menu under their name, with My Profile in it, and My
+  // Profile itself, the window of its own that what was behind the cog is now (apps/Profile.tsx)
   await p.waitForSelector('.wf[data-app="myvip"] .mv-hello', { timeout: 20000 }); await p.waitForTimeout(500)
-  await run(p, 'desktop .VIP, the welcome page for a member, with Email or Code and the cog', '.wf[data-app="myvip"]')
-  await p.click('.wf[data-app="myvip"] .mv-cog'); await F('myvip').locator('.mc').first().waitFor({ timeout: 20000 }); await p.waitForTimeout(600)
-  await runIn(await inside('myvip'), 'desktop .VIP, a member\'s home')
-  await run(p, 'desktop .VIP, behind its cog, for a member: the window and its bar', '.wf[data-app="myvip"]')
-  await F('myvip').locator('a.mc-link').click(); await F('myvip').locator('#stage[data-view="card"]').waitFor({ timeout: 20000 }); await p.waitForTimeout(1500)
-  await runIn(await inside('myvip'), 'desktop .VIP, the card')
-  await run(p, 'desktop .VIP, the window while the card is up', '.wf[data-app="myvip"]')
-  await F('myvip').locator('a.go').click(); await F('myvip').locator('.mc').first().waitFor({ timeout: 20000 }); await p.waitForTimeout(600)
+  await run(p, 'desktop .VIP, the welcome page for a member, with Email or Code', '.wf[data-app="myvip"]')
+  await p.click('.menubar__login'); await p.waitForSelector('.account__menu', { timeout: 10000 }); await p.waitForTimeout(500)
+  await run(p, 'desktop, the menu under their name, with My Profile', '.account')
+  await A.profile(p)
+  await run(p, 'desktop My Profile, for a member: who they are, their orders and their address', A.PROFILE)
   await p.click('[data-dock-app="messages"]'); await p.waitForTimeout(500)
   await p.locator('.wf[data-app="messages"] [data-conversation="drops"]').click(); await p.waitForTimeout(500)
   await run(p, 'desktop, the Drops conversation', '.wf[data-app="messages"]')

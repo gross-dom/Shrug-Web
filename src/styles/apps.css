@@ -3483,6 +3483,131 @@
   }
 }
 
+/* ---- My Profile (apps/Profile.tsx): About's window, and its look, for what is the person's own. Their picture
+   where About has its icon, and under who they are, About's sunken cards: their email and since when, their
+   orders, and where things are sent, each card under a small heading of its own ---- */
+
+.profile__body {
+  padding-bottom: 18px;
+}
+
+.profile__face {
+  display: grid;
+  place-items: center;
+  filter: drop-shadow(0 6px 12px rgba(10, 16, 50, 0.22));
+}
+
+.profile__body .about__name,
+.profile__head {
+  margin-bottom: 0;
+}
+
+.profile__body .about__name {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.profile__head {
+  align-self: stretch;
+  margin: 16px 0 0;
+  padding: 0 12px;
+  color: var(--ss-text);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+}
+
+.profile__head + .about__facts {
+  margin-top: 6px;
+}
+
+.profile__email {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* (an order's name at the left, at whatever length, and where it stands at the right, on its first line) */
+.profile__orders .about__fact--said > dt {
+  flex: 1;
+  min-width: 0;
+}
+
+.profile__orders .about__fact--said > dd {
+  flex: none;
+}
+
+.profile__note {
+  display: block;
+  margin-top: 1px;
+  color: var(--ss-text);
+  font-size: 11.5px;
+}
+
+.profile__none {
+  margin: 0;
+  color: var(--ss-text);
+}
+
+.profile__to {
+  align-items: flex-start;
+  text-align: left;
+}
+
+.profile__lines {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.profile__lines > :first-child {
+  font-weight: 600;
+}
+
+.profile__quiet {
+  color: var(--ss-text);
+  font-weight: 400;
+}
+
+.profile__edit {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+}
+
+.profile__edit textarea {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--ss-line);
+  border-radius: 8px;
+  background: var(--ss-canvas, transparent);
+  color: inherit;
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 1.4;
+  resize: none;
+}
+
+.profile__said {
+  margin: 0;
+  color: #ff453a;
+  font-size: 12px;
+  text-align: left;
+}
+
+.profile__acts {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.profile__acts .about__link:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 /* ---- A window that is not in front ----
    What is selected in it is grey, as a Mac greys the selection of a window
    behind: the open conversation, the company picked, the note that is open.

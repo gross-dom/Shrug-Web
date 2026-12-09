@@ -45,25 +45,6 @@
    apps/storefront.tsx, StoreParts. They were here, when My VIP's was the only one. Dom, 1 Dec: "This design
    system is consistent throughout the product") */
 
-.mv-cog {
-  display: inline-grid;
-  /* (never squeezed by "Viewing as" beside it, and never under it: Dom's bug of 2 Dec) */
-  flex: none;
-  justify-self: end;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
-  color: #a1a1a8;
-}
-
-@media (hover: hover) {
-  .mv-cog:hover {
-    background: rgba(255, 255, 255, 0.08);
-    color: #f5f5f7;
-  }
-}
-
 /* ---- "Viewing as", at the bar's right end before the cog (Dom, 1 Dec: "they should see in the top right a
    'Viewing as 'email''. This can be clicked to switch"). A toolbar button in the control's own dress (its track's
    gray, 28 high, rounded 7), the address after "Viewing as" in gray, and a chevron that says it opens. The whole
@@ -774,19 +755,13 @@
   line-height: 1.45;
 }
 
-/* ---- A thing's own page, inside (Dom, 2 Dec), and behind the cog the store's own page for what is a member's: each
-   the store's pages in a frame that fills the window under the bar */
+/* ---- The cart, inside: the store's page for it in a frame that fills the window under the bar */
 
-.mv-inside,
-.mv-settings {
+.mv-inside {
   display: flex;
   flex: 1;
   min-width: 0;
   min-height: 0;
-}
-
-.mv-settings[hidden] {
-  display: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -841,16 +816,7 @@
   outline-color: #1d1d1f;
 }
 
-.myvip[data-look='light'] .mv-cog {
-  color: #6e6e73;
-}
-
 @media (hover: hover) {
-  .myvip[data-look='light'] .mv-cog:hover {
-    background: rgba(0, 0, 0, 0.06);
-    color: #1d1d1f;
-  }
-
   .myvip[data-look='light'] .mv-as:hover {
     background: rgba(118, 118, 128, 0.2);
   }
@@ -1078,8 +1044,11 @@
   gap: 6px;
   max-width: 100%;
   min-height: 28px;
-  padding: 0 9px;
+  padding: 0 11px;
   border-radius: 7px;
+  /* (the grey of the button "Viewing as" was, so that it is plainly a button: Dom, 9 Dec, "Email or code in the top
+     right should match the grey background that we had before so that it's obviously a button") */
+  background: rgba(118, 118, 128, 0.24);
   color: #f5f5f7;
   font: 600 13px/1 inherit;
   font-family: inherit;
@@ -1099,12 +1068,12 @@
 }
 
 .mv-eoc[data-open] {
-  background: rgba(118, 118, 128, 0.34);
+  background: rgba(118, 118, 128, 0.4);
 }
 
 @media (hover: hover) {
   .mv-eoc:hover {
-    background: rgba(118, 118, 128, 0.24);
+    background: rgba(118, 118, 128, 0.34);
   }
 }
 
@@ -1129,20 +1098,22 @@
 }
 
 .myvip[data-look='light'] .mv-eoc {
+  background: rgba(118, 118, 128, 0.12);
   color: #1d1d1f;
 }
 
 .myvip[data-look='light'] .mv-eoc svg {
-  color: #6e6e73;
+  /* (a shade darker than the light's usual grey: on the button's own grey it is still read at 4.5:1) */
+  color: #57575c;
 }
 
 .myvip[data-look='light'] .mv-eoc[data-open] {
-  background: rgba(118, 118, 128, 0.2);
+  background: rgba(118, 118, 128, 0.24);
 }
 
 @media (hover: hover) {
   .myvip[data-look='light'] .mv-eoc:hover {
-    background: rgba(118, 118, 128, 0.14);
+    background: rgba(118, 118, 128, 0.2);
   }
 }
 

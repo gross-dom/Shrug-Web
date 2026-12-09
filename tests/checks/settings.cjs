@@ -157,7 +157,7 @@ const AXE = (() => {
   await logIn(p, MEMBER)
   let rows = await sheetRows(p)
   where = await whereabouts(p)
-  check('a member: logged in, Settings is still nowhere: their sheet has no row for it', nowhere(where) && rows === 'Open .VIP | Edit Name and Picture… | Change Era (Beta) | Log Out', JSON.stringify({ where, rows }))
+  check('a member: logged in, Settings is still nowhere: their sheet has no row for it', nowhere(where) && rows === 'Open .VIP | Edit Name and Picture… | My Profile | Change Era (Beta) | Log Out', JSON.stringify({ where, rows }))
   await p.goto(`${BASE}?still&empty&open=team-settings`, { waitUntil: 'load' }); await p.waitForTimeout(2600)
   where = await whereabouts(p)
   check('a member: its address is turned away for them as it is for a visitor, with the same note', nowhere(where) && (await note(p, 'admin')) === OWN, JSON.stringify({ where, said: await note(p, 'admin') }))
@@ -171,7 +171,7 @@ const AXE = (() => {
   await logIn(p, TEAM)
   rows = await sheetRows(p)
   where = await whereabouts(p)
-  check('the team (in the demo, an address that begins “team”): their sheet has Open Settings, under Open Dashboard; it is not on the desk, in the Dock or in Apps', rows === 'Open .VIP | Open Dashboard | Open Settings | Edit Name and Picture… | Change Era (Beta) | Log Out' && where.desk === 0 && where.dock === 0 && where.apps === 0 && !where.open, JSON.stringify({ rows, where }))
+  check('the team (in the demo, an address that begins “team”): their sheet has Open Settings, under Open Dashboard; it is not on the desk, in the Dock or in Apps', rows === 'Open .VIP | Open Dashboard | Open Settings | Edit Name and Picture… | My Profile | Change Era (Beta) | Log Out' && where.desk === 0 && where.dock === 0 && where.apps === 0 && !where.open, JSON.stringify({ rows, where }))
   await fromSheet(p)
   let head = await p.evaluate((W) => ({
     title: document.querySelector(`${W} .ss-window__heading`)?.textContent.trim(),

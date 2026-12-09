@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { X } from 'lucide-react'
 import { AboutApp } from '../apps/About'
+import { ProfileApp } from '../apps/Profile'
 import { AppsPanel } from '../apps/Apps'
 import { ArcadeApp } from '../apps/Arcade'
 import { BenchApp } from '../apps/Bench'
@@ -80,6 +81,7 @@ const WINDOWS: Record<AppId, () => JSX.Element> = {
   notes: NotesApp,
   terminal: TerminalApp,
   about: AboutApp,
+  profile: ProfileApp,
   wallpapers: WallpapersApp,
   updates: UpdatesApp,
   store: StoreApp,

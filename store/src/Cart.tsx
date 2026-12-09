@@ -24,7 +24,7 @@ import { titleOf } from './room'
 // Pay just verifies and checks out on this page"). A page of the store's own: in .VIP's window on the desk
 // (`?k=yours&s=cart&solo=.VIP`), drawn as a screen of the phone's .VIP, and at `?s=cart` on the store's own site.
 //
-// - the cart page (`bag`), set out as Apple's bag: "Your cart total is $X.", each line (its picture large, its name,
+// - the cart page (`bag`), set out as Apple's bag: each line (its picture whole, at the left, its name,
 //   which one it is, a list for how many, its price at the right, struck through where a code or an address changes
 //   it, and Remove), then Subtotal, the code where there is one, Shipping and Total; and at its foot Apple's own
 //   "Check Out with Apple Pay" beside "Check Out". Every price is the store's own rule for whoever is paying
@@ -309,7 +309,7 @@ function Checkout({ lines, shop, visiting, backend, dark, host, promo, step, onS
     setError('')
     if (locked) return onLogIn()
     if (!all) return setError(whyNot('hidden'))
-    if (!ours) return wallet.show()
+    if (!ours) return wallet.can === false ? setError(whyNot('wallet')) : wallet.show()
     setBusy('apple')
     // (the demo's wallet: about a second, as a wallet's sheet would take, and then the orders. A real wallet gives
     // the payer's own name and email: the live store asks Apple's sheet for both where nobody is logged in (Pay.tsx,
@@ -331,7 +331,10 @@ function Checkout({ lines, shop, visiting, backend, dark, host, promo, step, onS
     onDone: (placed) => finish(placed, placed.email ?? email, placed.shipTo ?? ''),
     onError: setError,
   })
-  const withWallet = ours || rehearsal || wallet.can !== false
+  // Apple Pay is beside the card's button wherever that is (Dom: “Apple Pay must stay as a simple option in checkout”;
+  // 9 Dec: “The check out with apple button is missing currently”). It was shown only where Stripe said the browser
+  // could pay by it, and so not at all in Chrome; a browser with no Apple Pay is told so when it is pressed (`byWallet`)
+  const withWallet = true
 
   const part = (name: keyof Address) => (value: string) => (setTo((was) => ({ ...was, [name]: value })), setError(''))
 
@@ -349,7 +352,8 @@ function Checkout({ lines, shop, visiting, backend, dark, host, promo, step, onS
     const off = lines.reduce((sum, one) => sum + one.off, 0)
     return (
       <Page host={host} className="cx cx--bag" busy={!!busy} heading>
-        <h2 className="cx-bag__head">Your cart total is {usd(shownTotal)}.</h2>
+        {/* (it began "Your cart total is $X." until Dom's note of 9 Dec: "Remove 'Your cart total is $390.00.' The items
+            and the button should fit on one page") */}
         <ul className="cx-bag">
           {lines.map((one) => (
             <BagRow key={`${one.line.product}:${one.line.option ?? ''}`} one={one} />
@@ -530,7 +534,7 @@ function BagRow({ one }: { one: Line }) {
         {face ? <img src={face.small} srcSet={face.set} sizes="260px" alt="" decoding="async" /> : product ? <KindIcon kind={product.kind} size={40} width={1.2} /> : null}
       </span>
       <div className="cx-item__what">
-        <h3 className="cx-item__name">{name}</h3>
+        <h2 className="cx-item__name">{name}</h2>
         {which && <p className="cx-item__which">{which}</p>}
         {most > 1 ? (
           <label className="cx-item__qty">

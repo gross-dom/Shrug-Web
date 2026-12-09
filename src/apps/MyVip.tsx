@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { ChevronDown, Settings } from 'lucide-react'
+import { ChevronDown } from 'lucide-react'
 import { onShelf } from '../../store/shared/rules'
 import { knownFace } from '../data/known-faces'
 import { Window } from '../kit/window'
 import { account, ACCOUNT_DEMO, askLogIn } from '../os/account'
 import { caretAtEnd } from '../os/Account'
 import { APPS, type AppId } from '../os/apps'
-import { CARD_PAGE, CART_PAGE, doors, knock, SETTINGS_PAGE, shows, useDoor } from '../os/doors'
+import { CARD_PAGE, CART_PAGE, knock, SETTINGS_PAGE, useDoor } from '../os/doors'
 import { focusFirst, focusLost } from '../os/focus'
 import { giveEmailOrCode, useGiven } from '../os/emailorcode'
 import { clearView } from '../os/forwhom'
@@ -18,9 +18,10 @@ import { useStore } from '../os/store'
 import { theme } from '../os/theme'
 import { cartStep, useCartCount } from '../os/vipcart'
 import { activeApp, wm } from '../os/wm'
-import { addressOf, CARD, StoreBack, StoreFrame, type FrameHandle } from './storefront'
+import { addressOf, StoreBack, StoreFrame } from './storefront'
 import { useThen } from '../os/era'
 import { EraShop } from './EraShop'
+import { openProfile } from './Profile'
 import '../styles/desk/myvip.css'
 
 // .VIP, the desk's window: the cart, and what is a member's (Dom, 8 Dec: "Multiple changes to VIP app. No longer
@@ -35,14 +36,16 @@ import '../styles/desk/myvip.css'
 // it was viewing as, and a thing's page inside it), and it asked for an email before it showed anything. Its faces now:
 //
 // - With nothing in the cart: "Welcome to .VIP", "Visit our stores to get started." and the three stores' icons
-//   under them, Own, Read and WS, each opening its own window (`Welcome`). Nothing is asked here.
+//   under them, Read, Own and Write, each opening its own window (`Welcome`). Nothing is asked here.
 // - With something in the cart: the cart (store/src/Cart.tsx, the store's own page in a frame, `?k=yours&s=cart`):
 //   each thing large, the sums, and "Check Out with Apple Pay" and "Check Out" at its foot. Apple Pay pays there and
 //   then; Check Out is the form, a step of its own (os/vipcart.ts, `cartStep`), with "‹ Cart" in the bar for the way
-//   back. Paid, the receipt stays until it is left ("Go to my VIP" is what is theirs, behind the cog).
-// - Behind the cog, for someone logged in: the store's own page for what is a member's (store/src/Yours.tsx: their
-//   card, account, orders, address, emails and support), with the card's own page behind the card on it. Its
-//   address answers for anyone (`?open=vip&at=settings`, where a store's receipt leads), as it always did.
+//   back. Paid, the receipt stays until it is left ("Go to my VIP" is their My Profile, apps/Profile.tsx).
+//
+// It has no cog now (Dom, 9 Dec: "Remove the cog from My VIP and design it as a simple modal like how we designed
+// 'about shrug', and put it into the dropdown below dom"): what was behind it is My Profile, a window of its own
+// opened from the menu under their name. An address that asks for what was behind it (`?open=vip&at=settings`, or
+// the card's own page, `at=card`) opens My Profile over .VIP's front.
 //
 // At the bar's right end is "Email or Code" (`EmailOrCode`), drawn and behaving as Log In at the menu bar's right
 // does (os/Account.tsx): its words in the bar, a sheet of the desk's glass let down under them with one field and
@@ -58,8 +61,10 @@ import '../styles/desk/myvip.css'
 
 /** What .VIP is called, as the store's pages are told it when they are shown inside its window (?solo=). */
 const HOST = { name: '.VIP', app: 'myvip' } as const
-/** The stores the welcome page leads to (Dom, 8 Dec: "Visit our stores to get started. (three apps displayed below)"). */
-const STORES: AppId[] = ['store', 'books', 'workspace']
+/** The apps the welcome page leads to (Dom, 8 Dec: "Visit our stores to get started. (three apps displayed below)"):
+ * Read, Own and Write, as .VIP's first step had them (Dom, 9 Dec: "This should be read/own/write, as before. Not sure
+ * why it changed". It had Own, Read and WS for a day). */
+const STORES: AppId[] = ['books', 'store', 'write']
 
 export function MyVipApp() {
   // (in 2002, Change Era, it is drawn as that year would have had it)
@@ -74,15 +79,6 @@ function MyVipToday() {
   const look = useStore(theme, (s) => s.is)
   /** Who is logged in: their address; nobody (''); or not known yet (null). */
   const who = useStore(account, (s) => (s.status === 'member' ? s.email : s.status === 'checking' ? null : ''))
-  /** The front (the cart, or the welcome page), or what is behind its cog. An address may ask for either. */
-  const [face, setFace] = useState<'front' | 'settings'>(() => (doors.get().myvip.at === CARD_PAGE || doors.get().myvip.at === SETTINGS_PAGE ? 'settings' : 'front'))
-  // The frame behind the cog is made the first time it is looked at, and kept while the window is open
-  const [made, setMade] = useState(false)
-  useEffect(() => {
-    if (isOpen && face === 'settings' && !made) setMade(true)
-  }, [isOpen, face, made])
-  const frame = useRef<FrameHandle>(null)
-  const [page, setPage] = useState<'card' | 'store'>('store')
   /** How many things are in the cart, and where the cart is (os/vipcart.ts). */
   const inCart = useCartCount()
   const step = useStore(cartStep, (s) => s)
@@ -97,37 +93,18 @@ function MyVipToday() {
   // (and a window closed for good is gone with what it was showing: the receipt goes with it)
   useEffect(() => () => void (cartStep.get() !== 'bag' && cartStep.set('bag')), [])
 
-  const view: 'wait' | 'welcome' | 'cart' | 'settings' = face === 'settings' ? 'settings' : inCart > 0 || step === 'done' ? 'cart' : who === null ? 'wait' : 'welcome'
+  const view: 'wait' | 'welcome' | 'cart' = inCart > 0 || step === 'done' ? 'cart' : who === null ? 'wait' : 'welcome'
 
-  // Someone who logs out is nobody the desk knows: what was behind the cog was theirs, and the window is its front
-  // again; the frame is taken off their card's page, back to the page that asks a visitor to log in
-  const was = useRef(who)
-  useEffect(() => {
-    if (who === null || was.current === who) return
-    const before = was.current
-    was.current = who
-    if (before === null || who !== '') return
-    setFace('front')
-    if (made && page === 'card') frame.current?.to(addressOf('yours'))
-  }, [who, made, page])
-
-  // Its door (os/doors.ts): an address that names the card (`?open=vip&at=card`, which is what the card on the
-  // page behind the cog carries as a link) opens the window on the card's own page; one that names that page
-  // (`at=settings`, where a store's receipt leads) opens on it; the cart (`at=cart`) is its front. An address of
+  // Its door (os/doors.ts): an address that names the card (`?open=vip&at=card`, which the card on the member's own
+  // page carries as a link) or what was behind the cog (`at=settings`) opens My Profile, over this window's front;
+  // the cart (`at=cart`) is its front. An address of
   // a thing that .VIP once showed inside it (`at=art-2`, which a link of its page carried) opens that thing in its
   // own store's window: .VIP shows no things now. (It waits for the store's shelves, to know which store it is in.)
   const known = useStore(shop, (s) => s.status !== 'loading')
   useDoor(
     'myvip',
     (at) => {
-      if (at === CARD_PAGE || at === SETTINGS_PAGE) {
-        setFace('settings')
-        // (the frame not made yet is made on the page asked for, below; one on the page asked for is left as it is)
-        if (at === CARD_PAGE) frame.current?.to(CARD)
-        else if (page === 'card') frame.current?.to(addressOf('yours'))
-        return
-      }
-      setFace('front')
+      if (at === CARD_PAGE || at === SETTINGS_PAGE) return openProfile()
       if (at === CART_PAGE) return
       const now = shop.get()
       const store = now.status !== 'ready' ? null : onShelf(now.products, 'art').some((p) => p.id === at) ? 'store' : onShelf(now.products, 'books').some((p) => p.id === at) ? 'books' : null
@@ -135,7 +112,6 @@ function MyVipToday() {
     },
     known,
   )
-  useEffect(() => shows('myvip', view === 'settings' ? (page === 'card' ? CARD_PAGE : SETTINGS_PAGE) : null), [view, page])
 
   // A card has a name on it: someone logged in who has not yet said what they are called is asked, as .VIP
   // opens, before their card is anything to look at
@@ -156,7 +132,7 @@ function MyVipToday() {
     const frameOf = requestAnimationFrame(() => {
       const root = win.current?.closest('.wf')
       if (!root || !(focusLost() || document.activeElement === root)) return
-      focusFirst(root.querySelector('.storeback'), before.startsWith('settings') ? root.querySelector('.mv-cog') : null, root.querySelector('.mv-hello__app'), root.querySelector('.mv-eoc'))
+      focusFirst(root.querySelector('.storeback'), root.querySelector('.mv-hello__app'), root.querySelector('.mv-eoc'))
     })
     return () => cancelAnimationFrame(frameOf)
   }, [view, step])
@@ -169,30 +145,17 @@ function MyVipToday() {
 
   const bar = (
     <div className="storebar mvbar" ref={win}>
-      {/* (behind the cog, and on Check Out's form, the bar's head is the way back, as a store's is from a thing's
-          page: Dom, 1 Dec, "Simple back button within all stores". From the card's own page it leads to the page
-          the card is on) */}
-      {view === 'settings' ? (
-        page === 'card' ? (
-          <StoreBack to="Settings" onBack={() => frame.current?.to(addressOf('yours'))} />
-        ) : (
-          <StoreBack to={APPS.myvip.name} onBack={() => setFace('front')} />
-        )
-      ) : view === 'cart' && step === 'checkout' ? (
+      {/* (on Check Out's form the bar's head is the way back, as a store's is from a thing's page: Dom, 1 Dec,
+          "Simple back button within all stores") */}
+      {view === 'cart' && step === 'checkout' ? (
         <StoreBack to="Cart" onBack={() => cartStep.set('bag')} />
       ) : (
         <span className="storebar__name">{APPS.myvip.name}</span>
       )}
-      {view !== 'settings' && view !== 'wait' && (
+      {/* (there was a cog after it, for someone logged in, until Dom's note of 9 Dec: My Profile, apps/Profile.tsx) */}
+      {view !== 'wait' && (
         <div className="mv-end">
           <EmailOrCode onGiven={given} />
-          {/* (Dom, 1 Dec: "Put a settings cog top right inside My VIP for the existing page"; 2 Dec: "The cog should
-              only show if they're logged in". It is the last thing in the bar) */}
-          {who && (
-            <button type="button" className="mv-cog" aria-label="Settings: your card, orders and address" title="Settings" onClick={() => setFace('settings')}>
-              <Settings size={18} strokeWidth={1.8} aria-hidden />
-            </button>
-          )}
         </div>
       )}
     </div>
@@ -206,13 +169,6 @@ function MyVipToday() {
       {view === 'cart' && (
         <div className="mv-inside mv-cart">
           <StoreFrame room="yours" host={HOST} title="Cart, in .VIP" first={`${addressOf('yours')}&s=cart&solo=${encodeURIComponent(HOST.name)}`} dress={{ look }} />
-        </div>
-      )}
-      {/* Behind the cog: the store's own page for what is a member's, as it always was, and the card's own page
-          behind the card on it. It is kept while the front is looked at, so that it is where it was left */}
-      {made && (
-        <div className="mv-settings" hidden={view !== 'settings'}>
-          <StoreFrame ref={frame} room="yours" title="Settings: your card, orders and address" first={doors.get().myvip.at === CARD_PAGE ? CARD : undefined} onPage={setPage} dress={{ look }} />
         </div>
       )}
     </Window>
@@ -243,7 +199,7 @@ function Welcome() {
   )
 }
 
-/** "Email or Code", at the bar's right end before the cog (Dom, 8 Dec: "Email goes into the top right where the card
+/** "Email or Code", at the bar's right end (Dom, 8 Dec: "Email goes into the top right where the card
  * button is, and has the same functionality/design to the log in top right on the desktop. It becomes Email or
  * Code. Adding Email or Code shows the 'Viewing as' but instead of that it just shows the Email or the Code with a
  * dropdown, like we have it now"). As Log In at the menu bar's right is (os/Account.tsx, AccountItem): its words,

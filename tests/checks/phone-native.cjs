@@ -76,8 +76,8 @@ const FACE_IDS = [...require('fs').readFileSync(path.join(__dirname, '../../stor
     return Object.assign(steps.slice(1), { kept, first: steps[0], faces, go })
   }
 
-  /** Logs out, by way of .VIP, which is where an account is kept on the phone: its cog, their own picture at the end of that screen's bar, and Log Out. */
-  const logOut = async () => { await arrive('vip'); await page.locator(`${top('myvip')} .ios-bar button[aria-label^="Settings"]`).tap(); await sleep(1300); await page.locator(`${top('myvip')} .ios-bar button[aria-label="Your account"]`).tap(); await sleep(1000); await page.locator('.ios-cover .lt-out').tap(); await sleep(1800) }
+  /** Logs out, by way of .VIP, which is where an account is kept on the phone: their own picture at the end of its bar, and Log Out. */
+  const logOut = async () => { await arrive('vip'); await page.locator(`${top('myvip')} .ios-bar button[aria-label="Your account"]`).tap(); await sleep(1000); await page.locator('.ios-cover .lt-out').tap(); await sleep(1800) }
 
   await page.goto(base + '?reset&still'); await sleep(1500)
 
@@ -149,7 +149,7 @@ const FACE_IDS = [...require('fs').readFileSync(path.join(__dirname, '../../stor
   s = await st()
   const backIn = await page.evaluate((sel) => ({ sheets: document.querySelectorAll('.ios-sheet:not([data-closing])').length, head: document.querySelector(`${sel} .vx-hello .lt-head`)?.textContent ?? null }), top('myvip'))
   say(steps.join(' > ') === 'Check your inbox > Email confirmed > Enter the code > What’s your name?' && backIn.sheets === 0 && tabs() === before && s?.sheet === null && s?.app === 'myvip' && s?.stacks?.myvip?.length === 0, 'an address nobody has is asked for the six digits its inbox was sent, then a number and its six digits, and a name, all on that one screen, which then goes: nobody is sent to another page, and they are back on the screen they asked from, .VIP’s', JSON.stringify({ steps: steps.join(' > '), app: s?.app, backIn }))
-  say(backIn.head === 'Welcome to .VIP' && (await bar('myvip')).join() === 'Home Screen,Email or Code,Settings: your card, orders and address', 'logged in, .VIP’s bar has a cog at its end, after Email or Code', JSON.stringify({ backIn, bar: await bar('myvip') }))
+  say(backIn.head === 'Welcome to .VIP' && (await bar('myvip')).join() === 'Home Screen,Email or Code,Your account', 'logged in, .VIP’s bar has their picture at its end, after Email or Code, which is their account; no cog (Dom, 9 Dec: "Remove the cog from My VIP")', JSON.stringify({ backIn, bar: await bar('myvip') }))
   // (Dom, 1 Dec: "Remove emojis from sign up flow. Just have them enter a name and randomly choose an emoji")
   const given = await page.evaluate(() => Object.values(JSON.parse(localStorage.getItem('shrug:account-demo.v2')).rows).find((r) => r.name === 'Pat Phone')?.picture ?? null)
   say(steps.faces === 0 && steps.go === 'Done' && FACE_IDS.includes(given?.face), 'the name is the last thing asked, and its button says Done: no faces are shown, and the account is made with one of Shrug’s faces chosen for them', JSON.stringify({ faces: steps.faces, go: steps.go, given }))
@@ -381,19 +381,21 @@ const FACE_IDS = [...require('fs').readFileSync(path.join(__dirname, '../../stor
 
   // ---- .VIP, the app: since Dom's notes of 8 Dec ("No longer browse products inside the VIP app. Landing page (nothing
   // in cart) is just Welcome to .VIP. Visit our stores to get started. (three apps displayed below)") its front, with
-  // nothing in the cart, is the welcome page, for someone logged in too; behind its cog what is theirs: their card,
+  // nothing in the cart, is the welcome page, for someone logged in too; in My Profile what is theirs: their card,
   // what they have bought, their address. (myvip.cjs holds the cart page and Check Out) ----
   await arrive('vip')
   const mine = await page.evaluate((sel) => { const el = document.querySelector(sel); return { head: el?.querySelector('.vx-hello .lt-head')?.textContent ?? null, apps: [...(el?.querySelectorAll('.vx-hello__app') ?? [])].map((b) => b.dataset.app), parts: el?.querySelectorAll('.vx-parts, #vx-panel').length, frames: document.querySelectorAll('.sb-slot[data-front] iframe').length } }, top('myvip'))
-  say(mine.head === 'Welcome to .VIP' && mine.apps.join() === 'store,books,workspace' && mine.parts === 0 && mine.frames === 0 && (await bar('myvip')).join() === 'Home Screen,Email or Code,Settings: your card, orders and address', '.VIP is an app of the phone’s own, in no frame: with nothing in the cart, its front is the welcome page and the three stores, with no shelves; in its bar Email or Code and a cog', JSON.stringify({ mine, bar: await bar('myvip') }))
+  say(mine.head === 'Welcome to .VIP' && mine.apps.join() === 'books,store,write' && mine.parts === 0 && mine.frames === 0 && (await bar('myvip')).join() === 'Home Screen,Email or Code,Your account', '.VIP is an app of the phone’s own, in no frame: with nothing in the cart, its front is the welcome page and the three stores, Read, Own and Write (Dom, 9 Dec: "This should be read/own/write, as before"), with no shelves; in its bar Email or Code and their picture, and no cog', JSON.stringify({ mine, bar: await bar('myvip') }))
   await page.locator(`${top('myvip')} .vx-hello__app[data-app="books"]`).tap(); await sleep(1300)
   s = await st()
   say(s?.app === 'books', 'Read, pressed there, opens Read', JSON.stringify(s?.app))
   await arrive('vip')
-  await page.locator(`${top('myvip')} .ios-bar button[aria-label^="Settings"]`).tap(); await sleep(1300)
+  // (what is theirs is My Profile, in their account under Name and Picture: there is no cog in .VIP's bar since Dom, 9 Dec)
+  await page.locator(`${top('myvip')} .ios-bar button[aria-label="Your account"]`).tap(); await sleep(1000)
+  await page.locator('.ios-cover .lt-row', { hasText: 'My Profile' }).tap(); await sleep(1500)
   s = await st()
   const yours = await page.evaluate((sel) => { const el = document.querySelector(sel); return { title: el?.querySelector('.ios-large')?.textContent, card: !!el?.querySelector('.vp .mc'), stats: [...(el?.querySelectorAll('.vp-stats dt') ?? [])].map((d) => d.textContent), doors: el?.querySelectorAll('nav[aria-label="Our Shops"]').length, heads: [...(el?.querySelectorAll('.vp-sect') ?? [])].map((h) => h.firstChild?.textContent), bought: [...(el?.querySelectorAll('ol.vp-group .vp-row .vp-who b') ?? [])].map((b) => b.textContent), ground: getComputedStyle(el.querySelector('.ios-screen')).backgroundColor, frames: document.querySelectorAll('.sb-slot[data-front] iframe').length } }, top('myvip'))
-  say(s?.stacks?.myvip?.join() === 'settings' && yours.title === 'Settings' && yours.card && yours.stats.join() === 'VIP,Member since,Purchases' && yours.doors === 0 && yours.heads.includes('Purchase history') && yours.heads.includes('Shipping address') && !yours.heads.includes('Our Shops') && yours.bought.includes('America Must Win, Acrylic') && yours.ground === 'rgb(0, 0, 0)' && yours.frames === 0 && (await bar('myvip')).join() === '.VIP,Your account', 'the cog opens what is theirs, a screen of its own on black: their card, their account at a glance (with no Balance in it: Dom, 1 Dec), what they have bought, the piece among it, and their address. The three doors to the stores are not on it any more (the switch at the app’s front is those); its bar has the way back to .VIP, and ends in their own picture, which is their account', JSON.stringify({ stack: s?.stacks?.myvip, yours, bar: await bar('myvip') }))
+  say(s?.stacks?.myvip?.join() === 'settings' && yours.title === 'My Profile' && yours.card && yours.stats.join() === 'VIP,Member since,Purchases' && yours.doors === 0 && yours.heads.includes('Purchase history') && yours.heads.includes('Shipping address') && !yours.heads.includes('Our Shops') && yours.bought.includes('America Must Win, Acrylic') && yours.ground === 'rgb(0, 0, 0)' && yours.frames === 0 && (await bar('myvip')).join() === '.VIP,Your account', 'My Profile opens what is theirs, a screen of its own on black: their card, their account at a glance (with no Balance in it: Dom, 1 Dec), what they have bought, the piece among it, and their address. The three doors to the stores are not on it any more (the switch at the app’s front is those); its bar has the way back to .VIP, and ends in their own picture, which is their account', JSON.stringify({ stack: s?.stacks?.myvip, yours, bar: await bar('myvip') }))
   // Nothing of points is left in it (Dom, 1 Dec: "Remove points within the product entirely"): no section for them,
   // no line that says what they are for, and the emails it offers are about new arrivals. The card printed "Total
   // points" over their balance at its foot; it prints the year they joined there, a new member having no number
@@ -401,7 +403,7 @@ const FACE_IDS = [...require('fs').readFileSync(path.join(__dirname, '../../stor
   {
     const plain = await page.evaluate((sel) => { const el = document.querySelector(`${sel} .vp`); const foot = el?.querySelector('.mc .mc-pts > div'); return { says: (el?.innerText.match(/[^\n]*(points?\b|\bpts\b|balance)[^\n]*/gi) ?? []).join(' | '), heads: [...(el?.querySelectorAll('.vp-sect') ?? [])].map((h) => h.firstChild?.textContent), fine: el?.querySelectorAll('.vp-fine').length, foot: foot ? `${foot.querySelector('small')?.textContent}: ${foot.querySelector('b')?.textContent}` : null, band: el?.querySelector('.mc .mc-band small')?.textContent, card: el?.querySelector('.mc')?.getAttribute('aria-label'), emails: [...(el?.querySelectorAll('.vp-row') ?? [])].map((r) => r.innerText.replace(/\s+/g, ' ').trim()).find((t) => /^Emails/.test(t)) ?? null } }, top('myvip'))
     const year = String(new Date().getFullYear())
-    say(plain.says === '' && !plain.heads.some((h) => /points/i.test(h ?? '')) && plain.fine === 0, 'nothing behind .VIP’s cog says points or a balance: it has no section for them and no line about what they are for', JSON.stringify({ says: plain.says, heads: plain.heads }))
+    say(plain.says === '' && !plain.heads.some((h) => /points/i.test(h ?? '')) && plain.fine === 0, 'nothing in My Profile says points or a balance: it has no section for them and no line about what they are for', JSON.stringify({ says: plain.says, heads: plain.heads }))
     say(plain.foot === `Member since: ${year}` && plain.band === '' && plain.card === `Your card: Pat Phone, Member, Member since ${year}`, 'their card prints the year they joined at its foot, where their points were, once (the band over it no longer says it too), and is read out so', JSON.stringify(plain))
     say(plain.emails === 'Emails New arrivals', 'the emails it offers are about new arrivals, and no longer about points', String(plain.emails))
   }
@@ -425,10 +427,20 @@ const FACE_IDS = [...require('fs').readFileSync(path.join(__dirname, '../../stor
     say(open.stack === 'r:in their words' && open.asked === null && /^In Their Words: page 1 of \d+$/.test(open.reading ?? '') && open.sheets === 0, 'a book of the Library opens for someone logged in when it is pressed, as it does for anyone, in the reader at its first page: no sheet asks them anything, and nothing is taken for it', JSON.stringify(open))
   }
   await arrive('vip')
-  await page.locator(`${top('myvip')} .ios-bar button[aria-label^="Settings"]`).tap(); await sleep(1300)
+  // (their account, from their picture at the end of .VIP's bar, has My Profile under Name and Picture, as the desk's
+  // menu under their name has: Dom, 9 Dec, "put it into the dropdown below dom -> below 'edit name and picture', call
+  // it 'My Profile'". It was behind a cog in .VIP's bar until then)
+  await page.locator(`${top('myvip')} .ios-bar button[aria-label="Your account"]`).tap(); await sleep(1000)
+  const rowsFirst = await page.evaluate(() => [...document.querySelectorAll('.ios-cover .lt-row')].map((r) => r.textContent.replace(/\s+/g, ' ').trim()).join(' | '))
+  await shot('vip-account')
+  await page.locator('.ios-cover .lt-row', { hasText: 'My Profile' }).tap(); await sleep(1500)
+  await shot('vip-myprofile')
+  s = await st()
+  const profile = await page.evaluate((sel) => ({ title: document.querySelector(`${sel} .ios-large`)?.textContent ?? null, sheets: document.querySelectorAll('.ios-sheet:not([data-closing])').length, card: !!document.querySelector(`${sel} .mc`) }), top('myvip'))
+  say(rowsFirst === 'Name and Picture | My Profile' && s?.app === 'myvip' && s?.stacks?.myvip?.join() === 'settings' && profile.title === 'My Profile' && profile.sheets === 0 && profile.card, 'their account has My Profile under Name and Picture, and it is .VIP’s screen of what is theirs, called My Profile: their card, what they have, their address', JSON.stringify({ rowsFirst, stack: s?.stacks?.myvip, profile }))
   await page.locator(`${top('myvip')} .ios-bar button[aria-label="Your account"]`).tap(); await sleep(1000)
   const account = await page.evaluate(() => { const el = document.querySelector('.ios-sheet.ios-cover'); return { label: el?.getAttribute('aria-label'), detent: el?.getAttribute('data-detent'), dark: el?.classList.contains('ios-cover--dark'), who: el?.querySelector('.lt-who b')?.textContent, rows: [...(el?.querySelectorAll('.lt-row') ?? [])].map((r) => r.textContent.replace(/\s+/g, ' ').trim()), out: el?.querySelector('.lt-out')?.textContent } })
-  say(account.label === 'Your account' && account.detent === 'full' && account.dark && account.who === 'Pat Phone' && account.rows.join(' | ') === 'Name and Picture' && !/points?\b|\bpts\b|\$\d/i.test(account.rows.join(' ')) && account.out === 'Log Out', 'their account is the whole screen too, dark over the dark screen it is asked from: who they are, their name and picture to change, and Log Out; it has no row for points (it was its first, "Points 0 pts · $0"), and no way to Updates', JSON.stringify(account))
+  say(account.label === 'Your account' && account.detent === 'full' && account.dark && account.who === 'Pat Phone' && account.rows.join(' | ') === 'Name and Picture | My Profile' && !/points?\b|\bpts\b|\$\d/i.test(account.rows.join(' ')) && account.out === 'Log Out', 'their account is the whole screen too, dark over the dark screen it is asked from: who they are, their name and picture to change, My Profile, and Log Out; it has no row for points (it was its first, "Points 0 pts · $0"), and no way to Updates', JSON.stringify(account))
   // (the faces are still theirs to change afterwards: Name and Picture is the name, and then the faces)
   await page.locator('.ios-cover .lt-row', { hasText: 'Name and Picture' }).tap(); await sleep(700)
   const renaming = (await page.locator('.ios-cover .lt-head').innerText()).trim()

@@ -92,7 +92,7 @@ exports.vipChecks = async ({ A, browser, BASE, check, shot, arrived }) => {
   await p.locator('.wf[data-app="myvip"] .mv-eoc__sheet input').press('Enter')
   await p.waitForTimeout(1200)
   mine.then = await p.evaluate(() => document.querySelector('.wf[data-active]')?.dataset.app ?? null)
-  check('desktop: the Go menu’s .VIP opens its window, the welcome page with its three stores, Own, Read and WS; an address given in its Email or Code opens Own; no doors to the stores stand along its head', mine.front === 'myvip' && mine.face === 'welcome' && mine.doors === 0 && mine.stores === 'store,books,workspace' && mine.then === 'store', JSON.stringify(mine))
+  check('desktop: the Go menu’s .VIP opens its window, the welcome page with its three stores, Read, Own and Write; an address given in its Email or Code opens Own; no doors to the stores stand along its head', mine.front === 'myvip' && mine.face === 'welcome' && mine.doors === 0 && mine.stores === 'books,store,write' && mine.then === 'store', JSON.stringify(mine))
   // (closed by its own light, wherever Own has come to stand over it)
   await p.evaluate(() => document.querySelector('.wf[data-app="myvip"] .wf__light[data-kind="close"]')?.click()); await p.waitForTimeout(500)
 

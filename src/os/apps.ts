@@ -13,6 +13,7 @@ export type AppId =
   | 'terminal'
   | 'finder'
   | 'about'
+  | 'profile'
   | 'wallpapers'
   | 'updates'
   | 'store'
@@ -150,6 +151,20 @@ export const APPS: Record<AppId, AppSpec> = {
     // The steps it takes on a shorter desk are in apps.css, by this height)
     size: () => ({ w: 340, h: 444 }),
     min: { w: 340, h: 444 },
+    nudge: { x: 0, y: -30 },
+    resizable: false,
+    lightsY: 19,
+    dock: null,
+  },
+  // My Profile (Dom, 9 Dec: "design it as a simple modal like how we designed 'about shrug'… call it 'My Profile'"):
+  // About's own window, a little taller for the orders under who they are (src/apps/Profile.tsx). What is in it
+  // scrolls where there is more of it than the window holds
+  profile: {
+    id: 'profile',
+    name: 'My Profile',
+    blurb: 'Your orders and address',
+    size: () => ({ w: 360, h: 480 }),
+    min: { w: 360, h: 444 },
     nudge: { x: 0, y: -30 },
     resizable: false,
     lightsY: 19,

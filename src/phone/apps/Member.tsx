@@ -11,7 +11,7 @@ import { backend, loadShop, useShop, wantShop } from '../../os/shop'
 import { useStore } from '../../os/store'
 import { closeSheet } from '../system'
 import { GlassButton, Sheet, Switch } from '../ui'
-import { drawnOn, optionName, Thumb } from './storebits'
+import { drawnOn, optionName, orderName, standOf, Thumb } from './storebits'
 import '../../styles/phone/shop.css'
 
 // What is a member's, on the phone: their card, their account at a glance (a word and a figure each), then the
@@ -37,15 +37,7 @@ const SUPPORT = 'support@vip.labs'
 const WHEN = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
 const when = (iso: string) => (Number.isFinite(Date.parse(iso)) ? WHEN.format(Date.parse(iso)) : '')
 
-/** Where an order stands, as its badge says it. A request for an update that has since been opened to them says Open. */
-function standOf(order: Order, shop: Shop): string {
-  const update = shop.updates.some((u) => u.id === order.productId)
-  if (order.status === 'Requested') return shop.updates.some((u) => u.id === order.productId && u.state === 'open') ? 'Open' : 'Requested'
-  if (update && (order.status === 'Points' || order.status === 'Paid')) return 'Unlocked'
-  if (order.status === 'Pre-order' && (order.points || order.paid)) return 'Pre-ordered'
-  return ({ Paid: 'Ordered', Points: 'Ordered', Sent: 'Sent', 'Pre-order': 'Reserved', Ready: 'Ready', 'Needs review': 'Being checked', Refunded: 'Refunded' } as Record<string, string>)[order.status] ?? order.status
-}
-const nameOf = (order: Order) => `${order.productName}${order.option ? `, ${optionName(order.option)}` : ''}`
+const nameOf = orderName
 /** A purchase: something was taken for it, points or dollars, or it was claimed for nothing. A request, and a
  * place kept with nothing taken, are not: they are listed apart, so that neither is read as something bought. */
 const purchased = (order: Order) => order.status !== 'Requested' && order.status !== 'Ready' && !(order.status === 'Pre-order' && !order.points && !order.paid)

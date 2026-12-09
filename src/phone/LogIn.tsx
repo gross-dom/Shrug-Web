@@ -14,6 +14,7 @@ import { haptic } from './native'
 import { closeSheet, launchAt, onPhone, openSheet, sys } from './system'
 import { Cover, useApp } from './ui'
 import { VIP_LETTERS } from '../data/logo'
+import { VIP_SETTINGS } from './apps/routes'
 import '../styles/phone/login.css'
 
 // Logging in, on a phone: a page of its own over the whole screen (ui.tsx, `Cover`), come up over whichever screen
@@ -515,6 +516,12 @@ function Menu({ who, onEdit, onPhone }: { who: Member; onEdit: () => void; onPho
         )}
         <button type="button" className="lt-row" onClick={onEdit}>
           Name and Picture
+          <ChevronRight size={17} strokeWidth={2.6} aria-hidden />
+        </button>
+        {/* (what was behind .VIP's cog: Dom, 9 Dec, "put it into the dropdown below dom -> below 'edit name and
+            picture', call it 'My Profile'". On the phone it is still .VIP's screen of it: apps/MyVip.tsx) */}
+        <button type="button" className="lt-row" onClick={() => (closeSheet(), setTimeout(() => launchAt('myvip', [VIP_SETTINGS]), 60))}>
+          My Profile
           <ChevronRight size={17} strokeWidth={2.6} aria-hidden />
         </button>
       </div>

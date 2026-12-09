@@ -272,9 +272,10 @@ const frameSearch = (p, app) => p.evaluate((S) => { try { return document.queryS
   await p.waitForSelector('.dock [data-dock-app="myvip"]', { timeout: 20000 })
   await p.waitForTimeout(1200)
   const V = W('myvip')
-  // (and how the address stands in the bar: seen whole, and clear of the cog. Dom, 2 Dec: "There's a bug… when I view
-  // the store and then X out of the app": opened again it was squeezed, the cog over its end)
-  const vipNow = (p) => p.evaluate((V) => { const b = document.querySelector(`${V} .mv-eoc`); const who = b?.querySelector('.mv-eoc__text'); const a = b?.getBoundingClientRect(); const c = document.querySelector(`${V} .mv-cog`)?.getBoundingClientRect(); return { face: document.querySelector(`${V} [data-face]`)?.dataset.face ?? null, says: who?.textContent ?? null, shown: who ? (who.clientWidth >= who.scrollWidth ? who.textContent : '(cut)') : null, clear: !c || (!!a && a.right <= c.left), frames: document.querySelectorAll(`${V} iframe`).length } }, V)
+  // (and how the address stands in the bar: seen whole, inside the bar's end. Dom, 2 Dec: "There's a bug… when I view
+  // the store and then X out of the app": opened again it was squeezed, the cog over its end. There is no cog since
+  // Dom's note of 9 Dec)
+  const vipNow = (p) => p.evaluate((V) => { const b = document.querySelector(`${V} .mv-eoc`); const who = b?.querySelector('.mv-eoc__text'); const a = b?.getBoundingClientRect(); const c = document.querySelector(`${V} .mvbar`)?.getBoundingClientRect(); return { face: document.querySelector(`${V} [data-face]`)?.dataset.face ?? null, says: who?.textContent ?? null, shown: who ? (who.clientWidth >= who.scrollWidth ? who.textContent : '(cut)') : null, clear: !!c && !!a && a.right <= c.right && !document.querySelector(`${V} .mv-cog`), frames: document.querySelectorAll(`${V} iframe`).length } }, V)
   /** An address given in .VIP's Email or Code, from its welcome page: Own opens for it (Dom, 8 Dec). */
   const give = async (p, typed) => {
     await p.locator(`${V} .mv-eoc`).click()
@@ -301,8 +302,8 @@ const frameSearch = (p, app) => p.evaluate((S) => { try { return document.queryS
   check('a reload with .VIP open brings the window back on its welcome page: the address is forgotten (the bar says “Email or Code” again), and kept in no storage', reloaded.face === 'welcome' && reloaded.says === 'Email or Code' && reloaded.stored === '', JSON.stringify(reloaded))
   await shut(p, 'myvip')
 
-  // ---- .VIP, for a member who gives another address: closed and opened again, its bar still says it, whole, with
-  // the cog beside it (an address that has room to be whole in the bar only where the bar is measured right after
+  // ---- .VIP, for a member who gives another address: closed and opened again, its bar still says it, whole, and
+  // inside the bar (an address that has room to be whole in the bar only where the bar is measured right after
   // the window is opened again)
   await p.locator('.menubar__login').click()
   await p.locator('.account input[type=email]').fill('riley@shrug.vip')
@@ -321,13 +322,13 @@ const frameSearch = (p, app) => p.evaluate((S) => { try { return document.queryS
     await p.waitForTimeout(1500)
   }
   await dock(p, 'myvip', 1200)
-  await give(p, 'trae.stephens@foundersfund.com')
+  await give(p, 'named.someone@foundersfund.com')
   await dock(p, 'myvip', 600)
   await shut(p, 'myvip')
   await dock(p, 'myvip', 1500)
   const memberAgain = { ...(await where(p)), ...(await vipNow(p)) }
-  check('.VIP, for a member who gave another address, closed and opened again, is the welcome page, its bar still saying that address', said(memberAgain) === 'vip' && memberAgain.face === 'welcome' && memberAgain.says === 'trae.stephens@foundersfund.com', JSON.stringify(memberAgain))
-  check('…the address shows whole, and the cog stands beside it, not on it', memberAgain.shown === 'trae.stephens@foundersfund.com' && memberAgain.clear, JSON.stringify(memberAgain))
+  check('.VIP, for a member who gave another address, closed and opened again, is the welcome page, its bar still saying that address', said(memberAgain) === 'vip' && memberAgain.face === 'welcome' && memberAgain.says === 'named.someone@foundersfund.com', JSON.stringify(memberAgain))
+  check('…the address shows whole, inside the bar’s end, and there is no cog', memberAgain.shown === 'named.someone@foundersfund.com' && memberAgain.clear, JSON.stringify(memberAgain))
   // (and a reload, for someone logged in: themselves again, the address they gave forgotten)
   await p.reload({ waitUntil: 'load' })
   await p.waitForSelector(`${V}[data-open] .mv-eoc`, { timeout: 30000 })

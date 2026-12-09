@@ -69,7 +69,7 @@ const TABLE = {
     says: 'a member',
     bar: 'Morgan',
     who: 'Morgan Member / Member',
-    sheet: 'Open .VIP | Edit Name and Picture… | Change Era (Beta) | Log Out',
+    sheet: 'Open .VIP | Edit Name and Picture… | My Profile | Change Era (Beta) | Log Out',
     bench: 'Updates, locked',
     updates: 'Shrug Capital Update:open | Update 1:closed | Update 2:closed | Update 3:closed | Update 4:closed',
     note: 'Updates with a lock are for Shrug LPs only.',
@@ -91,7 +91,7 @@ const TABLE = {
     says: 'someone on Shrug’s list who is not an LP',
     bar: 'Lee',
     who: 'Lee Listed / Investor',
-    sheet: 'Open .VIP | Edit Name and Picture… | Change Era (Beta) | Log Out',
+    sheet: 'Open .VIP | Edit Name and Picture… | My Profile | Change Era (Beta) | Log Out',
     bench: 'Updates, locked',
     updates: 'Shrug Capital Update:open | Update 1:closed | Update 2:closed | Update 3:closed | Update 4:closed',
     note: 'Updates with a lock are for Shrug LPs only.',
@@ -115,7 +115,7 @@ const TABLE = {
     says: 'an LP of Shrug 2 and Shrug 4',
     bar: 'Jordan',
     who: 'Jordan Avery / LP · Shrug 2, Shrug 4',
-    sheet: 'Open .VIP | Open Updates | Edit Name and Picture… | Change Era (Beta) | Log Out',
+    sheet: 'Open .VIP | Open Updates | Edit Name and Picture… | My Profile | Change Era (Beta) | Log Out',
     bench: 'Updates',
     updates: 'Shrug Capital Update:open | Update 1:request | Update 2:open | Update 3:request | Update 4:open',
     note: null,
@@ -383,13 +383,13 @@ const TABLE = {
 
     // ---- .VIP: with nothing in the cart, the welcome page, its three stores, and Email or Code at its bar's right
     // (Dom, 8 Dec: "Landing page (nothing in cart) is just Welcome to .VIP. Visit our stores to get started… No
-    // email/continue button here". myvip.cjs holds it in full); behind its cog, a card, which is a member's (and
-    // nobody has points)
+    // email/continue button here". myvip.cjs holds it in full: Read, Own and Write under it, Dom, 9 Dec); and My
+    // Profile, which is a member's (and nobody has points)
     await fromDock(p, 'myvip')
     const M = WIN('myvip')
     await p.waitForSelector(`${M}[data-open] .mv-hello`, { timeout: 20000 })
     const hello = await p.evaluate((M) => ({ face: document.querySelector(`${M} [data-face]`)?.dataset.face ?? null, stores: [...document.querySelectorAll(`${M} .mv-hello__app`)].map((b) => b.dataset.app).join(), fields: [...document.querySelectorAll(`${M} input`)].filter((i) => !i.closest('.mv-eoc__sheet')).length, eoc: document.querySelector(`${M} .mv-eoc`)?.textContent.trim() ?? null }), M)
-    check(`${T.says}: .VIP opens on the welcome page, its three stores under it, with no field in it and “Email or Code” at its bar’s right`, hello.face === 'welcome' && hello.stores === 'store,books,workspace' && hello.fields === 0 && hello.eoc === 'Email or Code', JSON.stringify(hello))
+    check(`${T.says}: .VIP opens on the welcome page, its three stores under it, with no field in it and “Email or Code” at its bar’s right`, hello.face === 'welcome' && hello.stores === 'books,store,write' && hello.fields === 0 && hello.eoc === 'Email or Code', JSON.stringify(hello))
     if (!who) {
       // (an address given there opens Own, and the bar says it: Dom, "If you do this on the general viewer page, it
       // pops open the 'own' store")
@@ -402,20 +402,21 @@ const TABLE = {
       await fromDock(p, 'myvip')
       await p.waitForTimeout(600)
     }
-    // (the cog is for someone logged in, Dom, 2 Dec; the page behind it still answers a visitor who is sent there,
-    // as a store's receipt sends them)
+    // (what is a member's is My Profile since Dom's note of 9 Dec, a window of its own from the menu under their name:
+    // .VIP has no cog for anyone now. Asked for as a store's receipt asks for it, a visitor is let down Log In)
     const cogs = await p.locator(`${M} .mv-cog`).count()
-    if (who) await p.locator(`${M} .mv-cog`).click()
-    else {
-      check('a visitor: .VIP has no cog', cogs === 0, String(cogs))
-      await p.evaluate(() => window.shrugDesk.open('yours'))
-    }
-    await inFrame(p, 'myvip', 'main, .ui-page, body > *')
-    await p.waitForTimeout(900)
-    const vip = await p.evaluate((W) => { const d = document.querySelector(`${W} iframe`)?.contentDocument; const words = d?.body.innerText.replace(/\s+/g, ' ') ?? ''; const card = d?.querySelector('[class*="m-gold"], [class*="m-silver"], [class*="m-black"], [class*="m-standard"]'); return { words: words.slice(0, 400), stock: card ? (/m-(gold|silver|black|standard)/.exec(card.className)?.[1] ?? null) : null, front: document.querySelector('.wf[data-active]')?.dataset.app } }, WIN('myvip'))
-    if (who) check(`${T.says}: behind .VIP’s cog is their card, on ${T.card === 'standard' ? 'the standard stock' : T.card}, which prints ${T.foot} at its foot where its points were; nothing there is a balance or says points`, vip.stock === T.card && vip.words.includes(T.foot) && !/points?\b|\bpts\b|Balance/i.test(vip.words), JSON.stringify(vip))
-    else check('a visitor: behind .VIP’s cog there is no card: it asks them to log in for what is theirs, and says nothing of points', vip.stock === null && /log in/i.test(vip.words) && !/points?\b|\bpts\b/i.test(vip.words), JSON.stringify(vip))
+    check(`${T.says}: .VIP has no cog`, cogs === 0, String(cogs))
     await close(p, 'myvip')
+    if (who) {
+      const mine = await A.profile(p)
+      check(`${T.says}: My Profile, from the menu under their name, says who they are, their orders and their address, and nothing there is a balance or says points`, /\| Email \| [^|]+@[^|]+ \|/.test(mine) && /\| Orders \|/.test(mine) && /\| Shipping Address \|/.test(mine) && !/points?\b|\bpts\b|Balance/i.test(mine), mine)
+      await close(p, 'profile')
+    } else {
+      await p.evaluate(() => window.shrugDesk.open('yours'))
+      await p.waitForTimeout(900)
+      const asked = { profile: await p.locator(`${A.PROFILE}[data-open]`).count(), sheet: await p.locator('.account').count() }
+      check('a visitor: what was behind .VIP’s cog, asked for as a store’s receipt asks, is the Log In sheet and no window: My Profile is for someone logged in', asked.profile === 0 && asked.sheet === 1, JSON.stringify(asked))
+    }
 
     check(`${T.says}: nothing went wrong on the way`, A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
     await t.ctx.close()

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ChevronDown, Settings } from 'lucide-react'
+import { ChevronDown } from 'lucide-react'
 import { CartView } from '../../../store/src/Cart'
 import { account, ACCOUNT_DEMO, askLogIn, refreshAccount } from '../../os/account'
 import { APPS } from '../../os/apps'
@@ -32,19 +32,21 @@ import '../../styles/phone/vip.css'
 // It is the desk's .VIP (src/apps/MyVip.tsx) as an iPhone app. Its screens:
 //
 // - Its front, with nothing in the cart: "Welcome to .VIP", "Visit our stores to get started.", and the three
-//   stores' icons, Own, Read and WS, as the Home Screen draws them, each opening its app (`Welcome`).
+//   stores' icons, Read, Own and Write (Dom, 9 Dec: "This should be read/own/write, as before"), as the Home Screen draws them, each opening its app (`Welcome`).
 // - Its front, with something in the cart: the cart (store/src/Cart.tsx, drawn here as a screen of the app, in no
 //   frame): each thing large, the sums, and "Check Out with Apple Pay" and "Check Out" at its foot. Apple Pay pays
 //   there and then, and the receipt is drawn where the cart was.
 // - Check Out (`cart`): the form, a screen of its own over the cart, with the way back to it in its bar.
-// - Behind the cog, for someone logged in only: what is a member's (Member.tsx: their card, orders, address,
-//   emails, support), the one dark screen, as their card is.
+// - My Profile, for someone logged in only: what is a member's (Member.tsx: their card, orders, address, emails,
+//   support), the one dark screen, as their card is. It was behind a cog in the bar until Dom's note of 9 Dec; it is
+//   a row of the account's sheet now, under Name and Picture (LogIn.tsx: their picture at the bar's end lets it
+//   down), and where "Go to my VIP" leads.
 //
 // At the end of its bar, "Email or Code" (`EmailOrCode`): its words on the bar's glass, and pressed, a card let
 // down under the bar with one field and Continue, as the desk's is. An email is who .VIP views as and a code is a
 // code (os/emailorcode.ts); either prices the cart at once (os/vipcart.ts, `cartPricing`), and given on the welcome
-// page it opens Own. Once one is given the bar says it, with a chevron. Then, for someone logged in, the cog; for
-// anyone else, Log In is in that card, under the field: the bar has room for one thing of words.
+// page it opens Own. Once one is given the bar says it, with a chevron. For
+// someone not logged in, Log In is in that card, under the field: the bar has room for one thing of words.
 //
 // A thing put in the cart from a store's tray ("Add to Cart", Buying.tsx) opens nothing: the count is on .VIP's icon
 // on the Home Screen and in the Dock (Springboard.tsx).
@@ -53,22 +55,19 @@ const NAME = APPS.myvip.name
 /** A thing's page, which an old address of .VIP's may still name: it is shown as it was. */
 const THING = thingView('')
 /** The stores the welcome page leads to. */
-const STORES: PhoneApp[] = ['store', 'books', 'workspace']
+const STORES: PhoneApp[] = ['books', 'store', 'write']
 
 /** Who is logged in: their address; nobody (''); or not known yet (null). */
 const useWho = () => useStore(account, (s) => (s.status === 'member' ? s.email : s.status === 'checking' ? null : ''))
 
-/** The end of .VIP's bar: Email or Code, and then the cog for someone logged in. */
+/** The end of .VIP's bar: Email or Code, and then, for someone logged in, their picture, which is their account's
+ * sheet (LogIn.tsx), as at the end of My Profile's bar. It was a cog until Dom's note of 9 Dec: what was behind it is
+ * My Profile, a row of that sheet under Name and Picture, as it is under the name at the desk's menu bar. */
 function BarEnd({ onGiven }: { onGiven?: () => void }) {
-  const who = useWho()
   return (
     <>
       <EmailOrCode onGiven={onGiven} />
-      {who && (
-        <GlassButton label="Settings: your card, orders and address" onClick={() => push(VIP_SETTINGS)}>
-          <Settings size={22} strokeWidth={1.9} aria-hidden />
-        </GlassButton>
-      )}
+      <Me />
     </>
   )
 }
@@ -170,7 +169,7 @@ function Cart({ step, onStep }: { step: 'bag' | 'checkout'; onStep: (step: 'bag'
   const got = useShop()
   const pricing = useStore(cartPricing, (s) => s)
   const who = useWho()
-  /** "Go to my VIP", once it is paid for: what is theirs, behind the cog, for someone logged in; the front otherwise. */
+  /** "Go to my VIP", once it is paid for: what is theirs, My Profile, for someone logged in; the front otherwise. */
   const toYours = () => launchAt('myvip', who || account.get().status === 'member' ? [VIP_SETTINGS] : [])
   if (!got) return <div className="vx-wait" aria-busy="true" aria-label="Opening the cart" />
   return (
@@ -227,7 +226,7 @@ function CheckOut() {
   )
 }
 
-/** Behind the cog: what is a member's. */
+/** My Profile: what is a member's (it was behind .VIP's cog until Dom's note of 9 Dec). */
 function Yours() {
   const out = useStore(account, (s) => s.status === 'anon')
   const top = useStore(sys, (s) => s.app === 'myvip' && !s.sheet && s.stacks.myvip[s.stacks.myvip.length - 1] === VIP_SETTINGS)
@@ -237,7 +236,7 @@ function Yours() {
     if (out && top) pop()
   }, [out, top])
   return (
-    <Screen title="Settings" large tone="dark" leading={<BackButton label={NAME} />} trailing={<Me />} className="vp-screen">
+    <Screen title="My Profile" large tone="dark" leading={<BackButton label={NAME} />} trailing={<Me />} className="vp-screen">
       <VipBody />
     </Screen>
   )

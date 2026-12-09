@@ -536,7 +536,7 @@ const LARGE = (path) => (/^\/wallpapers\//.test(path) && !/-small\.webp$/.test(p
   // (the phone’s .VIP opens on its store since 3 Dec: someone it knows has Settings in its bar, where a visitor has Log In)
   await p.waitForSelector('.sb-slot[data-front][data-app="myvip"] .ios-bar button', { timeout: 20000 }).catch(() => {})
   await p.waitForTimeout(2500)
-  const handheld = await p.evaluate(() => ({ app: document.querySelector('.sb-slot[data-front]')?.dataset.app ?? null, member: !!document.querySelector('.sb-slot[data-front][data-app="myvip"] .ios-bar button[aria-label^="Settings"]') && !document.querySelector('.sb-slot[data-front][data-app="myvip"] .ios-bar button[aria-label="Log In"]'), kept: localStorage.getItem('shrug:wallpaper'), tab: sessionStorage.getItem('shrug:wallpaper') }))
+  const handheld = await p.evaluate(() => ({ app: document.querySelector('.sb-slot[data-front]')?.dataset.app ?? null, member: !!document.querySelector('.sb-slot[data-front][data-app="myvip"] .ios-bar button[aria-label="Your account"]') && !document.querySelector('.sb-slot[data-front][data-app="myvip"] .ios-bar button[aria-label="Log In"]'), kept: localStorage.getItem('shrug:wallpaper'), tab: sessionStorage.getItem('shrug:wallpaper') }))
   check('on a phone, someone at Ramp who is logged in is not given it: .VIP knows them, none of the desktop’s wallpapers is fetched, and nothing is kept for the desk', handheld.app === 'myvip' && handheld.member && pocket.length === 0 && handheld.kept === null && handheld.tab === '{"at":0,"auto":true,"picked":null}', JSON.stringify({ handheld, pocket }))
   check('no errors', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
   await t.ctx.close()

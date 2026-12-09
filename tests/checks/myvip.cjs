@@ -16,10 +16,19 @@
 // reprice the cart where it is); the count on .VIP's icon (nothing opens on adding; in the Dock, on the desk and in
 // Apps; gone when emptied and when paid); the cart page (its head, each thing with its picture large, the sums, and
 // Apple's Check Out with Apple Pay beside Check Out); Check Out's form as a step of its own with "‹ Cart" back; paid
-// by card there; Apple Pay paying on the cart page itself; the cog for a member; axe on the light desk and the dark.
+// by card there; Apple Pay paying on the cart page itself; axe on the light desk and the dark.
+// Since Dom's note of 9 Dec: the welcome page's stores are Read, Own and Write ("This should be read/own/write, as
+// before"); "Email or Code" is a grey button ("should match the grey background that we had before so that it's
+// obviously a button"); the cart page has no sentence of its total, its pictures whole and smaller, three things and
+// its buttons in sight at the window's first size, a page that scrolls under the wheel and the trackpad, and the Apple
+// Pay button beside Check Out in a browser without Apple Pay too ("Remove 'Your cart total is $390.00.' The items and
+// the button should fit on one page. The check out with apple button is missing currently. The full image should show
+// rather than a crop. The image is a bit too big currently and the scroll is broken"); and no cog: what was behind it
+// is My Profile, under "Edit Name and Picture…" in the menu under their name ("design it as a simple modal like how
+// we designed 'about shrug'").
 // And on the phone: the welcome page, Email or Code, "Add to Cart" opening nothing, the count on the Home Screen, the
 // cart page and Check Out's screen with its way back.
-// (The page behind the cog is held in store-window.cjs and access.cjs. The rule a price goes by, and a cart begun
+// (My Profile's orders are held in store-window.cjs and access.cjs. The rule a price goes by, and a cart begun
 // with a code, in store/tests/run.mjs. The form itself in stripe-checkout.cjs.)
 //   node myvip.cjs http://127.0.0.1:4325/
 const A = require('./lib.cjs')
@@ -132,11 +141,13 @@ const axeCart = async (p, name) => {
   await openVip(p)
   let l = await look(p)
   check('with nothing in the cart .VIP is the welcome page, at the stores’ size: “Welcome to .VIP” and “Visit our stores to get started.”', l.face === 'welcome' && l.head === 'Welcome to .VIP' && l.lead === 'Visit our stores to get started.' && (await sizeOf(p)) === '1120x720', JSON.stringify({ l, size: await sizeOf(p) }))
-  check('under them the three stores, each by its icon and name: Own, Read and WS', l.apps.join() === 'store:Own:icon,books:Read:icon,workspace:WS:icon', l.apps.join())
+  check('under them the three stores, each by its icon and name: Read, Own and Write, in that order (Dom, 9 Dec: "This should be read/own/write, as before")', l.apps.join() === 'books:Read:icon,store:Own:icon,write:Write:icon', l.apps.join())
   check('no field and no Continue on it (Dom: "No email/continue button here"), nothing in a frame, and nothing of the shelves .VIP had', l.fields === 0 && l.continues === 0 && l.frames === 0 && (await p.locator(`${WIN} :is(.mv-seg, .mv-thing, .mv-as, #mv-panel)`).count()) === 0, JSON.stringify(l))
   check('its bar: its name at the left, and at the right “Email or Code”, with no chevron while nothing is given; no cog for someone not logged in', l.name === '.VIP' && l.eoc === 'Email or Code' && !l.chevron && l.cog === null, JSON.stringify(l))
+  const eocGrey = await p.evaluate((W) => { const b = document.querySelector(`${W} .mv-eoc`); const set = getComputedStyle(b); const r = b.getBoundingClientRect(); return { bg: set.backgroundColor, radius: parseFloat(set.borderRadius), tall: Math.round(r.height) } }, WIN)
+  check('“Email or Code” is a button that looks like one: grey, rounded, as it was (Dom, 9 Dec: "should match the grey background that we had before so that it’s obviously a button")', /^rgba\(118, 118, 128, 0\.1[0-9]*\)$/.test(eocGrey.bg) && eocGrey.radius >= 6, JSON.stringify(eocGrey))
   await axe(p, 'the welcome page (light desk)')
-  for (const [id, name] of [['books', 'Read'], ['workspace', 'WS'], ['store', 'Own']]) {
+  for (const [id, name] of [['books', 'Read'], ['store', 'Own'], ['write', 'Write']]) {
     await p.locator(`${WIN} .mv-hello__app[data-app="${id}"]`).click()
     await p.waitForSelector(`.wf[data-app="${id}"][data-open]`, { timeout: 20000 })
     await p.waitForTimeout(500)
@@ -204,9 +215,15 @@ const axeCart = async (p, name) => {
   await p.waitForTimeout(600)
   let co = await cart.locator('.cx').evaluate(A.checkout)
   l = await look(p)
-  check('opened from its icon, .VIP is the one cart page: its total at its head, in Apple’s words', l.face === 'cart' && l.step === 'bag' && co.step === 'bag' && /^Your cart total is \$\d[\d,]*\.\d\d\.$/.test(co.head ?? ''), JSON.stringify({ face: l.face, step: co.step, head: co.head }))
-  check('each thing with its picture large (200 wide), its name, which one, how many and its price', co.lines.length === 2 && co.lines.every((x) => x.picture && x.pictureWide >= 180 && x.name && x.price) && co.lines.some((x) => x.which === 'Acrylic'), JSON.stringify(co.lines))
+  check('opened from its icon, .VIP is the one cart page, with no sentence of its total over it (Dom, 9 Dec: "Remove \"Your cart total is $390.00.\"")', l.face === 'cart' && l.step === 'bag' && co.step === 'bag' && co.head === null && !/Your cart total/.test(await cart.locator('.cx').innerText()), JSON.stringify({ face: l.face, step: co.step, head: co.head }))
+  check('each thing with its picture (72 wide: "The image is a bit too big currently"), its name, which one, how many and its price', co.lines.length === 2 && co.lines.every((x) => x.picture && x.pictureWide === 72 && x.name && x.price) && co.lines.some((x) => x.which === 'Acrylic'), JSON.stringify(co.lines))
+  const whole = await cart.locator('.cx-item__pic img').evaluateAll((all) => all.map((img) => { const box = img.parentElement.getBoundingClientRect(); const r = img.getBoundingClientRect(); return { fit: getComputedStyle(img).objectFit, inside: r.left >= box.left - 0.5 && r.right <= box.right + 0.5 && r.top >= box.top - 0.5 && r.bottom <= box.bottom + 0.5 } }))
+  check('…each picture whole, inside its square, never cropped to fill it ("The full image should show rather than a crop")', whole.length === 2 && whole.every((x) => x.fit === 'contain' && x.inside), JSON.stringify(whole))
   check('at its foot Apple’s own “Check Out with Apple Pay” and “Check Out”, side by side', co.goes.join() === 'Apple Pay check-out,Check Out' && (await cart.locator('.cx-bag__go .pay-apple').getAttribute('aria-label')) === 'Check Out with Apple Pay', co.goes.join())
+  // (in Chromium, which has no Apple Pay, Apple's script hides its own element and its mark is an image only Safari
+  // has: the button was an empty capsule, or nothing. It is drawn by the store there, Apple's logo and "Pay")
+  const applePay = await cart.locator('.cx-bag__go .pay-apple').evaluate((el) => { const r = el.getBoundingClientRect(); const logo = el.querySelector('.pay-apple__logo')?.getBoundingClientRect(); return { is: el.dataset.is, says: el.querySelector('.pay-apple__drawn') ? [getComputedStyle(el.querySelector('.pay-apple__drawn'), '::before').content, getComputedStyle(el.querySelector('.pay-apple__drawn'), '::after').content].join(' ') : '', named: el.getAttribute('aria-label'), logo: logo ? Math.round(logo.height) : 0, shown: r.width > 100 && r.height === 44 && getComputedStyle(el).visibility === 'visible', ground: getComputedStyle(el).backgroundColor } })
+  check('…the Apple Pay button is there and says so in a browser that has no Apple Pay: Apple’s logo and “Pay” after “Check out with”, black on the light page (Dom, 9 Dec: "The check out with apple button is missing currently")', applePay.is === 'drawn' && applePay.says === '"Check out with" "Pay"' && applePay.named === 'Check Out with Apple Pay' && applePay.logo >= 14 && applePay.shown && applePay.ground === 'rgb(0, 0, 0)', JSON.stringify(applePay))
   const sideBySide = await cart.locator('.cx-bag__go').evaluate((el) => { const [a, b] = [...el.children].map((c) => c.getBoundingClientRect()); return Math.abs(a.top - b.top) < 2 && Math.abs(a.width - b.width) < 4 && Math.abs(a.height - b.height) < 4 })
   check('…the same size, at the same height', sideBySide, '')
   check('no form on it, and no way to pay by card there', (await cart.locator('.cx-pay').count()) === 0 && (await cart.locator('.cx-go').count()) === 0, '')
@@ -298,7 +315,42 @@ const axeCart = async (p, name) => {
     await t.ctx.close()
   }
 
-  // ================= A member: the cog, and Email or Code beside it
+  // ================= The cart at .VIP's first size on a smaller screen: three things and both buttons in sight; more,
+  // and the page scrolls under the wheel and under a trackpad's many small steps, to its foot (Dom, 9 Dec: "The items
+  // and the button should fit on one page… the scroll is broken")
+  const THREE = [{ product: 'art-2', count: 1 }, { product: 'in-plain-sight', count: 1 }, { product: 'chair-matte-black', count: 1 }]
+  const SIX = [...THREE, { product: 'art-2-framed', count: 1 }, { product: 'chair-scuderia-red', count: 1 }, { product: 'chair-solar-orange', count: 1 }]
+  for (const [lines, size] of [[THREE, { w: 1120, h: 720 }], [SIX, { w: 1120, h: 720 }], [SIX, { w: 900, h: 560 }]]) {
+    t = A.keeping(await A.open(browser, { device: size, base: BASE, goto: false }))
+    p = t.page
+    await p.addInitScript((cart) => { if (!sessionStorage.getItem('seeded')) (localStorage.setItem('shrug:cart.v1', cart), sessionStorage.setItem('seeded', '1')) }, JSON.stringify(lines))
+    await p.goto(`${BASE}?still&empty`, { waitUntil: 'load' })
+    await p.waitForSelector('.dock', { timeout: 30000 })
+    await A.openCart(p)
+    await p.waitForTimeout(900)
+    const inside = p.frames().find((fr) => /s=cart/.test(fr.url()))
+    const sight = await inside.evaluate(() => { const go = document.querySelector('.cx-bag__go').getBoundingClientRect(); const c = document.querySelector('.cx'); return { lines: document.querySelectorAll('.cx-item').length, goBottom: Math.round(go.bottom), room: innerHeight, scrolls: c.scrollHeight > c.clientHeight } })
+    if (lines.length === 3) {
+      check(`three things in the cart at ${size.w} by ${size.h}: they and both buttons are in sight in .VIP’s window as it opens, with nothing to scroll to reach them`, sight.lines === 3 && sight.goBottom <= sight.room, JSON.stringify(sight))
+    } else {
+      const box = await p.locator(`${WIN} .mv-cart`).boundingBox()
+      await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+      await p.mouse.wheel(0, 240)
+      await p.waitForTimeout(400)
+      const wheel = await inside.evaluate(() => document.querySelector('.cx').scrollTop)
+      for (let i = 0; i < 60; i++) await p.mouse.wheel(0, 8)
+      await p.waitForTimeout(400)
+      const pad = await inside.evaluate(() => document.querySelector('.cx').scrollTop)
+      for (let i = 0; i < 12; i++) await p.mouse.wheel(0, 240)
+      await p.waitForTimeout(500)
+      const end = await inside.evaluate(() => { const c = document.querySelector('.cx'); const go = document.querySelector('.cx-bag__go').getBoundingClientRect(); return { top: Math.round(c.scrollTop), most: c.scrollHeight - c.clientHeight, goInSight: go.bottom <= innerHeight && go.top >= 0 } })
+      check(`six things at ${size.w} by ${size.h}: the cart scrolls under the wheel, and under a trackpad’s small steps, down to its foot, where both buttons are in sight`, sight.scrolls && wheel >= 200 && pad > wheel && end.top >= end.most - 1 && end.goInSight, JSON.stringify({ sight, wheel, pad, end }))
+    }
+    check(`nothing went wrong on the way (the cart at ${size.w} by ${size.h})`, A.wrong(t).length === 0, A.wrong(t).join(' | '))
+    await t.ctx.close()
+  }
+
+  // ================= A member: no cog; My Profile, from the menu under their name
   t = A.keeping(await A.open(browser, { device: DESK, base: BASE, query: 'still&empty' }))
   p = t.page
   await p.waitForSelector('.menubar__login', { timeout: 30000 })
@@ -318,11 +370,34 @@ const axeCart = async (p, name) => {
   await p.waitForTimeout(1500)
   await openVip(p)
   l = await look(p)
-  check('logged in, .VIP is the welcome page too, with Email or Code and then the cog at the bar’s right', l.face === 'welcome' && l.eoc === 'Email or Code' && /^Settings/.test(l.cog ?? ''), JSON.stringify(l))
-  await p.locator(`${WIN} .mv-cog`).click()
+  check('logged in, .VIP is the welcome page too, with Email or Code at the bar’s right, and no cog (Dom, 9 Dec: "Remove the cog from My VIP")', l.face === 'welcome' && l.eoc === 'Email or Code' && l.cog === null && (await p.locator(`${WIN} .mv-end > *`).count()) === 1, JSON.stringify(l))
+  await p.locator('.menubar__login').click()
+  await p.waitForSelector('.account__menu', { timeout: 10000 })
+  const rows = await p.locator('.account__menu .account__row').allInnerTexts()
+  check('the menu under their name has “My Profile” directly below “Edit Name and Picture…” ("put it into the dropdown below dom -> below ‘edit name and picture’, call it ‘My Profile’")', rows.indexOf('My Profile') === rows.indexOf('Edit Name and Picture…') + 1 && rows.indexOf('My Profile') > 0, rows.join(' | '))
+  const mine = await A.profile(p)
+  const pw = await p.evaluate((W) => { const w = document.querySelector(W); const r = w.getBoundingClientRect(); const about = document.querySelector('.wf[data-app="about"]'); return { size: `${Math.round(r.width)}x${Math.round(r.height)}`, front: document.querySelector('.wf[data-active]')?.dataset.app ?? null, frames: w.querySelectorAll('iframe').length, face: !!w.querySelector('.profile__face .face'), cards: w.querySelectorAll('.about__facts').length, centred: getComputedStyle(w.querySelector('.about__body')).textAlign, resizable: !!w.querySelector('[data-edge], .wf__edge') } }, A.PROFILE)
+  check('pressed, it is My Profile, a small window in front as About Shrug is, centred, with nothing in a frame: their picture, their name, what kind of member, then About’s sunken cards: Email and Member since, Orders, and Shipping Address (Dom: "design it as a simple modal like how we designed ‘about shrug’")', pw.front === 'profile' && /^3(5[6-9]|6[0-2])x4(7[4-9]|8[0-2])$/.test(pw.size) && pw.frames === 0 && pw.face && pw.cards === 3 && pw.centred === 'center' && /^Robin Vale \| Member \| Email \| robin@example\.com \| Member since \| \d{4} \| Orders \| None yet \| Shipping Address \| None yet \| Add$/.test(mine), JSON.stringify({ pw, mine }))
+  await axe(p, 'My Profile (light desk)', A.PROFILE)
+  // (its address changed in its place, as the page behind the cog changed it)
+  await p.locator(`${A.PROFILE} .profile__to`).click()
+  await p.locator(`${A.PROFILE} textarea`).fill('Robin Vale\n1 Example St\nSan Francisco, CA 94110')
+  await p.locator(`${A.PROFILE} .profile__acts .about__link:not([data-quiet])`).click()
+  await p.waitForFunction((W) => /1 Example St/.test(document.querySelector(W)?.innerText ?? '') && !document.querySelector(`${W} textarea`), A.PROFILE, { timeout: 10000 }).catch(() => {})
+  const shipTo = await p.locator(`${A.PROFILE} .profile__ship`).innerText()
+  check('its shipping address is changed in its place: Add, typed, Save, and it says it, with Change', /Robin Vale\s+1 Example St\s+San Francisco, CA 94110\s+Change/.test(shipTo), shipTo)
+  await p.locator(`${A.PROFILE} button[aria-label^="Close"]`).click({ force: true })
+  await p.waitForTimeout(400)
+  // (the addresses that led behind the cog lead to My Profile)
+  await p.goto(`${BASE}?still&empty&open=vip&at=settings`, { waitUntil: 'load' })
+  await p.waitForSelector(`${A.PROFILE}[data-open]`, { timeout: 30000 }).catch(() => {})
   await p.waitForTimeout(1200)
-  l = await look(p)
-  check('the cog is what is theirs, with the way back to .VIP', l.face === 'settings' && /\.VIP/.test(l.back ?? ''), JSON.stringify(l))
+  const linked = await p.evaluate((W) => ({ front: document.querySelector('.wf[data-active]')?.dataset.app ?? null, vip: document.querySelector(`${W} .myvip`)?.dataset.face ?? null }), WIN)
+  check('an address that asked for what was behind the cog (?open=vip&at=settings) opens My Profile, in front of .VIP’s front', linked.front === 'profile' && linked.vip === 'welcome', JSON.stringify(linked))
+  await p.locator('.menubar__login').click()
+  await p.locator('.account__row', { hasText: 'Log Out' }).click()
+  await p.waitForTimeout(1200)
+  check('logged out, My Profile goes with them', (await p.locator(`${A.PROFILE}[data-open]`).count()) === 0, '')
   check('nothing went wrong on the way (a member)', A.wrong(t).length === 0, A.wrong(t).join(' | '))
   await t.ctx.close()
 
@@ -333,6 +408,8 @@ const axeCart = async (p, name) => {
   await p.goto(`${BASE}?still&empty`, { waitUntil: 'load' })
   await p.waitForSelector('.dock', { timeout: 30000 })
   await openVip(p)
+  const eocDark = await p.evaluate((W) => getComputedStyle(document.querySelector(`${W} .mv-eoc`)).backgroundColor, WIN)
+  check('on the dark desk too “Email or Code” is grey', /^rgba\(118, 118, 128, 0\.2[0-9]*\)$/.test(eocDark), eocDark)
   await axe(p, 'the welcome page (dark desk)')
   await p.locator(`${WIN} .mv-eoc`).click()
   await sheetDown(p)
@@ -356,7 +433,7 @@ const axeCart = async (p, name) => {
   await A.at(p, 'myvip', [])
   const ph = () => p.evaluate((sel) => { /* (the screen on top, not the one under it) */ const el = document.querySelector(`${sel} .ios-page[data-pos="top"]`) ?? document.querySelector(sel); return { head: el?.querySelector('.vx-hello .lt-head')?.textContent ?? null, lead: el?.querySelector('.vx-hello .lt-lead')?.textContent ?? null, apps: [...(el?.querySelectorAll('.vx-hello__app') ?? [])].map((b) => b.dataset.app), fields: [...(el?.querySelectorAll('input') ?? [])].filter((i) => !i.closest('.vx-eoc__card')).length, eoc: el?.querySelector('.vx-eoc')?.textContent.trim() ?? null, items: el?.querySelectorAll('.cx-item').length ?? 0, goes: [...(el?.querySelectorAll('.cx-bag__go > *') ?? [])].map((x) => x.getAttribute('aria-label') ?? x.textContent.trim()), form: !!el?.querySelector('.cx-pay'), title: el?.querySelector('.ios-large')?.textContent ?? null } }, top('myvip'))
   let s = await ph()
-  check('on the phone, with nothing in the cart, .VIP is the welcome page: the words, the three stores, and no field', s.head === 'Welcome to .VIP' && s.lead === 'Visit our stores to get started.' && s.apps.join() === 'store,books,workspace' && s.fields === 0 && s.eoc === 'Email or Code', JSON.stringify(s))
+  check('on the phone, with nothing in the cart, .VIP is the welcome page: the words, the three stores, and no field', s.head === 'Welcome to .VIP' && s.lead === 'Visit our stores to get started.' && s.apps.join() === 'books,store,write' && s.fields === 0 && s.eoc === 'Email or Code', JSON.stringify(s))
   await p.locator(`${top('myvip')} .vx-eoc`).tap()
   await p.waitForTimeout(500)
   check('its bar’s “Email or Code”, pressed, lets down a card with one field and Continue', (await p.locator(`${top('myvip')} .vx-eoc__card input`).count()) === 1 && (await p.locator(`${top('myvip')} .vx-eoc__card .lt-go`).textContent()) === 'Continue', '')

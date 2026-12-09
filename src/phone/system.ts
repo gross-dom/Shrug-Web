@@ -28,7 +28,7 @@ import { ZOOM } from './Zoom'
  * 3 Dec (Dom: "At the bottom the four apps should be Read, Write, Own + One-pager", and "Add ModRetro, Hall of
  * Fame, YouTube, Mail, Contacts on the second page"). Case Studies is the desk's alone again: "Remove the Case
  * Studies app" (Dom, 3 Dec), of the phone. */
-export type PhoneApp = Exclude<AppId, 'about' | 'terminal' | 'quicktime' | 'photobooth' | 'spotify' | 'netflix' | 'figma' | 'weather' | 'investors' | 'portal' | 'arcade' | 'trash' | 'bench' | 'apps' | 'notepad' | 'dashboard' | 'admin' | 'folder' | 'made'>
+export type PhoneApp = Exclude<AppId, 'about' | 'profile' | 'terminal' | 'quicktime' | 'photobooth' | 'spotify' | 'netflix' | 'figma' | 'weather' | 'investors' | 'portal' | 'arcade' | 'trash' | 'bench' | 'apps' | 'notepad' | 'dashboard' | 'admin' | 'folder' | 'made'>
 
 export const PHONE_APPS: PhoneApp[] = ['messages', 'finder', 'notes', 'workspace', 'store', 'books', 'myvip', 'preview', 'updates', 'write', 'mail', 'modretro', 'halloffame', 'youtube', 'wallpapers', 'room']
 
