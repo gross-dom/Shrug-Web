@@ -122,10 +122,12 @@ const WATCH = () => {
   check('the first screen’s pictures have arrived and show whole', pics.slice(0, 9).every((pic) => pic.there && pic.marked !== null && pic.shows === 1), say(pics.slice(0, 9)))
   check('no picture that has arrived is unseen, and none still to come is half drawn', sound(pics), say(pics))
   await f.evaluate(() => document.querySelector('ol.ui-shop > li:last-child').scrollIntoView())
-  await f.waitForFunction(() => [...document.querySelectorAll('img[data-arrives]')].slice(-3).every((img) => img.hasAttribute('data-in')), null, { timeout: 20000 }).catch(() => {})
+  // (Cinematic opens one picture to a row, the window's whole width (Dom, 9 Dec: "should start with the images being full
+  // width"), so at the foot of the shelf it is the last picture that is on the screen, and the one before it near)
+  await f.waitForFunction(() => [...document.querySelectorAll('img[data-arrives]')].slice(-1).every((img) => img.hasAttribute('data-in')), null, { timeout: 20000 }).catch(() => {})
   await p.waitForTimeout(500)
   pics = await pictures(f)
-  check('at the foot of the shelf its last pictures have arrived and show whole, and the same holds of every other', pics.slice(-3).every((pic) => pic.there && pic.marked !== null && pic.shows === 1) && sound(pics), say(pics))
+  check('at the foot of the shelf its last picture has arrived and shows whole, and the same holds of every other', pics.slice(-1).every((pic) => pic.there && pic.marked !== null && pic.shows === 1) && sound(pics), say(pics))
 
   // ======== a picture that is slow: its tile stands on its own ground, and the picture comes in when it arrives
   await p.locator(`${WIN('store')} [data-kind="close"]`).click()
