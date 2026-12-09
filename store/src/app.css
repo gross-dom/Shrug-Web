@@ -3314,6 +3314,10 @@ html[data-look='light'] .cx .cx-go:disabled {
   --bag-air: 20px;
   display: flex;
   flex-direction: column;
+  /* (from the top: a cart taller than the window begins there and scrolls; a short one is put in the middle by its
+     first and last things' margins, below. `.cx`'s own centring is across a grid, and down a column would push a long
+     cart's head out of reach above the window) */
+  justify-content: flex-start;
   align-items: center;
   gap: 0;
   padding-top: 24px;
