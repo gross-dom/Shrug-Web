@@ -1,9 +1,12 @@
 import { del, list as stored } from '@vercel/blob'
 import { add, all, change, choicesOf, F, files, list, num, one, str, T, type Fields, type Row } from './_lib/airtable.js'
 import { env } from './_lib/env.js'
+import { setFiles } from './_lib/files.js'
 import { json, read } from './_lib/http.js'
+import { changes, heldIn, noteIt, type Undo } from './_lib/noted.js'
 import { teamAsking } from './_lib/team.js'
-import { DOC_ROLES, docGroupIn, docNameIn, docNameOf, docVisibleIn, isUpdatesGroup, rolesNow as namedNow, type EditableDoc } from '../shared/documents.js'
+import { DOC_ROLES, docGroupIn, docNameIn, docNameOf, docSeenBy, docVisibleIn, isUpdatesGroup, rolesNow as namedNow, type EditableDoc } from '../shared/documents.js'
+import { NOTED_ROWS, SAID_OF } from '../shared/noted.js'
 import { PUBLIC, UPDATE_GROUPS } from '../shared/rules.js'
 import { UPLOADS } from '../shared/uploads.js'
 
@@ -36,6 +39,14 @@ import { UPLOADS } from '../shared/uploads.js'
 // Who may. Reading and every change are the team's (Members → Role has "Team", read as this is asked), and
 // anyone else is refused, each the same way, as Settings' other doors refuse them. Nothing here deletes a row:
 // a document that is not wanted is Hidden, and stays in Airtable.
+//
+// History (Dom, 11 Dec: "can we please make sure that we can revert accidental changes and that we're tracking
+// change history accurately?"). Each change that is written is a line in Settings' History, in Updates' pane,
+// under whoever made it (_lib/noted.ts; the words, shared/noted.ts), and the answer carries it (`noted`). With
+// it is kept what the change wrote over, so that it can be put back (api/history.ts): the columns it wrote, as
+// they were (a document added: Hidden, as it would be had it not been added). A PDF replaced is not let go of:
+// it is moved to the row's Removed files (_lib/files.ts), and is put back from there. A change to what is
+// already so writes nothing and has no line.
 
 const P = F.product
 const NOT_SHOWN = 'Hidden'
@@ -55,6 +66,11 @@ const docOf = (row: Row): EditableDoc => ({
 })
 
 const placeOf = (row: Row) => num(row.fields[P.place]) ?? 9999
+
+/** What History calls each column a change to a document writes. */
+const PART: Record<string, string> = { [P.name]: 'Name', [P.group]: 'Filed under', [P.visibleTo]: 'Shown to' }
+/** A column's value in the words History says it with. */
+const saidOf = (column: string, value: unknown) => (column === P.visibleTo ? docSeenBy(namedNow(list(value))) : str(value).trim())
 /** As Updates lists them (_lib/catalogue.ts): by Place, then by name. */
 const inOrder = (rows: Row[]) => rows.filter(isDoc).sort((a, b) => placeOf(a) - placeOf(b) || str(a.fields[P.name]).localeCompare(str(b.fields[P.name])))
 
@@ -143,6 +159,8 @@ export async function POST(request: Request) {
   if ('refuse' in who) return who.refuse
   const body = await read(request)
   const op = body.op
+  /** History's line of what has just been written to a document (its name as it now is), with what it wrote over. */
+  const noting = (row: Row, what: (name: string) => string, undo: Omit<Undo, 'table'>) => noteIt(who.row, 'updates', what(str(row.fields[P.name]).trim()), { table: 'products', ...undo }, NOTED_ROWS)
   try {
     if (op === 'create') {
       const url = ours(body.url)
@@ -152,8 +170,10 @@ export async function POST(request: Request) {
       // (first in its list: an update just added is the one to be read)
       const first = Math.min(0, ...(await all(T.products)).filter(isDoc).map(placeOf)) - 1
       const made = await add(T.products, { [P.name]: docNameIn(body.name) ?? docNameOf(filename), [P.kind]: 'Document', [P.status]: SHOWN, [P.group]: UPDATE_GROUPS[0]!, [P.place]: first, [P.file]: [{ url, filename }] })
+      // (put back, it is hidden: nobody is shown it, and it stays in Airtable, as everything does)
+      const noted = await noting(made, SAID_OF.added, { rows: [{ id: made.id, fields: { [P.status]: NOT_SHOWN } }] })
       const row = (await settle(made.id, url)) ?? made
-      return json({ document: { ...docOf(row), file: filename } })
+      return json({ document: { ...docOf(row), file: filename }, ...(noted ? { noted } : {}) })
     }
 
     const id = typeof body.id === 'string' && /^rec[A-Za-z0-9]{14}$/.test(body.id) ? body.id : ''
@@ -181,8 +201,12 @@ export async function POST(request: Request) {
         if (visibleTo.some((name) => !roles.includes(name) && !had.includes(name) && name !== PUBLIC)) return json({ error: 'roles' }, { status: 400 })
         fields[P.visibleTo] = visibleTo
       }
-      if (!Object.keys(fields).length) return json({ document: docOf(row) })
-      return json({ document: docOf(await change(T.products, id, fields)) })
+      // (only what is not so already is written, and said)
+      const writing: Fields = Object.fromEntries(changes(row, fields).map((column) => [column, fields[column]]))
+      if (!Object.keys(writing).length) return json({ document: docOf(row) })
+      const written = await change(T.products, id, writing)
+      const noted = await noting(written, (name) => SAID_OF.changed(name, Object.keys(writing).map((column) => ({ name: PART[column]!, was: saidOf(column, row.fields[column]), now: saidOf(column, written.fields[column]) }))), { rows: [{ id, fields: heldIn(row, Object.keys(writing)) }] })
+      return json({ document: docOf(written), ...(noted ? { noted } : {}) })
     }
 
     if (op === 'file') {
@@ -190,11 +214,21 @@ export async function POST(request: Request) {
       if (!url) return json({ error: 'file' }, { status: 400 })
       if (!env.blobOn) return json({ error: 'unset' }, { status: 503 })
       const filename = fileNameIn(body.filename)
-      const changed = await change(T.products, id, { [P.file]: [{ url, filename }] })
-      return json({ document: { ...docOf((await settle(id, url)) ?? changed), file: filename } })
+      // (the PDF it had is moved to Removed files, not let go of: putting this back puts it back)
+      const had = files(row.fields[P.file]).length > 0
+      const { row: changed, were } = await setFiles(T.products, row, P.file, P.removed, [{ url, filename }])
+      const noted = await noting(changed, (name) => (had ? SAID_OF.fileReplaced(name) : SAID_OF.fileAdded(name, filename)), { files: [were] })
+      return json({ document: { ...docOf((await settle(id, url)) ?? changed), file: filename }, ...(noted ? { noted } : {}) })
     }
 
-    if (op === 'hide' || op === 'show') return json({ document: docOf(await change(T.products, id, { [P.status]: op === 'hide' ? NOT_SHOWN : SHOWN })) })
+    if (op === 'hide' || op === 'show') {
+      const to = op === 'hide' ? NOT_SHOWN : SHOWN
+      // (hidden already, or shown already: nothing is written, and History is told nothing)
+      if (str(row.fields[P.status]) === to) return json({ document: docOf(row) })
+      const written = await change(T.products, id, { [P.status]: to })
+      const noted = await noting(written, op === 'hide' ? SAID_OF.hidden : SAID_OF.shown, { rows: [{ id, fields: heldIn(row, [P.status]) }] })
+      return json({ document: docOf(written), ...(noted ? { noted } : {}) })
+    }
 
     return json({ error: 'asked' }, { status: 400 })
   } catch (error) {

@@ -4,12 +4,16 @@ import { blockedAddress } from './_lib/blocked.js'
 import { accessOf, entering, listNow, personOf, rowIn } from './_lib/dataroom.js'
 import { inviteEmail } from './_lib/emails/write.js'
 import { env } from './_lib/env.js'
+import { setFiles } from './_lib/files.js'
 import { json, read } from './_lib/http.js'
 import { deliver } from './_lib/mail.js'
 import { displayNameOf, onTeam, sameAddress } from './_lib/members.js'
+import { changes, heldIn, noteIt, type Undo } from './_lib/noted.js'
 import { teamAsking } from './_lib/team.js'
 import { memberAsking } from './_lib/who.js'
 import { emailIn, hiddenIn, lineIn, MOST, wordsIn, type DataroomList, type DataroomPerson } from '../shared/dataroom.js'
+import { NOTED_ROWS, SAID_OF } from '../shared/noted.js'
+import { hidden } from '../shared/rules.js'
 import { UPLOADS } from '../shared/uploads.js'
 
 // The dataroom's list, asked of from outside (Dom, 7 Dec). What the list is and who it lets in is
@@ -39,8 +43,32 @@ import { UPLOADS } from '../shared/uploads.js'
 // is deleted (and whatever is left there is swept out by api/documents.ts as its list is next read).
 //
 // Anyone else is refused, each the same way.
+//
+// History (Dom, 11 Dec: "can we please make sure that we can revert accidental changes and that we're tracking
+// change history accurately?"). Each change the team writes here is a line in Settings' History, under
+// Dataroom Access, under whoever made it (_lib/noted.ts; the words, shared/noted.ts), and the answer carries it
+// (`noted`). A person is named in it by their name, or by their address hidden (j•••••@example.com), never
+// whole. With it is kept what the change wrote over, so that it can be put back (api/history.ts): the columns
+// it wrote, as they were (a person added: switched Off, as they would be had they not been added; their address
+// only where it was their address that was changed). A PDF taken out of a folder is not let go of: it is moved
+// to the row's Removed files (_lib/files.ts), and put back from there. A change to what is already so writes
+// nothing and has no line.
 
 const D = F.dataroom
+
+/** A person as History names them: their name, or their address hidden. */
+const nameOf = (row: Row) => str(row.fields[D.name]).trim() || hidden(str(row.fields[D.email]).trim().toLowerCase())
+/** What History calls each column a change to a person writes (when they were invited, and by whom, go with
+ * Access, and are not said apart from it). */
+const PART: Record<string, string> = { [D.name]: 'Name', [D.email]: 'Email', [D.access]: 'Access', [D.hidden]: 'Apps left off', [D.folder]: 'Folder', [D.readme]: 'README' }
+const saidOf = (row: Row, column: string): string | undefined => (column === D.email ? hidden(str(row.fields[column]).trim().toLowerCase()) : column === D.readme ? undefined : str(row.fields[column]).trim())
+/** History's words for a change to a person: their access switched, where that is all it was; or what of them changed. */
+function saying(was: Row, now: Row, columns: string[]): string {
+  const said = columns.filter((column) => column in PART)
+  const name = nameOf(now)
+  if (said.length === 1 && said[0] === D.access) return accessOf(now) === 'Off' ? SAID_OF.accessOff(name) : SAID_OF.accessOn(name)
+  return SAID_OF.changed(name, said.map((column) => ({ name: PART[column]!, was: saidOf(was, column), now: saidOf(now, column) })))
+}
 
 // ---- The file store (as api/documents.ts has it)
 
@@ -139,6 +167,18 @@ export async function POST(request: Request) {
   try {
     const by = displayNameOf(who.row) || str(who.row.fields[F.member.email]).trim().toLowerCase()
     const op = body.op
+    /** History's line of what has just been written to a person, with what it wrote over. */
+    const noting = (what: string, undo?: Omit<Undo, 'table'>) => noteIt(who.row, 'dataroom', what, undo ? { table: 'dataroom', ...undo } : null, NOTED_ROWS)
+    /** A change to a person's columns, written where it changes anything, and noted: what of it was written. */
+    const changing = async (row: Row, fields: Fields) => {
+      const writing = changes(row, fields)
+      if (!writing.length) return { row, noted: null }
+      const written = await change(T.dataroom, row.id, Object.fromEntries(writing.map((column) => [column, fields[column]])))
+      // (who invited them before is not kept to put back: where they have no name here it is their address, and what is
+      // kept to put a change back holds an address only where the address is what changed. Put back, "Invited by" stays)
+      return { row: written, noted: await noting(saying(row, written, writing), { rows: [{ id: row.id, fields: heldIn(row, writing.filter((column) => column !== D.invitedBy)) }] }) }
+    }
+    const told = (noted: Awaited<ReturnType<typeof noteIt>>) => (noted ? { noted } : {})
 
     if (op === 'save' && !body.id) {
       const email = emailIn(body.email)
@@ -147,8 +187,14 @@ export async function POST(request: Request) {
       const there = rowIn(await listNow(), email)
       const fields = { ...typed(body), [D.access]: access, ...(access === 'Invited' && (!there || accessOf(there) !== 'Invited') ? { [D.invited]: new Date().toISOString(), [D.invitedBy]: by } : {}) }
       // (an address that is on the list already is that person: what was typed is theirs, and no second row is made)
-      const row = there ? await change(T.dataroom, there.id, fields) : await add(T.dataroom, { [D.email]: email, ...fields })
-      return json({ person: await onePerson(row), ...(there ? { there: true } : {}) })
+      if (there) {
+        const { row, noted } = await changing(there, fields)
+        return json({ person: await onePerson(row), there: true, ...told(noted) })
+      }
+      const row = await add(T.dataroom, { [D.email]: email, ...fields })
+      // (put back, they are switched Off: let in by nobody, and still on the list)
+      const noted = await noting(SAID_OF.added(nameOf(row)), access === 'Off' ? undefined : { rows: [{ id: row.id, fields: { [D.access]: 'Off' } }] })
+      return json({ person: await onePerson(row), ...told(noted) })
     }
 
     const id = idIn(body.id)
@@ -170,8 +216,8 @@ export async function POST(request: Request) {
         fields[D.access] = body.access
         if (body.access === 'Invited' && accessOf(row) !== 'Invited') Object.assign(fields, { [D.invited]: new Date().toISOString(), [D.invitedBy]: by })
       }
-      if (!Object.keys(fields).length) return json({ person: await onePerson(row) })
-      return json({ person: await onePerson(await change(T.dataroom, id, fields)) })
+      const { row: written, noted } = await changing(row, fields)
+      return json({ person: await onePerson(written), ...told(noted) })
     }
 
     if (op === 'file') {
@@ -181,25 +227,33 @@ export async function POST(request: Request) {
       const had = files(row.fields[D.files])
       if (had.length >= MOST.files) return json({ error: 'full', most: MOST.files }, { status: 400 })
       const filename = fileNameIn(body.filename)
-      const changed = await change(T.dataroom, id, { [D.files]: [...had.map((file) => ({ id: file.id })), { url, filename }] })
-      return json({ person: await onePerson((await settle(id, url)) ?? changed) })
+      const { row: changed, were } = await setFiles(T.dataroom, row, D.files, D.removed, [...had.flatMap((file) => (file.id ? [{ id: file.id }] : [])), { url, filename }])
+      const noted = await noting(SAID_OF.fileAdded(nameOf(row), filename), { files: [were] })
+      return json({ person: await onePerson((await settle(id, url)) ?? changed), ...told(noted) })
     }
 
     if (op === 'unfile') {
       const had = files(row.fields[D.files])
       const kept = had.filter((file, at) => (file.id ?? `at-${at}`) !== body.file)
       if (kept.length === had.length) return json({ person: await onePerson(row) })
-      return json({ person: await onePerson(await change(T.dataroom, id, { [D.files]: kept.map((file) => ({ id: file.id })) })) })
+      // (the one taken out is moved to Removed files, not let go of: putting this back puts it back)
+      const out = had.find((file) => !kept.includes(file))!
+      const { row: changed, were } = await setFiles(T.dataroom, row, D.files, D.removed, kept.flatMap((file) => (file.id ? [{ id: file.id }] : [])))
+      const noted = await noting(SAID_OF.fileRemoved(nameOf(row), out.filename || 'document.pdf'), { files: [were] })
+      return json({ person: await onePerson(changed), ...told(noted) })
     }
 
     if (op === 'invite') {
       if (!canMail()) return json({ error: 'unset' }, { status: 503 })
       const email = emailIn(str(row.fields[D.email]))
       if (!email || (await blockedAddress(email))) return json({ error: 'email' }, { status: 400 })
-      const invited = accessOf(row) === 'Invited' ? row : await change(T.dataroom, id, { [D.access]: 'Invited', [D.invited]: new Date().toISOString(), [D.invitedBy]: by })
+      const inviting = { [D.access]: 'Invited', [D.invited]: new Date().toISOString(), [D.invitedBy]: by }
+      const invited = accessOf(row) === 'Invited' ? row : await change(T.dataroom, id, inviting)
       const sent = await deliver(email, inviteEmail({ name: str(row.fields[D.name]), email, site: env.dataroomUrl }), { wait: 8000 }).catch(() => false)
-      if (!sent) return json({ error: 'mail', person: await onePerson(invited) }, { status: 502 })
-      return json({ person: await onePerson(invited), sent: true })
+      // (History is told of it where they were let in by it, or emailed: put back, they are as they stood before)
+      const noted = invited !== row || sent ? await noting(SAID_OF.invited(nameOf(row)), invited !== row ? { rows: [{ id, fields: heldIn(row, [D.access, D.invited]) }] } : undefined) : null
+      if (!sent) return json({ error: 'mail', person: await onePerson(invited), ...told(noted) }, { status: 502 })
+      return json({ person: await onePerson(invited), sent: true, ...told(noted) })
     }
 
     return json({ error: 'asked' }, { status: 400 })

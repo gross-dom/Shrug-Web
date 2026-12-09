@@ -60,7 +60,7 @@ globalThis.fetch = async (input, init = {}) => {
       records: body.records.map((r) => {
         const row = rows.find((x) => x.id === r.id)
         for (const [field, value] of Object.entries(r.fields)) {
-          if (value === false || value === '') delete row.fields[field]
+          if (value === false || value === '' || value === null) delete row.fields[field]
           else row.fields[field] = value
         }
         return row

@@ -2,9 +2,11 @@ import { add, all, change, F, lately, list, one, str, T, type Fields, type Row }
 import { rowOfView, viewOfRow } from './_lib/domains.js'
 import { json, read } from './_lib/http.js'
 import { isOwner } from './_lib/members.js'
+import { changes, heldIn, noteIt } from './_lib/noted.js'
 import { teamAsking } from './_lib/team.js'
 import { domainNoteIn, domainRoleIn, domainRoleOf, isAddressListed, isPublicMail, listedIn, sameDomain, type EditableDomain } from '../shared/domains.js'
-import { DOMAIN_ROLE } from '../shared/rules.js'
+import { NOTED_ROWS, SAID_OF } from '../shared/noted.js'
+import { DOMAIN_ROLE, hidden } from '../shared/rules.js'
 import { coloursIn, hasView, picksIn, viewNameIn, wordsIn, type ViewOf } from '../shared/views.js'
 
 // The whitelist's domains, added and changed in Settings (the desktop site's src/apps/settings-domains.tsx, in
@@ -35,8 +37,37 @@ import { coloursIn, hasView, picksIn, viewNameIn, wordsIn, type ViewOf } from '.
 // "Team", read as this is asked), as changing who sees an app is: an Editor is told so, and anyone else is
 // refused as Settings' other doors refuse them. Nothing here deletes a row: a domain that is not wanted is
 // switched off, and stays in Airtable.
+//
+// History (Dom, 11 Dec: "can we please make sure that we can revert accidental changes and that we're tracking
+// change history accurately?"). Each change that is written is a line in Settings' History, in .VIP's pane,
+// under whoever made it (_lib/noted.ts; the words, shared/noted.ts), and the answer carries it (`noted`). With
+// it is kept what the change wrote over, so that it can be put back (api/history.ts), and only by an Owner, as
+// only an Owner could make it: the columns it wrote, as they were (a domain added: switched off, as it would be
+// had it not been added). A row that lists one address is said by it hidden (j•••••@example.com), never whole;
+// the address itself is kept with the line only where it was the address that was changed, to be put back.
+// A change to what is already so writes nothing and has no line.
 
 const D = F.domain
+
+/** A row as History names it: its domain, or its one address, hidden. */
+const nameOf = (listed: string) => (isAddressListed(listed) ? hidden(listed) : listed)
+/** What History calls each column a change to a row writes, and its value in the words History says it with. */
+const PART: Record<string, string> = { [D.domain]: 'Domain', [D.role]: 'Role', [D.active]: 'On', [D.note]: 'Note', [D.company]: 'Company', [D.colours]: 'Brand colours', [D.words]: 'Keywords', [D.picks]: 'Shown first' }
+const saidOf = (row: Row, column: string): string | undefined => {
+  const one = domainOf(row)
+  if (column === D.domain) return nameOf(one.domain)
+  if (column === D.role) return one.role
+  if (column === D.active) return one.active ? 'on' : 'off'
+  if (column === D.note) return one.note
+  // (a view's parts are said by their names alone)
+  return undefined
+}
+/** History's words for a change to a row: switched on or off, where that is all it was; or what of it changed. */
+const saying = (was: Row, now: Row, columns: string[]): string => {
+  const name = nameOf(domainOf(now).domain)
+  if (columns.length === 1 && columns[0] === D.active) return now.fields[D.active] === true ? SAID_OF.on(name) : SAID_OF.off(name)
+  return SAID_OF.changed(name, columns.map((column) => ({ name: PART[column] ?? 'View', was: saidOf(was, column), now: saidOf(now, column) })))
+}
 
 const domainOf = (row: Row): EditableDomain => ({
   id: row.id,
@@ -100,6 +131,8 @@ export async function POST(request: Request) {
   if ('refuse' in who) return who.refuse
   if (!isOwner(who.row)) return json({ error: 'owner' }, { status: 403 })
   const body = await read(request)
+  /** History's line of what has just been written to a row, with what it wrote over: an Owner's to put back. */
+  const noting = (what: string, id: string, fields: Fields) => noteIt(who.row, 'myvip', what, { table: 'domains', rows: [{ id, fields }], owner: true }, NOTED_ROWS)
   try {
     const rows = await all(T.domains)
     /** A domain, or one address, as asked for: one that can be listed, and that no other row has. */
@@ -122,7 +155,10 @@ export async function POST(request: Request) {
       if ('refuse' in viewed) return viewed.refuse
       // (what a new row's view does not say is not written: an empty line is no field)
       const kept = Object.fromEntries(Object.entries(rowOfView(viewed.view)).filter(([, value]) => (Array.isArray(value) ? value.length : value)))
-      return json({ domain: domainOf(await add(T.domains, { [D.domain]: named.domain, [D.role]: role, [D.active]: true, ...(note ? { [D.note]: note } : {}), ...kept })) })
+      const made = await add(T.domains, { [D.domain]: named.domain, [D.role]: role, [D.active]: true, ...(note ? { [D.note]: note } : {}), ...kept })
+      // (put back, it is switched off: it lists nobody, and stays in Airtable)
+      const noted = await noting(SAID_OF.added(nameOf(named.domain)), made.id, { [D.active]: false })
+      return json({ domain: domainOf(made), ...(noted ? { noted } : {}) })
     }
 
     if (body.op === 'update') {
@@ -154,8 +190,12 @@ export async function POST(request: Request) {
         if ('refuse' in viewed) return viewed.refuse
         Object.assign(fields, rowOfView(viewed.view))
       }
-      if (!Object.keys(fields).length) return json({ domain: domainOf(row) })
-      return json({ domain: domainOf(await change(T.domains, id, fields)) })
+      // (only what is not so already is written, and said)
+      const writing = changes(row, fields)
+      if (!writing.length) return json({ domain: domainOf(row) })
+      const written = await change(T.domains, id, Object.fromEntries(writing.map((column) => [column, fields[column]])))
+      const noted = await noting(saying(row, written, writing), id, heldIn(row, writing))
+      return json({ domain: domainOf(written), ...(noted ? { noted } : {}) })
     }
 
     return json({ error: 'asked' }, { status: 400 })

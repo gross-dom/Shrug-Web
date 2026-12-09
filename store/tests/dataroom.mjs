@@ -13,6 +13,7 @@ import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { filed, isFiles } from './files.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const out = mkdtempSync(join(tmpdir(), 'shrug-dataroom-'))
@@ -51,7 +52,6 @@ const S = await made('shared/dataroom')
 const now = Date.now()
 const tables = Object.fromEntries(Object.values(T).map((id) => [id, []]))
 let rowsMade = 0
-let filesMade = 0
 const rec = (table, fields, age = 90 * 864e5) => {
   const row = { id: `rec${String(++rowsMade).padStart(14, '0')}`, createdTime: new Date(now - age).toISOString(), fields: { ...fields } }
   tables[table].push(row)
@@ -62,13 +62,8 @@ const STORE = 'https://teststore0001.public.blob.vercel-storage.com'
 const D = F.dataroom
 const M = F.member
 const removed = []
-/** A row's files as Airtable keeps them: one handed over by its address is given a name of its own, and, once
- * Airtable has fetched it, an address of Airtable's. */
-const filed = (row, value) =>
-  value.map((file) => {
-    if (file.id && !file.url) return (row.fields[D.files] ?? []).find((had) => had.id === file.id)
-    return { id: `att${String(++filesMade).padStart(14, '0')}`, url: file.url, filename: file.filename, size: 1000, type: 'application/pdf' }
-  })
+// (a row's files as Airtable keeps them, in any attachment column: one handed over by its address is given an id
+// of its own, tests/files.mjs; and, once Airtable has fetched it, an address of Airtable's, below)
 globalThis.fetch = async (input, init = {}) => {
   const url = new URL(typeof input === 'string' ? input : input.url)
   const method = init.method ?? 'GET'
@@ -98,14 +93,20 @@ globalThis.fetch = async (input, init = {}) => {
   }
   const body = JSON.parse(init.body)
   const kept = (row, fields) => {
-    for (const [field, value] of Object.entries(fields)) {
-      if (value === false || value === '') delete row.fields[field]
-      else row.fields[field] = field === D.files ? filed(row, value) : value
+    const now = Object.fromEntries(Object.entries(fields).map(([field, value]) => [field, isFiles(value) ? filed(row, field, value) : value]))
+    for (const [field, value] of Object.entries(now)) {
+      if (value === false || value === '' || value === null) delete row.fields[field]
+      else row.fields[field] = value
     }
     return row
   }
-  if (method === 'POST') return answer({ records: body.records.map((r) => kept(rec(table, {}, 0), r.fields)) })
-  if (method === 'PATCH') return answer({ records: body.records.map((r) => kept(rows.find((x) => x.id === r.id), r.fields)) })
+  try {
+    if (method === 'POST') return answer({ records: body.records.map((r) => kept(rec(table, {}, 0), r.fields)) })
+    if (method === 'PATCH') return answer({ records: body.records.map((r) => kept(rows.find((x) => x.id === r.id), r.fields)) })
+  } catch (error) {
+    if (error.status) return answer({ error: { type: error.message } }, error.status)
+    throw error
+  }
   throw new Error(`unexpected ${method}`)
 }
 const proved = new Date(now - 30 * 864e5).toISOString()

@@ -15,6 +15,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { database } from './database.mjs'
+import { filed, isFiles } from './files.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const out = mkdtempSync(join(tmpdir(), 'shrug-products-'))
@@ -92,21 +93,29 @@ globalThis.fetch = async (input, init = {}) => {
   if (method === 'GET') return answer({ records: rows })
   if (method === 'DELETE') throw new Error('a row was deleted')
   const body = JSON.parse(init.body)
+  try {
+    return airtableWrites(method, table, rows, body)
+  } catch (error) {
+    if (error.status) return answer({ error: { type: error.message } }, error.status)
+    throw error
+  }
+}
+function airtableWrites(method, table, rows, body) {
   if (method === 'POST') return answer({ records: body.records.map((r) => rec(table, Object.fromEntries(Object.entries(r.fields).filter(([, value]) => value !== null)))) })
-  if (method === 'PATCH')
-    return answer({
-      records: body.records.map((r) => {
-        const row = rows.find((x) => x.id === r.id)
-        for (const [field, value] of Object.entries(r.fields)) {
-          // (an attachment column is given the attachments it keeps, by their ids, in their order; and one by where
-          // it is, which Airtable fetches and keeps as a new one, named as it was told)
-          if (field === F.product.picture) row.fields[field] = value.map((kept, n) => (kept.id ? (row.fields[field] ?? []).find((had) => had.id === kept.id) : { id: `attNEW${String(n).padStart(10, '0')}`, url: kept.url, filename: kept.filename ?? kept.url.split('/').pop() }))
-          else if (value === null) delete row.fields[field]
-          else row.fields[field] = value
-        }
-        return row
-      }),
+  if (method === 'PATCH') {
+    // (an attachment column, any of them, is given the attachments it keeps, by their ids, in their order; and one
+    // by where it is, which Airtable fetches and keeps as a new one, named as it was told: tests/files.mjs)
+    const writes = body.records.map((r) => {
+      const row = rows.find((x) => x.id === r.id)
+      return { row, fields: Object.fromEntries(Object.entries(r.fields).map(([field, value]) => [field, isFiles(value) ? filed(row, field, value) : value])) }
     })
+    for (const { row, fields } of writes)
+      for (const [field, value] of Object.entries(fields)) {
+        if (value === null) delete row.fields[field]
+        else row.fields[field] = value
+      }
+    return answer({ records: writes.map(({ row }) => row) })
+  }
   throw new Error(`unexpected ${method}`)
 }
 
@@ -271,6 +280,7 @@ got = await ask('ed', 'POST', { op: 'pictures', id: art.id, keep: [pictureIds[1]
 check('the pictures are put in another order: Picture is written as the ones it keeps, by their ids', got.status === 200 && same(row(art).fields[P.picture].map((p) => p.id), [pictureIds[1], pictureIds[0]]) && same(writes(got), ['PATCH products']), got.text)
 got = await ask('ed', 'POST', { op: 'pictures', id: art.id, keep: [pictureIds[0]], was: [pictureIds[1], pictureIds[0]] })
 check('…and one is let go of', got.status === 200 && same(row(art).fields[P.picture].map((p) => p.id), [pictureIds[0]]), got.text)
+check('…and is not lost: it is moved to the row’s Removed files, in the same write', same((row(art).fields[P.removed] ?? []).map((p) => p.filename), ['Front view.jpg']) && same(writes(got), ['PATCH products']), JSON.stringify(row(art).fields[P.removed]))
 got = await ask('ed', 'POST', { op: 'pictures', id: art.id, keep: [], was: pictureIds })
 check('…but not from a page that had them otherwise', got.status === 409 && same(row(art).fields[P.picture].map((p) => p.id), [pictureIds[0]]))
 got = await ask('ed', 'POST', { op: 'pictures', id: art.id, keep: ['attSOMEONEELSES1'], was: [pictureIds[0]] })
@@ -415,6 +425,8 @@ airtableSays.busy = 0
   check('shown again, by an Owner: “shown”, under her name', got.status === 200 && same(last(), ['Olive Owner', 'books', '“A Book of Notes” shown']), JSON.stringify(last()))
   got = await update('olive', page.id, { vipPrice: 35 }, { vipPrice: 30 })
   check('one field changed is said with what it was and what it is', got.status === 200 && same(last(), ['Olive Owner', 'books', '“A Book of Notes”: ' + got.body.noted.what.split('”: ')[1]]) && /^“A Book of Notes”: .+ \$30 → \$35$/.test(got.body.noted.what), JSON.stringify(last()))
+  // (Dom, 11 Dec: "can we please make sure that we can revert accidental changes": api/history.ts puts it back)
+  check('…kept with what it wrote over, a price an Owner’s to put back: and the window is told only that it can be put back', same(db.changes.at(-1).became.undo, { table: 'products', rows: [{ id: page.id, fields: { [P.vipPrice]: 30 } }], owner: true }) && got.body.noted.back === true && !('undo' in got.body.noted) && !/undo/.test(got.text), JSON.stringify([db.changes.at(-1).became, got.body.noted]))
   got = await update('ed', page.id, { description: 'Notes, kept.', shipsIn: '1 week' }, { description: '', shipsIn: '' })
   check('…several, by their names', got.status === 200 && /^“A Book of Notes”: .+ and .+ changed$/.test(last()[2]) && !/Notes, kept|1 week/.test(last()[2]), JSON.stringify(last()))
   count = lines().length

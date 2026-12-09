@@ -797,6 +797,9 @@ code, and the rules inside an app are not Settings' to change.
 
   They are written for any key and its JSON, so that what Settings comes to hold next (copy, items) is kept
   the same way and has the same History. **No address is written to either**: a name, and the id of a row.
+  The one exception is inside what a line of History about one of Airtable's rows `became` (below, History,
+  on the server): where the change was to an address itself, what it wrote over is that address, kept so that
+  it can be put back, and never sent to a browser or said in a line.
 - **Two people saving at once cannot lose one another's change.** A save says which version it was made from,
   and is kept only if that is still the version: one statement compares, saves and writes History together
   (`SAVE` in `api/_lib/content.ts`). Whoever comes second is answered 409 with what stands; their window
@@ -1227,6 +1230,56 @@ of the project's own (Vercel: `vercel domains add <address> <project>`, then `ve
 deployment is given `DATAROOM_URL`, so that an invitation sent from its Settings carries the dataroom's address.
 The site's files themselves are public at any address, as any site's are: what is private is what the server
 answers (what is published in Settings, every person's folder and its PDFs), and that is what is held back.
+
+## History, on the server
+
+Dom, 11 Dec: "I assume Niv is going to break/delete/edit things by accident without having backup - so can we
+please make sure that we can revert accidental changes and that we're tracking change history accurately?"
+What is set in Settings itself (who sees an app, the lists) was History's already, with every save. What
+Settings changes in Airtable now is too: every change the four doors that write to Airtable make
+(`api/products.ts`, `api/documents.ts`, `api/domains.ts`, `api/dataroom.ts`) is one line in History, with what
+it wrote over, and can be put back from there (`api/history.ts`; the lines, `_lib/noted.ts` and
+`shared/noted.ts`; files, `_lib/files.ts`).
+
+- **A line** says what was done, in few words, with what it was and is where both are short ("“Shrug Book”:
+  VIP price $40 → $45", "“ramp.com” switched off", "“Ivy Invited”: “Deck.pdf” removed"), in whose pane
+  (`workspace`, `store`, `books`; `updates`; `myvip`; `dataroom`, listed as Dataroom Access), under the name of
+  whoever did it, and when. Each door's answer carries it (`noted`), for the window to show at once. A change
+  that wrote nothing (it was so already, or somebody else's came first) is no line; a change Airtable refused is
+  no line; and a line the database would not take does not undo the change (it is logged). A product's lines
+  are kept under `noted:products`, which the site as it was locked on 8 Dec reads; everything else is under
+  `noted:rows`, which it does not.
+- **What it wrote over** is kept with the line, on the server: each row it wrote, and the columns it wrote, as
+  they were (a product, document or domain added: hidden, or switched off, as it would be had it not been
+  added; a person added: Access Off). The window is told only that a line can be put back (`back: true`).
+  **No line says an address whole**: a person with no name, and a whitelist entry that is one address, are
+  said hidden (`j•••••@example.com`). What a line wrote over holds an address only where the address was
+  itself the thing changed (an entry's address, a person's email), so that it can be put back.
+- **Files are not lost.** Airtable lets go of an attachment a write does not name. So a picture or PDF taken
+  off a row in Settings (a picture let go of, a PDF replaced, one taken out of a dataroom folder, Picture
+  replaced by the site's photographs) is moved, in the same write, into the row's Removed files (Products
+  and Dataroom each have one, made on 11 Dec), as a copy Airtable makes from its own address. Nothing on the
+  site shows it; it is cleared by hand in Airtable. That Airtable copies a file from one of its own addresses
+  is assumed, not yet seen on the real base: it is all in `_lib/files.ts`, to change in one place.
+- **`POST /api/history { op: 'back', ids }`** puts back one line, or a run History shows as one (the same
+  thing done again by the same person within ten minutes), in any order: each row as it was before the oldest
+  of them, in the columns they wrote and no others, and each column of files as it was, out of Removed files
+  (what it has now that it did not is moved there). It answers `{ ok, table, rows, noted }`. Putting back is a
+  line too, "Put back: …", which can be put back in its turn. It is the team's; and what was an Owner's to
+  change (a price, the whitelist) is an Owner's to put back (403 `{ error: 'owner' }`). A line with nothing
+  to put back (one from before 11 Dec, a product made hidden), or one of whose rows has gone from Airtable,
+  is 404 `{ error: 'gone' }`, and nothing is written. Lines of different panes or tables are not put back as
+  one (400). It writes only what the doors write: a line that says it wrote any other column (it could only
+  have been put in the database by hand) is refused whole (400). Where Airtable stops partway, what was
+  written is a line of its own, and the answer is 503.
+- **`GET /api/history?noted=<n>`** (and `apps=<n>`, `items=<n>` for Settings' own saves) pages back past the
+  newest: the hundred before the one numbered n, and `more`. On the dataroom's deployment it is reached by
+  the team as on the public site, and by nobody else.
+
+`tests/history.mjs` holds all of it against stand-ins (`npm test`): every op of the four doors, its line and
+its put-back, files to and from Removed files, runs, Owners, gone, a put-back put back, partway, paging, and
+that no line says an address. Every stand-in for Airtable keeps an attachment column as Airtable does
+(`tests/files.mjs`).
 
 ## What the real site needs
 

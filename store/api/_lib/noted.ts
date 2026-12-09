@@ -37,8 +37,12 @@ export interface Undo {
  * never among them (its files are put back by _lib/files.ts). */
 export const heldIn = (row: Row, columns: readonly string[]): Fields => Object.fromEntries(columns.map((column) => [column, row.fields[column] ?? null]))
 
+/** A column's value as Airtable keeps it: nothing, an empty line, an empty list and a box not ticked are all the
+ * same nothing (Airtable gives none of them back). */
+const kept = (value: unknown) => (value === undefined || value === '' || value === false || (Array.isArray(value) && !value.length) ? null : value)
+
 /** Whether a write would change anything: any column it names that does not hold what it gives already. */
-export const changes = (row: Row, fields: Fields): string[] => Object.keys(fields).filter((column) => JSON.stringify(row.fields[column] ?? null) !== JSON.stringify(fields[column] === '' ? null : (fields[column] ?? null)))
+export const changes = (row: Row, fields: Fields): string[] => Object.keys(fields).filter((column) => JSON.stringify(kept(row.fields[column])) !== JSON.stringify(kept(fields[column])))
 
 const undoIn = (says: unknown): Undo | null => {
   const undo = (says as { undo?: Undo } | null)?.undo

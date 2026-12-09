@@ -15,6 +15,7 @@ import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { filed, isFiles } from './files.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const out = mkdtempSync(join(tmpdir(), 'shrug-documents-'))
@@ -90,15 +91,22 @@ globalThis.fetch = async (input, init = {}) => {
   if (method === 'GET') return answer({ records: rows })
   if (method === 'DELETE') throw new Error('a row was deleted')
   const body = JSON.parse(init.body)
-  if (method === 'POST') return answer({ records: body.records.map((r) => rec(table, r.fields, 0)) })
-  if (method === 'PATCH')
-    return answer({
-      records: body.records.map((r) => {
-        const row = rows.find((x) => x.id === r.id)
-        Object.assign(row.fields, r.fields)
-        return row
-      }),
-    })
+  // (any attachment column keeps its files by their ids, and takes one by where it is as a new one: tests/files.mjs)
+  const kept = (row, fields) => {
+    const now = Object.fromEntries(Object.entries(fields).map(([field, value]) => [field, isFiles(value) ? filed(row, field, value) : value]))
+    for (const [field, value] of Object.entries(now)) {
+      if (value === null) delete row.fields[field]
+      else row.fields[field] = value
+    }
+    return row
+  }
+  try {
+    if (method === 'POST') return answer({ records: body.records.map((r) => kept(rec(table, {}, 0), r.fields)) })
+    if (method === 'PATCH') return answer({ records: body.records.map((r) => kept(rows.find((x) => x.id === r.id), r.fields)) })
+  } catch (error) {
+    if (error.status) return answer({ error: { type: error.message } }, error.status)
+    throw error
+  }
   throw new Error(`unexpected ${method}`)
 }
 const M = F.member

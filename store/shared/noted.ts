@@ -113,6 +113,8 @@ export const SAID_OF = {
   fileReplaced: (name: string) => `${named(name)}: PDF replaced`,
   invited: (name: string) => `${named(name)} invited`,
   accessOff: (name: string) => `${named(name)}: access switched off`,
+  /** Let in again from Settings, without an invitation emailed. */
+  accessOn: (name: string) => `${named(name)}: access switched on`,
 }
 
 /** What was noted, read with care: from the server's answer, or from what the demo kept. */
