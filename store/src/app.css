@@ -3310,7 +3310,7 @@ html[data-look='light'] .cx .cx-go:disabled {
      a window of .VIP's usual size, has the largest; three in its smallest window have the smallest, and are still
      seen at once with both buttons. Dom, 9 Dec: "The items and the button should fit on one page", and then
      "Increase the size of the product image somewhere between what we had before and this") */
-  --bag-pic: clamp(72px, calc((100vh - 258px) / var(--bag-n) - 26px), 120px);
+  --bag-pic: clamp(72px, calc((100vh - 266px) / var(--bag-n) - 27px), 120px);
   --bag-air: 20px;
   display: flex;
   flex-direction: column;
@@ -3561,6 +3561,32 @@ html[data-look='light'] .cx .ui-btn.cx-checkout:not(.sec):not(.off) {
 
 .cx--bag > :last-child {
   margin-bottom: auto;
+}
+
+/* (a low window, .VIP's at its smallest on a small screen: less air between the parts, so that three things and both
+   buttons are still seen at once there) */
+@media (max-height: 560px) and (min-width: 760px) {
+  .cx--bag {
+    --bag-pic: clamp(72px, calc((100vh - 186px) / var(--bag-n) - 21px), 120px);
+    padding-top: 16px;
+  }
+
+  .cx-item {
+    padding: 10px 0;
+  }
+
+  .cx-item__what,
+  .cx-item__end {
+    padding-top: 2px;
+  }
+
+  .cx-bag__sums {
+    margin-top: 12px;
+  }
+
+  .cx-bag__go {
+    margin-top: 14px;
+  }
 }
 
 .cx--bag .pay-paying {
