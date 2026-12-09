@@ -1,4 +1,4 @@
-import { latest, standingAll } from './content.js'
+import { latest, standingAll, type Past } from './content.js'
 import { changesIn, itemsIn, KEYS, SAVES, type Item, type Saved } from '../../shared/content.js'
 import { collectionOf } from '../../shared/lists/index.js'
 
@@ -65,7 +65,12 @@ export const forget = () => void (had = null)
  * is no database. */
 export async function savesLately(): Promise<Saved[] | null> {
   const past = await latest(KEYS, SAVES)
-  if (!past) return null
+  return past ? savesOf(past) : null
+}
+
+/** Saves of lists as History lists them, each with what it changed. (One of a list this server does not know is
+ * left out.) */
+export function savesOf(past: (Past & { key: string })[]): Saved[] {
   const saves: Saved[] = []
   for (const one of past) {
     const collection = collectionOf(one.key.slice(PREFIX.length))

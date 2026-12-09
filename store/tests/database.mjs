@@ -128,6 +128,17 @@ export function database() {
         if (values.length !== 1 || typeof values[0] !== 'string' || !/^\d+$/.test(values[0])) throw new Error('a save is asked for by its number')
         return db.changes.filter((row) => String(row.id) === values[0]).map(({ key, was }) => ({ key, was }))
       }
+      // ---- History's earlier pages, and one line by its number (api/_lib/content.ts, `earlier` and `lineOf`)
+      if (/^SELECT id, \(extract\(epoch FROM at\) \* 1000\)::float8 AS ms, saved_by, key, version, was, became\s+FROM changes\s+WHERE key LIKE \$1::text AND id < \$3::bigint\s+ORDER BY id DESC\s+LIMIT \$2::integer$/.test(statement)) {
+        if (!db.changes) throw none('changes')
+        if (values.length !== 3 || typeof values[0] !== 'string' || !Number.isInteger(values[1]) || typeof values[2] !== 'string' || !/^\d+$/.test(values[2])) throw new Error('earlier History is asked for by what the names are like, how many, and the number it comes before')
+        return db.changes.filter((row) => like(values[0]).test(row.key) && row.id < Number(values[2])).sort((a, b) => b.id - a.id).slice(0, values[1]).map(({ id, at, saved_by, key, version, was, became }) => ({ id, ms: at, saved_by, key, version, was, became }))
+      }
+      if (/^SELECT key, became FROM changes WHERE id = \$1::bigint AND version = 0$/.test(statement)) {
+        if (!db.changes) throw none('changes')
+        if (values.length !== 1 || typeof values[0] !== 'string' || !/^\d+$/.test(values[0])) throw new Error('a line is asked for by its number')
+        return db.changes.filter((row) => String(row.id) === values[0] && row.version === 0).map(({ key, became }) => ({ key, became }))
+      }
       throw new Error(`a statement the server is not known to make: ${statement.slice(0, 80)}`)
     },
     /** What Neon's address answers, over HTTP, to its own driver: the rows as text with what type each column is, or Postgres's refusal. */

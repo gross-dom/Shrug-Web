@@ -98,8 +98,19 @@ const NOTE = `INSERT INTO changes (at, saved_by, member, key, version, was, beca
 VALUES (now(), $2::text, $3::text, $1::text, 0, 'null'::jsonb, $4::jsonb)
 RETURNING id, (extract(epoch FROM at) * 1000)::float8 AS ms`
 
+/** One line written by itself, by its number: the name it is under, and what it says. */
+const LINE = `SELECT key, became FROM changes WHERE id = $1::bigint AND version = 0`
+
+/** The saves of every piece whose name is like $1 that are older than the save numbered $3, the newest first, so
+ * many: History's earlier pages. */
+const EARLIER = `SELECT id, (extract(epoch FROM at) * 1000)::float8 AS ms, saved_by, key, version, was, became
+FROM changes
+WHERE key LIKE $1::text AND id < $3::bigint
+ORDER BY id DESC
+LIMIT $2::integer`
+
 /** Each, by name: for the tests, which hold that the database is asked nothing else. */
-export const ASKS = { now: NOW, save: SAVE, past: PAST, all: ALL, latest: LATEST, one: ONE, note: NOTE }
+export const ASKS = { now: NOW, save: SAVE, past: PAST, all: ALL, latest: LATEST, one: ONE, note: NOTE, line: LINE, earlier: EARLIER }
 
 /** A piece as it stands: what it holds (null: it has never been saved) and its version (0 then). */
 export interface Standing {
@@ -220,6 +231,33 @@ export async function latest(like: string, most: number): Promise<(Past & { key:
     return (await ask(LATEST, [like, most])).map((row) => ({ id: String(row.id), at: Number(row.ms), by: String(row.saved_by), key: String(row.key), version: Number(row.version), was: fromJson(row.was), became: fromJson(row.became) }))
   } catch (error) {
     if (noTable(error)) return []
+    throw error
+  }
+}
+
+/** The saves of every piece whose name is like `like` that came before the save numbered `before`, the newest
+ * first. Null where there is no database, or `before` is no number; it throws where there is one that cannot be read. */
+export async function earlier(like: string, most: number, before: string): Promise<(Past & { key: string })[] | null> {
+  const ask = database()
+  if (!ask || !/^\d{1,15}$/.test(before)) return null
+  try {
+    return (await ask(EARLIER, [like, most, before])).map((row) => ({ id: String(row.id), at: Number(row.ms), by: String(row.saved_by), key: String(row.key), version: Number(row.version), was: fromJson(row.was), became: fromJson(row.became) }))
+  } catch (error) {
+    if (noTable(error)) return []
+    throw error
+  }
+}
+
+/** One line written by itself (`note`), by its number: the name it is under and what it says. Null where there
+ * is no such line, or no database; and it throws where there is one that cannot be read. */
+export async function lineOf(id: string): Promise<{ key: string; says: unknown } | null> {
+  const ask = database()
+  if (!ask || !/^\d{1,15}$/.test(id)) return null
+  try {
+    const row = (await ask(LINE, [id]))[0]
+    return row ? { key: String(row.key), says: fromJson(row.became) } : null
+  } catch (error) {
+    if (noTable(error)) return null
     throw error
   }
 }

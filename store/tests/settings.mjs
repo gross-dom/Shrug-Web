@@ -123,7 +123,7 @@ store.standIn(db.ask)
 kept.forget()
 got = await ask('olive')
 check('one of the team who is an Owner is told what is set, which is nothing yet, and that she is an Owner', got.status === 200 && same(got.body, { sees: {}, place: {}, history: [], notes: [], owner: true, kept: true }) && /cache-control: no-store/.test(got.headers), got.text)
-check('…for which Airtable was asked who she is and whether she is blocked, and the database three things, none a table’s making: what is set, its saves, and what was done to the products', same([...got.read].sort(), ['blocked', 'members']) && got.asked.length === 3 && got.asked.every((a) => [content.ASKS.now, content.ASKS.past].includes(a.statement)) && same(got.asked.filter((a) => a.statement === content.ASKS.past).map((a) => a.values[0]).sort(), ['apps', 'noted:products']), JSON.stringify([got.read, got.asked]))
+check('…for which Airtable was asked who she is and whether she is blocked, and the database three things, none a table’s making: what is set, its saves, and what was done to the products', same([...got.read].sort(), ['blocked', 'members']) && got.asked.length === 3 && got.asked.every((a) => [content.ASKS.now, content.ASKS.past, content.ASKS.latest].includes(a.statement)) && same(got.asked.filter((a) => a.statement !== content.ASKS.now).map((a) => a.values[0]).sort(), ['apps', 'noted:%']), JSON.stringify([got.read, got.asked]))
 got = await ask('ed')
 check('one of the team who is not an Owner is told the same, and that he is not one', got.status === 200 && same(got.body, { sees: {}, place: {}, history: [], notes: [], owner: false, kept: true }), got.text)
 
@@ -177,7 +177,7 @@ check('an app set back to how it comes is not kept as set at all, and putting it
 check('nothing is ever taken out of History: every save kept is still there, oldest last', db.changes.length === 5 && db.changes.every((row, i) => row.version === i + 1) && got.body.history.at(-1).app === 'modretro' && got.body.history.at(-1).to === 'nobody', JSON.stringify(db.changes.map((row) => row.version)))
 
 // ---- What the database is asked
-check('the database was asked nothing but the statements the content store is made of', db.asked.every((a) => [...content.TABLES, content.ASKS.now, content.ASKS.save, content.ASKS.past].includes(a.statement)), JSON.stringify(db.asked.map((a) => a.statement.slice(0, 40))))
+check('the database was asked nothing but the statements the content store is made of', db.asked.every((a) => [...content.TABLES, content.ASKS.now, content.ASKS.save, content.ASKS.past, content.ASKS.latest].includes(a.statement)), JSON.stringify(db.asked.map((a) => a.statement.slice(0, 40))))
 check('content.sql is the statements the server makes the tables with, and no others', same(readFileSync(resolve(here, '../api/_lib/content.sql'), 'utf8').split('\n').filter((line) => !line.startsWith('--')).join('\n').split(';').map((s) => s.trim()).filter(Boolean), content.TABLES))
 check('no address was ever written to it: a save is under a name and a row', !JSON.stringify(db.asked).includes('@') && !JSON.stringify(db.changes).includes('@'), '')
 check('it is asked by GET and POST alone', Object.keys(api).sort().join() === 'GET,POST')
@@ -318,7 +318,7 @@ check('a save of what is set comes back with them still', got.status === 200 && 
   // (the lines cannot be read: Settings opens all the same, with none)
   const asks = db.ask
   db.ask = async (statement, values) => {
-    if (statement === content.ASKS.past && values[0] === 'noted:products') throw new Error('the database is away')
+    if (statement === content.ASKS.latest && values[0] === 'noted:%') throw new Error('the database is away')
     return asks(statement, values)
   }
   store.standIn(db.ask)

@@ -62,6 +62,9 @@ export const F = {
     description: 'fld9tCyCRHJBxoZ8q',
     picture: 'fldsl3HqNKDE3B0tO',
     file: 'fldTu85O1H11wlJVI',
+    /** Removed files (made on 11 Dec): the pictures and PDFs taken off a row in Settings, moved here and not deleted,
+     * so that History can put them back (_lib/files.ts). Nothing on the site shows them. */
+    removed: 'fld6pOPpfZHgd2m9z',
     options: 'fldbqDeV1dwX2PFb2',
     editionOf: 'fldF4bqNOY59eSXZJ',
     left: 'fldERdEua8IHiQKUO',
@@ -132,6 +135,8 @@ export const F = {
     folder: 'fldbUgbAus5SaPOGV',
     readme: 'fldyRzArhL5WWhX7h',
     files: 'fldW7klanqJjPaEaD',
+    /** Removed files (made on 11 Dec): the PDFs taken out of their folder in Settings, as Products has it. */
+    removed: 'fld8D9DzXFhLJGc6W',
     note: 'fld8wwxnyMqMGtUpG',
     invited: 'fld7Ukh2wsBfrZOMa',
     invitedBy: 'fldF8NRZesHYiBBeS',

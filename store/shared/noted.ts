@@ -1,13 +1,17 @@
 import { FIELDS, type FieldKey } from './products.js'
 
 // What History says of a change made in Settings to something Airtable keeps: a store's products (Dom, 9 Dec:
-// "History didn't show the change I made (hiding items in 'read')").
+// "History didn't show the change I made (hiding items in 'read')"), and, since 11 Dec, Updates' documents, the
+// whitelist's domains and the dataroom's people (Dom: "Niv is going to break/delete/edit things by accident
+// without having backup - so can we please make sure that we can revert accidental changes and that we're
+// tracking change history accurately?").
 //
 // What is set in Settings itself (who sees an app, where its icon is, the things in an app's lists) is History's
 // already, each with what it was before, and can be put back from there (shared/settings.ts, shared/content.ts).
-// A product is a row of Airtable's, changed there as soon as it is changed here. History is told of it in a
-// line: which app's it is, what was done in a few words, who did it and when. It is not put back from History:
-// it is changed again where it was changed. The words are made here, once, for the server and for the demo.
+// A row of Airtable's is changed there as soon as it is changed here. History is told of it in a line: which
+// app's it is, what was done in a few words, who did it and when. With the line the server keeps what the row's
+// columns held before (api/_lib/noted.ts, `Undo`), so that the line can be put back from History too (`back`):
+// api/history.ts writes them as they were. The words are made here, once, for the server and for the demo.
 
 /** One such change, as History lists it. */
 export interface Noted {
@@ -15,13 +19,26 @@ export interface Noted {
   at: number
   /** Who made it: their name, or "The team" where they have given none. */
   by: string
-  /** The app whose pane it was made in: `workspace`, `store` or `books`. */
+  /** Whose pane it was made in: an app (`workspace`, `store`, `books`; `updates` for a document; `myvip` for the
+   * whitelist), or `dataroom` for one of the dataroom's people. */
   app: string
   what: string
+  /** It can be put back from History: what it changed was kept with it. (A line from before 11 Dec has none.) */
+  back?: boolean
+  /** Where History shows a run of lines as this one (`runsOf`): every line of the run, the newest first, this one
+   * among them. Putting the run back puts back them all. */
+  run?: string[]
 }
 
-/** The name they are kept under (api/_lib/content.ts, `note`). */
+/** The name a product's lines are kept under (api/_lib/content.ts, `note`). */
 export const NOTED = 'noted:products'
+/** And the lines of what is not a product: a document, a domain, a person of the dataroom. (Under a name of their
+ * own, because the site as it was locked on 8 Dec reads NOTED and words whatever it finds there as a product's.) */
+export const NOTED_ROWS = 'noted:rows'
+/** Both, as History reads them. */
+export const NOTED_ALL = 'noted:%'
+/** What is in History that has no app of its own: the name it is listed under. */
+export const NOTED_NAMES: Record<string, string> = { dataroom: 'Dataroom Access' }
 /** How many History is told of: the newest. */
 export const MOST_NOTED = 200
 /** The longest a line is. */
@@ -71,6 +88,31 @@ export const NOTE = {
    * another order, or without one of them. */
   picturesChanged: (name: string) => `${named(name)}: images changed`,
   ordered: () => 'Products re-arranged',
+  /** A line put back from History: the line it puts back, said again. */
+  back: (what: string) => `Put back: ${what.replace(/^(?:Put back: )+/, '')}`.slice(0, LONGEST),
+}
+
+/** The words for what is not a product. A thing is named as it was when the line was written; an address is
+ * never said whole (shared/rules.ts, `hidden`). */
+export const SAID_OF = {
+  added: (name: string) => `${named(name)} added`,
+  hidden: (name: string) => `${named(name)} hidden`,
+  shown: (name: string) => `${named(name)} shown`,
+  on: (name: string) => `${named(name)} switched on`,
+  off: (name: string) => `${named(name)} switched off`,
+  /** What of it was changed, by the names of the things changed: "Name", "Shown to". One short value is said. */
+  changed(name: string, parts: readonly { name: string; was?: string; now?: string }[]): string {
+    const one = parts.length === 1 ? parts[0]! : null
+    if (one && one.was !== undefined && one.now !== undefined && one.was.length <= 30 && one.now.length <= 30) return `${named(name)}: ${one.name} ${one.was || 'empty'} → ${one.now || 'empty'}`.slice(0, LONGEST)
+    const names = parts.map((part) => part.name)
+    const said = names.length > 3 ? `${names.slice(0, 3).join(', ')} and ${names.length - 3} more` : listed(names)
+    return `${named(name)}: ${said} changed`.slice(0, LONGEST)
+  },
+  fileAdded: (name: string, file: string) => `${named(name)}: ${named(file)} added`.slice(0, LONGEST),
+  fileRemoved: (name: string, file: string) => `${named(name)}: ${named(file)} removed`.slice(0, LONGEST),
+  fileReplaced: (name: string) => `${named(name)}: PDF replaced`,
+  invited: (name: string) => `${named(name)} invited`,
+  accessOff: (name: string) => `${named(name)}: access switched off`,
 }
 
 /** What was noted, read with care: from the server's answer, or from what the demo kept. */
@@ -78,18 +120,25 @@ export function notedIn(raw: unknown): Noted[] {
   if (!Array.isArray(raw)) return []
   return raw
     .filter((one): one is Noted => !!one && typeof one === 'object' && typeof (one as Noted).id === 'string' && typeof (one as Noted).at === 'number' && typeof (one as Noted).by === 'string' && typeof (one as Noted).app === 'string' && typeof (one as Noted).what === 'string')
-    .map((one) => ({ id: one.id, at: one.at, by: one.by.slice(0, 120), app: one.app, what: one.what.slice(0, LONGEST) }))
+    .map((one) => ({ id: one.id, at: one.at, by: one.by.slice(0, 120), app: one.app, what: one.what.slice(0, LONGEST), ...(one.back === true ? { back: true } : {}) }))
     .slice(0, MOST_NOTED)
 }
 
 /** As History lists them: a run of the same line by the same person within ten minutes (a list re-arranged a row
  * at a time) is one line, its newest. `notes` is the newest first. */
 export function runsOf(notes: readonly Noted[]): Noted[] {
-  const out: Noted[] = []
+  const out: (Noted & { run: string[]; oldest: number })[] = []
   for (const note of notes) {
     const last = out[out.length - 1]
-    if (last && last.app === note.app && last.what === note.what && last.by === note.by && last.at - note.at < 10 * 60_000) continue
-    out.push(note)
+    // (each joins the run while it is within ten minutes of the one before it: the run's oldest so far)
+    if (last && last.app === note.app && last.what === note.what && last.by === note.by && last.oldest - note.at < 10 * 60_000) {
+      last.run.push(note.id)
+      last.oldest = note.at
+      // (a run can be put back only if every line of it can)
+      if (!note.back) delete last.back
+      continue
+    }
+    out.push({ ...note, run: [note.id], oldest: note.at })
   }
-  return out
+  return out.map(({ oldest: _, ...note }) => note)
 }

@@ -12,6 +12,7 @@ import * as domains from '../store/api/domains.js'
 import * as emails from '../store/api/emails.js'
 import * as event from '../store/api/event.js'
 import * as file from '../store/api/file.js'
+import * as history from '../store/api/history.js'
 import * as link from '../store/api/link.js'
 import * as me from '../store/api/me.js'
 import * as order from '../store/api/order.js'
@@ -39,7 +40,7 @@ type Method = 'GET' | 'POST'
 type Answers = (request: Request) => Response | Promise<Response>
 
 const served = new Map<string, Partial<Record<Method, Answers>>>(
-  Object.entries({ address, content, dashboard, dataroom, documents, domains, emails, event, file, link, me, notion, order, pay, phone, products, profile, promo, settings, signout, start, store, stripe, text, tweet, upload, verify, wall }),
+  Object.entries({ address, content, dashboard, dataroom, documents, domains, emails, event, file, history, link, me, notion, order, pay, phone, products, profile, promo, settings, signout, start, store, stripe, text, tweet, upload, verify, wall }),
 )
 
 /** Which of them was asked for: the last part of the path. (Vercel may hand this file the path as it was
