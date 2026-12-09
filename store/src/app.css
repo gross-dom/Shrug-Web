@@ -3303,7 +3303,14 @@ html[data-look='light'] .cx .cx-go:disabled {
    the page's rows were stretched down the window, and the sums and the buttons hung at its right, far from a lone
    thing at its left. ---- */
 .cx--bag {
-  --bag-pic: 120px;
+  /* (how many things are in it, as far as four: set below) */
+  --bag-n: 1;
+  /* (each picture as large as the window has room for, between 72 and 120: what is left of the window's height once
+     the sums, the buttons and the page's own air are taken from it, shared between the things. One thing, or two in
+     a window of .VIP's usual size, has the largest; three in its smallest window have the smallest, and are still
+     seen at once with both buttons. Dom, 9 Dec: "The items and the button should fit on one page", and then
+     "Increase the size of the product image somewhere between what we had before and this") */
+  --bag-pic: clamp(72px, calc((100vh - 258px) / var(--bag-n) - 26px), 120px);
   --bag-air: 20px;
   display: flex;
   flex-direction: column;
@@ -3319,14 +3326,16 @@ html[data-look='light'] .cx .cx-go:disabled {
   width: min(100%, 640px);
 }
 
-/* (three things or more: each picture a little smaller, so that three and the two buttons are still seen at once in
-   .VIP's window at its first size. Dom, 9 Dec: "The items and the button should fit on one page") */
-.cx--bag:has(.cx-item:nth-child(3)) {
-  --bag-pic: 96px;
+.cx--bag:has(.cx-item:nth-child(2)) {
+  --bag-n: 2;
 }
 
-.cx--bag:has(.cx-item:nth-child(3)) .cx-item {
-  padding: 13px 0;
+.cx--bag:has(.cx-item:nth-child(3)) {
+  --bag-n: 3;
+}
+
+.cx--bag:has(.cx-item:nth-child(4)) {
+  --bag-n: 4;
 }
 
 .cx--form {
@@ -3352,7 +3361,7 @@ html[data-look='light'] .cx .cx-go:disabled {
   grid-template-columns: var(--bag-pic) minmax(0, 1fr) auto;
   align-items: start;
   gap: var(--bag-air);
-  padding: 16px 0;
+  padding: 13px 0;
   border-bottom: 1px solid var(--line);
 }
 
