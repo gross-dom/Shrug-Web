@@ -222,7 +222,7 @@ const axeCart = async (p, name) => {
   // outline on dark mode")
   const set = async () => cart.locator('.cx').evaluate((cx) => {
     const box = (el) => { const r = el.getBoundingClientRect(); return { left: Math.round(r.left), right: Math.round(r.right), top: Math.round(r.top), bottom: Math.round(r.bottom) } }
-    const list = box(cx.querySelector('.cx-bag')); const go = box(cx.querySelector('.cx-bag__go')); const sums = box(cx.querySelector('.cx-bag__sums'))
+    const list = box(cx.querySelector('.cx-bag')); const go = { ...box(cx.querySelector('.cx-bag__go')), left: box(cx.querySelector('.cx-bag__go').firstElementChild).left, right: box(cx.querySelector('.cx-bag__go').lastElementChild).right }; const sums = box(cx.querySelector('.cx-bag__sums'))
     const name = box(cx.querySelector('.cx-item__name')); const price = box(cx.querySelector('.cx-item__end'))
     const sumRow = cx.querySelector('.cx-bag__sums > div') || cx.querySelector('.cx-bag__sums')
     const apple = cx.querySelector('.cx-bag__go .pay-apple'); const out = cx.querySelector('.cx-checkout')
