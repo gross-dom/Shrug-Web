@@ -86,7 +86,7 @@ const listsIn = (raw: unknown): Record<string, Item[]> => {
 }
 const versionsIn = (raw: unknown): Record<string, number> =>
   Object.fromEntries(Object.entries(raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {}).filter((pair): pair is [string, number] => !!collectionOf(pair[0]) && Number.isInteger(pair[1]) && (pair[1] as number) > 0))
-const historyIn = (raw: unknown): Saved[] =>
+export const historyIn = (raw: unknown): Saved[] =>
   (Array.isArray(raw) ? (raw as (Saved | null)[]) : [])
     .filter((one): one is Saved => !!one && typeof one === 'object' && typeof one.id === 'string' && typeof one.at === 'number' && typeof one.by === 'string' && !!collectionOf(one.collection) && Array.isArray(one.what) && one.what.every((line) => typeof line === 'string'))
     .slice(0, SAVES)
@@ -435,10 +435,11 @@ export async function saveLists(only?: readonly string[]): Promise<boolean> {
   return ok
 }
 
-/** Put back: the list is set as it was before that save. Like any change it is saved by Save. */
-export async function putBackSave(id: string) {
-  const save = content.get().history.find((one) => one.id === id)
-  if (!save || !mine()) return
+/** Put back: the list is set as it was before that save. Like any change it is saved by Save. (The save is given
+ * whole: it may be one of History's earlier pages, os/history.ts, and not among the newest here.) */
+export async function putBackSave(save: Saved) {
+  const id = save.id
+  if (!mine()) return
   if (!LIVE) {
     const was = wasOf[id]
     if (was) setList(save.collection, was)

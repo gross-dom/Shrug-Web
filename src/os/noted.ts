@@ -10,8 +10,25 @@ import { createStore } from './store'
 // On the real site the server writes the line as it writes the change (store/api/products.ts), and answers with
 // it; the lines there are come with what is set (store/api/settings.ts, `notes`; os/settings.ts asks). In the
 // demo the line is made here, in the same words, and kept in this browser with the rest of what the demo saves.
+//
+// Since 11 Dec a line can be put back from History (Dom: "can we please make sure that we can revert accidental
+// changes"): the server keeps what the change wrote over, beside its line, and History is told only that it can
+// (store/api/_lib/noted.ts). The demo keeps it here, beside its lines, in this browser: each thing as it was
+// (`KeptBack`), which os/history.ts hands back to the module the thing is kept by.
 
 const KEPT = 'shrug:noted.v1'
+/** What each of the demo's lines wrote over, by the line's id. */
+const KEPT_BACK = 'shrug:noted-back.v1'
+
+/** What a change in the demo wrote over: each thing it changed, by its id, as it was before; and, where products
+ * were put in another order, the order as it was. Putting it back writes that. */
+export interface KeptBack {
+  table: 'products' | 'documents' | 'domains' | 'dataroom'
+  rows: { id: string; was: unknown }[]
+  order?: string[]
+  /** Putting it back is an Owner's, as making it was (a price, the whitelist). */
+  owner?: boolean
+}
 
 function read(): Noted[] {
   if (typeof window === 'undefined' || !ACCOUNT_DEMO) return []
@@ -41,12 +58,40 @@ export function addNoted(one: unknown) {
   }
 }
 
-/** The demo's own line of something done to a product here, under whoever is logged in. */
-export function noteHere(app: string | null, what: string) {
+function readBack(): Record<string, KeptBack> {
+  try {
+    const kept = JSON.parse(window.localStorage.getItem(KEPT_BACK) ?? 'null') as Record<string, KeptBack> | null
+    return kept && typeof kept === 'object' && !Array.isArray(kept) ? kept : {}
+  } catch {
+    return {}
+  }
+}
+
+/** What one of the demo's lines wrote over: null where it kept nothing (a thing added; a line from before 11 Dec). */
+export function keptBack(id: string): KeptBack | null {
+  const one = readBack()[id]
+  return one && typeof one === 'object' && typeof one.table === 'string' && Array.isArray(one.rows) ? one : null
+}
+
+/** The demo's own line of something done here, under whoever is logged in; with what it wrote over, where it can
+ * be put back. (Only what belongs to a line History still lists is kept: the rest is let go of.) */
+export function noteHere(app: string | null, what: string, back?: KeptBack | null) {
   if (!ACCOUNT_DEMO || !app) return
   const who = account.get()
   const at = Date.now()
-  addNoted({ id: `n${at.toString(36)}${Math.round(Math.random() * 1e6).toString(36)}`, at, by: (who.status === 'member' && (who.name || who.email)) || 'The team', app, what })
+  const id = `n${at.toString(36)}${Math.round(Math.random() * 1e6).toString(36)}`
+  let kept = false
+  if (back && (back.rows.length || back.order)) {
+    const listed = new Set(noted.get().map((line) => line.id))
+    const all = Object.fromEntries(Object.entries(readBack()).filter(([had]) => listed.has(had)))
+    try {
+      window.localStorage.setItem(KEPT_BACK, JSON.stringify({ ...all, [id]: back }))
+      kept = true
+    } catch {
+      // No storage to spare: the line is written, and cannot be put back
+    }
+  }
+  addNoted({ id, at, by: (who.status === 'member' && (who.name || who.email)) || 'The team', app, what, ...(kept ? { back: true } : {}) })
 }
 
 // Another window of the site, in this browser, has made one: this one has it too

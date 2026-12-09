@@ -1,7 +1,9 @@
 import { DOC_ROLES, docNameOf, type EditableDoc } from '../../store/shared/documents'
+import { SAID_OF } from '../../store/shared/noted'
 import { UPDATE_GROUPS } from '../../store/shared/rules'
 import { ACCOUNT_DEMO, demoDocsBuilt, refreshAccount } from './account'
 import { readDocEdits, withDocEdits, writeDocEdits } from './demo-documents'
+import { addNoted, noteHere, type KeptBack } from './noted'
 import { savedNow } from './published'
 import { createStore } from './store'
 import { isPdf, uploadFile, type Sending } from './upload'
@@ -62,8 +64,9 @@ async function sent(body: Record<string, unknown>): Promise<Outcome> {
   const got = await ask('POST', body)
   if (!got) return no(NOT_SAVED)
   if (got.status === 200 && isDoc(got.answer.document)) {
-    // (kept, in Airtable: Settings says how long until it is everyone's, published.ts)
+    // (kept, in Airtable: Settings says how long until it is everyone's, published.ts; and History's line of it)
     savedNow()
+    addNoted(got.answer.noted)
     return keep(got.answer.document)
   }
   return no(SAID[String(got.answer.error ?? '')] ?? NOT_SAVED)
@@ -72,12 +75,40 @@ async function sent(body: Record<string, unknown>): Promise<Outcome> {
 // ---- The demo
 
 const demoList = () => withDocEdits(demoDocsBuilt())
-function demoSave(id: string, change: Partial<Omit<EditableDoc, 'id'>>): Outcome {
+/** A change kept in this browser, and History's line of it (`what`: from the document as it was and as it is;
+ * null where nothing changed), with the document as it was, so that the line can be put back. */
+function demoSave(id: string, change: Partial<Omit<EditableDoc, 'id'>>, what: (now: EditableDoc, was: EditableDoc) => string | null): Outcome {
   const edits = readDocEdits()
   const made = edits.made.some((doc) => doc.id === id)
-  if (!made && !demoDocsBuilt().some((doc) => doc.id === id)) return no(SAID.gone!)
+  const was = demoList().find((doc) => doc.id === id)
+  if (!was) return no(SAID.gone!)
   writeDocEdits(made ? { ...edits, made: edits.made.map((doc) => (doc.id === id ? { ...doc, ...change } : doc)) } : { ...edits, changed: { ...edits.changed, [id]: { ...edits.changed[id], ...change } } })
-  return keep(demoList().find((doc) => doc.id === id)!)
+  const now = demoList().find((doc) => doc.id === id)!
+  const line = what(now, was)
+  if (line) noteHere('updates', line, { table: 'documents', rows: [{ id, was }] })
+  return keep(now)
+}
+
+/** The demo's Put Back (os/history.ts): each document as it was. It answers with what it wrote over; or null
+ * where none of them is here any more. */
+export function putBackHere(back: KeptBack): KeptBack | null {
+  const edits = readDocEdits()
+  const stands = demoList()
+  const over: KeptBack = { table: 'documents', rows: [] }
+  for (const { id, was } of back.rows) {
+    const now = stands.find((doc) => doc.id === id)
+    const had = was as EditableDoc | null
+    if (!now || !had || had.id !== id) continue
+    over.rows.push({ id, was: now })
+    const { id: _, ...fields } = had
+    if (edits.made.some((doc) => doc.id === id)) edits.made = edits.made.map((doc) => (doc.id === id ? had : doc))
+    else edits.changed = { ...edits.changed, [id]: fields }
+  }
+  if (!over.rows.length) return null
+  writeDocEdits(edits)
+  documents.set((s) => (s.status === 'idle' ? s : { ...s, list: demoList() }))
+  void refreshAccount()
+  return over
 }
 
 // ---- Asked of either
@@ -100,6 +131,7 @@ export async function addDocument(file: File, sending: Sending = {}): Promise<Ou
     const document: EditableDoc = { id: `made-${Date.now().toString(36)}`, name: docNameOf(file.name), group: UPDATE_GROUPS[0]!, visibleTo: [], file: file.name, hidden: false, added: new Date().toISOString() }
     const edits = readDocEdits()
     writeDocEdits({ ...edits, made: [document, ...edits.made] })
+    noteHere('updates', SAID_OF.added(document.name))
     return keep(document)
   }
   const up = await uploadFile(file, { ...sending, as: 'document' })
@@ -110,7 +142,7 @@ export async function addDocument(file: File, sending: Sending = {}): Promise<Ou
 /** Another PDF in place of the one a document has. */
 export async function replaceFile(id: string, file: File, sending: Sending = {}): Promise<Outcome> {
   if (!isPdf(file)) return no('That is not a PDF.')
-  if (ACCOUNT_DEMO) return demoSave(id, { file: file.name })
+  if (ACCOUNT_DEMO) return demoSave(id, { file: file.name }, (now) => SAID_OF.fileReplaced(now.name))
   const up = await uploadFile(file, { ...sending, as: 'document' })
   if (!up.ok) return no(up.said)
   return sent({ op: 'file', id, url: up.url, filename: file.name })
@@ -118,12 +150,20 @@ export async function replaceFile(id: string, file: File, sending: Sending = {})
 
 /** A document's name, where it is filed, or who is shown it. */
 export async function saveDocument(id: string, change: { name?: string; group?: string; visibleTo?: string[] }): Promise<Outcome> {
-  if (ACCOUNT_DEMO) return demoSave(id, change)
+  if (ACCOUNT_DEMO)
+    return demoSave(id, change, (now, was) => {
+      const parts = [
+        ...(now.name !== was.name ? [{ name: 'Name', was: was.name, now: now.name }] : []),
+        ...(now.group !== was.group ? [{ name: 'Filed under', was: was.group, now: now.group }] : []),
+        ...(now.visibleTo.join() !== was.visibleTo.join() ? [{ name: 'Who sees it' }] : []),
+      ]
+      return parts.length ? SAID_OF.changed(was.name, parts) : null
+    })
   return sent({ op: 'update', id, ...change })
 }
 
 /** Hidden: in nobody's Updates, and still in Airtable. Or shown again. */
 export async function hideDocument(id: string, hidden: boolean): Promise<Outcome> {
-  if (ACCOUNT_DEMO) return demoSave(id, { hidden })
+  if (ACCOUNT_DEMO) return demoSave(id, { hidden }, (now, was) => (now.hidden === was.hidden ? null : hidden ? SAID_OF.hidden(now.name) : SAID_OF.shown(now.name)))
   return sent({ op: hidden ? 'hide' : 'show', id })
 }

@@ -1,8 +1,10 @@
 import { isAddressListed, isPublicMail, listedIn, sameDomain, type EditableDomain } from '../../store/shared/domains'
-import { DOMAIN_ROLE } from '../../store/shared/rules'
+import { SAID_OF } from '../../store/shared/noted'
+import { DOMAIN_ROLE, hidden } from '../../store/shared/rules'
 import { coloursIn, wordsIn, type ViewOf } from '../../store/shared/views'
 import { ACCOUNT_DEMO, account, isOwner } from './account'
 import { demoDomains, isBuiltDomain, readDomainEdits, writeDomainEdits } from './demo-domains'
+import { addNoted, noteHere, type KeptBack } from './noted'
 import { savedNow } from './published'
 import { retailor } from './shop'
 import { createStore } from './store'
@@ -93,9 +95,51 @@ async function sent(body: Record<string, unknown>): Promise<DomainOutcome> {
     // being looked at as one of that domain's people, is asked again once it is)
     savedNow()
     window.setTimeout(retailor, 31_000)
+    addNoted(got.answer.noted)
     return keep(got.answer.domain)
   }
   return no(SAID[String(got.answer.error ?? '')] ?? NOT_SAVED, typeof got.answer.id === 'string' ? got.answer.id : undefined)
+}
+
+// ---- The demo
+
+/** How History names what is listed: a domain as it is, an address never whole (shared/rules.ts, `hidden`). */
+const nameOf = (listed: string) => (isAddressListed(listed) ? hidden(listed) : listed)
+
+/** History's line of a change to one that was there, in the demo: what of it was changed. */
+function saidOf(was: EditableDomain, now: EditableDomain): string | null {
+  const name = nameOf(was.domain)
+  const parts = [
+    ...(now.domain !== was.domain ? [isAddressListed(now.domain) || isAddressListed(was.domain) ? { name: 'Domain or Email' } : { name: 'Domain or Email', was: was.domain, now: now.domain }] : []),
+    ...(now.role !== was.role ? [{ name: 'Role', was: was.role, now: now.role }] : []),
+    ...(now.note !== was.note ? [{ name: 'Note' }] : []),
+    ...(JSON.stringify(now.view ?? null) !== JSON.stringify(was.view ?? null) ? [{ name: 'What .VIP puts first' }] : []),
+  ]
+  if (now.active !== was.active && !parts.length) return now.active ? SAID_OF.on(name) : SAID_OF.off(name)
+  if (now.active !== was.active) parts.push({ name: 'Whitelisted', was: was.active ? 'on' : 'off', now: now.active ? 'on' : 'off' })
+  return parts.length ? SAID_OF.changed(name, parts) : null
+}
+
+/** The demo's Put Back (os/history.ts): each as it was. It answers with what it wrote over; or null where none of
+ * them is here any more. */
+export function putBackHere(back: KeptBack): KeptBack | null {
+  const edits = readDomainEdits()
+  const stands = demoDomains(edits)
+  const over: KeptBack = { table: 'domains', rows: [], owner: true }
+  for (const { id, was } of back.rows) {
+    const now = stands.find((each) => each.id === id)
+    const had = was as EditableDomain | null
+    if (!now || !had || had.id !== id) continue
+    over.rows.push({ id, was: now })
+    const { id: _, ...fields } = had
+    if (isBuiltDomain(id)) edits.changed = { ...edits.changed, [id]: { ...fields, view: had.view } }
+    else edits.made = edits.made.map((each) => (each.id === id ? had : each))
+  }
+  if (!over.rows.length) return null
+  writeDomainEdits(edits)
+  domains.set((s) => (s.status === 'idle' ? s : { ...s, list: demoDomains() }))
+  retailor()
+  return over
 }
 
 // ---- Asked of either
@@ -119,6 +163,7 @@ export async function addDomain(typed: string, more: { role?: string; note?: str
   const domain: EditableDomain = { id: `made-${Date.now().toString(36)}`, domain: listedIn(typed)!, role: more.role ?? DOMAIN_ROLE, active: true, note: more.note ?? '', ...(more.view ? { view: more.view } : {}) }
   const edits = readDomainEdits()
   writeDomainEdits({ ...edits, made: [...edits.made, domain] })
+  noteHere('myvip', SAID_OF.added(nameOf(domain.domain)))
   return keep(domain)
 }
 
@@ -135,5 +180,9 @@ export async function saveDomain(id: string, change: DomainChange): Promise<Doma
   }
   const edits = readDomainEdits()
   writeDomainEdits(isBuiltDomain(id) ? { ...edits, changed: { ...edits.changed, [id]: { ...edits.changed[id], ...change } } } : { ...edits, made: edits.made.map((each) => (each.id === id ? { ...each, ...change } : each)) })
-  return keep({ ...had, ...change })
+  const now = { ...had, ...change }
+  const line = saidOf(had, now)
+  // (with it as it was, so that History can put it back: the whitelist is an Owner's, and so is putting it back)
+  if (line) noteHere('myvip', line, { table: 'domains', rows: [{ id, was: had }], owner: true })
+  return keep(now)
 }

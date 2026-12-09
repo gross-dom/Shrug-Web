@@ -2,7 +2,7 @@ import { appOfKind, NOTE } from '../../store/shared/noted'
 import { blankFields, checkFields, isFieldKey, OPTIONAL, OWNERS_ONLY, PRODUCT_APPS, sameValue, type EditableProduct, type FieldKey, type Picture, type ProductApp, type ProductFields } from '../../store/shared/products'
 import type { Kind } from '../../store/shared/rules'
 import { account, ACCOUNT_DEMO, isOwner } from './account'
-import { addNoted, noteHere } from './noted'
+import { addNoted, noteHere, type KeptBack } from './noted'
 import { savedNow } from './published'
 import { loadShop } from './shop'
 import { createStore } from './store'
@@ -134,7 +134,9 @@ async function keptHere(id: string | null, change: (product: EditableProduct | n
   demo = null
   keep(next)
   const line = what(next, now)
-  if (line) noteHere(appOfKind(next.kind), line)
+  // (with what it wrote over, so that History can put it back: a product added has nothing to put back)
+  const owner = !!now && (Object.keys(next.fields) as FieldKey[]).some((key) => OWNERS_ONLY.includes(key) && !sameValue(now.fields[key], next.fields[key]))
+  if (line) noteHere(appOfKind(next.kind), line, now ? { table: 'products', rows: [{ id: now.id, was: { fields: now.fields, pictures: now.pictures } }], ...(owner ? { owner } : {}) } : null)
   return { ok: true, product: next }
 }
 
@@ -147,6 +149,33 @@ function weighed(fields: Partial<ProductFields>): { fields: Partial<ProductField
 }
 
 // ---- What the pane asks
+
+/** The demo's Put Back (os/history.ts): each product as it was, and the order as it was, kept again in this
+ * browser; and every list of them that has been read, read again. It answers with what it wrote over, so that
+ * putting back can itself be put back; or null where none of them is here any more. */
+export async function putBackHere(back: KeptBack): Promise<KeptBack | null> {
+  const edits = await import('../../store/src/product-edits')
+  const kept = edits.readEdits()
+  demo = null
+  const stands = new Map((await demoProducts()).map((product) => [product.id, product]))
+  const over: KeptBack = { table: 'products', rows: [], ...(back.order ? { order: kept.order } : {}), ...(back.owner ? { owner: true } : {}) }
+  for (const { id, was } of back.rows) {
+    const now = stands.get(id)
+    const had = was as Pick<EditableProduct, 'fields' | 'pictures'> | null
+    if (!now || !had?.fields || !Array.isArray(had.pictures)) continue
+    over.rows.push({ id, was: { fields: now.fields, pictures: now.pictures } })
+    const made = kept.made.findIndex((one) => one.id === id)
+    if (made >= 0) kept.made[made] = { ...kept.made[made]!, fields: had.fields, pictures: had.pictures }
+    else kept.changed[id] = { fields: had.fields, pictures: had.pictures }
+  }
+  if (!over.rows.length && !back.order) return null
+  if (back.order) kept.order = back.order
+  if (!edits.writeEdits(kept)) throw new Error('not kept')
+  demo = null
+  await Promise.all((Object.keys(products.get().of) as ProductApp[]).map(loadProducts))
+  void loadShop()
+  return over
+}
 
 /** Reads an app's products: from the server, or in the demo from the demo's own. */
 export async function loadProducts(app: ProductApp): Promise<void> {
@@ -230,11 +259,12 @@ export async function orderProducts(app: ProductApp, ids: string[], fields: Reco
       if (made >= 0) kept.made[made] = now
       else kept.changed[id] = { fields: now.fields, pictures: now.pictures }
     }
+    const order = kept.order
     // (what was in an order already and is not in this list stays ahead of it, as it was)
     if (!edits.writeEdits({ ...kept, order: [...kept.order.filter((id) => !ids.includes(id)), ...ids] })) return back('This browser would not keep it: it may be full.')
     demo = null
     void loadShop()
-    noteHere(app, NOTE.ordered())
+    noteHere(app, NOTE.ordered(), { table: 'products', rows: changing.map((id) => ({ id, was: { fields: had[id]!.fields, pictures: had[id]!.pictures } })), order })
     return { ok: true }
   }
   const got = await ask('POST', '', { op: 'order', app, ids, ...(changing.length ? { fields: Object.fromEntries(changing.map((id) => [id, fields[id]])) } : {}) })

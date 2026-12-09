@@ -30,7 +30,8 @@ import { dataroom, loadPeople } from '../os/dataroom'
 import { ProductPane, ProductsBox, type ProductOpen } from './settings-products'
 import { isProductApp } from '../../store/shared/products'
 import { isSettable as isSettableApp } from '../../store/shared/settings'
-import { runsOf, type Noted } from '../../store/shared/noted'
+import { NOTED_NAMES, runsOf, type Noted } from '../../store/shared/noted'
+import { earlier, heardHistory, mayBeMore, putBackNoted, showEarlier } from '../os/history'
 import { noted } from '../os/noted'
 import { SearchField, SideLabel } from './ui'
 import '../styles/desk/settings.css'
@@ -282,8 +283,19 @@ function HistoryPane() {
   // (and what was done to a product, which is Airtable's and is told to History in a line: os/noted.ts. Dom,
   // 9 Dec: "History didn't show the change I made (hiding items in 'read')")
   const notes = useStore(noted, (list) => list)
+  // (and the pages before them, asked for with Show Earlier: os/history.ts)
+  const before = useStore(earlier, (s) => s)
+  const more = useStore(earlier, mayBeMore) && history.length + saves.length + notes.length > 0
   // (who sees an app, what an app shows, and its products, in the one list: the newest first)
-  const all = useMemo(() => [...history.map((change) => ({ at: change.at, change })), ...saves.map((save) => ({ at: save.at, save })), ...runsOf(notes).map((note) => ({ at: note.at, note }))].sort((a, b) => b.at - a.at), [history, saves, notes])
+  const all = useMemo(
+    () =>
+      [
+        ...[...history, ...before.history].map((change) => ({ at: change.at, change })),
+        ...[...saves, ...before.saves].map((save) => ({ at: save.at, save })),
+        ...runsOf([...notes, ...before.notes]).map((note) => ({ at: note.at, note })),
+      ].sort((a, b) => b.at - a.at),
+    [history, saves, notes, before.history, before.saves, before.notes],
+  )
   const owner = useStore(account, isOwner)
   // (a change can be put back where putting it back would change something: the app is not as it was before it)
   const now = useStore(settings, (s) => SETTABLE.map((id) => seesOf(id, s)).join(' '))
@@ -300,7 +312,7 @@ function HistoryPane() {
         <div className="sets-box" role="list">
           {all.map((one) =>
             'note' in one ? (
-              <NoteRow key={`note-${one.note.id}`} note={one.note} />
+              <NoteRow key={`note-${one.note.id}`} note={one.note} putting={before.putting} />
             ) : 'save' in one ? (
               <SaveRow key={`save-${one.save.id}`} save={one.save} />
             ) : (
@@ -312,6 +324,13 @@ function HistoryPane() {
         <p className="sets-empty" role="status">
           Nothing has been saved yet.
         </p>
+      )}
+      {more && (
+        <div className="sets-earlier">
+          <button type="button" className="sets-btn" data-sets-earlier disabled={before.asking} onClick={() => void showEarlier()}>
+            Show Earlier
+          </button>
+        </div>
       )}
     </section>
   )
@@ -334,29 +353,37 @@ function ChangeRow({ change, owner, stands }: { change: Change; owner: boolean; 
                   {change.by} · {when.format(change.at)}
                 </span>
               </span>
-              <button type="button" className="sets-btn" disabled={(!move && !owner) || stands === change.from} onClick={() => putBack(change.id)}>
+              <button type="button" className="sets-btn" disabled={(!move && !owner) || stands === change.from} onClick={() => putBack(change)}>
                 Put Back
               </button>
             </div>
   )
 }
 
-/** One change to a product, said in a line: which app's it is, what was done, who did it and when. A product
- * is Airtable's, changed there as it is changed in its pane, and it is changed back there too: there is nothing
- * here to put back. */
-function NoteRow({ note }: { note: Noted }) {
+/** One change to something Airtable keeps (a product, a document of Updates, a whitelisted domain, one of the
+ * dataroom's people), said in a line: whose it is, what was done, who did it and when. It is changed in Airtable
+ * as it is changed in its pane; where the line kept what it wrote over, Put Back writes that there at once, and
+ * History says so in a line of its own (os/history.ts; Dom, 11 Dec: "can we please make sure that we can revert
+ * accidental changes"). A run of lines shown as one is put back as one. */
+function NoteRow({ note, putting }: { note: Noted; putting: string | null }) {
   const app = note.app in APPS ? (note.app as AppId) : null
   return (
     <div className="sets-row sets-row--tall" role="listitem" data-sets-noted={note.app}>
-      <span className="sets-row__icon">{app && <AppIcon id={app} />}</span>
+      {/* (the dataroom is no app of the desk's: its lines have the glyph its People have in the side) */}
+      <span className="sets-row__icon">{app ? <AppIcon id={app} /> : note.app === 'dataroom' ? <Users size={18} strokeWidth={1.8} aria-hidden /> : null}</span>
       <span className="sets-change">
         <span className="sets-change__what" title={note.what}>
-          <b>{app ? APPS[app].name : 'Products'}</b> {note.what}
+          <b>{app ? APPS[app].name : (NOTED_NAMES[note.app] ?? 'Products')}</b> {note.what}
         </span>
         <span className="sets-change__who">
           {note.by} · {when.format(note.at)}
         </span>
       </span>
+      {note.back && (
+        <button type="button" className="sets-btn" data-sets-back={note.id} disabled={putting !== null} onClick={() => void putBackNoted(note)}>
+          {putting === note.id ? 'Saving…' : 'Put Back'}
+        </button>
+      )}
     </div>
   )
 }
@@ -382,7 +409,7 @@ function SaveRow({ save }: { save: Saved }) {
           {save.by} · {when.format(save.at)}
         </span>
       </span>
-      <button type="button" className="sets-btn" onClick={() => void putBackSave(save.id)}>
+      <button type="button" className="sets-btn" onClick={() => void putBackSave(save)}>
         Put Back
       </button>
     </div>
@@ -400,7 +427,9 @@ function Unsaved() {
   const saving = savingSees || savingThings
   const saidSees = useStore(settings, (s) => s.said)
   const saidThings = useStore(content, (s) => s.said)
-  const said = saidSees ?? saidThings
+  // (and a put back, or a page of History, that did not come: os/history.ts)
+  const saidHistory = useStore(earlier, (s) => s.said)
+  const said = saidSees ?? saidThings ?? saidHistory
   if (!count && !said) return null
   return (
     <div className="sets-unsaved" data-sets-unsaved={count} role="status">
@@ -412,7 +441,7 @@ function Unsaved() {
         )}
         {count ? (count === 1 ? '1 change not saved' : `${count} changes not saved`) : null}
       </span>
-      <button type="button" className="sets-btn" data-sets-discard disabled={saving} onClick={() => (discard(), discardLists())}>
+      <button type="button" className="sets-btn" data-sets-discard disabled={saving} onClick={() => (discard(), discardLists(), heardHistory())}>
         {count ? 'Discard' : 'OK'}
       </button>
       {count > 0 && (

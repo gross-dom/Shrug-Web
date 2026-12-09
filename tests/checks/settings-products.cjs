@@ -289,8 +289,7 @@ const AXE = (() => {
 
   // ---- History (Dom, 9 Dec: "History didn't show the change I made (hiding items in 'read')"). A product is
   // Airtable's, changed as soon as it is changed here, and History listed only what Settings itself keeps. It
-  // lists what was done to a product too, in a line: whose app, what, who and when. It is not put back from
-  // there: a product is changed again in its own form.
+  // lists what was done to a product too, in a line: whose app, what, who and when.
   await pane(p, 'books')
   const aBook = (await rows(p, 'books')).find((row) => !row.hidden && row.title !== 'A Book of Somebody Else’s')
   await p.locator(`${BOX('books')} [data-sets-product="${aBook.id}"] [data-sets-x]`).click()
@@ -305,7 +304,9 @@ const AXE = (() => {
   const says = (app, like) => noted.some((row) => row.app === app && like.test(row.what))
   check('a book hidden in Read’s list is in History, at its head: “Read”, its name, “hidden”, who did it and when', bookHidden === true && noted[0]?.app === 'books' && noted[0].what === `Read “${aBook.title}” hidden` && /^Tess Team · \w{3} \d{1,2}, \d{1,2}:\d{2} [AP]M$/.test(noted[0].who), JSON.stringify({ bookHidden, aBook, first: noted[0] }))
   check('…and so is the rest of what was done to the products here: a book and a piece added, a chair changed, hidden and shown, its images added, removed and re-arranged, and the colours re-arranged', says('books', /^Read “A Book of Somebody Else’s” added$/) && says('store', /^Own “A New Piece, Acrylic” added$/) && says('workspace', /^WS “[^”]+” hidden$/) && says('workspace', /^WS “[^”]+” shown$/) && says('workspace', /^WS “[^”]+”: .+ changed$|^WS “[^”]+”: .+ → .+$/) && says('workspace', /^WS “[^”]+”: image added$/) && says('workspace', /^WS “[^”]+”: image removed$/) && says('workspace', /^WS “[^”]+”: images re-arranged$/) && says('workspace', /^WS Products re-arranged$/), JSON.stringify(noted.map((row) => row.what)))
-  check('…each with its app’s icon and by whom, and none with a Put Back: a product is changed again in its own form', noted.length >= 8 && noted.every((row) => row.icon && /^Tess Team · /.test(row.who) && !row.button), JSON.stringify(noted.filter((row) => !row.icon || row.button).slice(0, 3)))
+  // (since 11 Dec a line can be put back from History, where it kept what it changed: one that added a product has
+  // nothing to put back. history-back.cjs holds Put Back itself)
+  check('…each with its app’s icon and by whom, and a Put Back on each but those that added a product', noted.length >= 8 && noted.every((row) => row.icon && /^Tess Team · /.test(row.who) && row.button === !/” added$/.test(row.what)), JSON.stringify(noted.filter((row) => !row.icon || row.button === /” added$/.test(row.what)).slice(0, 3)))
   check('…and the same thing done again and again at once is one line, not many', noted.filter((row) => row.what === 'WS Products re-arranged').length === 1, `${noted.filter((row) => row.what === 'WS Products re-arranged').length}`)
   // (and it is shown again, from its form, so that what follows finds Read as it was)
   await pane(p, 'books')

@@ -374,6 +374,13 @@
   white-space: nowrap;
 }
 
+/* (History's earlier pages, asked for: one quiet button under the list) */
+.sets-earlier {
+  display: flex;
+  justify-content: center;
+  margin: 14px 0 4px;
+}
+
 .sets-empty {
   margin: 48px auto;
   font-size: 13px;

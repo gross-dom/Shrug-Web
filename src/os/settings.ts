@@ -127,7 +127,7 @@ interface Kept {
 }
 
 /** History, read with care: it may have been kept by another version, or not by the site. */
-const historyIn = (list: unknown): Change[] =>
+export const historyIn = (list: unknown): Change[] =>
   (Array.isArray(list) ? (list as (Change | null)[]) : [])
     .filter((c): c is Change => !!c && typeof c === 'object' && typeof c.id === 'string' && typeof c.at === 'number' && typeof c.by === 'string' && settable(c.app) && ((isSees(c.from) && isSees(c.to)) || isMove(c)))
     .slice(0, HISTORY)
@@ -322,10 +322,9 @@ export async function save() {
 /** Discard: what was changed and not saved is forgotten. */
 export const discard = () => settings.set((s) => (Object.keys(s.draft).length || Object.keys(s.placing).length || s.said ? { ...s, draft: {}, placing: {}, said: null } : s))
 
-/** Put back: the app is set as it was before that change. Like any change it is saved by Save. */
-export function putBack(id: string) {
-  const change = settings.get().history.find((c) => c.id === id)
-  if (!change) return
+/** Put back: the app is set as it was before that change. Like any change it is saved by Save. (The change is
+ * given whole: it may be one of History's earlier pages, os/history.ts, and not among the newest here.) */
+export function putBack(change: Change) {
   if (isMove(change)) setPlace(change.app, change.from)
   else if (isSees(change.from)) setSees(change.app, change.from)
 }
