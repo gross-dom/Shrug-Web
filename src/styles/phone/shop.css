@@ -1344,6 +1344,13 @@
   letter-spacing: -0.02em;
 }
 
+/* (black wherever it stands, with a hairline round it on a dark page so that its shape is seen: Dom, 9 Dec, "Pay with
+   Apple should be black, and may need an outline on dark mode". store/src/Pay.tsx, `data-on`) */
+.co .pay-apple[data-on='dark'] {
+  outline: 1px solid rgba(255, 255, 255, 0.42);
+  outline-offset: -1px;
+}
+
 .co .pay-apple--words:disabled:not([data-busy]) {
   opacity: 1;
 }

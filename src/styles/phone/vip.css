@@ -784,6 +784,8 @@
   border-bottom: 0.5px solid var(--line);
 }
 
+/* (the picture on the page itself, with no square of grey behind it, its own corners rounded: Dom, 9 Dec, "remove the
+   background grey from the product image") */
 .vx-cart .cx-item__pic {
   grid-row: span 2;
   display: grid;
@@ -791,16 +793,16 @@
   place-items: center;
   width: 112px;
   height: 112px;
-  overflow: hidden;
-  border-radius: 14px;
-  background: rgb(118 118 128 / 0.08);
   color: var(--label-2);
 }
 
 .vx-cart .cx-item__pic img {
-  width: 100%;
-  height: 100%;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 100%;
   object-fit: contain;
+  border-radius: 8px;
 }
 
 .vx-cart .cx-item__what {

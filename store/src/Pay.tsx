@@ -224,11 +224,13 @@ export function ApplePay({ dark, busy, onPress, kind = 'plain' }: { dark: boolea
       el.removeEventListener('keydown', keys)
     }
   }, [])
-  // (white on a dark page, black on a pale one: Apple's own rule for its button's style)
-  const style = dark ? 'white' : 'black'
+  // (black wherever it stands: Dom, 9 Dec, "Pay with Apple should be black, and may need an outline on dark mode".
+  // Until then it was white on a dark page and black on a pale one, Apple's own rule for its button's style. On a
+  // dark page it has a hairline round it, so that its shape is seen on the black: app.css, `data-on`)
+  const style = 'black'
   const off = busy || is === 'coming'
   return (
-    <span ref={wrap} className="pay-apple" role="button" tabIndex={0} aria-label={kind === 'check-out' ? 'Check Out with Apple Pay' : 'Pay with Apple Pay'} aria-disabled={off || undefined} data-style={style} data-is={is} data-kind={kind} data-busy={busy || undefined}>
+    <span ref={wrap} className="pay-apple" role="button" tabIndex={0} aria-label={kind === 'check-out' ? 'Check Out with Apple Pay' : 'Pay with Apple Pay'} aria-disabled={off || undefined} data-style={style} data-on={dark ? 'dark' : 'light'} data-is={is} data-kind={kind} data-busy={busy || undefined}>
       {is === 'apple' ? <apple-pay-button ref={mark} class="pay-apple__mark" buttonstyle={style} type={kind} locale="en-US" aria-hidden="true" tabIndex={-1} /> : is === 'drawn' ? (
         // (its words are drawn, as Apple draws its own button’s, and are not read twice: the label says them)
         <span className="pay-apple__drawn" aria-hidden="true" data-with={kind === 'check-out' || undefined}>

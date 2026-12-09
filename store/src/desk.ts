@@ -107,9 +107,10 @@ export const FACE_LOOK: Record<Face, 'light' | 'dark'> = { cinematic: 'dark', ga
  * the eye, so that each step of the slider changes the size of the pieces by the same share. */
 export const PER = { most: 8, least: 2, first: 4 } as const
 /** Cinematic's own (Dom, 9 Dec: "should start with the images being full width (whatever zoom that requires)"):
- * all the way in is one on a row, each piece the window's full width, and it opens there, each time the window is
- * opened; all the way out, eight, as Catalog's. Catalog keeps its own, above. */
-export const CINEMA = { most: 8, least: 1, first: 1 } as const
+ * all the way in is one on a row, each piece the window's full width; all the way out, eight, as Catalog's. It opens
+ * at three, each time the window is opened: rows of pieces that fill the window's width, as in the picture Dom sent
+ * later that day ("Own should open like this, rather than being fully zoomed in"). Catalog keeps its own, above. */
+export const CINEMA = { most: 8, least: 1, first: 3 } as const
 type Range = { most: number; least: number; first: number }
 export const perOf = (zoom: number, of: Range = PER): number => of.most * Math.pow(of.least / of.most, Math.max(0, Math.min(1, zoom)))
 export const zoomOf = (per: number, of: Range = PER): number => Math.log(per / of.most) / Math.log(of.least / of.most)

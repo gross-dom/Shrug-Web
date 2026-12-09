@@ -122,8 +122,8 @@ const WATCH = () => {
   check('the first screen’s pictures have arrived and show whole', pics.slice(0, 9).every((pic) => pic.there && pic.marked !== null && pic.shows === 1), say(pics.slice(0, 9)))
   check('no picture that has arrived is unseen, and none still to come is half drawn', sound(pics), say(pics))
   await f.evaluate(() => document.querySelector('ol.ui-shop > li:last-child').scrollIntoView())
-  // (Cinematic opens one picture to a row, the window's whole width (Dom, 9 Dec: "should start with the images being full
-  // width"), so at the foot of the shelf it is the last picture that is on the screen, and the one before it near)
+  // (Cinematic's rows fill the window's width, three pieces or fewer to a row as it opens and its last row often one
+  // alone, so at the foot of the shelf it is the last picture that is sure to be on the screen)
   await f.waitForFunction(() => [...document.querySelectorAll('img[data-arrives]')].slice(-1).every((img) => img.hasAttribute('data-in')), null, { timeout: 20000 }).catch(() => {})
   await p.waitForTimeout(500)
   pics = await pictures(f)

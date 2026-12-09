@@ -14,7 +14,8 @@ import { DESK } from './desk'
 //
 // The rows are as they were: the pieces in their order, each at its own shape, those of a row one height and the row
 // the window's width, `per` pieces to a row as the pieces fall (a row's shapes come to about `per` of the shelf's
-// middling one). At one to a row (all the way in, where it opens) each piece is the full width of the window. The
+// middling one). At one to a row (all the way in) each piece is the full width of the window; it opens at three
+// (desk.ts, CINEMA: Dom's picture of 9 Dec, "Own should open like this, rather than being fully zoomed in"). The
 // last row is not blown up past half as large again as a row of its zoom would be, as before.
 //
 // A pinch on a trackpad, or the wheel with Control held, zooms too: it moves the slider in the window's bar, which is

@@ -74,7 +74,7 @@ const zoomKept = (): number => {
  * kept for the next visit. Gallery's wall is not a grid (it is hung in two rows that fill the window's height), so
  * there the play button stands in its place. */
 // (Since 9 Dec Cinematic has its own, which goes in as far as one piece on a row, the window's full width, and opens
-// there; and it moves without steps: the slider stands anywhere along its track, not at a hundred places, and the
+// at three on a row; and it moves without steps: the slider stands anywhere along its track, not at a hundred places, and the
 // pieces glide to each place it stands at. Dom: "The zoom in/out on cinematic needs to be more fluid, and should
 // start with the images being full width"; store/src/Mosaic.tsx. A pinch over the pieces moves it too.)
 function Zoom({ zoom, onZoom, of = PER }: { zoom: number; onZoom: (zoom: number) => void; of?: typeof PER | typeof CINEMA }) {
@@ -111,7 +111,7 @@ function StoreToday() {
   // slideshow and Gallery's play are the face they are of. Anything else, a piece's page, follows the desk)
   const ground = at && !at.startsWith('show-') && at !== PLAY ? look : FACE_LOOK[face]
   const [zoom, setZoom] = useState(zoomKept)
-  /** Cinematic's zoom: one on a row, each piece the window's full width, as it opens (desk.ts, CINEMA). */
+  /** Cinematic's zoom: three on a row as it opens, in as far as one, the window's full width (desk.ts, CINEMA). */
   const [cinema, setCinema] = useState(() => zoomOf(CINEMA.first, CINEMA))
   /** A pinch over Cinematic's pieces moves its slider (store/src/Mosaic.tsx). */
   const zoomBy = (by: number) => setCinema((now) => Math.max(0, Math.min(1, now + by)))

@@ -296,8 +296,7 @@ const check = (name, ok, detail = '') => {
     const next = artShelf.find((x) => x.top > artShelf[0].top)
     const down = next ? next.top - (artShelf[0].top + artShelf[0].tall) : null
     const across = first.length > 1 ? first[1].left - first[0].right : null
-    // (Own opens one piece to a row since 9 Dec, each the window's full width, so a row has no air along it: the rows
-    // stand the air of a row apart, Mosaic.tsx's 20)
+    // (the rows stand the air of a row apart, Mosaic.tsx's 20: where a row has one piece and so no air along it, that)
     check('with no names between them the rows stand as near each other as the tiles of a row do', down !== null && Math.abs(down - (across ?? 20)) <= 1 && down <= 24, JSON.stringify({ down, across }))
   }
 
@@ -1953,7 +1952,9 @@ const check = (name, ok, detail = '') => {
     const settled = async () => (await zp.waitForTimeout(120), await zf.locator('.ui-mosaic:not([data-zooming])').waitFor({ timeout: 5000 }).catch(() => {}))
     /** How much narrower than the window each of the first tiles is. */
     const short = () => zf.locator('.ui-shop').evaluate((ol) => { const w = ol.getBoundingClientRect().width; return [...ol.children].slice(0, 6).map((li) => Math.round(w - li.getBoundingClientRect().width)) })
-    const first = { rows: await rows(), said: await said(), short: await short() }
+    /** How far each row but the last falls short of the window's two sides: its first tile's left and its last's right. */
+    const fills = () => zf.locator('.ui-shop').evaluate((ol) => { const box = ol.getBoundingClientRect(); const by = new Map(); for (const li of ol.children) { const r = li.getBoundingClientRect(); const t = Math.round(r.top); const had = by.get(t) ?? { left: Infinity, right: -Infinity }; by.set(t, { left: Math.min(had.left, r.left), right: Math.max(had.right, r.right) }) } return [...by.values()].slice(0, -1).map((row) => [Math.round(row.left - box.left), Math.round(box.right - row.right)]) })
+    const first = { rows: await rows(), said: await said(), fills: await fills() }
     await zoom.focus()
     await zp.keyboard.press('Home')
     await settled()
@@ -1961,7 +1962,10 @@ const check = (name, ok, detail = '') => {
     await zp.keyboard.press('End')
     await settled()
     const cinIn = { rows: await rows(), said: await said(), short: await short() }
-    check('Cinematic opens all the way in, one piece on a row, each the full width of the window (Dom, 9 Dec: "should start with the images being full width"), and the zoom says so; all the way out, many (about eight); back in, full width again', first.said.name === 'Zoom' && first.said.value === 100 && first.said.text === '1 on a row' && first.rows.length > 1 && first.rows.every((n) => n === 1) && first.short.every((d) => Math.abs(d) <= 1) && cinOut.said.value === 0 && cinOut.said.text === '8 on a row' && mean(cinOut.rows) >= 6 && cinIn.said.value === 100 && cinIn.short.every((d) => Math.abs(d) <= 1), JSON.stringify({ first, cinOut, cinIn }))
+    // (it opened all the way in, one piece on a row, from Dom's first note of 9 Dec, "should start with the images being
+    // full width", until his picture later that day: "Own should open like this, rather than being fully zoomed in",
+    // three across its first row and each row the window's full width)
+    check('Cinematic opens at three on a row, its first row three pieces across and every row the full width of the window (Dom, 9 Dec: "Own should open like this, rather than being fully zoomed in"), and the zoom says so; all the way out, many (about eight); all the way in, one on a row, each the full width', first.said.name === 'Zoom' && Math.abs(first.said.value - 47.17) < 0.5 && first.said.text === '3 on a row' && first.rows.length > 1 && first.rows[0] === 3 && first.rows.every((n) => n >= 2 && n <= 4) && first.fills.every(([l, r]) => Math.abs(l) <= 1 && Math.abs(r) <= 1) && cinOut.said.value === 0 && cinOut.said.text === '8 on a row' && mean(cinOut.rows) >= 6 && cinIn.said.value === 100 && cinIn.said.text === '1 on a row' && cinIn.rows.every((n) => n === 1) && cinIn.short.every((d) => Math.abs(d) <= 1), JSON.stringify({ first, cinOut, cinIn }))
     // ---- fluid (Dom, 9 Dec: "The zoom in/out on cinematic needs to be more fluid"): the knob dragged from in to out,
     // every frame of the tiles is watched. A tile never jumps (no frame moves or sizes one by more than a fifth of the
     // window's width), the slider stands at many places and not at a few steps, and nothing but the tiles is laid out
@@ -2046,7 +2050,7 @@ const check = (name, ok, detail = '') => {
     await zf.locator('.ui-mosaic .ui-prod').first().waitFor({ timeout: 10000 })
     await zp.waitForTimeout(600)
     const cinAgain = await said()
-    check('…and Cinematic’s is not kept: it opens full width again, each time', cinAgain.value === 100 && cinAgain.text === '1 on a row', JSON.stringify(cinAgain))
+    check('…and Cinematic’s is not kept: it opens at three on a row again, each time', Math.abs(cinAgain.value - 47.17) < 0.5 && cinAgain.text === '3 on a row', JSON.stringify(cinAgain))
     // ---- square corners: every photograph of a piece, and only those
     const radius = (sel) => zf.locator(sel).first().evaluate((el) => getComputedStyle(el).borderTopLeftRadius).catch(() => null)
     const catalogTile = await radius('.ui-prod-pic')
