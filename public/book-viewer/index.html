@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Art book 3D viewer</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+/* layout: the 3D scene fills the window; controls float over it in the ShrugOS idiom (Mac system type at 13px, 30px buttons on a 7px radius,
+   pill toolbars, a translucent 13px-radius sheet). Tokens follow the room: the desk is dark glass, :root[data-room="light"] is the studio. */
+:root{--font:-apple-system,BlinkMacSystemFont,'SF Pro Text','Inter','Segoe UI',system-ui,sans-serif;--accent:#0a6de6;--ink:#f5f5f7;--ink-2:#a1a1a8;--hair:rgba(255,255,255,.1);--glass:rgba(24,24,27,.74);--glass-edge:0 0 0 .5px rgba(255,255,255,.16),inset 0 0 0 .5px rgba(255,255,255,.08),0 18px 46px -6px rgba(0,0,0,.6),0 4px 12px rgba(0,0,0,.3);--pill:rgba(34,34,38,.66);--pill-edge:0 0 0 .5px rgba(255,255,255,.14),0 1px 3px rgba(0,0,0,.3);--pill-ink:#d6d6db;--on:rgba(255,255,255,.17);--grey:rgba(255,255,255,.11);--field:rgba(255,255,255,.08);--field-edge:inset 0 0 0 .5px rgba(255,255,255,.22);--stage:#0a0705;--vig:rgba(0,0,0,.5);color-scheme:dark}
+:root[data-room="light"]{--ink:#1d1d1f;--ink-2:#63646b;--hair:rgba(0,0,0,.1);--glass:rgba(246,247,250,.9);--glass-edge:0 0 0 .5px rgba(0,0,0,.2),inset 0 0 0 .5px rgba(255,255,255,.7),0 18px 46px -6px rgba(6,14,60,.4),0 4px 12px rgba(6,14,60,.14);--pill:rgba(255,255,255,.92);--pill-edge:0 0 0 .5px rgba(0,0,0,.1),0 1px 3px rgba(0,0,0,.08);--pill-ink:#46474e;--on:rgba(0,0,0,.08);--grey:rgba(0,0,0,.07);--field:#fff;--field-edge:inset 0 0 0 .5px rgba(0,0,0,.26),0 .5px 1px rgba(0,0,0,.06);--stage:#d8d3c8;--vig:rgba(60,50,36,.2);color-scheme:light}
+html,body{height:100%}
+body{margin:0;background:var(--stage);color:var(--ink);font:400 13px/1.4 var(--font);-webkit-font-smoothing:antialiased;overflow:hidden}
+button,input,label{font:inherit;color:inherit;margin:0}
+button{border:0;background:none;padding:0;cursor:default}
+:focus-visible{outline:3px solid rgba(10,109,230,.55);outline-offset:1px}
+.num{font-variant-numeric:tabular-nums}
+.vh{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+[hidden]{display:none!important}
+body.bare .chrome{display:none}
+/* shared controls */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:30px;padding:0 14px;box-sizing:border-box;border-radius:7px;background:var(--accent);color:#fff;font-weight:600;font-size:13px;white-space:nowrap}
+.btn.grey{background:var(--grey);color:var(--ink)}
+.btn:disabled{opacity:.45}
+.tb{display:inline-flex;align-items:center;gap:2px;height:32px;padding:0 4px;box-sizing:border-box;border-radius:999px;background:var(--pill);color:var(--pill-ink);box-shadow:var(--pill-edge);-webkit-backdrop-filter:blur(24px) saturate(1.6);backdrop-filter:blur(24px) saturate(1.6)}
+.tb > button{display:inline-flex;align-items:center;justify-content:center;min-width:30px;height:26px;padding:0 10px;border-radius:999px;font-size:12px;font-weight:500;white-space:nowrap}
+.tb > button[aria-pressed="true"]{background:var(--on);color:var(--ink)}
+.tb > button:disabled{opacity:.4}
+@media (pointer:coarse){.btn,.tb > button,.rows button{min-height:44px}.tb{height:auto}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body class="bare">
+
+<style>
+.stage{position:absolute;inset:0;overflow:hidden;background:var(--stage)}
+#gl{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#gl.page{cursor:pointer}
+.film{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 78% 74% at 50% 52%,transparent 52%,var(--vig) 100%)}
+.film::after{content:"";position:absolute;inset:0;background-image:var(--grain);opacity:.07;mix-blend-mode:overlay}
+.drop{position:absolute;inset:12px;display:none;align-items:center;justify-content:center;border-radius:18px;background:var(--glass);box-shadow:var(--glass-edge);font-size:22px;font-weight:700;letter-spacing:-.02em}
+.stage.over .drop{display:flex}
+.cap{display:inline-flex;align-items:center;gap:7px;height:26px;padding:0 12px;border-radius:999px;background:var(--pill);color:var(--ink);box-shadow:var(--pill-edge);font-size:11.5px;font-weight:600;-webkit-backdrop-filter:blur(24px) saturate(1.6);backdrop-filter:blur(24px) saturate(1.6)}
+.note{position:absolute;left:50%;bottom:64px;transform:translateX(-50%);height:auto;min-height:26px;max-width:min(520px,calc(100% - 32px));padding:5px 14px;box-sizing:border-box;text-align:center}
+#btnShow{position:absolute;top:12px;right:12px;display:none;opacity:0;transition:opacity .5s}
+#hint{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);max-width:calc(100% - 32px);margin:0;display:none;opacity:0;transition:opacity .5s;pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-sizing:border-box}
+body.bare #btnShow{display:inline-flex}
+body.bare #hint{display:block;line-height:26px}
+body.bare #btnShow.awake,body.bare #btnShow:focus-visible,body.bare #hint.awake{opacity:1}
+@media (pointer:coarse){#btnShow{min-height:44px}}
+</style>
+<main class="stage" id="stage">
+  <canvas id="gl" aria-label="3D view of the book on a desk. Arrow keys turn the page, C closes or opens the book, plus and minus zoom. Drag a page to turn it by hand; drag elsewhere to look around." tabindex="0"></canvas>
+  <div class="film" id="film" aria-hidden="true"></div>
+  <div class="drop" aria-hidden="true">Drop the PDF to bind it</div>
+  <div class="cap note" id="note" role="status" hidden></div>
+  <button class="cap" id="btnShow" type="button">Controls</button>
+  <p class="cap" id="hint"></p>
+</main>
+
+<style>
+.top{position:absolute;inset:12px 12px auto;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;pointer-events:none}
+.top > *{pointer-events:auto}
+.who{gap:8px;padding:0 14px 0 10px;min-width:0;max-width:100%}
+.who h1{margin:0;font-size:13px;font-weight:700;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.who span{font-size:11px;font-weight:500;color:var(--ink-2);white-space:nowrap}
+.acts{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+@media (max-width:560px){.who span{display:none}}
+</style>
+<header class="top chrome">
+  <div class="tb who">
+    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6v14"/><path d="M3 5h6a3 3 0 0 1 3 3 3 3 0 0 1 3-3h6v14h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3H3z"/></svg>
+    <h1 id="docName">Sample book</h1>
+    <span class="num" id="docMeta">Placeholder plates · 480 pp · 240 × 270 mm</span>
+  </div>
+  <div class="acts">
+    <div class="tb" role="group" aria-label="Room">
+      <button id="roomDark" type="button" aria-pressed="true">Desk</button>
+      <button id="roomLight" type="button" aria-pressed="false">Studio</button>
+    </div>
+    <div class="tb">
+      <button id="btnSpec" type="button" aria-pressed="true">Print spec</button>
+      <button id="btnBare" type="button">Book only</button>
+    </div>
+    <label class="btn" for="pdfFile">Open a PDF</label>
+    <input class="vh" id="pdfFile" type="file" accept="application/pdf,.pdf">
+  </div>
+</header>
+
+<style>
+.spec{position:absolute;top:56px;right:12px;width:300px;max-width:calc(100% - 24px);max-height:calc(100% - 124px);box-sizing:border-box;overflow:auto;padding:14px;border-radius:13px;background:var(--glass);box-shadow:var(--glass-edge);-webkit-backdrop-filter:blur(34px) saturate(1.8);backdrop-filter:blur(34px) saturate(1.8);display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-content:start}
+.spec h2{margin:0;font-size:14px;font-weight:700}
+.spec hr{width:auto;height:1px;margin:2px -14px;border:0;background:var(--hair)}
+.grp{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;border:0;padding:0;margin:0;min-width:0}
+.grp legend{padding:0 0 8px;font-size:11px;font-weight:700;color:var(--ink-2)}
+.grp .lab{padding:0 0 2px;font-size:11px;font-weight:700;color:var(--ink-2)}
+.grp p{margin:0;font-size:12px;line-height:1.38;color:var(--ink-2)}
+.rows{display:grid;gap:6px}
+.rows button{display:flex;flex-direction:column;justify-content:center;gap:1px;min-height:44px;padding:6px 12px;box-sizing:border-box;border-radius:7px;background:var(--grey);font-size:13px;font-weight:600;text-align:left}
+.rows button small{font-size:12px;font-weight:400;color:var(--ink-2)}
+.rows button[aria-pressed="true"]{background:var(--accent);color:#fff}
+.rows button[aria-pressed="true"] small{color:rgba(255,255,255,.85)}
+.spec .tb{justify-self:start;background:var(--grey);box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+.spec .tb.wide{justify-self:stretch}.spec .tb.wide > button{flex:1}
+.line{display:flex;align-items:center;gap:8px}
+.line > span{font-size:12px;color:var(--ink-2)}
+.field{height:30px;padding:0 9px;box-sizing:border-box;border:0;border-radius:7px;background:var(--field);box-shadow:var(--field-edge);font-size:13px;color:var(--ink);min-width:0}
+.field:focus-visible{outline:3px solid rgba(10,109,230,.5);outline-offset:0}
+.field.short{width:76px}.field.full{width:100%}
+.sw{display:flex;gap:2px;margin-left:-6px}
+.sw button{width:36px;height:36px;padding:6px;border-radius:50%}
+.sw i{display:block;width:100%;height:100%;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(255,255,255,.22)}
+.sw button[aria-pressed="true"] i{box-shadow:0 0 0 2px var(--glass),0 0 0 4px var(--accent)}
+.read{margin:0;display:grid;grid-template-columns:1fr auto;font-size:13px}
+.read dt,.read dd{margin:0;padding:6px 0;border-bottom:1px solid var(--hair)}
+.read dt{color:var(--ink-2)}.read dd{text-align:right}
+.read dt:nth-last-of-type(1),.read dd:nth-last-of-type(1){border-bottom:0}
+@media (max-width:719px){.spec{top:auto;bottom:112px;left:8px;right:8px;width:auto;max-width:none;max-height:46%}}
+@media (pointer:coarse){.sw button{width:44px;height:44px}.field{height:44px}}
+</style>
+<aside class="spec chrome" id="spec" aria-label="Print spec">
+  <h2>Print spec</h2>
+  <button class="btn grey" id="preset" type="button">Reset to defaults</button>
+  <fieldset class="grp" id="srcGrp" hidden>
+    <legend>Pages in the PDF</legend>
+    <div class="seg tb wide" data-key="source">
+      <button type="button" data-v="single" aria-pressed="false">Single pages</button>
+      <button type="button" data-v="spreads" aria-pressed="true">Spreads</button>
+    </div>
+    <div class="line" id="firstRow"><span>First spread is</span>
+      <div class="seg tb" data-key="first">
+        <button type="button" data-v="cover" aria-pressed="true">The cover</button>
+        <button type="button" data-v="inside" aria-pressed="false">Pages</button>
+      </div>
+    </div>
+    <div class="line"><input class="field short num" id="crop" type="number" min="0" max="30" step="0.5" value="0" aria-describedby="cropLab"><span id="cropLab">mm of bleed trimmed off each edge</span></div>
+  </fieldset>
+  <hr>
+  <fieldset class="grp">
+    <legend>Cover</legend>
+    <label class="vh" for="coverTitle">Title stamped on the front and spine</label>
+    <input class="field full" id="coverTitle" type="text" autocomplete="off" placeholder="Title on the front and spine">
+    <div class="seg sw" data-key="cloth">
+      <button type="button" data-v="forest" aria-pressed="true" aria-label="Forest cloth"><i style="background:#24443a"></i></button>
+      <button type="button" data-v="navy" aria-pressed="false" aria-label="Navy cloth"><i style="background:#1f2f4d"></i></button>
+      <button type="button" data-v="oxblood" aria-pressed="false" aria-label="Oxblood cloth"><i style="background:#6a2420"></i></button>
+      <button type="button" data-v="charcoal" aria-pressed="false" aria-label="Charcoal cloth"><i style="background:#3a3936"></i></button>
+      <button type="button" data-v="linen" aria-pressed="false" aria-label="Linen cloth"><i style="background:#8d887c"></i></button>
+    </div>
+    <div class="line">
+      <label class="btn grey" for="artFile">Add cover artwork</label>
+      <input class="vh" id="artFile" type="file" accept="application/pdf,.pdf,image/png,image/jpeg,image/webp">
+      <button class="btn grey" id="artOff" type="button" hidden>Remove</button>
+    </div>
+  </fieldset>
+  <hr>
+  <fieldset class="grp">
+    <legend>Binding</legend>
+    <div class="seg rows" data-key="binding">
+      <button type="button" data-v="sewn" aria-pressed="true">Section-sewn<small>Pages dip into the gutter</small></button>
+      <button type="button" data-v="layflat" aria-pressed="false">Layflat<small>Opens flat across the fold</small></button>
+    </div>
+  </fieldset>
+  <fieldset class="grp">
+    <legend>Paper</legend>
+    <div class="seg rows" data-key="paper">
+      <button type="button" data-v="matt" aria-pressed="true">Matt coated<small>Soft sheen, low glare</small></button>
+      <button type="button" data-v="gloss" aria-pressed="false">Gloss coated<small>Catches the light</small></button>
+      <button type="button" data-v="uncoated" aria-pressed="false">Uncoated<small>Warmer, bulkier sheet</small></button>
+    </div>
+  </fieldset>
+  <fieldset class="grp">
+    <legend>Paper weight, gsm</legend>
+    <div class="seg tb wide num" data-key="gsm">
+      <button type="button" data-v="135" aria-pressed="false">135</button>
+      <button type="button" data-v="150" aria-pressed="true">150</button>
+      <button type="button" data-v="170" aria-pressed="false">170</button>
+    </div>
+  </fieldset>
+  <hr>
+  <dl class="read num">
+    <dt>Trim size</dt><dd id="rTrim">240 × 270 mm</dd>
+    <dt>Extent</dt><dd id="rExtent">480 pp</dd>
+    <dt>Book block, approx.</dt><dd id="rBlock">32 mm</dd>
+    <dt>Spine with boards</dt><dd id="rSpine">38 mm</dd>
+  </dl>
+</aside>
+
+<style>
+.foot{position:absolute;inset:auto 12px 14px;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;pointer-events:none}
+.foot > *{pointer-events:auto}
+@media (min-width:900px){body.has-panel .foot{right:340px}}
+.go{height:40px;padding:0 6px;gap:6px}
+.go > button{width:30px;height:30px;min-width:30px;padding:0}
+.pos{display:flex;flex-direction:column;align-items:center;gap:1px;width:232px;max-width:46vw;padding:0 6px}
+.pos div{font-size:11.5px;font-weight:600;color:var(--ink);line-height:1.2}
+.pos div span{color:var(--ink-2);font-weight:500}
+#scrub{-webkit-appearance:none;appearance:none;width:100%;height:16px;margin:0;background:none;accent-color:var(--accent)}
+#scrub::-webkit-slider-runnable-track{height:4px;border-radius:999px;background:var(--on)}
+#scrub::-moz-range-track{height:4px;border-radius:999px;background:var(--on)}
+#scrub::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;margin-top:-5px;border-radius:50%;background:#fff;box-shadow:0 0 0 .5px rgba(0,0,0,.2),0 1px 4px rgba(0,0,0,.4)}
+#scrub::-moz-range-thumb{width:14px;height:14px;border:0;border-radius:50%;background:#fff;box-shadow:0 0 0 .5px rgba(0,0,0,.2),0 1px 4px rgba(0,0,0,.4)}
+#scrub:disabled{opacity:.4}
+@media (pointer:coarse){.go{height:auto}.go > button{width:44px;height:44px}#scrub{height:28px}}
+</style>
+<footer class="foot chrome">
+  <div class="tb go">
+    <button id="prev" type="button" aria-label="Turn back a page"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div class="pos">
+      <div class="num" id="posLab">pp. 240–241 <span>of 480</span></div>
+      <input id="scrub" type="range" min="0" max="240" step="1" value="120" aria-label="Jump to a spread">
+    </div>
+    <button id="next" type="button" aria-label="Turn the page"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
+  </div>
+  <div class="tb"><button id="btnClose" type="button">Close book</button></div>
+  <div class="tb" role="group" aria-label="Camera">
+    <button id="viewAngled" type="button" aria-pressed="false">Angled</button>
+    <button id="viewOver" type="button" aria-pressed="false">Overhead</button>
+  </div>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
+<script src="/book-viewer/app.js"></script>
+</body>
+</html>
