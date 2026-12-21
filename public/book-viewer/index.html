@@ -51,13 +51,41 @@ body.bare #btnShow.awake,body.bare #btnShow:focus-visible,body.bare #hint.awake{
 @media (pointer:coarse){#btnShow{min-height:44px}}
 </style>
 <main class="stage" id="stage">
-  <canvas id="gl" aria-label="3D view of the book on a desk. Arrow keys turn the page, C closes or opens the book, plus and minus zoom. Drag a page to turn it by hand; drag elsewhere to look around." tabindex="0"></canvas>
+  <canvas id="gl" aria-label="3D view of the book. A loaded proof starts closed and standing, to show its cover, spine and thickness; the right arrow or a click opens it on the desk. Arrow keys turn the page, C closes or opens the book, O stands it up or lays it down, plus and minus zoom. Drag a page to turn it by hand; drag elsewhere to look around." tabindex="0"></canvas>
   <div class="film" id="film" aria-hidden="true"></div>
   <div class="drop" aria-hidden="true">Drop the PDF to bind it</div>
   <div class="cap note" id="note" role="status" hidden></div>
   <button class="cap" id="btnShow" type="button">Controls</button>
   <p class="cap" id="hint"></p>
 </main>
+
+<style>
+/* the object's details, beside the standing book: the colophon as a printer would state it */
+.colo{position:absolute;top:50%;right:28px;transform:translateY(-50%);width:272px;box-sizing:border-box;padding:16px 16px 14px;border-radius:13px;background:var(--glass);box-shadow:var(--glass-edge);-webkit-backdrop-filter:blur(34px) saturate(1.8);backdrop-filter:blur(34px) saturate(1.8);display:grid;gap:10px}
+.colo .k{margin:0;font:600 10.5px/1.2 ui-monospace,'SF Mono',Menlo,Consolas,monospace;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-2)}
+.colo h2{margin:0;font-size:20px;line-height:1.15;font-weight:700;letter-spacing:-.01em;overflow-wrap:anywhere}
+.colo dl{margin:0;display:grid;grid-template-columns:auto 1fr;font-size:13px}
+.colo dt,.colo dd{margin:0;padding:6px 0;border-bottom:1px solid var(--hair)}
+.colo dt{color:var(--ink-2);padding-right:12px}.colo dd{text-align:right}
+.colo .btn{justify-self:stretch;margin-top:2px}
+@media (max-width:899px){.colo{top:auto;bottom:64px;left:12px;right:12px;width:auto;transform:none;max-height:34%;overflow:auto;padding:12px}.colo h2{font-size:16px}.colo dt,.colo dd{padding:4px 0;font-size:12px}}
+@media (pointer:coarse){.colo .btn{min-height:44px}}
+</style>
+<aside class="colo" id="colo" aria-label="Book details" hidden>
+  <p class="k">[ Details ]</p>
+  <h2 id="cTitle"></h2>
+  <dl class="num">
+    <dt>Trim</dt><dd id="cTrim"></dd>
+    <dt>Extent</dt><dd id="cExtent"></dd>
+    <dt>Spine</dt><dd id="cSpine"></dd>
+    <dt>Weight</dt><dd id="cWeight"></dd>
+    <dt>Paper</dt><dd id="cPaper"></dd>
+    <dt>Binding</dt><dd id="cBinding"></dd>
+    <dt>Page edges</dt><dd id="cEdges"></dd>
+    <dt>Cover</dt><dd id="cCover"></dd>
+  </dl>
+  <button class="btn" id="cOpen" type="button">Open book</button>
+</aside>
 
 <style>
 .top{position:absolute;inset:12px 12px auto;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;pointer-events:none}
@@ -178,12 +206,25 @@ body.bare #btnShow.awake,body.bare #btnShow:focus-visible,body.bare #hint.awake{
       <button type="button" data-v="170" aria-pressed="false">170</button>
     </div>
   </fieldset>
+  <fieldset class="grp">
+    <legend>Page edges</legend>
+    <div class="line">
+      <div class="seg tb" data-key="edgeOn">
+        <button type="button" data-v="plain" aria-pressed="true">Plain</button>
+        <button type="button" data-v="colour" aria-pressed="false">Sprayed</button>
+      </div>
+      <label class="vh" for="edgeCol">Edge colour</label>
+      <input class="field short" id="edgeCol" type="color" value="#3b2a20" style="padding:3px;width:44px">
+    </div>
+  </fieldset>
   <hr>
   <dl class="read num">
     <dt>Trim size</dt><dd id="rTrim">240 × 270 mm</dd>
     <dt>Extent</dt><dd id="rExtent">480 pp</dd>
     <dt>Book block, approx.</dt><dd id="rBlock">32 mm</dd>
     <dt>Spine with boards</dt><dd id="rSpine">38 mm</dd>
+    <dt id="rArtK" hidden>Spine in the cover artwork</dt><dd id="rArt" hidden></dd>
+    <dt>Weight, approx.</dt><dd id="rWeight">2.0 kg</dd>
   </dl>
 </aside>
 
@@ -217,6 +258,7 @@ body.bare #btnShow.awake,body.bare #btnShow:focus-visible,body.bare #hint.awake{
   <div class="tb" role="group" aria-label="Camera">
     <button id="viewAngled" type="button" aria-pressed="false">Angled</button>
     <button id="viewOver" type="button" aria-pressed="false">Overhead</button>
+    <button id="viewStand" type="button" aria-pressed="false">Standing</button>
   </div>
 </footer>
 

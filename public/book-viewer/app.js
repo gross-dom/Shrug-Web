@@ -24,10 +24,11 @@ const PAPERS = {
 const P = { boardT: 3, sq: 4, NS: 56, K: 4, NZ: 10 };
 const TRIM = { w: 240, h: 270 };   // default trim, the In Plain Sight page; a loaded PDF sets its own
 const S = {
-  room: 'dark', binding: 'sewn', paper: 'matt', gsm: 150, source: 'spreads', first: 'cover', crop: 0, cloth: 'forest', title: '', art: null, fold: 0,
+  room: 'dark', binding: 'sewn', paper: 'matt', gsm: 150, source: 'spreads', first: 'cover', crop: 0, cloth: 'forest', title: '', art: null, fold: 0, stand: 0, edgeOn: 'plain', edgeCol: '#3b2a20',
   W: 240, H: 270, leafT: 0.135, N: 480, L: 240, p: 120, panel: true, bare: false
 };
 let book = null, bookGen = 0, turn = null, queued = 0;
+const isStanding = () => S.stand > 0.5;
 
 /* ---------- renderer ---------- */
 const canvas = $('gl'), stage = $('stage');
@@ -47,7 +48,7 @@ const maxAniso = renderer.capabilities.getMaxAnisotropy();
 
 const scene = new THREE.Scene();
 const cam = new THREE.PerspectiveCamera(24, 1, 40, 30000);
-const HERO = { pol: rad(19), az: 0 }, HERO_CLOSED = { pol: rad(50), az: -0.62 };
+const HERO = { pol: rad(19), az: 0 }, HERO_CLOSED = { pol: rad(50), az: -0.62 }, HERO_STAND = { pol: rad(79), az: -0.56 };
 const view = { az: HERO.az, pol: HERO.pol, zoom: 1, fitDist: 1200, off: 0, tween: null };
 const target = new THREE.Vector3(0, 8, 0);
 
@@ -75,6 +76,8 @@ const keys = SPREAD.map(() => shadowed(new THREE.SpotLight(0xfff4e6, 0.37, 0, 0.
 const suns = SPREAD.map(() => shadowed(new THREE.DirectionalLight(0xfff8ee, 0.245)));
 for (const l of [...keys, ...suns]) { l.userData.base = l.intensity; l.userData.on = true; }
 const rim = new THREE.DirectionalLight(0xdfe8ff, 0.22); scene.add(rim, rim.target);
+/* a soft light from the camera's side, only for the book standing: the lamp and window are overhead and would leave its cover in shade */
+const face = new THREE.DirectionalLight(0xfff3e4, 0); scene.add(face, face.target);
 
 /* ---------- textures ---------- */
 function canvasTex(cv, srgb) {
@@ -205,6 +208,7 @@ const M = {
   /* title stamped in foil, or printed artwork, laid over the front board and the spine */
   coverF: new THREE.MeshStandardMaterial({ map: blankTex, transparent: true, roughness: 0.38, metalness: 0.85, envMapIntensity: 1.3, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
   coverS: new THREE.MeshStandardMaterial({ map: blankTex, transparent: true, roughness: 0.38, metalness: 0.85, envMapIntensity: 1.3, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
+  coverB: new THREE.MeshStandardMaterial({ map: blankTex, transparent: true, roughness: 0.72, metalness: 0, envMapIntensity: 0.35, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
   dark: new THREE.MeshStandardMaterial({ color: 0x1b1917, roughness: 1 }),
   band: new THREE.MeshStandardMaterial({ color: 0xc9b98f, roughness: 0.9 }),
   desk: new THREE.MeshStandardMaterial({ map: WOOD.map, roughnessMap: WOOD.rough, bumpMap: WOOD.bump, bumpScale: 0.35, roughness: 1, metalness: 0, envMapIntensity: 0.75 }),
@@ -264,7 +268,6 @@ function layoutRoom() {
   const W = S.W, H = S.H;
   const ex = W + P.sq + 30, ez = H / 2 + P.sq;
   sweep.position.set(0, 0, -(H / 2 + 900));
-  blob.scale.set(2 * ex + 170, 2 * ez + 170, 1);
   /* desk: one warm lamp above and to the left, falling off towards the edges of the desk */
   const kc = [-W * 1.0, W * 4.3, -H * 0.55], kr = W * 0.42;
   keys.forEach((l, i) => {
@@ -279,6 +282,7 @@ function layoutRoom() {
     const c = l.shadow.camera; c.left = -e; c.right = e; c.top = e; c.bottom = -e; c.near = W; c.far = W * 16; c.updateProjectionMatrix();
   });
   grainTex.repeat.set(W / 34, H / 34);
+  applyStand();
 }
 
 /* ---------- leaf curves ---------- */
@@ -336,10 +340,10 @@ function wrapLines(c, text, maxW) {
   if (line) lines.push(line);
   return lines.slice(0, 5);
 }
-let coverTex = { f: null, s: null };
+let coverTex = { f: null, s: null, b: null };
 function buildCover() {
   const bw = S.W + P.sq - 4, bd = S.H + 2 * P.sq, Sh = Math.max(S.L * S.leafT, 0.5) + 2 * P.boardT;
-  for (const k of ['f', 's']) if (coverTex[k]) { coverTex[k].dispose(); coverTex[k] = null; }
+  for (const k of ['f', 's', 'b']) if (coverTex[k]) { coverTex[k].dispose(); coverTex[k] = null; }
   const foil = CLOTHS[S.cloth][1];
   const art = S.art, font = 'system-ui, -apple-system, "SF Pro Display", "Inter", "Segoe UI", sans-serif';
   /* front board */
@@ -352,7 +356,12 @@ function buildCover() {
   }
   /* spine: reads from head to tail */
   const sw = 2048, sh = Math.max(24, Math.round(sw * Sh / bd)), sc = mk(sw, sh), d = sc.getContext('2d');
-  if (art && art.spine) d.drawImage(art.spine, 0, 0, sw, sh);
+  if (art && art.spine) {
+    /* the artwork's spine is an upright strip, back cover side on its left. It is turned to run head to tail, and when the
+       artwork allows more spine than the block needs, the middle of it is used, so nothing is squeezed */
+    const sp = art.spine, fr = Math.min(1, Sh / (art.spineMM || Sh)), x0 = sp.width * (1 - fr) / 2, wS = sp.width * fr;
+    d.setTransform(0, -sh / wS, sw / sp.height, 0, 0, sh); d.drawImage(sp, x0, 0, wS, sp.height, 0, 0, wS, sp.height); d.setTransform(1, 0, 0, 1, 0, 0);
+  }
   else if (Sh > 7) {
     let size = Math.round(sh * 0.4);
     d.fillStyle = '#fff'; d.font = `500 ${size}px ${font}`; d.textBaseline = 'middle';
@@ -361,11 +370,24 @@ function buildCover() {
     d.fillText(one, sw * 0.055, sh / 2 + size * 0.04);
   }
   coverTex.f = canvasTex(fc, true); coverTex.s = canvasTex(sc, true);
+  /* back board, when the artwork is a whole wrap */
+  const wrapArt = !!(art && art.back);
+  if (wrapArt) { const bc = mk(fw, fh), x = bc.getContext('2d'), k = Math.max(fw / art.back.width, fh / art.back.height), dw = art.back.width * k, dh = art.back.height * k; x.drawImage(art.back, (fw - dw) / 2, (fh - dh) / 2, dw, dh); coverTex.b = canvasTex(bc, true); }
+  M.coverB.map = coverTex.b || blankTex; M.coverB.visible = wrapArt; M.coverB.needsUpdate = true;
   const printed = (m, on) => { m.color.set(on ? 0xffffff : foil); m.metalness = on ? 0 : (S.cloth === 'linen' ? 0.1 : 0.85); m.roughness = on ? 0.72 : 0.4; m.envMapIntensity = on ? 0.35 : 1.3; };
   M.coverF.map = coverTex.f; M.coverS.map = coverTex.s;
   printed(M.coverF, !!art); printed(M.coverS, !!(art && art.spine));
   M.coverF.needsUpdate = M.coverS.needsUpdate = true;
   M.cloth.color.set(CLOTHS[S.cloth][0]); M.cloth.sheenColor.set(CLOTHS[S.cloth][0]).lerp(new THREE.Color(0xffffff), 0.35);
+  M.cloth.bumpScale = 1.1; M.cloth.sheen = 0.5; M.cloth.roughness = 0.92;
+  if (wrapArt) {
+    /* a printed case: the paper turned over the board edges takes its colour from the artwork, and loses the weave */
+    const t = mk(8, 8), x = t.getContext('2d', { willReadFrequently: true }); x.drawImage(fc, 0, 0, 8, 8);
+    const px = x.getImageData(0, 0, 8, 8).data; let r = 0, g = 0, b = 0;
+    for (let i = 0; i < px.length; i += 4) { r += px[i]; g += px[i + 1]; b += px[i + 2]; }
+    const col = new THREE.Color().setRGB(r / 64 / 255, g / 64 / 255, b / 64 / 255, THREE.SRGBColorSpace).multiplyScalar(1.45);
+    M.cloth.color.copy(col); M.cloth.sheenColor.copy(col); M.cloth.bumpScale = 0.18; M.cloth.sheen = 0.08; M.cloth.roughness = 0.78;
+  }
 }
 
 /* ---------- the book ---------- */
@@ -437,6 +459,10 @@ function rebuild() {
   const front = new THREE.PlaneGeometry(bw - 1.4, bd - 1.4); front.rotateX(Math.PI / 2);
   { const uv = front.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, 1 - uv.getX(i), 1 - uv.getY(i)); }
   front.translate(-(jL + bw / 2), -0.06 - yc, 0); add(left, front, M.coverF, false, false);
+
+  const backA = new THREE.PlaneGeometry(bw - 1.4, bd - 1.4); backA.rotateX(Math.PI / 2);
+  { const uv = backA.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, 1 - uv.getX(i), 1 - uv.getY(i)); }
+  backA.translate(jR + bw / 2, -0.06, 0); add(bookG, backA, M.coverB, false, false);
 
   const spineG = new THREE.Group(), hx = jR - 4;
   spineG.position.set(hx - 1.5 * f, 0, 0); spineG.rotation.z = (1 - f) * Math.PI / 2; bookG.add(spineG);
@@ -551,6 +577,9 @@ function pdfBook(doc, sizes, name) {
     /* a file of spreads usually opens with the cover laid flat, back and front: that one becomes the cover, not pages */
     const first = S.source === 'spreads' && S.first === 'cover' && sizes.length > 1 && wide(sizes[0]) ? 1 : 0;
     b.coverPage = first;
+    /* a first page wider than a spread is the whole case laid flat: back, spine, front */
+    b.wrap = null;
+    if (first && wide(sizes[1])) { const pw = sizes[1][0] / 2, sp = sizes[0][0] - 2 * pw; if (sp > 3 * PT && sp < pw) b.wrap = { pw, sp }; }
     sizes.forEach((s, i) => {
       if (i < first) return;
       if (S.source === 'spreads' && wide(s)) { if (i === first) map.push(null); map.push({ k: i + 1, half: 0 }, { k: i + 1, half: 1 }); }
@@ -569,8 +598,12 @@ function pdfBook(doc, sizes, name) {
     const page = await doc.getPage(1), vp = page.getViewport({ scale: sc });
     const src = mk(Math.ceil(vp.width), Math.ceil(vp.height)), x = src.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, src.width, src.height);
     await page.render({ canvasContext: x, viewport: vp }).promise;
+    if (b.wrap && !cp) {
+      const { pw, sp } = b.wrap, cut = (x0, w) => { const c = mk(Math.max(1, Math.round(w * sc)), src.height); c.getContext('2d').drawImage(src, -Math.round(x0 * sc), 0); return c; };
+      return { front: cut(s[0] - pw, pw), spine: cut(pw, sp), back: cut(0, pw), spineMM: sp / PT };
+    }
     const out = mk(Math.round(sw * sc), Math.round(sh * sc)); out.getContext('2d').drawImage(src, -Math.round((s[0] / 2) * sc), -Math.round(cp * sc));
-    return out;
+    return { front: out, spine: null };
   };
   b.draw = async (n) => {
     const [cw, ch] = texSize(), cv = mk(cw, ch), c = cv.getContext('2d');
@@ -630,7 +663,21 @@ async function openPdf(file) {
     }
     S.source = 'spreads';
     S.crop = 0; $('crop').value = 0;
+    let docTitle = '';
+    /* a proof can carry its print spec in the PDF keywords, e.g. "book-viewer: edges=#3b2a20 gsm=150 paper=matt binding=sewn" */
+    try {
+      const info = (await doc.getMetadata()).info || {}; docTitle = String(info.Title || '').split(/\s+[-–—]\s+/)[0].trim();
+      const kw = String(info.Keywords || ''), at = kw.indexOf('book-viewer:');
+      if (at >= 0) for (const tok of kw.slice(at + 12).trim().split(/\s+/)) {
+        const [k, v] = tok.split('=');
+        if (k === 'edges') { if (/^#[0-9a-f]{6}$/i.test(v)) { S.edgeOn = 'colour'; S.edgeCol = v.toLowerCase(); } else S.edgeOn = 'plain'; }
+        else if (k === 'gsm' && [135, 150, 170].includes(Number(v))) S.gsm = Number(v);
+        else if (k === 'paper' && PAPERS[v]) S.paper = v;
+        else if (k === 'binding' && (v === 'sewn' || v === 'layflat')) S.binding = v;
+      }
+    } catch (err) { /* no metadata: keep the current spec */ }
     setBook(pdfBook(doc, sizes, file.name));
+    if (docTitle) { S.title = docTitle; syncUI(); }
     note('');
   } catch (err) {
     note(err && err.name === 'PasswordException' ? 'This PDF is password-protected. Remove the password and open it again.' : 'That file could not be read as a PDF. Export it again and reopen it.');
@@ -665,10 +712,11 @@ function setBook(b, keepPos) {
   if (!keepPos) { S.p = b.sample ? 120 : Math.min(1, S.L); S.art = null; S.title = b.name.replace(/\.pdf$/i, '').replace(/[_-]+/g, ' ').trim(); }
   S.p = clamp(S.p, 0, S.L);
   turn = null;
+  if (!keepPos) { foldAnim = standAnim = null; const obj = !b.sample && !!b.coverPage; S.fold = obj ? 1 : 0; S.stand = obj ? 1 : 0; view.tween = null; view.zoom = 1; const h = obj ? HERO_STAND : HERO; view.pol = h.pol; view.az = h.az; sway.base = h.az; sway.t0 = performance.now(); sway.on = true; }
   applyPaper(); buildCover(); layoutRoom(); fit(); rebuild(); assignMaps(); syncUI(); invalidate();
   if (b.coverPage && !S.art) {
     const gen = bookGen;
-    b.cover().then((cv) => { if (gen !== bookGen || S.art) return; S.art = { front: cv, spine: null, auto: true }; buildCover(); syncUI(); invalidate(); }).catch(() => {});
+    b.cover().then((a) => { if (gen !== bookGen || S.art) return; S.art = Object.assign(a, { auto: true }); buildCover(); syncUI(); invalidate(); }).catch(() => {});
   }
 }
 
@@ -676,7 +724,7 @@ function applyPaper() {
   const pp = PAPERS[S.paper];
   S.leafT = S.gsm * pp.bulk / 1000;
   for (const k of ['topL', 'topR', 'leafF', 'leafB']) { M[k].color.set(pp.tint); M[k].roughness = pp.rough; M[k].clearcoat = pp.coat; M[k].clearcoatRoughness = pp.cr; }
-  M.edge.color.set(pp.tint); M.paste.color.set(pp.tint).multiplyScalar(0.96);
+  M.edge.color.set(S.edgeOn === 'colour' ? new THREE.Color(S.edgeCol).multiplyScalar(1.25) : new THREE.Color(pp.tint)); M.paste.color.set(pp.tint).multiplyScalar(0.96);
   const tooth = S.paper === 'uncoated' ? 0.22 : S.paper === 'gloss' ? 0.04 : 0.06;
   for (const k of ['topL', 'topR', 'leafF', 'leafB']) M[k].bumpScale = tooth;
 }
@@ -691,7 +739,7 @@ function placeCamera(dist) {
 /* the floating controls take room: the inspector on the right, the pills along the top and bottom */
 function insets() {
   const bare = document.body.classList.contains('bare');
-  return { panel: !bare && S.panel && stage.clientWidth >= 900 ? 328 : 0, bars: bare ? 0 : 60 };
+  return { panel: ((!bare && S.panel) || coloShown()) && stage.clientWidth >= 900 ? 328 : 0, bars: bare ? 0 : 60 };
 }
 /* shift the picture sideways, without changing the perspective, so the book sits in the space the inspector leaves */
 function applyOff() {
@@ -699,13 +747,17 @@ function applyOff() {
   if (view.off > 0.5) cam.setViewOffset(w, h, view.off, 0, w, h); else if (cam.view && cam.view.enabled) cam.clearViewOffset();
 }
 /* distance and aim point that frame the book, open (with room for a page standing mid-turn) or closed */
-function computeFit(pol, az, closed) {
+function computeFit(pol, az, closed, stand) {
   if (cam.view && cam.view.enabled) cam.clearViewOffset();
   const ins = insets(), sw = Math.max(50, stage.clientWidth), sh = Math.max(50, stage.clientHeight);
   const keep = [view.pol, view.az, target.x, target.y, target.z];
   const T = Math.max(S.L * S.leafT, 0.5), Sh = T + 2 * P.boardT, pts = [], v = new THREE.Vector3();
   view.pol = pol; view.az = az;
-  if (closed) {
+  if (stand) {
+    const bd = S.H + 2 * P.sq;
+    target.set((S.W + P.sq) / 2, bd / 2, Sh / 2);
+    for (const x of [-3, S.W + P.sq]) for (const y of [0, bd]) for (const z of [0, Sh]) pts.push(new THREE.Vector3(x, y, z));
+  } else if (closed) {
     target.set((S.W + P.sq) / 2, Sh / 2, 0);
     for (const x of [-3, S.W + P.sq]) for (const z of [-S.H / 2 - P.sq, S.H / 2 + P.sq]) for (const y of [0, Sh]) pts.push(new THREE.Vector3(x, y, z));
   } else {
@@ -714,7 +766,7 @@ function computeFit(pol, az, closed) {
     for (const x of [-ex, ex]) for (const z of [-ez, ez]) for (const y of [0, P.boardT + T / 2 + 6]) pts.push(new THREE.Vector3(x, y, z));
     pts.push(new THREE.Vector3(0, S.W * 0.86, -S.H / 2), new THREE.Vector3(0, S.W * 0.86, S.H / 2));
   }
-  const lim = closed ? 0.72 : 0.9, limX = Math.max(0.3, lim - ins.panel / sw), limY = Math.max(0.3, Math.min(lim, 1 - 2 * ins.bars / sh));
+  const lim = stand ? 0.66 : closed ? 0.72 : 0.9, limX = Math.max(0.3, lim - ins.panel / sw), limY = Math.max(0.3, Math.min(lim, 1 - 2 * ins.bars / sh));
   const search = () => {
     let lo = 150, hi = 30000;
     for (let it = 0; it < 22; it++) {
@@ -724,7 +776,7 @@ function computeFit(pol, az, closed) {
     return hi;
   };
   let dist = search();
-  if (!closed) for (let pass = 0; pass < 3; pass++) {
+  if (!closed && !stand) for (let pass = 0; pass < 3; pass++) {
     placeCamera(dist); let y0 = 9, y1 = -9;
     for (const p of pts) { v.copy(p).project(cam); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y); }
     target.z -= ((y0 + y1) / 2) * dist * Math.tan(rad(cam.fov / 2)) / Math.max(0.35, Math.cos(pol));
@@ -737,7 +789,7 @@ function computeFit(pol, az, closed) {
 }
 function fit() {
   cam.updateProjectionMatrix();
-  const w = view.tween, f = computeFit(w ? w.p1 : view.pol, w ? w.a1 : view.az, w ? w.closed : isClosed());
+  const w = view.tween, f = computeFit(w ? w.p1 : view.pol, w ? w.a1 : view.az, w ? w.closed : isClosed(), w ? w.stand : isStanding());
   if (w) Object.assign(w, { d1: f.dist, x1: f.tx, y1: f.ty, z1: f.tz, o1: f.off }); else { view.fitDist = f.dist; target.set(f.tx, f.ty, f.tz); view.off = f.off; }
   applyOff(); placeCamera();
 }
@@ -745,16 +797,17 @@ function resize() {
   const w = Math.max(50, stage.clientWidth), h = Math.max(50, stage.clientHeight);
   renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); fit(); invalidate();
 }
-function setView(pol, az, closed, dur, zoom) {
-  const f = computeFit(pol, az, closed);
+function setView(pol, az, closed, dur, zoom, stand) {
+  if (stand == null) stand = isStanding();
+  const f = computeFit(pol, az, closed, stand);
   let a0 = view.az; if (!closed) { a0 = ((a0 + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI; }
-  view.tween = { closed, p0: view.pol, a0, z0: view.zoom, zm1: zoom || 1, o0: view.off, o1: f.off, d0: view.fitDist, x0: target.x, y0: target.y, zz0: target.z, p1: pol, a1: az, d1: f.dist, x1: f.tx, y1: f.ty, z1: f.tz, t0: performance.now(), dur: reduceMotion ? 1 : (dur || 700) };
+  view.tween = { closed, stand, p0: view.pol, a0, z0: view.zoom, zm1: zoom || 1, o0: view.off, o1: f.off, d0: view.fitDist, x0: target.x, y0: target.y, zz0: target.z, p1: pol, a1: az, d1: f.dist, x1: f.tx, y1: f.ty, z1: f.tz, t0: performance.now(), dur: reduceMotion ? 1 : (dur || 700) };
   $('viewAngled').setAttribute('aria-pressed', String(pol > 0.6)); $('viewOver').setAttribute('aria-pressed', String(pol < 0.1));
   invalidate();
 }
 /* re-frame after the controls appear or go, keeping the angle and zoom the person chose */
 const reframe = () => setView(view.pol, view.az, isClosed(), 380, view.zoom);
-const resetView = () => { const h = isClosed() ? HERO_CLOSED : HERO; setView(h.pol, h.az, isClosed()); };
+const resetView = () => { const h = isStanding() ? HERO_STAND : isClosed() ? HERO_CLOSED : HERO; sway.base = h.az; sway.t0 = performance.now(); setView(h.pol, h.az, isClosed()); };
 function zoomBy(k) { view.tween = null; view.zoom = clamp(view.zoom * k, 0.28, 2.4); invalidate(); }
 
 /* ---------- quality: step down on slower graphics so page turns stay smooth ---------- */
@@ -768,7 +821,19 @@ function setQuality(q) {
 }
 
 /* ---------- render loop (on demand) ---------- */
-let raf = 0, foldAnim = null;
+let raf = 0, foldAnim = null, standAnim = null;
+/* standing, the book turns a few degrees either way, slowly, so its thickness reads */
+const sway = { on: true, base: HERO_STAND.az, t0: 0, amp: 0.13, timer: 0 };
+function pauseSway() { sway.on = false; clearTimeout(sway.timer); sway.timer = setTimeout(() => { sway.base = view.az; sway.t0 = performance.now(); sway.on = true; invalidate(); }, 4500); }
+/* the pose: lying on the desk (0) or stood on its tail edge, front cover to the camera (1) */
+function applyStand() {
+  const th = S.stand * Math.PI / 2, bd = S.H + 2 * P.sq, Sh = Math.max(S.L * S.leafT, 0.5) + 2 * P.boardT, k = S.stand;
+  bookG.rotation.x = th; bookG.position.y = (bd / 2) * Math.sin(th);
+  face.position.set(-S.W * 1.6, bd * 1.5, S.W * 4.2); face.target.position.set(S.W / 2, bd / 2, 0); face.intensity = k * (S.room === 'dark' ? 1.5 : 0.5);
+  const ex = S.W + P.sq + 30, ez = S.H / 2 + P.sq;
+  blob.scale.set((2 * ex + 170) * (1 - k) + (S.W + 110) * k, (2 * ez + 170) * (1 - k) + (Sh + 110) * k, 1);
+  blob.position.set(k * (S.W + P.sq) / 2, 0.15, k * Sh / 2);
+}
 function invalidate() { if (!raf) raf = requestAnimationFrame(frame); }
 const ease = (k) => k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
 /* a heavy page: a slow lift, a steady carry, and a soft landing on the air under it */
@@ -783,8 +848,15 @@ function frame(now) {
   if (foldAnim) {
     const k = clamp((now - foldAnim.t0) / foldAnim.dur, 0, 1);
     S.fold = foldAnim.from + (foldAnim.to - foldAnim.from) * ease(k);
-    if (k >= 1) { S.fold = foldAnim.to; foldAnim = null; syncUI(); } else again = true;
+    let then = null;
+    if (k >= 1) { S.fold = foldAnim.to; then = foldAnim.then; foldAnim = null; syncUI(); } else again = true;
     rebuild(); assignMaps();
+    if (then) then();
+  }
+  if (standAnim) {
+    const k = clamp((now - standAnim.t0) / standAnim.dur, 0, 1);
+    S.stand = standAnim.from + (standAnim.to - standAnim.from) * ease(k); applyStand();
+    if (k >= 1) { S.stand = standAnim.to; const then = standAnim.then; standAnim = null; applyStand(); syncUI(); if (then) then(); } else again = true;
   }
   if (view.tween) {
     const w = view.tween, k = clamp((now - w.t0) / w.dur, 0, 1), e = ease(k), mix = (a, b) => a + (b - a) * e;
@@ -792,6 +864,7 @@ function frame(now) {
     target.set(mix(w.x0, w.x1), mix(w.y0, w.y1), mix(w.zz0, w.z1));
     if (k >= 1) view.tween = null; else again = true;
   }
+  if (isStanding() && !standAnim && !foldAnim && !view.tween && sway.on && !reduceMotion && !drag) { view.az = sway.base + sway.amp * Math.sin((now - sway.t0) / 3400); again = true; }
   placeCamera(); renderer.render(scene, cam);
   if (again) {
     if (lastFrame) { slowFrames = now - lastFrame > 36 ? slowFrames + 1 : Math.max(0, slowFrames - 1); if (slowFrames > 8 && quality < 2) { slowFrames = 0; setQuality(quality + 1); } }
@@ -815,12 +888,26 @@ function endTurn() {
   rebuild(); assignMaps(); syncUI();
 }
 function jump(p) { if (S.fold > 0 || foldAnim) return; queued = 0; if (turn) endTurn(); S.p = clamp(Math.round(p), 0, S.L); rebuild(); assignMaps(); syncUI(); invalidate(); }
-function setClosed(closed) {
-  if (foldAnim || closed === isClosed()) return;
+function setClosed(closed, then) {
+  if (foldAnim || standAnim) return;
+  if (!closed && S.stand > 0) { setStand(false, () => setClosed(false, then)); return; }   // laid down first, then opened
+  if (closed === isClosed()) { if (then) then(); return; }
   queued = 0; if (turn) endTurn();
-  foldAnim = { from: S.fold, to: closed ? 1 : 0, t0: performance.now(), dur: reduceMotion ? 1 : 2100 };
+  foldAnim = { from: S.fold, to: closed ? 1 : 0, t0: performance.now(), dur: reduceMotion ? 1 : 2100, then };
   const h = closed ? HERO_CLOSED : HERO; setView(h.pol, h.az, closed, reduceMotion ? 1 : 2100);
   $('btnClose').textContent = closed ? 'Open book' : 'Close book';
+  invalidate();
+}
+
+function setStand(on, then) {
+  if (foldAnim || standAnim) return;
+  if (on && !isClosed()) { setClosed(true, () => setStand(true, then)); return; }
+  if (on === isStanding()) { if (then) then(); return; }
+  const dur = reduceMotion ? 1 : 1700;
+  standAnim = { from: S.stand, to: on ? 1 : 0, t0: performance.now(), dur, then };
+  const h = on ? HERO_STAND : HERO_CLOSED; sway.base = h.az; sway.on = false; clearTimeout(sway.timer);
+  sway.timer = setTimeout(() => { sway.t0 = performance.now(); sway.on = true; invalidate(); }, dur + 300);
+  setView(h.pol, h.az, true, dur, 1, on);
   invalidate();
 }
 
@@ -846,7 +933,7 @@ let drag = null; const touches = new Map(); let pinch = 0;
 canvas.addEventListener('pointerdown', (e) => {
   if (e.pointerType === 'touch') { touches.set(e.pointerId, [e.clientX, e.clientY]); if (touches.size === 2) { const [a, b] = [...touches.values()]; pinch = Math.hypot(a[0] - b[0], a[1] - b[1]); drag = null; return; } }
   if (e.button !== 0) return;
-  canvas.setPointerCapture(e.pointerId);
+  canvas.setPointerCapture(e.pointerId); pauseSway();
   drag = { x: e.clientX, y: e.clientY, side: turn || foldAnim ? 0 : hitSide(e), onBook: isClosed() && hitBook(e), moved: false, az: view.az, pol: view.pol, hand: false };
 });
 canvas.addEventListener('pointermove', (e) => {
@@ -866,7 +953,7 @@ canvas.addEventListener('pointermove', (e) => {
     view.tween = null;
     const free = isClosed();
     view.az = free ? drag.az - dx * 0.006 : clamp(drag.az - dx * 0.005, -1.15, 1.15);
-    view.pol = clamp(drag.pol - dy * 0.005, 0.02, free ? 1.5 : 1.25);
+    view.pol = clamp(drag.pol - dy * 0.005, 0.02, free ? 1.54 : 1.25);
     $('viewAngled').setAttribute('aria-pressed', 'false'); $('viewOver').setAttribute('aria-pressed', 'false');
     invalidate();
   }
@@ -882,7 +969,7 @@ const release = (e) => {
   } else if (!d.moved && e.type === 'pointerup') { if (d.side) beginTurn(d.side, false); else if (d.onBook) setClosed(false); }
 };
 canvas.addEventListener('pointerup', release); canvas.addEventListener('pointercancel', release);
-canvas.addEventListener('wheel', (e) => { e.preventDefault(); zoomBy(Math.exp(e.deltaY * 0.0012)); }, { passive: false });
+canvas.addEventListener('wheel', (e) => { e.preventDefault(); pauseSway(); zoomBy(Math.exp(e.deltaY * 0.0012)); }, { passive: false });
 canvas.addEventListener('dblclick', (e) => { if (!hitSide(e) && !(isClosed() && hitBook(e))) resetView(); });
 
 /* ---------- interface ---------- */
@@ -900,14 +987,29 @@ function syncUI() {
   $('rTrim').textContent = tw + ' × ' + th + ' mm'; $('rExtent').textContent = N + ' pp';
   $('rBlock').textContent = T.toFixed(T < 10 ? 1 : 0) + ' mm';
   $('rSpine').textContent = (T + 2 * P.boardT).toFixed(0) + ' mm';
+  const spineNow = T + 2 * P.boardT, artSp = S.art && S.art.spineMM, off = artSp && Math.abs(artSp - spineNow) > 2;
+  $('rArtK').hidden = $('rArt').hidden = !artSp;
+  $('rArt').textContent = artSp ? artSp.toFixed(0) + ' mm' + (off ? (artSp > spineNow ? ' · too wide' : ' · too narrow') : ' · fits') : '';
+  /* weight: the sheets, two 3 mm greyboards at about 1.9 kg a square metre, and the covering */
+  const kg = (S.L * S.W * S.H * 1e-6 * S.gsm + 2 * (S.W + P.sq) * (S.H + 2 * P.sq) * 1e-6 * 1900 + 70) / 1000;
+  $('rWeight').textContent = (kg < 1 ? Math.round(kg * 100) * 10 + ' g' : kg.toFixed(1) + ' kg');
+  const paperName = { matt: 'matt coated', gloss: 'gloss coated', uncoated: 'uncoated' }[S.paper];
+  const co = { cTitle: S.title || book.name, cTrim: tw + ' × ' + th + ' mm', cExtent: N + ' pp', cSpine: spineNow.toFixed(0) + ' mm' + (off ? ' (artwork ' + artSp.toFixed(0) + ')' : ''), cWeight: $('rWeight').textContent,
+    cPaper: S.gsm + ' gsm ' + paperName, cBinding: S.binding === 'layflat' ? 'Layflat' : 'Section-sewn', cEdges: S.edgeOn === 'colour' ? 'Sprayed ' + S.edgeCol.toUpperCase() : 'Plain',
+    cCover: S.art && S.art.back ? 'Printed case, full wrap' : S.art ? 'Printed front' : 'Cloth, foil title' };
+  for (const k in co) $(k).textContent = co[k];
+  $('colo').hidden = !coloShown();
+  $('viewStand').setAttribute('aria-pressed', String(isStanding()));
+  if (document.activeElement !== $('edgeCol')) $('edgeCol').value = S.edgeCol;
   $('srcGrp').hidden = !!book.sample; $('firstRow').hidden = S.source !== 'spreads'; $('artOff').hidden = !S.art;
   if (document.activeElement !== $('coverTitle')) $('coverTitle').value = S.title;
   for (const seg of document.querySelectorAll('.seg')) for (const b of seg.querySelectorAll('button')) b.setAttribute('aria-pressed', String(String(S[seg.dataset.key]) === b.dataset.v));
   $('btnSpec').setAttribute('aria-pressed', String(S.panel)); $('spec').hidden = !S.panel;
   document.body.classList.toggle('has-panel', S.panel);
-  $('hint').textContent = closed ? '→ or click to open · drag to turn the book round · scroll to zoom' : '← → turn the page · C close the book · scroll or + − to zoom · drag to look around';
+  $('hint').textContent = isStanding() ? '→ or click the book to open it · drag to turn it round · scroll to zoom · O lays it down' : closed ? '→ or click to open · drag to turn the book round · scroll to zoom' : '← → turn the page · C close the book · scroll or + − to zoom · drag to look around';
 }
 /* settings that change the block's thickness also change the spine, so the cover is redrawn with them */
+const coloShown = () => isStanding() && !standAnim && !(S.panel && !document.body.classList.contains('bare'));
 function respec() { applyPaper(); if (turn) endTurn(); buildCover(); fit(); rebuild(); assignMaps(); syncUI(); invalidate(); }
 for (const seg of document.querySelectorAll('.seg')) seg.addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
@@ -929,10 +1031,13 @@ $('roomDark').addEventListener('click', () => { S.room = 'dark'; applyRoom(); })
 $('roomLight').addEventListener('click', () => { S.room = 'light'; applyRoom(); });
 $('viewAngled').addEventListener('click', () => setView(rad(48), isClosed() ? HERO_CLOSED.az : 0, isClosed()));
 $('viewOver').addEventListener('click', () => setView(0.02, 0, isClosed()));
+$('viewStand').addEventListener('click', () => setStand(!isStanding()));
+$('cOpen').addEventListener('click', () => setClosed(false));
+$('edgeCol').addEventListener('input', (e) => { S.edgeCol = e.target.value; S.edgeOn = 'colour'; respec(); });
 $('btnSpec').addEventListener('click', () => { S.panel = !S.panel; syncUI(); reframe(); });
 if (window.innerWidth < 720) S.panel = false;
-$('btnBare').addEventListener('click', () => { document.body.classList.add('bare'); wake(); $('btnShow').focus(); reframe(); });
-$('btnShow').addEventListener('click', () => { document.body.classList.remove('bare'); $('btnBare').focus(); reframe(); });
+$('btnBare').addEventListener('click', () => { document.body.classList.add('bare'); wake(); $('btnShow').focus(); syncUI(); reframe(); });
+$('btnShow').addEventListener('click', () => { document.body.classList.remove('bare'); $('btnBare').focus(); syncUI(); reframe(); });
 let wakeT = 0;
 function wake() {
   if (!document.body.classList.contains('bare')) return;
@@ -946,11 +1051,12 @@ window.addEventListener('keydown', (e) => {
   if (k === 'ArrowRight') { if (closed) setClosed(false); else beginTurn(1); }
   else if (k === 'ArrowLeft') { if (!closed) { if (S.p <= 0 && !turn) setClosed(true); else beginTurn(-1); } }
   else if (k === 'c' || k === 'C') setClosed(!closed);
+  else if (k === 'o' || k === 'O') setStand(!isStanding());
   else if (k === '+' || k === '=') zoomBy(0.85);
   else if (k === '-' || k === '_') zoomBy(1 / 0.85);
   else if (k === '0') resetView();
   else if (k === 'Home') jump(0); else if (k === 'End') jump(S.L);
-  else if (k === 'Escape') { document.body.classList.toggle('bare'); wake(); reframe(); }
+  else if (k === 'Escape') { document.body.classList.toggle('bare'); wake(); syncUI(); reframe(); }
   else return;
   e.preventDefault();
 });
@@ -969,12 +1075,17 @@ new ResizeObserver(resize).observe(stage);
 applyRoom();
 setBook(sampleBook());
 wake();
+/* a proof served beside the page (book.pdf), or named in ?pdf=, opens by itself */
+(async () => {
+  const u = new URLSearchParams(location.search).get('pdf') || 'book.pdf';
+  try { const r = await fetch(u); if (!r.ok || !/pdf/i.test(r.headers.get('content-type') || '')) return; openPdf(new File([await r.blob()], decodeURIComponent(u.split('/').pop().split('?')[0]), { type: 'application/pdf' })); } catch (err) { /* none there */ }
+})();
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { buildCover(); if (book && book.sample) { clearCache(); assignMaps(); } invalidate(); });
 
 /* hooks for checking a still frame */
 window.bookDebug = {
-  S, room: (r) => { S.room = r; applyRoom(); }, cam: (pol, az, zoom, refit) => { view.tween = null; view.pol = pol; view.az = az || 0; view.zoom = zoom || 1; if (refit !== false) fit(); invalidate(); },
-  quality: () => quality, fold: (f) => { foldAnim = null; S.fold = f; rebuild(); assignMaps(); fit(); syncUI(); invalidate(); }, close: setClosed,
+  S, room: (r) => { S.room = r; applyRoom(); }, cam: (pol, az, zoom, refit) => { sway.on = false; clearTimeout(sway.timer); view.tween = null; view.pol = pol; view.az = az || 0; view.zoom = zoom || 1; if (refit !== false) fit(); invalidate(); },
+  quality: () => quality, fold: (f) => { foldAnim = null; S.fold = f; rebuild(); assignMaps(); fit(); syncUI(); invalidate(); }, close: setClosed, stand: setStand, pose: (f, st) => { foldAnim = standAnim = null; S.fold = f; S.stand = st; sway.on = false; rebuild(); assignMaps(); applyStand(); fit(); syncUI(); invalidate(); },
   freeze: (t) => { if (!turn) beginTurn(1, true); turn.t = t; updateLeaf(t); invalidate(); }, jump, set: (k, v) => { S[k] = v; respec(); }
 };
 })();
