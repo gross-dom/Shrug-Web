@@ -17,14 +17,14 @@ const THREE = window.THREE;
 
 /* ---------- state ---------- */
 const PAPERS = {
-  matt:     { bulk: 0.90, tint: 0xfbfaf5, rough: 0.86, coat: 0.02, cr: 0.75, spec: 0.25 },   // a soft sheen only at a glancing angle, so pictures keep their colours
+  matt:     { bulk: 0.90, tint: 0xfbfaf5, rough: 0.9, coat: 0.0, cr: 0.75, spec: 0.0 },   // a soft sheen only at a glancing angle, so pictures keep their colours
   gloss:    { bulk: 0.78, tint: 0xfdfdfa, rough: 0.50, coat: 0.85, cr: 0.22, spec: 1 },
-  uncoated: { bulk: 1.25, tint: 0xf3eee1, rough: 0.96, coat: 0.0, cr: 0.5, spec: 0.25 }
+  uncoated: { bulk: 1.25, tint: 0xf3eee1, rough: 0.96, coat: 0.0, cr: 0.5, spec: 0.1 }
 };
 const P = { boardT: 3, sq: 4, NS: 56, K: 4, NZ: 10 };
 const TRIM = { w: 240, h: 270 };   // default trim, the In Plain Sight page; a loaded PDF sets its own
 const S = {
-  room: 'dark', binding: 'sewn', paper: 'matt', gsm: 150, source: 'spreads', first: 'cover', crop: 0, cloth: 'forest', title: '', art: null, fold: 0, stand: 0, edgeOn: 'plain', edgeCol: '#3b2a20',
+  room: 'light', bg: '#ebe8e2', paperCol: '#ffffff', binding: 'sewn', paper: 'matt', gsm: 150, source: 'spreads', first: 'cover', crop: 0, cloth: 'forest', title: '', art: null, fold: 0, stand: 0, edgeOn: 'plain', edgeCol: '#3b2a20',
   W: 240, H: 270, leafT: 0.135, N: 480, L: 240, p: 120, panel: true, bare: false
 };
 let book = null, bookGen = 0, turn = null, queued = 0;
@@ -48,7 +48,7 @@ const maxAniso = renderer.capabilities.getMaxAnisotropy();
 
 const scene = new THREE.Scene();
 const cam = new THREE.PerspectiveCamera(24, 1, 40, 30000);
-const HERO = { pol: rad(19), az: 0 }, HERO_CLOSED = { pol: rad(50), az: -0.62 }, HERO_STAND = { pol: rad(79), az: -0.56 };
+const HERO = { pol: rad(11), az: 0 }, HERO_CLOSED = { pol: rad(50), az: -0.62 }, HERO_STAND = { pol: rad(79), az: -0.56 };
 const view = { az: HERO.az, pol: HERO.pol, zoom: 1, fitDist: 1200, off: 0, tween: null, home: new THREE.Vector3() };
 const target = new THREE.Vector3(0, 8, 0);
 
@@ -73,7 +73,7 @@ const hemi = new THREE.HemisphereLight(0xffffff, 0x8a8478, 0.3); scene.add(hemi)
 const SPREAD = [[0, 0]]; for (let i = 0; i < 6; i++) SPREAD.push([Math.cos(i * Math.PI / 3), Math.sin(i * Math.PI / 3)]);
 const shadowed = (l) => { l.castShadow = true; l.shadow.mapSize.set(1024, 1024); l.shadow.radius = 5; l.shadow.bias = -0.0008; l.shadow.normalBias = 0.9; scene.add(l, l.target); return l; };
 const keys = SPREAD.map(() => shadowed(new THREE.SpotLight(0xfff4e6, 0.37, 0, 0.5, 1, 0)));
-const suns = SPREAD.map(() => shadowed(new THREE.DirectionalLight(0xfff8ee, 0.245)));
+const suns = SPREAD.map(() => shadowed(new THREE.DirectionalLight(0xffffff, 0.245)));   // daylight-neutral, so the studio shows colours as printed
 for (const l of [...keys, ...suns]) { l.userData.base = l.intensity; l.userData.on = true; }
 const rim = new THREE.DirectionalLight(0xdfe8ff, 0.22); scene.add(rim, rim.target);
 /* a soft light from the camera's side, only for the book standing: the lamp and window are overhead and would leave its cover in shade */
@@ -194,9 +194,12 @@ const blobTex = (() => {
 })();
 
 /* ---------- materials ---------- */
+/* pages keep the colours of the PDF: most of their light is the page's own colour (emissive), so the room's light only
+   adds the curve of the paper and the shadow of a turning leaf. PAGE_GLOW sets that share */
+const PAGE_GLOW = { light: 0.2, dark: 0.3 };
 const pageMat = (side) => new THREE.MeshPhysicalMaterial({
-  map: blankTex, side, vertexColors: true, roughness: 0.8, metalness: 0, clearcoat: 0, clearcoatRoughness: 0.22,
-  bumpMap: grainTex, bumpScale: 0.1, envMapIntensity: 0.5
+  map: blankTex, emissiveMap: blankTex, emissive: 0xffffff, emissiveIntensity: PAGE_GLOW.light, side, vertexColors: true, roughness: 0.86, metalness: 0, clearcoat: 0, clearcoatRoughness: 0.5,
+  bumpMap: grainTex, bumpScale: 0.06, envMapIntensity: 0.18
 });
 const CLOTHS = { linen: [0x8d887c, 0x26241f], charcoal: [0x3a3936, 0xd9c79a], oxblood: [0x6a2420, 0xe2cf9f], forest: [0x24443a, 0xdccb9c], navy: [0x1f2f4d, 0xd8d2c0] };
 const M = {
@@ -242,6 +245,21 @@ function sweepGeo() {
 }
 
 const room = new THREE.Group(); scene.add(room);
+/* a dome round everything, so looking up or past the book never shows black */
+const DOME_R = 20000;
+const dome = new THREE.Mesh(new THREE.SphereGeometry(DOME_R, 64, 32), new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, depthWrite: false, fog: false }));
+dome.geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(dome.geometry.attributes.position.count * 3), 3));
+dome.renderOrder = -10; dome.frustumCulled = false; scene.add(dome);
+function paintDome(bottom, horizon, top) {
+  const p = dome.geometry.attributes.position, c = dome.geometry.attributes.color, a = new THREE.Color(), b0 = new THREE.Color(bottom), h0 = new THREE.Color(horizon), t0 = new THREE.Color(top);
+  for (let i = 0; i < p.count; i++) { const y = p.getY(i) / DOME_R; if (y < 0) a.copy(h0).lerp(b0, Math.min(1, -y * 3)); else a.copy(h0).lerp(t0, Math.pow(y, 0.8)); c.setXYZ(i, a.r, a.g, a.b); }
+  c.needsUpdate = true;
+}
+/* the studio: one flat colour all round, as on a printed page; the book's shadows fall on it, nothing else does */
+const floorMat = new THREE.MeshBasicMaterial({ color: 0xebe8e2, fog: false });
+const floor = new THREE.Mesh(new THREE.CircleGeometry(DOME_R * 0.9, 64).rotateX(-Math.PI / 2), floorMat); floor.position.y = -0.05;
+const catcher = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: 0.2, depthWrite: false })); catcher.position.y = 0.02; catcher.receiveShadow = true;
+room.add(floor, catcher);
 const desk = new THREE.Mesh(mmUV(new THREE.PlaneGeometry(12000, 12000).rotateX(-Math.PI / 2), 0, 2), M.desk); desk.receiveShadow = true;
 const sweep = new THREE.Mesh(sweepGeo(), M.set); sweep.receiveShadow = true;
 const blob = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), M.blob); blob.rotation.x = -Math.PI / 2; blob.position.y = 0.15; blob.renderOrder = 1;
@@ -250,16 +268,21 @@ room.add(desk, sweep, blob);
 function applyRoom() {
   const dark = S.room === 'dark';
   root.dataset.room = S.room;
-  scene.background = new THREE.Color(dark ? 0x0a0705 : 0xd8d3c8);
+  const bg = new THREE.Color(S.bg), bgDark = bg.getHSL({}).l < 0.35;
+  scene.background = dark ? new THREE.Color(0x2a1d14) : bg.clone();
+  if (dark) { paintDome(0x24180f, 0x3a2a1e, 0x4a3a2e); scene.fog = new THREE.Fog(0x3a2a1e, 3200, 11000); }
+  else { paintDome(S.bg, S.bg, bg.clone().offsetHSL(0, 0, bgDark ? 0.03 : 0.025).getHex()); scene.fog = null; floorMat.color.copy(bg); }
+  root.dataset.bgdark = String(!dark && bgDark);
   scene.environment = ENV[S.room];
   for (const l of keys) l.visible = dark && l.userData.on;
   for (const l of suns) l.visible = !dark && l.userData.on;
-  rim.visible = dark; desk.visible = dark; sweep.visible = !dark;
+  rim.visible = dark; desk.visible = dark; sweep.visible = false; floor.visible = catcher.visible = !dark;
+  catcher.material.opacity = bgDark ? 0.32 : 0.16;
   hemi.intensity = dark ? 0.2 : 0.78;
   hemi.color.set(dark ? 0xfff1df : 0xffffff); hemi.groundColor.set(dark ? 0x3a2414 : 0xc6bfb0);
-  M.blob.opacity = dark ? 0.45 : 0.22;
-  for (const k of ['topL', 'topR', 'leafF', 'leafB']) M[k].envMapIntensity = S.paper === 'gloss' ? (dark ? 0.3 : 0.28) : (dark ? 0.16 : 0.18);
-  $('roomDark').setAttribute('aria-pressed', String(dark));
+  M.blob.opacity = dark ? 0.45 : (bgDark ? 0.5 : 0.2);
+  for (const k of ['topL', 'topR', 'leafF', 'leafB']) { M[k].envMapIntensity = S.paper === 'gloss' ? (dark ? 0.3 : 0.28) : 0.06; M[k].emissiveIntensity = PAGE_GLOW[dark ? 'dark' : 'light']; }
+  $('roomDark').setAttribute('aria-pressed', String(dark)); $('bgGrp').hidden = dark;
   $('roomLight').setAttribute('aria-pressed', String(!dark));
   layoutRoom(); invalidate();
 }
@@ -420,7 +443,7 @@ function rebuild() {
   const nL = turn ? turn.j : S.p, nR = turn ? S.L - turn.j - 1 : S.L - S.p;
   const hL = nL * lt, hR = nR * lt, T = Math.max(S.L * lt, 0.5), Sh = T + 2 * bt, yc = bt + T / 2;
   const g = bt + (lay ? 0.9 : 0.3) * Math.min(hL, hR) + 0.6;
-  const sA = sArr(W), ao = (lay ? 0.14 : 0.4) * (1 - f);
+  const sA = sArr(W), ao = (lay ? 0.05 : 0.16) * (1 - f);
   const shearOpen = (h, other) => 0.9 * h * Math.min(1.2, 2 * other / T), shR0 = shearOpen(hR, hL), shL0 = shearOpen(hL, hR);
   const jR = 4 + shR0 * (1 - f), jL = 4 + shL0 * (1 - f), bw = W + P.sq - 4, bd = H + 2 * P.sq;
   const left = new THREE.Group(); left.position.set(0, yc, 0); left.rotation.z = -f * Math.PI; bookG.add(left);
@@ -513,8 +536,8 @@ function clearCache() { for (const e of cache.values()) if (e.tex !== blankTex) 
 function assignMaps() {
   const j = turn ? turn.j : null, p = S.p;
   const l = turn ? 2 * j : 2 * p, r = turn ? 2 * j + 3 : 2 * p + 1;
-  M.topL.map = texOf(l); M.topR.map = texOf(r);
-  if (turn) { M.leafF.map = texOf(2 * j + 1); M.leafB.map = texOf(2 * j + 2); }
+  M.topL.map = M.topL.emissiveMap = texOf(l); M.topR.map = M.topR.emissiveMap = texOf(r);
+  if (turn) { M.leafF.map = M.leafF.emissiveMap = texOf(2 * j + 1); M.leafB.map = M.leafB.emissiveMap = texOf(2 * j + 2); }
   const c = turn ? 2 * j + 1 : 2 * p;
   needOrder = [l, r, c, c + 1, c + 2, c + 3, c - 1, c - 2, c + 4, c + 5, c - 3, c - 4].filter((n, i, a) => n >= 1 && n <= S.N && a.indexOf(n) === i);
   pump();
@@ -674,6 +697,8 @@ async function openPdf(file) {
         else if (k === 'gsm' && [135, 150, 170].includes(Number(v))) S.gsm = Number(v);
         else if (k === 'paper' && PAPERS[v]) S.paper = v;
         else if (k === 'binding' && (v === 'sewn' || v === 'layflat')) S.binding = v;
+        else if ((k === 'stock' || k === 'paper-colour' || k === 'paper-color') && /^#[0-9a-f]{6}$/i.test(v)) S.paperCol = v.toLowerCase();
+        else if (k === 'studio' && /^#[0-9a-f]{6}$/i.test(v)) { S.bg = v.toLowerCase(); applyRoom(); }
       }
     } catch (err) { /* no metadata: keep the current spec */ }
     setBook(pdfBook(doc, sizes, file.name));
@@ -723,10 +748,14 @@ function setBook(b, keepPos) {
 function applyPaper() {
   const pp = PAPERS[S.paper];
   S.leafT = S.gsm * pp.bulk / 1000;
-  for (const k of ['topL', 'topR', 'leafF', 'leafB']) { M[k].color.set(pp.tint); M[k].roughness = pp.rough; M[k].clearcoat = pp.coat; M[k].clearcoatRoughness = pp.cr; M[k].specularIntensity = pp.spec; }
-  M.edge.color.set(S.edgeOn === 'colour' ? new THREE.Color(S.edgeCol).multiplyScalar(1.25) : new THREE.Color(pp.tint)); M.paste.color.set(pp.tint).multiplyScalar(0.96);
+  const paper = new THREE.Color(S.paperCol);
+  for (const k of ['topL', 'topR', 'leafF', 'leafB']) { M[k].color.copy(paper); M[k].emissive.copy(paper); M[k].roughness = pp.rough; M[k].clearcoat = pp.coat; M[k].clearcoatRoughness = pp.cr; M[k].specularIntensity = pp.spec; }
+  const edge = S.edgeOn === 'colour' ? new THREE.Color(S.edgeCol).multiplyScalar(1.25) : paper.clone().multiplyScalar(0.97);
+  M.edge.color.copy(edge); M.paste.color.copy(paper).multiplyScalar(0.96);
+  /* the gutter: headbands and the lining behind them take the edge and paper colours, so no foreign colour shows in the fold */
+  M.band.color.copy(edge).multiplyScalar(0.9); M.dark.color.copy(paper).multiplyScalar(0.42);
   const tooth = S.paper === 'uncoated' ? 0.22 : S.paper === 'gloss' ? 0.04 : 0.06;
-  for (const k of ['topL', 'topR', 'leafF', 'leafB']) { M[k].bumpScale = tooth; M[k].envMapIntensity = S.paper === 'gloss' ? (S.room === 'dark' ? 0.3 : 0.28) : (S.room === 'dark' ? 0.16 : 0.18); }
+  for (const k of ['topL', 'topR', 'leafF', 'leafB']) { M[k].bumpScale = tooth; M[k].envMapIntensity = S.paper === 'gloss' ? (S.room === 'dark' ? 0.3 : 0.28) : 0.06; }
 }
 
 /* ---------- camera ---------- */
@@ -835,10 +864,10 @@ function zoomBy(k, cx, cy) {
 }
 
 /* ---------- quality: step down on slower graphics so page turns stay smooth ---------- */
-let quality = 0, slowFrames = 0, lastFrame = 0;
+let quality = 0, slowFrames = 0, lastFrame = 0, sharpT = 0;
 function setQuality(q) {
   quality = q;
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, q === 0 ? 2 : q === 1 ? 1.5 : 1));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, q === 0 ? 2 : q === 1 ? 1.5 : 1.25));
   const n = q < 2 ? 7 : 3;
   for (const grp of [keys, suns]) grp.forEach((l, i) => { l.userData.on = n === 7 || i % 2 === 1; l.intensity = l.userData.base * 7 / n; });
   applyRoom(); resize();
@@ -893,7 +922,7 @@ function frame(now) {
   if (again) {
     if (lastFrame) { slowFrames = now - lastFrame > 36 ? slowFrames + 1 : Math.max(0, slowFrames - 1); if (slowFrames > 8 && quality < 2) { slowFrames = 0; setQuality(quality + 1); } }
     lastFrame = now; invalidate();
-  } else lastFrame = 0;
+  } else { lastFrame = 0; if (quality > 0 && !drag) { clearTimeout(sharpT); sharpT = setTimeout(() => { if (!raf && !drag) { slowFrames = 0; setQuality(0); } }, 350); } }
 }
 
 /* ---------- turning, and closing the book ---------- */
@@ -1052,11 +1081,13 @@ function respec() { applyPaper(); if (turn) endTurn(); buildCover(); fit(); rebu
 for (const seg of document.querySelectorAll('.seg')) seg.addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
   const key = seg.dataset.key; S[key] = key === 'gsm' ? Number(b.dataset.v) : b.dataset.v;
+  if (key === 'bg') { $('bgCustom').value = S.bg; applyRoom(); syncUI(); return; }
+  if (key === 'paperCol') $('paperCustom').value = S.paperCol;
   if (key === 'source' || key === 'first') { setBook(book, true); return; }
   respec();
 });
 /* the starting spec: section-sewn, 150 gsm matt coated, on the fixed 25 x 34 cm trim */
-$('preset').addEventListener('click', () => { S.binding = 'sewn'; S.paper = 'matt'; S.gsm = 150; respec(); });
+$('preset').addEventListener('click', () => { S.binding = 'sewn'; S.paper = 'matt'; S.gsm = 150; S.paperCol = '#ffffff'; $('paperCustom').value = '#ffffff'; respec(); });
 $('crop').addEventListener('change', (e) => { S.crop = clamp(Number(e.target.value) || 0, 0, 30); e.target.value = S.crop; if (book && book.remap) setBook(book, true); });
 $('coverTitle').addEventListener('input', (e) => { S.title = e.target.value; buildCover(); invalidate(); });
 $('artOff').addEventListener('click', () => { S.art = null; buildCover(); syncUI(); invalidate(); });
@@ -1072,6 +1103,8 @@ $('viewOver').addEventListener('click', () => setView(0.02, 0, isClosed()));
 $('viewStand').addEventListener('click', () => setStand(!isStanding()));
 $('cOpen').addEventListener('click', () => setClosed(false));
 $('edgeCol').addEventListener('input', (e) => { S.edgeCol = e.target.value; S.edgeOn = 'colour'; respec(); });
+$('bgCustom').addEventListener('input', (e) => { S.bg = e.target.value; applyRoom(); syncUI(); });
+$('paperCustom').addEventListener('input', (e) => { S.paperCol = e.target.value; respec(); });
 $('btnSpec').addEventListener('click', () => { S.panel = !S.panel; syncUI(); reframe(); });
 if (window.innerWidth < 720) S.panel = false;
 $('btnBare').addEventListener('click', () => { document.body.classList.add('bare'); wake(); $('btnShow').focus(); syncUI(); reframe(); });
@@ -1124,6 +1157,6 @@ if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { bu
 window.bookDebug = {
   S, room: (r) => { S.room = r; applyRoom(); }, cam: (pol, az, zoom, refit) => { sway.on = false; clearTimeout(sway.timer); view.tween = null; view.pol = pol; view.az = az || 0; view.zoom = zoom || 1; if (refit !== false) fit(); invalidate(); },
   quality: () => quality, fold: (f) => { foldAnim = null; S.fold = f; rebuild(); assignMaps(); fit(); syncUI(); invalidate(); }, close: setClosed, stand: setStand, pose: (f, st) => { foldAnim = standAnim = null; S.fold = f; S.stand = st; sway.on = false; rebuild(); assignMaps(); applyStand(); fit(); syncUI(); invalidate(); },
-  zoom: zoomBy, view, freeze: (t) => { if (!turn) beginTurn(1, true); turn.t = t; updateLeaf(t); invalidate(); }, jump, set: (k, v) => { S[k] = v; respec(); }
+  zoom: zoomBy, view, glow: (v) => { for (const k of ['topL', 'topR', 'leafF', 'leafB']) M[k].emissiveIntensity = v; invalidate(); }, freeze: (t) => { if (!turn) beginTurn(1, true); turn.t = t; updateLeaf(t); invalidate(); }, jump, set: (k, v) => { S[k] = v; respec(); }
 };
 })();

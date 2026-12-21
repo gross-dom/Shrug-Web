@@ -106,8 +106,18 @@ body.bare #btnShow.awake,body.bare #btnShow:focus-visible,body.bare #hint.awake{
   </div>
   <div class="acts">
     <div class="tb" role="group" aria-label="Room">
-      <button id="roomDark" type="button" aria-pressed="true">Desk</button>
-      <button id="roomLight" type="button" aria-pressed="false">Studio</button>
+      <button id="roomLight" type="button" aria-pressed="true">Studio</button>
+      <button id="roomDark" type="button" aria-pressed="false">Desk</button>
+    </div>
+    <div class="tb bgs" id="bgGrp" role="group" aria-label="Studio colour">
+      <div class="seg sw" data-key="bg">
+        <button type="button" data-v="#ebe8e2" aria-pressed="true" aria-label="Paper studio"><i style="background:#ebe8e2"></i></button>
+        <button type="button" data-v="#d9d5cd" aria-pressed="false" aria-label="Stone studio"><i style="background:#d9d5cd"></i></button>
+        <button type="button" data-v="#c7cbc6" aria-pressed="false" aria-label="Sage grey studio"><i style="background:#c7cbc6"></i></button>
+        <button type="button" data-v="#2b2a28" aria-pressed="false" aria-label="Graphite studio"><i style="background:#2b2a28"></i></button>
+      </div>
+      <label class="vh" for="bgCustom">Studio colour</label>
+      <input class="pick" id="bgCustom" type="color" value="#ebe8e2" title="Any studio colour">
     </div>
     <div class="tb">
       <button id="btnSpec" type="button" aria-pressed="true">Print spec</button>
@@ -142,6 +152,14 @@ body.bare #btnShow.awake,body.bare #btnShow:focus-visible,body.bare #hint.awake{
 .sw button{width:36px;height:36px;padding:6px;border-radius:50%}
 .sw i{display:block;width:100%;height:100%;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(255,255,255,.22)}
 .sw button[aria-pressed="true"] i{box-shadow:0 0 0 2px var(--glass),0 0 0 4px var(--accent)}
+.sw i{box-shadow:inset 0 0 0 1px rgba(0,0,0,.14)}
+.bgs{gap:2px;padding:0 6px 0 8px}
+.bgs .sw{margin-left:0}
+.bgs .sw button{width:30px;height:30px;padding:5px}
+.pick{width:24px;height:24px;padding:0;border:0;border-radius:50%;background:none;overflow:hidden;cursor:pointer}
+.pick::-webkit-color-swatch-wrapper{padding:0}.pick::-webkit-color-swatch{border:0;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.18)}
+.pick::-moz-color-swatch{border:0;border-radius:50%}
+.sub{display:block;margin-top:6px;color:var(--ink-2);font-size:11.5px;line-height:1.35}
 .read{margin:0;display:grid;grid-template-columns:1fr auto;font-size:13px}
 .read dt,.read dd{margin:0;padding:6px 0;border-bottom:1px solid var(--hair)}
 .read dt{color:var(--ink-2)}.read dd{text-align:right}
@@ -199,6 +217,20 @@ body.bare #btnShow.awake,body.bare #btnShow:focus-visible,body.bare #hint.awake{
       <button type="button" data-v="gloss" aria-pressed="false">Gloss coated<small>Catches the light</small></button>
       <button type="button" data-v="uncoated" aria-pressed="false">Uncoated<small>Warmer, bulkier sheet</small></button>
     </div>
+  </fieldset>
+  <fieldset class="grp">
+    <legend>Paper colour</legend>
+    <div class="line">
+      <div class="seg sw" data-key="paperCol">
+        <button type="button" data-v="#ffffff" aria-pressed="true" aria-label="As printed: bright white"><i style="background:#ffffff"></i></button>
+        <button type="button" data-v="#faf7f0" aria-pressed="false" aria-label="Natural white"><i style="background:#faf7f0"></i></button>
+        <button type="button" data-v="#f5efe2" aria-pressed="false" aria-label="Ivory"><i style="background:#f5efe2"></i></button>
+        <button type="button" data-v="#efe5cf" aria-pressed="false" aria-label="Cream"><i style="background:#efe5cf"></i></button>
+      </div>
+      <label class="vh" for="paperCustom">Any paper colour</label>
+      <input class="field short" id="paperCustom" type="color" value="#ffffff" style="padding:3px;width:44px" title="Any paper colour">
+    </div>
+    <small class="sub" id="paperNote">White shows the PDF exactly as made. A tinted stock warms the whites and everything printed on them.</small>
   </fieldset>
   <fieldset class="grp">
     <legend>Paper weight, gsm</legend>
