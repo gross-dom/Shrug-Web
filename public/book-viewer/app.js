@@ -17,9 +17,9 @@ const THREE = window.THREE;
 
 /* ---------- state ---------- */
 const PAPERS = {
-  matt:     { bulk: 0.90, tint: 0xfbfaf5, rough: 0.56, coat: 0.3, cr: 0.42 },
-  gloss:    { bulk: 0.78, tint: 0xfdfdfa, rough: 0.50, coat: 0.85, cr: 0.22 },
-  uncoated: { bulk: 1.25, tint: 0xf3eee1, rough: 0.96, coat: 0.0, cr: 0.5 }
+  matt:     { bulk: 0.90, tint: 0xfbfaf5, rough: 0.86, coat: 0.02, cr: 0.75, spec: 0.25 },   // a soft sheen only at a glancing angle, so pictures keep their colours
+  gloss:    { bulk: 0.78, tint: 0xfdfdfa, rough: 0.50, coat: 0.85, cr: 0.22, spec: 1 },
+  uncoated: { bulk: 1.25, tint: 0xf3eee1, rough: 0.96, coat: 0.0, cr: 0.5, spec: 0.25 }
 };
 const P = { boardT: 3, sq: 4, NS: 56, K: 4, NZ: 10 };
 const TRIM = { w: 240, h: 270 };   // default trim, the In Plain Sight page; a loaded PDF sets its own
@@ -49,7 +49,7 @@ const maxAniso = renderer.capabilities.getMaxAnisotropy();
 const scene = new THREE.Scene();
 const cam = new THREE.PerspectiveCamera(24, 1, 40, 30000);
 const HERO = { pol: rad(19), az: 0 }, HERO_CLOSED = { pol: rad(50), az: -0.62 }, HERO_STAND = { pol: rad(79), az: -0.56 };
-const view = { az: HERO.az, pol: HERO.pol, zoom: 1, fitDist: 1200, off: 0, tween: null };
+const view = { az: HERO.az, pol: HERO.pol, zoom: 1, fitDist: 1200, off: 0, tween: null, home: new THREE.Vector3() };
 const target = new THREE.Vector3(0, 8, 0);
 
 /* reflections: a small model of each room, lamp and softboxes included */
@@ -258,7 +258,7 @@ function applyRoom() {
   hemi.intensity = dark ? 0.2 : 0.78;
   hemi.color.set(dark ? 0xfff1df : 0xffffff); hemi.groundColor.set(dark ? 0x3a2414 : 0xc6bfb0);
   M.blob.opacity = dark ? 0.45 : 0.22;
-  for (const k of ['topL', 'topR', 'leafF', 'leafB']) M[k].envMapIntensity = dark ? 0.3 : 0.28;
+  for (const k of ['topL', 'topR', 'leafF', 'leafB']) M[k].envMapIntensity = S.paper === 'gloss' ? (dark ? 0.3 : 0.28) : (dark ? 0.16 : 0.18);
   $('roomDark').setAttribute('aria-pressed', String(dark));
   $('roomLight').setAttribute('aria-pressed', String(!dark));
   layoutRoom(); invalidate();
@@ -533,7 +533,7 @@ async function pump() {
   } else if (tex !== blankTex) tex.dispose();
   busy = false; pump();
 }
-function texSize() { const T = 1600; return S.H >= S.W ? [Math.round(T * S.W / S.H), T] : [T, Math.round(T * S.H / S.W)]; }
+function texSize() { const T = Math.min(2560, renderer.capabilities.maxTextureSize || 2048); return S.H >= S.W ? [Math.round(T * S.W / S.H), T] : [T, Math.round(T * S.H / S.W)]; }
 
 /* ---------- sample book: drawn placeholder plates ---------- */
 function sampleBook() {
@@ -723,10 +723,10 @@ function setBook(b, keepPos) {
 function applyPaper() {
   const pp = PAPERS[S.paper];
   S.leafT = S.gsm * pp.bulk / 1000;
-  for (const k of ['topL', 'topR', 'leafF', 'leafB']) { M[k].color.set(pp.tint); M[k].roughness = pp.rough; M[k].clearcoat = pp.coat; M[k].clearcoatRoughness = pp.cr; }
+  for (const k of ['topL', 'topR', 'leafF', 'leafB']) { M[k].color.set(pp.tint); M[k].roughness = pp.rough; M[k].clearcoat = pp.coat; M[k].clearcoatRoughness = pp.cr; M[k].specularIntensity = pp.spec; }
   M.edge.color.set(S.edgeOn === 'colour' ? new THREE.Color(S.edgeCol).multiplyScalar(1.25) : new THREE.Color(pp.tint)); M.paste.color.set(pp.tint).multiplyScalar(0.96);
   const tooth = S.paper === 'uncoated' ? 0.22 : S.paper === 'gloss' ? 0.04 : 0.06;
-  for (const k of ['topL', 'topR', 'leafF', 'leafB']) M[k].bumpScale = tooth;
+  for (const k of ['topL', 'topR', 'leafF', 'leafB']) { M[k].bumpScale = tooth; M[k].envMapIntensity = S.paper === 'gloss' ? (S.room === 'dark' ? 0.3 : 0.28) : (S.room === 'dark' ? 0.16 : 0.18); }
 }
 
 /* ---------- camera ---------- */
@@ -764,9 +764,8 @@ function computeFit(pol, az, closed, stand) {
     target.set(0, 8, 0);
     const ex = S.W + P.sq + T / 2 + 6, ez = S.H / 2 + P.sq + 4;
     for (const x of [-ex, ex]) for (const z of [-ez, ez]) for (const y of [0, P.boardT + T / 2 + 6]) pts.push(new THREE.Vector3(x, y, z));
-    pts.push(new THREE.Vector3(0, S.W * 0.86, -S.H / 2), new THREE.Vector3(0, S.W * 0.86, S.H / 2));
   }
-  const lim = stand ? 0.66 : closed ? 0.72 : 0.9, limX = Math.max(0.3, lim - ins.panel / sw), limY = Math.max(0.3, Math.min(lim, 1 - 2 * ins.bars / sh));
+  const lim = stand ? 0.66 : closed ? 0.72 : 0.97, limX = Math.max(0.3, lim - ins.panel / sw), limY = Math.max(0.3, Math.min(lim, 1 - 2 * ins.bars / sh));
   const search = () => {
     let lo = 150, hi = 30000;
     for (let it = 0; it < 22; it++) {
@@ -790,7 +789,7 @@ function computeFit(pol, az, closed, stand) {
 function fit() {
   cam.updateProjectionMatrix();
   const w = view.tween, f = computeFit(w ? w.p1 : view.pol, w ? w.a1 : view.az, w ? w.closed : isClosed(), w ? w.stand : isStanding());
-  if (w) Object.assign(w, { d1: f.dist, x1: f.tx, y1: f.ty, z1: f.tz, o1: f.off }); else { view.fitDist = f.dist; target.set(f.tx, f.ty, f.tz); view.off = f.off; }
+  if (w) Object.assign(w, { d1: f.dist, x1: f.tx, y1: f.ty, z1: f.tz, o1: f.off }); else { view.fitDist = f.dist; view.home.set(f.tx, f.ty, f.tz); if (view.zoom >= 0.999) target.copy(view.home); view.off = f.off; }
   applyOff(); placeCamera();
 }
 function resize() {
@@ -808,7 +807,32 @@ function setView(pol, az, closed, dur, zoom, stand) {
 /* re-frame after the controls appear or go, keeping the angle and zoom the person chose */
 const reframe = () => setView(view.pol, view.az, isClosed(), 380, view.zoom);
 const resetView = () => { const h = isStanding() ? HERO_STAND : isClosed() ? HERO_CLOSED : HERO; sway.base = h.az; sway.t0 = performance.now(); setView(h.pol, h.az, isClosed()); };
-function zoomBy(k) { view.tween = null; view.zoom = clamp(view.zoom * k, 0.28, 2.4); invalidate(); }
+const ZMIN = 0.15, ZMAX = 2.4;   // up to about 6.5 times closer than the fitted view
+const isZoomed = () => view.zoom < 0.9 && !isStanding();
+const zPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), zA = new THREE.Vector3(), zB = new THREE.Vector3();
+function groundAt(cx, cy, out) {
+  const r = canvas.getBoundingClientRect();
+  ndc.set(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
+  placeCamera(); ray.setFromCamera(ndc, cam); zPlane.constant = -target.y;
+  return ray.ray.intersectPlane(zPlane, out);
+}
+/* keep the aim point over the book, so a zoomed view can't drift off onto the desk */
+function clampTarget() {
+  const ex = S.W + P.sq, ez = S.H / 2 + P.sq;
+  if (isClosed()) { target.x = clamp(target.x, 0, ex); target.z = clamp(target.z, -ez, ez); }
+  else { target.x = clamp(target.x, -ex, ex); target.z = clamp(target.z, -ez, ez); }
+}
+/* zoom by k (below 1 is closer), keeping the spot under (cx, cy) where it is on screen; zooming back out drifts home */
+function zoomBy(k, cx, cy) {
+  view.tween = null;
+  const z0 = view.zoom, z1 = clamp(z0 * k, ZMIN, ZMAX);
+  if (cx == null) { const r = canvas.getBoundingClientRect(); cx = r.left + r.width / 2; cy = r.top + r.height / 2; }
+  if (isStanding()) { view.zoom = z1; invalidate(); return; }
+  const a = groundAt(cx, cy, zA); view.zoom = z1; const b = a && groundAt(cx, cy, zB);
+  if (a && b) { target.x += a.x - b.x; target.z += a.z - b.z; }
+  if (z1 > z0) { const t = z1 >= 1 ? 1 : clamp((z1 - z0) / (1 - z0), 0, 1); target.lerp(view.home, t); }
+  clampTarget(); placeCamera(); syncHint(); invalidate();
+}
 
 /* ---------- quality: step down on slower graphics so page turns stay smooth ---------- */
 let quality = 0, slowFrames = 0, lastFrame = 0;
@@ -862,7 +886,7 @@ function frame(now) {
     const w = view.tween, k = clamp((now - w.t0) / w.dur, 0, 1), e = ease(k), mix = (a, b) => a + (b - a) * e;
     view.pol = mix(w.p0, w.p1); view.az = mix(w.a0, w.a1); view.zoom = mix(w.z0, w.zm1); view.fitDist = mix(w.d0, w.d1); view.off = mix(w.o0, w.o1); applyOff();
     target.set(mix(w.x0, w.x1), mix(w.y0, w.y1), mix(w.zz0, w.z1));
-    if (k >= 1) view.tween = null; else again = true;
+    if (k >= 1) { view.tween = null; view.home.set(w.x1, w.y1, w.z1); syncHint(); } else again = true;
   }
   if (isStanding() && !standAnim && !foldAnim && !view.tween && sway.on && !reduceMotion && !drag) { view.az = sway.base + sway.amp * Math.sin((now - sway.t0) / 3400); again = true; }
   placeCamera(); renderer.render(scene, cam);
@@ -934,14 +958,21 @@ canvas.addEventListener('pointerdown', (e) => {
   if (e.pointerType === 'touch') { touches.set(e.pointerId, [e.clientX, e.clientY]); if (touches.size === 2) { const [a, b] = [...touches.values()]; pinch = Math.hypot(a[0] - b[0], a[1] - b[1]); drag = null; return; } }
   if (e.button !== 0) return;
   canvas.setPointerCapture(e.pointerId); pauseSway();
+  if (isZoomed() && !e.shiftKey) { const g = groundAt(e.clientX, e.clientY, new THREE.Vector3()); if (g) { drag = { pan: true, x: e.clientX, y: e.clientY, g, moved: false }; view.tween = null; return; } }
   drag = { x: e.clientX, y: e.clientY, side: turn || foldAnim ? 0 : hitSide(e), onBook: isClosed() && hitBook(e), moved: false, az: view.az, pol: view.pol, hand: false };
 });
 canvas.addEventListener('pointermove', (e) => {
   if (touches.has(e.pointerId)) {
     touches.set(e.pointerId, [e.clientX, e.clientY]);
-    if (touches.size === 2 && pinch) { const [a, b] = [...touches.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); zoomBy(pinch / d); pinch = d; return; }
+    if (touches.size === 2 && pinch) { const [a, b] = [...touches.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); zoomBy(pinch / d, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); pinch = d; return; }
   }
-  if (!drag) { canvas.classList.toggle('page', !turn && (hitSide(e) !== 0 || (isClosed() && hitBook(e)))); wake(); return; }
+  if (!drag) { canvas.classList.toggle('page', !isZoomed() && !turn && (hitSide(e) !== 0 || (isClosed() && hitBook(e)))); wake(); return; }
+  if (drag.pan) {
+    if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 3) { drag.moved = true; canvas.classList.add('panning'); }
+    const p = drag.moved && groundAt(e.clientX, e.clientY, zB);
+    if (p) { target.x += drag.g.x - p.x; target.z += drag.g.z - p.z; clampTarget(); invalidate(); }
+    return;
+  }
   const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
   if (!drag.moved && Math.hypot(dx, dy) > 5) drag.moved = true;
   if (!drag.moved) return;
@@ -962,6 +993,7 @@ const release = (e) => {
   touches.delete(e.pointerId); if (touches.size < 2) pinch = 0;
   if (!drag) return;
   const d = drag; drag = null;
+  if (d.pan) { canvas.classList.remove('panning'); return; }
   if (d.hand && turn) {
     const to = turn.t > 0.45 === (d.side > 0) ? (d.side > 0 ? 1 : 0) : (d.side > 0 ? 0 : 1);
     Object.assign(turn, { from: turn.t, to, t0: performance.now(), dur: reduceMotion ? 1 : 260 + 760 * Math.abs(to - turn.t), anim: true, settle: true });
@@ -969,8 +1001,8 @@ const release = (e) => {
   } else if (!d.moved && e.type === 'pointerup') { if (d.side) beginTurn(d.side, false); else if (d.onBook) setClosed(false); }
 };
 canvas.addEventListener('pointerup', release); canvas.addEventListener('pointercancel', release);
-canvas.addEventListener('wheel', (e) => { e.preventDefault(); pauseSway(); zoomBy(Math.exp(e.deltaY * 0.0012)); }, { passive: false });
-canvas.addEventListener('dblclick', (e) => { if (!hitSide(e) && !(isClosed() && hitBook(e))) resetView(); });
+canvas.addEventListener('wheel', (e) => { e.preventDefault(); pauseSway(); zoomBy(Math.exp(e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)), e.clientX, e.clientY); }, { passive: false });  // a trackpad pinch arrives as ctrl + wheel
+canvas.addEventListener('dblclick', (e) => { if (isZoomed() || (!hitSide(e) && !(isClosed() && hitBook(e)))) resetView(); });
 
 /* ---------- interface ---------- */
 function syncUI() {
@@ -1006,7 +1038,13 @@ function syncUI() {
   for (const seg of document.querySelectorAll('.seg')) for (const b of seg.querySelectorAll('button')) b.setAttribute('aria-pressed', String(String(S[seg.dataset.key]) === b.dataset.v));
   $('btnSpec').setAttribute('aria-pressed', String(S.panel)); $('spec').hidden = !S.panel;
   document.body.classList.toggle('has-panel', S.panel);
-  $('hint').textContent = isStanding() ? '→ or click the book to open it · drag to turn it round · scroll to zoom · O lays it down' : closed ? '→ or click to open · drag to turn the book round · scroll to zoom' : '← → turn the page · C close the book · scroll or + − to zoom · drag to look around';
+  syncHint();
+}
+function syncHint() {
+  const closed = isClosed();
+  $('hint').textContent = isZoomed() ? 'drag to move around · scroll or pinch to zoom · ← → turn the page · 0 or double-click to fit the book'
+    : isStanding() ? '→ or click the book to open it · drag to turn it round · scroll to zoom · O lays it down' : closed ? '→ or click to open · drag to turn the book round · scroll to zoom in where you point' : '← → turn the page · C close the book · scroll or pinch to zoom in where you point · drag to look around';
+  canvas.classList.toggle('pan', isZoomed());
 }
 /* settings that change the block's thickness also change the spine, so the cover is redrawn with them */
 const coloShown = () => isStanding() && !standAnim && !(S.panel && !document.body.classList.contains('bare'));
@@ -1086,6 +1124,6 @@ if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { bu
 window.bookDebug = {
   S, room: (r) => { S.room = r; applyRoom(); }, cam: (pol, az, zoom, refit) => { sway.on = false; clearTimeout(sway.timer); view.tween = null; view.pol = pol; view.az = az || 0; view.zoom = zoom || 1; if (refit !== false) fit(); invalidate(); },
   quality: () => quality, fold: (f) => { foldAnim = null; S.fold = f; rebuild(); assignMaps(); fit(); syncUI(); invalidate(); }, close: setClosed, stand: setStand, pose: (f, st) => { foldAnim = standAnim = null; S.fold = f; S.stand = st; sway.on = false; rebuild(); assignMaps(); applyStand(); fit(); syncUI(); invalidate(); },
-  freeze: (t) => { if (!turn) beginTurn(1, true); turn.t = t; updateLeaf(t); invalidate(); }, jump, set: (k, v) => { S[k] = v; respec(); }
+  zoom: zoomBy, view, freeze: (t) => { if (!turn) beginTurn(1, true); turn.t = t; updateLeaf(t); invalidate(); }, jump, set: (k, v) => { S[k] = v; respec(); }
 };
 })();
