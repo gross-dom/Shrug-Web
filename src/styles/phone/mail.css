@@ -303,6 +303,12 @@
   color: #8a3f1e;
 }
 
+/* (what an exchange is about, where it says nothing of what it led to: a quiet one, since nearly every row has it) */
+.mlp-chip--topic {
+  background: rgba(120, 120, 128, 0.16);
+  color: var(--label-2);
+}
+
 /* ---- A conversation */
 
 .mlp-subject {
@@ -383,13 +389,18 @@
 .mlp-email__head time {
   flex: none;
   align-self: flex-start;
+  /* (one in its own words can be long, "Thu, Feb 25, 2016 · 6:30 PM": it takes a second line before it takes the name's room) */
+  max-width: 46%;
   padding-top: 2px;
+  text-align: right;
 }
 
 .mlp-email p {
   margin: 0 0 12px;
   font-size: 17px;
   line-height: 24px;
+  /* (a paragraph can have lines of its own: a numbered list, a sign-off) */
+  white-space: pre-line;
 }
 
 /* (what Done, Star or Share did, said for a moment over the foot) */

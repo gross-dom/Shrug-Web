@@ -9,10 +9,13 @@ import { each, slug } from './ids'
 // here as it was last set, and the exchanges the app reads (EXCHANGES) are made again from the two, in place,
 // whichever of them is drawn. An exchange with no email shown is left out of Mail until it has one.
 //
-// Who was in an exchange is typed one to a line, a name, a comma and where they are from ("Niv, Shrug"); an
-// email's paragraphs with a blank line between them; when it was sent as a day and a time ("2026-11-18 09:14").
-// What the fields do not say (what on the desk shows what an exchange led to) is kept by the exchange's id; a new
-// one has nothing there.
+// Who was in an exchange is typed one to a line, a name, a comma and where they are from ("Niv, Shrug"), or the
+// name alone; an email's paragraphs with a blank line between them (a line of its own inside one is kept: a list,
+// a sign-off); when it was sent as a day and a time ("2026-11-18 09:14"), or in any other words, which are then
+// shown as they are typed ("February 2022", "6:35 AM"). What the fields do not say (what on the desk shows what an
+// exchange led to; that no more than its month is known) is kept by the exchange's id; a new one has nothing there.
+// An email's "Sent" as it was built is kept by the email's id, so that one built with nothing known of when it was
+// sent still says nothing, while one typed empty is the exchange's day, as its field says.
 
 /** A day, as year-month-day, that is one. */
 const DAY = /^\d{4}-\d{2}-\d{2}$/
@@ -31,13 +34,16 @@ function atOf(typed: string): string | null {
   if (Number(hour) > 23 || Number(minute) > 59 || Number(second ?? 0) > 59) return null
   return `${day}T${hour.padStart(2, '0')}:${minute}:${second ?? '00'}`
 }
-/** An email's paragraphs, from what is typed: a blank line between two; a line broken inside one is one line. */
+/** An email's paragraphs, from what is typed: a blank line between two; a line of its own inside one stays one
+ * (Mail draws it so: a numbered list, a sign-off under a name). */
 const paragraphsOf = (text: string) =>
   text
     .replace(/\r\n?/g, '\n')
     .split(/\n\s*\n/)
-    .map((paragraph) => paragraph.replace(/\s*\n\s*/g, ' ').trim())
+    .map((paragraph) => paragraph.replace(/[ \t]*\n[ \t]*/g, '\n').trim())
     .filter(Boolean)
+/** What an email's "Sent" says in its row: its own words where it has them (which may be none), or its day and time. */
+const sentText = (email: Email) => email.when ?? atText(email.at)
 
 const peopleText = (people: Exchange['people']) => people.map((person) => (person.of ? `${person.name}, ${person.of}` : person.name)).join('\n')
 const peopleOf = (text: string): Exchange['people'] =>
@@ -67,6 +73,7 @@ const exchangesOf = (exchanges: readonly Exchange[]): Item[] => {
     date: x.date,
     led: x.led ?? 'none',
     ledTo: x.ledTo ?? '',
+    topic: x.topic ?? '',
     source: x.source?.says ?? '',
     sourceLink: x.source?.url ?? '',
     locked: !!x.locked,
@@ -75,12 +82,14 @@ const exchangesOf = (exchanges: readonly Exchange[]): Item[] => {
 }
 const emailsOf = (exchanges: readonly Exchange[]): Item[] => {
   const ids = idsOf(exchanges)
-  return exchanges.flatMap((x, i) => x.emails.map((email, at) => ({ id: emailId(ids[i]!, at), shown: true, exchange: ids[i]!, from: email.from, to: email.to, at: atText(email.at), body: email.body.join('\n\n') })))
+  return exchanges.flatMap((x, i) => x.emails.map((email, at) => ({ id: emailId(ids[i]!, at), shown: true, exchange: ids[i]!, from: email.from, to: email.to, at: sentText(email), body: email.body.join('\n\n') })))
 }
 
 /** What the site was built with: an exchange keeps, by its id, what the fields do not say. */
 const BUILT_EXCHANGES = EXCHANGES.map((x) => ({ ...x, people: x.people.map((one) => ({ ...one })), emails: x.emails.map((email) => ({ ...email, body: [...email.body] })) }))
 const BUILT = new Map<string, Exchange>(idsOf(BUILT_EXCHANGES).map((id, i) => [id, BUILT_EXCHANGES[i]!]))
+/** Each email as it was built, by its id. */
+const BUILT_EMAILS = new Map<string, Email>(idsOf(BUILT_EXCHANGES).flatMap((id, i) => BUILT_EXCHANGES[i]!.emails.map((email, at): [string, Email] => [emailId(id, at), email])))
 
 /** The two lists as last drawn; null: as built. */
 let exchangesSet: Item[] | null = null
@@ -101,10 +110,18 @@ function remakeExchanges() {
       const led = shelf === 'niv' && LEDS.includes(String(item.led)) ? (item.led as Led) : undefined
       const says = String(item.source)
       const url = String(item.sourceLink)
-      // (an email that says nothing of who sent it is from whoever the exchange is from; one that says nothing of when, or not as a day, was sent on the exchange's day)
+      // (an email that says nothing of who sent it is from whoever the exchange is from. When it was sent: left as it
+      // was built, it is as it was built; typed as a day, it is that day; typed in other words, it says those and is
+      // put on the exchange's day; left empty, it was sent on the exchange's day)
       const its: Email[] = emails
         .filter((one) => one.exchange === item.id)
-        .map((one) => ({ from: String(one.from).trim() || from, to: String(one.to).trim(), at: atOf(String(one.at)) ?? `${date}T12:00:00`, body: paragraphsOf(String(one.body)) }))
+        .map((one) => {
+          const typed = String(one.at ?? '').trim()
+          const built = BUILT_EMAILS.get(one.id)
+          const sent = built && typed === sentText(built) ? { at: built.at, ...(built.when !== undefined ? { when: built.when } : {}) } : (atOf(typed) ?? null)
+          const when = typeof sent === 'string' ? { at: sent } : (sent ?? { at: `${date}T12:00:00`, ...(typed ? { when: typed } : {}) })
+          return { from: String(one.from).trim() || from, to: String(one.to).trim(), ...when, body: paragraphsOf(String(one.body)) }
+        })
         .filter((email) => email.body.length || email.to)
       if (!its.length) return []
       return [
@@ -115,8 +132,11 @@ function remakeExchanges() {
           subject: String(item.subject),
           first: String(item.first),
           ...(led ? { led } : {}),
+          ...(String(item.topic ?? '').trim() ? { topic: String(item.topic).trim() } : {}),
           locked: item.locked === true,
           date,
+          // (that no more than its month is known holds while its day is the one it was built with)
+          ...(was?.when && was.date === date ? { when: was.when } : {}),
           ...(led && item.ledTo ? { ledTo: String(item.ledTo) } : {}),
           ...(says && url ? { source: { says, url } } : {}),
           ...(was?.opens ? { opens: was.opens } : {}),

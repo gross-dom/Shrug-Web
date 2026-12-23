@@ -29,7 +29,7 @@ export const MAIL: Collection[] = [
     title: 'subject',
     line: 'from',
     most: 80,
-    note: 'Newest first. While every exchange is a placeholder, in [square brackets], only Shrug’s team sees Mail.',
+    note: 'Newest first.',
     fields: [
       { id: 'subject', name: 'Subject', kind: 'text', max: 140, required: true, placeholder: 'Intro: [Founder] and [Investor]' },
       { id: 'from', name: 'From', kind: 'text', max: 80, required: true, placeholder: '[Founder 01]' },
@@ -44,6 +44,8 @@ export const MAIL: Collection[] = [
         ],
       },
       { id: 'date', name: 'Date', kind: 'text', max: 10, required: true, placeholder: '2026-11-18', hint: 'Of the newest email.' },
+      // (the Human Studio's emails each carry one: "Founding", "Deals". It is the tag on a row that says nothing of what it led to)
+      { id: 'topic', name: 'Tag', kind: 'text', max: 24, placeholder: 'Founding' },
       {
         id: 'led',
         name: 'Led to',
@@ -78,7 +80,8 @@ export const MAIL: Collection[] = [
       { id: 'exchange', name: 'Exchange', kind: 'ref', list: 'mail.exchanges' },
       { id: 'from', name: 'From', kind: 'text', max: 80, placeholder: 'Niv' },
       { id: 'to', name: 'To', kind: 'text', max: 200, placeholder: '[Founder], [Founder 01]' },
-      { id: 'at', name: 'Sent', kind: 'text', max: 16, placeholder: '2026-11-18 09:14', hint: 'Left empty, the exchange’s date at noon.' },
+      // (a day and a time; or any other words, which are shown as they are typed: "February 2022", "6:35 AM")
+      { id: 'at', name: 'Sent', kind: 'text', max: 40, placeholder: '2026-11-18 09:14', hint: 'Left empty, the exchange’s date. Other words are shown as typed.' },
       { id: 'body', name: 'Email', kind: 'long', max: 6000, placeholder: '[The email, as written. Addresses and personal details are removed.]\n\n[Second paragraph.]', hint: 'A blank line between paragraphs.' },
     ],
   },

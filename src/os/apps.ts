@@ -233,16 +233,17 @@ export const APPS: Record<AppId, AppSpec> = {
     lightsY: 24,
     dock: 5,
   },
-  // Mail: twenty email exchanges that led to something, read-only, in a window driven as Superhuman is
-  // (design/v1; src/apps/Mail.tsx). 1180 by 740, at which all twenty are on the screen at once
+  // Mail: email exchanges, Niv's own and the Hall of Fame's, read-only, in a window driven as Superhuman is
+  // (design/v1; src/apps/Mail.tsx). 1180 by 740, which was the size at which the twenty it began with were all on
+  // the screen at once
   mail: {
     id: 'mail',
     name: 'Mail',
-    blurb: 'Twenty exchanges that led to something',
+    blurb: 'Niv’s emails, and the Hall of Fame',
     size: fit({ w: 0.82, h: 0.97 }, { w: 860, h: 560 }, { w: 1180, h: 740 }),
     min: { w: 860, h: 560 },
     // (the widest window there is: with the desk's icons down one side and its widget at the other there is
-    // no clear place for it on a 1440 screen, and all twenty rows are only on the screen at its full height)
+    // no clear place for it on a 1440 screen, and its rows want its full height)
     whole: true,
     nudge: { x: 0, y: -4 },
     resizable: true,

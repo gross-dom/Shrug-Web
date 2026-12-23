@@ -422,6 +422,12 @@
   color: #8a3f1e;
 }
 
+/* (what an exchange is about, where it says nothing of what it led to: a quiet one, since nearly every row has it) */
+.ml-chip.topic {
+  background: #eeeef2;
+  color: #4b4c53;
+}
+
 .ml-row .d {
   flex: none;
   width: 62px;
@@ -969,6 +975,8 @@ article.ml-msg[data-at] .ml-mini,
   color: #3a3a3e;
   font-size: 13px;
   line-height: 1.62;
+  /* (a paragraph can have lines of its own: a numbered list, a sign-off) */
+  white-space: pre-line;
 }
 
 .ml-msg header + p {

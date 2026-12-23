@@ -39,11 +39,13 @@ const VIEW = exchangeView('')
 /** `?mail=open` in the demo's address: none is locked, as on the desk (src/apps/Mail.tsx, ALL_OPEN). */
 const ALL_OPEN = DEMO && typeof window !== 'undefined' && /[?&]mail=open\b/.test(window.location.search)
 
-/** A day as the iPhone's Mail lists one: Nov 18. */
+/** A day as the iPhone's Mail lists one: Nov 18; with its year where that is not this one (the Hall of Fame's go
+ * back to 1985): Sep 22, 2007. */
 const DAY = formatter({ month: 'short', day: 'numeric' })
+const DAY_AND_YEAR = formatter({ month: 'short', day: 'numeric', year: 'numeric' })
 const dayOf = (date: string) => {
   const day = new Date(`${date.slice(0, 10)}T12:00:00`)
-  return Number.isNaN(day.getTime()) ? '' : DAY.format(day)
+  return Number.isNaN(day.getTime()) ? '' : (day.getFullYear() === new Date().getFullYear() ? DAY : DAY_AND_YEAR).format(day)
 }
 /** When an email was sent, as an iPhone's Mail heads one: Nov 18 at 9:14 AM. */
 const WHEN = formatter({ month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
@@ -195,14 +197,15 @@ function List() {
                   </span>
                   <span className="mlp-row__head">
                     <b className="mlp-row__from">{x.from}</b>
-                    <time className="mlp-row__day">{dayOf(x.date)}</time>
+                    {/* (where no more than its month is known, that is what it says: "Feb 2022"; data/mail.ts, `when`) */}
+                    <time className="mlp-row__day">{x.when ?? dayOf(x.date)}</time>
                   </span>
                   <span className="mlp-row__subject">
                     {isShut && <Lock className="mlp-lock" size={12} strokeWidth={2.4} aria-hidden />}
                     {x.subject}
                   </span>
                   <span className="mlp-row__first">
-                    {x.led && <span className={`mlp-chip mlp-chip--${x.led.toLowerCase()}`}>{x.led.toLowerCase()}</span>}
+                    {x.led ? <span className={`mlp-chip mlp-chip--${x.led.toLowerCase()}`}>{x.led.toLowerCase()}</span> : x.topic && <span className="mlp-chip mlp-chip--topic">{x.topic.toLowerCase()}</span>}
                     {isShut ? 'Log in to read' : x.first}
                   </span>
                   {/* (what the eye has from the dot, the star and the lock, said) */}
@@ -305,9 +308,10 @@ function Conversation({ x }: { x: Exchange }) {
               </span>
               <span className="mlp-email__who">
                 <b>{email.from}</b>
-                <small>To: {email.to}</small>
+                {email.to && <small>To: {email.to}</small>}
               </span>
-              <time>{whenOf(email.at)}</time>
+              {/* (in its own words where it has them, which may be none: data/mail.ts, `when`) */}
+              <time>{email.when ?? whenOf(email.at)}</time>
             </div>
             {email.body.map((paragraph, n) => (
               <p key={n}>{paragraph}</p>

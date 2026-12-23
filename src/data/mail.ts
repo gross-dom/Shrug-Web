@@ -55,7 +55,7 @@ export interface Exchange {
   topic?: string
   /** The day of the newest email. */
   date: string
-  /** How its row writes that day, where no more than its month is known ("FEB 2022"). */
+  /** How its row writes that day, where no more than its month is known ("Feb 2022"). */
   when?: string
   /** One line: what happened because of this exchange, and how soon (Niv's alone). */
   ledTo?: string

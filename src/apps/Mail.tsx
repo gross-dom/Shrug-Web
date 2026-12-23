@@ -16,8 +16,8 @@ import '../styles/desk/mail.css'
 import { useThen } from '../os/era'
 import { EraMailApp } from './EraMailApp'
 
-// Mail (design/v1, "Mail", and Dom's notes after testing it): twenty email exchanges that led to something,
-// in a window that looks and is driven as Superhuman is. The emails cannot be changed and nothing is sent
+// Mail (design/v1, "Mail", and Dom's notes after testing it): email exchanges, Niv's own and the Hall of Fame's
+// (data/mail.ts: the Human Studio's forty-six, since 23 Dec), in a window that looks and is driven as Superhuman is. The emails cannot be changed and nothing is sent
 // from here; what a visitor can do is what is theirs to do with them: mark one done (it goes to Done, in the
 // bar), star it, mark it unread, share it (a link that opens it on this site), search, and compose (a new
 // message to Shrug, in Messages). Those are kept in their browser (src/os/mail.ts).
@@ -50,14 +50,14 @@ interface Command {
 }
 
 const nothing = (done: string): Does => ({ says: `Not here. Nothing is ${done}.` })
-const elsewhere: Does = { says: 'There is the inbox, Done and Starred here: twenty exchanges that led to something.' }
+const elsewhere: Does = { says: 'There is the inbox, Done and Starred here.' }
 
 const COMMANDS: Command[] = [
   { id: 'zero', name: 'Achieve Inbox Zero', keys: ['⌘', '⇧', 'E'], when: ['mod+shift+e'], group: 'Find and ask', does: 'zero' },
   { id: 'inbox', name: 'Go to Inbox', keys: ['G', 'I'], when: ['g i'], group: 'Move about', does: 'inbox' },
   { id: 'reply', name: 'Reply to Shrug', keys: ['R'], when: ['r'], group: 'In a conversation', does: 'reply' },
   { id: 'led', name: 'Open what this led to', keys: ['O'], when: [], group: 'In a conversation', does: 'led' },
-  { id: 'search', name: 'Search all twenty', keys: ['/'], when: ['/'], group: 'Find and ask', does: 'search' },
+  { id: 'search', name: 'Search Mail', keys: ['/'], when: ['/'], group: 'Find and ask', does: 'search' },
   { id: 'shortcuts', name: 'Show keyboard shortcuts', keys: ['?'], when: ['?', 'mod+/'], group: 'Find and ask', does: 'shortcuts' },
   { id: 'command', name: 'Command', keys: ['⌘', 'K'], when: ['mod+k'], group: 'Find and ask', does: 'command' },
   { id: 'next', name: 'Next conversation', keys: ['J'], when: ['j', 'ArrowDown'], group: 'Move about', does: 'next' },
@@ -73,7 +73,7 @@ const COMMANDS: Command[] = [
   { id: 'expand', name: 'Expand all messages', keys: ['⇧', 'O'], when: ['shift+o'], group: 'In a conversation', does: 'expand' },
   { id: 'reply-all', name: 'Reply to Shrug', keys: ['↵'], when: [], group: 'In a conversation', does: 'reply' },
   { id: 'undo', name: 'Undo', keys: ['Z'], when: ['z'], group: 'Find and ask', does: 'undo' },
-  // ---- what a visitor can do with the twenty: kept in their own browser
+  // ---- what a visitor can do with the exchanges: kept in their own browser
   { id: 'done', name: 'Mark Done', keys: ['E'], when: ['e'], group: 'Yours to do', does: 'done' },
   { id: 'not-done', name: 'Mark Not Done', keys: ['⇧', 'E'], when: ['shift+e'], group: 'Yours to do', does: 'not-done' },
   { id: 'star', name: 'Star', keys: ['S'], when: ['s'], group: 'Yours to do', does: 'star' },
@@ -113,7 +113,7 @@ const COMMANDS: Command[] = [
 /** What the palette opens on: the five things there are to do (Dom's list). */
 const FIRST = ['done', 'star', 'unread', 'search', 'compose']
 
-/** `?mail=open` in the demo's address: none of the twenty is locked, so that what the inbox itself does can be
+/** `?mail=open` in the demo's address: none is locked, so that what the inbox itself does can be
  *  gone through by someone not logged in (tests/checks/mail.cjs). The site with real accounts takes no notice. */
 const ALL_OPEN = DEMO && typeof window !== 'undefined' && /[?&]mail=open\b/.test(window.location.search)
 const GROUPS: Command['group'][] = ['Move about', 'In a conversation', 'Yours to do', 'Find and ask', 'Not here']
@@ -134,14 +134,29 @@ const MONTH_LONG = new Intl.DateTimeFormat('en-US', { month: 'long' })
 const noon = (date: string) => new Date(`${date.slice(0, 10)}T12:00:00`)
 /** A day as Superhuman's list writes one on a Mac set to the United States, month first: NOV 18. */
 const dayOf = (date: string) => `${MONTH.format(noon(date)).toUpperCase()} ${noon(date).getDate()}`
-/** The heading a day's exchanges are listed under: the last week, the rest of this month, then a month at a time. */
+/** A day with its year, where it is not this year's: SEP 22, 2007. What an email in a conversation is dated by,
+ * where it does not say when in its own words. */
+const dayAndYear = (date: string, now = new Date()) => (noon(date).getFullYear() === now.getFullYear() ? dayOf(date) : `${dayOf(date)}, ${noon(date).getFullYear()}`)
+/** The day on an exchange's row. Its year is the heading it is under (groupOf), so the row has the day alone:
+ * SEP 22; and the month alone, where no more is known of it (data/mail.ts, `when`: "Feb 2022" is FEB). */
+const rowDay = (x: Exchange) => (x.when ? x.when.replace(/,? \d{4}$/, '').toUpperCase() : dayOf(x.date))
+/** When an email was sent, as a conversation heads it: in its own words where it has them (which may be none: then
+ * nothing is said), or its day. */
+const sentOf = (email: Exchange['emails'][number]) => email.when ?? dayAndYear(email.at)
+/** The heading a day's exchanges are listed under: the last week, the rest of this month, then a month at a time;
+ * and a year at a time for the years before this one (the Hall of Fame's go back to 1985). */
 function groupOf(date: string, now = new Date()): string {
   const day = noon(date)
   const ago = (now.getTime() - day.getTime()) / 86_400_000
   if (ago >= 0 && ago < 8) return 'Last 7 days'
   if (day.getFullYear() === now.getFullYear() && day.getMonth() === now.getMonth()) return 'Earlier this month'
-  return day.getFullYear() === now.getFullYear() ? MONTH_LONG.format(day) : `${MONTH_LONG.format(day)} ${day.getFullYear()}`
+  return day.getFullYear() === now.getFullYear() ? MONTH_LONG.format(day) : String(day.getFullYear())
 }
+/** What a search looks through, of an exchange that is theirs to read: who was in it, what it is about, and every word of it. */
+const wordsOf = (x: Exchange) => [x.first, x.ledTo ?? '', ...x.people.map((person) => person.name), ...x.emails.flatMap((email) => [email.from, email.to, ...email.body])]
+
+/** Names in a row, as a sentence has them: "Greg Brockman and Ilya Sutskever". */
+const LIST = new Intl.ListFormat('en-US', { style: 'long', type: 'conjunction' })
 
 const K = ({ children }: { children: ReactNode }) => <kbd className="k">{children}</kbd>
 const Keys = ({ keys }: { keys: string[] }) => (
@@ -232,7 +247,7 @@ function MailToday() {
   const setSplit = pickSplit
   const [query, setQuery] = useState<string | null>(null)
   const [at, setAt] = useState(0)
-  // Which conversation is open, and what has been done with the twenty, are kept where the desk can reach
+  // Which conversation is open, and what has been done with the exchanges, are kept where the desk can reach
   // them (src/os/mail.ts): the address says which is open, and a link that names one opens it
   const { open, done, starred, unread } = useStore(mail, (s) => s)
   const setOpen = openExchange
@@ -271,17 +286,30 @@ function MailToday() {
   const q = (query ?? '').trim().toLowerCase()
   /** Which split an exchange is under: Done once it is marked done (it has left the inbox), Starred if it is starred, or its own. */
   const under = (x: Exchange, id: Split) => (id === 'done' ? done.includes(x.id) : id === 'starred' ? starred.includes(x.id) : !done.includes(x.id) && (id === 'all' || x.shelf === id))
-  // Some of the twenty are for someone logged in (data/mail.ts, `locked`). To anyone else one of those is a
+  // An exchange can be for someone logged in (data/mail.ts, `locked`). To anyone else one of those is a
   // row with a lock on it: who it was from and its subject, and none of what it says. Opened, it asks them to
   // log in, and is there to read once they have.
   const member = useStore(account, (s) => s.status === 'member')
   // (on the live site, an exchange that is still a placeholder is Shrug's team's alone to see: os/held.ts)
   const team = useStore(account, isTeam)
   const exchanges = useMemo(() => readable(team), [team])
+  /** What a search is offered before anything is typed: the tags most of the exchanges carry, and the people most
+   * of them are with. They are read from the exchanges themselves, so they are never words that find nothing. */
+  const tips = useMemo(() => {
+    const most = (values: string[]) => [...new Set(values)].map((value) => [value, values.filter((other) => other === value).length] as const).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([value]) => value)
+    const led = most(exchanges.flatMap((x) => (x.led ? [x.led] : [])))
+    const topics = most(exchanges.flatMap((x) => (!x.led && x.topic ? [x.topic] : [])))
+    const people = most(exchanges.flatMap((x) => x.people.map((person) => person.name)))
+    return [
+      ...led.map((tag) => [tag.toLowerCase(), `led to ${/^[aeiou]/i.test(tag) ? 'an' : 'a'} ${tag.toLowerCase()}`] as const),
+      ...topics.map((tag) => [tag.toLowerCase(), `tagged ${tag.toLowerCase()}`] as const),
+      ...people.map((name) => [name.toLowerCase(), `with ${name}`] as const),
+    ].slice(0, 8)
+  }, [exchanges])
   const shut = (x: Exchange) => !!x.locked && !member && !ALL_OPEN
   const rows = useMemo(
-    // (a search looks through all twenty, wherever they are; and through no more of a locked one than its row shows)
-    () => exchanges.filter((x) => (q ? [x.from, x.subject, x.led ?? '', ...(shut(x) ? [] : [x.first, x.ledTo ?? ''])].some((text) => text.toLowerCase().includes(q)) : under(x, split))),
+    // (a search looks through every exchange, wherever it is, and every word of it; and through no more of a locked one than its row shows)
+    () => exchanges.filter((x) => (q ? [x.from, x.subject, x.led ?? '', x.topic ?? '', ...(shut(x) ? [] : wordsOf(x))].some((text) => text.toLowerCase().includes(q)) : under(x, split))),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [split, q, done, starred, member, exchanges],
   )
@@ -559,6 +587,10 @@ function MailToday() {
   const splitName = split === 'done' ? 'Done' : (splits.find((s) => s.id === split)?.label ?? 'All')
   /** Who the pane at the right is about: whoever the conversation open, or the row it is on, is from. */
   const about = thread ?? (swept.current ? rows.find((x) => x.id === rested) : undefined) ?? rows[cursor] ?? null
+  // (who its row names may be more than one person: "Palmer Luckey, Casey Neistat")
+  const aboutFrom = about ? about.from.split(/,\s*/) : []
+  const aboutOf = about?.people.find((person) => aboutFrom.includes(person.name) && person.of)?.of ?? ''
+  const aboutWith = about ? about.people.filter((person) => !aboutFrom.includes(person.name)).map((person) => person.name) : []
 
   // The title bar: one long pill, as a browser's tab would be, saying where this is
   const bar = (
@@ -603,7 +635,7 @@ function MailToday() {
       <button type="button" aria-label="New message to Shrug" onClick={() => run('compose')}>
         <SquarePen size={15} strokeWidth={1.7} aria-hidden />
       </button>
-      <button type="button" aria-label="Search all twenty" onClick={() => (setHint(true), run('search'))}>
+      <button type="button" aria-label="Search Mail" onClick={() => (setHint(true), run('search'))}>
         <Search size={15} strokeWidth={1.7} aria-hidden />
       </button>
     </span>
@@ -635,7 +667,7 @@ function MailToday() {
               </b>
               <span className="s">
                 {starred.includes(x.id) && <Star className="ml-star" size={12} strokeWidth={0} fill="currentColor" aria-label="Starred" role="img" />}
-                {x.led && <span className={`ml-chip ${x.led.toLowerCase()}`}>{x.led.toLowerCase()}</span>}
+                {x.led ? <span className={`ml-chip ${x.led.toLowerCase()}`}>{x.led.toLowerCase()}</span> : x.topic && <span className="ml-chip topic">{x.topic.toLowerCase()}</span>}
                 <em>
                   {shut(x) && <Lock className="ml-lock" size={11} strokeWidth={2.4} aria-label="Locked" role="img" />}
                   {x.subject}
@@ -654,7 +686,7 @@ function MailToday() {
                   </span>
                 </span>
               ) : (
-                <span className="d">{dayOf(x.date)}</span>
+                <span className="d">{rowDay(x)}</span>
               )}
             </li>
           )
@@ -691,19 +723,10 @@ function MailToday() {
         <>
           <h2>Tips</h2>
           <dl className="ml-tips">
-            {[
-              ['investment', 'led to an investment'],
-              ['intro', 'led to an intro'],
-              ['hire', 'led to a hire'],
-              ['drop', 'led to a drop'],
-              ['founder', 'from a founder'],
-              ['investor', 'from an investor'],
-              ['seed round', 'subject contains "seed round"'],
-              ['thank-you', 'subject contains "thank-you"'],
-            ].map(([term, means]) => (
+            {tips.map(([term, means]) => (
               <div key={term}>
                 <dt>
-                  <button type="button" onClick={() => (setQuery(term!), setAt(0))}>
+                  <button type="button" onClick={() => (setQuery(term), setAt(0))}>
                     {term}
                   </button>
                 </dt>
@@ -723,8 +746,9 @@ function MailToday() {
               </svg>
             </span>
             <span>
-              <b>{about.people.find((person) => person.name === about.from)?.of ?? about.people[about.people.length - 1]?.of}</b>
-              <small>With {about.people.filter((person) => person.name !== about.from).map((person) => person.name).join(' and ')}</small>
+              {/* (where the people it is from are from, if that is said; and who else was in it, if anyone) */}
+              {aboutOf && <b>{aboutOf}</b>}
+              {aboutWith.length > 0 && <small>With {LIST.format(aboutWith)}</small>}
             </span>
           </div>
           {about.led && (
@@ -740,7 +764,10 @@ function MailToday() {
             Mail
           </h3>
           <ul className="ml-more">
-            {exchanges.filter((x) => x.shelf === about.shelf && (about.led ? x.led === about.led : true) && x.id !== about.id)
+            {/* (more of its kind: of what it led to, or of its tag first, then the rest of its split) */}
+            {exchanges
+              .filter((x) => x.shelf === about.shelf && (about.led ? x.led === about.led : true) && x.id !== about.id)
+              .sort((a, b) => Number(!!about.topic && b.topic === about.topic) - Number(!!about.topic && a.topic === about.topic))
               .slice(0, 4)
               .map((x) => (
                 <li key={x.id}>
@@ -748,10 +775,12 @@ function MailToday() {
                 </li>
               ))}
           </ul>
-          <p className="ml-link">
-            <Link2 size={13} strokeWidth={1.7} aria-hidden />
-            <b>{about.people[1]?.of}</b>
-          </p>
+          {about.people[1]?.of && (
+            <p className="ml-link">
+              <Link2 size={13} strokeWidth={1.7} aria-hidden />
+              <b>{about.people[1].of}</b>
+            </p>
+          )}
         </>
       ) : (
         <h2>Mail</h2>
@@ -782,7 +811,7 @@ function MailToday() {
 
   return (
     <Window className={`app mailwin${zero ? ' zero' : ''}`} lightsSize="large" lead={bar} body={{ className: 'mailwin__body' }}>
-      <div ref={root} className="ml" data-zero={zero || undefined} data-autofocus tabIndex={0} role="application" aria-label="Mail: twenty exchanges that led to something. Press ? for its keys." onKeyDown={onKey} onPointerMove={onPointer}>
+      <div ref={root} className="ml" data-zero={zero || undefined} data-autofocus tabIndex={0} role="application" aria-label="Mail: Niv’s emails and the Hall of Fame. Press ? for its keys." onKeyDown={onKey} onPointerMove={onPointer}>
         {zero && <img className="ml-photo" src="/wallpapers/lagoon.webp" alt="" />}
         {zero ? (
           <div className="ml-main ml-zero">
@@ -857,7 +886,7 @@ function MailToday() {
           <div className="ml-main ml-finding">
             <header className="ml-top">
               <label className="ml-search">
-                <span className="sr-only">Search all twenty</span>
+                <span className="sr-only">Search Mail</span>
                 <input
                   autoFocus
                   type="text"
@@ -985,7 +1014,7 @@ function Thread({ x, message, unfolded, lit, done, starred, onFold, onBack, onRe
               <button key={i} type="button" className="ml-msg fold" data-email={i} data-at={i === message || undefined} aria-expanded={false} onClick={() => onFold(i)}>
                 <b>{email.from}</b>
                 <span>{email.body[0]}</span>
-                <time>{dayOf(email.at)}</time>
+                <time>{sentOf(email)}</time>
                 <i className="sr-only">. Open this email</i>
               </button>
             ) : (
@@ -993,15 +1022,13 @@ function Thread({ x, message, unfolded, lit, done, starred, onFold, onBack, onRe
                 {/* (its head is the way to close it again: pressed, the email is its one line) */}
                 <header>
                   <button type="button" className="ml-fold" aria-expanded onClick={() => onFold(i)}>
-                    <b>
-                      {email.from} to {email.to}
-                    </b>
+                    <b>{email.to ? `${email.from} to ${email.to}` : email.from}</b>
                     <i className="sr-only">. Close this email</i>
                   </button>
                   <button type="button" className="ml-mini" aria-label="Reply to Shrug" data-tip="Reply" data-keys="R" onClick={onReply}>
                     <Reply size={14} strokeWidth={1.6} aria-hidden />
                   </button>
-                  <time>{dayOf(email.at)}</time>
+                  <time>{sentOf(email)}</time>
                 </header>
                 {email.body.map((paragraph, n) => (
                   <p key={n}>{paragraph}</p>
