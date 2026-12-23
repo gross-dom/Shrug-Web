@@ -17,8 +17,9 @@ const base = process.argv[2] || 'http://127.0.0.1:5173/'
   const ctx = await browser.newContext({ viewport: { width: 393, height: 760 }, hasTouch: true, isMobile: true, reducedMotion: 'reduce' })
   // (Apple's script for its Apple Pay button is the checks' stand-in for it, and is never fetched from Apple: lib.cjs, `applePay`)
   await require('./lib.cjs').applePay(ctx)
-  // (Mail's lock takes the checks' own password, never the site's: lib.cjs, MAIL_LOCK)
-  await ctx.addInitScript((hash) => { window.__shrugMailLock = { hash } }, require('./lib.cjs').MAIL_LOCK.hash)
+  // (Mail's lock takes the checks' own password, never the site's, and the exchanges the checks have for someone logged
+  // in: lib.cjs, MAIL_LOCK and MAIL_LOCKED)
+  await ctx.addInitScript(([hash, locked]) => { window.__shrugMailLock = { hash, locked } }, [require('./lib.cjs').MAIL_LOCK.hash, require('./lib.cjs').MAIL_LOCKED])
   const page = await ctx.newPage()
   const errors = []
   page.on('pageerror', (e) => errors.push(String(e)))
@@ -90,9 +91,10 @@ const base = process.argv[2] || 'http://127.0.0.1:5173/'
   await at('mail', []); await sleep(500); await run('mail: locked')
   await must('mail: a wrong password', async () => { await top().locator('.mlp-gate__field input').fill('not-it', { timeout: 8000 }); await page.keyboard.press('Enter'); await sleep(700) }); await run('mail: a wrong password')
   await must('mail: unlocked', async () => { await top().locator('.mlp-gate__field input').fill(require('./lib.cjs').MAIL_LOCK.password, { timeout: 8000 }); await page.keyboard.press('Enter'); await sleep(1000) }); await run('mail: the list')
-  await at('mail', ['m:exchange-2']); await sleep(500); await run('mail: a conversation')
-  await at('mail', ['m:exchange-1']); await sleep(500); await run('mail: one for someone logged in')
-  await at('mail', ['m:exchange-1'], 'login'); await sleep(700); await run('mail: log in, over it')
+  // (an exchange Mail does not have comes up as the list, so each is seen to be there first; letter9 has four emails)
+  await at('mail', ['m:letter9']); await sleep(500); await must('mail: a conversation', () => top().locator('.mlp-email').nth(3).waitFor({ timeout: 8000 })); await run('mail: a conversation')
+  await at('mail', ['m:letter71']); await sleep(500); await must('mail: one for someone logged in', () => top().locator('.mlp-shut__go').waitFor({ timeout: 8000 })); await run('mail: one for someone logged in')
+  await at('mail', ['m:letter71'], 'login'); await sleep(700); await run('mail: log in, over it')
   await at('mail', []); await sleep(400)
   // A chair, which a visitor is shown at its MSRP and can buy (Dom, 1 Dec): checkout's tray, over its studio
   await at('workspace', ['studio']); await sleep(900)
