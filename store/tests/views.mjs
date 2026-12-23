@@ -88,6 +88,21 @@ check('a view that finds nothing, and no view at one address at a public mailbox
 got = V.tailor(shelves, 'foundersfund.com', view({ name: 'Founders Fund', colours: ['#000000'], words: ['Peter Thiel'], picks: ['book-cafe', 'art-rocket-museum', 'chair-supersonic', 'not-in-the-store', 'art-garden'] }))
 check('what was picked by hand comes before what was matched, in the order picked: a piece picked in one of the ways it is made is the piece, and what the store no longer has is passed over', same(got, { name: 'Founders Fund', chairs: ['chair-supersonic', 'chair-matte-black'], art: ['art-rocket-acrylic', 'art-garden'], books: ['book-cafe', 'zero-to-one', 'book-thiel'] }), JSON.stringify(got))
 check('a list is given with what is first first, in that order, and the rest after it as it was', same(V.firstOf(books, ['book-thiel', 'not-there', 'zero-to-one']).map((book) => book.id), ['book-thiel', 'zero-to-one', 'book-shrug', 'book-hardware', 'book-cafe']) && same(V.firstOf(books, null), books) && same(V.firstOf(books, []), books))
+// (Dom, 23 Dec, of the order a whitelist entry sets: "Apply in stores")
+{
+  const view = { name: 'Founders Fund', chairs: ['chair-supersonic'], art: [art[2].id], books: ['zero-to-one', 'book-thiel'] }
+  const ids = (things) => things.map((thing) => thing.id)
+  const rest = (things, first) => things.filter((thing) => !first.includes(thing.id))
+  check(
+    'a store’s shelf is given with what is tailored to whoever is looking first, each store its own (chairs, art, books), the rest after it as it was and nothing taken away; with no view, as it was',
+    same(ids(V.shelfFirst(books, view)), ['zero-to-one', 'book-thiel', ...ids(rest(books, view.books))]) &&
+      same(ids(V.shelfFirst(chairs, view)), ['chair-supersonic', ...ids(rest(chairs, view.chairs))]) &&
+      same(ids(V.shelfFirst(art, view)), [art[2].id, ...ids(rest(art, view.art))]) &&
+      V.shelfFirst(shelves, view).length === shelves.length &&
+      same(V.shelfFirst(books, null), books) &&
+      same(V.shelfFirst(books, undefined), books),
+  )
+}
 
 // ---- The stand-in
 const now = Date.now()

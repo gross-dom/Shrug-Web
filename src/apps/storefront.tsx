@@ -7,7 +7,7 @@ import { account, askLogIn, refreshAccount } from '../os/account'
 import type { AppId } from '../os/apps'
 import { launchApp } from '../os/launch'
 import { openProfile } from './Profile'
-import { checkingOut, lastAnswer, loadShop, looked } from '../os/shop'
+import { checkingOut, lastAnswer, loadShop, looked, tailoredNow, useTailored } from '../os/shop'
 import { useStore } from '../os/store'
 import { focusApp, wm } from '../os/wm'
 import { forWhom, giveAddress, lookAs } from '../os/forwhom'
@@ -113,6 +113,9 @@ const desk: Desk = {
   },
   // (what the desk already has of the store: a frame's pages are first drawn from it, and ask again themselves)
   had: () => lastAnswer(),
+  // (and what is put first for whoever is looking, which only the desk knows: os/shop.ts. Each frame is told
+  // again when it changes, below)
+  tailored: () => tailoredNow(),
 }
 if (typeof window !== 'undefined') (window as Window & { shrugDesk?: Desk }).shrugDesk = desk
 
@@ -197,6 +200,13 @@ export const StoreFrame = forwardRef<FrameHandle, { room: Room; title: string; f
     useEffect(() => {
       if (dress) inside()?.shrugStore?.dress?.(dress)
     }, [dress?.face, dress?.look, dress?.per]) // eslint-disable-line react-hooks/exhaustive-deps
+    // (and so with what is put first for whoever is looking, `desk.tailored`: an address given to .VIP, a log-in,
+    // or the whitelist changed in Settings. Dom, 23 Dec: "Apply in stores")
+    const view = useTailored()
+    const viewKey = JSON.stringify(view)
+    useEffect(() => {
+      inside()?.shrugStore?.tailor?.(view)
+    }, [viewKey]) // eslint-disable-line react-hooks/exhaustive-deps
 
     // Each page the frame comes to: which it is, and what the window needs of it. A press inside the frame is a
     // press on this window, and anything done in there keeps the screen saver away

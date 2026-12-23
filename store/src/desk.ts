@@ -1,4 +1,5 @@
 import type { Shelf } from '../shared/rules'
+import type { Tailored } from '../shared/views'
 import type { StoreAnswer } from './backend'
 import type { CartStep, Pricing } from './Cart'
 
@@ -55,6 +56,11 @@ export interface Desk {
    * the desk already knew (Dom, 8 Dec: "Improve loading time and loading state for Own app"). None where the desk
    * has had no answer yet, or had it for somebody else. */
   had?(): StoreAnswer | null
+  /** What the stores put first for whoever is looking (shared/views.ts): the order their company's whitelist entry
+   * sets, by the address they are logged in with or the one they gave .VIP. The desk is the one that knows it:
+   * these pages ask the store without an address given to .VIP, and the demo's whitelist is the desk's own. Asked
+   * as these pages are drawn; told again whenever it changes (`StoreInWindow.tailor`). Dom, 23 Dec: "Apply in stores". */
+  tailored?(): Tailored | null
   /** What .VIP's cart is priced by, besides whoever pays (Cart.tsx, `Pricing`): the address .VIP is viewing as and
    * the code given to its "Email or Code" (Dom, 8 Dec: "If you do this on the cart page, it will automatically change
    * the prices"), followed as they change. */
@@ -126,6 +132,8 @@ export interface StoreInWindow {
   go(place: { section: 'store' | 'yours'; product: string | null }): void
   /** Whoever is logged in has changed, or what they have: ask the server again. */
   reload(): void
+  /** What is put first for whoever is looking has changed (`Desk.tailored`): the shelf is drawn in that order. */
+  tailor?(view: Tailored | null): void
   /** Draw these pages in a color (Workspace's: a chair's own), or as they come. */
   tint(color: string | null): void
 }

@@ -1,7 +1,7 @@
 import { soldAs, type Sold } from '../../store/shared/events'
 import { LIBRARY, onShelf, POINTS, priceFor, type Listing, type Order, type Price, type Product, type Shelf, type Update, type Viewer } from '../../store/shared/rules'
 import { server, shopOf, type Backend, type Shop as StoreShop, type StoreAnswer, type Who } from '../../store/src/backend'
-import type { Tailored } from '../../store/shared/views'
+import { shelfFirst, type Tailored } from '../../store/shared/views'
 import { createContext, useContext } from 'react'
 import { account, storeBeingTold, storeTold } from './account'
 import { demoTailored } from './demo-domains'
@@ -206,12 +206,14 @@ export function retailor() {
 export const ShopSource = createContext<{ store: Store<Shop>; as: string } | null>(null)
 const useSource = () => useContext(ShopSource)?.store ?? shop
 
-/** What one of the three stores sells, of what whoever is asking is shown; null until the store has answered. */
+/** What one of the three stores sells, of what whoever is asking is shown, in the order they are shown it; null
+ * until the store has answered. */
 export function useShelf(shelf: Shelf): { products: Product[]; orders: Order[]; visiting: boolean; down: boolean } | null {
   const now = useStore(useSource(), (s) => s)
   if (now.status === 'loading') return null
   if (now.status === 'down') return { products: [], orders: [], visiting: true, down: true }
-  return { products: onShelf(now.products, shelf), orders: now.orders, visiting: now.visiting, down: false }
+  // (with what is tailored to whoever is looking first: the order their company's whitelist entry sets. Dom, 23 Dec)
+  return { products: shelfFirst(onShelf(now.products, shelf), now.view), orders: now.orders, visiting: now.visiting, down: false }
 }
 
 /** The whole of the store's answer, in the shape its own pages are drawn from (a visitor is a member who is
@@ -251,9 +253,14 @@ export function useSettled(from?: { store: Store<Shop>; as: string } | null): bo
  * in with, or the one they gave My VIP (or the one someone logged in looks at it as). */
 export const useListing = (): Listing | null => useStore(useSource(), (s) => (s.status === 'ready' ? s.listing : null))
 
-/** What .VIP puts first for whoever is looking (store/shared/views.ts): the chairs, the art and the books, by
+/** What the stores put first for whoever is looking (store/shared/views.ts): the chairs, the art and the books, by
  * their ids, where their address is on the whitelist and its view puts anything first; or nothing. */
 export const useTailored = (): Tailored | null => useStore(useSource(), (s) => (s.status === 'ready' ? s.view : null))
+/** The same, asked once: what the desk hands the store's pages in a frame (apps/storefront.tsx). */
+export const tailoredNow = (): Tailored | null => {
+  const now = shop.get()
+  return now.status === 'ready' ? now.view : null
+}
 
 /** A product's photographs live with the store's pages. */
 export const PICTURES = '/vip/store/'

@@ -109,8 +109,10 @@ const BUILT: Paints = { priority: PAINTS, secondary: MORE, all: ALL_PAINTS }
 const slug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
 
 /** The colours as WS shows them, from the store's chairs in their order (`products`: the shelf as the store sent
- * it). With none, as the site was built. */
-export function paintsOf(products: readonly Chair[] | null | undefined): Paints {
+ * it). With none, as the site was built. `lead`: the chairs put first for whoever is looking, by their ids (their
+ * company's colours: store/shared/views.ts). They are among the colours the studio opens on, whichever group
+ * their rows are in, and come first there as the shelf has them first; nothing else moves. */
+export function paintsOf(products: readonly Chair[] | null | undefined, lead?: readonly string[] | null): Paints {
   const chairs = (products ?? []).filter((product) => (product.kind ?? 'Chair') === 'Chair')
   if (!chairs.length) return BUILT
   const groups: Record<Group, Paint[]> = { Priority: [], Secondary: [] }
@@ -123,7 +125,7 @@ export function paintsOf(products: readonly Chair[] | null | undefined): Paints 
     const paint = built ?? made
     if (!paint || seen.has(paint.id)) continue
     seen.add(paint.id)
-    const group = groupIn(chair.section ?? '') ?? (built && PAINTS.includes(built) ? 'Priority' : 'Secondary')
+    const group = lead?.includes(chair.id) ? 'Priority' : (groupIn(chair.section ?? '') ?? (built && PAINTS.includes(built) ? 'Priority' : 'Secondary'))
     groups[group].push({ ...paint, stock: chair.shipsIn ? 'order' : 'now', more: group === 'Secondary' || undefined })
   }
   for (const paint of ALL_PAINTS) {

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { fmtPoints, onShelf, pieces, POINTS, soldOut, waysOf, wayOf, type Product } from '../shared/rules'
+import { shelfFirst, type Tailored } from '../shared/views'
 import { CARD, DEMO, server, shopOf, type Backend, type Placed, type Shop, type StoreAnswer } from './backend'
 import { PointsMark, Wordmark } from './brand'
 import { demo, demoAddPoints, demoPick, demoReset, demoScene, demoSetScene, demoSignIn, PEOPLE, SCENES } from './demo'
@@ -374,6 +375,9 @@ export function App() {
   const [dress, setDress] = useState<Dress>(() => (ROOM && DESK?.dressOf?.(ROOM, SOLO ?? undefined)) || {})
   /** Points spent this visit, shown beside the balance. */
   const [spent, setSpent] = useState(0)
+  /** What the desk says is put first for whoever is looking (desk.ts, `tailored`): asked as the pages are first
+   * drawn, and told again whenever it changes. */
+  const [told, setTold] = useState<Tailored | null>(() => DESK?.tailored?.() ?? null)
 
   const load = useCallback(async () => {
     const got = await backend.store()
@@ -409,7 +413,9 @@ export function App() {
   useEffect(() => {
     if (!DESK) return
     const here = window as Window & { shrugStore?: StoreInWindow }
-    here.shrugStore = { go: (to) => mover.current({ section: ROOM === 'yours' || (to.section === 'yours' && !ROOM) ? 'yours' : 'store', product: to.product }), reload: load, tint, dress: setDress }
+    here.shrugStore = { go: (to) => mover.current({ section: ROOM === 'yours' || (to.section === 'yours' && !ROOM) ? 'yours' : 'store', product: to.product }), reload: load, tint, dress: setDress, tailor: setTold }
+    // (and asked once more now that the desk can tell it: what is put first may have come while these pages were being drawn)
+    setTold(DESK.tailored?.() ?? null)
     return () => {
       delete here.shrugStore
     }
@@ -442,9 +448,12 @@ export function App() {
     if (answer.status === 'member' || answer.status === 'visitor') wasIn.current = answer.status === 'member'
   }, [answer.status])
   const all = answer.status === 'member' ? answer : answer.status === 'visitor' ? shopOf(answer) : null
-  // What this window sells: its own shelf of what they are shown. (My VIP is drawn from everything: an order
-  // is of whatever it was, from whichever store)
-  const shop = all && { ...all, products: onShelf(all.products, SHELF) }
+  // What this window sells: its own shelf of what they are shown, with what is tailored to them first (shared/
+  // views.ts, `shelfFirst`: the order their company's whitelist entry sets. Dom, 23 Dec: "Apply in stores"). In a
+  // window of the desk it is the desk that says what that is; on a site of its own, the store's answer. (My VIP is
+  // drawn from everything: an order is of whatever it was, from whichever store)
+  const view = DESK ? told : answer.status === 'member' || answer.status === 'visitor' ? (answer.view ?? null) : null
+  const shop = all && { ...all, products: shelfFirst(onShelf(all.products, SHELF), view) }
   const product = shop && place.section === 'store' ? (shop.products.find((p) => p.id === place.product) ?? null) : null
   // (a slideshow of Own's Catalog: the way of the piece that can be bought now, whose pictures and price it shows)
   const showId = place.section === 'store' && place.product?.startsWith(SHOW) ? place.product.slice(SHOW.length) : null

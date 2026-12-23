@@ -28,10 +28,10 @@ const PIECE = pieceView('')
 // flat and whole, to the card's own edges and in the artwork's own shape (Dom, 30 Nov: "Use full image on the
 // view all ArtStore page. No renders out there"); its page is where the way is chosen.
 
-/** Own's pieces, in single file: the shelf itself, with what is said while it is on its way or not answering.
- * It is Own's front, and .VIP's Own part (MyVip.tsx): `onOpen` is what a piece pressed does there; `first` is the
- * pieces .VIP puts before the rest for whoever is looking (store/shared/views.ts), and `lead` what it puts before
- * them all, as items of the list (the chairs in their company's colours). */
+/** Own's pieces, in single file: the shelf itself, with what is said while it is on its way or not answering,
+ * in the order whoever is looking is shown it (os/shop.ts, `useShelf`: what is tailored to their company first).
+ * `onOpen` is what a piece pressed does; `first` and `lead` were .VIP's Own part's, while it had one: pieces to
+ * put before the rest, and items of the list to put before them all. */
 export function Pieces({ onOpen, first, lead }: { onOpen: (id: string) => void; first?: readonly string[]; lead?: ReactNode[] }) {
   const shelf = useShelf('art')
   const all = shelf?.products ?? []

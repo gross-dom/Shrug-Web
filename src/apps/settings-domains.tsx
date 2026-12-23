@@ -24,10 +24,11 @@ import { useStore } from '../os/store'
 // improve spacing below the title) + add functionality for specific email addresses"). An address's row is
 // that one person: it says "Investor" where a domain's says "Investors".
 //
-// And its VIEW of .VIP (Dom, 9 Dec: "Can you build the capability for specific views in the VIP app to work for
-// the whitelisted domains? Loosely there should be some logic to include chairs that match the brand colours,
-// artwork that's relevant to the team/members/company, and the same for books both ours and external"): under
-// the form's first box, "First in .VIP". Three things are typed: the company's name (read from the domain where
+// And its VIEW of the stores (Dom, 9 Dec: "Can you build the capability for specific views in the VIP app to work
+// for the whitelisted domains? Loosely there should be some logic to include chairs that match the brand colours,
+// artwork that's relevant to the team/members/company, and the same for books both ours and external"; and 23 Dec,
+// once .VIP had stopped showing products, of whether that order should be the stores': "Apply in stores"): under
+// the form's first box, "Shown First" ("First in .VIP" until then). Three things are typed: the company's name (read from the domain where
 // it is left empty), its brand colours as hex, and keywords. Under them is what that puts first for its people,
 // as the store's one rule works it out from what the store holds now (store/shared/views.ts, `tailor`): each
 // thing with why it is there (its brand colour, a word found, or picked). "Add Product…" picks one by hand, which
@@ -268,7 +269,7 @@ export function DomainPane({ open, back }: { open: DomainOpen; back: () => void 
       )}
       <header className="sets-items__head sets-view__head">
         <h3 id={`${label}-view`} className="sets-sub">
-          First in .VIP
+          Shown First
         </h3>
       </header>
       <div className="sets-box" data-sets-view>
@@ -314,7 +315,7 @@ export function DomainPane({ open, back }: { open: DomainOpen; back: () => void 
           </span>
         </div>
       </div>
-      <div className="sets-box sets-view__first" role="list" aria-label={company ? `First in .VIP for ${company}` : 'First in .VIP'} data-sets-view-first>
+      <div className="sets-box sets-view__first" role="list" aria-label={company ? `Shown first for ${company}` : 'Shown first'} data-sets-view-first>
         {firstThings.map((product) => {
           const pick = pickedAs(product)
           const colour = product.kind === 'Chair' ? colorOfChair(product) : null
@@ -365,7 +366,7 @@ export function DomainPane({ open, back }: { open: DomainOpen; back: () => void 
         </div>
       </div>
       <p className="sets-note" data-sets-view-note>
-        {one ? 'This person sees' : 'Its people see'} these first in .VIP: chairs nearest the brand colours, and art and books that mention the company or a keyword.
+        {one ? 'This person sees' : 'Its people see'} these first in WS, Own and Read: chairs nearest the brand colours, and art and books that mention the company or a keyword.
       </p>
       <div className="sets-prod__foot">
         <span className="sets-prod__said" data-sets-domain-said={said ? (said.bad ? 'bad' : 'ok') : undefined} role={said?.bad ? 'alert' : 'status'}>

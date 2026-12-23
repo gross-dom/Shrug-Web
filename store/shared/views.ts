@@ -44,8 +44,9 @@ export const MOST_WORDS = 24
 export const MOST_WORD = 40
 export const MOST_PICKS = 24
 
-/** What .VIP puts first for someone, as the store says it with its answer: who it is tailored to, and the ids of
- * the chairs, the art and the books to put first, each in its order. */
+/** What the stores put first for someone (WS its chairs, Own its art, Read its books: `shelfFirst`, below), as the
+ * store says it with its answer: who it is tailored to, and the ids of the chairs, the art and the books to put
+ * first, each in its order. (It was .VIP's until .VIP stopped showing products, 8 Dec.) */
 export interface Tailored {
   /** Who it is for: "Anduril". */
   name: string
@@ -238,3 +239,10 @@ export const firstOf = <P extends { id: string }>(things: readonly P[], ids: rea
   const first = ids.flatMap((id) => things.find((thing) => thing.id === id) ?? [])
   return [...first, ...things.filter((thing) => !first.includes(thing))]
 }
+
+/** A store's shelf as whoever is looking is shown it (Dom, 23 Dec, of the order a whitelist entry sets: "Apply in
+ * stores"): what is tailored to them first, the chairs in WS, the art in Own and the books in Read, and the rest
+ * after it as the store sent it. Nothing is taken away, and with no view the shelf is as it was. (A piece of art
+ * is tailored by the way it is shown as, `tailor` above, so the piece is what comes first: store/shared/rules.ts,
+ * `pieces`.) */
+export const shelfFirst = <P extends { id: string }>(products: readonly P[], view: Tailored | null | undefined): P[] => firstOf(products, view ? [...view.chairs, ...view.art, ...view.books] : null)

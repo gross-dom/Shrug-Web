@@ -4,7 +4,7 @@ import type { Finish } from '../../../store/shared/colors'
 import { TEMPLATED } from '../../data/site'
 import { MAKING, OWNERS, paintsOf, type Paint, type Paints } from '../../data/workspace'
 import { prefersReducedMotion } from '../../os/dom'
-import { useShelf } from '../../os/shop'
+import { useShelf, useTailored } from '../../os/shop'
 import type { Stage } from './stage'
 import { ChairStill } from './Still'
 
@@ -19,8 +19,11 @@ export function usePaints(): Paints {
   const shelf = useShelf('chairs')
   // (the shelf is drawn afresh each time: the colours are worked out again only when what they are read from changes)
   const chairs = shelf?.products.map(({ id, name, kind, section, shipsIn, colour, finish }) => ({ id, name, kind, section, shipsIn, colour, finish }))
-  const key = JSON.stringify(chairs ?? null)
-  return useMemo(() => paintsOf(chairs), [key]) // eslint-disable-line react-hooks/exhaustive-deps
+  // (and the chairs in the colours of whoever is looking's company, which the shelf has first, are among the
+  // colours it opens on: Dom, 23 Dec, "Apply in stores")
+  const lead = useTailored()?.chairs ?? null
+  const key = JSON.stringify([chairs ?? null, lead])
+  return useMemo(() => paintsOf(chairs, lead), [key]) // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 /** A color as the studio holds it. */
