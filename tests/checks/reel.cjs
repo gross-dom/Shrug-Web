@@ -201,6 +201,9 @@ const round = async (p) => {
   check('as the clip ends, one of Wallpapers\' pictures is faded in over it: the one fetched ahead, drawn whole', one && s.kind === 'picture' && s.drawn && s.pictures.includes(ahead[0]), JSON.stringify({ key: s.key, pictures: s.pictures, ahead }))
   const two = await until(p, `^wall:(?!${picture1.slice(5).replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}$)`, 8000)
   const picture2 = await keyOf(p)
+  // (the sampler above looks every 50 ms: read straight away, the turn just seen may not be among its turns yet, and
+  // the picture's stay then had no end to be measured to. It did so on 23 Dec, twice running)
+  await p.waitForTimeout(150)
   const turns = await p.evaluate(() => window.__turns)
   const n1 = turns.findIndex((t) => t.key === picture1)
   const stayed = n1 >= 0 && turns[n1 + 1] ? (turns[n1 + 1].at - turns[n1].at) / 1000 : -1
