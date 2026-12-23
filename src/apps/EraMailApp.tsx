@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 // (2002's Mail has Niv's exchanges in its mailboxes by what they led to, as the splits were until 2 Dec: that year is paused)
-import { ERA_BOXES as SPLITS, NIV as EXCHANGES, type Exchange, type Led } from '../data/mail'
+import { ERA_BOXES as SPLITS, ERA_EXCHANGES as EXCHANGES, type Exchange, type Led } from '../data/mail'
 import { Window } from '../kit/window'
 import { ACCOUNT_DEMO, account, askLogIn } from '../os/account'
 import { barSays, setEra } from '../os/era'
