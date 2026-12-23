@@ -109,14 +109,18 @@ const BUILT: Paints = { priority: PAINTS, secondary: MORE, all: ALL_PAINTS }
 const slug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
 
 /** The colours as WS shows them, from the store's chairs in their order (`products`: the shelf as the store sent
- * it). With none, as the site was built. `lead`: the chairs put first for whoever is looking, by their ids (their
- * company's colours: store/shared/views.ts). They are among the colours the studio opens on, whichever group
- * their rows are in, and come first there as the shelf has them first; nothing else moves. */
+ * it). With none, as the site was built. `lead`: the chairs put first for whoever is looking, by their ids and in
+ * their order (their company's colours: store/shared/views.ts; Dom, 23 Dec, "Apply in stores"). They are the first
+ * of the colours the studio opens on, whichever group their rows are in. It opens on as many as it always does
+ * (Dom, 27 Nov: "only the first 8 colours in the studio on load"; its row is drawn for that many): for each one
+ * brought in from the more, the last of the usual ones goes to the head of the more. Nothing is taken away. */
 export function paintsOf(products: readonly Chair[] | null | undefined, lead?: readonly string[] | null): Paints {
   const chairs = (products ?? []).filter((product) => (product.kind ?? 'Chair') === 'Chair')
   if (!chairs.length) return BUILT
   const groups: Record<Group, Paint[]> = { Priority: [], Secondary: [] }
   const seen = new Set<string>()
+  /** The colour each of the store's chairs is in, by the chair's id. */
+  const painted = new Map<string, string>()
   for (const chair of chairs) {
     const built = ALL_PAINTS.find((paint) => paint.product === chair.id) ?? ALL_PAINTS.find((paint) => paint.id === paintIdOf(chair.name))
     const name = chair.name.replace(/^workspace\s*,?\s*/i, '').trim()
@@ -125,15 +129,24 @@ export function paintsOf(products: readonly Chair[] | null | undefined, lead?: r
     const paint = built ?? made
     if (!paint || seen.has(paint.id)) continue
     seen.add(paint.id)
-    const group = lead?.includes(chair.id) ? 'Priority' : (groupIn(chair.section ?? '') ?? (built && PAINTS.includes(built) ? 'Priority' : 'Secondary'))
+    const group = groupIn(chair.section ?? '') ?? (built && PAINTS.includes(built) ? 'Priority' : 'Secondary')
     groups[group].push({ ...paint, stock: chair.shipsIn ? 'order' : 'now', more: group === 'Secondary' || undefined })
+    painted.set(chair.id, paint.id)
   }
   for (const paint of ALL_PAINTS) {
     if (seen.has(paint.id)) continue
     const group = PAINTS.includes(paint) ? 'Priority' : 'Secondary'
     groups[group].push({ ...paint, more: group === 'Secondary' || undefined })
   }
-  return { priority: groups.Priority, secondary: groups.Secondary, all: [...groups.Priority, ...groups.Secondary] }
+  const led = [...new Set((lead ?? []).flatMap((id) => painted.get(id) ?? []))]
+  if (!led.length) return { priority: groups.Priority, secondary: groups.Secondary, all: [...groups.Priority, ...groups.Secondary] }
+  const every = [...groups.Priority, ...groups.Secondary]
+  const first = led.flatMap((id) => every.find((paint) => paint.id === id) ?? [])
+  const ahead = [...first, ...groups.Priority.filter((paint) => !led.includes(paint.id))]
+  const opens = groups.Priority.length
+  const priority = ahead.slice(0, opens).map((paint) => ({ ...paint, more: undefined }))
+  const secondary = [...ahead.slice(opens), ...groups.Secondary.filter((paint) => !led.includes(paint.id))].map((paint) => ({ ...paint, more: true }))
+  return { priority, secondary, all: [...priority, ...secondary] }
 }
 
 /** The store's chair in a color: by the demo's id, or by its name. */

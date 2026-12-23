@@ -19,8 +19,8 @@ export function usePaints(): Paints {
   const shelf = useShelf('chairs')
   // (the shelf is drawn afresh each time: the colours are worked out again only when what they are read from changes)
   const chairs = shelf?.products.map(({ id, name, kind, section, shipsIn, colour, finish }) => ({ id, name, kind, section, shipsIn, colour, finish }))
-  // (and the chairs in the colours of whoever is looking's company, which the shelf has first, are among the
-  // colours it opens on: Dom, 23 Dec, "Apply in stores")
+  // (and the chairs in the colours of whoever is looking's company are the first of the colours it opens on: Dom,
+  // 23 Dec, "Apply in stores")
   const lead = useTailored()?.chairs ?? null
   const key = JSON.stringify([chairs ?? null, lead])
   return useMemo(() => paintsOf(chairs, lead), [key]) // eslint-disable-line react-hooks/exhaustive-deps
