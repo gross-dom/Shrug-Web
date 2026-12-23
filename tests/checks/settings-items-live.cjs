@@ -12,8 +12,8 @@
 // with the first time a list is saved; what comes back is what is shown, History with it; a save the server
 // did not keep is said plainly (somebody else saved first; a thing that does not fit; nowhere to keep it; no
 // answer), and nothing typed is lost by it; and Put Back asks the server what the list held before. And Mail
-// (Dom, 8 Dec: "I don't actually see the Mail app"): the team's while every exchange is a placeholder, anyone's once
-// one the team has saved is real, and a visitor is never shown a placeholder.
+// (Dom, 8 Dec: "I don't actually see the Mail app"): anyone's, as every exchange the site is built with is
+// real; the team's alone while every one the team has saved is a placeholder, and a visitor is never shown a placeholder.
 //
 // It wants a live build, which `npm run build` does not make:
 //   VITE_ACCOUNT=live npx vite build --outDir /tmp/shrug-live --emptyOutDir
@@ -282,9 +282,9 @@ function server() {
   check('Notepad’s pages: no errors on the console', real(t.errors).filter((e) => !/\/api\/notion/.test(e)).length === 0, real(t.errors).slice(0, 4).join(' | '))
   await t.ctx.close()
 
-  // ======== Mail (Dom, 8 Dec: "I don't actually see the Mail app. Has it gone?"). On the live site Mail is Shrug's
-  // team's, placeholders and all, while every exchange it shows is a placeholder; anyone else has it once one is
-  // real, as the team has saved it, and is never shown one that is still a placeholder
+  // ======== Mail (Dom, 8 Dec: "I don't actually see the Mail app. Has it gone?"). On the live site Mail is
+  // anyone's, since the exchanges it is built with are real. Saved by the team as placeholders alone, it is the
+  // team's, placeholders and all; anyone else has it once one is real, and is never shown one that is a placeholder
   const MAILW = WIN('mail')
   const docked = (p) => p.evaluate(() => [...document.querySelectorAll('.dock [data-dock-item]')].map((b) => b.dataset.dockApp))
   const mailOpen = (p) => p.evaluate((M) => !!document.querySelector(`${M}[data-open]`), MAILW)
@@ -292,22 +292,37 @@ function server() {
   api = server()
   t = await open(api, 'still&empty&open=mail')
   p = t.page
-  check('a visitor, while every exchange is a placeholder: no Mail in the Dock, and an address that opens it does not', !(await docked(p)).includes('mail') && (await docked(p)).includes('notes') && !(await mailOpen(p)), JSON.stringify(await docked(p)))
+  await A.unlockMail(p)
+  await p.waitForTimeout(600)
+  check('a visitor, with nothing saved: Mail is in the Dock where it always is, and opens on every exchange it was built with, all of them real', (await docked(p)).join(' ').includes('notes mail workspace') && (await mailOpen(p)) && (await mailRows(p)).length === 46, JSON.stringify({ dock: await docked(p), rows: (await mailRows(p)).length }))
+  check('a visitor’s Mail, as built: no errors on the console', real(t.errors).length === 0, real(t.errors).slice(0, 4).join(' | '))
+  await t.ctx.close()
+  const exchange = (id, from, subject) => ({ id, shown: true, subject, from, first: 'Hello.', shelf: 'niv', date: '2026-11-20', topic: '', led: 'Intro', ledTo: '', source: '', sourceLink: '', locked: false, people: `${from}\nNiv, Shrug` })
+  const email = (id, of, from, body) => ({ id, shown: true, exchange: of, from, to: 'Niv', at: '2026-11-20 10:00', body })
+  const placeholder = { 'mail.exchanges': [exchange('exchange-1', '[Founder 01]', 'Intro: [Founder] and [Investor]')], 'mail.emails': [email('exchange-1.1', 'exchange-1', '[Founder 01]', '[First line of the earlier email.]')] }
+  // Every exchange a placeholder, as saved by the team
+  api = server()
+  api.lists = placeholder
+  api.versions = { 'mail.exchanges': 1, 'mail.emails': 1 }
+  t = await open(api, 'still&empty&open=mail')
+  p = t.page
+  await p.waitForTimeout(600)
+  check('a visitor, while every exchange is a placeholder: no Mail in the Dock, and an address that opens it does not', !(await docked(p)).includes('mail') && (await docked(p)).includes('notes') && !(await mailOpen(p)), JSON.stringify({ dock: await docked(p), open: await mailOpen(p) }))
   await t.ctx.close()
   api = server()
   api.who = 'owner'
+  api.lists = placeholder
+  api.versions = { 'mail.exchanges': 1, 'mail.emails': 1 }
   t = await open(api, 'still&empty&open=mail')
   p = t.page
   await A.unlockMail(p)
   await p.waitForTimeout(600)
-  check('Shrug’s team: Mail is in the Dock where it always is, and opens on every exchange, placeholders and all', (await docked(p)).join(' ').includes('notes mail workspace') && (await mailOpen(p)) && (await mailRows(p)).length === 20, JSON.stringify({ dock: await docked(p), rows: (await mailRows(p)).length }))
+  check('Shrug’s team: Mail is in the Dock where it always is, and opens on every exchange, though every one is a placeholder', (await docked(p)).join(' ').includes('notes mail workspace') && (await mailOpen(p)) && same(await mailRows(p), ['mail-exchange-1']), JSON.stringify({ dock: await docked(p), rows: await mailRows(p) }))
   check('Shrug’s team’s Mail: no errors on the console', real(t.errors).length === 0, real(t.errors).slice(0, 4).join(' | '))
   await t.ctx.close()
   // One exchange made real, and saved by the team
-  const exchange = (id, from, subject) => ({ id, shown: true, subject, from, first: 'Hello.', shelf: 'niv', date: '2026-11-20', led: 'Intro', ledTo: '', source: '', sourceLink: '', locked: false, people: `${from}\nNiv, Shrug` })
-  const email = (id, of, from, body) => ({ id, shown: true, exchange: of, from, to: 'Niv', at: '2026-11-20 10:00', body })
   api = server()
-  api.lists = { 'mail.exchanges': [exchange('a-real-one', 'Sam Example', 'An exchange that is real'), exchange('exchange-1', '[Founder 01]', 'Intro: [Founder] and [Investor]')], 'mail.emails': [email('a-real-one.1', 'a-real-one', 'Sam Example', 'A real email.'), email('exchange-1.1', 'exchange-1', '[Founder 01]', '[First line of the earlier email.]')] }
+  api.lists = { 'mail.exchanges': [exchange('a-real-one', 'Sam Example', 'An exchange that is real'), ...placeholder['mail.exchanges']], 'mail.emails': [email('a-real-one.1', 'a-real-one', 'Sam Example', 'A real email.'), ...placeholder['mail.emails']] }
   api.versions = { 'mail.exchanges': 1, 'mail.emails': 1 }
   t = await open(api, 'still&empty&open=mail')
   p = t.page

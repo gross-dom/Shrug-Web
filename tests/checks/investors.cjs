@@ -457,18 +457,18 @@ const check = (name, ok, detail = '') => {
   check('nothing went wrong on the way (an LP)', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
   await t.ctx.close()
 
-  // ---- Mail: the exchanges that are for someone logged in
+  // ---- Mail: the exchanges that are for someone logged in (none of the real ones is: lib.cjs names seven that are, MAIL_LOCKED)
   t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty&open=mail' })
   p = t.page
   await A.unlockMail(p)
   await p.waitForSelector(`${M}[data-open] .ml-row`, { timeout: 20000 })
   await p.waitForTimeout(900)
-  const rows = await p.evaluate((M) => { const all = [...document.querySelectorAll(`${M} .ml-row`)]; const shut = all.filter((r) => r.classList.contains('locked')); return { all: all.length, shut: shut.length, chips: [...new Set(shut.map((r) => r.querySelector('.ml-chip').textContent))].join(), says: [...new Set(shut.map((r) => r.querySelector('.s').lastChild.textContent.trim()))].join(), locks: shut.every((r) => !!r.querySelector('.ml-lock')), open: all.filter((r) => !r.classList.contains('locked')).every((r) => !r.querySelector('.ml-lock') && !/Log in to read/.test(r.textContent)) } }, M)
-  check('to nobody logged in, seven of the twenty have a lock before their subject and "Log in to read" where their first line would be; the rest are as they were', rows.all === 20 && rows.shut === 7 && rows.chips === 'investment' && rows.says === 'Log in to read' && rows.locks && rows.open, JSON.stringify(rows))
+  const rows = await p.evaluate((M) => { const all = [...document.querySelectorAll(`${M} .ml-row`)]; const shut = all.filter((r) => r.classList.contains('locked')); return { all: all.length, shut: shut.map((r) => r.id.replace('mail-', '')).join(), chips: shut.map((r) => r.querySelector('.ml-chip.topic')?.textContent).join(), says: [...new Set(shut.map((r) => r.querySelector('.s').lastChild.textContent.trim()))].join(), locks: shut.every((r) => !!r.querySelector('.ml-lock')), open: all.filter((r) => !r.classList.contains('locked')).every((r) => !r.querySelector('.ml-lock') && !/Log in to read/.test(r.textContent)) } }, M)
+  check('to nobody logged in, the seven of the forty-six that are for someone logged in have their tag, a lock before their subject, and "Log in to read" where their first line would be; the rest are as they were', rows.all === 46 && rows.shut === A.MAIL_LOCKED.join() && rows.chips === 'investing,writing,money,governance,ai,ai,founding' && rows.says === 'Log in to read' && rows.locks && rows.open, JSON.stringify(rows))
   await p.locator(`${M} .ml-row.locked`).first().click()
   await p.waitForTimeout(900)
   const shut = await p.evaluate((M) => ({ pane: document.querySelector(`${M} .ml-shut__in`)?.innerText.replace(/\s*\n\s*/g, ' / ') ?? '', emails: document.querySelectorAll(`${M} .ml-thread .ml-col`).length, head: document.querySelector('.account__head')?.textContent, lead: document.querySelector('.account__lead')?.textContent, typing: document.activeElement?.matches('.account input[type=email]') ?? false }), M)
-  check('one opened says what it is and who it is for, shows none of its emails, and lets Log In down, which says what for and has the keyboard, to be typed into', /^Intro: \[Founder\] and \[Investor\] \/ From \[Founder 01\]\. This one is for people who are logged in\. \/ Log In to Read$/.test(shut.pane) && shut.emails === 0 && shut.head === 'Log in to read this' && shut.typing, JSON.stringify(shut))
+  check('one opened says what it is and who it is for, shows none of its emails, and lets Log In down, which says what for and has the keyboard, to be typed into', /^Bringing Anduril to a wider audience · Excerpt \/ From Trae Stephens\. This one is for people who are logged in\. \/ Log In to Read$/.test(shut.pane) && shut.emails === 0 && shut.head === 'Log in to read this' && shut.typing, JSON.stringify(shut))
   // (Escape puts the sheet away, and the keyboard is where it was: in Mail, which asked for it, and not on the
   // menu bar's Log In. Its own button lets the sheet down again)
   await p.keyboard.press('Escape'); await p.waitForTimeout(400)
@@ -478,9 +478,9 @@ const check = (name, ok, detail = '') => {
   await logIn(p, 'riley@example.com', '4155550191', 'Riley Example')
   await p.waitForTimeout(700)
   const opened = await p.evaluate((M) => ({ thread: document.querySelectorAll(`${M} .ml-thread .ml-col`).length, shut: document.querySelectorAll(`${M} .ml-shut__in`).length, subject: document.querySelector(`${M} .ml-head h1`)?.textContent.trim() ?? '' }), M)
-  check('logged in, it is there to read, where it was asked for', opened.thread === 1 && opened.shut === 0 && /^Intro: \[Founder\] and \[Investor\]/.test(opened.subject), JSON.stringify(opened))
+  check('logged in, it is there to read, where it was asked for', opened.thread === 1 && opened.shut === 0 && opened.subject === 'Bringing Anduril to a wider audience · Excerpt', JSON.stringify(opened))
   await p.locator(`${M} .ml-back`).click(); await p.waitForTimeout(600)
-  check('and no row has a lock', (await p.locator(`${M} .ml-row.locked`).count()) === 0 && (await p.locator(`${M} .ml-row`).count()) === 20)
+  check('and no row has a lock', (await p.locator(`${M} .ml-row.locked`).count()) === 0 && (await p.locator(`${M} .ml-row`).count()) === 46)
   check('nothing went wrong on the way (Mail)', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
   await t.ctx.close()
 

@@ -150,7 +150,7 @@ function pdfOf(pages, title) {
   await pane(p, 'mail')
   const exchanges = await rowIds(p, EXCHANGES)
   const mailHeads = await p.evaluate((EXCHANGES) => [...document.querySelectorAll(`${EXCHANGES} > .sets-items__head button`)].map((b) => b.textContent.trim()), EXCHANGES)
-  check('Mail’s exchanges have “Import PDF…” beside New exchange', exchanges.length === 20 && JSON.stringify(mailHeads) === JSON.stringify(['New exchange', 'Import PDF…']), JSON.stringify({ mailHeads, n: exchanges.length }))
+  check('Mail’s exchanges have “Import PDF…” beside New exchange', exchanges.length === 46 && JSON.stringify(mailHeads) === JSON.stringify(['New exchange', 'Import PDF…']), JSON.stringify({ mailHeads, n: exchanges.length }))
   // The reading itself, given lines of words (what a PDF's are read as: a line to each, an empty one where a paragraph ends)
   const read = await p.evaluate(() => {
     const { threadOf, sentOf, namesOf } = window.__shrugMailPdf
@@ -203,7 +203,7 @@ function pdfOf(pages, title) {
   await p.locator(`${ITEM} .sets-back`).click(); await p.waitForTimeout(300)
   await p.locator(`${ITEM} .sets-back`).click(); await p.waitForSelector(EXCHANGES, { timeout: 5000 }); await p.waitForTimeout(300)
   const withOne = await rowIds(p, EXCHANGES)
-  check('…first in the list, waiting to be saved; and nothing was sent anywhere', withOne.length === 21 && withOne[0] === made.id && JSON.stringify(withOne.slice(1)) === JSON.stringify(exchanges) && asked.length === 0, JSON.stringify([withOne.length, asked]))
+  check('…first in the list, waiting to be saved; and nothing was sent anywhere', withOne.length === 47 && withOne[0] === made.id && JSON.stringify(withOne.slice(1)) === JSON.stringify(exchanges) && asked.length === 0, JSON.stringify([withOne.length, asked]))
   // One longer than an email holds, with no head: one email, as much as fits, and a sheet says what was left out
   const line = 'The quick brown fox jumps over the lazy dog and keeps on running well past the fence'
   const long = Array.from({ length: 3 }, () => Array.from({ length: 40 }, (_, i) => [line, 11, 740 - i * 16]))
@@ -221,14 +221,14 @@ function pdfOf(pages, title) {
   await p.locator(`${EXCHANGES} [data-sets-import-file]`).setInputFiles(path.join(dir, 'scan.pdf'))
   await p.waitForSelector(SHEET, { timeout: 20000 }); await p.waitForTimeout(300)
   s = await sheet(p)
-  check('a PDF with no words in it (a scan) is said to be, and no exchange is made', s?.title === 'That PDF could not be imported' && /^That PDF has no words to read: it may be pictures of pages, a scan\./.test(s.words) && (await rowIds(p, EXCHANGES)).length === 22, JSON.stringify(s))
+  check('a PDF with no words in it (a scan) is said to be, and no exchange is made', s?.title === 'That PDF could not be imported' && /^That PDF has no words to read: it may be pictures of pages, a scan\./.test(s.words) && (await rowIds(p, EXCHANGES)).length === 48, JSON.stringify(s))
   await p.keyboard.press('Escape'); await p.waitForTimeout(200)
   // Not a PDF
   fs.writeFileSync(path.join(dir, 'notes.txt'), 'plain words')
   await p.locator(`${EXCHANGES} [data-sets-import-file]`).setInputFiles(path.join(dir, 'notes.txt'))
   await p.waitForSelector(SHEET, { timeout: 8000 }); await p.waitForTimeout(300)
   s = await sheet(p)
-  check('what is not a PDF is said, and no exchange is made', s?.title === 'That PDF could not be imported' && s.words === 'That is not a PDF.' && (await rowIds(p, EXCHANGES)).length === 22, JSON.stringify(s))
+  check('what is not a PDF is said, and no exchange is made', s?.title === 'That PDF could not be imported' && s.words === 'That is not a PDF.' && (await rowIds(p, EXCHANGES)).length === 48, JSON.stringify(s))
   await p.keyboard.press('Escape'); await p.waitForTimeout(200)
 
   check('no errors on the console', A.wrong(t).length === 0, A.wrong(t).slice(0, 4).join(' | '))
