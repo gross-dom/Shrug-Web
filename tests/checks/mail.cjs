@@ -1,4 +1,5 @@
-// Mail (design/v1, "Mail"): twenty exchanges that led to something, in a window drawn after Superhuman as it
+// Mail (design/v1, "Mail"): email exchanges (the Human Studio's forty-six since 23 Dec: Niv's seven, and the Hall
+// of Fame's thirty-nine; until then twenty templated ones), in a window drawn after Superhuman as it
 // is (Dom's screenshots of it are the look) and driven as Superhuman is. Its keys move about, open, search and
 // ask for the command palette. What can be done here is real and kept in the browser: Mark Done (and a Done
 // split), Star, Mark Unread, Share (a link to the conversation). An email in a conversation opens and closes.
@@ -20,7 +21,7 @@ const check = (name, ok, detail = '') => {
 ;(async () => {
   const browser = await A.launch()
   const M = '.wf[data-app="mail"]'
-  // (`mail=open`: none of the twenty is locked, so that what the inbox does is gone through as a visitor. The
+  // (`mail=open`: none is locked, so that what the inbox does is gone through as a visitor. The
   // locked ones, and what a visitor is shown of them, are investors.cjs's)
   const t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty&mail=open' })
   const p = t.page
@@ -44,10 +45,10 @@ const check = (name, ok, detail = '') => {
   await p.waitForTimeout(600)
   const size = await p.evaluate((M) => { const r = document.querySelector(M).getBoundingClientRect(); return `${Math.round(r.width)}x${Math.round(r.height)}` }, M)
   let s = await inbox()
-  check('it opens 1180 by 740 on its inbox: twenty rows, the first picked, and the keyboard in the window', size === '1180x740' && s.rows === 20 && s.on === 0 && /\bml\b/.test(s.held) && (await front()) === 'mail', JSON.stringify({ size, s }))
+  check('it opens 1180 by 740 on its inbox: forty-six rows, the first picked, and the keyboard in the window', size === '1180x740' && s.rows === 46 && s.on === 0 && /\bml\b/.test(s.held) && (await front()) === 'mail', JSON.stringify({ size, s }))
   // (Dom, 2 Dec: "The new category names inside the Superhuman app are: All | Niv’s Emails | Hall of Fame". Until then
-  // they were All, Investments, Intros, Hires and Drops. Hall of Fame has nothing in it yet: its texts are Dom's to give)
-  check('its splits are along the top, each with its count, All picked: All, Niv’s Emails and Hall of Fame; and no Done split, nothing being done yet', s.tabs === 'All 20* | Niv’s Emails 20 | Hall of Fame 0', s.tabs)
+  // they were All, Investments, Intros, Hires and Drops. The Hall of Fame's came on 23 Dec, with Niv's own)
+  check('its splits are along the top, each with its count, All picked: All, Niv’s Emails and Hall of Fame; and no Done split, nothing being done yet', s.tabs === 'All 46* | Niv’s Emails 7 | Hall of Fame 39', s.tabs)
   const near = await p.evaluate((M) => { const b = document.querySelector(`${M} .ml-tabs button`); const r = document.createRange(); r.selectNodeContents(b.firstChild); return Math.round(b.querySelector('small').getBoundingClientRect().left - r.getBoundingClientRect().right) }, M)
   check('a count sits close against its split’s name', near >= 2 && near <= 6, String(near))
   const row = await p.evaluate((M) => {
@@ -59,8 +60,11 @@ const check = (name, ok, detail = '') => {
       h: Math.round(r.getBoundingClientRect().height),
       parts: [...r.children].map((c) => c.className || c.tagName).join(' '),
       chip: r.querySelector('.ml-chip').textContent,
+      chipIs: r.querySelector('.ml-chip').className,
       chipIn: r.querySelector('.ml-chip').parentElement.className,
       date: r.querySelector('.d').textContent,
+      month: [...list.querySelectorAll('.ml-row')].find((x) => x.id === 'mail-letter2')?.querySelector('.d').textContent ?? null,
+      firstHead: getComputedStyle(rows[0], '::before').content,
       acts: rows[0].querySelectorAll('.ml-acts svg').length,
       tips: [...rows[0].querySelectorAll('.ml-acts [data-tip]')].map((x) => x.dataset.tip).join(' | '),
       hand: getComputedStyle(rows[1]).cursor,
@@ -74,9 +78,10 @@ const check = (name, ok, detail = '') => {
       light: (() => { let el = w.querySelector('.ml-list'); while (el && /^rgba\(0, 0, 0, 0\)$|^transparent$/.test(getComputedStyle(el).backgroundColor)) el = el.parentElement; return el ? getComputedStyle(el).backgroundColor : '' })(),
     }
   }, M)
-  check('its bar is one long pill that says where this is; under it the list, with no rail of icons beside it, and a pane about whoever the row is from', row.pill === 'All (20) - Mail' && row.rail === 0 && row.pane === 'About the sender' && row.who, JSON.stringify(row))
-  check('a row is one line: who, a label for what it led to before the subject and first line, and the day as Superhuman writes it', row.h >= 28 && row.h <= 40 && /^B s d$/.test(row.parts) && /^(investment|intro|hire|drop)$/.test(row.chip) && row.chipIn === 's' && /^[A-Z]{3} \d{1,2}$/.test(row.date) && row.wide <= 0, JSON.stringify(row))
-  check('the rows are under headings for when they came, and the row it is on offers Mark Done and the command palette (no clock)', row.groups.split(' | ').length >= 2 && row.acts === 2 && row.tips === 'Mark Done | Mail Command', JSON.stringify({ groups: row.groups, acts: row.acts, tips: row.tips }))
+  check('its bar is one long pill that says where this is; under it the list, with no rail of icons beside it, and a pane about whoever the row is from', row.pill === 'All (46) - Mail' && row.rail === 0 && row.pane === 'About the sender' && row.who, JSON.stringify(row))
+  check('a row is one line: who, a tag for what it is about before the subject and first line, and the day as Superhuman writes it; where no more than its month is known, the month alone', row.h >= 28 && row.h <= 40 && /^B s d$/.test(row.parts) && row.chip === 'introductions' && /\btopic\b/.test(row.chipIs) && row.chipIn === 's' && row.date === 'APR 22' && row.month === 'FEB' && row.wide <= 0, JSON.stringify(row))
+  // (they go back to 1985: a year is the heading, over the first of them too, since a row has the day alone)
+  check('the rows are under a heading for each year, the first of them too, and the row it is on offers Mark Done and the command palette (no clock)', /^2024 \| 2022 \| 2021( \| \d{4})+ \| 1985$/.test(row.groups) && row.groups.split(' | ').length === 19 && row.firstHead === '"2024"' && row.acts === 2 && row.tips === 'Mark Done | Mail Command', JSON.stringify({ groups: row.groups, firstHead: row.firstHead, acts: row.acts, tips: row.tips }))
   check('a row shows the pointing hand', row.hand === 'pointer', row.hand)
   check('it is light, as Superhuman is, and its pane says which key writes to Shrug', /^rgb\(2[45]\d, 2[45]\d, 2[45]\d\)$/.test(row.light) && /^C\s*writes to Shrug$/.test(row.readonly), JSON.stringify({ light: row.light, readonly: row.readonly }))
 
@@ -90,26 +95,26 @@ const check = (name, ok, detail = '') => {
   await key('Tab')
   s = await inbox()
   const tagged = await p.evaluate((M) => [...document.querySelectorAll(`${M} .ml-row`)].map((r) => r.querySelector('.ml-chip')?.textContent ?? null), M)
-  check('Tab goes to the next split: Niv’s Emails, and its twenty, each keeping the tag of what it led to', s.tabs.includes('Niv’s Emails 20*') && s.rows === 20 && s.on === 0 && tagged.length === 20 && tagged.every((tag) => ['investment', 'intro', 'hire', 'drop'].includes(tag)), JSON.stringify({ tabs: s.tabs, tagged }))
+  check('Tab goes to the next split: Niv’s Emails, and its seven, each with its tag', s.tabs.includes('Niv’s Emails 7*') && s.rows === 7 && s.on === 0 && tagged.join(' ') === 'investing introductions writing product investing product investing', JSON.stringify({ tabs: s.tabs, tagged }))
   check('the address names the split: ?open=mail&at=nivs-emails', /[?&]open=mail&at=nivs-emails$/.test(new URL(p.url()).search), new URL(p.url()).search)
   await key('Tab')
   s = await inbox()
   const fameNone = await p.evaluate((M) => document.querySelector(`${M} .ml-none`)?.textContent.trim() ?? null, M)
-  check('Tab again goes to Hall of Fame, which says in one quiet line that nothing is in it yet, with no rows', s.tabs.includes('Hall of Fame 0*') && s.rows === 0 && fameNone === 'Nothing here yet.' && /at=hall-of-fame$/.test(new URL(p.url()).search), JSON.stringify({ tabs: s.tabs, fameNone }))
+  check('Tab again goes to Hall of Fame, and its thirty-nine', s.tabs.includes('Hall of Fame 39*') && s.rows === 39 && fameNone === null && /at=hall-of-fame$/.test(new URL(p.url()).search), JSON.stringify({ tabs: s.tabs, rows: s.rows, fameNone }))
   await key('Tab')
-  check('and Tab from the last goes round to All', (await inbox()).tabs.includes('All 20*'))
+  check('and Tab from the last goes round to All', (await inbox()).tabs.includes('All 46*'))
   await key('Tab')
   await key('Shift+Tab')
-  check('Shift Tab goes back', (await inbox()).tabs.includes('All 20*') && (await inbox()).rows === 20)
+  check('Shift Tab goes back', (await inbox()).tabs.includes('All 46*') && (await inbox()).rows === 46)
   await key('g'); await key('i')
-  check('G then I goes to the inbox', (await inbox()).on === 0 && (await inbox()).tabs.includes('All 20*'))
+  check('G then I goes to the inbox', (await inbox()).on === 0 && (await inbox()).tabs.includes('All 46*'))
 
   // ---- what is not here says so, and changes nothing
   const refused = []
   for (const [k, says] of [['h', 'Nothing is snoozed.'], ['#', 'Nothing is deleted.'], ['f', 'Nothing is forwarded.'], ['Shift+M', 'Nothing is muted.']]) {
     await key(k, 250)
     const now = await inbox()
-    refused.push({ k, ok: now.said === `Not here. ${says}` && now.rows === 20, said: now.said })
+    refused.push({ k, ok: now.said === `Not here. ${says}` && now.rows === 46, said: now.said })
   }
   check('H, #, F and Shift M each say that is not here, and nothing changes', refused.every((r) => r.ok), JSON.stringify(refused.filter((r) => !r.ok)))
   await key('g'); await key('d', 250)
@@ -120,17 +125,17 @@ const check = (name, ok, detail = '') => {
   const firstId = await p.evaluate((M) => document.querySelector(`${M} .ml-row.on`).id, M)
   await key('e', 300)
   s = await inbox()
-  check('E marks the conversation done: it leaves the inbox, and Done is not put among the splits along the top (it is gone to with G then E)', s.rows === 19 && /All 19\*/.test(s.tabs) && !/Done/.test(s.tabs) && s.place === null && s.said === 'Marked Done. Z brings it back.' && !(await p.evaluate(([M, id]) => !!document.querySelector(`${M} #${id}`), [M, firstId])), JSON.stringify(s))
+  check('E marks the conversation done: it leaves the inbox, and Done is not put among the splits along the top (it is gone to with G then E)', s.rows === 45 && /All 45\*/.test(s.tabs) && !/Done/.test(s.tabs) && s.place === null && s.said === 'Marked Done. Z brings it back.' && !(await p.evaluate(([M, id]) => !!document.querySelector(`${M} #${id}`), [M, firstId])), JSON.stringify(s))
   await key('g'); await key('e', 300)
   s = await inbox()
   const back = await p.evaluate((M) => document.querySelector(`${M} .ml-tabs__back`)?.getAttribute('aria-label'), M)
   check('G then E goes to Done, which has it: the bar says Done in the splits’ place, with the way back to the inbox, and the window’s title says so too', s.rows === 1 && s.tabs === '' && s.place === 'Done 1' && back === 'Back to the inbox' && /^Done \(1\) - Mail$/.test(s.pill ?? '') && (await p.evaluate(([M, id]) => !!document.querySelector(`${M} #${id}`), [M, firstId])), JSON.stringify({ ...s, back }))
   await p.locator(`${M} .ml-tabs__back`).click(); await p.waitForTimeout(250)
   s = await inbox()
-  check('its back arrow is the inbox again', s.rows === 19 && /All 19\*/.test(s.tabs) && s.place === null, JSON.stringify(s))
+  check('its back arrow is the inbox again', s.rows === 45 && /All 45\*/.test(s.tabs) && s.place === null, JSON.stringify(s))
   await key('z', 300)
   s = await inbox()
-  check('Z brings it back to the inbox', s.rows === 20 && /All 20\*/.test(s.tabs) && !/Done/.test(s.tabs) && s.said === 'Moved back to the inbox.', JSON.stringify(s))
+  check('Z brings it back to the inbox', s.rows === 46 && /All 46\*/.test(s.tabs) && !/Done/.test(s.tabs) && s.said === 'Moved back to the inbox.', JSON.stringify(s))
   await key('s', 250)
   s = await inbox()
   const starred = await p.evaluate((M) => ({ star: !!document.querySelector(`${M} .ml-row.on .ml-star`), tabs: [...document.querySelectorAll(`${M} .ml-tabs button`)].map((b) => b.firstChild.textContent.trim()).join(' ') }), M)
@@ -146,12 +151,12 @@ const check = (name, ok, detail = '') => {
   await p.reload({ waitUntil: 'load' }); await p.waitForTimeout(1600)
   await p.click('.dock [data-dock-app="mail"]'); await A.unlockMail(p); await p.waitForSelector(`${M}[data-open] .ml-row`, { timeout: 15000 }); await p.waitForTimeout(500)
   s = await inbox()
-  check('what was marked done is still done after a reload', s.rows === 19 && !/Done/.test(s.tabs), s.tabs)
+  check('what was marked done is still done after a reload', s.rows === 45 && !/Done/.test(s.tabs), s.tabs)
   await key('g'); await key('e', 300)
   check('and is in Done', (await inbox()).place === 'Done 1', JSON.stringify(await inbox()))
   await key('Shift+E', 300)
   s = await inbox()
-  check('Shift E, in Done, puts it back: with nothing left in it, Done gives way to the inbox', s.rows === 20 && s.place === null && /All 20\*/.test(s.tabs), JSON.stringify(s))
+  check('Shift E, in Done, puts it back: with nothing left in it, Done gives way to the inbox', s.rows === 46 && s.place === null && /All 46\*/.test(s.tabs), JSON.stringify(s))
 
   // ---- done from inside a conversation: on to the next one, not back to the list
   await key('g'); await key('i', 250)
@@ -166,12 +171,12 @@ const check = (name, ok, detail = '') => {
   check('and so does its Mark Done button', on.thread && on.head === order[2], JSON.stringify(on))
   await key('Escape', 300)
   s = await inbox()
-  check('back in the list, the two are gone from it and it is on the one that was open', s.rows === 18 && !s.thread && (await p.evaluate((M) => document.querySelector(`${M} .ml-row.on .s em`)?.textContent, M)) === order[2], JSON.stringify(s))
+  check('back in the list, the two are gone from it and it is on the one that was open', s.rows === 44 && !s.thread && (await p.evaluate((M) => document.querySelector(`${M} .ml-row.on .s em`)?.textContent, M)) === order[2], JSON.stringify(s))
   await key('g'); await key('e', 300)
   await key('Shift+E', 300); await key('Shift+E', 300)
   await key('g'); await key('i', 250)
   s = await inbox()
-  check('(both put back)', s.rows === 20, JSON.stringify(s))
+  check('(both put back)', s.rows === 46, JSON.stringify(s))
 
   // ---- the row under the pointer is the row it is on, at once
   const rowBox = await p.locator(`${M} .ml-row`).nth(5).boundingBox()
@@ -201,9 +206,17 @@ const check = (name, ok, detail = '') => {
       banner: /These twenty are for reading/.test(w.innerText),
     }
   }, M)
-  check('Return opens the one it is on: a column with its subject, and one line on what it led to under a label', thread.head === 'Re: [Company] seed round' && /^(investment|intro|hire|drop) \/ \S/.test(thread.led ?? '') && thread.back === 'Back to inbox', JSON.stringify(thread))
-  check('its earlier emails are a line each and its newest is open, a card of its own; over it Share, Mark done, the command palette and the way on (no clock); and the pane is still about the sender', thread.folded >= 1 && thread.open === 1 && thread.does === 'Share | Mark done | Command | Previous conversation | Next conversation' && thread.pane === 'About the sender', JSON.stringify(thread))
+  // (none of the real ones says what it led to, so no line is under its subject: that line is still Settings' to give one of Niv's)
+  check('Return opens the one it is on: a column with its subject, and no line under it of what it led to, nothing being said of that', thread.head === order[1] && thread.led === '' && thread.back === 'Back to inbox', JSON.stringify(thread))
+  check('its one email is open, a card of its own; over it Share, Mark done, the command palette and the way on (no clock); and the pane is still about the sender', thread.folded === 0 && thread.open === 1 && thread.does === 'Share | Mark done | Command | Previous conversation | Next conversation' && thread.pane === 'About the sender', JSON.stringify(thread))
   check('nothing is written along its foot: no banner under the conversation (a reply is R, or the arrow on an email)', thread.reply === null && !thread.banner, JSON.stringify({ reply: thread.reply, banner: thread.banner }))
+  // (one with four emails: Steve Jobs and Bruce Chizen's, "Recruiting", of May 2005)
+  await key('Escape', 300)
+  const four = await p.evaluate((M) => { const rows = [...document.querySelectorAll(`${M} .ml-row`)]; const at = rows.findIndex((r) => r.id === 'mail-letter51'); rows[at]?.scrollIntoView({ block: 'center' }); return at }, M)
+  await p.locator(`${M} #mail-letter51`).click(); await p.waitForTimeout(400)
+  await p.mouse.move(8, 8); await p.waitForTimeout(100)
+  const long = await p.evaluate((M) => { const w = document.querySelector(M); return { head: w.querySelector('.ml-col h1')?.textContent, folded: w.querySelectorAll('.ml-msg.fold').length, open: w.querySelectorAll('article.ml-msg').length, sent: [...w.querySelectorAll('.ml-msg time')].map((x) => x.textContent).join(' | '), who: w.querySelector('article.ml-msg header b')?.textContent } }, M)
+  check('in one with four emails, the earlier three are a line each and the newest is open; each says when it was sent in its own words, and the open one who it was from and to', four > 0 && long.head === 'Recruiting' && long.folded === 3 && long.open === 1 && long.sent === 'May 26, 2005 | May 26, 2005, 4:15 PM | May 26, 2005, 6:27 PM | May 27, 2005, 8:53 PM' && long.who === 'Bruce Chizen to Steve Jobs', JSON.stringify({ four, long }))
   await p.locator(`${M} .ml-msg.fold`).first().click()
   await p.waitForTimeout(200)
   check('an earlier email opens out when it is pressed', (await p.evaluate((M) => ({ closed: document.querySelectorAll(`${M} .ml-msg.fold`).length, open: document.querySelectorAll(`${M} article.ml-msg`).length }), M)).open === 2)
@@ -215,24 +228,24 @@ const check = (name, ok, detail = '') => {
   await p.locator(`${M} .ml-does .t`).click()
   await p.waitForTimeout(350)
   const shared = { said: (await inbox()).said, link: await p.evaluate(() => navigator.clipboard.readText().catch(() => '')), at: new URL(p.url()).searchParams.get('at') }
-  check('Share copies a link to this conversation, which the address names', shared.said === 'Link copied. It opens this conversation here.' && /[?&]open=mail/.test(shared.link) && /[?&]at=exchange-\d+/.test(shared.link) && /^exchange-\d+$/.test(shared.at ?? ''), JSON.stringify(shared))
+  check('Share copies a link to this conversation, which the address names', shared.said === 'Link copied. It opens this conversation here.' && /[?&]open=mail/.test(shared.link) && /[?&]at=letter51\b/.test(shared.link) && shared.at === 'letter51', JSON.stringify(shared))
   const tip = await p.evaluate((M) => { const b = document.querySelector(`${M} .ml-does .t`); return { tip: b.dataset.tip, keys: b.dataset.keys, hand: getComputedStyle(b).cursor } }, M)
   check('what can be pressed there says what it is and its key, and shows the pointing hand', tip.tip === 'Share Conversation' && tip.keys === '⌘ S' && tip.hand === 'pointer', JSON.stringify(tip))
   await key('j', 300)
   const next = await p.evaluate((M) => document.querySelector(`${M} .ml-col h1`)?.textContent, M)
-  check('J goes on to the next conversation', !!next && next !== thread.head, String(next))
+  check('J goes on to the next conversation', !!next && next !== long.head, String(next))
   await p.locator(`${M} .ml-does button[aria-label="Command"]`).click()
   await p.waitForTimeout(300)
   check('the lightning bolt over a conversation opens Mail Command', (await inbox()).pal === 1)
   await key('Escape', 250)
   await key('Escape', 300)
   s = await inbox()
-  check('Escape goes back to the inbox, on the row that was open', !s.thread && s.on === 2, JSON.stringify(s))
+  check('Escape goes back to the inbox, on the row that was open', !s.thread && s.on === four + 1, JSON.stringify({ four, on: s.on, thread: s.thread }))
 
   // ---- the command palette
   await key('Control+k', 350)
   const pal = await p.evaluate((M) => { const el = document.querySelector(`${M} .ml-pal`); return { role: el?.getAttribute('role'), name: el?.getAttribute('aria-label'), held: document.activeElement?.getAttribute('role'), list: [...el.querySelectorAll('li')].map((li) => `${li.querySelector('span').textContent} ${[...li.querySelectorAll('kbd')].map((k) => k.textContent).join('')}${li.classList.contains('on') ? '*' : ''}`) } }, M)
-  check('Command K opens the palette, the keyboard in its field, on what can be done here: Mark Done, Star, Mark Unread, Search, Write to Shrug', pal.role === 'dialog' && pal.name === 'Command' && pal.held === 'combobox' && pal.list.join(' | ') === 'Mark Done E* | Star S | Mark Unread U | Search all twenty / | Write to Shrug C', pal.list.join(' | '))
+  check('Command K opens the palette, the keyboard in its field, on what can be done here: Mark Done, Star, Mark Unread, Search, Write to Shrug', pal.role === 'dialog' && pal.name === 'Command' && pal.held === 'combobox' && pal.list.join(' | ') === 'Mark Done E* | Star S | Mark Unread U | Search Mail / | Write to Shrug C', pal.list.join(' | '))
   await p.keyboard.type('star')
   await p.waitForTimeout(250)
   const found = await p.evaluate((M) => [...document.querySelectorAll(`${M} .ml-pal li`)].map((li) => li.querySelector('span')?.textContent).join(' | '), M)
@@ -244,12 +257,24 @@ const check = (name, ok, detail = '') => {
 
   // ---- search
   await key('/', 300)
-  await p.keyboard.type('thank')
+  // (before anything is typed its pane offers what would find something: the tags most of them carry, and the people most are with)
+  const tips = await p.evaluate((M) => [...document.querySelectorAll(`${M} .ml-tips > div`)].map((d) => `${d.querySelector('dt').textContent.trim()}: ${d.querySelector('dd').textContent.trim()}`), M)
+  check('its pane offers words that find something: four tags, and four of the people', tips.length === 8 && tips.slice(0, 4).every((tip) => /^([a-z]+): tagged \1$/.test(tip)) && tips[0] === 'founding: tagged founding' && tips.slice(4).every((tip) => /^[a-z ]+: with [A-Z]/.test(tip)) && tips.includes('steve jobs: with Steve Jobs'), tips.join(' | '))
+  await p.keyboard.type('anduril')
   await p.waitForTimeout(250)
   s = await inbox()
-  check('/ searches the twenty as it is typed', s.rows === 2 && (await p.evaluate(() => document.activeElement?.closest('label')?.textContent.trim())) === 'Search all twenty', JSON.stringify(s))
+  check('/ searches Mail as it is typed', s.rows === 2 && (await p.evaluate(() => document.activeElement?.closest('label')?.textContent.trim())) === 'Search Mail', JSON.stringify(s))
+  // (every word of an email is looked through, not its row alone: these three are in the body of one whose subject is "subletter")
+  await p.keyboard.press('Control+a'); await p.keyboard.type('bed and breakfast')
+  await p.waitForTimeout(250)
+  const inBody = await p.evaluate((M) => [...document.querySelectorAll(`${M} .ml-row`)].map((r) => `${r.id}: ${r.querySelector('.s em').textContent}`).join(' | '), M)
+  check('it looks through every word of an email, not its row alone', inBody === 'mail-letter1: subletter', inBody)
+  await p.keyboard.press('Control+a'); await p.keyboard.type('zzqx')
+  await p.waitForTimeout(250)
+  const none = await p.evaluate((M) => document.querySelector(`${M} .ml-none`)?.textContent.trim() ?? null, M)
+  check('and says so in one line when nothing has the words', none === 'Nothing in Mail says “zzqx”.', String(none))
   await key('Escape', 250)
-  check('Escape ends the search, and all twenty are back', (await inbox()).rows === 20)
+  check('Escape ends the search, and all forty-six are back', (await inbox()).rows === 46)
 
   // ---- every key, on one sheet
   await key('?', 300)
@@ -268,7 +293,7 @@ const check = (name, ok, detail = '') => {
   }, M)
   check('Command Shift E is Inbox Zero: a picture the whole window over, a line from the testimonials at its foot, and the way back', zero.head === 'You’ve hit Inbox Zero!' && zero.pic && /responsive/.test(zero.line) && !/\[/.test(zero.line) && zero.back === 'Press Z to bring them back' && zero.rows === 0, JSON.stringify(zero))
   await key('z', 300)
-  check('Z brings all twenty back: nothing was archived', (await inbox()).rows === 20 && !(await inbox()).zero)
+  check('Z brings all forty-six back: nothing was archived', (await inbox()).rows === 46 && !(await inbox()).zero)
 
   // ---- Writing to Shrug, from here
   const letter = () => p.evaluate((M) => {
@@ -337,7 +362,7 @@ const check = (name, ok, detail = '') => {
       return { there: !!g, head: g?.querySelector('h1')?.textContent ?? null, type: input?.type ?? null, value: input?.value ?? null, typing: !!input && document.activeElement === input, go: g?.querySelector('.ml-gate__go')?.textContent.trim() ?? null, said: g?.querySelector('[role="alert"]')?.textContent ?? null, mail: !!w?.querySelector('.ml, .m2'), words: w?.innerText ?? '' }
     }, M)
   let lock = await gate()
-  check('opened, Mail shows nothing of itself: one quiet page in its window, “Mail is locked”, a field for the password with its letters hidden and the keyboard in it, and Unlock; not a sender, a subject or a split', lock.there && lock.head === 'Mail is locked' && lock.type === 'password' && lock.typing && lock.go === 'Unlock' && !lock.mail && !/\[(Founder|Investor|Operator)|Niv’s Emails|Investment|First line/.test(lock.words), JSON.stringify({ ...lock, words: lock.words.slice(0, 120) }))
+  check('opened, Mail shows nothing of itself: one quiet page in its window, “Mail is locked”, a field for the password with its letters hidden and the keyboard in it, and Unlock; not a sender, a subject or a split', lock.there && lock.head === 'Mail is locked' && lock.type === 'password' && lock.typing && lock.go === 'Unlock' && !lock.mail && !/Trae Stephens|Niv’s Emails|Hall of Fame|Anduril|investing/.test(lock.words), JSON.stringify({ ...lock, words: lock.words.slice(0, 120) }))
   await q.addScriptTag({ path: require.resolve('axe-core/axe.min.js') }).catch(() => q.addScriptTag({ path: require('path').join(__dirname, '..', '..', 'node_modules', 'axe-core', 'axe.min.js') }))
   const lockScan = await q.evaluate(async (M) => (await window.axe.run(document.querySelector(M), { runOnly: ['wcag2a', 'wcag2aa'] })).violations.map((v) => `${v.id}: ${v.nodes.slice(0, 2).map((n) => n.target.join(' ')).join(' ; ')}`), M)
   check('axe finds nothing wrong with the locked page', lockScan.length === 0, lockScan.join(' | '))
@@ -355,7 +380,7 @@ const check = (name, ok, detail = '') => {
   await q.waitForSelector(`${M} .ml-row`, { timeout: 10000 }).catch(() => {})
   await q.waitForTimeout(400)
   lock = await gate()
-  check('the right one, with Return, shows Mail: its inbox, and the lock page gone', !lock.there && lock.mail && (await q.locator(`${M} .ml-row`).count()) === 20, JSON.stringify({ there: lock.there, mail: lock.mail }))
+  check('the right one, with Return, shows Mail: its inbox, and the lock page gone', !lock.there && lock.mail && (await q.locator(`${M} .ml-row`).count()) === 46, JSON.stringify({ there: lock.there, mail: lock.mail }))
   const stored = await q.evaluate((pw) => { const all = []; for (const store of [localStorage, sessionStorage]) for (let i = 0; i < store.length; i++) { const k = store.key(i); all.push(`${k}=${store.getItem(k)}`) } return { keys: all.map((x) => x.split('=')[0]).join(' '), password: all.some((x) => x.includes(pw)), unlocked: all.some((x) => /unlock|mail-?lock|mail\.lock|locked/i.test(x.split('=')[0])) } }, A.MAIL_LOCK.password)
   check('neither the password nor being let in is written to the browser’s storage', !stored.password && !stored.unlocked, JSON.stringify(stored))
   // (closed and opened again it does not ask again: being let in is the visitor's for the page's life)
@@ -372,19 +397,19 @@ const check = (name, ok, detail = '') => {
   lock = await gate()
   check('a reload asks again', lock.there && !lock.mail, JSON.stringify({ there: lock.there }))
   // (an address that names a conversation is answered once it is unlocked)
-  await q.goto(`${BASE}?still&empty&mail=open&open=mail&at=exchange-2`, { waitUntil: 'load' })
+  await q.goto(`${BASE}?still&empty&mail=open&open=mail&at=letter72`, { waitUntil: 'load' })
   await q.waitForSelector(`${M}[data-open] .ml-gate input`, { timeout: 15000 })
   const before = await gate()
   await A.unlockMail(q)
   await q.waitForTimeout(400)
   const named = await q.evaluate((M) => document.querySelector(`${M} .ml-thread .ml-head h1`)?.textContent.trim() ?? null, M)
-  check('an address that names a conversation asks first, showing nothing of it, and once unlocked opens on that conversation', before.there && !/Re: \[Company\] seed round/.test(before.words) && named === 'Re: [Company] seed round' && /at=exchange-2/.test(q.url()), JSON.stringify({ named, at: new URL(q.url()).search }))
+  check('an address that names a conversation asks first, showing nothing of it, and once unlocked opens on that conversation', before.there && !/Chromatic/.test(before.words) && named === 'Palmer, Casey and the Chromatic · Excerpt' && /at=letter72/.test(q.url()), JSON.stringify({ named, at: new URL(q.url()).search }))
   // (and one that names a split opens on it)
   await q.goto(`${BASE}?still&empty&open=mail&at=hall-of-fame`, { waitUntil: 'load' })
   await A.unlockMail(q)
   await q.waitForTimeout(400)
-  const onFame = await q.evaluate((M) => ({ tab: document.querySelector(`${M} .ml-tabs [aria-selected="true"]`)?.firstChild.textContent.trim() ?? null, none: document.querySelector(`${M} .ml-none`)?.textContent.trim() ?? null }), M)
-  check('?open=mail&at=hall-of-fame opens Mail on Hall of Fame', onFame.tab === 'Hall of Fame' && onFame.none === 'Nothing here yet.', JSON.stringify(onFame))
+  const onFame = await q.evaluate((M) => ({ tab: document.querySelector(`${M} .ml-tabs [aria-selected="true"]`)?.firstChild.textContent.trim() ?? null, rows: document.querySelectorAll(`${M} .ml-row`).length, first: document.querySelector(`${M} .ml-row b`)?.textContent.trim() ?? null }), M)
+  check('?open=mail&at=hall-of-fame opens Mail on Hall of Fame, and its thirty-nine', onFame.tab === 'Hall of Fame' && onFame.rows === 39 && onFame.first === 'Satya Nadella', JSON.stringify(onFame))
   check('nothing went wrong on the way (the lock)', A.realErrors(u.errors).length === 0, A.realErrors(u.errors).join(' | '))
   await u.ctx.close()
 
@@ -396,7 +421,7 @@ const check = (name, ok, detail = '') => {
   await off.page.waitForSelector(`${M}[data-open] :is(.ml-gate, .ml)`, { timeout: 15000 })
   await off.page.waitForTimeout(500)
   const noDoor = await off.page.evaluate((M) => ({ gate: !!document.querySelector(`${M} .ml-gate`), rows: document.querySelectorAll(`${M} .ml-row`).length }), M)
-  check('with the password turned off in Settings, Mail opens straight on its inbox: no door', !noDoor.gate && noDoor.rows === 20, JSON.stringify(noDoor))
+  check('with the password turned off in Settings, Mail opens straight on its inbox: no door', !noDoor.gate && noDoor.rows === 46, JSON.stringify(noDoor))
   check('nothing went wrong on the way (no password)', A.realErrors(off.errors).length === 0, A.realErrors(off.errors).join(' | '))
   await off.ctx.close()
 
