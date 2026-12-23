@@ -658,6 +658,8 @@ function MailToday() {
               aria-selected={i === cursor}
               className={`ml-row${i === cursor ? ' on' : ''}${unread.includes(x.id) ? ' unread' : ''}${shut(x) ? ' locked' : ''}`}
               data-group={head ? group : undefined}
+              // (a year over the first of the list is said, as the ones under it are: its rows give the day alone)
+              data-year={head && /^\d{4}$/.test(group) ? '' : undefined}
               onPointerMove={(e) => e.pointerType === 'mouse' && sweepTo(i)}
               onClick={() => (setAt(i), show(x))}
             >
@@ -891,7 +893,7 @@ function MailToday() {
                   autoFocus
                   type="text"
                   value={query}
-                  placeholder="Search all twenty"
+                  placeholder="Search Mail"
                   spellCheck={false}
                   autoComplete="off"
                   onChange={(e) => (setQuery(e.target.value), setAt(0))}
@@ -912,7 +914,7 @@ function MailToday() {
               list(rows)
             ) : (
               <div className="ml-none" role="status">
-                Nothing among the twenty says “{query}”.
+                Nothing in Mail says “{query}”.
               </div>
             )}
             {hint && (
@@ -1174,7 +1176,7 @@ function Compose({ letter, onChange, onPutBy, onDiscard, onSent }: { letter: Let
 }
 
 /** The command palette: what there is to do, by name, found as it is typed. It opens on the five things a
- * visitor can do with the twenty (mark done, star, mark unread, search, compose); typed into, it finds any
+ * visitor can do with the exchanges (mark done, star, mark unread, search, compose); typed into, it finds any
  * command that does something here. What would send, file or delete is not offered. Return runs the one it is on. */
 function Palette({ thread, onClose, onRun }: { thread: boolean; onClose: () => void; onRun: (does: Does) => void }) {
   const [typed, setTyped] = useState('')

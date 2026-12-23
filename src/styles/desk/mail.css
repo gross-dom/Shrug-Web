@@ -1,4 +1,4 @@
-/* Mail (apps/Mail.tsx): twenty exchanges, in a window drawn after Superhuman as Dom's screenshots show it
+/* Mail (apps/Mail.tsx): its exchanges, in a window drawn after Superhuman as Dom's screenshots show it
    (design/v1/reference: the inbox, a conversation, search, Superhuman Command, Inbox Zero). A white window.
    Its bar is one long pill, as a tab would be, saying where this is. Under it: the list (splits as plain
    words, each with its count close against it, the one it is on darker; each exchange a line, under the
@@ -349,6 +349,15 @@
 
 .ml-list > .ml-row[data-group]:first-child::before {
   content: none;
+}
+
+/* (but a year is said over the first of the list too: a row has the day alone, and the year is its heading's to give) */
+.ml-list > .ml-row[data-year]:first-child {
+  margin-top: 26px;
+}
+
+.ml-list > .ml-row[data-year]:first-child::before {
+  content: attr(data-group);
 }
 
 /* The row it is on. Under the pointer that is the row the pointer is over, and it is lit by the pointer
