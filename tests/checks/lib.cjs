@@ -65,7 +65,7 @@ exports.DOCK = [
   // (FAQs is Notes and Workspace is WS on today's desk and phone: Dom, 1 Dec. 2002 keeps their old names)
   ['notes', 'Notes', 'Questions about Shrug'],
   // (Case Studies is in Apps, and out of the Dock: Dom, 2 Dec. 2002's Dock still has it after FAQs)
-  ['mail', 'Mail', 'Twenty exchanges that led to something'],
+  ['mail', 'Mail', 'Niv’s emails, and the Hall of Fame'],
   ['workspace', 'WS', 'The chair, in every color'],
   // (ArtStore and Books are Own and Read on today's desk and phone: Dom, 30 Nov. 2002 keeps their old names)
   ['store', 'Own', 'Art for your walls'],
@@ -324,6 +324,11 @@ exports.applePay = (ctx, as) => ctx.route('https://applepay.cdn-apple.com/**', (
 /** The checks' own password for Mail, and its hash by the site's rule: sha256("shrug-mail-v1:" + password). The
  * site's own password is in no file; `A.open` hands every page this hash in its place. */
 exports.MAIL_LOCK = { password: 'open-sesame-check', hash: '62140bf9323cf70697a91cc35fd101676223625b4467e2496b4a2e86d64c9f69' }
+/** The exchanges the checks have for someone logged in alone. None of the real ones is (src/data/mail.ts: the Human
+ * Studio's forty-six, since 23 Dec), so that what a locked one does can still be gone through, a check's page is
+ * handed these before it starts: the first, third, seventh, ninth, thirteenth, sixteenth and twentieth of All,
+ * where the template's seven were. `?mail=open` in the address has none locked, as before. */
+exports.MAIL_LOCKED = ['letter71', 'letter74', 'letter3', 'letter22', 'letter44', 'letter15', 'letter12']
 
 /** Lets Mail in, if it is asking: its window's password, typed and entered, and Mail's own page waited for. */
 exports.unlockMail = async (page) => {
@@ -359,7 +364,7 @@ exports.open = async (browser, opts = {}) => {
   if (opts.applePay !== false) await exports.applePay(ctx, opts.applePay)
   // (Mail asks for a password before it shows anything, os/mail.ts. Every page is handed the checks' own lock, so
   // that no check needs the site's password: `A.unlockMail` gives the checks' one)
-  if (opts.mailLock !== false) await ctx.addInitScript((hash) => { window.__shrugMailLock = { hash } }, exports.MAIL_LOCK.hash)
+  if (opts.mailLock !== false) await ctx.addInitScript(([hash, locked]) => { window.__shrugMailLock = { hash, locked } }, [exports.MAIL_LOCK.hash, opts.mailLocked ?? exports.MAIL_LOCKED])
   const page = await ctx.newPage()
   const errors = []
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))

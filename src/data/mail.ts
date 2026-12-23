@@ -127,14 +127,21 @@ export const ERA_EXCHANGES: Exchange[] = DAYS.map((day, i) => {
 
 // ---- Today's: the Human Studio's emails
 
+// None of them is for someone logged in. So that what one that is does can still be gone through, a check names
+// the ones it would have so before the page starts (tests/checks/lib.cjs, MAIL_LOCKED; beside the password of its
+// own it hands Mail, os/mail.ts). It can only shut more, and only for the browser that asked.
+const handed: unknown = typeof window === 'undefined' ? null : (window as unknown as { __shrugMailLock?: { locked?: unknown } }).__shrugMailLock?.locked
+const SHUT_FOR_A_CHECK = Array.isArray(handed) ? handed.filter((id): id is string => typeof id === 'string') : []
+const TODAY: Exchange[] = LETTERS.map((x) => (SHUT_FOR_A_CHECK.includes(x.id) ? { ...x, locked: true } : x))
+
 /** Niv's own. */
-export const NIV: Exchange[] = LETTERS.filter((x) => x.shelf === 'niv')
+export const NIV: Exchange[] = TODAY.filter((x) => x.shelf === 'niv')
 
 /** The Hall of Fame's: emails that have been made public. */
-export const FAME: Exchange[] = LETTERS.filter((x) => x.shelf === 'fame')
+export const FAME: Exchange[] = TODAY.filter((x) => x.shelf === 'fame')
 
 /** All of them, newest first: what All shows. (Two of a day keep the order the Human Studio has them in.) */
-export const EXCHANGES: Exchange[] = [...LETTERS].sort((a, b) => b.date.localeCompare(a.date))
+export const EXCHANGES: Exchange[] = [...TODAY].sort((a, b) => b.date.localeCompare(a.date))
 
 /** Inbox Zero's line: a sentence from the testimonials about how quick Shrug is to answer, in its speaker's own words. */
 const zeroLine = () => {
