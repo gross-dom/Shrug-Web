@@ -49,6 +49,21 @@ export function useCovering(up: boolean) {
   }, [app, up])
 }
 
+/** How many cards are down over an app's screen with something being typed in them, which are no sheet of the phone's
+ * (.VIP's Email or Code). No banner drops over one, as none does over a sheet or a tray (Springboard.tsx, `Banners`). */
+export const askingNow = createStore(0)
+
+/** For such a card: while `up`, and its app is the one in front, no banner drops. */
+export function useAsking(up: boolean) {
+  const { active } = useApp()
+  const on = up && active
+  useLayoutEffect(() => {
+    if (!on) return
+    askingNow.set((n) => n + 1)
+    return () => askingNow.set((n) => n - 1)
+  }, [on])
+}
+
 /** How much the phone is scaled on the page: 1 on a real phone, less where it
  * is drawn inside a frame. Anything that turns a finger's movement into a
  * distance on the screen divides by it. */

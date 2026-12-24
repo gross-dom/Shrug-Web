@@ -185,6 +185,34 @@
   transform: scale(0.96);
 }
 
+/* A phone on its side: there is no room under the picture, so its words, its arrows and its button stand beside it, in
+   a column of their own, and nothing is printed across it */
+@container (min-aspect-ratio: 5 / 4) and (max-height: 520px) {
+  .wpi-stage {
+    inset: calc(var(--status) + var(--bar)) 244px var(--home) 16px;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  }
+
+  .wpi-foot {
+    top: calc(var(--status) + var(--bar));
+    bottom: var(--home);
+    left: auto;
+    justify-content: center;
+    width: 244px;
+    padding: 0 16px 0 20px;
+  }
+
+  .wpi-own {
+    flex-direction: column;
+    justify-content: center;
+    gap: 10px;
+  }
+
+  .wpi-own__says {
+    max-width: 100%;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .wpi-go,
   .wpi-tile__pic {

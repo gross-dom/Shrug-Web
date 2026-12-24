@@ -35,7 +35,7 @@ import { dropLost, goHome, launch, launchAt, lock, pop, quit, refocus, showSpotl
 import { clockOf, dateOf, useNow } from './time'
 import { useNewCount } from './unread'
 import { useCartCount } from '../os/vipcart'
-import { AppContext, scaleOf } from './ui'
+import { AppContext, askingNow, scaleOf } from './ui'
 import { Zoom, ZOOM } from './Zoom'
 
 // The phone itself, under and around its apps: the wallpaper, the Lock Screen
@@ -1145,8 +1145,9 @@ function Banners() {
     if (replied <= before) return
     const s = sys.get()
     // Messages itself is showing: the reply is there to see, in the conversation or in the list
-    // (nor does one drop over a sheet or a tray: someone logging in, or paying, is left to it)
-    if (!settings.get().notifications || s.locked || s.switcher || s.sheet || s.app === 'messages' || performance.now() - last.current.at < BANNER.apart) return
+    // (nor does one drop over a sheet or a tray: someone logging in, or paying, is left to it; nor over .VIP's Email or
+    // Code, which is a card of its own and no sheet)
+    if (!settings.get().notifications || s.locked || s.switcher || s.sheet || askingNow.get() > 0 || s.app === 'messages' || performance.now() - last.current.at < BANNER.apart) return
     last.current.at = performance.now()
     setShown({ index: replied - 1, leaving: false })
   }, [replied])
@@ -1159,7 +1160,8 @@ function Banners() {
 
   // Opening the conversation, or locking, takes the banner with it
   // (and so does a sheet or a tray coming up: nothing is left hanging over checkout)
-  const gone = useStore(sys, (s) => s.locked || !!s.sheet || (s.app === 'messages' && topOf(s, 'messages') === GROUP_VIEW))
+  const asking = useStore(askingNow, (n) => n > 0)
+  const gone = useStore(sys, (s) => s.locked || !!s.sheet || (s.app === 'messages' && topOf(s, 'messages') === GROUP_VIEW)) || asking
   useEffect(() => {
     if (gone) setShown((b) => (b && !b.leaving ? { ...b, leaving: true } : b))
   }, [gone])

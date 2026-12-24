@@ -510,6 +510,92 @@ const axeCart = async (p, name) => {
   check('nothing went wrong on the way (the phone)', A.wrong(t).length === 0, A.wrong(t).join(' | '))
   await t.ctx.close()
 
+  // ---- .VIP's bar with an address in it, its card with replies landing, and how many of a thing (the phones' two sizes)
+  for (const device of ['iphone', 'se3']) {
+    t = A.keeping(await A.open(browser, { device, base: BASE, query: 'still&empty' }))
+    p = t.page
+    await A.unlock(p)
+    await A.at(p, 'myvip', [])
+    const mine = `${top('myvip')} .ios-page[data-pos="top"]`
+    // Email or Code open: a reply lands every few seconds, and the first to land anywhere but in Messages drops a banner.
+    // None does over the card (README: "No notification drops over a tray or a sheet"): a press on the field through one
+    // opened Messages. Once the card is closed one may
+    if (device === 'iphone') {
+      // (one that is up already as the card is let down goes, as it does for a sheet)
+      const early = await p.waitForSelector('.sb-banner', { timeout: 30000 }).then(() => true).catch(() => false)
+      await p.locator(`${mine} .vx-eoc`).evaluate((el) => el.click())
+      await p.waitForTimeout(900)
+      check('a banner that is up as Email or Code is let down goes, as it does for a tray', early && (await p.locator('.sb-banner').count()) === 0 && (await p.locator(`${mine} .vx-eoc__card input`).count()) === 1, JSON.stringify({ early }))
+      await p.evaluate(() => { window.__dropped = 0; new MutationObserver(() => { if (document.querySelector('.sb-banner')) window.__dropped++ }).observe(document.querySelector('.ph'), { childList: true, subtree: true }) })
+      const field = p.locator(`${mine} .vx-eoc__card input`)
+      const landed = () => p.evaluate(() => Number(document.querySelector('.sb-dock .sb-icon[aria-label^="Messages"] .sb-badge')?.textContent ?? 0))
+      const from = await landed()
+      await p.waitForTimeout(24000)
+      const to = await landed()
+      await field.tap()
+      await p.waitForTimeout(500)
+      const over = await p.evaluate(() => window.__dropped)
+      check('while Email or Code is open no notification drops over its field, though replies land (longer than the least time between two), and a press on the field is the field’s', over === 0 && to > from && (await field.evaluate((el) => el === document.activeElement)) && (await A.state(p)).place?.app === 'myvip', JSON.stringify({ over, from, to }))
+      await p.locator(`${mine} .vx-eoc__veil`).tap({ position: { x: 20, y: 600 } })
+      const later = await p.waitForSelector('.sb-banner', { timeout: 30000 }).then(() => true).catch(() => false)
+      check('…and once it is closed, the next reply to land drops one', later, '')
+    }
+    // An address given is cut short inside its capsule, with the chevron after it, and the capsule keeps off Back, the
+    // title and their picture; the title is whole
+    await p.addStyleTag({ content: '.sb-banner{display:none!important}' })
+    const give = async (email) => {
+      await p.locator(`${mine} .vx-eoc`).tap()
+      await p.waitForTimeout(400)
+      await p.locator(`${mine} .vx-eoc__card input`).fill(email)
+      await p.locator(`${mine} .vx-eoc__card .lt-go`).tap()
+      await p.waitForTimeout(1500)
+      await A.at(p, 'myvip', [])
+      await p.waitForTimeout(500)
+    }
+    const barNow = () => p.evaluate((sel) => {
+      const bar = document.querySelector(`${sel} .ios-bar`); const at = (q) => { const r = bar.querySelector(q)?.getBoundingClientRect(); return r ? [Math.round(r.left), Math.round(r.right)] : null }
+      const name = bar.querySelector('.ios-bar__heading'); const text = bar.querySelector('.vx-eoc__text')
+      return { back: at('.ios-bar__side button'), title: at('.ios-bar__heading'), capsule: at('.vx-eoc'), text: at('.vx-eoc__text'), chevron: at('.vx-eoc svg'), me: at('.shop-ios__me'), whole: name.scrollWidth <= name.clientWidth, cut: text.scrollWidth > text.clientWidth && getComputedStyle(text).textOverflow === 'ellipsis' }
+    }, mine)
+    const kept = (b) => !!b.chevron && b.whole && b.back[1] <= b.title[0] && b.title[1] <= b.capsule[0] && b.text[0] >= b.capsule[0] + 10 && b.text[1] <= b.chevron[0] && b.chevron[1] <= b.capsule[1] - 8 && (!b.me || b.capsule[1] <= b.me[0])
+    await give('sam@example.com')
+    const short = await barNow()
+    check(`${device}: an address given is in its capsule whole where there is room, the chevron after it`, kept(short) && !short.cut, JSON.stringify(short))
+    await give('alexandra.montgomery@venture.example.com')
+    const long = await barNow()
+    check(`${device}: a long one is cut short inside its capsule, the chevron after it, and “.VIP” is whole`, kept(long) && long.cut, JSON.stringify(long))
+    // (and logged in, with their picture at the bar's end: another's address, one's own being nobody else to view as)
+    await p.locator(`${mine} .vx-eoc`).tap()
+    await p.waitForTimeout(400)
+    await p.locator(`${mine} .vx-eoc__more button`, { hasText: 'Log In' }).tap()
+    await p.waitForTimeout(1100)
+    const head = () => p.locator('.ios-cover .lt-head').innerText({ timeout: 1000 }).catch(() => '')
+    for (let i = 0, was = null; i < 60; i++) {
+      const now = await head()
+      if (!now) break
+      if (now !== was) {
+        was = now
+        await p.waitForTimeout(350)
+        if (/^(Enter the code|Check your inbox)$/.test(now)) await p.keyboard.type('246810')
+        else { await p.locator('.ios-cover .lt-field input').fill(/name/i.test(now) ? 'Riley Example' : /^Welcome/.test(now) ? 'riley@example.com' : '4155550161'); await p.locator('.ios-cover .lt-go').tap() }
+      }
+      await p.waitForTimeout(250)
+    }
+    await p.waitForTimeout(900)
+    await give('alexandra.montgomery@venture.example.com')
+    const theirs = await barNow()
+    check(`${device}: logged in, it keeps off their picture too, and “.VIP” is whole`, !!theirs.me && kept(theirs) && theirs.cut, JSON.stringify(theirs))
+    // How many of a thing: a menu to look at, its number on the middle of its line and a chevron after it, 44 to the touch
+    await p.evaluate(() => localStorage.setItem('shrug:cart.v1', JSON.stringify([{ product: 'chromatic', count: 1 }])))
+    await p.reload()
+    await A.at(p, 'myvip', [])
+    await p.waitForSelector(`${mine} .cx-item__qty select`, { timeout: 15000 }).catch(() => {})
+    const many = await p.evaluate((sel) => { const el = document.querySelector(`${sel} .cx-item__qty select`); if (!el) return null; const c = getComputedStyle(el); const r = el.getBoundingClientRect(); const up = parseFloat(c.borderTopWidth), down = parseFloat(c.borderBottomWidth); return { w: Math.round(r.width), h: Math.round(r.height), drawn: Math.round(r.height - up - down), line: c.lineHeight, chevron: c.backgroundImage.startsWith('url("data:image/svg'), room: parseFloat(c.paddingRight), own: c.appearance } }, mine)
+    check(`${device}: on the cart how many is a menu to look at: its number on the middle of its line, a chevron after it, and 44 to the touch`, !!many && many.chevron && many.room >= 24 && many.line === `${many.drawn}px` && many.h >= 44 && many.w >= 44 && many.own === 'none', JSON.stringify(many))
+    check(`nothing went wrong on the way (${device}, the bar and the cart)`, A.wrong(t).length === 0, A.wrong(t).join(' | '))
+    await t.ctx.close()
+  }
+
   await browser.close()
   console.log(failed ? `\n${failed} FAILED` : `\nall passed (axe over ${axed} views)`)
   process.exit(failed ? 1 : 0)

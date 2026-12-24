@@ -525,6 +525,25 @@ const LARGE = (path) => (/^\/wallpapers\//.test(path) && !/-small\.webp$/.test(p
   check('no errors', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | '))
   await t.ctx.close()
 
+  // ---- a phone on its side: the picture is clear of its own words (they were printed straight across it: there is no
+  // room under a picture there, and they stand beside it)
+  t = await A.open(browser, { device: 'iphone-land', base: BASE, query: 'still&open=wallpapers' })
+  p = t.page
+  await p.waitForSelector(`${APP} button.wpi-tile`, { timeout: 20000 }).catch(() => {})
+  await p.waitForTimeout(900)
+  await p.locator(`${APP} button.wpi-tile[data-wall="founders-and-quotes/marc-andreessen"]`).tap()
+  await p.waitForSelector(`${APP} .wpi-show .wpi-go`, { timeout: 15000 }).catch(() => {})
+  await p.waitForFunction((sel) => { const i = document.querySelector(sel); return !!i && i.complete && i.naturalWidth > 0 }, `${APP} .wpi-show .wpi-stage__pic`, { timeout: 15000 }).catch(() => {})
+  await p.waitForTimeout(700)
+  const lain = await p.evaluate((APP) => {
+    const box = (q) => { const r = document.querySelector(`${APP} .wpi-show ${q}`)?.getBoundingClientRect(); return r ? [r.left, r.top, r.right, r.bottom].map(Math.round) : null }
+    const says = document.querySelector(`${APP} .wpi-show .wpi-own__says`)
+    return { picture: box('.wpi-stage__pic'), words: [box('.wpi-foot__count'), box('.wpi-own__says'), box('.wpi-go'), box('.wpi-round.prev'), box('.wpi-round.next'), box('.ios-bar button')], cut: says ? says.scrollWidth > says.clientWidth : null, screen: [innerWidth, innerHeight] }
+  }, APP)
+  const [l0, t0, r0, b0] = lain.picture ?? [0, 0, 0, 0]
+  check('a phone on its side: the picture is whole on the screen, and its caption, the arrows, what it is of and View all stand clear of it', !!lain.picture && l0 >= 0 && t0 >= 0 && r0 <= lain.screen[0] && b0 <= lain.screen[1] && b0 - t0 > 200 && Math.abs((r0 - l0) / (b0 - t0) - 16 / 9) < 0.03 && lain.words.every((w) => !!w && (w[0] >= r0 || w[2] <= l0 || w[1] >= b0 || w[3] <= t0) && w[0] >= 0 && w[1] >= 0 && w[2] <= lain.screen[0] && w[3] <= lain.screen[1]) && lain.cut === false, JSON.stringify(lain))
+  await t.ctx.close()
+
   // ---- the company’s wallpaper is the desktop’s: the same person on a phone (logged in, as this browser keeps
   // them) is shown the phone’s own wallpaper, none of the desk’s is fetched, and nothing is put by for the desk
   t = await A.open(browser, { device: 'iphone', base: BASE, goto: false })

@@ -104,9 +104,23 @@ const FACE_IDS = [...require('fs').readFileSync(path.join(__dirname, '../../stor
   // A visitor buys it at its MSRP: checkout's tray, over the studio, with nothing asked of them (Dom, 3 Dec: "we don't need name/email") and no points
   await page.locator(`${top('workspace')} .wsp-btn`).tap(); await sleep(1100)
   s = await st()
+  // (where the browser has no Apple Pay, as this one has not, the button is drawn by the site: Apple's mark and "Pay" in
+  // the middle of it. The rules that draw it were on the desk alone, and the phone's was a black bar with no words and the
+  // mark in its corner. The words are read out of the desk's own sheet, so that the two stay the same)
+  const DESK_PAY = require('fs').readFileSync(path.join(__dirname, '../../store/src/app.css'), 'utf8')
+  const DRAWN = [/pay-apple__drawn\[data-with\]::before \{\s*content: '([^']+)'/, /pay-apple__drawn::after \{\s*content: '([^']+)'/].map((of) => DESK_PAY.match(of)?.[1])
+  const drawnPay = (within) => page.evaluate((within) => {
+    const el = document.querySelector(`${within} .pay-apple`); const set = el?.querySelector('.pay-apple__drawn'); if (!set) return null
+    const said = (part) => { const c = getComputedStyle(set, part).content; return c === 'none' || c === 'normal' ? '' : c.replace(/^"|"$/g, '') }
+    const b = el.getBoundingClientRect(), w = set.getBoundingClientRect(), m = set.querySelector('svg').getBoundingClientRect()
+    return { with: said('::before'), pay: said('::after'), off: [(w.left + w.right - b.left - b.right) / 2, (w.top + w.bottom - b.top - b.bottom) / 2].map(Math.round), wide: Math.round(w.width), inside: w.left > b.left && w.right < b.right, mark: Math.round(m.width) }
+  }, within)
+  const drawnWell = (d, withWords) => !!d && DRAWN.every(Boolean) && d.with === (withWords ? DRAWN[0] : '') && d.pay === DRAWN[1] && d.off.every((n) => Math.abs(n) <= 1) && d.inside && d.wide > (withWords ? 150 : 40) && d.mark >= 12
   /** Checkout's tray, as it stands for a chair: what it is of, its price, the points put towards it, its rows, what is struck through, the total and the ways to pay. */
   const chairTray = () => page.evaluate(() => { const tray = document.querySelector('.ios-sheet.ios-tray'); return { label: tray?.getAttribute('aria-label'), item: tray?.querySelector('.co-what b')?.textContent, price: tray?.querySelector('.co-price')?.textContent, fields: [...(tray?.querySelectorAll('.co-fields input') ?? [])].map((i) => i.placeholder), points: tray?.querySelector('.co-points__said b')?.textContent.replace(/\s+/g, ' ').trim() ?? null, rows: [...(tray?.querySelectorAll('.co-rows .co-row') ?? [])].map((r) => `${r.querySelector('dt')?.textContent}: ${r.querySelector('dd')?.textContent}`), struck: [...(tray?.querySelectorAll('.co-rows s') ?? [])].filter((x) => /line-through/.test(getComputedStyle(x).textDecorationLine)).map((x) => x.textContent), total: tray?.querySelector('.co-total dd')?.textContent, ways: [...(tray?.querySelectorAll('.co-pay .ui-btn, .co-pay .pay-apple') ?? [])].map((b) => (b.matches('.pay-apple') ? b.getAttribute('aria-label') : b.textContent)), frames: document.querySelectorAll('.sb-slot[data-front] iframe').length } })
   const visiting = await chairTray()
+  const trayPay = await drawnPay('.ios-tray')
+  say(drawnWell(trayPay, false), 'in the tray, where the browser has no Apple Pay, its button is drawn with Apple’s mark and “Pay” in the middle of it, as the desk’s is', JSON.stringify(trayPay))
   say(s?.stacks?.workspace?.join() === 'studio' && s?.sheet === 'checkout' && visiting.label === 'Checkout' && visiting.item === 'Workspace, Scuderia Red' && visiting.price === '$1,300' && visiting.fields.length === 0 && visiting.points === null && visiting.rows.join(' | ') === 'Shipping: $70 | Total: $1,370' && visiting.struck.length === 0 && visiting.ways.join() === 'Pay with Apple Pay,Add to Cart' && visiting.frames === 0, 'Buy brings checkout up over the studio for a visitor, with nothing asked first, and no name or email asked in it (Dom, 3 Dec: “we don’t need name/email”): the chair at what it costs someone who is not logged in, $1,300, $70 to send it, $1,370 in all, and the ways to pay; nothing of points or of a member’s price is in it', JSON.stringify(visiting))
   await page.locator('.ios-sheet.ios-tray button[aria-label="Close"]').tap(); await sleep(900)
   await shot('workspace-studio')
@@ -348,10 +362,14 @@ const FACE_IDS = [...require('fs').readFileSync(path.join(__dirname, '../../stor
   s = await st()
   const bagged = await page.evaluate((sel) => { const el = document.querySelector(sel); return { items: [...(el?.querySelectorAll('.cx-item__name') ?? [])].map((b) => b.textContent), goes: [...(el?.querySelectorAll('.cx-bag__go > *') ?? [])].map((x) => x.getAttribute('aria-label') ?? x.textContent.trim()), form: !!el?.querySelector('.cx-pay') } }, top('myvip'))
   say(s?.app === 'myvip' && s?.stacks?.myvip?.length === 0 && bagged.items.join() === 'America Must Win' && bagged.goes.join() === 'Check Out with Apple Pay,Check Out' && !bagged.form, 'the cart’s button opens .VIP on its cart page: the piece, and Check Out with Apple Pay and Check Out at its foot', JSON.stringify({ stack: s?.stacks?.myvip, bagged }))
+  const bagPay = await drawnPay(top('myvip'))
+  say(drawnWell(bagPay, true), 'on the cart it says “Check out with”, Apple’s mark and “Pay”, in the middle, as the desk’s does', JSON.stringify(bagPay))
   await page.locator(`${top('myvip')} .cx-checkout`).tap(); await sleep(1300)
   s = await st()
   const carding = await page.evaluate((sel) => { const el = document.querySelector(sel); return { title: el?.querySelector('.ios-large')?.textContent, email: el?.querySelector('input[name="email"]')?.value, name: el?.querySelector('input[name="name"]')?.value, pay: el?.querySelector('.cx-go')?.textContent.trim(), apple: el?.querySelectorAll('.pay-apple').length, switches: el?.querySelectorAll('[role=tablist]').length, logins: [...(el?.querySelectorAll('button') ?? [])].filter((b) => /^log in$/i.test(b.textContent.trim())).length, frames: el?.querySelectorAll('iframe').length, sheets: document.querySelectorAll('.ios-sheet:not([data-closing])').length } }, top('myvip'))
   say(s?.app === 'myvip' && s?.stacks?.myvip?.join() === 'cart' && s?.sheet === null && carding.title === 'Checkout' && /@/.test(carding.email ?? '') && carding.name === 'Pat Phone' && carding.pay === 'Pay $150.00' && carding.sheets === 0 && carding.frames === 0, 'Check Out is the form, a screen of the phone’s own, in no tab and no frame: their email and their name already in it, and its button to pay $150', JSON.stringify({ stack: s?.stacks?.myvip, carding }))
+  const formPay = await drawnPay(top('myvip'))
+  say(drawnWell(formPay, false), 'at the head of Checkout it is Apple’s mark and “Pay” again, in the middle', JSON.stringify(formPay))
   say(carding.apple >= 1 && carding.switches === 0 && carding.logins === 0 && (await bar('myvip')).join() === 'Cart', 'that form keeps Apple Pay as its simple way to pay (Dom, 3 Dec); nothing on it asks them to log in; its bar is the one way back, to the cart', JSON.stringify({ carding, bar: await bar('myvip') }))
   await page.locator(`${top('myvip')} .ios-bar button[aria-label="Cart"]`).tap(); await sleep(1300)
   // (taken out of the cart again, so that what follows is bought by itself, with Apple Pay, in the tray)

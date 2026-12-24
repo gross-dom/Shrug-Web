@@ -682,14 +682,25 @@
 
 /* Email or Code: its words on the bar's glass, and once given, what was given and a chevron */
 .vx-eoc {
-  max-width: 210px;
+  /* (as wide as what was given, and no wider than the bar leaves it: Back's 44 before it, the title whole, 40, their
+     picture's 44 after it for someone logged in, and the 8 between each. An address longer than that is cut short) */
+  --beside: 44px + 40px + 2 * 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  max-width: min(210px, calc(100cqw - 2 * var(--edge) - (var(--beside))));
   gap: 4px;
   padding: 0 14px;
   font-size: 16px;
   font-weight: 600;
 }
 
+.vx-eoc:has(~ .shop-ios__me) {
+  --beside: 44px + 40px + 44px + 3 * 8px;
+}
+
 .vx-eoc__text {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -826,15 +837,32 @@
   font-size: 15px;
 }
 
+/* (how many, as the menu it is: its number on the middle of its line and a chevron after it, as the desk's has. It is
+   drawn 34 tall and takes a press 44 tall: the five over and under it are a border with nothing drawn in it, given back
+   by its margins, so that nothing beside it moves) */
+.vx-cart .cx-item__qty {
+  display: flex;
+  align-self: flex-start;
+}
+
 .vx-cart .cx-item__qty select {
-  min-height: 34px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: 10px;
-  background: var(--field);
+  min-width: 62px;
+  height: 44px;
+  margin: -4px 0 -5px;
+  padding: 0 29px 0 13px;
+  border: 0 solid transparent;
+  border-width: 5px 0;
+  border-radius: 10px / 15px;
+  background: var(--field) no-repeat right 11px center / 11px 7px
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%236e6e73' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-clip: padding-box;
   color: var(--label);
   font: inherit;
   font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  line-height: 34px;
+  -webkit-appearance: none;
+  appearance: none;
 }
 
 .vx-cart .cx-item__end {

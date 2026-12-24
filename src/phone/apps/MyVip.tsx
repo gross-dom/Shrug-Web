@@ -12,7 +12,7 @@ import { haptic } from '../native'
 import { PhoneIcon } from '../icons'
 import { PHONE } from '../apps'
 import { launchAt, pop, push, sys, type PhoneApp } from '../system'
-import { BackButton, GlassButton, NavStack, Screen, useApp } from '../ui'
+import { BackButton, GlassButton, NavStack, Screen, useApp, useAsking } from '../ui'
 import { StoreSheets } from './Buying'
 import { VipBody, Me } from './Member'
 import { ProductPage } from './Product'
@@ -81,6 +81,8 @@ function EmailOrCode({ onGiven }: { onGiven?: () => void }) {
   const [told, setTold] = useState('')
   const [busy, setBusy] = useState(false)
   const field = useRef<HTMLInputElement>(null)
+  // (nothing drops over the field while it is being typed in: a press on it would open Messages instead)
+  useAsking(open)
   useEffect(() => {
     if (open) field.current?.focus()
   }, [open])

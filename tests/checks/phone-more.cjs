@@ -216,6 +216,13 @@ const say = (ok, what, detail = '') => {
     say(s.stack.join() === `v:${ROWS[0].id}` && (await frames()) === 1, 'Play all opens the first, playing', JSON.stringify(s))
     await t.ctx.close()
     say(A.realErrors(errors).length === 0, 'nothing went wrong on the page', A.realErrors(errors).slice(0, 3).join(' | '))
+
+    // On its side the player fits the screen (the full width across, it was taller than the screen, and the whole picture
+    // could never be seen at once)
+    const side = await open(`still&open=youtube&at=${seventh.id}`, { device: 'iphone-land' })
+    const lain = await side.top.evaluate((el) => { const r = el.querySelector('.yti-player').getBoundingClientRect(); const bar = el.querySelector('.ios-bar button').getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom), left: Math.round(r.left), right: Math.round(innerWidth - r.right), ratio: +(r.width / r.height).toFixed(2), under: Math.round(bar.bottom), screen: innerHeight } })
+    say(lain.ratio === 1.78 && lain.top >= lain.under && lain.bottom <= lain.screen && lain.bottom - lain.top > 240 && Math.abs(lain.left - lain.right) <= 1, 'a phone on its side: the whole player is on the screen at once, sixteen by nine, under the bar and in the middle', JSON.stringify(lain))
+    await side.ctx.close()
   })
 
   // ---- Hall of Fame: X for iPhone ----

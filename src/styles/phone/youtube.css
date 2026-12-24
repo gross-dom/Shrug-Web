@@ -151,6 +151,15 @@
   background: #000;
 }
 
+/* (a phone on its side: as tall as the screen has room for under the bar, so that the whole picture is seen at once,
+   in the middle, with the dark either side of it) */
+@container (min-aspect-ratio: 5 / 4) and (max-height: 520px) {
+  .yti-player {
+    width: min(100%, calc((100cqh - var(--status) - var(--bar) - var(--home)) * 16 / 9));
+    margin: 0 auto;
+  }
+}
+
 .yti-player iframe,
 .yti-start {
   display: block;
