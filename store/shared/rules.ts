@@ -261,11 +261,20 @@ export const onShelf = <P extends Pick<Product, 'kind'>>(products: P[], shelf: S
 export const FINISHES = ['Acrylic', 'Museum'] as const
 export type Finish = (typeof FINISHES)[number]
 const FINISH = /,\s*(acrylic|museum|framed(?:\s+wood)?)\s*$/i
-/** Which way an art piece is made, by its name; null for anything that is not art. */
-export const finishOf = (product: Pick<Product, 'kind' | 'name'>): Finish | null => (product.kind !== 'Art' ? null : /museum|framed/i.test(FINISH.exec(product.name)?.[1] ?? '') ? 'Museum' : 'Acrylic')
+/** The name a thing is known to the site by, wherever the site knows it by name: its own photographs, a chair's
+ * colour, which piece a product of art is and the way it is made. It is the name it had before it was renamed in
+ * Settings (`kept`), where it has been; otherwise its name. What it is called on the screen is always its name.
+ * (A pass over the site on 24 Dec found that renaming a product in Settings lost it its photographs, and split a
+ * piece of art in two: all of these were found by the name it has now.) */
+export const keptName = (product: { name: string; kept?: string }): string => product.kept || product.name
+type Kept = { kept?: string }
+/** Which way an art piece is made, by the name it is known by; null for anything that is not art. */
+export const finishOf = (product: Pick<Product, 'kind' | 'name'> & Kept): Finish | null => (product.kind !== 'Art' ? null : /museum|framed/i.test(FINISH.exec(keptName(product))?.[1] ?? '') ? 'Museum' : 'Acrylic')
 /** A piece's own name, without the way it is made: "America Must Win". Anything else goes by its name. */
 export const pieceOf = (product: Pick<Product, 'kind' | 'name'>): string => (product.kind === 'Art' ? product.name.replace(FINISH, '').trim() : product.name)
-const samePiece = (a: Pick<Product, 'kind' | 'name'>, b: Pick<Product, 'kind' | 'name'>) => a.kind === 'Art' && b.kind === 'Art' && pieceOf(a).toLowerCase() === pieceOf(b).toLowerCase()
+/** Which piece a product of art is, whatever either way of it is called now. */
+const pieceKept = (product: Pick<Product, 'kind' | 'name'> & Kept) => keptName(product).replace(FINISH, '').trim().toLowerCase()
+const samePiece = (a: Pick<Product, 'kind' | 'name'> & Kept, b: Pick<Product, 'kind' | 'name'> & Kept) => a.kind === 'Art' && b.kind === 'Art' && pieceKept(a) === pieceKept(b)
 /** The ways a piece is sold, of what someone is shown: the one on acrylic first. Anything that is not art is its own one way. */
 export const waysOf = <P extends Pick<Product, 'kind' | 'name'>>(products: P[], product: P): P[] => {
   if (product.kind !== 'Art') return [product]
@@ -468,6 +477,9 @@ export interface Product {
    * that is the name of a photograph kept with the site (copied into Airtable from Settings) is drawn as that
    * photograph is, from the site, at its sizes. */
   pictureNames?: string[]
+  /** The name it had before it was renamed in Settings, where it has been (Products → Kept as; in the demo, the
+   * name it was built with): what the site still knows it by (`keptName`). Not said of one never renamed. */
+  kept?: string
 }
 
 /** An update: a document, as one member is shown it. Not for sale, so not in the store.

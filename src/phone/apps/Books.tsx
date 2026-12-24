@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { BookOpen, Library, List } from 'lucide-react'
-import { notOurs, POINTS, soldOut, wayOf, type Order, type Product } from '../../../store/shared/rules'
+import { keptName, notOurs, POINTS, soldOut, wayOf, type Order, type Product } from '../../../store/shared/rules'
 import { PointsMark } from '../../../store/src/brand'
 import { shotsOf } from '../../../store/src/pictures'
 import { ReaderPages, useReading } from '../../apps/Reader'
@@ -135,7 +135,7 @@ function Shelves() {
   const [side, setSide] = useState<'store' | 'library'>('store')
   const books = shelf?.products ?? []
   const orderOf = (book: Product) => shelf?.orders.find((order) => order.productId === book.id && order.status !== 'Refunded')
-  const bookOf = (of: string) => books.find((b) => b.name.trim().toLowerCase() === of) ?? null
+  const bookOf = (of: string) => books.find((b) => keptName(b).trim().toLowerCase() === of) ?? null
   // A book of the Library that costs points is unlocked with them the first time it is opened (os/library.ts):
   // asked about once, in a sheet from the screen's foot, with what it costs and what they have, and theirs to
   // read from then on

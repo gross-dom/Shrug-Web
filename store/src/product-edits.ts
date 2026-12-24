@@ -112,6 +112,9 @@ function productOf(base: Product, edit: { fields: ProductFields; pictures: Pictu
   return {
     ...base,
     name: f.name,
+    // (renamed in Settings, it is still known to the site by the name it was built with: its photographs, a chair's
+    // colour, which piece it is. The real store keeps that name in Products → Kept as: store/api/products.ts)
+    ...(f.name !== base.name ? { kept: base.kept ?? base.name } : {}),
     status: f.status as Status,
     description: f.description,
     points: link ? null : f.vipPrice === null ? (base.kind === 'Document' ? base.points : null) : Math.round(f.vipPrice * 10),

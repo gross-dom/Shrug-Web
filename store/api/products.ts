@@ -149,7 +149,9 @@ export function editableOf(row: Row): EditableProduct {
     const one = file as { id?: string; url?: string; filename?: string; thumbnails?: { large?: { url?: string } } }
     return { id: one.id ?? '', url: one.url ?? '', small: one.thumbnails?.large?.url ?? one.url ?? '', name: one.filename ?? '' }
   })
-  return { id: row.id, kind: kindOf(row), visibleTo: list(f[F.product.visibleTo]), pictures, fields }
+  // (and the name it had before it was renamed here, where it has been: Settings finds the site's photographs of it by that)
+  const kept = F.product.keptAs ? str(f[F.product.keptAs]).trim() : ''
+  return { id: row.id, kind: kindOf(row), visibleTo: list(f[F.product.visibleTo]), pictures, fields, ...(kept && kept !== fields.name ? { kept } : {}) }
 }
 
 /** Fields as Airtable's columns are written: empty words and empty numbers clear the column. */
@@ -287,6 +289,14 @@ export async function POST(request: Request) {
         const writing = keys.filter((key) => !sameValue(now[key], checked.fields[key]))
         if (!writing.length) return saved(found.row)
         const fields = columnsOf(Object.fromEntries(writing.map((key) => [key, checked.fields[key]])) as Partial<ProductFields>)
+        // A product renamed keeps the name the site knows it by (Products → Kept as; shared/rules.ts, `keptName`): its
+        // own photographs, a chair's colour and the two ways of a piece of art are found by name, and a rename lost
+        // them all (a pass over the site, 24 Dec). It is the name it had before it was first renamed, written once;
+        // given that name back, it is let go of. It is written with the name, so History puts both back together
+        if (writing.includes('name') && F.product.keptAs) {
+          const known = str(found.row.fields[F.product.keptAs]).trim() || str(now.name)
+          fields[F.product.keptAs] = checked.fields.name === known ? null : known
+        }
         const written = await change(T.products, found.row.id, fields)
         return saved(written, await noting(written, (name) => NOTE.changed(name, writing.map((key) => ({ key, was: now[key], now: checked.fields[key] }))), over(found.row, fields, writing.some((key) => OWNERS_ONLY.includes(key)) ? { owner: true } : {})))
       }

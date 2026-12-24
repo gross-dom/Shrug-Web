@@ -1,5 +1,5 @@
 import { MORE_COLORS } from '../shared/colors'
-import { finishOf, pieceOf, type Finish, type Product } from '../shared/rules'
+import { finishOf, keptName, pieceOf, type Finish, type Product } from '../shared/rules'
 import { NEW_ART } from '../shared/new-art'
 import CHAIR_PHOTOS from './chair-photos.json'
 
@@ -314,7 +314,7 @@ const CHAIRS: Record<string, string> = {
 }
 
 /** Which color a product is the chair in; null for anything that is not a chair. */
-const chairOf = (product: Pick<Product, 'name'>): string | null => CHAIRS[product.name.trim().toLowerCase()] ?? null
+const chairOf = (product: Pick<Product, 'name' | 'kept'>): string | null => CHAIRS[keptName(product).trim().toLowerCase()] ?? null
 
 /** The pictures as they are paged through. A tall photograph shares its page with the tall one after it, side
  * by side, so that the two of them fill the page; everything else has a page of its own. */
@@ -547,7 +547,8 @@ const LOVED_AT: Record<string, [number, number, number, number]> = {
   'loved-read-write-own-2': [0.4, 0.07, 0.82, 0.94],
 }
 
-/** By name, in small letters. (The chair, in each of its colors, is found by `chairOf`.) */
+/** By name, in small letters: the name a thing is known by (shared/rules.ts, `keptName`), so that one renamed in
+ * Settings keeps its photographs. (The chair, in each of its colors, is found by `chairOf`.) */
 const KEPT: Record<string, Shot[]> = {
   // (Chromatic and the WS Catalog lead with Shrug's photographs of the book itself, in a studio: Dom, 8 Dec, "We
   // should prioritise real product photography where-ever possible". Each had a made-up picture of its cover
@@ -571,8 +572,8 @@ const stopsOfName = (name: string): Record<Stop, Shot[]> | undefined => STOPS[pi
 /** …of a thing, which may say what kind of thing it is. A thing known not to be art is never given a piece's
  * pictures, whatever it is called: “Pattern Breakers” is a piece in Own and, since 3 Dec, a book in Read, and
  * the book's page was showing the piece. (One that does not say its kind is read by its name, as it was.) */
-type Named = Pick<Product, 'name'> & { kind?: Product['kind'] }
-const stopsFor = (product: Named): Record<Stop, Shot[]> | undefined => (product.kind && product.kind !== 'Art' ? undefined : stopsOfName(product.name))
+type Named = Pick<Product, 'name' | 'kept'> & { kind?: Product['kind'] }
+const stopsFor = (product: Named): Record<Stop, Shot[]> | undefined => (product.kind && product.kind !== 'Art' ? undefined : stopsOfName(keptName(product)))
 
 /** The pictures a piece has at each stop of its page's slider (above): at VIP, and at the way each product of
  * it is made. Null for anything that is not a piece with its pictures here. */
@@ -636,7 +637,7 @@ export function shotsOf(product: Named & Pick<Product, 'picture' | 'pictures' | 
  * and what is copied into Airtable then. Empty for a product the site has none for. */
 export function shownOf(product: Named & Pick<Product, 'picture' | 'pictures'>): { path: string; small: string; name: string }[] {
   const color = chairOf(product)
-  const shots = color ? (SLIDES.get(color) ?? slides(color)).flatMap((slide) => slide.shots) : stopsFor(product) || KEPT[product.name.trim().toLowerCase()] ? builtShots(product) : []
+  const shots = color ? (SLIDES.get(color) ?? slides(color)).flatMap((slide) => slide.shots) : stopsFor(product) || KEPT[keptName(product).trim().toLowerCase()] ? builtShots(product) : []
   return shots.map((shot) => ({ path: wholeOf(shot), small: shot.small, name: fileName(wholeOf(shot)) }))
 }
 
@@ -648,10 +649,10 @@ function builtShots(product: Named & Pick<Product, 'picture' | 'pictures'>): Sho
   // on acrylic
   const piece = color ? undefined : stopsFor(product)
   if (piece) {
-    const way = piece[finishOf({ kind: 'Art', name: product.name }) ?? 'Acrylic']
+    const way = piece[finishOf({ kind: 'Art', name: keptName(product) }) ?? 'Acrylic']
     return [...piece.VIP, ...way.filter((shot) => !shot.soft)]
   }
-  const ours = color ? chair(color) : KEPT[product.name.trim().toLowerCase()]
+  const ours = color ? chair(color) : KEPT[keptName(product).trim().toLowerCase()]
   if (ours?.length) return ours
   return airtableShots(product)
 }
@@ -687,7 +688,7 @@ export function catalogOf(color: string): Shot | null {
 
 /** A chair's gallery, as Workspace shows it in its window, a slide at a time: Shrug's own slides for its
  * color. Empty for a color with no folder yet, and for anything that is not a chair. */
-export function galleryOf(product: Pick<Product, 'name' | 'picture' | 'pictures' | 'ownPictures' | 'pictureNames'>): Slide[] {
+export function galleryOf(product: Pick<Product, 'name' | 'kept' | 'picture' | 'pictures' | 'ownPictures' | 'pictureNames'>): Slide[] {
   const color = chairOf(product)
   const made = color ? (SLIDES.get(color) ?? slides(color)) : []
   if (color) SLIDES.set(color, made)

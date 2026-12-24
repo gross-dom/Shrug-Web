@@ -110,7 +110,11 @@ async function demoProducts(): Promise<EditableProduct[]> {
   const kept = edits.readEdits()
   return edits.ordered(
     [
-      ...CATALOGUE.map(edits.editableOf).map((product) => (kept.changed[product.id] ? { ...product, ...kept.changed[product.id]! } : product)),
+      // (one renamed here is still known by the name it was built with: store/shared/rules.ts, `keptName`)
+      ...CATALOGUE.map(edits.editableOf).map((product) => {
+        const had = kept.changed[product.id]
+        return had ? { ...product, ...had, ...(had.fields.name !== product.fields.name ? { kept: product.fields.name } : {}) } : product
+      }),
       ...kept.made,
     ],
     kept.order,
@@ -124,8 +128,13 @@ async function keptHere(id: string | null, change: (product: EditableProduct | n
   const kept = edits.readEdits()
   const now = id ? (products.get().byId[id] ?? null) : null
   if (id && !now) return { ok: false, said: SAID.gone! }
-  const next = change(now)
-  if (typeof next === 'string') return { ok: false, said: next }
+  const changed = change(now)
+  if (typeof changed === 'string') return { ok: false, said: changed }
+  // (renamed, it keeps the name the site knows it by, as the real store's row does in Products → Kept as; given
+  // that name back, it is let go of)
+  const known = now ? (now.kept ?? now.fields.name) : null
+  const { kept: _was, ...plain } = changed
+  const next: EditableProduct = known && plain.fields.name !== known ? { ...plain, kept: known } : plain
   const made = kept.made.findIndex((one) => one.id === next.id)
   if (made >= 0) kept.made[made] = next
   else if (!id) kept.made.push(next)

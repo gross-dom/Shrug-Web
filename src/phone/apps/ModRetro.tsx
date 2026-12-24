@@ -1,4 +1,5 @@
 import { Fragment, useEffect } from 'react'
+import { keptName } from '../../../store/shared/rules'
 import { faceOf } from '../../../store/src/pictures'
 import { kindOf, MODRETRO_SITE, WARES, wareOf, type Ware } from '../../data/modretro-shop'
 import { useShelf, wantShop } from '../../os/shop'
@@ -33,7 +34,7 @@ const WARE = wareView('')
 
 function Shelf() {
   const shelf = useShelf('books')
-  const book = shelf?.products.find((product) => product.name.trim().toLowerCase() === BOOK) ?? null
+  const book = shelf?.products.find((product) => keptName(product).trim().toLowerCase() === BOOK) ?? null
   const cover = book ? faceOf(book) : undefined
   const count = WARES.length + (book ? 1 : 0)
   // (the book's place among them, counted as a reader would, for a screen reader's "7 of 13")
@@ -119,7 +120,7 @@ function Opened({ at }: { at: string }) {
   const shelf = useShelf('books')
   const ware = wareOf(at)
   if (ware) return <WarePage ware={ware} />
-  const book = shelf?.products.find((product) => product.name.trim().toLowerCase() === BOOK) ?? null
+  const book = shelf?.products.find((product) => keptName(product).trim().toLowerCase() === BOOK) ?? null
   // (until the store has answered, the page is the store's own, opening; once it has, only its book is ModRetro's)
   if (!shelf || book?.id === at) return <ProductPage id={at} back="Chromatic" />
   return (

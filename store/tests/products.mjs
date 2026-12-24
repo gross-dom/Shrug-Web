@@ -461,6 +461,28 @@ airtableSays.busy = 0
   tables[T.products] = tables[T.products].filter((r) => r !== page && r !== piece)
 }
 
+// ---- Renamed (Products → Kept as; shared/rules.ts, `keptName`). A pass over the site on 24 Dec found that a product
+// renamed in Settings lost its photographs, which the site finds by its name: the name it had is kept beside it
+{
+  const made = await later
+  door = made.api
+  const KEPT_AS = made.airtable.F.product.keptAs
+  const plate = rec(T.products, { [P.name]: 'A Plate of Notes', [P.kind]: 'Book', [P.status]: 'Available', [P.visibleTo]: ['Everyone'], [P.vipPrice]: 30, [P.place]: 70 })
+  const rename = (to, from) => ask('ed', 'POST', { op: 'update', id: plate.id, fields: { name: to }, was: { name: from } })
+  got = await rename('A Dish of Notes', 'A Plate of Notes')
+  check('a product renamed keeps the name it had, in Kept as, written with its new name in the one write; and the window is told it', got.status === 200 && plate.fields[P.name] === 'A Dish of Notes' && plate.fields[KEPT_AS] === 'A Plate of Notes' && got.body.product.kept === 'A Plate of Notes' && writes(got).length === 1, got.text)
+  let read = made.catalogue.productOf(plate)
+  check('…and the store reads it by its new name, and as still known by the old one', read?.name === 'A Dish of Notes' && read?.kept === 'A Plate of Notes', JSON.stringify(read))
+  got = await rename('A Bowl of Notes', 'A Dish of Notes')
+  check('renamed again, it is the first name that is kept', got.status === 200 && plate.fields[P.name] === 'A Bowl of Notes' && plate.fields[KEPT_AS] === 'A Plate of Notes' && got.body.product.kept === 'A Plate of Notes', got.text)
+  got = await ask('ed', 'POST', { op: 'update', id: plate.id, fields: { description: 'Of notes.' }, was: { description: '' } })
+  check('a change that is not of its name leaves what is kept alone', got.status === 200 && plate.fields[KEPT_AS] === 'A Plate of Notes', got.text)
+  got = await rename('A Plate of Notes', 'A Bowl of Notes')
+  read = made.catalogue.productOf(plate)
+  check('given its name back, nothing is kept, and the store reads it as it always was', got.status === 200 && !plate.fields[KEPT_AS] && !('kept' in got.body.product) && !('kept' in read), JSON.stringify({ kept: plate.fields[KEPT_AS], product: got.body.product.kept }))
+  tables[T.products] = tables[T.products].filter((r) => r !== plate)
+}
+
 rmSync(out, { recursive: true, force: true })
 console.log(failed ? `\n${failed} failed` : '\nall passed')
 process.exit(failed ? 1 : 0)

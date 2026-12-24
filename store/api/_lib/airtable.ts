@@ -97,6 +97,11 @@ export const F = {
     usePictures: 'fldWJ6ZGfCo5YDC6q' as string,
     colour: 'fldzpqxyUGTAIQLnZ' as string,
     finish: 'fldq9VRkmTZaEnEwL' as string,
+    /** Kept as (made on 24 Dec): the name a product had before it was first renamed in Settings, written by
+     * api/products.ts and never by hand. The site's own photographs, a chair's colour and the two ways of a piece
+     * of art are all found by a product's name; with this they are found by the name it was known by, so that a
+     * rename loses none of them (shared/rules.ts, `keptName`). Empty for a product never renamed. */
+    keptAs: 'fldVvD1GQPLsoytod' as string,
   },
   order: {
     reference: 'fldgPuTLwX6GcDsk1',

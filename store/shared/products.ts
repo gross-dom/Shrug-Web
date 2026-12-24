@@ -126,6 +126,9 @@ export interface EditableProduct {
   visibleTo: string[]
   pictures: Picture[]
   fields: ProductFields
+  /** The name it had before it was renamed in Settings, where it has been: what the site's own photographs of it
+   * are still found by (shared/rules.ts, `keptName`). Not a field of the form: it is kept when the name is changed. */
+  kept?: string
 }
 
 /** How each field is weighed, and how the form words it. */

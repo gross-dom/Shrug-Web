@@ -94,7 +94,7 @@ export const builtGroupOf = (name: string): Group => (PAINTS.some((paint) => pai
 // with a Colour, is a colour of its own in its group, drawn in that Colour and Finish.
 
 /** A chair of the store's, as much of it as says where its colour is shown. */
-export type Chair = { id: string; name: string; kind?: string; section?: string; shipsIn?: string | null; colour?: string; finish?: Finish }
+export type Chair = { id: string; name: string; kind?: string; section?: string; shipsIn?: string | null; colour?: string; finish?: Finish; /** The name it had before it was renamed in Settings (store/shared/rules.ts, `keptName`). */ kept?: string }
 
 export interface Paints {
   /** The colours the studio opens on, in their order. */
@@ -122,11 +122,14 @@ export function paintsOf(products: readonly Chair[] | null | undefined, lead?: r
   /** The colour each of the store's chairs is in, by the chair's id. */
   const painted = new Map<string, string>()
   for (const chair of chairs) {
-    const built = ALL_PAINTS.find((paint) => paint.product === chair.id) ?? ALL_PAINTS.find((paint) => paint.id === paintIdOf(chair.name))
+    const built = ALL_PAINTS.find((paint) => paint.product === chair.id) ?? ALL_PAINTS.find((paint) => paint.id === paintIdOf(chair.kept || chair.name))
     const name = chair.name.replace(/^workspace\s*,?\s*/i, '').trim()
     // (a colour of its own: one the site was not built with, with a Colour in its row)
     const made = !built && chair.colour && name ? { id: `made-${slug(name) || chair.id}`, name, color: chair.colour, finish: chair.finish ?? 'gloss', line: null, product: chair.id, made: true } : null
-    const paint = built ?? made
+    // (a colour of the site's whose chair has been renamed in Settings is still that colour, with its paint, its
+    // chair and its photographs, and goes by the name it was given there: a pass over the site, 24 Dec, found the
+    // studio still saying "Solar Orange" of a chair its own page called "Sunset Orange")
+    const paint = built ? (chair.kept && name ? { ...built, name } : built) : made
     if (!paint || seen.has(paint.id)) continue
     seen.add(paint.id)
     const group = groupIn(chair.section ?? '') ?? (built && PAINTS.includes(built) ? 'Priority' : 'Secondary')
@@ -150,16 +153,16 @@ export function paintsOf(products: readonly Chair[] | null | undefined, lead?: r
 }
 
 /** The store's chair in a color: by the demo's id, or by its name. */
-export function chairIn<P extends { id: string; name: string; kind?: string }>(products: readonly P[], paint: Paint): P | null {
-  return products.find((product) => product.id === paint.product) ?? products.find((product) => (product.kind ?? 'Chair') === 'Chair' && paintIdOf(product.name) === paint.id) ?? null
+export function chairIn<P extends { id: string; name: string; kind?: string; kept?: string }>(products: readonly P[], paint: Paint): P | null {
+  return products.find((product) => product.id === paint.product) ?? products.find((product) => (product.kind ?? 'Chair') === 'Chair' && paintIdOf(product.kept || product.name) === paint.id) ?? null
 }
 
 /** The color a product of the store's is the chair in, by its id (the demo's, or Airtable's); null for anything else. */
-export function paintOfProduct(products: readonly { id: string; name: string; kind?: string }[], id: string): Paint | null {
+export function paintOfProduct(products: readonly { id: string; name: string; kind?: string; kept?: string }[], id: string): Paint | null {
   const named = ALL_PAINTS.find((paint) => paint.product === id)
   if (named) return named
   const product = products.find((one) => one.id === id)
-  const paint = product ? paintIdOf(product.name) : null
+  const paint = product ? paintIdOf(product.kept || product.name) : null
   return paint ? (ALL_PAINTS.find((one) => one.id === paint) ?? null) : null
 }
 

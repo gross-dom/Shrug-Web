@@ -129,8 +129,9 @@ export function colorIdOfChair(name: string): string | null {
 
 /** The colour a chair is painted, as #rrggbb: its colour's own value, where it is one the site was built with;
  * otherwise what its row says (Products → Colour), for a colour made in Settings. Null for a chair with neither. */
-export function colorOfChair(chair: { name: string; colour?: string | null }): string | null {
-  const id = colorIdOfChair(chair.name)
+export function colorOfChair(chair: { name: string; colour?: string | null; kept?: string }): string | null {
+  // (by the name it is known by: one renamed in Settings is still the chair in its colour. shared/rules.ts, `keptName`)
+  const id = colorIdOfChair(chair.kept || chair.name)
   const built = id ? ALL_COLORS.find((color) => color.id === id)?.color : null
   return built ?? (chair.colour && /^#[0-9a-f]{6}$/i.test(chair.colour.trim()) ? chair.colour.trim().toLowerCase() : null)
 }

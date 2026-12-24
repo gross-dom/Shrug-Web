@@ -46,6 +46,8 @@ export function productOf(row: Row): Product | null {
   const colour = colourIn(str(optional(F.product.colour)))
   const finish = finishIn(str(optional(F.product.finish)))
   const ownPictures = optional(F.product.usePictures) === true && pictured.length > 0
+  // (the name it had before it was renamed in Settings, where it has been: what the site still knows it by)
+  const kept = str(optional(F.product.keptAs)).trim()
   return {
     id: row.id,
     name,
@@ -80,6 +82,7 @@ export function productOf(row: Row): Product | null {
     ...(colour ? { colour } : {}),
     ...(finish ? { finish } : {}),
     ...(ownPictures ? { ownPictures: true, pictureNames: pictured.filter((picture) => picture.url).map((picture) => picture.filename ?? '') } : {}),
+    ...(kept && kept !== name ? { kept } : {}),
     // (a pre-order's sending day, where Shrug has named one: Products → Ships on, a date, "2027-02-15")
     shipsOn: /^\d{4}-\d{2}-\d{2}$/.test(str(f[F.product.shipsOn])) ? str(f[F.product.shipsOn]) : null,
     place: num(f[F.product.place]) ?? 9999,

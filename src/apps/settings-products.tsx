@@ -56,9 +56,9 @@ function faceOf(product: EditableProduct, paint: string | null): string | undefi
   const own = product.pictures[0]
   const mine = own ? own.small || own.url : undefined
   if ((product.fields.usePictures && mine) || paint) return mine
-  return shownOf({ name: product.fields.name, kind: product.kind, picture: null, pictures: [] })[0]?.small ?? mine
+  return shownOf({ name: product.fields.name, kept: product.kept, kind: product.kind, picture: null, pictures: [] })[0]?.small ?? mine
 }
-const paintOf = (product: EditableProduct) => (product.kind !== 'Chair' ? null : product.fields.colour || (ALL_PAINTS.find((paint) => paint.id === paintIdOf(product.fields.name))?.color ?? null))
+const paintOf = (product: EditableProduct) => (product.kind !== 'Chair' ? null : product.fields.colour || (ALL_PAINTS.find((paint) => paint.id === paintIdOf(product.kept || product.fields.name))?.color ?? null))
 
 /** Whether a product is off the site: Hidden, or how it stands is nothing the stores show. */
 const offSite = (product: EditableProduct) => !['Available', 'Pre-order', 'On request'].includes(product.fields.status)
@@ -538,7 +538,7 @@ function PicturesBox({ product, say, toggle }: { product: EditableProduct; say: 
   const [busy, setBusy] = useState(false)
   const columns = useStore(products, (s) => s.columns)
   /** The site's own, where they are the ones shown: until the first change, which makes them Airtable's. */
-  const site = useMemo(() => (product.fields.usePictures && product.pictures.length ? [] : shownOf({ name: product.fields.name, kind: product.kind, picture: null, pictures: [] })), [product.fields.usePictures, product.pictures.length, product.fields.name, product.kind])
+  const site = useMemo(() => (product.fields.usePictures && product.pictures.length ? [] : shownOf({ name: product.fields.name, kept: product.kept, kind: product.kind, picture: null, pictures: [] })), [product.fields.usePictures, product.pictures.length, product.fields.name, product.kept, product.kind])
   const theSite = site.length > 0 && columns.usePictures
   const shown: { key: string; small: string; name: string }[] = theSite ? site.map((shot) => ({ key: shot.path, small: shot.small, name: shot.name })) : product.pictures.map((picture) => ({ key: picture.id, small: picture.small || picture.url, name: picture.name }))
   const ids = product.pictures.map((picture) => picture.id)

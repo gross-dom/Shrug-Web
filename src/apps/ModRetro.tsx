@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useRef, useState, type MouseEvent } from 'react'
 import { ArrowUpRight } from 'lucide-react'
+import { keptName } from '../../store/shared/rules'
 import { arriving, faceOf } from '../../store/src/pictures'
 import { kindOf, MODRETRO_SITE, WARES, wareOf, type Ware } from '../data/modretro-shop'
 import { Window } from '../kit/window'
@@ -82,7 +83,7 @@ function ModRetroToday() {
     if (open) wantShop()
   }, [open])
   const shelf = useShelf('books')
-  const book = shelf?.products.find((product) => product.name.trim().toLowerCase() === BOOK) ?? null
+  const book = shelf?.products.find((product) => keptName(product).trim().toLowerCase() === BOOK) ?? null
   const cover = book ? faceOf(book) : undefined
   /** Which page the window is on: null for the shelf, its front; the book's id for the book's page (the
    * store's, in the frame); a ware's handle for that ware's page (drawn here). The one thing to put back to
