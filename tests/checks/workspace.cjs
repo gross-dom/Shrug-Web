@@ -342,6 +342,8 @@ const check = (name, ok, detail = '') => {
   check('the last dot lets down a sheet over the window: sixteen more colors, four by four, each a slab of its color with its own name on it', more.role === 'dialog' && more.names.length === 16 && more.rows === 4 && more.cols === 4 && more.x && more.colored && more.names.join(' | ') === 'Neutron Star | Gummi Berry | Luxury Bronze | Smurf | Nuclear Pink | Championship Green | Interstellar Black | Proton Sparkle | Reserve Green | Nuclear Green | Nuclear Violet | Dazzling Pink | Palleon Panther | Giallo Yellow | Manhattan Blue | Fractured Love', JSON.stringify(more.names))
   check('the colors fill the sheet, from its top to its foot, and nothing is written over them ("More colors", "16 more, each made to order")', more.fills && !/More colors|each made to order/i.test(more.text), JSON.stringify({ fills: more.fills, text: more.text.slice(0, 80) }))
   check('the sheet has no "Notable Owners:" (nor "Owned by") and no "Your own" in it', !/Owned by|Notable Owners:|Your own/i.test(more.text), more.text.slice(0, 200))
+  const reserve = await p.locator(`${W} .mc-swatch`, { hasText: 'Reserve Green' }).evaluate((el) => getComputedStyle(el).color)
+  check('a name on a paint that shifts is in the ink read over what is under it: Reserve Green’s is white on its dark green (it was near-black, as the pale gold the paint goes by would ask: the pass of 24 Dec, and the same on the phone)', reserve === 'rgb(255, 255, 255)', reserve)
   await p.locator(`${W} .mc-swatch`, { hasText: 'Championship Green' }).click()
   await p.waitForFunction((W) => getComputedStyle(document.querySelector(`${W} .ss-window`)).backgroundColor === 'rgb(35, 134, 247)', W, { timeout: 15000 }).catch(() => {})
   await p.waitForTimeout(500)

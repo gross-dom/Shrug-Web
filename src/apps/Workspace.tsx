@@ -3,7 +3,7 @@ import { Play, Rotate3d, X } from 'lucide-react'
 import { arriving, catalogOf, galleryOf, type Slide } from '../../store/src/pictures'
 import { W_S } from '../data/ws-mark'
 import { NOTABLE_OWNERS_PAGES } from '../data/notable-owners'
-import { chairIn, inkOn, PAPER, paintOfProduct, shadedOn, type Making, type Paint } from '../data/workspace'
+import { chairIn, inkOn, nameOn, PAPER, paintOfProduct, shadedOn, type Making, type Paint } from '../data/workspace'
 import { FINISH_WORDS } from '../../store/shared/colors'
 import { Window } from '../kit/window'
 import { account, askLogIn } from '../os/account'
@@ -674,7 +674,9 @@ function More({ picked: on, ahead, rest, onPick, onClose }: { picked: string | n
       >
         <div className="mc-grid" role="group" aria-label="Colors">
           {[...ahead, ...rest.map(chosenOf)].map((c) => (
-            <button key={c.id} type="button" className="mc-swatch" style={{ background: ground(c), color: inkOn(c.color) }} aria-pressed={on === c.id} onClick={() => onPick(c)}>
+            // (its name in the ink read over what is under it: a paint that shifts is not the one color it goes by, and
+            // Reserve Green's name was near-black on its dark green. nameOn, data/workspace.ts; the phone's sheet does the same)
+            <button key={c.id} type="button" className="mc-swatch" style={nameOn(c, ground(c))} aria-pressed={on === c.id} onClick={() => onPick(c)}>
               <span>{c.name}</span>
             </button>
           ))}
