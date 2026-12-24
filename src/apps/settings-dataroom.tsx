@@ -81,8 +81,11 @@ export function PeoplePane({ open }: { open: (to: RoomOpen) => void }) {
         People
       </h2>
       <div className="sets-box">
+        {/* (noValidate: an address that is not one is said to be wrong in the site's own line under the field, as every
+            other form here says it, and not in the browser's own bubble) */}
         <form
           className="sets-row sets-room-add"
+          noValidate
           onSubmit={(e) => {
             e.preventDefault()
             void add()

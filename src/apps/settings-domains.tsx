@@ -5,7 +5,6 @@ import { colorOfChair } from '../../store/shared/colors'
 import { DOMAIN_ROLE, pieceOf, pieces, type Product } from '../../store/shared/rules'
 import { coloursIn, impliedName, MOST_PICKS, MOST_VIEW_NAME, NO_VIEW, tailor, wordsIn, type ViewOf } from '../../store/shared/views'
 import { WALLPAPER_COMPANIES } from '../data/company-wallpapers'
-import { ACCOUNT_DEMO } from '../os/account'
 import { APPS } from '../os/apps'
 import { addDomain, domainProblem, domains, loadDomains, saveDomain, viewProblem, type DomainChange, type DomainOutcome } from '../os/domains'
 import { shop, wantShop } from '../os/shop'
@@ -381,7 +380,6 @@ export function DomainPane({ open, back }: { open: DomainOpen; back: () => void 
           {saving ? 'Saving…' : fresh ? 'Add' : 'Save'}
         </button>
       </div>
-      {ACCOUNT_DEMO && <p className="sets-note">This is the demo: what you save is kept in this browser, and goes nowhere else.</p>}
     </section>
   )
 }

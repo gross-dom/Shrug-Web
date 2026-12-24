@@ -439,7 +439,10 @@ export function PlayingWall({ products, onStop }: { products: Product[]; onStop:
               return (
                 <li key={`${k}:${product.id}`} className="ui-hung" data-frame={one.frame.kind} data-row={one.row} aria-hidden={k > 0 || undefined} style={{ left: u(k * round + AIR + one.x), top: u(one.y), width: u(one.w), height: u(one.h), ['--f' as string]: u(one.frame.frame), ['--m' as string]: u(one.frame.mat) }}>
                   <span className="ui-hung__frame" role="img" aria-label={titleOf(product)}>
-                    <span className="ui-hung__mat">{shot ? <img src={shot.full} srcSet={shot.set} sizes={tileSizes(shot)} alt="" decoding="async" draggable={false} /> : <span className="ui-hung__none" />}</span>
+                    {/* (decoding="sync": a piece comes along the wall with its picture in its frame. Left to be decoded
+                        when there was time, a picture not yet shown at this size was drawn a moment after its frame, and a
+                        frame with no mat came into view as a bare brown board) */}
+                    <span className="ui-hung__mat">{shot ? <img src={shot.full} srcSet={shot.set} sizes={tileSizes(shot)} alt="" decoding="sync" draggable={false} /> : <span className="ui-hung__none" />}</span>
                   </span>
                 </li>
               )

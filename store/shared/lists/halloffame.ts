@@ -35,6 +35,7 @@ export const HALL_OF_FAME: Collection[] = [
     app: 'halloffame',
     name: 'Portfolio',
     one: 'post',
+    many: 'posts',
     title: 'by',
     line: 'words',
     most: 200,

@@ -2,7 +2,6 @@ import { ChevronRight, X } from 'lucide-react'
 import { useEffect, useId, useMemo, useRef, useState, type DragEvent } from 'react'
 import { ANYONE, DOC_GROUPS, docNameIn, docSeenBy, type EditableDoc } from '../../store/shared/documents'
 import { PUBLIC } from '../../store/shared/rules'
-import { ACCOUNT_DEMO } from '../os/account'
 import { APPS } from '../os/apps'
 import { addDocument, documents, hideDocument, loadDocuments, replaceFile, saveDocument, type Outcome } from '../os/documents'
 import { useStore } from '../os/store'
@@ -322,7 +321,6 @@ export function DocumentPane({ open, back }: { open: DocumentOpen; back: () => v
           {saving ? 'Saving…' : 'Save'}
         </button>
       </div>
-      {ACCOUNT_DEMO && <p className="sets-note">This is the demo: what you save is kept in this browser, and goes nowhere else.</p>}
     </section>
   )
 }

@@ -2106,6 +2106,8 @@ const check = (name, ok, detail = '') => {
     const went = p0.x - p1.x
     check('Gallery’s play puts the wall itself full screen (Dom, 9 Dec: "should play the gallery (the screen we\'re looking at) full screen, rather than the full screen images"): the same framed pieces, filling the screen’s height, no slideshow, nothing to press on it but its Pause', (p0.full || p0.show) && p0.playing && p0.slides === 0 && p0.links === 0 && p0.frames === 'black,pale,wood' && p0.seen >= 3 && (!p0.full || Math.abs(p0.tall - p0.screen) <= 2) && p0.button === 'Pause' && onWall > 0, JSON.stringify({ p0, onWall }))
     check('…and it goes by on its own, gently: some tens of pixels a second', went > 20 && went < 300, JSON.stringify({ x0: p0.x, x1: p1.x, went }))
+    const drawn = await zp.evaluate((W) => { const all = [...document.querySelector(`${W} iframe.storewin__frame`).contentDocument.querySelectorAll('.ui-wall[data-playing] .ui-hung img')]; return { n: all.length, sync: all.filter((img) => img.decoding === 'sync').length } }, WIN('store'))
+    check('…and each piece comes along with its picture in its frame: its picture is decoded as it is drawn, not when there is time (left for later, a frame with no mat came into view as a bare brown board: the pass of 24 Dec)', drawn.n > 0 && drawn.sync === drawn.n, JSON.stringify(drawn))
     await zf.locator('.ui-wall__stop').click()
     await zp.waitForTimeout(1200)
     const p2 = await playing()

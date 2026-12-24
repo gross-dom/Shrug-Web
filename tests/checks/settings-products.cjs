@@ -144,7 +144,9 @@ const AXE = (() => {
   let stored = await kept(p)
   const edit = stored?.changed?.[CHAIR]?.fields
   check('Save saves it at once, and says so', (await said(p)) === 'Saved' && edit?.description === 'A solid black, with a leather seat. Changed in Settings.' && edit.vipPrice === 990 && edit.left === 3, JSON.stringify(edit))
-  check('…and nothing was sent anywhere: the demo keeps it in this browser, and says so', sent.length === 0 && /This is the demo: what you save is kept in this browser/.test(await p.locator(`${FORM}`).textContent()), sent.join(' | '))
+  // (once: the note at the foot of every pane. The form had the same words again above it: the pass of 24 Dec)
+  const demoSays = ((await p.locator(W).textContent()).match(/This is the demo: what you save is kept in this browser/g) || []).length
+  check('…and nothing was sent anywhere: the demo keeps it in this browser, and says so, once', sent.length === 0 && demoSays === 1, `${sent.join(' | ')} said ${demoSays}`)
   await back(p, 'workspace')
   chairs = await rows(p, 'workspace')
   check('the list says the new price, how it stands and how many are in stock', chairs[0].line === '$990 · Available · 3 in stock', chairs[0].line)

@@ -132,6 +132,9 @@ const EDITOR = { email: 'team.editor@example.com', name: 'Eddie Editor', phone: 
   await p.waitForSelector(PANE, { timeout: 5000 })
   at = await form(p)
   check('a row opens its form: the domain, what its people are made, the switch and a note; and, for a company that has one, the wallpaper its people start on', at.title === 'ramp.com' && at.save === 'Save' && !at.ready && at.wallpaper === 'Their desktop starts on the Ramp wallpaper.', JSON.stringify(at))
+  // (the demo's note is the one at the foot of every pane: the form had the same words again above it, the pass of 24 Dec)
+  const notes = ((await p.locator(W).textContent()).match(/This is the demo: what you save is kept in this browser/g) || []).length
+  check('…and the demo says once where a save goes', notes === 1, String(notes))
   await p.locator(`${PANE} [data-sets-field="role"]`).selectOption('Founder')
   at = await form(p)
   check('a change is counted, and Save is ready', at.said === '1 change not saved' && at.ready, JSON.stringify(at))

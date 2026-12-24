@@ -752,7 +752,6 @@ export function ProductPane({ open, back, opened }: { open: ProductOpen; back: (
           {saving ? 'Saving…' : 'Save'}
         </button>
       </div>
-      {ACCOUNT_DEMO && <p className="sets-note">This is the demo: what you save is kept in this browser, and goes nowhere else.</p>}
     </section>
   )
 }
