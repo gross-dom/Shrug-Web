@@ -96,6 +96,21 @@ const check = (name, ok, detail = '') => {
   await p.locator(`${P} .pv-thumbcell`).nth(1).click()
   await p.waitForTimeout(400)
   check('a page picked in the sidebar is the page it goes to', (await bar(p)).sub === 'Page 2 of 2' && (await pages(p)).on === 1)
+  // Zoomed, it keeps in view what was in view. (The pixels scrolled by stayed as they were while the pages grew, so the
+  // second page slid out from under the window, which still said it was on it)
+  const middle = () => p.evaluate((P) => { const el = document.querySelector(`${P} .pv-main`); const b = el.getBoundingClientRect(); const y = b.top + el.clientHeight / 2; const x = b.left + el.clientWidth / 2; const all = [...el.querySelectorAll('.pv-page')]; const n = all.findIndex((page) => page.getBoundingClientRect().bottom >= y); const r = all[n].getBoundingClientRect(); return { n, x: (x - r.left) / r.width, y: (y - r.top) / r.height } }, P)
+  const spots = [await middle()]
+  const zoomed = []
+  for (const name of ['Zoom In', 'Zoom In', 'Zoom In', 'Zoom Out', 'Zoom Out']) {
+    await p.locator(`${P} .pvbar button[aria-label="${name}"]`).click()
+    await p.waitForTimeout(250)
+    spots.push(await middle())
+    zoomed.push((await bar(p)).sub)
+  }
+  check('zooming in on the second page, and out again, keeps the same point of that page in the middle of the window, and the bar says Page 2', spots.every((s) => s.n === 1 && Math.abs(s.x - spots[0].x) < 0.01 && Math.abs(s.y - spots[0].y) < 0.01) && zoomed.every((s) => s === 'Page 2 of 2'), JSON.stringify(spots.map((s) => [s.n, +s.x.toFixed(3), +s.y.toFixed(3)])))
+  await p.locator(`${P} .pvbar__pct`).click()
+  await p.waitForTimeout(300)
+  check('and put back to fitted it is on that page still', (await bar(p)).sub === 'Page 2 of 2' && (await bar(p)).zoom === '78%')
   await p.locator(`${P} .pv-main`).focus()
   await p.keyboard.press('ArrowLeft')
   await p.waitForTimeout(300)

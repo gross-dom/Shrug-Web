@@ -490,6 +490,30 @@ const check = (name, ok, detail = '') => {
   check('and finds a video by its title', (await p.locator(`${Y} .yt-item`).count()) === 1, String(await p.locator(`${Y} .yt-item`).count()))
   await p.locator(`${Y} .yt-search button[aria-label="Clear"]`).click()
   await p.waitForTimeout(200)
+  // Share says "Link copied" where it is: it is as wide as that from the start, so it stays under the pointer, and its row
+  // has room for it with the list beside it, on this desk and on a laptop's (it went to a line of its own, at the far
+  // left, as its words changed; on a laptop's desk it was there from the start). Held for every channel in the list
+  for (const [w, h] of [[1280, 720], [1440, 900]]) {
+    const at = await A.open(browser, { device: { w, h, dpr: 1 }, base: BASE, query: 'still&empty&open=youtube' })
+    await at.page.waitForSelector(`${Y}[data-open] .yt-share`, { timeout: 20000 })
+    await at.page.waitForTimeout(700)
+    await at.page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (text) => void (window.__copied = text) } }))
+    const row = () => at.page.evaluate((Y) => { const w = document.querySelector(Y); const mid = (el) => { const r = el.getBoundingClientRect(); return Math.round(r.top + r.height / 2) }; const s = w.querySelector('.yt-share'); const r = s.getBoundingClientRect(); return { level: Math.max(...[...w.querySelectorAll('.yt-face, .yt-chan, .yt-acts > *')].map((el) => Math.abs(mid(el) - mid(s)))), box: [r.x, r.y, r.width, r.height].map(Math.round).join(), name: s.getAttribute('aria-label'), in: r.right <= w.querySelector('.yt-under').getBoundingClientRect().right + 1 } }, Y)
+    const off = []
+    const list = await at.page.locator(`${Y} .yt-item`).count()
+    for (let i = 0; i < list; i++) {
+      await at.page.locator(`${Y} .yt-item`).nth(i).click()
+      await at.page.waitForTimeout(60)
+      const r = await row()
+      if (r.level > 2 || !r.in) off.push(`${i + 1}: ${JSON.stringify(r)}`)
+    }
+    const was = await row()
+    await at.page.locator(`${Y} .yt-share`).click()
+    await at.page.waitForTimeout(200)
+    const now = await row()
+    check(`YouTube’s Share is in its row at ${w} by ${h}, for every video of the list, and says “Link copied” without moving`, list === 22 && off.length === 0 && was.name === 'Share' && now.name === 'Link copied' && now.box === was.box && /watch\?v=/.test(await at.page.evaluate(() => window.__copied ?? '')), JSON.stringify({ was, now, off: off.slice(0, 3) }))
+    await at.ctx.close()
+  }
   await p.locator(`${Y} .yt-pill`, { hasText: 'Theater mode' }).click()
   await p.waitForTimeout(300)
   const theater = await p.evaluate((Y) => { const w = document.querySelector(Y); return { named: (() => { const h = w.querySelector('.yt-col h1').getBoundingClientRect(); const c = w.querySelector('.yt-col').getBoundingClientRect(); return h.bottom <= c.bottom + 1 })(), list: !!w.querySelector('.yt-list'), says: [...w.querySelectorAll('.yt-pill')].map((b) => b.textContent.trim()).find((x) => /view|mode/i.test(x)), wide: Math.round(w.querySelector('.yt-player').getBoundingClientRect().width) } }, Y)

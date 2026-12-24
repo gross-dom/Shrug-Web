@@ -290,7 +290,7 @@ function deskCorner(viewport: Size): Rect | null {
  * are not counted as Apps is when the places a window may open are weighed: with them on the left and the line on
  * the right, a desk under about 1100 across has not the room between them for the conversation at its least width,
  * and it would be pushed onto the line instead; there it may lie over them, as a window on a Mac lies over the
- * desk's icons. (On a desk 1440 across nothing opens over them.) */
+ * desk's icons. (On a desk 1440 across nothing opens over them: LEFT_FROM.) */
 function deskLeft(viewport: Size): Rect | null {
   if (pile() || typeof document === 'undefined') return null
   const drawn = [...document.querySelectorAll<HTMLElement>('.desk-free .desk__cell:is([data-corner="left"], [data-column], [data-kept="corner"], [data-kept="left"]) .desk__item')].map((el) => el.getBoundingClientRect()).filter((r) => r.width > 0 && r.height > 0)
@@ -330,6 +330,11 @@ function deskWidget(viewport: Size): Rect | null {
   const size = pile() ? 164 : ART_WIDGET.size
   return viewport.w >= WIDGET_FROM.w && viewport.h >= WIDGET_FROM.h ? { x: ART_WIDGET.x, y: ART_WIDGET.y, w: size, h: size } : null
 }
+
+/** The narrowest desk on which a window that would open on nothing but what stands up the left is moved beside it
+ * whole. On a narrower one the column, the line on the right and the conversation leave no room for that, and the
+ * window lies over the column, as it always did there. */
+const LEFT_FROM = 1440
 
 /** Where a window opens for the first time: the app's own size for this desk,
  * in the middle and off it by the app's nudge as far as there is room for
@@ -380,7 +385,7 @@ function placed(id: AppId, s: WM): Rect {
    * given back as it is. */
   const cleared = (spot: Rect): Rect => {
     const on = things.filter((thing) => shared(spot, thing) > 0)
-    if (!on.length) return spot
+    if (!on.length) return offLeft(spot)
     const whole: Rect[] = []
     const shorter: Rect[] = []
     const narrower: Rect[] = []
@@ -434,6 +439,14 @@ function placed(id: AppId, s: WM): Rect {
       if (spec.resizable && !spec.whole && above >= Math.min(spec.min.h, h) && above >= h * 0.75) return { ...spot, h: above }
     }
     return spot
+  }
+
+  /** A place clear of the rest that is on what stands up the left (against the desk's left edge, and lower than the
+   * art's widget): beside it at its whole size, where the desk has the room and that is clear of the rest too. */
+  const offLeft = (spot: Rect): Rect => {
+    if (!left || s.viewport.w < LEFT_FROM || shared(spot, left) === 0) return spot
+    const beside = { ...spot, x: Math.round(left.x + left.w) }
+    return beside.x + beside.w <= box.x + box.w && kept(beside) === 0 ? beside : spot
   }
 
   const edge = 16

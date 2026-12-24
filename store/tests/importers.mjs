@@ -6,7 +6,8 @@
 //                   one out (shared/tweet.ts), its pictures on X
 //   api/notion.ts   a published Notion page → its messages, who and what (shared/notion.ts)
 // Held here: each is the team's and nobody else's, and says nothing to anybody else; a link that is not one is
-// turned away before anything is asked of anyone; X is asked once for each post, at the feed, as nobody in
+// turned away before anything is asked of anyone; X is asked once for each post, and once for a long post inside it
+// (whose words X cuts, and says so only of the post it is asked for), at the feed, as nobody in
 // particular, and never by a copy of it elsewhere; what X answers is set out exactly as the tool that read the
 // Hall of Fame's posts set them out (its pictures aside); a post that is gone, and X not answering, are each
 // said plainly; what a saved list may hold of a post is weighed (its shape, its size, and its pictures on X's
@@ -36,6 +37,10 @@ const { collectionOf } = await made('shared/lists/index')
 
 const fixture = (path) => JSON.parse(readFileSync(join(here, 'fixtures', path), 'utf8'))
 const TWEETS = ['2118096457005949211', '2118131353019625784', '2100228173858558457', '1795533276381352030', '20']
+/** The long post the second of them quotes, as X answers for it by itself: as it is inside the other, and with the
+ * note that its words were cut, which X gives for no post but the one it is asked for. */
+const QUOTED = '2118110394367812085'
+const quotedAlone = { ...fixture('tweets/2118131353019625784.json').quoted_tweet, __typename: 'Tweet', note_tweet: { id: 'made for this check' } }
 
 // ---- The stand-ins: Airtable (who is asking), X's feed, and Notion's published pages
 const tables = Object.fromEntries(Object.values(T).map((id) => [id, []]))
@@ -47,7 +52,7 @@ const rec = (table, fields) => {
 }
 /** Every request that left the server, and how X and Notion are to answer the next. */
 const sent = []
-const x = { status: 200, body: null, throws: false }
+const x = { status: 200, body: null, throws: false, quoted: quotedAlone }
 const notion = { status: 200, body: fixture('notion/messages.json') }
 globalThis.fetch = async (input, init = {}) => {
   const url = new URL(typeof input === 'string' ? input : input.url)
@@ -58,7 +63,7 @@ globalThis.fetch = async (input, init = {}) => {
     if (x.throws) throw new TypeError('fetch failed')
     if (x.status !== 200) return new Response('<!DOCTYPE html><title>X</title>', { status: x.status, headers: { 'content-type': 'text/html' } })
     const id = url.searchParams.get('id')
-    const body = x.body ?? (TWEETS.includes(id) ? fixture(`tweets/${id}.json`) : null)
+    const body = x.body ?? (id === QUOTED ? x.quoted : TWEETS.includes(id) ? fixture(`tweets/${id}.json`) : null)
     return body ? new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } }) : new Response('<!DOCTYPE html>', { status: 404 })
   }
   if (url.host.endsWith('.notion.site')) {
@@ -137,12 +142,17 @@ check('what is not a link to a post is turned away, with what to do, before X is
 
 // ---- A post
 let got = await tweet('ed', 'https://x.com/zebulgar/status/2118131353019625784?s=46')
-const want = X.postOf(fixture('tweets/2118131353019625784.json'), X.onX)
+const want = X.postOf(fixture('tweets/2118131353019625784.json'), X.onX, [quotedAlone])
 check('one of the team is answered the post, set out as the Hall of Fame sets one out, the post it quotes inside it', got.status === 200 && same(got.body, { post: want }) && got.body.post.quoted?.id === '2118110394367812085' && got.body.post.by.handle === 'zebulgar', got.text.slice(0, 300))
-check('…X was asked once, at its feed for embedded posts, with the number and its token, as nobody in particular', got.out.length === 1 && got.out[0].host === 'cdn.syndication.twimg.com' && got.out[0].url === `https://cdn.syndication.twimg.com/tweet-result?id=2118131353019625784&lang=en&token=${X.tokenOf('2118131353019625784')}` && got.out[0].agent === 'Mozilla/5.0 (compatible; site-build)', JSON.stringify(got.out))
+check('…the long post it quotes, whose words X has cut in the middle of a sentence, is marked as having more, and the post itself is not', got.body.post.quoted?.more === true && !('more' in got.body.post) && /Their size and$/.test(got.body.post.quoted.text.at(-1).t), JSON.stringify([got.body.post.more, got.body.post.quoted?.more]))
+check('…X was asked once for it, and once for the long post it quotes, at its feed for embedded posts, with the number and its token, as nobody in particular', got.out.length === 2 && got.out[1].url.includes(`id=${QUOTED}&`) && got.out.every((one) => one.host === 'cdn.syndication.twimg.com' && one.agent === got.out[0].agent) && got.out[0].host === 'cdn.syndication.twimg.com' && got.out[0].url === `https://cdn.syndication.twimg.com/tweet-result?id=2118131353019625784&lang=en&token=${X.tokenOf('2118131353019625784')}` && got.out[0].agent === 'Mozilla/5.0 (compatible; site-build)', JSON.stringify(got.out))
 const pictures = (post) => [post.by.picture, ...post.media.flatMap((m) => [m.src, m.video].filter(Boolean)), ...(post.quoted ? pictures(post.quoted) : []), ...(post.above ? pictures(post.above) : [])]
 check('…its pictures are where X has them, at their https addresses', pictures(got.body.post).length >= 3 && pictures(got.body.post).every((src) => /^https:\/\/pbs\.twimg\.com\//.test(src)), JSON.stringify(pictures(got.body.post)))
 check('…and nothing is kept: the answer is for no one else', /no-store/.test(got.headers.get('cache-control') ?? ''))
+x.quoted = null
+got = await tweet('ed', '2118131353019625784')
+check('…and where X will not answer for the one it quotes, the post is still answered, as X gave it', got.status === 200 && got.body.post.quoted?.id === QUOTED && !('more' in got.body.post.quoted), got.text.slice(0, 200))
+x.quoted = quotedAlone
 got = await tweet('olive', 'https://x.com/celinehalioua/status/2100228173858558457')
 const video = got.body.post?.media?.[0]
 check('a post with a video: its still and its file, each on X, its shape and its length', got.status === 200 && video?.kind === 'video' && /^https:\/\/pbs\.twimg\.com\/amplify_video_thumb\//.test(video.src) && /^https:\/\/video\.twimg\.com\/.+\.mp4/.test(video.video) && video.w === 16 && video.h === 9 && video.seconds > 0, JSON.stringify(video))
@@ -178,7 +188,7 @@ x.throws = false
 // ---- The same as the tool set them out (tools/modretro-tweets.mjs, which reads this same code since 7 Dec)
 const hall = JSON.parse(readFileSync(join(root, 'src', 'data', 'halloffame.json'), 'utf8'))
 const asBuilt = TWEETS.filter((id) => hall.some((one) => one.id === id)).map((id) => {
-  const post = X.postOf(fixture(`tweets/${id}.json`), (name) => `/hall/${name}`)
+  const post = X.postOf(fixture(`tweets/${id}.json`), (name) => `/hall/${name}`, [quotedAlone])
   const was = hall.find((one) => one.id === id)
   // (how many liked and answered it has moved on since the site was built, and what it is filed under is the list's)
   const bare = (one) => JSON.stringify({ ...one, likes: 0, replies: 0, about: undefined })

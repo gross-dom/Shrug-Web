@@ -230,6 +230,8 @@
   align-items: center;
   gap: 10px 12px;
   padding-top: 12px;
+  /* (measured, so that its buttons can be made to fit it: below) */
+  container: yt-under / inline-size;
 }
 
 .yt-face {
@@ -272,8 +274,12 @@
   font-size: 12px;
 }
 
-.yt-grow {
-  display: none;
+/* The buttons keep together: where the line has no room for them they go to the next as one */
+.yt-acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
 }
 
 .yt-pill {
@@ -294,6 +300,54 @@
 
 .yt-pill:where(a, button):hover {
   background: #3f3f3f;
+}
+
+/* Share: its two labels lie over one another, so that it is one width whichever it says */
+.yt-share {
+  display: inline-grid;
+}
+
+.yt-share > span {
+  display: inline-flex;
+  grid-area: 1 / 1;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.yt-share:not([data-copied]) > span:last-child,
+.yt-share[data-copied] > span:first-child {
+  visibility: hidden;
+}
+
+/* With the list beside it the line is short: Theater mode is its icon alone there, as it is on YouTube's own player,
+   and in the smallest window Share is too (its tick says the link is copied) */
+@container yt-under (max-width: 720px) {
+  .yt-theater > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+@container yt-under (max-width: 600px) {
+  .yt-chan {
+    margin-right: 0;
+  }
+
+  .yt-acts {
+    gap: 8px;
+  }
+
+  .yt-share > span > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
 }
 
 .yt-pill--white {

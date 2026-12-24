@@ -434,6 +434,8 @@ async function desk(browser) {
   // (behind another window, what is picked in its list is grey: the blue is the window in front's)
   const dim = await p.evaluate((W) => getComputedStyle(document.querySelector(`${W} .conv[data-selected]`)).backgroundColor, W)
   say(dim === 'rgb(220, 220, 225)', 'behind another window, the conversation picked in the list is grey, not blue', dim)
+  const night = await p.evaluate(async (W) => { const os = document.querySelector('.os'); const was = os.getAttribute('data-theme'); os.setAttribute('data-theme', 'dark'); await new Promise((done) => setTimeout(done, 400)); const row = document.querySelector(`${W} .conv[data-selected]`); const got = `${getComputedStyle(row).backgroundColor} ${getComputedStyle(row.querySelector('.ss-row__title')).color}`; os.setAttribute('data-theme', was); return got }, W)
+  say(night === 'rgb(70, 70, 70) rgb(255, 255, 255)', 'and on a dark desk it is a dark grey with white words, as Notes’ is, not the light one', night)
   const beside = await replies(p, W)
   await p.waitForFunction(([W, n]) => document.querySelectorAll(`${W} .chat__thread [data-person]:not([data-typing])`).length >= n + 2, [W, beside], { timeout: 30000 })
   say(!(await p.locator('.dock__badge').count()), 'DK-16 a window in front that leaves the chat in sight: nothing is new', await p.locator('.dock__badge').count() ? await p.textContent('.dock__badge') : '')

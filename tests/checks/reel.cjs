@@ -333,6 +333,36 @@ const round = async (p) => {
   const walls = all.keys.filter((key) => key.startsWith('wall:')).map((key) => key.slice(5))
   check('the pictures are Wallpapers\': quotes, the vault, tech history and the colorways, one of each in turn', ['founders-and-quotes/steve-jobs', 'shrug-vault/the-imac-desk', 'tech-history/the-phone', 'indigo'].every((key) => walls.includes(key)) && new Set(walls.slice(0, 4).map((key) => key.split('/')[0])).size === 4, walls.slice(0, 8).join(', '))
   check('no company\'s wallpaper is among them, and none too small to fill a screen', !walls.some((key) => key.startsWith('company-wallpapers/')) && !walls.includes('tech-history/grumpy-cat') && !walls.includes('tech-history/the-black-hole'), walls.filter((key) => key.startsWith('company') || key.startsWith('tech-history')).join(', '))
+  // Every picture is one white can be read on where the words stand, the clock at the head and the name and the field at
+  // the foot: a pale one (the Ali book's spread) is darker there, by as much as it needs, and the rest have nothing over
+  // them but the shade above. The third of black that shade is held to is what every slide has; a pale picture has more,
+  // since white on it at a third could not be read (Dom's list, 24 Dec), and only behind the words. Measured on the
+  // screen itself, with the words taken off it
+  const lit = []
+  for (const key of all.keys) {
+    if (key.startsWith('wall:')) {
+      await still.page.waitForTimeout(500)
+      await still.page.waitForFunction(() => { const front = document.querySelector('.reel__slide[data-front][data-lit]'); return !!front && [...front.querySelectorAll('img')].every((img) => img.complete) }, null, { timeout: 15000 }).catch(() => {})
+      await still.page.evaluate(() => document.querySelectorAll('.lock > :not(.reel)').forEach((el) => (el.style.visibility = 'hidden')))
+      const shot = (await still.page.screenshot({ type: 'jpeg', quality: 90 })).toString('base64')
+      lit.push(await still.page.evaluate(async ([key, shot]) => {
+        document.querySelectorAll('.lock > :not(.reel)').forEach((el) => (el.style.visibility = ''))
+        const img = Object.assign(new Image(), { src: `data:image/jpeg;base64,${shot}` })
+        await img.decode()
+        const canvas = Object.assign(document.createElement('canvas'), { width: 144, height: 90 })
+        const on = canvas.getContext('2d')
+        on.drawImage(img, 0, 0, 144, 90)
+        const light = (v) => (v <= 10.31 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4)
+        const contrast = (x, y, w, h) => { const { data } = on.getImageData(x, y, w, h); const all = []; for (let i = 0; i < data.length; i += 4) all.push(0.2126 * light(data[i]) + 0.7152 * light(data[i + 1]) + 0.0722 * light(data[i + 2])); const palest = all.sort((a, b) => b - a).slice(0, Math.ceil(all.length / 4)); return Math.round((1.05 / (palest.reduce((sum, one) => sum + one, 0) / palest.length + 0.05)) * 10) / 10 }
+        const slide = document.querySelector('.reel__slide[data-front]')
+        return { key: key.slice(5), head: contrast(44, 7, 56, 17), foot: contrast(52, 72, 40, 17), pale: slide.hasAttribute('data-pale'), shade: !!slide.querySelector('.reel__shade') }
+      }, [key, shot]))
+    }
+    await still.page.locator('.reel-round.next').click()
+  }
+  const pale = lit.filter((one) => one.pale)
+  check('white can be read on every picture of the reel, behind the clock and behind the name and the field (with the palest quarter of what is there, 2.4 to 1 at the least behind the clock, which is large, and 2.8 behind the small words at the foot; about 1.5 and 1.9 on the Ali book’s spread before)', lit.length === walls.length && lit.every((one) => one.head >= 2.4 && one.foot >= 2.8), JSON.stringify(lit.filter((one) => one.head < 2.4 || one.foot < 2.8)))
+  check('a pale picture is darkened there for it, and only the few that are pale: the rest are as they were', pale.some((one) => one.key === 'shrug-vault/ali-book-spread') && pale.length <= 6 && lit.every((one) => one.pale === one.shade), JSON.stringify({ pale, next: lit.filter((one) => !one.pale).sort((a, b) => Math.min(a.head, a.foot) - Math.min(b.head, b.foot)).slice(0, 3) }))
   await still.page.locator('.reel-round.prev').click()
   const last = await keyOf(still.page)
   check('from the first, the previous arrow goes round to the last', last === all.keys[all.count - 1], `${last}`)

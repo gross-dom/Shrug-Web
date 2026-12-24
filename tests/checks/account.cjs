@@ -63,6 +63,23 @@ const check = (name, ok, detail = '') => {
   const anyone = await p.evaluate((W) => { const w = document.querySelector(W); return { rows: [...w.querySelectorAll('.upd-row')].map((r) => `${r.querySelector('b').textContent}:${r.dataset.state}:${r.querySelector('.s').textContent.trim()}`).join(' | '), note: w.querySelector('.upd-note p')?.textContent.trim(), ways: [...w.querySelectorAll('.upd-note button')].map((b) => b.textContent.trim()).join(' | '), chip: w.querySelector('.updbar .v-chip')?.textContent.trim() ?? null, foot: w.querySelector('.upd-foot')?.innerText.replace(/\s*\n\s*/g, ' / '), sheet: document.querySelectorAll('.account').length } }, W)
   check('opened by a visitor, it opens: the update that is for everyone to read, first, and each fund’s by name, with a lock', anyone.rows === 'Shrug Capital Update:open:Open | Update 1:closed:LPs only | Update 2:closed:LPs only | Update 3:closed:LPs only | Update 4:closed:LPs only' && anyone.sheet === 0, anyone.rows)
   check('under them it says what the locks mean, with Log In and the way to ask about becoming an LP; its foot names nobody', anyone.note === 'Updates with a lock are for Shrug LPs only. Log in with your LP email to open yours.' && anyone.ways === 'Log In | Enquire about becoming an LP' && anyone.chip === null && anyone.foot === '5 documents / Opens in Preview', JSON.stringify(anyone))
+  // (a locked row that is picked has its name as white on the blue as its other words: it kept the grey it has unpicked)
+  await p.locator(`${W} .upd-row[data-state="closed"] small`).nth(1).click()
+  const lit = await p.evaluate(async (W) => {
+    const os = document.querySelector('.os')
+    const was = os.getAttribute('data-theme')
+    const got = []
+    for (const theme of ['light', 'dark']) {
+      os.setAttribute('data-theme', theme)
+      await new Promise((done) => setTimeout(done, 300))
+      const row = document.querySelector(`${W} .upd-row.on`)
+      const other = document.querySelector(`${W} .upd-row[data-state="closed"]:not(.on)`)
+      got.push({ theme, words: [...row.querySelectorAll('b, small, .d, .t')].map((el) => getComputedStyle(el).color), other: getComputedStyle(other.querySelector('b')).color })
+    }
+    os.setAttribute('data-theme', was)
+    return got
+  }, W)
+  check('a locked row that is picked has every word on it white, its name too, light and dark; one that is not keeps its name in the second ink', lit.every((one) => one.words.length === 4 && one.words.every((c) => c === 'rgb(255, 255, 255)') && one.other !== 'rgb(255, 255, 255)'), JSON.stringify(lit))
   await p.locator(`${W} .upd-note .v-btn`).click()
   await p.waitForTimeout(400)
   check('Log In there lets the sheet down, which says what it was opened for', (await head(p)) === 'Log in to open Updates' && (await lead(p)) === 'Updates is for Shrug’s LPs. Log in with your LP email.')

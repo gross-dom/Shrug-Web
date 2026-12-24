@@ -36,7 +36,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 // (a file in TypeScript, which Node reads as it is from 22.18)
-import { AGENT, feedOf, postOf } from '../store/shared/tweet.ts'
+import { AGENT, feedOf, insideOf, postOf } from '../store/shared/tweet.ts'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const cache = process.argv[2]
@@ -77,7 +77,16 @@ function numberOf(link) {
 /** A post by its link, set out for the window; null, and said, where X no longer has it. */
 async function fetched(link) {
   const raw = await read(numberOf(link))
-  const post = postOf(raw, picture)
+  // (a long post inside it is read by itself too: only so does X say that its words were cut)
+  const inside = []
+  for (const id of insideOf(raw)) {
+    try {
+      inside.push(await read(id))
+    } catch {
+      console.warn(`not read by itself, so not known to be whole: ${id}, inside ${link}`)
+    }
+  }
+  const post = postOf(raw, picture, inside)
   if (!post) console.warn(`left out (X says ${raw.__typename ?? 'nothing'}): ${link}`)
   return post
 }

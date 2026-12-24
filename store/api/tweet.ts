@@ -1,6 +1,6 @@
 import { teamAsking } from './_lib/team.js'
 import { json } from './_lib/http.js'
-import { AGENT, feedOf, onX, postIn, postOf, tweetIdOf } from '../shared/tweet.js'
+import { AGENT, feedOf, insideOf, onX, postIn, postOf, tweetIdOf } from '../shared/tweet.js'
 
 // A post on X, read for Settings' "+ Add Tweet…" in Hall of Fame (the desktop site's src/apps/settings-importers.tsx;
 // Dom, 7 Dec: "Categories to be added to the Hall of Fame app alongside a +add tweet button that lets the user link
@@ -18,7 +18,8 @@ import { AGENT, feedOf, onX, postIn, postOf, tweetIdOf } from '../shared/tweet.j
 //     502 { error: 'x' }            X did not answer, or answered with something that is not a post
 //     403 { error: 'forbidden' }    anybody who is not of the team, all the same
 //
-// Polite to X: one request to the feed for each post added, as a browser would ask, by nobody in particular
+// Polite to X: one request to the feed for each post added, and one for a long post it quotes or answers (which is how
+// X says that its words were cut: shared/tweet.ts, insideOf), as a browser would ask, by nobody in particular
 // (`AGENT`), and no two from here within a second of each other. Never by anyone else's copy of X.
 
 const SAYS = {
@@ -31,17 +32,22 @@ const SAYS = {
 let asked = 0
 const GAP = 1000
 
+/** The feed's answer for a post, a second at least after the last. */
+async function read(id: string) {
+  const wait = asked + GAP - Date.now()
+  if (wait > 0) await new Promise((done) => setTimeout(done, Math.min(wait, GAP)))
+  asked = Date.now()
+  return fetch(feedOf(id), { headers: { 'user-agent': AGENT, accept: 'application/json' }, signal: AbortSignal.timeout(15000) })
+}
+
 export async function GET(request: Request) {
   const who = await teamAsking(request, 'tweet')
   if ('refuse' in who) return who.refuse
   const id = tweetIdOf(new URL(request.url).searchParams.get('url') ?? '')
   if (!id) return json({ error: 'link', says: SAYS.link }, { status: 400 })
-  const wait = asked + GAP - Date.now()
-  if (wait > 0) await new Promise((done) => setTimeout(done, Math.min(wait, GAP)))
-  asked = Date.now()
   let raw: unknown
   try {
-    const answer = await fetch(feedOf(id), { headers: { 'user-agent': AGENT, accept: 'application/json' }, signal: AbortSignal.timeout(15000) })
+    const answer = await read(id)
     if (answer.status === 404) return json({ error: 'gone', says: SAYS.gone }, { status: 404 })
     if (!answer.ok) return json({ error: 'x', says: SAYS.x }, { status: 502 })
     raw = await answer.json()
@@ -49,10 +55,20 @@ export async function GET(request: Request) {
     console.error('tweet', error instanceof Error ? error.message : error)
     return json({ error: 'x', says: SAYS.x }, { status: 502 })
   }
+  // (one inside it that cannot be read by itself is shown as X gave it: the post is still theirs to add)
+  const inside: unknown[] = []
+  for (const one of insideOf(raw)) {
+    try {
+      const answer = await read(one)
+      if (answer.ok) inside.push(await answer.json())
+    } catch (error) {
+      console.error('tweet', one, error instanceof Error ? error.message : error)
+    }
+  }
   // (X answers a private post, or one taken down, with a "tombstone" in its place)
   let post: ReturnType<typeof postOf>
   try {
-    post = postOf(raw, onX)
+    post = postOf(raw, onX, inside)
   } catch {
     return json({ error: 'x', says: 'X answered with a post the Hall of Fame cannot show.' }, { status: 502 })
   }

@@ -279,7 +279,32 @@ export function PreviewApp() {
     else if (r.bottom > room.bottom - 8) nav.scrollTop += r.bottom - room.bottom + 8
   }, [at, thumbs, leaves])
   const step = (by: number) => leaves && goTo(Math.max(0, Math.min(leaves.length - 1, at + by)))
-  const zoomBy = (by: number) => setZoom(Math.max(LEAST, Math.min(MOST, scale * by)))
+  // Zoomed, it keeps in the middle of the window what was there: the same point of the same page. (Left alone the
+  // pixels scrolled by stay as they were while every page grows, and what is being read slides away down the document.)
+  // Where that point is is noted as the zoom is asked for, and it is put back once the pages are at their new size.
+  const middle = useRef<{ page: number; x: number; y: number } | null>(null)
+  const zoomTo = (to: number | null) => {
+    const el = main.current
+    const page = el?.querySelector<HTMLElement>(`[data-page="${at}"]`)
+    if (el && page && (to ?? fit) !== scale) {
+      const box = el.getBoundingClientRect()
+      const r = page.getBoundingClientRect()
+      middle.current = { page: at, x: (box.left + el.clientWidth / 2 - r.left) / r.width, y: (box.top + el.clientHeight / 2 - r.top) / r.height }
+    }
+    setZoom(to)
+  }
+  useLayoutEffect(() => {
+    const el = main.current
+    const was = middle.current
+    middle.current = null
+    const page = was && el?.querySelector<HTMLElement>(`[data-page="${was.page}"]`)
+    if (!el || !was || !page) return
+    const box = el.getBoundingClientRect()
+    const r = page.getBoundingClientRect()
+    el.scrollLeft += r.left + was.x * r.width - (box.left + el.clientWidth / 2)
+    el.scrollTop += r.top + was.y * r.height - (box.top + el.clientHeight / 2)
+  }, [scale])
+  const zoomBy = (by: number) => zoomTo(Math.max(LEAST, Math.min(MOST, scale * by)))
 
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.altKey || e.ctrlKey || e.metaKey || !leaves) return
@@ -289,7 +314,7 @@ export function PreviewApp() {
     if (e.key === 'End') return e.preventDefault(), goTo(leaves.length - 1)
     if (e.key === '+' || e.key === '=') return e.preventDefault(), zoomBy(STEP)
     if (e.key === '-') return e.preventDefault(), zoomBy(1 / STEP)
-    if (e.key === '0') return e.preventDefault(), setZoom(null)
+    if (e.key === '0') return e.preventDefault(), zoomTo(null)
   }
 
   const says =
@@ -332,7 +357,7 @@ export function PreviewApp() {
         <button type="button" aria-label="Zoom Out" aria-disabled={!leaves || scale <= LEAST || undefined} onClick={() => leaves && zoomBy(1 / STEP)}>
           <ZoomOut size={16} strokeWidth={1.9} aria-hidden />
         </button>
-        <button type="button" className="pvbar__pct" aria-label={`${percent(scale)}%. Zoom to Fit`} aria-disabled={!leaves || undefined} onClick={() => setZoom(null)}>
+        <button type="button" className="pvbar__pct" aria-label={`${percent(scale)}%. Zoom to Fit`} aria-disabled={!leaves || undefined} onClick={() => zoomTo(null)}>
           {percent(scale)}%
         </button>
         <button type="button" aria-label="Zoom In" aria-disabled={!leaves || scale >= MOST || undefined} onClick={() => leaves && zoomBy(STEP)}>

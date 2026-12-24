@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import type { Sky } from '../data/lock-skies'
 import { rev } from './content'
@@ -61,6 +61,61 @@ const put = (video: HTMLVideoElement, sky: Sky | null, smaller: boolean) => {
   video.load()
 }
 
+/**
+ * How much darker a picture is made where the screen's words stand, at the head (the clock) and at the foot (whose
+ * screen it is, and its field): nothing for nearly all of them, over which white is read as they are under the shade
+ * every slide has (styles/reel.css, .reel__scrim); and for one that is pale there, as much as brings it to where white
+ * is read. It is measured once, as the picture loads, from a small copy of the part of it this screen shows. (One kept
+ * where the browser will not let it be looked at is left as it is.)
+ */
+interface Shade {
+  head: number
+  foot: number
+}
+/** The contrast of white with the palest quarter of such a part, under which it is pale (some of the words may lie on
+ * just that quarter), and what it is then brought to. */
+const PALE = 2.9
+const READ = 4
+/** The two places, as parts of the screen, across and down; and what the shade over every slide leaves of a colour there. */
+const HEAD = { x: [0.3, 0.7], y: [0.06, 0.28], left: 0.84 }
+const FOOT = { x: [0.36, 0.64], y: [0.78, 1], left: 0.75 }
+
+function shadeFor(img: HTMLImageElement): Shade | null {
+  try {
+    const w = 48
+    const h = Math.max(8, Math.round((w * window.innerHeight) / window.innerWidth))
+    const canvas = document.createElement('canvas')
+    canvas.width = w
+    canvas.height = h
+    const on = canvas.getContext('2d')
+    if (!on || !img.naturalWidth) return null
+    // (as it is on the screen: covering it, from its middle)
+    const by = Math.max(w / img.naturalWidth, h / img.naturalHeight)
+    on.drawImage(img, (w - img.naturalWidth * by) / 2, (h - img.naturalHeight * by) / 2, img.naturalWidth * by, img.naturalHeight * by)
+    const light = (value: number) => (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4)
+    const need = (part: typeof HEAD) => {
+      const [x, y] = [Math.floor(part.x[0]! * w), Math.floor(part.y[0]! * h)]
+      const { data } = on.getImageData(x, y, Math.ceil(part.x[1]! * w) - x, Math.ceil(part.y[1]! * h) - y)
+      /** The lightness of the part's palest quarter with so much of its colour left. */
+      const under = (left: number) => {
+        const all: number[] = []
+        for (let i = 0; i < data.length; i += 4) all.push(0.2126 * light((data[i]! / 255) * left) + 0.7152 * light((data[i + 1]! / 255) * left) + 0.0722 * light((data[i + 2]! / 255) * left))
+        const palest = all.sort((a, b) => b - a).slice(0, Math.ceil(all.length / 4))
+        return palest.reduce((sum, one) => sum + one, 0) / palest.length
+      }
+      const contrast = (dark: number) => 1.05 / (under(part.left * (1 - dark)) + 0.05)
+      if (contrast(0) >= PALE) return 0
+      let dark = 0
+      while (dark < 0.6 && contrast(dark) < READ) dark += 0.02
+      return Math.round(dark * 100) / 100
+    }
+    const shade = { head: need(HEAD), foot: need(FOOT) }
+    return shade.head || shade.foot ? shade : null
+  } catch {
+    return null
+  }
+}
+
 interface Common {
   id: string
   /** It is the one in front (and not the one being left under it). */
@@ -77,6 +132,14 @@ interface Common {
 /** A wallpaper: its small file first (640 across, and likely had already), and the whole of it over that. */
 function Picture({ wall, slow, onFail, id, front, lit, quick, run, onReady, onDone }: Common & { wall: Wall; /** Only the small file is fetched. */ slow: boolean; onFail: (id: string) => void }) {
   const [got, setGot] = useState<'none' | 'small' | 'whole'>('none')
+  const [shade, setShade] = useState<Shade | null>(null)
+  const measured = useRef(false)
+  /** (before it is shown, by whichever of its files is first) */
+  const measure = (img: HTMLImageElement) => {
+    if (measured.current) return
+    measured.current = true
+    setShade(shadeFor(img))
+  }
   const lost = useRef(0)
   const whole = !slow || wall.small === wall.src
   const small = wall.small !== wall.src
@@ -97,9 +160,10 @@ function Picture({ wall, slow, onFail, id, front, lit, quick, run, onReady, onDo
   }
 
   return (
-    <div className="reel__slide" data-slide={id} data-kind="picture" data-front={front || undefined} data-lit={lit || undefined} data-quick={quick || undefined}>
-      {small && <img className="reel__pic" src={wall.small} alt="" decoding="async" onLoad={() => setGot((was) => (was === 'none' ? 'small' : was))} onError={miss} />}
-      {whole && <img className="reel__pic reel__whole" src={wall.src} alt="" decoding="async" data-on={got === 'whole' || undefined} onLoad={() => setGot('whole')} onError={miss} />}
+    <div className="reel__slide" data-slide={id} data-kind="picture" data-front={front || undefined} data-lit={lit || undefined} data-quick={quick || undefined} data-pale={!!shade || undefined}>
+      {small && <img className="reel__pic" src={wall.small} alt="" decoding="async" onLoad={(e) => (measure(e.currentTarget), setGot((was) => (was === 'none' ? 'small' : was)))} onError={miss} />}
+      {whole && <img className="reel__pic reel__whole" src={wall.src} alt="" decoding="async" data-on={got === 'whole' || undefined} onLoad={(e) => (measure(e.currentTarget), setGot('whole'))} onError={miss} />}
+      {shade && <div className="reel__shade" style={{ '--head': shade.head, '--foot': shade.foot } as CSSProperties} />}
     </div>
   )
 }

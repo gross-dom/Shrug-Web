@@ -206,7 +206,12 @@ function MailLocked() {
   const [wrong, setWrong] = useState(false)
   const [busy, setBusy] = useState(false)
   const field = useRef<HTMLInputElement>(null)
-  useEffect(() => field.current?.focus(), [])
+  // The field has the keyboard as the window is opened, and only while Mail is the window in front: a reload draws every
+  // window that was open, and one that took the keyboard from behind would come to the front with it. Brought forward
+  // later, it is given the keyboard as any window is (os/WindowFrame.tsx, by the field's data-autofocus)
+  useEffect(() => {
+    if (field.current?.closest('.wf')?.hasAttribute('data-active')) field.current.focus()
+  }, [])
   const unlock = async () => {
     if (busy || !typed) return
     setBusy(true)
@@ -219,12 +224,12 @@ function MailLocked() {
   }
   return (
     <Window className="app mailwin mailwin--locked" lightsSize="large" lead={<div className="mlbar"><span className="mlbar__pill"><i aria-hidden />Mail</span></div>} body={{ className: 'mailwin__body' }}>
-      <form className="ml-gate" data-autofocus noValidate onSubmit={(e) => (e.preventDefault(), void unlock())}>
+      <form className="ml-gate" noValidate onSubmit={(e) => (e.preventDefault(), void unlock())}>
         <Lock className="ml-gate__mark" size={30} strokeWidth={1.6} aria-hidden />
         <h1>Mail is locked</h1>
         <label className="ml-gate__field" data-bad={wrong || undefined}>
           <span className="sr-only">Password</span>
-          <input ref={field} type={shown ? 'text' : 'password'} value={typed} placeholder="Password" autoComplete="current-password" spellCheck={false} autoCapitalize="none" aria-invalid={wrong || undefined} aria-describedby={wrong ? 'ml-gate-said' : undefined} onChange={(e) => (setTyped(e.target.value), setWrong(false))} />
+          <input ref={field} data-autofocus type={shown ? 'text' : 'password'} value={typed} placeholder="Password" autoComplete="current-password" spellCheck={false} autoCapitalize="none" aria-invalid={wrong || undefined} aria-describedby={wrong ? 'ml-gate-said' : undefined} onChange={(e) => (setTyped(e.target.value), setWrong(false))} />
           <button type="button" className="ml-gate__eye" aria-label={shown ? 'Hide password' : 'Show password'} aria-pressed={shown} onClick={() => (setShown((on) => !on), field.current?.focus())}>
             {shown ? <EyeOff size={15} strokeWidth={1.8} aria-hidden /> : <Eye size={15} strokeWidth={1.8} aria-hidden />}
           </button>

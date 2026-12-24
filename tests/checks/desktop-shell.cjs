@@ -230,6 +230,27 @@ const parts = {
       check(`windows: at ${w}x${h} no window opens over the widget in the desk's corner, which is the art's, where San Francisco's was`, widget.art === '18,46,205,205' && widget.weather === 0 && on.length === 0, `over it: ${on.join(', ') || 'none'} ${JSON.stringify(widget)} ` + JSON.stringify(await rects(t.page)))
       await t.ctx.close()
     }
+    // And off the icons up the left (ModRetro, Photo Booth, Hall of Fame and Apps), as it keeps off the line down the
+    // right, on a desk 1440 across and wider: every window opened there with the conversation open, which is what puts
+    // a window against the desk's left edge. (Until 24 Dec one that opened there under the widget covered all three.)
+    // On a laptop's desk nothing has moved: there these two were clear already
+    for (const [w, h] of [[1440, 900], [1920, 1080], [1280, 720]]) {
+      const on = []
+      const at = {}
+      for (const id of w === 1280 ? ['notes', 'about'] : ['notes', 'about', 'finder', 'terminal', 'portal', 'updates', 'investors']) {
+        t = await fresh({ w, h, dpr: 1 }, 'still')
+        if (id === 'about') await choose(t.page, 'mark', 'About Shrug')
+        else if (['notes', 'finder'].includes(id)) await t.page.click(`[data-dock-app="${id}"]`)
+        else await A.fromApps(t.page, id)
+        await t.page.waitForTimeout(700)
+        const over = await lying(t.page, id, '.desk-free .desk__item, .desk .desk__item')
+        if (over.length < 11 || over.some((v) => v > 0)) on.push(id)
+        at[id] = Object.values(await t.page.evaluate((id) => { const r = document.querySelector(`.wf[data-app="${id}"]`).getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round) }, id)).join()
+        if (id === 'notes') await t.page.screenshot({ path: path.join(OUT, `left-${w}.png`) })
+        await t.ctx.close()
+      }
+      check(`windows: at ${w}x${h} a window opened beside the conversation lies on none of the desk's icons, up the left or down the right`, on.length === 0, `on them: ${on.join(', ') || 'none'} ${JSON.stringify(at)}`)
+    }
     // A small desk: the conversation, which opens by itself, opens narrower rather than on the desk's icons, its list still beside it
     // (the icons are never drawn smaller, so on a desk too short for one line of the eight they are in two, or
     // three. Where that leaves less beside them than the conversation's list needs, it opens at that least

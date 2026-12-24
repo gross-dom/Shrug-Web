@@ -174,12 +174,19 @@ const BRACKET = '[Shrug’s answer goes here'
       if (device === 'desktop') {
         check('Portfolio as List on desktop: at the size it opens, what every company does is said in full, and all but the longest vertical', c.abouts === 0 && c.verticals.every((v) => v === LONG[1]) && c.vertical > 112, JSON.stringify(c))
         // Behind another window, what is picked in it is grey: the blue is the window in front's
-        const picked = () => d.page.evaluate(() => { const row = document.querySelector('.wf[data-app="finder"] .pf-row[aria-selected="true"]'); return { ground: getComputedStyle(row).backgroundColor, words: getComputedStyle(row.children[0]).color, second: getComputedStyle(row.children[1]).color } })
+        const picked = () => d.page.evaluate(() => { const row = document.querySelector('.wf[data-app="finder"] .pf-row[aria-selected="true"]'); return { ground: getComputedStyle(row).backgroundColor, words: getComputedStyle(row.children[0]).color, name: getComputedStyle(row.querySelector('.pf-row__name > span:not(.logo):not(.pf-row__host)')).color, second: getComputedStyle(row.children[1]).color } })
         const front = await picked()
         await d.page.click('[data-dock-app="messages"]')
         await d.sleep(500)
         const behind = await picked()
         check('Portfolio as List: behind another window the row picked is grey with dark words, not blue with white', front.second === 'rgb(255, 255, 255)' && behind.ground === 'rgb(220, 220, 225)' && behind.words === 'rgb(29, 29, 31)' && behind.second === 'rgb(85, 86, 92)', JSON.stringify({ front, behind }))
+        // (and on a dark desk the grey is a dark one with white words, the one Notes has: it was the light desk's, the
+        // brightest thing on a dark one)
+        const dark = async (on) => { await d.page.evaluate((on) => document.querySelector('.os').setAttribute('data-theme', on ? 'dark' : 'light'), on); await d.sleep(400) }
+        await dark(true)
+        const night = await picked()
+        check('Portfolio as List: and on a dark desk it is dark grey with white words', night.ground === 'rgb(70, 70, 70)' && night.words === 'rgb(255, 255, 255)' && night.name === night.words && night.second === 'rgb(198, 198, 203)', JSON.stringify(night))
+        await dark(false)
         await d.page.click('[data-dock-app="finder"]')
         await d.sleep(500)
         await w.locator('[aria-label="as Icons"]').click()
@@ -190,6 +197,10 @@ const BRACKET = '[Shrug’s answer goes here'
         await d.sleep(500)
         const tileBehind = await name()
         check('Portfolio as Icons: and so is the name under the company picked', tileBehind === 'rgb(220, 220, 225)' && tileFront !== tileBehind, `${tileFront} -> ${tileBehind}`)
+        await dark(true)
+        const tileNight = await name()
+        check('Portfolio as Icons: and dark grey on a dark desk', tileNight === 'rgb(70, 70, 70)', tileNight)
+        await dark(false)
       }
       await d.ctx.close()
     }

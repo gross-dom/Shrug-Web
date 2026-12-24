@@ -175,7 +175,7 @@ function media(post: Raw, picture: Keep): Media[] {
   })
 }
 
-function shaped(post: Raw, whole: boolean, picture: Keep): Post {
+function shaped(post: Raw, whole: boolean, picture: Keep, read: readonly Raw[]): Post {
   const by = person(post.user, picture)
   const url = `https://x.com/${post.user.screen_name}/status/${post.id_str}`
   const quoted = post.quoted_tweet
@@ -190,7 +190,7 @@ function shaped(post: Raw, whole: boolean, picture: Keep): Post {
     at: post.created_at,
     by,
     text: words(post, drop),
-    ...(post.note_tweet ? { more: true } : null),
+    ...([post, ...read.filter((one) => one?.id_str === post.id_str)].some((one) => one.note_tweet) ? { more: true } : null),
     ...(replyTo ? { replyTo } : null),
     media: media(post, picture),
   }
@@ -215,8 +215,8 @@ function shaped(post: Raw, whole: boolean, picture: Keep): Post {
     }
   }
   if (whole) {
-    if (quoted) out.quoted = shaped(quoted, false, picture)
-    if (post.parent) out.above = shaped(post.parent, false, picture)
+    if (quoted) out.quoted = shaped(quoted, false, picture, read)
+    if (post.parent) out.above = shaped(post.parent, false, picture, read)
     out.likes = post.favorite_count ?? 0
     out.replies = post.conversation_count ?? 0
   }
@@ -224,11 +224,21 @@ function shaped(post: Raw, whole: boolean, picture: Keep): Post {
 }
 
 /** What the feed answered for a post, set out as the windows show one; or null where it is no post (X says
- * "TweetTombstone" for one that is private or taken down). `picture` says how each picture is kept. */
-export function postOf(raw: unknown, picture: Keep): Post | null {
+ * "TweetTombstone" for one that is private or taken down). `picture` says how each picture is kept, and `read` is
+ * what the feed answered for the posts inside it (insideOf), where they were read. */
+export function postOf(raw: unknown, picture: Keep, read: readonly unknown[] = []): Post | null {
   const post = raw as Raw
   if (!post || typeof post !== 'object' || post.__typename !== 'Tweet' || !post.user || !post.id_str) return null
-  return shaped(post, true, picture)
+  return shaped(post, true, picture, read as Raw[])
+}
+
+/** X cuts what a long post says at 280 of its letters (some count for two), and says that it has (`note_tweet`,
+ * which is the window's "Show more") only of the post it is asked for: of one inside it, that it quotes or answers,
+ * it gives the cut words and nothing to say so, and they stop in the middle of a sentence. So those are to be read by
+ * themselves too: these are their numbers, but for any too short to have been cut. */
+export function insideOf(raw: unknown): string[] {
+  const post = raw as Raw
+  return [post?.quoted_tweet, post?.parent].filter((one: Raw) => one?.id_str && !one.note_tweet && String(one.text ?? '').length >= 130).map((one: Raw) => String(one.id_str))
 }
 
 /** A picture left where X has it: its https address. */

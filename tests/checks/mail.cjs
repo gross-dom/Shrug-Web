@@ -396,6 +396,20 @@ const check = (name, ok, detail = '') => {
   await q.waitForSelector(`${M}[data-open] .ml-gate input`, { timeout: 15000 }).catch(() => {})
   lock = await gate()
   check('a reload asks again', lock.there && !lock.mail, JSON.stringify({ there: lock.there }))
+  // (with another window in front of it, that one is in front after a reload too, and the address is still that one's: the
+  // locked page's field took the keyboard as it was drawn, and Mail came forward with it, over whatever was in front.
+  // Brought forward by the person, Mail has the keyboard in the field)
+  await q.click('.dock [data-dock-app="finder"]')
+  await q.waitForSelector('.wf[data-app="finder"][data-active]', { timeout: 10000 })
+  await q.waitForTimeout(600)
+  await q.reload({ waitUntil: 'load' })
+  await q.waitForSelector(`${M}[data-open] .ml-gate input`, { timeout: 15000 })
+  await q.waitForTimeout(900)
+  const behind = { ...(await gate()), front: await q.evaluate(() => document.querySelector('.wf[data-active]')?.dataset.app ?? null), at: new URL(q.url()).search }
+  await q.click('.dock [data-dock-app="mail"]')
+  await q.waitForTimeout(500)
+  const forward = { ...(await gate()), front: await q.evaluate(() => document.querySelector('.wf[data-active]')?.dataset.app ?? null) }
+  check('a reload with Portfolio in front of Mail leaves Portfolio in front, the address its own and the keyboard not in Mail’s field; brought forward from the Dock, Mail has the keyboard in it', behind.there && behind.front === 'finder' && !behind.typing && /open=portfolio/.test(behind.at) && forward.front === 'mail' && forward.typing, JSON.stringify({ front: behind.front, typing: behind.typing, at: behind.at, then: forward.front, thenTyping: forward.typing }))
   // (an address that names a conversation is answered once it is unlocked)
   await q.goto(`${BASE}?still&empty&mail=open&open=mail&at=letter72`, { waitUntil: 'load' })
   await q.waitForSelector(`${M}[data-open] .ml-gate input`, { timeout: 15000 })

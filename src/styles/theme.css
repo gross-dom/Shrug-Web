@@ -271,6 +271,25 @@
   color: #b4b4b9;
 }
 
+/* ---- What is selected in a window that is not in front, dark (apps.css has the light: "A window that is not in
+   front"): the open conversation, the company picked, among the icons or in the list, and the open note, each on the
+   one dark grey with white words. The light one's pale grey was the brightest thing on a dark desk. */
+
+@media (forced-colors: none) {
+  .os[data-theme='dark'] .wf:not([data-active]) :is(.conv[data-selected], .faq-row[data-selected], .pf-row[aria-selected='true'], .pf-file[aria-selected='true'] .pf-file__name) {
+    background: #464646;
+    color: #fff;
+    --ss-text-strong: #fff;
+    --ss-text: #c6c6cb;
+    --ss-ink-2: rgba(255, 255, 255, 0.16);
+  }
+
+  .os[data-theme='dark'] .wf:not([data-active]) .pf-row[aria-selected='true'] > span:not(:first-child),
+  .os[data-theme='dark'] .wf:not([data-active]) .pf-row[aria-selected='true'] .pf-row__host {
+    color: #c6c6cb;
+  }
+}
+
 /* ---- Wallpapers, dark: a tile's name is on dark glass */
 
 .os[data-theme='dark'] .vip-tile__cap {

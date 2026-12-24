@@ -196,25 +196,34 @@ function YouTubeToday() {
                 {PLAYLIST.name} · {place}
               </small>
             </span>
-            {link ? (
-              <a className="yt-pill yt-pill--white" href={link} target="_blank" rel="noopener noreferrer">
-                Watch on YouTube
-                <span className="sr-only">, opens in a new tab</span>
-              </a>
-            ) : (
-              <span className="yt-pill yt-pill--off">No link yet</span>
-            )}
-            <span className="yt-grow" />
-            <button type="button" className="yt-pill" aria-pressed={theater} onClick={() => setTheater((t) => !t)}>
-              <RectangleHorizontal size={18} strokeWidth={1.6} aria-hidden />
-              {theater ? 'Default view' : 'Theater mode'}
-            </button>
-            {link && (
-              <button type="button" className="yt-pill" onClick={() => void share()}>
-                {copied ? <Check size={18} strokeWidth={1.8} aria-hidden /> : <Share2 size={18} strokeWidth={1.6} aria-hidden />}
-                {copied ? 'Link copied' : 'Share'}
+            <span className="yt-acts">
+              {link ? (
+                <a className="yt-pill yt-pill--white" href={link} target="_blank" rel="noopener noreferrer">
+                  Watch on YouTube
+                  <span className="sr-only">, opens in a new tab</span>
+                </a>
+              ) : (
+                <span className="yt-pill yt-pill--off">No link yet</span>
+              )}
+              <button type="button" className="yt-pill yt-theater" title={theater ? 'Default view' : 'Theater mode'} aria-pressed={theater} onClick={() => setTheater((t) => !t)}>
+                <RectangleHorizontal size={18} strokeWidth={1.6} aria-hidden />
+                <span>{theater ? 'Default view' : 'Theater mode'}</span>
               </button>
-            )}
+              {link && (
+                // (both of its labels are in it, one over the other, so that it is as wide as the longer from the start and
+                // stays where it is when it is pressed)
+                <button type="button" className="yt-pill yt-share" title="Share" aria-label={copied ? 'Link copied' : 'Share'} data-copied={copied || undefined} onClick={() => void share()}>
+                  <span>
+                    <Share2 size={18} strokeWidth={1.6} aria-hidden />
+                    <span>Share</span>
+                  </span>
+                  <span>
+                    <Check size={18} strokeWidth={1.8} aria-hidden />
+                    <span>Link copied</span>
+                  </span>
+                </button>
+              )}
+            </span>
           </div>
           {video.why && (
             <div className="yt-why">

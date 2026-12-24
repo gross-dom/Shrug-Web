@@ -165,6 +165,21 @@ const check = (name, ok, detail = '') => {
       videos: w.querySelectorAll('.mr-video').length,
     }
   }, [W, { first: POSTS.find((post) => post.text.some((run) => run.to && run.t.startsWith('@'))).id, four: POSTS.find((post) => post.media.length === 4).id, quoted: POSTS.find((post) => post.quoted).id, reply: POSTS.find((post) => post.above).id, article: POSTS.find((post) => post.article).id, long: POSTS.find((post) => post.more).id }])
+  // A long post that is inside another (one it quotes, or answers) is cut by X as any is, with nothing from X to say so:
+  // eight of them stopped in the middle of a sentence ("Their size and"). Each says "Show more" now wherever it is
+  // shown, as it does by itself; and no post is marked in one place and not in another
+  const CUT = ['2118110394367812085', '1945888686203125912', '1999137808167133207', '2057463806373064992', '2015848061571104934', '2085333584705925550', '2044097689885835664', '2108172487704117530']
+  const every = POSTS.flatMap((post) => [post, post.quoted, post.above].filter(Boolean))
+  const unlike = [...new Set(every.filter((one) => every.some((other) => other.id === one.id && !!other.more !== !!one.more)).map((one) => one.id))]
+  const places = await p.evaluate(([W, CUT]) => {
+    const w = document.querySelector(W)
+    return CUT.map((id) => {
+      const inside = [...w.querySelectorAll(`.mr-quoted[data-post="${id}"] > .mr-words`)]
+      const over = [...w.querySelectorAll('.mr-row--above')].filter((row) => row.querySelector(`.mr-day[href$="/status/${id}"]`)).map((row) => row.querySelector('.mr-words'))
+      return { id, shown: inside.length + over.length, more: [...inside, ...over].filter((words) => { const a = [...words.querySelectorAll('a')].at(-1); return a?.textContent === 'Show more' && a.href.endsWith(`/status/${id}`) }).length }
+    })
+  }, [W, CUT])
+  check('a long post quoted or answered by another, which X cuts in the middle of a sentence, says “Show more” there too, and it leads to that post; and a post is marked so everywhere it is, or nowhere', unlike.length === 0 && CUT.every((id) => every.some((one) => one.id === id && one.more)) && places.every((one) => one.shown > 0 && one.more === one.shown), JSON.stringify({ unlike, places }))
   const withMention = POSTS.find((post) => post.text.some((run) => run.to && run.t.startsWith('@')))
   const mention = withMention.text.find((run) => run.to && run.t.startsWith('@'))
   check('a person named in a post is a link to them on X; under a post are how many answered (to the post, where its replies are), X’s own ways to repost and like it with how many have, and a button that copies its link', parts.mention.includes(`${mention.t}>${mention.to}`) && parts.acts.join(' | ') === `reply:${short(withMention.replies)}:${withMention.url} | repost::https://x.com/intent/retweet?tweet_id=${withMention.id} | like:${short(withMention.likes)}:https://x.com/intent/like?tweet_id=${withMention.id} | share::button`, JSON.stringify({ mention: parts.mention, acts: parts.acts }))

@@ -168,12 +168,13 @@
   gap: 5px;
 }
 
-/* (its file's picture is dimmed; its name is set in the second ink, which can still be read) */
+/* (its file's picture is dimmed; its name is set in the second ink, which can still be read. On the blue
+   of a picked row it is white, as the row's other words are) */
 .upd-row[data-state='closed'] > span:first-child {
   opacity: 0.55;
 }
 
-.upd-row[data-state='closed'] b {
+.upd-row[data-state='closed']:not(.on) b {
   color: var(--v-ink-2);
 }
 
