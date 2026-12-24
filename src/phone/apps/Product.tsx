@@ -9,8 +9,10 @@ import { postToShrug } from './outbox'
 import { looked, useShop } from '../../os/shop'
 import { useStore } from '../../os/store'
 import { haptic } from '../native'
-import { BackButton, Screen } from '../ui'
+import { closeSheet, openSheet, sys } from '../system'
+import { BackButton, Screen, useApp } from '../ui'
 import { addedHere, checkOut } from './Buying'
+import { WHOLE } from './routes'
 import { drawnOn, optionName, Pic, plain } from './storebits'
 import { Wallet } from './Wallet'
 
@@ -172,8 +174,14 @@ export function ProductPage({ id, back }: { id: string; back: string }) {
   const [chosen, setChosen] = useState<string | null>(null)
   const product = ways.find((way) => way.id === chosen) ?? opened
   const [option, setOption] = useState('')
-  /** Which photograph is being looked at whole, over the page; none, as a rule. */
+  /** Which photograph is being looked at whole, over the page; none, as a rule. It is a step in the browser's history
+   * (`WHOLE`), so that Safari's swipe from the edge puts the picture away as the bar's arrow does, and not the page.
+   * Under a sheet let up over it (checkout) it stays as it was. */
+  const { app } = useApp()
+  const sheet = useStore(sys, (s) => (s.app === app ? s.sheet : undefined))
   const [whole, setWhole] = useState<number | null>(null)
+  const shown = sheet?.startsWith(WHOLE) ? Number(sheet.slice(WHOLE.length)) || 0 : sheet === null ? null : whole
+  if (shown !== whole) setWhole(shown)
   // (something that comes one way is that way)
   const only = product && product.options.length === 1 ? product.options[0]! : ''
   useEffect(() => {
@@ -282,9 +290,9 @@ export function ProductPage({ id, back }: { id: string; back: string }) {
       ground={looking ? '#ffffff' : undefined}
       // (an art piece's photographs are square at their corners: Dom, 8 Dec, "Remove rounded edges from Own photos")
       className={product.kind === 'Art' ? 'pd pd--art' : 'pd'}
-      leading={looking ? <BackButton label="Back to the page" onClick={() => setWhole(null)} /> : <BackButton label={back} />}
+      leading={looking ? <BackButton label="Back to the page" onClick={() => closeSheet()} /> : <BackButton label={back} />}
       trailing={<Wallet />}
-      cover={looking ? <Whole name={name} shots={shots} at={whole} onClose={() => setWhole(null)} /> : undefined}
+      cover={looking ? <Whole name={name} shots={shots} at={whole} onClose={() => closeSheet()} /> : undefined}
       foot={elsewhere ? undefined : (
         <div className="ios-glass pd-buy" role="region" aria-label={`Buy ${name}`}>
           <span className="pd-buy__price">
@@ -325,7 +333,7 @@ export function ProductPage({ id, back }: { id: string; back: string }) {
         </div>
       )}
       {/* (made afresh for each way an art piece is sold: each has its own photographs, and begins at its first) */}
-      <Gallery key={product.id} product={product} name={name} shots={shots} drawn={drawnOn(shop.products, opened ?? product)} steady={ways.length > 1 && !collected} onWhole={setWhole} />
+      <Gallery key={product.id} product={product} name={name} shots={shots} drawn={drawnOn(shop.products, opened ?? product)} steady={ways.length > 1 && !collected} onWhole={(n) => openSheet(WHOLE + n)} />
       <div className="pd-info">
         {/* (a request for a piece of the .VIP Private Collection: the address, where nobody is known, and what is said once it is asked for) */}
         {collected && ask.byField && (ask.step === 'typing' || ask.step === 'sending') && (

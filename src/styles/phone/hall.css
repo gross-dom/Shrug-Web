@@ -280,6 +280,30 @@
   flex: none;
 }
 
+/* (a name, its handle and the day are lines of words 20 tall, and are 44 under a finger: the twelve over and under each
+   is room of its own, given back by its margins, and so nothing moves. Over them is the space over the post; under
+   them, the top of its first line, where a press between its words goes to the post: a link in that line is over
+   them, and keeps all of itself) */
+.hfi .mr-by :is(.mr-name, .mr-handle, .mr-day) {
+  position: relative;
+  margin-top: -12px;
+  margin-bottom: -12px;
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
+
+.hfi .mr-by .mr-day {
+  margin-right: -4px;
+  margin-left: -4px;
+  padding-right: 4px;
+  padding-left: 4px;
+}
+
+.hfi :is(.mr-words, .mr-to) a {
+  position: relative;
+  z-index: 1;
+}
+
 /* (X's mark at the end of the line, the way to the post on X: a finger's size, its glyph in the line) */
 .hfi .mr-on {
   display: grid;

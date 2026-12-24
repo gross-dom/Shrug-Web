@@ -715,7 +715,7 @@ const touchOf = (t) => ({
 
     const i = await fresh('iphone')
     await A.unlock(i.page); await i.page.waitForTimeout(700)
-    const pill = await i.page.evaluate(() => { const s = document.querySelector('.sb-search'); const r = s.getBoundingClientRect(); const x = r.left + r.width / 2; const hit = (y) => document.elementFromPoint(x, y)?.closest('.sb-search') === s; return { top: hit(r.top + r.height / 2 - 21), bottom: hit(r.top + r.height / 2 + 21) } })
+    const pill = await i.page.evaluate(() => { const s = document.querySelector('.sb-search'); const r = s.getBoundingClientRect(); const x = r.left + r.width / 2; const hit = (y) => document.elementFromPoint(x, y)?.closest('.sb-search') === s; return { top: hit(r.top + r.height / 2 - 21.75), bottom: hit(r.top + r.height / 2 + 21.75) } })
     say(pill.top && pill.bottom, 'the Search pill takes a press 44 points tall', JSON.stringify(pill))
     await i.ctx.close()
 

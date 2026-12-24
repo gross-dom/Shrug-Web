@@ -157,6 +157,35 @@
   height: 100%;
 }
 
+/* (who it is for, and its day: the dot between them is before the day, and at the start of a line it is cut off) */
+.upp-said {
+  display: flex;
+  flex-wrap: wrap;
+  margin-left: -13px;
+}
+
+.upp-said > span {
+  white-space: nowrap;
+}
+
+.upp-said > span::before {
+  display: inline-block;
+  width: 13px;
+  text-align: center;
+  content: '·';
+  content: '·' / '';
+}
+
+.upp-lock {
+  position: relative;
+  display: block;
+  color: var(--label-2);
+}
+
+.upp-lock svg {
+  display: block;
+}
+
 .upp-act {
   flex: none;
   color: var(--blue);

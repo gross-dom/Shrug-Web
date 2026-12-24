@@ -510,6 +510,23 @@ exports.targets = (page, min = 44) =>
     return out
   }, min)
 
+/** How much of the screen a press on each of these lands on, measured by where a press goes and not by what is drawn
+ * (`targets`, above, measures the drawing, and a hit area larger than its button is not seen by it): from the middle of
+ * each that is in sight, out to either side. One whose middle something else covers is 0 by 0. */
+exports.pressed = (page, selector) =>
+  page.evaluate((selector) => {
+    const mine = (el, x, y) => el.contains(document.elementFromPoint(x, y))
+    return [...document.querySelectorAll(selector)].flatMap((el) => {
+      const r = el.getBoundingClientRect()
+      const x = r.left + r.width / 2, y = r.top + r.height / 2
+      if (!r.width || r.left < 0 || r.right > innerWidth || r.top < 0 || r.bottom > innerHeight) return []
+      const out = (dx, dy) => { let n = 0; while (n < 200 && mine(el, x + (dx * n) / 2, y + (dy * n) / 2)) n++; return n / 2 }
+      return [{ says: (el.getAttribute('aria-label') || el.textContent || '').trim().slice(0, 30), w: Math.round(out(-1, 0) + out(1, 0)), h: Math.round(out(0, -1) + out(0, 1)) }]
+    })
+  }, selector)
+/** ...and whether there are some of them, every one a finger's size. */
+exports.fingers = (all) => all.length > 0 && all.every((one) => one.w >= 44 && one.h >= 44)
+
 /** Console errors worth reporting (dev-server chatter left out). */
 exports.realErrors = (errors) => [...new Set(errors)].filter((e) => !/\[vite\]|favicon/.test(e))
 

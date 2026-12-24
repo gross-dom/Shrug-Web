@@ -272,6 +272,7 @@
 }
 
 .vx-cart .cx-remove {
+  position: relative;
   min-height: 32px;
   padding: 0 4px;
   border: 0;
@@ -280,6 +281,13 @@
   font: inherit;
   font-size: 14px;
   -webkit-tap-highlight-color: transparent;
+}
+
+/* (44 tall under a finger, drawn 32: how many of it is over the other end of its line) */
+.vx-cart .cx-remove::after {
+  position: absolute;
+  inset: -6px 0;
+  content: '';
 }
 
 .vx-cart .cx-remove:active {
@@ -758,6 +766,7 @@
 }
 
 .vx-eoc__more button {
+  position: relative;
   min-height: 36px;
   padding: 0 8px;
   border: 0;
@@ -766,6 +775,13 @@
   font: inherit;
   font-size: 16px;
   -webkit-tap-highlight-color: transparent;
+}
+
+/* (44 tall under a finger, drawn 36) */
+.vx-eoc__more button::after {
+  position: absolute;
+  inset: -4px 0;
+  content: '';
 }
 
 .vx-eoc__note {
@@ -871,18 +887,25 @@
   appearance: none;
 }
 
+/* (its price, with Remove at the right on the line of what is paid. A price brought down is two figures, and where the
+   two and Remove are wider than the line, the one struck through goes over the one paid, and Remove stays where it is) */
 .vx-cart .cx-item__end {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: baseline;
-  justify-content: space-between;
+  align-items: last baseline;
   gap: 4px 12px;
+}
+
+.vx-cart .cx-item__end .cx-remove {
+  grid-area: 1 / 2;
 }
 
 .vx-cart .cx-item__price {
   margin: 0;
   display: flex;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 0 8px;
   font-size: 17px;
   font-variant-numeric: tabular-nums;
 }
@@ -896,8 +919,7 @@
 }
 
 .vx-cart .cx-item__named {
-  flex-basis: 100%;
-  order: 3;
+  grid-area: 2 / 1 / auto / -1;
 }
 
 .vx-cart .cx-bag__go {

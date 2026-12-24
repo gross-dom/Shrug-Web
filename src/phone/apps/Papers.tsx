@@ -258,12 +258,33 @@ function Row({ doc }: { doc: Doc }) {
         </span>
       }
       title={doc.name}
-      subtitle={failed ? 'That didn’t send. Try again.' : [`For ${doc.forWhom.replace(/^(All|Everyone)\b/, (word) => word.toLowerCase())}`, day].filter(Boolean).join(' · ')}
+      // (each on a line, and both on one where there is the width: the day goes to the next whole, and leaves no dot behind it)
+      subtitle={
+        failed ? (
+          'That didn’t send. Try again.'
+        ) : (
+          <span className="upp-said">
+            <span>{`For ${doc.forWhom.replace(/^(All|Everyone)\b/, (word) => word.toLowerCase())}`}</span> {day && <span>{day}</span>}
+          </span>
+        )
+      }
       chevron={opens}
       onClick={opens ? () => push(DOC + doc.id) : doc.state === 'request' ? ask : doc.state === 'locked' ? () => launch('myvip') : undefined}
       // (what pressing it does, where that is not opening it, in the blue of something to press; and where
-      // nothing does anything yet, how it stands)
-      value={doc.state === 'open' ? undefined : doc.state === 'requested' ? 'Requested' : doc.state === 'request' || doc.state === 'locked' ? undefined : doc.state === 'closed' ? 'LPs only' : 'Coming soon'}
+      // nothing does anything yet, how it stands. One written for a fund's LPs has the lock the line under the list
+      // speaks of, as on the desk: the lock by itself, which leaves the day its room)
+      value={
+        doc.state === 'open' || doc.state === 'request' || doc.state === 'locked' ? undefined : doc.state === 'requested' ? (
+          'Requested'
+        ) : doc.state === 'closed' ? (
+          <span className="upp-lock">
+            <Lock size={16} strokeWidth={2.2} aria-hidden />
+            <span className="sr-only">LPs only</span>
+          </span>
+        ) : (
+          'Coming soon'
+        )
+      }
       trailing={doc.state === 'request' || doc.state === 'locked' ? <span className="upp-act">{doc.state === 'locked' ? 'Unlock' : busy ? 'Requesting…' : 'Request'}</span> : undefined}
       // (it is called what it says: its name, who it is for, and at its right what pressing it does. A name of
       // its own that left any of that out would be heard as something other than what is seen)

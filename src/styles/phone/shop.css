@@ -350,6 +350,13 @@
   transition: color 0.2s var(--ui);
 }
 
+/* (44 tall under a finger, the capsule's own height) */
+.pd-ways button::after {
+  position: absolute;
+  inset: -3px 0;
+  content: '';
+}
+
 .pd-ways button[aria-pressed='true'] {
   color: var(--ink);
 }
@@ -1903,6 +1910,7 @@
 }
 
 .vp-edit__acts button {
+  position: relative;
   min-height: 36px;
   padding: 0 6px;
   border: 0;
@@ -1910,6 +1918,13 @@
   color: var(--blue);
   font: inherit;
   font-size: 16px;
+}
+
+/* (44 tall under a finger, drawn 36) */
+.vp-edit__acts button::after {
+  position: absolute;
+  inset: -4px 0;
+  content: '';
 }
 
 .vp-edit__acts button[data-go] {

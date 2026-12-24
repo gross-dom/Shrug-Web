@@ -5,7 +5,7 @@ const path = require('path')
 const base = process.argv[2] || 'http://127.0.0.1:5173/'
 const only = process.argv[3]
 const out = path.join(__dirname, '..', 'audit', 'shots')
-const { MAIL_LOCK, MAIL_LOCKED } = require('./lib.cjs')
+const { MAIL_LOCK, MAIL_LOCKED, pressed, fingers } = require('./lib.cjs')
 ;(async () => {
   const browser = await chromium.launch()
   const W = 393, H = 760
@@ -346,6 +346,9 @@ const { MAIL_LOCK, MAIL_LOCKED } = require('./lib.cjs')
     let l = await list()
     say(l.tabs.join(' | ') === 'All 46 | Niv’s Emails 7 | Hall of Fame 39' && l.on === 'All', 'the right one opens the list: the three splits, as the desk has them, with their counts, as a segmented control; All is the one it is on', l.tabs.join(' | '))
     say(l.rows.length === 46 && l.rows[0].id === 'letter71' && l.rows.map((r) => r.id).join() === newest.join(), 'All lists the forty-six, newest first', `${l.rows.length}: ${l.rows.slice(0, 3).map((r) => r.id).join(', ')}`)
+    const segs = await pressed(page, '.mlp-seg [role="tab"]')
+    const seg = await top.locator('.mlp-seg [role="tab"][data-on]').evaluate((el) => getComputedStyle(el, '::before').height)
+    say(segs.length === 3 && fingers(segs) && seg === '32px', 'each split takes a press 44 tall, though its pane is drawn 32', JSON.stringify({ segs, seg }))
     const shut = l.rows.filter((r) => r.shut)
     say(shut.map((r) => r.id).join() === MAIL_LOCKED.join() && shut.every((r) => r.first === `${letter(r.id).topic.toLowerCase()}Log in to read` && r.said.includes(letter(r.id).from) && r.said.includes(letter(r.id).subject) && !r.said.includes(letter(r.id).first) && /Locked/.test(r.said)) && l.rows.filter((r) => !r.shut).every((r) => r.first === `${letter(r.id).topic.toLowerCase()}${letter(r.id).first}`), 'the desk\'s rule holds: to someone not logged in, the exchanges kept for someone who is are a row with a lock, who, the subject and what it is about and no more, said as locked; the rest have their first line', `${shut.length} locked`)
     await top.locator('.mlp-seg [role="tab"]', { hasText: 'Niv’s Emails' }).tap(); await sleep(400)

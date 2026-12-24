@@ -262,6 +262,8 @@ const say = (ok, what, detail = '') => {
     say(looks.face === 40 && looks.size === '15px' && looks.line === '20px' && looks.ink === 'rgb(113, 118, 123)', 'a post is at X’s measures for a phone: a picture 40 across, its words at 15 on 20, the handle in X’s grey', JSON.stringify(looks))
     const one = KEPT.find((thing) => thing.id === all[0])
     say(looks.name === `https://x.com/${one.by.handle}` && looks.target === '_blank' && looks.acts.join(' | ') === `reply ${one.url} 44 | repost https://x.com/intent/retweet?tweet_id=${one.id} 44 | like https://x.com/intent/like?tweet_id=${one.id} 44 | share BUTTON 44`, 'its person and the row under it lead where the desk’s do, on X, each mark a finger’s size', looks.acts.join(' | '))
+    const by = await A.pressed(page, '.hfi .mr-row > .mr-said > .mr-by > :is(.mr-name, .mr-handle, .mr-day)')
+    say(by.length >= 3 && A.fingers(by), 'a post’s name, handle and day, each a link in a line of words 20 tall, take a press 44 tall', JSON.stringify(by))
     say((await small()).length === 0, 'everything else in the feed to press is a finger’s size', JSON.stringify((await small()).slice(0, 3)))
     const feedAxe = await axe()
     say(feedAxe.length === 0, 'axe finds nothing wrong in the feed', feedAxe.join(' | '))

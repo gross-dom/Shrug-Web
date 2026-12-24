@@ -1262,7 +1262,7 @@ html:not([data-input='touch']) :is(.sb-lock, .sb-home, .sb-apps[data-switcher]) 
 /* 44 points tall under a finger */
 .sb-search::after {
   position: absolute;
-  inset: -7px -6px;
+  inset: -8px -6px;
   content: '';
 }
 

@@ -103,15 +103,17 @@
   font-size: 15px;
 }
 
-/* ---- The splits, as a segmented control under the large title */
+/* ---- The splits, as a segmented control under the large title: drawn 36 tall, each part of it 32, and 44 under a
+   finger. The row slides along, and so cuts off at its own edge whatever reaches past it: the four over and under the
+   grey are the row's, with nothing drawn in them */
 
 .mlp-seg {
   display: flex;
   gap: 2px;
-  margin: 4px 16px 10px;
-  padding: 2px;
-  border-radius: 10px;
-  background: var(--fill);
+  margin: 0 16px 6px;
+  padding: 4px 0;
+  border-radius: 10px / 14px;
+  background: var(--fill) content-box;
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -121,11 +123,13 @@
 }
 
 .mlp-seg button {
+  position: relative;
+  isolation: isolate;
   flex: 1 0 auto;
-  min-height: 32px;
+  min-height: 44px;
+  margin: -4px 0;
   padding: 0 10px;
   border: 0;
-  border-radius: 8px;
   background: none;
   color: var(--label);
   font: inherit;
@@ -135,10 +139,26 @@
   cursor: pointer;
 }
 
+.mlp-seg [role='tab']:first-child {
+  margin-left: 2px;
+}
+
+.mlp-seg [role='tab']:last-child {
+  margin-right: 2px;
+}
+
 .mlp-seg button[data-on] {
+  font-weight: 600;
+}
+
+.mlp-seg button[data-on]::before {
+  position: absolute;
+  inset: 6px 0;
+  z-index: -1;
+  border-radius: 8px;
   background: var(--surface);
   box-shadow: 0 1px 4px rgb(0 0 0 / 0.12), 0 0 0 0.5px rgb(0 0 0 / 0.04);
-  font-weight: 600;
+  content: '';
 }
 
 .mlp-seg small {
@@ -149,8 +169,8 @@
 }
 
 .mlp-seg--place {
+  margin: -2px 16px 4px;
   background: none;
-  padding: 0;
 }
 
 .mlp-seg .mlp-seg__back {

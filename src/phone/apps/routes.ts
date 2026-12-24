@@ -39,6 +39,10 @@ export const pieceView = (id: string) => `p:${id}`
 export const bookView = (id: string) => `b:${id}`
 export const STUDIO = 'studio'
 
+/** A thing's page: one of its photographs shown whole over it (`whole:2`, by its place among them), where a sheet's
+ * name goes (`sys.sheet`): a step in the browser's history, so that its Back closes the picture. */
+export const WHOLE = 'whole:'
+
 /** .VIP: a thing's own page inside it, over its front (`t:art-2`: a book's or a piece's, by the name the store
  * has it under); its checkout, which is the cart (cart.tsx); and the screen behind its cog, for what is a
  * member's (Member.tsx). */

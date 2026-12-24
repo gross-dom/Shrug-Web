@@ -5,7 +5,7 @@ import { catalogOf, galleryOf, type Slide } from '../../../store/src/pictures'
 import { chosenOf, ground, leadOf, MAKING_SHOWN, namedOf, OWNERS_SHOWN, stockOf, Turntable, usePaints, type Chosen } from '../../apps/workspace/parts'
 import { ChairStill } from '../../apps/workspace/Still'
 import { W_S } from '../../data/ws-mark'
-import { chairIn, inkOn, PAPER, type Making, type Paint } from '../../data/workspace'
+import { chairIn, inkOn, nameOn, PAPER, type Making, type Paint } from '../../data/workspace'
 import { account, askLogIn } from '../../os/account'
 import { isOn } from '../../os/address'
 import { prefersReducedMotion } from '../../os/dom'
@@ -135,7 +135,7 @@ function MoreSheet() {
     <Sheet label="More colors" title="Custom Coloring" className="wsp-more">
       <div className="wsp-more__grid" role="group" aria-label="Colors">
         {paints.secondary.map(chosenOf).map((c) => (
-          <button key={c.id} type="button" className="wsp-swatch" style={{ background: ground(c), color: inkOn(c.color) }} aria-pressed={kept?.id === c.id} onClick={() => pickMore(c)}>
+          <button key={c.id} type="button" className="wsp-swatch" style={nameOn(c, ground(c))} aria-pressed={kept?.id === c.id} onClick={() => pickMore(c)}>
             {c.name}
           </button>
         ))}

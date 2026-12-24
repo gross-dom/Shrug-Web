@@ -140,9 +140,31 @@ const FACE_IDS = [...require('fs').readFileSync(path.join(__dirname, '../../stor
   await page.waitForFunction((sel) => getComputedStyle(document.querySelector(`${sel} .wsp-st`)).backgroundColor === 'rgb(255, 255, 255)', top('workspace'), { timeout: 5000 }).catch(() => {})
   const white = await page.evaluate((sel) => ({ name: document.querySelector(`${sel} .wsp-info h3`)?.textContent, ground: getComputedStyle(document.querySelector(`${sel} .wsp-st`)).backgroundColor, ink: getComputedStyle(document.querySelector(`${sel} .wsp-st`)).color }), top('workspace'))
   say(white.name === 'Supersonic' && white.ground === 'rgb(255, 255, 255)' && white.ink === 'rgb(20, 20, 20)', 'a dot changes the color where it stands: the screen is in it, in words that can be read on it', JSON.stringify(white))
+  const dots = await A.pressed(page, `${top('workspace')} .wsp-dot`)
+  say(dots.length >= 5 && A.fingers(dots), 'the colors in the row, drawn 38 across, are 44 to the touch', JSON.stringify(dots))
   await page.locator(`${top('workspace')} .wsp-dot--more`).tap(); await sleep(900)
   const more = await page.evaluate(() => ({ sheet: document.querySelector('.ios-sheet.wsp-more')?.getAttribute('aria-label'), swatches: [...document.querySelectorAll('.wsp-swatch')].map((b) => b.textContent) }))
   say(more.sheet === 'More colors' && more.swatches.length === 16 && more.swatches.includes('Manhattan Blue'), 'the last dot brings the sixteen more up in a sheet, each a slab of its color with its name', JSON.stringify(more).slice(0, 160))
+  // (a name on a paint that shifts is read on every color under it: Reserve Green's was near-black on dark green, 1.6 to 1.
+  // Read off the picture of the slab with its name taken out, along the line the name is on)
+  const names = await page.evaluate(() => [...document.querySelectorAll('.wsp-swatch')].map((el) => { const r = el.getBoundingClientRect(); const range = document.createRange(); range.selectNodeContents(el); const w = range.getBoundingClientRect(); return { name: el.textContent, ink: getComputedStyle(el).color, shifts: getComputedStyle(el).backgroundImage !== 'none', slab: [r.left, r.top, r.width, r.height], words: [w.left - r.left, w.top - r.top, w.width, w.height] } }))
+  await page.addStyleTag({ content: '.wsp-swatch[data-bare]{color:transparent!important}' })
+  for (const one of names.filter((x) => x.shifts)) {
+    const slab = page.locator('.wsp-swatch', { hasText: one.name })
+    await slab.evaluate((el) => el.setAttribute('data-bare', ''))
+    const png = (await slab.screenshot()).toString('base64')
+    await slab.evaluate((el) => el.removeAttribute('data-bare'))
+    one.worst = await page.evaluate(async ([png, [x, y, w, h], ink, wide]) => {
+      const img = new Image(); img.src = `data:image/png;base64,${png}`; await img.decode()
+      const k = img.width / wide; const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const g = c.getContext('2d'); g.drawImage(img, 0, 0)
+      const light = ([r, gr, b]) => { const f = (v) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * f(r) + 0.7152 * f(gr) + 0.0722 * f(b) + 0.05 }
+      const on = light(ink.match(/\d+/g).map(Number)); const px = g.getImageData(Math.round(x * k), Math.round(y * k), Math.round(w * k), Math.round(h * k)).data
+      let worst = 99; for (let i = 0; i < px.length; i += 4) { const l = light(px.subarray(i, i + 3)); worst = Math.min(worst, Math.max(on, l) / Math.min(on, l)) }
+      return +worst.toFixed(2)
+    }, [png, one.words, one.ink, one.slab[2]])
+  }
+  const reserve = names.find((x) => x.name === 'Reserve Green')
+  say(!!reserve && reserve.ink === 'rgb(255, 255, 255)' && names.filter((x) => x.shifts).every((x) => x.worst >= 4.5), 'each name on a paint that shifts is read at 4.5 to 1 or better on every color under it, Reserve Green’s among them, in white', names.filter((x) => x.shifts).map((x) => `${x.name} ${x.worst}`).join(', '))
   await page.locator('.wsp-swatch', { hasText: 'Championship Green' }).tap(); await sleep(1400)
   const made = await page.evaluate((sel) => ({ name: document.querySelector(`${sel} .wsp-info h3`)?.textContent, tags: [...document.querySelectorAll(`${sel} .wsp-tag`)].map((t) => t.textContent).join(), dots: document.querySelectorAll(`${sel} .wsp-dot`).length, sheet: document.querySelectorAll('.ios-sheet:not([data-closing])').length }), top('workspace'))
   say(made.name === 'Championship Green' && /Made to Order/.test(made.tags) && made.dots === 10 && made.sheet === 0, 'one picked there is the studio’s, made to order, and is added to the row of dots', JSON.stringify(made))
@@ -329,11 +351,31 @@ const FACE_IDS = [...require('fs').readFileSync(path.join(__dirname, '../../stor
   // there's just one image it should fit the frame"; and "Centre align available now / ships in 2-3 weeks inside the button")
   say(!!onAcrylic.gallery && onAcrylic.gallery === onMuseum.gallery && onAcrylic.card === onMuseum.card && onAcrylic.ways === onMuseum.ways && !onAcrylic.peeks && !onMuseum.peeks, 'turned from Acrylic to Museum, nothing on the page moves or changes size: its photographs stand where they stood, the one photograph of the framed piece in a card the size the three had, and the switch where it was', JSON.stringify({ onAcrylic, onMuseum }))
   say(onAcrylic.set === 'center' && Math.abs(onAcrylic.off) <= 1.5 && Math.abs(onMuseum.off) <= 1.5, 'what the foot says, "$150 · Available now" and "$340 · Ships in 2–3 weeks", is set in the middle of the room beside the button, whichever it says', JSON.stringify({ acrylic: onAcrylic.off, museum: onMuseum.off, set: onAcrylic.set }))
+  const turns = await A.pressed(page, `${top('store')} .pd-ways button`)
+  say(turns.length === 2 && A.fingers(turns), 'Acrylic and Museum, drawn 38 tall in their capsule, take a press 44 tall', JSON.stringify(turns))
   await page.locator(`${top('store')} .pd-slide`).first().tap(); await sleep(600)
   const whole = await page.evaluate((sel) => { const el = document.querySelector(`${sel} .pd-whole`); const r = el?.getBoundingClientRect(); const screen = document.querySelector(sel)?.getBoundingClientRect(); const pic = el?.querySelector('img')?.getBoundingClientRect(); const bar = document.querySelector(`${sel} .ios-bar button`); const buy = document.querySelector(`${sel} .pd-buy`)?.getBoundingClientRect(); const at = bar?.getBoundingClientRect(); return { up: !!el, covers: !!r && !!screen && Math.abs(r.height - screen.height) < 1 && Math.abs(r.width - screen.width) < 1, label: el?.getAttribute('aria-label'), ground: el ? getComputedStyle(el).backgroundColor : null, page: getComputedStyle(document.querySelector(`${sel} .ios-screen`)).getPropertyValue('--page').trim(), back: bar?.getAttribute('aria-label'), between: !!pic && !!at && !!buy && pic.top >= at.bottom && pic.bottom <= buy.top, x: !!el?.querySelector('.pd-whole__close') } }, top('store'))
   await page.locator(`${top('store')} .ios-bar button[aria-label="Back to the page"]`).tap(); await sleep(500)
   const stillThere = await st()
   say(whole.up && whole.covers && /whole/.test(whole.label ?? '') && whole.ground === 'rgb(255, 255, 255)' && whole.page === '#ffffff' && whole.back === 'Back to the page' && whole.between && !whole.x && (await page.locator(`${top('store')} .pd-whole`).count()) === 0 && /^p:/.test(stillThere?.stacks?.store?.[0] ?? ''), 'a press on a photograph shows it whole, on white to the screen’s every edge (Dom, 30 Nov: "not black with gradient"), between the bar and the foot; the bar’s own arrow puts it away, and the page is still there', JSON.stringify(whole))
+  // The browser's own Back (Safari's swipe from the edge, Android's button) closes the picture too, and only the picture:
+  // it was no step in the history, and Back went to the shelf
+  const pics = () => page.locator(`${top('store')} .pd-whole`).count()
+  await page.locator(`${top('store')} .pd-slide`).first().tap(); await sleep(600)
+  const seenWhole = await pics()
+  await page.goBack(); await sleep(600)
+  const backed = { pics: await pics(), stack: (await st())?.stacks?.store ?? [] }
+  await page.goForward(); await sleep(600)
+  const forth = await pics()
+  // (and checkout, let up over the picture from the button under it and closed, leaves the picture up, as it was)
+  await page.locator(`${top('store')} .pd-buy__go`).tap(); await sleep(1100)
+  const trayUp = { sheet: (await st())?.sheet, pics: await pics() }
+  await page.goBack(); await sleep(800)
+  const trayGone = { sheet: (await st())?.sheet, pics: await pics() }
+  await page.locator(`${top('store')} .ios-bar button[aria-label="Back to the page"]`).tap(); await sleep(600)
+  const arrowed = { pics: await pics(), sheet: (await st())?.sheet, stack: (await st())?.stacks?.store ?? [] }
+  say(seenWhole === 1 && backed.pics === 0 && /^p:/.test(backed.stack[0] ?? '') && forth === 1, 'the browser’s Back closes a picture shown whole and leaves the piece’s page as it was; Forward shows it again', JSON.stringify({ seenWhole, backed, forth }))
+  say(trayUp.sheet === 'checkout' && trayUp.pics === 1 && trayGone.pics === 1 && arrowed.pics === 0 && !arrowed.sheet && /^p:/.test(arrowed.stack[0] ?? ''), 'checkout let up over the picture goes back to the picture, and the arrow from there to the page', JSON.stringify({ trayUp, trayGone, arrowed }))
   await page.locator(`${top('store')} .pd-buy__go`).tap(); await sleep(1100)
   s = await st()
   const tray = await page.evaluate(() => { const el = document.querySelector('.ios-sheet.ios-tray'); return { label: el?.getAttribute('aria-label'), item: el?.querySelector('.co-what b')?.textContent, edition: el?.querySelector('.co-what small')?.textContent, points: el?.querySelector('.co-points__said b')?.textContent.replace(/\s+/g, ' ').trim() ?? null, slider: !!el?.querySelector('.co-range'), says: el?.innerText.replace(/\s+/g, ' ') ?? '', total: el?.querySelector('.co-total dd')?.textContent ?? null, price: el?.querySelector('.co-price')?.textContent, rows: el?.querySelectorAll('.co-rows .co-row').length, fields: el?.querySelectorAll('input, textarea').length, parts: [...(el?.querySelector('.co')?.children ?? [])].map((part) => part.className.split(' ')[0]), ways: [...(el?.querySelectorAll('.co-pay .ui-btn, .co-pay .pay-apple') ?? [])].map((b) => (b.matches('.pay-apple') ? b.getAttribute('aria-label') : b.textContent)) } })
@@ -554,6 +596,14 @@ const FACE_IDS = [...require('fs').readFileSync(path.join(__dirname, '../../stor
   await arrive('updates')
   const locked = await page.evaluate((sel) => ({ title: document.querySelector(`${sel} .ios-large`)?.textContent, rows: [...document.querySelectorAll(`${sel} .upp-row`)].map((r) => `${r.querySelector('.ios-cell__title')?.textContent}:${r.querySelector('.ios-cell__value')?.textContent ?? 'open'}`).join(' | '), foot: document.querySelector(`${sel} .ios-section__footer`)?.textContent ?? '', ways: [...document.querySelectorAll(`${sel} .upp-locked button`)].map((b) => b.textContent), bar: [...document.querySelectorAll(`${sel} .ios-bar button`)].map((b) => b.getAttribute('aria-label')) }), top('updates'))
   say(locked.title === 'Updates' && locked.rows === 'Shrug Capital Update:open | Update 1:LPs only | Update 2:LPs only | Update 3:LPs only | Update 4:LPs only' && /Updates with a lock are for Shrug LPs only\./.test(locked.foot) && locked.ways.join() === 'Log In,Enquire about becoming an LP' && !locked.bar.includes('Log In'), 'Updates opens for anyone (Dom, 27 Nov): the update that is for everyone to read, first (30 Nov: the general Shrug Capital Update), each fund’s named and locked, and under them Log In and the way to ask about becoming an LP: Log In is where the locks are, and not in its bar (Dom, 3 Dec: “Log in shouldn’t show on every page”)', JSON.stringify(locked))
+  // The line under the list speaks of a lock: every row it is true of has one, and no other. And each row's day is on one
+  // line, year and all, at both widths
+  const rowsNow = () => page.evaluate((sel) => [...document.querySelectorAll(`${sel} .upp-row`)].map((r) => ({ lock: !!r.querySelector('.ios-cell__value svg'), day: Math.round((r.querySelector('.upp-said > span:last-child')?.getBoundingClientRect().height ?? 0) / 20), lines: Math.round((r.querySelector('.ios-cell__subtitle')?.getBoundingClientRect().height ?? 0) / 20) })), top('updates'))
+  const wide = await rowsNow()
+  await page.setViewportSize({ width: 375, height: 667 }); await sleep(500)
+  const narrow = await rowsNow()
+  await page.setViewportSize({ width: 393, height: 760 }); await sleep(500)
+  say([wide, narrow].every((rows) => rows.map((r) => r.lock).join() === 'false,true,true,true,true' && rows.every((r) => r.day === 1 && r.lines === 1)), 'each of the four kept for LPs has the lock the line under them speaks of, and the one for everyone has none; who it is for and its day are on one line, at 393 across and at 375', JSON.stringify({ wide, narrow }))
   await page.locator(`${top('updates')} .upp-locked .pp-go`).tap(); await sleep(1000)
   say((await page.locator('.ios-cover .lt-head').innerText()) === 'Log in to open Updates' && (await page.locator('.ios-sheet.ios-cover:not(.ios-cover--dark)').count()) === 1, 'Log In there brings Log In up over the whole screen, saying so, pale over a pale app')
   // (a number of their own: the one above is on the other account by now, and a number is one account's)
@@ -568,6 +618,16 @@ const FACE_IDS = [...require('fs').readFileSync(path.join(__dirname, '../../stor
   const doc = await page.evaluate((sel) => ({ pages: document.querySelectorAll(`${sel} .pp-page`).length, drawn: document.querySelectorAll(`${sel} .pp-page canvas[data-drawn]`).length, whose: document.querySelector(`${sel} .pp-for`)?.textContent }), top('updates'))
   say(/^d:/.test(s?.stacks?.updates?.[0] ?? '') && doc.pages >= 1 && doc.drawn >= 1 && /Private · Prepared for Jordan Avery/.test(doc.whose ?? ''), 'one opens in the same reader: its pages drawn, and whose it is under them', JSON.stringify(doc))
   await shot('updates-document')
+
+  // ---- WS on its side: the color picked is in sight in its row (it began 90 along, the row being beside the stage and not
+  // at the screen's edge, and nothing in it looked chosen) ----
+  const side = await A.open(browser, { device: 'iphone-land', base, query: 'still' })
+  await A.unlock(side.page)
+  await A.at(side.page, 'workspace', [], null, 900)
+  await side.page.locator('.wsp-slab', { hasText: 'Matte Leather' }).tap(); await side.page.waitForTimeout(2000)
+  const chosenDot = await side.page.evaluate(() => { const row = document.querySelector('.wsp-dots').getBoundingClientRect(), on = document.querySelector('.wsp-dot.on').getBoundingClientRect(); return { row: [Math.round(row.left), Math.round(row.right)], on: [Math.round(on.left), Math.round(on.right)], name: document.querySelector('.wsp-dot.on').getAttribute('aria-label') } })
+  say(chosenDot.name === 'Matte Leather' && chosenDot.on[0] >= chosenDot.row[0] && chosenDot.on[1] <= chosenDot.row[1], 'on its side, WS’s row of colors has the one picked in sight', JSON.stringify(chosenDot))
+  await side.ctx.close()
 
   const seen = [...new Set(errors)].filter((e) => !/Failed to load resource|\[vite\]|GPU stall|WebGL|GL Driver/i.test(e))
   say(seen.length === 0, seen.length ? 'console errors: ' + seen.slice(0, 6).join(' | ') : 'no console errors')

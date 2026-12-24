@@ -191,6 +191,19 @@ export function inkOn(color: string): '#141414' | '#fff' | '#000' {
   return Math.max(dark, white) < READ ? '#000' : dark >= white ? '#141414' : '#fff'
 }
 
+/** The ink a name at the foot of a small slab is set in, and what the slab is painted with, where its paint shifts
+ * from one color to another across it (`linear-gradient(135deg, …)`): the name lies over the first two thirds of
+ * them, and not over the one color the paint goes by, which for Reserve Green is a pale gold that is nowhere under
+ * it (near-black, on its dark green). It is the ink read better at the worst of those; and where white is, and is
+ * still not read at the paler end, the foot of the slab is shaded under it. */
+export function nameOn(c: { color: string; shift?: string[] }, painted: string): { color: string; background: string } {
+  if (!c.shift) return { color: inkOn(c.color), background: painted }
+  const under = c.shift.slice(0, Math.floor((c.shift.length - 1) * 0.68) + 1).map((color) => lightOf(color) + 0.05)
+  const white = 1.05 / Math.max(...under)
+  if (Math.min(...under) / 0.057 >= white) return { color: '#141414', background: painted }
+  return { color: '#fff', background: white < READ ? `linear-gradient(to top, rgb(0 0 0 / 0.36), transparent), ${painted}` : painted }
+}
+
 /** How much white the chips on a dark color are tinted with (the pill in the bar, a tag, the turntable's note). */
 export const CHIP = 0.14
 

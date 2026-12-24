@@ -5,7 +5,7 @@ import { roomFolder } from '../os/room-folder'
 import { mayOpen, settings } from '../os/settings'
 import { createStore } from '../os/store'
 import { track } from '../os/track'
-import { FAQS_FOLDER } from './apps/routes'
+import { FAQS_FOLDER, WHOLE } from './apps/routes'
 import { addressable, addressOf, spotOfPlace } from '../os/place'
 import { ZOOM } from './Zoom'
 
@@ -457,11 +457,14 @@ export function openSheet(sheet: string) {
   go({ app: s.app, stacks: s.stacks, sheet })
 }
 
-/** Closes the sheet. `motion` is false when it has already been dragged away by hand. */
+/** Closes the sheet. `motion` is false when it has already been dragged away by hand. One that was let up over a
+ * photograph shown whole (checkout, from the button under it) goes back to the photograph. */
 export function closeSheet(motion = true) {
   const s = sys.get()
   if (!s.sheet) return
-  back({ app: s.app, stacks: s.stacks, sheet: null }, motion)
+  const before = steps.get(here().n - 1)
+  const under = before?.sheet?.startsWith(WHOLE) && same(before, { app: s.app, stacks: s.stacks, sheet: before.sheet }) ? before.sheet : null
+  back({ app: s.app, stacks: s.stacks, sheet: s.sheet.startsWith(WHOLE) ? null : under }, motion)
 }
 
 // ---- The lock, the switcher, search ----
