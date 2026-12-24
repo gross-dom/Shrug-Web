@@ -35,8 +35,9 @@ import type { Product } from '../shared/rules.js'
 // the site holds; and whoever is in is answered as a member is anywhere, with what is theirs alone besides
 // (`dataroom`: their folder) and with the apps the team has left off their desk hidden too.
 //
-// Either is told what .VIP puts first for them (`view`; Dom, 9 Dec: "specific views in the VIP app … for the
-// whitelisted domains"; shared/views.ts), where their address is on the whitelist, by itself or by its domain,
+// Either is told what the stores put first for them (`view`; Dom, 9 Dec: "specific views in the VIP app … for the
+// whitelisted domains"; and 23 Dec, once .VIP showed no products: "Apply in stores"; shared/views.ts, `shelfFirst`),
+// where their address is on the whitelist, by itself or by its domain,
 // and its row's view puts anything first: the chairs nearest its brand colours, and the art and the books that
 // have to do with it, by their ids. A member is told by the address they are logged in with. A visitor is told
 // by the address they gave .VIP, which the page sends in a header (X-Viewing-As: it is an address, and is kept
