@@ -551,7 +551,11 @@ const check = (name, ok, detail = '') => {
   check('to begin with it is the chair in 3D, with its first photograph marked as the one that comes next and held ready, out of sight', stageNow.on === 'The chair in 3D' && !stageNow.photo && stageNow.next === 'Photograph 1 of 4' && stageNow.layers === 'ahead' && stageNow.ready, JSON.stringify(stageNow))
   await p.waitForSelector(`${W} .st-photo[data-enter]`, { timeout: 12000 })
   const firstWait = Date.now() - marked
-  check('the chair is looked at for five seconds, as each photograph after it is (nine, until 9 Dec)', firstWait > 3800 && firstWait < 6800 && holds === '5000ms', JSON.stringify({ firstWait, holds }))
+  // (the five seconds are the page's own figure, `holds`. The stopwatch here starts late: at the first photograph
+  // being held ready, which is as long after the count began as that photograph takes to arrive, about a second on
+  // this machine and more on a busy one. Runs measured 3800, 3805, 3808 and 3810 against a floor of 3800, and 2816
+  // with three browsers at once; the ceiling is what tells five seconds from the nine it was)
+  check('the chair is looked at for five seconds, as each photograph after it is (nine, until 9 Dec)', firstWait > 2400 && firstWait < 6800 && holds === '5000ms', JSON.stringify({ firstWait, holds }))
   stageNow = await onStage()
   const moving = await p.evaluate((W) => { const l = document.querySelector(`${W} .st-photo[data-enter]`); const win = document.querySelector(`${W} .ss-window`).getBoundingClientRect(); return { left: Math.round(l.getBoundingClientRect().left - win.left), chair: getComputedStyle(document.querySelector(`${W} .st-table`)).visibility } }, W)
   check('after a while its first photograph pushes in from the right, over the chair, which is still there under it as it comes', stageNow.on === 'Photograph 1 of 4' && /^in 1/.test(stageNow.layers) && !stageNow.photo && moving.left > 0 && moving.chair === 'visible', JSON.stringify({ stageNow, moving }))
