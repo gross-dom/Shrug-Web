@@ -57,6 +57,30 @@ type View = 'first' | 'studio' | 'bts' | 'catalog' | 'buy'
 
 /** The catalogue (Dom, 27 Nov): every color by one upright photograph of it, in the colors' own order (since 8
  * Dec, the order Settings puts them in: Priority, then Secondary). A color with no photograph is left out of it. */
+/** How much smaller a slab's name is written for its longest word to be whole. The row is drawn for names as long
+ * as Alexandrite (workspace.css, `.fl-slab b`), and a colour brought into it from the more, as the chairs in a
+ * company's colours are (data/workspace.ts, `paintsOf`), can have a longer word: Championship Green. Measured, once
+ * for each name; 1 for every name the row was drawn for. */
+const FITS = new Map<string, number>()
+function fitOf(name: string): number {
+  const had = FITS.get(name)
+  if (had !== undefined) return had
+  let fit = 1
+  try {
+    const pen = document.createElement('canvas').getContext('2d')
+    if (pen) {
+      pen.font = "700 20px 'Inter Variable', Inter, -apple-system, BlinkMacSystemFont, sans-serif"
+      const most = pen.measureText('Alexandrite').width
+      const longest = Math.max(...name.split(/\s+/).map((word) => pen.measureText(word).width))
+      if (most > 0 && longest > most) fit = Math.max(0.7, most / longest)
+    }
+  } catch {
+    // (nothing to measure with: the name is written as every other is, and broken where it must be)
+  }
+  FITS.set(name, fit)
+  return fit
+}
+
 const catalogFor = (paints: Paint[]) => paints.map((paint) => ({ paint, shot: catalogOf(paint.id) })).filter((one): one is { paint: Paint; shot: NonNullable<ReturnType<typeof catalogOf>> } => !!one.shot)
 
 export function WorkspaceApp() {
@@ -422,7 +446,7 @@ function WorkspaceToday() {
                   key={c.id}
                   type="button"
                   className={`fl-slab eight${big ? ' big' : ''}${flood === c.id ? ' flood' : ''}`}
-                  style={{ background: ground(c), color: inkOn(c.color) }}
+                  style={{ background: ground(c), color: inkOn(c.color), ...(fitOf(c.name) < 1 ? { ['--fit' as string]: fitOf(c.name).toFixed(3) } : {}) }}
                   onPointerEnter={(e) => e.pointerType === 'mouse' && setHover(c.id)}
                   onPointerLeave={() => setHover(null)}
                   onFocus={() => setHover(c.id)}

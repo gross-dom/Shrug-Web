@@ -223,7 +223,9 @@
 .fl-slab b {
   /* (as large as the window makes it, and never so large that the longest name, Alexandrite, would not fit
      across a slab while another slab is the wide one: (100cqw - 104px) / 10.4 is how wide a slab is then) */
-  font-size: max(9.5px, min(calc(13.5 * var(--wsu)), calc(((100cqw - 104px) / 10.4 - 26 * var(--wsu)) / 5.35)));
+  /* (--fit: a name with a word longer than that, of a colour brought into the row, is written that much smaller
+     and is whole too: Workspace.tsx, `fitOf`) */
+  font-size: calc(max(9.5px, min(calc(13.5 * var(--wsu)), calc(((100cqw - 104px) / 10.4 - 26 * var(--wsu)) / 5.35))) * var(--fit, 1));
   font-weight: 700;
   line-height: 1.12;
   letter-spacing: -0.025em;

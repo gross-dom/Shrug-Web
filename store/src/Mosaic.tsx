@@ -114,8 +114,10 @@ export function Mosaic({ ids, shapes, per, tile }: { ids: string[]; shapes: numb
     return best as { id: string; fy: number } | null
   }
 
-  /** Where it is all to be, at this zoom and this width: the tiles go there, easing from where they are. */
-  const aim = (at: number, glide: boolean) => {
+  /** Where it is all to be, at this zoom and this width: the tiles go there, easing from where they are. `keep`:
+   * the piece in the middle of what is seen stays there meanwhile, as it does while the zoom moves; without it the
+   * window stays scrolled to where it is, and the pieces come to their places under it. */
+  const aim = (at: number, glide: boolean, keep = true) => {
     const ol = list.current
     if (!ol) return
     wide.current = ol.clientWidth
@@ -124,7 +126,7 @@ export function Mosaic({ ids, shapes, per, tile }: { ids: string[]; shapes: numb
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     if (!glide || calm || !now.current.size) {
       // (first drawn, or for someone who has asked for less motion: where it is to be, at once, about the same piece)
-      const held = scroller && now.current.size ? anchor(scroller) : null
+      const held = keep && scroller && now.current.size ? anchor(scroller) : null
       ids.forEach((id, n) => now.current.set(id, { ...goal.current.at[n]! }))
       shown.current = goal.current.tall
       draw()
@@ -132,7 +134,7 @@ export function Mosaic({ ids, shapes, per, tile }: { ids: string[]; shapes: numb
       return
     }
     if (frame.current) return
-    const held = scroller ? anchor(scroller) : null
+    const held = keep && scroller ? anchor(scroller) : null
     let last = 0
     const step = (t: number) => {
       const dt = last ? Math.min(0.05, (t - last) / 1000) : 1 / 60
@@ -173,15 +175,22 @@ export function Mosaic({ ids, shapes, per, tile }: { ids: string[]; shapes: numb
   }
 
   // At every change of the zoom, or of what is on the shelf, the tiles go where they are to be
+  const shelf = ids.join(' ')
+  const was = useRef(shelf)
   useLayoutEffect(() => {
+    const moved = was.current !== shelf
+    was.current = shelf
     // (the zoom is moving: a glide that is already under way goes on toward the new places)
     if (frame.current) {
       const ol = list.current
       if (ol) goal.current = lay(shapes, per, ol.clientWidth)
       return
     }
-    aim(per, now.current.size > 0)
-  }, [per, ids.join(' ')]) // eslint-disable-line react-hooks/exhaustive-deps
+    // (the zoom keeps the piece in the middle of the window in the middle of it. The shelf in another order does
+    // not: a piece put first for whoever is looking, shared/views.ts, would carry the window down with the piece
+    // it pushed along, and what was put first would be out of sight above it)
+    aim(per, now.current.size > 0, !moved)
+  }, [per, shelf]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // The window resized: laid out again at its new width, at once, about the same piece
   useLayoutEffect(() => {
