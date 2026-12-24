@@ -466,12 +466,20 @@
   margin-top: 18px;
 }
 
+/* (where a list has more buttons than its row has room for, as a conversation's messages do on a smaller desk, they
+   go on to a second row, at the right as the first's are, and the pane never scrolls sideways) */
 .sets-items__head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   min-height: 28px;
   margin: 0 12px 6px;
+}
+
+/* (a heading with no count and no buttons stays at the left) */
+.sets-items__head:has(> .sets-items__count) {
+  justify-content: flex-end;
 }
 
 .sets-sub {

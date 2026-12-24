@@ -451,6 +451,12 @@
   box-shadow: inset 0 0 0 1.5px var(--buy);
 }
 
+/* (a field typed in and left wrong is marked, in the red Log In's own mistakes are said in on a pale sheet; the line
+   that says what is wrong with it is under Pay: store/src/Cart.tsx, `flawsIn`) */
+.vx-cart .cx-in[aria-invalid='true'] {
+  box-shadow: inset 0 0 0 1.5px #d70015;
+}
+
 .vx-cart .cx-group > :first-child .cx-in,
 .vx-cart .cx-group > .cx-in:first-child {
   border-radius: 14px 14px 0 0;

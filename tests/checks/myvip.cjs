@@ -404,6 +404,26 @@ const axeCart = async (p, name) => {
   const pw = await p.evaluate((W) => { const w = document.querySelector(W); const r = w.getBoundingClientRect(); const about = document.querySelector('.wf[data-app="about"]'); return { size: `${Math.round(r.width)}x${Math.round(r.height)}`, front: document.querySelector('.wf[data-active]')?.dataset.app ?? null, frames: w.querySelectorAll('iframe').length, face: !!w.querySelector('.profile__face .face'), cards: w.querySelectorAll('.about__facts').length, centred: getComputedStyle(w.querySelector('.about__body')).textAlign, resizable: !!w.querySelector('[data-edge], .wf__edge') } }, A.PROFILE)
   check('pressed, it is My Profile, a small window in front as About Shrug is, centred, with nothing in a frame: their picture, their name, what kind of member, then About’s sunken cards: Email and Member since, Orders, and Shipping Address (Dom: "design it as a simple modal like how we designed ‘about shrug’")', pw.front === 'profile' && /^3(5[6-9]|6[0-2])x4(7[4-9]|8[0-2])$/.test(pw.size) && pw.frames === 0 && pw.face && pw.cards === 3 && pw.centred === 'center' && /^Robin Vale \| Member \| Email \| robin@example\.com \| Member since \| \d{4} \| Orders \| None yet \| Shipping Address \| None yet \| Add$/.test(mine), JSON.stringify({ pw, mine }))
   await axe(p, 'My Profile (light desk)', A.PROFILE)
+  // (the editor is taller than what it takes the place of, at the foot of a window of one size: its buttons were 25px
+  // past the window's edge, with nothing to say so; what was typed was centred, and its lines, and the hint's, ran
+  // together on one, where the address once saved is three lines from the left)
+  for (const [w, h] of [[1440, 900], [1280, 720]]) {
+    await p.setViewportSize({ width: w, height: h })
+    await p.waitForTimeout(500)
+    await p.locator(`${A.PROFILE} .profile__to`).click()
+    await p.waitForTimeout(400)
+    const edit = await p.evaluate((W) => {
+      const body = document.querySelector(`${W} .profile__body`).getBoundingClientRect()
+      const card = document.querySelector(`${W} .profile__ship`).getBoundingClientRect()
+      const buttons = [...document.querySelectorAll(`${W} .profile__acts button`)].map((b) => { const r = b.getBoundingClientRect(); return { says: b.textContent.trim(), under: Math.round(r.bottom - Math.min(body.bottom, innerHeight)), hit: b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) } })
+      const field = getComputedStyle(document.querySelector(`${W} textarea`))
+      return { cardUnder: Math.round(card.bottom - body.bottom), cardOver: Math.round(body.top - card.top), buttons, align: field.textAlign, breaks: field.whiteSpace, hint: document.querySelector(`${W} textarea`).placeholder }
+    }, A.PROFILE)
+    check(`Add opens the address’s editor whole at ${w} by ${h}, Cancel and Save in sight with nothing scrolled by hand; what is typed, and the hint, are lines one under another from the left, as the saved address is`, edit.cardUnder <= 0 && edit.cardOver <= 0 && edit.buttons.map((b) => b.says).join() === 'Cancel,Save' && edit.buttons.every((b) => b.under <= 0 && b.hit) && /^(left|start)$/.test(edit.align) && edit.breaks === 'pre-wrap' && edit.hint.split('\n').length === 3, JSON.stringify(edit))
+    await p.locator(`${A.PROFILE} .profile__acts .about__link[data-quiet]`).click()
+  }
+  await p.setViewportSize({ width: DESK.w, height: DESK.h })
+  await p.waitForTimeout(400)
   // (its address changed in its place, as the page behind the cog changed it)
   await p.locator(`${A.PROFILE} .profile__to`).click()
   await p.locator(`${A.PROFILE} textarea`).fill('Robin Vale\n1 Example St\nSan Francisco, CA 94110')
@@ -413,6 +433,29 @@ const axeCart = async (p, name) => {
   check('its shipping address is changed in its place: Add, typed, Save, and it says it, with Change', /Robin Vale\s+1 Example St\s+San Francisco, CA 94110\s+Change/.test(shipTo), shipTo)
   await p.locator(`${A.PROFILE} button[aria-label^="Close"]`).click({ force: true })
   await p.waitForTimeout(400)
+  // ---- A chair in a member's cart, and a code. What is struck through is the chair's MSRP, whatever a code takes off:
+  // it was struck at $1,170 with VIP10, its MSRP less the code's tenth, which the chair never cost anybody
+  const chairs = async (count) => {
+    await p.evaluate((count) => localStorage.setItem('shrug:cart.v1', JSON.stringify(count ? [{ product: 'chair-scuderia-red', count }] : [])), count)
+    await p.goto(`${BASE}?still&empty`, { waitUntil: 'load' })
+    await p.waitForSelector('.dock', { timeout: 30000 })
+    if (!count) return
+    await A.openCart(p)
+    await A.cartOf(p).locator('.cx-item').first().waitFor({ timeout: 20000 })
+    await p.waitForTimeout(800)
+  }
+  const chair = async () => { const c = await A.cartOf(p).locator('.cx').evaluate(A.checkout); return `${/\$[\d,.]+/.exec(c.lines[0].was ?? '')?.[0] ?? null} ${c.lines[0].price}, of ${c.sums.Subtotal}` }
+  await chairs(1)
+  const plainChair = await chair()
+  await give(p, 'VIP10')
+  await p.waitForTimeout(800)
+  const codedChair = await chair()
+  await chairs(2)
+  if ((await look(p)).eoc !== 'VIP10') await give(p, 'VIP10')
+  await p.waitForTimeout(800)
+  const twoChairs = await chair()
+  check('a member’s chair in the cart is $1,100, its MSRP, $1,300, struck through; with a code it is $990, and what is struck through is still the MSRP; two are twice both', plainChair === '$1,300.00 $1,100.00, of $1,100.00' && codedChair === '$1,300.00 $990.00, of $1,100.00' && twoChairs === '$2,600.00 $1,980.00, of $2,200.00', JSON.stringify({ plainChair, codedChair, twoChairs }))
+  await chairs(0)
   // (the addresses that led behind the cog lead to My Profile)
   await p.goto(`${BASE}?still&empty&open=vip&at=settings`, { waitUntil: 'load' })
   await p.waitForSelector(`${A.PROFILE}[data-open]`, { timeout: 30000 }).catch(() => {})
@@ -423,6 +466,13 @@ const axeCart = async (p, name) => {
   await p.locator('.account__row', { hasText: 'Log Out' }).click()
   await p.waitForTimeout(1200)
   check('logged out, My Profile goes with them', (await p.locator(`${A.PROFILE}[data-open]`).count()) === 0, '')
+  await p.evaluate(() => { for (const s of [sessionStorage, localStorage]) for (const k of Object.keys(s)) if (/promo|forwhom|code/i.test(k)) s.removeItem(k) })
+  await chairs(1)
+  const visitors = await chair()
+  await give(p, 'VIP10')
+  await p.waitForTimeout(800)
+  const visitorsCoded = await chair()
+  check('a visitor’s chair is its MSRP, $1,300, with nothing struck through; with a code it is $1,170, the $1,300 struck through beside it', visitors === 'null $1,300.00, of $1,300.00' && visitorsCoded === '$1,300.00 $1,170.00, of $1,300.00', JSON.stringify({ visitors, visitorsCoded }))
   check('nothing went wrong on the way (a member)', A.wrong(t).length === 0, A.wrong(t).join(' | '))
   await t.ctx.close()
 
@@ -497,6 +547,15 @@ const axeCart = async (p, name) => {
   st = await A.state(p)
   s = await ph()
   check('Check Out is the form, a screen of its own over the cart, named Checkout, with “Cart” for its way back', st.place?.stack?.join() === 'cart' && s.form && s.title === 'Checkout' && (await p.locator(`${top('myvip')} .ios-bar button[aria-label="Cart"]`).count()) === 1, JSON.stringify({ stack: st.place?.stack, s }))
+  // (the same form: a field left wrong is said to be, there too)
+  const mail = p.locator(`${top('myvip')} .cx-pay input[name="email"]`)
+  await mail.fill('nope')
+  await mail.blur()
+  await p.waitForTimeout(300)
+  const nope = { marked: await mail.getAttribute('aria-invalid'), said: (await p.locator(`${top('myvip')} .cx-pay .cx-said`).textContent({ timeout: 2000 }).catch(() => null))?.trim() ?? null }
+  await mail.fill('nope@example.com')
+  await p.waitForTimeout(200)
+  check('an email that cannot be one, left there, is marked, and the form says so in the Log In sheet’s words; put right, neither', nope.marked === 'true' && nope.said === 'That doesn’t look like an email address.' && (await mail.getAttribute('aria-invalid')) === null && (await p.locator(`${top('myvip')} .cx-pay .cx-said`).count()) === 0, JSON.stringify(nope))
   await p.locator(`${top('myvip')} .ios-bar button[aria-label="Cart"]`).tap()
   await p.waitForTimeout(1300)
   s = await ph()

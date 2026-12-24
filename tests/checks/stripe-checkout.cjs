@@ -143,6 +143,9 @@ const cartFrame = async (t) => {
   row = await own.locator('.ui-own').first().evaluate(A.row)
   // (its button still says "Added": since 9 Dec it stays so until the pointer comes back over it)
   check('the piece’s page behind is where it was, as it was: its row has not turned into anything, and its button still says “Added”', row.says === '$340 · Ships in 2–3 weeks' && row.button === 'Added' && !row.pays && (await own.locator('.pay-ways, .co-head').count()) === 0, JSON.stringify(row))
+  // (gone through and typed in nowhere, nothing is said: an empty field nobody has typed in is not a mistake)
+  for (const field of ['email', 'name', 'postal-code', 'cvc']) (await cart.locator(`.cx-pay input[name="${field}"]`).focus(), await cart.locator(`.cx-pay input[name="${field}"]`).blur())
+  check('fields gone through with nothing typed in them are not said to be wrong', (await cart.locator('.cx-pay [aria-invalid]').count()) === 0 && (await read(t)).said === null, '')
   check('with nobody known, Email begins empty', c.fields.find((f) => f.name === 'email')?.has === '', JSON.stringify(c.fields[0]))
   check('the form is the one column (the summary is the cart page’s, before it)', c.lines.length === 0 && (await cart.locator('.cx-pay').count()) === 1 && (await cart.locator('.cx-bag').count()) === 0, String(c.columns))
   // The form, in Stripe's order
@@ -237,6 +240,38 @@ const cartFrame = async (t) => {
   await p.waitForTimeout(150)
   c = await read(t)
   check('the button sleeps until the form is whole (an email alone is not enough; with the address it wakes), and sleeps again while the card cannot be a card; the test card can be typed over; it says what the cart page said', sleeping && awake && typedOver && !c.button.asleep && c.button.says === 'Pay $455.00' && c.fields.find((f) => f.name === 'cardnumber').has === '5555 5555 5555 4444', JSON.stringify({ sleeping, awake, typedOver, button: c.button }))
+  // Asleep, the button says why (it only went gray: someone with a typing mistake could not tell what was wrong). A field
+  // is marked once it has been typed in and left, with one line under the button in the words the site has for the same
+  // mistake elsewhere: the Log In sheet's for an email, the address's own (store/shared/address.ts) for a ZIP, and
+  // Stripe's for a card. Nothing while it is first typed; and gone as soon as it is right
+  const flaw = () => cart.locator('.cx-pay').evaluate((pay) => { const bad = [...pay.querySelectorAll('[aria-invalid="true"]')]; const said = pay.querySelector('.cx-said:not(.cx-probe *)'); return { marked: bad.map((el) => el.name).join(), red: bad.every((el) => /inset/.test(getComputedStyle(el).boxShadow)), says: said?.textContent.trim() ?? null, named: bad[0]?.getAttribute('aria-describedby') === said?.id, asleep: pay.querySelector('.cx-go').disabled, go: Math.round(pay.querySelector('.cx-go').getBoundingClientRect().top) } })
+  const clean = await flaw()
+  check('a form that is whole has no field marked and nothing said', clean.marked === '' && clean.says === null && !clean.asleep, JSON.stringify(clean))
+  for (const [field, typed, says, right] of [
+    ['email', 'zzz', 'That doesn’t look like an email address.', 'payer@example.test'],
+    ['postal-code', '9', 'A US ZIP code is five digits, or nine.', '94110'],
+    ['cardnumber', '4242', 'Your card number is incomplete.', '5555555555554444'],
+    ['cardnumber', '4242424242424241', 'Your card number is invalid.', '5555555555554444'],
+    ['exp-date', '01 / 20', 'Your card’s expiration date is in the past.', '12 / 40'],
+    ['cvc', '1', 'Your card’s security code is incomplete.', '123'],
+  ]) {
+    const at = cart.locator(`.cx-pay input[name="${field}"]`)
+    await at.fill(typed)
+    await p.waitForTimeout(120)
+    const typing = await flaw()
+    await at.blur()
+    await p.waitForTimeout(120)
+    const gone = await flaw()
+    await at.fill(right)
+    await p.waitForTimeout(120)
+    const mended = await flaw()
+    // (a field left once, as the first three were as the form was filled in above, is said to be wrong as it is typed too)
+    const again = !['exp-date', 'cvc'].includes(field)
+    check(`${field} as “${typed}”, left: that field alone is marked in red, and one line under the button says “${says}”; nothing over it moves${again ? '' : ', nothing is said while it is first typed'}, and it is gone as soon as it is right`, (again || (typing.marked === '' && typing.says === null)) && typing.asleep && gone.marked === field && gone.red && gone.named && gone.says === says && gone.asleep && gone.go === mended.go && mended.marked === '' && mended.says === null && !mended.asleep, JSON.stringify({ typing, gone, mended }))
+  }
+  await cart.locator('.cx-pay input[name="email"]').fill('zzz')
+  await axeIn(await cartFrame(t), 'Check Out, dark, with a field said to be wrong')
+  await cart.locator('.cx-pay input[name="email"]').fill('payer@example.test')
   await axeIn(await cartFrame(t), 'Check Out, dark, two things in the cart, the form whole')
   await cart.locator('.cx-go').click()
   await cart.locator('.cx-done').waitFor({ timeout: 20000 })
@@ -287,6 +322,10 @@ const cartFrame = async (t) => {
   c = await read(t)
   check('…and awake, near-black with white words', !c.button.asleep && c.button.ground === 'rgb(20, 20, 20)' && c.button.ink === 'rgb(255, 255, 255)', JSON.stringify(c.button))
   await axeIn(await cartFrame(t), 'Check Out, light')
+  await cart.locator('.cx-pay input[name="email"]').fill('zzz')
+  await cart.locator('.cx-pay input[name="email"]').blur()
+  await axeIn(await cartFrame(t), 'Check Out, light, with a field said to be wrong')
+  await cart.locator('.cx-pay input[name="email"]').fill('sam@example.com')
   // The payment does not go through (the demo's "declined"): one plain line under the button
   await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('shrugdemo.store.v3') ?? '{}'); localStorage.setItem('shrugdemo.store.v3', JSON.stringify({ orders: [], left: {}, shipTos: {}, ...s, scene: 'declined' })) })
   await cart.locator('.cx-go').click()

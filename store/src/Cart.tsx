@@ -1,6 +1,6 @@
-import { Fragment, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps, type ReactNode } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps, type FocusEvent, type ReactNode } from 'react'
 import { asksAddress, discounted, dueCents, finishOf, MOST_AT_ONCE, notOurs, onFile, ordersMany, postageCents, priceCents, promoKey, promoName, soldOut, takesPromo, wayOf, type Address, type Price, type Product, type Promo } from '../shared/rules'
-import { COUNTRIES, linesOf, NO_ADDRESS, partsOf, stateOf, US, US_STATES, whole as wholeAddress, zipOf } from '../shared/address'
+import { COUNTRIES, flawsOf, linesOf, NO_ADDRESS, partsOf, stateOf, US, US_STATES, zipOf } from '../shared/address'
 import { priced, type CartLine } from '../shared/cart'
 import type { Asked, Backend, Placed, Shop } from './backend'
 import { countLine, emptyCart, removeLine, useCart } from './cart'
@@ -33,8 +33,10 @@ import { titleOf } from './room'
 // - Check Out (`checkout`): the form, the right side of the page as it was, in Stripe's order, with Stripe's labels,
 //   placeholders and groups (`FIELDS`, below, which the cart's check holds too): Apple Pay first, then "Or pay with
 //   card"; the email; where it goes, for a posted thing; the card; and one button that says what it will pay, asleep
-//   until the form is whole. No Link, no "Save my information", no "Powered by Stripe": it is Shrug's page. Its way
-//   back is the window's (.VIP's bar on the desk, the phone's Back), or "‹ Cart" on the store's own site.
+//   until the form is whole. A field that was typed in and left wrong is marked, and one line under the button says
+//   what is wrong with the first of them, until it is right (`flawsIn`): the button does not sleep without a reason.
+//   No Link, no "Save my information", no "Powered by Stripe": it is Shrug's page. Its way back is the window's
+//   (.VIP's bar on the desk, the phone's Back), or "‹ Cart" on the store's own site.
 
 // In the demo (the one build there is) the fields are the page's own. The card's three begin with Stripe's public
 // test card, so that nobody is asked for a real one, and can be typed over; nothing typed in them is kept, stored or
@@ -91,15 +93,39 @@ const asExpiry = (typed: string) => {
   const digits = typed.replace(/\D/g, '').slice(0, 4)
   return digits.length > 2 ? `${digits.slice(0, 2)} / ${digits.slice(2)}` : digits
 }
-/** Whether the card's fields could be a card: a number of 13 to 19 digits that passes Luhn's sum, a month and a
- * year not gone, and three or four digits on its back. (Nothing more is known of it, and it goes nowhere.) */
-const cardWhole = (card: { number: string; expiry: string; code: string }) => {
+/** What is wrong with the card's fields, by each field's name, in the words Stripe's own fields use: whether they
+ * could be a card, a number of 13 to 19 digits that passes Luhn's sum, a month and a year not gone, and three or
+ * four digits on its back. (Nothing more is known of it, and it goes nowhere.) */
+const cardFlaws = (card: { number: string; expiry: string; code: string }): Flaws => {
+  const flaws: Flaws = {}
   const digits = card.number.replace(/\D/g, '')
   const luhn = [...digits].reverse().reduce((sum, d, n) => sum + (n % 2 ? ((Number(d) * 2) % 10) + (Number(d) >= 5 ? 1 : 0) : Number(d)), 0) % 10 === 0
-  const [mm, yy] = card.expiry.split('/').map((part) => Number(part.trim()))
+  if (digits.length < 13) flaws.cardnumber = 'Your card number is incomplete.'
+  else if (!luhn) flaws.cardnumber = 'Your card number is invalid.'
+  const [mm = 0, yy = 0] = card.expiry.split('/').map((part) => Number(part.trim()))
   const now = new Date()
-  const due = !!mm && mm >= 1 && mm <= 12 && yy !== undefined && !Number.isNaN(yy) && (2000 + yy > now.getFullYear() || (2000 + yy === now.getFullYear() && mm >= now.getMonth() + 1))
-  return digits.length >= 13 && digits.length <= 19 && luhn && due && /^\d{3,4}$/.test(card.code.trim())
+  if (card.expiry.replace(/\D/g, '').length < 4) flaws['exp-date'] = 'Your card’s expiration date is incomplete.'
+  else if (mm < 1 || mm > 12) flaws['exp-date'] = 'Your card’s expiration date is invalid.'
+  else if (2000 + yy < now.getFullYear() || (2000 + yy === now.getFullYear() && mm < now.getMonth() + 1)) flaws['exp-date'] = 'Your card’s expiration date is in the past.'
+  if (!/^\d{3,4}$/.test(card.code.trim())) flaws.cvc = 'Your card’s security code is incomplete.'
+  return flaws
+}
+
+/** What is wrong with the form's fields, each by its field's name, in the order the form asks for them. */
+type Flaws = Record<string, string>
+/** What is wrong with the page's own form as it stands: nothing, where it is whole. An email's words are the Log In
+ * sheet's, and an address's are the address's own (shared/address.ts). */
+const flawsIn = ({ email, to, card, bill }: { email: string; /** Where it goes, for a posted thing. */ to: Address | null; card: { number: string; expiry: string; code: string }; /** Who the card is billed to, where that is asked. */ bill: { holder: string; country: string; zip: string } | null }): Flaws => {
+  const flaws: Flaws = {}
+  if (!anEmail(email)) flaws.email = email.trim() ? 'That doesn’t look like an email address.' : 'Enter your email.'
+  if (to) {
+    const { name, line1, city, postcode, region } = flawsOf(to)
+    for (const [field, flaw] of Object.entries({ name, 'address-line1': line1, city, 'postal-code': postcode, state: region })) if (flaw) flaws[field] = flaw
+  }
+  Object.assign(flaws, cardFlaws(card))
+  if (bill && !bill.holder.trim()) flaws.ccname = 'Add the name on the card.'
+  if (bill && bill.country === US && !zipOf(bill.zip)) flaws['billing-postal-code'] = flawsOf({ ...NO_ADDRESS, postcode: bill.zip }).postcode!
+  return flaws
 }
 
 /** What the cart is priced by, besides whoever is paying (Dom, 8 Dec, of .VIP's "Email or Code": "If you do this on
@@ -163,9 +189,10 @@ function linesOfCart(lines: CartLine[], products: Product[], pricing?: Pricing |
     const other = !!said && said.cents !== null && one > 0 && said.cents !== one
     const scale = (cents: number) => (other ? Math.round((cents * said!.cents!) / one) : cents)
     const shown = scale(cents)
-    // (a code's share is struck through as well: the lot at its price, beside what it is with the code)
+    // (a code's share is struck through as well: the lot at its price, beside what it is with the code. What is struck
+    // through is always a price the thing has: its MSRP, where it has one, which no code takes anything off)
     const whole = scale(priceCents(lot))
-    const list = said && said.cents && said.over > said.cents ? Math.round((shown * said.over) / said.cents) : other && said!.cents! < one ? cents : promo ? whole : 0
+    const list = said && said.cents && said.over > said.cents ? said.over * count : other && said!.cents! < one ? priceCents(lot) : promo ? whole : 0
     return { line, product, count, cents, postage, due, off: whole - shown, shown, was: list > shown ? list : 0, named: said && (other || said.over > (said.cents ?? 0)) && said.name !== 'Price' ? said.name : null, locked: other && !!said?.logIn, buys, ships: asksAddress(product) }
   })
 }
@@ -277,7 +304,17 @@ function Checkout({ lines, shop, visiting, backend, dark, host, promo, step, onS
   const rehearsal = !shop.stripeKey && !!REHEARSAL_KEY
   const ours = !key
   const billing = !ships || !same
-  const formWhole = ours ? anEmail(email) && (!ships || wholeAddress(to)) && cardWhole(card) && (!billing || (!!holder.trim() && (bill.country !== US || !!zipOf(bill.zip)))) : stripeWhole
+  const flaws = ours ? flawsIn({ email, to: ships ? to : null, card, bill: billing ? { holder, ...bill } : null }) : {}
+  const formWhole = ours ? !Object.keys(flaws).length : stripeWhole
+  /** The fields that have been typed in, and of those the ones since left: what is wrong with one is said from then,
+   * and no longer than it is wrong. (Stripe's fields say it themselves.) */
+  const typed = useRef(new Set<string>())
+  const [left, setLeft] = useState<string[]>([])
+  const wrong = Object.keys(flaws).filter((name) => left.includes(name))
+  const leave = (e: FocusEvent<HTMLElement>) => {
+    const { name } = e.target as HTMLInputElement
+    if (typed.current.has(name) && !left.includes(name)) setLeft([...left, name])
+  }
   const ready = all && !locked && formWhole && !busy
 
   /** The demo's orders, one for each line, as the demo's store places them. */
@@ -336,7 +373,7 @@ function Checkout({ lines, shop, visiting, backend, dark, host, promo, step, onS
   // could pay by it, and so not at all in Chrome; a browser with no Apple Pay is told so when it is pressed (`byWallet`)
   const withWallet = true
 
-  const part = (name: keyof Address) => (value: string) => (setTo((was) => ({ ...was, [name]: value })), setError(''))
+  const part = (name: keyof Address) => (value: string) => setTo((was) => ({ ...was, [name]: value }))
 
   // (a message is the step's it was said on: going on to the form, or back to the cart, it is gone)
   useEffect(() => setError(''), [step])
@@ -409,7 +446,7 @@ function Checkout({ lines, shop, visiting, backend, dark, host, promo, step, onS
           ‹ Cart
         </button>
       )}
-      <section className="cx-pay" aria-label="Payment">
+      <section className="cx-pay" aria-label="Payment" onChange={(e) => (typed.current.add((e.target as HTMLInputElement).name), setError(''))} onBlur={leave}>
         {withWallet && (
           <>
             {busy === 'apple' ? <PayingWithApple /> : <div className="pay-ways cx-wallet" data-one>
@@ -428,24 +465,24 @@ function Checkout({ lines, shop, visiting, backend, dark, host, promo, step, onS
                 {FIELDS.contact.email.label}
               </label>
               <div className="cx-group">
-                <input id="cx-email" className="cx-in" name="email" type="email" inputMode="email" autoComplete="email" autoCapitalize="none" spellCheck={false} placeholder={FIELDS.contact.email.placeholder} value={email} onChange={(e) => (setEmail(e.target.value), setError(''))} />
+                <input id="cx-email" className="cx-in" name="email" type="email" inputMode="email" autoComplete="email" autoCapitalize="none" spellCheck={false} placeholder={FIELDS.contact.email.placeholder} value={email} aria-invalid={wrong.includes('email') || undefined} aria-describedby={wrong[0] === 'email' ? 'cx-wrong' : undefined} onChange={(e) => setEmail(e.target.value)} />
               </div>
             </fieldset>
             {ships && (
               <fieldset className="cx-part">
                 <legend className="cx-label">{FIELDS.ship.label}</legend>
                 <div className="cx-group">
-                  <Field name="name" label={FIELDS.ship.name} value={to.name} onValue={part('name')} auto="shipping name" />
+                  <Field name="name" label={FIELDS.ship.name} value={to.name} onValue={part('name')} auto="shipping name" wrong={wrong} />
                   <Country name="country" label={FIELDS.ship.country} value={to.country} onValue={part('country')} auto="shipping country" />
-                  <Field name="address-line1" label={FIELDS.ship.line1} value={to.line1} onValue={part('line1')} auto="shipping address-line1" />
-                  <Field name="address-line2" label={FIELDS.ship.line2} value={to.line2} onValue={part('line2')} auto="shipping address-line2" />
-                  <Field name="city" label={FIELDS.ship.city} value={to.city} onValue={part('city')} auto="shipping address-level2" />
+                  <Field name="address-line1" label={FIELDS.ship.line1} value={to.line1} onValue={part('line1')} auto="shipping address-line1" wrong={wrong} />
+                  <Field name="address-line2" label={FIELDS.ship.line2} value={to.line2} onValue={part('line2')} auto="shipping address-line2" wrong={wrong} />
+                  <Field name="city" label={FIELDS.ship.city} value={to.city} onValue={part('city')} auto="shipping address-level2" wrong={wrong} />
                   <div className="cx-pair">
-                    <Field name="postal-code" label={FIELDS.ship.postcode} value={to.postcode} onValue={part('postcode')} auto="shipping postal-code" inputMode={to.country === US ? 'numeric' : undefined} />
+                    <Field name="postal-code" label={FIELDS.ship.postcode} value={to.postcode} onValue={part('postcode')} auto="shipping postal-code" inputMode={to.country === US ? 'numeric' : undefined} wrong={wrong} />
                     {to.country === US ? (
                       <label className="cx-cell">
                         <span className="sr">{FIELDS.ship.region}</span>
-                        <select className="cx-in" name="state" autoComplete="shipping address-level1" value={stateOf(to.region) ?? ''} onChange={(e) => part('region')(e.target.value)}>
+                        <select className="cx-in" name="state" autoComplete="shipping address-level1" value={stateOf(to.region) ?? ''} aria-invalid={wrong.includes('state') || undefined} aria-describedby={wrong[0] === 'state' ? 'cx-wrong' : undefined} onChange={(e) => part('region')(e.target.value)}>
                           <option value="" disabled>
                             {FIELDS.ship.region}
                           </option>
@@ -457,7 +494,7 @@ function Checkout({ lines, shop, visiting, backend, dark, host, promo, step, onS
                         </select>
                       </label>
                     ) : (
-                      <Field name="state" label={FIELDS.ship.region} value={to.region} onValue={part('region')} auto="shipping address-level1" />
+                      <Field name="state" label={FIELDS.ship.region} value={to.region} onValue={part('region')} auto="shipping address-level1" wrong={wrong} />
                     )}
                   </div>
                 </div>
@@ -470,10 +507,10 @@ function Checkout({ lines, shop, visiting, backend, dark, host, promo, step, onS
               </span>
               {/* (the browser is asked not to remember any of it: it is a test card, and nothing typed here is kept) */}
               <div className="cx-group" role="group" aria-labelledby="cx-card">
-                <Field name="cardnumber" label="Card number" placeholder={FIELDS.card.number} value={card.number} onValue={(v) => setCard((c) => ({ ...c, number: inFours(v) }))} auto="off" inputMode="numeric" />
+                <Field name="cardnumber" label="Card number" placeholder={FIELDS.card.number} value={card.number} onValue={(v) => setCard((c) => ({ ...c, number: inFours(v) }))} auto="off" inputMode="numeric" wrong={wrong} />
                 <div className="cx-pair">
-                  <Field name="exp-date" label="Expiration date" placeholder={FIELDS.card.expiry} value={card.expiry} onValue={(v) => setCard((c) => ({ ...c, expiry: asExpiry(v) }))} auto="off" inputMode="numeric" />
-                  <Field name="cvc" label="Security code" placeholder={FIELDS.card.code} value={card.code} onValue={(v) => setCard((c) => ({ ...c, code: v.replace(/\D/g, '').slice(0, 4) }))} auto="off" inputMode="numeric" />
+                  <Field name="exp-date" label="Expiration date" placeholder={FIELDS.card.expiry} value={card.expiry} onValue={(v) => setCard((c) => ({ ...c, expiry: asExpiry(v) }))} auto="off" inputMode="numeric" wrong={wrong} />
+                  <Field name="cvc" label="Security code" placeholder={FIELDS.card.code} value={card.code} onValue={(v) => setCard((c) => ({ ...c, code: v.replace(/\D/g, '').slice(0, 4) }))} auto="off" inputMode="numeric" wrong={wrong} />
                 </div>
               </div>
               {ships && (
@@ -488,14 +525,14 @@ function Checkout({ lines, shop, visiting, backend, dark, host, promo, step, onS
                     {FIELDS.card.holder.label}
                   </label>
                   <div className="cx-group">
-                    <input id="cx-holder" className="cx-in" name="ccname" type="text" autoComplete="off" placeholder={FIELDS.card.holder.placeholder} value={holder} onChange={(e) => setHolder(e.target.value)} />
+                    <input id="cx-holder" className="cx-in" name="ccname" type="text" autoComplete="off" placeholder={FIELDS.card.holder.placeholder} value={holder} aria-invalid={wrong.includes('ccname') || undefined} aria-describedby={wrong[0] === 'ccname' ? 'cx-wrong' : undefined} onChange={(e) => setHolder(e.target.value)} />
                   </div>
                   <span className="cx-label" id="cx-bill">
                     {FIELDS.card.country}
                   </span>
                   <div className="cx-group" role="group" aria-labelledby="cx-bill">
                     <Country name="billing-country" label={FIELDS.card.country} value={bill.country} onValue={(v) => setBill((b) => ({ ...b, country: v }))} auto="off" />
-                    <Field name="billing-postal-code" label={FIELDS.card.zip} value={bill.zip} onValue={(v) => setBill((b) => ({ ...b, zip: v }))} auto="off" inputMode={bill.country === US ? 'numeric' : undefined} />
+                    <Field name="billing-postal-code" label={FIELDS.card.zip} value={bill.zip} onValue={(v) => setBill((b) => ({ ...b, zip: v }))} auto="off" inputMode={bill.country === US ? 'numeric' : undefined} wrong={wrong} />
                   </div>
                 </>
               )}
@@ -507,9 +544,11 @@ function Checkout({ lines, shop, visiting, backend, dark, host, promo, step, onS
         <button type="button" className="ui-btn cx-go" data-busy={busy === 'card' || undefined} disabled={!ready} aria-disabled={!ready || undefined} onClick={() => void pay()}>
           Pay {usd(total)}
         </button>
-        {error && (
-          <p className="cx-said" role="alert">
-            {error}
+        {/* (under the button and not under the field: a line that came between them as a field was left would move what
+            is being pressed out from under the press) */}
+        {(error || wrong.length > 0) && (
+          <p className="cx-said" role="alert" id="cx-wrong">
+            {error || flaws[wrong[0]!]}
           </p>
         )}
         {(ours || rehearsal) && <p className="cx-demo">{DEMO_SAYS}</p>}
@@ -574,11 +613,11 @@ function BagRow({ one }: { one: Line }) {
 }
 /** One field of a group: what it is, said by its placeholder as Stripe's grouped fields say it (and to a screen
  * reader by its label). */
-function Field({ name, label, placeholder, value, onValue, auto, inputMode }: { name: string; label: string; placeholder?: string; value: string; onValue: (value: string) => void; auto: string; inputMode?: 'numeric' }) {
+function Field({ name, label, placeholder, value, onValue, auto, inputMode, wrong }: { name: string; label: string; placeholder?: string; value: string; onValue: (value: string) => void; auto: string; inputMode?: 'numeric'; /** The form's fields that are said to be wrong, the first of them the one the line under the form is of. */ wrong: string[] }) {
   return (
     <label className="cx-cell">
       <span className="sr">{label}</span>
-      <input className="cx-in" name={name} type="text" autoComplete={auto} inputMode={inputMode} spellCheck={false} placeholder={placeholder ?? label} value={value} onChange={(e) => onValue(e.target.value)} />
+      <input className="cx-in" name={name} type="text" autoComplete={auto} inputMode={inputMode} spellCheck={false} placeholder={placeholder ?? label} value={value} aria-invalid={wrong.includes(name) || undefined} aria-describedby={wrong[0] === name ? 'cx-wrong' : undefined} onChange={(e) => onValue(e.target.value)} />
     </label>
   )
 }

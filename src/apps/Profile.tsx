@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { onFile, type Order } from '../../store/shared/rules'
 import { Card } from '../kit/parts/Card'
 import { Window } from '../kit/window'
@@ -108,6 +108,14 @@ function ShipTo({ shipTo }: { shipTo: string }) {
   const [typing, setTyping] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [said, setSaid] = useState('')
+  // (the editor is taller than the address it takes the place of, at the foot of a window of one size: the window is
+  // taken to its foot as it opens, and again where a line is said in it, so that Cancel and Save are in sight)
+  const editor = useRef<HTMLDivElement>(null)
+  const open = typing !== null
+  useLayoutEffect(() => {
+    const body = editor.current?.closest('.profile__body')
+    if (open && body) body.scrollTop = body.scrollHeight
+  }, [open, said])
   const save = async () => {
     setBusy(true)
     setSaid('')
@@ -120,7 +128,7 @@ function ShipTo({ shipTo }: { shipTo: string }) {
   if (typing !== null)
     return (
       <Card className="about__facts profile__ship" flush pad="small" tone="sunken">
-        <div className="profile__edit">
+        <div ref={editor} className="profile__edit">
           <label>
             <span className="sr-only">Shipping address</span>
             <textarea rows={4} autoFocus value={typing} placeholder={'Name\nStreet address\nCity, State ZIP'} autoComplete="street-address" onChange={(e) => setTyping(e.target.value)} />

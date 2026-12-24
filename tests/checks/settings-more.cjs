@@ -154,6 +154,25 @@ const SAMPLE = 'https://x.com/jack/status/20'
   const before = await lines(p)
   const ways = await p.evaluate((UNDER) => [...document.querySelectorAll(`${UNDER} .sets-items__head button`)].map((b) => b.textContent.trim()), UNDER)
   check('under a conversation are its messages, with the ways to add to it: one, several, a post on X, a Notion page', before.length > 0 && ['Add Several…', '+ Add Tweet…', 'From Notion…'].every((way) => ways.includes(way)) && ways.some((way) => /^Add /.test(way) && way !== 'Add Several…'), JSON.stringify({ n: before.length, ways }))
+  // (the last of the four was cut off at the window's edge on a smaller desk, and the pane went sideways. A window keeps
+  // the size it was opened at, so the smaller desk is a desk of its own)
+  const fitting = (p) => p.evaluate(([W, UNDER]) => {
+    const head = document.querySelector(`${UNDER} .sets-items__head`)
+    const box = head.getBoundingClientRect()
+    const sideways = []
+    for (let el = head; el && el !== document.querySelector(W); el = el.parentElement) if (el.scrollWidth > el.clientWidth + 1) sideways.push(`${el.className} ${el.scrollWidth} in ${el.clientWidth}`)
+    return { window: Math.round(document.querySelector(W).getBoundingClientRect().width), over: [...head.querySelectorAll('button')].filter((b) => { const r = b.getBoundingClientRect(); return r.right > box.right + 0.5 || r.left < box.left - 0.5 }).map((b) => b.textContent.trim()), sideways }
+  }, [W, UNDER])
+  const small = await A.open(browser, { device: 'laptop', base: BASE, query: 'still&empty' })
+  await logIn(small.page, TEAM)
+  await fromSheet(small.page)
+  await pane(small.page, 'messages')
+  await small.page.locator(`${TALKS} [data-sets-item="${talk.id}"] [data-sets-fold]`).click(); await small.page.waitForTimeout(600)
+  for (const [size, page] of [['1440 by 900', p], ['1280 by 720', small.page]]) {
+    const fits = await fitting(page)
+    check(`at ${size} the ways to add to it are all within the pane (on a second row, where one is too short), and nothing in the pane scrolls sideways`, fits.over.length === 0 && fits.sideways.length === 0, JSON.stringify(fits))
+  }
+  await small.ctx.close()
 
   await p.locator(`${UNDER} [data-sets-import="several"]`).click(); await p.waitForSelector(SHEET, { timeout: 5000 })
   const several = await p.evaluate((SHEET) => ({ title: document.querySelector(`${SHEET} .sets-ask__title`)?.textContent.trim() ?? null, example: document.querySelector(`${SHEET} [data-sets-sheet-example]`)?.textContent ?? null, go: document.querySelector(`${SHEET} [data-sets-sheet-go]`)?.textContent.trim() ?? null, off: document.querySelector(`${SHEET} [data-sets-sheet-go]`)?.disabled ?? null }), SHEET)

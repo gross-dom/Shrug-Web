@@ -2026,6 +2026,16 @@ const check = (name, ok, detail = '') => {
     await zp.keyboard.press('Home')
     await zp.waitForTimeout(600)
     const catOut = await rows()
+    // (a title is its own tile's, however small the tile: cut with an ellipsis. All the way out they ran on over the next
+    // piece's: "America Must WBecoming Steve JobsOutatime")
+    const overrun = () => zf.locator('.ui-shop.catalog').evaluate((ol) => [...ol.children].map((li) => { const tile = li.getBoundingClientRect(); const b = li.querySelector('.ui-prod-cap b'); const r = b.getBoundingClientRect(); const set = getComputedStyle(b); return { name: b.textContent, over: Math.round(r.right - tile.right), cut: b.scrollWidth > b.clientWidth, size: `${set.fontSize} ${set.textOverflow}` } }))
+    const titles = [await overrun()]
+    await zp.setViewportSize({ width: 1280, height: 720 })
+    await zp.waitForTimeout(700)
+    titles.push(await overrun())
+    await zp.setViewportSize({ width: 1440, height: 900 })
+    await zp.waitForTimeout(700)
+    check('all the way out, at 1440 and at 1280, each piece’s title in Catalog stays in its own tile, on one line, cut with an ellipsis where it is longer, and is no smaller than at any zoom (15px)', titles.every((all) => all.length > 20 && all.some((x) => x.cut) && all.every((x) => x.over <= 0 && x.size === '15px ellipsis')), JSON.stringify(titles.map((all) => all.filter((x) => x.over > 0 || x.size !== '15px ellipsis').map((x) => `${x.name} ${x.over} ${x.size}`))))
     await zoom.focus()
     await zp.keyboard.press('End')
     await zp.waitForTimeout(600)

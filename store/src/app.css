@@ -250,7 +250,9 @@ body {
 }
 
 /* (where the browser has no Apple Pay, Chrome, the same button drawn here: Apple's logo and "Pay", after "Check out
-   with" on .VIP's cart, in Apple's type, as Apple's own button sets them. Pay.tsx, `hasApplePay`) */
+   with" on .VIP's cart, in Apple's type, as Apple's own button sets them. Pay.tsx, `hasApplePay`. The phone does not
+   load this file and has a copy of these rules, src/styles/phone/shop.css, `.co .pay-apple__drawn`: a change here is
+   made there too, and tests/checks/phone-native.cjs holds the phone's words to these) */
 .pay-apple__drawn {
   display: inline-flex;
   align-items: center;
@@ -3168,6 +3170,32 @@ select.cx-in {
   outline-offset: -2px;
 }
 
+/* (what was typed cannot be right: marked as the store's other fields are, with the reason under the form) */
+.cx-in[aria-invalid='true'] {
+  box-shadow: inset 0 0 0 1.5px var(--red, #ff7a72);
+}
+
+/* (a field at a corner of its box has the box's corner, or the box would cut the mark there) */
+.cx-group > .cx-in:first-child,
+.cx-group > :first-child > .cx-in {
+  border-top-left-radius: 12px;
+  border-top-right-radius: 12px;
+}
+
+.cx-group > .cx-in:last-child,
+.cx-group > .cx-cell:last-child > .cx-in {
+  border-bottom-left-radius: 12px;
+  border-bottom-right-radius: 12px;
+}
+
+.cx-group > .cx-pair:last-child > :first-child > .cx-in {
+  border-bottom-left-radius: 12px;
+}
+
+.cx-group > .cx-pair:last-child > :last-child > .cx-in {
+  border-bottom-right-radius: 12px;
+}
+
 .cx-check {
   display: flex;
   align-items: center;
@@ -3696,7 +3724,12 @@ html[data-look='light'] .cx .ui-btn.cx-checkout:not(.sec):not(.off) {
   max-width: none;
 }
 
-/* (many on a row, their titles smaller, and kept to one line) */
+/* (many on a row, their titles are kept to one line, and each to its own tile: what holds a title may be narrower than
+   its words, or the words would run on over the next piece's and never be cut) */
+.win .ui-shop.catalog .ui-prod-cap > span {
+  min-width: 0;
+}
+
 .win .ui-shop.catalog .ui-prod-cap b {
   display: block;
   overflow: hidden;

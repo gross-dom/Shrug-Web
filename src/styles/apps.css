@@ -3587,6 +3587,11 @@
   font: inherit;
   font-size: 12.5px;
   line-height: 1.4;
+  /* (laid out as the address is once it is saved: its lines one under another, from the left. The desk's reset
+     leaves a field the window's own centring, and a page's way with line breaks, which is to run them together) */
+  text-align: left;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
   resize: none;
 }
 
