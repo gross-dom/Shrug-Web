@@ -571,6 +571,9 @@ const check = (name, ok, detail = '') => {
     }
   }, WR)
   let wr = await write()
+  // (this screen's bar is another than a document's: its lights were a document's 13 down it, and its name 19)
+  const headed = await p.evaluate((WR) => { const w = document.querySelector(WR); const mid = (s) => { const r = w.querySelector(s).getBoundingClientRect(); return r.top + r.height / 2 - w.getBoundingClientRect().top }; return { lights: mid('.wf__lights .wf__light'), name: mid('.wr-name') } }, WR)
+  check('on the list, the window’s three lights and its name are on one line', Math.abs(headed.lights - headed.name) <= 1, JSON.stringify(headed))
   // (Dom, 2 Dec: "Improve the display of Essays inside the write app (5 essays across, similar design to the books app
   // 'catalog' without the title". Until then an essay was a small page over its title and its date, beside New Document)
   check('opened, it is on the list of documents: under “Essays”, the Manifesto as a tile named “Tech Cultural Infrastructure, by Niv”; and under that, New Document', wr.front === 'write' && wr.list === 'Essays: [Tech Cultural Infrastructure, by Niv] / New: New Document', JSON.stringify({ front: wr.front, list: wr.list }))

@@ -16,13 +16,28 @@ import { useLayoutEffect, useRef } from 'react'
 // root: "touch" for a hand on the page itself, a finger's or a mouse's, and from the start, when
 // nothing has been used yet), and the stylesheets leave the ring off then (base.css). The next key
 // pressed brings it back.
+//
+// Not a key that only types, though. Whoever has clicked in a field and is writing an address or a code in it, and
+// presses Return at its end, has not used the keyboard to go from one thing to another: what the site opens next (the
+// dataroom's desk after its code, Own after .VIP's Email or Code) came up ringed whole, for nobody. So a key pressed in
+// a field leaves the page saying what it said, unless it is one that moves about (Tab, Escape, up and down a list, F6)
+// or a shortcut that is not the field's own. Someone who came to the field with Tab is at the keyboard already, and stays so.
+
+/** Somewhere words are typed. */
+const typedIn = (el: EventTarget | null) => el instanceof HTMLElement && (el.isContentEditable || el.matches('textarea, input:not(:is([type="checkbox"], [type="radio"], [type="range"], [type="button"], [type="submit"], [type="reset"], [type="color"], [type="file"]))'))
+/** The keys that go somewhere, from a field too. */
+const MOVES = /^(Tab|Escape|ArrowUp|ArrowDown|PageUp|PageDown|ContextMenu|F\d+)$/
+/** The letters that are a field's own with Command or Control: all of it, copy, paste, cut, and undo. */
+const FIELDS_OWN = /^[acvxyz]$/i
+const types = (e: KeyboardEvent) => typedIn(e.target) && !MOVES.test(e.key) && !((e.metaKey || e.ctrlKey) && e.key.length === 1 && !FIELDS_OWN.test(e.key))
+
 if (typeof window !== 'undefined') {
   const root = document.documentElement
   const pointed = () => root.setAttribute('data-input', 'touch')
   pointed()
   window.addEventListener('touchstart', pointed, { passive: true, capture: true })
   window.addEventListener('pointerdown', pointed, { passive: true, capture: true })
-  window.addEventListener('keydown', () => root.removeAttribute('data-input'), true)
+  window.addEventListener('keydown', (e) => !types(e) && root.removeAttribute('data-input'), true)
 }
 
 /** Can take the keyboard: on the page, drawn, and not shut off. */

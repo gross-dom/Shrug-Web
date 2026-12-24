@@ -299,7 +299,7 @@ function dateThere() {
 
 /** What a line typed into the shell gets back, and what it does besides saying it. `lost` is a command
  * the shell does not know: the desk has nothing for it, and its mark shrugs. */
-function respond(value: string, step: Term['step']): { lines: Line[]; step?: Term['step']; clear?: boolean; open?: AppId; show?: Place; go?: string; lost?: boolean } {
+function respond(value: string, step: Term['step']): { lines: Line[]; step?: Term['step']; clear?: boolean; open?: AppId; onePager?: boolean; show?: Place; go?: string; lost?: boolean } {
   const low = value.toLowerCase()
   const [word = '', ...rest] = low.split(/\s+/)
   const arg = rest.join(' ')
@@ -361,7 +361,8 @@ function respond(value: string, step: Term['step']): { lines: Line[]; step?: Ter
       if (rulesNamed(arg)) return { lines: RULES.map(out) }
       const study = publicNamed(arg)
       if (study) return { lines: [out(`${study.dir} is public:`), { kind: 'link', text: study.dir, href: study.url }] }
-      if (name === 'one-pager' || name === 'onepager') return { lines: [{ kind: 'link', text: 'read the one-pager', href: SITE.onePager }] }
+      // (a file, and not an app: Preview is opened on it, whatever it had open. It printed a line to press)
+      if (name === 'one-pager' || name === 'onepager') return { lines: [{ kind: 'ok', text: `opening ${arg}.` }], onePager: true }
       // (the stores and My VIP are windows on the desktop and apps on the phone: they open as any app does)
       const app = OPENS[name]
       if (app === 'terminal') return { lines: [out('you’re in it.')] }
@@ -455,6 +456,7 @@ export function answer(raw: string) {
     return { step: reply.step ?? t.step, log: [...t.log, { kind: 'said', text: value }, ...reply.lines], typed }
   })
   if (reply.open) openIt(reply.open)
+  if (reply.onePager) openOnePager()
   if (reply.show) goTo(reply.show)
   if (reply.lost) shrug()
   // The request is the visitor's own to send: their mail or messages app opens on it

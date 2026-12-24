@@ -199,7 +199,8 @@ export function Desktop() {
           const restored = !wm.get().compact && returning() && restoreDesk()
           // (.VIP on a thing's page inside it is loaded again on that page: the address names it, Dom, 2 Dec,
           // "Users should be able to view products on the details page + checkout within My VIP")
-          if (restored && named === 'myvip' && at) showOnDesk({ app: named, at })
+          // (and YouTube on the video, Hall of Fame on the company: neither window keeps its own over a reload)
+          if (restored && (named === 'myvip' || named === 'youtube' || named === 'halloffame') && at) showOnDesk({ app: named, at })
           if (!wm.get().compact && !restored) {
             if (!isOn('empty')) openApp('messages', dockPoint('messages'))
             if (named) showOnDesk({ app: named, at })

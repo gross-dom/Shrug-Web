@@ -4,8 +4,10 @@ import { COMPANIES, FAMED, isPost, PARTS, VOICES, type Thing } from '../data/hal
 import type { Quoted } from '../data/modretro'
 import { Window } from '../kit/window'
 import { isOn } from '../os/address'
+import { shows, useDoor } from '../os/doors'
 import { LogoDisc } from '../os/icons'
 import { useThen } from '../os/era'
+import { slug } from '../os/place'
 import { useStore } from '../os/store'
 import { wm } from '../os/wm'
 import { EraNotYet } from './EraNotYet'
@@ -171,6 +173,14 @@ function HallToday() {
     setListing(false)
     toTop()
   }, [door.n, door.about, door.tab])
+
+  // And by an address that names a company, as a phone's does (os/doors.ts): its posts; a name that is none of these
+  // leaves everyone's. Whose posts are showing is said, for the desk's address to follow
+  useDoor('halloffame', (at) => {
+    const company = COMPANIES.find((one) => slug(one.name) === slug(at))
+    if (company) setAbout(company.name)
+  })
+  useEffect(() => shows('halloffame', about ? slug(about) : null), [about])
 
   const order = useMemo(() => shuffled(FAMED), [])
   const q = query.trim().toLowerCase()

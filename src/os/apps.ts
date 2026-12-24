@@ -691,6 +691,9 @@ export const ALIASES: Record<string, AppId> = {
   apply: 'investors',
   'investor-portal': 'portal',
   'mod-retro': 'modretro',
+  // (ModRetro is called Chromatic since 9 Dec: by that name too, and the address goes on saying `modretro`, as Own's
+  // goes on saying `artstore`)
+  chromatic: 'modretro',
   tweets: 'halloffame',
   'hall-of-fame': 'halloffame',
   hall: 'halloffame',

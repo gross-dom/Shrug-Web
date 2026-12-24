@@ -103,8 +103,8 @@ export function spotOfDesk(): Spot | null {
   // Mail, on a conversation: the address names it, which is the link Share hands on; on one of its two
   // splits with nothing open, the address names the split
   if (front === 'mail') return { app: front, at: mail.get().open ?? splitAddress(mail.get().split) }
-  // A store, on a thing of its own (a piece, a book, a chair's page; My VIP on the card's): the address names
-  // it, as the links in the store's own pages do (os/doors.ts)
+  // A store, on a thing of its own (a piece, a book, a chair's page; My VIP on the card's), YouTube on a video,
+  // Hall of Fame on one company's posts: the address names it, as the links in the store's own pages do (os/doors.ts)
   if (hasDoor(front)) return { app: front, at: showing.get()[front] ?? null }
   // Preview, on a document that is kept with the site and is anyone's (Workspace's Notable Owners): the address
   // names it. The one-pager is what Preview has when nothing is named; a document of someone's own is never named

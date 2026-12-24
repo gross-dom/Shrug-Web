@@ -129,6 +129,12 @@
   height: 38px;
 }
 
+/* (the lights in the middle of that bar, on the line its name is on: the 13 down is a document's, whose bar is another.
+   Said to what reads it, over the window's own number, which is written on the window itself: os/WindowFrame.tsx) */
+.wf:has(.wrwin--list) :is(.wf__lights, .tile-menu) {
+  --lights-y: 19px;
+}
+
 /* The buttons are one row across the band, as Pages sets them: the first at the band's left inset (View's glyph 28
    in, as Pages'), the last at its right, and every neighbour the same distance apart, --wr-gap (Essays.tsx works it
    out from what the band has: never under Pages' 20 between one name and the next) */

@@ -1991,6 +1991,12 @@ html[data-wm-busy='se'] * {
   .dock__item:hover .dock__label {
     opacity: 1;
   }
+
+  /* One name at a time: while the pointer is in the Dock the name is that of what it is on, and an icon that has
+     the keyboard (it is given back to the icon whose menu was open) keeps its ring alone */
+  .dock__shelf:hover .dock__item:focus-visible:not(:hover) .dock__label {
+    opacity: 0;
+  }
 }
 
 /* An icon's menu (a right click): a small sheet of glass over the icon, with a point at its foot, as the

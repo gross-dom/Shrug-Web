@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ArrowUpRight, Check, Clapperboard, Play, RectangleHorizontal, Search, Share2, TriangleAlert, X } from 'lucide-react'
 import { PLAYLIST, VIDEOS } from '../data/videos'
 import { Window } from '../kit/window'
+import { shows, useDoor } from '../os/doors'
 import { useStore } from '../os/store'
 import { wm } from '../os/wm'
 import { YouTubeMark } from './youtube-mark'
@@ -63,6 +64,14 @@ function YouTubeToday() {
     setAt(i)
     setStarted(true)
   }
+  // Its door (os/doors.ts): a link that names a video opens the window on it, begun as the first of the list is, with
+  // its sound off (nobody has pressed anything here). What it is on is said, for the desk's address to follow; the
+  // first is where it opens anyway, and is not said
+  useDoor('youtube', (id) => {
+    const i = VIDEOS.findIndex((v) => v.id === id)
+    if (i >= 0) setAt(i)
+  })
+  useEffect(() => shows('youtube', at > 0 ? video.id : null), [at, video.id])
   const next = useRef(() => {})
   next.current = () => setAt((was) => (was + 1 < VIDEOS.length ? was + 1 : was))
 

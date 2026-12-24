@@ -603,6 +603,61 @@ const parts = {
     await t.page.waitForTimeout(400)
     const rested = await named()
     check('dock: no name comes up under a window being dragged across it; let go, the pointer resting there has it', carried.over === 'mail' && carried.name === '0' && rested === '1', JSON.stringify({ carried, rested }))
+    // One name at a time: Escape gives the keyboard back to the icon whose menu was open, which has its name up for it;
+    // pointed at another, that one's is the name shown, and there are not two
+    await t.page.click('[data-dock-app="finder"]', { button: 'right' })
+    await t.page.waitForSelector('.dock-menu', { timeout: 5000 })
+    await t.page.keyboard.press('Escape')
+    await t.page.waitForTimeout(300)
+    const shownNames = () => t.page.evaluate(() => [...document.querySelectorAll('.dock__label')].filter((el) => getComputedStyle(el).opacity !== '0').map((el) => el.textContent.trim()).join())
+    const ws = await mid(t.page, '[data-dock-app="workspace"]')
+    await t.page.mouse.move(ws.x, ws.y, { steps: 6 })
+    await t.page.waitForTimeout(400)
+    const pointed = await shownNames()
+    await t.page.mouse.move(700, 500)
+    await t.page.waitForTimeout(500)
+    const stays = await shownNames()
+    check('dock: after an icon’s menu and Escape, pointing at another icon shows that one’s name alone; with the pointer gone, the icon that has the keyboard has its name', pointed === 'WS' && stays === 'Portfolio', JSON.stringify({ pointed, stays }))
+    await t.ctx.close()
+
+    // A window that opens for the first time cuts no icon's name: .VIP, 1120 across, came up 19 over the line down the right
+    // of a desk 1440 across. It stops short of the line, a little over the edge of the art's widget; at 1280 it is where it was
+    for (const [device, at] of [['desktop', null], ['laptop', '102,42,962,561']]) {
+      t = await fresh(device, 'still&empty')
+      await t.page.click('[data-dock-app="myvip"]')
+      await t.page.waitForTimeout(1300)
+      const vip = await t.page.evaluate(() => { const box = (s) => document.querySelector(s).getBoundingClientRect(); const w = box('.wf[data-app="myvip"]'); const a = box('.aw'); return { at: [w.left, w.top, w.width, w.height].map(Math.round).join(), right: w.right, icons: Math.min(...[...document.querySelectorAll('.desk .desk__item')].map((el) => el.getBoundingClientRect().left)), widget: Math.max(0, Math.round(a.right - w.left)) } })
+      check(`desk: at ${device}, .VIP opens clear of the line of icons${at ? ', where it always has' : ', on no more than the edge of the art’s widget'}`, vip.right <= vip.icons - 8 && (at ? vip.at === at : vip.widget <= 24), JSON.stringify(vip))
+      await t.ctx.close()
+    }
+
+    // The ring is for a keyboard. A window opened by a link has none, wherever in it the site puts the keyboard, until a key
+    // that moves about is pressed (os/focus.ts)
+    const ringed = (page, app) => page.evaluate((app) => { const w = document.querySelector(`.wf[data-app="${app}"]`); const on = document.activeElement; const drawn = (el, part) => { const s = getComputedStyle(el, part); return (s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0 && (!part || s.content !== 'none')) || (/inset/.test(s.boxShadow) && (!part || s.content !== 'none')) }; return { inIt: !!w && w.contains(on), ring: !!w && (drawn(w, '::after') || (on !== w && w.contains(on) && drawn(on))) } }, app)
+    t = await fresh('desktop', 'still&open=updates', { settle: 2000 })
+    await t.page.waitForSelector('.wf[data-app="updates"] .upd', { timeout: 10000 })
+    // (the list may come after the window has taken the keyboard: it is given it, as it is where it comes first)
+    await t.page.evaluate(() => document.querySelector('.wf[data-app="updates"] .upd').focus())
+    const linked = await ringed(t.page, 'updates')
+    await t.page.keyboard.press('Shift+Tab')
+    await t.page.keyboard.press('Tab')
+    const tabbed = { on: await t.page.evaluate(() => document.activeElement.className), ...(await ringed(t.page, 'updates')) }
+    check('focus: Updates opened by a link has no ring round its list; come to with Tab, it has', linked.inIt && !linked.ring && tabbed.on === 'upd' && tabbed.ring, JSON.stringify({ linked, tabbed }))
+    await t.ctx.close()
+    // (nor is typing a use of the keyboard to go anywhere: what opens on Return at the end of an address wears none; F6, which does, brings it)
+    t = await fresh('desktop', 'still&empty')
+    await t.page.click('[data-dock-app="myvip"]')
+    await t.page.waitForTimeout(1200)
+    await t.page.click('.wf[data-app="myvip"] .mv-eoc')
+    await t.page.waitForSelector('.mv-eoc__sheet input', { timeout: 5000 })
+    await t.page.keyboard.type('riley@example.com')
+    await t.page.keyboard.press('Enter')
+    await t.page.waitForSelector('.wf[data-app="store"][data-active]', { timeout: 10000 }).catch(() => {})
+    await t.page.waitForTimeout(1200)
+    const typed = await ringed(t.page, 'store')
+    for (let i = 0; i < 3; i++) await t.page.keyboard.press('F6')
+    const moved = await ringed(t.page, 'store')
+    check('focus: Own, opened by an address typed in .VIP’s Email or Code and Return, has the keyboard and no ring; come to with F6, it has', typed.inIt && !typed.ring && moved.inIt && moved.ring, JSON.stringify({ typed, moved }))
     await t.ctx.close()
 
     // With less motion asked for, the Dock does not swell

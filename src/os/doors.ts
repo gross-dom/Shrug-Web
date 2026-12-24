@@ -17,8 +17,10 @@ import { createStore, useStore } from './store'
 // what keeps the desk's address in step with it (os/crossing.ts, `spotOfDesk`), so that the address of a desk
 // with a piece in front is the address that opens on it.
 
-/** The windows that have one: the three stores, My VIP, and ModRetro, which sells one book of Read's. */
-export const DOORS = ['store', 'books', 'workspace', 'myvip', 'modretro'] as const
+/** The windows that have one: the three stores, My VIP, and ModRetro, which sells one book of Read's; and YouTube and
+ * Hall of Fame, which are asked for a video or for one company's posts by the names a phone's address has them under
+ * (`?open=youtube&at=aayZ9ybDTBw`, `?open=hall-of-fame&at=eight-sleep`). */
+export const DOORS = ['store', 'books', 'workspace', 'myvip', 'modretro', 'youtube', 'halloffame'] as const
 export type Door = (typeof DOORS)[number]
 export const hasDoor = (app: string | null | undefined): app is Door => (DOORS as readonly string[]).includes(app ?? '')
 
@@ -44,7 +46,7 @@ export const BOOK_CATALOG = 'all'
 
 const shut = { at: null, n: 0 }
 /** What each has been asked to open on, and how many times it has been asked: asked for the same thing twice, it opens on it twice. */
-export const doors = createStore<Record<Door, { at: string | null; n: number }>>({ store: shut, books: shut, workspace: shut, myvip: shut, modretro: shut })
+export const doors = createStore<Record<Door, { at: string | null; n: number }>>({ store: shut, books: shut, workspace: shut, myvip: shut, modretro: shut, youtube: shut, halloffame: shut })
 
 /** Asks a window to open on something of its own: a piece, a book, a chair, by the name the store has it under. */
 export const knock = (app: Door, at: string) => doors.set((s) => ({ ...s, [app]: { at, n: s[app].n + 1 } }))

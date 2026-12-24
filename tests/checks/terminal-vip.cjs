@@ -229,7 +229,6 @@ async function terminal(browser) {
   await p.click('[data-dock-app="terminal"]')
   await p.waitForTimeout(500)
   await type('open one-pager')
-  await p.locator('.wf[data-app="terminal"] .term__link', { hasText: 'read the one-pager' }).last().click()
   await p.waitForSelector('.wf[data-app="preview"][data-open] .pv-pages .op', { timeout: 20000 }).catch(() => {})
   await p.waitForTimeout(900)
   const works = await p.evaluate(() => { const head = [...document.querySelectorAll('.wf[data-app="preview"] .pv-pages .op h2')].find((h) => h.textContent.trim() === 'How we work'); const list = head?.nextElementSibling; return list?.tagName === 'UL' ? [...list.children].map((li) => li.textContent) : null })

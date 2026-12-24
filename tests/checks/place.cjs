@@ -224,6 +224,60 @@ const windows = (page) =>
   check('desktop, ModRetro: no errors', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | ').slice(0, 300))
   await t.ctx.close()
 
+  // ---- The app is called Chromatic since 9 Dec: a link that says so opens it, as one that says `modretro`, its name in
+  // an address before and since, always has
+  for (const name of ['chromatic', 'modretro']) {
+    t = await A.open(browser, { device: 'desktop', base: BASE, query: `still&empty&open=${name}` })
+    await arrived(t.page)
+    await settle(t.page, 1500)
+    const app = await t.page.evaluate(() => document.querySelector('.wf[data-active]')?.getAttribute('data-app') ?? null)
+    check(`desktop link ?open=${name}: Chromatic in front`, app === 'modretro' && tail(t.page) === '/?still&empty&open=modretro', `${tail(t.page)} ${app}`)
+    await t.ctx.close()
+  }
+
+  // ---- A video and a company's posts have addresses, which the phone has always kept: a link that names one opens the
+  // desk's window on it, the address goes on naming it, and a reload comes back to it
+  const tube = (page) => page.evaluate(() => ({ front: document.querySelector('.wf[data-active]')?.getAttribute('data-app') ?? null, title: document.querySelector('.wf[data-app="youtube"] .yt-col h1')?.textContent ?? null, row: document.querySelector('.wf[data-app="youtube"] .yt-item[aria-current] b')?.textContent ?? null, plays: document.querySelector('.wf[data-app="youtube"] iframe')?.getAttribute('src')?.match(/embed\/([\w-]+)/)?.[1] ?? null }))
+  const hall = (page) => page.evaluate(() => { const w = document.querySelector('.wf[data-app="halloffame"]'); return { front: document.querySelector('.wf[data-active]')?.getAttribute('data-app') ?? null, whose: w?.querySelector('.mr-head__who b')?.textContent ?? null, says: w?.querySelector('.mr-head__who span')?.textContent ?? null, posts: w?.querySelectorAll('.mr-things article').length ?? 0, picked: w?.querySelector('.mr-side .mr-trends [aria-current]')?.getAttribute('data-company') ?? null } })
+  const onJayZ = (y) => y.front === 'youtube' && /Jay-Z & Timbaland/.test(y.title ?? '') && y.row === y.title && y.plays === 'aayZ9ybDTBw'
+  t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty&open=youtube&at=aayZ9ybDTBw' })
+  await arrived(t.page)
+  await settle(t.page, 1800)
+  let y = await tube(t.page)
+  check('desktop link ?open=youtube&at=aayZ9ybDTBw: YouTube in front on that video, its row the one marked, and the address stays', onJayZ(y) && tail(t.page) === '/?still&empty&open=youtube&at=aayZ9ybDTBw', `${tail(t.page)} ${JSON.stringify(y)}`)
+  await t.page.reload(); await arrived(t.page); await settle(t.page, 1800)
+  y = await tube(t.page)
+  check('desktop, reload: still on that video', onJayZ(y) && tail(t.page) === '/?still&empty&open=youtube&at=aayZ9ybDTBw', `${tail(t.page)} ${JSON.stringify(y)}`)
+  await t.page.locator('.wf[data-app="youtube"] .yt-item').nth(1).click(); await settle(t.page, 700)
+  check('desktop, another video picked: the address names it', tail(t.page) === '/?still&empty&open=youtube&at=yU3GUHDf0mk', tail(t.page))
+  await t.page.locator('.wf[data-app="youtube"] .wf__light[data-kind="close"]').click({ force: true }); await settle(t.page, 900)
+  await t.page.click('[data-desk="youtube"]'); await t.page.keyboard.press('Enter'); await settle(t.page, 1500)
+  y = await tube(t.page)
+  check('desktop, closed and opened again: YouTube on the first of its list, and the plain address', y.front === 'youtube' && y.plays === 'MnrJzXM7a6o' && tail(t.page) === '/?still&empty&open=youtube', `${tail(t.page)} ${JSON.stringify(y)}`)
+  check('desktop, YouTube: no errors', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | ').slice(0, 300))
+  await t.ctx.close()
+  t = await A.open(browser, { device: 'desktop', base: BASE, query: 'still&empty&open=hall-of-fame&at=eight-sleep' })
+  await arrived(t.page)
+  await settle(t.page, 1800)
+  let h = await hall(t.page)
+  const onSleep = (f) => f.front === 'halloffame' && f.whose === 'Eight Sleep' && f.picked === 'Eight Sleep' && f.posts > 0 && parseInt(f.says, 10) === f.posts
+  check('desktop link ?open=hall-of-fame&at=eight-sleep: Hall of Fame in front on Eight Sleep’s posts and no one else’s, its row the one ticked, and the address stays', onSleep(h) && tail(t.page) === '/?still&empty&open=hall-of-fame&at=eight-sleep', `${tail(t.page)} ${JSON.stringify(h)}`)
+  await t.page.reload(); await arrived(t.page); await settle(t.page, 1800)
+  h = await hall(t.page)
+  check('desktop, reload: still on that company', onSleep(h) && tail(t.page) === '/?still&empty&open=hall-of-fame&at=eight-sleep', `${tail(t.page)} ${JSON.stringify(h)}`)
+  await t.page.locator('.wf[data-app="halloffame"] .mr-head__back').click(); await settle(t.page, 700)
+  check('desktop, back to every company: ?open=hall-of-fame', tail(t.page) === '/?still&empty&open=hall-of-fame', tail(t.page))
+  check('desktop, Hall of Fame: no errors', A.realErrors(t.errors).length === 0, A.realErrors(t.errors).join(' | ').slice(0, 300))
+  await t.ctx.close()
+  // (one that names nothing there opens the window on its front, and the address says no more than that)
+  for (const [app, at] of [['youtube', 'nothing'], ['hall-of-fame', 'nobody']]) {
+    t = await A.open(browser, { device: 'desktop', base: BASE, query: `still&empty&open=${app}&at=${at}` })
+    await arrived(t.page)
+    await settle(t.page, 1500)
+    check(`desktop link ?open=${app}&at=${at}: its front, at its plain address`, tail(t.page) === `/?still&empty&open=${app}` && (app === 'youtube' ? (await tube(t.page)).plays === 'MnrJzXM7a6o' : (await hall(t.page)).whose === 'All companies'), tail(t.page))
+    await t.ctx.close()
+  }
+
   await browser.close()
   console.log(failed ? `${failed} FAILED` : 'place: all ok')
   process.exit(failed ? 1 : 0)

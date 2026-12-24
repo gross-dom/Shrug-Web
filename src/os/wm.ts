@@ -480,6 +480,14 @@ function placed(id: AppId, s: WM): Rect {
   })
   // (The first of them is the middle: the set keeps the order it was filled in)
   const middle = tries[0]!
+  /** The place taken, short of the line of icons where it was moved onto them to come off the art's widget: beside the
+   * widget a window 1120 across reached 19 over the line on a desk 1440 across, and cut the first letters of the icons'
+   * names (.VIP, which is the one that lies far enough over the widget to be moved). It goes back until it is clear of
+   * them, over a little of the widget's edge; never past the middle it came from. */
+  const short = (to: Rect): Rect => {
+    const back = { ...to, x: Math.round(icons.x - gap - to.w) }
+    return shared(to, icons) > 0 && back.x >= home.x && kept(back) < kept(to) ? back : to
+  }
   if (middle.cost === 0) return middle.to
   let best = middle
   let bestScore = middle.cost + apart(middle.to, home)
@@ -492,7 +500,7 @@ function placed(id: AppId, s: WM): Rect {
     }
   }
   // Only where it is clearly better: on a small desk everything overlaps, and the nudged pile is the tidier one
-  return best.cost <= middle.cost * 0.75 ? best.to : middle.to
+  return short(best.cost <= middle.cost * 0.75 ? best.to : middle.to)
 }
 
 /** A step of the pile in 2002: a title bar's height there, so that each bar in the pile is clear of the one over it. */
